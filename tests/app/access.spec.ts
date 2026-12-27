@@ -1,0 +1,189 @@
+import { expect, test, type Page } from '@playwright/test'
+import { addAccount, firstKey, GOOD_KEY, launch, newFolder, startFakeRiot, updated } from './helpers'
+
+/** Every text whose contrast with its background is below 4.5 : 1. */
+function lowContrast(page: Page) {
+  return page.evaluate(() => {
+    const parse = (color: string) => (color.match(/[\d.]+/g) ?? []).map(Number)
+    const light = ([r = 0, g = 0, b = 0]: number[]) =>
+      [r, g, b]
+        .map((v) => v / 255)
+        .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+        .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i]!, 0)
+    const ground = (element: Element | null): number[] => {
+      if (!element) return [255, 255, 255]
+      const color = parse(getComputedStyle(element).backgroundColor)
+      return color[3] === 0 ? ground(element.parentElement) : color
+    }
+    let checked = 0
+    const low: string[] = []
+    for (const element of document.querySelectorAll('body *')) {
+      const own = [...element.childNodes].some((node) => node.nodeType === 3 && node.textContent!.trim())
+      if (!element.checkVisibility() || element.closest(':disabled')) continue
+      if (!own && !(element instanceof HTMLInputElement)) continue
+      const [a, b] = [light(parse(getComputedStyle(element).color)), light(ground(element))]
+      const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+      checked++
+      if (ratio < 4.5) low.push(`${element.textContent} ${ratio.toFixed(2)}`)
+    }
+    return { checked, low }
+  })
+}
+
+/** Walks through the page with the Tab key and reports what was reached with a visible focus. */
+async function reachedByTab(page: Page) {
+  const total = await page.evaluate(() => {
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    // While a dialog is open, only its own controls count.
+    const place = document.querySelector('dialog[open]') ?? document
+    const controls = [...place.querySelectorAll('button:enabled, input:enabled, select:enabled, a[href], [tabindex="0"]')]
+    return controls.filter((control) => control.checkVisibility()).length
+  })
+  const reached = new Set<string>()
+  for (let i = 0; i < total + 2; i++) {
+    await page.keyboard.press('Tab')
+    const name = await page.evaluate(() => {
+      const element = document.activeElement
+      if (!element || element === document.body) return ''
+      const all = [...document.querySelectorAll('*')]
+      const visible = getComputedStyle(element).outlineStyle !== 'none'
+      const label = element.getAttribute('aria-label') ?? element.textContent
+      return `${all.indexOf(element)} ${visible ? label : `NO FOCUS RING ${label}`}`
+    })
+    if (name) reached.add(name)
+  }
+  return { total, reached: [...reached] }
+}
+
+test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 every page works by keyboard, with contrast and without colour', async () => {
+  const riot = await startFakeRiot()
+  const player = riot.player('Bregy', 'EUW', 'euw1', { tier: 'GOLD', rank: 'II', leaguePoints: 45 })
+  for (let i = 45; i > 0; i--) riot.play([player], { startedAt: Date.now() - i * 3_600_000, win: i % 3 > 0 })
+  const { page, stop } = await launch(newFolder(), riot.url)
+
+  async function check(name: string) {
+    const contrast = await lowContrast(page)
+    expect(contrast.checked, name).toBeGreaterThan(4)
+    expect(contrast.low, name).toEqual([])
+    const { total, reached } = await reachedByTab(page)
+    expect(reached.length, `${name}: ${reached}`).toBe(total)
+    expect(reached.join(), name).not.toContain('NO FOCUS RING')
+    for (const text of await page.locator('[data-state]').allTextContents()) {
+      expect(text, name).toMatch(/working|failing|not asked yet/)
+    }
+  }
+
+  await page.getByLabel('Riot key').fill('wrong')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('alert')).toContainText('does not accept')
+  await check('setup')
+
+  await page.getByLabel('Riot key').fill(GOOD_KEY)
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog', { name: 'Add account' })).toBeVisible()
+  await page.keyboard.type('Nobody#EUW')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('does not know')
+  await check('add account')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await check('empty overview')
+
+  await addAccount(page, 'Bregy#EUW')
+  await updated(page)
+  await expect(page.getByRole('region', { name: 'Key numbers' })).toContainText(/last 20: .*[+-]\d/)
+  await check('overview')
+  // Wins and losses, and better and worse, also without colour.
+  for (const mark of await page.locator('.result').allTextContents()) expect(mark).toMatch(/^[WL]$/)
+  for (const element of await page.locator('.difference.good, .difference.bad').allTextContents()) expect(element).toMatch(/^[+-]/)
+
+  await page.getByRole('button', { name: 'Statistics' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('region', { name: 'Breakdown' })).toBeVisible()
+  await check('statistics')
+  await page.getByRole('slider').focus()
+  await page.keyboard.press('Home')
+  const reading = await lowContrast(page)
+  expect(reading.low).toEqual([])
+  await page.getByLabel('Period').selectOption('days30')
+  await page.getByLabel('Queue').selectOption('flex')
+  await expect(page.getByRole('heading', { name: 'No game matches the filters' })).toBeVisible()
+  await check('nothing matches the filters')
+  await page.getByRole('button', { name: 'Show all games' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('region', { name: 'Breakdown' })).toBeVisible()
+  await page.getByRole('button', { name: 'Overview' }).focus()
+  await page.keyboard.press('Enter')
+
+  await page.getByRole('button', { name: 'Move or remove Bregy' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('button', { name: 'Remove', exact: true })).toBeVisible()
+  const menu = await lowContrast(page)
+  expect(menu.low).toEqual([])
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'Remove', exact: true })).toBeHidden()
+  await page.getByRole('button', { name: 'Win rate' }).focus()
+  await expect(page.getByRole('tooltip')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('tooltip')).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Settings' }).focus()
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'Replace' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByLabel('Riot key')).toBeFocused()
+  riot.down = true
+  await page.keyboard.type(GOOD_KEY)
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('contentinfo')).toContainText('Riot failing')
+  await check('settings')
+
+  riot.down = false
+  riot.keys.clear()
+  await page.getByRole('button', { name: 'Update' }).click()
+  await expect(page.getByText('Your Riot key has ended')).toBeVisible()
+  await check('ended key')
+
+  await stop()
+  riot.close()
+})
+
+test('the pages fit into half a screen', async () => {
+  const riot = await startFakeRiot()
+  const player = riot.player('A name of 16 let', 'EUW', 'euw1', { tier: 'GRANDMASTER', rank: 'I', leaguePoints: 1045 })
+  const roles = ['UTILITY', 'JUNGLE', 'TOP']
+  for (let i = 45; i > 0; i--) riot.play([player], { startedAt: Date.now() - i * 24 * 3_600_000, win: i % 3 > 0, kills: 22, deaths: 11, assists: 33, role: roles[i % 3] })
+  const { app, page, stop } = await launch(newFolder(), riot.url)
+  const shots = process.env.LTP_SHOTS
+  for (const [name, width, height] of [
+    ['wide', 1280, 800],
+    ['half', 960, 1040],
+    ['smallest', 0, 0],
+  ] as const) {
+    await app.evaluate(({ BrowserWindow }, [width, height]) => {
+      const window = BrowserWindow.getAllWindows()[0]!
+      if (width) window.setContentSize(width, height!)
+      else window.setSize(...(window.getMinimumSize() as [number, number]))
+    }, [width, height])
+    for (const step of ['setup', 'overview', 'statistics', 'settings']) {
+      if (step === 'setup' && name !== 'wide') continue
+      if (step === 'overview' && name === 'wide') {
+        await firstKey(page)
+        await addAccount(page, 'A name of 16 let#EUW')
+        await updated(page)
+      }
+      if (step === 'overview') await page.getByRole('button', { name: 'Overview' }).click()
+      if (step === 'statistics') await page.getByRole('button', { name: 'Statistics' }).click()
+      if (step === 'settings') await page.getByRole('button', { name: 'Settings' }).click()
+      await page.waitForTimeout(150)
+      const overflow = await page.evaluate(() => {
+        const main = document.querySelector('main')!
+        return Math.max(main.scrollWidth - main.clientWidth, document.body.scrollWidth - innerWidth)
+      })
+      expect(overflow, `${step} ${name}`).toBeLessThanOrEqual(0)
+      if (shots) await page.screenshot({ path: `${shots}/${step}-${name}.png` })
+    }
+  }
+  await stop()
+  riot.close()
+})

@@ -1,0 +1,41 @@
+# Assumptions — League Team Planner
+
+Decisions Claude made so that work can go on. Any of them can be overruled; say the number. When an assumption is confirmed or changed, the affected file is updated and the line gets the date.
+
+| # | Assumption | Why | If wrong |
+|---|---|---|---|
+| A-01 | All accounts are on EUW; the region can be chosen per account | Swiss player | Small |
+| A-02 | Only ranked solo and flex count for statistics. Other modes are not even loaded (A-19) | Decided by the boss on 2026-12-27 ("Ranked only") | — |
+| A-03 | "Season" is the default period; matches are kept for good | Riot deletes old matches from its service | Small |
+| A-04 | One player per PC in v1, without a login | Only the boss uses it | Medium |
+| A-05 | The own rating never changes the estimate; both stand side by side | Otherwise you would confirm your own opinion | Small |
+| A-06 | The estimate pulls results strongly towards the own average (as if 100 average games had been played) | Fits published data on how streaks continue; the number can be changed | Small |
+| A-07 | Counters against a whole team come in v2 instead of v3 | Same formula, data available | Small |
+| A-08 | Team size up to 10 people, one team server for all | Friends only | Small |
+| A-09 | The Riot key is requested as a personal key for a private community | Matches how Riot describes that key type | Large: friends could not use it |
+| A-10 | The success measures in `vision.md` | The brief names none | Small |
+| A-11 | Accessibility: the musts in the design direction, not a full WCAG audit | Private tool for friends | Medium |
+| A-12 | Only a dark theme in v1 | Used beside the game | Small |
+| A-13 | Notes and marks stay private by default, also in a team | They can be personal | Small |
+| A-14 | Working name "League Team Planner" | Folder name | Small |
+| A-15 | Clash does not count either, because it is not a ranked queue | Follows from A-02; the boss was told | Small |
+| A-16 | Removing an account keeps its matches on the PC; adding it again brings them back | Riot may no longer have them | Small |
+| A-17 | Remakes are not part of the statistics | Confirmed by the boss on 2026-12-27 | — |
+| A-18 | Settings are at the right end of the status bar. Pages appear in the menu once they are built; the Solo and Team switch comes with v2 | No dead buttons | Small |
+| A-19 | A new account loads all ranked games Riot still has, and nothing else | Decided by the boss on 2026-12-27: as few requests as possible. Other modes would be missing if they should count one day, because Riot deletes old matches | Medium |
+| A-20 | Replaced on 2026-12-27 by the filters of slice 2 (STAT-007): the default is the season (A-03) | — | — |
+| A-21 | The language can be chosen once the German texts are complete, in slice 6 | A half translated app helps nobody | Small |
+| A-22 | The app runs only once at a time | Two copies would use up the request limit | Small |
+| A-23 | A rejected new key does not show Riot as failing in the status bar; the message at the field is enough | Riot did answer, and the key in use may still work | Small |
+| A-24 | When Riot as a whole does not answer, this does not count as a failed try of a match (ACC-012). The app finds out by asking for a match far away. If there is none to compare with, a failed try counts at most once a day | Otherwise three updates during a fault at Riot would give up good matches for ever | Small |
+| A-25 | The app keeps a tenth of Riot's limit free while matches are loading, and two tenths while the gold is loading | So that adding an account, or a look for new matches, does not wait for minutes | Small |
+| A-26 | Names are checked once a day; an update with nothing new asks only for one list and the rank per account | As few requests as possible | Small |
+| A-27 | When Riot allows no request for more than 5 seconds, adding an account does not wait but says when to try again (ACC-001) | A dialog that does not answer for up to two minutes looks broken | Small |
+| A-28 | A season is the main number of the patch: all 16.x patches are one season, 17.1 starts the next | Riot has counted this way for years; no list of dates to maintain | Small |
+| A-29 | The filters stay while the app is open and start with "Season", all queues and all roles | A forgotten filter from last week would show wrong numbers | Small |
+| A-30 | Periods to choose from: 30 days, 60 days, season, all games | Mockup, plus "All games" so that older ones stay visible | Small |
+| A-31 | The gold at 15 minutes is loaded only for the current season, newest first, after all matches | Costs a second request per game. The boss was told on 2026-12-27 and said to build | Small |
+| A-32 | A trend starts with 21 games, because every point covers 20 | With less it would be a single point | Small |
+| A-33 | Fewer than 10 games is "few" in the breakdown | A champion played once and won would lead every sorting | Small |
+| A-34 | From the course of a game the app keeps gold, CS, experience and level of all ten players per minute, not Riot's complete answer | A few kilobytes instead of a very large answer; enough for later statistics on the lane | Small |
+| A-35 | With more than 200 possible points, a trend shows 200 of them, evenly spread, always with the oldest and the newest | More cannot be told apart on a screen, and the page stays fast | Small |

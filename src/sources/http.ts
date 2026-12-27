@@ -1,0 +1,69 @@
+import type { Problem } from '../core/types'
+
+export type Fetch = (url: string, init?: RequestInit) => Promise<Response>
+
+export class SourceError extends Error {
+  constructor(
+    readonly problem: Problem,
+    /** How long the source asks to wait. */
+    readonly waitSeconds?: number,
+  ) {
+    super(problem)
+  }
+}
+
+/**
+ * spec: NFR-PRIV-001 — refuses every address that is not on the list.
+ * Redirects are refused too: they could carry the Riot key to another address.
+ */
+export function onlyKnownSources(fetch: Fetch, origins: string[]): Fetch {
+  return async (url, init) => {
+    if (!origins.includes(new URL(url).origin)) throw new Error(`Not a known source: ${new URL(url).origin}`)
+    return fetch(url, { ...init, redirect: 'error' })
+  }
+}
+
+export interface Request {
+  headers?: Record<string, string>
+  signal?: AbortSignal
+}
+
+/** Returns only complete, successful answers. Everything else is a SourceError, or the reason of `signal`. */
+async function get<T>(fetch: Fetch, url: string, { headers = {}, signal }: Request, read: (r: Response) => Promise<T>) {
+  const timeout = AbortSignal.timeout(10_000)
+  try {
+    const response = await fetch(url, { headers, signal: signal ? AbortSignal.any([timeout, signal]) : timeout })
+    const { status } = response
+    if (status === 401 || status === 403) throw new SourceError('rejected')
+    // Riot answers 400 for a player ID that belongs to another key.
+    if (status === 400 || status === 404) throw new SourceError('notFound')
+    if (status === 429) throw new SourceError('limit', Number(response.headers.get('retry-after')) || undefined)
+    if (status >= 500) throw new SourceError('server')
+    if (!response.ok) throw new SourceError('unexpected')
+    return { body: await read(response), headers: response.headers }
+  } catch (error) {
+    if (signal?.aborted) throw signal.reason
+    if (error instanceof SourceError) throw error
+    throw new SourceError(timeout.aborted || (error as Error).name === 'TimeoutError' ? 'timeout' : 'offline')
+  }
+}
+
+export function getText(fetch: Fetch, url: string, request: Request = {}) {
+  return get(fetch, url, request, (response) => response.text())
+}
+
+export function getBytes(fetch: Fetch, url: string) {
+  return get(fetch, url, {}, async (response) => new Uint8Array(await response.arrayBuffer()))
+}
+
+export function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    throw new SourceError('unexpected')
+  }
+}
+
+export async function getJson(fetch: Fetch, url: string, request: Request = {}): Promise<unknown> {
+  return parseJson((await getText(fetch, url, request)).body)
+}

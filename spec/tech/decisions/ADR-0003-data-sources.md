@@ -1,0 +1,46 @@
+# ADR-0003 Where the data comes from
+
+- **Status:** accepted · **Date:** 2026-12-27
+- **Decided by:** the boss · **Prepared by:** Claude, with a research agent and own test calls
+- **Affected spec IDs:** ACC, STAT, POOL, CNTR, LIVE, DRAFT
+- **Supersedes:** — · **Superseded by:** —
+
+## Context
+
+Own statistics need the player's matches. Counters need numbers from millions of matches, which we do not collect ourselves. The boss wants several sources combined and accepts scraping.
+
+## Options for counter data
+
+| Source | Access | Tested on 2026-12-27 | Verdict |
+|---|---|---|---|
+| **OP.GG** | Official public interface, no key | Works: Ahri against all lane opponents in one call; also synergies | **Use** |
+| **Lolalytics** | No interface; numbers are inside the normal page; robots rules allow general access | Works: Ahri against about 170 champions in each of the five enemy roles, with number of games | **Use, scraped** |
+| U.GG | None found | Refuses automated requests (403) | Not used |
+| League of Graphs | None found | Bot protection, matchup pages excluded in its robots rules | Not used |
+| Mobalytics | None found | Terms forbid scraping | Not used |
+
+**Correction to what the boss was told:** the question said scraping would gain little. The test showed the opposite: only Lolalytics has numbers against enemies in *other* lanes. That is what counters against a whole team need (DRAFT).
+
+## Decision
+
+By the boss on 2026-12-27: OP.GG and, scraped, other sites. After the test this means Lolalytics.
+
+| Need | Main source | If it fails |
+|---|---|---|
+| Own matches, timelines | Riot match service | OP.GG shows the latest matches of an account |
+| Mastery, rank | Riot | Last stored value |
+| Lane matchups | OP.GG and Lolalytics, merged (ADR-0005) | The one that works, own record, own marks |
+| Matchups across lanes | Lolalytics | Lane only, and the page says so |
+| Synergies | OP.GG | Left out of the sum, and the page says so |
+| Live game | Riot live service; players who hide their name stay hidden | The game's own local interface, without ranks (later) |
+| Names, pictures | Riot Data Dragon | Stored copy |
+
+## Consequences
+
+- **Rules for scraping:** only champions in the player's pool, once per patch and at most once a day, one request at a time, no way around blocks, source named with a link. An honest program name is sent with each request.
+- **No scraped content goes to an AI model.** The robots rules of Lolalytics reserve that. The AI (v3) only gets values we calculated ourselves.
+- **Riot key:** personal key, entered in the settings and stored encrypted. It must not be part of a distributed program, so friends use it through the team server (ADR-0004).
+- **Local client interface (LCU) is not used.** Riot does not support it officially and its future after the 2027 client is unclear.
+- **Follow-ups:** the boss requests the personal key; ask OP.GG for permission before friends use the app.
+- **Not verified:** any Riot call with a real key; how far back Riot's match history goes today; request limits of OP.GG.
+- **Sources (checked 2026-12-27):** [Riot portal](https://developer.riotgames.com/docs/portal), [Riot policies](https://developer.riotgames.com/policies/general), [Riot update December 2026](https://developer.riotgames.com/devrel-update-december-2026.html), [OP.GG interface](https://github.com/opgginc/opgg-mcp), [Lolalytics robots](https://lolalytics.com/robots.txt)

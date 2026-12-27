@@ -1,0 +1,415 @@
+import { expect, test, type Page } from '@playwright/test'
+import { rmSync } from 'node:fs'
+import { join } from 'node:path'
+import { addAccount, connect, enterKey, firstKey, GOOD_KEY, launch, newFolder, SECOND_KEY, startFakeRiot, updated, type Running } from './helpers'
+import { seed } from './seed'
+
+const HOUR = 3_600_000
+
+let riot: Awaited<ReturnType<typeof startFakeRiot>>
+let folder: string
+let running: Running[]
+
+test.beforeEach(async () => {
+  riot = await startFakeRiot()
+  folder = newFolder()
+  running = []
+})
+test.afterEach(async () => {
+  for (const { stop } of running) await stop()
+  riot.close()
+  expect(riot.overLimit).toBe(0)
+})
+
+async function start() {
+  const started = await launch(folder, riot.url)
+  running.push(started)
+  return started
+}
+
+/** An app with these accounts, where nothing is left to load. */
+async function startWith(names: string[], gamesEach = 0) {
+  const players = names.map((name) => riot.player(name))
+  const ids = players.flatMap((player, p) =>
+    Array.from({ length: gamesEach }, (_, i) =>
+      // Every account has its own win rate: 100%, 50%, 33%, …
+      riot.play([player], { startedAt: Date.now() - ((gamesEach - i) * names.length + p) * HOUR, win: i % (p + 1) === 0 }),
+    ),
+  )
+  const first = await start()
+  await connect(first.page)
+  await expect(footer(first.page)).toContainText('Data Dragon working')
+  await first.app.close()
+  await seed(folder, riot, players, ids)
+  const { app, page } = await start()
+  await updated(page)
+  return { app, page, players }
+}
+
+const side = (page: Page) => page.getByRole('navigation')
+const recent = (page: Page) => page.locator('.recent')
+const boxes = (page: Page) => side(page).getByRole('listitem')
+const names = (page: Page) => side(page).locator('.name').allTextContents()
+const footer = (page: Page) => page.getByRole('contentinfo')
+const number = (page: Page, term: string) => page.getByRole('region', { name: 'Key numbers' }).getByRole('button', { name: term })
+
+test('@spec SET-002.S1 ACC-001.S1 ACC-001.S6 ACC-007.S1 ACC-007.S2 from the first key to the first numbers', async () => {
+  const ranked = riot.player('Bregy', 'EUW', 'euw1', { tier: 'GOLD', rank: 'II', leaguePoints: 45 })
+  const high = riot.player('High', 'EUW', 'euw1', { tier: 'MASTER', rank: 'I', leaguePoints: 120 })
+  riot.player('Unranked')
+  riot.play([ranked, high], { win: true })
+  riot.play([ranked], { win: false, startedAt: Date.now() - 30 * HOUR })
+  const { page } = await start()
+  await enterKey(page, GOOD_KEY)
+
+  const dialog = page.getByRole('dialog', { name: 'Add account' })
+  await expect(dialog.getByLabel('Riot ID')).toBeFocused()
+  await expect(dialog.getByLabel('Region')).toHaveValue('euw1')
+  expect(await dialog.getByRole('option').allTextContents()).toEqual(
+    ['EUW', 'EUNE', 'TR', 'RU', 'ME', 'NA', 'BR', 'LAN', 'LAS', 'KR', 'JP', 'OCE', 'SG', 'TW', 'VN'],
+  )
+  await addAccount(page, 'bregy#euw')
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByRole('checkbox', { name: 'Count Bregy' })).toBeChecked()
+  await expect(number(page, 'Record')).toContainText('1–1')
+  await expect(page.getByRole('main')).toContainText('1 account, 2 games since')
+
+  await addAccount(page, 'High#EUW')
+  await expect(dialog).toHaveCount(0)
+  await addAccount(page, 'Unranked#EUW')
+  await expect(boxes(page)).toHaveCount(3)
+  await updated(page)
+  await expect(boxes(page).nth(0)).toContainText('G2')
+  await expect(boxes(page).nth(1)).toContainText(/M(?!a)/)
+  await expect(boxes(page).nth(2)).toContainText('–')
+  await side(page).getByRole('button', { name: 'Bregy', exact: true }).focus()
+  await expect(page.getByRole('tooltip')).toHaveText('Bregy#EUW, EUW. Gold II, 45 LP in solo queue. A click shows only this account.')
+  await side(page).getByRole('button', { name: 'High', exact: true }).focus()
+  await expect(page.getByRole('tooltip')).toContainText('Master, 120 LP')
+})
+
+test('@spec ACC-001.S2 ACC-001.S3 ACC-001.S4 ACC-001.S5 the dialog explains what is wrong and keeps the input', async () => {
+  const { page } = await startWith(['Bregy'])
+  const dialog = page.getByRole('dialog', { name: 'Add account' })
+  const problem = dialog.getByRole('alert')
+  const sent = riot.requests.length
+  await addAccount(page, 'Bregy')
+  await expect(problem).toContainText('A Riot ID has a name and a tag with #')
+  await expect(dialog.getByLabel('Riot ID')).toHaveValue('Bregy')
+  expect(riot.requests.length).toBe(sent)
+
+  await addAccount(page, 'Nobody#EUW')
+  await expect(problem).toContainText('Riot does not know this Riot ID')
+  await expect(dialog.getByLabel('Riot ID')).toHaveValue('Nobody#EUW')
+
+  riot.down = true
+  await addAccount(page, 'Bregy#EUW')
+  await expect(problem).toContainText('Riot does not give a proper answer')
+  riot.down = false
+  riot.offline = true
+  await addAccount(page, 'Bregy#EUW')
+  await expect(problem).toContainText('Riot cannot be reached')
+  await expect(dialog.getByLabel('Riot ID')).toHaveValue('Bregy#EUW')
+  riot.offline = false
+
+  await addAccount(page, 'BREGY#euw')
+  await expect(dialog).toHaveCount(0)
+  await expect(boxes(page)).toHaveCount(1)
+  await expect(side(page).getByRole('status')).toHaveText('Bregy is already in the list.')
+  await expect(boxes(page).first()).toHaveAttribute('data-highlighted')
+})
+
+test('@spec ACC-004.S1 ACC-004.S2 ACC-005.S1 ACC-005.S2 ACC-006.S1 ACC-006.S2 STAT-006.S2 the ticks decide what counts', async () => {
+  const { app, page } = await startWith(['A', 'B', 'C'], 6)
+  const main = page.getByRole('main')
+  await expect(number(page, 'Record')).toContainText('11–7')
+  await expect(recent(page).getByRole('row')).toHaveCount(1 + 18)
+  await page.getByRole('checkbox', { name: 'Count C' }).uncheck()
+  await expect(number(page, 'Record')).toContainText('9–3')
+  await expect(number(page, 'Win rate')).toContainText('75.0%')
+  await expect(main).toContainText('2 accounts, 12 games')
+  await expect(recent(page).getByRole('row')).toHaveCount(1 + 12)
+
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Overview' }).click()
+  await expect(number(page, 'Record')).toContainText('9–3')
+  await app.close()
+  const { page: again } = await start()
+  await expect(number(again, 'Record')).toContainText('9–3')
+  await expect(again.getByRole('checkbox', { name: 'Count C' })).not.toBeChecked()
+
+  await side(again).getByRole('button', { name: 'B', exact: true }).click()
+  await expect(number(again, 'Record')).toContainText('3–3')
+  await expect(again.getByRole('checkbox', { checked: true })).toHaveCount(1)
+  await again.getByRole('checkbox', { name: 'Count B' }).uncheck()
+  await expect(again.getByRole('heading', { name: 'No account ticked' })).toBeVisible()
+  await expect(again.locator('.panel')).toHaveCount(1)
+  await expect(again.locator('.panel')).not.toContainText('0')
+  await again.getByRole('button', { name: 'Tick all' }).click()
+  await expect(number(again, 'Record')).toContainText('11–7')
+  await side(again).getByRole('button', { name: 'A', exact: true }).click()
+  await expect(number(again, 'Record')).toContainText('6–0')
+  await side(again).getByRole('button', { name: 'All', exact: true }).click()
+  await expect(number(again, 'Record')).toContainText('11–7')
+})
+
+test('@spec ACC-002.S1 ACC-002.S2 ACC-002.S3 an account can be removed and added again', async () => {
+  const { page } = await startWith(['A', 'B', 'C'], 4)
+  const more = page.getByRole('button', { name: 'Move or remove B' })
+  const question = page.getByRole('dialog', { name: 'Remove B?' })
+  await more.click()
+  await page.getByRole('button', { name: 'Remove', exact: true }).click()
+  await expect(question).toContainText('Its matches stay on this PC')
+  await expect(question.getByRole('heading')).toHaveCSS('font-size', '15px')
+  await question.getByRole('button', { name: 'Cancel' }).click()
+  await expect(more).toBeFocused()
+  await expect(boxes(page)).toHaveCount(3)
+
+  await more.click()
+  await page.getByRole('button', { name: 'Remove', exact: true }).click()
+  await question.getByRole('button', { name: 'Remove', exact: true }).click()
+  await expect(boxes(page)).toHaveCount(2)
+  await expect(page.getByRole('main')).toContainText('2 accounts, 8 games')
+  await expect(footer(page)).toContainText('12 matches stored')
+
+  await addAccount(page, 'B#EUW')
+  await expect(page.getByRole('main')).toContainText('3 accounts, 12 games')
+  await updated(page)
+  expect(riot.matchRequests()).toEqual([])
+})
+
+test('@spec ACC-003.S1 ACC-003.S2 accounts can be moved with the mouse and with the keyboard', async () => {
+  const { app, page } = await startWith(['A', 'B', 'C'])
+  await boxes(page).nth(2).dragTo(boxes(page).nth(0))
+  await expect.poll(() => names(page)).toEqual(['C', 'A', 'B'])
+  await app.close()
+  const { page: again } = await start()
+  await expect.poll(() => names(again)).toEqual(['C', 'A', 'B'])
+
+  const more = again.getByRole('button', { name: 'Move or remove B' })
+  for (const expected of [['C', 'B', 'A'], ['B', 'C', 'A']]) {
+    await more.focus()
+    await again.keyboard.press('Enter')
+    await again.keyboard.press('Tab')
+    await expect(again.getByRole('button', { name: 'Move up' })).toBeFocused()
+    await again.keyboard.press('Enter')
+    await expect.poll(() => names(again)).toEqual(expected)
+    await expect(more).toBeFocused()
+  }
+  await more.click()
+  await expect(again.getByRole('button', { name: 'Move up' })).toBeDisabled()
+  await again.getByRole('button', { name: 'Move down' }).click()
+  await expect.poll(() => names(again)).toEqual(['C', 'B', 'A'])
+})
+
+test('@spec SET-003.S1 SET-003.S2 SET-003.S3 an ended key is announced on every page and quickly replaced', async () => {
+  const { page, players } = await startWith(['A'], 3)
+  riot.play(players, { win: true })
+  riot.keys.delete(GOOD_KEY)
+  await page.getByRole('button', { name: 'Update' }).click()
+  const notice = page.getByText('Your Riot key has ended')
+  await expect(notice).toBeVisible()
+  await expect(number(page, 'Record')).toContainText('3–0')
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await expect(notice).toBeVisible()
+  await expect(page.getByLabel('Riot key')).toHaveCount(1)
+  await expect(page.getByRole('button', { name: 'Replace' })).toHaveCount(0)
+  const sent = riot.requests.length
+  await page.getByRole('button', { name: 'Overview' }).click()
+  await page.getByRole('button', { name: 'Update' }).click()
+  await page.waitForTimeout(500)
+  expect(riot.requests.length).toBe(sent)
+
+  await enterKey(page, SECOND_KEY)
+  await expect(notice).toHaveCount(0)
+  await expect(number(page, 'Record')).toContainText('4–0')
+})
+
+test('@spec SET-004.S2 an account that is not found asks for its current Riot ID', async () => {
+  const { page, players } = await startWith(['Old', 'Other'], 3)
+  players[0]!.name = 'New'
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Replace' }).click()
+  await enterKey(page, SECOND_KEY)
+  await page.getByRole('button', { name: 'Overview' }).click()
+  const field = page.getByLabel('Riot does not find Old#EUW any more')
+  await expect(field).toBeVisible()
+  await expect(page.getByRole('main')).toContainText('2 accounts, 6 games')
+  await field.fill('Other#EUW')
+  await page.keyboard.press('Enter')
+  await expect(boxes(page).first().getByRole('alert')).toHaveText('This account is already in the list.')
+  await field.fill('New#EUW')
+  await page.getByRole('button', { name: 'Connect' }).click()
+  await expect(field).toHaveCount(0)
+  await expect.poll(() => names(page)).toEqual(['New', 'Other'])
+  await expect(page.getByRole('main')).toContainText('2 accounts, 6 games')
+})
+
+test('@spec ACC-008.S1 ACC-008.S2 new games appear by themselves after the start', async () => {
+  const { app, page, players } = await startWith(['A'], 2)
+  await expect(footer(page)).toContainText('Updated just now')
+  await app.close()
+  for (let i = 0; i < 3; i++) riot.play(players)
+  const { page: again } = await start()
+  await expect(again.getByRole('main')).toContainText('1 account, 5 games')
+  await updated(again)
+})
+
+test('@spec ACC-009.S1 ACC-009.S2 ACC-011.S2 progress and waiting are visible on every page', async () => {
+  const player = riot.player('A')
+  for (let i = 60; i > 0; i--) riot.play([player], { startedAt: Date.now() - i * HOUR, minutes: 14 })
+  let refuse = true
+  riot.fault = (_host, path) => {
+    if (!refuse || !/EUW1_/.test(path) || riot.matchRequests().length < 25) return
+    refuse = false
+    return { status: 429, headers: { 'retry-after': '3' } }
+  }
+  const { page } = await start()
+  await firstKey(page)
+  await addAccount(page, 'A#EUW')
+  await expect(footer(page)).toContainText(/\d+ of 60 loaded, less than 1 min left/)
+  await expect(page.getByRole('main')).toContainText(/\d+ of 60 loaded/)
+  await expect(footer(page)).toContainText(/Waiting for Riot, [23] s/)
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await expect(footer(page)).toContainText(/Waiting for Riot, \d s.*of 60 loaded/)
+  await updated(page)
+  await expect(footer(page)).not.toContainText(/Waiting|loaded/)
+  await expect(footer(page)).toContainText('60 matches stored')
+})
+
+test('@spec ACC-012.S1 ACC-012.S2 the status bar tells about missing matches', async () => {
+  const { page, players } = await startWith(['A'], 2)
+  const bad = riot.play(players)
+  riot.play(players)
+  riot.fault = (_host, path) => (path.endsWith(bad) ? { status: 200, body: '{}' } : undefined)
+  const update = page.getByRole('button', { name: 'Update' })
+  await update.click()
+  await expect(footer(page)).toContainText('1 match missing, tried again with the next update')
+  await update.click()
+  await expect.poll(() => riot.matchRequests().filter((id) => id === bad).length).toBe(2)
+  await expect(update).toBeEnabled()
+  await update.click()
+  await expect(footer(page)).toContainText('1 match not available')
+  await expect(footer(page)).not.toContainText('missing')
+})
+
+test('@spec STAT-003.S4 STAT-004.S1 STAT-004.S3 key numbers explain themselves and compare', async () => {
+  const { app, page, players } = await startWith(['A'], 39)
+  await expect(number(page, 'Win rate')).toContainText('100.0%')
+  await expect(page.getByRole('region', { name: 'Key numbers' })).toContainText('too few games to compare')
+  for (const [term, meaning] of [
+    ['Record', 'Wins and losses'],
+    ['Win rate', 'Share of the counted games'],
+    ['KDA', 'divided by all deaths'],
+    ['CS/min', 'Minions and monsters'],
+    ['Vision/min', 'vision score per minute'],
+  ] as const) {
+    await number(page, term).focus()
+    await expect(page.getByRole('tooltip')).toContainText(meaning)
+    await number(page, term).blur()
+    await expect(page.getByRole('tooltip')).toHaveCount(0)
+    await number(page, term).hover()
+    await expect(page.getByRole('tooltip')).toContainText(meaning)
+    await page.mouse.move(400, 500)
+    await expect(page.getByRole('tooltip')).toHaveCount(0)
+  }
+  await app.close()
+  // 39 wins and 1 loss are 97.5%, the last 20 are 95%.
+  riot.play(players, { win: false, startedAt: Date.now() - 60_000 })
+  const { page: again } = await start()
+  await expect(again.getByRole('region', { name: 'Key numbers' })).toContainText('last 20: 95.0% -2.5')
+})
+
+test('@spec STAT-005.S1 STAT-005.S2 STAT-005.S3 recent games, 20 at a time', async () => {
+  const { page, players } = await startWith(['A'], 45)
+  riot.play(players, { role: '', kills: 3, deaths: 0, assists: 4, cs: 210, vision: 45, minutes: 30, win: false, queue: 440, startedAt: Date.now() - 1_000 })
+  await page.getByRole('button', { name: 'Update' }).click()
+  await expect(page.getByRole('main')).toContainText('46 games')
+  const rows = recent(page).getByRole('row')
+  await expect(rows).toHaveCount(1 + 20)
+  expect(await rows.nth(0).getByRole('columnheader').allTextContents()).toEqual(
+    ['Result', 'Champion', 'Opponent', 'Role', 'K / D / A', 'KDA', 'CS/min', 'GD@15', 'Vision/min', 'Queue', 'Account', 'When'],
+  )
+  const cells = await rows.nth(1).getByRole('cell').allTextContents()
+  expect([cells[0], ...cells.slice(2)]).toEqual(['L', '–', '–', '3 / 0 / 4', '7.00', '7.0', '–', '1.50', 'Flex', 'A', 'today'])
+  const more = page.getByRole('button', { name: 'Show 20 more' })
+  await more.click()
+  await expect(rows).toHaveCount(1 + 40)
+  await more.click()
+  await expect(rows).toHaveCount(1 + 46)
+  await expect(more).toHaveCount(0)
+})
+
+test('@spec STAT-006.S1 STAT-006.S3 STAT-006.S4 every empty page names the next step', async () => {
+  const { page } = await start()
+  await connect(page)
+  await expect(page.getByRole('heading', { name: 'Whose games?' })).toBeVisible()
+  await page.getByRole('main').getByRole('button', { name: 'Add account' }).click()
+  riot.player('Empty')
+  await addAccount(page, 'Empty#EUW')
+  await expect(page.getByRole('main')).toContainText('Riot has no finished ranked games for the ticked accounts')
+  await expect(page.getByRole('main')).toContainText('check the region')
+
+  const player = riot.player('B')
+  riot.play([player])
+  riot.play([player])
+  riot.fault = (_host, path) => (/EUW1_/.test(path) ? { status: 429, headers: { 'retry-after': '2' } } : undefined)
+  await addAccount(page, 'B#EUW')
+  await expect(page.getByRole('main')).toContainText('The numbers appear as soon as the first game is stored. 0 of 2 loaded')
+  riot.fault = undefined
+  await expect(number(page, 'Record')).toBeVisible({ timeout: 10_000 })
+})
+
+test('@spec NFR-OFFL-001.S1 NFR-OFFL-001.S2 everything stored works without internet', async () => {
+  const { app, page } = await startWith(['A'], 8)
+  const picture = page.locator('img.portrait').first()
+  await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
+  await updated(page)
+  await page.waitForTimeout(500)
+  const before = await page.getByRole('region', { name: 'Key numbers' }).textContent()
+  await app.close()
+
+  riot.offline = true
+  const again = await start()
+  await expect(footer(again.page)).toContainText('Riot failing, cannot be reached')
+  expect(await again.page.getByRole('region', { name: 'Key numbers' }).textContent()).toBe(before)
+  await expect(again.page.locator('span.portrait')).toHaveCount(0)
+  await again.page.getByRole('button', { name: 'Settings' }).click()
+  await expect(again.page.getByRole('heading', { name: 'Sources' })).toBeVisible()
+  await again.app.close()
+
+  rmSync(join(folder, 'pictures'), { recursive: true })
+  const { page: bare } = await start()
+  await expect(recent(bare).locator('span.portrait')).toHaveCount(16)
+  await expect(bare.locator('.champion', { hasText: 'Jarvan IV' }).first().locator('.portrait')).toHaveText('JI')
+  await expect(bare.locator('.champion', { hasText: 'Ahri' }).first().locator('.portrait')).toHaveText('Ah')
+  riot.offline = false
+  await bare.getByRole('button', { name: 'Update' }).click()
+  await expect(recent(bare).locator('img.portrait')).toHaveCount(16)
+  await expect(bare.locator('span.portrait')).toHaveCount(0)
+})
+
+test('every champion picture is fetched only once', async () => {
+  const { app, page } = await startWith(['A'], 20)
+  await expect(recent(page).locator('img.portrait')).toHaveCount(40)
+  // One that is still on its way when the app closes would rightly be asked for again.
+  const arrived = (img: HTMLImageElement) => img.complete && img.naturalWidth > 0
+  for (const picture of await page.locator('img.portrait').all()) await expect.poll(() => picture.evaluate(arrived)).toBe(true)
+  await updated(page)
+  await app.close()
+  const { page: again } = await start()
+  await expect(recent(again).locator('img.portrait')).toHaveCount(40)
+  await updated(again)
+  const pictures = riot.dragonRequests.filter((path) => path.includes('/img/'))
+  expect(pictures.length).toBe(new Set(pictures).size)
+})
+
+test('only the list of accounts scrolls when there are many', async () => {
+  const { page } = await startWith(Array.from({ length: 24 }, (_, i) => `Account ${i}`))
+  await expect(boxes(page)).toHaveCount(24)
+  await expect(side(page).getByRole('button', { name: 'Add account' })).toBeInViewport()
+  await expect(side(page).getByRole('button', { name: 'Overview' })).toBeInViewport()
+  await boxes(page).nth(23).scrollIntoViewIfNeeded()
+  await expect(boxes(page).nth(23)).toBeInViewport()
+  await expect(side(page).getByRole('button', { name: 'Overview' })).toBeInViewport()
+})

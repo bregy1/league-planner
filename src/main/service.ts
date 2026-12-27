@@ -1,0 +1,272 @@
+import { sameRiotId } from '../core/match'
+import type { RegionId } from '../core/regions'
+import { canBeSent, cleanKey, keyEnd, parseRiotId, patchName, withState } from '../core/rules'
+import { filterGames, groupGames, kda, keyNumbers, perMinute, sortGroups, trend, type Game } from '../core/stats'
+import type {
+  Account,
+  AddResult,
+  AppState,
+  Empty,
+  EmptyReason,
+  Filters,
+  Grouping,
+  KeyResult,
+  Measure,
+  Overview,
+  RecentGame,
+  Scope,
+  Statistics,
+} from '../core/types'
+import type { AccountRow, Store } from '../data/store'
+import type { DataDragon } from '../sources/dataDragon'
+import { SourceError } from '../sources/http'
+import type { Clock } from '../sources/limiter'
+import type { Riot, RiotAccount } from '../sources/riot'
+import type { KeyStore } from './keyStore'
+import type { Sync } from './sync'
+
+const DAY = 24 * 60 * 60 * 1000
+/** spec: A-27 — how long the player waits in front of a dialog. */
+const PATIENCE = 5_000
+/** spec: STAT-011 */
+const MOST_PLAYED = 7
+
+interface Parts {
+  store: Store
+  keys: KeyStore
+  riot: Riot
+  sync: Sync
+  dataDragon: DataDragon
+  clock: Clock
+  locale(): string
+  /** Called when something changed that the screens show. */
+  changed(): void
+}
+
+export function createService({ store, keys, riot, sync, dataDragon, clock, locale, changed }: Parts) {
+  const shownAccounts = async () => (await store.accounts()).filter((account) => account.removedAt === null)
+
+  /** Asks Riot for an account while the player is waiting. */
+  async function lookUp(region: RegionId, input: string): Promise<RiotAccount | Extract<AddResult, { ok: false }>> {
+    const riotId = parseRiotId(input)
+    if (!riotId) return { ok: false, reason: 'format' }
+    try {
+      return await riot.findAccount(region, riotId.name, riotId.tag, { patience: PATIENCE })
+    } catch (error) {
+      if (!(error instanceof SourceError)) throw error
+      const { problem } = error
+      if (problem === 'notFound') return { ok: false, reason: 'notFound' }
+      if (problem === 'limit') return { ok: false, reason: 'wait', seconds: error.waitSeconds }
+      await store.recordError('riot', clock.now(), problem)
+      changed()
+      if (problem === 'offline' || problem === 'rejected') return { ok: false, reason: problem }
+      return { ok: false, reason: 'fault' }
+    }
+  }
+
+  /** Whether a stored account is the one Riot described. Without a player ID only the name can tell. */
+  const isSame = (row: AccountRow, region: RegionId, found: RiotAccount) =>
+    row.puuid === null
+      ? row.region === region && sameRiotId(`${row.name}#${row.tag}`, `${found.name}#${found.tag}`)
+      : row.puuid === found.puuid
+
+  /** Asks for the current patch at most once a day, and for the champions once per patch. */
+  async function refreshPatch(): Promise<void> {
+    const source = (await store.sources()).find((s) => s.source === 'dataDragon')
+    let version = source?.version ?? null
+    try {
+      if (!version || !source?.versionAt || clock.now() - source.versionAt >= DAY) {
+        version = await dataDragon.latestVersion()
+        await store.recordSuccess('dataDragon', clock.now(), version)
+        changed()
+      }
+      if ((await store.championVersion()) === version) return
+      await store.saveChampions(version, await dataDragon.champions(version), clock.now())
+      await store.recordSuccess('dataDragon', clock.now())
+    } catch (error) {
+      if (!(error instanceof SourceError)) throw error
+      await store.recordError('dataDragon', clock.now(), error.problem)
+    }
+    changed()
+  }
+
+  /** spec: STAT-001, STAT-006, STAT-007 — the games of a page, or why there are none. */
+  async function select(filters: Filters): Promise<Empty | { kind: 'games'; scope: Scope; games: Game[] }> {
+    const accounts = await shownAccounts()
+    const ticked = accounts.filter((account) => account.selected)
+    const all = await store.games(ticked.map(({ id }) => id))
+    if (all.length === 0) return { kind: 'empty', reason: await emptyReason(accounts, ticked) }
+    const games = filterGames(all, filters, clock.now(), await store.currentSeason())
+    const oldest = games.at(-1)
+    if (!oldest) return { kind: 'empty', reason: 'filtered' }
+    return { kind: 'games', scope: { accounts: ticked.length, games: games.length, since: oldest.startedAt }, games }
+  }
+
+  async function update(): Promise<void> {
+    sync.start()
+    await refreshPatch()
+  }
+
+  return {
+    async getState(): Promise<AppState> {
+      const key = keys.load()
+      const sources = (await store.sources()).map(withState)
+      const version = sources.find((s) => s.source === 'dataDragon')?.version
+      return {
+        kind: 'ready',
+        keyEnd: key === null ? null : keyEnd(key),
+        keyRejected: riot.isRejected(),
+        locale: locale(),
+        status: { patch: version ? patchName(version) : null, storedMatches: await store.countMatches(), sources },
+        accounts: (await shownAccounts()).map(toAccount),
+        sync: await sync.state(),
+      }
+    },
+
+    /** spec: STAT-001 to STAT-011 */
+    async getOverview(filters: Filters, recentGames: number): Promise<Overview> {
+      // spec: STAT-007.S5
+      const found = await select({ ...filters, role: null })
+      if (found.kind === 'empty') return found
+      const { scope, games } = found
+      const champions = sortGroups(groupGames(games, 'champion'), 'games', true, ({ champion }) => champion!.name)
+      return {
+        kind: 'numbers',
+        ...scope,
+        ...keyNumbers(games),
+        trend: trend(games, 'winRate'),
+        mostPlayed: champions.slice(0, MOST_PLAYED),
+        recent: games.slice(0, recentGames).map(toRecentGame),
+      }
+    },
+
+    /** spec: STAT-007 to STAT-014 */
+    async getStatistics(filters: Filters, grouping: Grouping, measure: Measure): Promise<Statistics> {
+      const found = await select(filters)
+      if (found.kind === 'empty') return found
+      const { scope, games } = found
+      return { kind: 'numbers', ...scope, trend: trend(games, measure), groups: groupGames(games, grouping) }
+    },
+
+    /** spec: SET-002, SET-003, SET-004 */
+    async submitKey(input: string): Promise<KeyResult> {
+      const key = cleanKey(input)
+      if (!canBeSent(key)) return { ok: false, reason: 'rejected' }
+      try {
+        await riot.checkKey(key)
+      } catch (error) {
+        if (!(error instanceof SourceError)) throw error
+        // A rejected key is a proper answer, so Riot does not count as failing (A-23).
+        if (error.problem === 'rejected') return { ok: false, reason: 'rejected' }
+        await store.recordError('riot', clock.now(), error.problem)
+        changed()
+        return { ok: false, reason: 'notChecked' }
+      }
+      await store.recordSuccess('riot', clock.now())
+      if (key !== keys.load()) {
+        // First, because an account without a player ID is simply looked up again, whichever key is stored.
+        await sync.stop()
+        await store.forgetPlayerIds(clock.now())
+        if (!keys.save(key)) {
+          sync.start()
+          changed()
+          return { ok: false, reason: 'notStored' }
+        }
+      }
+      riot.setKey(key)
+      sync.start()
+      changed()
+      return { ok: true }
+    },
+
+    /** spec: ACC-001, ACC-002.S3 */
+    async addAccount(input: string, region: RegionId): Promise<AddResult> {
+      const found = await lookUp(region, input)
+      if ('ok' in found) return found
+      const now = clock.now()
+      const same = (await store.accounts()).find((row) => isSame(row, region, found))
+      if (same && same.removedAt === null) return { ok: true, id: same.id, existed: true }
+      const id = same?.id ?? (await store.addAccount({ ...found, region }, now))
+      if (same) {
+        // Another region means other matches and another rank.
+        const moved = same.region === region ? {} : { region, checkedAt: null, tier: null, division: null, points: null }
+        const back = { nameCheckedAt: now, notFound: false, removedAt: null, selected: true }
+        await store.changeAccount(id, { ...found, ...moved, ...back }, now)
+        await store.moveAccount(id, (await shownAccounts()).length - 1, now)
+      }
+      sync.start(id)
+      changed()
+      return { ok: true, id, existed: false }
+    },
+
+    /** spec: SET-004.S2 */
+    async reconnectAccount(id: string, input: string): Promise<AddResult> {
+      const accounts = await store.accounts()
+      const account = accounts.find((row) => row.id === id && row.removedAt === null)
+      if (!account) throw new Error('Unknown account')
+      const found = await lookUp(account.region, input)
+      if ('ok' in found) return found
+      if (accounts.some((row) => row.id !== id && row.removedAt === null && isSame(row, account.region, found))) {
+        return { ok: false, reason: 'existed' }
+      }
+      await store.changeAccount(id, { ...found, nameCheckedAt: clock.now(), notFound: false }, clock.now())
+      sync.start(id)
+      changed()
+      return { ok: true, id, existed: false }
+    },
+
+    /** spec: ACC-002 */
+    async removeAccount(id: string): Promise<void> {
+      await store.changeAccount(id, { removedAt: clock.now() }, clock.now())
+      sync.lookAgain()
+      changed()
+    },
+
+    /** spec: ACC-003 */
+    async moveAccount(id: string, position: number): Promise<void> {
+      await store.moveAccount(id, position, clock.now())
+      changed()
+    },
+
+    /** spec: ACC-004 to ACC-006 */
+    async selectAccounts(ids: string[]): Promise<void> {
+      await store.selectAccounts(ids, clock.now())
+      changed()
+    },
+
+    /** spec: ACC-008 */
+    update,
+
+    /** Called once when the app starts. */
+    async open(): Promise<void> {
+      riot.setKey(keys.load())
+      await update()
+    },
+  }
+
+  /** spec: STAT-006 */
+  async function emptyReason(accounts: AccountRow[], ticked: AccountRow[]): Promise<EmptyReason> {
+    if (accounts.length === 0) return 'noAccount'
+    if (ticked.length === 0) return 'noneTicked'
+    const { open, unavailable } = await store.progress(ticked.map(({ id }) => id))
+    const unchecked = ticked.some((account) => account.checkedAt === null)
+    if (open + unavailable === 0 && !unchecked) return 'noGames'
+    return (await sync.state()).running ? 'loading' : 'notLoaded'
+  }
+}
+
+function toAccount({ id, name, tag, region, selected, notFound, tier, division, points }: AccountRow): Account {
+  const rank = tier === null ? null : { tier, division: division ?? '', points: points ?? 0 }
+  return { id, name, tag, region, selected, notFound, rank }
+}
+
+function toRecentGame({ seconds, patch: _patch, cs, vision, ...row }: Game): RecentGame {
+  return {
+    ...row,
+    kda: kda(row.kills, row.deaths, row.assists),
+    cs: perMinute(cs, seconds),
+    vision: perMinute(vision, seconds),
+  }
+}
+
+export type Service = ReturnType<typeof createService>

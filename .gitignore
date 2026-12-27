@@ -1,0 +1,10 @@
+node_modules/
+out/
+dist/
+test-results/
+playwright-report/
+*.log
+.env*
+*.sqlite
+*.sqlite-*
+.claude/settings.local.json

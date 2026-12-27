@@ -1,0 +1,88 @@
+# Screens
+
+Navigation, screen inventory and the states of every screen. Behaviour lives in the requirements (`product/`); this file says where it appears. Look and feel come from `direction.md` and `tokens.md`; the mockup shows the target picture.
+
+Screens are added here when their area gets requirements. This is the state for slices 0 to 2.
+
+## Navigation map
+
+- App start
+  - no key stored → SCR-setup → SCR-add-account → SCR-overview
+  - key stored → SCR-overview
+  - stored data not readable → message with the file location (SET-008)
+- SCR-shell (around every page except SCR-setup)
+  - Sidebar: pages, account boxes, "Add account" → SCR-add-account
+  - Status bar: sources, update, settings → SCR-settings
+
+A page appears in the sidebar once it is built; there are no dead entries. The switch between Solo and Team appears with the first team page (A-18).
+
+## Inventory
+
+| Screen | Name | Area | Reached from |
+|---|---|---|---|
+| SCR-setup | First start | SET | App start without a key |
+| SCR-shell | Frame: sidebar and status bar | SET, ACC | Always visible |
+| SCR-add-account | Add account (dialog) | ACC | Sidebar, SCR-setup, empty overview |
+| SCR-overview | Overview | STAT | App start, sidebar |
+| SCR-statistics | Statistics | STAT | Sidebar, "All champions" on SCR-overview |
+| SCR-settings | Settings | SET | Right end of the status bar |
+
+## States per screen
+
+### SCR-setup First start
+- **Purpose:** connect the app to Riot once.
+- **Requirements:** SET-001, SET-002
+- **States:**
+  - **default:** short explanation, link to Riot's developer page, key field, button
+  - **loading:** button disabled, "Checking"
+  - **error:** `setup.key.rejected` or `setup.key.notChecked` below the field; the input stays
+
+### SCR-shell Frame
+- **Purpose:** navigation, whose data, how fresh.
+- **Requirements:** SET-003, SET-005, ACC-002 to ACC-011, ACC-014
+- **States:**
+  - **default:** account boxes with checkbox, name, rank; status bar with patch, stored matches, sources, last update
+  - **account not found:** field for the current Riot ID in its box (SET-004)
+  - **matches missing:** the status bar says how many will be tried again and how many are not available
+  - **empty:** no account: only "Add account"
+  - **loading:** progress and remaining time in the status bar, first of the matches, then of the gold at 15 minutes
+  - **waiting for Riot:** remaining waiting time in the status bar
+  - **key expired:** notice with key field above every page
+  - **offline:** the status bar says so; everything else stays usable
+  - **many accounts:** from the point where they no longer fit, only the list of accounts scrolls
+- **Notes for design:** moving and removing an account sit in a small menu on the box, so both work by keyboard. The window cannot be narrower than 960, because the table of recent games needs that.
+
+### SCR-add-account Add account
+- **Purpose:** add an own account.
+- **Requirements:** ACC-001
+- **States:**
+  - **default:** field for the Riot ID with an example, region set to EUW
+  - **loading:** button disabled, "Looking up"
+  - **error:** `account.add.notFound`, `account.add.format`, `account.add.wait`, `source.offline` or `source.fault` below the field; the input stays
+
+### SCR-overview Overview
+- **Purpose:** how am I doing, over all accounts?
+- **Requirements:** STAT-001 to STAT-011, ACC-009
+- **States:**
+  - **default:** filters for period and queue at the top; key numbers in one strip, trend of the win rate, most played champions, table of recent games
+  - **nothing matches the filters:** `stat.empty.filtered` with a button to show all games
+  - **too few games for a trend:** a sentence in its place
+  - **empty:** the four cases of STAT-006, and "no games loaded yet" when the last update could not load any
+  - **loading:** numbers of what is already there, with "100 of 1,000 loaded"
+  - **offline:** same as default
+
+### SCR-statistics Statistics
+- **Purpose:** where do my numbers come from, and which way do they go?
+- **Requirements:** STAT-001, STAT-007 to STAT-010, STAT-012 to STAT-014
+- **States:**
+  - **default:** filters for period, queue and role at the top; trend with a choice of the key number; breakdown with a choice of the grouping
+  - **empty:** as on SCR-overview; when nothing matches the filters, a button to show all games
+  - **too few games:** a sentence in place of the trend; the breakdown stays
+  - **loading, offline:** as on SCR-overview
+
+### SCR-settings Settings
+- **Purpose:** change the key, see the sources in detail, read the Riot notice.
+- **Requirements:** SET-002, SET-005, SET-006
+- **States:**
+  - **default:** last four characters of the key with "Replace"; list of sources with last success and last error; notice
+  - **error:** as in SCR-setup

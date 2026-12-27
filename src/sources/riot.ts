@@ -1,0 +1,266 @@
+import { z } from 'zod'
+import { ROLES, type Course, type Match } from '../core/match'
+import { regionOf, REGIONS, type Cluster, type RegionId } from '../core/regions'
+import type { Rank } from '../core/types'
+import { getText, parseJson, SourceError, type Fetch } from './http'
+import { createLimiter, type Clock, type Limiter, type Priority } from './limiter'
+
+type Host = string
+
+export const riotAddress = (host: Host) => `https://${host}.api.riotgames.com`
+/** spec: NFR-PRIV-001 — every address the app may ask at Riot. */
+export const RIOT_ORIGINS = [...new Set(REGIONS.flatMap((region) => [region.id, region.cluster]))].map(riotAddress)
+
+/** Riot IDs can be looked up at any of three addresses. */
+const accountHost = (region: RegionId): Host => {
+  const { cluster } = regionOf(region)
+  return cluster === 'sea' ? 'asia' : cluster
+}
+
+/** The number of matches Riot lists in one request. */
+export const LIST_SIZE = 100
+/** Used when Riot asks to wait without saying how long. */
+const DEFAULT_WAIT = 10
+
+const platform = z.object({ id: z.string() })
+const riotAccount = z.object({ puuid: z.string().min(1), gameName: z.string().min(1), tagLine: z.string().min(1) })
+const entries = z.array(
+  z.object({ queueType: z.string(), tier: z.string(), rank: z.string(), leaguePoints: z.number() }),
+)
+const list = z.array(z.string())
+const amount = z.number().int().nonnegative()
+const matchAnswer = z.object({
+  metadata: z.object({ matchId: z.string().min(1) }),
+  info: z.object({
+    queueId: z.number().int(),
+    gameStartTimestamp: z.number().int().positive(),
+    gameEndTimestamp: z.number().optional(),
+    gameDuration: z.number().nonnegative(),
+    gameVersion: z.string(),
+    endOfGameResult: z.string().optional(),
+    participants: z
+      .array(
+        z.object({
+          participantId: z.number().int(),
+          puuid: z.string(),
+          riotIdGameName: z.string().optional(),
+          riotIdTagline: z.string().optional(),
+          teamId: z.number().int(),
+          teamPosition: z.string(),
+          championId: z.number().int(),
+          championName: z.string(),
+          win: z.boolean(),
+          kills: amount,
+          deaths: amount,
+          assists: amount,
+          totalMinionsKilled: amount,
+          neutralMinionsKilled: amount,
+          visionScore: z.number().nonnegative(),
+          gameEndedInEarlySurrender: z.boolean().optional(),
+        }),
+      )
+      .min(1),
+  }),
+})
+
+const courseAnswer = z.object({
+  metadata: z.object({ matchId: z.string().min(1) }),
+  info: z.object({
+    frames: z.array(
+      z.object({
+        timestamp: amount,
+        participantFrames: z.record(
+          z.string(),
+          z.object({ participantId: z.number().int(), totalGold: z.number(), minionsKilled: amount, jungleMinionsKilled: amount, xp: amount, level: amount }),
+        ),
+      }),
+    ),
+  }),
+})
+
+function check<T>(schema: z.ZodType<T>, text: string): T {
+  const answer = schema.safeParse(parseJson(text))
+  if (!answer.success) throw new SourceError('unexpected')
+  return answer.data
+}
+
+/** Takes the values the statistics need out of Riot's answer. Everything else stays in the stored answer. */
+export function readMatch(text: string): Match {
+  const { metadata, info } = check(matchAnswer, text)
+  const remake = info.participants.some((player) => player.gameEndedInEarlySurrender)
+  const complete = !info.endOfGameResult || info.endOfGameResult === 'GameComplete'
+  return {
+    id: metadata.matchId,
+    queueId: info.queueId,
+    startedAt: info.gameStartTimestamp,
+    // Riot: without an end time, the length is given in milliseconds.
+    seconds: Math.round(info.gameEndTimestamp === undefined ? info.gameDuration / 1_000 : info.gameDuration),
+    patch: info.gameVersion.split('.').slice(0, 2).join('.'),
+    outcome: remake ? 'remake' : complete ? 'finished' : 'aborted',
+    players: info.participants.map((player) => ({
+      number: player.participantId,
+      puuid: player.puuid,
+      riotId: player.riotIdGameName ? `${player.riotIdGameName}#${player.riotIdTagline ?? ''}` : null,
+      side: player.teamId,
+      role: ROLES.find((role) => role === player.teamPosition) ?? null,
+      championId: player.championId,
+      championName: player.championName,
+      win: player.win,
+      kills: player.kills,
+      deaths: player.deaths,
+      assists: player.assists,
+      cs: player.totalMinionsKilled + player.neutralMinionsKilled,
+      vision: Math.round(player.visionScore),
+    })),
+  }
+}
+
+/** spec: A-34 */
+export function readCourse(text: string): Course & { matchId: string } {
+  const { metadata, info } = check(courseAnswer, text)
+  const numbers = Object.values(info.frames[0]?.participantFrames ?? {}).map(({ participantId }) => participantId)
+  const minutes = info.frames.map(({ participantFrames }) => new Map(Object.values(participantFrames).map((f) => [f.participantId, f])))
+  if (minutes.some((minute) => numbers.some((number) => !minute.has(number)))) throw new SourceError('unexpected')
+  const players = numbers.map((number) => {
+    const course = minutes.map((minute) => minute.get(number)!)
+    return {
+      number,
+      gold: course.map(({ totalGold }) => totalGold),
+      cs: course.map(({ minionsKilled, jungleMinionsKilled }) => minionsKilled + jungleMinionsKilled),
+      xp: course.map(({ xp }) => xp),
+      level: course.map(({ level }) => level),
+    }
+  })
+  return { matchId: metadata.matchId, times: info.frames.map(({ timestamp }) => timestamp), players }
+}
+
+export interface RiotAccount {
+  puuid: string
+  name: string
+  tag: string
+}
+
+interface Options {
+  /** Decides how much of the limit it may use. Without it: the player is waiting, so all of it. */
+  priority?: Priority
+  /** Gives up with the problem `limit` when it would take longer than this, in milliseconds. */
+  patience?: number
+  signal?: AbortSignal
+}
+
+interface Parts {
+  fetch: Fetch
+  clock: Clock
+  /** Called when Riot asks for a break. */
+  paused(): void
+  address?: (host: Host) => string
+}
+
+/** spec: NFR-SEC-001 — the only place that sends the key. */
+export function createRiot({ fetch, clock, paused, address = riotAddress }: Parts) {
+  let key: string | null = null
+  let rejected = false
+  let pausedUntil = 0
+  let limiters = new Map<Host, Limiter>()
+
+  function limiterOf(host: Host): Limiter {
+    const limiter = limiters.get(host) ?? createLimiter(clock)
+    limiters.set(host, limiter)
+    return limiter
+  }
+
+  const send = (host: Host, path: string, sentKey: string, signal?: AbortSignal) =>
+    getText(fetch, address(host) + path, { headers: { 'X-Riot-Token': sentKey }, signal })
+
+  /** spec: SET-003, ACC-011 — waits as long as the limits or Riot ask for, and stops once the key was rejected. */
+  async function ask(host: Host, path: string, { priority = 'now', patience = Infinity, signal }: Options = {}): Promise<string> {
+    for (;;) {
+      const used = key
+      if (used === null || rejected) throw new SourceError('rejected')
+      const limiter = limiterOf(host)
+      const pause = pausedUntil - clock.now()
+      const wait = Math.max(pause, limiter.delay(priority))
+      if (wait > patience) throw new SourceError('limit', Math.ceil(wait / 1_000))
+      if (pause > 0) {
+        await clock.wait(pause, signal)
+        continue
+      }
+      await limiter.take(priority, signal)
+      // While waiting, another request may have been refused, or the key replaced.
+      if (used !== key || rejected || pausedUntil > clock.now()) continue
+      try {
+        const { body, headers } = await send(host, path, used, signal)
+        limiter.learn(headers)
+        return body
+      } catch (error) {
+        if (!(error instanceof SourceError)) throw error
+        if (used !== key) continue
+        if (error.problem === 'rejected') rejected = true
+        if (error.problem !== 'limit') throw error
+        pausedUntil = Math.max(pausedUntil, clock.now() + (error.waitSeconds ?? DEFAULT_WAIT) * 1_000)
+        paused()
+      }
+    }
+  }
+
+  async function account(host: Host, path: string, options?: Options): Promise<RiotAccount> {
+    const { puuid, gameName, tagLine } = check(riotAccount, await ask(host, path, options))
+    return { puuid, name: gameName, tag: tagLine }
+  }
+
+  return {
+    /**
+     * spec: SET-002 — resolves when Riot accepts the key, otherwise throws a SourceError.
+     * It does not wait: a new key has limits of its own, and the player is watching.
+     */
+    async checkKey(candidate: string): Promise<void> {
+      check(platform, (await send('euw1', '/lol/status/v4/platform-data', candidate)).body)
+    },
+    setKey(next: string | null): void {
+      if (next !== key) {
+        limiters = new Map()
+        pausedUntil = 0
+      }
+      key = next
+      rejected = false
+    },
+    isRejected: () => rejected,
+    /** The time until which Riot asked to wait, or null. */
+    waitingUntil: () => (pausedUntil > clock.now() ? pausedUntil : null),
+    /** How long until the next match or course may be loaded, in milliseconds. */
+    turnIn: (cluster: Cluster, priority: Priority) =>
+      Math.max(pausedUntil - clock.now(), limiterOf(cluster).delay(priority)),
+    /** How long it takes to load so many of them, in milliseconds. */
+    timeFor: (cluster: Cluster, amount: number, priority: Priority) =>
+      Math.max(0, pausedUntil - clock.now()) + limiterOf(cluster).timeFor(amount, priority),
+
+    findAccount: (region: RegionId, name: string, tag: string, options?: Options) =>
+      account(
+        accountHost(region),
+        `/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(name)}/${encodeURIComponent(tag)}`,
+        options,
+      ),
+    accountOf: (region: RegionId, puuid: string, options?: Options) =>
+      account(accountHost(region), `/riot/account/v1/accounts/by-puuid/${encodeURIComponent(puuid)}`, options),
+    /** Rank in solo queue, or null without one. */
+    async rank(region: RegionId, puuid: string, options?: Options): Promise<Rank | null> {
+      const answer = check(entries, await ask(region, `/lol/league/v4/entries/by-puuid/${encodeURIComponent(puuid)}`, options))
+      const solo = answer.find((entry) => entry.queueType === 'RANKED_SOLO_5x5')
+      return solo ? { tier: solo.tier, division: solo.rank, points: solo.leaguePoints } : null
+    },
+    /** One page of the ranked matches of a player, newest first. */
+    async rankedMatches(region: RegionId, puuid: string, start: number, options?: Options): Promise<string[]> {
+      const query = `type=ranked&start=${start}&count=${LIST_SIZE}`
+      const path = `/lol/match/v5/matches/by-puuid/${encodeURIComponent(puuid)}/ids?${query}`
+      return check(list, await ask(regionOf(region).cluster, path, options))
+    },
+    /** Riot's complete answer for a match. */
+    match: (region: RegionId, id: string, options?: Options) =>
+      ask(regionOf(region).cluster, `/lol/match/v5/matches/${encodeURIComponent(id)}`, { ...options, priority: 'match' }),
+    /** What happened in a match, minute by minute. */
+    course: (region: RegionId, id: string, options?: Options) =>
+      ask(regionOf(region).cluster, `/lol/match/v5/matches/${encodeURIComponent(id)}/timeline`, { ...options, priority: 'course' }),
+  }
+}
+
+export type Riot = ReturnType<typeof createRiot>

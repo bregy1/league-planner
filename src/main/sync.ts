@@ -1,0 +1,325 @@
+import { findPlayer, nextMatch, oldestMatch, regionOfMatch, serverOf } from '../core/match'
+import { regionOf, type Cluster, type RegionId } from '../core/regions'
+import type { Problem, SyncState } from '../core/types'
+import type { AccountRow, CourseRow, Link, Store } from '../data/store'
+import { SourceError } from '../sources/http'
+import type { Clock } from '../sources/limiter'
+import { LIST_SIZE, readCourse, readMatch, type Riot } from '../sources/riot'
+
+const DAY = 24 * 60 * 60 * 1000
+/** After so many requests in a row without an answer, the last ones for matches far apart, Riot as a whole is not working. */
+const MAX_FAULTS = 4
+
+/** Something to ask Riot for: a match, or afterwards its course for the gold at 15 minutes (ACC-014). */
+interface Job {
+  kind: 'match' | 'course'
+  matchId: string
+  accountId: string
+  tries: number
+}
+const keyOf = ({ kind, matchId }: Job) => `${kind} ${matchId}`
+
+interface Run {
+  stop: AbortController
+  /** Ends a wait early, because there is something more urgent to do. */
+  wake: AbortController
+  /** Accounts that need no further look in this update. */
+  checked: Set<string>
+  /** Jobs that are not tried again in this update. */
+  tried: Set<string>
+  /** Only courses are left. For the player the update is finished. */
+  finished: boolean
+  done: Promise<void>
+}
+
+interface Parts {
+  store: Store
+  riot: Riot
+  clock: Clock
+  changed(): void
+}
+
+/** spec: ACC-008 to ACC-014 — the update queue. One request at a time, so the newest match always comes first. */
+export function createSync({ store, riot, clock, changed }: Parts) {
+  let run: Run | undefined
+  let failed = false
+
+  const shownAccounts = async () => (await store.accounts()).filter((account) => account.removedAt === null)
+  const recordError = (problem: Problem) => store.recordError('riot', clock.now(), problem)
+
+  /** Makes sure that Riot's player ID and the name are current. Returns null when Riot does not know the account. */
+  async function identify(account: AccountRow, signal: AbortSignal): Promise<string | null> {
+    const { id, region, name, tag, puuid, nameCheckedAt } = account
+    // spec: A-26
+    if (puuid && nameCheckedAt !== null && clock.now() - nameCheckedAt < DAY) return puuid
+    let found
+    try {
+      found = puuid ? await riot.accountOf(region, puuid, { signal }).catch(unknown) : undefined
+      // spec: SET-004
+      found ??= await riot.findAccount(region, name, tag, { signal })
+    } catch (error) {
+      if (!(error instanceof SourceError) || error.problem !== 'notFound') throw error
+      await store.changeAccount(id, { puuid: null, notFound: true }, clock.now())
+      return null
+    }
+    await store.changeAccount(id, { ...found, nameCheckedAt: clock.now(), notFound: false }, clock.now())
+    return found.puuid
+  }
+
+  /** Riot does not know a player ID that belongs to another key. */
+  function unknown(error: unknown): undefined {
+    if (!(error instanceof SourceError) || error.problem !== 'notFound') throw error
+  }
+
+  /** Puts the matches that are not stored yet on the list, and fetches the rank. */
+  async function check(account: AccountRow, signal: AbortSignal): Promise<void> {
+    const puuid = await identify(account, signal)
+    if (puuid === null) return
+    const options = { signal }
+
+    const known = await store.knownMatches(account.id)
+    const fresh = new Set<string>()
+    for (let start = 0; ; start += LIST_SIZE) {
+      const page = await riot.rankedMatches(account.region, puuid, start, options).catch(unknown)
+      if (!page) {
+        // Not even known a moment ago: only then is it an unknown answer.
+        if (account.puuid === null) throw new SourceError('unexpected')
+        await store.changeAccount(account.id, { puuid: null }, clock.now())
+        return check({ ...account, puuid: null }, signal)
+      }
+      for (const id of page) if (!known.has(id)) fresh.add(id)
+      // The list is stored in one step, so everything older than a listed match is known as well. A match further up
+      // may be known only because another own account played in it.
+      if (page.length < LIST_SIZE || (account.checkedAt !== null && known.has(page.at(-1)!))) break
+    }
+    await store.addJobs(account.id, [...fresh], clock.now())
+    await store.changeAccount(account.id, { checkedAt: clock.now() }, clock.now())
+    changed()
+
+    const rank = await riot.rank(account.region, puuid, options)
+    const { tier = null, division = null, points = null } = rank ?? {}
+    await store.changeAccount(account.id, { tier, division, points }, clock.now())
+  }
+
+  /** Fetches a match unless it is stored already, and links it to the own accounts in it. */
+  async function load(matchId: string, wantedBy: AccountRow[], signal: AbortSignal): Promise<number> {
+    const stored = await store.rawMatch(matchId)
+    if (stored !== null) {
+      const match = readMatch(stored)
+      const links = linksTo(match, wantedBy)
+      if (links.length === wantedBy.length) {
+        await store.linkMatch(matchId, links, clock.now())
+        return match.startedAt
+      }
+    }
+    const answer = await riot.match(regionOfMatch(matchId, wantedBy[0]!.region), matchId, { signal })
+    const match = readMatch(answer)
+    const everyone = await store.accounts()
+    const links = linksTo(match, everyone)
+    if (match.id !== matchId || wantedBy.some(({ id }) => !links.some((link) => link.accountId === id))) {
+      throw new SourceError('unexpected')
+    }
+    await store.saveMatch(match, answer, links, clock.now())
+    return match.startedAt
+  }
+
+  async function loadCourse(region: RegionId, matchId: string, signal: AbortSignal): Promise<void> {
+    const { matchId: id, ...course } = readCourse(await riot.course(region, matchId, { signal }))
+    if (id !== matchId) throw new SourceError('unexpected')
+    await store.saveCourse(matchId, course, clock.now())
+  }
+
+  const countTry = ({ kind, matchId }: Job, pause = 0) =>
+    kind === 'match' ? store.countTry(matchId, clock.now(), pause) : store.countCourseTry(matchId, clock.now(), pause)
+
+  /** spec: ACC-014 — what is still open: matches first, and only when there are none, their courses. */
+  async function openJobs(accounts: AccountRow[], tried: Set<string>): Promise<Job[]> {
+    // An account that Riot does not find now could not be recognised in its matches (SET-004.S2).
+    const found = accounts.filter(({ puuid }) => puuid !== null)
+    const open = (jobs: Omit<Job, 'kind'>[], kind: Job['kind']) =>
+      jobs.map((job): Job => ({ ...job, kind })).filter((job) => !tried.has(keyOf(job)))
+    const matches = open(await store.openMatches(found.map(({ id }) => id)), 'match')
+    if (matches.length > 0) return matches
+    const courses = await store.courses(accounts.map(({ id }) => id))
+    return open(courses.filter(({ state }) => state === 'open'), 'course')
+  }
+
+  function linksTo(match: ReturnType<typeof readMatch>, accounts: AccountRow[]): Link[] {
+    return accounts.flatMap((account) => {
+      const player = findPlayer(match, account)
+      return player ? [{ accountId: account.id, number: player.number }] : []
+    })
+  }
+
+  async function work(current: Run): Promise<void> {
+    const { checked, tried } = current
+    const { signal } = current.stop
+    const lastLoaded = new Map<string, number>()
+    /** Requests in a row that Riot did not answer. For a job it is not clear yet whose fault it was. */
+    let faults: (Job | undefined)[] = []
+    /** What Riot has delivered in this update. */
+    const delivered = new Set<Job['kind']>()
+
+    /** spec: ACC-012 — false when it makes no sense to go on. */
+    async function attempt(action: () => Promise<void>, job?: Job): Promise<boolean> {
+      try {
+        await action()
+      } catch (error) {
+        if (!(error instanceof SourceError)) throw error
+        if (error.problem === 'notFound' || error.problem === 'unexpected') {
+          // Riot did answer: only this one thing is wrong.
+          if (error.problem === 'unexpected') await recordError(error.problem)
+          if (job) await countTry(job)
+          changed()
+          return true
+        }
+        await recordError(error.problem)
+        changed()
+        if (error.problem === 'offline' || error.problem === 'rejected') {
+          faults = []
+          return false
+        }
+        faults.push(job)
+        return faults.length < MAX_FAULTS
+      }
+      // spec: A-24 — Riot works, so the jobs before this one failed by themselves.
+      if (job) delivered.add(job.kind)
+      await countFaults()
+      await store.recordSuccess('riot', clock.now())
+      changed()
+      return true
+    }
+
+    /** spec: A-24 — if Riot delivered nothing of this kind, it may be Riot's fault. Then a try counts only once a day. */
+    async function countFaults(): Promise<void> {
+      for (const job of faults) if (job) await countTry(job, delivered.has(job.kind) ? 0 : DAY)
+      faults = []
+    }
+
+    for (;;) {
+      signal.throwIfAborted()
+      const accounts = await shownAccounts()
+      const account = accounts.find(({ id }) => !checked.has(id))
+      if (account) {
+        checked.add(account.id)
+        if (!(await attempt(() => check(account, signal)))) return countFaults()
+        continue
+      }
+      const open = await openJobs(accounts, tried)
+      const kind = open[0]?.kind
+      if (kind !== undefined && current.finished !== (kind === 'course')) {
+        current.finished = kind === 'course'
+        changed()
+      }
+      // What failed before comes last, so that it cannot keep the others from being loaded.
+      const least = Math.min(...open.map(({ tries }) => tries))
+      const ids = [...new Set(open.filter(({ tries }) => tries === least).map((job) => job.matchId))]
+      const probing = faults.length >= MAX_FAULTS / 2
+      // Courses are sorted already: their matches are stored, so it is known when they were played.
+      const [newest, oldest] = kind === 'course' ? [ids[0], ids.at(-1)] : [nextMatch(ids, lastLoaded), oldestMatch(ids)]
+      const matchId = probing ? oldest : newest
+      const job = open.find((each) => each.matchId === matchId)
+      if (!job || matchId === undefined) return countFaults()
+      const wantedBy = accounts.filter(({ id }) => open.some((each) => each.matchId === matchId && each.accountId === id))
+      const region = regionOfMatch(matchId, wantedBy[0]!.region)
+      const wait = riot.turnIn(regionOf(region).cluster, job.kind)
+      if (wait > 0) {
+        // Afterwards everything is looked at again: a newer match or a new account may have come in.
+        current.wake = new AbortController()
+        await clock.wait(wait, AbortSignal.any([signal, current.wake.signal])).catch(() => {})
+        continue
+      }
+      tried.add(keyOf(job))
+      const goOn = await attempt(async () => {
+        if (kind === 'course') return loadCourse(region, matchId, signal)
+        const startedAt = await load(matchId, wantedBy, signal)
+        if (!probing) lastLoaded.set(serverOf(matchId), startedAt)
+      }, job)
+      if (!goOn) return countFaults()
+    }
+  }
+
+  return {
+    /**
+     * spec: ACC-008.S3, SET-003 — does nothing while the key is rejected. A running update goes on;
+     * it only looks at `accountId` next, which was added or changed. While only courses are left, it looks for
+     * new matches again (ACC-014.S5).
+     */
+    start(accountId?: string): void {
+      if (riot.isRejected()) return
+      if (run) {
+        if (accountId !== undefined) run.checked.delete(accountId)
+        else if (!run.finished) return
+        else {
+          run.checked.clear()
+          run.tried.clear()
+        }
+        run.finished = false
+        run.wake.abort()
+        changed()
+        return
+      }
+      failed = false
+      const current: Run = {
+        stop: new AbortController(),
+        wake: new AbortController(),
+        checked: new Set(),
+        tried: new Set(),
+        finished: false,
+        done: Promise.resolve(),
+      }
+      run = current
+      current.done = work(current)
+        .catch((error: unknown) => {
+          if (current.stop.signal.aborted) return
+          failed = true
+          console.error(error)
+        })
+        .finally(() => {
+          run = undefined
+          if (!current.stop.signal.aborted) changed()
+        })
+      changed()
+    },
+
+    /** Looks again at what is left, because an account was removed. Otherwise a wait would go on for nothing. */
+    lookAgain(): void {
+      run?.wake.abort()
+    },
+
+    async stop(): Promise<void> {
+      run?.stop.abort()
+      await run?.done
+    },
+
+    async state(): Promise<SyncState> {
+      const accounts = await shownAccounts()
+      const ids = accounts.map(({ id }) => id)
+      const progress = await store.progress(ids)
+      // The oldest, so that an account whose check failed does not hide behind the others.
+      const checked = accounts.flatMap(({ checkedAt, notFound }) => (notFound ? [] : (checkedAt ?? [])))
+      const courses = run?.finished ? await store.courses(ids) : null
+      const left = new Map<Cluster, Set<string>>()
+      const jobs = courses?.filter(({ state }) => state === 'open') ?? (run ? await store.openMatches(ids) : [])
+      for (const { matchId, accountId } of jobs) {
+        const { cluster } = regionOf(regionOfMatch(matchId, accounts.find(({ id }) => id === accountId)!.region))
+        left.set(cluster, (left.get(cluster) ?? new Set()).add(matchId))
+      }
+      const times = [...left].map(([cluster, matches]) => riot.timeFor(cluster, matches.size, courses ? 'course' : 'match'))
+      const amount = (state: CourseRow['state']) =>
+        new Set(courses?.filter((course) => course.state === state).map(({ matchId }) => matchId)).size
+      return {
+        ...progress,
+        running: run !== undefined && !run.finished,
+        // Nothing open: the update is about to end.
+        gold: amount('open') > 0 ? { stored: amount('stored'), open: amount('open') } : null,
+        doneAt: times.length > 0 ? clock.now() + Math.max(...times) : null,
+        waitingUntil: riot.waitingUntil(),
+        lastAt: checked.length > 0 ? Math.min(...checked) : null,
+        failed,
+      }
+    },
+  }
+}
+
+export type Sync = ReturnType<typeof createSync>

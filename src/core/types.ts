@@ -1,0 +1,220 @@
+// The only types the screens and the app core share.
+import type { QueueName, Role } from './match'
+import type { RegionId } from './regions'
+
+export const SOURCES = ['riot', 'dataDragon'] as const
+export type SourceId = (typeof SOURCES)[number]
+
+export type Problem = 'offline' | 'timeout' | 'limit' | 'server' | 'rejected' | 'notFound' | 'unexpected'
+
+export interface SourceRecord {
+  source: SourceId
+  lastSuccessAt: number | null
+  lastErrorAt: number | null
+  lastError: Problem | null
+  /** What the source calls its current version, such as the game patch. */
+  version: string | null
+  versionAt: number | null
+}
+
+export interface SourceStatus extends SourceRecord {
+  state: 'never' | 'working' | 'failing'
+}
+
+export interface Status {
+  patch: string | null
+  storedMatches: number
+  sources: SourceStatus[]
+}
+
+export interface Rank {
+  tier: string
+  /** I to IV. Riot also sends one for the tiers above Diamond, where it means nothing. */
+  division: string
+  points: number
+}
+
+export interface Account {
+  id: string
+  name: string
+  tag: string
+  region: RegionId
+  selected: boolean
+  /** Riot does not know this Riot ID any more (SET-004). */
+  notFound: boolean
+  rank: Rank | null
+}
+
+export interface Progress {
+  /** Matches of the accounts in the sidebar, stored and still to be loaded. */
+  stored: number
+  open: number
+  /** Given up after three tries. */
+  unavailable: number
+}
+
+export interface SyncState extends Progress {
+  /** Looking for matches or loading them. */
+  running: boolean
+  /** spec: ACC-014 — matches of the current season with and without gold at 15 minutes, while it is being loaded. */
+  gold: { stored: number; open: number } | null
+  /** Expected end of the running load. */
+  doneAt: number | null
+  /** Riot asked for a break until then. */
+  waitingUntil: number | null
+  lastAt: number | null
+  /** The update ended because of a fault in the app or on this PC, not at Riot. */
+  failed: boolean
+}
+
+/** spec: A-30 */
+export const PERIODS = ['days30', 'days60', 'season', 'all'] as const
+export type Period = (typeof PERIODS)[number]
+
+/** spec: STAT-007 — null means all. */
+export interface Filters {
+  period: Period
+  queue: QueueName | null
+  role: Role | null
+}
+
+export const MEASURE_NAMES = ['winRate', 'kda', 'cs', 'gold', 'vision'] as const
+export type Measure = (typeof MEASURE_NAMES)[number]
+
+export interface KeyNumber {
+  measure: Measure
+  digits: number
+  /** In how many games the value is known. */
+  games: number
+  /** Null when it is known in no game. */
+  all: number | null
+  /** Over the last 20 games, or null when there are fewer. */
+  last: number | null
+  /** Null when there are too few games to compare. */
+  difference: number | null
+}
+
+export interface Champion {
+  id: number
+  name: string
+}
+
+export interface RecentGame {
+  id: string
+  win: boolean
+  champion: Champion
+  opponent: Champion | null
+  role: Role | null
+  kills: number
+  deaths: number
+  assists: number
+  kda: number
+  cs: number
+  /** Difference to the lane opponent at 15 minutes. */
+  gold: number | null
+  vision: number
+  queue: QueueName
+  accountId: string
+  startedAt: number
+}
+
+/** spec: STAT-010 — every point covers 20 games. Without points there are too few. */
+export interface Trend {
+  measure: Measure
+  digits: number
+  /** In how many games the value is known. */
+  games: number
+  average: number | null
+  points: { value: number; at: number }[]
+}
+
+export const GROUPINGS = ['champion', 'role', 'opponent', 'account', 'queue'] as const
+export type Grouping = (typeof GROUPINGS)[number]
+
+/** A row of the breakdown (STAT-012). */
+export interface Group {
+  /** Number of the champion, role, queue or account. Empty when there is no role or opponent. */
+  key: string
+  champion: Champion | null
+  games: number
+  wins: number
+  losses: number
+  winRate: number
+  kda: number
+  cs: number
+  gold: number | null
+  vision: number
+  /** The last results, the newest at the end. */
+  last: boolean[]
+}
+
+export type SortColumn = 'name' | Exclude<keyof Group, 'key' | 'champion'>
+
+/** `filtered`: there are games, but none matches the filters. */
+export type EmptyReason = 'noAccount' | 'noneTicked' | 'loading' | 'noGames' | 'notLoaded' | 'filtered'
+export interface Empty {
+  kind: 'empty'
+  reason: EmptyReason
+}
+
+/** Where the numbers of a page come from (STAT-001.S3). */
+export interface Scope {
+  accounts: number
+  games: number
+  since: number
+}
+
+export type Overview =
+  | Empty
+  | (Scope & {
+      kind: 'numbers'
+      wins: number
+      losses: number
+      numbers: KeyNumber[]
+      trend: Trend
+      mostPlayed: Group[]
+      recent: RecentGame[]
+    })
+
+export type Statistics = Empty | (Scope & { kind: 'numbers'; trend: Trend; groups: Group[] })
+
+export type AddResult =
+  | { ok: true; id: string; existed: boolean }
+  /** `seconds`: when to try again, for the reason `wait`. */
+  | { ok: false; reason: 'format' | 'notFound' | 'offline' | 'fault' | 'rejected' | 'existed' | 'wait'; seconds?: number }
+
+export type DataProblem = 'unreadable' | 'newer' | 'blocked'
+
+export type AppState =
+  | { kind: 'dataProblem'; problem: DataProblem; file: string }
+  /** `locale` is the regional format of Windows, for dates and numbers. It is not the language. */
+  | {
+      kind: 'ready'
+      keyEnd: string | null
+      /** Riot no longer accepts the stored key (SET-003). */
+      keyRejected: boolean
+      locale: string
+      status: Status
+      accounts: Account[]
+      sync: SyncState
+    }
+
+export type KeyResult = { ok: true } | { ok: false; reason: 'rejected' | 'notChecked' | 'notStored' }
+
+/** The fixed list of calls between the screens and the core. */
+export interface Api {
+  getState(): Promise<AppState>
+  submitKey(input: string): Promise<KeyResult>
+  openRiotPage(): Promise<void>
+  /** The role is not used: this page does not show it (STAT-007.S5). */
+  getOverview(filters: Filters, recentGames: number): Promise<Overview>
+  getStatistics(filters: Filters, grouping: Grouping, measure: Measure): Promise<Statistics>
+  addAccount(riotId: string, region: RegionId): Promise<AddResult>
+  /** Gives an account that Riot no longer finds its current Riot ID. */
+  reconnectAccount(id: string, riotId: string): Promise<AddResult>
+  removeAccount(id: string): Promise<void>
+  moveAccount(id: string, position: number): Promise<void>
+  selectAccounts(ids: string[]): Promise<void>
+  update(): Promise<void>
+  onChange(listener: () => void): () => void
+}

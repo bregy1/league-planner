@@ -1,0 +1,63 @@
+# Design direction — League Team Planner
+
+**Decided by:** the boss, on 2026-12-27, together with the mockup `mockups/concept.html`.
+
+## The visual concept in seven rules
+
+It looks and works like an engineering tool (a log viewer, a monitoring console), not like a game site.
+
+1. **Tables first.** Data is shown in compact tables with fixed columns, right-aligned numbers and a unit or meaning in the header. A click on a header sorts. Rows are about 29 px high.
+2. **Solo and Team are two separate areas.** A switch at the top of the sidebar changes between them; each has its own pages and accent colour. Going back opens the page last used there.
+3. **All navigation is in the left sidebar.** No tabs above the content.
+
+   | Area | Group | Pages |
+   |---|---|---|
+   | Solo | Analyse | Overview, Statistics |
+   | Solo | Champions | Champion pool (with learning plan), Matchups |
+   | Solo | In game | Counter pick, Bans, Live game |
+   | Team | Prepare | Champion matrix, Opponents |
+   | Team | Tournament | Draft |
+
+4. **Every page has the same skeleton.** Title, scope and filters in one bar at the top; the main table; details of the selected row on the right or below. A page only applies filters it shows.
+5. **Every result shows its parts.** Sources, number of games and the formula stand next to a total. Uncertainty is drawn as a range; few games are named as such.
+6. **Three colours carry meaning.** Blue is good for me, red is bad for me, yellow is what I entered myself. A plus or minus sign always repeats blue and red. The area accent only marks navigation and system state.
+7. **The left bottom answers "whose data?", the status bar answers "how fresh?".** Accounts are boxes with a checkbox; clicking a name shows only that account. The status bar shows patch, stored matches and the last answer of every source.
+
+## Personality
+
+- **Technical:** exact numbers, abbreviations players know (WR, GD@15, CS/min), a tooltip that explains each one.
+- **Ordered:** everything sits on one grid, equal things look equal, thin lines instead of large boxes.
+- **Dense, not crowded:** much data per screen, but only data that helps the question of the page.
+- **Honest:** says "too few games" in plain words.
+
+Never: big rounded cards, large coloured areas, oversized numbers, decorative pictures, tabs as main navigation, a copy of the game client.
+
+## Tone of voice
+
+Short, factual, on the player's side, without praise or blame. "You rate yourself above your results" is fine; "You are overconfident" is not. Errors say what happened and what to do next. League terms stay as players use them (gank, wave, jungle).
+
+## Look and feel
+
+- **Ground:** near-black with thin lines between panels. Only a dark theme in v1; colours are defined as tokens so a light theme can follow.
+- **Type:** a neutral sans for text and a monospaced font for all numbers, so digits line up. Both are bundled with the app, so nothing is loaded from the internet.
+- **Images:** small champion portraits (22 px) are the only pictures. They identify a champion faster than its name; the name stands beside them.
+- **Charts:** thin marks, one axis per chart, a tooltip on every mark, a dashed line for the average.
+- **Motion:** none except direct feedback on a click.
+
+## What we take from others
+
+| Reference | What we take | What we avoid |
+|---|---|---|
+| op.gg | Recent games as compact rows, blue and red for win and loss, quick live game view | Ads, many small panels, only one account at a time |
+| League of Graphs | Graphs by role, time and champion; a trend over time | Long pages of charts without a conclusion |
+| DraftGap | Draft suggestions as a sum of visible parts | Showing a win chance as if it were certain |
+
+## Accessibility
+
+Level: see `../constitution.md`. Musts: colour never alone (signs, numbers and positions repeat it), keyboard reach for every control, visible focus, text contrast of at least 4.5 : 1. The blue and red pair was checked for the common forms of colour blindness on 2026-12-27, and again after the colours were changed the same day.
+
+## Do and don't
+
+- **Do** show the parts next to a total. **Don't** show a score nobody can explain.
+- **Do** put the player's note where the decision is made (champion select, live game). **Don't** hide it in a notes page.
+- **Do** keep filters when switching pages. **Don't** reset the selected accounts.

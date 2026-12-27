@@ -1,0 +1,127 @@
+import { _electron, expect, type ElectronApplication, type Page } from '@playwright/test'
+import { mkdtempSync, readdirSync } from 'node:fs'
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { createFakeRiot } from '../fakeRiot'
+
+export const GOOD_KEY = 'RGAPI-good-key-for-tests-1111'
+export const SECOND_KEY = 'RGAPI-good-key-for-tests-2222'
+
+export const newFolder = () => mkdtempSync(join(tmpdir(), 'ltp-app-'))
+export const dataFile = (folder: string) => join(folder, 'planner.sqlite')
+
+export async function listen(handler: (request: IncomingMessage, response: ServerResponse) => void) {
+  const server = createServer(handler)
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
+  return { server, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}` }
+}
+
+/** The strict stand-in for Riot and Data Dragon, reachable for the running app. */
+export async function startFakeRiot() {
+  const riot = createFakeRiot()
+  riot.keys.add(GOOD_KEY).add(SECOND_KEY)
+  const fake = Object.assign(riot, { down: false, offline: false, redirectTo: '', dragonRequests: [] as string[] })
+  const { server, url } = await listen((request, response) => {
+    if (fake.offline) return request.socket.destroy()
+    if (fake.redirectTo) return response.writeHead(302, { location: fake.redirectTo }).end()
+    if (fake.down) return response.writeHead(503).end('{}')
+    const path = request.url ?? ''
+    let answer
+    if (/^\/(api|cdn)\//.test(path)) {
+      fake.dragonRequests.push(path)
+      answer = riot.dragon(path)
+    } else {
+      const [, host = '', rest = ''] = /^\/(\w+)(\/.*)$/.exec(path) ?? []
+      answer = riot.handle(host, rest, request.headers['x-riot-token'] as string | undefined)
+    }
+    response.writeHead(answer.status, answer.headers).end(answer.body)
+  })
+  return Object.assign(fake, { url, close: () => server.close() })
+}
+
+export interface Running {
+  app: ElectronApplication
+  page: Page
+  output: string[]
+  /** Every address outside this PC the app tried to reach. */
+  contacted: Set<string>
+  stop(): Promise<void>
+}
+
+const KNOWN = ['ddragon.leagueoflegends.com:443', 'euw1.api.riotgames.com:443', 'europe.api.riotgames.com:443']
+
+/** All traffic that leaves the PC goes through here. It is written down and refused. */
+async function startGuard() {
+  const contacted = new Set<string>()
+  const { server, url } = await listen((request, response) => {
+    contacted.add(request.url ?? '')
+    response.writeHead(502).end()
+  })
+  server.on('connect', (request, socket) => {
+    contacted.add(request.url ?? '')
+    socket.end('HTTP/1.1 502 Bad Gateway\r\n\r\n')
+  })
+  return { contacted, url, close: () => server.close() }
+}
+
+/** Without `riotUrl` the app uses the real addresses, which the guard refuses. */
+export async function launch(folder: string, riotUrl?: string): Promise<Running> {
+  const guard = await startGuard()
+  const env: Record<string, string> = { ...(process.env as Record<string, string>) }
+  delete env.ELECTRON_RUN_AS_NODE
+  env.LTP_HIDDEN = '1'
+  if (riotUrl) Object.assign(env, { LTP_RIOT_URL: riotUrl, LTP_DATA_DRAGON_URL: riotUrl })
+  const app = await _electron.launch({ args: ['.', `--user-data-dir=${folder}`, `--proxy-server=${guard.url}`], env })
+  const output: string[] = []
+  app.process().stdout?.on('data', (text) => output.push(String(text)))
+  app.process().stderr?.on('data', (text) => output.push(String(text)))
+  const page = await app.firstWindow()
+  page.on('console', (message) => output.push(message.text()))
+  page.on('pageerror', (error) => output.push(`PAGE ERROR ${error.message}`))
+  await page.locator('#root > *').first().waitFor()
+  /** spec: NFR-PRIV-001.S1, NFR-SEC-001.S1 — checked after every single test. */
+  async function stop() {
+    await app.close().catch(() => {})
+    guard.close()
+    expect([...guard.contacted].filter((address) => !KNOWN.includes(address))).toEqual([])
+    expect(output.filter((line) => /PAGE ERROR|Refused to|Uncaught|Unhandled|RGAPI/.test(line))).toEqual([])
+  }
+  return { app, page, output, contacted: guard.contacted, stop }
+}
+
+export async function enterKey(page: Page, key: string) {
+  await page.getByLabel('Riot key').fill(key)
+  await page.getByRole('button', { name: 'Check and save' }).click()
+}
+
+/** Enters the key at the first start. The question for the first account follows. */
+export async function firstKey(page: Page) {
+  await enterKey(page, GOOD_KEY)
+  await expect(page.getByRole('dialog', { name: 'Add account' })).toBeVisible()
+}
+
+/** Enters the key at the first start and closes the question for the first account. */
+export async function connect(page: Page) {
+  await firstKey(page)
+  await page.getByRole('dialog', { name: 'Add account' }).getByRole('button', { name: 'Cancel' }).click()
+}
+
+export function allFiles(folder: string): string[] {
+  return readdirSync(folder, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name))
+}
+
+export async function addAccount(page: Page, riotId: string) {
+  const dialog = page.getByRole('dialog', { name: 'Add account' })
+  if (!(await dialog.isVisible())) await page.getByRole('navigation').getByRole('button', { name: 'Add account' }).click()
+  await dialog.getByLabel('Riot ID').fill(riotId)
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click()
+}
+
+/** Resolves when the running update has ended. */
+export async function updated(page: Page) {
+  await expect(page.getByRole('contentinfo')).toContainText('Updated just now', { timeout: 20_000 })
+}

@@ -1,0 +1,226 @@
+import Database from 'better-sqlite3'
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { gzipSync } from 'node:zlib'
+import { beforeEach, expect, it } from 'vitest'
+import { openStore } from '../../src/data/store'
+import { readCourse, readMatch } from '../../src/sources/riot'
+import { createFakeRiot } from '../fakeRiot'
+
+let folder: string
+let file: string
+beforeEach(() => {
+  folder = mkdtempSync(join(tmpdir(), 'ltp-store-'))
+  file = join(folder, 'planner.sqlite')
+})
+
+function open(path = file) {
+  const result = openStore(path, 'drizzle')
+  if (!result.ok) throw new Error(result.problem)
+  return result.store
+}
+
+it('creates a new file and keeps what was recorded', async () => {
+  const store = open()
+  await store.recordSuccess('dataDragon', 100, '16.24.1')
+  await store.recordError('dataDragon', 200, 'offline')
+  store.close()
+
+  const again = open()
+  expect(await again.countMatches()).toBe(0)
+  expect(await again.sources()).toEqual([
+    { source: 'riot', lastSuccessAt: null, lastErrorAt: null, lastError: null, version: null, versionAt: null },
+    { source: 'dataDragon', lastSuccessAt: 100, lastErrorAt: 200, lastError: 'offline', version: '16.24.1', versionAt: 100 },
+  ])
+  again.close()
+})
+
+it('@spec SET-008.S1 leaves a damaged file unchanged', async () => {
+  const store = open()
+  for (let i = 0; i < 200; i++) await store.recordSuccess('riot', i)
+  store.close()
+  const bytes = readFileSync(file)
+  const damaged = {
+    'not a data file': Buffer.from('this is not a data file, but it is long enough to look at'.repeat(20)),
+    'broken in the middle': Buffer.from(bytes).fill(0xff, 4096, 4096 + 2000),
+    'cut off': bytes.subarray(0, 6000),
+    empty: Buffer.alloc(0),
+  }
+  for (const [name, content] of Object.entries(damaged)) {
+    writeFileSync(file, content)
+    expect(openStore(file, 'drizzle'), name).toEqual({ ok: false, problem: 'unreadable' })
+    expect(readFileSync(file).equals(content), name).toBe(true)
+  }
+})
+
+it('@spec SET-008.S2 leaves a file from a newer version unchanged', () => {
+  open().close()
+  const db = new Database(file)
+  db.pragma('user_version = 999')
+  db.close()
+  const before = readFileSync(file)
+  expect(openStore(file, 'drizzle')).toEqual({ ok: false, problem: 'newer' })
+  expect(readFileSync(file).equals(before)).toBe(true)
+})
+
+it('@spec SET-008 says when the file cannot be written, and leaves it unchanged', () => {
+  open().close()
+  const before = readFileSync(file)
+  chmodSync(file, 0o444)
+  expect(openStore(file, 'drizzle')).toEqual({ ok: false, problem: 'blocked' })
+  expect(readFileSync(file).equals(before)).toBe(true)
+  chmodSync(file, 0o666)
+  open().close()
+})
+
+it('@spec SET-008 does not start empty when only the data file is gone', async () => {
+  const store = open()
+  await store.recordSuccess('riot', 77)
+  const crashed = join(folder, 'crashed.sqlite')
+  copyFileSync(`${file}-wal`, `${crashed}-wal`)
+  store.close()
+  const log = readFileSync(`${crashed}-wal`)
+  expect(openStore(crashed, 'drizzle')).toEqual({ ok: false, problem: 'unreadable' })
+  expect(existsSync(crashed)).toBe(false)
+  expect(readFileSync(`${crashed}-wal`).equals(log)).toBe(true)
+  rmSync(`${crashed}-wal`)
+  open(crashed).close()
+})
+
+it('opens after a crash, with everything that was recorded', async () => {
+  const store = open()
+  await store.recordSuccess('riot', 77)
+  // The state on disk of a program that was killed: data file plus write-ahead log, never closed.
+  const crashed = join(folder, 'crashed.sqlite')
+  copyFileSync(file, crashed)
+  expect(existsSync(`${file}-wal`)).toBe(true)
+  copyFileSync(`${file}-wal`, `${crashed}-wal`)
+  store.close()
+
+  const after = open(crashed)
+  expect((await after.sources())[0]?.lastSuccessAt).toBe(77)
+  after.close()
+})
+
+it('takes over the data file of the first version', async () => {
+  const older = join(folder, 'older')
+  cpSync('drizzle', older, { recursive: true })
+  const journal = join(older, 'meta', '_journal.json')
+  const steps = JSON.parse(readFileSync(journal, 'utf8')) as { entries: unknown[] }
+  writeFileSync(journal, JSON.stringify({ ...steps, entries: steps.entries.slice(0, 1) }))
+  const first = openStore(file, older)
+  if (!first.ok) throw new Error(first.problem)
+  first.store.close()
+  const db = new Database(file)
+  db.exec("insert into source_state (id, updated_at, source, last_success_at, version) values ('x', 1, 'dataDragon', 1, '16.24.1')")
+  db.close()
+  const store = open()
+  expect((await store.sources())[1]).toMatchObject({ version: '16.24.1', lastSuccessAt: 1, versionAt: null })
+  expect(await store.accounts()).toEqual([])
+  store.close()
+})
+
+it('@spec ACC-010.S2 stores a match completely or not at all', async () => {
+  const riot = createFakeRiot()
+  const player = riot.player('Rowan')
+  const text = riot.matchText(riot.play([player]), 'KEY')
+  const match = readMatch(text)
+  const store = open()
+  const accountId = await store.addAccount({ name: 'Rowan', tag: 'EUW', region: 'euw1', puuid: 'x' }, 1)
+  await store.addJobs(accountId, [match.id], 1)
+  // The last player cannot be stored, after everything else was.
+  const broken = { ...match, players: [...match.players, match.players[0]!] }
+  await expect(store.saveMatch(broken, text, [{ accountId, number: 1 }], 1)).rejects.toThrow()
+  expect(await store.countMatches()).toBe(0)
+  expect(await store.rawMatch(match.id)).toBeNull()
+  expect(await store.openMatches([accountId])).toEqual([{ matchId: match.id, accountId, tries: 0 }])
+
+  await store.saveMatch(match, text, [{ accountId, number: 1 }], 1)
+  expect(await store.countMatches()).toBe(1)
+  expect(await store.rawMatch(match.id)).toBe(text)
+  expect(await store.openMatches([accountId])).toEqual([])
+  store.close()
+})
+
+it('@spec ACC-013.S1 a data file of the version before keeps every account and match', async () => {
+  const migrations = join(folder, 'drizzle')
+  cpSync('drizzle', migrations, { recursive: true })
+  const journalFile = join(migrations, 'meta/_journal.json')
+  const journal = JSON.parse(readFileSync(journalFile, 'utf8')) as { entries: unknown[] }
+  writeFileSync(journalFile, JSON.stringify({ ...journal, entries: journal.entries.slice(0, 2) }))
+  const before = openStore(file, migrations)
+  if (!before.ok) throw new Error(before.problem)
+  before.store.close()
+
+  // Filled by hand, because the app of today cannot write into yesterday's tables.
+  const db = new Database(file)
+  expect(db.pragma('user_version', { simple: true })).toBe(2)
+  db.exec(`insert into account (id, updated_at, name, tag, region, position, selected, not_found) values ('acc', 1, 'Rowan', 'EUW', 'euw1', 0, 1, 0)`)
+  const player = db.prepare(`insert into match_player (id, updated_at, match_id, account_id, number, side, role, champion_id, champion_name, win, kills, deaths, assists, cs, vision)
+    values (?, 1, ?, ?, ?, ?, 'TOP', ?, 'Ahri', ?, 1, 2, 3, 200, 20)`)
+  for (let i = 1; i <= 300; i++) {
+    db.prepare(`insert into match (id, updated_at, riot_id, queue_id, started_at, seconds, patch, outcome) values (?, 1, ?, 420, ?, 1800, '16.24', 'finished')`).run(`m${i}`, `EUW1_${i}`, i)
+    db.prepare('insert into match_raw (id, updated_at, match_id, body) values (?, 1, ?, ?)').run(`r${i}`, `m${i}`, gzipSync(`answer ${i}`))
+    player.run(`p${i}`, `m${i}`, 'acc', 1, 100, 103, i % 3 === 0 ? 1 : 0)
+    player.run(`q${i}`, `m${i}`, null, 6, 200, 122, i % 3 === 0 ? 0 : 1)
+  }
+  db.prepare(`insert into sync_job (id, updated_at, riot_match_id, account_id, tries) values ('job', 1, 'EUW1_301', 'acc', 2)`).run()
+  db.close()
+
+  const store = open()
+  const games = await store.games(['acc'])
+  expect(games).toHaveLength(300)
+  expect(games.filter(({ win }) => win)).toHaveLength(100)
+  expect(games[0]).toMatchObject({ startedAt: 300, champion: { id: 103 }, opponent: { id: 122 }, cs: 200, gold: null })
+  expect(await store.rawMatch('EUW1_123')).toBe('answer 123')
+  expect(await store.openMatches(['acc'])).toEqual([{ matchId: 'EUW1_301', accountId: 'acc', tries: 2 }])
+  // Their gold can be loaded now.
+  expect((await store.courses(['acc'])).filter(({ state }) => state === 'open')).toHaveLength(300)
+  store.close()
+  const after = new Database(file, { readonly: true })
+  expect(after.pragma('user_version', { simple: true })).toBe(3)
+  after.close()
+})
+
+it('knows at any time which games still need gold, without reading all of them again', async () => {
+  const riot = createFakeRiot()
+  const [a, b] = [riot.player('A'), riot.player('B')]
+  const store = open()
+  const add = (player: typeof a) => store.addAccount({ name: player.name, tag: player.tag, region: 'euw1', puuid: player.name }, 1)
+  const [idA, idB] = [await add(a), await add(b)]
+  const save = async (matchId: string, links = [{ accountId: idA, number: 1 }]) => {
+    const text = riot.matchText(matchId, 'key')
+    await store.saveMatch(readMatch(text), text, links, 1)
+  }
+  const accounts = [[idA], [idA, idB], [idB]]
+  /** A store opened just now has nothing in memory. */
+  const check = async (ids: string[]) => {
+    const fresh = open()
+    const expected = await fresh.courses(ids)
+    fresh.close()
+    expect(await store.courses(ids)).toEqual(expected)
+    return expected.map(({ state }) => state).join(' ')
+  }
+  const first = riot.play([a, b], { startedAt: 1_000 })
+  await save(first)
+  expect(await check([idA])).toBe('open')
+  const second = riot.play([a], { startedAt: 2_000 })
+  await save(second)
+  expect(await check([idA])).toBe('open open')
+  await store.saveCourse(second, readCourse(riot.courseText(second, 'key')), 1)
+  expect(await check([idA])).toBe('stored open')
+  for (const state of ['open', 'open', 'unavailable']) {
+    await store.countCourseTry(first, 1)
+    expect(await check([idA])).toBe(`stored ${state}`)
+  }
+  await store.linkMatch(first, [{ accountId: idB, number: 6 }], 1)
+  for (const ids of accounts) await check(ids)
+  expect(await check([idA, idB])).toBe('stored unavailable unavailable')
+  await store.saveCourse(first, readCourse(riot.courseText(first, 'key')), 1)
+  expect(await check([idA, idB])).toBe('stored stored stored')
+  // A new season: none of these games belongs to it.
+  await store.recordSuccess('dataDragon', 1, '17.1.1')
+  expect(await check([idA, idB])).toBe('')
+  store.close()
+})

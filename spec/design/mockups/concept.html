@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>League planner concept</title>
+<!-- Illustration of the visual concept, not spec. All players, matches and numbers are generated sample data.
+     Champion portraits load from Riot's Data Dragon; without internet the initials are shown instead. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;
+  --bg:#0c0e11;--panel:#14171c;--head:#1b1f26;--raise:#262c36;--line:#2b313c;--line2:#4b5566;
+  --ink:#e9ebee;--dim:#a6afbc;--mute:#8791a0;
+  --win:#4ba0ff;--loss:#fc6165;--you:#eac54a;--area:#14514a;--area2:#2cc0a6;
+  --mono:"IBM Plex Mono",Consolas,ui-monospace,monospace}
+[data-area=team]{--area:#5a2354;--area2:#e07fd3}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:13px/1.4 "IBM Plex Sans",system-ui,"Segoe UI",sans-serif}
+button,select,textarea{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer;text-align:start}
+:focus-visible{outline:2px solid var(--area2);outline-offset:1px;border-radius:3px}
+h1,h2,h3,p,dl,dd{margin:0}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.dim{color:var(--dim)}.up{color:var(--win)}.dn{color:var(--loss)}.mine{color:var(--you)}
+.m,.t td.n{font-family:var(--mono);font-size:12.5px;font-variant-numeric:tabular-nums}
+.app{display:grid;grid-template:minmax(0,1fr) 26px/204px minmax(0,1fr);height:100%}
+
+/* sidebar */
+.side{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:14px;padding:10px 8px;overflow:auto}
+.sw{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line2);border-radius:4px;flex:none;overflow:hidden}
+.sw button{padding:5px 0;text-align:center;color:var(--dim)}
+.sw [aria-pressed=true]{background:var(--area);color:#fff;font-weight:600}
+.side h3{font:500 12px/1 inherit;font-size:12px;font-weight:500;color:var(--mute);padding:0 8px 5px;display:flex;justify-content:space-between}
+.side nav button{display:flex;align-items:center;gap:8px;width:100%;padding:5px 8px;border-radius:3px;color:var(--dim)}
+.side nav button:hover{background:var(--raise);color:var(--ink)}
+.side nav [aria-current]{background:var(--area)!important;color:#fff;font-weight:500}
+.side svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round;flex:none}
+.people{margin-top:auto;display:grid;gap:4px}
+.who{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:8px;align-items:center;border:1px solid var(--line);border-radius:3px;padding:5px 8px;background:var(--head)}
+.who input{width:14px;height:14px;margin:0;accent-color:var(--area2)}
+.who button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.who button:hover,.lk:hover{text-decoration:underline}
+.who.off{background:none}.who.off button{color:var(--mute)}
+.lk{color:var(--dim)}.plus{padding:4px 8px;color:var(--dim)}
+
+/* page */
+main{overflow:auto;display:flex;flex-direction:column}
+.bar{position:sticky;top:0;z-index:3;background:var(--bg);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:7px 14px;min-height:42px}
+.bar h1{font-size:15px;font-weight:600}.bar .f{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+select{background:var(--raise);border:1px solid var(--line);border-radius:3px;padding:3px 5px}
+.g{display:grid;gap:10px;padding:10px 14px 24px;grid-template-columns:repeat(12,minmax(0,1fr));align-items:start}
+.p{grid-column:1/-1;background:var(--panel);border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.p>header{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;justify-content:space-between;padding:5px 10px;min-height:32px;border-bottom:1px solid var(--line);background:var(--head)}
+.p h2{font-size:13px;font-weight:600}.p>header>span{color:var(--dim);font-size:12px;display:flex;gap:12px;align-items:center}
+.b{padding:10px}.ft{padding:7px 10px;color:var(--dim);font-size:12px;border-top:1px solid var(--line)}
+.s8{grid-column:span 8}.s9{grid-column:span 9}.s7{grid-column:span 7}.s5{grid-column:span 5}.s4{grid-column:span 4}.s3{grid-column:span 3}
+.kpi{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+.kpi div{padding:8px 12px;border-left:1px solid var(--line)}.kpi div:first-child{border:0}
+.kpi b{display:block;font:500 21px/1.35 var(--mono)}.kpi small{font-size:12px;color:var(--dim)}
+
+/* tables */
+.scroll{overflow-x:auto}
+.t{width:100%;border-collapse:collapse;white-space:nowrap}
+.t th{font-weight:500;font-size:12px;color:var(--mute);text-align:start;padding:5px 8px;border-bottom:1px solid var(--line)}
+.t td{padding:3px 8px;height:29px;border-top:1px solid var(--line)}
+.t tbody:first-of-type tr:first-child td{border-top:0}
+.t .n{text-align:end}.t .wr{white-space:normal;min-width:130px}.wr .c{padding:2px 0}.t th button:hover{color:var(--ink)}
+.t th[aria-sort]{color:var(--ink)}.t th[aria-sort] button::after{content:" ↓"}.t th[aria-sort=ascending] button::after{content:" ↑"}
+.t tr:hover td{background:#1a1e25}.t tr[data-set]{cursor:pointer}.t tr.on td{background:var(--raise)}
+.t .gr td{background:var(--head)!important;color:var(--dim);height:24px;font-size:12px}
+.c{display:inline-flex;gap:8px;align-items:center;vertical-align:middle}
+.pt{width:22px;height:22px;border-radius:2px;background:var(--raise);display:inline-grid;place-items:center;overflow:hidden;position:relative;font:500 10px/1 var(--mono);color:var(--dim);flex:none}
+.pt img{position:absolute;inset:0;width:100%;height:100%;transform:scale(1.12)}
+.wl{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:2px;font:600 12px/1 var(--mono);color:#0c0e11;background:var(--win)}.wl.x{background:var(--loss)}
+.mb{position:relative;display:inline-block;width:96px;height:9px;background:var(--raise);vertical-align:middle}
+.mb::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:var(--dim)}
+.mb i{position:absolute;top:0;bottom:0}.pos{background:var(--win)}.neg{background:var(--loss)}
+.tk{display:inline-flex;gap:2px;height:14px;align-items:center;vertical-align:middle}
+.tk i{width:4px;height:7px;background:var(--win);transform:translateY(-3.5px)}.tk i.x{background:var(--loss);transform:translateY(3.5px)}
+.rg{position:relative;display:block;width:210px;height:16px}
+.rg::before{content:"";position:absolute;inset:7.5px 0;background:var(--line)}
+.rg i{position:absolute}.rg .iv{top:5px;height:6px;background:var(--line2)}.rg .av{top:0;bottom:0;border-left:1px dashed var(--dim)}.rg .d{top:3px;width:3px;height:10px;margin-left:-1px;background:var(--ink)}
+.rx{position:relative;display:block;width:210px;height:15px}.rx span{position:absolute;transform:translateX(-50%)}
+.pips{display:inline-flex}.pips button{padding:6px 1.5px}.pips button::before{content:"";display:block;width:9px;height:12px;background:var(--raise)}
+.pips .on::before{background:var(--you)}.pips button:hover::before{outline:1px solid var(--you)}
+.pg{display:inline-block;width:150px;height:8px;background:var(--raise);vertical-align:middle}.pg i{display:block;height:100%;background:var(--you)}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}.kv dt{color:var(--dim)}.kv dd{text-align:end;font:12.5px/1.5 var(--mono)}
+.kv .top{border-top:1px solid var(--line);padding-top:5px;margin-top:2px}
+textarea,.note{width:100%;background:#1f1c10;border:1px solid #5a4d1e;border-radius:3px;padding:6px 8px;color:#f0d98a;display:block}
+textarea{min-height:84px;resize:vertical}
+.strip{display:flex;gap:4px;flex-wrap:wrap}.strip .pt{width:28px;height:28px}
+.strip button{padding:2px;border:1px solid transparent;border-radius:4px;line-height:0}.strip button:hover{border-color:var(--line2)}
+.strip [aria-pressed=true]{border-color:var(--ink);background:var(--raise)}
+.btn{border:1px solid var(--line2);border-radius:3px;padding:2px 9px}.btn:hover{background:var(--raise)}.btn.on{background:var(--ink);color:#0c0e11}
+.h{background:color-mix(in srgb,var(--hc) var(--ha),transparent)!important}
+.chart svg{display:block;overflow:visible}.chart text{fill:var(--mute);font:12px var(--mono)}
+.stat{grid-column:1/-1;border-top:1px solid var(--line);background:var(--head);display:flex;gap:18px;align-items:center;padding:0 12px;font:12px/1 var(--mono);color:var(--dim);white-space:nowrap;overflow:hidden}
+.stat .ok::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--area2);margin-right:6px}
+#tip{position:fixed;z-index:9;pointer-events:none;background:#e9ebee;color:#0c0e11;border-radius:3px;padding:5px 8px;font-size:12px;max-width:280px;display:none;white-space:pre-line}
+@media(max-width:1100px){.app{grid-template-columns:172px minmax(0,1fr)}.g>*{grid-column:1/-1}.kpi{grid-template-columns:repeat(3,minmax(0,1fr))}.kpi div:nth-child(4){border-left:0}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <aside class="side" id="side" aria-label="Navigation"></aside>
+  <main id="view" tabindex="-1"></main>
+  <footer class="stat"><span>Patch 16.24</span><span>420 matches stored</span><span class="ok">Riot 5 min ago</span><span class="ok">OP.GG 2 h ago</span><span class="ok">Lolalytics 2 h ago</span><span>Mockup, invented data</span></footer>
+</div>
+<div id="tip" role="status"></div>
+
+<script>
+{
+/* ---------- sample data ---------- */
+const V='16.24.1', $=s=>document.querySelector(s);
+let seed=20261227; const R=()=>{seed=(seed*1664525+1013904223)%4294967296;return seed/4294967296};
+const N=()=>Math.sqrt(-2*Math.log(R()+1e-9))*Math.cos(6.2832*R());
+const LABEL={MissFortune:'Miss Fortune',LeeSin:'Lee Sin',JarvanIV:'Jarvan IV',Leblanc:'LeBlanc',Khazix:"Kha'Zix"};
+const nm=c=>LABEL[c]||c;
+const pt=(c,k='')=>`<span class="pt ${k}">${nm(c).slice(0,2)}<img alt="" src="https://ddragon.leagueoflegends.com/cdn/${V}/img/champion/${c}.png" onerror="this.remove()"></span>`;
+const ACC=[{id:'a',n:'Nebelkrähe',t:'EUW',r:'Gold II',p:.5},{id:'b',n:'Moosbart',t:'0815',r:'Silver I',p:.32},{id:'c',n:'Kieselstein',t:'BOT',r:'Unranked',p:.18}];
+const ROLES=['Top','Jungle','Mid','Bot','Support'];
+/* champion, role, share of games, underlying win chance, mastery, status, self rating */
+const POOL=[['Ahri','Mid',22,.57,412,'Main',4],['Orianna','Mid',14,.53,238,'Main',3],['Viktor','Mid',9,.44,121,'Playing',4],['Syndra','Mid',5,.5,64,'Learning',2],['LeeSin','Jungle',10,.47,187,'Playing',3],['Vi','Jungle',9,.6,96,'Playing',2],['JarvanIV','Jungle',4,.52,38,'Learning',2],['Jinx','Bot',8,.54,144,'Playing',3],['Kaisa','Bot',6,.42,102,'Playing',3],['Thresh','Support',7,.55,171,'Playing',4],['Hwei','Mid',1.2,.5,9,'Learning',1],['Ambessa','Top',0,.5,0,'Wish',1]]
+ .map(([c,role,w,p,m,st,self])=>({c,role,w,p,m,st,self}));
+const OPP={Top:['Aatrox','Darius','Garen','Jax','Fiora','Camille','Ornn','Malphite','Sett','Teemo'],Jungle:['Viego','Khazix','Amumu','Diana','Hecarim','Graves','Lillia','Sejuani','Warwick','Zac'],Mid:['Yasuo','Zed','Fizz','Katarina','Lux','Akali','Leblanc','Malzahar','Veigar','Sylas'],Bot:['Caitlyn','Ezreal','Jhin','Lucian','Draven','Vayne','Ashe','MissFortune','Samira','Xayah'],Support:['Nautilus','Leona','Lulu','Nami','Pyke','Blitzcrank','Morgana','Soraka','Rakan','Braum']};
+const hash=s=>{let h=2166136261;for(const x of s){h^=x.charCodeAt(0);h=Math.imul(h,16777619)}return ((h>>>0)%10000)/10000};
+const mu=(a,b)=>+(((hash(a+'>'+b)-hash(b+'>'+a))*6)).toFixed(1);           /* matchup edge, points */
+const syn=(a,b)=>+(((hash([a,b].sort().join('+'))-.5)*4)).toFixed(1);       /* synergy, points */
+const pick=(arr,w)=>{let t=arr.reduce((s,x)=>s+w(x),0)*R();for(const x of arr)if((t-=w(x))<0)return x;return arr[0]};
+const G=[];for(let i=0;i<420;i++){
+  const p=pick(POOL,x=>x.w),a=pick(ACC,x=>x.p),o=OPP[p.role][Math.floor(R()*10)],hour=pick([8,11,14,17,20,23],h=>({8:.4,11:.8,14:1.2,17:2,20:4,23:2.2})[h]);
+  const win=R()<p.p+mu(p.c,o)/100-(hour===23?.07:0);
+  G.push({ago:Math.floor(120*(1-Math.pow(R(),.8))),h:hour,c:p.c,role:p.role,a:a.id,o,win,q:R()<.68?'Solo':'Flex',
+    k:Math.max(0,Math.round(6+N()*3+(win?2:-1))),d:Math.max(0,Math.round(5+N()*2+(win?-1:1.6))),s:Math.max(0,Math.round(7+N()*3+(win?2:-1))),
+    cs:6.7+N()*.9+(win?.2:-.2),g:Math.round(N()*620+(win?330:-300)+(p.p-.5)*1500),v:.85+N()*.2})}
+G.sort((x,y)=>y.ago-x.ago||x.h-y.h);
+LABEL.Kaisa="Kai'Sa";
+const TEAM=[{n:'Birke',role:'Top',pool:[['Garen',88,2.1],['Ornn',41,1.2],['Camille',22,-1.1],['Malphite',9,-1.4]],off:{Support:[['Leona',18,.8]]}},{n:'Taube',role:'Jungle',pool:[['Vi',64,2.6],['Sejuani',38,.9],['LeeSin',51,-.8],['Zac',12,.2]],off:{Top:[['Sett',16,.4]]}},{n:'Krähe',role:'Mid',pool:[['Ahri',92,2.4],['Orianna',58,1.1],['Viktor',37,-1.9],['Syndra',20,0],['Hwei',5,-2.5]],off:{Jungle:[['JarvanIV',17,.3]],Bot:[['Jinx',33,1]]}},{n:'Funke',role:'Bot',pool:[['Jinx',140,1.3],['Caitlyn',66,.7],['Ashe',29,1.6],['Xayah',11,-.3]],off:{Mid:[['Lux',14,.1]]}},{n:'Halm',role:'Support',pool:[['Thresh',64,1.5],['Nautilus',47,1.9],['Lulu',25,-.5],['Braum',10,.2]],off:{}}];
+const RIVALS=[['Kaltfront','Top','Gold I',[['Darius',64,.58],['Sett',31,.52],['Garen',12,.5]]],['Dornbusch','Jungle','Platinum IV',[['Khazix',88,.61],['Viego',40,.55],['Graves',19,.42]]],['Schattenboxer','Mid','Platinum IV',[['Zed',112,.57],['Akali',37,.54],['Sylas',21,.48]]],['Zielwasser','Bot','Gold III',[['Caitlyn',52,.5],['Jhin',44,.55],['Vayne',9,.33]]],['Morgenrot','Support','Gold II',[['Leona',77,.53],['Nautilus',35,.51],['Rakan',14,.57]]]];
+
+/* ---------- state ---------- */
+const S={v:'overview',last:{solo:'overview',team:'tpool'},acc:new Set(['a','b','c']),mem:new Set([0,1,2,3,4]),q:'All',role:'All',days:120,metric:'wr',by:'c',my:'Ahri',opp:'Zed',er:'Mid',enemy:'Zed',br:'Mid',sort:{},
+  tags:{'Ahri>Fizz':'Hard','Ahri>Veigar':'Easy','Ahri>Zed':'Hard'},notes:{'Ahri>Zed':'Hold charm for after his shadow. Zhonya second item. Ask jungle for a level 5 gank.'},
+  foe:['Darius','Khazix','Zed','Caitlyn','Leona'],us:['','Vi','','Jinx','Thresh'],need:'Mid'};
+const NAV={solo:[['Analyse',[['overview','Overview'],['stats','Statistics']]],['Champions',[['pool','Champion pool'],['matchups','Matchups']]],['In game',[['counter','Counter pick'],['bans','Bans'],['live','Live game']]]],
+  team:[['Prepare',[['tpool','Champion matrix'],['scout','Opponents']]],['Tournament',[['draft','Draft']]]]};
+const ICON={overview:'M4 5h16v14H4zM4 10h16M10 10v9',stats:'M4 20h16M7 16v-5M12 16V6M17 16v-8',pool:'M4 6h16M4 12h16M4 18h16M9 6v12',matchups:'M4 8h15l-4-4M20 16H5l4 4',counter:'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z',bans:'M12 3a9 9 0 100 18 9 9 0 000-18zM6 6l12 12',live:'M3 12h4l3-8 4 16 3-8h4',tpool:'M4 4h16v16H4zM4 9.500h16M4 15h16M9.500 4v16M15 4v16',scout:'M11 4a7 7 0 100 14 7 7 0 000-14zM16 16l5 5',draft:'M4 6h8M4 12h8M4 18h8M16 6h4M16 12h4M16 18h4'};
+const areaOf=v=>NAV.team.some(g=>g[1].some(x=>x[0]===v))?'team':'solo';
+
+/* ---------- maths (same idea as the planned engine) ---------- */
+const K=100; /* results are pulled towards your own average as if you had played 100 average games */
+const exp=mastery=>-.20*Math.pow(2,-(mastery*1000/600)/5)*25; /* points lost while a champion is new to you */
+const wr=l=>l.length?l.filter(g=>g.win).length/l.length:.5;
+const est=(l,avgWr,mastery=999)=>{const m=avgWr+exp(mastery)/100,n=l.length,w=l.filter(g=>g.win).length,a=w+m*K,b=n-w+(1-m)*K,p=a/(a+b),sd=Math.sqrt(p*(1-p)/(a+b+1));return{n,w,p,lo:p-1.28*sd,hi:p+1.28*sd}};
+const pct=(x,d=0)=>(x*100).toFixed(d)+'%', sg=(x,d=1)=>(x>0?'+':x<0?'−':'±')+Math.abs(x).toFixed(d);
+const avg=(l,f)=>l.length?l.reduce((s,g)=>s+f(g),0)/l.length:0;
+const USES={overview:['days','q'],stats:['days','q','role']}; /* a page only applies the filters it shows */
+const sel=()=>{const u=USES[S.v]||[],on=k=>u.includes(k);return G.filter(g=>S.acc.has(g.a)&&(!on('q')||S.q==='All'||g.q===S.q)&&(!on('role')||S.role==='All'||g.role===S.role)&&(!on('days')||g.ago<=S.days))};
+const src=(a,b)=>[['OP.GG',.4],['Lolalytics',-.4]].map(([n,o],i)=>({n,x:+(mu(a,b)+o+(hash(a+b+i)-.5)*1.6).toFixed(1),g:Math.round(900+hash(b+a+i)*9000)}));
+const merged=(a,b)=>{const s=src(a,b),t=s.reduce((q,x)=>q+x.g,0),n=Math.max(...s.map(x=>x.g));return+(s.reduce((q,x)=>q+x.x*x.g,0)/t*n/(n+1000)).toFixed(1)};
+const agg=l=>({l,n:l.length,w:l.filter(g=>g.win).length,wr:wr(l),kda:(avg(l,g=>g.k)+avg(l,g=>g.s))/Math.max(.1,avg(l,g=>g.d)),k:avg(l,g=>g.k),d:avg(l,g=>g.d),s:avg(l,g=>g.s),cs:avg(l,g=>g.cs),gd:avg(l,g=>g.g),v:avg(l,g=>g.v)});
+const MET={wr:['Win rate',x=>pct(x,1),x=>x.wr],kda:['KDA',x=>x.toFixed(2),x=>x.kda],cs:['CS/min',x=>x.toFixed(1),x=>x.cs],gd:['Gold diff @15',x=>sg(x,0),x=>x.gd],v:['Vision/min',x=>x.toFixed(2),x=>x.v]};
+
+/* ---------- building blocks ---------- */
+const FL={days:['Period',[[30,'30 days'],[60,'60 days'],[120,'Season']]],q:['Queue',[['All','All queues'],['Solo','Solo queue'],['Flex','Flex']]],role:['Role',[['All','All roles'],...ROLES.map(r=>[r,r])]],br:['Role',ROLES.map(r=>[r,r])],er:['Enemy role',ROLES.map(r=>[r,r])],metric:['Metric',Object.entries(MET).map(([k,m])=>[k,m[0]])],by:['Group by',[['c','By champion'],['role','By role'],['o','By opponent'],['a','By account'],['q','By queue']]]};
+const fs=k=>`<label><span class="vh">${FL[k][0]}</span><select data-f="${k}">${FL[k][1].map(([v,l])=>`<option value="${v}" ${String(S[k])===String(v)?'selected':''}>${l}</option>`).join('')}</select></label>`;
+const bar=(t,s,...f)=>`<div class="bar"><h1>${t}</h1><span class="dim">${s}</span><div class="f">${f.map(fs).join('')}</div></div>`;
+const P=(cls,t,meta,body)=>`<section class="p ${cls}"><header><h2>${t}</h2><span>${meta||''}</span></header>${body}</section>`;
+const ch=c=>`<span class="c">${pt(c)}${nm(c)}</span>`;
+const dl=(y,d=1,x=+y.toFixed(d))=>`<span class="${x>0?'up':x<0?'dn':''}">${sg(x,d)}</span>`;
+const mb=(x,max,t='')=>`<span class="mb" ${t?`data-t="${t}"`:''}><i class="${x>=0?'pos':'neg'}" style="${x>=0?'left':'right'}:50%;width:${Math.min(50,Math.abs(x)/max*50)}%"></i></span>`;
+const ticks=l=>`<span class="tk" data-t="Last ${Math.min(10,l.length)} games, newest right">${l.slice(-10).map(g=>`<i class="${g.win?'':'x'}"></i>`).join('')}</span>`;
+const strip=(key,list)=>`<div class="strip">${list.map(o=>`<button data-set="${key}" data-v="${o}" aria-pressed="${o===S[key]}" aria-label="${nm(o)}" data-t="${nm(o)}">${pt(o)}</button>`).join('')}</div>`;
+/* column: h header, v sort value, f cell, l left-aligned text, t explanation */
+function tbl(id,cols,rows,o={}){const s=S.sort[id]||o.sort,c=s&&cols.find(c=>c.h===s.h&&c.v);if(c)rows=[...rows].sort((a,b)=>{const x=c.v(a),y=c.v(b);return(x>y?1:x<y?-1:0)*s.d});
+  const tr=r=>`<tr class="${o.on?.(r)?'on':''}" ${o.at?.(r)||''}>${cols.map(c=>`<td class="${c.l?'':'n'} ${c.k?c.k(r):''}" ${c.st?`style="${c.st(r)}"`:''}>${c.f(r)}</td>`).join('')}</tr>`;
+  return`<div class="scroll"><table class="t"><thead><tr>${cols.map(c=>`<th class="${c.l?'':'n'}" ${c===cols.find(x=>s&&x.h===s.h&&x.v)?`aria-sort="${s.d>0?'ascending':'descending'}"`:''}>${c.v?`<button data-sort="${id}" data-h="${c.h}" data-d="${c.l?1:-1}" ${c.t?`data-t="${c.t}"`:''}>${c.h}</button>`:`<span ${c.t?`data-t="${c.t}"`:''}>${c.hh??c.h}</span>`}</th>`).join('')}</tr></thead>${o.group?o.group(rows).map(([t,q])=>`<tbody><tr class="gr"><td colspan="${cols.length}">${t}, ${q.length}</td></tr>${q.map(tr).join('')}</tbody>`).join(''):`<tbody>${rows.map(tr).join('')}</tbody>`}</table>${rows.length?'':`<p class="b dim">${o.empty||'No games match. Tick an account on the left or choose a longer period.'}</p>`}</div>`}
+const AGG=[{h:'Games',v:r=>r.n,f:r=>r.n},{h:'W',v:r=>r.w,f:r=>r.w},{h:'L',v:r=>r.n-r.w,f:r=>r.n-r.w},{h:'WR',v:r=>r.wr,f:r=>pct(r.wr,1),t:'Win rate'},{h:'vs 50%',l:1,t:'Win rate above or below 50%',f:r=>mb((r.wr-.5)*100,20,`${sg((r.wr-.5)*100)} points`)},{h:'KDA',v:r=>r.kda,f:r=>r.kda.toFixed(2)},{h:'K / D / A',f:r=>`${r.k.toFixed(1)} / ${r.d.toFixed(1)} / ${r.s.toFixed(1)}`},{h:'CS/min',v:r=>r.cs,f:r=>r.cs.toFixed(1)},{h:'GD@15',v:r=>r.gd,f:r=>dl(r.gd,0),t:'Gold difference to the lane opponent at 15 minutes'},{h:'Vis/min',v:r=>r.v,f:r=>r.v.toFixed(2),t:'Vision score per minute'},{h:'Last 10',l:1,f:r=>ticks(r.l)}];
+/* heat cell: value on a blue or red ground */
+const hc=(h,g,t)=>({h,t,v:g,f:r=>sg(g(r)),k:()=>'h',st:r=>`--hc:var(${g(r)<0?'--loss':'--win'});--ha:${Math.min(50,Math.abs(g(r))*9).toFixed(0)}%`});
+const an=id=>ACC.find(a=>a.id===id).n;
+const gamesT=(id,l,empty)=>tbl(id,[{h:'',f:g=>`<span class="wl ${g.win?'':'x'}">${g.win?'W':'L'}</span>`,l:1},{h:'Champion',l:1,f:g=>ch(g.c)},{h:'Opponent',l:1,f:g=>ch(g.o)},{h:'Role',l:1,f:g=>g.role},{h:'K / D / A',f:g=>`${g.k} / ${g.d} / ${g.s}`},{h:'KDA',f:g=>((g.k+g.s)/Math.max(1,g.d)).toFixed(2)},{h:'CS/min',f:g=>g.cs.toFixed(1)},{h:'GD@15',f:g=>dl(g.g,0),t:'Gold difference to the lane opponent at 15 minutes'},{h:'Vis/min',f:g=>g.v.toFixed(2)},{h:'Queue',l:1,f:g=>g.q},{h:'Account',l:1,f:g=>an(g.a)},{h:'When',f:g=>g.ago?g.ago+' d':'today'}],l,{empty});
+
+function line(l,h,w,key){const [name,fmt,get]=MET[key],r=l.map((g,i)=>i<14?null:{p:get(agg(l.slice(Math.max(0,i-19),i+1))),g}).filter((d,i,a)=>d&&(a.length-1-i)%Math.max(1,Math.round(a.length/80))===0);
+  if(r.length<2)return'<p class="dim">Not enough games for a trend. It starts at 15 games.</p>';
+  const mean=get(agg(l)),lo=Math.min(mean,...r.map(d=>d.p)),hi=Math.max(mean,...r.map(d=>d.p)),raw=(hi-lo)/4||1,m=Math.pow(10,Math.floor(Math.log10(raw))),st=[1,2,5,10].find(k=>k*m>=raw)*m,a=Math.floor(lo/st)*st,b=Math.ceil(hi/st)*st,T=[];for(let t=a;t<=b+st/2;t+=st)T.push(t);
+  const L=52,x=i=>L+(w-L-92)*i/(r.length-1),y=p=>h-20-(h-30)*(p-a)/(b-a),e=r[r.length-1],ey=y(e.p),my=Math.abs(y(mean)-ey)<14?ey+(y(mean)>=ey?14:-14):y(mean);
+  return`<svg width="${w}" height="${h}" role="img" aria-label="${name}, average over 20 games, now ${fmt(e.p)}">${T.map(t=>`<line x1="${L}" x2="${w-92}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${L-8}" y="${y(t)+4}" text-anchor="end">${key==='wr'?pct(t):fmt(t)}</text>`).join('')}
+  <line x1="${L}" x2="${w-92}" y1="${y(mean)}" y2="${y(mean)}" stroke="var(--dim)" stroke-dasharray="5 4"/><text x="${w-84}" y="${my+4}">avg ${fmt(mean)}</text>
+  <polyline fill="none" stroke="var(--win)" stroke-width="1.75" stroke-linejoin="round" points="${r.map((d,i)=>x(i).toFixed(1)+','+y(d.p).toFixed(1)).join(' ')}"/><circle cx="${x(r.length-1)}" cy="${ey}" r="3.500" fill="var(--win)"/><text x="${w-84}" y="${ey+4}" style="fill:var(--ink);font-weight:600">now ${fmt(e.p)}</text>
+  ${[0,.25,.5,.75,1].map(f=>{const i=Math.round(f*(r.length-1));return`<text x="${x(i)}" y="${h-3}" text-anchor="${f===0?'start':f===1?'end':'middle'}">${r[i].g.ago?'−'+r[i].g.ago+' d':'today'}</text>`}).join('')}
+  ${r.map((d,i)=>`<rect x="${x(i)-(w-L-92)/r.length/2}" y="0" width="${(w-L-92)/r.length+.5}" height="${h-18}" fill="transparent" data-t="${fmt(d.p)} over 20 games\n${d.g.ago} days ago"/>`).join('')}</svg>`}
+
+/* ---------- pages ---------- */
+const view={
+overview(){const l=sel(),A=agg(l),B=agg(l.slice(-20)),k=(t,v,sub)=>`<div><small>${t}</small><b>${v}</b><small>${sub}</small></div>`,cmp=(key,d,mul=1)=>l.length?`last 20: <span class="m">${MET[key][1](MET[key][2](B))}</span> <span class="m">${dl((MET[key][2](B)-MET[key][2](A))*mul,d)}</span>`:'';
+  return bar('Overview',`${S.acc.size} of ${ACC.length} accounts, ${l.length} games`,'days','q')+`<div class="g"><section class="p kpi">${k('Record',l.length?`${A.w}–${A.n-A.w}`:'–','wins, losses')}${['wr','kda','cs','gd','v'].map(m=>k(MET[m][0],l.length?MET[m][1](MET[m][2](A)):'–',cmp(m,m==='wr'||m==='cs'?1:m==='gd'?0:2,m==='wr'?100:1))).join('')}</section>`+
+  P('s7','Win rate trend','average over 20 games','<div class="b"><div class="chart" data-h="196" data-m="wr"></div></div>')+
+  P('s5','Most played','<button class="lk" data-go-by="c">All champions</button>',tbl('ov',[{h:'Champion',l:1,v:r=>nm(r.c),f:r=>ch(r.c)},AGG[0],AGG[3],AGG[4],AGG[5],AGG[8]],POOL.map(p=>({c:p.c,...agg(l.filter(g=>g.c===p.c))})).filter(r=>r.n).sort((a,b)=>b.n-a.n).slice(0,7),{sort:{h:'Games',d:-1}}))+
+  P('','Recent games','newest first',gamesT('rg',l.slice(-10).reverse()))+'</div>'},
+
+stats(){const l=sel(),m=new Map();for(const g of l){const k=g[S.by];m.has(k)||m.set(k,[]);m.get(k).push(g)}
+  const lab=k=>S.by==='c'||S.by==='o'?ch(k):S.by==='a'?an(k):k,rows=[...m].map(([key,x])=>({key,...agg(x)}));
+  return bar('Statistics',`${l.length} games`,'days','q','role')+`<div class="g">`+P('','Trend',fs('metric')+'average over 20 games','<div class="b"><div class="chart" data-h="200" data-m="'+S.metric+'"></div></div>')+
+  P('','Breakdown',`${rows.length} rows, click a column to sort`+fs('by'),tbl('by',[{h:'Group',l:1,v:r=>S.by==='a'?an(r.key):nm(r.key),f:r=>lab(r.key)},{h:'Share',v:r=>r.n,f:r=>pct(r.n/l.length)},...AGG],rows,{sort:{h:'Games',d:-1}}))+'</div>'},
+
+pool(){const l=sel(),m=wr(l),X=p=>Math.max(0,Math.min(100,(p-.35)/.3*100)),ST=['Main','Playing','Learning','Wish','Parked'];
+  const lvl=r=>{const x=(r.p-m)*100;return x<-3?1:x<-1?2:x<1?3:x<3?4:5},say=r=>r.n<8?'<span class="dim">too few games</span>':r.self-lvl(r)>=2?'rated above results':r.self-lvl(r)<=-2?'rated below results':'<span class="dim">matches results</span>';
+  const rows=POOL.filter(p=>S.role==='All'||p.role===S.role).map(p=>{const q=l.filter(g=>g.c===p.c);return{...agg(q),...p,...est(q,m,p.m),mas:p.m}});
+  const plan=[['Syndra',20,'Practise stun range on minions first'],['JarvanIV',15,'Flag and drag into ult, five times in practice tool'],['Hwei',10,'Only in flex until the spells sit']].map(([c,t,x])=>({c,t,x,...agg(l.filter(g=>g.c===c))}));
+  return bar('Champion pool',`${rows.length} champions, your average ${pct(m,1)}`,'role')+`<div class="g">`+P('','Pool','estimate with 80% range, dashed line is your average',tbl('pool',[{h:'Champion',l:1,v:r=>nm(r.c),f:r=>`<button data-go="${r.c}" data-t="Open matchups">${ch(r.c)}</button>`},{h:'Role',l:1,v:r=>ROLES.indexOf(r.role),f:r=>r.role},{h:'Status',l:1,f:r=>`<select data-st="${r.c}" aria-label="Status of ${nm(r.c)}">${ST.map(s=>`<option ${s===r.st?'selected':''}>${s}</option>`).join('')}</select>`},{h:'Games',v:r=>r.n,f:r=>r.n},{h:'WR',v:r=>r.wr,f:r=>r.n?pct(r.w/r.n,1):'–',t:'Raw win rate'},{h:'Est.',v:r=>r.p,f:r=>pct(r.p,1),t:'Estimated win rate: few games are pulled towards your average'},{h:'vs avg',v:r=>r.p-m,f:r=>dl((r.p-m)*100)},{h:'r',l:1,hh:`<span class="rx">${[40,45,50,55,60].map(t=>`<span style="left:${(t-35)/.3}%">${t}%</span>`).join('')}</span>`,f:r=>`<span class="rg" data-t="Estimate ${pct(r.p,1)}, likely ${pct(r.lo)} to ${pct(r.hi)}"><i class="iv" style="left:${X(r.lo)}%;width:${X(r.hi)-X(r.lo)}%"></i><i class="av" style="left:${X(m)}%"></i><i class="d" style="left:${X(r.p)}%"></i></span>`},{h:'KDA',v:r=>r.n?r.kda:0,f:r=>r.n?r.kda.toFixed(2):'–'},{h:'GD@15',v:r=>r.gd,f:r=>r.n?dl(r.gd,0):'–',t:'Gold difference to the lane opponent at 15 minutes'},{h:'Mastery',v:r=>r.mas,f:r=>r.mas?r.mas+'k':'–'},{h:'Own rating',l:1,v:r=>r.self,f:r=>`<span class="pips" role="group" aria-label="Own rating for ${nm(r.c)}">${[1,2,3,4,5].map(i=>`<button class="${i<=r.self?'on':''}" data-self="${r.c}" data-v="${i}" aria-label="${i} of 5"></button>`).join('')}</span>`},{h:'Check',l:1,f:say,t:'Your rating compared with your results'}],rows,{sort:{h:'Games',d:-1},group:q=>ST.map(s=>[s,q.filter(r=>r.st===s)]).filter(x=>x[1].length)}))+
+  P('','Learning plan','<button class="lk" data-dead="1">Add champion</button>',tbl('plan',[{h:'Champion',l:1,f:r=>ch(r.c)},{h:'Played',f:r=>r.n},{h:'Goal',f:r=>r.t},{h:'Progress',l:1,f:r=>`<span class="pg"><i style="width:${Math.min(100,r.n/r.t*100)}%"></i></span>`},{h:'Left',f:r=>r.n>=r.t?'done':r.t-r.n},{h:'WR',f:r=>r.n?pct(r.w/r.n):'–'},{h:'Last 10',l:1,f:r=>ticks(r.l)},{h:'Note',l:1,k:()=>'wr',f:r=>`<span class="mine">${r.x}</span>`}],plan))+'</div>'},
+
+matchups(){const l=sel(),me=POOL.find(p=>p.c===S.my),list=OPP[me.role].map(o=>{const s=src(S.my,o);return{o,x:merged(S.my,o),s,a:agg(l.filter(g=>g.c===S.my&&g.o===o)),k:S.my+'>'+o}});if(!list.some(x=>x.o===S.opp))S.opp=[...list].sort((a,b)=>a.x-b.x)[0].o;
+  const d=list.find(x=>x.o===S.opp),n=Math.max(...d.s.map(s=>s.g));
+  return bar('Matchups',`${nm(S.my)}, ${me.role.toLowerCase()}, ${list.length} opponents`)+`<div class="g"><section class="p"><div class="b" style="padding:6px 8px">${strip('my',POOL.filter(p=>p.st!=='Wish').map(p=>p.c))}</div></section>`+
+  P('s9',`${nm(S.my)} against`,'win rate points above or below expected',tbl('mu',[{h:'Opponent',l:1,v:r=>nm(r.o),f:r=>`<button data-set="opp" data-v="${r.o}">${ch(r.o)}</button>`},{h:'Merged',v:r=>r.x,f:r=>dl(r.x),t:'Both sources, weighted by games'},{h:'m',hh:'',l:1,f:r=>mb(r.x,8)},{h:'OP.GG',v:r=>r.s[0].x,f:r=>sg(r.s[0].x)},{h:'games',f:r=>`<span class="dim">${r.s[0].g.toLocaleString('en')}</span>`},{h:'Lolalytics',v:r=>r.s[1].x,f:r=>sg(r.s[1].x)},{h:'games ',f:r=>`<span class="dim">${r.s[1].g.toLocaleString('en')}</span>`},{h:'Own W–L',v:r=>r.a.n,f:r=>r.a.n?`${r.a.w}–${r.a.n-r.a.w}`:'–'},{h:'Own GD@15',v:r=>r.a.gd,f:r=>r.a.n?dl(r.a.gd,0):'–'},{h:'Own call',l:1,f:r=>`<select data-tag="${r.k}" aria-label="Own call on ${nm(r.o)}" class="${S.tags[r.k]?'mine':''}">${['–','Hard','Even','Easy'].map(t=>`<option ${t===(S.tags[r.k]||'–')?'selected':''}>${t}</option>`).join('')}</select>`},{h:'Note',l:1,f:r=>S.notes[r.k]?'<span class="mine">yes</span>':'<span class="dim">–</span>'}],list,{sort:{h:'Merged',d:1},on:r=>r.o===S.opp,at:r=>`data-set="opp" data-v="${r.o}"`}))+
+  P('s3',`<span class="c">${pt(S.my)}${nm(S.my)} into ${pt(d.o)}${nm(d.o)}</span>`,'',`<div class="b"><dl class="kv"><dt>Merged</dt><dd>${dl(d.x)}</dd>${d.s.map(s=>`<dt>${s.n}</dt><dd>${sg(s.x)} (${s.g.toLocaleString('en')})</dd>`).join('')}<dt>Reduced for sample size</dt><dd>× ${(n/(n+1000)).toFixed(2)}</dd><dt class="top">Own record</dt><dd class="top">${d.a.n?`${d.a.w}–${d.a.n-d.a.w}`:'–'}</dd><dt>Own KDA</dt><dd>${d.a.n?d.a.kda.toFixed(2):'–'}</dd><dt>Own CS/min</dt><dd>${d.a.n?d.a.cs.toFixed(1):'–'}</dd><dt>Own GD@15</dt><dd>${d.a.n?dl(d.a.gd,0):'–'}</dd></dl><label for="note" style="display:block;margin:12px 0 4px" class="dim">Own note</label><textarea id="note" data-note="${d.k}" placeholder="What works in this lane?">${S.notes[d.k]||''}</textarea></div>`)+P('',`Own games, ${nm(S.my)} into ${nm(d.o)}`,`${d.a.n} games, newest first`,gamesT('mg',d.a.l.slice(-8).reverse(),`You have not played ${nm(S.my)} into ${nm(d.o)} yet.`))+'</div>'},
+
+counter(){const l=sel(),m=wr(l),c=POOL.filter(p=>p.role===S.er&&p.st!=='Wish').map(p=>{const q=l.filter(g=>g.c===p.c),e=est(q,m,p.m),a=merged(p.c,S.enemy),b=+((e.p-m)*100).toFixed(1);return{c:p.c,n:e.n,p:e.p,a,b,t:+(a+b).toFixed(1),v:agg(q.filter(g=>g.o===S.enemy)),k:S.notes[p.c+'>'+S.enemy]}}).sort((a,b)=>b.t-a.t),top=c[0]?.t;
+  return bar('Counter pick',`your ${S.er.toLowerCase()} pool into ${nm(S.enemy)}`,'er')+`<div class="g"><section class="p"><header><h2>Enemy pick</h2><span>${S.er}</span></header><div class="b" style="padding:6px 8px">${strip('enemy',OPP[S.er])}</div></section>`+
+  P('',`Your options into ${nm(S.enemy)}`,'points of win rate',tbl('cp',[{h:'Champion',l:1,v:r=>nm(r.c),f:r=>ch(r.c)},{h:'Total',v:r=>r.t,f:r=>`<b>${dl(r.t)}</b>`},{h:'t',hh:'',l:1,f:r=>mb(r.t,10)},{h:'Matchup',v:r=>r.a,f:r=>dl(r.a),t:'Merged public data for this matchup'},{h:'You on it',v:r=>r.b,f:r=>dl(r.b),t:'Your estimate on this champion compared with your average'},{h:'Est. WR',v:r=>r.p,f:r=>pct(r.p,1)},{h:'Games',v:r=>r.n,f:r=>r.n},{h:'Own W–L',v:r=>r.v.n,f:r=>r.v.n?`${r.v.w}–${r.v.n-r.v.w}`:'–',t:'Your record against this enemy'},{h:'Verdict',l:1,f:r=>(r.t===top?'best':top-r.t<2?'tie with best':'')+(r.n<15?`${r.t===top||top-r.t<2?', ':''}few games`:'')||'<span class="dim">–</span>'},{h:'Own note',l:1,k:()=>'wr',f:r=>r.k?`<span class="mine">${r.k}</span>`:'<span class="dim">–</span>'}],c,{sort:{h:'Total',d:-1},empty:`No ${S.er.toLowerCase()} champion in your pool yet. Add one in the champion pool.`})+'<p class="ft">Total = matchup + you on it. Less than 2.0 points apart counts as a tie.</p>')+'</div>'},
+
+bans(){const l=sel(),mine=POOL.filter(p=>p.role===S.br&&p.st!=='Wish').map(p=>({...p,n:l.filter(g=>g.c===p.c).length})).sort((a,b)=>b.n-a.n),t=mine.reduce((q,p)=>q+p.n,0)||1;
+  const c=OPP[S.br].map(o=>{const x=mine.reduce((q,p)=>q+merged(p.c,o)*p.n,0)/t,pr=4+hash(o+'pr')*18;return{o,pr,x,cost:Math.max(0,-x*pr/100)}}),mx=Math.max(.01,...c.map(x=>x.cost));
+  return bar('Bans',`${S.br.toLowerCase()} pool, ${mine.length} champions`,'br')+`<div class="g">`+P('','Ban value','own champions weighted by games played',tbl('bn',[{h:'Champion',l:1,v:r=>nm(r.o),f:r=>ch(r.o)},{h:'Cost/100',v:r=>r.cost,f:r=>r.cost?r.cost.toFixed(2):'–',t:'Wins this champion costs you in 100 games'},{h:'b',hh:'',l:1,f:r=>`<span class="pg" style="width:120px"><i style="width:${r.cost/mx*100}%;background:var(--loss)"></i></span>`},{h:'Met in',v:r=>r.pr,f:r=>pct(r.pr/100,1),t:'Share of your games with this champion'},{h:'Pool',v:r=>r.x,f:r=>dl(r.x),t:'Average matchup of your pool'},...mine.map(p=>hc(nm(p.c),r=>merged(p.c,r.o),`${p.n} games`))],mine.length?c:[],{sort:{h:'Cost/100',d:-1},empty:'No champions in your pool for this role yet.'})+'<p class="ft">Cost = how hard the champion is for your pool × how often you meet it. Coloured cells: matchup of each own champion.</p>')+'</div>'},
+
+live(){const A=[['Garen','Birkenfeld','Gold III',88],['Vi','Taubenschlag','Gold II',31],['Ahri','Nebelkrähe','Gold II',92],['Jinx','Spätzünder','Silver I',140],['Thresh','Halbmast','Gold IV',64]],B=[['Darius','Kaltfront','Gold I',212],['Khazix','hidden','–',0],['Zed','Schattenboxer','Platinum IV',340],['Caitlyn','Zielwasser','Gold III',12],['Leona','Morgenrot','Gold II',77]];
+  const R=A.map((a,i)=>({r:ROLES[i],a,b:B[i],x:merged(a[0],B[i][0])})),v=agg(G.filter(g=>g.c==='Ahri'&&g.o==='Zed')),k=x=>x?x+'k':'–',me=r=>r.r==='Mid';
+  return bar('Live game','Nebelkrähe, ranked solo, 14:20, checked 20 s ago')+`<div class="g">`+P('s9','Lanes','<span class="up">blue: good for you</span><span class="dn">red: bad for you</span>',tbl('lv',[{h:'Role',l:1,f:r=>r.r},{h:'Your team',l:1,f:r=>ch(r.a[0])},{h:'Player',l:1,f:r=>me(r)?`<b>${r.a[1]}</b>`:r.a[1]},{h:'Rank',l:1,f:r=>r.a[2]},{h:'Mastery',f:r=>k(r.a[3])},{h:'Lane',f:r=>dl(r.x),t:'Merged matchup, win rate points'},{h:'l',hh:'',l:1,f:r=>mb(r.x,8)},{h:'Enemy',l:1,f:r=>ch(r.b[0])},{h:'Player ',l:1,f:r=>r.b[1]},{h:'Rank ',l:1,f:r=>r.b[2]},{h:'Mastery ',f:r=>k(r.b[3])}],R,{on:me})+'<p class="ft">Players who hide their profile show no name, rank or mastery.</p>')+
+  P('s3','Your lane','<button class="lk" data-lane="1">Open matchup</button>',`<div class="b"><dl class="kv"><dt>Ahri into Zed</dt><dd>${dl(R[2].x)}</dd><dt>Own record</dt><dd>${v.w}–${v.n-v.w}</dd><dt>Own KDA</dt><dd>${v.kda.toFixed(2)}</dd><dt>Own GD@15</dt><dd>${dl(v.gd,0)}</dd><dt>Enemy mastery</dt><dd>340k</dd></dl><p class="note" style="margin-top:12px">${S.notes['Ahri>Zed']||'No note for this matchup yet.'}</p></div>`)+'</div>'},
+
+tpool(){const T=TEAM.filter((_,i)=>S.mem.has(i)),at=(t,r)=>r===t.role?t.pool:t.off[r]||[];
+  return bar('Champion matrix',`Nachtschicht, ${T.length} of ${TEAM.length} players`)+`<div class="g">`+P('','Player × role','number is games played, faded below 15 games',tbl('tp',[{h:'Player',l:1,f:t=>t.sum?'<span class="dim">Playable, 15+ games</span>':t.n},{h:'Main',l:1,f:t=>t.sum?'':t.role},...ROLES.map(r=>({h:r,l:1,k:()=>'wr',f:t=>t.sum?`<span class="m">${T.reduce((s,x)=>s+at(x,r).filter(p=>p[1]>=15).length,0)}</span>`:at(t,r).map(p=>`<span class="c" style="gap:4px;margin-right:9px${p[1]<15?';opacity:.5':''}" data-t="${t.n} on ${nm(p[0])}\n${p[1]} games, ${sg(p[2])} points against own average">${pt(p[0])}<span class="m">${p[1]}</span></span>`).join('')||'<span class="dim">–</span>'}))],[...T,{sum:1}]))+'</div>'},
+
+scout(){const b=RIVALS.flatMap(([n,r,,c])=>c.map(([k,g,p])=>({n,r,k,g,p,s:g*(p-.45)}))),cell=i=>({h:'Pick '+(i+1),l:1,f:r=>{const[k,g,p]=r[3][i];return`<span class="c">${pt(k)}<span class="m">${g}</span><span class="m ${p>=.5?'up':'dn'}">${pct(p)}</span></span>`}});
+  return bar('Opponents','Team Sturmflut, 5 players')+`<div class="g">`+P('s7','Players','games and win rate this season',tbl('sc',[{h:'Player',l:1,f:r=>r[0]},{h:'Role',l:1,f:r=>r[1]},{h:'Rank',l:1,f:r=>r[2]},cell(0),cell(1),cell(2)],RIVALS)+'<p class="ft"><button class="lk" data-dead="1">Change players</button></p>')+
+  P('s5','Ban candidates','games × win rate above 45%',tbl('sb',[{h:'Champion',l:1,v:r=>nm(r.k),f:r=>ch(r.k)},{h:'Player',l:1,v:r=>r.n,f:r=>r.n},{h:'Games',v:r=>r.g,f:r=>r.g},{h:'WR',v:r=>r.p,f:r=>pct(r.p)},{h:'Weight',v:r=>r.s,f:r=>r.s.toFixed(1)}],b.sort((x,y)=>y.s-x.s).slice(0,6),{sort:{h:'Weight',d:-1}}))+'</div>'},
+
+draft(){const ri=ROLES.indexOf(S.need),who=TEAM[ri],oth=S.us.filter((u,i)=>u&&i!==ri);
+  const c=who.pool.filter(p=>!S.foe.includes(p[0])).map(([ch,g,cf])=>{const lane=mu(ch,S.foe[ri]),rest=+(S.foe.filter((_,i)=>i!==ri).reduce((s,f)=>s+mu(ch,f),0)/4).toFixed(1),sy=+(oth.reduce((s,o)=>s+syn(ch,o),0)/Math.max(1,oth.length)).toFixed(1);return{c:ch,g,cf,lane,rest,sy,cov:S.foe.filter(f=>mu(ch,f)>1.2).length,t:+(lane+rest+sy+cf).toFixed(1)}}),top=Math.max(...c.map(x=>x.t));
+  return bar('Draft','Nachtschicht against Sturmflut, game 1')+`<div class="g">`+P('s5','Board','click a row to choose the role',tbl('db',[{h:'Role',l:1,f:r=>`<button data-set="need" data-v="${r.r}">${r.r}</button>`},{h:'Enemy',l:1,f:r=>`<span class="c">${pt(S.foe[r.i])}<select data-foe="${r.i}" aria-label="Enemy ${r.r}">${OPP[r.r].map(o=>`<option value="${o}" ${o===S.foe[r.i]?'selected':''}>${nm(o)}</option>`).join('')}</select></span>`},{h:'Lane',f:r=>S.us[r.i]?dl(mu(S.us[r.i],S.foe[r.i])):'–'},{h:'Our pick',l:1,f:r=>S.us[r.i]?ch(S.us[r.i]):'<span class="dim">open</span>'},{h:'Player',l:1,f:r=>TEAM[r.i].n}],ROLES.map((r,i)=>({r,i})),{on:r=>r.r===S.need,at:r=>`data-set="need" data-v="${r.r}"`}))+
+  P('s7',`${who.n}, ${S.need.toLowerCase()}: options`,'points of win rate',tbl('dp',[{h:'Champion',l:1,v:r=>nm(r.c),f:r=>ch(r.c)},{h:'Total',v:r=>r.t,f:r=>`<b>${dl(r.t)}</b>`},{h:'t',hh:'',l:1,f:r=>mb(r.t,12)},{h:'Lane',v:r=>r.lane,f:r=>sg(r.lane),t:'Against the lane opponent'},{h:'Other 4',v:r=>r.rest,f:r=>sg(r.rest),t:'Average against the other four enemies'},{h:'Synergy',v:r=>r.sy,f:r=>sg(r.sy),t:'Average with our picks'},{h:'Player',v:r=>r.cf,f:r=>sg(r.cf),t:`How well ${who.n} plays it`},{h:'Good into',v:r=>r.cov,f:r=>r.cov+'/5'},{h:'Games',v:r=>r.g,f:r=>r.g<15?`<span data-t="Few games, so the value is uncertain">few: ${r.g}</span>`:r.g},{h:'p',hh:'',l:1,f:r=>`<button class="btn ${S.us[ri]===r.c?'on':''}" data-pick="${r.c}">${S.us[ri]===r.c?'Picked':'Pick'}</button>`}],c,{sort:{h:'Total',d:-1},on:r=>r.t===top})+'<p class="ft">Total = lane + other 4 + synergy + player. Less than 2.0 points apart counts as a tie.</p>')+
+  P('','Option × champion','<span>left: against their picks</span><span>right: together with ours</span>',tbl('dx',[{h:'Champion',l:1,v:r=>nm(r.c),f:r=>ch(r.c)},...S.foe.map((x,i)=>hc('vs '+nm(x),r=>mu(r.c,x),i===ri?'Lane opponent':ROLES[i])),...oth.map(x=>hc('+ '+nm(x),r=>syn(r.c,x),'Synergy'))],[...c].sort((a,b)=>b.t-a.t)))+'</div>'}
+};
+
+/* ---------- shell ---------- */
+function side(){const a=areaOf(S.v),R={'Gold II':'G2','Silver I':'S1',Unranked:'–'};$('#app').dataset.area=a;
+  $('#side').innerHTML=`<div class="sw" role="group" aria-label="Area">${[['solo','Solo'],['team','Team']].map(([k,l])=>`<button data-area-to="${k}" aria-pressed="${k===a}">${l}</button>`).join('')}</div>`+
+  `<nav aria-label="Pages" style="display:grid;gap:12px">${NAV[a].map(([t,p])=>`<div><h3>${t}</h3>${p.map(([k,l])=>`<button data-view="${k}" ${k===S.v?'aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>${l}</button>`).join('')}</div>`).join('')}</nav>`+
+  (a==='team'&&S.v!=='tpool'?'':`<div class="people"><h3 style="padding-bottom:2px"><span>${a==='solo'?'Accounts':'Players'}</span><button class="lk" data-all="1">All</button></h3>${a==='solo'?ACC.map(x=>`<div class="who ${S.acc.has(x.id)?'':'off'}"><input type="checkbox" data-acc="${x.id}" ${S.acc.has(x.id)?'checked':''} aria-label="Count ${x.n}"><button data-solo="${x.id}" data-t="${x.n}#${x.t}, ${x.r}\n${G.filter(g=>g.a===x.id).length} games\nClick to see only this account">${x.n}</button><span class="m dim">${R[x.r]}</span></div>`).join('')+'<button class="plus lk" data-dead="1">Add account</button>'
+  :TEAM.map((x,i)=>`<div class="who ${S.mem.has(i)?'':'off'}"><input type="checkbox" data-mem="${i}" ${S.mem.has(i)?'checked':''} aria-label="Show ${x.n}"><button data-one="${i}" data-t="Click to see only this player">${x.n}</button><span class="dim">${x.role}</span></div>`).join('')+'<button class="plus lk" data-dead="1">Invite with a link</button>'}</div>`)}
+function draw(){const V=$('#view'),top=V.scrollTop,st=$('#side').scrollTop,f=document.activeElement,fk=f&&f.dataset?JSON.stringify(f.dataset):'';side();$('#side').scrollTop=st;
+  V.innerHTML=view[S.v]();const l=sel();for(const c of V.querySelectorAll('.chart'))c.innerHTML=line(l,+c.dataset.h,c.clientWidth,c.dataset.m);
+  V.scrollTop=top;$('#tip').style.display='none';
+  if(fk&&fk!=='{}')for(const e of document.querySelectorAll('button,input,select'))if(JSON.stringify(e.dataset)===fk){e.focus({preventScroll:true});break}}
+const go=v=>{S.v=view[v]?v:'overview';S.last[areaOf(S.v)]=S.v;draw();$('#view').scrollTop=0};
+document.addEventListener('click',e=>{if(e.target.closest('select,input,textarea'))return;const b=e.target.closest('[data-view],[data-area-to],[data-sort],[data-set],[data-solo],[data-one],[data-all],[data-self],[data-go],[data-go-by],[data-lane],[data-pick],[data-dead]');if(!b)return;const d=b.dataset;
+  if(d.view){location.hash=d.view;return}
+  if(d.areaTo){location.hash=S.last[d.areaTo];return}
+  if(d.goBy){S.by=d.goBy;location.hash='stats';return}
+  if(d.dead){const t=$('#tip'),r=b.getBoundingClientRect();t.textContent='Not part of this mockup';t.style.cssText=`display:block;left:${r.left}px;top:${r.top-30}px`;return}
+  if(d.sort){const o=S.sort[d.sort],was=b.closest('th').getAttribute('aria-sort');S.sort[d.sort]={h:d.h,d:was?(was==='ascending'?-1:1):+d.d}}
+  else if(d.set)S[d.set]=d.v;
+  else if(d.pick){const i=ROLES.indexOf(S.need);S.us[i]=S.us[i]===d.pick?'':d.pick}
+  else if(d.solo)S.acc=S.acc.size===1&&S.acc.has(d.solo)?new Set(ACC.map(a=>a.id)):new Set([d.solo]);
+  else if(d.one)S.mem=S.mem.size===1&&S.mem.has(+d.one)?new Set([0,1,2,3,4]):new Set([+d.one]);
+  else if(d.all){areaOf(S.v)==='solo'?S.acc=new Set(ACC.map(a=>a.id)):S.mem=new Set([0,1,2,3,4])}
+  else if(d.self)POOL.find(p=>p.c===d.self).self=+d.v;
+  else if(d.go||d.lane){S.my=d.go||'Ahri';if(d.lane)S.opp='Zed';if(!POOL.some(p=>p.c===S.my&&p.st!=='Wish'))return;location.hash='matchups';return}
+  draw()});
+document.addEventListener('change',e=>{const d=e.target.dataset,v=e.target.value;
+  if(d.acc)S.acc.has(d.acc)?S.acc.delete(d.acc):S.acc.add(d.acc);else if(d.mem)S.mem.has(+d.mem)?S.mem.delete(+d.mem):S.mem.add(+d.mem);
+  else if(d.f){S[d.f]=d.f==='days'?+v:v;if(d.f==='er')S.enemy=OPP[v][0]}
+  else if(d.st)POOL.find(p=>p.c===d.st).st=v;else if(d.tag)v==='–'?delete S.tags[d.tag]:S.tags[d.tag]=v;
+  else if(d.foe){S.foe[+d.foe]=v;S.need=ROLES[+d.foe]}else return;draw()});
+document.addEventListener('input',e=>{if(e.target.dataset.note)S.notes[e.target.dataset.note]=e.target.value});
+document.addEventListener('pointermove',e=>{const t=e.target.closest?.('[data-t]'),b=$('#tip');if(e.target.closest?.('[data-dead]'))return;if(!t){b.style.display='none';return}b.textContent=t.dataset.t.replace(/\\n/g,'\n');b.style.display='block';const r=b.getBoundingClientRect();b.style.left=Math.min(innerWidth-r.width-8,e.clientX+12)+'px';b.style.top=Math.min(innerHeight-r.height-8,e.clientY+14)+'px'});
+addEventListener('hashchange',()=>go(location.hash.slice(1)));
+let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(draw,120)});
+document.fonts?.ready.then(draw);
+go(location.hash.slice(1)||'overview');
+}
+</script>
+</body>
+</html>

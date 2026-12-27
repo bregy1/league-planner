@@ -1,0 +1,124 @@
+import { REGION_IDS, type RegionId } from './regions'
+
+/** spec: STAT-002 — ranked solo and flex. */
+export const COUNTED_QUEUES = { 420: 'solo', 440: 'flex' } as const
+export type QueueName = (typeof COUNTED_QUEUES)[keyof typeof COUNTED_QUEUES]
+
+export const QUEUES = ['solo', 'flex'] as const satisfies readonly QueueName[]
+
+export const ROLES = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'] as const
+export type Role = (typeof ROLES)[number]
+
+/** Only `finished` games count: not remakes, and not games Riot broke off. */
+export type Outcome = 'finished' | 'remake' | 'aborted'
+
+export interface MatchPlayer {
+  /** Riot's number of the player in this match, 1 to 10. */
+  number: number
+  puuid: string
+  riotId: string | null
+  side: number
+  role: Role | null
+  championId: number
+  championName: string
+  win: boolean
+  kills: number
+  deaths: number
+  assists: number
+  cs: number
+  vision: number
+}
+
+export interface Match {
+  id: string
+  queueId: number
+  startedAt: number
+  seconds: number
+  patch: string
+  outcome: Outcome
+  players: MatchPlayer[]
+}
+
+/** spec: A-34 — what is kept from the course of a match. One value per minute, for each player. */
+export interface Course {
+  /** Milliseconds since the start of the match. */
+  times: number[]
+  players: { number: number; gold: number[]; cs: number[]; xp: number[]; level: number[] }[]
+}
+
+/** In seconds. A shorter game has no gold at 15 minutes. */
+export const MINUTE_15 = 15 * 60
+/** Riot's minutes are never exact. */
+const TOLERANCE = 30_000
+
+/** spec: STAT-009 — the gold of each player at 15 minutes, by their number. Empty when the course has no such minute. */
+export function goldAt15({ times, players }: Course): Map<number, number> {
+  const distance = (time: number) => Math.abs(time - MINUTE_15 * 1_000)
+  const minute = times.reduce((best, time, index) => (distance(time) < distance(times[best]!) ? index : best), 0)
+  if (times.length === 0 || distance(times[minute]!) > TOLERANCE) return new Map()
+  return new Map(players.map(({ number, gold }) => [number, gold[minute]!]))
+}
+
+/** spec: STAT-008 — "16.24" and "16.24.1" belong to season 16. The newest of the given patches decides. */
+export function seasonOf(...patches: (string | null | undefined)[]): number | null {
+  const seasons = patches.flatMap((patch) => (patch ? [Number.parseInt(patch)] : []))
+  return seasons.length > 0 ? Math.max(...seasons) : null
+}
+
+export interface Owner {
+  puuid: string | null
+  name: string
+  tag: string
+}
+
+/**
+ * spec: ACC-013.S2 — finds an account in a match. Riot's player IDs change with the key,
+ * so a match stored with an earlier key is searched by the name the player had in it.
+ */
+export function findPlayer(match: Match, owner: Owner): MatchPlayer | undefined {
+  return (
+    match.players.find((player) => player.puuid === owner.puuid) ??
+    match.players.find((player) => player.riotId !== null && sameRiotId(player.riotId, `${owner.name}#${owner.tag}`))
+  )
+}
+
+export function sameRiotId(a: string, b: string): boolean {
+  return a.toLowerCase() === b.toLowerCase()
+}
+
+/** "EUW1_7123456789": the numbers of one server grow with time. */
+function parts(id: string): { server: string; number: number } {
+  const [server = '', number = ''] = id.split('_')
+  return { server, number: Number(number) }
+}
+
+/**
+ * spec: ACC-009 — the newest match of all accounts together.
+ * Numbers of different servers cannot be compared. There the server comes first whose last loaded match
+ * is the most recent, or from which nothing has been loaded yet.
+ */
+export function nextMatch(ids: string[], lastLoaded: ReadonlyMap<string, number>): string | undefined {
+  const newest = new Map<string, { id: string; number: number }>()
+  for (const id of ids) {
+    const { server, number } = parts(id)
+    if (number > (newest.get(server)?.number ?? -1)) newest.set(server, { id, number })
+  }
+  let best: { id: string; time: number } | undefined
+  for (const [server, { id }] of newest) {
+    const time = lastLoaded.get(server) ?? Infinity
+    if (!best || time > best.time) best = { id, time }
+  }
+  return best?.id
+}
+
+/** Far away from the newest one. When both fail, it is Riot and not the match. */
+export function oldestMatch(ids: string[]): string | undefined {
+  return ids.toSorted((a, b) => parts(a).number - parts(b).number)[0]
+}
+
+export const serverOf = (id: string) => parts(id).server
+
+/** A match stays on the server it was played on, also when the account has moved since. */
+export function regionOfMatch(id: string, ownerRegion: RegionId): RegionId {
+  return REGION_IDS.find((region) => region === serverOf(id).toLowerCase()) ?? ownerRegion
+}

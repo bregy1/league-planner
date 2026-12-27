@@ -1,0 +1,137 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { parseSync } from 'vite'
+import { expect, it } from 'vitest'
+import { COUNTED_QUEUES, ROLES } from '../../src/core/match'
+import { GROUPINGS, MEASURE_NAMES, PERIODS, type EmptyReason, type Problem } from '../../src/core/types'
+import { ADD_PROBLEM } from '../../src/ui/AddAccount'
+import { COLUMNS } from '../../src/ui/Breakdown'
+import { startI18n } from '../../src/ui/i18n'
+import de from '../../src/ui/i18n/de.json'
+import en from '../../src/ui/i18n/en.json'
+import { ago, date, dateTime, day, decimal, wholeNumber } from '../../src/ui/time'
+
+type Node = { type: string; [key: string]: unknown }
+
+/** Texts written directly into a screen: between tags, as a fixed value, or in an attribute people read or hear. */
+function fixedTexts(file: string, code: string): string[] {
+  const found: string[] = []
+  const spoken = /^(aria-label|aria-description|title|placeholder|alt)$/
+  function visit(node: unknown, inTag: boolean): void {
+    if (Array.isArray(node)) return node.forEach((child) => visit(child, inTag))
+    if (!node || typeof node !== 'object' || !('type' in node)) return
+    const { type, ...rest } = node as Node
+    const text = type === 'JSXText' || type === 'Literal' ? rest.value : type === 'TemplateElement' ? (rest.value as { raw: string }).raw : ''
+    if (inTag && typeof text === 'string' && /\p{L}/u.test(text)) found.push(text.trim())
+    if (type === 'JSXAttribute') return visit(rest.value, spoken.test((rest.name as { name: string }).name))
+    // Inside a call such as t('key') or in a comparison, a text is not shown.
+    const shown = /^JSX(Element|Fragment)$/.test(type) || (inTag && /^(JSXExpressionContainer|Conditional|Logical|Template)/.test(type))
+    for (const [name, child] of Object.entries(rest)) visit(child, shown && name !== 'test')
+  }
+  visit(parseSync(file, code).program, false)
+  return found
+}
+
+it('finds fixed texts in every place they can hide', () => {
+  const found = (code: string) => fixedTexts('x.tsx', `const x = ${code}`)
+  expect(found('<button onClick={go}>Save</button>')).toEqual(['Save'])
+  expect(found('<b>{ok ? "Yes" : t("no")}</b>')).toEqual(['Yes'])
+  expect(found('<b>{ok && `Done ${n}`}</b>')).toEqual(['Done'])
+  expect(found('<nav aria-label="Pages" className="side" />')).toEqual(['Pages'])
+  expect(found('<b id={`${id}-hint`} aria-label={`Close ${n}`} />')).toEqual(['Close'])
+  expect(found('<b className="a" data-x={y === "z"}>{t("key")} · {n}</b>')).toEqual([])
+})
+
+it('only the main program can reach the internet', () => {
+  const other = /globalThis\.fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|['"]node:(https?|http2|net|tls|dgram)['"]/
+  for (const file of readdirSync('src', { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f))) {
+    const code = readFileSync(join('src', file), 'utf8')
+    expect(code, file).not.toMatch(other)
+    if (/\bfetch\(/.test(code)) expect(['main.ts', 'http.ts'], file).toContain(file.split(/[\\/]/).pop())
+  }
+})
+
+it('@spec NFR-INTL-001.S1 English and German have the same keys', () => {
+  expect(Object.keys(de)).toEqual(Object.keys(en))
+  const names = (text: string) => (text.match(/{{\w+/g) ?? []).sort()
+  for (const key of Object.keys(en) as (keyof typeof en)[]) {
+    expect(de[key], key).not.toBe('')
+    expect(names(de[key]), key).toEqual(names(en[key]))
+  }
+})
+
+it('@spec NFR-INTL-001.S2 a text missing in German appears in English', async () => {
+  const i18n = await startI18n('de')
+  expect(i18n.t('nav.overview')).toBe('Übersicht')
+  i18n.addResourceBundle('en', 'translation', { 'only.english': 'Only English' })
+  expect(i18n.t('only.english')).toBe('Only English')
+})
+
+it('@spec NFR-INTL-001 every text key used on a screen exists, and no screen contains fixed text', () => {
+  const files = readdirSync('src/ui', { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.tsx'))
+  expect(files.length).toBeGreaterThan(5)
+  for (const file of files) {
+    const code = readFileSync(join('src/ui', file), 'utf8')
+    for (const [, key] of code.matchAll(/\bt\(\s*'([^']+)'/g)) {
+      expect(Object.keys(en).some((k) => k === key || k.startsWith(`${key}_`)), `${file}: ${key}`).toBe(true)
+    }
+    expect(fixedTexts(file, code), file).toEqual([])
+  }
+})
+
+it('@spec SET-005.S1 says how long ago something was', async () => {
+  const { t } = await startI18n('en')
+  const now = 1_800_000_000_000
+  expect(ago(t, now - 5 * 60_000, now)).toBe('5 min ago')
+  expect(ago(t, now - 20_000, now)).toBe('just now')
+  expect(ago(t, now + 20_000, now)).toBe('just now')
+  expect(ago(t, now - 3 * 3_600_000, now)).toBe('3 h ago')
+  expect(ago(t, now - 50 * 3_600_000, now)).toBe('2 d ago')
+  expect(t('status.matches', { count: 1, n: '1' })).toBe('1 match stored')
+  expect(t('status.matches', { count: 1234, n: wholeNumber('de-CH', 1234) })).toMatch(/^1['’]234 matches stored$/)
+})
+
+it('dates follow the regional format of Windows, not the language', () => {
+  const at = new Date(2026, 11, 27, 17, 20).getTime()
+  expect(dateTime('de-CH', at)).toBe('27.12.26, 17:20')
+  expect(dateTime('en-GB', at)).toBe('27/12/2026, 17:20')
+})
+
+it('@spec STAT-005.S3 a day begins at midnight by the clock of this PC', async () => {
+  const { t } = await startI18n('en')
+  const at = (month: number, d: number, hour: number, minute = 0) => new Date(2026, month, d, hour, minute).getTime()
+  const now = at(11, 27, 0, 30)
+  expect(day(t, 'de-CH', at(11, 27, 0, 1), now)).toBe('today')
+  expect(day(t, 'de-CH', at(11, 26, 23, 59), now)).toBe('yesterday')
+  expect(day(t, 'de-CH', at(11, 25, 23, 59), now)).toBe('2 d ago')
+  expect(day(t, 'de-CH', at(10, 20, 12), now)).toBe('20.11.26')
+  // The clocks changed on 25 October, so this day had 25 hours.
+  expect(day(t, 'de-CH', at(9, 24, 23), at(9, 26, 1))).toBe('2 d ago')
+})
+
+it('numbers follow the regional format of Windows and show a sign where it matters', () => {
+  expect(decimal('en-GB', 6.4, 1, true)).toBe('+6.4')
+  expect(decimal('en-GB', -0.3, 2, true)).toBe('-0.30')
+  expect(decimal('en-GB', 0, 1, true)).toBe('0.0')
+  expect(decimal('de-DE', 2.67, 2)).toBe('2,67')
+  expect(date('de-CH', new Date(2026, 0, 5).getTime())).toBe('05.01.26')
+})
+
+it('@spec NFR-INTL-001 every text key that is put together while running exists', () => {
+  const reasons: EmptyReason[] = ['noAccount', 'noneTicked', 'loading', 'noGames', 'notLoaded', 'filtered']
+  const problems: Problem[] = ['offline', 'timeout', 'limit', 'server', 'rejected', 'notFound', 'unexpected']
+  const tiers = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND', 'MASTER', 'GRANDMASTER', 'CHALLENGER']
+  const keys = [
+    ...Object.values(ADD_PROBLEM),
+    ...['record', ...COLUMNS].flatMap((term) => [`stat.${term}`, `stat.${term}.meaning`]),
+    ...MEASURE_NAMES.map((measure) => `stat.value.${measure}`),
+    ...GROUPINGS.map((grouping) => `stat.by.${grouping}`),
+    ...PERIODS.map((period) => `filter.period.${period}`),
+    ...reasons.flatMap((reason) => [`stat.empty.${reason}`, `stat.empty.${reason}.title`]),
+    ...problems.map((problem) => `problem.${problem}`),
+    ...ROLES.map((role) => `role.${role}`),
+    ...Object.values(COUNTED_QUEUES).map((queue) => `queue.${queue}`),
+    ...tiers.map((tier) => `rank.${tier}`),
+  ]
+  expect(keys.filter((key) => !(key in en))).toEqual([])
+})
