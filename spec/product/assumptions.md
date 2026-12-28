@@ -58,3 +58,5 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-52 | Progress in the learning plan counts from the day a champion is added | The goal is about practice from now on | Small |
 | A-53 | Mastery is asked for once an hour at most, one request per account | It hardly changes, and requests are scarce | Small |
 | A-54 | A champion the player parked by hand is never suggested again by the app | They decided against it | Small |
+| A-55 | A champion opened from the pool shows all games, and the filters of the other pages then stand on "all" as well | The pool counts all games, and the filters are shared between the pages (A-42) | Small |
+| A-56 | An opened champion stands under "Champion pool" in the sidebar, no longer under "Statistics" | It belongs to the group "Champions" | Small |

@@ -26,4 +26,4 @@ Slice 4 of the build order. Mockup `design/mockups/champion-pool.html` shown on 
 
 ## History
 
-- 2026-12-28 opened and approved; small choices recorded as A-49 to A-54
+- 2026-12-28 opened and approved; small choices recorded as A-49 to A-56

@@ -1,0 +1,177 @@
+import { useTranslation } from 'react-i18next'
+import type { Role } from '../core/match'
+import { sortPool } from '../core/pool'
+import { POOL_STATUSES, type Champion as ChampionData, type PoolColumn, type PoolNumbers, type PoolRow, type PoolStatus } from '../core/types'
+import { Box } from './Box'
+import { Champion } from './Champion'
+import { Choice } from './Choice'
+import { Rating } from './Rating'
+import { SortHeading, type Sorting } from './SortHeading'
+import { day, wholeNumber } from './time'
+import { Tip } from './Tip'
+import { useNow } from './useNow'
+import { Difference, points, show } from './values'
+
+/** What the player has chosen here. It stays while the app is open. */
+export interface PoolView {
+  sorting: Sorting<PoolColumn>
+  /** The parked champions are listed (POOL-001.S3). */
+  parked: boolean
+}
+export const FIRST_POOL_VIEW: PoolView = { sorting: { column: 'games', descending: true }, parked: false }
+
+/** What the choice in a row can say. Null is the app's own sorting. */
+export type StatusChoice = PoolStatus | 'learning' | null
+const CHOICES = ['main', 'playing', 'learning', 'parked'] as const
+
+const COLUMNS = 12
+/** spec: POOL-006 — so many points around the average are neither better nor worse. */
+const EVEN = 0.7
+
+interface Props extends Pick<PoolNumbers, 'rows' | 'average'> {
+  /** Only champions with this main role (POOL-001.S4). */
+  role: Role | null
+  view: PoolView
+  onView(view: PoolView): void
+  onChampion(champion: ChampionData): void
+  onRate(row: PoolRow, rating: number | null): void
+  onStatus(row: PoolRow, status: StatusChoice): void
+  attempt: string
+  locale: string
+}
+
+/** spec: POOL-001, POOL-002, POOL-004 to POOL-006, POOL-009 */
+export function MyChampions({ rows, average, role, view, onView, onChampion, onRate, onStatus, attempt, locale }: Props) {
+  const { t } = useTranslation()
+  const now = useNow()
+  const { sorting, parked } = view
+  const axis = axisOf(rows, average)
+  const shown = sortPool(role ? rows.filter((row) => row.role === role) : rows, sorting.column, sorting.descending)
+
+  const heading = (column: PoolColumn, text: string, meaning: string, className = 'number') => (
+    <SortHeading {...{ column, text, meaning, className, sorting }} onSort={(next) => onView({ ...view, sorting: next })} />
+  )
+  const winRate = (value: number) => show(t, locale, 'winRate', value)
+  const line = (row: PoolRow) => (
+    <tr key={row.champion.id}>
+      <th scope="row">
+        <Champion champion={row.champion} attempt={attempt} onOpen={onChampion} />
+      </th>
+      <td className="role" title={row.role ? t(`role.${row.role}`) : undefined}>
+        {row.role ? t(`role.${row.role}`) : t('source.none')}
+      </td>
+      <td className="number">{wholeNumber(locale, row.games)}</td>
+      <td className="number">{winRate(row.winRate)}</td>
+      <td className="number estimate">{winRate(row.estimate)}</td>
+      <td className="number less">
+        {/* Rounded first, so that 0.0 has no colour. */}
+        <Difference value={Math.round(row.difference * 10) / 10} digits={1} locale={locale} />
+      </td>
+      <td className="scale">
+        <Range {...{ row, average, axis, locale }} />
+      </td>
+      <td className="number">{day(t, locale, row.lastPlayedAt, now)}</td>
+      <td className="number less">{points(t, locale, row.mastery)}</td>
+      <td>
+        <Rating name={row.champion.name} value={row.rating} onChange={(rating) => onRate(row, rating)} />
+      </td>
+      <td className={row.check === 'above' || row.check === 'below' ? 'check' : 'check dim'}>{t(`pool.check.${row.check}`)}</td>
+      <td>
+        {/* The group says what the status is, and this whether the app or the player chose it. */}
+        <Choice
+          className={row.chosen ? 'mine' : undefined}
+          label={t('pool.status.of', { name: row.champion.name })}
+          value={row.chosen ? row.status : ''}
+          options={[...CHOICES.map((status) => [status, t(`pool.status.${status}`)] as const), ['', t('pool.status.automatic')]]}
+          onChange={(status) => onStatus(row, status || null)}
+        />
+      </td>
+    </tr>
+  )
+  return (
+    <Box className="champs pool" title={t('pool.mine')} hint={t('pool.mine.hint')}>
+      {shown.length === 0 ? (
+        <p className="note">{t(rows.length > 0 ? 'pool.mine.noneInRole' : 'pool.mine.none')}</p>
+      ) : (
+        <table className="games">
+          <thead>
+            <tr>
+              {heading('name', t('stat.by.champion'), t('stat.sort.name'), '')}
+              {heading('role', t('stat.by.role'), t('pool.role.meaning'), '')}
+              {heading('games', t('stat.games'), t('pool.games.meaning'))}
+              {heading('winRate', t('stat.winRate'), t('stat.winRate.meaning'))}
+              {heading('estimate', t('pool.estimate'), t('pool.estimate.meaning'))}
+              {heading('difference', t('pool.difference'), t('pool.difference.meaning'), 'number less')}
+              <td className="scale" aria-hidden="true">
+                <span className="marks">
+                  {axis.marks.map((mark) => (
+                    <span key={mark} style={{ left: axis.at(mark) }}>
+                      {show(t, locale, 'winRate', mark, 0)}
+                    </span>
+                  ))}
+                </span>
+              </td>
+              {heading('lastPlayedAt', t('pool.lastPlayedAt'), t('pool.lastPlayedAt.meaning'))}
+              {heading('mastery', t('pool.mastery'), t('pool.mastery.meaning'), 'number less')}
+              {heading('rating', t('pool.rating'), t('pool.rating.meaning'), '')}
+              <th scope="col">{t('pool.check')}</th>
+              <th scope="col">{t('pool.status')}</th>
+            </tr>
+          </thead>
+          {/* All in one, so that a row that changes its group stays the same one and keeps the focus. */}
+          <tbody>
+            {POOL_STATUSES.flatMap((status) => {
+              const group = shown.filter((row) => row.status === status)
+              if (group.length === 0) return []
+              const closed = status === 'parked' && !parked
+              const title = (
+                <tr key={status} className="divider">
+                  <th colSpan={COLUMNS} scope="rowgroup">
+                    {t('pool.group', { status: t(`pool.status.${status}`), n: wholeNumber(locale, group.length) })}
+                    {status === 'parked' && (
+                      <button className="quiet" type="button" onClick={() => onView({ ...view, parked: !parked })}>
+                        {t(parked ? 'pool.parked.hide' : 'pool.parked.show')}
+                      </button>
+                    )}
+                  </th>
+                </tr>
+              )
+              return [title, ...(closed ? [] : group.map(line))]
+            })}
+          </tbody>
+        </table>
+      )}
+    </Box>
+  )
+}
+
+/** Every range has room between two multiples of 5. It is the same for every filter, so that rows can be compared. */
+function axisOf(rows: PoolRow[], average: number) {
+  const from = 5 * Math.floor(Math.min(average, ...rows.map(({ range }) => range[0])) / 5)
+  const to = 5 * Math.ceil(Math.max(average, ...rows.map(({ range }) => range[1])) / 5)
+  const marks: number[] = []
+  for (let mark = from + 5; mark < to; mark += 5) marks.push(mark)
+  return { marks, at: (value: number) => `${(100 * (value - from)) / (to - from)}%` }
+}
+
+interface RangeProps {
+  row: PoolRow
+  average: number
+  axis: ReturnType<typeof axisOf>
+  locale: string
+}
+
+/** The dot is the estimate, the bar its likely range, the dashed line the average. spec: POOL-002.S4 */
+function Range({ row: { estimate, difference, range }, average, axis, locale }: RangeProps) {
+  const { t } = useTranslation()
+  const [low, high] = range
+  const percent = (value: number) => show(t, locale, 'winRate', value)
+  const text = t('pool.range', { estimate: percent(estimate), low: percent(low), high: percent(high), average: percent(average) })
+  return (
+    <Tip className="range" label={t('range')} text={text}>
+      <span className="average" style={{ left: axis.at(average) }} />
+      <b style={{ left: axis.at(low), right: `calc(100% - ${axis.at(high)})` }} />
+      <i className={Math.abs(difference) <= EVEN ? 'even' : difference > 0 ? 'win' : 'loss'} style={{ left: axis.at(estimate) }} />
+    </Tip>
+  )
+}

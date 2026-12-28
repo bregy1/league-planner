@@ -5,6 +5,7 @@ import { rankShort } from '../core/rules'
 import type { Account, AddResult } from '../core/types'
 import { ADD_PROBLEM, type AddProblem } from './AddAccount'
 import { Dialog } from './Dialog'
+import { Menu } from './Menu'
 import { Tip } from './Tip'
 
 interface Props {
@@ -115,7 +116,6 @@ interface BoxProps {
 
 function Box({ account, index, count, onTick, onOnly, onRemove }: BoxProps) {
   const { t } = useTranslation()
-  const menu = useId()
   const { id, name, tag, rank } = account
   const region = REGIONS.find((each) => each.id === account.region)!.name
   const short = rankShort(rank)
@@ -127,19 +127,6 @@ function Box({ account, index, count, onTick, onOnly, onRemove }: BoxProps) {
         points: rank.points,
       })
     : t('account.rank.none')
-  const item = (text: string, onClick: () => void, disabled = false) => (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={() => {
-        // First, so that the focus is back on the box when a dialog opens.
-        document.getElementById(menu)?.hidePopover()
-        onClick()
-      }}
-    >
-      {text}
-    </button>
-  )
   return (
     <>
       <input
@@ -152,14 +139,14 @@ function Box({ account, index, count, onTick, onOnly, onRemove }: BoxProps) {
         {name}
       </Tip>
       <span className="mono">{rank ? short.text : t('source.none')}</span>
-      <button className="more" type="button" popoverTarget={menu} aria-label={t('account.menu', { name })}>
-        ⋮
-      </button>
-      <div id={menu} popover="auto" className="menu">
-        {item(t('account.up'), () => void window.api.moveAccount(id, index - 1), index === 0)}
-        {item(t('account.down'), () => void window.api.moveAccount(id, index + 1), index === count - 1)}
-        {item(t('account.remove'), onRemove)}
-      </div>
+      <Menu
+        label={t('account.menu', { name })}
+        items={[
+          { text: t('account.up'), onClick: () => void window.api.moveAccount(id, index - 1), disabled: index === 0 },
+          { text: t('account.down'), onClick: () => void window.api.moveAccount(id, index + 1), disabled: index === count - 1 },
+          { text: t('account.remove'), onClick: onRemove },
+        ]}
+      />
       {account.notFound && <Reconnect id={id} name={`${name}#${tag}`} />}
     </>
   )

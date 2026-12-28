@@ -43,7 +43,8 @@ h2 {
 }
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
   color: var(--ink);
   background: var(--raise);
@@ -51,6 +52,12 @@ select {
   border-radius: 3px;
   height: 28px;
   padding: 0 10px;
+}
+textarea {
+  display: block;
+  height: auto;
+  padding: 5px 10px;
+  resize: vertical;
 }
 h1,
 h2 {
@@ -123,6 +130,9 @@ input[type='checkbox'] {
   font-size: 12px;
   font-weight: 500;
   color: var(--ink-mute);
+}
+.nav + h2 {
+  margin-top: 8px;
 }
 .nav {
   flex: none;
@@ -202,7 +212,7 @@ input[type='checkbox'] {
   background: var(--solo);
 }
 .who .name,
-.who .more {
+.more {
   height: 22px;
   padding: 0;
   background: none;
@@ -216,10 +226,11 @@ input[type='checkbox'] {
 .who .name:hover {
   text-decoration: underline;
 }
-.who .more {
+.more {
+  width: 18px;
   color: var(--ink-dim);
 }
-.who .more:hover {
+.more:hover {
   color: var(--ink);
 }
 .reconnect {
@@ -239,6 +250,7 @@ input[type='checkbox'] {
 .tip {
   margin: 0;
   padding: 4px;
+  font: 400 13px/1.45 'IBM Plex Sans', sans-serif;
   color: var(--ink);
   background: var(--raise);
   border: 1px solid var(--line-strong);
@@ -356,6 +368,9 @@ h1:focus-visible {
   box-shadow: 0 0 8px 4px rgb(11 13 24 / 0.72);
 }
 .hero .hint {
+  /* So that the edge of the text is covered as well. */
+  margin: -2px -4px;
+  padding: 2px 4px;
   color: #c3cad4;
 }
 .lead {
@@ -473,6 +488,16 @@ h1:focus-visible {
   --panel: #291811;
   --head: #8a3d1c;
   --line: #4a2c20;
+}
+.learn {
+  --panel: #0f241a;
+  --head: #1e6540;
+  --line: #1c3d2b;
+}
+.ideas {
+  --panel: #121d33;
+  --head: #294f96;
+  --line: #213357;
 }
 .panel > * + :not(dialog),
 .alone section > * + * {
@@ -734,6 +759,252 @@ button.champion:hover > :last-child {
   font-weight: 500;
   color: #fff;
 }
+/* The champion pool. spec: POOL-001 to POOL-008 */
+.games td.estimate {
+  font-weight: 500;
+  color: #fff;
+}
+.dim {
+  color: var(--ink-dim);
+}
+.mine {
+  color: var(--mine);
+}
+.perRole > div {
+  width: 108px;
+  min-width: 0;
+  padding: 7px 10px 6px;
+}
+.perRole small {
+  display: block;
+  min-height: 34px;
+  line-height: 1.35;
+}
+.perRole .none strong {
+  color: var(--ink-mute);
+}
+.pool .divider th {
+  height: 27px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.pool .divider button {
+  height: 22px;
+  margin-inline-start: 8px;
+}
+.pool select {
+  height: 22px;
+  /* Its text stands below the heading. */
+  margin-inline-start: -7px;
+  padding: 0 2px;
+  font-size: 12px;
+  background: none;
+  border-color: transparent;
+}
+.pool select:not(.mine) {
+  color: var(--ink-dim);
+}
+.pool select:hover {
+  border-color: var(--line-strong);
+}
+.pool option {
+  color: var(--ink);
+  background: var(--panel);
+}
+/* Twelve columns: a heading may take two lines. */
+.pool thead th,
+.pool .sort {
+  line-height: 1.1;
+  text-align: inherit;
+  white-space: normal;
+}
+.pool thead .number {
+  text-align: end;
+}
+/* The estimates on one scale, in every row the same. */
+.scale {
+  width: 170px;
+  min-width: 90px;
+}
+.marks {
+  container-type: inline-size;
+  position: relative;
+  display: block;
+  height: 14px;
+  font: 400 11px 'IBM Plex Mono', monospace;
+  color: var(--ink-dim);
+}
+.marks span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+@container (max-width: 150px) {
+  .marks > :nth-child(even) {
+    display: none;
+  }
+}
+.range {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 16px;
+  padding: 0;
+  background: linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat;
+  border: 0;
+  cursor: default;
+}
+.range > * {
+  position: absolute;
+}
+/* As high as the row, so that it is one line through all of them. */
+.range .average {
+  top: -7px;
+  bottom: -7px;
+  border-inline-start: 1px dashed #8f86c2;
+}
+.range b {
+  top: 5px;
+  height: 6px;
+  border-radius: 3px;
+  background: #6f64a8;
+}
+.range i {
+  top: 1px;
+  width: 14px;
+  height: 14px;
+  margin-inline-start: -7px;
+  border: 2px solid var(--panel);
+  border-radius: 50%;
+}
+.range .win {
+  background: var(--good);
+}
+.range .loss {
+  background: var(--bad);
+}
+.range .even {
+  background: #c3cad4;
+}
+/* The buttons touch each other, so that no click falls between two. */
+.rating {
+  display: inline-flex;
+  vertical-align: middle;
+}
+.rating button {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 24px;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+.rating button::before {
+  content: '';
+  box-sizing: border-box;
+  width: 15px;
+  height: 13px;
+  border: 1px solid #857a45;
+  border-radius: 2px;
+}
+.rating button:hover::before {
+  border-color: var(--mine);
+}
+.rating .on::before {
+  background: var(--mine);
+  border-color: var(--mine);
+}
+.pair.planned {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+}
+.progress {
+  display: inline-block;
+  width: 92px;
+  height: 8px;
+  margin-inline-end: 8px;
+  border-radius: 2px;
+  background: #24513a;
+  vertical-align: middle;
+  overflow: hidden;
+}
+.progress i {
+  display: block;
+  height: 100%;
+  background: #58c98a;
+}
+.reached {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.goal {
+  font: 400 12px 'IBM Plex Mono', monospace;
+}
+/* Takes the room the numbers leave. */
+.wide {
+  width: 46%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.games td.wide {
+  padding-block: 5px;
+  line-height: 1.3;
+}
+.wide > * + * {
+  margin-top: 5px;
+}
+button.small {
+  height: 22px;
+  padding: 0 8px;
+  font: 400 12px 'IBM Plex Sans', sans-serif;
+}
+.planForm label {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 500;
+}
+.planForm input[type='number'] {
+  width: 84px;
+}
+.planForm textarea,
+.search input {
+  width: 100%;
+}
+.planForm .error:not(:empty) {
+  margin-top: 4px;
+}
+.search {
+  position: relative;
+}
+.search ul {
+  position: absolute;
+  inset: 100% 0 auto;
+  z-index: 1;
+  margin: 2px 0 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--raise);
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+}
+.search li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 2px;
+  cursor: pointer;
+}
+.search li:hover,
+.search [aria-selected='true'] {
+  background: var(--solo);
+}
+.search [aria-disabled='true'] {
+  color: var(--ink-dim);
+  cursor: default;
+}
 /* The hardest and the best opponents side by side. */
 .sides {
   display: grid;
@@ -906,8 +1177,18 @@ tbody tr:last-child > * {
   border-bottom: 0;
 }
 
+@media (max-width: 1400px) {
+  .pool td,
+  .pool th {
+    padding: 0 5px;
+  }
+  .pool tr > :last-child {
+    padding-inline-end: 6px;
+  }
+}
 @media (max-width: 1180px) {
   .pair,
+  .pair.planned,
   .sides {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -926,6 +1207,29 @@ tbody tr:last-child > * {
   .shell {
     grid-template-columns: 180px 1fr;
   }
+  .pool td,
+  .pool th {
+    padding: 0 4px;
+  }
+  .pool .champion {
+    line-height: 1.1;
+    white-space: normal;
+  }
+  .pool .role {
+    max-width: 60px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .scale {
+    width: 90px;
+    min-width: 68px;
+  }
+  .rating button {
+    width: 15px;
+  }
+  .rating button::before {
+    width: 12px;
+  }
 }
 /* The table of games needs less room. */
 @media (max-width: 1240px) {
@@ -939,6 +1243,17 @@ tbody tr:last-child > * {
   .recent thead th {
     line-height: 1.2;
     white-space: normal;
+  }
+  .pool .less {
+    display: none;
+  }
+  .pool .check {
+    min-width: 66px;
+    line-height: 1.1;
+    white-space: normal;
+  }
+  .scale {
+    width: 120px;
   }
   .recent td,
   .recent th {

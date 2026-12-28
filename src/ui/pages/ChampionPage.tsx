@@ -6,7 +6,7 @@ import { GameList, PAGE } from '../GameList'
 import { Lead } from '../Lead'
 import { Matchups } from '../Matchups'
 import { NoNumbers } from '../NoNumbers'
-import { PageBar, pictureAttempt, type PageProps } from '../PageBar'
+import { ALL_FILTERS, PageBar, pictureAttempt, type PageProps } from '../PageBar'
 import { Situations } from '../Situations'
 import { count, wholeNumber } from '../time'
 import { useAnswer } from '../useAnswer'
@@ -30,7 +30,7 @@ export function ChampionPage({ champion, opponents, onOpponents, ...page }: Prop
   const attempt = pictureAttempt(status, sync)
   return (
     <>
-      <PageBar {...page} title={champion.name} scope={data} picture={champion} withRole takesFocus>
+      <PageBar {...page} title={champion.name} scope={data} picture={champion} filterBy={ALL_FILTERS} takesFocus>
         {data.kind === 'numbers' && <Lead {...data} locale={locale} />}
       </PageBar>
       {data.kind === 'empty' ? (

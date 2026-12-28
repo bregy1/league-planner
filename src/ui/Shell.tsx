@@ -7,7 +7,7 @@ import { SyncStatus } from './SyncStatus'
 import { ago, wholeNumber } from './time'
 import { useNow } from './useNow'
 
-export type Page = 'overview' | 'statistics' | 'champion' | 'settings'
+export type Page = 'overview' | 'statistics' | 'champion' | 'pool' | 'settings'
 
 interface Props {
   page: Page
@@ -43,6 +43,10 @@ export function Shell(props: Props) {
         </button>
         <button className="nav" {...link('statistics')}>
           {t('nav.statistics')}
+        </button>
+        <h2>{t('nav.champions')}</h2>
+        <button className="nav" {...link('pool')}>
+          {t('nav.pool')}
         </button>
         {champion && (
           <button className="nav sub" {...link('champion')}>

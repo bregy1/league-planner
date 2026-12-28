@@ -3,20 +3,15 @@ import { useTranslation } from 'react-i18next'
 import { FEW, sortGroups } from '../core/stats'
 import type { Account, Champion as ChampionData, Group, Grouping, SortColumn } from '../core/types'
 import { Champion } from './Champion'
+import { SortHeading, type Sorting } from './SortHeading'
 import { count, wholeNumber } from './time'
-import { Tip } from './Tip'
 import { Gold, groupName, show } from './values'
-
-export interface Sorting {
-  column: SortColumn
-  descending: boolean
-}
 
 interface Props {
   groups: Group[]
   grouping: Grouping
-  sorting: Sorting
-  onSort(sorting: Sorting): void
+  sorting: Sorting<SortColumn>
+  onSort(sorting: Sorting<SortColumn>): void
   /** Opens the page of an own champion (STAT-015.S2). */
   onChampion(champion: ChampionData): void
   accounts: Account[]
@@ -37,21 +32,11 @@ export function Breakdown({ groups, grouping, sorting, onSort, onChampion, accou
   const few = rows.filter(({ games }) => games < FEW)
 
   const heading = (column: SortColumn, text: string, meaning: string) => (
-    <th
+    <SortHeading
       key={column}
-      scope="col"
       className={column === 'name' || column === 'last' ? '' : 'number'}
-      aria-sort={sorted !== column ? undefined : descending ? 'descending' : 'ascending'}
-    >
-      <Tip
-        className="sort"
-        text={meaning}
-        // Numbers start with the highest, names with A.
-        onClick={() => onSort({ column, descending: sorted === column ? !descending : column !== 'name' })}
-      >
-        {text}
-      </Tip>
-    </th>
+      {...{ column, text, meaning, sorting, onSort }}
+    />
   )
   const row = (group: Group) => (
     <tr key={group.key}>
@@ -112,7 +97,8 @@ export function Edge({ winRate }: { winRate: number }) {
   )
 }
 
-function LastResults({ results }: { results: boolean[] }) {
+/** The newest on the right: up is a win, down is a loss. spec: STAT-012, POOL-007 */
+export function LastResults({ results }: { results: boolean[] }) {
   const { t } = useTranslation()
   const text = t('stat.last.results', { wins: results.filter(Boolean).length, count: results.length })
   return (

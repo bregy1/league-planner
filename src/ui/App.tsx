@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AppState, Champion, Filters } from '../core/types'
 import { AddAccount } from './AddAccount'
+import { FIRST_POOL_VIEW } from './MyChampions'
 import { ChampionPage } from './pages/ChampionPage'
 import { DataProblem } from './pages/DataProblem'
 import { Overview } from './pages/Overview'
+import { Pool } from './pages/Pool'
 import { Settings } from './pages/Settings'
 import { Setup } from './pages/Setup'
 import { FIRST_VIEW, Statistics } from './pages/Statistics'
@@ -18,6 +20,7 @@ export function App() {
   const [page, setPage] = useState<Page>('overview')
   const [filters, setFilters] = useState(FIRST_FILTERS)
   const [view, setView] = useState(FIRST_VIEW)
+  const [poolView, setPoolView] = useState(FIRST_POOL_VIEW)
   const [champion, setChampion] = useState<Champion | null>(null)
   const [adding, setAdding] = useState(false)
   const [highlighted, setHighlighted] = useState<string | null>(null)
@@ -90,6 +93,7 @@ export function App() {
           onOpponents={(opponents) => setView({ ...view, opponents })}
         />
       )}
+      {page === 'pool' && <Pool {...forPage} view={poolView} onView={setPoolView} />}
       {page === 'settings' && (
         <Settings keyEnd={keyEnd} keyRejected={keyRejected} sources={status.sources} storage={storage} locale={locale} />
       )}

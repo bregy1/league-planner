@@ -1,17 +1,18 @@
 import { useTranslation } from 'react-i18next'
-import { GROUPINGS, type Grouping, type OpponentKind } from '../../core/types'
-import { Breakdown, type Sorting } from '../Breakdown'
+import { GROUPINGS, type Grouping, type OpponentKind, type SortColumn } from '../../core/types'
+import { Breakdown } from '../Breakdown'
 import { Choice } from '../Choice'
 import { Matchups } from '../Matchups'
 import { NoNumbers } from '../NoNumbers'
-import { PageBar, pictureAttempt, type PageProps } from '../PageBar'
+import { ALL_FILTERS, PageBar, pictureAttempt, type PageProps } from '../PageBar'
+import type { Sorting } from '../SortHeading'
 import { useAnswer } from '../useAnswer'
 
 /** What the player has chosen on the pages. It stays while the app is open. */
 export interface View {
   opponents: OpponentKind
   grouping: Grouping
-  sorting: Sorting
+  sorting: Sorting<SortColumn>
 }
 export const FIRST_VIEW: View = { opponents: 'lane', grouping: 'champion', sorting: { column: 'games', descending: true } }
 
@@ -36,7 +37,7 @@ export function Statistics({ view, onView, ...page }: Props) {
   const attempt = pictureAttempt(status, sync)
   return (
     <>
-      <PageBar {...page} title={t('statistics.title')} scope={data} withRole />
+      <PageBar {...page} title={t('statistics.title')} scope={data} filterBy={ALL_FILTERS} />
       {data.kind === 'empty' ? (
         <NoNumbers {...page} reason={data.reason} />
       ) : (

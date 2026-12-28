@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next'
 import { MEASURES } from '../core/stats'
 import type { Account, Group, Grouping, Measure } from '../core/types'
 import { shownName } from '../core/rules'
-import { decimal } from './time'
+import { decimal, wholeNumber } from './time'
 
 /** A value as the player reads it. Gold always has a sign, because it is a difference. */
 export function show(t: TFunction, locale: string, measure: Measure, value: number | null, digits = MEASURES[measure].digits): string {
@@ -20,6 +20,15 @@ export function Difference({ value, digits, locale }: { value: number; digits: n
 /** spec: STAT-009 */
 export function Gold({ value, t, locale }: { value: number | null; t: TFunction; locale: string }) {
   return <span className={colourOf(value)}>{show(t, locale, 'gold', value)}</span>
+}
+
+/** Mastery in short, such as "312k". spec: POOL-009 */
+export function points(t: TFunction, locale: string, value: number | null): string {
+  if (!value) return t('source.none')
+  if (value < 1_000) return wholeNumber(locale, value)
+  // Above this, the rounded number would be "1,000k".
+  if (value < 999_500) return t('pool.mastery.thousands', { n: decimal(locale, value / 1_000, 0) })
+  return t('pool.mastery.millions', { n: decimal(locale, value / 1_000_000, 1) })
 }
 
 /** The name of a row of the breakdown. spec: STAT-012.S3 */
