@@ -5,7 +5,8 @@ import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import { readMigrationFiles } from 'drizzle-orm/migrator'
 import { alias } from 'drizzle-orm/sqlite-core'
 import { randomUUID } from 'node:crypto'
-import { existsSync, statSync } from 'node:fs'
+import { existsSync, renameSync, rmSync, statSync } from 'node:fs'
+import { basename, dirname, extname, join } from 'node:path'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { COUNTED_QUEUES, goldAt15, MINUTE_15, seasonOf, type Course, type Match, type Role } from '../core/match'
 import type { RegionId } from '../core/regions'
@@ -185,6 +186,18 @@ function inspect(file: string, knownVersion: number, mayCreate: boolean): DataPr
   }
 }
 
+/** spec: ACC-013.S4, A-85 */
+export const copyBeforeUpdate = (file: string) => join(dirname(file), `${basename(file, extname(file))}-before-update${extname(file)}`)
+
+/** Complete under its name or not there at all, so a copy that was cut off never replaces a good one. */
+function keepCopy(sqlite: Database.Database, file: string): void {
+  const copy = copyBeforeUpdate(file)
+  rmSync(`${copy}.new`, { force: true })
+  // Unlike copying the file, this includes what is still in the log.
+  sqlite.prepare('VACUUM INTO ?').run(`${copy}.new`)
+  renameSync(`${copy}.new`, copy)
+}
+
 /** Without `mayCreate`, a missing file is a problem and not a first start (SET-011). */
 export function openStore(file: string, migrationsFolder: string, mayCreate = true): OpenResult {
   const version = readMigrationFiles({ migrationsFolder }).length
@@ -196,6 +209,9 @@ export function openStore(file: string, migrationsFolder: string, mayCreate = tr
     sqlite = new Database(file)
     sqlite.pragma('journal_mode = WAL')
     sqlite.pragma('foreign_keys = ON')
+    const before = Number(sqlite.pragma('user_version', { simple: true }))
+    // 0 is a file that was just created.
+    if (before > 0 && before < version) keepCopy(sqlite, file)
     migrate(drizzle(sqlite), { migrationsFolder })
     sqlite.pragma(`user_version = ${version}`)
     return { ok: true, store: createStore(sqlite) }

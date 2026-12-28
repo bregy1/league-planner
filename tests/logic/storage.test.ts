@@ -133,6 +133,8 @@ describe('changing the folder', () => {
   it('@spec SET-010.S1 @spec SET-010.S5 moves the data, and only that', async () => {
     await fill(home)
     writeFileSync(join(home, 'pictures', 'mine.png'), 'not from the app')
+    // It is not needed any more once the data is in the new folder (A-85).
+    writeFileSync(join(home, 'planner-before-update.sqlite'), 'older data')
     const to = join(drive, 'League Team Planner')
     expect(await change(to, 'move')).toEqual({ ok: true, leftOver: null })
     expect(await names()).toEqual(['Player'])

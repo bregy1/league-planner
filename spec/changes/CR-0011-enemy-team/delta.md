@@ -14,6 +14,7 @@ SCOUT-001 to SCOUT-021
   - **S1** Given a stored match that Riot no longer offers, when an update runs, then it is still there and still counts.
   - **S2** Given a match in which two of the player's accounts took part, when it is stored, then it is fetched once and appears for both accounts.
   - **S3** Given a match that only players of a deleted team played, then it is deleted with the team (SCOUT-009).
+  - **S4** Given a data file of an older version of the app, when the app opens it, then it first makes a copy of the file in the same folder, in place of the copy from the last time.
 
 ### CNTR-001 Load the public numbers
 - **Status:** approved · **Priority:** MVP · **Since:** CR-0009

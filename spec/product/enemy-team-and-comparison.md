@@ -104,7 +104,7 @@ Who is the next opponent, what do they play, what is worth a ban, and what do we
   - **S1** Given own accounts and any teams, then every page of the area "Solo", the sidebar and the number of stored matches are the same as without the teams, also after an own update and after the teams were deleted.
   - **S2** Given an opponent who already played on a new season's patch, then the season on the own pages does not change because of it.
   - **S3** Given a team player whose account is then added in the sidebar, then it becomes an own account and all its games are loaded (ACC-009).
-  - **S4** Given an own account that is also in a team, when it is removed from the sidebar or the team is deleted, then the other one keeps its games.
+  - **S4** Given an own account that is also in a team, when it is removed from the sidebar or the team is deleted, then the other one keeps its games. An account that was removed from the sidebar and is in a team stays an own one, so its new games count as stored matches (A-86).
 
 ### SCOUT-011 Roles from the games
 - **Status:** approved · **Priority:** MVP · **Since:** —

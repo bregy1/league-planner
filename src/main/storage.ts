@@ -5,6 +5,7 @@ import { basename, isAbsolute, join, relative } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { z } from 'zod'
 import type { DataProblem, FolderAction, FolderChoice, FolderResult } from '../core/types'
+import { copyBeforeUpdate } from '../data/store'
 
 /** spec: A-44 */
 const OWN_FOLDER = 'League Team Planner'
@@ -178,6 +179,8 @@ async function copyData(from: string, to: string, copy: Copy): Promise<() => Pro
 /** Deletes the data of the app in a folder and nothing else. False when something could not be deleted. */
 async function removeData(folder: string, home: string): Promise<boolean> {
   let complete = await attempt(() => deleteDataFile(folder))
+  // spec: A-85 — the data is safe in the new folder.
+  if (!(await attempt(() => rm(copyBeforeUpdate(dataFile(folder)), { force: true })))) complete = false
   const pictures = await picturesIn(folder, /^\d+(\.png|-artwork\.jpg)(\.new)?$/).catch(() => [])
   for (const name of pictures) {
     if (!(await attempt(() => rm(join(picturesFolder(folder), name), { force: true })))) complete = false

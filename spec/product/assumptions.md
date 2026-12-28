@@ -88,3 +88,5 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-82 | The league is one of Alpine League, Prime League or other | The boss named the two | Small |
 | A-83 | The leagues' pages are not read by the app; Riot IDs are pasted | Prime League blocks programs, and one way for both is simpler | Small |
 | A-84 | What is marked as gone is forgotten when the app closes | It belongs to one evening | Small |
+| A-85 | Before a new version of the app changes the data file, it keeps one copy named `planner-before-update.sqlite` beside it. It is deleted when the data moves to another folder | The file holds matches that Riot may no longer offer, and is small | Small |
+| A-86 | An own account that was removed from the sidebar and is then entered in a team stays an own one: its new games raise the number of stored matches and can make a new season begin on the own pages | Two rows for one person would load the same matches twice | Small |

@@ -7,6 +7,7 @@ import { createCounterLoad } from '../../src/main/counterLoad'
 import { createKeyStore, type Cipher } from '../../src/main/keyStore'
 import { createService, wantedCounters } from '../../src/main/service'
 import { createSync } from '../../src/main/sync'
+import { createTeamLoad } from '../../src/main/teamLoad'
 import { createDataDragon, DATA_DRAGON_URL } from '../../src/sources/dataDragon'
 import { onlyKnownSources, type Fetch } from '../../src/sources/http'
 import { createLolalytics, LOLALYTICS_URL } from '../../src/sources/lolalytics'
@@ -25,9 +26,10 @@ export const ALL_GAMES: Filters = { period: 'all', queue: null, role: null }
 
 /**
  * The whole app core with a stand-in for Riot, and a clock on which waiting takes no time.
- * Only `withSources` also asks the stand-ins for OP.GG and Lolalytics.
+ * Only `withSources` also asks the stand-ins for OP.GG and Lolalytics. Only `withTeams` starts the loader of the teams
+ * by itself, like the app does after an own update and after a restart.
  */
-export function createWorld({ withSources = false } = {}) {
+export function createWorld({ withSources = false, withTeams = false } = {}) {
   const folder = mkdtempSync(join(tmpdir(), 'ltp-world-'))
   let time = new Date(2026, 11, 27, 18, 0).getTime()
   const riot = createFakeRiot(() => time)
@@ -94,7 +96,12 @@ export function createWorld({ withSources = false } = {}) {
     const startLoad = () => {
       if (withSources) counterLoad.start()
     }
-    const sync = createSync({ store, riot: client, clock, changed, finished: startLoad })
+    const sync = createSync({ store, riot: client, clock, changed, finished: () => finished() })
+    const teamLoad = createTeamLoad({ store, riot: client, sync, clock, changed })
+    const finished = () => {
+      startLoad()
+      if (withTeams) teamLoad.start()
+    }
     const service = createService({
       store,
       keys: createKeyStore(world.keyFile, cipher),
@@ -106,7 +113,7 @@ export function createWorld({ withSources = false } = {}) {
       locale: () => 'de-CH',
       changed,
     })
-    return { store, sync, service, counterLoad }
+    return { store, sync, service, counterLoad, teamLoad, riotClient: client }
   }
 
   const world = {
@@ -151,7 +158,7 @@ export function createWorld({ withSources = false } = {}) {
     async idle(withGold = true) {
       for (;;) {
         const { running, gold } = await world.sync.state()
-        if (!running && !(withGold && gold) && !world.counterLoad.isRunning()) return
+        if (!running && !(withGold && gold) && !world.counterLoad.isRunning() && !world.teamLoad.isRunning()) return
         await new Promise((done) => setTimeout(done, 1))
       }
     },
@@ -171,14 +178,15 @@ export function createWorld({ withSources = false } = {}) {
     },
     /** Like closing the app and opening it again. */
     async restart(withGold = true) {
-      await Promise.all([world.sync.stop(), world.counterLoad.stop()])
+      await Promise.all([world.sync.stop(), world.counterLoad.stop(), world.teamLoad.stop()])
       world.store.close()
       Object.assign(world, start())
       await world.service.open()
+      if (withTeams) world.teamLoad.start()
       await world.idle(withGold)
     },
     async close() {
-      await Promise.all([world.sync.stop(), world.counterLoad.stop()])
+      await Promise.all([world.sync.stop(), world.counterLoad.stop(), world.teamLoad.stop()])
       world.store.close()
     },
   }

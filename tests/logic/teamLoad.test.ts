@@ -1,0 +1,568 @@
+import { beforeEach, expect, it } from 'vitest'
+import { addDays, dayOf, type PlayerInput } from '../../src/core/team'
+import { ROLES } from '../../src/core/match'
+import type { FakePlayer, GameOptions } from '../fakeRiot'
+import { ALL_GAMES, createWorld, DAY, HOUR, KEY, MINUTE, OTHER_KEY, type World } from './world'
+
+let world: World
+beforeEach(async () => {
+  world = createWorld()
+  await world.service.submitKey(KEY)
+  world.riot.requests.length = 0
+  return async () => {
+    await world.close()
+    // ACC-011.S3: never more than Riot allows.
+    expect(world.riot.overLimit).toBe(0)
+  }
+})
+
+/** Ranked games, one every hour, the newest one an hour ago. */
+function play(players: FakePlayer[], count: number, options: GameOptions = {}, offset = 0): string[] {
+  const ids: string[] = []
+  for (let i = count; i > 0; i--) ids.push(world.riot.play(players, { startedAt: world.now() - i * HOUR + offset, minutes: 14, ...options }))
+  return ids
+}
+function person(name: string, games = 0): FakePlayer {
+  const player = world.riot.player(name, 'EUW', 'euw1', { tier: 'GOLD', rank: 'II', leaguePoints: 45 })
+  player.mastery = { 266: 1_000 }
+  play([player], games)
+  return player
+}
+
+const member = (name: string, ...riotIds: string[]): PlayerInput => ({
+  ...{ id: null, name, me: false, role: null, substitute: false },
+  riotIds: riotIds.length > 0 ? riotIds : [`${name}#EUW`],
+})
+/** A team whose match day is so many days from today. */
+function enemy(players: (string | PlayerInput)[], days = 5, name = 'Owls'): Promise<string> {
+  return world.store.teams.save(
+    {
+      ...{ id: null, kind: 'enemy', name, league: 'alpine', region: 'euw1', matchDay: addDays(dayOf(world.now()), days) },
+      players: players.map((each) => (typeof each === 'string' ? member(each) : each)),
+    },
+    world.now(),
+  )
+}
+const ownTeam = (players: (string | PlayerInput)[]) =>
+  world.store.teams.save(
+    {
+      ...{ id: null, kind: 'own', name: '', league: null, matchDay: null, region: 'euw1' },
+      players: players.map((each) => (typeof each === 'string' ? member(each) : each)),
+    },
+    world.now(),
+  )
+
+async function settled() {
+  while (world.teamLoad.isRunning()) await new Promise((done) => setTimeout(done, 1))
+}
+async function load() {
+  world.teamLoad.start()
+  await settled()
+}
+
+type Kind = 'lookup' | 'rank' | 'mastery' | 'list' | 'match'
+function kindOf(path: string): Kind {
+  if (path.startsWith('/riot/')) return 'lookup'
+  if (path.startsWith('/lol/league/')) return 'rank'
+  if (path.startsWith('/lol/champion-mastery/')) return 'mastery'
+  return path.includes('/by-puuid/') ? 'list' : 'match'
+}
+const kinds = () => world.riot.requests.map(({ path }) => kindOf(path))
+const matchRequests = () => world.riot.matchRequests()
+/** Riot lists the match but does not deliver it. */
+const withhold = (id: string) => {
+  world.riot.fault = (_host, path) => (path.endsWith(id) ? { status: 404 } : undefined)
+}
+
+const accountNamed = async (name: string) => (await world.store.allAccounts()).find((each) => each.name === name)!
+const loadOf = async (name: string) => (await world.teamLoad.state()).accounts.get((await accountNamed(name)).id)!
+const teamNames = async () => (await world.store.teams.list()).map(({ name }) => name)
+
+it('@spec SCOUT-006.S2 looks up everybody, then rank and mastery, then the lists, then the matches', async () => {
+  for (const name of ['Ash', 'Birch', 'Cedar']) person(name, 2)
+  await enemy(['Ash', 'Birch', 'Cedar'])
+  await load()
+  expect(kinds()).toEqual([
+    ...['lookup', 'lookup', 'lookup'],
+    ...['rank', 'mastery', 'rank', 'mastery', 'rank', 'mastery'],
+    ...['list', 'list', 'list'],
+    ...Array<string>(6).fill('match'),
+  ])
+  const ash = await accountNamed('Ash')
+  expect(ash).toMatchObject({ tier: 'GOLD', division: 'II', points: 45, notFound: false })
+  expect(await world.store.mastery([ash.id])).toEqual(new Map([[266, 1_000]]))
+  expect(await loadOf('Ash')).toEqual({ open: 0, loaded: 2, notFound: false, looked: true })
+  const [team] = await world.store.teams.list()
+  expect(team!.lookedAt).not.toBeNull()
+  expect(await world.teamLoad.state()).toMatchObject({ running: false, waiting: null, doneAt: null })
+})
+
+it('asks for nothing at all when the team was loaded today', async () => {
+  person('Ash', 5)
+  await enemy(['Ash'])
+  await load()
+  world.riot.requests.length = 0
+  world.pass(HOUR)
+  await load()
+  expect(world.riot.requests).toEqual([])
+})
+
+it('@spec SCOUT-006.S3 takes the nearest match day first, the own team second, and gives 20 to everybody before anyone gets more', async () => {
+  const names = ['Ash', 'Birch', 'Cedar', 'Dove', 'Elm']
+  const players = names.map((name) => person(name, 30))
+  const nameOf = (id: string) => players.findIndex((player) => world.riot.matchText(id, KEY).includes(world.riot.puuid(player, KEY)))
+  await enemy(['Dove'], 9, 'Later')
+  await enemy(['Ash', 'Birch'], 2, 'Sooner')
+  await ownTeam(['Cedar'])
+  await enemy(['Elm'], 12, 'Latest')
+  await load()
+  const order = matchRequests().map((id) => names[nameOf(id)]!)
+  expect(order).toHaveLength(150)
+  // Ash and Birch in turns until both are complete, then the own team, then the later teams one after the other.
+  for (let i = 2; i <= 60; i += 2) {
+    const first = order.slice(0, i)
+    expect(first.filter((name) => name === 'Ash')).toHaveLength(i / 2)
+    expect(first.filter((name) => name === 'Birch')).toHaveLength(i / 2)
+  }
+  expect(order.slice(60)).toEqual([...Array<string>(30).fill('Cedar'), ...Array<string>(30).fill('Dove'), ...Array<string>(30).fill('Elm')])
+  // Newest first.
+  const started = (id: string) => Number(id.split('_')[1])
+  const ash = matchRequests().filter((id) => nameOf(id) === 0)
+  expect(ash).toEqual([...ash].sort((a, b) => started(b) - started(a)))
+})
+
+it('@spec SCOUT-006.S3 lets a player catch up who has fewer games, before anybody goes past 20', async () => {
+  person('Ash', 40)
+  await enemy(['Ash'])
+  world.answered = () => {
+    if (matchRequests().length === 26) void world.teamLoad.stop()
+  }
+  await load()
+  world.answered = undefined
+  person('Birch', 40)
+  const [team] = await world.store.teams.list()
+  await world.store.teams.save(
+    {
+      ...{ id: team!.id, kind: 'enemy', name: 'Owls', league: 'alpine', region: 'euw1', matchDay: team!.matchDay },
+      players: [{ ...member('Ash'), id: team!.players[0]!.id }, member('Birch')],
+    },
+    world.now(),
+  )
+  const before = matchRequests().length
+  await load()
+  const birch = await accountNamed('Birch')
+  const first = matchRequests().slice(before, before + 25)
+  const linked = await world.store.knownMatches(birch.id)
+  expect(first.every((id) => linked.has(id))).toBe(true)
+})
+
+it('@spec SCOUT-006.S4 loads the newest 100 of both accounts together', async () => {
+  const main = person('Ash')
+  const second = person('Ashtwo')
+  const all: string[] = []
+  for (let i = 140; i > 0; i--) all.push(...play([i % 2 ? main : second], 1, {}, -(i - 1) * HOUR))
+  await enemy([member('Ash', 'Ash#EUW', 'Ashtwo#EUW')])
+  await load()
+  expect([...matchRequests()].sort()).toEqual(all.slice(-100).sort())
+  expect((await loadOf('Ash')).loaded + (await loadOf('Ashtwo')).loaded).toBe(100)
+  expect((await loadOf('Ash')).open + (await loadOf('Ashtwo')).open).toBe(0)
+})
+
+it('@spec SCOUT-006.S5 asks once for a match of several players, and not for a stored one', async () => {
+  const ash = person('Ash')
+  const birch = person('Birch')
+  const rowan = person('Rowan')
+  const [shared] = play([ash, birch], 1)
+  const [own] = play([rowan, ash], 1, {}, MINUTE)
+  await world.add('Rowan#EUW')
+  world.riot.requests.length = 0
+  await enemy(['Ash', 'Birch'])
+  await load()
+  expect(matchRequests()).toEqual([shared])
+  expect(matchRequests()).not.toContain(own)
+  expect((await loadOf('Ash')).loaded).toBe(2)
+  expect((await loadOf('Birch')).loaded).toBe(1)
+  expect(await world.store.countMatches()).toBe(1)
+})
+
+it('@spec SCOUT-006.S6 SCOUT-007.S1 goes on after a restart, and says how far it is', async () => {
+  person('Ash', 100)
+  await enemy(['Ash'])
+  world.answered = () => {
+    if (matchRequests().length === 41) void world.teamLoad.stop()
+  }
+  await load()
+  world.answered = undefined
+  expect(await loadOf('Ash')).toEqual({ open: 60, loaded: 40, notFound: false, looked: true })
+  const first = matchRequests()
+  await world.restart()
+  world.riot.requests.length = 0
+  await load()
+  expect(kinds()).toEqual(Array<string>(60).fill('match'))
+  expect(matchRequests().filter((id) => first.slice(0, 40).includes(id))).toEqual([])
+  expect((await loadOf('Ash')).loaded).toBe(100)
+})
+
+it('@spec SCOUT-007.S1 expects an end while it is loading', async () => {
+  person('Ash', 100)
+  await enemy(['Ash'])
+  let seen: Awaited<ReturnType<typeof world.teamLoad.state>> | undefined
+  let at = 0
+  world.waiting = async () => {
+    if (seen) return
+    seen = await world.teamLoad.state()
+    at = world.now()
+  }
+  await load()
+  expect(seen).toMatchObject({ running: true, waiting: null })
+  // 100 matches at 70 requests in 2 minutes.
+  expect(seen!.doneAt! - at).toBeGreaterThan(MINUTE)
+  expect(seen!.doneAt! - at).toBeLessThan(3 * MINUTE)
+})
+
+it('@spec SCOUT-006.S1 SCOUT-007.S2 sends nothing for a team while the own update runs, and goes on by itself', async () => {
+  const rowan = person('Rowan', 3)
+  await world.add('Rowan#EUW')
+  person('Ash', 40)
+  await enemy(['Ash'])
+  const fresh = new Set(play([rowan], 30, {}, 30 * MINUTE))
+  let ownFrom = -1
+  let ownTo = -1
+  const asked: Promise<unknown>[] = []
+  world.answered = () => {
+    if (ownFrom < 0 && matchRequests().length === 3 + 10) {
+      ownFrom = world.riot.requests.length
+      world.sync.start()
+    } else if (ownFrom >= 0 && world.sync.isRunning()) {
+      asked.push(world.teamLoad.state().then(({ waiting }) => waiting))
+    }
+    if (ownTo < 0 && matchRequests().filter((id) => fresh.has(id)).length === fresh.size) ownTo = world.riot.requests.length
+  }
+  await load()
+  await world.idle()
+
+  const during = world.riot.requests.slice(ownFrom, ownTo)
+  const team = during.filter(({ path }) => kindOf(path) === 'match' && !fresh.has(path.split('/').at(-1)!))
+  expect(team).toEqual([])
+  expect(ownTo).toBeGreaterThan(ownFrom)
+  expect(await Promise.all(asked)).toContain('ownUpdate')
+  expect((await loadOf('Ash')).loaded).toBe(40)
+})
+
+it('@spec SCOUT-006.S1 looks up a team that was just entered at once, and nothing else during the own update', async () => {
+  person('Rowan', 3)
+  await world.add('Rowan#EUW')
+  person('Ash', 2)
+  play([world.riot.player('Unused')], 1)
+  await enemy(['Ash'])
+  world.riot.requests.length = 0
+  let release!: () => void
+  const held = new Promise<void>((done) => (release = done))
+  const idle = { ...world.sync, isRunning: () => !released, idle: () => held, onStart: () => () => {} }
+  let released = false
+  const { createTeamLoad } = await import('../../src/main/teamLoad')
+  const loader = createTeamLoad({
+    store: world.store,
+    riot: world.riotClient,
+    sync: idle,
+    clock: { now: world.now, wait: async (ms) => void world.pass(ms) },
+    changed: () => {},
+  })
+  loader.start()
+  await new Promise((done) => setTimeout(done, 30))
+  expect(kinds()).toEqual(['lookup'])
+  expect(await loader.state()).toMatchObject({ running: true, waiting: 'ownUpdate', doneAt: expect.any(Number) })
+  released = true
+  release()
+  while (loader.isRunning()) await new Promise((done) => setTimeout(done, 1))
+  expect(kinds()).toEqual(['lookup', 'rank', 'mastery', 'list', 'match', 'match'])
+})
+
+it('@spec SCOUT-006.S7 goes on after a match Riot does not deliver, and gives it up after three tries', async () => {
+  const ash = person('Ash')
+  const [broken, ...others] = play([ash], 4).reverse()
+  await enemy(['Ash'])
+  withhold(broken!)
+  await load()
+  expect([...matchRequests()].sort()).toEqual([broken, ...others].sort())
+  expect((await loadOf('Ash')).loaded).toBe(3)
+  for (const open of [1, 0, 0]) {
+    world.pass(HOUR)
+    await load()
+    expect((await loadOf('Ash')).open).toBe(open)
+  }
+  expect(matchRequests().filter((id) => id === broken)).toHaveLength(3)
+})
+
+it('@spec SCOUT-006.S7 never counts a try for an own account', async () => {
+  const ash = person('Ash')
+  const [broken] = play([ash], 1)
+  await enemy(['Ash'])
+  const own = await world.store.addAccount({ name: 'Rowan', tag: 'EUW', region: 'euw1', puuid: 'somebody' }, world.now())
+  await world.store.addJobs(own, [broken!], world.now())
+  withhold(broken!)
+  await load()
+  expect(await world.store.openMatches([own])).toEqual([{ matchId: broken, accountId: own, tries: 0 }])
+  expect(await world.store.openMatches([(await accountNamed('Ash')).id])).toMatchObject([{ tries: 1 }])
+})
+
+it('@spec SCOUT-006.S8 leaves a player who is an own account to the own update', async () => {
+  person('Rowan', 3)
+  await world.add('Rowan#EUW')
+  person('Ash', 2)
+  await ownTeam([{ ...member('Me'), me: true, riotIds: [] }, member('Ash'), member('Rowan')])
+  world.riot.requests.length = 0
+  await load()
+  expect(kinds()).toEqual(['lookup', 'rank', 'mastery', 'list', 'match', 'match'])
+  expect((await world.teamLoad.state()).accounts.size).toBe(1)
+})
+
+it('@spec SCOUT-005.S1 marks a Riot ID that Riot does not know, loads the others, and this one after the correction', async () => {
+  person('Ash', 2)
+  person('Birch', 2)
+  await enemy(['Ash', member('Birch', 'Birch#OOPS')])
+  await load()
+  expect(await loadOf('Birch')).toEqual({ open: 0, loaded: 0, notFound: true, looked: true })
+  expect((await loadOf('Ash')).loaded).toBe(2)
+  // Not asked for again on the same day.
+  world.riot.requests.length = 0
+  await load()
+  expect(world.riot.requests).toEqual([])
+
+  // What the correction does: the right name, without a mark.
+  await world.store.changeAccount((await accountNamed('Birch')).id, { tag: 'EUW', notFound: false }, world.now())
+  await load()
+  expect((await loadOf('Birch')).loaded).toBe(2)
+})
+
+it('@spec SCOUT-005.S2 SCOUT-007.S2 waits without a connection or during a fault, and never calls anybody not found', async () => {
+  person('Ash', 2)
+  await enemy(['Ash'])
+  world.offline = true
+  await load()
+  expect(await world.teamLoad.state()).toMatchObject({ running: false, waiting: 'offline' })
+  expect((await loadOf('Ash')).notFound).toBe(false)
+  world.offline = false
+  world.riot.fault = () => ({ status: 503 })
+  await load()
+  expect(await world.teamLoad.state()).toMatchObject({ waiting: 'riot' })
+  expect((await loadOf('Ash')).notFound).toBe(false)
+  world.riot.fault = undefined
+  await load()
+  expect(await world.teamLoad.state()).toMatchObject({ waiting: null })
+  expect((await loadOf('Ash')).loaded).toBe(2)
+})
+
+it('stops after four faults in a row', async () => {
+  const names = ['Ash', 'Birch', 'Cedar', 'Dove', 'Elm', 'Fir']
+  for (const name of names) person(name, 1)
+  await enemy(names)
+  world.riot.fault = () => ({ status: 503 })
+  await load()
+  expect(world.riot.requests).toHaveLength(4)
+})
+
+it('@spec SCOUT-007.S2 stops when the key is rejected, and goes on with a new one', async () => {
+  person('Ash', 5)
+  await enemy(['Ash'])
+  world.answered = () => {
+    if (matchRequests().length === 2) world.riot.keys.delete(KEY)
+  }
+  await load()
+  world.answered = undefined
+  expect(await world.teamLoad.state()).toMatchObject({ running: false, waiting: 'key' })
+  const sent = world.riot.requests.length
+  await load()
+  expect(world.riot.requests).toHaveLength(sent)
+
+  expect(await world.service.submitKey(OTHER_KEY)).toEqual({ ok: true })
+  await world.idle()
+  await load()
+  expect((await loadOf('Ash')).loaded).toBe(5)
+  expect(await world.teamLoad.state()).toMatchObject({ waiting: null })
+})
+
+it('waits as long as Riot asks, and says so', async () => {
+  person('Ash', 3)
+  await enemy(['Ash'])
+  let refused = false
+  world.riot.fault = (_host, path) => {
+    if (refused || kindOf(path) !== 'match') return undefined
+    refused = true
+    return { status: 429, headers: { 'retry-after': '45' } }
+  }
+  let said: unknown
+  let from = 0
+  let sent = 0
+  world.waiting = async () => {
+    from = world.now()
+    sent = world.riot.requests.length
+    said = (await world.teamLoad.state()).waiting
+  }
+  await load()
+  expect(said).toBe('riot')
+  expect(world.riot.requests[sent]!.at - from).toBeGreaterThanOrEqual(44_000)
+  expect((await loadOf('Ash')).loaded).toBe(3)
+})
+
+it('@spec SCOUT-008.S1 SCOUT-008.S2 looks for new games once a day until the match day, and not afterwards', async () => {
+  const ash = person('Ash', 2)
+  await enemy(['Ash'], 1)
+  await load()
+  world.pass(DAY)
+  play([ash], 2)
+  world.riot.requests.length = 0
+  await world.restart()
+  await load()
+  // The match day itself.
+  expect(kinds()).toEqual(['rank', 'mastery', 'list', 'match', 'match'])
+  world.pass(DAY)
+  play([ash], 1)
+  world.riot.requests.length = 0
+  await load()
+  expect(world.riot.requests).toEqual([])
+  expect(await world.teamLoad.state()).toMatchObject({ running: false, waiting: null })
+})
+
+it('@spec SCOUT-008.S3 looks at every player again when asked, also after an hour', async () => {
+  const ash = person('Ash', 2)
+  person('Birch', 2)
+  const id = await enemy(['Ash', 'Birch'])
+  await load()
+  world.pass(HOUR)
+  play([ash], 1, {}, 30 * MINUTE)
+  world.riot.requests.length = 0
+  await world.teamLoad.renew(id)
+  await settled()
+  expect(kinds()).toEqual(['rank', 'mastery', 'rank', 'mastery', 'list', 'list', 'match'])
+  world.riot.requests.length = 0
+  await load()
+  expect(world.riot.requests).toEqual([])
+})
+
+it('@spec SCOUT-008.S3 loads a past team completely when it is asked for', async () => {
+  const ash = person('Ash', 2)
+  const id = await enemy(['Ash'], 1)
+  await load()
+  world.pass(3 * DAY)
+  play([ash], 3)
+  world.riot.requests.length = 0
+  await world.teamLoad.renew(id)
+  await settled()
+  expect(matchRequests()).toHaveLength(3)
+})
+
+it('@spec SCOUT-009.S1 SCOUT-009.S2 deletes an enemy team more than 14 days after its match day, unless it is kept', async () => {
+  person('Ash', 2)
+  person('Birch', 2)
+  await enemy(['Ash'], 0, 'Gone')
+  const kept = await enemy(['Birch'], 0, 'Kept')
+  await load()
+  await world.store.teams.keep(kept, true, world.now())
+  world.pass(14 * DAY)
+  await load()
+  expect(await teamNames()).toEqual(['Gone', 'Kept'])
+  world.pass(DAY)
+  world.riot.requests.length = 0
+  await world.restart()
+  await load()
+  expect(await teamNames()).toEqual(['Kept'])
+  expect((await world.store.allAccounts()).map(({ name }) => name)).toEqual(['Birch'])
+  expect(world.riot.requests).toEqual([])
+})
+
+it('puts two rows together that turn out to be one person, and keeps the own one', async () => {
+  const rowan = person('Rowan', 2)
+  await world.add('Rowan#EUW')
+  rowan.name = 'Rowena'
+  world.riot.play([rowan])
+  await enemy([member('Rowena')])
+  await load()
+  expect((await world.store.allAccounts()).map(({ name, own }) => [name, own])).toEqual([['Rowan', true]])
+  expect((await world.state()).accounts).toHaveLength(1)
+  expect((await world.store.teams.list())[0]!.players[0]!.accounts.map(({ name }) => name)).toEqual(['Rowan'])
+})
+
+/** The same riot ID in a second own row, as an earlier version of the app or a rename could leave it behind. */
+async function secondRow(name: string, removed: boolean): Promise<string> {
+  const id = await world.store.addAccount({ name, tag: 'EUW', region: 'euw1', puuid: '' }, world.now())
+  await world.store.changeAccount(id, { puuid: null, removedAt: removed ? world.now() : null }, world.now())
+  return id
+}
+
+it('looks up an own account that was removed only once, although another own row is the same person', async () => {
+  person('Rowan', 2)
+  const [first] = await world.add('Rowan#EUW')
+  await world.service.removeAccount(first!)
+  await enemy(['Rowan'])
+  await world.store.changeAccount(first!, { puuid: null }, world.now())
+  const second = await secondRow('Rowan', false)
+  world.riot.requests.length = 0
+  world.answered = () => {
+    if (world.riot.requests.length > 20) void world.teamLoad.stop()
+  }
+  await load()
+  expect(kinds().filter((kind) => kind === 'lookup')).toHaveLength(1)
+  // Neither own row is replaced.
+  expect((await world.store.accounts()).map(({ id }) => id).sort()).toEqual([first, second].sort())
+  world.riot.requests.length = 0
+  await load()
+  expect(world.riot.requests).toEqual([])
+})
+
+it('prefers the own account in the sidebar over a removed one for the same person', async () => {
+  person('Rowan', 1)
+  await enemy(['Rowan'])
+  await secondRow('Rowan', true)
+  const shown = await secondRow('Rowan', false)
+  await load()
+  expect((await world.store.teams.list())[0]!.players[0]!.accounts.map(({ id }) => id)).toEqual([shown])
+  expect((await world.store.accounts()).length).toBe(2)
+})
+
+/** Every call of the service that an own page reads. */
+async function ownPages(): Promise<unknown> {
+  const { service } = world
+  const champions = (await service.getChampions()).map(({ id }) => id)
+  const answers = [
+    await service.getState(),
+    await service.getOverview(ALL_GAMES, 100),
+    await service.getOverview({ ...ALL_GAMES, period: 'season' }, 100),
+    await service.getStatistics(ALL_GAMES, 'champion', 'any', null),
+    await service.getStatistics(ALL_GAMES, 'role', 'lane', null),
+    await Promise.all(champions.map((id) => service.getChampion(ALL_GAMES, id, 'lane', 100))),
+    await service.getPool(),
+    champions,
+    await service.getPlayedIn(),
+    await Promise.all(ROLES.map((role) => service.getCounterPick(role, null, true))),
+    await Promise.all([null, ...champions].map((id) => service.getMatchups(id, true))),
+  ]
+  // The clock of the test goes on: times of the last answer move, and older games weigh less in the last digits.
+  return JSON.parse(
+    JSON.stringify(answers, (key, value: unknown) =>
+      key === 'lastSuccessAt' ? undefined : typeof value === 'number' && !Number.isInteger(value) ? Number(value.toFixed(3)) : value,
+    ),
+  )
+}
+
+it('@spec SCOUT-010.S1 SCOUT-010.S2 loading a team changes nothing on the own pages, also with shared matches', async () => {
+  const rowan = person('Rowan', 3)
+  const foe = person('Foe', 2)
+  world.riot.play([rowan, foe], { startedAt: world.now() - 10 * HOUR })
+  await world.add('Rowan#EUW')
+  await world.update()
+  // One that the own update has not seen yet, and one of a new season.
+  const unseen = world.riot.play([rowan, foe], { startedAt: world.now() - MINUTE, minutes: 14 })
+  world.riot.play([foe], { patch: '17.1', championId: 157, minutes: 14 })
+  const before = await ownPages()
+  await enemy(['Foe'])
+  await load()
+  expect((await loadOf('Foe')).loaded).toBe(5)
+  expect(await ownPages()).toEqual(before)
+
+  // The own update links the stored match without asking for it.
+  world.riot.requests.length = 0
+  await world.update()
+  expect(matchRequests()).not.toContain(unseen)
+  expect((await world.overview()).games).toBe(5)
+})

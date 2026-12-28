@@ -1,5 +1,5 @@
 import Database from 'better-sqlite3'
-import { chmodSync, copyFileSync, cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
@@ -183,6 +183,41 @@ it('@spec ACC-013.S1 a data file of the version before keeps every account and m
   const after = new Database(file, { readonly: true })
   expect(after.pragma('user_version', { simple: true })).toBe(6)
   after.close()
+})
+
+it('@spec ACC-013.S4 keeps one copy of the data file before a new version changes it', () => {
+  const copy = join(folder, 'planner-before-update.sqlite')
+  open().close()
+  open().close()
+  // Neither a new file nor one of this version needs a copy.
+  expect(existsSync(copy)).toBe(false)
+
+  const change = (sql: string, version: number) => {
+    const db = new Database(file)
+    db.pragma('journal_mode = WAL')
+    db.exec(sql)
+    db.pragma(`user_version = ${version}`)
+    return db
+  }
+  // The newest account is only in the log, because this connection is still open while the app opens the file.
+  const older = change(`insert into account (id, updated_at, name, tag, region, position, selected, not_found) values ('acc', 1, 'Rowan', 'EUW', 'euw1', 0, 1, 0)`, 5)
+  open().close()
+  older.close()
+  const read = () => {
+    const db = new Database(copy, { readonly: true })
+    const names = db.prepare('select name from account').pluck().all()
+    const version = db.pragma('user_version', { simple: true })
+    db.close()
+    return { names, version }
+  }
+  expect(read()).toEqual({ names: ['Rowan'], version: 5 })
+
+  // The next one takes its place, also when one was cut off before.
+  writeFileSync(`${copy}.new`, 'cut off')
+  change("update account set name = 'Later'", 4).close()
+  open().close()
+  expect(read()).toEqual({ names: ['Later'], version: 4 })
+  expect(readdirSync(folder).sort()).toEqual(['planner-before-update.sqlite', 'planner.sqlite'])
 })
 
 it('knows at any time which games still need gold, without reading all of them again', async () => {
