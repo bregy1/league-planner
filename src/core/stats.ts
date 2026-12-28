@@ -264,7 +264,7 @@ export function sortMatchups(list: Matchup[], first: 'hardest' | 'best'): Matchu
 const Z = 1.2816
 
 /** spec: A-39 — Wilson's interval, in percent. */
-function likelyRange(wins: number, games: number): [number, number] {
+export function likelyRange(wins: number, games: number): [number, number] {
   const share = wins / games
   const scale = 1 + Z ** 2 / games
   const middle = (share + Z ** 2 / (2 * games)) / scale

@@ -24,7 +24,7 @@ Which champions can I really play, where are the gaps, and what do I learn next?
 - **Requirement:** THE SYSTEM SHALL calculate for each champion the win rate to expect as `(w + 100 × p) / (n + 100)`, where `w` and `n` are wins and games weighted by age (half after 90 days), and `p` is the player's average, weighted the same way, less `5 × 0.5^(g / 5)` points for `g` games ever played with the champion.
 - **Rationale:** ADR-0005. Few games say little, so they are pulled towards the average. The general strength of a champion joins with slice 5 (A-49).
 - **Scenarios:**
-  - **S1** Given an average of 52.0% and 7 wins in 10 games of today, then the estimate is 52.5% and the likely range 46.4% to 58.6%.
+  - **S1** Given an average of 52.0% and 7 wins in 10 games of today, then the estimate is 52.5% and the likely range (A-39) 46.4% to 58.5%.
   - **S2** Given a win of today and a loss 90 days ago, then they count as 1 win in 1.5 games.
   - **S3** Given an average of 52.0% and no game with a champion, then the estimate is 47.0%.
   - **S4** Given a row, then the range is drawn as a bar with the estimate as a point and the average as a dashed line, and a tooltip names the numbers.
@@ -50,6 +50,7 @@ Which champions can I really play, where are the gaps, and what do I learn next?
   - **S3** Given a status chosen by the player, when "Automatic" is chosen, then the app sorts it by itself again.
   - **S4** Given "Learning" is chosen, then the champion moves to the learning plan with a goal of 20 games.
   - **S5** Given equal games in the last 90 days, then the champion played last comes first.
+  - **S6** Given a champion of the learning plan among the three most played, then it takes no place in Main; the next one moves up.
 
 ### POOL-005 Own rating
 - **Status:** approved · **Priority:** MVP · **Since:** —
