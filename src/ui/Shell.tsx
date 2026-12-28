@@ -1,17 +1,19 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Account, SourceStatus, Status, SyncState } from '../core/types'
+import type { Account, Champion, SourceStatus, Status, SyncState } from '../core/types'
 import { Accounts } from './Accounts'
 import { KeyForm } from './KeyForm'
 import { SyncStatus } from './SyncStatus'
 import { ago, wholeNumber } from './time'
 import { useNow } from './useNow'
 
-export type Page = 'overview' | 'statistics' | 'settings'
+export type Page = 'overview' | 'statistics' | 'champion' | 'settings'
 
 interface Props {
   page: Page
   onPage(page: Page): void
+  /** The champion opened last (STAT-015.S3). */
+  champion: Champion | null
   status: Status
   sync: SyncState
   locale: string
@@ -25,7 +27,7 @@ interface Props {
 
 /** SCR-shell. spec: SET-003, SET-005 */
 export function Shell(props: Props) {
-  const { page, onPage, status, sync, locale, accounts, highlighted, keyRejected, onSelect, onAdd, children } = props
+  const { page, onPage, champion, status, sync, locale, accounts, highlighted, keyRejected, onSelect, onAdd, children } = props
   const { t } = useTranslation()
   const link = (target: Page) => ({
     type: 'button' as const,
@@ -42,6 +44,11 @@ export function Shell(props: Props) {
         <button className="nav" {...link('statistics')}>
           {t('nav.statistics')}
         </button>
+        {champion && (
+          <button className="nav sub" {...link('champion')}>
+            {champion.name}
+          </button>
+        )}
         <Accounts accounts={accounts} highlighted={highlighted} onSelect={onSelect} onAdd={onAdd} />
       </nav>
       <main className="page">

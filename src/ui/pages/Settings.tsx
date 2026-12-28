@@ -19,7 +19,7 @@ export function Settings({ keyEnd, keyRejected, sources, locale }: Props) {
   const time = (at: number | null) => (at === null ? t('source.none') : dateTime(locale, at))
   return (
     <>
-      <header className="bar">
+      <header className="bar top">
         <h1>{t('settings.title')}</h1>
       </header>
       <section className="panel">

@@ -5,6 +5,7 @@ import type { Store } from '../data/store'
 import type { DataDragon } from '../sources/dataDragon'
 import { SourceError } from '../sources/http'
 import type { Clock } from '../sources/limiter'
+import type { Problem } from '../core/types'
 
 interface Parts {
   folder: string
@@ -16,6 +17,9 @@ interface Parts {
 
 /** The small square one, and the large one behind the key numbers (STAT-021). */
 export type PictureKind = 'portrait' | 'artwork'
+
+/** Answers that say something about this one picture only. The others can still be had. */
+const ONLY_THIS: Problem[] = ['notFound', 'rejected', 'unexpected']
 
 /** spec: NFR-OFFL-001.S2, STAT-021.S2 — every champion picture is fetched once and then kept on this PC. */
 export function createPictures({ folder, store, dataDragon, clock, changed }: Parts) {
@@ -40,7 +44,7 @@ export function createPictures({ folder, store, dataDragon, clock, changed }: Pa
       return picture
     } catch (error) {
       if (error instanceof SourceError) {
-        if (error.problem !== 'notFound' && error.problem !== 'rejected') failures++
+        if (!ONLY_THIS.includes(error.problem)) failures++
         await store.recordError('dataDragon', clock.now(), error.problem)
       } else console.error(error)
       return null

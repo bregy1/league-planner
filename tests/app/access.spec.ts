@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { addAccount, firstKey, GOOD_KEY, launch, newFolder, startFakeRiot, updated } from './helpers'
+import { withGames } from './seed'
 
 /** Every text whose contrast with its background is below 4.5 : 1. */
 function lowContrast(page: Page) {
@@ -101,10 +102,15 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 every page works by key
   await page.keyboard.press('Enter')
   await expect(page.getByRole('region', { name: 'Breakdown' })).toBeVisible()
   await check('statistics')
-  await page.getByRole('slider').focus()
-  await page.keyboard.press('Home')
-  const reading = await lowContrast(page)
-  expect(reading.low).toEqual([])
+  await page.getByRole('region', { name: 'Breakdown' }).getByRole('button', { name: 'Ahri' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('region', { name: 'Game length' })).toBeVisible()
+  await check('champion')
+  // The bars and dots only repeat what the numbers say.
+  await expect(page.getByRole('region', { name: 'Game length' })).toContainText(/\d+–\d+%/)
+  await page.getByRole('button', { name: 'Statistics' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('region', { name: 'Breakdown' })).toBeVisible()
   await page.getByLabel('Period').selectOption('days30')
   await page.getByLabel('Queue').selectOption('flex')
   await expect(page.getByRole('heading', { name: 'No game matches the filters' })).toBeVisible()
@@ -165,7 +171,7 @@ test('the pages fit into half a screen', async () => {
       if (width) window.setContentSize(width, height!)
       else window.setSize(...(window.getMinimumSize() as [number, number]))
     }, [width, height])
-    for (const step of ['setup', 'overview', 'statistics', 'settings']) {
+    for (const step of ['setup', 'overview', 'champion', 'duo', 'statistics', 'settings']) {
       if (step === 'setup' && name !== 'wide') continue
       if (step === 'overview' && name === 'wide') {
         await firstKey(page)
@@ -173,12 +179,16 @@ test('the pages fit into half a screen', async () => {
         await updated(page)
       }
       if (step === 'overview') await page.getByRole('button', { name: 'Overview' }).click()
+      if (step === 'champion') await page.getByRole('region', { name: 'Most played' }).locator('button.champion').first().click()
+      if (step === 'duo') await page.getByLabel('Kind of opponent').selectOption('Duo')
       if (step === 'statistics') await page.getByRole('button', { name: 'Statistics' }).click()
       if (step === 'settings') await page.getByRole('button', { name: 'Settings' }).click()
       await page.waitForTimeout(150)
       const overflow = await page.evaluate(() => {
         const main = document.querySelector('main')!
-        return Math.max(main.scrollWidth - main.clientWidth, document.body.scrollWidth - innerWidth)
+        // A box cuts off what is too wide, so its table is measured as well.
+        const tables = [...main.querySelectorAll('table')].map((table) => table.offsetWidth - table.parentElement!.clientWidth)
+        return Math.max(main.scrollWidth - main.clientWidth, document.body.scrollWidth - innerWidth, ...tables)
       })
       expect(overflow, `${step} ${name}`).toBeLessThanOrEqual(0)
       if (shots) await page.screenshot({ path: `${shots}/${step}-${name}.png` })
@@ -186,4 +196,65 @@ test('the pages fit into half a screen', async () => {
   }
   await stop()
   riot.close()
+})
+
+/** The lowest contrast of each text in the picture header with the brightest spot behind it. */
+async function contrastOnPicture(page: Page) {
+  const texts = await page.evaluate(() => {
+    const found: { text: string; color: string; x: number; y: number; width: number; height: number }[] = []
+    for (const element of document.querySelectorAll<HTMLElement>('.hero *')) {
+      const node = [...element.childNodes].find((child) => child.nodeType === 3 && child.textContent!.trim())
+      if (!node || element.closest('select') || !element.checkVisibility()) continue
+      const range = document.createRange()
+      range.selectNodeContents(element)
+      const { x, y, width, height } = range.getBoundingClientRect()
+      found.push({ text: element.textContent!, color: getComputedStyle(element).color, x, y, width, height })
+    }
+    for (const element of document.querySelectorAll<HTMLElement>('.hero *')) element.style.color = 'transparent'
+    return found
+  })
+  const picture = (await page.screenshot({ scale: 'css' })).toString('base64')
+  return page.evaluate(
+    async ([picture, texts]) => {
+      const bytes = Uint8Array.from(atob(picture), (sign) => sign.charCodeAt(0))
+      const image = await createImageBitmap(new Blob([bytes]))
+      const canvas = new OffscreenCanvas(image.width, image.height).getContext('2d')!
+      canvas.drawImage(image, 0, 0)
+      const light = (rgb: number[]) =>
+        rgb
+          .map((v) => v / 255)
+          .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+          .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i]!, 0)
+      const result = texts.map(({ text, color, x, y, width, height }) => {
+        const { data } = canvas.getImageData(Math.floor(x), Math.floor(y), Math.ceil(width), Math.ceil(height))
+        let brightest = 0
+        for (let i = 0; i < data.length; i += 4) brightest = Math.max(brightest, light([data[i]!, data[i + 1]!, data[i + 2]!]))
+        return { text, ratio: (light((color.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number)) + 0.05) / (brightest + 0.05) }
+      })
+      // Beside the texts the picture itself must be there, or this test would prove nothing.
+      const right = canvas.getImageData(image.width - 60, 90, 1, 1).data
+      for (const element of document.querySelectorAll<HTMLElement>('.hero *')) element.style.color = ''
+      return { result, picture: light([right[0]!, right[1]!, right[2]!]) }
+    },
+    [picture, texts] as const,
+  )
+}
+
+test('@spec NFR-ACC-001.S1 STAT-021 the key numbers can be read on an all white picture', async () => {
+  const { app, page, stop } = await withGames(Array.from({ length: 45 }, (_, i) => ({ win: i % 3 > 0, championId: 103, gold: i % 2 ? -700 : 200, minutes: i < 5 ? 14 : 30 })))
+  await expect.poll(() => page.locator('.artwork').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
+  for (const width of [1920, 1280, 960]) {
+    await app.evaluate(({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0]!.setContentSize(width, 800), width)
+    for (const name of ['Overview', 'Ahri']) {
+      if (name === 'Ahri') await page.locator('.most button.champion').first().click()
+      else await page.getByRole('button', { name }).click()
+      await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
+      await page.waitForTimeout(200)
+      const { result, picture } = await contrastOnPicture(page)
+      expect(picture, name).toBeGreaterThan(0.8)
+      expect(result.length).toBeGreaterThan(15)
+      expect(result.filter(({ ratio }) => ratio < 4.5), `${name} at ${width}`).toEqual([])
+    }
+  }
+  await stop()
 })

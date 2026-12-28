@@ -7,25 +7,25 @@
 
 ## Wave 1
 
-- [ ] **CR-0004.T01 [STAT-016 to STAT-020]** Calculate: comparison, matchups, lane, length, queues and roles
+- [x] **CR-0004.T01 [STAT-016 to STAT-020]** Calculate: comparison, matchups, lane, length, queues and roles
   - **Covers:** the calculated part of these scenarios
   - **Touches:** `src/core/`, `src/data/store.ts`, `src/main/service.ts`, `tests/logic/`
   - **Depends on:** —
-- [ ] **CR-0004.T02 [STAT-021]** Fetch and keep the large pictures
+- [x] **CR-0004.T02 [STAT-021]** Fetch and keep the large pictures
   - **Covers:** STAT-021.S2, S3
   - **Touches:** `src/main/pictures.ts`, `src/sources/dataDragon.ts`, `src/main/main.ts`, `tests/fakeRiot.ts`
   - **Depends on:** —
 
 ## Wave 2
 
-- [ ] **CR-0004.T03 [STAT-015 to STAT-022, STAT-007]** Pages and new look; the trend goes
+- [x] **CR-0004.T03 [STAT-015 to STAT-022, STAT-007]** Pages and new look; the trend goes
   - **Covers:** the visible part of these scenarios
   - **Touches:** `src/ui/`, `tests/app/`
   - **Depends on:** CR-0004.T01, CR-0004.T02
 
 ## Wave 3
 
-- [ ] **CR-0004.T04 [NFR-PERF-001, NFR-ACC-001]** Measure with 5,000 matches, check contrast and keyboard
+- [x] **CR-0004.T04 [NFR-PERF-001, NFR-ACC-001]** Measure with 5,000 matches, check contrast and keyboard
   - **Covers:** NFR-PERF-001.S1 to S3, guards
   - **Touches:** `tests/app/`
   - **Depends on:** CR-0004.T03

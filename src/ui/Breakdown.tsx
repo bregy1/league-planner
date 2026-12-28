@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FEW, sortGroups } from '../core/stats'
-import type { Account, Group, Grouping, SortColumn } from '../core/types'
+import type { Account, Champion as ChampionData, Group, Grouping, SortColumn } from '../core/types'
 import { Champion } from './Champion'
 import { count, wholeNumber } from './time'
 import { Tip } from './Tip'
@@ -17,6 +17,8 @@ interface Props {
   grouping: Grouping
   sorting: Sorting
   onSort(sorting: Sorting): void
+  /** Opens the page of an own champion (STAT-015.S2). */
+  onChampion(champion: ChampionData): void
   accounts: Account[]
   attempt: string
   locale: string
@@ -25,7 +27,7 @@ interface Props {
 export const COLUMNS = ['games', 'wins', 'losses', 'winRate', 'kda', 'cs', 'gold', 'vision', 'last'] as const
 
 /** spec: STAT-012 to STAT-014 */
-export function Breakdown({ groups, grouping, sorting, onSort, accounts, attempt, locale }: Props) {
+export function Breakdown({ groups, grouping, sorting, onSort, onChampion, accounts, attempt, locale }: Props) {
   const { t } = useTranslation()
   const { column: sorted, descending } = sorting
   const rows = useMemo(
@@ -54,7 +56,11 @@ export function Breakdown({ groups, grouping, sorting, onSort, accounts, attempt
   const row = (group: Group) => (
     <tr key={group.key}>
       <th scope="row">
-        {group.champion ? <Champion champion={group.champion} attempt={attempt} /> : groupName(t, accounts, grouping, group)}
+        {group.champion ? (
+          <Champion champion={group.champion} attempt={attempt} onOpen={grouping === 'champion' ? onChampion : undefined} />
+        ) : (
+          groupName(t, accounts, grouping, group)
+        )}
       </th>
       <td className="number">{wholeNumber(locale, group.games)}</td>
       <td className="number">{wholeNumber(locale, group.wins)}</td>

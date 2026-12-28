@@ -1,13 +1,15 @@
 /* Values from spec/design/tokens.md. spec: NFR-ACC-001 */
 :root {
-  --ground: #0c0e11;
-  --panel: #14171c;
-  --head: #1b1f26;
+  --ground: #08090d;
+  --frame: #0f1217;
+  --panel: #14181f;
+  --head: #262d39;
   --raise: #262c36;
-  --line: #2b313c;
+  --line: #232a35;
   --line-strong: #4b5566;
   --ink: #e9ebee;
-  --ink-dim: #a6afbc;
+  --ink-dim: #a9b2bf;
+  --ink-head: #dfe3ea;
   --ink-mute: #8791a0;
   --good: #4ba0ff;
   --bad: #fc6165;
@@ -112,7 +114,7 @@ input[type='checkbox'] {
   flex-direction: column;
   min-height: 0;
   padding: 10px 8px;
-  background: var(--panel);
+  background: var(--frame);
   border-right: 1px solid var(--line);
 }
 .side > h2,
@@ -128,6 +130,13 @@ input[type='checkbox'] {
   background: none;
   border-color: transparent;
   color: var(--ink-dim);
+}
+.nav.sub {
+  height: 24px;
+  margin-inline-start: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
 }
 .nav[aria-current] {
   background: var(--solo);
@@ -285,22 +294,117 @@ dialog h2 {
   overflow: auto;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 14px;
   padding: 0 14px 14px;
 }
 .bar {
   position: sticky;
   top: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px 14px;
   z-index: 1;
-  min-height: 42px;
   margin: 0 -14px;
   padding: 0 14px;
   background: var(--ground);
   border-bottom: 1px solid var(--line);
+}
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 14px;
+  min-height: 42px;
+}
+h1:focus-visible {
+  outline-offset: 4px;
+}
+
+/* The eye-catcher: a picture and one large number. spec: STAT-021 */
+.hero {
+  --ground: #0b0d18;
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 206px;
+  margin: 0 -14px;
+  padding: 0 14px 16px;
+  overflow: hidden;
+  background: var(--ground);
+}
+.hero > :not(.artwork) {
+  position: relative;
+}
+.artwork {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: min(900px, 72%);
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 16%;
+  mask-image: linear-gradient(90deg, transparent, #000 48%), linear-gradient(0deg, transparent, #000 34%);
+  mask-composite: intersect;
+}
+.hero h1 {
+  font-size: 22px;
+}
+/* Invisible on the ground, and on a bright picture it keeps the text readable. */
+.hero .hint,
+.big > * {
+  background: rgb(11 13 24 / 0.72);
+  box-shadow: 0 0 8px 4px rgb(11 13 24 / 0.72);
+}
+.hero .hint {
+  color: #c3cad4;
+}
+.lead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 14px 36px;
+}
+.term {
+  display: block;
+  height: auto;
+  padding: 0;
+  text-align: start;
+  color: #b9c1cc;
+  background: none;
+  border: 0;
+}
+.lead small {
+  font-size: 12px;
+  color: #c3cad4;
+}
+.lead .difference {
+  margin-inline-start: 4px;
+}
+.big > .term {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 10px;
+  font-size: 16px;
+  font-weight: 500;
+  color: #d4dae2;
+}
+.big > .term strong {
+  font: 600 60px/1 'IBM Plex Sans', sans-serif;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.big p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 16px;
+  margin-top: 6px;
+}
+.big p .term strong {
+  font: 500 13px 'IBM Plex Mono', monospace;
+  color: var(--ink);
 }
 .status {
   grid-area: status;
@@ -312,7 +416,7 @@ dialog h2 {
   font-family: 'IBM Plex Mono', monospace;
   font-size: 12px;
   color: var(--ink-dim);
-  background: var(--head);
+  background: var(--frame);
   border-top: 1px solid var(--line);
 }
 .statusLinks {
@@ -352,8 +456,23 @@ dialog h2 {
   flex: none;
   padding: 10px 14px 14px;
   background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: 5px;
+}
+/* One colour per kind of box. */
+.champs {
+  --panel: #1b1735;
+  --head: #43358c;
+  --line: #302a55;
+}
+.splits {
+  --panel: #0c262e;
+  --head: #125a6b;
+  --line: #17404a;
+}
+.foes {
+  --panel: #291811;
+  --head: #8a3d1c;
+  --line: #4a2c20;
 }
 .panel > * + * {
   margin-top: 8px;
@@ -364,15 +483,18 @@ dialog h2 {
 }
 .panel.flush {
   padding: 0;
+  overflow: hidden;
 }
 .panel.flush > header {
   display: flex;
   align-items: center;
   gap: 12px;
-  height: 32px;
+  height: 34px;
   padding: 0 14px;
   background: var(--head);
-  border-bottom: 1px solid var(--line);
+}
+.panel.flush > header h2 {
+  font-size: 13.5px;
 }
 .panel.flush > header button,
 .panel.flush > header select {
@@ -381,9 +503,15 @@ dialog h2 {
 .panel.flush > header button {
   margin-inline-start: auto;
   padding: 0 8px;
+  color: var(--ink-head);
+}
+.panel.flush > header select {
+  background: var(--panel);
+  border-color: rgb(255 255 255 / 0.35);
 }
 .panel.flush > header .hint {
   font-size: 12px;
+  color: var(--ink-head);
 }
 .note {
   padding: 14px;
@@ -401,71 +529,10 @@ dialog h2 {
 .pair {
   flex: none;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
-  gap: 10px;
-}
-.pair > .panel {
-  display: flex;
-  flex-direction: column;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
 }
 
-.chart {
-  position: relative;
-  flex: 1;
-  min-height: 180px;
-}
-.chart:focus-visible {
-  outline-offset: -2px;
-}
-.chart svg {
-  position: absolute;
-}
-.chart text {
-  font: 400 12px 'IBM Plex Mono', monospace;
-  fill: var(--ink-dim);
-}
-.chart strong {
-  font-weight: 500;
-}
-.chart .now {
-  fill: var(--ink);
-  font-weight: 500;
-}
-.chart .grid {
-  stroke: var(--line);
-}
-.chart .average {
-  stroke: var(--ink-mute);
-  stroke-dasharray: 5 4;
-}
-.chart .reading {
-  stroke: var(--line-strong);
-}
-.chart polyline {
-  fill: none;
-  stroke: var(--good);
-  stroke-width: 2;
-  stroke-linejoin: round;
-}
-.chart circle {
-  fill: var(--good);
-  stroke: var(--panel);
-  stroke-width: 2;
-}
-.chart .read {
-  position: absolute;
-  top: 8px;
-  margin: 0 10px;
-  padding: 2px 8px;
-  white-space: nowrap;
-  background: var(--raise);
-  border: 1px solid var(--line-strong);
-  border-radius: 3px;
-  pointer-events: none;
-}
-.chart .read[data-side='left'] {
-  transform: translateX(calc(-100% - 20px));
-}
 .panel.flush > * + * {
   margin-top: 0;
 }
@@ -474,38 +541,36 @@ dialog h2 {
   border-color: var(--bad);
 }
 .numbers {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  padding: 0;
-}
-.numbers > * + * {
-  margin-top: 0;
-  border-inline-start: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
 }
 .numbers > div {
-  padding: 6px 12px 8px;
+  min-width: 104px;
+  max-width: 150px;
+  padding: 7px 12px 8px;
+  background: rgb(10 12 18 / 0.88);
+}
+.numbers > * + * {
+  border-inline-start: 1px solid rgb(255 255 255 / 0.12);
+}
+.numbers > :first-child {
+  border-radius: 5px 0 0 5px;
+}
+.numbers > :last-child {
+  border-radius: 0 5px 5px 0;
 }
 .numbers .term {
-  display: block;
   width: 100%;
-  height: auto;
-  padding: 0;
-  text-align: start;
-  color: var(--ink-dim);
-  background: none;
-  border: 0;
+  font-size: 12px;
 }
 .numbers strong {
   display: block;
-  font: 500 21px/1.35 'IBM Plex Mono', monospace;
+  font: 500 19px/1.35 'IBM Plex Mono', monospace;
   color: var(--ink);
 }
-.numbers .difference {
-  margin-inline-start: 4px;
-}
-.numbers small {
-  font-size: 12px;
-  color: var(--ink-dim);
+.numbers .with,
+.numbers .part {
+  display: block;
 }
 .games td,
 .games th {
@@ -525,14 +590,11 @@ dialog h2 {
   font-family: 'IBM Plex Mono', monospace;
   font-size: 12px;
 }
-.numbers .part {
-  display: block;
-}
 .sort {
   height: 24px;
   padding: 0;
   font-size: 12px;
-  color: var(--ink-mute);
+  color: var(--ink-dim);
   background: none;
   border: 0;
 }
@@ -555,7 +617,7 @@ dialog h2 {
   height: 25px;
   font-size: 12px;
   color: var(--ink-dim);
-  background: var(--head);
+  background: var(--line);
 }
 /* How far from 50%: to the right is better, to the left is worse. */
 .edge {
@@ -615,6 +677,119 @@ dialog h2 {
 .champion > :last-child {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+button.champion {
+  max-width: 100%;
+  height: 24px;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+button.champion:hover > :last-child {
+  text-decoration: underline;
+}
+/* The most played champion and the two queues stand out. */
+.most tbody tr:first-child > * {
+  height: 38px;
+  font-weight: 600;
+}
+.most tbody tr:first-child .portrait {
+  width: 28px;
+  height: 28px;
+}
+.queues tbody:nth-of-type(1) > tr > * {
+  height: 34px;
+  font-weight: 600;
+}
+.most tbody tr:first-child > .number,
+.queues tbody:nth-of-type(1) > tr > .number {
+  font-weight: 500;
+}
+.queues tbody:nth-of-type(1) > tr:last-child > * {
+  border-bottom: 1px solid #2d6f7d;
+}
+/* Won and lost at a glance; the letter says the same. */
+.won > :first-child {
+  box-shadow: inset 3px 0 var(--good);
+}
+.lost > :first-child {
+  box-shadow: inset 3px 0 var(--bad);
+}
+/* The hardest and the best opponents side by side. */
+.sides {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.sides > .best {
+  border-inline-start: 1px solid var(--line);
+}
+h3 {
+  margin: 0;
+  padding: 8px 14px 2px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.hardest > h3 {
+  box-shadow: inset 3px 0 var(--bad);
+}
+.best > h3 {
+  box-shadow: inset 3px 0 var(--good);
+}
+.pairOf {
+  display: flex;
+  gap: 12px;
+}
+.pairOf > .champion {
+  min-width: 0;
+}
+/* A win rate with its likely range, from 0 to 100%. The line in the middle is 50%. */
+.axis,
+.plot {
+  width: 34%;
+}
+.axis span {
+  display: inline-block;
+  width: 33.33%;
+  text-align: center;
+  font: 400 11px 'IBM Plex Mono', monospace;
+  color: var(--ink-dim);
+}
+.axis span:first-child {
+  text-align: start;
+}
+.axis span:last-child {
+  text-align: end;
+}
+.track {
+  position: relative;
+  display: block;
+  height: 14px;
+  background:
+    linear-gradient(#4f7f8a, #4f7f8a) center / 1px 100% no-repeat,
+    linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat;
+}
+.track > * {
+  position: absolute;
+}
+.track b {
+  top: 5px;
+  height: 4px;
+  border-radius: 2px;
+  background: #7fa3ac;
+}
+.track i {
+  top: 0;
+  width: 14px;
+  height: 14px;
+  margin-inline-start: -7px;
+  border: 2px solid var(--panel);
+  border-radius: 50%;
+}
+.track .win {
+  background: var(--good);
+}
+.track .loss {
+  background: var(--bad);
 }
 .portrait {
   flex: none;
@@ -691,15 +866,26 @@ td {
 }
 thead th {
   font-size: 12px;
-  color: var(--ink-mute);
+  color: var(--ink-dim);
 }
 tbody tr:last-child > * {
   border-bottom: 0;
 }
 
 @media (max-width: 1180px) {
-  .pair {
+  .pair,
+  .sides {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .sides > .best {
+    border-inline-start: 0;
+  }
+  .lead {
+    gap: 14px 24px;
+  }
+  .numbers > div {
+    min-width: 92px;
+    padding: 7px 10px 8px;
   }
 }
 @media (max-width: 1100px) {
@@ -713,12 +899,13 @@ tbody tr:last-child > * {
   .games .account {
     max-width: 68px;
   }
-  .numbers > div {
-    padding: 6px 8px 8px;
-  }
   .recent thead th {
     line-height: 1.2;
     white-space: normal;
+  }
+  .recent td,
+  .recent th {
+    padding: 0 3px;
   }
   /* Closer together: 7/1/13 */
   .recent .score {

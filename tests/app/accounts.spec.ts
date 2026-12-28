@@ -394,7 +394,7 @@ test('every champion picture is fetched only once', async () => {
   await expect(recent(page).locator('img.portrait')).toHaveCount(40)
   // One that is still on its way when the app closes would rightly be asked for again.
   const arrived = (img: HTMLImageElement) => img.complete && img.naturalWidth > 0
-  for (const picture of await page.locator('img.portrait').all()) await expect.poll(() => picture.evaluate(arrived)).toBe(true)
+  for (const picture of await page.locator('img.portrait, img.artwork').all()) await expect.poll(() => picture.evaluate(arrived)).toBe(true)
   await updated(page)
   await app.close()
   const { page: again } = await start()

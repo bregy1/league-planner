@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { AppState, Filters } from '../core/types'
+import type { AppState, Champion, Filters } from '../core/types'
 import { AddAccount } from './AddAccount'
+import { ChampionPage } from './pages/ChampionPage'
 import { DataProblem } from './pages/DataProblem'
 import { Overview } from './pages/Overview'
 import { Settings } from './pages/Settings'
@@ -17,6 +18,7 @@ export function App() {
   const [page, setPage] = useState<Page>('overview')
   const [filters, setFilters] = useState(FIRST_FILTERS)
   const [view, setView] = useState(FIRST_VIEW)
+  const [champion, setChampion] = useState<Champion | null>(null)
   const [adding, setAdding] = useState(false)
   const [highlighted, setHighlighted] = useState<string | null>(null)
 
@@ -54,6 +56,10 @@ export function App() {
     onFilters: setFilters,
     onAdd: add,
     onSelectAll: () => select(accounts.map(({ id }) => id)),
+    onChampion(opened: Champion) {
+      setChampion(opened)
+      setPage('champion')
+    },
   }
   function showChampions() {
     setView({ ...view, grouping: 'champion' })
@@ -63,6 +69,7 @@ export function App() {
     <Shell
       page={page}
       onPage={setPage}
+      champion={champion}
       status={status}
       sync={sync}
       locale={locale}
@@ -74,6 +81,15 @@ export function App() {
     >
       {page === 'overview' && <Overview {...forPage} onAllChampions={showChampions} />}
       {page === 'statistics' && <Statistics {...forPage} view={view} onView={setView} />}
+      {page === 'champion' && champion && (
+        <ChampionPage
+          key={champion.id}
+          {...forPage}
+          champion={champion}
+          opponents={view.opponents}
+          onOpponents={(opponents) => setView({ ...view, opponents })}
+        />
+      )}
       {page === 'settings' && (
         <Settings keyEnd={keyEnd} keyRejected={keyRejected} sources={status.sources} locale={locale} />
       )}

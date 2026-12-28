@@ -265,8 +265,8 @@ function situation<Key extends string>(key: Key, games: Game[]): Situation<Key> 
   return { key, games: games.length, wins, losses: games.length - wins, winRate, range }
 }
 
-/** spec: A-37 */
-const EVEN = 300
+/** spec: A-37 — up to so much gold in both directions is even. */
+export const EVEN = 300
 
 /** spec: STAT-018 */
 export function afterLane(games: Game[]) {

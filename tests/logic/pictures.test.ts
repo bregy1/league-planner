@@ -41,7 +41,7 @@ it('asks for one picture at a time, and for each only once', async () => {
 })
 
 it('@spec NFR-OFFL-001.S2 does not try every picture when there is no internet', async () => {
-  let problem: 'timeout' | 'rejected' | null = 'timeout'
+  let problem: 'timeout' | 'rejected' | 'unexpected' | null = 'timeout'
   const { pictures, fetched, close } = await start(async () => {
     if (problem) throw new SourceError(problem)
     return new Uint8Array([1])
@@ -52,6 +52,10 @@ it('@spec NFR-OFFL-001.S2 does not try every picture when there is no internet',
   problem = 'rejected'
   await Promise.all([1, 2, 3].map((id) => pictures.get('portrait', id)))
   expect(fetched).toHaveBeenCalledTimes(4)
+  // Nor does a damaged one.
+  problem = 'unexpected'
+  await Promise.all([1, 2, 3].map((id) => pictures.get('portrait', id)))
+  expect(fetched).toHaveBeenCalledTimes(7)
   problem = null
   expect((await Promise.all([1, 2, 3].map((id) => pictures.get('portrait', id)))).every(Boolean)).toBe(true)
   close()

@@ -1,31 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
 import type { GameOptions } from '../fakeRiot'
-import { addAccount, connect, firstKey, launch, newFolder, startFakeRiot, updated } from './helpers'
-import { seed } from './seed'
+import { addAccount, firstKey, launch, newFolder, startFakeRiot, updated } from './helpers'
+import { withGames } from './seed'
 
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
 
-/** Starts the app with these games already loaded. The newest one is the last. */
-async function withGames(games: GameOptions[], names = ['Bregy']) {
-  const riot = await startFakeRiot()
-  const folder = newFolder()
-  const players = names.map((name) => riot.player(name))
-  const ids = games.map((game, i) =>
-    riot.play([players[i % players.length]!], { startedAt: Date.now() - (games.length - i) * HOUR, ...game }),
-  )
-  const first = await launch(folder, riot.url)
-  await connect(first.page)
-  await first.stop()
-  await seed(folder, riot, players, ids)
-  const running = await launch(folder, riot.url)
-  await updated(running.page)
-  const stop = async () => {
-    await running.stop()
-    riot.close()
-  }
-  return { riot, folder, players, page: running.page, stop }
-}
 const many = (count: number, game: GameOptions) => Array<GameOptions>(count).fill(game)
 const open = (page: Page, name: 'Overview' | 'Statistics') => page.getByRole('button', { name, exact: true }).click()
 const names = (page: Page) => page.locator('.breakdown tbody tr:not(.divider) > th').allTextContents()
@@ -41,7 +21,7 @@ test('@spec STAT-007.S1 STAT-007.S4 STAT-007.S5 STAT-007.S6 the filters start wi
   await expect(header).toContainText('8 games')
   expect([await chosen(page, 'Period'), await chosen(page, 'Queue')]).toEqual(['Season', 'All queues'])
   // The overview does not offer the role.
-  await expect(page.getByLabel('Role')).toHaveCount(0)
+  await expect(page.getByLabel('Role', { exact: true })).toHaveCount(0)
   await page.getByLabel('Period').selectOption('All games')
   await expect(header).toContainText('9 games')
   await page.getByLabel('Queue').selectOption('Solo')
@@ -66,52 +46,7 @@ test('@spec STAT-007.S1 STAT-007.S4 STAT-007.S5 STAT-007.S6 the filters start wi
   await stop()
 })
 
-test('@spec STAT-010.S1 STAT-010.S2 STAT-010.S4 STAT-010.S5 the trend can be read by pointer and by keyboard', async () => {
-  // 40 lost, then 20 won: 0% at first, 100% in the end.
-  const { page, stop } = await withGames([...many(40, { win: false, gold: -300 }), ...many(20, { win: true, gold: 500, minutes: 30 })])
-  const chart = page.getByRole('slider', { name: 'Win rate over time' })
-  await expect(chart).toHaveAttribute('aria-valuemax', '41')
-  await expect(chart).toContainText('now 100.0%')
-  await expect(chart).toContainText('avg 33.3%')
-  await expect(page.getByLabel('Key number', { exact: true })).toHaveCount(0)
-
-  await open(page, 'Statistics')
-  const { width, height } = (await chart.boundingBox())!
-  await chart.hover({ position: { x: 60, y: height / 2 } })
-  await expect(page.locator('.read')).toContainText(/^0\.0% \d/)
-  await chart.hover({ position: { x: width - 100, y: height / 2 } })
-  await expect(page.locator('.read')).toContainText(/^100\.0% \d/)
-  await page.mouse.move(5, 5)
-  await expect(page.locator('.read')).toHaveCount(0)
-
-  await page.getByLabel('Key number', { exact: true }).focus()
-  await page.keyboard.press('Tab')
-  await expect(chart).toBeFocused()
-  await expect(page.locator('.read')).toContainText(/^100\.0%/)
-  await page.keyboard.press('ArrowLeft')
-  await expect(page.locator('.read')).toContainText(/^95\.0%/)
-  await expect(chart).toHaveAttribute('aria-valuetext', /^95\.0% on \d/)
-  await page.keyboard.press('Home')
-  await expect(page.locator('.read')).toContainText(/^0\.0%/)
-  await page.keyboard.press('ArrowLeft')
-  await expect(chart).toHaveAttribute('aria-valuenow', '1')
-  await page.keyboard.press('ArrowUp')
-  await expect(chart).toHaveAttribute('aria-valuenow', '2')
-  await page.keyboard.press('ArrowDown')
-  await expect(chart).toHaveAttribute('aria-valuenow', '1')
-  await expect(chart).toHaveAttribute('aria-description', 'avg 33.3%')
-  await page.keyboard.press('End')
-  await expect(chart).toHaveAttribute('aria-valuenow', '41')
-
-  await page.getByLabel('Key number', { exact: true }).selectOption('GD@15')
-  await expect(page.getByRole('slider', { name: 'GD@15 over time' })).toContainText('now +500')
-  await open(page, 'Overview')
-  await open(page, 'Statistics')
-  expect(await chosen(page, 'Key number')).toBe('GD@15')
-  await stop()
-})
-
-test('@spec STAT-010.S5 STAT-009.S2 STAT-009.S3 STAT-003.S4 too few games and unknown gold are said, not drawn', async () => {
+test('@spec STAT-009.S2 STAT-009.S3 STAT-003.S4 STAT-004.S3 too few games and unknown gold are said', async () => {
   const { page, stop } = await withGames([...many(20, { minutes: 14 }), ...many(2, { gold: 340 })])
   const gold = page.locator('.numbers > div').filter({ hasText: 'GD@15' })
   await expect(gold).toContainText('+340')
@@ -122,12 +57,6 @@ test('@spec STAT-010.S5 STAT-009.S2 STAT-009.S3 STAT-003.S4 too few games and un
   // Short games have no value, and it is not shown as 0.
   await expect(page.locator('.recent tbody tr').nth(0)).toContainText('+340')
   expect(await page.locator('.recent tbody tr').nth(5).locator('td').nth(7).textContent()).toBe('–')
-
-  await open(page, 'Statistics')
-  await expect(page.getByRole('slider')).toBeVisible()
-  await page.getByLabel('Key number', { exact: true }).selectOption('GD@15')
-  await expect(page.getByRole('region', { name: 'Trend' })).toContainText('A trend needs 21 games with this value. There are 2.')
-  await expect(page.getByRole('slider')).toHaveCount(0)
   await stop()
 })
 

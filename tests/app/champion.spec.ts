@@ -1,0 +1,178 @@
+import { expect, test, type Page } from '@playwright/test'
+import { rmSync } from 'node:fs'
+import { join } from 'node:path'
+import type { GameOptions } from '../fakeRiot'
+import { launch } from './helpers'
+import { withGames } from './seed'
+
+const [AHRI, JINX] = [103, 222]
+const many = (count: number, game: GameOptions) => Array<GameOptions>(count).fill(game)
+const region = (page: Page, name: string) => page.getByRole('region', { name, exact: true })
+const heading = (page: Page) => page.getByRole('main').getByRole('heading', { level: 1 })
+const opponents = (page: Page, side: 'Hardest' | 'Best') => region(page, side).locator('tbody th .champion > :last-child').allTextContents()
+const artwork = (page: Page) => page.locator('.artwork')
+const arrived = (page: Page) => expect.poll(() => artwork(page).evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
+
+test('@spec STAT-015.S1 STAT-015.S2 STAT-015.S3 STAT-015.S4 STAT-022.S1 STAT-007.S4 a champion opens from every table, also by keyboard', async () => {
+  const { page, stop } = await withGames([...many(30, { championId: AHRI, role: 'MIDDLE' }), ...many(10, { championId: JINX, role: 'BOTTOM', queue: 440 })])
+  const side = page.getByRole('navigation')
+  await expect(side.getByRole('button', { name: 'Ahri' })).toHaveCount(0)
+
+  await region(page, 'Most played').getByRole('button', { name: 'Ahri' }).click()
+  await expect(heading(page)).toHaveText('Ahri')
+  await expect(page.getByRole('main').locator('header').first()).toContainText('30 games')
+  await expect(side.getByRole('button', { name: 'Ahri' })).toHaveAttribute('aria-current', 'page')
+  // The button that was clicked is gone, so the keyboard goes on from the top of the page.
+  await expect(heading(page)).toBeFocused()
+
+  const games = region(page, 'Games with Ahri')
+  await expect(games.locator('tbody tr')).toHaveCount(20)
+  await expect(games.getByRole('columnheader', { name: 'Champion' })).toHaveCount(0)
+  await expect(games.getByRole('columnheader', { name: 'Opponent' })).toHaveCount(1)
+  await page.getByRole('button', { name: 'Show 20 more' }).click()
+  await expect(games.locator('tbody tr')).toHaveCount(30)
+  await expect(page.getByRole('button', { name: 'Show 20 more' })).toHaveCount(0)
+
+  // Another page and back.
+  await side.getByRole('button', { name: 'Overview' }).click()
+  await expect(heading(page)).toHaveText('Overview')
+  await side.getByRole('button', { name: 'Ahri' }).click()
+  await expect(heading(page)).toHaveText('Ahri')
+  await expect(side.getByRole('button', { name: 'Ahri' })).toBeFocused()
+
+  await side.getByRole('button', { name: 'Overview' }).click()
+  await page.getByLabel('Queue').selectOption('Flex')
+  await expect(region(page, 'Recent games').locator('tbody tr')).toHaveCount(10)
+  await region(page, 'Recent games').getByRole('button', { name: 'Jinx' }).first().focus()
+  await page.keyboard.press('Enter')
+  await expect(heading(page)).toHaveText('Jinx')
+  await expect(side.getByRole('button', { name: 'Ahri' })).toHaveCount(0)
+  await expect(page.getByLabel('Queue').locator('option:checked')).toHaveText('Flex')
+
+  await side.getByRole('button', { name: 'Statistics' }).click()
+  await page.getByLabel('Queue').selectOption('All queues')
+  await region(page, 'Breakdown').getByRole('button', { name: 'Ahri' }).focus()
+  await page.keyboard.press('Space')
+  await expect(heading(page)).toHaveText('Ahri')
+  // Opponents are not my champions.
+  await expect(page.getByRole('main').locator('button.champion')).toHaveCount(0)
+  await stop()
+})
+
+test('@spec STAT-016.S1 STAT-016.S2 STAT-016.S3 STAT-018.S3 STAT-018.S4 STAT-019.S2 the numbers of a champion, and what is said when they are missing', async () => {
+  const { page, stop } = await withGames([
+    ...many(6, { championId: AHRI, win: true, gold: 900 }),
+    ...many(2, { championId: AHRI, win: false, minutes: 14 }),
+    ...many(8, { championId: JINX, win: false, minutes: 14, queue: 440 }),
+  ])
+  const open = (name: string) => region(page, 'Most played').getByRole('button', { name }).click()
+  await open('Ahri')
+  const numbers = region(page, 'Key numbers')
+  await expect(numbers).toContainText(/Win rate 75\.0%.*my average 37\.5% \+37\.5/)
+  await expect(numbers).toContainText('from 6 of 8 games')
+  const lane = region(page, 'After the lane')
+  await expect(lane).toContainText('from 6 of 8 games')
+  await expect(lane.locator('tbody tr').first()).toContainText(/Ahead over \+300.*6.*6–0.*100%.*79–100%/)
+  const length = region(page, 'Game length').locator('tbody tr')
+  await expect(length.nth(0)).toContainText(/Under 25.*2.*0–2.*0%/)
+  await expect(length.nth(1)).toContainText(/25 to 30.*0.*0–0.*–.*–/)
+  await expect(length.nth(1).locator('.track > *')).toHaveCount(0)
+  await expect(length.nth(2).locator('.track > *')).toHaveCount(2)
+  await region(page, 'Game length').getByRole('button', { name: 'Likely range' }).focus()
+  await expect(page.getByRole('tooltip')).toContainText('80% certainty')
+
+  await page.getByLabel('Queue').selectOption('Flex')
+  await expect(page.getByRole('heading', { name: 'No game with Ahri here' })).toBeVisible()
+  await expect(heading(page)).toHaveText('Ahri')
+  await page.getByRole('button', { name: 'Show all games' }).click()
+  await expect(numbers).toContainText('75.0%')
+
+  await page.getByRole('button', { name: 'Overview' }).click()
+  await open('Jinx')
+  await expect(numbers.locator('.numbers > div').filter({ hasText: 'GD@15' })).toContainText('not known for these games')
+  await expect(lane).toContainText('The gold at 15 minutes is not known for these games.')
+  await expect(lane.getByRole('table')).toHaveCount(0)
+  // With all games shown there is nothing more to offer.
+  await page.getByLabel('Role').selectOption('Mid')
+  await expect(page.getByRole('button', { name: 'Show all games' })).toBeVisible()
+  await stop()
+})
+
+test('@spec STAT-017.S1 STAT-017.S2 STAT-017.S3 STAT-017.S4 STAT-017.S7 STAT-017.S8 the hardest and the best matchups', async () => {
+  const against = (championId: number, wins: number, losses: number) => [
+    ...many(wins, { championId: AHRI, role: 'MIDDLE', win: true, against: { MIDDLE: championId, JUNGLE: 64 } }),
+    ...many(losses, { championId: AHRI, role: 'MIDDLE', win: false, against: { MIDDLE: championId, JUNGLE: 64 } }),
+  ]
+  const { page, stop } = await withGames([
+    ...[against(157, 2, 5), against(238, 0, 1), against(517, 0, 3), against(112, 4, 0), against(99, 1, 0), against(134, 5, 1)].flat(),
+    ...[against(266, 1, 1), against(122, 2, 1), against(59, 1, 2), against(20, 3, 2)].flat(),
+    ...many(2, { championId: JINX, role: 'MIDDLE', win: true, against: { MIDDLE: 517, JUNGLE: 64 } }),
+  ])
+  await region(page, 'Most played').getByRole('button', { name: 'Ahri' }).click()
+  await expect(region(page, 'Matchups')).toBeVisible()
+  expect(await opponents(page, 'Hardest')).toEqual(['Sylas', 'Zed', 'Yasuo', 'Jarvan IV', 'Aatrox', 'Nunu & Willump', 'Darius'])
+  expect(await opponents(page, 'Best')).toEqual(['Viktor', 'Lux', 'Syndra', 'Darius', 'Nunu & Willump', 'Aatrox', 'Jarvan IV'])
+  await expect(region(page, 'Hardest').locator('tbody tr').nth(2)).toContainText(/Yasuo.*7.*2–5.*28\.6%/)
+  await page.getByRole('button', { name: 'Show all 10' }).click()
+  // Both 100%, and the one met more often comes first.
+  expect((await opponents(page, 'Hardest')).slice(-2)).toEqual(['Viktor', 'Lux'])
+  expect(await opponents(page, 'Best')).toHaveLength(10)
+  await page.getByRole('button', { name: 'Show fewer' }).click()
+  expect(await opponents(page, 'Best')).toHaveLength(7)
+
+  const kind = page.getByLabel('Kind of opponent')
+  await kind.selectOption('Duo')
+  await expect(region(page, 'Hardest').locator('tbody tr').first()).toContainText(/Sylas.*Lee Sin.*3.*0–3/)
+  await kind.selectOption('Any enemy')
+  await expect(region(page, 'Hardest').getByRole('columnheader', { name: 'Role' })).toBeVisible()
+  await kind.selectOption('Enemy jungler')
+  await expect(region(page, 'Hardest').locator('tbody tr')).toHaveCount(1)
+  await expect(region(page, 'Hardest').locator('tbody tr')).toContainText(/Lee Sin.*35.*19–16/)
+  await expect(page.getByRole('button', { name: /^Show all/ })).toHaveCount(0)
+
+  // On the statistics all my champions count, and the choice stays.
+  await page.getByRole('button', { name: 'Statistics' }).click()
+  await expect(heading(page)).toHaveText('Statistics')
+  await expect(kind.locator('option:checked')).toHaveText('Enemy jungler')
+  await expect(region(page, 'Hardest').locator('tbody tr')).toContainText(/Lee Sin.*37.*21–16/)
+  await page.getByRole('button', { name: 'Overview' }).click()
+  await page.getByRole('navigation').getByRole('button', { name: 'Ahri' }).click()
+  await expect(kind.locator('option:checked')).toHaveText('Enemy jungler')
+  await stop()
+})
+
+test('@spec STAT-020.S1 STAT-020.S2 STAT-021.S1 STAT-021.S2 STAT-021.S3 solo and flex side by side, and the picture of the most played champion', async () => {
+  const { riot, folder, page, stop } = await withGames([
+    ...many(6, { championId: AHRI, role: 'MIDDLE' }),
+    ...many(4, { championId: JINX, role: 'BOTTOM', queue: 440, win: false }),
+  ])
+  const rows = region(page, 'Solo, flex and roles').locator('tbody tr')
+  await expect(rows).toHaveText([/^Solo6100\.0%/, /^Flex40\.0%/, /^Mid6/, /^Bot4/])
+  await expect(artwork(page)).toHaveAttribute('src', `/artwork/${AHRI}`)
+  await arrived(page)
+  await page.getByLabel('Queue').selectOption('Flex')
+  await expect(rows).toHaveText([/^Flex4/, /^Bot4/])
+  await expect(artwork(page)).toHaveAttribute('src', `/artwork/${JINX}`)
+  await arrived(page)
+  await page.getByLabel('Queue').selectOption('All queues')
+  await arrived(page)
+  const large = () => riot.dragonRequests.filter((path) => path.includes('/splash/'))
+  expect(large()).toHaveLength(2)
+
+  // Without internet the stored picture is there, and one that is not stored leaves the numbers readable.
+  await page.locator('.portrait').first().waitFor()
+  const file = (id: number) => join(folder, 'pictures', `${id}-artwork.jpg`)
+  riot.offline = true
+  rmSync(file(JINX))
+  await stop({ keepRiot: true })
+  const again = await launch(folder, riot.url)
+  await arrived(again.page)
+  await again.page.getByLabel('Queue').selectOption('Flex')
+  await expect(rowsOf(again.page)).toHaveCount(2)
+  await expect(artwork(again.page)).toHaveCount(0)
+  await expect(region(again.page, 'Key numbers')).toContainText('Win rate 0.0%')
+  expect(large()).toHaveLength(2)
+  await again.stop()
+  riot.close()
+})
+const rowsOf = (page: Page) => region(page, 'Solo, flex and roles').locator('tbody tr')

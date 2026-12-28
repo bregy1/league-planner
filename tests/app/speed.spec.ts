@@ -12,7 +12,7 @@ function measure(page: Page, control: string, values: string[]) {
         await new Promise((done) => setTimeout(done, 200))
         const select = document.querySelector<HTMLSelectElement>(`select[aria-label="${control}"]`)!
         // The chosen value itself changes at once, so only what is calculated counts.
-        const shown = () => main.querySelector('polyline, .note')!.outerHTML + main.querySelector('.breakdown')!.textContent!
+        const shown = () => main.querySelector('.sides')!.textContent! + main.querySelector('.breakdown')!.textContent!
         const before = shown()
         const start = performance.now()
         select.value = value
@@ -30,7 +30,7 @@ function measure(page: Page, control: string, values: string[]) {
   )
 }
 
-test('@spec NFR-PERF-001.S1 NFR-PERF-001.S2 with 5,000 matches the numbers follow a click within 200 ms', async () => {
+test('@spec NFR-PERF-001.S1 NFR-PERF-001.S2 NFR-PERF-001.S3 with 5,000 matches the numbers follow a click within 200 ms', async () => {
   test.setTimeout(120_000)
   const riot = await startFakeRiot()
   const folder = newFolder()
@@ -78,12 +78,32 @@ test('@spec NFR-PERF-001.S1 NFR-PERF-001.S2 with 5,000 matches the numbers follo
     ['Queue', ['flex', 'solo', '']],
     ['Role', ['MIDDLE', 'TOP', '']],
     ['Group by', ['opponent', 'role', 'account', 'champion']],
-    ['Key number', ['gold', 'kda', 'vision', 'winRate']],
+    ['Kind of opponent', ['jungler', 'any', 'duo', 'lane']],
   ] as const) {
     const times = await measure(page, control, [...values])
     console.log(`${control}, ms: ${times.map(Math.round).join(' ')}`)
     expect(Math.max(...times), control).toBeLessThan(200)
   }
+
+  /** From the click on the most played champion until its page is drawn, each kind of opponent in turn. */
+  const opened: number[] = []
+  for (const kind of ['lane', 'any', 'duo']) {
+    await page.getByLabel('Kind of opponent').selectOption(kind)
+    await page.getByRole('button', { name: 'Overview' }).click()
+    await expect(page.getByRole('region', { name: 'Most played' })).toBeVisible()
+    await page.waitForTimeout(200)
+    opened.push(
+      await page.evaluate(async () => {
+        const start = performance.now()
+        document.querySelector<HTMLButtonElement>('.most button.champion')!.click()
+        while (!document.querySelector('.situations')) await new Promise(requestAnimationFrame)
+        await new Promise((done) => requestAnimationFrame(() => setTimeout(done)))
+        return performance.now() - start
+      }),
+    )
+  }
+  console.log(`champion, ms: ${opened.map(Math.round).join(' ')}`)
+  expect(Math.max(...opened)).toBeLessThan(200)
   await stop()
   riot.close()
 })
