@@ -2,6 +2,24 @@
 
 Newest entry first. One entry per closed change request, plus spec format upgrades.
 
+## 2026-12-28 — v4.0 — CR-0009 Counters
+
+- **Intent:** The player sees what to play into a pick, which opponents are hard, and what to ban.
+- **Type:** baseline, with one change
+- **Modified:** POOL-002
+- **Now implemented:** CNTR-001 to CNTR-012, POOL-002
+- **Assumptions:** A-59 to A-69 new
+- **Archive:** `changes/archive/2026-12-28-CR-0009-counters/`
+- The boss tried it; the notes went into CR-0010.
+
+## 2026-12-28 — v3.2 — CR-0008 Statistics for one own champion
+
+- **Intent:** The player sees all statistics, above all those per opponent, for one of their champions.
+- **Type:** change
+- **Added:** STAT-023
+- **Assumptions:** A-58 new
+- **Archive:** `changes/archive/2026-12-28-CR-0008-statistics-by-champion/`
+
 ## 2026-12-28 — v3.1 — CR-0007 Champion pool
 
 - **Intent:** The player sees which champions they can really play and plans what to learn.

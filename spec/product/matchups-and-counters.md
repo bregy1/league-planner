@@ -9,7 +9,7 @@ All values are win rate points: 25 points equal 1.0 in log-odds (ADR-0005). **Ge
 ## Requirements
 
 ### CNTR-001 Load the public numbers
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0009
 - **Requirement:** THE SYSTEM SHALL load for each champion of the pool, in its main role, the games and wins against every lane opponent from OP.GG and Lolalytics, one request at a time and in the background.
 - **Rationale:** ADR-0003: two sources, only the player's pool, politely.
 - **Scenarios:**
@@ -20,7 +20,7 @@ All values are win rate points: 25 points equal 1.0 in log-odds (ADR-0005). **Ge
 - **Depends on:** POOL-004, NFR-PRIV-001
 
 ### CNTR-002 Load seldom
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0009
 - **Requirement:** THE SYSTEM SHALL load the numbers of a champion again only when they are older than 3 days or from an earlier patch, and never twice within 24 hours from the same source.
 - **Rationale:** ADR-0003, rules for scraping. The numbers grow during a patch, so once is not enough.
 - **Scenarios:**
@@ -29,7 +29,7 @@ All values are win rate points: 25 points equal 1.0 in log-odds (ADR-0005). **Ge
   - **S3** Given a source that refuses with "blocked" or "too many requests", then it is left alone for 24 hours.
 
 ### CNTR-003 Merged matchup
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0009
 - **Requirement:** THE SYSTEM SHALL calculate per source how far the win rate is from the one expected from the general strength of both champions, average the sources by games (Lolalytics gives this value itself), and multiply by `n / (n + 1000)`, where `n` is the number of games of the larger source.
 - **Rationale:** ADR-0005. Both sources count mostly the same matches (checked on 2026-12-28), so their games are not added up.
 - **Scenarios:**
@@ -39,7 +39,7 @@ All values are win rate points: 25 points equal 1.0 in log-odds (ADR-0005). **Ge
   - **S4** Given an opponent without a known general strength at OP.GG, then only the value of Lolalytics counts.
 
 ### CNTR-004 Win rate to expect in a matchup
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0009
 - **Requirement:** THE SYSTEM SHALL calculate the win rate to expect as the sum of the estimate for the own champion (POOL-002), the general strength of the opponent, the merged matchup, and the player's own games in it, which count as `(own win rate − sum of the others) × n / (n + 100)`.
 - **Rationale:** ADR-0005. Own results count, but a handful of games does not turn the picture round.
 - **Scenarios:**
@@ -50,7 +50,7 @@ All values are win rate points: 25 points equal 1.0 in log-odds (ADR-0005). **Ge
 - **Depends on:** CNTR-003, POOL-002
 
 ### CNTR-005 What do I play into this pick?
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0009
 - **Requirement:** WHEN the player chooses an enemy champion on SCR-counter, THE SYSTEM SHALL list the champions of the pool with the chosen main role, the highest win rate to expect first, with the matchup, the own record in it, how well the player plays the champion, the own mark and the note.
 - **Rationale:** J-04, "a pick within ten seconds that fits the player".
 - **Scenarios:**
@@ -61,7 +61,7 @@ All values are win rate points: 25 points equal 1.0 in log-odds (ADR-0005). **Ge
 - **Depends on:** CNTR-004
 
 ### CNTR-006 Choose the enemy quickly
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0009
 - **Requirement:** THE SYSTEM SHALL offer a search over all champions and the nine lane opponents met most in the chosen role as pictures.
 - **Rationale:** Champion select leaves little time.
 - **Scenarios:**
@@ -69,7 +69,7 @@ All values are win rate points: 25 points equal 1.0 in log-odds (ADR-0005). **Ge
   - **S2** Given only the keyboard, then every step works, and a screen reader says the names of the pictures.
 
 ### CNTR-007 All opponents of one champion
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0009
 - **Requirement:** THE SYSTEM SHALL list on SCR-matchups all lane opponents of the chosen own champion, the hardest first, in the groups hard, even and easy, with the win rate to expect, matchup, own record, gold difference at 15 minutes, own mark and note.
 - **Rationale:** Boss: counters merged from several sources, with own ones.
 - **Scenarios:**
@@ -80,7 +80,7 @@ All values are win rate points: 25 points equal 1.0 in log-odds (ADR-0005). **Ge
 - **Depends on:** CNTR-004
 
 ### CNTR-008 Every part is visible
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0009
 - **Requirement:** WHEN a row on SCR-counter or SCR-matchups is chosen, THE SYSTEM SHALL show the parts of its win rate to expect, and the value and number of games of each source. In these two lists a click on a champion chooses its row and does not open its page.
 - **Rationale:** `direction.md`, rule 5: no total nobody can explain.
 - **Scenarios:**
@@ -89,7 +89,7 @@ All values are win rate points: 25 points equal 1.0 in log-odds (ADR-0005). **Ge
   - **S3** Given the list, then both sources are named with a link and the time they were loaded.
 
 ### CNTR-009 Own mark
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0009
 - **Requirement:** WHEN the player marks a matchup as hard or easy, THE SYSTEM SHALL keep the mark and show it in the colour of own entries on SCR-counter and SCR-matchups; it never changes a number.
 - **Rationale:** As with the own rating (POOL-005): both opinions stay visible side by side.
 - **Scenarios:**
@@ -97,7 +97,7 @@ All values are win rate points: 25 points equal 1.0 in log-odds (ADR-0005). **Ge
   - **S2** Given a mark, when it is chosen again, then there is none.
 
 ### CNTR-010 Own note
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0009
 - **Requirement:** THE SYSTEM SHALL keep one note of up to 500 characters per matchup and store it without a button.
 - **Rationale:** J-04 step 3: the note stands where the decision is made.
 - **Scenarios:**
@@ -107,7 +107,7 @@ All values are win rate points: 25 points equal 1.0 in log-odds (ADR-0005). **Ge
   - **S4** Given a long note, then the list shows its beginning and the chosen row all of it.
 
 ### CNTR-011 What should I ban?
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0009
 - **Requirement:** THE SYSTEM SHALL list on SCR-bans the lane opponents of the chosen role by their cost: how many points they take from the player's champions, averaged by the games of the last 90 days with each, times how often they are met in this role.
 - **Rationale:** ADR-0005, formula 5. A hard champion nobody plays is not worth a ban.
 - **Scenarios:**
@@ -120,7 +120,7 @@ All values are win rate points: 25 points equal 1.0 in log-odds (ADR-0005). **Ge
 - **Depends on:** CNTR-004
 
 ### CNTR-012 A source is missing
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0009
 - **Requirement:** IF a source does not answer or its answer cannot be read, THEN THE SYSTEM SHALL calculate with the other source and the stored numbers, and name on the page what is missing.
 - **Rationale:** `architecture.md`, risks: Lolalytics may change its page at any time.
 - **Scenarios:**
