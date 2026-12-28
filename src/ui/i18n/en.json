@@ -172,7 +172,7 @@
   "champion.empty": "The ticked accounts have no game with {{name}} that matches the filters above.",
   "matchups": "Matchups",
   "matchups.kind": "Kind of opponent",
-  "matchups.hint": "by win rate",
+  "matchups.hint": "{{n}} or more games first",
   "matchups.lane": "Lane opponent",
   "matchups.jungler": "Enemy jungler",
   "matchups.any": "Any enemy",

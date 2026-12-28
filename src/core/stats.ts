@@ -238,13 +238,25 @@ export function matchups(games: Game[], enemiesOf: ReadonlyMap<string, Enemy[]>,
   })
 }
 
-/** spec: STAT-017.S1, STAT-017.S2 — equal win rates: more games first, then by name. */
+/** spec: A-43 — from so many games on, an opponent counts fully. */
+export const OFTEN = 5
+
+/** From -3, a hard opponent met often, to 3, a good one met often. One game says little, so it is close to 0. */
+function weight({ games, wins, losses }: Matchup): number {
+  return Math.sign(wins - losses) * (games >= OFTEN ? 3 : games > 1 ? 2 : 1)
+}
+
+/** spec: STAT-017.S1, STAT-017.S2, STAT-017.S10 — equal weight: by win rate, then more games first, then by name. */
 export function sortMatchups(list: Matchup[], first: 'hardest' | 'best'): Matchup[] {
   const direction = first === 'hardest' ? 1 : -1
   const name = ({ champions }: Matchup) => champions.map((champion) => champion.name).join()
   return list.toSorted(
-    // Without dividing, so that 1 of 3 and 2 of 6 are exactly the same.
-    (a, b) => direction * (a.wins * b.games - b.wins * a.games) || b.games - a.games || name(a).localeCompare(name(b)),
+    (a, b) =>
+      direction * (weight(a) - weight(b)) ||
+      // Without dividing, so that 2 of 6 and 4 of 12 are exactly the same.
+      direction * (a.wins * b.games - b.wins * a.games) ||
+      b.games - a.games ||
+      name(a).localeCompare(name(b)),
   )
 }
 

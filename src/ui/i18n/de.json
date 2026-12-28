@@ -172,7 +172,7 @@
   "champion.empty": "Die angehakten Accounts haben kein Spiel mit {{name}}, das zu den Filtern oben passt.",
   "matchups": "Matchups",
   "matchups.kind": "Art des Gegners",
-  "matchups.hint": "nach Siegquote",
+  "matchups.hint": "ab {{n}} Spielen zuerst",
   "matchups.lane": "Gegner auf der Lane",
   "matchups.jungler": "Gegnerischer Jungler",
   "matchups.any": "Jeder Gegner",

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { sortMatchups } from '../core/stats'
+import { OFTEN, sortMatchups } from '../core/stats'
 import { OPPONENTS, type Matchup, type OpponentKind } from '../core/types'
 import { Edge } from './Breakdown'
 import { Champion } from './Champion'
@@ -37,7 +37,7 @@ export function Matchups({ matchups, shown, chosen, onChoose, attempt, locale }:
           options={OPPONENTS.map((kind) => [kind, t(`matchups.${kind}`)])}
           onChange={onChoose}
         />
-        <span className="hint">{t('matchups.hint')}</span>
+        <span className="hint">{t('matchups.hint', { n: OFTEN })}</span>
         {matchups.length > FIRST && (
           <button className="quiet" type="button" onClick={() => setAll(!all)}>
             {all ? t('matchups.fewer') : t('matchups.all', { n: wholeNumber(locale, matchups.length) })}
@@ -84,26 +84,33 @@ function Side({ matchups, first, amount, shown, attempt, locale }: SideProps) {
           </tr>
         </thead>
         <tbody>
-          {rows.map(({ key, champions, roles, games, wins, losses, winRate, gold }) => (
-            <tr key={key}>
-              <th scope="row">
-                <span className="pairOf">
-                  {champions.map((champion) => (
-                    <Champion key={champion.id} champion={champion} attempt={attempt} />
-                  ))}
-                </span>
-              </th>
-              {shown === 'any' && <td>{roles.length > 0 ? roles.map((role) => t(`role.${role}`)).join(', ') : t('source.none')}</td>}
-              <td className="number">{wholeNumber(locale, games)}</td>
-              <td className="number">{`${wholeNumber(locale, wins)}–${wholeNumber(locale, losses)}`}</td>
-              <td className="number">
-                {show(t, locale, 'winRate', winRate)} {shown !== 'duo' && <Edge winRate={winRate} />}
-              </td>
-              <td className="number">
-                <Gold value={gold} t={t} locale={locale} />
-              </td>
-            </tr>
-          ))}
+          {rows.map(({ key, champions, roles, games, wins, losses, winRate, gold }) => {
+            const played = roles.map((role) => t(`role.${role}`)).join(', ') || t('source.none')
+            return (
+              <tr key={key} className={games < OFTEN ? 'few' : undefined}>
+                <th scope="row">
+                  <span className="pairOf">
+                    {champions.map((champion) => (
+                      <Champion key={champion.id} champion={champion} attempt={attempt} />
+                    ))}
+                  </span>
+                </th>
+                {shown === 'any' && (
+                  <td className="roles" title={played}>
+                    {played}
+                  </td>
+                )}
+                <td className="number played">{wholeNumber(locale, games)}</td>
+                <td className="number">{`${wholeNumber(locale, wins)}–${wholeNumber(locale, losses)}`}</td>
+                <td className="number">
+                  {show(t, locale, 'winRate', winRate)} {shown !== 'duo' && <Edge winRate={winRate} />}
+                </td>
+                <td className="number">
+                  <Gold value={gold} t={t} locale={locale} />
+                </td>
+              </tr>
+            )
+          })}
         </tbody>
       </table>
     </section>

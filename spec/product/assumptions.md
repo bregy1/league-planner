@@ -46,3 +46,4 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-40 | The picture on the overview is that of the most played champion of the games shown | It changes with the filters and needs no setting | Small |
 | A-41 | After "Show all" the same button shows the first 7 matchups again | Otherwise a long list stays long | Small |
 | A-42 | A champion opened from the overview opens with all roles, even if a role was chosen on the statistics before | The overview counts all roles; otherwise a champion with 10 games there could open an empty page | Small |
+| A-43 | Matchups count in three steps: met 5 times or more, 2 to 4 times, once. An opponent with as many wins as losses stands between the hard and the good ones | The boss asked for 5 or more on top and single games further down; so one lost game never stands above a real problem | Small |

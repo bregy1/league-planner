@@ -154,26 +154,31 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 every page works by key
   riot.close()
 })
 
-test('the pages fit into half a screen', async () => {
+type Size = [name: string, width: number, height: number]
+/** Next to the usual ones, those right before the layout changes, where the room is smallest. */
+const WIDE: Size[] = [['wide', 1280, 800], ['1241', 1241, 800], ['1181', 1181, 800]]
+const NARROW: Size[] = [['1101', 1101, 800], ['half', 960, 1040], ['smallest', 0, 0]]
+
+for (const sizes of [WIDE, NARROW]) test(`the pages fit into the window: ${sizes.map(([name]) => name).join(', ')}`, async () => {
   const riot = await startFakeRiot()
   const player = riot.player('A name of 16 let', 'EUW', 'euw1', { tier: 'GRANDMASTER', rank: 'I', leaguePoints: 1045 })
   const roles = ['UTILITY', 'JUNGLE', 'TOP']
-  for (let i = 45; i > 0; i--) riot.play([player], { startedAt: Date.now() - i * 24 * 3_600_000, win: i % 3 > 0, kills: 22, deaths: 11, assists: 33, role: roles[i % 3] })
+  // Long names, and every enemy in every role.
+  const enemies = [20, 59, 20, 59, 64]
+  const against = (i: number) => Object.fromEntries(['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'].map((role, n) => [role, enemies[(i + n) % 5]!]))
+  for (let i = 45; i > 0; i--) riot.play([player], { startedAt: Date.now() - i * 24 * 3_600_000, win: i % 3 > 0, kills: 22, deaths: 11, assists: 33, role: roles[i % 3], against: against(i) })
   const { app, page, stop } = await launch(newFolder(), riot.url)
   const shots = process.env.LTP_SHOTS
-  for (const [name, width, height] of [
-    ['wide', 1280, 800],
-    ['half', 960, 1040],
-    ['smallest', 0, 0],
-  ] as const) {
+  for (const [name, width, height] of sizes) {
     await app.evaluate(({ BrowserWindow }, [width, height]) => {
       const window = BrowserWindow.getAllWindows()[0]!
-      if (width) window.setContentSize(width, height!)
+      if (width) window.setContentSize(width, height)
       else window.setSize(...(window.getMinimumSize() as [number, number]))
-    }, [width, height])
-    for (const step of ['setup', 'overview', 'champion', 'duo', 'statistics', 'settings']) {
-      if (step === 'setup' && name !== 'wide') continue
-      if (step === 'overview' && name === 'wide') {
+    }, [width, height] as const)
+    for (const step of ['setup', 'overview', 'champion', 'duo', 'any', 'statistics', 'settings']) {
+      const first = name === sizes[0]![0]
+      if (step === 'setup' && !first) continue
+      if (step === 'overview' && first) {
         await firstKey(page)
         await addAccount(page, 'A name of 16 let#EUW')
         await updated(page)
@@ -181,6 +186,7 @@ test('the pages fit into half a screen', async () => {
       if (step === 'overview') await page.getByRole('button', { name: 'Overview' }).click()
       if (step === 'champion') await page.getByRole('region', { name: 'Most played' }).locator('button.champion').first().click()
       if (step === 'duo') await page.getByLabel('Kind of opponent').selectOption('Duo')
+      if (step === 'any') await page.getByLabel('Kind of opponent').selectOption('Any enemy')
       if (step === 'statistics') await page.getByRole('button', { name: 'Statistics' }).click()
       if (step === 'settings') await page.getByRole('button', { name: 'Settings' }).click()
       await page.waitForTimeout(150)

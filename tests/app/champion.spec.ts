@@ -98,7 +98,7 @@ test('@spec STAT-016.S1 STAT-016.S2 STAT-016.S3 STAT-018.S3 STAT-018.S4 STAT-019
   await stop()
 })
 
-test('@spec STAT-017.S1 STAT-017.S2 STAT-017.S3 STAT-017.S4 STAT-017.S7 STAT-017.S8 the hardest and the best matchups', async () => {
+test('@spec STAT-017.S1 STAT-017.S2 STAT-017.S3 STAT-017.S4 STAT-017.S7 STAT-017.S8 STAT-017.S9 the hardest and the best matchups', async () => {
   const against = (championId: number, wins: number, losses: number) => [
     ...many(wins, { championId: AHRI, role: 'MIDDLE', win: true, against: { MIDDLE: championId, JUNGLE: 64 } }),
     ...many(losses, { championId: AHRI, role: 'MIDDLE', win: false, against: { MIDDLE: championId, JUNGLE: 64 } }),
@@ -110,19 +110,29 @@ test('@spec STAT-017.S1 STAT-017.S2 STAT-017.S3 STAT-017.S4 STAT-017.S7 STAT-017
   ])
   await region(page, 'Most played').getByRole('button', { name: 'Ahri' }).click()
   await expect(region(page, 'Matchups')).toBeVisible()
-  expect(await opponents(page, 'Hardest')).toEqual(['Sylas', 'Zed', 'Yasuo', 'Jarvan IV', 'Aatrox', 'Nunu & Willump', 'Darius'])
-  expect(await opponents(page, 'Best')).toEqual(['Viktor', 'Lux', 'Syndra', 'Darius', 'Nunu & Willump', 'Aatrox', 'Jarvan IV'])
-  await expect(region(page, 'Hardest').locator('tbody tr').nth(2)).toContainText(/Yasuo.*7.*2–5.*28\.6%/)
+  expect(await opponents(page, 'Hardest')).toEqual(['Yasuo', 'Sylas', 'Jarvan IV', 'Zed', 'Aatrox', 'Lux', 'Darius'])
+  expect(await opponents(page, 'Best')).toEqual(['Syndra', 'Nunu & Willump', 'Viktor', 'Darius', 'Lux', 'Aatrox', 'Zed'])
+  const rows = region(page, 'Hardest').locator('tbody tr')
+  await expect(rows.first()).toContainText(/Yasuo.*7.*2–5.*28\.6%/)
+  // Met fewer than 5 times is paler.
+  const style = (row: number, cell: number) =>
+    rows.nth(row).locator('td').nth(cell).evaluate((cell) => (({ color, fontWeight }) => `${color} ${fontWeight}`)(getComputedStyle(cell)))
+  const [games, record] = [0, 1]
+  expect(await style(1, record)).not.toBe(await style(0, record))
+  expect(await style(3, record)).toBe(await style(1, record))
+  // The number of games stands out in both.
+  expect(await style(1, games)).toBe(await style(0, games))
+  expect(await style(0, games)).not.toBe(await style(0, record))
   await page.getByRole('button', { name: 'Show all 10' }).click()
-  // Both 100%, and the one met more often comes first.
-  expect((await opponents(page, 'Hardest')).slice(-2)).toEqual(['Viktor', 'Lux'])
+  expect((await opponents(page, 'Hardest')).slice(-3)).toEqual(['Viktor', 'Nunu & Willump', 'Syndra'])
   expect(await opponents(page, 'Best')).toHaveLength(10)
   await page.getByRole('button', { name: 'Show fewer' }).click()
   expect(await opponents(page, 'Best')).toHaveLength(7)
 
   const kind = page.getByLabel('Kind of opponent')
   await kind.selectOption('Duo')
-  await expect(region(page, 'Hardest').locator('tbody tr').first()).toContainText(/Sylas.*Lee Sin.*3.*0–3/)
+  await expect(rows.first()).toContainText(/Yasuo.*Lee Sin.*7.*2–5/)
+  await expect(rows.nth(1)).toContainText(/Sylas.*Lee Sin.*3.*0–3/)
   // The gold is that of the own lane, not against the two in this row.
   const gold = region(page, 'Hardest').getByRole('button', { name: 'Lane GD@15' })
   await gold.focus()

@@ -64,7 +64,7 @@ it('@spec STAT-016.S2 STAT-016.S3 says when a value or every game is missing', a
   expect(await reason(AHRI)).toBe('noneTicked')
 })
 
-it('@spec STAT-017.S1 STAT-017.S2 STAT-017.S3 STAT-017.S7 sorts all opponents by win rate, at equal ones the most games first', async () => {
+it('@spec STAT-017.S1 STAT-017.S2 STAT-017.S3 STAT-017.S7 STAT-017.S10 puts opponents first that were met often, and single games last', async () => {
   play([
     ...record(2, 5, mid(YASUO)),
     ...record(0, 1, mid(ZED)),
@@ -72,6 +72,8 @@ it('@spec STAT-017.S1 STAT-017.S2 STAT-017.S3 STAT-017.S7 sorts all opponents by
     ...record(4, 0, mid(VIKTOR)),
     ...record(1, 0, mid(LUX)),
     ...record(5, 1, mid(SYNDRA)),
+    ...record(1, 5, mid(AHRI)),
+    ...record(3, 3, mid(JINX)),
     // Another champion of mine.
     ...record(3, 0, { ...mid(YASUO), championId: JINX }),
   ])
@@ -79,20 +81,27 @@ it('@spec STAT-017.S1 STAT-017.S2 STAT-017.S3 STAT-017.S7 sorts all opponents by
   const names = (list: Parameters<typeof sortMatchups>[0], first: 'hardest' | 'best') =>
     sortMatchups(list, first).map(({ champions, wins, losses }) => `${champions[0]!.name} ${wins}–${losses}`)
   const { matchups: list } = await world.champion(AHRI)
-  expect(names(list, 'hardest')).toEqual(['Sylas 0–3', 'Zed 0–1', 'Yasuo 2–5', 'Syndra 5–1', 'Viktor 4–0', 'Lux 1–0'])
-  expect(names(list, 'best')).toEqual(['Viktor 4–0', 'Lux 1–0', 'Syndra 5–1', 'Yasuo 2–5', 'Sylas 0–3', 'Zed 0–1'])
+  expect(names(list, 'hardest')).toEqual(['Ahri 1–5', 'Yasuo 2–5', 'Sylas 0–3', 'Zed 0–1', 'Jinx 3–3', 'Lux 1–0', 'Viktor 4–0', 'Syndra 5–1'])
+  expect(names(list, 'best')).toEqual(['Syndra 5–1', 'Viktor 4–0', 'Lux 1–0', 'Jinx 3–3', 'Zed 0–1', 'Sylas 0–3', 'Yasuo 2–5', 'Ahri 1–5'])
   const all = (await world.statistics()).matchups
   expect(all.find(({ key }) => key === String(YASUO))).toMatchObject({ games: 10, wins: 5, losses: 5, winRate: 50 })
   await expect(world.statistics('champion', { role: 'TOP' })).rejects.toThrow('filtered')
 })
 
-it('@spec STAT-017.S1 1 of 3 and 2 of 6 are the same win rate, and names decide last', () => {
+it('@spec STAT-017.S1 2 of 6 and 4 of 12 are the same win rate, and names decide last', () => {
   const against = (id: number, name: string, wins: number, games: number) =>
     Array.from({ length: games }, (_, i) => game({ id: `${name}${i}`, opponent: { id, name }, win: i < wins }))
-  const list = matchups([...against(1, 'Zoe', 1, 3), ...against(2, 'Akali', 1, 3), ...against(3, 'Fizz', 2, 6)], new Map(), 'lane')
+  const list = matchups([...against(1, 'Zoe', 2, 6), ...against(2, 'Akali', 2, 6), ...against(3, 'Fizz', 4, 12)], new Map(), 'lane')
   const order = (first: 'hardest' | 'best') => sortMatchups(list, first).map(({ champions }) => champions[0]!.name)
   expect(order('hardest')).toEqual(['Fizz', 'Akali', 'Zoe'])
   expect(order('best')).toEqual(['Fizz', 'Akali', 'Zoe'])
+})
+
+it('@spec STAT-017.S1 the steps begin at 5 and at 2 games', () => {
+  const met = (name: string, wins: number, losses: number) =>
+    Array.from({ length: wins + losses }, (_, i) => game({ id: `${name}${i}`, opponent: { id: name.charCodeAt(0), name }, win: i < wins }))
+  const list = matchups([...met('A once', 0, 1), ...met('B twice', 0, 2), ...met('C four', 0, 4), ...met('D five', 2, 3)], new Map(), 'lane')
+  expect(sortMatchups(list, 'hardest').map(({ champions }) => champions[0]!.name)).toEqual(['D five', 'C four', 'B twice', 'A once'])
 })
 
 it('@spec STAT-017.S4 any enemy counts, with the role they played', async () => {

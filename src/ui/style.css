@@ -715,6 +715,16 @@ button.champion:hover > :last-child {
 .lost > :first-child {
   box-shadow: inset 3px 0 var(--bad);
 }
+/* Too few games to say much. */
+.few > * {
+  color: var(--ink-dim);
+}
+/* How often they met says how much the rest of the row is worth. */
+.games td.played {
+  font-size: 13px;
+  font-weight: 500;
+  color: #fff;
+}
 /* The hardest and the best opponents side by side. */
 .sides {
   display: grid;
@@ -734,6 +744,21 @@ h3 {
 }
 .best > h3 {
   box-shadow: inset 3px 0 var(--good);
+}
+/* Names and roles give way when it gets narrow, the numbers do not. */
+.sides tbody th {
+  width: 45%;
+  max-width: 0;
+}
+/* Two champions need more than one with its roles. */
+.sides tr:has(.roles) > th {
+  width: 34%;
+}
+.sides .roles {
+  width: 26%;
+  max-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .pairOf {
   display: flex;
@@ -892,6 +917,9 @@ tbody tr:last-child > * {
   .shell {
     grid-template-columns: 180px 1fr;
   }
+}
+/* The table of games needs less room. */
+@media (max-width: 1240px) {
   .games td,
   .games th {
     padding: 0 4px;

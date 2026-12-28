@@ -38,6 +38,13 @@
 - [x] **CR-0004.T06** `/spec-verify CR-0004`
   - **Depends on:** CR-0004.T04, CR-0004.T05
 
+## Wave 5 — after the boss tried it
+
+- [x] **CR-0004.T07 [STAT-017]** Order matchups by how much they say
+  - **Covers:** STAT-017.S1, S2, S9, S10
+  - **Touches:** `src/core/stats.ts`, `src/ui/Matchups.tsx`, `src/ui/style.css`, `src/ui/i18n/`, `tests/`
+  - **Depends on:** —
+
 ## Fix tasks (from /spec-verify)
 
 ## Verify log

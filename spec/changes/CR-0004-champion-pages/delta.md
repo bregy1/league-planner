@@ -24,17 +24,19 @@
 
 ### STAT-017 Hardest and best matchups
 - **Status:** approved · **Priority:** MVP · **Since:** CR-0004
-- **Requirement:** THE SYSTEM SHALL list the opponents the player met with games, wins, losses, win rate and gold difference at 15 minutes, once with the lowest and once with the highest win rate first, for the kind of opponent the player chooses: lane opponent, enemy jungler, any enemy or duo.
-- **Rationale:** Boss, 2026-12-28: "against what champion I didn't perform", not only in lane, also as a duo; "best matchups"; "just show all, sorted by win rate".
+- **Requirement:** THE SYSTEM SHALL list the opponents the player met with games, wins, losses, win rate and gold difference at 15 minutes, once with the hardest and once with the best first, for the kind of opponent the player chooses: lane opponent, enemy jungler, any enemy or duo.
+- **Rationale:** Boss, 2026-12-28: "against what champion I didn't perform", not only in lane, also as a duo; "best matchups"; "just show all". After trying it: "it has to be intelligent sorting … only show on top if 5 or more games and usually sort it down when it is only 1 matchup".
 - **Scenarios:**
-  - **S1** Given 2–5 against Yasuo, 0–1 against Zed and 0–3 against Sylas, then the hardest are Sylas, Zed, Yasuo: the lowest win rate first, and among equal ones the one with more games.
-  - **S2** Given 4–0 against Viktor, 1–0 against Lux and 5–1 against Syndra, then the best are Viktor, Lux, Syndra.
+  - **S1** Given 0–1 against Zed, 0–3 against Sylas, 2–5 against Yasuo and 1–5 against Ahri, then the hardest are Ahri, Yasuo, Sylas, Zed: of the opponents the player loses to more often than not, first those met 5 times or more, then those met 2 to 4 times, then those met once; within each by the lowest win rate, and among equal ones the one with more games (A-43).
+  - **S2** Given 1–0 against Lux, 4–0 against Viktor and 5–1 against Syndra, then the best are Syndra, Viktor, Lux: the hardest order the other way round.
   - **S3** Given 12 different opponents, then each list starts with 7 and `matchups.all` shows all 12, also those met only once.
   - **S4** Given "Any enemy", then a game counts once for each of the five enemies, with the role they played.
   - **S5** Given "Duo", then the pair is lane opponent and enemy jungler for top and mid, enemy jungler and enemy mid for the jungle, and both enemies of the bottom lane for bot and support (A-36).
   - **S6** Given a game in which Riot names no role for the needed enemy, then it is left out for "Lane opponent", "Enemy jungler" and "Duo", and still counts for "Any enemy".
   - **S7** Given SCR-champion, then only games with this champion count; given SCR-statistics, then all games that match its filters.
   - **S8** Given "Enemy jungler" was chosen, when the player opens another page and comes back, then it is still chosen.
+  - **S9** Given an opponent met fewer than 5 times, then its row is paler than the others; the number of games stands out slightly in every row.
+  - **S10** Given 3–3 against Jinx, 1–0 against Lux and 5–1 against Syndra, then in the hardest they follow after all opponents the player loses to, in this order.
 - **Depends on:** STAT-007, STAT-009
 
 ### STAT-018 After the lane
