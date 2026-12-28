@@ -44,6 +44,7 @@ Who is the next opponent, what do they play, what is worth a ban, and what do we
   - **S1** Given a loaded team, when a player gets another role, then the comparison uses it at once and nothing is loaded again.
   - **S2** Given a loaded team, when a substitute is added, then only the games of the new player are loaded.
   - **S3** Given two players with the same role, then the one entered first is in the first line-up, and the other is the substitute.
+  - **S4** Given a match day more than 14 days ago, such as a mistyped year, then the team is not saved and the field says why, because it would be deleted at once; a team with "Keep" is saved.
 
 ### SCOUT-005 Riot ID not found
 - **Status:** approved · **Priority:** MVP · **Since:** —
@@ -84,6 +85,7 @@ Who is the next opponent, what do they play, what is worth a ban, and what do we
   - **S1** Given a team looked at yesterday and a match day tomorrow, when the app starts, then new games are loaded.
   - **S2** Given a match day in the past, then nothing is loaded any more without a click.
   - **S3** Given "Renew", then every player is looked at again, also after an hour.
+  - **S4** Given a player without new games since the last look, then only the list of their matches is asked for, not rank and mastery.
 
 ### SCOUT-009 Delete an enemy team
 - **Status:** approved · **Priority:** MVP · **Since:** —
@@ -115,7 +117,7 @@ Who is the next opponent, what do they play, what is worth a ban, and what do we
   - **S2** Given a role the player of the app chose, then it stays, whatever the games say, and is marked as chosen.
   - **S3** Given two players who mostly play support, one of them also top, and nobody else for top, then the second one is top.
   - **S4** Given seven players, then the five who fit best are the first line-up, and the others are substitutes in the role they play most.
-  - **S5** Given no games yet, then there is no role, and the row says that it follows after loading.
+  - **S5** Given no games yet, then there is no role, the row says that it follows after loading, and the comparison names the player as not placed yet.
 
 ### SCOUT-012 Both teams side by side
 - **Status:** approved · **Priority:** MVP · **Since:** —

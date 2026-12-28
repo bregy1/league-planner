@@ -54,13 +54,16 @@ export type TeamProblem = 'name' | 'league' | 'matchDay' | 'players' | 'tooMany'
 /** `player`: which one it is about, counted from 0. */
 export type SaveTeamResult = { ok: true; id: string } | { ok: false; reason: TeamProblem; player?: number }
 
-/** spec: SCOUT-001.S2 — the first thing that keeps a team from being saved, or null. For the form and for the core. */
-export function teamProblem({ kind, name, league, matchDay, players }: TeamInput): Extract<SaveTeamResult, { ok: false }> | null {
+/**
+ * spec: SCOUT-001.S2 — the first thing that keeps a team from being saved, or null. For the form and for the core.
+ * `kept`: the team stays for good, so its match day can lie far back. Otherwise it would be deleted right after saving (SCOUT-004.S4).
+ */
+export function teamProblem({ kind, name, league, matchDay, players }: TeamInput, today: string, kept = false): Extract<SaveTeamResult, { ok: false }> | null {
   const text = (value: string) => value.trim() !== '' && value.trim().length <= TEAM_LIMITS.name
   if (kind === 'enemy') {
     if (!text(name)) return { ok: false, reason: 'name' }
     if (league === null) return { ok: false, reason: 'league' }
-    if (!isDay(matchDay)) return { ok: false, reason: 'matchDay' }
+    if (!isDay(matchDay) || (!kept && daysBetween(matchDay, today) > TEAM_KEPT)) return { ok: false, reason: 'matchDay' }
   }
   if (players.length === 0) return { ok: false, reason: 'players' }
   if (players.length > TEAM_LIMITS.players) return { ok: false, reason: 'tooMany' }
@@ -137,7 +140,7 @@ export interface Team {
   kept: boolean
   /** The day on which it will be deleted. Null when it stays. */
   deletedOn: string | null
-  /** When every player was looked at the last time. Null before that. */
+  /** When every player was looked at the last time. Null before that. Their matches may still be loading. */
   loadedAt: number | null
   /** In the order they were entered. */
   players: TeamPlayer[]
@@ -262,9 +265,12 @@ export interface ComparisonPage {
   teams: { id: string; name: string; matchDay: string | null }[]
   /** Null: there is no own team yet (SCOUT-003.S2). */
   own: { id: string } | null
-  /** How old the data of the enemy is. Null before everything was loaded once. */
+  /** When every player of the enemy was looked at the last time. Null before that. */
   loadedAt: number | null
+  /** Matches of the enemy are still to come. */
   loading: boolean
+  /** Players whose role is not known yet, because none of their games is there (SCOUT-011.S5). They are in no lane. */
+  unplaced: { them: string[]; us: string[] }
   /** Always the five roles from top to support. */
   lanes: Lane[]
   /** In the order in which they are shown. Their numbers are in the lanes. */
