@@ -25,6 +25,7 @@ A page appears in the sidebar once it is built; there are no dead entries. The s
 | SCR-add-account | Add account (dialog) | ACC | Sidebar, SCR-setup, empty overview |
 | SCR-overview | Overview | STAT | App start, sidebar |
 | SCR-statistics | Statistics | STAT | Sidebar, "All champions" on SCR-overview |
+| SCR-pool | Champion pool | POOL | Sidebar, group "Champions" |
 | SCR-settings | Settings | SET | Right end of the status bar |
 | SCR-storage | Change storage folder (dialog) | SET | SCR-settings, message about missing data |
 

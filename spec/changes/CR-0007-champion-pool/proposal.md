@@ -27,3 +27,8 @@ Slice 4 of the build order. Mockup `design/mockups/champion-pool.html` shown on 
 ## History
 
 - 2026-12-28 opened and approved; small choices recorded as A-49 to A-57
+
+## When closing
+
+- `design/tokens.md`: box colours, together with those of CR-0004: learning plan `--panel #0f241a`, `--head #1e6540`, `--line #1c3d2b`; worth learning `--panel #121d33`, `--head #294f96`, `--line #213357`.
+- `design/screens.md`: an opened champion stands under "Champion pool" in the sidebar (A-56).
