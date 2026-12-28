@@ -50,7 +50,7 @@ const MAX_TRIES = 3
 export type AccountRow = typeof account.$inferSelect
 export type AccountChange = Partial<Omit<AccountRow, 'id' | 'updatedAt' | 'position'>>
 /** So many sets of accounts keep their games in memory. */
-const KEPT_GAMES = 32
+const KEPT_GAMES = 200
 
 export interface Link {
   accountId: string
@@ -228,10 +228,10 @@ function createStore(sqlite: Database.Database): Store {
 
   async function record(source: SourceId, values: Partial<typeof sourceState.$inferInsert>, at: number) {
     const set = { ...values, updatedAt: at }
-    db.insert(sourceState)
-      .values({ id: randomUUID(), source, ...set })
-      .onConflictDoUpdate({ target: sourceState.source, set })
-      .run()
+    // The season follows the patch of Data Dragon as well.
+    writeFor([], () => db.insert(sourceState).values({ id: randomUUID(), source, ...set }).onConflictDoUpdate({ target: sourceState.source, set }).run(), {
+      matches: values.version !== undefined,
+    })
   }
 
   type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
@@ -289,7 +289,8 @@ function createStore(sqlite: Database.Database): Store {
 
   /**
    * Writes something that changes the games of these accounts only, or of none, such as what the player enters. The answers for
-   * all others stay, so that a page is there at once, also while matches are being loaded for hours.
+   * all others stay, so that a page is there at once, also while matches are being loaded for hours: everything written for each
+   * request goes through here. `matches`: the season and the number of matches may be others afterwards.
    */
   function writeFor(accountIds: string[], write: () => void, { matches = false } = {}): void {
     forgetOldAnswers()
@@ -458,7 +459,7 @@ function createStore(sqlite: Database.Database): Store {
       return id
     },
     async changeAccount(id, change, at) {
-      db.transaction((tx) => {
+      const write = () => db.transaction((tx) => {
         // spec: SCOUT-006.S7 — an account that becomes an own one or comes back may have tries that were counted for a team.
         if (change.own) {
           const row = tx.select({ own: account.own, removedAt: account.removedAt }).from(account).where(eq(account.id, id)).get()
@@ -468,6 +469,9 @@ function createStore(sqlite: Database.Database): Store {
         }
         tx.update(account).set({ ...change, updatedAt: at }).where(eq(account.id, id)).run()
       })
+      // Whose account it is decides which matches are own ones.
+      if ('own' in change || 'removedAt' in change) write()
+      else writeFor([], write)
     },
     async moveAccount(id, position, at) {
       db.transaction((tx) => {
@@ -500,14 +504,16 @@ function createStore(sqlite: Database.Database): Store {
     },
     /** spec: ACC-010 — the list survives a restart, and a match leaves it only when it is stored. */
     async addJobs(accountId, matchIds, at) {
-      db.transaction((tx) => {
-        for (const riotMatchId of matchIds) {
-          tx.insert(syncJob)
-            .values({ id: randomUUID(), riotMatchId, accountId, tries: 0, updatedAt: at })
-            .onConflictDoNothing()
-            .run()
-        }
-      })
+      writeFor([], () =>
+        db.transaction((tx) => {
+          for (const riotMatchId of matchIds) {
+            tx.insert(syncJob)
+              .values({ id: randomUUID(), riotMatchId, accountId, tries: 0, updatedAt: at })
+              .onConflictDoNothing()
+              .run()
+          }
+        }),
+      )
     },
     async openMatches(accountIds) {
       return db
@@ -590,10 +596,12 @@ function createStore(sqlite: Database.Database): Store {
     },
     async countTry(matchId, accountIds, at, pause = 0) {
       const due = or(eq(syncJob.tries, 0), lte(syncJob.updatedAt, at - pause))
-      db.update(syncJob)
-        .set({ tries: sql`${syncJob.tries} + 1`, updatedAt: at })
-        .where(and(eq(syncJob.riotMatchId, matchId), inArray(syncJob.accountId, accountIds), due))
-        .run()
+      writeFor([], () =>
+        db.update(syncJob)
+          .set({ tries: sql`${syncJob.tries} + 1`, updatedAt: at })
+          .where(and(eq(syncJob.riotMatchId, matchId), inArray(syncJob.accountId, accountIds), due))
+          .run(),
+      )
     },
     currentSeason,
     async courses(accountIds) {
@@ -626,14 +634,16 @@ function createStore(sqlite: Database.Database): Store {
     async countCourseTry(riotMatchId, at, pause = 0) {
       const stored = db.select({ id: match.id }).from(match).where(eq(match.riotId, riotMatchId)).get()
       if (!stored) return
-      db.insert(matchCourse)
-        .values({ id: randomUUID(), matchId: stored.id, tries: 1, updatedAt: at })
-        .onConflictDoUpdate({
-          target: matchCourse.matchId,
-          set: { tries: sql`${matchCourse.tries} + 1`, updatedAt: at },
-          setWhere: lte(matchCourse.updatedAt, at - pause),
-        })
-        .run()
+      writeFor([], () =>
+        db.insert(matchCourse)
+          .values({ id: randomUUID(), matchId: stored.id, tries: 1, updatedAt: at })
+          .onConflictDoUpdate({
+            target: matchCourse.matchId,
+            set: { tries: sql`${matchCourse.tries} + 1`, updatedAt: at },
+            setWhere: lte(matchCourse.updatedAt, at - pause),
+          })
+          .run(),
+      )
       renewCourse(riotMatchId)
     },
     async games(accountIds) {
@@ -739,18 +749,22 @@ function createStore(sqlite: Database.Database): Store {
       return [...listed, ...[...others].map(([id, name]) => ({ id, name }))].sort((a, b) => a.name.localeCompare(b.name))
     },
     async saveMastery(accountId, points, at) {
-      db.transaction((tx) => {
-        tx.delete(mastery).where(eq(mastery.accountId, accountId)).run()
-        for (const row of points) {
-          tx.insert(mastery).values({ id: randomUUID(), accountId, ...row, updatedAt: at }).onConflictDoNothing().run()
-        }
-      })
+      writeFor([], () =>
+        db.transaction((tx) => {
+          tx.delete(mastery).where(eq(mastery.accountId, accountId)).run()
+          for (const row of points) {
+            tx.insert(mastery).values({ id: randomUUID(), accountId, ...row, updatedAt: at }).onConflictDoNothing().run()
+          }
+        }),
+      )
     },
     async forgetMastery(accountId, at) {
-      db.transaction((tx) => {
-        tx.delete(mastery).where(eq(mastery.accountId, accountId)).run()
-        tx.update(account).set({ masteryAt: null, updatedAt: at }).where(eq(account.id, accountId)).run()
-      })
+      writeFor([], () =>
+        db.transaction((tx) => {
+          tx.delete(mastery).where(eq(mastery.accountId, accountId)).run()
+          tx.update(account).set({ masteryAt: null, updatedAt: at }).where(eq(account.id, accountId)).run()
+        }),
+      )
     },
     async mastery(accountIds) {
       const rows = db
@@ -811,20 +825,22 @@ function createStore(sqlite: Database.Database): Store {
       return db.select({ source, championId, role, askedAt, loadedAt, patch, games, missing, newerSince }).from(publicLoad).all()
     },
     async savePublic({ source, championId, role, ...rest }, { values, stats }, at) {
-      db.transaction((tx) => {
-        const set = { ...rest, updatedAt: at }
-        const target = [publicLoad.source, publicLoad.championId, publicLoad.role]
-        tx.insert(publicLoad).values({ id: randomUUID(), source, championId, role, ...set }).onConflictDoUpdate({ target, set }).run()
-        if (values) {
-          const old = and(eq(matchupStat.source, source), eq(matchupStat.championId, championId), eq(matchupStat.role, role))
-          tx.delete(matchupStat).where(old).run()
-          for (const value of values) tx.insert(matchupStat).values({ id: randomUUID(), ...value, updatedAt: at }).onConflictDoNothing().run()
-        }
-        if (stats) {
-          tx.delete(championStat).run()
-          for (const stat of stats) tx.insert(championStat).values({ id: randomUUID(), ...stat, updatedAt: at }).onConflictDoNothing().run()
-        }
-      })
+      writeFor([], () =>
+        db.transaction((tx) => {
+          const set = { ...rest, updatedAt: at }
+          const target = [publicLoad.source, publicLoad.championId, publicLoad.role]
+          tx.insert(publicLoad).values({ id: randomUUID(), source, championId, role, ...set }).onConflictDoUpdate({ target, set }).run()
+          if (values) {
+            const old = and(eq(matchupStat.source, source), eq(matchupStat.championId, championId), eq(matchupStat.role, role))
+            tx.delete(matchupStat).where(old).run()
+            for (const value of values) tx.insert(matchupStat).values({ id: randomUUID(), ...value, updatedAt: at }).onConflictDoNothing().run()
+          }
+          if (stats) {
+            tx.delete(championStat).run()
+            for (const stat of stats) tx.insert(championStat).values({ id: randomUUID(), ...stat, updatedAt: at }).onConflictDoNothing().run()
+          }
+        }),
+      )
     },
     close: () => sqlite.close(),
   }

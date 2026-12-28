@@ -17,8 +17,8 @@ export interface Member {
   accounts: AccountRow[]
   /** Those that count, the newest first, over all accounts. */
   games: Game[]
-  /** Older ones are stored as well. */
-  reachesBack: boolean
+  /** The accounts of which older ones are stored as well. */
+  reachBack: Set<string>
   place: Place
 }
 
@@ -35,7 +35,9 @@ export async function membersOfTeam(store: Store, team: StoredTeam): Promise<Mem
     const accounts = player.me ? sidebar : player.accounts
     const stored = accounts.length > 0 ? await store.games(accounts.map(({ id }) => id)) : []
     const games = gamesOfSeason(stored, season)
-    members.push({ player, accounts, games, reachesBack: games.length < stored.length })
+    const counted = new Set(games)
+    const reachBack = new Set(stored.filter((game) => !counted.has(game)).map(({ accountId }) => accountId))
+    members.push({ player, accounts, games, reachBack })
   }
   const places = lineup(
     members.map(({ player: { id, role, substitute }, games }) => {
@@ -73,14 +75,14 @@ export function oftenPlayed(member: Member): Wanted[] {
 }
 
 /** What is still to come for a player. */
-export async function outstanding(store: Store, { accounts, reachesBack }: Member, loads: TeamLoadState['accounts']) {
+export async function outstanding(store: Store, { accounts, reachBack }: Member, loads: TeamLoadState['accounts']) {
   let open = 0
   /** Nobody knows yet how many matches there are. */
   let unlisted = false
   for (const account of accounts) {
     if (isOwnShown(account)) {
       // The own update loads the newest first, and also older games, which a team does not need.
-      if (reachesBack) continue
+      if (reachBack.has(account.id)) continue
       open += (await store.progress([account.id])).open
       unlisted ||= !account.notFound && account.checkedAt === null
     } else {

@@ -16,5 +16,5 @@
   - **S2** Given several teams, then every player of all of them gets the newest 100 games before the rest of a season goes on.
   - **S3** Given a player with fewer than 100 games this season over all accounts, then the games of the last season are loaded and counted as well; with 100 or more, only this season counts.
   - **S4** Given a team with its whole season loaded, then new games are added every day and nothing is missing in between, also with more than 100 new games; a player added to it later gets the whole season too.
-  - **S5** Given a team whose match day has passed, when the player clicks "Load all", then its season is loaded as well.
+  - **S5** Given a team whose match day has passed, when the player clicks "Load all", then its season is loaded as well; one asked for before is loaded to the end, also when the match day passes meanwhile.
   - **S6** Given own accounts in the sidebar, then all their games of the season count without a click, because the own update loads them.

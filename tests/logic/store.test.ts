@@ -301,5 +301,43 @@ it('@spec NFR-PERF-001 what is kept between two questions is never out of date',
   expect((await store.games([rowan])).map(({ gold }) => gold !== null)).toEqual([true, true, true])
   await store.recordSuccess('dataDragon', 9, '18.1.1')
   await check('a new patch')
+  await store.saveChampions('18.1.1', [{ id: 103, key: 'Ahri', name: 'Another name' }], 9)
+  await check('new names')
+  await store.changeAccount(foe, { own: false }, 9)
+  await check('no own account any more')
+  await store.changeAccount(rowan, { removedAt: 9 }, 9)
+  await check('removed')
+  store.close()
+})
+
+it('@spec NFR-PERF-001 games are not read again after a request that changed none of them', async () => {
+  const riot = createFakeRiot()
+  const person = riot.player('Rowan')
+  const store = open()
+  const [rowan, other] = [
+    await store.addAccount({ name: 'Rowan', tag: 'EUW', region: 'euw1', puuid: riot.puuid(person, 'key') }, 1),
+    await store.addAccount({ name: 'Other', tag: 'EUW', region: 'euw1', puuid: 'other' }, 1),
+  ]
+  const save = async (accountId: string) => {
+    const text = riot.matchText(riot.play([person]), 'key')
+    const match = readMatch(text)
+    await store.saveMatch(match, text, [{ accountId, number: match.players.find(({ puuid }) => puuid === riot.puuid(person, 'key'))!.number }], 2)
+    return match.id
+  }
+  const id = await save(rowan)
+  const games = await store.games([rowan])
+  expect(games).toHaveLength(1)
+  // What the loaders write for each request, for this and for another player.
+  await store.recordSuccess('riot', 3)
+  await store.recordError('opgg', 3, 'offline')
+  await store.addJobs(rowan, ['EUW1_9'], 3)
+  await store.countTry('EUW1_9', [rowan], 3)
+  await store.countCourseTry(id, 3)
+  await store.changeAccount(rowan, { checkedAt: 3, masteryAt: null }, 3)
+  await store.saveMastery(rowan, [{ championId: 103, points: 5 }], 3)
+  await save(other)
+  expect(await store.games([rowan])).toBe(games)
+  await save(rowan)
+  expect(await store.games([rowan])).toHaveLength(2)
   store.close()
 })

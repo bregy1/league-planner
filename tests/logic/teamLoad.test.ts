@@ -864,6 +864,38 @@ it('@spec SCOUT-022.S4 loads the whole season of a player that another team had 
   expect((await loadOf('Ash')).loaded).toBe(130)
 }, 60_000)
 
+it('@spec SCOUT-022.S5 goes on with a season that was asked for on the match day, also after midnight', async () => {
+  person('Ash', 130)
+  const id = await enemy(['Ash'], 0)
+  await load()
+  world.answered = () => {
+    if (matchRequests().length === 11) void world.teamLoad.stop()
+  }
+  await loadAll(id)
+  world.answered = undefined
+  expect((await loadOf('Ash')).loaded).toBe(110)
+  world.pass(DAY)
+  await load()
+  expect((await loadOf('Ash')).loaded).toBe(130)
+}, 60_000)
+
+it('@spec SCOUT-006.S4 SCOUT-022.S1 the season stops with the team that wanted it, also when another team has the same player', async () => {
+  person('Ash', 130)
+  const id = await enemy(['Ash'], 2, 'Sooner')
+  await enemy(['Ash'], 9, 'Later')
+  await load()
+  world.answered = () => {
+    if (matchRequests().length === 11) void world.teamLoad.stop()
+  }
+  await loadAll(id)
+  world.answered = undefined
+  expect(await loadOf('Ash')).toMatchObject({ loaded: 110, open: 20 })
+  await world.store.teams.remove(id, world.now())
+  expect((await loadOf('Ash')).open).toBe(0)
+  await load()
+  expect((await loadOf('Ash')).loaded).toBe(110)
+}, 60_000)
+
 it('@spec SCOUT-022.S5 SCOUT-006.S6 loads the season of a past team after a click, also when the app was closed in between', async () => {
   person('Ash', 130)
   const id = await enemy(['Ash'], 1)

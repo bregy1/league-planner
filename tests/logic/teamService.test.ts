@@ -287,6 +287,30 @@ it('@spec SCOUT-022.S3 SCOUT-022.S6 counts all own games of the season, and thos
   expect((await mine()).players[0]).toMatchObject({ games: 150, expected: 150 })
 })
 
+it('@spec SCOUT-022.S6 SCOUT-007.S1 says what is still to come for a second own account, also when the first is complete', async () => {
+  const rowan = person('Rowan')
+  for (let i = 0; i < 5; i++) world.riot.play([rowan], { startedAt: Date.UTC(2025, 5, 1) + i * HOUR, patch: '15.11' })
+  play(rowan, 105)
+  await world.add('Rowan#EUW')
+  await save(own([me()]))
+  await loaded()
+  const mine = async () => (await page()).own!.players[0]!
+  expect(await mine()).toMatchObject({ games: 105, expected: 105 })
+  play(person('Second'), 30)
+  const before = world.riot.matchRequests().length
+  let during: ReturnType<typeof mine> | undefined
+  world.answered = () => {
+    if (world.riot.matchRequests().length === before + 11) during ??= mine()
+  }
+  await world.add('Second#EUW')
+  await loaded()
+  world.answered = undefined
+  const { games, expected } = (await during)!
+  expect(games).toBeLessThan(120)
+  expect(expected).toBe(135)
+  expect(await mine()).toMatchObject({ games: 135, expected: 135 })
+})
+
 /** Every kind of request that the loader of the teams sends. */
 const REQUESTS = {
   lookup: '/riot/account/',

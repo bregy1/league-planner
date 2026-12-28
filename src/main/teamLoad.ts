@@ -135,8 +135,9 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
 
     const isPast = ({ matchDay }: StoredTeam) => matchDay !== null && matchDay < day
     const pending = ({ renewedAt, lookedAt }: StoredTeam) => renewedAt !== null && renewedAt > (lookedAt ?? 0)
-    /** A click from after the match day. */
-    const clickedSince = ({ renewedAt, matchDay }: StoredTeam) => renewedAt !== null && dayOf(renewedAt) > matchDay!
+    /** A click from after the match day, or an earlier one for the whole season, which takes longer. spec: SCOUT-022.S5 */
+    const clickedSince = ({ renewedAt, matchDay, wholeSeason }: StoredTeam) =>
+      renewedAt !== null && (wholeSeason || dayOf(renewedAt) > matchDay!)
     const planned = (team: StoredTeam): Planned => {
       const daily = !isPast(team)
       const renewedAt = pending(team) && (daily || clickedSince(team)) ? team.renewedAt : null
@@ -168,13 +169,17 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
     return [...found.values()]
   }
 
+  /** The accounts of which every match is wanted. An account may be in several teams, and only one of them wants it. */
+  const wholeOf = (teams: Planned[]) =>
+    new Set(accountsOf(teams).flatMap(({ account, wholeSeason }) => (wholeSeason && account.listedFrom !== null ? [account.id] : [])))
+
   const loadedOf = async ({ accounts }: Player) => (await store.progress(accounts.map(({ id }) => id))).stored
 
   /**
    * The open matches of a player in the order in which they are loaded: first those among the newest of all accounts, then
    * the rest of the accounts whose whole season is wanted. spec: SCOUT-006.S4, SCOUT-022.S2
    */
-  async function wantedOf({ accounts, followed }: Player, open: Job[]): Promise<{ first: Job[]; rest: Job[] }> {
+  async function wantedOf({ accounts, followed }: Player, open: Job[], whole: Set<string>): Promise<{ first: Job[]; rest: Job[] }> {
     const jobs = open.filter(({ accountId }) => followed.some(({ id }) => id === accountId))
     if (jobs.length === 0) return { first: [], rest: [] }
     // What failed before comes last, so that it cannot keep the others from being loaded.
@@ -182,7 +187,6 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
     const known: string[] = []
     for (const { id } of accounts) known.push(...(await store.knownMatches(id)))
     const among = newest(known)
-    const whole = new Set(followed.filter(({ listedFrom }) => listedFrom !== null).map(({ id }) => id))
     return {
       first: jobs.filter(({ matchId }) => among.has(matchId)),
       rest: jobs.filter(({ matchId, accountId }) => !among.has(matchId) && whole.has(accountId)),
@@ -194,10 +198,11 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
     const followed = await store.teams.followed()
     const open = (await store.openMatches(followed.map(({ id }) => id))).filter(({ matchId }) => !tried.has(matchId))
     if (open.length === 0) return null
+    const whole = wholeOf(teams)
     const queues: { player: Player; first: Job[]; rest: Job[] }[][] = []
     for (const { players } of teams) {
       const team = []
-      for (const player of players) team.push({ player, ...(await wantedOf(player, open)) })
+      for (const player of players) team.push({ player, ...(await wantedOf(player, open, whole)) })
       queues.push(team)
     }
     for (const round of ['first', 'rest'] as const) {
@@ -556,11 +561,12 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
 
   /** What is open for each player of each team, and how far they are. */
   async function queuesOf(teams: Planned[], open: Job[]) {
+    const whole = wholeOf(teams)
     const queues = []
     for (const team of teams) {
       const players = []
       for (const player of team.players) {
-        const { first, rest } = await wantedOf(player, open)
+        const { first, rest } = await wantedOf(player, open, whole)
         const openOf = (id: string) => [...first, ...rest].filter(({ accountId }) => accountId === id).length
         const byAccount = player.followed.map((account) => ({ account, open: openOf(account.id) }))
         players.push({ player, first, rest, byAccount })
