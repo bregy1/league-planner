@@ -1,0 +1,51 @@
+# Notes of the boss after trying the matches, the draft tool and the new pages (2026-12-29)
+
+Word for word where it matters, shortened elsewhere. Input for the spec, not a decision by itself.
+
+## Overview (Solo)
+- Solo chosen: show the solo rank. Flex chosen: the flex rank. None chosen: the highest.
+- Add ranked 5v5 and the tournament games, "just so we have all together".
+
+## Counter pick
+- "Looks very good, the flow". After a champion is chosen, the choice of the lane belongs next to "switch to another champion", not at the top right.
+- Coming back from another page: keep the last state. Add a proper "Clear" button.
+- A link to a known page for builds and guides, such as https://www.skill-capped.com/lol/guides: "just create the url the user can copy and open himself".
+
+## Tables, on all pages
+- Expanded tables scroll inside instead of growing all the way. Tables in general scroll.
+- Every table can be sorted by each column.
+
+## Settings
+- When the connection to a source works, clear its last error.
+- "What makes sense to get the log file actually."
+
+## Teams
+- Icons of the players of the own team, or a place to set custom ones in each profile. Not urgent, "let a subagent just do it in parallel maybe".
+- Every team can be opened, with a small overview of its main players like in the matches. From there to the profiles of the players. It must be clear whose profile it is, with a clear return or X to close it.
+- Editing a team without any change closes by itself when changing the page.
+- Team overview: first choose the teams. At the start only the own team is chosen; two at most, and those two are compared. Both can be changed.
+- Everything properly linked: the name of a player always leads to the profile, with proper returns.
+- "Both teams play it" is far too long: scroll and expand there too.
+- Facts grouped by the questions of the matches ("both play it" belongs to what we pick or ban). The tool is for high elo, Diamond and above.
+- A team has a captain, "just a formal selection".
+- Our team always comes first in the comparison, left or on top.
+
+## Matches
+- "Continue" is far to the right and hardly seen: open the match by clicking into it. Proper return buttons.
+- Delete only one game of the series, with a question first.
+
+## Draft tool
+- Clearer which team is picking. The order follows the tournament draft of League.
+- Picks stand in the order in which they were made, never sorted by role: "first pick is first pick". It happened that the pick landed in the third place.
+- Undo button.
+- "For champ selection use the exact same layout as the normal league tournament and soloq champ selection."
+- Who opens a draft first is its admin and does all picks and bans; the normal order is still shown.
+- **Recommended win condition**, "that is a big one": one champion that has to get strong; teamfight or split push; many countered lanes; volatile lanes; stack drakes; end early because their scaling is better; play towards top, because the champion counters them; towards bot, because of engage and being outscaled; "and many more, investigate online". Hints and answers during champion select, such as "we have a bad teamfight and need a split pusher" or "we are stronger early and have to get the first 2 drakes".
+
+## Shared between the players
+- The captain fills in the draft while drafting, or opens it beforehand, "and we all can watch it in the tool at live time". All players can add notes.
+
+## AI analysis (new)
+- No AI built in. Both teams loaded and compared, then "Export to prompt": a prepared prompt with the data of the teams, what the AI shall do, and the format of the answer. The answer (JSON) is imported and shown in a new tab "AI analysis". Stored on this PC only, nothing to share.
+
+"I wrote down everything on the fly. So maybe I did talk about features which are already there, then don't bother. The app really goes into the right direction! Now a lot of detail work and we will be good."

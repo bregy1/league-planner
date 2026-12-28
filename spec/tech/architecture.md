@@ -111,7 +111,7 @@ In `%APPDATA%\League Team Planner`: `planner.sqlite` (all data) and `riot-key.bi
 
 The status service is used to test a key; confirmed with a real key on 2026-12-27. Accounts, match lists, matches, ranks and timelines load with a real key too (boss, 2026-12-27).
 
-**Games with a tournament code** are listed with `type=tourney`, and can be read like every other match (tested with a development key on 2026-12-28; the newest had queue 3130, a tournament code and ten players). That their bans and roles are filled in as in ranked games is not verified; without them only the result and the picks are taken.
+**Games with a tournament code** are listed with `type=tourney`, and can be read like every other match (tested with a development key on 2026-12-28; the newest had queue 3130, a tournament code and ten players). That their bans and roles are filled in as in ranked games is not verified; without them only the result and the picks are taken. A game that Riot lists but does not deliver holds back the later ones for two looks, so that the numbers of the games stay right (MATCH-011.S6).
 
 **Still to check with a real key:** whether `type=ranked` lists exactly solo and flex games, whether an expired key answers 403, how far back matches and timelines go (the community documentation says two years and one year), and the change from a development to a personal key.
 

@@ -1,6 +1,6 @@
 # CR-0017 Results of league games from Riot
 
-- **Type:** baseline · **Status:** approved · **Opened:** 2026-12-28
+- **Type:** baseline · **Status:** verified · **Opened:** 2026-12-28
 - **Intent:** The games of a match in the league fill in their results and picks by themselves.
 
 ## Why
@@ -34,3 +34,4 @@ The boss, 2026-12-28: "Yeah if tournament code possible of course add it, it wou
 ## History
 
 - 2026-12-28 opened and approved: ordered by the boss on condition that the test works, which it did
+- 2026-12-29 verified
