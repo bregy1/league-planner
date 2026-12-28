@@ -38,6 +38,20 @@ it('creates a new file and keeps what was recorded', async () => {
   again.close()
 })
 
+it('@spec SET-005.S4 forgets the error of a source that answers again, and of no other one', async () => {
+  const store = open()
+  await store.recordError('riot', 100, 'server')
+  await store.recordError('opgg', 100, 'limit')
+  await store.recordSuccess('riot', 200)
+  expect(await store.sources()).toMatchObject([
+    { source: 'riot', lastSuccessAt: 200, lastErrorAt: null, lastError: null },
+    {},
+    { source: 'opgg', lastSuccessAt: null, lastErrorAt: 100, lastError: 'limit' },
+    {},
+  ])
+  store.close()
+})
+
 it('@spec SET-008.S1 leaves a damaged file unchanged', async () => {
   const store = open()
   for (let i = 0; i < 200; i++) await store.recordSuccess('riot', i)

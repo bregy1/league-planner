@@ -19,8 +19,9 @@ export function keyEnd(key: string): string {
 export function withState(record: SourceRecord): SourceStatus {
   const { lastSuccessAt, lastErrorAt } = record
   if (lastSuccessAt === null && lastErrorAt === null) return { ...record, state: 'never' }
-  const failing = lastErrorAt !== null && (lastSuccessAt === null || lastErrorAt > lastSuccessAt)
-  return { ...record, state: failing ? 'failing' : 'working' }
+  if (lastErrorAt !== null && (lastSuccessAt === null || lastErrorAt >= lastSuccessAt)) return { ...record, state: 'failing' }
+  // spec: SET-005.S4 — data files from before CR-0018 still hold the error of a source that works.
+  return { ...record, lastErrorAt: null, lastError: null, state: 'working' }
 }
 
 /** Data Dragon says "16.24.1", players say "16.24". */

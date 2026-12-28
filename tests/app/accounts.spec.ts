@@ -267,6 +267,24 @@ test('@spec SET-003.S1 SET-003.S2 SET-003.S3 an ended key is announced on every 
   await expect(number(page, 'Record')).toContainText('4–0')
 })
 
+test('@spec SET-005.S2 SET-005.S4 the last error of a source is gone as soon as it answers again', async () => {
+  const { page } = await startWith(['A'], 2)
+  await page.getByRole('button', { name: 'Settings' }).click()
+  const riotRow = page.getByRole('row', { name: /^Riot / })
+  const update = page.getByRole('button', { name: 'Update' })
+  riot.down = true
+  await update.click()
+  await expect(footer(page)).toContainText('Riot failing')
+  await expect(riotRow).toContainText('fault at the source')
+  riot.down = false
+  await expect(update).toBeEnabled()
+  await update.click()
+  await expect(footer(page)).toContainText('Riot working')
+  await expect(footer(page)).not.toContainText('failing')
+  await expect(riotRow.getByRole('cell').nth(2)).toHaveText('–')
+  await expect(riotRow.getByRole('cell').nth(3)).toHaveText('–')
+})
+
 test('@spec SET-004.S2 an account that is not found asks for its current Riot ID', async () => {
   const { page, players } = await startWith(['Old', 'Other'], 3)
   players[0]!.name = 'New'

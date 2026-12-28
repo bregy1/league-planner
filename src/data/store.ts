@@ -556,8 +556,9 @@ function createStore(sqlite: Database.Database): Store {
         }
       })
     },
+    // spec: SET-005.S4
     recordSuccess: (source, at, sourceVersion) =>
-      record(source, { lastSuccessAt: at, ...(sourceVersion === undefined ? {} : { version: sourceVersion, versionAt: at }) }, at),
+      record(source, { lastSuccessAt: at, lastErrorAt: null, lastError: null, ...(sourceVersion === undefined ? {} : { version: sourceVersion, versionAt: at }) }, at),
     recordError: (source, at, lastError) => record(source, { lastErrorAt: at, lastError }, at),
     async accounts() {
       return db.select().from(account).where(eq(account.own, true)).orderBy(account.position).all()
