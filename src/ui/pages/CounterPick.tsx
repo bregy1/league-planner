@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { TIE, type Champion as ChampionData, type CounterPick as Data, type MatchupRow } from '../../core/types'
+import type { Role } from '../../core/match'
+import { TIE, type Champion as ChampionData, type MatchupRow } from '../../core/types'
 import { Champion, Portrait } from '../Champion'
 import { ChampionSearch } from '../ChampionSearch'
 import { oneDecimal, type CounterProps } from '../counters'
@@ -31,59 +32,78 @@ export function CounterPick({ view, onView, entries, onPool, ...page }: CounterP
   // A new patch is known a little earlier than its champions, which arrive together with the pictures.
   const champions = useAnswer(() => window.api.getChampions(), [attempt]) ?? []
   if (!data) return null
-  const title = t('counter.title')
   if (data.kind === 'empty') {
     return (
       <>
-        <PageBar {...page} title={title} filterBy={[]} />
+        <PageBar {...page} page="counter" filterBy={[]} />
         <NoNumbers {...page} reason={data.reason} />
       </>
     )
   }
-  const { enemy, role, hasPool, ownResults, public: state } = data
+  const { enemy, often, role, hasPool, ownResults, public: state } = data
+  const setRole = (next: Role) => onView({ ...view, role: next, answer: null })
+  // Until somebody is chosen, the answer is about the one met most. That is not shown (CNTR-006.S3).
+  if (!enemy || enemy.id !== view.enemy) {
+    return (
+      <>
+        <PageBar key="choice" {...page} page="counter" filterBy={[]} />
+        <Choose
+          role={view.role ?? role}
+          onRole={setRole}
+          onChoose={({ id }) => onView({ ...view, role, enemy: id, answer: null })}
+          {...{ often, champions, attempt }}
+        />
+        {!hasPool && <Nobody role={role} onPool={onPool} />}
+      </>
+    )
+  }
   const rows = entries.over(data.rows, data.asked)
   const chosen = rows.find(({ champion }) => champion.id === view.answer) ?? rows[0]
-  const choose = (row: MatchupRow) => onView({ ...view, role, enemy: row.opponent.id, answer: row.champion.id })
+  const choose = (row: MatchupRow) => onView({ ...view, role, answer: row.champion.id })
   return (
     <>
       <PageBar
+        key="answers"
         {...page}
-        title={title}
+        page="counter"
         hints={[t(ownResults ? 'counter.about' : 'counter.onlyPublic'), ...(hasPool ? publicHints(t, state, locale) : [])]}
         filterBy={[]}
         ownFilter={
           <>
             <OwnResults view={view} onView={onView} />
-            <RoleChoice role={view.role ?? role} onChange={(next) => onView({ ...view, role: next, answer: null })} />
+            <RoleChoice role={view.role ?? role} onChange={setRole} />
           </>
         }
         picture={enemy}
+        takesFocus
       >
         <section className="lead" aria-label={t('counter.enemy')}>
-          <Enemy
-            {...{ data, champions, attempt }}
-            chosen={view.enemy ?? enemy?.id}
-            onChoose={({ id }) => onView({ ...view, role, enemy: id, answer: null })}
-          />
+          <div className="picked">
+            <h2>{t('counter.enemy')}</h2>
+            <p>
+              <Portrait champion={enemy} attempt={attempt} />
+              <strong>{enemy.name}</strong>
+            </p>
+            <button type="button" onClick={() => onView({ ...view, enemy: null, answer: null })}>
+              {t('counter.enemy.another')}
+            </button>
+          </div>
           {rows.length > 0 && <Best rows={rows.slice(0, BEST)} attempt={attempt} locale={locale} />}
         </section>
       </PageBar>
       {!hasPool ? (
         <Nobody role={role} onPool={onPool} />
-      ) : !enemy || !chosen ? (
+      ) : !chosen ? (
         <section className="panel">
-          <p>{enemy ? t('counter.taken', { name: enemy.name }) : t('counter.noEnemy')}</p>
+          <p>{t('counter.taken', { name: enemy.name })}</p>
         </section>
       ) : (
         <div className="pair withDetail">
           <MatchupTable
             title={t('counter.list', { name: enemy.name })}
             hint={t('counter.list.hint', { n: TIE })}
-            by="champion"
-            groups={[{ rows }]}
-            drawn={({ total, parts }) => total - parts.average}
             onChoose={choose}
-            {...{ ownResults, chosen, attempt, locale }}
+            {...{ rows, ownResults, chosen, attempt, locale }}
           >
             <PublicSources state={state} patch={status.patch} />
           </MatchupTable>
@@ -94,55 +114,53 @@ export function CounterPick({ view, onView, entries, onPool, ...page }: CounterP
   )
 }
 
-interface EnemyProps {
-  data: Data
+interface ChooseProps {
+  role: Role
+  onRole(role: Role): void
+  /** Met most in this role. */
+  often: ChampionData[]
   champions: ChampionData[]
-  /** Ahead of the answer, so that a click shows at once. */
-  chosen: number | undefined
   onChoose(champion: ChampionData): void
   attempt: string
 }
 
-/** spec: CNTR-006 */
-function Enemy({ data: { enemy, often, role }, champions, chosen, onChoose, attempt }: EnemyProps) {
+/** The first step: whom to play against. spec: CNTR-006 */
+function Choose({ role, onRole, often, champions, onChoose, attempt }: ChooseProps) {
   const { t } = useTranslation()
   const id = useId()
   const [text, setText] = useState('')
   return (
-    <div className="pick">
-      <h2>{t('counter.enemy')}</h2>
-      <p className="now" aria-live="polite">
-        {enemy?.name}
-      </p>
-      <ChampionSearch
-        id={id}
-        label={t('counter.enemy.search')}
-        placeholder={t(enemy ? 'counter.enemy.another' : 'pool.dialog.search')}
-        value={text}
-        onChange={setText}
-        onChoose={(champion) => {
-          setText('')
-          onChoose(champion)
-        }}
-        {...{ champions, attempt }}
-      />
-      {often.length > 0 && (
-        <div className="often" role="group" aria-label={t('counter.enemy.often', { role: t(`role.${role}`) })}>
-          {often.map((champion) => (
-            <button
-              key={champion.id}
-              type="button"
-              title={champion.name}
-              aria-label={champion.name}
-              aria-pressed={champion.id === chosen}
-              onClick={() => onChoose(champion)}
-            >
-              <Portrait champion={champion} attempt={attempt} />
-            </button>
-          ))}
-        </div>
+    <section className="panel choose" aria-labelledby={`${id}-question`}>
+      <h2 id={`${id}-question`}>{t('counter.choose')}</h2>
+      <p className="hint">{t('counter.choose.how')}</p>
+      <div className="row">
+        <RoleChoice role={role} onChange={onRole} />
+        <ChampionSearch
+          id={id}
+          autoFocus
+          label={t('counter.enemy.search')}
+          placeholder={t('pool.dialog.search')}
+          value={text}
+          onChange={setText}
+          {...{ champions, onChoose, attempt }}
+        />
+      </div>
+      {often.length > 0 ? (
+        <>
+          <h3 id={`${id}-often`}>{t('counter.enemy.often', { role: t(`role.${role}`) })}</h3>
+          <div className="often" role="group" aria-labelledby={`${id}-often`}>
+            {often.map((champion) => (
+              <button key={champion.id} type="button" onClick={() => onChoose(champion)}>
+                <Portrait champion={champion} attempt={attempt} />
+                <span>{champion.name}</span>
+              </button>
+            ))}
+          </div>
+        </>
+      ) : (
+        <p>{t('counter.noEnemy')}</p>
       )}
-    </div>
+    </section>
   )
 }
 

@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { highestRank } from '../../core/rank'
 import type { Champion as ChampionData } from '../../core/types'
 import { Champion } from '../Champion'
 import { GameList, PAGE } from '../GameList'
+import { HighestRank } from '../HighestRank'
 import { Lead } from '../Lead'
 import { NoNumbers } from '../NoNumbers'
-import { PageBar, pictureAttempt, type PageProps } from '../PageBar'
+import { PageBar, pictureAttempt, type OpensChampions, type PageProps } from '../PageBar'
 import { ShortTable } from '../ShortTable'
 import { wholeNumber } from '../time'
 import { useAnswer } from '../useAnswer'
@@ -13,31 +15,34 @@ import { useAnswer } from '../useAnswer'
 /** Champions listed before all are asked for. */
 const FIRST = 7
 
-interface Props extends PageProps {
+interface Props extends PageProps, OpensChampions {
   /** Opens the statistics by champion (STAT-011.S2). */
   onAllChampions(): void
 }
 
-/** SCR-overview. spec: STAT-001 to STAT-009, STAT-011, STAT-020, STAT-021, ACC-009.S1 */
+/** SCR-overview. spec: STAT-001 to STAT-009, STAT-011, STAT-020, STAT-021, STAT-024, ACC-009.S1 */
 export function Overview({ onAllChampions, ...page }: Props) {
   const { t } = useTranslation()
   const { accounts, sync, status, locale, filters, onChampion } = page
   const [recent, setRecent] = useState(PAGE)
   const [all, setAll] = useState(false)
   /** This page counts all roles, so a role chosen elsewhere must not empty the page that opens (A-42). */
-  const openChampion = (champion: ChampionData) => {
-    if (filters.role) page.onFilters({ ...filters, role: null })
-    onChampion(champion)
-  }
+  const openChampion = (champion: ChampionData) => onChampion(champion, { ...filters, role: null })
   const data = useAnswer(() => window.api.getOverview(filters, recent), [filters, recent, accounts, sync])
   if (!data) return null
   const attempt = pictureAttempt(status, sync)
   const played = data.kind === 'numbers' ? data.mostPlayed : []
+  const best = highestRank(accounts)
   const canExpand = played.length > FIRST
   return (
     <>
-      <PageBar {...page} title={t('overview.title')} scope={data} picture={played[0]?.champion}>
-        {data.kind === 'numbers' && <Lead {...data} locale={locale} />}
+      <PageBar {...page} page="overview" scope={data} picture={played[0]?.champion}>
+        {(data.kind === 'numbers' || best) && (
+          <div className="leads">
+            {data.kind === 'numbers' && <Lead {...data} locale={locale} />}
+            {best && <HighestRank {...{ best, accounts, locale }} />}
+          </div>
+        )}
       </PageBar>
       {data.kind === 'empty' ? (
         <NoNumbers {...page} reason={data.reason} />

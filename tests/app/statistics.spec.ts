@@ -7,7 +7,7 @@ const HOUR = 3_600_000
 const DAY = 24 * HOUR
 
 const many = (count: number, game: GameOptions) => Array<GameOptions>(count).fill(game)
-const open = (page: Page, name: 'Overview' | 'Statistics') => page.getByRole('button', { name, exact: true }).click()
+const open = (page: Page, name: 'Overview' | 'Statistics') => page.getByRole('navigation').getByRole('button', { name, exact: true }).click()
 const names = (page: Page) => page.locator('.breakdown tbody tr:not(.divider) > th').allTextContents()
 const chosen = (page: Page, label: string) => page.getByLabel(label, { exact: true }).locator('option:checked').textContent()
 

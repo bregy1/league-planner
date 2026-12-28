@@ -2,6 +2,7 @@
 import { createCounters, type StoredValue, type Strengths } from './counters'
 import { ROLES, type Role } from './match'
 import { estimateOf, weigh } from './pool'
+import { rankValue } from './rank'
 import { FEW, type Game } from './stats'
 import { FEW_IN_ROLE, TEAM_FIRST, type Answer, type Answered, type Ban, type BanValue, type ChampionUse, type ComparisonPage, type Lane, type LanePlayer, type OurChampion, type TeamAccount, type TheirChampion } from './team'
 import { TIE, type Champion, type Rank } from './types'
@@ -42,6 +43,8 @@ const POINTS_PER_GAME = 600
 const ONE_TRICK = { loses: 6, share: [0.5, 0.7], gamesInRole: [20, 40], otherGames: [15, 25] } as const
 /** A champion somebody has to learn: what is missing without any game on it (ADR-0005). */
 export const NEW_CHAMPION = 5
+/** spec: SCOUT-012.S9 */
+const OTP = { share: 0.5, games: 20, mastery: 200_000 }
 /** So many points around the value, for a whole share (ADR-0007). */
 const RANGE = { enough: 8, few: 11 }
 /** spec: SCOUT-015 — the smallest value of a ban. */
@@ -55,9 +58,6 @@ export const GOOD_ANSWER = 1
 /** spec: SCOUT-013.S1 */
 const BY_MASTERY = 6
 
-const TIERS = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND', 'MASTER', 'GRANDMASTER', 'CHALLENGER']
-const DIVISIONS = ['IV', 'III', 'II', 'I']
-
 /** One decimal, and never "-0". */
 export const round = (value: number) => Math.round(value * 10) / 10 + 0
 /** 0 up to `from`, 1 from `to` on, and in a straight line between them. */
@@ -69,7 +69,7 @@ type Use = Omit<ChampionUse, 'both'>
 /** "New" looks at the last 14 days. spec: SCOUT-012.S4 */
 const RECENT = 14 * DAY
 
-interface Side {
+export interface PlayerSide {
   player: ComparePlayer
   role: Role
   stage: LanePlayer['stage']
@@ -89,7 +89,7 @@ const order = (points: (use: Use) => number) => (a: Use, b: Use) =>
   Number(a.gone) - Number(b.gone) || points(b) - points(a) || (b.lastPlayedAt ?? 0) - (a.lastPlayedAt ?? 0) || a.champion.name.localeCompare(b.champion.name)
 
 /** The record of one champion, from its games in the role. */
-function record(champion: Champion, games: Game[], player: ComparePlayer, input: CompareInput): Use {
+function record(champion: Champion, games: Game[], player: ComparePlayer, input: Pick<CompareInput, 'gone' | 'now'>): Use {
   const wins = games.filter(({ win }) => win).length
   const last14Days = games.filter(({ startedAt }) => startedAt >= input.now - RECENT).length
   return {
@@ -103,6 +103,8 @@ function record(champion: Champion, games: Game[], player: ComparePlayer, input:
     share: 0,
     few: games.length < FEW,
     isNew: false,
+    oneTrick: false,
+    plays: null,
     gone: input.gone.has(champion.id),
   }
 }
@@ -125,7 +127,7 @@ function shares(uses: Use[], points: (use: Use) => number): Use[] {
 }
 
 /** spec: SCOUT-012, SCOUT-013 — `penalise`: the one-trick rule counts for the enemy only. */
-function side(player: ComparePlayer, role: Role, input: CompareInput, penalise: boolean): Side {
+export function sideOf(player: ComparePlayer, role: Role, input: Pick<CompareInput, 'gone' | 'strength' | 'champions' | 'now'>, penalise: boolean): PlayerSide {
   const all = weigh(player.games, input.now)
   const average = all.games > 0 ? (100 * all.wins) / all.games : 50
   const inRole = player.games.filter((game) => game.role === role)
@@ -136,7 +138,11 @@ function side(player: ComparePlayer, role: Role, input: CompareInput, penalise: 
     else played.set(game.champion.id, [game])
   }
   const base = { player, role, average, gamesInRole: inRole.length }
-  const recordOf = (champion: Champion) => record(champion, played.get(champion.id) ?? [], player, input)
+  const recordOf = (champion: Champion) => {
+    const use = record(champion, played.get(champion.id) ?? [], player, input)
+    const oneTrick = use.games > 0 && use.games >= OTP.share * inRole.length && (use.games >= OTP.games || (use.mastery ?? 0) >= OTP.mastery)
+    return { ...use, oneTrick }
+  }
 
   if (player.loading && player.games.length < TEAM_FIRST) {
     const best = [...player.mastery]
@@ -146,7 +152,8 @@ function side(player: ComparePlayer, role: Role, input: CompareInput, penalise: 
       })
       .sort((a, b) => b.points - a.points || a.champion.name.localeCompare(b.champion.name))
       .slice(0, BY_MASTERY)
-    const uses = best.map(({ champion }) => ({ ...recordOf(champion), few: false }))
+    // The first few games say nothing about what somebody depends on.
+    const uses = best.map(({ champion }) => ({ ...recordOf(champion), few: false, oneTrick: false }))
     return { ...base, stage: 'mastery', uses: shares(uses, (use) => use.mastery ?? 0), estimates: new Map(), loses: () => 0 }
   }
 
@@ -166,11 +173,16 @@ function side(player: ComparePlayer, role: Role, input: CompareInput, penalise: 
       return [champion.id, estimateOf(weighted.wins, weighted.games, average, experience, strength).estimate]
     }),
   )
-  return { ...base, stage: inRole.length > 0 ? 'games' : 'nothing', uses, estimates, loses }
+  // spec: ADR-0009 — how well it is played: the estimate without the average and without the general strength.
+  const judged = uses.map((use) => {
+    const estimate = estimates.get(use.champion.id)!
+    return { ...use, plays: round(estimate - average - (input.strength.of(use.champion.id, role) ?? 0)) }
+  })
+  return { ...base, stage: inRole.length > 0 ? 'games' : 'nothing', uses: judged, estimates, loses }
 }
 
 /** Our champions against one of theirs, the best first and those with few games last (SCOUT-016). */
-function answering(us: Side, input: CompareInput): (enemy: Champion) => Answer[] {
+function answering(us: PlayerSide, input: CompareInput): (enemy: Champion) => Answer[] {
   const members = us.uses.flatMap(({ champion, gone, games }) => {
     const estimate = us.estimates.get(champion.id)
     return gone || estimate === undefined ? [] : [{ champion, role: us.role, games, estimate }]
@@ -216,7 +228,7 @@ interface Valued {
 }
 
 /** spec: SCOUT-014, ADR-0007 — by champion, for those of the enemy that are left and have games enough. */
-function banValues(them: Side, us: Side | null, input: CompareInput, answersTo: (enemy: Champion) => Answer[]): Map<number, Valued> {
+function banValues(them: PlayerSide, us: PlayerSide | null, input: CompareInput, answersTo: (enemy: Champion) => Answer[]): Map<number, Valued> {
   if (them.stage !== 'games') return new Map()
   // Without a champion of ours that we know, the average of our player is the answer (SCOUT-014.S3).
   const otherwise = us ? round(us.average) : 0
@@ -261,11 +273,10 @@ function banValues(them: Side, us: Side | null, input: CompareInput, answersTo: 
   return found
 }
 
-const rankValue = (rank: Rank | null) =>
-  rank ? TIERS.indexOf(rank.tier) * 1_000_000 + DIVISIONS.indexOf(rank.division) * 100_000 + rank.points : -1
+const height = (rank: Rank | null) => (rank ? rankValue(rank) : -1)
 
 /** spec: SCOUT-012.S5 — the most played champion of the other role with the most games, from 5 games on. */
-function alsoPlays({ player, role }: Side): LanePlayer['also'] {
+function alsoPlays({ player, role }: PlayerSide): LanePlayer['also'] {
   const elsewhere = ROLES.filter((other) => other !== role).map((other) => ({ role: other, games: player.games.filter((game) => game.role === other) }))
   const most = elsewhere.toSorted((a, b) => b.games.length - a.games.length)[0]!
   if (most.games.length < 5) return null
@@ -275,7 +286,7 @@ function alsoPlays({ player, role }: Side): LanePlayer['also'] {
   return { champion: first!.champion, role: most.role, games: first!.games }
 }
 
-function lanePlayer(side: Side): LanePlayer {
+function lanePlayer(side: PlayerSide): LanePlayer {
   const { player, stage, gamesInRole } = side
   const { id, name, me, substitute } = player
   return {
@@ -283,7 +294,7 @@ function lanePlayer(side: Side): LanePlayer {
     name,
     me,
     substitute,
-    accounts: player.accounts.toSorted((a, b) => rankValue(b.rank) - rankValue(a.rank)),
+    accounts: player.accounts.toSorted((a, b) => height(b.rank) - height(a.rank)),
     games: player.games.length,
     gamesInRole,
     few: stage !== 'mastery' && gamesInRole < FEW_IN_ROLE,
@@ -294,7 +305,7 @@ function lanePlayer(side: Side): LanePlayer {
 }
 
 /** The champions a line-up plays, for `both`. */
-const championsOf = (sides: (Side | null)[]) =>
+const championsOf = (sides: (PlayerSide | null)[]) =>
   new Set(sides.flatMap((side) => (!side ? [] : side.stage === 'mastery' ? side.uses : side.player.games).map(({ champion }) => champion.id)))
 
 /** The value of a champion for one player, and where that player is. */
@@ -360,14 +371,16 @@ function reasonOf(champion: TheirChampion): Pick<Answered, 'reason' | 'answer'> 
   return { reason: champion.ban.betterOnIt < WORTH ? 'notBetter' : 'little', answer: null }
 }
 
-export function compareTeams(input: CompareInput): Pick<ComparisonPage, 'lanes' | 'bans' | 'answered'> {
+export function compareTeams(all: CompareInput): Pick<ComparisonPage, 'lanes' | 'bans' | 'answered'> {
+  // Everything here is about the lane; the other enemies are for the draft tool (ADR-0009).
+  const input = { ...all, values: all.values.filter(({ role, opponentRole }) => opponentRole === role) }
   const sides = ROLES.map((role) => {
     const lane = input.lanes.find((each) => each.role === role)
     return {
       role,
       choice: lane?.choice ?? { them: [], us: [] },
-      them: lane?.them ? side(lane.them, role, input, true) : null,
-      us: lane?.us ? side(lane.us, role, input, false) : null,
+      them: lane?.them ? sideOf(lane.them, role, input, true) : null,
+      us: lane?.us ? sideOf(lane.us, role, input, false) : null,
     }
   })
   const [theirs, ours] = [championsOf(sides.map(({ them }) => them)), championsOf(sides.map(({ us }) => us))]

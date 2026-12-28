@@ -2,7 +2,7 @@
 
 ## IN SCOPE
 
-MATCH-001 to MATCH-007, DRAFT-009 to DRAFT-017
+MATCH-001 to MATCH-008, DRAFT-009 to DRAFT-017
 
 ## MODIFIED
 
@@ -76,7 +76,7 @@ MATCH-001 to MATCH-007, DRAFT-009 to DRAFT-017
   - **S6** Given several enemy teams in the list, then the one with the next match is chosen, and another one can be.
   - **S7** Given a role without a player or a player without a game in it, then the column says so.
   - **S8** Given only archived teams, then the page asks for the next opponent; an archived team that was chosen on SCR-teams is compared like any other.
-  - **S9** Given a champion with half of the player's games in the role or more, and 20 games on it or 200,000 mastery points, then it carries the label "OTP" (A-99).
+  - **S9** Given a champion with half of the player's games in the role or more, and 20 games on it or 200,000 mastery points, then it carries the label "OTP" (A-99); not as long as only the mastery is shown (SCOUT-013).
   - **S10** Given 40 games or more, or 200,000 mastery points or more, then this number stands out.
   - **S11** Given "One-tricks", "Many games", "High mastery" or "Both teams play it", then the champions for which it holds stay bright and all others fade.
 
@@ -106,7 +106,8 @@ MATCH-001 to MATCH-007, DRAFT-009 to DRAFT-017
   - **S2** Given the first visit, then no question is open; the one opened last stays open while the app is open.
   - **S3** Given a pick, a ban or a substitute, then all short answers follow, and those about bans and first picks never contradict the advice above them.
   - **S4** Given no own team or no enemy team any more, or games that are still to come, then the short answer says what is missing.
-  - **S5** Given they have picked, then the question how to counter it is about their last pick; before that, about the champion they take most likely; another one can be chosen.
+  - **S5** Given they have picked, then the question how to counter it is about their last pick; before that, about the champion they take most likely; another one can be chosen, and counts until their next pick.
+  - **S6** Given no public number for the matchup, or two answers that are equal as they are shown, then the short answer says so and names no single champion or pair.
 
 ### DRAFT-004 What do we pick first?
 - **Status:** approved · **Priority:** MVP · **Since:** CR-0014
@@ -132,7 +133,7 @@ MATCH-001 to MATCH-007, DRAFT-009 to DRAFT-017
 - **Scenarios:**
   - **S1** Given the facts of the table below, then exactly those that hold are listed. Of the players with one champion, those whose champion is worth a ban come first, then the higher share.
   - **S2** Given a role set by hand, then this one is written; else the one the app has found (SCOUT-011).
-  - **S3** Given a click on a fact, then the details of the player it is about open with its champion (SCOUT-023).
+  - **S3** Given a click on a fact, then the details of the player it is about open with its champion (SCOUT-023), also those of a substitute. Of two players it is the one who plays the champion that is named. "Both teams play it" is about nobody alone and leads nowhere.
   - **S4** Given no games of the enemy yet, no own team, or nothing that stands out, then the page says which of these it is.
   - **S5** Given a draft with bans and picks, then the facts do not change: they are about the match, not about one game.
   - **S7** Given a fact, then its colour and a word for screen readers say whether it is about them, about us or about both, and it claims no more than its numbers: "probably worth a ban" is not "worth a ban" (SCOUT-015).
@@ -167,7 +168,7 @@ The games of a player are **complete** when Riot was asked for all accounts of t
 - **Scenarios:**
   - **S1** Given a click on a player, then their most played champion is chosen; given a click on a champion, then this one.
   - **S2** Given "Back", then SCR-facts is as it was left, and the keyboard is on what was clicked.
-  - **S3** Given Ctrl and a click, the middle mouse button or "Keep open in a tab", then the player gets a tab above the pages of the area Team; it stays until it is closed by hand, also when another page is opened.
+  - **S3** Given Ctrl and a click, the middle mouse button or "Keep open in a tab", then the player gets a tab above the pages of the area Team; it stays until it is closed by hand or the app is closed, also when another page is opened. While a tab is open, no entry of the sidebar is marked.
   - **S4** Given a champion, then the page shows games, share, win rate, how well the player plays it, mastery, games of the last 14 days and the last game; for an enemy also the ban value and our answers (SCOUT-016), for one of us how it stands against the opponent (SCOUT-017).
 
 ## REMOVED

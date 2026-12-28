@@ -32,8 +32,8 @@ export function EnemyTeams({ teams, archive, archiveOpen, onArchive, chosen, onN
   const [deleting, setDeleting] = useState<Any | null>(null)
   const open = archiveOpen && archive.length > 0
 
-  const row = (team: Any, players: ReactNode, data: ReactNode) => {
-    const { id, name, league, matchDay, daysLeft } = team
+  const row = (team: Any, day: (shown: string) => string, players: ReactNode, data: ReactNode) => {
+    const { id, name, match } = team
     return (
       <tr key={id} data-chosen={id === chosen || undefined}>
         <th scope="row">
@@ -41,12 +41,10 @@ export function EnemyTeams({ teams, archive, archiveOpen, onArchive, chosen, onN
             {name}
           </button>
         </th>
-        <td className="mine">{league && t(`teams.league.${league}`)}</td>
         <td>
-          <span className="mine">{matchDay && shownDay(locale, matchDay)}</span>
-          {daysLeft !== null && (
+          {match && (
             <>
-              , <span className="whole">{inDays(t, locale, daysLeft)}</span>
+              {day(shownDay(locale, match.date))}, <span className="whole">{inDays(t, locale, match.daysLeft)}</span>
             </>
           )}
         </td>
@@ -70,16 +68,23 @@ export function EnemyTeams({ teams, archive, archiveOpen, onArchive, chosen, onN
   const listed = (team: Team) => {
     const substitutes = team.players.filter(({ substitute }) => substitute).length
     const players = wholeNumber(locale, team.players.length - substitutes)
-    return row(team, substitutes > 0 ? t('teams.withSubstitutes', { ...count(locale, substitutes), players }) : players, loadedShort(t, locale, team))
+    // After its last match a team stays in the list for a while. That day is not the next one.
+    const past = team.match !== null && team.match.daysLeft < 0
+    return row(
+      team,
+      (day) => (past ? t('over.last', { day }) : day),
+      substitutes > 0 ? t('teams.withSubstitutes', { ...count(locale, substitutes), players }) : players,
+      loadedShort(t, locale, team),
+    )
   }
   const archived = (team: ArchivedTeam) =>
-    row(team, wholeNumber(locale, team.players), team.loadedAt === null ? t('teams.archive.never') : t('teams.archive.asOf', { day: date(locale, team.loadedAt) }))
-  const table = (label: string, rows: ReactNode) => (
+    row(team, (day) => day, wholeNumber(locale, team.players), team.loadedAt === null ? t('teams.archive.never') : t('teams.archive.asOf', { day: date(locale, team.loadedAt) }))
+  const table = (label: string, match: 'match' | 'lastMatch', rows: ReactNode) => (
     <div className="teams-scroll">
       <table className="teams-table teams-list" aria-label={label}>
         <thead>
           <tr>
-            {(['team', 'league', 'matchDay', 'players', 'data'] as const).map((column) => (
+            {(['team', match, 'players', 'data'] as const).map((column) => (
               <th key={column} scope="col">
                 {t(`teams.${column}`)}
               </th>
@@ -115,14 +120,14 @@ export function EnemyTeams({ teams, archive, archiveOpen, onArchive, chosen, onN
             </button>
           </p>
         ) : (
-          table(t('teams.enemies'), teams.map(listed))
+          table(t('teams.enemies'), 'match', teams.map(listed))
         )}
         {open && (
           <>
             <h3 className="teams-part">
               {t('teams.archive')} <span className="hint">{t('teams.archive.hint', { n: LISTED_DAYS })}</span>
             </h3>
-            {table(t('teams.archive'), archive.map(archived))}
+            {table(t('teams.archive'), 'lastMatch', archive.map(archived))}
           </>
         )}
       </Box>

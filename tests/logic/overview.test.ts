@@ -1,4 +1,6 @@
 import { beforeEach, expect, it } from 'vitest'
+import { highestRank } from '../../src/core/rank'
+import type { Account, Rank } from '../../src/core/types'
 import type { FakePlayer, GameOptions } from '../fakeRiot'
 import { ALL_GAMES, createWorld, DAY, HOUR, KEY, type World } from './world'
 
@@ -160,6 +162,35 @@ it('@spec STAT-006.S1 STAT-006.S2 STAT-006.S3 STAT-006.S4 ACC-004.S2 says why th
   expect(await reason()).toBe('numbers')
   await world.service.selectAccounts([idA!])
   expect(await reason()).toBe('noGames')
+})
+
+const rank = (tier: string, division: string, points: number): Rank => ({ tier, division, points })
+/** The name of the account that is shown. */
+function highest(...accounts: [name: string, rank: Rank | null, selected?: boolean][]) {
+  const all = accounts.map(([name, rank, selected = true]): Account => ({ id: name, name, tag: 'EUW', region: 'euw1', selected, notFound: false, rank }))
+  return highestRank(all)?.name ?? null
+}
+
+it('@spec STAT-024.S1 the highest rank is that of the best chosen account', () => {
+  const [gold, emerald] = [rank('GOLD', 'II', 90), rank('EMERALD', 'IV', 3)]
+  expect(highest(['A', gold], ['B', emerald])).toBe('B')
+  expect(highest(['A', gold], ['B', emerald, false])).toBe('A')
+  const tiers = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND', 'MASTER', 'GRANDMASTER', 'CHALLENGER']
+  for (const [i, tier] of tiers.entries()) if (i > 0) expect(highest(['A', rank(tiers[i - 1]!, 'I', 99)], ['B', rank(tier, 'IV', 0)]), tier).toBe('B')
+  for (const [low, high] of [['IV', 'III'], ['III', 'II'], ['II', 'I']]) expect(highest(['A', rank('GOLD', low!, 99)], ['B', rank('GOLD', high!, 0)])).toBe('B')
+})
+
+it('@spec STAT-024.S2 in the same division, and from Master on, the points decide', () => {
+  expect(highest(['A', rank('EMERALD', 'IV', 20)], ['B', rank('EMERALD', 'IV', 21)])).toBe('B')
+  expect(highest(['A', rank('MASTER', 'I', 300)], ['B', rank('MASTER', 'IV', 301)])).toBe('B')
+  expect(highest(['A', rank('CHALLENGER', 'I', 1_900)], ['B', rank('CHALLENGER', 'I', 800)])).toBe('A')
+  // As many points: the first one in the list.
+  expect(highest(['A', rank('GOLD', 'I', 50)], ['B', rank('GOLD', 'I', 50)])).toBe('A')
+})
+
+it('@spec STAT-024.S3 without a chosen account with a rank there is none', () => {
+  expect(highest()).toBeNull()
+  expect(highest(['A', null], ['B', rank('GOLD', 'I', 50), false])).toBeNull()
 })
 
 it('@spec ACC-003.S1 ACC-005.S1 ACC-005.S2 ACC-006.S2 keeps order and ticks after a restart', async () => {

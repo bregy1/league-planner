@@ -25,10 +25,10 @@ const player = (name: string, riotIds: string[], more: Partial<PlayerInput> = {}
   ...more,
 })
 const enemy = (players: PlayerInput[], more: Partial<TeamInput> = {}): TeamInput => ({
-  ...{ id: null, kind: 'enemy', name: 'Owls', league: 'alpine', matchDay: '2027-01-16', region: 'euw1', players },
+  ...{ id: null, kind: 'enemy', name: 'Owls', region: 'euw1', players },
   ...more,
 })
-const ownTeam = (players: PlayerInput[]): TeamInput => enemy(players, { kind: 'own', name: '', league: null, matchDay: null })
+const ownTeam = (players: PlayerInput[]): TeamInput => enemy(players, { kind: 'own', name: '' })
 const teamOf = async (id: string) => (await store.teams.list()).find((each) => each.id === id)!
 const accountsOf = async (id: string) => (await teamOf(id)).players.flatMap((each) => each.accounts)
 const addOwn = (name: string) => store.addAccount({ name, tag: 'EUW', region: 'euw1', puuid: `puuid-${name}` }, 1)
@@ -60,7 +60,7 @@ const linksOf = (matchId: string) => {
 it('@spec SCOUT-001.S1 SCOUT-001.S4 stores a team without a connection, and a Riot ID entered twice once', async () => {
   const id = await store.teams.save(enemy([player(' Kai ', ['Kai#EUW', 'KAI # euw', 'Second#1']), player('Lu', ['kai#EUW', 'Lu#2'])]), 5)
   const team = await teamOf(id)
-  expect(team).toMatchObject({ kind: 'enemy', name: 'Owls', league: 'alpine', matchDay: '2027-01-16', lookedAt: null, renewedAt: null })
+  expect(team).toMatchObject({ kind: 'enemy', name: 'Owls', matches: [], createdAt: expect.any(Number), lookedAt: null, renewedAt: null })
   expect(team.players.map((each) => [each.name, each.accounts.map((a) => a.name)])).toEqual([['Kai', ['Kai', 'Second']], ['Lu', ['Lu']]])
   expect(team.players[0]!.accounts[0]).toMatchObject({ own: false, selected: false, puuid: null, nameCheckedAt: null, checkedAt: null })
   expect((await store.teams.followed()).map((row) => row.name).sort()).toEqual(['Kai', 'Lu', 'Second'])

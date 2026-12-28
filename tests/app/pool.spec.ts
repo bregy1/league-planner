@@ -188,12 +188,20 @@ test('@spec POOL-001.S3 POOL-001.S4 POOL-001.S5 POOL-001.S6 POOL-002.S4 POOL-003
   await row(page, 'Lee Sin').getByRole('button', { name: 'Lee Sin' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Lee Sin' })).toBeVisible()
   await expect(page.getByRole('main').locator('header').first()).toContainText('8 games')
-  await openPool(page)
+  await expect(page.getByRole('navigation').locator('[aria-current]')).toHaveText('Champion pool')
+  // The way back leads to the pool as it was left.
+  await page.getByRole('main').getByRole('button', { name: 'Back', exact: true }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Champion pool' })).toBeVisible()
+  await expect(listed(page)).toHaveText(['Playing, 1', 'Lee Sin'])
+  await expect(row(page, 'Lee Sin').getByRole('button', { name: 'Lee Sin' })).toBeFocused()
+  await page.getByLabel('Role').selectOption('')
   // With a game of 500 days ago in another role than the usual one.
   await row(page, 'Darius').getByRole('button', { name: 'Darius' }).click()
   await expect(page.getByRole('main').locator('header').first()).toContainText('12 games')
-  await expect(page.getByLabel('Period')).toHaveValue('all')
-  await expect(page.getByLabel('Role')).toHaveValue('')
+  // Without the hidden pool behind it.
+  const filter = (name: string) => page.getByRole('combobox', { name, exact: true })
+  await expect(filter('Period')).toHaveValue('all')
+  await expect(filter('Role')).toHaveValue('')
 })
 
 /** Stands in for the window of Windows. */

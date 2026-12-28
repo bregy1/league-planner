@@ -7,18 +7,22 @@ import { Lead } from '../Lead'
 import { Matchups } from '../Matchups'
 import { NoNumbers } from '../NoNumbers'
 import { ALL_FILTERS, PageBar, pictureAttempt, type PageProps } from '../PageBar'
+import type { SoloPage } from '../Shell'
 import { Situations } from '../Situations'
 import { count, wholeNumber } from '../time'
 import { useAnswer } from '../useAnswer'
 
 interface Props extends PageProps {
   champion: Champion
+  /** The page it was opened from, and the way back there (STAT-015.S3). */
+  from: SoloPage
+  onBack(): void
   opponents: OpponentKind
   onOpponents(kind: OpponentKind): void
 }
 
-/** SCR-champion. spec: STAT-007, STAT-015 to STAT-019, STAT-021, STAT-022 */
-export function ChampionPage({ champion, opponents, onOpponents, ...page }: Props) {
+/** SCR-champion, in the place of the page it was opened from. spec: STAT-007, STAT-015 to STAT-019, STAT-021, STAT-022 */
+export function ChampionPage({ champion, from, onBack, opponents, onOpponents, ...page }: Props) {
   const { t } = useTranslation()
   const { accounts, sync, status, locale, filters } = page
   const [recent, setRecent] = useState(PAGE)
@@ -30,7 +34,7 @@ export function ChampionPage({ champion, opponents, onOpponents, ...page }: Prop
   const attempt = pictureAttempt(status, sync)
   return (
     <>
-      <PageBar {...page} title={champion.name} scope={data} picture={champion} filterBy={ALL_FILTERS} takesFocus>
+      <PageBar {...page} page={from} inside={champion.name} onBack={onBack} scope={data} picture={champion} filterBy={ALL_FILTERS} takesFocus>
         {data.kind === 'numbers' && <Lead {...data} locale={locale} />}
       </PageBar>
       {data.kind === 'empty' ? (

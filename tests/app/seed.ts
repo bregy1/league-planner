@@ -79,7 +79,7 @@ export async function seedPublic(folder: string, pairs: PublicPairs, { ago = HOU
   await store.savePublic({ ...load, source: 'opgg', championId: 0, role: 'TOP' }, { stats }, at)
   for (const [championId, role, edges] of pairs) {
     for (const [i, source] of (['opgg', 'lolalytics'] as const).entries()) {
-      const values = Object.entries(edges).map(([id, edge]) => ({ source, championId, role, opponentId: Number(id), games, edge: edge[i]! }))
+      const values = Object.entries(edges).map(([id, edge]) => ({ source, championId, role, opponentId: Number(id), opponentRole: role, games, edge: edge[i]! }))
       await store.savePublic({ ...load, source, championId, role }, { values }, at)
     }
   }

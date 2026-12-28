@@ -2,7 +2,7 @@
 import { lineup, type Place } from '../core/lineup'
 import { ROLES, type Role } from '../core/match'
 import { FEW, type Game } from '../core/stats'
-import { gamesOfSeason, type TeamAccount } from '../core/team'
+import { gamesOfSeason, matchOf, type TeamAccount, type TeamMatch } from '../core/team'
 import type { AccountRow, Store } from '../data/store'
 import type { StoredPlayer, StoredTeam } from '../data/teams'
 import type { TeamLoadState } from './teamLoad'
@@ -48,17 +48,17 @@ export async function membersOfTeam(store: Store, team: StoredTeam): Promise<Mem
   return members.map((member) => ({ ...member, place: places.get(member.player.id)! }))
 }
 
-/** spec: SCOUT-001.S1 — the next match day first; past ones at the end, the latest first. */
-export function enemiesInOrder(teams: StoredTeam[], today: string): StoredTeam[] {
-  const past = (team: StoredTeam) => team.matchDay! < today
+/** spec: SCOUT-001.S1 — the next match first, then those without one, the newest first; past ones at the end, the latest first. */
+export function enemiesInOrder(teams: StoredTeam[], today: string): (StoredTeam & { match: TeamMatch | null })[] {
+  const group = ({ match }: { match: TeamMatch | null }) => (match === null ? 1 : match.daysLeft < 0 ? 2 : 0)
   return teams
     .filter(({ kind }) => kind === 'enemy')
-    .sort(
-      (a, b) =>
-        Number(past(a)) - Number(past(b)) ||
-        (past(a) ? -1 : 1) * a.matchDay!.localeCompare(b.matchDay!) ||
-        a.name.localeCompare(b.name),
-    )
+    .map((team) => ({ ...team, match: matchOf(team.matches, today) }))
+    .sort((a, b) => {
+      if (group(a) !== group(b)) return group(a) - group(b)
+      if (group(a) === 1) return b.createdAt - a.createdAt || a.name.localeCompare(b.name)
+      return (group(a) === 2 ? -1 : 1) * a.match!.date.localeCompare(b.match!.date) || a.name.localeCompare(b.name)
+    })
 }
 
 /** spec: CNTR-001, A-77 — the champions a player plays often in their role, the most played first. */

@@ -25,13 +25,14 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 | SCR-add-account | Add account (dialog) | ACC | Sidebar, SCR-setup, empty overview |
 | SCR-overview | Overview | STAT | App start, sidebar |
 | SCR-statistics | Statistics | STAT | Sidebar, "Open statistics" on SCR-overview |
-| SCR-champion | Champion | STAT | An own champion in any table; the sidebar under "Champion pool", once opened |
+| SCR-champion | Champion | STAT | An own champion on SCR-overview, SCR-statistics or SCR-pool |
 | SCR-pool | Champion pool | POOL | Sidebar, group "Champions" |
-| SCR-matchups | Matchups | CNTR | Sidebar, group "Champions" |
-| SCR-counter | Counter pick | CNTR | Sidebar, group "In game" |
+| SCR-counter | Counter pick | CNTR | Sidebar, group "Champions" |
 | SCR-teams | Teams | SCOUT | Sidebar, area Team, group "Prepare" |
-| SCR-facts | Overview (team) | DRAFT | Sidebar, area Team, group "Prepare" |
-| SCR-comparison | Draft | SCOUT, DRAFT | Sidebar, area Team, group "Prepare"; "Draft" on SCR-teams; a fact on SCR-facts |
+| SCR-facts | Overview (team) | SCOUT, DRAFT | Sidebar, area Team, group "Prepare" |
+| SCR-player | Details of a player | SCOUT | A player, a champion or a fact on SCR-facts; a tab |
+| SCR-matches | Matches | MATCH | Sidebar, area Team, group "Prepare" |
+| SCR-match | One match with its drafts | MATCH, DRAFT, SCOUT | SCR-matches; "Open the match" on SCR-facts |
 | SCR-settings | Settings | SET | Right end of the status bar |
 | SCR-storage | Change storage folder (dialog) | SET | SCR-settings, message about missing data |
 
@@ -47,7 +48,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 
 ### SCR-shell Frame
 - **Purpose:** navigation, whose data, how fresh.
-- **Requirements:** SET-003, SET-005, ACC-002 to ACC-011, ACC-014, SCOUT-021
+- **Requirements:** SET-003, SET-005, SET-012, ACC-002 to ACC-011, ACC-014, SCOUT-021
 - **States:**
   - **default:** switch between Solo and Team; in Solo account boxes with checkbox, name, rank; status bar with patch, stored matches, sources, last update
   - **account not found:** field for the current Riot ID in its box (SET-004)
@@ -70,9 +71,9 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 
 ### SCR-overview Overview
 - **Purpose:** how am I doing, over all accounts?
-- **Requirements:** STAT-001 to STAT-009, STAT-011, STAT-020, STAT-021, ACC-009
+- **Requirements:** STAT-001 to STAT-009, STAT-011, STAT-020, STAT-021, STAT-024, ACC-009
 - **States:**
-  - **default:** filters for period and queue at the top; win rate and key numbers on the picture of the most played champion; solo, flex and roles; seven of the most played champions, or all; table of recent games
+  - **default:** filters for period and queue at the top; win rate, key numbers and highest rank on the picture of the most played champion; solo, flex and roles; seven of the most played champions, or all; table of recent games
   - **nothing matches the filters:** `stat.empty.filtered` with a button to show all games
   - **empty:** the four cases of STAT-006, and "no games loaded yet" when the last update could not load any
   - **loading:** numbers of what is already there, with "100 of 1,000 loaded"
@@ -88,10 +89,10 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 
 ### SCR-champion Champion
 - **Purpose:** how do I do on this champion, and against whom?
-- **Reached from:** an own champion in any table; the sidebar under "Champion pool", once a champion was opened (A-56)
+- **Reached from:** an own champion on SCR-overview, SCR-statistics or SCR-pool; "Back" leads there (STAT-015)
 - **Requirements:** STAT-007, STAT-015 to STAT-019, STAT-021, STAT-022
 - **States:**
-  - **default:** picture, win rate against the own average and key numbers at the top; hardest and best matchups with a choice of the kind of opponent; after the lane; game length; games with this champion
+  - **default:** "Back" and the way, such as "Champion pool › Ahri"; picture, win rate against the own average and key numbers at the top; hardest and best matchups with a choice of the kind of opponent; after the lane; game length; games with this champion
   - **no gold difference known:** a sentence in place of the table "After the lane"
   - **empty:** `champion.empty` when no game with this champion matches the filters, with a button to show all games; else as on SCR-overview
   - **loading, offline:** as on SCR-overview; without a stored picture the numbers stand on the plain ground
@@ -109,66 +110,42 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 
 ### SCR-counter Counter pick
 - **Purpose:** they picked this, what do I play?
-- **Reached from:** the sidebar, group "In game"
+- **Reached from:** the sidebar, group "Champions"
 - **Requirements:** CNTR-005, CNTR-006, CNTR-008 to CNTR-010, CNTR-012, CNTR-013
 - **States:**
-  - **default:** the enemy with a picture, search and the nine met most; the three best of the pool; the list; beside it the chosen row with its parts, mark and note; "Include my results" at the top
+  - **no enemy chosen:** the page opens like this: role, search and the nine met most as pictures; without a game only the search
+  - **default:** the enemy with a picture and "Choose another enemy"; the three best of the pool; the list; beside it the chosen row with its parts, mark and note; "Include my results" at the top
   - **only public numbers:** the top says that own results do not count; the parts name the own games as not counted
-  - **no enemy chosen:** the most met opponent of the role is chosen; without a game only search and a sentence
   - **nobody in this role:** `counter.nobody` with a button to the champion pool
   - **the only champion of this role is the enemy pick:** `counter.taken`
   - **loading:** the values so far, and how many champions are loaded
   - **error, offline:** stored values with their age, and which source is missing
-
-### SCR-matchups Matchups
-- **Purpose:** which opponents are hard for this champion of mine?
-- **Reached from:** the sidebar, group "Champions"
-- **Requirements:** CNTR-007 to CNTR-010, CNTR-012, CNTR-013
-- **States:**
-  - **default:** the champion with a picture and a search for another one, hardest, easiest and most met; the list in three groups; beside it the chosen row; "Include my results" at the top
-  - **empty pool:** `counter.nobody` with a button to the champion pool
-  - **only public numbers, loading, error, offline:** as on SCR-counter
 
 ### SCR-teams Teams
 - **Purpose:** who is our team, who is the next opponent, and is their data there?
 - **Reached from:** the sidebar, area Team
 - **Requirements:** SCOUT-001 to SCOUT-009, SCOUT-011
 - **States:**
-  - **default:** our team; table of enemy teams with league, match day, players and data, below it the closed archive with its number; the players of the chosen team with role, games and result
+  - **default:** our team; table of enemy teams with their next match, players and data, below it the closed archive with its number; the players of the chosen team with role, games and result
   - **no own team:** the box says what it is for, with a button to enter it
   - **no enemy team:** a sentence with the button "New enemy team"
-  - **entering or changing a team:** name, league, match day, field for pasted Riot IDs or an OP.GG link, table of players; problems stand at their field
+  - **entering or changing a team:** name, field for pasted Riot IDs or an OP.GG link, table of players; problems stand at their field
   - **loading:** games per player, progress and remaining time of the team
   - **waiting:** own update, no connection or expired key (SCOUT-007.S2)
   - **player not found:** field for the correct Riot ID in the row
   - **deleting:** asks once and says what will be gone
 
 ### SCR-facts Overview (team)
-- **Purpose:** what is worth knowing about the next match?
+- **Purpose:** who are the ten players, what do they play, and what is worth knowing?
 - **Reached from:** the sidebar, area Team
-- **Requirements:** DRAFT-008
+- **Requirements:** SCOUT-012, SCOUT-013, SCOUT-020, SCOUT-023, DRAFT-008
 - **States:**
-  - **default:** the first fact large on the picture of its champion, the others as rows with picture, sentence, meaning and a button to the question; choice about whom
-  - **loading:** what is known so far, and a sentence that more follows
+  - **default:** the enemy team and the next match; ten players in five roles with their champions, buttons to let one kind stand out; beside them the facts
+  - **loading:** what is known so far, champions by mastery, and a sentence that more follows
   - **nothing stands out, no games of theirs, no enemy team, no own team:** a sentence that says which of these it is, with a button to SCR-teams where something is missing
   - **offline:** same as default, with the age of the data
 
-### SCR-comparison Draft
-- **Purpose:** what do they play, what do we ban, pick and answer?
-- **Reached from:** the sidebar, area Team; "Draft" on SCR-teams; a fact on SCR-facts
-- **Requirements:** SCOUT-012 to SCOUT-020, DRAFT-001 to DRAFT-007
-- **States:**
-  - **default:** the enemy team, match day and age of the data; the questions with their short answers and "They picked"; five roles with both players and their champions; the answer to the chosen question
-  - **first minutes:** champions by mastery, no ban values, and a sentence that games follow
-  - **few games:** marked at the player and at the value
-  - **later game of the series:** champions that are gone are crossed out, with "Reset"
-  - **own champion chosen:** how it stands against the champions of the opponent
-  - **no enemy team or no own team:** what is missing, with a button to SCR-teams
-  - **no ban stands out:** a sentence in place of the list
-  - **offline:** same as default, with the age of the data
-
 ### SCR-player Details of a player
-- **Status:** in CR-0015, mockup `mockups/matches.html`
 - **Purpose:** what does this player play, and how well?
 - **Reached from:** a player, a champion or a fact on SCR-facts; a tab
 - **Requirements:** SCOUT-013 to SCOUT-017, SCOUT-023
@@ -178,7 +155,6 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **no games yet:** champions by mastery, and a sentence that games follow
 
 ### SCR-matches Matches
-- **Status:** in CR-0015, mockup `mockups/matches.html`; takes the place of SCR-comparison in the sidebar
 - **Purpose:** which matches do we have, how did they go, and how do I start a new one?
 - **Reached from:** the sidebar, area Team
 - **Requirements:** MATCH-001, MATCH-005 to MATCH-007
@@ -188,10 +164,9 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **no enemy team or no own team:** what is missing, with a button to SCR-teams
 
 ### SCR-match Match with its draft
-- **Status:** in CR-0015, mockup `mockups/matches.html`
 - **Purpose:** what do we ban and pick now, against exactly this team?
-- **Reached from:** a match on SCR-matches; a fact on SCR-facts
-- **Requirements:** MATCH-002 to MATCH-004, DRAFT-009 to DRAFT-017
+- **Reached from:** a match on SCR-matches; "Open the match" on SCR-facts (without a match it is "New match" and leads to SCR-matches)
+- **Requirements:** MATCH-002 to MATCH-004, MATCH-008, DRAFT-001 to DRAFT-007, DRAFT-009 to DRAFT-017, SCOUT-018, SCOUT-020
 - **States:**
   - **default:** as in the champion select: our team on the left, theirs on the right, bans above; in the middle whose turn it is, the field for the next champion, and the advice; the questions below
   - **nothing stands out:** a sentence in place of the advice
@@ -217,3 +192,10 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **no data to move** (SET-011): without "Move my data"
   - **working:** buttons disabled, "Moving"
   - **done or failed:** the dialog closes, SCR-settings says what happened
+
+## Screens that are gone
+
+| Screen | Was | Gone with |
+|---|---|---|
+| SCR-matchups | Matchups of one own champion | CR-0016 |
+| SCR-comparison | Draft with questions, both teams side by side | CR-0015, now SCR-facts, SCR-player and SCR-match |

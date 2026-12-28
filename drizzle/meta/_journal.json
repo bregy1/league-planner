@@ -50,6 +50,13 @@
       "when": 1798482200179,
       "tag": "0006_team_season",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1798489980907,
+      "tag": "0007_fixtures",
+      "breakpoints": true
     }
   ]
 }

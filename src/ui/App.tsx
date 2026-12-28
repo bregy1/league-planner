@@ -1,28 +1,37 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Activity, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { AppState, Champion, Filters } from '../core/types'
 import { AddAccount } from './AddAccount'
+import { TeamTabs } from './comparison/Tabs'
 import { FIRST_COUNTER_VIEW } from './counters'
 import { FIRST_POOL_VIEW } from './MyChampions'
+import type { OpensChampions } from './PageBar'
 import { ChampionPage } from './pages/ChampionPage'
-import { Comparison } from './pages/Comparison'
 import { CounterPick } from './pages/CounterPick'
 import { DataProblem } from './pages/DataProblem'
 import { Facts } from './pages/Facts'
-import { MatchupsPage } from './pages/MatchupsPage'
+import { Matches } from './pages/Matches'
 import { Overview } from './pages/Overview'
 import { Pool } from './pages/Pool'
 import { Settings } from './pages/Settings'
 import { Setup } from './pages/Setup'
 import { Teams } from './pages/Teams'
 import { FIRST_VIEW, Statistics } from './pages/Statistics'
-import { Shell, TEAM_PAGES, type Area, type Page } from './Shell'
+import { Shell, TEAM_PAGES, type Area, type Page, type SoloPage } from './Shell'
 import { Unsaved } from './Unsaved'
 import { FIRST_TEAM_VIEW } from './teams'
 import { useEntries } from './useEntries'
+import { useWayBack } from './useWayBack'
 
 const HIGHLIGHT_TIME = 8_000
 /** spec: STAT-007.S1 */
 const FIRST_FILTERS: Filters = { period: 'season', queue: null, role: null }
+
+/** The page of a champion takes the place of the page it was opened from. Its filters are its own, so that the other page stays as it was left. spec: STAT-015.S3 */
+interface Opened {
+  champion: Champion
+  from: SoloPage
+  filters: Filters
+}
 
 export function App() {
   const [state, setState] = useState<AppState>()
@@ -36,7 +45,8 @@ export function App() {
   const [counterView, setCounterView] = useState(FIRST_COUNTER_VIEW)
   const [teamView, setTeamView] = useState(FIRST_TEAM_VIEW)
   const entries = useEntries()
-  const [champion, setChampion] = useState<Champion | null>(null)
+  const [opened, setOpened] = useState<Opened | null>(null)
+  const wayBack = useWayBack(opened !== null)
   const [adding, setAdding] = useState(false)
   const [highlighted, setHighlighted] = useState<string | null>(null)
 
@@ -56,13 +66,22 @@ export function App() {
     return () => clearTimeout(timer)
   }, [highlighted])
 
-  /** The settings belong to both areas. */
-  function setPage(next: Page) {
+  /** Opens a page as it was left there: by a button inside another page, or by the switch of the areas. */
+  function go(next: Page) {
     openPage(next)
+    // The settings belong to both areas.
     if (next === 'settings') return
     const of = TEAM_PAGES.some((each) => each === next) ? 'team' : 'solo'
     setArea(of)
     setLast((before) => ({ ...before, [of]: next }))
+  }
+  /** A page that was chosen in the sidebar shows itself, and nothing that was opened inside it. spec: STAT-015.S3, CNTR-006.S3 */
+  function choose(next: Page) {
+    if (next !== opened?.from) wayBack.forget()
+    setOpened(null)
+    if (next === 'counter') setCounterView((now) => ({ ...now, enemy: null, answer: null }))
+    if (TEAM_PAGES.some((each) => each === next)) setTeamView((now) => ({ ...now, tab: null, player: null, fixture: null }))
+    go(next)
   }
 
   if (!state) return null
@@ -83,24 +102,39 @@ export function App() {
     onFilters: setFilters,
     onAdd: add,
     onSelectAll: () => select(accounts.map(({ id }) => id)),
-    onChampion(opened: Champion) {
-      setChampion(opened)
-      setPage('champion')
+  }
+  const forTeams = {
+    ...{ status, sync, locale },
+    view: teamView,
+    onView: setTeamView,
+    // Else the player in the tab would cover the page.
+    onPage: (next: Page) => {
+      setTeamView((now) => ({ ...now, tab: null }))
+      go(next)
     },
   }
-  const forTeams = { ...{ status, sync, locale }, view: teamView, onView: setTeamView, onPage: setPage }
-  const forCounters = { ...forPage, view: counterView, onView: setCounterView, entries, onPool: () => setPage('pool') }
+  const teamPage = TEAM_PAGES.find((each) => each === page)
+  /** A page that opens champions. It stays behind the open one. */
+  const withChampions = (own: SoloPage, content: (onChampion: OpensChampions['onChampion']) => ReactNode) =>
+    (page === own || opened?.from === own) && (
+      <Activity mode={page === own && !opened ? 'visible' : 'hidden'}>
+        {content((champion, first = filters) => {
+          wayBack.leave()
+          setOpened({ champion, from: own, filters: first })
+        })}
+      </Activity>
+    )
   function showChampions() {
     setView({ ...view, grouping: 'champion', champion: null })
-    setPage('statistics')
+    go('statistics')
   }
   return (
     <Shell
       page={page}
-      onPage={setPage}
+      inTab={teamPage !== undefined && teamView.tab !== null}
+      onPage={choose}
       area={area}
-      onArea={(next) => setPage(last[next])}
-      champion={champion}
+      onArea={(next) => go(last[next])}
       status={status}
       sync={sync}
       locale={locale}
@@ -110,24 +144,38 @@ export function App() {
       onSelect={select}
       onAdd={add}
       notice={<Unsaved entries={entries} />}
+      main={wayBack.main}
     >
-      {page === 'overview' && <Overview {...forPage} onAllChampions={showChampions} />}
-      {page === 'statistics' && <Statistics {...forPage} view={view} onView={setView} />}
-      {page === 'champion' && champion && (
+      {opened && page === opened.from && (
         <ChampionPage
-          key={champion.id}
+          key={opened.champion.id}
           {...forPage}
-          champion={champion}
+          champion={opened.champion}
+          from={opened.from}
+          onBack={() => setOpened(null)}
+          filters={opened.filters}
+          onFilters={(next) => setOpened({ ...opened, filters: next })}
           opponents={view.opponents}
           onOpponents={(opponents) => setView({ ...view, opponents })}
         />
       )}
-      {page === 'pool' && <Pool {...forPage} view={poolView} onView={setPoolView} />}
-      {page === 'matchups' && <MatchupsPage {...forCounters} />}
-      {page === 'counter' && <CounterPick {...forCounters} />}
-      {page === 'teams' && <Teams {...forTeams} />}
-      {page === 'facts' && <Facts {...forTeams} />}
-      {page === 'comparison' && <Comparison {...forTeams} />}
+      {withChampions('overview', (onChampion) => (
+        <Overview {...forPage} onChampion={onChampion} onAllChampions={showChampions} />
+      ))}
+      {withChampions('statistics', (onChampion) => (
+        <Statistics {...forPage} onChampion={onChampion} view={view} onView={setView} />
+      ))}
+      {withChampions('pool', (onChampion) => (
+        <Pool {...forPage} onChampion={onChampion} view={poolView} onView={setPoolView} />
+      ))}
+      {page === 'counter' && <CounterPick {...forPage} view={counterView} onView={setCounterView} entries={entries} onPool={() => go('pool')} />}
+      {teamPage && (
+        <TeamTabs {...forTeams} page={teamPage}>
+          {teamPage === 'teams' && <Teams {...forTeams} />}
+          {teamPage === 'facts' && <Facts {...forTeams} />}
+          {teamPage === 'matches' && <Matches {...forTeams} />}
+        </TeamTabs>
+      )}
       {page === 'settings' && (
         <Settings keyEnd={keyEnd} keyRejected={keyRejected} sources={status.sources} storage={storage} locale={locale} />
       )}

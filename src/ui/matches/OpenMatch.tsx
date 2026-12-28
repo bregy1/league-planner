@@ -1,0 +1,167 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { resultAfter, withGame, withoutGame, type Fixture, type FixtureInput, type Result } from '../../core/fixture'
+import type { Champion } from '../../core/types'
+import { isFocusLost } from '../comparison/focus'
+import { pictureAttempt } from '../PageBar'
+import type { TeamProps } from '../teams'
+import { useAnswer } from '../useAnswer'
+import { Draft } from './Draft'
+import { Head, RemoveGame } from './Head'
+import { forget, inTurn } from './keeper'
+import { Results } from './Results'
+import { useMatch } from './useMatch'
+import { matchDay } from './words'
+
+interface Props extends TeamProps {
+  id: string
+  /** The game that is open. */
+  number: number
+}
+
+const inputOf = ({ id, team, date, league, withDraft, fearless }: Fixture): FixtureInput => ({ id, teamId: team.id ?? '', date, league, withDraft, fearless })
+async function saveSettings(fixture: Fixture) {
+  const result = await window.api.saveFixture(inputOf(fixture))
+  if (!result.ok) throw new Error(result.reason)
+}
+
+/** SCR-match. spec: MATCH-002 to MATCH-005 */
+export function OpenMatch(props: Props) {
+  const { id, number, status, sync, locale, view, onView, onPage } = props
+  const { t, i18n } = useTranslation()
+  const match = useMatch(id, number, [sync, status])
+  const { page, fixture, failed, moving, change, changeGame, moveGames } = match
+  const listed = useAnswer(() => window.api.getChampions(), [status])
+  const title = useRef<HTMLHeadingElement>(null)
+  /** `times`: the same sentence twice is read out twice. */
+  const [said, setSaid] = useState({ text: '', times: 0 })
+  const say = (text: string) => setSaid(({ times }) => ({ text, times: times + 1 }))
+  /** A game could not be added or removed, or the match not deleted. */
+  const [problem, setProblem] = useState(false)
+  const isThere = fixture !== null
+  useEffect(() => {
+    if (!isThere) return
+    title.current?.closest('.page')?.scrollTo(0, 0)
+    // The field for the next champion has taken it already, if there is one.
+    if (isFocusLost()) title.current?.focus({ preventScroll: true })
+  }, [isThere])
+  const toList = () => onView({ ...view, fixture: null })
+  // It was deleted in the meantime.
+  useEffect(() => {
+    if (page !== null) return
+    forget(id)
+    toList()
+  }, [page === null])
+
+  /** Also those of the stored games, which can be missing in the list of the current patch. */
+  const champions = useMemo(() => {
+    const all = new Map<number, Champion>()
+    const lanes = page?.comparison?.lanes ?? []
+    for (const { champion } of lanes.flatMap(({ ours, theirs }) => [...ours, ...theirs])) all.set(champion.id, champion)
+    const places = page ? [...page.advice.places.us, ...page.advice.places.them].flatMap(({ champion }) => champion ?? []) : []
+    for (const champion of [...places, ...(listed ?? [])]) all.set(champion.id, champion)
+    return all
+  }, [page, listed])
+
+  const game = fixture?.games.find((each) => each.number === number)
+  if (!fixture || !game) return null
+  const attempt = pictureAttempt(status, sync)
+  const open = (game: number) => onView({ ...view, fixture: { id, game } })
+  const gameName = (number: number) => t('match.game', { n: number })
+
+  async function addGame() {
+    const next = fixture!.games.length + 1
+    const done = await moveGames(withGame, () => window.api.addGame(id), () => {
+      say(t('match.game.added', { n: next }))
+      open(next)
+    })
+    setProblem(!done)
+  }
+  async function removeGame() {
+    const isLast = number === fixture!.games.length
+    const done = await moveGames((games) => withoutGame(games, number), () => window.api.removeGame(id, number), () => {
+      say(t('match.game.removed', { n: number }))
+      if (isLast) open(number - 1)
+    })
+    setProblem(!done)
+    title.current?.focus({ preventScroll: true })
+  }
+  function setResult(pressed: Result) {
+    const result = resultAfter(game!.result, pressed)
+    changeGame(number, (now) => ({ ...now, result }))
+    say(result ? t(`match.result.said.${result}`, { game: gameName(number) }) : t('match.result.said.none', { game: gameName(number) }))
+  }
+  const settings = (changed: Partial<Pick<Fixture, 'withDraft' | 'fearless' | 'date' | 'league'>>) => change('settings', (now) => ({ ...now, ...changed }), saveSettings)
+  function remove() {
+    void inTurn(() => window.api.removeFixture(id)).then(
+      () => {
+        forget(id)
+        toList()
+      },
+      () => setProblem(true),
+    )
+  }
+
+  const results = <Results result={game.result} onResult={setResult} />
+  const removes = fixture.games.length > 1 && <RemoveGame number={number} disabled={failed || moving} onRemove={() => void removeGame()} />
+  return (
+    <>
+      <Head
+        {...{ fixture, number, title, locale }}
+        onList={toList}
+        onGame={open}
+        onAdd={failed || moving ? null : () => void addGame()}
+        onWhen={(changed) => {
+          settings(changed)
+          say(t('match.when.said', { league: t(`match.league.${changed.league}`), date: matchDay(i18n.language, changed.date) }))
+        }}
+        onFearless={(fearless) => settings({ fearless })}
+        onDelete={remove}
+      />
+      <p className="said" role="status">
+        <span key={said.times}>{said.text}</span>
+      </p>
+      {problem && (
+        <p className="error" role="alert">
+          {t('matches.problem.failed')}
+        </p>
+      )}
+      {failed && (
+        <p className="error" role="alert">
+          {t('match.unsaved')}{' '}
+          <button type="button" onClick={match.again}>
+            {t('match.unsaved.again')}
+          </button>
+        </p>
+      )}
+      {/* The numbers of the games are about to change, so nothing is entered meanwhile. */}
+      <div className="entries" inert={moving}>
+        {!fixture.withDraft ? (
+          <section className="without">
+            <h2>{t('match.without', { n: number })}</h2>
+            <div>
+              {results}
+              <span className="dim">{t('match.without.text')}</span>
+              {fixture.team.id !== null && (
+                <button type="button" onClick={() => settings({ withDraft: true })}>
+                  {t('match.without.add')}
+                </button>
+              )}
+              {removes}
+            </div>
+          </section>
+        ) : (
+          page && (
+            <Draft
+              // Another number after a game was removed is another game.
+              key={`${number} ${fixture.games.length}`}
+              {...{ match, page, fixture, number, champions, results, attempt, status, locale, view, onView, onPage }}
+              say={say}
+              remove={removes}
+            />
+          )
+        )}
+      </div>
+    </>
+  )
+}

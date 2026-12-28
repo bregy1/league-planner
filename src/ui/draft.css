@@ -1,86 +1,1092 @@
-/* The questions of SCR-comparison and the facts of SCR-facts. Everything lives under .comparison. The values are those of spec/design/mockups/draft.html. */
-
-/* The questions, each with its short answer */
-.comparison .asks {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1px;
-  background: var(--bans-line);
-  border-radius: 4px;
+/* SCR-matches and SCR-match: the matches of the team, and the draft of a game. Everything lives under .matches. The values are those of spec/design/mockups/matches.html. */
+.matches {
+  --them-ground: #291811;
+  --us-ground: #1b1735;
+  --questions: #121d33;
+  --questions-line: #213357;
+  /* Holds what is only for screen readers, which would else make the window scroll. */
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
-.comparison .ask {
+.matches > * {
+  min-width: 0;
+}
+.matches ul,
+.matches ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.matches h3 {
+  margin: 0;
+  padding: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.matches small {
+  font-size: 12px;
+}
+.matches b.mono {
+  font-weight: 500;
+}
+/* Only for screen readers. */
+.matches .said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.matches .portrait {
+  display: block;
+}
+.matches span.portrait {
+  display: grid;
+}
+/* On a picture and in boxes that hide their overflow, a ring outside would be cut. */
+.matches :is(.slot, .ban, .mini, .question, .fold):focus-visible,
+.matches :is(.advice, .questions, .match, .large) :focus-visible {
+  outline-offset: -2px;
+}
+
+/* The head */
+.matches .pageName {
+  min-width: 0;
+}
+/* One line at 1366 px, also with three games. */
+.matches .top {
+  column-gap: 10px;
+}
+.matches .top .pageName .outer ~ h1 {
+  font-size: 16px;
+}
+.matches .end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-inline-start: auto;
+}
+.matches .check {
   display: flex;
   align-items: center;
-  gap: 9px;
-  min-width: 0;
-  height: auto;
-  min-height: 56px;
-  padding: 6px 10px;
-  line-height: 1.3;
-  text-align: start;
-  white-space: normal;
-  background: var(--bans);
-  border-color: transparent;
+  gap: 6px;
+}
+.matches .filter {
+  display: inline-flex;
+  flex-wrap: wrap;
+}
+.matches .filter button {
   border-radius: 0;
 }
-.comparison .ask:first-child {
-  border-start-start-radius: 4px;
+.matches .filter button + button {
+  margin-inline-start: -1px;
 }
-.comparison .ask:nth-child(4) {
-  border-start-end-radius: 4px;
+.matches .filter button:first-child {
+  border-start-start-radius: 3px;
+  border-end-start-radius: 3px;
 }
-.comparison .ask:last-child {
-  border-end-end-radius: 4px;
+.matches .filter button:last-child {
+  border-start-end-radius: 3px;
+  border-end-end-radius: 3px;
 }
-.comparison .ask:nth-last-child(4) {
-  border-end-start-radius: 4px;
-}
-.comparison button.ask:hover {
-  background: var(--bans-line);
-}
-.comparison button.ask[aria-pressed='true'] {
-  background: #3a1a3c;
+.matches .filter button[aria-pressed='true'] {
+  position: relative;
+  background: var(--active);
   border-color: var(--accent);
 }
-.comparison .ask .faces .portrait {
+/* Results are the one place with green and red, always together with the word. spec: MATCH-006.S4 */
+.matches .filter button[data-result='won'][aria-pressed='true'] {
+  background: #1d5a35;
+  border-color: #3ecf74;
+}
+.matches .filter button[data-result='lost'][aria-pressed='true'] {
+  background: #6b2329;
+  border-color: #ff5a5f;
+}
+.matches .word {
+  font-weight: 600;
+}
+.matches [data-result='won'] .word,
+.matches .word[data-result='won'] {
+  color: #6fe39a;
+}
+.matches [data-result='lost'] .word,
+.matches .word[data-result='lost'] {
+  color: #ff9497;
+}
+.matches .entries {
+  display: contents;
+}
+.matches .when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.matches .when .quiet {
+  padding: 0 5px;
+}
+.matches .when .error:empty {
+  display: none;
+}
+.matches .sure {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.matches .danger {
+  background: #6b2329;
+  border-color: #ff5a5f;
+}
+
+/* A new match */
+.matches .new {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 16px;
+  padding: 12px 14px;
+  background: var(--panel);
+  border-radius: 4px;
+}
+.matches .new > p:not(.error) {
+  align-self: center;
+}
+.matches .new .noOwn {
+  max-width: 230px;
+  color: var(--ink-dim);
+}
+.matches .new label {
+  display: grid;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+.matches .new :is(select, input) {
+  font-size: 13px;
+}
+.matches .new select {
+  max-width: 220px;
+}
+.matches .new .check {
+  display: flex;
+  gap: 6px;
+  min-height: 28px;
+  font-size: 13px;
+  color: var(--ink);
+}
+.matches .new .primary {
+  height: 34px;
+  padding: 0 18px;
+  font-weight: 600;
+}
+.matches .new .error {
+  flex: 1 0 100%;
+}
+.matches .new .error:empty {
+  display: none;
+}
+
+/* Our games together */
+.matches .stats {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 1px;
+  margin-top: 4px;
+  overflow: hidden;
+  background: var(--line);
+  border-radius: 4px;
+}
+.matches .stats li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  background: var(--panel);
+}
+.matches .stats b {
+  font-weight: 600;
+}
+.matches .stats .number {
+  font-size: 20px;
+  line-height: 1.2;
+}
+.matches .stats small {
+  display: block;
+  color: var(--ink-dim);
+}
+.matches .stats .portrait {
   width: 32px;
   height: 32px;
 }
-.comparison .ask .faces > * + * {
-  margin-inline-start: -8px;
+
+/* All matches */
+.matches .history {
+  display: grid;
+  gap: 10px;
 }
-.comparison .words {
+.matches .match {
+  overflow: hidden;
+  background: var(--panel);
+  border-radius: 4px;
+}
+.matches .match > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 34px;
+  padding: 3px 10px;
+  background: var(--head);
+}
+.matches .match h3 {
   min-width: 0;
+  font-weight: 400;
 }
-.comparison .words > * {
-  display: block;
-}
-.comparison .words span {
-  font-size: 12px;
-  color: var(--ink-head);
-}
-.comparison .words b {
-  font-size: 13.5px;
+.matches .match h3 b {
+  margin-inline: 8px;
   font-weight: 600;
 }
-.comparison .find {
-  flex-wrap: wrap;
-  gap: 2px 8px;
-  width: 100%;
-  font-size: 12px;
-}
-.comparison .find label {
+.matches .match header :is(.dim, .quiet) {
   color: var(--ink-head);
 }
-.comparison .find .search {
-  flex: 1 1 150px;
-  width: auto;
+.matches .match header .end button {
+  height: 24px;
+  font-size: 12px;
 }
-.comparison .find .missed {
-  flex: 1 0 100%;
+.matches .state {
+  font-weight: 600;
+}
+.matches .match[data-outcome='won'] > header {
+  background: #1d5a35;
+}
+.matches .match[data-outcome='lost'] > header {
+  background: #6b2329;
+}
+.matches .match[data-outcome] .danger {
+  background: #3a1519;
+}
+.matches .fold {
+  height: auto;
+  min-height: 26px;
+  padding: 0 4px;
+  line-height: 1.4;
+  text-align: start;
+  white-space: normal;
+  background: none;
+  border-color: transparent;
+}
+.matches .game {
+  display: grid;
+  grid-template-columns: 74px 74px minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 48px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.matches .game:last-child {
+  border-bottom: 0;
+}
+.matches .game[data-result='won'] {
+  background: #12331f;
+  border-color: #1f5232;
+  box-shadow: inset 4px 0 #3ecf74;
+}
+.matches .game[data-result='lost'] {
+  background: #3a1519;
+  border-color: #5c2328;
+  box-shadow: inset 4px 0 #ff5a5f;
+}
+.matches .against,
+.matches .five {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.matches .against {
+  gap: 4px 12px;
+}
+.matches .five {
+  gap: 3px;
+}
+.matches .five .portrait {
+  width: 30px;
+  height: 30px;
 }
 
-/* The answers */
+/* A game without a draft */
+.matches .without {
+  overflow: hidden;
+  background: var(--panel);
+  border-radius: 4px;
+}
+.matches .without h2 {
+  padding: 4px 10px;
+  background: var(--head);
+}
+.matches .without > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+}
+
+/* The draft: our team, whose turn it is, their team */
+.matches .tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.matches .stage {
+  display: grid;
+  grid-template: 'bansUs phase bansThem' auto 'us middle them' minmax(0, auto) / 232px minmax(0, 1fr) 232px;
+  gap: 8px 10px;
+}
+.matches .bans {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.matches .bans.us {
+  grid-area: bansUs;
+}
+.matches .bans.them {
+  grid-area: bansThem;
+  justify-content: end;
+}
+.matches .ban {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  overflow: hidden;
+  color: var(--ink-dim);
+  background: var(--frame);
+}
+.matches .ban .portrait {
+  width: 100%;
+  height: 100%;
+  filter: grayscale(0.55) brightness(0.8);
+}
+.matches .ban.set::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top right, transparent 47%, #fc6165 48% 52%, transparent 53%);
+}
+.matches [aria-current='step'] {
+  border: 2px solid var(--accent);
+  box-shadow: 0 0 0 2px #e07fd355;
+}
+.matches .phase {
+  grid-area: phase;
+  text-align: center;
+}
+.matches .phase strong {
+  display: block;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.matches .phase span {
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+.matches .team {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  min-width: 0;
+}
+.matches .team.us {
+  grid-area: us;
+}
+.matches .team.them {
+  grid-area: them;
+}
+.matches .slot {
+  position: relative;
+  /* Its layers stay below the head of the page. */
+  isolation: isolate;
+  display: grid;
+  align-content: end;
+  width: 100%;
+  height: 78px;
+  padding: 0;
+  overflow: hidden;
+  text-align: start;
+  white-space: normal;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+}
+.matches .us .slot {
+  background: var(--us-ground);
+}
+.matches .them .slot {
+  background: var(--them-ground);
+}
+.matches .slot[aria-current='step'] {
+  border: 2px solid var(--accent);
+}
+.matches .slot .artwork {
+  inset: 0;
+  width: 100%;
+  object-position: 50% 22%;
+  mask-image: none;
+}
+/* The picture gets dark where the name stands. */
+.matches div.slot::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: linear-gradient(transparent, #0b0d18d9 50%);
+}
+.matches .slot > :not(.artwork) {
+  z-index: 2;
+}
+.matches .slot .caption {
+  position: relative;
+  min-width: 0;
+  padding: 3px 8px 4px;
+  line-height: 1.3;
+}
+.matches .slot .caption > b {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+}
+.matches .slot .caption > small {
+  display: block;
+  overflow: hidden;
+  color: var(--ink-head);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.matches .slot > .tools {
+  position: absolute;
+  inset: 4px 4px auto;
+  display: flex;
+  gap: 4px;
+  justify-content: flex-end;
+}
+.matches .tools > * {
+  height: 24px;
+  font-size: 12px;
+}
+.matches .tools > :is(select, .off) {
+  background: #0b0d18cc;
+}
+/* As wide as its longest role, in every language. */
+.matches .tools > select {
+  min-width: 0;
+  padding: 0 2px;
+}
+.matches .tools > .off {
+  flex: none;
+  width: 24px;
+  padding: 0;
+}
+.matches .tools > .unsure {
+  flex: none;
+  margin-right: auto;
+  padding: 0 5px;
+  color: #0b0d18;
+  background: #fff;
+}
+.matches .guess {
+  display: flex;
+  gap: 6px;
+  margin-top: 3px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.matches .guess > span:not(.said) {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.matches .guess .portrait {
+  width: 20px;
+  height: 20px;
+}
+.matches .kind {
+  padding: 3px 2px 0;
+  font-size: 12px;
+}
+.matches .kind .lengths {
+  display: flex;
+  height: 6px;
+  margin: 2px 0;
+  overflow: hidden;
+  border-radius: 2px;
+}
+.matches .kind .physical {
+  background: #d98b4a;
+}
+.matches .kind .magic {
+  background: #59b8d6;
+}
+.matches .kind .real {
+  background: #dfe3ea;
+}
+.matches .kind .term {
+  line-height: 1.4;
+  white-space: normal;
+}
+.matches .kind b {
+  font-weight: 600;
+  color: var(--bad);
+}
+.matches .substitutes {
+  display: grid;
+  gap: 4px;
+  padding: 3px 2px 0;
+  font-size: 12px;
+}
+.matches .substitutes label {
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr);
+  align-items: center;
+  color: var(--ink-dim);
+}
+.matches .substitutes select {
+  min-width: 0;
+  height: 24px;
+  padding: 0 4px;
+}
+
+/* The field for the next champion */
+.matches .middle {
+  grid-area: middle;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.matches .chooser,
+.matches .chooser > div {
+  display: grid;
+  gap: 4px;
+}
+.matches .chooser form {
+  display: flex;
+  gap: 6px;
+}
+.matches .chooser input {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  font-size: 15px;
+  border-color: var(--accent);
+}
+.matches .chooser form button {
+  height: 34px;
+}
+.matches .chooser p:empty {
+  display: none;
+}
+.matches .chooser p {
+  font-size: 12px;
+  color: var(--ink-head);
+}
+.matches .hits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.matches .mini {
+  width: 33px;
+  height: 33px;
+  padding: 0;
+  overflow: hidden;
+}
+.matches .mini .portrait {
+  width: 100%;
+  height: 100%;
+}
+.matches .mini[data-first] {
+  border: 2px solid var(--accent);
+}
+.matches .mini[aria-disabled='true'] {
+  cursor: default;
+}
+.matches .mini[aria-disabled='true'] .portrait {
+  opacity: 0.4;
+  filter: grayscale(1);
+}
+.matches .ofRole {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  align-items: center;
+}
+.matches .ofRole > :first-child {
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+.matches .complete {
+  display: grid;
+  place-items: center;
+  padding: 22px;
+  background: var(--panel);
+  border-radius: 4px;
+}
+.matches .complete button {
+  height: 34px;
+  padding: 0 18px;
+}
+.matches .goneBefore {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+.matches .goneBefore ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.matches .goneBefore .portrait {
+  width: 26px;
+  height: 26px;
+  filter: grayscale(0.55) brightness(0.8);
+}
+
+/* The advice */
+.matches .none {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 10px 14px;
+  background: var(--panel);
+  border-radius: 4px;
+}
+.matches .large {
+  --plain: var(--us-ground);
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-content: end;
+  min-height: 100px;
+  overflow: hidden;
+  background: var(--plain);
+  border-radius: 4px;
+}
+.matches .large.them {
+  --plain: var(--them-ground);
+}
+.matches .large .artwork {
+  width: 70%;
+  object-position: 50% 20%;
+  mask-image: none;
+}
+.matches .large::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: linear-gradient(90deg, var(--plain) 32%, color-mix(in srgb, var(--plain) 80%, transparent) 74%, transparent);
+}
+.matches .large > div {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: end;
+  gap: 16px;
+  padding: 10px 14px;
+}
+.matches .large > div > div {
+  min-width: 0;
+}
+.matches .large strong {
+  font: 600 50px/1.05 'IBM Plex Sans', sans-serif;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+.matches .large h2 {
+  font-size: 22px;
+  line-height: 1.15;
+}
+.matches .large p {
+  color: var(--ink-head);
+}
+.matches .advice {
+  overflow: hidden;
+  background: var(--panel);
+  border-radius: 4px;
+}
+.matches .advice > header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 10px;
+  padding: 4px 10px;
+  color: var(--ink-head);
+  background: var(--head);
+}
+.matches .advice h2 {
+  color: var(--ink);
+}
+.matches .line {
+  display: grid;
+  grid-template-columns: 92px 34px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0 9px;
+  min-height: 42px;
+  padding: 3px 8px 3px 10px;
+  border-top: 1px solid var(--line);
+}
+.matches .line > .portrait {
+  width: 34px;
+  height: 34px;
+}
+.matches .line > button {
+  height: 26px;
+  font-size: 12px;
+}
+.matches .whose,
+.matches .what {
+  min-width: 0;
+  line-height: 1.25;
+}
+.matches .whose small,
+.matches .what small {
+  display: block;
+  color: var(--ink-dim);
+}
+.matches .whose small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.matches .line b {
+  font-weight: 600;
+}
+.matches .value {
+  font: 500 16px 'IBM Plex Mono', monospace;
+}
+.matches .quietLine {
+  grid-template-columns: 92px minmax(0, 1fr);
+  color: var(--ink-dim);
+}
+.matches .quietLine.only {
+  grid-template-columns: minmax(0, 1fr);
+}
+.matches .quietLine .whose,
+.matches .likely {
+  color: var(--ink);
+}
+.matches .tag {
+  height: 18px;
+  margin-inline-start: 6px;
+  padding: 0 4px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-head);
+  background: none;
+  border-color: var(--ink-mute);
+}
+.matches .likely {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  font-size: 12px;
+}
+.matches .likely li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.matches .likely .portrait {
+  width: 26px;
+  height: 26px;
+}
+.matches .why {
+  columns: 2;
+  column-gap: 18px;
+  padding: 6px 10px 9px;
+  background: #10141b;
+  border-top: 1px solid var(--line);
+}
+.matches .why li {
+  break-inside: avoid;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 24px;
+  border-bottom: 1px solid var(--line);
+}
+.matches .why li > :last-child {
+  flex: none;
+}
+.matches .why small {
+  color: var(--ink-dim);
+}
+.matches .why .sum {
+  font-weight: 600;
+  border-bottom-color: var(--line-strong);
+}
+
+/* The questions, in order */
+.matches .questions {
+  overflow: hidden;
+  background: var(--questions);
+  border-radius: 4px;
+}
+.matches .questions > h2 {
+  padding: 6px 12px;
+  font-size: 14px;
+  background: var(--questions-line);
+}
+.matches .questions > ol > li + li {
+  border-top: 1px solid var(--questions-line);
+}
+.matches .question {
+  display: grid;
+  grid-template-columns: 30px 330px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 10px;
+  width: 100%;
+  height: auto;
+  min-height: 44px;
+  padding: 4px 12px;
+  font-size: 14.5px;
+  line-height: 1.35;
+  text-align: start;
+  white-space: normal;
+  background: none;
+  border-color: transparent;
+  border-radius: 0;
+}
+.matches .question:hover {
+  background: var(--questions-line);
+}
+.matches .mark {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  font: 600 17px/1 'IBM Plex Sans', sans-serif;
+  color: #08121f;
+  background: #4ba0ff;
+  border-radius: 50%;
+}
+.matches .mark[data-done] {
+  font-size: 14px;
+  color: #4ba0ff;
+  background: none;
+  border: 2px solid #4ba0ff;
+}
+.matches .asked {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.matches .asked b {
+  font-weight: 600;
+}
+.matches .asked small {
+  display: block;
+  font-size: 12.5px;
+  color: var(--ink-dim);
+}
+.matches .turn {
+  color: var(--ink-dim);
+}
+.matches .body {
+  display: grid;
+  gap: 6px;
+  max-width: 786px;
+  padding: 2px 14px 12px 52px;
+}
+.matches .body > * {
+  min-width: 0;
+}
+.matches .asking {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.matches .asking select {
+  max-width: 260px;
+}
+.matches .small {
+  justify-self: start;
+  height: 24px;
+  font-size: 12px;
+}
+.matches .answers :is(th, td) {
+  height: 38px;
+  padding: 2px 6px;
+  border-color: var(--questions-line);
+}
+.matches .answers thead :is(th, td) {
+  height: 24px;
+}
+.matches .answers thead th {
+  color: var(--ink-dim);
+}
+.matches .answers :is(th, td):first-child {
+  padding-inline-start: 0;
+}
+.matches .answers thead th:not(:first-child),
+.matches .answers td {
+  text-align: end;
+}
+.matches .answers .term {
+  display: inline-block;
+  color: inherit;
+}
+.matches .answers td {
+  font-family: 'IBM Plex Mono', monospace;
+}
+.matches .answers small {
+  display: block;
+  font-family: 'IBM Plex Sans', sans-serif;
+  line-height: 1.25;
+  color: var(--ink-dim);
+}
+.matches .answers td.text,
+.matches .left thead th:not(:first-child) {
+  font-family: inherit;
+  text-align: start;
+  white-space: normal;
+}
+.matches .left :is(th, td):not(:first-child) {
+  width: 45%;
+}
+.matches .ours {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.25;
+  white-space: normal;
+}
+.matches .faces {
+  flex: none;
+  display: flex;
+  gap: 2px;
+}
+.matches .body .portrait {
+  width: 28px;
+  height: 28px;
+}
+.matches .help {
+  display: grid;
+  gap: 4px;
+}
+.matches .help li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.matches .help small {
+  display: block;
+  color: var(--ink-dim);
+}
+.matches .bars {
+  display: grid;
+  gap: 8px;
+}
+.matches .bars li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+}
+.matches .bars .length {
+  grid-column: 1 / -1;
+  height: 10px;
+  overflow: hidden;
+  background: rgb(255 255 255 / 0.08);
+  border-radius: 2px;
+}
+.matches .bars i {
+  display: block;
+  height: 100%;
+  background: #ee7d3f;
+}
+.matches .bars small {
+  grid-column: 1 / -1;
+  color: var(--ink-dim);
+}
+.matches .decided {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0 8px;
+  margin-top: 4px;
+}
+.matches .decided label {
+  color: var(--mine);
+}
+.matches .decided small {
+  grid-column: 2;
+  color: var(--ink-dim);
+}
+.matches .age {
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+.matches .age .foot {
+  padding: 0;
+}
+
+@media (max-width: 1100px) {
+  .matches .stage {
+    grid-template-columns: 172px minmax(0, 1fr) 172px;
+  }
+  .matches .ban {
+    width: 31px;
+    height: 31px;
+  }
+  .matches .guess > span:nth-of-type(n + 4) {
+    display: none;
+  }
+  .matches .tools {
+    gap: 3px;
+  }
+  .matches .slot .caption > small {
+    white-space: normal;
+  }
+  .matches .large::before {
+    background: linear-gradient(90deg, var(--plain) 32%, color-mix(in srgb, var(--plain) 75%, transparent));
+  }
+  .matches .large strong {
+    font-size: 38px;
+  }
+  .matches .why {
+    columns: 1;
+  }
+  .matches .line {
+    grid-template-columns: 84px 30px minmax(0, 1fr) auto auto;
+    gap: 0 7px;
+  }
+  .matches .line > .portrait {
+    width: 30px;
+    height: 30px;
+  }
+  .matches .quietLine {
+    grid-template-columns: 84px minmax(0, 1fr);
+  }
+  .matches .question {
+    grid-template-columns: 30px 250px minmax(0, 1fr) auto;
+  }
+}
+
+/* The details of a player on SCR-player use these two as well. */
 .comparison .part > .dim,
 .comparison .part > :not(h3) + .dim {
   margin-top: 5px;
@@ -88,233 +1094,4 @@
 }
 .comparison .part h3 + .dim {
   margin-top: 0;
-}
-.comparison .bans ul {
-  display: grid;
-  gap: 1px;
-  margin: 5px -10px -8px;
-  background: var(--bans-line);
-}
-.comparison .bans li {
-  display: flex;
-  background: var(--bans);
-}
-.comparison .pick {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px;
-}
-.comparison .pick + * {
-  margin-top: 6px;
-}
-.comparison .pick button,
-.comparison .pick select {
-  height: 26px;
-  padding: 0 8px;
-  font-size: 12px;
-}
-.comparison .pick select {
-  max-width: 130px;
-}
-.comparison .pick button[aria-pressed='true'] {
-  background: var(--active);
-  border-color: var(--accent);
-}
-.comparison .two,
-.comparison .two > * {
-  display: flex;
-}
-.comparison .two {
-  flex-direction: column;
-  gap: 2px;
-  padding: 3px 0;
-  line-height: 18px;
-}
-.comparison .two > * {
-  align-items: center;
-  gap: 5px;
-}
-.comparison .two .portrait {
-  flex: none;
-  width: 18px;
-  height: 18px;
-}
-.comparison .answers .best > * {
-  background: var(--chosen);
-}
-/* The row a fact has led to. */
-.comparison .answers .asked > :first-child {
-  box-shadow: inset 3px 0 var(--accent);
-}
-.comparison .answers .planB {
-  font-family: 'IBM Plex Sans', sans-serif;
-  white-space: nowrap;
-}
-.comparison .answers.rest tbody th {
-  width: auto;
-  max-width: none;
-  padding-inline-end: 8px;
-}
-.comparison .answers.rest th:not(:first-child),
-.comparison .answers.rest td {
-  width: 50%;
-  padding-block: 4px;
-  font-family: 'IBM Plex Sans', sans-serif;
-  text-align: start;
-}
-.comparison .rest .faces {
-  flex-wrap: wrap;
-  gap: 3px;
-}
-.comparison .rest .portrait {
-  width: 24px;
-  height: 24px;
-}
-.comparison .bars {
-  display: grid;
-  gap: 8px;
-}
-.comparison .bars li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 2px 8px;
-}
-.comparison .bars .length {
-  grid-column: 1 / -1;
-  display: block;
-  height: 10px;
-  overflow: hidden;
-  background: rgb(255 255 255 / 0.08);
-  border-radius: 2px;
-}
-.comparison .bars i {
-  display: block;
-  height: 100%;
-  background: var(--them-bar);
-}
-.comparison .bars small {
-  grid-column: 1 / -1;
-  font-size: 12px;
-  color: var(--ink-dim);
-}
-
-/* The facts: the first one large on a picture, the others to read through */
-.comparison .catch {
-  --ground: var(--panel);
-  position: relative;
-  display: grid;
-  align-content: end;
-  min-height: 190px;
-  overflow: hidden;
-  background: var(--ground);
-  border-radius: 4px;
-}
-.comparison .catch.them {
-  --ground: var(--them-ground);
-}
-.comparison .catch.us {
-  --ground: var(--us-ground);
-}
-.comparison .catch .artwork {
-  inset: 0 0 0 auto;
-  width: 68%;
-  height: 100%;
-  object-position: 50% 22%;
-  mask-image: linear-gradient(90deg, transparent, #000 60%);
-}
-.comparison .catch > div {
-  position: relative;
-  max-width: 600px;
-  padding: 16px 18px;
-}
-.comparison .whose {
-  font-weight: 600;
-  color: var(--ink-head);
-}
-.comparison .catch strong {
-  display: block;
-  font: 600 58px/1 'IBM Plex Sans', sans-serif;
-  letter-spacing: -0.02em;
-}
-.comparison .catch .words {
-  font-size: 34px;
-  line-height: 1.1;
-}
-.comparison .catch h2 {
-  margin-top: 4px;
-  font-size: 20px;
-  line-height: 1.25;
-}
-.comparison .catch p {
-  margin-top: 4px;
-  color: var(--ink-head);
-}
-.comparison .catch button {
-  margin-top: 10px;
-}
-.comparison .facts {
-  display: grid;
-  gap: 1px;
-  overflow: hidden;
-  background: var(--line);
-  border-radius: 4px;
-}
-.comparison .fact {
-  display: grid;
-  grid-template-columns: 38px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0 10px;
-  min-height: 48px;
-  padding: 5px 10px;
-  background: var(--panel);
-  border-inline-start: 4px solid var(--ink-mute);
-}
-.comparison .fact.them {
-  background: var(--them-ground);
-  border-color: var(--them-bar);
-}
-.comparison .fact.us {
-  background: var(--us-ground);
-  border-color: var(--us-bar);
-}
-.comparison .fact .portrait {
-  width: 38px;
-  height: 38px;
-}
-.comparison .fact p {
-  font-size: 14px;
-  line-height: 1.35;
-}
-.comparison .fact b {
-  font-weight: 600;
-  color: #fff;
-}
-.comparison .fact small {
-  display: block;
-  font-size: 12.5px;
-  color: var(--ink-dim);
-}
-.comparison .fact button {
-  height: 26px;
-  font-size: 12px;
-}
-
-@media (max-width: 1100px) {
-  .comparison .asks {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .comparison .ask:nth-child(n) {
-    border-radius: 0;
-  }
-}
-@media (max-width: 800px) {
-  .comparison .fact {
-    grid-template-columns: 38px minmax(0, 1fr);
-  }
-  .comparison .fact button {
-    grid-column: 2;
-    justify-self: start;
-    margin-top: 4px;
-  }
 }

@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type ClipboardEvent, type FormEvent
 import { useTranslation } from 'react-i18next'
 import { REGIONS, type RegionId } from '../../core/regions'
 import { readRiotIds } from '../../core/riotIds'
-import { addDays, dayOf, LEAGUES, LISTED_DAYS, TEAM_LIMITS, type League, type Team } from '../../core/team'
+import { TEAM_LIMITS, type Team } from '../../core/team'
 import { count } from '../time'
 import {
   inputOf,
@@ -54,11 +54,8 @@ export function TeamForm({ draft, onDraft, stored, opened, onSaved, onCancel, sa
   const [filled, setFilled] = useState('')
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
-  const { kind, name, league, matchDay, region, players, typed } = draft
+  const { kind, name, region, players, typed } = draft
   const enemy = kind === 'enemy'
-  const today = dayOf(Date.now())
-  // One of the archive keeps its match day, however far back it lies. spec: SCOUT-004.S4
-  const storedDay = stored?.matchDay ?? null
   const accounts = stored?.players.flatMap((player) => player.accounts) ?? []
   const isUnknown = (riotId: string) => accounts.some(({ name, tag, notFound }) => notFound && `${name}#${tag}` === riotId)
 
@@ -66,8 +63,7 @@ export function TeamForm({ draft, onDraft, stored, opened, onSaved, onCancel, sa
   const playerId = (key: number) => `${id}-player-${key}`
   const accountId = (key: number) => `${id}-account-${key}`
   function fieldOf({ reason, key }: Problem): string {
-    if (reason === 'name' || reason === 'league') return `${id}-${reason}`
-    if (reason === 'matchDay' || reason === 'past') return `${id}-matchDay`
+    if (reason === 'name') return `${id}-name`
     if (key === undefined) return typedId
     return reason === 'playerName' ? playerId(key) : accountId(key)
   }
@@ -86,12 +82,12 @@ export function TeamForm({ draft, onDraft, stored, opened, onSaved, onCancel, sa
   /** What is wrong is said after the first try, and then until it is right. */
   function shown(): Problem | null {
     if (!problem || RIGHT_AWAY.includes(problem.reason)) return problem
-    const now = problemOf(draft, today, storedDay)
+    const now = problemOf(draft)
     return now?.reason === problem.reason && now.key === problem.key ? problem : null
   }
   const current = shown()
   function errorAt(field: string): string {
-    const problem = current && fieldOf(current) === field ? t(`teams.problem.${current.reason}`, { ...TEAM_LIMITS, days: LISTED_DAYS }) : ''
+    const problem = current && fieldOf(current) === field ? t(`teams.problem.${current.reason}`, TEAM_LIMITS) : ''
     if (field !== typedId || unread.length === 0) return problem
     const named = unread.slice(0, NAMED).join(', ')
     return `${t('teams.form.unreadable', { text: unread.length > NAMED ? `${named} …` : named })} ${problem}`.trim()
@@ -169,7 +165,7 @@ export function TeamForm({ draft, onDraft, stored, opened, onSaved, onCancel, sa
       const read = fill(typed)
       if (!read.readable) {
         // Both are said: what could not be read, and what is wrong with the rest.
-        setProblem(problemOf(read.draft, today, storedDay))
+        setProblem(problemOf(read.draft))
         goTo.current = typedId
         return
       }
@@ -182,7 +178,7 @@ export function TeamForm({ draft, onDraft, stored, opened, onSaved, onCancel, sa
       next = taken === 'existed' ? withPlayer(next, player.key, { typed: '' }) : taken
     }
     onDraft(next)
-    const found = problemOf(next, today, storedDay)
+    const found = problemOf(next)
     if (found) return wrong(found)
     setBusy(true)
     setFailed(false)
@@ -202,47 +198,17 @@ export function TeamForm({ draft, onDraft, stored, opened, onSaved, onCancel, sa
       <form noValidate autoComplete="off" onSubmit={(event) => void submit(event)}>
         <div className="teams-fields">
           {enemy && (
-            <>
-              <div>
-                <label htmlFor={`${id}-name`}>{t('teams.form.name')}</label>
-                <input
-                  {...field(`${id}-name`)}
-                  className="mine"
-                  maxLength={TEAM_LIMITS.name}
-                  value={name}
-                  onChange={(event) => onDraft({ ...draft, name: event.target.value })}
-                />
-                {error(`${id}-name`)}
-              </div>
-              <div>
-                <label htmlFor={`${id}-league`}>{t('teams.league')}</label>
-                <select
-                  {...field(`${id}-league`)}
-                  className="mine"
-                  value={league ?? ''}
-                  onChange={(event) => onDraft({ ...draft, league: event.target.value as League })}
-                >
-                  {LEAGUES.map((each) => (
-                    <option key={each} value={each}>
-                      {t(`teams.league.${each}`)}
-                    </option>
-                  ))}
-                </select>
-                {error(`${id}-league`)}
-              </div>
-              <div>
-                <label htmlFor={`${id}-matchDay`}>{t('teams.matchDay')}</label>
-                <input
-                  {...field(`${id}-matchDay`)}
-                  className="mine"
-                  type="date"
-                  min={stored?.archived ? undefined : addDays(today, -LISTED_DAYS)}
-                  value={matchDay ?? ''}
-                  onChange={(event) => onDraft({ ...draft, matchDay: event.target.value || null })}
-                />
-                {error(`${id}-matchDay`)}
-              </div>
-            </>
+            <div>
+              <label htmlFor={`${id}-name`}>{t('teams.form.name')}</label>
+              <input
+                {...field(`${id}-name`)}
+                className="mine"
+                maxLength={TEAM_LIMITS.name}
+                value={name}
+                onChange={(event) => onDraft({ ...draft, name: event.target.value })}
+              />
+              {error(`${id}-name`)}
+            </div>
           )}
           <div>
             <label htmlFor={`${id}-region`}>{t('teams.form.region')}</label>

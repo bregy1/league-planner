@@ -1,40 +1,53 @@
-import { expect, test, type Page } from '@playwright/test'
+// The matches of the team (SCR-matches) and the draft of a game (SCR-match).
+import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import type { Question } from '../../src/core/draft'
+import type { Entry, FixtureGame, Result, Side } from '../../src/core/fixture'
+import type { Role } from '../../src/core/match'
+import { openStore } from '../../src/data/store'
+import { dataFile, launch } from './helpers'
 import { seedPublic, type PublicPairs } from './seed'
-import { answerBox, ask, openTeamPage, say, seedTeams, shoot, withSeed, type SeedTeam } from './teamSeed'
+import { answerBox, ask, cutOff, dayIn, draftField, enterDraft, enterEnemy, openTeamPage, resize, say, seedTeams, shoot, showGerman, TEXTS, withSeed, type SeedGames, type SeedTeam } from './teamSeed'
 
-const [AATROX, AHRI, DARIUS, WUKONG, JARVAN, LEBLANC, NUNU, JINX, LEE] = [266, 103, 122, 62, 59, 7, 20, 222, 64] as const
+const [AATROX, AHRI, DARIUS, WUKONG, JARVAN, LEBLANC, NUNU, JINX, LEE, THRESH] = [266, 103, 122, 62, 59, 7, 20, 222, 64, 412] as const
 const [YASUO, ZED, SYLAS, VIKTOR, LUX, SYNDRA, LEONA] = [157, 238, 517, 112, 99, 134, 89] as const
 
+const played = (champion: number, games: number, wins: number, more: Partial<SeedGames> = {}): SeedGames => ({ champion, games, wins, ...more })
+/** The champion of their mid lane, which some of us met from another role. */
+const viktor = { against: { MIDDLE: VIKTOR } }
 const ENEMY: SeedTeam = {
   kind: 'enemy',
   name: 'Alpenfalken',
   players: [
-    { name: 'Granitkopf', role: 'TOP', games: [{ champion: DARIUS, games: 20, wins: 14 }, { champion: AATROX, games: 12, wins: 6 }, { champion: YASUO, games: 8, wins: 2 }] },
-    { name: 'Lawine', role: 'JUNGLE', games: [{ champion: WUKONG, games: 12, wins: 6 }, { champion: JARVAN, games: 11, wins: 5 }, { champion: LEE, games: 7, wins: 3 }] },
-    { name: 'Quarz', role: 'MIDDLE', games: [{ champion: VIKTOR, games: 30, wins: 20 }, { champion: ZED, games: 6, wins: 2 }] },
-    { name: 'Firn', role: 'BOTTOM', games: [{ champion: JINX, games: 16, wins: 9 }, { champion: LUX, games: 10, wins: 5 }] },
-    { name: 'Nebelhorn', role: 'UTILITY', games: [{ champion: LEONA, games: 15, wins: 8 }, { champion: LEBLANC, games: 10, wins: 5 }] },
-    { name: 'Murmel', role: 'JUNGLE', substitute: true, games: [{ champion: NUNU, games: 20, wins: 14 }, { champion: AHRI, games: 10, wins: 4 }] },
+    { name: 'Granitkopf', role: 'TOP', games: [played(DARIUS, 20, 14), played(AATROX, 12, 6), played(YASUO, 8, 2)] },
+    { name: 'Lawine', role: 'JUNGLE', games: [played(WUKONG, 12, 6), played(JARVAN, 11, 5), played(LEE, 7, 3)] },
+    { name: 'Quarz', role: 'MIDDLE', games: [played(VIKTOR, 30, 20), played(ZED, 12, 4)] },
+    { name: 'Firn', role: 'BOTTOM', games: [played(JINX, 16, 9), played(LUX, 10, 5)] },
+    { name: 'Nebelhorn', role: 'UTILITY', games: [played(LEONA, 15, 8), played(LEBLANC, 10, 5)] },
+    { name: 'Murmel', role: 'JUNGLE', substitute: true, games: [played(NUNU, 20, 14), played(AHRI, 10, 4)] },
   ],
   together: [{ players: ['Firn', 'Nebelhorn'], champions: [JINX, LEONA], games: 10, wins: 7 }],
 }
-/** The match after that one. One player is known, and nothing stands out. */
+/** Little is known about them: one plays what no source knows, one has few games, one none in the role. */
 const LATER: SeedTeam = {
   kind: 'enemy',
   name: 'Bergwoelfe',
   inDays: 12,
-  players: [{ name: 'Fossil', role: 'TOP', games: [AATROX, DARIUS, YASUO].map((champion) => ({ champion, games: 10, wins: 5 })) }],
+  players: [
+    { name: 'Fossil', role: 'TOP', games: [AATROX, DARIUS, YASUO].map((champion) => played(champion, 10, 5)) },
+    { name: 'Marder', role: 'JUNGLE', games: [played(SYLAS, 30, 15)] },
+    { name: 'Kauz', role: 'MIDDLE', games: [played(VIKTOR, 12, 6)] },
+    { name: 'Dachs', role: 'BOTTOM', games: [played(JINX, 10, 5, { role: 'TOP' })] },
+  ],
 }
 const OWN: SeedTeam = {
   kind: 'own',
   name: 'own',
   players: [
-    { name: 'Steinbock', role: 'TOP', games: [{ champion: SYLAS, games: 20, wins: 12 }, { champion: LEONA, games: 10, wins: 3 }] },
-    { name: 'Zimtstern', role: 'JUNGLE', games: [{ champion: LUX, games: 20, wins: 10 }, { champion: LUX, games: 10, wins: 8, against: { MIDDLE: VIKTOR } }] },
-    { name: 'Halm', role: 'MIDDLE', games: [{ champion: AHRI, games: 20, wins: 12 }, { champion: SYNDRA, games: 15, wins: 8 }] },
-    { name: 'Arve', role: 'BOTTOM', games: [{ champion: JINX, games: 20, wins: 12 }, { champion: AHRI, games: 12, wins: 6 }] },
-    { name: 'Moos', role: 'UTILITY', games: [{ champion: LEBLANC, games: 20, wins: 11 }, { champion: NUNU, games: 12, wins: 6 }] },
+    { name: 'Steinbock', role: 'TOP', games: [played(SYLAS, 30, 21), played(LEONA, 20, 8), played(AATROX, 15, 7), played(SYNDRA, 8, 8)] },
+    { name: 'Zimtstern', role: 'JUNGLE', games: [played(LUX, 20, 10), played(LUX, 10, 8, viktor)] },
+    { name: 'Halm', role: 'MIDDLE', games: [played(AHRI, 20, 12), played(SYNDRA, 15, 9), played(ZED, 20, 4)] },
+    { name: 'Arve', role: 'BOTTOM', games: [played(JINX, 20, 14), played(AHRI, 6, 3), played(AHRI, 6, 2, viktor)] },
+    { name: 'Moos', role: 'UTILITY', games: [played(LEBLANC, 20, 11), played(NUNU, 8, 2), played(NUNU, 4, 4, viktor)] },
   ],
   together: [{ players: ['Arve', 'Moos'], champions: [JINX, LEBLANC], games: 12, wins: 9 }],
 }
@@ -42,8 +55,9 @@ const OWN: SeedTeam = {
 /** Both sources say the same with 9,000 games, so a matchup is 0.9 times these points (ADR-0005). */
 const even = Object.fromEntries([AATROX, AHRI, DARIUS, WUKONG, JARVAN, LEBLANC, NUNU, JINX, LEE, YASUO, ZED, VIKTOR, LUX, LEONA].map((id) => [id, [0, 0]])) as Record<number, [number, number]>
 const PUBLIC: PublicPairs = [
-  [SYLAS, 'TOP', { ...even, [DARIUS]: [-5, -5] }],
+  [SYLAS, 'TOP', { ...even, [DARIUS]: [3, 3] }],
   [LEONA, 'TOP', { ...even, [DARIUS]: [-5, -5] }],
+  [AATROX, 'TOP', even],
   [LUX, 'JUNGLE', even],
   [AHRI, 'MIDDLE', { ...even, [VIKTOR]: [3, 3] }],
   [SYNDRA, 'MIDDLE', even],
@@ -52,241 +66,1127 @@ const PUBLIC: PublicPairs = [
   [LEBLANC, 'UTILITY', even],
   [NUNU, 'UTILITY', even],
 ]
-const seedMatch = (teams: SeedTeam[]) =>
+
+/** Bans of both sides in turn, beginning with us. Null is a ban that is not used. */
+const bans = (...champions: (number | null)[]): Entry[] => champions.map((champion, i) => ({ kind: 'ban', side: i % 2 ? 'them' : 'us', champion }))
+const NO_BANS = bans(null, null, null, null, null, null)
+const picks = (side: Side, ...champions: number[]): Entry[] => champions.map((champion) => ({ kind: 'pick', side, champion }))
+type SeedGame = Partial<Pick<FixtureGame, 'log' | 'result' | 'first' | 'roles'>>
+interface SeedMatch {
+  /** Counted from today. */
+  days: number
+  games: SeedGame[]
+  fearless?: boolean
+}
+
+/** Matches of a team in place of the one it has. */
+async function seedMatches(folder: string, name: string, matches: SeedMatch[]) {
+  const opened = openStore(dataFile(folder), 'drizzle')
+  if (!opened.ok) throw new Error(opened.problem)
+  const { teams, fixtures, close } = opened.store
+  for (const { id, team } of await fixtures.list()) if (team.name === name) await fixtures.remove(id)
+  const teamId = (await teams.list()).find((team) => team.name === name)!.id
+  for (const { days, games, fearless = true } of matches) {
+    const id = await fixtures.add({ teamId, date: dayIn(days), league: 'alpine', withDraft: true, fearless }, 'us', Date.now())
+    for (const [i, game] of games.entries()) {
+      if (i > 0) await fixtures.addGame(id, 'us', Date.now())
+      await fixtures.saveGame(id, { number: i + 1, first: 'us', result: null, log: [], roles: {}, notes: {}, ...game }, Date.now())
+    }
+  }
+  close()
+}
+/** One match for each team. `games`: those of the match against `ENEMY`, each with its own draft, so that one start shows many. */
+const seedMatch = (teams: SeedTeam[], games: SeedGame[] = [{}], fearless = false) =>
   withSeed(async (folder, riot) => {
+    // Both deal nearly only magic damage; everybody else in the stand-in deals mostly physical damage.
+    for (const champion of [AHRI, LUX]) riot.damage.set(champion, [1_000, 17_000, 2_000])
     await seedTeams(folder, riot, teams)
     await seedPublic(folder, PUBLIC)
+    if (teams.includes(ENEMY)) await seedMatches(folder, ENEMY.name, [{ days: 7, games, fearless }])
   })
 
-const nameOf = (question: string) => say('draft.answer', { question })
-const row = (page: Page, text: RegExp) => answerBox(page).getByRole('row', { name: text })
-const rows = (page: Page) => answerBox(page).getByRole('row').filter({ has: page.getByRole('rowheader') })
-/** The button that marks a champion as gone, for both teams. */
-const markGone = (page: Page, name: string) => page.getByRole('button', { name: `Mark ${name} as gone` }).first().click()
-const isOpen = (page: Page, question: Question) => expect(ask(page, question)).toHaveAttribute('aria-pressed', 'true')
+const card = (page: Page, name: string) => page.getByRole('article', { name: new RegExp(`against ${name}`) })
+const openButton = (place: Page | Locator, text: 'open' | 'continue', name: string) => place.getByRole('button', { name: say('matches.open.label', { text: say(`matches.${text}`), name }), exact: true })
+async function openMatch(page: Page, name = ENEMY.name) {
+  await openTeamPage(page, 'Matches')
+  await openButton(page, 'continue', name).click()
+  await expect(page.getByRole('heading', { level: 1, name: say('match.title', { name }) })).toBeVisible()
+}
+const toList = async (page: Page) => {
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Matches', exact: true })).toBeVisible()
+}
+const games = (page: Page) => page.getByRole('group', { name: say('match.games'), exact: true })
+async function openGame(page: Page, n: number) {
+  const button = games(page).getByRole('button', { name: new RegExp(`^${say('match.game', { n })}( |$)`) })
+  await button.click()
+  await expect(button).toHaveAttribute('aria-pressed', 'true')
+}
+const score = (page: Page) => page.getByRole('main').getByRole('banner').or(page.locator('main header.bar')).locator('.mono')
+const result = (page: Page, each: Result) => page.getByRole('group', { name: say('match.result') }).getByRole('button', { name: say(`match.result.${each}`), exact: true })
+/** The question that stands in the place of a button which deletes something. */
+const sure = (page: Page, question: string | RegExp) => page.getByRole('group', { name: question, exact: true })
+/** A text about one match, which names its day. */
+const dated = (key: string, name: string, days: number) =>
+  new RegExp(say(key, { n: 1, name: '@' }).replace('?', '\\?').replace('@', `${name} on \\w{3} ${Number(dayIn(days).slice(8))} \\w{3}( \\d{4})?`))
 
-test('@spec DRAFT-001.S1 DRAFT-001.S2 DRAFT-002.S1 DRAFT-002.S2 DRAFT-002.S3 DRAFT-002.S4 DRAFT-002.S5 the questions with their short answers, and what we draft as a pair', async () => {
-  const { app, page, stop } = await seedMatch([ENEMY, LATER, OWN])
-  await openTeamPage(page, 'Draft')
-  await expect(page.getByRole('region', { name: say('draft.asks') }).getByRole('button', { name: /\?/ })).toHaveText([
-    /What do we ban\?/,
-    /What do we draft botlane\?/,
-    /How do we counter .+\?/,
-    /What do we pick first\?/,
-    /Where are they thin\?\s*Mid: 1 known champion$/,
-    /What could they ban from us\?/,
-    /What is left for the next game\?\s*Zimtstern has 1 left$/,
-  ])
-  await isOpen(page, 'ban')
-  await expect(answerBox(page)).toHaveAccessibleName(nameOf('What do we ban?'))
+/** Makes that nothing of a game can be stored, or that it works again. */
+const setStoring = (app: ElectronApplication, works: boolean) =>
+  app.evaluate(({ ipcMain }, works) => {
+    type Handler = (event: unknown, ...input: unknown[]) => unknown
+    const { _invokeHandlers: handlers } = ipcMain as unknown as { _invokeHandlers: Map<string, Handler> }
+    const kept = globalThis as unknown as { saveGame?: Handler }
+    kept.saveGame ??= handlers.get('saveGame')!
+    ipcMain.removeHandler('saveGame')
+    ipcMain.handle('saveGame', works ? kept.saveGame : () => Promise.reject(new Error('The disk is full')))
+  }, works)
+/** What was entered last, as it is read out. */
+const said = (page: Page) => page.locator('main p.said[role=status]')
 
-  // They play Jinx and Leona most, so ours cannot be Jinx.
-  await ask(page, 'pair').click()
-  await isOpen(page, 'pair')
-  const foe = (role: string) => answerBox(page).getByRole('combobox', { name: say('draft.pair.foe', { role }) })
-  await expect(foe('Bot').locator('option:checked')).toHaveText('Jinx')
-  await expect(foe('Support').locator('option:checked')).toHaveText('Leona')
-  await expect(rows(page)).toHaveCount(2)
-  await expect(row(page, /Jinx/)).toHaveCount(0)
-  await shoot(app, page, 'draft-pair')
+const phase = (page: Page) => page.locator('.phase')
+const turn = (kind: Entry['kind'], side: Side, n: number) => say(`match.turn.${kind}.${side}`, { n })
+const bansOf = (page: Page, side: Side) => page.getByRole('group', { name: say(`match.bans.${side}`), exact: true })
+const five = (page: Page, side: Side) => page.getByRole('group', { name: say(`match.picks.${side}`), exact: true })
+const place = (page: Page, side: Side, role: Role) => five(page, side).locator(`[data-role=${role}]`)
+const large = (page: Page) => page.locator('.large')
+const list = (page: Page, title: 'advice.pick' | 'advice.guess' | 'advice.risk' | 'advice.ban.more' | 'advice.ban.little') => page.getByRole('region', { name: say(title), exact: true })
+/** Our open role in the list of advice. */
+const row = (page: Page, role: Role) => list(page, 'advice.pick').locator(`[data-role=${role}]`)
+const picture = (page: Page, name: string) => page.locator('.chooser').getByRole('button', { name, exact: true })
+const gone = (champion: string) => say('match.gone', { champion })
 
-  /*
-   * Against Lux it is one of ours. Jinx is good against her: 0.9 x 2 = 1.8, half of it for the two together.
-   * Played together: 12 games, 9 won.
-   */
-  await foe('Bot').selectOption({ label: 'Lux' })
-  await expect(rows(page)).toHaveCount(4)
-  await expect(rows(page).first()).toHaveText(/Jinx\s*LeBlanc\s*\d\d[.,]\d\s*\+0[.,]9\s*9 of 12\s*\d\d[.,]\d$/)
-  await expect(answerBox(page).getByRole('heading', { level: 2 })).toHaveText('Jinx + LeBlanc')
-  await expect(ask(page, 'pair')).toContainText('Jinx + LeBlanc')
-  await expect(row(page, /Ahri Nunu/)).toContainText('new')
+async function openAnswer(page: Page, question: Question) {
+  if ((await ask(page, question).getAttribute('aria-expanded')) !== 'true') await ask(page, question).click()
+  await expect(ask(page, question)).toHaveAttribute('aria-expanded', 'true')
+}
+const answerRow = (page: Page, name: string | RegExp) => answerBox(page).getByRole('row', { name })
+/** The rows of a table without its head, each as the text of its cells. */
+const cells = (page: Page) =>
+  answerBox(page)
+    .getByRole('table')
+    .evaluate((table: HTMLTableElement) => [...table.tBodies[0]!.rows].map((row) => [...row.cells].map((cell) => cell.textContent!.trim())))
+const shorts = (page: Page) => page.locator('[data-ask] .shortly')
 
-  await answerBox(page).getByRole('button', { name: 'Jungle and mid' }).click()
-  await expect(ask(page, 'pair')).toHaveText(/What do we draft jungle and mid\?\s*Lux \+ Ahri/)
-  await expect(rows(page)).toHaveText([/Lux\s*Ahri/, /Lux\s*Syndra/])
+test('@spec MATCH-001.S1 MATCH-001.S2 MATCH-001.S3 MATCH-006.S3 DRAFT-011.S1 the first match, from an empty app to its draft', async () => {
+  const { riot, page, stop } = await withSeed(async () => {})
+  for (const name of ['Granitkopf', 'Fossil']) riot.player(name, 'EUW', 'euw1')
+  await openTeamPage(page, 'Matches')
+  const intro = page.getByText(say('matches.none'), { exact: true })
+  const noTeam = page.getByRole('region', { name: say('matches.new'), exact: true })
+  await expect(noTeam).toContainText(say('matches.noTeam'))
+  expect((await intro.boundingBox())!.y).toBeLessThan((await noTeam.boundingBox())!.y)
+  await noTeam.getByRole('button', { name: say('matches.toTeams') }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Teams', exact: true })).toBeVisible()
+  await enterEnemy(page, ENEMY.name, ['Granitkopf#EUW'])
+  await enterEnemy(page, LATER.name, ['Fossil#EUW'])
 
-  // The question stays open while the app is open.
+  await openTeamPage(page, 'Matches')
+  const form = page.getByRole('form', { name: say('matches.new'), exact: true })
+  const [team, date, league] = [form.getByRole('combobox', { name: say('matches.foe'), exact: true }), form.getByLabel(say('matches.date'), { exact: true }), form.getByRole('combobox', { name: say('matches.league'), exact: true })]
+  const [withDraft, fearless] = [form.getByLabel(say('matches.withDraft')), form.getByLabel(say('match.fearless'))]
+  await expect(intro).toBeVisible()
+  await expect(withDraft).toBeChecked()
+  await expect(fearless).toBeChecked()
+  await expect(date).toHaveValue(dayIn(0))
+  await expect(form).toContainText(say('matches.noOwn'))
+
+  // Without a date nothing is stored, and the form says what is missing.
+  await date.fill('')
+  const create = form.getByRole('button', { name: say('matches.new'), exact: true })
+  await create.click()
+  await expect(form.getByRole('alert')).toHaveText(say('matches.problem.date'))
+  await expect(intro).toBeVisible()
+  await team.selectOption({ label: LATER.name })
+  await date.fill(dayIn(3))
+  await league.selectOption('prime')
+  await create.click()
+
+  // Its draft opens, ready for the first name. It can be entered without an own team as well.
+  await expect(page.getByRole('heading', { level: 1, name: say('match.title', { name: LATER.name }) })).toBeVisible()
+  await expect(page.locator('main header.bar')).toContainText(say('match.league.prime'))
+  await expect(page.locator('main header.bar').getByLabel(say('match.fearless'))).toBeChecked()
+  await expect(games(page).getByRole('button', { name: 'Game 1', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(phase(page)).toContainText(turn('ban', 'us', 1))
+  await expect(draftField(page)).toBeFocused()
+  await expect(page.getByText(say('advice.noOwn'))).toBeVisible()
+  await enterDraft(page, ['Darius'])
+  await expect(bansOf(page, 'us').getByRole('button', { name: say('match.ban.set', { champion: 'Darius' }) })).toBeVisible()
+
+  // The next form begins with the league of this match.
+  await toList(page)
+  await expect(intro).toHaveCount(0)
+  await expect(card(page, LATER.name)).toContainText(say('match.league.prime'))
+  await expect(league).toHaveValue('prime')
+  await expect(withDraft).toBeChecked()
+  await expect(fearless).toBeChecked()
+  await stop()
+})
+
+test('@spec MATCH-002.S1 MATCH-002.S2 MATCH-003.S1 MATCH-003.S2 MATCH-006.S2 games are added, won and removed', async () => {
+  const { page, stop } = await seedMatch([LATER])
+  await openMatch(page, LATER.name)
+  const first = (side: Side) => page.getByRole('group', { name: say('match.first') }).getByRole('button', { name: say(`match.first.${side}`), exact: true })
+  const remove = (n: number) => page.getByRole('button', { name: say('match.game.remove.label', { n }), exact: true })
+  await expect(first('us')).toHaveAttribute('aria-pressed', 'true')
+  // The only game stays.
+  await expect(remove(1)).toHaveCount(0)
+  await result(page, 'won').click()
+  await expect(score(page)).toHaveText('1:0')
+  await expect(games(page).getByRole('button').first()).toHaveText(`${say('match.game', { n: 1 })} ${say('match.game.won')}`)
+
+  await games(page).getByRole('button', { name: say('match.game.add'), exact: true }).click()
+  await expect(games(page).getByRole('button', { name: 'Game 2', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(first('them')).toHaveAttribute('aria-pressed', 'true')
+  await expect(phase(page)).toContainText(turn('ban', 'them', 1))
+  await first('us').click()
+  await expect(phase(page)).toContainText(turn('ban', 'us', 1))
+  await expect(score(page)).toHaveText('1:0')
+
+  // One game is open, so the match is running, and it opens there again.
+  await toList(page)
+  await expect(card(page, LATER.name)).toContainText(say('match.state.running'))
+  await expect(card(page, LATER.name).locator('header .mono')).toHaveText('1:0')
+  await openButton(page, 'continue', LATER.name).click()
+  await expect(games(page).getByRole('button', { name: 'Game 2', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(first('us')).toHaveAttribute('aria-pressed', 'true')
+
+  const question = sure(page, say('match.game.remove.ask', { n: 2 }))
+  await remove(2).click()
+  await expect(question.getByRole('button', { name: say('match.keep') })).toBeFocused()
+  await question.getByRole('button', { name: say('match.keep') }).click()
+  await expect(games(page).getByRole('button', { name: 'Game 2', exact: true })).toBeVisible()
+  await remove(2).click()
+  await question.getByRole('button', { name: say('match.game.remove'), exact: true }).click()
+  await expect(games(page).getByRole('button', { name: 'Game 2', exact: true })).toHaveCount(0)
+
+  // The match stays open, at the game before.
+  await expect(games(page).getByRole('button').first()).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('heading', { level: 1, name: say('match.title', { name: LATER.name }) })).toBeFocused()
+
+  // The same button again takes a wrong result back.
+  await expect(result(page, 'won')).toHaveAttribute('aria-pressed', 'true')
+  await result(page, 'won').click()
+  await expect(result(page, 'won')).toHaveAttribute('aria-pressed', 'false')
+  await expect(score(page)).toHaveText('0:0')
+  await toList(page)
+  await expect(card(page, LATER.name)).toContainText(say('match.state.toCome'))
+  await stop()
+})
+
+test('@spec MATCH-004.S1 a match without a draft asks for results only, and gets its draft later', async () => {
+  const { page, stop } = await seedMatch([{ ...LATER, inDays: null }])
+  await openTeamPage(page, 'Matches')
+  const form = page.getByRole('form', { name: say('matches.new'), exact: true })
+  await form.getByLabel(say('matches.withDraft')).uncheck()
+  await form.getByRole('button', { name: say('matches.new'), exact: true }).click()
+  await expect(page.getByRole('heading', { level: 2, name: say('match.without', { n: 1 }) })).toBeVisible()
+  await expect(draftField(page)).toHaveCount(0)
+  await expect(page.locator('[data-ask]')).toHaveCount(0)
+  await result(page, 'won').click()
+  await games(page).getByRole('button', { name: say('match.game.add'), exact: true }).click()
+  await result(page, 'lost').click()
+  await expect(score(page)).toHaveText('1:1')
+  await toList(page)
+  await expect(card(page, LATER.name)).toContainText(say('matches.withoutDraft', { league: say('match.league.alpine') }))
+
+  await openButton(page, 'continue', LATER.name).click()
+  await page.getByRole('button', { name: say('match.without.add') }).click()
+  await expect(draftField(page)).toBeVisible()
+  await expect(score(page)).toHaveText('1:1')
+  await openGame(page, 1)
+  await expect(result(page, 'won')).toHaveAttribute('aria-pressed', 'true')
+  await expect(phase(page)).toContainText(turn('ban', 'us', 1))
+  await stop()
+})
+
+test('@spec MATCH-005.S1 MATCH-005.S2 DRAFT-017.S1 DRAFT-017.S2 DRAFT-001.S2 a draft and what we decided stay until the match is deleted', async () => {
+  const { riot, folder, app, page: before, stop } = await seedMatch([ENEMY, LATER, OWN])
+  await openMatch(before)
+  await enterDraft(before, ['Darius', 'Sylas', 'Yasuo', '', 'Zed', 'Syndra', 'Jinx', 'Viktor', 'Leona', 'Lux'])
+  await expect(ask(before, 'ban')).toContainText(say('draft.open'))
+  await openAnswer(before, 'ban')
+  await answerBox(before).getByLabel(say('draft.note')).fill('Leona goes first')
+  await expect(ask(before, 'ban')).toContainText(say('draft.answered'))
+  await expect(ask(before, 'ban')).toContainText('Leona goes first')
+  await expect(ask(before, 'ban')).not.toContainText('?Open')
+  await toList(before)
+  await expect(card(before, ENEMY.name).getByRole('list', { name: say('match.picks.us') }).getByRole('listitem')).toHaveText(['Jinx', 'Lux'])
+  await app.close()
+
+  const { page, stop: stopSecond } = await launch(folder, riot.url)
+  await openMatch(page)
+  await expect(place(page, 'us', 'BOTTOM')).toContainText('Jinx')
+  await expect(place(page, 'us', 'JUNGLE')).toContainText('Lux')
+  await expect(place(page, 'them', 'MIDDLE')).toContainText('Viktor')
+  await expect(place(page, 'them', 'UTILITY')).toContainText('Leona')
+  await expect(bansOf(page, 'us').getByRole('button')).toHaveCount(5)
+  await expect(bansOf(page, 'them').getByRole('button', { name: say('match.ban.none') })).toHaveCount(1)
+  await expect(phase(page)).toContainText(turn('pick', 'us', 3))
+  await expect(ask(page, 'ban')).toContainText('Leona goes first')
+  await expect(ask(page, 'ban')).toContainText(say('draft.answered'))
+  // Without the text the question is open again.
+  await openAnswer(page, 'ban')
+  await expect(answerBox(page).getByLabel(say('draft.note'))).toHaveValue('Leona goes first')
+  await answerBox(page).getByLabel(say('draft.note')).fill('')
+  await expect(ask(page, 'ban')).toContainText(say('draft.open'))
+  await expect(ask(page, 'ban')).toContainText(say('draft.about.ban'))
+
+  // "Delete" asks once in the same place, in the list and in the match.
+  await toList(page)
+  const days: Record<string, number> = { [ENEMY.name]: 7, [LATER.name]: 12 }
+  const remove = (name: string) => page.getByRole('button', { name: dated('match.delete.label', name, days[name]!) })
+  const question = (name: string) => sure(page, dated('match.delete.ask', name, days[name]!))
+  await remove(ENEMY.name).click()
+  await expect(question(ENEMY.name)).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(question(ENEMY.name)).toHaveCount(0)
+  await expect(remove(ENEMY.name)).toBeFocused()
+  await remove(ENEMY.name).click()
+  await question(ENEMY.name).getByRole('button', { name: say('match.delete'), exact: true }).click()
+  await expect(card(page, ENEMY.name)).toHaveCount(0)
+  await expect(said(page)).toHaveText(dated('match.deleted', ENEMY.name, 7))
+  await openButton(page, 'continue', LATER.name).click()
+  await remove(LATER.name).click()
+  await question(LATER.name).getByRole('button', { name: say('match.delete'), exact: true }).click()
+  await expect(page.getByText(say('matches.none'), { exact: true })).toBeVisible()
+  await expect(page.getByRole('article')).toHaveCount(0)
+  await stopSecond()
+  await stop()
+})
+
+test('@spec MATCH-005.S3 MATCH-008.S2 DRAFT-001.S4 the matches of an archived and of a deleted team stay', async () => {
+  const { page, stop } = await withSeed(async (folder, riot) => {
+    await seedTeams(folder, riot, [ENEMY, LATER, OWN])
+    await seedPublic(folder, PUBLIC)
+    await seedMatches(folder, ENEMY.name, [{ days: -20, games: [{ log: [...NO_BANS, ...picks('us', JINX)] }] }])
+    await seedMatches(folder, LATER.name, [{ days: 5, games: [{ log: [...NO_BANS, ...picks('us', JINX), ...picks('them', DARIUS)], result: 'won' }, {}] }])
+  })
+  // Its last match is long ago, so the team is in the archive. Everything works as before.
+  await openMatch(page)
+  await expect(place(page, 'us', 'BOTTOM')).toContainText('Jinx')
+  await expect(list(page, 'advice.guess')).toBeVisible()
+  await expect(page.getByRole('button', { name: say('match.when'), exact: true })).toBeVisible()
+  await toList(page)
+
   await openTeamPage(page, 'Teams')
-  await openTeamPage(page, 'Draft')
-  await isOpen(page, 'pair')
-  await expect(rows(page)).toHaveText([/Lux\s*Ahri/, /Lux\s*Syndra/])
+  await page.getByRole('button', { name: `Change or delete ${LATER.name}` }).click()
+  await page.getByRole('button', { name: 'Delete team' }).click()
+  await page.getByRole('dialog', { name: `Delete ${LATER.name}?` }).getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(page.getByRole('button', { name: `Change or delete ${LATER.name}` })).toHaveCount(0)
+  await openTeamPage(page, 'Matches')
+  const game = card(page, LATER.name).locator('.game').first()
+  await expect(game).toContainText(say('match.state.won'))
+  await expect(game.getByRole('list', { name: say('match.picks.us') }).getByRole('listitem')).toHaveText(['Jinx'])
+  await expect(game.getByRole('list', { name: say('match.picks.them') }).getByRole('listitem')).toHaveText(['Darius'])
+
+  await openButton(page, 'continue', LATER.name).click()
+  await expect(page.getByText(say('advice.noTeam', { name: LATER.name }))).toBeVisible()
+  // Its date and league can only be read.
+  await expect(page.locator('main header.bar')).toContainText(say('match.league.alpine'))
+  await expect(page.getByRole('button', { name: say('match.when'), exact: true })).toHaveCount(0)
+  await expect(large(page)).toHaveCount(0)
+  await expect(shorts(page)).toHaveText(Array(7).fill(say('draft.missing.noTeam')))
+  await openAnswer(page, 'pair')
+  await expect(answerBox(page)).toContainText(say('draft.missing.noTeam.text'))
+  await enterDraft(page, ['Ahri'])
+  await expect(bansOf(page, 'us').getByRole('button', { name: say('match.ban.set', { champion: 'Ahri' }) })).toBeVisible()
   await stop()
 })
 
-test('@spec DRAFT-001.S3 DRAFT-001.S5 DRAFT-003.S1 DRAFT-004.S1 DRAFT-004.S2 DRAFT-005.S1 DRAFT-006.S1 DRAFT-006.S2 DRAFT-007.S1 the other questions, and how they follow what is gone', async () => {
-  const { app, page, stop } = await seedMatch([ENEMY, OWN])
-  await openTeamPage(page, 'Draft')
+test('@spec MATCH-006.S1 MATCH-006.S2 MATCH-006.S4 MATCH-006.S5 MATCH-007.S1 MATCH-007.S2 all matches with their results, and our games together', async () => {
+  const { app, page, stop } = await withSeed(async (folder, riot) => {
+    await seedTeams(folder, riot, [ENEMY, { ...LATER, inDays: 7 }])
+    await seedMatches(folder, ENEMY.name, [
+      { days: 0, games: [{ result: 'won', log: picks('us', JINX) }, {}] },
+      { days: -1, games: [{ result: 'won', log: [...picks('us', JINX, LEONA), ...picks('them', VIKTOR)] }, { result: 'won', log: picks('us', AHRI) }] },
+      { days: -2, games: [{ result: 'lost', log: picks('us', JINX) }, { result: 'lost' }] },
+      { days: -3, games: [{}] },
+      { days: -4, games: [{}] },
+      { days: -5, games: [{ log: picks('us', JINX) }] },
+    ])
+  })
+  await openTeamPage(page, 'Matches')
+  const all = page.getByRole('region', { name: say('matches.all'), exact: true }).getByRole('article')
+  await expect(all).toHaveCount(7)
+  await expect(all.nth(0)).toContainText(LATER.name)
+  await expect(all.nth(0)).toContainText(say('match.state.toCome'))
+  await expect(all.locator('header .mono')).toHaveText(['0:0', '1:0', '2:0', '0:2', '0:0', '0:0', '0:0'])
+  await expect(all.nth(1)).toContainText(say('match.state.running'))
 
-  // "They picked Viktor": the lane first, then who else has done well against him.
-  const field = page.getByRole('combobox', { name: say('comparison.find') })
-  await field.fill('vik')
-  await field.press('Enter')
-  await isOpen(page, 'counter')
-  await expect(ask(page, 'counter')).toHaveText(/How do we counter Viktor\?\s*Ahri, Halm$/)
-  await expect(answerBox(page)).toContainText(/Ahri\s*the best answer of Halm\s*\+2[.,]7 in the lane/)
-  await expect(answerBox(page).getByRole('table').nth(1).getByRole('row')).toHaveText([/^Lux\s*Zimtstern, Jungle\s*8 of 10 won$/])
-  await shoot(app, page, 'draft-counter')
-
-  // Nine champions with 10 games or more. Sylas is hard against Darius: 0.9 x -5 = -4.5.
-  await ask(page, 'first').click()
-  await answerBox(page).getByRole('button', { name: 'Show all 9' }).click()
-  await expect(rows(page)).toHaveCount(9)
-  await expect(row(page, /^Sylas/)).toHaveText(/Steinbock, Top.*[-−]4[.,]5\s*Darius$/)
-  await expect(ask(page, 'first')).toContainText((await answerBox(page).getByRole('heading', { level: 2 }).textContent())!)
-  await shoot(app, page, 'draft-first')
-
-  await ask(page, 'thin').click()
-  await expect(answerBox(page).getByRole('listitem')).toHaveText([
-    /^Quarz, Mid\s*83%\s*Viktor, 1 with 10\+ games · good answers to 83% of the games$/,
-    /^Firn, Bot\s*72%\s*Jinx, 2 with/,
-    /^Nebelhorn, Support\s*71%\s*Leona, 2 with/,
-    /^Granitkopf, Top\s*50%\s*Darius, 2 with 10\+ games · good answers to 0% of the games$/,
-    /^Lawine, Jungle\s*40%\s*Wukong, 2 with/,
-  ])
-  await shoot(app, page, 'draft-thin')
-
-  await ask(page, 'lose').click()
-  await answerBox(page).getByRole('button', { name: 'Show all 9' }).click()
-  await expect(row(page, /^Lux/)).toHaveText(/Zimtstern, Jungle\s*100%\s*[-−]?\d+\s*none$/)
-  await expect(row(page, /^Jinx/)).toHaveText(/Arve, Bot\s*73%\s*[-−]?\d+\s*Ahri$/)
-  await shoot(app, page, 'draft-lose')
-
-  await ask(page, 'left').click()
-  await expect(row(page, /^Bot/)).toHaveText(/^Bot\s*Jinx\s*Ahri\s*Jinx\s*Lux$/)
-  await markGone(page, 'Jinx')
-  await expect(row(page, /^Bot/)).toHaveText(/^Bot\s*Ahri\s*Lux$/)
-  await expect(answerBox(page)).toContainText('Gone: Jinx')
-  await markGone(page, 'Lux')
-  await expect(ask(page, 'left')).toContainText('Zimtstern has 0 left')
-  await expect(row(page, /^Bot/)).toHaveText(/^Bot\s*Ahri\s*none$/)
-  await shoot(app, page, 'draft-left')
-  // Viktor was asked about. Once he is gone, the question goes on to the next one, unless his details are open.
-  await markGone(page, 'Viktor')
-  await expect(ask(page, 'counter')).not.toContainText('Viktor')
-  await ask(page, 'counter').click()
-  await expect(page.getByRole('complementary', { name: /^Details: / })).toBeVisible()
-  await expect(page.getByRole('complementary', { name: 'Details: Viktor' })).toHaveCount(0)
-  const next = (await answerBox(page).getByRole('heading', { level: 2 }).textContent())!
-  await expect(ask(page, 'counter')).toContainText(say('draft.ask.counter', { name: next }))
-  await answerBox(page).getByRole('button', { name: say('comparison.gone.mark', { name: next }) }).click()
-  await expect(ask(page, 'counter')).toHaveText(new RegExp(`${next}\\?\\s*gone$`))
-  await expect(page.getByRole('complementary', { name: `Details: ${next}` })).toBeVisible()
-
-  // With the substitute there is another champion to answer, and the short answers follow.
-  const before = await ask(page, 'ban').textContent()
-  await page.getByRole('button', { name: say('comparison.substitute.play', { name: 'Murmel' }) }).click()
-  await ask(page, 'thin').click()
-  await expect(answerBox(page).getByRole('listitem').filter({ hasText: 'Murmel, Jungle' })).toContainText('Nunu & Willump')
-  await expect(answerBox(page).getByRole('listitem').filter({ hasText: 'Lawine' })).toHaveCount(0)
-  expect(await ask(page, 'ban').textContent()).not.toBe(before)
-  await stop()
-})
-
-test('@spec DRAFT-008.S4 SCOUT-014.S5 without games of theirs, and with too few for a ban value', async () => {
-  const quiet: SeedTeam = { ...LATER, name: 'Silberdisteln', players: [{ name: 'Fossil', role: 'TOP', games: [] }] }
-  const few: SeedTeam = { ...LATER, inDays: 14, players: [{ name: 'Marder', role: 'TOP', games: [{ champion: DARIUS, games: 8, wins: 4 }, { champion: AATROX, games: 30, wins: 15 }] }] }
-  const { page, stop } = await seedMatch([quiet, few, OWN])
-  await openTeamPage(page, 'Overview')
-  const main = page.getByRole('main')
-  await expect(main).toContainText(say('facts.empty'))
-  await expect(main).not.toContainText(say('facts.follow'))
-  await openTeamPage(page, 'Draft')
-  await expect(ask(page, 'counter')).toContainText(say('draft.missing.them'))
-  await expect(ask(page, 'thin')).toContainText(say('draft.missing.them'))
-
-  await page.getByLabel('Enemy team').selectOption({ index: 1 })
-  await page.getByRole('list', { name: 'Their champions: Marder' }).getByRole('button', { name: /^Darius, / }).click()
-  await expect(answerBox(page)).toContainText(/Sylas\s*(the best answer of|the least bad for) Steinbock/)
-  await expect(answerBox(page)).toContainText(say('comparison.tooFew'))
-  await stop()
-})
-
-/** The words of a fact, without the marks for the bold part. */
-const fact = (key: string, values: Record<string, string | number>) => say(key, values).replaceAll(/<\/?b>/g, '')
-
-test('@spec DRAFT-008.S1 DRAFT-008.S2 DRAFT-008.S3 DRAFT-008.S5 DRAFT-008.S6 facts to read, each with a way to its question', async () => {
-  const { app, page, stop } = await seedMatch([ENEMY, LATER, OWN])
-  await openTeamPage(page, 'Overview')
-  const main = page.getByRole('main')
-  const filter = (name: string) => page.getByRole('group', { name: say('facts.about') }).getByRole('button', { name })
-  const entry = (text: string) => main.getByRole('listitem').filter({ hasText: text })
-  const viktor = fact('facts.one', { name: 'Quarz', champion: 'Viktor', share: '83%' })
-  const noAnswer = fact('facts.noAnswer', { name: 'Steinbock', champion: 'Darius', share: '50%', other: 'Granitkopf' })
-  const practised = "Arve and Moos won 9 of 12 games with Jinx and LeBlanc."
-  const together = "Firn and Nebelhorn played 10 games together in the last 30 days."
-
-  // Three of them play one champion in half of the games or more. Jinx and Darius are worth a ban for sure. Viktor only probably, so he comes after them although his share is higher.
-  await expect(page.getByRole('region', { name: say('facts.first') })).toContainText(fact('facts.one', { name: 'Firn', champion: 'Jinx', share: '72%' }))
-  await expect(main.getByRole('listitem').nth(0)).toContainText(fact('facts.one', { name: 'Granitkopf', champion: 'Darius', share: '50%' }))
-  await expect(main.getByRole('listitem').nth(1)).toContainText(viktor)
-  await expect(entry(viktor)).toContainText(`Them · ${say('facts.one.why.maybeBan')}`)
-  for (const text of [noAnswer, practised, together, 'Both teams play']) await expect(entry(text)).toHaveCount(1)
-  await expect(entry('If Murmel plays instead of Lawine, expect')).toContainText('Nunu & Willump')
-  await shoot(app, page, 'facts')
-
-  const numberOf = async (name: string) => Number((await filter(name).textContent())!.replace(/\D/g, ''))
-  const shown = async () => (await main.getByRole('listitem').count()) + (await page.getByRole('region', { name: say('facts.first') }).count())
-  expect(await numberOf('All')).toBe((await numberOf('About them')) + (await numberOf('About us')) + (await numberOf('About both')))
-  expect(await shown()).toBe(await numberOf('All'))
-  await filter('About us').click()
-  await expect(filter('About us')).toHaveAttribute('aria-pressed', 'true')
-  await expect(main).toContainText(practised)
-  await expect(main).not.toContainText(viktor)
-  expect(await shown()).toBe(await numberOf('About us'))
-  await filter('All').click()
-
-  // To the champion the fact is about, and to the pair.
-  await entry(noAnswer).getByRole('button', { name: 'Counter Darius' }).click()
-  await isOpen(page, 'counter')
-  await expect(page.getByRole('complementary', { name: 'Details: Darius' })).toBeVisible()
-  await openTeamPage(page, 'Overview')
-  await entry(practised).getByRole('button', { name: 'Best pairs' }).click()
-  await isOpen(page, 'pair')
-  await expect(answerBox(page).getByRole('button', { name: 'Bot and support' })).toHaveAttribute('aria-pressed', 'true')
-  // The pair of the fact is there, against champions that leave it free.
-  await expect(row(page, /^Jinx\s*LeBlanc/)).toBeVisible()
-  await expect(answerBox(page).getByRole('combobox', { name: say('draft.pair.foe', { role: 'Bot' }) }).locator('option:checked')).toHaveText('Lux')
-
-  // What is gone in one game changes no fact, but another player does.
-  await markGone(page, 'Viktor')
-  await expect(page.getByText('1 gone', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: say('comparison.substitute.play', { name: 'Murmel' }) }).click()
-  await openTeamPage(page, 'Overview')
-  await expect(main).toContainText(viktor)
-  await expect(entry('If Lawine plays instead of Murmel, expect')).toHaveCount(1)
-
-  // Another enemy team, on both pages.
-  await page.getByLabel('Enemy team').selectOption({ index: 1 })
-  await expect(main).not.toContainText('Quarz')
-  await openTeamPage(page, 'Draft')
-  await expect(page.getByLabel('Enemy team').locator('option:checked')).toContainText('Bergwoelfe')
-  await expect(page.getByRole('list', { name: 'Their champions: Fossil' })).toBeVisible()
-  await stop()
-})
-
-test('@spec DRAFT-001.S4 DRAFT-008.S4 without an own team, and when nothing stands out', async () => {
-  const { app, page, stop } = await seedMatch([LATER])
-  await openTeamPage(page, 'Overview')
-  const main = page.getByRole('main')
-  await expect(main).toContainText(say('facts.none.title'))
-  await expect(main).toContainText('Your own team is missing')
-  await expect(main).not.toContainText(say('facts.empty'))
-  await shoot(app, page, 'facts-none')
-  await page.getByRole('button', { name: say('facts.toDraft') }).click()
-
-  // What needs only the enemy is answered.
-  await expect(ask(page, 'thin')).toContainText('Top: 3 known champions')
-  for (const question of ['pair', 'counter', 'first', 'lose', 'left'] as const) {
-    await expect(ask(page, question)).toContainText(say('draft.missing.noOwn'))
-    await ask(page, question).click()
-    await isOpen(page, question)
-    await expect(answerBox(page)).toBeVisible()
+  /** Whether the ground is more green or more red, or neither. */
+  const ground = (element: Locator) =>
+    element.evaluate((element) => {
+      const [red = 0, green = 0, , opaque = 1] = getComputedStyle(element).backgroundColor.match(/[\d.]+/g)!.map(Number)
+      return opaque === 0 || Math.abs(green - red) < 15 ? 'plain' : green > red ? 'green' : 'red'
+    })
+  const [running, won, lost] = [all.nth(1), all.nth(2), all.nth(3)]
+  expect(await ground(won.locator('header'))).toBe('green')
+  await expect(won.locator('header')).toContainText(say('match.state.won'))
+  expect(await ground(lost.locator('header'))).toBe('red')
+  await expect(lost.locator('header')).toContainText(say('match.state.lost'))
+  expect(await ground(running.locator('header'))).toBe('plain')
+  for (const game of await won.locator('.game').all()) {
+    expect(await ground(game)).toBe('green')
+    await expect(game).toContainText(say('match.state.won'))
   }
-  await ask(page, 'first').click()
+  for (const game of await lost.locator('.game').all()) {
+    expect(await ground(game)).toBe('red')
+    await expect(game).toContainText(say('match.state.lost'))
+  }
+  expect(await ground(running.locator('.game').nth(1))).toBe('plain')
+  await expect(won.locator('.game').first().getByRole('list', { name: say('match.picks.us') }).getByRole('listitem')).toHaveText(['Jinx', 'Leona'])
+
+  // Five games with a result, three won. Jinx in a game without a result does not count.
+  const together = page.getByRole('region', { name: say('matches.together'), exact: true }).getByRole('listitem')
+  await expect(together.nth(0)).toContainText('3 of 5')
+  await expect(together.nth(1)).toContainText('Jinx')
+  await expect(together.nth(1)).toContainText(say('matches.together.picked', { n: 3, won: 2 }))
+
+  // Five are shown whole, the older ones open with a click.
+  await expect(all.nth(4).locator('.game')).toHaveCount(1)
+  const oldest = all.nth(6)
+  await expect(oldest.locator('.game')).toHaveCount(0)
+  await expect(oldest).toContainText(`against ${ENEMY.name}`)
+  await shoot(app, page, 'matches')
+  await oldest.getByRole('button', { expanded: false }).click()
+  await expect(oldest.locator('.game')).toHaveCount(1)
+  await expect(oldest.getByRole('listitem')).toHaveText(['Jinx'])
+
+  // A decided match opens at its last game, a running one at the game that is open.
+  await openButton(won, 'open', ENEMY.name).click()
+  await expect(games(page).getByRole('button', { name: /^Game 2/ })).toHaveAttribute('aria-pressed', 'true')
+  await expect(five(page, 'us')).toContainText('Ahri')
+  await stop()
+})
+
+test('@spec DRAFT-009.S1 DRAFT-009.S2 DRAFT-009.S5 DRAFT-009.S6 a whole draft with the keyboard, in the order of a tournament', async () => {
+  const { page, stop } = await seedMatch([ENEMY, OWN])
+  await openTeamPage(page, 'Matches')
+  await openButton(page, 'continue', ENEMY.name).focus()
+  await page.keyboard.press('Enter')
+  /** Whose turn it is, what is typed, and who that is. */
+  const steps: [Entry['kind'], Side, number, string, string][] = [
+    ['ban', 'us', 1, 'dar', 'Darius'],
+    ['ban', 'them', 1, 'syl', 'Sylas'],
+    ['ban', 'us', 2, 'yas', 'Yasuo'],
+    ['ban', 'them', 2, '', ''],
+    ['ban', 'us', 3, 'zed', 'Zed'],
+    ['ban', 'them', 3, 'synd', 'Syndra'],
+    ['pick', 'us', 1, 'jin', 'Jinx'],
+    ['pick', 'them', 1, 'vik', 'Viktor'],
+    ['pick', 'them', 2, 'leo', 'Leona'],
+    ['pick', 'us', 2, 'lux', 'Lux'],
+    ['pick', 'us', 3, 'aat', 'Aatrox'],
+    ['pick', 'them', 3, 'lees', 'Lee Sin'],
+    ['ban', 'them', 4, '', ''],
+    ['ban', 'us', 4, 'thr', 'Thresh'],
+    ['ban', 'them', 5, '', ''],
+    ['ban', 'us', 5, 'nunuw', 'Nunu & Willump'],
+    ['pick', 'them', 4, 'wuk', 'Wukong'],
+    ['pick', 'us', 4, 'ahr', 'Ahri'],
+    ['pick', 'us', 5, 'lebl', 'LeBlanc'],
+    ['pick', 'them', 5, 'jarv', 'Jarvan IV'],
+  ]
+  for (const [i, [kind, side, number, typed, champion]] of steps.entries()) {
+    await expect(phase(page)).toContainText(turn(kind, side, number))
+    await expect(draftField(page)).toBeFocused()
+    if (typed === '') {
+      await page.keyboard.press('Tab')
+      await expect(page.getByRole('button', { name: say('match.noBan'), exact: true })).toBeFocused()
+    } else {
+      await page.keyboard.type(typed)
+      await expect(page.locator('.chooser')).toContainText(say('match.type.takes', { champion }))
+    }
+    await page.keyboard.press('Enter')
+    const next = steps[i + 1]
+    // For those who do not see it.
+    await expect(said(page)).toHaveText(say('match.entered', { champion: champion || say('match.noBan'), place: turn(kind, side, number), next: next ? turn(next[0], next[1], next[2]) : say('match.complete') }))
+    const inPlace = kind === 'ban' ? bansOf(page, side).getByRole('button', { name: champion ? say('match.ban.set', { champion }) : say('match.ban.none') }) : five(page, side).getByText(champion, { exact: true })
+    await expect(inPlace.first()).toBeVisible()
+  }
+  await expect(phase(page)).toContainText(say('match.complete'))
+  await expect(draftField(page)).toHaveCount(0)
+  await expect(result(page, 'won')).toBeVisible()
+
+  const undo = page.getByRole('button', { name: say('match.undo'), exact: true })
+  await undo.focus()
+  await page.keyboard.press('Enter')
+  await expect(phase(page)).toContainText(turn('pick', 'them', 5))
+  await expect(five(page, 'them').getByText('Jarvan IV', { exact: true })).toHaveCount(0)
+  await expect(draftField(page)).toBeFocused()
+  // Any other one can be taken back too. The next name takes its place, then the order goes on.
+  await five(page, 'us').getByRole('button', { name: say('match.pick.off', { champion: 'Jinx' }) }).click()
+  await expect(phase(page)).toContainText(turn('pick', 'us', 1))
+  await page.keyboard.type('jin')
+  await page.keyboard.press('Enter')
+  await expect(place(page, 'us', 'BOTTOM')).toContainText(say('match.pick.number', { n: 1 }))
+  await expect(phase(page)).toContainText(turn('pick', 'them', 5))
+  await bansOf(page, 'us').getByRole('button', { name: say('match.ban.set', { champion: 'Yasuo' }) }).click()
+  await expect(phase(page)).toContainText(turn('ban', 'us', 2))
+  await stop()
+})
+
+test('@spec DRAFT-009.S3 DRAFT-009.S4 another place first, and champions that are gone', async () => {
+  const { page, stop } = await seedMatch([ENEMY, OWN])
+  await openMatch(page)
+  await bansOf(page, 'them').getByRole('button', { name: say('match.ban.empty', { n: 1 }) }).click()
+  await expect(phase(page)).toContainText(turn('ban', 'them', 1))
+  await expect(phase(page)).toContainText(say('match.turn.other'))
+  await enterDraft(page, ['Sylas'])
+  await expect(bansOf(page, 'them').getByRole('button', { name: say('match.ban.set', { champion: 'Sylas' }) })).toBeVisible()
+  await expect(phase(page)).toContainText(turn('ban', 'us', 1))
+  // Their first ban is entered already, so ours follow each other.
+  await picture(page, 'Darius').click()
+  await expect(phase(page)).toContainText(turn('ban', 'us', 2))
+
+  // A place in a role takes the champion for this role.
+  await place(page, 'them', 'JUNGLE').click()
+  await expect(phase(page)).toContainText(turn('pick', 'them', 1))
+  await enterDraft(page, ['Viktor'])
+  await expect(place(page, 'them', 'JUNGLE')).toContainText('Viktor')
+  await expect(phase(page)).toContainText(turn('ban', 'us', 2))
+
+  // Banned or picked: shown as gone, and neither a click nor Enter takes it.
+  await expect(picture(page, gone('Darius'))).toHaveAttribute('aria-disabled', 'true')
+  await picture(page, gone('Darius')).click({ force: true })
+  await expect(said(page)).toHaveText(gone('Darius'))
+  await expect(phase(page)).toContainText(turn('ban', 'us', 2))
+  for (const name of ['Darius', 'Viktor']) {
+    await draftField(page).fill(name)
+    await expect(page.locator('.chooser')).toContainText(gone(name))
+    await draftField(page).press('Enter')
+    await expect(phase(page)).toContainText(turn('ban', 'us', 2))
+    await expect(draftField(page)).toHaveValue(name)
+  }
+  await draftField(page).press('Escape')
+  await expect(draftField(page)).toHaveValue('')
+  await stop()
+})
+
+test('@spec DRAFT-010.S1 DRAFT-010.S2 DRAFT-010.S3 every champion finds its role, and can be moved', async () => {
+  const { page, stop } = await seedMatch([ENEMY, OWN], [{ log: [...picks('them', JINX, DARIUS, LEONA, VIKTOR, WUKONG), ...picks('us', AHRI)] }])
+  await openMatch(page)
+  const expected: [Role, string, string, number][] = [
+    ['TOP', 'Darius', 'Granitkopf (Top)', 2],
+    ['JUNGLE', 'Wukong', 'Lawine (Jungle)', 5],
+    ['MIDDLE', 'Viktor', 'Quarz (Mid)', 4],
+    ['BOTTOM', 'Jinx', 'Firn (Bot)', 1],
+    ['UTILITY', 'Leona', 'Nebelhorn (Support)', 3],
+  ]
+  for (const [role, champion, who, n] of expected) {
+    await expect(place(page, 'them', role).getByText(champion, { exact: true })).toBeVisible()
+    await expect(place(page, 'them', role)).toContainText(`${who} · ${say('match.pick.number', { n })}`)
+  }
+  await expect(five(page, 'them').getByText(say('match.role.unsure'), { exact: true })).toHaveCount(0)
+
+  // The other one goes where this one was, and both stay there.
+  await five(page, 'them').getByLabel(say('match.role.of', { champion: 'Darius' })).selectOption('JUNGLE')
+  await expect(place(page, 'them', 'JUNGLE').getByText('Darius', { exact: true })).toBeVisible()
+  await expect(place(page, 'them', 'TOP').getByText('Wukong', { exact: true })).toBeVisible()
+  // The box that was used belongs to another champion now, so the next name can be typed instead.
+  await expect(draftField(page)).toBeFocused()
+  await toList(page)
+  await openButton(page, 'continue', ENEMY.name).click()
+  await expect(place(page, 'them', 'JUNGLE').getByText('Darius', { exact: true })).toBeVisible()
+  await expect(place(page, 'them', 'TOP').getByText('Wukong', { exact: true })).toBeVisible()
+
+  // Two of us play Ahri nearly as often. A click says that the role is right.
+  const unsure = place(page, 'us', 'MIDDLE').getByRole('button', { name: say('match.role.unsure.label', { champion: 'Ahri', role: 'Mid' }) })
+  await unsure.click()
+  await expect(unsure).toHaveCount(0)
+  await expect(draftField(page)).toBeFocused()
+  await expect(place(page, 'us', 'MIDDLE').getByText('Ahri', { exact: true })).toBeVisible()
+  await stop()
+})
+
+test('@spec DRAFT-011.S1 DRAFT-011.S2 SCOUT-018.S1 SCOUT-018.S2 fearless, and what is gone counts nowhere', async () => {
+  const { page, stop } = await seedMatch([ENEMY, OWN], [{ log: [...bans(DARIUS), ...picks('us', JINX), ...picks('them', VIKTOR)], result: 'won' }, {}], true)
+  await openMatch(page)
+  const mid = place(page, 'them', 'MIDDLE')
+  const before = page.locator('.goneBefore')
+  await expect(before.getByRole('listitem')).toHaveText(['Jinx', 'Viktor'])
+  await expect(picture(page, gone('Viktor'))).toBeVisible()
+  // Zed has 71% of what is left, and Viktor is neither a ban nor asked about.
+  await expect(mid).toContainText('Zed 71%')
+  await expect(mid).not.toContainText('Viktor')
+  await openAnswer(page, 'ban')
+  await expect(answerRow(page, /Zed/)).toContainText('71%')
+  await expect(answerRow(page, /Viktor|Jinx/)).toHaveCount(0)
+  await openAnswer(page, 'counter')
+  await expect(answerBox(page).getByLabel(say('draft.counter.choose'))).not.toContainText('Viktor')
+  await enterDraft(page, ['Viktor'])
+  await expect(said(page)).toHaveText(gone('Viktor'))
+  await draftField(page).fill('')
+
+  // Darius was only banned, so he is free. Taking the entry back brings everything back.
+  const top = place(page, 'them', 'TOP')
+  await expect(top).toContainText('Darius 44%')
+  await enterDraft(page, ['Darius'])
+  await expect(top).toContainText('Aatrox 48%')
+  await expect(top).not.toContainText('Darius')
+  await page.getByRole('button', { name: say('match.undo'), exact: true }).click()
+  await expect(top).toContainText('Darius 44%')
+
+  const fearless = page.locator('main header.bar').getByLabel(say('match.fearless'))
+  await fearless.uncheck()
+  await expect(before).toHaveCount(0)
+  await expect(mid).toContainText('Viktor 64%')
+  await expect(mid).toContainText('Zed 26%')
+  await enterDraft(page, ['Viktor'])
+  await expect(bansOf(page, 'us').getByRole('button', { name: say('match.ban.set', { champion: 'Viktor' }) })).toBeVisible()
+  await fearless.check()
+  await expect(before).toBeVisible()
+  await stop()
+})
+
+test('@spec DRAFT-012.S1 DRAFT-012.S2 DRAFT-012.S3 DRAFT-012.S4 DRAFT-012.S5 the best pick for every open role, and why', async () => {
+  const { app, page, stop } = await seedMatch([ENEMY, OWN], [
+    { log: NO_BANS },
+    { log: bans(VIKTOR, SYLAS, YASUO, JINX, LEE, LUX) },
+    { log: [...bans(DARIUS, SYLAS, YASUO, JINX, LEE, LUX), ...picks('us', LEBLANC), ...picks('them', VIKTOR, LEONA)] },
+  ])
+  await openMatch(page)
+  // The one that is furthest ahead stands large, and all five in the list.
+  await expect(large(page).getByRole('heading')).toHaveText('Sylas')
+  await expect(large(page)).toContainText('Steinbock (Top)')
+  const lines = list(page, 'advice.pick').locator('.line')
+  await expect(lines).toHaveCount(5)
+  await expect(large(page).locator('strong')).toHaveText(await row(page, 'TOP').locator('.value').innerText())
+  const values = (await list(page, 'advice.pick').locator('.value').allInnerTexts()).map(Number)
+  expect(values).toHaveLength(5)
+  expect(Math.max(...values)).toBe(values[0])
+  for (const [role, champion] of [['TOP', 'Sylas'], ['JUNGLE', 'Lux'], ['MIDDLE', 'Ahri'], ['BOTTOM', 'Jinx'], ['UTILITY', 'LeBlanc']] as const) {
+    await expect(row(page, role).locator('b')).toHaveText(champion)
+  }
+  // Firn plays Lux and Jinx, Nebelhorn LeBlanc. Nobody of them plays Sylas.
+  const they = say('advice.contested')
+  for (const role of ['JUNGLE', 'BOTTOM', 'UTILITY'] as const) await expect(row(page, role)).toContainText(they)
+  await expect(row(page, 'TOP')).not.toContainText(they)
+  await shoot(app, page, 'draft-our-pick')
+  // Both teams, the field and all advice are in sight on a small laptop.
+  await resize(app, 1366, 768)
+  // The head is one line high, also with three games.
+  await expect.poll(async () => (await page.locator('main header.bar').boundingBox())!.height).toBeLessThan(56)
+  await expect.poll(() => page.evaluate(() => innerWidth)).toBe(1366)
+  const outOfSight = await page.locator('main').evaluate((main) => {
+    const end = main.getBoundingClientRect().bottom
+    return [...main.querySelectorAll('.slot, .chooser, .large, .advice .line')].filter((element) => element.getBoundingClientRect().bottom > end).map((element) => element.textContent)
+  })
+  expect(outOfSight).toEqual([])
+  // It follows the next entry at once.
+  await enterDraft(page, ['Sylas'])
+  await expect(row(page, 'TOP')).toHaveCount(0)
+  await expect(large(page).getByRole('heading')).not.toHaveText('Sylas')
+
+  await openGame(page, 2)
+  await expect(row(page, 'MIDDLE').locator('b')).toHaveText('Ahri')
+  await expect(row(page, 'MIDDLE')).toContainText(say('advice.asGood', { names: 'Syndra' }))
+
+  // Every part of the number is listed, and together they make it.
+  await openGame(page, 3)
+  await expect(large(page).getByRole('heading')).toHaveText('Ahri')
+  await expect(large(page)).toContainText(say('advice.goodInto.large_one'))
+  await row(page, 'MIDDLE').getByRole('button', { name: say('advice.why.label', { champion: 'Ahri' }) }).click()
+  const parts = row(page, 'MIDDLE').getByRole('list', { name: say('advice.why.label', { champion: 'Ahri' }) }).getByRole('listitem')
+  await expect(parts).toHaveCount(10)
+  await expect(parts.nth(2)).toContainText(say('advice.why.against.one', { name: 'Granitkopf (Top)', first: 'Aatrox' }))
+  await expect(parts.nth(4)).toContainText(say('advice.why.against', { champion: 'Viktor', role: 'Mid' }))
+  const shown = await parts.evaluateAll((items) => items.map((item) => item.lastElementChild!.textContent!))
+  expect(shown.filter((text) => text === say('advice.why.noNumber'))).toHaveLength(4)
+  const numbers = shown.map((text) => Math.round(10 * (Number(text) || 0)))
+  const [together = 0, others = 0, ahead = 0] = numbers.slice(7)
+  expect(numbers.slice(0, 7).reduce((sum, part) => sum + part, 0)).toBe(together)
+  expect(together - others).toBe(ahead)
+  expect(ahead).toBe(Math.round(10 * Number(await row(page, 'MIDDLE').locator('.value').innerText())))
+  await shoot(app, page, 'draft-why')
+  await stop()
+})
+
+test('@spec DRAFT-013.S1 DRAFT-013.S2 DRAFT-013.S3 no advice instead of a bad one', async () => {
+  const { page, stop } = await withSeed(async (folder, riot) => {
+    await seedTeams(folder, riot, [ENEMY, OWN])
+    await seedPublic(folder, PUBLIC)
+    await seedMatches(folder, ENEMY.name, [
+      {
+        ...{ days: 7, fearless: false },
+        games: [{ log: bans(null, SYLAS, null, LUX, null, null) }, { log: bans(null, SYLAS, null, LEONA, null, null) }, { log: [...bans(null, LEBLANC, null, null, null, null), ...picks('us', AATROX), ...picks('them', THRESH)], roles: { [THRESH]: 'UTILITY' } }],
+      },
+    ])
+    // Eight games won, much mastery: Syndra would be far ahead for Steinbock.
+    const opened = openStore(dataFile(folder), 'drizzle')
+    if (!opened.ok) throw new Error(opened.problem)
+    const { store } = opened
+    const { accounts } = (await store.teams.list()).flatMap(({ players }) => players).find(({ name }) => name === 'Steinbock')!
+    await store.saveMastery(accounts[0]!.id, [{ championId: SYNDRA, points: 40_000 }], Date.now())
+    store.close()
+  })
+  await openMatch(page)
+  const top = row(page, 'TOP')
+  await expect(top).toContainText(/Too close to call/)
+  await expect(top).toContainText('Aatrox')
+  await expect(top).not.toContainText('Syndra')
+  await expect(top.locator('.value')).toHaveCount(0)
+  // Zimtstern plays nothing but Lux.
+  await expect(row(page, 'JUNGLE')).toContainText(say('advice.missing.games', { name: 'Zimtstern' }))
+  await openGame(page, 2)
+  await expect(top).toContainText(say('advice.only', { champion: 'Aatrox', name: 'Steinbock' }))
+  await expect(top).not.toContainText('Syndra')
+  // No source has a number against the champion that their support has picked.
+  await openGame(page, 3)
+  await expect(row(page, 'UTILITY')).toContainText('Nunu & Willump')
+  await expect(row(page, 'UTILITY')).toContainText(say('advice.noNumbers'))
+  await stop()
+})
+
+test('@spec DRAFT-014.S1 DRAFT-014.S2 DRAFT-014.S3 DRAFT-015.S1 DRAFT-015.S2 what to ban, what they may take from us, and what they probably pick', async () => {
+  const { app, page, stop } = await seedMatch([ENEMY, OWN], [
+    {},
+    { log: picks('them', VIKTOR) },
+    { log: [...bans(VIKTOR, DARIUS, LEONA, LEBLANC), ...picks('them', JINX)] },
+    { log: bans(DARIUS) },
+    { log: [...NO_BANS, ...picks('us', AHRI)] },
+    { log: [...bans(VIKTOR, null, null, null, null, null), ...picks('us', AHRI)] },
+  ])
+  await openMatch(page)
+  await expect(large(page).getByRole('heading')).toHaveText('Viktor')
+  await expect(large(page)).toContainText(say('advice.ban.against', { name: 'Quarz (Mid)' }))
+  await expect(large(page)).toContainText(`${say('advice.ban.likely', { share: '64%' })} · ${say('advice.record', { n: 30, share: '67%' })}`)
+  const more = list(page, 'advice.ban.more').locator('.line')
+  await expect(more.locator('b')).toHaveText(['Jinx', 'Leona', 'Darius'])
+  const values = (await more.locator('.value').allInnerTexts()).map(Number)
+  expect(values).toEqual(values.toSorted((a, b) => b - a))
+  // Jinx is also our advice for the bot lane, so a ban takes her from both.
+  await expect(more.nth(0)).toContainText(say('advice.wanted'))
+  await expect(large(page)).not.toContainText(say('advice.wanted'))
+  await expect(more.nth(1)).not.toContainText(say('advice.wanted'))
+  await openAnswer(page, 'ban')
+  await expect(answerRow(page, /Jinx/)).toContainText(say('advice.wanted'))
+  await shoot(app, page, 'draft-our-ban')
+
+  // Their mid lane has picked, so nothing of Quarz is worth a ban any more.
+  await openGame(page, 2)
+  await expect(large(page).getByRole('heading')).toHaveText('Jinx')
+  await expect(answerRow(page, /Quarz/)).toHaveCount(0)
+  expect(await page.locator('.middle').innerText()).not.toContain('Quarz')
+
+  await openGame(page, 3)
+  await expect(large(page).getByRole('heading')).toHaveText(say('advice.ban.none'))
+  for (const value of await list(page, 'advice.ban.little').locator('.value').allInnerTexts()) expect(Number(value)).toBeLessThan(2)
+
+  // Their turn to ban: what we would miss most, each with plan B.
+  await openGame(page, 4)
+  const risk = list(page, 'advice.risk').locator('.line')
+  await expect(risk.nth(0)).toContainText('Lux')
+  await expect(risk.nth(0)).toContainText(say('advice.planB.none'))
+  await expect(risk.nth(1)).toContainText('Jinx')
+  await expect(risk.nth(1)).toContainText(say('advice.planB', { champion: 'Ahri' }))
+
+  // The chances of a player with "something else" are always 100%.
+  const guess = (role: Role) => list(page, 'advice.guess').locator(`[data-role=${role}]`).getByRole('listitem')
+  await openGame(page, 5)
+  await expect(guess('MIDDLE')).toHaveText([/Viktor 64%/, /Zed 26%/, say('advice.guess.else', { share: '10%' })])
+  await openGame(page, 6)
+  await expect(guess('MIDDLE')).toHaveText([/Zed 71%/, say('advice.guess.else', { share: '29%' })])
+  for (const role of ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'] as const) {
+    const shares = (await guess(role).allInnerTexts()).map((text) => Number(/(\d+)%/.exec(text)![1]))
+    expect(shares.reduce((sum, share) => sum + share, 0)).toBe(100)
+  }
+  await stop()
+})
+
+test('@spec DRAFT-016.S1 the kind of damage of both teams', async () => {
+  const { page, stop } = await seedMatch([ENEMY, OWN], [{ log: [...picks('us', AHRI, LUX), ...picks('them', DARIUS, VIKTOR)] }, { log: [...picks('us', AHRI), ...picks('them', DARIUS)] }])
+  await openMatch(page)
+  // The stored games are counted in small steps after the start.
+  await expect(async () => {
+    await openGame(page, 2)
+    await openGame(page, 1)
+    await expect(five(page, 'us')).toContainText(say('match.damage', { physical: '5%', magic: '85%', real: '10%' }), { timeout: 500 })
+  }).toPass({ timeout: 20_000 })
+  await expect(five(page, 'us')).toContainText(say('match.damage.magic'))
+  await expect(five(page, 'them')).toContainText(say('match.damage', { physical: '63%', magic: '31%', real: '6%' }))
+  await expect(five(page, 'them')).not.toContainText(/Almost only/)
+  // One pick says nothing about a team.
+  await openGame(page, 2)
+  await expect(five(page, 'us')).toContainText('Ahri')
+  await expect(page.locator('.kind')).toHaveCount(0)
+  await stop()
+})
+
+test('@spec DRAFT-001.S1 DRAFT-001.S2 DRAFT-001.S3 DRAFT-001.S5 DRAFT-002.S1 DRAFT-002.S2 DRAFT-002.S3 DRAFT-002.S4 DRAFT-002.S5 DRAFT-003.S1 DRAFT-003.S2 the questions, and how they follow the draft', async () => {
+  const { app, page, stop } = await seedMatch([ENEMY, OWN])
+  await openMatch(page)
+  const questions = page.getByRole('region', { name: say('draft.questions') }).getByRole('listitem').locator('[data-ask]')
+  const titles = (counter: string) => ['ban', 'pair.bot', 'counter', 'first', 'thin', 'lose', 'left'].map((ask, i) => new RegExp(`${i + 1}\\. ${say(`draft.ask.${ask}`, { name: counter }).replace('?', '\\?')}`))
+  await expect(questions).toHaveText(titles('Viktor'))
+  for (const question of await questions.all()) await expect(question).toHaveAttribute('aria-expanded', 'false')
+  await expect(answerBox(page)).toHaveCount(0)
+  await expect(shorts(page).nth(0)).toHaveText('Viktor, Jinx, Leona')
+  await expect(ask(page, 'counter')).toContainText(say('draft.about.counter'))
+
+  // As a pair: against what the two play most, which can be changed.
+  await openAnswer(page, 'pair')
+  const theirs = (role: string) => answerBox(page).getByLabel(say('draft.pair.foe', { role }))
+  await expect(theirs('Bot').locator('option:checked')).toHaveText('Jinx')
+  await expect(theirs('Support').locator('option:checked')).toHaveText('Leona')
+  // Nobody can play Jinx against Jinx.
+  await expect(answerRow(page, /Jinx/)).toHaveCount(0)
+  await theirs('Bot').selectOption({ label: 'Lux' })
+  await expect(answerRow(page, /Jinx \+? ?LeBlanc|Jinx.*LeBlanc/)).toContainText(say('draft.pair.record', { won: 9, n: 12 }))
+  const pairs = (await cells(page)).map(([, own, lane, , total]) => ({ own: Number(own), lane: Number(lane), total: Number.parseFloat(total!), tie: total!.endsWith(say('draft.pair.tie')) }))
+  expect(pairs.length).toBeGreaterThan(1)
+  for (const { own, lane, total } of pairs) expect(Math.abs(own + lane - total)).toBeLessThan(0.11)
+  expect(pairs.map(({ total }) => total)).toEqual(pairs.map(({ total }) => total).toSorted((a, b) => b - a))
+  for (const { total, tie } of pairs.slice(1)) if (Math.abs(pairs[0]!.total - total - 2) > 0.1) expect(tie).toBe(pairs[0]!.total - total < 2)
+  await answerBox(page).getByRole('button', { name: say('draft.pair.mid'), exact: true }).click()
+  await expect(ask(page, 'pair')).toContainText(say('draft.ask.pair.mid'))
+  await expect(answerRow(page, /Lux.*Ahri/)).toBeVisible()
+  await answerBox(page).getByRole('button', { name: say('draft.pair.bot'), exact: true }).click()
+
+  // The others met Viktor too. Those with fewer than five games against him are not listed.
+  await openAnswer(page, 'counter')
+  await expect(answerBox(page)).toHaveCount(1)
+  await expect(answerRow(page, /^Ahri/)).toContainText('+2.7')
+  const help = answerBox(page).getByRole('list').getByRole('listitem')
+  await expect(help).toHaveText([/Lux.*Zimtstern \(Jungle\).*8 of 10 won/, /Ahri.*Arve \(Bot\).*2 of 6 won/])
+  await shoot(app, page, 'draft-counter')
+  // Another champion can be chosen.
+  await answerBox(page).getByLabel(say('draft.counter.choose')).selectOption({ label: 'Leona, Nebelhorn (Support)' })
+  await expect(ask(page, 'counter')).toContainText(say('draft.ask.counter', { name: 'Leona' }))
+  await expect(answerRow(page, /^LeBlanc/)).toBeVisible()
+
+  // The one that was opened last stays open.
+  await toList(page)
+  await openButton(page, 'continue', ENEMY.name).click()
+  await expect(ask(page, 'counter')).toHaveAttribute('aria-expanded', 'true')
+  await ask(page, 'counter').click()
+  await expect(answerBox(page)).toHaveCount(0)
+
+  // Every answer follows the draft, and the first ban is always the one of the advice above.
+  await enterDraft(page, ['Viktor'])
+  await expect(ask(page, 'counter')).not.toContainText('Viktor')
+  await expect(shorts(page).nth(0)).toHaveText('Jinx, Leona, Darius')
+  await page.getByRole('button', { name: say('match.undo'), exact: true }).click()
+  await expect(shorts(page).nth(0)).toHaveText(/^Viktor/)
+  await expect(large(page).getByRole('heading')).toHaveText('Viktor')
+  // They have picked, so the question is about this one.
+  await place(page, 'them', 'UTILITY').click()
+  await enterDraft(page, ['Leona'])
+  await expect(ask(page, 'counter')).toContainText(say('draft.ask.counter', { name: 'Leona' }))
+  await expect(ask(page, 'counter')).toContainText(say('draft.about.counter.picked'))
+  // Another one counts until their next pick, also after one of ours.
+  await openAnswer(page, 'counter')
+  await answerBox(page).getByLabel(say('draft.counter.choose')).selectOption({ label: 'Darius, Granitkopf (Top)' })
+  await expect(ask(page, 'counter')).toContainText(say('draft.ask.counter', { name: 'Darius' }))
+  await place(page, 'us', 'BOTTOM').click()
+  await enterDraft(page, ['Jinx'])
+  await expect(place(page, 'us', 'BOTTOM')).toContainText('Jinx')
+  await expect(ask(page, 'counter')).toContainText(say('draft.ask.counter', { name: 'Darius' }))
+  await place(page, 'them', 'MIDDLE').click()
+  await enterDraft(page, ['Viktor'])
+  await expect(ask(page, 'counter')).toContainText(say('draft.ask.counter', { name: 'Viktor' }))
+  await stop()
+})
+
+test('@spec DRAFT-001.S3 DRAFT-004.S1 DRAFT-004.S2 DRAFT-005.S1 DRAFT-006.S1 DRAFT-006.S2 DRAFT-007.S1 DRAFT-007.S2 first picks, thin players, losses, and what is left', async () => {
+  const { page, stop } = await seedMatch([ENEMY, OWN], [{ log: NO_BANS }], true)
+  await openMatch(page)
+  await openAnswer(page, 'first')
+  // The numbers of the advice above, with both parts.
+  await expect(answerRow(page, /^Sylas/)).toContainText(await large(page).locator('strong').innerText())
+  await expect(shorts(page).nth(3)).toHaveText(say('draft.short.of', { champion: 'Sylas', name: 'Steinbock (Top)' }))
+  const ahead = (await cells(page)).map((row) => Number(row[3]))
+  expect(ahead).toEqual(ahead.toSorted((a, b) => b - a))
+  await answerBox(page).getByRole('button', { name: /^Show all/ }).click()
+  await expect(answerRow(page, /^Leona/)).toContainText(`-4.5Darius${say('draft.first.hard', { n: 1, m: 3 })}`)
+
+  // Two champions each. Firn and Quarz play one of them most.
+  await openAnswer(page, 'thin')
+  const bars = answerBox(page).getByRole('listitem')
+  await expect(bars).toHaveCount(5)
+  await expect(bars.nth(0)).toContainText('Firn (Bot)')
+  await expect(bars.nth(0)).toContainText('72%')
+  await expect(bars.nth(1)).toContainText('Quarz (Mid)')
+  await expect(bars.nth(1)).toContainText(say('draft.thin.answered', { share: '71%' }))
+
+  await openAnswer(page, 'lose')
+  const losses = await cells(page)
+  expect(losses[0]![0]).toContain('Lux')
+  expect(losses[0]![3]).toBe(say('draft.none'))
+  await expect(answerRow(page, /^Jinx/)).toContainText('Ahri')
+  const values = losses.map((row) => Number(row[2]))
+  expect(values).toEqual(values.toSorted((a, b) => a - b))
+
+  await openAnswer(page, 'left')
+  const bot = answerRow(page, /^Bot/)
+  await expect(bot).toContainText('Jinx')
+  await expect(ask(page, 'left')).toContainText(say('draft.short.left', { name: 'Zimtstern', n: 1 }))
+  await enterDraft(page, ['Jinx'])
+  await expect(answerBox(page)).toContainText(say('draft.left.gone', { names: 'Jinx' }))
+  await expect(bot).not.toContainText('Jinx')
+  // Whoever has nothing left has the fewest.
+  await enterDraft(page, ['Lux'])
+  await expect(ask(page, 'left')).toContainText(say('draft.short.left', { name: 'Zimtstern', n: 0 }))
+  await expect(answerRow(page, /^Jungle/)).toContainText(say('draft.none'))
+  await stop()
+})
+
+test('@spec DRAFT-001.S4 DRAFT-001.S6 DRAFT-004.S3 DRAFT-005.S2 DRAFT-005.S3 little is known about them, or nothing yet', async () => {
+  const { riot, page, stop } = await seedMatch([LATER, OWN])
+  await openMatch(page, LATER.name)
+  // No source has a number against Sylas, so no answer to it is named.
+  await expect(ask(page, 'counter')).toContainText(say('draft.ask.counter', { name: 'Sylas' }))
+  await expect(ask(page, 'counter')).toContainText(say('draft.short.noNumbers'))
+  await openAnswer(page, 'thin')
+  const bars = answerBox(page).getByRole('listitem')
+  await expect(bars).toHaveText([/Marder \(Jungle\)/, /Fossil \(Top\)/, /Dachs \(Bot\)/, /Kauz \(Mid\)/])
+  // No source knows Sylas in the jungle, so nothing is said about our answers.
+  await expect(bars.nth(0)).not.toContainText('good answers')
+  await expect(bars.nth(1)).toContainText('good answers')
+  await expect(bars.nth(2)).toContainText(say('draft.thin.never'))
+  await expect(bars.nth(3)).toContainText(say('draft.thin.few'))
+  // Nobody plays support, and Dachs has no game as bot: our champions of these roles are not in the list.
+  await openAnswer(page, 'first')
+  await expect(answerRow(page, /\(Top\)/).first()).toBeVisible()
+  await expect(answerRow(page, /\((Bot|Support)\)/)).toHaveCount(0)
+  await toList(page)
+
+  // A team whose games are still to come.
+  riot.offline = true
+  await openTeamPage(page, 'Teams')
+  await enterEnemy(page, 'Neulinge', ['Kiesel#EUW'])
+  await openTeamPage(page, 'Matches')
+  const form = page.getByRole('form', { name: say('matches.new'), exact: true })
+  await form.getByRole('combobox', { name: say('matches.foe'), exact: true }).selectOption({ label: 'Neulinge' })
+  await form.getByRole('button', { name: say('matches.new'), exact: true }).click()
+  await expect(ask(page, 'ban')).toContainText(say('draft.missing.wait'))
+  await openAnswer(page, 'ban')
+  await expect(answerBox(page)).toContainText(say('draft.missing.wait.text'))
+  await stop()
+})
+
+test('@spec DRAFT-001.S4 without an own team the draft can be entered, and the page leads to the teams', async () => {
+  const { page, stop } = await seedMatch([ENEMY])
+  await openMatch(page)
+  await expect(shorts(page)).toHaveText(Array(7).fill(say('draft.missing.noOwn')))
+  await openAnswer(page, 'ban')
   await expect(answerBox(page)).toContainText(say('draft.missing.noOwn.text'))
-  // The champions they have left are shown all the same.
-  await ask(page, 'left').click()
-  await expect(row(page, /^Top/)).toHaveText(/^Top\s*Aatrox\s*Darius\s*Yasuo$/)
-  await shoot(app, page, 'draft-no-own')
+  await expect(page.getByText(say('advice.noOwn'))).toBeVisible()
+  await enterDraft(page, ['Darius', 'Sylas'])
+  await expect(phase(page)).toContainText(turn('ban', 'us', 2))
+  await page.locator('.middle').getByRole('button', { name: say('matches.toTeams') }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Teams', exact: true })).toBeVisible()
+  await stop()
+})
+
+test('@spec SCOUT-020.S3 DRAFT-001.S3 a substitute is kept with the match', async () => {
+  const { page, stop } = await withSeed(async (folder, riot) => {
+    await seedTeams(folder, riot, [ENEMY, OWN])
+    await seedPublic(folder, PUBLIC)
+    await seedMatches(folder, ENEMY.name, [{ days: 7, games: [{}] }, { days: 14, games: [{}] }])
+  })
+  await openTeamPage(page, 'Matches')
+  const open = (n: number) => openButton(card(page, ENEMY.name).nth(n), 'continue', ENEMY.name).click()
+  const jungle = place(page, 'them', 'JUNGLE')
+  await open(0)
+  await expect(jungle).toContainText('Lawine')
+  await five(page, 'them').getByLabel(say('match.who.them', { role: 'Jungle' })).selectOption({ label: 'Murmel' })
+  await expect(jungle).toContainText('Murmel')
+  await expect(jungle).toContainText('Nunu & Willump')
+  await openAnswer(page, 'thin')
+  await expect(answerBox(page)).toContainText('Murmel (Jungle)')
+  await expect(answerBox(page)).not.toContainText('Lawine')
+  // The other match against the same team is as it was.
+  await toList(page)
+  await open(1)
+  await expect(jungle).toContainText('Lawine')
+  await toList(page)
+  await open(0)
+  await expect(jungle).toContainText('Murmel')
+  await stop()
+})
+
+test('@spec MATCH-005.S4 what cannot be stored stays, everything else goes on, and it is stored with the next try', async () => {
+  const { app, page, stop } = await seedMatch([ENEMY, OWN], [{}, {}])
+  await openMatch(page)
+  await setStoring(app, false)
+  await enterDraft(page, ['Viktor'])
+  const problem = page.getByRole('alert').filter({ hasText: say('match.unsaved') })
+  const ban = (side: Side, champion: string) => bansOf(page, side).getByRole('button', { name: say('match.ban.set', { champion }) })
+  await expect(problem).toBeVisible()
+  await expect(ban('us', 'Viktor')).toBeVisible()
+  // The numbers of the games stay as they are, so that it cannot get into another one.
+  const add = page.getByRole('button', { name: say('match.game.add'), exact: true })
+  const remove = (n: number) => page.getByRole('button', { name: say('match.game.remove.label', { n }), exact: true })
+  await expect(add).toBeDisabled()
+  await expect(remove(1)).toBeDisabled()
+  await shoot(app, page, 'draft-unsaved')
+
+  // The other game shows its draft and its advice, and takes entries too.
+  await openGame(page, 2)
+  await expect(large(page).getByRole('heading')).toHaveText('Viktor')
+  await enterDraft(page, ['', 'Jinx'])
+  await expect(ban('us', 'Jinx').or(ban('them', 'Jinx'))).toHaveCount(1)
+  await expect(ask(page, 'ban')).toBeVisible()
+  await openGame(page, 1)
+  await expect(ban('us', 'Viktor')).toBeVisible()
+  await expect(ban('us', 'Jinx').or(ban('them', 'Jinx'))).toHaveCount(0)
+  // A second try that fails changes nothing.
+  await problem.getByRole('button', { name: say('match.unsaved.again') }).click()
+  await expect(ban('us', 'Viktor')).toBeVisible()
+  await expect(problem).toBeVisible()
+
+  // Whoever leaves the match reads it in the list, and finds everything again.
+  await toList(page)
+  const left = page.getByRole('alert').filter({ hasText: dated('matches.unsaved', ENEMY.name, 7) })
+  await expect(left).toBeVisible()
+  await shoot(app, page, 'matches-unsaved')
+  await openButton(page, 'continue', ENEMY.name).click()
+  await expect(ban('us', 'Viktor')).toBeVisible()
+  await expect(problem).toBeVisible()
+
+  await setStoring(app, true)
+  await problem.getByRole('button', { name: say('match.unsaved.again') }).click()
+  await expect(problem).toHaveCount(0)
+  await expect(add).toBeEnabled()
+  await expect(remove(1)).toBeEnabled()
+  const stored = await page.evaluate(async () => (await window.api.getFixtures()).fixtures[0]!.games.map(({ log }) => log.length))
+  expect(stored).toEqual([1, 2])
+  await toList(page)
+  await expect(left).toHaveCount(0)
+  await stop()
+})
+
+test('@spec MATCH-005.S4 an entry that fails only after the match was opened again is there all the same', async () => {
+  const { app, page, stop } = await seedMatch([ENEMY, OWN], [{}])
+  await openMatch(page)
+  // Storing takes longer than leaving and coming back.
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('saveGame')
+    ipcMain.handle('saveGame', () => new Promise((_, reject) => setTimeout(() => reject(new Error('The disk is full')), 1_500)))
+  })
+  await enterDraft(page, ['Viktor'])
+  await toList(page)
+  await openButton(page, 'continue', ENEMY.name).click()
+  await expect(page.getByRole('alert').filter({ hasText: say('match.unsaved') })).toBeVisible()
+  await expect(bansOf(page, 'us').getByRole('button', { name: say('match.ban.set', { champion: 'Viktor' }) })).toBeVisible()
+  // The next entry comes on top of it.
+  await enterDraft(page, ['Jinx'])
+  await expect(bansOf(page, 'them').getByRole('button', { name: say('match.ban.set', { champion: 'Jinx' }) })).toBeVisible()
+  await expect(bansOf(page, 'us').getByRole('button', { name: say('match.ban.set', { champion: 'Viktor' }) })).toBeVisible()
+  await stop()
+})
+
+test('@spec MATCH-005 an entry is stored at once, also while an answer is being calculated', async () => {
+  const { app, page, stop } = await seedMatch([LATER])
+  await openMatch(page, LATER.name)
+  await expect(draftField(page)).toBeFocused()
+  // The answers wait until they are let go.
+  await app.evaluate(({ ipcMain }) => {
+    type Handler = (event: unknown, ...input: unknown[]) => unknown
+    const answer = (ipcMain as unknown as { _invokeHandlers: Map<string, Handler> })._invokeHandlers.get('getDraft')!
+    const free = new Promise<void>((letGo) => Object.assign(globalThis, { letGo }))
+    ipcMain.removeHandler('getDraft')
+    ipcMain.handle('getDraft', async (...input) => {
+      await free
+      return answer(...input)
+    })
+  })
+  await enterDraft(page, ['Darius', 'Ahri'])
+  await expect.poll(() => page.evaluate(async () => (await window.api.getFixtures()).fixtures[0]!.games[0]!.log.length)).toBe(2)
+  await app.evaluate(() => (globalThis as unknown as { letGo(): void }).letGo())
+  await expect(bansOf(page, 'them').getByRole('button', { name: say('match.ban.set', { champion: 'Ahri' }) })).toBeVisible()
+  await stop()
+})
+
+test('@spec MATCH-008.S1 another date and league, and the draft stays', async () => {
+  const { app, page, stop } = await seedMatch([ENEMY, OWN], [{ log: [...NO_BANS, ...picks('us', JINX)] }])
+  await openMatch(page)
+  const head = page.locator('main header.bar')
+  const change = head.getByRole('button', { name: say('match.when'), exact: true })
+  const form = head.getByRole('form', { name: say('match.when'), exact: true })
+  const [date, league] = [form.getByLabel(say('matches.date'), { exact: true }), form.getByLabel(say('matches.league'), { exact: true })]
+  await change.click()
+  await expect(league).toBeFocused()
+  await expect(date).toHaveValue(dayIn(7))
+  // A year that is typed half is no date.
+  for (const half of ['', '0002-01-16']) {
+    await date.fill(half)
+    await form.getByRole('button', { name: say('match.when.save'), exact: true }).click()
+    await expect(form.getByRole('alert')).toHaveText(say('matches.problem.date'))
+  }
+  await shoot(app, page, 'draft-date')
+  await form.getByRole('button', { name: say('match.when.cancel'), exact: true }).click()
+  await expect(change).toBeFocused()
+  await change.click()
+  await expect(date).toHaveValue(dayIn(7))
+  await date.fill(dayIn(9))
+  await league.selectOption('prime')
+  await form.getByRole('button', { name: say('match.when.save'), exact: true }).click()
+  await expect(form).toHaveCount(0)
+  await expect(change).toBeFocused()
+  await expect(head).toContainText(say('match.league.prime'))
+  await expect(said(page)).toHaveText(new RegExp(`^Now ${say('match.league.prime')}, \\w{3} ${Number(dayIn(9).slice(8))} `))
+  await expect(place(page, 'us', 'BOTTOM')).toContainText('Jinx')
+
+  await toList(page)
+  await expect(card(page, ENEMY.name)).toContainText(new RegExp(`\\b${Number(dayIn(9).slice(8))} \\w{3}`))
+  await expect(card(page, ENEMY.name)).toContainText(say('match.league.prime'))
+  await openButton(page, 'continue', ENEMY.name).click()
+  await expect(place(page, 'us', 'BOTTOM')).toContainText('Jinx')
+  await expect(phase(page)).toContainText(turn('pick', 'them', 1))
+  await stop()
+})
+
+test('@spec NFR-INTL-001 MATCH-006 DRAFT-012 DRAFT-014 DRAFT-001 everything fits, in English and in German', async () => {
+  // The German screens are built first.
+  test.setTimeout(60_000)
+  const { app, page, stop } = await seedMatch([ENEMY, OWN], [{ result: 'won', log: [...NO_BANS, ...picks('us', JINX), ...picks('them', VIKTOR)] }, { log: NO_BANS }, {}, { log: bans(DARIUS) }, { log: [...NO_BANS, ...picks('us', AHRI, LUX), ...picks('them', NUNU, LEBLANC)] }])
+  await openMatch(page)
+  await resize(app, 960, 600)
+  await expect.poll(() => page.evaluate(() => innerWidth)).toBe(960)
+
+  for (const language of ['en', 'de'] as const) {
+    const texts = TEXTS[language]
+    if (language === 'de') {
+      await showGerman(app, page)
+      await page.locator('[role=group] button', { hasText: /^Team$/ }).first().click()
+      await page.locator('nav button', { hasText: texts['nav.matches']! }).click()
+      expect(await cutOff(page), 'the list').toEqual([])
+      await page.locator('.history .end button').first().click()
+    }
+    for (const n of [1, 2, 3, 4, 5]) {
+      await page.locator('header.bar .filter button').nth(n - 1).click()
+      await expect(page.locator('header.bar .filter button').nth(n - 1)).toHaveAttribute('aria-pressed', 'true')
+      await expect(page.locator('.stage')).toBeVisible()
+      const why = page.locator('.advice button[aria-expanded=false]').first()
+      if (await why.isVisible()) await why.click()
+      expect(await cutOff(page), `${language}, game ${n}`).toEqual([])
+    }
+    for (const question of ['ban', 'pair', 'counter', 'first', 'thin', 'lose', 'left'] as const) {
+      if ((await ask(page, question).getAttribute('aria-expanded')) === 'false') await ask(page, question).click()
+      await expect(page.locator('.questions .body')).toBeVisible()
+      expect(await cutOff(page), `${language}, ${question}`).toEqual([])
+    }
+    await page.locator('header.bar .when button').click()
+    await expect(page.locator('header.bar .when input')).toBeVisible()
+    expect(await cutOff(page), `${language}, date and league`).toEqual([])
+    await page.keyboard.press('Escape')
+    // The name of a role is as long as it is in this language.
+    const narrow = await page.locator('.slot select').evaluateAll((boxes) =>
+      boxes.flatMap((box) => {
+        const whole = box.cloneNode(true) as HTMLSelectElement
+        whole.style.cssText = 'position: absolute; width: max-content'
+        box.after(whole)
+        const missing = whole.offsetWidth - (box as HTMLSelectElement).offsetWidth
+        whole.remove()
+        return missing > 1 ? [`${box.getAttribute('aria-label')}: ${missing} px`] : []
+      }),
+    )
+    expect(narrow, `${language}, roles`).toEqual([])
+    // No key stands in the place of a text.
+    expect(await page.locator('main').innerText()).not.toMatch(/\b(match|matches|advice|draft|role)\.[a-z]+/)
+  }
+  await shoot(app, page, 'draft-german')
   await stop()
 })

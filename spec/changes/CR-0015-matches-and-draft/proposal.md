@@ -9,7 +9,7 @@ The boss, 2026-12-28: "draft is what it means, it looks like the league draft"; 
 
 ## Affected
 
-- **IDs:** IN SCOPE MATCH-001 to MATCH-007, DRAFT-009 to DRAFT-017 · MODIFIED SCOUT-001, 004, 006, 008, 009, 012, 018, 020, DRAFT-001, 004, 006, 008 · ADDED SCOUT-023 · REMOVED SCOUT-019
+- **IDs:** IN SCOPE MATCH-001 to MATCH-008, DRAFT-009 to DRAFT-017 · MODIFIED SCOUT-001, 004, 006, 008, 009, 012, 018, 020, DRAFT-001, 004, 006, 008 · ADDED SCOUT-023 · REMOVED SCOUT-019
 - **Screens:** SCR-matches, SCR-match, SCR-player (new), SCR-facts, SCR-teams; SCR-comparison goes
 - **Decisions:** ADR-0009
 
@@ -32,3 +32,5 @@ The boss, 2026-12-28: "draft is what it means, it looks like the league draft"; 
 ## History
 
 - 2026-12-28 opened and approved: mockup accepted by the boss with notes
+- 2026-12-28 while building: DRAFT-014.S3 added, because a ban could be suggested for a champion that is also our advice; A-105, A-106
+- 2026-12-28 after an independent review: DRAFT-010.S3 and DRAFT-013 say exactly what ADR-0009 decides ("role?" for each champion, the best known one is advised or none), DRAFT-013.S4 added, DRAFT-008.S3 and SCOUT-023.S3 more precise; DRAFT-001.S6, DRAFT-010.S4, MATCH-005.S4 and MATCH-008 added; A-104, A-108, A-109, A-110, A-111

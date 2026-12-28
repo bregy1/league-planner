@@ -1,18 +1,20 @@
 import { useTranslation } from 'react-i18next'
 import type { NoMatch } from '../../core/team'
+import { PageName } from '../PageName'
+import type { TeamPage } from '../Shell'
 
 interface Props {
   onTeams(): void
 }
 
-/** Neither page has something to show without an enemy team. spec: SCOUT-012.S8 */
-export function NoTeam({ title, own, onTeams }: Props & Pick<NoMatch, 'own'> & { title: string }) {
+/** There is nothing to show without an enemy team. spec: SCOUT-012.S8 */
+export function NoTeam({ page, own, onTeams }: Props & Pick<NoMatch, 'own'> & { page: TeamPage }) {
   const { t } = useTranslation()
   return (
     <div className="comparison">
       <header className="bar">
         <div className="top">
-          <h1>{title}</h1>
+          <PageName page={page} />
         </div>
       </header>
       <section className="panel">

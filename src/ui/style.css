@@ -90,6 +90,38 @@ code,
   font-size: 12px;
 }
 
+/* The colour of a page: of its symbol and its name, in the sidebar and at its top. spec: SET-012 */
+[data-page] {
+  --page: #2cc0a6;
+  --page-ground: #0f3b36;
+}
+[data-page='pool'] {
+  --page: #a78bfa;
+  --page-ground: #2f2558;
+}
+[data-page='counter'] {
+  --page: #f0914d;
+  --page-ground: #472a12;
+}
+[data-page='teams'],
+[data-page='facts'],
+[data-page='matches'] {
+  --page: #e07fd3;
+  --page-ground: #4a2045;
+}
+[data-page='settings'] {
+  --page: #a9b2bf;
+  --page-ground: #2b323d;
+}
+.symbol {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .shell {
   display: grid;
   grid-template: 'side page' 1fr 'status status' auto / 204px 1fr;
@@ -163,21 +195,34 @@ input[type='checkbox'] {
 }
 .nav {
   flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 8px;
   text-align: start;
   background: none;
   border-color: transparent;
   color: var(--ink-dim);
 }
-.nav.sub {
-  height: 24px;
-  margin-inline-start: 14px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: 12px;
+.nav .symbol {
+  width: 20px;
+  height: 20px;
+  padding: 1px;
+  color: var(--page);
 }
+/* The same sign as at the top of the page. */
 .nav[aria-current] {
-  background: var(--active);
+  font-weight: 600;
   color: var(--ink);
+  background: var(--page-ground);
+  box-shadow: inset 3px 0 var(--page);
+}
+.nav[aria-current] .symbol,
+.pageName .symbol {
+  color: #0b0d12;
+  background: var(--page);
+  border-radius: 3px;
 }
 .people {
   display: flex;
@@ -341,16 +386,60 @@ dialog h2 {
   top: 0;
   z-index: 1;
   margin: 0 -14px;
-  padding: 0 14px;
-  background: var(--ground);
-  border-bottom: 1px solid var(--line);
+}
+/* Where am I? spec: SET-012 */
+.bar,
+.hero > .top {
+  padding: 4px 14px;
+  background: linear-gradient(90deg, var(--page-ground), transparent 62%) var(--ground);
+  border-bottom: 2px solid var(--page);
+  box-shadow: inset 4px 0 var(--page);
+}
+/* Over the picture. */
+.hero > .top {
+  margin: 0 -14px;
+  min-height: 48px;
+  background-color: transparent;
+}
+.pageName {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pageName .symbol {
+  width: 28px;
+  height: 28px;
+  padding: 4px;
+}
+.pageName h1 {
+  font-size: 20px;
+  line-height: 1.2;
+  color: var(--page);
+}
+.pageName .outer ~ h1 {
+  color: var(--ink);
+}
+.top .pageName .outer {
+  height: auto;
+  padding: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--page);
+  background: none;
+  border: 0;
+}
+.pageName .outer:hover {
+  text-decoration: underline;
+}
+.pageName .back {
+  border-color: var(--page);
 }
 .top {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 2px 14px;
-  min-height: 42px;
+  gap: 4px 14px;
+  min-height: 38px;
 }
 h1:focus-visible {
   outline-offset: 4px;
@@ -385,9 +474,6 @@ h1:focus-visible {
   mask-image: linear-gradient(90deg, transparent, #000 48%), linear-gradient(0deg, transparent, #000 34%);
   mask-composite: intersect;
 }
-.hero h1 {
-  font-size: 22px;
-}
 /* Invisible on the ground, and on a bright picture it keeps the text readable. */
 .hero .hint,
 .big > * {
@@ -400,11 +486,38 @@ h1:focus-visible {
   padding: 2px 4px;
   color: #c3cad4;
 }
-.lead {
+.lead,
+.leads {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
   gap: 14px 36px;
+}
+/* spec: STAT-024 */
+.highest {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-inline-start: auto;
+  padding: 8px 18px 8px 12px;
+  background: rgb(10 12 18 / 0.88);
+  border-radius: 5px;
+}
+.crest {
+  width: 84px;
+  height: 70px;
+}
+.highest .term {
+  font-size: 12px;
+}
+.highest strong {
+  display: block;
+  font-size: 21px;
+  line-height: 1.3;
+}
+.highest small {
+  font: 400 12px 'IBM Plex Mono', monospace;
+  color: #c3cad4;
 }
 .term {
   display: block;
@@ -483,13 +596,22 @@ h1:focus-visible {
   margin-inline-start: auto;
 }
 .statusLinks button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
   height: 22px;
   padding: 0 8px;
   font-family: 'IBM Plex Sans', sans-serif;
   font-size: 12px;
 }
+.statusLinks .symbol {
+  width: 16px;
+  height: 16px;
+  color: var(--page);
+}
 .statusLinks [aria-current] {
-  background: var(--active);
+  background: var(--page-ground);
+  border-color: var(--page);
 }
 .source::before {
   content: '';
@@ -1081,12 +1203,6 @@ button.small {
   max-height: 236px;
   overflow-y: auto;
 }
-/* Role and games need more room than the field has. */
-.pick .search ul {
-  right: auto;
-  width: max-content;
-  min-width: 100%;
-}
 .search li {
   display: flex;
   gap: 18px;
@@ -1196,38 +1312,57 @@ h3 {
 .track .loss {
   background: var(--bad);
 }
-/* Counter pick and matchups. spec: CNTR-005 to CNTR-010 */
-/* The list of the search may reach over the edge. */
-.hero:has(.search) {
-  z-index: 1;
-  overflow: visible;
+/* Counter pick. spec: CNTR-005 to CNTR-010 */
+.choose {
+  padding: 16px 18px 18px;
 }
-.pick {
+.choose h2 {
+  font-size: 21px;
+  line-height: 1.25;
+}
+.choose > .row {
+  margin-top: 14px;
+}
+.choose .row > * {
+  height: 34px;
+}
+.choose .search {
+  width: 280px;
+}
+.choose .search > input {
+  height: 100%;
+}
+.choose h3 {
+  margin-top: 18px;
+  padding: 0;
+  color: var(--ink-dim);
+}
+.picked {
   display: grid;
-  gap: 7px;
-  align-content: end;
+  gap: 9px;
   justify-items: start;
 }
-.pick > h2 {
+.picked h2 {
   font-weight: 500;
 }
-.pick .now {
+.picked p {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.picked strong {
   font: 600 46px/1 'IBM Plex Sans', sans-serif;
   letter-spacing: -0.02em;
 }
-.pick .now:empty {
-  display: none;
+.picked .portrait {
+  width: 56px;
+  height: 56px;
+  font-size: 20px;
+  box-shadow: 0 0 0 2px var(--page);
 }
-.pick > h2,
-.pick > p {
+.picked > :not(button) {
   background: rgb(11 13 24 / 0.72);
   box-shadow: 0 0 8px 4px rgb(11 13 24 / 0.72);
-}
-.pick .search {
-  width: 190px;
-}
-.pick .search > input {
-  background: rgb(20 24 31 / 0.92);
 }
 ::placeholder {
   color: var(--ink-dim);
@@ -1235,23 +1370,32 @@ h3 {
 }
 .often {
   display: flex;
-  gap: 4px;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .often button {
   display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
+  justify-items: center;
+  gap: 6px;
+  width: 98px;
+  height: auto;
+  padding: 9px 4px 7px;
+  background: none;
+  border-color: var(--line-strong);
+}
+.often button:hover {
+  background: var(--page-ground);
+  border-color: var(--page);
 }
 .often .portrait {
-  width: 28px;
-  height: 28px;
+  width: 64px;
+  height: 64px;
+  font-size: 20px;
 }
-/* A frame of its own, so that it is not taken for the focus alone. */
-.often [aria-pressed='true'] {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px var(--accent);
+.often button > :last-child {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .numbers.three > div {
   width: 158px;
@@ -1265,9 +1409,6 @@ h3 {
 }
 .whole {
   white-space: nowrap;
-}
-.three .name {
-  font: 600 16px/1.5 'IBM Plex Sans', sans-serif;
 }
 .pair.withDetail {
   grid-template-columns: minmax(0, 1fr) 316px;
@@ -1305,11 +1446,6 @@ h3 {
 /* Words after numbers need a gap. */
 .games .ownMark {
   padding-inline-start: 14px;
-}
-.matchups .divider th {
-  height: 27px;
-  font-weight: 600;
-  color: var(--ink);
 }
 .missing {
   display: inline-block;
@@ -1554,8 +1690,12 @@ tbody tr:last-child > * {
   .three .champion {
     line-height: 1.1;
   }
-  .pick .now {
+  .picked strong {
     font-size: 38px;
+  }
+  .crest {
+    width: 62px;
+    height: 52px;
   }
   .detail .in {
     grid-template-columns: minmax(0, 5fr) minmax(0, 2fr);

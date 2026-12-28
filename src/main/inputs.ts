@@ -1,8 +1,10 @@
 // What the screens may send, checked before it reaches the core.
 import { z } from 'zod'
+import { QUESTIONS } from '../core/draft'
+import { FIXTURE_LEAGUES, NOTE_LENGTH as GAME_NOTE_LENGTH } from '../core/fixture'
 import { ROLES } from '../core/match'
 import { REGION_IDS } from '../core/regions'
-import { LEAGUES, TEAM_KINDS } from '../core/team'
+import { TEAM_KINDS } from '../core/team'
 import { GOAL, MARKS, MATCHUP_NOTE_LENGTH, NOTE_LENGTH, POOL_STATUSES, PUBLIC_SOURCES } from '../core/types'
 
 const championId = z.number().int().positive()
@@ -17,7 +19,7 @@ export const poolInputs = {
 /** spec: CNTR-005 to CNTR-010, CNTR-013 */
 export const counterInputs = {
   getCounterPick: z.tuple([z.enum(ROLES).nullable(), championId.nullable(), z.boolean()]),
-  getMatchups: z.tuple([championId.nullable(), z.boolean()]),
+
   setMark: z.tuple([championId, championId, z.enum(MARKS).nullable()]),
   saveMatchupNote: z.tuple([championId, championId, z.string().max(MATCHUP_NOTE_LENGTH)]),
   openSource: z.tuple([z.enum(PUBLIC_SOURCES)]),
@@ -34,8 +36,7 @@ export const teamInputs = {
       id: id.nullable(),
       kind: z.enum(TEAM_KINDS),
       name: text,
-      league: z.enum(LEAGUES).nullable(),
-      matchDay: text.nullable(),
+
       region: z.enum(REGION_IDS),
       players: z
         .array(
@@ -55,6 +56,38 @@ export const teamInputs = {
   team: z.tuple([id]),
   setPlayerRole: z.tuple([id, z.enum(ROLES).nullable()]),
   correctRiotId: z.tuple([id, text]),
-  getComparison: z.tuple([id.nullable(), z.array(id).max(20), z.array(championId).max(200)]),
   getFacts: z.tuple([id.nullable(), z.array(id).max(20)]),
+}
+
+const gameNumber = z.number().int().positive().max(100)
+const side = z.enum(['us', 'them'])
+
+/** spec: MATCH-001 to MATCH-005, DRAFT-009 to DRAFT-017 */
+export const fixtureInputs = {
+  getFixtures: z.tuple([]),
+  saveFixture: z.tuple([
+    z.strictObject({
+      id: id.nullable(),
+      teamId: id,
+      /** Longer than a day, so that the core can say what is wrong with it. */
+      date: text,
+      league: z.enum(FIXTURE_LEAGUES),
+      withDraft: z.boolean(),
+      fearless: z.boolean(),
+    }),
+  ]),
+  fixture: z.tuple([id]),
+  setFixtureLineup: z.tuple([id, z.array(id).max(20)]),
+  game: z.tuple([id, gameNumber]),
+  saveGame: z.tuple([
+    id,
+    z.strictObject({
+      number: gameNumber,
+      first: side,
+      result: z.enum(['won', 'lost']).nullable(),
+      log: z.array(z.strictObject({ kind: z.enum(['ban', 'pick']), side, champion: championId.nullable() })).max(20),
+      roles: z.record(z.string().regex(/^[1-9]\d{0,6}$/), z.enum(ROLES)),
+      notes: z.partialRecord(z.enum(QUESTIONS), z.string().max(GAME_NOTE_LENGTH)),
+    }),
+  ]),
 }

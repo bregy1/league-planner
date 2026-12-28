@@ -49,7 +49,7 @@ const TEAMS: SeedTeam[] = [
   { kind: 'own', name: 'own', players: [{ name: 'Ich', role: 'TOP', me: true, games: [] }] },
 ]
 
-/** spec: SCOUT — from a click in the area Team until the page has followed: its pages, the questions, a champion, and "gone". */
+/** spec: SCOUT — from a click in the area Team until the page has followed: its pages, a player, a highlight, and everything in a draft. */
 function measureTeam(page: Page) {
   return page.evaluate(async () => {
     const main = () => document.querySelector('main')!
@@ -67,38 +67,61 @@ function measureTeam(page: Page) {
       ;(measured[name] ??= []).push(performance.now() - start)
     }
     button('Team').click()
-    // The area opens on Teams, so the first measured click has to come from the other page.
-    await time('Draft', () => button('Draft').click(), () => main().querySelector('.details'))
+    // The area opens on Teams, so the first measured click has to come from another page.
+    await time('Overview', () => button('Overview').click(), () => main().querySelector('.ov-use'))
     for (let i = 0; i < 3; i++) {
       await time('Teams', () => button('Teams').click(), () => main().querySelector('.teams-players tbody tr'))
-      await time('Overview', () => button('Overview').click(), () => main().querySelector('.facts'))
-      await time('Draft', () => button('Draft').click(), () => main().querySelector('.details'))
+      await time('Matches', () => button('Matches').click(), () => main().querySelector('article.match'))
+      await time('Overview', () => button('Overview').click(), () => main().querySelector('.ov-use'))
+      await time('player', () => main().querySelector<HTMLButtonElement>('.ov-use')!.click(), () => !main().querySelector('.ov-use') && main().querySelector('tbody tr'))
+    }
+    button('Matches').click()
+    await time('Matches', () => {}, () => main().querySelector('article.match'))
+    await time('match', () => main().querySelector<HTMLButtonElement>('article.match .end button')!.click(), () => main().querySelector('.stage'))
+    // All twenty entries: until the champion is in its place, and until the page has settled with the advice for the next step.
+    const stage = main().querySelector('.stage')!
+    for (let i = 0; i < 20; i++) {
+      await new Promise((end) => setTimeout(end, 200))
+      // Typed, because the champions of both teams run out.
+      const field = stage.querySelector<HTMLInputElement>('.chooser input')!
+      // There are fewer champions than entries, so three bans stay empty.
+      let next = i < 3 ? stage.querySelector<HTMLButtonElement>('.chooser form button') : undefined
+      for (const letter of 'aeiouy') {
+        if (next) break
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, letter)
+        field.dispatchEvent(new Event('input', { bubbles: true }))
+        await new Promise((end) => setTimeout(end, 100))
+        next = [...stage.querySelectorAll<HTMLButtonElement>('.chooser .mini')].find((each) => each.getAttribute('aria-disabled') !== 'true')
+      }
+      if (!next) throw new Error(`no champion left for entry ${i + 1}`)
+      const changes: number[] = []
+      const watch = new MutationObserver(() => changes.push(performance.now()))
+      watch.observe(stage, { subtree: true, childList: true, characterData: true })
+      const start = performance.now()
+      next.click()
+      await new Promise((end) => setTimeout(end, 600))
+      watch.disconnect()
+      if (changes.length === 0) throw new Error('the entry changed nothing')
+      ;(measured['entry'] ??= []).push(changes[0]! - start)
+      ;(measured['advice'] ??= []).push(changes.at(-1)! - start)
     }
     for (const question of ['pair', 'counter', 'first', 'thin', 'lose', 'left', 'ban']) {
-      const label = () => main().querySelector('.details')!.getAttribute('aria-label')
-      const before = label()
-      await time('question', () => main().querySelector<HTMLButtonElement>(`[data-ask=${question}]`)!.click(), () => label() !== before)
-    }
-    const champion = (n: number) => main().querySelectorAll<HTMLButtonElement>('#them-TOP button[data-place][aria-pressed]')[n]!
-    const title = () => main().querySelector('.details')!.getAttribute('aria-label')
-    for (const n of [1, 2, 0]) {
-      const before = title()
-      await time('champion', () => champion(n).click(), () => title() !== before)
-    }
-    const board = () => main().querySelector('.boardBox')!.textContent
-    for (let i = 0; i < 4; i++) {
-      const before = board()
-      const press = () => champion(0).dispatchEvent(new KeyboardEvent('keydown', { key: 'g', bubbles: true }))
-      await time('gone', press, () => board() !== before)
+      const one = () => main().querySelector<HTMLButtonElement>(`[data-ask=${question}]`)!
+      await time('question', () => one().click(), () => one().getAttribute('aria-expanded') === 'true')
     }
     return measured
   })
 }
 
-test('@spec NFR-PERF-001.S1 NFR-PERF-001.S2 NFR-PERF-001.S3 POOL-001 POOL-005 with 5,000 matches the numbers follow a click within 200 ms', async () => {
+// One after the other in one process, because both use the same data and measure.
+test.describe.configure({ mode: 'default' })
+let riot: Awaited<ReturnType<typeof startFakeRiot>>
+let folder: string
+
+test.beforeAll(async () => {
   test.setTimeout(120_000)
-  const riot = await startFakeRiot()
-  const folder = newFolder()
+  riot = await startFakeRiot()
+  folder = newFolder()
   const players = ['A', 'B', 'C'].map((name) => riot.player(name))
   const ids = Array.from({ length: 5_000 }, (_, i) =>
     riot.play([players[i % 3]!], { startedAt: Date.now() - (5_000 - i) * 3_600_000, win: i % 7 < 3 + (i % 3), queue: i % 5 ? 420 : 440, role: ['TOP', 'MIDDLE', 'UTILITY'][i % 4] ?? '' }),
@@ -109,9 +132,18 @@ test('@spec NFR-PERF-001.S1 NFR-PERF-001.S2 NFR-PERF-001.S3 POOL-001 POOL-005 wi
   // The gold is still being loaded, which is the harder case.
   await seed(folder, riot, players, ids, false)
   await seedTeams(folder, riot, TEAMS)
+})
+test.afterAll(() => riot.close())
 
-  const { page, stop } = await launch(folder, riot.url)
-  await expect(page.getByRole('main')).toContainText(/3 accounts, 5.000 games/)
+async function start() {
+  const running = await launch(folder, riot.url)
+  await expect(running.page.getByRole('main')).toContainText(/3 accounts, 5.000 games/)
+  return running
+}
+
+test('@spec NFR-PERF-001.S1 NFR-PERF-001.S2 NFR-PERF-001.S3 POOL-001 POOL-005 with 5,000 matches the numbers follow a click within 200 ms', async () => {
+  test.setTimeout(90_000)
+  const { page, stop } = await start()
   await expect(page.getByRole('contentinfo')).toContainText('Updated just now')
   await expect(page.getByRole('contentinfo')).toContainText('Gold at 15 min')
 
@@ -159,7 +191,7 @@ test('@spec NFR-PERF-001.S1 NFR-PERF-001.S2 NFR-PERF-001.S3 POOL-001 POOL-005 wi
   const opened: number[] = []
   for (const kind of ['lane', 'any', 'duo']) {
     await page.getByLabel('Kind of opponent').selectOption(kind)
-    await page.getByRole('button', { name: 'Overview' }).click()
+    await page.getByRole('navigation').getByRole('button', { name: 'Overview' }).click()
     await expect(page.getByRole('region', { name: 'Most played' })).toBeVisible()
     await page.waitForTimeout(200)
     opened.push(
@@ -178,7 +210,7 @@ test('@spec NFR-PERF-001.S1 NFR-PERF-001.S2 NFR-PERF-001.S3 POOL-001 POOL-005 wi
   /** From the click in the sidebar until the champions of the pool are drawn. */
   const pool: number[] = []
   for (let i = 0; i < 3; i++) {
-    await page.getByRole('button', { name: 'Overview' }).click()
+    await page.getByRole('navigation').getByRole('button', { name: 'Overview' }).click()
     await expect(page.getByRole('region', { name: 'Most played' })).toBeVisible()
     await page.waitForTimeout(200)
     pool.push(
@@ -199,10 +231,10 @@ test('@spec NFR-PERF-001.S1 NFR-PERF-001.S2 NFR-PERF-001.S3 POOL-001 POOL-005 wi
   expect(Math.max(...pool)).toBeLessThan(200)
 
   /** From the click in the sidebar until the numbers of the page are drawn. */
-  for (const [name, drawn] of [['Counter pick', '.detail'], ['Matchups', '.detail']] as const) {
+  for (const [name, drawn, answers] of [['Counter pick', '.often button', '.detail']] as const) {
     const times: number[] = []
     for (let i = 0; i < 3; i++) {
-      await page.getByRole('button', { name: 'Overview' }).click()
+      await page.getByRole('navigation').getByRole('button', { name: 'Overview' }).click()
       await expect(page.getByRole('region', { name: 'Most played' })).toBeVisible()
       await page.waitForTimeout(200)
       times.push(
@@ -219,6 +251,20 @@ test('@spec NFR-PERF-001.S1 NFR-PERF-001.S2 NFR-PERF-001.S3 POOL-001 POOL-005 wi
         }, [name, drawn] as const),
       )
     }
+    // The answers against an enemy.
+    times.push(
+      await page.evaluate(async (answers) => {
+        await new Promise((done) => setTimeout(done, 200))
+        const start = performance.now()
+        document.querySelector<HTMLButtonElement>('.often button')!.click()
+        while (!document.querySelector(answers)) {
+          if (performance.now() - start > 5_000) throw new Error('no answers')
+          await new Promise(requestAnimationFrame)
+        }
+        await new Promise((done) => requestAnimationFrame(() => setTimeout(done)))
+        return performance.now() - start
+      }, answers),
+    )
     // With the own results and without them.
     times.push(
       ...(await page.evaluate(async () => {
@@ -267,10 +313,16 @@ test('@spec NFR-PERF-001.S1 NFR-PERF-001.S2 NFR-PERF-001.S3 POOL-001 POOL-005 wi
   console.log(`rating, ms: ${rated.map(Math.round).join(' ')}`)
   expect(Math.max(...rated)).toBeLessThan(200)
 
+  await stop()
+})
+
+test('@spec NFR-PERF-001.S1 NFR-PERF-001.S2 the pages about both teams and every step of a draft follow within 200 ms', async () => {
+  test.setTimeout(90_000)
+  const { page, stop } = await start()
+  await page.getByRole('button', { name: 'Team', exact: true }).click()
   for (const [name, times] of Object.entries(await measureTeam(page))) {
     console.log(`${name}, ms: ${times.map(Math.round).join(' ')}`)
     expect(Math.max(...times), name).toBeLessThan(200)
   }
   await stop()
-  riot.close()
 })

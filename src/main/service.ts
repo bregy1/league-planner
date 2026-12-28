@@ -32,7 +32,6 @@ import type {
   KeyResult,
   Mark,
   Matchup,
-  MatchupPage,
   OpponentKind,
   Overview,
   PoolStatus,
@@ -207,7 +206,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
     ])
     const names = new Map(champions.map((champion) => [champion.id, champion]))
     const counters = createCounters({ games: found.games, average, values, strength, notes, champions: names, now: clock.now(), ownResults })
-    return { kind: 'pool' as const, members, counters, names, strength }
+    return { kind: 'pool' as const, members, counters, names }
   }
 
   const publicState = (members: PoolMember[], shown: PoolMember[]) => publicStateOf(store, counterLoad.isRunning(), members, shown)
@@ -339,27 +338,6 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
         rows: enemy ? counters.into(own, enemy) : [],
         hasPool: own.length > 0,
         public: await publicState(members, own),
-      }
-    },
-
-    /** spec: CNTR-007 */
-    async getMatchups(championId: number | null, ownResults: boolean): Promise<Empty | MatchupPage> {
-      const base = await counterBase(ownResults)
-      if (base.kind === 'empty') return base
-      const { members, counters, strength } = base
-      const pool = members.flatMap(({ champion, role, games }) => (role ? [{ champion, role, games }] : []))
-      const chosen = members.filter(({ role }) => role !== null)
-      const member = chosen.find(({ champion }) => champion.id === championId) ?? chosen[0]
-      const inGeneral = member ? strength.of(member.champion.id, member.role) : null
-      return {
-        kind: 'matchups',
-        ownResults,
-        champion: member?.champion ?? null,
-        role: member?.role ?? null,
-        estimate: ownResults ? (member?.estimate ?? null) : inGeneral === null ? null : 50 + inGeneral,
-        pool,
-        rows: member ? counters.against(member) : [],
-        public: await publicState(members, member ? [member] : []),
       }
     },
 

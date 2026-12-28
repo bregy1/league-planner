@@ -88,6 +88,48 @@ test('@spec SET-002.S1 ACC-001.S1 ACC-001.S6 ACC-007.S1 ACC-007.S2 from the firs
   await expect(page.getByRole('tooltip')).toContainText('Master, 120 LP')
 })
 
+test('@spec STAT-024.S1 STAT-024.S2 STAT-024.S3 the highest rank of the ticked accounts stands on the overview', async () => {
+  const gold = riot.player('Rowan', 'EUW', 'euw1', { tier: 'GOLD', rank: 'II', leaguePoints: 45 })
+  const emerald = riot.player('Pinewood', 'EUW', 'euw1', { tier: 'EMERALD', rank: 'IV', leaguePoints: 34 })
+  const more = riot.player('Larch', 'EUW', 'euw1', { tier: 'EMERALD', rank: 'IV', leaguePoints: 71 })
+  const unranked = riot.player('Thistle')
+  riot.play([gold, emerald, more, unranked], { win: true })
+  const { page } = await start()
+  await firstKey(page)
+  const highest = page.getByRole('region', { name: 'Highest rank' })
+  const only = (name: string) => side(page).getByRole('button', { name, exact: true }).click()
+
+  await addAccount(page, 'Thistle#EUW')
+  await updated(page)
+  await expect(number(page, 'Record')).toContainText('1–0')
+  await expect(highest).toHaveCount(0)
+
+  await addAccount(page, 'Rowan#EUW')
+  await expect(highest).toContainText('Gold II')
+  await expect(highest).toContainText('45 LP, Rowan')
+  await addAccount(page, 'Pinewood#EUW')
+  await expect(highest).toContainText('Emerald IV')
+  await expect(highest).toContainText('34 LP, Pinewood')
+  // Drawn by the app itself, in the colour of the tier.
+  const crest = highest.locator('svg')
+  await expect(crest).toHaveAttribute('aria-hidden', 'true')
+  await expect(highest.locator('img')).toHaveCount(0)
+  const color = () => crest.evaluate((drawing) => getComputedStyle(drawing).color)
+  const green = await color()
+  // The same division, but more points.
+  await addAccount(page, 'Larch#EUW')
+  await expect(highest).toContainText('71 LP, Larch')
+  expect(await color()).toBe(green)
+
+  // Only ticked accounts count.
+  await only('Rowan')
+  await expect(highest).toContainText('45 LP, Rowan')
+  expect(await color()).not.toBe(green)
+  await only('Thistle')
+  await expect(number(page, 'Record')).toContainText('1–0')
+  await expect(highest).toHaveCount(0)
+})
+
 test('@spec ACC-001.S2 ACC-001.S3 ACC-001.S4 ACC-001.S5 the dialog explains what is wrong and keeps the input', async () => {
   const { page } = await startWith(['Bregy'])
   const dialog = page.getByRole('dialog', { name: 'Add account' })

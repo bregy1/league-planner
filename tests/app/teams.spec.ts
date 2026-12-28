@@ -17,6 +17,17 @@ const rowOf = (page: Page, team: string, player: string) =>
   playersOf(page, team).getByRole('row').filter({ has: page.getByRole('rowheader', { name: new RegExp(`^${player}`) }) })
 const teamList = (page: Page) => page.getByRole('region', { name: 'Enemy teams' })
 
+/** Enters a match against a team on the page Matches, and goes back to the teams. */
+async function enterMatch(page: Page, team: string, inDays: number) {
+  await openTeamPage(page, 'Matches')
+  const form = page.getByRole('form', { name: 'New match' })
+  await form.getByLabel('Against').selectOption(team)
+  await form.getByLabel('Date').fill(dayIn(inDays))
+  await form.getByRole('button', { name: 'New match' }).click()
+  await expect(form).toHaveCount(0)
+  await openTeamPage(page, 'Teams')
+}
+
 test('@spec SCOUT-001.S1 SCOUT-001.S2 SCOUT-001.S3 SCOUT-001.S4 SCOUT-002.S1 SCOUT-002.S2 SCOUT-002.S3 SCOUT-004.S4 SCOUT-005.S1 SCOUT-005.S2 SCOUT-007.S2 SCOUT-007.S3 SCOUT-011.S1 SCOUT-011.S4 SCOUT-011.S5 SCOUT-012.S6 an enemy team from a pasted list and a link, loaded, corrected and compared', async () => {
   test.setTimeout(90_000)
   const riot = await startFakeRiot()
@@ -37,12 +48,6 @@ test('@spec SCOUT-001.S1 SCOUT-001.S2 SCOUT-001.S3 SCOUT-001.S4 SCOUT-002.S1 SCO
   await expect(form.getByRole('alert').filter({ hasText: 'Enter a name for the team.' })).toBeVisible()
   await expect(form.getByLabel('Team name')).toBeFocused()
   await form.getByLabel('Team name').fill('Alpenfalken')
-  await save.click()
-  await expect(form.getByRole('alert').filter({ hasText: 'Enter the match day.' })).toBeVisible()
-  await form.getByLabel('Match day').fill(dayIn(-15))
-  await save.click()
-  await expect(form.getByRole('alert').filter({ hasText: 'more than 14 days ago' })).toBeVisible()
-  await form.getByLabel('Match day').fill(dayIn(5))
   await save.click()
   await expect(form.getByRole('alert').filter({ hasText: 'Enter at least one Riot ID.' })).toBeVisible()
   await expect(form.getByLabel('Team name')).toHaveValue('Alpenfalken')
@@ -78,9 +83,9 @@ test('@spec SCOUT-001.S1 SCOUT-001.S2 SCOUT-001.S3 SCOUT-001.S4 SCOUT-002.S1 SCO
   await expect(rowOf(page, 'Alpenfalken', 'Lawine')).toContainText('few games: 4 in this role')
   await shoot(app, page, 'teams-not-found')
 
-  // The next match without a connection: stored at once, listed first, and nobody is called unknown.
+  // Another team without a connection: stored at once, listed first as the newest, and nobody is called unknown.
   riot.offline = true
-  await enterEnemy(page, 'Bergwoelfe', 2, ['Quarz#EUW'])
+  await enterEnemy(page, 'Bergwoelfe', ['Quarz#EUW'])
   await expect(teamList(page).getByRole('rowheader')).toHaveText(['Bergwoelfe', 'Alpenfalken'])
   await expect(playersOf(page, 'Bergwoelfe')).toContainText('waits for the internet connection')
   await expect(rowOf(page, 'Bergwoelfe', 'Quarz')).toContainText('waiting')
@@ -97,14 +102,22 @@ test('@spec SCOUT-001.S1 SCOUT-001.S2 SCOUT-001.S3 SCOUT-001.S4 SCOUT-002.S1 SCO
   await teamLoaded(page, 'Bergwoelfe', 1)
   await shoot(app, page, 'teams-loaded')
 
-  // The comparison opens for the team whose button was clicked, not for the one with the next match day.
-  await teamList(page).getByRole('row').filter({ hasText: 'Alpenfalken' }).getByRole('button', { name: say('teams.compare.with', { name: 'Alpenfalken' }) }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Draft' })).toBeVisible()
-  await expect(page.getByLabel('Enemy team').locator('option:checked')).toContainText('Alpenfalken')
-  await expect(page.getByRole('region', { name: 'Both teams by role' })).toContainText('Granitkopf')
-  await expect(page.getByRole('main')).toContainText('Your own team is missing')
-  await page.getByLabel('Enemy team').selectOption({ index: 0 })
+  // With a match a team comes before those without one, and says when it is.
+  await enterMatch(page, 'Alpenfalken', 5)
+  await expect(teamList(page).getByRole('rowheader')).toHaveText(['Alpenfalken', 'Bergwoelfe'])
+  await expect(teamList(page).getByRole('row').filter({ hasText: 'Alpenfalken' })).toContainText('in 5 days')
+  await expect(teamList(page).getByRole('row').filter({ hasText: 'Bergwoelfe' }).getByRole('cell').first()).toBeEmpty()
+
+  // The overview opens for the team whose button was clicked, not for the one with the next match.
+  await teamList(page).getByRole('button', { name: say('teams.compare.with', { name: 'Bergwoelfe' }) }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Overview', exact: true })).toBeVisible()
+  const enemy = page.getByRole('main').getByLabel('Enemy team')
+  await expect(enemy.locator('option:checked')).toHaveText('Bergwoelfe')
   await expect(page.getByRole('region', { name: 'Both teams by role' })).toContainText('Quarz')
+  await expect(page.getByRole('main')).toContainText('Your own team is missing')
+  await enemy.selectOption({ index: 0 })
+  await expect(enemy.locator('option:checked')).toContainText('Alpenfalken')
+  await expect(page.getByRole('region', { name: 'Both teams by role' })).toContainText('Granitkopf')
   await stop()
   riot.close()
 })
@@ -120,9 +133,9 @@ test('@spec SCOUT-003.S1 SCOUT-003.S2 SCOUT-003.S3 the own team with "you: all y
   // Without an own team the enemy can already be looked at, and both pages lead to entering it.
   await openTeamPage(page, 'Teams')
   await expect(page.getByRole('region', { name: 'Our team' })).toContainText('Enter your team once.')
-  await enterEnemy(page, 'Bergwoelfe', 2, ['Quarz#EUW'])
+  await enterEnemy(page, 'Bergwoelfe', ['Quarz#EUW'])
   await teamLoaded(page, 'Bergwoelfe', 1)
-  await openTeamPage(page, 'Draft')
+  await openTeamPage(page, 'Overview')
   await expect(page.getByRole('region', { name: 'Both teams by role' })).toContainText('Quarz')
   await expect(page.getByRole('main')).toContainText('Your own team is missing')
   await shoot(app, page, 'comparison-no-own')
@@ -159,11 +172,13 @@ test('@spec SCOUT-003.S1 SCOUT-003.S2 SCOUT-003.S3 the own team with "you: all y
 /** Everything the pages of the area Solo show, without what only depends on the time. */
 async function soloPages(page: Page) {
   const shown: Record<string, string> = {}
-  for (const name of ['Overview', 'Statistics', 'Champion pool', 'Matchups', 'Counter pick']) {
+  for (const name of ['Overview', 'Statistics', 'Champion pool', 'Counter pick']) {
     await openSolo(page, name)
     await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible()
-    if (name === 'Matchups' || name === 'Counter pick') await expect(page.locator('.foot')).toContainText('they are averaged', { timeout: 15_000 })
-    else await expect(page.getByRole('main').locator('table').first()).toBeVisible()
+    // It shows no number before somebody is chosen.
+    if (name === 'Counter pick') await page.getByRole('group', { name: /^Met most often/ }).getByRole('button').first().click()
+    await expect(page.getByRole('main').locator('table').first()).toBeVisible()
+    if (name === 'Counter pick') await expect(page.locator('.foot')).toContainText('they are averaged', { timeout: 15_000 })
     // They arrive one after the other.
     await expect(page.getByRole('main')).not.toContainText(/public numbers: \d+ of \d+ loaded/, { timeout: 30_000 })
     shown[name] = (await page.getByRole('main').innerText()).replace(/just now|\d+ (seconds?|minutes?) ago/g, 'recently')
@@ -196,19 +211,24 @@ test('@spec SCOUT-022.S1 the rest of the season comes with one click', async () 
   await stop()
 })
 
-test('@spec SCOUT-004.S4 SCOUT-009.S1 SCOUT-009.S4 SCOUT-009.S6 SCOUT-009.S7 SCOUT-009.S8 SCOUT-012.S8 past teams wait in the archive, can be compared, and come back with a new match day', async () => {
-  const past = (name: string, inDays: number, player: string, champion: number) => ({
+test('@spec SCOUT-004.S4 SCOUT-009.S1 SCOUT-009.S4 SCOUT-009.S6 SCOUT-009.S7 SCOUT-009.S8 SCOUT-009.S9 SCOUT-012.S8 past teams wait in the archive, can be compared, and come back with a new match', async () => {
+  const past = (name: string, inDays: number | null, player: string, champion: number) => ({
     ...{ kind: 'enemy' as const, name, inDays },
     players: [{ name: player, role: 'TOP' as const, games: [{ champion, games: 12, wins: 7 }] }],
   })
-  const { app, page, stop } = await withSeed((folder, riot) =>
-    seedTeams(folder, riot, [past('Altlast', -40, 'Fossil', 157), past('Urgestein', -15, 'Ammonit', 122), past('Neulich', -14, 'Farn', 266)]),
+  const { app, page, riot, stop } = await withSeed((folder, riot) =>
+    seedTeams(folder, riot, [
+      ...[past('Altlast', -40, 'Fossil', 157), past('Urgestein', -15, 'Ammonit', 122), past('Neulich', -14, 'Farn', 266)],
+      past('Zeitlos', null, 'Moos', 103),
+    ]),
   )
   await openTeamPage(page, 'Teams')
   const list = teamList(page)
   const table = (name: string) => list.getByRole('table', { name })
   const names = (name: string) => table(name).getByRole('rowheader')
-  await expect(names('Enemy teams')).toHaveText(['Neulich'])
+  // Without any match it is no past team.
+  await expect(names('Enemy teams')).toHaveText(['Zeitlos', 'Neulich'])
+  await expect(list.getByRole('row').filter({ hasText: 'Neulich' })).toContainText('Last match')
   await expect(table('Archive')).toHaveCount(0)
   await list.getByRole('button', { name: 'Show archive (2)' }).click()
   await expect(names('Archive')).toHaveText(['Urgestein', 'Altlast'])
@@ -218,29 +238,36 @@ test('@spec SCOUT-004.S4 SCOUT-009.S1 SCOUT-009.S4 SCOUT-009.S6 SCOUT-009.S7 SCO
   // Its players and the comparison, like for any other team.
   await table('Archive').getByRole('button', { name: 'Altlast', exact: true }).click()
   await expect(rowOf(page, 'Altlast', 'Fossil')).toContainText('12 ranked games')
+  const asked = riot.requests.length
+  await playersOf(page, 'Altlast').getByRole('button', { name: say('teams.box.renew.of', { name: 'Altlast' }) }).click()
+  await expect.poll(() => riot.requests.length).toBeGreaterThan(asked)
   await table('Archive').getByRole('button', { name: say('teams.compare.with', { name: 'Altlast' }) }).click()
-  await expect(page.getByRole('main')).toContainText('Yasuo')
+  await expect(page.getByRole('heading', { level: 1, name: 'Overview', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Both teams by role' })).toContainText('Yasuo')
   await openTeamPage(page, 'Teams')
   await expect(playersOf(page, 'Altlast')).toBeVisible()
   // Out of sight, the next team of the list takes its place.
   await list.getByRole('button', { name: 'Hide archive' }).click()
   await expect(table('Archive')).toHaveCount(0)
-  await expect(playersOf(page, 'Neulich')).toBeVisible()
+  await expect(playersOf(page, 'Zeitlos')).toBeVisible()
 
   await list.getByRole('button', { name: 'Show archive (2)' }).click()
   await table('Archive').getByRole('button', { name: 'Change or delete Altlast' }).click()
   await page.getByRole('button', { name: 'Change team' }).click()
-  const form = page.getByRole('region', { name: 'Change Altlast' })
-  const save = form.getByRole('button', { name: /^Save/ })
-  await expect(form.getByLabel('Match day')).toHaveValue(dayIn(-40))
-  await form.getByLabel('Match day').fill(dayIn(-39))
-  await save.click()
-  await expect(form.getByRole('alert').filter({ hasText: 'straight to the archive' })).toBeVisible()
-  await form.getByLabel('Match day').fill(dayIn(3))
-  await save.click()
-  await expect(names('Enemy teams')).toHaveText(['Altlast', 'Neulich'])
+  // Its title follows the name.
+  const form = page.getByRole('region', { name: /^Change Alt/ })
+  await form.getByLabel('Team name').fill('Altmeister')
+  await form.getByRole('button', { name: /^Save/ }).click()
+  await expect(names('Archive')).toHaveText(['Urgestein', 'Altmeister'])
+  await expect(names('Enemy teams')).toHaveText(['Zeitlos', 'Neulich'])
+
+  // A new match brings it back with its games, and none of them is asked for again.
+  await enterMatch(page, 'Altmeister', 3)
+  await expect(names('Enemy teams')).toHaveText(['Altmeister', 'Zeitlos', 'Neulich'])
+  await expect(list.getByRole('row').filter({ hasText: 'Altmeister' })).toContainText('in 3 days')
   await expect(names('Archive')).toHaveText(['Urgestein'])
-  await expect(rowOf(page, 'Altlast', 'Fossil')).toContainText('12 ranked games')
+  await expect(rowOf(page, 'Altmeister', 'Fossil')).toContainText('12 ranked games')
+  expect(riot.matchRequests()).toEqual([])
 
   await table('Archive').getByRole('button', { name: 'Change or delete Urgestein' }).click()
   await page.getByRole('button', { name: 'Delete team' }).click()
@@ -249,7 +276,7 @@ test('@spec SCOUT-004.S4 SCOUT-009.S1 SCOUT-009.S4 SCOUT-009.S6 SCOUT-009.S7 SCO
   await ask.getByRole('button', { name: 'Delete', exact: true }).click()
   await expect(table('Archive')).toHaveCount(0)
   await expect(list.getByRole('button', { name: /archive/ })).toHaveCount(0)
-  await expect(names('Enemy teams')).toHaveText(['Altlast', 'Neulich'])
+  await expect(names('Enemy teams')).toHaveText(['Altmeister', 'Zeitlos', 'Neulich'])
   await stop()
 })
 
@@ -279,7 +306,7 @@ test('@spec SCOUT-009.S3 SCOUT-009.S4 SCOUT-010.S1 SCOUT-010.S2 teams are loaded
   expect(before.stored).toBe('24 matches stored')
 
   await openTeamPage(page, 'Teams')
-  await enterEnemy(page, 'Gegnerteam', 3, ['Gegner#EUW'])
+  await enterEnemy(page, 'Gegnerteam', ['Gegner#EUW'])
   await teamLoaded(page, 'Gegnerteam', 1)
   await expect(rowOf(page, 'Gegnerteam', 'Gegner')).toContainText('10 ranked games')
   expect(await soloPages(page)).toEqual(before)
@@ -323,7 +350,7 @@ test('@spec SCOUT-006.S2 SCOUT-006.S3 SCOUT-006.S5 SCOUT-006.S6 SCOUT-007.S1 clo
   await connect(first.page)
   await openTeamPage(first.page, 'Teams')
   riot.slow = 400
-  await enterEnemy(first.page, 'Bergwoelfe', 2, ['Quarz#EUW', 'Kiesel#EUW'])
+  await enterEnemy(first.page, 'Bergwoelfe', ['Quarz#EUW', 'Kiesel#EUW'])
   await expect(rowOf(first.page, 'Bergwoelfe', 'Quarz')).toContainText(/[2-9] of 15 games/, { timeout: 20_000 })
   await expect(rowOf(first.page, 'Bergwoelfe', 'Quarz')).toContainText('loading')
   await shoot(first.app, first.page, 'teams-loading')
@@ -368,14 +395,16 @@ test('@spec SCOUT-021.S1 SCOUT-021.S2 each area remembers its page', async () =>
   await expect(nav.getByRole('checkbox', { name: /Eigener/ })).toHaveCount(0)
   await expect(nav).not.toContainText('Eigener')
   await expect(nav.getByRole('button', { name: 'Statistics' })).toHaveCount(0)
-  await nav.getByRole('button', { name: 'Draft', exact: true }).click()
-  await expect(title('Draft')).toBeVisible()
+  // Both areas have an overview, and this one is about the teams.
+  await nav.getByRole('button', { name: 'Overview', exact: true }).click()
+  await expect(title('Overview')).toBeVisible()
   await expect(page.getByRole('main')).toContainText('No next opponent yet')
 
   await area('Solo').click()
   await expect(title('Statistics')).toBeVisible()
   await expect(nav.getByRole('checkbox', { name: /Eigener/ })).toBeVisible()
   await area('Team').click()
-  await expect(title('Draft')).toBeVisible()
+  await expect(title('Overview')).toBeVisible()
+  await expect(page.getByRole('main')).toContainText('No next opponent yet')
   await stop()
 })

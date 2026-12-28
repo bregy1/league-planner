@@ -38,30 +38,52 @@ const member = (name: string, change: Partial<PlayerInput> = {}): PlayerInput =>
   ...{ id: null, name, me: false, role: null, substitute: false, riotIds: [`${name}#EUW`] },
   ...change,
 })
-const enemy = (players: (string | PlayerInput)[], days = 5, change: Partial<TeamInput> = {}): TeamInput => ({
-  ...{ id: null, kind: 'enemy', name: 'Owls', league: 'alpine', region: 'euw1', matchDay: addDays(dayOf(world.now()), days) },
+/** The day of the match that is entered with the team. Null: none is. */
+type Entered = TeamInput & { days: number | null }
+const enemy = (players: (string | PlayerInput)[], days: number | null = 5, change: Partial<TeamInput> = {}): Entered => ({
+  ...{ id: null, kind: 'enemy', name: 'Owls', region: 'euw1', days },
   players: players.map((each) => (typeof each === 'string' ? member(each) : each)),
   ...change,
 })
-const own = (players: (string | PlayerInput)[]): TeamInput => enemy(players, 0, { kind: 'own', name: '', league: null, matchDay: null })
+const own = (players: (string | PlayerInput)[]): Entered => enemy(players, null, { kind: 'own', name: '' })
+/** A match against the team, so many days from today. */
+const matchIn = (teamId: string, days: number) =>
+  world.store.fixtures.add({ teamId, date: addDays(dayOf(world.now()), days), league: 'alpine', withDraft: true, fearless: true }, 'us', world.now())
 const me = (change: Partial<PlayerInput> = {}) => member('Myself', { me: true, riotIds: [], ...change })
 
-async function save(input: TeamInput): Promise<string> {
-  const result = await teams().saveTeam(input)
+/** Stores the team and its match before the loader looks at them. */
+async function save({ days, ...input }: Entered): Promise<string> {
+  await world.teamLoad.stop()
+  const quiet = { ...world.teamLoad, start: () => {} }
+  const service = createTeamService({
+    ...{ store: world.store, riot: world.riotClient, sync: world.sync, teamLoad: quiet, counterLoad },
+    ...{ clock: clock(), changed: world.changed, reconnect: world.service.reconnectAccount },
+  })
+  const result = await service.saveTeam(input)
   if (!result.ok) throw new Error(result.reason)
+  if (days !== null) await matchIn(result.id, days)
+  world.teamLoad.start()
   return result.id
+}
+/** Past the loader, for a team that is there while another one is saved. */
+async function store({ days, ...input }: Entered): Promise<void> {
+  const id = await world.store.teams.save(input, world.now())
+  if (days !== null) await matchIn(id, days)
 }
 const loaded = () => world.idle()
 const page = () => teams().getTeams()
 
-it('@spec SCOUT-001.S1 stores a team at once without a connection, sorted by the next match day', async () => {
+it('@spec SCOUT-001.S1 stores a team at once without a connection: the next match first, then those without, the newest first', async () => {
   world.offline = true
+  await save(enemy(['Zed'], null, { name: 'Unplanned' }))
+  world.pass(HOUR)
+  await save(enemy(['Yan'], null, { name: 'Newer' }))
   await save(enemy(['Ann'], 9, { name: 'Later' }))
   await save(enemy(['Bob'], -2, { name: 'Past' }))
   await save(enemy(['Cid', 'Dee', 'Eve', 'Fay', 'Gus', 'Hal'], 3, { name: 'Next' }))
   await loaded()
   const { enemies, waiting, loading, own: none } = await page()
-  expect(enemies.map(({ name, daysLeft }) => [name, daysLeft])).toEqual([['Next', 3], ['Later', 9], ['Past', -2]])
+  expect(enemies.map(({ name, match }) => [name, match?.daysLeft ?? null])).toEqual([['Next', 3], ['Later', 9], ['Newer', null], ['Unplanned', null], ['Past', -2]])
   expect(enemies[0]!.players).toHaveLength(6)
   expect(enemies[0]!.players[0]).toMatchObject({ role: null, games: 0, expected: 100, state: 'waiting' })
   expect({ waiting, loading, none }).toEqual({ waiting: 'offline', loading: true, none: null })
@@ -69,7 +91,7 @@ it('@spec SCOUT-001.S1 stores a team at once without a connection, sorted by the
 
 it('@spec SCOUT-001.S2 saves nothing and names the field with the problem', async () => {
   expect(await teams().saveTeam(enemy(['Ann'], 5, { name: ' ' }))).toEqual({ ok: false, reason: 'name' })
-  expect(await teams().saveTeam(enemy(['Ann'], 5, { matchDay: null }))).toEqual({ ok: false, reason: 'matchDay' })
+  expect(await teams().saveTeam(enemy([], 5))).toEqual({ ok: false, reason: 'players' })
   expect(await teams().saveTeam(enemy([member('Ann'), member('Bob', { riotIds: [] })]))).toEqual({ ok: false, reason: 'riotId', player: 1 })
   expect(await world.store.teams.list()).toEqual([])
 })
@@ -204,7 +226,7 @@ it('@spec SCOUT-009.S1 SCOUT-009.S6 moves a team to the archive on the 15th day 
   world.pass(DAY)
   expect(await page()).toMatchObject({
     enemies: [],
-    archive: [{ id: first, league: 'alpine', daysLeft: -15, players: 1, loadedAt: lookedAt }],
+    archive: [{ id: first, match: { league: 'alpine', daysLeft: -15 }, players: 1, loadedAt: lookedAt }],
     opened: null,
   })
   const second = await save(enemy(['Bob'], 0))
@@ -326,7 +348,7 @@ it.each(Object.entries(REQUESTS))('@spec SCOUT-009.S3 removes a team while its %
   person('Bob', 3)
   const id = await save(enemy(['Ann'], 2))
   // Stored before the first request is answered, so the loader has both teams.
-  await world.store.teams.save(enemy(['Bob'], 3, { name: 'Others' }), world.now())
+  await store(enemy(['Bob'], 3, { name: 'Others' }))
   let removed: Promise<void> | undefined
   world.answered = () => {
     const last = world.riot.requests.at(-1)!.path
@@ -385,16 +407,39 @@ it('@spec SCOUT-007.S2 stops the loader for a new key and starts it afterwards',
   await loaded()
 })
 
-it('@spec SCOUT-004.S4 SCOUT-009.S8 refuses a new match day of long ago, but not the one an archived team has', async () => {
-  expect(await teams().saveTeam(enemy(['Ann'], -15))).toEqual({ ok: false, reason: 'matchDay' })
-  expect(await world.store.teams.list()).toEqual([])
-  const id = await save(enemy(['Ann'], -14))
+it('@spec SCOUT-009.S8 brings a team back with its games when it gets a new match, and loads only new ones', async () => {
+  const ann = person('Ann', 2)
+  const id = await save(enemy(['Ann'], 0))
+  await loaded()
   world.pass(30 * DAY)
-  expect(await teams().saveTeam(enemy(['Ann'], -44, { id }))).toEqual({ ok: true, id })
   expect((await page()).archive).toHaveLength(1)
-  expect(await teams().saveTeam(enemy(['Ann'], -43, { id }))).toEqual({ ok: false, reason: 'matchDay' })
-  expect(await teams().saveTeam(enemy(['Ann'], 3, { id }))).toEqual({ ok: true, id })
-  expect(await page()).toMatchObject({ enemies: [{ id }], archive: [] })
+  play(ann, 1)
+  const before = world.riot.matchRequests().length
+  await matchIn(id, 3)
+  world.teamLoad.start()
+  await loaded()
+  expect(await page()).toMatchObject({ enemies: [{ id, match: { daysLeft: 3 }, players: [{ games: 3 }] }], archive: [] })
+  expect(world.riot.matchRequests().length - before).toBe(1)
+})
+
+it('@spec SCOUT-009.S9 keeps a team that never had a match in the list, and loads it like one with a match ahead', async () => {
+  const ann = person('Ann', 2)
+  const id = await save(enemy(['Ann'], null))
+  await loaded()
+  world.pass(300 * DAY)
+  play(ann, 1)
+  world.teamLoad.start()
+  await loaded()
+  expect(await page()).toMatchObject({ enemies: [{ id, match: null, archived: false, players: [{ games: 3 }] }], archive: [] })
+})
+
+it('@spec SCOUT-001.S1 takes the next match from today on, else the last one', async () => {
+  const id = await save(enemy(['Ann'], -20))
+  await matchIn(id, -3)
+  expect((await page()).enemies[0]!.match).toMatchObject({ daysLeft: -3 })
+  await matchIn(id, 8)
+  await matchIn(id, 2)
+  expect((await page()).enemies[0]!.match).toMatchObject({ daysLeft: 2 })
 })
 
 it('@spec SCOUT-008.S2 SCOUT-007.S1 expects nothing more for a past team that is not loaded', async () => {
@@ -407,7 +452,7 @@ it('@spec SCOUT-008.S2 SCOUT-007.S1 expects nothing more for a past team that is
 it('@spec SCOUT-007.S1 expects an end for each team, one after the other', async () => {
   person('Ann', 40)
   person('Bob', 40)
-  await world.store.teams.save(enemy(['Ann'], 2), world.now())
+  await store(enemy(['Ann'], 2))
   let seen: Awaited<ReturnType<typeof page>> | undefined
   world.waiting = async () => {
     if (world.riot.matchRequests().length > 0) seen ??= await page()

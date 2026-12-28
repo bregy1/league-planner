@@ -129,7 +129,8 @@ Mockup: `../design/mockups/matches.html`. Values and terms as in ADR-0009: value
 - **Scenarios:**
   - **S1** Given they pick Jhin, Fiora, Pyke, Sylas and Lee Sin in this order, then each stands with the player who plays it.
   - **S2** Given another role is chosen by hand, then it stays, and a champion that had this role takes the other one.
-  - **S3** Given two ways that are nearly as likely, then the champion says "role?".
+  - **S3** Given a champion whose role is less than 70% certain over all ways to give out the roles, then it says "role?"; the others do not.
+  - **S4** Given champions nobody has played, then their places stay as they are until something is entered or new numbers arrive.
 
 ### DRAFT-011 Fearless
 - **Status:** approved · **Priority:** MVP · **Since:** —
@@ -152,12 +153,13 @@ Mockup: `../design/mockups/matches.html`. Values and terms as in ADR-0009: value
 
 ### DRAFT-013 No advice instead of bad advice
 - **Status:** approved · **Priority:** MVP · **Since:** —
-- **Requirement:** IF no known champion is ahead by 2 points or more, THEN THE SYSTEM SHALL say that it is too close to call and name the closest ones without a number.
+- **Requirement:** IF the best known champion of a role is not ahead by 2 points or more, THEN THE SYSTEM SHALL say that it is too close to call and name the closest ones without a number.
 - **Rationale:** The boss: "we prefer no recommendation instead of a bad one".
 - **Scenarios:**
   - **S1** Given a champion with 8 games and 40,000 mastery points that would be far ahead, then it is not advised.
   - **S2** Given only one known champion is left, then the row says that.
-  - **S3** Given no games or no public numbers for the lane, then the row says what is missing.
+  - **S3** Given no games, or no public numbers for the lane of the advised champion, then the row says what is missing.
+  - **S4** Given a known champion that is further ahead of its others than the best one, because it is played much more, then it is not advised in its place.
 
 ### DRAFT-014 Advice for our ban
 - **Status:** approved · **Priority:** MVP · **Since:** —
@@ -166,6 +168,7 @@ Mockup: `../design/mockups/matches.html`. Values and terms as in ADR-0009: value
 - **Scenarios:**
   - **S1** Given none reaches 2 points, then the page says that no ban stands out.
   - **S2** Given they have picked a role, then its champions are not suggested any more.
+  - **S3** Given a champion that is also the advice for one of our open roles, or as good as it, then the row says that we want it too, because a ban takes it from both teams.
 
 ### DRAFT-015 What they probably take
 - **Status:** approved · **Priority:** MVP · **Since:** —

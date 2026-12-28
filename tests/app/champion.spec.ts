@@ -10,18 +10,27 @@ const many = (count: number, game: GameOptions) => Array<GameOptions>(count).fil
 const region = (page: Page, name: string) => page.getByRole('region', { name, exact: true })
 const heading = (page: Page) => page.getByRole('main').getByRole('heading', { level: 1 })
 const opponents = (page: Page, side: 'Hardest' | 'Best') => region(page, side).locator('tbody th .champion > :last-child').allTextContents()
+const side = (page: Page) => page.getByRole('navigation')
+/** Only on the page that is shown: the one behind an open champion has some of the same. */
+const filter = (page: Page, name: string) => page.getByRole('combobox', { name, exact: true })
+const chosen = (page: Page, name: string) => filter(page, name).locator('option:checked')
+const back = (page: Page) => page.getByRole('main').getByRole('button', { name: 'Back', exact: true })
+const scrolled = (page: Page) => page.getByRole('main').evaluate((main) => main.scrollTop)
 const artwork = (page: Page) => page.locator('.artwork')
 const arrived = (page: Page) => expect.poll(() => artwork(page).evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
 
-test('@spec STAT-015.S1 STAT-015.S2 STAT-015.S3 STAT-015.S4 STAT-022.S1 STAT-007.S4 a champion opens from every table, also by keyboard', async () => {
+test('@spec STAT-015.S1 STAT-015.S2 STAT-015.S3 STAT-015.S4 STAT-022.S1 STAT-007.S4 a champion opens in place from every table, also by keyboard', async () => {
   const { page, stop } = await withGames([...many(30, { championId: AHRI, role: 'MIDDLE' }), ...many(10, { championId: JINX, role: 'BOTTOM', queue: 440 })])
-  const side = page.getByRole('navigation')
-  await expect(side.getByRole('button', { name: 'Ahri' })).toHaveCount(0)
+  const pages = await side(page).locator('.nav').allTextContents()
+  expect(pages).toEqual(['Overview', 'Statistics', 'Champion pool', 'Counter pick'])
+  const marked = side(page).locator('[aria-current]')
 
   await region(page, 'Most played').getByRole('button', { name: 'Ahri' }).click()
   await expect(heading(page)).toHaveText('Ahri')
   await expect(page.getByRole('main').locator('header').first()).toContainText('30 games')
-  await expect(side.getByRole('button', { name: 'Ahri' })).toHaveAttribute('aria-current', 'page')
+  // The sidebar marks the page it was opened from, and has nothing new.
+  await expect(marked).toHaveText('Overview')
+  await expect(side(page).locator('.nav')).toHaveText(pages)
   // The button that was clicked is gone, so the keyboard goes on from the top of the page.
   await expect(heading(page)).toBeFocused()
 
@@ -33,29 +42,87 @@ test('@spec STAT-015.S1 STAT-015.S2 STAT-015.S3 STAT-015.S4 STAT-022.S1 STAT-007
   await expect(games.locator('tbody tr')).toHaveCount(30)
   await expect(page.getByRole('button', { name: 'Show 20 more' })).toHaveCount(0)
 
-  // Another page and back.
-  await side.getByRole('button', { name: 'Overview' }).click()
+  await back(page).focus()
+  await page.keyboard.press('Enter')
   await expect(heading(page)).toHaveText('Overview')
-  await side.getByRole('button', { name: 'Ahri' }).click()
-  await expect(heading(page)).toHaveText('Ahri')
-  await expect(side.getByRole('button', { name: 'Ahri' })).toBeFocused()
+  await expect(region(page, 'Most played').getByRole('button', { name: 'Ahri' })).toBeFocused()
 
-  await side.getByRole('button', { name: 'Overview' }).click()
-  await page.getByLabel('Queue').selectOption('Flex')
+  await filter(page, 'Queue').selectOption('Flex')
   await expect(region(page, 'Recent games').locator('tbody tr')).toHaveCount(10)
   await region(page, 'Recent games').getByRole('button', { name: 'Jinx' }).first().focus()
   await page.keyboard.press('Enter')
   await expect(heading(page)).toHaveText('Jinx')
-  await expect(side.getByRole('button', { name: 'Ahri' })).toHaveCount(0)
-  await expect(page.getByLabel('Queue').locator('option:checked')).toHaveText('Flex')
+  await expect(marked).toHaveText('Overview')
+  await expect(chosen(page, 'Queue')).toHaveText('Flex')
 
-  await side.getByRole('button', { name: 'Statistics', exact: true }).click()
-  await page.getByLabel('Queue').selectOption('All queues')
+  // Another page of the sidebar leaves the champion.
+  await side(page).getByRole('button', { name: 'Statistics', exact: true }).click()
+  await expect(heading(page)).toHaveText('Statistics')
+  await filter(page, 'Queue').selectOption('All queues')
   await region(page, 'Breakdown').getByRole('button', { name: 'Ahri' }).focus()
   await page.keyboard.press('Space')
   await expect(heading(page)).toHaveText('Ahri')
+  await expect(marked).toHaveText('Statistics')
   // Opponents are not my champions.
-  await expect(page.getByRole('main').locator('button.champion')).toHaveCount(0)
+  await expect(page.getByRole('main').getByRole('button', { name: /^(Ahri|Jinx|Zed)$/ })).toHaveCount(0)
+  await side(page).getByRole('button', { name: 'Overview', exact: true }).click()
+  await expect(heading(page)).toHaveText('Overview')
+  await expect(back(page)).toHaveCount(0)
+  await stop()
+})
+
+test('@spec STAT-015.S3 SET-012.S2 the way back leads to the page as it was left', async () => {
+  const { page, stop } = await withGames([...many(45, { championId: AHRI, role: 'MIDDLE' }), ...many(12, { championId: JINX, role: 'BOTTOM', win: false })])
+  const rows = region(page, 'Recent games').locator('tbody tr')
+  await page.getByRole('button', { name: 'Show 20 more' }).click()
+  await expect(rows).toHaveCount(40)
+  const clicked = rows.nth(33).getByRole('button', { name: 'Ahri' })
+  await clicked.scrollIntoViewIfNeeded()
+  const before = await scrolled(page)
+  expect(before).toBeGreaterThan(300)
+
+  // Three ways: "Back", the first part of the name, and the marked page in the sidebar.
+  const outer = page.getByRole('main').getByRole('button', { name: 'Overview', exact: true })
+  for (const way of [back(page), outer, side(page).getByRole('button', { name: 'Overview', exact: true })]) {
+    await clicked.click()
+    await expect(heading(page)).toHaveText('Ahri')
+    await expect(page.locator('main .pageName').first()).toHaveText(/Overview›Ahri$/)
+    expect(await scrolled(page)).toBe(0)
+    // What is chosen here changes nothing there.
+    await filter(page, 'Queue').selectOption('Solo')
+    await way.click()
+    await expect(heading(page)).toHaveText('Overview')
+    await expect(rows).toHaveCount(40)
+    expect(await scrolled(page)).toBe(before)
+    await expect(chosen(page, 'Queue')).toHaveText('All queues')
+  }
+  await clicked.click()
+  await back(page).click()
+  await expect(clicked).toBeFocused()
+
+  // The order and the filters of the statistics.
+  await side(page).getByRole('button', { name: 'Statistics', exact: true }).click()
+  const table = region(page, 'Breakdown')
+  await filter(page, 'Role').selectOption('Bot')
+  await table.getByRole('button', { name: 'KDA', exact: true }).click()
+  const order = await table.locator('[aria-sort]').textContent()
+  await table.getByRole('button', { name: 'Jinx' }).click()
+  await expect(heading(page)).toHaveText('Jinx')
+  await expect(chosen(page, 'Role')).toHaveText('Bot')
+  await page.getByRole('main').getByRole('button', { name: 'Statistics', exact: true }).click()
+  await expect(heading(page)).toHaveText('Statistics')
+  await expect(chosen(page, 'Role')).toHaveText('Bot')
+  expect(order).toContain('KDA')
+  await expect(table.locator('[aria-sort]')).toHaveText(order!)
+  await expect(table.getByRole('button', { name: 'Jinx' })).toBeFocused()
+
+  // Also after a look at the other area.
+  await table.getByRole('button', { name: 'Jinx' }).click()
+  await side(page).getByRole('button', { name: 'Team', exact: true }).click()
+  await side(page).getByRole('button', { name: 'Solo', exact: true }).click()
+  await expect(heading(page)).toHaveText('Jinx')
+  await back(page).click()
+  await expect(heading(page)).toHaveText('Statistics')
   await stop()
 })
 
@@ -81,19 +148,19 @@ test('@spec STAT-016.S1 STAT-016.S2 STAT-016.S3 STAT-018.S3 STAT-018.S4 STAT-019
   await region(page, 'Game length').getByRole('button', { name: 'Likely range' }).focus()
   await expect(page.getByRole('tooltip')).toContainText('80% certainty')
 
-  await page.getByLabel('Queue').selectOption('Flex')
+  await filter(page, 'Queue').selectOption('Flex')
   await expect(page.getByRole('heading', { name: 'No game with Ahri here' })).toBeVisible()
   await expect(heading(page)).toHaveText('Ahri')
   await page.getByRole('button', { name: 'Show all games' }).click()
   await expect(numbers).toContainText('75.0%')
 
-  await page.getByRole('button', { name: 'Overview' }).click()
+  await back(page).click()
   await open('Jinx')
   await expect(numbers.locator('.numbers > div').filter({ hasText: 'GD@15' })).toContainText('not known for these games')
   await expect(lane).toContainText('The gold at 15 minutes is not known for these games.')
   await expect(lane.getByRole('table')).toHaveCount(0)
   // With all games shown there is nothing more to offer.
-  await page.getByLabel('Role').selectOption('Mid')
+  await filter(page, 'Role').selectOption('Mid')
   await expect(page.getByRole('button', { name: 'Show all games' })).toBeVisible()
   await stop()
 })
@@ -151,7 +218,7 @@ test('@spec STAT-017.S1 STAT-017.S2 STAT-017.S3 STAT-017.S4 STAT-017.S7 STAT-017
   await expect(kind.locator('option:checked')).toHaveText('Enemy jungler')
   await expect(region(page, 'Hardest').locator('tbody tr')).toContainText(/Lee Sin.*37.*21–16/)
   await page.getByRole('button', { name: 'Overview' }).click()
-  await page.getByRole('navigation').getByRole('button', { name: 'Ahri' }).click()
+  await region(page, 'Most played').getByRole('button', { name: 'Ahri' }).click()
   await expect(kind.locator('option:checked')).toHaveText('Enemy jungler')
   await stop()
 })
@@ -163,7 +230,10 @@ test('@spec STAT-015.S1 STAT-007.S5 a role chosen on the statistics does not emp
   await page.getByRole('button', { name: 'Overview' }).click()
   await region(page, 'Most played').getByRole('button', { name: 'Jinx' }).click()
   await expect(page.getByRole('main').locator('header').first()).toContainText('2 games')
-  await expect(page.getByLabel('Role', { exact: true }).locator('option:checked')).toHaveText('All roles')
+  await expect(chosen(page, 'Role')).toHaveText('All roles')
+  // The choice on the statistics is still there.
+  await page.getByRole('navigation').getByRole('button', { name: 'Statistics', exact: true }).click()
+  await expect(chosen(page, 'Role')).toHaveText('Mid')
   await stop()
 })
 

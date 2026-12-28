@@ -25,16 +25,30 @@ export function say(key: string, values: Record<string, string | number> = {}): 
 export const dayIn = (days: number) => addDays(dayOf(Date.now()), days)
 
 /** To the area "Team" and there to one of its pages. */
-export async function openTeamPage(page: Page, name: 'Teams' | 'Overview' | 'Draft') {
+export async function openTeamPage(page: Page, name: 'Teams' | 'Overview' | 'Matches') {
   await page.getByRole('group', { name: 'Area' }).getByRole('button', { name: 'Team', exact: true }).click()
   await page.getByRole('navigation').getByRole('button', { name, exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible()
 }
 
-/** A question of the page Draft, with its short answer. */
+/** A question on the page of a match, with its short answer. */
 export const ask = (page: Page, question: Question) => page.locator(`[data-ask=${question}]`)
-/** The box beside the board: the answer, or the details of a champion. */
-export const answerBox = (page: Page) => page.getByRole('complementary')
+/** The full answer below the open question. */
+export const answerBox = (page: Page) => page.getByRole('group', { name: /^Answer: / })
+
+/** Where the next champion of a draft is typed. It has the focus after every entry. */
+export const draftField = (page: Page) => page.getByRole('textbox', { name: say('match.type'), exact: true })
+/** Enters bans and picks in the order of the draft. An empty text is a ban that is not used. */
+export async function enterDraft(page: Page, champions: string[]) {
+  for (const champion of champions) {
+    if (champion === '') {
+      await page.getByRole('button', { name: say('match.noBan'), exact: true }).click()
+    } else {
+      await draftField(page).fill(champion)
+      await draftField(page).press('Enter')
+    }
+  }
+}
 
 export async function openSolo(page: Page, name: string) {
   await page.getByRole('group', { name: 'Area' }).getByRole('button', { name: 'Solo', exact: true }).click()
@@ -53,11 +67,10 @@ export async function paste(field: Locator, text: string) {
 export const pasteField = (form: Locator) => form.getByRole('textbox', { name: /^OP\.GG multi-search link/ })
 
 /** Enters an enemy team with the Riot IDs of its players and saves it. */
-export async function enterEnemy(page: Page, name: string, inDays: number, riotIds: string[]) {
+export async function enterEnemy(page: Page, name: string, riotIds: string[]) {
   await page.getByRole('button', { name: 'New enemy team' }).first().click()
   const form = page.getByRole('region', { name: 'New enemy team' })
   await form.getByLabel('Team name').fill(name)
-  await form.getByLabel('Match day').fill(dayIn(inDays))
   await paste(pasteField(form), riotIds.join('\n'))
   await form.getByRole('button', { name: 'Save and load games' }).click()
   await expect(form).toHaveCount(0)
@@ -94,8 +107,8 @@ export interface SeedPlayer {
 export interface SeedTeam {
   kind: TeamKind
   name: string
-  /** For an enemy team: the match day, counted from today. */
-  inDays?: number
+  /** For an enemy team: the day of its match, counted from today. Null: there is none. */
+  inDays?: number | null
   players: SeedPlayer[]
   /** Games that two of the players played on one side, each in the own role. */
   together?: { players: [string, string]; champions: [number, number]; games: number; wins: number }[]
@@ -133,12 +146,13 @@ export async function seedTeams(folder: string, riot: FakeRiot, teams: SeedTeam[
     const teamId = await store.teams.save(
       {
         ...{ id: null, kind, name: kind === 'own' ? '' : name, region: 'euw1' as RegionId },
-        league: kind === 'own' ? null : 'alpine',
-        matchDay: kind === 'own' ? null : dayIn(inDays),
         players: players.map(({ name, role, substitute = false, me = false }, i) => ({ id: null, name, me, role, substitute, riotIds: me ? [] : [riotIds[i]!] })),
       },
       now,
     )
+    if (kind === 'enemy' && inDays !== null) {
+      await store.fixtures.add({ teamId, date: dayIn(inDays), league: 'alpine', withDraft: true, fearless: true }, 'us', now)
+    }
     const stored = (await store.teams.list()).find(({ id }) => id === teamId)!
     for (const [i, { rank, games, me, known: player }] of players.entries()) {
       if (me) continue

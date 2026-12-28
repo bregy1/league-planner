@@ -8,18 +8,20 @@ It looks and works like an engineering tool (a log viewer, a monitoring console)
 
 1. **Tables first.** Data is shown in compact tables with fixed columns, right-aligned numbers and a unit or meaning in the header. A click on a header sorts. Rows are about 29 px high.
 2. **Solo and Team are two separate areas.** A switch at the top of the sidebar changes between them; each has its own pages and accent colour. Going back opens the page last used there.
-3. **All navigation is in the left sidebar.** No tabs above the content.
+3. **All navigation is in the left sidebar.** No tabs above the content, except players the boss keeps open in the area Team (SCOUT-023).
 
    | Area | Group | Pages |
    |---|---|---|
    | Solo | Analyse | Overview, Statistics |
-   | Solo | Champions | Champion pool (with learning plan), Matchups |
-   | Solo | In game | Counter pick, Live game |
-   | Team | Prepare | Teams, Overview, Draft |
+   | Solo | Champions | Champion pool (with learning plan), Counter pick |
+   | Solo | In game | Live game (the group comes with it, A-103) |
+   | Team | Prepare | Teams, Overview, Matches |
+
+   Every page has a symbol and a colour (`tokens.md`). Symbol, name and colour are the same in the sidebar and at the top of the page, so one look says where I am (SET-012). What opens inside a page, such as a champion, gets no entry of its own: the top says "Champion pool › Ahri", with a way back (STAT-015).
 
 4. **Every page has the same skeleton and one eye-catcher.** Title, scope and filters in one bar at the top; below it one large number on the picture of the champion it is about, which leads the eye into the page; then the main table; details of the selected row on the right or below. A page only applies filters it shows.
 5. **Every result shows its parts.** Sources, number of games and the formula stand next to a total. Uncertainty is drawn as a range; few games are named as such.
-6. **Three colours carry meaning.** Blue is good for me, red is bad for me, yellow is what I entered myself. A plus or minus sign always repeats blue and red. The area accent only marks navigation and system state. Each kind of box has its own ground and header colour (`tokens.md`), so boxes are told apart at a glance; these colours carry no meaning beyond that.
+6. **Three colours carry meaning.** Blue is good for me, red is bad for me, yellow is what I entered myself. A plus or minus sign always repeats blue and red. The accent of an area and the colour of a page only mark navigation and system state. Each kind of box has its own ground and header colour (`tokens.md`), so boxes are told apart at a glance; these colours carry no meaning beyond that.
 7. **The left bottom answers "whose data?", the status bar answers "how fresh?".** Accounts are boxes with a checkbox; clicking a name shows only that account. The status bar shows patch, stored matches and the last answer of every source.
 
 ## Personality
@@ -59,4 +61,5 @@ Level: see `../constitution.md`. Musts: colour never alone (signs, numbers and p
 
 - **Do** show the parts next to a total. **Don't** show a score nobody can explain.
 - **Do** put the player's note where the decision is made (champion select, live game). **Don't** hide it in a notes page.
+- **Do** ask first and answer then, where a page is about one champion (counter pick). **Don't** fill it with a guess.
 - **Do** keep filters when switching pages. **Don't** reset the selected accounts.

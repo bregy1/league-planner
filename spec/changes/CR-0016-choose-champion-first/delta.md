@@ -12,6 +12,17 @@
   - **S3** Given the page of a champion, then the sidebar still marks the page it was opened from and gets no entry of its own, and "Back" leads there as it was left.
   - **S4** Given only the keyboard, then every own champion in these tables can be reached and opened.
 
+### CNTR-005 What do I play into this pick?
+- **Status:** approved · **Priority:** MVP · **Since:** CR-0009
+- **Requirement:** WHEN the player chooses an enemy champion on SCR-counter, THE SYSTEM SHALL list the champions of the pool with the chosen main role, the highest win rate to expect first, with the matchup, the own record in it, how well the player plays the champion, the own mark and the note.
+- **Rationale:** J-04, "a pick within ten seconds that fits the player".
+- **Scenarios:**
+  - **S1** Given the role mid and "Zed", then all mid champions of the pool are listed and the three best also stand at the top.
+  - **S2** Given two champions less than 2 points apart, then the page calls it a tie; the three at the top are compared with the best one.
+  - **S3** Given no champion of the pool in this role, then `counter.nobody` leads to the champion pool.
+  - **S4** Given the first visit, then the role is the one the player plays most; the role stays chosen while the app is open, the enemy is asked for each time (CNTR-006.S3).
+- **Depends on:** CNTR-004
+
 ### CNTR-006 Choose the enemy quickly
 - **Status:** approved · **Priority:** MVP · **Since:** CR-0009
 - **Requirement:** THE SYSTEM SHALL offer a search over all champions and the nine lane opponents met most in the chosen role as pictures, and show answers only once one is chosen.
@@ -24,7 +35,7 @@
 
 ### CNTR-008 Every part is visible
 - **Status:** approved · **Priority:** MVP · **Since:** CR-0009
-- **Requirement:** WHEN a row on SCR-counter is chosen, THE SYSTEM SHALL show the parts of its win rate to expect, the value and number of games of each source, and which of these come from the player and which from the public numbers. In these two lists a click on a champion chooses its row and does not open its page.
+- **Requirement:** WHEN a row on SCR-counter is chosen, THE SYSTEM SHALL show the parts of its win rate to expect, the value and number of games of each source, and which of these come from the player and which from the public numbers. A click on a champion in this list chooses its row and does not open its page.
 - **Rationale:** `direction.md`, rule 5: no total nobody can explain.
 - **Scenarios:**
   - **S1** Given a row, then the average, the own strength on the champion, the opponent in general, the matchup and the own games add up to the total, each rounded to one decimal. The first two and the own games stand under `counter.from.mine`, the others under `counter.from.public`.
@@ -47,9 +58,9 @@
 - **Rationale:** Boss, 2026-12-28: to switch between "official counters" and "myself playing", because few own games may mislead.
 - **Scenarios:**
   - **S1** Given Ahri with 51.0% and Zed with 51.2% in general, and a merged matchup of +2.4, then Ahri into Zed is 52.2%, whatever the player's own games say.
-  - **S2** Given it is not ticked, then the order of both lists, the three at the top, the groups hard, even and easy, and the hardest and easiest opponent follow these numbers, and the page names them as public.
+  - **S2** Given it is not ticked, then the order of the list and the three at the top follow these numbers, and the page names them as public.
   - **S3** Given it is not ticked, then own record, gold, mark and note are still shown, and the parts of the chosen row say that the own games do not count.
-  - **S4** Given the first visit, then it is ticked; the choice counts for both pages and stays while the app is open.
+  - **S4** Given the first visit, then it is ticked; the choice stays while the app is open.
 - **Depends on:** CNTR-003, CNTR-004
 
 ## ADDED
@@ -65,7 +76,7 @@
 
 ### SET-012 Where am I?
 - **Status:** approved · **Priority:** MVP · **Since:** CR-0016
-- **Requirement:** THE SYSTEM SHALL show at the top of every page the symbol and the name it has in the sidebar, in the colour of its group.
+- **Requirement:** THE SYSTEM SHALL show at the top of every page the symbol, the name and the colour it has in the sidebar.
 - **Rationale:** The boss, 2026-12-28: "All the pages look super similar and it is hard to determine where we are".
 - **Scenarios:**
   - **S1** Given the champion pool and then the counter pick, then the head of the page has another symbol, another name and another colour, the same as the marked entry of the sidebar.

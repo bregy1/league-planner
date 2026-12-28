@@ -1,36 +1,52 @@
-import type { Fact, PairId, Question } from '../core/draft'
+import type { PairId, Question } from '../core/draft'
 import type { Role } from '../core/match'
 import type { Status, SyncState } from '../core/types'
 import type { TeamPage } from './Shell'
 
 export type Side = 'them' | 'us'
-/** One champion of one player on the board. */
-export interface Chosen {
-  side: Side
+
+/** Which champions stay bright on SCR-facts (SCOUT-012.S11). */
+export const MARKED = ['all', 'oneTrick', 'many', 'mastery', 'both'] as const
+export type Marked = (typeof MARKED)[number]
+
+/** A player whose details are open (SCOUT-023). `champion`: null is the most played one. */
+export interface OpenPlayer {
+  /** The enemy team they were opened with, also for one of us. */
+  team: string
+  player: string
+  /** Name and role for the tab, as they were when it was opened. */
+  name: string
   role: Role
-  champion: number
+  side: Side
+  champion: number | null
 }
 
 /** What the pages of the area Team keep while the app is open. */
 export interface TeamView {
-  /** The enemy team that was chosen. Null: the next match day. */
+  /** The enemy team that was chosen. Null: the one with the next match. */
   team: string | null
   /** The archive on SCR-teams is open (SCOUT-009.S6). */
   archive: boolean
-  /** By enemy team: champions that are gone, and players who take the place of the first line-up (SCOUT-018.S3, SCOUT-020). */
-  series: Record<string, { gone: number[]; lineup: string[] }>
-  /** The open question on SCR-comparison (DRAFT-001.S2). Null: the own champion that was chosen. */
+  /** By enemy team: players who take the place of the first line-up on SCR-facts (SCOUT-020). */
+  lineups: Record<string, string[]>
+  marked: Marked
+  /** SCR-player in the place of SCR-facts, with "Back". */
+  player: OpenPlayer | null
+  /** SCR-player in tabs of their own, in the order in which they were opened. */
+  tabs: OpenPlayer[]
+  /** The tab that is open, by its place in `tabs`. Null: the page itself. */
+  tab: number | null
+  /** The match that is open on SCR-matches, and its game. Null: the list. */
+  fixture: { id: string; game: number } | null
+  /** The open question on SCR-match (DRAFT-001.S2). */
   ask: Question | null
   /** Which two of us the question about a pair is about. */
   pair: PairId
-  /** What was chosen on SCR-comparison: a champion of each side, and the ones a pair stands against. It counts only for its own enemy team. */
-  chosen: ({ team: string; foes: Partial<Record<Role, number>> } & Record<Side, Chosen | null>) | null
-  /** The champions of the fact that led to the open question (DRAFT-008.S3). Null: it was opened in another way. */
-  fact: number[] | null
-  /** Which facts SCR-facts shows (DRAFT-008.S2). */
-  about: Fact['about'] | 'all'
 }
-export const FIRST_TEAM_VIEW: TeamView = { team: null, archive: false, series: {}, ask: 'ban', pair: 'bot', chosen: null, fact: null, about: 'all' }
+export const FIRST_TEAM_VIEW: TeamView = {
+  ...{ team: null, archive: false, lineups: {}, marked: 'all' as const },
+  ...{ player: null, tabs: [], tab: null, fixture: null, ask: null, pair: 'bot' as const },
+}
 
 export interface TeamProps {
   status: Status

@@ -1,0 +1,67 @@
+import type { ReactNode } from 'react'
+import type { Page } from './Shell'
+
+/** Lines on a ground of 20 × 20. What is filled stands out. */
+const DRAWN: Record<Page, ReactNode> = {
+  // A gauge.
+  overview: (
+    <>
+      <path d="M3 15a7.5 7.5 0 1 1 14 0" />
+      <path d="M10 13l3.2-4.4" />
+      <circle cx="10" cy="13.4" r="1.5" fill="currentColor" />
+    </>
+  ),
+  // Bars.
+  statistics: <path d="M4 16.5v-5M8 16.5V7M12 16.5v-7M16 16.5v-13" strokeWidth="2.4" />,
+  // A few of many.
+  pool: (
+    <>
+      <rect x="3" y="3" width="6" height="6" rx="1" fill="currentColor" />
+      <rect x="11.5" y="3" width="5.5" height="6" rx="1" />
+      <rect x="3" y="11.5" width="6" height="5.5" rx="1" />
+      <rect x="11.5" y="11.5" width="5.5" height="5.5" rx="1" fill="currentColor" />
+    </>
+  ),
+  // Two swords.
+  counter: <path d="M3.5 3.5l10 10M16.5 3.5l-10 10M10.8 15.8l5-5M4.2 10.8l5 5M14 14l2.8 2.8M6 14l-2.8 2.8" />,
+  // Two people.
+  teams: (
+    <>
+      <circle cx="7.5" cy="6.5" r="3" fill="currentColor" />
+      <path d="M2 16.5c0-3.4 2.3-5.2 5.5-5.2s5.5 1.8 5.5 5.2" />
+      <path d="M13 3.8a3 3 0 0 1 0 5.4M15 11.9c1.9.8 3 2.4 3 4.6" />
+    </>
+  ),
+  // An eye.
+  facts: (
+    <>
+      <path d="M1.8 10S5 4.5 10 4.5 18.2 10 18.2 10 15 15.5 10 15.5 1.8 10 1.8 10z" />
+      <circle cx="10" cy="10" r="2.5" fill="currentColor" />
+    </>
+  ),
+  // A cup.
+  matches: (
+    <>
+      <path d="M6 3h8v5a4 4 0 0 1-8 0z" fill="currentColor" />
+      <path d="M6 4.5H3c0 3 1 4.8 3.4 5M14 4.5h3c0 3-1 4.8-3.4 5M10 12v4M6.5 17h7" />
+    </>
+  ),
+  // Three sliders.
+  settings: (
+    <>
+      <path d="M3 5h14M3 10h14M3 15h14" />
+      <circle cx="13" cy="5" r="2" fill="currentColor" />
+      <circle cx="6.5" cy="10" r="2" fill="currentColor" />
+      <circle cx="11.5" cy="15" r="2" fill="currentColor" />
+    </>
+  ),
+}
+
+/** The same in the sidebar and at the top of the page. The name stands next to it, so screen readers skip it. spec: SET-012 */
+export function PageSymbol({ page }: { page: Page }) {
+  return (
+    <svg className="symbol" viewBox="0 0 20 20" aria-hidden="true">
+      {DRAWN[page]}
+    </svg>
+  )
+}

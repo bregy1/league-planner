@@ -15,32 +15,32 @@ const enemy = (games: ReturnType<typeof record>, change = {}): TwoTeams => ({ th
 describe('about them', () => {
   it('@spec DRAFT-008.S1 one champion in half of 30 games', () => {
     const [one] = only('one', enemy([...record('Gnar', 20, 10), ...plain(10, 2)]))
-    expect(one).toMatchObject({ about: 'them', players: ['X'], champions: [{ name: 'Gnar' }], shares: [0.5] })
+    expect(one).toMatchObject({ about: 'them', players: [{ name: 'X', role: 'TOP' }], champions: [{ name: 'Gnar' }], shares: [0.5] })
     expect(only('one', enemy([...record('Gnar', 19, 10), ...plain(10, 2)]))).toEqual([])
     expect(only('one', enemy(record('Gnar', 29, 15)))).toEqual([])
   })
 
-  it('@spec DRAFT-008.S3 it leads to the bans if it is one, else to the answers', () => {
+  it('@spec DRAFT-008.S1 the second sentence says ban, maybe ban, or what answers it', () => {
     // Everybody wins with it and with nothing else.
     const strong = enemy([...record('Gnar', 60, 42), ...record('Olaf', 20, 6), ...record('Shen', 20, 6)])
-    expect(only('one', strong)[0]).toMatchObject({ means: 'ban', to: { ask: 'ban' } })
+    expect(only('one', strong)[0]).toMatchObject({ means: 'ban' })
     // The page Draft says "probably" about this one, so the fact does as well. spec: DRAFT-008.S7
     const perhaps = enemy([...record('Gnar', 30, 17), ...record('Olaf', 15, 6), ...record('Shen', 15, 6)])
     expect(twoTeams(perhaps).bans[0]).toMatchObject({ champion: { name: 'Gnar' }, verdict: 'probably' })
-    expect(only('one', perhaps)[0]).toMatchObject({ means: 'maybeBan', to: { ask: 'ban' } })
+    expect(only('one', perhaps)[0]).toMatchObject({ means: 'maybeBan' })
     // A certain ban comes first, also when somebody else plays one champion still more often. spec: DRAFT-008.S1
     const both = only('one', { them: { ...strong.them, MIDDLE: person('Y', [...record('Ahri', 30, 16, 'MIDDLE'), ...record('Lux', 8, 4, 'MIDDLE')]) } })
-    expect(both.map(({ players, means }) => [players[0], means === 'ban'])).toEqual([['X', true], ['Y', false]])
+    expect(both.map(({ players, means }) => [players[0]!.name, means === 'ban'])).toEqual([['X', true], ['Y', false]])
     expect(both[0]!.shares[0]).toBeLessThan(both[1]!.shares[0]!)
     const answered: TwoTeams = { ...enemy([...record('Gnar', 20, 8), ...plain(10, 2)]), us: { TOP: person('A', [...record('Jax', 20, 10), ...record('Zac', 9, 9)]) }, matchups: [['TOP', 'Jax', 'Gnar', 4], ['TOP', 'Zac', 'Gnar', 6]] }
     // Zac would be better, but 9 games are few.
-    expect(only('one', answered)[0]).toMatchObject({ means: 'answer', ours: [{ name: 'Jax' }], to: { ask: 'counter', foe: { role: 'TOP', champion: id('Gnar') } } })
+    expect(only('one', answered)[0]).toMatchObject({ means: 'answer', ours: [{ name: 'Jax' }] })
     expect(only('one', enemy([...record('Gnar', 20, 8), ...plain(10, 2)]))[0]).toMatchObject({ means: 'none', ours: [] })
   })
 
   it('@spec DRAFT-008.S1 a champion that was just started, but only after older games', () => {
     const [fresh] = only('fresh', enemy([...plain(10, 2, 'TOP', 20), ...record('Gnar', 9, 5)]))
-    expect(fresh).toMatchObject({ champions: [{ name: 'Gnar' }], numbers: [9, 9], to: { ask: 'counter' } })
+    expect(fresh).toMatchObject({ champions: [{ name: 'Gnar' }], numbers: [9, 9] })
     expect(only('fresh', enemy([...plain(9, 2, 'TOP', 20), ...record('Gnar', 9, 5)]))).toEqual([])
     expect(only('fresh', enemy([...plain(10, 2, 'TOP', 20), ...record('Gnar', 7, 5)]))).toEqual([])
     // Played as much as ever: the newest games only reach back 20 days.
@@ -49,7 +49,7 @@ describe('about them', () => {
 
   it('@spec DRAFT-008.S1 hardly known, as soon as all games are there', () => {
     const few = record('Gnar', 29, 15)
-    expect(only('unknown', enemy(few))[0]).toMatchObject({ numbers: [29], face: { name: 'Gnar' }, to: { ask: 'thin' } })
+    expect(only('unknown', enemy(few))[0]).toMatchObject({ numbers: [29], face: { name: 'Gnar' } })
     expect(only('unknown', enemy([]))[0]).toMatchObject({ numbers: [0], face: null })
     expect(kinds(enemy([...few, ...record('Olaf', 1, 1)]))).not.toContain('unknown')
     // More games follow, nobody has looked yet, or Riot does not find one of the accounts.
@@ -58,7 +58,7 @@ describe('about them', () => {
     const lost = { id: '1', name: 'X', tag: 'EUW', region: 'euw1', rank: null, notFound: true }
     expect(kinds(enemy(few, { accounts: [lost] }))).not.toContain('unknown')
     // Substitutes too, with a role or without one.
-    for (const role of ['TOP', null] as const) expect(only('unknown', {}, { bench: [{ role, player: person('Sub', few) }] })[0]).toMatchObject({ players: ['Sub'], numbers: [29] })
+    for (const role of ['TOP', null] as const) expect(only('unknown', {}, { bench: [{ role, player: person('Sub', few) }] })[0]).toMatchObject({ players: [{ name: 'Sub', role }], numbers: [29], who: null })
   })
 
   it('@spec DRAFT-008.S1 somebody who usually plays another role', () => {
@@ -117,13 +117,10 @@ describe('about them', () => {
     const duo = (games: typeof both, change = (list: typeof both) => list): TwoTeams => ({
       them: { BOTTOM: person('Firn', games), UTILITY: person('Nebel', change(beside(games, 'Pyke', 'UTILITY'))) },
     })
-    expect(only('duo', duo(both))[0]).toMatchObject({ players: ['Firn', 'Nebel'], champions: [{ name: 'Caitlyn' }], numbers: [10, 10], to: { ask: 'counter', foe: { role: 'BOTTOM', champion: id('Caitlyn') } } })
+    expect(only('duo', duo(both))[0]).toMatchObject({ players: [{ name: 'Firn', role: 'BOTTOM' }, { name: 'Nebel', role: 'UTILITY' }], champions: [{ name: 'Caitlyn' }], numbers: [10, 10], who: { side: 'them', role: 'BOTTOM', champion: id('Caitlyn') } })
     expect(only('duo', duo(both.slice(1)))).toEqual([])
     expect(only('duo', duo(record('Caitlyn', 10, 5, 'BOTTOM', 31)))).toEqual([])
     expect(only('duo', duo(both, (list) => list.map((game) => ({ ...game, win: !game.win }))))).toEqual([])
-    // Gone or never played in the role: there is nothing to counter.
-    const roaming = record('Caitlyn', 10, 5, 'MIDDLE', 30)
-    expect(only('duo', duo(roaming))[0]!.to).toEqual({ ask: 'thin' })
   })
 
   it('@spec DRAFT-008.S1 only the two pairs with the most games together', () => {
@@ -131,14 +128,14 @@ describe('about them', () => {
     const others = [with3(10, 'A', 'TOP'), with3(12, 'B', 'JUNGLE'), with3(11, 'C', 'MIDDLE')]
     const them = Object.fromEntries(others.map(({ first, name, role }) => [role, person(name, beside(first, 'Pyke', role))]))
     const found = only('duo', { them: { ...them, BOTTOM: person('Firn', others.flatMap(({ first }) => first)) } })
-    expect(found.map(({ players, numbers }) => [players.toSorted().join(), numbers[0]])).toEqual([['B,Firn', 12], ['C,Firn', 11]])
+    expect(found.map(({ players, numbers }) => [players.map(({ name }) => name).toSorted().join(), numbers[0]])).toEqual([['B,Firn', 12], ['C,Firn', 11]])
   })
 
   it('@spec DRAFT-008.S1 a substitute with 20 games in the role', () => {
     const bench = (games: number) => [{ role: 'TOP' as const, player: person('Sub', [...record('Zac', games - 6, 5), ...record('Amumu', 6, 3), ...record('Ahri', 30, 15, 'MIDDLE')]) }]
     const [sub] = only('bench', enemy(plain(10)), { bench: bench(20) })
-    expect(sub).toMatchObject({ players: ['Sub', 'X'], champions: [{ name: 'Zac' }, { name: 'Amumu' }], shares: [1], roles: ['TOP'] })
-    expect(only('bench', {}, { bench: bench(20) })[0]).toMatchObject({ players: ['Sub'] })
+    expect(sub).toMatchObject({ players: [{ name: 'Sub', role: 'TOP' }, { name: 'X', role: 'TOP' }], who: null, champions: [{ name: 'Zac' }, { name: 'Amumu' }], shares: [1], roles: ['TOP'] })
+    expect(only('bench', {}, { bench: bench(20) })[0]).toMatchObject({ players: [{ name: 'Sub', role: 'TOP' }] })
     expect(only('bench', enemy(plain(10)), { bench: bench(19) })).toEqual([])
   })
 })
@@ -151,7 +148,7 @@ describe('about us and both', () => {
   })
 
   it('@spec DRAFT-008.S1 no good answer to a champion that is played much', () => {
-    expect(only('noAnswer', versus(-2))[0]).toMatchObject({ about: 'both', players: ['A', 'X'], champions: [{ name: 'Gnar' }], ours: [{ name: 'Jax' }], to: { ask: 'counter' } })
+    expect(only('noAnswer', versus(-2))[0]).toMatchObject({ about: 'both', players: [{ name: 'A', role: 'TOP' }, { name: 'X', role: 'TOP' }], champions: [{ name: 'Gnar' }], ours: [{ name: 'Jax' }], who: { side: 'us', role: 'TOP', champion: id('Jax') } })
     expect(only('noAnswer', versus(-1.9))).toEqual([])
     // Nothing is known about the pair, or about our player.
     expect(only('noAnswer', { ...versus(-2), matchups: [] })).toEqual([])
@@ -168,7 +165,7 @@ describe('about us and both', () => {
 
   it('@spec DRAFT-008.S1 a champion we depend on', () => {
     const us = (first: number): TwoTeams => ({ us: { TOP: person('A', [...record('Jax', first, first * 0.6), ...record('Olaf', 20, 10), ...record('Shen', 20, 10), ...record('Sion', 25, 12)]) } })
-    expect(only('lose', us(35))[0]).toMatchObject({ about: 'us', players: ['A'], champions: [{ name: 'Jax' }], shares: [0.35], means: 'planB', to: { ask: 'lose' } })
+    expect(only('lose', us(35))[0]).toMatchObject({ about: 'us', players: [{ name: 'A', role: 'TOP' }], champions: [{ name: 'Jax' }], shares: [0.35], means: 'planB', who: { side: 'us', role: 'TOP', champion: id('Jax') } })
     expect(only('lose', us(30))).toEqual([])
     expect(only('lose', { us: { TOP: person('A', record('Jax', 20, 10)) } })[0]).toMatchObject({ means: 'none', ours: [] })
   })
@@ -178,20 +175,13 @@ describe('about us and both', () => {
       const both = record('Jinx', games, wins, 'BOTTOM')
       return { us: { BOTTOM: person('Q', both), UTILITY: person('T', beside(both, 'Lulu', 'UTILITY')) } }
     }
-    expect(only('practised', pair(20, 11))[0]).toMatchObject({ players: ['Q', 'T'], champions: [{ name: 'Jinx' }, { name: 'Lulu' }], numbers: [11, 20], to: { ask: 'pair', pair: 'bot' } })
+    expect(only('practised', pair(20, 11))[0]).toMatchObject({ players: [{ name: 'Q', role: 'BOTTOM' }, { name: 'T', role: 'UTILITY' }], champions: [{ name: 'Jinx' }, { name: 'Lulu' }], numbers: [11, 20], who: { side: 'us', role: 'BOTTOM', champion: id('Jinx') } })
     expect(only('practised', pair(20, 10))).toEqual([])
     expect(only('practised', pair(9, 9))).toEqual([])
     // 60 of 100 say more than 7 of 10, which are 70%.
     const [often, seldom] = [record('Jinx', 100, 62, 'BOTTOM'), record('Ashe', 10, 7, 'BOTTOM')]
     const us = { BOTTOM: person('Q', [...often, ...seldom]), UTILITY: person('T', [...beside(often, 'Lulu', 'UTILITY'), ...beside(seldom, 'Lulu', 'UTILITY')]) }
     expect(only('practised', { us })).toMatchObject([{ champions: [{ name: 'Jinx' }, { name: 'Lulu' }] }])
-  })
-
-  it('@spec DRAFT-008.S3 our practised pair stands against champions that leave it free', () => {
-    const both = record('Jinx', 20, 12, 'BOTTOM')
-    const us = { BOTTOM: person('Q', both), UTILITY: person('T', beside(both, 'Lulu', 'UTILITY')) }
-    const them = { BOTTOM: person('Z', [...record('Jinx', 30, 15, 'BOTTOM'), ...record('Ashe', 10, 5, 'BOTTOM')]), UTILITY: person('W', record('Pyke', 20, 10, 'UTILITY')) }
-    expect(only('practised', { us, them })[0]!.to).toEqual({ ask: 'pair', pair: 'bot', foes: { BOTTOM: id('Ashe'), UTILITY: id('Pyke') } })
   })
 
   it('@spec DRAFT-008.S1 a champion of ours that is safe', () => {
@@ -201,7 +191,7 @@ describe('about us and both', () => {
       us: { TOP: person('A', record('Jax', 20, 11)) },
       matchups: pool.slice(0, good).map((name) => ['TOP', 'Jax', name, 2]),
     })
-    expect(only('safe', safe(3, 6))[0]).toMatchObject({ about: 'us', players: ['A', 'X'], numbers: [3, 6, 20], shares: [0.55], to: { ask: 'first' } })
+    expect(only('safe', safe(3, 6))[0]).toMatchObject({ about: 'us', players: [{ name: 'A', role: 'TOP' }, { name: 'X', role: 'TOP' }], numbers: [3, 6, 20], shares: [0.55], who: { side: 'us', role: 'TOP', champion: id('Jax') } })
     expect(only('safe', safe(2, 3))).toEqual([])
     expect(only('safe', { ...safe(3, 6), ...enemy(['Gnar', 'Olaf', 'Shen', 'Sion', 'Urgot', 'Garen', 'Teemo'].flatMap((name) => record(name, 10, 5))) })).toEqual([])
     // Matchups nobody knows are not good ones, whatever the enemy champions are worth in general.
@@ -215,10 +205,20 @@ describe('about us and both', () => {
 
   it('@spec DRAFT-008.S1 what both teams play', () => {
     const [shared] = only('shared', { them: { TOP: person('X', record('Gnar', 10, 5)) }, us: { MIDDLE: person('C', record('Gnar', 10, 5, 'MIDDLE')) } })
-    expect(shared).toMatchObject({ about: 'both', champions: [{ name: 'Gnar' }], numbers: [1], to: { ask: 'left' } })
+    expect(shared).toMatchObject({ about: 'both', champions: [{ name: 'Gnar' }], numbers: [1], who: null })
     expect(only('shared', { them: { TOP: person('X', record('Gnar', 10, 5)) }, us: { MIDDLE: person('C', record('Gnar', 9, 5, 'MIDDLE')) } })).toEqual([])
     expect(only('shared', { them: { TOP: person('X', [...record('Gnar', 9, 5), ...plain(10, 3)]) }, us: { MIDDLE: person('C', record('Gnar', 10, 5, 'MIDDLE')) } })).toEqual([])
   })
+})
+
+it('@spec DRAFT-008.S3 a fact leads to the player it is about, with its champion', () => {
+  const [one] = only('one', enemy([...record('Gnar', 20, 8), ...plain(10, 2)]))
+  expect(one!.who).toEqual({ side: 'them', role: 'TOP', player: person('X', []).id, champion: id('Gnar') })
+  expect(only('unknown', enemy([]))[0]!.who).toMatchObject({ side: 'them', role: 'TOP', champion: null })
+  // Of two, the one who plays the champion that is named.
+  const games = [...record('Caitlyn', 6, 3, 'BOTTOM', 1), ...record('Jinx', 6, 3, 'BOTTOM', 2)]
+  const [duo] = only('duo', { them: { BOTTOM: person('Firn', games), UTILITY: person('Nebel', beside(games, 'Pyke', 'UTILITY')) } })
+  expect(duo).toMatchObject({ champions: [{ name: 'Pyke' }], who: { role: 'UTILITY', player: person('Nebel', []).id, champion: id('Pyke') } })
 })
 
 it('@spec DRAFT-008.S1 the most useful is first', () => {

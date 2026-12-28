@@ -1,4 +1,5 @@
 // What the screens and the app core share about teams. spec: SCOUT
+import type { FixtureLeague } from './fixture'
 import { seasonOf, type Role } from './match'
 import type { RegionId } from './regions'
 import { parseRiotId } from './rules'
@@ -7,9 +8,6 @@ import type { Fact, Met, PairId, PlayedPair } from './draft'
 
 export const TEAM_KINDS = ['own', 'enemy'] as const
 export type TeamKind = (typeof TEAM_KINDS)[number]
-/** spec: A-82 */
-export const LEAGUES = ['alpine', 'prime', 'other'] as const
-export type League = (typeof LEAGUES)[number]
 
 /** spec: A-81 — the last one is the length of a name. */
 export const TEAM_LIMITS = { players: 10, accounts: 5, name: 40 } as const
@@ -29,7 +27,7 @@ export function gamesOfSeason<T extends { patch: string }>(games: T[], season: n
 export const TEAM_FIRST = 20
 /** spec: SCOUT-007.S3, ADR-0007 — fewer games in the role say little about a player. */
 export const FEW_IN_ROLE = 30
-/** spec: SCOUT-009 — an enemy team stays in the list for so many days after its match day. */
+/** spec: SCOUT-009 — an enemy team stays in the list for so many days after its last match. */
 export const LISTED_DAYS = 14
 
 /** What the player enters about one person of a team. */
@@ -52,30 +50,19 @@ export interface TeamInput {
   id: string | null
   kind: TeamKind
   name: string
-  /** Null in the own team, like the next one. */
-  league: League | null
-  /** "2027-01-16", by the calendar of this PC. */
-  matchDay: string | null
   /** Of all accounts that are new in this team. */
   region: RegionId
   players: PlayerInput[]
 }
 
-export type TeamProblem = 'name' | 'league' | 'matchDay' | 'players' | 'tooMany' | 'playerName' | 'riotId'
+export type TeamProblem = 'name' | 'players' | 'tooMany' | 'playerName' | 'riotId'
 /** `player`: which one it is about, counted from 0. */
 export type SaveTeamResult = { ok: true; id: string } | { ok: false; reason: TeamProblem; player?: number }
 
-/**
- * spec: SCOUT-001.S2 — the first thing that keeps a team from being saved, or null. For the form and for the core.
- * `storedDay`: the match day it has already, which can lie far back. A new one like that would hide the team in the archive (SCOUT-004.S4).
- */
-export function teamProblem({ kind, name, league, matchDay, players }: TeamInput, today: string, storedDay: string | null = null): Extract<SaveTeamResult, { ok: false }> | null {
+/** spec: SCOUT-001.S2 — the first thing that keeps a team from being saved, or null. For the form and for the core. */
+export function teamProblem({ kind, name, players }: TeamInput): Extract<SaveTeamResult, { ok: false }> | null {
   const text = (value: string) => value.trim() !== '' && value.trim().length <= TEAM_LIMITS.name
-  if (kind === 'enemy') {
-    if (!text(name)) return { ok: false, reason: 'name' }
-    if (league === null) return { ok: false, reason: 'league' }
-    if (!isDay(matchDay) || (matchDay !== storedDay && isArchived(matchDay, today))) return { ok: false, reason: 'matchDay' }
-  }
+  if (kind === 'enemy' && !text(name)) return { ok: false, reason: 'name' }
   if (players.length === 0) return { ok: false, reason: 'players' }
   if (players.length > TEAM_LIMITS.players) return { ok: false, reason: 'tooMany' }
   for (const [player, { name, me, riotIds }] of players.entries()) {
@@ -100,8 +87,14 @@ export function dayOf(time: number): string {
 }
 /** Days from one calendar day to another, negative when it lies before. */
 export const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000)
-/** spec: SCOUT-009.S1 */
-export const isArchived = (matchDay: string | null, today: string) => matchDay !== null && daysBetween(matchDay, today) > LISTED_DAYS
+/** spec: SCOUT-009.S1, SCOUT-009.S9 — `lastDay`: of the last match, or of the next one. Null: there never was one. */
+export const isArchived = (lastDay: string | null, today: string) => lastDay !== null && daysBetween(lastDay, today) > LISTED_DAYS
+/** spec: SCOUT-001.S1 — of the matches against a team the next one from today on, else the last one. */
+export function matchOf(matches: Omit<TeamMatch, 'daysLeft'>[], today: string): TeamMatch | null {
+  const byDate = matches.toSorted((a, b) => a.date.localeCompare(b.date))
+  const found = byDate.find(({ date }) => date >= today) ?? byDate.at(-1)
+  return found ? { id: found.id, date: found.date, league: found.league, daysLeft: daysBetween(today, found.date) } : null
+}
 export const addDays = (day: string, days: number) => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
 
 export interface TeamAccount {
@@ -138,6 +131,16 @@ export interface TeamPlayer {
   state: 'loaded' | 'loading' | 'waiting' | 'notFound'
 }
 
+/** A match against a team, as the pages about teams show it. */
+export interface TeamMatch {
+  /** Of the fixture. */
+  id: string
+  date: string
+  league: FixtureLeague
+  /** 0 is today; negative when it has passed. */
+  daysLeft: number
+}
+
 /** Why a team does not load at the moment (SCOUT-007.S2). */
 export type TeamWait = 'ownUpdate' | 'offline' | 'key' | 'riot'
 
@@ -145,10 +148,8 @@ export interface Team {
   id: string
   kind: TeamKind
   name: string
-  league: League | null
-  matchDay: string | null
-  /** Until the match day; negative afterwards. */
-  daysLeft: number | null
+  /** The next match against it, or the last one when none is ahead. Null for the own team, and without any match. */
+  match: TeamMatch | null
   /** spec: SCOUT-009 */
   archived: boolean
   /** When every player was looked at the last time. Null before that. Their matches may still be loading. */
@@ -164,14 +165,14 @@ export interface Team {
 }
 
 /** One of the archive, without what takes long to put together. spec: SCOUT-009.S6 */
-export interface ArchivedTeam extends Pick<Team, 'id' | 'name' | 'league' | 'matchDay' | 'daysLeft' | 'loadedAt'> {
+export interface ArchivedTeam extends Pick<Team, 'id' | 'name' | 'match' | 'loadedAt'> {
   /** How many. */
   players: number
 }
 
 export interface TeamsPage {
   own: Team | null
-  /** Those in the list: the next match day first; past ones at the end, the latest first. */
+  /** Those in the list: the next match first, then those without a match, the newest first; past ones at the end, the latest first. */
   enemies: Team[]
   /** The latest match first. */
   archive: ArchivedTeam[]
@@ -201,6 +202,10 @@ export interface ChampionUse {
   isNew: boolean
   /** Both teams play it. */
   both: boolean
+  /** Half of the games in the role or more, and 20 games on it or 200,000 mastery points (SCOUT-012.S9). */
+  oneTrick: boolean
+  /** How well the player plays it, in points around their own average (ADR-0009). Null without a game. */
+  plays: number | null
   /** Banned or picked earlier in the series (SCOUT-018). */
   gone: boolean
 }
@@ -297,9 +302,9 @@ export interface Answered {
 
 /** What both pages about the next match show at the top. */
 export interface NextMatch {
-  team: Pick<Team, 'id' | 'name' | 'league' | 'matchDay' | 'daysLeft'>
+  team: Pick<Team, 'id' | 'name' | 'match'>
   /** The enemy teams in the list of SCR-teams, in its order, and the compared one if it is from the archive. */
-  teams: { id: string; name: string; matchDay: string | null }[]
+  teams: Pick<Team, 'id' | 'name' | 'match'>[]
   /** Null: there is no own team yet (SCOUT-003.S2). */
   own: { id: string } | null
   /** When every player of the enemy was looked at the last time. Null before that. */
@@ -327,10 +332,9 @@ export interface ComparisonPage extends NextMatch {
 
 /** There is no enemy team in the list. */
 export type NoMatch = { kind: 'noTeam'; own: { id: string } | null }
-export type Comparison = ComparisonPage | NoMatch
 
-/** SCR-facts. spec: DRAFT-008 */
-export interface FactsPage extends NextMatch {
+/** SCR-facts and SCR-player: both teams without any draft, and the facts. spec: SCOUT-012, SCOUT-023, DRAFT-008 */
+export interface FactsPage extends Omit<ComparisonPage, 'kind'> {
   kind: 'facts'
   /** At least one game of somebody is there, by side. */
   known: Record<'them' | 'us', boolean>

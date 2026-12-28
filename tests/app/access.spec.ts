@@ -1,8 +1,8 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { QUESTIONS } from '../../src/core/draft'
 import { addAccount, firstKey, GOOD_KEY, launch, newFolder, startFakeRiot, updated } from './helpers'
 import { withGames } from './seed'
-import { answerBox, ask, openTeamPage, say, seedTeams, withSeed } from './teamSeed'
+import { ask, openTeamPage, say, seedTeams, withSeed } from './teamSeed'
 
 /** Every text whose contrast with its background is below 4.5 : 1. */
 function lowContrast(page: Page) {
@@ -127,7 +127,7 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 every page works by key
   await check('champion')
   // The bars and dots only repeat what the numbers say.
   await expect(page.getByRole('region', { name: 'Game length' })).toContainText(/\d+–\d+%/)
-  await page.getByRole('button', { name: 'Statistics', exact: true }).focus()
+  await page.getByRole('button', { name: 'Back', exact: true }).focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('region', { name: 'Breakdown' })).toBeVisible()
   await page.getByLabel('Period').selectOption('days30')
@@ -182,42 +182,35 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 every page works by key
   expect((await lowContrast(page)).low).toEqual([])
   await page.keyboard.press('Escape')
 
+  await page.getByRole('button', { name: 'Counter pick', exact: true }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('combobox', { name: 'Enemy champion' })).toBeFocused()
+  await check('whom they picked')
+  await page.getByRole('combobox', { name: 'Enemy champion' }).focus()
+  await page.keyboard.type('a')
+  await expect(page.getByRole('listbox').getByRole('option').first()).toBeVisible()
+  expect((await lowContrast(page)).low, 'the offered enemies').toEqual([])
+  await page.keyboard.press('Escape')
+  await page.locator('.often button').first().focus()
+  await page.keyboard.press('Enter')
   // With numbers from both sources, a mark and a note in the list.
-  for (const [name, ready] of [['Counter pick', '.detail'], ['Matchups', '.detail']] as const) {
-    await page.getByRole('button', { name, exact: true }).focus()
-    await page.keyboard.press('Enter')
-    await expect(page.locator(ready)).toBeVisible()
-    await expect(page.locator('.foot')).toContainText('they are averaged', { timeout: 15_000 })
-    if (name === 'Counter pick') {
-      await page.getByRole('button', { name: 'Hard', exact: true }).focus()
-      await page.keyboard.press('Enter')
-      await page.getByLabel('My note', { exact: true }).focus()
-      await page.keyboard.type('Stay back')
-      await expect(page.locator('td.mine', { hasText: 'Stay back' })).toBeVisible()
-      await page.getByRole('combobox', { name: 'Enemy champion' }).focus()
-      await page.keyboard.type('a')
-      await expect(page.getByRole('listbox').getByRole('option').first()).toBeVisible()
-      expect((await lowContrast(page)).low, 'the offered enemies').toEqual([])
-      await page.keyboard.press('Escape')
-    }
-    if (name === 'Matchups') {
-      await page.getByRole('combobox', { name: 'My champion' }).focus()
-      await page.keyboard.press('ArrowDown')
-      await expect(page.getByRole('listbox').getByRole('option').first()).toBeVisible()
-      expect((await lowContrast(page)).low, 'my champions').toEqual([])
-      await page.keyboard.press('Escape')
-    }
-    await check(name)
-    for (const element of await page.locator('.difference.good, .difference.bad').allTextContents()) expect(element).toMatch(/^[+-]/)
-    // Without the own results.
-    await page.getByRole('checkbox', { name: 'Include my results' }).focus()
-    await page.keyboard.press('Space')
-    await expect(page.getByRole('heading', { name: 'My results, not counted' })).toBeVisible()
-    await check(`${name}, public numbers only`)
-    await page.getByRole('checkbox', { name: 'Include my results' }).focus()
-    await page.keyboard.press('Space')
-    await expect(page.getByRole('heading', { name: 'My results', exact: true })).toBeVisible()
-  }
+  await expect(page.locator('.detail')).toBeVisible()
+  await expect(page.locator('.foot')).toContainText('they are averaged', { timeout: 15_000 })
+  await page.getByRole('button', { name: 'Hard', exact: true }).focus()
+  await page.keyboard.press('Enter')
+  await page.getByLabel('My note', { exact: true }).focus()
+  await page.keyboard.type('Stay back')
+  await expect(page.locator('td.mine', { hasText: 'Stay back' })).toBeVisible()
+  await check('counter pick')
+  for (const element of await page.locator('.difference.good, .difference.bad').allTextContents()) expect(element).toMatch(/^[+-]/)
+  // Without the own results.
+  await page.getByRole('checkbox', { name: 'Include my results' }).focus()
+  await page.keyboard.press('Space')
+  await expect(page.getByRole('heading', { name: 'My results, not counted' })).toBeVisible()
+  await check('counter pick, public numbers only')
+  await page.getByRole('checkbox', { name: 'Include my results' }).focus()
+  await page.keyboard.press('Space')
+  await expect(page.getByRole('heading', { name: 'My results', exact: true })).toBeVisible()
 
   await page.getByRole('button', { name: 'Overview' }).focus()
   await page.keyboard.press('Enter')
@@ -276,7 +269,7 @@ for (const sizes of [WIDE, NARROW]) test(`the pages fit into the window: ${sizes
       if (width) window.setContentSize(width, height)
       else window.setSize(...(window.getMinimumSize() as [number, number]))
     }, [width, height] as const)
-    for (const step of ['setup', 'overview', 'champion', 'duo', 'any', 'statistics', 'pool', 'dialog', 'counter', 'matchups', 'settings']) {
+    for (const step of ['setup', 'overview', 'champion', 'duo', 'any', 'statistics', 'pool', 'dialog', 'choice', 'counter', 'settings']) {
       const first = name === sizes[0]![0]
       if (step === 'setup' && !first) continue
       if (step === 'overview' && first) {
@@ -306,8 +299,12 @@ for (const sizes of [WIDE, NARROW]) test(`the pages fit into the window: ${sizes
         await expect(page.getByRole('region', { name: 'Learning plan' })).toContainText('Stay back early')
       }
       if (step === 'dialog') await page.getByRole('button', { name: 'Add champion' }).click()
-      if (step === 'counter') {
+      if (step === 'choice') {
         await page.getByRole('button', { name: 'Counter pick', exact: true }).click()
+        await expect(page.locator('.often button').first()).toBeVisible()
+      }
+      if (step === 'counter') {
+        await page.locator('.often button').first().click()
         await page.getByRole('button', { name: 'Hard', exact: true }).waitFor()
         if (first) {
           await page.getByRole('button', { name: 'Hard', exact: true }).click()
@@ -315,7 +312,6 @@ for (const sizes of [WIDE, NARROW]) test(`the pages fit into the window: ${sizes
           await expect(page.locator('td.mine', { hasText: 'Stay back' })).toBeVisible()
         }
       }
-      if (step === 'matchups') await page.getByRole('button', { name: 'Matchups', exact: true }).click()
       await page.waitForTimeout(150)
       const overflow = await page.evaluate(() => {
         const main = document.querySelector('main')!
@@ -377,13 +373,14 @@ async function contrastOnPicture(page: Page) {
 }
 
 test('@spec NFR-ACC-001.S1 STAT-021 the key numbers can be read on an all white picture', async () => {
-  const { app, page, stop } = await withGames(Array.from({ length: 45 }, (_, i) => ({ win: i % 3 > 0, championId: 103, gold: i % 2 ? -700 : 200, minutes: i < 5 ? 14 : 30 })))
+  const { app, page, players, stop } = await withGames(Array.from({ length: 45 }, (_, i) => ({ win: i % 3 > 0, championId: 103, gold: i % 2 ? -700 : 200, minutes: i < 5 ? 14 : 30 })))
   await expect.poll(() => page.locator('.artwork').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
   for (const width of [1920, 1280, 960]) {
     await app.evaluate(({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0]!.setContentSize(width, 800), width)
-    for (const name of ['Overview', 'Ahri', 'Champion pool', 'Matchups', 'Counter pick']) {
+    for (const name of ['Overview', 'Ahri', 'Champion pool', 'Counter pick']) {
       if (name === 'Ahri') await page.locator('.most button.champion').first().click()
-      else await page.getByRole('button', { name, exact: true }).click()
+      else await page.getByRole('navigation').getByRole('button', { name, exact: true }).click()
+      if (name === 'Counter pick') await page.locator('.often button').first().click()
       await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
       await page.waitForTimeout(200)
       const { result, picture } = await contrastOnPicture(page)
@@ -392,6 +389,76 @@ test('@spec NFR-ACC-001.S1 STAT-021 the key numbers can be read on an all white 
       expect(result.filter(({ ratio }) => ratio < 4.5), `${name} at ${width}`).toEqual([])
     }
   }
+  // The highest rank lies on the picture as well.
+  players[0]!.rank = { tier: 'IRON', rank: 'IV', leaguePoints: 12 }
+  await page.getByRole('navigation').getByRole('button', { name: 'Overview', exact: true }).click()
+  await page.getByRole('button', { name: 'Update' }).click()
+  await expect(page.getByRole('region', { name: 'Highest rank' })).toContainText('Iron IV', { timeout: 15_000 })
+  for (const width of [1920, 1280, 960]) {
+    await app.evaluate(({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0]!.setContentSize(width, 800), width)
+    await page.waitForTimeout(200)
+    const { result } = await contrastOnPicture(page)
+    expect(result.map(({ text }) => text)).toContain('Iron IV')
+    expect(result.filter(({ ratio }) => ratio < 4.5), `highest rank at ${width}`).toEqual([])
+  }
+  await stop()
+})
+
+test('@spec SET-012.S1 SET-012.S2 SET-012.S3 every page says at its top where I am, as the sidebar does', async () => {
+  const { page, stop } = await withGames(Array.from({ length: 12 }, () => ({ championId: 103, role: 'MIDDLE' })))
+  const main = page.getByRole('main')
+  const side = page.getByRole('navigation')
+  const marked = page.locator('[aria-current=page]')
+  /** What is drawn, and in which colours. */
+  const drawn = (place: Locator) =>
+    place.locator('.symbol').evaluate((symbol) => ({ lines: symbol.innerHTML, colour: getComputedStyle(symbol).getPropertyValue('--page') }))
+  const seen: Record<string, Awaited<ReturnType<typeof drawn>>> = {}
+  for (const area of ['Solo', 'Team', 'Settings']) {
+    if (area !== 'Settings') await side.getByRole('button', { name: area, exact: true }).click()
+    const pages = area === 'Settings' ? page.getByRole('contentinfo').getByRole('button', { name: 'Settings' }) : side.locator('.nav')
+    for (const entry of await pages.all()) {
+      const name = (await entry.innerText()).trim()
+      await entry.click()
+      await expect(marked).toHaveText(name)
+      // The same symbol, the same name and the same colour.
+      await expect(main.getByRole('heading', { level: 1 })).toHaveText(name)
+      const head = await drawn(main.locator('.pageName'))
+      expect(head, name).toEqual(await drawn(marked))
+      expect(head.lines.length, name).toBeGreaterThan(20)
+      // Screen readers get the name alone.
+      await expect(main.locator('.pageName .symbol')).toHaveAttribute('aria-hidden', 'true')
+      const { colour } = await main.locator('.pageName h1').evaluate((title) => ({ colour: getComputedStyle(title).color }))
+      expect(colour, name).toBe(await page.evaluate((colour) => {
+        const probe = document.body.appendChild(document.createElement('i'))
+        probe.style.color = colour
+        const said = getComputedStyle(probe).color
+        probe.remove()
+        return said
+      }, head.colour))
+      seen[`${area}: ${name}`] = head
+    }
+  }
+  const pages = Object.keys(seen)
+  expect(pages).toEqual([
+    ...['Solo: Overview', 'Solo: Statistics', 'Solo: Champion pool', 'Solo: Counter pick'],
+    ...['Team: Teams', 'Team: Overview', 'Team: Matches', 'Settings: Settings'],
+  ])
+  // Without any colour: no symbol twice.
+  expect(new Set(Object.values(seen).map(({ lines }) => lines)).size).toBe(pages.length)
+  expect(seen['Solo: Champion pool']!.colour).not.toBe(seen['Solo: Counter pick']!.colour)
+  expect(seen['Solo: Overview']!.colour).not.toBe(seen['Team: Overview']!.colour)
+
+  // A page inside another one.
+  await side.getByRole('button', { name: 'Solo', exact: true }).click()
+  await side.getByRole('button', { name: 'Champion pool', exact: true }).click()
+  await page.getByRole('region', { name: 'My champions' }).getByRole('button', { name: 'Ahri', exact: true }).click()
+  const place = main.locator('.pageName').filter({ visible: true })
+  await expect(place).toHaveText(/Champion pool›Ahri$/)
+  await expect(main.getByRole('heading', { level: 1 })).toHaveText('Ahri')
+  expect(await drawn(place)).toEqual(seen['Solo: Champion pool'])
+  await expect(marked).toHaveText('Champion pool')
+  await place.getByRole('button', { name: 'Champion pool', exact: true }).click()
+  await expect(main.getByRole('heading', { level: 1 })).toHaveText('Champion pool')
   await stop()
 })
 
@@ -404,7 +471,7 @@ const unnamed = (page: Page) =>
       .map((control) => control.outerHTML.slice(0, 120)),
   )
 
-test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 SCOUT-018.S4 the pages Teams, Overview and Draft work by keyboard, with contrast and without colour', async () => {
+test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 the pages Teams, Overview and Matches work by keyboard, with contrast and without colour', async () => {
   const { page, stop } = await withSeed((folder, riot) =>
     seedTeams(folder, riot, [
       {
@@ -446,49 +513,75 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 SCOUT-018.S4 the pages 
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
 
-  await page.getByRole('navigation').getByRole('button', { name: 'Overview', exact: true }).focus()
+  const side = page.getByRole('navigation', { name: say('nav.label') })
+  const heading = page.getByRole('heading', { level: 1 })
+  await side.getByRole('button', { name: 'Overview', exact: true }).focus()
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('region', { name: say('facts.first') })).toBeVisible()
+  const board = page.getByRole('region', { name: say('comparison.board') })
+  await expect(board).toBeVisible()
   await check('overview')
-  // The button of a fact leads to another page. The keyboard goes on at the answer there.
-  const title = answerBox(page).getByRole('heading', { level: 2 })
-  await page.getByRole('main').locator('[data-fact]').first().focus()
+  // A highlight fades the others, but they stay readable.
+  await board.getByRole('button', { name: say('over.marks.oneTrick') }).focus()
   await page.keyboard.press('Enter')
-  await expect(title).toBeFocused()
-  // The same after a choice inside the answer.
-  await ask(page, 'ban').focus()
+  await expect(board.locator('.faded')).not.toHaveCount(0)
+  await check('overview with a highlight')
+  await board.getByRole('button', { name: say('over.marks.all') }).focus()
   await page.keyboard.press('Enter')
-  await answerBox(page).getByRole('listitem').getByRole('button').first().focus()
+  await expect(board.locator('.faded')).toHaveCount(0)
+  // One stop in the list of champions; the arrow keys move inside it.
+  await board.getByRole('button', { name: /^Darius, / }).focus()
+  await page.keyboard.press('ArrowDown')
+  const aatrox = board.getByRole('button', { name: /^Aatrox, / })
+  await expect(aatrox).toBeFocused()
   await page.keyboard.press('Enter')
-  await expect(ask(page, 'counter')).toHaveAttribute('aria-pressed', 'true')
-  await expect(title).toBeFocused()
-  await page.getByRole('navigation').getByRole('button', { name: 'Overview', exact: true }).focus()
+  await expect(heading).toHaveText('Granitkopf (Top)')
+  await expect(heading).toBeFocused()
+  await check('a player')
+  await page.getByRole('button', { name: 'Back', exact: true }).focus()
   await page.keyboard.press('Enter')
-  await page.getByRole('navigation').getByRole('button', { name: 'Draft', exact: true }).focus()
+  await expect(aatrox).toBeFocused()
+
+  await side.getByRole('button', { name: 'Matches', exact: true }).focus()
   await page.keyboard.press('Enter')
+  await expect(page.getByRole('region', { name: say('matches.all') })).toBeVisible()
+  await check('matches')
+  // It asks once in the same place, and the keyboard is on the harmless answer.
+  const remove = page.getByRole('button', { name: say('match.delete.label', { name: 'Alpenfalken' }) })
+  await remove.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('button', { name: say('match.keep') })).toBeFocused()
+  expect((await lowContrast(page)).low, 'delete a match').toEqual([])
+  await page.keyboard.press('Escape')
+  await expect(remove).toBeFocused()
+  await page.getByRole('button', { name: /: match against Alpenfalken$/ }).focus()
+  await page.keyboard.press('Enter')
+  const field = page.getByRole('textbox', { name: say('match.type') })
+  await expect(field).toBeFocused()
+  await page.keyboard.type('Darius')
+  await page.keyboard.press('Enter')
+  // What was entered is read out, and the next name can be typed at once.
+  await expect(page.getByRole('status').filter({ hasText: /^Darius: (We|They) ban 1 of 5\. Next: / })).toHaveCount(1)
+  await expect(field).toHaveValue('')
+  await expect(field).toBeFocused()
+  await check('draft')
   for (const question of QUESTIONS) {
     await ask(page, question).focus()
     await page.keyboard.press('Enter')
-    await expect(ask(page, question)).toHaveAttribute('aria-pressed', 'true')
-    await expect(answerBox(page)).toHaveAccessibleName(question === 'counter' ? 'Details: Darius' : /^Answer: /)
-    // The question and its answer are read out.
-    const [about, answer] = await ask(page, question).locator('.words > *').allTextContents()
-    await expect(page.getByRole('status').filter({ hasText: say('draft.said', { question: about!, answer: answer! }) })).toHaveCount(1)
-    await check(`draft: ${question}`)
+    await expect(ask(page, question)).toHaveAttribute('aria-expanded', 'true')
+    await expect(page.getByRole('group', { name: /^Answer: / })).toHaveCount(1)
+    expect((await lowContrast(page)).low, question).toEqual([])
+    expect(await unnamed(page), question).toEqual([])
   }
-  // One stop in the list of champions; the arrow keys move inside it and to the button beside, and G marks.
-  const list = page.getByRole('list', { name: 'Their champions: Granitkopf' })
-  await list.getByRole('button', { name: /^Darius, / }).focus()
-  await page.keyboard.press('ArrowDown')
-  await expect(list.getByRole('button', { name: /^Aatrox, / })).toBeFocused()
+  await check('draft with an answer')
+  // Won is said in a word, not only by colour.
+  await page.getByRole('button', { name: say('match.result.won') }).focus()
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('complementary', { name: 'Details: Aatrox' })).toBeVisible()
-  await page.keyboard.press('ArrowRight')
-  await expect(list.getByRole('button', { name: 'Mark Aatrox as gone' })).toBeFocused()
-  await page.keyboard.press('ArrowLeft')
-  await page.keyboard.press('g')
-  // Gone is said in words, not only by colour.
-  await expect(list.getByRole('button', { name: 'Aatrox, gone' })).toBeFocused()
-  await check('comparison with a champion gone')
+  await expect(page.getByRole('button', { name: say('match.result.won') })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('group', { name: say('match.games') })).toContainText(say('match.game.won'))
+  await check('a won game')
+  await page.getByRole('button', { name: 'Back', exact: true }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('region', { name: say('matches.all') })).toContainText(say('match.state.won'))
+  await check('matches with a won game')
   await stop()
 })

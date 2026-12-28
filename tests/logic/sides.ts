@@ -1,4 +1,5 @@
 // Invented players with their games, for the maths that compares two teams.
+import { adviseDraft } from '../../src/core/advice'
 import { compareTeams, type CompareInput, type ComparePlayer } from '../../src/core/compare'
 import type { StoredValue } from '../../src/core/counters'
 import { playedTogether } from '../../src/core/draft'
@@ -41,7 +42,7 @@ export const person = (name: string, games: Game[], change: Partial<ComparePlaye
 
 /** A matchup with so many games is taken as it is. The general strength of the enemy is part of what it changes. */
 export const value = (own: string, enemy: string, points: number, general: number, role: Role): StoredValue => ({
-  ...{ source: 'opgg', role, games: 1e12, patch: '16.24' },
+  ...{ source: 'opgg', role, opponentRole: role, games: 1e12, patch: '16.24' },
   championId: named(own).id,
   opponentId: named(enemy).id,
   edge: points + general,
@@ -65,15 +66,23 @@ export interface TwoTeams {
 /** Both teams the way the page gets them, together with what the facts need. */
 export function twoTeams({ them = {}, us = {}, gone = [], matchups = [], general = {} }: TwoTeams) {
   const playing = ROLES.map((role) => ({ role, them: them[role] ?? null, us: us[role] ?? null }))
-  const found = compareTeams({
-    lanes: playing.map((lane) => ({ ...lane, choice: { them: [], us: [] } })),
-    gone: new Set(gone.map((name) => named(name).id)),
+  const known = {
     values: matchups.map(([role, own, enemy, points]) => value(own, enemy, points, 0, role)),
     strength: strengthOf(general),
     champions,
     now: NOW,
-  })
-  return { ...found, playing, pairs: playedTogether(playing) }
+  }
+  const out = gone.map((name) => named(name).id)
+  const found = compareTeams({ ...known, lanes: playing.map((lane) => ({ ...lane, choice: { them: [], us: [] } })), gone: new Set(out) })
+  // The draft of the second game of a match; what is gone was picked in the first one.
+  const game = { first: 'us' as const, result: null, roles: {}, notes: {} }
+  const picked = out.map((champion) => ({ kind: 'pick' as const, side: 'us' as const, champion }))
+  const fixture = {
+    ...{ id: 'f', team: { id: 't', name: 'T' }, date: '2027-01-16', league: 'alpine' as const, withDraft: true, fearless: true, lineup: [] },
+    games: [{ ...game, number: 1, log: picked }, { ...game, number: 2, log: [] }],
+  }
+  const advice = adviseDraft({ ...known, fixture, number: 2, lanes: playing, damage: new Map() })
+  return { ...found, advice, playing, pairs: playedTogether(playing) }
 }
 
 /** The same games for a second player of the same side, on another champion. */

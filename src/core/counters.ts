@@ -1,14 +1,16 @@
 import type { Role } from './match'
 import { weigh, type PoolMember } from './pool'
 import type { Game } from './stats'
-import { CLEAR, type Champion, type Mark, type MatchupRow, type PublicSource } from './types'
+import type { Champion, Mark, MatchupRow, PublicSource } from './types'
 
-/** What a source says about an own champion against a lane opponent, in points (CNTR-003). */
+/** What a source says about an own champion against an enemy, in points (CNTR-003). */
 export interface PublicValue {
   source: PublicSource
   championId: number
   role: Role
   opponentId: number
+  /** Equal to `role` for the lane opponent. Everything about counters uses only those; the draft tool all (DRAFT-012). */
+  opponentRole: Role
   games: number
   edge: number
 }
@@ -77,21 +79,11 @@ export function strengths(stats: ChampionStat[]): Strengths {
 export const edgeOf = (games: number, wins: number, own: number, opponent: number) => pointsOf(games, wins) - (own - opponent)
 
 /** spec: CNTR-003 — the larger source counts and not the sum, because both count mostly the same games. */
-export function mergeEdges(values: { games: number; edge: number }[]): number | null {
+export function mergeEdges(values: { games: number; edge: number }[], pull = PULL_PUBLIC): number | null {
   const games = values.reduce((sum, value) => sum + value.games, 0)
   if (games === 0) return null
   const most = Math.max(...values.map((value) => value.games))
-  return (values.reduce((sum, { games, edge }) => sum + games * edge, 0) / games) * (most / (most + PULL_PUBLIC))
-}
-
-/** spec: CNTR-007.S1 — what the opponent changes: all parts without the average and the own champion. */
-export const swing = ({ lane, parts }: Pick<MatchupRow, 'lane' | 'parts'>) => round((lane ?? 0) + (parts.own ?? 0))
-
-export type Kind = 'hard' | 'even' | 'easy'
-/** spec: CNTR-007.S1 */
-export function kindOf(row: Pick<MatchupRow, 'lane' | 'parts'>): Kind {
-  const points = swing(row)
-  return points <= -CLEAR ? 'hard' : points >= CLEAR ? 'easy' : 'even'
+  return (values.reduce((sum, { games, edge }) => sum + games * edge, 0) / games) * (most / (most + pull))
 }
 
 export interface CounterInput {
@@ -178,13 +170,6 @@ export function createCounters({ games, average, values, strength, notes, champi
       .sort((a, b) => b.games.length - a.games.length || a.champion.name.localeCompare(b.champion.name))
   }
 
-  /** spec: A-65 — by name. */
-  function opponentsIn(role: Role, more: Champion[] = []): Champion[] {
-    const found = new Map(more.map((champion) => [champion.id, champion]))
-    for (const id of strength.common(role)) if (names.has(id)) found.set(id, names.get(id)!)
-    return [...found.values()].sort((a, b) => a.name.localeCompare(b.name))
-  }
-
   return {
     met,
     /** Own games in a role. */
@@ -196,14 +181,5 @@ export function createCounters({ games, average, values, strength, notes, champi
         .filter(({ champion }) => champion.id !== enemy.id)
         .map((member) => row(member, enemy))
         .sort((a, b) => b.total - a.total || a.champion.name.localeCompare(b.champion.name)),
-
-    /** spec: CNTR-007 */
-    against(member: PoolMember): MatchupRow[] {
-      if (member.role === null) return []
-      return opponentsIn(member.role, met(member.role).map(({ champion }) => champion))
-        .filter(({ id }) => id !== member.champion.id)
-        .map((opponent) => row(member, opponent))
-        .sort((a, b) => a.total - b.total || a.opponent.name.localeCompare(b.opponent.name))
-    },
   }
 }

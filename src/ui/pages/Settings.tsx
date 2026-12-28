@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AppState, SourceStatus } from '../../core/types'
 import { KeyForm } from '../KeyForm'
+import { PageName } from '../PageName'
 import { StorageFolder } from '../StorageFolder'
 import { dateTime } from '../time'
 
@@ -21,8 +22,10 @@ export function Settings({ keyEnd, keyRejected, sources, storage, locale }: Prop
   const time = (at: number | null) => (at === null ? t('source.none') : dateTime(locale, at))
   return (
     <>
-      <header className="bar top">
-        <h1>{t('settings.title')}</h1>
+      <header className="bar">
+        <div className="top">
+          <PageName page="settings" />
+        </div>
       </header>
       <section className="panel">
         <h2>{t('settings.key.title')}</h2>

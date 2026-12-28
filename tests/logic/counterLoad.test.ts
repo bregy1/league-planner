@@ -32,13 +32,13 @@ async function pick(role: 'MIDDLE' | 'JUNGLE' | null = null, enemy: number | nul
   if (page.kind === 'empty') throw new Error(page.reason)
   return page
 }
-async function against(champion: number | null = null, ownResults = true) {
-  const page = await world.service.getMatchups(champion, ownResults)
-  if (page.kind === 'empty') throw new Error(page.reason)
-  return page
+/** The counter pick against one opponent, with the row of one own champion. */
+async function against(opponent = ZED, champion = AHRI, ownResults = true) {
+  const page = await pick(MID, opponent, ownResults)
+  return { ...page, row: page.rows.find((row) => row.champion.id === champion)! }
 }
 const status = async (source: string) => (await world.state()).status.sources.find((each) => each.source === source)!
-const lane = async (opponent: number, champion: number | null = null) => (await against(champion)).rows.find((row) => row.opponent.id === opponent)!.lane
+const lane = async (opponent: number) => (await against(opponent)).row.lane
 
 it('@spec CNTR-001 without a champion in the pool nothing is asked', async () => {
   expect(world.sources.requests).toEqual([])
@@ -114,6 +114,23 @@ it('@spec CNTR-002.S1 asks again after three days, not before', async () => {
   expect(world.sources.requests).toHaveLength(2 * asked)
 })
 
+it('@spec CNTR-002 a page that was read for the lane only is asked for again after a day (A-107)', async () => {
+  world.sources.laneOnly = true
+  play(AHRI, 6)
+  await join()
+  world.sources.laneOnly = false
+  world.pass(HOUR)
+  await world.restart()
+  expect(world.sources.asked('lolalytics')).toEqual([AHRI])
+  world.pass(DAY)
+  await world.restart()
+  expect(world.sources.asked('lolalytics')).toEqual([AHRI, AHRI])
+  expect(world.sources.asked('opgg')).toEqual([AHRI])
+  world.pass(DAY)
+  await world.restart()
+  expect(world.sources.asked('lolalytics')).toEqual([AHRI, AHRI])
+})
+
 it('@spec CNTR-002.S2 a new patch counts once it has half as many games, or after 14 days', async () => {
   world.sources.pair('lolalytics', AHRI, MID, ZED, 4, 1_000)
   world.sources.pair('opgg', AHRI, MID, ZED, 50, 0)
@@ -134,7 +151,7 @@ it('@spec CNTR-002.S2 a new patch counts once it has half as many games, or afte
   const source = async () => (await against()).public.sources.find((each) => each.source === 'lolalytics')!
   expect((await source()).patch).toBe('16.24')
   // The row says which patch its own numbers are from.
-  expect((await against()).rows.find(({ opponent }) => opponent.id === ZED)!.sources).toMatchObject([{ patch: '16.24' }])
+  expect((await against()).row.sources).toMatchObject([{ patch: '16.24' }])
 
   world.sources.games = 300
   await nextDay()
@@ -182,7 +199,7 @@ it('@spec CNTR-003.S4 an opponent that OP.GG does not know in general counts by 
   world.sources.pair('lolalytics', AHRI, MID, ZED, 2, 1_000)
   play(AHRI, 6)
   await join()
-  const row = (await against()).rows.find(({ opponent }) => opponent.id === ZED)!
+  const { row } = await against()
   expect(row.parts).toMatchObject({ opponent: null, matchup: 1 })
   expect(row.sources).toEqual([{ source: 'lolalytics', games: 1_000, edge: 2, patch: '16.24' }])
 })
@@ -194,7 +211,7 @@ it('@spec CNTR-003 OP.GG counts against what both champions are worth in general
   world.sources.pair('lolalytics', AHRI, MID, ZED, 0, 0)
   play(AHRI, 6)
   await join()
-  expect((await against()).rows.find(({ opponent }) => opponent.id === ZED)!.parts).toMatchObject({ opponent: -1, matchup: 2 })
+  expect((await against()).row.parts).toMatchObject({ opponent: -1, matchup: 2 })
 })
 
 it('@spec CNTR-005.S1 CNTR-005.S4 CNTR-006 opens with the usual role and the opponent met most', async () => {
@@ -216,33 +233,17 @@ it('@spec CNTR-005.S3 says when nobody of the pool plays the role', async () => 
   expect(await pick('JUNGLE', ZED)).toMatchObject({ hasPool: false, rows: [], enemy: { id: ZED } })
 })
 
-it('@spec CNTR-007.S3 offers the pool, the most played first, and opens with that one', async () => {
-  play(AHRI, 6)
-  play(LUX, 7)
-  play(YASUO, 1)
-  await join()
-  const page = await against()
-  expect(page.pool.map(({ champion, role, games }) => [champion.id, role, games])).toEqual([[LUX, MID, 7], [AHRI, MID, 6]])
-  expect(page.champion?.id).toBe(LUX)
-  expect((await against(AHRI)).champion?.id).toBe(AHRI)
-  // A champion that left the pool in the meantime.
-  expect((await against(YASUO)).champion?.id).toBe(LUX)
-})
-
 it('@spec CNTR-013.S1 CNTR-013.S3 without own results the public numbers alone are the result', async () => {
   world.sources.pair('opgg', AHRI, MID, ZED, 60, 1_000)
   play(AHRI, 6)
   await join()
   await world.service.setMark(AHRI, ZED, 'hard')
-  const [mine, everybody] = [await against(AHRI), await against(AHRI, false)]
+  const [mine, everybody] = [await against(ZED), await against(ZED, AHRI, false)]
   expect([mine.ownResults, everybody.ownResults]).toEqual([true, false])
   const strength = strengths(await world.store.championStats()).of(AHRI, MID)!
-  expect(everybody.estimate).toBeCloseTo(50 + strength, 6)
-  expect(mine.estimate).toBeGreaterThan(everybody.estimate! + 1)
-  const zed = everybody.rows.find(({ opponent }) => opponent.id === ZED)!
-  expect(zed).toMatchObject({ wins: 6, losses: 0, mark: 'hard', parts: { average: 50, own: null } })
-  expect((await pick(MID, ZED, false)).rows[0]!.total).toBe(zed.total)
-  expect((await pick(MID, ZED)).rows[0]!.total).toBeGreaterThan(zed.total)
+  expect(everybody.row.parts.champion).toBeCloseTo(strength, 1)
+  expect(everybody.row).toMatchObject({ wins: 6, losses: 0, mark: 'hard', parts: { average: 50, own: null } })
+  expect(mine.row.total).toBeGreaterThan(everybody.row.total)
 })
 
 it('@spec POOL-007.S7 POOL-007.S8 the champions of each role are known as soon as the public list is loaded', async () => {
@@ -262,7 +263,6 @@ it('@spec CNTR-009.S1 CNTR-009.S2 CNTR-010.S1 marks and notes stay, on every pag
   await world.restart()
   const entered = { mark: 'hard', note: 'Barrier. Dodge the shuriken.' }
   expect((await pick(MID, ZED)).rows[0]).toMatchObject(entered)
-  expect((await against(AHRI)).rows.find(({ opponent }) => opponent.id === ZED)).toMatchObject(entered)
   await world.service.setMark(AHRI, ZED, null)
   expect((await pick(MID, ZED)).rows[0]).toMatchObject({ ...entered, mark: null })
 })
@@ -283,7 +283,7 @@ it('@spec CNTR-012.S1 one source is enough', async () => {
   play(AHRI, 6)
   await join()
   const page = await against()
-  expect(page.rows.find(({ opponent }) => opponent.id === ZED)).toMatchObject({ parts: { matchup: 3 }, sources: [{ source: 'opgg' }] })
+  expect(page.row).toMatchObject({ parts: { matchup: 3 }, sources: [{ source: 'opgg' }] })
   expect(page.public.sources).toMatchObject([
     { source: 'opgg', patch: '16.24', failing: false },
     { source: 'lolalytics', loadedAt: null, failing: true },
@@ -438,7 +438,7 @@ it('@spec CNTR-012.S2 without a connection the stored numbers stay, with the tim
   world.pass(4 * DAY)
   await world.restart()
   const after = await against()
-  expect(after.rows.find(({ opponent }) => opponent.id === ZED)!.parts.matchup).toBe(before.rows.find(({ opponent }) => opponent.id === ZED)!.parts.matchup)
+  expect(after.row.parts.matchup).toBe(before.row.parts.matchup)
   expect(after.public.sources.map(({ loadedAt }) => loadedAt)).toEqual(before.public.sources.map(({ loadedAt }) => loadedAt))
   expect(after.public.sources.every(({ failing }) => failing)).toBe(true)
   // Nothing was asked, so the next start does.
@@ -454,7 +454,6 @@ it('@spec CNTR-012.S3 the pages work without any public number', async () => {
   const page = await pick()
   expect(page.enemy?.id).toBe(ZED)
   expect(page.rows[0]).toMatchObject({ lane: null, wins: 6, losses: 0 })
-  expect((await against()).rows.map(({ opponent }) => opponent.id)).toEqual([ZED])
 })
 
 it('@spec CNTR-012.S4 impossible values are left out', async () => {

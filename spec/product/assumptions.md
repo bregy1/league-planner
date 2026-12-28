@@ -58,8 +58,8 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-52 | Progress in the learning plan counts from the day a champion is added | The goal is about practice from now on | Small |
 | A-53 | Mastery is asked for once an hour at most, one request per account | It hardly changes, and requests are scarce | Small |
 | A-54 | A champion the player parked by hand is never suggested again by the app | They decided against it | Small |
-| A-55 | A champion opened from the pool shows all games, and the filters of the other pages then stand on "all" as well | The pool counts all games, and the filters are shared between the pages (A-42) | Small |
-| A-56 | An opened champion stands under "Champion pool" in the sidebar, no longer under "Statistics" | It belongs to the group "Champions" | Small |
+| A-55 | An opened champion has its own filters: from the pool it shows all games, from the other pages what was chosen there. The page behind it stays as it was | The pool counts all games, and "Back" should change nothing | Small |
+| A-56 | An opened champion has no entry in the sidebar; the page it was opened from stays marked | The boss found the extra entry confusing (2026-12-28) | Small |
 | A-57 | In a window up to 1240 px wide, the champion pool leaves out "vs average" and mastery | Else the table would have to scroll sideways; the estimate and the drawing stay, and the full window shows all | Small |
 | A-58 | The choice of the own champion counts for the whole statistics page and only there. The other pages do not take it over | Period, queue and role are useful everywhere; for one champion there is already its own page | Small |
 | A-59 | Counters look at the lane opponent only. The other four enemies come with the draft in v2 | Lane is where a pick is countered most, and both sources have these numbers | Small |
@@ -93,7 +93,7 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-87 | Two enemies who play the same champion are one ban, and their values are added | One ban takes it from both, and only one of them can play it in a game | Small |
 | A-88 | A pasted Riot ID has a name of 3 to 16 characters and a tag of 3 to 5. What stands behind the tag after a space, such as "joined the lobby", is ignored | These are Riot's rules for names, and lines from the lobby can be pasted as they are | Small |
 | A-89 | On a day without new games, only the list of matches is asked for each account of a team, not rank and mastery | One request instead of three; the rank hardly changes without a game | Small |
-| A-90 | An archived team is loaded only by a click, and a match day more than 14 days ago is refused for a new entry | It would vanish into the archive right after saving; most likely a mistyped year | Small |
+| A-90 | An archived team is loaded only by a click. A match can have any date, also one long ago | Old matches can be typed in afterwards, and a team in the archive comes back with its next match | Small |
 | A-91 | The archive is closed when the app starts, and shows the latest match first | It is looked at rarely | Small |
 | A-92 | On the team pages all loaded games of the current season count. As long as a player has fewer than 100 in it, those of the last season count too | The new season starts days before the match in January; without this everybody would have almost no games | Small |
 | A-93 | A season is the year 2010 plus its number, and its matches are asked for from 1 January on | 15 was 2025 and 16 is 2026; it only decides what is loaded, the patch decides what counts (A-28) | Small |
@@ -107,4 +107,11 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-101 | A team without a match is loaded and renewed every day like one with a match ahead; after its last match only on a click | Whoever enters a team wants to see it, and one look a day costs one request per account | Small |
 | A-102 | "Highest rank" is the best solo queue rank the chosen accounts have now; Riot does not tell the peak of a season | The app knows only what Riot tells today | Small |
 | A-103 | Marks and notes that were made for a matchup stay, and are shown in the counter pick; the group "In game" of the sidebar is empty until the live game is built, so it goes | Nothing the player typed in is lost | Small |
-| A-104 | An enemy team that had a match day becomes a match with this day, when the new version starts for the first time | Nothing typed in is lost | Small |
+| A-104 | An enemy team that had a match day becomes a match with this day, when the new version starts for the first time; the league "other" becomes Alpine League | Nothing typed in is lost | Small |
+| A-105 | What a ban would take is listed from 1 point on for them, and from 0.5 points on for us; it is only suggested from 2 points on (ADR-0009) | A list of all champions with hardly any effect helps nobody | Small |
+| A-106 | If only the page of the other champion has the numbers of a matchup, they count with the opposite sign; as long as the games of a player are missing, the share of their mastery points is the chance | Better than nothing, and both say the same thing from the other side | Small |
+| A-107 | A page of Lolalytics that was read before the other four roles were stored is asked for again after a day instead of three | Otherwise the advice knows only the lane for days | Small |
+| A-108 | In the first game of a match we pick first, until it is changed on the page; the match of a deleted team can be read, drafted and deleted, but its date, its league, fearless and "with draft" cannot be changed | One default is needed; the other is hardly ever missed | Small |
+| A-109 | When an enemy team is deleted and entered again, its games count twice in the kinds of damage of the champions (DRAFT-016) | It is a share over all games of a champion, so a few counted twice change it hardly | Small |
+| A-110 | Players opened in tabs are gone after the app was closed | A tab is for one evening of preparation | Small |
+| A-111 | The date and the league of a match can be changed in its head | Match days are postponed, and the draft must not be lost by that | Small |

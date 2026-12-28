@@ -4,6 +4,8 @@ import { QUEUES, ROLES } from '../core/match'
 import { PERIODS, type Account, type Champion, type Empty, type Filters, type Scope, type Status, type SyncState } from '../core/types'
 import { Artwork } from './Champion'
 import { Choice } from './Choice'
+import { PageName } from './PageName'
+import type { Page } from './Shell'
 import { progress } from './SyncStatus'
 import { count, date } from './time'
 
@@ -17,8 +19,12 @@ export interface PageProps {
   onFilters(filters: Filters): void
   onAdd(): void
   onSelectAll(): void
-  /** Opens the page of an own champion (STAT-015). */
-  onChampion(champion: Champion): void
+}
+
+/** What a page with own champions gets. */
+export interface OpensChampions {
+  /** Opens the page of the champion (STAT-015). It begins with these filters, or with those of the page it is opened from. */
+  onChampion(champion: Champion, filters?: Filters): void
 }
 
 /** Missing pictures get another try with every answer of Data Dragon and with every update. */
@@ -29,7 +35,10 @@ export function pictureAttempt({ sources }: Status, { lastAt }: SyncState): stri
 export const ALL_FILTERS = ['period', 'queue', 'role'] as const satisfies (keyof Filters)[]
 
 interface Props extends Pick<PageProps, 'sync' | 'status' | 'locale' | 'filters' | 'onFilters'> {
-  title: string
+  page: Page
+  /** What is open inside this page, and the way back from it (STAT-015.S3). */
+  inside?: string
+  onBack?(): void
   scope?: Empty | (Scope & { kind: 'numbers' })
   /** What a page without a scope says about its numbers. */
   hints?: string[]
@@ -47,20 +56,22 @@ interface Props extends Pick<PageProps, 'sync' | 'status' | 'locale' | 'filters'
   children?: ReactNode
 }
 
-/** Title, whose games, and the filters this page uses. spec: STAT-001.S3, STAT-007, STAT-021 */
+/** Name, whose games, and the filters this page uses. spec: STAT-001.S3, STAT-007, STAT-021 */
 export function PageBar(props: Props) {
-  const { title, scope, hints = [], counted, sync, status, locale, filters, onFilters, picture, takesFocus = false, children } = props
+  const { page, inside, onBack, scope, hints = [], counted, sync, status, locale, filters, onFilters, picture, takesFocus = false, children } = props
   const { filterBy = ['period', 'queue'], ownFilter } = props
   const { t } = useTranslation()
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
-    if (takesFocus && document.activeElement === document.body) heading.current?.focus()
+    const { activeElement } = document
+    // What was clicked can still have the focus, although its page is hidden.
+    if (takesFocus && (activeElement === document.body || !activeElement?.checkVisibility())) heading.current?.focus({ preventScroll: true })
   }, [])
   return (
     <header className={children ? 'hero' : 'bar'}>
       {children && picture && <Artwork key={picture.id} champion={picture} attempt={pictureAttempt(status, sync)} />}
       <div className="top">
-        <h1 ref={heading} tabIndex={-1}>{title}</h1>
+        <PageName {...{ page, inside, onBack, heading }} />
         {scope?.kind === 'numbers' && (
           <p className="hint">
             {t('stat.accounts', { count: scope.accounts })},{' '}

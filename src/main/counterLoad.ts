@@ -5,7 +5,7 @@ import { PUBLIC_SOURCES, type PublicSource } from '../core/types'
 import type { PublicLoad, Store } from '../data/store'
 import { SourceError } from '../sources/http'
 import type { Clock } from '../sources/limiter'
-import type { Lolalytics } from '../sources/lolalytics'
+import type { Impossible, Lolalytics } from '../sources/lolalytics'
 import { opggName, type LaneRecord, type Opgg } from '../sources/opgg'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -62,13 +62,21 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, chan
     return new Set(PUBLIC_SOURCES.filter((source) => refused.some((each) => each.source === source)))
   }
 
+  /** spec: A-107 — the page was read by a version of the app that knew the lane only. */
+  async function lacksRoles({ source, championId, role }: PublicLoad): Promise<boolean> {
+    if (source !== 'lolalytics') return false
+    const values = await store.matchupValues([championId])
+    return !values.some((value) => value.source === source && value.role === role && value.opponentRole !== role)
+  }
+
   /** spec: CNTR-002 */
-  function isDue(load: PublicLoad | undefined, patch: string | null): boolean {
+  async function isDue(load: PublicLoad | undefined, patch: string | null): Promise<boolean> {
     if (!load) return true
     const now = clock.now()
     // spec: A-67 — a champion that the source does not know
     if (now - load.askedAt < (load.missing ? OLD : DAY)) return false
-    return load.loadedAt === null || now - load.loadedAt >= OLD || (load.patch !== null && patch !== null && load.patch !== patch)
+    if (load.loadedAt === null || now - load.loadedAt >= OLD) return true
+    return (load.patch !== null && patch !== null && load.patch !== patch) || lacksRoles(load)
   }
 
   async function work(signal: AbortSignal): Promise<void> {
@@ -82,7 +90,7 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, chan
       const before = (await store.publicLoads()).find(
         (load) => load.source === source && load.championId === what.championId && load.role === what.role,
       )
-      if (resting.has(source) || !isDue(before, version ? patchName(version) : null)) return
+      if (resting.has(source) || !(await isDue(before, version ? patchName(version) : null))) return
       const pause = lastSentAt + PAUSE - clock.now()
       if (pause > 0) await clock.wait(Math.min(pause, PAUSE), signal)
       lastSentAt = clock.now()
@@ -147,16 +155,19 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, chan
       for (const { championId, role } of await wanted(strength)) {
         const champion = listed.get(championId)
         if (!champion || !role) continue
-        type Records = { opponentId: number; games: number; edge: number }[]
-        const answerOf = async (source: PublicSource, patch: string, records: Records, impossible: number[]) => {
+        type Records = { opponentId: number; opponentRole: Role; games: number; edge: number }[]
+        const answerOf = async (source: PublicSource, patch: string, records: Records, impossible: Impossible[]) => {
           // spec: CNTR-012.S4 — in place of an impossible value, the stored one stays.
-          const stored = impossible.length > 0 ? await store.publicValues([championId]) : []
-          const kept = stored.filter((each) => each.source === source && each.role === role && impossible.includes(each.opponentId))
+          const stored = impossible.length > 0 ? await store.matchupValues([championId]) : []
+          const same = (a: Impossible, b: Impossible) => a.opponentId === b.opponentId && a.opponentRole === b.opponentRole
+          const kept = stored.filter((each) => each.source === source && each.role === role && impossible.some((wrong) => same(each, wrong)))
           const values = [...records, ...kept]
             .filter(({ opponentId }) => listed.has(opponentId))
-            .map(({ opponentId, games, edge }) => ({ source, championId, role, opponentId, games, edge }))
-          if (values.length === 0) throw new SourceError('unexpected')
-          return { patch, games: values.reduce((sum, { games }) => sum + games, 0), values }
+            .map(({ opponentId, opponentRole, games, edge }) => ({ source, championId, role, opponentId, opponentRole, games, edge }))
+          // Only the lane counts for how much is known, as before the other roles were stored (CNTR-002.S2).
+          const inLane = values.filter(({ opponentRole }) => opponentRole === role)
+          if (inLane.length === 0) throw new SourceError('unexpected')
+          return { patch, games: inLane.reduce((sum, { games }) => sum + games, 0), values }
         }
         const other = strength.common(role).find((id) => id !== championId && listed.has(id))
         // Without the general strength, OP.GG's numbers say nothing about the matchup.
@@ -166,11 +177,12 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, chan
             const all = records.reduce((sum, { games, wins }) => ({ games: sum.games + games, wins: sum.wins + wins }), { games: 0, wins: 0 })
             // spec: A-69 — a champion that is rare in this role is missing in the list; its opponents together tell the same.
             const own = strength.of(championId, role) ?? edgeOf(all.games, all.wins, 0, 0)
+            // OP.GG knows the lane only.
             const known = records.flatMap(({ opponentId, games, wins }) => {
               const opponent = strength.of(opponentId, role)
-              return opponent === null ? [] : [{ opponentId, games, edge: edgeOf(games, wins, own, opponent) }]
+              return opponent === null ? [] : [{ opponentId, opponentRole: role, games, edge: edgeOf(games, wins, own, opponent) }]
             })
-            return answerOf('opgg', patch, known, impossible)
+            return answerOf('opgg', patch, known, impossible.map((opponentId) => ({ opponentId, opponentRole: role })))
           })
         }
         await refresh({ source: 'lolalytics', championId, role }, async () => {

@@ -1,7 +1,8 @@
 // The only types the screens and the app core share.
 import type { QueueName, Role } from './match'
 import type { RegionId } from './regions'
-import type { Comparison, Facts, SaveTeamResult, TeamInput, TeamsPage } from './team'
+import type { DraftPage, FixtureGame, FixtureInput, FixturesPage, SaveFixtureResult } from './fixture'
+import type { Facts, SaveTeamResult, TeamInput, TeamsPage } from './team'
 
 export const SOURCES = ['riot', 'dataDragon', 'opgg', 'lolalytics'] as const
 /** Where the numbers over everybody come from (ADR-0003). */
@@ -442,24 +443,6 @@ export interface CounterPick {
   public: PublicState
 }
 
-export interface MatchupPage {
-  kind: 'matchups'
-  /** Whether the own results count, or only the public numbers (CNTR-013). */
-  ownResults: boolean
-  /** Null when the pool is empty. */
-  champion: Champion | null
-  role: Role | null
-  /** Win rate to expect against an average opponent. Null when only the public numbers count and there is none. */
-  estimate: number | null
-  /** What can be chosen, the most played first. */
-  pool: { champion: Champion; role: Role; games: number }[]
-  /** The hardest first. */
-  rows: MatchupRow[]
-  public: PublicState
-}
-
-/** spec: CNTR-007.S1 — from here on an opponent is hard or easy. */
-export const CLEAR = 0.7
 /** spec: CNTR-005.S2 — closer together is a tie. */
 export const TIE = 2
 export const MATCHUP_NOTE_LENGTH = 500
@@ -487,8 +470,6 @@ export interface Api {
   savePlan(championId: number, goal: number, note: string): Promise<void>
   /** Null: the role played most, and the opponent met most in it. */
   getCounterPick(role: Role | null, enemyId: number | null, ownResults: boolean): Promise<Empty | CounterPick>
-  /** Null: the most played champion of the pool. */
-  getMatchups(championId: number | null, ownResults: boolean): Promise<Empty | MatchupPage>
   setMark(championId: number, opponentId: number, mark: Mark | null): Promise<void>
   /** An empty text takes the note away. */
   saveMatchupNote(championId: number, opponentId: number, note: string): Promise<void>
@@ -505,13 +486,21 @@ export interface Api {
   setPlayerRole(playerId: string, role: Role | null): Promise<void>
   /** Gives an account of a team that Riot does not find its correct Riot ID. `existed`: refused, because it is in this team already (SCOUT-005.S3). */
   correctRiotId(accountId: string, riotId: string): Promise<AddResult>
-  /**
-   * Null: the enemy team with the next match day. `lineup`: players who take the place of the one in the first line-up.
-   * `gone`: champions nobody can play any more.
-   */
-  getComparison(teamId: string | null, lineup: string[], gone: number[]): Promise<Comparison>
-  /** The same teams and players as `getComparison`, but no champion is gone. */
+  /** Null: the enemy team with the next match. `lineup`: players who take the place of the one in the first line-up. */
   getFacts(teamId: string | null, lineup: string[]): Promise<Facts>
+  /** All matches of the team in its leagues. spec: MATCH */
+  getFixtures(): Promise<FixturesPage>
+  /** A new one gets its first game. */
+  saveFixture(input: FixtureInput): Promise<SaveFixtureResult>
+  removeFixture(id: string): Promise<void>
+  setFixtureLineup(id: string, playerIds: string[]): Promise<void>
+  /** At the end. The other side than in the game before picks first (MATCH-002.S1). */
+  addGame(fixtureId: string): Promise<void>
+  /** The later ones move up. The only one cannot be removed. */
+  removeGame(fixtureId: string, number: number): Promise<void>
+  saveGame(fixtureId: string, game: FixtureGame): Promise<void>
+  /** Null: this match or game does not exist any more. */
+  getDraft(fixtureId: string, number: number): Promise<DraftPage | null>
   /** Opens the website of a source in the browser. */
   openSource(source: PublicSource): Promise<void>
   addAccount(riotId: string, region: RegionId): Promise<AddResult>

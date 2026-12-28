@@ -1,5 +1,6 @@
 // The questions of a draft, answered from both teams side by side. spec: DRAFT, ADR-0007
-import { GOOD_ANSWER, mean, NEW_CHAMPION, round, type ComparePlayer } from './compare'
+import type { DraftAdvice } from './advice'
+import { GOOD_ANSWER, round, type ComparePlayer } from './compare'
 import type { Role } from './match'
 import { FEW, type Game } from './stats'
 import type { Answer, ComparisonPage, Lane, OurChampion, TheirChampion } from './team'
@@ -43,8 +44,8 @@ export interface Fact {
   about: 'them' | 'us' | 'both'
   /** The picture. Null when no champion of the player is known. */
   face: Champion | null
-  /** All in the order in which the sentences name them. */
-  players: string[]
+  /** All in the order in which the sentences name them. Written as "Name (Role)" (DRAFT-008). */
+  players: { name: string; role: Role | null }[]
   champions: Champion[]
   roles: Role[]
   /** From 0 to 1. */
@@ -53,8 +54,8 @@ export interface Fact {
   /** Which second sentence, for those that have several. `answer` and `planB` name `ours`. */
   means: 'ban' | 'maybeBan' | 'answer' | 'planB' | 'none' | null
   ours: Champion[]
-  /** Where it goes on. A pair stands against `foes`, which leave it free. */
-  to: { ask: Question; foe?: { role: Role; champion: number }; pair?: PairId; foes?: Partial<Record<Role, number>> }
+  /** Whose details open with a click, and with which champion (DRAFT-008.S3). Null: it is about nobody alone, or about somebody without a role. */
+  who: { side: 'them' | 'us'; role: Role; player: string; champion: number | null } | null
 }
 
 type Lanes = Pick<ComparisonPage, 'lanes'>
@@ -78,16 +79,6 @@ export function isHopeless(use: TheirChampion): boolean {
 /** A matchup that nobody knows counts as 0, as in the total. */
 const points = ({ matchup }: { matchup: number | null }) => matchup ?? 0
 const byName = (a: Champion, b: Champion) => a.name.localeCompare(b.name)
-
-/** One of our champions against everything the opponent has left, weighted by how often they play it. */
-function againstAll({ against }: OurChampion, lane: Lane) {
-  const games = new Map(leftOfThem(lane).map(({ champion, games }) => [champion.id, games]))
-  return against.flatMap((pair) => (games.has(pair.champion.id) ? [{ ...pair, games: games.get(pair.champion.id)! }] : []))
-}
-const meanAgainst = (use: OurChampion, lane: Lane) => {
-  const rows = againstAll(use, lane)
-  return rows.length > 0 ? mean(rows, points) : 0
-}
 
 export interface PairRow {
   champions: [Champion, Champion]
@@ -225,53 +216,55 @@ export function helpAgainst({ lanes, met }: Pick<ComparisonPage, 'lanes' | 'met'
     .sort((a, b) => value(b) - value(a) || b.games - a.games || byName(a.champion, b.champion))
 }
 
-/** One of our champions with the player and the role it belongs to. */
-interface OfOurs {
+/** One of our champions before its opponent has picked. All values are those of the advice (ADR-0009). */
+export interface FirstPick {
   role: Role
   player: string
   champion: Champion
   games: number
-}
-
-export interface FirstPick extends OfOurs {
-  /** Points above the average of this player. */
+  /** The part of the player: how well it is played, and how strong it is in general. */
   own: number
-  /** Against everything the opponent has left. */
-  against: number
-  /** Something is known about at least half of it. */
-  known: boolean
-  total: number
-  /** Null when no matchup is known. */
+  /** The part of the matchups, against all five. */
+  matchups: number
+  value: number
+  ahead: number
+  /** The worst known one of the lane. Null when no matchup is known. */
   worst: { champion: Champion; matchup: number } | null
   /** So many of their champions are hard for it, out of so many we know something about. */
   hard: number
   of: number
 }
 
-/** spec: DRAFT-004 — the safest first. */
-export function firstPicks({ lanes }: Lanes): FirstPick[] {
-  return lanes
-    .flatMap((lane) =>
-      knownOurs(lane).flatMap((use): FirstPick[] => {
-        const rows = againstAll(use, lane)
-        if (rows.length === 0) return []
-        const known = rows.filter((row) => row.known).toSorted((a, b) => points(a) - points(b) || byName(a.champion, b.champion))
-        const own = round(use.estimate - lane.us!.average)
-        const against = round(mean(rows, points))
-        const [worst] = known
-        return [
-          {
-            ...{ role: lane.role, player: lane.us!.name, champion: use.champion, games: use.games },
-            ...{ own, against, total: round(own + against) },
-            known: 2 * known.reduce((sum, { games }) => sum + games, 0) >= rows.reduce((sum, { games }) => sum + games, 0),
+/**
+ * spec: DRAFT-004 — the known champions, the furthest ahead first. A role is left out when its opponent has picked,
+ * or has no games yet. The worst case comes from the lane, which has what the opponent has left.
+ */
+export function firstPicks({ picks, places }: Pick<DraftAdvice, 'picks' | 'places'>, { lanes }: Lanes): FirstPick[] {
+  return picks
+    .flatMap(({ role, options }) => {
+      const lane = lanes.find((each) => each.role === role)
+      const player = places.us.find((place) => place.role === role)?.player
+      const theirs = new Set(lane ? leftOfThem(lane).map(({ champion }) => champion.id) : [])
+      if (!lane || !player || theirs.size === 0 || places.them.some((place) => place.role === role && place.champion)) return []
+      return options
+        .filter(({ known }) => known)
+        .map(({ champion, games, plays, strong, against, value, ahead }): FirstPick => {
+          const rows = lane.ours.find((use) => use.champion.id === champion.id)?.against ?? []
+          const known = rows
+            .filter((pair) => pair.known && theirs.has(pair.champion.id))
+            .toSorted((a, b) => points(a) - points(b) || byName(a.champion, b.champion))
+          const [worst] = known
+          return {
+            ...{ role, player: player.name, champion, games, value: round(value), ahead: round(ahead) },
+            own: round(plays + strong),
+            matchups: round(against.reduce((sum, enemy) => sum + (enemy.value ?? 0), 0)),
             worst: worst ? { champion: worst.champion, matchup: points(worst) } : null,
-            hard: known.filter((row) => points(row) <= -CLEAR_LANE).length,
+            hard: known.filter((pair) => points(pair) <= -CLEAR_LANE).length,
             of: known.length,
-          },
-        ]
-      }),
-    )
-    .sort((a, b) => b.total - a.total || b.games - a.games || byName(a.champion, b.champion))
+          }
+        })
+    })
+    .sort((a, b) => b.ahead - a.ahead || b.value - a.value || byName(a.champion, b.champion))
 }
 
 export interface Thin {
@@ -305,40 +298,6 @@ export function thinOf({ lanes }: Lanes): Thin[] {
       ]
     })
     .sort((a, b) => Number(a.few) - Number(b.few) || a.known - b.known || (b.top?.share ?? 1) - (a.top?.share ?? 1))
-}
-
-export interface Loss extends OfOurs {
-  share: number
-  /** What a ban takes from us, like the value of our bans (ADR-0007). */
-  value: number
-  /** The next best of the same player. */
-  planB: Champion | null
-}
-
-/** spec: DRAFT-006 — what hurts most first. */
-export function lossesOf({ lanes }: Lanes): Loss[] {
-  return lanes
-    .flatMap((lane) => {
-      if (lane.us?.stage !== 'games') return []
-      const rows = lane.ours
-        .filter(({ gone, estimate }) => !gone && estimate !== null)
-        .map((use) => ({ ...use, strength: use.estimate! + meanAgainst(use, lane) }))
-      return rows
-        .filter(({ few }) => !few)
-        .map((row): Loss => {
-          const others: { games: number; strength: number }[] = rows.filter((other) => other !== row)
-          const played = others.reduce((sum, { games }) => sum + games, 0)
-          // spec: SCOUT-014.S2 — hardly another champion: they would have to play something new.
-          if (played < FEW) others.push({ games: FEW - played, strength: lane.us!.average - NEW_CHAMPION })
-          const known = rows.filter((other) => other !== row && !other.few).toSorted((a, b) => b.strength - a.strength || b.games - a.games)
-          return {
-            ...{ role: lane.role, player: lane.us!.name, champion: row.champion, games: row.games, share: row.share },
-            value: round(row.share * (row.strength - mean(others, ({ strength }) => strength))),
-            planB: known[0]?.champion ?? null,
-          }
-        })
-    })
-    .sort((a, b) => b.value - a.value || b.share - a.share || byName(a.champion, b.champion))
 }
 
 export interface Left {

@@ -6,6 +6,7 @@ import { findPlayer, QUEUES, ROLES } from '../../src/core/match'
 import type { PlayerInput, TeamInput } from '../../src/core/team'
 import type { Filters, Grouping } from '../../src/core/types'
 import { createComparison } from '../../src/main/comparison'
+import { createFixtures } from '../../src/main/fixtures'
 import type { Service } from '../../src/main/service'
 import { createTeamService } from '../../src/main/teamService'
 import { readMatch } from '../../src/sources/riot'
@@ -58,7 +59,6 @@ async function pages(): Promise<unknown> {
     getChampions: () => service.getChampions(),
     getPlayedIn: () => service.getPlayedIn(),
     getCounterPick: () => each(ROLES, (role) => service.getCounterPick(role, null, true)),
-    getMatchups: () => each([null, ...champions.map(({ id }) => id)], (id) => service.getMatchups(id, true)),
   }
   // A new call of the service belongs into one of the two lists.
   expect(Object.keys(service).sort()).toEqual([...Object.keys(reads), ...Object.keys(writes)].sort())
@@ -93,7 +93,7 @@ function play(players: FakePlayer[], options: GameOptions = {}): string {
 
 const person = (name: string, riotIds: string[], me = false): PlayerInput => ({ id: null, name, me, role: null, substitute: false, riotIds })
 const enemyTeam = (players: PlayerInput[]): TeamInput => ({
-  ...{ id: null, kind: 'enemy', name: 'Owls', league: 'alpine', matchDay: '2027-01-16', region: 'euw1', players },
+  ...{ id: null, kind: 'enemy', name: 'Owls', region: 'euw1', players },
 })
 
 /** What a load of the teams writes, the newest `newest` matches of everybody that only a team follows. */
@@ -159,7 +159,7 @@ async function arrange() {
     const ids = [
       await world.store.teams.save(enemyTeam([person('F', ['Foe#EUW']), person('O', ['Old#EUW']), person('R', ['Rowan#EUW'])]), at),
       await world.store.teams.save(
-        { ...enemyTeam([person('Me', [], true), person('S', ['Second#EUW']), person('M', ['Mate#EUW'])]), kind: 'own', name: '', league: null, matchDay: null },
+        { ...enemyTeam([person('Me', [], true), person('S', ['Second#EUW']), person('M', ['Mate#EUW'])]), kind: 'own', name: '' },
         at,
       ),
     ]
@@ -180,8 +180,9 @@ it('@spec SCOUT-009.S3 adding, loading and deleting teams leaves every other row
   expect(tables().match!.length).toBe(before.match!.length + 3)
   expect(tables().account!.length).toBe(before.account!.length + 2)
   await removeTeams(ids)
-  // The removed own account was looked at for its team. Nothing else is different.
-  const looked = (all: Record<string, unknown[]>) => ({
+  // The removed own account was looked at for its team. Nothing else is different, but for the damage that was added up
+  // per champion, which says nothing about anybody (DRAFT-016).
+  const looked = ({ damage_stat: _, ...all }: Record<string, unknown[]>) => ({
     ...all,
     account: (all.account as { name: string }[]).map((row) => (row.name === 'Old' ? { ...row, checked_at: 0, updated_at: 0 } : row)),
   })
@@ -298,7 +299,21 @@ it('@spec SCOUT-010.S1 no own page changes with any call of the area "Team"', as
   await loaded()
   await teams.setPlayerRole(wrong!.id, 'TOP')
   await teams.renewTeam(saved.id)
-  await comparison.getComparison(saved.id, [], [266])
+  await comparison.getFacts(saved.id, [])
+  await loaded()
+  // spec: SCOUT-010 — matches, drafts and results, also with champions that the own account played.
+  const matches = createFixtures({ store, teamLoad, clock, changed: world.changed })
+  const match = await matches.saveFixture({ id: null, teamId: saved.id, date: '2027-01-16', league: 'alpine', withDraft: true, fearless: true })
+  if (!match.ok) throw new Error(match.reason)
+  await loaded()
+  await matches.saveGame(match.id, { number: 1, first: 'us', result: 'won', log: [{ kind: 'pick', side: 'us', champion: 266 }], roles: { 266: 'TOP' }, notes: { ban: 'Darius' } })
+  await matches.addGame(match.id)
+  await matches.setFixtureLineup(match.id, [wrong!.id])
+  await matches.getFixtures()
+  await comparison.getDraft(match.id, 1)
+  await matches.removeGame(match.id, 2)
+  await loaded()
+  await matches.removeFixture(match.id)
   await loaded()
   await teams.removeTeam(saved.id)
   await loaded()

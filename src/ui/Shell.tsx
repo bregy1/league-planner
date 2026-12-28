@@ -1,27 +1,38 @@
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode, type Ref } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Account, Champion, SourceStatus, Status, SyncState } from '../core/types'
+import type { Account, SourceStatus, Status, SyncState } from '../core/types'
 import { Accounts } from './Accounts'
 import { KeyForm } from './KeyForm'
+import { PageSymbol } from './PageSymbol'
 import { SyncStatus } from './SyncStatus'
 import { ago, wholeNumber } from './time'
 import { useNow } from './useNow'
 
 /** spec: SCOUT-021 */
-export const TEAM_PAGES = ['teams', 'facts', 'comparison'] as const
+export const TEAM_PAGES = ['teams', 'facts', 'matches'] as const
 export type TeamPage = (typeof TEAM_PAGES)[number]
-export type SoloPage = 'overview' | 'statistics' | 'champion' | 'pool' | 'matchups' | 'counter'
+export type SoloPage = 'overview' | 'statistics' | 'pool' | 'counter'
 export type Page = SoloPage | TeamPage | 'settings'
 export type Area = 'solo' | 'team'
 
+/** The sidebar: the pages of each area, by group. */
+const GROUPS: Record<Area, { name: string; pages: readonly Page[] }[]> = {
+  solo: [
+    { name: 'analyse', pages: ['overview', 'statistics'] },
+    { name: 'champions', pages: ['pool', 'counter'] },
+  ],
+  team: [{ name: 'prepare', pages: TEAM_PAGES }],
+}
+
 interface Props {
   page: Page
+  /** A player in a tab has taken its place, so no page is the open one. */
+  inTab: boolean
+  /** A page was chosen here, and not by a button inside a page. */
   onPage(page: Page): void
   area: Area
   /** Opens the page shown there last. */
   onArea(area: Area): void
-  /** The champion opened last (STAT-015.S3). */
-  champion: Champion | null
   status: Status
   sync: SyncState
   locale: string
@@ -32,18 +43,28 @@ interface Props {
   onAdd(): void
   /** Lies over the bottom of any page. */
   notice: ReactNode
+  /** The part that scrolls. */
+  main: Ref<HTMLElement>
   children: ReactNode
 }
 
-/** SCR-shell. spec: SET-003, SET-005, SCOUT-021 */
+/** SCR-shell. spec: SET-003, SET-005, SET-012, SCOUT-021 */
 export function Shell(props: Props) {
-  const { page, onPage, area, onArea, champion, status, sync, locale, accounts, highlighted, keyRejected, onSelect, onAdd, notice, children } = props
+  const { page, inTab, onPage, area, onArea, status, sync, locale, accounts, highlighted, keyRejected, onSelect, onAdd, notice, main, children } = props
   const { t } = useTranslation()
-  const link = (target: Page) => ({
-    type: 'button' as const,
-    'aria-current': page === target ? ('page' as const) : undefined,
-    onClick: () => onPage(target),
-  })
+  const entry = (target: Page, className?: string) => (
+    <button
+      key={target}
+      className={className}
+      type="button"
+      data-page={target}
+      aria-current={page === target && !inTab ? 'page' : undefined}
+      onClick={() => onPage(target)}
+    >
+      <PageSymbol page={target} />
+      <span>{t(`nav.${target}`)}</span>
+    </button>
+  )
   return (
     <div className="shell" data-area={area}>
       <nav className="side" aria-label={t('nav.label')}>
@@ -54,45 +75,15 @@ export function Shell(props: Props) {
             </button>
           ))}
         </div>
-        {area === 'team' ? (
-          <>
-            <h2>{t('nav.prepare')}</h2>
-            {TEAM_PAGES.map((each) => (
-              <button key={each} className="nav" {...link(each)}>
-                {t(`nav.${each}`)}
-              </button>
-            ))}
-          </>
-        ) : (
-          <>
-            <h2>{t('nav.analyse')}</h2>
-            <button className="nav" {...link('overview')}>
-              {t('nav.overview')}
-            </button>
-            <button className="nav" {...link('statistics')}>
-              {t('nav.statistics')}
-            </button>
-            <h2>{t('nav.champions')}</h2>
-            <button className="nav" {...link('pool')}>
-              {t('nav.pool')}
-            </button>
-            {champion && (
-              <button className="nav sub" {...link('champion')}>
-                {champion.name}
-              </button>
-            )}
-            <button className="nav" {...link('matchups')}>
-              {t('nav.matchups')}
-            </button>
-            <h2>{t('nav.inGame')}</h2>
-            <button className="nav" {...link('counter')}>
-              {t('nav.counter')}
-            </button>
-            <Accounts accounts={accounts} highlighted={highlighted} onSelect={onSelect} onAdd={onAdd} />
-          </>
-        )}
+        {GROUPS[area].map(({ name, pages }) => (
+          <Fragment key={name}>
+            <h2>{t(`nav.${name}`)}</h2>
+            {pages.map((each) => entry(each, 'nav'))}
+          </Fragment>
+        ))}
+        {area === 'solo' && <Accounts accounts={accounts} highlighted={highlighted} onSelect={onSelect} onAdd={onAdd} />}
       </nav>
-      <main className="page">
+      <main ref={main} className="page" data-page={page}>
         {keyRejected && (
           <section className="panel ended">
             <h2 role="alert">{t('key.expired')}</h2>
@@ -113,7 +104,7 @@ export function Shell(props: Props) {
           <button type="button" disabled={sync.running} onClick={() => void window.api.update()}>
             {t('sync.start')}
           </button>
-          <button {...link('settings')}>{t('nav.settings')}</button>
+          {entry('settings')}
         </span>
       </footer>
     </div>

@@ -1,7 +1,7 @@
 // A team while it is being entered. spec: SCOUT-001 to SCOUT-004
 import { useState } from 'react'
 import { readRiotIds } from '../../core/riotIds'
-import { isDay, TEAM_LIMITS, teamProblem, type PlayerInput, type Team, type TeamInput, type TeamKind, type TeamProblem } from '../../core/team'
+import { TEAM_LIMITS, teamProblem, type PlayerInput, type Team, type TeamInput, type TeamKind, type TeamProblem } from '../../core/team'
 
 export interface PlayerDraft extends PlayerInput {
   /** Stays the same while other players come and go. */
@@ -23,8 +23,8 @@ export interface Editing {
   now: Draft
 }
 
-/** `accounts`: more accounts than a player can have. `past`: so long ago that the team would go to the archive at once. */
-export type DraftProblem = TeamProblem | 'accounts' | 'past' | 'format' | 'existed'
+/** `accounts`: more accounts than a player can have. */
+export type DraftProblem = TeamProblem | 'accounts' | 'format' | 'existed'
 
 let last = 0
 const newKey = () => ++last
@@ -44,12 +44,10 @@ export const isChanged = ({ first, now }: Editing) => JSON.stringify(first) !== 
 
 /** spec: SCOUT-003 — in the own team the person using the app is there from the start. */
 export function newDraft(kind: TeamKind, me: string): Draft {
-  const enemy = kind === 'enemy'
   return {
-    ...{ id: null, kind, name: '', matchDay: null, typed: '' },
-    league: enemy ? 'alpine' : null,
+    ...{ id: null, kind, name: '', typed: '' },
     region: 'euw1',
-    players: enemy ? [] : [mePlayer(me)],
+    players: kind === 'enemy' ? [] : [mePlayer(me)],
   }
 }
 
@@ -62,9 +60,9 @@ const newPlayer = (name: string, riotIds: string[]): PlayerDraft => ({
 })
 
 /** spec: SCOUT-004 — a change starts with what is stored. */
-export function draftOf({ id, kind, name, league, matchDay, players }: Team): Draft {
+export function draftOf({ id, kind, name, players }: Team): Draft {
   return {
-    ...{ id, kind, name, league, matchDay, typed: '' },
+    ...{ id, kind, name, typed: '' },
     region: players.find(({ me }) => !me)?.accounts[0]?.region ?? 'euw1',
     players: players.map(({ id, name, me, chosen, accounts }) => ({
       ...{ key: newKey(), id, name, me, ...chosen, typed: '' },
@@ -79,12 +77,11 @@ export const inputOf = ({ typed: _, players, name, ...team }: Draft): TeamInput 
   players: players.map(({ key: _, typed: __, name, ...player }) => ({ ...player, name: name.trim() })),
 })
 
-/** spec: SCOUT-001.S2, SCOUT-004.S4 — `key`: the player it is about. `storedDay`: the match day the team has already. */
-export function problemOf(draft: Draft, today: string, storedDay: string | null): { reason: DraftProblem; key?: number } | null {
-  const found = teamProblem(inputOf(draft), today, storedDay)
+/** spec: SCOUT-001.S2 — `key`: the player it is about. */
+export function problemOf(draft: Draft): { reason: DraftProblem; key?: number } | null {
+  const found = teamProblem(inputOf(draft))
   if (!found) return null
   const { reason, player } = found
-  if (reason === 'matchDay' && isDay(draft.matchDay)) return { reason: 'past' }
   if (player === undefined) return { reason }
   return { reason: reason === 'tooMany' ? 'accounts' : reason, key: draft.players[player]?.key }
 }

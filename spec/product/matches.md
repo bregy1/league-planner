@@ -46,8 +46,9 @@ The matches of the own team in the leagues: who, when, how it went, and the draf
 - **Rationale:** The boss: "A draft is persisted per default, but can be manually deleted".
 - **Scenarios:**
   - **S1** Given a draft with four picks, when the app is closed and started, then the draft is there with four picks.
-  - **S2** Given "Delete", in the list or in the match, then the row asks once, names the match and the number of its games, and deletes it with the second click.
+  - **S2** Given "Delete", in the list or in the match, then the row asks once, names the match with its date and the number of its games, and deletes it with the second click.
   - **S3** Given a deleted or archived enemy team, then its matches stay with its name, picks and results; without the team there is no advice.
+  - **S4** Given an entry that could not be stored, then it stays on the page, the page says so and offers to try again; everything else can still be entered and seen, and the advice says that it does not know this entry.
 
 ### MATCH-006 Match history
 - **Status:** approved · **Priority:** MVP · **Since:** —
@@ -67,6 +68,14 @@ The matches of the own team in the leagues: who, when, how it went, and the draf
 - **Scenarios:**
   - **S1** Given five games with a result, three of them won, then the page says "3 of 5".
   - **S2** Given a game without a result, then it does not count.
+
+### MATCH-008 Another date or league
+- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Requirement:** WHEN the player changes the date or the league of a match, THE SYSTEM SHALL store it and keep the games of the match as they are.
+- **Rationale:** Match days are postponed, and dates are mistyped. Without this the match would have to be deleted with its drafts (A-111).
+- **Scenarios:**
+  - **S1** Given a match with a draft, when its date is changed, then the list shows the new date, and the draft is as it was.
+  - **S2** Given a match whose enemy team is deleted, then its date and league can only be read (A-108).
 
 ## Out of scope
 

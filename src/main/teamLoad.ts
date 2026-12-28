@@ -1,12 +1,13 @@
 import { findPlayer, regionOfMatch, sameRiotId, seasonAt, seasonOf, seasonStart } from '../core/match'
 import { regionOf, type Cluster } from '../core/regions'
-import { dayOf, TEAM_GAMES, type TeamWait } from '../core/team'
+import { dayOf, matchOf, TEAM_GAMES, type TeamWait } from '../core/team'
 import type { Problem } from '../core/types'
 import type { AccountRow, Link, Store } from '../data/store'
 import type { StoredTeam } from '../data/teams'
 import { SourceError } from '../sources/http'
 import type { Clock, Priority } from '../sources/limiter'
 import { LIST_SIZE, readMatch, type Riot } from '../sources/riot'
+import { enemiesInOrder } from './roster'
 import type { Sync } from './sync'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -53,7 +54,7 @@ interface Player {
 
 /** When to look again. */
 interface Look {
-  /** Once a day, until the match day. */
+  /** Once a day, unless its last match has passed. */
   daily: boolean
   /** When a new look was asked for that has not been completed. Otherwise null. */
   renewedAt: number | null
@@ -133,11 +134,16 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
     const open = await store.openMatches(followed.map(({ id }) => id))
     const day = today()
 
-    const isPast = ({ matchDay }: StoredTeam) => matchDay !== null && matchDay < day
+    /** The day of its last match, when that has passed. Null with a match ahead or without any. spec: A-101 */
+    const passed = ({ matches }: StoredTeam) => {
+      const found = matchOf(matches, day)
+      return found && found.daysLeft < 0 ? found.date : null
+    }
+    const isPast = (team: StoredTeam) => passed(team) !== null
     const pending = ({ renewedAt, lookedAt }: StoredTeam) => renewedAt !== null && renewedAt > (lookedAt ?? 0)
-    /** A click from after the match day, or an earlier one for the whole season, which takes longer. spec: SCOUT-022.S5 */
-    const clickedSince = ({ renewedAt, matchDay, wholeSeason }: StoredTeam) =>
-      renewedAt !== null && (wholeSeason || dayOf(renewedAt) > matchDay!)
+    /** A click from after the last match, or an earlier one for the whole season, which takes longer. spec: SCOUT-022.S5 */
+    const clickedSince = (team: StoredTeam) =>
+      team.renewedAt !== null && (team.wholeSeason || dayOf(team.renewedAt) > passed(team)!)
     const planned = (team: StoredTeam): Planned => {
       const daily = !isPast(team)
       const renewedAt = pending(team) && (daily || clickedSince(team)) ? team.renewedAt : null
@@ -149,9 +155,9 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
       clickedSince(team) &&
       (pending(team) || team.players.some(({ accounts }) => accounts.some(({ id }) => open.some((job) => job.accountId === id))))
 
-    const enemies = teams.filter(({ kind }) => kind === 'enemy').sort((a, b) => a.matchDay!.localeCompare(b.matchDay!))
+    const enemies = enemiesInOrder(teams, day)
     const ahead = enemies.filter((team) => !isPast(team))
-    const past = enemies.filter((team) => isPast(team) && askedFor(team)).reverse()
+    const past = enemies.filter((team) => isPast(team) && askedFor(team))
     const own = teams.filter(({ kind }) => kind === 'own')
     return { teams: [...ahead.slice(0, 1), ...own, ...ahead.slice(1), ...past].map(planned), followed, open }
   }

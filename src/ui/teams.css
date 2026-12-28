@@ -139,16 +139,13 @@
   white-space: normal;
 }
 .teams-list tr > :nth-child(2) {
-  width: 13%;
+  width: 22%;
 }
 .teams-list tr > :nth-child(3) {
-  width: 18%;
+  width: 14%;
 }
 .teams-list tr > :nth-child(4) {
-  width: 10%;
-}
-.teams-list tr > :nth-child(5) {
-  width: 13%;
+  width: 16%;
 }
 .teams-list tr > :last-child {
   width: 112px;
@@ -375,18 +372,15 @@
     padding: 0 4px;
   }
   /* Two lines: the day above, and in how many days it is below. The numbers beside it use them too. */
-  .teams-list td:nth-child(n + 3):nth-child(-n + 5) {
+  .teams-list td:nth-child(n + 2):nth-child(-n + 4) {
     white-space: normal;
   }
   .teams-list tr > :nth-child(2) {
-    width: 92px;
+    width: 150px;
   }
-  .teams-list tr > :nth-child(3) {
-    width: 88px;
-  }
-  .teams-list tr > :nth-child(4),
-  .teams-list tr > :nth-child(5) {
-    width: 72px;
+  .teams-list tr > :nth-child(3),
+  .teams-list tr > :nth-child(4) {
+    width: 90px;
   }
   .teams-players tr > :first-child {
     width: 12%;

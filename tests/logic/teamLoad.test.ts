@@ -34,20 +34,25 @@ const member = (name: string, ...riotIds: string[]): PlayerInput => ({
   ...{ id: null, name, me: false, role: null, substitute: false },
   riotIds: riotIds.length > 0 ? riotIds : [`${name}#EUW`],
 })
-/** A team whose match day is so many days from today. */
-function enemy(players: (string | PlayerInput)[], days = 5, name = 'Owls'): Promise<string> {
-  return world.store.teams.save(
+/** A match against the team, so many days from today. */
+const matchIn = (teamId: string, days: number) =>
+  world.store.fixtures.add({ teamId, date: addDays(dayOf(world.now()), days), league: 'alpine', withDraft: true, fearless: true }, 'us', world.now())
+/** A team with a match so many days from today. */
+async function enemy(players: (string | PlayerInput)[], days = 5, name = 'Owls'): Promise<string> {
+  const id = await world.store.teams.save(
     {
-      ...{ id: null, kind: 'enemy', name, league: 'alpine', region: 'euw1', matchDay: addDays(dayOf(world.now()), days) },
+      ...{ id: null, kind: 'enemy', name, region: 'euw1' },
       players: players.map((each) => (typeof each === 'string' ? member(each) : each)),
     },
     world.now(),
   )
+  await matchIn(id, days)
+  return id
 }
 const ownTeam = (players: (string | PlayerInput)[]) =>
   world.store.teams.save(
     {
-      ...{ id: null, kind: 'own', name: '', league: null, matchDay: null, region: 'euw1' },
+      ...{ id: null, kind: 'own', name: '', region: 'euw1' },
       players: players.map((each) => (typeof each === 'string' ? member(each) : each)),
     },
     world.now(),
@@ -144,7 +149,7 @@ it('@spec SCOUT-006.S3 lets a player catch up who has fewer games, before anybod
   const [team] = await world.store.teams.list()
   await world.store.teams.save(
     {
-      ...{ id: team!.id, kind: 'enemy', name: 'Owls', league: 'alpine', region: 'euw1', matchDay: team!.matchDay },
+      ...{ id: team!.id, kind: 'enemy', name: 'Owls', region: 'euw1' },
       players: [{ ...member('Ash'), id: team!.players[0]!.id }, member('Birch')],
     },
     world.now(),
@@ -468,22 +473,14 @@ it('@spec SCOUT-009.S1 keeps a team of long ago with everything loaded for it, a
   expect(world.riot.requests).toEqual([])
 })
 
-it('@spec SCOUT-009.S8 loads only the new games of an archived team that gets a new match day', async () => {
+it('@spec SCOUT-009.S8 loads only the new games of an archived team that gets a new match', async () => {
   const ash = person('Ash', 2)
   const id = await enemy(['Ash'], 0, 'Again')
   await load()
   world.pass(100 * DAY)
   play([ash], 1)
   world.riot.requests.length = 0
-  const [stored] = await world.store.teams.list()
-  await world.store.teams.save(
-    {
-      ...{ id, kind: 'enemy', name: 'Again', league: 'alpine', region: 'euw1' },
-      matchDay: addDays(dayOf(world.now()), 2),
-      players: stored!.players.map(({ id, name, me, role, substitute, accounts }) => ({ id, name, me, role, substitute, riotIds: accounts.map(({ name, tag }) => `${name}#${tag}`) })),
-    },
-    world.now(),
-  )
+  await matchIn(id, 2)
   await load()
   expect(matchRequests()).toHaveLength(1)
   expect(await world.store.games((await world.store.allAccounts()).map(({ id }) => id))).toHaveLength(3)
@@ -553,7 +550,6 @@ async function ownPages(): Promise<unknown> {
     champions,
     await service.getPlayedIn(),
     await Promise.all(ROLES.map((role) => service.getCounterPick(role, null, true))),
-    await Promise.all([null, ...champions].map((id) => service.getMatchups(id, true))),
   ]
   // The clock of the test goes on: times of the last answer move, and older games weigh less in the last digits.
   return JSON.parse(
@@ -844,7 +840,7 @@ it('@spec SCOUT-022.S4 stays complete with more than 100 new games, and a new pl
   const [stored] = await world.store.teams.list()
   const kept = { ...member('Ash'), id: stored!.players[0]!.id }
   await world.store.teams.save(
-    { id, kind: 'enemy', name: 'Owls', league: 'alpine', region: 'euw1', matchDay: stored!.matchDay, players: [kept, member('Birch')] },
+    { id, kind: 'enemy', name: 'Owls', region: 'euw1', players: [kept, member('Birch')] },
     world.now(),
   )
   await load()

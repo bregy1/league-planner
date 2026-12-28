@@ -4,7 +4,7 @@ import { Breakdown } from '../Breakdown'
 import { Choice } from '../Choice'
 import { Matchups } from '../Matchups'
 import { NoNumbers } from '../NoNumbers'
-import { ALL_FILTERS, PageBar, pictureAttempt, type PageProps } from '../PageBar'
+import { ALL_FILTERS, PageBar, pictureAttempt, type OpensChampions, type PageProps } from '../PageBar'
 import type { Sorting } from '../SortHeading'
 import { wholeNumber } from '../time'
 import { useAnswer } from '../useAnswer'
@@ -27,7 +27,7 @@ export const FIRST_VIEW: View = {
 /** The colour of a box says what its rows are. */
 const COLOUR: Record<Grouping, string> = { champion: 'champs', opponent: 'foes', role: 'splits', queue: 'splits', account: '' }
 
-interface Props extends PageProps {
+interface Props extends PageProps, OpensChampions {
   view: View
   onView(view: View): void
 }
@@ -66,7 +66,7 @@ export function Statistics({ view, onView, ...page }: Props) {
   }
   return (
     <>
-      <PageBar {...page} title={t('statistics.title')} scope={data} filterBy={ALL_FILTERS} ownFilter={ownFilter} />
+      <PageBar {...page} page="statistics" scope={data} filterBy={ALL_FILTERS} ownFilter={ownFilter} />
       {data.kind === 'empty' ? (
         <NoNumbers {...page} reason={data.reason} onFilters={showAll} />
       ) : (

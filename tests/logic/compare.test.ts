@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
-import { compareTeams, type CompareInput, type ComparePlayer } from '../../src/core/compare'
+import { compareTeams, round, type CompareInput, type ComparePlayer } from '../../src/core/compare'
 import { ROLES, type Role } from '../../src/core/match'
 import type { Game } from '../../src/core/stats'
 import { champions, DAY, named, NOW, person, record, strengthOf, value } from './sides'
@@ -561,3 +561,39 @@ it('@spec SCOUT-015.S5 gives the sum to the details also when it is under 2 and 
   expect(shared).toEqual({ value: 2 * value, verdict: 'little', roles: ['MIDDLE'] })
   expect(bans).toEqual([])
 })
+
+it('@spec SCOUT-012.S9 half of the games and 20 of them, or 200,000 points, make a one-trick, on both sides', () => {
+  const marked = (games: number, others: number, mastery = 0) => {
+    const player = person('p', [...record('Fiora', games, 0), ...record('Jax', others, 0)], { mastery: new Map([[named('Fiora').id, mastery]]) })
+    const found = inTop({ them: player, us: player })
+    expect(found.ours('Fiora').oneTrick).toBe(found.theirs('Fiora').oneTrick)
+    return found.theirs('Fiora').oneTrick
+  }
+  expect([marked(20, 20), marked(20, 21), marked(19, 10)]).toEqual([true, false, false])
+  expect([marked(5, 5, 200_000), marked(5, 5, 199_999), marked(5, 6, 900_000)]).toEqual([true, false, false])
+  const loading = person('l', record('Fiora', 3, 2), { loading: true, mastery: new Map([[named('Fiora').id, 700_000]]) })
+  expect(inTop({ them: loading }).theirs('Fiora')).toMatchObject({ mastery: 700_000, oneTrick: false })
+})
+
+it('@spec SCOUT-023.S4 says how well a champion is played, around the average of the player', () => {
+  const player = person('p', [...record('Fiora', 40, 30), ...record('Jax', 40, 10)], { mastery: known('Fiora', 'Jax') })
+  const { ours, theirs, lane } = inTop({ us: player, them: player, general: { Fiora: 1.5 } })
+  // Half of all games are won. (30 + 51.5) / 140 = 58.2, without the average and the strength of Fiora 6.7.
+  expect(ours('Fiora').plays).toBe(6.7)
+  expect(ours('Jax').plays).toBe(round((100 * (10 + 50)) / 140 - 50))
+  // The enemy is a one-trick from half of the games on; at exactly half nothing is taken.
+  expect(theirs('Fiora').plays).toBe(6.7)
+  expect(lane.ours.every(({ plays }) => plays !== null)).toBe(true)
+  const waiting = inTop({ us: person('w', [], { loading: true, mastery: known('Fiora') }) })
+  expect(waiting.ours('Fiora')).toMatchObject({ plays: null, oneTrick: false })
+})
+
+it('@spec SCOUT-017.S1 counts only the matchups of the lane, not those against other roles', () => {
+  const them = person('them', record('Fiora', 30, 15))
+  const us = person('us', record('Teemo', 30, 15))
+  const rest = { gone: new Set<number>(), strength: strengthOf({}), champions, now: NOW }
+  const other = { ...value('Teemo', 'Fiora', 8, 0, 'TOP'), opponentRole: 'JUNGLE' as const }
+  const found = compareTeams({ ...rest, lanes: [{ role: 'TOP', them, us, choice: { them: [], us: [] } }], values: [other] })
+  expect(found.lanes[0]!.theirs[0]!.answers[0]).toMatchObject({ matchup: null, known: false })
+})
+

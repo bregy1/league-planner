@@ -20,6 +20,19 @@ Dark theme. Source: Claude's mockup, approved by the boss on 2026-12-27; ground 
 | `solo` / `solo-accent` | `#14514a` / `#2cc0a6` | Active navigation in Solo / focus, checkbox, state dot |
 | `team` / `team-accent` | `#5a2354` / `#e07fd3` | The same in Team |
 
+**Pages** (SET-012, CR-0016). `page` colours the symbol and the name of a page, in the sidebar and at its top; `page-ground` lies behind the marked entry and fades out behind the name. Each pair has a contrast of at least 4.5 : 1. None of them is blue, red or yellow, because these carry meaning.
+
+| Pages | `page` / `page-ground` | |
+|---|---|---|
+| Overview, Statistics | `#2cc0a6` / `#0f3b36` | Teal, as the accent of Solo |
+| Champion pool | `#a78bfa` / `#2f2558` | Violet, close to the tables of own champions |
+| Counter pick | `#f0914d` / `#472a12` | Orange, close to the matchups |
+| All pages of Team | `#e07fd3` / `#4a2045` | Pink, as the accent of Team |
+| Settings | `#a9b2bf` / `#2b323d` | Grey |
+
+**Tiers** (STAT-024): the crest is an own drawing, not the one of the game. Iron `#8d827a`, Bronze `#c0794a`, Silver `#a9b8c6`, Gold `#e6b13d`, Platinum `#45bdb0`, Emerald `#22c07a`, Diamond `#7f9dff`, Master `#b96ee6`, Grandmaster `#ea5257`, Challenger `#f4d77c`. The wings grow with the tier, and from Master on it has a crown, so it can be told without the colour; the name stands beside it.
+
 - **Type:** IBM Plex Sans (text) and IBM Plex Mono (numbers), both under the SIL Open Font License. Sizes 12, 12.5, 13, 15, 21 px, and one large number per page.
+- **Symbols:** one per page, own line drawings on a ground of 20 × 20, lines 1.6; 16 to 20 px in the sidebar and at the top of the page. Screen readers skip them, because the name stands beside.
 - **Spacing:** 4, 6, 8, 10, 14 px. **Radii:** 2 (marks, portraits), 3 (controls), 4 (panels) px.
 - **Charts:** bars 8 to 9 px thick, lines 1.75 px, heat cells tinted at most 50%.

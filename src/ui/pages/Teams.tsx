@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { Role } from '../../core/match'
 import type { ArchivedTeam, Team, TeamPlayer } from '../../core/team'
 import { Dialog } from '../Dialog'
+import { PageName } from '../PageName'
 import type { TeamProps } from '../teams'
 import { draftOf, editingOf, isChanged, newDraft, useEditing, type Draft } from '../teams/draft'
 import { EnemyTeams } from '../teams/EnemyTeams'
@@ -105,9 +106,10 @@ export function Teams({ status, sync, locale, view, onView, onPage }: TeamProps)
   function showArchive(archive: boolean) {
     onView({ ...view, archive, team: !archive && page!.archive.some(isChosen) ? null : view.team })
   }
+  /** spec: SCOUT-012.S8 */
   function compare({ id }: { id: string }) {
-    onView({ ...view, team: id, fact: null })
-    onPage('comparison')
+    onView({ ...view, team: id, player: null })
+    onPage('facts')
   }
   function remove({ id, name }: { id: string; name: string }) {
     if (editing?.now.id === id) setEditing(null)
@@ -158,9 +160,7 @@ export function Teams({ status, sync, locale, view, onView, onPage }: TeamProps)
     <>
       <header className="bar">
         <div className="top">
-          <h1 ref={title} tabIndex={-1}>
-            {t('teams.title')}
-          </h1>
+          <PageName page="teams" heading={title} />
           <p className="hint">{t('teams.about')}</p>
           {enemies.length > 0 && (
             <button className="teams-new" type="button" onClick={enterNew}>

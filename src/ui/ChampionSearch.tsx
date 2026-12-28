@@ -44,7 +44,7 @@ interface Props {
 
 const NONE: ReadonlySet<number> = new Set()
 
-/** A field that offers the matching champions while a name is typed. spec: POOL-007.S1, POOL-007.S7, CNTR-006.S1, CNTR-007.S5 */
+/** A field that offers the matching champions while a name is typed. spec: POOL-007.S1, POOL-007.S7, CNTR-006.S1 */
 export function ChampionSearch({ id, champions, value, onChange, onChoose, all = false, about, taken = NONE, attempt, label, ...field }: Props) {
   const { autoFocus, placeholder, invalid, describedBy } = field
   const { t } = useTranslation()

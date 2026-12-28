@@ -15,6 +15,8 @@ const row = z.tuple([z.number().int().positive(), z.number(), z.number(), z.numb
 
 export interface EdgeRecord {
   opponentId: number
+  /** spec: DRAFT-012 — equal to the role of the champion for the lane opponent. */
+  opponentRole: Role
   games: number
   /** Points above or below what the general strength of both champions suggests. */
   edge: number
@@ -40,8 +42,10 @@ export function createLolalytics(fetch: Fetch, program: string, baseUrl = LOLALY
   }
 }
 
+export type Impossible = Pick<EdgeRecord, 'opponentId' | 'opponentRole'>
+
 /** The page holds a flat list of values. A text in it is the position of another value, in base 36. */
-export function readPage(html: string, championId: number, lane: string): { patch: string; records: EdgeRecord[]; impossible: number[] } {
+export function readPage(html: string, championId: number, lane: string): { patch: string; records: EdgeRecord[]; impossible: Impossible[] } {
   const start = html.indexOf(SCRIPT)
   const end = html.indexOf('</script>', start)
   if (start < 0 || end < 0) throw new SourceError('unexpected')
@@ -64,17 +68,24 @@ export function readPage(html: string, championId: number, lane: string): { patc
     list(field(numbers, 'enemy_h')).join() === COLUMNS.join()
   if (!expected) throw new SourceError('unexpected')
   const records: EdgeRecord[] = []
-  const impossible: number[] = []
-  for (const value of list(field(field(numbers, 'enemy'), lane))) {
-    const values = list(value)
-    const read = row.safeParse(values)
-    if (read.success) {
-      const [opponentId, , , edge, , games] = read.data
-      records.push({ opponentId, games, edge })
-      // spec: CNTR-012.S4
-    } else if (typeof values[0] === 'number') impossible.push(values[0])
+  const impossible: Impossible[] = []
+  // spec: DRAFT-012 — the same page holds the enemies of all five roles.
+  for (const [index, enemyLane] of LANES.entries()) {
+    const opponentRole = ROLES[index]!
+    for (const value of list(field(field(numbers, 'enemy'), enemyLane))) {
+      const values = list(value)
+      const read = row.safeParse(values)
+      if (read.success) {
+        const [opponentId, , , edge, , games] = read.data
+        records.push({ opponentId, opponentRole, games, edge })
+        // spec: CNTR-012.S4
+      } else if (typeof values[0] === 'number') impossible.push({ opponentId: values[0], opponentRole })
+    }
   }
-  if (records.length === 0) throw new SourceError('unexpected')
+  // Without the lane the page is not the one that was asked for.
+  if (!records.some(({ opponentRole }) => opponentRole === ROLES[LANES.indexOf(lane as (typeof LANES)[number])])) {
+    throw new SourceError('unexpected')
+  }
   return { patch, records, impossible }
 }
 

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fewestLeft, firstPicks, helpAgainst, leftOf, lossesOf, pairsOf, resultsAgainst, thinOf, type PairRow } from '../../src/core/draft'
-import { NEW_CHAMPION } from '../../src/core/compare'
+import { fewestLeft, firstPicks, helpAgainst, leftOf, pairsOf, resultsAgainst, thinOf, type PairRow } from '../../src/core/draft'
 import type { Role } from '../../src/core/match'
 import type { Lane } from '../../src/core/team'
 import { beside, named, person, record, twoTeams, type TwoTeams } from './sides'
@@ -159,40 +158,42 @@ describe('the first pick', () => {
       ['TOP', 'Ornn', 'Garen', 1],
     ],
   }
+  const picksOf = (teams: TwoTeams) => {
+    const found = twoTeams(teams)
+    return firstPicks(found.advice, found)
+  }
 
-  it('@spec DRAFT-004.S1 the parts are the own average and everything the opponent plays, weighted by games', () => {
+  it('@spec DRAFT-004.S1 the value is that of the advice, with the part of the player and that of the matchups', () => {
     const teams = twoTeams(setting)
-    const [first, second] = firstPicks(teams)
-    const average = laneOf(teams.lanes, 'TOP').us!.average
-    expect(first).toMatchObject({ champion: { name: 'Gnar' }, player: 'A', against: 0.5, known: true, own: round(estimate(teams.lanes, 'TOP', 'Gnar') - average) })
-    expect(first!.total).toBe(round(first!.own + 0.5))
-    // (30 × -2 + 10 × 1) / 40
-    expect(second).toMatchObject({ champion: { name: 'Ornn' }, against: -1.2 })
+    const [first, second] = firstPicks(teams.advice, teams)
+    const option = teams.advice.picks.find(({ role }) => role === 'TOP')!.options.find(({ champion }) => champion.name === 'Gnar')!
+    expect(first).toMatchObject({ champion: { name: 'Gnar' }, player: 'A', value: round(option.value), ahead: round(option.ahead), own: round(option.plays + option.strong) })
+    // 30 and 10 games of 40, and 5 for something else: (30 × 2 - 10 × 4) / 45 and (-30 × 2 + 10 × 1) / 45
+    expect([first!.matchups, second!.matchups]).toEqual([0.4, -1.1])
+    expect(second!.champion.name).toBe('Ornn')
   })
 
   it('@spec DRAFT-004.S2 the worst case is named', () => {
-    const [first, second] = firstPicks(twoTeams(setting))
+    const [first, second] = picksOf(setting)
     expect(first).toMatchObject({ worst: { champion: { name: 'Garen' }, matchup: -4 }, hard: 1, of: 2 })
     expect(second).toMatchObject({ worst: { champion: { name: 'Darius' }, matchup: -2 }, hard: 1, of: 2 })
-    const [unknown] = firstPicks(twoTeams({ ...setting, matchups: [] }))
-    expect(unknown).toMatchObject({ worst: null, hard: 0, of: 0, known: false, against: 0 })
-    // One of the two is known: Garen, with a quarter of the games. Then it is Darius, with three quarters.
-    const only = (enemy: string) => firstPicks(twoTeams({ ...setting, matchups: [['TOP', 'Gnar', enemy, -4]] })).find(({ champion }) => champion.name === 'Gnar')
-    expect(only('Garen')).toMatchObject({ hard: 1, of: 1, known: false })
-    expect(only('Darius')).toMatchObject({ hard: 1, of: 1, known: true })
+    const [unknown] = picksOf({ ...setting, matchups: [] })
+    expect(unknown).toMatchObject({ worst: null, hard: 0, of: 0, matchups: 0 })
+    const [only] = picksOf({ ...setting, matchups: [['TOP', 'Gnar', 'Garen', -4]] }).filter(({ champion }) => champion.name === 'Gnar')
+    expect(only).toMatchObject({ hard: 1, of: 1 })
   })
 
-  it('@spec DRAFT-004.S1 the safest is first, also when it was played less', () => {
+  it('@spec DRAFT-004.S1 the one furthest ahead is first, also when it was played less', () => {
     const us = { TOP: person('A', [...record('Gnar', 40, 20), ...record('Ornn', 20, 10)]) }
-    const picks = (points: number) => firstPicks(twoTeams({ ...setting, us, matchups: [['TOP', 'Ornn', 'Darius', points]] })).map(({ champion }) => champion.name)
+    const picks = (points: number) => picksOf({ ...setting, us, matchups: [['TOP', 'Ornn', 'Darius', points]] }).map(({ champion }) => champion.name)
     expect(picks(8)).toEqual(['Ornn', 'Gnar'])
     expect(picks(-8)).toEqual(['Gnar', 'Ornn'])
   })
 
   it('@spec DRAFT-004.S3 without an opponent, or before their games are there, a role is left out', () => {
-    expect(firstPicks(twoTeams(setting)).map(({ role }) => role)).toEqual(['TOP', 'TOP'])
+    expect(picksOf(setting).map(({ role }) => role)).toEqual(['TOP', 'TOP'])
     const waiting = person('Y', [], { loading: true, mastery: new Map([[id('Syndra'), 90_000]]) })
-    expect(firstPicks(twoTeams({ ...setting, them: { MIDDLE: waiting } }))).toEqual([])
+    expect(picksOf({ ...setting, them: { MIDDLE: waiting } })).toEqual([])
   })
 })
 
@@ -246,43 +247,34 @@ describe('where they are thin', () => {
 })
 
 describe('what they could ban', () => {
-  it('@spec DRAFT-006.S1 the value is the share times what is lost on the other champions', () => {
-    const teams = twoTeams({
+  it('@spec DRAFT-006.S1 the value is the chance times how far it is ahead, with the next best of the same player', () => {
+    const { advice } = twoTeams({
       them: { TOP: person('X', record('Darius', 30, 15)) },
       us: { TOP: person('A', [...record('Gnar', 30, 20), ...record('Ornn', 10, 5), ...record('Teemo', 5, 0)]) },
       matchups: [['TOP', 'Gnar', 'Darius', 3], ['TOP', 'Ornn', 'Darius', -1], ['TOP', 'Teemo', 'Darius', 0]],
     })
-    const [first, second] = lossesOf(teams)
-    const strength = (name: string, matchup: number) => estimate(teams.lanes, 'TOP', name) + matchup
-    const others = (10 * strength('Ornn', -1) + 5 * strength('Teemo', 0)) / 15
-    expect(first).toMatchObject({ champion: { name: 'Gnar' }, player: 'A', planB: { name: 'Ornn' }, value: round((30 / 45) * (strength('Gnar', 3) - others)) })
-    expect(first!.share).toBeCloseTo(30 / 45)
-    // Teemo with 5 games is no plan B and has no row, but it counts among the others.
-    expect(second).toMatchObject({ champion: { name: 'Ornn' }, planB: { name: 'Gnar' } })
-    expect(lossesOf(teams)).toHaveLength(2)
+    const [first] = advice.risk
+    const option = advice.picks.find(({ role }) => role === 'TOP')!.options[0]!
+    expect(first).toMatchObject({ champion: { name: 'Gnar' }, role: 'TOP', player: { name: 'A' }, planB: { name: 'Ornn' } })
+    // 30 of 45 games and 5 for something else.
+    expect(first!.chance).toBeCloseTo(30 / 50)
+    expect(first!.value).toBeCloseTo(first!.chance * option.ahead)
+    // Teemo with 5 games is not known, so it has no row.
+    expect(advice.risk.map(({ champion }) => champion.name)).toEqual(['Gnar'])
   })
 
-  it('@spec DRAFT-006.S2 without another known champion there is no plan B, and the ban hurts more', () => {
-    const [only] = lossesOf(twoTeams({ us: { TOP: person('A', [...record('Gnar', 30, 15), ...record('Teemo', 3, 1)]) } }))
+  it('@spec DRAFT-006.S2 without another known champion there is no plan B', () => {
+    const [only] = twoTeams({ us: { TOP: person('A', [...record('Gnar', 30, 15), ...record('Teemo', 3, 1)]) } }).advice.risk
     expect(only).toMatchObject({ champion: { name: 'Gnar' }, planB: null })
     expect(only!.value).toBeGreaterThan(0)
-    expect(lossesOf(twoTeams({}))).toEqual([])
+    expect(twoTeams({}).advice.risk).toEqual([])
   })
 
-  it('@spec DRAFT-006.S1 the highest value is first, not the highest share', () => {
-    const us = { TOP: person('A', [...record('Gnar', 30, 10), ...record('Ornn', 20, 18)]) }
-    const rows = lossesOf(twoTeams({ us }))
-    expect(rows.map(({ champion }) => champion.name)).toEqual(['Ornn', 'Gnar'])
-    expect(rows[0]!.share).toBeLessThan(rows[1]!.share)
-  })
-
-  it('@spec DRAFT-006.S1 with fewer than 10 other games, a champion they would have to learn fills up', () => {
-    for (const others of [4, 8, 10]) {
-      const teams = twoTeams({ us: { TOP: person('A', [...record('Gnar', 40, 20), ...record('Teemo', others, others / 2)]) } })
-      const [gnar, teemo] = ['Gnar', 'Teemo'].map((name) => estimate(teams.lanes, 'TOP', name)) as [number, number]
-      const rest = (others * teemo + (10 - others) * (50 - NEW_CHAMPION)) / 10
-      expect(lossesOf(teams).find(({ champion }) => champion.name === 'Gnar')!.value).toBe(round((40 / (40 + others)) * (gnar - rest)))
-    }
+  it('@spec DRAFT-006.S1 the highest value is first', () => {
+    const us = { TOP: person('A', record('Gnar', 30, 15)), MIDDLE: person('C', record('Ahri', 12, 6, 'MIDDLE')) }
+    const { risk } = twoTeams({ us }).advice
+    expect(risk.map(({ champion }) => champion.name)).toEqual(['Gnar', 'Ahri'])
+    expect(risk[0]!.value).toBeGreaterThan(risk[1]!.value)
   })
 })
 

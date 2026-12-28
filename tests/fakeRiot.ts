@@ -124,6 +124,8 @@ export function createFakeRiot(now: () => number = Date.now) {
     requests: [] as { host: string; path: string; key?: string; at: number }[],
     /** Requests that broke Riot's limits. */
     overLimit: 0,
+    /** Damage to champions by champion number: physical, magic and true. Without a wish it is the same for everybody. */
+    damage: new Map<number, [number, number, number]>(),
     /** Answers a request differently, for faults. */
     fault: undefined as ((host: string, path: string) => Partial<Answer> | undefined) | undefined,
 
@@ -207,6 +209,9 @@ export function createFakeRiot(now: () => number = Date.now) {
           visionScore: entry.vision,
           gameEndedInEarlySurrender: match.remake,
           goldEarned: 11_000,
+          physicalDamageDealtToChampions: fake.damage.get(entry.championId)?.[0] ?? 10_000,
+          magicDamageDealtToChampions: fake.damage.get(entry.championId)?.[1] ?? 5_000,
+          trueDamageDealtToChampions: fake.damage.get(entry.championId)?.[2] ?? 1_000,
         }
       })
       return JSON.stringify({

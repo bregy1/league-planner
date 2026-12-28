@@ -1,202 +1,157 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Fact } from '../../core/draft'
-import type { FactsPage } from '../../core/team'
-import { Artwork, Portrait } from '../Champion'
+import type { Role } from '../../core/match'
+import type { FactsPage, TeamMatch } from '../../core/team'
 import { Bar } from '../comparison/Bar'
-import { listed } from '../comparison/chosen'
+import { isFocusLost } from '../comparison/focus'
 import { NoOwn, NoTeam } from '../comparison/Missing'
-import { useNextMatch } from '../comparison/useNextMatch'
+import { isMarked } from '../comparison/marks'
+import { Notes } from '../comparison/Notes'
+import { inTab, opened, withTab } from '../comparison/openPlayers'
+import { idOfTarget, Ten, type Target } from '../comparison/Ten'
+import { Unplaced } from '../comparison/Unplaced'
+import { useFacts } from '../comparison/useFacts'
 import { pictureAttempt } from '../PageBar'
-import type { TeamProps } from '../teams'
-import { count, wholeNumber } from '../time'
-import { show } from '../values'
+import type { Marked, OpenPlayer, Side, TeamProps } from '../teams'
+import { count } from '../time'
+import { Player } from './Player'
 
-const ABOUT = ['all', 'them', 'us', 'both'] as const
+/** What was clicked, and how far the page was scrolled. */
+interface Left {
+  id: string
+  top: number
+}
+const frame = () => document.querySelector('.page')
 
-/** SCR-facts. spec: DRAFT-008 */
+/** SCR-facts, the overview of the team. A player takes its place until "Back". spec: SCOUT-012, SCOUT-020, SCOUT-023, DRAFT-008 */
 export function Facts(props: TeamProps) {
-  const { t } = useTranslation()
-  const page = useNextMatch(props, (team, { lineup }) => window.api.getFacts(team, lineup))
+  const { view, onView, onPage } = props
+  const page = useFacts(props)
+  const [all, setAll] = useState(false)
+  const left = useRef<Left | null>(null)
+  const { player } = view
+  const away = player !== null || view.tab !== null
+  /** spec: SCOUT-023.S2 */
+  useLayoutEffect(() => {
+    if (away || !left.current) return
+    const { id, top } = left.current
+    left.current = null
+    frame()?.scrollTo({ top })
+    // Whoever chose something in the sidebar stays there.
+    if (isFocusLost()) (document.getElementById(id) ?? document.querySelector<HTMLElement>('.page h1'))?.focus({ preventScroll: true })
+  }, [away])
+
+  if (player) {
+    return (
+      <Player
+        key={`${player.team} ${player.player}`}
+        {...props}
+        open={player}
+        onOpen={(next) => onView({ ...view, player: next })}
+        onBack={() => {
+          // The page was left before it was shown again, so nothing is remembered.
+          left.current ??= { id: idOfTarget({ player: { id: player.player }, champion: null }), top: 0 }
+          onView({ ...view, player: null })
+        }}
+        onKeep={() => onView(inTab(view, player))}
+      />
+    )
+  }
   if (!page) return null
-  if (page.kind === 'facts') return <Listed {...props} page={page} />
-  return <NoTeam title={t('facts.title')} own={page.own} onTeams={() => props.onPage('teams')} />
+  if (page.kind === 'noTeam') return <NoTeam page="facts" own={page.own} onTeams={() => onPage('teams')} />
+  return <Overview {...props} {...{ page, all }} onAll={setAll} onLeave={(id) => (left.current = { id, top: frame()?.scrollTop ?? 0 })} />
 }
 
-function Listed({ status, sync, locale, view, onView, onPage, page }: TeamProps & { page: FactsPage }) {
+interface OverviewProps extends TeamProps {
+  page: FactsPage
+  all: boolean
+  onAll(all: boolean): void
+  /** A player is about to take the place of this page. `id`: of what was clicked. */
+  onLeave(id: string): void
+}
+
+function Overview({ status, sync, locale, view, onView, onPage, page, all, onAll, onLeave }: OverviewProps) {
   const { t } = useTranslation()
-  const [said, setSaid] = useState('')
+  const [said, say] = useState('')
   const attempt = pictureAttempt(status, sync)
-  const { team, facts, loading, known } = page
-  const of = (about: (typeof ABOUT)[number]) => facts.filter((fact) => about === 'all' || fact.about === about)
-  const [first, ...others] = of(view.about)
+  const { team, lanes, own } = page
+  const onTeams = () => onPage('teams')
 
   const heading = useRef<HTMLHeadingElement>(null)
-  /** The fact whose button has the focus. With new numbers it can move to another place, or go. spec: NFR-ACC-001.S1 */
+  /** What has the focus. With new numbers it can move to another place, or go. spec: NFR-ACC-001.S1 */
   const held = useRef<string | null>(null)
   useEffect(() => {
-    if (held.current === null || document.activeElement !== document.body) return
-    const target = document.querySelector<HTMLElement>(`[data-fact="${CSS.escape(held.current)}"]`) ?? heading.current
+    if (held.current === null || view.tab !== null || !isFocusLost()) return
+    const target = document.getElementById(held.current) ?? heading.current
     target?.focus({ preventScroll: true })
   })
 
-  /** Why there is nothing, or nothing about them. spec: DRAFT-008.S4 */
-  const none = known.them ? (known.us ? 'none' : 'noneOfUs') : loading ? 'wait' : 'empty'
-
-  /** spec: DRAFT-008.S3 */
-  function open({ champions, to: { ask, foe, pair, foes } }: Fact) {
-    const kept = view.chosen?.team === team.id ? view.chosen : { team: team.id, foes: {}, them: null, us: null }
-    const them = foe ? { side: 'them' as const, ...foe } : kept.them
-    onView({ ...view, team: team.id, ask, pair: pair ?? view.pair, fact: champions.map(({ id }) => id), chosen: { ...kept, them, foes: foes ?? kept.foes } })
-    onPage('comparison')
+  /** spec: SCOUT-023.S1, SCOUT-023.S3 */
+  function open(player: OpenPlayer, id: string, tab: boolean) {
+    if (tab) {
+      say(t('tabs.said', { name: player.name }))
+      return onView(withTab(view, player))
+    }
+    onLeave(id)
+    onView(opened({ ...view, team: team.id }, player))
   }
-  const parts = { attempt, locale, onOpen: open }
+  const openTarget = ({ side, role, player: { id, name }, champion }: Target, tab: boolean) =>
+    open({ team: team.id, player: id, name, role, side, champion }, idOfTarget({ player: { id }, champion }), tab)
+
+  /** spec: SCOUT-020 */
+  function play(role: Role, side: Side, player: { id: string; name: string }) {
+    const { choice } = lanes.find((lane) => lane.role === role)!
+    const others = (view.lineups[team.id] ?? []).filter((id) => !choice[side].some((each) => each.id === id))
+    // From here on this team stays, also when another one gets an earlier match.
+    onView({ ...view, team: team.id, lineups: { ...view.lineups, [team.id]: [...others, player.id] } })
+    say(t('comparison.said.plays', { name: player.name, role: t(`role.${role}`) }))
+  }
+
+  function mark(marked: Marked) {
+    const stand = lanes.flatMap(({ theirs, ours }) => [...theirs, ...ours]).filter((use) => isMarked(use, marked)).length
+    onView({ ...view, marked })
+    say(marked === 'all' ? t('over.said.all') : t('over.said.marked', count(locale, stand)))
+  }
+
+  /** The newest game is the one to go on with. */
+  async function openMatch(match: TeamMatch | null) {
+    const { fixtures } = match ? await window.api.getFixtures() : { fixtures: [] }
+    const game = fixtures.find(({ id }) => id === match?.id)?.games.at(-1)?.number ?? 1
+    onView({ ...view, fixture: match && { id: match.id, game } })
+    onPage('matches')
+  }
+
   return (
     <div
       className="comparison"
-      onFocus={({ target }) => (held.current = target.closest<HTMLElement>('[data-fact]')?.dataset.fact ?? null)}
+      onFocus={({ target }) => (held.current = target.id || null)}
       onBlur={() => (held.current = null)}
     >
       <Bar
-        heading={heading}
-        title={t('facts.title')}
+        {...{ heading, locale }}
         match={page}
-        locale={locale}
-        onTeam={(id) => onView({ ...view, team: id, chosen: null, fact: null })}
+        onTeam={(id) => onView({ ...view, team: id })}
         onRenew={() => {
           void window.api.renewTeam(team.id)
-          setSaid(t('comparison.said.renew', { name: team.name }))
+          say(t('comparison.said.renew', { name: team.name }))
         }}
-      >
-        {facts.length > 0 && <span className="hint">{t('facts.count', count(locale, facts.length))}</span>}
-      </Bar>
+        onMatch={(match) => void openMatch(match)}
+      />
       <p className="said" role="status">
         {said}
       </p>
-      {!page.own && <NoOwn onTeams={() => onPage('teams')} />}
-      {facts.length === 0 ? (
-        <section className="panel">
-          <h2>{t(none === 'noneOfUs' ? 'facts.none.title' : `facts.${none}.title`)}</h2>
-          <p>{t(`facts.${none}`)}</p>
-          {known.them && loading && <p>{t('facts.follow')}</p>}
-          {none === 'empty' ? (
-            <button className="primary" type="button" onClick={() => onPage('teams')}>
-              {t('comparison.toTeams')}
-            </button>
-          ) : (
-            <button
-              className="primary"
-              type="button"
-              onClick={() => {
-                onView({ ...view, fact: null })
-                onPage('comparison')
-              }}
-            >
-              {t('facts.toDraft')}
-            </button>
-          )}
-        </section>
-      ) : (
-        <>
-          <div className="pick" role="group" aria-label={t('facts.about')}>
-            {ABOUT.map((about) => (
-              <button key={about} type="button" aria-pressed={view.about === about} onClick={() => onView({ ...view, about })}>
-                {t(`facts.about.${about}`)} <span className="dim">{wholeNumber(locale, of(about).length)}</span>
-              </button>
-            ))}
-          </div>
-          {first ? <Large key={keyOf(first)} fact={first} {...parts} /> : <p className="panel">{t('facts.none.about')}</p>}
-          {others.length > 0 && (
-            <ul className="facts" aria-label={t('facts.more')}>
-              {others.map((fact) => (
-                <Row key={keyOf(fact)} fact={fact} {...parts} />
-              ))}
-            </ul>
-          )}
-          {loading ? <p className="dim">{t('facts.follow')}</p> : !known.them && <p className="dim">{t('facts.empty')}</p>}
-        </>
-      )}
+      {!own && <NoOwn onTeams={onTeams} />}
+      <Unplaced names={page.unplaced} />
+      <div className="ov-work">
+        <Ten {...{ page, all, onAll, attempt, locale }} marked={view.marked} onMarked={mark} onOpen={openTarget} onPlay={play} />
+        <Notes
+          {...{ page, onTeams, attempt, locale }}
+          onOpen={({ who }, id, tab) => {
+            const { name } = lanes.find(({ role }) => role === who!.role)!.choice[who!.side].find((each) => each.id === who!.player)!
+            open({ team: team.id, name, ...who! }, id, tab)
+          }}
+        />
+      </div>
     </div>
   )
-}
-
-/** Two facts of one kind are about different players or champions. */
-const keyOf = ({ kind, players, champions }: Fact) => [kind, ...players, ...champions.map(({ id }) => id)].join(' ')
-
-interface FactProps {
-  fact: Fact
-  onOpen(fact: Fact): void
-  attempt: string
-  locale: string
-}
-
-/** spec: DRAFT-008.S1 */
-function Large({ fact, onOpen, attempt, locale }: FactProps) {
-  const { t } = useTranslation()
-  const { parts, why, button } = useWords(fact, locale)
-  return (
-    <section className={`catch ${fact.about}`} aria-label={t('facts.first')}>
-      {fact.face && <Artwork champion={fact.face} attempt={attempt} />}
-      <div>
-        <span className="whose">{t(`facts.side.${fact.about}`)}</span>
-        {/* A number is larger than words. */}
-        <strong aria-hidden="true" className={parts[1]!.length > 12 ? 'words' : undefined}>
-          {parts[1]}
-        </strong>
-        <h2>{parts.join('')}</h2>
-        <p>{why}</p>
-        <button className="primary" type="button" data-fact={keyOf(fact)} onClick={() => onOpen(fact)}>
-          {button}
-        </button>
-      </div>
-    </section>
-  )
-}
-
-function Row({ fact, onOpen, attempt, locale }: FactProps) {
-  const { t } = useTranslation()
-  const { parts, why, button } = useWords(fact, locale)
-  const [before, bold, after] = parts
-  return (
-    <li className={`fact ${fact.about}`}>
-      {fact.face ? <Portrait champion={fact.face} attempt={attempt} /> : <span />}
-      <div>
-        <p>
-          {before}
-          <b>{bold}</b>
-          {after}
-        </p>
-        <small>
-          <span className="whose">{t(`facts.side.${fact.about}`)}</span>
-          {' · '}
-          {why}
-        </small>
-      </div>
-      <button type="button" data-fact={keyOf(fact)} onClick={() => onOpen(fact)}>
-        {button}
-      </button>
-    </li>
-  )
-}
-
-/** A fact in words: the sentence in three parts with the number in the middle, what it means, and where the button leads. */
-function useWords({ kind, players, champions, roles, shares, numbers, means, ours, to }: Fact, locale: string) {
-  const { t, i18n } = useTranslation()
-  const names = (list: Fact['champions'], type?: Intl.ListFormatType) => listed(i18n.language, list.map(({ name }) => name), type)
-  const number = (value: number | undefined) => (value === undefined ? undefined : wholeNumber(locale, value))
-  const share = (value: number | undefined) => (value === undefined ? undefined : show(t, locale, 'winRate', 100 * value, 0))
-  // More than fit in the sentence.
-  const others = kind === 'shared' ? numbers[0]! - champions.length : 0
-  const all = others > 0 ? t('facts.andMore', { names: champions.map(({ name }) => name).join(', '), ...count(locale, others) }) : names(champions)
-  const values = {
-    ...{ name: players[0], other: players[1], champion: champions[0]?.name, second: champions[1]?.name, champions: all },
-    ...{ share: share(shares[0]), rest: share(shares[1]), n: number(numbers[0]), m: number(numbers[1]), k: number(numbers[2]), count: numbers[0] },
-    ...{ role: roles[0] && t(`role.${roles[0]}`), elsewhere: roles[1] && t(`role.${roles[1]}`), ours: names(ours, 'disjunction') },
-  }
-  const alone = kind === 'bench' && players.length === 1
-  return {
-    parts: t(alone ? 'facts.bench.alone' : `facts.${kind}`, values).split(/<\/?b>/),
-    why: t(means ? `facts.${kind}.why.${means}` : `facts.${kind}.why`, values),
-    button: t(`facts.to.${to.ask}`, { champion: to.foe && champions.find(({ id }) => id === to.foe!.champion)?.name }),
-  }
 }

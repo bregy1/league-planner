@@ -1,0 +1,106 @@
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useTranslation } from 'react-i18next'
+import type { Fixture } from '../../core/fixture'
+import { dayOf } from '../../core/team'
+import { isFocusLost } from '../comparison/focus'
+import { pictureAttempt } from '../PageBar'
+import { PageName } from '../PageName'
+import type { TeamProps } from '../teams'
+import { useAnswer } from '../useAnswer'
+import { useNow } from '../useNow'
+import { again, forget, inTurn, settled, unsaved } from './keeper'
+import { MatchCard } from './MatchCard'
+import { NewMatch } from './NewMatch'
+import { Together } from './Together'
+import { matchName } from './words'
+
+/** So many matches are shown with all their games. spec: MATCH-006.S5 */
+const WHOLE = 5
+
+/** Where it was left: the first game without a result, or the last one. spec: MATCH-006.S2 */
+export const gameToOpen = ({ games }: Pick<Fixture, 'games'>) => (games.find(({ result }) => result === null) ?? games.at(-1)!).number
+
+/** SCR-matches. spec: MATCH-001, MATCH-005 to MATCH-007 */
+export function MatchList({ status, sync, locale, view, onView, onPage }: TeamProps) {
+  const { t, i18n } = useTranslation()
+  const title = useRef<HTMLHeadingElement>(null)
+  /** Changes when something was deleted, so that the list is asked for again. */
+  const [times, setTimes] = useState(0)
+  const [said, setSaid] = useState('')
+  const [failed, setFailed] = useState(false)
+  const [deleted, setDeleted] = useState<string[]>([])
+  /** Matches that were left before everything was stored. spec: MATCH-005.S4 */
+  const open = useSyncExternalStore(unsaved.subscribe, unsaved.ids)
+  const page = useAnswer(() => settled().then(() => window.api.getFixtures()), [sync, status, times, open])
+  const today = dayOf(useNow())
+  const attempt = pictureAttempt(status, sync)
+  useEffect(() => {
+    // The way back from a match ends here: its button is gone.
+    if (isFocusLost()) title.current?.focus({ preventScroll: true })
+  }, [page === undefined])
+  if (!page) return null
+
+  const show = (id: string, game: number) => onView({ ...view, fixture: { id, game } })
+  async function remove(fixture: Fixture) {
+    const { id } = fixture
+    setDeleted((before) => [...before, id])
+    setFailed(false)
+    title.current?.focus({ preventScroll: true })
+    try {
+      await inTurn(() => window.api.removeFixture(id))
+      forget(id)
+      setSaid(t('match.deleted', { name: matchName(t, i18n.language, fixture) }))
+    } catch {
+      setDeleted((before) => before.filter((each) => each !== id))
+      setFailed(true)
+    }
+    setTimes((before) => before + 1)
+  }
+  const champions = new Map(page.champions.map((champion) => [champion.id, champion]))
+  const championOf = (id: number) => champions.get(id) ?? { id, name: `${id}` }
+  const fixtures = page.fixtures.filter(({ id }) => !deleted.includes(id))
+  return (
+    <>
+      <header className="bar">
+        <div className="top">
+          <PageName page="matches" heading={title} />
+          <p className="hint">{t('matches.about')}</p>
+        </div>
+      </header>
+      <p className="said" role="status">
+        {said}
+      </p>
+      {failed && (
+        <p className="error" role="alert">
+          {t('matches.problem.failed')}
+        </p>
+      )}
+      {fixtures
+        .filter(({ id }) => open.includes(id))
+        .map((fixture) => (
+          <p key={fixture.id} className="error" role="alert">
+            {t('matches.unsaved', { name: matchName(t, i18n.language, fixture) })}{' '}
+            <button type="button" onClick={() => again(fixture.id)}>
+              {t('match.unsaved.again')}
+            </button>
+          </p>
+        ))}
+      {fixtures.length === 0 && <p>{t('matches.none')}</p>}
+      <NewMatch {...{ page, view, onPage }} onCreated={(id) => show(id, 1)} />
+      {page.together.games > 0 && <Together together={page.together} attempt={attempt} locale={locale} />}
+      {fixtures.length > 0 && (
+        <section className="history" aria-label={t('matches.all')}>
+          {fixtures.map((fixture, i) => (
+            <MatchCard
+              key={fixture.id}
+              {...{ fixture, today, championOf, attempt, locale }}
+              older={i >= WHOLE}
+              onOpen={() => show(fixture.id, gameToOpen(fixture))}
+              onDelete={() => void remove(fixture)}
+            />
+          ))}
+        </section>
+      )}
+    </>
+  )
+}

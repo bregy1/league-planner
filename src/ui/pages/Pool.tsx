@@ -4,7 +4,7 @@ import { GOAL, type Champion, type PoolRow } from '../../core/types'
 import { LearningPlan } from '../LearningPlan'
 import { MyChampions, type PoolView, type StatusChoice } from '../MyChampions'
 import { NoNumbers } from '../NoNumbers'
-import { PageBar, pictureAttempt, type PageProps } from '../PageBar'
+import { PageBar, pictureAttempt, type OpensChampions, type PageProps } from '../PageBar'
 import { Reliable } from '../Reliable'
 import { Suggestions } from '../Suggestions'
 import { count } from '../time'
@@ -16,7 +16,7 @@ interface Ahead {
   open: number
 }
 
-interface Props extends PageProps {
+interface Props extends PageProps, OpensChampions {
   view: PoolView
   onView(view: PoolView): void
 }
@@ -34,10 +34,7 @@ export function Pool({ view, onView, ...page }: Props) {
   const attempt = pictureAttempt(status, sync)
 
   /** This page counts all games, so the page that opens does too (POOL-001.S6). */
-  const openChampion = (champion: Champion) => {
-    page.onFilters({ period: 'all', queue: null, role: null })
-    page.onChampion(champion)
-  }
+  const openChampion = (champion: Champion) => page.onChampion(champion, { period: 'all', queue: null, role: null })
   /** The row follows the click at once; the numbers follow as soon as it is stored. */
   function save({ champion: { id } }: PoolRow, change: Partial<PoolRow> | null, stored: Promise<void>) {
     const edit = (next: (now?: Ahead) => Ahead | undefined) =>
@@ -68,7 +65,7 @@ export function Pool({ view, onView, ...page }: Props) {
     <>
       <PageBar
         {...page}
-        title={t('pool.title')}
+        page="pool"
         scope={numbers}
         counted={found ? t('pool.counted', count(locale, found.games)) : undefined}
         filterBy={['role']}

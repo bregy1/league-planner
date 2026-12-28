@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import type { CounterProps } from './counters'
 
-/** Whether the own results count on SCR-counter and SCR-matchups. spec: CNTR-013.S4 */
+/** Whether the own results count on SCR-counter. spec: CNTR-013.S4 */
 export function OwnResults({ view, onView }: Pick<CounterProps, 'view' | 'onView'>) {
   const { t } = useTranslation()
   return (

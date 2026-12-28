@@ -1,7 +1,9 @@
+import { sql } from 'drizzle-orm'
 import { blob, index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import type { FixtureLeague, Result, Side } from '../core/fixture'
 import type { Outcome, Role } from '../core/match'
 import type { RegionId } from '../core/regions'
-import type { League, TeamKind } from '../core/team'
+import type { TeamKind } from '../core/team'
 import type { Mark, PoolStatus, PublicSource } from '../core/types'
 
 const base = {
@@ -53,6 +55,8 @@ export const match = sqliteTable('match', {
   seconds: integer('seconds').notNull(),
   patch: text('patch').notNull(),
   outcome: text('outcome').$type<Outcome>().notNull(),
+  /** spec: DRAFT-016 — its damage is in `damage_stat`, or there is none to read. */
+  damageCounted: yesNo('damage_counted').default(false),
 })
 
 export const matchPlayer = sqliteTable(
@@ -170,10 +174,12 @@ export const matchupStat = sqliteTable(
     championId: integer('champion_id').notNull(),
     role: text('role').$type<Role>().notNull(),
     opponentId: integer('opponent_id').notNull(),
+    /** spec: DRAFT-012 — the role the opponent plays. Equal to `role` for the lane. */
+    opponentRole: text('opponent_role').$type<Role>().notNull().default(sql`''`),
     games: integer('games').notNull(),
     edge: real('edge').notNull(),
   },
-  (t) => [uniqueIndex('matchup_stat_pair').on(t.source, t.championId, t.role, t.opponentId)],
+  (t) => [uniqueIndex('matchup_stat_pair').on(t.source, t.championId, t.role, t.opponentId, t.opponentRole)],
 )
 
 /** Games and wins of a champion in a role over everybody. */
@@ -225,9 +231,11 @@ export const team = sqliteTable('team', {
   ...base,
   kind: text('kind').$type<TeamKind>().notNull(),
   name: text('name').notNull(),
-  league: text('league').$type<League>(),
-  /** "2027-01-16" */
+  /** Not used any more, like the next one: since CR-0015 a team has its matches in `fixture`. */
+  league: text('league'),
   matchDay: text('match_day'),
+  /** Empty for none: the order of teams without a match (SCOUT-001.S1). */
+  createdAt: integer('created_at'),
   /** Not used any more: until CR-0012 a team was deleted after its match unless this was set. */
   kept: yesNo('kept'),
   /** spec: SCOUT-008 — when every player was looked at, and when the player of the app last asked for it. */
@@ -269,3 +277,47 @@ export const teamAccount = sqliteTable(
   },
   (t) => [uniqueIndex('team_account_pair').on(t.playerId, t.accountId), index('team_account_account').on(t.accountId)],
 )
+
+/** spec: MATCH-001, MATCH-005 — a match of the own team in a league. */
+export const fixture = sqliteTable('fixture', {
+  ...base,
+  /** Empty once the team is deleted; its name stays (MATCH-005.S3). */
+  teamId: text('team_id').references(() => team.id),
+  teamName: text('team_name').notNull(),
+  /** "2027-01-16" */
+  date: text('date').notNull(),
+  league: text('league').$type<FixtureLeague>().notNull(),
+  withDraft: yesNo('with_draft'),
+  fearless: yesNo('fearless'),
+  /** JSON: substitutes who play, by player id (SCOUT-020.S3). */
+  lineup: text('lineup').notNull(),
+})
+
+export const fixtureGame = sqliteTable(
+  'fixture_game',
+  {
+    ...base,
+    fixtureId: text('fixture_id')
+      .notNull()
+      .references(() => fixture.id),
+    number: integer('number').notNull(),
+    first: text('first').$type<Side>().notNull(),
+    result: text('result').$type<Result>(),
+    /** JSON, like the next two: the bans and picks, roles set by hand, and what was decided. */
+    log: text('log').notNull(),
+    roles: text('roles').notNull(),
+    notes: text('notes').notNull(),
+  },
+  (t) => [uniqueIndex('fixture_game_number').on(t.fixtureId, t.number)],
+)
+
+/** spec: DRAFT-016 — the damage to champions of each champion, added up over the stored matches. */
+export const damageStat = sqliteTable('damage_stat', {
+  ...base,
+  championId: integer('champion_id').notNull().unique(),
+  games: integer('games').notNull(),
+  physical: integer('physical').notNull(),
+  magic: integer('magic').notNull(),
+  /** Riot's "true damage". */
+  pure: integer('pure').notNull(),
+})

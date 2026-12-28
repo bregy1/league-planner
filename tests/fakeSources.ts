@@ -21,6 +21,9 @@ const byOpggName = (name: unknown) =>
   ALL_CHAMPIONS.find((champion) => champion.name.toUpperCase().replace(/['.]/g, '').replace(/[^A-Z]+/g, '_') === name)
 const bySlug = (slug: string) => ALL_CHAMPIONS.find(({ id, name }) => (id === 'MonkeyKing' ? name : id).toLowerCase() === slug)
 
+/** The one enemy of other roles on every page of Lolalytics: Aatrox. */
+const OTHER_ROLES = 266
+
 export function createFakeSources(now: () => number = Date.now) {
   const strengths = new Map<string, { games: number; wins: number }>()
   const pairs = new Map<string, { games: number; value: number }>()
@@ -30,6 +33,8 @@ export function createFakeSources(now: () => number = Date.now) {
     patch: { opgg: '16.24', lolalytics: '16.24' },
     /** Games of every pair without a wish. */
     games: 500,
+    /** The pages of Lolalytics say nothing about other roles, as older versions of the app have read them. */
+    laneOnly: false,
     /** Answers a request differently, for faults. The status 0 hangs up. */
     fault: undefined as ((request: SourceRequest) => Partial<Answer> | undefined) | undefined,
 
@@ -37,9 +42,12 @@ export function createFakeSources(now: () => number = Date.now) {
     strength(champion: number, role: string, winRate: number, games = 10_000) {
       strengths.set(`${role} ${champion}`, { games, wins: Math.round((games * winRate) / 100) })
     },
-    /** At OP.GG `value` is the win rate in percent, at Lolalytics the points above or below what is expected. */
-    pair(site: Site, champion: number, role: string, opponent: number, value: number, games: number) {
-      pairs.set(`${site} ${role} ${champion} ${opponent}`, { games, value })
+    /**
+     * At OP.GG `value` is the win rate in percent, at Lolalytics the points above or below what is expected. Only
+     * Lolalytics knows enemies of other roles: those that are wished for, and one that changes nothing.
+     */
+    pair(site: Site, champion: number, role: string, opponent: number, value: number, games: number, opponentRole = role) {
+      pairs.set(`${site} ${role} ${champion} ${opponentRole} ${opponent}`, { games, value })
     },
     /** Champions asked for, without the list of all. */
     asked: (site?: Site) => fake.requests.filter((request) => request.champion > 0 && (!site || request.site === site)).map(({ champion }) => champion),
@@ -59,10 +67,14 @@ export function createFakeSources(now: () => number = Date.now) {
     },
   }
 
-  const opponentsOf = ({ site, champion, role }: SourceRequest) =>
+  const opponentsOf = ({ site, champion, role }: SourceRequest, opponentRole = role) =>
     ALL_CHAMPIONS.map(({ key }) => Number(key))
       .filter((id) => id !== champion)
-      .map((id) => ({ id, ...(pairs.get(`${site} ${role} ${champion} ${id}`) ?? { games: fake.games, value: site === 'opgg' ? 50 : 0 }) }))
+      .map((id) => {
+        const inLane = opponentRole === role
+        const usual = { games: inLane ? fake.games : Number(id === OTHER_ROLES && !fake.laneOnly), value: site === 'opgg' ? 50 : 0 }
+        return { id, ...(pairs.get(`${site} ${role} ${champion} ${opponentRole} ${id}`) ?? usual) }
+      })
       .filter(({ games }) => games > 0)
 
   function answerOf(tool: string, request: SourceRequest, opponent?: object): Partial<Answer> {
@@ -106,7 +118,7 @@ export function createFakeSources(now: () => number = Date.now) {
       header: { cid: request.champion, lane, defaultLane: lane, patch: fake.patch.lolalytics },
       enemy_h: ['id', 'wr', 'd1', 'd2', 'pr', 'n'],
       enemy: Object.fromEntries(
-        LOLALYTICS_LANES.map((each) => [each, each === lane ? opponentsOf(request).map(({ id, games, value }) => [id, 50 + value, value, value, 5, games]) : []]),
+        LOLALYTICS_LANES.map((each, i) => [each, opponentsOf(request, ROLES[i]).map(({ id, games, value }) => [id, 50 + value, value, value, 5, games])]),
       ),
     })
     const body = `<!DOCTYPE html><html><body><p>${request.champion}</p><script type="qwik/json">${JSON.stringify({ refs: {}, objs })}</script></body></html>`

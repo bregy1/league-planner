@@ -5,8 +5,8 @@ import { randomUUID } from 'node:crypto'
 import { sameRiotId, type Role } from '../core/match'
 import type { RegionId } from '../core/regions'
 import { parseRiotId } from '../core/rules'
-import type { League, TeamInput, TeamKind } from '../core/team'
-import { account, mastery, match, matchCourse, matchPlayer, matchRaw, syncJob, team, teamAccount, teamPlayer } from './schema'
+import { isDay, type TeamInput, type TeamKind, type TeamMatch } from '../core/team'
+import { account, fixture, mastery, match, matchCourse, matchPlayer, matchRaw, syncJob, team, teamAccount, teamPlayer } from './schema'
 
 type Db = ReturnType<typeof drizzle>
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
@@ -27,8 +27,10 @@ export interface StoredTeam {
   id: string
   kind: TeamKind
   name: string
-  league: League | null
-  matchDay: string | null
+  /** When it was entered. */
+  createdAt: number
+  /** The matches against it, in no particular order. */
+  matches: Omit<TeamMatch, 'daysLeft'>[]
   lookedAt: number | null
   renewedAt: number | null
   /** spec: SCOUT-022 */
@@ -174,8 +176,16 @@ export function createTeamStore(db: Db, changed: () => void): TeamStore {
         .innerJoin(account, eq(account.id, teamAccount.accountId))
         .orderBy(asc(teamAccount.position))
         .all()
-      return teams.map(({ updatedAt: _, ...each }) => ({
+      const matches = db
+        .select({ teamId: fixture.teamId, id: fixture.id, date: fixture.date, league: fixture.league })
+        .from(fixture)
+        .where(isNotNull(fixture.teamId))
+        .all()
+      return teams.map(({ updatedAt, createdAt, league: _, matchDay: __, kept: ___, ...each }) => ({
         ...each,
+        createdAt: createdAt ?? updatedAt,
+        // A day that cannot be read is no day.
+        matches: matches.filter((found) => found.teamId === each.id && isDay(found.date)).map(({ teamId: _, ...found }) => found),
         players: players
           .filter(({ teamId }) => teamId === each.id)
           .map(({ id, name, role, substitute, me }) => {
@@ -193,15 +203,9 @@ export function createTeamStore(db: Db, changed: () => void): TeamStore {
         const old = tx.select().from(team).where(wanted).get()
         if (!old && input.kind === 'enemy' && input.id !== null) throw new Error('Unknown team')
         const id = old?.id ?? randomUUID()
-        const enemy = input.kind === 'enemy'
-        const values = {
-          name: input.name.trim(),
-          league: enemy ? input.league : null,
-          matchDay: enemy ? input.matchDay : null,
-          updatedAt: at,
-        }
+        const values = { name: input.name.trim(), updatedAt: at }
         if (old) tx.update(team).set(values).where(eq(team.id, id)).run()
-        else tx.insert(team).values({ id, kind: input.kind, kept: false, ...values }).run()
+        else tx.insert(team).values({ id, kind: input.kind, kept: false, createdAt: at, ...values }).run()
 
         const players = playersOf(tx, id)
         const links = linksOf(tx, players.map((player) => player.id))
@@ -252,6 +256,9 @@ export function createTeamStore(db: Db, changed: () => void): TeamStore {
         const accounts = linksOf(tx, players).map((link) => link.accountId)
         tx.delete(teamAccount).where(inArray(teamAccount.playerId, players)).run()
         tx.delete(teamPlayer).where(eq(teamPlayer.teamId, teamId)).run()
+        // spec: MATCH-005.S3 — its matches stay, with its name.
+        const name = tx.select({ name: team.name }).from(team).where(eq(team.id, teamId)).get()?.name
+        if (name !== undefined) tx.update(fixture).set({ teamId: null, teamName: name, updatedAt: at }).where(eq(fixture.teamId, teamId)).run()
         tx.delete(team).where(eq(team.id, teamId)).run()
         cleanUp(tx, accounts, at)
       })

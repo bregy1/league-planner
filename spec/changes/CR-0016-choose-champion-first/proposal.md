@@ -9,7 +9,7 @@ The boss, 2026-12-28: "In matchup section, the list can be empty and the user ha
 
 ## Affected
 
-- **IDs:** MODIFIED STAT-015, CNTR-006, CNTR-008, CNTR-009, CNTR-013 · ADDED STAT-024, SET-012 · REMOVED CNTR-007
+- **IDs:** MODIFIED STAT-015, CNTR-005, CNTR-006, CNTR-008, CNTR-009, CNTR-013 · ADDED STAT-024, SET-012 · REMOVED CNTR-007
 - **Screens:** SCR-shell, SCR-champion, SCR-counter, SCR-overview; SCR-matchups goes
 
 ## Regression guards
@@ -20,8 +20,9 @@ The boss, 2026-12-28: "In matchup section, the list can be empty and the user ha
 
 ## Other spec updates
 
-- `design/screens.md`: the four screens. `design/direction.md`: symbols and colours of the groups. `product/assumptions.md`: A-102, A-103.
+- `design/screens.md`: the four screens. `design/direction.md` and `design/tokens.md`: symbols and colours of the pages, colours of the tiers. `product/assumptions.md`: A-55, A-56, A-102, A-103. Written while building.
 
 ## History
 
 - 2026-12-28 opened and approved: asked for by the boss
+- 2026-12-28 while building: CNTR-005.S4 follows CNTR-006.S3; every page has its own colour, not only every group

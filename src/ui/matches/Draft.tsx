@@ -1,0 +1,207 @@
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+import type { Step } from '../../core/advice'
+import { takenIn, withRole, type DraftPage, type Fixture, type FixtureGame, type Side } from '../../core/fixture'
+import type { Role } from '../../core/match'
+import type { ComparisonPage } from '../../core/team'
+import type { Champion, Status } from '../../core/types'
+import { publicHints, PublicSources } from '../PublicNumbers'
+import type { TeamProps } from '../teams'
+import { ago, wholeNumber } from '../time'
+import { useNow } from '../useNow'
+import { Advice } from './Advice'
+import { Chooser } from './Chooser'
+import { turnOf, withEntered, withEntry, withoutEntry, type Slot } from './entry'
+import { Face } from './Face'
+import { Questions } from './Questions'
+import { Bans, Five, Substitutes } from './Sides'
+import type { OpenMatch } from './useMatch'
+
+interface Props extends Pick<TeamProps, 'view' | 'onView' | 'onPage'> {
+  match: OpenMatch
+  page: DraftPage
+  /** As it was entered, also what `page` does not know yet. */
+  fixture: Fixture
+  number: number
+  champions: ReadonlyMap<number, Champion>
+  /** The buttons for the result, and the one that removes the game. */
+  results: ReactNode
+  remove: ReactNode
+  say(text: string): void
+  status: Status
+  attempt: string
+  locale: string
+}
+
+/** The draft of one game with its advice. spec: DRAFT-009 to DRAFT-016, SCOUT-018, SCOUT-020.S3 */
+export function Draft(props: Props) {
+  const { match, page, fixture, number, champions, results, remove, say, status, view, onView, onPage, attempt, locale } = props
+  const { t } = useTranslation()
+  const game = fixture.games.find((each) => each.number === number)!
+  const [slot, setSlot] = useState<Slot | null>(null)
+  const [text, setText] = useState('')
+  /** Where the last champion went in, for "Undo". */
+  const lastAt = useRef<number | null>(null)
+  const field = useRef<HTMLInputElement>(null)
+  const phase = useRef<HTMLElement>(null)
+  /** The field gets the focus when the page opens and after every entry, so that the next name can be typed. */
+  const toField = useRef(game.result === null)
+  const championOf = (id: number): Champion => champions.get(id) ?? { id, name: `#${id}` }
+  const taken = useMemo(() => takenIn(fixture, number), [fixture, number])
+  const advice = useMemo(() => withEntered(page.advice, page.fixture, fixture, number, championOf), [page, fixture, number, champions])
+  const turn = turnOf(game, slot)
+  // Not `useEffect`: it could run after the next click, and take the wish of that click for a page that is gone.
+  useLayoutEffect(() => {
+    if (!toField.current) return
+    toField.current = false
+    ;(field.current ?? phase.current)?.focus({ preventScroll: true })
+  })
+
+  const change = (update: (game: FixtureGame) => FixtureGame) => match.changeGame(number, update)
+  const words = ({ kind, side, number }: Step) => t(`match.turn.${kind}.${side}`, { n: wholeNumber(locale, number) })
+
+  function enter(champion: Champion | null) {
+    if (champion && taken.has(champion.id)) return say(t('match.gone', { champion: champion.name }))
+    const entered = withEntry(game, slot, champion?.id ?? null)
+    if (!entered || !turn) return
+    change((now) => withEntry(now, slot, champion?.id ?? null)?.game ?? now)
+    lastAt.current = entered.at
+    setSlot(null)
+    setText('')
+    toField.current = true
+    const next = turnOf(entered.game, null)
+    say(t('match.entered', { champion: champion?.name ?? t('match.noBan'), place: words(turn), next: next ? words(next) : t('match.complete') }))
+  }
+  function takeBack(at: number, next: Slot | null) {
+    const entry = game.log[at]
+    if (!entry) return
+    change((now) => withoutEntry(now, at)?.game ?? now)
+    say(t('match.takenBack', { champion: entry.champion === null ? t('match.noBan') : championOf(entry.champion).name }))
+    lastAt.current = null
+    setSlot(next)
+    toField.current = true
+  }
+  const slotOf = (at: number) => withoutEntry(game, at)?.slot ?? null
+  function undo() {
+    const at = lastAt.current ?? game.log.length - 1
+    // What was put into a gap leaves the gap open again.
+    takeBack(at, at < game.log.length - 1 ? slotOf(at) : null)
+  }
+  function choose(next: Slot) {
+    setSlot(next)
+    toField.current = true
+  }
+  function setRole(side: Side, { id, name }: Champion, role: Role) {
+    change((now) => withRole(now, advice.places[side], id, role))
+    say(t('match.role.said', { champion: name, role: t(`role.${role}`) }))
+    // The control that was used can be gone, or belong to another champion.
+    toField.current = true
+  }
+  function setPlayer(choice: { id: string }[], player: string) {
+    match.change(
+      'lineup',
+      (now) => ({ ...now, lineup: [...now.lineup.filter((id) => !choice.some((each) => each.id === id)), player] }),
+      ({ id, lineup }) => window.api.setFixtureLineup(id, lineup),
+    )
+  }
+  const bans = (side: Side) => <Bans {...{ side, game, turn, slot, championOf, attempt }} onSlot={choose} onRemove={(at) => takeBack(at, slotOf(at))} />
+  const five = (side: Side) => (
+    <Five
+      {...{ side, advice, turn, slot, attempt, locale }}
+      onSlot={choose}
+      onRemove={({ id }) => {
+        const at = game.log.findIndex(({ champion }) => champion === id)
+        takeBack(at, slotOf(at))
+      }}
+      onRole={(champion, role) => setRole(side, champion, role)}
+    >
+      {page.comparison && <Substitutes side={side} lanes={page.comparison.lanes} lineup={fixture.lineup} onPlayer={setPlayer} />}
+    </Five>
+  )
+  const { after, gone } = advice
+  const then = slot ? t('match.turn.other') : after ? t(`match.then.${after.kind}.${after.side}`) : t('match.then.last')
+  return (
+    <>
+      <div className="tools">
+        <span className="filter" role="group" aria-label={t('match.first')}>
+          {(['us', 'them'] as const).map((each) => (
+            <button key={each} type="button" aria-pressed={game.first === each} onClick={() => change((now) => ({ ...now, first: each }))}>
+              {t(`match.first.${each}`)}
+            </button>
+          ))}
+        </span>
+        <button type="button" disabled={game.log.length === 0} onClick={undo}>
+          {t('match.undo')}
+        </button>
+        <span className="end">
+          {remove}
+          {turn && results}
+        </span>
+      </div>
+      <div className="stage">
+        {bans('us')}
+        <div className="phase">
+          <strong ref={phase} tabIndex={-1}>
+            {turn ? words(turn) : t('match.complete')}
+          </strong>
+          <span>{turn ? then : t('match.complete.text')}</span>
+        </div>
+        {bans('them')}
+        {five('us')}
+        <div className="middle">
+          {turn ? (
+            <>
+              <Chooser
+                {...{ field, text, turn, taken, champions, attempt }}
+                lanes={page.comparison?.lanes ?? []}
+                places={advice.places}
+                onText={setText}
+                onEnter={enter}
+                onEscape={() => (text ? setText('') : setSlot(null))}
+              />
+              <Advice {...{ advice, page, fixture, turn, attempt, locale, onPage }} />
+            </>
+          ) : (
+            <div className="complete">{results}</div>
+          )}
+          {gone.length > 0 && (
+            <div className="goneBefore">
+              <span>{t('match.goneBefore')}</span>
+              <ul>
+                {gone.map((champion) => (
+                  <li key={champion.id}>
+                    <Face champion={champion} attempt={attempt} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+        {five('them')}
+      </div>
+      <Questions
+        {...{ advice, page, fixture, number, view, onView, attempt, locale }}
+        onNote={(ask, note) => change((now) => ({ ...now, notes: { ...now.notes, [ask]: note } }))}
+      />
+      {page.comparison && <DataAge page={page.comparison} status={status} locale={locale} />}
+    </>
+  )
+}
+
+/** How old everything is that the advice stands on, and what is still to come. */
+function DataAge({ page, status, locale }: { page: ComparisonPage; status: Status; locale: string }) {
+  const { t } = useTranslation()
+  const now = useNow()
+  const { loading, loadedAt } = page
+  const said = [
+    loading && t('match.data.loading'),
+    loadedAt !== null && t('match.data.asOf', { ago: ago(t, loadedAt, now) }),
+    ...publicHints(t, page.public, locale),
+  ].filter((text) => text !== false)
+  return (
+    <div className="age">
+      {said.length > 0 && <p>{said.join(' · ')}</p>}
+      <PublicSources state={page.public} patch={status.patch} />
+    </div>
+  )
+}
