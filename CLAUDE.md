@@ -37,7 +37,9 @@ Short version of `spec/tech/architecture.md`; reasons are in `spec/tech/decision
 - Test the running app: `npm run test:app` (windows stay invisible, because the boss uses the PC meanwhile; uses its own data folders and a stand-in for Riot)
 - After a change in `src/data/schema.ts`: `npm run db:generate -- --name <what>`
 
-The data of the installed app is in `%APPDATA%\League Team Planner`. Never delete or change it; tests must always pass `--user-data-dir`.
+The data of the installed app is in `%APPDATA%\League Team Planner`, or in the folder that `storage.json` there names. Never delete or change it; tests must always pass `--user-data-dir`.
+
+Tests keep their data in the folder of the run (`tests/tempFolder.ts`), which is deleted at the end. They must not write anywhere else.
 
 ## Team
 
