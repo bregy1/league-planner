@@ -38,7 +38,7 @@ Each slice is one change request and ends in something usable.
 | 3 | A page per champion with its graphs, hardest and best matchups from own games, solo and flex side by side, new look | see where you win and against whom you lose |
 | 4 | Champion pool, estimate, own rating, learning plan | plan what to learn |
 | 5 | Matchups from OP.GG and Lolalytics, marks, notes, "what do I play?", bans | use it in champion select |
-| 6 | Live game | see who you play against |
+| 6 | Live game, with a link to all players of the lobby | see who you play against |
 | 7 | Installer, update from GitHub, backup, German, polish | give it to a friend for a try |
 | 8+ | v2: enemy team and comparison (needs no server, see SCOUT), team server and login, teams, draft | prepare a match day, draft together |
 | last | Account lookup with guest accounts (LOOK) | look at friends the same way as at yourself |
@@ -92,6 +92,15 @@ Each slice is one change request and ends in something usable.
 - Both teams by lane with rank, champion mastery and lane matchup — MVP
 - Own note and record for the lane opponent — MVP
 - Works from the game itself if Riot's service does not answer (champions only, no ranks) — later
+- **The lobby at a glance**, above all for flex and ranked 5v5 (boss, 2026-12-28), in two steps:
+  1. A button that opens one page in the browser with all players of the lobby (multi-search) — later, can come with slice 6
+  2. A summary of all players inside the app: rank, most played champions, recent form. It has to be there within seconds — later
+
+**To check before the lobby is specified:**
+
+- Whether the app can see the names in a lobby or champion select at all, and in which queues Riot hides them. Hidden names stay hidden; the app does not work around that.
+- Whether OP.GG's interface (ADR-0003, already used for the counters) also gives a summary of a player, fast enough for ten players. League of Graphs can only be linked to: it blocks programs that read its pages (ADR-0003).
+- Whether Riot's own service is fast enough for it: rank and mastery are few requests per player, the last games are many.
 
 ## TEAM — Teams
 
