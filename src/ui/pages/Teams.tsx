@@ -119,6 +119,10 @@ export function Teams({ status, sync, locale, view, onView, onPage }: TeamProps)
     say(kind === 'own' ? t('teams.own.renewing') : t('teams.box.renewing', { name }))
     quietly(window.api.renewTeam(id))
   }
+  function loadAll({ id, kind, name }: Team) {
+    say(kind === 'own' ? t('teams.own.loadingAll') : t('teams.loadingAll', { name }))
+    quietly(window.api.loadSeason(id))
+  }
   function setRole({ id, name }: TeamPlayer, role: Role | null) {
     say(t('teams.role.set', { name, role: t(role ? `role.${role}` : 'teams.role.fromGames') }))
     return store(window.api.setPlayerRole(id, role))
@@ -180,6 +184,7 @@ export function Teams({ status, sync, locale, view, onView, onPage }: TeamProps)
           page={page}
           onChange={() => open(page.own ? draftOf(page.own) : newDraft('own', t('teams.me')))}
           onRenew={renew}
+          onAll={loadAll}
           onCorrected={corrected}
           locale={locale}
         />
@@ -206,6 +211,7 @@ export function Teams({ status, sync, locale, view, onView, onPage }: TeamProps)
               team={chosen}
               page={page}
               onRenew={() => renew(chosen)}
+              onAll={() => loadAll(chosen)}
               onCompare={() => compare(chosen)}
               onRole={setRole}
               onCorrected={corrected}

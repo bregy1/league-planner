@@ -76,6 +76,8 @@ export interface SeedPlayer {
   /** The person using the app, in the own team: stands for the own accounts, so no games are written. */
   me?: boolean
   rank?: FakePlayer['rank']
+  /** Somebody Riot knows already, with other games than the written ones. */
+  known?: FakePlayer
   games: SeedGames[]
 }
 
@@ -112,9 +114,9 @@ export async function seedTeams(folder: string, riot: FakeRiot, teams: SeedTeam[
       now,
     )
     const stored = (await store.teams.list()).find(({ id }) => id === teamId)!
-    for (const [i, { rank, games, me }] of players.entries()) {
+    for (const [i, { rank, games, me, known }] of players.entries()) {
       if (me) continue
-      const fake = riot.player(players[i]!.name, 'EUW', 'euw1', rank)
+      const fake = known ?? riot.player(players[i]!.name, 'EUW', 'euw1', rank)
       const account = stored.players.find((each) => each.name === players[i]!.name)!.accounts[0]!
       const puuid = riot.puuid(fake, GOOD_KEY)
       const ranked = rank ? { tier: rank.tier, division: rank.rank, points: rank.leaguePoints } : {}

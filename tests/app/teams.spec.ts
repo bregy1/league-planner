@@ -173,6 +173,29 @@ async function soloPages(page: Page) {
   return shown
 }
 
+test('@spec SCOUT-022.S1 the rest of the season comes with one click', async () => {
+  const { app, page, stop } = await withSeed(async (folder, riot) => {
+    // Older than the games that are loaded already.
+    const known = riot.player('Falke')
+    play(riot, known, 8, { championId: 157, role: 'TOP' })
+    await seedTeams(folder, riot, [
+      { kind: 'enemy', name: 'Alpenfalken', inDays: 3, players: [{ name: 'Falke', role: 'TOP', known, games: [{ champion: 122, games: 30, wins: 20 }] }] },
+    ])
+  })
+  await openTeamPage(page, 'Teams')
+  await expect(rowOf(page, 'Alpenfalken', 'Falke')).toContainText('30 ranked games')
+  const box = playersOf(page, 'Alpenfalken')
+  await box.getByRole('button', { name: 'Load all games of Alpenfalken' }).click()
+  await expect(rowOf(page, 'Alpenfalken', 'Falke')).toContainText('38 ranked games')
+  // The same button, so the focus is not lost.
+  const season = box.getByRole('button', { name: 'Whole season' })
+  await expect(season).toBeFocused()
+  await expect(season).toHaveAttribute('aria-disabled', 'true')
+  await expect(page.getByRole('status').filter({ hasText: 'Alpenfalken' }).first()).toBeAttached()
+  await shoot(app, page, 'teams-season')
+  await stop()
+})
+
 test('@spec SCOUT-004.S4 SCOUT-009.S1 SCOUT-009.S4 SCOUT-009.S6 SCOUT-009.S7 SCOUT-009.S8 SCOUT-012.S8 past teams wait in the archive, can be compared, and come back with a new match day', async () => {
   const past = (name: string, inDays: number, player: string, champion: number) => ({
     ...{ kind: 'enemy' as const, name, inDays },

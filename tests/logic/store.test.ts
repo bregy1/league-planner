@@ -181,7 +181,7 @@ it('@spec ACC-013.S1 a data file of the version before keeps every account and m
   expect((await store.courses(['acc'])).filter(({ state }) => state === 'open')).toHaveLength(300)
   store.close()
   const after = new Database(file, { readonly: true })
-  expect(after.pragma('user_version', { simple: true })).toBe(6)
+  expect(after.pragma('user_version', { simple: true })).toBe(7)
   after.close()
 })
 
@@ -259,5 +259,47 @@ it('knows at any time which games still need gold, without reading all of them a
   // A new season: none of these games belongs to it.
   await store.recordSuccess('dataDragon', 1, '17.1.1')
   expect(await check([idA, idB])).toBe('')
+  store.close()
+})
+
+it('@spec NFR-PERF-001 what is kept between two questions is never out of date', async () => {
+  const riot = createFakeRiot()
+  const key = [...riot.keys][0] ?? 'key'
+  const names = ['Rowan', 'Foe', 'Mate']
+  const people = names.map((name) => riot.player(name))
+  const store = open()
+  const ids: string[] = []
+  for (const [i, name] of names.entries()) ids.push(await store.addAccount({ name, tag: 'EUW', region: 'euw1', puuid: riot.puuid(people[i]!, key) }, 1))
+  const [rowan, foe, mate] = ids as [string, string, string]
+  const sets = [[rowan], [foe], [mate], [rowan, mate]]
+  /** The same questions to this store and to one that has just been opened. */
+  async function check(step: string) {
+    const answers = async (asked: typeof store) => ({ season: await asked.currentSeason(), count: await asked.countMatches(), games: await Promise.all(sets.map((set) => asked.games(set))) })
+    const fresh = open()
+    expect(await answers(store), step).toEqual(await answers(fresh))
+    fresh.close()
+  }
+  const matches = [[0], [1], [0, 1], [2, 0]].map((who, i) =>
+    riot.play(who.map((n) => people[n]!), { startedAt: Date.UTC(2026, 5, 1 + i), role: 'TOP', patch: i === 3 ? '17.1' : '16.24' }),
+  )
+  await check('nothing')
+  for (const [i, id] of matches.entries()) {
+    const match = readMatch(riot.matchText(id, key))
+    const linked = (n: number) => ({ accountId: ids[n]!, number: match.players.find(({ puuid }) => puuid === riot.puuid(people[n]!, key))!.number })
+    // The first player only: the other one is linked afterwards.
+    const who = [[0], [1], [0, 1], [2, 0]][i]!
+    await store.saveMatch(match, riot.matchText(id, key), [linked(who[0]!)], 2)
+    await check(`match ${i}`)
+    await store.setRating(103, i + 1, 3)
+    await store.setMatchupNote(103, 122, `note ${i}`, 3)
+    await check(`entered ${i}`)
+    if (who[1] !== undefined) await store.linkMatch(id, [linked(who[1])], 4)
+    await check(`linked ${i}`)
+    await store.saveCourse(id, readCourse(riot.courseText(id, key)), 5)
+    await check(`gold ${i}`)
+  }
+  expect((await store.games([rowan])).map(({ gold }) => gold !== null)).toEqual([true, true, true])
+  await store.recordSuccess('dataDragon', 9, '18.1.1')
+  await check('a new patch')
   store.close()
 })

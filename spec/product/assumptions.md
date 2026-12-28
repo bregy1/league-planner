@@ -81,7 +81,7 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-75 | A match is a best of 3 where a champion picked once is gone for both teams (fearless). Rules of the Alpine League; the boss was told | Marking is by hand, so other rules work too | Small |
 | A-76 | "Me" in the own team stands for all own accounts, ticked or not | The team plays against the person, not against one account | Small |
 | A-77 | Public counter numbers are also loaded for the champions of the own team that have 10 games or more in the role, at most six for each player | Needed for answers of team mates; keeps the number of requests low | Small |
-| A-78 | For a team the newest 100 games count, also those of the last season | At the start of a season nobody has games | Small |
+| A-78 | For a team the newest 100 games are loaded by themselves, also those of the last season; the rest of the season after a click (SCOUT-022) | At the start of a season nobody has games. The boss, 2026-12-28: "we have starting data but can still load everything" | Small |
 | A-79 | Games with a tournament code are left out for now | Players report that Riot does not deliver them since April 2026; not tested yet | Medium: a source of information is missing |
 | A-80 | One own team | The boss plays in one | Small |
 | A-81 | A team can have up to 10 players with up to 5 accounts each | More would load for hours | Small |
@@ -95,3 +95,5 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-89 | On a day without new games, only the list of matches is asked for each account of a team, not rank and mastery | One request instead of three; the rank hardly changes without a game | Small |
 | A-90 | An archived team is loaded only by a click, and a match day more than 14 days ago is refused for a new entry | It would vanish into the archive right after saving; most likely a mistyped year | Small |
 | A-91 | The archive is closed when the app starts, and shows the latest match first | It is looked at rarely | Small |
+| A-92 | On the team pages all loaded games of the current season count. As long as a player has fewer than 100 in it, those of the last season count too | The new season starts days before the match in January; without this everybody would have almost no games | Small |
+| A-93 | A season is the year 2010 plus its number, and its matches are asked for from 1 January on | 15 was 2025 and 16 is 2026; it only decides what is loaded, the patch decides what counts (A-28) | Small |

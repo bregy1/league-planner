@@ -262,8 +262,10 @@ export function createRiot({ fetch, clock, paused, address = riotAddress }: Part
       return answer.map(({ championId, championPoints }) => ({ championId, points: championPoints }))
     },
     /** One page of the ranked matches of a player, newest first. */
-    async rankedMatches(region: RegionId, puuid: string, start: number, options?: Options): Promise<string[]> {
-      const query = `type=ranked&start=${start}&count=${LIST_SIZE}`
+    /** `from` and `to` in milliseconds. */
+    async rankedMatches(region: RegionId, puuid: string, start: number, options?: Options, { from, to }: { from?: number; to?: number } = {}): Promise<string[]> {
+      const since = (from === undefined ? '' : `&startTime=${Math.floor(from / 1000)}`) + (to === undefined ? '' : `&endTime=${Math.floor(to / 1000)}`)
+      const query = `type=ranked&start=${start}&count=${LIST_SIZE}${since}`
       const path = `/lol/match/v5/matches/by-puuid/${encodeURIComponent(puuid)}/ids?${query}`
       return check(list, await ask(regionOf(region).cluster, path, options))
     },

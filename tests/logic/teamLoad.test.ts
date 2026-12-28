@@ -769,3 +769,117 @@ it('@spec SCOUT-007.S2 names a fault that only left the mastery missing', async 
   expect(await loadOf('Ash')).toMatchObject({ looking: true, loaded: 1 })
   expect((await world.teamLoad.state()).waiting).toBe('riot')
 })
+
+const loadAll = async (teamId: string) => {
+  world.riot.requests.length = 0
+  await world.teamLoad.renew(teamId, true)
+  await settled()
+}
+
+it('@spec SCOUT-022.S1 SCOUT-006.S4 loads the rest of the season after a click, the newest first', async () => {
+  const ash = person('Ash')
+  const other = person('Ashtwo')
+  const ids: string[] = []
+  // More than a page of Riot's list for the first account.
+  for (let i = 230; i > 0; i--) ids.push(...play([i % 5 === 0 ? other : ash], 1, {}, -(i - 1) * HOUR))
+  const id = await enemy([member('Ash', 'Ash#EUW', 'Ashtwo#EUW')])
+  await load()
+  expect([...matchRequests()].sort()).toEqual(ids.slice(-100).sort())
+  await load()
+  expect(matchRequests()).toHaveLength(100)
+
+  await loadAll(id)
+  expect(matchRequests()).toEqual(ids.slice(0, -100).reverse())
+  expect((await loadOf('Ash')).loaded + (await loadOf('Ashtwo')).loaded).toBe(230)
+  expect((await loadOf('Ash')).open + (await loadOf('Ashtwo')).open).toBe(0)
+}, 60_000)
+
+it('@spec SCOUT-022.S2 every player of every team gets the newest games before the rest of a season goes on', async () => {
+  const played = [play([person('Ash')], 130), play([person('Birch')], 120), play([person('Cedar')], 110)]
+  const first = await enemy(['Ash', 'Birch'], 2, 'Sooner')
+  await enemy(['Cedar'], 9, 'Later')
+  await loadAll(first)
+  const order = matchRequests().map((id) => played.findIndex((ids) => ids.includes(id)))
+  // 200 of the first team, 100 of the second, and only then the older ones of the first.
+  expect(order.slice(200, 300)).toEqual(Array<number>(100).fill(2))
+  expect(order.slice(300).sort()).toEqual([...Array<number>(30).fill(0), ...Array<number>(20).fill(1)])
+}, 60_000)
+
+it('@spec SCOUT-022.S3 loads the last season as well as long as a player has few games in this one', async () => {
+  const ash = person('Ash')
+  const birch = person('Birch')
+  const lastYear = (player: FakePlayer, count: number, year = 2025) =>
+    Array.from({ length: count }, (_, i) => world.riot.play([player], { startedAt: Date.UTC(year, 5, 1) + i * HOUR, patch: `${year - 2010}.11`, minutes: 14 }))
+  const wanted = lastYear(ash, 105)
+  lastYear(ash, 1, 2024)
+  const unwanted = lastYear(birch, 3)
+  play([ash], 20)
+  play([birch], 115)
+  const id = await enemy(['Ash', 'Birch'])
+  await load()
+  // The newest 100, whatever season they are from.
+  expect((await loadOf('Ash')).loaded).toBe(100)
+  await loadAll(id)
+  expect((await loadOf('Ash')).loaded).toBe(125)
+  expect((await loadOf('Birch')).loaded).toBe(115)
+  expect(matchRequests()).toEqual(expect.arrayContaining(wanted.slice(0, 25)))
+  expect(unwanted.some((each) => matchRequests().includes(each))).toBe(false)
+  // Both look the same way on the next day: one request each.
+  world.pass(DAY)
+  world.riot.requests.length = 0
+  await load()
+  expect(kinds()).toEqual(['list', 'list'])
+}, 60_000)
+
+it('@spec SCOUT-022.S4 stays complete with more than 100 new games, and a new player gets the whole season too', async () => {
+  const ash = person('Ash', 110)
+  person('Birch', 130)
+  const id = await enemy(['Ash'], 9)
+  await loadAll(id)
+  world.pass(6 * DAY)
+  play([ash], 120)
+  await load()
+  expect((await loadOf('Ash')).loaded).toBe(230)
+
+  const [stored] = await world.store.teams.list()
+  const kept = { ...member('Ash'), id: stored!.players[0]!.id }
+  await world.store.teams.save(
+    { id, kind: 'enemy', name: 'Owls', league: 'alpine', region: 'euw1', matchDay: stored!.matchDay, players: [kept, member('Birch')] },
+    world.now(),
+  )
+  await load()
+  expect((await loadOf('Birch')).loaded).toBe(130)
+  expect((await loadOf('Ash')).loaded).toBe(230)
+}, 60_000)
+
+it('@spec SCOUT-022.S4 loads the whole season of a player that another team had with the newest games on the same day', async () => {
+  person('Ash', 130)
+  await enemy(['Ash'], 2, 'Sooner')
+  await load()
+  const id = await enemy(['Ash'], 9, 'Later')
+  await load()
+  expect((await loadOf('Ash')).loaded).toBe(100)
+  await loadAll(id)
+  expect(kinds().filter((kind) => kind !== 'match')).toEqual(['list', 'list'])
+  expect((await loadOf('Ash')).loaded).toBe(130)
+}, 60_000)
+
+it('@spec SCOUT-022.S5 SCOUT-006.S6 loads the season of a past team after a click, also when the app was closed in between', async () => {
+  person('Ash', 130)
+  const id = await enemy(['Ash'], 1)
+  await load()
+  world.pass(20 * DAY)
+  world.answered = () => {
+    if (matchRequests().length === 11) void world.teamLoad.stop()
+  }
+  await loadAll(id)
+  world.answered = undefined
+  expect((await loadOf('Ash')).loaded).toBe(110)
+  await world.restart()
+  await load()
+  expect((await loadOf('Ash')).loaded).toBe(130)
+  world.pass(DAY)
+  world.riot.requests.length = 0
+  await load()
+  expect(world.riot.requests).toEqual([])
+}, 60_000)

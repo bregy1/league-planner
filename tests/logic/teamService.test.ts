@@ -247,6 +247,46 @@ it('@spec SCOUT-008.S3 looks for new games when the player asks', async () => {
   expect((await page()).enemies[0]!.players[0]!.games).toBe(3)
 })
 
+it('@spec SCOUT-022.S1 SCOUT-022.S3 says how far the whole season is, and counts only this season once there is enough of it', async () => {
+  const ann = person('Ann')
+  play(ann, 130)
+  const id = await save(enemy(['Ann']))
+  await loaded()
+  const shown = async () => {
+    const [team] = (await page()).enemies
+    return { games: team!.players[0]!.games, expected: team!.players[0]!.expected, wholeSeason: team!.wholeSeason }
+  }
+  expect(await shown()).toEqual({ games: 100, expected: 100, wholeSeason: false })
+  world.answered = () => {
+    if (world.riot.matchRequests().length === 111) void world.teamLoad.stop()
+  }
+  await teams().loadSeason(id)
+  await loaded()
+  world.answered = undefined
+  expect(await shown()).toEqual({ games: 110, expected: 130, wholeSeason: true })
+  await world.teamLoad.start()
+  await loaded()
+  expect(await shown()).toEqual({ games: 130, expected: 130, wholeSeason: true })
+})
+
+it('@spec SCOUT-022.S3 SCOUT-022.S6 counts all own games of the season, and those of the last one while there are few', async () => {
+  const rowan = person('Rowan')
+  const lastYear = Array.from({ length: 30 }, (_, i) => world.riot.play([rowan], { startedAt: Date.UTC(2025, 5, 1) + i * HOUR, patch: '15.11' }))
+  expect(lastYear).toHaveLength(30)
+  play(rowan, 90)
+  await world.add('Rowan#EUW')
+  await save(own([me()]))
+  await loaded()
+  const mine = async () => (await page()).own!
+  expect((await mine()).players[0]).toMatchObject({ games: 120, expected: 120 })
+  // Nothing of a team is to be loaded, so there is nothing to click.
+  expect((await mine()).wholeSeason).toBe(true)
+  world.pass(100 * HOUR)
+  play(rowan, 60)
+  await world.update()
+  expect((await mine()).players[0]).toMatchObject({ games: 150, expected: 150 })
+})
+
 /** Every kind of request that the loader of the teams sends. */
 const REQUESTS = {
   lookup: '/riot/account/',

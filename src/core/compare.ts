@@ -13,7 +13,7 @@ export interface ComparePlayer {
   substitute: boolean
   /** In any order. */
   accounts: TeamAccount[]
-  /** The newest first, at most `TEAM_GAMES`. */
+  /** The newest first, as `gamesOfSeason` gives them. */
   games: Game[]
   mastery: ReadonlyMap<number, number>
   /** More games are to come. */

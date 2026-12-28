@@ -31,6 +31,8 @@ export interface StoredTeam {
   matchDay: string | null
   lookedAt: number | null
   renewedAt: number | null
+  /** spec: SCOUT-022 */
+  wholeSeason: boolean
   players: StoredPlayer[]
 }
 
@@ -52,13 +54,14 @@ export interface TeamStore {
   correct(accountId: string, found: Person, region: RegionId, at: number): Promise<{ id: string; existed: boolean }>
   /** Whether a team that has this account has the person somewhere else already, so that a correction would be one too many. */
   holds(accountId: string, found: Person, region: RegionId): Promise<boolean>
-  /** Sets `checkedAt`, but not of an account that has become an own one in the meantime. */
-  accountChecked(accountId: string, at: number): Promise<void>
+  /** Sets `checkedAt` and `listedFrom`, but not of an account that has become an own one in the meantime. */
+  accountChecked(accountId: string, at: number, listedFrom: number | null): Promise<void>
   setRole(playerId: string, role: Role | null, at: number): Promise<void>
   /** Every player of the team was looked at. */
   looked(teamId: string, at: number): Promise<void>
   /** The player of the app asked for a new look (SCOUT-008.S3). */
-  renew(teamId: string, at: number): Promise<void>
+  /** `wholeSeason`: from now on not only the newest games. */
+  renew(teamId: string, at: number, wholeSeason?: boolean): Promise<void>
 }
 
 /** Somebody as Riot describes them. */
@@ -155,7 +158,7 @@ export function createTeamStore(db: Db, changed: () => void): TeamStore {
 
   const newAccount = (name: string, tag: string, region: RegionId, at: number): AccountRow => ({
     ...{ id: randomUUID(), updatedAt: at, name, tag, region, position: 0, own: false, selected: false, notFound: false },
-    ...{ puuid: null, tier: null, division: null, points: null, checkedAt: null, nameCheckedAt: null, masteryAt: null, removedAt: null },
+    ...{ puuid: null, tier: null, division: null, points: null, checkedAt: null, listedFrom: null, nameCheckedAt: null, masteryAt: null, removedAt: null },
   })
 
   const set = (teamId: string, values: Partial<typeof team.$inferInsert>, at: number) =>
@@ -323,14 +326,14 @@ export function createTeamStore(db: Db, changed: () => void): TeamStore {
       return rows.some((row) => others.has(row.id) && isPerson(row, found, region))
     },
 
-    async accountChecked(accountId, at) {
+    async accountChecked(accountId, at, listedFrom) {
       const row = db.select().from(account).where(eq(account.id, accountId)).get()
-      if (row && !isShown(row)) db.update(account).set({ checkedAt: at, updatedAt: at }).where(eq(account.id, accountId)).run()
+      if (row && !isShown(row)) db.update(account).set({ checkedAt: at, listedFrom, updatedAt: at }).where(eq(account.id, accountId)).run()
     },
     async setRole(playerId, role, at) {
       db.update(teamPlayer).set({ role, updatedAt: at }).where(eq(teamPlayer.id, playerId)).run()
     },
     looked: async (teamId, at) => set(teamId, { lookedAt: at }, at),
-    renew: async (teamId, at) => set(teamId, { renewedAt: at }, at),
+    renew: async (teamId, at, wholeSeason) => set(teamId, { renewedAt: at, ...(wholeSeason && { wholeSeason }) }, at),
   }
 }

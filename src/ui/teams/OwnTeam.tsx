@@ -5,12 +5,14 @@ import { Tip } from '../Tip'
 import { useNow } from '../useNow'
 import { CorrectRiotId } from './CorrectRiotId'
 import { FewGames } from './FewGames'
+import { LoadAll } from './LoadAll'
 import { gamesOf, isBusy, loadedPlayers, whatNow } from './progress'
 
 interface Props {
   page: TeamsPage
   onChange(): void
   onRenew(own: Team): void
+  onAll(own: Team): void
   onCorrected(riotId: string): void
   locale: string
 }
@@ -22,7 +24,7 @@ function inOrder(players: TeamPlayer[]): TeamPlayer[] {
 }
 
 /** spec: SCOUT-003, SCOUT-007, SCOUT-008.S3 */
-export function OwnTeam({ page, onChange, onRenew, onCorrected, locale }: Props) {
+export function OwnTeam({ page, onChange, onRenew, onAll, onCorrected, locale }: Props) {
   const { t } = useTranslation()
   const now = useNow()
   const { own } = page
@@ -38,6 +40,7 @@ export function OwnTeam({ page, onChange, onRenew, onCorrected, locale }: Props)
             <Tip text={t('teams.box.renew.meaning')} label={t('teams.own.renew')} onClick={() => onRenew(own)}>
               {t('teams.box.renew')}
             </Tip>
+            <LoadAll team={own} label={t('teams.own.all')} onAll={() => onAll(own)} />
             <button type="button" onClick={onChange}>
               {t('teams.own.change')}
             </button>

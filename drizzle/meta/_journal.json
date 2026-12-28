@@ -43,6 +43,13 @@
       "when": 1798463185469,
       "tag": "0005_teams",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798482200179,
+      "tag": "0006_team_season",
+      "breakpoints": true
     }
   ]
 }

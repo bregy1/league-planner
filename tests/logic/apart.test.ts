@@ -109,7 +109,7 @@ async function load(people: FakePlayer[], newest = 100): Promise<void> {
     }
     const known = await store.knownMatches(account.id)
     await store.addJobs(account.id, (played.get(player) ?? []).slice(-newest).filter((id) => !known.has(id)), at)
-    await store.teams.accountChecked(account.id, at)
+    await store.teams.accountChecked(account.id, at, null)
   }
   for (const { matchId, accountId } of await store.openMatches((await store.teams.followed()).map(({ id }) => id))) {
     // Riot does not deliver one of them.

@@ -33,6 +33,10 @@
   gap: 8px;
   margin-inline-start: auto;
 }
+.teams-buttons [aria-disabled='true'] {
+  color: var(--ink-dim);
+  cursor: default;
+}
 .teams-box > header .tip {
   font-weight: 400;
 }

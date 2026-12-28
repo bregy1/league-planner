@@ -9,6 +9,7 @@ import { Tip } from '../Tip'
 import { useNow } from '../useNow'
 import { CorrectRiotId } from './CorrectRiotId'
 import { FewGames } from './FewGames'
+import { LoadAll } from './LoadAll'
 import { gamesOf, isOpen, loadedPlayers, waitOf, whatNow } from './progress'
 
 interface Actions {
@@ -22,11 +23,12 @@ interface Props extends Actions {
   team: Team
   page: TeamsPage
   onRenew(): void
+  onAll(): void
   onCompare(): void
 }
 
 /** The players of the chosen enemy team. spec: SCOUT-005, SCOUT-007, SCOUT-008.S3, SCOUT-011 */
-export function TeamPlayers({ team, page, onRenew, onCompare, ...actions }: Props) {
+export function TeamPlayers({ team, page, onRenew, onAll, onCompare, ...actions }: Props) {
   const { t } = useTranslation()
   const now = useNow()
   const { id, name, players } = team
@@ -50,6 +52,7 @@ export function TeamPlayers({ team, page, onRenew, onCompare, ...actions }: Prop
           <Tip text={t('teams.box.renew.meaning')} label={t('teams.box.renew.of', { name })} onClick={onRenew}>
             {t('teams.box.renew')}
           </Tip>
+          <LoadAll team={team} label={t('teams.all.of', { name })} onAll={onAll} />
           <button type="button" onClick={onCompare}>
             {t('teams.box.compare')}
           </button>

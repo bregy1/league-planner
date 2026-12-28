@@ -35,6 +35,8 @@ export const account = sqliteTable('account', {
   points: integer('points'),
   /** Last complete look for new matches. */
   checkedAt: integer('checked_at'),
+  /** spec: SCOUT-022 — of an account that only teams need: every ranked match since then was listed. Empty when only the newest were. */
+  listedFrom: integer('listed_from'),
   nameCheckedAt: integer('name_checked_at'),
   /** spec: POOL-009 — when mastery was last asked for. */
   masteryAt: integer('mastery_at'),
@@ -76,8 +78,12 @@ export const matchPlayer = sqliteTable(
     /** Gold at 15 minutes. Empty until it is loaded, or when Riot has none (STAT-009). */
     gold: integer('gold'),
   },
-  // spec: NFR-PERF-001 — the numbers of an account are found without reading every match.
-  (t) => [uniqueIndex('match_player_number').on(t.matchId, t.number), index('match_player_account').on(t.accountId)],
+  // spec: NFR-PERF-001 — the numbers of an account, and which champions there are, are found without reading every match.
+  (t) => [
+    uniqueIndex('match_player_number').on(t.matchId, t.number),
+    index('match_player_account').on(t.accountId),
+    index('match_player_champion').on(t.championId),
+  ],
 )
 
 /** Riot's complete answer, compressed. In a table of its own, so that the statistics stay fast. */
@@ -227,6 +233,8 @@ export const team = sqliteTable('team', {
   /** spec: SCOUT-008 — when every player was looked at, and when the player of the app last asked for it. */
   lookedAt: integer('looked_at'),
   renewedAt: integer('renewed_at'),
+  /** spec: SCOUT-022 — not only the newest games were asked for. */
+  wholeSeason: yesNo('whole_season').default(false),
 })
 
 export const teamPlayer = sqliteTable(

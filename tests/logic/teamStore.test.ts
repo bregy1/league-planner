@@ -212,8 +212,8 @@ it('@spec SCOUT-008.S1 SCOUT-008.S3 keeps what the daily look needs', async () =
   await store.teams.save(await inputOf(id), 40)
   expect(await teamOf(id)).toMatchObject({ lookedAt: 10, renewedAt: 20 })
 
-  await store.teams.accountChecked(kai, 50)
-  await store.teams.accountChecked(own, 50)
+  await store.teams.accountChecked(kai, 50, null)
+  await store.teams.accountChecked(own, 50, null)
   expect((await store.allAccounts()).map((row) => [row.name, row.checkedAt])).toEqual([['Rowan', null], ['Kai', 50]])
 })
 

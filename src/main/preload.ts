@@ -23,6 +23,7 @@ const api: Api = {
   saveTeam: (team) => ipcRenderer.invoke('saveTeam', team),
   removeTeam: (id) => ipcRenderer.invoke('removeTeam', id),
   renewTeam: (id) => ipcRenderer.invoke('renewTeam', id),
+  loadSeason: (teamId) => ipcRenderer.invoke('loadSeason', teamId),
   setPlayerRole: (playerId, role) => ipcRenderer.invoke('setPlayerRole', playerId, role),
   correctRiotId: (accountId, riotId) => ipcRenderer.invoke('correctRiotId', accountId, riotId),
   getComparison: (...input) => ipcRenderer.invoke('getComparison', ...input),

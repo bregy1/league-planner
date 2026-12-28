@@ -63,7 +63,8 @@ export function createTeamService({ store, riot, sync, teamLoad, counterLoad, cl
       accounts: accounts.map(toTeamAccount),
       games: games.length,
       gamesInRole: place.role === null ? 0 : inRole(member, place.role).length,
-      expected: unlisted ? TEAM_GAMES : Math.min(TEAM_GAMES, games.length + open),
+      // Before their list is there, at most the newest ones are to be expected.
+      expected: Math.max(games.length + open, unlisted ? TEAM_GAMES : 0),
       champions: new Set(games.map(({ champion }) => champion.id)).size,
       state,
     }
@@ -98,6 +99,8 @@ export function createTeamService({ store, riot, sync, teamLoad, counterLoad, cl
       archived: inArchive(team),
       loadedAt: lookedAt,
       renewing: lookedAt !== null && looking,
+      // spec: SCOUT-022.S6
+      wholeSeason: team.wholeSeason || members.every(({ accounts }) => accounts.every(isOwnShown)),
       doneAt: await endOf(members, load),
       players,
     }
@@ -156,6 +159,12 @@ export function createTeamService({ store, riot, sync, teamLoad, counterLoad, cl
     /** spec: SCOUT-008.S3 */
     async renewTeam(id: string): Promise<void> {
       await teamLoad.renew(id)
+      changed()
+    },
+
+    /** spec: SCOUT-022 */
+    async loadSeason(teamId: string): Promise<void> {
+      await teamLoad.renew(teamId, true)
       changed()
     },
 

@@ -49,4 +49,4 @@ Decided by the boss: "We start with keeping anything, and just have teams be arc
 - 14 days after its match day an enemy team moves to an archive on the page Teams. Everything loaded for it stays, so the next match against the same team starts with it. "Keep" is no longer needed.
 - It is deleted only by hand, with the same rules as before: games of an own account or another team stay.
 - An archived team is not loaded without a click.
-- **Space:** measured 18 KB per game on the PC with all tables, so a team of seven with 100 games each takes at most 13 MB; twenty opponents a year are about 250 MB. If that gets too much, the complete answers of Riot can be left out for others: they are 10.8 of the 18 KB.
+- **Space:** measured 18 KB per game on the PC with all tables. A team of seven with 100 games each takes at most 13 MB, twenty opponents a year about 250 MB. With the whole season on request (CR-0013) and 800 games each, a team takes about 100 MB, twenty opponents about 2 GB. If that gets too much, the complete answers of Riot can be left out for others: they are 10.8 of the 18 KB.

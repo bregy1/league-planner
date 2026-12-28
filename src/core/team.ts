@@ -1,5 +1,5 @@
 // What the screens and the app core share about teams. spec: SCOUT
-import type { Role } from './match'
+import { seasonOf, type Role } from './match'
 import type { RegionId } from './regions'
 import { parseRiotId } from './rules'
 import type { Champion, PublicState, Rank } from './types'
@@ -12,8 +12,18 @@ export type League = (typeof LEAGUES)[number]
 
 /** spec: A-81 — the last one is the length of a name. */
 export const TEAM_LIMITS = { players: 10, accounts: 5, name: 40 } as const
-/** spec: A-74 — so many ranked games of each player are loaded, the newest ones. */
+/** spec: A-78, A-92 — so many games are a start: the newest ones are loaded without a click, and with so many in this season the last one is not needed. */
 export const TEAM_GAMES = 100
+/**
+ * The games that count for a player in a team: the current season, and the last one too while the current one has fewer than
+ * `TEAM_GAMES` (A-92). `games` and the answer have the newest first. spec: SCOUT-022.S3
+ */
+export function gamesOfSeason<T extends { patch: string }>(games: T[], season: number | null): T[] {
+  if (season === null) return games
+  const since = (first: number) => games.filter(({ patch }) => seasonOf(patch)! >= first)
+  const current = since(season)
+  return current.length >= TEAM_GAMES ? current : since(season - 1)
+}
 /** spec: SCOUT-006.S3, SCOUT-013 — with so many a player can be judged for the first time. */
 export const TEAM_FIRST = 20
 /** spec: SCOUT-007.S3, ADR-0007 — fewer games in the role say little about a player. */
@@ -115,7 +125,7 @@ export interface TeamPlayer {
   chosen: { role: Role | null; substitute: boolean }
   /** For `me` all accounts in the sidebar. */
   accounts: TeamAccount[]
-  /** Loaded ranked games, at most `TEAM_GAMES`. */
+  /** Loaded ranked games that count. */
   games: number
   /** Those of them in the role above. */
   gamesInRole: number
@@ -144,6 +154,8 @@ export interface Team {
   loadedAt: number | null
   /** Somebody looks for new games of its players, or would if nothing held it up (SCOUT-007.S2). False while a new team loads for the first time. */
   renewing: boolean
+  /** All games of the season were asked for, or come anyway. False: only the newest `TEAM_GAMES` (SCOUT-022). */
+  wholeSeason: boolean
   /** Expected end of what this team still has to load, after the teams before it (SCOUT-007). Null when it is loaded, or waits. */
   doneAt: number | null
   /** In the order they were entered. */

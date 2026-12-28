@@ -312,6 +312,7 @@ function start() {
   handleData('saveTeam', teamInputs.saveTeam, (service, ...input) => service.saveTeam(...input))
   handleData('removeTeam', teamInputs.team, (service, ...input) => service.removeTeam(...input))
   handleData('renewTeam', teamInputs.team, (service, ...input) => service.renewTeam(...input))
+  handleData('loadSeason', teamInputs.team, (service, ...input) => service.loadSeason(...input))
   handleData('setPlayerRole', teamInputs.setPlayerRole, (service, ...input) => service.setPlayerRole(...input))
   handleData('correctRiotId', teamInputs.correctRiotId, (service, ...input) => service.correctRiotId(...input))
   handleData('getComparison', teamInputs.getComparison, (service, ...input) => service.getComparison(...input))

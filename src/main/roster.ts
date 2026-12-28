@@ -2,7 +2,7 @@
 import { lineup, type Place } from '../core/lineup'
 import { ROLES, type Role } from '../core/match'
 import { FEW, type Game } from '../core/stats'
-import { TEAM_GAMES, type TeamAccount } from '../core/team'
+import { gamesOfSeason, type TeamAccount } from '../core/team'
 import type { AccountRow, Store } from '../data/store'
 import type { StoredPlayer, StoredTeam } from '../data/teams'
 import type { TeamLoadState } from './teamLoad'
@@ -15,8 +15,10 @@ export interface Member {
   player: StoredPlayer
   /** For `me` all accounts in the sidebar, ticked or not (SCOUT-003). */
   accounts: AccountRow[]
-  /** The newest first, over all accounts. */
+  /** Those that count, the newest first, over all accounts. */
   games: Game[]
+  /** Older ones are stored as well. */
+  reachesBack: boolean
   place: Place
 }
 
@@ -27,11 +29,13 @@ export const inRole = ({ games }: Pick<Member, 'games'>, role: Role | null) => g
 /** spec: SCOUT-011 — in the order in which the players were entered. */
 export async function membersOfTeam(store: Store, team: StoredTeam): Promise<Member[]> {
   const sidebar = team.players.some(({ me }) => me) ? (await store.accounts()).filter(isOwnShown) : []
+  const season = await store.currentSeason()
   const members: Omit<Member, 'place'>[] = []
   for (const player of team.players) {
     const accounts = player.me ? sidebar : player.accounts
-    const games = accounts.length > 0 ? (await store.games(accounts.map(({ id }) => id))).slice(0, TEAM_GAMES) : []
-    members.push({ player, accounts, games })
+    const stored = accounts.length > 0 ? await store.games(accounts.map(({ id }) => id)) : []
+    const games = gamesOfSeason(stored, season)
+    members.push({ player, accounts, games, reachesBack: games.length < stored.length })
   }
   const places = lineup(
     members.map(({ player: { id, role, substitute }, games }) => {
@@ -69,14 +73,14 @@ export function oftenPlayed(member: Member): Wanted[] {
 }
 
 /** What is still to come for a player. */
-export async function outstanding(store: Store, { accounts, games }: Member, loads: TeamLoadState['accounts']) {
+export async function outstanding(store: Store, { accounts, reachesBack }: Member, loads: TeamLoadState['accounts']) {
   let open = 0
   /** Nobody knows yet how many matches there are. */
   let unlisted = false
   for (const account of accounts) {
     if (isOwnShown(account)) {
-      // The own update also loads older games, which a team does not need.
-      if (games.length >= TEAM_GAMES) continue
+      // The own update loads the newest first, and also older games, which a team does not need.
+      if (reachesBack) continue
       open += (await store.progress([account.id])).open
       unlisted ||= !account.notFound && account.checkedAt === null
     } else {

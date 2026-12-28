@@ -32,14 +32,19 @@ function measure(page: Page, control: string, values: string[]) {
 }
 
 const ROLES = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'] as const
-/** 1,500 matches of other teams: three of five players with 100 games on five champions each. The own team stands for the own accounts. */
+/** Three teams of five players with 100 games on five champions each, the next one with a whole season of 600. The own team stands for the own accounts. */
 const TEAMS: SeedTeam[] = [
   ...['Alpenfalken', 'Bergwoelfe', 'Gratlaeufer'].map((name, team): SeedTeam => ({
     ...{ kind: 'enemy', name, inDays: 3 + team },
     players: ROLES.map((role, i) => ({
       ...{ name: `Gast ${team}${i}`, role },
-      games: [122, 266, 157, 238, 517].map((champion, n) => ({ champion, games: 30 - n * 5, wins: 15 - n * 2 })),
+      games: [122, 266, 157, 238, 517].map((champion, n) => ({ champion, games: (30 - n * 5) * (team === 0 ? 6 : 1), wins: (15 - n * 2) * (team === 0 ? 6 : 1) })),
     })),
+  })),
+  // spec: SCOUT-009 — two years of opponents in the archive.
+  ...Array.from({ length: 60 }, (_, i): SeedTeam => ({
+    ...{ kind: 'enemy', name: `Alt ${i}`, inDays: -20 - i },
+    players: ROLES.map((role) => ({ name: `Alt ${i}${role[0]}`, role, games: [] })),
   })),
   { kind: 'own', name: 'own', players: [{ name: 'Ich', role: 'TOP', me: true, games: [] }] },
 ]

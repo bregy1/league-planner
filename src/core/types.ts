@@ -499,6 +499,8 @@ export interface Api {
   removeTeam(id: string): Promise<void>
   /** Looks for new games of every player now. */
   renewTeam(id: string): Promise<void>
+  /** Loads every game of the season for every player, not only the newest. */
+  loadSeason(teamId: string): Promise<void>
   /** Null: from their games. */
   setPlayerRole(playerId: string, role: Role | null): Promise<void>
   /** Gives an account of a team that Riot does not find its correct Riot ID. `existed`: refused, because it is in this team already (SCOUT-005.S3). */
