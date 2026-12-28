@@ -1,5 +1,5 @@
 // A team while it is being entered. spec: SCOUT-001 to SCOUT-004
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { readRiotIds } from '../../core/riotIds'
 import { TEAM_LIMITS, teamProblem, type PlayerInput, type Team, type TeamInput, type TeamKind, type TeamProblem } from '../../core/team'
 
@@ -29,10 +29,17 @@ export type DraftProblem = TeamProblem | 'accounts' | 'format' | 'existed'
 let last = 0
 const newKey = () => ++last
 
-/** The form stays as it is while another page is open, so that nothing entered is lost. */
+/** The form stays as it is while another page is open, so that nothing entered is lost. spec: SCOUT-004.S5 */
 let kept: Editing | null = null
 export function useEditing() {
   const [editing, setEditing] = useState(kept)
+  useEffect(
+    () => () => {
+      // A team that was only looked at.
+      if (kept && kept.first.id !== null && !isChanged(kept)) kept = null
+    },
+    [],
+  )
   function edit(next: Editing | null) {
     kept = next
     setEditing(next)

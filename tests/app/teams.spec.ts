@@ -188,6 +188,49 @@ async function soloPages(page: Page) {
   return shown
 }
 
+test('@spec SCOUT-004.S5 a form in which nothing was changed is closed when the page is left, one with a change stays', async () => {
+  const { page, stop } = await withSeed((folder, riot) =>
+    seedTeams(folder, riot, [
+      { kind: 'own', name: '', players: [{ name: 'Nino', role: 'MIDDLE', games: [{ champion: 103, games: 3, wins: 2 }] }] },
+      { kind: 'enemy', name: 'Bergwoelfe', players: [{ name: 'Quarz', role: 'TOP', games: [{ champion: 157, games: 3, wins: 1 }] }] },
+    ]),
+  )
+  const save = page.getByRole('button', { name: say('teams.form.save') })
+  const awayAndBack = async () => {
+    await openTeamPage(page, 'Overview')
+    await openTeamPage(page, 'Teams')
+  }
+  await openTeamPage(page, 'Teams')
+  const change = page.getByRole('button', { name: say('teams.own.change') })
+  await change.click()
+  await expect(save).toBeVisible()
+  await awayAndBack()
+  await expect(change).toBeVisible()
+  await expect(save).toHaveCount(0)
+
+  await change.click()
+  const name = page.getByLabel(say('teams.form.playerName', { n: 1 }))
+  await name.fill('Nina')
+  await awayAndBack()
+  await expect(name).toHaveValue('Nina')
+  // Taken back, nothing is changed.
+  await name.fill('Nino')
+  await awayAndBack()
+  await expect(change).toBeVisible()
+  await expect(save).toHaveCount(0)
+
+  // The same for an enemy team, also by way of the other area.
+  const enemy = page.getByRole('region', { name: 'Change Bergwoelfe' })
+  await teamList(page).getByRole('button', { name: say('teams.menu', { name: 'Bergwoelfe' }) }).click()
+  await page.getByRole('button', { name: say('teams.change') }).click()
+  await expect(enemy).toBeVisible()
+  await openSolo(page, 'Overview')
+  await openTeamPage(page, 'Teams')
+  await expect(enemy).toHaveCount(0)
+  await expect(playersOf(page, 'Bergwoelfe')).toBeVisible()
+  await stop()
+})
+
 test('@spec SCOUT-022.S1 the rest of the season comes with one click', async () => {
   const { app, page, stop } = await withSeed(async (folder, riot) => {
     // Older than the games that are loaded already.
