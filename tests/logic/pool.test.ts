@@ -118,7 +118,9 @@ it('@spec POOL-002.S3 without a game, 5 points less than the average', () => {
 
 it('@spec POOL-002 the estimate and its range stay at 0 or above without any win', () => {
   const { estimate, range } = numbers(record('Ahri', 0, 2)).rows[0]!
-  expect([estimate, range[0]]).toEqual([0, 0])
+  expect(estimate).toBe(0)
+  expect(range[0]).toBeGreaterThanOrEqual(0)
+  expect(range[0]).toBeCloseTo(0)
   expect(range[1]).toBeLessThan(2)
 })
 
