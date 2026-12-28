@@ -65,6 +65,8 @@ test('@spec STAT-011.S1 STAT-011.S3 STAT-011.S4 the most played champions can be
   await expect(most.locator('tbody tr')).toHaveCount(7)
   await expect(most.getByRole('button', { name: /^Show/ })).toHaveCount(0)
   await page.getByLabel('Queue').selectOption('All queues')
+  // Until the answer is there, the last row is still the one of flex.
+  await expect(most.locator('tbody tr')).toHaveCount(9)
   await most.locator('button.champion').last().click()
   await expect(page.getByRole('main').locator('header').first()).toContainText('2 games')
   await stop()
