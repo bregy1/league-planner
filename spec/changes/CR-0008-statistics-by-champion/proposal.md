@@ -1,6 +1,6 @@
 # CR-0008 Statistics for one own champion
 
-- **Type:** change · **Status:** approved · **Opened:** 2026-12-28
+- **Type:** change · **Status:** verified · **Opened:** 2026-12-28
 - **Intent:** The player sees all statistics, above all those per opponent, for one of their champions.
 
 ## Why
@@ -34,3 +34,4 @@ When closing: `design/screens.md`: SCR-statistics has a filter for the own champ
 ## History
 
 - 2026-12-28 opened and approved: the boss asked for exactly this; the small choices are recorded as A-58
+- 2026-12-28 verified
