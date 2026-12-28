@@ -1,0 +1,270 @@
+// The most important rule of the storage: nothing of other people reaches the own pages. spec: SCOUT-010, ADR-0006
+import Database from 'better-sqlite3'
+import { dirname, join } from 'node:path'
+import { beforeEach, expect, it } from 'vitest'
+import { findPlayer, QUEUES, ROLES } from '../../src/core/match'
+import type { PlayerInput, TeamInput } from '../../src/core/team'
+import type { Filters, Grouping } from '../../src/core/types'
+import type { Service } from '../../src/main/service'
+import { readMatch } from '../../src/sources/riot'
+import type { FakePlayer, GameOptions } from '../fakeRiot'
+import { ALL_GAMES, createWorld, HOUR, KEY, type World } from './world'
+
+let world: World
+beforeEach(async () => {
+  world = createWorld()
+  await world.service.submitKey(KEY)
+  return () => world.close()
+})
+
+/** Everything that changes something. Every other call of the service is read and compared below. */
+type Writes =
+  | 'setMark'
+  | 'saveMatchupNote'
+  | 'rateChampion'
+  | 'setPoolStatus'
+  | 'savePlan'
+  | 'submitKey'
+  | 'addAccount'
+  | 'reconnectAccount'
+  | 'removeAccount'
+  | 'moveAccount'
+  | 'selectAccounts'
+  | 'update'
+  | 'open'
+const writes: Record<Writes, true> = {
+  ...{ setMark: true, saveMatchupNote: true, rateChampion: true, setPoolStatus: true, savePlan: true, submitKey: true },
+  ...{ addAccount: true, reconnectAccount: true, removeAccount: true, moveAccount: true, selectAccounts: true, update: true, open: true },
+}
+
+/** The times of the last update move with every update, whatever is in the teams. */
+const TIMES = new Set(['lastAt', 'lastSuccessAt', 'lastErrorAt', 'versionAt'])
+
+/** What every page of the area "Solo" shows, for all sorts of choices on it. */
+async function pages(): Promise<unknown> {
+  const { service } = world
+  const filters: Filters[] = [ALL_GAMES, { ...ALL_GAMES, period: 'season' }, { ...ALL_GAMES, queue: QUEUES[0] }]
+  const groupings: Grouping[] = ['champion', 'role', 'queue']
+  const champions = await service.getChampions()
+  const each = <T, R>(values: readonly T[], read: (value: T) => Promise<R>) => Promise.all(values.map(read))
+  const reads: Record<Exclude<keyof Service, Writes>, () => Promise<unknown>> = {
+    getState: () => service.getState(),
+    getOverview: () => each(filters, (filter) => service.getOverview(filter, 100)),
+    getStatistics: () => each(filters, (filter) => each(groupings, (grouping) => service.getStatistics(filter, grouping, 'any', null))),
+    getChampion: () => each(champions, ({ id }) => service.getChampion(ALL_GAMES, id, 'lane', 100)),
+    getPool: () => service.getPool(),
+    getChampions: () => service.getChampions(),
+    getPlayedIn: () => service.getPlayedIn(),
+    getCounterPick: () => each(ROLES, (role) => service.getCounterPick(role, null, true)),
+    getMatchups: () => each([null, ...champions.map(({ id }) => id)], (id) => service.getMatchups(id, true)),
+  }
+  // A new call of the service belongs into one of the two lists.
+  expect(Object.keys(service).sort()).toEqual([...Object.keys(reads), ...Object.keys(writes)].sort())
+  const answers: Record<string, unknown> = {}
+  for (const [name, read] of Object.entries(reads)) answers[name] = await read()
+  // Older games weigh less, and the clock of the test goes on, so the last digits move.
+  const steady = (key: string, value: unknown) =>
+    TIMES.has(key) ? undefined : typeof value === 'number' && !Number.isInteger(value) ? Number(value.toFixed(3)) : value
+  return JSON.parse(JSON.stringify(answers, steady))
+}
+
+/** Every table but those of the teams. */
+function tables(): Record<string, unknown[]> {
+  const db = new Database(join(dirname(world.keyFile), 'planner.sqlite'), { readonly: true })
+  const names = db.prepare("select name from sqlite_master where type = 'table' and name not like 'team%' and name not like 'sqlite%'").pluck().all()
+  const rows = (name: string) =>
+    (db.prepare(`select * from "${name}" order by id`).all() as Record<string, unknown>[]).map((row) =>
+      // Whose place in a shared match it was may be written again.
+      name === 'match_player' ? { ...row, updated_at: 0 } : row,
+    )
+  const all = Object.fromEntries((names as string[]).map((name) => [name, rows(name)]))
+  db.close()
+  return all
+}
+
+const played = new Map<FakePlayer, string[]>()
+function play(players: FakePlayer[], options: GameOptions = {}): string {
+  const id = world.riot.play(players, { startedAt: world.now() - HOUR, minutes: 14, ...options })
+  for (const each of players) played.set(each, [...(played.get(each) ?? []), id])
+  return id
+}
+
+const person = (name: string, riotIds: string[], me = false): PlayerInput => ({ id: null, name, me, role: null, substitute: false, riotIds })
+const enemyTeam = (players: PlayerInput[]): TeamInput => ({
+  ...{ id: null, kind: 'enemy', name: 'Owls', league: 'alpine', matchDay: '2027-01-16', region: 'euw1', players },
+})
+
+/** What a load of the teams writes, the newest `newest` matches of everybody that only a team follows. */
+async function load(people: FakePlayer[], newest = 100): Promise<void> {
+  const { store } = world
+  const at = world.now()
+  for (const account of await store.teams.followed()) {
+    const player = people.find(({ name }) => name === account.name)!
+    if (!account.own) {
+      const found = { puuid: world.riot.puuid(player, KEY), nameCheckedAt: at, tier: 'CHALLENGER', division: 'I', points: 900 }
+      await store.changeAccount(account.id, found, at)
+      await store.saveMastery(account.id, [{ championId: 999, points: 5_000_000 }, { championId: 266, points: 9 }], at)
+    }
+    const known = await store.knownMatches(account.id)
+    await store.addJobs(account.id, (played.get(player) ?? []).slice(-newest).filter((id) => !known.has(id)), at)
+    await store.teams.accountChecked(account.id, at)
+  }
+  for (const { matchId, accountId } of await store.openMatches((await store.teams.followed()).map(({ id }) => id))) {
+    // Riot does not deliver one of them.
+    if (matchId === 'EUW1_1') {
+      await store.countTry(matchId, [accountId], at)
+      continue
+    }
+    const text = (await store.rawMatch(matchId)) ?? world.riot.matchText(matchId, KEY)
+    const match = readMatch(text)
+    const links = (await store.teams.followed()).flatMap((account) => {
+      const found = findPlayer(match, account)
+      return found ? [{ accountId: account.id, number: found.number }] : []
+    })
+    await store.saveMatch(match, text, links, at)
+  }
+}
+
+async function arrange() {
+  played.clear()
+  const names = ['Rowan', 'Second', 'Old', 'Foe', 'Mate', 'Fill', 'More', 'Else']
+  const people = names.map((name) => world.riot.player(name))
+  const [rowan, second, old, foe, mate, fill, more, other] = people as [
+    FakePlayer, FakePlayer, FakePlayer, FakePlayer, FakePlayer, FakePlayer, FakePlayer, FakePlayer,
+  ]
+  for (let i = 0; i < 6; i++) play([rowan], { startedAt: world.now() - (20 + i) * HOUR, championId: 266, win: i % 2 === 0, minutes: 30 })
+  for (let i = 0; i < 3; i++) play([second], { startedAt: world.now() - (30 + i) * HOUR, championId: 103, role: 'MIDDLE' })
+  play([old], { startedAt: world.now() - 40 * HOUR })
+  // Somebody on the own side and somebody on the other side.
+  play([rowan, mate, fill, more, other, foe], { startedAt: world.now() - 10 * HOUR, championId: 266 })
+  await world.add('Rowan#EUW', 'Second#EUW', 'Old#EUW')
+  // With the names of Data Dragon, as after every start of the app.
+  await world.update()
+  const removed = (await world.store.accounts()).find(({ name }) => name === 'Old')!.id
+  await world.service.removeAccount(removed)
+  await world.service.rateChampion(266, 4)
+  await world.service.savePlan(103, 20, 'note')
+  await world.idle()
+
+  // Everything that could leak: a new season, champions nobody else has, and games where the own ones played.
+  play([foe], { patch: '17.1', championId: 999, startedAt: world.now() - HOUR })
+  play([mate], { patch: '17.1', championId: 157, role: 'JUNGLE' })
+  play([foe], { championId: 266, win: true, minutes: 30, against: { TOP: 122 } })
+  play([foe], { number: 1 })
+
+  async function addTeams(): Promise<string[]> {
+    const at = world.now()
+    const ids = [
+      await world.store.teams.save(enemyTeam([person('F', ['Foe#EUW']), person('O', ['Old#EUW']), person('R', ['Rowan#EUW'])]), at),
+      await world.store.teams.save(
+        { ...enemyTeam([person('Me', [], true), person('S', ['Second#EUW']), person('M', ['Mate#EUW'])]), kind: 'own', name: '', league: null, matchDay: null },
+        at,
+      ),
+    ]
+    await load(people)
+    return ids
+  }
+  const removeTeams = async (ids: string[]) => {
+    for (const id of ids) await world.store.teams.remove(id, world.now())
+  }
+  return { addTeams, removeTeams }
+}
+
+it('@spec SCOUT-009.S3 adding, loading and deleting teams leaves every other row as it was', async () => {
+  const { addTeams, removeTeams } = await arrange()
+  const before = tables()
+  const ids = await addTeams()
+  // Something was loaded at all, also in the shared match.
+  expect(tables().match!.length).toBe(before.match!.length + 3)
+  expect(tables().account!.length).toBe(before.account!.length + 2)
+  await removeTeams(ids)
+  // The removed own account was looked at for its team. Nothing else is different.
+  const looked = (all: Record<string, unknown[]>) => ({
+    ...all,
+    account: (all.account as { name: string }[]).map((row) => (row.name === 'Old' ? { ...row, checked_at: 0, updated_at: 0 } : row)),
+  })
+  expect(looked(tables())).toEqual(looked(before))
+}, 60_000)
+
+it('@spec SCOUT-010.S1 SCOUT-010.S2 no own page changes with teams, after an own update and after they are gone', async () => {
+  const { addTeams, removeTeams } = await arrange()
+  const before = await pages()
+  const ids = await addTeams()
+  expect(await world.store.currentSeason()).toBe(16)
+  expect(await pages()).toEqual(before)
+  await world.update()
+  expect(await pages()).toEqual(before)
+  await removeTeams(ids)
+  expect(await pages()).toEqual(before)
+  await world.update()
+  expect(await pages()).toEqual(before)
+}, 60_000)
+
+it('@spec SCOUT-010.S3 a team player who is added in the sidebar becomes an own account with all games', async () => {
+  const foe = world.riot.player('Foe')
+  for (let i = 130; i > 0; i--) play([foe], { startedAt: world.now() - i * HOUR })
+  const teamId = await world.store.teams.save(enemyTeam([person('F', ['Foe#EUW'])]), world.now())
+  await load([foe], 100)
+  const theirs = (await world.store.allAccounts())[0]!
+  expect(await world.store.countMatches()).toBe(0)
+  // A try that was counted for the team.
+  await world.store.addJobs(theirs.id, [played.get(foe)![0]!], world.now())
+  for (let i = 0; i < 3; i++) await world.store.countTry(played.get(foe)![0]!, [theirs.id], world.now())
+
+  const [id] = await world.add('Foe#EUW')
+  expect(id).toBe(theirs.id)
+  expect((await world.state()).accounts).toMatchObject([{ id, name: 'Foe', selected: true }])
+  expect((await world.overview()).games).toBe(130)
+  // Nothing the team had was asked for again.
+  expect(world.riot.matchRequests()).toHaveLength(30)
+  await world.store.teams.remove(teamId, world.now())
+  expect((await world.overview()).games).toBe(130)
+}, 60_000)
+
+it('@spec SCOUT-010.S4 ACC-002.S3 a removed account that a team goes on loading comes back with every game', async () => {
+  const rowan = world.riot.player('Rowan')
+  for (let i = 0; i < 3; i++) play([rowan], { startedAt: world.now() - (500 + i) * HOUR })
+  const [id] = await world.add('Rowan#EUW')
+  const teamId = await world.store.teams.save(enemyTeam([person('R', ['Rowan#EUW'])]), world.now())
+  await world.service.removeAccount(id!)
+  // More than a page of Riot's list since then, of which the team loads the newest 100.
+  for (let i = 130; i > 0; i--) play([rowan], { startedAt: world.now() - i * HOUR })
+  await load([rowan], 100)
+  expect((await world.state()).accounts).toEqual([])
+  expect(await world.store.games([id!])).toHaveLength(103)
+
+  await world.add('Rowan#EUW')
+  expect((await world.overview()).games).toBe(133)
+  await world.service.removeAccount(id!)
+  expect(await world.store.games([id!])).toHaveLength(133)
+  await world.store.teams.remove(teamId, world.now())
+  expect(await world.store.countMatches()).toBe(133)
+}, 60_000)
+
+it('@spec ACC-013.S2 a removed own account gets the match that a team stored before the own update', async () => {
+  const rowan = world.riot.player('Rowan')
+  const old = world.riot.player('Old')
+  const foe = world.riot.player('Foe')
+  const [, removed] = await world.add('Rowan#EUW', 'Old#EUW')
+  await world.service.removeAccount(removed!)
+  await world.store.teams.save(enemyTeam([person('F', ['Foe#EUW'])]), world.now())
+  const shared = play([rowan, old, foe])
+  await load([foe])
+  expect(await world.store.countMatches()).toBe(0)
+  await world.update()
+  expect(world.riot.matchRequests()).not.toContain(shared)
+  expect(await world.store.games([removed!])).toHaveLength(1)
+}, 60_000)
+
+it('@spec SCOUT-010.S1 the calls for accounts do not touch an account of a team', async () => {
+  world.riot.player('Rowan')
+  const [own] = await world.add('Rowan#EUW')
+  await world.store.teams.save(enemyTeam([person('F', ['Foe#EUW'])]), world.now())
+  const theirs = (await world.store.teams.followed())[0]!
+  await expect(world.service.removeAccount(theirs.id)).rejects.toThrow()
+  await expect(world.service.reconnectAccount(theirs.id, 'Rowan#EUW')).rejects.toThrow()
+  await world.service.moveAccount(theirs.id, 0)
+  await world.service.selectAccounts([own!, theirs.id])
+  expect((await world.store.teams.followed())[0]).toEqual(theirs)
+  expect((await world.state()).accounts.map(({ id }) => id)).toEqual([own])
+})

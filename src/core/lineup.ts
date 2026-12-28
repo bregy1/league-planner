@@ -16,8 +16,6 @@ export interface Place {
   substitute: boolean
 }
 
-/** So that a free role is filled also by somebody who never played it. Far below any difference between shares. */
-const FILLED = 1e-6
 const NOISE = 1e-9
 
 const total = ({ games }: LineupPlayer) => ROLES.reduce((sum, role) => sum + (games[role] ?? 0), 0)
@@ -40,10 +38,11 @@ function spread(players: LineupPlayer[], free: Role[]): Map<string, Role> {
 
     const share = (role: Role) => (player.games[role] ?? 0) / total(player)
     let found: { value: number; roles: Map<string, Role> } | null = null
-    // The order decides between equal values: a place before none, then the role the player knows better.
+    // The first of equal values stays: a place before none, so that a free role is filled also without a game in it (SCOUT-011),
+    // then the role the player knows better.
     for (const role of [...open.toSorted((a, b) => share(b) - share(a)), null]) {
       const rest = best(index + 1, open.filter((other) => other !== role))
-      const value = rest.value + (role ? share(role) + FILLED : 0)
+      const value = rest.value + (role ? share(role) : 0)
       if (found && value <= found.value + NOISE) continue
       found = { value, roles: role ? new Map([...rest.roles, [player.id, role]]) : rest.roles }
     }

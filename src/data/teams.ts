@@ -104,11 +104,18 @@ export function createTeamStore(db: Db, changed: () => void): TeamStore {
       .filter((id) => !needed.has(id))
     if (unused.length === 0) return
     const played = tx.select({ id: matchPlayer.matchId }).from(matchPlayer).where(inArray(matchPlayer.accountId, unused)).all()
+    // And stored ones that were only on their list, because somebody else had played them as well.
+    const listed = tx
+      .select({ id: match.id })
+      .from(syncJob)
+      .innerJoin(match, eq(match.riotId, syncJob.riotMatchId))
+      .where(inArray(syncJob.accountId, unused))
+      .all()
     tx.update(matchPlayer).set({ accountId: null, updatedAt: at }).where(inArray(matchPlayer.accountId, unused)).run()
     tx.delete(mastery).where(inArray(mastery.accountId, unused)).run()
     tx.delete(syncJob).where(inArray(syncJob.accountId, unused)).run()
     tx.delete(account).where(inArray(account.id, unused)).run()
-    deleteUnused(tx, played.map(({ id }) => id))
+    deleteUnused(tx, [...played, ...listed].map(({ id }) => id))
   }
 
   /** spec: SCOUT-004 — the rows of the accounts of a team, with those that exist already, so that nothing is loaded again. */

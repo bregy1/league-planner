@@ -167,7 +167,8 @@ function answering(us: Side, input: CompareInput): (enemy: Champion) => Answer[]
       const games = members.find((member) => member.champion.id === champion.id)!.games
       const own = round(parts.average + parts.champion!)
       const matchup = lane === null && parts.own === null ? null : round((lane ?? 0) + (parts.own ?? 0))
-      return { champion, games, few: games < FEW, own, matchup, total, tie: false }
+      const known = parts.matchup !== null || parts.own !== null
+      return { champion, games, few: games < FEW, own, matchup, known, total, tie: false }
     })
     rows.sort((a, b) => Number(a.few) - Number(b.few))
     return rows.map((row, i) => ({ ...row, tie: i > 0 && !row.few && round(rows[0]!.total - row.total) < TIE }))
@@ -254,7 +255,7 @@ function lanePlayer(side: Side): LanePlayer {
 }
 
 /** The champions a line-up plays, for `both`. */
-const played = (sides: (Side | null)[]) =>
+const championsOf = (sides: (Side | null)[]) =>
   new Set(sides.flatMap((side) => (!side ? [] : side.stage === 'mastery' ? side.uses : side.player.games).map(({ champion }) => champion.id)))
 
 interface Candidate {
@@ -301,7 +302,7 @@ export function compareTeams(input: CompareInput): Pick<ComparisonPage, 'lanes' 
       us: lane?.us ? side(lane.us, role, input, false) : null,
     }
   })
-  const [theirs, ours] = [played(sides.map(({ them }) => them)), played(sides.map(({ us }) => us))]
+  const [theirs, ours] = [championsOf(sides.map(({ them }) => them)), championsOf(sides.map(({ us }) => us))]
   const candidates: Candidate[] = []
 
   const lanes = sides.map(({ role, choice, them, us }): Lane => {
@@ -328,7 +329,7 @@ export function compareTeams(input: CompareInput): Pick<ComparisonPage, 'lanes' 
         const against = [...answers].flatMap(([id, rows]) => {
           const row = use.gone ? undefined : rows.find(({ champion }) => champion.id === use.champion.id)
           const enemy = them!.uses.find(({ champion }) => champion.id === id)!.champion
-          return row ? [{ champion: enemy, matchup: row.matchup, total: row.total }] : []
+          return row ? [{ champion: enemy, matchup: row.matchup, known: row.known, total: row.total }] : []
         })
         against.sort((a, b) => b.total - a.total || a.champion.name.localeCompare(b.champion.name))
         return { ...use, both: theirs.has(use.champion.id), estimate: estimate === undefined ? null : round(estimate), against }

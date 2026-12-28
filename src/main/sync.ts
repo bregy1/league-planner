@@ -121,11 +121,14 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
 
   /** Fetches a match unless it is stored already, and links it to the own accounts in it. */
   async function load(matchId: string, wantedBy: AccountRow[], signal: AbortSignal): Promise<number> {
+    /** Whether everybody who asked for it was found. */
+    const complete = (links: Link[]) => wantedBy.every(({ id }) => links.some((link) => link.accountId === id))
     const stored = await store.rawMatch(matchId)
     if (stored !== null) {
       const match = readMatch(stored)
-      const links = linksTo(match, wantedBy)
-      if (links.length === wantedBy.length) {
+      // Everybody in it, as for a new one: a team may have stored it, and a removed own account may have played in it.
+      const links = linksTo(match, await store.allAccounts())
+      if (complete(links)) {
         await store.linkMatch(matchId, links, clock.now())
         return match.startedAt
       }
@@ -134,7 +137,7 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
     const match = readMatch(answer)
     // Accounts of teams as well, so that their matches are not asked for again.
     const links = linksTo(match, await store.allAccounts())
-    if (match.id !== matchId || wantedBy.some(({ id }) => !links.some((link) => link.accountId === id))) {
+    if (match.id !== matchId || !complete(links)) {
       throw new SourceError('unexpected')
     }
     await store.saveMatch(match, answer, links, clock.now())

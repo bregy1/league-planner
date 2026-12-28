@@ -151,6 +151,20 @@ it('@spec SCOUT-014.S1 gives Fiora and Pyke the numbers of the example', () => {
   expect([whole(pyke.value), whole(pyke.low), whole(pyke.high)]).toEqual([4, -3, 11])
 })
 
+it('@spec SCOUT-015.S1 says worth with a range completely above 0, else probably', () => {
+  const result = mockTeams()
+  expect([rowOf(result, 'Fiora').ban!.verdict, rowOf(result, 'Pyke').ban!.verdict]).toEqual(['worth', 'probably'])
+})
+
+it('@spec SCOUT-015.S1 the range is wider with fewer than 30 games in the role', () => {
+  const spread = (games: number) => {
+    const { ban, share } = inTop({ them: person('them', [...record('Fiora', games - 10, games - 10), ...record('Jax', 10, 0)]) }).theirs('Fiora')
+    return (ban!.high - ban!.low) / 2 / share
+  }
+  expect(spread(29)).toBeCloseTo(11, 0)
+  expect(spread(30)).toBeCloseTo(8, 0)
+})
+
 it.each([
   ['as they are', {}],
   ['with a substitute', { lineup: { JUNGLE: 'Murmel' } }],
@@ -182,6 +196,8 @@ it('@spec SCOUT-016.S1 the answer is the own estimate plus the matchup, the best
   const { answers } = rowOf(mockTeams(), 'Fiora')
   expect(answers[0]).toMatchObject({ champion: { name: 'Gnar' }, own: 54.1, matchup: 1.2, total: 55.3, tie: false })
   for (const { own, matchup, total } of answers) expect(total).toBeCloseTo(own + matchup!, 9)
+  // Less than 2 points behind the best one is a tie.
+  expect(answers.filter(({ tie }) => tie).map(({ champion }) => champion.name)).toEqual(['Malphite', 'Aatrox'])
 })
 
 it('@spec SCOUT-017.S1 shows how an own champion stands against each of theirs', () => {
@@ -243,7 +259,8 @@ it('@spec SCOUT-012.S4 marks what both play, what has few games and what is new'
 
 it('@spec SCOUT-012.S5 names the most played champion of another role from 5 games on', () => {
   const them = (games: number) => person('them', [...record('Fiora', 40, 20), ...record('Sylas', games, 3, 'JUNGLE'), ...record('Vi', 1, 0, 'JUNGLE')])
-  expect(inTop({ them: them(5) }).lane.them!.also).toEqual({ champion: named('Sylas'), role: 'JUNGLE', games: 5 })
+  // Four games on Sylas and one on Vi are five in the role.
+  expect(inTop({ them: them(4) }).lane.them!.also).toEqual({ champion: named('Sylas'), role: 'JUNGLE', games: 4 })
   expect(inTop({ them: them(3) }).lane.them!.also).toBeNull()
 })
 
@@ -287,11 +304,19 @@ it('@spec SCOUT-014.S3 takes the average of our player without a champion of 10 
   expect(found.theirs('Fiora').answers).toMatchObject([{ champion: { name: 'Teemo' }, few: true, tie: false }])
 })
 
-it('@spec SCOUT-014.S4 counts a matchup without public numbers as 0', () => {
+it('@spec SCOUT-014.S4 counts only the general strength of the enemy when nothing is known about the pair', () => {
   const them = person('them', record('Fiora', 30, 15))
-  const found = inTop({ them, us: person('us', record('Teemo', 30, 15)) })
-  const [answer] = found.theirs('Fiora').answers
-  expect([answer!.matchup, answer!.total]).toEqual([null, answer!.own])
+  const us = person('us', record('Teemo', 30, 15))
+  const [without] = inTop({ them, us }).theirs('Fiora').answers
+  expect(without).toMatchObject({ matchup: null, known: false, total: without!.own })
+  const strong = inTop({ them, us, general: { Fiora: 1.5 } })
+  expect(strong.theirs('Fiora').answers[0]).toMatchObject({ matchup: -1.5, known: false })
+  expect(strong.ours('Teemo').against[0]).toMatchObject({ matchup: -1.5, known: false })
+  const [listed] = inTop({ them, us, general: { Fiora: 1.5 }, matchups: [['Teemo', 'Fiora', 2]] }).theirs('Fiora').answers
+  expect(listed).toMatchObject({ matchup: 2, known: true })
+  // One own game in it is something, too.
+  const met = record('Teemo', 30, 15).map((game, i) => (i === 0 ? { ...game, opponent: named('Fiora') } : game))
+  expect(inTop({ them, us: person('us', met) }).theirs('Fiora').answers[0]).toMatchObject({ known: true })
 })
 
 it('@spec SCOUT-014.S5 gives no value with fewer than 10 games', () => {
@@ -328,6 +353,10 @@ it('@spec SCOUT-015.S3 names a much played champion that is not listed, with the
   expect(reasons([])).toEqual([['Fiora', 'notBetter', null], ['Jax', 'notBetter', null]])
   const few = inTop({ them: person('them', record('Fiora', 9, 5)) })
   expect(few.answered).toMatchObject([{ reason: 'tooFew' }])
+  // 35% of the games is much, 34% is not.
+  const named35 = (games: number) => inTop({ them: person('them', [...record('Fiora', games, 0), ...record('Jax', 100 - games, 50)]) }).answered.map(({ champion }) => champion.name)
+  expect(named35(35)).toContain('Fiora')
+  expect(named35(34)).not.toContain('Fiora')
 })
 
 it('@spec SCOUT-015.S4 lists nothing when no value reaches 2', () => {

@@ -40,7 +40,6 @@ import {
   publicLoad,
   sourceState,
   syncJob,
-  teamAccount,
 } from './schema'
 import { createTeamStore, type TeamStore } from './teams'
 
@@ -296,14 +295,21 @@ function createStore(sqlite: Database.Database): Store {
   function link(tx: Tx, matchId: string, riotMatchId: string, links: Link[], at: number) {
     lastCourses = undefined
     for (const { accountId, number } of links) {
-      const row = tx.select({ own: account.own }).from(account).where(eq(account.id, accountId)).get()
+      const row = tx.select({ own: account.own, removedAt: account.removedAt }).from(account).where(eq(account.id, accountId)).get()
       // Deleted in the meantime.
       if (!row) continue
-      // spec: SCOUT-010 — an account of a team takes only a free place, so never one of an own account.
-      const free = or(isNull(matchPlayer.accountId), eq(matchPlayer.accountId, accountId))
+      // spec: SCOUT-010 — a shown account may take any place. A removed one only a free one or one of a team, and an
+      // account of a team only a free one, so that no game disappears from the own pages.
+      const ofTeams = tx.select({ id: account.id }).from(account).where(eq(account.own, false))
+      const free = or(
+        isNull(matchPlayer.accountId),
+        eq(matchPlayer.accountId, accountId),
+        row.own ? inArray(matchPlayer.accountId, ofTeams) : undefined,
+      )
+      const shown = row.own && row.removedAt === null
       tx.update(matchPlayer)
         .set({ accountId, updatedAt: at })
-        .where(and(eq(matchPlayer.matchId, matchId), eq(matchPlayer.number, number), row.own ? undefined : free))
+        .where(and(eq(matchPlayer.matchId, matchId), eq(matchPlayer.number, number), shown ? undefined : free))
         .run()
       tx.delete(syncJob)
         .where(and(eq(syncJob.riotMatchId, riotMatchId), eq(syncJob.accountId, accountId)))
@@ -395,11 +401,12 @@ function createStore(sqlite: Database.Database): Store {
     },
     async changeAccount(id, change, at) {
       db.transaction((tx) => {
-        // Tries that were counted for a team never count for an own account (SCOUT-006.S7).
+        // spec: SCOUT-006.S7 — an account that becomes an own one or comes back may have tries that were counted for a team.
         if (change.own) {
-          const row = tx.select({ own: account.own }).from(account).where(eq(account.id, id)).get()
-          const inTeam = tx.select({ id: teamAccount.id }).from(teamAccount).where(eq(teamAccount.accountId, id)).limit(1).get()
-          if (row?.own === false || inTeam) tx.update(syncJob).set({ tries: 0, updatedAt: at }).where(eq(syncJob.accountId, id)).run()
+          const row = tx.select({ own: account.own, removedAt: account.removedAt }).from(account).where(eq(account.id, id)).get()
+          if (row && (!row.own || row.removedAt !== null)) {
+            tx.update(syncJob).set({ tries: 0, updatedAt: at }).where(eq(syncJob.accountId, id)).run()
+          }
         }
         tx.update(account).set({ ...change, updatedAt: at }).where(eq(account.id, id)).run()
       })

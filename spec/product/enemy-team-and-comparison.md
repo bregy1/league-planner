@@ -146,7 +146,7 @@ Who is the next opponent, what do they play, what is worth a ban, and what do we
   - **S1** Given the teams of the mockup, then Fiora has +8 with the parts +9.1 (better on it) and +1.3 (harder for us) and a range from +2 to +14, and Pyke +4 with a range from −3 to +11.
   - **S2** Given a player with a single champion, then the others count as one the player would have to learn.
   - **S3** Given no champion of ours with 10 games or more in the role, then the average of our player is the answer.
-  - **S4** Given no public numbers for a pair, then the matchup counts as 0 and the page says so.
+  - **S4** Given neither public numbers nor own games for a pair, then only the general strength of the enemy champion counts (0 when that is unknown too), and the page says that nothing is known about the pair.
   - **S5** Given a champion with fewer than 10 games, then it gets no value and is called "too few games".
 
 ### SCOUT-015 What is worth a ban

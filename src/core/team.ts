@@ -196,6 +196,8 @@ export interface Answer {
   own: number
   /** What the opponent changes: the merged public numbers and own games in it. Null when nothing is known; it counts as 0. */
   matchup: number | null
+  /** False: nothing is known about this pair, so `matchup` is only how strong the opponent is in general (SCOUT-014.S4). */
+  known: boolean
   total: number
   /** Less than 2 points behind the best one. */
   tie: boolean
@@ -212,7 +214,7 @@ export interface OurChampion extends ChampionUse {
   /** Null as long as only the mastery is known. */
   estimate: number | null
   /** The same against each champion of the lane opponent that is not gone, the best first. */
-  against: { champion: Champion; matchup: number | null; total: number }[]
+  against: Pick<Answer, 'champion' | 'matchup' | 'known' | 'total'>[]
 }
 
 export interface LanePlayer {

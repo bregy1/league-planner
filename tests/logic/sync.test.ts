@@ -1,4 +1,5 @@
 import { beforeEach, expect, it } from 'vitest'
+import { createLimiter } from '../../src/sources/limiter'
 import type { FakePlayer } from '../fakeRiot'
 import { ALL_GAMES, createWorld, DAY, HOUR, KEY, MINUTE, OTHER_KEY, type World } from './world'
 
@@ -535,4 +536,64 @@ it('says when an update ended because of a fault on this PC', async () => {
   world.store.saveMatch = save
   await world.update()
   expect((await world.state()).sync).toMatchObject({ failed: false, stored: 2 })
+})
+
+it('@spec SCOUT-006.S1 says when own matches are being loaded, and when the gold alone goes on', async () => {
+  const player = world.riot.player('Rowan')
+  // Long enough for gold at 15 minutes.
+  for (let i = 3; i > 0; i--) world.riot.play([player], { startedAt: world.now() - i * HOUR })
+  const seen: string[] = []
+  const stop = world.sync.onStart(() => seen.push(`start after ${world.riot.matchRequests().length}`))
+  await world.sync.idle()
+  expect(world.sync.isRunning()).toBe(false)
+
+  let idle: Promise<void> | undefined
+  world.answered = () => {
+    if (world.riot.matchRequests().length === 1) idle ??= world.sync.idle().then(() => void seen.push(`idle with ${world.riot.courseRequests().length} courses`))
+  }
+  await world.add('Rowan#EUW')
+  await idle
+  // Before the first request, and free again before the gold.
+  expect(seen).toEqual(['start after 0', 'idle with 0 courses'])
+  expect(world.riot.courseRequests()).toHaveLength(3)
+
+  seen.length = 0
+  world.answered = undefined
+  await world.update()
+  expect(seen).toEqual(['start after 3'])
+  stop()
+  await world.update()
+  expect(seen).toHaveLength(1)
+})
+
+it('@spec SCOUT-006.S1 an update that starts during the gold is announced, and a stopped one frees the wait', async () => {
+  const player = world.riot.player('Rowan')
+  for (let i = 3; i > 0; i--) world.riot.play([player], { startedAt: world.now() - i * HOUR })
+  let starts = 0
+  world.sync.onStart(() => starts++)
+  let again = false
+  world.answered = () => {
+    if (world.riot.courseRequests().length === 1 && !again) {
+      again = true
+      expect(world.sync.isRunning()).toBe(false)
+      world.sync.start()
+      expect(world.sync.isRunning()).toBe(true)
+    }
+  }
+  await world.add('Rowan#EUW')
+  expect(starts).toBe(2)
+
+  world.answered = undefined
+  world.sync.start()
+  const idle = world.sync.idle()
+  await world.sync.stop()
+  await idle
+  expect(world.sync.isRunning()).toBe(false)
+})
+
+it('@spec SCOUT-006.S1 a load for a team leaves a part of the limit to everything else', async () => {
+  const limiter = createLimiter({ now: () => 0, wait: async () => {} })
+  for (let i = 0; i < 14; i++) await limiter.take('team')
+  expect(limiter.delay('team')).toBeGreaterThan(0)
+  expect(limiter.delay('course')).toBe(0)
 })
