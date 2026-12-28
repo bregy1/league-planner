@@ -269,6 +269,7 @@
   "pool.dialog.goal": "Ziel in Spielen",
   "pool.dialog.goal.wrong": "Eine ganze Zahl von {{least}} bis {{most}}.",
   "pool.dialog.note.tooLong": "Höchstens {{most}} Zeichen. Das sind {{n}}.",
+  "pool.dialog.failed": "Das konnte nicht gespeichert werden. Dein Text ist noch da.",
   "pool.dialog.add": "Hinzufügen",
   "pool.dialog.save": "Speichern",
   "pool.dialog.cancel": "Abbrechen",

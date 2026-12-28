@@ -269,6 +269,7 @@
   "pool.dialog.goal": "Goal in games",
   "pool.dialog.goal.wrong": "A whole number from {{least}} to {{most}}.",
   "pool.dialog.note.tooLong": "At most {{most}} characters. These are {{n}}.",
+  "pool.dialog.failed": "This could not be saved. Your text is still here.",
   "pool.dialog.add": "Add",
   "pool.dialog.save": "Save",
   "pool.dialog.cancel": "Cancel",

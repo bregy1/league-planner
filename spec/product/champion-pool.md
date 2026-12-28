@@ -51,6 +51,7 @@ Which champions can I really play, where are the gaps, and what do I learn next?
   - **S4** Given "Learning" is chosen, then the champion moves to the learning plan with a goal of 20 games.
   - **S5** Given equal games in the last 90 days, then the champion played last comes first.
   - **S6** Given a champion of the learning plan among the three most played, then it takes no place in Main; the next one moves up.
+  - **S7** Given only the keyboard, then a status is stored when it was chosen in the open list, not while moving through it.
 
 ### POOL-005 Own rating
 - **Status:** approved · **Priority:** MVP · **Since:** —
@@ -113,6 +114,7 @@ Which champions can I really play, where are the gaps, and what do I learn next?
   - **S1** Given ratings and a plan, when an account is removed or the key is replaced, then they are unchanged.
   - **S2** Given ratings and a plan, when the data moves to another folder, then they are there too.
   - **S3** Given the data file of the version before, when the app starts, then all matches are kept and the pool is empty of own entries.
+  - **S4** Given the dialog of the learning plan is open, when new matches arrive or the entry cannot be stored, then it stays open with the text; in the second case it says so.
 
 ## Out of scope
 

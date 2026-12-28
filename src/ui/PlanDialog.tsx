@@ -27,6 +27,7 @@ export function PlanDialog({ entry, plan, attempt, locale, onClose }: Props) {
   const [note, setNote] = useState(entry?.note ?? '')
   /** What is wrong is said after the first try, and then until it is right. */
   const [tried, setTried] = useState(false)
+  const [failed, setFailed] = useState(false)
 
   const taken = new Set(plan.map(({ champion }) => champion.id))
   const champion = entry?.champion ?? championNamed(champions, name)
@@ -49,19 +50,24 @@ export function PlanDialog({ entry, plan, attempt, locale, onClose }: Props) {
     </p>
   )
 
-  function submit(event: FormEvent, close: () => void) {
+  async function submit(event: FormEvent, close: () => void) {
     event.preventDefault()
     setTried(true)
     const wrong = (Object.keys(problems) as Field[]).find((name) => problems[name])
     if (wrong) return form.current?.querySelector<HTMLElement>(`[id="${id}-${wrong}"]`)?.focus()
-    void window.api.savePlan(champion!.id, games, text)
+    setFailed(false)
+    try {
+      await window.api.savePlan(champion!.id, games, text)
+    } catch {
+      return setFailed(true)
+    }
     close()
   }
 
   return (
     <Dialog title={t(entry ? 'pool.plan.change' : 'pool.plan.add')} onClose={onClose}>
       {(close) => (
-        <form ref={form} className="planForm" noValidate onSubmit={(event) => submit(event, close)}>
+        <form ref={form} className="planForm" noValidate onSubmit={(event) => void submit(event, close)}>
           {entry ? (
             <Champion champion={entry.champion} attempt={attempt} />
           ) : (
@@ -96,6 +102,9 @@ export function PlanDialog({ entry, plan, attempt, locale, onClose }: Props) {
             <textarea {...field('note')} rows={3} value={note} onChange={(event) => setNote(event.target.value)} />
             {error('note')}
           </div>
+          <p className="error" role="alert">
+            {failed && t('pool.dialog.failed')}
+          </p>
           <div className="row">
             <button className="primary" type="submit">
               {t(entry ? 'pool.dialog.save' : 'pool.dialog.add')}

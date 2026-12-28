@@ -79,6 +79,7 @@ export function MyChampions({ rows, average, role, view, onView, onChampion, onR
       <td>
         {/* The group says what the status is, and this whether the app or the player chose it. */}
         <Choice
+          opensFirst
           className={row.chosen ? 'mine' : undefined}
           label={t('pool.status.of', { name: row.champion.name })}
           value={row.chosen ? row.status : ''}
@@ -102,8 +103,8 @@ export function MyChampions({ rows, average, role, view, onView, onChampion, onR
               {heading('winRate', t('stat.winRate'), t('stat.winRate.meaning'))}
               {heading('estimate', t('pool.estimate'), t('pool.estimate.meaning'))}
               {heading('difference', t('pool.difference'), t('pool.difference.meaning'), 'number less')}
-              <td className="scale" aria-hidden="true">
-                <span className="marks">
+              <td className="scale">
+                <span className="marks" aria-hidden="true">
                   {axis.marks.map((mark) => (
                     <span key={mark} style={{ left: axis.at(mark) }}>
                       {show(t, locale, 'winRate', mark, 0)}
@@ -149,8 +150,9 @@ export function MyChampions({ rows, average, role, view, onView, onChampion, onR
 function axisOf(rows: PoolRow[], average: number) {
   const from = 5 * Math.floor(Math.min(average, ...rows.map(({ range }) => range[0])) / 5)
   const to = 5 * Math.ceil(Math.max(average, ...rows.map(({ range }) => range[1])) / 5)
+  const step = to - from <= 20 ? 5 : to - from <= 40 ? 10 : 20
   const marks: number[] = []
-  for (let mark = from + 5; mark < to; mark += 5) marks.push(mark)
+  for (let mark = step * Math.floor(from / step) + step; mark < to; mark += step) marks.push(mark)
   return { marks, at: (value: number) => `${(100 * (value - from)) / (to - from)}%` }
 }
 

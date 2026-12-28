@@ -60,3 +60,4 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-54 | A champion the player parked by hand is never suggested again by the app | They decided against it | Small |
 | A-55 | A champion opened from the pool shows all games, and the filters of the other pages then stand on "all" as well | The pool counts all games, and the filters are shared between the pages (A-42) | Small |
 | A-56 | An opened champion stands under "Champion pool" in the sidebar, no longer under "Statistics" | It belongs to the group "Champions" | Small |
+| A-57 | In a window up to 1240 px wide, the champion pool leaves out "vs average" and mastery | Else the table would have to scroll sideways; the estimate and the drawing stay, and the full window shows all | Small |
