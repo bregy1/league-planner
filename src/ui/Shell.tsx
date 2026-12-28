@@ -7,11 +7,19 @@ import { SyncStatus } from './SyncStatus'
 import { ago, wholeNumber } from './time'
 import { useNow } from './useNow'
 
-export type Page = 'overview' | 'statistics' | 'champion' | 'pool' | 'matchups' | 'counter' | 'settings'
+/** spec: SCOUT-021 */
+export const TEAM_PAGES = ['teams', 'comparison'] as const
+export type TeamPage = (typeof TEAM_PAGES)[number]
+export type SoloPage = 'overview' | 'statistics' | 'champion' | 'pool' | 'matchups' | 'counter'
+export type Page = SoloPage | TeamPage | 'settings'
+export type Area = 'solo' | 'team'
 
 interface Props {
   page: Page
   onPage(page: Page): void
+  area: Area
+  /** Opens the page shown there last. */
+  onArea(area: Area): void
   /** The champion opened last (STAT-015.S3). */
   champion: Champion | null
   status: Status
@@ -27,9 +35,9 @@ interface Props {
   children: ReactNode
 }
 
-/** SCR-shell. spec: SET-003, SET-005 */
+/** SCR-shell. spec: SET-003, SET-005, SCOUT-021 */
 export function Shell(props: Props) {
-  const { page, onPage, champion, status, sync, locale, accounts, highlighted, keyRejected, onSelect, onAdd, notice, children } = props
+  const { page, onPage, area, onArea, champion, status, sync, locale, accounts, highlighted, keyRejected, onSelect, onAdd, notice, children } = props
   const { t } = useTranslation()
   const link = (target: Page) => ({
     type: 'button' as const,
@@ -37,32 +45,52 @@ export function Shell(props: Props) {
     onClick: () => onPage(target),
   })
   return (
-    <div className="shell">
+    <div className="shell" data-area={area}>
       <nav className="side" aria-label={t('nav.label')}>
-        <h2>{t('nav.analyse')}</h2>
-        <button className="nav" {...link('overview')}>
-          {t('nav.overview')}
-        </button>
-        <button className="nav" {...link('statistics')}>
-          {t('nav.statistics')}
-        </button>
-        <h2>{t('nav.champions')}</h2>
-        <button className="nav" {...link('pool')}>
-          {t('nav.pool')}
-        </button>
-        {champion && (
-          <button className="nav sub" {...link('champion')}>
-            {champion.name}
-          </button>
+        <div className="areas" role="group" aria-label={t('nav.area')}>
+          {(['solo', 'team'] as const).map((each) => (
+            <button key={each} type="button" aria-pressed={area === each} onClick={() => onArea(each)}>
+              {t(`nav.${each}`)}
+            </button>
+          ))}
+        </div>
+        {area === 'team' ? (
+          <>
+            <h2>{t('nav.prepare')}</h2>
+            {TEAM_PAGES.map((each) => (
+              <button key={each} className="nav" {...link(each)}>
+                {t(`nav.${each}`)}
+              </button>
+            ))}
+          </>
+        ) : (
+          <>
+            <h2>{t('nav.analyse')}</h2>
+            <button className="nav" {...link('overview')}>
+              {t('nav.overview')}
+            </button>
+            <button className="nav" {...link('statistics')}>
+              {t('nav.statistics')}
+            </button>
+            <h2>{t('nav.champions')}</h2>
+            <button className="nav" {...link('pool')}>
+              {t('nav.pool')}
+            </button>
+            {champion && (
+              <button className="nav sub" {...link('champion')}>
+                {champion.name}
+              </button>
+            )}
+            <button className="nav" {...link('matchups')}>
+              {t('nav.matchups')}
+            </button>
+            <h2>{t('nav.inGame')}</h2>
+            <button className="nav" {...link('counter')}>
+              {t('nav.counter')}
+            </button>
+            <Accounts accounts={accounts} highlighted={highlighted} onSelect={onSelect} onAdd={onAdd} />
+          </>
         )}
-        <button className="nav" {...link('matchups')}>
-          {t('nav.matchups')}
-        </button>
-        <h2>{t('nav.inGame')}</h2>
-        <button className="nav" {...link('counter')}>
-          {t('nav.counter')}
-        </button>
-        <Accounts accounts={accounts} highlighted={highlighted} onSelect={onSelect} onAdd={onAdd} />
       </nav>
       <main className="page">
         {keyRejected && (

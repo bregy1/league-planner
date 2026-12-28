@@ -1,6 +1,7 @@
 // The only types the screens and the app core share.
 import type { QueueName, Role } from './match'
 import type { RegionId } from './regions'
+import type { Comparison, SaveTeamResult, TeamInput, TeamsPage } from './team'
 
 export const SOURCES = ['riot', 'dataDragon', 'opgg', 'lolalytics'] as const
 /** Where the numbers over everybody come from (ADR-0003). */
@@ -491,6 +492,23 @@ export interface Api {
   setMark(championId: number, opponentId: number, mark: Mark | null): Promise<void>
   /** An empty text takes the note away. */
   saveMatchupNote(championId: number, opponentId: number, note: string): Promise<void>
+  getTeams(): Promise<TeamsPage>
+  /** Stores a new team or changes one, and loads what is missing. */
+  saveTeam(team: TeamInput): Promise<SaveTeamResult>
+  removeTeam(id: string): Promise<void>
+  /** Whether an enemy team stays after its match day. */
+  keepTeam(id: string, kept: boolean): Promise<void>
+  /** Looks for new games of every player now. */
+  renewTeam(id: string): Promise<void>
+  /** Null: from their games. */
+  setPlayerRole(playerId: string, role: Role | null): Promise<void>
+  /** Gives an account of a team that Riot does not find its correct Riot ID. */
+  correctRiotId(accountId: string, riotId: string): Promise<AddResult>
+  /**
+   * Null: the enemy team with the next match day. `lineup`: players who take the place of the one in the first line-up.
+   * `gone`: champions nobody can play any more.
+   */
+  getComparison(teamId: string | null, lineup: string[], gone: number[]): Promise<Comparison>
   /** Opens the website of a source in the browser. */
   openSource(source: PublicSource): Promise<void>
   addAccount(riotId: string, region: RegionId): Promise<AddResult>

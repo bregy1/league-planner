@@ -1,7 +1,15 @@
 import i18next from 'i18next'
 import { initReactI18next } from 'react-i18next'
 import de from './de.json'
+import deComparison from './de.comparison.json'
+import deTeams from './de.teams.json'
 import en from './en.json'
+import enComparison from './en.comparison.json'
+import enTeams from './en.teams.json'
+
+/** The texts of one language, in files by area. No key is in two of them. */
+export const TEXTS = { en: [en, enTeams, enComparison], de: [de, deTeams, deComparison] }
+const together = (files: Record<string, string>[]): Record<string, string> => Object.assign({}, ...files)
 
 /** spec: NFR-INTL-001 — English is the source, German is prepared (A-21). */
 export async function startI18n(language = 'en') {
@@ -9,7 +17,7 @@ export async function startI18n(language = 'en') {
   await i18n.use(initReactI18next).init({
     lng: language,
     fallbackLng: 'en',
-    resources: { en: { translation: en }, de: { translation: de } },
+    resources: { en: { translation: together(TEXTS.en) }, de: { translation: together(TEXTS.de) } },
     keySeparator: false,
     nsSeparator: false,
     interpolation: { escapeValue: false },

@@ -1,0 +1,276 @@
+// What the screens and the app core share about teams. spec: SCOUT
+import type { Role } from './match'
+import type { RegionId } from './regions'
+import { parseRiotId } from './rules'
+import type { Champion, PublicState, Rank } from './types'
+
+export const TEAM_KINDS = ['own', 'enemy'] as const
+export type TeamKind = (typeof TEAM_KINDS)[number]
+/** spec: A-82 */
+export const LEAGUES = ['alpine', 'prime', 'other'] as const
+export type League = (typeof LEAGUES)[number]
+
+/** spec: A-81 — the last one is the length of a name. */
+export const TEAM_LIMITS = { players: 10, accounts: 5, name: 40 } as const
+/** spec: A-74 — so many ranked games of each player are loaded, the newest ones. */
+export const TEAM_GAMES = 100
+/** spec: SCOUT-006.S3, SCOUT-013 — with so many a player can be judged for the first time. */
+export const TEAM_FIRST = 20
+/** spec: SCOUT-007.S3, ADR-0007 — fewer games in the role say little about a player. */
+export const FEW_IN_ROLE = 30
+/** spec: SCOUT-009 — in days after the match day. */
+export const TEAM_KEPT = 14
+
+/** What the player enters about one person of a team. */
+export interface PlayerInput {
+  /** Null for a new one. */
+  id: string | null
+  name: string
+  /** The person using the app: stands for all accounts in the sidebar (SCOUT-003). Only in the own team. */
+  me: boolean
+  /** Null: from their games (SCOUT-011). */
+  role: Role | null
+  /** Chosen by hand to be no part of the first line-up. */
+  substitute: boolean
+  /** "Name#TAG", the main account first. Empty for `me`. */
+  riotIds: string[]
+}
+
+export interface TeamInput {
+  /** Null for a new one. There is only one own team, so its ID does not matter. */
+  id: string | null
+  kind: TeamKind
+  name: string
+  /** Null in the own team, like the next one. */
+  league: League | null
+  /** "2027-01-16", by the calendar of this PC. */
+  matchDay: string | null
+  /** Of all accounts that are new in this team. */
+  region: RegionId
+  players: PlayerInput[]
+}
+
+export type TeamProblem = 'name' | 'league' | 'matchDay' | 'players' | 'tooMany' | 'playerName' | 'riotId'
+/** `player`: which one it is about, counted from 0. */
+export type SaveTeamResult = { ok: true; id: string } | { ok: false; reason: TeamProblem; player?: number }
+
+/** spec: SCOUT-001.S2 — the first thing that keeps a team from being saved, or null. For the form and for the core. */
+export function teamProblem({ kind, name, league, matchDay, players }: TeamInput): Extract<SaveTeamResult, { ok: false }> | null {
+  const text = (value: string) => value.trim() !== '' && value.trim().length <= TEAM_LIMITS.name
+  if (kind === 'enemy') {
+    if (!text(name)) return { ok: false, reason: 'name' }
+    if (league === null) return { ok: false, reason: 'league' }
+    if (!isDay(matchDay)) return { ok: false, reason: 'matchDay' }
+  }
+  if (players.length === 0) return { ok: false, reason: 'players' }
+  if (players.length > TEAM_LIMITS.players) return { ok: false, reason: 'tooMany' }
+  for (const [player, { name, me, riotIds }] of players.entries()) {
+    if (!text(name)) return { ok: false, reason: 'playerName', player }
+    if (me ? kind === 'enemy' : riotIds.length === 0 || riotIds.some((id) => !parseRiotId(id))) return { ok: false, reason: 'riotId', player }
+    if (riotIds.length > TEAM_LIMITS.accounts) return { ok: false, reason: 'tooMany', player }
+  }
+  return null
+}
+
+/** Whether it is a day of the calendar, written like "2027-01-16". */
+export function isDay(text: string | null): text is string {
+  if (!text || !/^\d{4}-\d{2}-\d{2}$/.test(text)) return false
+  const time = Date.parse(`${text}T00:00:00Z`)
+  return !Number.isNaN(time) && new Date(time).toISOString().startsWith(text)
+}
+
+/** The day by the calendar of this PC. */
+export function dayOf(time: number): string {
+  const date = new Date(time)
+  return [String(date.getFullYear()).padStart(4, '0'), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
+}
+/** Days from one calendar day to another, negative when it lies before. */
+export const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000)
+export const addDays = (day: string, days: number) => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
+
+export interface TeamAccount {
+  id: string
+  name: string
+  tag: string
+  region: RegionId
+  rank: Rank | null
+  /** Riot does not know this Riot ID (SCOUT-005). */
+  notFound: boolean
+}
+
+export interface TeamPlayer {
+  id: string
+  name: string
+  me: boolean
+  /** The role in this team: the chosen one, or the one from their games. Null as long as neither is known. */
+  role: Role | null
+  /** Not in the first line-up, by choice or because somebody else has the role. */
+  substitute: boolean
+  /** What was entered, for the form. */
+  chosen: { role: Role | null; substitute: boolean }
+  /** For `me` all accounts in the sidebar. */
+  accounts: TeamAccount[]
+  /** Loaded ranked games, at most `TEAM_GAMES`. */
+  games: number
+  /** Those of them in the role above. */
+  gamesInRole: number
+  /** How many there will be when everything is loaded. */
+  expected: number
+  /** Different champions in the loaded games. */
+  champions: number
+  /** `notFound`: at least one account is not known to Riot, and nothing else is left to load. */
+  state: 'loaded' | 'loading' | 'waiting' | 'notFound'
+}
+
+/** Why a team does not load at the moment (SCOUT-007.S2). */
+export type TeamWait = 'ownUpdate' | 'offline' | 'key' | 'riot'
+
+export interface Team {
+  id: string
+  kind: TeamKind
+  name: string
+  league: League | null
+  matchDay: string | null
+  /** Until the match day; negative afterwards. */
+  daysLeft: number | null
+  /** The player wants to keep it (SCOUT-009.S2). */
+  kept: boolean
+  /** The day on which it will be deleted. Null when it stays. */
+  deletedOn: string | null
+  /** When every player was looked at the last time. Null before that. */
+  loadedAt: number | null
+  /** In the order they were entered. */
+  players: TeamPlayer[]
+}
+
+export interface TeamsPage {
+  own: Team | null
+  /** The next match day first; past ones at the end, the latest first. */
+  enemies: Team[]
+  /** A team is being loaded, or would be if it did not have to wait. */
+  loading: boolean
+  waiting: TeamWait | null
+  /** Expected end of the running load. */
+  doneAt: number | null
+}
+
+/** One champion of a player in the role of the lane. */
+export interface ChampionUse {
+  champion: Champion
+  games: number
+  wins: number
+  /** In percent. Null without a game. */
+  winRate: number | null
+  lastPlayedAt: number | null
+  last14Days: number
+  /** Points over all accounts of the player. Null when unknown. */
+  mastery: number | null
+  /** From 0 to 1: of the games in the role without gone champions, or of the points while there are no games. */
+  share: number
+  /** Under 10 games. */
+  few: boolean
+  /** Mostly played in the last 14 days (SCOUT-012.S4). */
+  isNew: boolean
+  /** Both teams play it. */
+  both: boolean
+  /** Banned or picked earlier in the series (SCOUT-018). */
+  gone: boolean
+}
+
+/** Points with one decimal. spec: SCOUT-014, ADR-0007 */
+export interface BanValue {
+  betterOnIt: number
+  harderForUs: number
+  value: number
+  low: number
+  high: number
+  verdict: 'worth' | 'probably' | 'little'
+}
+
+/** One of our champions against one of theirs. Rounded so that the parts add up. */
+export interface Answer {
+  champion: Champion
+  games: number
+  few: boolean
+  /** Own estimate in percent. */
+  own: number
+  /** What the opponent changes: the merged public numbers and own games in it. Null when nothing is known; it counts as 0. */
+  matchup: number | null
+  total: number
+  /** Less than 2 points behind the best one. */
+  tie: boolean
+}
+
+export interface TheirChampion extends ChampionUse {
+  /** Null with too few games, when it is gone, and as long as only the mastery is known. */
+  ban: BanValue | null
+  /** The best first, those with few games last. Empty when it is gone. */
+  answers: Answer[]
+}
+
+export interface OurChampion extends ChampionUse {
+  /** Null as long as only the mastery is known. */
+  estimate: number | null
+  /** The same against each champion of the lane opponent that is not gone, the best first. */
+  against: { champion: Champion; matchup: number | null; total: number }[]
+}
+
+export interface LanePlayer {
+  id: string
+  name: string
+  me: boolean
+  substitute: boolean
+  /** The highest first. */
+  accounts: TeamAccount[]
+  /** All loaded ranked games, and those in this role. */
+  games: number
+  gamesInRole: number
+  /** Under 30 games in this role, and nothing more to come. */
+  few: boolean
+  /** `mastery`: the games are still to come (SCOUT-013). `nothing`: nothing is known in this role (SCOUT-012.S7). */
+  stage: 'games' | 'mastery' | 'nothing'
+  /** The most played champion of another role with 5 games or more there (SCOUT-012.S5). */
+  also: { champion: Champion; role: Role; games: number } | null
+}
+
+export interface Lane {
+  role: Role
+  them: LanePlayer | null
+  us: LanePlayer | null
+  /** The most played first; gone ones at the end. */
+  theirs: TheirChampion[]
+  ours: OurChampion[]
+  /** Everybody who can play this role in the comparison: the one in the first line-up, then the substitutes (SCOUT-020). */
+  choice: { them: { id: string; name: string }[]; us: { id: string; name: string }[] }
+}
+
+/** A champion that is played much and still not listed as a ban (SCOUT-015.S3). */
+export interface Answered {
+  role: Role
+  champion: Champion
+  /** `answer`: `answer` is good against it. `notBetter`: they are hardly better on it than on others. */
+  reason: 'answer' | 'notBetter' | 'tooFew' | 'little'
+  answer: Champion | null
+}
+
+export interface ComparisonPage {
+  kind: 'comparison'
+  team: Pick<Team, 'id' | 'name' | 'league' | 'matchDay' | 'daysLeft'>
+  /** All enemy teams, in the order of SCR-teams. */
+  teams: { id: string; name: string; matchDay: string | null }[]
+  /** Null: there is no own team yet (SCOUT-003.S2). */
+  own: { id: string } | null
+  /** How old the data of the enemy is. Null before everything was loaded once. */
+  loadedAt: number | null
+  loading: boolean
+  /** Always the five roles from top to support. */
+  lanes: Lane[]
+  /** In the order in which they are shown. Their numbers are in the lanes. */
+  bans: { role: Role; champion: Champion }[]
+  answered: Answered[]
+  /** About the matchups from OP.GG and Lolalytics. */
+  public: PublicState
+}
+
+/** `noTeam`: no enemy team was entered yet. */
+export type Comparison = ComparisonPage | { kind: 'noTeam'; own: { id: string } | null }

@@ -18,10 +18,10 @@ import {
 import { ADD_PROBLEM } from '../../src/ui/AddAccount'
 import { COLUMNS } from '../../src/ui/Breakdown'
 import { FOLDER_DONE, FOLDER_PROBLEM } from '../../src/ui/StorageFolder'
-import { startI18n } from '../../src/ui/i18n'
-import de from '../../src/ui/i18n/de.json'
-import en from '../../src/ui/i18n/en.json'
+import { startI18n, TEXTS } from '../../src/ui/i18n'
 import { ago, date, dateTime, day, decimal, wholeNumber } from '../../src/ui/time'
+
+const [en, de] = [TEXTS.en, TEXTS.de].map((files): Record<string, string> => Object.assign({}, ...files)) as [Record<string, string>, Record<string, string>]
 
 type Node = { type: string; [key: string]: unknown }
 
@@ -66,9 +66,11 @@ it('only the main program can reach the internet', () => {
 it('@spec NFR-INTL-001.S1 English and German have the same keys', () => {
   expect(Object.keys(de)).toEqual(Object.keys(en))
   const names = (text: string) => (text.match(/{{\w+/g) ?? []).sort()
-  for (const key of Object.keys(en) as (keyof typeof en)[]) {
+  // A key in two files would hide one of the texts.
+  expect(Object.keys(en).length).toBe(TEXTS.en.flatMap((file) => Object.keys(file)).length)
+  for (const key of Object.keys(en)) {
     expect(de[key], key).not.toBe('')
-    expect(names(de[key]), key).toEqual(names(en[key]))
+    expect(names(de[key]!), key).toEqual(names(en[key]!))
   }
 })
 

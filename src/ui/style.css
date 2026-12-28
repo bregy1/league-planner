@@ -14,7 +14,7 @@
   --good: #4ba0ff;
   --bad: #fc6165;
   --mine: #eac54a;
-  --solo: #14514a;
+  --active: #14514a;
   --accent: #2cc0a6;
   color-scheme: dark;
   font: 400 13px/1.45 'IBM Plex Sans', sans-serif;
@@ -75,7 +75,7 @@ button:disabled {
   color: var(--ink-dim);
 }
 button.primary:enabled {
-  background: var(--solo);
+  background: var(--active);
   border-color: var(--accent);
 }
 :focus-visible {
@@ -131,6 +131,31 @@ input[type='checkbox'] {
   font-weight: 500;
   color: var(--ink-mute);
 }
+.shell[data-area='team'] {
+  --active: #5a2354;
+  --accent: #e07fd3;
+}
+.areas {
+  display: grid;
+  flex: none;
+  grid-template-columns: 1fr 1fr;
+  margin-bottom: 6px;
+}
+.areas button {
+  color: var(--ink-dim);
+  background: none;
+  border-radius: 3px 0 0 3px;
+}
+.areas button + button {
+  margin-inline-start: -1px;
+  border-radius: 0 3px 3px 0;
+}
+.areas button[aria-pressed='true'] {
+  position: relative;
+  color: var(--ink);
+  background: var(--active);
+  border-color: var(--accent);
+}
 .nav + h2 {
   margin-top: 8px;
 }
@@ -149,7 +174,7 @@ input[type='checkbox'] {
   font-size: 12px;
 }
 .nav[aria-current] {
-  background: var(--solo);
+  background: var(--active);
   color: var(--ink);
 }
 .people {
@@ -209,7 +234,7 @@ input[type='checkbox'] {
 }
 .who[data-highlighted] {
   border-color: var(--accent);
-  background: var(--solo);
+  background: var(--active);
 }
 .who .name,
 .more {
@@ -462,7 +487,7 @@ h1:focus-visible {
   font-size: 12px;
 }
 .statusLinks [aria-current] {
-  background: var(--solo);
+  background: var(--active);
 }
 .source::before {
   content: '';
@@ -1027,7 +1052,7 @@ button.small {
 }
 .roleTabs [aria-pressed='true'] {
   position: relative;
-  background: var(--solo);
+  background: var(--active);
   border-color: var(--accent);
 }
 .search {
@@ -1072,7 +1097,7 @@ button.small {
 }
 .search li:hover,
 .search [aria-selected='true'] {
-  background: var(--solo);
+  background: var(--active);
 }
 .search [aria-disabled='true'] {
   color: var(--ink-dim);

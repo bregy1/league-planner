@@ -23,7 +23,7 @@ Who is the next opponent, what do they play, what is worth a ban, and what do we
 - **Requirement:** WHEN the player pastes Riot IDs or an OP.GG link for several players, THE SYSTEM SHALL fill the players from it without opening any page.
 - **Rationale:** The match page of the Alpine League has such a link for each team (ADR-0006).
 - **Scenarios:**
-  - **S1** Given names with tags, one per line or separated by commas, then each becomes a player; the first five get the roles top to support, the others are substitutes.
+  - **S1** Given names with tags, one per line or separated by commas, then each becomes a player whose role comes from their games (SCOUT-011) until the player of the app chooses one.
   - **S2** Given a link with a list of players and a region, then its names and its region are taken over.
   - **S3** Given a part that is no Riot ID, then it is shown as not readable, and the others are taken.
 
@@ -43,7 +43,7 @@ Who is the next opponent, what do they play, what is worth a ban, and what do we
 - **Scenarios:**
   - **S1** Given a loaded team, when a player gets another role, then the comparison uses it at once and nothing is loaded again.
   - **S2** Given a loaded team, when a substitute is added, then only the games of the new player are loaded.
-  - **S3** Given two players with the same role, then one of them is the substitute.
+  - **S3** Given two players with the same role, then the one entered first is in the first line-up, and the other is the substitute.
 
 ### SCOUT-005 Riot ID not found
 - **Status:** approved · **Priority:** MVP · **Since:** —
@@ -106,13 +106,16 @@ Who is the next opponent, what do they play, what is worth a ban, and what do we
   - **S3** Given a team player whose account is then added in the sidebar, then it becomes an own account and all its games are loaded (ACC-009).
   - **S4** Given an own account that is also in a team, when it is removed from the sidebar or the team is deleted, then the other one keeps its games.
 
-### SCOUT-011 Suggest the role
+### SCOUT-011 Roles from the games
 - **Status:** approved · **Priority:** MVP · **Since:** —
-- **Requirement:** WHEN a player of an enemy team played another role more often than the one set by the app, THE SYSTEM SHALL suggest that role with its number of games.
+- **Requirement:** WHILE no role was chosen for a player of a team, THE SYSTEM SHALL give them the role that fits their games best, so that each of the five roles is filled once, and mark it as suggested.
 - **Rationale:** A pasted list does not say who plays what.
 - **Scenarios:**
-  - **S1** Given a player listed as top by the order of the names with 70 of 80 games as support, then the row offers "Support, 70 games", and a click takes it over.
-  - **S2** Given a role the player of the app chose, then nothing is suggested.
+  - **S1** Given five players without a role, each with most games in another one, then each gets that role.
+  - **S2** Given a role the player of the app chose, then it stays, whatever the games say, and is marked as chosen.
+  - **S3** Given two players who mostly play support, one of them also top, and nobody else for top, then the second one is top.
+  - **S4** Given seven players, then the five who fit best are the first line-up, and the others are substitutes in the role they play most.
+  - **S5** Given no games yet, then there is no role, and the row says that it follows after loading.
 
 ### SCOUT-012 Both teams side by side
 - **Status:** approved · **Priority:** MVP · **Since:** —
