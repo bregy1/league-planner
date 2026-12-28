@@ -49,3 +49,11 @@ Word for word where it matters, shortened elsewhere. Input for the spec, not a d
 - No AI built in. Both teams loaded and compared, then "Export to prompt": a prepared prompt with the data of the teams, what the AI shall do, and the format of the answer. The answer (JSON) is imported and shown in a new tab "AI analysis". Stored on this PC only, nothing to share.
 
 "I wrote down everything on the fly. So maybe I did talk about features which are already there, then don't bother. The app really goes into the right direction! Now a lot of detail work and we will be good."
+
+# Second round, the same night (2026-12-29)
+
+- "What they probably take": chances of 2 % or 3 % are useless. Show only 10 % and more. If nothing can be said, show their most played champions instead, "and that's why they maybe pick those".
+- "Why" at a recommendation: natural language, precise, only what is important. There is little time in a draft, so it has to be read much faster.
+- Blind picks: consider whether a champion is picked before its lane opponent is known. "Lots of champs are not blindpickable."
+- Synergy: known synergies in a team, "but maybe that is gonna be hard to get right".
+- **Focus: the static analysis of the teams, the part before the draft.** In the draft it would be nice to have an overview of the playable champions of each player, together with the recommendations: sorted by what you would pick.

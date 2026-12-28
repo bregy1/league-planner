@@ -149,12 +149,12 @@ One set of numbers over all of the player's accounts, from their own games.
 
 ### STAT-015 Open the page of a champion
 - **Status:** implemented · **Priority:** MVP · **Since:** CR-0004
-- **Requirement:** WHEN the player activates one of their own champions in a table, THE SYSTEM SHALL open SCR-champion for it.
+- **Requirement:** WHEN the player activates one of their own champions in a table, THE SYSTEM SHALL open SCR-champion for it in place, with a way back to where the player came from.
 - **Rationale:** Boss, 2026-12-28: graphs only per champion, when looking at its details.
 - **Scenarios:**
   - **S1** Given SCR-overview, when a champion is activated under "Most played" or as own champion in the recent games, then its page opens.
   - **S2** Given SCR-statistics grouped by champion, when a champion is activated, then its page opens.
-  - **S3** Given the page of a champion was opened, then the sidebar shows this champion below "Statistics" until another one is opened, and leads back to it.
+  - **S3** Given the page of a champion, then the sidebar still marks the page it was opened from and gets no entry of its own, and "Back" leads there as it was left.
   - **S4** Given only the keyboard, then every own champion in these tables can be reached and opened.
 
 ### STAT-016 Numbers of one champion
@@ -241,3 +241,12 @@ One set of numbers over all of the player's accounts, from their own games.
   - **S4** Given "Ahri" is chosen, when a filter leaves no game on Ahri, then `stat.empty.filtered` says so, and `stat.empty.showAll` leads back to all games on all champions.
   - **S5** Given "Ahri" is chosen, when "Open statistics" is chosen on SCR-overview, then all champions are shown.
 - **Depends on:** STAT-007, STAT-012, STAT-017
+
+### STAT-024 Highest rank
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0016
+- **Requirement:** THE SYSTEM SHALL show the highest solo queue rank of the chosen accounts at the top of SCR-overview.
+- **Rationale:** The boss, 2026-12-28: "I like the highest rank to be displayed, it just looks good".
+- **Scenarios:**
+  - **S1** Given accounts in Gold II and Emerald IV, both chosen, then "Emerald IV" stands there with its points, the name of the account and a crest in the colour of the tier.
+  - **S2** Given two accounts in the same tier and division, then the one with more points counts; from Master on only the points count within a tier.
+  - **S3** Given no chosen account with a rank, then nothing is shown in its place.

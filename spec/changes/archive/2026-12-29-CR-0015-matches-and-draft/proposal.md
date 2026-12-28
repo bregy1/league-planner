@@ -1,6 +1,6 @@
 # CR-0015 Matches with a draft tool, Overview with ten players
 
-- **Type:** baseline, with changes · **Status:** verified · **Opened:** 2026-12-28
+- **Type:** baseline, with changes · **Status:** closed · **Opened:** 2026-12-28
 - **Intent:** The player keeps the matches of the team, drafts along with live advice, and sees all ten players at a glance before.
 
 ## Why
@@ -35,3 +35,4 @@ The boss, 2026-12-28: "draft is what it means, it looks like the league draft"; 
 - 2026-12-28 while building: DRAFT-014.S3 added, because a ban could be suggested for a champion that is also our advice; A-105, A-106
 - 2026-12-28 after an independent review: DRAFT-010.S3 and DRAFT-013 say exactly what ADR-0009 decides ("role?" for each champion, the best known one is advised or none), DRAFT-013.S4 added, DRAFT-008.S3 and SCOUT-023.S3 more precise; DRAFT-001.S6, DRAFT-010.S4, MATCH-005.S4 and MATCH-008 added; A-104, A-108, A-109, A-110, A-111
 - 2026-12-28 verified: built, reviewed independently, their points repaired
+- 2026-12-29 closed (spec v9.0)

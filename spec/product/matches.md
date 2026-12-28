@@ -9,7 +9,7 @@ The matches of the own team in the leagues: who, when, how it went, and the draf
 ## Requirements
 
 ### MATCH-001 Create a match
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0015
 - **Requirement:** WHEN the player chooses an enemy team, a date and a league, THE SYSTEM SHALL create a match with its first game.
 - **Rationale:** The boss, 2026-12-28: "we can select 2 teams and create a new match with a date. Then, it is either alpine league, or prime league".
 - **Scenarios:**
@@ -18,7 +18,7 @@ The matches of the own team in the leagues: who, when, how it went, and the draf
   - **S3** Given no enemy team, then the form says so and leads to the teams.
 
 ### MATCH-002 As many games as were played
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0015
 - **Requirement:** WHEN the player adds a game, THE SYSTEM SHALL append it to the match and open it.
 - **Rationale:** The boss: "The draft can be extended to as many matches as the user likes".
 - **Scenarios:**
@@ -26,7 +26,7 @@ The matches of the own team in the leagues: who, when, how it went, and the draf
   - **S2** Given a game that was added by mistake, then it can be removed.
 
 ### MATCH-003 Result of a game
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0015
 - **Requirement:** WHEN the player enters that a game was won or lost, THE SYSTEM SHALL store it and show the score of the match.
 - **Rationale:** The boss: "save the real match history by hand".
 - **Scenarios:**
@@ -34,14 +34,14 @@ The matches of the own team in the leagues: who, when, how it went, and the draf
   - **S2** Given a wrong entry, when the same button is pressed again, then the game has no result.
 
 ### MATCH-004 A match without a draft
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0015
 - **Requirement:** WHERE a match is without a draft, THE SYSTEM SHALL ask for the results only.
 - **Rationale:** The boss: "It can be with or without draft however. Usually we want it with draft".
 - **Scenarios:**
   - **S1** Given such a match, when the player adds the draft later, then the results stay.
 
 ### MATCH-005 Kept until deleted
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0015
 - **Requirement:** THE SYSTEM SHALL store every entry of a match at once and keep it until the player deletes the match.
 - **Rationale:** The boss: "A draft is persisted per default, but can be manually deleted".
 - **Scenarios:**
@@ -51,7 +51,7 @@ The matches of the own team in the leagues: who, when, how it went, and the draf
   - **S4** Given an entry that could not be stored, then it stays on the page, the page says so and offers to try again; everything else can still be entered and seen, and the advice says that it does not know this entry.
 
 ### MATCH-006 Match history
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0015
 - **Requirement:** THE SYSTEM SHALL list all matches on SCR-matches, the newest first, each with date, opponent, league, score and the picks of every game.
 - **Rationale:** The boss: "We want a match history here".
 - **Scenarios:**
@@ -62,7 +62,7 @@ The matches of the own team in the leagues: who, when, how it went, and the draf
   - **S5** Given more than five matches, then the older ones are one line each with date, opponent and score, and open with a click.
 
 ### MATCH-007 Our games together
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0015
 - **Requirement:** THE SYSTEM SHALL show over all games with a result how many were won, and the champions we picked most with their wins.
 - **Rationale:** The boss: "statistics about our actual team games only".
 - **Scenarios:**
@@ -70,7 +70,7 @@ The matches of the own team in the leagues: who, when, how it went, and the draf
   - **S2** Given a game without a result, then it does not count.
 
 ### MATCH-008 Another date or league
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0015
 - **Requirement:** WHEN the player changes the date or the league of a match, THE SYSTEM SHALL store it and keep the games of the match as they are.
 - **Rationale:** Match days are postponed, and dates are mistyped. Without this the match would have to be deleted with its drafts (A-111).
 - **Scenarios:**
@@ -78,7 +78,7 @@ The matches of the own team in the leagues: who, when, how it went, and the draf
   - **S2** Given a match whose enemy team is deleted, then its date and league can only be read (A-108).
 
 ### MATCH-009 Results from Riot
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0017
 - **Requirement:** WHEN Riot lists a tournament game between both teams on the day of a match, THE SYSTEM SHALL fill the next game of the match with its result, its picks with their roles, and its bans.
 - **Rationale:** The boss, 2026-12-28: "if tournament code possible of course add it, it would then automatically get the results". A test with a real key on the same day showed that Riot lists these games with a tournament code and all ten players.
 - **Scenarios:**
@@ -91,7 +91,7 @@ The matches of the own team in the leagues: who, when, how it went, and the draf
   - **S7** Given a game for which Riot names no bans, then its picks and its result are there, and its draft counts as complete.
 
 ### MATCH-010 What was entered by hand stays
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0017
 - **Requirement:** THE SYSTEM SHALL fill only what is empty in a game, and change nothing that the player entered.
 - **Rationale:** The draft is entered live and in its real order, which Riot does not tell. An entry that changes by itself would cost the trust in all others.
 - **Scenarios:**
@@ -104,7 +104,7 @@ The matches of the own team in the leagues: who, when, how it went, and the draf
   - **S7** Given a champion that is being typed while a game is added from Riot, then the text stays in the field.
 
 ### MATCH-011 When it looks
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0017
 - **Requirement:** WHILE the day of a match lasts, THE SYSTEM SHALL look for its games at Riot when the app starts and every ten minutes.
 - **Rationale:** On a match day the score should follow by itself. The rest of the time it would cost requests for nothing.
 - **Scenarios:**
@@ -116,7 +116,7 @@ The matches of the own team in the leagues: who, when, how it went, and the draf
   - **S6** Given a game that Riot lists but does not deliver, or lists of our players that cannot be had, then the games that could come after a missing one wait for two looks, so that every game gets its right number; with the third look they are filled in. Looks count when ten minutes lie between them.
 
 ### MATCH-012 Say where the results come from
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0017
 - **Requirement:** WHEN the day of a match has come, THE SYSTEM SHALL say on SCR-match how many of its games came from Riot, when it looked last, and what holds it up.
 - **Rationale:** Otherwise nobody knows whether to wait or to enter the result by hand.
 - **Scenarios:**

@@ -1,6 +1,6 @@
 # CR-0016 Choose a champion first, no page "Matchups"
 
-- **Type:** change · **Status:** verified · **Opened:** 2026-12-28
+- **Type:** change · **Status:** closed · **Opened:** 2026-12-28
 - **Intent:** The player always knows which page and which champion they are looking at, and chooses before numbers appear.
 
 ## Why
@@ -27,3 +27,4 @@ The boss, 2026-12-28: "In matchup section, the list can be empty and the user ha
 - 2026-12-28 opened and approved: asked for by the boss
 - 2026-12-28 while building: CNTR-005.S4 follows CNTR-006.S3; every page has its own colour, not only every group
 - 2026-12-28 verified: built, reviewed independently, their points repaired
+- 2026-12-29 closed (spec v10.0)

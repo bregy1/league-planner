@@ -2,7 +2,7 @@
 
 What do I play into this pick, and which opponents are hard for my champions?
 
-- **Journeys:** J-04 · **Screens:** SCR-counter, SCR-matchups · **NFRs:** NFR-PERF-001, NFR-OFFL-001, NFR-PRIV-001, NFR-ACC-001, NFR-INTL-001 · **Mockup:** `../design/mockups/counters.html`
+- **Journeys:** J-04 · **Screens:** SCR-counter · **NFRs:** NFR-PERF-001, NFR-OFFL-001, NFR-PRIV-001, NFR-ACC-001, NFR-INTL-001 · **Mockup:** `../design/mockups/counters.html`
 
 All values are win rate points: 25 points equal 1.0 in log-odds (ADR-0005). **General strength** of a champion: its win rate in this role over everybody, as points above or below 50%, from OP.GG; unknown counts as 0. A **lane opponent** of a role is a champion that makes up 0.5% or more of the public games in this role, or that the player met there. "Champion of the pool" means one with the status Main, Playing or Learning (POOL-004).
 
@@ -58,19 +58,22 @@ All values are win rate points: 25 points equal 1.0 in log-odds (ADR-0005). **Ge
   - **S1** Given the role mid and "Zed", then all mid champions of the pool are listed and the three best also stand at the top.
   - **S2** Given two champions less than 2 points apart, then the page calls it a tie; the three at the top are compared with the best one.
   - **S3** Given no champion of the pool in this role, then `counter.nobody` leads to the champion pool.
-  - **S4** Given the first visit, then the role is the one the player plays most; role and enemy stay chosen while the app is open.
+  - **S4** Given the first visit, then the role is the one the player plays most; the role stays chosen while the app is open, the enemy is asked for each time (CNTR-006.S3).
 - **Depends on:** CNTR-004
 
 ### CNTR-006 Choose the enemy quickly
 - **Status:** implemented · **Priority:** MVP · **Since:** CR-0009
-- **Requirement:** THE SYSTEM SHALL offer a search over all champions and the nine lane opponents met most in the chosen role as pictures.
-- **Rationale:** Champion select leaves little time.
+- **Requirement:** THE SYSTEM SHALL offer a search over all champions and the nine lane opponents met most in the chosen role as pictures, and show answers only once one is chosen.
+- **Rationale:** Champion select leaves little time. The boss, 2026-12-28: "it is empty per default and lets select a champion".
 - **Scenarios:**
   - **S1** Given the search, when "ze" is typed and Enter pressed, then the first champion offered is chosen.
   - **S2** Given only the keyboard, then every step works, and a screen reader says the names of the pictures.
+  - **S3** Given the page is opened from the sidebar, then no enemy is chosen, and only the role, the search and the pictures are there.
+  - **S4** Given an enemy is chosen, then its picture and name lead the page, and "Choose another enemy" goes back to the choice.
 
 ### CNTR-007 All opponents of one champion
-- **Status:** implemented · **Priority:** MVP · **Since:** CR-0009
+- **Status:** deprecated · **Priority:** MVP · **Since:** CR-0009
+- **Removed:** CR-0016 — the boss, 2026-12-28: "i think we dont need matchups at all". What counts is what to pick against somebody (CNTR-005). Whom a champion wins and loses against in own games stays on its page (STAT-017).
 - **Requirement:** THE SYSTEM SHALL list on SCR-matchups all lane opponents of the chosen own champion, the hardest first, in the groups hard, even and easy, with the win rate to expect, matchup, own record, gold difference at 15 minutes, own mark and note.
 - **Rationale:** Boss: counters merged from several sources, with own ones.
 - **Scenarios:**
@@ -83,7 +86,7 @@ All values are win rate points: 25 points equal 1.0 in log-odds (ADR-0005). **Ge
 
 ### CNTR-008 Every part is visible
 - **Status:** implemented · **Priority:** MVP · **Since:** CR-0009
-- **Requirement:** WHEN a row on SCR-counter or SCR-matchups is chosen, THE SYSTEM SHALL show the parts of its win rate to expect, the value and number of games of each source, and which of these come from the player and which from the public numbers. In these two lists a click on a champion chooses its row and does not open its page.
+- **Requirement:** WHEN a row on SCR-counter is chosen, THE SYSTEM SHALL show the parts of its win rate to expect, the value and number of games of each source, and which of these come from the player and which from the public numbers. A click on a champion in this list chooses its row and does not open its page.
 - **Rationale:** `direction.md`, rule 5: no total nobody can explain.
 - **Scenarios:**
   - **S1** Given a row, then the average, the own strength on the champion, the opponent in general, the matchup and the own games add up to the total, each rounded to one decimal. The first two and the own games stand under `counter.from.mine`, the others under `counter.from.public`.
@@ -94,10 +97,10 @@ All values are win rate points: 25 points equal 1.0 in log-odds (ADR-0005). **Ge
 
 ### CNTR-009 Own mark
 - **Status:** implemented · **Priority:** MVP · **Since:** CR-0009
-- **Requirement:** WHEN the player marks a matchup as hard or easy, THE SYSTEM SHALL keep the mark and show it in the colour of own entries on SCR-counter and SCR-matchups; it never changes a number.
+- **Requirement:** WHEN the player marks a matchup as hard or easy, THE SYSTEM SHALL keep the mark and show it in the colour of own entries on SCR-counter; it never changes a number.
 - **Rationale:** As with the own rating (POOL-005): both opinions stay visible side by side.
 - **Scenarios:**
-  - **S1** Given the mark "Hard" for Ahri into Zed on SCR-counter, then SCR-matchups shows it too, also after a restart.
+  - **S1** Given the mark "Hard" for Ahri into Zed on SCR-counter, then it is there again whenever Zed is chosen, also after a restart.
   - **S2** Given a mark, when it is chosen again, then there is none.
 
 ### CNTR-010 Own note
@@ -137,13 +140,13 @@ All values are win rate points: 25 points equal 1.0 in log-odds (ADR-0005). **Ge
 
 ### CNTR-013 Only the public numbers
 - **Status:** implemented · **Priority:** MVP · **Since:** CR-0010
-- **Requirement:** WHILE "Include my results" is not ticked, THE SYSTEM SHALL calculate the win rate in a matchup on SCR-counter and SCR-matchups from the public numbers alone: 50%, plus the general strength of the own champion, minus that of the opponent, plus the merged matchup (CNTR-003).
+- **Requirement:** WHILE "Include my results" is not ticked, THE SYSTEM SHALL calculate the win rate in a matchup on SCR-counter from the public numbers alone: 50%, plus the general strength of the own champion, minus that of the opponent, plus the merged matchup (CNTR-003).
 - **Rationale:** Boss, 2026-12-28: to switch between "official counters" and "myself playing", because few own games may mislead.
 - **Scenarios:**
   - **S1** Given Ahri with 51.0% and Zed with 51.2% in general, and a merged matchup of +2.4, then Ahri into Zed is 52.2%, whatever the player's own games say.
-  - **S2** Given it is not ticked, then the order of both lists, the three at the top, the groups hard, even and easy, and the hardest and easiest opponent follow these numbers, and the page names them as public.
+  - **S2** Given it is not ticked, then the order of the list and the three at the top follow these numbers, and the page names them as public.
   - **S3** Given it is not ticked, then own record, gold, mark and note are still shown, and the parts of the chosen row say that the own games do not count.
-  - **S4** Given the first visit, then it is ticked; the choice counts for both pages and stays while the app is open.
+  - **S4** Given the first visit, then it is ticked; the choice stays while the app is open.
 - **Depends on:** CNTR-003, CNTR-004
 
 ## Out of scope

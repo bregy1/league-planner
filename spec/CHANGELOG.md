@@ -2,6 +2,35 @@
 
 Newest entry first. One entry per closed change request, plus spec format upgrades.
 
+## 2026-12-29 — v10.1 — CR-0017 Results of league games from Riot
+
+- **Intent:** The games of a match in the league fill in their results and picks by themselves.
+- **Type:** baseline
+- **Now implemented:** MATCH-009 to MATCH-012
+- **Assumptions:** A-112 to A-114 new, A-79 changed
+- **Archive:** `changes/archive/2026-12-29-CR-0017-results-from-riot/`
+
+## 2026-12-29 — v10.0 — CR-0016 Choose a champion first, no page "Matchups"
+
+- **Intent:** The player always knows which page and which champion they are looking at, and chooses before numbers appear.
+- **Type:** change
+- **Added:** STAT-024, SET-012 · **Modified:** STAT-015, CNTR-005, CNTR-006, CNTR-008, CNTR-009, CNTR-013 · **Deprecated:** CNTR-007
+- **Now implemented:** STAT-015, STAT-024, SET-012, CNTR-005, CNTR-006, CNTR-008, CNTR-009, CNTR-013
+- **Assumptions:** A-102 and A-103 new, A-55 and A-56 changed, A-61 shortened
+- **Archive:** `changes/archive/2026-12-29-CR-0016-choose-champion-first/`
+- The boss tried it; the notes go into later change requests.
+
+## 2026-12-29 — v9.0 — CR-0015 Matches with a draft tool, Overview with ten players
+
+- **Intent:** The player keeps the matches of the team, drafts along with live advice, and sees all ten players at a glance before.
+- **Type:** baseline, with changes
+- **Added:** SCOUT-023 · **Modified:** SCOUT-001, SCOUT-004, SCOUT-006, SCOUT-008, SCOUT-009, SCOUT-012, SCOUT-018, SCOUT-020, DRAFT-001, DRAFT-004, DRAFT-006, DRAFT-008 · **Deprecated:** SCOUT-019
+- **Now implemented:** MATCH-001 to MATCH-008, DRAFT-009 to DRAFT-017, SCOUT-023, and all modified ones
+- **Decisions:** ADR-0009
+- **Assumptions:** A-97 to A-101 and A-104 to A-111 new, A-90 changed
+- **Archive:** `changes/archive/2026-12-29-CR-0015-matches-and-draft/`
+- The boss tried it; the notes go into later change requests.
+
 ## 2026-12-28 — v8.0 — CR-0014 Overview with facts, Draft with questions
 
 - **Intent:** The player reads what stands out about the next match and gets answers to the questions of a draft.

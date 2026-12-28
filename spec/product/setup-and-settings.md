@@ -119,3 +119,12 @@ The player connects the app to Riot once and can always see whether every outsid
   - **S3** Given this message, when the player chooses another folder or the standard one, then the app uses the data there, or starts empty there if the player wants to.
   - **S4** Given data that cannot be opened for another reason (SET-008), then the player can try again or choose another folder as well, and the file stays unchanged.
 - **Depends on:** SET-008, SET-009
+
+### SET-012 Where am I?
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0016
+- **Requirement:** THE SYSTEM SHALL show at the top of every page the symbol, the name and the colour it has in the sidebar.
+- **Rationale:** The boss, 2026-12-28: "All the pages look super similar and it is hard to determine where we are".
+- **Scenarios:**
+  - **S1** Given the champion pool and then the counter pick, then the head of the page has another symbol, another name and another colour, the same as the marked entry of the sidebar.
+  - **S2** Given a page inside another one, such as a champion opened from the pool, then the head says "Champion pool › Ahri", and its first part leads back.
+  - **S3** Given somebody who does not see colours, then symbol and name say the same.

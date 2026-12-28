@@ -16,6 +16,8 @@ Dark theme. Source: Claude's mockup, approved by the boss on 2026-12-27; ground 
 | `ink` / `ink-dim` / `ink-mute` | `#e9ebee` / `#a9b2bf` / `#8791a0` | Text / secondary text / column headers |
 | `good` | `#4ba0ff` | Win, positive difference |
 | `bad` | `#fc6165` | Loss, negative difference |
+| `won` | `#12331f`, head `#1d5a35`, line `#3ecf74`, word `#6fe39a` | Row, head and word of a match or game that was won (MATCH-006) |
+| `lost` | `#3a1519`, head `#6b2329`, line `#ff5a5f`, word `#ff9497` | The same for a lost one |
 | `mine` / `mine-ground` | `#eac54a` / `#1f1c10` | What the player entered / background of notes |
 | `solo` / `solo-accent` | `#14514a` / `#2cc0a6` | Active navigation in Solo / focus, checkbox, state dot |
 | `team` / `team-accent` | `#5a2354` / `#e07fd3` | The same in Team |
