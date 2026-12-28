@@ -14,11 +14,14 @@ import {
   sortGroups,
   type Game,
 } from '../core/stats'
+import { learningPlan, poolNumbers } from '../core/pool'
 import type {
   Account,
   AddResult,
   AppState,
+  Champion,
   ChampionPage,
+  ChampionPool,
   Empty,
   EmptyReason,
   Filters,
@@ -27,6 +30,7 @@ import type {
   Matchup,
   OpponentKind,
   Overview,
+  PoolStatus,
   RecentGame,
   Scope,
   Statistics,
@@ -128,6 +132,13 @@ export function createService({ store, keys, riot, sync, dataDragon, clock, loca
     return matchups(games, kind === 'lane' ? new Map() : await store.enemies(accountIds, championId), kind)
   }
 
+  /** spec: POOL-010 — keeps what the player entered, for a champion the game has. */
+  async function enter(championId: number, write: (at: number) => Promise<void>): Promise<void> {
+    if (!(await store.champions()).some(({ id }) => id === championId)) throw new Error('Unknown champion')
+    await write(clock.now())
+    changed()
+  }
+
   async function update(): Promise<void> {
     sync.start()
     await refreshPatch()
@@ -200,6 +211,34 @@ export function createService({ store, keys, riot, sync, dataDragon, clock, loca
       }
     },
 
+    /** spec: POOL-001 to POOL-009 */
+    async getPool(): Promise<ChampionPool> {
+      const entries = await store.poolEntries()
+      const found = await select({ period: 'all', queue: null, role: null })
+      // spec: POOL-001.S7
+      if (found.kind === 'empty') return { plan: learningPlan([], entries), numbers: found }
+      const { scope, games, accountIds } = found
+      const mastery = await store.mastery(accountIds)
+      return {
+        plan: learningPlan(games, entries),
+        numbers: { kind: 'numbers', ...scope, ...poolNumbers({ games, entries, mastery, now: clock.now() }) },
+      }
+    },
+
+    getChampions: (): Promise<Champion[]> => store.champions(),
+
+    /** spec: POOL-005 */
+    rateChampion: (championId: number, rating: number | null) =>
+      enter(championId, (at) => store.setRating(championId, rating, at)),
+
+    /** spec: POOL-004 */
+    setPoolStatus: (championId: number, status: PoolStatus | null) =>
+      enter(championId, (at) => store.setPoolStatus(championId, status, at)),
+
+    /** spec: POOL-007 */
+    savePlan: (championId: number, goal: number, note: string) =>
+      enter(championId, (at) => store.savePlan(championId, goal, note, at)),
+
     /** spec: SET-002, SET-003, SET-004 */
     async submitKey(input: string): Promise<KeyResult> {
       const key = cleanKey(input)
@@ -244,6 +283,7 @@ export function createService({ store, keys, riot, sync, dataDragon, clock, loca
         const moved = same.region === region ? {} : { region, checkedAt: null, tier: null, division: null, points: null }
         const back = { nameCheckedAt: now, notFound: false, removedAt: null, selected: true }
         await store.changeAccount(id, { ...found, ...moved, ...back }, now)
+        if (same.region !== region) await store.forgetMastery(id, now)
         await store.moveAccount(id, (await shownAccounts()).length - 1, now)
       }
       sync.start(id)
@@ -262,6 +302,8 @@ export function createService({ store, keys, riot, sync, dataDragon, clock, loca
         return { ok: false, reason: 'existed' }
       }
       await store.changeAccount(id, { ...found, nameCheckedAt: clock.now(), notFound: false }, clock.now())
+      // It may be another player now.
+      await store.forgetMastery(id, clock.now())
       sync.start(id)
       changed()
       return { ok: true, id, existed: false }

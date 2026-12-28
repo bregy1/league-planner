@@ -259,8 +259,11 @@ it('@spec POOL-007.S2 POOL-007.S3 counts the games since the champion was added'
   const since = NOW - 10 * DAY
   const games = newest([...record('Ahri', 4, 5, { ago: 1 }), ...record('Ahri', 8, 0, { ago: 11 }), ...record('Jinx', 3, 0)])
   expect(learningPlan(games, [plan('Ahri', since, 20, 'charm')])).toEqual([
-    { champion: AHRI, goal: 20, note: 'charm', games: 9, wins: 4, losses: 5, last: [false, false, false, false, false, true, true, true, true] },
+    { champion: AHRI, goal: 20, note: 'charm', games: 9, wins: 4, losses: 5, last: [false, false, false, false, false, true, true, true, true], played: true },
   ])
+  // Only older games: nothing counts yet, but the champion has a page (POOL-001.S6).
+  expect(learningPlan(record('Ahri', 8, 0, { ago: 11 }), [plan('Ahri', since)])[0]).toMatchObject({ games: 0, played: true })
+  expect(learningPlan(record('Jinx', 3, 0), [plan('Ahri', since)])[0]).toMatchObject({ games: 0, played: false })
   // A game at the very moment counts.
   expect(learningPlan(record('Ahri', 1, 0, { ago: 10 }), [plan('Ahri', since)])[0]!.games).toBe(1)
 })

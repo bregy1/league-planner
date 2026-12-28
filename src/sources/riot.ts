@@ -28,6 +28,7 @@ const entries = z.array(
   z.object({ queueType: z.string(), tier: z.string(), rank: z.string(), leaguePoints: z.number() }),
 )
 const list = z.array(z.string())
+const masteries = z.array(z.object({ championId: z.number().int(), championPoints: z.number().int().nonnegative() }))
 const amount = z.number().int().nonnegative()
 const matchAnswer = z.object({
   metadata: z.object({ matchId: z.string().min(1) }),
@@ -247,6 +248,12 @@ export function createRiot({ fetch, clock, paused, address = riotAddress }: Part
       const answer = check(entries, await ask(region, `/lol/league/v4/entries/by-puuid/${encodeURIComponent(puuid)}`, options))
       const solo = answer.find((entry) => entry.queueType === 'RANKED_SOLO_5x5')
       return solo ? { tier: solo.tier, division: solo.rank, points: solo.leaguePoints } : null
+    },
+    /** spec: POOL-009 — the points of every champion the player has any with, in one answer. */
+    async mastery(region: RegionId, puuid: string, options?: Options) {
+      const path = `/lol/champion-mastery/v4/champion-masteries/by-puuid/${encodeURIComponent(puuid)}`
+      const answer = check(masteries, await ask(region, path, options))
+      return answer.map(({ championId, championPoints }) => ({ championId, points: championPoints }))
     },
     /** One page of the ranked matches of a player, newest first. */
     async rankedMatches(region: RegionId, puuid: string, start: number, options?: Options): Promise<string[]> {

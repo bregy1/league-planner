@@ -216,7 +216,8 @@ export function learningPlan(games: Game[], entries: PoolEntry[]): Learning[] {
     .flatMap(({ champion, plan }) => (plan ? [{ champion, plan }] : []))
     .toSorted((a, b) => a.plan.since - b.plan.since)
     .map(({ champion, plan: { goal, note, since } }) => {
-      const counted = games.filter((game) => game.champion.id === champion.id && game.startedAt >= since)
+      const all = games.filter((game) => game.champion.id === champion.id)
+      const counted = all.filter(({ startedAt }) => startedAt >= since)
       const wins = counted.filter(({ win }) => win).length
       return {
         champion,
@@ -226,6 +227,7 @@ export function learningPlan(games: Game[], entries: PoolEntry[]): Learning[] {
         wins,
         losses: counted.length - wins,
         last: counted.slice(0, 10).map(({ win }) => win).reverse(),
+        played: all.length > 0,
       }
     })
 }

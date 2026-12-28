@@ -6,7 +6,8 @@ import { SourceError } from '../sources/http'
 import type { Clock } from '../sources/limiter'
 import { LIST_SIZE, readCourse, readMatch, type Riot } from '../sources/riot'
 
-const DAY = 24 * 60 * 60 * 1000
+const HOUR = 60 * 60 * 1000
+const DAY = 24 * HOUR
 /** After so many requests in a row without an answer, the last ones for matches far apart, Riot as a whole is not working. */
 const MAX_FAULTS = 4
 
@@ -101,6 +102,15 @@ export function createSync({ store, riot, clock, changed }: Parts) {
     await store.changeAccount(account.id, { tier, division, points }, clock.now())
   }
 
+  /** spec: POOL-009 — at most once an hour. */
+  async function loadMastery(accountId: string, signal: AbortSignal): Promise<boolean> {
+    const account = (await shownAccounts()).find(({ id }) => id === accountId)
+    if (!account?.puuid || (account.masteryAt !== null && clock.now() - account.masteryAt < HOUR)) return false
+    const points = await riot.mastery(account.region, account.puuid, { signal })
+    await store.saveMastery(accountId, points, clock.now())
+    return true
+  }
+
   /** Fetches a match unless it is stored already, and links it to the own accounts in it. */
   async function load(matchId: string, wantedBy: AccountRow[], signal: AbortSignal): Promise<number> {
     const stored = await store.rawMatch(matchId)
@@ -160,10 +170,14 @@ export function createSync({ store, riot, clock, changed }: Parts) {
     /** What Riot has delivered in this update. */
     const delivered = new Set<Job['kind']>()
 
-    /** spec: ACC-012 — false when it makes no sense to go on. */
-    async function attempt(action: () => Promise<void>, job?: Job): Promise<boolean> {
+    /**
+     * spec: ACC-012 — false when it makes no sense to go on. What is done `aside` says nothing about whether
+     * matches arrive, so its failures are not counted (POOL-009.S3).
+     */
+    async function attempt(action: () => Promise<unknown>, job?: Job, aside = false): Promise<boolean> {
       try {
-        await action()
+        // Nothing was asked for, so there is nothing to record.
+        if ((await action()) === false) return true
       } catch (error) {
         if (!(error instanceof SourceError)) throw error
         if (error.problem === 'notFound' || error.problem === 'unexpected') {
@@ -179,6 +193,7 @@ export function createSync({ store, riot, clock, changed }: Parts) {
           faults = []
           return false
         }
+        if (aside) return true
         faults.push(job)
         return faults.length < MAX_FAULTS
       }
@@ -202,7 +217,10 @@ export function createSync({ store, riot, clock, changed }: Parts) {
       const account = accounts.find(({ id }) => !checked.has(id))
       if (account) {
         checked.add(account.id)
-        if (!(await attempt(() => check(account, signal)))) return countFaults()
+        let done = false
+        if (!(await attempt(() => check(account, signal).then(() => void (done = true))))) return countFaults()
+        // Before the matches, so that it does not wait for a long load. It uses the limits of another server.
+        if (done && !(await attempt(() => loadMastery(account.id, signal), undefined, true))) return countFaults()
         continue
       }
       const open = await openJobs(accounts, tried)

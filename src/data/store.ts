@@ -10,8 +10,19 @@ import { gunzipSync, gzipSync } from 'node:zlib'
 import { COUNTED_QUEUES, goldAt15, MINUTE_15, seasonOf, type Course, type Match } from '../core/match'
 import type { RegionId } from '../core/regions'
 import type { Game } from '../core/stats'
-import { SOURCES, type Champion, type DataProblem, type Enemy, type Problem, type Progress, type SourceId, type SourceRecord } from '../core/types'
-import { account, champion, match, matchCourse, matchPlayer, matchRaw, sourceState, syncJob } from './schema'
+import {
+  SOURCES,
+  type Champion,
+  type DataProblem,
+  type Enemy,
+  type PoolEntry,
+  type PoolStatus,
+  type Problem,
+  type Progress,
+  type SourceId,
+  type SourceRecord,
+} from '../core/types'
+import { account, champion, mastery, match, matchCourse, matchPlayer, matchRaw, poolEntry, sourceState, syncJob } from './schema'
 
 /** spec: ACC-012.S2, ACC-014.S6 — after so many failed updates a match or its course is given up. */
 const MAX_TRIES = 3
@@ -27,6 +38,11 @@ export interface Link {
 
 export interface ChampionRow extends Champion {
   key: string
+}
+
+export interface ChampionPoints {
+  championId: number
+  points: number
 }
 
 export interface CourseRow {
@@ -74,6 +90,20 @@ export interface Store {
   championVersion(): Promise<string | null>
   champion(id: number): Promise<ChampionRow | null>
   saveChampions(version: string, champions: ChampionRow[], at: number): Promise<void>
+  /** Every champion by name: of the list, and any other one a stored match knows. */
+  champions(): Promise<Champion[]>
+  /** Replaces all points of the account and notes when they were fetched. */
+  saveMastery(accountId: string, points: ChampionPoints[], at: number): Promise<void>
+  /** For an account that now is another player. */
+  forgetMastery(accountId: string, at: number): Promise<void>
+  /** The points of these accounts added up, by champion. */
+  mastery(accountIds: string[]): Promise<Map<number, number>>
+  poolEntries(): Promise<PoolEntry[]>
+  setRating(championId: number, rating: number | null, at: number): Promise<void>
+  /** Takes the champion out of the learning plan. */
+  setPoolStatus(championId: number, status: PoolStatus | null, at: number): Promise<void>
+  /** A champion that is in the plan already keeps the date it was added. */
+  savePlan(championId: number, goal: number, note: string, at: number): Promise<void>
   sources(): Promise<SourceRecord[]>
   recordSuccess(source: SourceId, at: number, version?: string): Promise<void>
   recordError(source: SourceId, at: number, problem: Problem): Promise<void>
@@ -155,6 +185,24 @@ function createStore(sqlite: Database.Database): Store {
   function championNames() {
     const names = new Map(db.select({ id: champion.riotId, name: champion.name }).from(champion).all().map((c) => [c.id, c.name]))
     return (id: number, name: string): Champion => ({ id, name: names.get(id) ?? name })
+  }
+
+  /** Names of champions that are only known from stored matches. */
+  function matchNames(championIds?: number[]): Map<number, string> {
+    const rows = db
+      .selectDistinct({ id: matchPlayer.championId, name: matchPlayer.championName })
+      .from(matchPlayer)
+      .where(championIds && inArray(matchPlayer.championId, championIds))
+      .all()
+    return new Map(rows.map(({ id, name }) => [id, name]))
+  }
+
+  /** spec: POOL-010 — writes what the player entered and leaves the rest of the row. */
+  function saveEntry(championId: number, set: Partial<typeof poolEntry.$inferInsert>, at: number): void {
+    db.insert(poolEntry)
+      .values({ id: randomUUID(), championId, note: '', ...set, updatedAt: at })
+      .onConflictDoUpdate({ target: poolEntry.championId, set: { ...set, updatedAt: at } })
+      .run()
   }
 
   /** spec: STAT-008.S3 */
@@ -487,6 +535,57 @@ function createStore(sqlite: Database.Database): Store {
           tx.insert(champion).values({ id: randomUUID(), riotId, key, name, version, updatedAt: at }).run()
         }
       })
+    },
+    async champions() {
+      const listed = db.select({ id: champion.riotId, name: champion.name }).from(champion).all()
+      const names = new Map([...matchNames(), ...listed.map(({ id, name }) => [id, name] as const)])
+      return [...names].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name))
+    },
+    async saveMastery(accountId, points, at) {
+      db.transaction((tx) => {
+        tx.delete(mastery).where(eq(mastery.accountId, accountId)).run()
+        for (const row of points) {
+          tx.insert(mastery).values({ id: randomUUID(), accountId, ...row, updatedAt: at }).onConflictDoNothing().run()
+        }
+        tx.update(account).set({ masteryAt: at, updatedAt: at }).where(eq(account.id, accountId)).run()
+      })
+    },
+    async forgetMastery(accountId, at) {
+      db.transaction((tx) => {
+        tx.delete(mastery).where(eq(mastery.accountId, accountId)).run()
+        tx.update(account).set({ masteryAt: null, updatedAt: at }).where(eq(account.id, accountId)).run()
+      })
+    },
+    async mastery(accountIds) {
+      const rows = db
+        .select({ id: mastery.championId, points: sql<number>`sum(${mastery.points})` })
+        .from(mastery)
+        .where(inArray(mastery.accountId, accountIds))
+        .groupBy(mastery.championId)
+        .all()
+      return new Map(rows.map(({ id, points }) => [id, points]))
+    },
+    async poolEntries() {
+      const rows = db.select().from(poolEntry).all()
+      const named = championNames()
+      const unlisted = rows.filter(({ championId }) => named(championId, '').name === '').map(({ championId }) => championId)
+      const other = unlisted.length > 0 ? matchNames(unlisted) : new Map<number, string>()
+      return rows.map(({ championId, status, rating, goal, note, plannedAt }) => ({
+        champion: named(championId, other.get(championId) ?? `#${championId}`),
+        status,
+        rating,
+        plan: plannedAt === null || goal === null ? null : { goal, note, since: plannedAt },
+      }))
+    },
+    async setRating(championId, rating, at) {
+      saveEntry(championId, { rating }, at)
+    },
+    async setPoolStatus(championId, status, at) {
+      saveEntry(championId, { status, goal: null, note: '', plannedAt: null }, at)
+    },
+    async savePlan(championId, goal, note, at) {
+      const planned = db.select({ at: poolEntry.plannedAt }).from(poolEntry).where(eq(poolEntry.championId, championId)).get()
+      saveEntry(championId, { goal, note, plannedAt: planned?.at ?? at }, at)
     },
     close: () => sqlite.close(),
   }

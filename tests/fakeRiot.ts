@@ -6,6 +6,8 @@ export interface FakePlayer {
   tag: string
   server: string
   rank?: { tier: string; rank: string; leaguePoints: number }
+  /** Mastery points by champion number. Without them the player has none. */
+  mastery?: Record<number, number>
 }
 
 interface FakeEntry {
@@ -338,6 +340,12 @@ export function createFakeRiot(now: () => number = Date.now) {
       if (!player || player.server !== host) return send(400)
       const flex = { queueType: 'RANKED_FLEX_SR', tier: 'IRON', rank: 'IV', leaguePoints: 1 }
       return send(200, player.rank ? [flex, { queueType: 'RANKED_SOLO_5x5', ...player.rank }] : [flex])
+    }
+    if ((rest = part('/lol/champion-mastery/v4/champion-masteries/by-puuid/'))) {
+      const player = byPuuid(rest[0])
+      if (!player || player.server !== host) return send(400)
+      const points = Object.entries(player.mastery ?? {})
+      return send(200, points.map(([id, championPoints]) => ({ puuid: rest![0], championId: Number(id), championLevel: 7, championPoints })))
     }
     if (cluster && (rest = part('/lol/match/v5/matches/by-puuid/'))) {
       const player = byPuuid(rest[0])

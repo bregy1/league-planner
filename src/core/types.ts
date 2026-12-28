@@ -287,6 +287,8 @@ export interface Learning {
   losses: number
   /** The last results, at most 10, the newest at the end. */
   last: boolean[]
+  /** There is a game with it, also from before it was added. Only then does it have a page. */
+  played: boolean
 }
 
 /** spec: POOL-008 — a hard lane opponent, a good start, or one not played for long. The record belongs to the reason. */

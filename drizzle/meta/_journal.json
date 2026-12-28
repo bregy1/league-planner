@@ -22,6 +22,13 @@
       "when": 1798405420601,
       "tag": "0002_course_and_gold",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1798421944486,
+      "tag": "0003_pool_and_mastery",
+      "breakpoints": true
     }
   ]
 }

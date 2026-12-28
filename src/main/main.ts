@@ -11,6 +11,7 @@ import { createDataDragon, DATA_DRAGON_URL } from '../sources/dataDragon'
 import { onlyKnownSources } from '../sources/http'
 import type { Clock } from '../sources/limiter'
 import { createRiot, riotAddress, RIOT_ORIGINS } from '../sources/riot'
+import { poolInputs } from './inputs'
 import { createKeyStore } from './keyStore'
 import { createPictures, type PictureKind } from './pictures'
 import { createService, type Service } from './service'
@@ -252,6 +253,11 @@ function start() {
   handleData('getOverview', z.tuple([filters, positive]), (service, ...input) => service.getOverview(...input))
   handleData('getStatistics', z.tuple([filters, z.enum(GROUPINGS), opponents]), (service, ...input) => service.getStatistics(...input))
   handleData('getChampion', z.tuple([filters, positive, opponents, positive]), (service, ...input) => service.getChampion(...input))
+  handleData('getPool', nothing, (service) => service.getPool())
+  handleData('getChampions', nothing, (service) => service.getChampions())
+  handleData('rateChampion', poolInputs.rateChampion, (service, ...input) => service.rateChampion(...input))
+  handleData('setPoolStatus', poolInputs.setPoolStatus, (service, ...input) => service.setPoolStatus(...input))
+  handleData('savePlan', poolInputs.savePlan, (service, ...input) => service.savePlan(...input))
   handleData('addAccount', z.tuple([text, z.enum(REGION_IDS)]), (service, ...input) => service.addAccount(...input))
   handleData('reconnectAccount', z.tuple([id, text]), (service, ...input) => service.reconnectAccount(...input))
   handleData('removeAccount', z.tuple([id]), (service, ...input) => service.removeAccount(...input))

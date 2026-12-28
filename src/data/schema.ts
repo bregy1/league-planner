@@ -1,6 +1,7 @@
 import { blob, index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import type { Outcome, Role } from '../core/match'
 import type { RegionId } from '../core/regions'
+import type { PoolStatus } from '../core/types'
 
 const base = {
   id: text('id').primaryKey(),
@@ -34,6 +35,8 @@ export const account = sqliteTable('account', {
   /** Last complete look for new matches. */
   checkedAt: integer('checked_at'),
   nameCheckedAt: integer('name_checked_at'),
+  /** spec: POOL-009 — when mastery was last fetched. */
+  masteryAt: integer('mastery_at'),
   removedAt: integer('removed_at'),
 })
 
@@ -108,6 +111,32 @@ export const syncJob = sqliteTable(
     tries: integer('tries').notNull(),
   },
   (t) => [uniqueIndex('sync_job_match_account').on(t.riotMatchId, t.accountId)],
+)
+
+/** spec: POOL-010 — what the player entered. It belongs to no account. */
+export const poolEntry = sqliteTable('pool_entry', {
+  ...base,
+  championId: integer('champion_id').notNull().unique(),
+  status: text('status').$type<PoolStatus>(),
+  rating: integer('rating'),
+  goal: integer('goal'),
+  note: text('note').notNull(),
+  /** Set while the champion is in the learning plan. */
+  plannedAt: integer('planned_at'),
+})
+
+/** spec: POOL-009 — the points of an account, as Riot last gave them. */
+export const mastery = sqliteTable(
+  'mastery',
+  {
+    ...base,
+    accountId: text('account_id')
+      .notNull()
+      .references(() => account.id),
+    championId: integer('champion_id').notNull(),
+    points: integer('points').notNull(),
+  },
+  (t) => [uniqueIndex('mastery_account_champion').on(t.accountId, t.championId)],
 )
 
 export const champion = sqliteTable('champion', {

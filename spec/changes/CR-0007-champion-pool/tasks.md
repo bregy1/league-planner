@@ -4,7 +4,7 @@ Shared shapes (`src/core/types.ts`, `src/main/preload.ts`, signatures in `src/co
 
 - [x] **T01** Calculation: estimate, sorting into groups, rely on, check of the rating, plan, suggestions
   - **Covers:** POOL-001 to POOL-008 (numbers) · **Touches:** `src/core/pool.ts`, `tests/logic/pool.test.ts`
-- [ ] **T02** Data and loading: tables, mastery, calls
+- [x] **T02** Data and loading: tables, mastery, calls
   - **Covers:** POOL-001.S7, POOL-004, POOL-005, POOL-007, POOL-009, POOL-010 · **Touches:** `src/data/`, `drizzle/`, `src/sources/riot.ts`, `src/main/`, `tests/logic/{store,sync,service,storage}.test.ts`, stand-ins for Riot
 - [ ] **T03** Page and dialog
   - **Covers:** POOL-001 to POOL-008 (display), STAT-021 · **Touches:** `src/ui/`

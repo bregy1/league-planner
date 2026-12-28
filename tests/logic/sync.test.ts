@@ -136,6 +136,7 @@ it('@spec ACC-008.S1 ACC-008.S2 ACC-011.S4 an update asks for as little as possi
   expect(paths()).toEqual([
     '/lol/match/v5/matches/by-puuid/ids?type=ranked&start=0&count=100',
     '/lol/league/v4/entries/by-puuid',
+    '/lol/champion-mastery/v4/champion-masteries/by-puuid',
   ])
   expect(world.now() - (await world.state()).sync.lastAt!).toBeLessThan(1_000)
 
