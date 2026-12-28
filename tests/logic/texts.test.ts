@@ -3,7 +3,17 @@ import { join } from 'node:path'
 import { parseSync } from 'vite'
 import { expect, it } from 'vitest'
 import { COUNTED_QUEUES, ROLES } from '../../src/core/match'
-import { GROUPINGS, MEASURE_NAMES, PERIODS, type DataProblem, type EmptyReason, type Problem } from '../../src/core/types'
+import {
+  GROUPINGS,
+  MEASURE_NAMES,
+  PERIODS,
+  POOL_STATUSES,
+  type DataProblem,
+  type EmptyReason,
+  type Problem,
+  type RatingCheck,
+  type Suggestion,
+} from '../../src/core/types'
 import { ADD_PROBLEM } from '../../src/ui/AddAccount'
 import { COLUMNS } from '../../src/ui/Breakdown'
 import { FOLDER_DONE, FOLDER_PROBLEM } from '../../src/ui/StorageFolder'
@@ -123,7 +133,12 @@ it('@spec NFR-INTL-001 every text key that is put together while running exists'
   const problems: Problem[] = ['offline', 'timeout', 'limit', 'server', 'rejected', 'notFound', 'unexpected']
   const dataProblems: DataProblem[] = ['unreadable', 'newer', 'blocked', 'missing']
   const tiers = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND', 'MASTER', 'GRANDMASTER', 'CHALLENGER']
+  const checks: RatingCheck[] = ['above', 'below', 'matches', 'none', 'few']
+  const suggested: Suggestion['reason'][] = ['opponent', 'start', 'again']
   const keys = [
+    ...checks.map((check) => `pool.check.${check}`),
+    ...[...POOL_STATUSES, 'learning'].map((status) => `pool.status.${status}`),
+    ...suggested.map((reason) => `pool.ideas.${reason}`),
     ...Object.values(ADD_PROBLEM),
     ...Object.values(FOLDER_PROBLEM),
     ...Object.values(FOLDER_DONE),

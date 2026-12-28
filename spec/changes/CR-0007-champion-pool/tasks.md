@@ -8,8 +8,8 @@ Shared shapes (`src/core/types.ts`, `src/main/preload.ts`, signatures in `src/co
   - **Covers:** POOL-001.S7, POOL-004, POOL-005, POOL-007, POOL-009, POOL-010 · **Touches:** `src/data/`, `drizzle/`, `src/sources/riot.ts`, `src/main/`, `tests/logic/{store,sync,service,storage}.test.ts`, stand-ins for Riot
 - [x] **T03** Page and dialog
   - **Covers:** POOL-001 to POOL-008 (display), STAT-021 · **Touches:** `src/ui/`
-- [ ] **T04** Tests in the running app, speed on the new page (after T01 to T03)
+- [x] **T04** Tests in the running app, speed on the new page (after T01 to T03)
   - **Covers:** all scenarios the player sees, NFR-PERF-001 · **Touches:** `tests/app/`
-- [ ] **T05** Independent review, then `/spec-verify`
+- [x] **T05** Independent review, then `/spec-verify`
 
 ## Verify log

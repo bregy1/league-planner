@@ -37,8 +37,9 @@ async function reachedByTab(page: Page) {
     ;(document.activeElement as HTMLElement | null)?.blur()
     // While a dialog is open, only its own controls count.
     const place = document.querySelector('dialog[open]') ?? document
-    const controls = [...place.querySelectorAll('button:enabled, input:enabled, select:enabled, a[href], [tabindex="0"]')]
-    return controls.filter((control) => control.checkVisibility()).length
+    const controls = [...place.querySelectorAll('button:enabled, input:enabled, select:enabled, textarea:enabled, a[href], [tabindex="0"]')]
+    // Each rating is one stop for the Tab key: its other boxes are reached with the arrow keys.
+    return controls.filter((control) => control.checkVisibility() && !control.matches('[tabindex="-1"]')).length
   })
   const reached = new Set<string>()
   for (let i = 0; i < total + 2; i++) {
@@ -118,6 +119,51 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 every page works by key
   await page.getByRole('button', { name: 'Show all games' }).focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('region', { name: 'Breakdown' })).toBeVisible()
+  await page.getByRole('button', { name: 'Champion pool', exact: true }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('region', { name: 'Worth learning' })).toBeVisible()
+  const parked = page.getByRole('button', { name: 'Show', exact: true })
+  if (await parked.count()) {
+    await parked.focus()
+    await page.keyboard.press('Enter')
+  }
+  const rated = page.getByRole('radiogroup', { name: 'My rating of Ahri', exact: true })
+  await rated.getByRole('radio', { name: '1 of 5' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(rated.getByRole('radio', { name: '1 of 5' })).toBeChecked()
+  await page.getByRole('button', { name: 'Add champion' }).focus()
+  await page.keyboard.press('Enter')
+  const dialog = page.getByRole('dialog', { name: 'Add champion' })
+  const search = dialog.getByRole('combobox', { name: 'Champion' })
+  await expect(search).toBeFocused()
+  await page.keyboard.type('a')
+  await expect(dialog.getByRole('option').first()).toBeVisible()
+  expect((await lowContrast(page)).low, 'the offered champions').toEqual([])
+  await page.keyboard.press('Escape')
+  // Sent with only a part of a name, it says what is wrong, and that is checked as well.
+  await dialog.getByRole('button', { name: 'Add', exact: true }).focus()
+  await page.keyboard.press('Enter')
+  await expect(dialog.getByRole('alert').filter({ hasText: 'Choose a champion' })).toBeVisible()
+  await expect(search).toBeFocused()
+  await check('add champion to the plan')
+  await search.focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Wukong')
+  await page.keyboard.press('Enter')
+  await dialog.getByLabel('My note').focus()
+  await page.keyboard.type('Learn the combo')
+  await dialog.getByRole('button', { name: 'Add', exact: true }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('region', { name: 'Learning plan' })).toContainText('Learn the combo')
+  await check('champion pool')
+  // Better and worse than the average, also without colour.
+  for (const element of await page.locator('.difference.good, .difference.bad').allTextContents()) expect(element).toMatch(/^[+-]/)
+  await page.getByRole('button', { name: 'Change or remove Wukong' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('button', { name: 'Remove from plan' })).toBeVisible()
+  expect((await lowContrast(page)).low).toEqual([])
+  await page.keyboard.press('Escape')
+
   await page.getByRole('button', { name: 'Overview' }).focus()
   await page.keyboard.press('Enter')
 
@@ -175,7 +221,7 @@ for (const sizes of [WIDE, NARROW]) test(`the pages fit into the window: ${sizes
       if (width) window.setContentSize(width, height)
       else window.setSize(...(window.getMinimumSize() as [number, number]))
     }, [width, height] as const)
-    for (const step of ['setup', 'overview', 'champion', 'duo', 'any', 'statistics', 'settings']) {
+    for (const step of ['setup', 'overview', 'champion', 'duo', 'any', 'statistics', 'pool', 'dialog', 'settings']) {
       const first = name === sizes[0]![0]
       if (step === 'setup' && !first) continue
       if (step === 'overview' && first) {
@@ -189,6 +235,22 @@ for (const sizes of [WIDE, NARROW]) test(`the pages fit into the window: ${sizes
       if (step === 'any') await page.getByLabel('Kind of opponent').selectOption('Any enemy')
       if (step === 'statistics') await page.getByRole('button', { name: 'Statistics', exact: true }).click()
       if (step === 'settings') await page.getByRole('button', { name: 'Settings' }).click()
+      if (step === 'pool') {
+        // As long as it gets: every row, and a plan with a long name and a full note.
+        await page.getByRole('button', { name: 'Champion pool', exact: true }).click()
+        await expect(page.getByRole('region', { name: 'My champions' })).toBeVisible()
+        const parked = page.getByRole('button', { name: 'Show', exact: true })
+        if (await parked.count()) await parked.click()
+        if (first) {
+          await page.getByRole('button', { name: 'Add champion' }).click()
+          await page.getByRole('combobox', { name: 'Champion' }).fill('Nunu')
+          await page.keyboard.press('Enter')
+          await page.getByLabel('My note').fill('Stay back early and '.repeat(10))
+          await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click()
+        }
+        await expect(page.getByRole('region', { name: 'Learning plan' })).toContainText('Stay back early')
+      }
+      if (step === 'dialog') await page.getByRole('button', { name: 'Add champion' }).click()
       await page.waitForTimeout(150)
       const overflow = await page.evaluate(() => {
         const main = document.querySelector('main')!
@@ -198,6 +260,7 @@ for (const sizes of [WIDE, NARROW]) test(`the pages fit into the window: ${sizes
       })
       expect(overflow, `${step} ${name}`).toBeLessThanOrEqual(0)
       if (shots) await page.screenshot({ path: `${shots}/${step}-${name}.png` })
+      if (step === 'dialog') await page.keyboard.press('Escape')
     }
   }
   await stop()
@@ -251,9 +314,9 @@ test('@spec NFR-ACC-001.S1 STAT-021 the key numbers can be read on an all white 
   await expect.poll(() => page.locator('.artwork').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
   for (const width of [1920, 1280, 960]) {
     await app.evaluate(({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0]!.setContentSize(width, 800), width)
-    for (const name of ['Overview', 'Ahri']) {
+    for (const name of ['Overview', 'Ahri', 'Champion pool']) {
       if (name === 'Ahri') await page.locator('.most button.champion').first().click()
-      else await page.getByRole('button', { name }).click()
+      else await page.getByRole('button', { name, exact: true }).click()
       await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
       await page.waitForTimeout(200)
       const { result, picture } = await contrastOnPicture(page)

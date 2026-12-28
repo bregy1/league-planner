@@ -30,7 +30,7 @@ function measure(page: Page, control: string, values: string[]) {
   )
 }
 
-test('@spec NFR-PERF-001.S1 NFR-PERF-001.S2 NFR-PERF-001.S3 with 5,000 matches the numbers follow a click within 200 ms', async () => {
+test('@spec NFR-PERF-001.S1 NFR-PERF-001.S2 NFR-PERF-001.S3 POOL-001 POOL-005 with 5,000 matches the numbers follow a click within 200 ms', async () => {
   test.setTimeout(120_000)
   const riot = await startFakeRiot()
   const folder = newFolder()
@@ -104,6 +104,51 @@ test('@spec NFR-PERF-001.S1 NFR-PERF-001.S2 NFR-PERF-001.S3 with 5,000 matches t
   }
   console.log(`champion, ms: ${opened.map(Math.round).join(' ')}`)
   expect(Math.max(...opened)).toBeLessThan(200)
+
+  /** From the click in the sidebar until the champions of the pool are drawn. */
+  const pool: number[] = []
+  for (let i = 0; i < 3; i++) {
+    await page.getByRole('button', { name: 'Overview' }).click()
+    await expect(page.getByRole('region', { name: 'Most played' })).toBeVisible()
+    await page.waitForTimeout(200)
+    pool.push(
+      await page.evaluate(async () => {
+        const link = [...document.querySelectorAll<HTMLButtonElement>('nav button')].find((each) => each.textContent === 'Champion pool')!
+        const start = performance.now()
+        link.click()
+        while (!document.querySelector('.champs .rating')) {
+          if (performance.now() - start > 5_000) throw new Error('the champion pool did not open')
+          await new Promise(requestAnimationFrame)
+        }
+        await new Promise((done) => requestAnimationFrame(() => setTimeout(done)))
+        return performance.now() - start
+      }),
+    )
+  }
+  console.log(`champion pool, ms: ${pool.map(Math.round).join(' ')}`)
+  expect(Math.max(...pool)).toBeLessThan(200)
+
+  /** From the click on a rating until what is calculated from it is drawn: giving it and taking it away. */
+  const rated = await page.evaluate(async () => {
+    const measured: number[] = []
+    const row = document.querySelector('.champs .rating')!.closest('tr')!
+    const check = () => row.querySelector('.check')!.textContent
+    for (let i = 0; i < 4; i++) {
+      await new Promise((done) => setTimeout(done, 200))
+      const before = check()
+      const start = performance.now()
+      row.querySelectorAll<HTMLButtonElement>('.rating button')[4]!.click()
+      while (check() === before) {
+        if (performance.now() - start > 5_000) throw new Error('the rating changed nothing')
+        await new Promise(requestAnimationFrame)
+      }
+      await new Promise((done) => requestAnimationFrame(() => setTimeout(done)))
+      measured.push(performance.now() - start)
+    }
+    return measured
+  })
+  console.log(`rating, ms: ${rated.map(Math.round).join(' ')}`)
+  expect(Math.max(...rated)).toBeLessThan(200)
   await stop()
   riot.close()
 })

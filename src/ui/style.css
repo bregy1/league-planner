@@ -714,6 +714,8 @@ h1:focus-visible {
 }
 button.champion {
   max-width: 100%;
+  text-align: left;
+  line-height: 1.1;
   height: 24px;
   padding: 0;
   background: none;

@@ -1,0 +1,508 @@
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { FakePlayer, GameOptions } from '../fakeRiot'
+import { addAccount, enterKey, firstKey, GOOD_KEY, launch, newFolder, startFakeRiot, updated, type Running } from './helpers'
+import { seed } from './seed'
+
+const [AHRI, DARIUS, LEE, THRESH, JINX, YASUO, ZED, LUX, LEONA, SYNDRA, VIKTOR] = [103, 122, 64, 412, 222, 157, 238, 99, 89, 134, 112]
+const HOUR = 3_600_000
+const DAY = 24 * HOUR
+
+let riot: Awaited<ReturnType<typeof startFakeRiot>>
+let folder: string
+let running: Running[]
+
+test.beforeEach(async () => {
+  riot = await startFakeRiot()
+  folder = newFolder()
+  running = []
+})
+test.afterEach(async () => {
+  for (const { stop } of running) await stop()
+  riot.close()
+  expect(riot.overLimit).toBe(0)
+})
+
+async function start() {
+  const started = await launch(folder, riot.url)
+  running.push(started)
+  return started
+}
+
+/** `count` games of one champion, the first `wins` of them won. */
+const many = (count: number, wins: number, game: GameOptions) =>
+  Array.from({ length: count }, (_, i): GameOptions => ({ ...game, win: i < wins }))
+
+type Own = GameOptions & { by?: FakePlayer }
+
+/** An app that has these games stored already, on the champion pool. One start: the key is entered at the start. */
+async function withStored(players: FakePlayer[], games: Own[]) {
+  const ids = games.map(({ by = players[0]!, ...game }, i) =>
+    riot.play([by], { startedAt: Date.now() - (i + 1) * HOUR, ...game }),
+  )
+  await seed(folder, riot, players, ids)
+  const started = await start()
+  await enterKey(started.page, GOOD_KEY)
+  await updated(started.page)
+  await openPool(started.page)
+  return started
+}
+
+/** Two accounts with champions in every group. */
+function mixed() {
+  const bregy = riot.player('Bregy')
+  const smurf = riot.player('Smurf')
+  bregy.mastery = { [AHRI]: 300_000, [JINX]: 5_400 }
+  smurf.mastery = { [AHRI]: 12_400 }
+  const games: Own[] = [
+    ...many(30, 12, { championId: JINX, role: 'BOTTOM' }),
+    ...many(20, 15, { championId: AHRI, role: 'MIDDLE' }),
+    ...many(4, 3, { championId: AHRI, role: 'MIDDLE' }).map((game) => ({ ...game, by: smurf })),
+    ...many(11, 6, { championId: DARIUS, role: 'TOP' }),
+    { championId: DARIUS, role: 'JUNGLE', win: false, startedAt: Date.now() - 500 * DAY },
+    ...many(8, 4, { championId: LEE, role: 'JUNGLE' }),
+    ...many(6, 4, { championId: THRESH, role: 'UTILITY' }),
+    ...many(3, 1, { championId: YASUO, role: 'TOP', queue: 440 }),
+    ...many(2, 1, { championId: ZED, role: 'MIDDLE', startedAt: Date.now() - 200 * DAY }),
+  ]
+  return { players: [bregy, smurf], games }
+}
+
+const openPool = async (page: Page) => {
+  await page.getByRole('button', { name: 'Champion pool', exact: true }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Champion pool' })).toBeVisible()
+}
+const region = (page: Page, name: string) => page.getByRole('region', { name, exact: true })
+const mine = (page: Page) => region(page, 'My champions')
+const plan = (page: Page) => region(page, 'Learning plan')
+const ideas = (page: Page) => region(page, 'Worth learning')
+/** Group titles and champions, from top to bottom. */
+const listed = (page: Page) => mine(page).locator('tbody th')
+const rowIn = (box: ReturnType<typeof region>, name: string) =>
+  box.locator('tbody tr').filter({ has: box.page().locator('th[scope="row"]').getByText(name, { exact: true }) })
+const row = (page: Page, name: string) => rowIn(mine(page), name)
+/** The cells after the name of the champion. */
+const CELL = { role: 0, games: 1, winRate: 2, estimate: 3, difference: 4, lastPlayed: 6, mastery: 7, check: 9 }
+const cell = (page: Page, name: string, column: keyof typeof CELL) => row(page, name).locator('td').nth(CELL[column])
+const rating = (page: Page, name: string) => page.getByRole('radiogroup', { name: `My rating of ${name}`, exact: true })
+const stars = (page: Page, name: string, n: number) => rating(page, name).getByRole('radio', { name: `${n} of 5`, exact: true })
+const status = (page: Page, name: string) => page.getByLabel(`Status of ${name}`, { exact: true })
+const showParked = (page: Page) => mine(page).getByRole('button', { name: 'Show', exact: true }).click()
+const goalDialog = (page: Page, name: string) => page.getByRole('dialog', { name })
+const planMenu = async (page: Page, champion: string, item: string) => {
+  await plan(page).getByRole('button', { name: `Change or remove ${champion}` }).click()
+  await page.getByRole('button', { name: item, exact: true }).click()
+}
+
+const START = ['Main, 3', 'Jinx', 'Ahri', 'Darius', 'Playing, 2', 'Lee Sin', 'Thresh', 'Parked, 2Show']
+
+test('@spec POOL-001.S3 POOL-001.S4 POOL-001.S5 POOL-001.S6 POOL-002.S4 POOL-003.S1 POOL-003.S2 POOL-003.S3 POOL-003.S4 POOL-009.S1 POOL-009.S4 POOL-005.S1 the champions in their groups, with the numbers at the top', async () => {
+  const { players, games } = mixed()
+  const { app, page } = await withStored(players, games)
+  const top = region(page, 'Key numbers')
+  // Up to 1240 px "vs average" and mastery are left out (A-57).
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1440, 900))
+
+  await expect(listed(page)).toHaveText(START)
+  await expect(cell(page, 'Ahri', 'games')).toHaveText('24')
+  await expect(cell(page, 'Ahri', 'winRate')).toHaveText(/^75[.,]0%$/)
+
+  // Ahri has 20 games or more and is above the average. Jinx has more games and is below it.
+  await expect(top.locator('.big .term')).toHaveText(/champion I can rely on\s*1$/)
+  await expect(top.locator('.perRole > div')).toHaveText([
+    /^Top\s*0\s*nobody yet$/,
+    /^Jungle\s*0\s*nobody yet$/,
+    /^Mid\s*1\s*Ahri$/,
+    /^Bot\s*0\s*nobody yet$/,
+    /^Support\s*0\s*nobody yet$/,
+  ])
+  await expect(page.locator('.artwork')).toHaveAttribute('src', `/artwork/${AHRI}`)
+
+  await expect(cell(page, 'Ahri', 'mastery')).toBeVisible()
+  await expect(cell(page, 'Ahri', 'mastery')).toHaveText('312k')
+  await expect(cell(page, 'Lee Sin', 'mastery')).toHaveText('–')
+
+  // The tooltip names the numbers of the row and the average of the page.
+  const average = /average of (\S+%)/.exec((await top.textContent())!)![1]!
+  const estimate = (await cell(page, 'Ahri', 'estimate').textContent())!
+  await row(page, 'Ahri').getByRole('button', { name: 'Likely range' }).focus()
+  const tip = page.getByRole('tooltip')
+  await expect(tip).toContainText(`Estimate ${estimate}, likely between `)
+  await expect(tip).toContainText(/likely between \d+[.,]\d% and \d+[.,]\d%\./)
+  await expect(tip).toContainText(`My average is ${average}.`)
+  await expect(row(page, 'Ahri').locator('.range .average')).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect(tip).toHaveCount(0)
+
+  await mine(page).getByRole('button', { name: 'Win rate', exact: true }).click()
+  await expect(listed(page)).toHaveText(['Main, 3', 'Ahri', 'Darius', 'Jinx', 'Playing, 2', 'Thresh', 'Lee Sin', 'Parked, 2Show'])
+  await mine(page).getByRole('button', { name: 'Win rate', exact: true }).click()
+  await expect(listed(page)).toHaveText(['Main, 3', 'Jinx', 'Darius', 'Ahri', 'Playing, 2', 'Lee Sin', 'Thresh', 'Parked, 2Show'])
+  await mine(page).getByRole('button', { name: 'Games', exact: true }).click()
+  await expect(listed(page)).toHaveText(START)
+
+  await showParked(page)
+  await expect(listed(page)).toHaveText([...START.slice(0, -1), 'Parked, 2Hide', 'Yasuo', 'Zed'])
+  await mine(page).getByRole('button', { name: 'Hide', exact: true }).click()
+  await expect(listed(page)).toHaveText(START)
+
+  // What is chosen on another page does not count here.
+  await page.getByRole('button', { name: 'Statistics', exact: true }).click()
+  await page.getByLabel('Period').selectOption('days30')
+  await page.getByLabel('Queue').selectOption('flex')
+  await openPool(page)
+  await expect(listed(page)).toHaveText(START)
+  await expect(cell(page, 'Darius', 'games')).toHaveText('12')
+  await expect(page.getByRole('main')).toContainText('all 85 games')
+
+  // Storing is held back, so that the second rating is clicked while the first one is still on its way.
+  await app.evaluate(({ ipcMain }) => {
+    const store = (ipcMain as unknown as { _invokeHandlers: Map<string, (...input: unknown[]) => unknown> })._invokeHandlers.get('rateChampion')!
+    const held = new Promise<void>((release) => Object.assign(globalThis, { release }))
+    ipcMain.removeHandler('rateChampion')
+    ipcMain.handle('rateChampion', async (...input) => {
+      await held
+      return store(...input)
+    })
+  })
+  await stars(page, 'Ahri', 4).click()
+  await stars(page, 'Jinx', 2).click()
+  await expect(stars(page, 'Ahri', 4)).toBeChecked()
+  await expect(stars(page, 'Jinx', 2)).toBeChecked()
+  await app.evaluate(() => (globalThis as unknown as { release(): void }).release())
+  // Worked out from what is stored.
+  await expect(cell(page, 'Ahri', 'check')).toHaveText('like my results')
+  await expect(cell(page, 'Jinx', 'check')).toHaveText('like my results')
+  await page.getByRole('button', { name: 'Overview' }).click()
+  await openPool(page)
+  await expect(stars(page, 'Ahri', 4)).toBeChecked()
+  await expect(stars(page, 'Jinx', 2)).toBeChecked()
+
+  const numbers = await top.textContent()
+  await page.getByLabel('Role').selectOption('JUNGLE')
+  await expect(listed(page)).toHaveText(['Playing, 1', 'Lee Sin'])
+  await expect(top).toHaveText(numbers!)
+
+  await row(page, 'Lee Sin').getByRole('button', { name: 'Lee Sin' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Lee Sin' })).toBeVisible()
+  await expect(page.getByRole('main').locator('header').first()).toContainText('8 games')
+  await openPool(page)
+  // With a game of 500 days ago in another role than the usual one.
+  await row(page, 'Darius').getByRole('button', { name: 'Darius' }).click()
+  await expect(page.getByRole('main').locator('header').first()).toContainText('12 games')
+  await expect(page.getByLabel('Period')).toHaveValue('all')
+  await expect(page.getByLabel('Role')).toHaveValue('')
+})
+
+/** Stands in for the window of Windows. */
+const willChoose = (app: ElectronApplication, path: string) =>
+  app.evaluate(({ dialog }, path) => {
+    dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [path] })) as typeof dialog.showOpenDialog
+  }, path)
+
+test('@spec POOL-004.S2 POOL-004.S3 POOL-004.S4 POOL-004.S7 POOL-005.S1 POOL-005.S2 POOL-005.S3 POOL-006.S1 POOL-006.S2 POOL-006.S3 POOL-010.S2 own rating and status, by keyboard, after a move and a restart', async () => {
+  const { players, games } = mixed()
+  const { app, page } = await withStored(players, games)
+
+  await expect(cell(page, 'Ahri', 'check')).toHaveText('not given')
+  // From the range bar, one press of Tab reaches the rating, and the next one leaves it.
+  await row(page, 'Ahri').getByRole('button', { name: 'Likely range' }).focus()
+  await page.keyboard.press('Tab')
+  await expect(stars(page, 'Ahri', 1)).toBeFocused()
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight')
+  await expect(stars(page, 'Ahri', 4)).toBeFocused()
+  await page.keyboard.press('Space')
+  await expect(stars(page, 'Ahri', 4)).toBeChecked()
+  await expect(rating(page, 'Ahri').locator('.on')).toHaveCount(4)
+  await expect(cell(page, 'Ahri', 'check')).toHaveText('like my results')
+  await page.keyboard.press('Tab')
+  await expect(status(page, 'Ahri')).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(stars(page, 'Ahri', 4)).toBeFocused()
+
+  // The chosen one again takes the rating away.
+  await page.keyboard.press('Space')
+  await expect(rating(page, 'Ahri').getByRole('radio', { checked: true })).toHaveCount(0)
+  await expect(rating(page, 'Ahri').locator('.on')).toHaveCount(0)
+  await expect(cell(page, 'Ahri', 'check')).toHaveText('not given')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('Enter')
+  await expect(stars(page, 'Ahri', 3)).toBeChecked()
+  await expect(cell(page, 'Ahri', 'check')).toHaveText('below my results')
+
+  await stars(page, 'Jinx', 5).click()
+  await expect(cell(page, 'Jinx', 'check')).toHaveText('above my results')
+  await expect(stars(page, 'Jinx', 5)).toBeFocused()
+  await stars(page, 'Thresh', 2).click()
+  await expect(cell(page, 'Thresh', 'check')).toHaveText('too few games')
+
+  await showParked(page)
+  // A parked champion becomes Main, and the three of the app stay Main.
+  await status(page, 'Yasuo').focus()
+  await status(page, 'Yasuo').selectOption('main')
+  await expect(listed(page).first()).toHaveText('Main, 4')
+  await expect(status(page, 'Yasuo')).toHaveValue('main')
+  await expect(status(page, 'Yasuo')).toBeFocused()
+
+  await status(page, 'Darius').focus()
+  await status(page, 'Darius').selectOption('parked')
+  await expect(listed(page)).toContainText(['Parked, 2'])
+  await expect(status(page, 'Darius')).toBeFocused()
+  await status(page, 'Darius').selectOption({ label: 'Automatic' })
+  await expect(status(page, 'Darius')).toHaveValue('')
+  await expect(listed(page)).toHaveText(['Main, 4', 'Jinx', 'Ahri', 'Darius', 'Yasuo', 'Playing, 2', 'Lee Sin', 'Thresh', 'Parked, 1Hide', 'Zed'])
+
+  // A key only opens the list. A closed list would take the next value at once: Playing after Main.
+  const away = async () => {
+    await page.getByRole('button', { name: 'Overview' }).click()
+    await openPool(page)
+  }
+  for (const key of ['ArrowDown', 'ArrowUp', 'p', 'End']) {
+    await status(page, 'Yasuo').focus()
+    await page.keyboard.press(key)
+    await expect.poll(() => status(page, 'Yasuo').evaluate((select) => select.matches(':open')), { message: key }).toBe(true)
+    await expect(status(page, 'Yasuo')).toHaveValue('main')
+    await page.keyboard.press('Escape')
+    await expect.poll(() => status(page, 'Yasuo').evaluate((select) => select.matches(':open')), { message: key }).toBe(false)
+  }
+  await away()
+  await expect(status(page, 'Yasuo')).toHaveValue('main')
+
+  // In the open list the arrow keys move without storing, and Enter chooses.
+  await status(page, 'Lee Sin').focus()
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowUp')
+  await expect(status(page, 'Lee Sin')).toHaveValue('')
+  await page.keyboard.press('Enter')
+  await expect(status(page, 'Lee Sin')).toHaveValue('parked')
+  await expect(listed(page)).toContainText(['Playing, 1', 'Parked, 2'])
+  await away()
+  await expect(status(page, 'Lee Sin')).toHaveValue('parked')
+
+  await status(page, 'Lee Sin').selectOption('learning')
+  await expect(row(page, 'Lee Sin')).toHaveCount(0)
+  await expect(rowIn(plan(page), 'Lee Sin')).toContainText('0 of 20')
+
+  const after = ['Main, 4', 'Jinx', 'Ahri', 'Darius', 'Yasuo', 'Playing, 1', 'Thresh', 'Parked, 1Hide', 'Zed']
+  async function stillThere(current: Page) {
+    await expect(listed(current)).toHaveText(after)
+    await expect(stars(current, 'Ahri', 3)).toBeChecked()
+    await expect(stars(current, 'Jinx', 5)).toBeChecked()
+    await expect(stars(current, 'Thresh', 2)).toBeChecked()
+    await expect(status(current, 'Yasuo')).toHaveValue('main')
+    await expect(status(current, 'Darius')).toHaveValue('')
+    await expect(rowIn(plan(current), 'Lee Sin')).toContainText('0 of 20')
+  }
+
+  const drive = mkdtempSync(join(tmpdir(), 'ltp-drive-'))
+  await page.getByRole('contentinfo').getByRole('button', { name: 'Settings' }).click()
+  await willChoose(app, drive)
+  await page.getByRole('button', { name: 'Choose another folder' }).click()
+  await page.getByRole('button', { name: 'Move my data' }).click()
+  await expect(page.getByText('Your data is now in the new folder.')).toBeVisible()
+  await openPool(page)
+  await stillThere(page)
+  await app.close()
+
+  const again = await start()
+  await updated(again.page)
+  await openPool(again.page)
+  await showParked(again.page)
+  await stillThere(again.page)
+})
+
+test('@spec POOL-003.S2 POOL-003.S4 POOL-007.S6 POOL-008.S1 POOL-008.S2 POOL-008.S3 POOL-008.S5 suggestions with their reasons, until there is none left', async () => {
+  const bregy = riot.player('Bregy')
+  const mid = (opponent: number, count: number, wins: number) =>
+    many(count, wins, { championId: AHRI, role: 'MIDDLE', against: { MIDDLE: opponent } })
+  const { page } = await withStored(
+    [bregy],
+    [
+      ...mid(SYNDRA, 5, 1),
+      ...mid(VIKTOR, 6, 2),
+      ...mid(LUX, 10, 7),
+      ...many(6, 5, { championId: LEONA, role: 'UTILITY', against: { UTILITY: LUX }, startedAt: Date.now() - 100 * DAY }),
+      ...many(10, 9, { championId: ZED, role: 'MIDDLE', against: { MIDDLE: LUX }, startedAt: Date.now() - 120 * DAY }),
+    ],
+  )
+
+  // Nobody to rely on: every role has none, and the most played one leads into the page.
+  await expect(region(page, 'Key numbers').locator('.perRole > div')).toHaveText(
+    ['Top', 'Jungle', 'Mid', 'Bot', 'Support'].map((role) => new RegExp(`^${role}\\s*0\\s*nobody yet$`)),
+  )
+  await expect(page.locator('.artwork')).toHaveAttribute('src', `/artwork/${AHRI}`)
+  await expect(plan(page)).toContainText('Put a champion here that you want to learn.')
+
+  const suggested = ideas(page).locator('tbody tr')
+  await expect(suggested.locator('th')).toHaveText(['Syndra', 'Viktor', 'Leona', 'Zed'])
+  await expect(suggested.locator('td.wide')).toHaveText([
+    'Hard lane opponent, 1–4',
+    'Hard lane opponent, 2–4',
+    '5–1 so far, but only 6 games',
+    /^9–1, not played since \d+\D\d+\D\d+$/,
+  ])
+  await expect(suggested.getByRole('button', { name: /^(Learn|Play again)$/ })).toHaveText(['Learn', 'Learn', 'Learn', 'Play again'])
+
+  await rowIn(ideas(page), 'Syndra').getByRole('button', { name: 'Learn' }).click()
+  await expect(suggested.locator('th')).toHaveText(['Viktor', 'Leona', 'Zed'])
+  await expect(rowIn(plan(page), 'Syndra')).toContainText('0 of 20')
+  // Never played, so there is no page about this champion.
+  await expect(plan(page).getByRole('button', { name: 'Syndra', exact: true })).toHaveCount(0)
+  // The button that was clicked is gone, and the keyboard goes on in the same box.
+  await expect(ideas(page).locator(':focus')).toHaveCount(1)
+
+  await rowIn(ideas(page), 'Zed').getByRole('button', { name: 'Play again' }).click()
+  await expect(suggested.locator('th')).toHaveText(['Viktor', 'Leona'])
+  await expect(status(page, 'Zed')).toHaveValue('playing')
+  await rowIn(ideas(page), 'Viktor').getByRole('button', { name: 'Learn' }).click()
+  await rowIn(ideas(page), 'Leona').getByRole('button', { name: 'Learn' }).click()
+  await expect(ideas(page)).toContainText('Your games suggest nothing at the moment.')
+  await expect(plan(page).locator('tbody th')).toHaveText(['Syndra', 'Viktor', 'Leona'])
+})
+
+test('@spec POOL-001.S7 POOL-004.S4 POOL-007.S1 POOL-007.S2 POOL-007.S3 POOL-007.S4 POOL-007.S5 POOL-007 the learning plan from the first champion to a reached goal', async () => {
+  const bregy = riot.player('Bregy')
+  const { page } = await withStored(
+    [bregy],
+    [...many(8, 4, { championId: JINX, role: 'BOTTOM' }), ...many(6, 3, { championId: AHRI, role: 'MIDDLE' })],
+  )
+  const add = plan(page).getByRole('button', { name: 'Add champion' })
+  const dialog = goalDialog(page, 'Add champion')
+  const search = dialog.getByRole('combobox', { name: 'Champion' })
+  const goal = dialog.getByLabel('Goal in games')
+  const note = dialog.getByLabel('My note')
+  const submit = dialog.getByRole('button', { name: 'Add', exact: true })
+
+  await add.click()
+  await expect(search).toBeFocused()
+  await expect(goal).toHaveValue('20')
+  await page.keyboard.type('dar')
+  await expect(dialog.getByRole('option')).toHaveText(['Darius'])
+  // Escape closes the list only, and the dialog with the next press.
+  await page.keyboard.press('Escape')
+  await expect(dialog.getByRole('listbox')).toHaveCount(0)
+  await expect(dialog).toBeVisible()
+  await expect(search).toHaveValue('dar')
+  await page.keyboard.press('ArrowDown')
+  await expect(dialog.getByRole('option')).toHaveText(['Darius'])
+  await page.keyboard.press('Enter')
+  await expect(search).toHaveValue('Darius')
+  await expect(dialog).toBeVisible()
+
+  for (const wrong of ['0', '201']) {
+    await goal.fill(wrong)
+    await submit.click()
+    await expect(dialog.getByRole('alert').filter({ hasText: 'A whole number from 1 to 200.' })).toBeVisible()
+    await expect(goal).toHaveAttribute('aria-invalid', 'true')
+  }
+  await goal.fill('2')
+  await note.fill('x'.repeat(201))
+  await submit.click()
+  await expect(dialog.getByRole('alert').filter({ hasText: 'At most 200 characters. These are 201.' })).toBeVisible()
+  await expect(dialog).toBeVisible()
+  await expect(plan(page).locator('tbody tr')).toHaveCount(0)
+
+  await note.fill('Stay back early\nWard the river')
+  await submit.click()
+  await expect(dialog).toHaveCount(0)
+  const darius = rowIn(plan(page), 'Darius')
+  await expect(darius).toContainText('0 of 2')
+  await expect(darius).toContainText('Stay back early')
+  await expect.poll(() => darius.locator('p.mine').evaluate((text: HTMLElement) => text.innerText)).toBe('Stay back early\nWard the river')
+  await expect(darius.locator('td').nth(1)).toHaveText('–')
+
+  // A champion of the plan cannot be added a second time.
+  await add.click()
+  await search.fill('Darius')
+  await expect(dialog.getByRole('option', { name: 'Darius' })).toHaveAttribute('aria-disabled', 'true')
+  await expect(dialog.getByRole('option')).toContainText(['in the plan'])
+  await submit.click()
+  await expect(dialog.getByRole('alert').filter({ hasText: 'Darius is already in the learning plan.' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(plan(page).locator('tbody tr')).toHaveCount(1)
+
+  // A played champion goes into the plan and back, and keeps its games.
+  await status(page, 'Ahri').selectOption('learning')
+  await expect(row(page, 'Ahri')).toHaveCount(0)
+  await expect(rowIn(plan(page), 'Ahri')).toContainText('0 of 20')
+  await planMenu(page, 'Ahri', 'Change plan')
+  const change = goalDialog(page, 'Change plan')
+  await expect(change.getByLabel('Goal in games')).toHaveValue('20')
+  await change.getByLabel('Goal in games').fill('30')
+  await change.getByLabel('My note').fill('Roam after level 6')
+  await change.getByRole('button', { name: 'Save' }).click()
+  await expect(rowIn(plan(page), 'Ahri')).toContainText('0 of 30')
+  await expect(rowIn(plan(page), 'Ahri')).toContainText('Roam after level 6')
+  await planMenu(page, 'Ahri', 'Remove from plan')
+  await expect(rowIn(plan(page), 'Ahri')).toHaveCount(0)
+  await expect(cell(page, 'Ahri', 'games')).toHaveText('6')
+
+  // Two games since it was added reach the goal of two.
+  for (const win of [true, false]) riot.play([bregy], { championId: DARIUS, role: 'TOP', win, startedAt: Date.now() })
+  await page.getByRole('button', { name: 'Update', exact: true }).click()
+  await expect(darius).toContainText('2 of 2', { timeout: 20_000 })
+  await expect(darius.locator('td').nth(1)).toHaveText('1–1')
+  await expect(darius).toContainText('Goal reached.')
+
+  // Without a ticked account the plan stays.
+  await page.getByRole('checkbox', { name: 'Count Bregy' }).click()
+  await expect(page.getByRole('heading', { name: 'No account ticked' })).toBeVisible()
+  await expect(mine(page)).toHaveCount(0)
+  await expect(darius).toContainText('Stay back early')
+  await page.getByRole('button', { name: 'Tick all' }).click()
+
+  await darius.getByRole('button', { name: 'Take into pool' }).click()
+  await expect(plan(page)).toContainText('Put a champion here that you want to learn.')
+  await expect(status(page, 'Darius')).toHaveValue('playing')
+  await expect(cell(page, 'Darius', 'games')).toHaveText('2')
+})
+
+test('@spec POOL-001.S7 POOL-007.S1 POOL-007.S6 POOL-010.S4 without a game the page says so, and the plan can be used', async () => {
+  riot.player('Empty')
+  const busy = riot.player('Busy')
+  const { app, page } = await start()
+  await firstKey(page)
+  await addAccount(page, 'Empty#EUW')
+  await updated(page)
+  await openPool(page)
+  await expect(page.getByRole('heading', { name: 'No ranked games' })).toBeVisible()
+  await expect(mine(page)).toHaveCount(0)
+  await expect(plan(page)).toContainText('Put a champion here that you want to learn.')
+
+  await plan(page).getByRole('button', { name: 'Add champion' }).click()
+  const dialog = goalDialog(page, 'Add champion')
+  await dialog.getByRole('combobox', { name: 'Champion' }).fill('lee')
+  await dialog.getByRole('option', { name: 'Lee Sin' }).click()
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(rowIn(plan(page), 'Lee Sin')).toContainText('0 of 20')
+
+  // The dialog is open while the first games of a second account are still on their way.
+  for (let i = 1; i <= 5; i++) riot.play([busy], { championId: AHRI, startedAt: Date.now() - i * HOUR })
+  riot.slow = 1_500
+  await addAccount(page, 'Busy#EUW')
+  await expect(page.getByRole('dialog', { name: 'Add account' })).toHaveCount(0)
+  await plan(page).getByRole('button', { name: 'Add champion' }).click()
+  await dialog.getByRole('combobox', { name: 'Champion' }).fill('Darius')
+  await page.keyboard.press('Enter')
+  await dialog.getByLabel('My note').fill('Typed while loading')
+  await expect(page.locator('.champs')).toHaveCount(0)
+  riot.slow = 0
+  await expect(page.locator('.champs')).toContainText('Ahri', { timeout: 15_000 })
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByRole('combobox', { name: 'Champion' })).toHaveValue('Darius')
+  await expect(dialog.getByLabel('My note')).toHaveValue('Typed while loading')
+
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('savePlan')
+    ipcMain.handle('savePlan', () => {
+      throw new Error('A fault made by the test')
+    })
+  })
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(dialog.getByRole('alert').filter({ hasText: 'This could not be saved. Your text is still here.' })).toBeVisible()
+  await expect(dialog.getByLabel('My note')).toHaveValue('Typed while loading')
+  await expect(rowIn(plan(page), 'Darius')).toHaveCount(0)
+})
