@@ -107,7 +107,9 @@ Each slice is one change request and ends in something usable.
 
 - Sign in with Discord — later
 - Create a team, invite by link, leave, remove a member — later
-- Choose what to share; default: champion pool, estimate, own rating; notes stay private — later
+- **One app loads, everybody reads** (boss, 2026-12-28): the app of the boss loads the matches of all team members, whenever it is online and again on the match day; the friends need no Riot key (ADR-0004) — later
+- Everybody in the team sees everything of everybody, except private notes — later
+- Overview of the own team, also without an opponent — later
 - Post a team overview into a Discord channel — idea
 
 ## DRAFT — Draft helper

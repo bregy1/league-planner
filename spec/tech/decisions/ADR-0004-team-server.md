@@ -1,6 +1,6 @@
 # ADR-0004 Team data on a small free server, Discord for login
 
-- **Status:** accepted · **Date:** 2026-12-27
+- **Status:** accepted · **Date:** 2026-12-27 · **Revised:** 2026-12-28, see the end
 - **Decided by:** the boss · **Prepared by:** Claude, with a research agent
 - **Affected spec IDs:** TEAM, DRAFT, SCOUT
 - **Supersedes:** — · **Superseded by:** —
@@ -45,3 +45,25 @@ A, accepted by the boss on 2026-12-27. How sharing works is described in `../arc
 - The server also keeps the Riot key and passes on requests from friends. All share one limit of 100 requests in 2 minutes, so first loads are queued.
 - If the server is gone, every app still works alone.
 - **Sources (checked 2026-12-27):** [D1 limits](https://developers.cloudflare.com/d1/platform/pricing/), [Workers limits](https://developers.cloudflare.com/workers/platform/limits/), [Railway plans](https://docs.railway.com/reference/pricing/plans), [Supabase pricing](https://supabase.com/pricing), [Discord login](https://docs.discord.com/developers/topics/oauth2), [Discord messages](https://docs.discord.com/developers/resources/message.md), [Discord lobbies](https://docs.discord.com/developers/discord-social-sdk/development-guides/managing-lobbies.md)
+
+## Revision of 2026-12-28: one app loads, everybody reads
+
+Decided by the boss. The team is five people; four friends get the program.
+
+- The app of the boss loads the matches of **all** team members from Riot with the boss's key, whenever it is online, and again on the match day. It puts them on the server.
+- The apps of the friends get them only from the server. They need no Riot key.
+- Public counter numbers (OP.GG, Lolalytics) are still loaded by each app itself.
+
+This replaces two points above: the server passes no requests on to Riot and holds no Riot key, and it stores the matches of the team, not only what each player shares. What a player enters, such as the own rating and the learning goals, is still written by the app of that player.
+
+**What follows from it**
+
+- The team data is as new as the last time the boss's app was online. Every page that uses it has to say when that was.
+- **Size, estimated:** the real data file has 1,233 matches in 22 MB, so about 18 KB each. Five players with 1,200 matches are about 110 MB; the free plan allows 500 MB per database.
+- **One row per match.** The free plan allows 100,000 written rows a day, and every index counts as one more. With one row per match the first upload has about 6,000; split up as in the app it would have more than ten times as many.
+- **First load, estimated:** about 40 minutes for 1,000 matches with timelines, so two to three hours for four friends, once and in the background.
+- With the personal key the server could load by itself later. That is a new decision.
+
+**Open until TEAM is specified:** whether a friend with an own key may load as well, for a match day on which the boss's PC is off (proposed: yes); whether private notes are shared (proposed: no, everything else is).
+
+**Sources (checked 2026-12-28):** [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/), [D1 limits](https://developers.cloudflare.com/d1/platform/limits/), [Riot's kinds of keys](https://developer.riotgames.com/docs/portal). The pages of Cloudflare do not say whether a credit card is needed. Riot's page describes a personal key as one for a small private community and does not mention servers; a development key is for prototypes and stops after 24 hours.

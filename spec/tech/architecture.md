@@ -31,9 +31,8 @@ flowchart LR
   subgraph NET["Team server (v2)"]
     API["Small API<br/>Cloudflare Workers"] <--> D1[("D1, SQLite")]
   end
-  CORE <-. "shared champion pools" .-> API
+  CORE <-. "matches and ratings of the team" .-> API
   API -. "login, invites" .-> DISC["Discord"]
-  API -. "friends' requests, key stays here" .-> RIOT
 ```
 
 The app has two halves. The **screens** only show things and never talk to the internet or the database. The **core** fetches, stores and calculates. They talk through a small fixed list of calls. In v2 the core gets one more partner, the team server. The screens do not notice.
@@ -70,22 +69,22 @@ Every row has a UUID and `updated_at`, so that sharing in v2 needs no rebuild.
 | `champion` | Name, picture, tags per patch | no |
 | `sync_job` | Matches that still have to be fetched, with the number of failed tries | no |
 
-**Riot's player IDs depend on the key.** Riot wrote in 2018 that they are "unique per API Key holder", and the community documentation says that IDs from a development key do not work with another key. Current Riot pages do not mention it. So the app treats them as temporary: own rows are linked to `account` when a match is stored, and after a key change every account is looked up again by its Riot ID (SET-004). The team server has its own key, so accounts are matched there by Riot ID as well.
+**Riot's player IDs depend on the key.** Riot wrote in 2018 that they are "unique per API Key holder", and the community documentation says that IDs from a development key do not work with another key. Current Riot pages do not mention it. So the app treats them as temporary: own rows are linked to `account` when a match is stored, and after a key change every account is looked up again by its Riot ID (SET-004). The apps of the team mates have no key, so accounts are matched on the team server by Riot ID as well.
 
 ### How data is shared in v2
 
 A desktop app can share data like any other app: it talks to a small server on the internet. Your own database stays on your PC, and only a small copy of what you share goes out.
 
 1. You sign in with Discord and join a team through an invite link.
-2. After every update your app sends your shared rows to the team server: champion pool, estimate, own rating.
-3. Your teammates' apps fetch the rows of the whole team when they open and on refresh. During a draft they ask every few seconds.
+2. One app, the one of the boss, loads the matches of all team members from Riot and puts them on the team server. Every app sends what its own player enters: champion pool, own rating, learning goals.
+3. The apps of the whole team fetch what is new when they open and on refresh. During a draft they ask every few seconds.
 4. Each app keeps the last team data locally, so it can still be read without internet.
 
 | Stays on your PC | Goes to the team server |
 |---|---|
-| Matches, notes, marks, settings | Champion pool, estimate, own rating, name and role; draft and opponents of the team |
+| Notes, settings, the Riot key, public counter numbers | Matches of the team members, champion pool, own rating, learning goals, name and role; draft and opponents of the team |
 
-Everyone can only change their own rows, so there are no conflicts. The draft is the one thing several people edit; there the last change counts. Leaving a team deletes the copy. Every teammate needs the app installed, but no Riot key of their own: the server keeps one key and passes their requests on (ADR-0004).
+Everyone can only change their own rows, and a match never changes, so there are no conflicts. The draft is the one thing several people edit; there the last change counts. Leaving a team deletes the copy. Every teammate needs the app installed, but no Riot key: their matches come from the server (ADR-0004, revised on 2026-12-28). The team data is as new as the last time the loading app was online, and the pages say when that was.
 
 **Without a server**, the export file from v1 could be sent around in Discord and imported by hand. That works as a stopgap, but the data is outdated as soon as someone plays.
 
