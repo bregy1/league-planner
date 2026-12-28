@@ -10,7 +10,7 @@
 | LIVE | Live game | Who am I playing with and against | v1 | MVP | not started |
 | TEAM | Teams | Create, invite, share champion pools | v2 | later | not started |
 | DRAFT | Draft helper | Who can play what, best picks against a whole team | v2 | later | not started |
-| SCOUT | Scouting | Look up opposing players before a match | v2 | later | not started |
+| SCOUT | Enemy team and comparison | Compare the own team with the next opponent before match day | v2 | later | not started |
 | REVW | Game review with AI | Explain a finished game, explain draft suggestions | v3 | later | not started |
 
 "Implemented" covers the requirements written so far. SET gets more of them in slice 7 (see Build order).
@@ -35,7 +35,8 @@ Each slice is one change request and ends in something usable.
 | 5 | Matchups from OP.GG and Lolalytics, marks, notes, "what do I play?", bans | use it in champion select |
 | 6 | Live game | see who you play against |
 | 7 | Installer, update from GitHub, backup, German, polish | give it to a friend for a try |
-| 8+ | v2: team server and login, teams, draft, scouting | draft together |
+| 8+ | v2: enemy team and comparison (needs no server, see SCOUT), team server and login, teams, draft | prepare a match day, draft together |
+| open | Choose seasons (see STAT); small, fits between any two slices | look at one season or several together |
 
 ## SET — Setup and settings
 
@@ -57,6 +58,8 @@ Each slice is one change request and ends in something usable.
 - One breakdown table, grouped by champion, role, opponent, account or queue; every column can be sorted — MVP
 - Recent games — MVP
 - Filters for period, queue and role. Each page shows only the ones that help there, and never applies a filter it does not show — MVP
+- Choose one season or several together, like the accounts; offered are the seasons with stored games — later (boss, 2026-12-28)
+  - No button "load season x": the first load of an account already takes every ranked game Riot still has, which is two years back; there is nothing older to be had (ADR-0003). For last season's games the gold at 15 minutes stays unknown, because Riot keeps that data for one year only
 
 ## POOL — Champion pool
 
@@ -96,10 +99,20 @@ Each slice is one change request and ends in something usable.
 - Plain warnings: only magic damage, no front line, champion hardly played — later
 - Champions used in earlier games of a series are blocked (fearless draft) — later
 
-## SCOUT — Scouting
+## SCOUT — Enemy team and comparison
 
-- Look up any player: rank, most played champions, recent games — later
-- Collect five opponents for a match and see likely picks and useful bans — later
+For the matches in the Alpine League and the Prime League (boss, 2026-12-28). A day or two before the match the opponents are known; their names go in once, and the app has the time to load them.
+
+- **Enemy team:** a name, the league, the match day, and the Riot IDs of all players, substitutes included; several accounts per player. Loads in the background and can be renewed before the match — later
+- **Comparison of the two teams**, role by role — later
+  - All champions both teams play, with games, win rate and last played
+  - What to ban: players with one main champion, most played champions, and how much a ban takes away from the player
+  - Possible counters out of the own champion pools, with the parts of the result (ADR-0005)
+- Look up any single player: rank, most played champions, recent games — later
+
+**Needs no team server:** both teams can be loaded by their Riot IDs. With the server (TEAM), the own ratings of the team mates are added.
+
+**Requests:** the champion mastery of a player is one request and shows the whole pool at once; 100 games of each of five players are about 500 requests, some 10 minutes with a personal key. So mastery comes first and the games follow in the background.
 
 ## REVW — Game review with AI
 

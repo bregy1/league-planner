@@ -43,4 +43,6 @@ By the boss on 2026-12-27: OP.GG and, scraped, other sites. After the test this 
 - **Local client interface (LCU) is not used.** Riot does not support it officially and its future after the 2027 client is unclear.
 - **Follow-ups:** the boss requests the personal key; ask OP.GG for permission before friends use the app.
 - **Not verified:** any Riot call with a real key; how far back Riot's match history goes today; request limits of OP.GG.
+- **Checked on 2026-12-28:** Riot announced in 2019 that matches are kept for two years and timelines for one, both on a rolling basis; no newer statement was found, and the first load with a real key fits it. No source with a player's games from before that was found. Because of this the app keeps every match for good. ([Riot's announcement](https://www.riotgames.com/en/DevRel/match-history-retention-Change))
+- **Not verified:** whether games played with tournament codes, as in leagues, appear among a player's matches.
 - **Sources (checked 2026-12-27):** [Riot portal](https://developer.riotgames.com/docs/portal), [Riot policies](https://developer.riotgames.com/policies/general), [Riot update December 2026](https://developer.riotgames.com/devrel-update-december-2026.html), [OP.GG interface](https://github.com/opgginc/opgg-mcp), [Lolalytics robots](https://lolalytics.com/robots.txt)
