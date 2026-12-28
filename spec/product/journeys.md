@@ -80,6 +80,7 @@
   2. Compares both teams role by role: who plays what, how often and how well. [SCOUT-012]
   3. Sees which bans hurt most, such as the only champion of a player. [SCOUT-014, SCOUT-015]
   4. Sees which own champions are good against what they play; between the games of a series, marks what is gone. [SCOUT-016 to SCOUT-020]
+  5. Creates the match and enters bans and picks while they happen; the app advises, and keeps the match with its result. [MATCH-001 to MATCH-006, DRAFT-009 to DRAFT-017]
 - **Outcome:** The team goes into the draft with a list of bans and picks.
 - **What can go wrong:** misspelled name, a second account nobody knows, too few games, substitutes.
 

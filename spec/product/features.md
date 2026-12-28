@@ -10,6 +10,7 @@
 | LIVE | Live game | Who am I playing with and against | v1 | MVP | not started |
 | TEAM | Teams | Create, invite, share champion pools | v2 | later | not started |
 | DRAFT | Overview and draft | Facts to read before the match, questions for the draft; later picks against a whole team | v2 | MVP | approved |
+| MATCH | Matches | Matches in the leagues with their games, drafts and results | v2 | MVP | draft |
 | SCOUT | Enemy team and comparison | Compare the own team with the next opponent before match day | v2 | MVP | approved |
 | LOOK | Account lookup | Look at other people's accounts, keep friends, let the rest go | v2 | later | not started |
 | REVW | Game review with AI | Explain a finished game, explain draft suggestions | v3 | later | not started |
@@ -126,12 +127,18 @@ Each slice is one change request and ends in something usable.
 - **Page Draft with questions** (boss, 2026-12-28; mockup `draft.html`): every question shows its short answer, a click shows how it comes about. Together with the board and the bans of the comparison — MVP, see `draft.md`
   - What do we ban? · What do we draft botlane? (also jungle and mid, top and jungle) · How do we counter X? (the lane first, then help from other roles) · What do we pick first? · Where are they thin? · What could they ban from us? · What is left for the next game?
 - Who can play what, by player and role — later
-- **Picking section** (boss, 2026-12-28): enter the bans and picks of both teams as they happen in the League client, choose the role to pick next, and get the best champions for it — later
+- **Draft tool inside a match** (boss, 2026-12-28; mockup `matches.html`): looks like the champion select, roles by themselves, fearless unless switched off, live advice for picks and bans, silent where the numbers say nothing — next, see `draft.md` from DRAFT-009 on and ADR-0009
+- **Picking section** (boss, 2026-12-28), becomes part of the draft tool: enter the bans and picks of both teams as they happen in the League client, choose the role to pick next, and get the best champions for it — later
   - Out of the pool of the player in that role, against all enemies picked so far, without the banned and taken champions
   - Suggestions for the own bans, from the pools of the enemy team (SCOUT) and what is hard for the own one; replaces the page "Bans" the solo part had until CR-0010
 - Every suggestion shows its parts (lane, other enemies, own team, player) and "good into 3 of 5" — later
 - Plain warnings: only magic damage, no front line, champion hardly played — later
 - Champions used in earlier games of a series are blocked (fearless draft) — later
+
+## MATCH — Matches
+
+- **Page Matches in place of Draft** (boss, 2026-12-28; mockup `matches.html`): two teams, a date, Alpine or Prime League, with or without a draft, any number of games, kept until deleted — next, see `matches.md`
+- More statistics about the games of the team only — later
 
 ## SCOUT — Enemy team and comparison
 
@@ -144,6 +151,11 @@ For the matches in the Alpine League and the Prime League (boss, 2026-12-28). A 
   - Possible counters out of the own champion pools, with the parts of the result (ADR-0005)
   - Champions that are gone in a fearless series or banned are left out with one click
 - **Page Overview with facts** (boss, 2026-12-28; mockup `draft.html`): a list to read through before the match, the most useful fact first, each with what it means for us and a way to the matching question of the page Draft — MVP, see `draft.md`
+- **Changes to what is built** (boss, 2026-12-28; mockup `matches.html`), for the next change request — next
+  - A team needs no match day and no league any more, both belong to the match. It is archived 14 days after its last match; without a match it stays
+  - The Overview shows all ten players with their champions again, beside the facts. One-tricks, many games, high mastery and champions of both teams stand out
+  - A click on a player or a champion opens the details, with a clear way back, or in a tab that stays until it is closed
+  - Facts write every player with the role: "Name (Role)", the one set by hand or found by the app
 - **A team out of five dropped names** (boss, 2026-12-28): a name that belongs to a known player brings all accounts of this player, the others count as they are. Known are the own accounts and the players of all teams, archived ones too — next
 - **Games of the league itself** (tournament codes), once a test shows that Riot delivers them. In a league with many second accounts these are the only games that surely show what somebody plays there — later
 - **Few games on this account:** say so when an account looks like a second one, so that nobody trusts its numbers too much — idea

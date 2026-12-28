@@ -167,6 +167,29 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **no ban stands out:** a sentence in place of the list
   - **offline:** same as default, with the age of the data
 
+### SCR-matches Matches
+- **Status:** draft, mockup `mockups/matches.html`; takes the place of SCR-comparison in the sidebar
+- **Purpose:** which matches do we have, how did they go, and how do I start a new one?
+- **Reached from:** the sidebar, area Team
+- **Requirements:** MATCH-001, MATCH-005 to MATCH-007
+- **States:**
+  - **default:** the form for a new match, our games together, all matches with the picks of every game
+  - **no match yet:** a sentence and the form
+  - **no enemy team or no own team:** what is missing, with a button to SCR-teams
+
+### SCR-match Match with its draft
+- **Status:** draft, mockup `mockups/matches.html`
+- **Purpose:** what do we ban and pick now, against exactly this team?
+- **Reached from:** a match on SCR-matches; a fact on SCR-facts
+- **Requirements:** MATCH-002 to MATCH-004, DRAFT-009 to DRAFT-017
+- **States:**
+  - **default:** as in the champion select: our team on the left, theirs on the right, bans above; in the middle whose turn it is, the field for the next champion, and the advice; the questions below
+  - **nothing stands out:** a sentence in place of the advice
+  - **draft complete:** both teams, the kind of damage, and the buttons for the result
+  - **without a draft:** only the results, with a button to add the draft
+  - **games or public numbers still loading:** the draft can be entered; the advice says what is missing
+  - **offline:** same as default, with the age of the data
+
 ### SCR-settings Settings
 - **Purpose:** change the key and the storage folder, see the sources in detail, read the Riot notice.
 - **Requirements:** SET-002, SET-005, SET-006, SET-009

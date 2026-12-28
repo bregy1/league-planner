@@ -16,6 +16,8 @@ One canonical term per concept. The spec, code identifiers and UI text use these
 | Edge | Advantage in win rate points above (+) or below (−) even | Edge | *Vorteil* | advantage score |
 | Enemy team | The next opponent with all its players | Enemy team | *Gegnerteam* | opponents (as a page) |
 | Estimate | The win rate the tool expects from the player on a champion, always with its likely range | Estimate | *Schätzung* | skill score, rating, MMR |
+| Match | Two teams on one day in a league, with one or more games. A single game from Riot is a game | Match | *Match* | series, set |
+| Fearless | A champion picked in an earlier game of the match is gone for both teams | Fearless | *Fearless* | — |
 | Gone | Banned, or picked in an earlier game of the series, so nobody can play it any more | Gone | *Weg* | fearless-banned |
 | Gold difference at 15 (GD@15) | Own gold minus the lane opponent's gold at 15 minutes | Gold difference at 15 | *Golddifferenz bei 15* | gold lead |
 | Likely range | Where the true value lies with 80% certainty | Likely range | *Wahrscheinlicher Bereich* | confidence interval (in the UI) |

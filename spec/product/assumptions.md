@@ -100,3 +100,8 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-94 | "Help from the other roles" counts own games with the champion on the other side, from 5 games on | OP.GG and Lolalytics are asked for lane opponents only; more would mean many more requests | Small |
 | A-95 | The limits of the facts are those in the table of DRAFT-008, and a duo counts from 10 games in 30 days | Fewer games show patterns that are only chance | Small |
 | A-96 | The page of the team area with the facts is called "Overview", the former "Comparison" is called "Draft" | As in the mockup | Small |
+| A-97 | Fearless means: what either team picked in an earlier game is gone for both; bans count for one game only | As the leagues play it; it can be switched off per match | Small |
+| A-98 | The draft runs in the order of a tournament: three bans, three picks, two bans, two picks each; we always stand on the left, and the app only knows who picks first, not blue or red | The champion select shows the own team on the left too; any place can be filled out of order | Small |
+| A-99 | A one-trick is somebody with half of the games in the role or more on one champion, with 20 games on it or 200,000 mastery points | A second account has few games, but the mastery gives it away | Small |
+| A-100 | High mastery begins at 200,000 points, many games at 40 in the season | So that a few stand out and not half of the page | Small |
+| A-101 | A team is loaded by itself while a match with it lies ahead, else when its page is opened or on a click | Teams have no match day of their own any more | Small |

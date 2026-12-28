@@ -106,8 +106,92 @@ The games of a player are **complete** when Riot was asked for all accounts of t
 | The substitute | them | 20 games or more in the role |
 | Early or late | them | 20 games or more under and over 25 minutes, and win rates further apart than twice the standard error |
 
+## Requirements of the draft tool
+
+Mockup: `../design/mockups/matches.html`. Values and terms as in ADR-0009: value, ahead by, chance, known.
+
+### DRAFT-009 Enter a draft
+- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Requirement:** WHEN the player enters a champion on SCR-match, THE SYSTEM SHALL put it into the next open place in the order of a tournament draft.
+- **Rationale:** The boss, 2026-12-28: "while we do real draft we also draft in here".
+- **Scenarios:**
+  - **S1** Given we pick first, then the order is: three bans each in turn beginning with us; our pick, two of theirs, two of ours, their pick; two bans each in turn beginning with them; their pick, two of ours, their last pick.
+  - **S2** Given the page is open, when the player types "gna" and Enter, then Gnar stands in the place, and the field is ready for the next one.
+  - **S3** Given a click on another place, then the next champion goes there, and afterwards the order goes on.
+  - **S4** Given a champion that is banned, picked or gone, then it cannot be entered and is shown as gone.
+  - **S5** Given "Undo", then the last entry is taken back; every single one can be taken back too.
+  - **S6** Given a team bans nothing, then "No ban" goes on to the next place.
+
+### DRAFT-010 Roles by themselves
+- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Requirement:** THE SYSTEM SHALL give every picked champion the role that fits best to what the players play.
+- **Rationale:** The boss: "The roles are autoassigned and of course can be changed".
+- **Scenarios:**
+  - **S1** Given they pick Jhin, Fiora, Pyke, Sylas and Lee Sin in this order, then each stands with the player who plays it.
+  - **S2** Given another role is chosen by hand, then it stays, and a champion that had this role takes the other one.
+  - **S3** Given two ways that are nearly as likely, then the champion says "role?".
+
+### DRAFT-011 Fearless
+- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Requirement:** WHILE fearless is on, THE SYSTEM SHALL treat every champion picked in an earlier game of the match, by either team, as gone.
+- **Rationale:** The boss: "The draft is fearless per default but can be disabled".
+- **Scenarios:**
+  - **S1** Given a new match, then fearless is on; it can be switched off at any time.
+  - **S2** Given a champion that was banned in game 1 and not picked, then it is free in game 2.
+
+### DRAFT-012 Advice for our pick
+- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Requirement:** WHILE a role of ours is open, THE SYSTEM SHALL name the best champion of its player against exactly this enemy team, with how far it is ahead of the player's others.
+- **Rationale:** The boss: "a very specific draft recommendation based on their and our team".
+- **Scenarios:**
+  - **S1** Given several open roles, then the one that is furthest ahead is shown large, and all stand in a list by role.
+  - **S2** Given known champions less than 2 points behind the best, then they are named as equally good.
+  - **S3** Given another pick or ban, then the advice follows at once (NFR-PERF-001).
+  - **S4** Given an enemy with an open role plays the champion too, then the row says so.
+  - **S5** Given "Why", then all parts are listed, one per enemy, and add up to the number.
+
+### DRAFT-013 No advice instead of bad advice
+- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Requirement:** IF no known champion is ahead by 2 points or more, THEN THE SYSTEM SHALL say that it is too close to call and name the closest ones without a number.
+- **Rationale:** The boss: "we prefer no recommendation instead of a bad one".
+- **Scenarios:**
+  - **S1** Given a champion with 8 games and 40,000 mastery points that would be far ahead, then it is not advised.
+  - **S2** Given only one known champion is left, then the row says that.
+  - **S3** Given no games or no public numbers for the lane, then the row says what is missing.
+
+### DRAFT-014 Advice for our ban
+- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Requirement:** WHILE it is our turn to ban, THE SYSTEM SHALL list the champions whose loss costs them most, times how likely they take them.
+- **Rationale:** A ban only helps if they would have taken the champion and have nothing as good.
+- **Scenarios:**
+  - **S1** Given none reaches 2 points, then the page says that no ban stands out.
+  - **S2** Given they have picked a role, then its champions are not suggested any more.
+
+### DRAFT-015 What they probably take
+- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Requirement:** THE SYSTEM SHALL show for each open role of theirs the most likely champions that are left, with their chance.
+- **Rationale:** Most of the draft is played against champions that are not picked yet.
+- **Scenarios:**
+  - **S1** Given Jax is gone, then the chances of the player's other champions rise, and all together with "something else" are 100%.
+  - **S2** Given it is their turn to ban, then the page shows which of our champions we would miss most, each with the next best one of the same player.
+
+### DRAFT-016 Kind of damage
+- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Requirement:** WHEN a team has two picks or more, THE SYSTEM SHALL show how much of its damage is physical and how much magic.
+- **Rationale:** Against one kind of damage the other team needs only one kind of armour.
+- **Scenarios:**
+  - **S1** Given 80% or more of one kind, then the page says so in words; it changes no advice.
+
+### DRAFT-017 Questions in order
+- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Requirement:** THE SYSTEM SHALL show the questions of DRAFT-001 on SCR-match as a numbered list with a question mark each, in the order in which they come up in a draft, with their short answers.
+- **Rationale:** The boss: "they stand out with a question mark icon and a list, and we can answer what we want or dont have to".
+- **Scenarios:**
+  - **S1** Given a click on a question, then its full answer opens below it.
+  - **S2** Given the player writes down what the team decided, then the question is ticked, and the text stays with this game.
+
 ## Out of scope
 
-- Order of picks, sides, a timer, and a draft filled in pick by pick (roadmap).
+- A timer, and reading the draft out of the League client.
 - Which champions fit together in general: no source we use says it for pairs; own games together are shown.
 - A prediction who wins.
