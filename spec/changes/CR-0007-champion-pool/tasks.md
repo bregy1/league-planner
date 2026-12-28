@@ -13,3 +13,4 @@ Shared shapes (`src/core/types.ts`, `src/main/preload.ts`, signatures in `src/co
 - [x] **T05** Independent review, then `/spec-verify`
 
 ## Verify log
+- 2026-12-28 03:15 · converged · missing 0 · partial 0 · contradicts 0 · unrequested 0 · lint 0 · tests 267/267 (205 logic, 61 app, 1 speed) · HEAD 39efbdc clean
