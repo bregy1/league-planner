@@ -96,20 +96,6 @@ export function MatchupDetail({ row, patch, entries, onHold, locale }: Props) {
             </span>
           </div>
           <Note key={`${champion.id} ${opponent.id}`} stored={row.note} onStore={(note) => entries.enter(row, { note })} locale={locale} />
-          {/* Below everything that can be clicked, so that nothing moves away under the mouse. */}
-          <div role="alert">
-            {entries.failed.map((entry) => {
-              const text = 'mark' in entry.change ? 'counter.mark.failed' : 'counter.note.failed'
-              return (
-                <p key={`${text} ${entry.champion.id} ${entry.opponent.id}`} className="error">
-                  {t(text, { champion: entry.champion.name, opponent: entry.opponent.name })}{' '}
-                  <button className="small" type="button" onClick={() => entries.enter(entry, entry.change)}>
-                    {t('data.tryAgain')}
-                  </button>
-                </p>
-              )
-            })}
-          </div>
         </div>
       </Box>
     </div>

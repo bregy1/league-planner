@@ -296,7 +296,7 @@ const times = () => {
   return Object.fromEntries(counts)
 }
 
-it.each([500, 302, 200, 404])('@spec CNTR-002 CNTR-012 one bad page (%i) stops no other one, and is not asked for again the same day', async (answer) => {
+it.each([500, 302, 200, 404, 0])('@spec CNTR-002 CNTR-012 one bad page (%i) stops no other one, and is not asked for again the same day', async (answer) => {
   for (const id of [AHRI, LUX, WUKONG]) play(id, 6)
   world.sources.fault = ({ site, champion }) => (site === 'lolalytics' && champion === AHRI ? { status: answer, body: '' } : undefined)
   await join()
@@ -307,7 +307,56 @@ it.each([500, 302, 200, 404])('@spec CNTR-002 CNTR-012 one bad page (%i) stops n
   // On the next day only what is missing. A champion the source does not know waits for three days.
   world.pass(DAY)
   await world.restart()
-  expect(times()).toEqual(answer === 500 || answer === 200 ? { ...once, [`lolalytics ${AHRI}`]: 2 } : once)
+  expect(times()).toEqual([500, 200, 0].includes(answer) ? { ...once, [`lolalytics ${AHRI}`]: 2 } : once)
+})
+
+it('@spec CNTR-002 CNTR-012 a page that hangs up is asked for once a day, also when it is the only one that is due', async () => {
+  for (const id of [AHRI, LUX]) play(id, 6)
+  world.sources.fault = ({ site, champion }) => (site === 'lolalytics' && champion === AHRI ? { status: 0 } : undefined)
+  await join()
+  // The numbers of the others are still fresh, so on these days nothing else is asked before it.
+  for (const day of [2, 3]) {
+    world.pass(DAY)
+    await triggers()
+    expect(times()[`lolalytics ${AHRI}`]).toBe(day)
+  }
+})
+
+const stateOf = async (source: string) => (await world.state()).status.sources.find((each) => each.source === source)!.state
+
+it.each([404, 302])('@spec CNTR-012 OP.GG no longer at its address (%i) is said, and asked again on the next day', async (status) => {
+  play(AHRI, 6)
+  world.sources.fault = ({ site }) => (site === 'opgg' ? { status, body: '' } : undefined)
+  await join()
+  expect(await stateOf('opgg')).toBe('failing')
+  world.sources.fault = undefined
+  world.pass(DAY)
+  await world.restart()
+  expect(times()).toEqual({ 'opgg 0': 2, [`opgg ${AHRI}`]: 1, [`lolalytics ${AHRI}`]: 1 })
+  expect(await stateOf('opgg')).toBe('working')
+})
+
+it('@spec CNTR-012 a page that is gone is a fault if there were numbers from it before', async () => {
+  play(AHRI, 6)
+  await join()
+  world.sources.fault = ({ site }) => (site === 'lolalytics' ? { status: 302, body: '' } : undefined)
+  world.pass(4 * DAY)
+  await world.restart()
+  expect(await stateOf('lolalytics')).toBe('failing')
+  expect((await against()).public.sources).toMatchObject([{ source: 'opgg', failing: false }, { source: 'lolalytics', failing: true, patch: '16.24' }])
+  // Not taken for a champion that nobody knows, which would wait for three days.
+  world.sources.fault = undefined
+  world.pass(DAY)
+  await world.restart()
+  expect(await stateOf('lolalytics')).toBe('working')
+})
+
+it.each([[[AHRI], 'working', 4], [[AHRI, LUX, WUKONG, YASUO], 'failing', 3]])('@spec CNTR-012 one unknown champion is no fault, three in a row are (%j: %s)', async (gone, state, asked) => {
+  for (const id of [AHRI, LUX, WUKONG, YASUO]) play(id, 6)
+  world.sources.fault = ({ site, champion }) => (site === 'lolalytics' && gone.includes(champion) ? { status: 404, body: '' } : undefined)
+  await join()
+  expect(await stateOf('lolalytics')).toBe(state)
+  expect(world.sources.asked('lolalytics')).toHaveLength(asked)
 })
 
 it('@spec CNTR-002 a question counts, even if the app is closed before the answer', async () => {

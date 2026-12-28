@@ -44,7 +44,7 @@ export function MatchupTable({ title, hint, by, groups, drawn, chosen, onChoose,
     event.currentTarget.querySelector<HTMLElement>(`[data-row="${next[by].id}"]`)?.focus()
   }
   const line = (row: MatchupRow) => {
-    const { [by]: named, total, lane, wins, losses, gold, mark, note } = row
+    const { [by]: named, total, lane, parts, wins, losses, gold, mark, note } = row
     const games = wins + losses
     return (
       // The whole row takes the click; the button is there for the keyboard and for screen readers.
@@ -67,7 +67,8 @@ export function MatchupTable({ title, hint, by, groups, drawn, chosen, onChoose,
           <Pull value={drawn(row)} />
         </td>
         <td className="number">
-          {lane === null ? <span className="missing">{t('counter.noPublic')}</span> : <Difference value={lane} digits={1} locale={locale} />}
+          {/* spec: CNTR-004.S3 — the general strength alone says nothing about the pair. */}
+          {lane === null || parts.matchup === null ? <span className="missing">{t('counter.noPublic')}</span> : <Difference value={lane} digits={1} locale={locale} />}
         </td>
         <td className="number">
           {games === 0 ? (

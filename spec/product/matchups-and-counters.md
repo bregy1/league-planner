@@ -45,7 +45,7 @@ All values are win rate points: 25 points equal 1.0 in log-odds (ADR-0005). **Ge
 - **Scenarios:**
   - **S1** Given an estimate of 53.3%, an opponent with 51.2% in general, a merged matchup of +2.4 and 9–4 in own games, then the parts are −1.2, +2.4 and +1.7 and the result is 56.2%.
   - **S2** Given the same without an own game, then the result is 54.5%.
-  - **S3** Given no public number for the pair, then the result is made of the other parts, and the row says `counter.noPublic`.
+  - **S3** Given no public number for the pair, then the result is made of the other parts, and the row says `counter.noPublic` in place of the matchup, also if the general strength of the opponent is known.
   - **S4** Given own games, then those in the main role of the own champion count, weighted by age as in POOL-002; the record is shown as it was played.
 - **Depends on:** CNTR-003, POOL-002
 
@@ -55,7 +55,7 @@ All values are win rate points: 25 points equal 1.0 in log-odds (ADR-0005). **Ge
 - **Rationale:** J-04, "a pick within ten seconds that fits the player".
 - **Scenarios:**
   - **S1** Given the role mid and "Zed", then all mid champions of the pool are listed and the three best also stand at the top.
-  - **S2** Given two champions less than 2 points apart, then the page calls it a tie.
+  - **S2** Given two champions less than 2 points apart, then the page calls it a tie; the three at the top are compared with the best one.
   - **S3** Given no champion of the pool in this role, then `counter.nobody` leads to the champion pool.
   - **S4** Given the first visit, then the role is the one the player plays most; role and enemy stay chosen while the app is open.
 - **Depends on:** CNTR-004
@@ -102,7 +102,7 @@ All values are win rate points: 25 points equal 1.0 in log-odds (ADR-0005). **Ge
 - **Rationale:** J-04 step 3: the note stands where the decision is made.
 - **Scenarios:**
   - **S1** Given a typed note, when another row or page is opened or the app is closed, then the note is kept.
-  - **S2** Given a note that could not be stored, then the page says so and the text stays in the field.
+  - **S2** Given a note that could not be stored, then every page says so, with "Try again", and the text stays in the field.
   - **S3** Given a typed note, when "Hard" is clicked right after it, then both the note and the mark are kept.
   - **S4** Given a long note, then the list shows its beginning and the chosen row all of it.
 

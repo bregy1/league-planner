@@ -104,19 +104,16 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, chan
       } catch (error) {
         signal.throwIfAborted()
         if (!(error instanceof SourceError)) throw error
-        const { problem } = error
-        if (problem === 'notFound') {
-          // It did answer; it only has no numbers for this champion.
-          await keep({ missing: true })
-          faults.delete(source)
-        } else {
-          // Nothing left this PC, so this was no question.
-          if (problem === 'offline') await keep({ askedAt: last.askedAt })
-          faults.set(source, (faults.get(source) ?? 0) + 1)
-          const refused = problem === 'rejected' || problem === 'limit' || problem === 'offline'
-          if (refused || faults.get(source)! >= MAX_FAULTS) resting.add(source)
-          await store.recordError(source, clock.now(), problem)
-        }
+        const { problem, sent } = error
+        const count = (faults.get(source) ?? 0) + 1
+        faults.set(source, count)
+        if (!sent || problem === 'rejected' || problem === 'limit' || count >= MAX_FAULTS) resting.add(source)
+        // Nothing left this PC, so this was no question.
+        if (!sent) await keep({ askedAt: last.askedAt })
+        // The source has no numbers for this champion. If it had them before, or says so again and again, it has changed.
+        const unknown = problem === 'notFound' && what.championId !== LIST.championId && last.loadedAt === null
+        if (unknown) await keep({ missing: true })
+        if (!unknown || count >= MAX_FAULTS) await store.recordError(source, clock.now(), problem === 'notFound' ? 'unexpected' : problem)
       }
       changed()
     }

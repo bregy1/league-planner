@@ -48,17 +48,21 @@ export const opggName = (name: string) =>
 export function createOpgg(fetch: Fetch, program: string, baseUrl = OPGG_URL) {
   /** spec: ADR-0003 — OP.GG's official interface: one call per request, without a session. */
   async function call(name: string, input: object, { signal }: Request): Promise<string> {
-    const { body } = await getText(fetch, `${baseUrl}/mcp`, {
+    const asked = getText(fetch, `${baseUrl}/mcp`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'user-agent': program },
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: input } }),
       moved: 'unexpected',
       ...(signal && { signal }),
     })
+    const { body } = await asked.catch((error: unknown) => {
+      throw error instanceof SourceError && error.problem === 'notFound' ? new SourceError('unexpected') : error
+    })
     // The same answer may come as an event stream.
     const answer = called.safeParse(parseJson(/^data: (.*)$/m.exec(body)?.[1] ?? body))
     if (!answer.success) throw new SourceError('unexpected')
     const { result, error } = answer.data
+    // Only this says that OP.GG does not know the champion. An address that is not found means that the interface has moved.
     if (error?.code === -32600) throw new SourceError('notFound')
     if (!result || result.isError) throw new SourceError('unexpected')
     return result.content[0]!.text

@@ -80,6 +80,9 @@ it('@spec CNTR-004.S3 CNTR-012.S3 without a public number the other parts are th
   expect(row!.lane).toBeNull()
   expect(row!.total).toBeCloseTo(sum(row!.parts), 9)
   expect(row!.total).toBeGreaterThan(53.3)
+  // The general strength of the opponent alone does not make up for it.
+  const [known] = counters({ stats: [stat(ZED, 52)] }).into([member(AHRI)], ZED)
+  expect(known).toMatchObject({ lane: -2, sources: [], parts: { opponent: -2, matchup: null } })
 })
 
 it('@spec CNTR-004.S4 only games in the main role count, older ones less, and the record stays as it was played', () => {

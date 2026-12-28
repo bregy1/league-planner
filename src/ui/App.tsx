@@ -14,6 +14,7 @@ import { Settings } from './pages/Settings'
 import { Setup } from './pages/Setup'
 import { FIRST_VIEW, Statistics } from './pages/Statistics'
 import { Shell, type Page } from './Shell'
+import { Unsaved } from './Unsaved'
 import { useEntries } from './useEntries'
 
 const HIGHLIGHT_TIME = 8_000
@@ -89,6 +90,7 @@ export function App() {
       keyRejected={keyRejected}
       onSelect={select}
       onAdd={add}
+      notice={<Unsaved entries={entries} />}
     >
       {page === 'overview' && <Overview {...forPage} onAllChampions={showChampions} />}
       {page === 'statistics' && <Statistics {...forPage} view={view} onView={setView} />}

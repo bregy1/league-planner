@@ -113,6 +113,7 @@ A page appears in the sidebar once it is built; there are no dead entries. The s
   - **default:** the enemy with a picture, search and the nine met most; the three best of the pool; the list; beside it the chosen row with its parts, mark and note
   - **no enemy chosen:** the most met opponent of the role is chosen; without a game only search and a sentence
   - **nobody in this role:** `counter.nobody` with a button to the champion pool
+  - **the only champion of this role is the enemy pick:** `counter.taken`
   - **loading:** the values so far, and how many champions are loaded
   - **error, offline:** stored values with their age, and which source is missing
 

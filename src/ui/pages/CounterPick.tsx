@@ -23,7 +23,9 @@ export function CounterPick({ view, onView, entries, onPool, ...page }: CounterP
   const { t } = useTranslation()
   const { accounts, sync, status, locale } = page
   const data = useAnswer(() => entries.ask(() => window.api.getCounterPick(view.role, view.enemy)), [view.role, view.enemy, accounts, sync])
-  const champions = useAnswer(() => window.api.getChampions(), [status.patch]) ?? []
+  const attempt = pictureAttempt(status, sync)
+  // A new patch is known a little earlier than its champions, which arrive together with the pictures.
+  const champions = useAnswer(() => window.api.getChampions(), [attempt]) ?? []
   if (!data) return null
   const title = t('counter.title')
   if (data.kind === 'empty') {
@@ -35,7 +37,6 @@ export function CounterPick({ view, onView, entries, onPool, ...page }: CounterP
     )
   }
   const { enemy, role, hasPool, public: state } = data
-  const attempt = pictureAttempt(status, sync)
   const rows = entries.over(data.rows, data.asked)
   const chosen = rows.find(({ champion }) => champion.id === view.answer) ?? rows[0]
   const choose = (row: MatchupRow) => onView({ ...view, role, enemy: row.opponent.id, answer: row.champion.id })
@@ -44,7 +45,7 @@ export function CounterPick({ view, onView, entries, onPool, ...page }: CounterP
       <PageBar
         {...page}
         title={title}
-        hints={[t('counter.about'), ...publicHints(t, state, locale)]}
+        hints={[t('counter.about'), ...(hasPool ? publicHints(t, state, locale) : [])]}
         filterBy={[]}
         ownFilter={<RoleChoice role={view.role ?? role} onChange={(next) => onView({ ...view, role: next, answer: null })} />}
         picture={enemy}
@@ -62,7 +63,7 @@ export function CounterPick({ view, onView, entries, onPool, ...page }: CounterP
         <Nobody role={role} onPool={onPool} />
       ) : !enemy || !chosen ? (
         <section className="panel">
-          <p>{t('counter.noEnemy')}</p>
+          <p>{enemy ? t('counter.taken', { name: enemy.name }) : t('counter.noEnemy')}</p>
         </section>
       ) : (
         <div className="pair withDetail">

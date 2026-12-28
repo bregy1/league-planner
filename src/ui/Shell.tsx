@@ -22,12 +22,14 @@ interface Props {
   keyRejected: boolean
   onSelect(ids: string[]): void
   onAdd(): void
+  /** Lies over the bottom of any page. */
+  notice: ReactNode
   children: ReactNode
 }
 
 /** SCR-shell. spec: SET-003, SET-005 */
 export function Shell(props: Props) {
-  const { page, onPage, champion, status, sync, locale, accounts, highlighted, keyRejected, onSelect, onAdd, children } = props
+  const { page, onPage, champion, status, sync, locale, accounts, highlighted, keyRejected, onSelect, onAdd, notice, children } = props
   const { t } = useTranslation()
   const link = (target: Page) => ({
     type: 'button' as const,
@@ -74,6 +76,7 @@ export function Shell(props: Props) {
         )}
         {children}
       </main>
+      {notice}
       <footer className="status" aria-label={t('status.label')}>
         <span>{status.patch ? t('status.patch', { patch: status.patch }) : t('status.patch.unknown')}</span>
         <span>{t('status.matches', { count: status.storedMatches, n: wholeNumber(locale, status.storedMatches) })}</span>

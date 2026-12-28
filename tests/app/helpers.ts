@@ -25,6 +25,8 @@ export async function startFakeRiot() {
   riot.keys.add(GOOD_KEY).add(SECOND_KEY)
   const fake = Object.assign(riot, {
     ...{ down: false, offline: false, redirectTo: '', dragonRequests: [] as string[] },
+    /** While set, the list of champions has to wait for it. */
+    champions: undefined as Promise<void> | undefined,
     /** Milliseconds until an answer is sent. */
     slow: 0,
     sources: createFakeSources(),
@@ -52,6 +54,8 @@ export async function startFakeRiot() {
       answer = riot.handle(host, rest, request.headers['x-riot-token'] as string | undefined)
     }
     const { status, headers, body } = answer
+    const wait = path.endsWith('/champion.json') ? fake.champions : undefined
+    if (wait) return void wait.then(() => response.writeHead(status, headers).end(body))
     setTimeout(() => response.writeHead(status, headers).end(body), fake.slow)
   })
   return Object.assign(fake, { url, close: () => server.close() })

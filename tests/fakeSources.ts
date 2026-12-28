@@ -30,7 +30,7 @@ export function createFakeSources(now: () => number = Date.now) {
     patch: { opgg: '16.24', lolalytics: '16.24' },
     /** Games of every pair without a wish. */
     games: 500,
-    /** Answers a request differently, for faults. */
+    /** Answers a request differently, for faults. The status 0 hangs up. */
     fault: undefined as ((request: SourceRequest) => Partial<Answer> | undefined) | undefined,
 
     /** Win rate in percent and games of a champion over everybody. */

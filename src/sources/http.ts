@@ -7,6 +7,8 @@ export class SourceError extends Error {
     readonly problem: Problem,
     /** How long the source asks to wait. */
     readonly waitSeconds?: number,
+    /** False when the request cannot have left this PC. */
+    readonly sent = true,
   ) {
     super(problem)
   }
@@ -36,6 +38,9 @@ export interface Request {
 /** No real answer comes near this. Anything longer would only keep the app busy. */
 const LONGEST = 10_000_000
 
+/** What Chromium calls it when there is no way to the internet, other than a server that hangs up. */
+const NO_NETWORK = /ERR_(INTERNET_DISCONNECTED|NETWORK_|NAME_|DNS_|ADDRESS_|PROXY_)/
+
 /** Returns only complete, successful answers. Everything else is a SourceError, or the reason of `signal`. */
 async function get<T>(fetch: Fetch, url: string, { headers = {}, signal, moved, ...rest }: Request, read: (r: Response) => Promise<T>) {
   const timeout = AbortSignal.timeout(10_000)
@@ -54,7 +59,8 @@ async function get<T>(fetch: Fetch, url: string, { headers = {}, signal, moved, 
     if (error instanceof SourceError) throw error
     const { message, cause } = error as Error
     if (moved && /redirect/i.test(`${message} ${(cause as Error | undefined)?.message}`)) throw new SourceError(moved)
-    throw new SourceError(timeout.aborted || (error as Error).name === 'TimeoutError' ? 'timeout' : 'offline')
+    if (timeout.aborted || (error as Error).name === 'TimeoutError') throw new SourceError('timeout')
+    throw new SourceError('offline', undefined, !NO_NETWORK.test(message))
   }
 }
 

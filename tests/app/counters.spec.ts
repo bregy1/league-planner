@@ -41,7 +41,7 @@ async function start() {
 }
 /** The app with these games stored already, on one of the pages. */
 async function open(name: string, { games = GAMES, pairs = PUBLIC, more = {} }: { games?: GameOptions[]; pairs?: PublicPairs | null; more?: Parameters<typeof seedPublic>[2] } = {}) {
-  const player: FakePlayer = riot.player('Bregy')
+  const player: FakePlayer = riot.player('Rowan')
   const ids = games.map((game, i) => riot.play([player], { startedAt: Date.now() - (i + 1) * HOUR, ...game }))
   await seed(folder, riot, [player], ids)
   if (pairs) await seedPublic(folder, pairs, more)
@@ -131,10 +131,44 @@ test('@spec CNTR-005.S3 a role without a champion leads to the champion pool', a
   const { page } = await open('Counter pick')
   await page.getByLabel('Role', { exact: true }).selectOption('JUNGLE')
   await expect(page.getByRole('heading', { name: 'Nobody for this role: Jungle' })).toBeVisible()
+  // Nothing about public numbers, which are there for the other roles.
+  await expect(page.getByRole('main')).not.toContainText('no public numbers yet')
   await go(page, 'Bans')
   await expect(page.getByRole('heading', { name: 'Nobody for this role: Jungle' })).toBeVisible()
+  await expect(page.getByRole('main')).not.toContainText('no public numbers yet')
   await page.getByRole('button', { name: 'Open champion pool' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Champion pool' })).toBeVisible()
+})
+
+test('@spec CNTR-005 the only champion of the role is the enemy pick', async () => {
+  const { page } = await open('Counter pick', { games: many(6, 4, AHRI, ZED), pairs: [PUBLIC[0]!] })
+  await page.getByRole('combobox', { name: 'Enemy champion' }).fill('ahri')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('main')).toContainText('Ahri is your only champion for this role, and they picked it.')
+  await expect(page.getByRole('main')).not.toContainText('You have not met')
+})
+
+test('@spec CNTR-004.S3 a pair without public numbers says so, although the general strength is known', async () => {
+  const { page } = await open('Matchups')
+  await expect(cell(page, 'Zed', 'matchup')).toHaveText(/^-2[.,]7$/)
+  await expect(cell(page, 'Sylas', 'matchup')).toHaveText('no public numbers')
+  await expect(cell(page, 'Sylas', 'total')).toHaveText(/^\d\d[.,]\d%$/)
+})
+
+test('@spec CNTR-006 the search knows the champions as soon as they are loaded', async () => {
+  let arrive = () => {}
+  riot.champions = new Promise((done) => (arrive = done))
+  const player = riot.player('Rowan')
+  await seed(folder, riot, [player], GAMES.map((game, i) => riot.play([player], { startedAt: Date.now() - (i + 1) * HOUR, ...game })))
+  const { page } = await start()
+  await enterKey(page, GOOD_KEY)
+  await expect(page.getByRole('contentinfo')).toContainText('Patch 16.24')
+  await go(page, 'Counter pick')
+  const search = page.getByRole('combobox', { name: 'Enemy champion' })
+  await search.fill('vik')
+  await expect(page.getByRole('option', { name: 'Viktor' })).toHaveCount(0)
+  arrive()
+  await expect(page.getByRole('option', { name: 'Viktor' })).toBeVisible()
 })
 
 test('@spec CNTR-007.S1 CNTR-007.S2 CNTR-007.S3 CNTR-007.S4 all opponents of one champion', async () => {
@@ -215,6 +249,9 @@ test('@spec CNTR-010.S2 a note that cannot be stored stays in the field', async 
   await note(page).fill('Take exhaust')
   await expect(page.getByRole('alert').filter({ hasText: 'Your note on Ahri into Zed could not be saved.' })).toBeVisible()
   await expect(note(page)).toHaveValue('Take exhaust')
+  // On every page, and over it: the row under the mouse stays where it is.
+  await go(page, 'Overview')
+  await expect(page.getByRole('alert').filter({ hasText: 'The text stays in its field as long as the app is open.' })).toBeVisible()
   await replace(false)
   await page.getByRole('button', { name: 'Try again' }).click()
   await expect(page.getByRole('alert').filter({ hasText: 'could not be saved' })).toHaveCount(0)
@@ -273,7 +310,7 @@ test('@spec CNTR-001.S1 CNTR-001.S4 CNTR-012.S1 the numbers arrive by themselves
   for (const { text, headers } of riot.sources.requests) {
     expect(headers['user-agent']).toMatch(/^LeagueTeamPlanner\/[\d.]+$/)
     expect(headers).not.toHaveProperty('cookie')
-    expect(JSON.stringify([text, headers])).not.toMatch(/Bregy|euw|RGAPI/i)
+    expect(JSON.stringify([text, headers])).not.toMatch(/Rowan|euw|RGAPI/i)
   }
 })
 

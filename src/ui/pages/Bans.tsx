@@ -45,7 +45,7 @@ export function Bans({ view, onView, onPool, ...page }: Omit<CounterProps, 'entr
       <PageBar
         {...page}
         title={title}
-        hints={[t('bans.about'), ...publicHints(t, state, locale)]}
+        hints={[t('bans.about'), ...(champions.length > 0 ? publicHints(t, state, locale) : [])]}
         filterBy={[]}
         ownFilter={<RoleChoice role={view.role ?? role} onChange={(next) => onView({ ...view, role: next, answer: null })} />}
         picture={worst?.champion}

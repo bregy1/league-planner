@@ -55,6 +55,7 @@ export function createWorld({ withSources = false } = {}) {
       await new Promise((done) => setTimeout(done))
       open--
       // Like the real one, which is told not to follow.
+      if (status === 0) throw new TypeError('net::ERR_CONNECTION_RESET')
       if (status === 302) throw new TypeError('fetch failed', { cause: new Error('unexpected redirect') })
       world.answered?.()
       init?.signal?.throwIfAborted()

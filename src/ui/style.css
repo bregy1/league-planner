@@ -421,6 +421,22 @@ h1:focus-visible {
   font: 500 13px 'IBM Plex Mono', monospace;
   color: var(--ink);
 }
+.unsaved {
+  grid-area: page;
+  align-self: end;
+  justify-self: center;
+  z-index: 2;
+  margin: 0 14px 14px;
+}
+.unsaved:not(:empty) {
+  display: grid;
+  gap: 6px;
+  padding: 8px 12px;
+  background: var(--head);
+  border: 1px solid var(--bad);
+  border-radius: 4px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.6);
+}
 .status {
   grid-area: status;
   display: flex;
