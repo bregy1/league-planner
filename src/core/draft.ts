@@ -32,6 +32,9 @@ export interface PlayedPair {
   wins: number
 }
 
+/** The win rate by which pairs are ordered: with few games it is pulled towards one half. spec: SCOUT-030.S1, DRAFT-008 */
+export const pulled = ({ games, wins }: Pick<PlayedPair, 'games' | 'wins'>) => (wins + FEW) / (games + 2 * FEW)
+
 export const FACT_KINDS = [
   ...(['one', 'unknown', 'fresh', 'offRole', 'noAnswer', 'duo', 'lose', 'practised', 'strong', 'away', 'wide', 'lost', 'won'] as const),
   ...(['safe', 'shared', 'bench', 'early', 'late'] as const),

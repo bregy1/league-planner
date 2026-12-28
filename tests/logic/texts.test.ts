@@ -3,7 +3,10 @@ import { join } from 'node:path'
 import { parseSync } from 'vite'
 import { expect, it } from 'vitest'
 import { FACT_KINDS, PAIR_IDS, QUESTIONS, type Fact, type FactKind } from '../../src/core/draft'
+import { FACT_QUESTIONS } from '../../src/core/facts'
 import { COUNTED_QUEUES, ROLES } from '../../src/core/match'
+import { PLANS } from '../../src/core/plan'
+import { BRINGS, TRAITS } from '../../src/core/traits'
 import {
   GROUPINGS,
   MEASURE_NAMES,
@@ -158,6 +161,12 @@ it('@spec NFR-INTL-001 every text key that is put together while running exists'
     ...['noOwn', 'wait', 'them', 'few'].flatMap((why) => [`draft.missing.${why}`, `draft.missing.${why}.text`]),
     ...['them', 'us', 'both'].map((about) => `facts.side.${about}`),
     ...FACT_KINDS.flatMap((kind) => [`facts.${kind}`, ...(means[kind]?.map((each) => `facts.${kind}.why.${each}`) ?? [`facts.${kind}.why`])]),
+    ...['loses', 'few', 'plain'].map((kind) => `advice.reason.${kind}`),
+    ...FACT_QUESTIONS.map((question) => `team.ask.${question}`),
+    ...BRINGS.flatMap((trait) => [`team.brings.${trait}`, ...['us', 'them', 'named'].map((side) => `team.follows.${trait}.${side}`), ...['us', 'them'].map((side) => `team.why.nobody.${trait}.${side}`)]),
+    ...TRAITS.map((trait) => `team.why.can.${trait}`),
+    ...PLANS.flatMap((plan) => [...['us', 'them'].map((side) => `team.plan.${plan}.${side}`), `team.unclear.${plan}`, `team.else.${plan}`, `team.stop.${plan}`]),
+    ...['us', 'them', 'named'].flatMap((side) => [`team.why.fights.${side}`, `team.why.fights.${side}_zero`]),
     ...['hard', 'easy'].map((kind) => `counter.kind.${kind}`),
     ...SOURCES.map((source) => `source.${source}`),
     ...checks.map((check) => `pool.check.${check}`),
