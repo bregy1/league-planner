@@ -150,7 +150,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 - **States:**
   - **default:** the first fact large on the picture of its champion, the others as rows with picture, sentence, meaning and a button to the question; choice about whom
   - **loading:** what is known so far, and a sentence that more follows
-  - **nothing stands out, no enemy team, no own team:** a sentence, with a button to SCR-teams where something is missing
+  - **nothing stands out, no games of theirs, no enemy team, no own team:** a sentence that says which of these it is, with a button to SCR-teams where something is missing
   - **offline:** same as default, with the age of the data
 
 ### SCR-comparison Draft

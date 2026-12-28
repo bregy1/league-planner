@@ -17,7 +17,7 @@ const ENEMY: SeedTeam = {
       games: [{ champion: DARIUS, games: 20, wins: 14 }, { champion: AATROX, games: 12, wins: 6 }, { champion: YASUO, games: 8, wins: 2 }],
     },
     { name: 'Lawine', role: 'JUNGLE', games: [{ champion: WUKONG, games: 12, wins: 11 }, { champion: JARVAN, games: 11, wins: 5 }, { champion: LEE, games: 7, wins: 3 }] },
-    { name: 'Nebelhorn', role: 'UTILITY', games: [{ champion: THRESH, games: 9, wins: 5 }, { champion: ZED, games: 5, wins: 3, role: 'MIDDLE' }] },
+    { name: 'Nebelhorn', role: 'UTILITY', games: [{ champion: THRESH, games: 9, wins: 5 }, { champion: ZED, games: 5, wins: 3, role: 'MIDDLE', daysAgo: 40 }] },
     { name: 'Murmel', role: 'JUNGLE', substitute: true, games: [{ champion: NUNU, games: 20, wins: 14 }, { champion: AHRI, games: 10, wins: 4 }] },
   ],
 }
@@ -93,7 +93,9 @@ test('@spec SCOUT-012.S1 SCOUT-012.S3 SCOUT-012.S4 SCOUT-012.S5 SCOUT-012.S7 SCO
   const shares = list(page, 'Granitkopf').getByRole('button', { name: /% of the games/ })
   for (const [i, begins] of [/^Darius, 50%/, /^Aatrox, 30%/, /^Yasuo, 20%/].entries()) await expect(shares.nth(i)).toHaveAccessibleName(begins)
   await expect(champion(page, 'Granitkopf', 'Darius')).toHaveAccessibleName('Darius, 50% of the games, 20 games, 70% won, ban')
-  await expect(champion(page, 'Granitkopf', 'Darius')).toContainText('new')
+  // Before the last 14 days Nebelhorn played only Zed. Nothing is known from before about Granitkopf.
+  await expect(champion(page, 'Nebelhorn', 'Thresh')).toContainText('new')
+  await expect(champion(page, 'Granitkopf', 'Darius')).not.toContainText('new')
   await expect(champion(page, 'Granitkopf', 'Yasuo')).toHaveAccessibleDescription(/Few games: under 10\./)
   await expect(champion(page, 'Steinbock', 'Leona', 'Our')).toHaveAccessibleName('Leona, 67% of the games, 20 games, 60% won')
   await expect(lane(page, 'Top')).toContainText(/them\s*Gold II\s*40 games\s*us\s*Platinum IV\s*30 games/)

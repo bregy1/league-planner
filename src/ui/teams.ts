@@ -25,10 +25,12 @@ export interface TeamView {
   pair: PairId
   /** What was chosen on SCR-comparison: a champion of each side, and the ones a pair stands against. It counts only for its own enemy team. */
   chosen: ({ team: string; foes: Partial<Record<Role, number>> } & Record<Side, Chosen | null>) | null
+  /** The champions of the fact that led to the open question (DRAFT-008.S3). Null: it was opened in another way. */
+  fact: number[] | null
   /** Which facts SCR-facts shows (DRAFT-008.S2). */
   about: Fact['about'] | 'all'
 }
-export const FIRST_TEAM_VIEW: TeamView = { team: null, archive: false, series: {}, ask: 'ban', pair: 'bot', chosen: null, about: 'all' }
+export const FIRST_TEAM_VIEW: TeamView = { team: null, archive: false, series: {}, ask: 'ban', pair: 'bot', chosen: null, fact: null, about: 'all' }
 
 export interface TeamProps {
   status: Status

@@ -160,14 +160,44 @@ test('@spec DRAFT-001.S3 DRAFT-001.S5 DRAFT-003.S1 DRAFT-004.S1 DRAFT-004.S2 DRA
   await expect(ask(page, 'left')).toContainText('Zimtstern has 0 left')
   await expect(row(page, /^Bot/)).toHaveText(/^Bot\s*Ahri\s*none$/)
   await shoot(app, page, 'draft-left')
+  // Viktor was asked about. Once he is gone, the question goes on to the next one, unless his details are open.
   await markGone(page, 'Viktor')
-  await expect(ask(page, 'counter')).toHaveText(/How do we counter Viktor\?\s*gone$/)
+  await expect(ask(page, 'counter')).not.toContainText('Viktor')
+  await ask(page, 'counter').click()
+  await expect(page.getByRole('complementary', { name: /^Details: / })).toBeVisible()
+  await expect(page.getByRole('complementary', { name: 'Details: Viktor' })).toHaveCount(0)
+  const next = (await answerBox(page).getByRole('heading', { level: 2 }).textContent())!
+  await expect(ask(page, 'counter')).toContainText(say('draft.ask.counter', { name: next }))
+  await answerBox(page).getByRole('button', { name: say('comparison.gone.mark', { name: next }) }).click()
+  await expect(ask(page, 'counter')).toHaveText(new RegExp(`${next}\\?\\s*gone$`))
+  await expect(page.getByRole('complementary', { name: `Details: ${next}` })).toBeVisible()
 
-  // With the substitute there is another champion to answer.
+  // With the substitute there is another champion to answer, and the short answers follow.
+  const before = await ask(page, 'ban').textContent()
   await page.getByRole('button', { name: say('comparison.substitute.play', { name: 'Murmel' }) }).click()
   await ask(page, 'thin').click()
   await expect(answerBox(page).getByRole('listitem').filter({ hasText: 'Murmel, Jungle' })).toContainText('Nunu & Willump')
   await expect(answerBox(page).getByRole('listitem').filter({ hasText: 'Lawine' })).toHaveCount(0)
+  expect(await ask(page, 'ban').textContent()).not.toBe(before)
+  await stop()
+})
+
+test('@spec DRAFT-008.S4 SCOUT-014.S5 without games of theirs, and with too few for a ban value', async () => {
+  const quiet: SeedTeam = { ...LATER, name: 'Silberdisteln', players: [{ name: 'Fossil', role: 'TOP', games: [] }] }
+  const few: SeedTeam = { ...LATER, inDays: 14, players: [{ name: 'Marder', role: 'TOP', games: [{ champion: DARIUS, games: 8, wins: 4 }, { champion: AATROX, games: 30, wins: 15 }] }] }
+  const { page, stop } = await seedMatch([quiet, few, OWN])
+  await openTeamPage(page, 'Overview')
+  const main = page.getByRole('main')
+  await expect(main).toContainText(say('facts.empty'))
+  await expect(main).not.toContainText(say('facts.follow'))
+  await openTeamPage(page, 'Draft')
+  await expect(ask(page, 'counter')).toContainText(say('draft.missing.them'))
+  await expect(ask(page, 'thin')).toContainText(say('draft.missing.them'))
+
+  await page.getByLabel('Enemy team').selectOption({ index: 1 })
+  await page.getByRole('list', { name: 'Their champions: Marder' }).getByRole('button', { name: /^Darius, / }).click()
+  await expect(answerBox(page)).toContainText(/Sylas\s*(the best answer of|the least bad for) Steinbock/)
+  await expect(answerBox(page)).toContainText(say('comparison.tooFew'))
   await stop()
 })
 
@@ -185,8 +215,11 @@ test('@spec DRAFT-008.S1 DRAFT-008.S2 DRAFT-008.S3 DRAFT-008.S5 DRAFT-008.S6 fac
   const practised = "Arve and Moos won 9 of 12 games with Jinx and LeBlanc."
   const together = "Firn and Nebelhorn played 10 games together in the last 30 days."
 
-  // Of those who play one champion in half of the games or more, the highest share comes first.
-  await expect(page.getByRole('region', { name: say('facts.first') })).toContainText(viktor)
+  // Three of them play one champion in half of the games or more. Jinx and Darius are worth a ban for sure. Viktor only probably, so he comes after them although his share is higher.
+  await expect(page.getByRole('region', { name: say('facts.first') })).toContainText(fact('facts.one', { name: 'Firn', champion: 'Jinx', share: '72%' }))
+  await expect(main.getByRole('listitem').nth(0)).toContainText(fact('facts.one', { name: 'Granitkopf', champion: 'Darius', share: '50%' }))
+  await expect(main.getByRole('listitem').nth(1)).toContainText(viktor)
+  await expect(entry(viktor)).toContainText(`Them · ${say('facts.one.why.maybeBan')}`)
   for (const text of [noAnswer, practised, together, 'Both teams play']) await expect(entry(text)).toHaveCount(1)
   await expect(entry('If Murmel plays instead of Lawine, expect')).toContainText('Nunu & Willump')
   await shoot(app, page, 'facts')
@@ -210,6 +243,9 @@ test('@spec DRAFT-008.S1 DRAFT-008.S2 DRAFT-008.S3 DRAFT-008.S5 DRAFT-008.S6 fac
   await entry(practised).getByRole('button', { name: 'Best pairs' }).click()
   await isOpen(page, 'pair')
   await expect(answerBox(page).getByRole('button', { name: 'Bot and support' })).toHaveAttribute('aria-pressed', 'true')
+  // The pair of the fact is there, against champions that leave it free.
+  await expect(row(page, /^Jinx\s*LeBlanc/)).toBeVisible()
+  await expect(answerBox(page).getByRole('combobox', { name: say('draft.pair.foe', { role: 'Bot' }) }).locator('option:checked')).toHaveText('Lux')
 
   // What is gone in one game changes no fact, but another player does.
   await markGone(page, 'Viktor')
@@ -234,6 +270,7 @@ test('@spec DRAFT-001.S4 DRAFT-008.S4 without an own team, and when nothing stan
   const main = page.getByRole('main')
   await expect(main).toContainText(say('facts.none.title'))
   await expect(main).toContainText('Your own team is missing')
+  await expect(main).not.toContainText(say('facts.empty'))
   await shoot(app, page, 'facts-none')
   await page.getByRole('button', { name: say('facts.toDraft') }).click()
 

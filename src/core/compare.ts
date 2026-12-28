@@ -18,6 +18,8 @@ export interface ComparePlayer {
   mastery: ReadonlyMap<number, number>
   /** More games are to come. */
   loading: boolean
+  /** When Riot was asked for new games, of the account where that is longest ago. Null: not for every account yet. */
+  lookedAt: number | null
 }
 
 export interface CompareInput {
@@ -64,6 +66,9 @@ const ramp = (value: number, [from, to]: readonly [number, number]) => Math.min(
 /** One champion of a player in the role, before it is known which side it is on. */
 type Use = Omit<ChampionUse, 'both'>
 
+/** "New" looks at the last 14 days. spec: SCOUT-012.S4 */
+const RECENT = 14 * DAY
+
 interface Side {
   player: ComparePlayer
   role: Role
@@ -86,7 +91,7 @@ const order = (points: (use: Use) => number) => (a: Use, b: Use) =>
 /** The record of one champion, from its games in the role. */
 function record(champion: Champion, games: Game[], player: ComparePlayer, input: CompareInput): Use {
   const wins = games.filter(({ win }) => win).length
-  const last14Days = games.filter(({ startedAt }) => startedAt >= input.now - 14 * DAY).length
+  const last14Days = games.filter(({ startedAt }) => startedAt >= input.now - RECENT).length
   return {
     champion,
     games: games.length,
@@ -97,10 +102,20 @@ function record(champion: Champion, games: Game[], player: ComparePlayer, input:
     mastery: player.mastery.get(champion.id) ?? null,
     share: 0,
     few: games.length < FEW,
-    // spec: SCOUT-012.S4
-    isNew: last14Days >= 8 && last14Days >= 0.6 * games.length,
+    isNew: false,
     gone: input.gone.has(champion.id),
   }
+}
+
+/**
+ * spec: SCOUT-012.S4 — when only the newest games are loaded, most games on every champion are recent. So it also has to be
+ * played more than before, and something has to be known about the time before.
+ */
+function isNew({ games, last14Days }: Use, inRole: Game[], player: ComparePlayer, now: number): boolean {
+  const isOld = ({ startedAt }: Game) => startedAt < now - RECENT
+  const before = inRole.filter(isOld).length
+  const more = last14Days * before >= 2 * (games - last14Days) * (inRole.length - before)
+  return last14Days >= 8 && last14Days >= 0.6 * games && more && player.games.some(isOld)
 }
 
 /** Gives every champion that is left its part of all of them. */
@@ -131,11 +146,12 @@ function side(player: ComparePlayer, role: Role, input: CompareInput, penalise: 
       })
       .sort((a, b) => b.points - a.points || a.champion.name.localeCompare(b.champion.name))
       .slice(0, BY_MASTERY)
-    const uses = best.map(({ champion }) => ({ ...recordOf(champion), few: false, isNew: false }))
+    const uses = best.map(({ champion }) => ({ ...recordOf(champion), few: false }))
     return { ...base, stage: 'mastery', uses: shares(uses, (use) => use.mastery ?? 0), estimates: new Map(), loses: () => 0 }
   }
 
-  const uses = shares([...played.values()].map((games) => recordOf(games[0]!.champion)), (use) => use.games)
+  const records = [...played.values()].map((games) => recordOf(games[0]!.champion))
+  const uses = shares(records.map((use) => ({ ...use, isNew: isNew(use, inRole, player, input.now) })), (use) => use.games)
   // Gone champions count here: that somebody depends on one does not change when it is taken.
   const most = uses.toSorted((a, b) => b.games - a.games)[0]
   const oneTrick =

@@ -23,10 +23,12 @@ export const placesOf = ({ roles, champion }: Ban) => roles.map((role): Chosen =
 /** Nobody is in the lane, because the role of a player is not known yet. spec: SCOUT-011.S5 */
 export const isOpen = (page: ComparisonPage, lane: Lane, side: Side) => lane[side] === null && page.unplaced[side].length > 0
 
-/** What the player chose on one side, as long as it is on the board, or else what they most likely want to see. spec: SCOUT-016.S4 */
-export function chosenIn(page: ComparisonPage, side: Side, wanted: Chosen | null): Chosen | null {
-  const all = usesIn(page, side)
-  if (wanted && all.some((each) => same(each, wanted))) return wanted
+export const useOf = (page: ComparisonPage, wanted: Chosen | null) => (wanted ? usesIn(page, wanted.side).find((each) => same(each, wanted))?.use : undefined)
+
+/** The champion to counter: the chosen one as long as it is on the board, or else the most valuable ban. spec: SCOUT-016.S4 */
+export function foeIn(page: ComparisonPage, wanted: Chosen | null): Chosen | null {
+  if (useOf(page, wanted)) return wanted
+  const all = usesIn(page, 'them')
   // Somebody else plays there now (SCOUT-020).
   const near = all.filter(({ role }) => role === wanted?.role)
   const from = near.length > 0 ? near : all

@@ -197,7 +197,7 @@ export interface ChampionUse {
   share: number
   /** Under 10 games. */
   few: boolean
-  /** Mostly played in the last 14 days (SCOUT-012.S4). */
+  /** Hardly played before the last 14 days (SCOUT-012.S4). */
   isNew: boolean
   /** Both teams play it. */
   both: boolean
@@ -332,6 +332,8 @@ export type Comparison = ComparisonPage | NoMatch
 /** SCR-facts. spec: DRAFT-008 */
 export interface FactsPage extends NextMatch {
   kind: 'facts'
+  /** At least one game of somebody is there, by side. */
+  known: Record<'them' | 'us', boolean>
   /** The most useful first. */
   facts: Fact[]
 }

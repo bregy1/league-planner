@@ -9,7 +9,7 @@ import { Choice } from '../Choice'
 import { count, decimal, wholeNumber } from '../time'
 import { Tip } from '../Tip'
 import { Difference, Points, show } from '../values'
-import { missing } from './short'
+import { missing, missingPair } from './short'
 import { idOf, laneOf, whole, type Chosen, type Side } from './chosen'
 import { Big, Column, Named, Panel, Short } from './Panel'
 
@@ -20,9 +20,16 @@ export interface AnswerProps {
   label: string
   box: Ref<HTMLElement>
   onChoose(chosen: Chosen): void
+  /** The champions of the fact that led here. Their row is always in sight. spec: DRAFT-008.S3 */
+  fact: number[] | null
+  /** The names of the champions that are gone. */
+  gone: string[]
   attempt: string
   locale: string
 }
+
+/** The first row stands out as the best one, and then the one that was asked for. */
+const rowClass = (index: number, asked: boolean) => (index === 0 ? 'best' : asked ? 'asked' : undefined)
 
 /** There is no champion of theirs to counter. */
 export const NoAnswer = (props: AnswerProps) => <Nothing {...props} sides={['them']} />
@@ -45,13 +52,14 @@ interface PairProps extends AnswerProps {
 }
 
 /** spec: DRAFT-002 */
-export function Pair({ page, label, box, pair, foes, onPair, onFoe, attempt, locale }: PairProps) {
+export function Pair({ page, label, box, pair, foes, onPair, onFoe, fact, attempt, locale }: PairProps) {
   const { t } = useTranslation()
   const { roles, against, rows } = pairsOf(page, pair, foes)
   const [best] = rows
   const one = (value: number) => decimal(locale, value, 1)
   const names = roles.map((role) => laneOf(page, role).us?.name ?? t('source.none'))
   const [first, second] = against.map(({ foe }) => foe?.name)
+  const isAsked = ({ champions }: (typeof rows)[number]) => fact !== null && champions.every(({ id }, i) => id === fact[i])
   return (
     <Panel
       {...{ label, box, attempt }}
@@ -98,6 +106,7 @@ export function Pair({ page, label, box, pair, foes, onPair, onFoe, attempt, loc
             <Short
               key={pair}
               list={rows}
+              isAsked={isAsked}
               locale={locale}
               table={(shown) => (
                 <table className="answers">
@@ -110,23 +119,26 @@ export function Pair({ page, label, box, pair, foes, onPair, onFoe, attempt, loc
                     </tr>
                   </thead>
                   <tbody>
-                    {shown.map(({ champions, own, lane, known, total, tie, together }, i) => (
-                      <tr key={champions.map(({ id }) => id).join()} className={i === 0 ? 'best' : undefined}>
-                        <th scope="row">
-                          <Two champions={champions} attempt={attempt} />
-                        </th>
-                        <td>{one(own)}</td>
-                        <td>
-                          {!known && '~ '}
-                          <Points value={lane} locale={locale} />
-                        </td>
-                        <td>{together ? t('draft.pair.record', { won: wholeNumber(locale, together.wins), n: wholeNumber(locale, together.games) }) : t('draft.pair.new')}</td>
-                        <td>
-                          {one(total)}
-                          {tie && <small>{t('draft.pair.tie')}</small>}
-                        </td>
-                      </tr>
-                    ))}
+                    {shown.map((row, i) => {
+                      const { champions, own, lane, known, total, tie, together } = row
+                      return (
+                        <tr key={champions.map(({ id }) => id).join()} className={rowClass(i, isAsked(row))}>
+                          <th scope="row">
+                            <Two champions={champions} attempt={attempt} />
+                          </th>
+                          <td>{one(own)}</td>
+                          <td>
+                            {!known && '~ '}
+                            <Points value={lane} locale={locale} />
+                          </td>
+                          <td>{together ? t('draft.pair.record', { won: wholeNumber(locale, together.wins), n: wholeNumber(locale, together.games) }) : t('draft.pair.new')}</td>
+                          <td>
+                            {one(total)}
+                            {tie && <small>{t('draft.pair.tie')}</small>}
+                          </td>
+                        </tr>
+                      )
+                    })}
                   </tbody>
                 </table>
               )}
@@ -135,7 +147,7 @@ export function Pair({ page, label, box, pair, foes, onPair, onFoe, attempt, loc
             {rows.some(({ known }) => !known) && <p className="dim">{t('draft.pair.unknown')}</p>}
           </>
         ) : (
-          <p>{page.own && missing(page, ['us']) !== 'wait' ? t('draft.pair.none') : t(`draft.missing.${missing(page, ['us'])}.text`)}</p>
+          <p>{t(`draft.missing.${missingPair(page, pair)}.text`)}</p>
         )}
       </section>
     </Panel>
@@ -158,11 +170,13 @@ function Two({ champions, attempt }: { champions: Champion[]; attempt: string })
 /** spec: DRAFT-004 */
 export function First(props: AnswerProps) {
   const { t } = useTranslation()
-  const { page, title, label, box, attempt, locale } = props
+  const { page, title, label, box, fact, attempt, locale } = props
   const rows = firstPicks(page)
   const [best] = rows
   if (!best) return <Nothing {...props} sides={['us', 'them']} />
   const who = (name: string, role: Role) => t('draft.help.who', { name, role: t(`role.${role}`) })
+  const isAsked = ({ champion }: (typeof rows)[number]) => fact?.[0] === champion.id
+  const them = laneOf(page, best.role).them!.name
   return (
     <Panel
       {...{ label, box, attempt }}
@@ -172,13 +186,14 @@ export function First(props: AnswerProps) {
       large={
         <Big value={<Difference value={best.total} digits={1} locale={locale} />}>
           <b>{t('draft.first.safest')}</b>
-          {t('draft.first.hard', { n: wholeNumber(locale, best.hard), m: wholeNumber(locale, best.of), name: laneOf(page, best.role).them!.name })}
+          {best.of > 0 ? t('draft.first.hard', { n: wholeNumber(locale, best.hard), m: wholeNumber(locale, best.of), count: best.of, name: them }) : t('draft.first.unknown', { name: them })}
         </Big>
       }
     >
       <section className="part">
         <Short
           list={rows}
+          isAsked={isAsked}
           locale={locale}
           table={(shown) => (
             <table className="answers">
@@ -191,26 +206,29 @@ export function First(props: AnswerProps) {
                 </tr>
               </thead>
               <tbody>
-                {shown.map(({ role, player, champion, own, against, known, worst }, i) => (
-                  <tr key={`${role} ${champion.id}`} className={i === 0 ? 'best' : undefined}>
-                    <th scope="row">
-                      <Named champions={[champion]} attempt={attempt}>
-                        {who(player, role)}
-                      </Named>
-                    </th>
-                    <td>
-                      <Points value={own} locale={locale} />
-                    </td>
-                    <td>
-                      {!known && '~ '}
-                      <Points value={against} locale={locale} />
-                    </td>
-                    <td>
-                      <Points value={worst && worst.matchup} locale={locale} />
-                      {worst && <small>{worst.champion.name}</small>}
-                    </td>
-                  </tr>
-                ))}
+                {shown.map((row, i) => {
+                  const { role, player, champion, own, against, known, worst } = row
+                  return (
+                    <tr key={`${role} ${champion.id}`} className={rowClass(i, isAsked(row))}>
+                      <th scope="row">
+                        <Named champions={[champion]} attempt={attempt}>
+                          {who(player, role)}
+                        </Named>
+                      </th>
+                      <td>
+                        <Points value={own} locale={locale} />
+                      </td>
+                      <td>
+                        {!known && '~ '}
+                        <Points value={against} locale={locale} />
+                      </td>
+                      <td>
+                        <Points value={worst && worst.matchup} locale={locale} />
+                        {worst && <small>{worst.champion.name}</small>}
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           )}
@@ -228,39 +246,46 @@ export function ThinRoles(props: AnswerProps) {
   const { page, title, label, box, onChoose, attempt, locale } = props
   const rows = thinOf(page)
   const [first] = rows
-  if (!first) return <Nothing {...props} sides={['them']} />
+  if (!first || rows.every(({ gamesInRole }) => gamesInRole === 0)) return <Nothing {...props} sides={['them']} />
   const percent = (share: number) => show(t, locale, 'winRate', 100 * share, 0)
   return (
     <Panel
       {...{ label, box, attempt }}
-      face={first.top.champion}
+      face={first.top?.champion ?? null}
       about={title}
       title={t('draft.help.who', { name: first.player, role: t(`role.${first.role}`) })}
       large={
         <Big value={wholeNumber(locale, first.known)}>
           <b>{t('draft.thin.big', { count: first.known })}</b>
-          {t('draft.thin.share', { share: percent(first.top.share), champion: first.top.champion.name })}
+          {[first.top && t('draft.thin.share', { share: percent(first.top.share), champion: first.top.champion.name }), first.few && t('draft.thin.few')].filter(Boolean).join(' · ')}
         </Big>
       }
     >
       <section className="part">
         <h3>{t('draft.thin.head')}</h3>
         <ul className="bars">
-          {rows.map(({ role, player, top, known, answered, few }) => {
-            const place: Chosen = { side: 'them', role, champion: top.champion.id }
-            const more = few ? t('draft.thin.few') : page.own && t('draft.thin.answered', { share: percent(answered) })
+          {rows.map(({ role, player, top, gamesInRole, known, answered, few }) => {
+            const place: Chosen | null = top && { side: 'them', role, champion: top.champion.id }
+            const more = few ? t('draft.thin.few') : answered !== null && t('draft.thin.answered', { share: percent(answered) })
+            const share = top?.share ?? 0
             return (
               <li key={role}>
                 <span>{t('draft.help.who', { name: player, role: t(`role.${role}`) })}</span>
-                <span className="mono">{percent(top.share)}</span>
+                <span className="mono">{top ? percent(share) : t('source.none')}</span>
                 <span className="length">
-                  <i style={{ width: `${100 * top.share}%` }} />
+                  <i style={{ width: `${100 * share}%` }} />
                 </span>
                 <small>
-                  <button type="button" className="link" data-champion={top.champion.id} data-place={idOf(place)} onClick={() => onChoose(place)}>
-                    {top.champion.name}
-                  </button>
-                  {[t('draft.thin.row', { n: wholeNumber(locale, known) }), more].filter(Boolean).join(' · ')}
+                  {top && place ? (
+                    <>
+                      <button type="button" className="link" data-champion={top.champion.id} data-place={idOf(place)} onClick={() => onChoose(place)}>
+                        {top.champion.name}
+                      </button>
+                      {[t('draft.thin.row', { n: wholeNumber(locale, known) }), more].filter(Boolean).join(' · ')}
+                    </>
+                  ) : (
+                    t(gamesInRole === 0 ? 'draft.thin.never' : 'draft.thin.nothing')
+                  )}
                 </small>
               </li>
             )
@@ -333,17 +358,16 @@ export function Losses(props: AnswerProps) {
 /** spec: DRAFT-007 */
 export function WhatIsLeft(props: AnswerProps) {
   const { t } = useTranslation()
-  const { page, title, label, box, attempt, locale } = props
+  const { page, title, label, box, gone, attempt, locale } = props
   const rows = leftOf(page)
   const ours = fewestLeft(rows)
   const few = ours ?? rows.find(({ them }) => them)?.them
   if (!few) return <Nothing {...props} sides={['them']} />
-  const gone = new Map(page.lanes.flatMap(({ theirs, ours }) => [...theirs, ...ours]).flatMap((use) => (use.gone ? [[use.champion.id, use.champion.name]] : [])))
   return (
     <Panel
       {...{ label, box, title, attempt }}
       face={few.champions[0] ?? null}
-      about={gone.size > 0 ? t('draft.left.gone', { names: [...gone.values()].join(', ') }) : t('draft.left.nothing')}
+      about={gone.length > 0 ? t('draft.left.gone', { names: gone.join(', ') }) : t('draft.left.nothing')}
       large={<Big value={wholeNumber(locale, few.champions.length)}>{t(ours ? 'draft.left.big' : 'draft.left.big.them', { name: few.player })}</Big>}
     >
       <section className="part">

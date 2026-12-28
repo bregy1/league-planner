@@ -34,7 +34,7 @@ export function record(champion: string, games: number, wins: number, role: Role
 }
 
 export const person = (name: string, games: Game[], change: Partial<ComparePlayer> = {}): ComparePlayer => ({
-  ...{ id: name, name, me: false, substitute: false, accounts: [], mastery: new Map(), loading: false },
+  ...{ id: name, name, me: false, substitute: false, accounts: [], mastery: new Map(), loading: false, lookedAt: NOW },
   games,
   ...change,
 })
@@ -59,15 +59,17 @@ export interface TwoTeams {
   gone?: string[]
   /** Matchup of our champion against theirs, in the role. */
   matchups?: [role: Role, own: string, enemy: string, points: number][]
+  /** How strong champions are in general, in points. */
+  general?: Record<string, number>
 }
 /** Both teams the way the page gets them, together with what the facts need. */
-export function twoTeams({ them = {}, us = {}, gone = [], matchups = [] }: TwoTeams) {
+export function twoTeams({ them = {}, us = {}, gone = [], matchups = [], general = {} }: TwoTeams) {
   const playing = ROLES.map((role) => ({ role, them: them[role] ?? null, us: us[role] ?? null }))
   const found = compareTeams({
     lanes: playing.map((lane) => ({ ...lane, choice: { them: [], us: [] } })),
     gone: new Set(gone.map((name) => named(name).id)),
     values: matchups.map(([role, own, enemy, points]) => value(own, enemy, points, 0, role)),
-    strength: strengthOf({}),
+    strength: strengthOf(general),
     champions,
     now: NOW,
   })

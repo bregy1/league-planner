@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Fact } from '../../core/draft'
 import type { FactsPage } from '../../core/team'
@@ -27,26 +27,42 @@ function Listed({ status, sync, locale, view, onView, onPage, page }: TeamProps 
   const { t } = useTranslation()
   const [said, setSaid] = useState('')
   const attempt = pictureAttempt(status, sync)
-  const { team, facts, loading } = page
+  const { team, facts, loading, known } = page
   const of = (about: (typeof ABOUT)[number]) => facts.filter((fact) => about === 'all' || fact.about === about)
   const [first, ...others] = of(view.about)
 
+  const heading = useRef<HTMLHeadingElement>(null)
+  /** The fact whose button has the focus. With new numbers it can move to another place, or go. spec: NFR-ACC-001.S1 */
+  const held = useRef<string | null>(null)
+  useEffect(() => {
+    if (held.current === null || document.activeElement !== document.body) return
+    const target = document.querySelector<HTMLElement>(`[data-fact="${CSS.escape(held.current)}"]`) ?? heading.current
+    target?.focus({ preventScroll: true })
+  })
+
+  /** Why there is nothing, or nothing about them. spec: DRAFT-008.S4 */
+  const none = known.them ? (known.us ? 'none' : 'noneOfUs') : loading ? 'wait' : 'empty'
+
   /** spec: DRAFT-008.S3 */
-  function open({ to: { ask, foe, pair } }: Fact) {
+  function open({ champions, to: { ask, foe, pair, foes } }: Fact) {
     const kept = view.chosen?.team === team.id ? view.chosen : { team: team.id, foes: {}, them: null, us: null }
     const them = foe ? { side: 'them' as const, ...foe } : kept.them
-    // The pair stands against what they play most, as it did when it was found.
-    onView({ ...view, team: team.id, ask, pair: pair ?? view.pair, chosen: { ...kept, them, foes: pair ? {} : kept.foes } })
+    onView({ ...view, team: team.id, ask, pair: pair ?? view.pair, fact: champions.map(({ id }) => id), chosen: { ...kept, them, foes: foes ?? kept.foes } })
     onPage('comparison')
   }
   const parts = { attempt, locale, onOpen: open }
   return (
-    <div className="comparison">
+    <div
+      className="comparison"
+      onFocus={({ target }) => (held.current = target.closest<HTMLElement>('[data-fact]')?.dataset.fact ?? null)}
+      onBlur={() => (held.current = null)}
+    >
       <Bar
+        heading={heading}
         title={t('facts.title')}
         match={page}
         locale={locale}
-        onTeam={(id) => onView({ ...view, team: id, chosen: null })}
+        onTeam={(id) => onView({ ...view, team: id, chosen: null, fact: null })}
         onRenew={() => {
           void window.api.renewTeam(team.id)
           setSaid(t('comparison.said.renew', { name: team.name }))
@@ -60,11 +76,25 @@ function Listed({ status, sync, locale, view, onView, onPage, page }: TeamProps 
       {!page.own && <NoOwn onTeams={() => onPage('teams')} />}
       {facts.length === 0 ? (
         <section className="panel">
-          <h2>{t(loading ? 'facts.wait.title' : 'facts.none.title')}</h2>
-          <p>{t(loading ? 'facts.wait' : 'facts.none')}</p>
-          <button className="primary" type="button" onClick={() => onPage('comparison')}>
-            {t('facts.toDraft')}
-          </button>
+          <h2>{t(none === 'noneOfUs' ? 'facts.none.title' : `facts.${none}.title`)}</h2>
+          <p>{t(`facts.${none}`)}</p>
+          {known.them && loading && <p>{t('facts.follow')}</p>}
+          {none === 'empty' ? (
+            <button className="primary" type="button" onClick={() => onPage('teams')}>
+              {t('comparison.toTeams')}
+            </button>
+          ) : (
+            <button
+              className="primary"
+              type="button"
+              onClick={() => {
+                onView({ ...view, fact: null })
+                onPage('comparison')
+              }}
+            >
+              {t('facts.toDraft')}
+            </button>
+          )}
         </section>
       ) : (
         <>
@@ -83,7 +113,7 @@ function Listed({ status, sync, locale, view, onView, onPage, page }: TeamProps 
               ))}
             </ul>
           )}
-          {loading && <p className="dim">{t('facts.follow')}</p>}
+          {loading ? <p className="dim">{t('facts.follow')}</p> : !known.them && <p className="dim">{t('facts.empty')}</p>}
         </>
       )}
     </div>
@@ -108,10 +138,14 @@ function Large({ fact, onOpen, attempt, locale }: FactProps) {
     <section className={`catch ${fact.about}`} aria-label={t('facts.first')}>
       {fact.face && <Artwork champion={fact.face} attempt={attempt} />}
       <div>
-        <strong aria-hidden="true">{parts[1]}</strong>
+        <span className="whose">{t(`facts.side.${fact.about}`)}</span>
+        {/* A number is larger than words. */}
+        <strong aria-hidden="true" className={parts[1]!.length > 12 ? 'words' : undefined}>
+          {parts[1]}
+        </strong>
         <h2>{parts.join('')}</h2>
         <p>{why}</p>
-        <button className="primary" type="button" onClick={() => onOpen(fact)}>
+        <button className="primary" type="button" data-fact={keyOf(fact)} onClick={() => onOpen(fact)}>
           {button}
         </button>
       </div>
@@ -120,6 +154,7 @@ function Large({ fact, onOpen, attempt, locale }: FactProps) {
 }
 
 function Row({ fact, onOpen, attempt, locale }: FactProps) {
+  const { t } = useTranslation()
   const { parts, why, button } = useWords(fact, locale)
   const [before, bold, after] = parts
   return (
@@ -131,9 +166,13 @@ function Row({ fact, onOpen, attempt, locale }: FactProps) {
           <b>{bold}</b>
           {after}
         </p>
-        <small>{why}</small>
+        <small>
+          <span className="whose">{t(`facts.side.${fact.about}`)}</span>
+          {' · '}
+          {why}
+        </small>
       </div>
-      <button type="button" onClick={() => onOpen(fact)}>
+      <button type="button" data-fact={keyOf(fact)} onClick={() => onOpen(fact)}>
         {button}
       </button>
     </li>
@@ -148,7 +187,7 @@ function useWords({ kind, players, champions, roles, shares, numbers, means, our
   const share = (value: number | undefined) => (value === undefined ? undefined : show(t, locale, 'winRate', 100 * value, 0))
   // More than fit in the sentence.
   const others = kind === 'shared' ? numbers[0]! - champions.length : 0
-  const all = others > 0 ? t('facts.andMore', { names: champions.map(({ name }) => name).join(', '), n: number(others) }) : names(champions)
+  const all = others > 0 ? t('facts.andMore', { names: champions.map(({ name }) => name).join(', '), ...count(locale, others) }) : names(champions)
   const values = {
     ...{ name: players[0], other: players[1], champion: champions[0]?.name, second: champions[1]?.name, champions: all },
     ...{ share: share(shares[0]), rest: share(shares[1]), n: number(numbers[0]), m: number(numbers[1]), k: number(numbers[2]), count: numbers[0] },

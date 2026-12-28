@@ -106,7 +106,7 @@ export function Teams({ status, sync, locale, view, onView, onPage }: TeamProps)
     onView({ ...view, archive, team: !archive && page!.archive.some(isChosen) ? null : view.team })
   }
   function compare({ id }: { id: string }) {
-    onView({ ...view, team: id })
+    onView({ ...view, team: id, fact: null })
     onPage('comparison')
   }
   function remove({ id, name }: { id: string; name: string }) {

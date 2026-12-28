@@ -1,4 +1,4 @@
-import { Fragment } from 'react'
+import { Fragment, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Answered, Ban as BanData, ComparisonPage, Lane } from '../../core/team'
 import { Portrait } from '../Champion'
@@ -29,6 +29,8 @@ export function Bans({ page, title, label, box, onChoose, onPoint, attempt, loca
   const hints = lanes.some(({ us }) => us) ? publicHints(t, page.public, locale) : []
   const theirs = ({ role, champion }: Pick<Answered, 'role' | 'champion'>) => laneOf(page, role).theirs.find((each) => each.champion.id === champion.id)!
   const [top] = bans
+  // With a click the list goes away before the mouse does.
+  useEffect(() => () => onPoint([]), [])
   return (
     <Panel
       {...{ box, label, attempt }}

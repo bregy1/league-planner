@@ -1,6 +1,6 @@
 // What stands out about both teams before a match. spec: DRAFT-008
 import type { ComparePlayer } from './compare'
-import { bestAnswer, CLEAR_LANE, isGoodAnswer, knownOurs, leftOfThem, lossesOf, PAIR_IDS, PAIRS, sharedGames, type Fact, type FactKind, type PairId, type PlayedPair, type Playing } from './draft'
+import { bestAnswer, CLEAR_LANE, firstPicks, goodAnswers, isHopeless, knownOurs, leftOfThem, lossesOf, PAIR_IDS, PAIRS, sharedGames, type Fact, type FactKind, type PairId, type PlayedPair, type Playing } from './draft'
 import type { Role } from './match'
 import { FEW, type Game } from './stats'
 import { FEW_IN_ROLE, type Ban, type Lane, type TheirChampion } from './team'
@@ -35,8 +35,6 @@ export interface FactInput {
   /** The other players of the enemy: substitutes, and those whose role is not known yet. */
   bench: { role: Role | null; player: ComparePlayer }[]
   pairs: Record<PairId, PlayedPair[]>
-  /** Riot was asked for the games of every player of the enemy. */
-  looked: boolean
   now: number
 }
 
@@ -50,7 +48,7 @@ function mostPlayed(games: Game[]): { champion: Champion; games: number } | null
 const winRateOf = (games: Game[]) => games.filter(({ win }) => win).length / games.length
 
 /** spec: DRAFT-008.S1 — the most useful first. */
-export function factsOf({ lanes, bans, playing, bench, pairs, looked, now }: FactInput): Fact[] {
+export function factsOf({ lanes, bans, playing, bench, pairs, now }: FactInput): Fact[] {
   const found: { fact: Fact; weight: number }[] = []
   type Rest = Partial<Pick<Fact, 'champions' | 'roles' | 'shares' | 'numbers' | 'means' | 'ours'>>
   /** `weight` decides between two of the same kind. */
@@ -59,16 +57,18 @@ export function factsOf({ lanes, bans, playing, bench, pairs, looked, now }: Fac
   }
   /** What we have against a champion, for the second sentence. */
   function answersTo(use: TheirChampion): Pick<Fact, 'means' | 'ours'> {
-    const good = use.answers.filter((answer) => !answer.few && isGoodAnswer(answer)).slice(0, 2)
+    const good = goodAnswers(use).slice(0, 2)
     return good.length > 0 ? { means: 'answer', ours: good.map(({ champion }) => champion) } : { means: 'none', ours: [] }
   }
   /** All their games are known. */
-  const isComplete = ({ loading, accounts }: ComparePlayer) => looked && !loading && !accounts.some(({ notFound }) => notFound)
-  function hardlyKnown({ name, games }: ComparePlayer, face: Champion | null) {
-    add('unknown', 'them', face, [name], { ask: 'thin' }, { numbers: [games.length] }, -games.length)
+  const isComplete = ({ loading, lookedAt, accounts }: ComparePlayer) => lookedAt !== null && !loading && !accounts.some(({ notFound }) => notFound)
+  function hardlyKnown(player: ComparePlayer, face: Champion | null) {
+    const { name, games } = player
+    if (isComplete(player) && games.length < FEW_IN_ROLE) add('unknown', 'them', face, [name], { ask: 'thin' }, { numbers: [games.length] }, -games.length)
   }
   const recent = (games: Game[], days: number) => games.filter(({ startedAt }) => startedAt >= now - days * DAY)
 
+  const picks = firstPicks({ lanes })
   for (const lane of lanes) {
     const { role, them, us } = lane
     const player = playing.find((each) => each.role === role)?.them
@@ -82,13 +82,14 @@ export function factsOf({ lanes, bans, playing, bench, pairs, looked, now }: Fac
     const face = top?.champion ?? mostPlayed(player.games)?.champion ?? null
 
     if (top && !them.few && top.share >= HALF) {
-      const banned = bans.some(({ champion, roles }) => champion.id === top.champion.id && roles.includes(role))
+      const ban = bans.find(({ champion, roles }) => champion.id === top.champion.id && roles.includes(role))
+      // The page Draft says the same about it. spec: DRAFT-008.S7
+      const means = ban && (ban.verdict === 'worth' ? ('ban' as const) : ('maybeBan' as const))
       const rest = { champions: [top.champion], shares: [top.share] }
-      add('one', 'them', top.champion, [name], banned ? { ask: 'ban' } : counterOf(top), { ...rest, ...(banned ? { means: 'ban' as const } : answersTo(top)) }, top.share)
+      add('one', 'them', top.champion, [name], ban ? { ask: 'ban' } : counterOf(top), { ...rest, ...(means ? { means } : answersTo(top)) }, top.share + (means === 'ban' ? 1 : 0))
     }
-    if (complete && player.games.length < FEW_IN_ROLE) {
-      hardlyKnown(player, face)
-    } else if (complete && them.few) {
+    hardlyKnown(player, face)
+    if (complete && them.few && player.games.length >= FEW_IN_ROLE) {
       const elsewhere = new Map<Role, Game[]>()
       for (const game of player.games) if (game.role && game.role !== role) elsewhere.set(game.role, [...(elsewhere.get(game.role) ?? []), game])
       const [most] = [...elsewhere].sort((a, b) => b[1].length - a[1].length)
@@ -102,19 +103,15 @@ export function factsOf({ lanes, bans, playing, bench, pairs, looked, now }: Fac
     for (const use of fresh) {
       add('fresh', 'them', use.champion, [name], counterOf(use), { champions: [use.champion], numbers: [use.last14Days, use.games], ...answersTo(use) }, use.last14Days)
     }
-    const strong = known.find((use) => use.games >= STRONG.games && use.winRate! >= STRONG.winRate && use.share < HALF && !fresh.includes(use))
+    const strong = known.find((use) => use.games >= STRONG.games && use.winRate! >= STRONG.winRate && use.share < HALF)
     if (strong) {
       const rest = { champions: [strong.champion], shares: [strong.winRate! / 100], numbers: [strong.games], ...answersTo(strong) }
       add('strong', 'them', strong.champion, [name], counterOf(strong), rest, strong.share)
     }
     if (us) {
-      const helpless = known.find(({ share, answers }) => {
-        const sure = answers.filter(({ few }) => !few)
-        return share >= MUCH && sure.length > 0 && sure.every((answer) => answer.known && answer.matchup! <= -CLEAR_LANE)
-      })
-      if (helpless) {
-        const rest = { champions: [helpless.champion], shares: [helpless.share], ours: [bestAnswer(helpless)!.champion] }
-        add('noAnswer', 'both', helpless.champion, [us.name, name], counterOf(helpless), rest, helpless.share)
+      for (const use of known.filter((each) => each.share >= MUCH && isHopeless(each))) {
+        const rest = { champions: [use.champion], shares: [use.share], ours: [bestAnswer(use)!.champion] }
+        add('noAnswer', 'both', use.champion, [us.name, name], counterOf(use), rest, use.share)
       }
     }
     if (known.length >= WIDE.champions && top!.share <= WIDE.share) {
@@ -122,7 +119,8 @@ export function factsOf({ lanes, bans, playing, bench, pairs, looked, now }: Fac
     }
     const last = player.games[0]
     const away = last ? Math.floor((now - last.startedAt) / DAY) : 0
-    if (complete && away >= AWAY) add('away', 'them', face, [name], { ask: 'thin' }, { numbers: [away] }, away)
+    // Whoever was not asked for lately may have played since.
+    if (complete && away >= AWAY && now - player.lookedAt! <= DAY) add('away', 'them', face, [name], { ask: 'thin' }, { numbers: [away] }, away)
     const latest = recent(player.games.slice(0, LATEST.games), LATEST.days)
     for (const kind of ['lost', 'won'] as const) {
       const same = latest.filter(({ win }) => win === (kind === 'won'))
@@ -140,6 +138,7 @@ export function factsOf({ lanes, bans, playing, bench, pairs, looked, now }: Fac
       if (apart > 2 * error) add(early > late ? 'early' : 'late', 'them', face, [name], { ask: 'thin' }, { shares: [early, late].sort((a, b) => b - a) }, apart)
     }
     const safe = knownOurs(lane)
+      .filter((use) => picks.some((pick) => pick.role === role && pick.champion.id === use.champion.id && pick.total > 0))
       .map((use) => {
         const against = use.against.filter(({ champion }) => uses.some((each) => each.champion.id === champion.id))
         return { use, good: against.filter((pair) => pair.known && pair.matchup! >= CLEAR_LANE).length, of: against.length }
@@ -181,7 +180,12 @@ export function factsOf({ lanes, bans, playing, bench, pairs, looked, now }: Fac
   if (practised) {
     const { id, champions, games, wins } = practised
     const players = PAIRS[id].map((role) => playing.find((each) => each.role === role)!.us!.name)
-    add('practised', 'us', champions[0], players, { ask: 'pair', pair: id }, { champions, numbers: [wins, games] }, 0)
+    // What the pair stands against must not be one of its own champions, or it would not be in the list.
+    const foes = PAIRS[id].flatMap((role) => {
+      const foe = leftOfThem(lanes.find((each) => each.role === role)!).find((use) => champions.every((champion) => champion.id !== use.champion.id))
+      return foe ? [[role, foe.champion.id] as const] : []
+    })
+    add('practised', 'us', champions[0], players, { ask: 'pair', pair: id, foes: Object.fromEntries(foes) }, { champions, numbers: [wins, games] }, 0)
   }
 
   const ours = new Set(lanes.flatMap((lane) => knownOurs(lane).map(({ champion }) => champion.id)))
@@ -195,11 +199,8 @@ export function factsOf({ lanes, bans, playing, bench, pairs, looked, now }: Fac
   }
 
   for (const { role, player } of bench) {
-    if (role === null) {
-      // Without games nobody knows the role either.
-      if (isComplete(player) && player.games.length < FEW_IN_ROLE) hardlyKnown(player, mostPlayed(player.games)?.champion ?? null)
-      continue
-    }
+    hardlyKnown(player, mostPlayed(player.games)?.champion ?? null)
+    if (role === null) continue
     const inRole = player.games.filter((game) => game.role === role)
     if (inRole.length < BENCH) continue
     const first = mostPlayed(inRole)!

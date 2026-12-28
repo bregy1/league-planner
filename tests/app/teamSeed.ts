@@ -73,6 +73,8 @@ export interface SeedGames {
   games: number
   wins: number
   role?: Role
+  /** How long ago they were played. Without it all of them are from today. */
+  daysAgo?: number
   /** Champions on the other side, by role. */
   against?: Partial<Record<Role, number>>
 }
@@ -118,8 +120,8 @@ export async function seedTeams(folder: string, riot: FakeRiot, teams: SeedTeam[
   for (const { kind, name, inDays = 7, players, together = [] } of teams) {
     const known = new Map<string, { fake: FakePlayer; accountId: string; role: Role }>()
     /** A minute before the last one, so that the age of a game changes no number that is shown. */
-    async function write(by: { fake: FakePlayer; accountId: string }[], options: Parameters<FakeRiot['play']>[1]) {
-      const id = riot.play(by.map(({ fake }) => fake), { ...options, startedAt: now - ++age * 60_000 })
+    async function write(by: { fake: FakePlayer; accountId: string }[], options: Parameters<FakeRiot['play']>[1], daysAgo = 0) {
+      const id = riot.play(by.map(({ fake }) => fake), { ...options, startedAt: now - ++age * 60_000 - daysAgo * 24 * 60 * 60_000 })
       const text = riot.matchText(id, GOOD_KEY)
       const match = readMatch(text)
       const links = by.flatMap(({ fake, accountId }) =>
@@ -147,8 +149,8 @@ export async function seedTeams(folder: string, riot: FakeRiot, teams: SeedTeam[
       await store.changeAccount(account.id, { puuid, checkedAt: now, nameCheckedAt: now, masteryAt: now, ...ranked }, now)
       const by = { fake, accountId: account.id, role: players[i]!.role }
       known.set(players[i]!.name, by)
-      for (const { champion, games: count, wins, role = by.role, against } of games) {
-        for (let n = 0; n < count; n++) await write([by], { championId: champion, role, win: isWon(n, count, wins), against: { [role]: BYSTANDER, ...against } })
+      for (const { champion, games: count, wins, role = by.role, daysAgo, against } of games) {
+        for (let n = 0; n < count; n++) await write([by], { championId: champion, role, win: isWon(n, count, wins), against: { [role]: BYSTANDER, ...against } }, daysAgo)
       }
       await store.saveMastery(account.id, [], now)
     }

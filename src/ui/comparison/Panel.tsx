@@ -31,7 +31,8 @@ export function Panel({ label, face, about, title, button, large, onHold, box, c
         <div className={face ? 'caption' : 'caption plain'}>
           <p>{about}</p>
           <div className="nameRow">
-            <h2>{title}</h2>
+            {/* The keyboard goes on here when something was chosen inside the box, or on another page. */}
+            <h2 tabIndex={-1}>{title}</h2>
             {button}
           </div>
           {large}
@@ -54,13 +55,13 @@ export function Big({ value, children }: { value: ReactNode; children: ReactNode
 /** Rows of a list that can be long. */
 const MOST = 6
 
-/** The first rows of a list that can be long, and a button for all. */
-export function Short<T>({ list, table, locale }: { list: T[]; table(shown: T[]): ReactNode; locale: string }) {
+/** The first rows of a list that can be long, those that were asked for, and a button for all. */
+export function Short<T>({ list, table, isAsked, locale }: { list: T[]; table(shown: T[]): ReactNode; isAsked?(row: T): boolean; locale: string }) {
   const { t } = useTranslation()
   const [all, setAll] = useState(false)
   return (
     <>
-      {table(all ? list : list.slice(0, MOST))}
+      {table(all ? list : list.filter((row, i) => i < MOST || isAsked?.(row)))}
       {list.length > MOST && (
         <button type="button" className="small" aria-expanded={all} onClick={() => setAll(!all)}>
           {all ? t('stat.mostPlayed.fewer') : t('stat.mostPlayed.all', { n: wholeNumber(locale, list.length) })}

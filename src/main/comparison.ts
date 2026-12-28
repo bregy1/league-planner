@@ -43,6 +43,7 @@ export function createComparison({ store, teamLoad, counterLoad, clock }: Parts)
   }
 
   async function toCompare({ player, accounts, games, place, more }: Candidate): Promise<ComparePlayer> {
+    const looked = accounts.flatMap(({ checkedAt }) => checkedAt ?? [])
     return {
       id: player.id,
       name: player.name,
@@ -52,6 +53,7 @@ export function createComparison({ store, teamLoad, counterLoad, clock }: Parts)
       games,
       mastery: await store.mastery(accounts.map(({ id }) => id)),
       loading: more,
+      lookedAt: looked.length > 0 && looked.length === accounts.length ? Math.min(...looked) : null,
     }
   }
 
@@ -131,12 +133,18 @@ export function createComparison({ store, teamLoad, counterLoad, clock }: Parts)
     async getFacts(teamId: string | null, lineupIds: string[]): Promise<Facts> {
       const both = await bothTeams(teamId, lineupIds, [])
       if (both.kind === 'noTeam') return both
-      const { head, them, playing, lanes, found } = both
+      const { head, them, us, playing, lanes, found } = both
       const bench: Parameters<typeof factsOf>[0]['bench'] = []
       for (const member of them) {
         if (!playing.some((lane) => lane.them.member === member)) bench.push({ role: member.place.role, player: await toCompare(member) })
       }
-      return { kind: 'facts', ...head, facts: factsOf({ ...found, playing: lanes, bench, pairs: playedTogether(lanes), looked: head.loadedAt !== null, now: clock.now() }) }
+      const isKnown = (members: Candidate[]) => members.some(({ games }) => games.length > 0)
+      return {
+        kind: 'facts',
+        ...head,
+        known: { them: isKnown(them), us: isKnown(us) },
+        facts: factsOf({ ...found, playing: lanes, bench, pairs: playedTogether(lanes), now: clock.now() }),
+      }
     },
   }
 }

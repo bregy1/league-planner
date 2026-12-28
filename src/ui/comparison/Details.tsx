@@ -1,6 +1,6 @@
 import type { ReactNode, Ref } from 'react'
 import { useTranslation } from 'react-i18next'
-import { bestAnswer, CLEAR_LANE, helpAgainst } from '../../core/draft'
+import { bestAnswer, CLEAR_LANE, helpAgainst, isHopeless } from '../../core/draft'
 import type { Role } from '../../core/match'
 import type { Answer, BanValue, ChampionUse, ComparisonPage, Lane, LanePlayer, OurChampion, TheirChampion } from '../../core/team'
 import { TIE, type Champion as Data } from '../../core/types'
@@ -70,7 +70,7 @@ export function Details({ page, chosen, onGone, onTeams, onHold, box, attempt, l
             <b>{t('comparison.games.follow')}</b>
           </Big>
         ) : best ? (
-          <Best answer={best} name={lane.us!.name} locale={locale} />
+          <Best answer={best} hard={isHopeless(their!)} name={lane.us!.name} locale={locale} />
         ) : their ? (
           <Verdict page={page} use={their} locale={locale} />
         ) : our!.against.length > 0 ? (
@@ -87,6 +87,13 @@ export function Details({ page, chosen, onGone, onTeams, onHold, box, attempt, l
         </section>
       )}
       {their?.ban && <Takes {...parts} {...{ page }} share={their.share} ban={their.ban} alone={best !== undefined} />}
+      {/* The large number is about our answer, so this stands here. spec: SCOUT-014.S5 */}
+      {best && !their.ban && !gone && (
+        <section className="part">
+          <h3>{t('comparison.takes')}</h3>
+          <p>{t('comparison.tooFew')}</p>
+        </section>
+      )}
       {our && !gone && <Against {...parts} use={our} />}
       <section className="part">
         {!byMastery && <Record use={use} locale={locale} />}
@@ -97,12 +104,12 @@ export function Details({ page, chosen, onGone, onTeams, onHold, box, attempt, l
 }
 
 /** spec: SCOUT-016.S1 */
-function Best({ answer, name, locale }: { answer: Answer; name: string; locale: string }) {
+function Best({ answer, hard, name, locale }: { answer: Answer; hard: boolean; name: string; locale: string }) {
   const { t } = useTranslation()
   const { champion, matchup, known } = answer
   return (
     <Big value={champion.name}>
-      <b>{t(known && matchup! <= -CLEAR_LANE ? 'draft.counter.least' : 'draft.counter.best', { name })}</b>
+      <b>{t(hard ? 'draft.counter.least' : 'draft.counter.best', { name })}</b>
       {known && (
         <>
           <Points value={matchup} locale={locale} /> {t('draft.counter.lane')}
@@ -127,7 +134,7 @@ function Worth({ page, ban, locale }: { page: ComparisonPage; ban: BanValue; loc
   }
   return (
     <>
-      {shared && <em>{together(shared)}</em>}
+      {shared && <em>{together(shared)}</em>}{' '}
       <b>{t(`comparison.${(shared ?? ban).verdict}`)}</b>
     </>
   )
@@ -322,7 +329,7 @@ function Help({ page, role, foe, attempt, locale }: HelpProps) {
             list={rows}
             locale={locale}
             table={(shown) => (
-              <table className="answers">
+              <table className="answers" aria-label={t('draft.help')}>
                 <tbody>
                   {shown.map(({ role, player, champion, games, wins }) => (
                     <tr key={`${role} ${champion.id}`}>

@@ -303,6 +303,10 @@ it('@spec DRAFT-002.S3 DRAFT-003.S1 knows which games two of us played together,
   play(carry, 'BOTTOM', JINX, 4)
   play(helper, 'UTILITY', THRESH, 3)
   play(person('Mage'), 'MIDDLE', YASUO, 24)
+  // With Yasuo on their own side, and one game that was over before it began.
+  const startedAt = world.now() - 5 * HOUR
+  world.riot.play([carry, person('Friend')], { startedAt, minutes: 30, champions: [JINX, YASUO], roles: ['BOTTOM', 'MIDDLE'], win: true })
+  world.riot.play([carry, helper], { startedAt: startedAt - HOUR, minutes: 3, remake: true, champions: [JINX, THRESH], roles: ['BOTTOM', 'UTILITY'], win: true, against: { MIDDLE: YASUO } })
   await saveOwn([member('Carry'), member('Helper')])
   await save([member('Mage')])
   await loaded()

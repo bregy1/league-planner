@@ -217,6 +217,18 @@ it('@spec SCOUT-012.S4 marks what both play, what has few games and what is new'
   expect(found.ours('Own').both).toBe(false)
 })
 
+it('@spec SCOUT-012.S4 nothing is new when only recent games are known, or when it was played as much before', () => {
+  // The newest 100 games of somebody who plays five a day reach back 20 days. Two of five were always on A.
+  const steady = [...record('A', 28, 14, 'TOP', 7), ...record('B', 42, 21, 'TOP', 7), ...record('A', 12, 6, 'TOP', 17), ...record('B', 18, 9, 'TOP', 17)]
+  expect(inTop({ them: person('them', steady) }).lane.theirs.map(({ isNew }) => isNew)).toEqual([false, false])
+  // Not one older game is known.
+  expect(inTop({ them: person('them', record('A', 20, 10, 'TOP', 7)) }).theirs('A').isNew).toBe(false)
+  // Half of all games on it are old, although it is played four times as much as before.
+  expect(inTop({ them: person('them', [...record('A', 8, 4, 'TOP', 1), ...record('A', 8, 4, 'TOP', 30), ...record('B', 24, 12, 'TOP', 30)]) }).theirs('A').isNew).toBe(false)
+  // The role is new as well.
+  expect(inTop({ them: person('them', [...record('A', 20, 10, 'TOP', 7), ...record('Ahri', 10, 5, 'MIDDLE', 30)]) }).theirs('A').isNew).toBe(true)
+})
+
 it('@spec SCOUT-012.S5 names the most played champion of another role from 5 games on', () => {
   const them = (games: number) => person('them', [...record('Fiora', 40, 20), ...record('Sylas', games, 3, 'JUNGLE'), ...record('Vi', 1, 0, 'JUNGLE')])
   // Four games on Sylas and one on Vi are five in the role.

@@ -2,7 +2,7 @@
 import { GOOD_ANSWER, mean, NEW_CHAMPION, round, type ComparePlayer } from './compare'
 import type { Role } from './match'
 import { FEW, type Game } from './stats'
-import type { ComparisonPage, Lane, OurChampion, TheirChampion } from './team'
+import type { Answer, ComparisonPage, Lane, OurChampion, TheirChampion } from './team'
 import { TIE, type Champion } from './types'
 
 /** spec: DRAFT-001.S1 — in the order in which they are offered. */
@@ -51,10 +51,10 @@ export interface Fact {
   shares: number[]
   numbers: number[]
   /** Which second sentence, for those that have several. `answer` and `planB` name `ours`. */
-  means: 'ban' | 'answer' | 'planB' | 'none' | null
+  means: 'ban' | 'maybeBan' | 'answer' | 'planB' | 'none' | null
   ours: Champion[]
-  /** Where it goes on. */
-  to: { ask: Question; foe?: { role: Role; champion: number }; pair?: PairId }
+  /** Where it goes on. A pair stands against `foes`, which leave it free. */
+  to: { ask: Question; foe?: { role: Role; champion: number }; pair?: PairId; foes?: Partial<Record<Role, number>> }
 }
 
 type Lanes = Pick<ComparisonPage, 'lanes'>
@@ -64,9 +64,16 @@ export const knownOurs = ({ us, ours }: Lane): (OurChampion & { estimate: number
   us?.stage === 'games' ? ours.flatMap((use) => (use.gone || use.few || use.estimate === null ? [] : [{ ...use, estimate: use.estimate }])) : []
 /** What they have left, the most played first. Empty until their games are there. */
 export const leftOfThem = ({ them, theirs }: Lane): TheirChampion[] => (them?.stage === 'games' ? theirs.filter(({ gone }) => !gone) : [])
-/** The best answer of the lane that is no guess. */
-export const bestAnswer = ({ answers }: TheirChampion) => answers.find(({ few }) => !few)
-export const isGoodAnswer = (answer: ReturnType<typeof bestAnswer>) => answer !== undefined && answer.known && answer.matchup! >= GOOD_ANSWER
+/** The answers of the lane that are no guess, the best first. */
+const sureAnswers = ({ answers }: TheirChampion) => answers.filter(({ few }) => !few)
+export const bestAnswer = (use: TheirChampion): Answer | undefined => sureAnswers(use)[0]
+/** The best first. The one with the highest total can be another one, because it also counts how well it is played. */
+export const goodAnswers = (use: TheirChampion) => sureAnswers(use).filter(({ known, matchup }) => known && matchup! >= GOOD_ANSWER)
+/** Everything we can play is hard against it. */
+export function isHopeless(use: TheirChampion): boolean {
+  const sure = sureAnswers(use)
+  return sure.length > 0 && sure.every(({ known, matchup }) => known && matchup! <= -CLEAR_LANE)
+}
 
 /** A matchup that nobody knows counts as 0, as in the total. */
 const points = ({ matchup }: { matchup: number | null }) => matchup ?? 0
@@ -206,10 +213,13 @@ export function resultsAgainst(playing: Pick<Playing, 'role' | 'us'>[], met: Gam
   return [...found.values()].filter(({ games }) => games >= MET)
 }
 
-/** spec: DRAFT-003 — who else has done well against it, with what is left. */
+/** spec: DRAFT-003 — who else has done well against it, with what is left. Each counts against their own average (ADR-0007). */
 export function helpAgainst({ lanes, met }: Pick<ComparisonPage, 'lanes' | 'met'>, role: Role, foe: number): Met[] {
   const isLeft = (each: Met) => lanes.some((lane) => lane.role === each.role && lane.ours.some(({ champion, gone }) => champion.id === each.champion.id && !gone))
-  const value = ({ games, wins }: Met) => (wins + MET) / (games + 2 * MET)
+  const value = ({ role, games, wins }: Met) => {
+    const usual = lanes.find((lane) => lane.role === role)!.us!.average / 100
+    return (wins + FEW * usual) / (games + FEW) - usual
+  }
   return met
     .filter((each) => each.foe === foe && each.role !== role && isLeft(each))
     .sort((a, b) => value(b) - value(a) || b.games - a.games || byName(a.champion, b.champion))
@@ -233,7 +243,7 @@ export interface FirstPick extends OfOurs {
   total: number
   /** Null when no matchup is known. */
   worst: { champion: Champion; matchup: number } | null
-  /** So many of their champions are hard for it, out of so many. */
+  /** So many of their champions are hard for it, out of so many we know something about. */
   hard: number
   of: number
 }
@@ -256,7 +266,7 @@ export function firstPicks({ lanes }: Lanes): FirstPick[] {
             known: 2 * known.reduce((sum, { games }) => sum + games, 0) >= rows.reduce((sum, { games }) => sum + games, 0),
             worst: worst ? { champion: worst.champion, matchup: points(worst) } : null,
             hard: known.filter((row) => points(row) <= -CLEAR_LANE).length,
-            of: rows.length,
+            of: known.length,
           },
         ]
       }),
@@ -267,12 +277,13 @@ export function firstPicks({ lanes }: Lanes): FirstPick[] {
 export interface Thin {
   role: Role
   player: string
-  /** The most played champion that is left. */
-  top: TheirChampion
+  /** The most played champion that is left. Null when none is, or without a game in the role. */
+  top: TheirChampion | null
+  gamesInRole: number
   /** Champions with 10 games or more. */
   known: number
-  /** Part of the games we have a good answer to, from 0 to 1. */
-  answered: number
+  /** Part of the games we have a good answer to, from 0 to 1. Null when nothing is known about ours against them. */
+  answered: number | null
   /** Little is known about this player. */
   few: boolean
 }
@@ -281,18 +292,19 @@ export interface Thin {
 export function thinOf({ lanes }: Lanes): Thin[] {
   return lanes
     .flatMap((lane): Thin[] => {
+      const { them } = lane
+      if (!them || them.stage === 'mastery') return []
       const uses = leftOfThem(lane)
-      const [top] = uses
-      if (!top) return []
+      const isKnown = uses.some((use) => sureAnswers(use).some(({ known }) => known))
       return [
         {
-          ...{ role: lane.role, player: lane.them!.name, top, few: lane.them!.few },
+          ...{ role: lane.role, player: them.name, top: uses[0] ?? null, gamesInRole: them.gamesInRole, few: them.few },
           known: uses.filter(({ few }) => !few).length,
-          answered: uses.reduce((sum, use) => sum + (isGoodAnswer(bestAnswer(use)) ? use.share : 0), 0),
+          answered: isKnown ? uses.reduce((sum, use) => sum + (goodAnswers(use).length > 0 ? use.share : 0), 0) : null,
         },
       ]
     })
-    .sort((a, b) => Number(a.few) - Number(b.few) || a.known - b.known || b.top.share - a.top.share)
+    .sort((a, b) => Number(a.few) - Number(b.few) || a.known - b.known || (b.top?.share ?? 1) - (a.top?.share ?? 1))
 }
 
 export interface Loss extends OfOurs {
@@ -335,14 +347,14 @@ export interface Left {
   them: { player: string; champions: Champion[] } | null
 }
 
-/** spec: DRAFT-007 — by role. Null where nobody plays, or no games are there yet. */
+/** spec: DRAFT-007 — by role. Null where nobody plays, or the games are still to come. */
 export function leftOf({ lanes }: Lanes): Left[] {
   return lanes.map((lane) => {
     const named = (uses: { champion: Champion }[]) => uses.map(({ champion }) => champion)
     return {
       role: lane.role,
-      us: lane.us?.stage === 'games' ? { player: lane.us.name, champions: named(knownOurs(lane)) } : null,
-      them: lane.them?.stage === 'games' ? { player: lane.them.name, champions: named(leftOfThem(lane).filter(({ few }) => !few)) } : null,
+      us: lane.us && lane.us.stage !== 'mastery' ? { player: lane.us.name, champions: named(knownOurs(lane)) } : null,
+      them: lane.them && lane.them.stage !== 'mastery' ? { player: lane.them.name, champions: named(leftOfThem(lane).filter(({ few }) => !few)) } : null,
     }
   })
 }

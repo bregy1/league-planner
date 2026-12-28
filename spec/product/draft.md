@@ -36,7 +36,7 @@ Terms and values as in `enemy-team-and-comparison.md`: share, few, own estimate,
 - **Rationale:** A champion is not only answered in its lane. Public numbers exist for the same lane only, so own games are all there is.
 - **Scenarios:**
   - **S1** Given 5 games or more of one of our champions against it, then the row says champion, player, role and for example "8 of 11 won"; those with fewer are not listed.
-  - **S2** Given several, then the order pulls few games towards one half: (won + 5) / (games + 10).
+  - **S2** Given several, then the one who did best against the average of their own player stands first, and few games are pulled towards that average: (won + 10 × average) / (games + 10) − average.
 
 ### DRAFT-004 What do we pick first?
 - **Status:** approved · **Priority:** MVP · **Since:** —
@@ -44,7 +44,7 @@ Terms and values as in `enemy-team-and-comparison.md`: share, few, own estimate,
 - **Rationale:** Whoever picks first shows it to the other team, so the pick must stand against everything they play.
 - **Scenarios:**
   - **S1** Given a champion, then its value is (own estimate − average of its player) + its matchups against everything the lane opponent has left, weighted by their games; both parts are shown.
-  - **S2** Given a champion with known matchups, then the worst one is named with its champion.
+  - **S2** Given a champion with known matchups, then the worst one is named with its champion, and how many of them are hard (−2 or less); without any, the page says that nothing is known.
   - **S3** Given a role whose opponent has no games yet, then its champions are not in the list.
 
 ### DRAFT-005 Where are they thin?
@@ -53,7 +53,8 @@ Terms and values as in `enemy-team-and-comparison.md`: share, few, own estimate,
 - **Rationale:** One ban or one pick takes most away where somebody plays little else.
 - **Scenarios:**
   - **S1** Given several opponents, then the one with the fewest known champions stands first; with the same number the one with the higher share.
-  - **S2** Given an opponent with fewer than 30 games in the role, then they stand after the others and the row says "few games", because little is known about them.
+  - **S2** Given an opponent with fewer than 30 games in the role, or none, then they stand after the others and the row says "few games", because little is known about them.
+  - **S3** Given no known champion of ours in the role, or no known matchup, then nothing is said about our answers.
 
 ### DRAFT-006 What could they ban from us?
 - **Status:** approved · **Priority:** MVP · **Since:** —
@@ -69,34 +70,38 @@ Terms and values as in `enemy-team-and-comparison.md`: share, few, own estimate,
 - **Rationale:** The Alpine League plays best of three, fearless (A-75).
 - **Scenarios:**
   - **S1** Given Jinx is gone, then neither side has Jinx left.
+  - **S2** Given a player of ours without a game in the role, then they have none left, and count as the one with the fewest.
 
 ### DRAFT-008 Facts to read
 - **Status:** approved · **Priority:** MVP · **Since:** —
 - **Requirement:** THE SYSTEM SHALL list on SCR-facts what stands out about the chosen enemy team and the own one, the most useful first, each with what it means and a button to the question that goes on from there.
 - **Rationale:** The boss, 2026-12-28: "a general fact list i can just read through".
 - **Scenarios:**
-  - **S1** Given the facts of the table below, then exactly those that hold are listed; the first one is shown large.
+  - **S1** Given the facts of the table below, then exactly those that hold are listed; the first one is shown large. Of the players with one champion, those whose champion is worth a ban come first, then the higher share.
   - **S2** Given "About them", "About us" or "About both", then only those are listed.
-  - **S3** Given a click on the button of a fact, then SCR-comparison opens with that question, and with the champion or the pair the fact is about.
-  - **S4** Given no games yet, or nothing that stands out, then the page says so.
+  - **S3** Given a click on the button of a fact, then SCR-comparison opens with that question, and the champion or the pair the fact is about is in sight; the pair stands against champions of theirs that leave it free.
+  - **S4** Given no games of the enemy yet, no own team, or nothing that stands out, then the page says which of these it is.
   - **S5** Given champions marked as gone, then the facts do not change: they are about the match, not about one game.
   - **S6** Given another enemy team or a substitute chosen on one of the two pages, then the other one shows the same.
+  - **S7** Given a fact, then it says in a word whether it is about them, about us or about both, and it claims no more than its numbers: "probably worth a ban" is not "worth a ban" (SCOUT-015).
+
+The games of a player are **complete** when Riot was asked for all accounts of the player and none is to come.
 
 | Fact | About | Holds when |
 |---|---|---|
 | Plays one champion | them | half of the games in the role or more, with 30 games or more |
-| Has just started a champion | them | 8 games or more in the last 14 days, at least 60% of all on it, and 20 games or more in the role before that |
-| Hardly known | them | fewer than 30 games, and none to come |
-| Plays another role | them | fewer than 30 games in the role, and more in another one |
-| We have no good answer | both | 30% of the games or more on a champion against which all our known champions are 2 points or more behind |
+| Has just started a champion | them | new as in SCOUT-012, and 20 games or more in the role before the last 14 days |
+| Hardly known | them | complete, and fewer than 30 games in this season and the last one; also a substitute |
+| Plays another role | them | complete, 30 games or more in all, fewer than 30 in the role, and more in another one |
+| We have no good answer | both | 30% of the games or more on a champion against which all our known champions are 2 points or more behind; each such champion |
 | Two play together | them | 10 games or more on one side in the last 30 days; the two pairs with the most |
 | We depend on a champion | us | first in DRAFT-006, with 35% of the games or more |
-| Our practised pair | us | 10 games or more with one pair of champions, 55% won or more; the best one |
+| Our practised pair | us | 10 games or more with one pair of champions, 55% won or more; the one with the highest (won + 10) / (games + 20) |
 | Wins much with a champion | them | 20 games or more, 58% won or more, under half of the games; the most played one |
-| Has not played | them | no ranked game for 21 days or more |
+| Has not played | them | complete, no ranked game for 21 days or more, and Riot was asked within the last 24 hours |
 | Plays many champions | them | 6 known champions or more, none over 30% |
 | Lost or won most of the last 10 | them | 8 or more of them, all in the last 14 days |
-| Our safe champion | us | good (+2 or more) against 3 or more and at least half of what the opponent plays; the best of each role |
+| Our safe champion | us | good (+2 or more) against 3 or more and at least half of what the opponent plays, and above 0 in DRAFT-004; the best of each role |
 | Both teams play it | both | known on both sides |
 | The substitute | them | 20 games or more in the role |
 | Early or late | them | 20 games or more under and over 25 minutes, and win rates further apart than twice the standard error |

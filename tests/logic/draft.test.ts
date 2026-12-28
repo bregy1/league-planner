@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fewestLeft, firstPicks, helpAgainst, leftOf, lossesOf, pairsOf, resultsAgainst, thinOf, type PairRow } from '../../src/core/draft'
+import { NEW_CHAMPION } from '../../src/core/compare'
 import type { Role } from '../../src/core/match'
 import type { Lane } from '../../src/core/team'
 import { beside, named, person, record, twoTeams, type TwoTeams } from './sides'
@@ -57,6 +58,19 @@ describe('pairs', () => {
     expect(later.rows.map(names)).toEqual(['Ashe + Lulu', 'Ashe + Leona'])
   })
 
+  it('@spec DRAFT-002.S3 of two equal pairs, the one played together more often is first', () => {
+    const us = (first: string, second: string) => {
+      const games = (champion: string) => record(champion, 20, 10, 'BOTTOM')
+      const [a, b] = [games(first), games(second)]
+      return { BOTTOM: person('Quill', [...a, ...b]), UTILITY: person('Tuck', [...beside(b.slice(0, 5), 'Lulu', 'UTILITY'), ...record('Lulu', 15, 8, 'UTILITY')]) }
+    }
+    for (const [first, second] of [['Ashe', 'Jinx'], ['Jinx', 'Ashe']] as const) {
+      const { rows } = pairsOf(twoTeams({ us: us(first, second) }), 'bot', {})
+      expect(rows[0]!.total).toBe(rows[1]!.total)
+      expect(names(rows[0]!)).toBe(`${second} + Lulu`)
+    }
+  })
+
   it('@spec DRAFT-002.S3 games that the two really played together are counted, and change no total', () => {
     const both = record('Jinx', 31, 19, 'BOTTOM')
     const apart = record('Jinx', 4, 4, 'BOTTOM')
@@ -93,7 +107,8 @@ describe('pairs', () => {
 describe('help from the other roles', () => {
   const games = [...record('Vi', 11, 8, 'JUNGLE'), ...record('Sejuani', 5, 4, 'JUNGLE'), ...record('Viego', 4, 4, 'JUNGLE')]
   const top = record('Gnar', 6, 6)
-  const teams = { us: { JUNGLE: person('B', games), TOP: person('A', top) }, them: { TOP: person('X', record('Darius', 20, 10)) } }
+  // Half of all games are won, so that is their average.
+  const teams = { us: { JUNGLE: person('B', [...games, ...record('Lux', 20, 4, 'MIDDLE')]), TOP: person('A', top) }, them: { TOP: person('X', record('Darius', 20, 10)) } }
   const met = (gone: string[] = []) => {
     const found = twoTeams({ ...teams, gone })
     const against = [...games, ...top].map((game) => ({ gameId: game.id, championId: id('Darius') }))
@@ -114,13 +129,22 @@ describe('help from the other roles', () => {
     expect(resultsAgainst(roamer.playing, elsewhere.map((game) => ({ gameId: game.id, championId: 1 })))).toEqual([])
   })
 
-  it('@spec DRAFT-003.S2 few games are pulled towards one half', () => {
+  it('@spec DRAFT-003.S2 few games are pulled towards the average of the player', () => {
     const many = record('Vi', 40, 26, 'JUNGLE')
     const few = record('Zac', 5, 4, 'JUNGLE')
-    const found = twoTeams({ us: { JUNGLE: person('B', [...many, ...few]) } })
+    const found = twoTeams({ us: { JUNGLE: person('B', [...many, ...few, ...record('Lux', 15, 0, 'MIDDLE')]) } })
     const against = [...many, ...few].map((game) => ({ gameId: game.id, championId: 1 }))
     // 26 of 40 are 65%, 4 of 5 are 80%.
     expect(helpAgainst({ ...found, met: resultsAgainst(found.playing, against) }, 'TOP', 1).map(({ champion }) => champion.name)).toEqual(['Vi', 'Zac'])
+  })
+
+  it('@spec DRAFT-003.S2 each player counts against their own average, never against another one', () => {
+    // 12 of 20 is less than usual for B, and 11 of 20 much more than usual for C.
+    const [b, c] = [record('Vi', 20, 12, 'JUNGLE'), record('Ahri', 20, 11, 'MIDDLE')]
+    const us = { JUNGLE: person('B', [...b, ...record('Zac', 80, 60, 'JUNGLE')]), MIDDLE: person('C', [...c, ...record('Syndra', 80, 30, 'MIDDLE')]) }
+    const found = twoTeams({ us })
+    const against = [...b, ...c].map((game) => ({ gameId: game.id, championId: 1 }))
+    expect(helpAgainst({ ...found, met: resultsAgainst(found.playing, against) }, 'TOP', 1).map(({ champion }) => champion.name)).toEqual(['Ahri', 'Vi'])
   })
 })
 
@@ -151,7 +175,18 @@ describe('the first pick', () => {
     expect(first).toMatchObject({ worst: { champion: { name: 'Garen' }, matchup: -4 }, hard: 1, of: 2 })
     expect(second).toMatchObject({ worst: { champion: { name: 'Darius' }, matchup: -2 }, hard: 1, of: 2 })
     const [unknown] = firstPicks(twoTeams({ ...setting, matchups: [] }))
-    expect(unknown).toMatchObject({ worst: null, hard: 0, known: false, against: 0 })
+    expect(unknown).toMatchObject({ worst: null, hard: 0, of: 0, known: false, against: 0 })
+    // One of the two is known: Garen, with a quarter of the games. Then it is Darius, with three quarters.
+    const only = (enemy: string) => firstPicks(twoTeams({ ...setting, matchups: [['TOP', 'Gnar', enemy, -4]] })).find(({ champion }) => champion.name === 'Gnar')
+    expect(only('Garen')).toMatchObject({ hard: 1, of: 1, known: false })
+    expect(only('Darius')).toMatchObject({ hard: 1, of: 1, known: true })
+  })
+
+  it('@spec DRAFT-004.S1 the safest is first, also when it was played less', () => {
+    const us = { TOP: person('A', [...record('Gnar', 40, 20), ...record('Ornn', 20, 10)]) }
+    const picks = (points: number) => firstPicks(twoTeams({ ...setting, us, matchups: [['TOP', 'Ornn', 'Darius', points]] })).map(({ champion }) => champion.name)
+    expect(picks(8)).toEqual(['Ornn', 'Gnar'])
+    expect(picks(-8)).toEqual(['Gnar', 'Ornn'])
   })
 
   it('@spec DRAFT-004.S3 without an opponent, or before their games are there, a role is left out', () => {
@@ -171,14 +206,36 @@ describe('where they are thin', () => {
 
   it('@spec DRAFT-005.S1 the one with the fewest champions is first, then the one with the higher share', () => {
     const rows = thinOf(twoTeams({ them, us: { TOP: person('A', record('Gnar', 20, 10)) }, matchups: [['TOP', 'Gnar', 'Darius', 1], ['TOP', 'Gnar', 'Garen', 0.5]] }))
-    expect(rows.map(({ player, known, top }) => [player, known, top.champion.name, top.share])).toEqual([
+    expect(rows.map(({ player, known, top }) => [player, known, top!.champion.name, top!.share])).toEqual([
       ['Y', 1, 'Yone', 1],
       ['X', 2, 'Darius', 0.75],
       ['Z', 2, 'Ezreal', 0.5],
       ['W', 1, 'Pyke', 1],
     ])
     expect(rows[1]!.answered).toBe(0.75)
-    expect(rows[0]!.answered).toBe(0)
+  })
+
+  it('@spec DRAFT-005.S1 a good answer counts, also when another one has the higher total', () => {
+    const us = { TOP: person('A', [...record('Jax', 40, 32), ...record('Zac', 20, 8)]) }
+    const [row] = thinOf(twoTeams({ them: { TOP: person('X', record('Darius', 40, 20)) }, us, matchups: [['TOP', 'Jax', 'Darius', -4], ['TOP', 'Zac', 'Darius', 3]] }))
+    expect(row!.top!.answers.map(({ champion }) => champion.name)).toEqual(['Jax', 'Zac'])
+    expect(row!.answered).toBe(1)
+  })
+
+  it('@spec DRAFT-005.S3 without a known champion of ours, or without a known matchup, nothing is said about answers', () => {
+    const answered = (setting: TwoTeams) => thinOf(twoTeams({ them, ...setting })).find(({ player }) => player === 'X')!.answered
+    const pair: TwoTeams['matchups'] = [['TOP', 'Gnar', 'Darius', -3]]
+    expect(answered({ us: { TOP: person('A', record('Gnar', 20, 10)) }, matchups: pair })).toBe(0)
+    expect(answered({ us: { TOP: person('A', record('Gnar', 9, 5)) }, matchups: pair })).toBeNull()
+    expect(answered({ us: { TOP: person('A', record('Gnar', 20, 10)) } })).toBeNull()
+    expect(answered({})).toBeNull()
+  })
+
+  it('@spec DRAFT-005.S2 somebody without a game in the role is listed too, and somebody without a champion left', () => {
+    const rows = thinOf(twoTeams({ them: { ...them, JUNGLE: person('V', record('Ahri', 40, 20, 'MIDDLE')) }, gone: ['Yone'] }))
+    expect(rows[0]).toMatchObject({ player: 'Y', known: 0, top: null, few: false, gamesInRole: 50 })
+    expect(rows.find(({ player }) => player === 'V')).toMatchObject({ known: 0, top: null, few: true, gamesInRole: 0 })
+    expect(rows.slice(3).every(({ few }) => few)).toBe(true)
   })
 
   it('@spec DRAFT-005.S2 somebody with few games is last', () => {
@@ -211,6 +268,22 @@ describe('what they could ban', () => {
     expect(only!.value).toBeGreaterThan(0)
     expect(lossesOf(twoTeams({}))).toEqual([])
   })
+
+  it('@spec DRAFT-006.S1 the highest value is first, not the highest share', () => {
+    const us = { TOP: person('A', [...record('Gnar', 30, 10), ...record('Ornn', 20, 18)]) }
+    const rows = lossesOf(twoTeams({ us }))
+    expect(rows.map(({ champion }) => champion.name)).toEqual(['Ornn', 'Gnar'])
+    expect(rows[0]!.share).toBeLessThan(rows[1]!.share)
+  })
+
+  it('@spec DRAFT-006.S1 with fewer than 10 other games, a champion they would have to learn fills up', () => {
+    for (const others of [4, 8, 10]) {
+      const teams = twoTeams({ us: { TOP: person('A', [...record('Gnar', 40, 20), ...record('Teemo', others, others / 2)]) } })
+      const [gnar, teemo] = ['Gnar', 'Teemo'].map((name) => estimate(teams.lanes, 'TOP', name)) as [number, number]
+      const rest = (others * teemo + (10 - others) * (50 - NEW_CHAMPION)) / 10
+      expect(lossesOf(teams).find(({ champion }) => champion.name === 'Gnar')!.value).toBe(round((40 / (40 + others)) * (gnar - rest)))
+    }
+  })
 })
 
 it('@spec DRAFT-007.S1 what is gone is left for neither side', () => {
@@ -227,4 +300,14 @@ it('@spec DRAFT-007.S1 what is gone is left for neither side', () => {
   expect(bot(['Jinx'])).toEqual([['Ashe'], ['Ezreal']])
   expect(fewestLeft(left(['Jinx']))).toMatchObject({ player: 'Q' })
   expect(left([]).find(({ role }) => role === 'MIDDLE')).toEqual({ role: 'MIDDLE', us: null, them: null })
+})
+
+it('@spec DRAFT-007.S2 a player without a game in the role has none left, but one whose games are to come is unknown', () => {
+  const left = (support: ReturnType<typeof person>) => leftOf(twoTeams({ us: { BOTTOM: person('Q', record('Jinx', 20, 10, 'BOTTOM')), UTILITY: support } }))
+  const elsewhere = left(person('T', record('Ahri', 30, 15, 'MIDDLE')))
+  expect(elsewhere.find(({ role }) => role === 'UTILITY')!.us).toEqual({ player: 'T', champions: [] })
+  expect(fewestLeft(elsewhere)).toMatchObject({ player: 'T' })
+  const waiting = left(person('T', [], { loading: true, mastery: new Map([[id('Lulu'), 90_000]]) }))
+  expect(waiting.find(({ role }) => role === 'UTILITY')!.us).toBeNull()
+  expect(fewestLeft(waiting)).toMatchObject({ player: 'Q' })
 })

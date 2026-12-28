@@ -143,6 +143,10 @@
 .comparison .answers .best > * {
   background: var(--chosen);
 }
+/* The row a fact has led to. */
+.comparison .answers .asked > :first-child {
+  box-shadow: inset 3px 0 var(--accent);
+}
 .comparison .answers .planB {
   font-family: 'IBM Plex Sans', sans-serif;
   white-space: nowrap;
@@ -224,10 +228,18 @@
   max-width: 600px;
   padding: 16px 18px;
 }
+.comparison .whose {
+  font-weight: 600;
+  color: var(--ink-head);
+}
 .comparison .catch strong {
   display: block;
   font: 600 58px/1 'IBM Plex Sans', sans-serif;
   letter-spacing: -0.02em;
+}
+.comparison .catch .words {
+  font-size: 34px;
+  line-height: 1.1;
 }
 .comparison .catch h2 {
   margin-top: 4px;

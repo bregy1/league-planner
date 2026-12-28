@@ -9,7 +9,7 @@ The boss, after trying the comparison on 2026-12-28: "what i am missing is like 
 
 ## Affected
 
-- **IDs:** IN SCOPE DRAFT-001 to DRAFT-008 · MODIFIED SCOUT-016, SCOUT-019
+- **IDs:** IN SCOPE DRAFT-001 to DRAFT-008 · MODIFIED SCOUT-012, SCOUT-016, SCOUT-019
 - **Screens:** SCR-facts (new, "Overview"); SCR-comparison is called "Draft": questions above the board in place of the strip with the bans, the answer in place of the details
 
 ## Regression guards
@@ -39,3 +39,4 @@ After CR-0011, CR-0012 and CR-0013.
 ## History
 
 - 2026-12-28 opened and approved: mockup accepted by the boss
+- 2026-12-28 two independent reviews: DRAFT-003 to DRAFT-005, DRAFT-007 and DRAFT-008 made more exact, SCOUT-012.S4 ("new") corrected; no change of intent

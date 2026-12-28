@@ -450,6 +450,20 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 SCOUT-018.S4 the pages 
   await page.keyboard.press('Enter')
   await expect(page.getByRole('region', { name: say('facts.first') })).toBeVisible()
   await check('overview')
+  // The button of a fact leads to another page. The keyboard goes on at the answer there.
+  const title = answerBox(page).getByRole('heading', { level: 2 })
+  await page.getByRole('main').locator('[data-fact]').first().focus()
+  await page.keyboard.press('Enter')
+  await expect(title).toBeFocused()
+  // The same after a choice inside the answer.
+  await ask(page, 'ban').focus()
+  await page.keyboard.press('Enter')
+  await answerBox(page).getByRole('listitem').getByRole('button').first().focus()
+  await page.keyboard.press('Enter')
+  await expect(ask(page, 'counter')).toHaveAttribute('aria-pressed', 'true')
+  await expect(title).toBeFocused()
+  await page.getByRole('navigation').getByRole('button', { name: 'Overview', exact: true }).focus()
+  await page.keyboard.press('Enter')
   await page.getByRole('navigation').getByRole('button', { name: 'Draft', exact: true }).focus()
   await page.keyboard.press('Enter')
   for (const question of QUESTIONS) {
@@ -458,7 +472,8 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 SCOUT-018.S4 the pages 
     await expect(ask(page, question)).toHaveAttribute('aria-pressed', 'true')
     await expect(answerBox(page)).toHaveAccessibleName(question === 'counter' ? 'Details: Darius' : /^Answer: /)
     // The question and its answer are read out.
-    await expect(page.getByRole('status').filter({ hasText: '?' })).not.toHaveCount(0)
+    const [about, answer] = await ask(page, question).locator('.words > *').allTextContents()
+    await expect(page.getByRole('status').filter({ hasText: say('draft.said', { question: about!, answer: answer! }) })).toHaveCount(1)
     await check(`draft: ${question}`)
   }
   // One stop in the list of champions; the arrow keys move inside it and to the button beside, and G marks.
