@@ -1,0 +1,735 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Team comparison, mockup</title>
+<style>
+@font-face{font-family:'IBM Plex Sans';font-weight:400;src:local('x'),url('../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2')}
+@font-face{font-family:'IBM Plex Sans';font-weight:500;src:local('x'),url('../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-500-normal.woff2')}
+@font-face{font-family:'IBM Plex Sans';font-weight:600;src:local('x'),url('../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2')}
+@font-face{font-family:'IBM Plex Mono';font-weight:400;src:local('x'),url('../../../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2')}
+@font-face{font-family:'IBM Plex Mono';font-weight:500;src:local('x'),url('../../../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2')}
+
+/* Shell and values as in counters.html and spec/design/tokens.md. No text under 12 px. */
+:root {
+  --ground: #08090d; --frame: #0f1217; --panel: #14181f; --head: #262d39; --raise: #262c36;
+  --line: #232a35; --line-strong: #4b5566; --ink: #e9ebee; --ink-dim: #a9b2bf; --ink-head: #dfe3ea;
+  --good: #4ba0ff; --bad: #fc6165; --mine: #eac54a; --team: #5a2354; --accent: #e07fd3;
+  color-scheme: dark;
+  font: 400 13px/1.45 'IBM Plex Sans', sans-serif;
+  color: var(--ink);
+  background: var(--ground);
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+h1, h2, h3, p, ol, ul, dl, dd { margin: 0; }
+ol, ul { padding: 0; list-style: none; }
+h1 { font-size: 15px; font-weight: 600; }
+h2 { font-size: 13px; font-weight: 600; }
+h3 { font-size: 12.5px; font-weight: 600; }
+button, input, select, textarea { font: inherit; color: var(--ink); background: var(--raise); border: 1px solid var(--line-strong); border-radius: 3px; min-height: 28px; padding: 0 10px; }
+select { padding: 0 6px; }
+textarea { display: block; width: 100%; padding: 6px 10px; resize: vertical; }
+input[type=checkbox] { width: 14px; height: 14px; min-height: 0; padding: 0; accent-color: var(--accent); }
+button { cursor: pointer; }
+button:hover:enabled { border-color: #8791a0; }
+button:disabled, button[aria-disabled=true] { cursor: default; color: var(--ink-dim); border-style: dashed; }
+button.primary { background: var(--team); border-color: var(--accent); }
+button.quiet { background: none; border-color: transparent; color: var(--ink-dim); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Boxes that hide their overflow would cut a ring that stands outside. */
+.strip :focus-visible, .detail :focus-visible, .box :focus-visible, .lane :focus-visible { outline-offset: -2px; }
+.lane > header :focus-visible, .box > header :focus-visible { outline-color: #fff; }
+abbr { text-decoration: underline dotted; text-underline-offset: 2px; cursor: help; }
+.good { color: var(--good); }
+.bad { color: var(--bad); }
+.dim { color: var(--ink-dim); }
+.mine, input.mine, select.mine, textarea.mine { color: var(--mine); }
+.mono { font-family: 'IBM Plex Mono', monospace; font-size: 12px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#say { top: 0; }
+#tip { position: fixed; z-index: 10; max-width: 280px; padding: 6px 8px; font-size: 12px; background: var(--raise); border: 1px solid #8791a0; border-radius: 3px; pointer-events: none; }
+#tip[hidden] { display: none; }
+
+.shell { display: grid; grid-template: 'side page' minmax(0, 1fr) 'status status' auto / 204px minmax(0, 1fr); height: 100vh; }
+.side { grid-area: side; display: flex; flex-direction: column; gap: 2px; min-height: 0; padding: 10px 8px; background: var(--frame); border-right: 1px solid var(--line); }
+.side h2 { padding: 10px 8px 4px; font-size: 12px; font-weight: 500; color: #8791a0; }
+.areas { display: grid; grid-template-columns: 1fr 1fr; }
+.areas button { border-radius: 3px 0 0 3px; color: var(--ink-dim); background: none; }
+.areas button + button { border-radius: 0 3px 3px 0; margin-inline-start: -1px; }
+.areas button[aria-pressed=true] { background: var(--team); border-color: var(--accent); color: var(--ink); }
+.nav { text-align: start; background: none; border-color: transparent; color: var(--ink-dim); }
+.nav[aria-current] { background: var(--team); color: var(--ink); }
+
+.page { grid-area: page; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 0 14px 10px; scroll-padding-top: 52px; }
+.page > * { flex: none; min-width: 0; }
+.bar { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-height: 40px; margin: 0 -14px; padding: 6px 14px; background: var(--ground); border-bottom: 1px solid var(--line); }
+.bar .end { margin-inline-start: auto; }
+.bar b { font-weight: 600; }
+.bar input { width: 132px; }
+.bar input, .bar button { min-height: 26px; }
+.bar button { padding: 0 8px; }
+.when { padding: 1px 8px; border: 1px solid var(--line-strong); border-radius: 3px; }
+.find { display: inline-flex; align-items: center; gap: 6px; }
+
+.status { grid-area: status; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 16px; padding: 3px 14px; font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: var(--ink-dim); background: var(--frame); border-top: 1px solid var(--line); }
+.source::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-inline-end: 6px; border-radius: 50%; background: var(--accent); }
+.review { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-inline-start: auto; font-family: 'IBM Plex Sans', sans-serif; }
+.review button { min-height: 22px; padding: 0 8px; font-size: 12px; }
+.review button[aria-pressed=true] { background: var(--team); border-color: var(--accent); }
+
+/* ---------- ban strip ---------- */
+.strip { display: flex; flex-wrap: wrap; align-items: stretch; gap: 1px; background: #213357; border-radius: 4px; overflow: hidden; font-size: 12px; }
+.strip > * { min-width: 0; background: #121d33; }
+.stripHead { flex: 0 0 160px; padding: 6px 10px; line-height: 1.3; }
+.stripHead h2 { font-size: 13.5px; }
+.stripHead p { color: var(--ink-dim); }
+.stripHead .note { margin-top: 3px; color: var(--ink); font-weight: 600; }
+.strip ul.cards { display: flex; flex: 4 1 360px; flex-wrap: wrap; gap: 1px; background: #213357; }
+.cards li { display: flex; flex: 1 1 190px; min-width: 0; background: #121d33; }
+.ban { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-content: start; align-items: center; gap: 2px 7px; width: 100%; padding: 6px 9px; text-align: start; background: none; border-color: transparent; border-radius: 0; font-size: 12px; line-height: 1.3; }
+.ban img { width: 28px; height: 28px; border-radius: 2px; }
+.ban .label b { display: block; font-size: 13px; font-weight: 600; }
+.ban .label span { display: block; color: var(--ink-dim); }
+.ban .pts { text-align: end; font: 500 19px/1 'IBM Plex Mono', monospace; }
+.ban .pts span { display: block; font: 400 12px 'IBM Plex Sans', sans-serif; color: var(--ink-dim); }
+.ban .why { grid-column: 1 / -1; color: var(--ink-head); }
+.ban[aria-pressed=true] { border-color: var(--accent); background: #e07fd31a; }
+.free { flex: 1 1 270px; padding: 6px 10px; line-height: 1.35; }
+.free > p { font-weight: 600; }
+.free li { margin-top: 2px; color: var(--ink-head); }
+.free button { min-height: 0; padding: 0; font-size: 12px; background: none; border: 0; text-decoration: underline; }
+.strip .wait { flex: 1 1 300px; padding: 14px 12px; color: var(--ink-head); }
+
+.work { display: grid; grid-template-columns: minmax(0, 1fr) 316px; gap: 10px; align-items: start; }
+.work > * { min-width: 0; }
+
+/* ---------- board ---------- */
+.boardBox { display: flex; flex-direction: column; gap: 4px; }
+.board { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: auto auto auto auto auto 1fr; column-gap: 5px; }
+.lane { display: grid; grid-row: span 6; grid-template-rows: subgrid; min-width: 0; }
+.lane > * { min-width: 0; }
+.lane > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 4px; min-height: 26px; padding: 2px 4px 2px 6px; background: var(--head); border-radius: 4px 4px 0 0; }
+.lane > header button { min-height: 22px; padding: 0 5px; font-size: 12px; }
+.player { display: flex; flex-wrap: wrap; align-content: center; justify-content: space-between; column-gap: 6px; padding: 1px 6px; line-height: 1.35; overflow-wrap: anywhere; }
+.player b { font-weight: 600; }
+.player small { font-size: 12px; color: var(--ink-head); }
+.player small.also { flex: 1 0 100%; }
+.player.them { background: #8a3d1c; }
+.player.us { background: #43358c; }
+.list { padding: 1px 0; container-type: inline-size; }
+.list.them { background: #291811; }
+.list.us { background: #1b1735; border-radius: 0 0 4px 4px; }
+.band { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); background: var(--head); font-size: 12px; line-height: 15px; text-align: center; padding: 1px 0; }
+.band > div { min-width: 0; padding: 0 1px; }
+.band > div + div { border-inline-start: 1px solid var(--line-strong); }
+.band b { display: block; font-weight: 600; }
+.band span { display: block; color: var(--ink-dim); }
+
+.champ { display: flex; align-items: stretch; min-width: 0; }
+.chip { flex: 1; min-width: 0; display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; gap: 0 3px; min-height: 36px; padding: 0 2px 0 0; text-align: start; background: none; border-color: transparent; font-size: 12px; line-height: 14px; }
+.chip[aria-pressed=true] { border-color: var(--accent); background: #e07fd31a; }
+.chip.few { border-style: dashed; border-color: #8791a0; }
+.chip.few[aria-pressed=true] { border-color: var(--accent); }
+.chip.banned { box-shadow: inset 3px 0 #fff; }
+.chip.marked { border-color: #fff; box-shadow: 0 0 0 1px #fff; }
+.face { justify-self: center; display: block; background: var(--raise); border-radius: 2px; }
+.face img { display: block; width: 100%; height: 100%; border-radius: 2px; }
+.text { min-width: 0; }
+.text > span { display: flex; align-items: center; gap: 2px; white-space: nowrap; overflow: hidden; }
+.share { margin-inline-start: auto; font-weight: 600; }
+.meter { height: 4px; margin: 2px 0 1px; background: #ffffff1f; border-radius: 1px; }
+.meter i { height: 100%; border-radius: 1px; }
+.them .meter i { background: #ee7d3f; }
+.us .meter i { background: #9a89f7; }
+.name { overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-weight: 500; }
+.meta { color: var(--ink-dim); }
+.tag { flex: none; padding: 0 1px; font-size: 12px; line-height: 12px; border: 1px solid #8791a0; border-radius: 2px; color: var(--ink-head); }
+.tag.solid { border-color: #fff; background: #fff; color: #0b0d18; font-weight: 600; }
+.champ .goneBtn { flex: none; width: 13px; padding: 0; background: none; border-color: transparent; color: var(--ink); font-size: 14px; opacity: 0; }
+.champ:hover .goneBtn, .champ:focus-within .goneBtn, .champ.gone .goneBtn { opacity: 1; }
+.champ .goneBtn:hover:enabled { color: var(--ink); border-color: var(--line-strong); }
+.champ.gone .name { text-decoration: line-through; color: var(--ink-dim); }
+.champ.gone img { filter: grayscale(1); opacity: 0.45; }
+.champ.gone .goneBtn { width: auto; padding: 0 3px; font-size: 12px; border-color: var(--line-strong); color: var(--ink); }
+.legend { display: flex; flex-wrap: wrap; gap: 0 14px; font-size: 12px; line-height: 1.4; color: var(--ink-dim); }
+
+/* ---------- details: one picture, one big number ---------- */
+.detail { background: var(--panel); border-radius: 4px; overflow: hidden; font-size: 12px; }
+.detail > * { min-width: 0; }
+.shot { position: relative; display: flow-root; background: var(--panel); }
+.shot img.artwork { position: absolute; top: 0; left: 0; width: 100%; height: 170px; object-fit: cover; object-position: 50% 18%; }
+/* One calm block for all text on the picture. */
+.title { position: relative; margin-top: 92px; padding: 26px 10px 8px; background: linear-gradient(transparent, rgb(20 24 31 / 0.9) 26px, var(--panel)); }
+.title .who { color: var(--ink-head); }
+.title .nameRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
+.title h2 { font-size: 22px; line-height: 1.2; }
+.title button { min-height: 24px; padding: 0 8px; }
+.big { display: flex; align-items: center; gap: 10px; margin-top: 2px; }
+.big strong { font: 600 46px/1.05 'IBM Plex Sans', sans-serif; letter-spacing: -0.02em; white-space: nowrap; }
+.big span { min-width: 0; line-height: 1.3; }
+.part { padding: 7px 10px 8px; border-top: 1px solid var(--line); }
+.part h3 { margin-bottom: 3px; }
+.part h3.second { margin-top: 7px; }
+dl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 8px; }
+dt { color: var(--ink-dim); }
+dd { text-align: end; font-family: 'IBM Plex Mono', monospace; }
+.sum { padding-top: 3px; margin-top: 2px; border-top: 1px solid var(--line-strong); color: var(--ink); font-weight: 600; }
+.accounts li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; }
+table { width: 100%; border-collapse: collapse; }
+th, td { height: 29px; padding: 0 6px; text-align: start; font-weight: 400; border-bottom: 1px solid var(--line); white-space: nowrap; }
+thead th { height: 22px; font-size: 12px; color: var(--ink-dim); }
+tbody tr:last-child > * { border-bottom: 0; }
+.answers th, .answers td { height: 31px; padding: 0 3px; }
+.answers thead th { height: 20px; }
+.answers tbody th { width: 100%; max-width: 0; }
+.answers .num { text-align: end; }
+.answers td { font-family: 'IBM Plex Mono', monospace; }
+.answers small { display: block; font-size: 12px; line-height: 14px; color: var(--ink-dim); }
+.champion { display: flex; align-items: center; gap: 6px; min-width: 0; line-height: 15px; }
+.champion > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.portrait { flex: none; display: inline-block; width: 20px; height: 20px; border-radius: 2px; background: var(--raise); }
+
+/* ---------- Teams page ---------- */
+.box { border-radius: 4px; overflow: hidden; background: var(--panel); }
+.box > header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 34px; padding: 4px 12px; background: var(--head); }
+.box > header .hint { font-size: 12px; color: var(--ink-head); }
+.box > header .end { margin-inline-start: auto; }
+.box > header button { min-height: 24px; padding: 0 8px; }
+.foes { --panel: #291811; --line: #4a2c20; }
+.foes > header { background: #8a3d1c; }
+.ours > header { background: #43358c; }
+.ours ul { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); background: #1b1735; }
+.ours li { display: grid; align-content: start; min-width: 0; padding: 6px 12px 8px; font-size: 12px; overflow-wrap: anywhere; }
+.ours li + li { border-inline-start: 1px solid #3a3266; }
+.ours b { font-size: 13px; font-weight: 600; }
+.scroll { overflow-x: auto; }
+.form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 10px 12px 14px; }
+.fields { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+.fields label, .pasteLabel { display: grid; gap: 3px; font-weight: 500; }
+.fields input[type=text] { width: 220px; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.entry th, .entry td { padding: 4px 6px; vertical-align: top; white-space: normal; }
+.entry input[type=text] { width: 100%; min-width: 0; }
+.entry select { max-width: 100%; }
+.id { display: inline-flex; align-items: center; gap: 4px; margin: 0 4px 4px 0; padding: 0 2px 0 7px; border: 1px solid var(--line-strong); border-radius: 3px; font: 400 12px/22px 'IBM Plex Mono', monospace; color: var(--mine); }
+.id.broken { border-style: dashed; border-color: var(--ink); }
+.id button { min-height: 20px; padding: 0 4px; background: none; border: 0; color: var(--ink-dim); }
+.progress { display: block; height: 9px; background: var(--line); border-radius: 2px; overflow: hidden; }
+.progress i { display: block; height: 100%; background: var(--accent); }
+.flag { display: inline-block; padding: 0 5px; border: 1px dashed var(--ink-head); border-radius: 2px; font-size: 12px; white-space: normal; }
+
+/* Narrow: the details stand above the board, so that they cover nothing. */
+@media (max-width: 1339px) {
+  .work { grid-template-columns: minmax(0, 1fr); }
+  .detail { order: -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) minmax(0, 1.3fr) minmax(0, 0.95fr); align-items: start; }
+  .part { border-top: 0; border-inline-start: 1px solid var(--line); height: 100%; }
+}
+@media (max-width: 1100px) {
+  .detail { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .shell { grid-template-columns: 180px minmax(0, 1fr); }
+}
+@container (max-width: 150px) {
+  .chip { grid-template-columns: 26px minmax(0, 1fr); gap: 0 3px; padding: 0; }
+  .face { max-width: 26px; max-height: 26px; }
+}
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav class="side" id="nav" aria-label="Pages"></nav>
+  <main class="page" id="page"></main>
+  <footer class="status" id="status"></footer>
+</div>
+<!-- Stays in the page: one short line for screen readers. -->
+<p class="sr" id="say" role="status"></p>
+<div id="tip" role="tooltip" hidden></div>
+
+<script src="team-data.js"></script>
+<script>
+'use strict'
+// All team numbers come from team-data.js (TEAMS.calculate). Only the time left while loading is made up here.
+const T = window.TEAMS
+const TIME_LEFT = 'about 2 min left'
+const FEW_CHAMP = 10, FEW_PLAYER = 30
+const GAME2 = ['Fiora', 'Ahri', 'Lee Sin', 'Jinx']
+const STATES = [['complete', 'Complete'], ['loading', 'Still loading'], ['missing', 'ID not found'], ['few', 'Few games'], ['game2', 'Game 2'], ['opponents', 'Teams']]
+const enemy = T.enemy
+
+const S = { state: 'complete', page: 'compare', sel: null, lineup: {}, gone: new Set(), find: '', badId: 'Murmel#EUv', form: blankForm(), added: [], keep: false, roles: {}, rove: {} }
+let R
+function blankForm() { return { name: '', league: 'Alpine League', date: '', paste: '', players: [] } }
+
+const $ = (s) => document.querySelector(s)
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+const file = (c) => T.files[c]
+const img = (c, k = 'portrait') => `<img class="${k}" alt="" src="https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/${file(c)}.png" onerror="this.onerror=null;this.src='https://ddragon.leagueoflegends.com/cdn/15.24.1/img/champion/${file(c)}.png'">`
+const splash = (c) => `<img class="artwork" alt="" src="https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${file(c)}_0.jpg" onerror="this.remove()">`
+const minus = (s) => String(s).replace('-', '−')
+const signed = (x) => `${x >= 0.05 ? '+' : ''}${minus((Math.abs(x) < 0.05 ? 0 : x).toFixed(1))}`
+/* Blue and red are used for matchup and ban values only, always with a sign: positive is good for us. */
+const tint = (x) => x >= 0.05 ? 'good' : x <= -0.05 ? 'bad' : ''
+const sg = (x) => `<span class="${tint(x)}">${signed(x)}</span>`
+const whole = (x) => { const r = Math.round(x) || 0; return `${r > 0 ? '+' : ''}${minus(r)}` }
+const banTint = (x) => tint(Math.round(x))
+const pc = (x) => `${Math.round(100 * x)}%`
+const mastery = (m) => m >= 1e6 ? `${(m / 1e6).toFixed(2)} M` : `${Math.round(m / 1000)} k`
+const ago = (d) => d === 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`
+const day = (d) => new Date(d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+const daysToMatch = () => Math.round((Date.parse(enemy.matchDay) - Date.parse(T.today)) / 864e5)
+const tip = (text) => `data-tip="${esc(text)}"`
+const abbr = (short, text) => `<abbr tabindex="0" ${tip(text)}>${short}</abbr>`
+const WR = abbr('Win rate', 'Games won out of games played, against players of their own rank')
+
+const loading = () => S.state === 'loading'
+const lane = (role) => R.lanes.find((l) => l.role === role)
+const raw = (name) => enemy.players.find((p) => p.name === name)
+const bench = (role) => enemy.players.find((p) => p.role === role && p.substitute)
+const player = (side, role) => side === 'own' ? T.own.players.find((p) => p.role === role) : raw(lane(role).them.name)
+const champ = (side, role, name) => player(side, role).champs.find((c) => c.name === name)
+const calcEnemy = (role, name) => lane(role).them.champs.find((c) => c.champion === name)
+const isBan = (role, name) => !loading() && R.bans.some((b) => b.role === role && b.champion === name)
+const theyPlay = (name) => R.lanes.some((l) => raw(l.them.name).champs.some((c) => c.name === name))
+const attr = (side, role, name) => `data-side="${side}" data-role="${role}" data-champ="${esc(name)}"`
+const selected = (side, role, name) => S.sel.side === side && S.sel.role === role && S.sel.champ === name
+
+function defaultSel() {
+  if (loading()) return R.lanes.flatMap((l) => raw(l.them.name).champs.map((c) => ({ side: 'enemy', role: l.role, champ: c.name, m: c.mastery }))).sort((a, b) => b.m - a.m)[0]
+  const b = (S.state === 'few' && R.lanes.flatMap((l) => l.them.champs).find((c) => c.fewGames)) || R.bans[0] || R.lanes[0].them.champs[0]
+  return { side: 'enemy', role: b.role, champ: b.champion }
+}
+
+/* ---------- ban strip ---------- */
+function reason(b) {
+  const me = player('own', b.role).name, bits = []
+  if (b.betterOnIt >= 1) bits.push('better on it than on their other champions')
+  if (b.harderForUs >= 1) bits.push(`harder for ${me}`)
+  const doubt = b.verdict === 'probably' ? ' Probably worth it, not certain.' : ''
+  const few = b.fewGames ? ` Few games: ${raw(b.player).games} ranked.` : ''
+  return `${pc(b.share)} of their games${bits.length ? `; ${bits.join(', ')}` : ''}.${doubt}${few}`
+}
+function freeReason(c) {
+  const a = c.answers[0]
+  if (c.verdict === 'tooFew') return `only ${c.games} games on it`
+  if (a && !a.few && a.matchup >= 1) return `${a.champion} is a good answer`
+  if (c.betterOnIt < 2) return 'they are hardly better on it than on their other champions'
+  return 'a ban gains little'
+}
+function strip() {
+  const notes = { few: `Few games: ${R.lanes.filter((l) => l.them.games < FEW_PLAYER).map((l) => `${l.them.name} has ${l.them.games} ranked`).join(', ')}.`, missing: 'A Riot ID was not found: see Teams.', game2: 'Game 2 of a fearless series.' }
+  if (loading()) return `<section class="strip" aria-label="Bans"><div class="stripHead"><h2>Worth a ban</h2><p>waiting</p></div><p class="wait">Still loading: mastery is here, games follow. Ban values need their games. Pictures are sized by mastery for now.</p></section>`
+  const cards = R.bans.map((b) => `<li><button class="ban" ${attr('enemy', b.role, b.champion)} data-ban data-f="b-${esc(b.champion)}" data-pick aria-pressed="${selected('enemy', b.role, b.champion)}">
+    ${img(b.champion)}<span class="label"><b>${b.champion}</b><span>${b.player}, ${T.roleNames[b.role]}</span></span>
+    <span class="pts ${banTint(b.value)}">${whole(b.value)}<span>ban value</span></span>
+    <span class="why">${reason(b)}</span></button></li>`).join('')
+  return `<section class="strip" aria-label="Bans">
+    <div class="stripHead"><h2 tabindex="0" ${tip('Ban value: win rate points for the whole game, as in solo queue. Share of their games × (better on it than on their other champions + harder for our player). Sources: Riot games; matchups from OP.GG and Lolalytics.')}>Worth a ban</h2><p>To choose from. Do not add the values up.</p>${notes[S.state] ? `<p class="note">${notes[S.state]}</p>` : ''}</div>
+    ${cards ? `<ul class="cards">${cards}</ul>` : '<p class="wait">No ban stands out with what is left.</p>'}
+    <div class="free"><p>The other bans are free for the draft.</p><ul>${R.answered.map((c) => `<li><button ${attr('enemy', c.role, c.champion)} data-pick data-f="a-${esc(c.champion)}">${c.champion}</button>, ${pc(c.share)} of ${c.player}'s games: ${freeReason(c)}</li>`).join('')}</ul></div>
+  </section>`
+}
+
+/* ---------- board ---------- */
+function chip(side, role, c) {
+  const gone = S.gone.has(c.name), load = side === 'enemy' && loading()
+  const p = player(side, role)
+  const e = side === 'enemy' ? calcEnemy(role, c.name) : null
+  const share = gone ? 0 : load ? c.mastery / p.champs.reduce((s, x) => s + x.mastery, 0) : side === 'enemy' ? e.share : c.games / p.games
+  const size = gone ? 22 : Math.round(Math.min(34, 17 + share * 28))
+  const few = !load && !gone && c.games < FEW_CHAMP
+  const ban = side === 'enemy' && !gone && isBan(role, c.name)
+  const both = side === 'enemy' ? T.own.players.some((q) => q.champs.some((x) => x.name === c.name)) : theyPlay(c.name)
+  const fresh = !load && !gone && e && e.isNew
+  const line = gone ? 'gone' : load ? `mastery ${mastery(c.mastery)}` : `${c.games} games · ${c.winRate}%`
+  const recent = gone || load ? '' : c.last14Days > 0 ? `${c.last14Days} games in the last 14 days.` : `Last played ${c.lastPlayedDays} days ago.`
+  const label = [`${side === 'own' ? 'Our' : 'Their'} ${T.roleNames[role].toLowerCase()}`, c.name,
+    gone ? 'gone' : load ? `mastery ${mastery(c.mastery)}, games still loading` : `${pc(share)} of games, ${c.games} games, ${c.winRate}% win rate, ${c.last14Days} in the last 14 days`,
+    ban ? 'worth a ban' : '', fresh ? 'new' : '', both ? 'both teams play it' : '', few ? 'few games' : ''].filter(Boolean).join(', ')
+  const notes = [recent, fresh ? 'New: mostly played in these 14 days.' : '', both ? 'Both teams play it.' : '', few ? `Few games: under ${FEW_CHAMP}.` : ''].filter(Boolean).join(' ')
+  return `<li class="champ${gone ? ' gone' : ''}">
+    <button class="chip${few ? ' few' : ''}${ban ? ' banned' : ''}" ${attr(side, role, c.name)} data-pick data-f="c-${side}-${role}-${esc(c.name)}" aria-pressed="${selected(side, role, c.name)}" aria-label="${esc(label)}"${notes ? ` ${tip(notes)}` : ''}>
+      <span class="face" style="width:${size}px;height:${size}px">${img(c.name, '')}</span>
+      <span class="text"><span><span class="name">${c.name}</span>${ban ? '<span class="tag solid">ban</span>' : ''}${fresh ? '<span class="tag">new</span>' : ''}${both ? '<span class="tag">⇄</span>' : ''}${gone || load ? '' : `<span class="share">${pc(share)}</span>`}</span>
+      ${gone ? '' : `<span class="meter"><i style="width:${pc(share)}"></i></span>`}<span class="meta">${line}</span></span></button>
+    <button class="goneBtn" ${attr(side, role, c.name)} data-gone data-f="g-${side}-${role}-${esc(c.name)}" aria-label="${gone ? `${c.name} back` : `Mark ${c.name} as gone`}" ${tip(gone ? 'Back in the pool (G)' : 'Gone: picked or banned (G)')}>${gone ? 'back' : '×'}</button></li>`
+}
+function list(side, role) {
+  const p = player(side, role), load = side === 'enemy' && loading()
+  const sorted = [...p.champs].sort((a, b) => load ? b.mastery - a.mastery : b.games - a.games)
+  return `<ul class="list ${side === 'own' ? 'us' : 'them'}" data-list="${side}-${role}" aria-label="${side === 'own' ? 'Our' : 'Their'} champions, ${p.name}. Arrow keys move.">${sorted.map((c) => chip(side, role, c)).join('')}</ul>`
+}
+function head(side, role) {
+  const p = player(side, role)
+  return `<div class="player ${side === 'own' ? 'us' : 'them'}"><b>${p.name}</b>${p.substitute ? '<small>sub</small>' : ''}${p.alsoPlays && !loading() ? `<small class="also" tabindex="0" ${tip(`${p.alsoPlays.games} games as ${T.roleNames[p.alsoPlays.role].toLowerCase()}, not counted here`)}>also ${T.roleNames[p.alsoPlays.role].toLowerCase()}: ${p.alsoPlays.champion}</small>` : ''}</div>`
+}
+function band(role) {
+  const side = (who, p, load) => `<div><span>${who}</span><b>${p.accounts[0][1]}</b><span>${load ? 'games follow' : `${p.games} games${p.games < FEW_PLAYER ? ', few' : ''}`}</span></div>`
+  return `<div class="band">${side('them', player('enemy', role), loading())}${side('us', player('own', role), false)}</div>`
+}
+function laneHead(role) {
+  const sub = bench(role), on = sub && S.lineup[role] === sub.name
+  const other = on ? enemy.players.find((p) => p.role === role && !p.substitute) : sub
+  const missing = sub && S.state === 'missing'
+  return `<header><h2>${T.roleNames[role]}</h2>${sub ? `<button data-sub="${role}" data-f="sub-${role}" aria-pressed="${on}" aria-label="Play ${other.name} instead" ${missing ? `aria-disabled="true" ${tip(`${sub.name}: Riot ID not found`)}` : tip(`Play ${other.name} instead`)}>⇄ ${other.name}</button>` : ''}</header>`
+}
+function board() {
+  return `<section class="boardBox" aria-label="Board by role">
+    <div class="board">${T.roles.map((r) => `<section class="lane" aria-label="${T.roleNames[r]}">${laneHead(r)}${head('enemy', r)}${list('enemy', r)}${band(r)}${head('own', r)}${list('own', r)}</section>`).join('')}</div>
+    <p class="legend"><span>Bar: share of the player's games. Win rates are against players of their own rank.</span><span>Dashed: under ${FEW_CHAMP} games</span><span>⇄ both teams play it</span><span>× or key G: gone</span></p></section>`
+}
+
+/* ---------- details of the selected champion ---------- */
+function record(c, p) {
+  return `<div class="part"><h3>Record on it</h3><dl>
+    <dt>Ranked games</dt><dd>${c.games}</dd>
+    <dt>${WR}</dt><dd>${c.winRate}%</dd>
+    <dt>In the last 14 days</dt><dd>${c.last14Days} games</dd>
+    <dt>Last played</dt><dd>${ago(c.lastPlayedDays)}</dd>
+    <dt>${abbr('Mastery', 'Riot champion mastery points: all time, not only ranked')}</dt><dd>${c.mastery.toLocaleString('en')}</dd></dl>${accounts(p)}</div>`
+}
+function accounts(p) {
+  return `<h3 class="second">${p.name}'s accounts</h3><ul class="accounts">${p.accounts.map(([id, rank]) => `<li><span class="mono">${esc(id)}</span><span>${rank}</span></li>`).join('')}</ul>`
+}
+function shot(name, who, big) {
+  const gone = S.gone.has(name), { side, role } = S.sel
+  return `<div class="shot">${splash(name)}<div class="title"><p class="who">${who}</p>
+    <div class="nameRow"><h2>${name}</h2><button ${attr(side, role, name)} data-gone data-f="detail-gone" aria-label="${gone ? `${name} back` : `Mark ${name} as gone`}" ${tip('Key G')}>${gone ? 'Back' : 'Mark gone'}</button></div>${big}</div></div>`
+}
+const bigNumber = (value, text, cls = '') => `<div class="big"><strong class="${cls}">${value}</strong><span>${text}</span></div>`
+function detailEnemy() {
+  const { role, champ: name } = S.sel
+  const p = player('enemy', role), c = champ('enemy', role, name), me = player('own', role)
+  const who = `Their ${T.roleNames[role].toLowerCase()}, ${p.name}${p.substitute ? ' (substitute)' : ''}`
+  if (S.gone.has(name)) return shot(name, who, bigNumber('gone', 'picked or banned: no team gets it')) + (loading() ? `<div class="part">${accounts(p)}</div>` : record(c, p))
+  if (loading()) return shot(name, who, bigNumber(mastery(c.mastery), `${abbr('mastery', 'Riot champion mastery points')}<br>games are still loading`)) + `<div class="part"><h3>Our answers</h3><p class="dim">They need the games of ${p.name}.</p>${accounts(p)}</div>`
+  const b = calcEnemy(role, name), ban = isBan(role, name)
+  const words = { worth: 'Worth a ban.', probably: 'Probably worth a ban, not certain.', little: 'Not worth a ban: it gains us little.', tooFew: `Too few games to judge: ${b.games} on it.` }
+  return shot(name, who, bigNumber(whole(b.value), `ban value<br><b>${words[b.verdict]}</b>`, banTint(b.value))) + `
+    <div class="part"><h3>What a ban takes away</h3><dl>
+      <dt>Share of their games</dt><dd>${pc(b.share)}</dd>
+      <dt>Better on it than on their other champions</dt><dd>${sg(b.betterOnIt)}</dd>
+      <dt>Harder for ${me.name}</dt><dd>${sg(b.harderForUs)}</dd>
+      <dt class="sum">Ban value: share × the two together</dt><dd class="sum ${banTint(b.value)}">${whole(b.value)}</dd>
+      <dt>Likely between</dt><dd><span class="${banTint(b.low)}">${whole(b.low)}</span> and <span class="${banTint(b.high)}">${whole(b.high)}</span></dd></dl>
+      <p class="dim">${ban ? 'One ban to choose from. ' : ''}Win rate points for the whole game, as in solo queue.${b.fewGames ? ` Only ${p.games} ranked games of ${p.name}: a hint, not a fact.` : ''}</p></div>
+    <div class="part"><h3>If they get it: ${me.name}'s answers</h3>
+      <table class="answers"><thead><tr><th scope="col">Ours, best first</th>
+        <th scope="col" class="num">${abbr('Own', 'Own estimate: expected win rate of our player on this champion, in percent')}</th>
+        <th scope="col" class="num">${abbr('Matchup', 'Lane matchup from OP.GG and Lolalytics, in win rate points for us')}</th>
+        <th scope="col" class="num">${abbr('Total', 'Own estimate + matchup. Under 2 points apart is a tie.')}</th></tr></thead>
+      <tbody>${b.answers.map((a, i) => `<tr><th scope="row"><span class="champion">${img(a.champion)}<span>${a.champion}<small>${a.games} games${a.few ? ', few' : i === 0 ? ' · best' : a.tie ? ' · tie' : ''}</small></span></span></th><td class="num">${a.own.toFixed(1)}</td><td class="num">${sg(a.matchup)}</td><td class="num">${a.total.toFixed(1)}</td></tr>`).join('')}</tbody></table></div>` + record(c, p)
+}
+function detailOwn() {
+  const { role, champ: name } = S.sel
+  const p = player('own', role), c = champ('own', role, name), foe = player('enemy', role), l = lane(role)
+  const me = l.us.champs.find((x) => x.name === name)
+  const who = `Our ${T.roleNames[role].toLowerCase()}, ${p.name}`
+  if (S.gone.has(name)) return shot(name, who, bigNumber('gone', 'picked or banned: no team gets it')) + record(c, p)
+  const rows = loading() ? [] : l.them.champs.filter((f) => f.champion !== name).map((f) => { const m = T.matchup[name][f.champion]; return { f: f.champion, m, total: me.estimate + m } }).sort((a, b) => b.total - a.total)
+  const word = (m) => m >= 2 ? '<span class="good">+ good</span>' : m <= -2 ? '<span class="bad">− hard</span>' : 'even'
+  const good = rows.filter((r) => r.m >= 2).length
+  const big = loading()
+    ? bigNumber(`${me.estimate.toFixed(1)}%`, 'own estimate')
+    : bigNumber(`${good} of ${rows.length}`, `<b>Good against ${good} of ${foe.name}'s ${rows.length} champions</b>`)
+  return shot(name, who, big) + `<div class="part"><h3>Against ${foe.name}'s champions</h3>
+    <p class="dim">Own estimate ${me.estimate.toFixed(1)}%${me.few ? `, few games: ${me.games}` : ''}</p>
+    ${loading() ? `<p class="dim">Matchups appear when the games of ${foe.name} are loaded.</p>` : `<table class="answers"><thead><tr><th scope="col">Theirs</th>
+      <th scope="col" class="num">${abbr('Matchup', 'Lane matchup from OP.GG and Lolalytics, in win rate points for us')}</th>
+      <th scope="col" class="num">${abbr('Total', 'Own estimate + matchup')}</th>
+      <th scope="col" class="num">${abbr('Lane', 'Good from +2, hard from −2, else even')}</th></tr></thead>
+    <tbody>${rows.map((r) => `<tr><th scope="row"><span class="champion">${img(r.f)}<span>${r.f}</span></span></th><td class="num">${sg(r.m)}</td><td class="num">${r.total.toFixed(1)}</td><td class="num">${word(r.m)}</td></tr>`).join('')}</tbody></table>`}</div>` + record(c, p)
+}
+
+/* ---------- comparison page ---------- */
+function compare() {
+  const n = S.gone.size
+  const names = [...new Set(['enemy', 'own'].flatMap((s) => T.roles.flatMap((r) => player(s, r).champs.map((c) => c.name))))]
+  return `<header class="bar"><h1>Comparison</h1><span>against <b>${enemy.name}</b></span><span>${T.format}</span>
+    <span class="when">${day(enemy.matchDay)}, <b>in ${daysToMatch()} days</b></span>
+    <label class="find">They picked <input id="find" list="names" autocomplete="off" data-f="find" placeholder="champion"></label><datalist id="names">${names.map((c) => `<option value="${esc(c)}">`).join('')}</datalist>
+    <span class="dim">${S.find}</span>
+    <span class="end">${n ? `<b>${n} gone</b> <button data-reset data-f="reset" ${tip('New series: all champions back')}>Reset</button>` : ''}</span>
+    <span class="dim">data of ${day(T.today).replace(/^\w+,? /, '').replace(/ \d{4}$/, '')}</span> <button data-renew data-f="renewHere" ${tip('Load the newest games of all their players')}>Renew</button></header>
+    ${strip()}
+    <div class="work">${board()}<aside class="detail" aria-label="${S.sel.champ}: details">${S.sel.side === 'own' ? detailOwn() : detailEnemy()}</aside></div>`
+}
+
+/* ---------- Teams page ---------- */
+const broken = (id) => !/^[^#]+#[^#]+$/.test(id)
+function loadState(p, i) {
+  if (S.state === 'loading') return i < 2 ? 'done' : i === 2 ? 'loading' : i === 3 ? 'next' : 'waiting'
+  return S.state === 'missing' && p.substitute ? 'missing' : 'done'
+}
+const loaded = () => enemy.players.filter((p, i) => loadState(p, i) === 'done').length
+const STATE = { done: '✓ loaded', loading: '… loading', next: 'next', waiting: 'waiting', missing: '✕ not found' }
+function playersBox() {
+  const rows = enemy.players.map((p, i) => ({ p, st: loadState(p, i) }))
+  const done = loaded(), missing = rows.some((r) => r.st === 'missing')
+  return `<section class="box"><header><h2 tabindex="-1" data-f="loadHead">${missing ? 'One Riot ID was not found' : done < rows.length ? 'Loading' : 'Players'} · <span class="mine">${enemy.name}</span></h2><span class="hint">${done} of ${rows.length} players loaded${done < rows.length && !missing ? ` · ${TIME_LEFT} · you can keep working` : ''} · roles are suggested from their games and can be corrected</span>
+    <button class="end" data-renew data-f="renew" ${tip('Load the newest games of all their players')}>Renew data</button><button data-page="compare" data-f="see">Open comparison</button></header>
+    <div style="padding:8px 12px"><span class="progress" role="progressbar" aria-label="Players loaded" aria-valuemin="0" aria-valuemax="${rows.length}" aria-valuenow="${done}"><i style="width:${100 * done / rows.length}%"></i></span></div>
+    <div class="scroll"><table><thead><tr><th scope="col">Player</th><th scope="col">Role</th><th scope="col">State</th><th scope="col">Result</th></tr></thead><tbody>
+    ${rows.map(({ p, st }, i) => {
+      const fixed = S.roles[p.name], role = fixed || p.role
+      return `<tr><th scope="row">${p.name}${p.substitute ? ' <span class="dim">substitute</span>' : ''}</th>
+      <td>${st === 'done' ? `<select class="${fixed ? 'mine' : ''}" data-player-role="${p.name}" data-f="pr${i}" aria-label="Role of ${p.name}">${T.roles.map((r) => `<option value="${r}"${r === role ? ' selected' : ''}>${T.roleNames[r]}</option>`).join('')}</select> <span class="dim">${fixed ? 'set by you' : 'suggested'}</span>` : '<span class="dim">after loading</span>'}</td>
+      <td>${st === 'missing' ? `<b>${STATE[st]}</b>` : STATE[st]}</td><td style="white-space:normal">${
+        st === 'done' ? `${p.games} ranked games, ${p.champs.length} champions${p.games < FEW_PLAYER ? ' <span class="flag">too few games to say much</span>' : ''}`
+        : st === 'missing' ? `<span class="row" style="padding:5px 0">Riot knows no player with this ID. Check name and tag. <input type="text" class="mine mono" data-f="badId" data-bad value="${esc(S.badId)}" aria-label="Corrected Riot ID"><button class="primary" data-retry data-f="retry">Try again</button></span>`
+        : st === 'loading' ? '<span class="dim">fetching games from Riot</span>' : '<span class="dim">follows by itself</span>'}</td></tr>`
+    }).join('')}</tbody></table></div></section>`
+}
+function ownBox() {
+  return `<section class="box ours"><header><h2>Our team</h2><span class="hint">the same five for every comparison</span><button class="end" data-f="ours" ${tip('The same form as for an enemy team. Nothing opens in the mockup.')}>Change players</button></header><ul>${T.own.players.map((p, i) => `<li><span class="dim">${T.roleNames[p.role]}</span><b>${p.name}</b><span>${i === 0 ? 'you: all your accounts' : p.accounts.map(([id]) => `<span class="mono mine">${esc(id)}</span>`).join('<br>')}</span><span class="dim">${p.games} ranked games</span></li>`).join('')}</ul></section>`
+}
+function teamList() {
+  const done = loaded(), all = enemy.players.length
+  const gone = day(Date.parse(enemy.matchDay) + 14 * 864e5)
+  return `<section class="box foes"><header><h2>Enemy teams</h2><span class="hint">next match first · a team is deleted 14 days after its match day</span></header><div class="scroll"><table>
+  <thead><tr><th scope="col">Team</th><th scope="col">League</th><th scope="col">Match day</th><th scope="col">Players</th><th scope="col">Data</th><th scope="col">Deleted</th><th scope="col"><span class="sr">Open</span></th></tr></thead><tbody>
+  <tr><th scope="row" class="mine">${enemy.name}</th><td class="mine">${enemy.league}</td><td><span class="mine">${day(enemy.matchDay)}</span>, in ${daysToMatch()} days</td><td>${all - 1} + 1 sub</td><td>${done < all ? `${done} of ${all} loaded` : 'loaded'}</td>
+    <td>${S.keep ? '<span class="mine">kept</span>' : gone} <button data-keep data-f="keep" aria-pressed="${S.keep}">${S.keep ? 'Delete after all' : 'Keep'}</button></td><td><button data-page="compare" data-f="open0">Compare</button></td></tr>
+  ${S.added.map((t) => `<tr><th scope="row" class="mine">${esc(t.name)}</th><td class="mine">${t.league}</td><td class="mine">${t.date ? day(t.date) : 'no date'}</td><td>${t.players.length}</td><td>… loading</td><td>${t.date ? day(Date.parse(t.date) + 14 * 864e5) : '–'}</td><td><button aria-disabled="true" ${tip('The mockup has no games for a new team')}>Compare</button></td></tr>`).join('')}
+  </tbody></table></div></section>`
+}
+const exampleLink = () => `https://op.gg/lol/multisearch/euw?summoners=${encodeURIComponent(enemy.players.map((p) => p.accounts[0][0]).join(','))}`
+function idsFrom(text) {
+  const link = text.match(/https?:\/\/\S*multisearch\S*/i)
+  if (link) {
+    const q = link[0].match(/[?&]summoners=([^&]*)/)
+    if (q) try { return decodeURIComponent(q[1].replace(/\+/g, ' ')).split(',').map((x) => x.trim()).filter(Boolean) } catch { return [] }
+    return []
+  }
+  return text.split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean)
+}
+function fillPlayers() {
+  const have = new Set(S.form.players.flatMap((p) => p.ids))
+  for (const id of idsFrom(S.form.paste)) {
+    if (have.has(id)) continue
+    have.add(id)
+    S.form.players.push({ name: id.split('#')[0].trim(), role: '', substitute: false, ids: [id] })
+  }
+  S.form.paste = ''
+}
+function formBox() {
+  const f = S.form, bad = f.players.flatMap((p) => p.ids).filter(broken).length
+  const why = !f.name.trim() ? 'Enter a team name.' : !f.players.length ? 'Add at least one Riot ID.' : bad ? 'Correct the Riot IDs without a tag.' : ''
+  return `<section class="box" id="newTeam"><header><h2>New enemy team</h2><span class="hint">paste the Riot IDs or a multi-search link, then load</span></header><div class="form">
+  <div class="fields"><label>Team name<input type="text" class="mine" data-f="fname" data-form="name" value="${esc(f.name)}"></label>
+    <label>League<select class="mine" data-f="fleague" data-form="league">${['Alpine League', 'Prime League'].map((l) => `<option${l === f.league ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+    <label>Match day<input type="date" class="mine" data-f="fdate" data-form="date" value="${f.date}"></label></div>
+  <label class="pasteLabel">OP.GG multi-search link, or Riot IDs (Name#TAG), one per line or comma separated<textarea class="mine mono" rows="3" data-f="paste" data-form="paste" placeholder="${exampleLink()}">${esc(f.paste)}</textarea></label>
+  <p class="dim">The Alpine League match page offers such a link with all Riot IDs of a team.</p>
+  <div class="row"><button class="primary" data-fill data-f="fill">Fill players</button><button class="quiet" data-example data-f="example">Paste an example link</button></div>
+  ${f.players.length ? `<div class="scroll"><table class="entry"><thead><tr><th scope="col" style="width:150px">Role</th><th scope="col" style="width:20%">Player</th><th scope="col">Riot IDs (accounts)</th><th scope="col">Same player as</th><th scope="col">${abbr('Sub', 'Substitute')}</th><th scope="col"><span class="sr">Remove</span></th></tr></thead><tbody>
+    ${f.players.map((p, i) => `<tr><td><select class="mine" data-f="role${i}" data-role-of="${i}" aria-label="Role of ${esc(p.name)}"><option value="">from their games</option>${T.roles.map((r) => `<option value="${r}"${r === p.role ? ' selected' : ''}>${T.roleNames[r]}</option>`).join('')}</select></td>
+    <td><input type="text" class="mine" data-f="pname${i}" data-name-of="${i}" value="${esc(p.name)}" aria-label="Player name"></td>
+    <td>${p.ids.map((id, j) => `<span class="id${broken(id) ? ' broken' : ''}">${esc(id)}${broken(id) ? ' <b>tag missing</b>' : ''}<button data-drop="${i}:${j}" data-f="x${i}-${j}" aria-label="Remove ${esc(id)}">✕</button></span>`).join('')}<input type="text" class="mine mono" data-f="add${i}" data-add-to="${i}" placeholder="+ another account, Enter" aria-label="Another account of ${esc(p.name)}"></td>
+    <td>${f.players.length > 1 ? `<select data-f="merge${i}" data-merge="${i}" aria-label="Move these accounts to another player"><option value="">–</option>${f.players.map((q, j) => j === i ? '' : `<option value="${j}">${esc(q.name)}</option>`).join('')}</select>` : ''}</td>
+    <td><input type="checkbox" data-f="subof${i}" data-sub-of="${i}"${p.substitute ? ' checked' : ''} aria-label="${esc(p.name)} is a substitute"></td>
+    <td><button class="quiet" data-remove="${i}" data-f="rm${i}" aria-label="Remove ${esc(p.name)}">✕</button></td></tr>`).join('')}</tbody></table></div>` : ''}
+  <div class="row"><button class="primary" data-create data-f="create">Save and load games</button><span class="dim">${why}</span></div></div></section>`
+}
+function opponents() {
+  return `<header class="bar"><h1>Teams</h1><span class="dim">who plays, and whose games are loaded</span><button class="end" data-new data-f="new">New enemy team</button></header>${ownBox()}${teamList()}${playersBox()}${formBox()}`
+}
+
+/* ---------- draw ---------- */
+function calc() { R = T.calculate({ lineup: S.lineup, gone: [...S.gone] }) }
+const say = (text) => { $('#say').textContent = text }
+function draw() {
+  const keep = document.activeElement?.dataset?.f
+  hideTip()
+  calc()
+  const link = (id, t) => `<button class="nav" data-page="${id}" data-f="nav-${id}"${S.page === id ? ' aria-current="page"' : ''}>${t}</button>`
+  $('#nav').innerHTML = `<div class="areas" role="group" aria-label="Area"><button aria-pressed="false" aria-disabled="true" ${tip('Not part of this mockup')}>Solo</button><button aria-pressed="true">Team</button></div><h2>Prepare</h2>${link('opponents', 'Teams')}${link('compare', 'Comparison')}`
+  $('#page').innerHTML = S.page === 'compare' ? compare() : opponents()
+  const current = S.state === 'complete' && S.page === 'opponents' ? 'opponents' : S.state
+  $('#status').innerHTML = `<span>Patch 16.24</span><span class="source">Riot working</span><span class="source">OP.GG working</span><span class="source">Lolalytics working</span>
+    <span class="review" role="group" aria-label="Mockup state for the review">Review:${STATES.map(([id, t]) => `<button data-state="${id}" data-f="s-${id}" aria-pressed="${id === current}">${t}</button>`).join('')}</span>`
+  rove()
+  if (keep) focusOn(keep)
+}
+function focusOn(f) { [...document.querySelectorAll('[data-f]')].find((e) => e.dataset.f === f)?.focus({ preventScroll: true }) }
+/* Each column of the board is one tab stop; the arrow keys move inside. */
+function rove() {
+  document.querySelectorAll('.list').forEach((ul) => {
+    const chips = [...ul.querySelectorAll('.chip')]
+    const stop = chips.find((c) => c.dataset.champ === S.rove[ul.dataset.list]) || chips.find((c) => c.getAttribute('aria-pressed') === 'true') || chips[0]
+    ul.querySelectorAll('button').forEach((b) => { b.tabIndex = b === stop ? 0 : -1 })
+  })
+}
+
+/* Address: #state, or #state/opponents and #state/compare. */
+function open(hash) {
+  const [name, page] = hash.split('/')
+  const state = STATES.some((s) => s[0] === name) ? name : 'complete'
+  S.state = state === 'opponents' ? 'complete' : state
+  S.page = page === 'opponents' || page === 'compare' ? page : state === 'opponents' || state === 'missing' ? 'opponents' : 'compare'
+  S.lineup = {}
+  S.gone = new Set(state === 'game2' ? GAME2 : [])
+  S.find = ''
+  S.rove = {}
+  calc()
+  S.sel = defaultSel()
+  draw()
+  $('#page').scrollTop = 0
+}
+
+/* ---------- events ---------- */
+function announceSelection() {
+  const { side, role, champ: name } = S.sel
+  const e = side === 'enemy' && !loading() ? calcEnemy(role, name) : null
+  say(e ? `${name} selected, ${e.answers.length} answers` : `${name} selected`)
+}
+function toggleGone(name) {
+  const was = S.gone.has(name)
+  was ? S.gone.delete(name) : S.gone.add(name)
+  draw()
+  const n = S.gone.size
+  say(`${name} is ${was ? 'back' : 'gone'}, ${n} champion${n === 1 ? '' : 's'} gone`)
+}
+function find(text) {
+  const q = text.trim().toLowerCase()
+  if (!q) return
+  const all = ['enemy', 'own'].flatMap((side) => T.roles.flatMap((role) => player(side, role).champs.map((c) => ({ side, role, champ: c.name }))))
+  const hit = all.find((x) => x.champ.toLowerCase() === q) || all.find((x) => x.champ.toLowerCase().startsWith(q))
+  if (!hit) { S.find = 'not on the board'; $('#find').value = ''; draw(); focusOn('find'); return say('Not on the board') }
+  S.find = ''
+  S.sel = hit
+  S.rove[`${hit.side}-${hit.role}`] = hit.champ
+  $('#find').value = ''
+  draw()
+  focusOn(`c-${hit.side}-${hit.role}-${hit.champ}`)
+  announceSelection()
+}
+
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('button')
+  if (!el || el.disabled || el.getAttribute('aria-disabled') === 'true') return
+  const d = el.dataset, f = S.form
+  if (d.state) { history.replaceState(null, '', '#' + d.state); return open(d.state) }
+  if (d.page) { S.page = d.page; draw(); $('#page').scrollTop = 0; return }
+  if (d.gone !== undefined) return toggleGone(d.champ)
+  if (d.pick !== undefined) { S.sel = { side: d.side, role: d.role, champ: d.champ }; draw(); return announceSelection() }
+  if (d.renew !== undefined) {
+    S.state = 'loading'
+    draw()
+    focusOn('loadHead')
+    return say(`${loaded()} of ${enemy.players.length} players loaded`)
+  }
+  if (d.sub) {
+    const sub = bench(d.sub)
+    S.lineup[d.sub] === sub.name ? delete S.lineup[d.sub] : S.lineup[d.sub] = sub.name
+    calc()
+    delete S.rove[`enemy-${d.sub}`]
+    if (S.sel.side === 'enemy' && S.sel.role === d.sub) {
+      const top = R.bans.find((b) => b.role === d.sub) || lane(d.sub).them.champs[0]
+      if (top) S.sel = { side: 'enemy', role: d.sub, champ: top.champion }
+      else S.sel = defaultSel()
+    }
+    draw()
+    return say(`${lane(d.sub).them.name} plays ${T.roleNames[d.sub]}`)
+  }
+  if (d.reset !== undefined) { S.gone.clear(); draw(); focusOn('find'); return say('All champions back, none gone') }
+  if (d.keep !== undefined) S.keep = !S.keep
+  else if (d.retry !== undefined) { S.state = 'complete'; draw(); focusOn('loadHead'); return say(`${loaded()} of ${enemy.players.length} players loaded`) }
+  else if (d.fill !== undefined) fillPlayers()
+  else if (d.example !== undefined) f.paste = exampleLink()
+  else if (d.drop) { const [i, j] = d.drop.split(':').map(Number); f.players[i].ids.splice(j, 1); if (!f.players[i].ids.length) f.players.splice(i, 1) }
+  else if (d.remove !== undefined) f.players.splice(+d.remove, 1)
+  else if (d.new !== undefined) { S.form = blankForm(); draw(); $('#newTeam').scrollIntoView(); return $('[data-form="name"]').focus() }
+  else if (d.create !== undefined) {
+    if (!f.name.trim() || !f.players.length || f.players.some((p) => p.ids.some(broken))) return $('[data-form="name"]').focus()
+    S.added.push(f); S.form = blankForm(); draw(); $('#page').scrollTop = 0; return say('Team saved, loading games')
+  } else return
+  draw()
+})
+// Text fields only store while typing, so that a redraw never takes a button away under the pointer.
+document.addEventListener('input', (e) => {
+  const t = e.target, d = t.dataset
+  if (d.form) S.form[d.form] = t.value
+  else if (d.nameOf !== undefined) S.form.players[d.nameOf].name = t.value
+  else if (d.bad !== undefined) S.badId = t.value
+})
+document.addEventListener('change', (e) => {
+  const t = e.target, d = t.dataset, p = S.form.players
+  if (t.id === 'find') return find(t.value)
+  if (d.playerRole) S.roles[d.playerRole] = t.value
+  else if (d.roleOf !== undefined) p[d.roleOf].role = t.value
+  else if (d.subOf !== undefined) p[d.subOf].substitute = t.checked
+  else if (d.merge !== undefined && t.value !== '') { p[t.value].ids.push(...p[d.merge].ids); p.splice(+d.merge, 1) }
+  else return
+  draw()
+})
+document.addEventListener('paste', (e) => {
+  if (e.target.dataset.form !== 'paste' || S.form.players.length) return
+  e.preventDefault()
+  S.form.paste = e.target.value + e.clipboardData.getData('text')
+  fillPlayers(); draw()
+})
+document.addEventListener('keydown', (e) => {
+  const t = e.target, d = t.dataset
+  if (e.key === 'Escape') hideTip()
+  if (e.key === 'Enter' && t.id === 'find') { e.preventDefault(); return find(t.value) }
+  if (e.key === 'Enter' && d.addTo !== undefined && t.value.trim()) {
+    S.form.players[d.addTo].ids.push(...idsFrom(t.value))
+    t.value = ''; return draw()
+  }
+  const ul = t.closest?.('.list')
+  if (ul && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
+    e.preventDefault()
+    const rows = [...ul.children], row = rows.indexOf(t.closest('li'))
+    const next = e.key === 'ArrowUp' ? Math.max(0, row - 1) : e.key === 'ArrowDown' ? Math.min(rows.length - 1, row + 1) : e.key === 'Home' ? 0 : e.key === 'End' ? rows.length - 1 : row
+    const gone = e.key === 'ArrowRight' || (e.key !== 'ArrowLeft' && t.classList.contains('goneBtn'))
+    rows[next].querySelector(gone ? '.goneBtn' : '.chip').focus()
+    return
+  }
+  // G marks the focused champion as gone, or else the selected one.
+  if (S.page === 'compare' && e.key.toLowerCase() === 'g' && !e.ctrlKey && !e.altKey && !e.metaKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) {
+    e.preventDefault()
+    toggleGone(d.champ || S.sel.champ)
+  }
+})
+
+/* Tooltips open on pointing and on keyboard focus. */
+let tipOn = null
+function hideTip() {
+  tipOn?.removeAttribute('aria-describedby')
+  tipOn = null
+  $('#tip').hidden = true
+}
+function showTip(target) {
+  const el = target.closest?.('[data-tip]')
+  if (el === tipOn) return
+  hideTip()
+  if (!el) return
+  const box = $('#tip')
+  box.textContent = el.dataset.tip
+  box.hidden = false
+  const at = el.getBoundingClientRect(), size = box.getBoundingClientRect()
+  box.style.left = `${Math.max(4, Math.min(at.left, innerWidth - size.width - 4))}px`
+  box.style.top = `${at.bottom + size.height + 6 > innerHeight ? at.top - size.height - 4 : at.bottom + 4}px`
+  el.setAttribute('aria-describedby', 'tip')
+  tipOn = el
+}
+/* Pointing at or focusing a ban marks the champion on the board. */
+function mark(target) {
+  const ban = target.closest?.('[data-ban]')
+  document.querySelectorAll('.chip').forEach((c) => c.classList.toggle('marked', !!ban && c.dataset.side === 'enemy' && c.dataset.champ === ban.dataset.champ && c.dataset.role === ban.dataset.role))
+}
+document.addEventListener('mouseover', (e) => { mark(e.target); showTip(e.target) })
+document.addEventListener('focusin', (e) => {
+  const chipEl = e.target.closest?.('.list .chip')
+  if (chipEl) { S.rove[chipEl.closest('.list').dataset.list] = chipEl.dataset.champ; rove() }
+  mark(e.target)
+  showTip(e.target)
+})
+document.addEventListener('focusout', hideTip)
+window.addEventListener('hashchange', () => open(location.hash.slice(1)))
+
+open(location.hash.slice(1))
+</script>
+</body>
+</html>
