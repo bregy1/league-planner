@@ -1,6 +1,6 @@
 # CR-0006 See all champions under "Most played"
 
-- **Type:** change · **Status:** in-progress · **Opened:** 2026-12-28
+- **Type:** change · **Status:** verified · **Opened:** 2026-12-28
 - **Intent:** The player opens the list "Most played" on the overview up to all their champions.
 
 ## Why
@@ -33,3 +33,4 @@ When closing: `design/screens.md`: SCR-statistics is reached from "Open statisti
 ## History
 
 - 2026-12-28 opened and approved: the boss asked for exactly this; the small choices are recorded as A-48
+- 2026-12-28 verified: see the log in `tasks.md`
