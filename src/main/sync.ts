@@ -102,12 +102,12 @@ export function createSync({ store, riot, clock, changed }: Parts) {
     await store.changeAccount(account.id, { tier, division, points }, clock.now())
   }
 
-  /** spec: POOL-009 — at most once an hour. */
+  /** spec: POOL-009 — at most once an hour, whatever Riot answers. */
   async function loadMastery(accountId: string, signal: AbortSignal): Promise<boolean> {
     const account = (await shownAccounts()).find(({ id }) => id === accountId)
     if (!account?.puuid || (account.masteryAt !== null && clock.now() - account.masteryAt < HOUR)) return false
-    const points = await riot.mastery(account.region, account.puuid, { signal })
-    await store.saveMastery(accountId, points, clock.now())
+    await store.changeAccount(accountId, { masteryAt: clock.now() }, clock.now())
+    await store.saveMastery(accountId, await riot.mastery(account.region, account.puuid, { once: true, signal }), clock.now())
     return true
   }
 
@@ -171,8 +171,8 @@ export function createSync({ store, riot, clock, changed }: Parts) {
     const delivered = new Set<Job['kind']>()
 
     /**
-     * spec: ACC-012 — false when it makes no sense to go on. What is done `aside` says nothing about whether
-     * matches arrive, so its failures are not counted (POOL-009.S3).
+     * spec: ACC-012 — false when it makes no sense to go on. What is done `aside` never ends the update: if Riot
+     * really is out of reach, the next request shows it (POOL-009.S3).
      */
     async function attempt(action: () => Promise<unknown>, job?: Job, aside = false): Promise<boolean> {
       try {
@@ -189,11 +189,11 @@ export function createSync({ store, riot, clock, changed }: Parts) {
         }
         await recordError(error.problem)
         changed()
+        if (aside) return true
         if (error.problem === 'offline' || error.problem === 'rejected') {
           faults = []
           return false
         }
-        if (aside) return true
         faults.push(job)
         return faults.length < MAX_FAULTS
       }
@@ -220,7 +220,7 @@ export function createSync({ store, riot, clock, changed }: Parts) {
         let done = false
         if (!(await attempt(() => check(account, signal).then(() => void (done = true))))) return countFaults()
         // Before the matches, so that it does not wait for a long load. It uses the limits of another server.
-        if (done && !(await attempt(() => loadMastery(account.id, signal), undefined, true))) return countFaults()
+        if (done) await attempt(() => loadMastery(account.id, signal), undefined, true)
         continue
       }
       const open = await openJobs(accounts, tried)

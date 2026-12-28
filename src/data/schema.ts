@@ -35,7 +35,7 @@ export const account = sqliteTable('account', {
   /** Last complete look for new matches. */
   checkedAt: integer('checked_at'),
   nameCheckedAt: integer('name_checked_at'),
-  /** spec: POOL-009 — when mastery was last fetched. */
+  /** spec: POOL-009 — when mastery was last asked for. */
   masteryAt: integer('mastery_at'),
   removedAt: integer('removed_at'),
 })

@@ -255,7 +255,7 @@ it('@spec POOL-006.S3 says when there is no rating or too little to say', () => 
   expect(numbers(record('Ahri', 9, 0)).rows[0]!.check).toBe('none')
 })
 
-it('@spec POOL-007.S2 POOL-007.S3 counts the games since the champion was added', () => {
+it('@spec POOL-007.S2 counts the games since the champion was added', () => {
   const since = NOW - 10 * DAY
   const games = newest([...record('Ahri', 4, 5, { ago: 1 }), ...record('Ahri', 8, 0, { ago: 11 }), ...record('Jinx', 3, 0)])
   expect(learningPlan(games, [plan('Ahri', since, 20, 'charm')])).toEqual([

@@ -92,7 +92,7 @@ export interface Store {
   saveChampions(version: string, champions: ChampionRow[], at: number): Promise<void>
   /** Every champion by name: of the list, and any other one a stored match knows. */
   champions(): Promise<Champion[]>
-  /** Replaces all points of the account and notes when they were fetched. */
+  /** Replaces all points of the account. */
   saveMastery(accountId: string, points: ChampionPoints[], at: number): Promise<void>
   /** For an account that now is another player. */
   forgetMastery(accountId: string, at: number): Promise<void>
@@ -547,7 +547,6 @@ function createStore(sqlite: Database.Database): Store {
         for (const row of points) {
           tx.insert(mastery).values({ id: randomUUID(), accountId, ...row, updatedAt: at }).onConflictDoNothing().run()
         }
-        tx.update(account).set({ masteryAt: at, updatedAt: at }).where(eq(account.id, accountId)).run()
       })
     },
     async forgetMastery(accountId, at) {

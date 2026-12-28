@@ -223,6 +223,41 @@ it('@spec POOL-009.S3 keeps the stored points and goes on when Riot does not ans
   expect(await world.store.mastery(ids)).toEqual(new Map([[AHRI, 500]]))
 })
 
+it.each([
+  ['is cut off', 'offline'],
+  ['is refused', 403],
+  ['meets a limit again and again', 429],
+] as const)('@spec POOL-009.S3 SET-003 the matches are loaded when only the request for mastery %s', async (_, failure) => {
+  const player = world.riot.player('Rowan')
+  play(player, 12)
+  const answer = world.fetch.getMockImplementation()!
+  world.fetch.mockImplementation(async (url, init) => {
+    if (failure === 'offline' && url.includes(MASTERY)) throw new TypeError('net::ERR_CONNECTION_RESET')
+    return answer(url, init)
+  })
+  let asked = 0
+  // It ends at some time, so that a fault here cannot keep the test running for ever.
+  world.riot.fault = (_host, path) => (failure !== 'offline' && path.includes(MASTERY) && ++asked < 20 ? { status: failure } : undefined)
+  await world.add('Rowan#EUW')
+  const { sync, keyRejected } = await world.state()
+  expect(sync).toMatchObject({ stored: 12, open: 0, failed: false })
+  expect(keyRejected).toBe(false)
+  expect(asked).toBe(failure === 'offline' ? 0 : 1)
+})
+
+it('@spec POOL-009.S2 a request that failed counts as well', async () => {
+  world.riot.player('Rowan')
+  let asked = 0
+  world.riot.fault = (_host, path) => (path.includes(MASTERY) ? (asked++, { status: 503 }) : undefined)
+  await world.add('Rowan#EUW')
+  world.pass(10 * MINUTE)
+  await world.update()
+  expect(asked).toBe(1)
+  world.pass(HOUR)
+  await world.update()
+  expect(asked).toBe(2)
+})
+
 it('@spec POOL-009.S3 an answer that makes no sense changes nothing', async () => {
   const player = world.riot.player('Rowan')
   player.mastery = { [AHRI]: 100 }
@@ -246,8 +281,8 @@ it('@spec POOL-009 the points of another player do not stay', async () => {
   await world.idle()
   expect(await world.store.mastery([id!])).toEqual(new Map())
 
-  // Within the hour, because nothing was fetched from the new region yet.
   world.riot.fault = undefined
+  world.pass(HOUR)
   player.mastery = { [ZED]: 7 }
   await world.update()
   expect(await world.store.mastery([id!])).toEqual(new Map([[ZED, 7]]))

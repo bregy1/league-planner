@@ -146,6 +146,8 @@ interface Options {
   priority?: Priority
   /** Gives up with the problem `limit` when it would take longer than this, in milliseconds. */
   patience?: number
+  /** One try, for something the app can do without: a refusal says nothing about the key, and a limit is not waited for. */
+  once?: boolean
   signal?: AbortSignal
 }
 
@@ -174,7 +176,7 @@ export function createRiot({ fetch, clock, paused, address = riotAddress }: Part
     getText(fetch, address(host) + path, { headers: { 'X-Riot-Token': sentKey }, signal })
 
   /** spec: SET-003, ACC-011 — waits as long as the limits or Riot ask for, and stops once the key was rejected. */
-  async function ask(host: Host, path: string, { priority = 'now', patience = Infinity, signal }: Options = {}): Promise<string> {
+  async function ask(host: Host, path: string, { priority = 'now', patience = Infinity, once = false, signal }: Options = {}): Promise<string> {
     for (;;) {
       const used = key
       if (used === null || rejected) throw new SourceError('rejected')
@@ -196,10 +198,14 @@ export function createRiot({ fetch, clock, paused, address = riotAddress }: Part
       } catch (error) {
         if (!(error instanceof SourceError)) throw error
         if (used !== key) continue
-        if (error.problem === 'rejected') rejected = true
+        if (error.problem === 'rejected') {
+          if (once) throw new SourceError('unexpected')
+          rejected = true
+        }
         if (error.problem !== 'limit') throw error
         pausedUntil = Math.max(pausedUntil, clock.now() + (error.waitSeconds ?? DEFAULT_WAIT) * 1_000)
         paused()
+        if (once) throw error
       }
     }
   }

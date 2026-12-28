@@ -101,7 +101,7 @@ Which champions can I really play, where are the gaps, and what do I learn next?
 - **Scenarios:**
   - **S1** Given 300,000 points on account A and 12,400 on account B, both ticked, then "312k" is shown.
   - **S2** Given an update 10 minutes after the last one, then mastery is not asked for again.
-  - **S3** Given Riot does not answer, then the last stored points stay and the update goes on.
+  - **S3** Given Riot does not answer this request, refuses it or asks for a break, then the last stored points stay, the key counts as accepted and the matches are loaded.
   - **S4** Given a champion without points, then "–" is shown.
 - **Depends on:** ACC-011
 
