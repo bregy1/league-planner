@@ -13,6 +13,7 @@ const champions = z.object({
   ),
 })
 const PNG = [0x89, 0x50, 0x4e, 0x47]
+const JPEG = [0xff, 0xd8, 0xff]
 
 export interface ChampionInfo {
   id: number
@@ -21,6 +22,13 @@ export interface ChampionInfo {
 }
 
 export function createDataDragon(fetch: Fetch, baseUrl = DATA_DRAGON_URL) {
+  /** Refuses an answer that does not begin like the expected kind of picture. */
+  async function pictureAt(path: string, beginning: number[]): Promise<Uint8Array> {
+    const { body } = await getBytes(fetch, baseUrl + path)
+    if (!beginning.every((byte, index) => body[index] === byte)) throw new SourceError('unexpected')
+    return body
+  }
+
   return {
     async latestVersion(): Promise<string> {
       const answer = versions.safeParse(await getJson(fetch, `${baseUrl}/api/versions.json`))
@@ -32,11 +40,9 @@ export function createDataDragon(fetch: Fetch, baseUrl = DATA_DRAGON_URL) {
       if (!answer.success) throw new SourceError('unexpected')
       return Object.values(answer.data.data).map(({ id, key, name }) => ({ id: Number(key), key: id, name }))
     },
-    async picture(version: string, key: string): Promise<Uint8Array> {
-      const { body } = await getBytes(fetch, `${baseUrl}/cdn/${version}/img/champion/${key}.png`)
-      if (!PNG.every((byte, index) => body[index] === byte)) throw new SourceError('unexpected')
-      return body
-    },
+    portrait: (version: string, key: string) => pictureAt(`/cdn/${version}/img/champion/${key}.png`, PNG),
+    /** The large picture. Its address has no version. */
+    artwork: (key: string) => pictureAt(`/cdn/img/champion/splash/${key}_0.jpg`, JPEG),
   }
 }
 

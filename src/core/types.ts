@@ -118,15 +118,52 @@ export interface RecentGame {
   startedAt: number
 }
 
-/** spec: STAT-010 — every point covers 20 games. Without points there are too few. */
-export interface Trend {
+/** spec: STAT-016 — a key number of one champion next to the one over all champions. */
+export interface ComparedNumber {
   measure: Measure
   digits: number
-  /** In how many games the value is known. */
+  /** In how many games with this champion the value is known. */
   games: number
+  value: number | null
   average: number | null
-  points: { value: number; at: number }[]
+  difference: number | null
 }
+
+export interface Enemy {
+  champion: Champion
+  role: Role | null
+}
+
+/** spec: STAT-017 */
+export const OPPONENTS = ['lane', 'jungler', 'any', 'duo'] as const
+export type OpponentKind = (typeof OPPONENTS)[number]
+
+export interface Matchup {
+  key: string
+  /** Two for a duo, else one. */
+  champions: Champion[]
+  /** The roles they played, the most frequent first. */
+  roles: Role[]
+  games: number
+  wins: number
+  losses: number
+  winRate: number
+  gold: number | null
+}
+
+/** Games of one kind. Without a game there is no win rate. Both rates are in percent and not rounded. */
+export interface Situation<Key extends string = string> {
+  key: Key
+  games: number
+  wins: number
+  losses: number
+  winRate: number | null
+  /** spec: A-39 */
+  range: [low: number, high: number] | null
+}
+
+export const LANES = ['ahead', 'even', 'behind'] as const
+export const LENGTHS = ['under25', 'from25', 'from30', 'from35'] as const
 
 export const GROUPINGS = ['champion', 'role', 'opponent', 'account', 'queue'] as const
 export type Grouping = (typeof GROUPINGS)[number]
@@ -150,8 +187,8 @@ export interface Group {
 
 export type SortColumn = 'name' | Exclude<keyof Group, 'key' | 'champion'>
 
-/** `filtered`: there are games, but none matches the filters. */
-export type EmptyReason = 'noAccount' | 'noneTicked' | 'loading' | 'noGames' | 'notLoaded' | 'filtered'
+/** `filtered`: there are games, but none matches the filters. `champion`: none with this champion does. */
+export type EmptyReason = 'noAccount' | 'noneTicked' | 'loading' | 'noGames' | 'notLoaded' | 'filtered' | 'champion'
 export interface Empty {
   kind: 'empty'
   reason: EmptyReason
@@ -171,12 +208,28 @@ export type Overview =
       wins: number
       losses: number
       numbers: KeyNumber[]
-      trend: Trend
       mostPlayed: Group[]
+      /** spec: STAT-020 — only what was played. */
+      queues: Group[]
+      roles: Group[]
       recent: RecentGame[]
     })
 
-export type Statistics = Empty | (Scope & { kind: 'numbers'; trend: Trend; groups: Group[] })
+export type Statistics = Empty | (Scope & { kind: 'numbers'; matchups: Matchup[]; groups: Group[] })
+
+export type ChampionPage =
+  | Empty
+  | (Scope & {
+      kind: 'numbers'
+      wins: number
+      losses: number
+      numbers: ComparedNumber[]
+      matchups: Matchup[]
+      /** `games`: in how many the gold difference is known. */
+      lane: { games: number; rows: Situation<(typeof LANES)[number]>[] }
+      length: Situation<(typeof LENGTHS)[number]>[]
+      recent: RecentGame[]
+    })
 
 export type AddResult =
   | { ok: true; id: string; existed: boolean }
@@ -208,7 +261,8 @@ export interface Api {
   openRiotPage(): Promise<void>
   /** The role is not used: this page does not show it (STAT-007.S5). */
   getOverview(filters: Filters, recentGames: number): Promise<Overview>
-  getStatistics(filters: Filters, grouping: Grouping, measure: Measure): Promise<Statistics>
+  getStatistics(filters: Filters, grouping: Grouping, opponents: OpponentKind): Promise<Statistics>
+  getChampion(filters: Filters, championId: number, opponents: OpponentKind, recentGames: number): Promise<ChampionPage>
   addAccount(riotId: string, region: RegionId): Promise<AddResult>
   /** Gives an account that Riot no longer finds its current Riot ID. */
   reconnectAccount(id: string, riotId: string): Promise<AddResult>

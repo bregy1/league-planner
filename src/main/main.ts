@@ -5,14 +5,14 @@ import { pathToFileURL } from 'node:url'
 import { z } from 'zod'
 import { QUEUES, ROLES } from '../core/match'
 import { REGION_IDS } from '../core/regions'
-import { GROUPINGS, MEASURE_NAMES, PERIODS, type AppState } from '../core/types'
+import { GROUPINGS, OPPONENTS, PERIODS, type AppState } from '../core/types'
 import { openStore } from '../data/store'
 import { createDataDragon, DATA_DRAGON_URL } from '../sources/dataDragon'
 import { onlyKnownSources } from '../sources/http'
 import type { Clock } from '../sources/limiter'
 import { createRiot, riotAddress, RIOT_ORIGINS } from '../sources/riot'
 import { createKeyStore } from './keyStore'
-import { createPictures } from './pictures'
+import { createPictures, type PictureKind } from './pictures'
 import { createService, type Service } from './service'
 import { createSync } from './sync'
 
@@ -80,11 +80,11 @@ function start() {
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, decide) => decide(false))
   protocol.handle('app', async (request) => {
     const path = decodeURIComponent(new URL(request.url).pathname)
-    const champion = /^\/champion\/(\d{1,6})\.png$/.exec(path)
-    if (champion) {
-      const picture = await pictures?.get(Number(champion[1]))
+    const [, kind, id] = /^\/(portrait|artwork)\/(\d{1,6})$/.exec(path) ?? []
+    if (kind) {
+      const picture = await pictures?.get(kind as PictureKind, Number(id))
       if (!picture) return new Response(null, { status: 404 })
-      return new Response(Buffer.from(picture), { headers: { 'content-type': 'image/png' } })
+      return new Response(Buffer.from(picture), { headers: { 'content-type': kind === 'portrait' ? 'image/png' : 'image/jpeg' } })
     }
     const file = resolve(UI_FOLDER, `.${path}`)
     if (!file.startsWith(UI_FOLDER + sep)) return new Response(null, { status: 404 })
@@ -151,11 +151,14 @@ function start() {
   })
   handle('openRiotPage', nothing, () => shell.openExternal(RIOT_PAGE))
   if (service) {
-    const { submitKey, getOverview, getStatistics, addAccount, reconnectAccount, removeAccount, moveAccount, selectAccounts, update } = service
+    const { submitKey, getOverview, getStatistics, getChampion, addAccount, reconnectAccount, removeAccount, moveAccount, selectAccounts, update } = service
     const filters = z.object({ period: z.enum(PERIODS), queue: z.enum(QUEUES).nullable(), role: z.enum(ROLES).nullable() })
     handle('submitKey', z.tuple([text]), submitKey)
-    handle('getOverview', z.tuple([filters, z.number().int().positive()]), getOverview)
-    handle('getStatistics', z.tuple([filters, z.enum(GROUPINGS), z.enum(MEASURE_NAMES)]), getStatistics)
+    const positive = z.number().int().positive()
+    const opponents = z.enum(OPPONENTS)
+    handle('getOverview', z.tuple([filters, positive]), getOverview)
+    handle('getStatistics', z.tuple([filters, z.enum(GROUPINGS), opponents]), getStatistics)
+    handle('getChampion', z.tuple([filters, positive, opponents, positive]), getChampion)
     handle('addAccount', z.tuple([text, z.enum(REGION_IDS)]), addAccount)
     handle('reconnectAccount', z.tuple([id, text]), reconnectAccount)
     handle('removeAccount', z.tuple([id]), removeAccount)

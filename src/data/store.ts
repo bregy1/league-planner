@@ -10,7 +10,7 @@ import { gunzipSync, gzipSync } from 'node:zlib'
 import { COUNTED_QUEUES, goldAt15, MINUTE_15, seasonOf, type Course, type Match } from '../core/match'
 import type { RegionId } from '../core/regions'
 import type { Game } from '../core/stats'
-import { SOURCES, type Champion, type DataProblem, type Problem, type Progress, type SourceId, type SourceRecord } from '../core/types'
+import { SOURCES, type Champion, type DataProblem, type Enemy, type Problem, type Progress, type SourceId, type SourceRecord } from '../core/types'
 import { account, champion, match, matchCourse, matchPlayer, matchRaw, sourceState, syncJob } from './schema'
 
 /** spec: ACC-012.S2, ACC-014.S6 — after so many failed updates a match or its course is given up. */
@@ -69,6 +69,8 @@ export interface Store {
   currentSeason(): Promise<number | null>
   /** Counted games of these accounts, newest first. */
   games(accountIds: string[]): Promise<Game[]>
+  /** The enemies in the counted games of these accounts, by the ID of the game. Without a champion: in all of them. */
+  enemies(accountIds: string[], championId?: number): Promise<Map<string, Enemy[]>>
   championVersion(): Promise<string | null>
   champion(id: number): Promise<ChampionRow | null>
   saveChampions(version: string, champions: ChampionRow[], at: number): Promise<void>
@@ -147,6 +149,12 @@ function createStore(sqlite: Database.Database): Store {
     ne(other.side, matchPlayer.side),
     eq(other.role, matchPlayer.role),
   )
+
+  /** Champions get their name as Data Dragon writes it, and until that is known, as Riot writes it in the match. */
+  function championNames() {
+    const names = new Map(db.select({ id: champion.riotId, name: champion.name }).from(champion).all().map((c) => [c.id, c.name]))
+    return (id: number, name: string): Champion => ({ id, name: names.get(id) ?? name })
+  }
 
   /** spec: STAT-008.S3 */
   async function currentSeason() {
@@ -398,8 +406,7 @@ function createStore(sqlite: Database.Database): Store {
       renewCourse(riotMatchId)
     },
     async games(accountIds) {
-      const names = new Map(db.select({ id: champion.riotId, name: champion.name }).from(champion).all().map((c) => [c.id, c.name]))
-      const named = (id: number, name: string): Champion => ({ id, name: names.get(id) ?? name })
+      const named = championNames()
       const rows = db
         .select({
           id: matchPlayer.id,
@@ -440,6 +447,30 @@ function createStore(sqlite: Database.Database): Store {
           // spec: STAT-009
           gold: ownGold === null || otherGold === null ? null : ownGold - otherGold,
         }))
+    },
+    async enemies(accountIds, championId) {
+      const named = championNames()
+      const enemies = new Map<string, Enemy[]>()
+      const rows = db
+        .select({ id: matchPlayer.id, championId: other.championId, championName: other.championName, role: other.role })
+        .from(matchPlayer)
+        .innerJoin(match, eq(match.id, matchPlayer.matchId))
+        .innerJoin(other, and(eq(other.matchId, matchPlayer.matchId), ne(other.side, matchPlayer.side)))
+        .where(
+          and(
+            inArray(matchPlayer.accountId, accountIds),
+            counted,
+            championId === undefined ? undefined : eq(matchPlayer.championId, championId),
+          ),
+        )
+        .all()
+      for (const { id, championId, championName, role } of rows) {
+        const enemy = { champion: named(championId, championName), role }
+        const same = enemies.get(id)
+        if (same) same.push(enemy)
+        else enemies.set(id, [enemy])
+      }
+      return enemies
     },
     async championVersion() {
       return db.select({ version: champion.version }).from(champion).limit(1).get()?.version ?? null

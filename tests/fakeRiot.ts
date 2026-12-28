@@ -55,6 +55,8 @@ export interface GameOptions {
   gold?: number
   patch?: string
   championId?: number
+  /** Champions of the enemies, by their role. */
+  against?: Record<string, number>
   server?: string
   number?: number
 }
@@ -83,6 +85,22 @@ export const CHAMPIONS = [
   { id: 'Thresh', key: '412', name: 'Thresh' },
   { id: 'LeeSin', key: '64', name: 'Lee Sin' },
 ]
+/** Only in games that ask for them. */
+const MORE_CHAMPIONS = [
+  { id: 'Yasuo', key: '157', name: 'Yasuo' },
+  { id: 'Zed', key: '238', name: 'Zed' },
+  { id: 'Sylas', key: '517', name: 'Sylas' },
+  { id: 'Viktor', key: '112', name: 'Viktor' },
+  { id: 'Lux', key: '99', name: 'Lux' },
+  { id: 'Syndra', key: '134', name: 'Syndra' },
+  { id: 'Leona', key: '89', name: 'Leona' },
+]
+const ALL_CHAMPIONS = [...CHAMPIONS, ...MORE_CHAMPIONS]
+/** All white, which is the hardest ground for the bright texts of the app. */
+const JPEG = Buffer.from(
+  'C:/Program Files/Git/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk/2wBDAQ4ODhMREyYVFSZPNS01T09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0/wAARCAAJABADASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAf/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAAAP/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AKcAD/Z',
+  'base64',
+)
 const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
   'base64',
@@ -117,12 +135,14 @@ export function createFakeRiot(now: () => number = Date.now) {
       const role = options.role ?? 'TOP'
       const roles = [role, ...ROLES.filter((r) => r !== role)].slice(0, 5)
       const entries = Array.from({ length: 10 }, (_, index): FakeEntry => {
-        const champion = CHAMPIONS[(number + index) % CHAMPIONS.length]!
         const first = index === 0
+        const wanted = first ? options.championId : index > 4 ? options.against?.[roles[index % 5]!] : undefined
+        const usual = CHAMPIONS[(number + index) % CHAMPIONS.length]!
+        const champion = ALL_CHAMPIONS.find(({ key }) => Number(key) === wanted) ?? usual
         return {
           player: own[index],
           role: role === '' ? '' : roles[index % 5]!,
-          championId: first && options.championId ? options.championId : Number(champion.key),
+          championId: wanted ?? Number(champion.key),
           championName: champion.id,
           kills: (first ? options.kills : undefined) ?? (number + index) % 9,
           deaths: (first ? options.deaths : undefined) ?? (number + index) % 6,
@@ -252,11 +272,15 @@ export function createFakeRiot(now: () => number = Date.now) {
       if (fault) return { ...send(503, {}), ...fault }
       if (path === '/api/versions.json') return send(200, [fake.patch, '16.23.1'])
       if (path === `/cdn/${fake.patch}/data/en_US/champion.json`) {
-        return send(200, { data: Object.fromEntries(CHAMPIONS.map((champion) => [champion.id, champion])) })
+        return send(200, { data: Object.fromEntries(ALL_CHAMPIONS.map((champion) => [champion.id, champion])) })
       }
       const picture = /^\/cdn\/16\.24\.1\/img\/champion\/(\w+)\.png$/.exec(path)
-      if (picture && CHAMPIONS.some(({ id }) => id === picture[1])) {
+      if (picture && ALL_CHAMPIONS.some(({ id }) => id === picture[1])) {
         return { status: 200, body: PNG, headers: { 'content-type': 'image/png' } }
+      }
+      const artwork = /^\/cdn\/img\/champion\/splash\/(\w+)_0\.jpg$/.exec(path)
+      if (artwork && ALL_CHAMPIONS.some(({ id }) => id === artwork[1])) {
+        return { status: 200, body: JPEG, headers: { 'content-type': 'image/jpeg' } }
       }
       return send(403, {})
     },

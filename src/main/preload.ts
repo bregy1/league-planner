@@ -6,7 +6,9 @@ const api: Api = {
   submitKey: (input) => ipcRenderer.invoke('submitKey', input),
   openRiotPage: () => ipcRenderer.invoke('openRiotPage'),
   getOverview: (filters, recentGames) => ipcRenderer.invoke('getOverview', filters, recentGames),
-  getStatistics: (filters, grouping, measure) => ipcRenderer.invoke('getStatistics', filters, grouping, measure),
+  getStatistics: (filters, grouping, opponents) => ipcRenderer.invoke('getStatistics', filters, grouping, opponents),
+  getChampion: (filters, championId, opponents, recentGames) =>
+    ipcRenderer.invoke('getChampion', filters, championId, opponents, recentGames),
   addAccount: (riotId, region) => ipcRenderer.invoke('addAccount', riotId, region),
   reconnectAccount: (id, riotId) => ipcRenderer.invoke('reconnectAccount', id, riotId),
   removeAccount: (id) => ipcRenderer.invoke('removeAccount', id),

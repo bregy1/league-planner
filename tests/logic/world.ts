@@ -9,7 +9,7 @@ import { createSync } from '../../src/main/sync'
 import { createDataDragon, DATA_DRAGON_URL } from '../../src/sources/dataDragon'
 import { onlyKnownSources, type Fetch } from '../../src/sources/http'
 import { createRiot, RIOT_ORIGINS } from '../../src/sources/riot'
-import type { Filters, Grouping, Measure } from '../../src/core/types'
+import type { Filters, Grouping, OpponentKind } from '../../src/core/types'
 import { createFakeRiot, type Answer } from '../fakeRiot'
 
 export const KEY = 'RGAPI-good-1111'
@@ -103,10 +103,15 @@ export function createWorld() {
       if (overview.kind !== 'numbers') throw new Error(overview.reason)
       return overview
     },
-    async statistics(grouping: Grouping = 'champion', measure: Measure = 'winRate', filters: Partial<Filters> = {}) {
-      const statistics = await world.service.getStatistics({ ...ALL_GAMES, ...filters }, grouping, measure)
+    async statistics(grouping: Grouping = 'champion', filters: Partial<Filters> = {}, opponents: OpponentKind = 'lane') {
+      const statistics = await world.service.getStatistics({ ...ALL_GAMES, ...filters }, grouping, opponents)
       if (statistics.kind !== 'numbers') throw new Error(statistics.reason)
       return statistics
+    },
+    async champion(id: number, filters: Partial<Filters> = {}, opponents: OpponentKind = 'lane', recent = 20) {
+      const page = await world.service.getChampion({ ...ALL_GAMES, ...filters }, id, opponents, recent)
+      if (page.kind !== 'numbers') throw new Error(page.reason)
+      return page
     },
     /** Resolves when there is nothing left to load, or already when only the gold at 15 minutes is left. */
     async idle(withGold = true) {

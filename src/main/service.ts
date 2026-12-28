@@ -1,17 +1,31 @@
-import { sameRiotId } from '../core/match'
+import { QUEUES, ROLES, sameRiotId } from '../core/match'
 import type { RegionId } from '../core/regions'
 import { canBeSent, cleanKey, keyEnd, parseRiotId, patchName, withState } from '../core/rules'
-import { filterGames, groupGames, kda, keyNumbers, perMinute, sortGroups, trend, type Game } from '../core/stats'
+import {
+  afterLane,
+  byLength,
+  compareNumbers,
+  filterGames,
+  groupGames,
+  kda,
+  keyNumbers,
+  matchups,
+  perMinute,
+  sortGroups,
+  type Game,
+} from '../core/stats'
 import type {
   Account,
   AddResult,
   AppState,
+  ChampionPage,
   Empty,
   EmptyReason,
   Filters,
   Grouping,
   KeyResult,
-  Measure,
+  Matchup,
+  OpponentKind,
   Overview,
   RecentGame,
   Scope,
@@ -30,6 +44,14 @@ const DAY = 24 * 60 * 60 * 1000
 const PATIENCE = 5_000
 /** spec: STAT-011 */
 const MOST_PLAYED = 7
+
+/** The games of a page. */
+interface Selection {
+  kind: 'games'
+  accountIds: string[]
+  scope: Scope
+  games: Game[]
+}
 
 interface Parts {
   store: Store
@@ -91,15 +113,21 @@ export function createService({ store, keys, riot, sync, dataDragon, clock, loca
   }
 
   /** spec: STAT-001, STAT-006, STAT-007 — the games of a page, or why there are none. */
-  async function select(filters: Filters): Promise<Empty | { kind: 'games'; scope: Scope; games: Game[] }> {
+  async function select(filters: Filters): Promise<Empty | Selection> {
     const accounts = await shownAccounts()
     const ticked = accounts.filter((account) => account.selected)
-    const all = await store.games(ticked.map(({ id }) => id))
+    const accountIds = ticked.map(({ id }) => id)
+    const all = await store.games(accountIds)
     if (all.length === 0) return { kind: 'empty', reason: await emptyReason(accounts, ticked) }
     const games = filterGames(all, filters, clock.now(), await store.currentSeason())
     const oldest = games.at(-1)
     if (!oldest) return { kind: 'empty', reason: 'filtered' }
-    return { kind: 'games', scope: { accounts: ticked.length, games: games.length, since: oldest.startedAt }, games }
+    return { kind: 'games', accountIds, scope: { accounts: ticked.length, games: games.length, since: oldest.startedAt }, games }
+  }
+
+  /** spec: STAT-017 */
+  async function matchupsOf(games: Game[], accountIds: string[], kind: OpponentKind, championId?: number): Promise<Matchup[]> {
+    return matchups(games, kind === 'lane' ? new Map() : await store.enemies(accountIds, championId), kind)
   }
 
   async function update(): Promise<void> {
@@ -123,29 +151,55 @@ export function createService({ store, keys, riot, sync, dataDragon, clock, loca
       }
     },
 
-    /** spec: STAT-001 to STAT-011 */
+    /** spec: STAT-001 to STAT-009, STAT-011, STAT-020 */
     async getOverview(filters: Filters, recentGames: number): Promise<Overview> {
       // spec: STAT-007.S5
       const found = await select({ ...filters, role: null })
       if (found.kind === 'empty') return found
       const { scope, games } = found
       const champions = sortGroups(groupGames(games, 'champion'), 'games', true, ({ champion }) => champion!.name)
+      const played = (grouping: 'queue' | 'role', order: readonly string[]) => {
+        const groups = groupGames(games, grouping)
+        return order.flatMap((name) => groups.find(({ key }) => key === name) ?? [])
+      }
       return {
         kind: 'numbers',
         ...scope,
         ...keyNumbers(games),
-        trend: trend(games, 'winRate'),
         mostPlayed: champions.slice(0, MOST_PLAYED),
+        queues: played('queue', QUEUES),
+        roles: played('role', ROLES),
         recent: games.slice(0, recentGames).map(toRecentGame),
       }
     },
 
-    /** spec: STAT-007 to STAT-014 */
-    async getStatistics(filters: Filters, grouping: Grouping, measure: Measure): Promise<Statistics> {
+    /** spec: STAT-007 to STAT-009, STAT-012 to STAT-014, STAT-017 */
+    async getStatistics(filters: Filters, grouping: Grouping, opponents: OpponentKind): Promise<Statistics> {
       const found = await select(filters)
       if (found.kind === 'empty') return found
-      const { scope, games } = found
-      return { kind: 'numbers', ...scope, trend: trend(games, measure), groups: groupGames(games, grouping) }
+      const { scope, games, accountIds } = found
+      const matchups = await matchupsOf(games, accountIds, opponents)
+      return { kind: 'numbers', ...scope, matchups, groups: groupGames(games, grouping) }
+    },
+
+    /** spec: STAT-016 to STAT-019, STAT-022 */
+    async getChampion(filters: Filters, championId: number, opponents: OpponentKind, recentGames: number): Promise<ChampionPage> {
+      const found = await select(filters)
+      if (found.kind === 'empty') return found.reason === 'filtered' ? { ...found, reason: 'champion' } : found
+      const games = found.games.filter(({ champion }) => champion.id === championId)
+      const oldest = games.at(-1)
+      if (!oldest) return { kind: 'empty', reason: 'champion' }
+      return {
+        kind: 'numbers',
+        accounts: found.scope.accounts,
+        games: games.length,
+        since: oldest.startedAt,
+        ...compareNumbers(games, found.games),
+        matchups: await matchupsOf(games, found.accountIds, opponents, championId),
+        lane: afterLane(games),
+        length: byLength(games),
+        recent: games.slice(0, recentGames).map(toRecentGame),
+      }
     },
 
     /** spec: SET-002, SET-003, SET-004 */

@@ -18,7 +18,7 @@ export function Champion({ champion, attempt }: Props) {
           {initials(champion.name)}
         </span>
       ) : (
-        <img className="portrait" src={`/champion/${champion.id}.png`} alt="" onError={() => setFailed(attempt)} />
+        <img className="portrait" src={`/portrait/${champion.id}`} alt="" onError={() => setFailed(attempt)} />
       )}
       <span>{champion.name}</span>
     </span>

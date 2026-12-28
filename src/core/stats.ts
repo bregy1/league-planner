@@ -1,5 +1,20 @@
-import { seasonOf, type QueueName, type Role } from './match'
-import type { Champion, Filters, Group, Grouping, KeyNumber, Measure, SortColumn, Trend } from './types'
+import { ROLES, seasonOf, type QueueName, type Role } from './match'
+import {
+  LANES,
+  LENGTHS,
+  type Champion,
+  type ComparedNumber,
+  type Enemy,
+  type Filters,
+  type Group,
+  type Grouping,
+  type KeyNumber,
+  type Matchup,
+  type Measure,
+  type OpponentKind,
+  type Situation,
+  type SortColumn,
+} from './types'
 
 /** A counted game from the view of one own account. */
 export interface Game {
@@ -27,9 +42,6 @@ const LAST = 20
 const ENOUGH = 40
 /** Results shown per group. */
 const RESULTS = 10
-/** spec: A-35 */
-const MOST_POINTS = 200
-
 type Sum = ReturnType<typeof add>
 
 export const MEASURES: Record<Measure, { digits: number; of(sum: Sum): number }> = {
@@ -112,24 +124,18 @@ export function keyNumbers(games: Game[]): { wins: number; losses: number; numbe
   return { wins, losses: total - wins, numbers }
 }
 
-/** spec: STAT-010, A-35 — `games` is sorted, newest first. The points are in the order the games were played. */
-export function trend(games: Game[], measure: Measure): Trend {
-  const counted = known(games, measure)
-  // How many points there would be, each one a game with the 19 before it.
-  const possible = counted.length - LAST + 1
-  const amount = possible > 1 ? Math.min(possible, MOST_POINTS) : 0
-  const points = Array.from({ length: amount }, (_, point) => {
-    // Evenly from the oldest to the newest, both included.
-    const i = Math.round(((amount - 1 - point) * (possible - 1)) / (amount - 1))
-    return { value: valueOf(counted.slice(i, i + LAST), measure)!, at: counted[i]!.startedAt }
+/** spec: STAT-016 — `own` are the games with the champion, `all` the ones with any. */
+export function compareNumbers(own: Game[], all: Game[]): { wins: number; losses: number; numbers: ComparedNumber[] } {
+  const numbers = (Object.keys(MEASURES) as Measure[]).map((measure): ComparedNumber => {
+    const { digits } = MEASURES[measure]
+    const counted = known(own, measure)
+    const [value, average] = [valueOf(counted, measure), valueOf(known(all, measure), measure)]
+    // From the rounded values, as in `keyNumbers`. Where the value is known, the average is too.
+    const difference = value === null ? null : round(value - average!, digits)
+    return { measure, digits, games: counted.length, value, average, difference }
   })
-  return {
-    measure,
-    digits: MEASURES[measure].digits,
-    games: counted.length,
-    average: valueOf(counted, measure),
-    points,
-  }
+  const { games, wins } = add(own)
+  return { wins, losses: games - wins, numbers }
 }
 
 const GROUP_OF: Record<Grouping, (game: Game) => { key: string; champion?: Champion | null }> = {
@@ -184,3 +190,96 @@ export function sortGroups(groups: Group[], column: SortColumn, descending: bool
 
 /** spec: STAT-014 */
 export const FEW = 10
+
+/** spec: A-36 — the two enemies who matter for a role. The same pair is the same for both sides of it. */
+const DUO: Record<Role, [Role, Role]> = {
+  TOP: ['TOP', 'JUNGLE'],
+  JUNGLE: ['MIDDLE', 'JUNGLE'],
+  MIDDLE: ['MIDDLE', 'JUNGLE'],
+  BOTTOM: ['BOTTOM', 'UTILITY'],
+  UTILITY: ['BOTTOM', 'UTILITY'],
+}
+
+/** spec: STAT-017.S4 to STAT-017.S6 — each opponent a game counts for: one champion, or two for a duo. */
+function opponentsIn({ role, opponent }: Game, enemies: Enemy[], kind: OpponentKind): Enemy[][] {
+  if (kind === 'any') return enemies.map((enemy) => [enemy])
+  if (kind === 'lane') return opponent ? [[{ champion: opponent, role }]] : []
+  const roles: Role[] = kind === 'jungler' ? ['JUNGLE'] : role ? DUO[role] : []
+  const found = roles.flatMap((wanted) => enemies.find((enemy) => enemy.role === wanted) ?? [])
+  return found.length > 0 && found.length === roles.length ? [found] : []
+}
+
+/** spec: STAT-017 — `enemiesOf` holds the enemies by the ID of the game. For the lane opponent it is not needed. */
+export function matchups(games: Game[], enemiesOf: ReadonlyMap<string, Enemy[]>, kind: OpponentKind): Matchup[] {
+  const found = new Map<string, { champions: Champion[]; games: Game[]; roles: Map<Role, number> }>()
+  for (const game of games) {
+    for (const enemies of opponentsIn(game, enemiesOf.get(game.id) ?? [], kind)) {
+      const champions = enemies.map(({ champion }) => champion)
+      const key = champions.map(({ id }) => id).join('+')
+      let matchup = found.get(key)
+      if (!matchup) found.set(key, (matchup = { champions, games: [], roles: new Map() }))
+      matchup.games.push(game)
+      for (const { role } of enemies) if (role) matchup.roles.set(role, (matchup.roles.get(role) ?? 0) + 1)
+    }
+  }
+  return [...found].map(([key, { champions, games, roles }]): Matchup => {
+    const { wins } = add(games)
+    return {
+      key,
+      champions,
+      roles: ROLES.filter((role) => roles.has(role)).toSorted((a, b) => roles.get(b)! - roles.get(a)!),
+      games: games.length,
+      wins,
+      losses: games.length - wins,
+      winRate: valueOf(games, 'winRate')!,
+      gold: valueOf(known(games, 'gold'), 'gold'),
+    }
+  })
+}
+
+/** spec: STAT-017.S1, STAT-017.S2 — equal win rates: more games first, then by name. */
+export function sortMatchups(list: Matchup[], first: 'hardest' | 'best'): Matchup[] {
+  const direction = first === 'hardest' ? 1 : -1
+  const name = ({ champions }: Matchup) => champions.map((champion) => champion.name).join()
+  return list.toSorted(
+    // Without dividing, so that 1 of 3 and 2 of 6 are exactly the same.
+    (a, b) => direction * (a.wins * b.games - b.wins * a.games) || b.games - a.games || name(a).localeCompare(name(b)),
+  )
+}
+
+/** For 80%: one in ten lies below and one in ten above. */
+const Z = 1.2816
+
+/** spec: A-39 — Wilson's interval, in percent. */
+function likelyRange(wins: number, games: number): [number, number] {
+  const share = wins / games
+  const scale = 1 + Z ** 2 / games
+  const middle = (share + Z ** 2 / (2 * games)) / scale
+  const reach = (Z * Math.sqrt((share * (1 - share)) / games + Z ** 2 / (4 * games ** 2))) / scale
+  return [100 * Math.max(0, middle - reach), 100 * Math.min(1, middle + reach)]
+}
+
+function situation<Key extends string>(key: Key, games: Game[]): Situation<Key> {
+  const { wins } = add(games)
+  const [winRate, range] = games.length > 0 ? [(100 * wins) / games.length, likelyRange(wins, games.length)] : [null, null]
+  return { key, games: games.length, wins, losses: games.length - wins, winRate, range }
+}
+
+/** spec: A-37 */
+const EVEN = 300
+
+/** spec: STAT-018 */
+export function afterLane(games: Game[]) {
+  const counted = known(games, 'gold')
+  const of = (gold: number) => (gold > EVEN ? 'ahead' : gold < -EVEN ? 'behind' : 'even')
+  return { games: counted.length, rows: LANES.map((lane) => situation(lane, counted.filter(({ gold }) => of(gold!) === lane))) }
+}
+
+/** spec: A-38 — where the next group begins, in seconds. */
+const LIMITS = [25, 30, 35].map((minutes) => minutes * 60)
+
+/** spec: STAT-019 */
+export function byLength(games: Game[]) {
+  const of = (seconds: number) => LIMITS.filter((limit) => seconds >= limit).length
+  return LENGTHS.map((length, index) => situation(length, games.filter(({ seconds }) => of(seconds) === index)))
+}

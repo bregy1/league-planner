@@ -14,14 +14,17 @@ interface Parts {
   changed(): void
 }
 
-/** spec: NFR-OFFL-001.S2 — every champion picture is fetched once and then kept on this PC. */
+/** The small square one, and the large one behind the key numbers (STAT-021). */
+export type PictureKind = 'portrait' | 'artwork'
+
+/** spec: NFR-OFFL-001.S2, STAT-021.S2 — every champion picture is fetched once and then kept on this PC. */
 export function createPictures({ folder, store, dataDragon, clock, changed }: Parts) {
-  const loading = new Map<number, Promise<Uint8Array | null>>()
+  const loading = new Map<string, Promise<Uint8Array | null>>()
   /** One request at a time, as the constitution asks. */
   let last: Promise<unknown> = Promise.resolve()
   let failures = 0
 
-  async function fetchPicture(id: number, file: string): Promise<Uint8Array | null> {
+  async function fetchPicture(kind: PictureKind, id: number, file: string): Promise<Uint8Array | null> {
     const before = failures
     await last
     // The one before got no answer, so this one would not get one either.
@@ -29,7 +32,7 @@ export function createPictures({ folder, store, dataDragon, clock, changed }: Pa
     try {
       const [champion, version] = [await store.champion(id), await store.championVersion()]
       if (!champion || !version) return null
-      const picture = await dataDragon.picture(version, champion.key)
+      const picture = await (kind === 'portrait' ? dataDragon.portrait(version, champion.key) : dataDragon.artwork(champion.key))
       await store.recordSuccess('dataDragon', clock.now())
       mkdirSync(folder, { recursive: true })
       await writeFile(`${file}.new`, picture)
@@ -48,13 +51,13 @@ export function createPictures({ folder, store, dataDragon, clock, changed }: Pa
 
   return {
     /** Null when the picture is neither stored nor available now. */
-    async get(id: number): Promise<Uint8Array | null> {
-      const file = join(folder, `${id}.png`)
+    async get(kind: PictureKind, id: number): Promise<Uint8Array | null> {
+      const file = join(folder, kind === 'portrait' ? `${id}.png` : `${id}-artwork.jpg`)
       if (existsSync(file)) return readFile(file)
-      const started = loading.get(id)
+      const started = loading.get(file)
       if (started) return started
-      const running = fetchPicture(id, file).finally(() => loading.delete(id))
-      loading.set(id, running)
+      const running = fetchPicture(kind, id, file).finally(() => loading.delete(file))
+      loading.set(file, running)
       last = running
       return running
     },

@@ -1,6 +1,5 @@
 import { beforeEach, expect, it } from 'vitest'
-import { axisFor } from '../../src/core/axis'
-import { groupGames, keyNumbers, sortGroups, trend, type Game } from '../../src/core/stats'
+import { groupGames, keyNumbers, sortGroups, type Game } from '../../src/core/stats'
 import type { Filters, Group } from '../../src/core/types'
 import type { FakePlayer, GameOptions } from '../fakeRiot'
 import { ALL_GAMES, createWorld, DAY, HOUR, KEY, type World } from './world'
@@ -21,7 +20,7 @@ function play(games: GameOptions[], player = a) {
 const many = (count: number, game: GameOptions = {}) => Array<GameOptions>(count).fill(game)
 const results = (wins: number, count: number) => Array.from({ length: count }, (_, i) => ({ win: i < wins }))
 const count = async (filters: Partial<Filters>) => {
-  const answer = await world.service.getStatistics({ ...ALL_GAMES, ...filters }, 'champion', 'winRate')
+  const answer = await world.service.getStatistics({ ...ALL_GAMES, ...filters }, 'champion', 'lane')
   return answer.kind === 'numbers' ? answer.games : answer.reason
 }
 const row = async (grouping: Parameters<World['statistics']>[0], key: string | number) =>
@@ -39,12 +38,12 @@ it('@spec STAT-007.S2 STAT-007.S5 STAT-001.S3 every number follows the filters',
   expect(solo.recent).toHaveLength(6)
   expect(solo.recent.every(({ queue }) => queue === 'solo')).toBe(true)
   expect(solo.mostPlayed.reduce((sum, { games }) => sum + games, 0)).toBe(6)
-  expect(solo.trend.games).toBe(6)
   // The overview does not show the role, so it does not use it either.
   expect(await world.overview(20, { role: 'MIDDLE' })).toMatchObject({ games: 10 })
 
-  const mid = await world.statistics('role', 'winRate', { role: 'MIDDLE' })
-  expect(mid).toMatchObject({ games: 5, trend: { games: 5 } })
+  const mid = await world.statistics('role', { role: 'MIDDLE' })
+  expect(mid.games).toBe(5)
+  expect(mid.matchups.reduce((sum, { games }) => sum + games, 0)).toBe(5)
   expect(mid.groups).toMatchObject([{ key: 'MIDDLE', games: 5 }])
   expect(await count({ queue: 'flex' })).toBe(4)
   expect(await count({ queue: 'solo', role: 'TOP' })).toBe(1)
@@ -130,19 +129,6 @@ const games = (count: number, change: (index: number) => Partial<Game> = () => (
     ...change(index),
   }))
 
-it('@spec STAT-010.S1 STAT-010.S3 every point covers 20 games, and the last one is the "last 20"', async () => {
-  // 40 lost, then 20 won.
-  play([...results(0, 40), ...results(20, 20)])
-  await world.add('A#EUW')
-  const { trend, numbers } = await world.overview(60)
-  expect(trend.points).toHaveLength(41)
-  expect(trend.points.map(({ value }) => value)).toEqual([...Array(21).fill(0), ...Array.from({ length: 20 }, (_, i) => (i + 1) * 5)])
-  expect(trend.points.at(-1)!.value).toBe(numbers[0]!.last)
-  expect(trend.average).toBe(numbers[0]!.all)
-  expect(trend.points.at(-1)!.at).toBe((await world.overview()).recent[0]!.startedAt)
-  expect(trend.points.map(({ at }) => at)).toEqual(trend.points.map(({ at }) => at).sort((x, y) => x - y))
-})
-
 it('@spec STAT-009.S4 compares only when enough games have a value', () => {
   /** 60 games; the gold is known in the newest `count` ones. */
   const gold = (count: number) =>
@@ -157,28 +143,8 @@ it('@spec STAT-009.S4 compares only when enough games have a value', () => {
 })
 
 it('rounds a minus like a plus', () => {
-  const gold = (value: number) => trend([...games(1, () => ({ gold: value })), ...games(1, () => ({ gold: 0 }))], 'gold').average
+  const gold = (value: number) => groupGames([...games(1, () => ({ gold: value })), ...games(1, () => ({ gold: 0 }))], 'champion')[0]!.gold
   expect([gold(5), gold(-5), gold(-0.4)]).toEqual([3, -3, 0])
-})
-
-it('@spec STAT-010.S5 STAT-009.S4 needs 21 games with a value', () => {
-  expect(trend(games(20), 'winRate')).toMatchObject({ games: 20, points: [], average: 50 })
-  expect(trend(games(21), 'winRate').points).toHaveLength(2)
-  const some = games(60, (i) => ({ gold: i % 3 === 0 ? 600 : null }))
-  expect(trend(some, 'gold')).toMatchObject({ games: 20, points: [], average: 600 })
-  expect(trend([...some, ...games(3, () => ({ gold: 0 }))], 'gold').points.map(({ value }) => value)).toEqual([510, 540, 570, 600])
-  expect(trend(games(5), 'gold')).toMatchObject({ games: 0, average: null, points: [] })
-})
-
-it('@spec STAT-010.S1 draws a long line with fewer points, but always the newest one', () => {
-  for (const count of [218, 219, 220, 1_000, 5_000]) {
-    const { points } = trend(games(count), 'winRate')
-    expect(points).toHaveLength(Math.min(200, count - 19))
-    expect(new Set(points.map(({ at }) => at)).size).toBe(points.length)
-    expect(points.at(-1)!.at).toBe(1_000_000)
-    // The first point is the 20th game ever.
-    expect(points[0]!.at).toBe(1_000_000 - (count - 20))
-  }
 })
 
 it('@spec STAT-012.S1 STAT-012.S2 STAT-011.S1 groups by champion, calculated from the sums', async () => {
@@ -270,23 +236,4 @@ it('@spec STAT-013.S1 STAT-013.S2 STAT-013.S3 sorts by every column in both dire
   expect(order('gold', true)).toEqual(['Jinx', 'Zed', 'Ahri', 'Vi'])
   expect(order('gold', false)).toEqual(['Zed', 'Jinx', 'Ahri', 'Vi'])
   expect(order('last', true)).toEqual(['Jinx', 'Ahri', 'Zed', 'Vi'])
-})
-
-it('puts round numbers on an axis', () => {
-  const none: [number, number] = [-Infinity, Infinity]
-  expect(axisFor([42, 58.3], [0, 100])).toEqual({ low: 40, high: 60, ticks: [40, 45, 50, 55, 60], digits: 0 })
-  expect(axisFor([2.31, 2.9], [0, Infinity])).toEqual({ low: 2.2, high: 3, ticks: [2.2, 2.4, 2.6, 2.8, 3], digits: 1 })
-  expect(axisFor([-420, 380], none)).toEqual({ low: -600, high: 400, ticks: [-600, -400, -200, 0, 200, 400], digits: 0 })
-  // A flat line gets room on both sides, but not beyond what is possible.
-  expect(axisFor([100, 100], [0, 100])).toMatchObject({ low: 90, high: 100 })
-  expect(axisFor([0, 0], [0, 100])).toMatchObject({ low: 0, high: 1 })
-  expect(axisFor([0, 0], none)).toMatchObject({ low: -1, high: 1 })
-  for (let i = 0; i < 2_000; i++) {
-    const values = [Math.sin(i) * 10 ** (i % 5), Math.cos(i * 7) * 10 ** (i % 4)]
-    const { low, high, ticks } = axisFor(values, none)
-    expect(low).toBeLessThanOrEqual(Math.min(...values) + 1e-6)
-    expect(high).toBeGreaterThanOrEqual(Math.max(...values) - 1e-6)
-    expect(ticks.length).toBeGreaterThan(1)
-    expect(ticks.length).toBeLessThan(8)
-  }
 })
