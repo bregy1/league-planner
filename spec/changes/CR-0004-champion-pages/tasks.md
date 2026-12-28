@@ -35,9 +35,11 @@
 
 ## Wave 4
 
-- [ ] **CR-0004.T06** `/spec-verify CR-0004`
+- [x] **CR-0004.T06** `/spec-verify CR-0004`
   - **Depends on:** CR-0004.T04, CR-0004.T05
 
 ## Fix tasks (from /spec-verify)
 
 ## Verify log
+
+- 2026-12-28 01:25 · converged · missing 0 · partial 0 · contradicts 0 · unrequested 0 · lint 0 · tests 172/172 (127 logic, 44 app, 1 speed) · HEAD d47b9c3 clean

@@ -1,6 +1,6 @@
 # CR-0004 Champion pages and a look that leads the eye
 
-- **Type:** change · **Status:** approved · **Opened:** 2026-12-28
+- **Type:** change · **Status:** verified · **Opened:** 2026-12-28
 - **Intent:** The player opens a champion and sees at a glance how they do on it and against whom.
 
 ## Why
@@ -67,3 +67,4 @@ When closing:
 
 - 2026-12-28 drafted; content and look approved by the boss with two rounds of mockups ("yeah this starts to look good, especially the image is nice! I also like to see best matchups"; champion page before champion pool; "just show all, sorted by win rate")
 - 2026-12-28 approved: no open point left, small choices recorded as A-36 to A-40
+- 2026-12-28 verified: see the log in `tasks.md`; the review added A-41 and A-42
