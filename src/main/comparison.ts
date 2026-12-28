@@ -1,0 +1,114 @@
+// The call behind SCR-comparison. Collects what the maths needs. spec: SCOUT-012 to SCOUT-018, SCOUT-020
+import { compareTeams, type ComparePlayer } from '../core/compare'
+import { strengths } from '../core/counters'
+import { ROLES, type Role } from '../core/match'
+import { dayOf, daysBetween, type Comparison } from '../core/team'
+import type { Store } from '../data/store'
+import type { StoredTeam } from '../data/teams'
+import type { Clock } from '../sources/limiter'
+import type { CounterLoad } from './counterLoad'
+import { enemiesInOrder, membersOfTeam, oftenPlayed, outstanding, toTeamAccount, type Member } from './roster'
+import { publicStateOf } from './service'
+import type { Sync } from './sync'
+import type { TeamLoad, TeamLoadState } from './teamLoad'
+
+interface Parts {
+  store: Store
+  sync: Pick<Sync, 'isRunning'>
+  teamLoad: Pick<TeamLoad, 'state'>
+  counterLoad: Pick<CounterLoad, 'isRunning'>
+  clock: Clock
+}
+
+type Candidate = Member & { more: boolean }
+
+/** spec: SCOUT-020 — who plays a role, and who could. */
+function pick(members: Candidate[], role: Role, chosen: ReadonlySet<string>) {
+  const able = members.filter(({ place }) => place.role === role)
+  const starter = able.find(({ place }) => !place.substitute)
+  const choice = starter ? [starter, ...able.filter((member) => member !== starter)] : able
+  return {
+    member: able.find(({ player }) => chosen.has(player.id)) ?? starter,
+    choice: choice.map(({ player: { id, name } }) => ({ id, name })),
+  }
+}
+
+export function createComparison({ store, sync, teamLoad, counterLoad, clock }: Parts) {
+  async function candidates(team: StoredTeam, load: TeamLoadState): Promise<Candidate[]> {
+    const found: Candidate[] = []
+    for (const member of await membersOfTeam(store, team)) {
+      found.push({ ...member, more: (await outstanding(store, member, load.accounts)).left })
+    }
+    return found
+  }
+
+  async function toCompare({ player, accounts, games, place, more }: Candidate): Promise<ComparePlayer> {
+    return {
+      id: player.id,
+      name: player.name,
+      me: player.me,
+      substitute: place.substitute,
+      accounts: accounts.map(toTeamAccount),
+      games,
+      mastery: await store.mastery(accounts.map(({ id }) => id)),
+      loading: more,
+    }
+  }
+
+  return {
+    async getComparison(teamId: string | null, lineupIds: string[], gone: number[]): Promise<Comparison> {
+      const teams = await store.teams.list()
+      const today = dayOf(clock.now())
+      const enemies = enemiesInOrder(teams, today)
+      const own = teams.find(({ kind }) => kind === 'own')
+      const ownId = own ? { id: own.id } : null
+      // spec: SCOUT-012.S6 — also when the chosen one has been deleted in the meantime.
+      const enemy = enemies.find(({ id }) => id === teamId) ?? enemies[0]
+      if (!enemy) return { kind: 'noTeam', own: ownId }
+
+      const load = await teamLoad.state()
+      const them = await candidates(enemy, load)
+      const us = own ? await candidates(own, load) : []
+      const chosen = new Set(lineupIds)
+      const playing = ROLES.map((role) => ({ role, them: pick(them, role, chosen), us: pick(us, role, chosen) }))
+      const lanes: Parameters<typeof compareTeams>[0]['lanes'] = []
+      for (const lane of playing) {
+        lanes.push({
+          role: lane.role,
+          them: lane.them.member ? await toCompare(lane.them.member) : null,
+          us: lane.us.member ? await toCompare(lane.us.member) : null,
+          choice: { them: lane.them.choice, us: lane.us.choice },
+        })
+      }
+
+      const ours = playing.flatMap(({ us }) => us.member ?? [])
+      const champions = new Map((await store.champions()).map((champion) => [champion.id, champion]))
+      const found = compareTeams({
+        lanes,
+        gone: new Set(gone),
+        values: await store.publicValues([...new Set(ours.flatMap(({ games }) => games.map(({ champion }) => champion.id)))]),
+        strength: strengths(await store.championStats()),
+        champions,
+        now: clock.now(),
+      })
+      // spec: CNTR-001.S5 — the numbers that are loaded for the team, and how old those are that are used.
+      const wanted = ours.flatMap(oftenPlayed).map(({ championId, role }) => ({ champion: { id: championId }, role }))
+      const shown = found.lanes.flatMap(({ role, ours }) => ours.map(({ champion }) => ({ champion, role })))
+
+      const more = [...them, ...us].some((member) => member.more)
+      const { id, name, league, matchDay } = enemy
+      return {
+        kind: 'comparison',
+        team: { id, name, league, matchDay, daysLeft: matchDay === null ? null : daysBetween(today, matchDay) },
+        teams: enemies.map((each) => ({ id: each.id, name: each.name, matchDay: each.matchDay })),
+        own: ownId,
+        loadedAt: them.some((member) => member.more) ? null : enemy.lookedAt,
+        loading: more && (load.running || load.waiting !== null || sync.isRunning()),
+        ...found,
+        public: await publicStateOf(store, counterLoad.isRunning(), wanted, shown),
+      }
+    },
+  }
+}
+
+export type ComparisonService = ReturnType<typeof createComparison>

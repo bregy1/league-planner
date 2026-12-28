@@ -1,0 +1,94 @@
+// The players of a team with their games and roles, for everything that shows or uses a team.
+import { lineup, type Place } from '../core/lineup'
+import { ROLES, type Role } from '../core/match'
+import { FEW, type Game } from '../core/stats'
+import { TEAM_GAMES, type TeamAccount } from '../core/team'
+import type { AccountRow, Store } from '../data/store'
+import type { StoredPlayer, StoredTeam } from '../data/teams'
+import type { TeamLoadState } from './teamLoad'
+import type { Wanted } from './counterLoad'
+
+/** spec: A-77 */
+const OFTEN_PLAYED = 6
+
+export interface Member {
+  player: StoredPlayer
+  /** For `me` all accounts in the sidebar, ticked or not (SCOUT-003). */
+  accounts: AccountRow[]
+  /** The newest first, over all accounts. */
+  games: Game[]
+  place: Place
+}
+
+export const isOwnShown = (account: AccountRow) => account.own && account.removedAt === null
+
+export const inRole = ({ games }: Pick<Member, 'games'>, role: Role | null) => games.filter((game) => game.role === role)
+
+/** spec: SCOUT-011 — in the order in which the players were entered. */
+export async function membersOfTeam(store: Store, team: StoredTeam): Promise<Member[]> {
+  const sidebar = team.players.some(({ me }) => me) ? (await store.accounts()).filter(isOwnShown) : []
+  const members: Omit<Member, 'place'>[] = []
+  for (const player of team.players) {
+    const accounts = player.me ? sidebar : player.accounts
+    const games = accounts.length > 0 ? (await store.games(accounts.map(({ id }) => id))).slice(0, TEAM_GAMES) : []
+    members.push({ player, accounts, games })
+  }
+  const places = lineup(
+    members.map(({ player: { id, role, substitute }, games }) => {
+      const byRole = Object.fromEntries(ROLES.map((each) => [each, inRole({ games }, each).length]))
+      return { id, role, substitute, games: byRole }
+    }),
+  )
+  return members.map((member) => ({ ...member, place: places.get(member.player.id)! }))
+}
+
+/** spec: SCOUT-001.S1 — the next match day first; past ones at the end, the latest first. */
+export function enemiesInOrder(teams: StoredTeam[], today: string): StoredTeam[] {
+  const past = (team: StoredTeam) => team.matchDay! < today
+  return teams
+    .filter(({ kind }) => kind === 'enemy')
+    .sort(
+      (a, b) =>
+        Number(past(a)) - Number(past(b)) ||
+        (past(a) ? -1 : 1) * a.matchDay!.localeCompare(b.matchDay!) ||
+        a.name.localeCompare(b.name),
+    )
+}
+
+/** spec: CNTR-001, A-77 — the champions a player plays often in their role, the most played first. */
+export function oftenPlayed(member: Member): Wanted[] {
+  const { role } = member.place
+  if (role === null) return []
+  const counts = new Map<number, number>()
+  for (const { champion } of inRole(member, role)) counts.set(champion.id, (counts.get(champion.id) ?? 0) + 1)
+  return [...counts]
+    .filter(([, games]) => games >= FEW)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, OFTEN_PLAYED)
+    .map(([championId]) => ({ championId, role }))
+}
+
+/** What is still to come for a player. */
+export async function outstanding(store: Store, { accounts, games }: Member, loads: TeamLoadState['accounts']) {
+  let open = 0
+  /** Nobody knows yet how many matches there are. */
+  let unlisted = false
+  for (const account of accounts) {
+    if (isOwnShown(account)) {
+      // The own update also loads older games, which a team does not need.
+      if (games.length >= TEAM_GAMES) continue
+      open += (await store.progress([account.id])).open
+      unlisted ||= !account.notFound && account.checkedAt === null
+    } else {
+      const load = loads.get(account.id)
+      open += load?.open ?? 0
+      unlisted ||= !load?.looked
+    }
+  }
+  return { open, unlisted, left: open > 0 || unlisted }
+}
+
+export function toTeamAccount({ id, name, tag, region, notFound, tier, division, points }: AccountRow): TeamAccount {
+  const rank = tier === null ? null : { tier, division: division ?? '', points: points ?? 0 }
+  return { id, name, tag, region, rank, notFound }
+}

@@ -13,17 +13,21 @@ import type { Clock } from '../sources/limiter'
 import { createRiot, riotAddress, RIOT_ORIGINS } from '../sources/riot'
 import { createLolalytics, LOLALYTICS_URL } from '../sources/lolalytics'
 import { createOpgg, OPGG_URL } from '../sources/opgg'
+import { createComparison, type ComparisonService } from './comparison'
 import { createCounterLoad } from './counterLoad'
-import { counterInputs, poolInputs } from './inputs'
+import { counterInputs, poolInputs, teamInputs } from './inputs'
 import { createKeyStore } from './keyStore'
 import { createPictures, type PictureKind } from './pictures'
 import { createService, wantedCounters, type Service } from './service'
 import { changeFolder, createLocation, dataFile, lookAt, picturesFolder, sameFolder } from './storage'
 import { createSync } from './sync'
+import { createTeamLoad } from './teamLoad'
+import { createTeamService, type TeamService } from './teamService'
 
 const RIOT_PAGE = 'https://developer.riotgames.com/'
 const SOURCE_PAGES = { opgg: 'https://op.gg/', lolalytics: 'https://lolalytics.com/' }
 const APP_ORIGIN = 'app://planner'
+const HOUR = 60 * 60 * 1000
 const UI_FOLDER = join(app.getAppPath(), 'out', 'ui')
 
 // Tests put a stand-in for Riot here. Only this PC is allowed, so the key can never be led elsewhere.
@@ -81,10 +85,13 @@ function createWindow() {
   void window.loadURL(`${APP_ORIGIN}/index.html`)
 }
 
+/** What the screens can ask of the core. */
+type Core = Service & TeamService & ComparisonService
+
 /** Everything that works with the data in one folder. */
 interface OpenData {
   folder: string
-  service: Service
+  service: Core
   pictures: ReturnType<typeof createPictures>
   /** Finishes what is running and closes the file. */
   close(): Promise<void>
@@ -162,29 +169,51 @@ function start() {
     const { store } = opened
     const wanted = (strength: Parameters<typeof wantedCounters>[1]) => wantedCounters(store, strength, clock.now())
     const counterLoad = createCounterLoad({ store, opgg, lolalytics, clock, wanted, changed: changedOften })
-    const sync = createSync({ store, riot, clock, changed: changedOften, finished: counterLoad.start })
+    // Started after each own update, and it waits while one runs. spec: SCOUT-006
+    const finished = () => {
+      counterLoad.start()
+      teamLoad.start()
+    }
+    const sync = createSync({ store, riot, clock, changed: changedOften, finished })
+    const teamsChanged = () => {
+      changedOften()
+      // At the end of a load the own team may have other champions than before (CNTR-001).
+      if (!teamLoad.isRunning()) counterLoad.start()
+    }
+    const teamLoad = createTeamLoad({ store, riot, sync, clock, changed: teamsChanged })
     const pictures = createPictures({ folder: picturesFolder(folder), store, dataDragon, clock, changed: changedOften })
-    const service = createService({ store, keys, riot, sync, dataDragon, counterLoad, clock, locale: () => app.getSystemLocale(), changed })
+    const own = createService({ store, keys, riot, sync, dataDragon, counterLoad, teamLoad, clock, locale: () => app.getSystemLocale(), changed })
+    const reconnect = own.reconnectAccount
+    const teams = createTeamService({ store, riot, sync, teamLoad, counterLoad, clock, changed, reconnect })
+    const service = { ...own, ...teams, ...createComparison({ store, sync, teamLoad, counterLoad, clock }) }
+    // Also so that a team is deleted in time while the app stays open (SCOUT-009.S1).
+    const hourly = setInterval(teamLoad.start, HOUR)
     data = {
       folder,
       service,
       pictures,
       async close() {
         data = undefined
-        await Promise.all([sync.stop(), pictures.stop(), counterLoad.stop()])
+        clearInterval(hourly)
+        await Promise.all([sync.stop(), pictures.stop(), counterLoad.stop(), teamLoad.stop()])
         await Promise.allSettled(running)
-        // One of those calls may have started an update.
+        // One of those calls may have started an update or a load.
         await sync.stop()
+        await teamLoad.stop()
         await counterLoad.stop()
         store.close()
       },
       quit() {
+        clearInterval(hourly)
         void sync.stop()
+        void teamLoad.stop()
         void counterLoad.stop()
         store.close()
       },
     }
+    // By now `open` has set the key and started the own update, which the loader of the teams waits for.
     track(service.open()).catch((error: unknown) => console.error(error))
+    teamLoad.start()
     return null
   }
   /** Remembers the problem, if there is one, for the message about it. */
@@ -255,7 +284,7 @@ function start() {
     changed()
   })
 
-  function handleData<T extends unknown[]>(name: string, input: z.ZodType<T>, action: (service: Service, ...input: T) => Promise<unknown>) {
+  function handleData<T extends unknown[]>(name: string, input: z.ZodType<T>, action: (service: Core, ...input: T) => Promise<unknown>) {
     handle(name, input, async (...values) => {
       await ready
       if (!data) throw new Error('No data')
@@ -279,6 +308,14 @@ function start() {
   handleData('getMatchups', counterInputs.getMatchups, (service, ...input) => service.getMatchups(...input))
   handleData('setMark', counterInputs.setMark, (service, ...input) => service.setMark(...input))
   handleData('saveMatchupNote', counterInputs.saveMatchupNote, (service, ...input) => service.saveMatchupNote(...input))
+  handleData('getTeams', nothing, (service) => service.getTeams())
+  handleData('saveTeam', teamInputs.saveTeam, (service, ...input) => service.saveTeam(...input))
+  handleData('removeTeam', teamInputs.team, (service, ...input) => service.removeTeam(...input))
+  handleData('keepTeam', teamInputs.keepTeam, (service, ...input) => service.keepTeam(...input))
+  handleData('renewTeam', teamInputs.team, (service, ...input) => service.renewTeam(...input))
+  handleData('setPlayerRole', teamInputs.setPlayerRole, (service, ...input) => service.setPlayerRole(...input))
+  handleData('correctRiotId', teamInputs.correctRiotId, (service, ...input) => service.correctRiotId(...input))
+  handleData('getComparison', teamInputs.getComparison, (service, ...input) => service.getComparison(...input))
   handleData('addAccount', z.tuple([text, z.enum(REGION_IDS)]), (service, ...input) => service.addAccount(...input))
   handleData('reconnectAccount', z.tuple([id, text]), (service, ...input) => service.reconnectAccount(...input))
   handleData('removeAccount', z.tuple([id]), (service, ...input) => service.removeAccount(...input))

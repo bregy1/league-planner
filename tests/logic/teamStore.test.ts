@@ -246,3 +246,77 @@ it('@spec SCOUT-010.S1 the migrations of teams and later only add to the data', 
   // A rebuilt table drops the old one inside the transaction, which could take matches with it (ADR-0006).
   for (const name of later) expect(readFileSync(join('drizzle', name), 'utf8'), name).not.toMatch(/DROP\s+TABLE|__new_|ON DELETE cascade/i)
 })
+
+const person = (name: string, puuid = `puuid-${name}`) => ({ puuid, name, tag: 'EUW' })
+/** A team with a wrong Riot ID that Riot does not know, and one match that was loaded under it before. */
+async function wrongId(players = [player('Kai', ['Wrong#EUW'])]) {
+  const id = await store.teams.save(enemy(players), 1)
+  const wrong = (await accountsOf(id))[0]!
+  const match = await save([riot.player('Wrong')], [wrong.id])
+  await store.addJobs(wrong.id, ['EUW1_555'], 1)
+  await store.changeAccount(wrong.id, { puuid: null, notFound: true }, 2)
+  return { id, wrong, match }
+}
+
+it('@spec SCOUT-005.S1 SCOUT-010.S1 gives the team a row for another person, and nothing of the former one stays', async () => {
+  const { id, wrong, match } = await wrongId()
+  const { id: next, existed } = await store.teams.correct(wrong.id, person('Right'), 'euw1', 3)
+  expect(existed).toBe(false)
+  expect(next).not.toBe(wrong.id)
+  expect(await accountsOf(id)).toMatchObject([{ id: next, name: 'Right', puuid: 'puuid-Right', own: false, notFound: false, checkedAt: null }])
+  expect((await store.allAccounts()).map((row) => row.id)).toEqual([next])
+  expect(await store.games([next])).toEqual([])
+  expect(await store.openMatches([next, wrong.id])).toEqual([])
+  expect(await store.rawMatch(match)).toBeNull()
+})
+
+it('@spec SCOUT-005.S1 keeps the row and what was loaded when it is the same person', async () => {
+  const id = await store.teams.save(enemy([player('Kai', ['Old#EUW'])]), 1)
+  const row = (await accountsOf(id))[0]!
+  await store.changeAccount(row.id, { puuid: 'puuid-Kai', notFound: true }, 2)
+  const match = await save([riot.player('Old')], [row.id])
+  expect(await store.teams.correct(row.id, person('New', 'puuid-Kai'), 'euw1', 3)).toEqual({ id: row.id, existed: true })
+  expect(await accountsOf(id)).toMatchObject([{ id: row.id, name: 'New', notFound: false }])
+  expect(await store.games([row.id])).toHaveLength(1)
+  expect(await store.rawMatch(match)).not.toBeNull()
+})
+
+it('@spec SCOUT-005.S1 SCOUT-010.S4 never makes a removed own account another person', async () => {
+  const own = await addOwn('Mine')
+  await store.changeAccount(own, { removedAt: 2, puuid: null, notFound: true }, 2)
+  const id = await store.teams.save(enemy([player('Kai', ['Mine#EUW'])]), 3)
+  expect((await accountsOf(id))[0]!.id).toBe(own)
+  const match = await save([riot.player('Mine')], [own])
+
+  const { id: next } = await store.teams.correct(own, person('Other'), 'euw1', 4)
+  expect(await accountsOf(id)).toMatchObject([{ id: next, name: 'Other', own: false }])
+  expect((await store.accounts())[0]).toMatchObject({ id: own, name: 'Mine', own: true, puuid: null, notFound: true, removedAt: 2 })
+  expect(await store.games([own])).toHaveLength(1)
+  expect(await store.games([next])).toEqual([])
+  expect(await store.countMatches()).toBe(1)
+  expect(await store.rawMatch(match)).not.toBeNull()
+})
+
+it('@spec SCOUT-005.S1 takes the own row of the person that exists', async () => {
+  const own = await addOwn('Rowan')
+  const { id, wrong } = await wrongId()
+  expect(await store.teams.correct(wrong.id, person('Rowan'), 'euw1', 3)).toEqual({ id: own, existed: true })
+  expect(await accountsOf(id)).toMatchObject([{ id: own, own: true, selected: true }])
+  expect((await store.allAccounts()).map((row) => row.id)).toEqual([own])
+})
+
+it('@spec SCOUT-005.S1 corrects the same wrong Riot ID in every team that has it', async () => {
+  const { id, wrong } = await wrongId()
+  const second = await store.teams.save(enemy([player('K', ['wrong#euw'])], { name: 'Hawks' }), 2)
+  const { id: next } = await store.teams.correct(wrong.id, person('Right'), 'euw1', 3)
+  for (const each of [id, second]) expect((await accountsOf(each)).map((row) => row.id)).toEqual([next])
+  expect(await store.allAccounts()).toHaveLength(1)
+})
+
+it('@spec SCOUT-001.S4 takes a person who is in the team already once', async () => {
+  const id = await store.teams.save(enemy([player('Kai', ['Wrong#EUW']), player('Lu', ['Lu#EUW'])]), 1)
+  const [wrong, lu] = await accountsOf(id)
+  expect(await store.teams.correct(wrong!.id, person('lu'), 'euw1', 3)).toEqual({ id: lu!.id, existed: true })
+  expect((await teamOf(id)).players.map((each) => each.accounts.map((row) => row.id))).toEqual([[], [lu!.id]])
+  expect((await store.allAccounts()).map((row) => row.id)).toEqual([lu!.id])
+})

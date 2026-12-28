@@ -48,7 +48,9 @@ import type { Clock } from '../sources/limiter'
 import type { Riot, RiotAccount } from '../sources/riot'
 import type { CounterLoad, Wanted } from './counterLoad'
 import type { KeyStore } from './keyStore'
+import { membersOfTeam, oftenPlayed } from './roster'
 import type { Sync } from './sync'
+import type { TeamLoad } from './teamLoad'
 
 const DAY = 24 * 60 * 60 * 1000
 /** spec: A-27 — how long the player waits in front of a dialog. */
@@ -62,24 +64,9 @@ interface Selection {
   games: Game[]
 }
 
-interface Parts {
-  store: Store
-  keys: KeyStore
-  riot: Riot
-  sync: Sync
-  dataDragon: DataDragon
-  counterLoad: Pick<CounterLoad, 'start' | 'isRunning'>
-  clock: Clock
-  locale(): string
-  /** Called when something changed that the screens show. */
-  changed(): void
-}
-
-export function createService({ store, keys, riot, sync, dataDragon, counterLoad, clock, locale, changed }: Parts) {
-  const shownAccounts = async () => (await store.accounts()).filter((account) => account.removedAt === null)
-
-  /** Asks Riot for an account while the player is waiting. */
-  async function lookUp(region: RegionId, input: string): Promise<RiotAccount | Extract<AddResult, { ok: false }>> {
+/** Asks Riot for an account while the player is waiting. */
+export function createLookUp({ store, riot, clock, changed }: Pick<Parts, 'store' | 'riot' | 'clock' | 'changed'>) {
+  return async (region: RegionId, input: string): Promise<RiotAccount | Extract<AddResult, { ok: false }>> => {
     const riotId = parseRiotId(input)
     if (!riotId) return { ok: false, reason: 'format' }
     try {
@@ -95,12 +82,67 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
       return { ok: false, reason: 'fault' }
     }
   }
+}
 
-  /** Whether a stored account is the one Riot described. Without a player ID only the name can tell. */
-  const isSame = (row: AccountRow, region: RegionId, found: RiotAccount) =>
-    row.puuid === null
-      ? row.region === region && sameRiotId(`${row.name}#${row.tag}`, `${found.name}#${found.tag}`)
-      : row.puuid === found.puuid
+/** Whether a stored account is the one Riot described. Without a player ID only the name can tell. */
+const isSame = (row: AccountRow, region: RegionId, found: RiotAccount) =>
+  row.puuid === null
+    ? row.region === region && sameRiotId(`${row.name}#${row.tag}`, `${found.name}#${found.tag}`)
+    : row.puuid === found.puuid
+
+/** The loader of the teams must not write for an account that is being deleted or put together. */
+export async function whileStill<T>(teamLoad: Pick<TeamLoad, 'start' | 'stop'> | undefined, change: () => Promise<T>): Promise<T> {
+  await teamLoad?.stop()
+  try {
+    return await change()
+  } finally {
+    teamLoad?.start()
+  }
+}
+
+/** spec: CNTR-001.S1, CNTR-008.S2, CNTR-012 — `members`: what is to be loaded; `shown`: whose numbers are on the page. */
+export async function publicStateOf(store: Store, loading: boolean, members: Loaded[], shown: Loaded[]): Promise<PublicState> {
+  const loads = (await store.publicLoads()).filter(({ loadedAt }) => loadedAt !== null)
+  const states = (await store.sources()).map(withState)
+  const of = ({ champion, role }: Loaded) => loads.filter((load) => load.championId === champion.id && load.role === role)
+  return {
+    loading,
+    loaded: members.filter((member) => of(member).length > 0).length,
+    wanted: members.length,
+    sources: PUBLIC_SOURCES.map((source) => {
+      const used = shown.flatMap(of).filter((load) => load.source === source)
+      const oldest = used.toSorted((a, b) => a.loadedAt! - b.loadedAt!)[0]
+      const failing = states.some((state) => state.source === source && state.state === 'failing')
+      return { source, patch: oldest?.patch ?? null, loadedAt: oldest?.loadedAt ?? null, failing }
+    }),
+  }
+}
+
+/** A champion in a role, as the public numbers are stored. */
+interface Loaded {
+  champion: { id: number }
+  role: Role | null
+}
+
+interface Parts {
+  store: Store
+  keys: KeyStore
+  riot: Riot
+  sync: Sync
+  dataDragon: DataDragon
+  counterLoad: Pick<CounterLoad, 'start' | 'isRunning'>
+  /** Stood still while something is written that it writes as well. */
+  teamLoad?: Pick<TeamLoad, 'start' | 'stop'>
+  clock: Clock
+  locale(): string
+  /** Called when something changed that the screens show. */
+  changed(): void
+}
+
+export function createService({ store, keys, riot, sync, dataDragon, counterLoad, teamLoad, clock, locale, changed }: Parts) {
+  const shownAccounts = async () => (await store.accounts()).filter((account) => account.removedAt === null)
+
+  const lookUp = createLookUp({ store, riot, clock, changed })
 
   /** What a team stored under a row of its own, for the same person, now belongs to the row that stays. */
   async function merge(rows: AccountRow[], keptId: string): Promise<void> {
@@ -168,23 +210,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
     return { kind: 'pool' as const, members, counters, names, strength }
   }
 
-  /** spec: CNTR-001.S1, CNTR-008.S2, CNTR-012 */
-  async function publicState(members: PoolMember[], shown: PoolMember[]): Promise<PublicState> {
-    const loads = (await store.publicLoads()).filter(({ loadedAt }) => loadedAt !== null)
-    const states = (await store.sources()).map(withState)
-    const of = ({ champion, role }: PoolMember) => loads.filter((load) => load.championId === champion.id && load.role === role)
-    return {
-      loading: counterLoad.isRunning(),
-      loaded: members.filter((member) => of(member).length > 0).length,
-      wanted: members.length,
-      sources: PUBLIC_SOURCES.map((source) => {
-        const used = shown.flatMap(of).filter((load) => load.source === source)
-        const oldest = used.toSorted((a, b) => a.loadedAt! - b.loadedAt!)[0]
-        const failing = states.some((state) => state.source === source && state.state === 'failing')
-        return { source, patch: oldest?.patch ?? null, loadedAt: oldest?.loadedAt ?? null, failing }
-      }),
-    }
-  }
+  const publicState = (members: PoolMember[], shown: PoolMember[]) => publicStateOf(store, counterLoad.isRunning(), members, shown)
 
   /** spec: CNTR-005.S4 — the role with the most own games. */
   const usualRole = (members: PoolMember[], games: (role: Role) => number): Role =>
@@ -372,18 +398,22 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
         return { ok: false, reason: 'notChecked' }
       }
       await store.recordSuccess('riot', clock.now())
+      // spec: SCOUT-006 — it asks with the old key and writes player IDs.
+      await teamLoad?.stop()
       if (key !== keys.load()) {
         // First, because an account without a player ID is simply looked up again, whichever key is stored.
         await sync.stop()
         await store.forgetPlayerIds(clock.now())
         if (!keys.save(key)) {
           sync.start()
+          teamLoad?.start()
           changed()
           return { ok: false, reason: 'notStored' }
         }
       }
       riot.setKey(key)
       sync.start()
+      teamLoad?.start()
       changed()
       return { ok: true }
     },
@@ -392,25 +422,27 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
     async addAccount(input: string, region: RegionId): Promise<AddResult> {
       const found = await lookUp(region, input)
       if ('ok' in found) return found
-      const now = clock.now()
-      // spec: SCOUT-010.S3 — the account may be known already because a team needs it. An own row comes first.
-      const rows = (await store.allAccounts()).filter((row) => isSame(row, region, found))
-      const same = rows.find((row) => row.own && row.removedAt === null) ?? rows[0]
-      if (same) await merge(rows, same.id)
-      if (same?.own && same.removedAt === null) return { ok: true, id: same.id, existed: true }
-      const id = same?.id ?? (await store.addAccount({ ...found, region }, now))
-      if (same) {
-        // Another region means other matches and another rank.
-        const moved = same.region === region ? {} : { region, tier: null, division: null, points: null }
-        // A team may have loaded only its newest matches, so all of them are listed again (ACC-009).
-        const back = { own: true, nameCheckedAt: now, notFound: false, removedAt: null, selected: true, checkedAt: null }
-        await store.changeAccount(id, { ...found, ...moved, ...back }, now)
-        if (same.region !== region) await store.forgetMastery(id, now)
-        await store.moveAccount(id, (await shownAccounts()).length - 1, now)
-      }
-      sync.start(id)
-      changed()
-      return { ok: true, id, existed: false }
+      return whileStill(teamLoad, async (): Promise<AddResult> => {
+        const now = clock.now()
+        // spec: SCOUT-010.S3 — the account may be known already because a team needs it. An own row comes first.
+        const rows = (await store.allAccounts()).filter((row) => isSame(row, region, found))
+        const same = rows.find((row) => row.own && row.removedAt === null) ?? rows[0]
+        if (same) await merge(rows, same.id)
+        if (same?.own && same.removedAt === null) return { ok: true, id: same.id, existed: true }
+        const id = same?.id ?? (await store.addAccount({ ...found, region }, now))
+        if (same) {
+          // Another region means other matches and another rank.
+          const moved = same.region === region ? {} : { region, tier: null, division: null, points: null }
+          // A team may have loaded only its newest matches, so all of them are listed again (ACC-009).
+          const back = { own: true, nameCheckedAt: now, notFound: false, removedAt: null, selected: true, checkedAt: null }
+          await store.changeAccount(id, { ...found, ...moved, ...back }, now)
+          if (same.region !== region) await store.forgetMastery(id, now)
+          await store.moveAccount(id, (await shownAccounts()).length - 1, now)
+        }
+        sync.start(id)
+        changed()
+        return { ok: true, id, existed: false }
+      })
     },
 
     /** spec: SET-004.S2 */
@@ -423,13 +455,15 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
       if (accounts.some((row) => row.id !== id && row.removedAt === null && isSame(row, account.region, found))) {
         return { ok: false, reason: 'existed' }
       }
-      await store.changeAccount(id, { ...found, nameCheckedAt: clock.now(), notFound: false }, clock.now())
-      // It may be another player now.
-      await store.forgetMastery(id, clock.now())
-      await merge((await store.allAccounts()).filter((row) => isSame(row, account.region, found)), id)
-      sync.start(id)
-      changed()
-      return { ok: true, id, existed: false }
+      return whileStill(teamLoad, async (): Promise<AddResult> => {
+        await store.changeAccount(id, { ...found, nameCheckedAt: clock.now(), notFound: false }, clock.now())
+        // It may be another player now.
+        await store.forgetMastery(id, clock.now())
+        await merge((await store.allAccounts()).filter((row) => isSame(row, account.region, found)), id)
+        sync.start(id)
+        changed()
+        return { ok: true, id, existed: false }
+      })
     },
 
     /** spec: ACC-002 */
@@ -484,13 +518,19 @@ async function membersOf(store: Store, games: Game[], strength: Strengths, now: 
   return { average: numbers.average, members: poolMembers(input, numbers, strength.usualRole) }
 }
 
-/** spec: CNTR-001 — the pool of the ticked accounts, each champion in its main role. */
+/**
+ * spec: CNTR-001, A-77 — the pool of the ticked accounts, each champion in its main role, and then what the own team
+ * plays often. Champions of an enemy are never asked for.
+ */
 export async function wantedCounters(store: Store, strength: Strengths, now: number): Promise<Wanted[]> {
   const ticked = (await store.accounts()).filter(({ removedAt, selected }) => removedAt === null && selected)
   const games = await store.games(ticked.map(({ id }) => id))
-  if (games.length === 0) return []
-  const { members } = await membersOf(store, games, strength, now)
-  return members.map(({ champion, role }) => ({ championId: champion.id, role }))
+  const pool = games.length === 0 ? [] : (await membersOf(store, games, strength, now)).members
+  const wanted: Wanted[] = pool.map(({ champion, role }) => ({ championId: champion.id, role }))
+
+  const team = (await store.teams.list()).find(({ kind }) => kind === 'own')
+  if (team) wanted.push(...(await membersOfTeam(store, team)).flatMap(oftenPlayed))
+  return [...new Map(wanted.map((each) => [`${each.championId} ${each.role}`, each])).values()]
 }
 
 function toAccount({ id, name, tag, region, selected, notFound, tier, division, points }: AccountRow): Account {

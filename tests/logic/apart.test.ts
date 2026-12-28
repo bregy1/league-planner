@@ -5,7 +5,9 @@ import { beforeEach, expect, it } from 'vitest'
 import { findPlayer, QUEUES, ROLES } from '../../src/core/match'
 import type { PlayerInput, TeamInput } from '../../src/core/team'
 import type { Filters, Grouping } from '../../src/core/types'
+import { createComparison } from '../../src/main/comparison'
 import type { Service } from '../../src/main/service'
+import { createTeamService } from '../../src/main/teamService'
 import { readMatch } from '../../src/sources/riot'
 import type { FakePlayer, GameOptions } from '../fakeRiot'
 import { ALL_GAMES, createWorld, HOUR, KEY, type World } from './world'
@@ -268,3 +270,37 @@ it('@spec SCOUT-010.S1 the calls for accounts do not touch an account of a team'
   expect((await world.store.teams.followed())[0]).toEqual(theirs)
   expect((await world.state()).accounts.map(({ id }) => id)).toEqual([own])
 })
+
+it('@spec SCOUT-010.S1 no own page changes with any call of the area "Team"', async () => {
+  const { addTeams } = await arrange()
+  const before = await pages()
+  await addTeams()
+  const { store, sync, teamLoad } = world
+  // Public numbers are about champions, not about people, and they may show on the own pages: left out here.
+  const counterLoad = { start: () => {}, isRunning: () => false }
+  const clock = { now: world.now, wait: async () => {} }
+  const teams = createTeamService({
+    ...{ store, sync, teamLoad, counterLoad, clock, riot: world.riotClient, changed: world.changed },
+    reconnect: world.service.reconnectAccount,
+  })
+  const comparison = createComparison({ store, sync, teamLoad, counterLoad, clock })
+  const loaded = async () => {
+    await world.idle()
+    expect(await pages()).toEqual(before)
+  }
+
+  const saved = await teams.saveTeam(enemyTeam([person('F', ['Foe#EUW']), person('W', ['Wrong#EUW'])]))
+  if (!saved.ok) throw new Error(saved.reason)
+  await loaded()
+  const [, wrong] = (await teams.getTeams()).enemies.find(({ id }) => id === saved.id)!.players
+  // The corrected Riot ID is that of a removed own account.
+  await teams.correctRiotId(wrong!.accounts[0]!.id, 'Else#EUW')
+  await loaded()
+  await teams.setPlayerRole(wrong!.id, 'TOP')
+  await teams.keepTeam(saved.id, true)
+  await teams.renewTeam(saved.id)
+  await comparison.getComparison(saved.id, [], [266])
+  await loaded()
+  await teams.removeTeam(saved.id)
+  await loaded()
+}, 60_000)

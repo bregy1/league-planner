@@ -46,6 +46,11 @@ export interface TeamStore {
   followed(): Promise<AccountRow[]>
   /** Riot says that two rows are one person. The one that goes must not be an own account. */
   replaceAccount(oldId: string, newId: string, at: number): Promise<void>
+  /**
+   * The player typed the right Riot ID for one that was wrong: every team that had the wrong one gets the row of that
+   * person, which may be a new one. No row becomes another person. No load for these teams may be running.
+   */
+  correct(accountId: string, found: Person, region: RegionId, at: number): Promise<{ id: string; existed: boolean }>
   /** Sets `checkedAt`, but not of an account that has become an own one in the meantime. */
   accountChecked(accountId: string, at: number): Promise<void>
   setRole(playerId: string, role: Role | null, at: number): Promise<void>
@@ -54,6 +59,13 @@ export interface TeamStore {
   looked(teamId: string, at: number): Promise<void>
   /** The player of the app asked for a new look (SCOUT-008.S3). */
   renew(teamId: string, at: number): Promise<void>
+}
+
+/** Somebody as Riot describes them. */
+export interface Person {
+  puuid: string
+  name: string
+  tag: string
 }
 
 const isShown = (row: AccountRow) => row.own && row.removedAt === null
@@ -264,6 +276,40 @@ export function createTeamStore(db: Db, changed: () => void): TeamStore {
         if (next.own && moved.changes > 0) tx.update(account).set({ checkedAt: null, updatedAt: at }).where(eq(account.id, newId)).run()
       })
       changed()
+    },
+
+    /** spec: SCOUT-005.S1, SCOUT-010 */
+    async correct(accountId, found, region, at) {
+      const result = db.transaction((tx) => {
+        const rows = tx.select().from(account).all()
+        const old = rows.find((row) => row.id === accountId)
+        if (!old) throw new Error('Unknown account')
+        // Without a player ID only the name can tell, like when an account is added.
+        const isThem = (row: AccountRow) =>
+          row.puuid === null
+            ? row.region === region && sameRiotId(`${row.name}#${row.tag}`, `${found.name}#${found.tag}`)
+            : row.puuid === found.puuid
+        const same = rows.filter(isThem).sort((a, b) => rank(a) - rank(b) || Number(b.id === old.id) - Number(a.id === old.id))[0]
+        const next = same ?? { ...newAccount(found.name, found.tag, region, at), puuid: found.puuid, nameCheckedAt: at }
+        if (!same) tx.insert(account).values(next).run()
+        // The sidebar's own update looks after an account that is shown there.
+        else if (!isShown(same)) {
+          tx.update(account).set({ ...found, notFound: false, nameCheckedAt: at, updatedAt: at }).where(eq(account.id, same.id)).run()
+        }
+        if (next.id !== old.id) {
+          for (const link of tx.select().from(teamAccount).where(eq(teamAccount.accountId, old.id)).all()) {
+            const { teamId } = tx.select().from(teamPlayer).where(eq(teamPlayer.id, link.playerId)).get()!
+            const players = playersOf(tx, teamId).map(({ id }) => id)
+            // spec: SCOUT-001.S4 — a team has a person once.
+            if (linksOf(tx, players).some((each) => each.accountId === next.id)) tx.delete(teamAccount).where(eq(teamAccount.id, link.id)).run()
+            else tx.update(teamAccount).set({ accountId: next.id, updatedAt: at }).where(eq(teamAccount.id, link.id)).run()
+          }
+          cleanUp(tx, [old.id], at)
+        }
+        return { id: next.id, existed: same !== undefined }
+      })
+      changed()
+      return result
     },
 
     async accountChecked(accountId, at) {
