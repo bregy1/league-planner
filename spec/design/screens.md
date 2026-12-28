@@ -167,8 +167,18 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **no ban stands out:** a sentence in place of the list
   - **offline:** same as default, with the age of the data
 
+### SCR-player Details of a player
+- **Status:** in CR-0015, mockup `mockups/matches.html`
+- **Purpose:** what does this player play, and how well?
+- **Reached from:** a player, a champion or a fact on SCR-facts; a tab
+- **Requirements:** SCOUT-013 to SCOUT-017, SCOUT-023
+- **States:**
+  - **default:** "Back", name with role, team and accounts; the chosen champion with its picture; the table of all champions; beside it the answers
+  - **in a tab:** as default, with "Close" in place of "Back"
+  - **no games yet:** champions by mastery, and a sentence that games follow
+
 ### SCR-matches Matches
-- **Status:** draft, mockup `mockups/matches.html`; takes the place of SCR-comparison in the sidebar
+- **Status:** in CR-0015, mockup `mockups/matches.html`; takes the place of SCR-comparison in the sidebar
 - **Purpose:** which matches do we have, how did they go, and how do I start a new one?
 - **Reached from:** the sidebar, area Team
 - **Requirements:** MATCH-001, MATCH-005 to MATCH-007
@@ -178,7 +188,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **no enemy team or no own team:** what is missing, with a button to SCR-teams
 
 ### SCR-match Match with its draft
-- **Status:** draft, mockup `mockups/matches.html`
+- **Status:** in CR-0015, mockup `mockups/matches.html`
 - **Purpose:** what do we ban and pick now, against exactly this team?
 - **Reached from:** a match on SCR-matches; a fact on SCR-facts
 - **Requirements:** MATCH-002 to MATCH-004, DRAFT-009 to DRAFT-017

@@ -1,7 +1,7 @@
 # ADR-0009 How the draft advises
 
-- **Status:** proposed · **Date:** 2026-12-28
-- **Decided by:** — (the boss, with the mockup `matches.html`) · **Prepared by:** Claude, with own measurements
+- **Status:** accepted · **Date:** 2026-12-28
+- **Decided by:** the boss, with the mockup `matches.html` · **Prepared by:** Claude, with own measurements
 - **Affected spec IDs:** DRAFT, MATCH, SCOUT
 - **Supersedes:** — (makes point 3 and 4 of ADR-0005 precise) · **Superseded by:** —
 
@@ -41,6 +41,10 @@ Everything in win rate points, as in ADR-0005 and ADR-0007.
 - **Always show the best of the list:** in a role with a tie the first is right in 55 of 100 cases. That is the bad advice the boss does not want.
 - **Add points for pairs from OP.GG:** see 9.
 - **Learn the weights from the own matches:** far too few games for it, as the measured ranges show.
+
+## Decision
+
+As proposed. The boss accepted the mockup and the rules on 2026-12-28: "that looks promising".
 
 ## Consequences
 

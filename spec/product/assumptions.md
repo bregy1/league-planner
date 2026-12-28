@@ -64,7 +64,7 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-58 | The choice of the own champion counts for the whole statistics page and only there. The other pages do not take it over | Period, queue and role are useful everywhere; for one champion there is already its own page | Small |
 | A-59 | Counters look at the lane opponent only. The other four enemies come with the draft in v2 | Lane is where a pick is countered most, and both sources have these numbers | Small |
 | A-60 | The public numbers are those the sources show by themselves, over all servers: Emerald and above at Lolalytics; OP.GG does not say, but the number of games points to about the same players | A single rank would leave few games per pair; both agreed closely in the test | Small |
-| A-61 | A champion counts in its main role only, also for the counters; the own games in a matchup are those in this role. SCR-matchups therefore needs no choice of the role, other than the mockup | One load per champion instead of up to five | Small |
+| A-61 | A champion counts in its main role only, also for the counters; the own games in a matchup are those in this role. | One load per champion instead of up to five | Small |
 | A-62 | After a new patch the earlier numbers stay until the new patch has half as many games, at most 14 days | On the first days almost every pair would have too few games | Small |
 | A-63 | Own games in a matchup are pulled with the weight of 100 games, although they already count a little in the estimate | The double count is far below one point | Small |
 | A-64 | Marks and notes count for all accounts together and never change a number | You are the same player on every account | Small |
@@ -104,4 +104,7 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-98 | The draft runs in the order of a tournament: three bans, three picks, two bans, two picks each; we always stand on the left, and the app only knows who picks first, not blue or red | The champion select shows the own team on the left too; any place can be filled out of order | Small |
 | A-99 | A one-trick is somebody with half of the games in the role or more on one champion, with 20 games on it or 200,000 mastery points | A second account has few games, but the mastery gives it away | Small |
 | A-100 | High mastery begins at 200,000 points, many games at 40 in the season | So that a few stand out and not half of the page | Small |
-| A-101 | A team is loaded by itself while a match with it lies ahead, else when its page is opened or on a click | Teams have no match day of their own any more | Small |
+| A-101 | A team without a match is loaded and renewed every day like one with a match ahead; after its last match only on a click | Whoever enters a team wants to see it, and one look a day costs one request per account | Small |
+| A-102 | "Highest rank" is the best solo queue rank the chosen accounts have now; Riot does not tell the peak of a season | The app knows only what Riot tells today | Small |
+| A-103 | Marks and notes that were made for a matchup stay, and are shown in the counter pick; the group "In game" of the sidebar is empty until the live game is built, so it goes | Nothing the player typed in is lost | Small |
+| A-104 | An enemy team that had a match day becomes a match with this day, when the new version starts for the first time | Nothing typed in is lost | Small |

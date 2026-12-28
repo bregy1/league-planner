@@ -111,7 +111,7 @@ The games of a player are **complete** when Riot was asked for all accounts of t
 Mockup: `../design/mockups/matches.html`. Values and terms as in ADR-0009: value, ahead by, chance, known.
 
 ### DRAFT-009 Enter a draft
-- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Status:** approved · **Priority:** MVP · **Since:** —
 - **Requirement:** WHEN the player enters a champion on SCR-match, THE SYSTEM SHALL put it into the next open place in the order of a tournament draft.
 - **Rationale:** The boss, 2026-12-28: "while we do real draft we also draft in here".
 - **Scenarios:**
@@ -123,7 +123,7 @@ Mockup: `../design/mockups/matches.html`. Values and terms as in ADR-0009: value
   - **S6** Given a team bans nothing, then "No ban" goes on to the next place.
 
 ### DRAFT-010 Roles by themselves
-- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Status:** approved · **Priority:** MVP · **Since:** —
 - **Requirement:** THE SYSTEM SHALL give every picked champion the role that fits best to what the players play.
 - **Rationale:** The boss: "The roles are autoassigned and of course can be changed".
 - **Scenarios:**
@@ -132,7 +132,7 @@ Mockup: `../design/mockups/matches.html`. Values and terms as in ADR-0009: value
   - **S3** Given two ways that are nearly as likely, then the champion says "role?".
 
 ### DRAFT-011 Fearless
-- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Status:** approved · **Priority:** MVP · **Since:** —
 - **Requirement:** WHILE fearless is on, THE SYSTEM SHALL treat every champion picked in an earlier game of the match, by either team, as gone.
 - **Rationale:** The boss: "The draft is fearless per default but can be disabled".
 - **Scenarios:**
@@ -140,7 +140,7 @@ Mockup: `../design/mockups/matches.html`. Values and terms as in ADR-0009: value
   - **S2** Given a champion that was banned in game 1 and not picked, then it is free in game 2.
 
 ### DRAFT-012 Advice for our pick
-- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Status:** approved · **Priority:** MVP · **Since:** —
 - **Requirement:** WHILE a role of ours is open, THE SYSTEM SHALL name the best champion of its player against exactly this enemy team, with how far it is ahead of the player's others.
 - **Rationale:** The boss: "a very specific draft recommendation based on their and our team".
 - **Scenarios:**
@@ -151,7 +151,7 @@ Mockup: `../design/mockups/matches.html`. Values and terms as in ADR-0009: value
   - **S5** Given "Why", then all parts are listed, one per enemy, and add up to the number.
 
 ### DRAFT-013 No advice instead of bad advice
-- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Status:** approved · **Priority:** MVP · **Since:** —
 - **Requirement:** IF no known champion is ahead by 2 points or more, THEN THE SYSTEM SHALL say that it is too close to call and name the closest ones without a number.
 - **Rationale:** The boss: "we prefer no recommendation instead of a bad one".
 - **Scenarios:**
@@ -160,7 +160,7 @@ Mockup: `../design/mockups/matches.html`. Values and terms as in ADR-0009: value
   - **S3** Given no games or no public numbers for the lane, then the row says what is missing.
 
 ### DRAFT-014 Advice for our ban
-- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Status:** approved · **Priority:** MVP · **Since:** —
 - **Requirement:** WHILE it is our turn to ban, THE SYSTEM SHALL list the champions whose loss costs them most, times how likely they take them.
 - **Rationale:** A ban only helps if they would have taken the champion and have nothing as good.
 - **Scenarios:**
@@ -168,7 +168,7 @@ Mockup: `../design/mockups/matches.html`. Values and terms as in ADR-0009: value
   - **S2** Given they have picked a role, then its champions are not suggested any more.
 
 ### DRAFT-015 What they probably take
-- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Status:** approved · **Priority:** MVP · **Since:** —
 - **Requirement:** THE SYSTEM SHALL show for each open role of theirs the most likely champions that are left, with their chance.
 - **Rationale:** Most of the draft is played against champions that are not picked yet.
 - **Scenarios:**
@@ -176,19 +176,19 @@ Mockup: `../design/mockups/matches.html`. Values and terms as in ADR-0009: value
   - **S2** Given it is their turn to ban, then the page shows which of our champions we would miss most, each with the next best one of the same player.
 
 ### DRAFT-016 Kind of damage
-- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Status:** approved · **Priority:** MVP · **Since:** —
 - **Requirement:** WHEN a team has two picks or more, THE SYSTEM SHALL show how much of its damage is physical and how much magic.
 - **Rationale:** Against one kind of damage the other team needs only one kind of armour.
 - **Scenarios:**
   - **S1** Given 80% or more of one kind, then the page says so in words; it changes no advice.
 
-### DRAFT-017 Questions in order
-- **Status:** draft · **Priority:** MVP · **Since:** —
-- **Requirement:** THE SYSTEM SHALL show the questions of DRAFT-001 on SCR-match as a numbered list with a question mark each, in the order in which they come up in a draft, with their short answers.
-- **Rationale:** The boss: "they stand out with a question mark icon and a list, and we can answer what we want or dont have to".
+### DRAFT-017 Write down what we decided
+- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Requirement:** WHEN the player writes an answer to a question of DRAFT-001, THE SYSTEM SHALL keep it with this game and tick the question.
+- **Rationale:** The boss: "we can answer what we want or dont have to".
 - **Scenarios:**
-  - **S1** Given a click on a question, then its full answer opens below it.
-  - **S2** Given the player writes down what the team decided, then the question is ticked, and the text stays with this game.
+  - **S1** Given a text under "What do we ban?", then the question has a tick in place of the question mark, and the text stands under it, also after a restart.
+  - **S2** Given the text is emptied, then the question mark is back.
 
 ## Out of scope
 
