@@ -6,7 +6,7 @@
 | ACC | Accounts and update | Own accounts, fetching and storing matches, whose data is shown | v1 | MVP | implemented |
 | STAT | Overview and graphs | Combined statistics with filters | v1 | MVP | implemented |
 | POOL | Champion pool | Estimate, own rating, learning plan | v1 | MVP | approved |
-| CNTR | Matchups and counters | Merged counters, own marks and notes, what to play, what to ban | v1 | MVP | not started |
+| CNTR | Matchups and counters | Merged counters, own marks and notes, what to play, what to ban | v1 | MVP | draft |
 | LIVE | Live game | Who am I playing with and against | v1 | MVP | not started |
 | TEAM | Teams | Create, invite, share champion pools | v2 | later | not started |
 | DRAFT | Draft helper | Who can play what, best picks against a whole team | v2 | later | not started |

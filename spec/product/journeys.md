@@ -42,9 +42,9 @@
 - **Actor:** Player · **Priority:** MVP
 - **Trigger:** The lane opponent is visible in champion select.
 - **Steps:**
-  1. Chooses the enemy champion. [CNTR]
-  2. Sees the own pool ranked by matchup and by how well they play each champion, with both parts visible. [CNTR]
-  3. Reads the own note and record for this matchup. [CNTR]
+  1. Chooses the enemy champion. [CNTR-006]
+  2. Sees the own pool ranked by matchup and by how well they play each champion, with both parts visible. [CNTR-005, CNTR-008]
+  3. Reads the own note and record for this matchup. [CNTR-005, CNTR-010]
 - **Outcome:** A pick within ten seconds that fits the player.
 - **What can go wrong:** no data for a rare matchup, no champion in the pool for this role.
 

@@ -15,6 +15,7 @@ One canonical term per concept. The spec, code identifiers and UI text use these
 | Gold difference at 15 (GD@15) | Own gold minus the lane opponent's gold at 15 minutes | Gold difference at 15 | *Golddifferenz bei 15* | gold lead |
 | Likely range | Where the true value lies with 80% certainty | Likely range | *Wahrscheinlicher Bereich* | confidence interval (in the UI) |
 | Mark | The player's own call on a matchup: hard or easy | Mark | *Markierung* | custom counter |
+| Win rate to expect | The estimate for the own champion together with the matchup against one opponent | To expect | *Zu erwarten* | win chance, prediction |
 | Matchup | One champion against another in the same role | Matchup | *Matchup* | counter (for the pair) |
 | Merged value | A matchup value calculated from all sources together | Merged | *Zusammengeführt* | average |
 | Own rating | How well the player says they play a champion, 1 to 5 | Own rating | *Eigene Einschätzung* | self skill |

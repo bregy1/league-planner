@@ -62,3 +62,9 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-56 | An opened champion stands under "Champion pool" in the sidebar, no longer under "Statistics" | It belongs to the group "Champions" | Small |
 | A-57 | In a window up to 1240 px wide, the champion pool leaves out "vs average" and mastery | Else the table would have to scroll sideways; the estimate and the drawing stay, and the full window shows all | Small |
 | A-58 | The choice of the own champion counts for the whole statistics page and only there. The other pages do not take it over | Period, queue and role are useful everywhere; for one champion there is already its own page | Small |
+| A-59 | Counters look at the lane opponent only. The other four enemies come with the draft in v2 | Lane is where a pick is countered most, and both sources have these numbers | Small |
+| A-60 | The public numbers are those the sources show by themselves: all ranks at OP.GG, Emerald and above at Lolalytics, all servers | A single rank would leave few games per pair; both agreed closely in the test | Small |
+| A-61 | A champion counts in its main role only, also for the counters | One load per champion instead of up to five | Small |
+| A-62 | After a new patch the earlier numbers stay until the new patch has half as many games, at most 14 days | On the first days almost every pair would have too few games | Small |
+| A-63 | Own games in a matchup are pulled with the weight of 100 games, although they already count a little in the estimate | The double count is far below one point | Small |
+| A-64 | Marks and notes count for all accounts together and never change a number | You are the same player on every account | Small |

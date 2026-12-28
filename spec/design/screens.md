@@ -26,6 +26,9 @@ A page appears in the sidebar once it is built; there are no dead entries. The s
 | SCR-overview | Overview | STAT | App start, sidebar |
 | SCR-statistics | Statistics | STAT | Sidebar, "All champions" on SCR-overview |
 | SCR-pool | Champion pool | POOL | Sidebar, group "Champions" |
+| SCR-matchups | Matchups | CNTR | Sidebar, group "Champions" |
+| SCR-counter | Counter pick | CNTR | Sidebar, group "In game" |
+| SCR-bans | Bans | CNTR | Sidebar, group "In game" |
 | SCR-settings | Settings | SET | Right end of the status bar |
 | SCR-storage | Change storage folder (dialog) | SET | SCR-settings, message about missing data |
 
@@ -102,6 +105,35 @@ A page appears in the sidebar once it is built; there are no dead entries. The s
   - **empty plan, nothing to suggest:** a sentence in the box
   - **loading, offline:** as on SCR-overview; mastery is the last stored one
 - **Dialog "Add champion" / "Change plan":** champion (search), goal in games, note
+
+### SCR-counter Counter pick
+- **Purpose:** they picked this, what do I play?
+- **Reached from:** the sidebar, group "In game"
+- **Requirements:** CNTR-005, CNTR-006, CNTR-008 to CNTR-010, CNTR-012
+- **States:**
+  - **default:** the enemy with a picture, search and the nine met most; the three best of the pool; the list; beside it the chosen row with its parts, mark and note
+  - **no enemy chosen:** the most met opponent of the role is chosen; without a game only search and a sentence
+  - **nobody in this role:** `counter.nobody` with a button to the champion pool
+  - **loading:** the values so far, and how many champions are loaded
+  - **error, offline:** stored values with their age, and which source is missing
+
+### SCR-matchups Matchups
+- **Purpose:** which opponents are hard for this champion of mine?
+- **Reached from:** the sidebar, group "Champions"
+- **Requirements:** CNTR-007 to CNTR-010, CNTR-012
+- **States:**
+  - **default:** the champion with a picture, hardest, easiest and most met; the list in three groups; beside it the chosen row
+  - **empty pool:** `counter.nobody` with a button to the champion pool
+  - **loading, error, offline:** as on SCR-counter
+
+### SCR-bans Bans
+- **Purpose:** what should I ban in my role?
+- **Reached from:** the sidebar, group "In game"
+- **Requirements:** CNTR-011, CNTR-012
+- **States:**
+  - **default:** the most expensive opponent with a picture, the first three, the list with a value per own champion
+  - **nothing costs anything:** a sentence
+  - **nobody in this role, loading, error, offline:** as on SCR-counter
 
 ### SCR-settings Settings
 - **Purpose:** change the key and the storage folder, see the sources in detail, read the Riot notice.
