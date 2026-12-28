@@ -29,9 +29,10 @@ export interface FixtureStore {
   looks(): Promise<Map<string, Look>>
   /**
    * Stores in one step what a look at Riot found. `fill` gets the games as they are at this moment. Nothing happens when
-   * the match has another day or another team by now, or is gone.
+   * the match has another day or another team by now, or is gone. `isWhole`: false when something is missing, so
+   * that the match still counts as not looked for.
    */
-  finishLook(looked: Pick<Fixture, 'id' | 'date' | 'team'>, found: string[], fill: (games: FixtureGame[]) => FixtureGame[], at: number): Promise<void>
+  finishLook(looked: Pick<Fixture, 'id' | 'date' | 'team'>, found: string[], isWhole: boolean, fill: (games: FixtureGame[]) => FixtureGame[], at: number): Promise<void>
 }
 
 /** What is known about the games of a match at Riot. spec: MATCH-010.S4, MATCH-011 */
@@ -186,7 +187,7 @@ export function createFixtureStore(db: Db, write: (change: () => void) => void):
       return new Map(rows.map(({ id, taken, at }) => [id, { taken: readIds(taken), at }]))
     },
 
-    async finishLook({ id, date, team: { id: teamId } }, found, fill, at) {
+    async finishLook({ id, date, team: { id: teamId } }, found, isWhole, fill, at) {
       write(() =>
         db.transaction((tx) => {
           const same = and(eq(fixture.id, id), eq(fixture.date, date), eq(fixture.teamId, teamId ?? ''))
@@ -200,7 +201,7 @@ export function createFixtureStore(db: Db, write: (change: () => void) => void):
             tx.insert(fixtureGame).values({ id: randomUUID(), fixtureId: id, number: game.number, ...values }).onConflictDoUpdate({ target, set: values }).run()
           }
           const riotGames = JSON.stringify([...new Set([...readIds(row.taken), ...found])])
-          tx.update(fixture).set({ riotGames, lookedAt: at, updatedAt: at }).where(eq(fixture.id, id)).run()
+          tx.update(fixture).set({ riotGames, ...(isWhole && { lookedAt: at }), updatedAt: at }).where(eq(fixture.id, id)).run()
         }),
       )
     },

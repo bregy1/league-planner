@@ -185,6 +185,39 @@ it('@spec ACC-013.S1 a data file of the version before keeps every account and m
   after.close()
 })
 
+it('@spec ACC-013.S1 MATCH-005.S1 a data file from before the results of Riot keeps every match with its games', async () => {
+  const migrations = join(folder, 'drizzle')
+  cpSync('drizzle', migrations, { recursive: true })
+  const journalFile = join(migrations, 'meta/_journal.json')
+  const journal = JSON.parse(readFileSync(journalFile, 'utf8')) as { entries: unknown[] }
+  writeFileSync(journalFile, JSON.stringify({ ...journal, entries: journal.entries.slice(0, 8) }))
+  const before = openStore(file, migrations)
+  if (!before.ok) throw new Error(before.problem)
+  before.store.close()
+
+  const log = [{ kind: 'pick', side: 'us', champion: 103 }]
+  const db = new Database(file)
+  expect(db.pragma('user_version', { simple: true })).toBe(8)
+  db.prepare(`insert into fixture (id, updated_at, team_id, team_name, date, league, with_draft, fearless, lineup) values ('f', 1, null, 'Owls', '2026-12-20', 'prime', 1, 0, '["p"]')`).run()
+  const game = db.prepare('insert into fixture_game (id, updated_at, fixture_id, number, first, result, log, roles, notes) values (?, 1, ?, ?, ?, ?, ?, ?, ?)')
+  game.run('g1', 'f', 1, 'them', 'won', JSON.stringify(log), '{"103":"MIDDLE"}', '{"ban":"Zed"}')
+  game.run('g2', 'f', 2, 'us', null, '[]', '{}', '{}')
+  db.close()
+
+  const store = open()
+  expect(await store.fixtures.list()).toEqual([
+    {
+      ...{ id: 'f', team: { id: null, name: 'Owls' }, date: '2026-12-20', league: 'prime', withDraft: true, fearless: false, lineup: ['p'] },
+      games: [
+        { number: 1, first: 'them', result: 'won', log, roles: { 103: 'MIDDLE' }, notes: { ban: 'Zed' } },
+        { number: 2, first: 'us', result: null, log: [], roles: {}, notes: {} },
+      ],
+    },
+  ])
+  expect(await store.fixtures.looks()).toEqual(new Map([['f', { taken: [], at: null }]]))
+  store.close()
+})
+
 it('@spec ACC-013.S4 keeps one copy of the data file before a new version changes it', () => {
   const copy = join(folder, 'planner-before-update.sqlite')
   open().close()

@@ -213,8 +213,6 @@ function start() {
     countDamage()
     // So that the daily look comes also while the app stays open over midnight (SCOUT-008.S1).
     const hourly = setInterval(teamLoad.start, HOUR)
-    // Most of the time nothing is due (MATCH-011).
-    const everyMinute = setInterval(results.start, 60_000)
     data = {
       folder,
       service,
@@ -222,7 +220,6 @@ function start() {
       async close() {
         data = undefined
         clearInterval(hourly)
-        clearInterval(everyMinute)
         clearTimeout(counting)
         await Promise.all([sync.stop(), pictures.stop(), counterLoad.stop(), teamLoad.stop(), results.stop()])
         await Promise.allSettled(running)
@@ -235,7 +232,6 @@ function start() {
       },
       quit() {
         clearInterval(hourly)
-        clearInterval(everyMinute)
         clearTimeout(counting)
         void sync.stop()
         void teamLoad.stop()
@@ -246,7 +242,8 @@ function start() {
     }
     // By now `open` has set the key and started the own update, which the loader of the teams waits for.
     track(service.open()).catch((error: unknown) => console.error(error))
-    daysChanged.start()
+    teamLoad.start()
+    results.watch()
     return null
   }
   /** Remembers the problem, if there is one, for the message about it. */

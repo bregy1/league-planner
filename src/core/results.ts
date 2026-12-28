@@ -1,5 +1,5 @@
 // The games of a match as Riot has them: which ones belong to it, and what they fill in. spec: MATCH-009, MATCH-010
-import { otherSide, pickedIn, withGame, type Entry, type FixtureGame, type Result, type Side } from './fixture'
+import { otherSide, pickedIn, TELLING_PICKS, withGame, type Entry, type FixtureGame, type Result, type Side } from './fixture'
 import { findPlayer, numberOf, type Match, type Role } from './match'
 import { addDays } from './team'
 
@@ -32,21 +32,22 @@ export interface RiotResults {
   found: number
   lookedAt: number | null
   looking: boolean
-  /** Why the last look did not work. `players`: no account of one of the teams is known to Riot yet. */
+  /** What held up the last look. `players`: accounts that are needed are not loaded. */
   problem: 'key' | 'offline' | 'riot' | 'players' | null
 }
 
 /** spec: A-112 */
 export const NEEDED = { ours: 3, theirs: 2 }
 const NIGHT_ENDS = 6
-/** spec: A-113 */
-const TELLING_PICKS = 3
+/** The part of the picks of a draft that were played. spec: A-113 */
+const SAME_GAME = 0.5
+const SAME_LATER_GAME = 0.75
 const PER_SIDE = 5
 
 /** spec: MATCH-009.S5 — by the clock of this PC. */
 export function dayWindow(date: string): { from: number; to: number } {
   const at = (day: string, hour: number) => new Date(`${day}T${String(hour).padStart(2, '0')}:00:00`).getTime()
-  return { from: at(date, 0), to: at(addDays(date, 1), NIGHT_ENDS) }
+  return { from: at(date, NIGHT_ENDS), to: at(addDays(date, 1), NIGHT_ENDS) }
 }
 
 /** spec: MATCH-009 — null when the game does not belong to the match. Players are given with all their accounts. */
@@ -100,12 +101,13 @@ function placeOf(games: FixtureGame[], { id, log }: Played): number {
   const free = games.filter(({ riotGame }) => !riotGame)
   const shared = (game: FixtureGame) => pickedIn(game).filter((champion) => champions.has(champion)).length
   const tells = (game: FixtureGame) => pickedIn(game).length >= TELLING_PICKS
-  const [same] = free.filter((game) => tells(game) && shared(game) * 2 >= pickedIn(game).length).sort((a, b) => shared(b) - shared(a))
-  if (same) return same.number
   // The numbers of Riot's games grow with time.
   const earlier = games.filter(({ riotGame }) => riotGame && numberOf(riotGame) < numberOf(id)).map(({ number }) => number)
-  const next = free.find((game) => !tells(game) && game.number > Math.max(0, ...earlier))
-  return next?.number ?? games.length + 1
+  const next = free.find((game) => !tells(game) && game.number > Math.max(0, ...earlier))?.number ?? games.length + 1
+  // Without fearless, the draft of the game that comes after this one has some of its picks as well (MATCH-010.S5).
+  const isSame = (game: FixtureGame) => shared(game) >= pickedIn(game).length * (next < game.number ? SAME_LATER_GAME : SAME_GAME)
+  const [same] = free.filter((game) => tells(game) && isSame(game)).sort((a, b) => shared(b) - shared(a))
+  return same?.number ?? next
 }
 
 function filled(game: FixtureGame, { id, result, log, roles }: Played): FixtureGame {

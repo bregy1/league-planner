@@ -214,13 +214,17 @@ export function isSaneGame(game: FixtureGame, gone: Iterable<number>, stored?: F
   )
 }
 
+/** So many picks say which game it is. With fewer it is not a draft yet. spec: A-113 */
+export const TELLING_PICKS = 3
+
 /**
- * What the player enters in the moment in which the game is filled from Riot does not know of it yet, and would empty the
- * game again. spec: MATCH-009
+ * What the player enters before the page knows that the game was filled from Riot would empty it again. A draft of the
+ * player stays, a beginning gives way to the whole draft. spec: MATCH-010.S6
  */
 export function withFilled(game: FixtureGame, stored: FixtureGame): FixtureGame {
   if (!stored.riotGame || game.riotGame === stored.riotGame) return game
-  const { log, roles } = game.log.length > 0 ? game : stored
+  const isDraft = pickedIn(game).length >= TELLING_PICKS || game.log.length >= stored.log.length
+  const { log, roles } = isDraft ? game : stored
   return { ...game, result: game.result ?? stored.result, log, roles }
 }
 

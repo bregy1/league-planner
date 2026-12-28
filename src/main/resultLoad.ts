@@ -1,8 +1,7 @@
 // Looks for the games of a match at Riot. spec: MATCH-009, MATCH-011, MATCH-012
 import type { Fixture } from '../core/fixture'
-import { regionOfMatch, type Match } from '../core/match'
+import { numberOf, regionOfMatch, type Match } from '../core/match'
 import { dayWindow, NEEDED, playedOf, withPlayed, type Ban, type Played, type RiotResults } from '../core/results'
-import { dayOf } from '../core/team'
 import type { AccountRow, Store } from '../data/store'
 import type { StoredTeam } from '../data/teams'
 import { SourceError } from '../sources/http'
@@ -12,6 +11,19 @@ import { isOwnShown } from './roster'
 
 /** spec: MATCH-011 */
 const EVERY = 10 * 60_000
+/** How often it checks whether something is due. Most of the time nothing is. */
+const CHECK = 60_000
+/** spec: MATCH-011.S2, MATCH-011.S6 */
+const TRIES = 3
+
+type Trouble = NonNullable<RiotResults['problem']>
+interface Failure {
+  problem: Trouble
+  /** When it is tried again by itself. */
+  next: number
+  /** How many tries are left once the day is over. */
+  left: number
+}
 
 interface Parts {
   store: Store
@@ -25,25 +37,37 @@ export function createResultLoad({ store, riot, clock, changed }: Parts) {
   let run: AbortController | undefined
   let again = false
   let done: Promise<void> = Promise.resolve()
+  let timer: NodeJS.Timeout | undefined
   /** Matches the player wants to be looked for now. */
   const wanted = new Set<string>()
   /** Read since the app was started, also those of other matches (MATCH-011.S5). */
   const read = new Map<string, { match: Match; bans: Ban[] }>()
-  /** Why the last look for a match did not work, and when that was. */
-  const failed = new Map<string, { problem: NonNullable<RiotResults['problem']>; at: number }>()
+  /** How often a game that is listed was not delivered. */
+  const missed = new Map<string, number>()
+  /** What held up the last look for a match, by `keyOf`. */
+  const failed = new Map<string, Failure>()
   let looking: string | null = null
 
-  const hasBegun = ({ date, team }: Fixture) => team.id !== null && date <= dayOf(clock.now())
+  /** A match with another day or another team is looked for as if it was new. spec: MATCH-011.S4 */
+  const keyOf = ({ id, date, team }: Fixture) => [id, date, team.id].join(' ')
+  const hasBegun = ({ date, team }: Fixture) => team.id !== null && clock.now() >= dayWindow(date).from
 
   /** spec: MATCH-011 */
   function isDue(fixture: Fixture, lookedAt: number | null): boolean {
     if (!hasBegun(fixture)) return false
     if (wanted.has(fixture.id)) return true
-    const failure = failed.get(fixture.id)
-    // In the other cases nothing is sent, so it goes on as soon as it can.
-    if (failure) return failure.problem !== 'riot' || clock.now() - failure.at >= EVERY
+    const failure = failed.get(keyOf(fixture))
+    if (failure) return clock.now() >= failure.next
     if (lookedAt === null) return true
     return lookedAt < dayWindow(fixture.date).to && clock.now() - lookedAt >= EVERY
+  }
+
+  /** `asked`: whether Riot was asked for something. If not, it goes on as soon as it can. */
+  function failureOf(fixture: Fixture, problem: Trouble, asked: boolean): Failure {
+    if (!asked) return { problem, next: 0, left: TRIES }
+    const isOver = clock.now() >= dayWindow(fixture.date).to
+    const left = isOver ? (failed.get(keyOf(fixture))?.left ?? TRIES) - 1 : TRIES
+    return { problem, next: left > 0 ? clock.now() + EVERY : Infinity, left }
   }
 
   /** All accounts of each player, for those that have any. */
@@ -52,20 +76,31 @@ export function createResultLoad({ store, riot, clock, changed }: Parts) {
     return team.players.map(({ me, accounts }) => (me ? sidebar : accounts)).filter((accounts) => accounts.length > 0)
   }
 
-  async function listed(accounts: AccountRow[], date: string, signal: AbortSignal): Promise<string[]> {
+  /** An error that says nothing about the other requests, so that the look goes on without this answer. */
+  const isOnlyThis = (error: unknown): error is SourceError =>
+    error instanceof SourceError && ['notFound', 'unexpected', 'server', 'timeout'].includes(error.problem)
+
+  /** The games of one player. With a problem when an account is missing, because then some can be missing as well. */
+  async function listOf(accounts: AccountRow[], date: string, signal: AbortSignal) {
     const ids: string[] = []
-    for (const { region, puuid } of accounts) {
-      if (puuid === null) continue
+    let problem: Trouble | null = null
+    for (const { region, puuid, notFound } of accounts) {
+      if (puuid === null) {
+        // Nobody plays with a Riot ID that does not exist.
+        if (!notFound) problem ??= 'players'
+        continue
+      }
       try {
         ids.push(...(await riot.tournamentGames(region, puuid, dayWindow(date), { priority: 'match', signal })))
       } catch (error) {
-        // Riot does not know this account any more. The others may be enough.
-        if (!(error instanceof SourceError) || error.problem !== 'notFound') throw error
+        if (!isOnlyThis(error)) throw error
+        problem = error.problem === 'notFound' ? 'players' : 'riot'
       }
     }
-    return ids
+    return { ids, problem }
   }
 
+  /** Null when Riot does not deliver it. */
   async function gameOf(id: string, account: AccountRow, signal: AbortSignal) {
     const known = read.get(id)
     if (known) return known
@@ -76,64 +111,80 @@ export function createResultLoad({ store, riot, clock, changed }: Parts) {
       read.set(id, game)
       return game
     } catch (error) {
-      if (error instanceof SourceError && (error.problem === 'notFound' || error.problem === 'unexpected')) return null
-      throw error
+      if (!isOnlyThis(error)) throw error
+      missed.set(id, (missed.get(id) ?? 0) + 1)
+      return null
     }
   }
 
-  /** False when nobody could be asked for yet. */
-  async function look(fixture: Fixture, signal: AbortSignal): Promise<boolean> {
-    const teams = await store.teams.list()
-    const own = teams.find(({ kind }) => kind === 'own')
-    const enemy = teams.find(({ id }) => id === fixture.team.id)
-    if (!own || !enemy) return true
+  /** Stores what it finds, also when something is missing. Returns what held it up. */
+  async function look(fixture: Fixture, own: StoredTeam, enemy: StoredTeam, signal: AbortSignal): Promise<{ problem: Trouble | null; asked: boolean }> {
     const [ours, theirs] = [await playersOf(own), await playersOf(enemy)]
-    if (theirs.length === 0) return false
-    // spec: MATCH-011.S5 — a game that counts has so many of us that it is in one of these lists.
     const known = ours.filter((accounts) => accounts.some(({ puuid }) => puuid !== null)).sort((a, b) => a.length - b.length)
-    const asked = known.slice(0, ours.length - Math.min(NEEDED.ours, ours.length) + 1).flat()
-    if (asked.length === 0) return false
+    const [first] = known.flat()
+    if (!first || theirs.length === 0) return { problem: 'players', asked: false }
 
-    const ids = new Set(await listed(asked, fixture.date, signal))
+    // spec: MATCH-011.S5 — a game that counts has so many of us that it is in one of these lists.
+    let lists = ours.length - Math.min(NEEDED.ours, ours.length) + 1
+    let problem: Trouble | null = null
+    const ids = new Set<string>()
+    for (const accounts of known) {
+      if (lists === 0) break
+      const list = await listOf(accounts, fixture.date, signal)
+      for (const id of list.ids) ids.add(id)
+      if (list.problem) problem = list.problem
+      else lists--
+    }
+    problem = lists === 0 ? null : (problem ?? 'players')
+
     // Read only now, because another match may have taken some of them.
     const taken = new Set([...(await store.fixtures.looks()).values()].flatMap((each) => each.taken))
     const played: Played[] = []
-    for (const id of ids) {
+    let waits = false
+    for (const id of [...ids].sort((a, b) => numberOf(a) - numberOf(b))) {
       if (taken.has(id)) continue
-      const game = await gameOf(id, asked[0]!, signal)
+      const game = await gameOf(id, first, signal)
+      // spec: MATCH-011.S6 — it could be an earlier game of this match.
+      if (!game && missed.get(id)! < TRIES) waits = true
       const found = game && playedOf(game.match, game.bans, ours, theirs)
-      if (found) played.push(found)
+      if (found && !waits) played.push(found)
     }
+    if (waits) problem ??= 'riot'
     const found = played.map(({ id }) => id)
-    await store.fixtures.finishLook(fixture, found, (games) => withPlayed(games, played), clock.now())
-    return true
+    await store.fixtures.finishLook(fixture, found, problem === null, (games) => withPlayed(games, played), clock.now())
+    return { problem, asked: true }
   }
 
   async function work(signal: AbortSignal): Promise<void> {
     do {
       again = false
+      const teams = await store.teams.list()
+      const own = teams.find(({ kind }) => kind === 'own')
+      if (!own) return
       const looks = await store.fixtures.looks()
+      let isOffline = false
       for (const fixture of await store.fixtures.list()) {
         signal.throwIfAborted()
-        const { id } = fixture
-        if (!isDue(fixture, looks.get(id)?.at ?? null)) continue
-        const isWanted = wanted.delete(id)
-        looking = id
-        if (isWanted) changed()
-        let problem: RiotResults['problem'] = null
+        const enemy = teams.find(({ id }) => id === fixture.team.id)
+        if (!enemy || !isDue(fixture, looks.get(fixture.id)?.at ?? null)) continue
+        const isWanted = wanted.delete(fixture.id)
+        looking = fixture.id
+        let end: { problem: Trouble | null; asked: boolean } = { problem: 'offline', asked: false }
         try {
-          if (!(await look(fixture, signal))) problem = 'players'
+          // Without a connection one try is enough for all of them.
+          if (!isOffline) end = await look(fixture, own, enemy, signal)
         } catch (error) {
           if (!(error instanceof SourceError)) throw error
-          problem = error.problem === 'rejected' ? 'key' : error.problem === 'offline' ? 'offline' : 'riot'
+          isOffline = error.problem === 'offline'
+          end = error.problem === 'rejected' ? { problem: 'key', asked: false } : { problem: isOffline ? 'offline' : 'riot', asked: !isOffline }
         } finally {
           looking = null
         }
         // Every minute the same problem is no news.
-        const isNews = isWanted || problem === null || problem !== failed.get(id)?.problem
-        if (problem === null) failed.delete(id)
-        else failed.set(id, { problem, at: clock.now() })
-        if (isNews) changed()
+        const isNews = isWanted || end.problem === null || end.problem !== failed.get(keyOf(fixture))?.problem
+        if (end.problem === null) failed.delete(keyOf(fixture))
+        else failed.set(keyOf(fixture), failureOf(fixture, end.problem, end.asked))
+        if (isNews || end.asked) changed()
       }
     } while (again)
   }
@@ -155,13 +206,21 @@ export function createResultLoad({ store, riot, clock, changed }: Parts) {
   return {
     start,
 
+    /** Now, and from then on whenever something is due, until `stop`. spec: MATCH-011 */
+    watch(): void {
+      start()
+      timer ??= setInterval(start, CHECK)
+    },
+
     /** spec: MATCH-012.S4 */
     async lookNow(fixtureId: string): Promise<void> {
       wanted.add(fixtureId)
+      changed()
       start()
     },
 
     async stop(): Promise<void> {
+      clearInterval(timer)
       again = false
       run?.abort()
       await done
@@ -178,7 +237,7 @@ export function createResultLoad({ store, riot, clock, changed }: Parts) {
         found: fixture.games.filter(({ riotGame }) => riotGame).length,
         lookedAt: (await store.fixtures.looks()).get(fixtureId)?.at ?? null,
         looking: looking === fixtureId || wanted.has(fixtureId),
-        problem: failed.get(fixtureId)?.problem ?? null,
+        problem: failed.get(keyOf(fixture))?.problem ?? null,
       }
     },
   }

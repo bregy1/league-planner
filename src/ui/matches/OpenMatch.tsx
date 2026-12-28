@@ -155,8 +155,8 @@ export function OpenMatch(props: Props) {
         ) : (
           page && (
             <Draft
-              // Another number after a game was removed is another game.
-              key={`${number} ${fixture.games.length}`}
+              // The same number after a game was removed is another game. One that Riot adds changes nothing (MATCH-010.S7).
+              key={`${number} ${match.moves}`}
               {...{ match, page, fixture, number, champions, results, attempt, status, locale, view, onView, onPage }}
               say={say}
               remove={removes}

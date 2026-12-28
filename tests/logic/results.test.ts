@@ -93,10 +93,10 @@ it('@spec MATCH-009.S4 knows a player by any account, and by the Riot ID before 
   expect(playedOf(match(ALL), [], several, THEIRS)).not.toBeNull()
 })
 
-it('@spec MATCH-009.S5 a match day ends at six in the morning after', () => {
+it('@spec MATCH-009.S5 a match day goes from six in the morning to six in the morning', () => {
   const at = (day: number, hour: number, minute = 0) => new Date(2027, 0, day, hour, minute).getTime()
   const { from, to } = dayWindow('2027-01-16')
-  expect([from, to]).toEqual([at(16, 0), at(17, 6)])
+  expect([from, to]).toEqual([at(16, 6), at(17, 6)])
   const clockChange = dayWindow('2027-03-27')
   expect(clockChange.to).toBe(new Date(2027, 2, 28, 6).getTime())
 })
@@ -138,6 +138,13 @@ it('@spec MATCH-010.S3 a draft with other picks was not this game', () => {
   // Exactly half is enough, and two picks say nothing yet.
   expect(withPlayed([game(1, { log: pick('us', 1, 2, 22, 23) })], [played(101)])).toHaveLength(1)
   expect(withPlayed([game(1, { log: pick('us', 22, 23) })], [played(101)])).toHaveLength(1)
+})
+
+it('@spec MATCH-010.S5 half of the picks do not make it the later game while an earlier one is empty', () => {
+  const later = (...champions: number[]) => game(2, { log: pick('us', ...champions) })
+  const numbers = (log: FixtureGame) => withPlayed([game(1), log], [played(101)]).map(({ riotGame }) => riotGame)
+  expect(numbers(later(1, 2, 31, 32))).toEqual(['EUW1_101', undefined])
+  expect(numbers(later(1, 2, 3, 32))).toEqual([undefined, 'EUW1_101'])
 })
 
 it('@spec MATCH-010.S1 the picks decide, not the order, when a game in between is missing at Riot', () => {

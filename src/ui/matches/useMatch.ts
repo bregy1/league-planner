@@ -66,6 +66,8 @@ export function useMatch(id: string, number: number, changes: unknown[]) {
     failed,
     /** A game is being added or removed. Nothing can be entered meanwhile. */
     moving,
+    /** Changes when the player added or removed a game, so that a number can mean another game. */
+    moves,
     change,
     /** `game`: which one, because it can be another one by now. */
     changeGame(game: number, update: (game: FixtureGame) => FixtureGame) {

@@ -86,7 +86,7 @@ The matches of the own team in the leagues: who, when, how it went, and the draf
   - **S2** Given a tournament game of that day with fewer than three of our players on one side or fewer than two of theirs on the other, then it is left out. Of a team with fewer players entered, all of them are needed (A-112).
   - **S3** Given a remake, or a game that was broken off, then it is left out.
   - **S4** Given a player with several accounts, then it does not matter which one played.
-  - **S5** Given a game that began at half past midnight, then it still belongs to the match day before; from six in the morning on it does not.
+  - **S5** Given a game that began at half past midnight, then it belongs to the match of the day before and never to one of the new day; from six in the morning on it is the other way round.
   - **S6** Given two matches on one day, then each gets the games against its own enemy team, and no game stands in two matches.
   - **S7** Given a game for which Riot names no bans, then its picks and its result are there, and its draft counts as complete.
 
@@ -99,6 +99,9 @@ The matches of the own team in the leagues: who, when, how it went, and the draf
   - **S2** Given a result entered by hand, then it stays, also when Riot says otherwise.
   - **S3** Given a draft that was only an exercise, with fewer than half of its picks in the game at Riot, then that game goes to the next empty one, or is added (A-113).
   - **S4** Given a game from Riot that the player removed, or whose result they took back, then it does not come back.
+  - **S5** Given game 1 without a draft and a draft of game 2, when Riot has a game with only half of the picks of that draft, then it goes to game 1 (A-113).
+  - **S6** Given an entry made before the page knew that the game came from Riot, then a draft with three picks or more stays as it was entered, and a shorter one gives way to the one from Riot.
+  - **S7** Given a champion that is being typed while a game is added from Riot, then the text stays in the field.
 
 ### MATCH-011 When it looks
 - **Status:** approved · **Priority:** MVP · **Since:** —
@@ -106,10 +109,11 @@ The matches of the own team in the leagues: who, when, how it went, and the draf
 - **Rationale:** On a match day the score should follow by itself. The rest of the time it would cost requests for nothing.
 - **Scenarios:**
   - **S1** Given a match today, when a game has been listed at Riot, then it is there ten minutes later at the latest.
-  - **S2** Given a match whose day has passed, then it is looked for once more, and never again by itself.
+  - **S2** Given a match whose day has passed, then it is looked for once more, and never again by itself. A look that did not work is tried three times.
   - **S3** Given a match that is still to come, one whose enemy team was deleted, or no own team, then nothing is asked for.
   - **S4** Given another date for the match, then its games are looked for on the new day.
   - **S5** Given five players in the own team, then the lists of three of them are asked for, those with the fewest accounts, and a game that was read once is not asked for again while the app is open (A-114).
+  - **S6** Given a game that Riot lists but does not deliver, then the games after it wait for two looks, so that every game gets its right number; with the third look they are filled in without it.
 
 ### MATCH-012 Say where the results come from
 - **Status:** approved · **Priority:** MVP · **Since:** —
@@ -118,7 +122,7 @@ The matches of the own team in the leagues: who, when, how it went, and the draf
 - **Scenarios:**
   - **S1** Given two games from Riot, then the page says "2 games from Riot" and when it looked.
   - **S2** Given no game at Riot yet, then the page says so; the result can be entered by hand as before.
-  - **S3** Given a rejected key or no connection, then the page says which of them.
+  - **S3** Given a rejected key, no connection, no answer from Riot, or accounts of players that are not loaded, then the page says which of them.
   - **S4** Given "Look now", then it looks at once, also for a match of the past.
 
 ## Out of scope

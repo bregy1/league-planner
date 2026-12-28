@@ -1,9 +1,10 @@
 // Results that come from Riot by themselves (SCR-match, SCR-matches).
 import { expect, test, type Page } from '@playwright/test'
+import { addDays, dayOf } from '../../src/core/team'
 import { openStore } from '../../src/data/store'
 import { TOURNAMENT, type FakePlayer, type FakeRiot, type GameOptions } from '../fakeRiot'
 import { dataFile, GOOD_KEY } from './helpers'
-import { cutOff, dayIn, enterDraft, openTeamPage, say, seedTeams, shoot, showGerman, TEXTS, withSeed, type SeedTeam } from './teamSeed'
+import { cutOff, draftField, enterDraft, openTeamPage, say, seedTeams, shoot, showGerman, TEXTS, withSeed, type SeedTeam } from './teamSeed'
 
 const ROLES = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'] as const
 const OURS = ['Steinbock', 'Zimtstern', 'Halm', 'Arve', 'Moos']
@@ -11,6 +12,9 @@ const THEIRS = ['Granitkopf', 'Lawine', 'Quarz', 'Firn', 'Nebelhorn']
 const FOE = 'Alpenfalken'
 /** Wukong, Lee Sin, Ahri, Jinx and Thresh against Darius, Jarvan IV, LeBlanc, Lux and Leona. */
 const CHAMPIONS = { champions: [62, 64, 103, 222, 412], against: { TOP: 122, JUNGLE: 59, MIDDLE: 7, BOTTOM: 99, UTILITY: 89 } }
+
+/** Counted from the match day that lasts now: it ends at six in the morning, also when the tests run at night (MATCH-009.S5). */
+const dayIn = (days: number) => addDays(dayOf(Date.now() - 6 * 60 * 60_000), days)
 
 /** Both teams with a match on the given day, and a way to let them play. */
 async function matchDay(days: number, before: (play: (options: GameOptions) => string, riot: FakeRiot) => void = () => {}) {
@@ -77,7 +81,7 @@ test('@spec MATCH-009.S1 MATCH-012.S1 MATCH-012.S4 the games of today are there 
   await stop()
 })
 
-test('@spec MATCH-010.S1 MATCH-012.S2 a draft entered along gets its result, and keeps the order in which it was entered', async () => {
+test('@spec MATCH-010.S1 MATCH-010.S7 MATCH-012.S2 a draft entered along gets its result, and keeps the order in which it was entered', async () => {
   const { page, riot, play, stop } = await matchDay(0)
   await open(page)
   await expect(line(page)).toContainText(say('match.riot.none'))
@@ -88,6 +92,12 @@ test('@spec MATCH-010.S1 MATCH-012.S2 a draft entered along gets its result, and
   await expect(gameButtons(page)).toHaveText([/won/, /\+/])
   // Four picks as before, so it goes on with the fifth.
   await expect(page.locator('.stage')).toContainText(say('match.turn.pick.us', { n: 3 }))
+  // Another game arrives while a champion is being typed.
+  await draftField(page).fill('Jin')
+  play({ win: false })
+  await look(page).click()
+  await expect(gameButtons(page)).toHaveText([/won/, /lost/, /\+/])
+  await expect(draftField(page)).toHaveValue('Jin')
   expect(riot.overLimit).toBe(0)
   await stop()
 })
