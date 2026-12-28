@@ -47,6 +47,7 @@ export const teamInputs = {
             me: z.boolean(),
             role: z.enum(ROLES).nullable(),
             substitute: z.boolean(),
+            captain: z.boolean().optional(),
             riotIds: z.array(text).max(100),
           }),
         )

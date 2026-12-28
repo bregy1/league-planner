@@ -113,6 +113,29 @@ it('@spec SCOUT-003.S1 there is one own team, and "me" has no accounts of its ow
   expect(await store.allAccounts()).toEqual([])
 })
 
+it('@spec SCOUT-024.S1 SCOUT-024.S2 one player of the own team is the captain, or nobody', async () => {
+  const captains = async (id: string) => (await teamOf(id)).players.filter(({ captain }) => captain).map(({ name }) => name)
+  const [me, kai] = [player('Me', [], { me: true }), player('Kai', ['Kai#EUW'])]
+  const id = await store.teams.save(ownTeam([me, { ...kai, captain: true }]), 1)
+  expect(await captains(id)).toEqual(['Kai'])
+  const [first, second] = (await teamOf(id)).players
+  const known = [{ ...me, id: first!.id }, { ...kai, id: second!.id }] as const
+
+  await store.teams.save(ownTeam([{ ...known[0], captain: true }, known[1]]), 2)
+  expect(await captains(id)).toEqual(['Me'])
+  // Never two, whatever is sent.
+  await store.teams.save(ownTeam(known.map((each) => ({ ...each, captain: true }))), 3)
+  expect(await captains(id)).toEqual(['Me'])
+
+  await store.teams.save(ownTeam([known[1]]), 4)
+  expect(await captains(id)).toEqual([])
+  await store.teams.save(ownTeam([{ ...known[1], captain: true }]), 5)
+  expect(await captains(id)).toEqual(['Kai'])
+
+  const enemyId = await store.teams.save(enemy([player('Owl', ['Owl#EUW'], { captain: true })]), 6)
+  expect(await captains(enemyId)).toEqual([])
+})
+
 it('does not turn an unknown ID into a new enemy team', async () => {
   await expect(store.teams.save(enemy([player('Kai', ['Kai#EUW'])], { id: 'gone' }), 1)).rejects.toThrow('Unknown team')
   expect(await store.teams.list()).toEqual([])

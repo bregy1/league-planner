@@ -23,7 +23,7 @@ function inOrder(players: TeamPlayer[]): TeamPlayer[] {
   return players.toSorted((a, b) => place(a) - place(b))
 }
 
-/** spec: SCOUT-003, SCOUT-007, SCOUT-008.S3 */
+/** spec: SCOUT-003, SCOUT-007, SCOUT-008.S3, SCOUT-024 */
 export function OwnTeam({ page, onChange, onRenew, onAll, onCorrected, locale }: Props) {
   const { t } = useTranslation()
   const now = useNow()
@@ -67,7 +67,7 @@ export function OwnTeam({ page, onChange, onRenew, onAll, onCorrected, locale }:
 
 function Mate({ player, onCorrected, locale }: { player: TeamPlayer; onCorrected(riotId: string): void; locale: string }) {
   const { t } = useTranslation()
-  const { name, me, role, substitute, chosen, accounts, state, games } = player
+  const { name, me, role, substitute, captain, chosen, accounts, state, games } = player
   const missing = accounts.filter(({ notFound }) => notFound)
   const named = role && t(`role.${role}`)
   const shown = !named ? t('teams.role.later') : chosen.role ? named : t('teams.role.suggestion', { role: named })
@@ -77,7 +77,9 @@ function Mate({ player, onCorrected, locale }: { player: TeamPlayer; onCorrected
         {shown}
         {substitute && `, ${t('teams.substitute')}`}
       </span>
-      <b>{name}</b>
+      <b>
+        {name} {captain && <small className="captain">{t('teams.captain')}</small>}
+      </b>
       {me ? (
         <span>{t('teams.me.accounts')}</span>
       ) : (

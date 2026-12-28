@@ -35,7 +35,7 @@ function pick(members: Candidate[], role: Role, chosen: ReadonlySet<string>) {
   const choice = starter ? [starter, ...able.filter((member) => member !== starter)] : able
   return {
     member: able.find(({ player }) => chosen.has(player.id)) ?? starter,
-    choice: choice.map(({ player: { id, name } }) => ({ id, name })),
+    choice: choice.map(({ player: { id, name, captain } }) => ({ id, name, captain })),
   }
 }
 
@@ -55,6 +55,7 @@ export function createComparison({ store, teamLoad, counterLoad, clock }: Parts)
       name: player.name,
       me: player.me,
       substitute: place.substitute,
+      captain: player.captain,
       accounts: accounts.map(toTeamAccount),
       games,
       mastery: await store.mastery(accounts.map(({ id }) => id)),

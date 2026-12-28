@@ -73,6 +73,8 @@
   "teams.wait.riot": "waits for Riot",
   "teams.player": "Player",
   "teams.substitute": "substitute",
+  "teams.captain": "Captain",
+  "teams.captain.none": "nobody",
   "teams.role": "Role",
   "teams.role.of": "Role of {{name}}",
   "teams.role.fromGames": "from their games",

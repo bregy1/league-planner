@@ -9,6 +9,7 @@ import {
   mePlayer,
   problemOf,
   together,
+  withCaptain,
   withoutPlayer,
   withPlayer,
   withPlayers,
@@ -225,6 +226,24 @@ export function TeamForm({ draft, onDraft, stored, opened, onSaved, onCancel, sa
               ))}
             </select>
           </div>
+          {!enemy && (
+            <div>
+              <label htmlFor={`${id}-captain`}>{t('teams.captain')}</label>
+              <select
+                id={`${id}-captain`}
+                className="mine"
+                value={players.find(({ captain }) => captain)?.key ?? ''}
+                onChange={(event) => onDraft(withCaptain(draft, event.target.value ? Number(event.target.value) : null))}
+              >
+                <option value="">{t('teams.captain.none')}</option>
+                {players.map((player, i) => (
+                  <option key={player.key} value={player.key}>
+                    {player.name.trim() || t('teams.form.player', { n: i + 1 })}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
         <div>
           <label htmlFor={typedId}>{t('teams.form.paste')}</label>

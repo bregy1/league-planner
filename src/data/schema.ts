@@ -243,6 +243,8 @@ export const team = sqliteTable('team', {
   renewedAt: integer('renewed_at'),
   /** spec: SCOUT-022 — not only the newest games were asked for. */
   wholeSeason: yesNo('whole_season').default(false),
+  /** The ID of a player. Null for nobody, and in every enemy team. spec: SCOUT-024 */
+  captain: text('captain'),
 })
 
 export const teamPlayer = sqliteTable(

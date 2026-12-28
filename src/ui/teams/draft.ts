@@ -61,7 +61,7 @@ export function newDraft(kind: TeamKind, me: string): Draft {
 export const mePlayer = (name: string): PlayerDraft => ({ ...newPlayer(name, []), me: true })
 
 const newPlayer = (name: string, riotIds: string[]): PlayerDraft => ({
-  ...{ key: newKey(), id: null, me: false, role: null, substitute: false, typed: '' },
+  ...{ key: newKey(), id: null, me: false, role: null, substitute: false, captain: false, typed: '' },
   name: name.slice(0, TEAM_LIMITS.name),
   riotIds,
 })
@@ -71,8 +71,8 @@ export function draftOf({ id, kind, name, players }: Team): Draft {
   return {
     ...{ id, kind, name, typed: '' },
     region: players.find(({ me }) => !me)?.accounts[0]?.region ?? 'euw1',
-    players: players.map(({ id, name, me, chosen, accounts }) => ({
-      ...{ key: newKey(), id, name, me, ...chosen, typed: '' },
+    players: players.map(({ id, name, me, captain, chosen, accounts }) => ({
+      ...{ key: newKey(), id, name, me, captain, ...chosen, typed: '' },
       riotIds: me ? [] : accounts.map(({ name, tag }) => `${name}#${tag}`),
     })),
   }
@@ -113,6 +113,12 @@ export const withPlayer = (draft: Draft, key: number, change: Partial<PlayerDraf
 })
 export const withoutPlayer = (draft: Draft, key: number): Draft => ({ ...draft, players: draft.players.filter((player) => player.key !== key) })
 
+/** Null: nobody. spec: SCOUT-024 */
+export const withCaptain = (draft: Draft, key: number | null): Draft => ({
+  ...draft,
+  players: draft.players.map((player) => ({ ...player, captain: player.key === key })),
+})
+
 /** Takes over what was typed as another account of a player, or says why not. */
 export function withTyped(draft: Draft, { key, typed, riotIds }: PlayerDraft): Draft | 'format' | 'existed' | 'accounts' {
   const read = readRiotIds(typed)
@@ -125,5 +131,6 @@ export function withTyped(draft: Draft, { key, typed, riotIds }: PlayerDraft): D
 
 /** Two entries turn out to be one person. spec: SCOUT-001.S3 */
 export function together(draft: Draft, from: PlayerDraft, to: PlayerDraft): Draft {
-  return withPlayer(withoutPlayer(draft, from.key), to.key, { riotIds: [...to.riotIds, ...from.riotIds] })
+  const both = { riotIds: [...to.riotIds, ...from.riotIds], captain: to.captain || from.captain }
+  return withPlayer(withoutPlayer(draft, from.key), to.key, both)
 }
