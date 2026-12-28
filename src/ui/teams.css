@@ -1,1 +1,424 @@
-/* SCR-teams */
+/* SCR-teams. The kinds of boxes and their colours are those of style.css. */
+.teams-new {
+  margin-inline-start: auto;
+}
+/* Only for screen readers: what has just changed. */
+.teams-said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.teams-box {
+  scroll-margin-top: 57px;
+}
+/* The headings may take two lines when it gets narrow. */
+.panel.flush.teams-box > header {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  height: auto;
+  min-height: 34px;
+  padding: 5px 12px;
+}
+.teams-box :focus-visible {
+  outline-offset: -2px;
+}
+.teams-box > header :focus-visible {
+  outline-color: #fff;
+}
+.teams-buttons {
+  display: flex;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+.teams-box > header .tip {
+  font-weight: 400;
+}
+.teams-none {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+
+/* Our team: one column for each role. */
+.teams-own {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.teams-own > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  min-width: 0;
+  padding: 6px 12px 8px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  /* A line on the left and above, and none at the edges of the box. */
+  box-shadow: -1px -1px var(--line);
+}
+.teams-own b {
+  font-size: 13px;
+  font-weight: 600;
+}
+.teams-own .teams-flag {
+  justify-self: start;
+}
+
+.teams-table th,
+.teams-table td {
+  padding: 0 6px;
+}
+.teams-table tr > :first-child {
+  padding-inline-start: 12px;
+}
+.teams-table tr > :last-child {
+  padding-inline-end: 12px;
+}
+.teams-table thead > tr > * {
+  height: 24px;
+}
+.teams-table .number {
+  text-align: end;
+}
+.teams-table .more {
+  vertical-align: middle;
+}
+.teams-table [data-chosen] > * {
+  background: rgb(255 255 255 / 0.05);
+}
+.teams-table [data-chosen] > :first-child {
+  box-shadow: inset 3px 0 var(--accent);
+}
+.teams-name {
+  height: auto;
+  min-height: 24px;
+  max-width: 100%;
+  padding: 0;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  background: none;
+  border: 0;
+}
+.teams-name:hover {
+  text-decoration: underline;
+}
+.teams-until {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* The button stays under the mouse when it changes the text before it. */
+.teams-until > span {
+  min-width: 66px;
+}
+/* Only in a window under 960 px, or with a large zoom, the tables are wider than their box. */
+.teams-scroll {
+  overflow-x: auto;
+}
+/* Fixed columns, so that nothing moves while games are loading. */
+.teams-list,
+.teams-players {
+  table-layout: fixed;
+}
+.teams-list tbody th {
+  padding-block: 3px;
+  white-space: normal;
+}
+.teams-list tr > :nth-child(2) {
+  width: 13%;
+}
+.teams-list tr > :nth-child(3) {
+  width: 18%;
+}
+.teams-list tr > :nth-child(4) {
+  width: 10%;
+}
+.teams-list tr > :nth-child(5) {
+  width: 13%;
+}
+.teams-list tr > :nth-child(6) {
+  width: 222px;
+}
+.teams-list tr > :last-child {
+  width: 112px;
+}
+.teams-players tr > :first-child {
+  width: 15%;
+}
+.teams-players tr > :nth-child(2) {
+  width: 230px;
+}
+.teams-players tr > :nth-child(3) {
+  width: 18%;
+}
+.teams-players tr > :nth-child(4) {
+  width: 98px;
+}
+
+.teams-progress {
+  height: 9px;
+  margin: 10px 12px 4px !important;
+  overflow: hidden;
+  background: var(--line);
+  border-radius: 2px;
+}
+.teams-progress i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.teams-players tbody th,
+.teams-players tbody td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.teams-role {
+  width: 100%;
+  height: 24px;
+  padding: 0 2px 0 6px;
+}
+.teams-accounts {
+  margin: 0;
+  padding: 5px 0;
+  list-style: none;
+}
+.teams-result p {
+  margin: 0;
+}
+.teams-state::before {
+  display: inline-block;
+  width: 14px;
+}
+.teams-state[data-state='loaded']::before {
+  content: '✓' / '';
+}
+.teams-state[data-state='loading']::before {
+  content: '…' / '';
+}
+.teams-state[data-state='waiting']::before {
+  content: '·' / '';
+}
+.teams-state[data-state='notFound']::before {
+  content: '✕' / '';
+}
+.teams-state[data-state='notFound'] {
+  font-weight: 600;
+}
+.teams-state[data-state='waiting'] {
+  color: var(--ink-dim);
+}
+.teams-flag {
+  display: inline-block;
+  padding: 0 5px;
+  font-size: 12px;
+  border: 1px dashed var(--ink-head);
+  border-radius: 2px;
+}
+.teams-correct {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 5px 0;
+}
+.teams-correct > p {
+  flex: 1 0 100%;
+}
+.teams-correct > .error:empty {
+  display: none;
+}
+/* In the narrow columns of our team its text may take two lines. */
+.teams-correct button {
+  max-width: 100%;
+  height: auto;
+  min-height: 28px;
+  white-space: normal;
+}
+.teams-correct input {
+  flex: 0 1 200px;
+  min-width: 0;
+}
+
+.teams-form > form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 10px 12px 14px;
+}
+.teams-form label {
+  display: block;
+  margin-bottom: 3px;
+  font-weight: 500;
+}
+.teams-form .error {
+  font-size: 12px;
+}
+.teams-form .error:not(:empty) {
+  margin-top: 3px;
+}
+.teams-form textarea {
+  width: 100%;
+}
+.teams-form textarea + .error + .row {
+  margin-top: 8px;
+}
+.teams-form [aria-invalid='true'] {
+  border-color: var(--bad);
+}
+.teams-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.teams-fields input:not([type]) {
+  width: 220px;
+}
+.teams-fields select {
+  padding: 0 6px;
+}
+/* A long message reaches under the next field, so that no field moves because of it. */
+.teams-fields .error:not(:empty) {
+  max-width: 250px;
+  margin-inline-end: -110px;
+}
+.teams-entry th,
+.teams-entry td {
+  white-space: normal;
+}
+.teams-entry td {
+  padding-block: 5px;
+  vertical-align: top;
+}
+.teams-entry tr > :first-child {
+  width: 142px;
+  padding-inline-start: 0;
+}
+.teams-entry tr > :nth-child(2) {
+  width: 19%;
+}
+.teams-entry tr > :nth-child(4) {
+  width: 126px;
+}
+.teams-entry tr > :nth-child(5) {
+  width: 76px;
+}
+.teams-entry tr > :last-child {
+  width: 34px;
+  padding-inline-end: 0;
+}
+.teams-entry select {
+  width: 100%;
+  padding: 0 4px;
+}
+.teams-entry input:not([type]) {
+  width: 100%;
+}
+.teams-entry input[type='checkbox'] {
+  margin-top: 7px;
+}
+.teams-me {
+  line-height: 28px;
+}
+/* The accounts and the field for another one share a line as long as there is room. */
+.teams-ids {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.teams-entry .teams-ids input {
+  flex: 1 1 190px;
+  width: auto;
+  min-width: 0;
+}
+.teams-id {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding-inline-start: 8px;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+}
+/* In words, because the colour alone would not say it. */
+.teams-unknown {
+  white-space: nowrap;
+  font: 600 12px 'IBM Plex Sans', sans-serif;
+  color: var(--bad);
+}
+.teams-id button {
+  height: 26px;
+  padding: 0 7px;
+  color: var(--ink-dim);
+  background: none;
+  border: 0;
+}
+.teams-id button:hover {
+  color: var(--ink);
+}
+
+@media (max-width: 1180px) {
+  .teams-list td,
+  .teams-list th,
+  .teams-players td,
+  .teams-players th {
+    padding: 0 4px;
+  }
+  /* Two lines: the day above, and in how many days it is below. The numbers beside it use them too. */
+  .teams-list td:nth-child(n + 3):nth-child(-n + 5) {
+    white-space: normal;
+  }
+  .teams-list tr > :nth-child(2) {
+    width: 92px;
+  }
+  .teams-list tr > :nth-child(3) {
+    width: 88px;
+  }
+  .teams-list tr > :nth-child(4),
+  .teams-list tr > :nth-child(5) {
+    width: 72px;
+  }
+  .teams-list tr > :nth-child(6) {
+    width: 172px;
+  }
+  .teams-until {
+    gap: 6px;
+  }
+  .teams-until > span {
+    min-width: 58px;
+  }
+  .teams-until button {
+    height: auto;
+    min-height: 22px;
+    white-space: normal;
+  }
+  .teams-players tr > :first-child {
+    width: 12%;
+  }
+  .teams-players tr > :nth-child(2) {
+    width: 216px;
+  }
+  .teams-players tr > :nth-child(3) {
+    width: 18.2%;
+  }
+  .teams-players tr > :nth-child(4) {
+    width: 88px;
+  }
+  .teams-entry tr > :nth-child(4) {
+    width: 112px;
+  }
+}
+@media (max-width: 959px) {
+  .teams-own {
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  }
+  .teams-scroll > table {
+    min-width: 700px;
+  }
+}
