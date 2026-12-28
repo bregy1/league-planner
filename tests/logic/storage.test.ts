@@ -1,0 +1,350 @@
+import { execFileSync } from 'node:child_process'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
+import { copyFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { FolderAction } from '../../src/core/types'
+import { openStore, type Store } from '../../src/data/store'
+import { changeFolder, createLocation, dataFile, lookAt } from '../../src/main/storage'
+
+let home: string
+let drive: string
+let store: Store | undefined
+let opened: string[]
+
+const files = (folder: string) =>
+  existsSync(folder) ? readdirSync(folder, { recursive: true, encoding: 'utf8' }).map((name) => name.replaceAll('\\', '/')).sort() : null
+
+function open(folder: string, mayCreate: boolean) {
+  const result = openStore(dataFile(folder), 'drizzle', mayCreate)
+  if (!result.ok) return result.problem
+  store = result.store
+  opened.push(folder)
+  return null
+}
+async function close() {
+  store?.close()
+  store = undefined
+}
+const reopen = (folder: string) => expect(open(folder, false)).toBe(null)
+const names = async () => (await store!.accounts()).map(({ name }) => name)
+
+/** An app with one account and two pictures in `folder`. */
+async function fill(folder: string, name = 'Player') {
+  expect(open(folder, true)).toBe(null)
+  await store!.addAccount({ name, tag: 'EUW', region: 'euw1', puuid: `id of ${name}` }, 1)
+  mkdirSync(join(folder, 'pictures'), { recursive: true })
+  writeFileSync(join(folder, 'pictures', '64.png'), 'small picture')
+  writeFileSync(join(folder, 'pictures', '64-artwork.jpg'), 'large picture')
+}
+
+const change = (to: string, action: FolderAction, more: { from?: string | null; copy?: (from: string, to: string) => Promise<void> } = {}) =>
+  changeFolder({ location: createLocation(home), from: home, to, action, close, open, reopen: () => reopen(more.from ?? home), ...more })
+
+beforeEach(() => {
+  store?.close()
+  store = undefined
+  opened = []
+  const base = mkdtempSync(join(tmpdir(), 'ltp-storage-'))
+  home = join(base, 'home')
+  drive = join(base, 'drive')
+  mkdirSync(home)
+  mkdirSync(drive)
+  writeFileSync(join(home, 'riot-key.bin'), 'key')
+})
+
+describe('the note about the folder', () => {
+  it('@spec SET-009.S4 is kept, and is not needed for the standard folder', () => {
+    const location = createLocation(home)
+    expect(location.read()).toBe(home)
+    location.write(drive)
+    expect(createLocation(home).read()).toBe(drive)
+    location.write(home)
+    expect(location.read()).toBe(home)
+    expect(files(home)).toEqual(['riot-key.bin'])
+  })
+
+  it.each(['', '{', '{"folder":3}', '{"folder":"relative"}'])('@spec SET-011 one that cannot be read is not a first start: %s', (content) => {
+    writeFileSync(join(home, 'storage.json'), content)
+    expect(createLocation(home).read()).toBe(null)
+  })
+})
+
+describe('looking at a chosen folder', () => {
+  it('@spec SET-009.S2 keeps the own files apart from others and creates nothing', () => {
+    expect(lookAt(drive, home, home)).toEqual({ kind: 'free', folder: drive, canMove: true })
+    writeFileSync(join(drive, 'holiday.jpg'), '')
+    const own = join(drive, 'League Team Planner')
+    expect(lookAt(drive, home, home)).toEqual({ kind: 'free', folder: own, canMove: true })
+    expect(files(drive)).toEqual(['holiday.jpg'])
+    mkdirSync(own)
+    writeFileSync(join(own, 'other.txt'), '')
+    expect(lookAt(own, home, home)).toMatchObject({ kind: 'free', folder: own })
+    expect(lookAt(drive, home, own)).toEqual({ kind: 'same' })
+    expect(lookAt(drive.toUpperCase(), home, own)).toEqual({ kind: 'same' })
+  })
+
+  it('@spec SET-009.S6 refuses a folder inside the own one, but not the own one', () => {
+    mkdirSync(join(home, 'Cache'))
+    expect(lookAt(join(home, 'Cache'), home, home)).toEqual({ kind: 'notAllowed' })
+    expect(lookAt(home, home, home)).toEqual({ kind: 'same' })
+    expect(lookAt(home, home, drive)).toEqual({ kind: 'free', folder: home, canMove: true })
+  })
+
+  it('@spec SET-009.S7 refuses network drives', () => {
+    expect(lookAt('\\\\server\\share\\folder', home, home)).toEqual({ kind: 'network' })
+    // A drive letter that leads to the network.
+    const mapped = (folder: string) => (folder === drive ? '\\\\server\\share' : folder)
+    expect(lookAt(drive, home, home, mapped)).toEqual({ kind: 'network' })
+  })
+
+  it('@spec SET-009.S8 recognises the same place behind another path', async () => {
+    await fill(drive)
+    await close()
+    const link = join(home, '..', 'link')
+    symlinkSync(drive, link, 'junction')
+    expect(lookAt(link, home, drive)).toEqual({ kind: 'same' })
+    expect(lookAt(drive, home, link)).toEqual({ kind: 'same' })
+    const linkHome = join(home, '..', 'link home')
+    symlinkSync(home, linkHome, 'junction')
+    expect(lookAt(linkHome, home, home)).toEqual({ kind: 'same' })
+    expect(lookAt(linkHome, home, drive)).toEqual({ kind: 'free', folder: home, canMove: true })
+    mkdirSync(join(home, 'Cache'))
+    expect(lookAt(join(linkHome, 'Cache'), home, home)).toEqual({ kind: 'notAllowed' })
+  })
+
+  it('@spec SET-010.S4 recognises data of this app, also when only its log is left', async () => {
+    await fill(drive)
+    await close()
+    expect(lookAt(drive, home, home)).toEqual({ kind: 'used', folder: drive, changedAt: expect.any(Number) })
+    const lost = join(home, '..', 'lost')
+    mkdirSync(lost)
+    writeFileSync(`${dataFile(lost)}-wal`, 'log')
+    expect(lookAt(lost, home, home)).toMatchObject({ kind: 'used', folder: lost })
+  })
+
+  it('@spec SET-009.S5 says so when it cannot be read', () => {
+    expect(lookAt(join(drive, 'gone'), home, home)).toEqual({ kind: 'notWritable' })
+  })
+})
+
+describe('changing the folder', () => {
+  it('@spec SET-010.S1 @spec SET-010.S5 moves the data, and only that', async () => {
+    await fill(home)
+    writeFileSync(join(home, 'pictures', 'mine.png'), 'not from the app')
+    const to = join(drive, 'League Team Planner')
+    expect(await change(to, 'move')).toEqual({ ok: true, leftOver: null })
+    expect(await names()).toEqual(['Player'])
+    expect(files(to)!.filter((name) => !/-(wal|shm)$/.test(name))).toEqual(['pictures', 'pictures/64-artwork.jpg', 'pictures/64.png', 'planner.sqlite'])
+    expect(files(home)).toEqual(['pictures', 'pictures/mine.png', 'riot-key.bin', 'storage.json'])
+    expect(createLocation(home).read()).toBe(to)
+
+    // And back again, without leaving an empty folder behind.
+    expect(await change(home, 'move', { from: to })).toEqual({ ok: true, leftOver: null })
+    expect(await names()).toEqual(['Player'])
+    expect(files(drive)).toEqual([])
+    expect(createLocation(home).read()).toBe(home)
+  })
+
+  const faults: [string, string, (from: string, to: string) => Promise<void>][] = [
+    ['the disk is full', 'full', async (from, to) => {
+      if (!from.endsWith('.sqlite')) return copyFile(from, to)
+      writeFileSync(to, 'half')
+      throw Object.assign(new Error(), { code: 'ENOSPC' })
+    }],
+    ['the drive is removed', 'failed', async (from, to) => {
+      if (from.endsWith('.png')) return copyFile(from, to)
+      throw Object.assign(new Error(), { code: 'EIO' })
+    }],
+    ['a copy differs', 'different', async (from, to) => {
+      copyFileSync(from, to)
+      if (from.endsWith('.sqlite')) writeFileSync(to, readFileSync(from).fill(7, 5_000, 5_001))
+    }],
+  ]
+  it.each(faults)('@spec SET-010.S2 changes nothing when %s', async (_name, reason, copy) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await fill(home)
+    const content = () => files(home)!.filter((name) => name !== 'pictures').map((name) => [name, readFileSync(join(home, name)).toString('base64')])
+    let before, after
+    const to = join(drive, 'League Team Planner')
+    const result = await changeFolder({
+      ...{ location: createLocation(home), from: home, to, action: 'move', copy },
+      close: () => close().then(() => void (before = content())),
+      open,
+      reopen() {
+        after = content()
+        reopen(home)
+      },
+    })
+    expect(result).toEqual({ ok: false, reason })
+    expect(after).toEqual(before)
+    expect(before).toHaveLength(4)
+    expect(files(drive)).toEqual([])
+    expect(await names()).toEqual(['Player'])
+    expect(createLocation(home).read()).toBe(home)
+  })
+
+  it('@spec SET-010.S2 goes on with the old folder when the new one cannot be noted or opened', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await fill(home)
+    const location = createLocation(home)
+    const base = { location, from: home, to: drive, action: 'move', close, reopen: () => reopen(home) } as const
+    const noNote = { ...location, write: () => { throw new Error('not written') } }
+    expect(await changeFolder({ ...base, location: noNote, open })).toEqual({ ok: false, reason: 'failed' })
+    expect(files(drive)).toEqual([])
+    expect(await names()).toEqual(['Player'])
+    const notThere = (folder: string, mayCreate: boolean) => (folder === drive ? 'blocked' : open(folder, mayCreate))
+    expect(await changeFolder({ ...base, open: notThere })).toEqual({ ok: false, reason: 'blocked' })
+    expect(files(drive)).toEqual([])
+    expect(await names()).toEqual(['Player'])
+    expect(location.read()).toBe(home)
+  })
+
+  it('@spec SET-010.S2 opens the old data again even when a copy cannot be taken away', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await fill(home)
+    const stuck = async (_from: string, to: string) => {
+      // A folder in the place of the copy cannot be deleted like a file.
+      mkdirSync(to)
+      throw Object.assign(new Error(), { code: 'EIO' })
+    }
+    expect(await change(drive, 'move', { copy: stuck })).toEqual({ ok: false, reason: 'failed' })
+    expect(await names()).toEqual(['Player'])
+    expect(files(home)).toContain('planner.sqlite')
+  })
+
+  it('@spec SET-010.S2 whenever a move is cut off, the next start finds all data', async () => {
+    await fill(home)
+    const to = join(drive, 'League Team Planner')
+    const location = createLocation(home)
+    const steps: string[] = []
+    /** What the next start would find if the power failed now. */
+    function check(step: string) {
+      const noted = createLocation(home).read()!
+      const twin = mkdtempSync(join(tmpdir(), 'ltp-cut-'))
+      for (const end of ['', '-wal']) if (existsSync(dataFile(noted) + end)) copyFileSync(dataFile(noted) + end, dataFile(twin) + end)
+      const found = openStore(dataFile(twin), 'drizzle', false)
+      if (!found.ok) throw new Error(`${step}: ${found.problem}`)
+      steps.push(`${step}: ${noted === home ? 'old' : 'new'}`)
+      return found.store.accounts().then((accounts) => {
+        found.store.close()
+        expect(accounts.map(({ name }) => name), step).toEqual(['Player'])
+      })
+    }
+    const checks: Promise<void>[] = []
+    const result = await changeFolder({
+      location: {
+        ...location,
+        write(folder) {
+          checks.push(check('before the note'))
+          location.write(folder)
+          checks.push(check('after the note'))
+        },
+      },
+      ...{ from: home, to, action: 'move' as const, reopen: () => reopen(home) },
+      close: () => close().then(() => check('closed')),
+      async copy(from, target) {
+        await check('before a copy')
+        await copyFile(from, target)
+        await check('after a copy')
+      },
+      open(folder, mayCreate) {
+        checks.push(check('before opening'))
+        return open(folder, mayCreate)
+      },
+    })
+    await Promise.all(checks)
+    expect(result).toEqual({ ok: true, leftOver: null })
+    expect(new Set(steps)).toEqual(new Set(['closed: old', 'before a copy: old', 'after a copy: old', 'before opening: old', 'before the note: old', 'after the note: new']))
+    await check('at the end')
+  })
+
+  it('@spec SET-010.S5 leaves files alone that were in the new folder before', async () => {
+    await fill(home)
+    const to = join(drive, 'League Team Planner')
+    mkdirSync(join(to, 'pictures'), { recursive: true })
+    writeFileSync(join(to, 'pictures', '64.png'), 'theirs')
+    // Left behind by a move that was cut off. It could be the only copy.
+    writeFileSync(join(to, 'planner.sqlite.new'), 'earlier copy')
+    const theirs = () => [join('pictures', '64.png'), 'planner.sqlite.new'].map((name) => readFileSync(join(to, name), 'utf8'))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const full = async (from: string, target: string) => {
+      if (from.endsWith('.sqlite')) throw Object.assign(new Error(), { code: 'ENOSPC' })
+      await copyFile(from, target)
+    }
+    expect(await change(to, 'move', { copy: full })).toEqual({ ok: false, reason: 'full' })
+    expect(files(to)).toEqual(['pictures', 'pictures/64.png', 'planner.sqlite.new'])
+    expect(theirs()).toEqual(['theirs', 'earlier copy'])
+    expect(await change(to, 'move')).toEqual({ ok: true, leftOver: null })
+    expect(theirs()).toEqual(['theirs', 'earlier copy'])
+    expect(await names()).toEqual(['Player'])
+  })
+
+  it('@spec SET-010.S3 starts empty and leaves the old data, which comes back', async () => {
+    await fill(home)
+    const before = files(home)!.filter((name) => !/-(wal|shm)$/.test(name))
+    expect(await change(drive, 'empty')).toEqual({ ok: true, leftOver: null })
+    expect(await names()).toEqual([])
+    expect(files(home)).toEqual([...before, 'storage.json'].sort())
+    expect(lookAt(home, home, drive)).toMatchObject({ kind: 'used', folder: home })
+    expect(await change(home, 'use', { from: drive })).toEqual({ ok: true, leftOver: null })
+    expect(await names()).toEqual(['Player'])
+    expect(files(drive)).toContain('planner.sqlite')
+  })
+
+  it('@spec SET-010.S4 never overwrites data of this app', async () => {
+    await fill(drive, 'Other')
+    await close()
+    const before = readFileSync(dataFile(drive))
+    await fill(home)
+    for (const action of ['move', 'empty'] as const) {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      expect(await change(drive, action)).toEqual({ ok: false, reason: 'failed' })
+      expect(readFileSync(dataFile(drive)).equals(before)).toBe(true)
+      expect(await names()).toEqual(['Player'])
+    }
+    expect(await change(drive, 'use')).toEqual({ ok: true, leftOver: null })
+    expect(await names()).toEqual(['Other'])
+    expect(files(home)).toContain('planner.sqlite')
+  })
+
+  it('@spec SET-009.S5 notices that it may not write before it closes the data', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await fill(home)
+    // Everyone (S-1-1-0) may not create files or folders here.
+    execFileSync('icacls', [drive, '/deny', '*S-1-1-0:(WD,AD)'])
+    opened = []
+    for (const to of [drive, join(drive, 'League Team Planner')]) expect(await change(to, 'move')).toEqual({ ok: false, reason: 'notWritable' })
+    expect(opened).toEqual([])
+    expect(await names()).toEqual(['Player'])
+    expect(files(drive)).toEqual([])
+  })
+
+  it('@spec SET-010.S1 names the old folder when something in it cannot be deleted', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await fill(home)
+    // A folder with the name of a picture cannot be deleted like a file.
+    const copy = async (from: string, to: string) => {
+      mkdirSync(join(home, 'pictures', '1.png'), { recursive: true })
+      await copyFile(from, to)
+    }
+    expect(await change(drive, 'move', { copy })).toEqual({ ok: true, leftOver: home })
+    expect(await names()).toEqual(['Player'])
+    expect(files(home)).toEqual(['pictures', 'pictures/1.png', 'riot-key.bin', 'storage.json'])
+  })
+
+  it('@spec SET-011.S3 works without data to come from', async () => {
+    expect(await change(drive, 'move', { from: null })).toMatchObject({ ok: false })
+    expect(files(drive)).toEqual([])
+    expect(await change(drive, 'empty', { from: null })).toEqual({ ok: true, leftOver: null })
+    expect(await names()).toEqual([])
+  })
+})
+
+it('@spec SET-011.S1 a missing file is only a first start where that is allowed', () => {
+  expect(open(drive, false)).toBe('missing')
+  expect(files(drive)).toEqual([])
+  expect(open(join(drive, 'not', 'connected'), false)).toBe('missing')
+  expect(files(drive)).toEqual([])
+})

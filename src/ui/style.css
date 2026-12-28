@@ -474,7 +474,8 @@ h1:focus-visible {
   --head: #8a3d1c;
   --line: #4a2c20;
 }
-.panel > * + * {
+.panel > * + :not(dialog),
+.alone section > * + * {
   margin-top: 8px;
 }
 .panel > p:empty,

@@ -118,7 +118,7 @@ test('@spec SET-002.S1 NFR-SEC-001.S2 SET-006.S1 the key can be replaced in the 
   await expect(page.getByText('ends with 1111')).toBeVisible()
   await page.getByRole('button', { name: 'Replace' }).click()
   await enterKey(page, SECOND_KEY)
-  await expect(page.getByRole('main').getByRole('status')).toHaveText('The new key works and is saved.')
+  await expect(page.getByRole('status').filter({ hasText: 'The new key works and is saved.' })).toBeVisible()
   await expect(page.getByText('ends with 2222')).toBeVisible()
   expect(await page.content()).not.toContain('good-key')
   await expect(page.getByText("isn't endorsed by Riot Games")).toBeVisible()

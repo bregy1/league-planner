@@ -39,9 +39,9 @@ export function App() {
   }, [highlighted])
 
   if (!state) return null
-  if (state.kind === 'dataProblem') return <DataProblem problem={state.problem} file={state.file} />
+  if (state.kind === 'dataProblem') return <DataProblem {...state} />
   const ready = state
-  const { keyEnd, keyRejected, locale, status, accounts, sync } = ready
+  const { keyEnd, keyRejected, locale, status, accounts, sync, storage } = ready
   if (keyEnd === null) return <Setup onSaved={() => setAdding(accounts.length === 0)} />
 
   function select(ids: string[]) {
@@ -91,7 +91,7 @@ export function App() {
         />
       )}
       {page === 'settings' && (
-        <Settings keyEnd={keyEnd} keyRejected={keyRejected} sources={status.sources} locale={locale} />
+        <Settings keyEnd={keyEnd} keyRejected={keyRejected} sources={status.sources} storage={storage} locale={locale} />
       )}
       {adding && (
         <AddAccount

@@ -27,12 +27,13 @@ export function createPictures({ folder, store, dataDragon, clock, changed }: Pa
   /** One request at a time, as the constitution asks. */
   let last: Promise<unknown> = Promise.resolve()
   let failures = 0
+  let stopped = false
 
   async function fetchPicture(kind: PictureKind, id: number, file: string): Promise<Uint8Array | null> {
     const before = failures
     await last
     // The one before got no answer, so this one would not get one either.
-    if (failures !== before) return null
+    if (stopped || failures !== before) return null
     try {
       const [champion, version] = [await store.champion(id), await store.championVersion()]
       if (!champion || !version) return null
@@ -64,6 +65,11 @@ export function createPictures({ folder, store, dataDragon, clock, changed }: Pa
       loading.set(file, running)
       last = running
       return running
+    },
+    /** Fetches no more. Resolves when nothing is written any more. */
+    async stop(): Promise<void> {
+      stopped = true
+      await Promise.allSettled([last])
     },
   }
 }

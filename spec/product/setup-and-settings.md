@@ -7,7 +7,8 @@ The player connects the app to Riot once and can always see whether every outsid
 ## Out of scope
 
 - Login or several players on one PC (A-04).
-- Language choice, folder of the database, export and import. They are MVP and get their requirements before slice 7 (A-21).
+- Language choice, export and import. They are MVP and get their requirements before slice 7 (A-21).
+- Moving the Riot key: it is encrypted for this Windows user and stays in the Windows profile (A-45).
 
 ## Requirements
 
@@ -79,3 +80,42 @@ The player connects the app to Riot once and can always see whether every outsid
 - **Scenarios:**
   - **S1** Given a damaged data file, when the app starts, then `data.unreadable` is shown with the location of the file, and the file is byte for byte the same afterwards.
   - **S2** Given a data file from a newer version of the app, when an older version starts, then `data.newer` is shown and the file is unchanged.
+
+### SET-009 Choose the storage folder
+- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Requirement:** THE SYSTEM SHALL show in SCR-settings the folder that holds the accounts, matches and pictures, and let the player choose another one.
+- **Rationale:** Boss, 2026-12-28: "make the storage directory configurable".
+- **Scenarios:**
+  - **S1** Given nothing was changed, when SCR-settings is opened, then the folder in the Windows profile is shown.
+  - **S2** Given a chosen folder that holds other files, then the app uses a folder "League Team Planner" inside it, and shows the full path before anything happens (A-44).
+  - **S3** Given the player cancels, in the window of Windows or in SCR-storage, then nothing has changed.
+  - **S4** Given another folder is in use, when the app is started again, then it uses the same folder, and SCR-settings offers the standard folder as well.
+  - **S5** Given a folder in which the app may not write, when it is chosen, then `storage.notWritable` says so and the app goes on with the folder used so far.
+  - **S6** Given a folder inside the app's own folder in the Windows profile, when it is chosen, then `storage.notAllowed` says so.
+  - **S7** Given a folder on a network drive, when it is chosen, then `storage.network` says so (A-47).
+  - **S8** Given the folder in use, when it is chosen again, also by another path to the same place, then `storage.same` says so.
+
+### SET-010 Move the data
+- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Requirement:** WHEN the player changes the storage folder, THE SYSTEM SHALL offer to move the data there, and delete it in the old folder only after it is complete in the new one.
+- **Rationale:** Boss, 2026-12-28: "including the option to move files if I change it". The matches may no longer exist at Riot (ACC-013).
+- **Scenarios:**
+  - **S1** Given accounts, matches and pictures, when the player moves them, then the app shows the same numbers without a restart, everything is in the new folder, and the old one holds none of it any more.
+  - **S2** Given copying fails or a copy differs from its original, then the app goes on with the old folder, whose files are unchanged, says why, and leaves no copy behind.
+  - **S3** Given the player chooses to start empty, then the app shows no account, and the data in the old folder stays; when that folder is chosen again, everything is back.
+  - **S4** Given the new folder already holds data of this app, then it is never overwritten: the player can only use it or cancel, and sees when it was last changed.
+  - **S5** Given other files in the old folder, when the data is moved, then they stay where they are.
+  - **S6** Given matches are being loaded, when the data is moved, then loading stops for it and goes on afterwards.
+  - **S7** Given the folder is being changed, when the player closes the app, then it ends only after the change is complete.
+- **Depends on:** SET-009
+
+### SET-011 The storage folder is missing
+- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Requirement:** IF the chosen storage folder or the data in it is missing at the start, THEN THE SYSTEM SHALL say so, name the folder and create nothing.
+- **Rationale:** A drive may not be connected. Starting empty would look like all data was lost.
+- **Scenarios:**
+  - **S1** Given the drive with the folder is not connected, when the app starts, then `data.missing` names the folder and no new data is created.
+  - **S2** Given this message, when the folder is there again and the player tries again, then the data is shown without a restart.
+  - **S3** Given this message, when the player chooses another folder or the standard one, then the app uses the data there, or starts empty there if the player wants to.
+  - **S4** Given data that cannot be opened for another reason (SET-008), then the player can try again or choose another folder as well, and the file stays unchanged.
+- **Depends on:** SET-008, SET-009

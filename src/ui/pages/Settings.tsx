@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { SourceStatus } from '../../core/types'
+import type { AppState, SourceStatus } from '../../core/types'
 import { KeyForm } from '../KeyForm'
+import { StorageFolder } from '../StorageFolder'
 import { dateTime } from '../time'
 
 interface Props {
@@ -9,11 +10,12 @@ interface Props {
   /** Then every page already shows a field for a new key. */
   keyRejected: boolean
   sources: SourceStatus[]
+  storage: Extract<AppState, { kind: 'ready' }>['storage']
   locale: string
 }
 
-/** SCR-settings. spec: SET-002, SET-005, SET-006 */
-export function Settings({ keyEnd, keyRejected, sources, locale }: Props) {
+/** SCR-settings. spec: SET-002, SET-005, SET-006, SET-009 */
+export function Settings({ keyEnd, keyRejected, sources, storage, locale }: Props) {
   const { t } = useTranslation()
   const [mode, setMode] = useState<'view' | 'replace' | 'saved'>('view')
   const time = (at: number | null) => (at === null ? t('source.none') : dateTime(locale, at))
@@ -36,8 +38,18 @@ export function Settings({ keyEnd, keyRejected, sources, locale }: Props) {
         {mode === 'replace' && !keyRejected && <KeyForm onSaved={() => setMode('saved')} onCancel={() => setMode('view')} />}
         <p role="status">{mode === 'saved' && t('settings.key.saved')}</p>
       </section>
+      <section className="panel storage">
+        <h2>{t('storage.title')}</h2>
+        <p>
+          <code className="path">{storage.folder}</code>
+        </p>
+        <p className="hint">{t('storage.what')}</p>
+        <StorageFolder standard={storage.standard} locale={locale} />
+      </section>
       <section className="panel flush">
-        <h2>{t('settings.sources.title')}</h2>
+        <header>
+          <h2>{t('settings.sources.title')}</h2>
+        </header>
         <table>
           <thead>
             <tr>

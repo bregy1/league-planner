@@ -1,19 +1,26 @@
 import { useTranslation } from 'react-i18next'
-import type { DataProblem as Problem } from '../../core/types'
+import type { AppState } from '../../core/types'
+import { StorageFolder } from '../StorageFolder'
 
-/** spec: SET-008 */
-export function DataProblem({ problem, file }: { problem: Problem; file: string }) {
+/** spec: SET-008, SET-011 */
+export function DataProblem({ problem, file, standard, locale }: Extract<AppState, { kind: 'dataProblem' }>) {
   const { t } = useTranslation()
   return (
     <main className="alone">
-      <section className="panel" role="alert">
-        <h1>{t('data.title')}</h1>
-        <p>{t(`data.${problem}`)}</p>
-        <p>
-          {t('data.file')}: <code className="path">{file}</code>
-        </p>
-        <p className="hint">{t('data.help')}</p>
-      </section>
+      <div className="panel">
+        <section role="alert">
+          <h1>{t('data.title')}</h1>
+          <p>{t(`data.${problem}`)}</p>
+          <p>
+            {t(problem === 'missing' ? 'data.place' : 'data.file')}: <code className="path">{file}</code>
+          </p>
+          {problem !== 'missing' && <p className="hint">{t('data.help')}</p>}
+        </section>
+        <button className="primary" type="button" onClick={() => void window.api.tryAgain()}>
+          {t('data.tryAgain')}
+        </button>
+        <StorageFolder standard={standard} locale={locale} />
+      </div>
     </main>
   )
 }

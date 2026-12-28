@@ -136,7 +136,7 @@ export function createService({ store, keys, riot, sync, dataDragon, clock, loca
   }
 
   return {
-    async getState(): Promise<AppState> {
+    async getState(): Promise<Omit<Extract<AppState, { kind: 'ready' }>, 'storage'>> {
       const key = keys.load()
       const sources = (await store.sources()).map(withState)
       const version = sources.find((s) => s.source === 'dataDragon')?.version

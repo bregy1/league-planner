@@ -236,10 +236,27 @@ export type AddResult =
   /** `seconds`: when to try again, for the reason `wait`. */
   | { ok: false; reason: 'format' | 'notFound' | 'offline' | 'fault' | 'rejected' | 'existed' | 'wait'; seconds?: number }
 
-export type DataProblem = 'unreadable' | 'newer' | 'blocked'
+export type DataProblem = 'unreadable' | 'newer' | 'blocked' | 'missing'
+
+/** What the app finds in a folder the player chose (SET-009, SET-010). */
+export type FolderChoice =
+  | { kind: 'same' | 'network' | 'notAllowed' | 'notWritable' }
+  /** `canMove` is false when the data in use could not be opened. */
+  | { kind: 'free'; folder: string; canMove: boolean }
+  /** It already holds data of this app. */
+  | { kind: 'used'; folder: string; changedAt: number }
+
+export const FOLDER_ACTIONS = ['move', 'empty', 'use'] as const
+export type FolderAction = (typeof FOLDER_ACTIONS)[number]
+
+export type FolderResult =
+  /** `leftOver` is the old folder when something in it could not be deleted. */
+  | { ok: true; leftOver: string | null }
+  | { ok: false; reason: 'full' | 'notWritable' | 'different' | 'failed' | DataProblem }
 
 export type AppState =
-  | { kind: 'dataProblem'; problem: DataProblem; file: string }
+  /** `standard` as in `storage` below. */
+  | { kind: 'dataProblem'; problem: DataProblem; file: string; standard: boolean; locale: string }
   /** `locale` is the regional format of Windows, for dates and numbers. It is not the language. */
   | {
       kind: 'ready'
@@ -250,6 +267,8 @@ export type AppState =
       status: Status
       accounts: Account[]
       sync: SyncState
+      /** The folder with the data. `standard` is the one in the Windows profile (SET-009). */
+      storage: { folder: string; standard: boolean }
     }
 
 export type KeyResult = { ok: true } | { ok: false; reason: 'rejected' | 'notChecked' | 'notStored' }
@@ -270,5 +289,11 @@ export interface Api {
   moveAccount(id: string, position: number): Promise<void>
   selectAccounts(ids: string[]): Promise<void>
   update(): Promise<void>
+  /** Lets the player choose a folder, or takes the standard one. Null when they cancel. Changes nothing yet. */
+  chooseFolder(standard: boolean): Promise<FolderChoice | null>
+  /** Goes on with the folder that was chosen last. */
+  changeFolder(action: FolderAction): Promise<FolderResult>
+  /** Looks for the data again after a problem (SET-011.S2). */
+  tryAgain(): Promise<void>
   onChange(listener: () => void): () => void
 }

@@ -15,6 +15,9 @@ const api: Api = {
   moveAccount: (id, position) => ipcRenderer.invoke('moveAccount', id, position),
   selectAccounts: (ids) => ipcRenderer.invoke('selectAccounts', ids),
   update: () => ipcRenderer.invoke('update'),
+  chooseFolder: (standard) => ipcRenderer.invoke('chooseFolder', standard),
+  changeFolder: (action) => ipcRenderer.invoke('changeFolder', action),
+  tryAgain: () => ipcRenderer.invoke('tryAgain'),
   onChange(listener) {
     const handler = () => listener()
     ipcRenderer.on('changed', handler)

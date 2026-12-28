@@ -26,6 +26,7 @@ A page appears in the sidebar once it is built; there are no dead entries. The s
 | SCR-overview | Overview | STAT | App start, sidebar |
 | SCR-statistics | Statistics | STAT | Sidebar, "All champions" on SCR-overview |
 | SCR-settings | Settings | SET | Right end of the status bar |
+| SCR-storage | Change storage folder (dialog) | SET | SCR-settings, message about missing data |
 
 ## States per screen
 
@@ -91,8 +92,19 @@ A page appears in the sidebar once it is built; there are no dead entries. The s
   - **loading, offline:** as on SCR-overview; without a stored picture the numbers stand on the plain ground
 
 ### SCR-settings Settings
-- **Purpose:** change the key, see the sources in detail, read the Riot notice.
-- **Requirements:** SET-002, SET-005, SET-006
+- **Purpose:** change the key and the storage folder, see the sources in detail, read the Riot notice.
+- **Requirements:** SET-002, SET-005, SET-006, SET-009
 - **States:**
   - **default:** last four characters of the key with "Replace"; list of sources with last success and last error; notice
   - **error:** as in SCR-setup
+
+### SCR-storage Change storage folder
+- **Purpose:** see the exact new folder and decide what happens to the data.
+- **Requirements:** SET-009, SET-010, SET-011
+- **Reached from:** "Choose another folder" and "Use standard folder", in SCR-settings and next to "Try again" on the message about data that cannot be opened
+- **States:**
+  - **free folder:** full path; "Move my data" (first choice), "Start empty there", "Cancel"; hint about cloud folders
+  - **folder with data of this app:** full path and when it was last changed; "Use this data", "Cancel"
+  - **no data to move** (SET-011): without "Move my data"
+  - **working:** buttons disabled, "Moving"
+  - **done or failed:** the dialog closes, SCR-settings says what happened

@@ -91,7 +91,7 @@ Only `src/data/` knows SQL. It offers functions such as "matches for these accou
 
 ## Files on the PC
 
-In `%APPDATA%\League Team Planner`: `planner.sqlite` (all data) and `riot-key.bin` (the key, encrypted by Windows for this user). The key has its own file so that it never gets into the data file, a copy or an export. An existing data file is first opened read-only and checked; only then may the app write to it (SET-008).
+In `%APPDATA%\League Team Planner`: `planner.sqlite` (all data) and `riot-key.bin` (the key, encrypted by Windows for this user). The key has its own file so that it never gets into the data file, a copy or an export. The champion pictures are in `pictures`. The player can keep the data file and the pictures in another folder (SET-009); `storage.json` then says where, and the key stays here, because Windows encrypts it with a secret in this folder. Moving copies, compares every file, notes the new folder and only then deletes the old files (SET-010). An existing data file is first opened read-only and checked; only then may the app write to it (SET-008).
 
 ## Update queue
 

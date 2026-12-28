@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { z } from 'zod'
 import { QUEUES, ROLES } from '../core/match'
 import { REGION_IDS } from '../core/regions'
-import { GROUPINGS, OPPONENTS, PERIODS, type AppState } from '../core/types'
+import { FOLDER_ACTIONS, GROUPINGS, OPPONENTS, PERIODS, type AppState, type DataProblem, type FolderChoice, type FolderResult } from '../core/types'
 import { openStore } from '../data/store'
 import { createDataDragon, DATA_DRAGON_URL } from '../sources/dataDragon'
 import { onlyKnownSources } from '../sources/http'
@@ -14,6 +14,7 @@ import { createRiot, riotAddress, RIOT_ORIGINS } from '../sources/riot'
 import { createKeyStore } from './keyStore'
 import { createPictures, type PictureKind } from './pictures'
 import { createService, type Service } from './service'
+import { changeFolder, createLocation, dataFile, lookAt, picturesFolder, sameFolder } from './storage'
 import { createSync } from './sync'
 
 const RIOT_PAGE = 'https://developer.riotgames.com/'
@@ -75,6 +76,17 @@ function createWindow() {
   void window.loadURL(`${APP_ORIGIN}/index.html`)
 }
 
+/** Everything that works with the data in one folder. */
+interface OpenData {
+  folder: string
+  service: Service
+  pictures: ReturnType<typeof createPictures>
+  /** Finishes what is running and closes the file. */
+  close(): Promise<void>
+  /** Closes at once, because the app ends. */
+  quit(): void
+}
+
 function start() {
   Menu.setApplicationMenu(null)
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, decide) => decide(false))
@@ -82,7 +94,8 @@ function start() {
     const path = decodeURIComponent(new URL(request.url).pathname)
     const [, kind, id] = /^\/(portrait|artwork)\/(\d{1,6})$/.exec(path) ?? []
     if (kind) {
-      const picture = await pictures?.get(kind as PictureKind, Number(id))
+      await ready
+      const picture = await data?.pictures.get(kind as PictureKind, Number(id))
       if (!picture) return new Response(null, { status: 404 })
       return new Response(Buffer.from(picture), { headers: { 'content-type': kind === 'portrait' ? 'image/png' : 'image/jpeg' } })
     }
@@ -91,49 +104,86 @@ function start() {
     return net.fetch(pathToFileURL(file).href)
   })
 
-  const file = join(app.getPath('userData'), 'planner.sqlite')
-  const opened = openStore(file, join(app.getAppPath(), 'drizzle'))
-  let service: Service | undefined
-  let pictures: ReturnType<typeof createPictures> | undefined
-  if (opened.ok) {
-    const { store } = opened
-    const riotUrl = testUrl('LTP_RIOT_URL')
-    const dataDragonUrl = testUrl('LTP_DATA_DRAGON_URL') ?? DATA_DRAGON_URL
-    const fetch = onlyKnownSources(net.fetch, [...(riotUrl ? [riotUrl] : RIOT_ORIGINS), dataDragonUrl])
-    const dataDragon = createDataDragon(fetch, dataDragonUrl)
-    const riot = createRiot({
-      fetch,
-      clock,
-      paused: changed,
-      address: riotUrl ? (host) => `${riotUrl}/${host}` : riotAddress,
-    })
-    const sync = createSync({ store, riot, clock, changed: changedOften })
-    pictures = createPictures({
-      folder: join(app.getPath('userData'), 'pictures'),
-      store,
-      dataDragon,
-      clock,
-      changed: changedOften,
-    })
-    service = createService({
-      store,
-      keys: createKeyStore(join(app.getPath('userData'), 'riot-key.bin'), {
-        isAvailable: () => safeStorage.isEncryptionAvailable(),
-        encrypt: (text) => safeStorage.encryptString(text),
-        decrypt: (data) => safeStorage.decryptString(data),
-      }),
-      riot,
-      sync,
-      dataDragon,
-      clock,
-      locale: () => app.getSystemLocale(),
-      changed,
-    })
-    app.on('will-quit', () => {
-      void sync.stop()
-      store.close()
-    })
+  const home = app.getPath('userData')
+  const location = createLocation(home)
+  const riotUrl = testUrl('LTP_RIOT_URL')
+  const dataDragonUrl = testUrl('LTP_DATA_DRAGON_URL') ?? DATA_DRAGON_URL
+  const fetch = onlyKnownSources(net.fetch, [...(riotUrl ? [riotUrl] : RIOT_ORIGINS), dataDragonUrl])
+  const dataDragon = createDataDragon(fetch, dataDragonUrl)
+  // Stays the same when the folder changes, because it counts the requests for Riot's limits.
+  const riot = createRiot({
+    fetch,
+    clock,
+    paused: changed,
+    address: riotUrl ? (host) => `${riotUrl}/${host}` : riotAddress,
+  })
+  // spec: A-45
+  const keys = createKeyStore(join(home, 'riot-key.bin'), {
+    isAvailable: () => safeStorage.isEncryptionAvailable(),
+    encrypt: (text) => safeStorage.encryptString(text),
+    decrypt: (data) => safeStorage.decryptString(data),
+  })
+
+  let data: OpenData | undefined
+  /** Why the data could not be opened at the start, and where it was looked for. */
+  let failure: { problem: DataProblem; file: string } = { problem: 'missing', file: home }
+  /** Calls wait for this while the folder changes. */
+  let ready: Promise<unknown> = Promise.resolve()
+  let changing = false
+  // spec: SET-010.S7
+  app.on('before-quit', (event) => {
+    if (!changing) return
+    event.preventDefault()
+    void ready.then(() => app.quit())
+  })
+  /** Calls that use the data at the moment. */
+  const running = new Set<Promise<unknown>>()
+  function track<T>(call: Promise<T>): Promise<T> {
+    running.add(call)
+    const forget = () => void running.delete(call)
+    call.then(forget, forget)
+    return call
   }
+
+  function open(folder: string, mayCreate: boolean): DataProblem | null {
+    const opened = openStore(dataFile(folder), join(app.getAppPath(), 'drizzle'), mayCreate)
+    if (!opened.ok) return opened.problem
+    const { store } = opened
+    const sync = createSync({ store, riot, clock, changed: changedOften })
+    const pictures = createPictures({ folder: picturesFolder(folder), store, dataDragon, clock, changed: changedOften })
+    const service = createService({ store, keys, riot, sync, dataDragon, clock, locale: () => app.getSystemLocale(), changed })
+    data = {
+      folder,
+      service,
+      pictures,
+      async close() {
+        data = undefined
+        await Promise.all([sync.stop(), pictures.stop()])
+        await Promise.allSettled(running)
+        // One of those calls may have started an update.
+        await sync.stop()
+        store.close()
+      },
+      quit() {
+        void sync.stop()
+        store.close()
+      },
+    }
+    track(service.open()).catch((error: unknown) => console.error(error))
+    return null
+  }
+  /** Remembers the problem, if there is one, for the message about it. */
+  function openOrTell(folder: string, mayCreate: boolean): void {
+    const problem = open(folder, mayCreate)
+    if (problem !== null) failure = { problem, file: problem === 'missing' ? folder : dataFile(folder) }
+  }
+  /** spec: SET-011 — only in the Windows profile may missing data be a first start. */
+  function openKnown() {
+    const folder = location.read()
+    if (folder === null) failure = { problem: 'missing', file: location.file }
+    else openOrTell(folder, sameFolder(folder, home))
+  }
+  app.on('will-quit', () => data?.quit())
 
   /** Accepts a call only from the own screens and only with the expected values. */
   function handle<T extends unknown[]>(name: string, input: z.ZodType<T>, action: (...input: T) => unknown) {
@@ -146,29 +196,71 @@ function start() {
   const id = z.string().max(100)
   const text = z.string().max(1_000)
   handle('getState', nothing, async (): Promise<AppState> => {
-    if (service) return service.getState()
-    return { kind: 'dataProblem', problem: opened.ok ? 'unreadable' : opened.problem, file }
+    await ready
+    if (!data) return { kind: 'dataProblem', ...failure, standard: location.read() === home, locale: app.getSystemLocale() }
+    const { folder, service } = data
+    return { ...(await track(service.getState())), storage: { folder, standard: sameFolder(folder, home) } }
   })
   handle('openRiotPage', nothing, () => shell.openExternal(RIOT_PAGE))
-  if (service) {
-    const { submitKey, getOverview, getStatistics, getChampion, addAccount, reconnectAccount, removeAccount, moveAccount, selectAccounts, update } = service
-    const filters = z.object({ period: z.enum(PERIODS), queue: z.enum(QUEUES).nullable(), role: z.enum(ROLES).nullable() })
-    handle('submitKey', z.tuple([text]), submitKey)
-    const positive = z.number().int().positive()
-    const opponents = z.enum(OPPONENTS)
-    handle('getOverview', z.tuple([filters, positive]), getOverview)
-    handle('getStatistics', z.tuple([filters, z.enum(GROUPINGS), opponents]), getStatistics)
-    handle('getChampion', z.tuple([filters, positive, opponents, positive]), getChampion)
-    handle('addAccount', z.tuple([text, z.enum(REGION_IDS)]), addAccount)
-    handle('reconnectAccount', z.tuple([id, text]), reconnectAccount)
-    handle('removeAccount', z.tuple([id]), removeAccount)
-    handle('moveAccount', z.tuple([id, z.number().int().nonnegative()]), moveAccount)
-    handle('selectAccounts', z.tuple([z.array(id)]), selectAccounts)
-    handle('update', nothing, update)
-  }
 
+  /** The folder the player chose last. The screens cannot name one themselves. */
+  let chosen: string | null = null
+  handle('chooseFolder', z.tuple([z.boolean()]), async (standard): Promise<FolderChoice | null> => {
+    await ready
+    chosen = null
+    let folder = home
+    if (!standard) {
+      const { canceled, filePaths } = await dialog.showOpenDialog(window!, {
+        ...(data && { defaultPath: data.folder }),
+        properties: ['openDirectory', 'dontAddToRecent'],
+      })
+      if (canceled || filePaths[0] === undefined) return null
+      folder = filePaths[0]
+    }
+    const choice = lookAt(folder, home, data?.folder ?? null)
+    if ('folder' in choice) chosen = choice.folder
+    return choice
+  })
+  handle('changeFolder', z.tuple([z.enum(FOLDER_ACTIONS)]), async (action): Promise<FolderResult> => {
+    if (chosen === null) throw new Error('No folder was chosen')
+    const to = chosen
+    chosen = null
+    const from = data?.folder ?? null
+    const reopen = () => openOrTell(from!, false)
+    const change = changeFolder({ location, from, to, action, close: async () => data?.close(), open, reopen })
+    changing = true
+    ready = change.catch(() => {}).then(() => (changing = false))
+    return change.finally(changed)
+  })
+  handle('tryAgain', nothing, async () => {
+    await ready
+    if (!data) openKnown()
+    changed()
+  })
+
+  function handleData<T extends unknown[]>(name: string, input: z.ZodType<T>, action: (service: Service, ...input: T) => Promise<unknown>) {
+    handle(name, input, async (...values) => {
+      await ready
+      if (!data) throw new Error('No data')
+      return track(action(data.service, ...values))
+    })
+  }
+  const filters = z.object({ period: z.enum(PERIODS), queue: z.enum(QUEUES).nullable(), role: z.enum(ROLES).nullable() })
+  const positive = z.number().int().positive()
+  const opponents = z.enum(OPPONENTS)
+  handleData('submitKey', z.tuple([text]), (service, ...input) => service.submitKey(...input))
+  handleData('getOverview', z.tuple([filters, positive]), (service, ...input) => service.getOverview(...input))
+  handleData('getStatistics', z.tuple([filters, z.enum(GROUPINGS), opponents]), (service, ...input) => service.getStatistics(...input))
+  handleData('getChampion', z.tuple([filters, positive, opponents, positive]), (service, ...input) => service.getChampion(...input))
+  handleData('addAccount', z.tuple([text, z.enum(REGION_IDS)]), (service, ...input) => service.addAccount(...input))
+  handleData('reconnectAccount', z.tuple([id, text]), (service, ...input) => service.reconnectAccount(...input))
+  handleData('removeAccount', z.tuple([id]), (service, ...input) => service.removeAccount(...input))
+  handleData('moveAccount', z.tuple([id, z.number().int().nonnegative()]), (service, ...input) => service.moveAccount(...input))
+  handleData('selectAccounts', z.tuple([z.array(id)]), (service, ...input) => service.selectAccounts(...input))
+  handleData('update', nothing, (service) => service.update())
+
+  openKnown()
   createWindow()
-  service?.open().catch((error: unknown) => console.error(error))
 }
 
 // spec: SET-007

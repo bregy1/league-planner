@@ -1,0 +1,235 @@
+import { createHash, randomUUID } from 'node:crypto'
+import { createReadStream, existsSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { copyFile, mkdir, open, readdir, rename, rm, rmdir, writeFile } from 'node:fs/promises'
+import { basename, isAbsolute, join, relative } from 'node:path'
+import { pipeline } from 'node:stream/promises'
+import { z } from 'zod'
+import type { DataProblem, FolderAction, FolderChoice, FolderResult } from '../core/types'
+
+/** spec: A-44 */
+const OWN_FOLDER = 'League Team Planner'
+const DATA = 'planner.sqlite'
+const PICTURES = 'pictures'
+/** Only files with such names are ever moved or deleted (SET-010.S5). */
+const PICTURE = /^\d+(\.png|-artwork\.jpg)$/
+
+export const dataFile = (folder: string) => join(folder, DATA)
+export const picturesFolder = (folder: string) => join(folder, PICTURES)
+
+/** On Windows this ignores upper and lower case. */
+export const sameFolder = (a: string, b: string) => relative(a, b) === ''
+
+/** Where a folder really is, because a junction or a drive letter can lead to the same place. */
+function whereIs(folder: string): string {
+  try {
+    return realpathSync.native(folder)
+  } catch {
+    return folder
+  }
+}
+
+function isInside(folder: string, outer: string): boolean {
+  const path = relative(outer, folder)
+  return path !== '' && !path.startsWith('..') && !isAbsolute(path)
+}
+
+/** A log without its data file means that data was lost there, so it counts as well (SET-008). */
+const holdsData = (folder: string) => existsSync(dataFile(folder)) || existsSync(`${dataFile(folder)}-wal`)
+
+const note = z.object({ folder: z.string().refine(isAbsolute) })
+
+/** Remembers in the Windows profile (`home`) which folder is in use. spec: SET-009.S4 */
+export function createLocation(home: string) {
+  const file = join(home, 'storage.json')
+  return {
+    home,
+    file,
+    /** Null when there is a note that cannot be read. Then it must not look like a first start (SET-011). */
+    read(): string | null {
+      if (!existsSync(file)) return home
+      try {
+        return note.parse(JSON.parse(readFileSync(file, 'utf8'))).folder
+      } catch {
+        return null
+      }
+    },
+    /** Happens completely or not at all. */
+    write(folder: string): void {
+      if (sameFolder(folder, home)) return rmSync(file, { force: true })
+      writeFileSync(`${file}.new`, JSON.stringify({ folder }), { flush: true })
+      renameSync(`${file}.new`, file)
+    },
+  }
+}
+export type Location = ReturnType<typeof createLocation>
+
+/** What the app would do with a folder the player chose. Changes nothing. spec: SET-009, SET-010.S4 */
+export function lookAt(chosen: string, home: string, current: string | null, where = whereIs): FolderChoice {
+  // spec: A-47 — asked first, because a network that does not answer would keep the player waiting.
+  if (chosen.startsWith('\\\\') || where(chosen).startsWith('\\\\')) return { kind: 'network' }
+  if (isInside(where(chosen), where(home))) return { kind: 'notAllowed' }
+  const isHome = sameFolder(where(chosen), where(home))
+  let folder = isHome ? home : chosen
+  try {
+    const asItIs = isHome || basename(chosen) === OWN_FOLDER || holdsData(chosen) || readdirSync(chosen).length === 0
+    if (!asItIs) folder = join(chosen, OWN_FOLDER)
+    if (current !== null && sameFolder(where(folder), where(current))) return { kind: 'same' }
+    if (!holdsData(folder)) return { kind: 'free', folder, canMove: current !== null }
+    const times = ['', '-wal'].map((end) => statSync(dataFile(folder) + end, { throwIfNoEntry: false })?.mtimeMs ?? 0)
+    return { kind: 'used', folder, changedAt: Math.max(...times) }
+  } catch {
+    return { kind: 'notWritable' }
+  }
+}
+
+type Reason = Extract<FolderResult, { ok: false }>['reason']
+
+class StorageError extends Error {
+  constructor(readonly reason: Reason) {
+    super(reason)
+  }
+}
+
+function reasonOf(error: unknown): Reason {
+  if (error instanceof StorageError) return error.reason
+  const { code = '' } = error as { code?: string }
+  if (code === 'ENOSPC') return 'full'
+  if (['EACCES', 'EPERM', 'EROFS'].includes(code)) return 'notWritable'
+  console.error(error)
+  return 'failed'
+}
+
+async function hashOf(file: string): Promise<string> {
+  const hash = createHash('sha256')
+  await pipeline(createReadStream(file), hash)
+  return hash.digest('hex')
+}
+
+async function picturesIn(folder: string, name = PICTURE): Promise<string[]> {
+  if (!existsSync(picturesFolder(folder))) return []
+  return (await readdir(picturesFolder(folder))).filter((each) => name.test(each))
+}
+
+/** False when a step failed. The next ones are to be done all the same. */
+async function attempt(step: () => unknown): Promise<boolean> {
+  try {
+    await step()
+    return true
+  } catch (error) {
+    console.error(error)
+    return false
+  }
+}
+
+/** Deletes a folder only when nothing is left in it. */
+const removeEmpty = (folder: string) => rmdir(folder).catch(() => {})
+
+async function deleteDataFile(folder: string): Promise<void> {
+  // The data file last, because a log without it would look like lost data.
+  for (const end of ['-wal', '-shm', '']) await rm(dataFile(folder) + end, { force: true })
+}
+
+/** Windows only tells by trying whether a folder can be written. spec: SET-009.S5 */
+async function tryToWrite(folder: string): Promise<void> {
+  const file = join(folder, `write-test-${randomUUID()}.tmp`)
+  await writeFile(file, '', { flag: 'wx' })
+  await rm(file, { force: true })
+}
+
+type Copy = (from: string, to: string) => Promise<void>
+
+/** Copies everything and compares it. When something fails, it takes its copies away again. Returns the way back. */
+async function copyData(from: string, to: string, copy: Copy): Promise<() => Promise<void>> {
+  // After closing, SQLite has put its log into the data file. If not, the copy would lack the newest matches.
+  if (statSync(`${dataFile(from)}-wal`, { throwIfNoEntry: false })?.size) throw new StorageError('failed')
+  // The data file last: without it, a folder does not count as holding data.
+  const files = [...(await picturesIn(from)).map((name) => join(PICTURES, name)), DATA].filter((file) => !existsSync(join(to, file)))
+  // A name of its own, because a copy from a move that was cut off must not be overwritten.
+  const suffix = `.${randomUUID()}.new`
+  const copies: string[] = []
+  async function undo() {
+    for (const file of copies) await attempt(() => rm(file, { force: true }))
+    await removeEmpty(picturesFolder(to))
+  }
+  try {
+    if (files.length > 1) await mkdir(picturesFolder(to), { recursive: true })
+    for (const file of files) {
+      const target = join(to, file) + suffix
+      copies.push(target)
+      await copy(join(from, file), target)
+      if ((await hashOf(join(from, file))) !== (await hashOf(target))) throw new StorageError('different')
+    }
+    if (holdsData(to)) throw new StorageError('failed')
+    for (const file of files) {
+      copies.push(join(to, file))
+      await rename(join(to, file) + suffix, join(to, file))
+    }
+    // Opening the data creates these.
+    copies.push(`${dataFile(to)}-wal`, `${dataFile(to)}-shm`)
+    // Really on the disk under its name, not only in the memory of Windows, before the original is deleted.
+    await open(dataFile(to), 'r+').then((handle) => handle.sync().finally(() => handle.close()))
+    return undo
+  } catch (error) {
+    await undo()
+    throw error
+  }
+}
+
+/** Deletes the data of the app in a folder and nothing else. False when something could not be deleted. */
+async function removeData(folder: string, home: string): Promise<boolean> {
+  let complete = await attempt(() => deleteDataFile(folder))
+  const pictures = await picturesIn(folder, /^\d+(\.png|-artwork\.jpg)(\.new)?$/).catch(() => [])
+  for (const name of pictures) {
+    if (!(await attempt(() => rm(join(picturesFolder(folder), name), { force: true })))) complete = false
+  }
+  await removeEmpty(picturesFolder(folder))
+  if (!sameFolder(folder, home) && basename(folder) === OWN_FOLDER) await removeEmpty(folder)
+  return complete
+}
+
+interface Change {
+  location: Location
+  /** The folder in use. Null when its data could not be opened. */
+  from: string | null
+  to: string
+  action: FolderAction
+  /** Finishes everything that uses the data that is open, and closes it. */
+  close(): Promise<void>
+  /** Opens the data in a folder and uses it from now on. Says so when that is not possible. */
+  open(folder: string, mayCreate: boolean): DataProblem | null
+  /** Goes back to the data in `from`. */
+  reopen(): void
+  /** Tests put a fault here. */
+  copy?: Copy
+}
+
+/**
+ * spec: SET-009, SET-010 — nothing in the old folder is touched before the new one is in use and noted. The note comes
+ * last, so whenever this is cut off, the next start finds complete data, and nothing noted ever has to be taken back.
+ */
+export async function changeFolder({ location, from, to, action, close, open, reopen, copy = copyFile }: Change): Promise<FolderResult> {
+  /** What takes the new files away when a later step fails, the last one first. */
+  const undo: (() => Promise<void>)[] = []
+  let closed = false
+  try {
+    if (action !== 'use' && holdsData(to)) throw new StorageError('failed')
+    if (action === 'move' && from === null) throw new StorageError('failed')
+    const created = await mkdir(to, { recursive: true })
+    if (created !== undefined) undo.push(() => removeEmpty(to))
+    await tryToWrite(to)
+    closed = true
+    await close()
+    if (action === 'move') undo.push(await copyData(from!, to, copy))
+    if (action === 'empty') undo.push(() => deleteDataFile(to))
+    const problem = open(to, action === 'empty')
+    if (problem !== null) throw new StorageError(problem)
+    location.write(to)
+  } catch (error) {
+    if (closed) await attempt(close)
+    for (const step of undo.reverse()) await attempt(step)
+    if (closed && from !== null) await attempt(reopen)
+    return { ok: false, reason: reasonOf(error) }
+  }
+  const complete = action !== 'move' || (await removeData(from!, location.home))
+  return { ok: true, leftOver: complete ? null : from }
+}

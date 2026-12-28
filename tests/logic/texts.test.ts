@@ -3,9 +3,10 @@ import { join } from 'node:path'
 import { parseSync } from 'vite'
 import { expect, it } from 'vitest'
 import { COUNTED_QUEUES, ROLES } from '../../src/core/match'
-import { GROUPINGS, MEASURE_NAMES, PERIODS, type EmptyReason, type Problem } from '../../src/core/types'
+import { GROUPINGS, MEASURE_NAMES, PERIODS, type DataProblem, type EmptyReason, type Problem } from '../../src/core/types'
 import { ADD_PROBLEM } from '../../src/ui/AddAccount'
 import { COLUMNS } from '../../src/ui/Breakdown'
+import { FOLDER_DONE, FOLDER_PROBLEM } from '../../src/ui/StorageFolder'
 import { startI18n } from '../../src/ui/i18n'
 import de from '../../src/ui/i18n/de.json'
 import en from '../../src/ui/i18n/en.json'
@@ -120,9 +121,13 @@ it('numbers follow the regional format of Windows and show a sign where it matte
 it('@spec NFR-INTL-001 every text key that is put together while running exists', () => {
   const reasons: EmptyReason[] = ['noAccount', 'noneTicked', 'loading', 'noGames', 'notLoaded', 'filtered']
   const problems: Problem[] = ['offline', 'timeout', 'limit', 'server', 'rejected', 'notFound', 'unexpected']
+  const dataProblems: DataProblem[] = ['unreadable', 'newer', 'blocked', 'missing']
   const tiers = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND', 'MASTER', 'GRANDMASTER', 'CHALLENGER']
   const keys = [
     ...Object.values(ADD_PROBLEM),
+    ...Object.values(FOLDER_PROBLEM),
+    ...Object.values(FOLDER_DONE),
+    ...dataProblems.map((problem) => `data.${problem}`),
     ...['record', ...COLUMNS].flatMap((term) => [`stat.${term}`, `stat.${term}.meaning`]),
     ...MEASURE_NAMES.map((measure) => `stat.value.${measure}`),
     ...GROUPINGS.map((grouping) => `stat.by.${grouping}`),

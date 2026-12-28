@@ -89,9 +89,9 @@ function problemOf(error: unknown): DataProblem {
 }
 
 /** spec: SET-008 — looks at an existing file without changing it. */
-function inspect(file: string, knownVersion: number): DataProblem | null {
+function inspect(file: string, knownVersion: number, mayCreate: boolean): DataProblem | null {
   // A write-ahead log without its data file means that the data file was lost, not that this is a first start.
-  if (!existsSync(file)) return existsSync(`${file}-wal`) ? 'unreadable' : null
+  if (!existsSync(file)) return existsSync(`${file}-wal`) ? 'unreadable' : mayCreate ? null : 'missing'
   // SQLite would treat an empty file as a new database and hide that data was lost.
   if (statSync(file).size === 0) return 'unreadable'
   let db: Database.Database | undefined
@@ -106,9 +106,10 @@ function inspect(file: string, knownVersion: number): DataProblem | null {
   }
 }
 
-export function openStore(file: string, migrationsFolder: string): OpenResult {
+/** Without `mayCreate`, a missing file is a problem and not a first start (SET-011). */
+export function openStore(file: string, migrationsFolder: string, mayCreate = true): OpenResult {
   const version = readMigrationFiles({ migrationsFolder }).length
-  const problem = inspect(file, version)
+  const problem = inspect(file, version, mayCreate)
   if (problem) return { ok: false, problem }
 
   let sqlite: Database.Database | undefined

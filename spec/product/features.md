@@ -34,7 +34,7 @@ Each slice is one change request and ends in something usable.
 | 4 | Champion pool, estimate, own rating, learning plan | plan what to learn |
 | 5 | Matchups from OP.GG and Lolalytics, marks, notes, "what do I play?", bans | use it in champion select |
 | 6 | Live game | see who you play against |
-| 7 | Installer, update from GitHub, backup, database folder, German, polish | give it to a friend for a try |
+| 7 | Installer, update from GitHub, backup, German, polish | give it to a friend for a try |
 | 8+ | v2: team server and login, teams, draft, scouting | draft together |
 
 ## SET — Setup and settings

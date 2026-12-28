@@ -22,7 +22,11 @@ export async function listen(handler: (request: IncomingMessage, response: Serve
 export async function startFakeRiot() {
   const riot = createFakeRiot()
   riot.keys.add(GOOD_KEY).add(SECOND_KEY)
-  const fake = Object.assign(riot, { down: false, offline: false, redirectTo: '', dragonRequests: [] as string[] })
+  const fake = Object.assign(riot, {
+    ...{ down: false, offline: false, redirectTo: '', dragonRequests: [] as string[] },
+    /** Milliseconds until an answer is sent. */
+    slow: 0,
+  })
   const { server, url } = await listen((request, response) => {
     if (fake.offline) return request.socket.destroy()
     if (fake.redirectTo) return response.writeHead(302, { location: fake.redirectTo }).end()
@@ -36,7 +40,8 @@ export async function startFakeRiot() {
       const [, host = '', rest = ''] = /^\/(\w+)(\/.*)$/.exec(path) ?? []
       answer = riot.handle(host, rest, request.headers['x-riot-token'] as string | undefined)
     }
-    response.writeHead(answer.status, answer.headers).end(answer.body)
+    const { status, headers, body } = answer
+    setTimeout(() => response.writeHead(status, headers).end(body), fake.slow)
   })
   return Object.assign(fake, { url, close: () => server.close() })
 }
