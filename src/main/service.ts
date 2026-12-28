@@ -1,4 +1,4 @@
-import { QUEUES, ROLES, sameRiotId } from '../core/match'
+import { QUEUES, ROLES, sameRiotId, type Role } from '../core/match'
 import type { RegionId } from '../core/regions'
 import { canBeSent, cleanKey, keyEnd, parseRiotId, patchName, withState } from '../core/rules'
 import {
@@ -14,23 +14,30 @@ import {
   sortGroups,
   type Game,
 } from '../core/stats'
-import { learningPlan, poolNumbers } from '../core/pool'
+import { createCounters, strengths, type Strengths } from '../core/counters'
+import { learningPlan, poolMembers, poolNumbers, type PoolMember } from '../core/pool'
+import { PUBLIC_SOURCES } from '../core/types'
 import type {
   Account,
   AddResult,
   AppState,
+  BanPage,
   Champion,
   ChampionPage,
   ChampionPool,
+  CounterPick,
   Empty,
   EmptyReason,
   Filters,
   Grouping,
   KeyResult,
+  Mark,
   Matchup,
+  MatchupPage,
   OpponentKind,
   Overview,
   PoolStatus,
+  PublicState,
   RecentGame,
   Scope,
   Statistics,
@@ -40,6 +47,7 @@ import type { DataDragon } from '../sources/dataDragon'
 import { SourceError } from '../sources/http'
 import type { Clock } from '../sources/limiter'
 import type { Riot, RiotAccount } from '../sources/riot'
+import type { CounterLoad, Wanted } from './counterLoad'
 import type { KeyStore } from './keyStore'
 import type { Sync } from './sync'
 
@@ -61,13 +69,14 @@ interface Parts {
   riot: Riot
   sync: Sync
   dataDragon: DataDragon
+  counterLoad: Pick<CounterLoad, 'start' | 'isRunning'>
   clock: Clock
   locale(): string
   /** Called when something changed that the screens show. */
   changed(): void
 }
 
-export function createService({ store, keys, riot, sync, dataDragon, clock, locale, changed }: Parts) {
+export function createService({ store, keys, riot, sync, dataDragon, counterLoad, clock, locale, changed }: Parts) {
   const shownAccounts = async () => (await store.accounts()).filter((account) => account.removedAt === null)
 
   /** Asks Riot for an account while the player is waiting. */
@@ -139,9 +148,48 @@ export function createService({ store, keys, riot, sync, dataDragon, clock, loca
     changed()
   }
 
+  /** What the pages about counters need: the games, the pool and what the sources say about it. */
+  async function counterBase() {
+    const found = await select({ period: 'all', queue: null, role: null })
+    if (found.kind === 'empty') return found
+    const strength = strengths(await store.championStats())
+    const { average, members } = await membersOf(store, found.games, strength, clock.now())
+    const [values, notes, champions] = await Promise.all([
+      store.publicValues(members.map(({ champion }) => champion.id)),
+      store.matchupNotes(),
+      store.champions(),
+    ])
+    const names = new Map(champions.map((champion) => [champion.id, champion]))
+    const counters = createCounters({ games: found.games, average, values, strength, notes, champions: names, now: clock.now() })
+    return { kind: 'pool' as const, members, counters, names }
+  }
+
+  /** spec: CNTR-001.S1, CNTR-008.S2, CNTR-012 */
+  async function publicState(members: PoolMember[], shown: PoolMember[]): Promise<PublicState> {
+    const loads = (await store.publicLoads()).filter(({ loadedAt }) => loadedAt !== null)
+    const states = (await store.sources()).map(withState)
+    const of = ({ champion, role }: PoolMember) => loads.filter((load) => load.championId === champion.id && load.role === role)
+    return {
+      loading: counterLoad.isRunning(),
+      loaded: members.filter((member) => of(member).length > 0).length,
+      wanted: members.length,
+      sources: PUBLIC_SOURCES.map((source) => {
+        const used = shown.flatMap(of).filter((load) => load.source === source)
+        const oldest = used.toSorted((a, b) => a.loadedAt! - b.loadedAt!)[0]
+        const failing = states.some((state) => state.source === source && state.state === 'failing')
+        return { source, patch: oldest?.patch ?? null, loadedAt: oldest?.loadedAt ?? null, failing }
+      }),
+    }
+  }
+
+  /** spec: CNTR-005.S4 — the role with the most own games. */
+  const usualRole = (members: PoolMember[], games: (role: Role) => number): Role =>
+    ROLES.toSorted((a, b) => games(b) - games(a) || members.filter(({ role }) => role === b).length - members.filter(({ role }) => role === a).length)[0]!
+
   async function update(): Promise<void> {
     sync.start()
     await refreshPatch()
+    if (!(await sync.state()).running) counterLoad.start()
   }
 
   return {
@@ -231,11 +279,74 @@ export function createService({ store, keys, riot, sync, dataDragon, clock, loca
       const mastery = await store.mastery(accountIds)
       return {
         plan: learningPlan(games, entries),
-        numbers: { kind: 'numbers', ...scope, ...poolNumbers({ games, entries, mastery, now: clock.now() }) },
+        numbers: { kind: 'numbers', ...scope, ...poolNumbers({ games, entries, mastery, now: clock.now(), strength: generalStrength(strengths(await store.championStats())) }) },
       }
     },
 
     getChampions: (): Promise<Champion[]> => store.champions(),
+
+    /** spec: CNTR-005, CNTR-006 */
+    async getCounterPick(wantedRole: Role | null, enemyId: number | null): Promise<Empty | CounterPick> {
+      const base = await counterBase()
+      if (base.kind === 'empty') return base
+      const { members, counters, names } = base
+      const role = wantedRole ?? usualRole(members, (each) => counters.metIn(each))
+      const often = counters.met(role).slice(0, 9).map(({ champion }) => champion)
+      const enemy = (enemyId === null ? often[0] : names.get(enemyId)) ?? null
+      const own = members.filter((member) => member.role === role)
+      return {
+        kind: 'counter',
+        role,
+        enemy,
+        often,
+        rows: enemy ? counters.into(own, enemy) : [],
+        hasPool: own.length > 0,
+        public: await publicState(members, own),
+      }
+    },
+
+    /** spec: CNTR-007 */
+    async getMatchups(championId: number | null): Promise<Empty | MatchupPage> {
+      const base = await counterBase()
+      if (base.kind === 'empty') return base
+      const { members, counters } = base
+      const pool = members.flatMap(({ champion, role, games }) => (role ? [{ champion, role, games }] : []))
+      const chosen = members.filter(({ role }) => role !== null)
+      const member = chosen.find(({ champion }) => champion.id === championId) ?? chosen[0]
+      return {
+        kind: 'matchups',
+        champion: member?.champion ?? null,
+        role: member?.role ?? null,
+        estimate: member?.estimate ?? 0,
+        pool,
+        rows: member ? counters.against(member) : [],
+        public: await publicState(members, member ? [member] : []),
+      }
+    },
+
+    /** spec: CNTR-011 */
+    async getBans(wantedRole: Role | null): Promise<Empty | BanPage> {
+      const base = await counterBase()
+      if (base.kind === 'empty') return base
+      const { members, counters } = base
+      const role = wantedRole ?? usualRole(members, (each) => counters.metIn(each))
+      const own = members.filter((member) => member.role === role)
+      return {
+        kind: 'bans',
+        role,
+        champions: own.slice(0, 4).map(({ champion }) => champion),
+        rows: counters.bans(role, own, 4),
+        public: await publicState(members, own),
+      }
+    },
+
+    /** spec: CNTR-009 */
+    setMark: (championId: number, opponentId: number, mark: Mark | null) =>
+      enter(championId, (at) => store.setMark(championId, opponentId, mark, at)),
+
+    /** spec: CNTR-010 */
+    saveMatchupNote: (championId: number, opponentId: number, note: string) =>
+      enter(championId, (at) => store.setMatchupNote(championId, opponentId, note, at)),
 
     /** spec: POOL-005 */
     rateChampion: (championId: number, rating: number | null) =>
@@ -243,11 +354,11 @@ export function createService({ store, keys, riot, sync, dataDragon, clock, loca
 
     /** spec: POOL-004 */
     setPoolStatus: (championId: number, status: PoolStatus | null) =>
-      enter(championId, (at) => store.setPoolStatus(championId, status, at)),
+      enter(championId, (at) => store.setPoolStatus(championId, status, at)).then(counterLoad.start),
 
     /** spec: POOL-007 */
     savePlan: (championId: number, goal: number, note: string) =>
-      enter(championId, (at) => store.savePlan(championId, goal, note, at)),
+      enter(championId, (at) => store.savePlan(championId, goal, note, at)).then(counterLoad.start),
 
     /** spec: SET-002, SET-003, SET-004 */
     async submitKey(input: string): Promise<KeyResult> {
@@ -336,6 +447,7 @@ export function createService({ store, keys, riot, sync, dataDragon, clock, loca
     async selectAccounts(ids: string[]): Promise<void> {
       await store.selectAccounts(ids, clock.now())
       changed()
+      counterLoad.start()
     },
 
     /** spec: ACC-008 */
@@ -357,6 +469,32 @@ export function createService({ store, keys, riot, sync, dataDragon, clock, loca
     if (open + unavailable === 0 && !unchecked) return 'noGames'
     return (await sync.state()).running ? 'loading' : 'notLoaded'
   }
+}
+
+/** Unknown counts as 0 (POOL-002.S6). */
+const generalStrength = (strength: Strengths) => (championId: number, role: Role | null) => strength.of(championId, role) ?? 0
+
+async function membersOf(store: Store, games: Game[], strength: Strengths, now: number) {
+  const input = { games, entries: await store.poolEntries(), mastery: new Map(), now, strength: generalStrength(strength) }
+  const numbers = poolNumbers(input)
+  return { average: numbers.average, members: poolMembers(input, numbers, strength.usualRole) }
+}
+
+/**
+ * spec: CNTR-001 — the pool of all accounts, and that of the ticked ones, whose main roles may differ.
+ * Parked for all accounts together means parked for a part of them too.
+ */
+export async function wantedCounters(store: Store, strength: Strengths, now: number): Promise<Wanted[]> {
+  const accounts = (await store.accounts()).filter(({ removedAt }) => removedAt === null)
+  const found = new Map<string, Wanted>()
+  for (const some of [accounts.filter(({ selected }) => selected), accounts]) {
+    const games = await store.games(some.map(({ id }) => id))
+    if (games.length === 0) continue
+    for (const { champion, role } of (await membersOf(store, games, strength, now)).members) {
+      found.set(`${champion.id} ${role}`, { championId: champion.id, role })
+    }
+  }
+  return [...found.values()]
 }
 
 function toAccount({ id, name, tag, region, selected, notFound, tier, division, points }: AccountRow): Account {

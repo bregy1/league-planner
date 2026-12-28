@@ -2,7 +2,10 @@
 import type { QueueName, Role } from './match'
 import type { RegionId } from './regions'
 
-export const SOURCES = ['riot', 'dataDragon'] as const
+export const SOURCES = ['riot', 'dataDragon', 'opgg', 'lolalytics'] as const
+/** Where the numbers over everybody come from (ADR-0003). */
+export const PUBLIC_SOURCES = ['opgg', 'lolalytics'] as const
+export type PublicSource = (typeof PUBLIC_SOURCES)[number]
 export type SourceId = (typeof SOURCES)[number]
 
 export type Problem = 'offline' | 'timeout' | 'limit' | 'server' | 'rejected' | 'notFound' | 'unexpected'
@@ -370,6 +373,110 @@ export type AppState =
 export type KeyResult = { ok: true } | { ok: false; reason: 'rejected' | 'notChecked' | 'notStored' }
 
 /** The fixed list of calls between the screens and the core. */
+export const MARKS = ['hard', 'easy'] as const
+/** spec: CNTR-009 */
+export type Mark = (typeof MARKS)[number]
+
+/** One own champion against one lane opponent. All parts are points with one decimal, and they add up to `total`. */
+export interface MatchupRow {
+  champion: Champion
+  opponent: Champion
+  /** Win rate to expect, in percent (CNTR-004). */
+  total: number
+  parts: {
+    /** The player's average, in percent. */
+    average: number
+    /** How far the estimate for the own champion is from the average. */
+    champion: number
+    /** The opponent in general. Null when unknown, like the next two. */
+    opponent: number | null
+    /** The merged matchup (CNTR-003). */
+    matchup: number | null
+    own: number | null
+  }
+  /** Opponent in general and merged matchup together. Null without public numbers for this pair. */
+  lane: number | null
+  /** What each source says about the pair, before the reduction. Only sources that know it. */
+  sources: { source: PublicSource; games: number; edge: number }[]
+  /** Own games in it. */
+  wins: number
+  losses: number
+  /** Average gold difference at 15 minutes in own games. */
+  gold: number | null
+  mark: Mark | null
+  note: string
+}
+
+/** What a page of this area says about its public numbers (CNTR-001.S1, CNTR-008, CNTR-012). */
+export interface PublicState {
+  /** Whether numbers are being fetched at the moment. */
+  loading: boolean
+  /** Champions of the pool that have numbers, and all that should have some. */
+  loaded: number
+  wanted: number
+  /** Always both sources. `loadedAt` and `patch` are those of the oldest numbers in use on the page, null without any. */
+  sources: { source: PublicSource; patch: string | null; loadedAt: number | null; failing: boolean }[]
+}
+
+export interface CounterPick {
+  kind: 'counter'
+  role: Role
+  /** Null when none was chosen and none was met in this role. */
+  enemy: Champion | null
+  /** The lane opponents met most in this role, nine at most. */
+  often: Champion[]
+  /** The pool in this role, the highest win rate to expect first. Empty without an enemy. */
+  rows: MatchupRow[]
+  /** Whether the pool has a champion with this main role. */
+  hasPool: boolean
+  public: PublicState
+}
+
+export interface MatchupPage {
+  kind: 'matchups'
+  /** Null when the pool is empty. */
+  champion: Champion | null
+  role: Role | null
+  /** Win rate to expect against an average opponent. */
+  estimate: number
+  /** What can be chosen, the most played first. */
+  pool: { champion: Champion; role: Role; games: number }[]
+  /** The hardest first. */
+  rows: MatchupRow[]
+  public: PublicState
+}
+
+export interface BanRow {
+  champion: Champion
+  /** Wins this champion takes from the player in 1,000 games. */
+  cost: number
+  /** In how many percent of the games in this role it is met. */
+  met: number
+  /** Points it takes from the own champions together; negative is hard. */
+  points: number
+  wins: number
+  losses: number
+  /** Points for each of `champions`, in their order. */
+  /** Null for the opponent itself. */
+  values: (number | null)[]
+}
+
+export interface BanPage {
+  kind: 'bans'
+  role: Role
+  /** The own champions played most in this role, four at most. Empty when the pool has none in it. */
+  champions: Champion[]
+  /** The highest cost first. */
+  rows: BanRow[]
+  public: PublicState
+}
+
+/** spec: CNTR-007.S1 — from here on an opponent is hard or easy. */
+export const CLEAR = 0.7
+/** spec: CNTR-005.S2 — closer together is a tie. */
+export const TIE = 2
+export const MATCHUP_NOTE_LENGTH = 500
+
 export interface Api {
   getState(): Promise<AppState>
   submitKey(input: string): Promise<KeyResult>
@@ -389,6 +496,17 @@ export interface Api {
   setPoolStatus(championId: number, status: PoolStatus | null): Promise<void>
   /** Adds a champion to the learning plan, or changes goal and note of one that is in it. */
   savePlan(championId: number, goal: number, note: string): Promise<void>
+  /** Null: the role played most, and the opponent met most in it. */
+  getCounterPick(role: Role | null, enemyId: number | null): Promise<Empty | CounterPick>
+  /** Null: the most played champion of the pool. */
+  getMatchups(championId: number | null): Promise<Empty | MatchupPage>
+  /** Null: the role played most. */
+  getBans(role: Role | null): Promise<Empty | BanPage>
+  setMark(championId: number, opponentId: number, mark: Mark | null): Promise<void>
+  /** An empty text takes the note away. */
+  saveMatchupNote(championId: number, opponentId: number, note: string): Promise<void>
+  /** Opens the website of a source in the browser. */
+  openSource(source: PublicSource): Promise<void>
   addAccount(riotId: string, region: RegionId): Promise<AddResult>
   /** Gives an account that Riot no longer finds its current Riot ID. */
   reconnectAccount(id: string, riotId: string): Promise<AddResult>

@@ -61,7 +61,9 @@ Every row has a UUID and `updated_at`, so that sharing in v2 needs no rebuild.
 | `mastery` | Points per account and champion | yes |
 | `pool_entry` | Champion, role, status, own rating, goal, note | yes, shared in v2 |
 | `matchup_note` | Own champion, opponent, mark, note | yes, private |
-| `matchup_stat` | Source, patch, champion, role, opponent, opponent role, games, wins | no |
+| `matchup_stat` | Source, champion, role, opponent, games, edge in points | no |
+| `champion_stat` | Role, champion, games and wins over everybody | no |
+| `public_load` | Source, champion, role, patch, games, when loaded and when last asked | no |
 | `synergy_stat` | Source, patch, two champions with roles, games, wins | no |
 | `champion` | Name, picture, tags per patch | no |
 | `sync_job` | Matches that still have to be fetched, with the number of failed tries | no |

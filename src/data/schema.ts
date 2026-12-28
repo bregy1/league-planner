@@ -1,7 +1,7 @@
-import { blob, index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import { blob, index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import type { Outcome, Role } from '../core/match'
 import type { RegionId } from '../core/regions'
-import type { PoolStatus } from '../core/types'
+import type { Mark, PoolStatus, PublicSource } from '../core/types'
 
 const base = {
   id: text('id').primaryKey(),
@@ -137,6 +137,66 @@ export const mastery = sqliteTable(
     points: integer('points').notNull(),
   },
   (t) => [uniqueIndex('mastery_account_champion').on(t.accountId, t.championId)],
+)
+
+/** spec: CNTR-009, CNTR-010 — what the player entered about a matchup. It belongs to no account. */
+export const matchupNote = sqliteTable(
+  'matchup_note',
+  {
+    ...base,
+    championId: integer('champion_id').notNull(),
+    opponentId: integer('opponent_id').notNull(),
+    mark: text('mark').$type<Mark>(),
+    note: text('note').notNull(),
+  },
+  (t) => [uniqueIndex('matchup_note_pair').on(t.championId, t.opponentId)],
+)
+
+/** spec: CNTR-003 — what a source says about a pair, in points above or below what both are worth in general. */
+export const matchupStat = sqliteTable(
+  'matchup_stat',
+  {
+    ...base,
+    source: text('source').$type<PublicSource>().notNull(),
+    championId: integer('champion_id').notNull(),
+    role: text('role').$type<Role>().notNull(),
+    opponentId: integer('opponent_id').notNull(),
+    games: integer('games').notNull(),
+    edge: real('edge').notNull(),
+  },
+  (t) => [uniqueIndex('matchup_stat_pair').on(t.source, t.championId, t.role, t.opponentId)],
+)
+
+/** Games and wins of a champion in a role over everybody. */
+export const championStat = sqliteTable(
+  'champion_stat',
+  {
+    ...base,
+    role: text('role').$type<Role>().notNull(),
+    championId: integer('champion_id').notNull(),
+    games: integer('games').notNull(),
+    wins: integer('wins').notNull(),
+  },
+  (t) => [uniqueIndex('champion_stat_role').on(t.role, t.championId)],
+)
+
+/** spec: CNTR-002 — what was asked for, and when. The list with the general strength has the champion 0. */
+export const publicLoad = sqliteTable(
+  'public_load',
+  {
+    ...base,
+    source: text('source').$type<PublicSource>().notNull(),
+    championId: integer('champion_id').notNull(),
+    role: text('role').$type<Role>().notNull(),
+    askedAt: integer('asked_at').notNull(),
+    /** Empty while the source never had an answer. */
+    loadedAt: integer('loaded_at'),
+    patch: text('patch'),
+    games: integer('games').notNull(),
+    /** Since when there is a newer patch with too few games yet (CNTR-002.S2). */
+    newerSince: integer('newer_since'),
+  },
+  (t) => [uniqueIndex('public_load_what').on(t.source, t.championId, t.role)],
 )
 
 export const champion = sqliteTable('champion', {

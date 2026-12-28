@@ -3,14 +3,18 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { vi } from 'vitest'
 import { openStore } from '../../src/data/store'
+import { createCounterLoad } from '../../src/main/counterLoad'
 import { createKeyStore, type Cipher } from '../../src/main/keyStore'
-import { createService } from '../../src/main/service'
+import { createService, wantedCounters } from '../../src/main/service'
 import { createSync } from '../../src/main/sync'
 import { createDataDragon, DATA_DRAGON_URL } from '../../src/sources/dataDragon'
 import { onlyKnownSources, type Fetch } from '../../src/sources/http'
+import { createLolalytics, LOLALYTICS_URL } from '../../src/sources/lolalytics'
+import { createOpgg, OPGG_URL } from '../../src/sources/opgg'
 import { createRiot, RIOT_ORIGINS } from '../../src/sources/riot'
 import type { Filters, Grouping, OpponentKind } from '../../src/core/types'
 import { createFakeRiot, type Answer } from '../fakeRiot'
+import { createFakeSources } from '../fakeSources'
 
 export const KEY = 'RGAPI-good-1111'
 export const OTHER_KEY = 'RGAPI-good-2222'
@@ -19,12 +23,17 @@ export const HOUR = 60 * MINUTE
 export const DAY = 24 * HOUR
 export const ALL_GAMES: Filters = { period: 'all', queue: null, role: null }
 
-/** The whole app core with a stand-in for Riot, and a clock on which waiting takes no time. */
-export function createWorld() {
+/**
+ * The whole app core with a stand-in for Riot, and a clock on which waiting takes no time.
+ * Only `withSources` also asks the stand-ins for OP.GG and Lolalytics.
+ */
+export function createWorld({ withSources = false } = {}) {
   const folder = mkdtempSync(join(tmpdir(), 'ltp-world-'))
   let time = new Date(2026, 11, 27, 18, 0).getTime()
   const riot = createFakeRiot(() => time)
   riot.keys.add(KEY).add(OTHER_KEY)
+  const sources = createFakeSources(() => time)
+  let open = 0
   const changed = vi.fn()
 
   // Stand-in for the Windows encryption: unreadable, but reversible.
@@ -40,6 +49,15 @@ export function createWorld() {
     time += 100
     if (world.offline) throw new TypeError('net::ERR_INTERNET_DISCONNECTED')
     const { host, pathname, search } = new URL(url)
+    if ([OPGG_URL, LOLALYTICS_URL].includes(`https://${host}`)) {
+      world.together = Math.max(world.together, ++open)
+      const { status, body, headers } = sources.handle(pathname + search, init?.method ?? 'GET', init?.headers as Record<string, string>, init?.body as string)
+      await new Promise((done) => setTimeout(done))
+      open--
+      world.answered?.()
+      init?.signal?.throwIfAborted()
+      return new Response(new Uint8Array(Buffer.from(body)), { status, headers })
+    }
     const key = (init?.headers as Record<string, string>)['X-Riot-Token']
     const answer: Answer =
       `https://${host}` === DATA_DRAGON_URL ? riot.dragon(pathname) : riot.handle(host.split('.')[0]!, pathname + search, key)
@@ -62,24 +80,37 @@ export function createWorld() {
         time += ms
       },
     }
-    const guarded = onlyKnownSources(fetch, [...RIOT_ORIGINS, DATA_DRAGON_URL])
+    const guarded = onlyKnownSources(fetch, [...RIOT_ORIGINS, DATA_DRAGON_URL, OPGG_URL, LOLALYTICS_URL])
     const client = createRiot({ fetch: guarded, clock, paused: changed })
-    const sync = createSync({ store, riot: client, clock, changed })
+    const counterLoad = createCounterLoad({
+      ...{ store, clock, changed },
+      opgg: createOpgg(guarded, 'Planner/1.0'),
+      lolalytics: createLolalytics(guarded, 'Planner/1.0'),
+      wanted: (strength) => wantedCounters(store, strength, clock.now()),
+    })
+    const startLoad = () => {
+      if (withSources) counterLoad.start()
+    }
+    const sync = createSync({ store, riot: client, clock, changed, finished: startLoad })
     const service = createService({
       store,
       keys: createKeyStore(world.keyFile, cipher),
       riot: client,
       sync,
       dataDragon: createDataDragon(guarded, DATA_DRAGON_URL),
+      counterLoad: { start: startLoad, isRunning: counterLoad.isRunning },
       clock,
       locale: () => 'de-CH',
       changed,
     })
-    return { store, sync, service }
+    return { store, sync, service, counterLoad }
   }
 
   const world = {
     riot,
+    sources,
+    /** The most requests to OP.GG and Lolalytics that were open at once. */
+    together: 0,
     fetch,
     changed,
     keyFile: join(folder, 'riot-key.bin'),
@@ -117,7 +148,7 @@ export function createWorld() {
     async idle(withGold = true) {
       for (;;) {
         const { running, gold } = await world.sync.state()
-        if (!running && !(withGold && gold)) return
+        if (!running && !(withGold && gold) && !world.counterLoad.isRunning()) return
         await new Promise((done) => setTimeout(done, 1))
       }
     },
@@ -137,14 +168,14 @@ export function createWorld() {
     },
     /** Like closing the app and opening it again. */
     async restart(withGold = true) {
-      await world.sync.stop()
+      await Promise.all([world.sync.stop(), world.counterLoad.stop()])
       world.store.close()
       Object.assign(world, start())
       await world.service.open()
       await world.idle(withGold)
     },
     async close() {
-      await world.sync.stop()
+      await Promise.all([world.sync.stop(), world.counterLoad.stop()])
       world.store.close()
     },
   }

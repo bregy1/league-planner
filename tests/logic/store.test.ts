@@ -32,6 +32,8 @@ it('creates a new file and keeps what was recorded', async () => {
   expect(await again.sources()).toEqual([
     { source: 'riot', lastSuccessAt: null, lastErrorAt: null, lastError: null, version: null, versionAt: null },
     { source: 'dataDragon', lastSuccessAt: 100, lastErrorAt: 200, lastError: 'offline', version: '16.24.1', versionAt: 100 },
+    { source: 'opgg', lastSuccessAt: null, lastErrorAt: null, lastError: null, version: null, versionAt: null },
+    { source: 'lolalytics', lastSuccessAt: null, lastErrorAt: null, lastError: null, version: null, versionAt: null },
   ])
   again.close()
 })
@@ -179,7 +181,7 @@ it('@spec ACC-013.S1 a data file of the version before keeps every account and m
   expect((await store.courses(['acc'])).filter(({ state }) => state === 'open')).toHaveLength(300)
   store.close()
   const after = new Database(file, { readonly: true })
-  expect(after.pragma('user_version', { simple: true })).toBe(4)
+  expect(after.pragma('user_version', { simple: true })).toBe(5)
   after.close()
 })
 

@@ -7,22 +7,40 @@ import { alias } from 'drizzle-orm/sqlite-core'
 import { randomUUID } from 'node:crypto'
 import { existsSync, statSync } from 'node:fs'
 import { gunzipSync, gzipSync } from 'node:zlib'
-import { COUNTED_QUEUES, goldAt15, MINUTE_15, seasonOf, type Course, type Match } from '../core/match'
+import { COUNTED_QUEUES, goldAt15, MINUTE_15, seasonOf, type Course, type Match, type Role } from '../core/match'
 import type { RegionId } from '../core/regions'
+import type { ChampionStat, MatchupNote, PublicValue } from '../core/counters'
 import type { Game } from '../core/stats'
 import {
   SOURCES,
   type Champion,
   type DataProblem,
   type Enemy,
+  type Mark,
   type PoolEntry,
   type PoolStatus,
   type Problem,
   type Progress,
+  type PublicSource,
   type SourceId,
   type SourceRecord,
 } from '../core/types'
-import { account, champion, mastery, match, matchCourse, matchPlayer, matchRaw, poolEntry, sourceState, syncJob } from './schema'
+import {
+  account,
+  champion,
+  championStat,
+  mastery,
+  match,
+  matchCourse,
+  matchPlayer,
+  matchRaw,
+  matchupNote,
+  matchupStat,
+  poolEntry,
+  publicLoad,
+  sourceState,
+  syncJob,
+} from './schema'
 
 /** spec: ACC-012.S2, ACC-014.S6 — after so many failed updates a match or its course is given up. */
 const MAX_TRIES = 3
@@ -104,10 +122,32 @@ export interface Store {
   setPoolStatus(championId: number, status: PoolStatus | null, at: number): Promise<void>
   /** A champion that is in the plan already keeps the date it was added. */
   savePlan(championId: number, goal: number, note: string, at: number): Promise<void>
+  matchupNotes(): Promise<MatchupNote[]>
+  setMark(championId: number, opponentId: number, mark: Mark | null, at: number): Promise<void>
+  setMatchupNote(championId: number, opponentId: number, note: string, at: number): Promise<void>
+  /** The champions of the current patch, with their names in the addresses. */
+  championList(): Promise<ChampionRow[]>
+  /** What the public sources say about these champions, each in one role. */
+  publicValues(championIds: number[]): Promise<PublicValue[]>
+  championStats(): Promise<ChampionStat[]>
+  publicLoads(): Promise<PublicLoad[]>
+  /** Remembers a question, and with `values` or `stats` its answer in place of the earlier one. */
+  savePublic(load: PublicLoad, answer: { values?: PublicValue[]; stats?: ChampionStat[] }, at: number): Promise<void>
   sources(): Promise<SourceRecord[]>
   recordSuccess(source: SourceId, at: number, version?: string): Promise<void>
   recordError(source: SourceId, at: number, problem: Problem): Promise<void>
   close(): void
+}
+
+export interface PublicLoad {
+  source: PublicSource
+  championId: number
+  role: Role
+  askedAt: number
+  loadedAt: number | null
+  patch: string | null
+  games: number
+  newerSince: number | null
 }
 
 export type OpenResult = { ok: true; store: Store } | { ok: false; problem: DataProblem }
@@ -195,6 +235,15 @@ function createStore(sqlite: Database.Database): Store {
       .where(championIds && inArray(matchPlayer.championId, championIds))
       .all()
     return new Map(rows.map(({ id, name }) => [id, name]))
+  }
+
+  /** Changes a part of what the player entered about a matchup. */
+  function saveNote(championId: number, opponentId: number, values: { mark?: Mark | null; note?: string }, at: number) {
+    const set = { ...values, updatedAt: at }
+    db.insert(matchupNote)
+      .values({ id: randomUUID(), championId, opponentId, note: '', ...set })
+      .onConflictDoUpdate({ target: [matchupNote.championId, matchupNote.opponentId], set })
+      .run()
   }
 
   /** spec: POOL-010 — writes what the player entered and leaves the rest of the row. */
@@ -585,6 +634,48 @@ function createStore(sqlite: Database.Database): Store {
     async savePlan(championId, goal, note, at) {
       const planned = db.select({ at: poolEntry.plannedAt }).from(poolEntry).where(eq(poolEntry.championId, championId)).get()
       saveEntry(championId, { goal, note, plannedAt: planned?.at ?? at }, at)
+    },
+    async matchupNotes() {
+      const { championId, opponentId, mark, note } = matchupNote
+      return db.select({ championId, opponentId, mark, note }).from(matchupNote).all()
+    },
+    async setMark(championId, opponentId, mark, at) {
+      saveNote(championId, opponentId, { mark }, at)
+    },
+    async setMatchupNote(championId, opponentId, note, at) {
+      saveNote(championId, opponentId, { note }, at)
+    },
+    async championList() {
+      return db.select({ id: champion.riotId, key: champion.key, name: champion.name }).from(champion).all()
+    },
+    async publicValues(championIds) {
+      const { source, championId, role, opponentId, games, edge } = matchupStat
+      const values = { source, championId, role, opponentId, games, edge }
+      return db.select(values).from(matchupStat).where(inArray(championId, championIds)).all()
+    },
+    async championStats() {
+      const { role, championId, games, wins } = championStat
+      return db.select({ role, championId, games, wins }).from(championStat).all()
+    },
+    async publicLoads() {
+      const { source, championId, role, askedAt, loadedAt, patch, games, newerSince } = publicLoad
+      return db.select({ source, championId, role, askedAt, loadedAt, patch, games, newerSince }).from(publicLoad).all()
+    },
+    async savePublic({ source, championId, role, ...rest }, { values, stats }, at) {
+      db.transaction((tx) => {
+        const set = { ...rest, updatedAt: at }
+        const target = [publicLoad.source, publicLoad.championId, publicLoad.role]
+        tx.insert(publicLoad).values({ id: randomUUID(), source, championId, role, ...set }).onConflictDoUpdate({ target, set }).run()
+        if (values) {
+          const old = and(eq(matchupStat.source, source), eq(matchupStat.championId, championId), eq(matchupStat.role, role))
+          tx.delete(matchupStat).where(old).run()
+          for (const value of values) tx.insert(matchupStat).values({ id: randomUUID(), ...value, updatedAt: at }).onConflictDoNothing().run()
+        }
+        if (stats) {
+          tx.delete(championStat).run()
+          for (const stat of stats) tx.insert(championStat).values({ id: randomUUID(), ...stat, updatedAt: at }).onConflictDoNothing().run()
+        }
+      })
     },
     close: () => sqlite.close(),
   }

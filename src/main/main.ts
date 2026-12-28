@@ -11,14 +11,18 @@ import { createDataDragon, DATA_DRAGON_URL } from '../sources/dataDragon'
 import { onlyKnownSources } from '../sources/http'
 import type { Clock } from '../sources/limiter'
 import { createRiot, riotAddress, RIOT_ORIGINS } from '../sources/riot'
-import { poolInputs } from './inputs'
+import { createLolalytics, LOLALYTICS_URL } from '../sources/lolalytics'
+import { createOpgg, OPGG_URL } from '../sources/opgg'
+import { createCounterLoad } from './counterLoad'
+import { counterInputs, poolInputs } from './inputs'
 import { createKeyStore } from './keyStore'
 import { createPictures, type PictureKind } from './pictures'
-import { createService, type Service } from './service'
+import { createService, wantedCounters, type Service } from './service'
 import { changeFolder, createLocation, dataFile, lookAt, picturesFolder, sameFolder } from './storage'
 import { createSync } from './sync'
 
 const RIOT_PAGE = 'https://developer.riotgames.com/'
+const SOURCE_PAGES = { opgg: 'https://op.gg/', lolalytics: 'https://lolalytics.com/' }
 const APP_ORIGIN = 'app://planner'
 const UI_FOLDER = join(app.getAppPath(), 'out', 'ui')
 
@@ -109,7 +113,13 @@ function start() {
   const location = createLocation(home)
   const riotUrl = testUrl('LTP_RIOT_URL')
   const dataDragonUrl = testUrl('LTP_DATA_DRAGON_URL') ?? DATA_DRAGON_URL
-  const fetch = onlyKnownSources(net.fetch, [...(riotUrl ? [riotUrl] : RIOT_ORIGINS), dataDragonUrl])
+  const opggUrl = testUrl('LTP_OPGG_URL') ?? OPGG_URL
+  const lolalyticsUrl = testUrl('LTP_LOLALYTICS_URL') ?? LOLALYTICS_URL
+  const fetch = onlyKnownSources(net.fetch, [...(riotUrl ? [riotUrl] : RIOT_ORIGINS), dataDragonUrl, opggUrl, lolalyticsUrl])
+  // spec: ADR-0003 — the sources are told honestly which program asks.
+  const program = `${app.getName().replaceAll(' ', '')}/${app.getVersion()}`
+  const opgg = createOpgg(fetch, program, opggUrl)
+  const lolalytics = createLolalytics(fetch, program, lolalyticsUrl)
   const dataDragon = createDataDragon(fetch, dataDragonUrl)
   // Stays the same when the folder changes, because it counts the requests for Riot's limits.
   const riot = createRiot({
@@ -150,23 +160,27 @@ function start() {
     const opened = openStore(dataFile(folder), join(app.getAppPath(), 'drizzle'), mayCreate)
     if (!opened.ok) return opened.problem
     const { store } = opened
-    const sync = createSync({ store, riot, clock, changed: changedOften })
+    const wanted = (strength: Parameters<typeof wantedCounters>[1]) => wantedCounters(store, strength, clock.now())
+    const counterLoad = createCounterLoad({ store, opgg, lolalytics, clock, wanted, changed: changedOften })
+    const sync = createSync({ store, riot, clock, changed: changedOften, finished: counterLoad.start })
     const pictures = createPictures({ folder: picturesFolder(folder), store, dataDragon, clock, changed: changedOften })
-    const service = createService({ store, keys, riot, sync, dataDragon, clock, locale: () => app.getSystemLocale(), changed })
+    const service = createService({ store, keys, riot, sync, dataDragon, counterLoad, clock, locale: () => app.getSystemLocale(), changed })
     data = {
       folder,
       service,
       pictures,
       async close() {
         data = undefined
-        await Promise.all([sync.stop(), pictures.stop()])
+        await Promise.all([sync.stop(), pictures.stop(), counterLoad.stop()])
         await Promise.allSettled(running)
         // One of those calls may have started an update.
         await sync.stop()
+        await counterLoad.stop()
         store.close()
       },
       quit() {
         void sync.stop()
+        void counterLoad.stop()
         store.close()
       },
     }
@@ -203,6 +217,8 @@ function start() {
     return { ...(await track(service.getState())), storage: { folder, standard: sameFolder(folder, home) } }
   })
   handle('openRiotPage', nothing, () => shell.openExternal(RIOT_PAGE))
+  // spec: CNTR-008.S3
+  handle('openSource', counterInputs.openSource, (source) => shell.openExternal(SOURCE_PAGES[source]))
 
   /** The folder the player chose last. The screens cannot name one themselves. */
   let chosen: string | null = null
@@ -258,6 +274,11 @@ function start() {
   handleData('rateChampion', poolInputs.rateChampion, (service, ...input) => service.rateChampion(...input))
   handleData('setPoolStatus', poolInputs.setPoolStatus, (service, ...input) => service.setPoolStatus(...input))
   handleData('savePlan', poolInputs.savePlan, (service, ...input) => service.savePlan(...input))
+  handleData('getCounterPick', counterInputs.getCounterPick, (service, ...input) => service.getCounterPick(...input))
+  handleData('getMatchups', counterInputs.getMatchups, (service, ...input) => service.getMatchups(...input))
+  handleData('getBans', counterInputs.getBans, (service, ...input) => service.getBans(...input))
+  handleData('setMark', counterInputs.setMark, (service, ...input) => service.setMark(...input))
+  handleData('saveMatchupNote', counterInputs.saveMatchupNote, (service, ...input) => service.saveMatchupNote(...input))
   handleData('addAccount', z.tuple([text, z.enum(REGION_IDS)]), (service, ...input) => service.addAccount(...input))
   handleData('reconnectAccount', z.tuple([id, text]), (service, ...input) => service.reconnectAccount(...input))
   handleData('removeAccount', z.tuple([id]), (service, ...input) => service.removeAccount(...input))

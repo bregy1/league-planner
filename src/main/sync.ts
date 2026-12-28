@@ -38,10 +38,12 @@ interface Parts {
   riot: Riot
   clock: Clock
   changed(): void
+  /** Called when all matches are loaded, or as far as it is possible now. */
+  finished?(): void
 }
 
 /** spec: ACC-008 to ACC-014 — the update queue. One request at a time, so the newest match always comes first. */
-export function createSync({ store, riot, clock, changed }: Parts) {
+export function createSync({ store, riot, clock, changed, finished }: Parts) {
   let run: Run | undefined
   let failed = false
 
@@ -228,6 +230,7 @@ export function createSync({ store, riot, clock, changed }: Parts) {
       if (kind !== undefined && current.finished !== (kind === 'course')) {
         current.finished = kind === 'course'
         changed()
+        if (current.finished) finished?.()
       }
       // What failed before comes last, so that it cannot keep the others from being loaded.
       const least = Math.min(...open.map(({ tries }) => tries))
@@ -295,7 +298,9 @@ export function createSync({ store, riot, clock, changed }: Parts) {
         })
         .finally(() => {
           run = undefined
-          if (!current.stop.signal.aborted) changed()
+          if (current.stop.signal.aborted) return
+          changed()
+          if (!current.finished) finished?.()
         })
       changed()
     },

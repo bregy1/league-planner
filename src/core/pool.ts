@@ -19,6 +19,8 @@ export interface PoolInput {
   /** Points of the ticked accounts together, by champion. */
   mastery: ReadonlyMap<number, number>
   now: number
+  /** Points of a champion above or below 50% over everybody. */
+  strength?: (championId: number, role: Role | null) => number
 }
 
 const DAY = 24 * 60 * 60 * 1000
@@ -51,7 +53,7 @@ function byChampion(games: Game[]): Played[] {
 }
 
 /** spec: POOL-002 — half after 90 days. */
-function weigh(games: Game[], now: number): { wins: number; games: number } {
+export function weigh(games: Game[], now: number): { wins: number; games: number } {
   const sum = { wins: 0, games: 0 }
   for (const game of games) {
     const weight = 0.5 ** ((now - game.startedAt) / HALF_LIFE)
@@ -63,11 +65,11 @@ function weigh(games: Game[], now: number): { wins: number; games: number } {
 
 /**
  * spec: POOL-002 — `wins` and `games` are weighted by age, `ever` is the plain number of games with the champion.
- * The average is in percent, so it is also the number of wins in the 100 games added.
+ * The average is in percent, so it is also the number of wins in the 100 games added. `strength` is the general one.
  */
-export function estimateOf(wins: number, games: number, average: number, ever: number) {
-  // With hardly a win at all, the deduction must not lead below no win.
-  const share = Math.max(0, average - 5 * 0.5 ** (ever / 5))
+export function estimateOf(wins: number, games: number, average: number, ever: number, strength = 0) {
+  // At the edges, neither the deduction nor the strength may lead below no win or above all.
+  const share = Math.min(PULL, Math.max(0, average + strength - 5 * 0.5 ** (ever / 5)))
   const [won, all] = [wins + share, games + PULL]
   return { estimate: (100 * won) / all, range: likelyRange(won, all) }
 }
@@ -156,7 +158,7 @@ function suggest(
 
 /** spec: POOL-001 to POOL-006, POOL-008 */
 export function poolNumbers(input: PoolInput): PoolNumbers {
-  const { games, entries, mastery, now } = input
+  const { games, entries, mastery, now, strength = () => 0 } = input
   const all = weigh(games, now)
   const average = (100 * all.wins) / all.games
   const played = byChampion(games)
@@ -168,12 +170,13 @@ export function poolNumbers(input: PoolInput): PoolNumbers {
     .map(({ champion, games, wins, lastAt }): PoolRow => {
       const entry = entryOf.get(champion.id)
       const weighted = weigh(games, now)
-      const { estimate, range } = estimateOf(weighted.wins, weighted.games, average, games.length)
+      const role = mainRole(games)
+      const { estimate, range } = estimateOf(weighted.wins, weighted.games, average, games.length, strength(champion.id, role))
       const difference = estimate - average
       const rating = entry?.rating ?? null
       return {
         champion,
-        role: mainRole(games),
+        role,
         games: games.length,
         wins,
         losses: games.length - wins,
@@ -208,6 +211,39 @@ export function poolNumbers(input: PoolInput): PoolNumbers {
     picture: (best ?? rows[0])?.champion ?? played.toSorted((a, b) => b.games.length - a.games.length)[0]!.champion,
     suggestions: suggest(input, rows, taken, average, gaps),
   }
+}
+
+/** A champion the player plays or learns, for the counters. */
+export interface PoolMember {
+  champion: Champion
+  /** Null when it was never played in a known role. */
+  role: Role | null
+  /** All games in this role, and those of the last 90 days. */
+  games: number
+  recent: number
+  estimate: number
+}
+
+/** spec: CNTR-001 — Main, Playing and Learning, the most played first. `usualRole` is for a champion never played. */
+export function poolMembers(input: PoolInput, numbers: PoolNumbers, usualRole: (championId: number) => Role | null): PoolMember[] {
+  const { games, entries, now, strength = () => 0 } = input
+  const played = new Map(byChampion(games).map((each) => [each.champion.id, each.games]))
+  const member = (champion: Champion, role: Role | null, estimate: number): PoolMember => {
+    const own = (played.get(champion.id) ?? []).filter((game) => game.role === role)
+    return { champion, role, estimate, games: own.length, recent: own.filter(({ startedAt }) => startedAt >= now - RECENT).length }
+  }
+  const learning = entries.flatMap(({ champion, plan }) => {
+    if (!plan) return []
+    const own = played.get(champion.id) ?? []
+    const role = mainRole(own) ?? usualRole(champion.id)
+    const { wins, games } = weigh(own, now)
+    return member(champion, role, estimateOf(wins, games, numbers.average, own.length, strength(champion.id, role)).estimate)
+  })
+  return numbers.rows
+    .filter(({ status }) => status !== 'parked')
+    .map(({ champion, role, estimate }) => member(champion, role, estimate))
+    .concat(learning)
+    .sort((a, b) => b.games - a.games || a.champion.name.localeCompare(b.champion.name))
 }
 
 /** spec: POOL-007 — in the order in which the champions were added. */

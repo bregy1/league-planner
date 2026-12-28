@@ -52,7 +52,7 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-46 | Cloud folders such as OneDrive are allowed, with a warning | They can lock or duplicate the file while the app is open, but the choice is the player's | Small |
 | A-47 | Network drives are refused | The makers of the database (SQLite) say that its way of writing does not work on them; matches could be lost that Riot no longer has | Small |
 | A-48 | "Show all" opens the list of the most played champions in its place, as with the matchups; the list is short again after leaving the page. The button that leads to the statistics is now called "Open statistics" | Next to "Show all 23", the old name "All champions" would have said the same | Small |
-| A-49 | Until the counters are built, the estimate leaves out how strong a champion is in general | These numbers come with the public sources in slice 5 | Small |
+| A-49 | _Settled with CR-0009:_ the general strength is part of the estimate; until it was loaded once, it counts as 0 | These numbers come with the public sources in slice 5 | Small |
 | A-50 | The app sorts champions by the games of the last 90 days: the three most played are Main, others with 5 games or more Playing, the rest Parked | A page that starts empty would mean work first | Small |
 | A-51 | "Rely on" means 20 games or more and an estimate not below the own average | A few lucky games are no proof | Small |
 | A-52 | Progress in the learning plan counts from the day a champion is added | The goal is about practice from now on | Small |
@@ -63,8 +63,11 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-57 | In a window up to 1240 px wide, the champion pool leaves out "vs average" and mastery | Else the table would have to scroll sideways; the estimate and the drawing stay, and the full window shows all | Small |
 | A-58 | The choice of the own champion counts for the whole statistics page and only there. The other pages do not take it over | Period, queue and role are useful everywhere; for one champion there is already its own page | Small |
 | A-59 | Counters look at the lane opponent only. The other four enemies come with the draft in v2 | Lane is where a pick is countered most, and both sources have these numbers | Small |
-| A-60 | The public numbers are those the sources show by themselves: all ranks at OP.GG, Emerald and above at Lolalytics, all servers | A single rank would leave few games per pair; both agreed closely in the test | Small |
-| A-61 | A champion counts in its main role only, also for the counters | One load per champion instead of up to five | Small |
+| A-60 | The public numbers are those the sources show by themselves, over all servers: Emerald and above at Lolalytics; OP.GG does not say, but the number of games points to about the same players | A single rank would leave few games per pair; both agreed closely in the test | Small |
+| A-61 | A champion counts in its main role only, also for the counters; the own games in a matchup are those in this role. SCR-matchups therefore needs no choice of the role, other than the mockup | One load per champion instead of up to five | Small |
 | A-62 | After a new patch the earlier numbers stay until the new patch has half as many games, at most 14 days | On the first days almost every pair would have too few games | Small |
 | A-63 | Own games in a matchup are pulled with the weight of 100 games, although they already count a little in the estimate | The double count is far below one point | Small |
 | A-64 | Marks and notes count for all accounts together and never change a number | You are the same player on every account | Small |
+| A-65 | In the lists stand champions with 0.5% or more of the games in the role, and those met in own games | Else some 170 names, most of them never seen in this lane | Small |
+| A-66 | For bans, a meeting counts from the last 90 days in this role | Older games say little about what is played now | Small |
+| A-67 | Between two requests the app waits 1.5 seconds; a champion a source does not know is asked for again after 3 days | Polite, and a full load still takes only about a minute | Small |

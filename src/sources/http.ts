@@ -15,24 +15,27 @@ export class SourceError extends Error {
 /**
  * spec: NFR-PRIV-001 — refuses every address that is not on the list.
  * Redirects are refused too: they could carry the Riot key to another address.
+ * Cookies are neither kept nor sent, so that no source can recognise the player.
  */
 export function onlyKnownSources(fetch: Fetch, origins: string[]): Fetch {
   return async (url, init) => {
     if (!origins.includes(new URL(url).origin)) throw new Error(`Not a known source: ${new URL(url).origin}`)
-    return fetch(url, { ...init, redirect: 'error' })
+    return fetch(url, { ...init, redirect: 'error', credentials: 'omit' })
   }
 }
 
 export interface Request {
+  method?: 'POST'
+  body?: string
   headers?: Record<string, string>
   signal?: AbortSignal
 }
 
 /** Returns only complete, successful answers. Everything else is a SourceError, or the reason of `signal`. */
-async function get<T>(fetch: Fetch, url: string, { headers = {}, signal }: Request, read: (r: Response) => Promise<T>) {
+async function get<T>(fetch: Fetch, url: string, { headers = {}, signal, ...rest }: Request, read: (r: Response) => Promise<T>) {
   const timeout = AbortSignal.timeout(10_000)
   try {
-    const response = await fetch(url, { headers, signal: signal ? AbortSignal.any([timeout, signal]) : timeout })
+    const response = await fetch(url, { ...rest, headers, signal: signal ? AbortSignal.any([timeout, signal]) : timeout })
     const { status } = response
     if (status === 401 || status === 403) throw new SourceError('rejected')
     // Riot answers 400 for a player ID that belongs to another key.

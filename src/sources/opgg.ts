@@ -1,0 +1,108 @@
+import { z } from 'zod'
+import { ROLES, type Role } from '../core/match'
+import { getText, parseJson, SourceError, type Fetch, type Request } from './http'
+
+export const OPGG_URL = 'https://mcp-api.op.gg'
+
+/** OP.GG's words for the roles, in the order of ROLES. */
+const LANES = ['top', 'jungle', 'mid', 'adc', 'support'] as const
+const laneOf = (role: Role) => LANES[ROLES.indexOf(role)]!
+
+const called = z.object({
+  result: z.object({ isError: z.boolean().optional(), content: z.array(z.object({ text: z.string() })).min(1) }).optional(),
+  error: z.object({ code: z.number() }).optional(),
+})
+const whole = z.number().int().nonnegative()
+const guide = z.object({
+  data: z.object({
+    summary: z.object({ id: whole }),
+    trends: z.object({ win: z.array(z.object({ version: z.string().regex(/^\d+\.\d+$/) })).min(1) }),
+    counters: z.array(z.object({ champion_id: whole, play: whole, win: whole })),
+  }),
+})
+
+/** What a source says about one pair, without values that cannot be true (CNTR-012.S4). */
+export interface PublicRecord {
+  opponentId: number
+  games: number
+  wins: number
+}
+export interface LaneRecord {
+  role: Role
+  /** The name as OP.GG writes it. */
+  name: string
+  games: number
+  wins: number
+}
+
+/** "Nunu & Willump" is NUNU_WILLUMP and "Kog'Maw" is KOGMAW. */
+export const opggName = (name: string) =>
+  name
+    .replace(/['.]/g, '')
+    .replace(/[^\p{L}\p{N}]+/gu, '_')
+    .toUpperCase()
+
+export function createOpgg(fetch: Fetch, program: string, baseUrl = OPGG_URL) {
+  /** spec: ADR-0003 — OP.GG's official interface: one call per request, without a session. */
+  async function call(name: string, input: object, { signal }: Request): Promise<string> {
+    const { body } = await getText(fetch, `${baseUrl}/mcp`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'user-agent': program },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: input } }),
+      ...(signal && { signal }),
+    })
+    // The same answer may come as an event stream.
+    const answer = called.safeParse(parseJson(/^data: (.*)$/m.exec(body)?.[1] ?? body))
+    if (!answer.success) throw new SourceError('unexpected')
+    const { result, error } = answer.data
+    if (error?.code === -32600) throw new SourceError('notFound')
+    if (!result || result.isError) throw new SourceError('unexpected')
+    return result.content[0]!.text
+  }
+
+  return {
+    /** Games and wins of all champions, for every role. */
+    async lanes(request: Request = {}): Promise<LaneRecord[]> {
+      const fields = LANES.flatMap((lane) => ['champion', 'play', 'win'].map((field) => `data.positions.${lane}[].${field}`))
+      const text = await call('lol_list_lane_meta_champions', { position: 'all', desired_output_fields: fields }, request)
+      const found = readLanes(text)
+      if (ROLES.some((role) => !found.some((record) => record.role === role))) throw new SourceError('unexpected')
+      return found
+    },
+
+    /** A champion against its lane opponents. `opponent` only has to be any other champion. */
+    async matchups(champion: { id: number; name: string }, role: Role, opponent: string, request: Request = {}) {
+      const input = { position: laneOf(role), my_champion: opggName(champion.name), opponent_champion: opggName(opponent) }
+      const answer = guide.safeParse(parseJson(await call('lol_get_lane_matchup_guide', input, request)))
+      if (!answer.success || answer.data.data.summary.id !== champion.id) throw new SourceError('unexpected')
+      const { trends, counters } = answer.data.data
+      const records = counters
+        .filter(({ play, win }) => play > 0 && win <= play)
+        .map(({ champion_id, play, win }): PublicRecord => ({ opponentId: champion_id, games: play, wins: win }))
+      if (records.length === 0) throw new SourceError('unexpected')
+      return { patch: trends.win[0]!.version, records }
+    },
+  }
+}
+
+/**
+ * This answer is no JSON. It first names the fields of its parts ("class Top: champion,play,win") and then lists the
+ * values: Positions([Top("Ahri",10,5),…],[…]). Parts with the same fields share one name, so only the order of the
+ * lists tells the lane.
+ */
+export function readLanes(text: string): LaneRecord[] {
+  const fields = /^class Positions: ([\w,]+)$/m.exec(text)?.[1]?.split(',')
+  const start = text.indexOf('Positions([')
+  if (!fields || start < 0) throw new SourceError('unexpected')
+  const lists = text.slice(start + 'Positions('.length).match(/\[(?:"(?:[^"\\]|\\.)*"|[^"\]])*\]/g) ?? []
+  if (lists.length !== fields.length) throw new SourceError('unexpected')
+  return lists.flatMap((list, index) => {
+    const role = ROLES[LANES.indexOf(fields[index] as (typeof LANES)[number])]
+    if (!role) return []
+    return [...list.matchAll(/\w+\(("(?:[^"\\]|\\.)*"),(\d+),(\d+)\)/g)]
+      .map(([, name, games, wins]) => ({ role, name: String(parseJson(name!)), games: Number(games), wins: Number(wins) }))
+      .filter(({ games, wins }) => games > 0 && wins <= games)
+  })
+}
+
+export type Opgg = ReturnType<typeof createOpgg>
