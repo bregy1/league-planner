@@ -15,6 +15,7 @@ import { createLolalytics, LOLALYTICS_URL } from '../sources/lolalytics'
 import { createOpgg, OPGG_URL } from '../sources/opgg'
 import { createComparison, type ComparisonService } from './comparison'
 import { createCounterLoad } from './counterLoad'
+import { createResultLoad, type ResultLoad } from './resultLoad'
 import { createFixtures, type FixtureService } from './fixtures'
 import { counterInputs, fixtureInputs, poolInputs, teamInputs } from './inputs'
 import { createKeyStore } from './keyStore'
@@ -90,7 +91,7 @@ function createWindow() {
 }
 
 /** What the screens can ask of the core. */
-type Core = Service & TeamService & ComparisonService & FixtureService
+type Core = Service & TeamService & ComparisonService & FixtureService & Pick<ResultLoad, 'getResults' | 'lookNow'>
 
 /** Everything that works with the data in one folder. */
 interface OpenData {
@@ -176,7 +177,7 @@ function start() {
     // Started after each own update, and it waits while one runs. spec: SCOUT-006
     const finished = () => {
       counterLoad.start()
-      teamLoad.start()
+      daysChanged.start()
     }
     const sync = createSync({ store, riot, clock, changed: changedOften, finished })
     const teamsChanged = () => {
@@ -189,8 +190,16 @@ function start() {
     const own = createService({ store, keys, riot, sync, dataDragon, counterLoad, teamLoad, clock, locale: () => app.getSystemLocale(), changed })
     const reconnect = own.reconnectAccount
     const teams = createTeamService({ store, riot, sync, teamLoad, counterLoad, clock, changed, reconnect })
-    const matches = createFixtures({ store, teamLoad, clock, changed })
-    const service = { ...own, ...teams, ...matches, ...createComparison({ store, teamLoad, counterLoad, clock }) }
+    const results = createResultLoad({ store, riot, clock, changed })
+    const daysChanged = {
+      start() {
+        teamLoad.start()
+        results.start()
+      },
+    }
+    const matches = createFixtures({ store, teamLoad: daysChanged, clock, changed })
+    const { getResults, lookNow } = results
+    const service = { ...own, ...teams, ...matches, getResults, lookNow, ...createComparison({ store, teamLoad, counterLoad, clock }) }
     // spec: DRAFT-016 — the damage of the matches that were stored before is counted in small steps, so that nothing waits.
     let counting: NodeJS.Timeout | undefined
     function countDamage(): void {
@@ -204,6 +213,8 @@ function start() {
     countDamage()
     // So that the daily look comes also while the app stays open over midnight (SCOUT-008.S1).
     const hourly = setInterval(teamLoad.start, HOUR)
+    // Most of the time nothing is due (MATCH-011).
+    const everyMinute = setInterval(results.start, 60_000)
     data = {
       folder,
       service,
@@ -211,27 +222,31 @@ function start() {
       async close() {
         data = undefined
         clearInterval(hourly)
+        clearInterval(everyMinute)
         clearTimeout(counting)
-        await Promise.all([sync.stop(), pictures.stop(), counterLoad.stop(), teamLoad.stop()])
+        await Promise.all([sync.stop(), pictures.stop(), counterLoad.stop(), teamLoad.stop(), results.stop()])
         await Promise.allSettled(running)
         // One of those calls may have started an update or a load.
         await sync.stop()
         await teamLoad.stop()
         await counterLoad.stop()
+        await results.stop()
         store.close()
       },
       quit() {
         clearInterval(hourly)
+        clearInterval(everyMinute)
         clearTimeout(counting)
         void sync.stop()
         void teamLoad.stop()
         void counterLoad.stop()
+        void results.stop()
         store.close()
       },
     }
     // By now `open` has set the key and started the own update, which the loader of the teams waits for.
     track(service.open()).catch((error: unknown) => console.error(error))
-    teamLoad.start()
+    daysChanged.start()
     return null
   }
   /** Remembers the problem, if there is one, for the message about it. */
@@ -341,6 +356,8 @@ function start() {
   handleData('addGame', fixtureInputs.fixture, (service, ...input) => service.addGame(...input))
   handleData('removeGame', fixtureInputs.game, (service, ...input) => service.removeGame(...input))
   handleData('saveGame', fixtureInputs.saveGame, (service, ...input) => service.saveGame(...input))
+  handleData('getResults', fixtureInputs.fixture, (service, ...input) => service.getResults(...input))
+  handleData('lookNow', fixtureInputs.fixture, (service, ...input) => service.lookNow(...input))
   handleData('getDraft', fixtureInputs.game, (service, ...input) => service.getDraft(...input))
   handleData('addAccount', z.tuple([text, z.enum(REGION_IDS)]), (service, ...input) => service.addAccount(...input))
   handleData('reconnectAccount', z.tuple([id, text]), (service, ...input) => service.reconnectAccount(...input))

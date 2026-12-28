@@ -2,6 +2,7 @@
 import type { QueueName, Role } from './match'
 import type { RegionId } from './regions'
 import type { DraftPage, FixtureGame, FixtureInput, FixturesPage, SaveFixtureResult } from './fixture'
+import type { RiotResults } from './results'
 import type { Facts, SaveTeamResult, TeamInput, TeamsPage } from './team'
 
 export const SOURCES = ['riot', 'dataDragon', 'opgg', 'lolalytics'] as const
@@ -499,6 +500,10 @@ export interface Api {
   /** The later ones move up. The only one cannot be removed. */
   removeGame(fixtureId: string, number: number): Promise<void>
   saveGame(fixtureId: string, game: FixtureGame): Promise<void>
+  /** Where the results of a match come from. Null before its day, and when nothing can be looked for. */
+  getResults(fixtureId: string): Promise<RiotResults | null>
+  /** Looks for its games at Riot at once. The answer comes with `onChange`. */
+  lookNow(fixtureId: string): Promise<void>
   /** Null: this match or game does not exist any more. */
   getDraft(fixtureId: string, number: number): Promise<DraftPage | null>
   /** Opens the website of a source in the browser. */

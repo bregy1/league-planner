@@ -1,4 +1,4 @@
-// The matches of the own team with their games. spec: MATCH-001 to MATCH-005
+// The matches of the own team with their games. spec: MATCH-001 to MATCH-005, MATCH-009 to MATCH-011
 import { and, asc, eq, gt, max, sql } from 'drizzle-orm'
 import type { drizzle } from 'drizzle-orm/better-sqlite3'
 import { randomUUID } from 'node:crypto'
@@ -25,6 +25,21 @@ export interface FixtureStore {
   /** The later ones move up. */
   removeGame(id: string, number: number, at: number): Promise<void>
   saveGame(id: string, game: FixtureGame, at: number): Promise<void>
+  /** By match. */
+  looks(): Promise<Map<string, Look>>
+  /**
+   * Stores in one step what a look at Riot found. `fill` gets the games as they are at this moment. Nothing happens when
+   * the match has another day or another team by now, or is gone.
+   */
+  finishLook(looked: Pick<Fixture, 'id' | 'date' | 'team'>, found: string[], fill: (games: FixtureGame[]) => FixtureGame[], at: number): Promise<void>
+}
+
+/** What is known about the games of a match at Riot. spec: MATCH-010.S4, MATCH-011 */
+export interface Look {
+  /** Every game that was filled in, also those that were removed since. */
+  taken: string[]
+  /** Null: not yet for this day and this team. */
+  at: number | null
 }
 
 /** A part of a row that cannot be read counts as empty, so that one broken row hides nothing else. */
@@ -43,7 +58,7 @@ const side = z.enum(['us', 'them'])
 const readLog = stored(z.array(z.object({ kind: z.enum(['ban', 'pick']), side, champion: champion.nullable() })), [])
 const readRoles = stored<FixtureGame['roles']>(z.record(z.coerce.number<string>().pipe(champion), z.enum(ROLES)), {})
 const readNotes = stored<FixtureGame['notes']>(z.partialRecord(z.enum(QUESTIONS), z.string()), {})
-const readLineup = stored(z.array(z.string()), [])
+const readIds = stored(z.array(z.string()), [])
 
 function toGame(row: typeof fixtureGame.$inferSelect): FixtureGame {
   return {
@@ -53,10 +68,15 @@ function toGame(row: typeof fixtureGame.$inferSelect): FixtureGame {
     log: readLog(row.log),
     roles: readRoles(row.roles),
     notes: readNotes(row.notes),
+    ...(row.riotGame !== null && { riotGame: row.riotGame }),
   }
 }
 
-const emptyGame = { result: null, log: '[]', roles: '{}', notes: '{}' }
+const emptyGame = { result: null, log: '[]', roles: '{}', notes: '{}', riotGame: null }
+/** What the player can enter in a game. */
+const entered = ({ first, result, log, roles, notes }: FixtureGame) => ({
+  ...{ first, result, log: JSON.stringify(log), roles: JSON.stringify(roles), notes: JSON.stringify(notes) },
+})
 
 /** `write` runs a change that touches no games of Riot. */
 export function createFixtureStore(db: Db, write: (change: () => void) => void): FixtureStore {
@@ -88,7 +108,7 @@ export function createFixtureStore(db: Db, write: (change: () => void) => void):
           league: z.enum(FIXTURE_LEAGUES).catch('alpine').parse(row.league),
           withDraft: row.withDraft,
           fearless: row.fearless,
-          lineup: readLineup(row.lineup),
+          lineup: readIds(row.lineup),
           games: found.length > 0 ? found : [toGame(newGame(row.id, 1, 'us', row.updatedAt))],
         }
       })
@@ -106,7 +126,11 @@ export function createFixtureStore(db: Db, write: (change: () => void) => void):
     },
 
     async change(id, values, at) {
-      write(() => db.update(fixture).set({ ...values, teamName: nameOf(values.teamId), updatedAt: at }).where(eq(fixture.id, id)).run())
+      // spec: MATCH-011.S4
+      const same = and(eq(fixture.id, id), eq(fixture.date, values.date), eq(fixture.teamId, values.teamId))
+      const isSame = db.select({ id: fixture.id }).from(fixture).where(same).get() !== undefined
+      const change = { ...values, teamName: nameOf(values.teamId), updatedAt: at, ...(!isSame && { lookedAt: null }) }
+      write(() => db.update(fixture).set(change).where(eq(fixture.id, id)).run())
     },
 
     async remove(id) {
@@ -144,8 +168,9 @@ export function createFixtureStore(db: Db, write: (change: () => void) => void):
       )
     },
 
-    async saveGame(id, { number, first, result, log, roles, notes }, at) {
-      const values = { first, result, log: JSON.stringify(log), roles: JSON.stringify(roles), notes: JSON.stringify(notes), updatedAt: at }
+    async saveGame(id, game, at) {
+      const { number } = game
+      const values = { ...entered(game), updatedAt: at }
       // Also a game that was only there because its row could not be found.
       const target = [fixtureGame.fixtureId, fixtureGame.number]
       write(() =>
@@ -153,6 +178,30 @@ export function createFixtureStore(db: Db, write: (change: () => void) => void):
           .values({ id: randomUUID(), fixtureId: id, number, ...values })
           .onConflictDoUpdate({ target, set: values })
           .run(),
+      )
+    },
+
+    async looks() {
+      const rows = db.select({ id: fixture.id, taken: fixture.riotGames, at: fixture.lookedAt }).from(fixture).all()
+      return new Map(rows.map(({ id, taken, at }) => [id, { taken: readIds(taken), at }]))
+    },
+
+    async finishLook({ id, date, team: { id: teamId } }, found, fill, at) {
+      write(() =>
+        db.transaction((tx) => {
+          const same = and(eq(fixture.id, id), eq(fixture.date, date), eq(fixture.teamId, teamId ?? ''))
+          const row = tx.select({ taken: fixture.riotGames }).from(fixture).where(same).get()
+          if (!row) return
+          const before = tx.select().from(fixtureGame).where(eq(fixtureGame.fixtureId, id)).orderBy(asc(fixtureGame.number)).all().map(toGame)
+          for (const game of fill(before)) {
+            if (before.includes(game)) continue
+            const values = { ...entered(game), riotGame: game.riotGame ?? null, updatedAt: at }
+            const target = [fixtureGame.fixtureId, fixtureGame.number]
+            tx.insert(fixtureGame).values({ id: randomUUID(), fixtureId: id, number: game.number, ...values }).onConflictDoUpdate({ target, set: values }).run()
+          }
+          const riotGames = JSON.stringify([...new Set([...readIds(row.taken), ...found])])
+          tx.update(fixture).set({ riotGames, lookedAt: at, updatedAt: at }).where(eq(fixture.id, id)).run()
+        }),
       )
     },
   }

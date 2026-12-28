@@ -122,6 +122,13 @@
 .matches .entries {
   display: contents;
 }
+.matches .riot {
+  margin: 0;
+}
+.matches .riot button[aria-disabled='true'] {
+  color: var(--ink-dim);
+  cursor: default;
+}
 .matches .when {
   display: flex;
   flex-wrap: wrap;

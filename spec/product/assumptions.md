@@ -82,7 +82,7 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-76 | "Me" in the own team stands for all own accounts, ticked or not | The team plays against the person, not against one account | Small |
 | A-77 | Public counter numbers are also loaded for the champions of the own team that have 10 games or more in the role, at most six for each player | Needed for answers of team mates; keeps the number of requests low | Small |
 | A-78 | For a team the newest 100 games are loaded by themselves, also those of the last season; the rest of the season after a click (SCOUT-022) | At the start of a season nobody has games. The boss, 2026-12-28: "we have starting data but can still load everything" | Small |
-| A-79 | Games with a tournament code are left out for now | Players report that Riot does not deliver them since April 2026; not tested yet | Medium: a source of information is missing |
+| A-79 | Games with a tournament code fill the matches (MATCH-009), but do not count in the numbers of players, in the facts or in the advice | Riot delivers them, tested by the boss on 2026-12-28. Counting them changes the advice, so it is a step of its own | Medium: a source of information is not used yet |
 | A-80 | One own team | The boss plays in one | Small |
 | A-81 | A team can have up to 10 players with up to 5 accounts each | More would load for hours | Small |
 | A-82 | The league is one of Alpine League, Prime League or other | The boss named the two | Small |
@@ -115,3 +115,6 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-109 | When an enemy team is deleted and entered again, its games count twice in the kinds of damage of the champions (DRAFT-016) | It is a share over all games of a champion, so a few counted twice change it hardly | Small |
 | A-110 | Players opened in tabs are gone after the app was closed | A tab is for one evening of preparation | Small |
 | A-111 | The date and the league of a match can be changed in its head | Match days are postponed, and the draft must not be lost by that | Small |
+| A-112 | A tournament game belongs to a match when it began on the day of the match, until six in the morning after, with at least three of our players on one side and two of theirs on the other; of a team with fewer players entered, all of them | Substitutes and unknown second accounts are normal, but a wrong result would be worse than none | Small: the result can be entered by hand |
+| A-113 | A draft that was entered belongs to a game at Riot when at least half of its picks were played there; with fewer than three picks entered, the order of the games decides. Riot does not tell the order of the picks, so a filled game shows the bans first and then the picks by role | The tool is also used to try things out | Small |
+| A-114 | Lists are asked for of all our players but two, because every game that counts has three of them; the games are looked for every ten minutes on the match day | A development key allows 100 requests in two minutes, and the teams need them too | Small |

@@ -1,4 +1,4 @@
-import { findPlayer, regionOfMatch, sameRiotId, seasonAt, seasonOf, seasonStart } from '../core/match'
+import { findPlayer, numberOf, regionOfMatch, sameRiotId, seasonAt, seasonOf, seasonStart } from '../core/match'
 import { regionOf, type Cluster } from '../core/regions'
 import { dayOf, matchOf, TEAM_GAMES, type TeamWait } from '../core/team'
 import type { Problem } from '../core/types'
@@ -95,7 +95,6 @@ class Halt {
 }
 
 const isOwnShown = (account: AccountRow) => account.own && account.removedAt === null
-const numberOf = (matchId: string) => Number(matchId.split('_')[1])
 const newestFirst = (a: string, b: string) => numberOf(b) - numberOf(a)
 /** spec: SCOUT-006.S4 — the newest of a player, over all accounts together. */
 const newest = (ids: Iterable<string>) => new Set([...new Set(ids)].sort(newestFirst).slice(0, TEAM_GAMES))

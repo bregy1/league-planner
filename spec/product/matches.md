@@ -2,7 +2,7 @@
 
 The matches of the own team in the leagues: who, when, how it went, and the draft of every game.
 
-- **Journeys:** J-09 · **Screens:** SCR-matches, SCR-match · **NFRs:** NFR-PERF-001, NFR-OFFL-001, NFR-ACC-001, NFR-INTL-001 · **Mockup:** `../design/mockups/matches.html`
+- **Journeys:** J-09 · **Screens:** SCR-matches, SCR-match · **NFRs:** NFR-PERF-001, NFR-OFFL-001, NFR-ACC-001, NFR-INTL-001 · **Mockup:** `../design/mockups/matches.html` (without MATCH-009 to MATCH-012)
 
 **Match:** two teams on one day, with any number of games. **Game:** one of them, with its draft and its result.
 
@@ -77,7 +77,52 @@ The matches of the own team in the leagues: who, when, how it went, and the draf
   - **S1** Given a match with a draft, when its date is changed, then the list shows the new date, and the draft is as it was.
   - **S2** Given a match whose enemy team is deleted, then its date and league can only be read (A-108).
 
+### MATCH-009 Results from Riot
+- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Requirement:** WHEN Riot lists a tournament game between both teams on the day of a match, THE SYSTEM SHALL fill the next game of the match with its result, its picks with their roles, and its bans.
+- **Rationale:** The boss, 2026-12-28: "if tournament code possible of course add it, it would then automatically get the results". A test with a real key on the same day showed that Riot lists these games with a tournament code and all ten players.
+- **Scenarios:**
+  - **S1** Given a match with one empty game, and at Riot two tournament games of that day, the first won and the second lost, then game 1 says "Won", a game 2 is added that says "Lost", both show ten picks, and the score is 1:1.
+  - **S2** Given a tournament game of that day with fewer than three of our players on one side or fewer than two of theirs on the other, then it is left out. Of a team with fewer players entered, all of them are needed (A-112).
+  - **S3** Given a remake, or a game that was broken off, then it is left out.
+  - **S4** Given a player with several accounts, then it does not matter which one played.
+  - **S5** Given a game that began at half past midnight, then it still belongs to the match day before; from six in the morning on it does not.
+  - **S6** Given two matches on one day, then each gets the games against its own enemy team, and no game stands in two matches.
+  - **S7** Given a game for which Riot names no bans, then its picks and its result are there, and its draft counts as complete.
+
+### MATCH-010 What was entered by hand stays
+- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Requirement:** THE SYSTEM SHALL fill only what is empty in a game, and change nothing that the player entered.
+- **Rationale:** The draft is entered live and in its real order, which Riot does not tell. An entry that changes by itself would cost the trust in all others.
+- **Scenarios:**
+  - **S1** Given a game with its draft and without a result, when Riot has a game with the same picks, then the game gets the result, and its draft stays as it was entered.
+  - **S2** Given a result entered by hand, then it stays, also when Riot says otherwise.
+  - **S3** Given a draft that was only an exercise, with fewer than half of its picks in the game at Riot, then that game goes to the next empty one, or is added (A-113).
+  - **S4** Given a game from Riot that the player removed, or whose result they took back, then it does not come back.
+
+### MATCH-011 When it looks
+- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Requirement:** WHILE the day of a match lasts, THE SYSTEM SHALL look for its games at Riot when the app starts and every ten minutes.
+- **Rationale:** On a match day the score should follow by itself. The rest of the time it would cost requests for nothing.
+- **Scenarios:**
+  - **S1** Given a match today, when a game has been listed at Riot, then it is there ten minutes later at the latest.
+  - **S2** Given a match whose day has passed, then it is looked for once more, and never again by itself.
+  - **S3** Given a match that is still to come, one whose enemy team was deleted, or no own team, then nothing is asked for.
+  - **S4** Given another date for the match, then its games are looked for on the new day.
+  - **S5** Given five players in the own team, then the lists of three of them are asked for, those with the fewest accounts, and a game that was read once is not asked for again while the app is open (A-114).
+
+### MATCH-012 Say where the results come from
+- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Requirement:** WHEN the day of a match has come, THE SYSTEM SHALL say on SCR-match how many of its games came from Riot, when it looked last, and what holds it up.
+- **Rationale:** Otherwise nobody knows whether to wait or to enter the result by hand.
+- **Scenarios:**
+  - **S1** Given two games from Riot, then the page says "2 games from Riot" and when it looked.
+  - **S2** Given no game at Riot yet, then the page says so; the result can be entered by hand as before.
+  - **S3** Given a rejected key or no connection, then the page says which of them.
+  - **S4** Given "Look now", then it looks at once, also for a match of the past.
+
 ## Out of scope
 
-- Loading the games from Riot by themselves. Custom games are not public; whether games with a tournament code are delivered is not verified (ADR-0003). Until then results are entered by hand.
+- The order of the picks, who picked first, and which side was blue: they are not taken from Riot. Whoever wants them enters the draft (A-113).
+- Tournament games in the numbers of the players and in the advice (roadmap, A-79).
 - More statistics of the own games (roadmap).

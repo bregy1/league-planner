@@ -91,6 +91,9 @@ export function sameRiotId(a: string, b: string): boolean {
   return a.toLowerCase() === b.toLowerCase()
 }
 
+/** Of a match ID. */
+export const numberOf = (id: string) => parts(id).number
+
 /** "EUW1_7123456789": the numbers of one server grow with time. */
 function parts(id: string): { server: string; number: number } {
   const [server = '', number = ''] = id.split('_')

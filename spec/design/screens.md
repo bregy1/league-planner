@@ -166,12 +166,13 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-match Match with its draft
 - **Purpose:** what do we ban and pick now, against exactly this team?
 - **Reached from:** a match on SCR-matches; "Open the match" on SCR-facts (without a match it is "New match" and leads to SCR-matches)
-- **Requirements:** MATCH-002 to MATCH-004, MATCH-008, DRAFT-001 to DRAFT-007, DRAFT-009 to DRAFT-017, SCOUT-018, SCOUT-020
+- **Requirements:** MATCH-002 to MATCH-004, MATCH-008 to MATCH-012, DRAFT-001 to DRAFT-007, DRAFT-009 to DRAFT-017, SCOUT-018, SCOUT-020
 - **States:**
   - **default:** as in the champion select: our team on the left, theirs on the right, bans above; in the middle whose turn it is, the field for the next champion, and the advice; the questions below
   - **nothing stands out:** a sentence in place of the advice
   - **draft complete:** both teams, the kind of damage, and the buttons for the result
   - **without a draft:** only the results, with a button to add the draft
+  - **from the match day on:** one line below the head says how many games came from Riot, when it looked, and what holds it up, with "Look now"
   - **games or public numbers still loading:** the draft can be entered; the advice says what is missing
   - **offline:** same as default, with the age of the data
 

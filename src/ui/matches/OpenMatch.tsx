@@ -7,6 +7,7 @@ import { pictureAttempt } from '../PageBar'
 import type { TeamProps } from '../teams'
 import { useAnswer } from '../useAnswer'
 import { Draft } from './Draft'
+import { FromRiot } from './FromRiot'
 import { Head, RemoveGame } from './Head'
 import { forget, inTurn } from './keeper'
 import { Results } from './Results'
@@ -25,7 +26,7 @@ async function saveSettings(fixture: Fixture) {
   if (!result.ok) throw new Error(result.reason)
 }
 
-/** SCR-match. spec: MATCH-002 to MATCH-005 */
+/** SCR-match. spec: MATCH-002 to MATCH-005, MATCH-012 */
 export function OpenMatch(props: Props) {
   const { id, number, status, sync, locale, view, onView, onPage } = props
   const { t, i18n } = useTranslation()
@@ -118,6 +119,7 @@ export function OpenMatch(props: Props) {
         onFearless={(fearless) => settings({ fearless })}
         onDelete={remove}
       />
+      <FromRiot id={id} changes={[sync, status, fixture.date]} locale={locale} />
       <p className="said" role="status">
         <span key={said.times}>{said.text}</span>
       </p>
@@ -141,7 +143,7 @@ export function OpenMatch(props: Props) {
             <h2>{t('match.without', { n: number })}</h2>
             <div>
               {results}
-              <span className="dim">{t('match.without.text')}</span>
+              {game.log.length === 0 && <span className="dim">{t('match.without.text')}</span>}
               {fixture.team.id !== null && (
                 <button type="button" onClick={() => settings({ withDraft: true })}>
                   {t('match.without.add')}

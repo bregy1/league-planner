@@ -157,7 +157,7 @@ For the matches in the Alpine League and the Prime League (boss, 2026-12-28). A 
   - A click on a player or a champion opens the details, with a clear way back, or in a tab that stays until it is closed
   - Facts write every player with the role: "Name (Role)", the one set by hand or found by the app
 - **A team out of five dropped names** (boss, 2026-12-28): a name that belongs to a known player brings all accounts of this player, the others count as they are. Known are the own accounts and the players of all teams, archived ones too — next
-- **Games of the league itself** (tournament codes), once a test shows that Riot delivers them. In a league with many second accounts these are the only games that surely show what somebody plays there — later
+- **Games of the league itself** (tournament codes) in the champions of a player. Riot delivers them (tested on 2026-12-28). In a league with many second accounts these are the only games that surely show what somebody plays there — proposed as the next step
 - **Few games on this account:** say so when an account looks like a second one, so that nobody trusts its numbers too much — idea
 
 **Needs no shared data:** both teams can be loaded by their Riot IDs. With the shared database (TEAM), the own ratings of the team mates are added.

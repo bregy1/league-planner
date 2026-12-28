@@ -144,7 +144,7 @@ export function Draft(props: Props) {
           <strong ref={phase} tabIndex={-1}>
             {turn ? words(turn) : t('match.complete')}
           </strong>
-          <span>{turn ? then : t('match.complete.text')}</span>
+          <span>{turn ? then : game.result === null && t('match.complete.text')}</span>
         </div>
         {bans('them')}
         {five('us')}

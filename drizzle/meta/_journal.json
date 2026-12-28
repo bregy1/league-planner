@@ -57,6 +57,13 @@
       "when": 1798489980907,
       "tag": "0007_fixtures",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1798497573681,
+      "tag": "0008_league_results",
+      "breakpoints": true
     }
   ]
 }

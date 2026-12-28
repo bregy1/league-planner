@@ -88,6 +88,7 @@ export const fixtureInputs = {
       log: z.array(z.strictObject({ kind: z.enum(['ban', 'pick']), side, champion: championId.nullable() })).max(20),
       roles: z.record(z.string().regex(/^[1-9]\d{0,6}$/), z.enum(ROLES)),
       notes: z.partialRecord(z.enum(QUESTIONS), z.string().max(GAME_NOTE_LENGTH)),
+      riotGame: id.optional(),
     }),
   ]),
 }

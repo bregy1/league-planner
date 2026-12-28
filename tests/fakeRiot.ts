@@ -36,6 +36,7 @@ interface FakeMatch {
   remake: boolean
   result: string
   entries: FakeEntry[]
+  bans: [number[], number[]]
   /** Riot IDs stay in a match as they were when it was played. */
   names: Map<string, string>
 }
@@ -64,6 +65,8 @@ export interface GameOptions {
   roles?: string[]
   server?: string
   number?: number
+  /** Banned champions of both sides in their order, the blue one first. -1 for none. */
+  bans?: [number[], number[]]
 }
 
 export interface Answer {
@@ -90,6 +93,8 @@ export const CHAMPIONS = [
   { id: 'Thresh', key: '412', name: 'Thresh' },
   { id: 'LeeSin', key: '64', name: 'Lee Sin' },
 ]
+/** The queue of a game with a tournament code. */
+export const TOURNAMENT = 3130
 /** Only in games that ask for them. */
 const MORE_CHAMPIONS = [
   { id: 'Yasuo', key: '157', name: 'Yasuo' },
@@ -173,6 +178,7 @@ export function createFakeRiot(now: () => number = Date.now) {
         remake: options.remake ?? false,
         result: options.result ?? 'GameComplete',
         entries,
+        bans: options.bans ?? [[], []],
         names: new Map(own.map((player) => [player.id, `${player.name}#${player.tag}`])),
       })
       return id
@@ -227,7 +233,7 @@ export function createFakeRiot(now: () => number = Date.now) {
           queueId: match.queue,
           platformId: match.server.toUpperCase(),
           participants,
-          teams: [],
+          teams: match.bans.map((bans, i) => ({ teamId: 100 + 100 * i, bans: bans.map((championId, turn) => ({ championId, pickTurn: 2 * turn + i + 1 })) })),
         },
       })
     },
@@ -361,11 +367,11 @@ export function createFakeRiot(now: () => number = Date.now) {
       if (!player) return send(400)
       const [start, count] = [Number(url.searchParams.get('start')), Number(url.searchParams.get('count') ?? 20)]
       if (count > 100) return send(400)
-      const ranked = url.searchParams.get('type') === 'ranked'
+      const type = url.searchParams.get('type')
       const [from, to] = [Number(url.searchParams.get('startTime') ?? 0), Number(url.searchParams.get('endTime') ?? Infinity)]
       const ids = [...matches.values()]
         .filter((match) => CLUSTERS[match.server] === host && match.entries.some((entry) => entry.player === player))
-        .filter((match) => !ranked || match.queue === 420 || match.queue === 440)
+        .filter(({ queue }) => (type === 'ranked' ? queue === 420 || queue === 440 : type === 'tourney' ? queue === TOURNAMENT : true))
         .filter(({ startedAt }) => startedAt >= from * 1000 && startedAt < to * 1000)
         .sort((a, b) => b.startedAt - a.startedAt || b.number - a.number)
         .map((match) => match.id)

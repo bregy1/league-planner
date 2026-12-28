@@ -111,6 +111,8 @@ In `%APPDATA%\League Team Planner`: `planner.sqlite` (all data) and `riot-key.bi
 
 The status service is used to test a key; confirmed with a real key on 2026-12-27. Accounts, match lists, matches, ranks and timelines load with a real key too (boss, 2026-12-27).
 
+**Games with a tournament code** are listed with `type=tourney`, and can be read like every other match (tested with a development key on 2026-12-28; the newest had queue 3130, a tournament code and ten players). That their bans and roles are filled in as in ranked games is not verified; without them only the result and the picks are taken.
+
 **Still to check with a real key:** whether `type=ranked` lists exactly solo and flex games, whether an expired key answers 403, how far back matches and timelines go (the community documentation says two years and one year), and the change from a development to a personal key.
 
 ## Topics
@@ -147,5 +149,5 @@ The status service is used to test a key; confirmed with a real key on 2026-12-2
 | **Riot changes its interface in 2027** (new client "New Dawn", new policies, changed endpoints for personal keys) | Every source sits behind an adapter; matches are stored for good |
 | **Lolalytics changes its page or blocks us** | OP.GG alone still covers the lane matchup; the page says which sources are included |
 | **OP.GG allows no app use.** Its site terms forbid automated scripts, but it publishes this interface officially | Ask OP.GG; show logo and link; low volume. Without it: Lolalytics, own record and own marks |
-| **Tournament games are missing.** Custom games are not available with a personal key | Champion pools come from ranked games; tournament results can be noted by hand |
+| **Tournament games go missing again.** Custom games are not available, those with a tournament code are (tested on 2026-12-28), although players reported otherwise since April 2026 | Champion pools come from ranked games; the results of a match can always be entered by hand |
 | **Windows warns about an unknown publisher** | Acceptable among friends; a certificate costs about 10 dollars a month |

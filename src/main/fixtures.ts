@@ -5,6 +5,7 @@ import {
   goneBefore,
   isSaneGame,
   togetherOf,
+  withFilled,
   withGame,
   type Fixture,
   type FixtureGame,
@@ -109,7 +110,7 @@ export function createFixtures({ store, teamLoad, clock, changed }: Parts) {
       const stored = fixture.games.find(({ number }) => number === game.number)
       if (!stored) throw new Error('Unknown game')
       if (!isSaneGame(game, goneBefore(fixture, game.number), stored)) throw new Error('Impossible game')
-      await store.fixtures.saveGame(fixtureId, cleanGame(game), clock.now())
+      await store.fixtures.saveGame(fixtureId, cleanGame(withFilled(game, stored)), clock.now())
       changed()
     },
   }

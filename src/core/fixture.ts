@@ -33,6 +33,8 @@ export interface FixtureGame {
   roles: Record<number, Role>
   /** What the team decided, by question (DRAFT-017). */
   notes: Partial<Record<Question, string>>
+  /** The game at Riot it was filled from (MATCH-009). */
+  riotGame?: string
 }
 
 export interface Fixture {
@@ -108,9 +110,11 @@ export function orderOf(first: Side): Step[] {
 
 /**
  * The next open place in the order, or the one `skip` places after it. Only how many of each kind and side are entered
- * counts, so that what was entered out of order is skipped (DRAFT-009.S3).
+ * counts, so that what was entered out of order is skipped (DRAFT-009.S3). A game that was played has none, also when its
+ * bans are not known (MATCH-009.S7).
  */
-export function nextStep({ first, log }: FixtureGame, skip = 0): Step | null {
+export function nextStep({ first, log, riotGame }: FixtureGame, skip = 0): Step | null {
+  if (riotGame && pickedIn({ log }).length === 2 * PER_SIDE) return null
   const entered = (step: Step) => log.filter(({ kind, side }) => kind === step.kind && side === step.side).length
   return orderOf(first).filter((step) => step.number > entered(step))[skip] ?? null
 }
@@ -208,6 +212,16 @@ export function isSaneGame(game: FixtureGame, gone: Iterable<number>, stored?: F
     Object.entries(roles).every(([champion, role]) => Number.isInteger(Number(champion)) && ROLES.includes(role)) &&
     Object.entries(notes).every(([question, text]) => QUESTIONS.includes(question as Question) && typeof text === 'string' && text.length <= NOTE_LENGTH)
   )
+}
+
+/**
+ * What the player enters in the moment in which the game is filled from Riot does not know of it yet, and would empty the
+ * game again. spec: MATCH-009
+ */
+export function withFilled(game: FixtureGame, stored: FixtureGame): FixtureGame {
+  if (!stored.riotGame || game.riotGame === stored.riotGame) return game
+  const { log, roles } = game.log.length > 0 ? game : stored
+  return { ...game, result: game.result ?? stored.result, log, roles }
 }
 
 /** Without roles of champions that are not picked any more, and without empty notes (DRAFT-017.S2). */

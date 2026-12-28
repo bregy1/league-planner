@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { ROLES, type Course, type Match } from '../core/match'
+import type { Ban } from '../core/results'
 import { regionOf, REGIONS, type Cluster, type RegionId } from '../core/regions'
 import type { Rank } from '../core/types'
 import { getText, parseJson, SourceError, type Fetch } from './http'
@@ -64,6 +65,13 @@ const matchAnswer = z.object({
   }),
 })
 
+/** Whatever is missing or strange in it counts as no bans, because a match is worth having without them. */
+const bansAnswer = z.object({
+  info: z.object({
+    teams: z.array(z.object({ teamId: z.number().int(), bans: z.array(z.object({ championId: z.number().int(), pickTurn: z.number().int() })) })),
+  }),
+})
+
 const courseAnswer = z.object({
   metadata: z.object({ matchId: z.string().min(1) }),
   info: z.object({
@@ -114,6 +122,13 @@ export function readMatch(text: string): Match {
       vision: Math.round(player.visionScore),
     })),
   }
+}
+
+/** spec: MATCH-009 */
+export function readBans(text: string): Ban[] {
+  const answer = bansAnswer.safeParse(parseJson(text))
+  if (!answer.success) return []
+  return answer.data.info.teams.flatMap(({ teamId, bans }) => bans.map(({ championId, pickTurn }) => ({ side: teamId, champion: championId, turn: pickTurn })))
 }
 
 /** spec: A-34 */
@@ -268,6 +283,11 @@ export function createRiot({ fetch, clock, paused, address = riotAddress }: Part
       const query = `type=ranked&start=${start}&count=${LIST_SIZE}${since}`
       const path = `/lol/match/v5/matches/by-puuid/${encodeURIComponent(puuid)}/ids?${query}`
       return check(list, await ask(regionOf(region).cluster, path, options))
+    },
+    /** spec: MATCH-009 — games with a tournament code that began in this time, in milliseconds. */
+    async tournamentGames(region: RegionId, puuid: string, { from, to }: { from: number; to: number }, options?: Options): Promise<string[]> {
+      const query = `type=tourney&start=0&count=${LIST_SIZE}&startTime=${Math.floor(from / 1000)}&endTime=${Math.floor(to / 1000)}`
+      return check(list, await ask(regionOf(region).cluster, `/lol/match/v5/matches/by-puuid/${encodeURIComponent(puuid)}/ids?${query}`, options))
     },
     /** Riot's complete answer for a match. */
     match: (region: RegionId, id: string, options?: Options) =>

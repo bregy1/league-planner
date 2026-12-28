@@ -291,6 +291,10 @@ export const fixture = sqliteTable('fixture', {
   fearless: yesNo('fearless'),
   /** JSON: substitutes who play, by player id (SCOUT-020.S3). */
   lineup: text('lineup').notNull(),
+  /** JSON: every game at Riot that was filled in, also those that were removed since (MATCH-010.S4). */
+  riotGames: text('riot_games').notNull().default('[]'),
+  /** When Riot was last asked for its games (MATCH-011). Empty: not for this day and this team. */
+  lookedAt: integer('looked_at'),
 })
 
 export const fixtureGame = sqliteTable(
@@ -307,6 +311,8 @@ export const fixtureGame = sqliteTable(
     log: text('log').notNull(),
     roles: text('roles').notNull(),
     notes: text('notes').notNull(),
+    /** The game at Riot it was filled from (MATCH-009). */
+    riotGame: text('riot_game'),
   },
   (t) => [uniqueIndex('fixture_game_number').on(t.fixtureId, t.number)],
 )

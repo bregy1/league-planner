@@ -234,7 +234,7 @@ Who is the next opponent, what do they play, what is worth a ban, and what do we
 
 ## Later
 
-- **Games of the league itself** (tournament codes), apart from the ranked ones. They say most about a team, but players report that Riot does not deliver them since April 2026. First a test with one own account decides whether this can be built (ADR-0006, A-79).
+- **Games of the league itself** (tournament codes), apart from the ranked ones. They say most about a team. Riot delivers them, as a test with an own account showed on 2026-12-28; until now they only fill the matches (MATCH-009, A-79).
 
 ## Out of scope
 
