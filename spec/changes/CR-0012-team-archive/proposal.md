@@ -1,6 +1,6 @@
 # CR-0012 Archive of past enemy teams
 
-- **Type:** change · **Status:** approved · **Opened:** 2026-12-28
+- **Type:** change · **Status:** verified · **Opened:** 2026-12-28
 - **Intent:** An enemy team stays with everything loaded for it, and moves to an archive two weeks after its match, so that the list stays short.
 
 ## Why
@@ -43,3 +43,4 @@ After CR-0011, which this one changes.
 ## History
 
 - 2026-12-28 opened and approved: asked for by the boss; small choices recorded as A-90 and A-91
+- 2026-12-28 verified: built, reviewed by a second agent, five points repaired
