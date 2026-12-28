@@ -41,7 +41,7 @@ export function createResultLoad({ store, riot, clock, changed }: Parts) {
     if (wanted.has(fixture.id)) return true
     const failure = failed.get(fixture.id)
     // In the other cases nothing is sent, so it goes on as soon as it can.
-    if (failure?.problem === 'riot' && clock.now() - failure.at < EVERY) return false
+    if (failure) return failure.problem !== 'riot' || clock.now() - failure.at >= EVERY
     if (lookedAt === null) return true
     return lookedAt < dayWindow(fixture.date).to && clock.now() - lookedAt >= EVERY
   }

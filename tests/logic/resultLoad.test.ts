@@ -291,6 +291,19 @@ it('@spec MATCH-012.S3 says what holds it up, and goes on by itself', async () =
   expect(await results.getResults(id)).toMatchObject({ problem: null, found: 1 })
 })
 
+it('@spec MATCH-012.S3 a click that failed for a past match is tried again by itself', async () => {
+  const id = await create({ date: addDays(today(), -30) })
+  await look()
+  world.riot.fault = () => ({ status: 503 })
+  await results.lookNow(id)
+  await look()
+  expect(await results.getResults(id)).toMatchObject({ problem: 'riot', lookedAt: expect.any(Number) })
+  world.riot.fault = undefined
+  world.pass(10 * MINUTE)
+  await look()
+  expect(await results.getResults(id)).toMatchObject({ problem: null })
+})
+
 it('@spec MATCH-012.S3 a game that Riot lists and refuses spoils neither the others nor the key', async () => {
   await create()
   const refused = play({ startedAt: world.now() - 2 * HOUR })
