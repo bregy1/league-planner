@@ -25,7 +25,7 @@ Short version of `spec/tech/architecture.md`; reasons are in `spec/tech/decision
 - Windows desktop app with Electron, no server in v1 (ADR-0001, accepted)
 - TypeScript, React, Vite, SQLite through Drizzle, i18next, Vitest, Playwright (ADR-0002, accepted)
 - Riot API, OP.GG interface, Lolalytics scraped politely, Data Dragon (ADR-0003, accepted)
-- v2: Cloudflare Workers with D1, Discord login (ADR-0004, accepted)
+- v2: one shared online database, Neon, reached directly by every app, no own server (ADR-0008, accepted)
 - Recommendations are plain maths; AI explains from v3 on (ADR-0005, accepted)
 
 ## Commands

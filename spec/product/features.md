@@ -22,7 +22,7 @@
 
 ## Release cut
 
-**v1 is useful alone.** It needs no server, no team and no AI. It delivers the north star (all accounts in one picture) with its first two slices.
+**v1 is useful alone.** It needs no shared data, no team and no AI. It delivers the north star (all accounts in one picture) with its first two slices.
 
 **One change against the brief:** counters against a whole enemy team move from v3 to v2. They use the same formula as the lane counter, summed over five enemies, and the data for it is available (ADR-0003). v3 is then only about AI.
 
@@ -40,7 +40,7 @@ Each slice is one change request and ends in something usable.
 | 5 | Matchups from OP.GG and Lolalytics, marks, notes, "what do I play?", with or without own results | use it in champion select |
 | 6 | Live game, with a link to all players of the lobby | see who you play against |
 | 7 | Installer, update from GitHub, backup, German, polish | give it to a friend for a try |
-| 8+ | v2: enemy team and comparison (needs no server, see SCOUT), team server and login, teams, draft | prepare a match day, draft together |
+| 8+ | v2: enemy team and comparison (needs no shared data, see SCOUT), shared database, teams, draft | prepare a match day, draft together |
 | after teamplay | Short documentation of the features and their maths (see Documentation) | look up how a number is made |
 | last | Account lookup with guest accounts (LOOK) | look at friends the same way as at yourself |
 | open | Choose seasons (see STAT); small, fits between any two slices | look at one season or several together |
@@ -105,17 +105,18 @@ Each slice is one change request and ends in something usable.
 
 ## TEAM — Teams
 
-- Sign in with Discord — later
-- Create a team, invite by link, leave, remove a member — later
-- **Shared data, no own server** (boss, 2026-12-28): the matches of the team are in one online database, which every app reaches by itself. Whoever has entered a Riot key loads and writes, everybody else reads; one key is enough for the team — later
+- Join with an invite code; block one person — later
+- **Shared data, no own server** (boss, 2026-12-28): the matches of the team are in one online database, which every app reaches by itself. Whoever has entered a Riot key loads and writes, everybody else reads; one key is enough for the team. The database is Neon (ADR-0008) — later
 - **The database is a cache** (boss, 2026-12-28): apps calculate everything themselves. Every app keeps a local copy of what it uses and of what its player typed in, so the database can be emptied or moved without a loss. Everything in it has a version of its format and the time it was loaded — later
 - **Loaded on demand, no regular job** (boss, 2026-12-28): only accounts somebody looks at are loaded — later
   - An account that was never loaded, or is outdated when somebody opens it, becomes an update request in the database, once per account, whoever asks. The page shows what there is and how old it is
-  - Proposal: outdated means last checked more than 24 hours ago. A match never changes, so it is never loaded again
+  - Outdated means last checked more than 24 hours ago (boss, 2026-12-28). A match never changes, so it is never loaded again
+  - **On a match day** that is too long: recent games have to show up without loading every player by hand (boss, 2026-12-28). One small request per account tells its newest matches, so an app with a key can check both teams within seconds and load only what is new. Proposal: on the match day an account counts as outdated after one hour. The same for the own PC before anything is shared (SCOUT-008)
 - **Question at the start** (boss, 2026-12-28): an app with a Riot key asks whether to load the open requests, with the number of new and outdated accounts and the time it will take; also from time to time when many have gathered — later
   - All of them, a selection, or later; can be paused, goes on where it stopped, also after a restart, and can be cancelled
   - If the key has expired, the question asks for a new one first
-- **Nothing is deleted from the shared database** as long as there is room (boss, 2026-12-28). To decide with SCOUT-009: an enemy team is deleted from the own PC 14 days after the match — later
+- **Nothing is deleted from the shared database** as long as there is room (boss, 2026-12-28) — later
+- Registered team mates are known players in the sense of SCOUT: a dropped name brings all their accounts — later
 - Everybody in the team sees everything of everybody, except private notes — later
 - Overview of the own team, also without an opponent — later
 - Post a team overview into a Discord channel — idea
@@ -134,15 +135,17 @@ Each slice is one change request and ends in something usable.
 
 For the matches in the Alpine League and the Prime League (boss, 2026-12-28). A day or two before the match the opponents are known; their names go in once, and the app has the time to load them.
 
-- **Enemy team:** a name, the league, the match day, and the Riot IDs of all players, substitutes included; several accounts per player. Loads in the background and can be renewed before the match; deleted 14 days after it — MVP
+- **Enemy team:** a name, the league, the match day, and the Riot IDs of all players, substitutes included; several accounts per player. Loads in the background and can be renewed before the match; moves to an archive 14 days after it, with everything loaded (boss, 2026-12-28) — MVP
 - **Comparison of the two teams**, role by role — MVP
   - All champions both teams play, with games, win rate and last played
   - What to ban: players with one main champion, most played champions, and how much a ban takes away from the player
   - Possible counters out of the own champion pools, with the parts of the result (ADR-0005)
   - Champions that are gone in a fearless series or banned are left out with one click
-- **Games of the league itself** (tournament codes), once a test shows that Riot delivers them — later
+- **A team out of five dropped names** (boss, 2026-12-28): a name that belongs to a known player brings all accounts of this player, the others count as they are. Known are the own accounts and the players of all teams, archived ones too — next
+- **Games of the league itself** (tournament codes), once a test shows that Riot delivers them. In a league with many second accounts these are the only games that surely show what somebody plays there — later
+- **Few games on this account:** say so when an account looks like a second one, so that nobody trusts its numbers too much — idea
 
-**Needs no team server:** both teams can be loaded by their Riot IDs. With the server (TEAM), the own ratings of the team mates are added.
+**Needs no shared data:** both teams can be loaded by their Riot IDs. With the shared database (TEAM), the own ratings of the team mates are added.
 
 **Requests:** the champion mastery of a player is one request and shows the whole pool at once; 100 games of each of seven players are about 700 requests, some 16 minutes. So mastery comes first and the games follow in the background.
 
@@ -158,7 +161,7 @@ Other people's accounts next to the own ones (boss, 2026-12-28). It can come ver
 - When a guest is added, the app asks: **keep** (friends) or **delete by itself** after some days. The choice can be changed at any time, and the page shows when a guest will be deleted — later
 - Kept guests are updated like own accounts, but after them; the others only on request — later
 
-**Shares its base with SCOUT:** the enemy team also needs accounts of other people that are loaded in the background and deleted after the match. Built there first, the lookup is then mostly one more page.
+**Shares its base with SCOUT:** the enemy team also needs accounts of other people that are loaded in the background. Built there first, the lookup is then mostly one more page.
 
 **To decide when it is specified:** after how many days a guest is deleted (proposal: 14), and how many games are loaded for one (proposal: the last 100, one request each).
 

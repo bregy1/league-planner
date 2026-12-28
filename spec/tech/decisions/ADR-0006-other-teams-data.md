@@ -1,6 +1,6 @@
 # ADR-0006 Games of other teams: same database, clearly apart, deleted after the match
 
-- **Status:** accepted · **Date:** 2026-12-28
+- **Status:** accepted · **Date:** 2026-12-28 · **Revised:** 2026-12-28, see the end
 - **Decided by:** the boss, with "Build it" on the mockup · **Prepared by:** Claude, with an architecture and a research agent
 - **Affected spec IDs:** SCOUT, LOOK, ACC-013, CNTR-001
 - **Supersedes:** — · **Superseded by:** —
@@ -41,3 +41,12 @@ A. Accepted with the mockup on 2026-12-28.
 - Public counter numbers are also loaded for the champions of the team mates, after the own ones. This widens the rule in ADR-0003 and CNTR-001 (only champions of the player's pool), at the same slow pace.
 - Riot's rules: several choices with reasons, never one order; no own number for the strength of a player; players who hide their name stay hidden; games are not shown in public.
 - **Sources (checked 2026-12-28):** [Riot policies](https://developer.riotgames.com/policies/general), [League rules for apps](https://developer.riotgames.com/docs/lol), [tournament games are readable](https://github.com/RiotGames/developer-relations/issues/511), [they are reported missing](https://github.com/RiotGames/developer-relations/issues/1156), [Alpine League rules](https://www.alpineleague.gg/faq), [foreign keys in SQLite](https://www.sqlite.org/foreignkeys.html)
+
+## Revision of 2026-12-28: archived instead of deleted
+
+Decided by the boss: "We start with keeping anything, and just have teams be archived in 14 days, so the list stays tidy."
+
+- 14 days after its match day an enemy team moves to an archive on the page Teams. Everything loaded for it stays, so the next match against the same team starts with it. "Keep" is no longer needed.
+- It is deleted only by hand, with the same rules as before: games of an own account or another team stay.
+- An archived team is not loaded without a click.
+- **Space:** measured 18 KB per game on the PC with all tables, so a team of seven with 100 games each takes at most 13 MB; twenty opponents a year are about 250 MB. If that gets too much, the complete answers of Riot can be left out for others: they are 10.8 of the 18 KB.

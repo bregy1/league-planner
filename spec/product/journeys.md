@@ -65,11 +65,11 @@
 - **Actor:** Team owner, team member · **Priority:** later (v2)
 - **Trigger:** The team decides to use the tool together.
 - **Steps:**
-  1. The owner creates a team and copies an invite link into Discord. [TEAM]
-  2. A friend opens the link in the tool and joins. [TEAM]
+  1. The owner makes an invite code for each friend and sends it to them. [TEAM]
+  2. A friend pastes the code into the tool and joins. [TEAM]
   3. The friend chooses what to share; the champion pool appears for everyone. [TEAM]
 - **Outcome:** Everyone sees who can play what.
-- **What can go wrong:** expired invite, friend without the tool, member leaves the team.
+- **What can go wrong:** mistyped or blocked code, friend without the tool, member leaves the team.
 
 ## J-09 Prepare a match day
 

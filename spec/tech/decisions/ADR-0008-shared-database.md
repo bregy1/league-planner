@@ -1,9 +1,9 @@
 # ADR-0008 Shared online database, reached by every app directly
 
-- **Status:** proposed · **Date:** 2026-12-28
+- **Status:** accepted · **Date:** 2026-12-28
 - **Decided by:** the boss · **Prepared by:** Claude, consulted: architect-reviewer
 - **Affected spec IDs:** TEAM, LOOK, DRAFT, SCOUT-009, NFR-PRIV-001, NFR-SEC-001
-- **Supersedes:** ADR-0004, once accepted · **Superseded by:** —
+- **Supersedes:** ADR-0004 · **Superseded by:** —
 
 ## Context
 
@@ -70,4 +70,13 @@ Five players with 1,200 matches each are 6,000 matches, so about 14 MB. The comp
 
 ## Decision
 
-Open.
+A, Neon. Chosen by the boss on 2026-12-28, following the recommendation.
+
+## Consequences
+
+- There is no server program and no login. An invite code stands for one person and can be blocked alone. Discord is left as a place to post something (idea in `features.md`).
+- Before anything is built on it, the three points under "Not verified" are tried with a real account, which the boss opens.
+- The maths stays in every app. A new version of the app that calculates differently needs no change in the database.
+- The constitution still speaks of a key "held by the team server". To change with the boss when TEAM is specified.
+- New package to approve when TEAM is planned: Neon's web driver.
+- Enemy teams are archived, not deleted (ADR-0006, revision of 2026-12-28), so the shared copy needs no rule for deleting either, except for a player who asks for it.

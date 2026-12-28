@@ -1,9 +1,9 @@
 # ADR-0004 Team data on a small free server, Discord for login
 
-- **Status:** accepted · **Date:** 2026-12-27 · **Revised:** 2026-12-28, see the end
+- **Status:** superseded by ADR-0008 · **Date:** 2026-12-27 · **Revised:** 2026-12-28, see the end
 - **Decided by:** the boss · **Prepared by:** Claude, with a research agent
 - **Affected spec IDs:** TEAM, DRAFT, SCOUT
-- **Supersedes:** — · **Superseded by:** —
+- **Supersedes:** — · **Superseded by:** ADR-0008
 
 ## Context
 
