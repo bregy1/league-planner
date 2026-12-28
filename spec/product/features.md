@@ -5,7 +5,7 @@
 | SET | Setup and settings | Key, language, backup, app window | v1 | MVP | implemented |
 | ACC | Accounts and update | Own accounts, fetching and storing matches, whose data is shown | v1 | MVP | implemented |
 | STAT | Overview and graphs | Combined statistics with filters | v1 | MVP | implemented |
-| POOL | Champion pool | Estimate, own rating, learning plan | v1 | MVP | not started |
+| POOL | Champion pool | Estimate, own rating, learning plan | v1 | MVP | approved |
 | CNTR | Matchups and counters | Merged counters, own marks and notes, what to play, what to ban | v1 | MVP | not started |
 | LIVE | Live game | Who am I playing with and against | v1 | MVP | not started |
 | TEAM | Teams | Create, invite, share champion pools | v2 | later | not started |
@@ -14,6 +14,10 @@
 | REVW | Game review with AI | Explain a finished game, explain draft suggestions | v3 | later | not started |
 
 "Implemented" covers the requirements written so far. SET gets more of them in slice 7 (see Build order).
+
+## Date to keep
+
+**Middle of January 2027:** the next match of the team. By then the enemy team and the comparison (SCOUT) are ready. Order kept by the boss on 2026-12-28: champion pool, counters, then the comparison; the live game follows after it.
 
 ## Release cut
 
@@ -66,7 +70,8 @@ Each slice is one change request and ends in something usable.
 - Champions already played are loaded with games, mastery and estimate — MVP
 - Estimate with likely range, compared with the player's own average (ADR-0005) — MVP
 - Own rating from 1 to 5, and a plain sentence where it disagrees with the results — MVP
-- Status per champion: main, playing, learning, wish, parked — MVP
+- Status per champion: main, playing, learning, parked; sorted by the app, changed by the player — MVP
+- Champions to rely on, per role; suggestions what to learn from own games — MVP
 - Learning plan: goal in games, progress, short note — MVP
 
 ## CNTR — Matchups and counters

@@ -91,6 +91,17 @@ A page appears in the sidebar once it is built; there are no dead entries. The s
   - **empty:** `champion.empty` when no game with this champion matches the filters, with a button to show all games; else as on SCR-overview
   - **loading, offline:** as on SCR-overview; without a stored picture the numbers stand on the plain ground
 
+### SCR-pool Champion pool
+- **Purpose:** what can I really play, and what do I learn next?
+- **Reached from:** the sidebar, group "Champions"
+- **Requirements:** POOL-001 to POOL-010, STAT-021
+- **States:**
+  - **default:** number of champions to rely on with a box per role and a picture; my champions in groups; below it the learning plan and "worth learning" side by side
+  - **empty:** as on SCR-overview; the learning plan stays usable
+  - **empty plan, nothing to suggest:** a sentence in the box
+  - **loading, offline:** as on SCR-overview; mastery is the last stored one
+- **Dialog "Add champion" / "Change plan":** champion (search), goal in games, note
+
 ### SCR-settings Settings
 - **Purpose:** change the key and the storage folder, see the sources in detail, read the Riot notice.
 - **Requirements:** SET-002, SET-005, SET-006, SET-009
