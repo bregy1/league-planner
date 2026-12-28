@@ -42,7 +42,7 @@ Which champions can I really play, where are the gaps, and what do I learn next?
 
 ### POOL-004 Status
 - **Status:** approved · **Priority:** MVP · **Since:** —
-- **Requirement:** THE SYSTEM SHALL sort champions by itself: Main are the three most played of the last 90 days with 5 games or more in that time, Playing are the others with 5 games or more, Parked is the rest; and it SHALL keep the status the player chooses instead.
+- **Requirement:** THE SYSTEM SHALL sort champions by itself: Main are the three most played of the last 90 days with 5 games or more in that time, Playing are the others with 5 games or more, Parked is the rest; a status the player chooses is kept instead.
 - **Rationale:** Sorting some 50 champions by hand would be work before the first use (A-50).
 - **Scenarios:**
   - **S1** Given 12, 9, 7, 6 and 4 games in the last 90 days with five champions, then the first three are Main, the fourth Playing, the fifth Parked.
@@ -54,6 +54,7 @@ Which champions can I really play, where are the gaps, and what do I learn next?
 ### POOL-005 Own rating
 - **Status:** approved · **Priority:** MVP · **Since:** —
 - **Requirement:** WHEN the player rates a champion from 1 to 5, THE SYSTEM SHALL keep the rating and show it in the colour of own entries; it never changes the estimate (A-05).
+- **Rationale:** J-03 step 2. The player knows things the results do not show, and both stay visible side by side.
 - **Scenarios:**
   - **S1** Given no rating, when 4 is chosen, then 4 of 5 are filled, also after a restart.
   - **S2** Given a rating of 4, when 4 is chosen again, then there is no rating.
@@ -106,6 +107,7 @@ Which champions can I really play, where are the gaps, and what do I learn next?
 ### POOL-010 Own entries are safe
 - **Status:** approved · **Priority:** MVP · **Since:** —
 - **Requirement:** THE SYSTEM SHALL store status, rating, goal and note per champion for the player, independent of accounts, in the data file.
+- **Rationale:** Riot cannot deliver these entries again, unlike the matches.
 - **Scenarios:**
   - **S1** Given ratings and a plan, when an account is removed or the key is replaced, then they are unchanged.
   - **S2** Given ratings and a plan, when the data moves to another folder, then they are there too.
