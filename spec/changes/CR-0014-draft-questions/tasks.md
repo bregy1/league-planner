@@ -6,6 +6,8 @@
 - [x] **T04 [DRAFT-001 to DRAFT-007]** Page Draft · `src/ui/pages/Comparison.tsx`, `src/ui/comparison/`
 - [x] **T05 [DRAFT-008]** Page Overview · `src/ui/pages/Facts.tsx`
 - [x] **T06 [NFR-PERF-001, NFR-ACC-001, NFR-INTL-001]** Tests in the running app: both pages, keyboard, contrast, German, speed · `tests/app/`
-- [ ] **T07** Independent review, then `/spec-verify CR-0014`
+- [x] **T07** Independent review, then `/spec-verify CR-0014`
 
 ## Verify log
+
+- 2026-12-28 20:50 · converged · missing 0 · partial 0 · contradicts 0 · unrequested 0 · lint 0 · tests 635/635 · HEAD 7a15d2a clean
