@@ -123,6 +123,8 @@ Each slice is one change request and ends in something usable.
 
 ## DRAFT — Draft helper
 
+- **Page Draft with questions** (boss, 2026-12-28; mockup `draft.html`): every question shows its short answer, a click shows how it comes about. Together with the board and the bans of today's comparison — next, once the boss has chosen the questions
+  - What do we ban? · What do we draft botlane? (also jungle and mid, top and jungle) · How do we counter X? (the lane first, then help from other roles) · What do we pick first? · Where are they thin? · What could they ban from us? · What is left for the next game?
 - Who can play what, by player and role — later
 - **Picking section** (boss, 2026-12-28): enter the bans and picks of both teams as they happen in the League client, choose the role to pick next, and get the best champions for it — later
   - Out of the pool of the player in that role, against all enemies picked so far, without the banned and taken champions
@@ -141,6 +143,7 @@ For the matches in the Alpine League and the Prime League (boss, 2026-12-28). A 
   - What to ban: players with one main champion, most played champions, and how much a ban takes away from the player
   - Possible counters out of the own champion pools, with the parts of the result (ADR-0005)
   - Champions that are gone in a fearless series or banned are left out with one click
+- **Page Overview with facts** (boss, 2026-12-28; mockup `draft.html`): a list to read through before the match, the most useful fact first, each with what it means for us and a way to the matching question of the page Draft — next
 - **A team out of five dropped names** (boss, 2026-12-28): a name that belongs to a known player brings all accounts of this player, the others count as they are. Known are the own accounts and the players of all teams, archived ones too — next
 - **Games of the league itself** (tournament codes), once a test shows that Riot delivers them. In a league with many second accounts these are the only games that surely show what somebody plays there — later
 - **Few games on this account:** say so when an account looks like a second one, so that nobody trusts its numbers too much — idea

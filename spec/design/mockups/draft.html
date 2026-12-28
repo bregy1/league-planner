@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Team overview and draft, mockup</title>
+<style>
+@font-face{font-family:'IBM Plex Sans';font-weight:400;src:local('x'),url('../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2')}
+@font-face{font-family:'IBM Plex Sans';font-weight:500;src:local('x'),url('../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-500-normal.woff2')}
+@font-face{font-family:'IBM Plex Sans';font-weight:600;src:local('x'),url('../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2')}
+@font-face{font-family:'IBM Plex Mono';font-weight:400;src:local('x'),url('../../../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2')}
+@font-face{font-family:'IBM Plex Mono';font-weight:500;src:local('x'),url('../../../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2')}
+
+/* Shell and values as in counters.html and spec/design/tokens.md. No text under 12 px. */
+:root {
+  --ground: #08090d; --frame: #0f1217; --panel: #14181f; --head: #262d39; --raise: #262c36;
+  --line: #232a35; --line-strong: #4b5566; --ink: #e9ebee; --ink-dim: #a9b2bf; --ink-head: #dfe3ea;
+  --good: #4ba0ff; --bad: #fc6165; --mine: #eac54a; --team: #5a2354; --accent: #e07fd3;
+  color-scheme: dark;
+  font: 400 13px/1.45 'IBM Plex Sans', sans-serif;
+  color: var(--ink);
+  background: var(--ground);
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+h1, h2, h3, p, ol, ul, dl, dd { margin: 0; }
+ol, ul { padding: 0; list-style: none; }
+h1 { font-size: 15px; font-weight: 600; }
+h2 { font-size: 13px; font-weight: 600; }
+h3 { font-size: 12.5px; font-weight: 600; }
+button, input, select, textarea { font: inherit; color: var(--ink); background: var(--raise); border: 1px solid var(--line-strong); border-radius: 3px; min-height: 28px; padding: 0 10px; }
+select { padding: 0 6px; }
+textarea { display: block; width: 100%; padding: 6px 10px; resize: vertical; }
+input[type=checkbox] { width: 14px; height: 14px; min-height: 0; padding: 0; accent-color: var(--accent); }
+button { cursor: pointer; }
+button:hover:enabled { border-color: #8791a0; }
+button:disabled, button[aria-disabled=true] { cursor: default; color: var(--ink-dim); border-style: dashed; }
+button.primary { background: var(--team); border-color: var(--accent); }
+button.quiet { background: none; border-color: transparent; color: var(--ink-dim); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Boxes that hide their overflow would cut a ring that stands outside. */
+.strip :focus-visible, .detail :focus-visible, .box :focus-visible, .lane :focus-visible { outline-offset: -2px; }
+.lane > header :focus-visible, .box > header :focus-visible { outline-color: #fff; }
+abbr { text-decoration: underline dotted; text-underline-offset: 2px; cursor: help; }
+.good { color: var(--good); }
+.bad { color: var(--bad); }
+.dim { color: var(--ink-dim); }
+.mine, input.mine, select.mine, textarea.mine { color: var(--mine); }
+.mono { font-family: 'IBM Plex Mono', monospace; font-size: 12px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#say { top: 0; }
+#tip { position: fixed; z-index: 10; max-width: 280px; padding: 6px 8px; font-size: 12px; background: var(--raise); border: 1px solid #8791a0; border-radius: 3px; pointer-events: none; }
+#tip[hidden] { display: none; }
+
+.shell { display: grid; grid-template: 'side page' minmax(0, 1fr) 'status status' auto / 204px minmax(0, 1fr); height: 100vh; }
+.side { grid-area: side; display: flex; flex-direction: column; gap: 2px; min-height: 0; padding: 10px 8px; background: var(--frame); border-right: 1px solid var(--line); }
+.side h2 { padding: 10px 8px 4px; font-size: 12px; font-weight: 500; color: #8791a0; }
+.areas { display: grid; grid-template-columns: 1fr 1fr; }
+.areas button { border-radius: 3px 0 0 3px; color: var(--ink-dim); background: none; }
+.areas button + button { border-radius: 0 3px 3px 0; margin-inline-start: -1px; }
+.areas button[aria-pressed=true] { background: var(--team); border-color: var(--accent); color: var(--ink); }
+.nav { text-align: start; background: none; border-color: transparent; color: var(--ink-dim); }
+.nav[aria-current] { background: var(--team); color: var(--ink); }
+
+.page { grid-area: page; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 0 14px 10px; scroll-padding-top: 52px; }
+.page > * { flex: none; min-width: 0; }
+.bar { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-height: 40px; margin: 0 -14px; padding: 6px 14px; background: var(--ground); border-bottom: 1px solid var(--line); }
+.bar .end { margin-inline-start: auto; }
+.bar b { font-weight: 600; }
+.bar input { width: 132px; }
+.bar input, .bar button { min-height: 26px; }
+.bar button { padding: 0 8px; }
+.when { padding: 1px 8px; border: 1px solid var(--line-strong); border-radius: 3px; }
+.find { display: inline-flex; align-items: center; gap: 6px; }
+
+.status { grid-area: status; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 16px; padding: 3px 14px; font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: var(--ink-dim); background: var(--frame); border-top: 1px solid var(--line); }
+.source::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-inline-end: 6px; border-radius: 50%; background: var(--accent); }
+.review { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-inline-start: auto; font-family: 'IBM Plex Sans', sans-serif; }
+.review button { min-height: 22px; padding: 0 8px; font-size: 12px; }
+.review button[aria-pressed=true] { background: var(--team); border-color: var(--accent); }
+
+.work { display: grid; grid-template-columns: minmax(0, 1fr) 316px; gap: 10px; align-items: start; }
+.work > * { min-width: 0; }
+
+/* ---------- board ---------- */
+.boardBox { display: flex; flex-direction: column; gap: 4px; }
+.board { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: auto auto auto auto auto 1fr; column-gap: 5px; }
+.lane { display: grid; grid-row: span 6; grid-template-rows: subgrid; min-width: 0; }
+.lane > * { min-width: 0; }
+.lane > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 4px; min-height: 26px; padding: 2px 4px 2px 6px; background: var(--head); border-radius: 4px 4px 0 0; }
+.lane > header button { min-height: 22px; padding: 0 5px; font-size: 12px; }
+.player { display: flex; flex-wrap: wrap; align-content: center; justify-content: space-between; column-gap: 6px; padding: 1px 6px; line-height: 1.35; overflow-wrap: anywhere; }
+.player b { font-weight: 600; }
+.player small { font-size: 12px; color: var(--ink-head); }
+.player small.also { flex: 1 0 100%; }
+.player.them { background: #8a3d1c; }
+.player.us { background: #43358c; }
+.list { padding: 1px 0; container-type: inline-size; }
+.list.them { background: #291811; }
+.list.us { background: #1b1735; border-radius: 0 0 4px 4px; }
+.band { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); background: var(--head); font-size: 12px; line-height: 15px; text-align: center; padding: 1px 0; }
+.band > div { min-width: 0; padding: 0 1px; }
+.band > div + div { border-inline-start: 1px solid var(--line-strong); }
+.band b { display: block; font-weight: 600; }
+.band span { display: block; color: var(--ink-dim); }
+
+.champ { display: flex; align-items: stretch; min-width: 0; }
+.chip { flex: 1; min-width: 0; display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; gap: 0 3px; min-height: 36px; padding: 0 2px 0 0; text-align: start; background: none; border-color: transparent; font-size: 12px; line-height: 14px; }
+.chip[aria-pressed=true] { border-color: var(--accent); background: #e07fd31a; }
+.chip.few { border-style: dashed; border-color: #8791a0; }
+.chip.few[aria-pressed=true] { border-color: var(--accent); }
+.chip.banned { box-shadow: inset 3px 0 #fff; }
+.chip.marked { border-color: #fff; box-shadow: 0 0 0 1px #fff; }
+.face { justify-self: center; display: block; background: var(--raise); border-radius: 2px; }
+.face img { display: block; width: 100%; height: 100%; border-radius: 2px; }
+.text { min-width: 0; }
+.text > span { display: flex; align-items: center; gap: 2px; white-space: nowrap; overflow: hidden; }
+.share { margin-inline-start: auto; font-weight: 600; }
+.meter { height: 4px; margin: 2px 0 1px; background: #ffffff1f; border-radius: 1px; }
+.meter i { height: 100%; border-radius: 1px; }
+.them .meter i { background: #ee7d3f; }
+.us .meter i { background: #9a89f7; }
+.name { overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-weight: 500; }
+.meta { color: var(--ink-dim); }
+.tag { flex: none; padding: 0 1px; font-size: 12px; line-height: 12px; border: 1px solid #8791a0; border-radius: 2px; color: var(--ink-head); }
+.tag.solid { border-color: #fff; background: #fff; color: #0b0d18; font-weight: 600; }
+.champ .goneBtn { flex: none; width: 13px; padding: 0; background: none; border-color: transparent; color: var(--ink); font-size: 14px; opacity: 0; }
+.champ:hover .goneBtn, .champ:focus-within .goneBtn, .champ.gone .goneBtn { opacity: 1; }
+.champ .goneBtn:hover:enabled { color: var(--ink); border-color: var(--line-strong); }
+.champ.gone .name { text-decoration: line-through; color: var(--ink-dim); }
+.champ.gone img { filter: grayscale(1); opacity: 0.45; }
+.champ.gone .goneBtn { width: auto; padding: 0 3px; font-size: 12px; border-color: var(--line-strong); color: var(--ink); }
+.legend { display: flex; flex-wrap: wrap; gap: 0 14px; font-size: 12px; line-height: 1.4; color: var(--ink-dim); }
+
+/* ---------- details: one picture, one big number ---------- */
+.detail { background: var(--panel); border-radius: 4px; overflow: hidden; font-size: 12px; }
+.detail > * { min-width: 0; }
+.shot { position: relative; display: flow-root; background: var(--panel); }
+.shot img.artwork { position: absolute; top: 0; left: 0; width: 100%; height: 170px; object-fit: cover; object-position: 50% 18%; }
+/* One calm block for all text on the picture. */
+.title { position: relative; margin-top: 92px; padding: 26px 10px 8px; background: linear-gradient(transparent, rgb(20 24 31 / 0.9) 26px, var(--panel)); }
+.title .who { color: var(--ink-head); }
+.title .nameRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
+.title h2 { font-size: 22px; line-height: 1.2; }
+.title button { min-height: 24px; padding: 0 8px; }
+.big { display: flex; align-items: center; gap: 10px; margin-top: 2px; }
+.big strong { font: 600 46px/1.05 'IBM Plex Sans', sans-serif; letter-spacing: -0.02em; white-space: nowrap; }
+.big span { min-width: 0; line-height: 1.3; }
+.part { padding: 7px 10px 8px; border-top: 1px solid var(--line); }
+.part h3 { margin-bottom: 3px; }
+.part h3.second { margin-top: 7px; }
+dl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 8px; }
+dt { color: var(--ink-dim); }
+dd { text-align: end; font-family: 'IBM Plex Mono', monospace; }
+.sum { padding-top: 3px; margin-top: 2px; border-top: 1px solid var(--line-strong); color: var(--ink); font-weight: 600; }
+.accounts li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; }
+table { width: 100%; border-collapse: collapse; }
+th, td { height: 29px; padding: 0 6px; text-align: start; font-weight: 400; border-bottom: 1px solid var(--line); white-space: nowrap; }
+thead th { height: 22px; font-size: 12px; color: var(--ink-dim); }
+tbody tr:last-child > * { border-bottom: 0; }
+.answers th, .answers td { height: 31px; padding: 0 3px; }
+.answers thead th { height: 20px; }
+.answers tbody th { width: 100%; max-width: 0; }
+.answers .num { text-align: end; }
+.answers td { font-family: 'IBM Plex Mono', monospace; }
+.answers small { display: block; font-size: 12px; line-height: 14px; color: var(--ink-dim); }
+.champion { display: flex; align-items: center; gap: 6px; min-width: 0; line-height: 15px; }
+.champion > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.portrait { flex: none; display: inline-block; width: 20px; height: 20px; border-radius: 2px; background: var(--raise); }
+
+/* Narrow: the details stand above the board, so that they cover nothing. */
+@media (max-width: 1339px) {
+  .work { grid-template-columns: minmax(0, 1fr); }
+  .detail { order: -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) minmax(0, 1.3fr) minmax(0, 0.95fr); align-items: start; }
+  .part { border-top: 0; border-inline-start: 1px solid var(--line); height: 100%; }
+}
+@media (max-width: 1100px) {
+  .detail { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .shell { grid-template-columns: 180px minmax(0, 1fr); }
+}
+@container (max-width: 150px) {
+  .chip { grid-template-columns: 26px minmax(0, 1fr); gap: 0 3px; padding: 0; }
+  .face { max-width: 26px; max-height: 26px; }
+}
+
+/* ---------- Overview: facts to read ---------- */
+.catch { position: relative; display: grid; align-content: end; min-height: 190px; border-radius: 4px; overflow: hidden; background: #291811; }
+.catch img.artwork { position: absolute; inset: 0 0 0 auto; width: 68%; height: 100%; object-fit: cover; object-position: 50% 22%; }
+.catch::before { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(90deg, #291811 34%, rgb(41 24 17 / 0.72) 52%, transparent 78%); }
+.catch > div { position: relative; z-index: 2; max-width: 560px; padding: 16px 18px; }
+.catch strong { display: block; font: 600 58px/1 'IBM Plex Sans', sans-serif; letter-spacing: -0.02em; }
+.catch h2 { margin-top: 4px; font-size: 20px; line-height: 1.25; }
+.catch p { margin-top: 4px; color: var(--ink-head); }
+.catch button { margin-top: 10px; }
+.filter { display: inline-flex; }
+.filter button { border-radius: 0; margin-inline-start: -1px; color: var(--ink-dim); background: none; }
+.filter button[aria-pressed=true] { background: var(--team); border-color: var(--accent); color: var(--ink); }
+.facts { display: grid; gap: 1px; border-radius: 4px; overflow: hidden; background: var(--line); }
+.fact { display: grid; grid-template-columns: 4px 40px minmax(0, 1fr) auto; align-items: center; gap: 0 10px; min-height: 48px; padding: 5px 10px 5px 0; }
+.fact::before { content: ''; align-self: stretch; margin: -5px 0; }
+.fact.them { background: #291811; } .fact.them::before { background: #ee7d3f; }
+.fact.us { background: #1b1735; } .fact.us::before { background: #9a89f7; }
+.fact.both { background: var(--panel); } .fact.both::before { background: #8791a0; }
+.fact > img { width: 38px; height: 38px; border-radius: 3px; }
+.fact b { font-weight: 600; color: #fff; }
+.fact p { font-size: 14px; line-height: 1.35; }
+.fact small { display: block; font-size: 12.5px; color: var(--ink-dim); }
+.fact button { min-height: 26px; font-size: 12px; }
+
+/* ---------- Draft: the questions with their short answers ---------- */
+.series { display: inline-flex; align-items: center; gap: 4px 6px; flex-wrap: wrap; }
+.asks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; border-radius: 4px; overflow: hidden; background: #213357; }
+.ask { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 9px; min-height: 56px; padding: 6px 10px; text-align: start; background: #121d33; border-color: transparent; border-radius: 0; }
+.ask .q { display: block; font-size: 12px; color: var(--ink-head); }
+.ask .a { display: block; font-size: 13.5px; font-weight: 600; line-height: 1.25; }
+.ask .pics { display: flex; }
+.ask .pics img { width: 32px; height: 32px; border-radius: 3px; }
+.ask .pics img + img { margin-inline-start: -8px; box-shadow: -2px 0 #121d33; }
+.ask[aria-pressed=true] { border-color: var(--accent); background: #3a1a3c; }
+.ask[aria-pressed=true] .pics img + img { box-shadow: -2px 0 #3a1a3c; }
+div.ask { cursor: default; }
+.ask input { width: 100%; margin-top: 2px; min-height: 26px; }
+.work.wide { grid-template-columns: minmax(0, 1fr) 372px; }
+.answer .title { margin-top: 74px; }
+.answer .title h2 { font-size: 20px; }
+.answer .part > p.dim { margin-top: 5px; line-height: 1.4; }
+.pick { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-bottom: 6px; }
+.pick select, .pick button { min-height: 26px; font-size: 12px; }
+.pick button[aria-pressed=true] { background: var(--team); border-color: var(--accent); }
+.duo { display: inline-flex; align-items: center; gap: 4px; }
+.duo img + img { margin-inline-start: -3px; }
+.answers tr.best > * { background: #e07fd31f; }
+.bars { display: grid; gap: 6px; }
+.bars li { display: grid; grid-template-columns: 60px minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; }
+.bars .track { display: block; height: 12px; background: #ffffff14; border-radius: 2px; overflow: hidden; }
+.bars .track i { display: block; height: 100%; background: #ee7d3f; }
+.bars.ours .track i { background: #9a89f7; }
+.bars small { grid-column: 2 / -1; font-size: 12px; color: var(--ink-dim); }
+.answers.rest th, .answers.rest td { width: 45%; max-width: none; height: 34px; }
+.answers.rest tr > :first-child { width: 10%; padding-inline-end: 10px; }
+.left { display: flex; flex-wrap: wrap; gap: 3px; }
+.left img { width: 24px; height: 24px; border-radius: 2px; }
+.left .none { color: var(--ink-dim); }
+@media (max-width: 1339px) {
+  .work.wide { grid-template-columns: minmax(0, 1fr); }
+  .answer { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); }
+}
+@media (max-width: 1100px) { .asks { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav class="side" id="nav" aria-label="Pages"></nav>
+  <main class="page" id="page"></main>
+  <footer class="status" id="status"></footer>
+</div>
+<!-- Stays in the page: one short line for screen readers. -->
+<p class="sr" id="say" role="status"></p>
+<div id="tip" role="tooltip" hidden></div>
+
+<script src="team-data.js"></script>
+<script>
+'use strict'
+// The numbers come from team-data.js (TEAMS.calculate); what is not in there is invented below. No real player.
+const T = window.TEAMS, FEW_CHAMP = 10, FEW_PLAYER = 30, enemy = T.enemy
+const S = { page: 'overview', side: 'all', ask: 'pair', pair: 'bot', foe: 'Fiora', foes: {}, lineup: {}, gone: new Set() }
+let R
+
+const $ = (s) => document.querySelector(s)
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+const file = (c) => T.files[c]
+const img = (c, k = 'portrait') => `<img class="${k}" alt="" src="https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/${file(c)}.png" onerror="this.onerror=null;this.src='https://ddragon.leagueoflegends.com/cdn/15.24.1/img/champion/${file(c)}.png'">`
+const splash = (c) => `<img class="artwork" alt="" src="https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${file(c)}_0.jpg" onerror="this.remove()">`
+const minus = (s) => String(s).replace('-', '−')
+const signed = (x) => `${x >= 0.05 ? '+' : ''}${minus((Math.abs(x) < 0.05 ? 0 : x).toFixed(1))}`
+/* Blue and red are used for matchup and ban values only, always with a sign: positive is good for us. */
+const tint = (x) => x >= 0.05 ? 'good' : x <= -0.05 ? 'bad' : ''
+const sg = (x) => `<span class="${tint(x)}">${signed(x)}</span>`
+const whole = (x) => { const r = Math.round(x) || 0; return `${r > 0 ? '+' : ''}${minus(r)}` }
+const banTint = (x) => tint(Math.round(x))
+const pc = (x) => `${Math.round(100 * x)}%`
+
+const day = (d) => new Date(d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+const daysToMatch = () => Math.round((Date.parse(enemy.matchDay) - Date.parse(T.today)) / 864e5)
+const tip = (text) => `data-tip="${esc(text)}"`
+const abbr = (short, text) => `<abbr tabindex="0" ${tip(text)}>${short}</abbr>`
+
+const loading = () => false
+const selected = (side, role, champion) => side === 'enemy' && S.ask === 'counter' && S.foe === champion
+const lane = (role) => R.lanes.find((l) => l.role === role)
+const raw = (name) => enemy.players.find((p) => p.name === name)
+const bench = (role) => enemy.players.find((p) => p.role === role && p.substitute)
+const player = (side, role) => side === 'own' ? T.own.players.find((p) => p.role === role) : raw(lane(role).them.name)
+
+const calcEnemy = (role, name) => lane(role).them.champs.find((c) => c.champion === name)
+
+const isBan = (role, champion) => R.bans.some((b) => b.role === role && b.champion === champion)
+const theyPlay = (name) => R.lanes.some((l) => raw(l.them.name).champs.some((c) => c.name === name))
+const attr = (side, role, name) => `data-side="${side}" data-role="${role}" data-champ="${esc(name)}"`
+
+function chip(side, role, c) {
+  const gone = S.gone.has(c.name), load = side === 'enemy' && loading()
+  const p = player(side, role)
+  const e = side === 'enemy' ? calcEnemy(role, c.name) : null
+  const share = gone ? 0 : load ? c.mastery / p.champs.reduce((s, x) => s + x.mastery, 0) : side === 'enemy' ? e.share : c.games / p.games
+  const size = gone ? 22 : Math.round(Math.min(34, 17 + share * 28))
+  const few = !load && !gone && c.games < FEW_CHAMP
+  const ban = side === 'enemy' && !gone && isBan(role, c.name)
+  const both = side === 'enemy' ? T.own.players.some((q) => q.champs.some((x) => x.name === c.name)) : theyPlay(c.name)
+  const fresh = !load && !gone && e && e.isNew
+  const line = gone ? 'gone' : load ? `mastery ${mastery(c.mastery)}` : `${c.games} games · ${c.winRate}%`
+  const recent = gone || load ? '' : c.last14Days > 0 ? `${c.last14Days} games in the last 14 days.` : `Last played ${c.lastPlayedDays} days ago.`
+  const label = [`${side === 'own' ? 'Our' : 'Their'} ${T.roleNames[role].toLowerCase()}`, c.name,
+    gone ? 'gone' : load ? `mastery ${mastery(c.mastery)}, games still loading` : `${pc(share)} of games, ${c.games} games, ${c.winRate}% win rate, ${c.last14Days} in the last 14 days`,
+    ban ? 'worth a ban' : '', fresh ? 'new' : '', both ? 'both teams play it' : '', few ? 'few games' : ''].filter(Boolean).join(', ')
+  const notes = [recent, fresh ? 'New: mostly played in these 14 days.' : '', both ? 'Both teams play it.' : '', few ? `Few games: under ${FEW_CHAMP}.` : ''].filter(Boolean).join(' ')
+  return `<li class="champ${gone ? ' gone' : ''}">
+    <button class="chip${few ? ' few' : ''}${ban ? ' banned' : ''}" ${attr(side, role, c.name)} data-pick data-f="c-${side}-${role}-${esc(c.name)}" aria-pressed="${selected(side, role, c.name)}" aria-label="${esc(label)}"${notes ? ` ${tip(notes)}` : ''}>
+      <span class="face" style="width:${size}px;height:${size}px">${img(c.name, '')}</span>
+      <span class="text"><span><span class="name">${c.name}</span>${ban ? '<span class="tag solid">ban</span>' : ''}${fresh ? '<span class="tag">new</span>' : ''}${both ? '<span class="tag">⇄</span>' : ''}${gone || load ? '' : `<span class="share">${pc(share)}</span>`}</span>
+      ${gone ? '' : `<span class="meter"><i style="width:${pc(share)}"></i></span>`}<span class="meta">${line}</span></span></button>
+    <button class="goneBtn" ${attr(side, role, c.name)} data-gone data-f="g-${side}-${role}-${esc(c.name)}" aria-label="${gone ? `${c.name} back` : `Mark ${c.name} as gone`}" ${tip(gone ? 'Back in the pool (G)' : 'Gone: picked or banned (G)')}>${gone ? 'back' : '×'}</button></li>`
+}
+function list(side, role) {
+  const p = player(side, role), load = side === 'enemy' && loading()
+  const sorted = [...p.champs].sort((a, b) => load ? b.mastery - a.mastery : b.games - a.games)
+  return `<ul class="list ${side === 'own' ? 'us' : 'them'}" data-list="${side}-${role}" aria-label="${side === 'own' ? 'Our' : 'Their'} champions, ${p.name}.">${sorted.map((c) => chip(side, role, c)).join('')}</ul>`
+}
+function head(side, role) {
+  const p = player(side, role)
+  return `<div class="player ${side === 'own' ? 'us' : 'them'}"><b>${p.name}</b>${p.substitute ? '<small>sub</small>' : ''}${p.alsoPlays && !loading() ? `<small class="also" tabindex="0" ${tip(`${p.alsoPlays.games} games as ${T.roleNames[p.alsoPlays.role].toLowerCase()}, not counted here`)}>also ${T.roleNames[p.alsoPlays.role].toLowerCase()}: ${p.alsoPlays.champion}</small>` : ''}</div>`
+}
+function band(role) {
+  const side = (who, p, load) => `<div><span>${who}</span><b>${p.accounts[0][1]}</b><span>${load ? 'games follow' : `${p.games} games${p.games < FEW_PLAYER ? ', few' : ''}`}</span></div>`
+  return `<div class="band">${side('them', player('enemy', role), loading())}${side('us', player('own', role), false)}</div>`
+}
+function laneHead(role) {
+  const sub = bench(role), on = sub && S.lineup[role] === sub.name
+  const other = on ? enemy.players.find((p) => p.role === role && !p.substitute) : sub
+    return `<header><h2>${T.roleNames[role]}</h2>${sub ? `<button data-sub="${role}" data-f="sub-${role}" aria-pressed="${on}" aria-label="Play ${other.name} instead" ${tip(`Play ${other.name} instead`)}>⇄ ${other.name}</button>` : ''}</header>`
+}
+function board() {
+  return `<section class="boardBox" aria-label="Board by role">
+    <div class="board">${T.roles.map((r) => `<section class="lane" aria-label="${T.roleNames[r]}">${laneHead(r)}${head('enemy', r)}${list('enemy', r)}${band(r)}${head('own', r)}${list('own', r)}</section>`).join('')}</div>
+    <p class="legend"><span>Bar: share of the player's games. Win rates are against players of their own rank.</span><span>Dashed: under ${FEW_CHAMP} games</span><span>⇄ both teams play it</span><span>×: gone</span></p></section>`
+}
+
+
+/* ---------- invented extras that team-data.js does not have ---------- */
+// Games two players had together, won and played.
+const TOGETHER = { 'Jinx|Nautilus': [19, 31], 'Jinx|Thresh': [10, 22], 'Jinx|Lulu': [8, 13], 'Ezreal|Lulu': [8, 14], 'Ezreal|Nautilus': [5, 12], 'Ashe|Nautilus': [6, 9], 'Ashe|Thresh': [3, 4], 'Sejuani|Ahri': [14, 24], 'Vi|Ahri': [10, 16], 'Viego|Orianna': [7, 15], 'Sejuani|Orianna': [6, 11] }
+const PAIRS = { bot: ['BOTTOM', 'UTILITY', 'Bot and support'], mid: ['JUNGLE', 'MIDDLE', 'Jungle and mid'], top: ['TOP', 'JUNGLE', 'Top and jungle'] }
+
+/* ---------- what the questions are answered with ---------- */
+const mean = (rows, f, w = () => 1) => rows.reduce((s, x) => s + f(x) * w(x), 0) / (rows.reduce((s, x) => s + w(x), 0) || 1)
+const ours = (role) => lane(role).us.champs.filter((c) => !c.gone)
+const theirs = (role) => lane(role).them.champs
+const usual = (role) => theirs(role)[0]?.champion ?? null
+const name = (side, role) => player(side, role).name
+const match = (mine, foe) => (mine === foe ? 0 : T.matchup[mine]?.[foe] ?? 0)
+
+function pairs() {
+  const [a, b] = PAIRS[S.pair]
+  const foe = { [a]: S.foes[a] ?? usual(a), [b]: S.foes[b] ?? usual(b) }
+  const rows = []
+  for (const x of ours(a)) for (const y of ours(b)) {
+    if (x.few || y.few || x.name === y.name) continue
+    const lanePart = (match(x.name, foe[a]) + match(y.name, foe[b])) / 2, own = (x.estimate + y.estimate) / 2
+    rows.push({ x: x.name, y: y.name, own, lane: lanePart, total: own + lanePart, together: TOGETHER[`${x.name}|${y.name}`] })
+  }
+  return { a, b, foe, rows: rows.sort((p, q) => q.total - p.total) }
+}
+function counters(foe) {
+  const role = T.roles.find((r) => theirs(r).some((c) => c.champion === foe)) ?? 'TOP'
+  const lanePicks = (theirs(role).find((c) => c.champion === foe)?.answers ?? [])
+  const others = T.roles.filter((r) => r !== role).flatMap((r) => ours(r).filter((c) => !c.few && c.name !== foe).map((c) => ({ champion: c.name, player: name('own', r), role: r, games: c.games, matchup: match(c.name, foe) }))).filter((c) => c.matchup >= 1).sort((p, q) => q.matchup - p.matchup).slice(0, 4)
+  return { role, lanePicks, others }
+}
+// Against everything the lane opponent plays, weighted by how often. Compared with the player's own average, never player with player.
+function first() {
+  return T.roles.filter((role) => theirs(role).length > 1).flatMap((role) => ours(role).filter((c) => !c.few).map((c) => {
+    const foes = theirs(role).filter((f) => f.champion !== c.name), rows = foes.map((f) => ({ f: f.champion, m: match(c.name, f.champion), n: f.games }))
+    const worst = [...rows].sort((p, q) => p.m - q.m)[0]
+    const own = c.estimate - player('own', role).average, against = mean(rows, (r) => r.m, (r) => r.n)
+    return { role, champion: c.name, player: name('own', role), games: c.games, own, against, worst, hard: rows.filter((r) => r.m <= -2).length, of: rows.length, total: own + against }
+  })).sort((p, q) => q.total - p.total)
+}
+function thin() {
+  return T.roles.filter((role) => theirs(role).length > 0).map((role) => {
+    const rows = theirs(role), deep = rows.filter((c) => !c.few), top = rows[0]
+    const answered = rows.filter((c) => c.answers[0] && !c.answers[0].few && c.answers[0].matchup >= 1).reduce((s, c) => s + c.share, 0)
+    return { role, who: name('enemy', role), top, deep: deep.length, answered }
+  }).sort((p, q) => p.deep - q.deep || (q.top?.share ?? 0) - (p.top?.share ?? 0))
+}
+// The same thought as our ban value, seen from their side.
+function theirBans() {
+  return T.roles.flatMap((role) => {
+    const all = ours(role), games = all.reduce((s, c) => s + c.games, 0)
+    return all.filter((c) => !c.few).map((c) => {
+      const rest = all.filter((x) => x !== c), against = (x) => mean(theirs(role), (f) => match(x.name, f.champion), (f) => f.games)
+      const better = c.estimate + against(c) - mean(rest, (x) => x.estimate + against(x), (x) => x.games), share = c.games / games
+      const next = [...rest].filter((x) => !x.few).sort((p, q) => q.estimate + against(q) - p.estimate - against(p))[0]
+      return { role, champion: c.name, player: name('own', role), share, better, value: share * better, next: next?.name }
+    })
+  }).sort((p, q) => q.value - p.value)
+}
+const remain = () => T.roles.map((role) => ({ role, us: ours(role).filter((c) => !c.few).map((c) => c.name), them: theirs(role).filter((c) => !c.few).map((c) => c.champion) }))
+
+/* ---------- the questions ---------- */
+const topBan = () => R.bans[0]?.champion ?? usual('TOP')
+const ASK = {
+  ban: () => { const b = R.bans.slice(0, 2).map((x) => x.champion); return ['What do we ban?', b.join(', then ') || 'nothing stands out', b] },
+  pair: () => { const p = pairs().rows[0]; return [`What do we draft ${S.pair === 'bot' ? 'botlane' : S.pair === 'mid' ? 'jungle and mid' : 'top and jungle'}?`, p ? `${p.x} + ${p.y}` : 'no pair left', p ? [p.x, p.y] : []] },
+  counter: () => { const c = counters(S.foe).lanePicks[0]; return [`How do we counter ${S.foe}?`, !c ? 'no answer left' : c.matchup <= -2 ? `no good answer, ${c.champion} at best` : `${c.champion}, ${c.player}`, [c?.champion ?? S.foe]] },
+  first: () => { const f = first()[0]; return ['What do we pick first?', f ? `${f.champion}, ${f.player}` : 'nothing left', f ? [f.champion] : []] },
+  thin: () => { const t = thin()[0]; return ['Where are they thin?', `${T.roleNames[t.role]}: ${t.deep} champion${t.deep === 1 ? '' : 's'} with 10+ games`, t.top ? [t.top.champion] : []] },
+  lose: () => { const b = theirBans()[0]; return ['What could they ban from us?', b ? `${b.champion}, ${b.player}` : 'nothing', b ? [b.champion] : []] },
+  left: () => { const r = [...remain()].sort((p, q) => p.us.length - q.us.length)[0]; return ['What is left for the next game?', `${name('own', r.role)} has ${r.us.length} left`, r.us.slice(0, 2)] },
+}
+const pic = (names) => `<span class="duo">${names.map((n) => img(n)).join('')}</span>`
+const num = (html) => `<td class="num">${html}</td>`
+function panel(face, who, title, big, body) {
+  return `<div class="shot">${splash(face)}<div class="title"><p class="who">${who}</p><h2>${title}</h2>${big}</div></div>${body}`
+}
+const ANSWER = {
+  ban() {
+    const b = R.bans[0]
+    if (!b) return '<div class="part"><h3>No ban stands out with what is left.</h3></div>'
+    return panel(b.champion, 'What do we ban?', `${b.champion}, ${b.player}`, bigNumber(whole(b.value), `ban value<br><b>${b.verdict === 'worth' ? 'Worth a ban.' : 'Probably worth a ban.'}</b>`, 'good'),
+      `<div class="part"><h3>To choose from</h3><table class="answers"><thead><tr><th scope="col">Champion</th><th class="num" scope="col">Of their games</th><th class="num" scope="col">Value</th></tr></thead><tbody>${R.bans.map((x) => `<tr><th scope="row"><span class="champion">${img(x.champion)}<span>${x.champion}<small>${x.player}, ${x.verdict === 'worth' ? 'worth it' : 'probably, few games'}</small></span></span></th>${num(pc(x.share))}${num(`<span class="good">${whole(x.value)}</span>`)}</tr>`).join('')}</tbody></table></div>
+      <div class="part"><h3>Much played, but no ban needed</h3><ul>${R.answered.map((c) => `<li>${c.champion}, ${pc(c.share)} of ${c.player}'s games: ${c.answers[0].matchup >= 1 ? `${c.answers[0].champion} is a good answer` : 'they are hardly better on it than on their others'}</li>`).join('')}</ul></div>`)
+  },
+  pair() {
+    const { a, b, foe, rows } = pairs(), best = rows[0]
+    const choose = (role) => `<select data-foe="${role}" data-f="foe-${role}" aria-label="Their ${T.roleNames[role].toLowerCase()}">${theirs(role).map((c) => `<option${c.champion === foe[role] ? ' selected' : ''}>${c.champion}</option>`).join('')}</select>`
+    const head = `<div class="part"><div class="pick" role="group" aria-label="Which two">${Object.entries(PAIRS).map(([id, p]) => `<button data-pair="${id}" data-f="pair-${id}" aria-pressed="${S.pair === id}">${p[2]}</button>`).join('')}</div><div class="pick"><span>against</span>${choose(a)}<span>and</span>${choose(b)}</div>`
+    if (!best) return `${head}<p>No pair is left with 10 games or more each.</p></div>`
+    return panel(best.x, `${PAIRS[S.pair][2]}: ${name('own', a)} and ${name('own', b)}`, `${best.x} + ${best.y}`, bigNumber(`${best.total.toFixed(1)}`, `<b>best of ${rows.length} pairs</b><br>against ${foe[a]} + ${foe[b]}`),
+      `${head}<table class="answers"><thead><tr><th scope="col">Our pairs</th><th class="num" scope="col">${abbr('Own', 'Expected win rate of the two on these champions, on average')}</th><th class="num" scope="col">${abbr('Lane', 'How the two stand against the two chosen above, in win rate points')}</th><th class="num" scope="col">${abbr('Together', 'Games the two really played with this pair, and how many they won')}</th><th class="num" scope="col">Total</th></tr></thead><tbody>${rows.slice(0, 7).map((r, i) => `<tr class="${i ? '' : 'best'}"><th scope="row"><span class="champion">${pic([r.x, r.y])}<span>${r.x}<small>${r.y}</small></span></span></th>${num(r.own.toFixed(1))}${num(sg(r.lane))}${num(r.together ? `${r.together[0]}/${r.together[1]}` : '<span class="dim">new</span>')}${num(r.total.toFixed(1))}</tr>`).join('')}</tbody></table><p class="dim">Under 2 points apart is a tie: then take the pair you played together more often.</p></div>`)
+  },
+  counter() {
+    const { role, lanePicks, others } = counters(S.foe), c = calcEnemy(role, S.foe), best = lanePicks[0]
+    if (!c) return `<div class="part"><h3>${S.foe} is gone.</h3></div>`
+    return panel(S.foe, `Their ${T.roleNames[role].toLowerCase()}, ${c.player}: ${c.games} games on it, ${c.winRate}% won`, `Against ${S.foe}`, best ? bigNumber(best.champion, `<b>${best.matchup <= -2 ? `the least bad for ${best.player}` : `${best.player}'s best answer`}</b><br>${sg(best.matchup)} in the lane`) : '',
+      `<div class="part"><h3>In the lane: ${name('own', role)}</h3><table class="answers"><thead><tr><th scope="col">Ours, best first</th><th class="num" scope="col">Own</th><th class="num" scope="col">Matchup</th><th class="num" scope="col">Total</th></tr></thead><tbody>${lanePicks.map((x, i) => `<tr class="${i ? '' : 'best'}"><th scope="row"><span class="champion">${img(x.champion)}<span>${x.champion}<small>${x.games} games${x.few ? ', few' : x.tie ? ' · tie' : ''}</small></span></span></th>${num(x.own.toFixed(1))}${num(sg(x.matchup))}${num(x.total.toFixed(1))}</tr>`).join('')}</tbody></table></div>
+      <div class="part"><h3>Help from the other roles</h3>${others.length ? `<table class="answers"><tbody>${others.map((x) => `<tr><th scope="row"><span class="champion">${img(x.champion)}<span>${x.champion}<small>${x.player}, ${T.roleNames[x.role].toLowerCase()}, ${x.games} games</small></span></span></th>${num(sg(x.matchup))}</tr>`).join('')}</tbody></table>` : '<p class="dim">Nobody else plays something good against it.</p>'}</div>
+      <div class="part"><p>${isBan(role, S.foe) ? `Or ban it: ban value ${whole(c.value)}.` : 'Banning it gains us little.'}</p></div>`)
+  },
+  first() {
+    const rows = first(), best = rows[0]
+    return panel(best.champion, 'What do we pick first, before we see their picks?', `${best.champion}, ${best.player}`, bigNumber(signed(best.total), `<b>safest first pick</b><br>hard against ${best.hard} of their ${best.of} champions`, tint(best.total)),
+      `<div class="part"><table class="answers"><thead><tr><th scope="col">Safest first</th><th class="num" scope="col">${abbr('Own', 'How much better than usual this player is on it')}</th><th class="num" scope="col">${abbr('Lane', 'Against everything their lane opponent plays, weighted by how often')}</th><th class="num" scope="col">Worst case</th></tr></thead><tbody>${rows.slice(0, 8).map((r, i) => `<tr class="${i ? '' : 'best'}"><th scope="row"><span class="champion">${img(r.champion)}<span>${r.champion}<small>${r.player}, ${T.roleNames[r.role].toLowerCase()}</small></span></span></th>${num(sg(r.own))}${num(sg(r.against))}${num(`${sg(r.worst.m)}<small>${r.worst.f}</small>`)}</tr>`).join('')}</tbody></table><p class="dim">Each player is compared with their own average, not with the others in the team.</p></div>`)
+  },
+  thin() {
+    const rows = thin(), t = rows[0]
+    return panel(t.top.champion, 'Where are they thin?', `${T.roleNames[t.role]}, ${t.who}`, bigNumber(t.deep, `<b>champion${t.deep === 1 ? '' : 's'} with 10 games or more</b><br>${pc(t.top.share)} of the games on ${t.top.champion}`),
+      `<div class="part"><h3>Share of the games on the most played champion</h3><ul class="bars">${rows.map((r) => `<li><span>${T.roleNames[r.role]}</span><span class="track"><i style="width:${pc(r.top.share)}"></i></span><span class="mono">${pc(r.top.share)}</span><small>${r.top.champion} · ${r.deep} with 10+ games · good answers to ${pc(r.answered)}</small></li>`).join('')}</ul><p class="dim">A long bar means: one ban or one pick takes a lot away.</p></div>`)
+  },
+  lose() {
+    const rows = theirBans(), b = rows[0]
+    return panel(b.champion, 'What could they ban from us?', `${b.champion}, ${b.player}`, bigNumber(pc(b.share), `<b>of ${b.player}'s games</b><br>without it: ${b.next}`),
+      `<div class="part"><h3>What hurts us most, and plan B</h3><table class="answers"><thead><tr><th scope="col">Ours</th><th class="num" scope="col">Of the games</th><th scope="col">Plan B</th></tr></thead><tbody>${rows.slice(0, 6).map((r, i) => `<tr class="${i ? '' : 'best'}"><th scope="row"><span class="champion">${img(r.champion)}<span>${r.champion}<small>${r.player}</small></span></span></th>${num(pc(r.share))}<td><span class="champion">${r.next ? `${img(r.next)}<span>${r.next}</span>` : 'none'}</span></td></tr>`).join('')}</tbody></table><p class="dim">The same maths as our ban value, seen from their side. Practise plan B before the match day.</p></div>`)
+  },
+  left() {
+    const rows = remain(), small = [...rows].sort((p, q) => p.us.length - q.us.length)[0], gone = [...S.gone]
+    const row = (names) => (names.length ? names.map((n) => `<span ${tip(n)} tabindex="0">${img(n, '')}</span>`).join('') : '<span class="none">none</span>')
+    return panel(small.us[0] ?? 'Ahri', gone.length ? `Gone: ${gone.join(', ')}` : 'Nothing is gone yet: mark the picks of game 1 on the board', 'What is left for the next game?', bigNumber(small.us.length, `<b>left for ${name('own', small.role)}</b><br>the fewest in our team`),
+      `<div class="part"><table class="answers rest"><thead><tr><th scope="col">Role</th><th scope="col">Ours, 10+ games</th><th scope="col">Theirs</th></tr></thead><tbody>${rows.map((r) => `<tr><th scope="row">${T.roleNames[r.role]}</th><td><span class="left">${row(r.us)}</span></td><td><span class="left">${row(r.them)}</span></td></tr>`).join('')}</tbody></table><p class="dim">Fearless: what one team picked in game 1, nobody may pick again.</p></div>`)
+  },
+}
+const bigNumber = (value, text, cls = '') => `<div class="big"><strong class="${cls}"${String(value).length > 5 ? ' style="font-size:30px"' : ''}>${value}</strong><span>${text}</span></div>`
+
+/* ---------- Draft page ---------- */
+function draft() {
+  const n = S.gone.size, all = [...new Set(T.roles.flatMap((r) => player('enemy', r).champs.map((c) => c.name)))]
+  return `<header class="bar"><h1>Draft</h1><span>against <b>${enemy.name}</b></span><span>${T.format}</span><span class="when">${day(enemy.matchDay)}, <b>in ${daysToMatch()} days</b></span>
+    <span class="end series">${n ? `<b>${n} gone</b> <button data-reset data-f="reset">All back</button>` : ''}<button data-game2 data-f="game2" ${tip('For this mockup: marks four champions as picked in game 1')}>Example: after game 1</button></span></header>
+    <section class="asks" aria-label="Questions">${Object.entries(ASK).map(([id, f]) => { const [q, a, pics] = f(); return `<button class="ask" data-ask="${id}" data-f="ask-${id}" aria-pressed="${S.ask === id}"><span class="pics">${pics.map((p) => img(p, '')).join('')}</span><span><span class="q">${q}</span><span class="a">${a}</span></span></button>` }).join('')}
+      <div class="ask"><span></span><label><span class="q">They picked …</span><input id="find" list="names" data-f="find" autocomplete="off" placeholder="type a champion"></label></div></section><datalist id="names">${all.map((c) => `<option value="${esc(c)}">`).join('')}</datalist>
+    <div class="work wide">${board()}<aside class="detail answer" aria-label="Answer">${ANSWER[S.ask]()}</aside></div>`
+}
+
+/* ---------- Overview page: facts, the most useful first ---------- */
+function facts() {
+  const b = (x) => `<b>${x}</b>`, out = []
+  const add = (score, side, face, text, why, ask, foe) => out.push({ score, side, face, text, why, ask, foe })
+  for (const { role, them, us } of R.lanes) {
+    const r = T.roleNames[role].toLowerCase(), top = them.champs[0], deep = them.champs.filter((c) => !c.few)
+    if (!top || !us.champs.some((c) => !c.few)) continue
+    if (top.share >= 0.5 && !(them.games < 30)) add(100, 'them', top.champion, `${them.name} plays ${top.champion} in ${b(pc(top.share))} of the games.`, `Their ${r} has only ${deep.length} champions with 10 games or more. Take ${top.champion} away, and ${them.name} has to play something else.`, 'ban')
+    if (them.games < 30) add(90, 'them', top.champion, `${them.name} has only ${b(`${them.games} ranked games`)} this season.`, `Too few to know their ${r}. It may be a second account: ask around, or look at old league games.`, 'thin')
+    for (const c of them.champs.filter((x) => x.isNew)) add(88, 'them', c.champion, `${them.name} has just started ${c.champion}: ${b(`${c.last14Days} of ${c.games} games`)} in the last 14 days.`, 'Probably practised for the match. We play against it with ' + c.answers.slice(0, 2).map((x) => x.champion).join(' or ') + '.', 'counter', c.champion)
+    const strong = them.champs.find((c) => !c.few && !c.isNew && c.winRate >= 58 && c.share < 0.5)
+    if (strong) add(70 + strong.share * 20, 'them', strong.champion, `${them.name} wins ${b(`${strong.winRate}%`)} with ${strong.champion}, over ${strong.games} games.`, strong.answers[0] && !strong.answers[0].few && strong.answers[0].matchup >= 1 ? `${strong.answers[0].player}'s ${strong.answers[0].champion} is a good answer.` : 'We have no good answer to it in the lane.', 'counter', strong.champion)
+    const hard = them.champs.find((c) => !c.few && c.share > 0.3 && c.answers.filter((a) => !a.few).every((a) => a.matchup <= -2))
+    if (hard) add(84, 'both', hard.champion, `${us.name} has ${b('no good answer')} to ${hard.champion}, ${pc(hard.share)} of ${them.name}'s games.`, 'The best of ours is still 2 points or more behind. Help from another role, or a ban.', 'counter', hard.champion)
+    if (deep.length >= 6) add(66, 'them', top.champion, `${them.name} plays ${b(`${deep.length} champions`)}, none more than ${pc(top.share)} of the time.`, `Bans do little against their ${r}. Better keep the last pick for this lane.`, 'thin')
+    const mine = [...us.champs].filter((c) => !c.few).sort((p, q) => q.games - p.games)[0], good = them.champs.filter((f) => f.champion !== mine.name && match(mine.name, f.champion) >= 1).length
+    if (good >= 3) add(60 + good, 'us', mine.name, `${us.name}'s ${mine.name} is good against ${b(`${good} of ${them.champs.length}`)} champions of ${them.name}.`, `${mine.games} games, ${mine.winRate}% won: a safe early pick.`, 'first')
+  }
+  const lost = theirBans()[0]
+  add(76, 'us', lost.champion, `${lost.player} plays ${lost.champion} in ${b(pc(lost.share))} of the games. They see that too.`, `Expect a ban. Plan B is ${lost.next}.`, 'lose')
+  const shared = [...new Set(T.enemy.players.flatMap((p) => p.champs.map((c) => c.name)))].filter((c) => T.own.players.some((p) => p.champs.some((x) => x.name === c && x.games >= 10)))
+  add(58, 'both', shared[0], `Both teams play ${b(shared.slice(0, 4).join(', '))}.`, 'Who picks first gets it, and in a fearless series it is gone afterwards.', 'left')
+  add(80, 'them', 'Caitlyn', `Firn and Nebelhorn played ${b('19 games together')} in the last month, 14 of them with Caitlyn.`, 'They practise as a duo: expect Caitlyn with Pyke or Blitzcrank.', 'pair')
+  add(72, 'us', 'Nautilus', `Tuck and Quillon win ${b('19 of 31')} with Jinx and Nautilus.`, 'Your best practised pair in the bot lane.', 'pair')
+  add(64, 'them', 'Yone', `Zimtstern lost ${b('7 of the last 10')} games.`, 'Four of them with Yone. That says little about the match, but the last days did not go well.', 'thin')
+  add(55, 'them', 'Zac', `If Murmel plays the jungle instead of Lawine, expect ${b('Zac or Amumu')}, 84% of the games.`, 'Tanks instead of early fighters. Change the player on the draft board to see the difference.', 'thin')
+  add(50, 'them', 'Jax', `Granitkopf wins ${b('66%')} of games under 25 minutes, but 48% of longer ones.`, 'Do not give them an early lead, and the game turns to us.', 'counter', 'Fiora')
+  return out.sort((p, q) => q.score - p.score)
+}
+const GOTO = { ban: 'Bans', pair: 'Best pairs', counter: 'How to counter', first: 'First pick', thin: 'Where they are thin', lose: 'Plan B', left: 'What is left' }
+function overview() {
+  const all = facts(), top = all[0], rest = all.slice(1).filter((f) => S.side === 'all' || f.side === S.side)
+  const go = (f) => `<button data-goto="${f.ask}" data-foe-is="${esc(f.foe ?? '')}">${f.ask === 'counter' && f.foe ? `Counter ${f.foe}` : GOTO[f.ask]} ›</button>`
+  return `<header class="bar"><h1>Overview</h1><span>against <b>${enemy.name}</b></span><span class="when">${day(enemy.matchDay)}, <b>in ${daysToMatch()} days</b></span><span class="dim">${all.length} facts, the most useful first</span>
+    <span class="end filter" role="group" aria-label="About whom">${[['all', 'All'], ['them', 'About them'], ['us', 'About us'], ['both', 'About both']].map(([id, t]) => `<button data-side-is="${id}" data-f="side-${id}" aria-pressed="${S.side === id}">${t}</button>`).join('')}</span></header>
+    <section class="catch" aria-label="The most important fact">${splash(top.face)}<div><strong>${top.text.match(/<b>(.*?)<\/b>/)[1]}</strong><h2>${top.text.replace(/<\/?b>/g, '')}</h2><p>${top.why}</p>${go(top)}</div></section>
+    <section class="facts" aria-label="More facts">${rest.map((f) => `<article class="fact ${f.side}">${img(f.face, '')}<div><p>${f.text}</p><small>${f.why}</small></div>${go(f)}</article>`).join('')}</section>`
+}
+
+/* ---------- frame ---------- */
+const say = (text) => { $('#say').textContent = text }
+function draw() {
+  const keep = document.activeElement?.dataset?.f
+  hideTip()
+  R = T.calculate({ lineup: S.lineup, gone: [...S.gone] })
+  const link = (id, t) => `<button class="nav" data-page="${id}" data-f="nav-${id}"${S.page === id ? ' aria-current="page"' : ''}>${t}</button>`
+  $('#nav').innerHTML = `<div class="areas" role="group" aria-label="Area"><button aria-pressed="false" aria-disabled="true" ${tip('Not part of this mockup')}>Solo</button><button aria-pressed="true">Team</button></div><h2>Prepare</h2><button class="nav" aria-disabled="true" ${tip('As in the app today')}>Teams</button>${link('overview', 'Overview')}${link('draft', 'Draft')}`
+  $('#page').innerHTML = S.page === 'draft' ? draft() : overview()
+  $('#status').innerHTML = '<span>Mockup with invented players and numbers</span>'
+  if (keep) [...document.querySelectorAll('[data-f]')].find((e) => e.dataset.f === keep)?.focus({ preventScroll: true })
+}
+function open(hash) {
+  const [page, ask, foe] = decodeURIComponent(hash).split('/')
+  S.page = page === 'draft' ? 'draft' : 'overview'
+  if (ASK[ask]) S.ask = ask
+  if (foe && T.files[foe]) S.foe = foe
+  draw()
+}
+function choose(side, role, champion) {
+  if (side === 'enemy') { S.foe = champion; S.ask = 'counter' }
+  draw()
+}
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('button')
+  if (!el || el.getAttribute('aria-disabled') === 'true') return
+  const d = el.dataset
+  if (d.page) { S.page = d.page; draw(); $('#page').scrollTop = 0; return }
+  if (d.goto) { S.page = 'draft'; S.ask = d.goto; if (d.foeIs) S.foe = d.foeIs; draw(); $('#page').scrollTop = 0; return }
+  if (d.gone !== undefined) S.gone.has(d.champ) ? S.gone.delete(d.champ) : S.gone.add(d.champ)
+  else if (d.pick !== undefined) return choose(d.side, d.role, d.champ)
+  else if (d.sub) { const sub = bench(d.sub); S.lineup[d.sub] === sub.name ? delete S.lineup[d.sub] : (S.lineup[d.sub] = sub.name) }
+  else if (d.ask) S.ask = d.ask
+  else if (d.pair) S.pair = d.pair
+  else if (d.sideIs) S.side = d.sideIs
+  else if (d.reset !== undefined) S.gone.clear()
+  else if (d.game2 !== undefined) { S.gone = new Set(['Fiora', 'Ahri', 'Lee Sin', 'Jinx']); S.ask = 'left' }
+  else return
+  R = T.calculate({ lineup: S.lineup, gone: [...S.gone] })
+  if (S.gone.has(S.foe) || !T.roles.some((r) => theirs(r).some((c) => c.champion === S.foe))) S.foe = topBan()
+  draw()
+})
+document.addEventListener('change', (e) => {
+  const t = e.target
+  if (t.dataset.foe) { S.foes[t.dataset.foe] = t.value; return draw() }
+  if (t.id !== 'find') return
+  const q = t.value.trim().toLowerCase(), hit = T.roles.flatMap((r) => theirs(r).map((c) => c.champion)).find((c) => q && c.toLowerCase().startsWith(q))
+  if (hit) { S.foe = hit; S.ask = 'counter'; draw(); say(`${hit}: ${counters(hit).lanePicks.length} answers`) }
+})
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTip() })
+
+/* Tooltips open on pointing and on keyboard focus. */
+let tipOn = null
+function hideTip() {
+  tipOn?.removeAttribute('aria-describedby')
+  tipOn = null
+  $('#tip').hidden = true
+}
+function showTip(target) {
+  const el = target.closest?.('[data-tip]')
+  if (el === tipOn) return
+  hideTip()
+  if (!el) return
+  const box = $('#tip')
+  box.textContent = el.dataset.tip
+  box.hidden = false
+  const at = el.getBoundingClientRect(), size = box.getBoundingClientRect()
+  box.style.left = `${Math.max(4, Math.min(at.left, innerWidth - size.width - 4))}px`
+  box.style.top = `${at.bottom + size.height + 6 > innerHeight ? at.top - size.height - 4 : at.bottom + 4}px`
+  el.setAttribute('aria-describedby', 'tip')
+  tipOn = el
+}
+
+document.addEventListener('mouseover', (e) => showTip(e.target))
+document.addEventListener('focusin', (e) => showTip(e.target))
+document.addEventListener('focusout', hideTip)
+window.addEventListener('hashchange', () => open(location.hash.slice(1)))
+
+open(location.hash.slice(1))
+</script>
+</body>
+</html>
