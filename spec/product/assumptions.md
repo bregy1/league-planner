@@ -57,3 +57,4 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-51 | "Rely on" means 20 games or more and an estimate not below the own average | A few lucky games are no proof | Small |
 | A-52 | Progress in the learning plan counts from the day a champion is added | The goal is about practice from now on | Small |
 | A-53 | Mastery is asked for once an hour at most, one request per account | It hardly changes, and requests are scarce | Small |
+| A-54 | A champion the player parked by hand is never suggested again by the app | They decided against it | Small |

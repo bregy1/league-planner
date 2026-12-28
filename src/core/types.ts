@@ -232,6 +232,91 @@ export type ChampionPage =
       recent: RecentGame[]
     })
 
+/** What the player can choose in place of the app (POOL-004). */
+export const POOL_STATUSES = ['main', 'playing', 'parked'] as const
+export type PoolStatus = (typeof POOL_STATUSES)[number]
+
+/** spec: POOL-007 */
+export const GOAL = { least: 1, most: 200, standard: 20 } as const
+export const NOTE_LENGTH = 200
+
+/** spec: POOL-010 — what the player entered for a champion. A champion with a plan is in the learning plan, not in the pool. */
+export interface PoolEntry {
+  champion: Champion
+  /** Null: the app sorts it by itself. */
+  status: PoolStatus | null
+  /** 1 to 5 */
+  rating: number | null
+  plan: { goal: number; note: string; since: number } | null
+}
+
+/** spec: POOL-006 — the own rating is above, below or like the results; there is none; or there are too few games to say. */
+export type RatingCheck = 'above' | 'below' | 'matches' | 'none' | 'few'
+
+/** spec: POOL-001, POOL-002 — all rates are in percent and not rounded. */
+export interface PoolRow {
+  champion: Champion
+  /** The role it was played in most. */
+  role: Role | null
+  games: number
+  wins: number
+  losses: number
+  winRate: number
+  estimate: number
+  /** The estimate next to the average, in points. */
+  difference: number
+  range: [low: number, high: number]
+  lastPlayedAt: number
+  mastery: number | null
+  rating: number | null
+  check: RatingCheck
+  status: PoolStatus
+  /** The status is the player's choice, not the app's. */
+  chosen: boolean
+}
+
+export type PoolColumn = 'name' | 'role' | 'games' | 'winRate' | 'estimate' | 'difference' | 'lastPlayedAt' | 'mastery' | 'rating'
+
+/** spec: POOL-007 — games since the champion was added to the plan. */
+export interface Learning {
+  champion: Champion
+  goal: number
+  note: string
+  games: number
+  wins: number
+  losses: number
+  /** The last results, at most 10, the newest at the end. */
+  last: boolean[]
+}
+
+/** spec: POOL-008 — a hard lane opponent, a good start, or one not played for long. The record belongs to the reason. */
+export interface Suggestion {
+  champion: Champion
+  reason: 'opponent' | 'start' | 'again'
+  wins: number
+  losses: number
+  /** When it was last played, or last met as an opponent. */
+  lastAt: number
+}
+
+export interface PoolNumbers {
+  /** Weighted by age, in percent (POOL-002). */
+  average: number
+  /** The most played first. Without the champions of the learning plan. */
+  rows: PoolRow[]
+  /** spec: POOL-003 — one entry per role in the order of ROLES, the highest estimate first. */
+  reliable: { role: Role; champions: Champion[] }[]
+  /** Whose picture leads into the page (POOL-003.S4). */
+  picture: Champion
+  suggestions: Suggestion[]
+}
+
+/** The plan is there even without any numbers (POOL-001.S7). */
+export interface ChampionPool {
+  plan: Learning[]
+  numbers: Empty | (Scope & PoolNumbers & { kind: 'numbers' })
+}
+
 export type AddResult =
   | { ok: true; id: string; existed: boolean }
   /** `seconds`: when to try again, for the reason `wait`. */
@@ -283,6 +368,16 @@ export interface Api {
   getOverview(filters: Filters, recentGames: number): Promise<Overview>
   getStatistics(filters: Filters, grouping: Grouping, opponents: OpponentKind): Promise<Statistics>
   getChampion(filters: Filters, championId: number, opponents: OpponentKind, recentGames: number): Promise<ChampionPage>
+  /** All games of the ticked accounts; the filters of other pages do not count (POOL-001.S4). */
+  getPool(): Promise<ChampionPool>
+  /** Every champion of the game by name, for the learning plan. */
+  getChampions(): Promise<Champion[]>
+  /** Null takes the rating away. */
+  rateChampion(championId: number, rating: number | null): Promise<void>
+  /** Null: the app sorts it by itself. Either way the champion leaves the learning plan. */
+  setPoolStatus(championId: number, status: PoolStatus | null): Promise<void>
+  /** Adds a champion to the learning plan, or changes goal and note of one that is in it. */
+  savePlan(championId: number, goal: number, note: string): Promise<void>
   addAccount(riotId: string, region: RegionId): Promise<AddResult>
   /** Gives an account that Riot no longer finds its current Riot ID. */
   reconnectAccount(id: string, riotId: string): Promise<AddResult>

@@ -10,7 +10,7 @@ Slice 4 of the build order. Mockup `design/mockups/champion-pool.html` shown on 
 ## Regression guards
 
 - STAT-015: own champions SHALL CONTINUE TO open SCR-champion from the overview and the statistics. (test: `tests/app/champion.spec.ts`)
-- STAT-017: the order of the matchups SHALL CONTINUE TO be the same; POOL-008 uses it. (test: `tests/logic/matchups.test.ts`)
+- STAT-017: the order of the matchups SHALL CONTINUE TO be the same; POOL-008 uses it. (test: `tests/logic/champion.test.ts`)
 - ACC-011: an update SHALL CONTINUE TO keep to Riot's limits. (tests: `tests/logic/`)
 - SET-008, SET-010: existing data files SHALL CONTINUE TO open and to move. (tests: `tests/logic/store.test.ts`, `tests/app/storage.spec.ts`)
 - NFR-PERF-001: a click SHALL CONTINUE TO be answered within 200 ms with 5,000 matches, now also on SCR-pool. (test: `tests/app/speed.spec.ts`)
@@ -26,4 +26,4 @@ Slice 4 of the build order. Mockup `design/mockups/champion-pool.html` shown on 
 
 ## History
 
-- 2026-12-28 opened and approved; small choices recorded as A-49 to A-53
+- 2026-12-28 opened and approved; small choices recorded as A-49 to A-54

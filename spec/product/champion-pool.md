@@ -8,7 +8,7 @@ Which champions can I really play, where are the gaps, and what do I learn next?
 
 ### POOL-001 All my champions on one page
 - **Status:** approved · **Priority:** MVP · **Since:** —
-- **Requirement:** THE SYSTEM SHALL list on SCR-pool every champion with a counted game of the ticked accounts, in the groups Main, Playing and Parked, with main role, games, win rate, estimate, difference to the average, likely range, last played, mastery, own rating and status.
+- **Requirement:** THE SYSTEM SHALL list on SCR-pool every champion with a counted game of the ticked accounts, in the groups Main, Playing and Parked, with main role, games, win rate, estimate, difference to the average, likely range, last played, mastery, own rating and status. A champion in the learning plan is listed there instead.
 - **Rationale:** J-03. All stored games count, not only the season, because the estimate weighs them by age.
 - **Scenarios:**
   - **S1** Given 5 wins in 9 games with Ahri on account A and 1 win in 1 game on account B, both ticked, then her row shows 10 games and 60.0%; with only A ticked it shows 9 games and 55.6%.
@@ -46,9 +46,10 @@ Which champions can I really play, where are the gaps, and what do I learn next?
 - **Rationale:** Sorting some 50 champions by hand would be work before the first use (A-50).
 - **Scenarios:**
   - **S1** Given 12, 9, 7, 6 and 4 games in the last 90 days with five champions, then the first three are Main, the fourth Playing, the fifth Parked.
-  - **S2** Given the player sets a parked champion to Main, then it stays Main after a restart and after further games, and the three others stay Main too.
+  - **S2** Given the player sets a parked champion to Main, then it stays Main after a restart and after further games, and the three the app sorted there stay Main too.
   - **S3** Given a status chosen by the player, when "Automatic" is chosen, then the app sorts it by itself again.
   - **S4** Given "Learning" is chosen, then the champion moves to the learning plan with a goal of 20 games.
+  - **S5** Given equal games in the last 90 days, then the champion played last comes first.
 
 ### POOL-005 Own rating
 - **Status:** approved · **Priority:** MVP · **Since:** —
@@ -86,8 +87,8 @@ Which champions can I really play, where are the gaps, and what do I learn next?
 - **Scenarios:**
   - **S1** Given lane opponents, then the two hardest ones met 5 times or more and lost to more often than not are suggested with the record, in the order of STAT-017.
   - **S2** Given 5 wins in 6 games with a champion, then it is suggested as a good start: 3 to 9 games ever, at least 60% won; at most two, the higher win rate first.
-  - **S3** Given 10 games or more with a win rate above the average and none for 60 days, then it is suggested to play it again; at most one, first for a role without a champion to rely on.
-  - **S4** Given a champion that is Main, Playing or in the plan, then it is not suggested.
+  - **S3** Given 10 games or more with a win rate above the average of POOL-002 and none for 60 days, then it is suggested to play it again; at most one, first for a role without a champion to rely on, then the higher win rate.
+  - **S4** Given a champion that is Main, Playing, in the plan or parked by the player, then it is not suggested; one with two reasons is listed once, with the first.
   - **S5** Given nothing to suggest, then a sentence says so.
 - **Depends on:** STAT-017
 

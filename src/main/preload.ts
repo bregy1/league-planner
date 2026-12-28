@@ -9,6 +9,11 @@ const api: Api = {
   getStatistics: (filters, grouping, opponents) => ipcRenderer.invoke('getStatistics', filters, grouping, opponents),
   getChampion: (filters, championId, opponents, recentGames) =>
     ipcRenderer.invoke('getChampion', filters, championId, opponents, recentGames),
+  getPool: () => ipcRenderer.invoke('getPool'),
+  getChampions: () => ipcRenderer.invoke('getChampions'),
+  rateChampion: (championId, rating) => ipcRenderer.invoke('rateChampion', championId, rating),
+  setPoolStatus: (championId, status) => ipcRenderer.invoke('setPoolStatus', championId, status),
+  savePlan: (championId, goal, note) => ipcRenderer.invoke('savePlan', championId, goal, note),
   addAccount: (riotId, region) => ipcRenderer.invoke('addAccount', riotId, region),
   reconnectAccount: (id, riotId) => ipcRenderer.invoke('reconnectAccount', id, riotId),
   removeAccount: (id) => ipcRenderer.invoke('removeAccount', id),
