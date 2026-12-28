@@ -11,6 +11,7 @@
 | TEAM | Teams | Create, invite, share champion pools | v2 | later | not started |
 | DRAFT | Draft helper | Who can play what, best picks against a whole team | v2 | later | not started |
 | SCOUT | Enemy team and comparison | Compare the own team with the next opponent before match day | v2 | later | not started |
+| LOOK | Account lookup | Look at other people's accounts, keep friends, let the rest go | v2 | later | not started |
 | REVW | Game review with AI | Explain a finished game, explain draft suggestions | v3 | later | not started |
 
 "Implemented" covers the requirements written so far. SET gets more of them in slice 7 (see Build order).
@@ -40,6 +41,7 @@ Each slice is one change request and ends in something usable.
 | 6 | Live game | see who you play against |
 | 7 | Installer, update from GitHub, backup, German, polish | give it to a friend for a try |
 | 8+ | v2: enemy team and comparison (needs no server, see SCOUT), team server and login, teams, draft | prepare a match day, draft together |
+| last | Account lookup with guest accounts (LOOK) | look at friends the same way as at yourself |
 | open | Choose seasons (see STAT); small, fits between any two slices | look at one season or several together |
 
 ## SET — Setup and settings
@@ -113,11 +115,23 @@ For the matches in the Alpine League and the Prime League (boss, 2026-12-28). A 
   - All champions both teams play, with games, win rate and last played
   - What to ban: players with one main champion, most played champions, and how much a ban takes away from the player
   - Possible counters out of the own champion pools, with the parts of the result (ADR-0005)
-- Look up any single player: rank, most played champions, recent games — later
 
 **Needs no team server:** both teams can be loaded by their Riot IDs. With the server (TEAM), the own ratings of the team mates are added.
 
 **Requests:** the champion mastery of a player is one request and shows the whole pool at once; 100 games of each of five players are about 500 requests, some 10 minutes with a personal key. So mastery comes first and the games follow in the background.
+
+## LOOK — Account lookup
+
+Other people's accounts next to the own ones (boss, 2026-12-28). It can come very late, because OP.GG and League of Graphs already offer a lookup. What this one adds: the same numbers and the same look as for the own accounts, and friends stay stored.
+
+- A page of its own: enter a Riot ID and region, see rank, most played champions, champion pages and recent games of this player — later
+- **Guest accounts never count in the own numbers.** They are not in the sidebar list of own accounts and not on the overview — later
+- When a guest is added, the app asks: **keep** (friends) or **delete by itself** after some days. The choice can be changed at any time, and the page shows when a guest will be deleted — later
+- Kept guests are updated like own accounts, but after them; the others only on request — later
+
+**Shares its base with SCOUT:** the enemy team also needs accounts of other people that are loaded in the background and deleted after the match. Built there first, the lookup is then mostly one more page.
+
+**To decide when it is specified:** after how many days a guest is deleted (proposal: 14), and how many games are loaded for one (proposal: the last 100, one request each).
 
 ## REVW — Game review with AI
 

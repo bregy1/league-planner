@@ -6,7 +6,7 @@ The player adds their own accounts, decides whose games are shown, and gets new 
 
 ## Out of scope
 
-- Other people's accounts. Opponents belong to SCOUT, friends to TEAM.
+- Other people's accounts. Opponents belong to SCOUT, guests to LOOK, team mates to TEAM.
 - Finding out the region by itself. Riot offers no such lookup.
 
 ## Requirements: accounts

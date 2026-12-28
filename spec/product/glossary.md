@@ -5,6 +5,7 @@ One canonical term per concept. The spec, code identifiers and UI text use these
 | Concept | Meaning | en | de | Avoid |
 |---|---|---|---|---|
 | Account | One League account of the player, identified by its Riot ID | Account | *Account* | profile, summoner |
+| Guest account | Account of somebody else, added in the lookup; kept, or deleted by itself after some days | Guest account | *Gast-Account* | friend, foreign account |
 | Breakdown | The counted games in groups, such as one row per champion or role | Breakdown | *Aufschlüsselung* | — |
 | Champion pool | All champions the player plays, learns or wants to learn | Champion pool | *Champion-Pool* | roster |
 | Counted game | A finished ranked game, solo or flex, that is part of the statistics (STAT-002) | Counted game | *Gewertetes Spiel* | valid game |
