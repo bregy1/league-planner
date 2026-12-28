@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { addAccount, firstKey, GOOD_KEY, launch, newFolder, startFakeRiot, updated } from './helpers'
 import { withGames } from './seed'
+import { openTeamPage, seedTeams, withSeed } from './teamSeed'
 
 /** Every text whose contrast with its background is below 4.5 : 1. */
 function lowContrast(page: Page) {
@@ -55,13 +56,16 @@ async function reachedByTab(page: Page) {
     return controls.filter((control) => control.checkVisibility() && !control.matches('[tabindex="-1"]')).length
   })
   const reached = new Set<string>()
-  for (let i = 0; i < total + 2; i++) {
+  // A date field takes one press for day, month, year and its calendar.
+  const parts = await page.locator('input[type="date"]').count()
+  for (let i = 0; i < total + 2 + 3 * parts; i++) {
     await page.keyboard.press('Tab')
     const name = await page.evaluate(() => {
       const element = document.activeElement
       if (!element || element === document.body) return ''
       const all = [...document.querySelectorAll('*')]
-      const visible = getComputedStyle(element).outlineStyle !== 'none'
+      // Inside a date field the browser marks the part that has the focus, such as its calendar button.
+      const visible = getComputedStyle(element).outlineStyle !== 'none' || element.matches('input[type="date"]')
       const label = element.getAttribute('aria-label') ?? element.textContent
       return `${all.indexOf(element)} ${visible ? label : `NO FOCUS RING ${label}`}`
     })
@@ -387,5 +391,77 @@ test('@spec NFR-ACC-001.S1 STAT-021 the key numbers can be read on an all white 
       expect(result.filter(({ ratio }) => ratio < 4.5), `${name} at ${width}`).toEqual([])
     }
   }
+  await stop()
+})
+
+/** Controls that a screen reader could not name. */
+const unnamed = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll<HTMLInputElement>('button, input, select, textarea, [role="progressbar"]')]
+      .filter((control) => control.checkVisibility())
+      .filter((control) => !(control.getAttribute('aria-label') || control.labels?.[0]?.textContent?.trim() || (control.matches('button') && control.textContent?.trim())))
+      .map((control) => control.outerHTML.slice(0, 120)),
+  )
+
+test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 SCOUT-018.S4 the pages Teams and Comparison work by keyboard, with contrast and without colour', async () => {
+  const { page, stop } = await withSeed((folder, riot) =>
+    seedTeams(folder, riot, [
+      {
+        kind: 'enemy',
+        name: 'Alpenfalken',
+        players: [{ name: 'Granitkopf', role: 'TOP', games: [{ champion: 122, games: 20, wins: 14 }, { champion: 266, games: 8, wins: 2 }] }],
+      },
+      { kind: 'own', name: 'own', players: [{ name: 'Steinbock', role: 'TOP', games: [{ champion: 89, games: 20, wins: 12 }] }] },
+    ]),
+  )
+  async function check(name: string) {
+    const contrast = await lowContrast(page)
+    expect(contrast.checked, name).toBeGreaterThan(4)
+    expect(contrast.low, name).toEqual([])
+    expect(await unnamed(page), name).toEqual([])
+    const { total, reached } = await reachedByTab(page)
+    expect(reached.length, `${name}: ${reached}`).toBeGreaterThanOrEqual(total)
+    expect(reached.join(), name).not.toContain('NO FOCUS RING')
+  }
+
+  await openTeamPage(page, 'Teams')
+  await expect(page.getByRole('region', { name: 'Players of Alpenfalken' })).toContainText('loaded')
+  await check('teams')
+  // The form, with what is wrong named at its fields.
+  await page.getByRole('button', { name: 'New enemy team' }).focus()
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'Save and load games' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByLabel('Team name')).toBeFocused()
+  await check('team form')
+  await page.getByRole('button', { name: 'Cancel' }).focus()
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'Change or delete Alpenfalken' }).focus()
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'Delete team' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog', { name: 'Delete Alpenfalken?' })).toBeVisible()
+  await check('delete a team')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  await page.getByRole('navigation').getByRole('button', { name: 'Comparison', exact: true }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('complementary', { name: 'Details: Darius' })).toBeVisible()
+  await check('comparison')
+  // One stop in the list of champions; the arrow keys move inside it and to the button beside, and G marks.
+  const list = page.getByRole('list', { name: 'Their champions: Granitkopf' })
+  await list.getByRole('button', { name: /^Darius, / }).focus()
+  await page.keyboard.press('ArrowDown')
+  await expect(list.getByRole('button', { name: /^Aatrox, / })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('complementary', { name: 'Details: Aatrox' })).toBeVisible()
+  await page.keyboard.press('ArrowRight')
+  await expect(list.getByRole('button', { name: 'Mark Aatrox as gone' })).toBeFocused()
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('g')
+  // Gone is said in words, not only by colour.
+  await expect(list.getByRole('button', { name: 'Aatrox, gone' })).toBeFocused()
+  await check('comparison with a champion gone')
   await stop()
 })

@@ -74,7 +74,7 @@
   "teams.role.fromGames": "aus den Spielen",
   "teams.role.later": "nach dem Laden",
   "teams.role.suggestion": "{{role}}, vorgeschlagen",
-  "teams.role.byYou": "{{role}}, von dir gewählt",
+  "teams.role.byYou": "{{role}}, von dir",
   "teams.role.set": "Rolle von {{name}}: {{role}}",
   "teams.accounts": "Riot-IDs",
   "teams.state": "Stand",

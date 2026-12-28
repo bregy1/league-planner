@@ -107,12 +107,13 @@ function Find({ page, champions, onFind, fieldId, attempt }: Pick<Props, 'page' 
   const said = useId()
   const [text, setText] = useState('')
   const [missing, setMissing] = useState<string | null>(null)
-  // Theirs first, because the field is about their pick, and each champion where it is played most.
+  // Theirs first, because the field is about their pick, and each champion where it is played most. The others are named beside it.
   const places = new Map<number, Chosen & { name: string; of: string }>()
   for (const { side, role, champion, use } of [...usesIn(page, 'them').toSorted((a, b) => b.use.share - a.use.share), ...usesIn(page, 'us')]) {
-    if (places.has(champion)) continue
-    const player = laneOf(page, role)[side]?.name
-    places.set(champion, { side, role, champion, name: use.champion.name, of: t(`comparison.who.${side}`, { role: t(`role.${role}`), name: player }) })
+    const of = t(`comparison.who.${side}`, { role: t(`role.${role}`), name: laneOf(page, role)[side]?.name })
+    const first = places.get(champion)
+    if (first) first.of += ` · ${of}`
+    else places.set(champion, { side, role, champion, name: use.champion.name, of })
   }
   const shown = [...places].map(([id, { name }]) => ({ id, name }))
   function find(champion: Champion | null, name: string) {

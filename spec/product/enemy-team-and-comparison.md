@@ -199,6 +199,7 @@ Who is the next opponent, what do they play, what is worth a ban, and what do we
 - **Scenarios:**
   - **S1** Given "lee" and Enter, then Lee Sin of the enemy is chosen and its answers are shown.
   - **S2** Given a champion that neither team shows, then the page says "not on the board".
+  - **S3** Given a champion that several players on the board play, then the list names all of them, and Enter chooses the enemy who plays it most.
 
 ### SCOUT-020 Play with the substitute
 - **Status:** approved · **Priority:** MVP · **Since:** —

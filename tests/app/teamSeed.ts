@@ -1,0 +1,225 @@
+// Teams for the tests in the running app: entered by hand on the page, or written into the data file as if they had been loaded.
+import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { build, type Plugin } from 'vite'
+import type { RegionId } from '../../src/core/regions'
+import { addDays, dayOf, type TeamKind } from '../../src/core/team'
+import type { Role } from '../../src/core/match'
+import { openStore } from '../../src/data/store'
+import { readMatch } from '../../src/sources/riot'
+import type { FakePlayer, FakeRiot } from '../fakeRiot'
+import { connect, dataFile, GOOD_KEY, launch, newFolder, startFakeRiot } from './helpers'
+
+const textsOf = (language: string) =>
+  Object.assign({}, ...['', '.teams', '.comparison'].map((area) => JSON.parse(readFileSync(`src/ui/i18n/${language}${area}.json`, 'utf8')) as object)) as Record<string, string>
+export const TEXTS = { en: textsOf('en'), de: textsOf('de') }
+/** A text of the app as the screen shows it, taken from its text files, so that a better wording breaks no test. */
+export function say(key: string, values: Record<string, string | number> = {}): string {
+  const text = TEXTS.en[values.n === undefined ? key : `${key}_${Number(values.n) === 1 ? 'one' : 'other'}`] ?? TEXTS.en[key]
+  if (text === undefined) throw new Error(`No text ${key}`)
+  return text.replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(values[name] ?? `{{${name}}}`))
+}
+
+export const dayIn = (days: number) => addDays(dayOf(Date.now()), days)
+
+/** To the area "Team" and there to one of its pages. */
+export async function openTeamPage(page: Page, name: 'Teams' | 'Comparison') {
+  await page.getByRole('group', { name: 'Area' }).getByRole('button', { name: 'Team', exact: true }).click()
+  await page.getByRole('navigation').getByRole('button', { name, exact: true }).click()
+  await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible()
+}
+
+export async function openSolo(page: Page, name: string) {
+  await page.getByRole('group', { name: 'Area' }).getByRole('button', { name: 'Solo', exact: true }).click()
+  await page.getByRole('navigation').getByRole('button', { name, exact: true }).click()
+}
+
+/** Pastes like Ctrl+V does: the field gets the event with the text on it. */
+export async function paste(field: Locator, text: string) {
+  await field.evaluate((element, text) => {
+    const data = new DataTransfer()
+    data.setData('text', text)
+    element.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+  }, text)
+}
+
+export const pasteField = (form: Locator) => form.getByRole('textbox', { name: /^OP\.GG multi-search link/ })
+
+/** Enters an enemy team with the Riot IDs of its players and saves it. */
+export async function enterEnemy(page: Page, name: string, inDays: number, riotIds: string[]) {
+  await page.getByRole('button', { name: 'New enemy team' }).first().click()
+  const form = page.getByRole('region', { name: 'New enemy team' })
+  await form.getByLabel('Team name').fill(name)
+  await form.getByLabel('Match day').fill(dayIn(inDays))
+  await paste(pasteField(form), riotIds.join('\n'))
+  await form.getByRole('button', { name: 'Save and load games' }).click()
+  await expect(form).toHaveCount(0)
+}
+
+/** Waits until every player of the chosen enemy team is loaded. */
+export async function teamLoaded(page: Page, name: string, players: number) {
+  await expect(page.getByRole('region', { name: `Players of ${name}` })).toContainText(new RegExp(`${players} of ${players} players? loaded`), { timeout: 25_000 })
+}
+
+export interface SeedGames {
+  champion: number
+  games: number
+  wins: number
+  role?: Role
+}
+
+export interface SeedPlayer {
+  name: string
+  role: Role
+  substitute?: boolean
+  /** The person using the app, in the own team: stands for the own accounts, so no games are written. */
+  me?: boolean
+  rank?: FakePlayer['rank']
+  games: SeedGames[]
+}
+
+export interface SeedTeam {
+  kind: TeamKind
+  name: string
+  /** For an enemy team: the match day, counted from today. */
+  inDays?: number
+  players: SeedPlayer[]
+}
+
+/** The lane opponent in every seeded game: a champion that no seeded player plays, so no own result falls into a matchup. */
+const BYSTANDER = 412
+
+/**
+ * Writes teams with all their games into the data file, loaded today, so that the app has nothing to ask Riot for.
+ * The app must be closed.
+ */
+export async function seedTeams(folder: string, riot: FakeRiot, teams: SeedTeam[]) {
+  const opened = openStore(dataFile(folder), 'drizzle')
+  if (!opened.ok) throw new Error(opened.problem)
+  const { store } = opened
+  const now = Date.now()
+  let age = 0
+  for (const { kind, name, inDays = 7, players } of teams) {
+    const riotIds = players.map((player) => `${player.name}#EUW`)
+    const teamId = await store.teams.save(
+      {
+        ...{ id: null, kind, name: kind === 'own' ? '' : name, region: 'euw1' as RegionId },
+        league: kind === 'own' ? null : 'alpine',
+        matchDay: kind === 'own' ? null : dayIn(inDays),
+        players: players.map(({ name, role, substitute = false, me = false }, i) => ({ id: null, name, me, role, substitute, riotIds: me ? [] : [riotIds[i]!] })),
+      },
+      now,
+    )
+    const stored = (await store.teams.list()).find(({ id }) => id === teamId)!
+    for (const [i, { rank, games, me }] of players.entries()) {
+      if (me) continue
+      const fake = riot.player(players[i]!.name, 'EUW', 'euw1', rank)
+      const account = stored.players.find((each) => each.name === players[i]!.name)!.accounts[0]!
+      const puuid = riot.puuid(fake, GOOD_KEY)
+      const ranked = rank ? { tier: rank.tier, division: rank.rank, points: rank.leaguePoints } : {}
+      await store.changeAccount(account.id, { puuid, checkedAt: now, nameCheckedAt: now, masteryAt: now, ...ranked }, now)
+      for (const { champion, games: count, wins, role = players[i]!.role } of games) {
+        for (let n = 0; n < count; n++) {
+          // A minute apart, so that the age of a game changes no number that is shown.
+          const id = riot.play([fake], { championId: champion, role, win: n < wins, startedAt: now - ++age * 60_000, against: { [role]: BYSTANDER } })
+          const text = riot.matchText(id, GOOD_KEY)
+          const match = readMatch(text)
+          const links = match.players.filter((each) => each.puuid === puuid).map(({ number }) => ({ accountId: account.id, number }))
+          await store.saveMatch(match, text, links, now)
+        }
+      }
+      await store.saveMastery(account.id, [], now)
+    }
+    await store.teams.looked(teamId, now)
+  }
+  store.close()
+}
+
+/** A started app that has a key and no own account. `seed` writes into the data file before the start. */
+export async function withSeed(seed: (folder: string, riot: FakeRiot) => Promise<void>) {
+  const riot = await startFakeRiot()
+  const folder = newFolder()
+  const first = await launch(folder, riot.url)
+  await connect(first.page)
+  await first.stop()
+  await seed(folder, riot)
+  const running = await launch(folder, riot.url)
+  const stop = async () => {
+    await running.stop()
+    riot.close()
+  }
+  return { riot, folder, app: running.app, page: running.page, stop }
+}
+
+/** Saves a screenshot when `LTP_SHOTS` names a folder, at both sizes that matter. */
+export async function shoot(app: ElectronApplication, page: Page, name: string) {
+  const folder = process.env.LTP_SHOTS
+  if (!folder) return
+  for (const [width, height] of [[960, 600], [1366, 768]] as const) {
+    await resize(app, width, height)
+    await page.waitForTimeout(200)
+    await page.screenshot({ path: `${folder}/${name}-${width}.png` })
+    // The whole page, without the window scrolling.
+    await page.locator('main').evaluate((main) => main.scrollTo(0, main.scrollHeight))
+    await page.waitForTimeout(100)
+    await page.screenshot({ path: `${folder}/${name}-${width}-end.png` })
+    await page.locator('main').evaluate((main) => main.scrollTo(0, 0))
+  }
+}
+
+export async function resize(app: ElectronApplication, width: number, height: number) {
+  await app.evaluate(({ BrowserWindow }, [width, height]) => BrowserWindow.getAllWindows()[0]!.setContentSize(width, height), [width, height] as const)
+}
+
+/** What is wider than its place in the page: the page itself, a table in its box, or text that is cut off. */
+export function cutOff(page: Page) {
+  return page.evaluate(() => {
+    const main = document.querySelector('main')!
+    const found: string[] = []
+    const over = Math.max(main.scrollWidth - main.clientWidth, document.body.scrollWidth - innerWidth)
+    if (over > 0) found.push(`page is ${over} px too wide`)
+    for (const table of main.querySelectorAll('table')) {
+      const more = table.offsetWidth - table.parentElement!.clientWidth
+      if (more > 0) found.push(`table ${table.className} is ${more} px too wide`)
+    }
+    for (const element of main.querySelectorAll<HTMLElement>('*')) {
+      const style = getComputedStyle(element)
+      if (!element.checkVisibility() || element.clientWidth === 0 || style.position === 'absolute') continue
+      const text = [...element.childNodes].some((node) => node.nodeType === 3 && node.textContent!.trim())
+      if (text && style.overflowX !== 'visible' && element.scrollWidth - element.clientWidth > 1) found.push(`cut: ${element.textContent}`)
+    }
+    return found
+  })
+}
+
+/**
+ * The app has no switch for its language yet. So the screens are built a second time with the German files in the place
+ * of the English ones, and the running app is given those.
+ */
+export async function showGerman(app: ElectronApplication, page: Page) {
+  const out = join(newFolder(), 'ui-de')
+  const german: Plugin = {
+    name: 'german-texts',
+    enforce: 'pre',
+    resolveId(source, importer) {
+      const file = /^\.\/en((\.\w+)?\.json)$/.exec(source)
+      return file ? this.resolve(`./de${file[1]}`, importer, { skipSelf: true }) : null
+    },
+  }
+  await build({ configFile: 'vite.ui.config.ts', logLevel: 'warn', plugins: [german], build: { outDir: out, emptyOutDir: true } })
+  await app.evaluate(({ protocol }, folder) => {
+    const { readFileSync } = process.getBuiltinModule('fs')
+    const types: Record<string, string> = { html: 'text/html', js: 'text/javascript', css: 'text/css', woff2: 'font/woff2', woff: 'font/woff' }
+    // One white pixel instead of the champion pictures, which the replaced handler would have served.
+    const pixel = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+    protocol.unhandle('app')
+    protocol.handle('app', (request) => {
+      const path = new URL(request.url).pathname
+      if (/^\/(portrait|artwork)\//.test(path)) return new Response(Buffer.from(pixel, 'base64'), { headers: { 'content-type': 'image/png' } })
+      return new Response(readFileSync(folder + path), { headers: { 'content-type': types[path.split('.').pop()!] ?? 'application/octet-stream' } })
+    })
+  }, out)
+  await page.reload()
+  await page.locator('#root > *').first().waitFor()
+}

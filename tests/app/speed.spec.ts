@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { connect, launch, newFolder, startFakeRiot } from './helpers'
 import { seed } from './seed'
+import { seedTeams, type SeedTeam } from './teamSeed'
 
 /** From each change of a control until the page with the answer is drawn. */
 function measure(page: Page, control: string, values: string[]) {
@@ -30,6 +31,59 @@ function measure(page: Page, control: string, values: string[]) {
   )
 }
 
+const ROLES = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'] as const
+/** 1,500 matches of other teams: three of five players with 100 games on five champions each. The own team stands for the own accounts. */
+const TEAMS: SeedTeam[] = [
+  ...['Alpenfalken', 'Bergwoelfe', 'Gratlaeufer'].map((name, team): SeedTeam => ({
+    ...{ kind: 'enemy', name, inDays: 3 + team },
+    players: ROLES.map((role, i) => ({
+      ...{ name: `Gast ${team}${i}`, role },
+      games: [122, 266, 157, 238, 517].map((champion, n) => ({ champion, games: 30 - n * 5, wins: 15 - n * 2 })),
+    })),
+  })),
+  { kind: 'own', name: 'own', players: [{ name: 'Ich', role: 'TOP', me: true, games: [] }] },
+]
+
+/** spec: SCOUT — from a click in the area Team until the page has followed: both pages, a champion, and "gone". */
+function measureTeam(page: Page) {
+  return page.evaluate(async () => {
+    const main = () => document.querySelector('main')!
+    const button = (text: string) => [...document.querySelectorAll<HTMLButtonElement>('nav button')].find((each) => each.textContent === text)!
+    const measured: Record<string, number[]> = {}
+    async function time(name: string, click: () => void, done: () => unknown) {
+      await new Promise((end) => setTimeout(end, 200))
+      const start = performance.now()
+      click()
+      while (!done()) {
+        if (performance.now() - start > 5_000) throw new Error(`${name} changed nothing`)
+        await new Promise(requestAnimationFrame)
+      }
+      await new Promise((end) => requestAnimationFrame(() => setTimeout(end)))
+      ;(measured[name] ??= []).push(performance.now() - start)
+    }
+    button('Team').click()
+    // The area opens on Teams, so the first measured click has to come from the other page.
+    await time('Comparison', () => button('Comparison').click(), () => main().querySelector('.details'))
+    for (let i = 0; i < 3; i++) {
+      await time('Teams', () => button('Teams').click(), () => main().querySelector('.teams-players tbody tr'))
+      await time('Comparison', () => button('Comparison').click(), () => main().querySelector('.details'))
+    }
+    const champion = (n: number) => main().querySelectorAll<HTMLButtonElement>('#them-TOP button[data-place][aria-pressed]')[n]!
+    const title = () => main().querySelector('.details h2')!.textContent
+    for (const n of [1, 2, 0]) {
+      const before = title()
+      await time('champion', () => champion(n).click(), () => title() !== before)
+    }
+    const board = () => main().querySelector('.boardBox')!.textContent
+    for (let i = 0; i < 4; i++) {
+      const before = board()
+      const press = () => champion(0).dispatchEvent(new KeyboardEvent('keydown', { key: 'g', bubbles: true }))
+      await time('gone', press, () => board() !== before)
+    }
+    return measured
+  })
+}
+
 test('@spec NFR-PERF-001.S1 NFR-PERF-001.S2 NFR-PERF-001.S3 POOL-001 POOL-005 with 5,000 matches the numbers follow a click within 200 ms', async () => {
   test.setTimeout(120_000)
   const riot = await startFakeRiot()
@@ -43,6 +97,7 @@ test('@spec NFR-PERF-001.S1 NFR-PERF-001.S2 NFR-PERF-001.S3 POOL-001 POOL-005 wi
   await first.stop()
   // The gold is still being loaded, which is the harder case.
   await seed(folder, riot, players, ids, false)
+  await seedTeams(folder, riot, TEAMS)
 
   const { page, stop } = await launch(folder, riot.url)
   await expect(page.getByRole('main')).toContainText(/3 accounts, 5.000 games/)
@@ -85,7 +140,8 @@ test('@spec NFR-PERF-001.S1 NFR-PERF-001.S2 NFR-PERF-001.S3 POOL-001 POOL-005 wi
   ] as const) {
     const times = await measure(page, control, [...values])
     console.log(`${control}, ms: ${times.map(Math.round).join(' ')}`)
-    expect(Math.max(...times), control).toBeLessThan(200)
+    // Soft, so that the pages behind this one are measured as well.
+    expect.soft(Math.max(...times), control).toBeLessThan(200)
   }
 
   /** From the click on the most played champion until its page is drawn, each kind of opponent in turn. */
@@ -199,6 +255,11 @@ test('@spec NFR-PERF-001.S1 NFR-PERF-001.S2 NFR-PERF-001.S3 POOL-001 POOL-005 wi
   })
   console.log(`rating, ms: ${rated.map(Math.round).join(' ')}`)
   expect(Math.max(...rated)).toBeLessThan(200)
+
+  for (const [name, times] of Object.entries(await measureTeam(page))) {
+    console.log(`${name}, ms: ${times.map(Math.round).join(' ')}`)
+    expect(Math.max(...times), name).toBeLessThan(200)
+  }
   await stop()
   riot.close()
 })
