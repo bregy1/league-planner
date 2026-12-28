@@ -1,10 +1,10 @@
-import { useId, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Role } from '../../core/match'
 import { TIE, type Champion as ChampionData, type MatchupRow } from '../../core/types'
 import { Champion, Portrait } from '../Champion'
 import { ChampionSearch } from '../ChampionSearch'
-import { oneDecimal, type CounterProps } from '../counters'
+import { FIRST_COUNTER_VIEW, oneDecimal, type CounterProps } from '../counters'
 import { MatchupDetail } from '../MatchupDetail'
 import { MatchupTable } from '../MatchupTable'
 import { Nobody } from '../Nobody'
@@ -20,7 +20,7 @@ import { show } from '../values'
 /** Of the pool, at the top of the page. */
 const BEST = 3
 
-/** SCR-counter. spec: CNTR-005, CNTR-006, CNTR-008 to CNTR-010, CNTR-012, CNTR-013 */
+/** SCR-counter. spec: CNTR-005, CNTR-006, CNTR-008 to CNTR-010, CNTR-012 to CNTR-014 */
 export function CounterPick({ view, onView, entries, onPool, ...page }: CounterProps) {
   const { t } = useTranslation()
   const { accounts, sync, status, locale } = page
@@ -28,6 +28,16 @@ export function CounterPick({ view, onView, entries, onPool, ...page }: CounterP
     ...[view.role, view.enemy, view.ownResults],
     ...[accounts, sync],
   ])
+  /** All pages scroll in the same place. */
+  const top = useRef(0)
+  // spec: CNTR-006.S5
+  useLayoutEffect(() => {
+    const scrolled = document.querySelector('.page')!
+    scrolled.scrollTop = top.current
+    const keep = () => (top.current = scrolled.scrollTop)
+    scrolled.addEventListener('scroll', keep)
+    return () => scrolled.removeEventListener('scroll', keep)
+  }, [])
   const attempt = pictureAttempt(status, sync)
   // A new patch is known a little earlier than its champions, which arrive together with the pictures.
   const champions = useAnswer(() => window.api.getChampions(), [attempt]) ?? []
@@ -68,12 +78,7 @@ export function CounterPick({ view, onView, entries, onPool, ...page }: CounterP
         page="counter"
         hints={[t(ownResults ? 'counter.about' : 'counter.onlyPublic'), ...(hasPool ? publicHints(t, state, locale) : [])]}
         filterBy={[]}
-        ownFilter={
-          <>
-            <OwnResults view={view} onView={onView} />
-            <RoleChoice role={view.role ?? role} onChange={setRole} />
-          </>
-        }
+        ownFilter={<OwnResults view={view} onView={onView} />}
         picture={enemy}
         takesFocus
       >
@@ -84,9 +89,16 @@ export function CounterPick({ view, onView, entries, onPool, ...page }: CounterP
               <Portrait champion={enemy} attempt={attempt} />
               <strong>{enemy.name}</strong>
             </p>
-            <button type="button" onClick={() => onView({ ...view, enemy: null, answer: null })}>
-              {t('counter.enemy.another')}
-            </button>
+            <div className="row">
+              <RoleChoice role={view.role ?? role} onChange={setRole} />
+              <button type="button" onClick={() => onView({ ...view, enemy: null, answer: null })}>
+                {t('counter.enemy.another')}
+              </button>
+              {/* spec: CNTR-006.S6 */}
+              <button type="button" onClick={() => onView({ ...FIRST_COUNTER_VIEW, role: view.role ?? role })}>
+                {t('counter.clear')}
+              </button>
+            </div>
           </div>
           {rows.length > 0 && <Best rows={rows.slice(0, BEST)} attempt={attempt} locale={locale} />}
         </section>
@@ -107,7 +119,7 @@ export function CounterPick({ view, onView, entries, onPool, ...page }: CounterP
           >
             <PublicSources state={state} patch={status.patch} />
           </MatchupTable>
-          <MatchupDetail row={chosen} patch={status.patch} onHold={() => choose(chosen)} {...{ ownResults, entries, locale }} />
+          <MatchupDetail row={chosen} role={role} patch={status.patch} onHold={() => choose(chosen)} {...{ ownResults, entries, locale }} />
         </div>
       )}
     </>

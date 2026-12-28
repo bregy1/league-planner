@@ -2,8 +2,9 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { FakePlayer, GameOptions } from '../fakeRiot'
 import { enterKey, GOOD_KEY, launch, newFolder, startFakeRiot, updated, type Running } from './helpers'
 import { seed, seedPublic, type PublicPairs } from './seed'
+import { resize, shoot } from './teamSeed'
 
-const [AHRI, DARIUS, LEBLANC, YASUO, ZED, SYLAS, VIKTOR, SYNDRA] = [103, 122, 7, 157, 238, 517, 112, 134]
+const [AHRI, DARIUS, LEBLANC, YASUO, ZED, SYLAS, VIKTOR, SYNDRA, WUKONG] = [103, 122, 7, 157, 238, 517, 112, 134, 62]
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
 const MIDDLE = 'MIDDLE'
@@ -135,22 +136,108 @@ test('@spec CNTR-006.S3 CNTR-006.S1 CNTR-006.S4 CNTR-005.S4 nobody is chosen at 
   await expect(picked.locator('.picked img.portrait')).toHaveAttribute('src', `/portrait/${ZED}`)
   await expect(search(page)).toHaveCount(0)
   await expect(pictures(page)).toHaveCount(0)
+  // The role and the way to another enemy stand beside each other, below the name.
+  const [role, button] = [await picked.getByLabel('Role', { exact: true }).boundingBox(), await another(page).boundingBox()]
+  expect(Math.abs(role!.y + role!.height / 2 - button!.y - button!.height / 2)).toBeLessThan(2)
+  expect(button!.x - role!.x - role!.width).toBeGreaterThan(0)
+  expect(button!.x - role!.x - role!.width).toBeLessThan(20)
+  await expect(page.getByLabel('Role', { exact: true })).toHaveCount(1)
 
   await another(page).click()
   await empty()
   await choose(page, 'Yasuo')
   await expect(picked.locator('.picked')).toContainText('Yasuo')
+})
 
-  // Opened from the sidebar it asks again, also when it is the open page. The role stays.
-  await page.getByLabel('Role', { exact: true }).selectOption('Top')
+test('@spec CNTR-006.S5 CNTR-006.S6 CNTR-005.S4 the page stays as it was left until it is cleared', async () => {
+  const { app, page } = await openChoice()
+  const role = page.getByLabel('Role', { exact: true })
+  const mine = page.getByRole('checkbox', { name: 'Include my results' })
+  const clear = page.getByRole('button', { name: 'Clear', exact: true })
+  const top = () => page.getByRole('main').evaluate((element) => element.scrollTop)
+  // On the first visit there is nothing to clear.
+  await expect(clear).toHaveCount(0)
+  await choose(page, 'Zed')
+  await shoot(app, page, 'counter')
+  await mine.uncheck()
+  await row(page, 'Syndra').click()
+  // Low enough that the page has to scroll.
+  await resize(app, 960, 600)
+  await page.getByRole('main').evaluate((element) => element.scrollTo({ top: 120 }))
+  await expect.poll(top).toBe(120)
+  const asLeft = async () => {
+    await expect(into(page, 'Zed')).toBeVisible()
+    await expect(detail(page)).toContainText('Syndra into Zed')
+    await expect(mine).not.toBeChecked()
+    await expect.poll(top).toBe(120)
+  }
+  // By the sidebar.
+  await go(page, 'Overview')
+  await expect(into(page, 'Zed')).toHaveCount(0)
   await go(page, 'Counter pick')
-  await expect(page.getByLabel('Role', { exact: true })).toHaveValue('TOP')
-  await page.getByLabel('Role', { exact: true }).selectOption('Mid')
-  await choose(page, 'Yasuo')
+  await asLeft()
+  // By the status bar and by the other area.
+  await page.getByRole('contentinfo').getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Team', exact: true }).click()
+  await page.getByRole('button', { name: 'Solo', exact: true }).click()
+  await asLeft()
+  // By a click on the page that is open already.
+  await go(page, 'Counter pick')
+  await asLeft()
+  // A new choice of the role stays too.
+  await role.selectOption('Top')
   await go(page, 'Overview')
   await go(page, 'Counter pick')
-  await empty()
-  await expect(page.getByLabel('Role', { exact: true })).toHaveValue(MIDDLE)
+  await expect(role).toHaveValue('TOP')
+  await expect(region(page, 'They picked')).toContainText('Zed')
+  await role.selectOption('Mid')
+
+  await clear.click()
+  await expect(page.getByRole('heading', { name: 'Which champion did they pick?' })).toBeVisible()
+  await expect(search(page)).toBeFocused()
+  await expect(role).toHaveValue(MIDDLE)
+  await expect(clear).toHaveCount(0)
+  await go(page, 'Overview')
+  await go(page, 'Counter pick')
+  await expect(search(page)).toBeFocused()
+  await choose(page, 'Zed')
+  await expect(mine).toBeChecked()
+  await expect(detail(page)).toContainText('Ahri into Zed')
+})
+
+test('@spec CNTR-014.S1 CNTR-014.S2 CNTR-014.S3 the guide for an answer opens in the browser or is copied', async () => {
+  const JUNGLE = 'JUNGLE'
+  const { app, page } = await openChoice({ games: many(6, 4, WUKONG, SYLAS, { role: JUNGLE, against: { JUNGLE: SYLAS } }), pairs: null })
+  await choose(page, 'Sylas')
+  // Neither the browser nor the clipboard of this PC is touched.
+  await app.evaluate(({ shell, clipboard }) => {
+    const used: string[] = []
+    Object.assign(globalThis, { used })
+    shell.openExternal = async (url) => void used.push(`open ${url}`)
+    clipboard.writeText = async (text) => void used.push(`copy ${text}`)
+  })
+  const used = () => app.evaluate(() => (globalThis as unknown as { used: string[] }).used)
+  const address = 'https://www.skill-capped.com/lol/guides/builds/monkeyking/jungle'
+  const guide = detail(page).locator('.guide')
+  await expect(guide).toContainText('Guide for Wukong at Skill Capped')
+  await guide.getByRole('button', { name: 'Open' }).click()
+  await expect.poll(used).toEqual([`open ${address}`])
+  await guide.getByRole('button', { name: 'Copy' }).click()
+  await expect(guide.getByRole('button', { name: 'Copied' })).toBeVisible()
+  await expect(guide.getByRole('status')).toHaveText('Copied')
+  expect(await used()).toEqual([`open ${address}`, `copy ${address}`])
+  // Afterwards it can be copied again.
+  await expect(guide.getByRole('button', { name: 'Copy' })).toBeVisible({ timeout: 8_000 })
+  // Only a champion and a role get through, never an address. The guard of every test sees that the app loads nothing itself.
+  const refused = await page.evaluate(() =>
+    Promise.all(
+      [['https://example.org', 'JUNGLE'], [62, 'https://example.org'], [999_999, 'JUNGLE']].map(([champion, role]) =>
+        window.api.openGuide(champion as number, role as 'JUNGLE').then(() => 'opened', () => 'refused'),
+      ),
+    ),
+  )
+  expect(refused).toEqual(['refused', 'refused', 'refused'])
+  expect(await used()).toHaveLength(2)
 })
 
 test('@spec CNTR-005.S1 CNTR-005.S2 CNTR-008.S1 CNTR-008.S5 what to play into a pick, with all parts', async () => {
@@ -283,6 +370,8 @@ test('@spec CNTR-013.S1 CNTR-013.S2 CNTR-013.S3 CNTR-013.S4 CNTR-008.S4 with and
   await expect(mine).not.toBeChecked()
   await go(page, 'Overview')
   await go(page, 'Counter pick')
+  await expect(mine).not.toBeChecked()
+  await another(page).click()
   await choose(page, 'Zed')
   await expect(mine).not.toBeChecked()
   await expect(names(page)).toHaveText(['LeBlanc', 'Ahri', 'Syndra'])
@@ -322,7 +411,7 @@ test('@spec CNTR-009.S1 CNTR-009.S2 CNTR-010.S1 CNTR-010.S3 CNTR-010.S4 a mark a
   await note(page).fill('Save the charm')
   await go(page, 'Overview')
   await go(page, 'Counter pick')
-  await choose(page, 'Yasuo')
+  await expect(into(page, 'Yasuo')).toBeVisible()
   await expect(cell(page, 'Ahri', 'note')).toHaveText('Save the charm')
   await another(page).click()
   await choose(page, 'Zed')

@@ -16,13 +16,14 @@ export const poolInputs = {
   savePlan: z.tuple([championId, z.number().int().min(GOAL.least).max(GOAL.most), z.string().max(NOTE_LENGTH)]),
 }
 
-/** spec: CNTR-005 to CNTR-010, CNTR-013 */
+/** spec: CNTR-005 to CNTR-010, CNTR-013, CNTR-014 */
 export const counterInputs = {
   getCounterPick: z.tuple([z.enum(ROLES).nullable(), championId.nullable(), z.boolean()]),
 
   setMark: z.tuple([championId, championId, z.enum(MARKS).nullable()]),
   saveMatchupNote: z.tuple([championId, championId, z.string().max(MATCHUP_NOTE_LENGTH)]),
   openSource: z.tuple([z.enum(PUBLIC_SOURCES)]),
+  guide: z.tuple([championId, z.enum(ROLES)]),
 }
 
 const id = z.string().max(100)
@@ -46,6 +47,7 @@ export const teamInputs = {
             me: z.boolean(),
             role: z.enum(ROLES).nullable(),
             substitute: z.boolean(),
+            captain: z.boolean().optional(),
             riotIds: z.array(text).max(100),
           }),
         )

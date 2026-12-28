@@ -508,6 +508,9 @@ export interface Api {
   getDraft(fixtureId: string, number: number): Promise<DraftPage | null>
   /** Opens the website of a source in the browser. */
   openSource(source: PublicSource): Promise<void>
+  /** The guide for a champion in a role, to the browser or into the clipboard. The app core builds its address (CNTR-014). */
+  openGuide(championId: number, role: Role): Promise<void>
+  copyGuide(championId: number, role: Role): Promise<void>
   addAccount(riotId: string, region: RegionId): Promise<AddResult>
   /** Gives an account that Riot no longer finds its current Riot ID. */
   reconnectAccount(id: string, riotId: string): Promise<AddResult>
@@ -521,5 +524,9 @@ export interface Api {
   changeFolder(action: FolderAction): Promise<FolderResult>
   /** Looks for the data again after a problem (SET-011.S2). */
   tryAgain(): Promise<void>
+  /** Shows the log file in the file manager (SET-014.S2). */
+  openLog(): Promise<void>
+  /** An error of the pages, for the log. The core keeps only what is safe (SET-014.S1). */
+  reportError(name: string, stack: string): Promise<void>
   onChange(listener: () => void): () => void
 }

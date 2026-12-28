@@ -38,6 +38,20 @@ it('creates a new file and keeps what was recorded', async () => {
   again.close()
 })
 
+it('@spec SET-005.S4 forgets the error of a source that answers again, and of no other one', async () => {
+  const store = open()
+  await store.recordError('riot', 100, 'server')
+  await store.recordError('opgg', 100, 'limit')
+  await store.recordSuccess('riot', 200)
+  expect(await store.sources()).toMatchObject([
+    { source: 'riot', lastSuccessAt: 200, lastErrorAt: null, lastError: null },
+    {},
+    { source: 'opgg', lastSuccessAt: null, lastErrorAt: 100, lastError: 'limit' },
+    {},
+  ])
+  store.close()
+})
+
 it('@spec SET-008.S1 leaves a damaged file unchanged', async () => {
   const store = open()
   for (let i = 0; i < 200; i++) await store.recordSuccess('riot', i)
@@ -181,7 +195,7 @@ it('@spec ACC-013.S1 a data file of the version before keeps every account and m
   expect((await store.courses(['acc'])).filter(({ state }) => state === 'open')).toHaveLength(300)
   store.close()
   const after = new Database(file, { readonly: true })
-  expect(after.pragma('user_version', { simple: true })).toBe(9)
+  expect(after.pragma('user_version', { simple: true })).toBe(10)
   after.close()
 })
 
@@ -215,6 +229,35 @@ it('@spec ACC-013.S1 MATCH-005.S1 a data file from before the results of Riot ke
     },
   ])
   expect(await store.fixtures.looks()).toEqual(new Map([['f', { taken: [], at: null }]]))
+  store.close()
+})
+
+it('@spec ACC-013.S1 SCOUT-024 a data file from before the captain keeps every team, and nobody is the captain', async () => {
+  const migrations = join(folder, 'drizzle')
+  cpSync('drizzle', migrations, { recursive: true })
+  const journalFile = join(migrations, 'meta/_journal.json')
+  const journal = JSON.parse(readFileSync(journalFile, 'utf8')) as { entries: unknown[] }
+  writeFileSync(journalFile, JSON.stringify({ ...journal, entries: journal.entries.slice(0, 9) }))
+  const before = openStore(file, migrations)
+  if (!before.ok) throw new Error(before.problem)
+  before.store.close()
+
+  const db = new Database(file)
+  expect(db.pragma('user_version', { simple: true })).toBe(9)
+  db.exec(`insert into team (id, updated_at, kind, name, kept, created_at, whole_season) values ('own', 1, 'own', '', 0, 1, 1), ('them', 1, 'enemy', 'Owls', 0, 2, 0)`)
+  const player = db.prepare('insert into team_player (id, updated_at, team_id, name, role, substitute, position, me) values (?, 1, ?, ?, ?, ?, ?, ?)')
+  player.run('p1', 'own', 'Me', 'TOP', 0, 0, 1)
+  player.run('p2', 'own', 'Kai', null, 1, 1, 0)
+  player.run('p3', 'them', 'Owl', 'MIDDLE', 0, 0, 0)
+  const all = () => ['team', 'team_player'].map((name) => db.prepare(`select * from ${name} order by id`).all() as object[])
+  const old = all()
+
+  const store = open()
+  const who = async () => (await store.teams.list()).map(({ id, players }) => [id, players.map(({ name, captain }) => [name, captain])])
+  expect(await who()).toEqual([['own', [['Me', false], ['Kai', false]]], ['them', [['Owl', false]]]])
+  // Not a single value has changed, there is only one more.
+  expect(all()).toEqual([old[0]!.map((row) => ({ ...row, captain: null })), old[1]])
+  db.close()
   store.close()
 })
 

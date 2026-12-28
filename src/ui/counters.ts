@@ -2,7 +2,7 @@ import type { Role } from '../core/match'
 import type { PageProps } from './PageBar'
 import type { Entries } from './useEntries'
 
-/** What the player has chosen on SCR-counter. It stays while the app is open, only the enemy is asked for again. spec: CNTR-005.S4, CNTR-006.S3, CNTR-013.S4 */
+/** What the player has chosen on SCR-counter. It stays while the app is open. spec: CNTR-005.S4, CNTR-006.S5, CNTR-013.S4 */
 export interface CounterView {
   /** The own results count, or only the public numbers. */
   ownResults: boolean

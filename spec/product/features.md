@@ -189,11 +189,28 @@ Other people's accounts next to the own ones (boss, 2026-12-28). It can come ver
 
 A short description of the features and the rules behind them (boss, 2026-12-28). Written once everything for teamplay is ready, so that it describes what is really there.
 
-- Holds the exact maths: estimate, win rate to expect in a matchup, how sources are merged, how much own games count, cost of a ban, team comparison and picking — later
-- **Small on purpose**, else nobody reads it: about one screen per feature with what it does, the formula, one worked example, and where the numbers come from — later
+- **Organised by use cases, not by pages** (boss, 2026-12-29): a short list of what somebody wants to do, each with a few words on how to do it. "Like this everyone knows where and how to begin" — later
+- The maths stands behind it, for those who want to look it up: estimate, win rate to expect in a matchup, how sources are merged, how much own games count, cost of a ban, team comparison and picking — later
+- **Small on purpose**, else nobody reads it: a use case has at most four steps and one picture; the maths has about one screen per feature with the formula, one worked example, and where the numbers come from — later
 - The formulas are taken from the requirements and ADR-0005, and the examples are the tested ones, so that the text and the app say the same
 
-**To decide then:** where it is read. Proposal: a page in the app that the numbers link to.
+| Area | I want to … | Begins on |
+|---|---|---|
+| First steps | connect the app to Riot and add my accounts | first start |
+| Solo | counter my lane opponent | Champions, counter pick |
+| Solo | see my best champions | Champions |
+| Solo | get an overview of all my accounts | Statistics |
+| Solo | find out against whom I lose | Champions, details of a champion |
+| Teamplay | enter our team or an enemy team | Teams |
+| Teamplay | analyse the next match: how we win, what to ban | Overview (Team) |
+| Teamplay | know which champions each of us can play | Overview (Team), Champions |
+| Teamplay | look at one player | Teams or Overview, click on the player |
+| Teamplay | get live help with the draft | Matches, open the match |
+| Teamplay | enter or load the result afterwards | Matches |
+
+"Counter my lane opponent", "see my best champions", "get an overview", "analyse the next match" and "live help" are the examples of the boss; the others are a proposal. The list is checked against the app when it is written.
+
+**To decide then:** where it is read. Proposal: a page "How to" in the app, where each use case has a button that opens the right page, and the numbers link to their maths.
 
 ## Ideas parking lot
 

@@ -222,6 +222,17 @@
   border: 1px dashed var(--ink-head);
   border-radius: 2px;
 }
+/* Beside the name of a player, wherever the own team is listed. */
+b > small.captain {
+  display: inline-block;
+  padding: 0 4px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 15px;
+  color: var(--ink-head);
+  border: 1px solid;
+  border-radius: 2px;
+}
 .teams-correct {
   display: flex;
   flex-wrap: wrap;

@@ -63,3 +63,14 @@ Word for word where it matters, shortened elsewhere. Input for the spec, not a d
 - "Is there any way you can actually do draft predictions, recommendations, picks and what else, and then you can actually verify with some data source? So we have our base data, and you analyse it and check the analysis against some analysis which exists statically already on other sites. Give it a think."
 - Answered: yes, best with real games. Hide the result of stored matches, let the rules predict picks and winner, compare with simple guessing. Advice that does not beat guessing goes or stays silent. Other sites only as a second check, because much of the base data comes from them.
 - Then: "I want you to actually do that, you do analysis with random created data and do predictions and then actually confirm the results! So do it iteratively for getting the math etc right. We don't want an AI but a predictable algorithm you can discover. This is really the core and the one feature which actually gives this app its speciality, something I couldn't find in other apps as specific."
+
+# Fourth note, the page Teams (2026-12-29)
+
+- After the mockup of the team analysis: "yeah looks fresh! build it".
+- Our team: "The players should be more differentiated, I can barely see a visual difference. Add an icon instead of the lane text. Make the accounts text in gold a tiny bit smaller and probably cursive or something, a bit more subtle."
+- "This whole teams section is hard to overview, all looks very similar and all is super bloated together."
+- The new page Teams, after the mockup: "Build it".
+
+# Fifth note, the docs (2026-12-29)
+
+- "For the final docs we will make, we organise it against use cases. We just have a list of main use cases and then we show in a few words how to use it then." Solo: counter lane opponent, see my best champs, get overview. Teamplay: analyse upcoming match, get live help with draft. "Like this everyone knows where and how to begin."

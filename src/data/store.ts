@@ -84,7 +84,7 @@ export interface Store {
   teams: TeamStore
   fixtures: FixtureStore
   /** spec: DRAFT-016 — adds the damage of so many stored matches that are not counted yet. Returns how many it went through. */
-  countDamage(limit: number, at: number): Promise<number>
+  countDamage(limit: number, at: number, failed?: (error: unknown) => void): Promise<number>
   /** Damage to champions of each champion over the stored matches, and in how many games. */
   damage(): Promise<Map<number, DamageSum>>
   /** What the public sources say about these champions against the enemies of every role. spec: DRAFT-012 */
@@ -502,7 +502,7 @@ function createStore(sqlite: Database.Database): Store {
   return {
     teams: createTeamStore(db, () => (lastCourses = undefined)),
     fixtures: createFixtureStore(db, (change) => writeFor([], change)),
-    async countDamage(limit, at) {
+    async countDamage(limit, at, failed) {
       const waiting = db
         .select({ id: match.id, outcome: match.outcome, body: matchRaw.body })
         .from(match)
@@ -518,7 +518,7 @@ function createStore(sqlite: Database.Database): Store {
             try {
               if (outcome === 'finished' && body) addDamage(tx, gunzipSync(body).toString('utf8'), at)
             } catch (error) {
-              console.error(error)
+              failed?.(error)
             }
             tx.update(match).set({ damageCounted: true }).where(eq(match.id, id)).run()
           }
@@ -556,8 +556,9 @@ function createStore(sqlite: Database.Database): Store {
         }
       })
     },
+    // spec: SET-005.S4
     recordSuccess: (source, at, sourceVersion) =>
-      record(source, { lastSuccessAt: at, ...(sourceVersion === undefined ? {} : { version: sourceVersion, versionAt: at }) }, at),
+      record(source, { lastSuccessAt: at, lastErrorAt: null, lastError: null, ...(sourceVersion === undefined ? {} : { version: sourceVersion, versionAt: at }) }, at),
     recordError: (source, at, lastError) => record(source, { lastErrorAt: at, lastError }, at),
     async accounts() {
       return db.select().from(account).where(eq(account.own, true)).orderBy(account.position).all()

@@ -7,6 +7,7 @@ import type { StoredTeam } from '../data/teams'
 import { SourceError } from '../sources/http'
 import type { Clock, Priority } from '../sources/limiter'
 import { LIST_SIZE, readMatch, type Riot } from '../sources/riot'
+import { logError } from './log'
 import { enemiesInOrder } from './roster'
 import type { Sync } from './sync'
 
@@ -687,7 +688,7 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
     const stopListening = sync.onStart(() => current.wake.abort())
     done = work(current)
       .catch((error: unknown) => {
-        if (!current.stop.signal.aborted) console.error(error)
+        if (!current.stop.signal.aborted) logError('teams', error)
       })
       .finally(() => {
         stopListening()

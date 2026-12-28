@@ -219,7 +219,8 @@ it('@spec POOL-009.S3 keeps the stored points and goes on when Riot does not ans
   const { sync, status } = await world.state()
   expect(sync).toMatchObject({ stored: 10, open: 0, failed: false })
   expect(sync.lastAt!).toBeGreaterThan(lastAt!)
-  expect(status.sources[0]).toMatchObject({ lastError: 'server' })
+  // The matches came afterwards, so Riot works. spec: SET-005.S4
+  expect(status.sources[0]).toMatchObject({ state: 'working', lastErrorAt: null, lastError: null })
   expect(await world.store.mastery(ids)).toEqual(new Map([[AHRI, 500]]))
 })
 
