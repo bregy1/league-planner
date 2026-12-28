@@ -13,6 +13,8 @@ The current technical truth of the app. All decisions below are accepted (2026-1
 | Where does data come from? | Riot (own matches, mastery, ranks, live game), OP.GG and Lolalytics (counters), Data Dragon (champion names and pictures) | [0003](decisions/ADR-0003-data-sources.md) |
 | Team server (v2) | Cloudflare Workers with D1, free plan, deployed from GitHub. Discord only for login and invites | [0004](decisions/ADR-0004-team-server.md) |
 | Recommendations | Plain maths; AI only explains, from v3 | [0005](decisions/ADR-0005-recommendations.md) |
+| Other people's data | Same database, marked as not own; deleted 14 days after the match day | [0006](decisions/ADR-0006-other-teams-data.md) |
+| Value of a ban | Share of the games × how much better they are on it, compared with our answers | [0007](decisions/ADR-0007-ban-value.md) |
 | Running cost | 0 for v1 and v2; v3 a few cents per AI review | 0004, 0005 |
 
 ## Overview

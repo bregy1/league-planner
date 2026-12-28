@@ -1,0 +1,218 @@
+# Enemy team and comparison (`SCOUT`)
+
+Who is the next opponent, what do they play, what is worth a ban, and what do we answer?
+
+- **Journeys:** J-09 · **Screens:** SCR-teams, SCR-comparison · **NFRs:** NFR-PERF-001, NFR-OFFL-001, NFR-PRIV-001, NFR-ACC-001, NFR-INTL-001 · **Mockup:** `../design/mockups/team.html`
+
+**Games of a player** here: the newest 100 counted games over all accounts of the player. **In the role:** those of them in the role the player has in the team. **Share** of a champion: its games in the role out of all games in the role, without champions that are gone. **Few:** under 10 games on a champion, or under 30 games in the role of a player. All values are win rate points (ADR-0005, ADR-0007). "Own team" is the player and their team mates.
+
+## Requirements
+
+### SCOUT-001 Enter an enemy team
+- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Requirement:** WHEN the player saves an enemy team with a name, a league, a match day and at least one Riot ID, THE SYSTEM SHALL store it at once and show it on SCR-teams.
+- **Rationale:** The boss, 2026-12-28: "add all summoner names a day or two earlier, and then just fetch".
+- **Scenarios:**
+  - **S1** Given a name, "Alpine League", a day and six Riot IDs, when the player saves, then the team stands in the list, sorted by match day with the next one first, also without a connection.
+  - **S2** Given no name, no day or no Riot ID, then nothing is saved, the field with the problem is named, and the input stays.
+  - **S3** Given two Riot IDs of the same person, then they can be put together as accounts of one player.
+  - **S4** Given a Riot ID entered twice in one team, then it is taken once.
+
+### SCOUT-002 Take the Riot IDs from a pasted text
+- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Requirement:** WHEN the player pastes Riot IDs or an OP.GG link for several players, THE SYSTEM SHALL fill the players from it without opening any page.
+- **Rationale:** The match page of the Alpine League has such a link for each team (ADR-0006).
+- **Scenarios:**
+  - **S1** Given names with tags, one per line or separated by commas, then each becomes a player; the first five get the roles top to support, the others are substitutes.
+  - **S2** Given a link with a list of players and a region, then its names and its region are taken over.
+  - **S3** Given a part that is no Riot ID, then it is shown as not readable, and the others are taken.
+
+### SCOUT-003 The own team
+- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Requirement:** THE SYSTEM SHALL keep one own team, in which one player can be "me" and then stands for all accounts in the sidebar.
+- **Rationale:** The team is the same for every comparison, and a new own account belongs to it by itself.
+- **Scenarios:**
+  - **S1** Given the own team with "me" as mid, when an account is added in the sidebar, then its games count for the mid player without any further input.
+  - **S2** Given no own team yet, then SCR-teams and SCR-comparison lead to entering it, and the enemy team can already be looked at.
+  - **S3** Given an account without a tick in the sidebar, then it counts for the team all the same.
+
+### SCOUT-004 Change a team
+- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Requirement:** THE SYSTEM SHALL let the player change every entry of a team at any time, and keep the games of the players that stay.
+- **Rationale:** Line-ups change until the last evening.
+- **Scenarios:**
+  - **S1** Given a loaded team, when a player gets another role, then the comparison uses it at once and nothing is loaded again.
+  - **S2** Given a loaded team, when a substitute is added, then only the games of the new player are loaded.
+  - **S3** Given two players with the same role, then one of them is the substitute.
+
+### SCOUT-005 Riot ID not found
+- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Requirement:** IF Riot does not know a Riot ID of a team, THEN THE SYSTEM SHALL say so at this player, with a field for the correct one.
+- **Rationale:** Names are changed often, and pasted lists are old.
+- **Scenarios:**
+  - **S1** Given a wrong tag, then the other players load, and the player says `teams.notFound`; after the correction this player loads too.
+  - **S2** Given no connection or a fault at Riot, then the player is not called "not found"; it is tried again later.
+
+### SCOUT-006 Load the players in the background
+- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Requirement:** WHILE no own update is running, THE SYSTEM SHALL load rank, mastery and the newest 100 ranked games of every player in a team whose match day has not passed, and of the own team.
+- **Rationale:** ADR-0006. Own accounts come first, and Riot's limits are shared.
+- **Scenarios:**
+  - **S1** Given an own update, then no match of a team is asked for until it has ended; if one starts while a team loads, the team waits.
+  - **S2** Given a new team, then rank and mastery of all players come before the first match.
+  - **S3** Given several players, then the one with the fewest loaded games is next, with their newest match; the team with the next match day comes first, and within it nobody gets more than 20 games before everybody has 20.
+  - **S4** Given a player with two accounts, then the newest 100 matches of both together are loaded.
+  - **S5** Given a match that is stored already, then it is not asked for again.
+  - **S6** Given the app is closed while loading, then it goes on after the next start.
+  - **S7** Given a match Riot does not deliver, then the next one is loaded; after three tries it is given up, without a try counting for an own account.
+  - **S8** Given a team player who is one of the own accounts, then the own update loads them and nothing is loaded twice.
+
+### SCOUT-007 Show how far it is
+- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Requirement:** WHILE players of a team are being loaded, THE SYSTEM SHALL show on SCR-teams for each player how many games are loaded, and for the team the expected remaining time.
+- **Rationale:** Loading takes minutes, so the player must see that it goes on and when it is done.
+- **Scenarios:**
+  - **S1** Given 40 of 100 games of a player, then the row says so.
+  - **S2** Given an own update, no connection or an expired key, then the team says what it is waiting for.
+  - **S3** Given a player with fewer than 30 games in the role after loading, then the row says "few games".
+
+### SCOUT-008 Renew before the match
+- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Requirement:** THE SYSTEM SHALL look for new games of a team once a day until its match day, and WHEN the player asks for it.
+- **Rationale:** The last days before a match say most about what somebody practises.
+- **Scenarios:**
+  - **S1** Given a team looked at yesterday and a match day tomorrow, when the app starts, then new games are loaded.
+  - **S2** Given a match day in the past, then nothing is loaded any more without a click.
+  - **S3** Given "Renew", then every player is looked at again, also after an hour.
+
+### SCOUT-009 Delete an enemy team
+- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Requirement:** THE SYSTEM SHALL delete an enemy team with all its data 14 days after its match day, unless the player keeps it, and WHEN the player deletes it.
+- **Rationale:** Data of other people is kept only as long as it is needed.
+- **Scenarios:**
+  - **S1** Given a match day 15 days ago, when the app is open or starts, then the team, its accounts, ranks, mastery and games are gone.
+  - **S2** Given "Keep", then it stays until the player deletes it.
+  - **S3** Given a match that an own account or a player of another team played as well, then the match stays, and nothing changes in the own numbers.
+  - **S4** Given the player deletes a team, then the app asks once and says what will be gone.
+  - **S5** Given a team in the list, then the day of its deletion is shown.
+
+### SCOUT-010 Never mixed with the own numbers
+- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Requirement:** THE SYSTEM SHALL leave accounts and games of other people out of everything outside the area "Team".
+- **Rationale:** The most important rule of the storage (ADR-0006).
+- **Scenarios:**
+  - **S1** Given own accounts and any teams, then every page of the area "Solo", the sidebar and the number of stored matches are the same as without the teams, also after an own update and after the teams were deleted.
+  - **S2** Given an opponent who already played on a new season's patch, then the season on the own pages does not change because of it.
+  - **S3** Given a team player whose account is then added in the sidebar, then it becomes an own account and all its games are loaded (ACC-009).
+  - **S4** Given an own account that is also in a team, when it is removed from the sidebar or the team is deleted, then the other one keeps its games.
+
+### SCOUT-011 Suggest the role
+- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Requirement:** WHEN a player of an enemy team played another role more often than the one set by the app, THE SYSTEM SHALL suggest that role with its number of games.
+- **Rationale:** A pasted list does not say who plays what.
+- **Scenarios:**
+  - **S1** Given a player listed as top by the order of the names with 70 of 80 games as support, then the row offers "Support, 70 games", and a click takes it over.
+  - **S2** Given a role the player of the app chose, then nothing is suggested.
+
+### SCOUT-012 Both teams side by side
+- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Requirement:** THE SYSTEM SHALL show on SCR-comparison for each role both players with rank and number of games, and their champions in the role by share, each with games and win rate.
+- **Rationale:** The boss, 2026-12-28: "see what champs they play totally", "really compare the two teams".
+- **Scenarios:**
+  - **S1** Given 104 of 135 games in the role on Fiora, 63 won, then the row says 77%, 104 games and 61%.
+  - **S2** Given more than six champions of a player, then the six most played are shown, and a button shows all.
+  - **S3** Given two players of a role, then their ranks and games stand side by side, without a verdict who is better, and the page says that win rates are against players of their own rank.
+  - **S4** Given a champion both teams play, one with fewer than 10 games, or one with 8 or more games in the last 14 days that are at least 60% of all, then it is marked as such.
+  - **S5** Given an enemy with 5 games or more in another role, then the most played champion there is named with that role.
+  - **S6** Given several enemy teams, then the one with the next match day is chosen, and another one can be.
+  - **S7** Given a role without a player or a player without a game in it, then the column says so.
+
+### SCOUT-013 Something to see before the games are there
+- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Requirement:** WHILE fewer than 20 games of a player are loaded and more are to come, THE SYSTEM SHALL show the champions of this player by mastery, without a ban value.
+- **Rationale:** Mastery is there after one request, games take minutes.
+- **Scenarios:**
+  - **S1** Given only the mastery of an enemy, then the six champions with the most points are shown with their points, and the page says that games follow.
+  - **S2** Given 20 loaded games, then the games are shown and the ban values appear.
+
+### SCOUT-014 What a ban takes away
+- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Requirement:** THE SYSTEM SHALL calculate for each champion of an enemy the ban value as share × (their estimate − our best answer, minus the same over their other champions weighted by games), as ADR-0007 describes.
+- **Rationale:** Counting games alone would put a champion at the top that we answer well (ADR-0007).
+- **Scenarios:**
+  - **S1** Given the teams of the mockup, then Fiora has +8 with the parts +9.1 (better on it) and +1.3 (harder for us) and a range from +2 to +14, and Pyke +4 with a range from −3 to +11.
+  - **S2** Given a player with a single champion, then the others count as one the player would have to learn.
+  - **S3** Given no champion of ours with 10 games or more in the role, then the average of our player is the answer.
+  - **S4** Given no public numbers for a pair, then the matchup counts as 0 and the page says so.
+  - **S5** Given a champion with fewer than 10 games, then it gets no value and is called "too few games".
+
+### SCOUT-015 What is worth a ban
+- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Requirement:** THE SYSTEM SHALL list the champions of the enemy line-up whose ban value is 2 or more, the highest first, each with its reason and how certain it is.
+- **Rationale:** The boss, 2026-12-28: "what would make sense to ban, like one tricks and most played champs". Riot's rules ask for a choice with reasons, not an order.
+- **Scenarios:**
+  - **S1** Given a range completely above 0, then it says `comparison.worth`; else `comparison.probably`.
+  - **S2** Given two values less than 2 points apart and one player with under 30 games, then that one stands second and says "few games".
+  - **S3** Given a champion with 35% share or more that is not listed, then it is named with the reason, such as a good answer of ours.
+  - **S4** Given nothing with 2 or more, then the page says that no ban stands out.
+
+### SCOUT-016 Details of an enemy champion
+- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Requirement:** WHEN the player chooses a champion of an enemy, THE SYSTEM SHALL show the parts of its ban value, the answers of our player in this role with their parts, and the record of the enemy on it.
+- **Rationale:** The boss, 2026-12-28: "also possible counters".
+- **Scenarios:**
+  - **S1** Given Gnar with an estimate of 54.1 and a matchup of +1.2, then the total is 55.3, and it stands first as "best"; answers less than 2 points behind say "tie".
+  - **S2** Given an answer with fewer than 10 games, then it stands after the others and says "few games".
+  - **S3** Given the record, then games, win rate, games in the last 14 days, last played and mastery are shown, and the accounts of the player with their ranks.
+  - **S4** Given the first visit, then the most valuable ban is chosen.
+
+### SCOUT-017 Details of an own champion
+- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Requirement:** WHEN the player chooses a champion of the own team, THE SYSTEM SHALL show how it stands against each champion of the lane opponent.
+- **Rationale:** The other direction of the same question: which of our champions is safe to pick?
+- **Scenarios:**
+  - **S1** Given Gnar against four champions with matchups of +3.4, +2.3, +2.3 and +1.2, then the page says "good against 3 of 4" and lists them with matchup and total.
+
+### SCOUT-018 Champions that are gone
+- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Requirement:** WHEN the player marks a champion as gone, THE SYSTEM SHALL calculate shares, ban values and answers without it for both teams.
+- **Rationale:** In a fearless series a champion picked once is gone for the following games. Bans are marked the same way.
+- **Scenarios:**
+  - **S1** Given Fiora is gone, then it stays visible as crossed out, Jax has 55% of the remaining games, and Fiora is no answer and no ban.
+  - **S2** Given "back", then everything is as before; "Reset" brings all back.
+  - **S3** Given the page is left and opened again, then the choice is kept while the app is open, for this enemy team.
+  - **S4** Given the keyboard, then G marks the chosen champion.
+
+### SCOUT-019 They picked …
+- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Requirement:** WHEN the player types the beginning of a champion's name on SCR-comparison, THE SYSTEM SHALL choose that champion on the board.
+- **Rationale:** In the draft there are seconds, not minutes.
+- **Scenarios:**
+  - **S1** Given "lee" and Enter, then Lee Sin of the enemy is chosen and its answers are shown.
+  - **S2** Given a champion that neither team shows, then the page says "not on the board".
+
+### SCOUT-020 Play with the substitute
+- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Requirement:** WHEN the player chooses a substitute in the head of a role, THE SYSTEM SHALL calculate the comparison with this player.
+- **Rationale:** Teams of both leagues have stand-ins.
+- **Scenarios:**
+  - **S1** Given Murmel for Lawine in the jungle, then the board, the bans and the answers use Murmel's champions.
+  - **S2** Given a substitute of the own team, then the answers are those of the substitute.
+
+### SCOUT-021 Two areas in the sidebar
+- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Requirement:** THE SYSTEM SHALL offer a switch between the areas "Solo" and "Team" at the top of the sidebar, each with its own pages.
+- **Rationale:** `../design/direction.md`, rule 2.
+- **Scenarios:**
+  - **S1** Given the area "Solo" on the page Statistics, when the player switches to "Team" and back, then Statistics is open again.
+  - **S2** Given the area "Team", then the accounts of the sidebar are not shown, because they do not filter anything there.
+
+## Later
+
+- **Games of the league itself** (tournament codes), apart from the ranked ones. They say most about a team, but players report that Riot does not deliver them since April 2026. First a test with one own account decides whether this can be built (ADR-0006, A-79).
+
+## Out of scope
+
+- A number for the strength of a player or a team, and a prediction who wins: Riot forbids alternatives to its ranking, and it would be guessing.
+- Reading the pages of the leagues by itself.
+- Order of picks and bans, sides, synergies: DRAFT.

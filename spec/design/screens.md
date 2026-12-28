@@ -2,7 +2,7 @@
 
 Navigation, screen inventory and the states of every screen. Behaviour lives in the requirements (`product/`); this file says where it appears. Look and feel come from `direction.md` and `tokens.md`; the mockup shows the target picture.
 
-Screens are added here when their area gets requirements. This is the state for slices 0 to 5.
+Screens are added here when their area gets requirements. This is the state for slices 0 to 5 and the enemy team.
 
 ## Navigation map
 
@@ -11,10 +11,10 @@ Screens are added here when their area gets requirements. This is the state for 
   - key stored → SCR-overview
   - stored data not readable → message with the file location (SET-008)
 - SCR-shell (around every page except SCR-setup)
-  - Sidebar: pages, account boxes, "Add account" → SCR-add-account
+  - Sidebar: switch between Solo and Team, pages; in Solo the account boxes and "Add account" → SCR-add-account
   - Status bar: sources, update, settings → SCR-settings
 
-A page appears in the sidebar once it is built; there are no dead entries. The switch between Solo and Team appears with the first team page (A-18).
+A page appears in the sidebar once it is built; there are no dead entries. Each of the two areas opens with the page shown there last (SCOUT-021).
 
 ## Inventory
 
@@ -29,6 +29,8 @@ A page appears in the sidebar once it is built; there are no dead entries. The s
 | SCR-pool | Champion pool | POOL | Sidebar, group "Champions" |
 | SCR-matchups | Matchups | CNTR | Sidebar, group "Champions" |
 | SCR-counter | Counter pick | CNTR | Sidebar, group "In game" |
+| SCR-teams | Teams | SCOUT | Sidebar, area Team, group "Prepare" |
+| SCR-comparison | Comparison | SCOUT | Sidebar, area Team, group "Prepare"; "Compare" on SCR-teams |
 | SCR-settings | Settings | SET | Right end of the status bar |
 | SCR-storage | Change storage folder (dialog) | SET | SCR-settings, message about missing data |
 
@@ -44,9 +46,9 @@ A page appears in the sidebar once it is built; there are no dead entries. The s
 
 ### SCR-shell Frame
 - **Purpose:** navigation, whose data, how fresh.
-- **Requirements:** SET-003, SET-005, ACC-002 to ACC-011, ACC-014
+- **Requirements:** SET-003, SET-005, ACC-002 to ACC-011, ACC-014, SCOUT-021
 - **States:**
-  - **default:** account boxes with checkbox, name, rank; status bar with patch, stored matches, sources, last update
+  - **default:** switch between Solo and Team; in Solo account boxes with checkbox, name, rank; status bar with patch, stored matches, sources, last update
   - **account not found:** field for the current Riot ID in its box (SET-004)
   - **matches missing:** the status bar says how many will be tried again and how many are not available
   - **empty:** no account: only "Add account"
@@ -125,6 +127,34 @@ A page appears in the sidebar once it is built; there are no dead entries. The s
   - **default:** the champion with a picture and a search for another one, hardest, easiest and most met; the list in three groups; beside it the chosen row; "Include my results" at the top
   - **empty pool:** `counter.nobody` with a button to the champion pool
   - **only public numbers, loading, error, offline:** as on SCR-counter
+
+### SCR-teams Teams
+- **Purpose:** who is our team, who is the next opponent, and is their data there?
+- **Reached from:** the sidebar, area Team
+- **Requirements:** SCOUT-001 to SCOUT-009, SCOUT-011
+- **States:**
+  - **default:** our team; table of enemy teams with league, match day, players, data and the day of deletion; the players of the chosen team with role, games and result
+  - **no own team:** the box says what it is for, with a button to enter it
+  - **no enemy team:** a sentence with the button "New enemy team"
+  - **entering or changing a team:** name, league, match day, field for pasted Riot IDs or an OP.GG link, table of players; problems stand at their field
+  - **loading:** games per player, progress and remaining time of the team
+  - **waiting:** own update, no connection or expired key (SCOUT-007.S2)
+  - **player not found:** field for the correct Riot ID in the row
+  - **deleting:** asks once and says what will be gone
+
+### SCR-comparison Comparison
+- **Purpose:** what do they play, what is worth a ban, and what do we answer?
+- **Reached from:** the sidebar, area Team; "Compare" on SCR-teams
+- **Requirements:** SCOUT-012 to SCOUT-020
+- **States:**
+  - **default:** the enemy team, match day and age of the data; what is worth a ban; five roles with both players and their champions; details of the chosen champion
+  - **first minutes:** champions by mastery, no ban values, and a sentence that games follow
+  - **few games:** marked at the player and at the value
+  - **later game of the series:** champions that are gone are crossed out, with "Reset"
+  - **own champion chosen:** how it stands against the champions of the opponent
+  - **no enemy team or no own team:** what is missing, with a button to SCR-teams
+  - **no ban stands out:** a sentence in place of the list
+  - **offline:** same as default, with the age of the data
 
 ### SCR-settings Settings
 - **Purpose:** change the key and the storage folder, see the sources in detail, read the Riot notice.

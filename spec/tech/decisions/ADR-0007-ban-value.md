@@ -1,7 +1,7 @@
 # ADR-0007 What a ban takes away from a player
 
-- **Status:** proposed · **Date:** 2026-12-28
-- **Decided by:** — · **Prepared by:** Claude, checked by a second agent with own calculations
+- **Status:** accepted · **Date:** 2026-12-28
+- **Decided by:** the boss, with "Build it" on the mockup · **Prepared by:** Claude, checked by a second agent with own calculations
 - **Affected spec IDs:** SCOUT, DRAFT
 - **Supersedes:** ADR-0005, point 5 (bans) · **Superseded by:** —
 
@@ -44,4 +44,8 @@ What a ban takes away has two parts that can be shown: how much better they are 
 - **C) Share of the games alone:** would put a champion we answer well at the top.
 
 **Recommendation (Claude):** A. Reversal cost: low.
+
+## Decision
+
+A. Accepted with the mockup on 2026-12-28.
 **Not verified:** how well the values fit real matches. The constants (600, 60%, 6 points, 8 and 11) are derived from [one study on learning a champion](https://winrate.gg/articles/how-many-games-to-learn-a-champion), [one on mastery](https://itero.gg/articles/mastery-a-statistical-summary) and an own simulation; they live in one place and can be changed.

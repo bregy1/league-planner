@@ -10,7 +10,7 @@
 | LIVE | Live game | Who am I playing with and against | v1 | MVP | not started |
 | TEAM | Teams | Create, invite, share champion pools | v2 | later | not started |
 | DRAFT | Draft helper | Who can play what, best picks against a whole team | v2 | later | not started |
-| SCOUT | Enemy team and comparison | Compare the own team with the next opponent before match day | v2 | later | not started |
+| SCOUT | Enemy team and comparison | Compare the own team with the next opponent before match day | v2 | MVP | approved |
 | LOOK | Account lookup | Look at other people's accounts, keep friends, let the rest go | v2 | later | not started |
 | REVW | Game review with AI | Explain a finished game, explain draft suggestions | v3 | later | not started |
 
@@ -124,15 +124,17 @@ Each slice is one change request and ends in something usable.
 
 For the matches in the Alpine League and the Prime League (boss, 2026-12-28). A day or two before the match the opponents are known; their names go in once, and the app has the time to load them.
 
-- **Enemy team:** a name, the league, the match day, and the Riot IDs of all players, substitutes included; several accounts per player. Loads in the background and can be renewed before the match — later
-- **Comparison of the two teams**, role by role — later
+- **Enemy team:** a name, the league, the match day, and the Riot IDs of all players, substitutes included; several accounts per player. Loads in the background and can be renewed before the match; deleted 14 days after it — MVP
+- **Comparison of the two teams**, role by role — MVP
   - All champions both teams play, with games, win rate and last played
   - What to ban: players with one main champion, most played champions, and how much a ban takes away from the player
   - Possible counters out of the own champion pools, with the parts of the result (ADR-0005)
+  - Champions that are gone in a fearless series or banned are left out with one click
+- **Games of the league itself** (tournament codes), once a test shows that Riot delivers them — later
 
 **Needs no team server:** both teams can be loaded by their Riot IDs. With the server (TEAM), the own ratings of the team mates are added.
 
-**Requests:** the champion mastery of a player is one request and shows the whole pool at once; 100 games of each of five players are about 500 requests, some 10 minutes with a personal key. So mastery comes first and the games follow in the background.
+**Requests:** the champion mastery of a player is one request and shows the whole pool at once; 100 games of each of seven players are about 700 requests, some 16 minutes. So mastery comes first and the games follow in the background.
 
 ## LOOK — Account lookup
 

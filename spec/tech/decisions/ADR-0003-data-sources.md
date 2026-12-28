@@ -37,7 +37,7 @@ By the boss on 2026-12-27: OP.GG and, scraped, other sites. After the test this 
 
 ## Consequences
 
-- **Rules for scraping:** only champions in the player's pool, once per patch and at most once a day, one request at a time, no way around blocks, source named with a link. An honest program name is sent with each request.
+- **Rules for scraping:** only champions in the player's pool and those the own team plays most (ADR-0006), once per patch and at most once a day, one request at a time, no way around blocks, source named with a link. An honest program name is sent with each request.
 - **No scraped content goes to an AI model.** The robots rules of Lolalytics reserve that. The AI (v3) only gets values we calculated ourselves.
 - **Riot key:** personal key, entered in the settings and stored encrypted. It must not be part of a distributed program, so friends use it through the team server (ADR-0004).
 - **Local client interface (LCU) is not used.** Riot does not support it officially and its future after the 2027 client is unclear.

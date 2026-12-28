@@ -3,7 +3,7 @@
 - **Status:** accepted · **Date:** 2026-12-27
 - **Decided by:** the boss · **Prepared by:** Claude, with a research agent
 - **Affected spec IDs:** POOL, CNTR, DRAFT, REVW
-- **Supersedes:** — · **Superseded by:** —
+- **Supersedes:** — · **Superseded by:** ADR-0007 for point 5
 
 ## Context
 
@@ -23,7 +23,7 @@ Everything is shown as win rate points; 25 points equal 1.0 in log-odds near 50%
 2. **Merged matchup.** Per source, how much better or worse than the two champions' general strength suggests. Averaged by number of games, then reduced by `n / (n + 1000)`, where `n` is the larger source and not the sum, because both probably count the same matches. _Example: 54% in 2,000 games and 56% in 800, with 51% expected, gives +2.4 points._
 3. **Draft value of a pick.** Lane matchup + matchups with the other four enemies + synergy with own picks + how well the player plays it. Shown as four parts and a total. Differences under 2 points count as a tie.
 4. **Coverage.** "Good into 3 of 5" counts the enemies against whom the advantage is reasonably certain.
-5. **Bans.** How hard a champion is for my pool × how often I meet it.
+5. **Bans.** How hard a champion is for my pool × how often I meet it. _For the bans against a team, ADR-0007 replaces this._
 
 The constants (100, 90 days, 1,000) live in one place and are checked against real results once enough games are stored.
 

@@ -1,7 +1,7 @@
 # ADR-0006 Games of other teams: same database, clearly apart, deleted after the match
 
-- **Status:** proposed · **Date:** 2026-12-28
-- **Decided by:** — · **Prepared by:** Claude, with an architecture and a research agent
+- **Status:** accepted · **Date:** 2026-12-28
+- **Decided by:** the boss, with "Build it" on the mockup · **Prepared by:** Claude, with an architecture and a research agent
 - **Affected spec IDs:** SCOUT, LOOK, ACC-013, CNTR-001
 - **Supersedes:** — · **Superseded by:** —
 
@@ -27,6 +27,10 @@ For the comparison the app needs ranks, mastery and games of five to seven oppon
 - **C) A second database file:** shared matches twice; moving and restoring the data folder would need both files.
 
 **Recommendation (Claude):** A. Reversal cost: medium.
+
+## Decision
+
+A. Accepted with the mockup on 2026-12-28.
 
 ## Consequences
 

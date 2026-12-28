@@ -6,13 +6,17 @@ One canonical term per concept. The spec, code identifiers and UI text use these
 |---|---|---|---|---|
 | Account | One League account of the player, identified by its Riot ID | Account | *Account* | profile, summoner |
 | Guest account | Account of somebody else, added in the lookup; kept, or deleted by itself after some days | Guest account | *Gast-Account* | friend, foreign account |
+| Answer | An own champion against one of the enemy, with the win rate to expect | Answer | *Antwort* | counter (for the own champion) |
+| Ban value | What a ban takes away from an enemy, in win rate points (ADR-0007) | Ban value | *Bann-Wert* | ban score, ban priority |
 | Breakdown | The counted games in groups, such as one row per champion or role | Breakdown | *Aufschlüsselung* | — |
 | Champion pool | All champions the player plays, learns or wants to learn | Champion pool | *Champion-Pool* | roster |
 | Counted game | A finished ranked game, solo or flex, that is part of the statistics (STAT-002) | Counted game | *Gewertetes Spiel* | valid game |
 | Draft | Picking and banning before a game | Draft | *Draft* | champ select (as a feature name) |
 | Duo | Two enemies who were in the same game, such as mid and jungle | Duo | *Duo* | pair |
 | Edge | Advantage in win rate points above (+) or below (−) even | Edge | *Vorteil* | advantage score |
+| Enemy team | The next opponent with all its players | Enemy team | *Gegnerteam* | opponents (as a page) |
 | Estimate | The win rate the tool expects from the player on a champion, always with its likely range | Estimate | *Schätzung* | skill score, rating, MMR |
+| Gone | Banned, or picked in an earlier game of the series, so nobody can play it any more | Gone | *Weg* | fearless-banned |
 | Gold difference at 15 (GD@15) | Own gold minus the lane opponent's gold at 15 minutes | Gold difference at 15 | *Golddifferenz bei 15* | gold lead |
 | Likely range | Where the true value lies with 80% certainty | Likely range | *Wahrscheinlicher Bereich* | confidence interval (in the UI) |
 | Mark | The player's own call on a matchup: hard or easy | Mark | *Markierung* | custom counter |
@@ -29,4 +33,6 @@ One canonical term per concept. The spec, code identifiers and UI text use these
 | Season | All patches with the same main number (STAT-008) | Season | *Saison* | split |
 | Source | A place outside the app where data comes from | Source | *Quelle* | provider (in the UI) |
 | Sync | Fetching new matches and ranks for the accounts | Update | *Aktualisieren* | crawl, scrape |
+| Share | Games on a champion out of all games of the player in the role | Share | *Anteil* | pick rate (that one is over everybody) |
+| Substitute | A player who is not in the first line-up | Substitute | *Ersatz* | sub (in the UI) |
 | Team | A group of players who share their champion pools | Team | *Team* | clan, group |

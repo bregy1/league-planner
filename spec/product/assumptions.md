@@ -76,3 +76,15 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-70 | "Include my results" switches all own numbers together: average, skill on the champion, and own games in the matchup. It is ticked at the start of the app | One switch is easier to grasp than three; "official counters" then means exactly what the websites show | Small |
 | A-71 | The learning list is filtered by lane role only; a role holds the champions with 0.5% or more of the public games there. A name typed in full is taken in any role | The boss named roles; the list is stored already, so nothing more has to be loaded | Small |
 | A-72 | The steps of the own rating mean the same as the comparison in POOL-006 | Only then "above my results" can be right or wrong | Small |
+| A-73 | An enemy team is deleted 14 days after the match day, unless "Keep" is set | Told to the boss with the mockup, who said "Build it" | Small |
+| A-74 | The newest 100 ranked games per player, solo and flex together, over all their accounts | Enough for a clear picture, and seven players load in about 16 minutes | Small |
+| A-75 | A match is a best of 3 where a champion picked once is gone for both teams (fearless). Rules of the Alpine League; the boss was told | Marking is by hand, so other rules work too | Small |
+| A-76 | "Me" in the own team stands for all own accounts, ticked or not | The team plays against the person, not against one account | Small |
+| A-77 | Public counter numbers are also loaded for the champions of the own team that have 10 games or more in the role, at most six for each player | Needed for answers of team mates; keeps the number of requests low | Small |
+| A-78 | For a team the newest 100 games count, also those of the last season | At the start of a season nobody has games | Small |
+| A-79 | Games with a tournament code are left out for now | Players report that Riot does not deliver them since April 2026; not tested yet | Medium: a source of information is missing |
+| A-80 | One own team | The boss plays in one | Small |
+| A-81 | A team can have up to 10 players with up to 5 accounts each | More would load for hours | Small |
+| A-82 | The league is one of Alpine League, Prime League or other | The boss named the two | Small |
+| A-83 | The leagues' pages are not read by the app; Riot IDs are pasted | Prime League blocks programs, and one way for both is simpler | Small |
+| A-84 | What is marked as gone is forgotten when the app closes | It belongs to one evening | Small |

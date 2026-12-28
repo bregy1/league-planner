@@ -15,7 +15,7 @@ It looks and works like an engineering tool (a log viewer, a monitoring console)
    | Solo | Analyse | Overview, Statistics |
    | Solo | Champions | Champion pool (with learning plan), Matchups |
    | Solo | In game | Counter pick, Live game |
-   | Team | Prepare | Champion matrix, Opponents |
+   | Team | Prepare | Teams, Comparison, Champion matrix |
    | Team | Tournament | Draft |
 
 4. **Every page has the same skeleton and one eye-catcher.** Title, scope and filters in one bar at the top; below it one large number on the picture of the champion it is about, which leads the eye into the page; then the main table; details of the selected row on the right or below. A page only applies filters it shows.
