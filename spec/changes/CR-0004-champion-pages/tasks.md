@@ -29,7 +29,7 @@
   - **Covers:** NFR-PERF-001.S1 to S3, guards
   - **Touches:** `tests/app/`
   - **Depends on:** CR-0004.T03
-- [ ] **CR-0004.T05** Independent review of code and tests against the requirements
+- [x] **CR-0004.T05** Independent review of code and tests against the requirements
   - **Specialist:** code-reviewer
   - **Depends on:** CR-0004.T03
 

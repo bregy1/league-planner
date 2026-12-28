@@ -215,7 +215,8 @@ export function matchups(games: Game[], enemiesOf: ReadonlyMap<string, Enemy[]>,
   for (const game of games) {
     for (const enemies of opponentsIn(game, enemiesOf.get(game.id) ?? [], kind)) {
       const champions = enemies.map(({ champion }) => champion)
-      const key = champions.map(({ id }) => id).join('+')
+      // The same two are one pair, whichever of them had which role.
+      const key = champions.map(({ id }) => id).toSorted((a, b) => a - b).join('+')
       let matchup = found.get(key)
       if (!matchup) found.set(key, (matchup = { champions, games: [], roles: new Map() }))
       matchup.games.push(game)

@@ -192,6 +192,17 @@ it('@spec STAT-020.S1 STAT-020.S2 solo, flex and the played roles in a fixed ord
   expect(rows(solo.roles)).toEqual([['TOP', 1], ['JUNGLE', 5]])
 })
 
+it('@spec STAT-017.S5 a duo that swaps its roles stays one duo', async () => {
+  play([
+    { role: 'BOTTOM', win: true, against: { BOTTOM: LUX, UTILITY: LEONA } },
+    { role: 'BOTTOM', win: false, against: { BOTTOM: LEONA, UTILITY: LUX } },
+  ])
+  await world.add('A#EUW')
+  const { matchups } = await world.champion(AHRI, {}, 'duo')
+  expect(matchups).toHaveLength(1)
+  expect(matchups[0]).toMatchObject({ games: 2, wins: 1, losses: 1 })
+})
+
 it('@spec STAT-022.S1 lists only the games with this champion, newest first', async () => {
   play([...many(30), ...many(10, { championId: JINX })])
   await world.add('A#EUW')
@@ -199,5 +210,9 @@ it('@spec STAT-022.S1 lists only the games with this champion, newest first', as
   expect(recent).toHaveLength(20)
   expect(new Set(recent.map(({ champion }) => champion.name))).toEqual(new Set(['Ahri']))
   expect(recent.map(({ startedAt }) => startedAt)).toEqual(recent.map(({ startedAt }) => startedAt).sort((x, y) => y - x))
-  expect((await world.champion(AHRI, {}, 'lane', 40)).recent).toHaveLength(30)
+  const all = (await world.champion(AHRI, {}, 'lane', 40)).recent
+  expect(all).toHaveLength(30)
+  // The first ones are the newest, not just any 20.
+  expect(recent.map(({ id }) => id)).toEqual(all.slice(0, 20).map(({ id }) => id))
+  expect(Math.max(...all.slice(20).map(({ startedAt }) => startedAt))).toBeLessThan(recent.at(-1)!.startedAt)
 })

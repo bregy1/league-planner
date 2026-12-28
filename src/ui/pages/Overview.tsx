@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { Champion as ChampionData } from '../../core/types'
 import { Champion } from '../Champion'
 import { GameList, PAGE } from '../GameList'
 import { Lead } from '../Lead'
@@ -18,6 +19,11 @@ export function Overview({ onAllChampions, ...page }: Props) {
   const { t } = useTranslation()
   const { accounts, sync, status, locale, filters, onChampion } = page
   const [recent, setRecent] = useState(PAGE)
+  /** This page counts all roles, so a role chosen elsewhere must not empty the page that opens (A-42). */
+  const openChampion = (champion: ChampionData) => {
+    if (filters.role) page.onFilters({ ...filters, role: null })
+    onChampion(champion)
+  }
   const data = useAnswer(() => window.api.getOverview(filters, recent), [filters, recent, accounts, sync])
   if (!data) return null
   const attempt = pictureAttempt(status, sync)
@@ -41,7 +47,7 @@ export function Overview({ onAllChampions, ...page }: Props) {
               <ShortTable
                 heading={t('stat.by.champion')}
                 blocks={[data.mostPlayed]}
-                name={({ champion }) => <Champion champion={champion!} attempt={attempt} onOpen={onChampion} />}
+                name={({ champion }) => <Champion champion={champion!} attempt={attempt} onOpen={openChampion} />}
                 locale={locale}
               />
             </section>
@@ -62,7 +68,8 @@ export function Overview({ onAllChampions, ...page }: Props) {
             games={data.recent}
             all={data.games}
             onMore={() => setRecent(recent + PAGE)}
-            {...{ onChampion, accounts, attempt, locale }}
+            onChampion={openChampion}
+            {...{ accounts, attempt, locale }}
           />
         </>
       )}

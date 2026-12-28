@@ -39,8 +39,10 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-33 | Fewer than 10 games is "few" in the breakdown | A champion played once and won would lead every sorting | Small |
 | A-34 | From the course of a game the app keeps gold, CS, experience and level of all ten players per minute, not Riot's complete answer | A few kilobytes instead of a very large answer; enough for later statistics on the lane | Small |
 | A-35 | With more than 200 possible points, a trend shows 200 of them, evenly spread, always with the oldest and the newest | More cannot be told apart on a screen, and the page stays fast | Small |
-| A-36 | "Duo" means the pair that matters for the own role: lane opponent and jungler for top and mid, jungler and mid for the jungle, both enemies of the bottom lane for bot and support | The boss named mid and jungle; on the bottom lane the pair stands opposite | Small |
+| A-36 | "Duo" means the pair that matters for the own role: lane opponent and jungler for top and mid, jungler and mid for the jungle, both enemies of the bottom lane for bot and support. The same two champions are one duo, whichever of them had which role | The boss named mid and jungle; on the bottom lane the pair stands opposite | Small |
 | A-37 | At 15 minutes, up to 300 gold in both directions is even | About one kill | Small |
 | A-38 | Game length is split at 25, 30 and 35 minutes | Public statistics use the same limits, so the numbers can be compared | Small |
 | A-39 | The likely range of a win rate is Wilson's interval at 80% | The usual formula for few games; never below 0 or above 100% | Small |
 | A-40 | The picture on the overview is that of the most played champion of the games shown | It changes with the filters and needs no setting | Small |
+| A-41 | After "Show all" the same button shows the first 7 matchups again | Otherwise a long list stays long | Small |
+| A-42 | A champion opened from the overview opens with all roles, even if a role was chosen on the statistics before | The overview counts all roles; otherwise a champion with 10 games there could open an empty page | Small |

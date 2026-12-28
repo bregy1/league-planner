@@ -6,6 +6,7 @@ import { Edge } from './Breakdown'
 import { Champion } from './Champion'
 import { Choice } from './Choice'
 import { wholeNumber } from './time'
+import { Tip } from './Tip'
 import { Gold, show } from './values'
 
 /** Rows before all are asked for. */
@@ -75,7 +76,11 @@ function Side({ matchups, first, amount, shown, attempt, locale }: SideProps) {
             <th scope="col" className="number">{t('stat.games')}</th>
             <th scope="col" className="number">{t('stat.record.short')}</th>
             <th scope="col" className="number">{t('stat.winRate')}</th>
-            <th scope="col" className="number">{t('stat.gold')}</th>
+            <th scope="col" className="number">
+              <Tip className="sort" text={t('stat.gold.meaning')}>
+                {t(shown === 'lane' ? 'stat.gold' : 'matchups.gold')}
+              </Tip>
+            </th>
           </tr>
         </thead>
         <tbody>

@@ -123,6 +123,11 @@ test('@spec STAT-017.S1 STAT-017.S2 STAT-017.S3 STAT-017.S4 STAT-017.S7 STAT-017
   const kind = page.getByLabel('Kind of opponent')
   await kind.selectOption('Duo')
   await expect(region(page, 'Hardest').locator('tbody tr').first()).toContainText(/Sylas.*Lee Sin.*3.*0–3/)
+  // The gold is that of the own lane, not against the two in this row.
+  const gold = region(page, 'Hardest').getByRole('button', { name: 'Lane GD@15' })
+  await gold.focus()
+  await expect(page.getByRole('tooltip')).toContainText('your lane opponent')
+  await expect(page.getByRole('tooltip')).toBeInViewport({ ratio: 1 })
   await kind.selectOption('Any enemy')
   await expect(region(page, 'Hardest').getByRole('columnheader', { name: 'Role' })).toBeVisible()
   await kind.selectOption('Enemy jungler')
@@ -138,6 +143,17 @@ test('@spec STAT-017.S1 STAT-017.S2 STAT-017.S3 STAT-017.S4 STAT-017.S7 STAT-017
   await page.getByRole('button', { name: 'Overview' }).click()
   await page.getByRole('navigation').getByRole('button', { name: 'Ahri' }).click()
   await expect(kind.locator('option:checked')).toHaveText('Enemy jungler')
+  await stop()
+})
+
+test('@spec STAT-015.S1 STAT-007.S5 a role chosen on the statistics does not empty a page opened from the overview', async () => {
+  const { page, stop } = await withGames([...many(3, { championId: AHRI, role: 'MIDDLE' }), ...many(2, { championId: JINX, role: 'BOTTOM' })])
+  await page.getByRole('button', { name: 'Statistics' }).click()
+  await page.getByLabel('Role', { exact: true }).selectOption('Mid')
+  await page.getByRole('button', { name: 'Overview' }).click()
+  await region(page, 'Most played').getByRole('button', { name: 'Jinx' }).click()
+  await expect(page.getByRole('main').locator('header').first()).toContainText('2 games')
+  await expect(page.getByLabel('Role', { exact: true }).locator('option:checked')).toHaveText('All roles')
   await stop()
 })
 

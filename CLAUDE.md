@@ -15,7 +15,7 @@ The project expects the **claude-skills** kit (https://github.com/bregy1/claude-
 ## Git
 
 - `master` holds only working versions: types, logic tests and app tests all pass. Decided by the boss on 2026-12-27.
-- Every slice is built on its own branch (`slice-3-champion-pool`), with a commit per finished part. Merged and pushed to `master` when it is verified.
+- Every slice is built on its own branch (`slice-3-champion-pages`), with a commit per finished part. Merged and pushed to `master` when it is verified.
 - The repository on GitHub is public. No keys, no real names, no real match data.
 
 ## Stack
