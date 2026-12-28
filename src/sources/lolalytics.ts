@@ -6,6 +6,7 @@ export const LOLALYTICS_URL = 'https://lolalytics.com'
 
 /** The words of Lolalytics for the roles, in the order of ROLES. */
 const LANES = ['top', 'jungle', 'middle', 'bottom', 'support'] as const
+const SCRIPT = '<script type="qwik/json">'
 const COLUMNS = ['id', 'wr', 'd1', 'd2', 'pr', 'n']
 
 const page = z.object({ objs: z.array(z.unknown()) })
@@ -28,16 +29,23 @@ export function createLolalytics(fetch: Fetch, program: string, baseUrl = LOLALY
     async matchups(champion: { id: number; key: string }, role: Role, { signal }: Request = {}) {
       const lane = LANES[ROLES.indexOf(role)]!
       const address = `${baseUrl}/lol/${lolalyticsName(champion.key)}/build/?lane=${lane}`
-      const { body } = await getText(fetch, address, { headers: { 'user-agent': program }, ...(signal && { signal }) })
+      const { body } = await getText(fetch, address, {
+        headers: { 'user-agent': program },
+        // Another address means that this champion is not to be found here.
+        moved: 'notFound',
+        ...(signal && { signal }),
+      })
       return readPage(body, champion.id, lane)
     },
   }
 }
 
 /** The page holds a flat list of values. A text in it is the position of another value, in base 36. */
-export function readPage(html: string, championId: number, lane: string): { patch: string; records: EdgeRecord[] } {
-  const script = /<script type="qwik\/json">([\s\S]*?)<\/script>/.exec(html)?.[1]
-  const answer = page.safeParse(script === undefined ? null : parseJson(script))
+export function readPage(html: string, championId: number, lane: string): { patch: string; records: EdgeRecord[]; impossible: number[] } {
+  const start = html.indexOf(SCRIPT)
+  const end = html.indexOf('</script>', start)
+  if (start < 0 || end < 0) throw new SourceError('unexpected')
+  const answer = page.safeParse(parseJson(html.slice(start + SCRIPT.length, end)))
   if (!answer.success) throw new SourceError('unexpected')
   const { objs } = answer.data
   const at = (value: unknown): unknown => (typeof value === 'string' ? objs[parseInt(value, 36)] : value)
@@ -55,15 +63,19 @@ export function readPage(html: string, championId: number, lane: string): { patc
     /^\d+\.\d+$/.test(patch) &&
     list(field(numbers, 'enemy_h')).join() === COLUMNS.join()
   if (!expected) throw new SourceError('unexpected')
-  const records = list(field(field(numbers, 'enemy'), lane)).flatMap((value): EdgeRecord[] => {
-    const read = row.safeParse(list(value))
-    // spec: CNTR-012.S4
-    if (!read.success) return []
-    const [opponentId, , , edge, , games] = read.data
-    return [{ opponentId, games, edge }]
-  })
+  const records: EdgeRecord[] = []
+  const impossible: number[] = []
+  for (const value of list(field(field(numbers, 'enemy'), lane))) {
+    const values = list(value)
+    const read = row.safeParse(values)
+    if (read.success) {
+      const [opponentId, , , edge, , games] = read.data
+      records.push({ opponentId, games, edge })
+      // spec: CNTR-012.S4
+    } else if (typeof values[0] === 'number') impossible.push(values[0])
+  }
   if (records.length === 0) throw new SourceError('unexpected')
-  return { patch, records }
+  return { patch, records, impossible }
 }
 
 export type Lolalytics = ReturnType<typeof createLolalytics>

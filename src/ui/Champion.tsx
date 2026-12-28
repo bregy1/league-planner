@@ -10,18 +10,23 @@ interface Props {
   onOpen?(champion: Data): void
 }
 
-/** Picture and name. Without a stored picture its initials take the place. spec: NFR-OFFL-001.S2 */
-export function Champion({ champion, attempt, onOpen }: Props) {
+/** The small picture alone. Without a stored one the initials take its place. spec: NFR-OFFL-001.S2 */
+export function Portrait({ champion, attempt }: Pick<Props, 'champion' | 'attempt'>) {
   const [failed, setFailed] = useState<string>()
+  return failed === attempt ? (
+    <span className="portrait" aria-hidden="true">
+      {initials(champion.name)}
+    </span>
+  ) : (
+    <img className="portrait" src={`/portrait/${champion.id}`} alt="" onError={() => setFailed(attempt)} />
+  )
+}
+
+/** Picture and name. */
+export function Champion({ champion, attempt, onOpen }: Props) {
   const content = (
     <>
-      {failed === attempt ? (
-        <span className="portrait" aria-hidden="true">
-          {initials(champion.name)}
-        </span>
-      ) : (
-        <img className="portrait" src={`/portrait/${champion.id}`} alt="" onError={() => setFailed(attempt)} />
-      )}
+      <Portrait champion={champion} attempt={attempt} />
       <span>{champion.name}</span>
     </>
   )

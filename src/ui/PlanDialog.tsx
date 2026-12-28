@@ -77,8 +77,11 @@ export function PlanDialog({ entry, plan, attempt, locale, onClose }: Props) {
                 id={`${id}-champion`}
                 invalid={tried && problems.champion !== ''}
                 describedBy={`${id}-champion-error`}
+                autoFocus
+                placeholder={t('pool.dialog.search')}
                 value={name}
                 onChange={setName}
+                onChoose={(chosen) => setName(chosen.name)}
                 {...{ champions, taken, attempt }}
               />
               {error('champion')}

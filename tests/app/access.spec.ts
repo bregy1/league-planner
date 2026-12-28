@@ -5,7 +5,18 @@ import { withGames } from './seed'
 /** Every text whose contrast with its background is below 4.5 : 1. */
 function lowContrast(page: Page) {
   return page.evaluate(() => {
-    const parse = (color: string) => (color.match(/[\d.]+/g) ?? []).map(Number)
+    const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!
+    const known = new Map<string, number[]>()
+    /** Red, green, blue and how opaque it is, from any way to write a colour. */
+    const parse = (color: string) => {
+      if (!known.has(color)) {
+        canvas.clearRect(0, 0, 1, 1)
+        canvas.fillStyle = color
+        canvas.fillRect(0, 0, 1, 1)
+        known.set(color, [...canvas.getImageData(0, 0, 1, 1).data])
+      }
+      return known.get(color)!
+    }
     const light = ([r = 0, g = 0, b = 0]: number[]) =>
       [r, g, b]
         .map((v) => v / 255)
@@ -13,8 +24,10 @@ function lowContrast(page: Page) {
         .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i]!, 0)
     const ground = (element: Element | null): number[] => {
       if (!element) return [255, 255, 255]
-      const color = parse(getComputedStyle(element).backgroundColor)
-      return color[3] === 0 ? ground(element.parentElement) : color
+      const [r = 0, g = 0, b = 0, opaque = 0] = parse(getComputedStyle(element).backgroundColor)
+      if (opaque === 255) return [r, g, b]
+      const below = ground(element.parentElement)
+      return [r, g, b].map((value, i) => (value * opaque + below[i]! * (255 - opaque)) / 255)
     }
     let checked = 0
     const low: string[] = []
@@ -164,6 +177,30 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 every page works by key
   expect((await lowContrast(page)).low).toEqual([])
   await page.keyboard.press('Escape')
 
+  // With numbers from both sources, a mark and a note in the list.
+  for (const [name, ready] of [['Counter pick', '.detail'], ['Matchups', '.detail'], ['Bans', 'table.bans']] as const) {
+    await page.getByRole('button', { name, exact: true }).focus()
+    await page.keyboard.press('Enter')
+    await expect(page.locator(ready)).toBeVisible()
+    await expect(page.locator('.foot')).toContainText('they are averaged', { timeout: 15_000 })
+    if (name === 'Counter pick') {
+      await page.getByRole('button', { name: 'Hard', exact: true }).focus()
+      await page.keyboard.press('Enter')
+      await page.getByLabel('My note', { exact: true }).focus()
+      await page.keyboard.type('Stay back')
+      await expect(page.locator('td.mine', { hasText: 'Stay back' })).toBeVisible()
+      await page.getByRole('combobox', { name: 'Enemy champion' }).focus()
+      await page.keyboard.type('a')
+      await expect(page.getByRole('listbox').getByRole('option').first()).toBeVisible()
+      expect((await lowContrast(page)).low, 'the offered enemies').toEqual([])
+      await page.keyboard.press('Escape')
+    }
+    await check(name)
+    for (const element of await page.locator('.difference.good, .difference.bad').allTextContents()) expect(element).toMatch(/^[+-]/)
+    // The ground of a tile only repeats the sign of its number.
+    for (const element of await page.locator('.heat').allTextContents()) expect(element).toMatch(/^([+-].*|0[.,]0)$/)
+  }
+
   await page.getByRole('button', { name: 'Overview' }).focus()
   await page.keyboard.press('Enter')
 
@@ -221,7 +258,7 @@ for (const sizes of [WIDE, NARROW]) test(`the pages fit into the window: ${sizes
       if (width) window.setContentSize(width, height)
       else window.setSize(...(window.getMinimumSize() as [number, number]))
     }, [width, height] as const)
-    for (const step of ['setup', 'overview', 'champion', 'duo', 'any', 'statistics', 'pool', 'dialog', 'settings']) {
+    for (const step of ['setup', 'overview', 'champion', 'duo', 'any', 'statistics', 'pool', 'dialog', 'counter', 'matchups', 'bans', 'settings']) {
       const first = name === sizes[0]![0]
       if (step === 'setup' && !first) continue
       if (step === 'overview' && first) {
@@ -251,6 +288,17 @@ for (const sizes of [WIDE, NARROW]) test(`the pages fit into the window: ${sizes
         await expect(page.getByRole('region', { name: 'Learning plan' })).toContainText('Stay back early')
       }
       if (step === 'dialog') await page.getByRole('button', { name: 'Add champion' }).click()
+      if (step === 'counter') {
+        await page.getByRole('button', { name: 'Counter pick', exact: true }).click()
+        await page.getByRole('button', { name: 'Hard', exact: true }).waitFor()
+        if (first) {
+          await page.getByRole('button', { name: 'Hard', exact: true }).click()
+          await page.getByLabel('My note', { exact: true }).fill('Stay back early and '.repeat(24))
+          await expect(page.locator('td.mine', { hasText: 'Stay back' })).toBeVisible()
+        }
+      }
+      if (step === 'matchups') await page.getByRole('button', { name: 'Matchups', exact: true }).click()
+      if (step === 'bans') await page.getByRole('button', { name: 'Bans', exact: true }).click()
       await page.waitForTimeout(150)
       const overflow = await page.evaluate(() => {
         const main = document.querySelector('main')!

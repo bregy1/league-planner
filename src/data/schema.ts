@@ -188,11 +188,14 @@ export const publicLoad = sqliteTable(
     source: text('source').$type<PublicSource>().notNull(),
     championId: integer('champion_id').notNull(),
     role: text('role').$type<Role>().notNull(),
+    /** When the last question was sent, whatever came of it. */
     askedAt: integer('asked_at').notNull(),
     /** Empty while the source never had an answer. */
     loadedAt: integer('loaded_at'),
     patch: text('patch'),
     games: integer('games').notNull(),
+    /** The source does not know this champion in this role. */
+    missing: integer('missing', { mode: 'boolean' }).notNull(),
     /** Since when there is a newer patch with too few games yet (CNTR-002.S2). */
     newerSince: integer('newer_since'),
   },

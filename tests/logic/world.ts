@@ -54,6 +54,8 @@ export function createWorld({ withSources = false } = {}) {
       const { status, body, headers } = sources.handle(pathname + search, init?.method ?? 'GET', init?.headers as Record<string, string>, init?.body as string)
       await new Promise((done) => setTimeout(done))
       open--
+      // Like the real one, which is told not to follow.
+      if (status === 302) throw new TypeError('fetch failed', { cause: new Error('unexpected redirect') })
       world.answered?.()
       init?.signal?.throwIfAborted()
       return new Response(new Uint8Array(Buffer.from(body)), { status, headers })

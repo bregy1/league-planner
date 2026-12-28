@@ -1,7 +1,7 @@
 import { openStore } from '../../src/data/store'
 import type { RegionId } from '../../src/core/regions'
 import { readCourse, readMatch } from '../../src/sources/riot'
-import type { FakePlayer, FakeRiot, GameOptions } from '../fakeRiot'
+import { ALL_CHAMPIONS, type FakePlayer, type FakeRiot, type GameOptions } from '../fakeRiot'
 import { connect, dataFile, GOOD_KEY, launch, newFolder, startFakeRiot, updated } from './helpers'
 
 /** Writes accounts and matches straight into the data file, as if they had been loaded before. The app must be closed. */
@@ -52,4 +52,27 @@ export async function withGames(games: GameOptions[], names = ['Bregy']) {
     if (!keepRiot) riot.close()
   }
   return { riot, folder, players, app: running.app, page: running.page, stop }
+}
+
+const ROLES = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'] as const
+type Role = (typeof ROLES)[number]
+/** An own champion in its role, with the points of both sources against some opponents. */
+export type PublicPairs = [champion: number, role: Role, edges: Record<number, [opgg: number, lolalytics: number]>][]
+
+/** Public numbers as if they had been loaded `ago` before now. All champions win half of their games in general. */
+export async function seedPublic(folder: string, pairs: PublicPairs, { ago = HOUR, patch = '16.24', games = 9_000 } = {}) {
+  const opened = openStore(dataFile(folder), 'drizzle')
+  if (!opened.ok) throw new Error(opened.problem)
+  const { store } = opened
+  const at = Date.now() - ago
+  const load = { askedAt: at, loadedAt: at, patch, games, missing: false, newerSince: null }
+  const stats = ROLES.flatMap((role) => ALL_CHAMPIONS.map(({ key }) => ({ role, championId: Number(key), games: 10_000, wins: 5_000 })))
+  await store.savePublic({ ...load, source: 'opgg', championId: 0, role: 'TOP' }, { stats }, at)
+  for (const [championId, role, edges] of pairs) {
+    for (const [i, source] of (['opgg', 'lolalytics'] as const).entries()) {
+      const values = Object.entries(edges).map(([id, edge]) => ({ source, championId, role, opponentId: Number(id), games, edge: edge[i]! }))
+      await store.savePublic({ ...load, source, championId, role }, { values }, at)
+    }
+  }
+  store.close()
 }

@@ -131,6 +131,33 @@ test('@spec NFR-PERF-001.S1 NFR-PERF-001.S2 NFR-PERF-001.S3 POOL-001 POOL-005 wi
   console.log(`champion pool, ms: ${pool.map(Math.round).join(' ')}`)
   expect(Math.max(...pool)).toBeLessThan(200)
 
+  /** From the click in the sidebar until the numbers of the page are drawn. */
+  for (const [name, drawn] of [['Counter pick', '.detail'], ['Matchups', '.detail'], ['Bans', 'table.bans']] as const) {
+    const times: number[] = []
+    for (let i = 0; i < 3; i++) {
+      await page.getByRole('button', { name: 'Overview' }).click()
+      await expect(page.getByRole('region', { name: 'Most played' })).toBeVisible()
+      await page.waitForTimeout(200)
+      times.push(
+        await page.evaluate(async ([name, drawn]) => {
+          const link = [...document.querySelectorAll<HTMLButtonElement>('nav button')].find((each) => each.textContent === name)!
+          const start = performance.now()
+          link.click()
+          while (!document.querySelector(drawn)) {
+            if (performance.now() - start > 5_000) throw new Error(`${name} did not open`)
+            await new Promise(requestAnimationFrame)
+          }
+          await new Promise((done) => requestAnimationFrame(() => setTimeout(done)))
+          return performance.now() - start
+        }, [name, drawn] as const),
+      )
+    }
+    console.log(`${name}, ms: ${times.map(Math.round).join(' ')}`)
+    expect(Math.max(...times), name).toBeLessThan(200)
+  }
+  await page.getByRole('button', { name: 'Champion pool', exact: true }).click()
+  await expect(page.locator('.champs .rating').first()).toBeVisible()
+
   /** From the click on a rating until what is calculated from it is drawn: giving it and taking it away. */
   const rated = await page.evaluate(async () => {
     const measured: number[] = []

@@ -6,7 +6,7 @@ import type { PublicLoad, Store } from '../data/store'
 import { SourceError } from '../sources/http'
 import type { Clock } from '../sources/limiter'
 import type { Lolalytics } from '../sources/lolalytics'
-import { opggName, type Opgg } from '../sources/opgg'
+import { opggName, type LaneRecord, type Opgg } from '../sources/opgg'
 
 const DAY = 24 * 60 * 60 * 1000
 /** spec: CNTR-002, A-67 */
@@ -14,8 +14,8 @@ const OLD = 3 * DAY
 const PAUSE = 1_500
 /** spec: CNTR-002.S2 */
 const LONGEST_WAIT = 14 * DAY
-/** After so many unreadable answers in a row, the source has changed and not one champion. */
-const MAX_UNREADABLE = 3
+/** After so many failures in a row, it is the source and not one champion. */
+const MAX_FAULTS = 3
 
 /** The list with the general strength covers all champions and roles. Its place is that of no champion. */
 const LIST = { source: 'opgg', championId: 0, role: 'TOP' } as const
@@ -49,6 +49,7 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, chan
   let stop: AbortController | undefined
   let again = false
   let done: Promise<void> = Promise.resolve()
+  let lastSentAt = -PAUSE
 
   /** spec: CNTR-002.S3 — a source that said no is left alone for a day. */
   async function silent(): Promise<Set<PublicSource>> {
@@ -65,14 +66,14 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, chan
   function isDue(load: PublicLoad | undefined, patch: string | null): boolean {
     if (!load) return true
     const now = clock.now()
-    if (now - load.askedAt < DAY) return false
-    return now - (load.loadedAt ?? load.askedAt) >= OLD || (load.patch !== null && patch !== null && load.patch !== patch)
+    // spec: A-67 — a champion that the source does not know
+    if (now - load.askedAt < (load.missing ? OLD : DAY)) return false
+    return load.loadedAt === null || now - load.loadedAt >= OLD || (load.patch !== null && patch !== null && load.patch !== patch)
   }
 
   async function work(signal: AbortSignal): Promise<void> {
     const resting = await silent()
-    const unreadable = new Map<PublicSource, number>()
-    let asked = false
+    const faults = new Map<PublicSource, number>()
 
     /** Asks for one thing if it is due, and stores the answer. Nothing here ends the run except `signal`. */
     async function refresh(what: Pick<PublicLoad, 'source' | 'championId' | 'role'>, ask: () => Promise<Answer>): Promise<void> {
@@ -82,32 +83,40 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, chan
         (load) => load.source === source && load.championId === what.championId && load.role === what.role,
       )
       if (resting.has(source) || !isDue(before, version ? patchName(version) : null)) return
-      if (asked) await clock.wait(PAUSE, signal)
-      asked = true
-      const last = { loadedAt: null, patch: null, games: 0, newerSince: null, ...before, ...what }
+      const pause = lastSentAt + PAUSE - clock.now()
+      if (pause > 0) await clock.wait(Math.min(pause, PAUSE), signal)
+      lastSentAt = clock.now()
+      const empty = { askedAt: 0, loadedAt: null, patch: null, games: 0, missing: false, newerSince: null }
+      const last: PublicLoad = { ...empty, ...before, ...what }
+      const keep = (change: Partial<PublicLoad>) => store.savePublic({ ...last, askedAt: lastSentAt, ...change }, {}, clock.now())
+      // Counts from now on, even if the app is closed before the answer is there.
+      await keep({})
       try {
         const { patch, games, ...answer } = await ask()
         const now = clock.now()
         const newerSince = last.patch === null || last.patch === patch ? null : (last.newerSince ?? now)
         // spec: CNTR-002.S2
         const tooFew = newerSince !== null && games * 2 < last.games && now - newerSince < LONGEST_WAIT
-        if (tooFew) await store.savePublic({ ...last, askedAt: now, newerSince }, {}, now)
-        else await store.savePublic({ ...last, askedAt: now, loadedAt: now, patch, games, newerSince: null }, answer, now)
-        unreadable.delete(source)
+        if (tooFew) await keep({ missing: false, newerSince })
+        else await store.savePublic({ ...what, askedAt: lastSentAt, loadedAt: now, patch, games, missing: false, newerSince: null }, answer, now)
+        faults.delete(source)
         await store.recordSuccess(source, now)
       } catch (error) {
         signal.throwIfAborted()
         if (!(error instanceof SourceError)) throw error
         const { problem } = error
-        const now = clock.now()
-        if (problem === 'notFound' || problem === 'unexpected') await store.savePublic({ ...last, askedAt: now }, {}, now)
-        else resting.add(source)
-        if (problem === 'unexpected') {
-          unreadable.set(source, (unreadable.get(source) ?? 0) + 1)
-          if (unreadable.get(source)! >= MAX_UNREADABLE) resting.add(source)
+        if (problem === 'notFound') {
+          // It did answer; it only has no numbers for this champion.
+          await keep({ missing: true })
+          faults.delete(source)
+        } else {
+          // Nothing left this PC, so this was no question.
+          if (problem === 'offline') await keep({ askedAt: last.askedAt })
+          faults.set(source, (faults.get(source) ?? 0) + 1)
+          const refused = problem === 'rejected' || problem === 'limit' || problem === 'offline'
+          if (refused || faults.get(source)! >= MAX_FAULTS) resting.add(source)
+          await store.recordError(source, clock.now(), problem)
         }
-        // It did answer; it only has no numbers for this champion.
-        if (problem !== 'notFound') await store.recordError(source, now, problem)
       }
       changed()
     }
@@ -119,11 +128,19 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, chan
       const byName = new Map([...listed.values()].map((champion) => [opggName(champion.name), champion.id]))
 
       await refresh(LIST, async () => {
-        const stats = (await opgg.lanes({ signal })).flatMap(({ role, name, games, wins }): ChampionStat[] => {
-          const championId = byName.get(opggName(name))
-          return championId === undefined ? [] : [{ role, championId, games, wins }]
-        })
-        if (stats.length === 0) throw new SourceError('unexpected')
+        const { records, impossible } = await opgg.lanes({ signal })
+        const known = (list: LaneRecord[]) =>
+          list.flatMap(({ role, name, games, wins }): ChampionStat[] => {
+            const championId = byName.get(opggName(name))
+            return championId === undefined ? [] : [{ role, championId, games, wins }]
+          })
+        const stored = await store.championStats()
+        const wrong = known(impossible)
+        // spec: CNTR-012.S4 — in place of an impossible value, the stored one stays.
+        const kept = stored.filter((stat) => wrong.some(({ role, championId }) => stat.role === role && stat.championId === championId))
+        const stats = [...known(records), ...kept]
+        // A list that suddenly is much shorter is a broken one.
+        if (stats.length === 0 || stats.length * 2 < stored.length) throw new SourceError('unexpected')
         // This list does not name its patch.
         const { version } = (await store.sources()).find(({ source }) => source === 'dataDragon')!
         return { patch: version ? patchName(version) : '', games: stats.reduce((sum, { games }) => sum + games, 0), stats }
@@ -133,9 +150,14 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, chan
       for (const { championId, role } of await wanted(strength)) {
         const champion = listed.get(championId)
         if (!champion || !role) continue
-        const answerOf = (source: PublicSource, patch: string, records: { opponentId: number; games: number; edge: number }[]) => {
-          // spec: CNTR-012.S4
-          const values = records.filter(({ opponentId }) => listed.has(opponentId)).map((each) => ({ source, championId, role, ...each }))
+        type Records = { opponentId: number; games: number; edge: number }[]
+        const answerOf = async (source: PublicSource, patch: string, records: Records, impossible: number[]) => {
+          // spec: CNTR-012.S4 — in place of an impossible value, the stored one stays.
+          const stored = impossible.length > 0 ? await store.publicValues([championId]) : []
+          const kept = stored.filter((each) => each.source === source && each.role === role && impossible.includes(each.opponentId))
+          const values = [...records, ...kept]
+            .filter(({ opponentId }) => listed.has(opponentId))
+            .map(({ opponentId, games, edge }) => ({ source, championId, role, opponentId, games, edge }))
           if (values.length === 0) throw new SourceError('unexpected')
           return { patch, games: values.reduce((sum, { games }) => sum + games, 0), values }
         }
@@ -143,20 +165,20 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, chan
         // Without the general strength, OP.GG's numbers say nothing about the matchup.
         if (other !== undefined) {
           await refresh({ source: 'opgg', championId, role }, async () => {
-            const { patch, records } = await opgg.matchups(champion, role, listed.get(other)!.name, { signal })
+            const { patch, records, impossible } = await opgg.matchups(champion, role, listed.get(other)!.name, { signal })
             const all = records.reduce((sum, { games, wins }) => ({ games: sum.games + games, wins: sum.wins + wins }), { games: 0, wins: 0 })
-            // A champion that is rare in this role is missing in the list; its opponents together tell the same.
+            // spec: A-69 — a champion that is rare in this role is missing in the list; its opponents together tell the same.
             const own = strength.of(championId, role) ?? edgeOf(all.games, all.wins, 0, 0)
             const known = records.flatMap(({ opponentId, games, wins }) => {
               const opponent = strength.of(opponentId, role)
               return opponent === null ? [] : [{ opponentId, games, edge: edgeOf(games, wins, own, opponent) }]
             })
-            return answerOf('opgg', patch, known)
+            return answerOf('opgg', patch, known, impossible)
           })
         }
         await refresh({ source: 'lolalytics', championId, role }, async () => {
-          const { patch, records } = await lolalytics.matchups(champion, role, { signal })
-          return answerOf('lolalytics', patch, records)
+          const { patch, records, impossible } = await lolalytics.matchups(champion, role, { signal })
+          return answerOf('lolalytics', patch, records, impossible)
         })
       }
     } while (again)

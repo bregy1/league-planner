@@ -25,15 +25,23 @@ interface Props {
   champions: Data[]
   value: string
   onChange(value: string): void
+  onChoose(champion: Data): void
   /** Already in the learning plan, so not to be chosen again. */
-  taken: ReadonlySet<number>
+  taken?: ReadonlySet<number>
   attempt: string
-  invalid: boolean
-  describedBy: string
+  autoFocus?: boolean
+  /** The name of a field without a visible label. */
+  label?: string
+  placeholder: string
+  invalid?: boolean
+  describedBy?: string
 }
 
-/** A field that offers the matching champions while a name is typed. spec: POOL-007.S1 */
-export function ChampionSearch({ id, champions, value, onChange, taken, attempt, invalid, describedBy }: Props) {
+const NONE: ReadonlySet<number> = new Set()
+
+/** A field that offers the matching champions while a name is typed. spec: POOL-007.S1, CNTR-006.S1 */
+export function ChampionSearch({ id, champions, value, onChange, onChoose, taken = NONE, attempt, label, ...field }: Props) {
+  const { autoFocus, placeholder, invalid, describedBy } = field
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [at, setAt] = useState(0)
@@ -42,7 +50,7 @@ export function ChampionSearch({ id, champions, value, onChange, taken, attempt,
 
   function choose(champion: Data) {
     if (taken.has(champion.id)) return
-    onChange(champion.name)
+    onChoose(champion)
     setOpen(false)
   }
   function press(event: KeyboardEvent) {
@@ -62,16 +70,17 @@ export function ChampionSearch({ id, champions, value, onChange, taken, attempt,
     <div className="search">
       <input
         id={id}
-        autoFocus
+        autoFocus={autoFocus}
         autoComplete="off"
         role="combobox"
         aria-autocomplete="list"
         aria-expanded={found.length > 0}
         aria-controls={`${id}-list`}
         aria-activedescendant={optionId(found[at])}
+        aria-label={label}
         aria-invalid={invalid}
         aria-describedby={describedBy}
-        placeholder={t('pool.dialog.search')}
+        placeholder={placeholder}
         value={value}
         onChange={(event) => {
           onChange(event.target.value)

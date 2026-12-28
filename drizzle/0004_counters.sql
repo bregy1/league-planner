@@ -40,6 +40,7 @@ CREATE TABLE `public_load` (
 	`loaded_at` integer,
 	`patch` text,
 	`games` integer NOT NULL,
+	`missing` integer NOT NULL,
 	`newer_since` integer
 );
 --> statement-breakpoint

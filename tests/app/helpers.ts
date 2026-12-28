@@ -5,6 +5,7 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createFakeRiot } from '../fakeRiot'
+import { createFakeSources } from '../fakeSources'
 
 export const GOOD_KEY = 'RGAPI-good-key-for-tests-1111'
 export const SECOND_KEY = 'RGAPI-good-key-for-tests-2222'
@@ -18,7 +19,7 @@ export async function listen(handler: (request: IncomingMessage, response: Serve
   return { server, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}` }
 }
 
-/** The strict stand-in for Riot and Data Dragon, reachable for the running app. */
+/** The stand-ins for all sources, reachable for the running app. */
 export async function startFakeRiot() {
   const riot = createFakeRiot()
   riot.keys.add(GOOD_KEY).add(SECOND_KEY)
@@ -26,6 +27,7 @@ export async function startFakeRiot() {
     ...{ down: false, offline: false, redirectTo: '', dragonRequests: [] as string[] },
     /** Milliseconds until an answer is sent. */
     slow: 0,
+    sources: createFakeSources(),
   })
   const { server, url } = await listen((request, response) => {
     if (fake.offline) return request.socket.destroy()
@@ -33,6 +35,15 @@ export async function startFakeRiot() {
     if (fake.down) return response.writeHead(503).end('{}')
     const path = request.url ?? ''
     let answer
+    if (/^\/(mcp$|lol\/)/.test(path)) {
+      const parts: Buffer[] = []
+      request.on('data', (part: Buffer) => parts.push(part))
+      request.on('end', () => {
+        const { status, headers, body } = fake.sources.handle(path, request.method ?? '', request.headers as Record<string, string>, Buffer.concat(parts).toString())
+        setTimeout(() => response.writeHead(status, headers).end(body), fake.slow)
+      })
+      return
+    }
     if (/^\/(api|cdn)\//.test(path)) {
       fake.dragonRequests.push(path)
       answer = riot.dragon(path)
@@ -77,7 +88,7 @@ export async function launch(folder: string, riotUrl?: string): Promise<Running>
   const env: Record<string, string> = { ...(process.env as Record<string, string>) }
   delete env.ELECTRON_RUN_AS_NODE
   env.LTP_HIDDEN = '1'
-  if (riotUrl) Object.assign(env, { LTP_RIOT_URL: riotUrl, LTP_DATA_DRAGON_URL: riotUrl })
+  if (riotUrl) for (const name of ['RIOT', 'DATA_DRAGON', 'OPGG', 'LOLALYTICS']) env[`LTP_${name}_URL`] = riotUrl
   const app = await _electron.launch({ args: ['.', `--user-data-dir=${folder}`, `--proxy-server=${guard.url}`], env })
   const output: string[] = []
   app.process().stdout?.on('data', (text) => output.push(String(text)))

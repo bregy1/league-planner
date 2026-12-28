@@ -8,6 +8,7 @@ import {
   MEASURE_NAMES,
   PERIODS,
   POOL_STATUSES,
+  SOURCES,
   type DataProblem,
   type EmptyReason,
   type Problem,
@@ -136,6 +137,9 @@ it('@spec NFR-INTL-001 every text key that is put together while running exists'
   const checks: RatingCheck[] = ['above', 'below', 'matches', 'none', 'few']
   const suggested: Suggestion['reason'][] = ['opponent', 'start', 'again']
   const keys = [
+    ...['hard', 'even', 'easy'].map((kind) => `counter.kind.${kind}`),
+    ...['hardest', 'easiest', 'met'].map((box) => `versus.${box}`),
+    ...SOURCES.map((source) => `source.${source}`),
     ...checks.map((check) => `pool.check.${check}`),
     ...[...POOL_STATUSES, 'learning'].map((status) => `pool.status.${status}`),
     ...suggested.map((reason) => `pool.ideas.${reason}`),

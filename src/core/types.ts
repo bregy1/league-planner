@@ -397,7 +397,7 @@ export interface MatchupRow {
   /** Opponent in general and merged matchup together. Null without public numbers for this pair. */
   lane: number | null
   /** What each source says about the pair, before the reduction. Only sources that know it. */
-  sources: { source: PublicSource; games: number; edge: number }[]
+  sources: { source: PublicSource; games: number; edge: number; patch: string | null }[]
   /** Own games in it. */
   wins: number
   losses: number

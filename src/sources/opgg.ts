@@ -21,7 +21,7 @@ const guide = z.object({
   }),
 })
 
-/** What a source says about one pair, without values that cannot be true (CNTR-012.S4). */
+/** What a source says about one pair. */
 export interface PublicRecord {
   opponentId: number
   games: number
@@ -34,6 +34,9 @@ export interface LaneRecord {
   games: number
   wins: number
 }
+
+/** spec: CNTR-012.S4 — more wins than games cannot be true. */
+const isPossible = ({ games, wins }: { games: number; wins: number }) => wins <= games
 
 /** "Nunu & Willump" is NUNU_WILLUMP and "Kog'Maw" is KOGMAW. */
 export const opggName = (name: string) =>
@@ -49,6 +52,7 @@ export function createOpgg(fetch: Fetch, program: string, baseUrl = OPGG_URL) {
       method: 'POST',
       headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'user-agent': program },
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: input } }),
+      moved: 'unexpected',
       ...(signal && { signal }),
     })
     // The same answer may come as an event stream.
@@ -62,12 +66,13 @@ export function createOpgg(fetch: Fetch, program: string, baseUrl = OPGG_URL) {
 
   return {
     /** Games and wins of all champions, for every role. */
-    async lanes(request: Request = {}): Promise<LaneRecord[]> {
+    async lanes(request: Request = {}): Promise<{ records: LaneRecord[]; impossible: LaneRecord[] }> {
       const fields = LANES.flatMap((lane) => ['champion', 'play', 'win'].map((field) => `data.positions.${lane}[].${field}`))
       const text = await call('lol_list_lane_meta_champions', { position: 'all', desired_output_fields: fields }, request)
       const found = readLanes(text)
-      if (ROLES.some((role) => !found.some((record) => record.role === role))) throw new SourceError('unexpected')
-      return found
+      const records = found.filter((record) => isPossible(record) && record.games > 0)
+      if (ROLES.some((role) => !records.some((record) => record.role === role))) throw new SourceError('unexpected')
+      return { records, impossible: found.filter((record) => !isPossible(record)) }
     },
 
     /** A champion against its lane opponents. `opponent` only has to be any other champion. */
@@ -76,11 +81,11 @@ export function createOpgg(fetch: Fetch, program: string, baseUrl = OPGG_URL) {
       const answer = guide.safeParse(parseJson(await call('lol_get_lane_matchup_guide', input, request)))
       if (!answer.success || answer.data.data.summary.id !== champion.id) throw new SourceError('unexpected')
       const { trends, counters } = answer.data.data
-      const records = counters
-        .filter(({ play, win }) => play > 0 && win <= play)
-        .map(({ champion_id, play, win }): PublicRecord => ({ opponentId: champion_id, games: play, wins: win }))
+      const found = counters.map(({ champion_id, play, win }): PublicRecord => ({ opponentId: champion_id, games: play, wins: win }))
+      const records = found.filter((record) => isPossible(record) && record.games > 0)
       if (records.length === 0) throw new SourceError('unexpected')
-      return { patch: trends.win[0]!.version, records }
+      const impossible = found.filter((record) => !isPossible(record)).map(({ opponentId }) => opponentId)
+      return { patch: trends.win[0]!.version, records, impossible }
     },
   }
 }
@@ -94,14 +99,17 @@ export function readLanes(text: string): LaneRecord[] {
   const fields = /^class Positions: ([\w,]+)$/m.exec(text)?.[1]?.split(',')
   const start = text.indexOf('Positions([')
   if (!fields || start < 0) throw new SourceError('unexpected')
-  const lists = text.slice(start + 'Positions('.length).match(/\[(?:"(?:[^"\\]|\\.)*"|[^"\]])*\]/g) ?? []
+  const lists: string[] = []
+  // One list directly after the other. A broken answer ends this at once instead of being searched again and again.
+  const list = /\[(?:"(?:[^"\\]|\\.)*"|[^"[\]])*\],?/y
+  list.lastIndex = start + 'Positions('.length
+  for (let found = list.exec(text); found; found = list.exec(text)) lists.push(found[0])
   if (lists.length !== fields.length) throw new SourceError('unexpected')
   return lists.flatMap((list, index) => {
     const role = ROLES[LANES.indexOf(fields[index] as (typeof LANES)[number])]
     if (!role) return []
-    return [...list.matchAll(/\w+\(("(?:[^"\\]|\\.)*"),(\d+),(\d+)\)/g)]
-      .map(([, name, games, wins]) => ({ role, name: String(parseJson(name!)), games: Number(games), wins: Number(wins) }))
-      .filter(({ games, wins }) => games > 0 && wins <= games)
+    const records = list.matchAll(/\(("(?:[^"\\]|\\.)*"),(\d+),(\d+)\)/g)
+    return [...records].map(([, name, games, wins]) => ({ role, name: String(parseJson(name!)), games: Number(games), wins: Number(wins) }))
   })
 }
 

@@ -9,7 +9,7 @@ import { existsSync, statSync } from 'node:fs'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { COUNTED_QUEUES, goldAt15, MINUTE_15, seasonOf, type Course, type Match, type Role } from '../core/match'
 import type { RegionId } from '../core/regions'
-import type { ChampionStat, MatchupNote, PublicValue } from '../core/counters'
+import type { ChampionStat, MatchupNote, PublicValue, StoredValue } from '../core/counters'
 import type { Game } from '../core/stats'
 import {
   SOURCES,
@@ -128,7 +128,7 @@ export interface Store {
   /** The champions of the current patch, with their names in the addresses. */
   championList(): Promise<ChampionRow[]>
   /** What the public sources say about these champions, each in one role. */
-  publicValues(championIds: number[]): Promise<PublicValue[]>
+  publicValues(championIds: number[]): Promise<StoredValue[]>
   championStats(): Promise<ChampionStat[]>
   publicLoads(): Promise<PublicLoad[]>
   /** Remembers a question, and with `values` or `stats` its answer in place of the earlier one. */
@@ -147,6 +147,7 @@ export interface PublicLoad {
   loadedAt: number | null
   patch: string | null
   games: number
+  missing: boolean
   newerSince: number | null
 }
 
@@ -236,6 +237,8 @@ function createStore(sqlite: Database.Database): Store {
       .all()
     return new Map(rows.map(({ id, name }) => [id, name]))
   }
+
+  let lastGames: { key: string; games: Game[] } | undefined
 
   /** Changes a part of what the player entered about a matchup. */
   function saveNote(championId: number, opponentId: number, values: { mark?: Mark | null; note?: string }, at: number) {
@@ -504,6 +507,10 @@ function createStore(sqlite: Database.Database): Store {
       renewCourse(riotMatchId)
     },
     async games(accountIds) {
+      // Every page asks for the same games. SQLite counts all changes, so nothing here can be out of date.
+      const changes = db.get<{ n: number }>(sql`select total_changes() as n`).n
+      const key = `${changes} ${accountIds.toSorted().join()}`
+      if (lastGames?.key === key) return lastGames.games
       const named = championNames()
       const rows = db
         .select({
@@ -533,7 +540,7 @@ function createStore(sqlite: Database.Database): Store {
         .where(and(inArray(matchPlayer.accountId, accountIds), counted))
         .orderBy(desc(match.startedAt), desc(match.riotId), matchPlayer.number)
         .all()
-      return rows
+      const games = rows
         // One game counts once, even if Riot gave two opponents the same role.
         .filter(({ id }, index) => id !== rows[index - 1]?.id)
         .map(({ accountId, queueId, championId, championName, opponentId, opponentName, ownGold, otherGold, ...row }) => ({
@@ -545,6 +552,8 @@ function createStore(sqlite: Database.Database): Store {
           // spec: STAT-009
           gold: ownGold === null || otherGold === null ? null : ownGold - otherGold,
         }))
+      lastGames = { key, games }
+      return games
     },
     async enemies(accountIds, championId) {
       const named = championNames()
@@ -650,16 +659,17 @@ function createStore(sqlite: Database.Database): Store {
     },
     async publicValues(championIds) {
       const { source, championId, role, opponentId, games, edge } = matchupStat
-      const values = { source, championId, role, opponentId, games, edge }
-      return db.select(values).from(matchupStat).where(inArray(championId, championIds)).all()
+      const values = { source, championId, role, opponentId, games, edge, patch: publicLoad.patch }
+      const load = and(eq(publicLoad.source, source), eq(publicLoad.championId, championId), eq(publicLoad.role, role))
+      return db.select(values).from(matchupStat).leftJoin(publicLoad, load).where(inArray(championId, championIds)).all()
     },
     async championStats() {
       const { role, championId, games, wins } = championStat
       return db.select({ role, championId, games, wins }).from(championStat).all()
     },
     async publicLoads() {
-      const { source, championId, role, askedAt, loadedAt, patch, games, newerSince } = publicLoad
-      return db.select({ source, championId, role, askedAt, loadedAt, patch, games, newerSince }).from(publicLoad).all()
+      const { source, championId, role, askedAt, loadedAt, patch, games, missing, newerSince } = publicLoad
+      return db.select({ source, championId, role, askedAt, loadedAt, patch, games, missing, newerSince }).from(publicLoad).all()
     },
     async savePublic({ source, championId, role, ...rest }, { values, stats }, at) {
       db.transaction((tx) => {

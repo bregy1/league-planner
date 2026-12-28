@@ -435,6 +435,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
       await store.changeAccount(id, { removedAt: clock.now() }, clock.now())
       sync.lookAgain()
       changed()
+      counterLoad.start()
     },
 
     /** spec: ACC-003 */
@@ -480,21 +481,13 @@ async function membersOf(store: Store, games: Game[], strength: Strengths, now: 
   return { average: numbers.average, members: poolMembers(input, numbers, strength.usualRole) }
 }
 
-/**
- * spec: CNTR-001 — the pool of all accounts, and that of the ticked ones, whose main roles may differ.
- * Parked for all accounts together means parked for a part of them too.
- */
+/** spec: CNTR-001 — the pool of the ticked accounts, each champion in its main role. */
 export async function wantedCounters(store: Store, strength: Strengths, now: number): Promise<Wanted[]> {
-  const accounts = (await store.accounts()).filter(({ removedAt }) => removedAt === null)
-  const found = new Map<string, Wanted>()
-  for (const some of [accounts.filter(({ selected }) => selected), accounts]) {
-    const games = await store.games(some.map(({ id }) => id))
-    if (games.length === 0) continue
-    for (const { champion, role } of (await membersOf(store, games, strength, now)).members) {
-      found.set(`${champion.id} ${role}`, { championId: champion.id, role })
-    }
-  }
-  return [...found.values()]
+  const ticked = (await store.accounts()).filter(({ removedAt, selected }) => removedAt === null && selected)
+  const games = await store.games(ticked.map(({ id }) => id))
+  if (games.length === 0) return []
+  const { members } = await membersOf(store, games, strength, now)
+  return members.map(({ champion, role }) => ({ championId: champion.id, role }))
 }
 
 function toAccount({ id, name, tag, region, selected, notFound, tier, division, points }: AccountRow): Account {

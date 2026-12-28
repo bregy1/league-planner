@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { createCounters, edgeOf, mergeEdges, strengths, type ChampionStat, type MatchupNote, type PublicValue } from '../../src/core/counters'
+import { createCounters, edgeOf, kindOf, mergeEdges, strengths, type ChampionStat, type MatchupNote, type StoredValue } from '../../src/core/counters'
 import type { Role } from '../../src/core/match'
 import { poolMembers, poolNumbers, type PoolMember } from '../../src/core/pool'
 import type { Game } from '../../src/core/stats'
@@ -9,7 +9,8 @@ const DAY = 24 * 60 * 60 * 1000
 const NOW = 1_000 * DAY
 const ids = new Map<string, number>()
 const named = (name: string): Champion => ({ id: ids.get(name) ?? (ids.set(name, ids.size + 1), ids.size), name })
-const [AHRI, ZED, YASUO, LUX, SYLAS, VIKTOR] = ['Ahri', 'Zed', 'Yasuo', 'Lux', 'Sylas', 'Viktor'].map(named) as [Champion, Champion, Champion, Champion, Champion, Champion]
+const [AHRI, ZED, YASUO, LUX] = [named('Ahri'), named('Zed'), named('Yasuo'), named('Lux')]
+const [SYLAS, VIKTOR, SYNDRA] = [named('Sylas'), named('Viktor'), named('Syndra')]
 
 let count = 0
 /** `wins` won and `losses` lost games of an own champion against another one. */
@@ -24,15 +25,15 @@ function record(own: Champion, against: Champion | null, wins: number, losses: n
   }))
 }
 const stat = ({ id }: Champion, winRate: number, games = 100_000, role: Role = 'MIDDLE'): ChampionStat => ({ role, championId: id, games, wins: Math.round((games * winRate) / 100) })
-const value = (own: Champion, opponent: Champion, edge: number, games = 1_000_000, source: PublicValue['source'] = 'opgg'): PublicValue => ({
-  ...{ source, championId: own.id, role: 'MIDDLE', opponentId: opponent.id, games, edge },
+const value = (own: Champion, opponent: Champion, edge: number, games = 1_000_000, source: StoredValue['source'] = 'opgg'): StoredValue => ({
+  ...{ source, championId: own.id, role: 'MIDDLE', opponentId: opponent.id, games, edge, patch: '16.24' },
 })
 const member = (champion: Champion, estimate = 50, change: Partial<PoolMember> = {}): PoolMember => ({ champion, role: 'MIDDLE', games: 10, recent: 10, estimate, ...change })
 
 interface Setting {
   games?: Game[]
   average?: number
-  values?: PublicValue[]
+  values?: StoredValue[]
   stats?: ChampionStat[]
   notes?: MatchupNote[]
 }
@@ -65,7 +66,7 @@ it('@spec CNTR-004.S1 CNTR-008.S1 the parts are those of the example and add up'
   expect(row.parts).toEqual({ average: 52, champion: 1.3, opponent: -1.2, matchup: 2.4, own: 1.7 })
   expect([row.total, row.wins, row.losses]).toEqual([56.2, 9, 4])
   expect(row.lane).toBe(1.2)
-  expect(row.sources).toEqual([{ source: 'opgg', games: 10_000, edge: 2.6 }])
+  expect(row.sources).toEqual([{ source: 'opgg', games: 10_000, edge: 2.6, patch: '16.24' }])
 })
 
 it('@spec CNTR-004.S2 without own games there is no part for them', () => {
@@ -110,13 +111,19 @@ it('@spec CNTR-005.S1 the champions of the role stand by the win rate to expect,
   expect(rows.map(({ champion }) => champion.name)).toEqual(['Lux', 'Sylas', 'Ahri'])
 })
 
-it('@spec CNTR-007.S1 CNTR-007.S4 lists the common opponents and those met, the hardest first', () => {
-  const stats = [stat(ZED, 50), stat(YASUO, 50), stat(LUX, 50, 100), stat(SYLAS, 50, 100), stat(AHRI, 50), stat(VIKTOR, 50, 100_000, 'TOP')]
+it('@spec CNTR-007.S1 the limits between hard, even and easy count own games too', () => {
+  const kind = (lane: number | null, own: number | null) => kindOf({ lane, parts: { average: 50, champion: 5, opponent: null, matchup: null, own } })
+  expect([-0.7, -0.6, 0, 0.6, 0.7].map((lane) => kind(lane, null))).toEqual(['hard', 'even', 'even', 'even', 'easy'])
+  expect([kind(-0.4, -0.3), kind(0.4, 0.3), kind(-1, 0.5), kind(null, 0.7), kind(null, null)]).toEqual(['hard', 'easy', 'even', 'easy', 'even'])
+})
+
+it('@spec CNTR-007 CNTR-007.S4 lists the common opponents and those met in this role, the hardest first', () => {
+  const stats = [stat(ZED, 50), stat(YASUO, 50), stat(LUX, 50, 100), stat(SYLAS, 50, 100), stat(SYNDRA, 50, 100), stat(AHRI, 50), stat(VIKTOR, 50, 100_000, 'TOP')]
   const values = [value(AHRI, ZED, -3), value(AHRI, YASUO, 0.75)]
   const games = [...record(AHRI, LUX, 1, 1, { gold: 300 }), ...record(LUX, SYLAS, 1, 0)]
   const rows = counters({ stats, values, games }).against(member(AHRI))
-  // Sylas is rare and was met with another champion only, Viktor is played in another role, and Ahri is the own one.
-  expect(rows.map(({ opponent, lane }) => [opponent.name, lane])).toEqual([['Zed', -3], ['Lux', 0], ['Yasuo', 0.7]])
+  // Sylas is rare, but was met there with another champion. Syndra is rare, Viktor is played in another role, and Ahri is the own one.
+  expect(rows.map(({ opponent, lane }) => [opponent.name, lane])).toEqual([['Zed', -3], ['Lux', 0], ['Sylas', 0], ['Yasuo', 0.7]])
   expect(rows[1]).toMatchObject({ wins: 1, losses: 1, gold: 300 })
   expect(counters({ stats, values, games }).against(member(AHRI, 50, { role: null }))).toEqual([])
 })
@@ -162,7 +169,14 @@ it('@spec CNTR-011.S5 without a recent game every own champion weighs the same',
 
 it('@spec CNTR-011 an own champion takes no points from itself', () => {
   const [zed] = counters({ stats: [stat(ZED, 52)] }).bans('MIDDLE', [member(ZED), member(AHRI)], 4)
-  expect(zed).toMatchObject({ values: [null, -2], points: -1 })
+  expect(zed).toMatchObject({ values: [null, -2], points: -2 })
+  // Nobody else has a value.
+  expect(counters({ stats: [stat(ZED, 52)] }).bans('MIDDLE', [member(ZED)], 4)[0]).toMatchObject({ values: [null], points: 0, cost: 0 })
+})
+
+it('@spec CNTR-011.S3 CNTR-012.S3 without public numbers only the own games say how often a champion is met', () => {
+  const games = [...record(LUX, ZED, 6, 6), ...record(LUX, SYLAS, 64, 64)]
+  expect(counters({ games }).bans('MIDDLE', [member(AHRI)], 4).map(({ champion, met }) => [champion.name, met]).toSorted()).toEqual([['Sylas', 91.4], ['Zed', 8.6]])
 })
 
 const entry = (champion: Champion, change: Partial<PoolEntry> = {}): PoolEntry => ({ champion, status: null, rating: null, plan: null, ...change })

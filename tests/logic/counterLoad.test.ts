@@ -1,5 +1,7 @@
 import { beforeEach, expect, it } from 'vitest'
+import { strengths } from '../../src/core/counters'
 import { counterInputs } from '../../src/main/inputs'
+import { wantedCounters } from '../../src/main/service'
 import type { FakePlayer } from '../fakeRiot'
 import { ALL_CHAMPIONS } from '../fakeRiot'
 import { createWorld, DAY, HOUR, KEY, MINUTE, type World } from './world'
@@ -131,6 +133,8 @@ it('@spec CNTR-002.S2 a new patch counts once it has half as many games, or afte
   expect(await lane(ZED)).toBe(2)
   const source = async () => (await against()).public.sources.find((each) => each.source === 'lolalytics')!
   expect((await source()).patch).toBe('16.24')
+  // The row says which patch its own numbers are from.
+  expect((await against()).rows.find(({ opponent }) => opponent.id === ZED)!.sources).toMatchObject([{ patch: '16.24' }])
 
   world.sources.games = 300
   await nextDay()
@@ -180,7 +184,7 @@ it('@spec CNTR-003.S4 an opponent that OP.GG does not know in general counts by 
   await join()
   const row = (await against()).rows.find(({ opponent }) => opponent.id === ZED)!
   expect(row.parts).toMatchObject({ opponent: null, matchup: 1 })
-  expect(row.sources).toEqual([{ source: 'lolalytics', games: 1_000, edge: 2 }])
+  expect(row.sources).toEqual([{ source: 'lolalytics', games: 1_000, edge: 2, patch: '16.24' }])
 })
 
 it('@spec CNTR-003 OP.GG counts against what both champions are worth in general', async () => {
@@ -275,6 +279,87 @@ it('@spec CNTR-012.S1 one source is enough', async () => {
   expect([await status('opgg'), await status('lolalytics')]).toMatchObject([{ state: 'working' }, { state: 'failing', lastError: 'unexpected' }])
 })
 
+/** Everything that starts the loading, one after the other. */
+async function triggers() {
+  await world.update()
+  await world.service.setPoolStatus(YASUO, 'parked')
+  await world.idle()
+  const { accounts } = await world.state()
+  await world.service.selectAccounts(accounts.map(({ id }) => id))
+  await world.idle()
+  await world.restart()
+}
+/** How often each thing was asked for at each source. */
+const times = () => {
+  const counts = new Map<string, number>()
+  for (const { site, champion } of world.sources.requests) counts.set(`${site} ${champion}`, (counts.get(`${site} ${champion}`) ?? 0) + 1)
+  return Object.fromEntries(counts)
+}
+
+it.each([500, 302, 200, 404])('@spec CNTR-002 CNTR-012 one bad page (%i) stops no other one, and is not asked for again the same day', async (answer) => {
+  for (const id of [AHRI, LUX, WUKONG]) play(id, 6)
+  world.sources.fault = ({ site, champion }) => (site === 'lolalytics' && champion === AHRI ? { status: answer, body: '' } : undefined)
+  await join()
+  const once = Object.fromEntries(['opgg 0', ...[AHRI, LUX, WUKONG].flatMap((id) => [`opgg ${id}`, `lolalytics ${id}`])].map((what) => [what, 1]))
+  expect(times()).toEqual(once)
+  await triggers()
+  expect(times()).toEqual(once)
+  // On the next day only what is missing. A champion the source does not know waits for three days.
+  world.pass(DAY)
+  await world.restart()
+  expect(times()).toEqual(answer === 500 || answer === 200 ? { ...once, [`lolalytics ${AHRI}`]: 2 } : once)
+})
+
+it('@spec CNTR-002 a question counts, even if the app is closed before the answer', async () => {
+  play(AHRI, 6)
+  world.answered = () => void (world.sources.requests.length === 1 && world.counterLoad.stop())
+  await join()
+  world.answered = undefined
+  expect(times()).toEqual({ 'opgg 0': 1 })
+  await triggers()
+  expect(times()).toEqual({ 'opgg 0': 1, [`lolalytics ${AHRI}`]: 1 })
+  world.pass(DAY)
+  await world.restart()
+  expect(times()).toEqual({ 'opgg 0': 2, [`opgg ${AHRI}`]: 1, [`lolalytics ${AHRI}`]: 1 })
+})
+
+it('@spec CNTR-012 without a connection nothing counts as asked', async () => {
+  play(AHRI, 6)
+  await join()
+  world.pass(4 * DAY)
+  world.offline = true
+  await world.restart()
+  world.offline = false
+  world.sources.requests.length = 0
+  await world.restart()
+  expect(times()).toEqual({ 'opgg 0': 1, [`opgg ${AHRI}`]: 1, [`lolalytics ${AHRI}`]: 1 })
+})
+
+it('@spec CNTR-012 a general list that cannot be read is asked for again on the next day', async () => {
+  world.sources.fault = ({ champion }) => (champion === 0 ? { body: '{}' } : undefined)
+  play(AHRI, 6)
+  await join()
+  expect(world.sources.asked()).toEqual([AHRI])
+  world.sources.fault = undefined
+  world.pass(DAY)
+  await world.restart()
+  expect(times()).toEqual({ 'opgg 0': 2, [`opgg ${AHRI}`]: 1, [`lolalytics ${AHRI}`]: 1 })
+})
+
+it('@spec CNTR-001 A-61 asks for the ticked accounts only, each champion in one role', async () => {
+  const other = world.riot.player('Smurf')
+  play(AHRI, 6)
+  for (let i = 0; i < 7; i++) world.riot.play([other], { startedAt: world.now() - 2 * HOUR - i * MINUTE, minutes: 14, championId: AHRI, role: 'TOP' })
+  const [rowan, smurf] = await world.add('Rowan#EUW', 'Smurf#EUW')
+  const wanted = async (...ids: string[]) => {
+    await world.service.selectAccounts(ids)
+    return wantedCounters(world.store, strengths([]), world.now())
+  }
+  expect(await wanted(rowan!)).toEqual([{ championId: AHRI, role: MID }])
+  expect(await wanted(smurf!)).toEqual([{ championId: AHRI, role: 'TOP' }])
+  expect(await wanted(rowan!, smurf!)).toEqual([{ championId: AHRI, role: 'TOP' }])
+})
+
 it('@spec CNTR-012 a page that changed for every champion is not asked again and again', async () => {
   world.sources.fault = ({ site }) => (site === 'lolalytics' ? { status: 200, body: '' } : undefined)
   for (const { key } of ALL_CHAMPIONS.slice(0, 8)) play(Number(key), 5)
@@ -288,15 +373,15 @@ it('@spec CNTR-012.S2 without a connection the stored numbers stay, with the tim
   play(AHRI, 6)
   await join()
   const before = await against()
-  world.sources.fault = () => ({ status: 503 })
+  world.offline = true
   world.pass(4 * DAY)
   await world.restart()
   const after = await against()
   expect(after.rows.find(({ opponent }) => opponent.id === ZED)!.parts.matchup).toBe(before.rows.find(({ opponent }) => opponent.id === ZED)!.parts.matchup)
   expect(after.public.sources.map(({ loadedAt }) => loadedAt)).toEqual(before.public.sources.map(({ loadedAt }) => loadedAt))
   expect(after.public.sources.every(({ failing }) => failing)).toBe(true)
-  // Nothing was refused, so the next start may ask again.
-  world.sources.fault = undefined
+  // Nothing was asked, so the next start does.
+  world.offline = false
   await world.restart()
   expect((await against()).public.sources.every(({ failing }) => !failing)).toBe(true)
 })
@@ -324,8 +409,39 @@ it('@spec CNTR-012.S4 impossible values are left out', async () => {
   }
   play(AHRI, 6)
   await join()
-  const stored = (await world.store.publicValues([AHRI])).filter(({ source }) => source === 'opgg')
-  expect(stored.map(({ opponentId }) => opponentId)).toEqual([LUX])
+  const stored = async () => Object.fromEntries((await world.store.publicValues([AHRI])).filter(({ source }) => source === 'opgg').map(({ opponentId, games }) => [opponentId, games]))
+  expect(await stored()).toEqual({ [LUX]: 1_000 })
+
+  // In place of an impossible value, the one stored before stays.
+  const { fault } = world.sources
+  world.sources.fault = undefined
+  world.sources.pair('opgg', AHRI, MID, ZED, 55, 4_000)
+  world.pass(4 * DAY)
+  await world.restart()
+  expect((await stored())[ZED]).toBe(4_000)
+  world.sources.fault = fault
+  world.pass(4 * DAY)
+  await world.restart()
+  expect(await stored()).toEqual({ [ZED]: 4_000, [LUX]: 1_000 })
+})
+
+it('@spec CNTR-012.S4 the same for the general list, and a much shorter one is not believed', async () => {
+  const list = (rows: string) => ({ body: JSON.stringify({ result: { content: [{ text: `class Positions: top,jungle,mid,adc,support\nX(Data(Positions(${Array(5).fill(`[${rows}]`).join()})))` }] } }) })
+  play(AHRI, 6)
+  world.sources.strength(ZED, MID, 52)
+  await join()
+  const zed = async () => (await world.store.championStats()).find(({ championId, role }) => championId === ZED && role === MID)
+  const next = async (rows: string) => {
+    world.sources.fault = ({ champion }) => (champion === 0 ? list(rows) : undefined)
+    world.pass(4 * DAY)
+    await world.restart()
+  }
+  await next('T("Zed",10,5),T("Ahri",10,5)')
+  expect(await world.store.championStats()).toHaveLength(5 * ALL_CHAMPIONS.length)
+  expect(await zed()).toMatchObject({ games: 10_000, wins: 5_200 })
+  await next(ALL_CHAMPIONS.map(({ name }) => `T(${JSON.stringify(name)},10,${name === 'Zed' ? 11 : 5})`).join())
+  expect(await zed()).toMatchObject({ games: 10_000, wins: 5_200 })
+  expect((await world.store.championStats()).find(({ championId }) => championId === AHRI)).toMatchObject({ games: 10 })
 })
 
 it('@spec CNTR-012.S4 an answer about another champion replaces nothing', async () => {

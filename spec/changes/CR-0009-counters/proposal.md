@@ -30,3 +30,4 @@ Slice 5 of the build order. Mockup `design/mockups/counters.html` shown on 2026-
 ## History
 
 - 2026-12-28 opened and approved: mockup and rules accepted by the boss; small choices recorded as A-59 to A-67
+- 2026-12-28 during the build: CNTR-008 says that a click chooses the row; CNTR-009 names the two pages that show marks, as in the approved mockup (A-68)

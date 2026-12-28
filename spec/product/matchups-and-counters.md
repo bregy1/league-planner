@@ -81,7 +81,7 @@ All values are win rate points: 25 points equal 1.0 in log-odds (ADR-0005). **Ge
 
 ### CNTR-008 Every part is visible
 - **Status:** approved · **Priority:** MVP · **Since:** —
-- **Requirement:** WHEN a row on SCR-counter or SCR-matchups is chosen, THE SYSTEM SHALL show the parts of its win rate to expect, and the value and number of games of each source.
+- **Requirement:** WHEN a row on SCR-counter or SCR-matchups is chosen, THE SYSTEM SHALL show the parts of its win rate to expect, and the value and number of games of each source. In these two lists a click on a champion chooses its row and does not open its page.
 - **Rationale:** `direction.md`, rule 5: no total nobody can explain.
 - **Scenarios:**
   - **S1** Given a row, then the average, the own strength on the champion, the opponent in general, the matchup and the own games add up to the total, each rounded to one decimal.
@@ -90,7 +90,7 @@ All values are win rate points: 25 points equal 1.0 in log-odds (ADR-0005). **Ge
 
 ### CNTR-009 Own mark
 - **Status:** approved · **Priority:** MVP · **Since:** —
-- **Requirement:** WHEN the player marks a matchup as hard or easy, THE SYSTEM SHALL keep the mark and show it in the colour of own entries on every page of this area; it never changes a number.
+- **Requirement:** WHEN the player marks a matchup as hard or easy, THE SYSTEM SHALL keep the mark and show it in the colour of own entries on SCR-counter and SCR-matchups; it never changes a number.
 - **Rationale:** As with the own rating (POOL-005): both opinions stay visible side by side.
 - **Scenarios:**
   - **S1** Given the mark "Hard" for Ahri into Zed on SCR-counter, then SCR-matchups shows it too, also after a restart.

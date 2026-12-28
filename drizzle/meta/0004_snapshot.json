@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "7fa7662d-eda9-4fa3-afd3-9924abd3aa93",
+  "id": "434720ad-093b-4bba-b431-f076e71ab109",
   "prevId": "9f8486e8-a32d-427a-ae63-cb3c450c3b84",
   "tables": {
     "account": {
@@ -954,6 +954,13 @@
         },
         "games": {
           "name": "games",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "missing": {
+          "name": "missing",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
