@@ -41,6 +41,7 @@ Each slice is one change request and ends in something usable.
 | 6 | Live game, with a link to all players of the lobby | see who you play against |
 | 7 | Installer, update from GitHub, backup, German, polish | give it to a friend for a try |
 | 8+ | v2: enemy team and comparison (needs no server, see SCOUT), team server and login, teams, draft | prepare a match day, draft together |
+| after teamplay | Short documentation of the features and their maths (see Documentation) | look up how a number is made |
 | last | Account lookup with guest accounts (LOOK) | look at friends the same way as at yourself |
 | open | Choose seasons (see STAT); small, fits between any two slices | look at one season or several together |
 
@@ -163,6 +164,16 @@ Other people's accounts next to the own ones (boss, 2026-12-28). It can come ver
 
 - Review one finished game from its timeline, with the cost shown first — later
 - Explain a draft suggestion in words; the AI explains the numbers and never makes them up — later
+
+## Documentation
+
+A short description of the features and the rules behind them (boss, 2026-12-28). Written once everything for teamplay is ready, so that it describes what is really there.
+
+- Holds the exact maths: estimate, win rate to expect in a matchup, how sources are merged, how much own games count, cost of a ban, team comparison and picking — later
+- **Small on purpose**, else nobody reads it: about one screen per feature with what it does, the formula, one worked example, and where the numbers come from — later
+- The formulas are taken from the requirements and ADR-0005, and the examples are the tested ones, so that the text and the app say the same
+
+**To decide then:** where it is read. Proposal: a page in the app that the numbers link to.
 
 ## Ideas parking lot
 
