@@ -109,14 +109,17 @@
 .teams-name:hover {
   text-decoration: underline;
 }
-.teams-until {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+/* The archive, below the list in the same box. */
+.teams-part {
+  margin: 0;
+  padding: 12px 12px 6px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 600;
 }
-/* The button stays under the mouse when it changes the text before it. */
-.teams-until > span {
-  min-width: 66px;
+.teams-part .hint {
+  margin-inline-start: 8px;
+  font-weight: 400;
 }
 /* Only in a window under 960 px, or with a large zoom, the tables are wider than their box. */
 .teams-scroll {
@@ -142,9 +145,6 @@
 }
 .teams-list tr > :nth-child(5) {
   width: 13%;
-}
-.teams-list tr > :nth-child(6) {
-  width: 222px;
 }
 .teams-list tr > :last-child {
   width: 112px;
@@ -383,20 +383,6 @@
   .teams-list tr > :nth-child(4),
   .teams-list tr > :nth-child(5) {
     width: 72px;
-  }
-  .teams-list tr > :nth-child(6) {
-    width: 172px;
-  }
-  .teams-until {
-    gap: 6px;
-  }
-  .teams-until > span {
-    min-width: 58px;
-  }
-  .teams-until button {
-    height: auto;
-    min-height: 22px;
-    white-space: normal;
   }
   .teams-players tr > :first-child {
     width: 12%;

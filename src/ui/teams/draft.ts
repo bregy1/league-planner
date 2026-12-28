@@ -23,7 +23,7 @@ export interface Editing {
   now: Draft
 }
 
-/** `accounts`: more accounts than a player can have. `past`: so long ago that the team would be deleted at once. */
+/** `accounts`: more accounts than a player can have. `past`: so long ago that the team would go to the archive at once. */
 export type DraftProblem = TeamProblem | 'accounts' | 'past' | 'format' | 'existed'
 
 let last = 0
@@ -79,9 +79,9 @@ export const inputOf = ({ typed: _, players, name, ...team }: Draft): TeamInput 
   players: players.map(({ key: _, typed: __, name, ...player }) => ({ ...player, name: name.trim() })),
 })
 
-/** spec: SCOUT-001.S2, SCOUT-004.S4 — `key`: the player it is about. `kept`: the stored team is not deleted. */
-export function problemOf(draft: Draft, today: string, kept: boolean): { reason: DraftProblem; key?: number } | null {
-  const found = teamProblem(inputOf(draft), today, kept)
+/** spec: SCOUT-001.S2, SCOUT-004.S4 — `key`: the player it is about. `storedDay`: the match day the team has already. */
+export function problemOf(draft: Draft, today: string, storedDay: string | null): { reason: DraftProblem; key?: number } | null {
+  const found = teamProblem(inputOf(draft), today, storedDay)
   if (!found) return null
   const { reason, player } = found
   if (reason === 'matchDay' && isDay(draft.matchDay)) return { reason: 'past' }

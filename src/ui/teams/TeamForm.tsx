@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type ClipboardEvent, type FormEvent
 import { useTranslation } from 'react-i18next'
 import { REGIONS, type RegionId } from '../../core/regions'
 import { readRiotIds } from '../../core/riotIds'
-import { addDays, dayOf, LEAGUES, TEAM_KEPT, TEAM_LIMITS, type League, type Team } from '../../core/team'
+import { addDays, dayOf, LEAGUES, LISTED_DAYS, TEAM_LIMITS, type League, type Team } from '../../core/team'
 import { count } from '../time'
 import {
   inputOf,
@@ -57,8 +57,8 @@ export function TeamForm({ draft, onDraft, stored, opened, onSaved, onCancel, sa
   const { kind, name, league, matchDay, region, players, typed } = draft
   const enemy = kind === 'enemy'
   const today = dayOf(Date.now())
-  // It stays for good, so its match day can lie far back. spec: SCOUT-004.S4
-  const kept = stored?.kept ?? false
+  // One of the archive keeps its match day, however far back it lies. spec: SCOUT-004.S4
+  const storedDay = stored?.matchDay ?? null
   const accounts = stored?.players.flatMap((player) => player.accounts) ?? []
   const isUnknown = (riotId: string) => accounts.some(({ name, tag, notFound }) => notFound && `${name}#${tag}` === riotId)
 
@@ -86,12 +86,12 @@ export function TeamForm({ draft, onDraft, stored, opened, onSaved, onCancel, sa
   /** What is wrong is said after the first try, and then until it is right. */
   function shown(): Problem | null {
     if (!problem || RIGHT_AWAY.includes(problem.reason)) return problem
-    const now = problemOf(draft, today, kept)
+    const now = problemOf(draft, today, storedDay)
     return now?.reason === problem.reason && now.key === problem.key ? problem : null
   }
   const current = shown()
   function errorAt(field: string): string {
-    const problem = current && fieldOf(current) === field ? t(`teams.problem.${current.reason}`, { ...TEAM_LIMITS, days: TEAM_KEPT }) : ''
+    const problem = current && fieldOf(current) === field ? t(`teams.problem.${current.reason}`, { ...TEAM_LIMITS, days: LISTED_DAYS }) : ''
     if (field !== typedId || unread.length === 0) return problem
     const named = unread.slice(0, NAMED).join(', ')
     return `${t('teams.form.unreadable', { text: unread.length > NAMED ? `${named} …` : named })} ${problem}`.trim()
@@ -169,7 +169,7 @@ export function TeamForm({ draft, onDraft, stored, opened, onSaved, onCancel, sa
       const read = fill(typed)
       if (!read.readable) {
         // Both are said: what could not be read, and what is wrong with the rest.
-        setProblem(problemOf(read.draft, today, kept))
+        setProblem(problemOf(read.draft, today, storedDay))
         goTo.current = typedId
         return
       }
@@ -182,7 +182,7 @@ export function TeamForm({ draft, onDraft, stored, opened, onSaved, onCancel, sa
       next = taken === 'existed' ? withPlayer(next, player.key, { typed: '' }) : taken
     }
     onDraft(next)
-    const found = problemOf(next, today, kept)
+    const found = problemOf(next, today, storedDay)
     if (found) return wrong(found)
     setBusy(true)
     setFailed(false)
@@ -236,7 +236,7 @@ export function TeamForm({ draft, onDraft, stored, opened, onSaved, onCancel, sa
                   {...field(`${id}-matchDay`)}
                   className="mine"
                   type="date"
-                  min={kept ? undefined : addDays(today, -TEAM_KEPT)}
+                  min={stored?.archived ? undefined : addDays(today, -LISTED_DAYS)}
                   value={matchDay ?? ''}
                   onChange={(event) => onDraft({ ...draft, matchDay: event.target.value || null })}
                 />

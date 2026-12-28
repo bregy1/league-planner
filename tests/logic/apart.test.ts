@@ -297,7 +297,6 @@ it('@spec SCOUT-010.S1 no own page changes with any call of the area "Team"', as
   await teams.correctRiotId(wrong!.accounts[0]!.id, 'Else#EUW')
   await loaded()
   await teams.setPlayerRole(wrong!.id, 'TOP')
-  await teams.keepTeam(saved.id, true)
   await teams.renewTeam(saved.id)
   await comparison.getComparison(saved.id, [], [266])
   await loaded()

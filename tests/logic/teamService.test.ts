@@ -194,27 +194,47 @@ it('@spec SCOUT-007.S2 says what the team waits for', async () => {
   expect(await page()).toMatchObject({ waiting: 'key', loading: true })
 })
 
-it('@spec SCOUT-009.S5 gives the day on which a team will be gone, and none for a kept or the own one', async () => {
-  const id = await save(enemy(['Ann'], 1))
-  await save(own(['Bob']))
-  const matchDay = addDays(dayOf(world.now()), 1)
-  expect((await page()).enemies[0]).toMatchObject({ matchDay, deletedOn: addDays(matchDay, 15), kept: false })
-  expect((await page()).own!.deletedOn).toBeNull()
-  await teams().keepTeam(id, true)
-  expect((await page()).enemies[0]).toMatchObject({ deletedOn: null, kept: true })
+it('@spec SCOUT-009.S1 SCOUT-009.S6 moves a team to the archive on the 15th day after its match, the latest match first', async () => {
+  person('Ann', 2)
+  const first = await save(enemy(['Ann'], 0))
+  await loaded()
+  const lookedAt = (await page()).enemies[0]!.loadedAt
+  world.pass(14 * DAY)
+  expect(await page()).toMatchObject({ enemies: [{ id: first, archived: false }], archive: [] })
+  world.pass(DAY)
+  expect(await page()).toMatchObject({
+    enemies: [],
+    archive: [{ id: first, league: 'alpine', daysLeft: -15, players: 1, loadedAt: lookedAt }],
+    opened: null,
+  })
+  const second = await save(enemy(['Bob'], 0))
+  await save(own(['Cid']))
+  world.pass(20 * DAY)
+  expect((await page()).archive.map(({ id }) => id)).toEqual([second, first])
+  expect((await page()).own!.archived).toBe(false)
 })
 
-it('@spec SCOUT-009.S1 is gone on the day that was shown, not before', async () => {
-  await save(enemy(['Ann'], 0))
+it('@spec SCOUT-009.S7 opens a team of the archive with its players, and only that one', async () => {
+  person('Ann', 2)
+  const id = await save(enemy(['Ann'], 0))
+  const other = await save(enemy(['Bob'], 0))
   await loaded()
-  world.pass(14 * DAY)
-  world.teamLoad.start()
+  world.pass(30 * DAY)
+  expect((await teams().getTeams(id)).opened).toMatchObject({ id, archived: true, players: [{ name: 'Ann', games: 2, state: 'loaded' }] })
+  expect((await teams().getTeams('gone')).opened).toBeNull()
+  await teams().removeTeam(id)
+  expect(await teams().getTeams(id)).toMatchObject({ archive: [{ id: other }], opened: null })
+})
+
+it('@spec SCOUT-009.S7 looks for new games of an archived team when the player asks', async () => {
+  const ann = person('Ann', 2)
+  const id = await save(enemy(['Ann'], 0))
   await loaded()
-  expect((await page()).enemies).toHaveLength(1)
-  world.pass(DAY)
-  world.teamLoad.start()
+  world.pass(30 * DAY)
+  play(ann, 1)
+  await teams().renewTeam(id)
   await loaded()
-  expect((await page()).enemies).toEqual([])
+  expect((await teams().getTeams(id)).opened!.players[0]!.games).toBe(3)
 })
 
 it('@spec SCOUT-008.S3 looks for new games when the player asks', async () => {
@@ -301,19 +321,16 @@ it('@spec SCOUT-007.S2 stops the loader for a new key and starts it afterwards',
   await loaded()
 })
 
-it('@spec SCOUT-004.S4 refuses a match day that would have the team deleted at once, unless it is kept', async () => {
+it('@spec SCOUT-004.S4 SCOUT-009.S8 refuses a new match day of long ago, but not the one an archived team has', async () => {
   expect(await teams().saveTeam(enemy(['Ann'], -15))).toEqual({ ok: false, reason: 'matchDay' })
   expect(await world.store.teams.list()).toEqual([])
   const id = await save(enemy(['Ann'], -14))
-  await teams().keepTeam(id, true)
   world.pass(30 * DAY)
-  const change = async () => teams().saveTeam(enemy(['Ann'], -44, { id }))
-  expect(await change()).toEqual({ ok: true, id })
-
-  // Without "Keep" it is gone at the next look, which can be today: not a day that is long past.
-  await teams().keepTeam(id, false)
-  expect((await page()).enemies[0]!.deletedOn).toBe(dayOf(world.now()))
-  expect(await change()).toEqual({ ok: false, reason: 'matchDay' })
+  expect(await teams().saveTeam(enemy(['Ann'], -44, { id }))).toEqual({ ok: true, id })
+  expect((await page()).archive).toHaveLength(1)
+  expect(await teams().saveTeam(enemy(['Ann'], -43, { id }))).toEqual({ ok: false, reason: 'matchDay' })
+  expect(await teams().saveTeam(enemy(['Ann'], 3, { id }))).toEqual({ ok: true, id })
+  expect(await page()).toMatchObject({ enemies: [{ id }], archive: [] })
 })
 
 it('@spec SCOUT-008.S2 SCOUT-007.S1 expects nothing more for a past team that is not loaded', async () => {

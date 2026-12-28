@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Role } from '../../core/match'
-import type { Team, TeamPlayer } from '../../core/team'
+import type { ArchivedTeam, Team, TeamPlayer } from '../../core/team'
 import { Dialog } from '../Dialog'
 import type { TeamProps } from '../teams'
 import { draftOf, editingOf, isChanged, newDraft, useEditing, type Draft } from '../teams/draft'
@@ -15,10 +15,10 @@ import { useAnswer } from '../useAnswer'
 /** SCR-teams. spec: SCOUT-001 to SCOUT-009, SCOUT-011 */
 export function Teams({ status, sync, locale, view, onView, onPage }: TeamProps) {
   const { t } = useTranslation()
-  const page = useAnswer(() => window.api.getTeams(), [status, sync])
+  const page = useAnswer(() => window.api.getTeams(view.team), [status, sync, view.team])
   const [editing, setEditing] = useEditing()
   /** The form was opened by a click on this page. When only the page is opened again, the focus stays where it is. */
-  const opened = useRef(false)
+  const byClick = useRef(false)
   /** What happens after the question whether the input is to be discarded. */
   const [leaving, setLeaving] = useState<{ then(): void } | null>(null)
   const [failed, setFailed] = useState(false)
@@ -37,7 +37,10 @@ export function Teams({ status, sync, locale, view, onView, onPage }: TeamProps)
   })
 
   const enemies = page?.enemies ?? []
-  const chosen = enemies.find(({ id }) => id === view.team) ?? enemies[0] ?? null
+  const isChosen = ({ id }: { id: string }) => id === view.team
+  const opened = page?.opened && isChosen(page.opened) ? page.opened : null
+  // One of the archive comes with the next answer. Until then no other team stands in its place.
+  const chosen = enemies.find(isChosen) ?? opened ?? (page?.archive.some(isChosen) ? null : enemies[0]) ?? null
   // Only what a listener wants to know: not every game, but every player, and why nothing happens.
   const wait = chosen && page && waitOf(chosen, page)
   const state = chosen && [chosen.renewing && t('teams.box.newGames'), wait && t(`teams.wait.${wait}`)].filter(Boolean)
@@ -55,11 +58,11 @@ export function Teams({ status, sync, locale, view, onView, onPage }: TeamProps)
     if (editing && isChanged(editing)) setLeaving({ then })
     else then()
   }
-  const open = (draft: Draft) =>
-    leave(() => {
-      opened.current = true
-      setEditing(editingOf(draft))
-    })
+  function enter(draft: Draft) {
+    byClick.current = true
+    setEditing(editingOf(draft))
+  }
+  const open = (draft: Draft) => leave(() => enter(draft))
   function close(focus: () => HTMLElement | null) {
     goOn.current = focus
     setEditing(null)
@@ -85,15 +88,28 @@ export function Teams({ status, sync, locale, view, onView, onPage }: TeamProps)
     }
   }
   const quietly = (action: Promise<void>) => void store(action).catch(() => {})
-  function choose(team: Team) {
-    say(`${team.name}: ${loadedPlayers(t, locale, team)}`)
+  function choose(team: Team | ArchivedTeam) {
+    say('archived' in team ? `${team.name}: ${loadedPlayers(t, locale, team)}` : team.name)
     onView({ ...view, team: team.id })
   }
-  function compare({ id }: Team) {
+  /** spec: SCOUT-009.S7 */
+  function change(team: Team | ArchivedTeam) {
+    if ('archived' in team) return open(draftOf(team))
+    leave(() => {
+      setEditing(null)
+      choose(team)
+      void window.api.getTeams(team.id).then(({ opened }) => opened && enter(draftOf(opened)))
+    })
+  }
+  /** spec: SCOUT-009.S6 — a team that is not in sight any more is not the chosen one either. */
+  function showArchive(archive: boolean) {
+    onView({ ...view, archive, team: !archive && page!.archive.some(isChosen) ? null : view.team })
+  }
+  function compare({ id }: { id: string }) {
     onView({ ...view, team: id })
     onPage('comparison')
   }
-  function remove({ id, name }: Team) {
+  function remove({ id, name }: { id: string; name: string }) {
     if (editing?.now.id === id) setEditing(null)
     if (view.team === id) onView({ ...view, team: null })
     say(t('teams.delete.done', { name }))
@@ -115,14 +131,14 @@ export function Teams({ status, sync, locale, view, onView, onPage }: TeamProps)
       key={editing.key}
       draft={editing.now}
       onDraft={(now) => setEditing({ ...editing, now })}
-      stored={[page.own, ...enemies].find((team) => team?.id === editing.now.id) ?? undefined}
-      opened={opened.current}
+      stored={[page.own, ...enemies, opened].find((team) => team?.id === editing.now.id) ?? undefined}
+      opened={byClick.current}
       onSaved={saved}
       onCancel={cancel}
       {...{ say, locale }}
     />
   )
-  function showPlayers(team: Team) {
+  function showPlayers(team: Team | ArchivedTeam) {
     if (!enemyForm) return choose(team)
     leave(() => {
       setEditing(null)
@@ -170,12 +186,14 @@ export function Teams({ status, sync, locale, view, onView, onPage }: TeamProps)
       )}
       <EnemyTeams
         teams={enemies}
-        chosen={chosen}
+        archive={page.archive}
+        archiveOpen={view.archive}
+        onArchive={showArchive}
+        chosen={chosen?.id ?? view.team}
         onNew={enterNew}
         onChoose={showPlayers}
         onCompare={compare}
-        onChange={(team) => open(draftOf(team))}
-        onKeep={({ id }, kept) => quietly(window.api.keepTeam(id, kept))}
+        onChange={change}
         onDelete={remove}
         locale={locale}
       />

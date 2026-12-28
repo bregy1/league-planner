@@ -222,7 +222,7 @@ export const team = sqliteTable('team', {
   league: text('league').$type<League>(),
   /** "2027-01-16" */
   matchDay: text('match_day'),
-  /** spec: SCOUT-009.S2 */
+  /** Not used any more: until CR-0012 a team was deleted after its match unless this was set. */
   kept: yesNo('kept'),
   /** spec: SCOUT-008 — when every player was looked at, and when the player of the app last asked for it. */
   lookedAt: integer('looked_at'),

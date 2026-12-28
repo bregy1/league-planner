@@ -18,8 +18,8 @@ export const TEAM_GAMES = 100
 export const TEAM_FIRST = 20
 /** spec: SCOUT-007.S3, ADR-0007 — fewer games in the role say little about a player. */
 export const FEW_IN_ROLE = 30
-/** spec: SCOUT-009 — in days after the match day. */
-export const TEAM_KEPT = 14
+/** spec: SCOUT-009 — an enemy team stays in the list for so many days after its match day. */
+export const LISTED_DAYS = 14
 
 /** What the player enters about one person of a team. */
 export interface PlayerInput {
@@ -56,14 +56,14 @@ export type SaveTeamResult = { ok: true; id: string } | { ok: false; reason: Tea
 
 /**
  * spec: SCOUT-001.S2 — the first thing that keeps a team from being saved, or null. For the form and for the core.
- * `kept`: the team stays for good, so its match day can lie far back. Otherwise it would be deleted right after saving (SCOUT-004.S4).
+ * `storedDay`: the match day it has already, which can lie far back. A new one like that would hide the team in the archive (SCOUT-004.S4).
  */
-export function teamProblem({ kind, name, league, matchDay, players }: TeamInput, today: string, kept = false): Extract<SaveTeamResult, { ok: false }> | null {
+export function teamProblem({ kind, name, league, matchDay, players }: TeamInput, today: string, storedDay: string | null = null): Extract<SaveTeamResult, { ok: false }> | null {
   const text = (value: string) => value.trim() !== '' && value.trim().length <= TEAM_LIMITS.name
   if (kind === 'enemy') {
     if (!text(name)) return { ok: false, reason: 'name' }
     if (league === null) return { ok: false, reason: 'league' }
-    if (!isDay(matchDay) || (!kept && daysBetween(matchDay, today) > TEAM_KEPT)) return { ok: false, reason: 'matchDay' }
+    if (!isDay(matchDay) || (matchDay !== storedDay && isArchived(matchDay, today))) return { ok: false, reason: 'matchDay' }
   }
   if (players.length === 0) return { ok: false, reason: 'players' }
   if (players.length > TEAM_LIMITS.players) return { ok: false, reason: 'tooMany' }
@@ -89,6 +89,8 @@ export function dayOf(time: number): string {
 }
 /** Days from one calendar day to another, negative when it lies before. */
 export const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000)
+/** spec: SCOUT-009.S1 */
+export const isArchived = (matchDay: string | null, today: string) => matchDay !== null && daysBetween(matchDay, today) > LISTED_DAYS
 export const addDays = (day: string, days: number) => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
 
 export interface TeamAccount {
@@ -136,10 +138,8 @@ export interface Team {
   matchDay: string | null
   /** Until the match day; negative afterwards. */
   daysLeft: number | null
-  /** The player wants to keep it (SCOUT-009.S2). */
-  kept: boolean
-  /** The day on which it will be deleted. Null when it stays. */
-  deletedOn: string | null
+  /** spec: SCOUT-009 */
+  archived: boolean
   /** When every player was looked at the last time. Null before that. Their matches may still be loading. */
   loadedAt: number | null
   /** Somebody looks for new games of its players, or would if nothing held it up (SCOUT-007.S2). False while a new team loads for the first time. */
@@ -150,10 +150,20 @@ export interface Team {
   players: TeamPlayer[]
 }
 
+/** One of the archive, without what takes long to put together. spec: SCOUT-009.S6 */
+export interface ArchivedTeam extends Pick<Team, 'id' | 'name' | 'league' | 'matchDay' | 'daysLeft' | 'loadedAt'> {
+  /** How many. */
+  players: number
+}
+
 export interface TeamsPage {
   own: Team | null
-  /** The next match day first; past ones at the end, the latest first. */
+  /** Those in the list: the next match day first; past ones at the end, the latest first. */
   enemies: Team[]
+  /** The latest match first. */
+  archive: ArchivedTeam[]
+  /** The one of the archive that was asked for. */
+  opened: Team | null
   /** A team is being loaded, or would be if it did not have to wait. */
   loading: boolean
   waiting: TeamWait | null
@@ -273,7 +283,7 @@ export interface Answered {
 export interface ComparisonPage {
   kind: 'comparison'
   team: Pick<Team, 'id' | 'name' | 'league' | 'matchDay' | 'daysLeft'>
-  /** All enemy teams, in the order of SCR-teams. */
+  /** The enemy teams in the list of SCR-teams, in its order, and the compared one if it is from the archive. */
   teams: { id: string; name: string; matchDay: string | null }[]
   /** Null: there is no own team yet (SCOUT-003.S2). */
   own: { id: string } | null
@@ -292,5 +302,5 @@ export interface ComparisonPage {
   public: PublicState
 }
 
-/** `noTeam`: no enemy team was entered yet. */
+/** `noTeam`: there is no enemy team in the list. */
 export type Comparison = ComparisonPage | { kind: 'noTeam'; own: { id: string } | null }

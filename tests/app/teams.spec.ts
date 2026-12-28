@@ -3,7 +3,7 @@ import { openStore } from '../../src/data/store'
 import type { FakePlayer, FakeRiot, GameOptions } from '../fakeRiot'
 import { addAccount, connect, dataFile, launch, newFolder, startFakeRiot, updated } from './helpers'
 import { seed, withGames } from './seed'
-import { dayIn, enterEnemy, openSolo, openTeamPage, paste, pasteField, say, seedTeams, shoot, teamLoaded } from './teamSeed'
+import { dayIn, enterEnemy, openSolo, openTeamPage, paste, pasteField, say, seedTeams, shoot, teamLoaded, withSeed } from './teamSeed'
 
 const HOUR = 3_600_000
 /** So many ranked games on one champion in one role, the newest an hour ago. */
@@ -27,7 +27,7 @@ test('@spec SCOUT-001.S1 SCOUT-001.S2 SCOUT-001.S3 SCOUT-001.S4 SCOUT-002.S1 SCO
   const { app, page, stop } = await launch(newFolder(), riot.url)
   await connect(page)
   await openTeamPage(page, 'Teams')
-  await expect(teamList(page)).toContainText('No enemy team yet')
+  await expect(teamList(page)).toContainText('No next opponent yet')
 
   await page.getByRole('button', { name: 'New enemy team' }).click()
   const form = page.getByRole('region', { name: 'New enemy team' })
@@ -46,7 +46,7 @@ test('@spec SCOUT-001.S1 SCOUT-001.S2 SCOUT-001.S3 SCOUT-001.S4 SCOUT-002.S1 SCO
   await save.click()
   await expect(form.getByRole('alert').filter({ hasText: 'Enter at least one Riot ID.' })).toBeVisible()
   await expect(form.getByLabel('Team name')).toHaveValue('Alpenfalken')
-  await expect(teamList(page)).toContainText('No enemy team yet')
+  await expect(teamList(page)).toContainText('No next opponent yet')
 
   // A list as it is copied out of a chat: two ways to separate, one part that is no Riot ID, one name twice.
   await paste(pasteField(form), 'Granitkopf#EUW, Lawine#EUW\nZimtstern#EUW\nPfeffer#EUW\nnobody knows\nGranitkopf#EUW\nGranitzwerg#EUW')
@@ -173,7 +173,64 @@ async function soloPages(page: Page) {
   return shown
 }
 
-test('@spec SCOUT-009.S1 SCOUT-009.S2 SCOUT-009.S3 SCOUT-009.S4 SCOUT-009.S5 SCOUT-010.S1 SCOUT-010.S2 teams are loaded, kept and deleted, and the own pages stay as they were', async () => {
+test('@spec SCOUT-004.S4 SCOUT-009.S1 SCOUT-009.S4 SCOUT-009.S6 SCOUT-009.S7 SCOUT-009.S8 SCOUT-012.S8 past teams wait in the archive, can be compared, and come back with a new match day', async () => {
+  const past = (name: string, inDays: number, player: string, champion: number) => ({
+    ...{ kind: 'enemy' as const, name, inDays },
+    players: [{ name: player, role: 'TOP' as const, games: [{ champion, games: 12, wins: 7 }] }],
+  })
+  const { app, page, stop } = await withSeed((folder, riot) =>
+    seedTeams(folder, riot, [past('Altlast', -40, 'Fossil', 157), past('Urgestein', -15, 'Ammonit', 122), past('Neulich', -14, 'Farn', 266)]),
+  )
+  await openTeamPage(page, 'Teams')
+  const list = teamList(page)
+  const table = (name: string) => list.getByRole('table', { name })
+  const names = (name: string) => table(name).getByRole('rowheader')
+  await expect(names('Enemy teams')).toHaveText(['Neulich'])
+  await expect(table('Archive')).toHaveCount(0)
+  await list.getByRole('button', { name: 'Show archive (2)' }).click()
+  await expect(names('Archive')).toHaveText(['Urgestein', 'Altlast'])
+  await expect(names('Archive').first()).toBeVisible()
+  await shoot(app, page, 'teams-archive')
+
+  // Its players and the comparison, like for any other team.
+  await table('Archive').getByRole('button', { name: 'Altlast', exact: true }).click()
+  await expect(rowOf(page, 'Altlast', 'Fossil')).toContainText('12 ranked games')
+  await table('Archive').getByRole('button', { name: 'Compare with Altlast' }).click()
+  await expect(page.getByRole('main')).toContainText('Yasuo')
+  await openTeamPage(page, 'Teams')
+  await expect(playersOf(page, 'Altlast')).toBeVisible()
+  // Out of sight, the next team of the list takes its place.
+  await list.getByRole('button', { name: 'Hide archive' }).click()
+  await expect(table('Archive')).toHaveCount(0)
+  await expect(playersOf(page, 'Neulich')).toBeVisible()
+
+  await list.getByRole('button', { name: 'Show archive (2)' }).click()
+  await table('Archive').getByRole('button', { name: 'Change or delete Altlast' }).click()
+  await page.getByRole('button', { name: 'Change team' }).click()
+  const form = page.getByRole('region', { name: 'Change Altlast' })
+  const save = form.getByRole('button', { name: /^Save/ })
+  await expect(form.getByLabel('Match day')).toHaveValue(dayIn(-40))
+  await form.getByLabel('Match day').fill(dayIn(-39))
+  await save.click()
+  await expect(form.getByRole('alert').filter({ hasText: 'straight to the archive' })).toBeVisible()
+  await form.getByLabel('Match day').fill(dayIn(3))
+  await save.click()
+  await expect(names('Enemy teams')).toHaveText(['Altlast', 'Neulich'])
+  await expect(names('Archive')).toHaveText(['Urgestein'])
+  await expect(rowOf(page, 'Altlast', 'Fossil')).toContainText('12 ranked games')
+
+  await table('Archive').getByRole('button', { name: 'Change or delete Urgestein' }).click()
+  await page.getByRole('button', { name: 'Delete team' }).click()
+  const ask = page.getByRole('dialog', { name: 'Delete Urgestein?' })
+  await expect(ask).toContainText('everything loaded for its 1 player will be gone')
+  await ask.getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(table('Archive')).toHaveCount(0)
+  await expect(list.getByRole('button', { name: /archive/ })).toHaveCount(0)
+  await expect(names('Enemy teams')).toHaveText(['Altlast', 'Neulich'])
+  await stop()
+})
+
+test('@spec SCOUT-009.S3 SCOUT-009.S4 SCOUT-010.S1 SCOUT-010.S2 teams are loaded and deleted, and the own pages stay as they were', async () => {
   test.setTimeout(120_000)
   const riot = await startFakeRiot()
   const folder = newFolder()
@@ -190,13 +247,11 @@ test('@spec SCOUT-009.S1 SCOUT-009.S2 SCOUT-009.S3 SCOUT-009.S4 SCOUT-009.S5 SCO
   await connect(first.page)
   await first.stop()
   await seed(folder, riot, [own], ids)
-  // A team whose match was 15 days ago.
-  await seedTeams(folder, riot, [{ kind: 'enemy', name: 'Altlast', inDays: -15, players: [{ name: 'Fossil', role: 'TOP', games: [{ champion: 157, games: 3, wins: 1 }] }] }])
 
-  const { app, page, stop } = await launch(folder, riot.url)
+  const { page, stop } = await launch(folder, riot.url)
   await updated(page)
   await openTeamPage(page, 'Teams')
-  await expect(teamList(page)).toContainText('No enemy team yet')
+  await expect(teamList(page)).toContainText('No next opponent yet')
   const before = await soloPages(page)
   expect(before.stored).toBe('24 matches stored')
 
@@ -211,13 +266,6 @@ test('@spec SCOUT-009.S1 SCOUT-009.S2 SCOUT-009.S3 SCOUT-009.S4 SCOUT-009.S5 SCO
 
   await openTeamPage(page, 'Teams')
   const row = teamList(page).getByRole('row').filter({ hasText: 'Gegnerteam' })
-  const deletedOn = await page.evaluate((day) => new Intl.DateTimeFormat(navigator.language, { day: 'numeric' }).format(new Date(`${day}T12:00`)), dayIn(18))
-  await expect(row.getByRole('cell').nth(4)).toContainText(deletedOn.replace('.', ''))
-  await row.getByRole('button', { name: say('teams.keep.of', { name: 'Gegnerteam' }) }).click()
-  await expect(row).toContainText('kept')
-  await expect(row.getByRole('button', { name: say('teams.notKept.of', { name: 'Gegnerteam' }) })).toBeVisible()
-  await shoot(app, page, 'teams-kept')
-
   const ask = page.getByRole('dialog', { name: 'Delete Gegnerteam?' })
   await row.getByRole('button', { name: 'Change or delete Gegnerteam' }).click()
   await page.getByRole('button', { name: 'Delete team' }).click()
@@ -227,7 +275,7 @@ test('@spec SCOUT-009.S1 SCOUT-009.S2 SCOUT-009.S3 SCOUT-009.S4 SCOUT-009.S5 SCO
   await row.getByRole('button', { name: 'Change or delete Gegnerteam' }).click()
   await page.getByRole('button', { name: 'Delete team' }).click()
   await ask.getByRole('button', { name: 'Delete', exact: true }).click()
-  await expect(teamList(page)).toContainText('No enemy team yet')
+  await expect(teamList(page)).toContainText('No next opponent yet')
   expect(await soloPages(page)).toEqual(before)
   await stop()
   riot.close()
@@ -299,7 +347,7 @@ test('@spec SCOUT-021.S1 SCOUT-021.S2 each area remembers its page', async () =>
   await expect(nav.getByRole('button', { name: 'Statistics' })).toHaveCount(0)
   await nav.getByRole('button', { name: 'Comparison', exact: true }).click()
   await expect(title('Comparison')).toBeVisible()
-  await expect(page.getByRole('main')).toContainText('No enemy team yet')
+  await expect(page.getByRole('main')).toContainText('No next opponent yet')
 
   await area('Solo').click()
   await expect(title('Statistics')).toBeVisible()

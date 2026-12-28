@@ -1,42 +1,43 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { TEAM_KEPT, type Team } from '../../core/team'
+import { LISTED_DAYS, type ArchivedTeam, type Team } from '../../core/team'
 import { Box } from '../Box'
 import { Dialog } from '../Dialog'
 import { Menu } from '../Menu'
-import { count, wholeNumber } from '../time'
+import { count, date, wholeNumber } from '../time'
 import { inDays, loadedShort, shownDay } from './progress'
+
+type Any = Team | ArchivedTeam
 
 interface Props {
   teams: Team[]
-  chosen: Team | null
+  archive: ArchivedTeam[]
+  archiveOpen: boolean
+  onArchive(open: boolean): void
+  /** The ID of the chosen team. */
+  chosen: string | null
   onNew(): void
-  onChoose(team: Team): void
-  onCompare(team: Team): void
-  onChange(team: Team): void
-  onKeep(team: Team, kept: boolean): void
-  onDelete(team: Team): void
+  onChoose(team: Any): void
+  onCompare(team: Any): void
+  onChange(team: Any): void
+  onDelete(team: Any): void
   locale: string
 }
 
+const playersOf = ({ players }: Any) => (typeof players === 'number' ? players : players.length)
+
 /** spec: SCOUT-001.S1, SCOUT-009 */
-export function EnemyTeams({ teams, chosen, onNew, onChoose, onCompare, onChange, onKeep, onDelete, locale }: Props) {
+export function EnemyTeams({ teams, archive, archiveOpen, onArchive, chosen, onNew, onChoose, onCompare, onChange, onDelete, locale }: Props) {
   const { t } = useTranslation()
-  const [deleting, setDeleting] = useState<Team | null>(null)
+  const [deleting, setDeleting] = useState<Any | null>(null)
+  const open = archiveOpen && archive.length > 0
 
-  function keep(team: Team) {
-    // Its day has passed already, so it would be gone at once, without a question (SCOUT-009.S4).
-    if (team.kept && (team.daysLeft ?? 0) < -TEAM_KEPT) return setDeleting(team)
-    onKeep(team, !team.kept)
-  }
-
-  const row = (team: Team) => {
-    const { id, name, league, matchDay, daysLeft, players, kept, deletedOn } = team
-    const substitutes = players.filter(({ substitute }) => substitute).length
+  const row = (team: Any, players: ReactNode, data: ReactNode) => {
+    const { id, name, league, matchDay, daysLeft } = team
     return (
-      <tr key={id} data-chosen={team === chosen || undefined}>
+      <tr key={id} data-chosen={id === chosen || undefined}>
         <th scope="row">
-          <button className="teams-name mine" type="button" aria-current={team === chosen} onClick={() => onChoose(team)}>
+          <button className="teams-name mine" type="button" aria-current={id === chosen} onClick={() => onChoose(team)}>
             {name}
           </button>
         </th>
@@ -49,20 +50,8 @@ export function EnemyTeams({ teams, chosen, onNew, onChoose, onCompare, onChange
             </>
           )}
         </td>
-        <td>
-          {substitutes > 0
-            ? t('teams.withSubstitutes', { ...count(locale, substitutes), players: wholeNumber(locale, players.length - substitutes) })
-            : wholeNumber(locale, players.length)}
-        </td>
-        <td>{loadedShort(t, locale, team)}</td>
-        <td>
-          <span className="teams-until">
-            <span className={kept ? 'mine' : undefined}>{kept ? t('teams.kept') : deletedOn && shownDay(locale, deletedOn)}</span>
-            <button className="small" type="button" aria-label={t(kept ? 'teams.notKept.of' : 'teams.keep.of', { name })} onClick={() => keep(team)}>
-              {t(kept ? 'teams.notKept' : 'teams.keep')}
-            </button>
-          </span>
-        </td>
+        <td>{players}</td>
+        <td>{data}</td>
         <td className="number">
           <button className="small" type="button" aria-label={t('teams.compare.with', { name })} onClick={() => onCompare(team)}>
             {t('teams.compare')}
@@ -78,9 +67,46 @@ export function EnemyTeams({ teams, chosen, onNew, onChoose, onCompare, onChange
       </tr>
     )
   }
+  const listed = (team: Team) => {
+    const substitutes = team.players.filter(({ substitute }) => substitute).length
+    const players = wholeNumber(locale, team.players.length - substitutes)
+    return row(team, substitutes > 0 ? t('teams.withSubstitutes', { ...count(locale, substitutes), players }) : players, loadedShort(t, locale, team))
+  }
+  const archived = (team: ArchivedTeam) =>
+    row(team, wholeNumber(locale, team.players), team.loadedAt === null ? t('teams.archive.never') : t('teams.archive.asOf', { day: date(locale, team.loadedAt) }))
+  const table = (label: string, rows: ReactNode) => (
+    <div className="teams-scroll">
+      <table className="teams-table teams-list" aria-label={label}>
+        <thead>
+          <tr>
+            {(['team', 'league', 'matchDay', 'players', 'data'] as const).map((column) => (
+              <th key={column} scope="col">
+                {t(`teams.${column}`)}
+              </th>
+            ))}
+            <td />
+          </tr>
+        </thead>
+        <tbody>{rows}</tbody>
+      </table>
+    </div>
+  )
   return (
     <>
-      <Box className="foes teams-box" title={t('teams.enemies')} hint={teams.length > 0 ? t('teams.enemies.hint', { n: TEAM_KEPT }) : undefined}>
+      <Box
+        className="foes teams-box"
+        title={t('teams.enemies')}
+        hint={teams.length > 0 ? t('teams.enemies.hint') : undefined}
+        button={
+          archive.length > 0 && (
+            <div className="teams-buttons">
+              <button type="button" aria-expanded={open} onClick={() => onArchive(!open)}>
+                {open ? t('teams.archive.hide') : t('teams.archive.show', { n: wholeNumber(locale, archive.length) })}
+              </button>
+            </div>
+          )
+        }
+      >
         {teams.length === 0 ? (
           <p className="note teams-none">
             {t('teams.enemies.none')}
@@ -89,28 +115,22 @@ export function EnemyTeams({ teams, chosen, onNew, onChoose, onCompare, onChange
             </button>
           </p>
         ) : (
-          <div className="teams-scroll">
-            <table className="teams-table teams-list">
-              <thead>
-                <tr>
-                  {(['team', 'league', 'matchDay', 'players', 'data', 'deleted'] as const).map((column) => (
-                    <th key={column} scope="col">
-                      {t(`teams.${column}`)}
-                    </th>
-                  ))}
-                  <td />
-                </tr>
-              </thead>
-              <tbody>{teams.map(row)}</tbody>
-            </table>
-          </div>
+          table(t('teams.enemies'), teams.map(listed))
+        )}
+        {open && (
+          <>
+            <h3 className="teams-part">
+              {t('teams.archive')} <span className="hint">{t('teams.archive.hint', { n: LISTED_DAYS })}</span>
+            </h3>
+            {table(t('teams.archive'), archive.map(archived))}
+          </>
         )}
       </Box>
       {deleting && (
         <Dialog title={t('teams.delete.title', { name: deleting.name })} onClose={() => setDeleting(null)}>
           {(close) => (
             <>
-              <p>{t('teams.delete.text', count(locale, deleting.players.length))}</p>
+              <p>{t('teams.delete.text', count(locale, playersOf(deleting)))}</p>
               <div className="row">
                 <button
                   className="primary"

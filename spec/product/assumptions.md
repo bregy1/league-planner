@@ -76,7 +76,7 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-70 | "Include my results" switches all own numbers together: average, skill on the champion, and own games in the matchup. It is ticked at the start of the app | One switch is easier to grasp than three; "official counters" then means exactly what the websites show | Small |
 | A-71 | The learning list is filtered by lane role only; a role holds the champions with 0.5% or more of the public games there. A name typed in full is taken in any role | The boss named roles; the list is stored already, so nothing more has to be loaded | Small |
 | A-72 | The steps of the own rating mean the same as the comparison in POOL-006 | Only then "above my results" can be right or wrong | Small |
-| A-73 | An enemy team is deleted 14 days after the match day, unless "Keep" is set | Told to the boss with the mockup, who said "Build it" | Small |
+| A-73 | Replaced on 2026-12-28 by the archive (SCOUT-009, A-90) | — | — |
 | A-74 | The newest 100 ranked games per player, solo and flex together, over all their accounts | Enough for a clear picture, and seven players load in about 16 minutes | Small |
 | A-75 | A match is a best of 3 where a champion picked once is gone for both teams (fearless). Rules of the Alpine League; the boss was told | Marking is by hand, so other rules work too | Small |
 | A-76 | "Me" in the own team stands for all own accounts, ticked or not | The team plays against the person, not against one account | Small |
@@ -93,3 +93,5 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-87 | Two enemies who play the same champion are one ban, and their values are added | One ban takes it from both, and only one of them can play it in a game | Small |
 | A-88 | A pasted Riot ID has a name of 3 to 16 characters and a tag of 3 to 5. What stands behind the tag after a space, such as "joined the lobby", is ignored | These are Riot's rules for names, and lines from the lobby can be pasted as they are | Small |
 | A-89 | On a day without new games, only the list of matches is asked for each account of a team, not rank and mastery | One request instead of three; the rank hardly changes without a game | Small |
+| A-90 | An archived team is loaded only by a click, and a match day more than 14 days ago is refused for a new entry | It would vanish into the archive right after saving; most likely a mistyped year | Small |
+| A-91 | The archive is closed when the app starts, and shows the latest match first | It is looked at rarely | Small |

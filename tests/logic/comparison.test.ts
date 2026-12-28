@@ -6,7 +6,7 @@ import { createComparison } from '../../src/main/comparison'
 import { wantedCounters } from '../../src/main/service'
 import { createTeamService } from '../../src/main/teamService'
 import type { FakePlayer } from '../fakeRiot'
-import { createWorld, HOUR, KEY, type World } from './world'
+import { createWorld, HOUR, DAY, KEY, type World } from './world'
 
 let world: World
 beforeEach(async () => {
@@ -168,6 +168,18 @@ async function fresh(): Promise<World> {
   await next.service.submitKey(KEY)
   return next
 }
+
+it('@spec SCOUT-012.S8 asks for the next opponent when all are in the archive, and still compares a chosen one', async () => {
+  world.offline = true
+  const old = await save([member('A')], { name: 'Old', matchDay: dayOf(world.now()) })
+  await save([member('B')], { name: 'Older', matchDay: addDays(dayOf(world.now()), -1) })
+  world.pass(15 * DAY)
+  expect(await comparison().getComparison(null, [], [])).toEqual({ kind: 'noTeam', own: null })
+  expect(await compare(old)).toMatchObject({ team: { id: old, daysLeft: -15 }, teams: [{ name: 'Old' }] })
+  await save([member('C')], { name: 'Next' })
+  expect((await compare()).teams.map(({ name }) => name)).toEqual(['Next'])
+  expect((await compare(old)).teams.map(({ name }) => name)).toEqual(['Next', 'Old'])
+})
 
 it('@spec SCOUT-012.S6 chooses the next match day, or the team that was chosen', async () => {
   world.offline = true

@@ -173,7 +173,7 @@ it('@spec NFR-INTL-001 every text key that is put together while running exists'
     ...(['ownUpdate', 'offline', 'key', 'riot'] satisfies TeamWait[]).map((wait) => `teams.wait.${wait}`),
     ...(['loaded', 'loading', 'waiting', 'notFound'] satisfies TeamPlayer['state'][]).map((state) => `teams.state.${state}`),
     ...['players', 'waiting', 'loading'].map((doing) => `teams.box.${doing}`),
-    ...['team', 'league', 'matchDay', 'players', 'data', 'deleted', 'player', 'role', 'accounts', 'state', 'result'].map((column) => `teams.${column}`),
+    ...['team', 'league', 'matchDay', 'players', 'data', 'player', 'role', 'accounts', 'state', 'result'].map((column) => `teams.${column}`),
   ]
   expect(keys.filter((key) => !(key in en) && !(`${key}_one` in en))).toEqual([])
 })

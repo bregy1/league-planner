@@ -29,7 +29,6 @@ export interface StoredTeam {
   name: string
   league: League | null
   matchDay: string | null
-  kept: boolean
   lookedAt: number | null
   renewedAt: number | null
   players: StoredPlayer[]
@@ -56,7 +55,6 @@ export interface TeamStore {
   /** Sets `checkedAt`, but not of an account that has become an own one in the meantime. */
   accountChecked(accountId: string, at: number): Promise<void>
   setRole(playerId: string, role: Role | null, at: number): Promise<void>
-  keep(teamId: string, kept: boolean, at: number): Promise<void>
   /** Every player of the team was looked at. */
   looked(teamId: string, at: number): Promise<void>
   /** The player of the app asked for a new look (SCOUT-008.S3). */
@@ -332,7 +330,6 @@ export function createTeamStore(db: Db, changed: () => void): TeamStore {
     async setRole(playerId, role, at) {
       db.update(teamPlayer).set({ role, updatedAt: at }).where(eq(teamPlayer.id, playerId)).run()
     },
-    keep: async (teamId, kept, at) => set(teamId, { kept }, at),
     looked: async (teamId, at) => set(teamId, { lookedAt: at }, at),
     renew: async (teamId, at) => set(teamId, { renewedAt: at }, at),
   }

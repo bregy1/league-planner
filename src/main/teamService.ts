@@ -1,12 +1,12 @@
 // The calls behind SCR-teams. spec: SCOUT-001 to SCOUT-009, SCOUT-011
 import type { Role } from '../core/match'
 import {
-  addDays,
   dayOf,
   daysBetween,
+  isArchived,
   TEAM_GAMES,
-  TEAM_KEPT,
   teamProblem,
+  type ArchivedTeam,
   type SaveTeamResult,
   type Team,
   type TeamInput,
@@ -40,12 +40,10 @@ interface Parts {
 export function createTeamService({ store, riot, sync, teamLoad, counterLoad, clock, changed, reconnect }: Parts) {
   const lookUp = createLookUp({ store, riot, clock, changed })
 
-  /** spec: SCOUT-009.S5 — the first day on which it lies more than so many days back, and never a day that is over. */
-  function deletionDay(matchDay: string): string {
-    const due = addDays(matchDay, TEAM_KEPT + 1)
-    const today = dayOf(clock.now())
-    return due > today ? due : today
-  }
+  /** Until the match day. */
+  const daysTo = (matchDay: string | null) => (matchDay === null ? null : daysBetween(dayOf(clock.now()), matchDay))
+  /** spec: SCOUT-009.S1 */
+  const inArchive = ({ kind, matchDay }: StoredTeam) => kind === 'enemy' && isArchived(matchDay, dayOf(clock.now()))
 
   /** spec: SCOUT-005, SCOUT-007 */
   async function playerOf(member: Member, load: TeamLoadState): Promise<TeamPlayer> {
@@ -84,7 +82,7 @@ export function createTeamService({ store, riot, sync, teamLoad, counterLoad, cl
   }
 
   async function view(team: StoredTeam, load: TeamLoadState): Promise<Team> {
-    const { id, kind, name, league, matchDay, kept, lookedAt } = team
+    const { id, kind, name, league, matchDay, lookedAt } = team
     const players: TeamPlayer[] = []
     const members = await membersOfTeam(store, team)
     for (const member of members) players.push(await playerOf(member, load))
@@ -96,9 +94,8 @@ export function createTeamService({ store, riot, sync, teamLoad, counterLoad, cl
       name,
       league,
       matchDay,
-      daysLeft: matchDay === null ? null : daysBetween(dayOf(clock.now()), matchDay),
-      kept,
-      deletedOn: kind === 'enemy' && !kept && matchDay !== null ? deletionDay(matchDay) : null,
+      daysLeft: daysTo(matchDay),
+      archived: inArchive(team),
       loadedAt: lookedAt,
       renewing: lookedAt !== null && looking,
       doneAt: await endOf(members, load),
@@ -113,15 +110,27 @@ export function createTeamService({ store, riot, sync, teamLoad, counterLoad, cl
   }
 
   return {
-    async getTeams(): Promise<TeamsPage> {
+    /** Only what is shown is put together in full, because the archive grows for years. */
+    async getTeams(archived: string | null = null): Promise<TeamsPage> {
       const teams = await store.teams.list()
       const load = await teamLoad.state()
       const own = teams.find(({ kind }) => kind === 'own')
       const enemies: Team[] = []
-      for (const team of enemiesInOrder(teams, dayOf(clock.now()))) enemies.push(await view(team, load))
+      const archive: ArchivedTeam[] = []
+      let opened: Team | null = null
+      for (const team of enemiesInOrder(teams, dayOf(clock.now()))) {
+        if (!inArchive(team)) enemies.push(await view(team, load))
+        else {
+          const { id, name, league, matchDay, lookedAt, players } = team
+          archive.push({ id, name, league, matchDay, daysLeft: daysTo(matchDay), loadedAt: lookedAt, players: players.length })
+          if (id === archived) opened = await view(team, load)
+        }
+      }
       return {
         own: own ? await view(own, load) : null,
         enemies,
+        archive,
+        opened,
         loading: load.running || load.waiting !== null,
         waiting: load.waiting,
       }
@@ -131,23 +140,17 @@ export function createTeamService({ store, riot, sync, teamLoad, counterLoad, cl
     async saveTeam(input: TeamInput): Promise<SaveTeamResult> {
       // spec: SCOUT-004.S4
       const stored = (await store.teams.list()).find(({ id, kind }) => kind === 'enemy' && id === input.id)
-      const problem = teamProblem(input, dayOf(clock.now()), stored?.kept)
+      const problem = teamProblem(input, dayOf(clock.now()), stored?.matchDay)
       if (problem) return problem
       const id = await whileStill(teamLoad, () => store.teams.save(input, clock.now()))
       ownTeamMayHaveChanged()
       return { ok: true, id }
     },
 
-    /** spec: SCOUT-009 */
+    /** spec: SCOUT-009.S3 */
     async removeTeam(id: string): Promise<void> {
       await whileStill(teamLoad, () => store.teams.remove(id, clock.now()))
       ownTeamMayHaveChanged()
-    },
-
-    /** spec: SCOUT-009.S2 */
-    async keepTeam(id: string, kept: boolean): Promise<void> {
-      await store.teams.keep(id, kept, clock.now())
-      changed()
     },
 
     /** spec: SCOUT-008.S3 */

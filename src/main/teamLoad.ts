@@ -1,6 +1,6 @@
 import { findPlayer, regionOfMatch, sameRiotId } from '../core/match'
 import { regionOf, type Cluster } from '../core/regions'
-import { dayOf, daysBetween, TEAM_GAMES, TEAM_KEPT, type TeamWait } from '../core/team'
+import { dayOf, TEAM_GAMES, type TeamWait } from '../core/team'
 import type { Problem } from '../core/types'
 import type { AccountRow, Link, Store } from '../data/store'
 import type { StoredTeam } from '../data/teams'
@@ -116,15 +116,6 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
   const isUnranked = (account: AccountRow) => !account.notFound && account.puuid !== null && account.masteryAt === null
   const isLooking = ({ account, ...look }: Look & { account: AccountRow }) =>
     needsLookup(account, look) || isDue(account, look) || isUnranked(account)
-
-  /** spec: SCOUT-009.S1, SCOUT-009.S2 */
-  async function expire(): Promise<void> {
-    for (const { id, kind, kept, matchDay } of await store.teams.list()) {
-      if (kind !== 'enemy' || kept || matchDay === null || daysBetween(matchDay, today()) <= TEAM_KEPT) continue
-      await store.teams.remove(id, clock.now())
-      changed()
-    }
-  }
 
   /** spec: SCOUT-006.S3, SCOUT-008.S2 — the teams to load, the most urgent first. */
   async function plan(): Promise<{ teams: Planned[]; followed: AccountRow[]; open: Job[] }> {
@@ -432,7 +423,6 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
 
   /** spec: SCOUT-006.S2 — does the most urgent thing. False when there is nothing left. */
   async function step(current: Run): Promise<boolean> {
-    await expire()
     const { teams } = await plan()
     const accounts = accountsOf(teams)
 
@@ -445,7 +435,6 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
       }
     }
 
-    // Nothing is asked for while Riot refuses the key, but old teams are still deleted.
     if (riot.isRejected()) {
       if (await hasWork(teams)) stopped = 'key'
       return false

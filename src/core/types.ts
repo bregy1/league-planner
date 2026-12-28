@@ -492,12 +492,11 @@ export interface Api {
   setMark(championId: number, opponentId: number, mark: Mark | null): Promise<void>
   /** An empty text takes the note away. */
   saveMatchupNote(championId: number, opponentId: number, note: string): Promise<void>
-  getTeams(): Promise<TeamsPage>
+  /** `archived`: the team of the archive that is open, if one is. */
+  getTeams(archived: string | null): Promise<TeamsPage>
   /** Stores a new team or changes one, and loads what is missing. */
   saveTeam(team: TeamInput): Promise<SaveTeamResult>
   removeTeam(id: string): Promise<void>
-  /** Whether an enemy team stays after its match day. */
-  keepTeam(id: string, kept: boolean): Promise<void>
   /** Looks for new games of every player now. */
   renewTeam(id: string): Promise<void>
   /** Null: from their games. */

@@ -453,23 +453,40 @@ it('@spec SCOUT-008.S3 loads a past team completely when it is asked for', async
   expect(matchRequests()).toHaveLength(3)
 })
 
-it('@spec SCOUT-009.S1 SCOUT-009.S2 deletes an enemy team more than 14 days after its match day, unless it is kept', async () => {
+it('@spec SCOUT-009.S1 keeps a team of long ago with everything loaded for it, and asks for nothing', async () => {
   person('Ash', 2)
-  person('Birch', 2)
-  await enemy(['Ash'], 0, 'Gone')
-  const kept = await enemy(['Birch'], 0, 'Kept')
+  await enemy(['Ash'], 0, 'Old')
   await load()
-  await world.store.teams.keep(kept, true, world.now())
-  world.pass(14 * DAY)
-  await load()
-  expect(await teamNames()).toEqual(['Gone', 'Kept'])
-  world.pass(DAY)
+  const accounts = await world.store.allAccounts()
+  world.pass(400 * DAY)
   world.riot.requests.length = 0
   await world.restart()
   await load()
-  expect(await teamNames()).toEqual(['Kept'])
-  expect((await world.store.allAccounts()).map(({ name }) => name)).toEqual(['Birch'])
+  expect(await teamNames()).toEqual(['Old'])
+  expect(await world.store.allAccounts()).toEqual(accounts)
+  expect(await world.store.games(accounts.map(({ id }) => id))).toHaveLength(2)
   expect(world.riot.requests).toEqual([])
+})
+
+it('@spec SCOUT-009.S8 loads only the new games of an archived team that gets a new match day', async () => {
+  const ash = person('Ash', 2)
+  const id = await enemy(['Ash'], 0, 'Again')
+  await load()
+  world.pass(100 * DAY)
+  play([ash], 1)
+  world.riot.requests.length = 0
+  const [stored] = await world.store.teams.list()
+  await world.store.teams.save(
+    {
+      ...{ id, kind: 'enemy', name: 'Again', league: 'alpine', region: 'euw1' },
+      matchDay: addDays(dayOf(world.now()), 2),
+      players: stored!.players.map(({ id, name, me, role, substitute, accounts }) => ({ id, name, me, role, substitute, riotIds: accounts.map(({ name, tag }) => `${name}#${tag}`) })),
+    },
+    world.now(),
+  )
+  await load()
+  expect(matchRequests()).toHaveLength(1)
+  expect(await world.store.games((await world.store.allAccounts()).map(({ id }) => id))).toHaveLength(3)
 })
 
 it('puts two rows together that turn out to be one person, and keeps the own one', async () => {

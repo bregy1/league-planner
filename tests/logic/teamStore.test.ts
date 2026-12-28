@@ -60,7 +60,7 @@ const linksOf = (matchId: string) => {
 it('@spec SCOUT-001.S1 SCOUT-001.S4 stores a team without a connection, and a Riot ID entered twice once', async () => {
   const id = await store.teams.save(enemy([player(' Kai ', ['Kai#EUW', 'KAI # euw', 'Second#1']), player('Lu', ['kai#EUW', 'Lu#2'])]), 5)
   const team = await teamOf(id)
-  expect(team).toMatchObject({ kind: 'enemy', name: 'Owls', league: 'alpine', matchDay: '2027-01-16', kept: false, lookedAt: null, renewedAt: null })
+  expect(team).toMatchObject({ kind: 'enemy', name: 'Owls', league: 'alpine', matchDay: '2027-01-16', lookedAt: null, renewedAt: null })
   expect(team.players.map((each) => [each.name, each.accounts.map((a) => a.name)])).toEqual([['Kai', ['Kai', 'Second']], ['Lu', ['Lu']]])
   expect(team.players[0]!.accounts[0]).toMatchObject({ own: false, selected: false, puuid: null, nameCheckedAt: null, checkedAt: null })
   expect((await store.teams.followed()).map((row) => row.name).sort()).toEqual(['Kai', 'Lu', 'Second'])
@@ -200,18 +200,17 @@ it('@spec SCOUT-001.S3 two rows that are one person become one, and an own row a
   expect((await store.accounts())[0]!.checkedAt).toBeNull()
 })
 
-it('@spec SCOUT-008.S1 SCOUT-008.S3 SCOUT-009.S2 keeps what the daily look and "Keep" need', async () => {
+it('@spec SCOUT-008.S1 SCOUT-008.S3 keeps what the daily look needs', async () => {
   const own = await addOwn('Rowan')
   const id = await store.teams.save(enemy([player('Kai', ['Kai#EUW']), player('R', ['Rowan#EUW'])]), 1)
   const kai = (await accountsOf(id))[0]!.id
   await store.teams.looked(id, 10)
   await store.teams.renew(id, 20)
-  await store.teams.keep(id, true, 30)
   await store.teams.setRole((await teamOf(id)).players[0]!.id, 'TOP', 30)
-  expect(await teamOf(id)).toMatchObject({ lookedAt: 10, renewedAt: 20, kept: true, players: [{ role: 'TOP' }, { role: null }] })
+  expect(await teamOf(id)).toMatchObject({ lookedAt: 10, renewedAt: 20, players: [{ role: 'TOP' }, { role: null }] })
   // Changing the team does not forget any of that.
   await store.teams.save(await inputOf(id), 40)
-  expect(await teamOf(id)).toMatchObject({ lookedAt: 10, renewedAt: 20, kept: true })
+  expect(await teamOf(id)).toMatchObject({ lookedAt: 10, renewedAt: 20 })
 
   await store.teams.accountChecked(kai, 50)
   await store.teams.accountChecked(own, 50)

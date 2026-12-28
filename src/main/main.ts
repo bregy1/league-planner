@@ -186,7 +186,7 @@ function start() {
     const reconnect = own.reconnectAccount
     const teams = createTeamService({ store, riot, sync, teamLoad, counterLoad, clock, changed, reconnect })
     const service = { ...own, ...teams, ...createComparison({ store, teamLoad, counterLoad, clock }) }
-    // Also so that a team is deleted in time while the app stays open (SCOUT-009.S1).
+    // So that the daily look comes also while the app stays open over midnight (SCOUT-008.S1).
     const hourly = setInterval(teamLoad.start, HOUR)
     data = {
       folder,
@@ -308,10 +308,9 @@ function start() {
   handleData('getMatchups', counterInputs.getMatchups, (service, ...input) => service.getMatchups(...input))
   handleData('setMark', counterInputs.setMark, (service, ...input) => service.setMark(...input))
   handleData('saveMatchupNote', counterInputs.saveMatchupNote, (service, ...input) => service.saveMatchupNote(...input))
-  handleData('getTeams', nothing, (service) => service.getTeams())
+  handleData('getTeams', teamInputs.getTeams, (service, ...input) => service.getTeams(...input))
   handleData('saveTeam', teamInputs.saveTeam, (service, ...input) => service.saveTeam(...input))
   handleData('removeTeam', teamInputs.team, (service, ...input) => service.removeTeam(...input))
-  handleData('keepTeam', teamInputs.keepTeam, (service, ...input) => service.keepTeam(...input))
   handleData('renewTeam', teamInputs.team, (service, ...input) => service.renewTeam(...input))
   handleData('setPlayerRole', teamInputs.setPlayerRole, (service, ...input) => service.setPlayerRole(...input))
   handleData('correctRiotId', teamInputs.correctRiotId, (service, ...input) => service.correctRiotId(...input))

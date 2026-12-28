@@ -2,7 +2,7 @@
 import { compareTeams, type ComparePlayer } from '../core/compare'
 import { strengths } from '../core/counters'
 import { ROLES, type Role } from '../core/match'
-import { dayOf, daysBetween, type Comparison } from '../core/team'
+import { dayOf, daysBetween, isArchived, type Comparison } from '../core/team'
 import type { Store } from '../data/store'
 import type { StoredTeam } from '../data/teams'
 import type { Clock } from '../sources/limiter'
@@ -60,8 +60,9 @@ export function createComparison({ store, teamLoad, counterLoad, clock }: Parts)
       const enemies = enemiesInOrder(teams, today)
       const own = teams.find(({ kind }) => kind === 'own')
       const ownId = own ? { id: own.id } : null
-      // spec: SCOUT-012.S6 — also when the chosen one has been deleted in the meantime.
-      const enemy = enemies.find(({ id }) => id === teamId) ?? enemies[0]
+      const listed = enemies.filter(({ matchDay }) => !isArchived(matchDay, today))
+      // spec: SCOUT-012.S6, SCOUT-012.S8 — the next one also when the chosen one has been deleted in the meantime.
+      const enemy = enemies.find(({ id }) => id === teamId) ?? listed[0]
       if (!enemy) return { kind: 'noTeam', own: ownId }
 
       const load = await teamLoad.state()
@@ -99,7 +100,7 @@ export function createComparison({ store, teamLoad, counterLoad, clock }: Parts)
       return {
         kind: 'comparison',
         team: { id, name, league, matchDay, daysLeft: matchDay === null ? null : daysBetween(today, matchDay) },
-        teams: enemies.map((each) => ({ id: each.id, name: each.name, matchDay: each.matchDay })),
+        teams: enemies.filter((each) => each === enemy || listed.includes(each)).map((each) => ({ id: each.id, name: each.name, matchDay: each.matchDay })),
         own: ownId,
         loadedAt: enemy.lookedAt,
         loading: them.some((member) => member.more),
