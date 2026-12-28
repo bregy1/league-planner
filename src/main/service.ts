@@ -102,6 +102,11 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
       ? row.region === region && sameRiotId(`${row.name}#${row.tag}`, `${found.name}#${found.tag}`)
       : row.puuid === found.puuid
 
+  /** What a team stored under a row of its own, for the same person, now belongs to the row that stays. */
+  async function merge(rows: AccountRow[], keptId: string): Promise<void> {
+    for (const row of rows) if (!row.own && row.id !== keptId) await store.teams.replaceAccount(row.id, keptId, clock.now())
+  }
+
   /** Asks for the current patch at most once a day, and for the champions once per patch. */
   async function refreshPatch(): Promise<void> {
     const source = (await store.sources()).find((s) => s.source === 'dataDragon')
@@ -388,13 +393,17 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
       const found = await lookUp(region, input)
       if ('ok' in found) return found
       const now = clock.now()
-      const same = (await store.accounts()).find((row) => isSame(row, region, found))
-      if (same && same.removedAt === null) return { ok: true, id: same.id, existed: true }
+      // spec: SCOUT-010.S3 — the account may be known already because a team needs it. An own row comes first.
+      const rows = (await store.allAccounts()).filter((row) => isSame(row, region, found))
+      const same = rows.find((row) => row.own && row.removedAt === null) ?? rows[0]
+      if (same) await merge(rows, same.id)
+      if (same?.own && same.removedAt === null) return { ok: true, id: same.id, existed: true }
       const id = same?.id ?? (await store.addAccount({ ...found, region }, now))
       if (same) {
         // Another region means other matches and another rank.
-        const moved = same.region === region ? {} : { region, checkedAt: null, tier: null, division: null, points: null }
-        const back = { nameCheckedAt: now, notFound: false, removedAt: null, selected: true }
+        const moved = same.region === region ? {} : { region, tier: null, division: null, points: null }
+        // A team may have loaded only its newest matches, so all of them are listed again (ACC-009).
+        const back = { own: true, nameCheckedAt: now, notFound: false, removedAt: null, selected: true, checkedAt: null }
         await store.changeAccount(id, { ...found, ...moved, ...back }, now)
         if (same.region !== region) await store.forgetMastery(id, now)
         await store.moveAccount(id, (await shownAccounts()).length - 1, now)
@@ -417,6 +426,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
       await store.changeAccount(id, { ...found, nameCheckedAt: clock.now(), notFound: false }, clock.now())
       // It may be another player now.
       await store.forgetMastery(id, clock.now())
+      await merge((await store.allAccounts()).filter((row) => isSame(row, account.region, found)), id)
       sync.start(id)
       changed()
       return { ok: true, id, existed: false }
@@ -424,6 +434,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
 
     /** spec: ACC-002 */
     async removeAccount(id: string): Promise<void> {
+      if (!(await store.accounts()).some((row) => row.id === id)) throw new Error('Unknown account')
       await store.changeAccount(id, { removedAt: clock.now() }, clock.now())
       sync.lookAgain()
       changed()

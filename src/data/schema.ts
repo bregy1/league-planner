@@ -1,6 +1,7 @@
 import { blob, index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import type { Outcome, Role } from '../core/match'
 import type { RegionId } from '../core/regions'
+import type { League, TeamKind } from '../core/team'
 import type { Mark, PoolStatus, PublicSource } from '../core/types'
 
 const base = {
@@ -38,6 +39,8 @@ export const account = sqliteTable('account', {
   /** spec: POOL-009 — when mastery was last asked for. */
   masteryAt: integer('mastery_at'),
   removedAt: integer('removed_at'),
+  /** spec: SCOUT-010 — false for an account that only a team needs. Such a row is never part of an own page. */
+  own: yesNo('own').default(true),
 })
 
 export const match = sqliteTable('match', {
@@ -57,7 +60,7 @@ export const matchPlayer = sqliteTable(
     matchId: text('match_id')
       .notNull()
       .references(() => match.id),
-    /** Set when this player is one of the own accounts. */
+    /** Set when this player is an own account or an account of a team. */
     accountId: text('account_id').references(() => account.id),
     number: integer('number').notNull(),
     side: integer('side').notNull(),
@@ -210,3 +213,51 @@ export const champion = sqliteTable('champion', {
   name: text('name').notNull(),
   version: text('version').notNull(),
 })
+
+/** spec: SCOUT-001, SCOUT-003 */
+export const team = sqliteTable('team', {
+  ...base,
+  kind: text('kind').$type<TeamKind>().notNull(),
+  name: text('name').notNull(),
+  league: text('league').$type<League>(),
+  /** "2027-01-16" */
+  matchDay: text('match_day'),
+  /** spec: SCOUT-009.S2 */
+  kept: yesNo('kept'),
+  /** spec: SCOUT-008 — when every player was looked at, and when the player of the app last asked for it. */
+  lookedAt: integer('looked_at'),
+  renewedAt: integer('renewed_at'),
+})
+
+export const teamPlayer = sqliteTable(
+  'team_player',
+  {
+    ...base,
+    teamId: text('team_id')
+      .notNull()
+      .references(() => team.id),
+    name: text('name').notNull(),
+    /** The chosen one. Empty: from the games (SCOUT-011). */
+    role: text('role').$type<Role>(),
+    substitute: yesNo('substitute'),
+    position: integer('position').notNull(),
+    /** Stands for all own accounts, so it has no rows in `team_account`. */
+    me: yesNo('me'),
+  },
+  (t) => [index('team_player_team').on(t.teamId)],
+)
+
+export const teamAccount = sqliteTable(
+  'team_account',
+  {
+    ...base,
+    playerId: text('player_id')
+      .notNull()
+      .references(() => teamPlayer.id),
+    accountId: text('account_id')
+      .notNull()
+      .references(() => account.id),
+    position: integer('position').notNull(),
+  },
+  (t) => [uniqueIndex('team_account_pair').on(t.playerId, t.accountId), index('team_account_account').on(t.accountId)],
+)

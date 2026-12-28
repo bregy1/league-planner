@@ -17,7 +17,7 @@ const DEFAULT: Limit[] = [
 /** Riot's clock starts a little later than ours. */
 const MARGIN = 500
 /** spec: A-25 — what may use how much of the limits: `now` is what the player waits for. */
-const SHARE = { now: 1, match: 0.9, course: 0.8 }
+const SHARE = { now: 1, match: 0.9, course: 0.8, team: 0.7 }
 export type Priority = keyof typeof SHARE
 
 /** "20:1,100:120" means 20 in 1 second and 100 in 120 seconds. */

@@ -1,5 +1,5 @@
 import Database from 'better-sqlite3'
-import { and, count, countDistinct, desc, eq, gte, inArray, like, lt, lte, max, ne, or, sql } from 'drizzle-orm'
+import { and, count, countDistinct, desc, eq, gte, inArray, isNull, like, lt, lte, max, ne, or, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/better-sqlite3'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import { readMigrationFiles } from 'drizzle-orm/migrator'
@@ -40,13 +40,17 @@ import {
   publicLoad,
   sourceState,
   syncJob,
+  teamAccount,
 } from './schema'
+import { createTeamStore, type TeamStore } from './teams'
 
 /** spec: ACC-012.S2, ACC-014.S6 — after so many failed updates a match or its course is given up. */
 const MAX_TRIES = 3
 
 export type AccountRow = typeof account.$inferSelect
 export type AccountChange = Partial<Omit<AccountRow, 'id' | 'updatedAt' | 'position'>>
+/** So many sets of accounts keep their games in memory. */
+const KEPT_GAMES = 32
 
 export interface Link {
   accountId: string
@@ -72,9 +76,14 @@ export interface CourseRow {
 
 /** Everything is asynchronous, so that another database can take over later. */
 export interface Store {
+  /** Teams and the accounts only they need. */
+  teams: TeamStore
+  /** Matches an own account played in. spec: SCOUT-010 */
   countMatches(): Promise<number>
-  /** All accounts in their order, also removed ones. */
+  /** The own accounts in their order, also removed ones. */
   accounts(): Promise<AccountRow[]>
+  /** Own accounts and those of teams, for who played a match. Never for an own page. */
+  allAccounts(): Promise<AccountRow[]>
   addAccount(values: { name: string; tag: string; region: RegionId; puuid: string }, at: number): Promise<string>
   changeAccount(id: string, change: AccountChange, at: number): Promise<void>
   /** Puts an account at a position among those that are not removed. */
@@ -92,8 +101,8 @@ export interface Store {
   /** Stores a match completely or not at all, and takes it off the list of the linked accounts. */
   saveMatch(record: Match, raw: string, links: Link[], at: number): Promise<void>
   linkMatch(matchId: string, links: Link[], at: number): Promise<void>
-  /** Counts a failed try, but not when the last one was less than `pause` ago. */
-  countTry(matchId: string, at: number, pause?: number): Promise<void>
+  /** Counts a failed try for these accounts, but not when the last one was less than `pause` ago. */
+  countTry(matchId: string, accountIds: string[], at: number, pause?: number): Promise<void>
   /** Matches of these accounts whose gold at 15 minutes is needed, newest first (ACC-014). */
   courses(accountIds: string[]): Promise<CourseRow[]>
   saveCourse(matchId: string, course: Course, at: number): Promise<void>
@@ -222,6 +231,13 @@ function createStore(sqlite: Database.Database): Store {
     eq(other.role, matchPlayer.role),
   )
 
+  /** spec: SCOUT-010 — the matches an own account played in, also a removed one. */
+  const ownMatches = db
+    .select({ id: matchPlayer.matchId })
+    .from(matchPlayer)
+    .innerJoin(account, eq(account.id, matchPlayer.accountId))
+    .where(eq(account.own, true))
+
   /** Champions get their name as Data Dragon writes it, and until that is known, as Riot writes it in the match. */
   function championNames() {
     const names = new Map(db.select({ id: champion.riotId, name: champion.name }).from(champion).all().map((c) => [c.id, c.name]))
@@ -233,12 +249,14 @@ function createStore(sqlite: Database.Database): Store {
     const rows = db
       .selectDistinct({ id: matchPlayer.championId, name: matchPlayer.championName })
       .from(matchPlayer)
-      .where(championIds && inArray(matchPlayer.championId, championIds))
+      .where(and(inArray(matchPlayer.matchId, ownMatches), championIds && inArray(matchPlayer.championId, championIds)))
       .all()
     return new Map(rows.map(({ id, name }) => [id, name]))
   }
 
-  let lastGames: { key: string; games: Game[] } | undefined
+  /** The pages of the teams ask for one set of accounts after the other, so more than one answer is kept. */
+  const lastGames = new Map<string, Game[]>()
+  let gamesAsOf = 0
 
   /** Changes a part of what the player entered about a matchup. */
   function saveNote(championId: number, opponentId: number, values: { mark?: Mark | null; note?: string }, at: number) {
@@ -259,7 +277,14 @@ function createStore(sqlite: Database.Database): Store {
 
   /** spec: STAT-008.S3 */
   async function currentSeason() {
-    const newest = db.select({ patch: match.patch }).from(match).orderBy(desc(match.startedAt)).limit(1).get()
+    // spec: SCOUT-010.S2
+    const newest = db
+      .select({ patch: match.patch })
+      .from(match)
+      .where(inArray(match.id, ownMatches))
+      .orderBy(desc(match.startedAt))
+      .limit(1)
+      .get()
     const source = db
       .select({ version: sourceState.version })
       .from(sourceState)
@@ -271,9 +296,14 @@ function createStore(sqlite: Database.Database): Store {
   function link(tx: Tx, matchId: string, riotMatchId: string, links: Link[], at: number) {
     lastCourses = undefined
     for (const { accountId, number } of links) {
+      const row = tx.select({ own: account.own }).from(account).where(eq(account.id, accountId)).get()
+      // Deleted in the meantime.
+      if (!row) continue
+      // spec: SCOUT-010 — an account of a team takes only a free place, so never one of an own account.
+      const free = or(isNull(matchPlayer.accountId), eq(matchPlayer.accountId, accountId))
       tx.update(matchPlayer)
         .set({ accountId, updatedAt: at })
-        .where(and(eq(matchPlayer.matchId, matchId), eq(matchPlayer.number, number)))
+        .where(and(eq(matchPlayer.matchId, matchId), eq(matchPlayer.number, number), row.own ? undefined : free))
         .run()
       tx.delete(syncJob)
         .where(and(eq(syncJob.riotMatchId, riotMatchId), eq(syncJob.accountId, accountId)))
@@ -326,8 +356,10 @@ function createStore(sqlite: Database.Database): Store {
   }
 
   return {
+    teams: createTeamStore(db, () => (lastCourses = undefined)),
     async countMatches() {
-      return db.select({ n: count() }).from(match).get()?.n ?? 0
+      const rows = db.select({ n: countDistinct(matchPlayer.matchId) }).from(matchPlayer)
+      return rows.innerJoin(account, eq(account.id, matchPlayer.accountId)).where(eq(account.own, true)).get()?.n ?? 0
     },
     async sources() {
       const rows = db.select().from(sourceState).all()
@@ -347,22 +379,36 @@ function createStore(sqlite: Database.Database): Store {
       record(source, { lastSuccessAt: at, ...(sourceVersion === undefined ? {} : { version: sourceVersion, versionAt: at }) }, at),
     recordError: (source, at, lastError) => record(source, { lastErrorAt: at, lastError }, at),
     async accounts() {
-      return db.select().from(account).orderBy(account.position).all()
+      return db.select().from(account).where(eq(account.own, true)).orderBy(account.position).all()
+    },
+    async allAccounts() {
+      return db.select().from(account).orderBy(desc(account.own), account.position).all()
     },
     async addAccount(values, at) {
       const id = randomUUID()
-      const last = db.select({ position: max(account.position) }).from(account).get()?.position ?? -1
+      const own = db.select({ position: max(account.position) }).from(account).where(eq(account.own, true))
+      const last = own.get()?.position ?? -1
       db.insert(account)
         .values({ id, ...values, position: last + 1, selected: true, notFound: false, nameCheckedAt: at, updatedAt: at })
         .run()
       return id
     },
     async changeAccount(id, change, at) {
-      db.update(account).set({ ...change, updatedAt: at }).where(eq(account.id, id)).run()
+      db.transaction((tx) => {
+        // Tries that were counted for a team never count for an own account (SCOUT-006.S7).
+        if (change.own) {
+          const row = tx.select({ own: account.own }).from(account).where(eq(account.id, id)).get()
+          const inTeam = tx.select({ id: teamAccount.id }).from(teamAccount).where(eq(teamAccount.accountId, id)).limit(1).get()
+          if (row?.own === false || inTeam) tx.update(syncJob).set({ tries: 0, updatedAt: at }).where(eq(syncJob.accountId, id)).run()
+        }
+        tx.update(account).set({ ...change, updatedAt: at }).where(eq(account.id, id)).run()
+      })
     },
     async moveAccount(id, position, at) {
       db.transaction((tx) => {
-        const rows = tx.select({ id: account.id, removedAt: account.removedAt }).from(account).orderBy(account.position).all()
+        const columns = { id: account.id, removedAt: account.removedAt }
+        const rows = tx.select(columns).from(account).where(eq(account.own, true)).orderBy(account.position).all()
+        if (!rows.some((row) => row.id === id)) return
         const shown = rows.filter((row) => row.removedAt === null && row.id !== id).map((row) => row.id)
         shown.splice(position, 0, id)
         const removed = rows.filter((row) => row.removedAt !== null && row.id !== id).map((row) => row.id)
@@ -372,7 +418,7 @@ function createStore(sqlite: Database.Database): Store {
       })
     },
     async selectAccounts(ids, at) {
-      db.update(account).set({ selected: sql`${inArray(account.id, ids)}`, updatedAt: at }).run()
+      db.update(account).set({ selected: sql`${inArray(account.id, ids)}`, updatedAt: at }).where(eq(account.own, true)).run()
     },
     async forgetPlayerIds(at) {
       db.update(account).set({ puuid: null, updatedAt: at }).run()
@@ -461,10 +507,11 @@ function createStore(sqlite: Database.Database): Store {
         if (stored) link(tx, stored.id, riotMatchId, links, at)
       })
     },
-    async countTry(matchId, at, pause = 0) {
+    async countTry(matchId, accountIds, at, pause = 0) {
+      const due = or(eq(syncJob.tries, 0), lte(syncJob.updatedAt, at - pause))
       db.update(syncJob)
         .set({ tries: sql`${syncJob.tries} + 1`, updatedAt: at })
-        .where(and(eq(syncJob.riotMatchId, matchId), or(eq(syncJob.tries, 0), lte(syncJob.updatedAt, at - pause))))
+        .where(and(eq(syncJob.riotMatchId, matchId), inArray(syncJob.accountId, accountIds), due))
         .run()
     },
     currentSeason,
@@ -509,8 +556,11 @@ function createStore(sqlite: Database.Database): Store {
     async games(accountIds) {
       // Every page asks for the same games. SQLite counts all changes, so nothing here can be out of date.
       const changes = db.get<{ n: number }>(sql`select total_changes() as n`).n
-      const key = `${changes} ${accountIds.toSorted().join()}`
-      if (lastGames?.key === key) return lastGames.games
+      if (changes !== gamesAsOf) lastGames.clear()
+      gamesAsOf = changes
+      const key = accountIds.toSorted().join()
+      const last = lastGames.get(key)
+      if (last) return last
       const named = championNames()
       const rows = db
         .select({
@@ -552,7 +602,8 @@ function createStore(sqlite: Database.Database): Store {
           // spec: STAT-009
           gold: ownGold === null || otherGold === null ? null : ownGold - otherGold,
         }))
-      lastGames = { key, games }
+      if (lastGames.size >= KEPT_GAMES) lastGames.delete(lastGames.keys().next().value!)
+      lastGames.set(key, games)
       return games
     },
     async enemies(accountIds, championId) {

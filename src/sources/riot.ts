@@ -269,7 +269,7 @@ export function createRiot({ fetch, clock, paused, address = riotAddress }: Part
     },
     /** Riot's complete answer for a match. */
     match: (region: RegionId, id: string, options?: Options) =>
-      ask(regionOf(region).cluster, `/lol/match/v5/matches/${encodeURIComponent(id)}`, { ...options, priority: 'match' }),
+      ask(regionOf(region).cluster, `/lol/match/v5/matches/${encodeURIComponent(id)}`, { priority: 'match', ...options }),
     /** What happened in a match, minute by minute. */
     course: (region: RegionId, id: string, options?: Options) =>
       ask(regionOf(region).cluster, `/lol/match/v5/matches/${encodeURIComponent(id)}/timeline`, { ...options, priority: 'course' }),

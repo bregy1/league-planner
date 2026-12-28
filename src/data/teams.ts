@@ -1,0 +1,273 @@
+// The teams, and the accounts that only they need. spec: SCOUT-010, ADR-0006
+import { and, asc, eq, inArray, isNotNull } from 'drizzle-orm'
+import type { drizzle } from 'drizzle-orm/better-sqlite3'
+import { randomUUID } from 'node:crypto'
+import { sameRiotId, type Role } from '../core/match'
+import type { RegionId } from '../core/regions'
+import { parseRiotId } from '../core/rules'
+import type { League, TeamInput, TeamKind } from '../core/team'
+import { account, mastery, match, matchCourse, matchPlayer, matchRaw, syncJob, team, teamAccount, teamPlayer } from './schema'
+
+type Db = ReturnType<typeof drizzle>
+type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
+type AccountRow = typeof account.$inferSelect
+
+export interface StoredPlayer {
+  id: string
+  name: string
+  /** The chosen one. */
+  role: Role | null
+  substitute: boolean
+  me: boolean
+  /** In the order they were entered. None for `me`: there the own accounts that are not removed count. */
+  accounts: AccountRow[]
+}
+
+export interface StoredTeam {
+  id: string
+  kind: TeamKind
+  name: string
+  league: League | null
+  matchDay: string | null
+  kept: boolean
+  lookedAt: number | null
+  renewedAt: number | null
+  players: StoredPlayer[]
+}
+
+export interface TeamStore {
+  /** Every team, in no particular order, with its players in the order they were entered. */
+  list(): Promise<StoredTeam[]>
+  /** Adds or changes a team, and returns its ID. It needs no connection. */
+  save(input: TeamInput, at: number): Promise<string>
+  /** Deletes a team with everything that nobody else needs. No load for it may be running. */
+  remove(teamId: string, at: number): Promise<void>
+  /** The accounts that a team needs and that the own update does not load. */
+  followed(): Promise<AccountRow[]>
+  /** Riot says that two rows are one person. The one that goes must not be an own account. */
+  replaceAccount(oldId: string, newId: string, at: number): Promise<void>
+  /** Sets `checkedAt`, but not of an account that has become an own one in the meantime. */
+  accountChecked(accountId: string, at: number): Promise<void>
+  setRole(playerId: string, role: Role | null, at: number): Promise<void>
+  keep(teamId: string, kept: boolean, at: number): Promise<void>
+  /** Every player of the team was looked at. */
+  looked(teamId: string, at: number): Promise<void>
+  /** The player of the app asked for a new look (SCOUT-008.S3). */
+  renew(teamId: string, at: number): Promise<void>
+}
+
+const isShown = (row: AccountRow) => row.own && row.removedAt === null
+/** Which of several rows with the same name is linked: an own one rather than one of another team. */
+const rank = (row: AccountRow) => (isShown(row) ? 0 : row.own ? 1 : 2)
+
+/** `changed` is called when matches of accounts may have changed. */
+export function createTeamStore(db: Db, changed: () => void): TeamStore {
+  const playersOf = (tx: Tx, teamId: string) =>
+    tx.select().from(teamPlayer).where(eq(teamPlayer.teamId, teamId)).orderBy(asc(teamPlayer.position)).all()
+  const linksOf = (tx: Tx, playerIds: string[]) =>
+    tx.select().from(teamAccount).where(inArray(teamAccount.playerId, playerIds)).orderBy(asc(teamAccount.position)).all()
+
+  /** spec: SCOUT-009.S3 — a match stays as long as somebody else played it. */
+  function deleteUnused(tx: Tx, matchIds: string[]): void {
+    for (const matchId of new Set(matchIds)) {
+      const linked = tx
+        .select({ id: matchPlayer.id })
+        .from(matchPlayer)
+        .where(and(eq(matchPlayer.matchId, matchId), isNotNull(matchPlayer.accountId)))
+        .limit(1)
+        .get()
+      // Somebody who still has it on their list played it too.
+      const listed = tx
+        .select({ id: syncJob.id })
+        .from(syncJob)
+        .innerJoin(match, eq(match.riotId, syncJob.riotMatchId))
+        .where(eq(match.id, matchId))
+        .limit(1)
+        .get()
+      if (linked || listed) continue
+      tx.delete(matchCourse).where(eq(matchCourse.matchId, matchId)).run()
+      tx.delete(matchRaw).where(eq(matchRaw.matchId, matchId)).run()
+      tx.delete(matchPlayer).where(eq(matchPlayer.matchId, matchId)).run()
+      tx.delete(match).where(eq(match.id, matchId)).run()
+    }
+  }
+
+  /** Of these accounts, deletes those that are no own ones and that no team needs any more. */
+  function cleanUp(tx: Tx, accountIds: string[], at: number): void {
+    const needed = new Set(tx.select({ id: teamAccount.accountId }).from(teamAccount).all().map(({ id }) => id))
+    const unused = tx
+      .select({ id: account.id })
+      .from(account)
+      .where(and(inArray(account.id, accountIds), eq(account.own, false)))
+      .all()
+      .map(({ id }) => id)
+      .filter((id) => !needed.has(id))
+    if (unused.length === 0) return
+    const played = tx.select({ id: matchPlayer.matchId }).from(matchPlayer).where(inArray(matchPlayer.accountId, unused)).all()
+    tx.update(matchPlayer).set({ accountId: null, updatedAt: at }).where(inArray(matchPlayer.accountId, unused)).run()
+    tx.delete(mastery).where(inArray(mastery.accountId, unused)).run()
+    tx.delete(syncJob).where(inArray(syncJob.accountId, unused)).run()
+    tx.delete(account).where(inArray(account.id, unused)).run()
+    deleteUnused(tx, played.map(({ id }) => id))
+  }
+
+  /** spec: SCOUT-004 — the rows of the accounts of a team, with those that exist already, so that nothing is loaded again. */
+  function accountsFor(tx: Tx, input: TeamInput, current: Set<string>, at: number): (riotId: string) => string {
+    const rows = tx.select().from(account).all()
+    return (riotId) => {
+      const { name, tag } = parseRiotId(riotId)!
+      const named = rows.filter((row) => sameRiotId(`${row.name}#${row.tag}`, `${name}#${tag}`))
+      const inRegion = (row: AccountRow) => row.region === input.region
+      const found =
+        // What the team has already stays, also when it is from another region than the form says now.
+        named.find((row) => current.has(row.id) && (inRegion(row) || !row.notFound)) ??
+        named.filter(inRegion).sort((a, b) => rank(a) - rank(b))[0]
+      if (found) return found.id
+      const row = newAccount(name, tag, input.region, at)
+      tx.insert(account).values(row).run()
+      rows.push(row)
+      return row.id
+    }
+  }
+
+  const newAccount = (name: string, tag: string, region: RegionId, at: number): AccountRow => ({
+    ...{ id: randomUUID(), updatedAt: at, name, tag, region, position: 0, own: false, selected: false, notFound: false },
+    ...{ puuid: null, tier: null, division: null, points: null, checkedAt: null, nameCheckedAt: null, masteryAt: null, removedAt: null },
+  })
+
+  const set = (teamId: string, values: Partial<typeof team.$inferInsert>, at: number) =>
+    void db.update(team).set({ ...values, updatedAt: at }).where(eq(team.id, teamId)).run()
+
+  return {
+    async list() {
+      const teams = db.select().from(team).all()
+      const players = db.select().from(teamPlayer).orderBy(asc(teamPlayer.position)).all()
+      const links = db
+        .select({ playerId: teamAccount.playerId, account })
+        .from(teamAccount)
+        .innerJoin(account, eq(account.id, teamAccount.accountId))
+        .orderBy(asc(teamAccount.position))
+        .all()
+      return teams.map(({ updatedAt: _, ...each }) => ({
+        ...each,
+        players: players
+          .filter(({ teamId }) => teamId === each.id)
+          .map(({ id, name, role, substitute, me }) => {
+            const accounts = links.filter(({ playerId }) => playerId === id).map((link) => link.account)
+            return { id, name, role, substitute, me, accounts }
+          }),
+      }))
+    },
+
+    /** spec: SCOUT-001, SCOUT-003, SCOUT-004 */
+    async save(input, at) {
+      const teamId = db.transaction((tx) => {
+        // spec: SCOUT-003 — there is only one own team.
+        const wanted = input.kind === 'own' ? eq(team.kind, 'own') : and(eq(team.id, input.id ?? ''), eq(team.kind, 'enemy'))
+        const old = tx.select().from(team).where(wanted).get()
+        if (!old && input.kind === 'enemy' && input.id !== null) throw new Error('Unknown team')
+        const id = old?.id ?? randomUUID()
+        const enemy = input.kind === 'enemy'
+        const values = {
+          name: input.name.trim(),
+          league: enemy ? input.league : null,
+          matchDay: enemy ? input.matchDay : null,
+          updatedAt: at,
+        }
+        if (old) tx.update(team).set(values).where(eq(team.id, id)).run()
+        else tx.insert(team).values({ id, kind: input.kind, kept: false, ...values }).run()
+
+        const players = playersOf(tx, id)
+        const links = linksOf(tx, players.map((player) => player.id))
+        const before = new Set(links.map((link) => link.accountId))
+        const accountOf = accountsFor(tx, input, before, at)
+        const taken = new Set<string>()
+        const staying = new Set<string>()
+        const stayingLinks = new Set<string>()
+        let me = false
+        for (const [position, player] of input.players.entries()) {
+          const known = players.find((each) => each.id === player.id && !staying.has(each.id))
+          const playerId = known?.id ?? randomUUID()
+          staying.add(playerId)
+          const isMe: boolean = input.kind === 'own' && player.me && !me
+          me ||= isMe
+          const row = { name: player.name.trim(), role: player.role, substitute: player.substitute, position, me: isMe, updatedAt: at }
+          if (known) tx.update(teamPlayer).set(row).where(eq(teamPlayer.id, playerId)).run()
+          else tx.insert(teamPlayer).values({ id: playerId, teamId: id, ...row }).run()
+
+          let place = 0
+          for (const riotId of isMe ? [] : player.riotIds) {
+            const accountId = accountOf(riotId)
+            // spec: SCOUT-001.S4
+            if (taken.has(accountId)) continue
+            taken.add(accountId)
+            const link = links.find((each) => each.playerId === playerId && each.accountId === accountId)
+            const linkId = link?.id ?? randomUUID()
+            stayingLinks.add(linkId)
+            if (link) tx.update(teamAccount).set({ position: place++, updatedAt: at }).where(eq(teamAccount.id, linkId)).run()
+            else tx.insert(teamAccount).values({ id: linkId, playerId, accountId, position: place++, updatedAt: at }).run()
+          }
+        }
+        const goneLinks = links.filter((link) => !stayingLinks.has(link.id)).map((link) => link.id)
+        const gonePlayers = players.filter((player) => !staying.has(player.id)).map((player) => player.id)
+        tx.delete(teamAccount).where(inArray(teamAccount.id, goneLinks)).run()
+        tx.delete(teamPlayer).where(inArray(teamPlayer.id, gonePlayers)).run()
+        cleanUp(tx, [...before], at)
+        return id
+      })
+      changed()
+      return teamId
+    },
+
+    /** spec: SCOUT-009 */
+    async remove(teamId, at) {
+      db.transaction((tx) => {
+        const players = playersOf(tx, teamId).map((player) => player.id)
+        const accounts = linksOf(tx, players).map((link) => link.accountId)
+        tx.delete(teamAccount).where(inArray(teamAccount.playerId, players)).run()
+        tx.delete(teamPlayer).where(eq(teamPlayer.teamId, teamId)).run()
+        tx.delete(team).where(eq(team.id, teamId)).run()
+        cleanUp(tx, accounts, at)
+      })
+      changed()
+    },
+
+    async followed() {
+      const needed = db.select({ id: teamAccount.accountId }).from(teamAccount)
+      return db.select().from(account).where(inArray(account.id, needed)).all().filter((row) => !isShown(row))
+    },
+
+    async replaceAccount(oldId, newId, at) {
+      if (oldId === newId) return
+      db.transaction((tx) => {
+        const old = tx.select().from(account).where(eq(account.id, oldId)).get()
+        const next = tx.select().from(account).where(eq(account.id, newId)).get()
+        if (!old || !next) return
+        if (old.own) throw new Error('An own account is never replaced')
+        for (const link of tx.select().from(teamAccount).where(eq(teamAccount.accountId, oldId)).all()) {
+          const both = and(eq(teamAccount.playerId, link.playerId), eq(teamAccount.accountId, newId))
+          if (tx.select().from(teamAccount).where(both).get()) tx.delete(teamAccount).where(eq(teamAccount.id, link.id)).run()
+          else tx.update(teamAccount).set({ accountId: newId, updatedAt: at }).where(eq(teamAccount.id, link.id)).run()
+        }
+        const moved = tx.update(matchPlayer).set({ accountId: newId, updatedAt: at }).where(eq(matchPlayer.accountId, oldId)).run()
+        tx.delete(mastery).where(eq(mastery.accountId, oldId)).run()
+        tx.delete(syncJob).where(eq(syncJob.accountId, oldId)).run()
+        tx.delete(account).where(eq(account.id, oldId)).run()
+        // An own account that got matches this way has to be looked at from the start, or older ones would never come.
+        if (next.own && moved.changes > 0) tx.update(account).set({ checkedAt: null, updatedAt: at }).where(eq(account.id, newId)).run()
+      })
+      changed()
+    },
+
+    async accountChecked(accountId, at) {
+      const row = db.select().from(account).where(eq(account.id, accountId)).get()
+      if (row && !isShown(row)) db.update(account).set({ checkedAt: at, updatedAt: at }).where(eq(account.id, accountId)).run()
+    },
+    async setRole(playerId, role, at) {
+      db.update(teamPlayer).set({ role, updatedAt: at }).where(eq(teamPlayer.id, playerId)).run()
+    },
+    keep: async (teamId, kept, at) => set(teamId, { kept }, at),
+    looked: async (teamId, at) => set(teamId, { lookedAt: at }, at),
+    renew: async (teamId, at) => set(teamId, { renewedAt: at }, at),
+  }
+}

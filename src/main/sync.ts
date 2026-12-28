@@ -48,6 +48,12 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
   let failed = false
 
   const shownAccounts = async () => (await store.accounts()).filter((account) => account.removedAt === null)
+  const startListeners = new Set<() => void>()
+  let waitingForIdle: (() => void)[] = []
+  /** Whether matches of own accounts are being loaded. The gold afterwards does not count. */
+  const isRunning = () => run !== undefined && !run.finished
+  const nowRunning = () => startListeners.forEach((listener) => listener())
+  const nowIdle = () => waitingForIdle.splice(0).forEach((resolve) => resolve())
   const recordError = (problem: Problem) => store.recordError('riot', clock.now(), problem)
 
   /** Makes sure that Riot's player ID and the name are current. Returns null when Riot does not know the account. */
@@ -126,8 +132,8 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
     }
     const answer = await riot.match(regionOfMatch(matchId, wantedBy[0]!.region), matchId, { signal })
     const match = readMatch(answer)
-    const everyone = await store.accounts()
-    const links = linksTo(match, everyone)
+    // Accounts of teams as well, so that their matches are not asked for again.
+    const links = linksTo(match, await store.allAccounts())
     if (match.id !== matchId || wantedBy.some(({ id }) => !links.some((link) => link.accountId === id))) {
       throw new SourceError('unexpected')
     }
@@ -141,8 +147,11 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
     await store.saveCourse(matchId, course, clock.now())
   }
 
-  const countTry = ({ kind, matchId }: Job, pause = 0) =>
-    kind === 'match' ? store.countTry(matchId, clock.now(), pause) : store.countCourseTry(matchId, clock.now(), pause)
+  async function countTry({ kind, matchId }: Job, pause = 0): Promise<void> {
+    if (kind === 'course') return store.countCourseTry(matchId, clock.now(), pause)
+    // spec: SCOUT-006.S7 — tries of the own update count for own accounts only.
+    await store.countTry(matchId, (await store.accounts()).map(({ id }) => id), clock.now(), pause)
+  }
 
   /** spec: ACC-014 — what is still open: matches first, and only when there are none, their courses. */
   async function openJobs(accounts: AccountRow[], tried: Set<string>): Promise<Job[]> {
@@ -230,7 +239,10 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
       if (kind !== undefined && current.finished !== (kind === 'course')) {
         current.finished = kind === 'course'
         changed()
-        if (current.finished) finished?.()
+        if (current.finished) {
+          nowIdle()
+          finished?.()
+        }
       }
       // What failed before comes last, so that it cannot keep the others from being loaded.
       const least = Math.min(...open.map(({ tries }) => tries))
@@ -261,6 +273,16 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
   }
 
   return {
+    /** spec: SCOUT-006.S1 */
+    isRunning,
+    /** Resolves when no own matches are being loaded, at once if that is so now. */
+    idle: (): Promise<void> => (isRunning() ? new Promise((resolve) => waitingForIdle.push(resolve)) : Promise.resolve()),
+    /** Calls the listener whenever an own update starts to load, before its first request. Returns how to stop that. */
+    onStart(listener: () => void): () => void {
+      startListeners.add(listener)
+      return () => void startListeners.delete(listener)
+    },
+
     /**
      * spec: ACC-008.S3, SET-003 — does nothing while the key is rejected. A running update goes on;
      * it only looks at `accountId` next, which was added or changed. While only courses are left, it looks for
@@ -275,7 +297,9 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
           run.checked.clear()
           run.tried.clear()
         }
+        const resumed = run.finished
         run.finished = false
+        if (resumed) nowRunning()
         run.wake.abort()
         changed()
         return
@@ -290,6 +314,7 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
         done: Promise.resolve(),
       }
       run = current
+      nowRunning()
       current.done = work(current)
         .catch((error: unknown) => {
           if (current.stop.signal.aborted) return
@@ -298,6 +323,7 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
         })
         .finally(() => {
           run = undefined
+          nowIdle()
           if (current.stop.signal.aborted) return
           changed()
           if (!current.finished) finished?.()
@@ -333,7 +359,7 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
         new Set(courses?.filter((course) => course.state === state).map(({ matchId }) => matchId)).size
       return {
         ...progress,
-        running: run !== undefined && !run.finished,
+        running: isRunning(),
         // Nothing open: the update is about to end.
         gold: amount('open') > 0 ? { stored: amount('stored'), open: amount('open') } : null,
         doneAt: times.length > 0 ? clock.now() + Math.max(...times) : null,
