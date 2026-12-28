@@ -134,7 +134,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 - **Reached from:** the sidebar, area Team
 - **Requirements:** SCOUT-001 to SCOUT-009, SCOUT-011
 - **States:**
-  - **default:** our team; table of enemy teams with league, match day, players, data and the day of deletion; the players of the chosen team with role, games and result
+  - **default:** our team; table of enemy teams with league, match day, players and data, below it the closed archive with its number; the players of the chosen team with role, games and result
   - **no own team:** the box says what it is for, with a button to enter it
   - **no enemy team:** a sentence with the button "New enemy team"
   - **entering or changing a team:** name, league, match day, field for pasted Riot IDs or an OP.GG link, table of players; problems stand at their field

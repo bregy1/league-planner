@@ -122,13 +122,15 @@ The player adds their own accounts, decides whose games are shown, and gets new 
   - **S1** Given one of ten new matches fails, when the update ends, then nine are stored and the status bar says that one is missing.
   - **S2** Given a match has failed in three updates, when the next update runs, then it is not asked for again and is counted as not available.
 
-### ACC-013 Matches are kept for good
+### ACC-013 Own matches are kept for good
 - **Status:** implemented · **Priority:** MVP · **Since:** CR-0002
-- **Requirement:** THE SYSTEM SHALL keep every fetched match with Riot's complete answer.
+- **Requirement:** THE SYSTEM SHALL keep every fetched match of an own account with Riot's complete answer, also after the account was removed.
 - **Rationale:** Riot keeps matches only for a limited time (A-03), and later features need values that are not used yet.
 - **Scenarios:**
   - **S1** Given a stored match that Riot no longer offers, when an update runs, then it is still there and still counts.
   - **S2** Given a match in which two of the player's accounts took part, when it is stored, then it is fetched once and appears for both accounts.
+  - **S3** Given a match that only players of a deleted team played, then it is deleted with the team; archiving a team deletes nothing (SCOUT-009).
+  - **S4** Given a data file of an older version of the app, when the app opens it, then it first makes a copy of the file in the same folder, in place of the copy from the last time.
 
 ### ACC-014 Gold at 15 minutes is loaded last
 - **Status:** implemented · **Priority:** MVP · **Since:** CR-0003

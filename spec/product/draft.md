@@ -9,7 +9,7 @@ Terms and values as in `enemy-team-and-comparison.md`: share, few, own estimate,
 ## Requirements
 
 ### DRAFT-001 Ask questions
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0014
 - **Requirement:** THE SYSTEM SHALL offer seven questions on SCR-comparison, each with a short answer, and show the full answer of the chosen one beside the board.
 - **Rationale:** The boss, 2026-12-28: "instead of just seeing the overview i want ask questions like: What to draft botlane, how to counter this or that".
 - **Scenarios:**
@@ -20,7 +20,7 @@ Terms and values as in `enemy-team-and-comparison.md`: share, few, own estimate,
   - **S5** Given a champion of the enemy is chosen on the board, in the list of bans or with "They picked", then the question how to counter it opens.
 
 ### DRAFT-002 What do we draft as a pair?
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0014
 - **Requirement:** THE SYSTEM SHALL list the pairs of known champions of two of our players against two chosen champions of their opponents, the highest total first.
 - **Rationale:** The boss: "What to draft botlane".
 - **Scenarios:**
@@ -31,7 +31,7 @@ Terms and values as in `enemy-team-and-comparison.md`: share, few, own estimate,
   - **S5** Given the same champion for both players, or one of the two chosen opponents, then there is no such pair.
 
 ### DRAFT-003 Help from the other roles
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0014
 - **Requirement:** WHEN the question is how to counter a champion, THE SYSTEM SHALL show the results of our players of the other roles in games with this champion on the other side.
 - **Rationale:** A champion is not only answered in its lane. Public numbers exist for the same lane only, so own games are all there is.
 - **Scenarios:**
@@ -39,7 +39,7 @@ Terms and values as in `enemy-team-and-comparison.md`: share, few, own estimate,
   - **S2** Given several, then the one who did best against the average of their own player stands first, and few games are pulled towards that average: (won + 10 × average) / (games + 10) − average.
 
 ### DRAFT-004 What do we pick first?
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0014
 - **Requirement:** THE SYSTEM SHALL list our known champions by how safe they are before the opponent has picked.
 - **Rationale:** Whoever picks first shows it to the other team, so the pick must stand against everything they play.
 - **Scenarios:**
@@ -48,7 +48,7 @@ Terms and values as in `enemy-team-and-comparison.md`: share, few, own estimate,
   - **S3** Given a role whose opponent has no games yet, then its champions are not in the list.
 
 ### DRAFT-005 Where are they thin?
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0014
 - **Requirement:** THE SYSTEM SHALL show for each opponent the number of known champions, the share of the most played one, and the share of games we have a good answer to (matchup +1 or more).
 - **Rationale:** One ban or one pick takes most away where somebody plays little else.
 - **Scenarios:**
@@ -57,7 +57,7 @@ Terms and values as in `enemy-team-and-comparison.md`: share, few, own estimate,
   - **S3** Given no known champion of ours in the role, or no known matchup, then nothing is said about our answers.
 
 ### DRAFT-006 What could they ban from us?
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0014
 - **Requirement:** THE SYSTEM SHALL list our known champions by what a ban would take from us, each with the next best choice of the same player.
 - **Rationale:** Plan B is practised before the match day, not found in the draft.
 - **Scenarios:**
@@ -65,7 +65,7 @@ Terms and values as in `enemy-team-and-comparison.md`: share, few, own estimate,
   - **S2** Given a player without another known champion, then the row says that there is no plan B.
 
 ### DRAFT-007 What is left for the next game?
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0014
 - **Requirement:** THE SYSTEM SHALL show for each role which known champions both players have left, and name the one of our players with the fewest.
 - **Rationale:** The Alpine League plays best of three, fearless (A-75).
 - **Scenarios:**
@@ -73,7 +73,7 @@ Terms and values as in `enemy-team-and-comparison.md`: share, few, own estimate,
   - **S2** Given a player of ours without a game in the role, then they have none left, and count as the one with the fewest.
 
 ### DRAFT-008 Facts to read
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0014
 - **Requirement:** THE SYSTEM SHALL list on SCR-facts what stands out about the chosen enemy team and the own one, the most useful first, each with what it means and a button to the question that goes on from there.
 - **Rationale:** The boss, 2026-12-28: "a general fact list i can just read through".
 - **Scenarios:**

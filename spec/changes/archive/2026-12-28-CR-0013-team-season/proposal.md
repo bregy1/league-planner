@@ -1,6 +1,6 @@
 # CR-0013 The whole season of a team on request
 
-- **Type:** change · **Status:** verified · **Opened:** 2026-12-28
+- **Type:** change · **Status:** closed · **Opened:** 2026-12-28
 - **Intent:** One click loads every ranked game of the season for a team, after its newest 100 games have come by themselves.
 
 ## Why
@@ -45,3 +45,4 @@ After CR-0011 and CR-0012.
 - 2026-12-28 opened: asked for by the boss
 - 2026-12-28 changed: the rest of the season only after a click, on the boss's word; approved by it
 - 2026-12-28 verified: built, reviewed by a second agent, five points repaired
+- 2026-12-28 closed (spec v7.1)

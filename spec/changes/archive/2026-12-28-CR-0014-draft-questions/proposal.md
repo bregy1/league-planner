@@ -1,6 +1,6 @@
 # CR-0014 Overview with facts, Draft with questions
 
-- **Type:** baseline, with changes · **Status:** verified · **Opened:** 2026-12-28
+- **Type:** baseline, with changes · **Status:** closed · **Opened:** 2026-12-28
 - **Intent:** The player reads what stands out about the next match and gets answers to the questions of a draft.
 
 ## Why
@@ -41,3 +41,4 @@ After CR-0011, CR-0012 and CR-0013.
 - 2026-12-28 opened and approved: mockup accepted by the boss
 - 2026-12-28 two independent reviews: DRAFT-003 to DRAFT-005, DRAFT-007 and DRAFT-008 made more exact, SCOUT-012.S4 ("new") corrected; no change of intent
 - 2026-12-28 verified: built, reviewed by two agents, their points repaired
+- 2026-12-28 closed (spec v8.0)

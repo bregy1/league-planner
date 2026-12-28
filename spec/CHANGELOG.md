@@ -2,6 +2,42 @@
 
 Newest entry first. One entry per closed change request, plus spec format upgrades.
 
+## 2026-12-28 — v8.0 — CR-0014 Overview with facts, Draft with questions
+
+- **Intent:** The player reads what stands out about the next match and gets answers to the questions of a draft.
+- **Type:** baseline, with changes
+- **Modified:** SCOUT-012, SCOUT-016, SCOUT-019
+- **Now implemented:** DRAFT-001 to DRAFT-008, SCOUT-012, SCOUT-016, SCOUT-019
+- **Assumptions:** A-94 to A-96 new
+- **Archive:** `changes/archive/2026-12-28-CR-0014-draft-questions/`
+
+## 2026-12-28 — v7.1 — CR-0013 The whole season of a team on request
+
+- **Intent:** One click loads every ranked game of the season for a team, after its newest 100 games have come by themselves.
+- **Type:** change
+- **Added:** SCOUT-022
+- **Now implemented:** SCOUT-022
+- **Assumptions:** A-78 changed, A-92 and A-93 new
+- **Archive:** `changes/archive/2026-12-28-CR-0013-team-season/`
+
+## 2026-12-28 — v7.0 — CR-0012 Archive of past enemy teams
+
+- **Intent:** An enemy team stays with everything loaded for it, and moves to an archive two weeks after its match, so that the list stays short.
+- **Type:** change
+- **Modified:** SCOUT-004, SCOUT-009, SCOUT-012, ACC-013
+- **Now implemented:** SCOUT-004, SCOUT-009, SCOUT-012, ACC-013
+- **Assumptions:** A-73 replaced, A-90 and A-91 new
+- **Archive:** `changes/archive/2026-12-28-CR-0012-team-archive/`
+
+## 2026-12-28 — v6.0 — CR-0011 Enemy team and comparison
+
+- **Intent:** The player enters the next opponent and sees both teams side by side: what they play, what is worth a ban, and what we answer.
+- **Type:** baseline, with two changes
+- **Modified:** ACC-013, CNTR-001
+- **Now implemented:** SCOUT-001 to SCOUT-021, ACC-013, CNTR-001
+- **Assumptions:** A-73 to A-89 new
+- **Archive:** `changes/archive/2026-12-28-CR-0011-enemy-team/`
+
 ## 2026-12-28 — v5.0 — CR-0010 Clearer counters and learning list
 
 - **Intent:** The player sees at once what stands behind a number, and finds a champion without scrolling through a list.

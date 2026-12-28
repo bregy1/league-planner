@@ -1,6 +1,6 @@
 # CR-0011 Enemy team and comparison
 
-- **Type:** baseline, with two changes · **Status:** verified · **Opened:** 2026-12-28
+- **Type:** baseline, with two changes · **Status:** closed · **Opened:** 2026-12-28
 - **Intent:** The player enters the next opponent and sees both teams side by side: what they play, what is worth a ban, and what we answer.
 
 ## Why
@@ -32,3 +32,4 @@ Asked for by the boss on 2026-12-28; needed for the match in the middle of Janua
 
 - 2026-12-28 opened and approved: mockup and rules accepted by the boss; small choices recorded as A-73 to A-84
 - 2026-12-28 built and verified; independent reviews of the loader, the maths and both pages found faults, all fixed
+- 2026-12-28 closed (spec v6.0)

@@ -10,13 +10,14 @@ All values are win rate points: 25 points equal 1.0 in log-odds (ADR-0005). **Ge
 
 ### CNTR-001 Load the public numbers
 - **Status:** implemented · **Priority:** MVP · **Since:** CR-0009
-- **Requirement:** THE SYSTEM SHALL load for each champion of the pool, in its main role, the games and wins against every lane opponent from OP.GG and Lolalytics, one request at a time and in the background.
-- **Rationale:** ADR-0003: two sources, only the player's pool, politely.
+- **Requirement:** THE SYSTEM SHALL load for each champion of the pool in its main role, and afterwards for each champion the own team plays often (A-77) in the role of its player, the games and wins against every lane opponent from OP.GG and Lolalytics, one request at a time and in the background.
+- **Rationale:** ADR-0003: two sources, only the player's pool and the own team, politely.
 - **Scenarios:**
   - **S1** Given 12 champions in the pool, then besides one list with the general strength of all champions only these 12 are asked for, never two requests at once, with a pause between them, and the pages stay usable meanwhile and say "4 of 12 loaded".
   - **S2** Given a parked champion, when it is set to Playing, then its numbers are loaded without a restart.
   - **S3** Given a champion in the learning plan without a game, then the role it is played in most by others counts as its main role.
   - **S4** Given a request, then it holds the champion, the role and the name of the program, and nothing about the player.
+  - **S5** Given an own team, then the champions of the team mates follow after the own ones, at the same pace; champions of the enemy are not asked for.
 - **Depends on:** POOL-004, NFR-PRIV-001
 
 ### CNTR-002 Load seldom
