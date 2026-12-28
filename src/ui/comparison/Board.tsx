@@ -103,9 +103,11 @@ function Stand({ lane, side, open, onPlay }: LaneProps) {
   if (!other) return null
   if (others.length === 1) {
     const text = t('comparison.substitute.play', { name: other.name })
+    // The list begins with the player of the first line-up.
+    const short = t(now && other === choice[0] ? 'comparison.substitute.or' : 'comparison.substitute.short', { name: other.name })
     return (
-      <Tip className="stand" label={text} text={text} onClick={() => onPlay(lane.role, side, other)}>
-        ⇄ {other.name}
+      <Tip className="stand" label={`${short}. ${text}`} text={text} onClick={() => onPlay(lane.role, side, other)}>
+        {short}
       </Tip>
     )
   }
@@ -162,8 +164,7 @@ function Champions({ lane, side, ...props }: BoardProps & { lane: Lane; side: Si
   const uses = shownOf(lane, side, props)
   // spec: SCOUT-012.S7
   if (!player || uses.length === 0) {
-    const why = player ? 'comparison.nothing' : isOpen(page, lane, side) ? 'comparison.open.text' : 'comparison.nobody.text'
-    return <p className={`list none ${side}`}>{t(why)}</p>
+    return <p className={`list none ${side}`}>{t(whyEmpty(player, isOpen(page, lane, side)))}</p>
   }
   const placeOf = ({ champion }: ChampionUse): Chosen => ({ side, role: lane.role, champion: champion.id })
   const stop = uses.find(({ champion }) => champion.id === last) ?? uses.find((use) => same(chosen, placeOf(use))) ?? uses[0]
@@ -183,6 +184,12 @@ function Champions({ lane, side, ...props }: BoardProps & { lane: Lane; side: Si
       ))}
     </ul>
   )
+}
+
+function whyEmpty(player: LanePlayer | null, open: boolean) {
+  if (!player) return open ? 'comparison.open.text' : 'comparison.nobody.text'
+  // Riot may know no mastery either.
+  return player.stage === 'mastery' ? 'comparison.nothing.yet' : 'comparison.nothing'
 }
 
 /** Up and down go through the champions, left and right between a champion and its button. */
@@ -252,11 +259,11 @@ function Use({ use, place, ban, byMastery, reachable, onReach, chosen, pointed, 
         </span>
         <span className="text">
           <span>
+            {!gone && <span className="share">{byMastery ? points(t, locale, use.mastery) : percent(100 * share)}</span>}
             <span className="called">{name}</span>
             {ban && <span className="tag solid">{t('comparison.mark.ban')}</span>}
             {isNew && <span className="tag">{t('comparison.mark.new')}</span>}
             {both && <span className="tag">⇄</span>}
-            {!gone && <span className="share">{byMastery ? points(t, locale, use.mastery) : percent(100 * share)}</span>}
           </span>
           {!gone && (
             <span className="meter">

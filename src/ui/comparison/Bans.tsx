@@ -6,7 +6,7 @@ import { publicHints } from '../PublicNumbers'
 import { count, wholeNumber } from '../time'
 import { Tip } from '../Tip'
 import { Difference, show } from '../values'
-import { idOf, laneOf, listed, placesOf, same, whole, type Chosen } from './chosen'
+import { allOf, idOf, laneOf, listed, placesOf, same, whole, type Chosen } from './chosen'
 
 /** From here on a part of the ban value is a reason for it. */
 const REASON = 1
@@ -21,7 +21,7 @@ interface Props {
   locale: string
 }
 
-/** What is worth a ban, and what is played much and needs none. spec: SCOUT-013, SCOUT-015 */
+/** What is worth a ban, and what is played much and not listed. spec: SCOUT-013, SCOUT-015 */
 export function Bans({ page, chosen, onChoose, onPoint, attempt, locale }: Props) {
   const { t } = useTranslation()
   const { lanes, bans, answered, unplaced } = page
@@ -128,7 +128,7 @@ function Ban({ page, ban: { champion, roles, value, verdict }, attempt, locale }
       </span>
       <span className="points">
         <Difference value={whole(value)} digits={0} locale={locale} />
-        <span>{t(several ? 'comparison.value.together' : 'comparison.value')}</span>
+        <span>{several ? allOf(t, lanes.length) : t('comparison.value')}</span>
       </span>
       <span className="why">
         <b>{t(`comparison.${verdict}`)}</b>{' '}

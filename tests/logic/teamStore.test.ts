@@ -119,7 +119,7 @@ it('does not turn an unknown ID into a new enemy team', async () => {
   expect(await store.allAccounts()).toEqual([])
 })
 
-it('@spec SCOUT-009.S3 deleting a team takes only what nobody else needs', async () => {
+it('@spec SCOUT-009.S3 ACC-013.S3 deleting a team takes only what nobody else needs', async () => {
   const own = await addOwn('Rowan')
   const first = await store.teams.save(enemy([player('Kai', ['Kai#EUW']), player('Both', ['Both#EUW'])]), 1)
   const second = await store.teams.save(enemy([player('Lu', ['Lu#EUW']), player('Both', ['Both#EUW'])]), 1)

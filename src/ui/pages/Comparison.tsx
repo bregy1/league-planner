@@ -8,6 +8,7 @@ import { Board } from '../comparison/Board'
 import { chosenIn, idOf, laneOf, same, usesIn, type Chosen, type Side } from '../comparison/chosen'
 import { Details } from '../comparison/Details'
 import { Unplaced } from '../comparison/Unplaced'
+import { useWide } from '../comparison/useWide'
 import { pictureAttempt } from '../PageBar'
 import { PublicSources } from '../PublicNumbers'
 import type { TeamProps, TeamView } from '../teams'
@@ -17,13 +18,22 @@ import { useAnswer } from '../useAnswer'
 type Series = TeamView['series'][string]
 const FIRST_SERIES: Series = { gone: [], lineup: [] }
 
+/** The marks belong to a team, but which one is shown without a choice, only the answer says. Then it is asked again with them. */
+async function ask(team: string | null, series: TeamView['series']) {
+  const get = (id: string | null) => {
+    const { lineup, gone } = (id !== null && series[id]) || FIRST_SERIES
+    return window.api.getComparison(id, lineup, gone)
+  }
+  const page = await get(team)
+  return page.kind === 'comparison' && page.team.id !== team && series[page.team.id] ? get(page.team.id) : page
+}
+
 /** SCR-comparison. spec: SCOUT-012 to SCOUT-020 */
 export function Comparison(props: TeamProps) {
   const { t } = useTranslation()
   const { status, sync, view, onView, onPage } = props
   const asked = view.team
-  const series = (asked !== null && view.series[asked]) || FIRST_SERIES
-  const answer = useAnswer(async () => ({ asked, page: await window.api.getComparison(asked, series.lineup, series.gone) }), [asked, series, sync, status])
+  const answer = useAnswer(async () => ({ asked, page: await ask(asked, view.series) }), [asked, view.series, sync, status])
   // The chosen team was deleted, so the next one takes its place.
   const lost = answer !== undefined && asked !== null && answer.asked === asked && (answer.page.kind === 'noTeam' || answer.page.team.id !== asked)
   useEffect(() => {
@@ -58,23 +68,43 @@ function Compared({ status, sync, locale, view, onView, onPage, page }: TeamProp
   const champions = useAnswer(() => window.api.getChampions(), [attempt]) ?? []
   const { id } = page.team
   const { gone, lineup } = view.series[id] ?? FIRST_SERIES
-  const chosen = chosenIn(page, view.chosen)
+  const [team, setTeam] = useState(id)
+  // The page Teams changes the team as well, so the choice itself says for which one it was made.
+  const chosen = chosenIn(page, view.chosen?.team === id ? view.chosen : null)
+  const ofThisTeam = (place: Chosen | null) => place && { ...place, team: id }
+  const wide = useWide()
   const [pointed, setPointed] = useState<Chosen[]>([])
   const [all, setAll] = useState(false)
   /** What was chosen or marked stays on the board, so that no row goes away under the mouse. */
   const [pinned, setPinned] = useState<ReadonlySet<string>>(() => new Set(chosen && [idOf(chosen)]))
   const [said, setSaid] = useState('')
+  // Another team. A new `key` for the whole page would be shorter, but it would take the focus from the choice of the team.
+  if (team !== id) {
+    setTeam(id)
+    setPointed([])
+    setAll(false)
+    setPinned(new Set(chosen && [idOf(chosen)]))
+    setSaid('')
+  }
   const heading = useRef<HTMLHeadingElement>(null)
   const details = useRef<HTMLElement>(null)
   /** The champion whose button has the focus, by `idOf`. */
   const held = useRef<string | null>(null)
   /** The champion that gets the focus as soon as it is drawn. */
   const next = useRef<string | null>(null)
+  /** Something was chosen, and its large number is to be seen as soon as it is drawn. */
+  const fresh = useRef(false)
 
   useLayoutEffect(() => {
     const target = next.current && document.getElementById(next.current)
     next.current = null
-    if (target) goTo(target, details.current)
+    if (target) {
+      target.focus({ preventScroll: true })
+      target.scrollIntoView({ block: 'nearest' })
+    }
+    // Beside the board the details are always in sight. After `Still`, which would keep the board in its place.
+    if (fresh.current && !wide && details.current) bringInSight(details.current.querySelector('.large')!, heading.current!.closest('.bar')!)
+    fresh.current = false
   })
   // What had the focus can leave the page with new numbers. The keyboard then goes on beside it. spec: NFR-ACC-001.S1
   useEffect(() => {
@@ -86,11 +116,13 @@ function Compared({ status, sync, locale, view, onView, onPage, page }: TeamProp
 
   const pin = (place: Chosen) => !pinned.has(idOf(place)) && setPinned(new Set([...pinned, idOf(place)]))
   /** From here on this team stays, also when another one gets an earlier match day. spec: SCOUT-018.S3 */
-  const change = (series: Partial<Series>) => onView({ ...view, team: id, chosen, series: { ...view.series, [id]: { gone, lineup, ...series } } })
+  const change = (series: Partial<Series>) =>
+    onView({ ...view, team: id, chosen: ofThisTeam(chosen), series: { ...view.series, [id]: { gone, lineup, ...series } } })
 
   function choose(place: Chosen) {
     pin(place)
-    onView({ ...view, chosen: place })
+    fresh.current = true
+    onView({ ...view, chosen: ofThisTeam(place) })
     const { use } = usesIn(page, place.side).find((each) => same(each, place))!
     const { name } = use.champion
     const answers = 'answers' in use ? use.answers.length : 0
@@ -120,6 +152,8 @@ function Compared({ status, sync, locale, view, onView, onPage, page }: TeamProp
     function press({ key, repeat, ctrlKey, altKey, metaKey, target }: KeyboardEvent) {
       if (key.toLowerCase() !== 'g' || repeat || ctrlKey || altKey || metaKey) return
       if (!(target instanceof Element) || target.closest('input, select, textarea, dialog')) return
+      // Not in the sidebar or the status bar.
+      if (target !== document.body && !target.closest('.comparison')) return
       const focused = target.closest<HTMLElement>('[data-champion]')
       const champion = focused ? Number(focused.dataset.champion) : chosen?.champion
       const found = [...usesIn(page, 'them'), ...usesIn(page, 'us')].find((each) => each.champion === champion)
@@ -129,6 +163,16 @@ function Compared({ status, sync, locale, view, onView, onPage, page }: TeamProp
     return () => document.removeEventListener('keydown', press)
   })
 
+  const about = chosen && (
+    <Details
+      key={`details-${id}`}
+      {...{ page, chosen, attempt, locale }}
+      box={details}
+      onGone={(place, name) => toggleGone(place.champion, name)}
+      onTeams={() => onPage('teams')}
+      onHold={() => !same(view.chosen, chosen) && onView({ ...view, chosen: ofThisTeam(chosen) })}
+    />
+  )
   return (
     <div
       className="comparison"
@@ -164,8 +208,10 @@ function Compared({ status, sync, locale, view, onView, onPage, page }: TeamProp
       )}
       <Bans {...{ page, chosen, attempt, locale }} onChoose={choose} onPoint={setPointed} />
       <div className="work">
-        <Unplaced key={id} names={page.unplaced} />
+        {!wide && about}
+        <Unplaced names={page.unplaced} />
         <Board
+          key={id}
           {...{ page, chosen, pointed, all, pinned, attempt, locale }}
           onAll={setAll}
           onChoose={choose}
@@ -177,23 +223,17 @@ function Compared({ status, sync, locale, view, onView, onPage, page }: TeamProp
         >
           {page.own && <PublicSources state={page.public} patch={status.patch} />}
         </Board>
-        {chosen && (
-          <Details
-            {...{ page, chosen, attempt, locale }}
-            box={details}
-            onGone={(place, name) => toggleGone(place.champion, name)}
-            onTeams={() => onPage('teams')}
-            onHold={() => !same(view.chosen, chosen) && onView({ ...view, chosen })}
-          />
-        )}
+        {wide && about}
       </div>
     </div>
   )
 }
 
-/** Shows the champion on the board and its details, which come first when they stand above it. */
-function goTo(target: HTMLElement, details: HTMLElement | null) {
-  target.focus({ preventScroll: true })
-  target.scrollIntoView({ block: 'nearest' })
-  if (details && details.getBoundingClientRect().bottom <= target.getBoundingClientRect().top) details.scrollIntoView({ block: 'nearest' })
+/** Scrolls only as far as it has to, and not at all when the number is in sight. The bar covers the top of the page. */
+function bringInSight(number: Element, bar: Element) {
+  const page = number.closest('.page')!
+  const { top, bottom } = number.getBoundingClientRect()
+  const [from, to] = [Math.max(page.getBoundingClientRect().top, bar.getBoundingClientRect().bottom), page.getBoundingClientRect().bottom]
+  if (top < from) page.scrollTop -= from - top + 10
+  else if (bottom > to) page.scrollTop += bottom - to + 10
 }

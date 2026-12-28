@@ -1,6 +1,5 @@
 import { useState, type ReactNode, type Ref } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Role } from '../../core/match'
 import type { Answer, BanValue, ChampionUse, ComparisonPage, Lane, LanePlayer, OurChampion, TheirChampion } from '../../core/team'
 import { TIE, type Champion as Data } from '../../core/types'
 import { Artwork, Champion, Portrait } from '../Champion'
@@ -10,7 +9,7 @@ import { Tip } from '../Tip'
 import { useNow } from '../useNow'
 import { Difference, Points, points, show } from '../values'
 import { MOST } from './Board'
-import { isOpen, laneOf, listed, rankName, whole, type Chosen } from './chosen'
+import { allOf, isOpen, laneOf, listed, rankName, whole, type Chosen } from './chosen'
 
 /** From so many matchup points on a lane is good, and from the opposite on hard. */
 const CLEAR_LANE = 2
@@ -70,7 +69,7 @@ export function Details({ page, chosen, onGone, onTeams, onHold, box, attempt, l
               <b>{t('comparison.games.follow')}</b>
             </Big>
           ) : their ? (
-            <Verdict page={page} role={lane.role} use={their} locale={locale} />
+            <Verdict page={page} use={their} locale={locale} />
           ) : our!.against.length > 0 ? (
             <Good against={our!.against} name={lane.them?.name} locale={locale} />
           ) : (
@@ -100,12 +99,11 @@ function Big({ value, children }: { value: ReactNode; children: ReactNode }) {
 
 interface VerdictProps {
   page: ComparisonPage
-  role: Role
   use: TheirChampion
   locale: string
 }
 
-function Verdict({ page, role, use: { champion, ban, share }, locale }: VerdictProps) {
+function Verdict({ page, use: { champion, ban, share }, locale }: VerdictProps) {
   const { t, i18n } = useTranslation()
   if (!ban) {
     return (
@@ -116,21 +114,21 @@ function Verdict({ page, role, use: { champion, ban, share }, locale }: VerdictP
     )
   }
   // spec: SCOUT-015.S5 — one ban takes it away from all of them, so their values together decide (ADR-0007).
-  const others = page.lanes.flatMap(({ role: where, them, theirs }) => {
-    const value = where !== role && theirs.find((each) => each.champion.id === champion.id)?.ban?.value
-    return typeof value === 'number' ? [{ who: `${them!.name} (${t(`role.${where}`)})`, value }] : []
-  })
-  const listedBan = page.bans.find((each) => each.champion.id === champion.id)
-  // A sum that is too small for the list of bans is not among them.
-  const total = whole(listedBan?.value ?? others.reduce((sum, { value }) => sum + value, ban.value))
-  const verdict = others.length === 0 ? ban.verdict : (listedBan?.verdict ?? 'little')
-  const text = total < whole(ban.value) ? 'comparison.value.less' : 'comparison.value.others'
-  const names = listed(i18n.language, others.map(({ who }) => who))
+  const { shared } = ban
+  function together({ value, roles }: NonNullable<BanValue['shared']>) {
+    const names = roles.map((role) => `${laneOf(page, role).them!.name} (${t(`role.${role}`)})`)
+    return t(whole(value) < whole(ban!.value) ? 'comparison.value.less' : 'comparison.value.others', {
+      ...count(locale, roles.length),
+      names: listed(i18n.language, names),
+      all: allOf(t, roles.length + 1),
+      value: decimal(locale, whole(value), 0, true),
+    })
+  }
   return (
     <Big value={<Difference value={whole(ban.value)} digits={0} locale={locale} />}>
       {t('comparison.value')}
-      {others.length > 0 && <em>{t(text, { ...count(locale, others.length), names, value: decimal(locale, total, 0, true) })}</em>}
-      <b>{t(`comparison.${verdict}`)}</b>
+      {shared && <em>{together(shared)}</em>}
+      <b>{t(`comparison.${(shared ?? ban).verdict}`)}</b>
     </Big>
   )
 }
@@ -210,11 +208,12 @@ function Answers({ lane: { them, us }, own, open, their: { champion: enemy, answ
   const { t } = useTranslation()
   const title = us ? t('comparison.answers', { name: us.name }) : t('comparison.answers.us')
   if (answers.length === 0) {
-    const missing = !own ? 'noOwn' : !us ? (open ? 'open' : 'nobody') : them!.stage === 'mastery' ? 'wait' : us.stage === 'games' ? 'none' : 'nothing'
+    const waiting = [them!, us].find((player) => player?.stage === 'mastery')
+    const missing = !own ? 'noOwn' : !us ? (open ? 'open' : 'nobody') : waiting ? 'wait' : us.stage === 'games' ? 'none' : 'nothing'
     return (
       <section className="part">
         <h3>{title}</h3>
-        <p className="dim">{t(`comparison.answers.${missing}`, { name: missing === 'wait' ? them!.name : us?.name })}</p>
+        <p className="dim">{t(`comparison.answers.${missing}`, { name: (waiting ?? us)?.name })}</p>
         {!us && (
           <button type="button" className="small" onClick={onTeams}>
             {t('comparison.toTeams')}
@@ -236,7 +235,7 @@ function Answers({ lane: { them, us }, own, open, their: { champion: enemy, answ
         list={answers}
         locale={locale}
         table={(shown) => (
-          <table className="answers">
+          <Pairs shown={shown}>
             <thead>
               <tr>
                 <th scope="col">{t('comparison.answers.ours')}</th>
@@ -265,10 +264,21 @@ function Answers({ lane: { them, us }, own, open, their: { champion: enemy, answ
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Pairs>
         )}
       />
     </section>
+  )
+}
+
+/** A table with a line that explains the "~" in it, because a tip is easy to miss. spec: SCOUT-014.S4 */
+function Pairs({ shown, children }: { shown: Pairing[]; children: ReactNode }) {
+  const { t } = useTranslation()
+  return (
+    <>
+      <table className="answers">{children}</table>
+      {shown.some(({ known, matchup }) => !known && matchup !== null) && <p className="dim">{t('comparison.unknown.line')}</p>}
+    </>
   )
 }
 
@@ -329,7 +339,7 @@ function Against({ lane: { them }, use: { against, estimate }, attempt, locale }
             list={against}
             locale={locale}
             table={(shown) => (
-              <table className="answers">
+              <Pairs shown={shown}>
                 <thead>
                   <tr>
                     <th scope="col">{t('comparison.versus.theirs')}</th>
@@ -358,7 +368,7 @@ function Against({ lane: { them }, use: { against, estimate }, attempt, locale }
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </Pairs>
             )}
           />
         </>

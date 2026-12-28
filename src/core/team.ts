@@ -190,6 +190,8 @@ export interface BanValue {
   low: number
   high: number
   verdict: 'worth' | 'probably' | 'little'
+  /** Other enemies play it too: the value of all of them together, and where they are (SCOUT-015.S5). Null when nobody else has a value on it. */
+  shared: { value: number; verdict: BanValue['verdict']; roles: Role[] } | null
 }
 
 /** One of our champions against one of theirs. Rounded so that the parts add up. */

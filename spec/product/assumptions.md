@@ -90,3 +90,6 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-84 | What is marked as gone is forgotten when the app closes | It belongs to one evening | Small |
 | A-85 | Before a new version of the app changes the data file, it keeps one copy named `planner-before-update.sqlite` beside it. It is deleted when the data moves to another folder | The file holds matches that Riot may no longer offer, and is small | Small |
 | A-86 | An own account that was removed from the sidebar and is then entered in a team stays an own one: its new games raise the number of stored matches and can make a new season begin on the own pages | Two rows for one person would load the same matches twice | Small |
+| A-87 | Two enemies who play the same champion are one ban, and their values are added | One ban takes it from both, and only one of them can play it in a game | Small |
+| A-88 | A pasted Riot ID has a name of 3 to 16 characters and a tag of 3 to 5. What stands behind the tag after a space, such as "joined the lobby", is ignored | These are Riot's rules for names, and lines from the lobby can be pasted as they are | Small |
+| A-89 | On a day without new games, only the list of matches is asked for each account of a team, not rank and mastery | One request instead of three; the rank hardly changes without a game | Small |

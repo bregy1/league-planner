@@ -18,7 +18,7 @@ import {
 import { ADD_PROBLEM } from '../../src/ui/AddAccount'
 import { COLUMNS } from '../../src/ui/Breakdown'
 import { FOLDER_DONE, FOLDER_PROBLEM } from '../../src/ui/StorageFolder'
-import type { Answered, BanValue } from '../../src/core/team'
+import { LEAGUES, type Answered, type BanValue, type TeamPlayer, type TeamProblem, type TeamWait } from '../../src/core/team'
 import { startI18n, TEXTS } from '../../src/ui/i18n'
 import { ago, date, dateTime, day, decimal, wholeNumber } from '../../src/ui/time'
 
@@ -139,6 +139,7 @@ it('@spec NFR-INTL-001 every text key that is put together while running exists'
   const tiers = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND', 'MASTER', 'GRANDMASTER', 'CHALLENGER']
   const checks: RatingCheck[] = ['above', 'below', 'matches', 'none', 'few']
   const suggested: Suggestion['reason'][] = ['opponent', 'start', 'again']
+  const teamProblems: TeamProblem[] = ['name', 'league', 'matchDay', 'players', 'tooMany', 'playerName', 'riotId']
   const keys = [
     ...['hard', 'even', 'easy'].map((kind) => `counter.kind.${kind}`),
     ...['hardest', 'easiest', 'met'].map((box) => `versus.${box}`),
@@ -161,11 +162,18 @@ it('@spec NFR-INTL-001 every text key that is put together while running exists'
     ...tiers.map((tier) => `rank.${tier}`),
     ...(['worth', 'probably', 'little'] satisfies BanValue['verdict'][]).map((verdict) => `comparison.${verdict}`),
     ...(['answer', 'notBetter', 'tooFew', 'little'] satisfies Answered['reason'][]).map((reason) => `comparison.free.${reason}`),
-    ...['them', 'us'].flatMap((side) => [`comparison.who.${side}`, `comparison.list.${side}`]),
+    ...['them', 'us'].flatMap((side) => [`comparison.who.${side}`, `comparison.list.${side}`, `comparison.unplaced.${side}`]),
     ...['share', 'better', 'harder', 'both'].map((reason) => `comparison.reason.${reason}`),
-    ...['noOwn', 'nobody', 'wait', 'none', 'nothing'].map((missing) => `comparison.answers.${missing}`),
+    ...[2, 3, 4, 5].map((players) => `comparison.value.of${players}`),
+    ...['noOwn', 'nobody', 'open', 'wait', 'none', 'nothing'].map((missing) => `comparison.answers.${missing}`),
     ...['own', 'matchup', 'total'].flatMap((name) => [`comparison.answers.${name}`, `comparison.answers.${name}.meaning`]),
     ...['good', 'even', 'hard'].map((kind) => `comparison.versus.${kind}`),
+    ...LEAGUES.map((league) => `teams.league.${league}`),
+    ...teamProblems.map((problem) => `teams.problem.${problem}`),
+    ...(['ownUpdate', 'offline', 'key', 'riot'] satisfies TeamWait[]).map((wait) => `teams.wait.${wait}`),
+    ...(['loaded', 'loading', 'waiting', 'notFound'] satisfies TeamPlayer['state'][]).map((state) => `teams.state.${state}`),
+    ...['players', 'waiting', 'loading'].map((doing) => `teams.box.${doing}`),
+    ...['team', 'league', 'matchDay', 'players', 'data', 'deleted', 'player', 'role', 'accounts', 'state', 'result'].map((column) => `teams.${column}`),
   ]
   expect(keys.filter((key) => !(key in en) && !(`${key}_one` in en))).toEqual([])
 })

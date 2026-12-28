@@ -299,7 +299,7 @@ it('@spec SCOUT-013.S2 shows the games and ban values from 20 games on', () => {
 it('@spec SCOUT-014.S2 counts a new champion for a player with only one', () => {
   // Average 70. Estimate with 40 games: (28 + 70 - 5 / 256) / 140 = 69.99. The new one: 70 - 5 - 6 as a one-trick = 59.
   const { ban } = inTop({ them: person('them', record('Fiora', 40, 28)) }).theirs('Fiora')
-  expect(ban).toEqual({ betterOnIt: 11, harderForUs: 0, value: 11, low: 3, high: 19, verdict: 'worth' })
+  expect(ban).toEqual({ betterOnIt: 11, harderForUs: 0, value: 11, low: 3, high: 19, verdict: 'worth', shared: null })
 })
 
 
@@ -474,6 +474,12 @@ it('@spec SCOUT-015.S5 lists a champion of two enemies once, with the values of 
   expect(sett[0]!.low).toBeCloseTo(value - half, 0)
   expect(sett[0]!.high).toBeCloseTo(value + half, 0)
   expect(answered.map(({ champion }) => champion.name)).not.toContain('Sett')
+  // The details of each of the two say the same sum, and where the other one is.
+  expect([top.shared, mid.shared]).toEqual([
+    { value, verdict: 'worth', roles: ['MIDDLE'] },
+    { value, verdict: 'worth', roles: ['TOP'] },
+  ])
+  expect(of('TOP', 'Other TOP').ban!.shared).toBeNull()
 })
 
 it('@spec SCOUT-015.S5 lists it also when each value alone is under 2', () => {
@@ -565,7 +571,6 @@ it('@spec SCOUT-014.S1 no single game changes a value by more than 1.5 points', 
   }
   expect(largest).toBeGreaterThan(0)
   expect(largest).toBeLessThanOrEqual(1.5)
-  process.stdout.write(`largest jump ${largest.toFixed(2)}\n`)
 })
 
 it('@spec SCOUT-015.S6 stays at probably when neither of two enemies gives it a quarter of their games', () => {
@@ -579,4 +584,14 @@ it('@spec SCOUT-015.S6 stays at probably when neither of two enemies gives it a 
   const [sett] = compareTeams({ lanes, gone: new Set(), values: [], strength: strengthOf({}), champions, now: NOW }).bans
   expect(sett!.low).toBeGreaterThan(0.5)
   expect(sett).toMatchObject({ champion: { name: 'Sett' }, verdict: 'probably' })
+})
+
+it('@spec SCOUT-015.S5 gives the sum to the details also when it is under 2 and not listed', () => {
+  const player = { champion: 'Sett', main: 30, wins: 16, rest: 30 }
+  const { bans, of } = twoLanes({ role: 'TOP', ...player }, { role: 'MIDDLE', ...player })
+  const { value, shared } = of('TOP', 'Sett').ban!
+  expect(value).toBeGreaterThan(0)
+  expect(2 * value).toBeLessThan(1.5)
+  expect(shared).toEqual({ value: 2 * value, verdict: 'little', roles: ['MIDDLE'] })
+  expect(bans).toEqual([])
 })

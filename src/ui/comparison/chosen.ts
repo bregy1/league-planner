@@ -6,7 +6,7 @@ import type { Rank } from '../../core/types'
 import type { TeamView } from '../teams'
 
 /** One champion of one player on the board. */
-export type Chosen = NonNullable<TeamView['chosen']>
+export type Chosen = Omit<NonNullable<TeamView['chosen']>, 'team'>
 export type Side = Chosen['side']
 export const SIDES: Side[] = ['them', 'us']
 
@@ -50,6 +50,9 @@ export function rankName(t: TFunction, rank: Rank | null | undefined): string {
   const { division } = rankShort(rank)
   return division ? t('comparison.rank', { tier, division }) : tier
 }
+
+/** Whose value it is when several enemies play the same champion. spec: SCOUT-015.S5 */
+export const allOf = (t: TFunction, players: number) => t(`comparison.value.of${players}`)
 
 /** Rounded as it is shown, and never "-0". */
 export const whole = (value: number) => Math.round(value) + 0

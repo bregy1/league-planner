@@ -193,7 +193,8 @@ const verdictOf = (value: number, low: number, quarter: boolean): BanValue['verd
 
 /** The value of a champion for one player of the enemy. */
 interface Valued {
-  ban: BanValue
+  /** Without what others add, which is only known when all lanes are done. */
+  ban: Omit<BanValue, 'shared'>
   /** Half of the range, not rounded. */
   half: number
   share: number
@@ -375,7 +376,7 @@ export function compareTeams(input: CompareInput): Pick<ComparisonPage, 'lanes' 
       theirs: (them?.uses ?? []).map((use) => ({
         ...use,
         both: ours.has(use.champion.id),
-        ban: values.get(use.champion.id)?.ban ?? null,
+        ban: values.has(use.champion.id) ? { ...values.get(use.champion.id)!.ban, shared: null } : null,
         answers: them!.stage === 'mastery' ? [] : (answers.get(use.champion.id) ?? []),
       })),
       ours: (us?.uses ?? []).map((use): OurChampion => {
@@ -393,6 +394,13 @@ export function compareTeams(input: CompareInput): Pick<ComparisonPage, 'lanes' 
   })
 
   const candidates = [...valued.values()].map(({ champion, players }) => together(champion, players))
+  // spec: SCOUT-015.S5 — also the details of each player say what the others add, listed or not.
+  for (const { champion, roles, value, verdict } of candidates.filter(({ roles }) => roles.length > 1)) {
+    for (const lane of lanes.filter(({ role }) => roles.includes(role))) {
+      const { ban } = lane.theirs.find((each) => each.champion.id === champion.id)!
+      ban!.shared = { value, verdict, roles: roles.filter((role) => role !== lane.role) }
+    }
+  }
   const listed = candidates.flatMap((each) => (each.verdict === 'little' ? [] : [each]))
   const bans = banOrder(listed).map(({ champion, roles, value, low, high, verdict }): Ban => {
     return { champion, roles, value, low, high, verdict: verdict as Ban['verdict'] }

@@ -242,7 +242,7 @@
   overflow-anchor: none;
 }
 
-/* The board: every row of a lane is as high as in the other four. */
+/* The board: every row of a lane is as high as in the lanes beside it. In a very narrow window some stand below the others. */
 .comparison .work {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 316px;
@@ -252,19 +252,11 @@
 .comparison .work > * {
   min-width: 0;
 }
-/* The hidden copy of the longest text keeps the height. */
 .comparison .unplaced {
   grid-column: 1 / -1;
-  display: grid;
   font-size: 12px;
   line-height: 1.4;
   color: var(--ink-head);
-}
-.comparison .unplaced > span {
-  grid-area: 1 / 1;
-}
-.comparison .unplaced > span + span {
-  visibility: hidden;
 }
 .comparison .boardBox {
   display: flex;
@@ -273,15 +265,16 @@
 }
 .comparison .board {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  grid-template-rows: auto auto auto auto auto 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   column-gap: 5px;
+  margin-bottom: -10px;
 }
 .comparison .lane {
   display: grid;
   grid-row: span 6;
   grid-template-rows: subgrid;
   min-width: 0;
+  margin-bottom: 10px;
 }
 .comparison .lane[data-alone] {
   grid-row: span 4;
@@ -446,20 +439,17 @@
 .comparison .text {
   min-width: 0;
 }
+/* The name and its marks flow around the share, so that a long name wraps and nothing is cut. */
 .comparison .text > span:first-child {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  overflow: hidden;
-  white-space: nowrap;
+  display: flow-root;
+  white-space: normal;
 }
 .comparison .called {
-  overflow: hidden;
   font-weight: 500;
-  text-overflow: ellipsis;
 }
 .comparison .share {
-  margin-inline-start: auto;
+  float: inline-end;
+  margin-inline-start: 2px;
   font-weight: 600;
 }
 .comparison .meter {
@@ -488,8 +478,10 @@
   white-space: nowrap;
 }
 .comparison .tag {
-  flex: none;
+  display: inline-block;
+  margin-inline-start: 2px;
   padding: 0 1px;
+  vertical-align: top;
   font-size: 12px;
   line-height: 12px;
   color: var(--ink-head);
@@ -551,7 +543,6 @@
   font-size: 12px;
   background: var(--panel);
   border-radius: 4px;
-  scroll-margin: 90px 0 10px;
 }
 .comparison .details > * {
   min-width: 0;
@@ -727,12 +718,11 @@
   }
 }
 /* Narrow: the details stand above the board, so that they cover nothing. */
-@media (max-width: 1339px) {
+@media (width < 1340px) {
   .comparison .work {
     grid-template-columns: minmax(0, 1fr);
   }
   .comparison .details {
-    order: -1;
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) minmax(0, 1.3fr) minmax(0, 0.95fr);
     align-items: start;
@@ -768,6 +758,29 @@
   /* Two parts are left beside the picture: the table takes the whole right half. */
   .comparison .part:nth-child(2):nth-last-child(2) {
     grid-row: span 2;
+  }
+}
+/* Only a zoomed window is as small as this: one column, and a bar that scrolls away. */
+@media (max-width: 800px) {
+  .comparison .stripHead {
+    flex: 1 0 100%;
+  }
+  .comparison .details,
+  .comparison .details:has(> :nth-child(n):last-child) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .comparison .part,
+  .comparison .part:nth-child(n) {
+    border-top: 1px solid var(--line);
+    border-inline-start: 0;
+  }
+}
+@media (max-height: 480px) {
+  .comparison > .bar {
+    position: static;
+  }
+  .comparison .chip {
+    scroll-margin-top: 10px;
   }
 }
 @container (max-width: 150px) {

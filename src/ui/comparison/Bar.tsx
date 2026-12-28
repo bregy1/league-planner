@@ -20,7 +20,7 @@ interface Props {
   onReset(): void
   onRenew(): void
   heading: Ref<HTMLHeadingElement>
-  /** Of the field "They picked". */
+  /** Of the field "If they pick". */
   fieldId: string
   attempt: string
   locale: string
@@ -54,7 +54,7 @@ export function Bar({ page, champions, gone, onTeam, onFind, onReset, onRenew, h
           </Tip>
         )}
         {team.matchDay && <When matchDay={team.matchDay} daysLeft={team.daysLeft} locale={locale} />}
-        <Find {...{ page, champions, onFind, fieldId, attempt }} />
+        <Find key={team.id} {...{ page, champions, onFind, fieldId, attempt }} />
         <span className="end">
           {gone > 0 && (
             <span className="count">
@@ -130,7 +130,7 @@ function Find({ page, champions, onFind, fieldId, attempt }: Pick<Props, 'page' 
         if (text.trim()) find(null, text.trim())
       }}
     >
-      <label htmlFor={fieldId}>{t('counter.enemy')}</label>
+      <label htmlFor={fieldId}>{t('comparison.find')}</label>
       <ChampionSearch
         id={fieldId}
         champions={[...shown, ...champions.filter(({ id }) => !places.has(id))]}

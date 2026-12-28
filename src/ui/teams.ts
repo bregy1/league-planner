@@ -8,8 +8,8 @@ export interface TeamView {
   team: string | null
   /** By enemy team: champions that are gone, and players who take the place of the first line-up (SCOUT-018.S3, SCOUT-020). */
   series: Record<string, { gone: number[]; lineup: string[] }>
-  /** The chosen champion on SCR-comparison. */
-  chosen: { side: 'them' | 'us'; role: Role; champion: number } | null
+  /** The chosen champion on SCR-comparison. It counts only for its own enemy team. */
+  chosen: { team: string; side: 'them' | 'us'; role: Role; champion: number } | null
 }
 export const FIRST_TEAM_VIEW: TeamView = { team: null, series: {}, chosen: null }
 
