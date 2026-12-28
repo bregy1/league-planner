@@ -16,6 +16,8 @@
   --mine: #eac54a;
   --active: #14514a;
   --accent: #2cc0a6;
+  /* A source that works, in every area. */
+  --works: #2cc0a6;
   color-scheme: dark;
   font: 400 13px/1.45 'IBM Plex Sans', sans-serif;
   color: var(--ink);
@@ -499,8 +501,8 @@ h1:focus-visible {
   border: 1px solid var(--ink-mute);
 }
 .source[data-state='working']::before {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--works);
+  border-color: var(--works);
 }
 .source[data-state='failing']::before {
   background: var(--bad);

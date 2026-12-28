@@ -1,16 +1,13 @@
-import { useId, useRef, type ReactNode, type SyntheticEvent } from 'react'
+import { useId, useRef, type ButtonHTMLAttributes, type SyntheticEvent } from 'react'
 
-interface Props {
+interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
   text: string
-  className?: string
   /** The name of a button that shows no text. */
   label?: string
-  onClick?(): void
-  children: ReactNode
 }
 
 /** A button that explains itself when pointed at or reached by keyboard. spec: STAT-003.S4 */
-export function Tip({ text, className, label, onClick, children }: Props) {
+export function Tip({ text, label, children, onFocus, ...rest }: Props) {
   const id = useId()
   const tip = useRef<HTMLSpanElement>(null)
   const show = ({ currentTarget }: SyntheticEvent<HTMLElement>) =>
@@ -20,13 +17,15 @@ export function Tip({ text, className, label, onClick, children }: Props) {
     <>
       <button
         type="button"
-        className={className}
         aria-label={label}
         aria-describedby={id}
-        onClick={onClick}
+        {...rest}
         onMouseEnter={show}
         onMouseLeave={hide}
-        onFocus={show}
+        onFocus={(event) => {
+          show(event)
+          onFocus?.(event)
+        }}
         onBlur={hide}
         onKeyDown={(event) => event.key === 'Escape' && hide()}
       >

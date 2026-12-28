@@ -1,1 +1,759 @@
-/* SCR-comparison */
+/* SCR-comparison. Everything lives under .comparison. The values are those of spec/design/mockups/team.html. */
+.comparison {
+  --them: #8a3d1c;
+  --them-ground: #291811;
+  --them-bar: #ee7d3f;
+  --us: #43358c;
+  --us-ground: #1b1735;
+  --us-bar: #9a89f7;
+  --bans: #121d33;
+  --bans-line: #213357;
+  --chosen: #e07fd31a;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.comparison > * {
+  min-width: 0;
+}
+.comparison ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.comparison button:disabled {
+  border-style: dashed;
+}
+/* Only for screen readers. It stays in the page, so that every change in it is read out. */
+.comparison .said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* Boxes that hide their overflow would cut a ring that stands outside. */
+.comparison .strip :focus-visible,
+.comparison .details :focus-visible,
+.comparison .lane :focus-visible {
+  outline-offset: -2px;
+}
+.comparison .lane > header :focus-visible,
+.comparison .player :focus-visible {
+  outline-color: #fff;
+}
+
+/* The bar */
+.comparison > .bar {
+  z-index: 2;
+  padding-block: 6px;
+}
+.comparison .top {
+  gap: 4px 14px;
+  min-height: 28px;
+}
+.comparison .top b {
+  font-weight: 600;
+}
+.comparison .top button,
+.comparison .top input,
+.comparison .top select {
+  height: 26px;
+}
+.comparison .top button {
+  padding: 0 8px;
+}
+.comparison .top select {
+  max-width: 240px;
+  padding: 0 6px;
+}
+.comparison .top .format {
+  height: auto;
+  padding: 0;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+  background: none;
+  border: 0;
+}
+.comparison .when {
+  padding: 1px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+}
+.comparison .find,
+.comparison .end,
+.comparison .count {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.comparison .end {
+  gap: 14px;
+  margin-inline-start: auto;
+}
+.comparison .search {
+  width: 138px;
+}
+.comparison .search input {
+  width: 100%;
+}
+.comparison .search ul {
+  right: auto;
+  width: max-content;
+  min-width: 100%;
+  padding: 4px;
+}
+.comparison .search small {
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+.comparison .missed:empty {
+  display: none;
+}
+
+/* What is worth a ban */
+.comparison .strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 1px;
+  overflow: hidden;
+  font-size: 12px;
+  background: var(--bans-line);
+  border-radius: 4px;
+}
+.comparison .strip > * {
+  min-width: 0;
+  background: var(--bans);
+}
+.comparison .stripHead {
+  flex: 0 0 160px;
+  padding: 6px 10px;
+  line-height: 1.3;
+  color: var(--ink-dim);
+}
+.comparison .stripHead h2,
+.comparison .stripHead .term {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+/* Hints that stand in a row of others on the other pages. */
+.comparison .stripHead p::first-letter {
+  text-transform: uppercase;
+}
+.comparison .stripHead p + p {
+  margin-top: 3px;
+}
+.comparison .strip .cards {
+  display: flex;
+  flex: 4 1 360px;
+  flex-wrap: wrap;
+  gap: 1px;
+  background: var(--bans-line);
+}
+.comparison .cards li {
+  display: flex;
+  flex: 1 1 190px;
+  min-width: 0;
+  background: var(--bans);
+}
+.comparison .ban {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-content: start;
+  align-items: center;
+  gap: 2px 7px;
+  width: 100%;
+  height: auto;
+  padding: 6px 9px;
+  font-size: 12px;
+  line-height: 1.3;
+  text-align: start;
+  white-space: normal;
+  background: none;
+  border-color: transparent;
+  border-radius: 0;
+}
+.comparison .ban .portrait {
+  width: 28px;
+  height: 28px;
+}
+.comparison .label > * {
+  display: block;
+}
+.comparison .label b {
+  font-size: 13px;
+  font-weight: 600;
+}
+.comparison .label span,
+.comparison .points > span:last-child {
+  color: var(--ink-dim);
+}
+.comparison .points {
+  text-align: end;
+}
+.comparison .points .difference {
+  display: block;
+  font-size: 19px;
+  font-weight: 500;
+  line-height: 1;
+}
+.comparison .why {
+  grid-column: 1 / -1;
+  color: var(--ink-head);
+}
+.comparison .why b,
+.comparison .free .rest {
+  font-weight: 600;
+  color: var(--ink);
+}
+.comparison .ban[aria-pressed='true'] {
+  background: var(--chosen);
+  border-color: var(--accent);
+}
+.comparison .free {
+  flex: 1 1 270px;
+  padding: 6px 10px;
+  line-height: 1.35;
+  color: var(--ink-head);
+}
+.comparison .free li {
+  margin-top: 2px;
+}
+.comparison .free p + p,
+.comparison .free ul + p {
+  margin-top: 3px;
+}
+.comparison .free .link {
+  font-weight: 500;
+}
+.comparison .wait {
+  flex: 1 1 300px;
+  align-self: stretch;
+  padding: 12px;
+  color: var(--ink-head);
+}
+
+/* The board: every row of a lane is as high as in the other four. */
+.comparison .work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 316px;
+  gap: 10px;
+  align-items: start;
+}
+.comparison .work > * {
+  min-width: 0;
+}
+.comparison .boardBox {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.comparison .board {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-rows: auto auto auto auto auto 1fr;
+  column-gap: 5px;
+}
+.comparison .lane {
+  display: grid;
+  grid-row: span 6;
+  grid-template-rows: subgrid;
+  min-width: 0;
+}
+.comparison .lane[data-alone] {
+  grid-row: span 4;
+}
+.comparison .lane > * {
+  min-width: 0;
+}
+.comparison .lane > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 4px;
+  min-height: 26px;
+  padding: 2px 4px 2px 6px;
+  background: var(--head);
+  border-radius: 4px 4px 0 0;
+}
+.comparison .lane h2 {
+  font-size: 13px;
+}
+.comparison .stand {
+  max-width: 100%;
+  height: 22px;
+  padding: 0 5px;
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+.comparison .player {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: 6px;
+  padding: 1px 6px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.comparison .player.them {
+  background: var(--them);
+}
+.comparison .player.us {
+  background: var(--us);
+}
+.comparison .player b {
+  font-weight: 600;
+}
+.comparison .player small,
+.comparison .player .also {
+  font-size: 12px;
+  color: var(--ink-head);
+}
+.comparison .player .also {
+  flex: 1 0 100%;
+  height: auto;
+  padding: 0;
+  text-align: start;
+  white-space: normal;
+  background: none;
+  border: 0;
+}
+.comparison .player .stand {
+  background: rgb(0 0 0 / 0.25);
+  border-color: rgb(255 255 255 / 0.35);
+}
+.comparison .list {
+  container-type: inline-size;
+  padding: 1px 0;
+}
+.comparison .list.them {
+  background: var(--them-ground);
+}
+.comparison .list.us {
+  background: var(--us-ground);
+  border-radius: 0 0 4px 4px;
+}
+.comparison .list.none {
+  padding: 8px 6px;
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+.comparison .band {
+  display: flex;
+  padding: 1px 0;
+  font-size: 12px;
+  line-height: 15px;
+  text-align: center;
+  background: var(--head);
+}
+.comparison .band > div {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 1px;
+}
+.comparison .band > div + div {
+  border-inline-start: 1px solid var(--line-strong);
+}
+.comparison .band > div > * {
+  display: block;
+}
+.comparison .band b {
+  font-weight: 600;
+}
+.comparison .band span {
+  color: var(--ink-dim);
+}
+.comparison .lane[data-alone] .band {
+  border-radius: 0 0 4px 4px;
+}
+
+/* One champion */
+.comparison .use {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+}
+.comparison .chip {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  align-items: center;
+  gap: 0 3px;
+  min-width: 0;
+  height: auto;
+  min-height: 36px;
+  padding: 0 2px 0 0;
+  font-size: 12px;
+  line-height: 14px;
+  text-align: start;
+  background: none;
+  border-color: transparent;
+  scroll-margin: 90px 0 10px;
+}
+.comparison .chip:hover {
+  background: rgb(255 255 255 / 0.05);
+}
+.comparison .chip.thin {
+  border: 1px dashed var(--ink-mute);
+}
+.comparison .chip.banned {
+  box-shadow: inset 3px 0 #fff;
+}
+.comparison .chip[aria-pressed='true'] {
+  background: var(--chosen);
+  border-color: var(--accent);
+}
+.comparison .chip.marked {
+  border-color: #fff;
+  box-shadow: 0 0 0 1px #fff;
+}
+.comparison .face {
+  justify-self: center;
+  display: block;
+}
+.comparison .face .portrait {
+  display: grid;
+  width: 100%;
+  height: 100%;
+}
+.comparison .text {
+  min-width: 0;
+}
+.comparison .text > span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.comparison .called {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+}
+.comparison .share {
+  margin-inline-start: auto;
+  font-weight: 600;
+}
+.comparison .meter {
+  display: block;
+  height: 4px;
+  margin: 2px 0 1px;
+  background: rgb(255 255 255 / 0.12);
+  border-radius: 1px;
+}
+.comparison .meter i {
+  display: block;
+  height: 100%;
+  border-radius: 1px;
+}
+.comparison .them .meter i {
+  background: var(--them-bar);
+}
+.comparison .us .meter i {
+  background: var(--us-bar);
+}
+.comparison .meta {
+  display: block;
+  overflow: hidden;
+  color: var(--ink-dim);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.comparison .tag {
+  flex: none;
+  padding: 0 1px;
+  font-size: 12px;
+  line-height: 12px;
+  color: var(--ink-head);
+  border: 1px solid var(--ink-mute);
+  border-radius: 2px;
+}
+.comparison .tag.solid {
+  font-weight: 600;
+  color: #0b0d18;
+  background: #fff;
+  border-color: #fff;
+}
+.comparison .goneButton {
+  flex: none;
+  width: 13px;
+  height: auto;
+  padding: 0;
+  font-size: 14px;
+  color: var(--ink);
+  background: none;
+  border-color: transparent;
+  opacity: 0;
+}
+.comparison .use:hover .goneButton,
+.comparison .use:focus-within .goneButton,
+.comparison .use.gone .goneButton {
+  opacity: 1;
+}
+.comparison .use.gone .goneButton {
+  width: auto;
+  padding: 0 3px;
+  font-size: 12px;
+  border-color: var(--line-strong);
+}
+.comparison .use.gone .called {
+  color: var(--ink-dim);
+  text-decoration: line-through;
+}
+.comparison .use.gone .portrait {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+.comparison .key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 14px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ink-dim);
+}
+.comparison .boardBox > .foot {
+  padding: 0;
+}
+
+/* Details of the chosen champion: one picture, one large number */
+.comparison .details {
+  overflow: hidden;
+  font-size: 12px;
+  background: var(--panel);
+  border-radius: 4px;
+  scroll-margin: 90px 0 10px;
+}
+.comparison .details > * {
+  min-width: 0;
+}
+.comparison .shot {
+  position: relative;
+  display: flow-root;
+}
+.comparison .shot .artwork {
+  left: 0;
+  width: 100%;
+  height: 170px;
+  object-position: 50% 18%;
+  mask-image: none;
+}
+/* One calm block for all text on the picture. */
+.comparison .caption {
+  position: relative;
+  margin-top: 92px;
+  padding: 26px 10px 8px;
+  background: linear-gradient(transparent, rgb(20 24 31 / 0.9) 26px, var(--panel));
+}
+.comparison .caption > p:first-child {
+  color: var(--ink-head);
+}
+.comparison .nameRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+.comparison .nameRow h2 {
+  font-size: 22px;
+  line-height: 1.2;
+}
+.comparison .nameRow button {
+  height: 24px;
+  padding: 0 8px;
+}
+.comparison .large {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 2px;
+}
+.comparison .large strong,
+.comparison .large .difference {
+  font: 600 46px/1.05 'IBM Plex Sans', sans-serif;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.comparison .large > span {
+  min-width: 0;
+  line-height: 1.3;
+}
+.comparison .large b {
+  display: block;
+  font-weight: 600;
+}
+.comparison .part {
+  padding: 7px 10px 8px;
+  border-top: 1px solid var(--line);
+}
+.comparison .part h3 {
+  margin: 0 0 3px;
+  padding: 0;
+}
+.comparison .part * + h3 {
+  margin-top: 7px;
+}
+.comparison .part .small {
+  margin-top: 5px;
+}
+.comparison .part dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1px 0;
+  margin: 0;
+}
+.comparison .part dt {
+  padding-inline-end: 8px;
+  color: var(--ink-dim);
+}
+.comparison .part dd {
+  margin: 0;
+  font: 400 12px/1.45 'IBM Plex Mono', monospace;
+  text-align: end;
+}
+.comparison .part .total {
+  margin-top: 2px;
+  padding-top: 3px;
+  font-weight: 600;
+  color: var(--ink);
+  border-top: 1px solid var(--line-strong);
+}
+/* An underlined word explains itself. */
+.comparison .term {
+  display: inline;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+  cursor: help;
+}
+.comparison .unsure {
+  height: auto;
+  padding: 0;
+  font: inherit;
+  color: var(--ink-dim);
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+  background: none;
+  border: 0;
+  cursor: help;
+}
+.comparison .answers th,
+.comparison .answers td {
+  height: 31px;
+  padding: 0 3px;
+}
+.comparison .answers thead th {
+  height: 20px;
+}
+.comparison .answers th + *,
+.comparison .answers td {
+  text-align: end;
+}
+.comparison .answers thead th:not(:first-child) {
+  text-align: end;
+}
+.comparison .answers td {
+  font: 400 12px 'IBM Plex Mono', monospace;
+}
+.comparison .answers tbody th {
+  width: 100%;
+  max-width: 0;
+}
+.comparison .answers small {
+  display: block;
+  font-size: 12px;
+  line-height: 14px;
+  color: var(--ink-dim);
+}
+.comparison .ours {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  line-height: 15px;
+}
+.comparison .ours > :last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.comparison .accounts li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 8px;
+}
+
+/* Beside the board the details stay in sight when all champions are shown. */
+@media (min-width: 1340px) {
+  .comparison .details {
+    position: sticky;
+    top: 50px;
+  }
+}
+/* Narrow: the details stand above the board, so that they cover nothing. */
+@media (max-width: 1339px) {
+  .comparison .work {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .comparison .details {
+    order: -1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) minmax(0, 1.3fr) minmax(0, 0.95fr);
+    align-items: start;
+  }
+  /* Not every champion has all four parts. */
+  .comparison .details:has(> :nth-child(3):last-child) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 0.95fr);
+  }
+  .comparison .details:has(> :nth-child(2):last-child) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .comparison .part {
+    height: 100%;
+    border-top: 0;
+    border-inline-start: 1px solid var(--line);
+  }
+}
+@media (max-width: 1100px) {
+  .comparison .search ul {
+    right: 0;
+    left: auto;
+  }
+  .comparison .details,
+  .comparison .details:has(> :nth-child(3):last-child) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .comparison .part:nth-child(odd) {
+    border-inline-start: 0;
+  }
+  .comparison .part:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+  /* Two parts are left beside the picture: the table takes the whole right half. */
+  .comparison .part:nth-child(2):nth-last-child(2) {
+    grid-row: span 2;
+  }
+}
+@container (max-width: 150px) {
+  .comparison .chip {
+    grid-template-columns: 26px minmax(0, 1fr);
+    padding: 0;
+  }
+  .comparison .face {
+    max-width: 26px;
+    max-height: 26px;
+  }
+}

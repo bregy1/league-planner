@@ -18,6 +18,7 @@ import {
 import { ADD_PROBLEM } from '../../src/ui/AddAccount'
 import { COLUMNS } from '../../src/ui/Breakdown'
 import { FOLDER_DONE, FOLDER_PROBLEM } from '../../src/ui/StorageFolder'
+import type { Answered, BanValue } from '../../src/core/team'
 import { startI18n, TEXTS } from '../../src/ui/i18n'
 import { ago, date, dateTime, day, decimal, wholeNumber } from '../../src/ui/time'
 
@@ -158,6 +159,13 @@ it('@spec NFR-INTL-001 every text key that is put together while running exists'
     ...ROLES.map((role) => `role.${role}`),
     ...Object.values(COUNTED_QUEUES).map((queue) => `queue.${queue}`),
     ...tiers.map((tier) => `rank.${tier}`),
+    ...(['worth', 'probably', 'little'] satisfies BanValue['verdict'][]).map((verdict) => `comparison.${verdict}`),
+    ...(['answer', 'notBetter', 'tooFew', 'little'] satisfies Answered['reason'][]).map((reason) => `comparison.free.${reason}`),
+    ...['them', 'us'].flatMap((side) => [`comparison.who.${side}`, `comparison.list.${side}`]),
+    ...['share', 'better', 'harder', 'both'].map((reason) => `comparison.reason.${reason}`),
+    ...['noOwn', 'nobody', 'wait', 'none', 'nothing'].map((missing) => `comparison.answers.${missing}`),
+    ...['own', 'matchup', 'total'].flatMap((name) => [`comparison.answers.${name}`, `comparison.answers.${name}.meaning`]),
+    ...['good', 'even', 'hard'].map((kind) => `comparison.versus.${kind}`),
   ]
-  expect(keys.filter((key) => !(key in en))).toEqual([])
+  expect(keys.filter((key) => !(key in en) && !(`${key}_one` in en))).toEqual([])
 })
