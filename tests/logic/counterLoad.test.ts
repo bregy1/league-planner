@@ -275,6 +275,10 @@ it('@spec CNTR-010 what the screens send is checked', () => {
   expect(getCounterPick.safeParse(['MID', null, true]).success).toBe(false)
   expect(getCounterPick.safeParse(['MIDDLE', null, true]).success).toBe(true)
   expect(counterInputs.openSource.safeParse(['https://example.org']).success).toBe(false)
+  expect(counterInputs.guide.safeParse([AHRI, 'MIDDLE']).success).toBe(true)
+  for (const input of ['https://example.org', ['https://example.org', 'MIDDLE'], ['Ahri', 'MIDDLE'], [AHRI, '../..']]) {
+    expect(counterInputs.guide.safeParse(input).success).toBe(false)
+  }
 })
 
 it('@spec CNTR-012.S1 one source is enough', async () => {

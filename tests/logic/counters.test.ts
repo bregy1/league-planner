@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import { createCounters, edgeOf, mergeEdges, strengths, type ChampionStat, type MatchupNote, type StoredValue } from '../../src/core/counters'
+import { guideAddress } from '../../src/core/guide'
 import type { Role } from '../../src/core/match'
 import { poolMembers, poolNumbers, type PoolMember } from '../../src/core/pool'
 import type { Game } from '../../src/core/stats'
@@ -141,6 +142,17 @@ it('@spec CNTR-005.S1 the champions of the role stand by the win rate to expect,
   const values = [value(AHRI, ZED, -2), value(LUX, ZED, 3), value(SYLAS, ZED, 1)]
   const rows = counters({ values }).into([member(AHRI), member(LUX), member(SYLAS), member(ZED, 60)], ZED)
   expect(rows.map(({ champion }) => champion.name)).toEqual(['Lux', 'Sylas', 'Ahri'])
+})
+
+it('@spec CNTR-014.S1 the address of a guide has the name of Data Dragon and the role, and nothing else gets into it', () => {
+  const builds = 'https://www.skill-capped.com/lol/guides/builds'
+  expect(guideAddress('MonkeyKing', 'JUNGLE')).toBe(`${builds}/monkeyking/jungle`)
+  const roles = [['TOP', 'top'], ['JUNGLE', 'jungle'], ['MIDDLE', 'mid'], ['BOTTOM', 'adc'], ['UTILITY', 'support']] as const
+  for (const [role, word] of roles) expect(guideAddress('LeeSin', role)).toBe(`${builds}/leesin/${word}`)
+  for (const [key, word] of [['Nunu', 'nunu'], ['Kaisa', 'kaisa'], ['DrMundo', 'drmundo'], ['Renata', 'renata']] as const) {
+    expect(guideAddress(key, 'TOP')).toBe(`${builds}/${word}/top`)
+  }
+  expect(guideAddress("../?a=1#x@evil.org/Kai'Sa", 'TOP')).toBe(`${builds}/a1xevilorgkaisa/top`)
 })
 
 it('@spec CNTR-006 the opponents met most in a role come first', () => {

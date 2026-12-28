@@ -15,6 +15,7 @@ import {
   type Game,
 } from '../core/stats'
 import { createCounters, strengths, type Strengths } from '../core/counters'
+import { guideAddress } from '../core/guide'
 import { learningPlan, poolMembers, poolNumbers, type PoolMember } from '../core/pool'
 import { PUBLIC_SOURCES } from '../core/types'
 import type {
@@ -339,6 +340,14 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
         hasPool: own.length > 0,
         public: await publicState(members, own),
       }
+    },
+
+    /** The address of the guide for a champion. spec: CNTR-014 */
+    async guideOf(championId: number, role: Role): Promise<string> {
+      // One that Data Dragon does not list yet has the name from the matches, which is the same word.
+      const key = (await store.champion(championId))?.key ?? (await store.champions()).find(({ id }) => id === championId)?.name
+      if (key === undefined) throw new Error('Unknown champion')
+      return guideAddress(key, role)
     },
 
     /** spec: CNTR-009 */

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, net, protocol, safeStorage, session, shell } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, net, protocol, safeStorage, session, shell } from 'electron'
 import { join, resolve, sep } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
@@ -336,6 +336,9 @@ function start() {
   handleData('savePlan', poolInputs.savePlan, (service, ...input) => service.savePlan(...input))
   handleData('getCounterPick', counterInputs.getCounterPick, (service, ...input) => service.getCounterPick(...input))
 
+  // spec: CNTR-014 — the pages name a champion and a role, never an address.
+  handleData('openGuide', counterInputs.guide, async (service, ...input) => shell.openExternal(await service.guideOf(...input)))
+  handleData('copyGuide', counterInputs.guide, async (service, ...input) => clipboard.writeText(await service.guideOf(...input)))
   handleData('setMark', counterInputs.setMark, (service, ...input) => service.setMark(...input))
   handleData('saveMatchupNote', counterInputs.saveMatchupNote, (service, ...input) => service.saveMatchupNote(...input))
   handleData('getTeams', teamInputs.getTeams, (service, ...input) => service.getTeams(...input))
