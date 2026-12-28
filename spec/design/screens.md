@@ -80,6 +80,16 @@ A page appears in the sidebar once it is built; there are no dead entries. The s
   - **too few games:** a sentence in place of the trend; the breakdown stays
   - **loading, offline:** as on SCR-overview
 
+### SCR-champion Champion
+- **Purpose:** how do I do on this champion, and against whom?
+- **Reached from:** an own champion in any table; the sidebar, once a champion was opened
+- **Requirements:** STAT-007, STAT-015 to STAT-019, STAT-021, STAT-022
+- **States:**
+  - **default:** picture, win rate against the own average and key numbers at the top; hardest and best matchups with a choice of the kind of opponent; after the lane; game length; games with this champion
+  - **no gold difference known:** a sentence in place of the table "After the lane"
+  - **empty:** `champion.empty` when no game with this champion matches the filters, with a button to show all games; else as on SCR-overview
+  - **loading, offline:** as on SCR-overview; without a stored picture the numbers stand on the plain ground
+
 ### SCR-settings Settings
 - **Purpose:** change the key, see the sources in detail, read the Riot notice.
 - **Requirements:** SET-002, SET-005, SET-006

@@ -24,7 +24,7 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-18 | Settings are at the right end of the status bar. Pages appear in the menu once they are built; the Solo and Team switch comes with v2 | No dead buttons | Small |
 | A-19 | A new account loads all ranked games Riot still has, and nothing else | Decided by the boss on 2026-12-27: as few requests as possible. Other modes would be missing if they should count one day, because Riot deletes old matches | Medium |
 | A-20 | Replaced on 2026-12-27 by the filters of slice 2 (STAT-007): the default is the season (A-03) | — | — |
-| A-21 | The language can be chosen once the German texts are complete, in slice 6 | A half translated app helps nobody | Small |
+| A-21 | The language can be chosen once the German texts are complete, in slice 7 | A half translated app helps nobody | Small |
 | A-22 | The app runs only once at a time | Two copies would use up the request limit | Small |
 | A-23 | A rejected new key does not show Riot as failing in the status bar; the message at the field is enough | Riot did answer, and the key in use may still work | Small |
 | A-24 | When Riot as a whole does not answer, this does not count as a failed try of a match (ACC-012). The app finds out by asking for a match far away. If there is none to compare with, a failed try counts at most once a day | Otherwise three updates during a fault at Riot would give up good matches for ever | Small |
@@ -39,3 +39,8 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-33 | Fewer than 10 games is "few" in the breakdown | A champion played once and won would lead every sorting | Small |
 | A-34 | From the course of a game the app keeps gold, CS, experience and level of all ten players per minute, not Riot's complete answer | A few kilobytes instead of a very large answer; enough for later statistics on the lane | Small |
 | A-35 | With more than 200 possible points, a trend shows 200 of them, evenly spread, always with the oldest and the newest | More cannot be told apart on a screen, and the page stays fast | Small |
+| A-36 | "Duo" means the pair that matters for the own role: lane opponent and jungler for top and mid, jungler and mid for the jungle, both enemies of the bottom lane for bot and support | The boss named mid and jungle; on the bottom lane the pair stands opposite | Small |
+| A-37 | At 15 minutes, up to 300 gold in both directions is even | About one kill | Small |
+| A-38 | Game length is split at 25, 30 and 35 minutes | Public statistics use the same limits, so the numbers can be compared | Small |
+| A-39 | The likely range of a win rate is Wilson's interval at 80% | The usual formula for few games; never below 0 or above 100% | Small |
+| A-40 | The picture on the overview is that of the most played champion of the games shown | It changes with the filters and needs no setting | Small |

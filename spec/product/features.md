@@ -13,7 +13,7 @@
 | SCOUT | Scouting | Look up opposing players before a match | v2 | later | not started |
 | REVW | Game review with AI | Explain a finished game, explain draft suggestions | v3 | later | not started |
 
-"Implemented" covers the requirements written so far. SET gets more of them in slice 6 (see Build order).
+"Implemented" covers the requirements written so far. SET gets more of them in slice 7 (see Build order).
 
 ## Release cut
 
@@ -30,11 +30,12 @@ Each slice is one change request and ends in something usable.
 | 0 | App window, local database, settings with key check, English texts, test setup | start the app and store your key |
 | 1 | Accounts, match update, account boxes, combined key numbers and recent games | see all accounts together (north star) |
 | 2 | Trend, breakdown by champion and role, gold difference at 15 minutes, all filters | use it instead of a stats site |
-| 3 | Champion pool, estimate, own rating, learning plan | plan what to learn |
-| 4 | Matchups from OP.GG and Lolalytics, marks, notes, "what do I play?", bans | use it in champion select |
-| 5 | Live game | see who you play against |
-| 6 | Installer, update from GitHub, backup, database folder, German, polish | give it to a friend for a try |
-| 7+ | v2: team server and login, teams, draft, scouting | draft together |
+| 3 | A page per champion with its graphs, hardest and best matchups from own games, solo and flex side by side, new look | see where you win and against whom you lose |
+| 4 | Champion pool, estimate, own rating, learning plan | plan what to learn |
+| 5 | Matchups from OP.GG and Lolalytics, marks, notes, "what do I play?", bans | use it in champion select |
+| 6 | Live game | see who you play against |
+| 7 | Installer, update from GitHub, backup, database folder, German, polish | give it to a friend for a try |
+| 8+ | v2: team server and login, teams, draft, scouting | draft together |
 
 ## SET — Setup and settings
 

@@ -7,7 +7,7 @@ The player connects the app to Riot once and can always see whether every outsid
 ## Out of scope
 
 - Login or several players on one PC (A-04).
-- Language choice, folder of the database, export and import. They are MVP and get their requirements before slice 6 (A-21).
+- Language choice, folder of the database, export and import. They are MVP and get their requirements before slice 7 (A-21).
 
 ## Requirements
 

@@ -25,7 +25,7 @@ The tool runs locally for one person first and for friends later. The boss does 
 | Size | About 160 MB | A few MB | About 100 MB |
 
 **Recommendation (Claude):** A. Reversal cost: low to medium, because screens and core do not depend on Electron except for one thin layer.
-**Not verified:** automatic update of an unsigned app on Windows; tested in slice 6.
+**Not verified:** automatic update of an unsigned app on Windows; tested in slice 7.
 
 ## Decision
 
@@ -35,5 +35,5 @@ A, decided by the boss on 2026-12-27.
 
 - **Positive:** one language, one program, no server in v1; the Riot key can be stored encrypted by Windows.
 - **Negative and risks:** Windows warns about an unknown publisher at the first start; every Electron update has to be followed.
-- **Follow-ups:** the repository with the installers must be public for simple updates. To be decided in slice 6.
+- **Follow-ups:** the repository with the installers must be public for simple updates. To be decided in slice 7.
 - **Sources (checked 2026-12-27):** [Electron releases](https://github.com/electron/electron/releases/latest), [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/), [Discord Activities](https://docs.discord.com/developers/activities/overview), [SmartScreen](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation)
