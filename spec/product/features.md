@@ -44,6 +44,19 @@ Each slice is one change request and ends in something usable.
 | last | Account lookup with guest accounts (LOOK) | look at friends the same way as at yourself |
 | open | Choose seasons (see STAT); small, fits between any two slices | look at one season or several together |
 
+## Next: notes from trying the app (boss, 2026-12-28)
+
+Wishes, not specified yet. Changes to what is built go through a change request.
+
+1. **Matchups: search instead of the select box.** Type a name and the list of own champions narrows while typing; without a text, the most played ones come first.
+2. **Counters: make clear where the numbers come from, and let me choose.**
+   - A checkbox like "Include my own games": on, as today; off, only the public numbers.
+   - Show how many own games stand behind a value, and say when they are too few to mean much.
+   - Proposal for "off": the public win rate of the own champion in this matchup (its general strength, that of the opponent, and the matchup), without the player's average, skill or own games. To confirm.
+3. **Bans leave the solo part.** In solo and flex the boss bans before anyone has picked, so the page helps little there; the counter lookup is enough. Bans become a part of the picking section (DRAFT).
+4. **Learn a champion: browse by category**, first of all by lane role, instead of only typing a name. The roles can come from the general list of OP.GG that is stored already. To confirm: also by kind (mage, tank …)?
+5. **Own rating: say what exactly is rated.** Today it is "how well you think you play this champion, from 1 to 5", but only a tooltip says so. The five steps need a meaning each.
+
 ## SET — Setup and settings
 
 - Enter and check the Riot key; clear message when it has expired — MVP
@@ -112,7 +125,9 @@ Each slice is one change request and ends in something usable.
 ## DRAFT — Draft helper
 
 - Who can play what, by player and role — later
-- Enter enemy and own picks; best champions for an open role out of that player's pool, against all five enemies — later
+- **Picking section** (boss, 2026-12-28): enter the bans and picks of both teams as they happen in the League client, choose the role to pick next, and get the best champions for it — later
+  - Out of the pool of the player in that role, against all enemies picked so far, without the banned and taken champions
+  - Suggestions for the own bans, from the pools of the enemy team (SCOUT) and what is hard for the own one; replaces the page "Bans" of the solo part
 - Every suggestion shows its parts (lane, other enemies, own team, player) and "good into 3 of 5" — later
 - Plain warnings: only magic damage, no front line, champion hardly played — later
 - Champions used in earlier games of a series are blocked (fearless draft) — later
