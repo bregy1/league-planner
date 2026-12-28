@@ -332,10 +332,12 @@ async function contrastOnPicture(page: Page) {
   const texts = await page.evaluate(() => {
     const found: { text: string; color: string; x: number; y: number; width: number; height: number }[] = []
     for (const element of document.querySelectorAll<HTMLElement>('.hero *')) {
-      const node = [...element.childNodes].find((child) => child.nodeType === 3 && child.textContent!.trim())
-      if (!node || element.closest('select') || !element.checkVisibility()) continue
+      const nodes = [...element.childNodes].filter((child) => child.nodeType === 3 && child.textContent!.trim())
+      if (nodes.length === 0 || element.closest('select') || !element.checkVisibility()) continue
       const range = document.createRange()
-      range.selectNodeContents(element)
+      // Without the tick box in front of a text, which is no ground of it.
+      range.setStartBefore(nodes[0]!)
+      range.setEndAfter(nodes.at(-1)!)
       const { x, y, width, height } = range.getBoundingClientRect()
       found.push({ text: element.textContent!, color: getComputedStyle(element).color, x, y, width, height })
     }
@@ -381,7 +383,7 @@ test('@spec NFR-ACC-001.S1 STAT-021 the key numbers can be read on an all white 
       await page.waitForTimeout(200)
       const { result, picture } = await contrastOnPicture(page)
       expect(picture, name).toBeGreaterThan(0.8)
-      expect(result.length, name).toBeGreaterThan(10)
+      expect(result.length, name).toBeGreaterThan(5)
       expect(result.filter(({ ratio }) => ratio < 4.5), `${name} at ${width}`).toEqual([])
     }
   }

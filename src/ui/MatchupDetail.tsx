@@ -57,6 +57,7 @@ export function MatchupDetail({ row, patch, ownResults, entries, onHold, locale 
       {ownResults && gold}
     </dl>
   )
+  const played = games > 0 ? t('counter.part.own.record', { record }) : t('counter.games')
   const mine = (
     <section key="mine">
       <h3>{t(ownResults ? 'counter.from.mine' : 'counter.from.notCounted')}</h3>
@@ -72,9 +73,13 @@ export function MatchupDetail({ row, patch, ownResults, entries, onHold, locale 
           </>
         )}
         <dt>
-          <Tip className="term" text={t('counter.part.own.meaning')}>
-            {games > 0 ? t('counter.part.own.record', { record }) : t('counter.games')}
-          </Tip>
+          {ownResults ? (
+            <Tip className="term" text={t('counter.part.own.meaning')}>
+              {played}
+            </Tip>
+          ) : (
+            played
+          )}
         </dt>
         {ownResults ? (
           <dd className="part">

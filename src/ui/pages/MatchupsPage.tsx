@@ -51,7 +51,7 @@ export function MatchupsPage({ view, onView, entries, onPool, ...page }: Counter
         <section className="lead" aria-label={t('stat.numbers')}>
           <div className="pick">
             <p className="now">{champion.name}</p>
-            <p>{t(ownResults ? 'versus.estimate' : 'versus.estimate.public', { n: show(t, locale, 'winRate', estimate) })}</p>
+            {estimate !== null && <p>{t(ownResults ? 'versus.estimate' : 'versus.estimate.public', { n: show(t, locale, 'winRate', estimate) })}</p>}
             <Own pool={pool} onChoose={({ id }) => onView({ ...view, own: id })} attempt={attempt} locale={locale} />
           </div>
           {rows.length > 0 && <Extremes rows={rows} locale={locale} />}

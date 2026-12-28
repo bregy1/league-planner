@@ -3,7 +3,7 @@ import type { FakePlayer, GameOptions } from '../fakeRiot'
 import { enterKey, GOOD_KEY, launch, newFolder, startFakeRiot, updated, type Running } from './helpers'
 import { seed, seedPublic, type PublicPairs } from './seed'
 
-const [AHRI, DARIUS, LEBLANC, YASUO, ZED, SYLAS, VIKTOR, SYNDRA] = [103, 122, 7, 157, 238, 517, 112, 134]
+const [AHRI, DARIUS, LEBLANC, YASUO, ZED, SYLAS, VIKTOR, SYNDRA, LUX, LEONA] = [103, 122, 7, 157, 238, 517, 112, 134, 99, 89]
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
 const MIDDLE = 'MIDDLE'
@@ -102,7 +102,14 @@ test('@spec CNTR-005.S1 CNTR-005.S2 CNTR-005.S4 CNTR-006.S1 CNTR-008.S1 CNTR-008
   await expect(detail(page).getByRole('heading', { level: 3 })).toHaveText(['My results', 'Public numbers'])
   await expect(detail(page)).toContainText(/OP.GG, 9.000 games/)
 
-  await page.getByRole('combobox', { name: 'Enemy champion' }).fill('ya')
+  // Here all champions of the game can be found, so an empty search lists none.
+  const search = page.getByRole('combobox', { name: 'Enemy champion' })
+  const offered = page.getByRole('listbox', { name: 'Champion' }).getByRole('option')
+  await search.click()
+  await expect(search).toHaveAttribute('aria-expanded', 'false')
+  await expect(offered).toHaveCount(0)
+  await page.keyboard.type('ya')
+  await expect(offered).toHaveText(['Yasuo'])
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { name: 'What I can play into Yasuo' })).toBeVisible()
   await expect(names(page)).toHaveText(['Ahri', 'Syndra', 'LeBlanc'])
@@ -221,9 +228,25 @@ test('@spec CNTR-007.S1 CNTR-007.S2 CNTR-007.S3 CNTR-007.S4 CNTR-007.S5 all oppo
     await expect(offered).toHaveCount(0)
     await expect(top).toContainText('Syndra')
   }
+  // Marked with an arrow key it is chosen.
+  await own.click()
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Tab')
+  await expect(top).toContainText('LeBlanc')
   await own.click()
   await offered.first().click()
   await expect(top).toContainText('Ahri')
+})
+
+test('@spec CNTR-007.S5 the search lists the whole pool, always the most played first', async () => {
+  const pool = [SYLAS, LUX, AHRI, LEBLANC, YASUO, ZED, LEONA]
+  const { page } = await open('Matchups', { games: pool.flatMap((id, i) => many(11 - i, 5, id, DARIUS)) })
+  const offered = page.getByRole('option')
+  await page.getByRole('combobox', { name: 'My champion' }).click()
+  await expect(offered).toHaveText(['SylasMid, 11', 'LuxMid, 10', 'AhriMid, 9', 'LeBlancMid, 8', 'YasuoMid, 7', 'ZedMid, 6', 'LeonaMid, 5'])
+  // Not those first that begin with the letter.
+  await page.keyboard.type('l')
+  await expect(offered).toHaveText(['SylasMid, 11', 'LuxMid, 10', 'LeBlancMid, 8', 'LeonaMid, 5'])
 })
 
 test('@spec CNTR-013.S1 CNTR-013.S2 CNTR-013.S3 CNTR-013.S4 CNTR-008.S4 with and without my own results', async () => {
@@ -234,7 +257,7 @@ test('@spec CNTR-013.S1 CNTR-013.S2 CNTR-013.S3 CNTR-013.S4 CNTR-008.S4 with and
   await expect(detail(page)).toContainText(/13 games count for 1[12]% of the result\./)
   await expect(detail(page)).not.toContainText('say little')
   await row(page, 'LeBlanc').click()
-  await expect(detail(page)).toContainText('7 games count for 7% of the result. Fewer than 10 say little.')
+  await expect(detail(page)).toContainText('7 games count for 7% of the result. Fewer than 10 games say little.')
   await mark(page, 'Hard').click()
 
   await mine.uncheck()
@@ -246,6 +269,7 @@ test('@spec CNTR-013.S1 CNTR-013.S2 CNTR-013.S3 CNTR-013.S4 CNTR-008.S4 with and
   await expect(region(page, 'They picked').locator('.numbers > div').first()).toContainText('LeBlanc')
   await expect(detail(page).getByRole('heading', { level: 3 })).toHaveText(['Public numbers', 'My results, not counted'])
   await expect(detail(page)).not.toContainText('count for')
+  await expect(detail(page)).toContainText('Fewer than 10 games say little.')
   expect(await sumOfParts(page)).toBeCloseTo(51.8, 6)
   // What I have played and entered stays to be seen.
   await expect(cell(page, 'Ahri', 'record')).toHaveText('85% of 13')
@@ -396,4 +420,10 @@ test('@spec CNTR-012.S3 the pages work without any public number', async () => {
   await go(page, 'Matchups')
   await expect(names(page)).toHaveText(['Zed'])
   await expect(cell(page, 'Zed', 'mark')).toHaveText('Easy')
+  const top = region(page, 'Key numbers')
+  await expect(top).toContainText('to expect against an average opponent')
+  // What nobody knows is not called 50%.
+  await page.getByRole('checkbox', { name: 'Include my results' }).uncheck()
+  await expect(top).not.toContainText('to expect against an average opponent')
+  await expect(top).not.toContainText('for everybody')
 })

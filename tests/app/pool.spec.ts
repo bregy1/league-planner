@@ -2,7 +2,7 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { FakePlayer, GameOptions } from '../fakeRiot'
+import { ALL_CHAMPIONS, type FakePlayer, type GameOptions } from '../fakeRiot'
 import { addAccount, enterKey, firstKey, GOOD_KEY, launch, newFolder, startFakeRiot, updated, type Running } from './helpers'
 import { seed, seedPublic } from './seed'
 
@@ -377,7 +377,7 @@ test('@spec POOL-007.S7 POOL-007.S8 the dialog lists the champions of a role, th
   await expect(first.page.getByRole('group', { name: 'Played as' })).toHaveCount(0)
   await running.pop()!.stop()
 
-  await seedPublic(folder, [], { played: { TOP: [DARIUS, YASUO, JINX, AHRI] } })
+  await seedPublic(folder, [], { played: { TOP: [DARIUS, YASUO, JINX, AHRI], MIDDLE: ALL_CHAMPIONS.map(({ key }) => Number(key)) } })
   const { page } = await start()
   await openPool(page)
   await plan(page).getByRole('button', { name: 'Add champion' }).click()
@@ -404,6 +404,17 @@ test('@spec POOL-007.S7 POOL-007.S8 the dialog lists the champions of a role, th
   await expect(offered).toHaveCount(4)
   await offered.nth(2).click()
   await expect(search).toHaveValue('Jinx')
+
+  // In a long list the marked one is always in sight, also after scrolling and typing.
+  await roles.getByRole('button', { name: 'Mid' }).click()
+  await expect(offered).toHaveCount(ALL_CHAMPIONS.length)
+  await page.keyboard.press('ArrowUp')
+  const scrolled = () => dialog.getByRole('listbox').evaluate((list) => list.scrollTop)
+  await expect.poll(scrolled).toBeGreaterThan(100)
+  await page.keyboard.type('a')
+  await expect(offered.first()).toHaveAttribute('aria-selected', 'true')
+  expect(await dialog.getByRole('listbox').evaluate((list) => list.scrollHeight - list.clientHeight)).toBeGreaterThan(0)
+  expect(await scrolled()).toBe(0)
 
   await roles.getByRole('button', { name: 'All roles' }).click()
   await expect(search).toHaveValue('')

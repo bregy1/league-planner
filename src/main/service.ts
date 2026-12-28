@@ -319,12 +319,13 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
       const pool = members.flatMap(({ champion, role, games }) => (role ? [{ champion, role, games }] : []))
       const chosen = members.filter(({ role }) => role !== null)
       const member = chosen.find(({ champion }) => champion.id === championId) ?? chosen[0]
+      const inGeneral = member ? strength.of(member.champion.id, member.role) : null
       return {
         kind: 'matchups',
         ownResults,
         champion: member?.champion ?? null,
         role: member?.role ?? null,
-        estimate: !member ? 0 : ownResults ? member.estimate : 50 + (strength.of(member.champion.id, member.role) ?? 0),
+        estimate: ownResults ? (member?.estimate ?? null) : inGeneral === null ? null : 50 + inGeneral,
         pool,
         rows: member ? counters.against(member) : [],
         public: await publicState(members, member ? [member] : []),

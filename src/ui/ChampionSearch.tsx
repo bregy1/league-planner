@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent } from 'react'
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Champion as Data } from '../core/types'
 import { Champion } from './Champion'
@@ -53,10 +53,17 @@ export function ChampionSearch({ id, champions, value, onChange, onChoose, all =
   /** A name that was chosen before does not narrow the list when it is opened again. */
   const [typed, setTyped] = useState(false)
   const [marked, setAt] = useState(0)
+  /** The player went through the list with the arrow keys. */
+  const [moved, setMoved] = useState(false)
   const found = open ? search(champions, all && !typed ? '' : value, all) : []
   // New numbers can make the list shorter.
   const at = Math.min(marked, Math.max(0, found.length - 1))
   const optionId = (champion?: Data) => champion && `${id}-${champion.id}`
+
+  // The marked one is the first again, so it has to be in sight.
+  useLayoutEffect(() => {
+    if (open) list.current!.scrollTop = 0
+  }, [open, value])
 
   function choose(champion: Data) {
     if (taken.has(champion.id)) return
@@ -67,18 +74,20 @@ export function ChampionSearch({ id, champions, value, onChange, onChoose, all =
     if (open) return
     setTyped(value !== '' && !championNamed(champions, value))
     setAt(0)
+    setMoved(false)
     setOpen(true)
   }
   function goTo(index: number) {
     setAt(index)
+    setMoved(true)
     list.current!.children[index]!.scrollIntoView({ block: 'nearest' })
   }
   function press(event: KeyboardEvent) {
     const { key } = event
     if (key === 'ArrowDown' && !open) return show()
     if (found.length === 0) return
-    // Leaving a list in which nothing was typed chooses nothing.
-    if (key === 'Tab') return void (typed && value !== '' && choose(found[at]!))
+    // Leaving a list that was only opened chooses nothing.
+    if (key === 'Tab') return void ((moved || (typed && value !== '')) && choose(found[at]!))
     if (key === 'ArrowDown') goTo((at + 1) % found.length)
     else if (key === 'ArrowUp') goTo((at + found.length - 1) % found.length)
     else if (key === 'Enter') choose(found[at]!)
@@ -106,6 +115,7 @@ export function ChampionSearch({ id, champions, value, onChange, onChoose, all =
         onChange={(event) => {
           onChange(event.target.value)
           setAt(0)
+          setMoved(false)
           setTyped(true)
           setOpen(true)
         }}

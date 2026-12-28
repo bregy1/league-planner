@@ -238,7 +238,7 @@ it('@spec CNTR-013.S1 CNTR-013.S3 without own results the public numbers alone a
   expect([mine.ownResults, everybody.ownResults]).toEqual([true, false])
   const strength = strengths(await world.store.championStats()).of(AHRI, MID)!
   expect(everybody.estimate).toBeCloseTo(50 + strength, 6)
-  expect(mine.estimate).toBeGreaterThan(everybody.estimate + 1)
+  expect(mine.estimate).toBeGreaterThan(everybody.estimate! + 1)
   const zed = everybody.rows.find(({ opponent }) => opponent.id === ZED)!
   expect(zed).toMatchObject({ wins: 6, losses: 0, mark: 'hard', parts: { average: 50, own: null } })
   expect((await pick(MID, ZED, false)).rows[0]!.total).toBe(zed.total)

@@ -32,6 +32,7 @@ Already in place: `product/assumptions.md`, A-70 to A-72 new.
 When closing:
 
 - `design/screens.md`: SCR-bans and its line in the inventory go; SCR-counter and SCR-matchups get "Include my results" at the top; SCR-matchups has a search for the own champion; the dialog "Add champion" of SCR-pool has a choice of the role.
+- `product/assumptions.md`: A-68 no longer names the page "Bans".
 - `design/direction.md`: "Bans" leaves the pages of Solo.
 - `product/matchups-and-counters.md`: the introduction and the head no longer name bans and SCR-bans.
 - `product/features.md`: the line about bans under CNTR and in the build order goes, and so does the section "Next: notes from trying the app".

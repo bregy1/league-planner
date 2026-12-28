@@ -350,7 +350,7 @@
   "counter.part.own.share_one": "{{n}} game counts for {{share}} of the result.",
   "counter.part.own.share_other": "{{n}} games count for {{share}} of the result.",
   "counter.part.own.little": "less than {{share}}",
-  "counter.part.own.few": "Fewer than {{few}} say little.",
+  "counter.part.own.few": "Fewer than {{few}} games say little.",
   "counter.part.total": "Win rate to expect",
   "counter.part.gold": "My gold at 15 min",
   "counter.kind.hard": "Hard",

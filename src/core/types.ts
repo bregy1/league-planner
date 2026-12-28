@@ -448,8 +448,8 @@ export interface MatchupPage {
   /** Null when the pool is empty. */
   champion: Champion | null
   role: Role | null
-  /** Win rate to expect against an average opponent. */
-  estimate: number
+  /** Win rate to expect against an average opponent. Null when only the public numbers count and there is none. */
+  estimate: number | null
   /** What can be chosen, the most played first. */
   pool: { champion: Champion; role: Role; games: number }[]
   /** The hardest first. */
