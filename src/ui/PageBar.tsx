@@ -33,6 +33,8 @@ interface Props extends Pick<PageProps, 'sync' | 'status' | 'locale' | 'filters'
   scope: Empty | (Scope & { kind: 'numbers' })
   /** The filters this page uses. */
   filterBy?: readonly (keyof Filters)[]
+  /** Another filter that only this page has. */
+  ownFilter?: ReactNode
   /** Which games count, on a page where the filters do not decide it. */
   counted?: string
   /** Whose large picture leads into the page (STAT-021). */
@@ -46,7 +48,7 @@ interface Props extends Pick<PageProps, 'sync' | 'status' | 'locale' | 'filters'
 /** Title, whose games, and the filters this page uses. spec: STAT-001.S3, STAT-007, STAT-021 */
 export function PageBar(props: Props) {
   const { title, scope, counted, sync, status, locale, filters, onFilters, picture, takesFocus = false, children } = props
-  const { filterBy = ['period', 'queue'] } = props
+  const { filterBy = ['period', 'queue'], ownFilter } = props
   const { t } = useTranslation()
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
@@ -89,6 +91,7 @@ export function PageBar(props: Props) {
               onChange={(role) => onFilters({ ...filters, role: role || null })}
             />
           )}
+          {ownFilter}
         </div>
       </div>
       {children}

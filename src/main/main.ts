@@ -251,7 +251,7 @@ function start() {
   const opponents = z.enum(OPPONENTS)
   handleData('submitKey', z.tuple([text]), (service, ...input) => service.submitKey(...input))
   handleData('getOverview', z.tuple([filters, positive]), (service, ...input) => service.getOverview(...input))
-  handleData('getStatistics', z.tuple([filters, z.enum(GROUPINGS), opponents]), (service, ...input) => service.getStatistics(...input))
+  handleData('getStatistics', z.tuple([filters, z.enum(GROUPINGS), opponents, positive.nullable()]), (service, ...input) => service.getStatistics(...input))
   handleData('getChampion', z.tuple([filters, positive, opponents, positive]), (service, ...input) => service.getChampion(...input))
   handleData('getPool', nothing, (service) => service.getPool())
   handleData('getChampions', nothing, (service) => service.getChampions())

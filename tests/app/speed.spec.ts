@@ -73,12 +73,15 @@ test('@spec NFR-PERF-001.S1 NFR-PERF-001.S2 NFR-PERF-001.S3 POOL-001 POOL-005 wi
 
   await page.getByRole('button', { name: 'Statistics', exact: true }).click()
   await expect(page.locator('.breakdown')).toBeVisible()
+  const own = page.getByLabel('Champion', { exact: true }).locator('option')
+  const mostPlayed = await own.evaluateAll((options) => [1, 2, 0].map((index) => (options[index] as HTMLOptionElement).value))
   for (const [control, values] of [
     ['Period', ['days60', 'all', 'days30', 'all']],
     ['Queue', ['flex', 'solo', '']],
     ['Role', ['MIDDLE', 'TOP', '']],
     ['Group by', ['opponent', 'role', 'account', 'champion']],
     ['Kind of opponent', ['jungler', 'any', 'duo', 'lane']],
+    ['Champion', mostPlayed],
   ] as const) {
     const times = await measure(page, control, [...values])
     console.log(`${control}, ms: ${times.map(Math.round).join(' ')}`)

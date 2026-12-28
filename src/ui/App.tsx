@@ -65,7 +65,7 @@ export function App() {
     },
   }
   function showChampions() {
-    setView({ ...view, grouping: 'champion' })
+    setView({ ...view, grouping: 'champion', champion: null })
     setPage('statistics')
   }
   return (

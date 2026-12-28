@@ -225,3 +225,34 @@ it('@spec STAT-022.S1 lists only the games with this champion, newest first', as
   expect(recent.map(({ id }) => id)).toEqual(all.slice(0, 20).map(({ id }) => id))
   expect(Math.max(...all.slice(20).map(({ startedAt }) => startedAt))).toBeLessThan(recent.at(-1)!.startedAt)
 })
+
+it('@spec STAT-023.S1 STAT-023.S2 STAT-023.S4 the statistics count only the games on the chosen champion', async () => {
+  play([
+    ...record(4, 1, mid(ZED)),
+    ...record(2, 0, mid(LUX)),
+    ...record(0, 3, { ...mid(ZED), championId: JINX }),
+    ...record(1, 0, { ...mid(LUX), championId: SYNDRA, queue: 440 }),
+  ])
+  await world.add('A#EUW')
+  const zed = async (championId: number | null) => {
+    const { games, groups, matchups } = await world.statistics('opponent', {}, 'lane', championId)
+    const row = groups.find(({ key }) => key === String(ZED))
+    const met = matchups.find(({ key }) => key === String(ZED))
+    return { all: games, table: row && [row.games, row.winRate], matchups: met && [met.games, met.winRate] }
+  }
+  expect(await zed(null)).toEqual({ all: 11, table: [8, 50], matchups: [8, 50] })
+  expect(await zed(AHRI)).toEqual({ all: 7, table: [5, 80], matchups: [5, 80] })
+  expect(await zed(JINX)).toEqual({ all: 3, table: [3, 0], matchups: [3, 0] })
+  expect(await zed(SYNDRA)).toEqual({ all: 1, table: undefined, matchups: undefined })
+  // Every kind of opponent and every grouping.
+  expect((await world.statistics('role', {}, 'any', JINX)).matchups.reduce((sum, { games }) => sum + games, 0)).toBe(15)
+  expect((await world.statistics('champion', {}, 'lane', AHRI)).groups.map(({ key }) => key)).toEqual([String(AHRI)])
+
+  const offered = async (championId: number | null, queue: 'solo' | null = null) =>
+    (await world.statistics('champion', { queue }, 'lane', championId)).played.map(({ champion, games }) => `${champion.name} ${games}`)
+  expect(await offered(null)).toEqual(['Ahri 7', 'Jinx 3', 'Syndra 1'])
+  // The choice itself takes nothing away, another filter does.
+  expect(await offered(JINX)).toEqual(['Ahri 7', 'Jinx 3', 'Syndra 1'])
+  expect(await offered(null, 'solo')).toEqual(['Ahri 7', 'Jinx 3'])
+  await expect(world.statistics('champion', { queue: 'solo' }, 'lane', SYNDRA)).rejects.toThrow('filtered')
+})

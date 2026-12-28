@@ -103,8 +103,8 @@ export function createWorld() {
       if (overview.kind !== 'numbers') throw new Error(overview.reason)
       return overview
     },
-    async statistics(grouping: Grouping = 'champion', filters: Partial<Filters> = {}, opponents: OpponentKind = 'lane') {
-      const statistics = await world.service.getStatistics({ ...ALL_GAMES, ...filters }, grouping, opponents)
+    async statistics(grouping: Grouping = 'champion', filters: Partial<Filters> = {}, opponents: OpponentKind = 'lane', championId: number | null = null) {
+      const statistics = await world.service.getStatistics({ ...ALL_GAMES, ...filters }, grouping, opponents, championId)
       if (statistics.kind !== 'numbers') throw new Error(statistics.reason)
       return statistics
     },

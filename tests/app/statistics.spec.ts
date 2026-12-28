@@ -154,6 +154,54 @@ test('@spec STAT-011.S1 STAT-011.S2 STAT-012.S1 STAT-012.S4 STAT-013.S1 STAT-013
   await stop()
 })
 
+test('@spec STAT-023.S1 STAT-023.S2 STAT-023.S3 STAT-023.S4 STAT-023.S5 the opponents of one own champion', async () => {
+  const against = (championId: number, enemy: number, wins: number, losses: number, game: GameOptions = {}): GameOptions[] =>
+    Array.from({ length: wins + losses }, (_, i) => ({ championId, role: 'MIDDLE', against: { MIDDLE: enemy }, win: i < wins, ...game }))
+  const [AHRI, JINX, SYNDRA, ZED, LUX] = [103, 222, 134, 238, 99]
+  const { page, stop } = await withGames([
+    ...against(AHRI, ZED, 4, 1),
+    ...against(AHRI, LUX, 2, 0),
+    ...against(JINX, ZED, 0, 3),
+    ...against(SYNDRA, LUX, 1, 0, { queue: 440 }),
+  ])
+  await open(page, 'Statistics')
+  const own = page.getByLabel('Champion', { exact: true })
+  const header = page.getByRole('main').locator('header').first()
+  const zed = page.locator('.breakdown tbody tr').filter({ hasText: 'Zed' })
+  const met = page.getByRole('region', { name: 'Matchups' }).locator('tbody tr').filter({ hasText: 'Zed' }).first()
+  await expect(own.locator('option')).toHaveText(['All champions', 'Ahri (7)', 'Jinx (3)', 'Syndra (1)'])
+  await page.getByLabel('Group by').selectOption('Opponent')
+  await expect(zed).toContainText(/8.*50\.0%/)
+
+  await own.selectOption('Ahri (7)')
+  await expect(header).toContainText('7 games')
+  await expect(zed).toContainText(/5.*80\.0%/)
+  await expect(met).toContainText('4–1')
+
+  // It stays while the app is open, and only this page counts it.
+  await open(page, 'Overview')
+  await expect(header).toContainText('11 games')
+  await open(page, 'Statistics')
+  await expect(header).toContainText('7 games')
+  expect(await chosen(page, 'Champion')).toBe('Ahri (7)')
+  await open(page, 'Overview')
+  await page.getByRole('region', { name: 'Most played' }).getByRole('button', { name: 'Open statistics' }).click()
+  await expect(header).toContainText('11 games')
+  expect(await chosen(page, 'Champion')).toBe('All champions')
+
+  await page.getByLabel('Queue').selectOption('Solo')
+  await expect(own.locator('option')).toHaveText(['All champions', 'Ahri (7)', 'Jinx (3)'])
+  await own.selectOption('Jinx (3)')
+  await expect(header).toContainText('3 games')
+  await page.getByLabel('Queue').selectOption('Flex')
+  await expect(page.getByRole('heading', { name: 'No game matches the filters' })).toBeVisible()
+  expect(await chosen(page, 'Champion')).toBe('Jinx (0)')
+  await page.getByRole('button', { name: 'Show all games' }).click()
+  await expect(header).toContainText('11 games')
+  expect(await chosen(page, 'Champion')).toBe('All champions')
+  await stop()
+})
+
 test('@spec ACC-014.S5 the gold is loaded in the background and its progress is shown', async () => {
   const riot = await startFakeRiot()
   const player = riot.player('Bregy')

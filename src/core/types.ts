@@ -216,7 +216,15 @@ export type Overview =
       recent: RecentGame[]
     })
 
-export type Statistics = Empty | (Scope & { kind: 'numbers'; matchups: Matchup[]; groups: Group[] })
+export type Statistics =
+  | Empty
+  | (Scope & {
+      kind: 'numbers'
+      /** What can be chosen: the own champions in the games that match the other filters, the most played first (STAT-023). */
+      played: { champion: Champion; games: number }[]
+      matchups: Matchup[]
+      groups: Group[]
+    })
 
 export type ChampionPage =
   | Empty
@@ -368,7 +376,8 @@ export interface Api {
   openRiotPage(): Promise<void>
   /** The role is not used: this page does not show it (STAT-007.S5). */
   getOverview(filters: Filters, recentGames: number): Promise<Overview>
-  getStatistics(filters: Filters, grouping: Grouping, opponents: OpponentKind): Promise<Statistics>
+  /** With `championId` only the games on this own champion count. */
+  getStatistics(filters: Filters, grouping: Grouping, opponents: OpponentKind, championId: number | null): Promise<Statistics>
   getChampion(filters: Filters, championId: number, opponents: OpponentKind, recentGames: number): Promise<ChampionPage>
   /** All games of the ticked accounts; the filters of other pages do not count (POOL-001.S4). */
   getPool(): Promise<ChampionPool>

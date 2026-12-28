@@ -182,13 +182,23 @@ export function createService({ store, keys, riot, sync, dataDragon, clock, loca
       }
     },
 
-    /** spec: STAT-007 to STAT-009, STAT-012 to STAT-014, STAT-017 */
-    async getStatistics(filters: Filters, grouping: Grouping, opponents: OpponentKind): Promise<Statistics> {
+    /** spec: STAT-007 to STAT-009, STAT-012 to STAT-014, STAT-017, STAT-023 */
+    async getStatistics(filters: Filters, grouping: Grouping, opponents: OpponentKind, championId: number | null): Promise<Statistics> {
       const found = await select(filters)
       if (found.kind === 'empty') return found
-      const { scope, games, accountIds } = found
-      const matchups = await matchupsOf(games, accountIds, opponents)
-      return { kind: 'numbers', ...scope, matchups, groups: groupGames(games, grouping) }
+      const games = championId === null ? found.games : found.games.filter(({ champion }) => champion.id === championId)
+      const oldest = games.at(-1)
+      if (!oldest) return { kind: 'empty', reason: 'filtered' }
+      const byChampion = sortGroups(groupGames(found.games, 'champion'), 'games', true, ({ champion }) => champion!.name)
+      return {
+        kind: 'numbers',
+        accounts: found.scope.accounts,
+        games: games.length,
+        since: oldest.startedAt,
+        played: byChampion.map(({ champion, games }) => ({ champion: champion!, games })),
+        matchups: await matchupsOf(games, found.accountIds, opponents, championId ?? undefined),
+        groups: groupGames(games, grouping),
+      }
     },
 
     /** spec: STAT-016 to STAT-019, STAT-022 */

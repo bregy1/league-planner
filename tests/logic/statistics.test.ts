@@ -20,7 +20,7 @@ function play(games: GameOptions[], player = a) {
 const many = (count: number, game: GameOptions = {}) => Array<GameOptions>(count).fill(game)
 const results = (wins: number, count: number) => Array.from({ length: count }, (_, i) => ({ win: i < wins }))
 const count = async (filters: Partial<Filters>) => {
-  const answer = await world.service.getStatistics({ ...ALL_GAMES, ...filters }, 'champion', 'lane')
+  const answer = await world.service.getStatistics({ ...ALL_GAMES, ...filters }, 'champion', 'lane', null)
   return answer.kind === 'numbers' ? answer.games : answer.reason
 }
 const row = async (grouping: Parameters<World['statistics']>[0], key: string | number) =>
