@@ -57,3 +57,9 @@ Word for word where it matters, shortened elsewhere. Input for the spec, not a d
 - Blind picks: consider whether a champion is picked before its lane opponent is known. "Lots of champs are not blindpickable."
 - Synergy: known synergies in a team, "but maybe that is gonna be hard to get right".
 - **Focus: the static analysis of the teams, the part before the draft.** In the draft it would be nice to have an overview of the playable champions of each player, together with the recommendations: sorted by what you would pick.
+
+# Third note, the same night
+
+- "Is there any way you can actually do draft predictions, recommendations, picks and what else, and then you can actually verify with some data source? So we have our base data, and you analyse it and check the analysis against some analysis which exists statically already on other sites. Give it a think."
+- Answered: yes, best with real games. Hide the result of stored matches, let the rules predict picks and winner, compare with simple guessing. Advice that does not beat guessing goes or stays silent. Other sites only as a second check, because much of the base data comes from them.
+- Then: "I want you to actually do that, you do analysis with random created data and do predictions and then actually confirm the results! So do it iteratively for getting the math etc right. We don't want an AI but a predictable algorithm you can discover. This is really the core and the one feature which actually gives this app its speciality, something I couldn't find in other apps as specific."

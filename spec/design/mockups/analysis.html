@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Team analysis before the draft, mockup</title>
+<style>
+@font-face{font-family:'IBM Plex Sans';font-weight:400;src:url('../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2')}
+@font-face{font-family:'IBM Plex Sans';font-weight:500;src:url('../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-500-normal.woff2')}
+@font-face{font-family:'IBM Plex Sans';font-weight:600;src:url('../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2')}
+@font-face{font-family:'IBM Plex Mono';font-weight:500;src:url('../../../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2')}
+/* Shell and values as in the app (spec/design/tokens.md). No text under 12 px. */
+:root {
+  --ground: #08090d; --frame: #0f1217; --panel: #14181f; --head: #262d39; --raise: #262c36;
+  --line: #232a35; --line-strong: #4b5566; --ink: #e9ebee; --ink-dim: #a9b2bf; --ink-head: #dfe3ea;
+  --good: #4ba0ff; --bad: #fc6165; --active: #5a2354; --accent: #e07fd3;
+  --us: #1b1735; --us-head: #43348c; --us-ink: #a99bff; --them: #291811; --them-head: #8a3a17; --them-ink: #ff9d6b;
+  color-scheme: dark; font: 400 13px/1.45 'IBM Plex Sans', sans-serif; color: var(--ink); background: var(--ground);
+}
+* { box-sizing: border-box; }
+body, h1, h2, h3, p, ul { margin: 0; }
+ul { padding: 0; list-style: none; }
+button, select { font: inherit; color: var(--ink); background: var(--raise); border: 1px solid var(--line-strong); border-radius: 3px; min-height: 28px; padding: 0 10px; }
+button { cursor: pointer; }
+button:hover { border-color: #8791a0; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+small, .dim { font-size: 12px; color: var(--ink-dim); }
+.good { color: var(--good); } .bad { color: var(--bad); }
+.num { font-family: 'IBM Plex Mono', monospace; font-weight: 500; }
+/* A name is always a way to the player. */
+.name { min-height: 0; padding: 0; border: 0; background: none; font-weight: 600; text-align: start; text-decoration: underline; text-decoration-color: #ffffff40; text-underline-offset: 3px; }
+.name:hover { text-decoration-color: currentColor; }
+.us-ink { color: var(--us-ink); } .them-ink { color: var(--them-ink); }
+
+.shell { display: grid; grid-template: 'side page' minmax(0, 1fr) 'status status' auto / 204px minmax(0, 1fr); height: 100vh; }
+.side { grid-area: side; display: flex; flex-direction: column; gap: 2px; padding: 10px 8px; background: var(--frame); border-right: 1px solid var(--line); }
+.side h2 { padding: 10px 8px 4px; font-size: 12px; font-weight: 500; color: #8791a0; }
+.areas { display: grid; grid-template-columns: 1fr 1fr; }
+.areas button { color: var(--ink-dim); background: none; }
+.areas .on { background: var(--active); border-color: var(--accent); color: var(--ink); }
+.nav { text-align: start; background: none; border-color: transparent; color: var(--ink-dim); }
+.nav.on { background: var(--active); color: var(--ink); font-weight: 600; box-shadow: inset 3px 0 var(--accent); }
+.status { grid-area: status; padding: 4px 14px; font-size: 12px; color: var(--ink-dim); background: var(--frame); border-top: 1px solid var(--line); }
+.page { grid-area: page; overflow: auto; }
+.top { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 14px; background: linear-gradient(90deg, #4c1f47, #0b0a0f 55%); border-bottom: 2px solid var(--accent); }
+.top h1 { font-size: 20px; font-weight: 600; color: var(--accent); }
+.body { display: grid; gap: 12px; padding: 12px 14px 20px; }
+
+/* Which teams: always on top, ours first. */
+.teams { display: grid; grid-template-columns: minmax(0, 1fr) 34px minmax(0, 1fr); align-items: stretch; }
+.teams > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: 48px; padding: 6px 12px; border-radius: 4px; }
+.teams .us { background: var(--us-head); } .teams .them { background: var(--them-head); }
+.teams .empty { background: none; border: 1px dashed var(--line-strong); }
+.teams select { font-size: 15px; font-weight: 600; background: #0006; border-color: #fff5; }
+.teams small { color: #ffffffd0; }
+.teams .vs { justify-content: center; padding: 0; color: var(--ink-dim); }
+.teams .x { margin-inline-start: auto; background: #0005; border-color: #fff5; }
+
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line-strong); }
+.tabs button { min-height: 34px; padding: 0 16px; font-size: 14px; background: none; border-color: transparent; border-radius: 3px 3px 0 0; color: var(--ink-dim); }
+.tabs .on { background: var(--active); color: var(--ink); font-weight: 600; box-shadow: inset 0 -3px var(--accent); }
+
+.box { background: var(--panel); border-radius: 4px; overflow: hidden; }
+.box > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding: 7px 12px; background: var(--head); }
+.box > header h2 { font-size: 14px; font-weight: 600; }
+
+/* The plan: one sentence that can be read from two metres, and why. */
+.plans { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 12px; }
+.plan { position: relative; min-height: 236px; border-radius: 4px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; padding: 14px 16px; }
+.plan.us { background: var(--us); } .plan.them { background: var(--them); }
+.plan .art { position: absolute; inset: 0 0 auto auto; width: 78%; height: 100%; object-fit: cover; object-position: 50% 20%; }
+.plan::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, var(--g) 30%, color-mix(in srgb, var(--g) 72%, transparent) 62%, transparent), linear-gradient(transparent 40%, color-mix(in srgb, var(--g) 70%, transparent)); }
+.plan.us::after { --g: #1b1735; } .plan.them::after { --g: #291811; }
+.plan > div { position: relative; z-index: 1; max-width: 560px; }
+.plan h2 { font-size: 30px; line-height: 1.12; font-weight: 600; letter-spacing: -0.01em; margin: 2px 0 8px; text-wrap: balance; }
+.plan.them h2 { font-size: 22px; }
+.plan li { font-size: 15px; line-height: 23px; padding-left: 18px; position: relative; }
+.plan li::before { content: '+'; position: absolute; left: 1px; font-weight: 700; color: var(--us-ink); }
+.plan li.care::before { content: '!'; left: 4px; color: var(--them-ink); }
+.plan .else { margin-top: 8px; padding-top: 7px; border-top: 1px solid #ffffff2e; font-size: 14px; }
+
+/* The lanes: where to play. */
+.lanes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; background: var(--line); }
+.lane { padding: 9px 11px 10px; background: var(--panel); }
+.lane.best { background: #1d2a3d; box-shadow: inset 0 3px var(--good); }
+.lane .word { display: block; font-size: 17px; font-weight: 600; line-height: 1.2; }
+.lane .bar { position: relative; height: 8px; margin: 7px 0 8px; background: #0a0c11; border-radius: 2px; }
+.lane .bar::after { content: ''; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: #8791a0; }
+.lane .bar i { position: absolute; top: 0; bottom: 0; border-radius: 2px; }
+.lane .bar .plus { left: 50%; background: var(--good); } .lane .bar .minus { right: 50%; background: var(--bad); }
+.lane p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; }
+
+/* What a team brings: two halves around one axis. */
+.brings { display: grid; grid-template-columns: minmax(0, 1fr) 150px minmax(0, 1fr) minmax(0, 1.15fr); align-items: center; }
+.brings > * { min-height: 32px; display: flex; align-items: center; border-bottom: 1px solid var(--line); height: 100%; padding: 3px 0; }
+.brings .label { justify-content: center; font-weight: 600; text-align: center; }
+.brings .left { justify-content: flex-end; gap: 8px; padding-left: 12px; } .brings .right { gap: 8px; }
+.brings i { display: block; width: 26px; height: 14px; border-radius: 2px; }
+.brings .left, .brings .right { gap: 4px !important; } .brings .num { margin: 0 6px; }
+.brings .left i { background: #8b7bff; } .brings .right i { background: #e8743b; }
+.brings .say { padding: 4px 12px 4px 18px; }
+.solo .brings { grid-template-columns: 150px minmax(0, 1fr) minmax(0, 1.4fr); } .solo .brings .label { justify-content: flex-start; padding-left: 12px; }
+.solo .brings .left { justify-content: flex-start; } .solo .brings .left span { order: 2; }
+
+/* Champions of each player, the best first. */
+.filter { display: inline-flex; } .filter button { border-radius: 0; margin-left: -1px; background: none; color: var(--ink-dim); }
+.filter .on { background: var(--active); border-color: var(--accent); color: var(--ink); }
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+.pool { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; align-items: start; }
+.pool section { background: var(--panel); border-radius: 4px; overflow: hidden; }
+.pool header { padding: 7px 10px; } .pool.us header { background: var(--us-head); } .pool.them header { background: var(--them-head); }
+.pool header small { color: #ffffffcc; display: block; }
+.pool li { border-bottom: 1px solid var(--line); }
+.pool li > button { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 0 9px; align-items: center; width: 100%; min-height: 54px; padding: 6px 10px; text-align: start; background: none; border: 0; border-radius: 0; }
+.pool li > button:hover { background: #1b212b; }
+.pool li:first-child img { outline: 2px solid var(--accent); }
+.pool img { width: 40px; height: 40px; border-radius: 3px; background: var(--raise); display: block; }
+.pool b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pool .num { font-size: 15px; }
+.first, .late { display: inline-block; font-size: 12px; line-height: 16px; padding: 0 5px; border-radius: 2px; }
+.first { background: #17406f; color: #d5e8ff; } .late { border: 1px dashed #a9b2bf; color: var(--ink); }
+.pool .why { padding: 0 10px 9px 59px; font-size: 13px; }
+.gone { opacity: .45; }
+.pairs { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1px; background: var(--line); }
+.pairs li { display: flex; align-items: center; gap: 8px; padding: 9px 12px; background: var(--panel); }
+.pairs img { width: 34px; height: 34px; border-radius: 3px; } .pairs strong { margin-left: auto; font-size: 17px; }
+
+/* Facts, each group one question of the draft. */
+.facts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+.facts li { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 0 10px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.facts img { width: 36px; height: 36px; border-radius: 3px; }
+.facts header { border-left: 4px solid var(--accent); }
+
+table { width: 100%; border-collapse: collapse; } th, td { text-align: start; padding: 6px 10px; border-bottom: 1px solid var(--line); font-weight: 400; } thead th { font-size: 12px; color: var(--ink-dim); }
+td img { width: 26px; height: 26px; border-radius: 3px; vertical-align: middle; margin-right: 3px; }
+
+/* A player: whose page it is cannot be missed, and how to close it neither. */
+.who { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; min-height: 150px; padding: 12px 14px; border-radius: 4px; overflow: hidden; }
+.who.us { background: var(--us-head); } .who.them { background: var(--them-head); }
+.who .art { position: absolute; right: 0; top: 0; width: 60%; height: 100%; object-fit: cover; object-position: 50% 22%; mask-image: linear-gradient(90deg, transparent, #000 55%); opacity: .75; }
+.who > * { position: relative; } .who h2 { font-size: 34px; line-height: 1.15; } .who .art { position: absolute; }
+.badge { display: inline-block; padding: 2px 9px; border-radius: 3px; background: #0007; font-weight: 600; }
+.close { width: 40px; height: 40px; padding: 0; font-size: 22px; background: #000a; border-color: #fff8; }
+.note { padding: 8px 12px; border: 1px dashed var(--line-strong); border-radius: 4px; color: var(--ink-dim); }
+@media (max-width: 1180px) { .plans, .facts { grid-template-columns: minmax(0, 1fr); } .pool { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); } .brings { grid-template-columns: minmax(0, 1fr) 130px minmax(0, 1fr); } .brings .say { display: none; } .lanes { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); } }
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav class="side" aria-label="Pages">
+    <div class="areas"><button>Solo</button><button class="on">Team</button></div>
+    <h2>Prepare</h2><button class="nav">Teams</button><button class="nav on">Overview</button><button class="nav">Matches</button>
+  </nav>
+  <main class="page" id="page"></main>
+  <footer class="status">Mockup. Players and numbers are invented; the rules behind them are the ones the app will use.</footer>
+</div>
+<script src="team-data.js"></script>
+<script>
+'use strict'
+const T = window.TEAMS, ROLES = T.roles, RN = T.roleNames
+const US = T.own.players.filter((p) => !p.substitute), THEM = T.enemy.players.filter((p) => !p.substitute)
+const file = (c) => T.files[c] ?? c
+const img = (c) => `<img alt="" src="https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/${file(c)}.png" onerror="this.onerror=null;this.src='https://ddragon.leagueoflegends.com/cdn/15.24.1/img/champion/${file(c)}.png'">`
+const art = (c) => `<img class="art" alt="" src="https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${file(c)}_0.jpg" onerror="this.remove()">`
+const match = (c, e) => c === e ? 0 : T.matchup[c]?.[e] ?? (T.matchup[e]?.[c] !== undefined ? -T.matchup[e][c] : 0)
+const sign = (x) => (x > 0 ? '+' : x < 0 ? '−' : '±') + Math.abs(x).toFixed(1)
+const S = { foe: true, tab: 'plan', side: 'us', filter: 'all', open: null, player: null }
+
+// What a champion can do. In the app: the tags and ratings of Riot's client.
+const CAN = { fight: 'Ornn,Malphite,Sejuani,Vi,Jarvan IV,Wukong,Nautilus,Rell,Galio,Maokai,Zac,Amumu,Camille', front: 'Ornn,Malphite,Sejuani,Nautilus,Rell,Galio,Maokai,Zac,Amumu,Garen,Gnar', pick: 'Thresh,Nautilus,Pyke,Blitzcrank,Ahri,LeBlanc,Elise,Bard,Syndra,Vi,Ashe,Lee Sin', poke: 'Nidalee,Ezreal,Jhin,Caitlyn,Orianna,Azir,Taliyah,LeBlanc', split: 'Fiora,Jax,Camille,Yone,Akali,Renekton,Garen', protect: 'Lulu,Thresh,Bard,Galio,Orianna' }
+const can = (c, what) => CAN[what].split(',').includes(c)
+const played = (p) => p.champs.reduce((sum, c) => sum + c.games, 0)
+// Who usually brings it: a quarter of their games or more on such champions.
+const brings = (team, what) => team.filter((p) => p.champs.reduce((s, c) => s + (can(c.name, what) ? c.games : 0), 0) / played(p) >= 0.25)
+const at = (team, role) => team.find((p) => p.role === role)
+const likely = (p) => p.champs.map((c) => ({ ...c, share: c.games / (played(p) + 5) })).filter((c) => c.share >= 0.1)
+
+// The value of a champion: how well the player plays it, how strong it is, and what it does to the champions the lane opponent really plays.
+function rate(p, c, foes) {
+  const foe = foes && at(foes, p.role)
+  const plays = (c.games * (c.winRate - p.average)) / (c.games + 20) / 2
+  const list = foe ? likely(foe).map((e) => ({ name: e.name, share: e.share, v: match(c.name, e.name) })) : []
+  const all = list.reduce((s, e) => s + e.share, 0) || 1
+  const lane = list.reduce((s, e) => s + (e.share / all) * e.v, 0)
+  const worst = list.toSorted((a, b) => a.v - b.v)[0]
+  return { ...c, plays, lane, worst, best: list.toSorted((a, b) => b.v - a.v)[0], value: plays + (T.general[c.name] ?? 0) + lane, safe: c.games >= 10 && (!worst || worst.v > -2) }
+}
+const rated = (team, foes) => team.map((p) => ({ p, list: p.champs.map((c) => rate(p, c, foes)).toSorted((a, b) => (b.games >= 10) - (a.games >= 10) || b.value - a.value) }))
+const lanes = () => ROLES.map((role) => {
+  const a = at(US, role), b = at(THEM, role)
+  // With the best champion each of the two really plays.
+  const top = (p, foes) => rated([p], foes)[0].list[0].value
+  return { role, a, b, edge: (top(a, THEM) - top(b, US)) * 0.9 + (a.average - b.average) / 9 }
+})
+const name = (p, side) => `<button class="name" data-player="${side}:${p.name}">${p.name}</button>`
+
+function teamsBar() {
+  return `<div class="teams">
+    <div class="us"><small>First team</small><select aria-label="First team"><option>${T.own.name}</option><option>Grey Marmots</option><option>Blue Herons</option></select><small>5 players, all loaded</small></div>
+    <div class="vs" style="background:none">${S.foe ? 'vs' : '+'}</div>
+    ${S.foe ? `<div class="them"><small>Second team</small><select aria-label="Second team"><option>Grey Marmots</option><option>Blue Herons</option></select><small>next match, Sat 16 Jan</small><button class="x" data-foe="0">✕ Remove</button></div>`
+      : `<div class="empty"><button class="x" style="margin:0" data-foe="1">Compare with a team</button><small>next match: Grey Marmots</small></div>`}
+  </div>
+  <div class="tabs" role="tablist">${[['plan', S.foe ? 'How we win' : 'What we are'], ['pool', 'Champions'], ['facts', 'Facts'], ['players', 'Players']].map(([id, text]) => `<button role="tab" aria-selected="${S.tab === id}" class="${S.tab === id ? 'on' : ''}" data-tab="${id}">${text}</button>`).join('')}</div>`
+}
+
+const ROWS = [['fight', 'Start a fight', 'We choose when it starts. They wait for our mistake.', 'Three of five can start a fight.'], ['front', 'Front line', 'They have nobody in front. Reach their carry.', 'Good, as long as top or jungle takes it.'], ['pick', 'Catch someone', 'Pyke and Blitzcrank. Do not walk alone.', 'Ahri and Nautilus together.'], ['poke', 'Damage from afar', 'They wear us down. Do not stand and wait.', 'Little. Do not wait in front of a tower.'], ['split', 'Split push', 'Fiora alone in a side lane beats all of us.', 'Nobody. We have to fight as five.'], ['protect', 'Protect the carry', 'Nobody helps Firn when we jump in.', 'Only Quillon on Thresh or Lulu.']]
+function bringsBox() {
+  return `<section class="box ${S.foe ? '' : 'solo'}"><header><h2>What ${S.foe ? 'each team' : 'the team'} brings</h2><small>one mark for each player who usually plays such champions; point at it for the names</small></header><div class="brings">${ROWS.map(([id, label, say, own]) => {
+    const [a, b] = [brings(US, id), brings(THEM, id)]
+    const marks = (list) => ROLES.map((r) => at(list, r)).filter(Boolean).map((p) => `<i title="${p.name} (${RN[p.role]})"></i>`).join('')
+    const count = (list) => `<span class="num">${list.length || 'nobody'}</span>`
+    if (!S.foe) return `<div class="label">${label}</div><div class="left">${count(a)}${marks(a)}</div><div class="say">${own}</div>`
+    return `<div class="left">${count(a)}${marks(a)}</div><div class="label">${label}</div><div class="right">${marks(b)}${count(b)}</div><div class="say">${say}</div>`
+  }).join('')}</div></section>`
+}
+function plan() {
+  if (!S.foe) return `<div class="plans"><section class="plan us">${art('Sejuani')}<div><small>${T.own.name}</small><h2>We fight as five, and Tuck carries.</h2><ul><li>Pico, Nightjar and Quillon can all start a fight.</li><li>Halfmoon has 92 games on Ahri, more than anybody on one champion.</li><li class="care">Nobody can hold a side lane alone.</li></ul></div></section>
+    <section class="plan them" style="background:var(--panel)"><div><small>What is missing</small><h2>Practise one split pusher.</h2><ul><li class="care">When the fight is lost, there is no second plan.</li><li class="care">Quillon and Pico play only four and five champions. Fearless needs more.</li></ul></div></section></div>${bringsBox()}`
+  const list = lanes(), best = list.toSorted((a, b) => b.edge - a.edge)[0], worst = list.toSorted((a, b) => a.edge - b.edge)[0]
+  return `<div class="plans">
+    <section class="plan us">${art('Sejuani')}<div><small>Our plan</small><h2>Fight as five. Never let Fiora play alone.</h2><ul><li>Three of us can start a fight, none of them can.</li><li>They have no front line: Tuck is safe behind ours.</li><li class="care">Do not wait in front of a tower. They hit from further away.</li></ul><p class="else"><b>If the fights go wrong:</b> ${best.edge >= 1 ? `play around ${RN[best.role].toLowerCase()}, our best lane.` : 'no lane is clearly ours. Trade objectives and wait for items.'}</p></div></section>
+    <section class="plan them">${art('Fiora')}<div><small>Their plan</small><h2>Granitkopf wins the side lane on Fiora.</h2><ul><li class="care">104 of 135 games are on Fiora, 61% won.</li></ul><p class="else"><b>Stop it:</b> ban Fiora. The next best, Jax, wins only 47%.</p></div></section></div>
+  <section class="box"><header><h2>Where to play</h2><small>points of win rate, with the best champion each of them really plays</small></header><div class="lanes">${list.map(({ role, a, b, edge }) => {
+    const word = Math.abs(edge) < 1 ? 'Even' : edge > 0 ? 'We are ahead' : 'They are ahead'
+    return `<div class="lane ${role === best.role && edge >= 1 ? 'best' : ''}"><small>${RN[role]}${role === best.role && edge >= 1 ? ' · play here' : role === worst.role && edge <= -1 ? ' · hold on here' : ''}</small><span class="word">${word}</span><div class="bar"><i class="${edge > 0 ? 'plus' : 'minus'}" style="width:${Math.min(50, Math.abs(edge) * 8)}%"></i></div><p><span class="us-ink">${name(a, 'us')}</span><span class="num ${edge > 0 ? 'good' : 'bad'}">${sign(edge)}</span><span class="them-ink">${name(b, 'them')}</span></p></div>`
+  }).join('')}</div></section>${bringsBox()}`
+}
+
+function pool() {
+  const team = S.side === 'us' || !S.foe ? US : THEM, foes = !S.foe ? null : S.side === 'us' ? THEM : US
+  const side = team === US ? 'us' : 'them'
+  return `<div class="tools">${S.foe ? `<span class="filter"><button data-side="us" class="${S.side === 'us' ? 'on' : ''}">What we can play</button><button data-side="them" class="${S.side === 'them' ? 'on' : ''}">What they can play</button></span>` : ''}
+    <span class="filter"><button data-filter="all" class="${S.filter === 'all' ? 'on' : ''}">All</button><button data-filter="safe" class="${S.filter === 'safe' ? 'on' : ''}">Only safe as first pick</button></span>
+    <small>${S.foe ? 'the best against this team first' : 'the best first'}</small></div>
+  <div class="pool ${side}">${rated(team, foes).map(({ p, list }) => `<section><header><small>${RN[p.role]}</small>${name(p, side)}</header><ul>${list.filter((c) => S.filter === 'all' || c.safe).map((c) => {
+    const id = p.name + c.name, few = c.games < 10
+    const foe = foes && at(foes, p.role).name
+    const why = [c.plays > 0.6 ? `${p.name} plays it well: ${c.games} games, ${c.winRate}% won.` : c.plays < -0.6 ? `${p.name} wins less with it than with others.` : `${c.games} games, ${c.winRate}% won.`, foes && c.best?.v > 1 && `Good into ${c.best.name}.`, foes && c.worst?.v <= -2 && `Loses to ${c.worst.name}, which ${foe} plays. Pick it after ${foe}.`].filter(Boolean)
+    return `<li><button data-open="${id}" aria-expanded="${S.open === id}">${img(c.name)}<span><b>${c.name}</b>${few ? '<small>few games</small>' : c.safe ? '<span class="first">safe first</span>' : `<span class="late">pick late</span>`}</span><span class="num ${few ? 'dim' : c.value > 0 ? 'good' : 'bad'}">${few ? '' : sign(c.value)}</span></button>${S.open === id ? `<p class="why">${why.join(' ')}</p>` : ''}</li>`
+  }).join('') || '<li style="padding:12px" class="dim">Nothing is safe here. Pick this lane late.</li>'}</ul></section>`).join('')}</div>
+  <section class="box"><header><h2>Pairs that work</h2><small>two of ${side === 'us' ? 'ours' : 'theirs'} who played these together, 10 games or more</small></header><ul class="pairs">${(side === 'us' ? [['Nautilus', 'Jinx', 'Quillon and Tuck', 24, 71], ['Sejuani', 'Ahri', 'Pico and Halfmoon', 31, 61], ['Thresh', 'Ezreal', 'Quillon and Tuck', 14, 57]] : [['Lee Sin', 'Yone', 'Lawine and Zimtstern', 18, 67], ['Pyke', 'Caitlyn', 'Nebelhorn and Firn', 11, 64]]).map(([a, b, who, games, won]) => `<li>${img(a)}${img(b)}<span><b>${a} and ${b}</b><br><small>${who}, ${games} games</small></span><strong class="num">${won}%</strong></li>`).join('')}</ul></section>`
+}
+
+const F = (c, side, who, text) => `<li>${img(c)}<span>${name((side === 'us' ? US : THEM).find((p) => p.name === who), side)} ${text}</span></li>`
+function facts() {
+  const box = (title, about, list) => `<section class="box"><header><h2>${title}</h2><small>${about}</small></header><ul>${list.join('')}</ul></section>`
+  if (!S.foe) return `<div class="facts">${box('What we can count on', '', [F('Ahri', 'us', 'Halfmoon', 'has 92 games on Ahri and wins 55%.'), F('Malphite', 'us', 'Nightjar', 'wins 64% on Malphite, but plays it rarely.')])}${box('What we should practise', '', [F('Rell', 'us', 'Quillon', 'has only three champions with 10 games or more.'), F('LeBlanc', 'us', 'Halfmoon', 'wins only 33% on LeBlanc.')])}</div>`
+  return `<div class="facts">
+    ${box('What do we ban or take first?', '', [F('Fiora', 'them', 'Granitkopf', 'plays Fiora in three of four games and wins 61%.'), F('Nidalee', 'them', 'Lawine', 'wins 60% on Nidalee, and we have no good answer to her.'), F('Sejuani', 'us', 'Pico', 'and Lawine both play Sejuani. First come, first served.')])}
+    ${box('Where are they weak?', '', [F('Pyke', 'them', 'Nebelhorn', 'has only 24 ranked games. Three bans leave nothing known.'), F('Jax', 'them', 'Granitkopf', 'drops from 61% to 47% without Fiora.'), F('Jhin', 'them', 'Firn', 'lost 7 of the last 9 games on Jhin.')])}
+    ${box('What do we have to watch out for?', '', [F('Taliyah', 'them', 'Zimtstern', 'plays six champions about equally. Banning mid is a waste.'), F('Caitlyn', 'them', 'Firn', 'is usually ahead at 15 minutes on Caitlyn.')])}
+    ${box('What can surprise us?', '', [F('Pyke', 'them', 'Nebelhorn', 'plays mid as well: 15 games on Pyke there.')])}</div>`
+}
+
+function players() {
+  const table = (team, side) => `<section class="box"><header style="background:var(--${side}-head)"><h2>${side === 'us' ? T.own.name : 'Grey Marmots'}</h2></header><table><thead><tr><th>Player</th><th>Role</th><th>Rank</th><th>Games</th><th>Won</th><th>Plays most</th></tr></thead><tbody>${team.map((p) => `<tr><td>${name(p, side)}${p.name === 'Halfmoon' ? ' <small>captain</small>' : ''}</td><td>${RN[p.role]}</td><td>${p.accounts[0][1]}</td><td class="num">${p.games}</td><td class="num">${Math.round((100 * p.wins) / p.games)}%</td><td>${p.champs.slice(0, 5).map((c) => img(c.name)).join('')}</td></tr>`).join('')}</tbody></table></section>`
+  return table(US, 'us') + (S.foe ? table(THEM, 'them') : '')
+}
+function player() {
+  const [side, who] = S.player.split(':'), team = side === 'us' ? US : THEM, p = team.find((x) => x.name === who)
+  const list = p.champs.map((c) => rate(p, c, S.foe ? (side === 'us' ? THEM : US) : null))
+  return `<section class="who ${side}">${art(p.champs[0].name)}<div><button data-close>← Back to the overview</button><h2 style="margin-top:10px">${p.name}</h2><span class="badge">${side === 'us' ? T.own.name : 'Grey Marmots'} · ${RN[p.role]}</span> <span class="badge">${p.accounts[0][1]}</span></div><button class="close" data-close aria-label="Close the profile of ${p.name}">✕</button></section>
+  <section class="box"><header><h2>Champions of ${p.name}</h2><small>every column can be sorted, long lists scroll inside</small></header><table><thead><tr><th>Champion</th><th>Games ▾</th><th>Won</th><th>Last played</th><th>Mastery</th><th>As a pick</th></tr></thead><tbody>${list.map((c) => `<tr><td>${img(c.name)} ${c.name}</td><td class="num">${c.games}</td><td class="num">${c.winRate}%</td><td>${c.lastPlayedDays} days ago</td><td class="num">${(c.mastery / 1000).toFixed(0)}k</td><td>${c.games < 10 ? '<small>few games</small>' : c.safe ? '<span class="first">safe first</span>' : '<span class="late">pick late</span>'}</td></tr>`).join('')}</tbody></table></section>`
+}
+
+function draw() {
+  const page = document.getElementById('page')
+  page.innerHTML = `<header class="top"><h1>Overview</h1><span class="dim">before the draft</span></header><div class="body">${S.player ? player() : teamsBar() + { plan, pool, facts, players }[S.tab]()}</div>`
+}
+document.addEventListener('click', (event) => {
+  const b = event.target.closest('button')
+  if (!b) return
+  const d = b.dataset
+  if (d.player) S.player = d.player
+  else if ('close' in d) S.player = null
+  else if (d.foe) { S.foe = d.foe === '1'; S.side = 'us' }
+  else if (d.tab) S.tab = d.tab
+  else if (d.side) { S.side = d.side; S.open = null }
+  else if (d.filter) S.filter = d.filter
+  else if (d.open) S.open = S.open === d.open ? null : d.open
+  else return
+  draw()
+})
+if (location.hash) { const [tab, foe, side] = location.hash.slice(1).split(','); S.tab = tab; S.foe = foe !== '0'; if (side) S.side = side }
+draw()
+</script>
+</body>
+</html>
