@@ -95,6 +95,18 @@ it('@spec MATCH-009.S1 fills the first game and adds the second one, with ten pi
   expect((await only()).games).toEqual(games)
 })
 
+it('tournament games stay out of the numbers of the players (A-02)', async () => {
+  await create()
+  play()
+  play({ queue: 420 })
+  await look()
+  world.pass(DAY)
+  await load()
+  const accounts = (await world.store.teams.followed()).map(({ id }) => id)
+  const games = await world.store.games(accounts)
+  expect(new Set(games.map(({ queue }) => queue))).toEqual(new Set(['solo']))
+})
+
 it('@spec MATCH-009.S2 MATCH-009.S5 leaves out other games of the day and other days', async () => {
   await create()
   const strangers = [0, 1, 2, 3, 4].map((i) => world.riot.player(`stranger${i}`))
