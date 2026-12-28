@@ -107,7 +107,15 @@ Each slice is one change request and ends in something usable.
 
 - Sign in with Discord — later
 - Create a team, invite by link, leave, remove a member — later
-- **One app loads, everybody reads** (boss, 2026-12-28): the app of the boss loads the matches of all team members, whenever it is online and again on the match day; the friends need no Riot key (ADR-0004) — later
+- **Shared data, no own server** (boss, 2026-12-28): the matches of the team are in one online database, which every app reaches by itself. Whoever has entered a Riot key loads and writes, everybody else reads; one key is enough for the team — later
+- **The database is a cache** (boss, 2026-12-28): apps calculate everything themselves. Every app keeps a local copy of what it uses and of what its player typed in, so the database can be emptied or moved without a loss. Everything in it has a version of its format and the time it was loaded — later
+- **Loaded on demand, no regular job** (boss, 2026-12-28): only accounts somebody looks at are loaded — later
+  - An account that was never loaded, or is outdated when somebody opens it, becomes an update request in the database, once per account, whoever asks. The page shows what there is and how old it is
+  - Proposal: outdated means last checked more than 24 hours ago. A match never changes, so it is never loaded again
+- **Question at the start** (boss, 2026-12-28): an app with a Riot key asks whether to load the open requests, with the number of new and outdated accounts and the time it will take; also from time to time when many have gathered — later
+  - All of them, a selection, or later; can be paused, goes on where it stopped, also after a restart, and can be cancelled
+  - If the key has expired, the question asks for a new one first
+- **Nothing is deleted from the shared database** as long as there is room (boss, 2026-12-28). To decide with SCOUT-009: an enemy team is deleted from the own PC 14 days after the match — later
 - Everybody in the team sees everything of everybody, except private notes — later
 - Overview of the own team, also without an opponent — later
 - Post a team overview into a Discord channel — idea
@@ -143,6 +151,9 @@ For the matches in the Alpine League and the Prime League (boss, 2026-12-28). A 
 Other people's accounts next to the own ones (boss, 2026-12-28). It can come very late, because OP.GG and League of Graphs already offer a lookup. What this one adds: the same numbers and the same look as for the own accounts, and friends stay stored.
 
 - A page of its own: enter a Riot ID and region, see rank, most played champions, champion pages and recent games of this player — later
+- **Links to OP.GG and League of Graphs** for every player, to open or to copy (boss, 2026-12-28). They work without any loaded data, so they are the way out when an account is not loaded yet; also useful on the pages Teams and Comparison — later, small
+- **All accounts of a player** (boss, 2026-12-28): search one name and see the other accounts of the same person. Riot offers no such lookup, and no site was found that has it for ordinary players. What works: anybody in the team adds a further account to a player by hand, with where it is known from, and everybody sees it — later
+  - The app does not guess such links. A guess would be weak (many false hits) and slow (hours per name with one key), and comes close to what Riot's rules forbid: revealing players who cannot be recognised from what is visible ([rules](https://developer.riotgames.com/policies/general))
 - **Guest accounts never count in the own numbers.** They are not in the sidebar list of own accounts and not on the overview — later
 - When a guest is added, the app asks: **keep** (friends) or **delete by itself** after some days. The choice can be changed at any time, and the page shows when a guest will be deleted — later
 - Kept guests are updated like own accounts, but after them; the others only on request — later
