@@ -182,6 +182,8 @@ async function soloPages(page: Page) {
     // They arrive one after the other.
     await expect(page.getByRole('main')).not.toContainText(/public numbers: \d+ of \d+ loaded/, { timeout: 30_000 })
     shown[name] = (await page.getByRole('main').innerText()).replace(/just now|\d+ (seconds?|minutes?) ago/g, 'recently')
+    // So that the next look begins the same way (CNTR-006.S5).
+    if (name === 'Counter pick') await page.getByRole('button', { name: 'Clear', exact: true }).click()
   }
   shown.accounts = await page.getByRole('navigation').innerText()
   shown.stored = await page.getByRole('contentinfo').getByText(/match(es)? stored/).innerText()
