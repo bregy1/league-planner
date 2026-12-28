@@ -8,6 +8,7 @@ import { MatchupDetail } from '../MatchupDetail'
 import { MatchupTable } from '../MatchupTable'
 import { Nobody } from '../Nobody'
 import { NoNumbers } from '../NoNumbers'
+import { OwnResults } from '../OwnResults'
 import { PageBar, pictureAttempt } from '../PageBar'
 import { publicHints, PublicSources } from '../PublicNumbers'
 import { RoleChoice } from '../RoleChoice'
@@ -18,11 +19,14 @@ import { show } from '../values'
 /** Of the pool, at the top of the page. */
 const BEST = 3
 
-/** SCR-counter. spec: CNTR-005, CNTR-006, CNTR-008 to CNTR-010, CNTR-012 */
+/** SCR-counter. spec: CNTR-005, CNTR-006, CNTR-008 to CNTR-010, CNTR-012, CNTR-013 */
 export function CounterPick({ view, onView, entries, onPool, ...page }: CounterProps) {
   const { t } = useTranslation()
   const { accounts, sync, status, locale } = page
-  const data = useAnswer(() => entries.ask(() => window.api.getCounterPick(view.role, view.enemy)), [view.role, view.enemy, accounts, sync])
+  const data = useAnswer(() => entries.ask(() => window.api.getCounterPick(view.role, view.enemy, view.ownResults)), [
+    ...[view.role, view.enemy, view.ownResults],
+    ...[accounts, sync],
+  ])
   const attempt = pictureAttempt(status, sync)
   // A new patch is known a little earlier than its champions, which arrive together with the pictures.
   const champions = useAnswer(() => window.api.getChampions(), [attempt]) ?? []
@@ -36,7 +40,7 @@ export function CounterPick({ view, onView, entries, onPool, ...page }: CounterP
       </>
     )
   }
-  const { enemy, role, hasPool, public: state } = data
+  const { enemy, role, hasPool, ownResults, public: state } = data
   const rows = entries.over(data.rows, data.asked)
   const chosen = rows.find(({ champion }) => champion.id === view.answer) ?? rows[0]
   const choose = (row: MatchupRow) => onView({ ...view, role, enemy: row.opponent.id, answer: row.champion.id })
@@ -45,9 +49,14 @@ export function CounterPick({ view, onView, entries, onPool, ...page }: CounterP
       <PageBar
         {...page}
         title={title}
-        hints={[t('counter.about'), ...(hasPool ? publicHints(t, state, locale) : [])]}
+        hints={[t(ownResults ? 'counter.about' : 'counter.onlyPublic'), ...(hasPool ? publicHints(t, state, locale) : [])]}
         filterBy={[]}
-        ownFilter={<RoleChoice role={view.role ?? role} onChange={(next) => onView({ ...view, role: next, answer: null })} />}
+        ownFilter={
+          <>
+            <OwnResults view={view} onView={onView} />
+            <RoleChoice role={view.role ?? role} onChange={(next) => onView({ ...view, role: next, answer: null })} />
+          </>
+        }
         picture={enemy}
       >
         <section className="lead" aria-label={t('counter.enemy')}>
@@ -74,11 +83,11 @@ export function CounterPick({ view, onView, entries, onPool, ...page }: CounterP
             groups={[{ rows }]}
             drawn={({ total, parts }) => total - parts.average}
             onChoose={choose}
-            {...{ chosen, attempt, locale }}
+            {...{ ownResults, chosen, attempt, locale }}
           >
             <PublicSources state={state} patch={status.patch} />
           </MatchupTable>
-          <MatchupDetail row={chosen} patch={status.patch} onHold={() => choose(chosen)} {...{ entries, locale }} />
+          <MatchupDetail row={chosen} patch={status.patch} onHold={() => choose(chosen)} {...{ ownResults, entries, locale }} />
         </div>
       )}
     </>

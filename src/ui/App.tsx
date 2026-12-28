@@ -3,7 +3,6 @@ import type { AppState, Champion, Filters } from '../core/types'
 import { AddAccount } from './AddAccount'
 import { FIRST_COUNTER_VIEW } from './counters'
 import { FIRST_POOL_VIEW } from './MyChampions'
-import { Bans } from './pages/Bans'
 import { ChampionPage } from './pages/ChampionPage'
 import { CounterPick } from './pages/CounterPick'
 import { DataProblem } from './pages/DataProblem'
@@ -106,7 +105,6 @@ export function App() {
       {page === 'pool' && <Pool {...forPage} view={poolView} onView={setPoolView} />}
       {page === 'matchups' && <MatchupsPage {...forCounters} />}
       {page === 'counter' && <CounterPick {...forCounters} />}
-      {page === 'bans' && <Bans {...forCounters} />}
       {page === 'settings' && (
         <Settings keyEnd={keyEnd} keyRejected={keyRejected} sources={status.sources} storage={storage} locale={locale} />
       )}

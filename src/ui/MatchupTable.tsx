@@ -1,12 +1,12 @@
 import type { KeyboardEvent, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { MatchupRow } from '../core/types'
+import { FEW, type MatchupRow } from '../core/types'
 import { Box } from './Box'
 import { Portrait } from './Champion'
 import { oneDecimal } from './counters'
 import { wholeNumber } from './time'
 import { Tip } from './Tip'
-import { Difference, Gold, show } from './values'
+import { Difference, Gold, Points, show } from './values'
 
 const COLUMNS = 8
 /** So many points fill one half of the drawing. */
@@ -19,6 +19,8 @@ interface Props {
   by: 'champion' | 'opponent'
   /** Without a title the rows stand for themselves. */
   groups: { title?: string; rows: MatchupRow[] }[]
+  /** They count, or only the public numbers (CNTR-013). */
+  ownResults: boolean
   /** The points that are drawn. */
   drawn(row: MatchupRow): number
   chosen: MatchupRow
@@ -29,8 +31,8 @@ interface Props {
   children: ReactNode
 }
 
-/** spec: CNTR-005, CNTR-007, CNTR-009, CNTR-010.S4 */
-export function MatchupTable({ title, hint, by, groups, drawn, chosen, onChoose, attempt, locale, children }: Props) {
+/** spec: CNTR-005, CNTR-007, CNTR-008.S5, CNTR-009, CNTR-010.S4, CNTR-013 */
+export function MatchupTable({ title, hint, by, groups, ownResults, drawn, chosen, onChoose, attempt, locale, children }: Props) {
   const { t } = useTranslation()
   const rows = groups.flatMap((group) => group.rows)
 
@@ -70,19 +72,14 @@ export function MatchupTable({ title, hint, by, groups, drawn, chosen, onChoose,
           {/* spec: CNTR-004.S3 — the general strength alone says nothing about the pair. */}
           {lane === null || parts.matchup === null ? <span className="missing">{t('counter.noPublic')}</span> : <Difference value={lane} digits={1} locale={locale} />}
         </td>
-        <td className="number">
-          {games === 0 ? (
-            t('source.none')
-          ) : (
-            <>
-              <span className="dim">{`${wholeNumber(locale, wins)}–${wholeNumber(locale, losses)}`}</span>{' '}
-              {show(t, locale, 'winRate', (100 * wins) / games, 0)}
-            </>
-          )}
+        <td className={games < FEW ? 'number dim' : 'number'}>
+          {games === 0
+            ? t('source.none')
+            : t('counter.games.record', { share: show(t, locale, 'winRate', (100 * wins) / games, 0), n: wholeNumber(locale, games) })}
         </td>
         <td className="number">
           {by === 'champion' ? (
-            <Difference value={row.parts.champion} digits={1} locale={locale} />
+            <Points value={parts.champion} locale={locale} />
           ) : (
             <Gold value={gold} t={t} locale={locale} />
           )}
@@ -107,12 +104,12 @@ export function MatchupTable({ title, hint, by, groups, drawn, chosen, onChoose,
         <thead>
           <tr>
             <th scope="col">{t(by === 'champion' ? 'stat.by.champion' : 'stat.by.opponent')}</th>
-            {heading(t('counter.expect'), t('counter.expect.meaning'))}
+            {heading(t('counter.expect'), t(ownResults ? 'counter.expect.meaning' : 'counter.expect.public'))}
             <td className="drawn" />
             {heading(t('counter.matchup'), t('counter.matchup.meaning'))}
-            {heading(t('counter.games'), t('counter.games.meaning'))}
+            {heading(t('counter.games'), t('counter.games.meaning', { few: FEW }))}
             {by === 'champion'
-              ? heading(t('counter.skill'), t('counter.skill.meaning'))
+              ? heading(t(ownResults ? 'counter.skill' : 'counter.general'), t(ownResults ? 'counter.skill.meaning' : 'counter.general.meaning'))
               : heading(t('stat.gold'), t('counter.gold.meaning'))}
             <th scope="col" className="ownMark">{t('counter.mark')}</th>
             <th scope="col">{t('counter.note')}</th>

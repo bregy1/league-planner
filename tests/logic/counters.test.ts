@@ -28,7 +28,7 @@ const stat = ({ id }: Champion, winRate: number, games = 100_000, role: Role = '
 const value = (own: Champion, opponent: Champion, edge: number, games = 1_000_000, source: StoredValue['source'] = 'opgg'): StoredValue => ({
   ...{ source, championId: own.id, role: 'MIDDLE', opponentId: opponent.id, games, edge, patch: '16.24' },
 })
-const member = (champion: Champion, estimate = 50, change: Partial<PoolMember> = {}): PoolMember => ({ champion, role: 'MIDDLE', games: 10, recent: 10, estimate, ...change })
+const member = (champion: Champion, estimate = 50, change: Partial<PoolMember> = {}): PoolMember => ({ champion, role: 'MIDDLE', games: 10, estimate, ...change })
 
 interface Setting {
   games?: Game[]
@@ -36,10 +36,11 @@ interface Setting {
   values?: StoredValue[]
   stats?: ChampionStat[]
   notes?: MatchupNote[]
+  ownResults?: boolean
 }
-const counters = ({ games = [], average = 50, values = [], stats = [], notes = [] }: Setting) =>
-  createCounters({ games, average, values, notes, strength: strengths(stats), champions: new Map([...ids].map(([name, id]) => [id, { id, name }])), now: NOW })
-const sum = ({ average, champion, opponent, matchup, own }: MatchupRow['parts']) => average + champion + (opponent ?? 0) + (matchup ?? 0) + (own ?? 0)
+const counters = ({ games = [], average = 50, values = [], stats = [], notes = [], ownResults = true }: Setting) =>
+  createCounters({ games, average, values, notes, ownResults, strength: strengths(stats), champions: new Map([...ids].map(([name, id]) => [id, { id, name }])), now: NOW })
+const sum = ({ average, champion, opponent, matchup, own }: MatchupRow['parts']) => average + (champion ?? 0) + (opponent ?? 0) + (matchup ?? 0) + (own ?? 0)
 /** The value before it is multiplied: `mergeEdges` halves it at 1,000 games. */
 const merged = (...records: [games: number, winRate: number][]) => {
   const [own, opponent] = [edgeOf(1e9, 0.52e9, 0, 0), edgeOf(1e9, 0.51e9, 0, 0)]
@@ -64,7 +65,7 @@ const example = (games: Game[]) =>
 it('@spec CNTR-004.S1 CNTR-008.S1 the parts are those of the example and add up', () => {
   const row = example(record(AHRI, ZED, 9, 4))
   expect(row.parts).toEqual({ average: 52, champion: 1.3, opponent: -1.2, matchup: 2.4, own: 1.7 })
-  expect([row.total, row.wins, row.losses]).toEqual([56.2, 9, 4])
+  expect([row.total, row.wins, row.losses, row.share]).toEqual([56.2, 9, 4, 12])
   expect(row.lane).toBe(1.2)
   expect(row.sources).toEqual([{ source: 'opgg', games: 10_000, edge: 2.6, patch: '16.24' }])
 })
@@ -108,6 +109,38 @@ it('@spec CNTR-008.S1 the parts of any row add up to its total', () => {
   }
 })
 
+it('@spec CNTR-008.S4 few and old games count for little', () => {
+  const share = (games: Game[]) => counters({ games }).into([member(AHRI)], ZED)[0]!.share
+  expect([share([]), share(record(AHRI, ZED, 5, 5)), share(record(AHRI, ZED, 50, 50))]).toEqual([0, 9, 50])
+  expect(share(record(AHRI, ZED, 5, 5, { startedAt: NOW - 90 * DAY }))).toBe(5)
+})
+
+it('@spec CNTR-013.S1 without own results only the public numbers count, and the parts still add up', () => {
+  const setting = { average: 40, stats: [stat(AHRI, 51), stat(ZED, 51.2)], values: [value(AHRI, ZED, 2.4 * (1 + 1_000 / 10_000), 10_000)], ownResults: false }
+  const parts = { average: 50, champion: 1, opponent: -1.2, matchup: 2.4, own: null }
+  for (const games of [[], record(AHRI, ZED, 9, 4), record(AHRI, ZED, 0, 40)]) {
+    expect(counters({ ...setting, games }).into([member(AHRI, 40 + games.length)], ZED)[0]).toMatchObject({ total: 52.2, lane: 1.2, parts })
+  }
+  // What was played stays to be seen.
+  const games = record(AHRI, ZED, 9, 4, { gold: 300 })
+  expect(counters({ ...setting, games }).into([member(AHRI)], ZED)[0]).toMatchObject({ wins: 9, losses: 4, gold: 300, share: 12 })
+  // Unknown to the sources.
+  expect(counters({ ownResults: false }).into([member(AHRI, 60)], ZED)[0]).toMatchObject({ total: 50, lane: null, parts: { champion: null, opponent: null, matchup: null } })
+})
+
+it('@spec CNTR-013.S2 order and groups follow the numbers that count', () => {
+  const stats = [stat(ZED, 50), stat(YASUO, 50), stat(AHRI, 50), stat(LUX, 51)]
+  const values = [value(AHRI, ZED, -3), value(AHRI, YASUO, 1)]
+  const games = [...record(AHRI, ZED, 60, 0), ...record(AHRI, YASUO, 0, 60)]
+  const about = (ownResults: boolean) => {
+    const all = counters({ stats, values, games, ownResults })
+    const rows = all.against(member(AHRI)).filter(({ opponent }) => opponent.id !== LUX.id)
+    return [rows.map((row) => [row.opponent.name, kindOf(row)]), all.into([member(AHRI, 60), member(LUX, 45)], SYLAS).map(({ champion }) => champion.name)]
+  }
+  expect(about(true)).toEqual([[['Yasuo', 'hard'], ['Zed', 'easy']], ['Ahri', 'Lux']])
+  expect(about(false)).toEqual([[['Zed', 'hard'], ['Yasuo', 'easy']], ['Lux', 'Ahri']])
+})
+
 it('@spec CNTR-005.S1 the champions of the role stand by the win rate to expect, without the enemy itself', () => {
   const values = [value(AHRI, ZED, -2), value(LUX, ZED, 3), value(SYLAS, ZED, 1)]
   const rows = counters({ values }).into([member(AHRI), member(LUX), member(SYLAS), member(ZED, 60)], ZED)
@@ -143,45 +176,6 @@ it('@spec CNTR-009 CNTR-010 a mark and a note stand in the row and change no num
   expect(marked).toEqual({ ...plain, mark: 'hard', note: 'Dodge the shuriken' })
 })
 
-it('@spec CNTR-011.S1 CNTR-011.S3 a ban is worth the points it takes times how often it is met', () => {
-  // 12 of 140 own games and 5% of the public ones.
-  const games = [...record(LUX, ZED, 6, 6), ...record(LUX, SYLAS, 64, 64)]
-  const stats = [stat(ZED, 50, 5_000), stat(SYLAS, 50, 95_000)]
-  const [first] = counters({ games, stats, values: [value(AHRI, ZED, -3.1)] }).bans('MIDDLE', [member(AHRI)], 4)
-  expect(first).toMatchObject({ champion: ZED, points: -3.1, met: 7.1, cost: 2.2, wins: 6, losses: 6 })
-  // Met in 7.5%: 13 of 140 games and 5% of 100.
-  const more = [...record(LUX, ZED, 6, 7), ...record(LUX, SYLAS, 64, 63)]
-  expect(counters({ games: more, stats, values: [value(AHRI, ZED, -3.1)] }).bans('MIDDLE', [member(AHRI)], 4)[0]).toMatchObject({ met: 7.5, cost: 2.3 })
-})
-
-it('@spec CNTR-011.S2 CNTR-011.S4 CNTR-011.S6 weighs the own champions by their recent games', () => {
-  const stats = [stat(ZED, 50), stat(YASUO, 50)]
-  const values = [value(AHRI, ZED, -3), value(LUX, ZED, 1), value(AHRI, YASUO, 2)]
-  const pool = [member(AHRI, 50, { recent: 100 }), member(LUX, 50, { recent: 50 })]
-  const [zed, yasuo] = counters({ stats, values }).bans('MIDDLE', pool, 1)
-  expect(zed).toMatchObject({ champion: ZED, points: -1.7, values: [-3] })
-  expect(yasuo).toMatchObject({ champion: YASUO, points: 1.3, cost: 0 })
-})
-
-it('@spec CNTR-011.S5 without a recent game every own champion weighs the same', () => {
-  const pool = [member(AHRI, 50, { recent: 0 }), member(LUX, 50, { recent: 0 })]
-  const [zed] = counters({ stats: [stat(ZED, 50)], values: [value(AHRI, ZED, -3), value(LUX, ZED, 1)] }).bans('MIDDLE', pool, 4)
-  expect(zed).toMatchObject({ points: -1, values: [-3, 1] })
-  expect(counters({ stats: [stat(ZED, 50)] }).bans('MIDDLE', [], 4)).toEqual([])
-})
-
-it('@spec CNTR-011 an own champion takes no points from itself', () => {
-  const [zed] = counters({ stats: [stat(ZED, 52)] }).bans('MIDDLE', [member(ZED), member(AHRI)], 4)
-  expect(zed).toMatchObject({ values: [null, -2], points: -2 })
-  // Nobody else has a value.
-  expect(counters({ stats: [stat(ZED, 52)] }).bans('MIDDLE', [member(ZED)], 4)[0]).toMatchObject({ values: [null], points: 0, cost: 0 })
-})
-
-it('@spec CNTR-011.S3 CNTR-012.S3 without public numbers only the own games say how often a champion is met', () => {
-  const games = [...record(LUX, ZED, 6, 6), ...record(LUX, SYLAS, 64, 64)]
-  expect(counters({ games }).bans('MIDDLE', [member(AHRI)], 4).map(({ champion, met }) => [champion.name, met]).toSorted()).toEqual([['Sylas', 91.4], ['Zed', 8.6]])
-})
-
 const entry = (champion: Champion, change: Partial<PoolEntry> = {}): PoolEntry => ({ champion, status: null, rating: null, plan: null, ...change })
 const learning = { plan: { goal: 20, note: '', since: 0 } }
 
@@ -195,6 +189,11 @@ it('@spec POOL-002.S5 POOL-002.S6 the general strength of a champion is a part o
   expect(estimate((id, role) => strength.of(id, role) ?? 0).toFixed(1)).toBe('48.2')
   expect(estimate((id, role) => strengths([]).of(id, role) ?? 0).toFixed(1)).toBe('47.0')
   expect(estimate().toFixed(1)).toBe('47.0')
+})
+
+it('@spec POOL-007.S7 the champions of a role, the most played first', () => {
+  const stats = [stat(LUX, 50, 900), stat(ZED, 50, 2_000), stat(AHRI, 50, 3), stat(YASUO, 50, 1_500), stat(VIKTOR, 50, 9_000, 'TOP')]
+  expect([strengths(stats).common('MIDDLE'), strengths(stats).common('TOP'), strengths(stats).common('JUNGLE')]).toEqual([[ZED.id, YASUO.id, LUX.id], [VIKTOR.id], []])
 })
 
 it('@spec CNTR-001.S3 CNTR-007.S3 the pool is Main, Playing and Learning, with the games in the main role', () => {

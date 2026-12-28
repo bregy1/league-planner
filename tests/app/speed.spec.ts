@@ -132,7 +132,7 @@ test('@spec NFR-PERF-001.S1 NFR-PERF-001.S2 NFR-PERF-001.S3 POOL-001 POOL-005 wi
   expect(Math.max(...pool)).toBeLessThan(200)
 
   /** From the click in the sidebar until the numbers of the page are drawn. */
-  for (const [name, drawn] of [['Counter pick', '.detail'], ['Matchups', '.detail'], ['Bans', 'table.bans']] as const) {
+  for (const [name, drawn] of [['Counter pick', '.detail'], ['Matchups', '.detail']] as const) {
     const times: number[] = []
     for (let i = 0; i < 3; i++) {
       await page.getByRole('button', { name: 'Overview' }).click()
@@ -152,6 +152,26 @@ test('@spec NFR-PERF-001.S1 NFR-PERF-001.S2 NFR-PERF-001.S3 POOL-001 POOL-005 wi
         }, [name, drawn] as const),
       )
     }
+    // With the own results and without them.
+    times.push(
+      ...(await page.evaluate(async () => {
+        const measured: number[] = []
+        const parts = () => document.querySelector('.parts h3')!.textContent
+        for (let i = 0; i < 4; i++) {
+          await new Promise((done) => setTimeout(done, 200))
+          const before = parts()
+          const start = performance.now()
+          document.querySelector<HTMLInputElement>('.tick input')!.click()
+          while (parts() === before) {
+            if (performance.now() - start > 5_000) throw new Error('the tick changed nothing')
+            await new Promise(requestAnimationFrame)
+          }
+          await new Promise((done) => requestAnimationFrame(() => setTimeout(done)))
+          measured.push(performance.now() - start)
+        }
+        return measured
+      })),
+    )
     console.log(`${name}, ms: ${times.map(Math.round).join(' ')}`)
     expect(Math.max(...times), name).toBeLessThan(200)
   }

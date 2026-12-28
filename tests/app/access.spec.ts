@@ -141,9 +141,9 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 every page works by key
     await page.keyboard.press('Enter')
   }
   const rated = page.getByRole('radiogroup', { name: 'My rating of Ahri', exact: true })
-  await rated.getByRole('radio', { name: '1 of 5' }).focus()
+  await rated.getByRole('radio', { name: /^1 of 5/ }).focus()
   await page.keyboard.press('Enter')
-  await expect(rated.getByRole('radio', { name: '1 of 5' })).toBeChecked()
+  await expect(rated.getByRole('radio', { name: /^1 of 5/ })).toBeChecked()
   await page.getByRole('button', { name: 'Add champion' }).focus()
   await page.keyboard.press('Enter')
   const dialog = page.getByRole('dialog', { name: 'Add champion' })
@@ -178,7 +178,7 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 every page works by key
   await page.keyboard.press('Escape')
 
   // With numbers from both sources, a mark and a note in the list.
-  for (const [name, ready] of [['Counter pick', '.detail'], ['Matchups', '.detail'], ['Bans', 'table.bans']] as const) {
+  for (const [name, ready] of [['Counter pick', '.detail'], ['Matchups', '.detail']] as const) {
     await page.getByRole('button', { name, exact: true }).focus()
     await page.keyboard.press('Enter')
     await expect(page.locator(ready)).toBeVisible()
@@ -195,10 +195,23 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 every page works by key
       expect((await lowContrast(page)).low, 'the offered enemies').toEqual([])
       await page.keyboard.press('Escape')
     }
+    if (name === 'Matchups') {
+      await page.getByRole('combobox', { name: 'My champion' }).focus()
+      await page.keyboard.press('ArrowDown')
+      await expect(page.getByRole('listbox').getByRole('option').first()).toBeVisible()
+      expect((await lowContrast(page)).low, 'my champions').toEqual([])
+      await page.keyboard.press('Escape')
+    }
     await check(name)
     for (const element of await page.locator('.difference.good, .difference.bad').allTextContents()) expect(element).toMatch(/^[+-]/)
-    // The ground of a tile only repeats the sign of its number.
-    for (const element of await page.locator('.heat').allTextContents()) expect(element).toMatch(/^([+-].*|0[.,]0)$/)
+    // Without the own results.
+    await page.getByRole('checkbox', { name: 'Include my results' }).focus()
+    await page.keyboard.press('Space')
+    await expect(page.getByRole('heading', { name: 'My results, not counted' })).toBeVisible()
+    await check(`${name}, public numbers only`)
+    await page.getByRole('checkbox', { name: 'Include my results' }).focus()
+    await page.keyboard.press('Space')
+    await expect(page.getByRole('heading', { name: 'My results', exact: true })).toBeVisible()
   }
 
   await page.getByRole('button', { name: 'Overview' }).focus()
@@ -258,7 +271,7 @@ for (const sizes of [WIDE, NARROW]) test(`the pages fit into the window: ${sizes
       if (width) window.setContentSize(width, height)
       else window.setSize(...(window.getMinimumSize() as [number, number]))
     }, [width, height] as const)
-    for (const step of ['setup', 'overview', 'champion', 'duo', 'any', 'statistics', 'pool', 'dialog', 'counter', 'matchups', 'bans', 'settings']) {
+    for (const step of ['setup', 'overview', 'champion', 'duo', 'any', 'statistics', 'pool', 'dialog', 'counter', 'matchups', 'settings']) {
       const first = name === sizes[0]![0]
       if (step === 'setup' && !first) continue
       if (step === 'overview' && first) {
@@ -298,7 +311,6 @@ for (const sizes of [WIDE, NARROW]) test(`the pages fit into the window: ${sizes
         }
       }
       if (step === 'matchups') await page.getByRole('button', { name: 'Matchups', exact: true }).click()
-      if (step === 'bans') await page.getByRole('button', { name: 'Bans', exact: true }).click()
       await page.waitForTimeout(150)
       const overflow = await page.evaluate(() => {
         const main = document.querySelector('main')!
@@ -362,14 +374,14 @@ test('@spec NFR-ACC-001.S1 STAT-021 the key numbers can be read on an all white 
   await expect.poll(() => page.locator('.artwork').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
   for (const width of [1920, 1280, 960]) {
     await app.evaluate(({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0]!.setContentSize(width, 800), width)
-    for (const name of ['Overview', 'Ahri', 'Champion pool']) {
+    for (const name of ['Overview', 'Ahri', 'Champion pool', 'Matchups', 'Counter pick']) {
       if (name === 'Ahri') await page.locator('.most button.champion').first().click()
       else await page.getByRole('button', { name, exact: true }).click()
       await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
       await page.waitForTimeout(200)
       const { result, picture } = await contrastOnPicture(page)
       expect(picture, name).toBeGreaterThan(0.8)
-      expect(result.length).toBeGreaterThan(15)
+      expect(result.length, name).toBeGreaterThan(10)
       expect(result.filter(({ ratio }) => ratio < 4.5), `${name} at ${width}`).toEqual([])
     }
   }

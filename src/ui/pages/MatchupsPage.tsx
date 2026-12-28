@@ -1,12 +1,14 @@
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { kindOf, swing, type Kind } from '../../core/counters'
-import type { MatchupRow } from '../../core/types'
-import { Choice } from '../Choice'
+import type { Champion, MatchupPage, MatchupRow } from '../../core/types'
+import { ChampionSearch } from '../ChampionSearch'
 import type { CounterProps } from '../counters'
 import { MatchupDetail } from '../MatchupDetail'
 import { MatchupTable } from '../MatchupTable'
 import { Nobody } from '../Nobody'
 import { NoNumbers } from '../NoNumbers'
+import { OwnResults } from '../OwnResults'
 import { PageBar, pictureAttempt } from '../PageBar'
 import { publicHints, PublicSources } from '../PublicNumbers'
 import { wholeNumber } from '../time'
@@ -15,11 +17,11 @@ import { show } from '../values'
 
 const KINDS: Kind[] = ['hard', 'even', 'easy']
 
-/** SCR-matchups. spec: CNTR-007 to CNTR-010, CNTR-012 */
+/** SCR-matchups. spec: CNTR-007 to CNTR-010, CNTR-012, CNTR-013 */
 export function MatchupsPage({ view, onView, entries, onPool, ...page }: CounterProps) {
   const { t } = useTranslation()
   const { accounts, sync, status, locale } = page
-  const data = useAnswer(() => entries.ask(() => window.api.getMatchups(view.own)), [view.own, accounts, sync])
+  const data = useAnswer(() => entries.ask(() => window.api.getMatchups(view.own, view.ownResults)), [view.own, view.ownResults, accounts, sync])
   if (!data) return null
   const title = t('versus.title')
   const attempt = pictureAttempt(status, sync)
@@ -31,37 +33,26 @@ export function MatchupsPage({ view, onView, entries, onPool, ...page }: Counter
       </>
     )
   }
-  const { champion, estimate, pool, public: state } = data
+  const { champion, estimate, pool, ownResults, public: state } = data
   const rows = entries.over(data.rows, data.asked)
   const chosen = rows.find(({ opponent }) => opponent.id === view.opponent) ?? rows[0]
   const choose = (row: MatchupRow) => onView({ ...view, own: row.champion.id, opponent: row.opponent.id })
   const groups = KINDS.map((kind) => ({ kind, rows: rows.filter((row) => kindOf(row) === kind) }))
-  // The choice is ahead of the answer, but it may have left the pool.
-  const own = pool.find((each) => each.champion.id === view.own)?.champion ?? champion
   return (
     <>
       <PageBar
         {...page}
         title={title}
-        hints={[t('versus.about'), ...publicHints(t, state, locale)]}
+        hints={[t(ownResults ? 'versus.about' : 'counter.onlyPublic'), ...publicHints(t, state, locale)]}
         filterBy={[]}
-        ownFilter={
-          <Choice
-            label={t('versus.own')}
-            value={String(own.id)}
-            options={pool.map((each) => [
-              String(each.champion.id),
-              t('versus.own.one', { name: each.champion.name, role: t(`role.${each.role}`), n: wholeNumber(locale, each.games) }),
-            ])}
-            onChange={(id) => onView({ ...view, own: Number(id) })}
-          />
-        }
+        ownFilter={<OwnResults view={view} onView={onView} />}
         picture={champion}
       >
         <section className="lead" aria-label={t('stat.numbers')}>
           <div className="pick">
             <p className="now">{champion.name}</p>
-            <p>{t('versus.estimate', { n: show(t, locale, 'winRate', estimate) })}</p>
+            <p>{t(ownResults ? 'versus.estimate' : 'versus.estimate.public', { n: show(t, locale, 'winRate', estimate) })}</p>
+            <Own pool={pool} onChoose={({ id }) => onView({ ...view, own: id })} attempt={attempt} locale={locale} />
           </div>
           {rows.length > 0 && <Extremes rows={rows} locale={locale} />}
         </section>
@@ -85,14 +76,48 @@ export function MatchupsPage({ view, onView, entries, onPool, ...page }: Counter
               }))}
             drawn={swing}
             onChoose={choose}
-            {...{ chosen, attempt, locale }}
+            {...{ ownResults, chosen, attempt, locale }}
           >
             <PublicSources state={state} patch={status.patch} />
           </MatchupTable>
-          <MatchupDetail row={chosen} patch={status.patch} onHold={() => choose(chosen)} {...{ entries, locale }} />
+          <MatchupDetail row={chosen} patch={status.patch} onHold={() => choose(chosen)} {...{ ownResults, entries, locale }} />
         </div>
       )}
     </>
+  )
+}
+
+interface OwnProps {
+  pool: MatchupPage['pool']
+  onChoose(champion: Champion): void
+  attempt: string
+  locale: string
+}
+
+/** spec: CNTR-007.S3, CNTR-007.S5 */
+function Own({ pool, onChoose, attempt, locale }: OwnProps) {
+  const { t } = useTranslation()
+  const id = useId()
+  const [text, setText] = useState('')
+  return (
+    <ChampionSearch
+      id={id}
+      label={t('versus.own')}
+      placeholder={t('counter.enemy.another')}
+      champions={pool.map(({ champion }) => champion)}
+      all
+      about={({ id }) => {
+        const { role, games } = pool.find(({ champion }) => champion.id === id)!
+        return t('versus.own.about', { role: t(`role.${role}`), n: wholeNumber(locale, games) })
+      }}
+      value={text}
+      onChange={setText}
+      onChoose={(champion) => {
+        setText('')
+        onChoose(champion)
+      }}
+      attempt={attempt}
+    />
   )
 }
 

@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import type { Role } from '../core/match'
 import { sortPool } from '../core/pool'
-import { POOL_STATUSES, type Champion as ChampionData, type PoolColumn, type PoolNumbers, type PoolRow, type PoolStatus } from '../core/types'
+import { POOL_STATUSES, RATING_STEPS, type Champion as ChampionData, type PoolColumn, type PoolNumbers, type PoolRow, type PoolStatus } from '../core/types'
 import { Box } from './Box'
 import { Champion } from './Champion'
 import { Choice } from './Choice'
@@ -25,8 +25,6 @@ export type StatusChoice = PoolStatus | 'learning' | null
 const CHOICES = ['main', 'playing', 'learning', 'parked'] as const
 
 const COLUMNS = 12
-/** spec: POOL-006 — so many points around the average are neither better nor worse. */
-const EVEN = 0.7
 
 interface Props extends Pick<PoolNumbers, 'rows' | 'average'> {
   /** Only champions with this main role (POOL-001.S4). */
@@ -73,7 +71,7 @@ export function MyChampions({ rows, average, role, view, onView, onChampion, onR
       <td className="number">{day(t, locale, row.lastPlayedAt, now)}</td>
       <td className="number less">{points(t, locale, row.mastery)}</td>
       <td>
-        <Rating name={row.champion.name} value={row.rating} onChange={(rating) => onRate(row, rating)} />
+        <Rating name={row.champion.name} value={row.rating} locale={locale} onChange={(rating) => onRate(row, rating)} />
       </td>
       <td className={row.check === 'above' || row.check === 'below' ? 'check' : 'check dim'}>{t(`pool.check.${row.check}`)}</td>
       <td>
@@ -94,6 +92,11 @@ export function MyChampions({ rows, average, role, view, onView, onChampion, onR
       {shown.length === 0 ? (
         <p className="note">{t(rows.length > 0 ? 'pool.mine.noneInRole' : 'pool.mine.none')}</p>
       ) : (
+        <>
+        {/* spec: POOL-005.S4 */}
+        <p className="legend">
+          {t('pool.rating.legend', { worst: t('pool.rating.step.1'), same: t('pool.rating.step.3'), best: t('pool.rating.step.5') })}
+        </p>
         <table className="games">
           <thead>
             <tr>
@@ -141,6 +144,7 @@ export function MyChampions({ rows, average, role, view, onView, onChampion, onR
             })}
           </tbody>
         </table>
+        </>
       )}
     </Box>
   )
@@ -173,7 +177,7 @@ function Range({ row: { estimate, difference, range }, average, axis, locale }: 
     <Tip className="range" label={t('range')} text={text}>
       <span className="average" style={{ left: axis.at(average) }} />
       <b style={{ left: axis.at(low), right: `calc(100% - ${axis.at(high)})` }} />
-      <i className={Math.abs(difference) <= EVEN ? 'even' : difference > 0 ? 'win' : 'loss'} style={{ left: axis.at(estimate) }} />
+      <i className={Math.abs(difference) <= RATING_STEPS.even ? 'even' : difference > 0 ? 'win' : 'loss'} style={{ left: axis.at(estimate) }} />
     </Tip>
   )
 }

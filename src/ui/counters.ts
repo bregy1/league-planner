@@ -2,9 +2,11 @@ import type { Role } from '../core/match'
 import type { PageProps } from './PageBar'
 import type { Entries } from './useEntries'
 
-/** What the player has chosen on SCR-counter, SCR-matchups and SCR-bans. It stays while the app is open. spec: CNTR-005.S4 */
+/** What the player has chosen on SCR-counter and SCR-matchups. It stays while the app is open. spec: CNTR-005.S4, CNTR-013.S4 */
 export interface CounterView {
-  /** Of SCR-counter and SCR-bans. Null: the one played most. */
+  /** For both pages: the own results count, or only the public numbers. */
+  ownResults: boolean
+  /** Of SCR-counter. Null: the one played most. */
   role: Role | null
   /** The pick on SCR-counter. Null: the opponent met most in the role. */
   enemy: number | null
@@ -15,9 +17,9 @@ export interface CounterView {
   /** The opponent of the chosen row there. Null: the first row. */
   opponent: number | null
 }
-export const FIRST_COUNTER_VIEW: CounterView = { role: null, enemy: null, answer: null, own: null, opponent: null }
+export const FIRST_COUNTER_VIEW: CounterView = { ownResults: true, role: null, enemy: null, answer: null, own: null, opponent: null }
 
-/** What the three pages get. */
+/** What both pages get. */
 export interface CounterProps extends PageProps {
   view: CounterView
   onView(view: CounterView): void

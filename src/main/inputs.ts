@@ -12,11 +12,10 @@ export const poolInputs = {
   savePlan: z.tuple([championId, z.number().int().min(GOAL.least).max(GOAL.most), z.string().max(NOTE_LENGTH)]),
 }
 
-/** spec: CNTR-005 to CNTR-011 */
+/** spec: CNTR-005 to CNTR-010, CNTR-013 */
 export const counterInputs = {
-  getCounterPick: z.tuple([z.enum(ROLES).nullable(), championId.nullable()]),
-  getMatchups: z.tuple([championId.nullable()]),
-  getBans: z.tuple([z.enum(ROLES).nullable()]),
+  getCounterPick: z.tuple([z.enum(ROLES).nullable(), championId.nullable(), z.boolean()]),
+  getMatchups: z.tuple([championId.nullable(), z.boolean()]),
   setMark: z.tuple([championId, championId, z.enum(MARKS).nullable()]),
   saveMatchupNote: z.tuple([championId, championId, z.string().max(MATCHUP_NOTE_LENGTH)]),
   openSource: z.tuple([z.enum(PUBLIC_SOURCES)]),

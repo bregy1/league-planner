@@ -1,12 +1,12 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { MARKS, MATCHUP_NOTE_LENGTH, PUBLIC_SOURCES, type MatchupRow } from '../core/types'
+import { FEW, MARKS, MATCHUP_NOTE_LENGTH, PUBLIC_SOURCES, type Champion as ChampionData, type MatchupRow } from '../core/types'
 import { Box } from './Box'
 import { otherPatch } from './PublicNumbers'
 import { count, wholeNumber } from './time'
 import { Tip } from './Tip'
 import type { Entries } from './useEntries'
-import { Difference, Gold, show } from './values'
+import { Gold, Points, show } from './values'
 
 /** Typing has stopped for so long before a note is stored. */
 const PAUSE = 500
@@ -14,66 +14,131 @@ const PAUSE = 500
 interface Props {
   row: MatchupRow
   patch: string | null
+  /** They count, or only the public numbers (CNTR-013). */
+  ownResults: boolean
   entries: Entries
   /** The player is working here, so this matchup has to stay, whatever new numbers say. */
   onHold(): void
   locale: string
 }
 
-/** The chosen row with all its parts, the own mark and the own note. spec: CNTR-008 to CNTR-010 */
-export function MatchupDetail({ row, patch, entries, onHold, locale }: Props) {
+/** The chosen row with all its parts, the own mark and the own note. spec: CNTR-008 to CNTR-010, CNTR-013.S3 */
+export function MatchupDetail({ row, patch, ownResults, entries, onHold, locale }: Props) {
   const { t } = useTranslation()
   const id = useId()
   const { champion, opponent, parts, wins, losses } = row
   const names = { champion: champion.name, opponent: opponent.name }
-  const points = (value: number | null) =>
-    value === null ? t('source.none') : <Difference value={value} digits={1} locale={locale} />
   const record = `${wholeNumber(locale, wins)}–${wholeNumber(locale, losses)}`
+  const games = wins + losses
   const known = row.sources[0]
+  const percent = (value: number, digits?: number) => show(t, locale, 'winRate', value, digits)
+  const share = row.share > 0 ? percent(row.share, 0) : t('counter.part.own.little', { share: percent(1, 0) })
+  const inGeneral = ({ name }: ChampionData, value: number | null) => (
+    <>
+      <dt>{t('counter.part.opponent', { name })}</dt>
+      <dd className="part">
+        <Points value={value} locale={locale} />
+      </dd>
+    </>
+  )
+  const gold = (
+    <>
+      <dt>{t('counter.part.gold')}</dt>
+      <dd>
+        <Gold value={row.gold} t={t} locale={locale} />
+      </dd>
+    </>
+  )
+  // Below what counts, and above what does not.
+  const total = (
+    <dl key="total" className="total">
+      <dt className="sum">{t('counter.part.total')}</dt>
+      <dd className="sum">{percent(row.total)}</dd>
+      {ownResults && gold}
+    </dl>
+  )
+  const mine = (
+    <section key="mine">
+      <h3>{t(ownResults ? 'counter.from.mine' : 'counter.from.notCounted')}</h3>
+      <dl>
+        {ownResults && (
+          <>
+            <dt>{t('counter.part.average')}</dt>
+            <dd className="part">{percent(parts.average)}</dd>
+            <dt>{t('counter.part.champion', { name: champion.name })}</dt>
+            <dd className="part">
+              <Points value={parts.champion} locale={locale} />
+            </dd>
+          </>
+        )}
+        <dt>
+          <Tip className="term" text={t('counter.part.own.meaning')}>
+            {games > 0 ? t('counter.part.own.record', { record }) : t('counter.games')}
+          </Tip>
+        </dt>
+        {ownResults ? (
+          <dd className="part">
+            <Points value={parts.own} locale={locale} />
+          </dd>
+        ) : (
+          <>
+            <dd>{games > 0 ? percent((100 * wins) / games, 0) : t('source.none')}</dd>
+            {gold}
+          </>
+        )}
+      </dl>
+      {/* spec: CNTR-008.S4 */}
+      {games > 0 && (
+        <p className="hint">
+          {ownResults && t('counter.part.own.share', { ...count(locale, games), share })} {games < FEW && t('counter.part.own.few', { few: FEW })}
+        </p>
+      )}
+    </section>
+  )
+  const everybody = (
+    <section key="public">
+      <h3>{t('counter.from.public')}</h3>
+      <dl>
+        {!ownResults && (
+          <>
+            <dt>{t('counter.part.even')}</dt>
+            <dd className="part">{percent(parts.average)}</dd>
+            {inGeneral(champion, parts.champion)}
+          </>
+        )}
+        {inGeneral(opponent, parts.opponent)}
+        <dt>
+          <Tip className="term" text={t('counter.part.matchup.meaning')}>
+            {t('counter.pair', names)}
+          </Tip>
+        </dt>
+        <dd className="part">
+          <Points value={parts.matchup} locale={locale} />
+        </dd>
+        {PUBLIC_SOURCES.map((source) => {
+          const name = t(`source.${source}`)
+          const said = row.sources.find((each) => each.source === source)
+          return [
+            <dt key={source} className="from">
+              {said ? t('counter.part.source', { name, ...count(locale, said.games) }) : name}
+              {said && otherPatch(t, said.patch, patch)}
+            </dt>,
+            // Its part in the total stands above, so this has no colour.
+            <dd key={`${source} edge`} className="from">
+              {said ? show(t, locale, 'gold', said.edge, 1) : t('source.none')}
+            </dd>,
+          ]
+        })}
+      </dl>
+    </section>
+  )
   return (
     <div className="aside" onFocus={onHold}>
       <Box className="detail" title={t('counter.pair', names)}>
         <div className="in">
-          <dl>
-            <dt>{t('counter.part.average')}</dt>
-            <dd>{show(t, locale, 'winRate', parts.average)}</dd>
-            <dt>{t('counter.part.champion', { name: champion.name })}</dt>
-            <dd>{points(parts.champion)}</dd>
-            <dt>{t('counter.part.opponent', { name: opponent.name })}</dt>
-            <dd>{points(parts.opponent)}</dd>
-            <dt>
-              <Tip className="term" text={t('counter.part.matchup.meaning')}>
-                {t('counter.pair', names)}
-              </Tip>
-            </dt>
-            <dd>{points(parts.matchup)}</dd>
-            {PUBLIC_SOURCES.map((source) => {
-              const name = t(`source.${source}`)
-              const said = row.sources.find((each) => each.source === source)
-              return [
-                <dt key={source} className="from">
-                  {said ? t('counter.part.source', { name, ...count(locale, said.games) }) : name}
-                  {said && otherPatch(t, said.patch, patch)}
-                </dt>,
-                // Its part in the total stands above, so this has no colour.
-                <dd key={`${source} edge`} className="from">
-                  {said ? show(t, locale, 'gold', said.edge, 1) : t('source.none')}
-                </dd>,
-              ]
-            })}
-            <dt>
-              <Tip className="term" text={t('counter.part.own.meaning')}>
-                {wins + losses > 0 ? t('counter.part.own.record', { record }) : t('counter.games')}
-              </Tip>
-            </dt>
-            <dd>{points(parts.own)}</dd>
-            <dt className="sum">{t('counter.part.total')}</dt>
-            <dd className="sum">{show(t, locale, 'winRate', row.total)}</dd>
-            <dt>{t('counter.part.gold')}</dt>
-            <dd>
-              <Gold value={row.gold} t={t} locale={locale} />
-            </dd>
-          </dl>
+          <div className="parts">
+            {ownResults ? [mine, everybody, total] : [everybody, total, mine]}
+          </div>
           {row.sources.length < PUBLIC_SOURCES.length && (
             <p className="hint">{known ? t('counter.public.only', { name: t(`source.${known.source}`) }) : t('counter.noPublic')}</p>
           )}

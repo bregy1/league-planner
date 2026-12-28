@@ -27,13 +27,13 @@ function play(championId: number, count: number, change: { win?: boolean; role?:
   }
 }
 const join = () => world.add('Rowan#EUW')
-async function pick(role: 'MIDDLE' | 'JUNGLE' | null = null, enemy: number | null = null) {
-  const page = await world.service.getCounterPick(role, enemy)
+async function pick(role: 'MIDDLE' | 'JUNGLE' | null = null, enemy: number | null = null, ownResults = true) {
+  const page = await world.service.getCounterPick(role, enemy, ownResults)
   if (page.kind === 'empty') throw new Error(page.reason)
   return page
 }
-async function against(champion: number | null = null) {
-  const page = await world.service.getMatchups(champion)
+async function against(champion: number | null = null, ownResults = true) {
+  const page = await world.service.getMatchups(champion, ownResults)
   if (page.kind === 'empty') throw new Error(page.reason)
   return page
 }
@@ -52,7 +52,7 @@ it('@spec CNTR-001.S1 asks for the pool only, one after the other with a pause, 
   const watching: Promise<void>[] = []
   world.changed.mockImplementation(() => {
     if (world.sources.requests.length === 0 || !world.counterLoad.isRunning()) return
-    watching.push(world.service.getCounterPick(null, null).then((page) => void (page.kind === 'counter' && progress.add(`${page.public.loaded} of ${page.public.wanted}`))))
+    watching.push(world.service.getCounterPick(null, null, true).then((page) => void (page.kind === 'counter' && progress.add(`${page.public.loaded} of ${page.public.wanted}`))))
   })
   await join()
   await Promise.all(watching)
@@ -214,8 +214,6 @@ it('@spec CNTR-005.S3 says when nobody of the pool plays the role', async () => 
   play(AHRI, 6)
   await join()
   expect(await pick('JUNGLE', ZED)).toMatchObject({ hasPool: false, rows: [], enemy: { id: ZED } })
-  const bans = await world.service.getBans('JUNGLE')
-  expect(bans).toMatchObject({ kind: 'bans', champions: [], rows: [] })
 })
 
 it('@spec CNTR-007.S3 offers the pool, the most played first, and opens with that one', async () => {
@@ -229,6 +227,31 @@ it('@spec CNTR-007.S3 offers the pool, the most played first, and opens with tha
   expect((await against(AHRI)).champion?.id).toBe(AHRI)
   // A champion that left the pool in the meantime.
   expect((await against(YASUO)).champion?.id).toBe(LUX)
+})
+
+it('@spec CNTR-013.S1 CNTR-013.S3 without own results the public numbers alone are the result', async () => {
+  world.sources.pair('opgg', AHRI, MID, ZED, 60, 1_000)
+  play(AHRI, 6)
+  await join()
+  await world.service.setMark(AHRI, ZED, 'hard')
+  const [mine, everybody] = [await against(AHRI), await against(AHRI, false)]
+  expect([mine.ownResults, everybody.ownResults]).toEqual([true, false])
+  const strength = strengths(await world.store.championStats()).of(AHRI, MID)!
+  expect(everybody.estimate).toBeCloseTo(50 + strength, 6)
+  expect(mine.estimate).toBeGreaterThan(everybody.estimate + 1)
+  const zed = everybody.rows.find(({ opponent }) => opponent.id === ZED)!
+  expect(zed).toMatchObject({ wins: 6, losses: 0, mark: 'hard', parts: { average: 50, own: null } })
+  expect((await pick(MID, ZED, false)).rows[0]!.total).toBe(zed.total)
+  expect((await pick(MID, ZED)).rows[0]!.total).toBeGreaterThan(zed.total)
+})
+
+it('@spec POOL-007.S7 POOL-007.S8 the champions of each role are known as soon as the public list is loaded', async () => {
+  expect(await world.service.getPlayedIn()).toEqual({})
+  play(AHRI, 6)
+  await join()
+  const played = await world.service.getPlayedIn()
+  expect(played.MIDDLE).toEqual(strengths(await world.store.championStats()).common(MID))
+  expect(played.MIDDLE!.length).toBeGreaterThan(0)
 })
 
 it('@spec CNTR-009.S1 CNTR-009.S2 CNTR-010.S1 marks and notes stay, on every page and after a restart', async () => {
@@ -249,20 +272,9 @@ it('@spec CNTR-010 what the screens send is checked', () => {
   expect(saveMatchupNote.safeParse([AHRI, ZED, 'x'.repeat(500)]).success).toBe(true)
   expect(saveMatchupNote.safeParse([AHRI, ZED, 'x'.repeat(501)]).success).toBe(false)
   expect(setMark.safeParse([AHRI, ZED, 'awful']).success).toBe(false)
-  expect(getCounterPick.safeParse(['MID', null]).success).toBe(false)
+  expect(getCounterPick.safeParse(['MID', null, true]).success).toBe(false)
+  expect(getCounterPick.safeParse(['MIDDLE', null, true]).success).toBe(true)
   expect(counterInputs.openSource.safeParse(['https://example.org']).success).toBe(false)
-})
-
-it('@spec CNTR-011 the bans of a role name the most played own champions', async () => {
-  world.sources.pair('lolalytics', AHRI, MID, YASUO, -8, 1_000)
-  play(AHRI, 6)
-  play(LUX, 7)
-  await join()
-  const bans = await world.service.getBans(null)
-  if (bans.kind === 'empty') throw new Error(bans.reason)
-  expect([bans.role, bans.champions.map(({ id }) => id)]).toEqual([MID, [LUX, AHRI]])
-  expect(bans.rows[0]).toMatchObject({ champion: { id: YASUO } })
-  expect(bans.rows[0]!.values[1]).toBeLessThan(-1)
 })
 
 it('@spec CNTR-012.S1 one source is enough', async () => {

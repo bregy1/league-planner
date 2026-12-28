@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { FakePlayer, GameOptions } from '../fakeRiot'
 import { addAccount, enterKey, firstKey, GOOD_KEY, launch, newFolder, startFakeRiot, updated, type Running } from './helpers'
-import { seed } from './seed'
+import { seed, seedPublic } from './seed'
 
 const [AHRI, DARIUS, LEE, THRESH, JINX, YASUO, ZED, LUX, LEONA, SYNDRA, VIKTOR] = [103, 122, 64, 412, 222, 157, 238, 99, 89, 134, 112]
 const HOUR = 3_600_000
@@ -87,7 +87,7 @@ const row = (page: Page, name: string) => rowIn(mine(page), name)
 const CELL = { role: 0, games: 1, winRate: 2, estimate: 3, difference: 4, lastPlayed: 6, mastery: 7, check: 9 }
 const cell = (page: Page, name: string, column: keyof typeof CELL) => row(page, name).locator('td').nth(CELL[column])
 const rating = (page: Page, name: string) => page.getByRole('radiogroup', { name: `My rating of ${name}`, exact: true })
-const stars = (page: Page, name: string, n: number) => rating(page, name).getByRole('radio', { name: `${n} of 5`, exact: true })
+const stars = (page: Page, name: string, n: number) => rating(page, name).getByRole('radio', { name: new RegExp(`^${n} of 5:`) })
 const status = (page: Page, name: string) => page.getByLabel(`Status of ${name}`, { exact: true })
 const showParked = (page: Page) => mine(page).getByRole('button', { name: 'Show', exact: true }).click()
 const goalDialog = (page: Page, name: string) => page.getByRole('dialog', { name })
@@ -202,11 +202,15 @@ const willChoose = (app: ElectronApplication, path: string) =>
     dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [path] })) as typeof dialog.showOpenDialog
   }, path)
 
-test('@spec POOL-004.S2 POOL-004.S3 POOL-004.S4 POOL-004.S7 POOL-005.S1 POOL-005.S2 POOL-005.S3 POOL-006.S1 POOL-006.S2 POOL-006.S3 POOL-010.S2 own rating and status, by keyboard, after a move and a restart', async () => {
+test('@spec POOL-004.S2 POOL-004.S3 POOL-004.S4 POOL-004.S7 POOL-005.S1 POOL-005.S2 POOL-005.S3 POOL-005.S4 POOL-006.S1 POOL-006.S2 POOL-006.S3 POOL-010.S2 own rating and status, by keyboard, after a move and a restart', async () => {
   const { players, games } = mixed()
   const { app, page } = await withStored(players, games)
 
   await expect(cell(page, 'Ahri', 'check')).toHaveText('not given')
+  await expect(mine(page)).toContainText('1 = clearly worse, 3 = about the same, 5 = clearly better')
+  await expect(stars(page, 'Ahri', 1)).toHaveAccessibleName('1 of 5: clearly worse, more than 2 points from my average')
+  await expect(stars(page, 'Ahri', 3)).toHaveAccessibleName(/^3 of 5: about the same, up to 0[.,]7 points around my average$/)
+  await expect(stars(page, 'Ahri', 4)).toHaveAttribute('title', /^4 of 5: a bit better, 0[.,]7 to 2 points from my average$/)
   // From the range bar, one press of Tab reaches the rating, and the next one leaves it.
   await row(page, 'Ahri').getByRole('button', { name: 'Likely range' }).focus()
   await page.keyboard.press('Tab')
@@ -360,6 +364,55 @@ test('@spec POOL-003.S2 POOL-003.S4 POOL-007.S6 POOL-008.S1 POOL-008.S2 POOL-008
   await rowIn(ideas(page), 'Leona').getByRole('button', { name: 'Learn' }).click()
   await expect(ideas(page)).toContainText('Your games suggest nothing at the moment.')
   await expect(plan(page).locator('tbody th')).toHaveText(['Syndra', 'Viktor', 'Leona'])
+})
+
+test('@spec POOL-007.S7 POOL-007.S8 the dialog lists the champions of a role, the most played first', async () => {
+  const bregy = riot.player('Bregy')
+  const games = many(8, 4, { championId: JINX, role: 'BOTTOM' })
+  // Nothing was loaded yet, so there is nothing to choose from.
+  riot.sources.fault = () => ({ status: 503 })
+  const first = await withStored([bregy], games)
+  await plan(first.page).getByRole('button', { name: 'Add champion' }).click()
+  await expect(goalDialog(first.page, 'Add champion').getByRole('combobox', { name: 'Champion' })).toBeFocused()
+  await expect(first.page.getByRole('group', { name: 'Played as' })).toHaveCount(0)
+  await running.pop()!.stop()
+
+  await seedPublic(folder, [], { played: { TOP: [DARIUS, YASUO, JINX, AHRI] } })
+  const { page } = await start()
+  await openPool(page)
+  await plan(page).getByRole('button', { name: 'Add champion' }).click()
+  const dialog = goalDialog(page, 'Add champion')
+  const roles = dialog.getByRole('group', { name: 'Played as' })
+  const search = dialog.getByRole('combobox', { name: 'Champion' })
+  const offered = dialog.getByRole('option')
+  await expect(roles.getByRole('button')).toHaveText(['All roles', 'Top', 'Jungle', 'Mid', 'Bot', 'Support'])
+  await expect(roles.getByRole('button', { name: 'All roles' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(offered).toHaveCount(0)
+
+  await roles.getByRole('button', { name: 'Top' }).click()
+  await expect(search).toBeFocused()
+  await expect(offered).toHaveText(['Darius', 'Yasuo', 'Jinx', 'Ahri'])
+  await expect(dialog).toContainText('4 champions, the most played by everybody first')
+  await page.keyboard.type('a')
+  await expect(offered).toHaveText(['Darius', 'Yasuo', 'Ahri'])
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(search).toHaveValue('Yasuo')
+  await expect(offered).toHaveCount(0)
+  // Opened again it shows all of them, so that another one can be chosen.
+  await search.click()
+  await expect(offered).toHaveCount(4)
+  await offered.nth(2).click()
+  await expect(search).toHaveValue('Jinx')
+
+  await roles.getByRole('button', { name: 'All roles' }).click()
+  await expect(search).toHaveValue('')
+  await expect(offered).toHaveCount(0)
+  await page.keyboard.type('thre')
+  await expect(offered).toHaveText(['Thresh'])
+  await page.keyboard.press('Enter')
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(rowIn(plan(page), 'Thresh')).toContainText('0 of 20')
 })
 
 test('@spec POOL-001.S7 POOL-004.S4 POOL-007.S1 POOL-007.S2 POOL-007.S3 POOL-007.S4 POOL-007.S5 POOL-007 the learning plan from the first champion to a reached goal', async () => {

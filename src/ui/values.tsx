@@ -1,4 +1,5 @@
 import type { TFunction } from 'i18next'
+import { useTranslation } from 'react-i18next'
 import { MEASURES } from '../core/stats'
 import type { Account, Group, Grouping, Measure } from '../core/types'
 import { shownName } from '../core/rules'
@@ -15,6 +16,12 @@ const colourOf = (value: number | null) => (value === null || value === 0 ? '' :
 /** A difference: the colour repeats the sign. */
 export function Difference({ value, digits, locale }: { value: number; digits: number; locale: string }) {
   return <span className={`mono difference ${colourOf(value)}`}>{decimal(locale, value, digits, true)}</span>
+}
+
+/** A part of a win rate to expect. Null when it is unknown. spec: CNTR-008 */
+export function Points({ value, locale }: { value: number | null; locale: string }) {
+  const { t } = useTranslation()
+  return value === null ? t('source.none') : <Difference value={value} digits={1} locale={locale} />
 }
 
 /** spec: STAT-009 */

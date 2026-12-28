@@ -1,7 +1,7 @@
 import type { Role } from './match'
 import { weigh, type PoolMember } from './pool'
 import type { Game } from './stats'
-import { CLEAR, type BanRow, type Champion, type Mark, type MatchupRow, type PublicSource } from './types'
+import { CLEAR, type Champion, type Mark, type MatchupRow, type PublicSource } from './types'
 
 /** What a source says about an own champion against a lane opponent, in points (CNTR-003). */
 export interface PublicValue {
@@ -32,11 +32,10 @@ export interface MatchupNote {
 const POINTS = 25
 /** spec: CNTR-003 — with so many games a value counts half. */
 const PULL_PUBLIC = 1_000
-/** spec: CNTR-004, CNTR-011.S3 */
+/** spec: CNTR-004 */
 const PULL_OWN = 100
 /** spec: A-65 — the smallest share of the games in a role that makes a lane opponent. */
 const SHARE = 0.005
-const RECENT = 90 * 24 * 60 * 60 * 1000
 
 /** A record without a loss counts as half a loss, so that it stays finite. */
 const pointsOf = (games: number, wins: number) => {
@@ -50,11 +49,9 @@ const round = (value: number) => Math.round(value * 10) / 10 + 0
 export interface Strengths {
   /** Points above or below 50%. Null when unknown. */
   of(championId: number, role: Role | null): number | null
-  /** Which part of the opponents in a role this champion is, from 0 to 1. */
-  share(championId: number, role: Role): number
   /** The role a champion is played in most. */
   usualRole(championId: number): Role | null
-  /** The champions with a noticeable share in a role. */
+  /** The champions with a noticeable share in a role, the most played first. */
   common(role: Role): number[]
 }
 
@@ -62,15 +59,17 @@ export function strengths(stats: ChampionStat[]): Strengths {
   const byKey = new Map(stats.map((stat) => [`${stat.role} ${stat.championId}`, stat]))
   const total = new Map<Role, number>()
   for (const { role, games } of stats) total.set(role, (total.get(role) ?? 0) + games)
-  const share = (championId: number, role: Role) => (byKey.get(`${role} ${championId}`)?.games ?? 0) / (total.get(role) ?? 1)
   return {
     of(championId, role) {
       const stat = byKey.get(`${role} ${championId}`)
       return stat ? pointsOf(stat.games, stat.wins) : null
     },
-    share,
     usualRole: (id) => stats.filter(({ championId }) => championId === id).toSorted((a, b) => b.games - a.games)[0]?.role ?? null,
-    common: (role) => stats.filter((stat) => stat.role === role && share(stat.championId, role) >= SHARE).map(({ championId }) => championId),
+    common: (role) =>
+      stats
+        .filter(({ role: played, games }) => played === role && games >= SHARE * total.get(role)!)
+        .toSorted((a, b) => b.games - a.games)
+        .map(({ championId }) => championId),
   }
 }
 
@@ -105,10 +104,12 @@ export interface CounterInput {
   notes: MatchupNote[]
   champions: ReadonlyMap<number, Champion>
   now: number
+  /** Without them, only the public numbers count (CNTR-013). */
+  ownResults: boolean
 }
 
 /** The numbers of all pairs, prepared so that each is found at once. */
-export function createCounters({ games, average, values, strength, notes, champions, now }: CounterInput) {
+export function createCounters({ games, average, values, strength, notes, champions, now, ownResults }: CounterInput) {
   const ownKey = (championId: number, role: Role | null, opponentId: number) => `${championId} ${role} ${opponentId}`
   const group = <T>(list: T[], keyOf: (item: T) => string) => {
     const groups = new Map<string, T[]>()
@@ -128,24 +129,26 @@ export function createCounters({ games, average, values, strength, notes, champi
   // A champion of the stored games may be missing in the list of the current patch.
   for (const { opponent } of inLane) if (!names.has(opponent!.id)) names.set(opponent!.id, opponent!)
 
-  /** spec: CNTR-004 — every part is rounded before it is added, so that the parts shown add up (CNTR-008.S1). */
+  /** spec: CNTR-004, CNTR-013 — every part is rounded before it is added, so that the parts shown add up (CNTR-008.S1). */
   function row({ champion, role, estimate }: PoolMember, opponent: Champion): MatchupRow {
     const key = ownKey(champion.id, role, opponent.id)
     const sources = known.get(key) ?? []
     const own = played.get(key) ?? []
     const general = strength.of(opponent.id, role)
     const merged = mergeEdges(sources)
+    const usual = strength.of(champion.id, role)
     const parts: MatchupRow['parts'] = {
-      average: round(average),
-      champion: round(round(estimate) - round(average)),
+      average: ownResults ? round(average) : 50,
+      champion: ownResults ? round(round(estimate) - round(average)) : usual === null ? null : round(usual),
       opponent: general === null ? null : round(-general),
       matchup: merged === null ? null : round(merged),
       own: null,
     }
-    if (own.length > 0) {
-      const weighted = weigh(own, now)
+    const weighted = weigh(own, now)
+    const share = weighted.games / (weighted.games + PULL_OWN)
+    if (ownResults && own.length > 0) {
       const base = estimate - (general ?? 0) + (merged ?? 0)
-      parts.own = round(((100 * weighted.wins) / weighted.games - base) * (weighted.games / (weighted.games + PULL_OWN)))
+      parts.own = round(((100 * weighted.wins) / weighted.games - base) * share)
     }
     const wins = own.filter(({ win }) => win).length
     const gold = own.flatMap(({ gold }) => gold ?? [])
@@ -154,12 +157,13 @@ export function createCounters({ games, average, values, strength, notes, champi
     return {
       champion,
       opponent,
-      total: round(parts.average + parts.champion + (lane ?? 0) + (parts.own ?? 0)),
+      total: round(parts.average + (parts.champion ?? 0) + (lane ?? 0) + (parts.own ?? 0)),
       parts,
       lane,
       sources: sources.map(({ source, games, edge, patch }) => ({ source, games, edge: round(edge), patch })),
       wins,
       losses: own.length - wins,
+      share: Math.round(100 * share),
       gold: gold.length > 0 ? Math.round(gold.reduce((sum, value) => sum + value, 0) / gold.length) : null,
       mark: note?.mark ?? null,
       note: note?.note ?? '',
@@ -167,8 +171,8 @@ export function createCounters({ games, average, values, strength, notes, champi
   }
 
   /** Lane opponents of a role with the number of own games against them, the most met first. */
-  function met(role: Role, since = 0): { champion: Champion; games: Game[] }[] {
-    const found = group(inLane.filter((game) => game.role === role && game.startedAt >= since), ({ opponent }) => String(opponent!.id))
+  function met(role: Role): { champion: Champion; games: Game[] }[] {
+    const found = group(inLane.filter((game) => game.role === role), ({ opponent }) => String(opponent!.id))
     return [...found.values()]
       .map((games) => ({ champion: names.get(games[0]!.opponent!.id)!, games }))
       .sort((a, b) => b.games.length - a.games.length || a.champion.name.localeCompare(b.champion.name))
@@ -200,44 +204,6 @@ export function createCounters({ games, average, values, strength, notes, champi
         .filter(({ id }) => id !== member.champion.id)
         .map((opponent) => row(member, opponent))
         .sort((a, b) => a.total - b.total || a.opponent.name.localeCompare(b.opponent.name))
-    },
-
-    /** spec: CNTR-011 — `members` are those of the role, the ones shown first. */
-    bans(role: Role, members: PoolMember[], shown: number): BanRow[] {
-      if (members.length === 0) return []
-      const recent = met(role, now - RECENT)
-      const all = recent.reduce((sum, { games }) => sum + games.length, 0)
-      const meetings = new Map(recent.map(({ champion, games }) => [champion.id, games]))
-      // spec: CNTR-011.S5
-      const played = members.some(({ recent }) => recent > 0)
-      const weights = members.map(({ recent }) => (played ? recent : 1))
-      // spec: CNTR-011.S3 — without public numbers there is no share to weigh against.
-      const pull = strength.common(role).length > 0 ? PULL_OWN : 0
-      return opponentsIn(role, recent.map(({ champion }) => champion))
-        .map((champion): BanRow => {
-          const values = members.map((member) => {
-            // A champion cannot meet itself.
-            if (member.champion.id === champion.id) return null
-            return swing(row(member, champion))
-          })
-          const counted = values.flatMap((value, i) => (value === null ? [] : [{ value, weight: weights[i]! }]))
-          const weight = counted.reduce((sum, each) => sum + each.weight, 0)
-          const points = weight > 0 ? counted.reduce((sum, each) => sum + each.value * each.weight, 0) / weight : 0
-          const games = meetings.get(champion.id) ?? []
-          const met = (100 * (games.length + pull * strength.share(champion.id, role))) / (all + pull)
-          const wins = games.filter(({ win }) => win).length
-          return {
-            champion,
-            // Points and percent: 3 of 100 games lost more in 7 of 100 games are 2.1 in 1,000.
-            cost: round(Math.max(0, -points * met) / 10),
-            met: round(met),
-            points: round(points),
-            wins,
-            losses: games.length - wins,
-            values: values.slice(0, shown),
-          }
-        })
-        .sort((a, b) => b.cost - a.cost || a.points - b.points || a.champion.name.localeCompare(b.champion.name))
     },
   }
 }

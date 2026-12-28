@@ -7,7 +7,7 @@ import { SyncStatus } from './SyncStatus'
 import { ago, wholeNumber } from './time'
 import { useNow } from './useNow'
 
-export type Page = 'overview' | 'statistics' | 'champion' | 'pool' | 'matchups' | 'counter' | 'bans' | 'settings'
+export type Page = 'overview' | 'statistics' | 'champion' | 'pool' | 'matchups' | 'counter' | 'settings'
 
 interface Props {
   page: Page
@@ -61,9 +61,6 @@ export function Shell(props: Props) {
         <h2>{t('nav.inGame')}</h2>
         <button className="nav" {...link('counter')}>
           {t('nav.counter')}
-        </button>
-        <button className="nav" {...link('bans')}>
-          {t('nav.bans')}
         </button>
         <Accounts accounts={accounts} highlighted={highlighted} onSelect={onSelect} onAdd={onAdd} />
       </nav>

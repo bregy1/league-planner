@@ -21,7 +21,6 @@ import type {
   Account,
   AddResult,
   AppState,
-  BanPage,
   Champion,
   ChampionPage,
   ChampionPool,
@@ -149,7 +148,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
   }
 
   /** What the pages about counters need: the games, the pool and what the sources say about it. */
-  async function counterBase() {
+  async function counterBase(ownResults: boolean) {
     const found = await select({ period: 'all', queue: null, role: null })
     if (found.kind === 'empty') return found
     const strength = strengths(await store.championStats())
@@ -160,8 +159,8 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
       store.champions(),
     ])
     const names = new Map(champions.map((champion) => [champion.id, champion]))
-    const counters = createCounters({ games: found.games, average, values, strength, notes, champions: names, now: clock.now() })
-    return { kind: 'pool' as const, members, counters, names }
+    const counters = createCounters({ games: found.games, average, values, strength, notes, champions: names, now: clock.now(), ownResults })
+    return { kind: 'pool' as const, members, counters, names, strength }
   }
 
   /** spec: CNTR-001.S1, CNTR-008.S2, CNTR-012 */
@@ -285,9 +284,15 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
 
     getChampions: (): Promise<Champion[]> => store.champions(),
 
+    /** spec: POOL-007.S7 */
+    async getPlayedIn(): Promise<Partial<Record<Role, number[]>>> {
+      const { common } = strengths(await store.championStats())
+      return Object.fromEntries(ROLES.map((role) => [role, common(role)] as const).filter(([, champions]) => champions.length > 0))
+    },
+
     /** spec: CNTR-005, CNTR-006 */
-    async getCounterPick(wantedRole: Role | null, enemyId: number | null): Promise<Empty | CounterPick> {
-      const base = await counterBase()
+    async getCounterPick(wantedRole: Role | null, enemyId: number | null, ownResults: boolean): Promise<Empty | CounterPick> {
+      const base = await counterBase(ownResults)
       if (base.kind === 'empty') return base
       const { members, counters, names } = base
       const role = wantedRole ?? usualRole(members, (each) => counters.metIn(each))
@@ -296,6 +301,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
       const own = members.filter((member) => member.role === role)
       return {
         kind: 'counter',
+        ownResults,
         role,
         enemy,
         often,
@@ -306,37 +312,22 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
     },
 
     /** spec: CNTR-007 */
-    async getMatchups(championId: number | null): Promise<Empty | MatchupPage> {
-      const base = await counterBase()
+    async getMatchups(championId: number | null, ownResults: boolean): Promise<Empty | MatchupPage> {
+      const base = await counterBase(ownResults)
       if (base.kind === 'empty') return base
-      const { members, counters } = base
+      const { members, counters, strength } = base
       const pool = members.flatMap(({ champion, role, games }) => (role ? [{ champion, role, games }] : []))
       const chosen = members.filter(({ role }) => role !== null)
       const member = chosen.find(({ champion }) => champion.id === championId) ?? chosen[0]
       return {
         kind: 'matchups',
+        ownResults,
         champion: member?.champion ?? null,
         role: member?.role ?? null,
-        estimate: member?.estimate ?? 0,
+        estimate: !member ? 0 : ownResults ? member.estimate : 50 + (strength.of(member.champion.id, member.role) ?? 0),
         pool,
         rows: member ? counters.against(member) : [],
         public: await publicState(members, member ? [member] : []),
-      }
-    },
-
-    /** spec: CNTR-011 */
-    async getBans(wantedRole: Role | null): Promise<Empty | BanPage> {
-      const base = await counterBase()
-      if (base.kind === 'empty') return base
-      const { members, counters } = base
-      const role = wantedRole ?? usualRole(members, (each) => counters.metIn(each))
-      const own = members.filter((member) => member.role === role)
-      return {
-        kind: 'bans',
-        role,
-        champions: own.slice(0, 4).map(({ champion }) => champion),
-        rows: counters.bans(role, own, 4),
-        public: await publicState(members, own),
       }
     },
 

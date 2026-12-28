@@ -1,15 +1,17 @@
 import { ROLES, type Role } from './match'
 import { likelyRange, matchups, OFTEN, sortMatchups, type Game } from './stats'
-import type {
-  Champion,
-  Learning,
-  PoolColumn,
-  PoolEntry,
-  PoolNumbers,
-  PoolRow,
-  PoolStatus,
-  RatingCheck,
-  Suggestion,
+import {
+  FEW,
+  RATING_STEPS,
+  type Champion,
+  type Learning,
+  type PoolColumn,
+  type PoolEntry,
+  type PoolNumbers,
+  type PoolRow,
+  type PoolStatus,
+  type RatingCheck,
+  type Suggestion,
 } from './types'
 
 export interface PoolInput {
@@ -97,9 +99,9 @@ function mainRole(games: Game[]): Role | null {
 /** spec: POOL-006 */
 function checkRating(rating: number | null, games: number, difference: number): RatingCheck {
   if (rating === null) return 'none'
-  if (games < 10) return 'few'
+  if (games < FEW) return 'few'
   const size = Math.abs(difference)
-  const away = size <= 0.7 + NOISE ? 0 : size <= 2 + NOISE ? 1 : 2
+  const away = size <= RATING_STEPS.even + NOISE ? 0 : size <= RATING_STEPS.bit + NOISE ? 1 : 2
   const apart = rating - (3 + Math.sign(difference) * away)
   return apart >= 2 ? 'above' : apart <= -2 ? 'below' : 'matches'
 }
@@ -218,9 +220,8 @@ export interface PoolMember {
   champion: Champion
   /** Null when it was never played in a known role. */
   role: Role | null
-  /** All games in this role, and those of the last 90 days. */
+  /** All games in this role. */
   games: number
-  recent: number
   estimate: number
 }
 
@@ -230,7 +231,7 @@ export function poolMembers(input: PoolInput, numbers: PoolNumbers, usualRole: (
   const played = new Map(byChampion(games).map((each) => [each.champion.id, each.games]))
   const member = (champion: Champion, role: Role | null, estimate: number): PoolMember => {
     const own = (played.get(champion.id) ?? []).filter((game) => game.role === role)
-    return { champion, role, estimate, games: own.length, recent: own.filter(({ startedAt }) => startedAt >= now - RECENT).length }
+    return { champion, role, estimate, games: own.length }
   }
   const learning = entries.flatMap(({ champion, plan }) => {
     if (!plan) return []

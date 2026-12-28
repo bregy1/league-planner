@@ -60,13 +60,22 @@ type Role = (typeof ROLES)[number]
 export type PublicPairs = [champion: number, role: Role, edges: Record<number, [opgg: number, lolalytics: number]>][]
 
 /** Public numbers as if they had been loaded `ago` before now. All champions win half of their games in general. */
-export async function seedPublic(folder: string, pairs: PublicPairs, { ago = HOUR, patch = '16.24', games = 9_000 } = {}) {
+interface PublicOptions {
+  ago?: number
+  patch?: string
+  games?: number
+  /** The champions of each role, the most played first. Without it all of them in every role. */
+  played?: Partial<Record<Role, number[]>>
+}
+export async function seedPublic(folder: string, pairs: PublicPairs, { ago = HOUR, patch = '16.24', games = 9_000, played }: PublicOptions = {}) {
   const opened = openStore(dataFile(folder), 'drizzle')
   if (!opened.ok) throw new Error(opened.problem)
   const { store } = opened
   const at = Date.now() - ago
   const load = { askedAt: at, loadedAt: at, patch, games, missing: false, newerSince: null }
-  const stats = ROLES.flatMap((role) => ALL_CHAMPIONS.map(({ key }) => ({ role, championId: Number(key), games: 10_000, wins: 5_000 })))
+  const stats = ROLES.flatMap((role) =>
+    (played ? (played[role] ?? []) : ALL_CHAMPIONS.map(({ key }) => Number(key))).map((championId, i) => ({ role, championId, games: 10_000 - i * 100, wins: 5_000 - i * 50 })),
+  )
   await store.savePublic({ ...load, source: 'opgg', championId: 0, role: 'TOP' }, { stats }, at)
   for (const [championId, role, edges] of pairs) {
     for (const [i, source] of (['opgg', 'lolalytics'] as const).entries()) {

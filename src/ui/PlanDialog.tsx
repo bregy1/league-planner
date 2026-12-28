@@ -1,10 +1,11 @@
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ROLES, type Role } from '../core/match'
 import { GOAL, NOTE_LENGTH, type Learning } from '../core/types'
 import { Champion } from './Champion'
 import { ChampionSearch, championNamed } from './ChampionSearch'
 import { Dialog } from './Dialog'
-import { wholeNumber } from './time'
+import { count, wholeNumber } from './time'
 import { useAnswer } from './useAnswer'
 
 interface Props {
@@ -16,12 +17,14 @@ interface Props {
   onClose(): void
 }
 
-/** The dialog of SCR-pool. spec: POOL-007.S1, POOL-007.S4, POOL-007.S5 */
+/** The dialog of SCR-pool. spec: POOL-007.S1, POOL-007.S4, POOL-007.S5, POOL-007.S7 */
 export function PlanDialog({ entry, plan, attempt, locale, onClose }: Props) {
   const { t } = useTranslation()
   const id = useId()
   const form = useRef<HTMLFormElement>(null)
   const champions = useAnswer(() => window.api.getChampions(), []) ?? []
+  const playedIn = useAnswer(() => window.api.getPlayedIn(), []) ?? {}
+  const [role, setRole] = useState<Role | null>(null)
   const [name, setName] = useState('')
   const [goal, setGoal] = useState(String(entry?.goal ?? GOAL.standard))
   const [note, setNote] = useState(entry?.note ?? '')
@@ -29,6 +32,7 @@ export function PlanDialog({ entry, plan, attempt, locale, onClose }: Props) {
   const [tried, setTried] = useState(false)
   const [failed, setFailed] = useState(false)
 
+  const inRole = (role && playedIn[role])?.flatMap((id) => champions.find((each) => each.id === id) ?? [])
   const taken = new Set(plan.map(({ champion }) => champion.id))
   const champion = entry?.champion ?? championNamed(champions, name)
   const games = Number(goal)
@@ -49,6 +53,15 @@ export function PlanDialog({ entry, plan, attempt, locale, onClose }: Props) {
       {tried && problems[name]}
     </p>
   )
+
+  /** spec: POOL-007.S7 */
+  function chooseRole(next: Role | null) {
+    setRole(next)
+    setName('')
+    const search = form.current!.querySelector<HTMLElement>(`[id="${id}-champion"]`)!
+    search.focus()
+    if (next) search.click()
+  }
 
   async function submit(event: FormEvent, close: () => void) {
     event.preventDefault()
@@ -73,6 +86,17 @@ export function PlanDialog({ entry, plan, attempt, locale, onClose }: Props) {
           ) : (
             <div>
               <label htmlFor={`${id}-champion`}>{t('pool.dialog.champion')}</label>
+              {/* spec: POOL-007.S8 */}
+              {Object.keys(playedIn).length > 0 && (
+                <div className="roleTabs" role="group" aria-label={t('pool.dialog.role')}>
+                  {[null, ...ROLES].map((each) => (
+                    <button key={each} type="button" aria-pressed={each === role} onClick={() => chooseRole(each)}>
+                      {t(each ? `role.${each}` : 'filter.role.all')}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {inRole && <p className="hint">{t('pool.dialog.role.about', count(locale, inRole.length))}</p>}
               <ChampionSearch
                 id={`${id}-champion`}
                 invalid={tried && problems.champion !== ''}
@@ -82,7 +106,9 @@ export function PlanDialog({ entry, plan, attempt, locale, onClose }: Props) {
                 value={name}
                 onChange={setName}
                 onChoose={(chosen) => setName(chosen.name)}
-                {...{ champions, taken, attempt }}
+                champions={inRole ?? champions}
+                all={inRole !== undefined}
+                {...{ taken, attempt }}
               />
               {error('champion')}
             </div>

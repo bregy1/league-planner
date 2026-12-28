@@ -3,7 +3,7 @@ import type { FakePlayer, GameOptions } from '../fakeRiot'
 import { enterKey, GOOD_KEY, launch, newFolder, startFakeRiot, updated, type Running } from './helpers'
 import { seed, seedPublic, type PublicPairs } from './seed'
 
-const [AHRI, DARIUS, LEBLANC, YASUO, ZED, SYLAS, VIKTOR, LUX, SYNDRA] = [103, 122, 7, 157, 238, 517, 112, 99, 134]
+const [AHRI, DARIUS, LEBLANC, YASUO, ZED, SYLAS, VIKTOR, SYNDRA] = [103, 122, 7, 157, 238, 517, 112, 134]
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
 const MIDDLE = 'MIDDLE'
@@ -75,14 +75,19 @@ const mark = (page: Page, name: 'Hard' | 'Easy') => page.getByRole('group', { na
 const detail = (page: Page) => page.locator('.detail')
 const numberIn = async (text: Locator) => Number((await text.innerText()).replace(',', '.').replace('−', '-').replace(/[^\d.-]/g, ''))
 
-test('@spec CNTR-005.S1 CNTR-005.S2 CNTR-005.S4 CNTR-006.S1 CNTR-008.S1 what to play into a pick, with all parts', async () => {
+async function sumOfParts(page: Page) {
+  const parts = await detail(page).locator('dd.part').all()
+  return (await Promise.all(parts.map(numberIn))).reduce((sum, value) => sum + value, 0)
+}
+
+test('@spec CNTR-005.S1 CNTR-005.S2 CNTR-005.S4 CNTR-006.S1 CNTR-008.S1 CNTR-008.S5 what to play into a pick, with all parts', async () => {
   const { page } = await open('Counter pick')
   // The usual role and the opponent met most.
   await expect(page.getByLabel('Role', { exact: true })).toHaveValue(MIDDLE)
   await expect(page.getByRole('heading', { name: 'What I can play into Zed' })).toBeVisible()
   await expect(names(page)).toHaveText(['Ahri', 'LeBlanc', 'Syndra'])
   await expect(cell(page, 'Ahri', 'matchup')).toHaveText(/^-2[.,]7$/)
-  await expect(cell(page, 'Ahri', 'record')).toHaveText(/^6–2 75%$/)
+  await expect(cell(page, 'Ahri', 'record')).toHaveText('75% of 8')
   const best = region(page, 'They picked')
   await expect(best.locator('.numbers > div')).toHaveCount(3)
   await expect(best).toContainText(/a tie with Ahri/)
@@ -91,11 +96,10 @@ test('@spec CNTR-005.S1 CNTR-005.S2 CNTR-005.S4 CNTR-006.S1 CNTR-008.S1 what to 
   // The parts of the chosen row add up to its total.
   await row(page, 'LeBlanc').click()
   await expect(detail(page)).toContainText('LeBlanc into Zed')
-  const values = detail(page).locator('dd')
-  const parts = await Promise.all([0, 1, 2, 3, 6].map((i) => numberIn(values.nth(i))))
-  const total = await numberIn(values.nth(7))
-  expect(parts.reduce((sum, value) => sum + value, 0)).toBeCloseTo(total, 6)
-  expect(total).toBe(await numberIn(cell(page, 'LeBlanc', 'total')))
+  await expect(detail(page).locator('dd.part')).toHaveCount(5)
+  expect(await sumOfParts(page)).toBeCloseTo(await numberIn(cell(page, 'LeBlanc', 'total')), 6)
+  expect(await numberIn(detail(page).locator('dd.sum'))).toBe(await numberIn(cell(page, 'LeBlanc', 'total')))
+  await expect(detail(page).getByRole('heading', { level: 3 })).toHaveText(['My results', 'Public numbers'])
   await expect(detail(page)).toContainText(/OP.GG, 9.000 games/)
 
   await page.getByRole('combobox', { name: 'Enemy champion' }).fill('ya')
@@ -133,9 +137,6 @@ test('@spec CNTR-005.S3 a role without a champion leads to the champion pool', a
   await expect(page.getByRole('heading', { name: 'Nobody for this role: Jungle' })).toBeVisible()
   // Nothing about public numbers, which are there for the other roles.
   await expect(page.getByRole('main')).not.toContainText('no public numbers yet')
-  await go(page, 'Bans')
-  await expect(page.getByRole('heading', { name: 'Nobody for this role: Jungle' })).toBeVisible()
-  await expect(page.getByRole('main')).not.toContainText('no public numbers yet')
   await page.getByRole('button', { name: 'Open champion pool' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Champion pool' })).toBeVisible()
 })
@@ -171,11 +172,23 @@ test('@spec CNTR-006 the search knows the champions as soon as they are loaded',
   await expect(page.getByRole('option', { name: 'Viktor' })).toBeVisible()
 })
 
-test('@spec CNTR-007.S1 CNTR-007.S2 CNTR-007.S3 CNTR-007.S4 all opponents of one champion', async () => {
+test('@spec CNTR-007.S1 CNTR-007.S2 CNTR-007.S3 CNTR-007.S4 CNTR-007.S5 all opponents of one champion', async () => {
   const { page } = await open('Matchups', { games: [...GAMES, ...many(1, 0, AHRI, 9_999)] })
-  const own = page.getByLabel('My champion', { exact: true })
-  await expect(own.locator('option')).toHaveText(['Ahri, Mid (14)', 'LeBlanc, Mid (7)', 'Syndra, Mid (6)'])
-  await expect(own).toHaveValue(String(AHRI))
+  const own = page.getByRole('combobox', { name: 'My champion' })
+  const offered = page.getByRole('option')
+  await expect(offered).toHaveCount(0)
+  await own.click()
+  await expect(offered).toHaveText(['AhriMid, 14', 'LeBlancMid, 7', 'SyndraMid, 6'])
+  // Every letter narrows the list, and the order stays.
+  await page.keyboard.type('a')
+  await expect(offered).toHaveText(['AhriMid, 14', 'LeBlancMid, 7', 'SyndraMid, 6'])
+  await page.keyboard.type('n')
+  await expect(offered).toHaveText(['LeBlancMid, 7'])
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.press('Delete')
+  await expect(offered).toHaveCount(3)
+  await page.keyboard.press('Escape')
+  await expect(offered).toHaveCount(0)
   await expect(names(page).first()).toHaveText('Zed')
   await expect(list(page).locator('.divider')).toHaveText([/^Hard, 1$/, /^Even, \d+$/, /^Easy, 1$/])
   const top = region(page, 'Key numbers')
@@ -184,11 +197,71 @@ test('@spec CNTR-007.S1 CNTR-007.S2 CNTR-007.S3 CNTR-007.S4 all opponents of one
   await expect(top.locator('.numbers > div').nth(2)).toContainText(/Met most.*Zed.*6–2/)
   await expect(cell(page, 'Zed', 'last')).toHaveText('+200')
   // Met once, but no source knows this champion.
-  await expect(list(page).locator('tbody tr').filter({ hasText: '0–1' })).toHaveCount(1)
+  await expect(list(page).locator('tbody tr').filter({ hasText: '0% of 1' })).toHaveCount(1)
 
-  await own.selectOption(String(LEBLANC))
+  await expect(top).toContainText('Ahri')
+  await own.click()
+  await page.keyboard.type('leb')
+  await page.keyboard.press('Enter')
   await expect(names(page).first()).toHaveText('Yasuo')
   await expect(top).toContainText('LeBlanc')
+  await expect(own).toHaveValue('')
+  // The same with the arrow keys, and with the mouse.
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(top).toContainText('Syndra')
+  // Leaving the open list without a text chooses nothing.
+  for (const keys of [[], ['a', 'Backspace']]) {
+    await own.click()
+    for (const key of keys) await page.keyboard.press(key)
+    await expect(offered).toHaveCount(3)
+    await page.keyboard.press('Tab')
+    await expect(offered).toHaveCount(0)
+    await expect(top).toContainText('Syndra')
+  }
+  await own.click()
+  await offered.first().click()
+  await expect(top).toContainText('Ahri')
+})
+
+test('@spec CNTR-013.S1 CNTR-013.S2 CNTR-013.S3 CNTR-013.S4 CNTR-008.S4 with and without my own results', async () => {
+  const { page } = await open('Counter pick', { games: [...GAMES, ...many(5, 5, AHRI, ZED)] })
+  const mine = page.getByRole('checkbox', { name: 'Include my results' })
+  await expect(mine).toBeChecked()
+  await expect(names(page)).toHaveText(['Ahri', 'LeBlanc', 'Syndra'])
+  await expect(detail(page)).toContainText(/13 games count for 1[12]% of the result\./)
+  await expect(detail(page)).not.toContainText('say little')
+  await row(page, 'LeBlanc').click()
+  await expect(detail(page)).toContainText('7 games count for 7% of the result. Fewer than 10 say little.')
+  await mark(page, 'Hard').click()
+
+  await mine.uncheck()
+  await expect(names(page)).toHaveText(['LeBlanc', 'Ahri', 'Syndra'])
+  // Every champion wins 50% in general here, so only the matchup is left.
+  await expect(cell(page, 'LeBlanc', 'total')).toHaveText(/^51[.,]8%$/)
+  await expect(cell(page, 'Ahri', 'total')).toHaveText(/^47[.,]3%$/)
+  await expect(page.getByRole('main').locator('header').first()).toContainText('public numbers only, my results do not count')
+  await expect(region(page, 'They picked').locator('.numbers > div').first()).toContainText('LeBlanc')
+  await expect(detail(page).getByRole('heading', { level: 3 })).toHaveText(['Public numbers', 'My results, not counted'])
+  await expect(detail(page)).not.toContainText('count for')
+  expect(await sumOfParts(page)).toBeCloseTo(51.8, 6)
+  // What I have played and entered stays to be seen.
+  await expect(cell(page, 'Ahri', 'record')).toHaveText('85% of 13')
+  await expect(cell(page, 'LeBlanc', 'mark')).toHaveText('Hard')
+
+  // The other page follows, also after a visit somewhere else.
+  await go(page, 'Overview')
+  await go(page, 'Matchups')
+  await expect(mine).not.toBeChecked()
+  const top = region(page, 'Key numbers')
+  await expect(top).toContainText(/50[.,]0% for everybody in this role/)
+  await expect(cell(page, 'Zed', 'total')).toHaveText(/^47[.,]3%$/)
+  await expect(list(page).locator('.divider')).toHaveText([/^Hard, 1$/, /^Even, \d+$/, /^Easy, 1$/])
+  await mine.check()
+  await expect(top).toContainText('to expect against an average opponent')
+  await expect(cell(page, 'Zed', 'total')).not.toHaveText(/^47[.,]3%$/)
 })
 
 test('@spec CNTR-009.S1 CNTR-009.S2 CNTR-010.S1 CNTR-010.S3 CNTR-010.S4 a mark and a note stay on every page and after a restart', async () => {
@@ -259,24 +332,6 @@ test('@spec CNTR-010.S2 a note that cannot be stored stays in the field', async 
   await expect(note(again)).toHaveValue('Take exhaust')
 })
 
-test('@spec CNTR-011.S4 CNTR-011.S6 the bans, the most expensive first', async () => {
-  const pairs: PublicPairs = [...PUBLIC, [LUX, MIDDLE, { [ZED]: [-3, -3] }], [VIKTOR, MIDDLE, {}]]
-  const { page } = await open('Bans', { games: [...GAMES, ...many(5, 3, LUX, SYLAS), ...many(5, 3, VIKTOR, SYLAS)], pairs })
-  const bans = page.locator('table.bans')
-  await expect(bans.locator('tbody tr')).toHaveCount(12)
-  await expect(bans.locator('tbody th').first()).toHaveText('Zed')
-  await expect(bans.locator('thead th.own')).toHaveText(['Ahri', 'LeBlanc', 'Syndra', 'Lux'])
-  await expect(region(page, 'Key numbers')).toContainText(/Costs me the most.*Zed.*wins in 1.000 games/)
-  const costs = await bans.locator('tbody td.estimate').allInnerTexts()
-  expect(costs.map((cost) => Number(cost.replace(',', '.')))).toEqual(costs.map((cost) => Number(cost.replace(',', '.'))).toSorted((a, b) => b - a))
-  // Good for the pool, so not worth a ban.
-  await page.getByRole('button', { name: 'Show all 17' }).click()
-  await expect(bans.locator('tbody tr')).toHaveCount(17)
-  await expect(bans.locator('tbody tr').filter({ hasText: 'Yasuo' }).locator('td.estimate')).toHaveText(/^0[.,]0$/)
-  // The own champion against itself.
-  await expect(bans.locator('tbody tr').filter({ has: page.locator('th', { hasText: 'Ahri' }) }).locator('td.number').nth(4)).toHaveText('–')
-})
-
 test('@spec CNTR-008.S2 CNTR-008.S3 CNTR-002.S1 both sources are named with a link, their age and their patch', async () => {
   const { app, page } = await open('Counter pick', { more: { ago: 20 * HOUR, patch: '16.23' } })
   const sources = page.locator('.foot')
@@ -334,13 +389,11 @@ test('@spec CNTR-012.S2 without a connection the stored numbers stay, with their
 test('@spec CNTR-012.S3 the pages work without any public number', async () => {
   riot.sources.fault = () => ({ status: 403 })
   const { page } = await open('Counter pick', { games: many(6, 4, DARIUS, ZED, { role: MIDDLE }), pairs: null })
-  await expect(cell(page, 'Darius', 'record')).toHaveText(/^4–2 67%$/)
+  await expect(cell(page, 'Darius', 'record')).toHaveText('67% of 6')
   await expect(cell(page, 'Darius', 'matchup')).toHaveText('no public numbers')
   await expect(page.getByRole('main').locator('header').first()).toContainText('no public numbers yet')
   await mark(page, 'Easy').click()
   await go(page, 'Matchups')
   await expect(names(page)).toHaveText(['Zed'])
   await expect(cell(page, 'Zed', 'mark')).toHaveText('Easy')
-  await go(page, 'Bans')
-  await expect(page.locator('table.bans tbody th')).toHaveText(['Zed'])
 })

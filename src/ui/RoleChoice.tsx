@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { ROLES, type Role } from '../core/match'
 import { Choice } from './Choice'
 
-/** The role of SCR-counter and SCR-bans, which share it. There is always one. spec: CNTR-005.S4 */
+/** The role of SCR-counter. There is always one. spec: CNTR-005.S4 */
 export function RoleChoice({ role, onChange }: { role: Role; onChange(role: Role): void }) {
   const { t } = useTranslation()
   return (

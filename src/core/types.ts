@@ -263,6 +263,10 @@ export interface PoolEntry {
 
 /** spec: POOL-006 — the own rating is above, below or like the results; there is none; or there are too few games to say. */
 export type RatingCheck = 'above' | 'below' | 'matches' | 'none' | 'few'
+/** spec: POOL-006, CNTR-008.S4 — fewer own games say too little. */
+export const FEW = 10
+/** spec: POOL-005, POOL-006 — up to so many points from the average are about the same, or a bit apart. */
+export const RATING_STEPS = { even: 0.7, bit: 2 }
 
 /** spec: POOL-001, POOL-002 — all rates are in percent and not rounded. */
 export interface PoolRow {
@@ -384,14 +388,15 @@ export interface MatchupRow {
   /** Win rate to expect, in percent (CNTR-004). */
   total: number
   parts: {
-    /** The player's average, in percent. */
+    /** The player's average, in percent. Without own results 50. */
     average: number
-    /** How far the estimate for the own champion is from the average. */
-    champion: number
-    /** The opponent in general. Null when unknown, like the next two. */
+    /** How far the estimate for the own champion is from the average. Without own results the champion in general, null when unknown. */
+    champion: number | null
+    /** The opponent in general. Null when unknown, like the next one. */
     opponent: number | null
     /** The merged matchup (CNTR-003). */
     matchup: number | null
+    /** What the own games in it change. Null without a game, or when they do not count. */
     own: number | null
   }
   /** Opponent in general and merged matchup together. Null without public numbers for this pair. */
@@ -401,6 +406,8 @@ export interface MatchupRow {
   /** Own games in it. */
   wins: number
   losses: number
+  /** For how many percent of the result they count, if they do. Few and old games count little. */
+  share: number
   /** Average gold difference at 15 minutes in own games. */
   gold: number | null
   mark: Mark | null
@@ -420,6 +427,8 @@ export interface PublicState {
 
 export interface CounterPick {
   kind: 'counter'
+  /** Whether the own results count, or only the public numbers (CNTR-013). */
+  ownResults: boolean
   role: Role
   /** Null when none was chosen and none was met in this role. */
   enemy: Champion | null
@@ -434,6 +443,8 @@ export interface CounterPick {
 
 export interface MatchupPage {
   kind: 'matchups'
+  /** Whether the own results count, or only the public numbers (CNTR-013). */
+  ownResults: boolean
   /** Null when the pool is empty. */
   champion: Champion | null
   role: Role | null
@@ -443,31 +454,6 @@ export interface MatchupPage {
   pool: { champion: Champion; role: Role; games: number }[]
   /** The hardest first. */
   rows: MatchupRow[]
-  public: PublicState
-}
-
-export interface BanRow {
-  champion: Champion
-  /** Wins this champion takes from the player in 1,000 games. */
-  cost: number
-  /** In how many percent of the games in this role it is met. */
-  met: number
-  /** Points it takes from the own champions together; negative is hard. */
-  points: number
-  wins: number
-  losses: number
-  /** Points for each of `champions`, in their order. */
-  /** Null for the opponent itself. */
-  values: (number | null)[]
-}
-
-export interface BanPage {
-  kind: 'bans'
-  role: Role
-  /** The own champions played most in this role, four at most. Empty when the pool has none in it. */
-  champions: Champion[]
-  /** The highest cost first. */
-  rows: BanRow[]
   public: PublicState
 }
 
@@ -490,6 +476,8 @@ export interface Api {
   getPool(): Promise<ChampionPool>
   /** Every champion of the game by name, for the learning plan. */
   getChampions(): Promise<Champion[]>
+  /** The champions played in each role by everybody, the most played first. Empty while nothing was loaded. */
+  getPlayedIn(): Promise<Partial<Record<Role, number[]>>>
   /** Null takes the rating away. */
   rateChampion(championId: number, rating: number | null): Promise<void>
   /** Null: the app sorts it by itself. Either way the champion leaves the learning plan. */
@@ -497,11 +485,9 @@ export interface Api {
   /** Adds a champion to the learning plan, or changes goal and note of one that is in it. */
   savePlan(championId: number, goal: number, note: string): Promise<void>
   /** Null: the role played most, and the opponent met most in it. */
-  getCounterPick(role: Role | null, enemyId: number | null): Promise<Empty | CounterPick>
+  getCounterPick(role: Role | null, enemyId: number | null, ownResults: boolean): Promise<Empty | CounterPick>
   /** Null: the most played champion of the pool. */
-  getMatchups(championId: number | null): Promise<Empty | MatchupPage>
-  /** Null: the role played most. */
-  getBans(role: Role | null): Promise<Empty | BanPage>
+  getMatchups(championId: number | null, ownResults: boolean): Promise<Empty | MatchupPage>
   setMark(championId: number, opponentId: number, mark: Mark | null): Promise<void>
   /** An empty text takes the note away. */
   saveMatchupNote(championId: number, opponentId: number, note: string): Promise<void>
