@@ -5,6 +5,7 @@ import { PUBLIC_SOURCES, type PublicSource } from '../core/types'
 import type { PublicLoad, Store } from '../data/store'
 import { SourceError } from '../sources/http'
 import type { Clock } from '../sources/limiter'
+import { logError } from './log'
 import type { Impossible, Lolalytics } from '../sources/lolalytics'
 import { opggName, type LaneRecord, type Opgg } from '../sources/opgg'
 
@@ -203,7 +204,7 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, chan
       const current = (stop = new AbortController())
       done = work(current.signal)
         .catch((error: unknown) => {
-          if (!current.signal.aborted) console.error(error)
+          if (!current.signal.aborted) logError('counters', error)
         })
         .finally(() => {
           stop = undefined

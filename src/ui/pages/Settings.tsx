@@ -15,7 +15,7 @@ interface Props {
   locale: string
 }
 
-/** SCR-settings. spec: SET-002, SET-005, SET-006, SET-009 */
+/** SCR-settings. spec: SET-002, SET-005, SET-006, SET-009, SET-014 */
 export function Settings({ keyEnd, keyRejected, sources, storage, locale }: Props) {
   const { t } = useTranslation()
   const [mode, setMode] = useState<'view' | 'replace' | 'saved'>('view')
@@ -79,6 +79,13 @@ export function Settings({ keyEnd, keyRejected, sources, storage, locale }: Prop
             ))}
           </tbody>
         </table>
+      </section>
+      <section className="panel">
+        <h2>{t('settings.log.title')}</h2>
+        <p className="hint">{t('settings.log.what')}</p>
+        <button type="button" onClick={() => void window.api.openLog()}>
+          {t('settings.log.open')}
+        </button>
       </section>
       <section className="panel">
         <h2>{t('settings.notice.title')}</h2>

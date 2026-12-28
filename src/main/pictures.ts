@@ -6,6 +6,7 @@ import type { DataDragon } from '../sources/dataDragon'
 import { SourceError } from '../sources/http'
 import type { Clock } from '../sources/limiter'
 import type { Problem } from '../core/types'
+import { logError } from './log'
 
 interface Parts {
   folder: string
@@ -47,7 +48,7 @@ export function createPictures({ folder, store, dataDragon, clock, changed }: Pa
       if (error instanceof SourceError) {
         if (!ONLY_THIS.includes(error.problem)) failures++
         await store.recordError('dataDragon', clock.now(), error.problem)
-      } else console.error(error)
+      } else logError('pictures', error)
       return null
     } finally {
       changed()

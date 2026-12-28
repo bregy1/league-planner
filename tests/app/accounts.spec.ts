@@ -1,8 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
-import { rmSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { addAccount, connect, enterKey, firstKey, GOOD_KEY, launch, newFolder, SECOND_KEY, startFakeRiot, updated, type Running } from './helpers'
 import { seed } from './seed'
+import { shoot } from './teamSeed'
 
 const HOUR = 3_600_000
 
@@ -41,9 +42,9 @@ async function startWith(names: string[], gamesEach = 0) {
   await expect(footer(first.page)).toContainText('Data Dragon working')
   await first.app.close()
   await seed(folder, riot, players, ids)
-  const { app, page } = await start()
+  const { app, page, output } = await start()
   await updated(page)
-  return { app, page, players }
+  return { app, page, output, players }
 }
 
 const side = (page: Page) => page.getByRole('navigation')
@@ -283,6 +284,51 @@ test('@spec SET-005.S2 SET-005.S4 the last error of a source is gone as soon as 
   await expect(footer(page)).not.toContainText('failing')
   await expect(riotRow.getByRole('cell').nth(2)).toHaveText('–')
   await expect(riotRow.getByRole('cell').nth(3)).toHaveText('–')
+})
+
+test('@spec SET-014.S1 SET-014.S2 failures are in the log, without the key and without a Riot ID, and the button shows its folder', async () => {
+  const { app, page, output } = await startWith(['Rowan'], 2)
+  const log = join(folder, 'planner.log')
+  const lines = () => (existsSync(log) ? readFileSync(log, 'utf8').split('\n').slice(0, -1) : [])
+  // Nothing has failed yet.
+  expect(lines()).toEqual([])
+  riot.down = true
+  await addAccount(page, 'Secret Name#EUW')
+  await expect(page.getByRole('dialog', { name: 'Add account' }).getByRole('alert')).toBeVisible()
+  await expect.poll(() => lines().filter((line) => /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d  riot  server$/.test(line))).toHaveLength(1)
+  riot.down = false
+  await page.keyboard.press('Escape')
+
+  // Errors of the pages and of the main process, with a secret in each message. The app would show a window for the last one.
+  await app.evaluate((_electron, secret) => {
+    process.once('uncaughtException', () => {})
+    setTimeout(() => {
+      throw new RangeError(secret)
+    })
+    void Promise.reject(new SyntaxError(secret))
+  }, GOOD_KEY + ' Rowan#EUW')
+  await page.evaluate((secret) => {
+    setTimeout(() => {
+      throw new TypeError(secret)
+    })
+    void Promise.reject(new ReferenceError(secret))
+    void window.api.openGuide(999_999, 'TOP')
+  }, GOOD_KEY + ' Rowan#EUW')
+  await expect.poll(() => lines().map((line) => line.slice(21).replace(/ \w+:\d+:\d+$/, ' here')).sort()).toEqual(
+    expect.arrayContaining(['app  RangeError', 'app  SyntaxError', 'call openGuide  Error here', 'page  Error', 'page  ReferenceError', 'page  TypeError', 'riot  server']),
+  )
+  expect(readFileSync(log, 'utf8')).not.toMatch(/RGAPI|1111|Rowan|Secret|EUW|http/i)
+
+  await app.evaluate(({ shell }) => {
+    shell.showItemInFolder = (path) => void ((globalThis as { shown?: string }).shown = path)
+  })
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Open log folder' }).click()
+  await expect.poll(() => app.evaluate(() => (globalThis as { shown?: string }).shown)).toBe(log)
+  await shoot(app, page, 'settings')
+  // The errors above were meant to happen.
+  expect(output.filter((line) => line.startsWith('PAGE ERROR'))).toHaveLength(3)
+  output.length = 0
 })
 
 test('@spec SET-004.S2 an account that is not found asks for its current Riot ID', async () => {

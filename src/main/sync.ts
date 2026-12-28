@@ -5,6 +5,7 @@ import type { AccountRow, CourseRow, Link, Store } from '../data/store'
 import { SourceError } from '../sources/http'
 import type { Clock } from '../sources/limiter'
 import { LIST_SIZE, readCourse, readMatch, type Riot } from '../sources/riot'
+import { logError } from './log'
 
 const HOUR = 60 * 60 * 1000
 const DAY = 24 * HOUR
@@ -322,7 +323,7 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
         .catch((error: unknown) => {
           if (current.stop.signal.aborted) return
           failed = true
-          console.error(error)
+          logError('update', error)
         })
         .finally(() => {
           run = undefined

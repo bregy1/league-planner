@@ -524,5 +524,9 @@ export interface Api {
   changeFolder(action: FolderAction): Promise<FolderResult>
   /** Looks for the data again after a problem (SET-011.S2). */
   tryAgain(): Promise<void>
+  /** Shows the log file in the file manager (SET-014.S2). */
+  openLog(): Promise<void>
+  /** An error of the pages, for the log. The core keeps only what is safe (SET-014.S1). */
+  reportError(name: string, stack: string): Promise<void>
   onChange(listener: () => void): () => void
 }

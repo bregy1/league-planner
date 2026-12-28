@@ -49,6 +49,8 @@ const api: Api = {
   chooseFolder: (standard) => ipcRenderer.invoke('chooseFolder', standard),
   changeFolder: (action) => ipcRenderer.invoke('changeFolder', action),
   tryAgain: () => ipcRenderer.invoke('tryAgain'),
+  openLog: () => ipcRenderer.invoke('openLog'),
+  reportError: (name, stack) => ipcRenderer.invoke('reportError', name, stack),
   onChange(listener) {
     const handler = () => listener()
     ipcRenderer.on('changed', handler)

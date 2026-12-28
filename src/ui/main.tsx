@@ -13,6 +13,13 @@ import './teams.css'
 import './comparison.css'
 import './draft.css'
 
+// spec: SET-014
+const report = (error: unknown) => {
+  if (error instanceof Error) window.api.reportError(error.name, error.stack ?? '').catch(() => {})
+}
+addEventListener('error', ({ error }) => report(error))
+addEventListener('unhandledrejection', ({ reason }) => report(reason))
+
 const i18n = await startI18n()
 document.title = i18n.t('app.name')
 document.documentElement.lang = i18n.language

@@ -6,6 +6,7 @@ import { pipeline } from 'node:stream/promises'
 import { z } from 'zod'
 import type { DataProblem, FolderAction, FolderChoice, FolderResult } from '../core/types'
 import { copyBeforeUpdate } from '../data/store'
+import { logError, logWord } from './log'
 
 /** spec: A-44 */
 const OWN_FOLDER = 'League Team Planner'
@@ -92,11 +93,14 @@ class StorageError extends Error {
 }
 
 function reasonOf(error: unknown): Reason {
-  if (error instanceof StorageError) return error.reason
+  if (error instanceof StorageError) {
+    logWord('storage', error.reason)
+    return error.reason
+  }
+  logError('storage', error)
   const { code = '' } = error as { code?: string }
   if (code === 'ENOSPC') return 'full'
   if (['EACCES', 'EPERM', 'EROFS'].includes(code)) return 'notWritable'
-  console.error(error)
   return 'failed'
 }
 
@@ -117,7 +121,7 @@ async function attempt(step: () => unknown): Promise<boolean> {
     await step()
     return true
   } catch (error) {
-    console.error(error)
+    logError('storage', error)
     return false
   }
 }
