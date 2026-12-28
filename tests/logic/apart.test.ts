@@ -283,7 +283,7 @@ it('@spec SCOUT-010.S1 no own page changes with any call of the area "Team"', as
     ...{ store, sync, teamLoad, counterLoad, clock, riot: world.riotClient, changed: world.changed },
     reconnect: world.service.reconnectAccount,
   })
-  const comparison = createComparison({ store, sync, teamLoad, counterLoad, clock })
+  const comparison = createComparison({ store, teamLoad, counterLoad, clock })
   const loaded = async () => {
     await world.idle()
     expect(await pages()).toEqual(before)

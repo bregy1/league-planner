@@ -237,6 +237,11 @@
   color: var(--ink-head);
 }
 
+/* `Still` does the same for the half of the board under the mouse. Both together would move it twice as far. */
+.comparison:has(.board:hover) {
+  overflow-anchor: none;
+}
+
 /* The board: every row of a lane is as high as in the other four. */
 .comparison .work {
   display: grid;
@@ -246,6 +251,20 @@
 }
 .comparison .work > * {
   min-width: 0;
+}
+/* The hidden copy of the longest text keeps the height. */
+.comparison .unplaced {
+  grid-column: 1 / -1;
+  display: grid;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ink-head);
+}
+.comparison .unplaced > span {
+  grid-area: 1 / 1;
+}
+.comparison .unplaced > span + span {
+  visibility: hidden;
 }
 .comparison .boardBox {
   display: flex;
@@ -588,6 +607,10 @@
 .comparison .large > span {
   min-width: 0;
   line-height: 1.3;
+}
+.comparison .large em {
+  display: block;
+  font-style: normal;
 }
 .comparison .large b {
   display: block;

@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next'
 import type { Role } from '../../core/match'
 import { rankShort } from '../../core/rules'
-import type { ChampionUse, ComparisonPage, Lane, OurChampion, TheirChampion } from '../../core/team'
+import type { Ban, ChampionUse, ComparisonPage, Lane, OurChampion, TheirChampion } from '../../core/team'
 import type { Rank } from '../../core/types'
 import type { TeamView } from '../teams'
 
@@ -19,6 +19,12 @@ export const usesOf = (lane: Lane, side: Side): (TheirChampion | OurChampion)[] 
 export const usesIn = (page: ComparisonPage, side: Side) =>
   page.lanes.flatMap((lane) => usesOf(lane, side).map((use) => ({ side, role: lane.role, champion: use.champion.id, use })))
 
+/** One place for each enemy who plays it. spec: SCOUT-015.S5 */
+export const placesOf = ({ roles, champion }: Ban) => roles.map((role): Chosen => ({ side: 'them', role, champion: champion.id }))
+
+/** Nobody is in the lane, because the role of a player is not known yet. spec: SCOUT-011.S5 */
+export const isOpen = (page: ComparisonPage, lane: Lane, side: Side) => lane[side] === null && page.unplaced[side].length > 0
+
 /** What the player chose, as long as it is on the board, or else what they most likely want to see. spec: SCOUT-016.S4 */
 export function chosenIn(page: ComparisonPage, wanted: Chosen | null): Chosen | null {
   const all = [...usesIn(page, 'them'), ...usesIn(page, 'us')]
@@ -31,7 +37,7 @@ export function chosenIn(page: ComparisonPage, wanted: Chosen | null): Chosen | 
     const [x, y] = [amount(a.use), amount(b.use)]
     return y[0]! - x[0]! || y[1]! - x[1]! || y[2]! - x[2]!
   })
-  const ban = page.bans.map(({ role, champion }): Chosen => ({ side: 'them', role, champion: champion.id })).find((each) => from.some((one) => same(one, each)))
+  const ban = page.bans.flatMap(placesOf).find((each) => from.some((one) => same(one, each)))
   if (ban) return ban
   return most ? { side: most.side, role: most.role, champion: most.champion } : null
 }
@@ -47,3 +53,6 @@ export function rankName(t: TFunction, rank: Rank | null | undefined): string {
 
 /** Rounded as it is shown, and never "-0". */
 export const whole = (value: number) => Math.round(value) + 0
+
+/** "A and B" in the language of the page, which is not always the one of its numbers. */
+export const listed = (language: string, parts: string[]) => new Intl.ListFormat(language).format(parts)

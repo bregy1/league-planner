@@ -1,11 +1,12 @@
+import { Fragment } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Answered, ComparisonPage, TheirChampion } from '../../core/team'
+import type { Answered, Ban as BanData, ComparisonPage, Lane } from '../../core/team'
 import { Portrait } from '../Champion'
 import { publicHints } from '../PublicNumbers'
-import { count } from '../time'
+import { count, wholeNumber } from '../time'
 import { Tip } from '../Tip'
 import { Difference, show } from '../values'
-import { idOf, laneOf, same, whole, type Chosen } from './chosen'
+import { idOf, laneOf, listed, placesOf, same, whole, type Chosen } from './chosen'
 
 /** From here on a part of the ban value is a reason for it. */
 const REASON = 1
@@ -15,7 +16,7 @@ interface Props {
   chosen: Chosen | null
   onChoose(chosen: Chosen): void
   /** Marks the champion on the board as long as one points at its ban. */
-  onPoint(chosen: Chosen | null): void
+  onPoint(places: Chosen[]): void
   attempt: string
   locale: string
 }
@@ -23,9 +24,10 @@ interface Props {
 /** What is worth a ban, and what is played much and needs none. spec: SCOUT-013, SCOUT-015 */
 export function Bans({ page, chosen, onChoose, onPoint, attempt, locale }: Props) {
   const { t } = useTranslation()
-  const { lanes, bans, answered } = page
+  const { lanes, bans, answered, unplaced } = page
   const waiting = lanes.filter(({ them }) => them?.stage === 'mastery').map(({ them }) => them!.name)
   const follow = waiting.length > 0 && t('comparison.follow', { names: waiting.join(', ') })
+  const none = t('comparison.bans.none')
   const judged = lanes.some(({ them }) => them?.stage === 'games')
   const hints = lanes.some(({ us }) => us) ? publicHints(t, page.public, locale) : []
   const theirs = ({ role, champion }: Pick<Answered, 'role' | 'champion'>) => laneOf(page, role).theirs.find((each) => each.champion.id === champion.id)!
@@ -45,29 +47,30 @@ export function Bans({ page, chosen, onChoose, onPoint, attempt, locale }: Props
       {bans.length > 0 && (
         <ul className="cards">
           {bans.map((each) => {
-            const place: Chosen = { side: 'them', role: each.role, champion: each.champion.id }
+            const places = placesOf(each)
+            const [place] = places
             return (
-              <li key={idOf(place)}>
+              <li key={each.champion.id}>
                 <button
                   type="button"
                   className="ban"
-                  aria-pressed={same(chosen, place)}
+                  aria-pressed={places.some((one) => same(chosen, one))}
                   data-champion={each.champion.id}
-                  data-place={idOf(place)}
-                  onClick={() => onChoose(place)}
-                  onMouseEnter={() => onPoint(place)}
-                  onMouseLeave={() => onPoint(null)}
-                  onFocus={() => onPoint(place)}
-                  onBlur={() => onPoint(null)}
+                  data-place={idOf(place!)}
+                  onClick={() => onChoose(place!)}
+                  onMouseEnter={() => onPoint(places)}
+                  onMouseLeave={() => onPoint([])}
+                  onFocus={() => onPoint(places)}
+                  onBlur={() => onPoint([])}
                 >
-                  <Ban page={page} role={each.role} use={theirs(each)} attempt={attempt} locale={locale} />
+                  <Ban page={page} ban={each} attempt={attempt} locale={locale} />
                 </button>
               </li>
             )
           })}
         </ul>
       )}
-      {bans.length === 0 && <p className="wait">{judged || !follow ? t('comparison.bans.none') : follow}</p>}
+      {bans.length === 0 && <p className="wait">{judged ? none : follow || (unplaced.them.length > 0 ? t('comparison.bans.wait') : none)}</p>}
       {judged && (bans.length > 0 || answered.length > 0 || follow) && (
         <div className="free">
           {bans.length > 0 && <p className="rest">{t('comparison.bans.rest')}</p>}
@@ -104,35 +107,47 @@ export function Bans({ page, chosen, onChoose, onPoint, attempt, locale }: Props
 
 interface BanProps {
   page: ComparisonPage
-  role: Answered['role']
-  use: TheirChampion
+  ban: BanData
   attempt: string
   locale: string
 }
 
-/** spec: SCOUT-015.S1, SCOUT-015.S2 */
-function Ban({ page, role, use: { champion, share, ban }, attempt, locale }: BanProps) {
-  const { t } = useTranslation()
-  const { them, us } = laneOf(page, role)
-  const { betterOnIt, harderForUs, value, verdict } = ban!
-  const better = betterOnIt >= REASON
-  const harder = us !== null && harderForUs >= REASON
-  const reason = better && harder ? 'both' : better ? 'better' : harder ? 'harder' : 'share'
+/** spec: SCOUT-015.S1, SCOUT-015.S2, SCOUT-015.S5 */
+function Ban({ page, ban: { champion, roles, value, verdict }, attempt, locale }: BanProps) {
+  const { t, i18n } = useTranslation()
+  const lanes = roles.map((role) => laneOf(page, role))
+  const several = lanes.length > 1
+  const shares = lanes.map(({ theirs }) => show(t, locale, 'winRate', 100 * theirs.find((each) => each.champion.id === champion.id)!.share, 0))
+  const few = lanes.filter(({ them }) => them!.few)
   return (
     <>
       <Portrait champion={champion} attempt={attempt} />
       <span className="label">
         <b>{champion.name}</b>
-        <span>{`${them!.name}, ${t(`role.${role}`)}`}</span>
+        <span>{listed(i18n.language, lanes.map(({ role, them }) => `${them!.name}, ${t(`role.${role}`)}`))}</span>
       </span>
       <span className="points">
         <Difference value={whole(value)} digits={0} locale={locale} />
-        <span>{t('comparison.value')}</span>
+        <span>{t(several ? 'comparison.value.together' : 'comparison.value')}</span>
       </span>
       <span className="why">
-        <b>{t(`comparison.${verdict}`)}</b> {t(`comparison.reason.${reason}`, { share: show(t, locale, 'winRate', 100 * share, 0), name: us?.name })}
-        {them!.few && <> {t('comparison.reason.few', count(locale, them!.gamesInRole))}</>}
+        <b>{t(`comparison.${verdict}`)}</b>{' '}
+        {several
+          ? t('comparison.reason.several', { n: wholeNumber(locale, lanes.length), shares: listed(i18n.language, shares) })
+          : t(`comparison.reason.${reasonOf(lanes[0]!, champion.id)}`, { share: shares[0], name: lanes[0]!.us?.name })}
+        {few.map(({ role, them }) => {
+          const games = count(locale, them!.gamesInRole)
+          return <Fragment key={role}> {several ? t('comparison.takes.few', { ...games, name: them!.name }) : t('comparison.reason.few', games)}</Fragment>
+        })}
       </span>
     </>
   )
+}
+
+/** What makes the most of the value of one enemy. */
+function reasonOf({ theirs, us }: Lane, champion: number) {
+  const { betterOnIt, harderForUs } = theirs.find((each) => each.champion.id === champion)!.ban!
+  const better = betterOnIt >= REASON
+  const harder = us !== null && harderForUs >= REASON
+  return better && harder ? 'both' : better ? 'better' : harder ? 'harder' : 'share'
 }

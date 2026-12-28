@@ -9,7 +9,8 @@ import { count, day } from '../time'
 import { Tip } from '../Tip'
 import { useNow } from '../useNow'
 import { points, show } from '../values'
-import { idOf, rankName, same, SIDES, usesOf, type Chosen, type Side } from './chosen'
+import { idOf, isOpen, rankName, same, SIDES, usesOf, type Chosen, type Side } from './chosen'
+import { Still } from './Still'
 
 /** spec: SCOUT-012.S2 */
 export const MOST = 6
@@ -17,8 +18,8 @@ export const MOST = 6
 export interface BoardProps {
   page: ComparisonPage
   chosen: Chosen | null
-  /** Pointed at in the list of bans. */
-  pointed: Chosen | null
+  /** Where the ban is played that is pointed at in the list. */
+  pointed: Chosen[]
   /** All champions are shown, not only the most played. */
   all: boolean
   onAll(all: boolean): void
@@ -38,14 +39,14 @@ export function Board({ children, ...props }: BoardProps & { children: ReactNode
   const more = page.lanes.some((lane) => SIDES.some((side) => shownOf(lane, side, { ...props, all: false }).length < usesOf(lane, side).length))
   return (
     <section className="boardBox" aria-label={t('comparison.board')}>
-      <div className="board">
+      <Still className="board">
         {page.lanes.map((lane) => (
           <section key={lane.role} className="lane" aria-label={t(`role.${lane.role}`)} data-alone={!page.own || undefined}>
             <header>
               <h2>{t(`role.${lane.role}`)}</h2>
-              <Stand lane={lane} side="them" onPlay={onPlay} />
+              <Stand lane={lane} side="them" open={isOpen(page, lane, 'them')} onPlay={onPlay} />
             </header>
-            <Player lane={lane} side="them" onPlay={onPlay} locale={locale} />
+            <Player lane={lane} side="them" open={isOpen(page, lane, 'them')} onPlay={onPlay} locale={locale} />
             <Champions lane={lane} side="them" {...props} />
             <div className="band">
               <Rank player={lane.them} label={t('comparison.them')} locale={locale} />
@@ -53,13 +54,13 @@ export function Board({ children, ...props }: BoardProps & { children: ReactNode
             </div>
             {page.own && (
               <>
-                <Player lane={lane} side="us" onPlay={onPlay} locale={locale} />
+                <Player lane={lane} side="us" open={isOpen(page, lane, 'us')} onPlay={onPlay} locale={locale} />
                 <Champions lane={lane} side="us" {...props} />
               </>
             )}
           </section>
         ))}
-      </div>
+      </Still>
       <p className="key">
         <span>{t('comparison.legend.bar')}</span>
         <span>{t('comparison.legend.few', { few: FEW })}</span>
@@ -88,12 +89,12 @@ function shownOf(lane: Lane, side: Side, { page, chosen, all, pinned }: Pick<Boa
 }
 
 const isBan = ({ bans }: ComparisonPage, { side, role, champion }: Chosen) =>
-  side === 'them' && bans.some((ban) => ban.role === role && ban.champion.id === champion)
+  side === 'them' && bans.some((ban) => ban.roles.includes(role) && ban.champion.id === champion)
 
-type LaneProps = Pick<BoardProps, 'onPlay'> & { lane: Lane; side: Side }
+type LaneProps = Pick<BoardProps, 'onPlay'> & { lane: Lane; side: Side; open: boolean }
 
 /** The way to a substitute and back. spec: SCOUT-020 */
-function Stand({ lane, side, onPlay }: LaneProps) {
+function Stand({ lane, side, open, onPlay }: LaneProps) {
   const { t } = useTranslation()
   const now = lane[side]
   const choice = lane.choice[side]
@@ -113,22 +114,22 @@ function Stand({ lane, side, onPlay }: LaneProps) {
       className="stand"
       label={t('comparison.substitute.choose', { role: t(`role.${lane.role}`) })}
       value={now?.id ?? ''}
-      options={[...(now ? [] : [['', t('comparison.nobody')] as const]), ...choice.map(({ id, name }) => [id, name] as const)]}
+      options={[...(now ? [] : [['', t(open ? 'comparison.open' : 'comparison.nobody')] as const]), ...choice.map(({ id, name }) => [id, name] as const)]}
       onChange={(id) => onPlay(lane.role, side, choice.find((each) => each.id === id)!)}
     />
   )
 }
 
-function Player({ lane, side, onPlay, locale }: LaneProps & { locale: string }) {
+function Player({ lane, side, open, onPlay, locale }: LaneProps & { locale: string }) {
   const { t } = useTranslation()
   const player = lane[side]
   // spec: SCOUT-012.S5
   const also = side === 'them' && player?.also
   return (
     <div className={`player ${side}`}>
-      <b>{player?.name ?? t('comparison.nobody')}</b>
+      <b>{player?.name ?? t(open ? 'comparison.open' : 'comparison.nobody')}</b>
       {player?.substitute && <small>{t('comparison.substitute')}</small>}
-      {side === 'us' && <Stand lane={lane} side="us" onPlay={onPlay} />}
+      {side === 'us' && <Stand lane={lane} side="us" open={open} onPlay={onPlay} />}
       {also && (
         <Tip className="also" text={t('comparison.also.meaning', count(locale, also.games))}>
           {t('comparison.also', { role: t(`role.${also.role}`), champion: also.champion.name })}
@@ -160,7 +161,10 @@ function Champions({ lane, side, ...props }: BoardProps & { lane: Lane; side: Si
   const player = lane[side]
   const uses = shownOf(lane, side, props)
   // spec: SCOUT-012.S7
-  if (!player || uses.length === 0) return <p className={`list none ${side}`}>{t(player ? 'comparison.nothing' : 'comparison.nobody.text')}</p>
+  if (!player || uses.length === 0) {
+    const why = player ? 'comparison.nothing' : isOpen(page, lane, side) ? 'comparison.open.text' : 'comparison.nobody.text'
+    return <p className={`list none ${side}`}>{t(why)}</p>
+  }
   const placeOf = ({ champion }: ChampionUse): Chosen => ({ side, role: lane.role, champion: champion.id })
   const stop = uses.find(({ champion }) => champion.id === last) ?? uses.find((use) => same(chosen, placeOf(use))) ?? uses[0]
   return (
@@ -229,7 +233,7 @@ function Use({ use, place, ban, byMastery, reachable, onReach, chosen, pointed, 
     few && t('comparison.mark.few.meaning', { few: FEW }),
   ]
   const size = gone ? 22 : Math.round(Math.min(34, 17 + share * 28))
-  const look = ['chip', few && 'thin', ban && 'banned', same(pointed, place) && 'marked']
+  const look = ['chip', few && 'thin', ban && 'banned', pointed.some((each) => same(each, place)) && 'marked']
   return (
     <li className={gone ? 'use gone' : 'use'} data-champion={champion.id}>
       <Tip

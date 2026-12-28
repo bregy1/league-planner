@@ -313,10 +313,15 @@ it('@spec SCOUT-005.S1 corrects the same wrong Riot ID in every team that has it
   expect(await store.allAccounts()).toHaveLength(1)
 })
 
-it('@spec SCOUT-001.S4 takes a person who is in the team already once', async () => {
+it('@spec SCOUT-005.S3 tells whether a team that has the account has the person already', async () => {
   const id = await store.teams.save(enemy([player('Kai', ['Wrong#EUW']), player('Lu', ['Lu#EUW'])]), 1)
+  await store.teams.save(enemy([player('Mo', ['Mo#EUW'])], { name: 'Hawks' }), 1)
   const [wrong, lu] = await accountsOf(id)
-  expect(await store.teams.correct(wrong!.id, person('lu'), 'euw1', 3)).toEqual({ id: lu!.id, existed: true })
-  expect((await teamOf(id)).players.map((each) => each.accounts.map((row) => row.id))).toEqual([[], [lu!.id]])
-  expect((await store.allAccounts()).map((row) => row.id)).toEqual([lu!.id])
+  expect(await store.teams.holds(wrong!.id, person('lu'), 'euw1')).toBe(true)
+  // By the person, when the row knows who it is: whatever the name is now.
+  await store.changeAccount(lu!.id, { puuid: 'puuid-lu' }, 2)
+  expect(await store.teams.holds(wrong!.id, person('Renamed', 'puuid-lu'), 'euw1')).toBe(true)
+  // In another team only, or nowhere; and the account itself does not count.
+  expect(await store.teams.holds(wrong!.id, person('Mo'), 'euw1')).toBe(false)
+  expect(await store.teams.holds(wrong!.id, person('Wrong'), 'euw1')).toBe(false)
 })

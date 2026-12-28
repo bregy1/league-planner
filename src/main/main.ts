@@ -185,7 +185,7 @@ function start() {
     const own = createService({ store, keys, riot, sync, dataDragon, counterLoad, teamLoad, clock, locale: () => app.getSystemLocale(), changed })
     const reconnect = own.reconnectAccount
     const teams = createTeamService({ store, riot, sync, teamLoad, counterLoad, clock, changed, reconnect })
-    const service = { ...own, ...teams, ...createComparison({ store, sync, teamLoad, counterLoad, clock }) }
+    const service = { ...own, ...teams, ...createComparison({ store, teamLoad, counterLoad, clock }) }
     // Also so that a team is deleted in time while the app stays open (SCOUT-009.S1).
     const hourly = setInterval(teamLoad.start, HOUR)
     data = {

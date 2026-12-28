@@ -51,6 +51,8 @@ export interface TeamStore {
    * person, which may be a new one. No row becomes another person. No load for these teams may be running.
    */
   correct(accountId: string, found: Person, region: RegionId, at: number): Promise<{ id: string; existed: boolean }>
+  /** Whether a team that has this account has the person somewhere else already, so that a correction would be one too many. */
+  holds(accountId: string, found: Person, region: RegionId): Promise<boolean>
   /** Sets `checkedAt`, but not of an account that has become an own one in the meantime. */
   accountChecked(accountId: string, at: number): Promise<void>
   setRole(playerId: string, role: Role | null, at: number): Promise<void>
@@ -71,6 +73,10 @@ export interface Person {
 const isShown = (row: AccountRow) => row.own && row.removedAt === null
 /** Which of several rows with the same name is linked: an own one rather than one of another team. */
 const rank = (row: AccountRow) => (isShown(row) ? 0 : row.own ? 1 : 2)
+
+/** Without a player ID only the name can tell, like when an account is added. */
+const isPerson = (row: AccountRow, found: Person, region: RegionId) =>
+  row.puuid === null ? row.region === region && sameRiotId(`${row.name}#${row.tag}`, `${found.name}#${found.tag}`) : row.puuid === found.puuid
 
 /** `changed` is called when matches of accounts may have changed. */
 export function createTeamStore(db: Db, changed: () => void): TeamStore {
@@ -284,12 +290,7 @@ export function createTeamStore(db: Db, changed: () => void): TeamStore {
         const rows = tx.select().from(account).all()
         const old = rows.find((row) => row.id === accountId)
         if (!old) throw new Error('Unknown account')
-        // Without a player ID only the name can tell, like when an account is added.
-        const isThem = (row: AccountRow) =>
-          row.puuid === null
-            ? row.region === region && sameRiotId(`${row.name}#${row.tag}`, `${found.name}#${found.tag}`)
-            : row.puuid === found.puuid
-        const same = rows.filter(isThem).sort((a, b) => rank(a) - rank(b) || Number(b.id === old.id) - Number(a.id === old.id))[0]
+        const same = rows.filter((row) => isPerson(row, found, region)).sort((a, b) => rank(a) - rank(b) || Number(b.id === old.id) - Number(a.id === old.id))[0]
         const next = same ?? { ...newAccount(found.name, found.tag, region, at), puuid: found.puuid, nameCheckedAt: at }
         if (!same) tx.insert(account).values(next).run()
         // The sidebar's own update looks after an account that is shown there.
@@ -297,19 +298,31 @@ export function createTeamStore(db: Db, changed: () => void): TeamStore {
           tx.update(account).set({ ...found, notFound: false, nameCheckedAt: at, updatedAt: at }).where(eq(account.id, same.id)).run()
         }
         if (next.id !== old.id) {
-          for (const link of tx.select().from(teamAccount).where(eq(teamAccount.accountId, old.id)).all()) {
-            const { teamId } = tx.select().from(teamPlayer).where(eq(teamPlayer.id, link.playerId)).get()!
-            const players = playersOf(tx, teamId).map(({ id }) => id)
-            // spec: SCOUT-001.S4 — a team has a person once.
-            if (linksOf(tx, players).some((each) => each.accountId === next.id)) tx.delete(teamAccount).where(eq(teamAccount.id, link.id)).run()
-            else tx.update(teamAccount).set({ accountId: next.id, updatedAt: at }).where(eq(teamAccount.id, link.id)).run()
-          }
+          tx.update(teamAccount).set({ accountId: next.id, updatedAt: at }).where(eq(teamAccount.accountId, old.id)).run()
           cleanUp(tx, [old.id], at)
         }
         return { id: next.id, existed: same !== undefined }
       })
       changed()
       return result
+    },
+
+    /** spec: SCOUT-005.S3 */
+    async holds(accountId, found, region) {
+      const rows = db.select().from(account).all()
+      const players = db.select().from(teamPlayer).all()
+      const links = db
+        .select({ teamId: teamPlayer.teamId, accountId: teamAccount.accountId })
+        .from(teamAccount)
+        .innerJoin(teamPlayer, eq(teamPlayer.id, teamAccount.playerId))
+        .all()
+      // "Me" stands for every account in the sidebar.
+      const sidebar = rows.filter(isShown).map(({ id }) => id)
+      const withMe = players.filter(({ me }) => me).map(({ teamId }) => teamId)
+      const members = [...links, ...withMe.flatMap((teamId) => sidebar.map((id) => ({ teamId, accountId: id })))]
+      const teams = new Set(members.filter((each) => each.accountId === accountId).map(({ teamId }) => teamId))
+      const others = new Set(members.filter((each) => teams.has(each.teamId) && each.accountId !== accountId).map((each) => each.accountId))
+      return rows.some((row) => others.has(row.id) && isPerson(row, found, region))
     },
 
     async accountChecked(accountId, at) {

@@ -31,3 +31,55 @@ it('@spec SCOUT-002.S3 a damaged link does not stop the reading', () => {
   expect(readRiotIds(empty)).toEqual({ riotIds: [], unreadable: [empty], region: null })
   for (const text of ['op.gg/lol/multisearch/euw', 'op.gg/lol/multisearch/euw?summoners=%', '', '%%%']) expect(() => readRiotIds(text)).not.toThrow()
 })
+
+const read = (text: string) => {
+  const { riotIds, unreadable } = readRiotIds(text)
+  return { riotIds, unreadable }
+}
+
+it.each([
+  ['Granitkopf #EUW joined the lobby', 'Granitkopf#EUW'],
+  ['Granitkopf #EUW ist der Lobby beigetreten', 'Granitkopf#EUW'],
+  ['Lawine#EUW joined', 'Lawine#EUW'],
+  ['Granit Kopf #EUW', 'Granit Kopf#EUW'],
+  ['1. Lawine#EUW', 'Lawine#EUW'],
+  ['2) Lawine#EUW', 'Lawine#EUW'],
+  ['2)Lawine#EUW', 'Lawine#EUW'],
+  ['- Lawine#EUW', 'Lawine#EUW'],
+  ['• Lawine#EUW', 'Lawine#EUW'],
+  ['Top: Firn#EUW', 'Firn#EUW'],
+  ['1. Jungle: Firn#EUW', 'Firn#EUW'],
+  ['- ADC : Firn#EUW', 'Firn#EUW'],
+  ...['Mid', 'Bot', 'Support', 'Sup', 'Oben', 'Dschungel', 'Mitte', 'Unten', 'Unterstützer'].map((role) => [`${role}: Firn#EUW`, 'Firn#EUW']),
+  ['Lawine\u2066 #\u2069EUW joined the lobby', 'Lawine#EUW'],
+  ['1 Man Army#EUW', '1 Man Army#EUW'],
+  ['Top Gun#EUW', 'Top Gun#EUW'],
+  ['Zoë 다람쥐#한국1', 'Zoë 다람쥐#한국1'],
+])('@spec SCOUT-002.S4 takes only the Riot ID of "%s"', (line, id) => {
+  expect(read(line)).toEqual({ riotIds: [id], unreadable: [] })
+})
+
+it('@spec SCOUT-002.S4 takes several IDs separated by tabs or spaces', () => {
+  const both = { riotIds: ['Lawine#EUW', 'Firn alt#4242'], unreadable: [] }
+  expect(read('Lawine#EUW\tFirn alt#4242')).toEqual(both)
+  expect(read('Lawine#EUW Firn alt#4242')).toEqual(both)
+  expect(read('Lawine #EUW   Firn alt #4242')).toEqual(both)
+  expect(read('1.\tTop:\tLawine#EUW\n2.\tMid:\tFirn alt#4242')).toEqual(both)
+  expect(read('Aaa#EUW Bbb#EUW Ccc#EUW').riotIds).toHaveLength(3)
+})
+
+it.each([
+  'Lawine#EUWEST',
+  'Lawine#EU',
+  'Ab#EUW',
+  'A name that is far too long#EUW',
+  'Captain: Lawine#EUW',
+  '12:01 Lawine#EUW',
+  'Bob: add Lawine#EUW',
+  '1.Lawine#EUW',
+  '(Lawine#EUW)',
+  'Lawine#EUW.',
+  'Lawine#EU W',
+])('@spec SCOUT-002.S4 rather shows "%s" as not readable than takes a wrong name or tag', (line) => {
+  expect(read(line)).toEqual({ riotIds: [], unreadable: [line] })
+})

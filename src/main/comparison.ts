@@ -9,12 +9,10 @@ import type { Clock } from '../sources/limiter'
 import type { CounterLoad } from './counterLoad'
 import { enemiesInOrder, membersOfTeam, oftenPlayed, outstanding, toTeamAccount, type Member } from './roster'
 import { publicStateOf } from './service'
-import type { Sync } from './sync'
 import type { TeamLoad, TeamLoadState } from './teamLoad'
 
 interface Parts {
   store: Store
-  sync: Pick<Sync, 'isRunning'>
   teamLoad: Pick<TeamLoad, 'state'>
   counterLoad: Pick<CounterLoad, 'isRunning'>
   clock: Clock
@@ -33,7 +31,7 @@ function pick(members: Candidate[], role: Role, chosen: ReadonlySet<string>) {
   }
 }
 
-export function createComparison({ store, sync, teamLoad, counterLoad, clock }: Parts) {
+export function createComparison({ store, teamLoad, counterLoad, clock }: Parts) {
   async function candidates(team: StoredTeam, load: TeamLoadState): Promise<Candidate[]> {
     const found: Candidate[] = []
     for (const member of await membersOfTeam(store, team)) {
@@ -95,15 +93,17 @@ export function createComparison({ store, sync, teamLoad, counterLoad, clock }: 
       const wanted = ours.flatMap(oftenPlayed).map(({ championId, role }) => ({ champion: { id: championId }, role }))
       const shown = found.lanes.flatMap(({ role, ours }) => ours.map(({ champion }) => ({ champion, role })))
 
-      const more = [...them, ...us].some((member) => member.more)
+      /** spec: SCOUT-011.S5 */
+      const unplaced = (members: Candidate[]) => members.filter(({ place }) => place.role === null).map(({ player }) => player.name)
       const { id, name, league, matchDay } = enemy
       return {
         kind: 'comparison',
         team: { id, name, league, matchDay, daysLeft: matchDay === null ? null : daysBetween(today, matchDay) },
         teams: enemies.map((each) => ({ id: each.id, name: each.name, matchDay: each.matchDay })),
         own: ownId,
-        loadedAt: them.some((member) => member.more) ? null : enemy.lookedAt,
-        loading: more && (load.running || load.waiting !== null || sync.isRunning()),
+        loadedAt: enemy.lookedAt,
+        loading: them.some((member) => member.more),
+        unplaced: { them: unplaced(them), us: unplaced(us) },
         ...found,
         public: await publicStateOf(store, counterLoad.isRunning(), wanted, shown),
       }

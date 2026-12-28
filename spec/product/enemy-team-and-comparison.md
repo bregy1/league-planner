@@ -26,6 +26,7 @@ Who is the next opponent, what do they play, what is worth a ban, and what do we
   - **S1** Given names with tags, one per line or separated by commas, then each becomes a player whose role comes from their games (SCOUT-011) until the player of the app chooses one.
   - **S2** Given a link with a list of players and a region, then its names and its region are taken over.
   - **S3** Given a part that is no Riot ID, then it is shown as not readable, and the others are taken.
+  - **S4** Given lines copied from the lobby or a chat, such as "Granitkopf #EUW joined the lobby", "1. Lawine#EUW", "Top: Firn#EUW" or IDs separated by tabs, then only the Riot IDs are taken; a tag never has more than 5 characters.
 
 ### SCOUT-003 The own team
 - **Status:** approved · **Priority:** MVP · **Since:** —
@@ -53,6 +54,7 @@ Who is the next opponent, what do they play, what is worth a ban, and what do we
 - **Scenarios:**
   - **S1** Given a wrong tag, then the other players load, and the player says `teams.notFound`; after the correction this player loads too.
   - **S2** Given no connection or a fault at Riot, then the player is not called "not found"; it is tried again later.
+  - **S3** Given a correction to a Riot ID that is in this team already, then nothing is changed and the player says so.
 
 ### SCOUT-006 Load the players in the background
 - **Status:** approved · **Priority:** MVP · **Since:** —
@@ -74,7 +76,7 @@ Who is the next opponent, what do they play, what is worth a ban, and what do we
 - **Rationale:** Loading takes minutes, so the player must see that it goes on and when it is done.
 - **Scenarios:**
   - **S1** Given 40 of 100 games of a player, then the row says so.
-  - **S2** Given an own update, no connection or an expired key, then the team says what it is waiting for.
+  - **S2** Given an own update, no connection or an expired key, then the team says what it is waiting for, also when it is loaded and only new games are looked for.
   - **S3** Given a player with fewer than 30 games in the role after loading, then the row says "few games".
 
 ### SCOUT-008 Renew before the match
@@ -145,7 +147,7 @@ Who is the next opponent, what do they play, what is worth a ban, and what do we
 - **Requirement:** THE SYSTEM SHALL calculate for each champion of an enemy the ban value as share × (their estimate − our best answer, minus the same over their other champions weighted by games), as ADR-0007 describes.
 - **Rationale:** Counting games alone would put a champion at the top that we answer well (ADR-0007).
 - **Scenarios:**
-  - **S1** Given the teams of the mockup, then Fiora has +8 with the parts +9.1 (better on it) and +1.3 (harder for us) and a range from +2 to +14, and Pyke +4 with a range from −3 to +11.
+  - **S1** Given the teams of the mockup, then Fiora has +8 with the parts +8.5 (better on it) and +1.3 (harder for us) and a range from +1 to +14, and Pyke +4 with a range from −3 to +11.
   - **S2** Given a player with a single champion, then the others count as one the player would have to learn.
   - **S3** Given no champion of ours with 10 games or more in the role, then the average of our player is the answer.
   - **S4** Given neither public numbers nor own games for a pair, then only the general strength of the enemy champion counts (0 when that is unknown too), and the page says that nothing is known about the pair.
@@ -160,6 +162,8 @@ Who is the next opponent, what do they play, what is worth a ban, and what do we
   - **S2** Given two values less than 2 points apart and one player with under 30 games, then that one stands second and says "few games".
   - **S3** Given a champion with 35% share or more that is not listed, then it is named with the reason, such as a good answer of ours.
   - **S4** Given nothing with 2 or more, then the page says that no ban stands out.
+  - **S5** Given a champion that two enemies play in their roles, then it is listed once with both names and the values of both together, and the details name the other one.
+  - **S6** Given a champion with less than a quarter of the player's games, then it says at most `comparison.probably`.
 
 ### SCOUT-016 Details of an enemy champion
 - **Status:** approved · **Priority:** MVP · **Since:** —

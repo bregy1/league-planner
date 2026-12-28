@@ -24,7 +24,35 @@ const decode = (text: string) =>
     }
   })
 
-const partsOf = (text: string) => text.split(/[\n\r,;]+/).map((part) => part.trim()).filter(Boolean)
+const partsOf = (text: string) => text.split(/[\n\r\t,;]+/).map((part) => part.trim()).filter(Boolean)
+
+/** What stands in front of a name in a list: a number, a bullet, or a role with a colon. */
+const LABEL =
+  /^(?:\d{1,2}(?:\)|\.(?=\s|$))|[-–—*•·]|(?:top|oben|jungler?|jgl?|dschungel|dschungler|mid(?:dle|lane)?|mitte|bot(?:tom|lane)?|unten|ad ?c(?:arry)?|supp?(?:ort)?|unterstützer|unterstützung)\s*:)\s*/i
+
+function withoutLabels(text: string): string {
+  const rest = text.replace(LABEL, '')
+  return rest === text ? text : withoutLabels(rest)
+}
+
+/** Between two Riot IDs that only spaces separate: behind a tag, when another "#" follows. */
+const NEXT_ID = /(?<=#[\p{L}\p{N}]{3,5})\s+(?=[^#]*#)/u
+/** A name, its tag of 3 to 5, and behind a space whatever else was on the line ("joined the lobby"). */
+const PASTED = /^([^#]*?)\s*#([\p{L}\p{N}]{3,5})(?:\s[^#]*)?$/u
+/** No name has these. They show that talk or a label is still in front of it. */
+const TALK = /[:()[\]{}<>|/\\"=!?%]|^\d+\./
+
+/**
+ * spec: SCOUT-002.S4 — stricter than `parseRiotId`, which reads a field made for one Riot ID. In copied lines, what is
+ * unclear is better shown as not readable than taken with a wrong name.
+ */
+function pastedRiotId(part: string): string | null {
+  const [, name = '', tag = ''] = PASTED.exec(part) ?? []
+  const length = [...name.normalize('NFC')].length
+  if (length < 3 || length > 16 || TALK.test(name)) return null
+  const id = parseRiotId(`${name}#${tag}`)
+  return id && `${id.name}#${id.tag}`
+}
 
 /** The names in the query of a link. Some tools write "Name-TAG" for "Name#TAG". */
 function namesIn(query: string): string[] {
@@ -38,11 +66,17 @@ export function readRiotIds(text: string): PastedRiotIds {
   const unreadable: string[] = []
   let region: RegionId | null = null
   const read = (part: string, shown = part) => {
-    const id = parseRiotId(part)
-    // No Riot ID has a "%": it is left over from a damaged link.
-    if (!id || part.includes('%')) return void unreadable.push(shown)
-    const riotId = `${id.name}#${id.tag}`
-    if (!riotIds.has(riotId.toLowerCase())) riotIds.set(riotId.toLowerCase(), riotId)
+    // The game client adds invisible characters when a name is copied.
+    const text = withoutLabels(part.replace(/\p{Cf}/gu, '').trim())
+    // Only a number or a role, as in a table that was copied.
+    if (!text) return
+    const ids = text.split(NEXT_ID)
+    for (const each of ids) {
+      const found = withoutLabels(each)
+      const riotId = pastedRiotId(found)
+      if (!riotId) unreadable.push(ids.length > 1 ? each : shown)
+      else if (!riotIds.has(riotId.toLowerCase())) riotIds.set(riotId.toLowerCase(), riotId)
+    }
   }
 
   const links = [...text.matchAll(LINK)]

@@ -1317,28 +1317,32 @@ window.TEAMS = {
 window.TEAMS.calculate = function calculate({ lineup = {}, gone = [] } = {}) {
   const T = window.TEAMS, out = new Set(gone), FEW = 10, ENOUGH = 30, r1 = (x) => Math.round(x * 10) / 10
   const starter = (team, role) => team.players.find((p) => p.name === lineup[role]) ?? team.players.find((p) => p.role === role && !p.substitute)
+  // 0 up to `from`, 1 from `to` on, in a straight line between.
+  const ramp = (x, from, to) => Math.min(1, Math.max(0, (x - from) / (to - from)))
+  // One-tricks: their other champions lose up to 6 points, all three limits gradual (ADR-0007).
+  const oneTrick = (p) => { const top = [...p.champs].sort((a, b) => b.games - a.games)[0]; return { main: top.name, points: 6 * ramp(top.games / p.games, 0.5, 0.7) * ramp(p.games, 20, 40) } }
+  const loses = (trick, name, games) => (trick && name !== trick.main ? trick.points * (1 - ramp(games, 15, 25)) : 0)
   // Win rate to expect on a champion (ADR-0005). Mastery counts as experience, about 600 points a game.
-  const estimate = (p, c, main) => (100 * c.wins + 100 * (p.average + T.general[c.name] - 5 * 0.5 ** (Math.max(c.games, c.mastery / 600) / 5) - (main && c.name !== main && c.games <= 20 ? 6 : 0))) / (c.games + 100)
-  const mainOf = (p) => { const top = [...p.champs].sort((a, b) => b.games - a.games)[0]; return p.games >= ENOUGH && top.games / p.games >= 0.6 ? top.name : null }
+  const estimate = (p, c, trick) => (100 * c.wins + 100 * (p.average + T.general[c.name] - 5 * 0.5 ** (Math.max(c.games, c.mastery / 600) / 5) - loses(trick, c.name, c.games))) / (c.games + 100)
   const lanes = T.roles.map((role) => {
-    const us = T.own.players.find((p) => p.role === role), them = starter(T.enemy, role), main = mainOf(them)
+    const us = T.own.players.find((p) => p.role === role), them = starter(T.enemy, role), trick = oneTrick(them)
     const mine = us.champs.map((c) => ({ ...c, gone: out.has(c.name), share: c.games / us.games, few: c.games < FEW, estimate: estimate(us, c, null) }))
     // Our champions against one of theirs, the best first. Few games stand last, and gone ones are left out.
     const answers = (foe) => mine.filter((c) => !c.gone && c.name !== foe).map((c) => ({ champion: c.name, player: us.name, games: c.games, few: c.few, own: r1(c.estimate), matchup: T.matchup[c.name][foe], total: r1(c.estimate + T.matchup[c.name][foe]) })).sort((a, b) => a.few - b.few || b.total - a.total).map((a, i, all) => ({ ...a, tie: i > 0 && !a.few && all[0].total - a.total < 2 }))
     const left = them.champs.filter((c) => !out.has(c.name)), games = left.reduce((s, c) => s + c.games, 0)
     const best = Math.max(...mine.filter((c) => !c.gone && !c.few).map((c) => c.estimate), 45)
-    const rows = left.map((c) => { const a = answers(c.name), e = estimate(them, c, main); return { c, a, e, answer: a[0]?.total ?? best } })
+    const rows = left.map((c) => { const a = answers(c.name), e = estimate(them, c, trick); return { c, a, e, answer: a[0]?.total ?? best } })
     const theirs = rows.map(({ c, a, e, answer }) => {
       const rest = rows.filter((x) => x.c !== c).map((x) => ({ n: x.c.games, e: x.e, answer: x.answer })), known = rest.reduce((s, x) => s + x.n, 0)
       // Hardly another champion: they would have to play something new.
-      if (known < FEW) rest.push({ n: FEW - known, e: them.average - 5 - (main === c.name ? 6 : 0), answer: best })
+      if (known < FEW) rest.push({ n: FEW - known, e: them.average - 5 - loses(trick, null, 0), answer: best })
       const n = rest.reduce((s, x) => s + x.n, 0), mean = (f) => rest.reduce((s, x) => s + f(x) * x.n, 0) / n
       const share = c.games / games, betterOnIt = e - mean((x) => x.e), harderForUs = mean((x) => x.answer) - answer, value = share * (betterOnIt + harderForUs)
       const range = (them.games < ENOUGH ? 11 : 8) * share, few = c.games < FEW, fewGames = them.games < ENOUGH
       const verdict = few ? 'tooFew' : Math.round(value) < 2 ? 'little' : value - range > 0 ? 'worth' : 'probably'
       return { champion: c.name, player: them.name, role, games: c.games, wins: c.wins, winRate: c.winRate, lastPlayedDays: c.lastPlayedDays, last14Days: c.last14Days, mastery: c.mastery, share, few, isNew: c.last14Days >= 8 && c.last14Days / c.games >= 0.6, weAlsoPlay: us.champs.some((x) => x.name === c.name) || T.own.players.some((p) => p.champs.some((x) => x.name === c.name)), betterOnIt: r1(betterOnIt), harderForUs: r1(harderForUs), value: r1(value), low: r1(value - range), high: r1(value + range), verdict, fewGames, answers: a }
     })
-    return { role, us: { ...us, champs: mine }, them: { ...them, main, champs: theirs, gone: them.champs.filter((c) => out.has(c.name)).map((c) => c.name) } }
+    return { role, us: { ...us, champs: mine }, them: { ...them, main: trick.points > 0 ? trick.main : null, champs: theirs, gone: them.champs.filter((c) => out.has(c.name)).map((c) => c.name) } }
   })
   // The most valuable first; under 2 points apart the one with more games stands first.
   const bans = lanes.flatMap((l) => l.them.champs).filter((c) => c.verdict === 'worth' || c.verdict === 'probably').sort((a, b) => (Math.abs(a.value - b.value) < 2 && a.fewGames !== b.fewGames ? a.fewGames - b.fewGames : b.value - a.value))

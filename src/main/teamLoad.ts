@@ -21,14 +21,18 @@ export interface AccountLoad {
   notFound: boolean
   /** Its list of matches was fetched at least once, or Riot does not know it. */
   looked: boolean
+  /** A team that is loaded at the moment needs this account. False for one of a past team that nobody asked for. */
+  planned: boolean
+  /** Still to be looked at, by the day or by a click: name, rank, mastery or the list of matches. Also while that has to wait. */
+  looking: boolean
+  /** When everything of this account is expected to be there. Null when nothing is left, or while the loader cannot work. */
+  doneAt: number | null
 }
 
 export interface TeamLoadState {
   /** Something is left to load and the loader is at it, also while it waits. */
   running: boolean
   waiting: TeamWait | null
-  /** Expected end of the running load. */
-  doneAt: number | null
   /** By account ID, every account of a team that the own update does not load. */
   accounts: Map<string, AccountLoad>
 }
@@ -47,10 +51,16 @@ interface Player {
   followed: AccountRow[]
 }
 
-interface Planned {
-  team: StoredTeam
+/** When to look again. */
+interface Look {
+  /** Once a day, until the match day. */
+  daily: boolean
   /** When a new look was asked for that has not been completed. Otherwise null. */
   renewedAt: number | null
+}
+
+interface Planned extends Look {
+  team: StoredTeam
   players: Player[]
 }
 
@@ -96,12 +106,16 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
   let stopped: TeamWait | null = null
 
   const today = () => dayOf(clock.now())
-  /** spec: SCOUT-008 — from another day, or from before the player asked for a new look. */
-  const isStale = (at: number | null, renewedAt: number | null) =>
-    at === null || dayOf(at) < today() || (renewedAt !== null && at < renewedAt)
-  const needsLookup = (account: AccountRow, renewedAt: number | null) =>
-    account.notFound ? isStale(account.nameCheckedAt, renewedAt) : account.puuid === null
-  const isDue = (account: AccountRow, renewedAt: number | null) => !account.notFound && isStale(account.checkedAt, renewedAt)
+  /** spec: SCOUT-008 — from before a click, or from another day. After the match day only the click counts. */
+  const isStale = (at: number | null, { daily, renewedAt }: Look) =>
+    (daily && (at === null || dayOf(at) < today())) || (renewedAt !== null && (at === null || at < renewedAt))
+  const needsLookup = (account: AccountRow, look: Look) =>
+    account.notFound ? isStale(account.nameCheckedAt, look) : account.puuid === null && (look.daily || look.renewedAt !== null)
+  const isDue = (account: AccountRow, look: Look) => !account.notFound && isStale(account.checkedAt, look)
+  /** Rank and mastery are still to be asked for: of a new account, and of one with new matches. */
+  const isUnranked = (account: AccountRow) => !account.notFound && account.puuid !== null && account.masteryAt === null
+  const isLooking = ({ account, ...look }: Look & { account: AccountRow }) =>
+    needsLookup(account, look) || isDue(account, look) || isUnranked(account)
 
   /** spec: SCOUT-009.S1, SCOUT-009.S2 */
   async function expire(): Promise<void> {
@@ -113,39 +127,42 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
   }
 
   /** spec: SCOUT-006.S3, SCOUT-008.S2 — the teams to load, the most urgent first. */
-  async function plan(): Promise<Planned[]> {
+  async function plan(): Promise<{ teams: Planned[]; followed: AccountRow[]; open: Job[] }> {
     const teams = await store.teams.list()
     const followed = await store.teams.followed()
     const open = await store.openMatches(followed.map(({ id }) => id))
     const day = today()
 
+    const isPast = ({ matchDay }: StoredTeam) => matchDay !== null && matchDay < day
+    const pending = ({ renewedAt, lookedAt }: StoredTeam) => renewedAt !== null && renewedAt > (lookedAt ?? 0)
+    /** A click from after the match day. */
+    const clickedSince = ({ renewedAt, matchDay }: StoredTeam) => renewedAt !== null && dayOf(renewedAt) > matchDay!
     const planned = (team: StoredTeam): Planned => {
-      const renewedAt = team.renewedAt !== null && team.renewedAt > (team.lookedAt ?? 0) ? team.renewedAt : null
+      const daily = !isPast(team)
+      const renewedAt = pending(team) && (daily || clickedSince(team)) ? team.renewedAt : null
       const players = team.players.map(({ accounts }) => ({ accounts, followed: accounts.filter((each) => !isOwnShown(each)) }))
-      return { team, renewedAt, players }
+      return { team, daily, renewedAt, players }
     }
     /** A past team only after a click, and then until its matches are there. */
     const askedFor = (team: StoredTeam) =>
-      team.renewedAt !== null &&
-      (planned(team).renewedAt !== null ||
-        (dayOf(team.renewedAt) > team.matchDay! &&
-          team.players.some(({ accounts }) => accounts.some(({ id }) => open.some((job) => job.accountId === id)))))
+      clickedSince(team) &&
+      (pending(team) || team.players.some(({ accounts }) => accounts.some(({ id }) => open.some((job) => job.accountId === id))))
 
     const enemies = teams.filter(({ kind }) => kind === 'enemy').sort((a, b) => a.matchDay!.localeCompare(b.matchDay!))
-    const ahead = enemies.filter(({ matchDay }) => matchDay! >= day)
-    const past = enemies.filter((team) => team.matchDay! < day && askedFor(team)).reverse()
+    const ahead = enemies.filter((team) => !isPast(team))
+    const past = enemies.filter((team) => isPast(team) && askedFor(team)).reverse()
     const own = teams.filter(({ kind }) => kind === 'own')
-    return [...ahead.slice(0, 1), ...own, ...ahead.slice(1), ...past].map(planned)
+    return { teams: [...ahead.slice(0, 1), ...own, ...ahead.slice(1), ...past].map(planned), followed, open }
   }
 
-  /** The followed accounts of the planned teams, each once, with the newest request for a new look. */
-  function accountsOf(teams: Planned[]): { account: AccountRow; renewedAt: number | null }[] {
-    const found = new Map<string, { account: AccountRow; renewedAt: number | null }>()
-    for (const { renewedAt, players } of teams) {
+  /** The followed accounts of the planned teams, each once, with everything their teams ask for. */
+  function accountsOf(teams: Planned[]): (Look & { account: AccountRow })[] {
+    const found = new Map<string, Look & { account: AccountRow }>()
+    for (const { daily, renewedAt, players } of teams) {
       for (const account of players.flatMap(({ followed }) => followed)) {
-        const before = found.get(account.id)?.renewedAt ?? null
-        const latest = renewedAt === null ? before : Math.max(renewedAt, before ?? 0)
-        found.set(account.id, { account, renewedAt: latest })
+        const before = found.get(account.id) ?? { daily: false, renewedAt: null }
+        const latest = renewedAt === null ? before.renewedAt : Math.max(renewedAt, before.renewedAt ?? 0)
+        found.set(account.id, { account, daily: daily || before.daily, renewedAt: latest })
       }
     }
     return [...found.values()]
@@ -187,9 +204,12 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
   /** Sleeps until the time is over, or the run is stopped or woken. */
   async function sleep(current: Run, sleeping: (signal: AbortSignal) => Promise<unknown>): Promise<void> {
     const signal = AbortSignal.any([current.stop.signal, current.wake.signal])
-    await sleeping(signal).catch((error: unknown) => {
-      if (!signal.aborted) throw error
-    })
+    // A signal that was aborted before, such as by an own update that started during a request, never tells so again.
+    if (!signal.aborted) {
+      await sleeping(signal).catch((error: unknown) => {
+        if (!signal.aborted) throw error
+      })
+    }
     current.stop.signal.throwIfAborted()
     if (current.wake.signal.aborted) throw WOKEN
   }
@@ -253,10 +273,14 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
       if (problem === 'notFound' || problem === 'unexpected') {
         if (problem === 'unexpected') await recordError(problem)
         if (matchId) await countTry(matchId)
+        else stopped = 'riot'
         return
       }
       await recordError(problem)
-      if (aside) return
+      if (aside) {
+        stopped = problem === 'offline' ? 'offline' : 'riot'
+        return
+      }
       if (problem === 'offline') throw new Halt('offline')
       if (problem === 'rejected') throw new Halt('key')
       stopped = 'riot'
@@ -316,21 +340,33 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
     throw error
   }
 
+  const markRanked = (accountId: string) => store.changeAccount(accountId, { masteryAt: clock.now() }, clock.now())
+
   /** spec: SCOUT-006.S2 — one answer each, so they are there long before the matches. */
   async function loadRank(current: Run, account: AccountRow): Promise<void> {
     const { id, region, puuid } = account
-    const rank = await send(current, 'team', (options) => riot.rank(region, puuid!, options)).catch((error: unknown) =>
-      forgetId(current, account, error),
-    )
-    const { tier = null, division = null, points = null } = rank ?? {}
-    await store.changeAccount(id, { tier, division, points }, clock.now())
+    try {
+      const rank = await send(current, 'team', (options) => riot.rank(region, puuid!, options))
+      const { tier = null, division = null, points = null } = rank ?? {}
+      await store.changeAccount(id, { tier, division, points }, clock.now())
+    } catch (error) {
+      // An answer that cannot be read is no reason to ask for ever. The stored rank stays.
+      if (!(error instanceof SourceError) || error.problem !== 'unexpected') return forgetId(current, account, error)
+      await recordError(error.problem)
+    }
   }
 
   async function loadMastery(current: Run, { id, region, puuid }: AccountRow): Promise<void> {
-    const points = await send(current, 'team', (options) => riot.mastery(region, puuid!, { ...options, once: true }))
+    const points = await send(current, 'team', (options) => riot.mastery(region, puuid!, { ...options, once: true })).catch(
+      async (error: unknown) => {
+        // Riot did answer, so asking again would change nothing.
+        if (error instanceof SourceError && (error.problem === 'unexpected' || error.problem === 'notFound')) await markRanked(id)
+        throw error
+      },
+    )
     await store.saveMastery(id, points, clock.now())
     // Also the mark that rank and mastery are there.
-    await store.changeAccount(id, { masteryAt: clock.now() }, clock.now())
+    await markRanked(id)
   }
 
   /** spec: SCOUT-006.S4 — one list each, and of all accounts of a player together the newest become jobs. */
@@ -349,10 +385,13 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
     for (const { id } of player.accounts) known.set(id, await store.knownMatches(id))
     const listed = due.flatMap(({ id }) => current.lists.get(id) ?? [])
     const among = newest([...listed, ...[...known.values()].flatMap((ids) => [...ids])])
-    for (const { id } of due) {
+    for (const { id, checkedAt } of due) {
       const ids = current.lists.get(id)
       if (!ids) continue
-      await store.addJobs(id, ids.filter((matchId) => among.has(matchId) && !known.get(id)!.has(matchId)), clock.now())
+      const fresh = ids.filter((matchId) => among.has(matchId) && !known.get(id)!.has(matchId))
+      // spec: SCOUT-008.S4 — rank and mastery change only with new games. A new account has just been asked.
+      if (checkedAt !== null && fresh.length > 0) await store.changeAccount(id, { masteryAt: null }, clock.now())
+      await store.addJobs(id, fresh, clock.now())
       await store.teams.accountChecked(id, clock.now())
       current.lists.delete(id)
     }
@@ -394,12 +433,13 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
   /** spec: SCOUT-006.S2 — does the most urgent thing. False when there is nothing left. */
   async function step(current: Run): Promise<boolean> {
     await expire()
-    const teams = await plan()
+    const { teams } = await plan()
     const accounts = accountsOf(teams)
 
-    for (const { team, renewedAt, players } of teams) {
-      const open = players.flatMap(({ followed }) => followed).some((each) => isDue(each, renewedAt) || needsLookup(each, renewedAt))
-      if (!open && isStale(team.lookedAt, renewedAt)) {
+    for (const each of teams) {
+      const { team, players } = each
+      const open = players.flatMap(({ followed }) => followed).some((account) => isDue(account, each) || needsLookup(account, each))
+      if (!open && isStale(team.lookedAt, each)) {
         await store.teams.looked(team.id, clock.now())
         changed()
       }
@@ -411,9 +451,7 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
       return false
     }
 
-    const waiting = accounts.filter(
-      ({ account, renewedAt }) => needsLookup(account, renewedAt) && !current.skipped.has(`lookup ${account.id}`),
-    )
+    const waiting = accounts.filter((each) => needsLookup(each.account, each) && !current.skipped.has(`lookup ${each.account.id}`))
     const lookup = waiting.find(({ account }) => account.nameCheckedAt === null) ?? waiting[0]
     if (lookup) {
       await attempt(current, `lookup ${lookup.account.id}`, () => lookUp(current, lookup.account))
@@ -423,10 +461,8 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
     }
 
     const ranked = accounts.find(
-      ({ account, renewedAt }) =>
-        account.puuid !== null &&
-        isDue(account, renewedAt) &&
-        isStale(account.masteryAt, renewedAt) &&
+      ({ account }) =>
+        isUnranked(account) &&
         !current.skipped.has(`rank ${account.id}`) &&
         !current.skipped.has(`mastery ${account.id}`),
     )
@@ -439,10 +475,10 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
       return true
     }
 
-    for (const { renewedAt, players } of teams) {
-      for (const player of players) {
+    for (const team of teams) {
+      for (const player of team.players) {
         const due = player.followed.filter(
-          (each) => each.puuid !== null && isDue(each, renewedAt) && !current.skipped.has(`list ${each.id}`),
+          (each) => each.puuid !== null && isDue(each, team) && !current.skipped.has(`list ${each.id}`),
         )
         if (due.length === 0) continue
         await list(current, player, due)
@@ -459,9 +495,71 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
     return true
   }
 
+  /** What is open for each player of each team, and how far they are. */
+  async function queuesOf(teams: Planned[], open: Job[]) {
+    const queues = []
+    for (const team of teams) {
+      const players = []
+      for (const player of team.players) {
+        const jobs = (await wantedOf(player, open)).sort((a, b) => a.tries - b.tries || newestFirst(a.matchId, b.matchId))
+        const byAccount = player.followed.map((account) => ({ account, jobs: jobs.filter(({ accountId }) => accountId === account.id) }))
+        players.push({ player, jobs, byAccount })
+      }
+      queues.push(players)
+    }
+    return queues
+  }
+
+  /**
+   * spec: SCOUT-007 — goes through what is left in the order of `step`: names, lists, then the matches team by team. The
+   * place of the last request of an account tells when it is complete. Rank and mastery use the limit of another server.
+   */
+  async function estimate(teams: Planned[], queues: Awaited<ReturnType<typeof queuesOf>>): Promise<Map<string, number>> {
+    const sent = new Map<Cluster, number>()
+    const last = new Map<string, { cluster: Cluster; place: number }>()
+    const ask = ({ id, region }: AccountRow, place?: number): number => {
+      const { cluster } = regionOf(region)
+      if (place === undefined) sent.set(cluster, (place = (sent.get(cluster) ?? 0) + 1))
+      last.set(id, { cluster, place: Math.max(place, last.get(id)?.place ?? 0) })
+      return place
+    }
+    const accounts = accountsOf(teams)
+    for (const each of accounts) if (needsLookup(each.account, each)) ask(each.account)
+    // Those with only a name, rank or mastery to come are done early.
+    for (const each of accounts) if (isLooking(each)) ask(each.account, sent.get(regionOf(each.account.region).cluster) ?? 0)
+    for (const each of accounts) if (isDue(each.account, each)) ask(each.account)
+
+    const places = new Map<string, number>()
+    for (const [index, players] of queues.entries()) {
+      const team = teams[index]!
+      const left: { loaded: number; next: { account: AccountRow; matchId: string | null }[] }[] = []
+      for (const { player, jobs } of players) {
+        const loaded = Math.min((await store.progress(player.accounts.map(({ id }) => id))).stored, TEAM_GAMES)
+        const next: { account: AccountRow; matchId: string | null }[] = jobs.map(({ matchId, accountId }) => ({
+          account: player.followed.find(({ id }) => id === accountId)!,
+          matchId,
+        }))
+        // How many matches a new account brings is not known before its list: at most all that are missing.
+        const fresh = player.followed.filter((each) => each.checkedAt === null && isDue(each, team))
+        for (let i = 0; fresh.length > 0 && i < TEAM_GAMES - loaded - jobs.length; i++) {
+          next.push({ account: fresh[i % fresh.length]!, matchId: null })
+        }
+        left.push({ loaded, next })
+      }
+      for (;;) {
+        const [player] = left.filter(({ next }) => next.length > 0).sort((a, b) => a.loaded - b.loaded)
+        if (!player) break
+        const { account, matchId } = player.next.shift()!
+        const place = ask(account, matchId === null ? undefined : places.get(matchId))
+        if (matchId !== null) places.set(matchId, place)
+        player.loaded++
+      }
+    }
+    return new Map([...last].map(([id, { cluster, place }]) => [id, clock.now() + riot.timeFor(cluster, place, 'team')]))
+  }
+
   async function hasWork(teams: Planned[]): Promise<boolean> {
-    const due = accountsOf(teams).some(({ account, renewedAt }) => isDue(account, renewedAt) || needsLookup(account, renewedAt))
-    return due || (await nextJob(teams, new Set())) !== null
+    return accountsOf(teams).some(isLooking) || (await nextJob(teams, new Set())) !== null
   }
 
   async function work(current: Run): Promise<void> {
@@ -537,43 +635,20 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
 
     /** spec: SCOUT-007 */
     async state(): Promise<TeamLoadState> {
-      const teams = await plan()
-      const followed = await store.teams.followed()
-      const open = await store.openMatches(followed.map(({ id }) => id))
+      const { teams, followed, open } = await plan()
       const accounts = new Map<string, AccountLoad>()
       for (const account of followed) {
         const { stored } = await store.progress([account.id])
         const { notFound, checkedAt } = account
-        accounts.set(account.id, { open: 0, loaded: stored, notFound, looked: notFound || checkedAt !== null })
+        const looked = notFound || checkedAt !== null
+        accounts.set(account.id, { open: 0, loaded: stored, notFound, looked, planned: false, looking: false, doneAt: null })
       }
-      const counted = new Set<string>()
-      const left = new Map<Cluster, number>()
-      const add = (account: AccountRow, requests: number) => {
-        const { cluster } = regionOf(account.region)
-        if (requests > 0) left.set(cluster, (left.get(cluster) ?? 0) + requests)
-      }
-      for (const { renewedAt, players } of teams) {
-        for (const player of players) {
-          const jobs = await wantedOf(player, open)
-          for (const account of player.followed) {
-            const own = jobs.filter(({ accountId }) => accountId === account.id)
-            accounts.get(account.id)!.open = own.length
-            for (const { matchId } of own) {
-              if (!counted.has(matchId)) add(account, 1)
-              counted.add(matchId)
-            }
-          }
-          // Lists that are not fetched yet. How many matches a new player brings is not known: at most all of them.
-          const due = player.followed.filter((each) => isDue(each, renewedAt) || needsLookup(each, renewedAt))
-          for (const account of due) add(account, 1)
-          const fresh = due.find((each) => each.checkedAt === null && !each.notFound)
-          if (fresh && jobs.length === 0) {
-            add(fresh, Math.max(0, TEAM_GAMES - (await store.progress(player.accounts.map(({ id }) => id))).stored))
-          }
-        }
-      }
+      for (const each of accountsOf(teams)) Object.assign(accounts.get(each.account.id)!, { planned: true, looking: isLooking(each) })
 
-      const work = await hasWork(teams)
+      const queues = await queuesOf(teams, open)
+      for (const { account, jobs } of queues.flat().flatMap((player) => player.byAccount)) accounts.get(account.id)!.open = jobs.length
+
+      const work = [...accounts.values()].some((each) => each.looking || each.open > 0)
       let waiting: TeamWait | null = null
       if (work) {
         if (riot.isRejected()) waiting = 'key'
@@ -583,9 +658,11 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
         else if (!run) waiting = stopped
       }
       const running = work && run !== undefined
-      const times = [...left].map(([cluster, requests]) => riot.timeFor(cluster, requests, 'team'))
-      const doneAt = running && times.length > 0 ? clock.now() + Math.max(...times) : null
-      return { running, waiting, doneAt, accounts }
+      // A pause that Riot asked for has an end, so the estimate goes on through it.
+      if (running && !riot.isRejected() && !sync.isRunning()) {
+        for (const [accountId, time] of await estimate(teams, queues)) accounts.get(accountId)!.doneAt = time
+      }
+      return { running, waiting, accounts }
     },
   }
 }

@@ -33,7 +33,7 @@ const teams = () =>
     ...{ clock: clock(), changed: world.changed, reconnect: world.service.reconnectAccount },
   })
 const comparison = () =>
-  createComparison({ store: world.store, sync: world.sync, teamLoad: world.teamLoad, counterLoad: world.counterLoad, clock: clock() })
+  createComparison({ store: world.store, teamLoad: world.teamLoad, counterLoad: world.counterLoad, clock: clock() })
 
 /** Like the app, which lets the public numbers be looked at again when a load of the teams has ended. */
 async function loaded() {
@@ -196,7 +196,7 @@ it('@spec SCOUT-013.S1 SCOUT-013.S2 shows mastery while the games are to come, a
     [DARIUS, 90_000, null],
     [JINX, 5_000, null],
   ])
-  expect(early).toMatchObject({ loading: true, loadedAt: null, bans: [] })
+  expect(early).toMatchObject({ loading: true, bans: [] })
   const after = await lane('TOP')
   expect(after.them).toMatchObject({ stage: 'games', games: 30 })
   expect(after.theirs[0]!.ban).not.toBeNull()
@@ -236,4 +236,35 @@ it('@spec SCOUT-020.S1 SCOUT-020.S2 takes the substitute who was chosen, on both
   expect(other.theirs[0]!.answers.map(({ champion }) => champion.id)).toEqual([AHRI])
   // The choice stays in its order, whoever is chosen.
   expect(other.choice).toEqual(first.choice)
+})
+
+it('@spec SCOUT-008.S2 shows a past team that was never loaded as complete, not as loading', async () => {
+  play(person('Foe', { [DARIUS]: 90_000 }), 'TOP', DARIUS, 3)
+  await save([member('Foe', { role: 'TOP' })], { matchDay: addDays(dayOf(world.now()), -2) })
+  await world.idle()
+  const page = await compare()
+  expect(page).toMatchObject({ loading: false, loadedAt: null })
+  expect(page.lanes[0]!.them).toMatchObject({ stage: 'nothing', games: 0 })
+})
+
+it('@spec SCOUT-012.S1 keeps the time of the last look while matches are still to come', async () => {
+  play(person('Foe'), 'TOP', DARIUS, 3)
+  await save([member('Foe')])
+  await world.idle()
+  const { loadedAt } = await compare()
+  expect(loadedAt).toEqual(expect.any(Number))
+  const [account] = await world.store.teams.followed()
+  await world.store.addJobs(account!.id, ['EUW1_9999999999'], world.now())
+  expect(await compare()).toMatchObject({ loadedAt, loading: true })
+})
+
+it('@spec SCOUT-011.S5 names the players who have no role yet, of both teams', async () => {
+  play(person('Foe'), 'TOP', DARIUS, 3)
+  person('Newcomer')
+  person('Quiet')
+  await saveOwn([member('Quiet')])
+  await save([member('Foe'), member('Newcomer')])
+  await world.idle()
+  const page = await compare()
+  expect(page.unplaced).toEqual({ them: ['Newcomer'], us: ['Quiet'] })
 })

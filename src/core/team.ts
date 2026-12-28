@@ -142,6 +142,10 @@ export interface Team {
   deletedOn: string | null
   /** When every player was looked at the last time. Null before that. Their matches may still be loading. */
   loadedAt: number | null
+  /** Somebody looks for new games of its players, or would if nothing held it up (SCOUT-007.S2). False while a new team loads for the first time. */
+  renewing: boolean
+  /** Expected end of what this team still has to load, after the teams before it (SCOUT-007). Null when it is loaded, or waits. */
+  doneAt: number | null
   /** In the order they were entered. */
   players: TeamPlayer[]
 }
@@ -153,8 +157,6 @@ export interface TeamsPage {
   /** A team is being loaded, or would be if it did not have to wait. */
   loading: boolean
   waiting: TeamWait | null
-  /** Expected end of the running load. */
-  doneAt: number | null
 }
 
 /** One champion of a player in the role of the lane. */
@@ -230,7 +232,7 @@ export interface LanePlayer {
   /** All loaded ranked games, and those in this role. */
   games: number
   gamesInRole: number
-  /** Under 30 games in this role, and nothing more to come. */
+  /** Under 30 games in this role, also while more are to come. */
   few: boolean
   /** `mastery`: the games are still to come (SCOUT-013). `nothing`: nothing is known in this role (SCOUT-012.S7). */
   stage: 'games' | 'mastery' | 'nothing'
@@ -247,6 +249,14 @@ export interface Lane {
   ours: OurChampion[]
   /** Everybody who can play this role in the comparison: the one in the first line-up, then the substitutes (SCOUT-020). */
   choice: { them: { id: string; name: string }[]; us: { id: string; name: string }[] }
+}
+
+/** One champion that is worth a ban, also when two enemies play it (SCOUT-015.S5). Then the numbers are those of both together. */
+export interface Ban extends Pick<BanValue, 'value' | 'low' | 'high'> {
+  champion: Champion
+  verdict: Exclude<BanValue['verdict'], 'little'>
+  /** Where it is played, the higher value first. */
+  roles: Role[]
 }
 
 /** A champion that is played much and still not listed as a ban (SCOUT-015.S3). */
@@ -273,8 +283,8 @@ export interface ComparisonPage {
   unplaced: { them: string[]; us: string[] }
   /** Always the five roles from top to support. */
   lanes: Lane[]
-  /** In the order in which they are shown. Their numbers are in the lanes. */
-  bans: { role: Role; champion: Champion }[]
+  /** In the order in which they are shown. */
+  bans: Ban[]
   answered: Answered[]
   /** About the matchups from OP.GG and Lolalytics. */
   public: PublicState

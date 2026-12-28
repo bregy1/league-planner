@@ -81,8 +81,10 @@ export async function outstanding(store: Store, { accounts, games }: Member, loa
       unlisted ||= !account.notFound && account.checkedAt === null
     } else {
       const load = loads.get(account.id)
-      open += load?.open ?? 0
-      unlisted ||= !load?.looked
+      // What the loader does not plan to load is not to come, such as the players of a past team (SCOUT-008.S2).
+      if (!load?.planned) continue
+      open += load.open
+      unlisted ||= !load.looked
     }
   }
   return { open, unlisted, left: open > 0 || unlisted }

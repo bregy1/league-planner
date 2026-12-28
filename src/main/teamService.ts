@@ -27,7 +27,7 @@ import type { TeamLoad, TeamLoadState } from './teamLoad'
 interface Parts {
   store: Store
   riot: Riot
-  sync: Pick<Sync, 'isRunning'>
+  sync: Pick<Sync, 'isRunning' | 'state'>
   teamLoad: Pick<TeamLoad, 'start' | 'stop' | 'renew' | 'state'>
   /** For the public numbers of the champions of the own team. */
   counterLoad: Pick<CounterLoad, 'start'>
@@ -39,6 +39,13 @@ interface Parts {
 
 export function createTeamService({ store, riot, sync, teamLoad, counterLoad, clock, changed, reconnect }: Parts) {
   const lookUp = createLookUp({ store, riot, clock, changed })
+
+  /** spec: SCOUT-009.S5 — the first day on which it lies more than so many days back, and never a day that is over. */
+  function deletionDay(matchDay: string): string {
+    const due = addDays(matchDay, TEAM_KEPT + 1)
+    const today = dayOf(clock.now())
+    return due > today ? due : today
+  }
 
   /** spec: SCOUT-005, SCOUT-007 */
   async function playerOf(member: Member, load: TeamLoadState): Promise<TeamPlayer> {
@@ -64,10 +71,25 @@ export function createTeamService({ store, riot, sync, teamLoad, counterLoad, cl
     }
   }
 
+  /** spec: SCOUT-007.S1 — the latest end of what the accounts of a team still have to load. */
+  async function endOf(members: Member[], load: TeamLoadState): Promise<number | null> {
+    const ends = members.flatMap(({ accounts }) => accounts.flatMap(({ id }) => load.accounts.get(id)?.doneAt ?? []))
+    // What is left of the sidebar's accounts comes with the own update.
+    for (const member of members.filter(({ accounts }) => accounts.some(isOwnShown))) {
+      if (!sync.isRunning() || !(await outstanding(store, member, load.accounts)).left) continue
+      const { doneAt } = await sync.state()
+      if (doneAt !== null) ends.push(doneAt)
+    }
+    return ends.length > 0 ? Math.max(...ends) : null
+  }
+
   async function view(team: StoredTeam, load: TeamLoadState): Promise<Team> {
     const { id, kind, name, league, matchDay, kept, lookedAt } = team
     const players: TeamPlayer[] = []
-    for (const member of await membersOfTeam(store, team)) players.push(await playerOf(member, load))
+    const members = await membersOfTeam(store, team)
+    for (const member of members) players.push(await playerOf(member, load))
+    // spec: SCOUT-007.S2 — a first load says so at its players instead.
+    const looking = members.some(({ accounts }) => accounts.some(({ id }) => load.accounts.get(id)?.looking))
     return {
       id,
       kind,
@@ -76,9 +98,10 @@ export function createTeamService({ store, riot, sync, teamLoad, counterLoad, cl
       matchDay,
       daysLeft: matchDay === null ? null : daysBetween(dayOf(clock.now()), matchDay),
       kept,
-      // spec: SCOUT-009.S5 — the first day on which it lies more than so many days back.
-      deletedOn: kind === 'enemy' && !kept && matchDay !== null ? addDays(matchDay, TEAM_KEPT + 1) : null,
+      deletedOn: kind === 'enemy' && !kept && matchDay !== null ? deletionDay(matchDay) : null,
       loadedAt: lookedAt,
+      renewing: lookedAt !== null && looking,
+      doneAt: await endOf(members, load),
       players,
     }
   }
@@ -101,13 +124,14 @@ export function createTeamService({ store, riot, sync, teamLoad, counterLoad, cl
         enemies,
         loading: load.running || load.waiting !== null,
         waiting: load.waiting,
-        doneAt: load.doneAt,
       }
     },
 
     /** spec: SCOUT-001, SCOUT-003, SCOUT-004 — stored at once, also without a connection. */
     async saveTeam(input: TeamInput): Promise<SaveTeamResult> {
-      const problem = teamProblem(input)
+      // spec: SCOUT-004.S4
+      const stored = (await store.teams.list()).find(({ id, kind }) => kind === 'enemy' && id === input.id)
+      const problem = teamProblem(input, dayOf(clock.now()), stored?.kept)
       if (problem) return problem
       const id = await whileStill(teamLoad, () => store.teams.save(input, clock.now()))
       ownTeamMayHaveChanged()
@@ -144,10 +168,13 @@ export function createTeamService({ store, riot, sync, teamLoad, counterLoad, cl
         players.some(({ accounts }) => accounts.some(({ id }) => id === accountId)),
       )
       const row = (await store.allAccounts()).find(({ id }) => id === accountId)
-      if (row && isOwnShown(row)) return reconnect(accountId, input)
-      if (!row || !inTeam) throw new Error('Unknown account')
+      if (!row || !(inTeam || isOwnShown(row))) throw new Error('Unknown account')
       const found = await lookUp(row.region, input)
       if ('ok' in found) return found
+      // spec: SCOUT-005.S3
+      if (await store.teams.holds(row.id, found, row.region)) return { ok: false, reason: 'existed' }
+      // An own account is corrected like from the sidebar.
+      if (isOwnShown(row)) return reconnect(accountId, input)
       const corrected = await whileStill(teamLoad, () => store.teams.correct(row.id, found, row.region, clock.now()))
       ownTeamMayHaveChanged()
       return { ok: true, ...corrected }

@@ -1,5 +1,6 @@
 import { useState, type ReactNode, type Ref } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { Role } from '../../core/match'
 import type { Answer, BanValue, ChampionUse, ComparisonPage, Lane, LanePlayer, OurChampion, TheirChampion } from '../../core/team'
 import { TIE, type Champion as Data } from '../../core/types'
 import { Artwork, Champion, Portrait } from '../Champion'
@@ -9,7 +10,7 @@ import { Tip } from '../Tip'
 import { useNow } from '../useNow'
 import { Difference, Points, points, show } from '../values'
 import { MOST } from './Board'
-import { laneOf, rankName, whole, type Chosen } from './chosen'
+import { isOpen, laneOf, listed, rankName, whole, type Chosen } from './chosen'
 
 /** From so many matchup points on a lane is good, and from the opposite on hard. */
 const CLEAR_LANE = 2
@@ -69,7 +70,7 @@ export function Details({ page, chosen, onGone, onTeams, onHold, box, attempt, l
               <b>{t('comparison.games.follow')}</b>
             </Big>
           ) : their ? (
-            <Verdict use={their} locale={locale} />
+            <Verdict page={page} role={lane.role} use={their} locale={locale} />
           ) : our!.against.length > 0 ? (
             <Good against={our!.against} name={lane.them?.name} locale={locale} />
           ) : (
@@ -78,7 +79,7 @@ export function Details({ page, chosen, onGone, onTeams, onHold, box, attempt, l
         </div>
       </div>
       {their?.ban && <Takes {...parts} share={their.share} ban={their.ban} />}
-      {their && !gone && <Answers {...parts} own={page.own !== null} their={their} onTeams={onTeams} />}
+      {their && !gone && <Answers {...parts} own={page.own !== null} open={isOpen(page, lane, 'us')} their={their} onTeams={onTeams} />}
       {our && !gone && <Against {...parts} use={our} />}
       <section className="part">
         {!byMastery && <Record use={use} locale={locale} />}
@@ -97,17 +98,39 @@ function Big({ value, children }: { value: ReactNode; children: ReactNode }) {
   )
 }
 
-function Verdict({ use: { ban, share }, locale }: { use: TheirChampion; locale: string }) {
-  const { t } = useTranslation()
-  return ban ? (
+interface VerdictProps {
+  page: ComparisonPage
+  role: Role
+  use: TheirChampion
+  locale: string
+}
+
+function Verdict({ page, role, use: { champion, ban, share }, locale }: VerdictProps) {
+  const { t, i18n } = useTranslation()
+  if (!ban) {
+    return (
+      <Big value={show(t, locale, 'winRate', 100 * share, 0)}>
+        {t('comparison.takes.share')}
+        <b>{t('comparison.tooFew')}</b>
+      </Big>
+    )
+  }
+  // spec: SCOUT-015.S5 — one ban takes it away from all of them, so their values together decide (ADR-0007).
+  const others = page.lanes.flatMap(({ role: where, them, theirs }) => {
+    const value = where !== role && theirs.find((each) => each.champion.id === champion.id)?.ban?.value
+    return typeof value === 'number' ? [{ who: `${them!.name} (${t(`role.${where}`)})`, value }] : []
+  })
+  const listedBan = page.bans.find((each) => each.champion.id === champion.id)
+  // A sum that is too small for the list of bans is not among them.
+  const total = whole(listedBan?.value ?? others.reduce((sum, { value }) => sum + value, ban.value))
+  const verdict = others.length === 0 ? ban.verdict : (listedBan?.verdict ?? 'little')
+  const text = total < whole(ban.value) ? 'comparison.value.less' : 'comparison.value.others'
+  const names = listed(i18n.language, others.map(({ who }) => who))
+  return (
     <Big value={<Difference value={whole(ban.value)} digits={0} locale={locale} />}>
       {t('comparison.value')}
-      <b>{t(`comparison.${ban.verdict}`)}</b>
-    </Big>
-  ) : (
-    <Big value={show(t, locale, 'winRate', 100 * share, 0)}>
-      {t('comparison.takes.share')}
-      <b>{t('comparison.tooFew')}</b>
+      {others.length > 0 && <em>{t(text, { ...count(locale, others.length), names, value: decimal(locale, total, 0, true) })}</em>}
+      <b>{t(`comparison.${verdict}`)}</b>
     </Big>
   )
 }
@@ -147,7 +170,15 @@ function Takes({ lane: { them, us }, share, ban, locale }: Part & { share: numbe
         <dd>
           <Points value={ban.betterOnIt} locale={locale} />
         </dd>
-        <dt>{us ? t('comparison.takes.harder', { name: us.name }) : t('comparison.takes.harder.us')}</dt>
+        <dt>
+          {us ? (
+            <Tip className="term" text={t('comparison.takes.harder.meaning', { name: us.name })}>
+              {t('comparison.takes.harder', { name: us.name })}
+            </Tip>
+          ) : (
+            t('comparison.takes.harder.us')
+          )}
+        </dt>
         <dd>
           <Points value={us && ban.harderForUs} locale={locale} />
         </dd>
@@ -168,16 +199,18 @@ function Takes({ lane: { them, us }, share, ban, locale }: Part & { share: numbe
 interface AnswersProps extends Part {
   /** There is an own team. */
   own: boolean
+  /** It is not known yet who of us plays here. */
+  open: boolean
   their: TheirChampion
   onTeams(): void
 }
 
 /** spec: SCOUT-016.S1, SCOUT-016.S2 */
-function Answers({ lane: { them, us }, own, their: { champion: enemy, answers }, onTeams, attempt, locale }: AnswersProps) {
+function Answers({ lane: { them, us }, own, open, their: { champion: enemy, answers }, onTeams, attempt, locale }: AnswersProps) {
   const { t } = useTranslation()
   const title = us ? t('comparison.answers', { name: us.name }) : t('comparison.answers.us')
   if (answers.length === 0) {
-    const missing = !own ? 'noOwn' : !us ? 'nobody' : them!.stage === 'mastery' ? 'wait' : us.stage === 'games' ? 'none' : 'nothing'
+    const missing = !own ? 'noOwn' : !us ? (open ? 'open' : 'nobody') : them!.stage === 'mastery' ? 'wait' : us.stage === 'games' ? 'none' : 'nothing'
     return (
       <section className="part">
         <h3>{title}</h3>

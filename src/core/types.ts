@@ -502,7 +502,7 @@ export interface Api {
   renewTeam(id: string): Promise<void>
   /** Null: from their games. */
   setPlayerRole(playerId: string, role: Role | null): Promise<void>
-  /** Gives an account of a team that Riot does not find its correct Riot ID. */
+  /** Gives an account of a team that Riot does not find its correct Riot ID. `existed`: refused, because it is in this team already (SCOUT-005.S3). */
   correctRiotId(accountId: string, riotId: string): Promise<AddResult>
   /**
    * Null: the enemy team with the next match day. `lineup`: players who take the place of the one in the first line-up.

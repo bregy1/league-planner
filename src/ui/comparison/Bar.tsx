@@ -65,9 +65,9 @@ export function Bar({ page, champions, gone, onTeam, onFind, onReset, onRenew, h
             </span>
           )}
           <span className="hint">
-            {loadedAt !== null ? t('comparison.updated', { ago: ago(t, loadedAt, now) }) : !loading && t('comparison.updated.never')}
-            {loadedAt !== null && loading && ', '}
-            {loading && t('comparison.loading')}
+            {loadedAt === null
+              ? t(loading ? 'comparison.games.follow' : 'comparison.checked.never')
+              : t(loading ? 'comparison.checked.more' : 'comparison.checked', { ago: ago(t, loadedAt, now) })}
           </span>
           <Tip text={t('comparison.renew.meaning')} onClick={onRenew}>
             {t('comparison.renew')}

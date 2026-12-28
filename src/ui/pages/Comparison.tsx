@@ -7,6 +7,7 @@ import { Bar } from '../comparison/Bar'
 import { Board } from '../comparison/Board'
 import { chosenIn, idOf, laneOf, same, usesIn, type Chosen, type Side } from '../comparison/chosen'
 import { Details } from '../comparison/Details'
+import { Unplaced } from '../comparison/Unplaced'
 import { pictureAttempt } from '../PageBar'
 import { PublicSources } from '../PublicNumbers'
 import type { TeamProps, TeamView } from '../teams'
@@ -58,7 +59,7 @@ function Compared({ status, sync, locale, view, onView, onPage, page }: TeamProp
   const { id } = page.team
   const { gone, lineup } = view.series[id] ?? FIRST_SERIES
   const chosen = chosenIn(page, view.chosen)
-  const [pointed, setPointed] = useState<Chosen | null>(null)
+  const [pointed, setPointed] = useState<Chosen[]>([])
   const [all, setAll] = useState(false)
   /** What was chosen or marked stays on the board, so that no row goes away under the mouse. */
   const [pinned, setPinned] = useState<ReadonlySet<string>>(() => new Set(chosen && [idOf(chosen)]))
@@ -163,6 +164,7 @@ function Compared({ status, sync, locale, view, onView, onPage, page }: TeamProp
       )}
       <Bans {...{ page, chosen, attempt, locale }} onChoose={choose} onPoint={setPointed} />
       <div className="work">
+        <Unplaced key={id} names={page.unplaced} />
         <Board
           {...{ page, chosen, pointed, all, pinned, attempt, locale }}
           onAll={setAll}

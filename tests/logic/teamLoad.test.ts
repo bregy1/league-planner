@@ -1,4 +1,5 @@
 import { beforeEach, expect, it } from 'vitest'
+import { createTeamLoad } from '../../src/main/teamLoad'
 import { addDays, dayOf, type PlayerInput } from '../../src/core/team'
 import { ROLES } from '../../src/core/match'
 import type { FakePlayer, GameOptions } from '../fakeRiot'
@@ -91,10 +92,10 @@ it('@spec SCOUT-006.S2 looks up everybody, then rank and mastery, then the lists
   const ash = await accountNamed('Ash')
   expect(ash).toMatchObject({ tier: 'GOLD', division: 'II', points: 45, notFound: false })
   expect(await world.store.mastery([ash.id])).toEqual(new Map([[266, 1_000]]))
-  expect(await loadOf('Ash')).toEqual({ open: 0, loaded: 2, notFound: false, looked: true })
+  expect(await loadOf('Ash')).toEqual({ open: 0, loaded: 2, notFound: false, looked: true, planned: true, looking: false, doneAt: null })
   const [team] = await world.store.teams.list()
   expect(team!.lookedAt).not.toBeNull()
-  expect(await world.teamLoad.state()).toMatchObject({ running: false, waiting: null, doneAt: null })
+  expect(await world.teamLoad.state()).toMatchObject({ running: false, waiting: null })
 })
 
 it('asks for nothing at all when the team was loaded today', async () => {
@@ -193,7 +194,7 @@ it('@spec SCOUT-006.S6 SCOUT-007.S1 goes on after a restart, and says how far it
   }
   await load()
   world.answered = undefined
-  expect(await loadOf('Ash')).toEqual({ open: 60, loaded: 40, notFound: false, looked: true })
+  expect(await loadOf('Ash')).toEqual({ open: 60, loaded: 40, notFound: false, looked: true, planned: true, looking: false, doneAt: null })
   const first = matchRequests()
   await world.restart()
   world.riot.requests.length = 0
@@ -216,8 +217,9 @@ it('@spec SCOUT-007.S1 expects an end while it is loading', async () => {
   await load()
   expect(seen).toMatchObject({ running: true, waiting: null })
   // 100 matches at 70 requests in 2 minutes.
-  expect(seen!.doneAt! - at).toBeGreaterThan(MINUTE)
-  expect(seen!.doneAt! - at).toBeLessThan(3 * MINUTE)
+  const { doneAt } = [...seen!.accounts.values()][0]!
+  expect(doneAt! - at).toBeGreaterThan(MINUTE)
+  expect(doneAt! - at).toBeLessThan(3 * MINUTE)
 })
 
 it('@spec SCOUT-006.S1 SCOUT-007.S2 sends nothing for a team while the own update runs, and goes on by itself', async () => {
@@ -260,7 +262,6 @@ it('@spec SCOUT-006.S1 looks up a team that was just entered at once, and nothin
   const held = new Promise<void>((done) => (release = done))
   const idle = { ...world.sync, isRunning: () => !released, idle: () => held, onStart: () => () => {} }
   let released = false
-  const { createTeamLoad } = await import('../../src/main/teamLoad')
   const loader = createTeamLoad({
     store: world.store,
     riot: world.riotClient,
@@ -271,7 +272,7 @@ it('@spec SCOUT-006.S1 looks up a team that was just entered at once, and nothin
   loader.start()
   await new Promise((done) => setTimeout(done, 30))
   expect(kinds()).toEqual(['lookup'])
-  expect(await loader.state()).toMatchObject({ running: true, waiting: 'ownUpdate', doneAt: expect.any(Number) })
+  expect(await loader.state()).toMatchObject({ running: true, waiting: 'ownUpdate' })
   released = true
   release()
   while (loader.isRunning()) await new Promise((done) => setTimeout(done, 1))
@@ -322,7 +323,7 @@ it('@spec SCOUT-005.S1 marks a Riot ID that Riot does not know, loads the others
   person('Birch', 2)
   await enemy(['Ash', member('Birch', 'Birch#OOPS')])
   await load()
-  expect(await loadOf('Birch')).toEqual({ open: 0, loaded: 0, notFound: true, looked: true })
+  expect(await loadOf('Birch')).toEqual({ open: 0, loaded: 0, notFound: true, looked: true, planned: true, looking: false, doneAt: null })
   expect((await loadOf('Ash')).loaded).toBe(2)
   // Not asked for again on the same day.
   world.riot.requests.length = 0
@@ -415,7 +416,7 @@ it('@spec SCOUT-008.S1 SCOUT-008.S2 looks for new games once a day until the mat
   await world.restart()
   await load()
   // The match day itself.
-  expect(kinds()).toEqual(['rank', 'mastery', 'list', 'match', 'match'])
+  expect(kinds()).toEqual(['list', 'rank', 'mastery', 'match', 'match'])
   world.pass(DAY)
   play([ash], 1)
   world.riot.requests.length = 0
@@ -434,7 +435,7 @@ it('@spec SCOUT-008.S3 looks at every player again when asked, also after an hou
   world.riot.requests.length = 0
   await world.teamLoad.renew(id)
   await settled()
-  expect(kinds()).toEqual(['rank', 'mastery', 'rank', 'mastery', 'list', 'list', 'match'])
+  expect(kinds()).toEqual(['list', 'rank', 'mastery', 'list', 'match'])
   world.riot.requests.length = 0
   await load()
   expect(world.riot.requests).toEqual([])
@@ -565,4 +566,189 @@ it('@spec SCOUT-010.S1 SCOUT-010.S2 loading a team changes nothing on the own pa
   await world.update()
   expect(matchRequests()).not.toContain(unseen)
   expect((await world.overview()).games).toBe(5)
+})
+
+it('@spec SCOUT-008.S4 asks only for the list of a player without new games, and counts the requests', async () => {
+  const names = ['Ash', 'Birch', 'Cedar', 'Dove', 'Elm', 'Fir', 'Gum']
+  const players = names.map((name) => person(name, 3))
+  await enemy(names, 9)
+  const count = async () => {
+    world.riot.requests.length = 0
+    await load()
+    const found: Partial<Record<Kind, number>> = {}
+    for (const kind of kinds()) found[kind] = (found[kind] ?? 0) + 1
+    return found
+  }
+  expect(await count()).toEqual({ lookup: 7, rank: 7, mastery: 7, list: 7, match: 21 })
+  world.pass(HOUR)
+  expect(await count()).toEqual({})
+  await world.restart()
+  expect(await count()).toEqual({})
+  world.pass(DAY)
+  expect(await count()).toEqual({ list: 7 })
+  world.pass(DAY)
+  for (const player of players) play([player], 1)
+  players[0]!.rank = { tier: 'PLATINUM', rank: 'IV', leaguePoints: 1 }
+  expect(await count()).toEqual({ list: 7, rank: 7, mastery: 7, match: 7 })
+  expect((await accountNamed('Ash')).tier).toBe('PLATINUM')
+})
+
+it('@spec SCOUT-008.S4 does not ask for ever for a mastery that Riot refuses', async () => {
+  person('Ash', 1)
+  await enemy(['Ash'])
+  world.riot.fault = (_host, path) => (kindOf(path) === 'mastery' ? { status: 403 } : undefined)
+  await load()
+  world.pass(DAY)
+  world.riot.requests.length = 0
+  await load()
+  expect(kinds()).toEqual(['list'])
+})
+
+it('@spec SCOUT-008.S2 finishes what a click on a past team asked for, but looks for nothing new on the next day', async () => {
+  const ash = person('Ash', 2)
+  const id = await enemy(['Ash'], 1)
+  await load()
+  world.pass(3 * DAY)
+  play([ash], 3)
+  world.answered = () => {
+    if (world.riot.matchRequests().length === 3) void world.teamLoad.stop()
+  }
+  await world.teamLoad.renew(id)
+  await settled()
+  world.answered = undefined
+  world.pass(DAY)
+  play([ash], 1)
+  world.riot.requests.length = 0
+  await load()
+  // The matches from the click, not the new one.
+  expect(kinds()).toEqual(['match', 'match', 'match'])
+  world.pass(DAY)
+  world.riot.requests.length = 0
+  await load()
+  expect(world.riot.requests).toEqual([])
+})
+
+it('says which accounts a team that is loaded at the moment needs', async () => {
+  person('Ash', 1)
+  person('Birch', 1)
+  const past = await enemy(['Ash'], -2, 'Past')
+  await enemy(['Birch'], 2, 'Next')
+  expect(await loadOf('Ash')).toMatchObject({ planned: false, looked: false })
+  expect(await loadOf('Birch')).toMatchObject({ planned: true, looked: false })
+  await world.store.teams.renew(past, world.now())
+  expect(await loadOf('Ash')).toMatchObject({ planned: true })
+})
+
+const PHASES = ['lookup', 'rank', 'mastery', 'list', 'match', 'limit'] as const
+
+it.each(PHASES)('@spec SCOUT-006.S1 stops at once when an own update starts during the request (%s)', async (phase) => {
+  for (const name of ['Ash', 'Birch']) person(name, 2)
+  await enemy([member('Ash', 'Ash#EUW', 'Birch#EUW')])
+  // An own update that starts and does not end.
+  let running = false
+  const listeners = new Set<() => void>()
+  const loader = createTeamLoad({
+    store: world.store,
+    riot: world.riotClient,
+    sync: {
+      isRunning: () => running,
+      idle: () => (running ? new Promise<void>(() => {}) : Promise.resolve()),
+      onStart: (listener) => (listeners.add(listener), () => void listeners.delete(listener)),
+    },
+    // Waits until it is stopped, and like a timer says nothing about a signal that was aborted before.
+    clock: { now: world.now, wait: (_ms, signal) => new Promise((_done, fail) => signal?.addEventListener('abort', () => fail(signal.reason))) },
+    changed: () => {},
+  })
+  if (phase === 'limit') world.riot.fault = (_host, path) => (kindOf(path) === 'match' ? { status: 429, headers: { 'retry-after': '45' } } : undefined)
+  world.answered = () => {
+    if (running || kindOf(world.riot.requests.at(-1)!.path) !== (phase === 'limit' ? 'match' : phase)) return
+    running = true
+    listeners.forEach((listener) => listener())
+  }
+  loader.start()
+  while (!running) await new Promise((done) => setTimeout(done, 1))
+  await new Promise((done) => setTimeout(done, 20))
+  const stopped = await Promise.race([loader.stop().then(() => true), new Promise((done) => setTimeout(() => done(false), 500))])
+  expect(stopped).toBe(true)
+})
+
+it('@spec SCOUT-007.S1 expects the first team earlier than the second, about when each of them is done', async () => {
+  person('Ash', 100)
+  person('Birch', 100)
+  person('Cedar', 100)
+  await enemy(['Ash', 'Birch'], 2, 'Sooner')
+  await enemy(['Cedar'], 9, 'Later')
+  const expected: Record<string, number> = {}
+  world.waiting = async () => {
+    if (expected.Cedar !== undefined || matchRequests().length === 0) return
+    for (const name of ['Ash', 'Birch', 'Cedar']) expected[name] = (await loadOf(name)).doneAt!
+  }
+  const done: Record<string, number> = {}
+  world.answered = () => {
+    const count = matchRequests().length
+    if (count === 200) done.first = world.now()
+    if (count === 300) done.second = world.now()
+  }
+  await load()
+  expect(Math.abs(expected.Ash! - done.first!)).toBeLessThan(MINUTE / 2)
+  expect(Math.abs(expected.Birch! - done.first!)).toBeLessThan(MINUTE / 2)
+  expect(Math.abs(expected.Cedar! - done.second!)).toBeLessThan(MINUTE / 2)
+  expect(done.second! - done.first!).toBeGreaterThan(MINUTE)
+})
+
+const LOADED = async () => {
+  const rowan = person('Rowan', 1)
+  await world.add('Rowan#EUW')
+  person('Ash', 2)
+  const id = await enemy(['Ash'])
+  await load()
+  return { id, rowan }
+}
+
+it('@spec SCOUT-007.S2 says what a new look waits for, also when every player is loaded', async () => {
+  const { id, rowan } = await LOADED()
+  expect(await loadOf('Ash')).toMatchObject({ looking: false, doneAt: null })
+  const look = async () => {
+    const { waiting } = await world.teamLoad.state()
+    const { looking, open, doneAt } = await loadOf('Ash')
+    return { waiting, looking, open, doneAt }
+  }
+  const pending = (waiting: string) => ({ waiting, looking: true, open: 0, doneAt: null })
+  world.pass(HOUR)
+
+  world.offline = true
+  await world.teamLoad.renew(id)
+  await settled()
+  expect(await look()).toEqual(pending('offline'))
+  world.offline = false
+
+  world.riot.fault = () => ({ status: 503 })
+  await load()
+  expect(await look()).toEqual(pending('riot'))
+  world.riot.fault = undefined
+
+  play([rowan], 1)
+  let during: unknown
+  world.answered = () => {
+    if (!during && world.sync.isRunning()) during = look()
+  }
+  world.sync.start()
+  await load()
+  expect(await during).toEqual(pending('ownUpdate'))
+  await world.idle()
+  world.answered = undefined
+
+  world.riot.keys.delete(KEY)
+  world.pass(DAY)
+  await load()
+  expect(await look()).toEqual(pending('key'))
+})
+
+it('@spec SCOUT-007.S2 names a fault that only left the mastery missing', async () => {
+  person('Ash', 1)
+  await enemy(['Ash'])
+  world.riot.fault = (_host, path) => (kindOf(path) === 'mastery' ? { status: 503 } : undefined)
+  await load()
+  expect(await loadOf('Ash')).toMatchObject({ looking: true, loaded: 1 })
+  expect((await world.teamLoad.state()).waiting).toBe('riot')
 })
