@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teams, mockup</title>
+<style>
+@font-face{font-family:'IBM Plex Sans';font-weight:400;src:url('../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2')}
+@font-face{font-family:'IBM Plex Sans';font-weight:500;src:url('../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-500-normal.woff2')}
+@font-face{font-family:'IBM Plex Sans';font-weight:600;src:url('../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2')}
+@font-face{font-family:'IBM Plex Mono';font-weight:500;src:url('../../../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2')}
+/* Shell and values as in the app (spec/design/tokens.md). No text under 12 px. */
+:root {
+  --ground: #08090d; --frame: #0f1217; --panel: #14181f; --head: #262d39; --raise: #262c36;
+  --line: #232a35; --line-strong: #4b5566; --ink: #e9ebee; --ink-dim: #a9b2bf; --ink-head: #dfe3ea;
+  --good: #4ba0ff; --bad: #fc6165; --active: #5a2354; --accent: #e07fd3;
+  --us: #1b1735; --us-head: #43348c; --us-ink: #a99bff; --them: #291811; --them-head: #8a3a17; --them-ink: #ff9d6b;
+  color-scheme: dark; font: 400 13px/1.45 'IBM Plex Sans', sans-serif; color: var(--ink); background: var(--ground);
+}
+* { box-sizing: border-box; }
+body, h1, h2, h3, p, ul { margin: 0; }
+ul { padding: 0; list-style: none; }
+button, select { font: inherit; color: var(--ink); background: var(--raise); border: 1px solid var(--line-strong); border-radius: 3px; min-height: 28px; padding: 0 10px; }
+button { cursor: pointer; }
+button:hover { border-color: #8791a0; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+small, .dim { font-size: 12px; color: var(--ink-dim); }
+.good { color: var(--good); } .bad { color: var(--bad); }
+.num { font-family: 'IBM Plex Mono', monospace; font-weight: 500; }
+/* A name is always a way to the player. */
+.name { min-height: 0; padding: 0; border: 0; background: none; font-weight: 600; text-align: start; text-decoration: underline; text-decoration-color: #ffffff40; text-underline-offset: 3px; }
+.name:hover { text-decoration-color: currentColor; }
+.us-ink { color: var(--us-ink); } .them-ink { color: var(--them-ink); }
+
+.shell { display: grid; grid-template: 'side page' minmax(0, 1fr) 'status status' auto / 204px minmax(0, 1fr); height: 100vh; }
+.side { grid-area: side; display: flex; flex-direction: column; gap: 2px; padding: 10px 8px; background: var(--frame); border-right: 1px solid var(--line); }
+.side h2 { padding: 10px 8px 4px; font-size: 12px; font-weight: 500; color: #8791a0; }
+.areas { display: grid; grid-template-columns: 1fr 1fr; }
+.areas button { color: var(--ink-dim); background: none; }
+.areas .on { background: var(--active); border-color: var(--accent); color: var(--ink); }
+.nav { text-align: start; background: none; border-color: transparent; color: var(--ink-dim); }
+.nav.on { background: var(--active); color: var(--ink); font-weight: 600; box-shadow: inset 3px 0 var(--accent); }
+.status { grid-area: status; padding: 4px 14px; font-size: 12px; color: var(--ink-dim); background: var(--frame); border-top: 1px solid var(--line); }
+.page { grid-area: page; overflow: auto; }
+.top { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 14px; background: linear-gradient(90deg, #4c1f47, #0b0a0f 55%); border-bottom: 2px solid var(--accent); }
+.top h1 { font-size: 20px; font-weight: 600; color: var(--accent); }
+.body { display: grid; gap: 12px; padding: 12px 14px 20px; }
+
+
+.body.split { grid-template-columns: 268px minmax(0, 1fr); gap: 14px; align-items: start; }
+/* Left: every team is one quiet row. Only the open one has colour. */
+.list { display: grid; gap: 14px; }
+.list h2 { font-size: 12px; font-weight: 500; color: #8791a0; margin-bottom: 5px; display: flex; justify-content: space-between; align-items: center; }
+.list h2 button { min-height: 24px; font-size: 12px; }
+.team { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; width: 100%; min-height: 50px; padding: 7px 11px; margin-bottom: 4px; text-align: start; background: var(--frame); border-color: transparent; border-left: 4px solid var(--c); }
+.team b { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.team small { grid-column: 1; } .team .when { grid-row: 1 / 3; grid-column: 2; align-self: center; text-align: end; font-size: 12px; color: var(--ink-dim); }
+.team .soon { color: var(--ink); font-weight: 600; }
+.team[aria-current] { background: var(--c); border-color: transparent; } .team[aria-current] small, .team[aria-current] .when { color: #ffffffd8; }
+.team.us { --c: var(--us-head); } .team.them { --c: var(--them-head); }
+
+/* Right: the open team. */
+.open > header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 14px; border-radius: 4px 4px 0 0; background: var(--c); }
+.open.us { --c: var(--us-head); --g: var(--us); --i: var(--us-ink); } .open.them { --c: var(--them-head); --g: var(--them); --i: var(--them-ink); }
+.open h2 { font-size: 22px; font-weight: 600; line-height: 1.2; } .open header p { color: #ffffffd8; }
+.open header .end { margin-inline-start: auto; display: flex; gap: 6px; } .open header button { background: #0005; border-color: #fff5; } .open header .main { background: #fff; color: #14101f; font-weight: 600; border-color: #fff; }
+.load { height: 5px; background: #0a0c11; } .load i { display: block; height: 100%; background: var(--accent); }
+.cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; padding: 10px 0 0; }
+/* One player: the face is the champion played most, the role is the symbol. */
+.card { position: relative; display: flex; flex-direction: column; min-height: 316px; padding: 0; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; background: var(--panel); text-align: start; cursor: pointer; }
+.card:hover { border-color: var(--i); }
+.card .face { position: relative; height: 138px; background: var(--g); }
+.card .face img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; display: block; }
+.card .face::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 45%, var(--panel)); }
+.role { position: absolute; z-index: 1; left: 8px; top: 8px; width: 38px; height: 38px; padding: 7px; border-radius: 4px; background: #08090dd9; color: var(--i); }
+.role svg { display: block; width: 100%; height: 100%; }
+.captain { position: absolute; z-index: 1; right: 8px; top: 8px; padding: 1px 7px; border-radius: 3px; background: #08090dd9; font-size: 12px; font-weight: 600; }
+.card .in { position: relative; z-index: 1; margin-top: -26px; padding: 0 11px 11px; display: flex; flex-direction: column; flex: 1; }
+.card .in > b { font-size: 18px; line-height: 1.2; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card .rank { font-size: 13px; color: var(--ink-head); }
+.champs { display: flex; gap: 5px; margin: 9px 0; } .champs span { text-align: center; font-size: 12px; line-height: 16px; color: var(--ink-dim); } .champs img { width: 34px; height: 34px; border-radius: 3px; display: block; }
+/* The accounts are there when they are needed, and quiet when not. */
+.ids { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12px; line-height: 17px; font-style: italic; color: #b3a063; }
+.ids li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ids .me { color: var(--ink-dim); }
+.bar { height: 3px; margin-top: 7px; background: #0a0c11; border-radius: 2px; } .bar i { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
+.subs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.subs button { display: flex; align-items: center; gap: 8px; min-height: 40px; background: var(--panel); border-color: var(--line); } .subs svg { width: 18px; height: 18px; color: var(--i); } .subs img { width: 26px; height: 26px; border-radius: 3px; }
+.next { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 12px; padding: 10px 14px; background: var(--panel); border-radius: 4px; }
+.next button { margin-inline-start: auto; }
+@media (max-width: 1180px) { .body.split { grid-template-columns: 216px minmax(0, 1fr); } .cards { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); } }
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav class="side" aria-label="Pages">
+    <div class="areas"><button>Solo</button><button class="on">Team</button></div>
+    <h2>Prepare</h2><button class="nav on">Teams</button><button class="nav">Overview</button><button class="nav">Matches</button>
+  </nav>
+  <main class="page" id="page"></main>
+  <footer class="status">Mockup. Players and numbers are invented.</footer>
+</div>
+<script src="team-data.js"></script>
+<script>
+'use strict'
+const T = window.TEAMS, RN = T.roleNames
+const file = (c) => T.files[c] ?? c
+const img = (c) => `<img alt="" src="https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/${file(c)}.png" onerror="this.onerror=null;this.src='https://ddragon.leagueoflegends.com/cdn/15.24.1/img/champion/${file(c)}.png'">`
+const art = (c) => `<img alt="" src="https://ddragon.leagueoflegends.com/cdn/img/champion/loading/${file(c)}_0.jpg" onerror="this.remove()">`
+// Own drawings: the map with the lane that is meant, the forest, and a shield.
+const svg = (inside) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">${inside}</svg>`
+const dimmed = 'stroke-opacity=".32"'
+const ICON = {
+  TOP: svg(`<path ${dimmed} d="M21 8v13H8"/><path stroke-width="4" d="M3 20V3h17"/>`),
+  MIDDLE: svg(`<path ${dimmed} d="M3 14V3h11M21 10v11H10"/><path stroke-width="4" d="M4 20 20 4"/>`),
+  BOTTOM: svg(`<path ${dimmed} d="M3 16V3h13"/><path stroke-width="4" d="M4 21h17V4"/>`),
+  JUNGLE: svg('<path fill="currentColor" stroke="none" d="M12 23C9 17 6 13 2 10c4 0 6 1 8 4C9 9 7 5 4 1c5 3 7 7 8 11 1-4 3-8 8-11-3 4-5 8-6 13 2-3 4-4 8-4-4 3-7 7-10 13z"/>'),
+  UTILITY: svg('<path fill="currentColor" stroke="none" d="M12 2l3 3-3 4-3-4zM1 7h7l3 4-2 3-3-1 1-2zM23 7h-7l-3 4 2 3 3-1-1-2zM12 11l3 9-3 3-3-3z"/>'),
+}
+const TEAMS = [
+  { id: 'own', side: 'us', name: 'Our team', info: '5 players', when: '', team: T.own, about: 'Halfmoon is captain', loading: 44 },
+  { id: 'gm', side: 'them', name: 'Grey Marmots', info: 'Alpine League', when: '<span class="soon">Sat 16 Jan</span><br>in 2 days', team: T.enemy, about: 'Alpine League, next match Sat 16 Jan' },
+  { id: 'bh', side: 'them', name: 'Blue Herons', info: 'Prime League', when: 'Wed 20 Jan' },
+  { id: 'io', side: 'them', name: 'Iron Otters', info: 'no match planned', when: '' },
+]
+let open = location.hash.slice(1) || 'own'
+const row = (t) => `<button class="team ${t.side}" data-team="${t.id}" ${t.id === open ? 'aria-current="true"' : ''}><b>${t.name}</b><small>${t.info}</small><span class="when">${t.when}</span></button>`
+const RANK = ['Diamond II', 'Emerald I', 'Diamond IV', 'Master', 'Diamond III']
+function card(p, i, t) {
+  const loaded = t.loading ? [100, 52, 100, 37, 31][i] : 100
+  return `<button class="card" title="Open the profile of ${p.name}"><span class="face">${art(p.champs[0].name)}</span><span class="role" title="${RN[p.role]}">${ICON[p.role]}<span hidden>${RN[p.role]}</span></span>${p.name === 'Halfmoon' ? '<span class="captain">Captain</span>' : ''}
+  <span class="in"><b>${p.name}</b><span class="rank">${RANK[i]}</span><span class="dim">${p.games} games${p.games < 30 ? ', few' : ''}</span><span class="champs">${p.champs.slice(0, 3).map((c) => `<span title="${c.name}: ${c.games} games">${img(c.name)}${c.games}</span>`).join('')}</span>
+  <ul class="ids">${p.name === 'Halfmoon' && t.side === 'us' ? '<li class="me">you: all your accounts</li>' : p.accounts.map(([id]) => `<li>${id}</li>`).join('')}</ul>${loaded < 100 ? `<span class="bar" title="${loaded}% of the season loaded"><i style="width:${loaded}%"></i></span>` : ''}</span></button>`
+}
+function draw() {
+  const t = TEAMS.find((x) => x.id === open), team = t.team ?? { ...T.enemy, players: T.enemy.players.toReversed().filter((p) => !p.substitute).map((p, i, all) => ({ ...all[(i + 2) % 5], role: T.roles[i] })) }
+  const five = T.roles.map((r) => team.players.find((p) => p.role === r && !p.substitute)), subs = team.players.filter((p) => p.substitute)
+  document.getElementById('page').innerHTML = `<header class="top"><h1>Teams</h1><span class="dim">choose one to open it</span></header><div class="body split">
+    <div class="list"><section><h2>Ours</h2>${row(TEAMS[0])}</section><section><h2>Enemy teams <button>+ New team</button></h2>${TEAMS.slice(1).map(row).join('')}<button style="background:none;border-color:transparent;color:var(--ink-dim);font-size:12px">Show 3 archived</button></section></div>
+    <section class="open ${t.side}"><header><div><h2>${t.name}</h2><p>${t.about ?? t.info}${t.loading ? ' · loading the season, ' + t.loading + '%' : ''}</p></div><span class="end"><button class="main">${t.side === 'us' ? 'Overview' : 'Compare with us'}</button><button>Change players</button><button title="Renew data, load the whole season, archive, delete">⋯</button></span></header>${t.loading ? `<div class="load"><i style="width:${t.loading}%"></i></div>` : ''}
+      <div class="cards">${five.map((p, i) => card(p, i, t)).join('')}</div>
+      ${subs.length ? `<div class="subs"><small>Substitute</small>${subs.map((p) => `<button>${ICON[p.role]}<b>${p.name}</b>${p.champs.slice(0, 3).map((c) => img(c.name)).join('')}</button>`).join('')}</div>` : ''}
+      ${t.side === 'them' && t.when ? `<div class="next"><b>Next match</b><span>Sat 16 Jan, Alpine League, in 2 days</span><button>Open the match</button></div>` : ''}
+    </section></div>`
+}
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-team]'); if (b) { open = b.dataset.team; draw() } })
+draw()
+</script>
+</body>
+</html>
