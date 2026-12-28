@@ -187,11 +187,13 @@ function move(event: KeyboardEvent<HTMLUListElement>) {
 /** Rank and games, without saying who is better. spec: SCOUT-012.S3 */
 function Who({ player, target, onOpen, locale }: { player: LanePlayer; target: Target; locale: string } & Pick<Props, 'onOpen'>) {
   const { t } = useTranslation()
-  const { name, accounts, substitute, stage, gamesInRole, few } = player
+  const { name, accounts, substitute, captain, stage, gamesInRole, few } = player
   const games = t('stat.games', count(locale, gamesInRole))
   return (
     <Tip id={idOfTarget(target)} className="ov-who" text={t('over.open')} {...opensPlayer((tab) => onOpen(target, tab))}>
-      <b>{name}</b>
+      <b>
+        {name} {captain && <small className="captain">{t('teams.captain')}</small>}
+      </b>
       {substitute && <small>{t('comparison.substitute')}</small>}
       <small>
         {rankName(t, accounts[0]?.rank)} · {stage === 'mastery' ? t('comparison.games.follow') : few && gamesInRole > 0 ? t('comparison.games.few', { games }) : games}

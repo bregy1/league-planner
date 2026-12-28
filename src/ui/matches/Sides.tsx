@@ -179,7 +179,7 @@ export function Substitutes({ side, lanes, lineup, onPlayer }: SubstitutesProps)
             <Choice
               label={t(`match.who.${side}`, { role: t(`role.${role}`) })}
               value={(players.find(({ id }) => lineup.includes(id)) ?? players[0]!).id}
-              options={players.map(({ id, name }) => [id, name] as const)}
+              options={players.map(({ id, name, captain }) => [id, captain ? `${name}, ${t('teams.captain')}` : name] as const)}
               onChange={(player) => onPlayer(players, player)}
               opensFirst
             />

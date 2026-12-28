@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { logError } from './log'
 
 export interface Cipher {
   isAvailable(): boolean
@@ -19,7 +20,8 @@ export function createKeyStore(file: string, cipher: Cipher): KeyStore {
       if (!existsSync(file)) return null
       try {
         return cipher.decrypt(readFileSync(file)) || null
-      } catch {
+      } catch (error) {
+        logError('key', error)
         return null
       }
     },
@@ -29,7 +31,8 @@ export function createKeyStore(file: string, cipher: Cipher): KeyStore {
         writeFileSync(`${file}.new`, cipher.encrypt(key))
         renameSync(`${file}.new`, file)
         return true
-      } catch {
+      } catch (error) {
+        logError('key', error)
         return false
       }
     },

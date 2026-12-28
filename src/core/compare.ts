@@ -12,6 +12,7 @@ export interface ComparePlayer {
   name: string
   me: boolean
   substitute: boolean
+  captain?: boolean
   /** In any order. */
   accounts: TeamAccount[]
   /** The newest first, as `gamesOfSeason` gives them. */
@@ -288,12 +289,13 @@ function alsoPlays({ player, role }: PlayerSide): LanePlayer['also'] {
 
 function lanePlayer(side: PlayerSide): LanePlayer {
   const { player, stage, gamesInRole } = side
-  const { id, name, me, substitute } = player
+  const { id, name, me, substitute, captain } = player
   return {
     id,
     name,
     me,
     substitute,
+    captain,
     accounts: player.accounts.toSorted((a, b) => height(b.rank) - height(a.rank)),
     games: player.games.length,
     gamesInRole,

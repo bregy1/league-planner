@@ -1360,7 +1360,7 @@ h3 {
   font-size: 20px;
   box-shadow: 0 0 0 2px var(--page);
 }
-.picked > :not(button) {
+.picked > :not(.row) {
   background: rgb(11 13 24 / 0.72);
   box-shadow: 0 0 8px 4px rgb(11 13 24 / 0.72);
 }
@@ -1501,6 +1501,14 @@ h3 {
   text-decoration: underline;
   background: none;
   border: 0;
+}
+/* Only for screen readers. */
+.guide .said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 .detail .in {
   display: grid;
@@ -1692,6 +1700,20 @@ tbody tr:last-child > * {
   }
   .picked strong {
     font-size: 38px;
+  }
+  /* The three best stay beside the name, also in the smallest window. */
+  .lead:has(> .picked) {
+    flex-wrap: nowrap;
+  }
+  .numbers.three {
+    flex: none;
+    flex-wrap: nowrap;
+  }
+  .picked .row {
+    gap: 4px;
+  }
+  .picked button {
+    padding: 0 8px;
   }
   .crest {
     width: 62px;

@@ -58,6 +58,7 @@ export function createTeamService({ store, riot, sync, teamLoad, counterLoad, cl
       me: player.me,
       role: place.role,
       substitute: place.substitute,
+      captain: player.captain,
       chosen: { role: player.role, substitute: player.substitute },
       accounts: accounts.map(toTeamAccount),
       games: games.length,

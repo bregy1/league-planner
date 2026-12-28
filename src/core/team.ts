@@ -41,6 +41,8 @@ export interface PlayerInput {
   role: Role | null
   /** Chosen by hand to be no part of the first line-up. */
   substitute: boolean
+  /** Of one player at most, and only in the own team. spec: SCOUT-024 */
+  captain?: boolean
   /** "Name#TAG", the main account first. Empty for `me`. */
   riotIds: string[]
 }
@@ -115,6 +117,8 @@ export interface TeamPlayer {
   role: Role | null
   /** Not in the first line-up, by choice or because somebody else has the role. */
   substitute: boolean
+  /** spec: SCOUT-024 */
+  captain: boolean
   /** What was entered, for the form. */
   chosen: { role: Role | null; substitute: boolean }
   /** For `me` all accounts in the sidebar. */
@@ -257,6 +261,8 @@ export interface LanePlayer {
   name: string
   me: boolean
   substitute: boolean
+  /** spec: SCOUT-024 */
+  captain?: boolean
   /** The highest first. */
   accounts: TeamAccount[]
   /** All loaded ranked games, and those in this role. */
@@ -272,6 +278,8 @@ export interface LanePlayer {
   also: { champion: Champion; role: Role; games: number } | null
 }
 
+type LaneChoice = Pick<LanePlayer, 'id' | 'name' | 'captain'>
+
 export interface Lane {
   role: Role
   them: LanePlayer | null
@@ -280,7 +288,7 @@ export interface Lane {
   theirs: TheirChampion[]
   ours: OurChampion[]
   /** Everybody who can play this role in the comparison: the one in the first line-up, then the substitutes (SCOUT-020). */
-  choice: { them: { id: string; name: string }[]; us: { id: string; name: string }[] }
+  choice: { them: LaneChoice[]; us: LaneChoice[] }
 }
 
 /** One champion that is worth a ban, also when two enemies play it (SCOUT-015.S5). Then the numbers are those of both together. */

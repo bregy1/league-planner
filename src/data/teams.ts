@@ -19,6 +19,7 @@ export interface StoredPlayer {
   role: Role | null
   substitute: boolean
   me: boolean
+  captain: boolean
   /** In the order they were entered. None for `me`: there the own accounts that are not removed count. */
   accounts: AccountRow[]
 }
@@ -181,7 +182,7 @@ export function createTeamStore(db: Db, changed: () => void): TeamStore {
         .from(fixture)
         .where(isNotNull(fixture.teamId))
         .all()
-      return teams.map(({ updatedAt, createdAt, league: _, matchDay: __, kept: ___, ...each }) => ({
+      return teams.map(({ updatedAt, createdAt, league: _, matchDay: __, kept: ___, captain, ...each }) => ({
         ...each,
         createdAt: createdAt ?? updatedAt,
         // A day that cannot be read is no day.
@@ -190,7 +191,7 @@ export function createTeamStore(db: Db, changed: () => void): TeamStore {
           .filter(({ teamId }) => teamId === each.id)
           .map(({ id, name, role, substitute, me }) => {
             const accounts = links.filter(({ playerId }) => playerId === id).map((link) => link.account)
-            return { id, name, role, substitute, me, accounts }
+            return { id, name, role, substitute, me, captain: id === captain, accounts }
           }),
       }))
     },
@@ -215,12 +216,15 @@ export function createTeamStore(db: Db, changed: () => void): TeamStore {
         const staying = new Set<string>()
         const stayingLinks = new Set<string>()
         let me = false
+        let captain: string | null = null
         for (const [position, player] of input.players.entries()) {
           const known = players.find((each) => each.id === player.id && !staying.has(each.id))
           const playerId = known?.id ?? randomUUID()
           staying.add(playerId)
           const isMe: boolean = input.kind === 'own' && player.me && !me
           me ||= isMe
+          // spec: SCOUT-024
+          if (input.kind === 'own' && player.captain) captain ??= playerId
           const row = { name: player.name.trim(), role: player.role, substitute: player.substitute, position, me: isMe, updatedAt: at }
           if (known) tx.update(teamPlayer).set(row).where(eq(teamPlayer.id, playerId)).run()
           else tx.insert(teamPlayer).values({ id: playerId, teamId: id, ...row }).run()
@@ -238,6 +242,7 @@ export function createTeamStore(db: Db, changed: () => void): TeamStore {
             else tx.insert(teamAccount).values({ id: linkId, playerId, accountId, position: place++, updatedAt: at }).run()
           }
         }
+        tx.update(team).set({ captain }).where(eq(team.id, id)).run()
         const goneLinks = links.filter((link) => !stayingLinks.has(link.id)).map((link) => link.id)
         const gonePlayers = players.filter((player) => !staying.has(player.id)).map((player) => player.id)
         tx.delete(teamAccount).where(inArray(teamAccount.id, goneLinks)).run()

@@ -301,6 +301,8 @@ for (const sizes of [WIDE, NARROW]) test(`the pages fit into the window: ${sizes
       if (step === 'dialog') await page.getByRole('button', { name: 'Add champion' }).click()
       if (step === 'choice') {
         await page.getByRole('button', { name: 'Counter pick', exact: true }).click()
+        // It is as it was left at the size before (CNTR-006.S5).
+        if (!first) await page.getByRole('button', { name: 'Clear', exact: true }).click()
         await expect(page.locator('.often button').first()).toBeVisible()
       }
       if (step === 'counter') {
@@ -380,7 +382,8 @@ test('@spec NFR-ACC-001.S1 STAT-021 the key numbers can be read on an all white 
     for (const name of ['Overview', 'Ahri', 'Champion pool', 'Counter pick']) {
       if (name === 'Ahri') await page.locator('.most button.champion').first().click()
       else await page.getByRole('navigation').getByRole('button', { name, exact: true }).click()
-      if (name === 'Counter pick') await page.locator('.often button').first().click()
+      // Afterwards it stays as it was left (CNTR-006.S5).
+      if (name === 'Counter pick' && width === 1920) await page.locator('.often button').first().click()
       await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
       await page.waitForTimeout(200)
       const { result, picture } = await contrastOnPicture(page)

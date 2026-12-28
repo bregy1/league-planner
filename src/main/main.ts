@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, net, protocol, safeStorage, session, shell } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, net, protocol, safeStorage, session, shell } from 'electron'
 import { join, resolve, sep } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
@@ -19,6 +19,7 @@ import { createResultLoad, type ResultLoad } from './resultLoad'
 import { createFixtures, type FixtureService } from './fixtures'
 import { counterInputs, fixtureInputs, poolInputs, teamInputs } from './inputs'
 import { createKeyStore } from './keyStore'
+import { closeLog, logError, logFile, logPageError, logWord, openLog, withLog } from './log'
 import { createPictures, type PictureKind } from './pictures'
 import { createService, wantedCounters, type Service } from './service'
 import { changeFolder, createLocation, dataFile, lookAt, picturesFolder, sameFolder } from './storage'
@@ -87,6 +88,7 @@ function createWindow() {
   window.on('closed', () => (window = undefined))
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   window.webContents.on('will-navigate', (event) => event.preventDefault())
+  window.webContents.on('render-process-gone', (_event, { reason }) => logWord('page', reason))
   void window.loadURL(`${APP_ORIGIN}/index.html`)
 }
 
@@ -105,6 +107,12 @@ interface OpenData {
 }
 
 function start() {
+  const home = app.getPath('userData')
+  // spec: SET-014 — never in the folder that the player chose for the data.
+  openLog(join(home, 'planner.log'))
+  // The app goes on or ends as it would without this.
+  process.on('uncaughtExceptionMonitor', (error) => logError('app', error))
+  process.on('unhandledRejection', (error) => logError('app', error))
   Menu.setApplicationMenu(null)
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, decide) => decide(false))
   protocol.handle('app', async (request) => {
@@ -121,7 +129,6 @@ function start() {
     return net.fetch(pathToFileURL(file).href)
   })
 
-  const home = app.getPath('userData')
   const location = createLocation(home)
   const riotUrl = testUrl('LTP_RIOT_URL')
   const dataDragonUrl = testUrl('LTP_DATA_DRAGON_URL') ?? DATA_DRAGON_URL
@@ -171,7 +178,7 @@ function start() {
   function open(folder: string, mayCreate: boolean): DataProblem | null {
     const opened = openStore(dataFile(folder), join(app.getAppPath(), 'drizzle'), mayCreate)
     if (!opened.ok) return opened.problem
-    const { store } = opened
+    const store = withLog(opened.store)
     const wanted = (strength: Parameters<typeof wantedCounters>[1]) => wantedCounters(store, strength, clock.now())
     const counterLoad = createCounterLoad({ store, opgg, lolalytics, clock, wanted, changed: changedOften })
     // Started after each own update, and it waits while one runs. spec: SCOUT-006
@@ -205,9 +212,9 @@ function start() {
     function countDamage(): void {
       counting = setTimeout(() => {
         store
-          .countDamage(DAMAGE_STEP, clock.now())
+          .countDamage(DAMAGE_STEP, clock.now(), (error) => logError('data', error))
           .then((counted) => counted > 0 && data?.service === service && countDamage())
-          .catch((error: unknown) => console.error(error))
+          .catch((error: unknown) => logError('data', error))
       }, DAMAGE_PAUSE)
     }
     countDamage()
@@ -241,7 +248,7 @@ function start() {
       },
     }
     // By now `open` has set the key and started the own update, which the loader of the teams waits for.
-    track(service.open()).catch((error: unknown) => console.error(error))
+    track(service.open()).catch((error: unknown) => logError('app', error))
     teamLoad.start()
     results.watch()
     return null
@@ -257,13 +264,21 @@ function start() {
     if (folder === null) failure = { problem: 'missing', file: location.file }
     else openOrTell(folder, sameFolder(folder, home))
   }
-  app.on('will-quit', () => data?.quit())
+  app.on('will-quit', () => {
+    closeLog()
+    data?.quit()
+  })
 
   /** Accepts a call only from the own screens and only with the expected values. */
   function handle<T extends unknown[]>(name: string, input: z.ZodType<T>, action: (...input: T) => unknown) {
-    ipcMain.handle(name, (event, ...values) => {
-      if (!event.senderFrame?.url.startsWith(`${APP_ORIGIN}/`)) throw new Error('Unknown caller')
-      return action(...input.parse(values))
+    ipcMain.handle(name, async (event, ...values) => {
+      try {
+        if (!event.senderFrame?.url.startsWith(`${APP_ORIGIN}/`)) throw new Error('Unknown caller')
+        return await action(...input.parse(values))
+      } catch (error) {
+        logError(`call ${name}`, error)
+        throw error
+      }
     })
   }
   const nothing = z.tuple([])
@@ -276,6 +291,12 @@ function start() {
     return { ...(await track(service.getState())), storage: { folder, standard: sameFolder(folder, home) } }
   })
   handle('openRiotPage', nothing, () => shell.openExternal(RIOT_PAGE))
+  // spec: SET-014.S2
+  handle('openLog', nothing, () => {
+    const file = logFile()
+    if (file !== undefined) shell.showItemInFolder(file)
+  })
+  handle('reportError', z.tuple([z.string(), z.string()]), logPageError)
   // spec: CNTR-008.S3
   handle('openSource', counterInputs.openSource, (source) => shell.openExternal(SOURCE_PAGES[source]))
 
@@ -336,6 +357,9 @@ function start() {
   handleData('savePlan', poolInputs.savePlan, (service, ...input) => service.savePlan(...input))
   handleData('getCounterPick', counterInputs.getCounterPick, (service, ...input) => service.getCounterPick(...input))
 
+  // spec: CNTR-014 — the pages name a champion and a role, never an address.
+  handleData('openGuide', counterInputs.guide, async (service, ...input) => shell.openExternal(await service.guideOf(...input)))
+  handleData('copyGuide', counterInputs.guide, async (service, ...input) => clipboard.writeText(await service.guideOf(...input)))
   handleData('setMark', counterInputs.setMark, (service, ...input) => service.setMark(...input))
   handleData('saveMatchupNote', counterInputs.saveMatchupNote, (service, ...input) => service.saveMatchupNote(...input))
   handleData('getTeams', teamInputs.getTeams, (service, ...input) => service.getTeams(...input))
@@ -380,6 +404,7 @@ if (app.requestSingleInstanceLock()) {
     .whenReady()
     .then(start)
     .catch((error: unknown) => {
+      logError('app', error)
       dialog.showErrorBox(app.getName(), String(error))
       app.exit(1)
     })

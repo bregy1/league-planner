@@ -13,6 +13,12 @@ it('@spec SET-005 the state follows the latest answer', () => {
   expect(withState({ ...never, lastSuccessAt: 9, lastErrorAt: 5, lastError: 'offline' }).state).toBe('working')
 })
 
+it('@spec SET-005.S4 a source that works shows no error, also when the data file still has one from before', () => {
+  const works = { ...never, lastSuccessAt: 9, lastErrorAt: null, lastError: null, state: 'working' }
+  expect(withState({ ...never, lastSuccessAt: 9, lastErrorAt: 5, lastError: 'offline' })).toEqual(works)
+  expect(withState({ ...never, lastSuccessAt: 9, lastErrorAt: 9, lastError: 'offline' })).toMatchObject({ state: 'failing', lastError: 'offline' })
+})
+
 it('names the patch as players do', () => {
   expect(patchName('16.24.1')).toBe('16.24')
 })

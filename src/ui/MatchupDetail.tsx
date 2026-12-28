@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { Role } from '../core/match'
 import { FEW, MARKS, MATCHUP_NOTE_LENGTH, PUBLIC_SOURCES, type Champion as ChampionData, type MatchupRow } from '../core/types'
 import { Box } from './Box'
+import { Guide } from './Guide'
 import { otherPatch } from './PublicNumbers'
 import { count, wholeNumber } from './time'
 import { Tip } from './Tip'
@@ -13,6 +15,8 @@ const PAUSE = 500
 
 interface Props {
   row: MatchupRow
+  /** The chosen one, for the guide. */
+  role: Role
   patch: string | null
   /** They count, or only the public numbers (CNTR-013). */
   ownResults: boolean
@@ -22,8 +26,8 @@ interface Props {
   locale: string
 }
 
-/** The chosen row with all its parts, the own mark and the own note. spec: CNTR-008 to CNTR-010, CNTR-013.S3 */
-export function MatchupDetail({ row, patch, ownResults, entries, onHold, locale }: Props) {
+/** The chosen row with all its parts, the own mark and the own note. spec: CNTR-008 to CNTR-010, CNTR-013.S3, CNTR-014 */
+export function MatchupDetail({ row, role, patch, ownResults, entries, onHold, locale }: Props) {
   const { t } = useTranslation()
   const id = useId()
   const { champion, opponent, parts, wins, losses } = row
@@ -147,6 +151,7 @@ export function MatchupDetail({ row, patch, ownResults, entries, onHold, locale 
           {row.sources.length < PUBLIC_SOURCES.length && (
             <p className="hint">{known ? t('counter.public.only', { name: t(`source.${known.source}`) }) : t('counter.noPublic')}</p>
           )}
+          <Guide key={champion.id} {...{ champion, role }} />
           <div>
             <p id={`${id}-mark`} className="hint">
               {t('counter.mark')}

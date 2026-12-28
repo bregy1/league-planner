@@ -75,11 +75,10 @@ export function App() {
     setArea(of)
     setLast((before) => ({ ...before, [of]: next }))
   }
-  /** A page that was chosen in the sidebar shows itself, and nothing that was opened inside it. spec: STAT-015.S3, CNTR-006.S3 */
+  /** A page that was chosen in the sidebar shows itself, and nothing that was opened inside it. spec: STAT-015.S3 */
   function choose(next: Page) {
     if (next !== opened?.from) wayBack.forget()
     setOpened(null)
-    if (next === 'counter') setCounterView((now) => ({ ...now, enemy: null, answer: null }))
     if (TEAM_PAGES.some((each) => each === next)) setTeamView((now) => ({ ...now, tab: null, player: null, fixture: null }))
     go(next)
   }
@@ -168,7 +167,12 @@ export function App() {
       {withChampions('pool', (onChampion) => (
         <Pool {...forPage} onChampion={onChampion} view={poolView} onView={setPoolView} />
       ))}
-      {page === 'counter' && <CounterPick {...forPage} view={counterView} onView={setCounterView} entries={entries} onPool={() => go('pool')} />}
+      {/* spec: CNTR-006.S5 — with an enemy it stays behind the other pages. Without one it begins anew, with the keyboard in the search. */}
+      {(page === 'counter' || counterView.enemy !== null) && (
+        <Activity mode={page === 'counter' ? 'visible' : 'hidden'}>
+          <CounterPick {...forPage} view={counterView} onView={setCounterView} entries={entries} onPool={() => go('pool')} />
+        </Activity>
+      )}
       {teamPage && (
         <TeamTabs {...forTeams} page={teamPage}>
           {teamPage === 'teams' && <Teams {...forTeams} />}

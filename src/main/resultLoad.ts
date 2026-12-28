@@ -7,6 +7,7 @@ import type { StoredTeam } from '../data/teams'
 import { SourceError } from '../sources/http'
 import type { Clock } from '../sources/limiter'
 import { readBans, readMatch, type Riot } from '../sources/riot'
+import { logError, logWord } from './log'
 import { isOwnShown } from './roster'
 
 /** spec: MATCH-011 */
@@ -109,6 +110,7 @@ export function createResultLoad({ store, riot, clock, changed }: Parts) {
         ids.push(...(await riot.tournamentGames(region, puuid, dayWindow(date), { priority: 'match', signal })))
       } catch (error) {
         if (!isOnlyThis(error)) throw error
+        if (error.problem !== 'notFound') logWord('riot', error.problem)
         problem = error.problem === 'notFound' ? 'players' : 'riot'
       }
     }
@@ -127,6 +129,7 @@ export function createResultLoad({ store, riot, clock, changed }: Parts) {
       return game
     } catch (error) {
       if (!isOnlyThis(error)) throw error
+      if (error.problem !== 'notFound') logWord('riot', error.problem)
       return null
     }
   }
@@ -196,6 +199,7 @@ export function createResultLoad({ store, riot, clock, changed }: Parts) {
           if (!isOffline) end = await look(fixture, own, enemy, counted.tries >= TRIES, signal)
         } catch (error) {
           if (!(error instanceof SourceError)) throw error
+          logWord('riot', error.problem)
           isOffline = error.problem === 'offline'
           end = error.problem === 'rejected' ? { problem: 'key', asked: false } : { problem: isOffline ? 'offline' : 'riot', asked: !isOffline }
         } finally {
@@ -220,7 +224,7 @@ export function createResultLoad({ store, riot, clock, changed }: Parts) {
     run = current
     done = work(current.signal)
       .catch((error: unknown) => {
-        if (!current.signal.aborted) console.error(error)
+        if (!current.signal.aborted) logError('results', error)
       })
       .finally(() => (run = undefined))
   }

@@ -182,11 +182,120 @@ async function soloPages(page: Page) {
     // They arrive one after the other.
     await expect(page.getByRole('main')).not.toContainText(/public numbers: \d+ of \d+ loaded/, { timeout: 30_000 })
     shown[name] = (await page.getByRole('main').innerText()).replace(/just now|\d+ (seconds?|minutes?) ago/g, 'recently')
+    // So that the next look begins the same way (CNTR-006.S5).
+    if (name === 'Counter pick') await page.getByRole('button', { name: 'Clear', exact: true }).click()
   }
   shown.accounts = await page.getByRole('navigation').innerText()
   shown.stored = await page.getByRole('contentinfo').getByText(/match(es)? stored/).innerText()
   return shown
 }
+
+test('@spec SCOUT-004.S5 a form in which nothing was changed is closed when the page is left, one with a change stays', async () => {
+  const { page, stop } = await withSeed((folder, riot) =>
+    seedTeams(folder, riot, [
+      { kind: 'own', name: '', players: [{ name: 'Nino', role: 'MIDDLE', games: [{ champion: 103, games: 3, wins: 2 }] }] },
+      { kind: 'enemy', name: 'Bergwoelfe', players: [{ name: 'Quarz', role: 'TOP', games: [{ champion: 157, games: 3, wins: 1 }] }] },
+    ]),
+  )
+  const save = page.getByRole('button', { name: say('teams.form.save') })
+  const awayAndBack = async () => {
+    await openTeamPage(page, 'Overview')
+    await openTeamPage(page, 'Teams')
+  }
+  await openTeamPage(page, 'Teams')
+  const change = page.getByRole('button', { name: say('teams.own.change') })
+  await change.click()
+  await expect(save).toBeVisible()
+  await awayAndBack()
+  await expect(change).toBeVisible()
+  await expect(save).toHaveCount(0)
+
+  await change.click()
+  const name = page.getByLabel(say('teams.form.playerName', { n: 1 }))
+  await name.fill('Nina')
+  await awayAndBack()
+  await expect(name).toHaveValue('Nina')
+  // Taken back, nothing is changed.
+  await name.fill('Nino')
+  await awayAndBack()
+  await expect(change).toBeVisible()
+  await expect(save).toHaveCount(0)
+
+  // The same for an enemy team, also by way of the other area.
+  const enemy = page.getByRole('region', { name: 'Change Bergwoelfe' })
+  await teamList(page).getByRole('button', { name: say('teams.menu', { name: 'Bergwoelfe' }) }).click()
+  await page.getByRole('button', { name: say('teams.change') }).click()
+  await expect(enemy).toBeVisible()
+  await openSolo(page, 'Overview')
+  await openTeamPage(page, 'Teams')
+  await expect(enemy).toHaveCount(0)
+  await expect(playersOf(page, 'Bergwoelfe')).toBeVisible()
+  await stop()
+})
+
+test('@spec SCOUT-024.S1 SCOUT-024.S2 one player of the own team is the captain, wherever it is listed', async () => {
+  const [mid, top] = ['MIDDLE', 'TOP'] as const
+  const games = (champion: number) => [{ champion, games: 4, wins: 2 }]
+  const { app, page, stop } = await withSeed((folder, riot) =>
+    seedTeams(folder, riot, [
+      {
+        ...{ kind: 'own', name: '' },
+        players: [
+          { name: 'Nino', role: top, games: games(266) },
+          { name: 'Lina', role: mid, games: games(103) },
+          { name: 'Extra', role: mid, substitute: true, games: games(238) },
+        ],
+      },
+      { kind: 'enemy', name: 'Bergwoelfe', players: [{ name: 'Quarz', role: mid, games: games(157) }] },
+    ]),
+  )
+  await openTeamPage(page, 'Teams')
+  const own = page.getByRole('region', { name: 'Our team' })
+  const field = own.getByRole('combobox', { name: 'Captain' })
+  const labels = page.locator('.captain')
+  const change = async (what: () => Promise<unknown>) => {
+    await own.getByRole('button', { name: say('teams.own.change') }).click()
+    await what()
+    await own.getByRole('button', { name: say('teams.form.save') }).click()
+    await expect(field).toHaveCount(0)
+  }
+  await expect(own.getByRole('listitem')).toHaveCount(3)
+  await expect(labels).toHaveCount(0)
+
+  await change(async () => {
+    await expect(field).toHaveValue('')
+    await field.selectOption('Nino')
+  })
+  await expect(own.getByRole('listitem').filter({ has: labels })).toContainText('Nino Captain')
+  await change(async () => {
+    await expect(field.locator('option:checked')).toHaveText('Nino')
+    await field.selectOption('Lina')
+    await shoot(app, page, 'teams-form-captain')
+  })
+  await expect(labels).toHaveCount(1)
+  await expect(own.getByRole('listitem').filter({ has: labels })).toContainText('Lina Captain')
+  await shoot(app, page, 'teams-captain')
+
+  await openTeamPage(page, 'Overview')
+  await expect(labels).toHaveCount(1)
+  await expect(page.getByRole('button', { name: /Lina Captain/ })).toBeVisible()
+  await shoot(app, page, 'overview-captain')
+  await page.getByRole('button', { name: 'Open the match' }).click()
+  await expect(page.locator('.substitutes option').filter({ hasText: 'Captain' })).toHaveText(['Lina, Captain'])
+  await shoot(app, page, 'match-captain')
+
+  // Without its captain the team has none.
+  await openTeamPage(page, 'Teams')
+  await change(() => own.getByRole('button', { name: say('teams.form.remove', { name: 'Lina' }), exact: true }).click())
+  await expect(own.getByRole('listitem')).toHaveCount(2)
+  await expect(labels).toHaveCount(0)
+  await change(async () => expect(field).toHaveValue(''))
+  // Nobody can be the captain of an enemy team.
+  await page.getByRole('button', { name: 'New enemy team' }).first().click()
+  await expect(page.getByRole('region', { name: 'New enemy team' })).toBeVisible()
+  await expect(page.getByRole('combobox', { name: 'Captain' })).toHaveCount(0)
+  await stop()
+})
 
 test('@spec SCOUT-022.S1 the rest of the season comes with one click', async () => {
   const { app, page, stop } = await withSeed(async (folder, riot) => {
