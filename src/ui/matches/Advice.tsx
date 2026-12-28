@@ -1,15 +1,16 @@
 import { useId, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AHEAD, type BanAdvice, type DraftAdvice, type Option, type RoleAdvice, type Step } from '../../core/advice'
+import { AHEAD, LIKELY, type BanAdvice, type DraftAdvice, type Option, type RoleAdvice, type Step } from '../../core/advice'
 import { round } from '../../core/compare'
 import type { DraftPage, Fixture } from '../../core/fixture'
 import type { Role } from '../../core/match'
+import { CARE, reasonsOf, type Reason } from '../../core/reasons'
 import { FEW } from '../../core/stats'
 import type { ComparisonPage } from '../../core/team'
 import type { Champion } from '../../core/types'
 import { Artwork, Portrait } from '../Champion'
 import type { TeamProps } from '../teams'
-import { wholeNumber } from '../time'
+import { count, wholeNumber } from '../time'
 import { Tip } from '../Tip'
 import { points as mastery, Points } from '../values'
 import { addUp } from './entry'
@@ -29,7 +30,7 @@ interface PartProps extends Pick<Props, 'advice' | 'attempt' | 'locale'> {
 }
 
 /** Bans that are shown below the large one. */
-const MOST = { bans: 5, risks: 4, likely: 4, close: 3 }
+const MOST = { bans: 5, risks: 4, likely: 4, played: 3, close: 3 }
 
 /** What to do now, or what they do. spec: DRAFT-012 to DRAFT-015 */
 export function Advice({ advice, page: { comparison, own }, fixture, turn, onPage, attempt, locale }: Props) {
@@ -163,7 +164,7 @@ function OurPick({ advice, comparison, attempt, locale }: PartProps) {
                   {t('advice.why')}
                 </button>
               </div>
-              {isOpen && <Why id={`${id}-${role}`} option={best} options={row.options} player={player?.name ?? ''} advice={advice} locale={locale} />}
+              {isOpen && <Why id={`${id}-${role}`} role={role} option={best} options={row.options} player={player?.name ?? ''} advice={advice} locale={locale} />}
             </div>
           )
         })}
@@ -184,8 +185,44 @@ function unclear(t: ReturnType<typeof useTranslation>['t'], { role, close, optio
   return noNumbers ? `${text}. ${t('advice.noNumbers.text')}` : text
 }
 
+interface WhyProps {
+  id: string
+  role: Role
+  option: Option
+  options: Option[]
+  player: string
+  advice: DraftAdvice
+  locale: string
+}
+
+/** A few sentences that can be read while the draft is running, and the numbers behind one more click. spec: DRAFT-012.S6 */
+function Why(props: WhyProps) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const { id, role, option, player, advice, locale } = props
+  const text = (reason: Reason): string => {
+    if ('enemies' in reason) return t(`advice.reason.${reason.kind}`, { names: reason.enemies.map(({ champion, role }) => t('advice.reason.enemy', { champion: champion.name, role: t(`role.${role}`) })).join(t('advice.reason.and')) })
+    return t(`advice.reason.${reason.kind}`, { name: player, champion: option.champion.name, record: record(t, locale, option), foe: who(t, placeOf(advice, 'them', role)) })
+  }
+  return (
+    <div id={id} className="reasons">
+      <ul aria-label={t('advice.why.label', { champion: option.champion.name })}>
+        {reasonsOf(option, role).map((reason) => (
+          <li key={reason.kind} className={CARE.includes(reason.kind) ? 'care' : undefined}>
+            {text(reason)}
+          </li>
+        ))}
+      </ul>
+      <button type="button" className="quiet" aria-expanded={open} aria-controls={open ? `${id}-numbers` : undefined} onClick={() => setOpen(!open)}>
+        {t('advice.why.numbers')}
+      </button>
+      {open && <Numbers {...props} id={`${id}-numbers`} />}
+    </div>
+  )
+}
+
 /** Every part of the number, so that they add up to it. spec: DRAFT-012.S5 */
-function Why({ id, option, options, player, advice, locale }: { id: string; option: Option; options: Option[]; player: string; advice: DraftAdvice; locale: string }) {
+function Numbers({ id, option, options, player, advice, locale }: WhyProps) {
   const { t } = useTranslation()
   const { champion, games, wins, plays, strong, against, value, ahead } = option
   const [together, lead] = [round(value), round(ahead)]
@@ -207,7 +244,7 @@ function Why({ id, option, options, player, advice, locale }: { id: string; opti
     </li>
   )
   return (
-    <ul id={id} className="why" aria-label={t('advice.why.label', { champion: champion.name })}>
+    <ul id={id} className="why" aria-label={t('advice.why.numbers.label', { champion: champion.name })}>
       {part(
         'plays',
         <>
@@ -247,7 +284,7 @@ function OurBan({ advice, comparison, attempt, locale }: PartProps) {
     { title: t('advice.ban.more'), rows: list.slice(1).filter(({ value }) => round(value) >= AHEAD) },
     { title: t('advice.ban.little'), rows: list.filter(({ value }) => round(value) < AHEAD) },
   ].filter(({ rows }) => rows.length > 0)
-  const chance = (ban: BanAdvice) => `${t('advice.ban.likely', { share: percent(t, locale, ban.chance) })} · ${record(t, locale, ban)}`
+  const chance = (ban: BanAdvice) => [ban.chance >= LIKELY && t('advice.ban.likely', { share: percent(t, locale, ban.chance) }), record(t, locale, ban)].filter(Boolean).join(' · ')
   const isKnown = comparison.lanes.some(({ them }) => them?.stage === 'games')
   return (
     <>
@@ -322,17 +359,31 @@ function TheirPick({ advice, comparison, attempt, locale }: PartProps) {
         .filter(({ champion }) => !champion)
         .map(({ role, player, likely }) => {
           const { named, rest } = chances(t, locale, likely, MOST.likely)
-          const stage = laneOf(comparison, role).them?.stage
+          const { them, theirs } = laneOf(comparison, role)
+          const games = ({ id }: Champion) => {
+            const played = theirs.find(({ champion }) => champion.id === id)?.games
+            return played ? <small>{t('advice.guess.games', count(locale, played))}</small> : null
+          }
           return (
             <div key={role} className="line quietLine" data-role={role}>
               <Whose role={role} player={player} />
-              {named.length === 0 ? (
-                <span>{t(!player ? 'advice.missing.player' : stage === 'mastery' ? 'advice.missing.wait' : 'advice.missing.games', { name: player?.name })}</span>
+              {likely.length === 0 ? (
+                <span>{t(!player ? 'advice.missing.player' : them?.stage === 'mastery' ? 'advice.missing.wait' : 'advice.missing.games', { name: player?.name })}</span>
+              ) : named.length === 0 ? (
+                // Nothing stands out, so it says what they play instead of a guess. spec: DRAFT-015.S3
+                <ul className="likely">
+                  <li className="dim">{t('advice.guess.most')}</li>
+                  {likely.slice(0, MOST.played).map(({ champion }) => (
+                    <li key={champion.id}>
+                      <Portrait champion={champion} attempt={attempt} /> {champion.name} {games(champion)}
+                    </li>
+                  ))}
+                </ul>
               ) : (
                 <ul className="likely">
                   {named.map(({ champion, share }) => (
                     <li key={champion.id}>
-                      <Portrait champion={champion} attempt={attempt} /> {champion.name} {share}
+                      <Portrait champion={champion} attempt={attempt} /> {champion.name} {share} {games(champion)}
                     </li>
                   ))}
                   <li className="dim">{t('advice.guess.else', { share: rest })}</li>

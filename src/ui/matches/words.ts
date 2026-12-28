@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import type { Damage, Place } from '../../core/advice'
+import { LIKELY, type Damage, type Place } from '../../core/advice'
 import type { Fixture } from '../../core/fixture'
 import type { Role } from '../../core/match'
 import type { Champion } from '../../core/types'
@@ -24,10 +24,13 @@ export const record = (t: TFunction, locale: string, { games, wins }: { games: n
   t('advice.record', { ...count(locale, games), share: percent(t, locale, games > 0 ? wins / games : 0) })
 export const points = (locale: string, value: number) => decimal(locale, value, 1, true)
 
-/** What a player probably takes, and "something else", together 100%. spec: DRAFT-015.S1 */
+/** What a player probably takes, and "something else", together 100%. spec: DRAFT-015.S1, DRAFT-015.S3 */
 export function chances(t: TFunction, locale: string, likely: Place['likely'], most: number) {
   // Each one rounded by itself, so that the same chance reads the same everywhere on the page.
-  const named = likely.slice(0, most).map(({ champion, chance }) => ({ champion, share: Math.round(100 * chance) }))
+  const named = likely
+    .map(({ champion, chance }) => ({ champion, share: Math.round(100 * chance) }))
+    .filter(({ share }) => share >= 100 * LIKELY)
+    .slice(0, most)
   const rest = 100 - named.reduce((sum, { share }) => sum + share, 0)
   return { named: named.map(({ champion, share }): { champion: Champion; share: string } => ({ champion, share: percent(t, locale, share / 100) })), rest: percent(t, locale, Math.max(0, rest) / 100) }
 }

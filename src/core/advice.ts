@@ -138,6 +138,8 @@ const GOOD_INTO = 0.3
 const LISTED = { ban: 1, risk: 0.5 }
 /** So many of the most likely champions are named for an open role in the sum of a pick. */
 const PROBABLY = 3
+/** A champion that is less likely is not worth a word: it could be any other as well. spec: DRAFT-015.S3 */
+export const LIKELY = 0.1
 /** From so much on the damage of a team is of one kind (DRAFT-016.S1). */
 export const ONE_KIND = 0.8
 
@@ -333,7 +335,7 @@ function against(champion: Champion, role: Role, foe: Foe, matchup: MatchupOf): 
   let value: number | null = null
   for (const each of likely) {
     if (each.champion.id === champion.id) continue
-    if (probably.length < PROBABLY) probably.push(each.champion)
+    if (probably.length < PROBABLY && each.weight / all >= LIKELY) probably.push(each.champion)
     const points = pointsAgainst(each.champion.id, foe.role)
     if (points !== null) value = (value ?? 0) + (each.weight / all) * points
   }

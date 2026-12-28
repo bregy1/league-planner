@@ -846,6 +846,40 @@
   border-bottom-color: var(--line-strong);
 }
 
+.matches .likely small {
+  font-weight: 400;
+  color: var(--ink-dim);
+}
+
+/* Why: read in a second or two, so larger than what stands around it */
+.matches .reasons {
+  padding: 8px 10px 9px;
+  background: #10141b;
+  border-top: 1px solid var(--line);
+}
+.matches .reasons > ul:first-child li {
+  padding-left: 18px;
+  position: relative;
+  font-size: 15px;
+  line-height: 24px;
+}
+.matches .reasons > ul:first-child li::before {
+  content: '+';
+  position: absolute;
+  left: 2px;
+  font-weight: 700;
+  color: var(--good);
+}
+.matches .reasons > ul:first-child li.care::before {
+  content: '!';
+  left: 4px;
+  color: var(--bad);
+}
+.matches .reasons .why {
+  padding: 6px 0 0;
+  margin-top: 6px;
+}
+
 /* The questions, in order */
 .matches .questions {
   overflow: hidden;

@@ -639,7 +639,7 @@ test('@spec DRAFT-011.S1 DRAFT-011.S2 SCOUT-018.S1 SCOUT-018.S2 fearless, and wh
   await stop()
 })
 
-test('@spec DRAFT-012.S1 DRAFT-012.S2 DRAFT-012.S3 DRAFT-012.S4 DRAFT-012.S5 the best pick for every open role, and why', async () => {
+test('@spec DRAFT-012.S1 DRAFT-012.S2 DRAFT-012.S3 DRAFT-012.S4 DRAFT-012.S5 DRAFT-012.S6 the best pick for every open role, and why', async () => {
   const { app, page, stop } = await seedMatch([ENEMY, OWN], [
     { log: NO_BANS },
     { log: bans(VIKTOR, SYLAS, YASUO, JINX, LEE, LUX) },
@@ -687,7 +687,16 @@ test('@spec DRAFT-012.S1 DRAFT-012.S2 DRAFT-012.S3 DRAFT-012.S4 DRAFT-012.S5 the
   await expect(large(page).getByRole('heading')).toHaveText('Ahri')
   await expect(large(page)).toContainText(say('advice.goodInto.large_one'))
   await row(page, 'MIDDLE').getByRole('button', { name: say('advice.why.label', { champion: 'Ahri' }) }).click()
-  const parts = row(page, 'MIDDLE').getByRole('list', { name: say('advice.why.label', { champion: 'Ahri' }) }).getByRole('listitem')
+  // First a few sentences, the numbers only on request. spec: DRAFT-012.S6
+  const reasons = row(page, 'MIDDLE').getByRole('list', { name: say('advice.why.label', { champion: 'Ahri' }) }).getByRole('listitem')
+  const sentences = await reasons.allInnerTexts()
+  expect(sentences.length).toBeGreaterThan(0)
+  expect(sentences.length).toBeLessThanOrEqual(3)
+  for (const sentence of sentences) expect(sentence).toMatch(/^[A-Z].*\.$/)
+  const parts = row(page, 'MIDDLE').getByRole('list', { name: say('advice.why.numbers.label', { champion: 'Ahri' }) }).getByRole('listitem')
+  await expect(parts).toHaveCount(0)
+  if (process.env.LTP_SHOTS) await page.screenshot({ path: `${process.env.LTP_SHOTS}/why.png` })
+  await row(page, 'MIDDLE').getByRole('button', { name: say('advice.why.numbers'), exact: true }).click()
   await expect(parts).toHaveCount(10)
   await expect(parts.nth(2)).toContainText(say('advice.why.against.one', { name: 'Granitkopf (Top)', first: 'Aatrox' }))
   await expect(parts.nth(4)).toContainText(say('advice.why.against', { champion: 'Viktor', role: 'Mid' }))
@@ -787,6 +796,7 @@ test('@spec DRAFT-014.S1 DRAFT-014.S2 DRAFT-014.S3 DRAFT-015.S1 DRAFT-015.S2 wha
   await expect(guess('MIDDLE')).toHaveText([/Viktor 64%/, /Zed 26%/, say('advice.guess.else', { share: '10%' })])
   await openGame(page, 6)
   await expect(guess('MIDDLE')).toHaveText([/Zed 71%/, say('advice.guess.else', { share: '29%' })])
+  if (process.env.LTP_SHOTS) await page.screenshot({ path: `${process.env.LTP_SHOTS}/guess.png` })
   for (const role of ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'] as const) {
     const shares = (await guess(role).allInnerTexts()).map((text) => Number(/(\d+)%/.exec(text)![1]))
     expect(shares.reduce((sum, share) => sum + share, 0)).toBe(100)
