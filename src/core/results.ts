@@ -1,5 +1,5 @@
 // The games of a match as Riot has them: which ones belong to it, and what they fill in. spec: MATCH-009, MATCH-010
-import { otherSide, pickedIn, TELLING_PICKS, withGame, type Entry, type FixtureGame, type Result, type Side } from './fixture'
+import { otherSide, pickedIn, withGame, type Entry, type FixtureGame, type Result, type Side } from './fixture'
 import { findPlayer, numberOf, type Match, type Role } from './match'
 import { addDays } from './team'
 
@@ -39,7 +39,8 @@ export interface RiotResults {
 /** spec: A-112 */
 export const NEEDED = { ours: 3, theirs: 2 }
 const NIGHT_ENDS = 6
-/** The part of the picks of a draft that were played. spec: A-113 */
+/** So many picks say which game it is, and the part of them that were played. spec: A-113 */
+const TELLING_PICKS = 3
 const SAME_GAME = 0.5
 const SAME_LATER_GAME = 0.75
 const PER_SIDE = 5

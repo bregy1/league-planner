@@ -17,12 +17,20 @@ const CHECK = 60_000
 const TRIES = 3
 
 type Trouble = NonNullable<RiotResults['problem']>
-interface Failure {
+/** How many tries in a row did not work, and when the last one was counted. Clicks in between do not count. */
+interface Tries {
+  tries: number
+  countedAt: number
+}
+interface Failure extends Tries {
   problem: Trouble
   /** When it is tried again by itself. */
   next: number
-  /** How many tries are left once the day is over. */
-  left: number
+}
+/** `asked`: whether Riot was asked for something. If not, it goes on as soon as it can. */
+interface End {
+  problem: Trouble | null
+  asked: boolean
 }
 
 interface Parts {
@@ -42,8 +50,8 @@ export function createResultLoad({ store, riot, clock, changed }: Parts) {
   const wanted = new Set<string>()
   /** Read since the app was started, also those of other matches (MATCH-011.S5). */
   const read = new Map<string, { match: Match; bans: Ban[] }>()
-  /** How often a game that is listed was not delivered. */
-  const missed = new Map<string, number>()
+  /** Games that a match does not wait for any more, each behind the key of the match. */
+  const dropped = new Set<string>()
   /** What held up the last look for a match, by `keyOf`. */
   const failed = new Map<string, Failure>()
   let looking: string | null = null
@@ -62,12 +70,19 @@ export function createResultLoad({ store, riot, clock, changed }: Parts) {
     return lookedAt < dayWindow(fixture.date).to && clock.now() - lookedAt >= EVERY
   }
 
-  /** `asked`: whether Riot was asked for something. If not, it goes on as soon as it can. */
-  function failureOf(fixture: Fixture, problem: Trouble, asked: boolean): Failure {
-    if (!asked) return { problem, next: 0, left: TRIES }
-    const isOver = clock.now() >= dayWindow(fixture.date).to
-    const left = isOver ? (failed.get(keyOf(fixture))?.left ?? TRIES) - 1 : TRIES
-    return { problem, next: left > 0 ? clock.now() + EVERY : Infinity, left }
+  const triesBefore = (fixture: Fixture): Tries => failed.get(keyOf(fixture)) ?? { tries: 0, countedAt: 0 }
+  /** With the one that begins now. After the day it counts from the beginning again. spec: MATCH-011.S2 */
+  function triesNow(fixture: Fixture): Tries {
+    const now = clock.now()
+    const { to } = dayWindow(fixture.date)
+    const { tries, countedAt } = triesBefore(fixture)
+    if (tries === 0 || countedAt >= to !== now >= to) return { tries: 1, countedAt: now }
+    return now - countedAt >= EVERY ? { tries: tries + 1, countedAt: now } : { tries, countedAt }
+  }
+
+  function failureOf(fixture: Fixture, { tries, countedAt }: Tries, problem: Trouble): Failure {
+    const isGivenUp = tries >= TRIES && countedAt >= dayWindow(fixture.date).to
+    return { problem, next: isGivenUp ? Infinity : clock.now() + EVERY, tries, countedAt }
   }
 
   /** All accounts of each player, for those that have any. */
@@ -112,13 +127,15 @@ export function createResultLoad({ store, riot, clock, changed }: Parts) {
       return game
     } catch (error) {
       if (!isOnlyThis(error)) throw error
-      missed.set(id, (missed.get(id) ?? 0) + 1)
       return null
     }
   }
 
-  /** Stores what it finds, also when something is missing. Returns what held it up. */
-  async function look(fixture: Fixture, own: StoredTeam, enemy: StoredTeam, signal: AbortSignal): Promise<{ problem: Trouble | null; asked: boolean }> {
+  /**
+   * Stores what it finds, and returns what held it up. What comes after something that is missing waits for it, so that
+   * every game gets its right number, until the last try. spec: MATCH-011.S6
+   */
+  async function look(fixture: Fixture, own: StoredTeam, enemy: StoredTeam, isLast: boolean, signal: AbortSignal): Promise<End> {
     const [ours, theirs] = [await playersOf(own), await playersOf(enemy)]
     const known = ours.filter((accounts) => accounts.some(({ puuid }) => puuid !== null)).sort((a, b) => a.length - b.length)
     const [first] = known.flat()
@@ -140,12 +157,15 @@ export function createResultLoad({ store, riot, clock, changed }: Parts) {
     // Read only now, because another match may have taken some of them.
     const taken = new Set([...(await store.fixtures.looks()).values()].flatMap((each) => each.taken))
     const played: Played[] = []
-    let waits = false
+    // Without all lists nobody knows what is missing.
+    let waits = lists > 0 && !isLast
     for (const id of [...ids].sort((a, b) => numberOf(a) - numberOf(b))) {
       if (taken.has(id)) continue
       const game = await gameOf(id, first, signal)
-      // spec: MATCH-011.S6 — it could be an earlier game of this match.
-      if (!game && missed.get(id)! < TRIES) waits = true
+      const place = `${keyOf(fixture)} ${id}`
+      if (!game && isLast) dropped.add(place)
+      // It could be an earlier game of this match.
+      if (!game && !dropped.has(place)) waits = true
       const found = game && playedOf(game.match, game.bans, ours, theirs)
       if (found && !waits) played.push(found)
     }
@@ -169,10 +189,11 @@ export function createResultLoad({ store, riot, clock, changed }: Parts) {
         if (!enemy || !isDue(fixture, looks.get(fixture.id)?.at ?? null)) continue
         const isWanted = wanted.delete(fixture.id)
         looking = fixture.id
-        let end: { problem: Trouble | null; asked: boolean } = { problem: 'offline', asked: false }
+        const counted = triesNow(fixture)
+        let end: End = { problem: 'offline', asked: false }
         try {
           // Without a connection one try is enough for all of them.
-          if (!isOffline) end = await look(fixture, own, enemy, signal)
+          if (!isOffline) end = await look(fixture, own, enemy, counted.tries >= TRIES, signal)
         } catch (error) {
           if (!(error instanceof SourceError)) throw error
           isOffline = error.problem === 'offline'
@@ -183,7 +204,8 @@ export function createResultLoad({ store, riot, clock, changed }: Parts) {
         // Every minute the same problem is no news.
         const isNews = isWanted || end.problem === null || end.problem !== failed.get(keyOf(fixture))?.problem
         if (end.problem === null) failed.delete(keyOf(fixture))
-        else failed.set(keyOf(fixture), failureOf(fixture, end.problem, end.asked))
+        else if (end.asked) failed.set(keyOf(fixture), failureOf(fixture, counted, end.problem))
+        else failed.set(keyOf(fixture), { ...triesBefore(fixture), problem: end.problem, next: 0 })
         if (isNews || end.asked) changed()
       }
     } while (again)

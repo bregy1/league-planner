@@ -100,7 +100,7 @@ The matches of the own team in the leagues: who, when, how it went, and the draf
   - **S3** Given a draft that was only an exercise, with fewer than half of its picks in the game at Riot, then that game goes to the next empty one, or is added (A-113).
   - **S4** Given a game from Riot that the player removed, or whose result they took back, then it does not come back.
   - **S5** Given game 1 without a draft and a draft of game 2, when Riot has a game with only half of the picks of that draft, then it goes to game 1 (A-113).
-  - **S6** Given an entry made before the page knew that the game came from Riot, then a draft with three picks or more stays as it was entered, and a shorter one gives way to the one from Riot.
+  - **S6** Given an entry made before the page knew that the game came from Riot, then a draft with three bans or picks or more stays as it was entered, and a shorter one gives way to the one from Riot.
   - **S7** Given a champion that is being typed while a game is added from Riot, then the text stays in the field.
 
 ### MATCH-011 When it looks
@@ -113,7 +113,7 @@ The matches of the own team in the leagues: who, when, how it went, and the draf
   - **S3** Given a match that is still to come, one whose enemy team was deleted, or no own team, then nothing is asked for.
   - **S4** Given another date for the match, then its games are looked for on the new day.
   - **S5** Given five players in the own team, then the lists of three of them are asked for, those with the fewest accounts, and a game that was read once is not asked for again while the app is open (A-114).
-  - **S6** Given a game that Riot lists but does not deliver, then the games after it wait for two looks, so that every game gets its right number; with the third look they are filled in without it.
+  - **S6** Given a game that Riot lists but does not deliver, or lists of our players that cannot be had, then the games that could come after a missing one wait for two looks, so that every game gets its right number; with the third look they are filled in. Looks count when ten minutes lie between them.
 
 ### MATCH-012 Say where the results come from
 - **Status:** approved · **Priority:** MVP · **Since:** —

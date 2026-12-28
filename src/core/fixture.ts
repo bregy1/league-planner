@@ -214,8 +214,8 @@ export function isSaneGame(game: FixtureGame, gone: Iterable<number>, stored?: F
   )
 }
 
-/** So many picks say which game it is. With fewer it is not a draft yet. spec: A-113 */
-export const TELLING_PICKS = 3
+/** Nobody enters so many bans and picks before the page shows that the game was filled. */
+const OWN_DRAFT = 3
 
 /**
  * What the player enters before the page knows that the game was filled from Riot would empty it again. A draft of the
@@ -223,7 +223,7 @@ export const TELLING_PICKS = 3
  */
 export function withFilled(game: FixtureGame, stored: FixtureGame): FixtureGame {
   if (!stored.riotGame || game.riotGame === stored.riotGame) return game
-  const isDraft = pickedIn(game).length >= TELLING_PICKS || game.log.length >= stored.log.length
+  const isDraft = game.log.length >= OWN_DRAFT || game.log.length >= stored.log.length
   const { log, roles } = isDraft ? game : stored
   return { ...game, result: game.result ?? stored.result, log, roles }
 }

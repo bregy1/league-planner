@@ -163,7 +163,7 @@ it('@spec MATCH-010.S1 an entry made before the page knew of the look does not e
   expect(game!.log).toHaveLength(10)
 })
 
-it('@spec MATCH-010.S6 the beginning of a draft gives way to the draft from Riot, a draft with three picks does not', async () => {
+it('@spec MATCH-010.S6 the beginning of a draft gives way to the draft from Riot, a draft with three entries does not', async () => {
   const id = await create()
   const [before] = (await only()).games
   play({ win: true })
@@ -171,7 +171,7 @@ it('@spec MATCH-010.S6 the beginning of a draft gives way to the draft from Riot
   const filled = (await only()).games[0]!
   await matches().saveGame(id, { ...before!, log: [{ kind: 'ban', side: 'us', champion: 20 }] })
   expect((await only()).games).toEqual([filled])
-  const log = [20, 21, 22].map((champion) => ({ kind: 'pick' as const, side: 'us' as const, champion }))
+  const log = [20, 21, 22].map((champion) => ({ kind: 'ban' as const, side: 'us' as const, champion }))
   await matches().saveGame(id, { ...before!, log })
   expect((await only()).games).toEqual([{ ...filled, log, roles: {} }])
 })
@@ -263,6 +263,91 @@ it('@spec MATCH-011.S6 what comes before a missing game does not wait, and what 
   world.pass(DAY)
   await look()
   expect(world.riot.requests).toHaveLength(sent)
+})
+
+it('@spec MATCH-011.S6 neither a second match nor a click makes the wait shorter', async () => {
+  const others = [0, 1, 2, 3, 4].map((i) => world.riot.player(`fox${i}`))
+  const foxes = await team('enemy', others.map(({ name }) => member(name)), 'Foxes')
+  await load()
+  await create({ teamId: foxes })
+  const id = await create()
+  const late = play({ win: true, startedAt: world.now() - 2 * HOUR })
+  play({ win: false })
+  world.riot.fault = (_host, path) => (path.endsWith(late) ? { status: 404 } : undefined)
+  const owls = async () => (await matches().getFixtures()).fixtures.find((each) => each.id === id)!.games.map(({ result }) => result)
+  await look()
+  for (let i = 0; i < 4; i++) {
+    await results.lookNow(id)
+    await look()
+  }
+  world.pass(10 * MINUTE)
+  await look()
+  expect(await owls()).toEqual([null])
+  world.riot.fault = undefined
+  await results.lookNow(id)
+  await look()
+  expect(await owls()).toEqual(['won', 'lost'])
+})
+
+it('@spec MATCH-011.S6 a game that was given up holds up no later one', async () => {
+  await create()
+  const missing = play({ startedAt: world.now() - 2 * HOUR })
+  play({ win: false })
+  world.riot.fault = (_host, path) => (path.endsWith(missing) ? { status: 404 } : undefined)
+  for (let i = 0; i < 3; i++) {
+    await look()
+    world.pass(10 * MINUTE)
+  }
+  expect(await outcome()).toEqual(['lost'])
+  play({ win: true })
+  await look()
+  expect(await outcome()).toEqual(['lost', 'won'])
+})
+
+it('@spec MATCH-011.S6 while lists are missing, nothing gets a number that could be wrong', async () => {
+  await create()
+  const guests = [0, 1].map((i) => world.riot.player(`guest${i}`))
+  play({ win: true, startedAt: world.now() - 2 * HOUR }, [...ours.slice(0, 3), ...guests, ...theirs])
+  play({ win: false }, [...guests, ...ours.slice(2), ...theirs])
+  const silent = ours.slice(0, 3).map((player) => world.riot.puuid(player, KEY))
+  world.riot.fault = (_host, path) => (silent.some((puuid) => path.includes(puuid)) ? { status: 503 } : undefined)
+  await look()
+  expect(await outcome()).toEqual([null])
+  world.riot.fault = undefined
+  world.pass(10 * MINUTE)
+  await look()
+  expect(await outcome()).toEqual(['won', 'lost'])
+})
+
+it('@spec MATCH-011.S6 different troubles one after the other end with the third look as well', async () => {
+  const id = await create({ date: addDays(today(), -30) })
+  const missing = play({ startedAt: world.now() - 30 * DAY })
+  play({ win: false, startedAt: world.now() - 30 * DAY + HOUR })
+  world.riot.fault = () => ({ status: 500 })
+  await look()
+  world.riot.fault = (_host, path) => (path.endsWith(missing) ? { status: 404 } : undefined)
+  for (let i = 0; i < 2; i++) {
+    world.pass(10 * MINUTE)
+    await look()
+  }
+  expect(await outcome()).toEqual(['lost'])
+  expect(await results.getResults(id)).toMatchObject({ problem: null, lookedAt: expect.any(Number) })
+})
+
+it('@spec MATCH-011.S2 trouble during the day leaves three tries for the time after it', async () => {
+  await create()
+  world.riot.fault = (_host, path) => (path.includes('type=tourney') ? { status: 400 } : undefined)
+  for (let i = 0; i < 4; i++) {
+    await look()
+    world.pass(10 * MINUTE)
+  }
+  expect(lists()).toBe(20)
+  world.pass(DAY)
+  for (let i = 0; i < 5; i++) {
+    await look()
+    world.pass(10 * MINUTE)
+  }
+  expect(lists()).toBe(35)
 })
 
 it('@spec MATCH-011.S5 asks for the next player when a list cannot be had', async () => {
