@@ -1,6 +1,6 @@
 # CR-0009 Matchups and counters
 
-- **Type:** baseline, with one change · **Status:** approved · **Opened:** 2026-12-28
+- **Type:** baseline, with one change · **Status:** verified · **Opened:** 2026-12-28
 - **Intent:** The player sees what to play into a pick, which opponents are hard, and what to ban.
 
 ## Why
@@ -32,3 +32,4 @@ Slice 5 of the build order. Mockup `design/mockups/counters.html` shown on 2026-
 - 2026-12-28 opened and approved: mockup and rules accepted by the boss; small choices recorded as A-59 to A-67
 - 2026-12-28 during the build: CNTR-008 says that a click chooses the row; CNTR-009 names the two pages that show marks, as in the approved mockup (A-68)
 - 2026-12-28 after the second review: CNTR-004.S3, CNTR-005.S2 and CNTR-010.S2 say more exactly what the page shows; no change of meaning
+- 2026-12-28 verified: two independent reviews, 344 tests
