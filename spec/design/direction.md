@@ -18,9 +18,9 @@ It looks and works like an engineering tool (a log viewer, a monitoring console)
    | Team | Prepare | Champion matrix, Opponents |
    | Team | Tournament | Draft |
 
-4. **Every page has the same skeleton.** Title, scope and filters in one bar at the top; the main table; details of the selected row on the right or below. A page only applies filters it shows.
+4. **Every page has the same skeleton and one eye-catcher.** Title, scope and filters in one bar at the top; below it one large number on the picture of the champion it is about, which leads the eye into the page; then the main table; details of the selected row on the right or below. A page only applies filters it shows.
 5. **Every result shows its parts.** Sources, number of games and the formula stand next to a total. Uncertainty is drawn as a range; few games are named as such.
-6. **Three colours carry meaning.** Blue is good for me, red is bad for me, yellow is what I entered myself. A plus or minus sign always repeats blue and red. The area accent only marks navigation and system state.
+6. **Three colours carry meaning.** Blue is good for me, red is bad for me, yellow is what I entered myself. A plus or minus sign always repeats blue and red. The area accent only marks navigation and system state. Each kind of box has its own ground and header colour (`tokens.md`), so boxes are told apart at a glance; these colours carry no meaning beyond that.
 7. **The left bottom answers "whose data?", the status bar answers "how fresh?".** Accounts are boxes with a checkbox; clicking a name shows only that account. The status bar shows patch, stored matches and the last answer of every source.
 
 ## Personality
@@ -30,7 +30,7 @@ It looks and works like an engineering tool (a log viewer, a monitoring console)
 - **Dense, not crowded:** much data per screen, but only data that helps the question of the page.
 - **Honest:** says "too few games" in plain words.
 
-Never: big rounded cards, large coloured areas, oversized numbers, decorative pictures, tabs as main navigation, a copy of the game client.
+Never: big rounded cards, more than one large number or picture per page, tabs as main navigation, a copy of the game client.
 
 ## Tone of voice
 
@@ -40,7 +40,7 @@ Short, factual, on the player's side, without praise or blame. "You rate yoursel
 
 - **Ground:** near-black with thin lines between panels. Only a dark theme in v1; colours are defined as tokens so a light theme can follow.
 - **Type:** a neutral sans for text and a monospaced font for all numbers, so digits line up. Both are bundled with the app, so nothing is loaded from the internet.
-- **Images:** small champion portraits (22 px) are the only pictures. They identify a champion faster than its name; the name stands beside them.
+- **Images:** small champion portraits (22 px) in tables, and one large picture at the top of a page. They identify a champion faster than its name; the name stands beside them.
 - **Charts:** thin marks, one axis per chart, a tooltip on every mark, a dashed line for the average.
 - **Motion:** none except direct feedback on a click.
 

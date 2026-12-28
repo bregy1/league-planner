@@ -82,7 +82,7 @@ The player connects the app to Riot once and can always see whether every outsid
   - **S2** Given a data file from a newer version of the app, when an older version starts, then `data.newer` is shown and the file is unchanged.
 
 ### SET-009 Choose the storage folder
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0005
 - **Requirement:** THE SYSTEM SHALL show in SCR-settings the folder that holds the accounts, matches and pictures, and let the player choose another one.
 - **Rationale:** Boss, 2026-12-28: "make the storage directory configurable".
 - **Scenarios:**
@@ -96,7 +96,7 @@ The player connects the app to Riot once and can always see whether every outsid
   - **S8** Given the folder in use, when it is chosen again, also by another path to the same place, then `storage.same` says so.
 
 ### SET-010 Move the data
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0005
 - **Requirement:** WHEN the player changes the storage folder, THE SYSTEM SHALL offer to move the data there, and delete it in the old folder only after it is complete in the new one.
 - **Rationale:** Boss, 2026-12-28: "including the option to move files if I change it". The matches may no longer exist at Riot (ACC-013).
 - **Scenarios:**
@@ -110,7 +110,7 @@ The player connects the app to Riot once and can always see whether every outsid
 - **Depends on:** SET-009
 
 ### SET-011 The storage folder is missing
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0005
 - **Requirement:** IF the chosen storage folder or the data in it is missing at the start, THEN THE SYSTEM SHALL say so, name the folder and create nothing.
 - **Rationale:** A drive may not be connected. Starting empty would look like all data was lost.
 - **Scenarios:**

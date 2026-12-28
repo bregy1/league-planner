@@ -2,6 +2,42 @@
 
 Newest entry first. One entry per closed change request, plus spec format upgrades.
 
+## 2026-12-28 — v3.1 — CR-0007 Champion pool
+
+- **Intent:** The player sees which champions they can really play and plans what to learn.
+- **Type:** baseline
+- **Now implemented:** POOL-001 to POOL-010
+- **Assumptions:** A-49 to A-57 new
+- **Archive:** `changes/archive/2026-12-28-CR-0007-champion-pool/`
+- Not tried yet: mastery with real data, because the Riot key had expired.
+
+## 2026-12-28 — v3.0 — CR-0006 See all champions under "Most played"
+
+- **Intent:** The player opens the list "Most played" on the overview up to all their champions.
+- **Type:** change
+- **Modified:** STAT-011
+- **Assumptions:** A-48 new
+- **Archive:** `changes/archive/2026-12-28-CR-0006-all-most-played/`
+
+## 2026-12-28 — v2.1 — CR-0005 Choose where the data is stored
+
+- **Intent:** The player decides in which folder the app keeps its data, and takes the data along.
+- **Type:** baseline
+- **Now implemented:** SET-009 to SET-011
+- **Assumptions:** A-44 to A-47 new
+- **Archive:** `changes/archive/2026-12-28-CR-0005-storage-folder/`
+- The boss moved the real data with it. Not tried: a network or USB drive.
+
+## 2026-12-28 — v2.0 — CR-0004 Champion pages and a look that leads the eye
+
+- **Intent:** The player opens a champion and sees at a glance how they do on it and against whom.
+- **Type:** change
+- **Added:** STAT-015 to STAT-022
+- **Modified:** STAT-007, NFR-PERF-001
+- **Deprecated:** STAT-010
+- **Assumptions:** A-36 to A-43 new, A-32 and A-35 dropped
+- **Archive:** `changes/archive/2026-12-28-CR-0004-champion-pages/`
+
 ## 2026-12-27 — v1.0 — CR-0003 Trends, breakdown and filters
 
 - **Intent:** The player sees how their numbers develop and where they come from, for the period, queue and role they choose.

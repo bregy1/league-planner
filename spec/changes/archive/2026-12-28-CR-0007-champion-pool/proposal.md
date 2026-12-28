@@ -1,6 +1,6 @@
 # CR-0007 Champion pool
 
-- **Type:** baseline · **Status:** verified · **Opened:** 2026-12-28
+- **Type:** baseline · **Status:** closed · **Opened:** 2026-12-28
 - **Intent:** The player sees which champions they can really play and plans what to learn.
 
 ## Why
@@ -28,6 +28,7 @@ Slice 4 of the build order. Mockup `design/mockups/champion-pool.html` shown on 
 
 - 2026-12-28 opened and approved; small choices recorded as A-49 to A-57
 - 2026-12-28 verified: two independent reviews, their findings fixed
+- 2026-12-28 closed (spec v3.1)
 
 ## When closing
 

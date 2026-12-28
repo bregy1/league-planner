@@ -1,6 +1,6 @@
 # CR-0005 Choose where the data is stored
 
-- **Type:** baseline · **Status:** verified · **Opened:** 2026-12-28
+- **Type:** baseline · **Status:** closed · **Opened:** 2026-12-28
 - **Intent:** The player decides in which folder the app keeps its data, and takes the data along.
 
 ## Why
@@ -41,3 +41,4 @@ None.
 
 - 2026-12-28 opened and approved: the boss asked for exactly this; small choices recorded as A-44 to A-46
 - 2026-12-28 verified: see the log in `tasks.md`; the review added A-47. Not tried with a real network or USB drive
+- 2026-12-28 closed (spec v2.1)

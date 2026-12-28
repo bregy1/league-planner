@@ -10,13 +10,15 @@ One canonical term per concept. The spec, code identifiers and UI text use these
 | Champion pool | All champions the player plays, learns or wants to learn | Champion pool | *Champion-Pool* | roster |
 | Counted game | A finished ranked game, solo or flex, that is part of the statistics (STAT-002) | Counted game | *Gewertetes Spiel* | valid game |
 | Draft | Picking and banning before a game | Draft | *Draft* | champ select (as a feature name) |
+| Duo | Two enemies who were in the same game, such as mid and jungle | Duo | *Duo* | pair |
 | Edge | Advantage in win rate points above (+) or below (−) even | Edge | *Vorteil* | advantage score |
 | Estimate | The win rate the tool expects from the player on a champion, always with its likely range | Estimate | *Schätzung* | skill score, rating, MMR |
 | Gold difference at 15 (GD@15) | Own gold minus the lane opponent's gold at 15 minutes | Gold difference at 15 | *Golddifferenz bei 15* | gold lead |
 | Likely range | Where the true value lies with 80% certainty | Likely range | *Wahrscheinlicher Bereich* | confidence interval (in the UI) |
 | Mark | The player's own call on a matchup: hard or easy | Mark | *Markierung* | custom counter |
 | Win rate to expect | The estimate for the own champion together with the matchup against one opponent | To expect | *Zu erwarten* | win chance, prediction |
-| Matchup | One champion against another in the same role | Matchup | *Matchup* | counter (for the pair) |
+| Hardest and best matchups | The enemies the player wins least and most often against (STAT-017) | Matchups | *Matchups* | counters (for own games) |
+| Matchup | One own champion against an enemy, in the same role unless the page says otherwise | Matchup | *Matchup* | counter (for the pair) |
 | Merged value | A matchup value calculated from all sources together | Merged | *Zusammengeführt* | average |
 | Own rating | How well the player says they play a champion, 1 to 5 | Own rating | *Eigene Einschätzung* | self skill |
 | Player | The person using the tool | Player | *Spieler* | user (in the UI) |
@@ -28,4 +30,3 @@ One canonical term per concept. The spec, code identifiers and UI text use these
 | Source | A place outside the app where data comes from | Source | *Quelle* | provider (in the UI) |
 | Sync | Fetching new matches and ranks for the accounts | Update | *Aktualisieren* | crawl, scrape |
 | Team | A group of players who share their champion pools | Team | *Team* | clan, group |
-| Trend | A key number as a line, every point covering 20 games | Trend | *Verlauf* | form |

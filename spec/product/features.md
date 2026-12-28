@@ -5,7 +5,7 @@
 | SET | Setup and settings | Key, language, backup, app window | v1 | MVP | implemented |
 | ACC | Accounts and update | Own accounts, fetching and storing matches, whose data is shown | v1 | MVP | implemented |
 | STAT | Overview and graphs | Combined statistics with filters | v1 | MVP | implemented |
-| POOL | Champion pool | Estimate, own rating, learning plan | v1 | MVP | approved |
+| POOL | Champion pool | Estimate, own rating, learning plan | v1 | MVP | implemented |
 | CNTR | Matchups and counters | Merged counters, own marks and notes, what to play, what to ban | v1 | MVP | draft |
 | LIVE | Live game | Who am I playing with and against | v1 | MVP | not started |
 | TEAM | Teams | Create, invite, share champion pools | v2 | later | not started |
@@ -60,7 +60,9 @@ Each slice is one change request and ends in something usable.
 ## STAT — Overview and graphs
 
 - Win rate, KDA, CS per minute, gold against the lane opponent at 15 minutes, vision, for the selected accounts together — MVP
-- Trend over the last 20 games for win rate, KDA, CS, gold difference or vision — MVP
+- A page per own champion: against the own average, after the lane, by game length — MVP
+- Hardest and best matchups from own games, against the lane opponent, any enemy or a duo — MVP
+- Solo, flex and roles side by side — MVP
 - One breakdown table, grouped by champion, role, opponent, account or queue; every column can be sorted — MVP
 - Recent games — MVP
 - Filters for period, queue and role. Each page shows only the ones that help there, and never applies a filter it does not show — MVP

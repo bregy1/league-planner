@@ -35,10 +35,10 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-29 | The filters stay while the app is open and start with "Season", all queues and all roles | A forgotten filter from last week would show wrong numbers | Small |
 | A-30 | Periods to choose from: 30 days, 60 days, season, all games | Mockup, plus "All games" so that older ones stay visible | Small |
 | A-31 | The gold at 15 minutes is loaded only for the current season, newest first, after all matches | Costs a second request per game. The boss was told on 2026-12-27 and said to build | Small |
-| A-32 | A trend starts with 21 games, because every point covers 20 | With less it would be a single point | Small |
+| A-32 | _Dropped with the trend (CR-0004)._ A trend starts with 21 games, because every point covers 20 | With less it would be a single point | Small |
 | A-33 | Fewer than 10 games is "few" in the breakdown | A champion played once and won would lead every sorting | Small |
 | A-34 | From the course of a game the app keeps gold, CS, experience and level of all ten players per minute, not Riot's complete answer | A few kilobytes instead of a very large answer; enough for later statistics on the lane | Small |
-| A-35 | With more than 200 possible points, a trend shows 200 of them, evenly spread, always with the oldest and the newest | More cannot be told apart on a screen, and the page stays fast | Small |
+| A-35 | _Dropped with the trend (CR-0004)._ With more than 200 possible points, a trend shows 200 of them, evenly spread, always with the oldest and the newest | More cannot be told apart on a screen, and the page stays fast | Small |
 | A-36 | "Duo" means the pair that matters for the own role: lane opponent and jungler for top and mid, jungler and mid for the jungle, both enemies of the bottom lane for bot and support. The same two champions are one duo, whichever of them had which role | The boss named mid and jungle; on the bottom lane the pair stands opposite | Small |
 | A-37 | At 15 minutes, up to 300 gold in both directions is even | About one kill | Small |
 | A-38 | Game length is split at 25, 30 and 35 minutes | Public statistics use the same limits, so the numbers can be compared | Small |

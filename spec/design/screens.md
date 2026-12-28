@@ -2,7 +2,7 @@
 
 Navigation, screen inventory and the states of every screen. Behaviour lives in the requirements (`product/`); this file says where it appears. Look and feel come from `direction.md` and `tokens.md`; the mockup shows the target picture.
 
-Screens are added here when their area gets requirements. This is the state for slices 0 to 2.
+Screens are added here when their area gets requirements. This is the state for slices 0 to 5.
 
 ## Navigation map
 
@@ -24,7 +24,8 @@ A page appears in the sidebar once it is built; there are no dead entries. The s
 | SCR-shell | Frame: sidebar and status bar | SET, ACC | Always visible |
 | SCR-add-account | Add account (dialog) | ACC | Sidebar, SCR-setup, empty overview |
 | SCR-overview | Overview | STAT | App start, sidebar |
-| SCR-statistics | Statistics | STAT | Sidebar, "All champions" on SCR-overview |
+| SCR-statistics | Statistics | STAT | Sidebar, "Open statistics" on SCR-overview |
+| SCR-champion | Champion | STAT | An own champion in any table; the sidebar under "Champion pool", once opened |
 | SCR-pool | Champion pool | POOL | Sidebar, group "Champions" |
 | SCR-matchups | Matchups | CNTR | Sidebar, group "Champions" |
 | SCR-counter | Counter pick | CNTR | Sidebar, group "In game" |
@@ -67,27 +68,25 @@ A page appears in the sidebar once it is built; there are no dead entries. The s
 
 ### SCR-overview Overview
 - **Purpose:** how am I doing, over all accounts?
-- **Requirements:** STAT-001 to STAT-011, ACC-009
+- **Requirements:** STAT-001 to STAT-009, STAT-011, STAT-020, STAT-021, ACC-009
 - **States:**
-  - **default:** filters for period and queue at the top; key numbers in one strip, trend of the win rate, most played champions, table of recent games
+  - **default:** filters for period and queue at the top; win rate and key numbers on the picture of the most played champion; solo, flex and roles; seven of the most played champions, or all; table of recent games
   - **nothing matches the filters:** `stat.empty.filtered` with a button to show all games
-  - **too few games for a trend:** a sentence in its place
   - **empty:** the four cases of STAT-006, and "no games loaded yet" when the last update could not load any
   - **loading:** numbers of what is already there, with "100 of 1,000 loaded"
   - **offline:** same as default
 
 ### SCR-statistics Statistics
-- **Purpose:** where do my numbers come from, and which way do they go?
-- **Requirements:** STAT-001, STAT-007 to STAT-010, STAT-012 to STAT-014
+- **Purpose:** where do my numbers come from, and against whom?
+- **Requirements:** STAT-001, STAT-007 to STAT-009, STAT-012 to STAT-014, STAT-017, STAT-023
 - **States:**
-  - **default:** filters for period, queue and role at the top; trend with a choice of the key number; breakdown with a choice of the grouping
+  - **default:** filters for period, queue, role and own champion at the top; hardest and best matchups with a choice of the kind of opponent; breakdown with a choice of the grouping
   - **empty:** as on SCR-overview; when nothing matches the filters, a button to show all games
-  - **too few games:** a sentence in place of the trend; the breakdown stays
   - **loading, offline:** as on SCR-overview
 
 ### SCR-champion Champion
 - **Purpose:** how do I do on this champion, and against whom?
-- **Reached from:** an own champion in any table; the sidebar, once a champion was opened
+- **Reached from:** an own champion in any table; the sidebar under "Champion pool", once a champion was opened (A-56)
 - **Requirements:** STAT-007, STAT-015 to STAT-019, STAT-021, STAT-022
 - **States:**
   - **default:** picture, win rate against the own average and key numbers at the top; hardest and best matchups with a choice of the kind of opponent; after the lane; game length; games with this champion

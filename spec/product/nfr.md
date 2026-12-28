@@ -10,7 +10,8 @@ Qualities the whole app must have. Same format and statuses as product requireme
 - **Rationale:** Constitution, quality bars.
 - **Scenarios:**
   - **S1** Given 5,000 stored matches of three accounts, when an account is unticked on SCR-overview, then all numbers are updated within 200 ms on the boss's PC.
-  - **S2** Given the same matches, when a filter, the grouping or the key number of the trend is changed on SCR-statistics, then the page is updated within 200 ms.
+  - **S2** Given the same matches, when a filter, the grouping or the kind of opponent is changed on SCR-statistics, then the page is updated within 200 ms.
+  - **S3** Given the same matches, when the page of the most played champion is opened, then it is shown within 200 ms.
 
 ## Offline and connectivity (`OFFL`)
 

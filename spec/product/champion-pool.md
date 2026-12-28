@@ -7,7 +7,7 @@ Which champions can I really play, where are the gaps, and what do I learn next?
 ## Requirements
 
 ### POOL-001 All my champions on one page
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0007
 - **Requirement:** THE SYSTEM SHALL list on SCR-pool every champion with a counted game of the ticked accounts, in the groups Main, Playing and Parked, with main role, games, win rate, estimate, difference to the average, likely range, last played, mastery, own rating and status. A champion in the learning plan is listed there instead.
 - **Rationale:** J-03. All stored games count, not only the season, because the estimate weighs them by age.
 - **Scenarios:**
@@ -20,7 +20,7 @@ Which champions can I really play, where are the gaps, and what do I learn next?
   - **S7** Given no ticked account or no game, then the page says so as SCR-overview does; the learning plan stays.
 
 ### POOL-002 Estimate
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0007
 - **Requirement:** THE SYSTEM SHALL calculate for each champion the win rate to expect as `(w + 100 × p) / (n + 100)`, where `w` and `n` are wins and games weighted by age (half after 90 days), and `p` is the player's average, weighted the same way, less `5 × 0.5^(g / 5)` points for `g` games ever played with the champion.
 - **Rationale:** ADR-0005. Few games say little, so they are pulled towards the average. The general strength of a champion joins with slice 5 (A-49).
 - **Scenarios:**
@@ -31,7 +31,7 @@ Which champions can I really play, where are the gaps, and what do I learn next?
 - **Depends on:** STAT-002
 
 ### POOL-003 Champions I can rely on
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0007
 - **Requirement:** THE SYSTEM SHALL show at the top how many champions the player can rely on, in total and per main role with their names: at least 20 games, an estimate not below the average, and not parked.
 - **Rationale:** Mockup, accepted by the boss on 2026-12-28. Shows a gap in a role at a glance.
 - **Scenarios:**
@@ -41,7 +41,7 @@ Which champions can I really play, where are the gaps, and what do I learn next?
   - **S4** Given the page, then the large picture is that of the champion with the highest estimate among these, or else of the most played one.
 
 ### POOL-004 Status
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0007
 - **Requirement:** THE SYSTEM SHALL sort champions by itself: Main are the three most played of the last 90 days with 5 games or more in that time, Playing are the others with 5 games or more, Parked is the rest; a status the player chooses is kept instead.
 - **Rationale:** Sorting some 50 champions by hand would be work before the first use (A-50).
 - **Scenarios:**
@@ -54,7 +54,7 @@ Which champions can I really play, where are the gaps, and what do I learn next?
   - **S7** Given only the keyboard, then a status is stored when it was chosen in the open list, not while moving through it.
 
 ### POOL-005 Own rating
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0007
 - **Requirement:** WHEN the player rates a champion from 1 to 5, THE SYSTEM SHALL keep the rating and show it in the colour of own entries; it never changes the estimate (A-05).
 - **Rationale:** J-03 step 2. The player knows things the results do not show, and both stay visible side by side.
 - **Scenarios:**
@@ -63,7 +63,7 @@ Which champions can I really play, where are the gaps, and what do I learn next?
   - **S3** Given only the keyboard, then every rating can be set and removed, and a screen reader says "4 of 5".
 
 ### POOL-006 Where my rating and my results disagree
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0007
 - **Requirement:** THE SYSTEM SHALL compare the own rating with the step of the estimate (1: more than 2 points below the average, 2: 0.7 to 2 points below, 3: within 0.7, 4: 0.7 to 2 points above, 5: more than 2 above) and say when they are two steps or more apart.
 - **Rationale:** J-03 step 3; neutral words (`direction.md`, tone of voice).
 - **Scenarios:**
@@ -72,7 +72,7 @@ Which champions can I really play, where are the gaps, and what do I learn next?
   - **S3** Given no rating, then `pool.check.none`; given fewer than 10 games, then `pool.check.few`.
 
 ### POOL-007 Learning plan
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0007
 - **Requirement:** THE SYSTEM SHALL keep a list of champions to learn, each with a goal from 1 to 200 games and a note of up to 200 characters, and show the games, the record and the last 10 results since the champion was added.
 - **Rationale:** J-03 steps 4 and 5.
 - **Scenarios:**
@@ -84,7 +84,7 @@ Which champions can I really play, where are the gaps, and what do I learn next?
   - **S6** Given an empty plan, then a sentence says what it is for.
 
 ### POOL-008 Worth learning
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0007
 - **Requirement:** THE SYSTEM SHALL suggest up to five champions from the player's own games, each with its reason, and offer to put them into the learning plan or back into the pool.
 - **Rationale:** Mockup, accepted by the boss on 2026-12-28. Only own numbers, no list from the internet.
 - **Scenarios:**
@@ -96,7 +96,7 @@ Which champions can I really play, where are the gaps, and what do I learn next?
 - **Depends on:** STAT-017
 
 ### POOL-009 Mastery
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0007
 - **Requirement:** WHEN an account is updated, THE SYSTEM SHALL fetch its champion mastery with one request, at most once an hour, and show the points of the ticked accounts together.
 - **Rationale:** Shows experience from before the stored games. As few requests as possible.
 - **Scenarios:**
@@ -107,7 +107,7 @@ Which champions can I really play, where are the gaps, and what do I learn next?
 - **Depends on:** ACC-011
 
 ### POOL-010 Own entries are safe
-- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0007
 - **Requirement:** THE SYSTEM SHALL store status, rating, goal and note per champion for the player, independent of accounts, in the data file.
 - **Rationale:** Riot cannot deliver these entries again, unlike the matches.
 - **Scenarios:**

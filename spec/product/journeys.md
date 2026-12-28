@@ -9,7 +9,7 @@
   2. Adds an account by its Riot ID (name and tag); it appears as a box on the left. [ACC-001]
   3. Adds further accounts the same way. [ACC-001]
   4. Sees the matches arriving, newest first, and can already use what is there. [ACC-009]
-  5. Sees one win rate, form and champion list over all accounts. [STAT-001, STAT-003 to STAT-005, STAT-010, STAT-011]
+  5. Sees one win rate, form and champion list over all accounts. [STAT-001, STAT-003 to STAT-005, STAT-011, STAT-020]
 - **Outcome:** The player sees their real combined numbers for the first time.
 - **What can go wrong:** wrong key, expired key, misspelled Riot ID, account without games, rate limit reached, no internet.
 
@@ -20,7 +20,7 @@
 - **Steps:**
   1. Unticks accounts on the left, or clicks one name to see only that account. [ACC-004, ACC-005]
   2. Every number on the page changes immediately. [STAT-001, NFR-PERF-001]
-  3. Narrows by period, queue and role, and looks at the breakdown. [STAT-007, STAT-012]
+  3. Narrows by period, queue and role, and looks at the matchups and the breakdown. [STAT-007, STAT-012, STAT-017]
 - **Outcome:** The answer without opening a second website.
 - **What can go wrong:** all accounts unticked, too few games left after filtering.
 
@@ -29,11 +29,12 @@
 - **Actor:** Player · **Priority:** MVP
 - **Trigger:** Between games, or at the start of a season.
 - **Steps:**
-  1. Opens the champion pool; champions already played are loaded with games, mastery and estimate. [POOL]
-  2. Gives each champion an own rating from 1 to 5. [POOL]
-  3. Sees where the own rating and the results disagree. [POOL]
-  4. Adds a champion to learn, with a goal in games and a short note. [POOL]
-  5. Sees the progress grow with every game. [POOL]
+  1. Opens a champion and sees where it goes well and badly. [STAT-016 to STAT-019]
+  2. Opens the champion pool; champions already played are loaded with games, mastery and estimate. [POOL-001, POOL-002, POOL-009]
+  3. Gives each champion an own rating from 1 to 5. [POOL-005]
+  4. Sees where the own rating and the results disagree. [POOL-006]
+  5. Adds a champion to learn, with a goal in games and a short note. [POOL-007, POOL-008]
+  6. Sees the progress grow with every game. [POOL-007]
 - **Outcome:** A deliberate champion pool instead of a gut feeling.
 - **What can go wrong:** too few games for an estimate, a champion never played before.
 

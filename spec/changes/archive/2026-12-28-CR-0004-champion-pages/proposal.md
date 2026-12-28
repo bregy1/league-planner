@@ -1,6 +1,6 @@
 # CR-0004 Champion pages and a look that leads the eye
 
-- **Type:** change · **Status:** verified · **Opened:** 2026-12-28
+- **Type:** change · **Status:** closed · **Opened:** 2026-12-28
 - **Intent:** The player opens a champion and sees at a glance how they do on it and against whom.
 
 ## Why
@@ -70,3 +70,4 @@ When closing:
 - 2026-12-28 verified: see the log in `tasks.md`; the review added A-41 and A-42
 - 2026-12-28 back to in-progress: the boss tried it and asked for a smarter order of the matchups ("only show on top if 5 or more games and usually sort it down when it is only 1 matchup"); STAT-017.S1 and S2 changed, S9 and S10 new, A-43; "I really like to see the match played a bit more, just highlight it slightly": part of S9
 - 2026-12-28 verified again
+- 2026-12-28 closed (spec v2.0)
