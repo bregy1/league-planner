@@ -46,6 +46,30 @@ test('@spec STAT-007.S1 STAT-007.S4 STAT-007.S5 STAT-007.S6 the filters start wi
   await stop()
 })
 
+test('@spec STAT-011.S1 STAT-011.S3 STAT-011.S4 the most played champions can be expanded to all', async () => {
+  // Nine champions; only seven of them in flex.
+  const played = [222, 103, 412, 122, 266, 64, 20, 59, 7]
+  const { page, stop } = await withGames(played.flatMap((championId, i) => many(10 - i, { championId, queue: i < 7 ? 440 : 420 })))
+  const most = page.getByRole('region', { name: 'Most played' })
+  const games = () => most.locator('tbody td:nth-child(2)').allTextContents()
+  await expect(most.locator('tbody tr')).toHaveCount(7)
+  expect(await games()).toEqual(['10', '9', '8', '7', '6', '5', '4'])
+  await most.getByRole('button', { name: 'Show all 9' }).click()
+  await expect(most.locator('tbody tr')).toHaveCount(9)
+  expect(await games()).toEqual(['10', '9', '8', '7', '6', '5', '4', '3', '2'])
+  await most.getByRole('button', { name: 'Show fewer' }).click()
+  await expect(most.locator('tbody tr')).toHaveCount(7)
+
+  await most.getByRole('button', { name: 'Show all 9' }).click()
+  await page.getByLabel('Queue').selectOption('Flex')
+  await expect(most.locator('tbody tr')).toHaveCount(7)
+  await expect(most.getByRole('button', { name: /^Show/ })).toHaveCount(0)
+  await page.getByLabel('Queue').selectOption('All queues')
+  await most.locator('button.champion').last().click()
+  await expect(page.getByRole('main').locator('header').first()).toContainText('2 games')
+  await stop()
+})
+
 test('@spec STAT-009.S2 STAT-009.S3 STAT-003.S4 STAT-004.S3 too few games and unknown gold are said', async () => {
   const { page, stop } = await withGames([...many(20, { minutes: 14 }), ...many(2, { gold: 340 })])
   const gold = page.locator('.numbers > div').filter({ hasText: 'GD@15' })
@@ -80,7 +104,7 @@ test('@spec STAT-011.S1 STAT-011.S2 STAT-012.S1 STAT-012.S4 STAT-013.S1 STAT-013
   const most = page.getByRole('region', { name: 'Most played' })
   await expect(most.locator('tbody tr')).toHaveCount(5)
   await expect(most.locator('tbody tr').first()).toContainText(/Jinx.*12.*50\.0%/)
-  await most.getByRole('button', { name: 'All champions' }).click()
+  await most.getByRole('button', { name: 'Open statistics' }).click()
 
   const table = page.locator('.breakdown')
   await expect(page.getByRole('heading', { name: 'Statistics' })).toBeVisible()

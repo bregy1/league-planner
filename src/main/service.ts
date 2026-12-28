@@ -42,8 +42,6 @@ import type { Sync } from './sync'
 const DAY = 24 * 60 * 60 * 1000
 /** spec: A-27 — how long the player waits in front of a dialog. */
 const PATIENCE = 5_000
-/** spec: STAT-011 */
-const MOST_PLAYED = 7
 
 /** The games of a page. */
 interface Selection {
@@ -166,7 +164,7 @@ export function createService({ store, keys, riot, sync, dataDragon, clock, loca
         kind: 'numbers',
         ...scope,
         ...keyNumbers(games),
-        mostPlayed: champions.slice(0, MOST_PLAYED),
+        mostPlayed: champions,
         queues: played('queue', QUEUES),
         roles: played('role', ROLES),
         recent: games.slice(0, recentGames).map(toRecentGame),

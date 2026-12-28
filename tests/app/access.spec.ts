@@ -98,7 +98,7 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 every page works by key
   for (const mark of await page.locator('.result').allTextContents()) expect(mark).toMatch(/^[WL]$/)
   for (const element of await page.locator('.difference.good, .difference.bad').allTextContents()) expect(element).toMatch(/^[+-]/)
 
-  await page.getByRole('button', { name: 'Statistics' }).focus()
+  await page.getByRole('button', { name: 'Statistics', exact: true }).focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('region', { name: 'Breakdown' })).toBeVisible()
   await check('statistics')
@@ -108,7 +108,7 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 every page works by key
   await check('champion')
   // The bars and dots only repeat what the numbers say.
   await expect(page.getByRole('region', { name: 'Game length' })).toContainText(/\d+–\d+%/)
-  await page.getByRole('button', { name: 'Statistics' }).focus()
+  await page.getByRole('button', { name: 'Statistics', exact: true }).focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('region', { name: 'Breakdown' })).toBeVisible()
   await page.getByLabel('Period').selectOption('days30')
@@ -187,7 +187,7 @@ for (const sizes of [WIDE, NARROW]) test(`the pages fit into the window: ${sizes
       if (step === 'champion') await page.getByRole('region', { name: 'Most played' }).locator('button.champion').first().click()
       if (step === 'duo') await page.getByLabel('Kind of opponent').selectOption('Duo')
       if (step === 'any') await page.getByLabel('Kind of opponent').selectOption('Any enemy')
-      if (step === 'statistics') await page.getByRole('button', { name: 'Statistics' }).click()
+      if (step === 'statistics') await page.getByRole('button', { name: 'Statistics', exact: true }).click()
       if (step === 'settings') await page.getByRole('button', { name: 'Settings' }).click()
       await page.waitForTimeout(150)
       const overflow = await page.evaluate(() => {

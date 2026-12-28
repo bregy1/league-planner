@@ -51,3 +51,4 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-45 | The Riot key stays in the Windows profile when the data moves | Windows encrypts it for this user and this folder; elsewhere it could not be read | Small |
 | A-46 | Cloud folders such as OneDrive are allowed, with a warning | They can lock or duplicate the file while the app is open, but the choice is the player's | Small |
 | A-47 | Network drives are refused | The makers of the database (SQLite) say that its way of writing does not work on them; matches could be lost that Riot no longer has | Small |
+| A-48 | "Show all" opens the list of the most played champions in its place, as with the matchups; the list is short again after leaving the page. The button that leads to the statistics is now called "Open statistics" | Next to "Show all 23", the old name "All champions" would have said the same | Small |

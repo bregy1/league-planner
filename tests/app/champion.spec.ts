@@ -49,7 +49,7 @@ test('@spec STAT-015.S1 STAT-015.S2 STAT-015.S3 STAT-015.S4 STAT-022.S1 STAT-007
   await expect(side.getByRole('button', { name: 'Ahri' })).toHaveCount(0)
   await expect(page.getByLabel('Queue').locator('option:checked')).toHaveText('Flex')
 
-  await side.getByRole('button', { name: 'Statistics' }).click()
+  await side.getByRole('button', { name: 'Statistics', exact: true }).click()
   await page.getByLabel('Queue').selectOption('All queues')
   await region(page, 'Breakdown').getByRole('button', { name: 'Ahri' }).focus()
   await page.keyboard.press('Space')
@@ -146,7 +146,7 @@ test('@spec STAT-017.S1 STAT-017.S2 STAT-017.S3 STAT-017.S4 STAT-017.S7 STAT-017
   await expect(page.getByRole('button', { name: /^Show all/ })).toHaveCount(0)
 
   // On the statistics all my champions count, and the choice stays.
-  await page.getByRole('button', { name: 'Statistics' }).click()
+  await page.getByRole('button', { name: 'Statistics', exact: true }).click()
   await expect(heading(page)).toHaveText('Statistics')
   await expect(kind.locator('option:checked')).toHaveText('Enemy jungler')
   await expect(region(page, 'Hardest').locator('tbody tr')).toContainText(/Lee Sin.*37.*21–16/)
@@ -158,7 +158,7 @@ test('@spec STAT-017.S1 STAT-017.S2 STAT-017.S3 STAT-017.S4 STAT-017.S7 STAT-017
 
 test('@spec STAT-015.S1 STAT-007.S5 a role chosen on the statistics does not empty a page opened from the overview', async () => {
   const { page, stop } = await withGames([...many(3, { championId: AHRI, role: 'MIDDLE' }), ...many(2, { championId: JINX, role: 'BOTTOM' })])
-  await page.getByRole('button', { name: 'Statistics' }).click()
+  await page.getByRole('button', { name: 'Statistics', exact: true }).click()
   await page.getByLabel('Role', { exact: true }).selectOption('Mid')
   await page.getByRole('button', { name: 'Overview' }).click()
   await region(page, 'Most played').getByRole('button', { name: 'Jinx' }).click()

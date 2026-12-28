@@ -71,7 +71,7 @@ test('@spec NFR-PERF-001.S1 NFR-PERF-001.S2 NFR-PERF-001.S3 with 5,000 matches t
   console.log(`accounts, ms: ${times.map(Math.round).join(' ')}`)
   expect(Math.max(...times)).toBeLessThan(200)
 
-  await page.getByRole('button', { name: 'Statistics' }).click()
+  await page.getByRole('button', { name: 'Statistics', exact: true }).click()
   await expect(page.locator('.breakdown')).toBeVisible()
   for (const [control, values] of [
     ['Period', ['days60', 'all', 'days30', 'all']],

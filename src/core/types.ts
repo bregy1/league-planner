@@ -208,6 +208,7 @@ export type Overview =
       wins: number
       losses: number
       numbers: KeyNumber[]
+      /** All that were played, the most played first (STAT-011). */
       mostPlayed: Group[]
       /** spec: STAT-020 — only what was played. */
       queues: Group[]

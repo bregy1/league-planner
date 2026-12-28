@@ -506,6 +506,10 @@ h1:focus-visible {
   padding: 0 8px;
   color: var(--ink-head);
 }
+/* Several buttons stand together at the end. */
+.panel.flush > header button + button {
+  margin-inline-start: 0;
+}
 .panel.flush > header select {
   background: var(--panel);
   border-color: rgb(255 255 255 / 0.35);
@@ -532,6 +536,10 @@ h1:focus-visible {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 14px;
+}
+/* Next to all champions, the other box keeps its height. */
+.pair.long {
+  align-items: start;
 }
 
 .panel.flush > * + * {

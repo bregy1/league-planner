@@ -7,7 +7,11 @@ import { Lead } from '../Lead'
 import { NoNumbers } from '../NoNumbers'
 import { PageBar, pictureAttempt, type PageProps } from '../PageBar'
 import { ShortTable } from '../ShortTable'
+import { wholeNumber } from '../time'
 import { useAnswer } from '../useAnswer'
+
+/** Champions listed before all are asked for. */
+const FIRST = 7
 
 interface Props extends PageProps {
   /** Opens the statistics by champion (STAT-011.S2). */
@@ -19,6 +23,7 @@ export function Overview({ onAllChampions, ...page }: Props) {
   const { t } = useTranslation()
   const { accounts, sync, status, locale, filters, onChampion } = page
   const [recent, setRecent] = useState(PAGE)
+  const [all, setAll] = useState(false)
   /** This page counts all roles, so a role chosen elsewhere must not empty the page that opens (A-42). */
   const openChampion = (champion: ChampionData) => {
     if (filters.role) page.onFilters({ ...filters, role: null })
@@ -27,26 +32,33 @@ export function Overview({ onAllChampions, ...page }: Props) {
   const data = useAnswer(() => window.api.getOverview(filters, recent), [filters, recent, accounts, sync])
   if (!data) return null
   const attempt = pictureAttempt(status, sync)
+  const played = data.kind === 'numbers' ? data.mostPlayed : []
+  const canExpand = played.length > FIRST
   return (
     <>
-      <PageBar {...page} title={t('overview.title')} scope={data} picture={data.kind === 'numbers' ? data.mostPlayed[0]?.champion : null}>
+      <PageBar {...page} title={t('overview.title')} scope={data} picture={played[0]?.champion}>
         {data.kind === 'numbers' && <Lead {...data} locale={locale} />}
       </PageBar>
       {data.kind === 'empty' ? (
         <NoNumbers {...page} reason={data.reason} />
       ) : (
         <>
-          <div className="pair">
+          <div className={all && canExpand ? 'pair long' : 'pair'}>
             <section className="panel flush champs most" aria-label={t('stat.mostPlayed')}>
               <header>
                 <h2>{t('stat.mostPlayed')}</h2>
+                {canExpand && (
+                  <button className="quiet" type="button" onClick={() => setAll(!all)}>
+                    {all ? t('stat.mostPlayed.fewer') : t('stat.mostPlayed.all', { n: wholeNumber(locale, played.length) })}
+                  </button>
+                )}
                 <button className="quiet" type="button" onClick={onAllChampions}>
-                  {t('stat.mostPlayed.all')}
+                  {t('stat.mostPlayed.open')}
                 </button>
               </header>
               <ShortTable
                 heading={t('stat.by.champion')}
-                blocks={[data.mostPlayed]}
+                blocks={[all ? played : played.slice(0, FIRST)]}
                 name={({ champion }) => <Champion champion={champion!} attempt={attempt} onOpen={openChampion} />}
                 locale={locale}
               />

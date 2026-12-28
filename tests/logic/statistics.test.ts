@@ -177,6 +177,9 @@ it('@spec STAT-012.S1 STAT-012.S2 STAT-011.S1 groups by champion, calculated fro
     [59, 5],
     [266, 4],
     [64, 3],
+    // Thresh comes before Wukong.
+    [412, 2],
+    [62, 2],
   ])
   for (const grouping of ['champion', 'role', 'opponent', 'account', 'queue'] as const) {
     const { games, groups } = await world.statistics(grouping)
