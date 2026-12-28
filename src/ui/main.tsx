@@ -11,6 +11,7 @@ import { startI18n } from './i18n'
 import './style.css'
 import './teams.css'
 import './comparison.css'
+import './draft.css'
 
 const i18n = await startI18n()
 document.title = i18n.t('app.name')

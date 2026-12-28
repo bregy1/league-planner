@@ -1,0 +1,308 @@
+/* The questions of SCR-comparison and the facts of SCR-facts. Everything lives under .comparison. The values are those of spec/design/mockups/draft.html. */
+
+/* The questions, each with its short answer */
+.comparison .asks {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--bans-line);
+  border-radius: 4px;
+}
+.comparison .ask {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  height: auto;
+  min-height: 56px;
+  padding: 6px 10px;
+  line-height: 1.3;
+  text-align: start;
+  white-space: normal;
+  background: var(--bans);
+  border-color: transparent;
+  border-radius: 0;
+}
+.comparison .ask:first-child {
+  border-start-start-radius: 4px;
+}
+.comparison .ask:nth-child(4) {
+  border-start-end-radius: 4px;
+}
+.comparison .ask:last-child {
+  border-end-end-radius: 4px;
+}
+.comparison .ask:nth-last-child(4) {
+  border-end-start-radius: 4px;
+}
+.comparison button.ask:hover {
+  background: var(--bans-line);
+}
+.comparison button.ask[aria-pressed='true'] {
+  background: #3a1a3c;
+  border-color: var(--accent);
+}
+.comparison .ask .faces .portrait {
+  width: 32px;
+  height: 32px;
+}
+.comparison .ask .faces > * + * {
+  margin-inline-start: -8px;
+}
+.comparison .words {
+  min-width: 0;
+}
+.comparison .words > * {
+  display: block;
+}
+.comparison .words span {
+  font-size: 12px;
+  color: var(--ink-head);
+}
+.comparison .words b {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.comparison .find {
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  width: 100%;
+  font-size: 12px;
+}
+.comparison .find label {
+  color: var(--ink-head);
+}
+.comparison .find .search {
+  flex: 1 1 150px;
+  width: auto;
+}
+.comparison .find .missed {
+  flex: 1 0 100%;
+}
+
+/* The answers */
+.comparison .part > .dim,
+.comparison .part > :not(h3) + .dim {
+  margin-top: 5px;
+  line-height: 1.4;
+}
+.comparison .part h3 + .dim {
+  margin-top: 0;
+}
+.comparison .bans ul {
+  display: grid;
+  gap: 1px;
+  margin: 5px -10px -8px;
+  background: var(--bans-line);
+}
+.comparison .bans li {
+  display: flex;
+  background: var(--bans);
+}
+.comparison .pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.comparison .pick + * {
+  margin-top: 6px;
+}
+.comparison .pick button,
+.comparison .pick select {
+  height: 26px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+.comparison .pick select {
+  max-width: 130px;
+}
+.comparison .pick button[aria-pressed='true'] {
+  background: var(--active);
+  border-color: var(--accent);
+}
+.comparison .two,
+.comparison .two > * {
+  display: flex;
+}
+.comparison .two {
+  flex-direction: column;
+  gap: 2px;
+  padding: 3px 0;
+  line-height: 18px;
+}
+.comparison .two > * {
+  align-items: center;
+  gap: 5px;
+}
+.comparison .two .portrait {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.comparison .answers .best > * {
+  background: var(--chosen);
+}
+.comparison .answers .planB {
+  font-family: 'IBM Plex Sans', sans-serif;
+  white-space: nowrap;
+}
+.comparison .answers.rest tbody th {
+  width: auto;
+  max-width: none;
+  padding-inline-end: 8px;
+}
+.comparison .answers.rest th:not(:first-child),
+.comparison .answers.rest td {
+  width: 50%;
+  padding-block: 4px;
+  font-family: 'IBM Plex Sans', sans-serif;
+  text-align: start;
+}
+.comparison .rest .faces {
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.comparison .rest .portrait {
+  width: 24px;
+  height: 24px;
+}
+.comparison .bars {
+  display: grid;
+  gap: 8px;
+}
+.comparison .bars li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+}
+.comparison .bars .length {
+  grid-column: 1 / -1;
+  display: block;
+  height: 10px;
+  overflow: hidden;
+  background: rgb(255 255 255 / 0.08);
+  border-radius: 2px;
+}
+.comparison .bars i {
+  display: block;
+  height: 100%;
+  background: var(--them-bar);
+}
+.comparison .bars small {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+
+/* The facts: the first one large on a picture, the others to read through */
+.comparison .catch {
+  --ground: var(--panel);
+  position: relative;
+  display: grid;
+  align-content: end;
+  min-height: 190px;
+  overflow: hidden;
+  background: var(--ground);
+  border-radius: 4px;
+}
+.comparison .catch.them {
+  --ground: var(--them-ground);
+}
+.comparison .catch.us {
+  --ground: var(--us-ground);
+}
+.comparison .catch .artwork {
+  inset: 0 0 0 auto;
+  width: 68%;
+  height: 100%;
+  object-position: 50% 22%;
+  mask-image: linear-gradient(90deg, transparent, #000 60%);
+}
+.comparison .catch > div {
+  position: relative;
+  max-width: 600px;
+  padding: 16px 18px;
+}
+.comparison .catch strong {
+  display: block;
+  font: 600 58px/1 'IBM Plex Sans', sans-serif;
+  letter-spacing: -0.02em;
+}
+.comparison .catch h2 {
+  margin-top: 4px;
+  font-size: 20px;
+  line-height: 1.25;
+}
+.comparison .catch p {
+  margin-top: 4px;
+  color: var(--ink-head);
+}
+.comparison .catch button {
+  margin-top: 10px;
+}
+.comparison .facts {
+  display: grid;
+  gap: 1px;
+  overflow: hidden;
+  background: var(--line);
+  border-radius: 4px;
+}
+.comparison .fact {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 10px;
+  min-height: 48px;
+  padding: 5px 10px;
+  background: var(--panel);
+  border-inline-start: 4px solid var(--ink-mute);
+}
+.comparison .fact.them {
+  background: var(--them-ground);
+  border-color: var(--them-bar);
+}
+.comparison .fact.us {
+  background: var(--us-ground);
+  border-color: var(--us-bar);
+}
+.comparison .fact .portrait {
+  width: 38px;
+  height: 38px;
+}
+.comparison .fact p {
+  font-size: 14px;
+  line-height: 1.35;
+}
+.comparison .fact b {
+  font-weight: 600;
+  color: #fff;
+}
+.comparison .fact small {
+  display: block;
+  font-size: 12.5px;
+  color: var(--ink-dim);
+}
+.comparison .fact button {
+  height: 26px;
+  font-size: 12px;
+}
+
+@media (max-width: 1100px) {
+  .comparison .asks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .comparison .ask:nth-child(n) {
+    border-radius: 0;
+  }
+}
+@media (max-width: 800px) {
+  .comparison .fact {
+    grid-template-columns: 38px minmax(0, 1fr);
+  }
+  .comparison .fact button {
+    grid-column: 2;
+    justify-self: start;
+    margin-top: 4px;
+  }
+}

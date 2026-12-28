@@ -18,7 +18,10 @@ import {
 
 /** A counted game from the view of one own account. */
 export interface Game {
+  /** Of this player in the match. */
   id: string
+  /** The same for everybody who played it. */
+  matchId: string
   accountId: string
   queue: QueueName
   patch: string

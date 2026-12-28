@@ -7,6 +7,7 @@ import { ChampionPage } from './pages/ChampionPage'
 import { Comparison } from './pages/Comparison'
 import { CounterPick } from './pages/CounterPick'
 import { DataProblem } from './pages/DataProblem'
+import { Facts } from './pages/Facts'
 import { MatchupsPage } from './pages/MatchupsPage'
 import { Overview } from './pages/Overview'
 import { Pool } from './pages/Pool'
@@ -125,6 +126,7 @@ export function App() {
       {page === 'matchups' && <MatchupsPage {...forCounters} />}
       {page === 'counter' && <CounterPick {...forCounters} />}
       {page === 'teams' && <Teams {...forTeams} />}
+      {page === 'facts' && <Facts {...forTeams} />}
       {page === 'comparison' && <Comparison {...forTeams} />}
       {page === 'settings' && (
         <Settings keyEnd={keyEnd} keyRejected={keyRejected} sources={status.sources} storage={storage} locale={locale} />

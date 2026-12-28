@@ -1,64 +1,37 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { QUESTIONS, type Question } from '../../core/draft'
 import type { Role } from '../../core/match'
 import type { ComparisonPage } from '../../core/team'
+import { First, Losses, NoAnswer, Pair, ThinRoles, WhatIsLeft } from '../comparison/Answer'
+import { Asks } from '../comparison/Asks'
+import { shortAnswer, type Short } from '../comparison/short'
 import { Bans } from '../comparison/Bans'
 import { Bar } from '../comparison/Bar'
 import { Board } from '../comparison/Board'
-import { chosenIn, idOf, laneOf, same, usesIn, type Chosen, type Side } from '../comparison/chosen'
+import { chosenIn, idOf, laneOf, same, SIDES, usesIn, type Chosen, type Side } from '../comparison/chosen'
 import { Details } from '../comparison/Details'
+import { Find } from '../comparison/Find'
+import { NoOwn, NoTeam } from '../comparison/Missing'
 import { Unplaced } from '../comparison/Unplaced'
+import { FIRST_SERIES, useNextMatch } from '../comparison/useNextMatch'
 import { useWide } from '../comparison/useWide'
 import { pictureAttempt } from '../PageBar'
 import { PublicSources } from '../PublicNumbers'
 import type { TeamProps, TeamView } from '../teams'
 import { count, wholeNumber } from '../time'
+import { Tip } from '../Tip'
 import { useAnswer } from '../useAnswer'
 
 type Series = TeamView['series'][string]
-const FIRST_SERIES: Series = { gone: [], lineup: [] }
 
-/** The marks belong to a team, but which one is shown without a choice, only the answer says. Then it is asked again with them. */
-async function ask(team: string | null, series: TeamView['series']) {
-  const get = (id: string | null) => {
-    const { lineup, gone } = (id !== null && series[id]) || FIRST_SERIES
-    return window.api.getComparison(id, lineup, gone)
-  }
-  const page = await get(team)
-  return page.kind === 'comparison' && page.team.id !== team && series[page.team.id] ? get(page.team.id) : page
-}
-
-/** SCR-comparison. spec: SCOUT-012 to SCOUT-020 */
+/** SCR-comparison. spec: SCOUT-012 to SCOUT-020, DRAFT-001 to DRAFT-007 */
 export function Comparison(props: TeamProps) {
   const { t } = useTranslation()
-  const { status, sync, view, onView, onPage } = props
-  const asked = view.team
-  const answer = useAnswer(async () => ({ asked, page: await ask(asked, view.series) }), [asked, view.series, sync, status])
-  // The chosen team was deleted, so the next one takes its place.
-  const lost = answer !== undefined && asked !== null && answer.asked === asked && (answer.page.kind === 'noTeam' || answer.page.team.id !== asked)
-  useEffect(() => {
-    if (lost) onView({ ...view, team: null, chosen: null })
-  }, [lost])
-  if (!answer || lost) return null
-  const { page } = answer
+  const page = useNextMatch(props, (team, { lineup, gone }) => window.api.getComparison(team, lineup, gone))
+  if (!page) return null
   if (page.kind === 'comparison') return <Compared {...props} page={page} />
-  return (
-    <div className="comparison">
-      <header className="bar">
-        <div className="top">
-          <h1>{t('comparison.title')}</h1>
-        </div>
-      </header>
-      <section className="panel">
-        <h2>{t('comparison.noTeam.title')}</h2>
-        <p>{t('comparison.noTeam')}</p>
-        {!page.own && <p>{t('comparison.answers.noOwn')}</p>}
-        <button className="primary" type="button" onClick={() => onPage('teams')}>
-          {t('comparison.toTeams')}
-        </button>
-      </section>
-    </div>
-  )
+  return <NoTeam title={t('comparison.title')} own={page.own} onTeams={() => props.onPage('teams')} />
 }
 
 function Compared({ status, sync, locale, view, onView, onPage, page }: TeamProps & { page: ComparisonPage }) {
@@ -70,20 +43,24 @@ function Compared({ status, sync, locale, view, onView, onPage, page }: TeamProp
   const { gone, lineup } = view.series[id] ?? FIRST_SERIES
   const [team, setTeam] = useState(id)
   // The page Teams changes the team as well, so the choice itself says for which one it was made.
-  const chosen = chosenIn(page, view.chosen?.team === id ? view.chosen : null)
-  const ofThisTeam = (place: Chosen | null) => place && { ...place, team: id }
+  const kept = view.chosen?.team === id ? view.chosen : { team: id, foes: {}, them: null, us: null }
+  const at: Record<Side, Chosen | null> = { them: chosenIn(page, 'them', kept.them), us: chosenIn(page, 'us', kept.us) }
+  /** The own champion that was chosen can be gone from the board, with all others. */
+  const ask: Question | null = view.ask ?? (at.us ? null : 'ban')
+  /** The champion the page is about, if it is about one. */
+  const chosen = ask === 'counter' ? at.them : ask === null ? at.us : null
   const wide = useWide()
   const [pointed, setPointed] = useState<Chosen[]>([])
   const [all, setAll] = useState(false)
   /** What was chosen or marked stays on the board, so that no row goes away under the mouse. */
-  const [pinned, setPinned] = useState<ReadonlySet<string>>(() => new Set(chosen && [idOf(chosen)]))
+  const [pinned, setPinned] = useState<ReadonlySet<string>>(() => new Set(SIDES.flatMap((side) => at[side] ? [idOf(at[side])] : [])))
   const [said, setSaid] = useState('')
   // Another team. A new `key` for the whole page would be shorter, but it would take the focus from the choice of the team.
   if (team !== id) {
     setTeam(id)
     setPointed([])
     setAll(false)
-    setPinned(new Set(chosen && [idOf(chosen)]))
+    setPinned(new Set(SIDES.flatMap((side) => at[side] ? [idOf(at[side])] : [])))
     setSaid('')
   }
   const heading = useRef<HTMLHeadingElement>(null)
@@ -103,7 +80,7 @@ function Compared({ status, sync, locale, view, onView, onPage, page }: TeamProp
       target.scrollIntoView({ block: 'nearest' })
     }
     // Beside the board the details are always in sight. After `Still`, which would keep the board in its place.
-    if (fresh.current && !wide && details.current) bringInSight(details.current.querySelector('.large')!, heading.current!.closest('.bar')!)
+    if (fresh.current && !wide && details.current) bringInSight(details.current.querySelector('.large, .caption')!, heading.current!.closest('.bar')!)
     fresh.current = false
   })
   // What had the focus can leave the page with new numbers. The keyboard then goes on beside it. spec: NFR-ACC-001.S1
@@ -117,12 +94,19 @@ function Compared({ status, sync, locale, view, onView, onPage, page }: TeamProp
   const pin = (place: Chosen) => !pinned.has(idOf(place)) && setPinned(new Set([...pinned, idOf(place)]))
   /** From here on this team stays, also when another one gets an earlier match day. spec: SCOUT-018.S3 */
   const change = (series: Partial<Series>) =>
-    onView({ ...view, team: id, chosen: ofThisTeam(chosen), series: { ...view.series, [id]: { gone, lineup, ...series } } })
+    onView({ ...view, team: id, chosen: { ...kept, ...at }, series: { ...view.series, [id]: { gone, lineup, ...series } } })
 
+  const short = Object.fromEntries(QUESTIONS.map((each) => [each, shortAnswer(t, locale, each, { page, pair: view.pair, foes: kept.foes, foe: at.them })])) as Record<Question, Short>
+  function open(ask: Question) {
+    fresh.current = true
+    onView({ ...view, ask })
+    setSaid(t('draft.said', { question: short[ask].title, answer: short[ask].answer }))
+  }
+  /** spec: DRAFT-001.S5 */
   function choose(place: Chosen) {
     pin(place)
     fresh.current = true
-    onView({ ...view, chosen: ofThisTeam(place) })
+    onView({ ...view, ask: place.side === 'them' ? 'counter' : null, chosen: { ...kept, [place.side]: place } })
     const { use } = usesIn(page, place.side).find((each) => same(each, place))!
     const { name } = use.champion
     const answers = 'answers' in use ? use.answers.length : 0
@@ -163,16 +147,38 @@ function Compared({ status, sync, locale, view, onView, onPage, page }: TeamProp
     return () => document.removeEventListener('keydown', press)
   })
 
-  const about = chosen && (
-    <Details
-      key={`details-${id}`}
-      {...{ page, chosen, attempt, locale }}
-      box={details}
-      onGone={(place, name) => toggleGone(place.champion, name)}
-      onTeams={() => onPage('teams')}
-      onHold={() => !same(view.chosen, chosen) && onView({ ...view, chosen: ofThisTeam(chosen) })}
-    />
-  )
+  function answer() {
+    const parts = { page, attempt, locale, box: details }
+    if (chosen) {
+      return (
+        <Details
+          key={`details-${id}`}
+          {...parts}
+          chosen={chosen}
+          onGone={(place, name) => toggleGone(place.champion, name)}
+          onTeams={() => onPage('teams')}
+          onHold={() => !same(kept[chosen.side], chosen) && onView({ ...view, chosen: { ...kept, [chosen.side]: chosen } })}
+        />
+      )
+    }
+    const { title } = short[ask!]
+    const props = { ...parts, title, label: t('draft.answer', { question: title }), onChoose: choose }
+    if (ask === 'ban') return <Bans {...props} onPoint={setPointed} />
+    if (ask === 'pair') {
+      return (
+        <Pair
+          {...props}
+          pair={view.pair}
+          foes={kept.foes}
+          onPair={(pair) => onView({ ...view, pair })}
+          onFoe={(role, champion) => onView({ ...view, chosen: { ...kept, foes: { ...kept.foes, [role]: champion } } })}
+        />
+      )
+    }
+    const Answer = { counter: NoAnswer, first: First, thin: ThinRoles, lose: Losses, left: WhatIsLeft }[ask!]
+    return <Answer {...props} />
+  }
+  const about = answer()
   return (
     <div
       className="comparison"
@@ -180,33 +186,38 @@ function Compared({ status, sync, locale, view, onView, onPage, page }: TeamProp
       onBlur={() => (held.current = null)}
     >
       <Bar
-        {...{ page, champions, heading, fieldId, attempt, locale }}
-        gone={gone.length}
+        title={t('comparison.title')}
+        match={page}
+        {...{ heading, locale }}
         onTeam={(team) => onView({ ...view, team, chosen: null })}
-        onFind={(place, name) => {
-          if (!place) return setSaid(t('comparison.find.none', { name }))
-          choose(place)
-          next.current = idOf(place)
-        }}
-        onReset={reset}
         onRenew={() => {
           void window.api.renewTeam(id)
           setSaid(t('comparison.said.renew', { name: page.team.name }))
         }}
-      />
+      >
+        {gone.length > 0 && (
+          <span className="count">
+            <span>{t('comparison.gone.count', { n: wholeNumber(locale, gone.length) })}</span>
+            <Tip text={t('comparison.gone.reset.meaning')} onClick={reset}>
+              {t('comparison.gone.reset')}
+            </Tip>
+          </span>
+        )}
+      </Bar>
       <p className="said" role="status">
         {said}
       </p>
-      {!page.own && (
-        <section className="panel">
-          <h2>{t('comparison.noOwn.title')}</h2>
-          <p>{t('comparison.noOwn')}</p>
-          <button className="primary" type="button" onClick={() => onPage('teams')}>
-            {t('comparison.toTeams')}
-          </button>
-        </section>
-      )}
-      <Bans {...{ page, chosen, attempt, locale }} onChoose={choose} onPoint={setPointed} />
+      {!page.own && <NoOwn onTeams={() => onPage('teams')} />}
+      <Asks {...{ short, ask, attempt }} onAsk={open}>
+        <Find
+          {...{ page, champions, fieldId, attempt }}
+          onFind={(place, name) => {
+            if (!place) return setSaid(t('comparison.find.none', { name }))
+            choose(place)
+            next.current = idOf(place)
+          }}
+        />
+      </Asks>
       <div className="work">
         {!wide && about}
         <Unplaced names={page.unplaced} />

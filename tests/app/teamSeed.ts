@@ -3,6 +3,7 @@ import { expect, type ElectronApplication, type Locator, type Page } from '@play
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { build, type Plugin } from 'vite'
+import type { Question } from '../../src/core/draft'
 import type { RegionId } from '../../src/core/regions'
 import { addDays, dayOf, type TeamKind } from '../../src/core/team'
 import type { Role } from '../../src/core/match'
@@ -12,7 +13,7 @@ import type { FakePlayer, FakeRiot } from '../fakeRiot'
 import { connect, dataFile, GOOD_KEY, launch, newFolder, startFakeRiot } from './helpers'
 
 const textsOf = (language: string) =>
-  Object.assign({}, ...['', '.teams', '.comparison'].map((area) => JSON.parse(readFileSync(`src/ui/i18n/${language}${area}.json`, 'utf8')) as object)) as Record<string, string>
+  Object.assign({}, ...['', '.teams', '.comparison', '.draft'].map((area) => JSON.parse(readFileSync(`src/ui/i18n/${language}${area}.json`, 'utf8')) as object)) as Record<string, string>
 export const TEXTS = { en: textsOf('en'), de: textsOf('de') }
 /** A text of the app as the screen shows it, taken from its text files, so that a better wording breaks no test. */
 export function say(key: string, values: Record<string, string | number> = {}): string {
@@ -24,11 +25,16 @@ export function say(key: string, values: Record<string, string | number> = {}): 
 export const dayIn = (days: number) => addDays(dayOf(Date.now()), days)
 
 /** To the area "Team" and there to one of its pages. */
-export async function openTeamPage(page: Page, name: 'Teams' | 'Comparison') {
+export async function openTeamPage(page: Page, name: 'Teams' | 'Overview' | 'Draft') {
   await page.getByRole('group', { name: 'Area' }).getByRole('button', { name: 'Team', exact: true }).click()
   await page.getByRole('navigation').getByRole('button', { name, exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible()
 }
+
+/** A question of the page Draft, with its short answer. */
+export const ask = (page: Page, question: Question) => page.locator(`[data-ask=${question}]`)
+/** The box beside the board: the answer, or the details of a champion. */
+export const answerBox = (page: Page) => page.getByRole('complementary')
 
 export async function openSolo(page: Page, name: string) {
   await page.getByRole('group', { name: 'Area' }).getByRole('button', { name: 'Solo', exact: true }).click()
@@ -67,6 +73,8 @@ export interface SeedGames {
   games: number
   wins: number
   role?: Role
+  /** Champions on the other side, by role. */
+  against?: Partial<Record<Role, number>>
 }
 
 export interface SeedPlayer {
@@ -87,10 +95,15 @@ export interface SeedTeam {
   /** For an enemy team: the match day, counted from today. */
   inDays?: number
   players: SeedPlayer[]
+  /** Games that two of the players played on one side, each in the own role. */
+  together?: { players: [string, string]; champions: [number, number]; games: number; wins: number }[]
 }
 
 /** The lane opponent in every seeded game: a champion that no seeded player plays, so no own result falls into a matchup. */
 const BYSTANDER = 412
+
+/** The won games are spread, so that nobody has a streak. */
+const isWon = (n: number, games: number, wins: number) => Math.floor(((n + 1) * wins) / games) > Math.floor((n * wins) / games)
 
 /**
  * Writes teams with all their games into the data file, loaded today, so that the app has nothing to ask Riot for.
@@ -102,7 +115,18 @@ export async function seedTeams(folder: string, riot: FakeRiot, teams: SeedTeam[
   const { store } = opened
   const now = Date.now()
   let age = 0
-  for (const { kind, name, inDays = 7, players } of teams) {
+  for (const { kind, name, inDays = 7, players, together = [] } of teams) {
+    const known = new Map<string, { fake: FakePlayer; accountId: string; role: Role }>()
+    /** A minute before the last one, so that the age of a game changes no number that is shown. */
+    async function write(by: { fake: FakePlayer; accountId: string }[], options: Parameters<FakeRiot['play']>[1]) {
+      const id = riot.play(by.map(({ fake }) => fake), { ...options, startedAt: now - ++age * 60_000 })
+      const text = riot.matchText(id, GOOD_KEY)
+      const match = readMatch(text)
+      const links = by.flatMap(({ fake, accountId }) =>
+        match.players.filter(({ puuid }) => puuid === riot.puuid(fake, GOOD_KEY)).map(({ number }) => ({ accountId, number })),
+      )
+      await store.saveMatch(match, text, links, now)
+    }
     const riotIds = players.map((player) => `${player.name}#EUW`)
     const teamId = await store.teams.save(
       {
@@ -114,24 +138,25 @@ export async function seedTeams(folder: string, riot: FakeRiot, teams: SeedTeam[
       now,
     )
     const stored = (await store.teams.list()).find(({ id }) => id === teamId)!
-    for (const [i, { rank, games, me, known }] of players.entries()) {
+    for (const [i, { rank, games, me, known: player }] of players.entries()) {
       if (me) continue
-      const fake = known ?? riot.player(players[i]!.name, 'EUW', 'euw1', rank)
+      const fake = player ?? riot.player(players[i]!.name, 'EUW', 'euw1', rank)
       const account = stored.players.find((each) => each.name === players[i]!.name)!.accounts[0]!
       const puuid = riot.puuid(fake, GOOD_KEY)
       const ranked = rank ? { tier: rank.tier, division: rank.rank, points: rank.leaguePoints } : {}
       await store.changeAccount(account.id, { puuid, checkedAt: now, nameCheckedAt: now, masteryAt: now, ...ranked }, now)
-      for (const { champion, games: count, wins, role = players[i]!.role } of games) {
-        for (let n = 0; n < count; n++) {
-          // A minute apart, so that the age of a game changes no number that is shown.
-          const id = riot.play([fake], { championId: champion, role, win: n < wins, startedAt: now - ++age * 60_000, against: { [role]: BYSTANDER } })
-          const text = riot.matchText(id, GOOD_KEY)
-          const match = readMatch(text)
-          const links = match.players.filter((each) => each.puuid === puuid).map(({ number }) => ({ accountId: account.id, number }))
-          await store.saveMatch(match, text, links, now)
-        }
+      const by = { fake, accountId: account.id, role: players[i]!.role }
+      known.set(players[i]!.name, by)
+      for (const { champion, games: count, wins, role = by.role, against } of games) {
+        for (let n = 0; n < count; n++) await write([by], { championId: champion, role, win: isWon(n, count, wins), against: { [role]: BYSTANDER, ...against } })
       }
       await store.saveMastery(account.id, [], now)
+    }
+    for (const { players: names, champions, games, wins } of together) {
+      const by = names.map((each) => known.get(each)!)
+      const roles = by.map(({ role }) => role)
+      const against = Object.fromEntries(roles.map((role) => [role, BYSTANDER]))
+      for (let n = 0; n < games; n++) await write(by, { champions, roles, win: isWon(n, games, wins), against })
     }
     await store.teams.looked(teamId, now)
   }

@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
+import { QUESTIONS } from '../../src/core/draft'
 import { connect, launch, newFolder, startFakeRiot } from './helpers'
 import { seedPublic, type PublicPairs } from './seed'
-import { cutOff, enterEnemy, openTeamPage, resize, say, seedTeams, TEXTS, shoot, showGerman, teamLoaded, withSeed, type SeedTeam } from './teamSeed'
+import { answerBox, ask, cutOff, enterEnemy, openTeamPage, resize, say, seedTeams, TEXTS, shoot, showGerman, teamLoaded, withSeed, type SeedTeam } from './teamSeed'
 
 const [AATROX, AHRI, DARIUS, WUKONG, JARVAN, NUNU, LEE, LEONA, SYNDRA, LUX, SYLAS, YASUO, ZED, THRESH] = [266, 103, 122, 62, 59, 20, 64, 89, 134, 99, 517, 157, 238, 412] as const
 
@@ -63,11 +64,11 @@ const banCards = (page: Page) =>
 const details = (page: Page, name: string) => page.getByRole('complementary', { name: `Details: ${name}` })
 /** A row of the two-column lists in the details. */
 const term = (page: Page, name: string, label: string) => details(page, name).locator(`dt:has-text("${label}") + dd`)
-const answerRows = (page: Page, name: string) => details(page, name).getByRole('table').getByRole('row').filter({ has: page.getByRole('rowheader') })
+const answerRows = (page: Page, name: string) => details(page, name).getByRole('table').first().getByRole('row').filter({ has: page.getByRole('rowheader') })
 
 test('@spec SCOUT-012.S1 SCOUT-012.S3 SCOUT-012.S4 SCOUT-012.S5 SCOUT-012.S7 SCOUT-014.S5 SCOUT-015.S1 SCOUT-015.S3 SCOUT-016.S1 SCOUT-016.S2 SCOUT-016.S3 SCOUT-016.S4 SCOUT-017.S1 the bans, the board and the details show the numbers worked out from the games', async () => {
   const { app, page, stop } = await seedMatch()
-  await openTeamPage(page, 'Comparison')
+  await openTeamPage(page, 'Draft')
 
   /*
    * Granitkopf: 40 games, 22 won (55%). Darius 20/14, Aatrox 12/6, Yasuo 8/2. Estimates (ADR-0005): 57.2, 53.6, 51.3.
@@ -83,9 +84,9 @@ test('@spec SCOUT-012.S1 SCOUT-012.S3 SCOUT-012.S4 SCOUT-012.S5 SCOUT-012.S7 SCO
   const [darius, wukong] = [banCards(page).nth(0), banCards(page).nth(1)]
   await expect(darius).toContainText(/Darius.*Granitkopf, Top.*\+5.*Worth a ban\. 50% of their games, better on it than on their other champions, harder for Steinbock\./s)
   await expect(wukong).toContainText(/Wukong.*Lawine, Jungle.*\+2.*Probably worth a ban, not certain\. 40% of their games, better on it than on their other champions\./s)
-  await expect(strip(page)).toContainText(`Jarvan IV${say('comparison.free', { share: '37%', name: 'Lawine', reason: say('comparison.free.notBetter') })}`)
-  await expect(strip(page)).toContainText(`Thresh${say('comparison.free', { share: '100%', name: 'Nebelhorn', reason: say('comparison.free.tooFew', { n: 9 }) })}`)
-  await expect(strip(page)).toContainText(say('comparison.bans.rest'))
+  await expect(answerBox(page)).toContainText(`Jarvan IV${say('comparison.free', { share: '37%', name: 'Lawine', reason: say('comparison.free.notBetter') })}`)
+  await expect(answerBox(page)).toContainText(`Thresh${say('comparison.free', { share: '100%', name: 'Nebelhorn', reason: say('comparison.free.tooFew', { n: 9 }) })}`)
+  await expect(answerBox(page)).toContainText(say('comparison.bans.rest'))
   await expect(strip(page).getByRole('listitem').filter({ hasText: 'Aatrox' })).toHaveCount(0)
 
   // Both teams side by side, the champions by share.
@@ -101,10 +102,14 @@ test('@spec SCOUT-012.S1 SCOUT-012.S3 SCOUT-012.S4 SCOUT-012.S5 SCOUT-012.S7 SCO
   await expect(lane(page, 'Mid')).toContainText('Nobody plays this role yet.')
   await expect(board(page)).toContainText('Win rates are against players of their own rank.')
 
-  // At the first visit the most valuable ban is chosen.
-  await expect(details(page, 'Darius')).toBeVisible()
+  // The first ban is the large answer, and the champion that the question about counters begins with.
+  await expect(answerBox(page)).toContainText(/Darius\s*\+5\s*ban value\s*Worth a ban\./)
+  await expect(ask(page, 'ban')).toHaveText(/What do we ban\?\s*Darius, then Wukong/)
+  await expect(ask(page, 'counter')).toHaveText(/How do we counter Darius\?\s*No good answer, Leona at best/)
+  await ask(page, 'counter').click()
   await expect(champion(page, 'Granitkopf', 'Darius')).toHaveAttribute('aria-pressed', 'true')
-  await expect(details(page, 'Darius')).toContainText(/\+5\s*ban value\s*Worth a ban\./)
+  await expect(details(page, 'Darius')).toContainText(/Leona\s*the least bad for Steinbock\s*[-−]4[.,]5 in the lane/)
+  await expect(details(page, 'Darius')).toContainText(/What a ban takes away\s*Worth a ban\./)
   await expect(term(page, 'Darius', 'Share of their games')).toHaveText('50%')
   await expect(term(page, 'Darius', 'Better on it than on their other champions')).toHaveText(/^\+4[.,]6$/)
   await expect(term(page, 'Darius', 'Harder for Steinbock')).toHaveText(/^\+6[.,]1$/)
@@ -119,7 +124,9 @@ test('@spec SCOUT-012.S1 SCOUT-012.S3 SCOUT-012.S4 SCOUT-012.S5 SCOUT-012.S7 SCO
   await shoot(app, page, 'comparison-first')
 
   // An answer with few games stands after the others, although its total is higher (65.0 against 64.3).
+  await ask(page, 'ban').click()
   await wukong.click()
+  await expect(details(page, 'Wukong')).toContainText(/Lux\s*the best answer of Zimtstern\s*0[.,]0 in the lane/)
   await expect(answerRows(page, 'Wukong')).toHaveText([/^Lux\s*30 games, best.*64[.,]3$/, /^Ahri\s*5 games, few.*65[.,]0$/])
 
   // Our own champion: good against the one opponent whose matchup is +2 or more.
@@ -132,8 +139,7 @@ test('@spec SCOUT-012.S1 SCOUT-012.S3 SCOUT-012.S4 SCOUT-012.S5 SCOUT-012.S7 SCO
 
 test('@spec SCOUT-014.S2 SCOUT-015.S3 SCOUT-015.S4 SCOUT-018.S1 SCOUT-018.S2 SCOUT-018.S3 SCOUT-018.S4 SCOUT-019.S1 SCOUT-019.S2 champions that are gone, found with the search and marked with G', async () => {
   const { app, page, stop } = await seedMatch()
-  await openTeamPage(page, 'Comparison')
-  await expect(details(page, 'Darius')).toBeVisible()
+  await openTeamPage(page, 'Draft')
 
   // The keyboard is on the board.
   await champion(page, 'Granitkopf', 'Darius').click()
@@ -144,9 +150,10 @@ test('@spec SCOUT-014.S2 SCOUT-015.S3 SCOUT-015.S4 SCOUT-018.S1 SCOUT-018.S2 SCO
   await expect(details(page, 'Darius').getByRole('table')).toHaveCount(0)
   // Aatrox now has 12 of the 20 games left. It is no better than the rest, and Leona is good against it.
   await expect(champion(page, 'Granitkopf', 'Aatrox')).toHaveAccessibleName(/^Aatrox, 60% of the games/)
+  await ask(page, 'ban').click()
   await expect(banCards(page)).toHaveText([/Wukong/])
-  await expect(strip(page)).toContainText(`Aatrox${say('comparison.free', { share: '60%', name: 'Granitkopf', reason: say('comparison.free.answer', { answer: 'Leona' }) })}`)
-  await expect(strip(page)).toContainText(`Yasuo${say('comparison.free', { share: '40%', name: 'Granitkopf', reason: say('comparison.free.tooFew', { n: 8 }) })}`)
+  await expect(answerBox(page)).toContainText(`Aatrox${say('comparison.free', { share: '60%', name: 'Granitkopf', reason: say('comparison.free.answer', { answer: 'Leona' }) })}`)
+  await expect(answerBox(page)).toContainText(`Yasuo${say('comparison.free', { share: '40%', name: 'Granitkopf', reason: say('comparison.free.tooFew', { n: 8 }) })}`)
 
   const search = page.getByRole('combobox', { name: say('comparison.find') })
   await search.fill('wuk')
@@ -155,13 +162,14 @@ test('@spec SCOUT-014.S2 SCOUT-015.S3 SCOUT-015.S4 SCOUT-018.S1 SCOUT-018.S2 SCO
   await expect(details(page, 'Wukong')).toBeVisible()
   await page.keyboard.press('g')
   await expect(page.getByText('2 gone', { exact: true })).toBeVisible()
+  await ask(page, 'ban').click()
+  await expect(answerBox(page)).toContainText(say('comparison.bans.none'))
   await expect(banCards(page)).toHaveCount(0)
-  await expect(strip(page)).toContainText(say('comparison.bans.none'))
   await expect(champion(page, 'Lawine', 'Jarvan IV')).toHaveAccessibleName(/^Jarvan IV, 61% of the games/)
   await shoot(app, page, 'comparison-gone')
 
   await openTeamPage(page, 'Teams')
-  await openTeamPage(page, 'Comparison')
+  await openTeamPage(page, 'Draft')
   await expect(page.getByText('2 gone', { exact: true })).toBeVisible()
   await expect(champion(page, 'Lawine', 'Wukong')).toHaveAccessibleName('Wukong, gone')
 
@@ -192,7 +200,7 @@ test('@spec SCOUT-014.S2 SCOUT-015.S3 SCOUT-015.S4 SCOUT-018.S1 SCOUT-018.S2 SCO
 
 test('@spec SCOUT-020.S1 SCOUT-020.S2 SCOUT-019.S3 SCOUT-014 playing with a substitute, theirs and ours', async () => {
   const { app, page, stop } = await seedMatch()
-  await openTeamPage(page, 'Comparison')
+  await openTeamPage(page, 'Draft')
   await expect(banCards(page)).toHaveText([/Darius/, /Wukong/])
 
   /*
@@ -207,6 +215,7 @@ test('@spec SCOUT-020.S1 SCOUT-020.S2 SCOUT-019.S3 SCOUT-014 playing with a subs
   await banCards(page).nth(1).click()
   await expect(term(page, 'Nunu & Willump', 'Likely between')).toHaveText(/^[-−]1 and \+10$/)
 
+  await ask(page, 'ban').click()
   // Our substitute: Syndra answers, with the same total against all, so Darius is only as much worth as they are better on it.
   await lane(page, 'Top').getByRole('button', { name: say('comparison.substitute.play', { name: 'Kiesel' }) }).click()
   await expect(banCards(page)).toHaveText([/Nunu & Willump.*\+4/s, /Darius.*\+2.*Probably.*better on it than on their other champions\./s])
@@ -225,11 +234,12 @@ test('@spec SCOUT-020.S1 SCOUT-020.S2 SCOUT-019.S3 SCOUT-014 playing with a subs
 
   await lane(page, 'Top').getByRole('button', { name: say('comparison.substitute.play', { name: 'Steinbock' }) }).click()
   await lane(page, 'Jungle').getByRole('button', { name: say('comparison.substitute.play', { name: 'Lawine' }) }).click()
+  await ask(page, 'ban').click()
   await expect(banCards(page)).toHaveText([/Darius.*\+5/s, /Wukong.*\+2/s])
   await stop()
 })
 
-test('@spec SCOUT-006.S2 SCOUT-013.S1 SCOUT-013.S2 mastery first, then the games and the ban values', async () => {
+test('@spec SCOUT-006.S2 SCOUT-013.S1 SCOUT-013.S2 DRAFT-001.S4 DRAFT-008.S4 mastery first, then the games and the ban values', async () => {
   test.setTimeout(90_000)
   const riot = await startFakeRiot()
   const player = riot.player('Quarz')
@@ -240,7 +250,9 @@ test('@spec SCOUT-006.S2 SCOUT-013.S1 SCOUT-013.S2 mastery first, then the games
   await openTeamPage(page, 'Teams')
   riot.slow = 1_500
   await enterEnemy(page, 'Bergwoelfe', 2, ['Quarz#EUW'])
-  await openTeamPage(page, 'Comparison')
+  await openTeamPage(page, 'Overview')
+  await expect(page.getByRole('main')).toContainText(say('facts.wait.title'))
+  await openTeamPage(page, 'Draft')
 
   // No game is there yet, so no role: the page names the player and says that the values follow.
   await expect(page.getByRole('main')).toContainText('not placed yet: Quarz')
@@ -248,7 +260,8 @@ test('@spec SCOUT-006.S2 SCOUT-013.S1 SCOUT-013.S2 mastery first, then the games
   await expect(list(page, 'Quarz').getByRole('button', { name: /mastery/ })).toHaveText([/Darius/, /Aatrox/, /Yasuo/, /Zed/, /Lux/, /Ahri/], { timeout: 40_000 })
   await expect(champion(page, 'Quarz', 'Darius')).toHaveAccessibleName('Darius, mastery 700k')
   await expect(lane(page, 'Top')).toContainText('games follow')
-  await expect(strip(page)).toContainText(say('comparison.follow', { names: 'Quarz' }))
+  await expect(answerBox(page)).toContainText(say('comparison.follow', { names: 'Quarz' }))
+  for (const [question, missing] of [['ban', 'wait'], ['thin', 'wait'], ['pair', 'noOwn']] as const) await expect(ask(page, question)).toContainText(say(`draft.missing.${missing}`))
   await expect(banCards(page)).toHaveCount(0)
   await shoot(app, page, 'comparison-mastery')
 
@@ -261,7 +274,7 @@ test('@spec SCOUT-006.S2 SCOUT-013.S1 SCOUT-013.S2 mastery first, then the games
   riot.close()
 })
 
-test('@spec NFR-INTL-001 SCOUT-012 SCOUT-021 in German no text is missing and nothing is cut off at 960 x 600', async () => {
+test('@spec NFR-INTL-001 SCOUT-012 SCOUT-021 DRAFT-001 DRAFT-008 in German no text is missing and nothing is cut off at 960 x 600', async () => {
   test.setTimeout(90_000)
   const { app, page, stop } = await seedMatch()
   const de = TEXTS.de
@@ -277,7 +290,7 @@ test('@spec NFR-INTL-001 SCOUT-012 SCOUT-021 in German no text is missing and no
       )
       return [document.body.textContent, ...names].join('\n')
     })
-    expect(shown.match(/\b(nav|teams|comparison|role|rank|source|stat|sync|time|day)\.[a-zA-Z]+[.a-zA-Z]*|\{\{.*?\}\}/g), `${name}: keys instead of text`).toBeNull()
+    expect(shown.match(/\b(nav|teams|comparison|draft|facts|role|rank|source|stat|sync|time|day)\.[a-zA-Z]+[.a-zA-Z]*|\{\{.*?\}\}/g), `${name}: keys instead of text`).toBeNull()
     await shoot(app, page, `german-${name}`)
     await resize(app, 960, 600)
     // Soft, so that the pages after this one are checked as well.
@@ -293,10 +306,18 @@ test('@spec NFR-INTL-001 SCOUT-012 SCOUT-021 in German no text is missing and no
   await page.getByRole('region', { name: de['teams.new']! }).getByRole('button', { name: de['teams.form.save']! }).click()
   await check('form')
 
+  await nav.getByRole('button', { name: de['nav.facts']!, exact: true }).click()
+  await expect(page.getByRole('region', { name: de['facts.first']! })).toBeVisible()
+  await check('facts')
   await nav.getByRole('button', { name: de['nav.comparison']!, exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: de['comparison.title']! })).toBeVisible()
   await expect(page.getByRole('complementary')).toBeVisible()
-  await check('comparison')
+  for (const question of QUESTIONS) {
+    await ask(page, question).click()
+    if (question === 'pair') await page.getByRole('button', { name: de['draft.pair.top']! }).click()
+    await check(`draft-${question}`)
+  }
+  await ask(page, 'counter').click()
   await page.keyboard.press('g')
   await check('comparison-gone')
   await stop()

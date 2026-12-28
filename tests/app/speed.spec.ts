@@ -49,7 +49,7 @@ const TEAMS: SeedTeam[] = [
   { kind: 'own', name: 'own', players: [{ name: 'Ich', role: 'TOP', me: true, games: [] }] },
 ]
 
-/** spec: SCOUT — from a click in the area Team until the page has followed: both pages, a champion, and "gone". */
+/** spec: SCOUT — from a click in the area Team until the page has followed: its pages, the questions, a champion, and "gone". */
 function measureTeam(page: Page) {
   return page.evaluate(async () => {
     const main = () => document.querySelector('main')!
@@ -68,13 +68,19 @@ function measureTeam(page: Page) {
     }
     button('Team').click()
     // The area opens on Teams, so the first measured click has to come from the other page.
-    await time('Comparison', () => button('Comparison').click(), () => main().querySelector('.details'))
+    await time('Draft', () => button('Draft').click(), () => main().querySelector('.details'))
     for (let i = 0; i < 3; i++) {
       await time('Teams', () => button('Teams').click(), () => main().querySelector('.teams-players tbody tr'))
-      await time('Comparison', () => button('Comparison').click(), () => main().querySelector('.details'))
+      await time('Overview', () => button('Overview').click(), () => main().querySelector('.facts'))
+      await time('Draft', () => button('Draft').click(), () => main().querySelector('.details'))
+    }
+    for (const question of ['pair', 'counter', 'first', 'thin', 'lose', 'left', 'ban']) {
+      const label = () => main().querySelector('.details')!.getAttribute('aria-label')
+      const before = label()
+      await time('question', () => main().querySelector<HTMLButtonElement>(`[data-ask=${question}]`)!.click(), () => label() !== before)
     }
     const champion = (n: number) => main().querySelectorAll<HTMLButtonElement>('#them-TOP button[data-place][aria-pressed]')[n]!
-    const title = () => main().querySelector('.details h2')!.textContent
+    const title = () => main().querySelector('.details')!.getAttribute('aria-label')
     for (const n of [1, 2, 0]) {
       const before = title()
       await time('champion', () => champion(n).click(), () => title() !== before)

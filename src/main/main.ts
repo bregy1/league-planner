@@ -316,6 +316,7 @@ function start() {
   handleData('setPlayerRole', teamInputs.setPlayerRole, (service, ...input) => service.setPlayerRole(...input))
   handleData('correctRiotId', teamInputs.correctRiotId, (service, ...input) => service.correctRiotId(...input))
   handleData('getComparison', teamInputs.getComparison, (service, ...input) => service.getComparison(...input))
+  handleData('getFacts', teamInputs.getFacts, (service, ...input) => service.getFacts(...input))
   handleData('addAccount', z.tuple([text, z.enum(REGION_IDS)]), (service, ...input) => service.addAccount(...input))
   handleData('reconnectAccount', z.tuple([id, text]), (service, ...input) => service.reconnectAccount(...input))
   handleData('removeAccount', z.tuple([id]), (service, ...input) => service.removeAccount(...input))

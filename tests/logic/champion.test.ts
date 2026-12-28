@@ -29,7 +29,7 @@ const mid = (championId: number): GameOptions => ({ against: { MIDDLE: championI
 
 /** A game as the calculation sees it. */
 const game = (change: Partial<Game> = {}): Game => ({
-  ...{ id: 'g', accountId: 'a', queue: 'solo', patch: '16.24', startedAt: 1, seconds: 1_800, role: 'MIDDLE' },
+  ...{ id: 'g', matchId: 'm', accountId: 'a', queue: 'solo', patch: '16.24', startedAt: 1, seconds: 1_800, role: 'MIDDLE' },
   ...{ champion: { id: AHRI, name: 'Ahri' }, opponent: null, win: true, kills: 1, deaths: 1, assists: 1, cs: 100, vision: 10, gold: null },
   ...change,
 })

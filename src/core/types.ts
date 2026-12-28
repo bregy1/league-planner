@@ -1,7 +1,7 @@
 // The only types the screens and the app core share.
 import type { QueueName, Role } from './match'
 import type { RegionId } from './regions'
-import type { Comparison, SaveTeamResult, TeamInput, TeamsPage } from './team'
+import type { Comparison, Facts, SaveTeamResult, TeamInput, TeamsPage } from './team'
 
 export const SOURCES = ['riot', 'dataDragon', 'opgg', 'lolalytics'] as const
 /** Where the numbers over everybody come from (ADR-0003). */
@@ -510,6 +510,8 @@ export interface Api {
    * `gone`: champions nobody can play any more.
    */
   getComparison(teamId: string | null, lineup: string[], gone: number[]): Promise<Comparison>
+  /** The same teams and players as `getComparison`, but no champion is gone. */
+  getFacts(teamId: string | null, lineup: string[]): Promise<Facts>
   /** Opens the website of a source in the browser. */
   openSource(source: PublicSource): Promise<void>
   addAccount(riotId: string, region: RegionId): Promise<AddResult>

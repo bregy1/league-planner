@@ -59,6 +59,9 @@ export interface GameOptions {
   championId?: number
   /** Champions of the enemies, by their role. */
   against?: Record<string, number>
+  /** Champions and roles of all own players, in their order. Without them only the first one has given values. */
+  champions?: number[]
+  roles?: string[]
   server?: string
   number?: number
 }
@@ -134,11 +137,12 @@ export function createFakeRiot(now: () => number = Date.now) {
     play(own: FakePlayer[], options: GameOptions = {}): string {
       const server = options.server ?? own[0]?.server ?? 'euw1'
       const number = options.number ?? ++lastNumber
-      const role = options.role ?? 'TOP'
-      const roles = [role, ...ROLES.filter((r) => r !== role)].slice(0, 5)
+      const role = options.roles?.[0] ?? options.role ?? 'TOP'
+      const roles = [...new Set([role, ...(options.roles ?? []), ...ROLES])].slice(0, 5)
       const entries = Array.from({ length: 10 }, (_, index): FakeEntry => {
         const first = index === 0
-        const wanted = first ? options.championId : index > 4 ? options.against?.[roles[index % 5]!] : undefined
+        const mine = options.champions?.[index] ?? (first ? options.championId : undefined)
+        const wanted = index > 4 ? options.against?.[roles[index % 5]!] : mine
         const usual = CHAMPIONS[(number + index) % CHAMPIONS.length]!
         const champion = ALL_CHAMPIONS.find(({ key }) => Number(key) === wanted) ?? usual
         return {

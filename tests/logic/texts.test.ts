@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseSync } from 'vite'
 import { expect, it } from 'vitest'
+import { FACT_KINDS, PAIR_IDS, QUESTIONS, type Fact, type FactKind } from '../../src/core/draft'
 import { COUNTED_QUEUES, ROLES } from '../../src/core/match'
 import {
   GROUPINGS,
@@ -140,7 +141,22 @@ it('@spec NFR-INTL-001 every text key that is put together while running exists'
   const checks: RatingCheck[] = ['above', 'below', 'matches', 'none', 'few']
   const suggested: Suggestion['reason'][] = ['opponent', 'start', 'again']
   const teamProblems: TeamProblem[] = ['name', 'league', 'matchDay', 'players', 'tooMany', 'playerName', 'riotId']
+  /** The facts that say what we have against it, and those with a sentence of their own for that. */
+  const means: Partial<Record<FactKind, NonNullable<Fact['means']>[]>> = {
+    one: ['ban', 'answer', 'none'],
+    fresh: ['answer', 'none'],
+    strong: ['answer', 'none'],
+    lose: ['planB', 'none'],
+  }
   const keys = [
+    ...['solo', 'team', 'teams', 'facts', 'comparison'].map((page) => `nav.${page}`),
+    ...QUESTIONS.flatMap((ask) => (ask === 'pair' ? PAIR_IDS.map((id) => `draft.ask.pair.${id}`) : [ask === 'counter' ? 'draft.ask.counter.none' : `draft.ask.${ask}`])),
+    ...QUESTIONS.map((ask) => `facts.to.${ask}`),
+    ...PAIR_IDS.map((id) => `draft.pair.${id}`),
+    ...['own', 'lane', 'together', 'total'].flatMap((column) => [`draft.pair.${column}`, `draft.pair.${column}.meaning`]),
+    ...['noOwn', 'wait', 'them', 'few'].flatMap((why) => [`draft.missing.${why}`, `draft.missing.${why}.text`]),
+    ...['all', 'them', 'us', 'both'].map((about) => `facts.about.${about}`),
+    ...FACT_KINDS.flatMap((kind) => [`facts.${kind}`, ...(means[kind]?.map((each) => `facts.${kind}.why.${each}`) ?? [`facts.${kind}.why`])]),
     ...['hard', 'even', 'easy'].map((kind) => `counter.kind.${kind}`),
     ...['hardest', 'easiest', 'met'].map((box) => `versus.${box}`),
     ...SOURCES.map((source) => `source.${source}`),
@@ -176,4 +192,12 @@ it('@spec NFR-INTL-001 every text key that is put together while running exists'
     ...['team', 'league', 'matchDay', 'players', 'data', 'player', 'role', 'accounts', 'state', 'result'].map((column) => `teams.${column}`),
   ]
   expect(keys.filter((key) => !(key in en) && !(`${key}_one` in en))).toEqual([])
+})
+
+it('@spec DRAFT-008.S1 every fact has one part to stand out, in both languages', () => {
+  for (const texts of [en, de]) {
+    const sentences = FACT_KINDS.flatMap((kind) => Object.keys(texts).filter((key) => key === `facts.${kind}` || key.startsWith(`facts.${kind}_`)))
+    expect(sentences.length).toBeGreaterThanOrEqual(FACT_KINDS.length)
+    for (const key of [...sentences, 'facts.bench.alone']) expect(texts[key]!.match(/<b>[^<]+<\/b>/g), key).toHaveLength(1)
+  }
 })

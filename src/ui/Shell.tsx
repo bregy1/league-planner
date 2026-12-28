@@ -8,7 +8,7 @@ import { ago, wholeNumber } from './time'
 import { useNow } from './useNow'
 
 /** spec: SCOUT-021 */
-export const TEAM_PAGES = ['teams', 'comparison'] as const
+export const TEAM_PAGES = ['teams', 'facts', 'comparison'] as const
 export type TeamPage = (typeof TEAM_PAGES)[number]
 export type SoloPage = 'overview' | 'statistics' | 'champion' | 'pool' | 'matchups' | 'counter'
 export type Page = SoloPage | TeamPage | 'settings'

@@ -97,3 +97,6 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-91 | The archive is closed when the app starts, and shows the latest match first | It is looked at rarely | Small |
 | A-92 | On the team pages all loaded games of the current season count. As long as a player has fewer than 100 in it, those of the last season count too | The new season starts days before the match in January; without this everybody would have almost no games | Small |
 | A-93 | A season is the year 2010 plus its number, and its matches are asked for from 1 January on | 15 was 2025 and 16 is 2026; it only decides what is loaded, the patch decides what counts (A-28) | Small |
+| A-94 | "Help from the other roles" counts own games with the champion on the other side, from 5 games on | OP.GG and Lolalytics are asked for lane opponents only; more would mean many more requests | Small |
+| A-95 | The limits of the facts are those in the table of DRAFT-008, and a duo counts from 10 games in 30 days | Fewer games show patterns that are only chance | Small |
+| A-96 | The page of the team area with the facts is called "Overview", the former "Comparison" is called "Draft" | As in the mockup | Small |

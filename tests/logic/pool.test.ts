@@ -18,7 +18,7 @@ interface Change extends Partial<Omit<Game, 'champion' | 'opponent' | 'startedAt
 /** `wins` won and `losses` lost games with a champion, today unless said otherwise. */
 function record(name: string, wins: number, losses: number, { ago = 0, against, ...change }: Change = {}): Game[] {
   return Array.from({ length: wins + losses }, (_, i) => ({
-    ...{ id: `${name}${ago}-${i}`, accountId: 'a', queue: 'solo' as const, patch: '16.24', seconds: 1_800, role: 'MIDDLE' as const },
+    ...{ id: `${name}${ago}-${i}`, matchId: 'm', accountId: 'a', queue: 'solo' as const, patch: '16.24', seconds: 1_800, role: 'MIDDLE' as const },
     ...{ kills: 1, deaths: 1, assists: 1, cs: 100, vision: 10, gold: null },
     champion: named(name),
     opponent: against ? named(against) : null,

@@ -6,23 +6,20 @@ import { publicHints } from '../PublicNumbers'
 import { count, wholeNumber } from '../time'
 import { Tip } from '../Tip'
 import { Difference, show } from '../values'
-import { allOf, idOf, laneOf, listed, placesOf, same, whole, type Chosen } from './chosen'
+import type { AnswerProps } from './Answer'
+import { allOf, idOf, laneOf, listed, placesOf, whole, type Chosen } from './chosen'
+import { Big, Panel } from './Panel'
 
 /** From here on a part of the ban value is a reason for it. */
 const REASON = 1
 
-interface Props {
-  page: ComparisonPage
-  chosen: Chosen | null
-  onChoose(chosen: Chosen): void
+interface Props extends AnswerProps {
   /** Marks the champion on the board as long as one points at its ban. */
   onPoint(places: Chosen[]): void
-  attempt: string
-  locale: string
 }
 
 /** What is worth a ban, and what is played much and not listed. spec: SCOUT-013, SCOUT-015 */
-export function Bans({ page, chosen, onChoose, onPoint, attempt, locale }: Props) {
+export function Bans({ page, title, label, box, onChoose, onPoint, attempt, locale }: Props) {
   const { t } = useTranslation()
   const { lanes, bans, answered, unplaced } = page
   const waiting = lanes.filter(({ them }) => them?.stage === 'mastery').map(({ them }) => them!.name)
@@ -31,52 +28,64 @@ export function Bans({ page, chosen, onChoose, onPoint, attempt, locale }: Props
   const judged = lanes.some(({ them }) => them?.stage === 'games')
   const hints = lanes.some(({ us }) => us) ? publicHints(t, page.public, locale) : []
   const theirs = ({ role, champion }: Pick<Answered, 'role' | 'champion'>) => laneOf(page, role).theirs.find((each) => each.champion.id === champion.id)!
+  const [top] = bans
   return (
-    <section className="strip" aria-label={t('comparison.bans')}>
-      <div className="stripHead">
-        <h2>
-          <Tip className="term" text={t('comparison.bans.meaning')}>
-            {t('comparison.bans')}
-          </Tip>
-        </h2>
-        <p>{t('comparison.bans.about')}</p>
-        {hints.map((hint) => (
-          <p key={hint}>{hint}</p>
-        ))}
-      </div>
-      {bans.length > 0 && (
-        <ul className="cards">
-          {bans.map((each) => {
-            const places = placesOf(each)
-            const [place] = places
-            return (
-              <li key={each.champion.id}>
-                <button
-                  type="button"
-                  className="ban"
-                  aria-pressed={places.some((one) => same(chosen, one))}
-                  data-champion={each.champion.id}
-                  data-place={idOf(place!)}
-                  onClick={() => onChoose(place!)}
-                  onMouseEnter={() => onPoint(places)}
-                  onMouseLeave={() => onPoint([])}
-                  onFocus={() => onPoint(places)}
-                  onBlur={() => onPoint([])}
-                >
-                  <Ban page={page} ban={each} attempt={attempt} locale={locale} />
-                </button>
-              </li>
-            )
-          })}
-        </ul>
+    <Panel
+      {...{ box, label, attempt }}
+      face={top?.champion ?? null}
+      about={top ? title : null}
+      title={top?.champion.name ?? title}
+      large={
+        top ? (
+          <Big value={<Difference value={whole(top.value)} digits={0} locale={locale} />}>
+            {t('comparison.value')}
+            {top.roles.length > 1 && <em>{allOf(t, top.roles.length)}</em>}
+            <b>{t(`comparison.${top.verdict}`)}</b>
+          </Big>
+        ) : (
+          <p>{judged ? none : follow || (unplaced.them.length > 0 ? t('comparison.bans.wait') : none)}</p>
+        )
+      }
+    >
+      {top && (
+        <section className="part bans" aria-label={t('comparison.bans')}>
+          <h3>
+            <Tip className="term" text={t('comparison.bans.meaning')}>
+              {t('comparison.bans')}
+            </Tip>
+          </h3>
+          <p className="dim">{[t('comparison.bans.about'), ...hints].join(' ')}</p>
+          <ul>
+            {bans.map((each) => {
+              const places = placesOf(each)
+              const [place] = places
+              return (
+                <li key={each.champion.id}>
+                  <button
+                    type="button"
+                    className="ban"
+                    data-champion={each.champion.id}
+                    data-place={idOf(place!)}
+                    onClick={() => onChoose(place!)}
+                    onMouseEnter={() => onPoint(places)}
+                    onMouseLeave={() => onPoint([])}
+                    onFocus={() => onPoint(places)}
+                    onBlur={() => onPoint([])}
+                  >
+                    <Ban page={page} ban={each} attempt={attempt} locale={locale} />
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
       )}
-      {bans.length === 0 && <p className="wait">{judged ? none : follow || (unplaced.them.length > 0 ? t('comparison.bans.wait') : none)}</p>}
-      {judged && (bans.length > 0 || answered.length > 0 || follow) && (
-        <div className="free">
-          {bans.length > 0 && <p className="rest">{t('comparison.bans.rest')}</p>}
+      {judged && (top || answered.length > 0 || follow) && (
+        <section className="part free">
+          {top && <p>{t('comparison.bans.rest')}</p>}
           {answered.length > 0 && (
             <>
-              <p>{t('comparison.bans.much')}</p>
+              <h3>{t('comparison.bans.much')}</h3>
               <ul>
                 {answered.map((each) => {
                   const { role, champion } = each
@@ -99,9 +108,9 @@ export function Bans({ page, chosen, onChoose, onPoint, attempt, locale }: Props
             </>
           )}
           {follow && <p>{follow}</p>}
-        </div>
+        </section>
       )}
-    </section>
+    </Panel>
   )
 }
 

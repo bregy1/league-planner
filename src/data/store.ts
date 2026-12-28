@@ -11,6 +11,7 @@ import { gunzipSync, gzipSync } from 'node:zlib'
 import { COUNTED_QUEUES, goldAt15, MINUTE_15, seasonOf, type Course, type Match, type Role } from '../core/match'
 import type { RegionId } from '../core/regions'
 import type { ChampionStat, MatchupNote, PublicValue, StoredValue } from '../core/counters'
+import type { GameAgainst } from '../core/draft'
 import type { Game } from '../core/stats'
 import {
   SOURCES,
@@ -116,6 +117,8 @@ export interface Store {
   games(accountIds: string[]): Promise<Game[]>
   /** The enemies in the counted games of these accounts, by the ID of the game. Without a champion: in all of them. */
   enemies(accountIds: string[], championId?: number): Promise<Map<string, Enemy[]>>
+  /** The counted games of these accounts in which one of these champions was on the other side. */
+  gamesAgainst(accountIds: string[], championIds: number[]): Promise<GameAgainst[]>
   championVersion(): Promise<string | null>
   champion(id: number): Promise<ChampionRow | null>
   saveChampions(version: string, champions: ChampionRow[], at: number): Promise<void>
@@ -655,6 +658,7 @@ function createStore(sqlite: Database.Database): Store {
       const rows = db
         .select({
           id: matchPlayer.id,
+          matchId: matchPlayer.matchId,
           accountId: matchPlayer.accountId,
           queueId: match.queueId,
           patch: match.patch,
@@ -719,6 +723,15 @@ function createStore(sqlite: Database.Database): Store {
         else enemies.set(id, [enemy])
       }
       return enemies
+    },
+    async gamesAgainst(accountIds, championIds) {
+      return db
+        .select({ gameId: matchPlayer.id, championId: other.championId })
+        .from(matchPlayer)
+        .innerJoin(match, eq(match.id, matchPlayer.matchId))
+        .innerJoin(other, and(eq(other.matchId, matchPlayer.matchId), ne(other.side, matchPlayer.side)))
+        .where(and(inArray(matchPlayer.accountId, accountIds), counted, inArray(other.championId, championIds)))
+        .all()
     },
     async championVersion() {
       return db.select({ version: champion.version }).from(champion).limit(1).get()?.version ?? null

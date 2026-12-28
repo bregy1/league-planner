@@ -3,11 +3,9 @@ import type { Role } from '../../core/match'
 import { rankShort } from '../../core/rules'
 import type { Ban, ChampionUse, ComparisonPage, Lane, OurChampion, TheirChampion } from '../../core/team'
 import type { Rank } from '../../core/types'
-import type { TeamView } from '../teams'
+import type { Chosen, Side } from '../teams'
 
-/** One champion of one player on the board. */
-export type Chosen = Omit<NonNullable<TeamView['chosen']>, 'team'>
-export type Side = Chosen['side']
+export type { Chosen, Side }
 export const SIDES: Side[] = ['them', 'us']
 
 /** Also the ID of its button on the board. */
@@ -25,13 +23,13 @@ export const placesOf = ({ roles, champion }: Ban) => roles.map((role): Chosen =
 /** Nobody is in the lane, because the role of a player is not known yet. spec: SCOUT-011.S5 */
 export const isOpen = (page: ComparisonPage, lane: Lane, side: Side) => lane[side] === null && page.unplaced[side].length > 0
 
-/** What the player chose, as long as it is on the board, or else what they most likely want to see. spec: SCOUT-016.S4 */
-export function chosenIn(page: ComparisonPage, wanted: Chosen | null): Chosen | null {
-  const all = [...usesIn(page, 'them'), ...usesIn(page, 'us')]
+/** What the player chose on one side, as long as it is on the board, or else what they most likely want to see. spec: SCOUT-016.S4 */
+export function chosenIn(page: ComparisonPage, side: Side, wanted: Chosen | null): Chosen | null {
+  const all = usesIn(page, side)
   if (wanted && all.some((each) => same(each, wanted))) return wanted
   // Somebody else plays there now (SCOUT-020).
-  const near = all.filter(({ side, role }) => side === wanted?.side && role === wanted.role)
-  const from = [near, usesIn(page, 'them'), all].find((list) => list.length > 0) ?? []
+  const near = all.filter(({ role }) => role === wanted?.role)
+  const from = near.length > 0 ? near : all
   const amount = ({ gone, games, mastery }: ChampionUse) => [gone ? 0 : 1, games, mastery ?? 0]
   const [most] = from.toSorted((a, b) => {
     const [x, y] = [amount(a.use), amount(b.use)]
@@ -58,4 +56,4 @@ export const allOf = (t: TFunction, players: number) => t(`comparison.value.of${
 export const whole = (value: number) => Math.round(value) + 0
 
 /** "A and B" in the language of the page, which is not always the one of its numbers. */
-export const listed = (language: string, parts: string[]) => new Intl.ListFormat(language).format(parts)
+export const listed = (language: string, parts: string[], type: Intl.ListFormatType = 'conjunction') => new Intl.ListFormat(language, { type }).format(parts)

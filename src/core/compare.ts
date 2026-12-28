@@ -4,7 +4,7 @@ import { ROLES, type Role } from './match'
 import { estimateOf, weigh } from './pool'
 import { FEW, type Game } from './stats'
 import { FEW_IN_ROLE, TEAM_FIRST, type Answer, type Answered, type Ban, type BanValue, type ChampionUse, type ComparisonPage, type Lane, type LanePlayer, type OurChampion, type TeamAccount, type TheirChampion } from './team'
-import type { Champion, Rank } from './types'
+import { TIE, type Champion, type Rank } from './types'
 
 export interface ComparePlayer {
   id: string
@@ -39,18 +39,17 @@ const POINTS_PER_GAME = 600
  */
 const ONE_TRICK = { loses: 6, share: [0.5, 0.7], gamesInRole: [20, 40], otherGames: [15, 25] } as const
 /** A champion somebody has to learn: what is missing without any game on it (ADR-0005). */
-const NEW_CHAMPION = 5
+export const NEW_CHAMPION = 5
 /** So many points around the value, for a whole share (ADR-0007). */
 const RANGE = { enough: 8, few: 11 }
-/** spec: SCOUT-015 — the smallest value of a ban, and the difference below which two are a tie. */
+/** spec: SCOUT-015 — the smallest value of a ban. */
 const WORTH = 2
-const TIE = 2
 /** spec: SCOUT-015.S3 — from this share on a champion is named also without a ban. */
 const MUCH = 0.35
 /** spec: SCOUT-015.S6 — with less of the games a champion is never more than "probably". */
 const QUARTER = 0.25
 /** From this matchup on, our answer is the reason. */
-const GOOD_ANSWER = 1
+export const GOOD_ANSWER = 1
 /** spec: SCOUT-013.S1 */
 const BY_MASTERY = 6
 
@@ -58,7 +57,7 @@ const TIERS = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMO
 const DIVISIONS = ['IV', 'III', 'II', 'I']
 
 /** One decimal, and never "-0". */
-const round = (value: number) => Math.round(value * 10) / 10 + 0
+export const round = (value: number) => Math.round(value * 10) / 10 + 0
 /** 0 up to `from`, 1 from `to` on, and in a straight line between them. */
 const ramp = (value: number, [from, to]: readonly [number, number]) => Math.min(1, Math.max(0, (value - from) / (to - from)))
 
@@ -184,7 +183,7 @@ function answering(us: Side, input: CompareInput): (enemy: Champion) => Answer[]
 }
 
 /** The mean, each entry weighted with its games. */
-const mean = <T extends { games: number }>(list: T[], of: (item: T) => number) =>
+export const mean = <T extends { games: number }>(list: T[], of: (item: T) => number) =>
   list.reduce((sum, item) => sum + of(item) * item.games, 0) / list.reduce((sum, item) => sum + item.games, 0)
 
 /** The words follow the whole numbers that are shown. `quarter`: the champion has that much of somebody's games. */
@@ -273,6 +272,7 @@ function lanePlayer(side: Side): LanePlayer {
     gamesInRole,
     few: stage !== 'mastery' && gamesInRole < FEW_IN_ROLE,
     stage,
+    average: round(side.average),
     also: alsoPlays(side),
   }
 }

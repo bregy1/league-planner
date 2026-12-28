@@ -16,7 +16,7 @@ let count = 0
 /** `wins` won and `losses` lost games of an own champion against another one. */
 function record(own: Champion, against: Champion | null, wins: number, losses: number, change: Partial<Game> = {}): Game[] {
   return Array.from({ length: wins + losses }, (_, i) => ({
-    ...{ id: `g${count++}`, accountId: 'a', queue: 'solo' as const, patch: '16.24', seconds: 1_800, role: 'MIDDLE' as const },
+    ...{ id: `g${count++}`, matchId: 'm', accountId: 'a', queue: 'solo' as const, patch: '16.24', seconds: 1_800, role: 'MIDDLE' as const },
     ...{ kills: 1, deaths: 1, assists: 1, cs: 100, vision: 10, gold: null, startedAt: NOW },
     champion: own,
     opponent: against,

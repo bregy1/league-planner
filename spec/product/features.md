@@ -9,7 +9,7 @@
 | CNTR | Matchups and counters | Merged counters, own marks and notes, what to play | v1 | MVP | implemented |
 | LIVE | Live game | Who am I playing with and against | v1 | MVP | not started |
 | TEAM | Teams | Create, invite, share champion pools | v2 | later | not started |
-| DRAFT | Draft helper | Who can play what, best picks against a whole team | v2 | later | not started |
+| DRAFT | Overview and draft | Facts to read before the match, questions for the draft; later picks against a whole team | v2 | MVP | approved |
 | SCOUT | Enemy team and comparison | Compare the own team with the next opponent before match day | v2 | MVP | approved |
 | LOOK | Account lookup | Look at other people's accounts, keep friends, let the rest go | v2 | later | not started |
 | REVW | Game review with AI | Explain a finished game, explain draft suggestions | v3 | later | not started |
@@ -123,7 +123,7 @@ Each slice is one change request and ends in something usable.
 
 ## DRAFT — Draft helper
 
-- **Page Draft with questions** (boss, 2026-12-28; mockup `draft.html`): every question shows its short answer, a click shows how it comes about. Together with the board and the bans of today's comparison — next, once the boss has chosen the questions
+- **Page Draft with questions** (boss, 2026-12-28; mockup `draft.html`): every question shows its short answer, a click shows how it comes about. Together with the board and the bans of the comparison — MVP, see `draft.md`
   - What do we ban? · What do we draft botlane? (also jungle and mid, top and jungle) · How do we counter X? (the lane first, then help from other roles) · What do we pick first? · Where are they thin? · What could they ban from us? · What is left for the next game?
 - Who can play what, by player and role — later
 - **Picking section** (boss, 2026-12-28): enter the bans and picks of both teams as they happen in the League client, choose the role to pick next, and get the best champions for it — later
@@ -143,7 +143,7 @@ For the matches in the Alpine League and the Prime League (boss, 2026-12-28). A 
   - What to ban: players with one main champion, most played champions, and how much a ban takes away from the player
   - Possible counters out of the own champion pools, with the parts of the result (ADR-0005)
   - Champions that are gone in a fearless series or banned are left out with one click
-- **Page Overview with facts** (boss, 2026-12-28; mockup `draft.html`): a list to read through before the match, the most useful fact first, each with what it means for us and a way to the matching question of the page Draft — next
+- **Page Overview with facts** (boss, 2026-12-28; mockup `draft.html`): a list to read through before the match, the most useful fact first, each with what it means for us and a way to the matching question of the page Draft — MVP, see `draft.md`
 - **A team out of five dropped names** (boss, 2026-12-28): a name that belongs to a known player brings all accounts of this player, the others count as they are. Known are the own accounts and the players of all teams, archived ones too — next
 - **Games of the league itself** (tournament codes), once a test shows that Riot delivers them. In a league with many second accounts these are the only games that surely show what somebody plays there — later
 - **Few games on this account:** say so when an account looks like a second one, so that nobody trusts its numbers too much — idea

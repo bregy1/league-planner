@@ -1,43 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { compareTeams, type CompareInput, type ComparePlayer } from '../../src/core/compare'
-import type { StoredValue } from '../../src/core/counters'
 import { ROLES, type Role } from '../../src/core/match'
 import type { Game } from '../../src/core/stats'
-import type { Champion } from '../../src/core/types'
-
-const DAY = 24 * 60 * 60 * 1000
-const NOW = 1_000 * DAY
-
-const ids = new Map<string, number>()
-const champions = new Map<number, Champion>()
-function named(name: string): Champion {
-  let id = ids.get(name)
-  if (id === undefined) {
-    ids.set(name, (id = ids.size + 1))
-    champions.set(id, { id, name })
-  }
-  return champions.get(id)!
-}
-
-let count = 0
-/** `wins` won and the rest lost, on one champion. */
-function record(champion: string, games: number, wins: number, role: Role | null = 'TOP', ageDays = 0): Game[] {
-  return Array.from({ length: games }, (_, i) => ({
-    ...{ id: `g${count++}`, accountId: 'a', queue: 'solo' as const, patch: '16.24', seconds: 1_800, opponent: null },
-    ...{ kills: 1, deaths: 1, assists: 1, cs: 100, vision: 10, gold: null },
-    champion: named(champion),
-    role,
-    startedAt: NOW - ageDays * DAY,
-    win: i < wins,
-  }))
-}
-
-const person = (name: string, games: Game[], change: Partial<ComparePlayer> = {}): ComparePlayer => ({
-  ...{ id: name, name, me: false, substitute: false, accounts: [], mastery: new Map(), loading: false },
-  games,
-  ...change,
-})
+import { champions, DAY, named, NOW, person, record, strengthOf, value } from './sides'
 
 interface Setting {
   them?: ComparePlayer | null
@@ -47,18 +13,6 @@ interface Setting {
   matchups?: [own: string, enemy: string, points: number][]
   general?: Record<string, number>
 }
-/** A matchup with so many games is taken as it is. The general strength of the enemy is part of what it changes. */
-const value = (own: string, enemy: string, points: number, general: number, role: Role): StoredValue => ({
-  ...{ source: 'opgg', role, games: 1e12, patch: '16.24' },
-  championId: named(own).id,
-  opponentId: named(enemy).id,
-  edge: points + general,
-})
-const strengthOf = (general: Record<string, number>): CompareInput['strength'] => ({
-  of: (id) => general[champions.get(id)!.name] ?? null,
-  usualRole: () => null,
-  common: () => [],
-})
 function inTop({ them = null, us = null, gone = [], matchups = [], general = {} }: Setting) {
   const result = compareTeams({
     lanes: [{ role: 'TOP', them, us, choice: { them: [], us: [] } }],

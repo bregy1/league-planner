@@ -111,6 +111,7 @@ it('@spec STAT-009.S2 STAT-009.S3 averages the gold of the games in which it is 
 const games = (count: number, change: (index: number) => Partial<Game> = () => ({})): Game[] =>
   Array.from({ length: count }, (_, index) => ({
     id: `g${index}`,
+    matchId: `m${index}`,
     accountId: 'a',
     queue: 'solo',
     patch: '16.24',

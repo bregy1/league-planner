@@ -27,6 +27,7 @@ const api: Api = {
   setPlayerRole: (playerId, role) => ipcRenderer.invoke('setPlayerRole', playerId, role),
   correctRiotId: (accountId, riotId) => ipcRenderer.invoke('correctRiotId', accountId, riotId),
   getComparison: (...input) => ipcRenderer.invoke('getComparison', ...input),
+  getFacts: (...input) => ipcRenderer.invoke('getFacts', ...input),
   openSource: (...input) => ipcRenderer.invoke('openSource', ...input),
   addAccount: (riotId, region) => ipcRenderer.invoke('addAccount', riotId, region),
   reconnectAccount: (id, riotId) => ipcRenderer.invoke('reconnectAccount', id, riotId),

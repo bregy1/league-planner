@@ -30,7 +30,8 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 | SCR-matchups | Matchups | CNTR | Sidebar, group "Champions" |
 | SCR-counter | Counter pick | CNTR | Sidebar, group "In game" |
 | SCR-teams | Teams | SCOUT | Sidebar, area Team, group "Prepare" |
-| SCR-comparison | Comparison | SCOUT | Sidebar, area Team, group "Prepare"; "Compare" on SCR-teams |
+| SCR-facts | Overview (team) | DRAFT | Sidebar, area Team, group "Prepare" |
+| SCR-comparison | Draft | SCOUT, DRAFT | Sidebar, area Team, group "Prepare"; "Draft" on SCR-teams; a fact on SCR-facts |
 | SCR-settings | Settings | SET | Right end of the status bar |
 | SCR-storage | Change storage folder (dialog) | SET | SCR-settings, message about missing data |
 
@@ -142,12 +143,22 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **player not found:** field for the correct Riot ID in the row
   - **deleting:** asks once and says what will be gone
 
-### SCR-comparison Comparison
-- **Purpose:** what do they play, what is worth a ban, and what do we answer?
-- **Reached from:** the sidebar, area Team; "Compare" on SCR-teams
-- **Requirements:** SCOUT-012 to SCOUT-020
+### SCR-facts Overview (team)
+- **Purpose:** what is worth knowing about the next match?
+- **Reached from:** the sidebar, area Team
+- **Requirements:** DRAFT-008
 - **States:**
-  - **default:** the enemy team, match day and age of the data; what is worth a ban; five roles with both players and their champions; details of the chosen champion
+  - **default:** the first fact large on the picture of its champion, the others as rows with picture, sentence, meaning and a button to the question; choice about whom
+  - **loading:** what is known so far, and a sentence that more follows
+  - **nothing stands out, no enemy team, no own team:** a sentence, with a button to SCR-teams where something is missing
+  - **offline:** same as default, with the age of the data
+
+### SCR-comparison Draft
+- **Purpose:** what do they play, what do we ban, pick and answer?
+- **Reached from:** the sidebar, area Team; "Draft" on SCR-teams; a fact on SCR-facts
+- **Requirements:** SCOUT-012 to SCOUT-020, DRAFT-001 to DRAFT-007
+- **States:**
+  - **default:** the enemy team, match day and age of the data; the questions with their short answers and "They picked"; five roles with both players and their champions; the answer to the chosen question
   - **first minutes:** champions by mastery, no ban values, and a sentence that games follow
   - **few games:** marked at the player and at the value
   - **later game of the series:** champions that are gone are crossed out, with "Reset"

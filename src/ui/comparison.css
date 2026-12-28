@@ -1,4 +1,4 @@
-/* SCR-comparison. Everything lives under .comparison. The values are those of spec/design/mockups/team.html. */
+/* The bar, the board and the box beside it on SCR-comparison. Everything lives under .comparison. The values are those of spec/design/mockups/team.html. */
 .comparison {
   --them: #8a3d1c;
   --them-ground: #291811;
@@ -35,7 +35,6 @@
   white-space: nowrap;
 }
 /* Boxes that hide their overflow would cut a ring that stands outside. */
-.comparison .strip :focus-visible,
 .comparison .details :focus-visible,
 .comparison .lane :focus-visible {
   outline-offset: -2px;
@@ -113,53 +112,7 @@
   display: none;
 }
 
-/* What is worth a ban */
-.comparison .strip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: stretch;
-  gap: 1px;
-  overflow: hidden;
-  font-size: 12px;
-  background: var(--bans-line);
-  border-radius: 4px;
-}
-.comparison .strip > * {
-  min-width: 0;
-  background: var(--bans);
-}
-.comparison .stripHead {
-  flex: 0 0 160px;
-  padding: 6px 10px;
-  line-height: 1.3;
-  color: var(--ink-dim);
-}
-.comparison .stripHead h2,
-.comparison .stripHead .term {
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--ink);
-}
-/* Hints that stand in a row of others on the other pages. */
-.comparison .stripHead p::first-letter {
-  text-transform: uppercase;
-}
-.comparison .stripHead p + p {
-  margin-top: 3px;
-}
-.comparison .strip .cards {
-  display: flex;
-  flex: 4 1 360px;
-  flex-wrap: wrap;
-  gap: 1px;
-  background: var(--bans-line);
-}
-.comparison .cards li {
-  display: flex;
-  flex: 1 1 190px;
-  min-width: 0;
-  background: var(--bans);
-}
+/* One ban */
 .comparison .ban {
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr) auto;
@@ -168,7 +121,7 @@
   gap: 2px 7px;
   width: 100%;
   height: auto;
-  padding: 6px 9px;
+  padding: 6px 10px;
   font-size: 12px;
   line-height: 1.3;
   text-align: start;
@@ -205,36 +158,23 @@
   grid-column: 1 / -1;
   color: var(--ink-head);
 }
-.comparison .why b,
-.comparison .free .rest {
+.comparison .why b {
   font-weight: 600;
   color: var(--ink);
 }
-.comparison .ban[aria-pressed='true'] {
-  background: var(--chosen);
-  border-color: var(--accent);
-}
 .comparison .free {
-  flex: 1 1 270px;
-  padding: 6px 10px;
   line-height: 1.35;
   color: var(--ink-head);
 }
 .comparison .free li {
   margin-top: 2px;
 }
-.comparison .free p + p,
-.comparison .free ul + p {
-  margin-top: 3px;
+.comparison .free * + p,
+.comparison .free p + h3 {
+  margin-top: 6px;
 }
 .comparison .free .link {
   font-weight: 500;
-}
-.comparison .wait {
-  flex: 1 1 300px;
-  align-self: stretch;
-  padding: 12px;
-  color: var(--ink-head);
 }
 
 /* `Still` does the same for the half of the board under the mouse. Both together would move it twice as far. */
@@ -245,7 +185,7 @@
 /* The board: every row of a lane is as high as in the lanes beside it. In a very narrow window some stand below the others. */
 .comparison .work {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 316px;
+  grid-template-columns: minmax(0, 1fr) 372px;
   gap: 10px;
   align-items: start;
 }
@@ -537,7 +477,7 @@
   padding: 0;
 }
 
-/* Details of the chosen champion: one picture, one large number */
+/* The box beside the board: one picture, one large number */
 .comparison .details {
   overflow: hidden;
   font-size: 12px;
@@ -565,6 +505,11 @@
   padding: 26px 10px 8px;
   background: linear-gradient(transparent, rgb(20 24 31 / 0.9) 26px, var(--panel));
 }
+.comparison .caption.plain {
+  margin-top: 0;
+  padding-top: 10px;
+  background: none;
+}
 .comparison .caption > p:first-child {
   color: var(--ink-head);
 }
@@ -585,17 +530,19 @@
 }
 .comparison .large {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 2px 10px;
   margin-top: 2px;
 }
 .comparison .large strong,
-.comparison .large .difference {
+.comparison .large strong .difference {
   font: 600 46px/1.05 'IBM Plex Sans', sans-serif;
   letter-spacing: -0.02em;
-  white-space: nowrap;
 }
+/* Beside the number, or below a long name. */
 .comparison .large > span {
+  flex: 1 1 130px;
   min-width: 0;
   line-height: 1.3;
 }
@@ -698,6 +645,10 @@
   min-width: 0;
   line-height: 15px;
 }
+.comparison .faces {
+  flex: none;
+  display: flex;
+}
 .comparison .ours > :last-child {
   min-width: 0;
   overflow: hidden;
@@ -762,9 +713,6 @@
 }
 /* Only a zoomed window is as small as this: one column, and a bar that scrolls away. */
 @media (max-width: 800px) {
-  .comparison .stripHead {
-    flex: 1 0 100%;
-  }
   .comparison .details,
   .comparison .details:has(> :nth-child(n):last-child) {
     grid-template-columns: minmax(0, 1fr);

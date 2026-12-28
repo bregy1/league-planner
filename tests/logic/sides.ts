@@ -1,0 +1,78 @@
+// Invented players with their games, for the maths that compares two teams.
+import { compareTeams, type CompareInput, type ComparePlayer } from '../../src/core/compare'
+import type { StoredValue } from '../../src/core/counters'
+import { playedTogether } from '../../src/core/draft'
+import { ROLES, type Role } from '../../src/core/match'
+import type { Game } from '../../src/core/stats'
+import type { Champion } from '../../src/core/types'
+
+export const DAY = 24 * 60 * 60 * 1000
+export const NOW = 1_000 * DAY
+
+const ids = new Map<string, number>()
+export const champions = new Map<number, Champion>()
+export function named(name: string): Champion {
+  let id = ids.get(name)
+  if (id === undefined) {
+    ids.set(name, (id = ids.size + 1))
+    champions.set(id, { id, name })
+  }
+  return champions.get(id)!
+}
+
+let count = 0
+/** `wins` won and the rest lost, on one champion. */
+export function record(champion: string, games: number, wins: number, role: Role | null = 'TOP', ageDays = 0): Game[] {
+  return Array.from({ length: games }, (_, i) => ({
+    ...{ id: `g${++count}`, matchId: `m${count}`, accountId: 'a', queue: 'solo' as const, patch: '16.24', seconds: 1_800, opponent: null },
+    ...{ kills: 1, deaths: 1, assists: 1, cs: 100, vision: 10, gold: null },
+    champion: named(champion),
+    role,
+    startedAt: NOW - ageDays * DAY,
+    win: i < wins,
+  }))
+}
+
+export const person = (name: string, games: Game[], change: Partial<ComparePlayer> = {}): ComparePlayer => ({
+  ...{ id: name, name, me: false, substitute: false, accounts: [], mastery: new Map(), loading: false },
+  games,
+  ...change,
+})
+
+/** A matchup with so many games is taken as it is. The general strength of the enemy is part of what it changes. */
+export const value = (own: string, enemy: string, points: number, general: number, role: Role): StoredValue => ({
+  ...{ source: 'opgg', role, games: 1e12, patch: '16.24' },
+  championId: named(own).id,
+  opponentId: named(enemy).id,
+  edge: points + general,
+})
+export const strengthOf = (general: Record<string, number>): CompareInput['strength'] => ({
+  of: (id) => general[champions.get(id)!.name] ?? null,
+  usualRole: () => null,
+  common: () => [],
+})
+
+type Team = Partial<Record<Role, ComparePlayer>>
+export interface TwoTeams {
+  them?: Team
+  us?: Team
+  gone?: string[]
+  /** Matchup of our champion against theirs, in the role. */
+  matchups?: [role: Role, own: string, enemy: string, points: number][]
+}
+/** Both teams the way the page gets them, together with what the facts need. */
+export function twoTeams({ them = {}, us = {}, gone = [], matchups = [] }: TwoTeams) {
+  const playing = ROLES.map((role) => ({ role, them: them[role] ?? null, us: us[role] ?? null }))
+  const found = compareTeams({
+    lanes: playing.map((lane) => ({ ...lane, choice: { them: [], us: [] } })),
+    gone: new Set(gone.map((name) => named(name).id)),
+    values: matchups.map(([role, own, enemy, points]) => value(own, enemy, points, 0, role)),
+    strength: strengthOf({}),
+    champions,
+    now: NOW,
+  })
+  return { ...found, playing, pairs: playedTogether(playing) }
+}
+
+/** The same games for a second player of the same side, on another champion. */
+export const beside = (games: Game[], champion: string, role: Role): Game[] => games.map((game) => ({ ...game, id: `${game.id}b`, accountId: 'b', champion: named(champion), role }))

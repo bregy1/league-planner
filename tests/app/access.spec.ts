@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
+import { QUESTIONS } from '../../src/core/draft'
 import { addAccount, firstKey, GOOD_KEY, launch, newFolder, startFakeRiot, updated } from './helpers'
 import { withGames } from './seed'
-import { openTeamPage, seedTeams, withSeed } from './teamSeed'
+import { answerBox, ask, openTeamPage, say, seedTeams, withSeed } from './teamSeed'
 
 /** Every text whose contrast with its background is below 4.5 : 1. */
 function lowContrast(page: Page) {
@@ -403,7 +404,7 @@ const unnamed = (page: Page) =>
       .map((control) => control.outerHTML.slice(0, 120)),
   )
 
-test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 SCOUT-018.S4 the pages Teams and Comparison work by keyboard, with contrast and without colour', async () => {
+test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 SCOUT-018.S4 the pages Teams, Overview and Draft work by keyboard, with contrast and without colour', async () => {
   const { page, stop } = await withSeed((folder, riot) =>
     seedTeams(folder, riot, [
       {
@@ -445,10 +446,21 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 SCOUT-018.S4 the pages 
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
 
-  await page.getByRole('navigation').getByRole('button', { name: 'Comparison', exact: true }).focus()
+  await page.getByRole('navigation').getByRole('button', { name: 'Overview', exact: true }).focus()
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('complementary', { name: 'Details: Darius' })).toBeVisible()
-  await check('comparison')
+  await expect(page.getByRole('region', { name: say('facts.first') })).toBeVisible()
+  await check('overview')
+  await page.getByRole('navigation').getByRole('button', { name: 'Draft', exact: true }).focus()
+  await page.keyboard.press('Enter')
+  for (const question of QUESTIONS) {
+    await ask(page, question).focus()
+    await page.keyboard.press('Enter')
+    await expect(ask(page, question)).toHaveAttribute('aria-pressed', 'true')
+    await expect(answerBox(page)).toHaveAccessibleName(question === 'counter' ? 'Details: Darius' : /^Answer: /)
+    // The question and its answer are read out.
+    await expect(page.getByRole('status').filter({ hasText: '?' })).not.toHaveCount(0)
+    await check(`draft: ${question}`)
+  }
   // One stop in the list of champions; the arrow keys move inside it and to the button beside, and G marks.
   const list = page.getByRole('list', { name: 'Their champions: Granitkopf' })
   await list.getByRole('button', { name: /^Darius, / }).focus()

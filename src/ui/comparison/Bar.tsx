@@ -1,43 +1,34 @@
-import { useId, useState, type Ref } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { ComparisonPage } from '../../core/team'
-import type { Champion } from '../../core/types'
-import { ChampionSearch } from '../ChampionSearch'
+import type { NextMatch } from '../../core/team'
 import { Choice } from '../Choice'
 import { ago, date, wholeNumber } from '../time'
 import { Tip } from '../Tip'
 import { useNow } from '../useNow'
-import { laneOf, usesIn, type Chosen } from './chosen'
 
 interface Props {
-  page: ComparisonPage
-  /** Every champion of the game. */
-  champions: Champion[]
-  gone: number
+  title: string
+  match: NextMatch
   onTeam(id: string): void
-  /** Null: neither team shows a champion with this name. */
-  onFind(chosen: Chosen | null, name: string): void
-  onReset(): void
   onRenew(): void
-  heading: Ref<HTMLHeadingElement>
-  /** Of the field "If they pick". */
-  fieldId: string
-  attempt: string
+  heading?: Ref<HTMLHeadingElement>
+  /** What only one of the pages has. */
+  children: ReactNode
   locale: string
 }
 
-/** Who, when, how old the data is, and the quick way to a champion. spec: SCOUT-012.S6, SCOUT-018.S2, SCOUT-019 */
-export function Bar({ page, champions, gone, onTeam, onFind, onReset, onRenew, heading, fieldId, attempt, locale }: Props) {
+/** Who, when, and how old the data is: the head of both pages about the next match. spec: SCOUT-012.S6, DRAFT-008.S6 */
+export function Bar({ title, match, onTeam, onRenew, heading, children, locale }: Props) {
   const { t } = useTranslation()
   const now = useNow()
-  const { team, teams, loadedAt, loading } = page
+  const { team, teams, loadedAt, loading } = match
   const several = teams.length > 1
   const nameOf = ({ name, matchDay }: (typeof teams)[number]) => (matchDay ? `${name}, ${date(locale, noon(matchDay))}` : name)
   return (
     <header className="bar">
       <div className="top">
         <h1 ref={heading} tabIndex={-1}>
-          {t('comparison.title')}
+          {title}
         </h1>
         <span className="versus">
           {t('comparison.against')}{' '}
@@ -54,16 +45,8 @@ export function Bar({ page, champions, gone, onTeam, onFind, onReset, onRenew, h
           </Tip>
         )}
         {team.matchDay && <When matchDay={team.matchDay} daysLeft={team.daysLeft} locale={locale} />}
-        <Find key={team.id} {...{ page, champions, onFind, fieldId, attempt }} />
+        {children}
         <span className="end">
-          {gone > 0 && (
-            <span className="count">
-              <b>{t('comparison.gone.count', { n: wholeNumber(locale, gone) })}</b>
-              <Tip text={t('comparison.gone.reset.meaning')} onClick={onReset}>
-                {t('comparison.gone.reset')}
-              </Tip>
-            </span>
-          )}
           <span className="hint">
             {loadedAt === null
               ? t(loading ? 'comparison.games.follow' : 'comparison.checked.never')
@@ -98,57 +81,5 @@ function When({ matchDay, daysLeft, locale }: { matchDay: string; daysLeft: numb
         </>
       )}
     </span>
-  )
-}
-
-/** spec: SCOUT-019 */
-function Find({ page, champions, onFind, fieldId, attempt }: Pick<Props, 'page' | 'champions' | 'onFind' | 'fieldId' | 'attempt'>) {
-  const { t } = useTranslation()
-  const said = useId()
-  const [text, setText] = useState('')
-  const [missing, setMissing] = useState<string | null>(null)
-  // Theirs first, because the field is about their pick, and each champion where it is played most. The others are named beside it.
-  const places = new Map<number, Chosen & { name: string; of: string }>()
-  for (const { side, role, champion, use } of [...usesIn(page, 'them').toSorted((a, b) => b.use.share - a.use.share), ...usesIn(page, 'us')]) {
-    const of = t(`comparison.who.${side}`, { role: t(`role.${role}`), name: laneOf(page, role)[side]?.name })
-    const first = places.get(champion)
-    if (first) first.of += ` · ${of}`
-    else places.set(champion, { side, role, champion, name: use.champion.name, of })
-  }
-  const shown = [...places].map(([id, { name }]) => ({ id, name }))
-  function find(champion: Champion | null, name: string) {
-    const place = champion && places.get(champion.id)
-    setText('')
-    setMissing(place ? null : name)
-    onFind(place ? { side: place.side, role: place.role, champion: place.champion } : null, name)
-  }
-  return (
-    <form
-      className="find"
-      role="search"
-      onSubmit={(event) => {
-        event.preventDefault()
-        if (text.trim()) find(null, text.trim())
-      }}
-    >
-      <label htmlFor={fieldId}>{t('comparison.find')}</label>
-      <ChampionSearch
-        id={fieldId}
-        champions={[...shown, ...champions.filter(({ id }) => !places.has(id))]}
-        about={({ id }) => places.get(id)?.of ?? t('comparison.find.nowhere')}
-        placeholder={t('pool.dialog.search')}
-        value={text}
-        onChange={(value) => {
-          setText(value)
-          setMissing(null)
-        }}
-        onChoose={(champion) => find(champion, champion.name)}
-        describedBy={said}
-        attempt={attempt}
-      />
-      <span id={said} className="missed">
-        {missing !== null && t('comparison.find.none', { name: missing })}
-      </span>
-    </form>
   )
 }

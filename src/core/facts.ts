@@ -1,0 +1,214 @@
+// What stands out about both teams before a match. spec: DRAFT-008
+import type { ComparePlayer } from './compare'
+import { bestAnswer, CLEAR_LANE, isGoodAnswer, knownOurs, leftOfThem, lossesOf, PAIR_IDS, PAIRS, sharedGames, type Fact, type FactKind, type PairId, type PlayedPair, type Playing } from './draft'
+import type { Role } from './match'
+import { FEW, type Game } from './stats'
+import { FEW_IN_ROLE, type Ban, type Lane, type TheirChampion } from './team'
+import type { Champion } from './types'
+
+const DAY = 24 * 60 * 60 * 1000
+/** The limits of the table of DRAFT-008. */
+const HALF = 0.5
+const BEFORE_NEW = 20
+const MUCH = 0.3
+const DUO = { days: 30, games: FEW, most: 2 }
+const DEPENDS = 0.35
+const PRACTISED = 0.55
+const STRONG = { games: 20, winRate: 58 }
+const AWAY = 21
+const WIDE = { champions: 6, share: 0.3 }
+const LATEST = { games: 10, same: 8, days: 14 }
+const SAFE = 3
+const BENCH = 20
+const LENGTH = { seconds: 25 * 60, games: 20 }
+
+/** The higher, the more useful for the draft. */
+const USEFUL: Record<FactKind, number> = {
+  ...{ one: 100, unknown: 90, fresh: 88, offRole: 86, noAnswer: 84, duo: 80, lose: 76, practised: 72, strong: 70, away: 68 },
+  ...{ wide: 66, lost: 64, won: 63, safe: 60, shared: 58, bench: 55, early: 50, late: 49 },
+}
+
+export interface FactInput {
+  lanes: Lane[]
+  bans: Ban[]
+  playing: Playing[]
+  /** The other players of the enemy: substitutes, and those whose role is not known yet. */
+  bench: { role: Role | null; player: ComparePlayer }[]
+  pairs: Record<PairId, PlayedPair[]>
+  /** Riot was asked for the games of every player of the enemy. */
+  looked: boolean
+  now: number
+}
+
+/** The champion played most in these games. */
+function mostPlayed(games: Game[]): { champion: Champion; games: number } | null {
+  const counts = new Map<number, { champion: Champion; games: number }>()
+  for (const { champion } of games) counts.set(champion.id, { champion, games: (counts.get(champion.id)?.games ?? 0) + 1 })
+  return [...counts.values()].sort((a, b) => b.games - a.games || a.champion.name.localeCompare(b.champion.name))[0] ?? null
+}
+
+const winRateOf = (games: Game[]) => games.filter(({ win }) => win).length / games.length
+
+/** spec: DRAFT-008.S1 — the most useful first. */
+export function factsOf({ lanes, bans, playing, bench, pairs, looked, now }: FactInput): Fact[] {
+  const found: { fact: Fact; weight: number }[] = []
+  type Rest = Partial<Pick<Fact, 'champions' | 'roles' | 'shares' | 'numbers' | 'means' | 'ours'>>
+  /** `weight` decides between two of the same kind. */
+  function add(kind: FactKind, about: Fact['about'], face: Champion | null, players: string[], to: Fact['to'], rest: Rest, weight: number) {
+    found.push({ fact: { kind, about, face, players, to, champions: [], roles: [], shares: [], numbers: [], means: null, ours: [], ...rest }, weight })
+  }
+  /** What we have against a champion, for the second sentence. */
+  function answersTo(use: TheirChampion): Pick<Fact, 'means' | 'ours'> {
+    const good = use.answers.filter((answer) => !answer.few && isGoodAnswer(answer)).slice(0, 2)
+    return good.length > 0 ? { means: 'answer', ours: good.map(({ champion }) => champion) } : { means: 'none', ours: [] }
+  }
+  /** All their games are known. */
+  const isComplete = ({ loading, accounts }: ComparePlayer) => looked && !loading && !accounts.some(({ notFound }) => notFound)
+  function hardlyKnown({ name, games }: ComparePlayer, face: Champion | null) {
+    add('unknown', 'them', face, [name], { ask: 'thin' }, { numbers: [games.length] }, -games.length)
+  }
+  const recent = (games: Game[], days: number) => games.filter(({ startedAt }) => startedAt >= now - days * DAY)
+
+  for (const lane of lanes) {
+    const { role, them, us } = lane
+    const player = playing.find((each) => each.role === role)?.them
+    if (!them || !player) continue
+    const { name } = them
+    const complete = isComplete(player)
+    const uses = leftOfThem(lane)
+    const known = uses.filter(({ few }) => !few)
+    const counterOf = ({ champion }: TheirChampion): Fact['to'] => ({ ask: 'counter', foe: { role, champion: champion.id } })
+    const [top] = uses
+    const face = top?.champion ?? mostPlayed(player.games)?.champion ?? null
+
+    if (top && !them.few && top.share >= HALF) {
+      const banned = bans.some(({ champion, roles }) => champion.id === top.champion.id && roles.includes(role))
+      const rest = { champions: [top.champion], shares: [top.share] }
+      add('one', 'them', top.champion, [name], banned ? { ask: 'ban' } : counterOf(top), { ...rest, ...(banned ? { means: 'ban' as const } : answersTo(top)) }, top.share)
+    }
+    if (complete && player.games.length < FEW_IN_ROLE) {
+      hardlyKnown(player, face)
+    } else if (complete && them.few) {
+      const elsewhere = new Map<Role, Game[]>()
+      for (const game of player.games) if (game.role && game.role !== role) elsewhere.set(game.role, [...(elsewhere.get(game.role) ?? []), game])
+      const [most] = [...elsewhere].sort((a, b) => b[1].length - a[1].length)
+      if (most && most[1].length > them.gamesInRole) {
+        const { champion } = mostPlayed(most[1])!
+        add('offRole', 'them', champion, [name], { ask: 'thin' }, { champions: [champion], roles: [role, most[0]], numbers: [them.gamesInRole, player.games.length] }, -them.gamesInRole)
+      }
+    }
+    const older = them.gamesInRole - recent(player.games.filter((game) => game.role === role), 14).length
+    const fresh = uses.filter(({ isNew }) => isNew && older >= BEFORE_NEW)
+    for (const use of fresh) {
+      add('fresh', 'them', use.champion, [name], counterOf(use), { champions: [use.champion], numbers: [use.last14Days, use.games], ...answersTo(use) }, use.last14Days)
+    }
+    const strong = known.find((use) => use.games >= STRONG.games && use.winRate! >= STRONG.winRate && use.share < HALF && !fresh.includes(use))
+    if (strong) {
+      const rest = { champions: [strong.champion], shares: [strong.winRate! / 100], numbers: [strong.games], ...answersTo(strong) }
+      add('strong', 'them', strong.champion, [name], counterOf(strong), rest, strong.share)
+    }
+    if (us) {
+      const helpless = known.find(({ share, answers }) => {
+        const sure = answers.filter(({ few }) => !few)
+        return share >= MUCH && sure.length > 0 && sure.every((answer) => answer.known && answer.matchup! <= -CLEAR_LANE)
+      })
+      if (helpless) {
+        const rest = { champions: [helpless.champion], shares: [helpless.share], ours: [bestAnswer(helpless)!.champion] }
+        add('noAnswer', 'both', helpless.champion, [us.name, name], counterOf(helpless), rest, helpless.share)
+      }
+    }
+    if (known.length >= WIDE.champions && top!.share <= WIDE.share) {
+      add('wide', 'them', top!.champion, [name], { ask: 'thin' }, { roles: [role], shares: [top!.share], numbers: [known.length] }, known.length)
+    }
+    const last = player.games[0]
+    const away = last ? Math.floor((now - last.startedAt) / DAY) : 0
+    if (complete && away >= AWAY) add('away', 'them', face, [name], { ask: 'thin' }, { numbers: [away] }, away)
+    const latest = recent(player.games.slice(0, LATEST.games), LATEST.days)
+    for (const kind of ['lost', 'won'] as const) {
+      const same = latest.filter(({ win }) => win === (kind === 'won'))
+      if (latest.length < LATEST.games || same.length < LATEST.same) continue
+      const { champion, games } = mostPlayed(same)!
+      add(kind, 'them', champion, [name], { ask: 'thin' }, { champions: [champion], numbers: [same.length, LATEST.games, games] }, same.length)
+    }
+    const short = player.games.filter(({ seconds }) => seconds < LENGTH.seconds)
+    const long = player.games.filter(({ seconds }) => seconds >= LENGTH.seconds)
+    if (Math.min(short.length, long.length) >= LENGTH.games) {
+      const [early, late] = [winRateOf(short), winRateOf(long)]
+      const error = Math.sqrt((early * (1 - early)) / short.length + (late * (1 - late)) / long.length)
+      const apart = Math.abs(early - late)
+      // The higher one first.
+      if (apart > 2 * error) add(early > late ? 'early' : 'late', 'them', face, [name], { ask: 'thin' }, { shares: [early, late].sort((a, b) => b - a) }, apart)
+    }
+    const safe = knownOurs(lane)
+      .map((use) => {
+        const against = use.against.filter(({ champion }) => uses.some((each) => each.champion.id === champion.id))
+        return { use, good: against.filter((pair) => pair.known && pair.matchup! >= CLEAR_LANE).length, of: against.length }
+      })
+      .filter(({ good, of }) => good >= SAFE && 2 * good >= of)
+      .sort((a, b) => b.good / b.of - a.good / a.of || b.use.games - a.use.games)[0]
+    if (safe) {
+      const { use, good, of } = safe
+      add('safe', 'us', use.champion, [us!.name, name], { ask: 'first' }, { champions: [use.champion], shares: [use.winRate! / 100], numbers: [good, of, use.games] }, good / of)
+    }
+  }
+
+  const starters = playing.flatMap(({ role, them }) => (them ? [{ role, them }] : []))
+  const duos = starters.flatMap((a, i) =>
+    starters.slice(i + 1).flatMap((b) => {
+      const games = sharedGames(recent(a.them.games, DUO.days), b.them.games)
+      if (games.length < DUO.games) return []
+      const [one, two] = [0, 1].map((n) => mostPlayed(games.map((pair) => pair[n]!))!)
+      const [who, most] = one!.games >= two!.games ? [a, one!] : [b, two!]
+      return [{ players: [a.them.name, b.them.name], games: games.length, who, most }]
+    }),
+  )
+  for (const { players, games, who, most } of duos.sort((a, b) => b.games - a.games).slice(0, DUO.most)) {
+    const shown = lanes.find(({ role }) => role === who.role)!.theirs.some(({ champion, gone }) => champion.id === most.champion.id && !gone)
+    const to: Fact['to'] = shown ? { ask: 'counter', foe: { role: who.role, champion: most.champion.id } } : { ask: 'thin' }
+    add('duo', 'them', most.champion, players, to, { champions: [most.champion], numbers: [games, most.games] }, games)
+  }
+
+  const [loss] = lossesOf({ lanes })
+  if (loss && loss.share >= DEPENDS) {
+    const { champion, player, share, planB } = loss
+    add('lose', 'us', champion, [player], { ask: 'lose' }, { champions: [champion], shares: [share], means: planB ? 'planB' : 'none', ours: planB ? [planB] : [] }, share)
+  }
+
+  const practised = PAIR_IDS.flatMap((id) => pairs[id].map((pair) => ({ id, ...pair })))
+    .filter(({ games, wins }) => games >= FEW && wins / games >= PRACTISED)
+    // Few games are pulled towards one half.
+    .sort((a, b) => (b.wins + FEW) / (b.games + 2 * FEW) - (a.wins + FEW) / (a.games + 2 * FEW))[0]
+  if (practised) {
+    const { id, champions, games, wins } = practised
+    const players = PAIRS[id].map((role) => playing.find((each) => each.role === role)!.us!.name)
+    add('practised', 'us', champions[0], players, { ask: 'pair', pair: id }, { champions, numbers: [wins, games] }, 0)
+  }
+
+  const ours = new Set(lanes.flatMap((lane) => knownOurs(lane).map(({ champion }) => champion.id)))
+  const both = new Map<number, { champion: Champion; games: number }>()
+  for (const { champion, games, few } of lanes.flatMap(leftOfThem)) {
+    if (!few && ours.has(champion.id)) both.set(champion.id, { champion, games: games + (both.get(champion.id)?.games ?? 0) })
+  }
+  if (both.size > 0) {
+    const champions = [...both.values()].sort((a, b) => b.games - a.games).map(({ champion }) => champion)
+    add('shared', 'both', champions[0]!, [], { ask: 'left' }, { champions: champions.slice(0, 4), numbers: [champions.length] }, 0)
+  }
+
+  for (const { role, player } of bench) {
+    if (role === null) {
+      // Without games nobody knows the role either.
+      if (isComplete(player) && player.games.length < FEW_IN_ROLE) hardlyKnown(player, mostPlayed(player.games)?.champion ?? null)
+      continue
+    }
+    const inRole = player.games.filter((game) => game.role === role)
+    if (inRole.length < BENCH) continue
+    const first = mostPlayed(inRole)!
+    const second = mostPlayed(inRole.filter(({ champion }) => champion.id !== first.champion.id))
+    const two = second ? [first, second] : [first]
+    const share = two.reduce((sum, { games }) => sum + games, 0) / inRole.length
+    const instead = playing.find((each) => each.role === role)?.them
+    add('bench', 'them', first.champion, [player.name, ...(instead ? [instead.name] : [])], { ask: 'thin' }, { champions: two.map(({ champion }) => champion), roles: [role], shares: [share] }, share)
+  }
+
+  return found.sort((a, b) => USEFUL[b.fact.kind] - USEFUL[a.fact.kind] || b.weight - a.weight).map(({ fact }) => fact)
+}

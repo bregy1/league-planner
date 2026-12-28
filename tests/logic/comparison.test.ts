@@ -1,7 +1,7 @@
 import { beforeEach, expect, it } from 'vitest'
 import { strengths } from '../../src/core/counters'
 import { ROLES, type Role } from '../../src/core/match'
-import { addDays, dayOf, type ComparisonPage, type PlayerInput, type TeamInput } from '../../src/core/team'
+import { addDays, dayOf, type ComparisonPage, type FactsPage, type PlayerInput, type TeamInput } from '../../src/core/team'
 import { createComparison } from '../../src/main/comparison'
 import { wantedCounters } from '../../src/main/service'
 import { createTeamService } from '../../src/main/teamService'
@@ -279,4 +279,72 @@ it('@spec SCOUT-011.S5 names the players who have no role yet, of both teams', a
   await world.idle()
   const page = await compare()
   expect(page.unplaced).toEqual({ them: ['Newcomer'], us: ['Quiet'] })
+})
+
+/** Ranked games of two players on one side, `wins` won, with a champion of the enemy in the middle. */
+function together(two: FakePlayer[], champions: number[], roles: Role[], games: number, wins: number, against?: number) {
+  for (let i = 0; i < games; i++) {
+    const startedAt = world.now() - HOUR - ++minute * 60_000
+    world.riot.play(two, { startedAt, minutes: 30, champions, roles, win: i < wins, ...(against && { against: { MIDDLE: against } }) })
+  }
+}
+const YASUO = 157
+const VIKTOR = 112
+async function facts(teamId: string | null = null, lineup: string[] = []): Promise<FactsPage> {
+  const page = await comparison().getFacts(teamId, lineup)
+  if (page.kind !== 'facts') throw new Error(page.kind)
+  return page
+}
+
+it('@spec DRAFT-002.S3 DRAFT-003.S1 knows which games two of us played together, and how we did against their champions', async () => {
+  const carry = person('Carry')
+  const helper = person('Helper')
+  together([carry, helper], [JINX, THRESH], ['BOTTOM', 'UTILITY'], 11, 7, YASUO)
+  play(carry, 'BOTTOM', JINX, 4)
+  play(helper, 'UTILITY', THRESH, 3)
+  play(person('Mage'), 'MIDDLE', YASUO, 24)
+  await saveOwn([member('Carry'), member('Helper')])
+  await save([member('Mage')])
+  await loaded()
+
+  const page = await compare()
+  expect(page.pairs).toMatchObject({ bot: [{ champions: [{ id: JINX }, { id: THRESH }], games: 11, wins: 7 }], mid: [], top: [] })
+  const met = page.met.filter(({ foe }) => foe === YASUO)
+  expect(met).toHaveLength(2)
+  expect(met).toContainEqual({ role: 'BOTTOM', player: 'Carry', champion: { id: JINX, name: 'Jinx' }, foe: YASUO, games: 11, wins: 7 })
+  expect(met).toContainEqual({ role: 'UTILITY', player: 'Helper', champion: { id: THRESH, name: 'Thresh' }, foe: YASUO, games: 11, wins: 7 })
+})
+
+it('@spec DRAFT-008.S1 DRAFT-008.S4 finds the facts in the stored games', async () => {
+  expect(await comparison().getFacts(null, [])).toEqual({ kind: 'noTeam', own: null })
+  const duo = [person('Firn'), person('Nebel')]
+  const id = await save([member('Firn'), member('Nebel')])
+  await loaded()
+  // Nobody has a game or a role. That is a fact as soon as Riot was asked.
+  expect((await facts()).facts).toMatchObject([
+    { kind: 'unknown', players: ['Firn'], numbers: [0], face: null },
+    { kind: 'unknown', players: ['Nebel'], numbers: [0], face: null },
+  ])
+
+  together(duo, [JINX, THRESH], ['BOTTOM', 'UTILITY'], 40, 20)
+  world.pass(HOUR)
+  await teams().renewTeam(id)
+  await loaded()
+  const page = await facts()
+  expect(page).toMatchObject({ team: { id, name: 'Owls', daysLeft: 3 }, own: null, loading: false, loadedAt: expect.any(Number) })
+  const found = new Map(page.facts.map((fact) => [`${fact.kind} ${fact.players[0]}`, fact]))
+  expect(found.get('one Firn')).toMatchObject({ champions: [{ id: JINX }], shares: [1] })
+  expect(found.get('duo Firn')).toMatchObject({ players: ['Firn', 'Nebel'], numbers: [40, 40] })
+})
+
+it('@spec DRAFT-008.S6 SCOUT-020.S1 the facts are about the same players as the draft', async () => {
+  play(person('First'), 'MIDDLE', YASUO, 40)
+  play(person('Second'), 'MIDDLE', VIKTOR, 40)
+  const id = await save([member('First', { role: 'MIDDLE' }), member('Second', { role: 'MIDDLE', substitute: true })])
+  await loaded()
+  const played = async (lineup: string[]) => (await facts(id, lineup)).facts.filter(({ kind }) => kind === 'one' || kind === 'bench').map(({ kind, players }) => [kind, ...players])
+  expect(await played([])).toEqual([['one', 'First'], ['bench', 'Second', 'First']])
+  const second = (await lane('MIDDLE')).choice.them.find(({ name }) => name === 'Second')!
+  expect((await lane('MIDDLE', id, [second.id])).them).toMatchObject({ name: 'Second' })
+  expect(await played([second.id])).toEqual([['one', 'Second'], ['bench', 'First', 'Second']])
 })

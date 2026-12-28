@@ -56,4 +56,5 @@ export const teamInputs = {
   setPlayerRole: z.tuple([id, z.enum(ROLES).nullable()]),
   correctRiotId: z.tuple([id, text]),
   getComparison: z.tuple([id.nullable(), z.array(id).max(20), z.array(championId).max(200)]),
+  getFacts: z.tuple([id.nullable(), z.array(id).max(20)]),
 }

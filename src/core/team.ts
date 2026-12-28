@@ -3,6 +3,7 @@ import { seasonOf, type Role } from './match'
 import type { RegionId } from './regions'
 import { parseRiotId } from './rules'
 import type { Champion, PublicState, Rank } from './types'
+import type { Fact, Met, PairId, PlayedPair } from './draft'
 
 export const TEAM_KINDS = ['own', 'enemy'] as const
 export type TeamKind = (typeof TEAM_KINDS)[number]
@@ -260,6 +261,8 @@ export interface LanePlayer {
   few: boolean
   /** `mastery`: the games are still to come (SCOUT-013). `nothing`: nothing is known in this role (SCOUT-012.S7). */
   stage: 'games' | 'mastery' | 'nothing'
+  /** Win rate over all games, in percent. Only the own champions of this player are measured by it (ADR-0007). */
+  average: number
   /** The most played champion of another role with 5 games or more there (SCOUT-012.S5). */
   also: { champion: Champion; role: Role; games: number } | null
 }
@@ -292,8 +295,8 @@ export interface Answered {
   answer: Champion | null
 }
 
-export interface ComparisonPage {
-  kind: 'comparison'
+/** What both pages about the next match show at the top. */
+export interface NextMatch {
   team: Pick<Team, 'id' | 'name' | 'league' | 'matchDay' | 'daysLeft'>
   /** The enemy teams in the list of SCR-teams, in its order, and the compared one if it is from the archive. */
   teams: { id: string; name: string; matchDay: string | null }[]
@@ -303,6 +306,10 @@ export interface ComparisonPage {
   loadedAt: number | null
   /** Matches of the enemy are still to come. */
   loading: boolean
+}
+
+export interface ComparisonPage extends NextMatch {
+  kind: 'comparison'
   /** Players whose role is not known yet, because none of their games is there (SCOUT-011.S5). They are in no lane. */
   unplaced: { them: string[]; us: string[] }
   /** Always the five roles from top to support. */
@@ -310,9 +317,22 @@ export interface ComparisonPage {
   /** In the order in which they are shown. */
   bans: Ban[]
   answered: Answered[]
+  /** Games that two of our line-up played on one side, by pair of champions, the most first (DRAFT-002.S3). */
+  pairs: Record<PairId, PlayedPair[]>
+  /** Our results against their champions (DRAFT-003). */
+  met: Met[]
   /** About the matchups from OP.GG and Lolalytics. */
   public: PublicState
 }
 
-/** `noTeam`: there is no enemy team in the list. */
-export type Comparison = ComparisonPage | { kind: 'noTeam'; own: { id: string } | null }
+/** There is no enemy team in the list. */
+export type NoMatch = { kind: 'noTeam'; own: { id: string } | null }
+export type Comparison = ComparisonPage | NoMatch
+
+/** SCR-facts. spec: DRAFT-008 */
+export interface FactsPage extends NextMatch {
+  kind: 'facts'
+  /** The most useful first. */
+  facts: Fact[]
+}
+export type Facts = FactsPage | NoMatch
