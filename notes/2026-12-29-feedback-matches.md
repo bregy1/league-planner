@@ -69,3 +69,8 @@ Word for word where it matters, shortened elsewhere. Input for the spec, not a d
 - After the mockup of the team analysis: "yeah looks fresh! build it".
 - Our team: "The players should be more differentiated, I can barely see a visual difference. Add an icon instead of the lane text. Make the accounts text in gold a tiny bit smaller and probably cursive or something, a bit more subtle."
 - "This whole teams section is hard to overview, all looks very similar and all is super bloated together."
+- The new page Teams, after the mockup: "Build it".
+
+# Fifth note, the docs (2026-12-29)
+
+- "For the final docs we will make, we organise it against use cases. We just have a list of main use cases and then we show in a few words how to use it then." Solo: counter lane opponent, see my best champs, get overview. Teamplay: analyse upcoming match, get live help with draft. "Like this everyone knows where and how to begin."
