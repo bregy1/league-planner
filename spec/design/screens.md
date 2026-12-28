@@ -29,7 +29,6 @@ A page appears in the sidebar once it is built; there are no dead entries. The s
 | SCR-pool | Champion pool | POOL | Sidebar, group "Champions" |
 | SCR-matchups | Matchups | CNTR | Sidebar, group "Champions" |
 | SCR-counter | Counter pick | CNTR | Sidebar, group "In game" |
-| SCR-bans | Bans | CNTR | Sidebar, group "In game" |
 | SCR-settings | Settings | SET | Right end of the status bar |
 | SCR-storage | Change storage folder (dialog) | SET | SCR-settings, message about missing data |
 
@@ -103,14 +102,15 @@ A page appears in the sidebar once it is built; there are no dead entries. The s
   - **empty:** as on SCR-overview; the learning plan stays usable
   - **empty plan, nothing to suggest:** a sentence in the box
   - **loading, offline:** as on SCR-overview; mastery is the last stored one
-- **Dialog "Add champion" / "Change plan":** champion (search), goal in games, note
+- **Dialog "Add champion" / "Change plan":** champion (search, with a choice of the role once the general list is loaded), goal in games, note
 
 ### SCR-counter Counter pick
 - **Purpose:** they picked this, what do I play?
 - **Reached from:** the sidebar, group "In game"
-- **Requirements:** CNTR-005, CNTR-006, CNTR-008 to CNTR-010, CNTR-012
+- **Requirements:** CNTR-005, CNTR-006, CNTR-008 to CNTR-010, CNTR-012, CNTR-013
 - **States:**
-  - **default:** the enemy with a picture, search and the nine met most; the three best of the pool; the list; beside it the chosen row with its parts, mark and note
+  - **default:** the enemy with a picture, search and the nine met most; the three best of the pool; the list; beside it the chosen row with its parts, mark and note; "Include my results" at the top
+  - **only public numbers:** the top says that own results do not count; the parts name the own games as not counted
   - **no enemy chosen:** the most met opponent of the role is chosen; without a game only search and a sentence
   - **nobody in this role:** `counter.nobody` with a button to the champion pool
   - **the only champion of this role is the enemy pick:** `counter.taken`
@@ -120,20 +120,11 @@ A page appears in the sidebar once it is built; there are no dead entries. The s
 ### SCR-matchups Matchups
 - **Purpose:** which opponents are hard for this champion of mine?
 - **Reached from:** the sidebar, group "Champions"
-- **Requirements:** CNTR-007 to CNTR-010, CNTR-012
+- **Requirements:** CNTR-007 to CNTR-010, CNTR-012, CNTR-013
 - **States:**
-  - **default:** the champion with a picture, hardest, easiest and most met; the list in three groups; beside it the chosen row
+  - **default:** the champion with a picture and a search for another one, hardest, easiest and most met; the list in three groups; beside it the chosen row; "Include my results" at the top
   - **empty pool:** `counter.nobody` with a button to the champion pool
-  - **loading, error, offline:** as on SCR-counter
-
-### SCR-bans Bans
-- **Purpose:** what should I ban in my role?
-- **Reached from:** the sidebar, group "In game"
-- **Requirements:** CNTR-011, CNTR-012
-- **States:**
-  - **default:** the most expensive opponent with a picture, the first three, the list with a value per own champion
-  - **nothing costs anything:** a sentence
-  - **nobody in this role, loading, error, offline:** as on SCR-counter
+  - **only public numbers, loading, error, offline:** as on SCR-counter
 
 ### SCR-settings Settings
 - **Purpose:** change the key and the storage folder, see the sources in detail, read the Riot notice.

@@ -1,6 +1,6 @@
 # CR-0010 Clearer counters and learning list
 
-- **Type:** change · **Status:** verified · **Opened:** 2026-12-28
+- **Type:** change · **Status:** closed · **Opened:** 2026-12-28
 - **Intent:** The player sees at once what stands behind a number, and finds a champion without scrolling through a list.
 
 ## Why
@@ -48,3 +48,4 @@ When closing:
 
 - 2026-12-28 opened and approved: the boss asked for these changes; the small choices are recorded as A-70 to A-72
 - 2026-12-28 built and verified; an independent review found one real fault (the marked champion could be scrolled out of sight) and seven small ones, all fixed
+- 2026-12-28 closed (spec v5.0): the boss tried it, "sure looks good"

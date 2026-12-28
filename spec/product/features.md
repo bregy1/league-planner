@@ -6,7 +6,7 @@
 | ACC | Accounts and update | Own accounts, fetching and storing matches, whose data is shown | v1 | MVP | implemented |
 | STAT | Overview and graphs | Combined statistics with filters | v1 | MVP | implemented |
 | POOL | Champion pool | Estimate, own rating, learning plan | v1 | MVP | implemented |
-| CNTR | Matchups and counters | Merged counters, own marks and notes, what to play, what to ban | v1 | MVP | implemented |
+| CNTR | Matchups and counters | Merged counters, own marks and notes, what to play | v1 | MVP | implemented |
 | LIVE | Live game | Who am I playing with and against | v1 | MVP | not started |
 | TEAM | Teams | Create, invite, share champion pools | v2 | later | not started |
 | DRAFT | Draft helper | Who can play what, best picks against a whole team | v2 | later | not started |
@@ -37,26 +37,13 @@ Each slice is one change request and ends in something usable.
 | 2 | Trend, breakdown by champion and role, gold difference at 15 minutes, all filters | use it instead of a stats site |
 | 3 | A page per champion with its graphs, hardest and best matchups from own games, solo and flex side by side, new look | see where you win and against whom you lose |
 | 4 | Champion pool, estimate, own rating, learning plan | plan what to learn |
-| 5 | Matchups from OP.GG and Lolalytics, marks, notes, "what do I play?", bans | use it in champion select |
+| 5 | Matchups from OP.GG and Lolalytics, marks, notes, "what do I play?", with or without own results | use it in champion select |
 | 6 | Live game, with a link to all players of the lobby | see who you play against |
 | 7 | Installer, update from GitHub, backup, German, polish | give it to a friend for a try |
 | 8+ | v2: enemy team and comparison (needs no server, see SCOUT), team server and login, teams, draft | prepare a match day, draft together |
 | after teamplay | Short documentation of the features and their maths (see Documentation) | look up how a number is made |
 | last | Account lookup with guest accounts (LOOK) | look at friends the same way as at yourself |
 | open | Choose seasons (see STAT); small, fits between any two slices | look at one season or several together |
-
-## Next: notes from trying the app (boss, 2026-12-28)
-
-Wishes, not specified yet. Changes to what is built go through a change request.
-
-1. **Matchups: search instead of the select box.** Type a name and the list of own champions narrows while typing; without a text, the most played ones come first.
-2. **Counters: make clear where the numbers come from, and let me choose.**
-   - A checkbox like "Include my own games": on, as today; off, only the public numbers.
-   - Show how many own games stand behind a value, and say when they are too few to mean much.
-   - Proposal for "off": the public win rate of the own champion in this matchup (its general strength, that of the opponent, and the matchup), without the player's average, skill or own games. To confirm.
-3. **Bans leave the solo part.** In solo and flex the boss bans before anyone has picked, so the page helps little there; the counter lookup is enough. Bans become a part of the picking section (DRAFT).
-4. **Learn a champion: browse by category**, first of all by lane role, instead of only typing a name. The roles can come from the general list of OP.GG that is stored already. To confirm: also by kind (mage, tank …)?
-5. **Own rating: say what exactly is rated.** Today it is "how well you think you play this champion, from 1 to 5", but only a tooltip says so. The five steps need a meaning each.
 
 ## SET — Setup and settings
 
@@ -90,7 +77,7 @@ Wishes, not specified yet. Changes to what is built go through a change request.
 - Own rating from 1 to 5, and a plain sentence where it disagrees with the results — MVP
 - Status per champion: main, playing, learning, parked; sorted by the app, changed by the player — MVP
 - Champions to rely on, per role; suggestions what to learn from own games — MVP
-- Learning plan: goal in games, progress, short note — MVP
+- Learning plan: goal in games, progress, short note; champions can be browsed by role — MVP
 
 ## CNTR — Matchups and counters
 
@@ -98,7 +85,7 @@ Wishes, not specified yet. Changes to what is built go through a change request.
 - Own record against each opponent — MVP
 - Own mark (hard or easy) and a note per matchup — MVP
 - "They picked this. What do I play?": own pool ranked by matchup and by how well I play each champion — MVP
-- "What should I ban?": how hard a champion is for my pool, times how often I meet it — MVP
+- With or without my own results, and which part of a number comes from where — MVP
 
 ## LIVE — Live game
 
@@ -128,7 +115,7 @@ Wishes, not specified yet. Changes to what is built go through a change request.
 - Who can play what, by player and role — later
 - **Picking section** (boss, 2026-12-28): enter the bans and picks of both teams as they happen in the League client, choose the role to pick next, and get the best champions for it — later
   - Out of the pool of the player in that role, against all enemies picked so far, without the banned and taken champions
-  - Suggestions for the own bans, from the pools of the enemy team (SCOUT) and what is hard for the own one; replaces the page "Bans" of the solo part
+  - Suggestions for the own bans, from the pools of the enemy team (SCOUT) and what is hard for the own one; replaces the page "Bans" the solo part had until CR-0010
 - Every suggestion shows its parts (lane, other enemies, own team, player) and "good into 3 of 5" — later
 - Plain warnings: only magic damage, no front line, champion hardly played — later
 - Champions used in earlier games of a series are blocked (fearless draft) — later

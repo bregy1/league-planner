@@ -2,6 +2,15 @@
 
 Newest entry first. One entry per closed change request, plus spec format upgrades.
 
+## 2026-12-28 — v5.0 — CR-0010 Clearer counters and learning list
+
+- **Intent:** The player sees at once what stands behind a number, and finds a champion without scrolling through a list.
+- **Type:** change
+- **Added:** CNTR-013 · **Modified:** CNTR-007, CNTR-008, POOL-005, POOL-007 · **Deprecated:** CNTR-011
+- **Now implemented:** CNTR-007, CNTR-008, CNTR-013, POOL-005, POOL-007
+- **Assumptions:** A-70 to A-72 new, A-68 shortened, A-66 no longer used
+- **Archive:** `changes/archive/2026-12-28-CR-0010-notes-on-counters/`
+
 ## 2026-12-28 — v4.0 — CR-0009 Counters
 
 - **Intent:** The player sees what to play into a pick, which opponents are hard, and what to ban.

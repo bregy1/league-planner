@@ -8,7 +8,7 @@ Dark theme. Source: Claude's mockup, approved by the boss on 2026-12-27; ground 
 | `panel` / `head` | `#14181f` / `#262d39` | Plain box / its header |
 | … champions | `#1b1735` / `#43358c` | Tables of own champions |
 | … after the lane, length | `#0c262e` / `#125a6b` | Situations |
-| … opponents | `#291811` / `#8a3d1c` | Matchups, bans |
+| … opponents | `#291811` / `#8a3d1c` | Matchups |
 | … learning plan | `#0f241a` / `#1e6540`, line `#1c3d2b` | Learning plan |
 | … worth learning | `#121d33` / `#294f96`, line `#213357` | Suggestions |
 | `raise` | `#262c36` | Controls, selected row, track behind bars |

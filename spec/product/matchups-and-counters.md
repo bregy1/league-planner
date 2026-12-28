@@ -1,8 +1,8 @@
 # Matchups and counters (`CNTR`)
 
-What do I play into this pick, which opponents are hard for my champions, and what do I ban?
+What do I play into this pick, and which opponents are hard for my champions?
 
-- **Journeys:** J-04 · **Screens:** SCR-counter, SCR-matchups, SCR-bans · **NFRs:** NFR-PERF-001, NFR-OFFL-001, NFR-PRIV-001, NFR-ACC-001, NFR-INTL-001 · **Mockup:** `../design/mockups/counters.html`
+- **Journeys:** J-04 · **Screens:** SCR-counter, SCR-matchups · **NFRs:** NFR-PERF-001, NFR-OFFL-001, NFR-PRIV-001, NFR-ACC-001, NFR-INTL-001 · **Mockup:** `../design/mockups/counters.html`
 
 All values are win rate points: 25 points equal 1.0 in log-odds (ADR-0005). **General strength** of a champion: its win rate in this role over everybody, as points above or below 50%, from OP.GG; unknown counts as 0. A **lane opponent** of a role is a champion that makes up 0.5% or more of the public games in this role, or that the player met there. "Champion of the pool" means one with the status Main, Playing or Learning (POOL-004).
 
@@ -75,18 +75,21 @@ All values are win rate points: 25 points equal 1.0 in log-odds (ADR-0005). **Ge
 - **Scenarios:**
   - **S1** Given parts that add up to −0.7 or less without the estimate, then the opponent is hard; from +0.7 on it is easy; between them even.
   - **S2** Given the page, then the hardest, the easiest and the most met opponent stand at the top.
-  - **S3** Given the choice of the own champion, then it offers the pool with main role and games, the most played first; opened for the first time, the page shows the most played one.
+  - **S3** Given the choice of the own champion, then a search offers the pool with main role and games, the most played first; opened for the first time, the page shows the most played one.
   - **S4** Given an opponent met in own games but missing in the sources, then it is listed too.
+  - **S5** Given the search for the own champion, when it is opened, then the whole pool is listed; with every letter typed only the names that contain the text remain, still the most played first.
 - **Depends on:** CNTR-004
 
 ### CNTR-008 Every part is visible
 - **Status:** implemented · **Priority:** MVP · **Since:** CR-0009
-- **Requirement:** WHEN a row on SCR-counter or SCR-matchups is chosen, THE SYSTEM SHALL show the parts of its win rate to expect, and the value and number of games of each source. In these two lists a click on a champion chooses its row and does not open its page.
+- **Requirement:** WHEN a row on SCR-counter or SCR-matchups is chosen, THE SYSTEM SHALL show the parts of its win rate to expect, the value and number of games of each source, and which of these come from the player and which from the public numbers. In these two lists a click on a champion chooses its row and does not open its page.
 - **Rationale:** `direction.md`, rule 5: no total nobody can explain.
 - **Scenarios:**
-  - **S1** Given a row, then the average, the own strength on the champion, the opponent in general, the matchup and the own games add up to the total, each rounded to one decimal.
+  - **S1** Given a row, then the average, the own strength on the champion, the opponent in general, the matchup and the own games add up to the total, each rounded to one decimal. The first two and the own games stand under `counter.from.mine`, the others under `counter.from.public`.
   - **S2** Given numbers of an earlier patch or of only one source, then this is said there.
   - **S3** Given the list, then both sources are named with a link and the time they were loaded.
+  - **S4** Given 13 own games of today in the matchup, then the page says that they count for 12%; given fewer than 10, it adds that so few say little.
+  - **S5** Given 9 wins in 13 own games, then the list shows "69% of 13".
 
 ### CNTR-009 Own mark
 - **Status:** implemented · **Priority:** MVP · **Since:** CR-0009
@@ -107,7 +110,8 @@ All values are win rate points: 25 points equal 1.0 in log-odds (ADR-0005). **Ge
   - **S4** Given a long note, then the list shows its beginning and the chosen row all of it.
 
 ### CNTR-011 What should I ban?
-- **Status:** implemented · **Priority:** MVP · **Since:** CR-0009
+- **Status:** deprecated · **Priority:** MVP · **Since:** CR-0009
+- **Removed:** CR-0010 — In solo and flex the boss bans before anyone has picked. Bans come back in the picking section for the team (DRAFT).
 - **Requirement:** THE SYSTEM SHALL list on SCR-bans the lane opponents of the chosen role by their cost: how many points they take from the player's champions, averaged by the games of the last 90 days with each, times how often they are met in this role.
 - **Rationale:** ADR-0005, formula 5. A hard champion nobody plays is not worth a ban.
 - **Scenarios:**
@@ -129,6 +133,17 @@ All values are win rate points: 25 points equal 1.0 in log-odds (ADR-0005). **Ge
   - **S3** Given no public number was ever loaded, then the pages work with the own games, marks and notes.
   - **S4** Given an answer with impossible values (more wins than games, an unknown champion), then these are left out and the stored ones stay.
 - **Depends on:** NFR-OFFL-001
+
+### CNTR-013 Only the public numbers
+- **Status:** implemented · **Priority:** MVP · **Since:** CR-0010
+- **Requirement:** WHILE "Include my results" is not ticked, THE SYSTEM SHALL calculate the win rate in a matchup on SCR-counter and SCR-matchups from the public numbers alone: 50%, plus the general strength of the own champion, minus that of the opponent, plus the merged matchup (CNTR-003).
+- **Rationale:** Boss, 2026-12-28: to switch between "official counters" and "myself playing", because few own games may mislead.
+- **Scenarios:**
+  - **S1** Given Ahri with 51.0% and Zed with 51.2% in general, and a merged matchup of +2.4, then Ahri into Zed is 52.2%, whatever the player's own games say.
+  - **S2** Given it is not ticked, then the order of both lists, the three at the top, the groups hard, even and easy, and the hardest and easiest opponent follow these numbers, and the page names them as public.
+  - **S3** Given it is not ticked, then own record, gold, mark and note are still shown, and the parts of the chosen row say that the own games do not count.
+  - **S4** Given the first visit, then it is ticked; the choice counts for both pages and stays while the app is open.
+- **Depends on:** CNTR-003, CNTR-004
 
 ## Out of scope
 

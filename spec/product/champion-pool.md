@@ -57,12 +57,13 @@ Which champions can I really play, where are the gaps, and what do I learn next?
 
 ### POOL-005 Own rating
 - **Status:** implemented · **Priority:** MVP · **Since:** CR-0007
-- **Requirement:** WHEN the player rates a champion from 1 to 5, THE SYSTEM SHALL keep the rating and show it in the colour of own entries; it never changes the estimate (A-05).
+- **Requirement:** WHEN the player rates a champion from 1 to 5, THE SYSTEM SHALL keep the rating and show it in the colour of own entries, with what each step means: how the player plays this champion compared with their own average, from "clearly worse" (1) over "about the same" (3) to "clearly better" (5). It never changes the estimate (A-05).
 - **Rationale:** J-03 step 2. The player knows things the results do not show, and both stay visible side by side.
 - **Scenarios:**
   - **S1** Given no rating, when 4 is chosen, then 4 of 5 are filled, also after a restart.
   - **S2** Given a rating of 4, when 4 is chosen again, then there is no rating.
-  - **S3** Given only the keyboard, then every rating can be set and removed, and a screen reader says "4 of 5".
+  - **S3** Given only the keyboard, then every rating can be set and removed, and a screen reader says "4 of 5" and its meaning.
+  - **S4** Given the list, then a line above it says what 1, 3 and 5 mean; pointing at a step says its meaning, with the limits of POOL-006.
 
 ### POOL-006 Where my rating and my results disagree
 - **Status:** implemented · **Priority:** MVP · **Since:** CR-0007
@@ -84,6 +85,8 @@ Which champions can I really play, where are the gaps, and what do I learn next?
   - **S4** Given a champion in the plan, then goal and note can be changed and it can be removed; its games are never touched.
   - **S5** Given a goal of 0 or 201, or a longer note, then it is not saved and the field says what is allowed.
   - **S6** Given an empty plan, then a sentence says what it is for.
+  - **S7** Given the dialog "Add champion", when a role is chosen, then all champions played there (A-65) are listed, the most played by everybody first; typing narrows this list, and "All roles" ends it.
+  - **S8** Given the list with the general strength was never loaded, then there is no choice of a role, and the search works as in S1.
 
 ### POOL-008 Worth learning
 - **Status:** implemented · **Priority:** MVP · **Since:** CR-0007

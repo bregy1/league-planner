@@ -14,7 +14,7 @@ It looks and works like an engineering tool (a log viewer, a monitoring console)
    |---|---|---|
    | Solo | Analyse | Overview, Statistics |
    | Solo | Champions | Champion pool (with learning plan), Matchups |
-   | Solo | In game | Counter pick, Bans, Live game |
+   | Solo | In game | Counter pick, Live game |
    | Team | Prepare | Champion matrix, Opponents |
    | Team | Tournament | Draft |
 
