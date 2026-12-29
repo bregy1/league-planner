@@ -63,7 +63,7 @@ export function createKitLoad({ store, communityDragon, sync, counterLoad, clock
     const failed: number[] = []
     let isAnswering = false
     // Only doubtful ones are left: whether the source answers at all shows one that is known. An answer from before says nothing about now.
-    const [proof] = due.every(({ id }) => doubtful.has(id)) ? listed.filter(({ id }) => stored.get(id) === patch) : []
+    const proof = due.length > 0 && due.every(({ id }) => doubtful.has(id)) ? listed.find(({ id }) => stored.get(id) === patch) : undefined
     for (const { id } of proof ? [proof, ...due] : due) {
       await turn(signal)
       try {
@@ -85,10 +85,10 @@ export function createKitLoad({ store, communityDragon, sync, counterLoad, clock
         // One answer that is missing or cannot be read says nothing about the others.
         const isOne = problem === 'notFound' || problem === 'unexpected'
         if (isOne) missedAt.set(id, clock.now())
-        if (isOne && (failed.length < MAX_FAULTS || (doubtful.has(id) && isAnswering))) continue
+        if (isOne && id !== proof?.id && (failed.length < MAX_FAULTS || (doubtful.has(id) && isAnswering))) continue
         // So these answers were not about their champions.
         missedAt.clear()
-        if (isOne) for (const each of failed) doubtful.add(each)
+        if (isOne) for (const each of failed) if (each !== proof?.id) doubtful.add(each)
         await store.recordError('communityDragon', clock.now(), isOne ? 'unexpected' : problem)
         return changed()
       }

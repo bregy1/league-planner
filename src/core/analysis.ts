@@ -48,6 +48,8 @@ export interface PlayerPool {
   player: { id: string; name: string } | null
   /** Known ones first, the highest value on top. Empty as long as no game in the role is there. */
   champions: Playable[]
+  /** Each of the known ones loses clearly to something the opponent takes. False when nobody can say it of one of them. spec: SCOUT-029.S5 */
+  noneIsSafe: boolean
 }
 
 export interface TeamPair extends PlayedPair {
@@ -190,7 +192,8 @@ function poolOf({ picks, places }: DraftAdvice, matchup: MatchupOf): PlayerPool[
       }
     })
     champions.sort((a, b) => Number(a.value === null) - Number(b.value === null) || (b.value === null ? b.games - a.games : b.value - a.value!))
-    return { role, player: places.us.find((place) => place.role === role)!.player, champions }
+    const known = champions.filter(({ value }) => value !== null)
+    return { role, player: places.us.find((place) => place.role === role)!.player, champions, noneIsSafe: known.length > 0 && known.every(({ pick }) => pick === 'late') }
   })
 }
 

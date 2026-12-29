@@ -147,13 +147,13 @@ it('is complete although champions beside each other are missing', async () => {
   expect(asked()).toHaveLength(EVERY.length + 3)
 })
 
-it('does not take a page of a hotel for the end of the list, although nearly everything is stored', async () => {
+it.each([4, 3])('does not take a page of a hotel for the end of the list, although only %i are missing', async (missing) => {
   const list = (await world.store.championList()).map(({ id }) => id)
-  const last = list.slice(-4)
+  const last = list.slice(-missing)
   // Everything else is there. Then only a page of a hotel answers, for hours.
   world.sources.kitFault = (id) => (last.includes(id) ? { status: 503 } : undefined)
   await load()
-  expect(await world.store.kits()).toHaveLength(EVERY.length - 4)
+  expect(await world.store.kits()).toHaveLength(EVERY.length - missing)
   world.sources.kitFault = () => ({ body: '<html>Welcome</html>' })
   for (let hour = 0; hour < 4; hour++) {
     world.pass(HOUR)
@@ -164,6 +164,32 @@ it('does not take a page of a hotel for the end of the list, although nearly eve
   world.pass(HOUR)
   await load()
   expect(await world.store.kits()).toHaveLength(EVERY.length)
+  expect(await source()).toMatchObject({ state: 'working', version: '16.24' })
+})
+
+it('asks for one that is known before the last doubtful one is given up', async () => {
+  const list = (await world.store.championList()).map(({ id }) => id)
+  const last = list.slice(-3)
+  world.sources.kitFault = (id) => (last.includes(id) ? { body: '{"id":1}' } : undefined)
+  await load()
+  expect(await source()).toMatchObject({ state: 'failing' })
+  // Two of them can be read now, the next look ends at the third, and after that the source is gone.
+  world.sources.kitFault = (id) => (id === last[2] ? { status: 503 } : undefined)
+  world.pass(HOUR)
+  await load()
+  expect(await world.store.kits()).toHaveLength(EVERY.length - 1)
+  world.sources.kitFault = () => ({ body: '<html>Welcome</html>' })
+  world.pass(HOUR)
+  const before = asked().length
+  await load()
+  // One look at a known one is enough to see it.
+  expect(asked().slice(before)).toEqual([list[0]])
+  expect(await source()).toMatchObject({ state: 'failing', version: null })
+  // The source is back, and still has nothing about this one.
+  world.sources.kitFault = (id) => (id === last[2] ? { status: 404 } : undefined)
+  world.pass(HOUR)
+  await load()
+  expect(asked().slice(before + 1)).toEqual([list[0], last[2]])
   expect(await source()).toMatchObject({ state: 'working', version: '16.24' })
 })
 

@@ -192,6 +192,16 @@ describe('champions they can play', () => {
     expect(playable(run({ first: { TOP: { ...first.TOP, mastery } }, second }), 'Kled').value).not.toBeNull()
   })
 
+  it('@spec SCOUT-029.S5 "nothing is safe" is said only when it is known of every champion', () => {
+    const setting = { first: { TOP: person('A', [...half('Jax', 20), ...half('Shen', 20), ...half('Ornn', 4)]) }, second: { TOP: person('X', half('Fiora', 40)) } }
+    const none = (...matchups: [string, number][]) => poolIn(run({ ...setting, matchups: matchups.map(([own, points]) => ['TOP', own, 'Fiora', points]) }), 0).noneIsSafe
+    // Ornn with its few games has no say.
+    expect(none(['Jax', -3], ['Shen', -4])).toBe(true)
+    expect(none(['Jax', -3])).toBe(false)
+    expect(none(['Jax', -3], ['Shen', 1])).toBe(false)
+    expect(none()).toBe(false)
+  })
+
   it('@spec SCOUT-029.S3 safe first, pick late, or neither', () => {
     const matchups: Setting['matchups'] = [
       ...([['TOP', 'Jax', 'Fiora', -2], ['TOP', 'Jax', 'Gnar', 3]] as const),
@@ -205,6 +215,7 @@ describe('champions they can play', () => {
     // Nobody knows about Gnar, who could be the one.
     expect(playable(found, 'Shen').pick).toBeNull()
     expect(poolIn(run({ first, matchups }), 0).champions.map(({ pick }) => pick)).toEqual([null, null, null, null])
+    expect(poolIn(found, 0).noneIsSafe).toBe(false)
   })
 
   it('@spec SCOUT-029.S4 at most three reasons, and the champion it loses to is always one of them', () => {
@@ -340,6 +351,8 @@ describe('the facts of the chosen teams', () => {
       expect(found).toHaveLength(5)
       expect(found.filter((each) => each === team)).toHaveLength(1)
     }
+    // Both play the same five: that is less useful than a champion they cannot do without, and takes no turn from it.
+    expect(teamsIn(lone('X'), lone('Y'), 'ban')).toEqual([0, 0, 0, 1, 1])
   })
 
   it('@spec DRAFT-008.S8 @spec SCOUT-025.S3 two enemies: each one is named, and nobody speaks for us', () => {

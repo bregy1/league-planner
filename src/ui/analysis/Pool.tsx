@@ -89,12 +89,9 @@ interface ChampionsProps extends Pick<Props, 'team' | 'onlySafe' | 'onOpen' | 'a
   /** The opponent of the role. */
   foe: string | null
 }
-function Champions({ each: { role, player, champions }, team, foe, onlySafe, onOpen, attempt, locale }: ChampionsProps) {
+function Champions({ each: { role, player, champions, noneIsSafe }, team, foe, onlySafe, onOpen, attempt, locale }: ChampionsProps) {
   const { t } = useTranslation()
   const shown = onlySafe ? champions.filter(({ pick }) => pick === 'first') : champions
-  // With few games there is no value, and no word on whether it is safe (SCOUT-029.S2).
-  const known = champions.filter(({ value }) => value !== null)
-  const noneIsSafe = known.length > 0 && known.every(({ pick }) => pick === 'late')
   return (
     <section data-role={role}>
       <header>
