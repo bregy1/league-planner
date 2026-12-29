@@ -46,6 +46,7 @@ import {
   syncJob,
 } from './schema'
 import { createFixtureStore, type FixtureStore } from './fixtures'
+import { createRealityStore, type RealityStore } from './reality'
 import { createTeamStore, type TeamStore } from './teams'
 
 /** spec: ACC-012.S2, ACC-014.S6 — after so many failed updates a match or its course is given up. */
@@ -83,6 +84,7 @@ export interface Store {
   /** Teams and the accounts only they need. */
   teams: TeamStore
   fixtures: FixtureStore
+  reality: RealityStore
   /** spec: DRAFT-016 — adds the damage of so many stored matches that are not counted yet. Returns how many it went through. */
   countDamage(limit: number, at: number, failed?: (error: unknown) => void): Promise<number>
   /** Damage to champions of each champion over the stored matches, and in how many games. */
@@ -502,6 +504,7 @@ function createStore(sqlite: Database.Database): Store {
   return {
     teams: createTeamStore(db, () => (lastCourses = undefined)),
     fixtures: createFixtureStore(db, (change) => writeFor([], change)),
+    reality: createRealityStore(db, (change) => writeFor([], change)),
     async countDamage(limit, at, failed) {
       const waiting = db
         .select({ id: match.id, outcome: match.outcome, body: matchRaw.body })

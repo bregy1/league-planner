@@ -21,6 +21,7 @@ import { counterInputs, fixtureInputs, poolInputs, teamInputs } from './inputs'
 import { createKeyStore } from './keyStore'
 import { closeLog, logError, logFile, logPageError, logWord, openLog, withLog } from './log'
 import { createPictures, type PictureKind } from './pictures'
+import { createReality, type RealityService } from './reality'
 import { createService, wantedCounters, type Service } from './service'
 import { changeFolder, createLocation, dataFile, lookAt, picturesFolder, sameFolder } from './storage'
 import { createSync } from './sync'
@@ -93,7 +94,7 @@ function createWindow() {
 }
 
 /** What the screens can ask of the core. */
-type Core = Service & TeamService & ComparisonService & FixtureService & Pick<ResultLoad, 'getResults' | 'lookNow'>
+type Core = Service & TeamService & ComparisonService & FixtureService & RealityService & Pick<ResultLoad, 'getResults' | 'lookNow'>
 
 /** Everything that works with the data in one folder. */
 interface OpenData {
@@ -206,7 +207,8 @@ function start() {
     }
     const matches = createFixtures({ store, teamLoad: daysChanged, clock, changed })
     const { getResults, lookNow } = results
-    const service = { ...own, ...teams, ...matches, getResults, lookNow, ...createComparison({ store, teamLoad, counterLoad, clock }) }
+    const { stop: stopReality, ...reality } = createReality({ store, clock, changed, changedOften })
+    const service = { ...own, ...teams, ...matches, ...reality, getResults, lookNow, ...createComparison({ store, teamLoad, counterLoad, clock }) }
     // spec: DRAFT-016 — the damage of the matches that were stored before is counted in small steps, so that nothing waits.
     let counting: NodeJS.Timeout | undefined
     function countDamage(): void {
@@ -228,7 +230,7 @@ function start() {
         data = undefined
         clearInterval(hourly)
         clearTimeout(counting)
-        await Promise.all([sync.stop(), pictures.stop(), counterLoad.stop(), teamLoad.stop(), results.stop()])
+        await Promise.all([sync.stop(), pictures.stop(), counterLoad.stop(), teamLoad.stop(), results.stop(), stopReality()])
         await Promise.allSettled(running)
         // One of those calls may have started an update or a load.
         await sync.stop()
@@ -244,6 +246,7 @@ function start() {
         void teamLoad.stop()
         void counterLoad.stop()
         void results.stop()
+        void stopReality()
         store.close()
       },
     }
@@ -380,6 +383,8 @@ function start() {
   handleData('getResults', fixtureInputs.fixture, (service, ...input) => service.getResults(...input))
   handleData('lookNow', fixtureInputs.fixture, (service, ...input) => service.lookNow(...input))
   handleData('getDraft', fixtureInputs.game, (service, ...input) => service.getDraft(...input))
+  handleData('getReality', nothing, (service) => service.getReality())
+  handleData('workOutReality', nothing, (service) => service.workOutReality())
   handleData('addAccount', z.tuple([text, z.enum(REGION_IDS)]), (service, ...input) => service.addAccount(...input))
   handleData('reconnectAccount', z.tuple([id, text]), (service, ...input) => service.reconnectAccount(...input))
   handleData('removeAccount', z.tuple([id]), (service, ...input) => service.removeAccount(...input))

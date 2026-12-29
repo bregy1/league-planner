@@ -57,6 +57,7 @@ Every row has a UUID and `updated_at`, so that sharing in v2 needs no rebuild.
 | `match`, `match_player` | One row per match, ten rows for its players, with the values the statistics need; own rows link to `account` | yes |
 | `match_raw` | Compressed original answer from Riot, so new statistics need no new download | yes |
 | `match_course` | Gold, CS, experience and level of all ten players per minute (A-34), with the number of failed tries | yes |
+| `reality` | The last result of the reality check as one row: when, from how many games, and its sums (REAL-001) | yes |
 | `mastery` | Points per account and champion | yes |
 | `pool_entry` | Champion, role, status, own rating, goal, note | yes, shared in v2 |
 | `matchup_note` | Own champion, opponent, mark, note | yes, private |
