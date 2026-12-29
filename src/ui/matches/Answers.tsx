@@ -1,10 +1,11 @@
-import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { firstPicks, helpAgainst, leftOf, PAIR_IDS, pairsOf, thinOf, type Left, type PairId, type Question } from '../../core/draft'
-import type { Role } from '../../core/match'
+import { ROLES, type Role } from '../../core/match'
 import { TIE, type Champion } from '../../core/types'
 import { Choice } from '../Choice'
-import { Column, Named, Short } from '../comparison/Panel'
+import { HelpTable } from '../comparison/Details'
+import { Named, Short } from '../comparison/Panel'
+import { SortHeading, useSorting } from '../SortHeading'
 import { count, decimal, wholeNumber } from '../time'
 import { Points } from '../values'
 import { WeWantIt, wantedByUs } from './Advice'
@@ -53,29 +54,6 @@ function Nothing({ reason }: { reason: Missing }) {
   return <p>{t(`draft.missing.${reason}.text`)}</p>
 }
 
-/** A table of champions, each with its player. */
-function Table({ head, columns, children }: { head: string; columns: { text: string; meaning?: string }[]; children: ReactNode }) {
-  return (
-    <table className="answers">
-      <thead>
-        <tr>
-          <th scope="col">{head}</th>
-          {columns.map(({ text, meaning }) =>
-            meaning ? (
-              <Column key={text} text={text} meaning={meaning} />
-            ) : (
-              <th key={text} scope="col">
-                {text}
-              </th>
-            ),
-          )}
-        </tr>
-      </thead>
-      <tbody>{children}</tbody>
-    </table>
-  )
-}
-
 /** spec: DRAFT-014, SCOUT-015 */
 function Bans({ subject: { page, advice }, attempt, locale }: Props) {
   const { t } = useTranslation()
@@ -86,33 +64,30 @@ function Bans({ subject: { page, advice }, attempt, locale }: Props) {
     <>
       <Short
         list={advice.ban}
-        locale={locale}
-        table={(shown) => (
-          <Table
-            head={t('draft.ban.head')}
-            columns={[
-              { text: t('draft.chance'), meaning: t('draft.chance.them') },
-              { text: t('draft.value'), meaning: t('draft.value.them') },
-              { text: t('draft.planB') },
-            ]}
-          >
-            {shown.map((ban) => (
-              <tr key={ban.champion.id}>
-                <th scope="row">
-                  <Named champions={[ban.champion]} attempt={attempt}>
-                    {who(t, ban)}
-                  </Named>
-                  {wantedByUs(advice, ban.champion.id) && <WeWantIt />}
-                </th>
-                <td>{percent(t, locale, ban.chance)}</td>
-                <td>
-                  <Points value={ban.value} locale={locale} />
-                </td>
-                <td className="text">{ban.planB?.name ?? t('draft.none')}</td>
-              </tr>
-            ))}
-          </Table>
+        label={t('draft.ban.head')}
+        head={t('draft.ban.head')}
+        name={({ champion }) => champion.name}
+        columns={[
+          { text: t('draft.chance'), meaning: t('draft.chance.them'), value: ({ chance }) => chance },
+          { text: t('draft.value'), meaning: t('draft.value.them'), value: ({ value }) => value },
+          { text: t('draft.planB'), value: ({ planB }) => planB && planB.name, rising: true },
+        ]}
+        row={(ban) => (
+          <tr key={ban.champion.id}>
+            <th scope="row">
+              <Named champions={[ban.champion]} attempt={attempt}>
+                {who(t, ban)}
+              </Named>
+              {wantedByUs(advice, ban.champion.id) && <WeWantIt />}
+            </th>
+            <td>{percent(t, locale, ban.chance)}</td>
+            <td>
+              <Points value={ban.value} locale={locale} />
+            </td>
+            <td className="text">{ban.planB?.name ?? t('draft.none')}</td>
+          </tr>
         )}
+        locale={locale}
       />
       <p className="dim">{t('draft.ban.hint')}</p>
     </>
@@ -124,6 +99,7 @@ function Pair({ subject: { picked, pair, foes }, onPair, onFoes, attempt, locale
   const { t } = useTranslation()
   const { roles, against, rows } = pairsOf(picked, pair, foes)
   const one = (value: number) => decimal(locale, value, 1)
+  const column = (name: 'own' | 'lane' | 'together' | 'total') => ({ text: t(`draft.pair.${name}`), meaning: t(`draft.pair.${name}.meaning`) })
   return (
     <>
       <div className="asking">
@@ -158,28 +134,33 @@ function Pair({ subject: { picked, pair, foes }, onPair, onFoes, attempt, locale
           <Short
             key={pair}
             list={rows}
-            locale={locale}
-            table={(shown) => (
-              <Table head={t('draft.pair.ours')} columns={(['own', 'lane', 'together', 'total'] as const).map((column) => ({ text: t(`draft.pair.${column}`), meaning: t(`draft.pair.${column}.meaning`) }))}>
-                {shown.map(({ champions, own, lane, known, total, tie, together }) => (
-                  <tr key={champions.map(({ id }) => id).join()}>
-                    <th scope="row">
-                      <Named champions={champions} attempt={attempt} />
-                    </th>
-                    <td>{one(own)}</td>
-                    <td>
-                      {!known && '~ '}
-                      <Points value={lane} locale={locale} />
-                    </td>
-                    <td>{together ? t('draft.pair.record', { won: wholeNumber(locale, together.wins), n: wholeNumber(locale, together.games) }) : t('draft.pair.new')}</td>
-                    <td>
-                      {one(total)}
-                      {tie && <small>{t('draft.pair.tie')}</small>}
-                    </td>
-                  </tr>
-                ))}
-              </Table>
+            label={t('draft.pair.ours')}
+            head={t('draft.pair.ours')}
+            name={({ champions }) => champions.map(({ name }) => name).join()}
+            columns={[
+              { ...column('own'), value: ({ own }) => own },
+              { ...column('lane'), value: ({ lane }) => lane },
+              { ...column('together'), value: ({ together }) => together && together.games },
+              { ...column('total'), value: ({ total }) => total },
+            ]}
+            row={({ champions, own, lane, known, total, tie, together }) => (
+              <tr key={champions.map(({ id }) => id).join()}>
+                <th scope="row">
+                  <Named champions={champions} attempt={attempt} />
+                </th>
+                <td>{one(own)}</td>
+                <td>
+                  {!known && '~ '}
+                  <Points value={lane} locale={locale} />
+                </td>
+                <td>{together ? t('draft.pair.record', { won: wholeNumber(locale, together.wins), n: wholeNumber(locale, together.games) }) : t('draft.pair.new')}</td>
+                <td>
+                  {one(total)}
+                  {tie && <small>{t('draft.pair.tie')}</small>}
+                </td>
+              </tr>
             )}
+            locale={locale}
           />
           <p className="dim">{t('draft.pair.hint', { n: TIE })}</p>
           {rows.some(({ known }) => !known) && <p className="dim">{t('draft.pair.unknown')}</p>}
@@ -196,6 +177,7 @@ function Counter({ subject: { page, advice, foe }, choice, onFoe, attempt, local
   const ours = placeOf(advice, 'us', foe.role)
   const counters = countersOf(page, advice, foe)
   const help = helpAgainst(page, foe.role, foe.champion.id)
+  const column = (name: 'own' | 'matchup' | 'total') => ({ text: t(`draft.counter.${name}`), meaning: t(`draft.counter.${name}.meaning`) })
   const option = (each: Foe) => {
     const name = `${each.champion.name}, ${who(t, placeOf(advice, 'them', each.role))}`
     return [foeKey(each), each.chance === null ? t('draft.counter.picked', { name }) : name] as const
@@ -215,25 +197,29 @@ function Counter({ subject: { page, advice, foe }, choice, onFoe, attempt, local
         <Short
           key={foeKey(foe)}
           list={counters}
-          locale={locale}
-          table={(shown) => (
-            <Table head={t('draft.counter.head', { name: who(t, ours) })} columns={(['own', 'matchup', 'total'] as const).map((column) => ({ text: t(`draft.counter.${column}`), meaning: t(`draft.counter.${column}.meaning`) }))}>
-              {shown.map(({ champion, games, own, matchup, total }) => (
-                <tr key={champion.id}>
-                  <th scope="row">
-                    <Named champions={[champion]} attempt={attempt}>
-                      {t('stat.games', count(locale, games))}
-                    </Named>
-                  </th>
-                  <td>{decimal(locale, own, 1)}</td>
-                  <td>
-                    <Points value={matchup} locale={locale} />
-                  </td>
-                  <td>{decimal(locale, total, 1)}</td>
-                </tr>
-              ))}
-            </Table>
+          label={t('draft.counter.head', { name: who(t, ours) })}
+          head={t('draft.counter.head', { name: who(t, ours) })}
+          name={({ champion }) => champion.name}
+          columns={[
+            { ...column('own'), value: ({ own }) => own },
+            { ...column('matchup'), value: ({ matchup }) => matchup },
+            { ...column('total'), value: ({ total }) => total },
+          ]}
+          row={({ champion, games, own, matchup, total }) => (
+            <tr key={champion.id}>
+              <th scope="row">
+                <Named champions={[champion]} attempt={attempt}>
+                  {t('stat.games', count(locale, games))}
+                </Named>
+              </th>
+              <td>{decimal(locale, own, 1)}</td>
+              <td>
+                <Points value={matchup} locale={locale} />
+              </td>
+              <td>{decimal(locale, total, 1)}</td>
+            </tr>
           )}
+          locale={locale}
         />
       )}
       <h3>{t('draft.help')}</h3>
@@ -241,16 +227,7 @@ function Counter({ subject: { page, advice, foe }, choice, onFoe, attempt, local
         <p className="dim">{t('draft.help.none')}</p>
       ) : (
         <>
-          <ul className="help">
-            {help.map(({ role, player, champion, games, wins }) => (
-              <li key={`${role} ${champion.id}`}>
-                <Named champions={[champion]} attempt={attempt}>
-                  {who(t, { player, role })}
-                </Named>
-                <span>{t('draft.help.won', { won: wholeNumber(locale, wins), n: wholeNumber(locale, games) })}</span>
-              </li>
-            ))}
-          </ul>
+          <HelpTable key={foeKey(foe)} rows={help} who={(row) => who(t, row)} {...{ attempt, locale }} />
           <p className="dim">{t('draft.help.about')}</p>
         </>
       )}
@@ -262,54 +239,52 @@ function Counter({ subject: { page, advice, foe }, choice, onFoe, attempt, local
 function First({ subject: { page, open, advice }, attempt, locale }: Props) {
   const { t } = useTranslation()
   const rows = firstPicks(advice, page)
+  const column = (name: 'own' | 'matchups' | 'ahead' | 'worst') => ({ text: t(`draft.first.${name}`), meaning: t(`draft.first.${name}.meaning`) })
   if (hasFive(advice, 'us')) return <p>{t('draft.first.allPicked')}</p>
   if (rows.length === 0) return <Nothing reason={missingIn(open, ['us', 'them'])} />
   return (
     <>
       <Short
         list={rows}
-        locale={locale}
-        table={(shown) => (
-          <Table
-            head={t('draft.first.head')}
-            columns={[
-              { text: t('draft.first.own'), meaning: t('draft.first.own.meaning') },
-              { text: t('draft.first.matchups'), meaning: t('draft.first.matchups.meaning') },
-              { text: t('draft.first.ahead'), meaning: t('draft.first.ahead.meaning') },
-              { text: t('draft.first.worst'), meaning: t('draft.first.worst.meaning') },
-            ]}
-          >
-            {shown.map(({ role, player, champion, own, matchups, ahead, worst, hard, of }) => (
-              <tr key={`${role} ${champion.id}`}>
-                <th scope="row">
-                  <Named champions={[champion]} attempt={attempt}>
-                    {who(t, { player, role })}
-                  </Named>
-                </th>
-                <td>
-                  <Points value={own} locale={locale} />
-                </td>
-                <td>
-                  <Points value={matchups} locale={locale} />
-                </td>
-                <td>
-                  <Points value={ahead} locale={locale} />
-                </td>
-                <td>
-                  {worst ? (
-                    <>
-                      <Points value={worst.matchup} locale={locale} />
-                      <small>{worst.champion.name}</small>
-                      <small>{t('draft.first.hard', { n: wholeNumber(locale, hard), m: wholeNumber(locale, of) })}</small>
-                    </>
-                  ) : (
-                    <small>{t('draft.first.unknown')}</small>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </Table>
+        label={t('draft.first.head')}
+        head={t('draft.first.head')}
+        name={({ champion }) => champion.name}
+        columns={[
+          { ...column('own'), value: ({ own }) => own },
+          { ...column('matchups'), value: ({ matchups }) => matchups },
+          { ...column('ahead'), value: ({ ahead }) => ahead },
+          { ...column('worst'), value: ({ worst }) => worst && worst.matchup },
+        ]}
+        row={({ role, player, champion, own, matchups, ahead, worst, hard, of }) => (
+          <tr key={`${role} ${champion.id}`}>
+            <th scope="row">
+              <Named champions={[champion]} attempt={attempt}>
+                {who(t, { player, role })}
+              </Named>
+            </th>
+            <td>
+              <Points value={own} locale={locale} />
+            </td>
+            <td>
+              <Points value={matchups} locale={locale} />
+            </td>
+            <td>
+              <Points value={ahead} locale={locale} />
+            </td>
+            <td>
+              {worst ? (
+                <>
+                  <Points value={worst.matchup} locale={locale} />
+                  <small>{worst.champion.name}</small>
+                  <small>{t('draft.first.hard', { n: wholeNumber(locale, hard), m: wholeNumber(locale, of) })}</small>
+                </>
+              ) : (
+                <small>{t('draft.first.unknown')}</small>
+              )}
+            </td>
+          </tr>
         )}
+        locale={locale}
       />
       <p className="dim">{t('draft.first.hint')}</p>
     </>
@@ -356,32 +331,30 @@ function Losses({ subject: { page, advice }, attempt, locale }: Props) {
     <>
       <Short
         list={advice.risk}
-        locale={locale}
-        table={(shown) => (
-          <Table
-            head={t('draft.lose.head')}
-            columns={[
-              { text: t('draft.chance'), meaning: t('draft.chance.us') },
-              { text: t('draft.value'), meaning: t('draft.value.us') },
-              { text: t('draft.planB') },
-            ]}
-          >
-            {shown.map((loss) => (
-              <tr key={loss.champion.id}>
-                <th scope="row">
-                  <Named champions={[loss.champion]} attempt={attempt}>
-                    {who(t, loss)}
-                  </Named>
-                </th>
-                <td>{percent(t, locale, loss.chance)}</td>
-                <td>
-                  <Points value={-loss.value} locale={locale} />
-                </td>
-                <td className="text">{loss.planB?.name ?? t('draft.none')}</td>
-              </tr>
-            ))}
-          </Table>
+        label={t('draft.lose.head')}
+        head={t('draft.lose.head')}
+        name={({ champion }) => champion.name}
+        columns={[
+          { text: t('draft.chance'), meaning: t('draft.chance.us'), value: ({ chance }) => chance },
+          // It is shown as a loss.
+          { text: t('draft.value'), meaning: t('draft.value.us'), value: ({ value }) => -value },
+          { text: t('draft.planB'), value: ({ planB }) => planB && planB.name, rising: true },
+        ]}
+        row={(loss) => (
+          <tr key={loss.champion.id}>
+            <th scope="row">
+              <Named champions={[loss.champion]} attempt={attempt}>
+                {who(t, loss)}
+              </Named>
+            </th>
+            <td>{percent(t, locale, loss.chance)}</td>
+            <td>
+              <Points value={-loss.value} locale={locale} />
+            </td>
+            <td className="text">{loss.planB?.name ?? t('draft.none')}</td>
+          </tr>
         )}
+        locale={locale}
       />
       <p className="dim">{t('draft.lose.hint')}</p>
     </>
@@ -391,6 +364,11 @@ function Losses({ subject: { page, advice }, attempt, locale }: Props) {
 /** spec: DRAFT-007 */
 function WhatIsLeft({ subject: { page, next, gone, advice }, fearless, attempt }: Props) {
   const { t } = useTranslation()
+  const { sorted, by } = useSorting({
+    role: ({ role }: Left) => ROLES.indexOf(role),
+    ours: ({ us }) => us && us.champions.length,
+    theirs: ({ them }) => them && them.champions.length,
+  })
   const names = new Map<number, Champion>()
   for (const { champion } of [...advice.places.us, ...advice.places.them]) if (champion) names.set(champion.id, champion)
   for (const champion of [...advice.gone, ...page.lanes.flatMap(({ ours, theirs }) => [...ours, ...theirs]).map((use) => use.champion)]) names.set(champion.id, champion)
@@ -401,13 +379,13 @@ function WhatIsLeft({ subject: { page, next, gone, advice }, fearless, attempt }
       <table className="answers left">
         <thead>
           <tr>
-            <th scope="col">{t('draft.left.role')}</th>
-            <th scope="col">{t('draft.left.ours')}</th>
-            <th scope="col">{t('draft.left.theirs')}</th>
+            <SortHeading {...by} column="role" text={t('draft.left.role')} rising />
+            <SortHeading {...by} column="ours" text={t('draft.left.ours')} />
+            <SortHeading {...by} column="theirs" text={t('draft.left.theirs')} />
           </tr>
         </thead>
         <tbody>
-          {leftOf(next).map(({ role, us, them }) => (
+          {sorted(leftOf(next)).map(({ role, us, them }) => (
             <tr key={role}>
               <th scope="row">{t(`role.${role}`)}</th>
               <Faces side={us} attempt={attempt} />

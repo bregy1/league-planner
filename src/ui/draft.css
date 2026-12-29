@@ -946,6 +946,8 @@
   color: var(--ink-dim);
 }
 .matches .body {
+  --panel: var(--questions);
+  --row: 38px;
   display: grid;
   gap: 6px;
   max-width: 786px;
@@ -986,10 +988,6 @@
 .matches .answers td {
   text-align: end;
 }
-.matches .answers .term {
-  display: inline-block;
-  color: inherit;
-}
 .matches .answers td {
   font-family: 'IBM Plex Mono', monospace;
 }
@@ -1023,20 +1021,6 @@
 .matches .body .portrait {
   width: 28px;
   height: 28px;
-}
-.matches .help {
-  display: grid;
-  gap: 4px;
-}
-.matches .help li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-.matches .help small {
-  display: block;
-  color: var(--ink-dim);
 }
 .matches .bars {
   display: grid;

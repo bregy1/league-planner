@@ -29,6 +29,9 @@ export function Gold({ value, t, locale }: { value: number | null; t: TFunction;
   return <span className={colourOf(value)}>{show(t, locale, 'gold', value)}</span>
 }
 
+/** What a record such as "5–1" sorts by: how many more were won than lost. Without a game it is missing. */
+export const balance = ({ wins, losses }: { wins: number; losses: number }) => (wins + losses > 0 ? wins - losses : null)
+
 /** Mastery in short, such as "312k". spec: POOL-009 */
 export function points(t: TFunction, locale: string, value: number | null): string {
   if (!value) return t('source.none')

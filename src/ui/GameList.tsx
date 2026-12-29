@@ -1,7 +1,10 @@
 import { useTranslation } from 'react-i18next'
+import { ROLES } from '../core/match'
 import { shownName } from '../core/rules'
 import type { Account, Champion as ChampionData, RecentGame } from '../core/types'
 import { Champion } from './Champion'
+import { Scroll } from './Scroll'
+import { SortHeading, useSorting } from './SortHeading'
 import { day } from './time'
 import { useNow } from './useNow'
 import { Gold, show } from './values'
@@ -27,60 +30,79 @@ export function GameList({ title, games, all, onMore, onChampion, accounts, atte
   const { t } = useTranslation()
   const now = useNow()
   const none = t('source.none')
+  const { sorted, by } = useSorting(
+    {
+      result: ({ win }: RecentGame) => Number(win),
+      champion: ({ champion }) => champion.name,
+      opponent: ({ opponent }) => opponent && opponent.name,
+      role: ({ role }) => role && ROLES.indexOf(role),
+      score: ({ kills }) => kills,
+      kda: ({ kda }) => kda,
+      cs: ({ cs }) => cs,
+      gold: ({ gold }) => gold,
+      vision: ({ vision }) => vision,
+      queue: ({ queue }) => t(`queue.${queue}`),
+      account: ({ accountId }) => shownName(accountId, accounts),
+      when: ({ startedAt }) => startedAt,
+    },
+    { column: 'when', descending: true },
+  )
   return (
     <>
       <section className="panel flush" aria-label={title}>
         <header>
           <h2>{title}</h2>
         </header>
-        <table className="games recent">
-          <thead>
-            <tr>
-              <th scope="col">{t('stat.recent.result')}</th>
-              {onChampion && <th scope="col">{t('stat.recent.champion')}</th>}
-              <th scope="col">{t('stat.recent.opponent')}</th>
-              <th scope="col">{t('stat.recent.role')}</th>
-              <th scope="col" className="number">{t('stat.recent.score')}</th>
-              <th scope="col" className="number">{t('stat.kda')}</th>
-              <th scope="col" className="number">{t('stat.cs')}</th>
-              <th scope="col" className="number">{t('stat.gold')}</th>
-              <th scope="col" className="number">{t('stat.vision')}</th>
-              <th scope="col">{t('stat.recent.queue')}</th>
-              <th scope="col">{t('stat.recent.account')}</th>
-              <th scope="col" className="number">{t('stat.recent.when')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {games.map((game) => (
-              <tr key={game.id} className={game.win ? 'won' : 'lost'}>
-                <td>
-                  <abbr className={game.win ? 'result good' : 'result bad'} title={t(game.win ? 'stat.win' : 'stat.loss')}>
-                    {t(game.win ? 'stat.win.short' : 'stat.loss.short')}
-                  </abbr>
-                </td>
-                {onChampion && (
-                  <td>
-                    <Champion champion={game.champion} attempt={attempt} onOpen={onChampion} />
-                  </td>
-                )}
-                <td>{game.opponent ? <Champion champion={game.opponent} attempt={attempt} /> : none}</td>
-                <td>{game.role ? t(`role.${game.role}`) : none}</td>
-                <td className="number score">{`${game.kills} / ${game.deaths} / ${game.assists}`}</td>
-                <td className="number">{show(t, locale, 'kda', game.kda)}</td>
-                <td className="number">{show(t, locale, 'cs', game.cs)}</td>
-                <td className="number">
-                  <Gold value={game.gold} t={t} locale={locale} />
-                </td>
-                <td className="number">{show(t, locale, 'vision', game.vision)}</td>
-                <td>{t(`queue.${game.queue}`)}</td>
-                <td className="account" title={shownName(game.accountId, accounts)}>
-                  {shownName(game.accountId, accounts)}
-                </td>
-                <td className="number">{day(t, locale, game.startedAt, now)}</td>
+        <Scroll rows={games.length} label={title}>
+          <table className="games recent">
+            <thead>
+              <tr>
+                <SortHeading {...by} column="result" text={t('stat.recent.result')} />
+                {onChampion && <SortHeading {...by} column="champion" text={t('stat.recent.champion')} rising />}
+                <SortHeading {...by} column="opponent" text={t('stat.recent.opponent')} rising />
+                <SortHeading {...by} column="role" text={t('stat.recent.role')} rising />
+                <SortHeading {...by} column="score" text={t('stat.recent.score')} className="number" />
+                <SortHeading {...by} column="kda" text={t('stat.kda')} className="number" />
+                <SortHeading {...by} column="cs" text={t('stat.cs')} className="number" />
+                <SortHeading {...by} column="gold" text={t('stat.gold')} className="number" />
+                <SortHeading {...by} column="vision" text={t('stat.vision')} className="number" />
+                <SortHeading {...by} column="queue" text={t('stat.recent.queue')} rising />
+                <SortHeading {...by} column="account" text={t('stat.recent.account')} rising />
+                <SortHeading {...by} column="when" text={t('stat.recent.when')} className="number" />
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {sorted(games).map((game) => (
+                <tr key={game.id} className={game.win ? 'won' : 'lost'}>
+                  <td>
+                    <abbr className={game.win ? 'result good' : 'result bad'} title={t(game.win ? 'stat.win' : 'stat.loss')}>
+                      {t(game.win ? 'stat.win.short' : 'stat.loss.short')}
+                    </abbr>
+                  </td>
+                  {onChampion && (
+                    <td>
+                      <Champion champion={game.champion} attempt={attempt} onOpen={onChampion} />
+                    </td>
+                  )}
+                  <td>{game.opponent ? <Champion champion={game.opponent} attempt={attempt} /> : none}</td>
+                  <td>{game.role ? t(`role.${game.role}`) : none}</td>
+                  <td className="number score">{`${game.kills} / ${game.deaths} / ${game.assists}`}</td>
+                  <td className="number">{show(t, locale, 'kda', game.kda)}</td>
+                  <td className="number">{show(t, locale, 'cs', game.cs)}</td>
+                  <td className="number">
+                    <Gold value={game.gold} t={t} locale={locale} />
+                  </td>
+                  <td className="number">{show(t, locale, 'vision', game.vision)}</td>
+                  <td>{t(`queue.${game.queue}`)}</td>
+                  <td className="account" title={shownName(game.accountId, accounts)}>
+                    {shownName(game.accountId, accounts)}
+                  </td>
+                  <td className="number">{day(t, locale, game.startedAt, now)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Scroll>
       </section>
       {games.length < all && (
         <button className="showMore" type="button" onClick={onMore}>

@@ -6,6 +6,7 @@ import { Box } from './Box'
 import { Champion } from './Champion'
 import { Choice } from './Choice'
 import { Rating } from './Rating'
+import { Scroll } from './Scroll'
 import { SortHeading, type Sorting } from './SortHeading'
 import { day, wholeNumber } from './time'
 import { Tip } from './Tip'
@@ -46,8 +47,8 @@ export function MyChampions({ rows, average, role, view, onView, onChampion, onR
   const axis = axisOf(rows, average)
   const shown = sortPool(role ? rows.filter((row) => row.role === role) : rows, sorting.column, sorting.descending)
 
-  const heading = (column: PoolColumn, text: string, meaning: string, className = 'number') => (
-    <SortHeading {...{ column, text, meaning, className, sorting }} onSort={(next) => onView({ ...view, sorting: next })} />
+  const heading = (column: PoolColumn, text: string, meaning?: string, className = 'number') => (
+    <SortHeading rising={column === 'name' || column === 'role'} {...{ column, text, meaning, className, sorting }} onSort={(next) => onView({ ...view, sorting: next })} />
   )
   const winRate = (value: number) => show(t, locale, 'winRate', value)
   const line = (row: PoolRow) => (
@@ -97,53 +98,55 @@ export function MyChampions({ rows, average, role, view, onView, onChampion, onR
           <p className="legend">
             {t('pool.rating.legend', { worst: t('pool.rating.step.1'), same: t('pool.rating.step.3'), best: t('pool.rating.step.5') })}
           </p>
-          <table className="games">
-            <thead>
-              <tr>
-                {heading('name', t('stat.by.champion'), t('stat.sort.name'), '')}
-                {heading('role', t('stat.by.role'), t('pool.role.meaning'), '')}
-                {heading('games', t('stat.games'), t('pool.games.meaning'))}
-                {heading('winRate', t('stat.winRate'), t('stat.winRate.meaning'))}
-                {heading('estimate', t('pool.estimate'), t('pool.estimate.meaning'))}
-                {heading('difference', t('pool.difference'), t('pool.difference.meaning'), 'number less')}
-                <td className="scale">
-                  <span className="marks" aria-hidden="true">
-                    {axis.marks.map((mark) => (
-                      <span key={mark} style={{ left: axis.at(mark) }}>
-                        {show(t, locale, 'winRate', mark, 0)}
-                      </span>
-                    ))}
-                  </span>
-                </td>
-                {heading('lastPlayedAt', t('pool.lastPlayedAt'), t('pool.lastPlayedAt.meaning'))}
-                {heading('mastery', t('pool.mastery'), t('pool.mastery.meaning'), 'number less')}
-                {heading('rating', t('pool.rating'), t('pool.rating.meaning'), '')}
-                <th scope="col">{t('pool.check')}</th>
-                <th scope="col">{t('pool.status')}</th>
-              </tr>
-            </thead>
-            {/* All in one, so that a row that changes its group stays the same one and keeps the focus. */}
-            <tbody>
-              {POOL_STATUSES.flatMap((status) => {
-                const group = shown.filter((row) => row.status === status)
-                if (group.length === 0) return []
-                const closed = status === 'parked' && !parked
-                const title = (
-                  <tr key={status} className="divider">
-                    <th colSpan={COLUMNS} scope="rowgroup">
-                      {t('pool.group', { status: t(`pool.status.${status}`), n: wholeNumber(locale, group.length) })}
-                      {status === 'parked' && (
-                        <button className="quiet" type="button" onClick={() => onView({ ...view, parked: !parked })}>
-                          {t(parked ? 'pool.parked.hide' : 'pool.parked.show')}
-                        </button>
-                      )}
-                    </th>
-                  </tr>
-                )
-                return [title, ...(closed ? [] : group.map(line))]
-              })}
-            </tbody>
-          </table>
+          <Scroll rows={shown.filter((row) => parked || row.status !== 'parked').length} label={t('pool.mine')}>
+            <table className="games">
+              <thead>
+                <tr>
+                  {heading('name', t('stat.by.champion'), t('stat.sort.name'), '')}
+                  {heading('role', t('stat.by.role'), t('pool.role.meaning'), '')}
+                  {heading('games', t('stat.games'), t('pool.games.meaning'))}
+                  {heading('winRate', t('stat.winRate'), t('stat.winRate.meaning'))}
+                  {heading('estimate', t('pool.estimate'), t('pool.estimate.meaning'))}
+                  {heading('difference', t('pool.difference'), t('pool.difference.meaning'), 'number less')}
+                  <td className="scale">
+                    <span className="marks" aria-hidden="true">
+                      {axis.marks.map((mark) => (
+                        <span key={mark} style={{ left: axis.at(mark) }}>
+                          {show(t, locale, 'winRate', mark, 0)}
+                        </span>
+                      ))}
+                    </span>
+                  </td>
+                  {heading('lastPlayedAt', t('pool.lastPlayedAt'), t('pool.lastPlayedAt.meaning'))}
+                  {heading('mastery', t('pool.mastery'), t('pool.mastery.meaning'), 'number less')}
+                  {heading('rating', t('pool.rating'), t('pool.rating.meaning'), '')}
+                  {heading('check', t('pool.check'), undefined, '')}
+                  {heading('status', t('pool.status'), undefined, '')}
+                </tr>
+              </thead>
+              {/* All in one, so that a row that changes its group stays the same one and keeps the focus. */}
+              <tbody>
+                {POOL_STATUSES.flatMap((status) => {
+                  const group = shown.filter((row) => row.status === status)
+                  if (group.length === 0) return []
+                  const closed = status === 'parked' && !parked
+                  const title = (
+                    <tr key={status} className="divider">
+                      <th colSpan={COLUMNS} scope="rowgroup">
+                        {t('pool.group', { status: t(`pool.status.${status}`), n: wholeNumber(locale, group.length) })}
+                        {status === 'parked' && (
+                          <button className="quiet" type="button" onClick={() => onView({ ...view, parked: !parked })}>
+                            {t(parked ? 'pool.parked.hide' : 'pool.parked.show')}
+                          </button>
+                        )}
+                      </th>
+                    </tr>
+                  )
+                  return [title, ...(closed ? [] : group.map(line))]
+                })}
+              </tbody>
+            </table>
+          </Scroll>
         </>
       )}
     </Box>

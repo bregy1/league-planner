@@ -62,8 +62,10 @@ export function Overview({ onAllChampions, ...page }: Props) {
                 </button>
               </header>
               <ShortTable
+                title={t('stat.mostPlayed')}
                 heading={t('stat.by.champion')}
                 blocks={[all ? played : played.slice(0, FIRST)]}
+                start={{ column: 'games', descending: true }}
                 name={({ champion }) => <Champion champion={champion!} attempt={attempt} onOpen={openChampion} />}
                 locale={locale}
               />
@@ -73,6 +75,7 @@ export function Overview({ onAllChampions, ...page }: Props) {
                 <h2>{t('stat.splits')}</h2>
               </header>
               <ShortTable
+                title={t('stat.splits')}
                 heading={t('stat.splits.name')}
                 blocks={[data.queues, data.roles]}
                 name={({ key }) => (data.queues.some((queue) => queue.key === key) ? t(`queue.${key}`) : t(`role.${key}`))}

@@ -309,6 +309,7 @@
   "draft.help": "Help from the other roles",
   "draft.help.about": "Our own ranked games with it on the other side. First the one who did best against their own average.",
   "draft.help.who": "{{name}}, {{role}}",
+  "draft.help.record": "Won",
   "draft.help.won": "{{won}} of {{n}} won",
   "draft.help.none": "Nobody in another role has 5 games against it on one champion.",
   "draft.first.head": "Furthest ahead first",

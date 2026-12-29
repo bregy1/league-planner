@@ -1,13 +1,15 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ROLES } from '../core/match'
 import { OFTEN, sortMatchups } from '../core/stats'
 import { OPPONENTS, type Matchup, type OpponentKind } from '../core/types'
 import { Edge } from './Breakdown'
 import { Champion } from './Champion'
 import { Choice } from './Choice'
+import { Scroll } from './Scroll'
+import { SortHeading, useSorting } from './SortHeading'
 import { wholeNumber } from './time'
-import { Tip } from './Tip'
-import { Gold, show } from './values'
+import { balance, Gold, show } from './values'
 
 /** Rows before all are asked for. */
 const FIRST = 7
@@ -49,7 +51,8 @@ export function Matchups({ matchups, shown, chosen, onChoose, attempt, locale }:
       ) : (
         <div className="sides">
           {(['hardest', 'best'] as const).map((first) => (
-            <Side key={first} {...{ matchups, first, amount, shown, attempt, locale }} />
+            // Another kind of opponent has other columns.
+            <Side key={`${first} ${shown}`} {...{ matchups, first, amount, shown, attempt, locale }} />
           ))}
         </div>
       )}
@@ -65,54 +68,60 @@ interface SideProps extends Pick<Props, 'matchups' | 'shown' | 'attempt' | 'loca
 function Side({ matchups, first, amount, shown, attempt, locale }: SideProps) {
   const { t } = useTranslation()
   const rows = useMemo(() => sortMatchups(matchups, first).slice(0, amount), [matchups, first, amount])
+  const { sorted, by } = useSorting({
+    name: ({ champions }: Matchup) => champions.map(({ name }) => name).join(),
+    role: ({ roles }) => (roles[0] ? ROLES.indexOf(roles[0]) : null),
+    games: ({ games }) => games,
+    record: balance,
+    winRate: ({ winRate }) => winRate,
+    gold: ({ gold }) => gold,
+  })
   return (
     <section className={first} aria-label={t(`matchups.${first}`)}>
       <h3>{t(`matchups.${first}`)}</h3>
-      <table className="games">
-        <thead>
-          <tr>
-            <th scope="col">{t('stat.by.opponent')}</th>
-            {shown === 'any' && <th scope="col">{t('stat.by.role')}</th>}
-            <th scope="col" className="number">{t('stat.games')}</th>
-            <th scope="col" className="number">{t('stat.record.short')}</th>
-            <th scope="col" className="number">{t('stat.winRate')}</th>
-            <th scope="col" className="number">
-              <Tip className="sort" text={t('stat.gold.meaning')}>
-                {t(shown === 'lane' ? 'stat.gold' : 'matchups.gold')}
-              </Tip>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(({ key, champions, roles, games, wins, losses, winRate, gold }) => {
-            const played = roles.map((role) => t(`role.${role}`)).join(', ') || t('source.none')
-            return (
-              <tr key={key} className={games < OFTEN ? 'few' : undefined}>
-                <th scope="row">
-                  <span className="pairOf">
-                    {champions.map((champion) => (
-                      <Champion key={champion.id} champion={champion} attempt={attempt} />
-                    ))}
-                  </span>
-                </th>
-                {shown === 'any' && (
-                  <td className="roles" title={played}>
-                    {played}
+      <Scroll rows={rows.length} label={t(`matchups.${first}`)}>
+        <table className="games">
+          <thead>
+            <tr>
+              <SortHeading {...by} column="name" text={t('stat.by.opponent')} rising />
+              {shown === 'any' && <SortHeading {...by} column="role" text={t('stat.by.role')} rising />}
+              <SortHeading {...by} column="games" text={t('stat.games')} className="number" />
+              <SortHeading {...by} column="record" text={t('stat.record.short')} className="number" />
+              <SortHeading {...by} column="winRate" text={t('stat.winRate')} className="number" />
+              <SortHeading {...by} column="gold" text={t(shown === 'lane' ? 'stat.gold' : 'matchups.gold')} meaning={t('stat.gold.meaning')} className="number" />
+            </tr>
+          </thead>
+          <tbody>
+            {sorted(rows).map(({ key, champions, roles, games, wins, losses, winRate, gold }) => {
+              const played = roles.map((role) => t(`role.${role}`)).join(', ') || t('source.none')
+              return (
+                <tr key={key} className={games < OFTEN ? 'few' : undefined}>
+                  <th scope="row">
+                    <span className="pairOf">
+                      {champions.map((champion) => (
+                        <Champion key={champion.id} champion={champion} attempt={attempt} />
+                      ))}
+                    </span>
+                  </th>
+                  {shown === 'any' && (
+                    <td className="roles" title={played}>
+                      {played}
+                    </td>
+                  )}
+                  <td className="number played">{wholeNumber(locale, games)}</td>
+                  <td className="number">{`${wholeNumber(locale, wins)}–${wholeNumber(locale, losses)}`}</td>
+                  <td className="number">
+                    {show(t, locale, 'winRate', winRate)} {shown !== 'duo' && <Edge winRate={winRate} />}
                   </td>
-                )}
-                <td className="number played">{wholeNumber(locale, games)}</td>
-                <td className="number">{`${wholeNumber(locale, wins)}–${wholeNumber(locale, losses)}`}</td>
-                <td className="number">
-                  {show(t, locale, 'winRate', winRate)} {shown !== 'duo' && <Edge winRate={winRate} />}
-                </td>
-                <td className="number">
-                  <Gold value={gold} t={t} locale={locale} />
-                </td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
+                  <td className="number">
+                    <Gold value={gold} t={t} locale={locale} />
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </Scroll>
     </section>
   )
 }

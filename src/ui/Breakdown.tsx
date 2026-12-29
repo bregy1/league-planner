@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { FEW, sortGroups } from '../core/stats'
 import type { Account, Champion as ChampionData, Group, Grouping, SortColumn } from '../core/types'
 import { Champion } from './Champion'
+import { Scroll } from './Scroll'
 import { SortHeading, type Sorting } from './SortHeading'
 import { count, wholeNumber } from './time'
 import { Gold, groupName, show } from './values'
@@ -35,6 +36,7 @@ export function Breakdown({ groups, grouping, sorting, onSort, onChampion, accou
     <SortHeading
       key={column}
       className={column === 'name' || column === 'last' ? '' : 'number'}
+      rising={column === 'name'}
       {...{ column, text, meaning, sorting, onSort }}
     />
   )
@@ -65,25 +67,27 @@ export function Breakdown({ groups, grouping, sorting, onSort, onChampion, accou
     </tr>
   )
   return (
-    <table className="games breakdown">
-      <thead>
-        <tr>
-          {heading('name', t(`stat.by.${grouping}`), t('stat.sort.name'))}
-          {COLUMNS.map((column) => heading(column, t(`stat.${column}`), t(`stat.${column}.meaning`)))}
-        </tr>
-      </thead>
-      {rows.length > few.length && <tbody>{rows.filter(({ games }) => games >= FEW).map(row)}</tbody>}
-      {few.length > 0 && (
-        <tbody>
-          <tr className="divider">
-            <th colSpan={COLUMNS.length + 1} scope="rowgroup">
-              {t('stat.few', { ...count(locale, few.length), few: FEW })}
-            </th>
+    <Scroll rows={rows.length} label={t('stat.breakdown')}>
+      <table className="games breakdown">
+        <thead>
+          <tr>
+            {heading('name', t(`stat.by.${grouping}`), t('stat.sort.name'))}
+            {COLUMNS.map((column) => heading(column, t(`stat.${column}`), t(`stat.${column}.meaning`)))}
           </tr>
-          {few.map(row)}
-        </tbody>
-      )}
-    </table>
+        </thead>
+        {rows.length > few.length && <tbody>{rows.filter(({ games }) => games >= FEW).map(row)}</tbody>}
+        {few.length > 0 && (
+          <tbody>
+            <tr className="divider">
+              <th colSpan={COLUMNS.length + 1} scope="rowgroup">
+                {t('stat.few', { ...count(locale, few.length), few: FEW })}
+              </th>
+            </tr>
+            {few.map(row)}
+          </tbody>
+        )}
+      </table>
+    </Scroll>
   )
 }
 

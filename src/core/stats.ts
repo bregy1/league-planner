@@ -1,4 +1,5 @@
 import { ROLES, seasonOf, type QueueName, type Role } from './match'
+import { sortBy } from './sort'
 import {
   LANES,
   LENGTHS,
@@ -178,17 +179,9 @@ export function groupGames(games: Game[], grouping: Grouping): Group[] {
 
 /** spec: STAT-013 — equal rows: more games first, then by name. A missing value is last in both directions. */
 export function sortGroups(groups: Group[], column: SortColumn, descending: boolean, nameOf: (group: Group) => string): Group[] {
-  const names = new Map(groups.map((group) => [group, nameOf(group)]))
-  const byName = (a: Group, b: Group) => names.get(a)!.localeCompare(names.get(b)!)
-  const value = (group: Group) =>
-    column === 'name' ? 0 : column === 'last' ? group.last.filter(Boolean).length : group[column]
-  const direction = descending ? -1 : 1
-  return groups.toSorted((a, b) => {
-    if (column === 'name') return direction * byName(a, b)
-    const [x, y] = [value(a), value(b)]
-    if (x === null || y === null) return Number(x === null) - Number(y === null) || b.games - a.games || byName(a, b)
-    return direction * (x - y) || b.games - a.games || byName(a, b)
-  })
+  if (column === 'name') return sortBy(groups, nameOf, descending)
+  const usual = sortBy(sortBy(groups, nameOf, false), ({ games }) => games, true)
+  return sortBy(usual, (group) => (column === 'last' ? group.last.filter(Boolean).length : group[column]), descending)
 }
 
 /** spec: STAT-014 */

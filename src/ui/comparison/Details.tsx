@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
-import { CLEAR_LANE, helpAgainst } from '../../core/draft'
+import { CLEAR_LANE, helpAgainst, type Met } from '../../core/draft'
 import type { Role } from '../../core/match'
 import type { Answer, BanValue, ComparisonPage, Lane, LanePlayer, OurChampion, TheirChampion } from '../../core/team'
 import { TIE, type Champion as Data } from '../../core/types'
@@ -8,9 +8,9 @@ import { Champion } from '../Champion'
 import { oneDecimal } from '../counters'
 import { count, decimal, wholeNumber } from '../time'
 import { Tip } from '../Tip'
-import { Difference, Points, points, show } from '../values'
+import { balance, Difference, Points, points, show } from '../values'
 import { allOf, laneOf, listed, rankName, whole, type Lanes } from './chosen'
-import { Big, Column, Named, Short } from './Panel'
+import { Big, Named, Short } from './Panel'
 
 /** What the parts below share. SCR-player shows them beside its table. spec: SCOUT-016, SCOUT-017, DRAFT-003 */
 interface Part {
@@ -138,46 +138,41 @@ export function Answers({ lane: { them, us }, own, open, their: { champion: enem
       </>
     )
   }
-  function about({ games: n, few, tie }: Answer, index: number) {
-    const games = t('stat.games', count(locale, n))
-    if (few) return t('comparison.games.few', { games })
-    if (index === 0) return t('comparison.answers.best', { games })
-    return tie ? t('comparison.answers.tie', { games }) : games
+  function about(answer: Answer) {
+    const games = t('stat.games', count(locale, answer.games))
+    if (answer.few) return t('comparison.games.few', { games })
+    if (answer === answers[0]) return t('comparison.answers.best', { games })
+    return answer.tie ? t('comparison.answers.tie', { games }) : games
   }
   return (
     <>
       <h3>{title}</h3>
       <Short
         list={answers}
-        locale={locale}
-        table={(shown) => (
-          <Pairs shown={shown}>
-            <thead>
-              <tr>
-                <th scope="col">{t('comparison.answers.ours')}</th>
-                <Heading name="own" />
-                <Heading name="matchup" />
-                <Heading name="total" />
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((answer, index) => (
-                <tr key={answer.champion.id}>
-                  <th scope="row">
-                    <Named champions={[answer.champion]} attempt={attempt}>
-                      {about(answer, index)}
-                    </Named>
-                  </th>
-                  <td>{decimal(locale, answer.own, 1)}</td>
-                  <td>
-                    <Matchup pair={answer} enemy={enemy} locale={locale} />
-                  </td>
-                  <td>{decimal(locale, answer.total, 1)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </Pairs>
+        label={title}
+        head={t('comparison.answers.ours')}
+        name={({ champion }) => champion.name}
+        columns={[
+          { ...heading(t, 'own'), value: ({ own }) => own },
+          { ...heading(t, 'matchup'), value: ({ matchup }) => matchup },
+          { ...heading(t, 'total'), value: ({ total }) => total },
+        ]}
+        row={(answer) => (
+          <tr key={answer.champion.id}>
+            <th scope="row">
+              <Named champions={[answer.champion]} attempt={attempt}>
+                {about(answer)}
+              </Named>
+            </th>
+            <td>{decimal(locale, answer.own, 1)}</td>
+            <td>
+              <Matchup pair={answer} enemy={enemy} locale={locale} />
+            </td>
+            <td>{decimal(locale, answer.total, 1)}</td>
+          </tr>
         )}
+        foot={(shown) => <Unsure shown={shown} />}
+        locale={locale}
       />
     </>
   )
@@ -203,41 +198,49 @@ export function Help({ page, role, foe, attempt, locale }: HelpProps) {
       ) : (
         <>
           <p className="dim">{t('draft.help.about')}</p>
-          <Short
-            list={rows}
-            locale={locale}
-            table={(shown) => (
-              <table className="answers" aria-label={t('draft.help')}>
-                <tbody>
-                  {shown.map(({ role, player, champion, games, wins }) => (
-                    <tr key={`${role} ${champion.id}`}>
-                      <th scope="row">
-                        <Named champions={[champion]} attempt={attempt}>
-                          {t('draft.help.who', { name: player, role: t(`role.${role}`) })}
-                        </Named>
-                      </th>
-                      <td>{t('draft.help.won', { won: wholeNumber(locale, wins), n: wholeNumber(locale, games) })}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          />
+          <HelpTable {...{ rows, attempt, locale }} who={({ player, role }) => t('draft.help.who', { name: player, role: t(`role.${role}`) })} />
         </>
       )}
     </>
   )
 }
 
-/** A table with a line that explains the "~" in it, because a tip is easy to miss. spec: SCOUT-014.S4 */
-function Pairs({ shown, children }: { shown: Pairing[]; children: ReactNode }) {
+interface HelpTableProps {
+  rows: Met[]
+  /** The player, as the page names them. */
+  who(row: Met): string
+  attempt: string
+  locale: string
+}
+
+export function HelpTable({ rows, who, attempt, locale }: HelpTableProps) {
   const { t } = useTranslation()
   return (
-    <>
-      <table className="answers">{children}</table>
-      {shown.some(({ known, matchup }) => !known && matchup !== null) && <p className="dim">{t('comparison.unknown.line')}</p>}
-    </>
+    <Short
+      list={rows}
+      label={t('draft.help')}
+      head={t('stat.by.champion')}
+      name={({ champion }) => champion.name}
+      columns={[{ text: t('draft.help.record'), value: ({ games, wins }) => balance({ wins, losses: games - wins }) }]}
+      row={(row) => (
+        <tr key={`${row.role} ${row.champion.id}`}>
+          <th scope="row">
+            <Named champions={[row.champion]} attempt={attempt}>
+              {who(row)}
+            </Named>
+          </th>
+          <td>{t('draft.help.won', { won: wholeNumber(locale, row.wins), n: wholeNumber(locale, row.games) })}</td>
+        </tr>
+      )}
+      locale={locale}
+    />
   )
+}
+
+/** Explains the "~" in a table, because a tip is easy to miss. spec: SCOUT-014.S4 */
+function Unsure({ shown }: { shown: Pairing[] }) {
+  const { t } = useTranslation()
+  return shown.some(({ known, matchup }) => !known && matchup !== null) && <p className="dim">{t('comparison.unknown.line')}</p>
 }
 
 /** What the opponent changes. Without anything about the pair it says so. spec: SCOUT-014.S4 */
@@ -253,10 +256,10 @@ function Matchup({ pair: { matchup, known }, enemy: { name }, locale }: { pair: 
   )
 }
 
-function Heading({ name }: { name: 'own' | 'matchup' | 'total' }) {
-  const { t } = useTranslation()
-  return <Column text={t(`comparison.answers.${name}`)} meaning={t(`comparison.answers.${name}.meaning`, { n: TIE })} />
-}
+const heading = (t: TFunction, name: 'own' | 'matchup' | 'total') => ({
+  text: t(`comparison.answers.${name}`),
+  meaning: t(`comparison.answers.${name}.meaning`, { n: TIE }),
+})
 
 /** spec: SCOUT-017 */
 export function Against({ lane: { them }, use: { against, estimate }, attempt, locale }: Part & { use: OurChampion }) {
@@ -273,39 +276,34 @@ export function Against({ lane: { them }, use: { against, estimate }, attempt, l
           <p className="dim">{t('comparison.estimate.of', { n: show(t, locale, 'winRate', estimate) })}</p>
           <Short
             list={against}
-            locale={locale}
-            table={(shown) => (
-              <Pairs shown={shown}>
-                <thead>
-                  <tr>
-                    <th scope="col">{t('comparison.versus.theirs')}</th>
-                    <Heading name="matchup" />
-                    <Heading name="total" />
-                    <th scope="col">
-                      <Tip className="term" text={t('comparison.versus.lane.meaning', { n: CLEAR_LANE })}>
-                        {t('comparison.versus.lane')}
-                      </Tip>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {shown.map((pair) => (
-                    <tr key={pair.champion.id}>
-                      <th scope="row">
-                        <Champion champion={pair.champion} attempt={attempt} />
-                      </th>
-                      <td>
-                        <Matchup pair={pair} enemy={pair.champion} locale={locale} />
-                      </td>
-                      <td>{decimal(locale, pair.total, 1)}</td>
-                      <td>
-                        <Kind pair={pair} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </Pairs>
+            label={t('comparison.versus', { name })}
+            head={t('comparison.versus.theirs')}
+            name={({ champion }) => champion.name}
+            columns={[
+              { ...heading(t, 'matchup'), value: ({ matchup }) => matchup },
+              { ...heading(t, 'total'), value: ({ total }) => total },
+              {
+                text: t('comparison.versus.lane'),
+                meaning: t('comparison.versus.lane.meaning', { n: CLEAR_LANE }),
+                value: ({ known, matchup }) => (known ? matchup : null),
+              },
+            ]}
+            row={(pair) => (
+              <tr key={pair.champion.id}>
+                <th scope="row">
+                  <Champion champion={pair.champion} attempt={attempt} />
+                </th>
+                <td>
+                  <Matchup pair={pair} enemy={pair.champion} locale={locale} />
+                </td>
+                <td>{decimal(locale, pair.total, 1)}</td>
+                <td>
+                  <Kind pair={pair} />
+                </td>
+              </tr>
             )}
+            foot={(shown) => <Unsure shown={shown} />}
+            locale={locale}
           />
         </>
       )}

@@ -309,6 +309,7 @@
   "draft.help": "Hilfe aus den anderen Rollen",
   "draft.help.about": "Unsere eigenen Ranglistenspiele mit ihm auf der anderen Seite. Zuerst, wer sich gegenüber dem eigenen Durchschnitt am meisten gesteigert hat.",
   "draft.help.who": "{{name}}, {{role}}",
+  "draft.help.record": "Gewonnen",
   "draft.help.won": "{{won}} von {{n}} gewonnen",
   "draft.help.none": "Niemand in einer anderen Rolle hat 5 Spiele mit einem Champion gegen ihn.",
   "draft.first.head": "Am weitesten vorne zuerst",

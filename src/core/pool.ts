@@ -1,4 +1,5 @@
 import { ROLES, type Role } from './match'
+import { sortBy, type Value } from './sort'
 import { likelyRange, matchups, OFTEN, sortMatchups, type Game } from './stats'
 import {
   FEW,
@@ -269,19 +270,20 @@ export function learningPlan(games: Game[], entries: PoolEntry[]): Learning[] {
     })
 }
 
-/** spec: POOL-001.S5 — unknown values last in both directions, equal ones by games and then by name. */
+const CHECKS: Partial<Record<RatingCheck, number>> = { below: 0, matches: 1, above: 2 }
+
+/** What a column of the pool sorts by. A rating that was not given, or cannot be compared yet, is missing. */
+function valueIn(row: PoolRow, column: PoolColumn): Value {
+  if (column === 'name') return row.champion.name
+  if (column === 'role') return row.role && ROLES.indexOf(row.role)
+  if (column === 'check') return CHECKS[row.check] ?? null
+  // The group says what the status is, and the column whether the player chose it.
+  if (column === 'status') return Number(row.chosen)
+  return row[column]
+}
+
+/** spec: POOL-001.S5, SET-013 — equal ones by games and then by name. */
 export function sortPool(rows: PoolRow[], column: PoolColumn, descending: boolean): PoolRow[] {
-  const byName = (a: PoolRow, b: PoolRow) => a.champion.name.localeCompare(b.champion.name)
-  const value = (row: PoolRow) => {
-    if (column === 'name') return 0
-    if (column === 'role') return row.role === null ? null : ROLES.indexOf(row.role)
-    return row[column]
-  }
-  const direction = descending ? -1 : 1
-  return rows.toSorted((a, b) => {
-    if (column === 'name') return direction * byName(a, b)
-    const [x, y] = [value(a), value(b)]
-    if (x === null || y === null) return Number(x === null) - Number(y === null) || b.games - a.games || byName(a, b)
-    return direction * (x - y) || b.games - a.games || byName(a, b)
-  })
+  const usual = sortBy(sortBy(rows, ({ champion }) => champion.name, false), ({ games }) => games, true)
+  return sortBy(usual, (row) => valueIn(row, column), descending)
 }

@@ -4,8 +4,9 @@ import { FEW, type MatchupRow } from '../core/types'
 import { Box } from './Box'
 import { Portrait } from './Champion'
 import { oneDecimal } from './counters'
+import { Scroll } from './Scroll'
+import { SortHeading, useSorting } from './SortHeading'
 import { wholeNumber } from './time'
-import { Tip } from './Tip'
 import { Difference, Points, show } from './values'
 
 /** So many points fill one half of the drawing. */
@@ -28,11 +29,25 @@ interface Props {
 /** My champions against one enemy. spec: CNTR-005, CNTR-008.S5, CNTR-009, CNTR-010.S4, CNTR-013 */
 export function MatchupTable({ title, hint, rows, ownResults, chosen, onChoose, attempt, locale, children }: Props) {
   const { t } = useTranslation()
+  const { sorted, by } = useSorting(
+    {
+      name: ({ champion }: MatchupRow) => champion.name,
+      expect: ({ total }) => total,
+      // The general strength alone says nothing about the pair.
+      matchup: ({ lane, parts }) => (parts.matchup === null ? null : lane),
+      games: ({ wins, losses }) => wins + losses || null,
+      skill: ({ parts }) => parts.champion,
+      mark: ({ mark }) => mark && t(`counter.kind.${mark}`),
+      note: ({ note }) => note || null,
+    },
+    { column: 'expect', descending: true },
+  )
+  const listed = sorted(rows)
 
   /** One stop for the Tab key, so that the box with the parts is close; the arrow keys go through the rows. */
   function move(event: KeyboardEvent<HTMLElement>) {
     const step = { ArrowDown: 1, ArrowUp: -1 }[event.key]
-    const next = step && (event.target as HTMLElement).dataset.row && rows[rows.indexOf(chosen) + step]
+    const next = step && (event.target as HTMLElement).dataset.row && listed[listed.indexOf(chosen) + step]
     if (!next) return
     event.preventDefault()
     onChoose(next)
@@ -80,30 +95,31 @@ export function MatchupTable({ title, hint, rows, ownResults, chosen, onChoose, 
       </tr>
     )
   }
-  const heading = (text: string, meaning: string) => (
-    <th scope="col" className="number">
-      <Tip className="sort" text={meaning}>
-        {text}
-      </Tip>
-    </th>
-  )
   return (
     <Box className="champs" title={title} hint={hint}>
-      <table className="games matchups" onKeyDown={move}>
-        <thead>
-          <tr>
-            <th scope="col">{t('stat.by.champion')}</th>
-            {heading(t('counter.expect'), t(ownResults ? 'counter.expect.meaning' : 'counter.expect.public'))}
-            <td className="drawn" />
-            {heading(t('counter.matchup'), t('counter.matchup.meaning'))}
-            {heading(t('counter.games'), t('counter.games.meaning', { few: FEW }))}
-            {heading(t(ownResults ? 'counter.skill' : 'counter.general'), t(ownResults ? 'counter.skill.meaning' : 'counter.general.meaning'))}
-            <th scope="col" className="ownMark">{t('counter.mark')}</th>
-            <th scope="col">{t('counter.note')}</th>
-          </tr>
-        </thead>
-        <tbody>{rows.map(line)}</tbody>
-      </table>
+      <Scroll rows={rows.length} label={title}>
+        <table className="games matchups" onKeyDown={move}>
+          <thead>
+            <tr>
+              <SortHeading {...by} column="name" text={t('stat.by.champion')} rising />
+              <SortHeading {...by} column="expect" text={t('counter.expect')} meaning={t(ownResults ? 'counter.expect.meaning' : 'counter.expect.public')} className="number" />
+              <td className="drawn" />
+              <SortHeading {...by} column="matchup" text={t('counter.matchup')} meaning={t('counter.matchup.meaning')} className="number" />
+              <SortHeading {...by} column="games" text={t('counter.games')} meaning={t('counter.games.meaning', { few: FEW })} className="number" />
+              <SortHeading
+                {...by}
+                column="skill"
+                text={t(ownResults ? 'counter.skill' : 'counter.general')}
+                meaning={t(ownResults ? 'counter.skill.meaning' : 'counter.general.meaning')}
+                className="number"
+              />
+              <SortHeading {...by} column="mark" text={t('counter.mark')} rising className="ownMark" />
+              <SortHeading {...by} column="note" text={t('counter.note')} rising />
+            </tr>
+          </thead>
+          <tbody>{listed.map(line)}</tbody>
+        </table>
+      </Scroll>
       {children}
     </Box>
   )

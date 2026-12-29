@@ -222,7 +222,7 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 every page works by key
   expect(menu.low).toEqual([])
   await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: 'Remove', exact: true })).toBeHidden()
-  await page.getByRole('button', { name: 'Win rate' }).focus()
+  await page.getByRole('region', { name: 'Key numbers' }).getByRole('button', { name: 'Win rate' }).focus()
   await expect(page.getByRole('tooltip')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('tooltip')).toHaveCount(0)

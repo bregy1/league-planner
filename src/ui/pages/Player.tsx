@@ -11,6 +11,7 @@ import { usePlayer, type PlayerPage } from '../comparison/useFacts'
 import { pictureAttempt } from '../PageBar'
 import { PageName } from '../PageName'
 import { PageSymbol } from '../PageSymbol'
+import { Scroll } from '../Scroll'
 import { SortHeading, type Sorting } from '../SortHeading'
 import type { OpenPlayer, TeamProps } from '../teams'
 import { count, day, wholeNumber } from '../time'
@@ -239,43 +240,45 @@ function Champions({ uses, use: chosen, player, byMastery, onChoose, attempt, lo
   const [chosenSorting, onSort] = useState<Sorting<UseColumn> | null>(null)
   const sorting = chosenSorting ?? { column: byMastery ? ('mastery' as const) : ('games' as const), descending: true }
   const heading = (column: UseColumn, className: string) => (
-    <SortHeading key={column} {...{ column, className, sorting, onSort }} text={t(`player.${column}`)} meaning={t(`player.${column}.meaning`)} />
+    <SortHeading key={column} rising={column === 'name'} {...{ column, className, sorting, onSort }} text={t(`player.${column}`)} meaning={t(`player.${column}.meaning`)} />
   )
   const none = t('source.none')
   return (
-    <table className="games pl-table" aria-label={t('player.champions', { name: player.name })}>
-      <thead>
-        <tr>
-          {heading('name', '')}
-          {USE_COLUMNS.map((column) => heading(column, 'number'))}
-        </tr>
-      </thead>
-      <tbody>
-        {sortUses(uses, sorting).map((use) => {
-          const { champion, games, share, winRate, plays, mastery, last14Days, lastPlayedAt, few } = use
-          const isChosen = use === chosen
-          return (
-            <tr key={champion.id} data-chosen={isChosen || undefined} data-few={(few && !byMastery) || undefined}>
-              <th scope="row">
-                <button type="button" className="champion" aria-current={isChosen || undefined} onClick={() => onChoose(champion)}>
-                  <Portrait champion={champion} attempt={attempt} />
-                  <span>{champion.name}</span>
-                </button>
-                <Marks use={use} />
-              </th>
-              <td className="number">{byMastery ? none : wholeNumber(locale, games)}</td>
-              <td className="number">{byMastery ? none : show(t, locale, 'winRate', 100 * share, 0)}</td>
-              <td className="number">{byMastery ? none : show(t, locale, 'winRate', winRate, 0)}</td>
-              <td className="number">
-                <Points value={plays} locale={locale} />
-              </td>
-              <td className="number">{points(t, locale, mastery)}</td>
-              <td className="number">{byMastery ? none : wholeNumber(locale, last14Days)}</td>
-              <td className="number">{lastPlayedAt === null ? none : day(t, locale, lastPlayedAt, now)}</td>
-            </tr>
-          )
-        })}
-      </tbody>
-    </table>
+    <Scroll rows={uses.length} label={t('player.champions', { name: player.name })}>
+      <table className="games pl-table" aria-label={t('player.champions', { name: player.name })}>
+        <thead>
+          <tr>
+            {heading('name', '')}
+            {USE_COLUMNS.map((column) => heading(column, 'number'))}
+          </tr>
+        </thead>
+        <tbody>
+          {sortUses(uses, sorting).map((use) => {
+            const { champion, games, share, winRate, plays, mastery, last14Days, lastPlayedAt, few } = use
+            const isChosen = use === chosen
+            return (
+              <tr key={champion.id} data-chosen={isChosen || undefined} data-few={(few && !byMastery) || undefined}>
+                <th scope="row">
+                  <button type="button" className="champion" aria-current={isChosen || undefined} onClick={() => onChoose(champion)}>
+                    <Portrait champion={champion} attempt={attempt} />
+                    <span>{champion.name}</span>
+                  </button>
+                  <Marks use={use} />
+                </th>
+                <td className="number">{byMastery ? none : wholeNumber(locale, games)}</td>
+                <td className="number">{byMastery ? none : show(t, locale, 'winRate', 100 * share, 0)}</td>
+                <td className="number">{byMastery ? none : show(t, locale, 'winRate', winRate, 0)}</td>
+                <td className="number">
+                  <Points value={plays} locale={locale} />
+                </td>
+                <td className="number">{points(t, locale, mastery)}</td>
+                <td className="number">{byMastery ? none : wholeNumber(locale, last14Days)}</td>
+                <td className="number">{lastPlayedAt === null ? none : day(t, locale, lastPlayedAt, now)}</td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </Scroll>
   )
 }

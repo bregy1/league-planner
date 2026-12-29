@@ -6,7 +6,10 @@ import { LastResults } from './Breakdown'
 import { Champion } from './Champion'
 import { Menu } from './Menu'
 import { PlanDialog } from './PlanDialog'
+import { Scroll } from './Scroll'
+import { SortHeading, useSorting } from './SortHeading'
 import { wholeNumber } from './time'
+import { balance } from './values'
 
 interface Props {
   plan: Learning[]
@@ -20,6 +23,13 @@ export function LearningPlan({ plan, onChampion, attempt, locale }: Props) {
   const { t } = useTranslation()
   /** The champion to change, or null to add one. */
   const [editing, setEditing] = useState<Learning | null>()
+  const { sorted, by } = useSorting({
+    name: ({ champion }: Learning) => champion.name,
+    goal: ({ games, goal }) => games / goal,
+    record: balance,
+    last: ({ last }) => (last.length > 0 ? last.filter(Boolean).length : null),
+    note: ({ note }) => note || null,
+  })
   return (
     <>
       <Box
@@ -34,23 +44,25 @@ export function LearningPlan({ plan, onChampion, attempt, locale }: Props) {
         {plan.length === 0 ? (
           <p className="note">{t('pool.plan.none')}</p>
         ) : (
-          <table className="games">
-            <thead>
-              <tr>
-                <th scope="col">{t('stat.by.champion')}</th>
-                <th scope="col">{t('pool.plan.goal')}</th>
-                <th scope="col" className="number">{t('stat.record')}</th>
-                <th scope="col">{t('stat.last')}</th>
-                <th scope="col" className="wide">{t('pool.plan.note')}</th>
-                <td />
-              </tr>
-            </thead>
-            <tbody>
-              {plan.map((entry) => (
-                <Row key={entry.champion.id} {...{ entry, onChampion, attempt, locale }} onChange={() => setEditing(entry)} />
-              ))}
-            </tbody>
-          </table>
+          <Scroll rows={plan.length} label={t('pool.plan')}>
+            <table className="games">
+              <thead>
+                <tr>
+                  <SortHeading {...by} column="name" text={t('stat.by.champion')} rising />
+                  <SortHeading {...by} column="goal" text={t('pool.plan.goal')} />
+                  <SortHeading {...by} column="record" text={t('stat.record')} className="number" />
+                  <SortHeading {...by} column="last" text={t('stat.last')} />
+                  <SortHeading {...by} column="note" text={t('pool.plan.note')} rising className="wide" />
+                  <td />
+                </tr>
+              </thead>
+              <tbody>
+                {sorted(plan).map((entry) => (
+                  <Row key={entry.champion.id} {...{ entry, onChampion, attempt, locale }} onChange={() => setEditing(entry)} />
+                ))}
+              </tbody>
+            </table>
+          </Scroll>
         )}
       </Box>
       {editing !== undefined && (

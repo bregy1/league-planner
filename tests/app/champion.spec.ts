@@ -78,8 +78,11 @@ test('@spec STAT-015.S3 SET-012.S2 the way back leads to the page as it was left
   await expect(rows).toHaveCount(40)
   const clicked = rows.nth(33).getByRole('button', { name: 'Ahri' })
   await clicked.scrollIntoViewIfNeeded()
-  const before = await scrolled(page)
-  expect(before).toBeGreaterThan(300)
+  /** The page, and the table in its box. */
+  const places = async () => [await scrolled(page), await region(page, 'Recent games').locator('.scroll').evaluate(({ scrollTop }) => scrollTop)]
+  const before = await places()
+  expect(before[0]).toBeGreaterThan(100)
+  expect(before[1]).toBeGreaterThan(300)
 
   // Three ways: "Back", the first part of the name, and the marked page in the sidebar.
   const outer = page.getByRole('main').getByRole('button', { name: 'Overview', exact: true })
@@ -93,7 +96,7 @@ test('@spec STAT-015.S3 SET-012.S2 the way back leads to the page as it was left
     await way.click()
     await expect(heading(page)).toHaveText('Overview')
     await expect(rows).toHaveCount(40)
-    expect(await scrolled(page)).toBe(before)
+    expect(await places()).toEqual(before)
     await expect(chosen(page, 'Queue')).toHaveText('All queues')
   }
   await clicked.click()
