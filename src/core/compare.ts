@@ -191,7 +191,7 @@ function answering(us: PlayerSide, input: CompareInput): (enemy: Champion) => An
   const counters = createCounters({
     games: us.player.games,
     average: us.average,
-    values: input.values,
+    values: input.values.filter(({ role }) => role === us.role),
     strength: input.strength,
     notes: [],
     champions: input.champions,

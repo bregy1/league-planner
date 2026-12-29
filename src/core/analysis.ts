@@ -7,7 +7,7 @@ import { ROLES, type Role } from './match'
 import { LANE_AHEAD, LEADS, planOf, type Ahead, type FoundPlan, type PlanSide, type Who } from './plan'
 import { reasonsBefore, type EarlyReason } from './reasons'
 import { FEW } from './stats'
-import type { ComparisonPage, Lane } from './team'
+import type { ComparisonPage, Lane, TeamMatch } from './team'
 import { BRINGS, type Brings, type Trait, type Traits } from './traits'
 import type { Champion } from './types'
 
@@ -122,6 +122,37 @@ export interface Analysis extends Pick<ComparisonPage, 'lanes' | 'bans' | 'answe
   alone: Alone | null
   /** A question without a fact is left out. */
   facts: { question: FactQuestion; facts: AnalysedFact[] }[]
+}
+
+/** A team that can be chosen on SCR-facts. spec: SCOUT-025 */
+export interface TeamChoice {
+  id: string
+  /** Empty for the own team. */
+  name: string
+  own: boolean
+  /** The next match against it, or the last one. */
+  match: TeamMatch | null
+  archived: boolean
+}
+export interface TeamChoices {
+  /** The own team first, then the others in the order of SCR-teams, those of the archive at the end. */
+  teams: TeamChoice[]
+  /** The team of the next match. */
+  next: string | null
+}
+
+export interface AnalysedTeam extends TeamAnalysis, Pick<TeamChoice, 'id' | 'name' | 'match'> {
+  /** When every player was looked at the last time. Null before that. */
+  loadedAt: number | null
+  /** Matches of its players are still to come. */
+  loading: boolean
+}
+
+/** SCR-facts, and what SCR-player says about somebody in it. */
+export interface AnalysisPage extends Omit<Analysis, 'teams'>, Pick<ComparisonPage, 'unplaced' | 'met' | 'public'> {
+  teams: AnalysedTeam[]
+  /** What champions can do: not loaded yet, or the source cannot be reached and nothing is stored (SCOUT-028.S4). */
+  abilities: 'known' | 'loading' | 'missing'
 }
 
 /** spec: SCOUT-028.S1 — the share of the games from which on a player usually plays such champions. */

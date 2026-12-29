@@ -226,6 +226,20 @@ export const champion = sqliteTable('champion', {
   version: text('version').notNull(),
 })
 
+/** spec: SCOUT-028 — what a champion can do, as Riot's client describes it. */
+export const championKit = sqliteTable('champion_kit', {
+  ...base,
+  championId: integer('champion_id').notNull().unique(),
+  /** Up to two words, such as "Long Range". */
+  tags: text('tags', { mode: 'json' }).$type<string[]>().notNull(),
+  damage: integer('damage').notNull(),
+  durability: integer('durability').notNull(),
+  crowdControl: integer('crowd_control').notNull(),
+  ranged: yesNo('ranged'),
+  /** The patch for which it was asked. */
+  patch: text('patch').notNull(),
+})
+
 /** spec: SCOUT-001, SCOUT-003 */
 export const team = sqliteTable('team', {
   ...base,

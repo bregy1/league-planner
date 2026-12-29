@@ -59,6 +59,8 @@ export const teamInputs = {
   setPlayerRole: z.tuple([id, z.enum(ROLES).nullable()]),
   correctRiotId: z.tuple([id, text]),
   getFacts: z.tuple([id.nullable(), z.array(id).max(20)]),
+  getTeamChoices: z.tuple([]),
+  getAnalysis: z.tuple([z.array(id).min(1).max(2), z.array(id).max(20)]),
 }
 
 const gameNumber = z.number().int().positive().max(100)

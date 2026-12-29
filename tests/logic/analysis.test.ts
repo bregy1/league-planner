@@ -305,3 +305,25 @@ describe('the facts of the chosen teams', () => {
     expect(run({ first, enemies: true }).facts[0]!.facts[0]).toEqual({ ...found.facts[0]!.facts[0], who: { ...found.facts[0]!.facts[0]!.who, side: 'them' } })
   })
 })
+
+it('@spec NFR-PERF-001.S1 is there at once for two enemies with 40 champions for each player', () => {
+  const pool = Array.from({ length: 170 }, (_, i) => `C${i}`)
+  const team = (offset: number) =>
+    Object.fromEntries(ROLES.map((role, r) => [role, person(`${offset} ${role}`, pool.slice(offset + r * 17, offset + r * 17 + 40).flatMap((name) => record(name, 15, 7, role)))])) as Team
+  const [first, second] = [team(0), team(30)]
+  // More numbers than are ever loaded: ten champions of each of five players against every enemy in every role.
+  const values = ROLES.flatMap((role) =>
+    [...new Set(first[role]!.games.map(({ champion }) => champion.id))].slice(0, 10).flatMap((championId) =>
+      ROLES.flatMap((opponentRole) => pool.map((enemy) => ({ ...value('C0', 'C1', 1, 0, role), championId, opponentId: named(enemy).id, opponentRole }))),
+    ),
+  )
+  const input = { ...known({ first }), values, teams: [teamOf(false, first), teamOf(false, second)], traits: traitsBy({ fight: pool.slice(0, 60), front: pool.slice(40, 90), late: pool.slice(80, 120) }, pool) }
+  // The fastest of many runs: the others also measure whatever else the computer is doing.
+  const times = Array.from({ length: 15 }, () => {
+    const start = performance.now()
+    analyse(input)
+    return performance.now() - start
+  })
+  expect(values.length).toBeGreaterThan(40_000)
+  expect(Math.min(...times)).toBeLessThan(150)
+})

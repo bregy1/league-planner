@@ -34,6 +34,7 @@ it('creates a new file and keeps what was recorded', async () => {
     { source: 'dataDragon', lastSuccessAt: 100, lastErrorAt: 200, lastError: 'offline', version: '16.24.1', versionAt: 100 },
     { source: 'opgg', lastSuccessAt: null, lastErrorAt: null, lastError: null, version: null, versionAt: null },
     { source: 'lolalytics', lastSuccessAt: null, lastErrorAt: null, lastError: null, version: null, versionAt: null },
+    { source: 'communityDragon', lastSuccessAt: null, lastErrorAt: null, lastError: null, version: null, versionAt: null },
   ])
   again.close()
 })
@@ -47,6 +48,7 @@ it('@spec SET-005.S4 forgets the error of a source that answers again, and of no
     { source: 'riot', lastSuccessAt: 200, lastErrorAt: null, lastError: null },
     {},
     { source: 'opgg', lastSuccessAt: null, lastErrorAt: 100, lastError: 'limit' },
+    {},
     {},
   ])
   store.close()
@@ -195,7 +197,7 @@ it('@spec ACC-013.S1 a data file of the version before keeps every account and m
   expect((await store.courses(['acc'])).filter(({ state }) => state === 'open')).toHaveLength(300)
   store.close()
   const after = new Database(file, { readonly: true })
-  expect(after.pragma('user_version', { simple: true })).toBe(10)
+  expect(after.pragma('user_version', { simple: true })).toBe(11)
   after.close()
 })
 

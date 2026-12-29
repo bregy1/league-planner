@@ -14,6 +14,7 @@ import type { RegionId } from '../core/regions'
 import type { ChampionStat, MatchupNote, PublicValue, StoredValue } from '../core/counters'
 import type { GameAgainst } from '../core/draft'
 import type { Game } from '../core/stats'
+import type { Kit } from '../core/traits'
 import {
   SOURCES,
   type Champion,
@@ -31,6 +32,7 @@ import {
 import {
   account,
   champion,
+  championKit,
   championStat,
   damageStat,
   mastery,
@@ -151,6 +153,10 @@ export interface Store {
   setMatchupNote(championId: number, opponentId: number, note: string, at: number): Promise<void>
   /** The champions of the current patch, with their names in the addresses. */
   championList(): Promise<ChampionRow[]>
+  /** What the champions can do, each with the patch for which it was asked. */
+  kits(): Promise<(Kit & { patch: string })[]>
+  /** Takes the place of what was known about the champion. */
+  saveKit(kit: Kit, patch: string, at: number): Promise<void>
   /** What the public sources say about these champions, each in one role, against the lane opponent. */
   publicValues(championIds: number[]): Promise<StoredValue[]>
   championStats(): Promise<ChampionStat[]>
@@ -310,6 +316,7 @@ function createStore(sqlite: Database.Database): Store {
   const lastGames = new Map<string, { accountIds: string[]; games: Game[] }>()
   let lastSeason: number | null | undefined
   let lastCount: number | undefined
+  let lastChampions: Champion[] | undefined
   let answersAsOf = 0
 
   const changesSoFar = () => db.get<{ n: number }>(sql`select total_changes() as n`).n
@@ -319,7 +326,7 @@ function createStore(sqlite: Database.Database): Store {
     if (changes === answersAsOf) return
     answersAsOf = changes
     lastGames.clear()
-    lastSeason = lastCount = undefined
+    lastSeason = lastCount = lastChampions = undefined
   }
 
   /**
@@ -331,7 +338,7 @@ function createStore(sqlite: Database.Database): Store {
     forgetOldAnswers()
     write()
     answersAsOf = changesSoFar()
-    if (matches) lastSeason = lastCount = undefined
+    if (matches) lastSeason = lastCount = lastChampions = undefined
     for (const [key, last] of lastGames) if (accountIds.some((id) => last.accountIds.includes(id))) lastGames.delete(key)
   }
   const accountsIn = (matchId: string) =>
@@ -449,10 +456,10 @@ function createStore(sqlite: Database.Database): Store {
   }
 
   /**
-   * The last answer about all roles. The draft asks for it after every entry, and there are tens of thousands of rows.
-   * Only `savePublic` writes them.
+   * The answers about all roles, by champion. The draft asks for them after every entry, and there are tens of thousands of
+   * rows. Two teams that are compared mostly play what the ones before them play. Only `savePublic` writes them.
    */
-  let lastValues: { key: string; values: StoredValue[] } | undefined
+  const lastValues = new Map<number, StoredValue[]>()
 
   function matchupValuesOf(championIds: number[], laneOnly: boolean): StoredValue[] {
     const { source, championId, role, opponentId, opponentRole, games, edge } = matchupStat
@@ -532,9 +539,11 @@ function createStore(sqlite: Database.Database): Store {
       return new Map(rows.map(({ championId, ...sum }) => [championId, sum]))
     },
     async matchupValues(championIds) {
-      const key = championIds.toSorted((a, b) => a - b).join()
-      if (lastValues?.key !== key) lastValues = { key, values: matchupValuesOf(championIds, false) }
-      return lastValues.values
+      const missing = championIds.filter((id) => !lastValues.has(id))
+      const found = missing.length > 0 ? matchupValuesOf(missing, false) : []
+      for (const id of missing) lastValues.set(id, [])
+      for (const value of found) lastValues.get(value.championId)!.push(value)
+      return championIds.flatMap((id) => lastValues.get(id)!)
     },
     async countMatches() {
       forgetOldAnswers()
@@ -864,6 +873,8 @@ function createStore(sqlite: Database.Database): Store {
       })
     },
     async champions() {
+      forgetOldAnswers()
+      if (lastChampions) return lastChampions
       const listed = db.select({ id: champion.riotId, name: champion.name }).from(champion).all()
       // From one champion to the next through the index, because there are many more rows than champions.
       const known = db.all<{ id: number }>(sql`
@@ -874,7 +885,7 @@ function createStore(sqlite: Database.Database): Store {
         ) select id from played where id is not null`)
       const unlisted = known.map(({ id }) => id).filter((id) => !listed.some((champion) => champion.id === id))
       const others = unlisted.length > 0 ? matchNames(unlisted) : new Map<number, string>()
-      return [...listed, ...[...others].map(([id, name]) => ({ id, name }))].sort((a, b) => a.name.localeCompare(b.name))
+      return (lastChampions = [...listed, ...[...others].map(([id, name]) => ({ id, name }))].sort((a, b) => a.name.localeCompare(b.name)))
     },
     async saveMastery(accountId, points, at) {
       writeFor([], () =>
@@ -938,6 +949,15 @@ function createStore(sqlite: Database.Database): Store {
     async championList() {
       return db.select({ id: champion.riotId, key: champion.key, name: champion.name }).from(champion).all()
     },
+    async kits() {
+      const { championId, tags, damage, durability, crowdControl, ranged, patch } = championKit
+      return db.select({ championId, tags, damage, durability, crowdControl, ranged, patch }).from(championKit).all()
+    },
+    async saveKit({ championId, ...kit }, patch, at) {
+      const set = { ...kit, patch, updatedAt: at }
+      const target = championKit.championId
+      writeFor([], () => db.insert(championKit).values({ id: randomUUID(), championId, ...set }).onConflictDoUpdate({ target, set }).run())
+    },
     // spec: CNTR-005 — the pages about counters see the lane only.
     publicValues: async (championIds) => matchupValuesOf(championIds, true),
     async championStats() {
@@ -949,7 +969,7 @@ function createStore(sqlite: Database.Database): Store {
       return db.select({ source, championId, role, askedAt, loadedAt, patch, games, missing, newerSince }).from(publicLoad).all()
     },
     async savePublic({ source, championId, role, ...rest }, { values, stats }, at) {
-      lastValues = undefined
+      lastValues.delete(championId)
       writeFor([], () =>
         db.transaction((tx) => {
           const set = { ...rest, updatedAt: at }
