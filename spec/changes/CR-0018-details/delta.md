@@ -117,6 +117,7 @@
   - **S6** Given a team bans nothing, then "No ban" goes on to the next place.
   - **S7** Given a draft, then the picks of each team stand in the order in which they were made: the first pick first, whatever its role, and none moves when another one is entered.
   - **S8** Given it is their turn, then their side, exactly one place in it and the line above say so in the colour of their side; the same for ours.
+  - **S9** Given a game that was filled from Riot (MATCH-009), then its picks stand by role and without a number, because Riot does not tell the order.
 
 ### DRAFT-010 Roles by themselves
 - **Status:** approved · **Priority:** MVP · **Since:** CR-0015

@@ -1,6 +1,6 @@
 // Which games at Riot belong to a match, and what they fill in. spec: MATCH-009, MATCH-010
 import { expect, it } from 'vitest'
-import { nextStep, type Entry, type FixtureGame } from '../../src/core/fixture'
+import { knowsPickOrder, nextStep, type Entry, type FixtureGame } from '../../src/core/fixture'
 import { ROLES, type Match } from '../../src/core/match'
 import { dayWindow, playedOf, withPlayed, type Ban, type Owner, type Played } from '../../src/core/results'
 
@@ -109,6 +109,16 @@ it('@spec MATCH-009.S1 fills the empty game first and adds the others, each side
   ])
   expect(games[1]!.log).toHaveLength(10)
   expect(games[0]!.roles).toEqual({ 1: 'TOP' })
+})
+
+it('@spec DRAFT-009.S9 the order of the picks is known when a player entered them, not from Riot', () => {
+  const [fromRiot] = withPlayed([game(1)], [played(101)])
+  expect(knowsPickOrder(fromRiot!)).toBe(false)
+  const entered = game(1, { log: [...pick('us', 1), ...pick('them', 6, 7), ...pick('us', 2, 3), ...pick('them', 8)] })
+  expect(knowsPickOrder(entered)).toBe(true)
+  // Only its result is from Riot.
+  expect(knowsPickOrder(withPlayed([entered], [played(101)])[0]!)).toBe(true)
+  expect(knowsPickOrder(game(1))).toBe(true)
 })
 
 it('@spec MATCH-009.S7 the draft of a game without bans is complete, one that was entered in part is not', () => {

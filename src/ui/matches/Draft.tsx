@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Step } from '../../core/advice'
-import { takenIn, withRole, type DraftPage, type Fixture, type FixtureGame, type Side } from '../../core/fixture'
+import { knowsPickOrder, takenIn, withRole, type DraftPage, type Fixture, type FixtureGame, type Side } from '../../core/fixture'
 import type { Role } from '../../core/match'
 import type { ComparisonPage } from '../../core/team'
 import type { Champion, Status } from '../../core/types'
@@ -107,6 +107,7 @@ export function Draft(props: Props) {
   const five = (side: Side) => (
     <Five
       {...{ side, advice, turn, slot, attempt, locale }}
+      ordered={knowsPickOrder(game)}
       lanes={page.comparison?.lanes ?? []}
       onSlot={choose}
       onRemove={({ id }) => {

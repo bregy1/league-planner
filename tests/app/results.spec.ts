@@ -49,7 +49,7 @@ const look = (page: Page) => page.getByRole('button', { name: say('match.riot.lo
 /** One for each game and the one that adds a game, without the small ones that remove a game. */
 const gameButtons = (page: Page) => page.getByRole('group', { name: say('match.games'), exact: true }).getByRole('button').filter({ hasNotText: '×' })
 
-test('@spec MATCH-009.S1 MATCH-012.S1 MATCH-012.S4 the games of today are there by themselves, and the next one after a click', async () => {
+test('@spec MATCH-009.S1 MATCH-012.S1 MATCH-012.S4 DRAFT-009.S9 the games of today are there by themselves, and the next one after a click', async () => {
   const { app, page, play, stop } = await matchDay(0, (play) => {
     play({ win: true, bans: [[238, 157, 517, 134, 112], [20, 266, -1, -1, -1]] })
     play({ win: false })
@@ -67,6 +67,9 @@ test('@spec MATCH-009.S1 MATCH-012.S1 MATCH-012.S4 the games of today are there 
   await expect(line(page)).toContainText(say('match.riot.looked', { ago: TEXTS.en['time.now']! }))
   await expect(page.getByRole('list', { name: say('match.champions.us') }).or(page.locator('.stage'))).toContainText('Wukong')
   await expect(page.locator('main')).not.toContainText(say('match.role.unsure'))
+  // Riot does not tell the order of the picks.
+  await expect(page.locator('.stage .slot')).toHaveCount(10)
+  for (const n of [1, 5]) await expect(page.locator('.stage')).not.toContainText(say('match.pick.number', { n }))
   // Riot named no bans for the second one.
   await gameButtons(page).nth(1).click()
   await expect(page.locator('.stage')).toContainText(say('match.complete'))

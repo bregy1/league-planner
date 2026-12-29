@@ -121,6 +121,12 @@ export function nextStep({ first, log, riotGame }: FixtureGame, skip = 0): Step 
 
 export const pickedIn = ({ log }: Pick<FixtureGame, 'log'>): number[] => log.flatMap(({ kind, champion }) => (kind === 'pick' && champion !== null ? [champion] : []))
 
+/** Riot does not tell in which order was picked: a game filled from it has all of ours, then all of theirs. spec: DRAFT-009.S9 */
+export function knowsPickOrder({ riotGame, log }: Pick<FixtureGame, 'riotGame' | 'log'>): boolean {
+  const sides = log.flatMap(({ kind, side }) => (kind === 'pick' ? [side] : []))
+  return !riotGame || sides.lastIndexOf('us') > sides.indexOf('them')
+}
+
 /** spec: DRAFT-011 — picked in an earlier game, by either side. Bans count for one game only. */
 export function goneBefore({ fearless, games }: Pick<Fixture, 'fearless' | 'games'>, number: number): number[] {
   return fearless ? [...new Set(games.filter((game) => game.number < number).flatMap(pickedIn))] : []

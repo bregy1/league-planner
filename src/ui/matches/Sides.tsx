@@ -73,6 +73,8 @@ export function Bans({ side, turn, slot, game, championOf, onSlot, onRemove, att
 
 interface FiveProps extends Common {
   advice: DraftAdvice
+  /** The order in which was picked is known. */
+  ordered: boolean
   lanes: Lane[]
   onRemove(champion: Champion): void
   onRole(champion: Champion, role: Role): void
@@ -81,11 +83,11 @@ interface FiveProps extends Common {
   locale: string
 }
 
-/** The five picks of a side in the order in which they were made. spec: DRAFT-009.S7, DRAFT-010, DRAFT-016 */
-export function Five({ side, advice, lanes, turn, slot, onSlot, onRemove, onRole, children, attempt, locale }: FiveProps) {
+/** The five picks of a side in the order in which they were made, or by role where it is not known. spec: DRAFT-009.S7, DRAFT-009.S9, DRAFT-010, DRAFT-016 */
+export function Five({ side, advice, ordered, lanes, turn, slot, onSlot, onRemove, onRole, children, attempt, locale }: FiveProps) {
   const { t } = useTranslation()
   const now = nextOf('pick', side, turn)
-  const picked = advice.places[side].filter(({ champion }) => champion).toSorted((a, b) => a.pick! - b.pick!)
+  const picked = advice.places[side].filter(({ champion }) => champion).toSorted((a, b) => (ordered ? a.pick! - b.pick! : 0))
   const places = inOrder(picked, now)
   const damage = advice.damage[side]
   return (
@@ -117,7 +119,8 @@ export function Five({ side, advice, lanes, turn, slot, onSlot, onRemove, onRole
             <span className="caption">
               <b>{champion.name}</b>
               <small>
-                {who(t, { player, role })} · {t('match.pick.number', { n: wholeNumber(locale, i + 1) })}
+                {who(t, { player, role })}
+                {ordered && ` · ${t('match.pick.number', { n: wholeNumber(locale, i + 1) })}`}
               </small>
             </span>
             <span className="tools">
