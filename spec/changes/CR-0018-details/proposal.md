@@ -1,6 +1,6 @@
 # CR-0018 Details after the first use
 
-- **Type:** change · **Status:** approved · **Opened:** 2026-12-29
+- **Type:** change · **Status:** verified · **Opened:** 2026-12-29
 - **Intent:** What the boss stumbled over while using the app works the way they expect.
 
 ## Why
@@ -31,3 +31,4 @@
 ## History
 
 - 2026-12-29 opened and approved: asked for by the boss; assumptions reported to them
+- 2026-12-29 verified: every scenario has a test, the whole suite passes. To be closed once the boss has tried it
