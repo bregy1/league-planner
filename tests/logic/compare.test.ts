@@ -597,3 +597,45 @@ it('@spec SCOUT-017.S1 counts only the matchups of the lane, not those against o
   expect(found.lanes[0]!.theirs[0]!.answers[0]).toMatchObject({ matchup: null, known: false })
 })
 
+
+/** Mastery points by the name of the champion. */
+const points = (of: Record<string, number>) => new Map(Object.entries(of).map(([name, each]) => [named(name).id, each]))
+const listed = (list: { champion: { name: string }; mastery: number }[]) => list.map(({ champion, mastery }) => [champion.name, mastery])
+
+it('@spec SCOUT-012.S12 champions without a ranked game in any role are listed from 50,000 mastery points on, the most first', () => {
+  const games = [...record('Fiora', 20, 10), ...record('Elise', 1, 1, 'JUNGLE'), ...record('Zed', 1, 0, null)]
+  const mastery = points({ Jax: 50_000, Teemo: 49_999, Aatrox: 150_000, Fiora: 300_000, Elise: 200_000, Zed: 90_000, Garen: 50_000 })
+  // Somebody the app has no name for.
+  mastery.set(999_999, 500_000)
+  const found = [['Aatrox', 150_000], ['Garen', 50_000], ['Jax', 50_000]]
+  const player = person('p', games, { mastery })
+  const { lane } = inTop({ them: player, us: player })
+  expect(listed(lane.them!.onlyMastery)).toEqual(found)
+  expect(listed(lane.us!.onlyMastery)).toEqual(found)
+  // Without a game in the role, or in any at all.
+  expect(listed(inTop({ them: person('q', record('Jax', 5, 2, 'MIDDLE'), { mastery }) }).lane.them!.onlyMastery).map(([name]) => name)).toEqual(['Fiora', 'Elise', 'Aatrox', 'Zed', 'Garen'])
+  expect(inTop({ them: person('r', [], { mastery }) }).lane.them!.onlyMastery).toHaveLength(6)
+})
+
+it('@spec SCOUT-012.S12 SCOUT-013.S1 while the games are to come, mastery stands for the played champions, and nothing is said twice', () => {
+  const mastery = points({ Jax: 150_000, Fiora: 90_000 })
+  const { lane } = inTop({ them: person('p', record('Garen', 3, 1), { mastery, loading: true }) })
+  expect(lane.them).toMatchObject({ stage: 'mastery', onlyMastery: [] })
+  expect(lane.theirs.map(({ champion }) => champion.name)).toEqual(['Jax', 'Fiora'])
+  // From 20 games on they count, also while more are to come.
+  expect(listed(inTop({ them: person('p', record('Garen', 20, 10), { mastery, loading: true }) }).lane.them!.onlyMastery)).toEqual([['Jax', 150_000], ['Fiora', 90_000]])
+})
+
+it('@spec SCOUT-012.S14 a champion with mastery only changes no number of the comparison', () => {
+  const setting = (mastery: Record<string, number>): Setting => ({
+    them: person('them', [...record('Fiora', 20, 12), ...record('Jax', 15, 7)], { mastery: points(mastery) }),
+    us: person('us', [...record('Garen', 20, 11), ...record('Teemo', 12, 5)], { mastery: points(mastery) }),
+    matchups: [['Garen', 'Fiora', 2], ['Aatrox', 'Fiora', 9], ['Garen', 'Aatrox', -9]],
+    general: { Aatrox: 5 },
+  })
+  const [without, having] = [inTop(setting({ Fiora: 80_000 })), inTop(setting({ Fiora: 80_000, Aatrox: 900_000 }))]
+  expect(listed(having.lane.them!.onlyMastery)).toEqual([['Aatrox', 900_000]])
+  expect(listed(having.lane.us!.onlyMastery)).toEqual([['Aatrox', 900_000], ['Fiora', 80_000]])
+  for (const part of ['theirs', 'ours'] as const) expect(having.lane[part]).toEqual(without.lane[part])
+  expect([having.bans, having.answered]).toEqual([without.bans, without.answered])
+})

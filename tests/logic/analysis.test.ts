@@ -327,3 +327,27 @@ it('@spec NFR-PERF-001.S1 is there at once for two enemies with 40 champions for
   expect(values.length).toBeGreaterThan(40_000)
   expect(Math.min(...times)).toBeLessThan(150)
 })
+
+it('@spec SCOUT-012.S14 a champion with mastery only has no part in advice, facts, what a team brings or the plan', () => {
+  const having = (team: Team, champion: string): Team =>
+    Object.fromEntries(Object.entries(team).map(([role, player]) => [role, { ...player, mastery: new Map([[named(champion).id, 900_000]]) }]))
+  const [first, second] = [five('A', ['Jax', 'Vi', 'Ahri', 'Jinx', 'Lulu']), five('X', ['Gnar', 'Elise', 'Zed', 'Ashe', 'Leona'])]
+  const rest: Omit<Setting, 'first'> = {
+    matchups: [['TOP', 'Jax', 'Gnar', 3], ['TOP', 'Jax', 'Malphite', -9], ['TOP', 'Malphite', 'Gnar', 9], ['TOP', 'Jax', 'Sion', -9]],
+    general: { Malphite: 5, Sion: 5 },
+    can: { fight: ['Malphite', 'Sion', 'Vi', 'Leona'], front: ['Malphite', 'Sion', 'Gnar'], split: ['Jax'], late: ['Jinx'] },
+    plain: ['Ahri', 'Lulu', 'Elise', 'Zed', 'Ashe'],
+  }
+  /** Everything but the lists themselves. */
+  const numbersOf = ({ lanes, ...found }: Analysis) => ({ ...found, uses: lanes.map(({ ours, theirs }) => [ours, theirs]) })
+  for (const enemies of [false, true]) {
+    const without = run({ first, second, enemies, ...rest })
+    const found = run({ first: having(first, 'Malphite'), second: having(second, 'Sion'), enemies, ...rest })
+    expect(found.lanes.map(({ us, them }) => [us, them].map((player) => names(player!.onlyMastery.map(({ champion }) => champion))))).toEqual(ROLES.map(() => [['Malphite'], ['Sion']]))
+    expect(without.plans).toMatchObject({ kind: 'plans' })
+    expect(numbersOf(found)).toEqual(numbersOf(without))
+  }
+  const alone = run({ first: having(first, 'Malphite'), ...rest })
+  expect(numbersOf(alone)).toEqual(numbersOf(run({ first, ...rest })))
+  expect(alone.lanes[0]!.us!.onlyMastery).toMatchObject([{ champion: { name: 'Malphite' }, mastery: 900_000 }])
+})

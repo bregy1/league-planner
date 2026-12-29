@@ -490,3 +490,14 @@ it('@spec SCOUT-013.S1 shows mastery while the games are to come', async () => {
   expect(page.teams[0]!.pool[2]).toMatchObject({ player: { name: 'Mate' }, champions: [] })
   world.riot.fault = undefined
 })
+
+it('@spec SCOUT-012.S12 the mastery points of all accounts of a player count together', async () => {
+  const owl = person('Owl', { [AATROX]: 30_000, [JINX]: 49_999, [DARIUS]: 90_000, 999: 700_000 })
+  play(owl, 'TOP', DARIUS, 21)
+  person('Night', { [AATROX]: 20_000, [THRESH]: 60_000 })
+  const id = await save([member('Owl', { riotIds: ['Owl#EUW', 'Night#EUW'] })])
+  await loaded()
+  const wanted = [{ champion: { id: THRESH, name: 'Thresh' }, mastery: 60_000 }, { champion: { id: AATROX, name: 'Aatrox' }, mastery: 50_000 }]
+  expect((await analysis([id], [])).lanes[0]!.them!.onlyMastery).toEqual(wanted)
+  expect((await lane('TOP')).them!.onlyMastery).toEqual(wanted)
+})

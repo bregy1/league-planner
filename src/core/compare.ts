@@ -4,7 +4,7 @@ import { ROLES, type Role } from './match'
 import { estimateOf, weigh } from './pool'
 import { rankValue } from './rank'
 import { FEW, type Game } from './stats'
-import { FEW_IN_ROLE, TEAM_FIRST, type Answer, type Answered, type Ban, type BanValue, type ChampionUse, type ComparisonPage, type Lane, type LanePlayer, type OurChampion, type TeamAccount, type TheirChampion } from './team'
+import { FEW_IN_ROLE, TEAM_FIRST, type Answer, type Answered, type Ban, type BanValue, type ChampionUse, type ComparisonPage, type Lane, type LanePlayer, type OnlyMastery, type OurChampion, type TeamAccount, type TheirChampion } from './team'
 import { TIE, type Champion, type Rank } from './types'
 
 export interface ComparePlayer {
@@ -58,6 +58,8 @@ const QUARTER = 0.25
 export const GOOD_ANSWER = 1
 /** spec: SCOUT-013.S1 */
 const BY_MASTERY = 6
+/** spec: SCOUT-012.S12, A-123 — from so many points on, a champion without a ranked game is shown. */
+const ONLY_MASTERY = 50_000
 
 /** One decimal, and never "-0". */
 export const round = (value: number) => Math.round(value * 10) / 10 + 0
@@ -287,7 +289,19 @@ function alsoPlays({ player, role }: PlayerSide): LanePlayer['also'] {
   return { champion: first!.champion, role: most.role, games: first!.games }
 }
 
-function lanePlayer(side: PlayerSide): LanePlayer {
+/** spec: SCOUT-012.S12 */
+function onlyMastery({ player, stage }: PlayerSide, champions: CompareInput['champions']): OnlyMastery[] {
+  if (stage === 'mastery') return []
+  const played = new Set(player.games.map(({ champion }) => champion.id))
+  return [...player.mastery]
+    .flatMap(([id, mastery]) => {
+      const champion = champions.get(id)
+      return champion && !played.has(id) && mastery >= ONLY_MASTERY ? [{ champion, mastery }] : []
+    })
+    .sort((a, b) => b.mastery - a.mastery || a.champion.name.localeCompare(b.champion.name))
+}
+
+function lanePlayer(side: PlayerSide, champions: CompareInput['champions']): LanePlayer {
   const { player, stage, gamesInRole } = side
   const { id, name, me, substitute, captain } = player
   return {
@@ -303,6 +317,7 @@ function lanePlayer(side: PlayerSide): LanePlayer {
     stage,
     average: round(side.average),
     also: alsoPlays(side),
+    onlyMastery: onlyMastery(side, champions),
   }
 }
 
@@ -402,8 +417,8 @@ export function compareTeams(all: CompareInput): Pick<ComparisonPage, 'lanes' | 
 
     return {
       role,
-      them: them && lanePlayer(them),
-      us: us && lanePlayer(us),
+      them: them && lanePlayer(them, input.champions),
+      us: us && lanePlayer(us, input.champions),
       theirs: (them?.uses ?? []).map((use) => ({
         ...use,
         both: ours.has(use.champion.id),
