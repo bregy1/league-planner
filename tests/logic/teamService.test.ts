@@ -102,7 +102,7 @@ it('@spec SCOUT-001.S3 shows two Riot IDs of one person as two accounts of one p
   await save(enemy([member('Ann', { riotIds: ['Ann#EUW', 'Annsmurf#EUW'] })]))
   await loaded()
   const [player] = (await page()).enemies[0]!.players
-  expect(player).toMatchObject({ games: 5, expected: 5, state: 'loaded', champions: expect.any(Number) })
+  expect(player).toMatchObject({ games: 5, expected: 5, state: 'loaded' })
   expect(player!.accounts.map(({ name, rank }) => [name, rank?.tier])).toEqual([['Ann', 'GOLD'], ['Annsmurf', 'GOLD']])
 })
 
@@ -206,6 +206,35 @@ it('@spec SCOUT-007.S1 SCOUT-007.S3 says how many games of a player are loaded a
   const [ann] = (await page()).enemies[0]!.players
   // 40 in the role are enough; "few games" is below 30.
   expect(ann).toMatchObject({ games: 40, gamesInRole: 40, expected: 40, state: 'loaded' })
+})
+
+it('@spec SCOUT-032.S4 shows the champions with the most games in the role, and those with the most mastery before that', async () => {
+  const names: [id: number, name: string][] = [[266, 'Aatrox'], [122, 'Darius'], [157, 'Yasuo'], [238, 'Zed'], [103, 'Ahri']]
+  await world.store.saveChampions('16.24.1', names.map(([id, name]) => ({ id, key: name, name })), world.now())
+  const ann = person('Ann')
+  ann.mastery = { 103: 400_000, 266: 900, 238: 50_000, 157: 700_000 }
+  const shown = async () => (await page()).enemies[0]!.players[0]!.champions.map(({ champion, games, mastery }) => [champion.name, games, mastery])
+  world.offline = true
+  await save(enemy(['Ann']))
+  await loaded()
+  expect(await shown()).toEqual([])
+
+  world.offline = false
+  world.teamLoad.start()
+  await loaded()
+  expect(await shown()).toEqual([['Yasuo', 0, 700_000], ['Ahri', 0, 400_000], ['Zed', 0, 50_000]])
+
+  world.pass(DAY)
+  // Those in another role do not count, and of two with as many games the one played last comes first.
+  for (const [championId, games] of [[266, 3], [122, 3], [238, 1], [157, 1]] as const) play(ann, games, { championId, role: 'TOP' })
+  play(ann, 2, { championId: 103, role: 'MIDDLE' })
+  world.riot.play([ann], { startedAt: world.now() - HOUR / 2, championId: 122, role: 'TOP', minutes: 14 })
+  await teams().renewTeam((await page()).enemies[0]!.id)
+  await loaded()
+  expect(await shown()).toEqual([['Darius', 4, null], ['Aatrox', 3, null], ['Yasuo', 1, null]])
+  // Nobody has seen them in this role, so the mastery says what they could take.
+  await teams().setPlayerRole((await page()).enemies[0]!.players[0]!.id, 'UTILITY')
+  expect((await shown())[0]).toEqual(['Yasuo', 0, 700_000])
 })
 
 it('@spec SCOUT-007.S2 says what the team waits for', async () => {

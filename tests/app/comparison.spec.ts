@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { openStore } from '../../src/data/store'
 import { connect, dataFile, launch, newFolder, startFakeRiot } from './helpers'
 import { seedPublic, type PublicPairs } from './seed'
-import { cutOff, enterEnemy, openTeamPage, resize, say, seedTeams, shoot, showGerman, teamLoaded, TEXTS, withSeed, type SeedTeam } from './teamSeed'
+import { cutOff, deleteTeam, enterEnemy, openTeamPage, resize, say, seedTeams, shoot, showGerman, teamLoaded, teamRow, TEXTS, withSeed, type SeedTeam } from './teamSeed'
 
 const [AATROX, AHRI, DARIUS, WUKONG, JARVAN, LEBLANC, NUNU, JINX, LEE, LEONA] = [266, 103, 122, 62, 59, 7, 20, 222, 64, 89] as const
 const [SYNDRA, LUX, SYLAS, VIKTOR, YASUO, ZED, THRESH] = [134, 99, 517, 112, 157, 238, 412] as const
@@ -525,10 +525,7 @@ test('@spec DRAFT-008.S4 SCOUT-012.S8 without games of theirs, without an own te
 
   // Without an enemy the page asks for the next one.
   for (const name of ['Silberdisteln', 'Bergwoelfe']) {
-    await page.getByRole('button', { name: `Change or delete ${name}` }).click()
-    await page.getByRole('button', { name: 'Delete team' }).click()
-    await page.getByRole('dialog', { name: `Delete ${name}?` }).getByRole('button', { name: 'Delete', exact: true }).click()
-    await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0)
+    await deleteTeam(page, name)
   }
   await openTeamPage(page, 'Overview')
   await expect(main).toContainText(say('comparison.noTeam.title'))
@@ -544,9 +541,7 @@ test('@spec DRAFT-008.S4 SCOUT-023.S3 nothing stands out, and a player who is go
   await head(page, 'Fossil').click()
   await page.getByRole('button', { name: say('player.keep') }).click()
   await openTeamPage(page, 'Teams')
-  await page.getByRole('button', { name: 'Change or delete Bergwoelfe' }).click()
-  await page.getByRole('button', { name: 'Delete team' }).click()
-  await page.getByRole('dialog', { name: 'Delete Bergwoelfe?' }).getByRole('button', { name: 'Delete', exact: true }).click()
+  await deleteTeam(page, 'Bergwoelfe')
   // The tab stays, says what happened, and can be closed.
   await tabRow(page).getByRole('button', { name: 'Fossil (Top)', exact: true }).click()
   await expect(page.getByRole('main')).toContainText(say('player.gone'))
@@ -584,7 +579,9 @@ test('@spec NFR-INTL-001 SCOUT-012 SCOUT-021 SCOUT-023 DRAFT-008 in German no te
   await expect(title(page, de['nav.teams']!)).toBeVisible()
   await expect(page.getByRole('region', { name: de['teams.own']! })).toContainText('Steinbock')
   await check('teams')
-  await page.getByRole('button', { name: de['teams.new']! }).click()
+  await teamRow(page, FULL.name).click()
+  await check('teams-enemy')
+  await page.getByRole('button', { name: de['teams.add']! }).click()
   await page.getByRole('region', { name: de['teams.new']! }).getByRole('button', { name: de['teams.form.save']! }).click()
   await check('form')
 

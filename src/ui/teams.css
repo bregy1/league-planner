@@ -1,7 +1,4 @@
 /* SCR-teams. The kinds of boxes and their colours are those of style.css. */
-.teams-new {
-  margin-inline-start: auto;
-}
 /* Only for screen readers: what has just changed. */
 .teams-said {
   position: absolute;
@@ -28,50 +25,489 @@
 .teams-box > header :focus-visible {
   outline-color: #fff;
 }
-.teams-buttons {
+/* The list, and beside it the open team. The values are those of spec/design/mockups/teams.html. */
+.teams {
+  display: grid;
+  grid-template-columns: 268px minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+}
+/* Nothing is open yet. */
+.teams > .teams-list:only-child {
+  grid-column: 1 / -1;
+  max-width: 620px;
+}
+.teams [data-side='us'] {
+  --side: #43358c;
+  --side-ground: #1b1735;
+  --side-ink: #9a89f7;
+}
+.teams [data-side='them'] {
+  --side: #8a3d1c;
+  --side-ground: #291811;
+  --side-ink: #ee7d3f;
+}
+.teams ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.teams-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.teams-list header {
   display: flex;
-  gap: 8px;
-  margin-inline-start: auto;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 24px;
+  margin-bottom: 5px;
 }
-.teams-buttons [aria-disabled='true'] {
-  color: var(--ink-dim);
-  cursor: default;
+.teams-list h2 {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-mute);
 }
-.teams-box > header .tip {
-  font-weight: 400;
+.teams-list header button,
+.teams-list .quiet {
+  height: 24px;
+  font-size: 12px;
+}
+.teams-list ul {
+  display: grid;
+  gap: 4px;
+}
+.teams-list .quiet {
+  margin-top: 4px;
+}
+.teams-list section > p {
+  margin-bottom: 5px;
+  font-size: 12px;
 }
 .teams-none {
   display: grid;
   justify-items: start;
   gap: 10px;
+  padding: 12px;
+  color: var(--ink-dim);
+  background: var(--panel);
+  border-radius: 4px;
+}
+/* A quiet row. Only the open team has colour. */
+.teams-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  gap: 0 8px;
+  width: 100%;
+  height: auto;
+  min-height: 50px;
+  padding: 7px 11px;
+  text-align: start;
+  white-space: normal;
+  background: var(--frame);
+  border-color: transparent;
+  border-left: 4px solid var(--side);
+}
+.teams-list .teams-row:hover {
+  border-left-color: var(--side);
+}
+.teams-row > b {
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.teams-row small {
+  grid-column: 1;
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+.teams-row .when {
+  display: grid;
+  grid-area: 1 / 2 / span 2;
+  align-self: center;
+  justify-items: end;
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+.teams-row .when b {
+  font-weight: 600;
+  color: var(--ink);
+}
+.teams-row .when[data-past] b {
+  font-weight: 400;
+  color: inherit;
+}
+.teams-row .wrong {
+  grid-column: 1 / -1;
+  font-weight: 600;
+  color: var(--bad);
+}
+.teams-row .wrong ~ small,
+.teams-row small ~ small {
+  grid-column: 1 / -1;
+}
+.teams-row[aria-current] {
+  background: var(--side);
+}
+.teams-row[aria-current] :is(small, .when, .when b) {
+  color: #ffffffd8;
+}
+.teams-row[aria-current] .wrong {
+  color: #fff;
 }
 
-/* Our team: one column for each role. */
-.teams-own {
+/* The open team. */
+.teams-open > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 10px 14px;
+  background: var(--side);
+  border-radius: 4px 4px 0 0;
+}
+.teams-open > header > :first-child {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.teams-open h2 {
+  font-size: 22px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.teams-open > header p {
+  color: #ffffffd8;
+}
+.teams-open > header .end {
+  display: flex;
+  gap: 6px;
+  margin-inline-start: auto;
+}
+.teams-open > header .end > button {
+  background: rgb(0 0 0 / 0.33);
+  border-color: rgb(255 255 255 / 0.33);
+}
+.teams-open > header .end > .main {
+  font-weight: 600;
+  color: #14101f;
+  background: #fff;
+  border-color: #fff;
+}
+.teams-open > header .more {
+  width: 32px;
+  height: 28px;
+  color: var(--ink);
+  border: 1px solid;
+}
+.teams-open > header .end > button:hover {
+  border-color: #fff;
+}
+.teams-open > header :focus-visible {
+  outline-color: #fff;
+}
+.teams-open .menu {
+  width: 330px;
+}
+.teams-open .menu button {
+  height: auto;
+  padding: 6px 10px;
+  white-space: normal;
+}
+.teams-open .menu small {
+  display: block;
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+.teams-progress {
+  height: 5px;
+  background: #0a0c11;
+}
+.teams-progress i,
+.teams-bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.teams-progress > div {
+  height: 100%;
+}
+
+/* One player: the face is the champion they play most, the symbol is their role. */
+.teams-cards {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 1px;
+  gap: 8px;
+  padding-top: 8px !important;
+}
+.teams-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 316px;
+  overflow: hidden;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+.teams [data-opens] {
+  cursor: pointer;
+}
+.teams [data-opens]:is(:hover, :focus-within) {
+  border-color: var(--side-ink);
+}
+.teams-card .face {
+  position: relative;
+  flex: none;
+  height: 138px;
+  overflow: hidden;
+  background: var(--side-ground);
+}
+/* The picture is wide and shows much around the champion, so it is brought closer. */
+.teams-card .artwork {
+  top: -8%;
+  left: -46%;
+  width: 160%;
+  height: 160%;
+  object-position: 50% 0;
+  mask-image: none;
+}
+.teams-card .face::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 45%, var(--panel));
+}
+/* The symbol, and over it the invisible choice of another role. */
+.teams-role {
+  position: relative;
+  flex: none;
+  display: block;
+  width: 38px;
+  height: 38px;
+  padding: 7px;
+  color: var(--side-ink);
+  background: #08090d;
+  border: 1px solid transparent;
+  border-radius: 4px;
+}
+.teams-role[data-suggested] {
+  border: 1px dashed var(--line-strong);
+}
+.teams-card > .teams-role {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+}
+.teams-role svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.teams-role select {
+  position: absolute;
+  inset: -1px;
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
+  /* Its text would stand on the symbol. */
+  padding: 0 0 0 100%;
+  overflow: hidden;
+  appearance: none;
+  background: none;
+  border-color: transparent;
+  cursor: pointer;
+}
+.teams-role select:hover {
+  border-color: var(--side-ink);
+}
+.teams-role option {
+  background: var(--raise);
+}
+.teams-card > .captain {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 1px 7px;
+  font-size: 12px;
+  font-weight: 600;
+  background: #08090d;
+  border-radius: 3px;
+}
+/* The name stands on the dark end of the picture. */
+.teams-card .in {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin-top: -26px;
+  padding: 0 11px 11px;
+}
+.teams-who {
+  max-width: 100%;
+  height: auto;
+  padding: 0;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  background: none;
+  border: 0;
+}
+.teams-card .teams-who {
+  align-self: start;
+}
+.teams-card .in > .dim {
+  font-size: 12px;
+}
+.teams-played {
+  display: flex;
+  gap: 5px;
+}
+.teams-card .teams-played {
+  margin: 9px 0;
+}
+.teams-played li {
+  position: relative;
+  min-width: 34px;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+  color: var(--ink-dim);
+}
+.teams-played .portrait {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  margin-inline: auto;
+  border-radius: 3px;
+}
+/* There when they are needed, and quiet when not. */
+.teams-accounts {
+  margin-top: auto !important;
+  padding-top: 8px !important;
+  font-size: 12px;
+  font-style: italic;
+  line-height: 17px;
+  color: #b3a063;
+  overflow-wrap: anywhere;
+  border-top: 1px solid var(--line);
+}
+.teams-accounts li + li {
+  margin-top: 2px;
+}
+.teams-accounts.dim {
+  color: var(--ink-dim);
+}
+.teams-bar {
+  display: block;
+  height: 3px;
+  margin-top: 7px;
+  overflow: hidden;
+  background: #0a0c11;
+  border-radius: 2px;
+}
+/* Nobody has the role: the whole card leads to the players. */
+.teams-card[data-empty] {
+  background: none;
+  border-style: dashed;
+}
+.teams-card[data-empty] button {
+  flex: 1;
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  width: 100%;
+  height: auto;
+  padding: 11px;
+  white-space: normal;
+  color: var(--ink-dim);
+  background: none;
+  border: 0;
+}
+.teams-card[data-empty]:hover {
+  border-color: var(--side-ink);
+}
+.teams-card[data-empty] button:focus-visible {
+  outline-offset: -3px;
+}
+.teams-card[data-empty] .teams-role {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+}
+.teams-card[data-empty] .change {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.teams-subs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.teams-subs h3 {
+  flex: none;
   margin: 0;
   padding: 0;
-  list-style: none;
-}
-.teams-own > li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
-  min-width: 0;
-  padding: 6px 12px 8px;
   font-size: 12px;
-  overflow-wrap: anywhere;
-  /* A line on the left and above, and none at the edges of the box. */
-  box-shadow: -1px -1px var(--line);
+  font-weight: 400;
+  color: var(--ink-dim);
 }
-.teams-own b {
+.teams-subs ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.teams-subs ul:not(.teams-played) > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 40px;
+  padding: 5px 10px 5px 6px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.teams-subs .teams-role {
+  width: 28px;
+  height: 28px;
+  padding: 4px;
+  background: none;
+}
+.teams-subs .teams-who {
   font-size: 13px;
-  font-weight: 600;
 }
-.teams-own .teams-flag {
-  justify-self: start;
+.teams-subs .teams-played {
+  gap: 4px;
+}
+.teams-subs .teams-played li {
+  min-width: 0;
+}
+.teams-subs .portrait {
+  width: 26px;
+  height: 26px;
+}
+.teams-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-top: 12px;
+  padding: 10px 14px;
+  background: var(--panel);
+  border-radius: 4px;
+}
+.teams-next button {
+  margin-inline-start: auto;
 }
 
 .teams-table th,
@@ -90,137 +526,9 @@
 .teams-table .number {
   text-align: end;
 }
-.teams-table .more {
-  vertical-align: middle;
-}
-.teams-table [data-chosen] > * {
-  background: rgb(255 255 255 / 0.05);
-}
-.teams-table [data-chosen] > :first-child {
-  box-shadow: inset 3px 0 var(--accent);
-}
-.teams-name {
-  height: auto;
-  min-height: 24px;
-  max-width: 100%;
-  padding: 0;
-  text-align: start;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  background: none;
-  border: 0;
-}
-.teams-name:hover {
-  text-decoration: underline;
-}
-/* The archive, below the list in the same box. */
-.teams-part {
-  margin: 0;
-  padding: 12px 12px 6px;
-  border-top: 1px solid var(--line);
-  font-size: 12px;
-  font-weight: 600;
-}
-.teams-part .hint {
-  margin-inline-start: 8px;
-  font-weight: 400;
-}
 /* Only in a window under 960 px, or with a large zoom, the tables are wider than their box. */
 .teams-scroll {
   overflow-x: auto;
-}
-/* Fixed columns, so that nothing moves while games are loading. */
-.teams-list,
-.teams-players {
-  table-layout: fixed;
-}
-.teams-list tbody th {
-  padding-block: 3px;
-  white-space: normal;
-}
-.teams-list tr > :nth-child(2) {
-  width: 22%;
-}
-.teams-list tr > :nth-child(3) {
-  width: 14%;
-}
-.teams-list tr > :nth-child(4) {
-  width: 16%;
-}
-.teams-list tr > :last-child {
-  width: 112px;
-}
-.teams-players tr > :first-child {
-  width: 15%;
-}
-.teams-players tr > :nth-child(2) {
-  width: 230px;
-}
-.teams-players tr > :nth-child(3) {
-  width: 18%;
-}
-.teams-players tr > :nth-child(4) {
-  width: 98px;
-}
-
-.teams-progress {
-  height: 9px;
-  margin: 10px 12px 4px !important;
-  overflow: hidden;
-  background: var(--line);
-  border-radius: 2px;
-}
-.teams-progress i {
-  display: block;
-  height: 100%;
-  background: var(--accent);
-}
-.teams-players tbody th,
-.teams-players tbody td {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.teams-role {
-  width: 100%;
-  height: 24px;
-  padding: 0 2px 0 6px;
-}
-.teams-accounts {
-  margin: 0;
-  padding: 5px 0;
-  list-style: none;
-}
-.teams-result p {
-  margin: 0;
-}
-.teams-state::before {
-  display: inline-block;
-  width: 14px;
-}
-.teams-state[data-state='loaded']::before {
-  content: '✓' / '';
-}
-.teams-state[data-state='loading']::before {
-  content: '…' / '';
-}
-.teams-state[data-state='waiting']::before {
-  content: '·' / '';
-}
-.teams-state[data-state='notFound']::before {
-  content: '✕' / '';
-}
-.teams-state[data-state='notFound'] {
-  font-weight: 600;
-}
-.teams-state[data-state='waiting'] {
-  color: var(--ink-dim);
-}
-.teams-flag {
-  display: inline-block;
-  padding: 0 5px;
-  font-size: 12px;
-  border: 1px dashed var(--ink-head);
-  border-radius: 2px;
 }
 /* Beside the name of a player, wherever the own team is listed. */
 b > small.captain {
@@ -233,29 +541,37 @@ b > small.captain {
   border: 1px solid;
   border-radius: 2px;
 }
+/* Upright and in full, because something has to be done here. */
 .teams-correct {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  padding: 5px 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  padding: 2px 0 4px;
+  font-style: normal;
+  color: var(--ink);
 }
-.teams-correct > p {
-  flex: 1 0 100%;
+.teams-correct b {
+  font-weight: 600;
+  color: var(--bad);
 }
 .teams-correct > .error:empty {
   display: none;
 }
-/* In the narrow columns of our team its text may take two lines. */
+.teams-correct input {
+  width: 100%;
+  min-width: 0;
+  padding: 0 6px;
+  font-size: 12px;
+}
 .teams-correct button {
+  justify-self: start;
   max-width: 100%;
   height: auto;
   min-height: 28px;
   white-space: normal;
 }
-.teams-correct input {
-  flex: 0 1 200px;
-  min-width: 0;
+.teams-subs .teams-correct {
+  width: 200px;
 }
 
 .teams-form > form {
@@ -375,42 +691,26 @@ b > small.captain {
   color: var(--ink);
 }
 
-@media (max-width: 1180px) {
-  .teams-list td,
-  .teams-list th,
-  .teams-players td,
-  .teams-players th {
-    padding: 0 4px;
+/* The list stands above the open team, so that its five cards keep their place in one row. */
+@media (max-width: 1239px) {
+  .teams {
+    grid-template-columns: minmax(0, 1fr);
   }
-  /* Two lines: the day above, and in how many days it is below. The numbers beside it use them too. */
-  .teams-list td:nth-child(n + 2):nth-child(-n + 4) {
-    white-space: normal;
+  .teams > .teams-list:not(:only-child) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   }
-  .teams-list tr > :nth-child(2) {
-    width: 150px;
+  .teams > .teams-list:not(:only-child) > .teams-archive {
+    grid-column: 1 / -1;
   }
-  .teams-list tr > :nth-child(3),
-  .teams-list tr > :nth-child(4) {
-    width: 90px;
-  }
-  .teams-players tr > :first-child {
-    width: 12%;
-  }
-  .teams-players tr > :nth-child(2) {
-    width: 216px;
-  }
-  .teams-players tr > :nth-child(3) {
-    width: 18.2%;
-  }
-  .teams-players tr > :nth-child(4) {
-    width: 88px;
+  .teams > .teams-list:not(:only-child) > section:not(:first-child) > ul {
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
   }
   .teams-entry tr > :nth-child(4) {
     width: 112px;
   }
 }
 @media (max-width: 959px) {
-  .teams-own {
+  .teams-cards {
     grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
   }
   .teams-scroll > table {

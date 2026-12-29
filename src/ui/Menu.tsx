@@ -3,7 +3,8 @@ import { useId } from 'react'
 interface Props {
   /** What the menu is for, because the button shows only a sign. */
   label: string
-  items: { text: string; onClick(): void; disabled?: boolean }[]
+  /** `hint`: what it does, below its name. */
+  items: { text: string; hint?: string; onClick(): void; disabled?: boolean }[]
 }
 
 /** A small menu for what is needed less often. */
@@ -15,7 +16,7 @@ export function Menu({ label, items }: Props) {
         ⋮
       </button>
       <div id={id} popover="auto" className="menu">
-        {items.map(({ text, onClick, disabled = false }) => (
+        {items.map(({ text, hint, onClick, disabled = false }) => (
           <button
             key={text}
             type="button"
@@ -27,6 +28,7 @@ export function Menu({ label, items }: Props) {
             }}
           >
             {text}
+            {hint && <small>{hint}</small>}
           </button>
         ))}
       </div>

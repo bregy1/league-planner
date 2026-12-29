@@ -3,6 +3,7 @@ import type { FixtureLeague } from './fixture'
 import { seasonOf, type Role } from './match'
 import type { RegionId } from './regions'
 import { parseRiotId } from './rules'
+import type { Game } from './stats'
 import type { Champion, PublicState, Rank } from './types'
 import type { Fact, Met, PairId, PlayedPair } from './draft'
 
@@ -109,6 +110,30 @@ export interface TeamAccount {
   notFound: boolean
 }
 
+/** One of the champions that stand for a player on SCR-teams. */
+export interface TopChampion {
+  champion: Champion
+  /** In the role of the player. */
+  games: number
+  /** Points over all accounts, when they decide the order and not the games. */
+  mastery: number | null
+}
+
+/** So many champions stand on the card of a player. spec: SCOUT-032 */
+export const ON_CARD = 3
+
+/** Those played most in the role; of two with as many games the one played last. `games` has the newest first. spec: SCOUT-032 */
+export function topChampions(games: Game[], role: Role | null): TopChampion[] {
+  const played = new Map<number, TopChampion>()
+  for (const { champion, role: at } of games) {
+    if (role === null || at !== role) continue
+    const known = played.get(champion.id)
+    if (known) known.games++
+    else played.set(champion.id, { champion, games: 1, mastery: null })
+  }
+  return [...played.values()].sort((a, b) => b.games - a.games).slice(0, ON_CARD)
+}
+
 export interface TeamPlayer {
   id: string
   name: string
@@ -129,8 +154,8 @@ export interface TeamPlayer {
   gamesInRole: number
   /** How many there will be when everything is loaded. */
   expected: number
-  /** Different champions in the loaded games. */
-  champions: number
+  /** The most played first. Empty when nothing is known yet. spec: SCOUT-032 */
+  champions: TopChampion[]
   /** `notFound`: at least one account is not known to Riot, and nothing else is left to load. */
   state: 'loaded' | 'loading' | 'waiting' | 'notFound'
 }

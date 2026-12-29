@@ -1,0 +1,194 @@
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { cardOf, chooseInMenu, cutOff, enemyList, namesIn, openTeamPage, playersOf, resize, say, seedTeams, shoot, teamRow, withSeed, type SeedPlayer, type SeedTeam } from './teamSeed'
+
+const [AATROX, DARIUS, YASUO, LEE, WUKONG, JARVAN, AHRI, ZED, LUX, JINX, THRESH, LEONA] = [266, 122, 157, 64, 62, 59, 103, 238, 99, 222, 412, 89]
+const rank = (tier: string, division = 'II') => ({ tier, rank: division, leaguePoints: 40 })
+const games = (...champions: number[]) => champions.map((champion, i) => ({ champion, games: 24 - 9 * i, wins: 12 - 4 * i }))
+
+const FIVE: SeedPlayer[] = [
+  { name: 'Granitkopf', role: 'TOP', rank: rank('EMERALD'), games: games(DARIUS, AATROX, YASUO) },
+  { name: 'Lawine', role: 'JUNGLE', rank: rank('DIAMOND', 'IV'), games: games(WUKONG, JARVAN, LEE) },
+  { name: 'Zimtstern', role: 'MIDDLE', rank: rank('MASTER', 'I'), games: games(AHRI, ZED, LUX) },
+  { name: 'Pfeffer', role: 'BOTTOM', rank: rank('PLATINUM', 'I'), games: games(JINX, LUX) },
+  { name: 'Nebelhorn', role: 'UTILITY', games: games(LEONA, THRESH) },
+]
+const OWN: SeedTeam = {
+  ...{ kind: 'own', name: '' },
+  players: [
+    { name: 'Steinbock', role: 'TOP', rank: rank('GOLD'), games: games(LEONA, AATROX) },
+    { name: 'Murmel', role: 'JUNGLE', rank: rank('EMERALD', 'I'), games: games(LEE, WUKONG, JARVAN) },
+    { name: 'Nino', role: 'MIDDLE', games: games(ZED, AHRI) },
+    { name: 'Lina', role: 'BOTTOM', rank: rank('DIAMOND', 'III'), games: games(JINX) },
+    { name: 'Extra', role: 'MIDDLE', substitute: true, games: games(LUX, AHRI) },
+    { name: 'Reserve', role: 'TOP', substitute: true, games: games(YASUO) },
+  ],
+}
+const NEXT: SeedTeam = { kind: 'enemy', name: 'Alpenfalken', inDays: 3, players: FIVE }
+const LATER: SeedTeam = { kind: 'enemy', name: 'Bergwoelfe', inDays: null, players: [{ name: 'Quarz', role: 'TOP', games: games(YASUO) }] }
+
+const ownTeam = (page: Page) => page.getByRole('region', { name: say('teams.own'), exact: true })
+const title = (page: Page, name: string) => page.getByRole('heading', { level: 1, name, exact: true })
+const back = (page: Page) => page.getByRole('button', { name: say('nav.back') })
+
+/** Also at the size the window has when it is opened for the first time. */
+async function shots(app: ElectronApplication, page: Page, name: string) {
+  await shoot(app, page, name)
+  if (!process.env.LTP_SHOTS) return
+  await resize(app, 1280, 800)
+  await page.waitForTimeout(200)
+  await page.screenshot({ path: `${process.env.LTP_SHOTS}/${name}-1280.png` })
+}
+
+test('@spec SCOUT-031.S1 SCOUT-031.S2 SCOUT-031.S3 SCOUT-031.S4 SCOUT-031.S5 SCOUT-031.S6 all teams in short, and one of them open', async () => {
+  const { app, page, stop } = await withSeed((folder, riot) => seedTeams(folder, riot, [LATER, OWN, NEXT]))
+  await openTeamPage(page, 'Teams')
+  // The own team is open first.
+  const own = page.getByRole('region', { name: say('teams.ours') }).getByRole('button')
+  await expect(own).toHaveAttribute('aria-current', 'true')
+  await expect(own).toContainText('4 + 2 subs')
+  await expect(ownTeam(page).getByRole('heading', { level: 2 })).toHaveText(say('teams.own'))
+  await expect(ownTeam(page).getByRole('button', { name: say('teams.overview'), exact: true })).toBeVisible()
+  await expect(ownTeam(page)).not.toContainText(say('teams.match'))
+  await page.getByRole('button', { name: say('teams.menu', { name: say('teams.own') }) }).click()
+  // Nobody deletes the own team by accident.
+  await expect(page.locator('.menu').getByRole('button')).toHaveText([/^Renew data/, /^Load all/])
+  await page.keyboard.press('Escape')
+
+  await expect(namesIn(enemyList(page))).toHaveText(['Alpenfalken', 'Bergwoelfe'])
+  await expect(teamRow(page, 'Alpenfalken')).toContainText(say('match.league.alpine'))
+  await expect(teamRow(page, 'Alpenfalken')).toContainText('in 3 days')
+  await expect(teamRow(page, 'Bergwoelfe')).toContainText(say('teams.noMatch'))
+  for (const width of [960, 1100, 1280, 1366]) {
+    await resize(app, width, 600)
+    expect(await cutOff(page), `own team at ${width}`).toEqual([])
+  }
+
+  await teamRow(page, 'Alpenfalken').click()
+  const team = playersOf(page, 'Alpenfalken')
+  await expect(ownTeam(page)).toHaveCount(0)
+  await expect(own).not.toHaveAttribute('aria-current')
+  await expect(team.getByRole('button', { name: say('teams.compare') })).toBeVisible()
+  await expect(team.getByRole('button', { name: say('teams.change'), exact: true })).toBeVisible()
+  await page.getByRole('button', { name: say('teams.menu', { name: 'Alpenfalken' }) }).click()
+  await expect(page.locator('.menu').getByRole('button')).toHaveText([/^Renew data/, /^Load all/, /^Delete team/])
+  await shots(app, page, 'cards-menu')
+  await page.keyboard.press('Escape')
+  for (const width of [960, 1100, 1280, 1366]) {
+    await resize(app, width, 600)
+    expect(await cutOff(page), `enemy team at ${width}`).toEqual([])
+    // The five stand in one row.
+    const tops = await team.locator('.teams-card').evaluateAll((cards) => cards.map((card) => card.getBoundingClientRect().top))
+    expect(new Set(tops).size, `rows at ${width}`).toBe(1)
+  }
+  await shots(app, page, 'cards-enemy')
+
+  // It stays open while other pages are visited, and the overview compares with it.
+  await openTeamPage(page, 'Matches')
+  await openTeamPage(page, 'Teams')
+  await expect(team).toBeVisible()
+  await teamRow(page, 'Bergwoelfe').click()
+  await expect(playersOf(page, 'Bergwoelfe').getByRole('button', { name: say('teams.match.open') })).toHaveCount(0)
+  await playersOf(page, 'Bergwoelfe').getByRole('button', { name: say('teams.compare') }).click()
+  await expect(page.getByRole('main').getByLabel('Enemy team').locator('option:checked')).toHaveText('Bergwoelfe')
+
+  await openTeamPage(page, 'Teams')
+  await teamRow(page, 'Alpenfalken').click()
+  await team.getByRole('button', { name: say('teams.match.open') }).click()
+  await expect(page.locator('.stage')).toBeVisible()
+  await expect(page.getByRole('main')).toContainText('Alpenfalken')
+  await stop()
+})
+
+test('@spec SCOUT-032.S1 SCOUT-032.S2 SCOUT-032.S3 SCOUT-032.S5 SCOUT-032.S6 SCOUT-011.S2 every player as a card that opens their page', async () => {
+  const { app, page, stop } = await withSeed((folder, riot) => seedTeams(folder, riot, [OWN, NEXT, LATER]))
+  await openTeamPage(page, 'Teams')
+  const own = ownTeam(page)
+  await expect(own.locator('.teams-card .teams-who')).toHaveText(['Steinbock', 'Murmel', 'Nino', 'Lina'])
+  await shots(app, page, 'cards-own')
+
+  const murmel = cardOf(own, 'Murmel')
+  await expect(murmel).toContainText('Emerald I')
+  await expect(murmel).toContainText('45 games in this role')
+  await expect(murmel.locator('.teams-played').getByRole('listitem')).toHaveText([/^24Lee Sin: 24 games$/, /^15Wukong: 15 games$/, /^6Jarvan IV: 6 games$/])
+  await expect(murmel.locator('.artwork')).toHaveAttribute('src', `/artwork/${LEE}`)
+  await expect(murmel.locator('.teams-accounts')).toHaveText('Murmel#EUW')
+  await expect(murmel.locator('.teams-accounts')).toHaveCSS('font-style', 'italic')
+
+  // The symbol has the word, and another role is chosen with it. From the games again, it is only suggested.
+  const role = murmel.getByRole('combobox', { name: 'Role of Murmel' })
+  await expect(role).toHaveAttribute('title', /^Jungle, chosen by you/)
+  await role.selectOption('')
+  await expect(role).toHaveAttribute('title', /^Jungle, suggested/)
+  await expect(role.locator('option:checked')).toHaveText('Jungle, suggested')
+  await role.selectOption('JUNGLE')
+  await expect(role).toHaveAttribute('title', /^Jungle, chosen by you/)
+  await expect(title(page, 'Teams')).toBeVisible()
+
+  // A role that nobody has leads to the players.
+  const empty = own.getByRole('listitem').filter({ hasText: say('teams.card.nobody', { role: say('role.UTILITY') }) })
+  await empty.getByRole('button').click()
+  await expect(page.getByRole('button', { name: say('teams.form.save') })).toBeVisible()
+  await shots(app, page, 'cards-form')
+  await page.getByRole('button', { name: 'Cancel' }).click()
+
+  // A click anywhere on the card, and back to it.
+  await murmel.locator('.face').click()
+  await expect(title(page, 'Murmel (Jungle)')).toBeVisible()
+  await expect(page.getByRole('main')).toContainText(say('player.ours', { name: 'Alpenfalken' }))
+  await shoot(app, page, 'cards-player')
+  await back(page).click()
+  await expect(title(page, 'Teams')).toBeVisible()
+  await expect(murmel.getByRole('button', { name: 'Murmel' })).toBeFocused()
+
+  // The substitutes, below the five.
+  const substitutes = page.getByRole('region', { name: say('teams.substitutes') })
+  await expect(substitutes.locator('.teams-who')).toHaveText(['Extra', 'Reserve'])
+  await expect(cardOf(substitutes, 'Extra').getByRole('combobox')).toHaveAttribute('title', /^Mid, /)
+  await expect(cardOf(substitutes, 'Extra').getByRole('listitem')).toHaveText([/Lux: 24 games/, /Ahri: 15 games/])
+  await cardOf(substitutes, 'Extra').getByRole('button', { name: 'Extra' }).press('Enter')
+  await expect(title(page, 'Extra (Mid)')).toBeVisible()
+  await back(page).click()
+
+  // An enemy, and with Ctrl in a tab.
+  await teamRow(page, 'Bergwoelfe').click()
+  const quarz = cardOf(playersOf(page, 'Bergwoelfe'), 'Quarz')
+  await quarz.locator('.face').click({ modifiers: ['Control'] })
+  await expect(title(page, 'Teams')).toBeVisible()
+  await page.getByRole('navigation', { name: say('tabs.label') }).getByRole('button', { name: 'Quarz (Top)', exact: true }).click()
+  await expect(title(page, 'Quarz (Top)')).toBeVisible()
+  await page.getByRole('main').getByRole('button', { name: say('player.close'), exact: true }).click()
+  await expect(title(page, 'Teams')).toBeVisible()
+
+  // A page that is chosen in the sidebar shows itself and not the player.
+  await quarz.getByRole('button', { name: 'Quarz' }).click()
+  await expect(title(page, 'Quarz (Top)')).toBeVisible()
+  await openTeamPage(page, 'Overview')
+  await openTeamPage(page, 'Teams')
+  await expect(quarz).toBeVisible()
+  await stop()
+})
+
+test('@spec SCOUT-031.S1 SCOUT-032.S2 SCOUT-032.S4 without an own team the next enemy is open, and without an enemy or a picture the cards stay calm', async () => {
+  const first = await withSeed((folder, riot) => seedTeams(folder, riot, [LATER, NEXT]))
+  await openTeamPage(first.page, 'Teams')
+  await expect(playersOf(first.page, 'Alpenfalken')).toBeVisible()
+  await expect(first.page.getByRole('button', { name: say('teams.own.enter') })).toBeVisible()
+  await shots(first.app, first.page, 'cards-no-own')
+  await first.stop()
+
+  const { app, page, stop } = await withSeed(async (folder, riot) => {
+    riot.fault = (host, path) => (host === 'dragon' && path.includes('/img/') ? { status: 503 } : undefined)
+    await seedTeams(folder, riot, [OWN])
+  })
+  await openTeamPage(page, 'Teams')
+  const murmel = cardOf(ownTeam(page), 'Murmel')
+  await expect(murmel.locator('.artwork')).toHaveCount(0)
+  await expect(murmel).toContainText('45 games in this role')
+  await expect(murmel.locator('.teams-played .portrait').first()).toHaveText('LS')
+  // There is no enemy to stand against, so nothing opens.
+  await expect(murmel.getByRole('button')).toHaveCount(0)
+  await murmel.locator('.face').click()
+  await expect(title(page, 'Teams')).toBeVisible()
+  await shots(app, page, 'cards-offline')
+  await stop()
+})

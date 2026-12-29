@@ -70,7 +70,7 @@ function measureTeam(page: Page) {
     // The area opens on Teams, so the first measured click has to come from another page.
     await time('Overview', () => button('Overview').click(), () => main().querySelector('.ov-use'))
     for (let i = 0; i < 3; i++) {
-      await time('Teams', () => button('Teams').click(), () => main().querySelector('.teams-players tbody tr'))
+      await time('Teams', () => button('Teams').click(), () => main().querySelector('.teams-card'))
       await time('Matches', () => button('Matches').click(), () => main().querySelector('article.match'))
       await time('Overview', () => button('Overview').click(), () => main().querySelector('.ov-use'))
       await time('player', () => main().querySelector<HTMLButtonElement>('.ov-use')!.click(), () => !main().querySelector('.ov-use') && main().querySelector('tbody tr'))

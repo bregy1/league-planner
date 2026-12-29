@@ -1,22 +1,82 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Role } from '../../core/match'
-import type { ArchivedTeam, Team, TeamPlayer } from '../../core/team'
+import type { ArchivedTeam, Team, TeamPlayer, TeamsPage } from '../../core/team'
+import { isFocusLost } from '../comparison/focus'
+import { inTab, opened, withTab } from '../comparison/openPlayers'
 import { Dialog } from '../Dialog'
+import { gameToOpen } from '../matches/MatchList'
+import { pictureAttempt } from '../PageBar'
 import { PageName } from '../PageName'
 import type { TeamProps } from '../teams'
 import { draftOf, editingOf, isChanged, newDraft, useEditing, type Draft } from '../teams/draft'
-import { EnemyTeams } from '../teams/EnemyTeams'
-import { OwnTeam } from '../teams/OwnTeam'
+import { OpenTeam } from '../teams/OpenTeam'
+import { idOfCard } from '../teams/PlayerCard'
 import { loadedPlayers, waitOf } from '../teams/progress'
 import { TeamForm } from '../teams/TeamForm'
-import { TeamPlayers } from '../teams/TeamPlayers'
+import { TeamList } from '../teams/TeamList'
 import { useAnswer } from '../useAnswer'
+import { Player } from './Player'
 
-/** SCR-teams. spec: SCOUT-001 to SCOUT-009, SCOUT-011 */
-export function Teams({ status, sync, locale, view, onView, onPage }: TeamProps) {
+/** What was clicked, and how far the page was scrolled. */
+interface Left {
+  id: string
+  top: number
+}
+const frame = () => document.querySelector('.page')
+
+/** SCR-teams. A player takes its place until "Back". spec: SCOUT-001 to SCOUT-009, SCOUT-011, SCOUT-031, SCOUT-032 */
+export function Teams(props: TeamProps) {
+  const { status, sync, view, onView, onPage } = props
+  const asked = view.open
+  const answer = useAnswer(async () => ({ asked, page: await window.api.getTeams(asked) }), [status, sync, asked])
+  const left = useRef<Left | null>(null)
+  const player = view.player?.from === 'teams' ? view.player : null
+  const away = player !== null || view.tab !== null
+  /** spec: SCOUT-032.S2 */
+  useLayoutEffect(() => {
+    if (away || !left.current) return
+    const { id, top } = left.current
+    left.current = null
+    frame()?.scrollTo({ top })
+    // Whoever chose something in the sidebar stays there.
+    if (isFocusLost()) (document.getElementById(id) ?? document.querySelector<HTMLElement>('.page h1'))?.focus({ preventScroll: true })
+  }, [away])
+
+  if (player) {
+    return (
+      <Player
+        key={`${player.team} ${player.player}`}
+        {...props}
+        page="teams"
+        open={player}
+        // Else it would take the place of the page that is opened from here.
+        onPage={(next) => {
+          onView({ ...view, player: null })
+          onPage(next)
+        }}
+        onOpen={(next) => onView({ ...view, player: next })}
+        onBack={() => {
+          // The page was left before it was shown again, so nothing is remembered.
+          left.current ??= { id: idOfCard(player.player), top: 0 }
+          onView({ ...view, player: null })
+        }}
+        onKeep={() => onView(inTab(view, player))}
+      />
+    )
+  }
+  return answer ? <AllTeams {...props} {...answer} left={left} /> : null
+}
+
+interface AllProps extends TeamProps {
+  /** The open team the page was asked for with. */
+  asked: string | null
+  page: TeamsPage
+  left: RefObject<Left | null>
+}
+
+function AllTeams({ status, sync, locale, view, onView, onPage, asked, page, left }: AllProps) {
   const { t } = useTranslation()
-  const page = useAnswer(() => window.api.getTeams(view.team), [status, sync, view.team])
   const [editing, setEditing] = useEditing()
   /** The form was opened by a click on this page. When only the page is opened again, the focus stays where it is. */
   const byClick = useRef(false)
@@ -25,57 +85,51 @@ export function Teams({ status, sync, locale, view, onView, onPage }: TeamProps)
   const [failed, setFailed] = useState(false)
   const [said, say] = useState('')
   const title = useRef<HTMLHeadingElement>(null)
-  /** Where the keyboard goes on when the form with the focus is gone. Asked until it is on the page. */
+  /** Where the keyboard goes on when what had the focus is gone. Asked until it is on the page. */
   const goOn = useRef<(() => HTMLElement | null) | null>(null)
   useEffect(() => {
     const target = goOn.current?.()
+    if (!target) return
+    goOn.current = null
     // Somebody who went on already is left alone.
-    if (goOn.current && document.activeElement !== document.body) goOn.current = null
-    else if (target) {
-      target.focus()
-      goOn.current = null
-    }
+    if (isFocusLost()) target.focus()
   })
 
-  const enemies = page?.enemies ?? []
-  const isChosen = ({ id }: { id: string }) => id === view.team
-  const opened = page?.opened && isChosen(page.opened) ? page.opened : null
-  // One of the archive comes with the next answer. Until then no other team stands in its place.
-  const chosen = enemies.find(isChosen) ?? opened ?? (page?.archive.some(isChosen) ? null : enemies[0]) ?? null
+  const { own, enemies } = page
+  const teams = [own, ...enemies, page.opened].filter((team) => team !== null)
+  // A new one, or one of the archive, comes with the next answer. Until then no other team stands in its place. spec: SCOUT-031.S1
+  const chosen = teams.find(({ id }) => id === view.open) ?? (view.open === asked ? (own ?? enemies[0]) : null) ?? null
+  const nameOf = ({ kind, name }: Team) => (kind === 'own' ? t('teams.own') : name)
   // Only what a listener wants to know: not every game, but every player, and why nothing happens.
-  const wait = chosen && page && waitOf(chosen, page)
+  const wait = chosen && waitOf(chosen, page)
   const state = chosen && [chosen.renewing && t('teams.box.newGames'), wait && t(`teams.wait.${wait}`)].filter(Boolean)
-  const news = chosen && [`${chosen.name}: ${loadedPlayers(t, locale, chosen)}`, ...state!].join(', ')
+  const news = chosen && [`${nameOf(chosen)}: ${loadedPlayers(t, locale, chosen)}`, ...state!].join(', ')
   const before = useRef<{ id?: string; news: string | null }>(undefined)
   useEffect(() => {
     if (news !== null && before.current?.id === chosen?.id && news !== before.current?.news) say(news)
     before.current = { id: chosen?.id, news }
   }, [chosen?.id, news])
 
-  if (!page) return null
-
   /** Asks first when the open form holds something that is not stored. */
   function leave(then: () => void) {
     if (editing && isChanged(editing)) setLeaving({ then })
     else then()
   }
-  function enter(draft: Draft) {
-    byClick.current = true
-    setEditing(editingOf(draft))
-  }
-  const open = (draft: Draft) => leave(() => enter(draft))
+  const enter = (draft: Draft) =>
+    leave(() => {
+      byClick.current = true
+      setEditing(editingOf(draft))
+    })
   function close(focus: () => HTMLElement | null) {
     goOn.current = focus
     setEditing(null)
   }
-  /** The title of the box with the team that was in the form. The box of a new one comes with the next answer of the app. */
   const titleOf = (id: string) => document.querySelector<HTMLElement>(`[data-team="${id}"] h2`)
-  const cancel = () => leave(() => close(() => (editing?.now.kind === 'own' ? titleOf('own') : chosen ? titleOf(chosen.id) : title.current)))
+  const cancel = () => leave(() => close(() => (chosen ? titleOf(chosen.id) : title.current)))
   function saved(id: string) {
-    const { kind } = editing!.now
     say(t('teams.form.saved'))
-    if (kind === 'enemy') onView({ ...view, team: id })
-    close(() => titleOf(kind === 'own' ? kind : id))
+    onView({ ...view, open: id, team: editing!.now.kind === 'enemy' ? id : view.team })
+    close(() => titleOf(id))
   }
 
   /** What the app stores by itself after a click. */
@@ -89,32 +143,29 @@ export function Teams({ status, sync, locale, view, onView, onPage }: TeamProps)
     }
   }
   const quietly = (action: Promise<void>) => void store(action).catch(() => {})
-  function choose(team: Team | ArchivedTeam) {
-    say('archived' in team ? `${team.name}: ${loadedPlayers(t, locale, team)}` : team.name)
-    onView({ ...view, team: team.id })
-  }
-  /** spec: SCOUT-009.S7 */
-  function change(team: Team | ArchivedTeam) {
-    if ('archived' in team) return open(draftOf(team))
+  /** An enemy is also the one the overview compares us with. spec: SCOUT-031.S3, SCOUT-012.S8 */
+  function show(team: Team | ArchivedTeam) {
     leave(() => {
       setEditing(null)
-      choose(team)
-      void window.api.getTeams(team.id).then(({ opened }) => opened && enter(draftOf(opened)))
+      const isOwn = 'kind' in team && team.kind === 'own'
+      say('kind' in team ? `${nameOf(team)}: ${loadedPlayers(t, locale, team)}` : team.name)
+      onView({ ...view, open: team.id, team: isOwn ? view.team : team.id })
     })
   }
-  /** spec: SCOUT-009.S6 — a team that is not in sight any more is not the chosen one either. */
+  /** spec: SCOUT-009.S6 — a team that is not in sight any more is not the open one either. */
   function showArchive(archive: boolean) {
-    onView({ ...view, archive, team: !archive && page!.archive.some(isChosen) ? null : view.team })
+    const kept = (id: string | null) => (!archive && page.archive.some((team) => team.id === id) ? null : id)
+    onView({ ...view, archive, open: kept(view.open), team: kept(view.team) })
   }
   /** spec: SCOUT-012.S8 */
-  function compare({ id }: { id: string }) {
-    onView({ ...view, team: id, player: null })
+  function compare({ id, kind }: Team) {
+    onView({ ...view, team: kind === 'own' ? view.team : id, player: null })
     onPage('facts')
   }
-  function remove({ id, name }: { id: string; name: string }) {
-    if (editing?.now.id === id) setEditing(null)
-    if (view.team === id) onView({ ...view, team: null })
+  function remove({ id, name }: Team) {
+    onView({ ...view, open: null, team: view.team === id ? null : view.team })
     say(t('teams.delete.done', { name }))
+    goOn.current = () => (titleOf(id) ? null : title.current)
     quietly(window.api.removeTeam(id))
   }
   function renew({ id, kind, name }: Team) {
@@ -129,32 +180,33 @@ export function Teams({ status, sync, locale, view, onView, onPage }: TeamProps)
     say(t('teams.role.set', { name, role: t(role ? `role.${role}` : 'teams.role.fromGames') }))
     return store(window.api.setPlayerRole(id, role))
   }
-  const corrected = (riotId: string) => say(t('teams.notFound.corrected', { riotId }))
-
-  const enemyForm = editing?.now.kind === 'enemy'
-  const form = editing && (
-    <TeamForm
-      key={editing.key}
-      draft={editing.now}
-      onDraft={(now) => setEditing({ ...editing, now })}
-      stored={[page.own, ...enemies, opened].find((team) => team?.id === editing.now.id) ?? undefined}
-      opened={byClick.current}
-      onSaved={saved}
-      onCancel={cancel}
-      {...{ say, locale }}
-    />
-  )
-  function showPlayers(team: Team | ArchivedTeam) {
-    if (!enemyForm) return choose(team)
-    leave(() => {
-      setEditing(null)
-      choose(team)
-    })
+  /** spec: SCOUT-031.S5 */
+  async function openMatch({ match }: Team) {
+    const { fixtures } = await window.api.getFixtures()
+    const fixture = fixtures.find(({ id }) => id === match?.id)
+    onView({ ...view, player: null, fixture: fixture ? { id: fixture.id, game: gameToOpen(fixture) } : null })
+    onPage('matches')
   }
+  /** A page of a player always has both teams on it: one of us stands against the next enemy. spec: SCOUT-032.S2 */
+  function opensAs(team: Team, { id, name, role }: TeamPlayer) {
+    const side = team.kind === 'own' ? 'us' : 'them'
+    const enemy = side === 'us' ? enemies[0] : team
+    if (!enemy || !role) return null
+    return (tab: boolean) => {
+      const player = { team: enemy.id, player: id, name, role, side, champion: null, from: 'teams' } as const
+      if (tab) {
+        say(t('tabs.said', { name }))
+        return onView(withTab(view, player))
+      }
+      left.current = { id: idOfCard(id), top: frame()?.scrollTop ?? 0 }
+      onView(opened(view, player))
+    }
+  }
+
   function enterNew() {
     // The form for a new team is open already.
-    if (enemyForm && editing.now.id === null) document.querySelector<HTMLElement>('.teams-form input')?.focus()
-    else open(newDraft('enemy', ''))
+    if (editing?.now.kind === 'enemy' && editing.now.id === null) document.querySelector<HTMLElement>('.teams-form input')?.focus()
+    else enter(newDraft('enemy', ''))
   }
   return (
     <>
@@ -162,11 +214,6 @@ export function Teams({ status, sync, locale, view, onView, onPage }: TeamProps)
         <div className="top">
           <PageName page="teams" heading={title} />
           <p className="hint">{t('teams.about')}</p>
-          {enemies.length > 0 && (
-            <button className="teams-new" type="button" onClick={enterNew}>
-              {t('teams.new')}
-            </button>
-          )}
         </div>
       </header>
       <p className="teams-said" role="status">
@@ -177,47 +224,50 @@ export function Teams({ status, sync, locale, view, onView, onPage }: TeamProps)
           {t('teams.failed')}
         </p>
       )}
-      {editing && !enemyForm ? (
-        form
-      ) : (
-        <OwnTeam
+      <div className="teams">
+        <TeamList
           page={page}
-          onChange={() => open(page.own ? draftOf(page.own) : newDraft('own', t('teams.me')))}
-          onRenew={renew}
-          onAll={loadAll}
-          onCorrected={corrected}
+          open={editing ? editing.now.id : (chosen?.id ?? view.open)}
+          onOpen={show}
+          onOwn={() => enter(newDraft('own', t('teams.me')))}
+          onNew={enterNew}
+          archiveOpen={view.archive}
+          onArchive={showArchive}
           locale={locale}
         />
-      )}
-      <EnemyTeams
-        teams={enemies}
-        archive={page.archive}
-        archiveOpen={view.archive}
-        onArchive={showArchive}
-        chosen={chosen?.id ?? view.team}
-        onNew={enterNew}
-        onChoose={showPlayers}
-        onCompare={compare}
-        onChange={change}
-        onDelete={remove}
-        locale={locale}
-      />
-      {/* The form stands in the place of the players, so that nothing above it changes its height while somebody types. */}
-      {enemyForm
-        ? form
-        : chosen && (
-            <TeamPlayers
+        {/* The form stands in the place of the open team, so that nothing else moves while somebody types. */}
+        {editing ? (
+          <TeamForm
+            key={editing.key}
+            draft={editing.now}
+            onDraft={(now) => setEditing({ ...editing, now })}
+            stored={teams.find(({ id }) => id === editing.now.id)}
+            opened={byClick.current}
+            onSaved={saved}
+            onCancel={cancel}
+            {...{ say, locale }}
+          />
+        ) : (
+          chosen && (
+            <OpenTeam
               key={chosen.id}
               team={chosen}
               page={page}
+              opensAs={(player) => opensAs(chosen, player)}
+              onCompare={() => compare(chosen)}
+              onChange={() => enter(draftOf(chosen))}
               onRenew={() => renew(chosen)}
               onAll={() => loadAll(chosen)}
-              onCompare={() => compare(chosen)}
+              onDelete={() => remove(chosen)}
+              onMatch={() => void openMatch(chosen)}
               onRole={setRole}
-              onCorrected={corrected}
+              onCorrected={(riotId) => say(t('teams.notFound.corrected', { riotId }))}
+              attempt={pictureAttempt(status, sync)}
               locale={locale}
             />
-          )}
+          )
+        )}
+      </div>
       {leaving && (
         <Dialog title={t('teams.leave.title')} onClose={() => setLeaving(null)}>
           {(end) => (

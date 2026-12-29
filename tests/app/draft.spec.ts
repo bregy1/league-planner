@@ -6,7 +6,7 @@ import type { Role } from '../../src/core/match'
 import { openStore } from '../../src/data/store'
 import { dataFile, launch } from './helpers'
 import { seedPublic, type PublicPairs } from './seed'
-import { answerBox, ask, cutOff, dayIn, draftField, enterDraft, enterEnemy, openTeamPage, resize, say, seedTeams, shoot, showGerman, TEXTS, withSeed, type SeedGames, type SeedTeam } from './teamSeed'
+import { answerBox, ask, cutOff, dayIn, deleteTeam, draftField, enterDraft, enterEnemy, openTeamPage, resize, say, seedTeams, shoot, showGerman, TEXTS, withSeed, type SeedGames, type SeedTeam } from './teamSeed'
 
 const [AATROX, AHRI, DARIUS, WUKONG, JARVAN, LEBLANC, NUNU, JINX, LEE, THRESH] = [266, 103, 122, 62, 59, 7, 20, 222, 64, 412] as const
 const [YASUO, ZED, SYLAS, VIKTOR, LUX, SYNDRA, LEONA] = [157, 238, 517, 112, 99, 134, 89] as const
@@ -430,10 +430,7 @@ test('@spec MATCH-005.S3 MATCH-008.S2 DRAFT-001.S4 the matches of an archived an
   await toList(page)
 
   await openTeamPage(page, 'Teams')
-  await page.getByRole('button', { name: `Change or delete ${LATER.name}` }).click()
-  await page.getByRole('button', { name: 'Delete team' }).click()
-  await page.getByRole('dialog', { name: `Delete ${LATER.name}?` }).getByRole('button', { name: 'Delete', exact: true }).click()
-  await expect(page.getByRole('button', { name: `Change or delete ${LATER.name}` })).toHaveCount(0)
+  await deleteTeam(page, LATER.name)
   await openTeamPage(page, 'Matches')
   const game = card(page, LATER.name).locator('.game').first()
   await expect(game).toContainText(say('match.state.won'))

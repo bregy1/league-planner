@@ -19,17 +19,19 @@ import { useNow } from '../useNow'
 import { points, Points, show } from '../values'
 
 interface Props extends TeamProps {
+  /** Where it was opened, and where "Back" leads. */
+  page?: 'facts' | 'teams'
   open: OpenPlayer
   /** Another champion of the player was chosen. */
   onOpen(open: OpenPlayer): void
-  /** In the place of the overview: the way back. Without it the page is in a tab. */
+  /** In the place of that page: the way back. Without it the page is in a tab. */
   onBack?(): void
   onKeep?(): void
   onClose?(): void
 }
 
 /** SCR-player: everything one player plays, and what we have against it. spec: SCOUT-013 to SCOUT-017, SCOUT-023 */
-export function Player({ open, onOpen, onBack, onKeep, onClose, ...props }: Props) {
+export function Player({ page = 'facts', open, onOpen, onBack, onKeep, onClose, ...props }: Props) {
   const { t } = useTranslation()
   const { status, sync, locale, onPage } = props
   const found = usePlayer(props, open)
@@ -57,7 +59,7 @@ export function Player({ open, onOpen, onBack, onKeep, onClose, ...props }: Prop
       <header className="bar">
         <div className="top">
           {onBack ? (
-            <PageName page="facts" inside={name} {...{ onBack, heading }} />
+            <PageName inside={name} {...{ page, onBack, heading }} />
           ) : (
             <div className="pageName" data-page="facts">
               <PageSymbol page="facts" />
@@ -92,7 +94,7 @@ export function Player({ open, onOpen, onBack, onKeep, onClose, ...props }: Prop
           <h2>{t('player.gone.title')}</h2>
           <p>{t('player.gone')}</p>
           <button className="primary" type="button" onClick={onBack ?? onClose}>
-            {t(onBack ? 'player.back' : 'player.close')}
+            {t(!onBack ? 'player.close' : page === 'teams' ? 'nav.back' : 'player.back')}
           </button>
         </section>
       )}

@@ -34,7 +34,9 @@ export function CorrectRiotId({ account: { id, name, tag }, onCorrected }: Props
 
   return (
     <form ref={form} className="teams-correct" onSubmit={(event) => void submit(event)}>
-      <p id={`${field}-why`}>{t('teams.notFound')}</p>
+      <p id={`${field}-why`}>
+        <b>{t('teams.notFound')}</b> {t('teams.notFound.check')}
+      </p>
       <input
         id={field}
         className="mine mono"

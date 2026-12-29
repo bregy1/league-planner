@@ -1529,7 +1529,17 @@ h3 {
   background: none;
   border: 0;
 }
+/* The symbol of a role in place of its name. */
+.roleSymbol {
+  position: relative;
+  display: inline-grid;
+}
+.roleSymbol svg {
+  width: 18px;
+  height: 18px;
+}
 /* Only for screen readers. */
+.roleSymbol > span,
 .guide .said {
   position: absolute;
   width: 1px;

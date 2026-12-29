@@ -19,18 +19,22 @@ export interface OpenPlayer {
   role: Role
   side: Side
   champion: number | null
+  /** Opened on SCR-teams, so "Back" leads there (SCOUT-032.S2). Without it: on SCR-facts. */
+  from?: 'teams'
 }
 
 /** What the pages of the area Team keep while the app is open. */
 export interface TeamView {
   /** The enemy team that was chosen. Null: the one with the next match. */
   team: string | null
+  /** The team that is open on SCR-teams, the own one as well. Null: the own one, or the one with the next match (SCOUT-031.S1). */
+  open: string | null
   /** The archive on SCR-teams is open (SCOUT-009.S6). */
   archive: boolean
   /** By enemy team: players who take the place of the first line-up on SCR-facts (SCOUT-020). */
   lineups: Record<string, string[]>
   marked: Marked
-  /** SCR-player in the place of SCR-facts, with "Back". */
+  /** SCR-player in the place of the page it was opened on, with "Back". */
   player: OpenPlayer | null
   /** SCR-player in tabs of their own, in the order in which they were opened. */
   tabs: OpenPlayer[]
@@ -44,7 +48,7 @@ export interface TeamView {
   pair: PairId
 }
 export const FIRST_TEAM_VIEW: TeamView = {
-  ...{ team: null, archive: false, lineups: {}, marked: 'all' as const },
+  ...{ team: null, open: null, archive: false, lineups: {}, marked: 'all' as const },
   ...{ player: null, tabs: [], tab: null, fixture: null, ask: null, pair: 'bot' as const },
 }
 

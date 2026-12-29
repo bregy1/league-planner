@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { QUESTIONS } from '../../src/core/draft'
 import { addAccount, firstKey, GOOD_KEY, launch, newFolder, startFakeRiot, updated } from './helpers'
 import { withGames } from './seed'
-import { ask, openTeamPage, say, seedTeams, withSeed } from './teamSeed'
+import { ask, cardOf, newTeam, openTeamPage, playersOf, say, seedTeams, teamRow, withSeed } from './teamSeed'
 
 /** Every text whose contrast with its background is below 4.5 : 1. */
 function lowContrast(page: Page) {
@@ -496,10 +496,16 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 the pages Teams, Overvi
   }
 
   await openTeamPage(page, 'Teams')
-  await expect(page.getByRole('region', { name: 'Players of Alpenfalken' })).toContainText('loaded')
+  await expect(page.getByRole('region', { name: 'Our team' })).toContainText('Steinbock')
+  await check('own team')
+  // The open team is told by more than its colour, and the role by more than its symbol.
+  await teamRow(page, 'Alpenfalken').focus()
+  await page.keyboard.press('Enter')
+  await expect(teamRow(page, 'Alpenfalken')).toHaveAttribute('aria-current', 'true')
+  await expect(cardOf(playersOf(page, 'Alpenfalken'), 'Granitkopf').getByRole('combobox', { name: 'Role of Granitkopf' }).locator('option:checked')).toHaveText('Top, chosen by you')
   await check('teams')
   // The form, with what is wrong named at its fields.
-  await page.getByRole('button', { name: 'New enemy team' }).focus()
+  await newTeam(page).focus()
   await page.keyboard.press('Enter')
   await page.getByRole('button', { name: 'Save and load games' }).focus()
   await page.keyboard.press('Enter')
@@ -507,7 +513,7 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 the pages Teams, Overvi
   await check('team form')
   await page.getByRole('button', { name: 'Cancel' }).focus()
   await page.keyboard.press('Enter')
-  await page.getByRole('button', { name: 'Change or delete Alpenfalken' }).focus()
+  await page.getByRole('button', { name: say('teams.menu', { name: 'Alpenfalken' }) }).focus()
   await page.keyboard.press('Enter')
   await page.getByRole('button', { name: 'Delete team' }).focus()
   await page.keyboard.press('Enter')
