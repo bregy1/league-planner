@@ -14,6 +14,7 @@
 | SCOUT | Enemy team and comparison | Compare the own team with the next opponent before match day | v2 | MVP | implemented |
 | LOOK | Account lookup | Look at other people's accounts, keep friends, let the rest go | v2 | later | not started |
 | REVW | Game review with AI | Explain a finished game, explain draft suggestions | v3 | later | not started |
+| REAL | Reality check | How much of my life went into this game, with a wink | v3 | last | not started |
 
 "Implemented" covers the requirements written so far. SET gets more of them in slice 7 (see Build order).
 
@@ -45,6 +46,7 @@ Each slice is one change request and ends in something usable.
 | after teamplay | Short documentation of the features and their maths (see Documentation) | look up how a number is made |
 | last | Account lookup with guest accounts (LOOK) | look at friends the same way as at yourself |
 | open | Choose seasons (see STAT); small, fits between any two slices | look at one season or several together |
+| very last | Reality check (REAL); stays at the end of this list, whatever is added before it (boss, 2026-12-29) | laugh about your deaths, and see your hours |
 
 ## SET — Setup and settings
 
@@ -184,6 +186,18 @@ Other people's accounts next to the own ones (boss, 2026-12-28). It can come ver
 
 - Review one finished game from its timeline, with the cost shown first — later
 - Explain a draft suggestion in words; the AI explains the numbers and never makes them up — later
+
+## REAL — Reality check
+
+The very last feature, for fun (boss, 2026-12-29): "a summary of estimated play time … whatever makes sense and is a reality check".
+
+- A tab of its own for my own accounts: time played, time spent dead, kills, deaths, pentakills, turrets destroyed, gold collected, and what else is worth a smile — later
+- Worked out **only by a click**, never by itself; the page says when that was, and keeps the numbers until the next click — later
+- Funny texts beside the numbers, for deaths above all, such as "You died 1'204 times. The fountain knows your name." In both languages, several for each number, chosen by its size — later
+
+What is known today: all of these numbers stand in the matches the app stores anyway, so it costs no question to Riot. They hold only for the ranked games that are loaded, and the page has to say so.
+
+**To decide when it is specified:** whether the hours of all years and all modes are estimated as well. Riot does not give them; the mastery points could be a rough basis, clearly marked as an estimate.
 
 ## Documentation
 

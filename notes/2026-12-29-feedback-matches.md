@@ -74,3 +74,7 @@ Word for word where it matters, shortened elsewhere. Input for the spec, not a d
 # Fifth note, the docs (2026-12-29)
 
 - "For the final docs we will make, we organise it against use cases. We just have a list of main use cases and then we show in a few words how to use it then." Solo: counter lane opponent, see my best champs, get overview. Teamplay: analyse upcoming match, get live help with draft. "Like this everyone knows where and how to begin."
+
+# Sixth note, a feature for the very end (2026-12-29)
+
+- "Another feature for super late, like v3 or whatever. Add it at the end of the list, and it stays there. A summary of estimated play time, similar to a website I have seen: an overview like pentakills, game time estimate, deaths, kills, turrets destroyed, gold collected, whatever makes sense and is a reality check." A tab for the own profile, "calculated by manual click", with the time of the last update. "It should add funny texts to it, like for deaths and things."
