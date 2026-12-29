@@ -1,11 +1,12 @@
 // The only types the screens and the app core share.
 import type { QueueName, Role } from './match'
 import type { RegionId } from './regions'
+import type { AnalysisPage, TeamChoices } from './analysis'
 import type { DraftPage, FixtureGame, FixtureInput, FixturesPage, SaveFixtureResult } from './fixture'
 import type { RiotResults } from './results'
 import type { Facts, SaveTeamResult, TeamInput, TeamsPage } from './team'
 
-export const SOURCES = ['riot', 'dataDragon', 'opgg', 'lolalytics'] as const
+export const SOURCES = ['riot', 'dataDragon', 'opgg', 'lolalytics', 'communityDragon'] as const
 /** Where the numbers over everybody come from (ADR-0003). */
 export const PUBLIC_SOURCES = ['opgg', 'lolalytics'] as const
 export type PublicSource = (typeof PUBLIC_SOURCES)[number]
@@ -489,6 +490,10 @@ export interface Api {
   correctRiotId(accountId: string, riotId: string): Promise<AddResult>
   /** Null: the enemy team with the next match. `lineup`: players who take the place of the one in the first line-up. */
   getFacts(teamId: string | null, lineup: string[]): Promise<Facts>
+  /** The teams that can be analysed. spec: SCOUT-025 */
+  getTeamChoices(): Promise<TeamChoices>
+  /** One team or two; the own one always comes first. `lineup` as for `getFacts`. Null: none of them exists any more. */
+  getAnalysis(teamIds: string[], lineup: string[]): Promise<AnalysisPage | null>
   /** All matches of the team in its leagues. spec: MATCH */
   getFixtures(): Promise<FixturesPage>
   /** A new one gets its first game. */

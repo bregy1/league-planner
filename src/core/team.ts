@@ -276,6 +276,14 @@ export interface LanePlayer {
   average: number
   /** The most played champion of another role with 5 games or more there (SCOUT-012.S5). */
   also: { champion: Champion; role: Role; games: number } | null
+  /** The most points first. Empty while `stage` is `mastery`: then the champions of the lane are those. No part in any number (SCOUT-012.S14). */
+  onlyMastery: OnlyMastery[]
+}
+
+/** A champion of somebody who has played no ranked game on it. The points do not say in which role it is played. */
+export interface OnlyMastery {
+  champion: Champion
+  mastery: number
 }
 
 type LaneChoice = Pick<LanePlayer, 'id' | 'name' | 'captain'>

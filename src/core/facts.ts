@@ -1,7 +1,7 @@
 // What stands out about both teams before a match. spec: DRAFT-008
 import type { DraftAdvice } from './advice'
 import type { ComparePlayer } from './compare'
-import { bestAnswer, CLEAR_LANE, firstPicks, goodAnswers, isHopeless, knownOurs, leftOfThem, PAIR_IDS, PAIRS, sharedGames, type Fact, type FactKind, type PairId, type PlayedPair, type Playing } from './draft'
+import { bestAnswer, CLEAR_LANE, firstPicks, goodAnswers, isHopeless, knownOurs, leftOfThem, PAIR_IDS, PAIRS, pulled, sharedGames, type Fact, type FactKind, type PairId, type PlayedPair, type Playing } from './draft'
 import type { Role } from './match'
 import { FEW, type Game } from './stats'
 import { FEW_IN_ROLE, type Ban, type Lane, type TheirChampion } from './team'
@@ -29,6 +29,17 @@ const USEFUL: Record<FactKind, number> = {
   ...{ wide: 66, lost: 64, won: 63, safe: 60, shared: 58, bench: 55, early: 50, late: 49 },
 }
 
+/** In the order in which they are shown, the last two for the own team alone. spec: DRAFT-008.S8, DRAFT-008.S9 */
+export const FACT_QUESTIONS = ['ban', 'weak', 'watch', 'surprise', 'count', 'practise'] as const
+export type FactQuestion = (typeof FACT_QUESTIONS)[number]
+const QUESTION_OF: Partial<Record<FactKind, FactQuestion>> = {
+  ...({ one: 'ban', noAnswer: 'ban', strong: 'ban', safe: 'ban', shared: 'ban', away: 'weak', lost: 'weak' } as const),
+  ...({ duo: 'watch', lose: 'watch', wide: 'watch', won: 'watch', early: 'watch', late: 'watch' } as const),
+  ...({ fresh: 'surprise', unknown: 'surprise', offRole: 'surprise', bench: 'surprise' } as const),
+}
+const QUESTION_ALONE: Partial<Record<FactKind, FactQuestion>> = { practised: 'count', safe: 'count', lose: 'practise' }
+const PER_QUESTION = 5
+
 export interface FactInput {
   lanes: Lane[]
   bans: Ban[]
@@ -37,7 +48,7 @@ export interface FactInput {
   bench: { role: Role | null; player: ComparePlayer }[]
   pairs: Record<PairId, PlayedPair[]>
   /** Before any ban or pick: the facts are about the match, not about one game (DRAFT-008.S5). */
-  advice: DraftAdvice
+  advice: Pick<DraftAdvice, 'picks' | 'places' | 'risk'>
   now: number
 }
 
@@ -186,8 +197,7 @@ export function factsOf({ lanes, bans, playing, bench, pairs, advice, now }: Fac
 
   const practised = PAIR_IDS.flatMap((id) => pairs[id].map((pair) => ({ id, ...pair })))
     .filter(({ games, wins }) => games >= FEW && wins / games >= PRACTISED)
-    // Few games are pulled towards one half.
-    .sort((a, b) => (b.wins + FEW) / (b.games + 2 * FEW) - (a.wins + FEW) / (a.games + 2 * FEW))[0]
+    .sort((a, b) => pulled(b) - pulled(a))[0]
   if (practised) {
     const { id, champions, games, wins } = practised
     const players = PAIRS[id].map((role) => ({ name: playing.find((each) => each.role === role)!.us!.name, role }))
@@ -220,4 +230,14 @@ export function factsOf({ lanes, bans, playing, bench, pairs, advice, now }: Fac
   }
 
   return found.sort((a, b) => USEFUL[b.fact.kind] - USEFUL[a.fact.kind] || b.weight - a.weight).map(({ fact }) => fact)
+}
+
+/** Of two players with one champion, the one that is worth a ban comes first, then the higher share. spec: DRAFT-008.S1 */
+const ofOne = ({ kind, means, shares }: Fact) => (kind === 'one' ? shares[0]! + Number(means === 'ban') : 0)
+
+/** `facts`: those of `factsOf`, or of two teams after each other. `alone`: only the own team is chosen. spec: DRAFT-008.S8, DRAFT-008.S9 */
+export function factsByQuestion<T extends Fact>(facts: T[], alone: boolean): { question: FactQuestion; facts: T[] }[] {
+  const questionOf = alone ? QUESTION_ALONE : QUESTION_OF
+  const sorted = facts.toSorted((a, b) => USEFUL[b.kind] - USEFUL[a.kind] || ofOne(b) - ofOne(a))
+  return FACT_QUESTIONS.map((question) => ({ question, facts: sorted.filter(({ kind }) => questionOf[kind] === question).slice(0, PER_QUESTION) })).filter(({ facts }) => facts.length > 0)
 }

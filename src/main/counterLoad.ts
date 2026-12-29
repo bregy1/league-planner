@@ -212,6 +212,8 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, chan
         })
     },
     isRunning: () => stop !== undefined,
+    /** Resolves when nothing is being loaded, at once if that is so now. */
+    idle: () => done,
     async stop(): Promise<void> {
       stop?.abort()
       await done

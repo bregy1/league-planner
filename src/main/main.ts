@@ -7,6 +7,7 @@ import { QUEUES, ROLES } from '../core/match'
 import { REGION_IDS } from '../core/regions'
 import { FOLDER_ACTIONS, GROUPINGS, OPPONENTS, PERIODS, type AppState, type DataProblem, type FolderChoice, type FolderResult } from '../core/types'
 import { openStore } from '../data/store'
+import { COMMUNITY_DRAGON_URL, createCommunityDragon } from '../sources/communityDragon'
 import { createDataDragon, DATA_DRAGON_URL } from '../sources/dataDragon'
 import { onlyKnownSources } from '../sources/http'
 import type { Clock } from '../sources/limiter'
@@ -19,6 +20,7 @@ import { createResultLoad, type ResultLoad } from './resultLoad'
 import { createFixtures, type FixtureService } from './fixtures'
 import { counterInputs, fixtureInputs, poolInputs, teamInputs } from './inputs'
 import { createKeyStore } from './keyStore'
+import { createKitLoad } from './kitLoad'
 import { closeLog, logError, logFile, logPageError, logWord, openLog, withLog } from './log'
 import { createPictures, type PictureKind } from './pictures'
 import { createService, wantedCounters, type Service } from './service'
@@ -134,11 +136,14 @@ function start() {
   const dataDragonUrl = testUrl('LTP_DATA_DRAGON_URL') ?? DATA_DRAGON_URL
   const opggUrl = testUrl('LTP_OPGG_URL') ?? OPGG_URL
   const lolalyticsUrl = testUrl('LTP_LOLALYTICS_URL') ?? LOLALYTICS_URL
-  const fetch = onlyKnownSources(net.fetch, [...(riotUrl ? [riotUrl] : RIOT_ORIGINS), dataDragonUrl, opggUrl, lolalyticsUrl])
+  const communityDragonUrl = testUrl('LTP_COMMUNITY_DRAGON_URL') ?? COMMUNITY_DRAGON_URL
+  const origins = [...(riotUrl ? [riotUrl] : RIOT_ORIGINS), dataDragonUrl, opggUrl, lolalyticsUrl, communityDragonUrl]
+  const fetch = onlyKnownSources(net.fetch, origins)
   // spec: ADR-0003 — the sources are told honestly which program asks.
   const program = `${app.getName().replaceAll(' ', '')}/${app.getVersion()}`
   const opgg = createOpgg(fetch, program, opggUrl)
   const lolalytics = createLolalytics(fetch, program, lolalyticsUrl)
+  const communityDragon = createCommunityDragon(fetch, program, communityDragonUrl)
   const dataDragon = createDataDragon(fetch, dataDragonUrl)
   // Stays the same when the folder changes, because it counts the requests for Riot's limits.
   const riot = createRiot({
@@ -184,9 +189,11 @@ function start() {
     // Started after each own update, and it waits while one runs. spec: SCOUT-006
     const finished = () => {
       counterLoad.start()
+      kitLoad.start()
       daysChanged.start()
     }
     const sync = createSync({ store, riot, clock, changed: changedOften, finished })
+    const kitLoad = createKitLoad({ store, communityDragon, sync, counterLoad, clock, changed: changedOften })
     const teamsChanged = () => {
       changedOften()
       // At the end of a load the own team may have other champions than before (CNTR-001).
@@ -219,7 +226,10 @@ function start() {
     }
     countDamage()
     // So that the daily look comes also while the app stays open over midnight (SCOUT-008.S1).
-    const hourly = setInterval(teamLoad.start, HOUR)
+    const hourly = setInterval(() => {
+      teamLoad.start()
+      kitLoad.start()
+    }, HOUR)
     data = {
       folder,
       service,
@@ -228,12 +238,13 @@ function start() {
         data = undefined
         clearInterval(hourly)
         clearTimeout(counting)
-        await Promise.all([sync.stop(), pictures.stop(), counterLoad.stop(), teamLoad.stop(), results.stop()])
+        await Promise.all([sync.stop(), pictures.stop(), counterLoad.stop(), kitLoad.stop(), teamLoad.stop(), results.stop()])
         await Promise.allSettled(running)
         // One of those calls may have started an update or a load.
         await sync.stop()
         await teamLoad.stop()
         await counterLoad.stop()
+        await kitLoad.stop()
         await results.stop()
         store.close()
       },
@@ -243,12 +254,16 @@ function start() {
         void sync.stop()
         void teamLoad.stop()
         void counterLoad.stop()
+        void kitLoad.stop()
         void results.stop()
         store.close()
       },
     }
     // By now `open` has set the key and started the own update, which the loader of the teams waits for.
-    track(service.open()).catch((error: unknown) => logError('app', error))
+    track(service.open())
+      // By then the champions of the patch are known. Without an account no own update runs that would start this.
+      .then(() => data?.service === service && kitLoad.start())
+      .catch((error: unknown) => logError('app', error))
     teamLoad.start()
     results.watch()
     return null
@@ -370,6 +385,8 @@ function start() {
   handleData('setPlayerRole', teamInputs.setPlayerRole, (service, ...input) => service.setPlayerRole(...input))
   handleData('correctRiotId', teamInputs.correctRiotId, (service, ...input) => service.correctRiotId(...input))
   handleData('getFacts', teamInputs.getFacts, (service, ...input) => service.getFacts(...input))
+  handleData('getTeamChoices', teamInputs.getTeamChoices, (service) => service.getTeamChoices())
+  handleData('getAnalysis', teamInputs.getAnalysis, (service, ...input) => service.getAnalysis(...input))
   handleData('getFixtures', fixtureInputs.getFixtures, (service) => service.getFixtures())
   handleData('saveFixture', fixtureInputs.saveFixture, (service, ...input) => service.saveFixture(...input))
   handleData('removeFixture', fixtureInputs.fixture, (service, ...input) => service.removeFixture(...input))

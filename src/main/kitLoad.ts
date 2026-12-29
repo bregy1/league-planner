@@ -1,0 +1,114 @@
+import { patchName } from '../core/rules'
+import type { Problem } from '../core/types'
+import type { Store } from '../data/store'
+import type { CommunityDragon } from '../sources/communityDragon'
+import { SourceError } from '../sources/http'
+import type { Clock } from '../sources/limiter'
+import type { CounterLoad } from './counterLoad'
+import { logError } from './log'
+import type { Sync } from './sync'
+
+const HOUR = 60 * 60 * 1000
+const DAY = 24 * HOUR
+const PAUSE = 1_000
+/** After so many failures in a row, it is the source and not one champion. */
+const MAX_FAULTS = 3
+/** For how long the source is left alone after it said no, or something else than expected. */
+const REST: Partial<Record<Problem, number>> = { rejected: DAY, limit: DAY, unexpected: HOUR }
+
+interface Parts {
+  store: Store
+  communityDragon: CommunityDragon
+  sync: Pick<Sync, 'isRunning' | 'idle'>
+  counterLoad: Pick<CounterLoad, 'isRunning' | 'idle'>
+  clock: Clock
+  changed(): void
+}
+
+/**
+ * spec: SCOUT-028.S4 — asks once for each patch what every champion can do. It gives way to the own matches and to the
+ * matchups, but not to the teams, which can load for hours and only from Riot.
+ */
+export function createKitLoad({ store, communityDragon, sync, counterLoad, clock, changed }: Parts) {
+  let stop: AbortController | undefined
+  let done: Promise<void> = Promise.resolve()
+  let lastSentAt = -PAUSE
+  /** When the source had nothing to say about a champion, such as one that is quite new. */
+  const missedAt = new Map<number, number>()
+
+  async function turn(signal: AbortSignal): Promise<void> {
+    while (sync.isRunning() || counterLoad.isRunning()) {
+      await sync.idle()
+      await counterLoad.idle()
+      signal.throwIfAborted()
+    }
+    const pause = lastSentAt + PAUSE - clock.now()
+    if (pause > 0) await clock.wait(Math.min(pause, PAUSE), signal)
+    lastSentAt = clock.now()
+  }
+
+  async function work(signal: AbortSignal): Promise<void> {
+    const sources = await store.sources()
+    const version = sources.find(({ source }) => source === 'dataDragon')?.version
+    const { lastError, lastErrorAt, version: complete } = sources.find(({ source }) => source === 'communityDragon')!
+    if (!version || (lastError !== null && clock.now() - lastErrorAt! < (REST[lastError] ?? 0))) return
+    const patch = patchName(version)
+    const stored = new Map((await store.kits()).map((kit) => [kit.championId, kit.patch]))
+    const isDue = (id: number) => stored.get(id) !== patch && clock.now() - (missedAt.get(id) ?? -DAY) >= DAY
+    const listed = await store.championList()
+    const due = listed.filter(({ id }) => isDue(id))
+    if (listed.length === 0 || (due.length === 0 && complete === patch)) return
+    let faults = 0
+    let isAnswering = false
+    for (const { id } of due) {
+      await turn(signal)
+      try {
+        const kit = await communityDragon.kit(id, { signal })
+        await store.saveKit(kit, patch, clock.now())
+        faults = 0
+        // The status bar says at once that the source works. Without the patch: that stands for a complete look.
+        if (!isAnswering) {
+          isAnswering = true
+          await store.recordSuccess('communityDragon', clock.now())
+          changed()
+        }
+      } catch (error) {
+        signal.throwIfAborted()
+        if (!(error instanceof SourceError)) throw error
+        const { problem } = error
+        faults++
+        // One answer that is missing or cannot be read says nothing about the others.
+        const isOne = problem === 'notFound' || problem === 'unexpected'
+        if (isOne) missedAt.set(id, clock.now())
+        if (isOne && faults < MAX_FAULTS) continue
+        // So these answers were not about their champions.
+        missedAt.clear()
+        await store.recordError('communityDragon', clock.now(), isOne ? 'unexpected' : problem)
+        return changed()
+      }
+    }
+    // The patch only now, because with half of the champions too much would seem to be missing in a team.
+    await store.recordSuccess('communityDragon', clock.now(), patch)
+    changed()
+  }
+
+  return {
+    /** Looks for what is due. */
+    start(): void {
+      if (stop) return
+      const current = (stop = new AbortController())
+      done = work(current.signal)
+        .catch((error: unknown) => {
+          if (!current.signal.aborted) logError('communityDragon', error)
+        })
+        .finally(() => (stop = undefined))
+    },
+    isRunning: () => stop !== undefined,
+    async stop(): Promise<void> {
+      stop?.abort()
+      await done
+    },
+  }
+}
+
+export type KitLoad = ReturnType<typeof createKitLoad>

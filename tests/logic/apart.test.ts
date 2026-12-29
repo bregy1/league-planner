@@ -301,6 +301,8 @@ it('@spec SCOUT-010.S1 no own page changes with any call of the area "Team"', as
   await teams.setPlayerRole(wrong!.id, 'TOP')
   await teams.renewTeam(saved.id)
   await comparison.getFacts(saved.id, [])
+  const { teams: choices } = await comparison.getTeamChoices()
+  await comparison.getAnalysis(choices.map(({ id }) => id).slice(0, 2), [])
   await loaded()
   // spec: SCOUT-010 — matches, drafts and results, also with champions that the own account played.
   const matches = createFixtures({ store, teamLoad, clock, changed: world.changed })

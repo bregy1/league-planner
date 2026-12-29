@@ -167,6 +167,8 @@ export interface AdviceInput {
   champions: ReadonlyMap<number, Champion>
   damage: ReadonlyMap<number, Damage>
   now: number
+  /** `values`, prepared. For whoever asks more than once with the same ones. */
+  matchup?: MatchupOf
 }
 
 /** A matchup in points, seen from the first champion. Null when nothing is known. */
@@ -447,7 +449,7 @@ export function adviseDraft(input: AdviceInput): DraftAdvice {
   const game = fixture.games.find((each) => each.number === number)
   if (!game) throw new Error('no such game')
   const taken = takenIn(fixture, number)
-  const matchup = matchupsOf(input.values)
+  const matchup = input.matchup ?? matchupsOf(input.values)
 
   const names = new Map(champions)
   // A champion of the stored games may be missing in the list of the current patch.

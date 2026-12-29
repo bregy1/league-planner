@@ -1,5 +1,6 @@
-// The calls behind SCR-facts and the draft of SCR-match. Collects what the maths needs. spec: SCOUT-012 to SCOUT-018, SCOUT-020, DRAFT
+// The calls behind SCR-facts and the draft of SCR-match. Collects what the maths needs. spec: SCOUT-012 to SCOUT-018, SCOUT-020, SCOUT-025 to SCOUT-030, DRAFT
 import { adviseBeforeDraft, adviseDraft, type AdviceInput, type Damage } from '../core/advice'
+import { analyse, type AnalysisPage, type TeamChoices, type TeamToAnalyse } from '../core/analysis'
 import { compareTeams, type ComparePlayer } from '../core/compare'
 import { strengths } from '../core/counters'
 import { playedTogether, resultsAgainst } from '../core/draft'
@@ -7,6 +8,7 @@ import { factsOf } from '../core/facts'
 import { takenIn, type DraftPage } from '../core/fixture'
 import { ROLES, type Role } from '../core/match'
 import { dayOf, isArchived, type ComparisonPage, type Facts, type NextMatch, type NoMatch } from '../core/team'
+import { traitsByChampion } from '../core/traits'
 import type { Store } from '../data/store'
 import type { StoredTeam } from '../data/teams'
 import type { Clock } from '../sources/limiter'
@@ -80,14 +82,33 @@ export function createComparison({ store, teamLoad, counterLoad, clock }: Parts)
         choice: { them: lane.them.choice, us: lane.us.choice },
       })
     }
-    const ids = lanes.flatMap(({ them, us }) => [them, us].flatMap((player) => (player ? [...player.games.map(({ champion }) => champion.id), ...player.mastery.keys()] : [])))
-    const known = {
+    return { them, us, playing, lanes, known: await knownAbout(lanes.flatMap(({ them, us }) => [them, us])) }
+  }
+
+  /** One team with everybody in their place, or on the bench. */
+  async function seated(team: StoredTeam, load: TeamLoadState, chosen: ReadonlySet<string>) {
+    const members = await candidates(team, load)
+    const five: Candidate[] = []
+    const playing: TeamToAnalyse['playing'] = []
+    for (const role of ROLES) {
+      const { member, choice } = pick(members, role, chosen)
+      if (member) five.push(member)
+      playing.push({ role, player: member ? await toCompare(member) : null, choice })
+    }
+    const bench: TeamToAnalyse['bench'] = []
+    for (const member of members) if (!five.includes(member)) bench.push({ role: member.place.role, player: await toCompare(member) })
+    return { own: team.kind === 'own', playing, bench, members, five }
+  }
+
+  /** What the public sources say about everything these players can play. */
+  async function knownAbout(players: (ComparePlayer | null)[]) {
+    const ids = players.flatMap((player) => (player ? [...player.games.map(({ champion }) => champion.id), ...player.mastery.keys()] : []))
+    return {
       values: await store.matchupValues([...new Set(ids)]),
       strength: strengths(await store.championStats()),
       champions: new Map((await store.champions()).map((champion) => [champion.id, champion])),
       now: clock.now(),
     }
-    return { them, us, playing, lanes, known }
   }
 
   /** What both pages show about the two teams. `gone`: champions nobody can play any more. */
@@ -111,8 +132,6 @@ export function createComparison({ store, teamLoad, counterLoad, clock }: Parts)
     const shown = found.lanes.flatMap(({ role, ours }) => ours.map(({ champion }) => ({ champion, role })))
     const theirs = new Set(found.lanes.flatMap((lane) => lane.theirs.map(({ champion }) => champion.id)))
     const met = await store.gamesAgainst(ours.flatMap(({ accounts }) => accounts.map(({ id }) => id)), [...theirs])
-    /** spec: SCOUT-011.S5 */
-    const unplaced = (members: Candidate[]) => members.filter(({ place }) => place.role === null).map(({ player }) => player.name)
     return {
       ...head,
       unplaced: { them: unplaced(them), us: unplaced(us) },
@@ -122,6 +141,9 @@ export function createComparison({ store, teamLoad, counterLoad, clock }: Parts)
       public: await publicStateOf(store, counterLoad.isRunning(), wanted, shown),
     }
   }
+
+  /** spec: SCOUT-011.S5 */
+  const unplaced = (members: Candidate[]) => members.filter(({ place }) => place.role === null).map(({ player }) => player.name)
 
   async function teamsNow() {
     const teams = await store.teams.list()
@@ -138,7 +160,64 @@ export function createComparison({ store, teamLoad, counterLoad, clock }: Parts)
     return shares
   }
 
+  /** spec: SCOUT-028.S4 */
+  async function abilities() {
+    const { version, lastError } = (await store.sources()).find(({ source }) => source === 'communityDragon')!
+    // Only a complete look has a version. With half of the champions, too much would seem to be missing in a team.
+    if (version === null) return { abilities: lastError === null ? ('loading' as const) : ('missing' as const), traits: null }
+    return { abilities: 'known' as const, traits: traitsByChampion(await store.kits()) }
+  }
+
   return {
+    /** spec: SCOUT-025.S1, SCOUT-025.S2 */
+    async getTeamChoices(): Promise<TeamChoices> {
+      const { own, enemies } = await teamsNow()
+      const today = dayOf(clock.now())
+      const others = enemies.map(({ id, name, match }) => ({ id, name, own: false, match, archived: isArchived(match?.date ?? null, today) }))
+      const inOrder = others.toSorted((a, b) => Number(a.archived) - Number(b.archived))
+      return {
+        teams: own ? [{ id: own.id, name: own.name, own: true, match: null, archived: false }, ...inOrder] : inOrder,
+        next: enemies.find(({ match }) => match !== null && match.daysLeft >= 0)?.id ?? null,
+      }
+    },
+
+    /** spec: SCOUT-025 to SCOUT-030, DRAFT-008 */
+    async getAnalysis(teamIds: string[], lineupIds: string[]): Promise<AnalysisPage | null> {
+      const { own, enemies } = await teamsNow()
+      const wanted = new Set(teamIds)
+      const chosen = [...wanted].flatMap((id) => enemies.find((each) => each.id === id) ?? [])
+      const shown = [...(own && wanted.has(own.id) ? [{ ...own, match: null }] : []), ...chosen]
+      if (shown.length === 0) return null
+
+      const load = await teamLoad.state()
+      const teams: Awaited<ReturnType<typeof seated>>[] = []
+      for (const team of shown) teams.push(await seated(team, load, new Set(lineupIds)))
+
+      const { traits, ...state } = await abilities()
+      const players = teams.flatMap(({ playing }) => playing.map(({ player }) => player))
+      const analysis = analyse({ teams, traits, ...(await knownAbout(players)) })
+      const { lanes } = analysis
+      const [us, them] = (['us', 'them'] as const).map((side) => teams.find((_, i) => analysis.teams[i]!.side === side))
+      const theirs = new Set(lanes.flatMap((lane) => lane.theirs.map(({ champion }) => champion.id)))
+      // Of an enemy nobody asks who could help out.
+      const met = us?.own && them ? await store.gamesAgainst(us.five.flatMap(({ accounts }) => accounts.map(({ id }) => id)), [...theirs]) : []
+      // spec: CNTR-001.S5 — only for the own team numbers are loaded.
+      const toLoad = teams.flatMap(({ own, five }) => (own ? five.flatMap(oftenPlayed) : [])).map(({ championId, role }) => ({ champion: { id: championId }, role }))
+      const used = lanes.flatMap(({ role, ours, theirs }) => [...ours, ...theirs].map(({ champion }) => ({ champion, role })))
+      return {
+        ...analysis,
+        ...state,
+        teams: analysis.teams.map((found, i) => {
+          const { members } = teams[i]!
+          const { id, name, match, lookedAt } = shown[i]!
+          return { ...found, id, name, match, loadedAt: lookedAt, loading: members.some(({ more }) => more) }
+        }),
+        unplaced: { them: unplaced(them?.members ?? []), us: unplaced(us?.members ?? []) },
+        met: resultsAgainst((us?.playing ?? []).map(({ role, player }) => ({ role, us: player })), met),
+        public: await publicStateOf(store, counterLoad.isRunning(), toLoad, used),
+      }
+    },
+
     /** spec: SCOUT-012, DRAFT-008 — no draft changes anything here (DRAFT-008.S5). */
     async getFacts(teamId: string | null, lineupIds: string[]): Promise<Facts> {
       const { own, enemies } = await teamsNow()

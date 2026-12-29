@@ -1,4 +1,5 @@
 // A stand-in for OP.GG and Lolalytics with invented numbers. Without a wish, everything is even: 50% everywhere.
+// And one for Community Dragon, with what Riot's client says about the champions of the tests.
 import { ALL_CHAMPIONS, type Answer } from './fakeRiot'
 
 const ROLES = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY']
@@ -20,6 +21,27 @@ export interface SourceRequest {
 const byOpggName = (name: unknown) =>
   ALL_CHAMPIONS.find((champion) => champion.name.toUpperCase().replace(/['.]/g, '').replace(/[^A-Z]+/g, '_') === name)
 const bySlug = (slug: string) => ALL_CHAMPIONS.find(({ id, name }) => (id === 'MonkeyKing' ? name : id).toLowerCase() === slug)
+
+/** Damage, durability and crowd control from 0 to 3, melee or ranged, and the tags. */
+const KITS: Record<number, [number, number, number, 'melee' | 'ranged', string, string]> = {
+  266: [3, 3, 2, 'melee', 'Sustained Damage', 'Self Healing'],
+  103: [3, 1, 2, 'ranged', 'Mobile', 'Burst'],
+  122: [3, 2, 2, 'melee', 'Duelist', 'Self Healing'],
+  62: [2, 2, 2, 'melee', 'Dive', 'AoE'],
+  59: [2, 2, 2, 'melee', 'Dive', 'Crowd Control'],
+  7: [3, 1, 2, 'ranged', 'Burst', 'Mobile'],
+  20: [1, 3, 2, 'melee', 'Initiator', 'Battlecaster'],
+  222: [3, 1, 2, 'ranged', 'Auto-attack', 'Hypercarry'],
+  412: [1, 2, 3, 'ranged', 'Initiator', 'Ally Protection'],
+  64: [3, 2, 2, 'melee', 'Mobile', 'Duelist'],
+  157: [3, 1, 2, 'melee', 'Duelist', 'Mobile'],
+  238: [3, 1, 1, 'melee', 'Burst', 'Mobile'],
+  517: [2, 2, 1, 'melee', 'Duelist', 'Battlecaster'],
+  112: [3, 1, 2, 'ranged', 'Sustained Damage', 'AoE'],
+  99: [3, 1, 2, 'ranged', 'Burst', 'Long Range'],
+  134: [3, 1, 2, 'ranged', 'Burst', 'Long Range'],
+  89: [1, 3, 3, 'melee', 'Initiator', 'Crowd Control'],
+}
 
 /** The one enemy of other roles on every page of Lolalytics: Aatrox. */
 const OTHER_ROLES = 266
@@ -48,6 +70,21 @@ export function createFakeSources(now: () => number = Date.now) {
      */
     pair(site: Site, champion: number, role: string, opponent: number, value: number, games: number, opponentRole = role) {
       pairs.set(`${site} ${role} ${champion} ${opponentRole} ${opponent}`, { games, value })
+    },
+    /** The questions to Community Dragon, and a different answer to them, for faults. The status 0 hangs up. */
+    kitRequests: [] as { champion: number; at: number; headers: Record<string, string> }[],
+    kitFault: undefined as ((champion: number) => Partial<Answer> | undefined) | undefined,
+    kit(path: string, headers: Record<string, string>): Answer {
+      const id = Number(/^\/latest\/plugins\/rcp-be-lol-game-data\/global\/default\/v1\/champions\/(\d+)\.json$/.exec(path)?.[1])
+      fake.kitRequests.push({ champion: id, at: now(), headers })
+      const kit = KITS[id]
+      if (!kit) return { status: 404, body: '', headers: {}, ...fake.kitFault?.(id) }
+      const [damage, durability, crowdControl, attackType, championTagPrimary, championTagSecondary] = kit
+      const answer = {
+        ...{ id, name: 'A champion', tacticalInfo: { style: 1, difficulty: 1, attackType } },
+        ...{ playstyleInfo: { damage, durability, crowdControl, mobility: 1, utility: 1 }, championTagInfo: { championTagPrimary, championTagSecondary } },
+      }
+      return { status: 200, body: JSON.stringify(answer), headers: { 'content-type': 'application/json' }, ...fake.kitFault?.(id) }
     },
     /** Champions asked for, without the list of all. */
     asked: (site?: Site) => fake.requests.filter((request) => request.champion > 0 && (!site || request.site === site)).map(({ champion }) => champion),
