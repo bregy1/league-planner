@@ -316,6 +316,8 @@ function createStore(sqlite: Database.Database): Store {
 
   /** The pages of the teams ask for one set of accounts after the other, so more than one answer is kept. */
   const lastGames = new Map<string, { accountIds: string[]; games: Game[] }>()
+  /** The results against the champions of an enemy: the same on every page about both teams, and at every step of a draft. */
+  const lastMet = new Map<string, { accountIds: string[]; met: GameAgainst[] }>()
   let lastSeason: number | null | undefined
   let lastCount: number | undefined
   let lastChampions: Champion[] | undefined
@@ -328,6 +330,7 @@ function createStore(sqlite: Database.Database): Store {
     if (changes === answersAsOf) return
     answersAsOf = changes
     lastGames.clear()
+    lastMet.clear()
     lastSeason = lastCount = lastChampions = undefined
   }
 
@@ -341,7 +344,62 @@ function createStore(sqlite: Database.Database): Store {
     write()
     answersAsOf = changesSoFar()
     if (matches) lastSeason = lastCount = lastChampions = undefined
-    for (const [key, last] of lastGames) if (accountIds.some((id) => last.accountIds.includes(id))) lastGames.delete(key)
+    for (const kept of [lastGames, lastMet]) {
+      for (const [key, last] of kept) if (accountIds.some((id) => last.accountIds.includes(id))) kept.delete(key)
+    }
+  }
+  /** The counted games of these accounts, the latest first, or only the one of this match. */
+  function readGames(accountIds: string[], riotMatchId?: string): Game[] {
+    const named = championNames()
+    const rows = db
+      .select({
+        id: matchPlayer.id,
+        matchId: matchPlayer.matchId,
+        accountId: matchPlayer.accountId,
+        queueId: match.queueId,
+        patch: match.patch,
+        startedAt: match.startedAt,
+        seconds: match.seconds,
+        role: matchPlayer.role,
+        championId: matchPlayer.championId,
+        championName: matchPlayer.championName,
+        win: matchPlayer.win,
+        kills: matchPlayer.kills,
+        deaths: matchPlayer.deaths,
+        assists: matchPlayer.assists,
+        cs: matchPlayer.cs,
+        vision: matchPlayer.vision,
+        ownGold: matchPlayer.gold,
+        opponentId: other.championId,
+        opponentName: other.championName,
+        otherGold: other.gold,
+      })
+      .from(matchPlayer)
+      .innerJoin(match, eq(match.id, matchPlayer.matchId))
+      .leftJoin(other, isOpponent)
+      .where(and(inArray(matchPlayer.accountId, accountIds), counted, riotMatchId === undefined ? undefined : eq(match.riotId, riotMatchId)))
+      .orderBy(desc(match.startedAt), desc(match.riotId), matchPlayer.number)
+      .all()
+    return rows
+      // One game counts once, even if Riot gave two opponents the same role.
+      .filter(({ id }, index) => id !== rows[index - 1]?.id)
+      .map(({ accountId, queueId, championId, championName, opponentId, opponentName, ownGold, otherGold, ...row }) => ({
+        ...row,
+        accountId: accountId!,
+        queue: COUNTED_QUEUES[queueId as keyof typeof COUNTED_QUEUES],
+        champion: named(championId, championName),
+        opponent: opponentId === null ? null : named(opponentId, opponentName!),
+        // spec: STAT-009
+        gold: ownGold === null || otherGold === null ? null : ownGold - otherGold,
+      }))
+  }
+  /** Gold changes one game only, and comes thousands of times in a row. So the others are not read again. spec: NFR-PERF-001 */
+  function renewGame(accountIds: string[], riotMatchId: string): void {
+    for (const kept of lastGames.values()) {
+      if (!accountIds.some((id) => kept.accountIds.includes(id))) continue
+      const renewed = new Map(readGames(kept.accountIds, riotMatchId).map((game) => [game.id, game]))
+      kept.games = kept.games.map((game) => renewed.get(game.id) ?? game)
+    }
   }
   const accountsIn = (matchId: string) =>
     db
@@ -742,7 +800,7 @@ function createStore(sqlite: Database.Database): Store {
     },
     async saveCourse(riotMatchId, course, at) {
       const body = gzipSync(JSON.stringify(course))
-      writeFor(accountsIn(riotMatchId), () =>
+      writeFor([], () =>
         db.transaction((tx) => {
           const stored = tx.select({ id: match.id }).from(match).where(eq(match.riotId, riotMatchId)).get()
           if (!stored) return
@@ -759,6 +817,7 @@ function createStore(sqlite: Database.Database): Store {
           }
         }),
       )
+      renewGame(accountsIn(riotMatchId), riotMatchId)
       renewCourse(riotMatchId)
     },
     async countCourseTry(riotMatchId, at, pause = 0) {
@@ -781,48 +840,7 @@ function createStore(sqlite: Database.Database): Store {
       const key = accountIds.toSorted().join()
       const last = lastGames.get(key)
       if (last) return last.games
-      const named = championNames()
-      const rows = db
-        .select({
-          id: matchPlayer.id,
-          matchId: matchPlayer.matchId,
-          accountId: matchPlayer.accountId,
-          queueId: match.queueId,
-          patch: match.patch,
-          startedAt: match.startedAt,
-          seconds: match.seconds,
-          role: matchPlayer.role,
-          championId: matchPlayer.championId,
-          championName: matchPlayer.championName,
-          win: matchPlayer.win,
-          kills: matchPlayer.kills,
-          deaths: matchPlayer.deaths,
-          assists: matchPlayer.assists,
-          cs: matchPlayer.cs,
-          vision: matchPlayer.vision,
-          ownGold: matchPlayer.gold,
-          opponentId: other.championId,
-          opponentName: other.championName,
-          otherGold: other.gold,
-        })
-        .from(matchPlayer)
-        .innerJoin(match, eq(match.id, matchPlayer.matchId))
-        .leftJoin(other, isOpponent)
-        .where(and(inArray(matchPlayer.accountId, accountIds), counted))
-        .orderBy(desc(match.startedAt), desc(match.riotId), matchPlayer.number)
-        .all()
-      const games = rows
-        // One game counts once, even if Riot gave two opponents the same role.
-        .filter(({ id }, index) => id !== rows[index - 1]?.id)
-        .map(({ accountId, queueId, championId, championName, opponentId, opponentName, ownGold, otherGold, ...row }) => ({
-          ...row,
-          accountId: accountId!,
-          queue: COUNTED_QUEUES[queueId as keyof typeof COUNTED_QUEUES],
-          champion: named(championId, championName),
-          opponent: opponentId === null ? null : named(opponentId, opponentName!),
-          // spec: STAT-009
-          gold: ownGold === null || otherGold === null ? null : ownGold - otherGold,
-        }))
+      const games = readGames(accountIds)
       if (lastGames.size >= KEPT_GAMES) lastGames.delete(lastGames.keys().next().value!)
       lastGames.set(key, { accountIds, games })
       return games
@@ -852,13 +870,21 @@ function createStore(sqlite: Database.Database): Store {
       return enemies
     },
     async gamesAgainst(accountIds, championIds) {
-      return db
+      forgetOldAnswers()
+      const key = [accountIds, championIds].map((ids) => ids.toSorted().join()).join(' ')
+      const last = lastMet.get(key)
+      if (last) return last.met
+      const met = db
         .select({ gameId: matchPlayer.id, championId: other.championId })
         .from(matchPlayer)
         .innerJoin(match, eq(match.id, matchPlayer.matchId))
         .innerJoin(other, and(eq(other.matchId, matchPlayer.matchId), ne(other.side, matchPlayer.side)))
-        .where(and(inArray(matchPlayer.accountId, accountIds), counted, inArray(other.championId, championIds)))
+        // With the plus the index of the champions is not used: they are in most of all stored matches, and these accounts are not.
+        .where(and(inArray(matchPlayer.accountId, accountIds), counted, inArray(sql`+${other.championId}`, championIds)))
         .all()
+      if (lastMet.size >= KEPT_GAMES) lastMet.delete(lastMet.keys().next().value!)
+      lastMet.set(key, { accountIds, met })
+      return met
     },
     async championVersion() {
       return db.select({ version: champion.version }).from(champion).limit(1).get()?.version ?? null

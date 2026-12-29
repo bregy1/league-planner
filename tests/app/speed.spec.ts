@@ -81,7 +81,8 @@ function measureTeam(page: Page) {
       second.value = second.options[1]!.value
       second.dispatchEvent(new Event('change', { bubbles: true }))
     }
-    await time('compare', compare, () => main().querySelectorAll('.an-plan').length === 2)
+    // The lanes are only there with two teams.
+    await time('compare', compare, () => main().querySelector('.an-lanes'))
     for (let i = 0; i < 3; i++) {
       await time('Teams', () => button('Teams').click(), () => main().querySelector('.teams-card'))
       await time('Matches', () => button('Matches').click(), () => main().querySelector('article.match'))

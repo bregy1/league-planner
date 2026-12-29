@@ -352,7 +352,7 @@ it('@spec NFR-PERF-001 what is kept between two questions is never out of date',
   const sets = [[rowan], [foe], [mate], [rowan, mate]]
   /** The same questions to this store and to one that has just been opened. */
   async function check(step: string) {
-    const answers = async (asked: typeof store) => ({ season: await asked.currentSeason(), count: await asked.countMatches(), games: await Promise.all(sets.map((set) => asked.games(set))) })
+    const answers = async (asked: typeof store) => ({ season: await asked.currentSeason(), count: await asked.countMatches(), games: await Promise.all(sets.map((set) => asked.games(set))), met: await Promise.all(sets.map((set) => asked.gamesAgainst(set, [103, 122, 266]))) })
     const fresh = open()
     expect(await answers(store), step).toEqual(await answers(fresh))
     fresh.close()
@@ -377,6 +377,10 @@ it('@spec NFR-PERF-001 what is kept between two questions is never out of date',
     await check(`gold ${i}`)
   }
   expect((await store.games([rowan])).map(({ gold }) => gold !== null)).toEqual([true, true, true])
+  // Else the comparison of the results against champions would compare nothing.
+  const enemies = [...(await store.enemies([rowan])).values()].flat()
+  expect(enemies.length).toBeGreaterThan(0)
+  expect(await store.gamesAgainst([rowan], enemies.map(({ champion }) => champion.id))).not.toEqual([])
   await store.recordSuccess('dataDragon', 9, '18.1.1')
   await check('a new patch')
   await store.saveChampions('18.1.1', [{ id: 103, key: 'Ahri', name: 'Another name' }], 9)
@@ -415,6 +419,9 @@ it('@spec NFR-PERF-001 games are not read again after a request that changed non
   await store.saveMastery(rowan, [{ championId: 103, points: 5 }], 3)
   await save(other)
   expect(await store.games([rowan])).toBe(games)
+  // Gold changes its own game and no other one.
+  await store.saveCourse(id, readCourse(riot.courseText(id, 'key')), 3)
+  expect((await store.games([rowan])).map(({ gold }) => gold)).toEqual([expect.any(Number)])
   await save(rowan)
   expect(await store.games([rowan])).toHaveLength(2)
   store.close()
