@@ -46,7 +46,8 @@ async function open(page: Page) {
 }
 const line = (page: Page) => page.locator('.riot')
 const look = (page: Page) => page.getByRole('button', { name: say('match.riot.look'), exact: true })
-const gameButtons = (page: Page) => page.getByRole('group', { name: say('match.games'), exact: true }).getByRole('button')
+/** One for each game and the one that adds a game, without the small ones that remove a game. */
+const gameButtons = (page: Page) => page.getByRole('group', { name: say('match.games'), exact: true }).getByRole('button').filter({ hasNotText: '×' })
 
 test('@spec MATCH-009.S1 MATCH-012.S1 MATCH-012.S4 the games of today are there by themselves, and the next one after a click', async () => {
   const { app, page, play, stop } = await matchDay(0, (play) => {

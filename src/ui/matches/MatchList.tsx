@@ -8,7 +8,7 @@ import { PageName } from '../PageName'
 import type { TeamProps } from '../teams'
 import { useAnswer } from '../useAnswer'
 import { useNow } from '../useNow'
-import { again, forget, inTurn, settled, unsaved } from './keeper'
+import { again, forget, inTurn, move, settled, unsaved } from './keeper'
 import { MatchCard } from './MatchCard'
 import { NewMatch } from './NewMatch'
 import { Together } from './Together'
@@ -24,14 +24,16 @@ export const gameToOpen = ({ games }: Pick<Fixture, 'games'>) => (games.find(({ 
 export function MatchList({ status, sync, locale, view, onView, onPage }: TeamProps) {
   const { t, i18n } = useTranslation()
   const title = useRef<HTMLHeadingElement>(null)
-  /** Changes when something was deleted, so that the list is asked for again. */
+  /** Changes when something was deleted or removed, so that the list is asked for again. */
   const [times, setTimes] = useState(0)
   const [said, setSaid] = useState('')
   const [failed, setFailed] = useState(false)
   const [deleted, setDeleted] = useState<string[]>([])
+  /** A game is being removed. */
+  const [moving, setMoving] = useState(false)
   /** Matches that were left before everything was stored. spec: MATCH-005.S4 */
   const open = useSyncExternalStore(unsaved.subscribe, unsaved.ids)
-  const page = useAnswer(() => settled().then(() => window.api.getFixtures()), [sync, status, times, open])
+  const page = useAnswer(() => settled().then(async () => ({ ...(await window.api.getFixtures()), times })), [sync, status, times, open])
   const today = dayOf(useNow())
   const attempt = pictureAttempt(status, sync)
   useEffect(() => {
@@ -54,6 +56,16 @@ export function MatchList({ status, sync, locale, view, onView, onPage }: TeamPr
       setDeleted((before) => before.filter((each) => each !== id))
       setFailed(true)
     }
+    setTimes((before) => before + 1)
+  }
+  /** spec: MATCH-002.S2 */
+  async function removeGame({ id }: Fixture, n: number) {
+    setMoving(true)
+    title.current?.focus({ preventScroll: true })
+    const done = await move(id, () => window.api.removeGame(id, n))
+    if (done) setSaid(t('match.game.removed', { n }))
+    setFailed(!done)
+    setMoving(false)
     setTimes((before) => before + 1)
   }
   const champions = new Map(page.champions.map((champion) => [champion.id, champion]))
@@ -95,8 +107,11 @@ export function MatchList({ status, sync, locale, view, onView, onPage }: TeamPr
               key={fixture.id}
               {...{ fixture, today, championOf, attempt, locale }}
               older={i >= WHOLE}
-              onOpen={() => show(fixture.id, gameToOpen(fixture))}
+              onOpen={(game = gameToOpen(fixture)) => show(fixture.id, game)}
               onDelete={() => void remove(fixture)}
+              // Until the list is new, a number can mean another game. While an entry waits, no number may change.
+              canMove={!moving && page.times === times && !open.includes(fixture.id)}
+              onRemove={(game) => void removeGame(fixture, game)}
             />
           ))}
         </section>

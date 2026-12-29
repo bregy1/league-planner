@@ -8,7 +8,7 @@ import type { TeamProps } from '../teams'
 import { useAnswer } from '../useAnswer'
 import { Draft } from './Draft'
 import { FromRiot } from './FromRiot'
-import { Head, RemoveGame } from './Head'
+import { Head } from './Head'
 import { forget, inTurn } from './keeper'
 import { Results } from './Results'
 import { useMatch } from './useMatch'
@@ -78,11 +78,12 @@ export function OpenMatch(props: Props) {
     })
     setProblem(!done)
   }
-  async function removeGame() {
-    const isLast = number === fixture!.games.length
-    const done = await moveGames((games) => withoutGame(games, number), () => window.api.removeGame(id, number), () => {
-      say(t('match.game.removed', { n: number }))
-      if (isLast) open(number - 1)
+  async function removeGame(which: number) {
+    // The later games move up, so that the open one stays open. When it is the one that goes, the next one is open, or the last.
+    const isBefore = which < number || number === fixture!.games.length
+    const done = await moveGames((games) => withoutGame(games, which), () => window.api.removeGame(id, which), () => {
+      say(t('match.game.removed', { n: which }))
+      if (isBefore) open(number - 1)
     })
     setProblem(!done)
     title.current?.focus({ preventScroll: true })
@@ -99,19 +100,23 @@ export function OpenMatch(props: Props) {
         forget(id)
         toList()
       },
-      () => setProblem(true),
+      () => {
+        setProblem(true)
+        title.current?.focus({ preventScroll: true })
+      },
     )
   }
 
   const results = <Results result={game.result} onResult={setResult} />
-  const removes = fixture.games.length > 1 && <RemoveGame number={number} disabled={failed || moving} onRemove={() => void removeGame()} />
   return (
     <>
       <Head
         {...{ fixture, number, title, locale }}
         onList={toList}
         onGame={open}
-        onAdd={failed || moving ? null : () => void addGame()}
+        canMove={!failed && !moving}
+        onAdd={() => void addGame()}
+        onRemove={(which) => void removeGame(which)}
         onWhen={(changed) => {
           settings(changed)
           say(t('match.when.said', { league: t(`match.league.${changed.league}`), date: matchDay(i18n.language, changed.date) }))
@@ -149,7 +154,6 @@ export function OpenMatch(props: Props) {
                   {t('match.without.add')}
                 </button>
               )}
-              {removes}
             </div>
           </section>
         ) : (
@@ -159,7 +163,6 @@ export function OpenMatch(props: Props) {
               key={`${number} ${match.moves}`}
               {...{ match, page, fixture, number, champions, results, attempt, status, locale, view, onView, onPage }}
               say={say}
-              remove={removes}
             />
           )
         )}

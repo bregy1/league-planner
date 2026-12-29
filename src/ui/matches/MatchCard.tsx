@@ -1,10 +1,11 @@
-import { useId, useState } from 'react'
+import { useId, useState, type MouseEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { outcomeOf, scoreOf, type Fixture, type FixtureGame, type Side } from '../../core/fixture'
 import type { Champion } from '../../core/types'
 import { count, wholeNumber } from '../time'
 import { AskOnce } from './AskOnce'
 import { Face } from './Face'
+import { RemoveGame } from './RemoveGame'
 import { matchDay, matchName } from './words'
 
 interface Props {
@@ -14,14 +15,18 @@ interface Props {
   /** One line, until it is clicked. spec: MATCH-006.S5 */
   older: boolean
   championOf(id: number): Champion
-  onOpen(): void
+  /** Without a number it opens where it was left. */
+  onOpen(game?: number): void
   onDelete(): void
+  /** Games can be removed at the moment. */
+  canMove: boolean
+  onRemove(game: number): void
   attempt: string
   locale: string
 }
 
 /** One match with its games. spec: MATCH-006 */
-export function MatchCard({ fixture, today, older, championOf, onOpen, onDelete, attempt, locale }: Props) {
+export function MatchCard({ fixture, today, older, championOf, onOpen, onDelete, canMove, onRemove, attempt, locale }: Props) {
   const { t, i18n } = useTranslation()
   const id = useId()
   const [unfolded, setUnfolded] = useState(false)
@@ -32,6 +37,15 @@ export function MatchCard({ fixture, today, older, championOf, onOpen, onDelete,
   const name = matchName(t, i18n.language, fixture)
   const open = !older || unfolded
   const opens = t(outcome ? 'matches.open' : 'matches.continue')
+  /** Everything without a click of its own opens the match, or the game it stands for. The buttons do the same for the keyboard. spec: MATCH-006.S2 */
+  function click({ target }: MouseEvent) {
+    const at = target as Element
+    if (at.closest('button, .sure')) return
+    // An older one unfolds first. spec: MATCH-006.S5
+    if (!open) return setUnfolded(true)
+    const game = at.closest<HTMLElement>('.game')?.dataset.game
+    onOpen(game ? Number(game) : undefined)
+  }
   const head = (
     <>
       <span>{matchDay(i18n.language, date)}</span> <b>{t('matches.against', { name: team.name })}</b>{' '}
@@ -39,7 +53,7 @@ export function MatchCard({ fixture, today, older, championOf, onOpen, onDelete,
     </>
   )
   return (
-    <article className="match" data-outcome={outcome ?? undefined} aria-labelledby={id}>
+    <article className="match" data-outcome={outcome ?? undefined} aria-labelledby={id} onClick={click}>
       <header>
         <h3 id={id}>
           {older ? (
@@ -54,7 +68,7 @@ export function MatchCard({ fixture, today, older, championOf, onOpen, onDelete,
           <span className="state">{t(`match.state.${state}`)}</span>
           <b className="mono">{t('match.score', { won: wholeNumber(locale, won), lost: wholeNumber(locale, lost) })}</b>
           {open && (
-            <button type="button" aria-label={t('matches.open.label', { text: opens, name: team.name })} onClick={onOpen}>
+            <button type="button" aria-label={t('matches.open.label', { text: opens, name: team.name })} onClick={() => onOpen()}>
               {opens}
             </button>
           )}
@@ -66,7 +80,12 @@ export function MatchCard({ fixture, today, older, championOf, onOpen, onDelete,
           />
         </span>
       </header>
-      {open && games.map((game) => <Game key={game.number} {...{ game, withDraft, championOf, attempt, locale }} />)}
+      {open &&
+        games.map((game) => (
+          <Game key={game.number} {...{ game, withDraft, championOf, attempt, locale }} label={t('matches.open.game', { n: game.number, name: team.name })} onOpen={() => onOpen(game.number)}>
+            {games.length > 1 && <RemoveGame game={game} match={name} disabled={!canMove} onRemove={() => onRemove(game.number)} />}
+          </Game>
+        ))}
     </article>
   )
 }
@@ -74,10 +93,14 @@ export function MatchCard({ fixture, today, older, championOf, onOpen, onDelete,
 interface GameProps extends Pick<Props, 'championOf' | 'attempt' | 'locale'> {
   game: FixtureGame
   withDraft: boolean
+  label: string
+  onOpen(): void
+  /** At the end of the row. */
+  children: ReactNode
 }
 
 /** The whole row is green or red, and says it in a word. spec: MATCH-006.S4 */
-function Game({ game: { number, result, log }, withDraft, championOf, attempt, locale }: GameProps) {
+function Game({ game: { number, result, log }, withDraft, championOf, label, onOpen, children, attempt, locale }: GameProps) {
   const { t } = useTranslation()
   const picks = (side: Side) => log.flatMap((entry) => (entry.kind === 'pick' && entry.side === side && entry.champion !== null ? [championOf(entry.champion)] : []))
   const five = (side: Side) => (
@@ -91,8 +114,10 @@ function Game({ game: { number, result, log }, withDraft, championOf, attempt, l
   )
   const [ours, theirs] = [picks('us').length > 0, picks('them').length > 0]
   return (
-    <div className="game" data-result={result ?? undefined}>
-      <span>{t('match.game', { n: wholeNumber(locale, number) })}</span>
+    <div className="game" data-game={number} data-result={result ?? undefined}>
+      <button type="button" className="toGame" aria-label={label} onClick={onOpen}>
+        {t('match.game', { n: wholeNumber(locale, number) })}
+      </button>
       <span className="word">{t(`match.state.${result ?? 'open'}`)}</span>
       {!ours && !theirs ? (
         <span className="dim">{t(withDraft ? 'matches.noPicks' : 'matches.onlyResult')}</span>
@@ -103,6 +128,7 @@ function Game({ game: { number, result, log }, withDraft, championOf, attempt, l
           {theirs && five('them')}
         </span>
       )}
+      {children}
     </div>
   )
 }

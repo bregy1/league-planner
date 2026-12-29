@@ -1,17 +1,20 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { oneKind, type Damage, type DraftAdvice, type Step } from '../../core/advice'
+import { oneKind, type Damage, type DraftAdvice, type Place, type Step } from '../../core/advice'
 import type { FixtureGame, Side } from '../../core/fixture'
 import { ROLES, type Role } from '../../core/match'
 import type { Lane } from '../../core/team'
 import type { Champion } from '../../core/types'
 import { Artwork, Portrait } from '../Champion'
 import { Choice } from '../Choice'
-import { wholeNumber } from '../time'
+import { count, wholeNumber } from '../time'
 import { Tip } from '../Tip'
-import { PER_SIDE, type Slot } from './entry'
+import { inOrder, type Slot } from './entry'
 import { Face } from './Face'
 import { chances, damageShares, who } from './words'
+
+/** So many champions of an open role are named. */
+const SHOWN = 3
 
 interface Common {
   side: Side
@@ -22,6 +25,9 @@ interface Common {
   attempt: string
 }
 
+/** The number of the place that is next for this side, or 0. */
+const nextOf = (kind: Step['kind'], side: Side, turn: Step | null) => (turn?.kind === kind && turn.side === side ? turn.number : 0)
+
 interface BansProps extends Common {
   game: FixtureGame
   championOf(id: number): Champion
@@ -29,14 +35,12 @@ interface BansProps extends Common {
   onRemove(at: number): void
 }
 
-/** The five bans of a side. A click on one takes it back, a click on an empty place enters there next. spec: DRAFT-009 */
+/** The five bans of a side. A click on one takes it back, a click on the first empty place enters there next. spec: DRAFT-009 */
 export function Bans({ side, turn, slot, game, championOf, onSlot, onRemove, attempt }: BansProps) {
   const { t } = useTranslation()
-  const isNow = turn?.kind === 'ban' && turn.side === side
-  const entered: (number | null)[] = game.log.flatMap((entry, at) => (entry.kind === 'ban' && entry.side === side ? [at] : []))
-  // One that was taken back leaves its place open.
-  if (isNow) entered.splice(turn.number - 1, 0, null)
-  const places = Array.from({ length: PER_SIDE }, (_, i) => entered[i] ?? null)
+  const now = nextOf('ban', side, turn)
+  const entered = game.log.flatMap((entry, at) => (entry.kind === 'ban' && entry.side === side ? [at] : []))
+  const places = inOrder(entered, now)
   return (
     <div className={`bans ${side}`} role="group" aria-label={t(`match.bans.${side}`)}>
       {places.map((at, i) => {
@@ -46,10 +50,11 @@ export function Bans({ side, turn, slot, game, championOf, onSlot, onRemove, att
               key={i}
               type="button"
               className="ban"
-              aria-current={isNow && i === turn.number - 1 ? 'step' : undefined}
+              aria-current={i === now - 1 ? 'step' : undefined}
               aria-label={t('match.ban.empty', { n: i + 1 })}
               title={t('match.ban.enter')}
-              onClick={() => onSlot(isNow && slot ? slot : { kind: 'ban', side })}
+              disabled={i !== places.indexOf(null)}
+              onClick={() => onSlot(now && slot ? slot : { kind: 'ban', side })}
             />
           )
         }
@@ -68,6 +73,7 @@ export function Bans({ side, turn, slot, game, championOf, onSlot, onRemove, att
 
 interface FiveProps extends Common {
   advice: DraftAdvice
+  lanes: Lane[]
   onRemove(champion: Champion): void
   onRole(champion: Champion, role: Role): void
   /** Below the five. */
@@ -75,21 +81,43 @@ interface FiveProps extends Common {
   locale: string
 }
 
-/** The five picks of a side by role. spec: DRAFT-010, DRAFT-015, DRAFT-016 */
-export function Five({ side, advice, turn, slot, onSlot, onRemove, onRole, children, attempt, locale }: FiveProps) {
+/** The five picks of a side in the order in which they were made. spec: DRAFT-009.S7, DRAFT-010, DRAFT-016 */
+export function Five({ side, advice, lanes, turn, slot, onSlot, onRemove, onRole, children, attempt, locale }: FiveProps) {
   const { t } = useTranslation()
-  const isNow = (role: Role) => turn?.kind === 'pick' && turn.side === side && (slot?.role ?? role) === role
+  const now = nextOf('pick', side, turn)
+  const picked = advice.places[side].filter(({ champion }) => champion).toSorted((a, b) => a.pick! - b.pick!)
+  const places = inOrder(picked, now)
   const damage = advice.damage[side]
   return (
-    <div className={`team ${side}`} role="group" aria-label={t(`match.picks.${side}`)}>
-      {advice.places[side].map(({ role, player, champion, pick, unsure, likely }) =>
-        champion ? (
-          <div key={role} className="slot" data-role={role}>
-            <Artwork key={champion.id} champion={champion} attempt={attempt} />
+    <div className="team" role="group" aria-label={t(`match.picks.${side}`)}>
+      {places.map((place, i) => {
+        if (!place) {
+          // Only the first open one: the picks are kept one after the other, without gaps.
+          return (
+            <button
+              key={`open ${i}`}
+              type="button"
+              className="slot"
+              aria-current={i === now - 1 ? 'step' : undefined}
+              title={t('match.pick.enter')}
+              disabled={i !== places.indexOf(null)}
+              onClick={() => onSlot(now && slot ? slot : { kind: 'pick', side })}
+            >
+              <span className="caption">
+                <b>{t('match.pick.open', { n: wholeNumber(locale, i + 1) })}</b>
+              </span>
+            </button>
+          )
+        }
+        const { role, player, unsure } = place
+        const champion = place.champion!
+        return (
+          <div key={champion.id} className="slot" data-role={role}>
+            <Artwork champion={champion} attempt={attempt} />
             <span className="caption">
               <b>{champion.name}</b>
               <small>
-                {who(t, { player, role })} · {t('match.pick.number', { n: wholeNumber(locale, pick!) })}
+                {who(t, { player, role })} · {t('match.pick.number', { n: wholeNumber(locale, i + 1) })}
               </small>
             </span>
             <span className="tools">
@@ -110,27 +138,62 @@ export function Five({ side, advice, turn, slot, onSlot, onRemove, onRole, child
               />
             </span>
           </div>
-        ) : (
-          <button key={role} type="button" className="slot" data-role={role} aria-current={isNow(role) ? 'step' : undefined} onClick={() => onSlot({ kind: 'pick', side, role })}>
-            <span className="caption">
-              <b>{t(`role.${role}`)}</b>
-              {player && <small>{player.name}</small>}
-              {side === 'them' && likely.length > 0 && (
+        )
+      })}
+      {side === 'them' && <StillOpen places={advice.places.them} {...{ lanes, attempt, locale }} />}
+      {damage && <Kind damage={damage} locale={locale} />}
+      {children}
+    </div>
+  )
+}
+
+interface StillOpenProps {
+  places: Place[]
+  lanes: Lane[]
+  attempt: string
+  locale: string
+}
+
+/** Who of them picks later, and what that probably is. Our own side has the advice for it. spec: DRAFT-015 */
+function StillOpen({ places, lanes, attempt, locale }: StillOpenProps) {
+  const { t } = useTranslation()
+  const open = places.filter(({ champion }) => !champion)
+  if (!open.some(({ player }) => player)) return null
+  /** As much as is known: chances, or else what the player plays most. spec: DRAFT-015.S3 */
+  function guess({ role, likely }: Place) {
+    const { named } = chances(t, locale, likely, SHOWN)
+    if (named.length > 0) return { said: t('match.probably'), shown: named.map(({ champion, share }) => ({ champion, text: share })) }
+    const played = lanes.find((lane) => lane.role === role)?.theirs ?? []
+    const gamesOf = ({ id }: Champion) => played.find(({ champion }) => champion.id === id)?.games ?? 0
+    return { said: t('match.mostly'), shown: likely.slice(0, SHOWN).map(({ champion }) => ({ champion, text: t('advice.guess.games', count(locale, gamesOf(champion))) })) }
+  }
+  return (
+    <div className="still">
+      <h2>{t('match.still')}</h2>
+      <ul>
+        {open.map((place) => {
+          const { said, shown } = guess(place)
+          return (
+            <li key={place.role} data-role={place.role}>
+              <span className="whose">
+                {t(`role.${place.role}`)} {place.player && <small>{place.player.name}</small>}
+              </span>
+              {shown.length === 0 ? (
+                <span className="dim">{t('source.none')}</span>
+              ) : (
                 <span className="guess">
-                  <span className="said">{t('match.probably')}</span>
-                  {chances(t, locale, likely, 3).named.map(({ champion, share }) => (
+                  <span className="said">{said}</span>
+                  {shown.map(({ champion, text }) => (
                     <span key={champion.id}>
-                      <Face champion={champion} attempt={attempt} /> {share}
+                      <Face champion={champion} attempt={attempt} /> {text}
                     </span>
                   ))}
                 </span>
               )}
-            </span>
-          </button>
-        ),
-      )}
-      {damage && <Kind damage={damage} locale={locale} />}
-      {children}
+            </li>
+          )
+        })}
+      </ul>
     </div>
   )
 }

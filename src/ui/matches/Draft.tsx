@@ -24,9 +24,8 @@ interface Props extends Pick<TeamProps, 'view' | 'onView' | 'onPage'> {
   fixture: Fixture
   number: number
   champions: ReadonlyMap<number, Champion>
-  /** The buttons for the result, and the one that removes the game. */
+  /** The buttons for the result. */
   results: ReactNode
-  remove: ReactNode
   say(text: string): void
   status: Status
   attempt: string
@@ -35,7 +34,7 @@ interface Props extends Pick<TeamProps, 'view' | 'onView' | 'onPage'> {
 
 /** The draft of one game with its advice. spec: DRAFT-009 to DRAFT-016, SCOUT-018, SCOUT-020.S3 */
 export function Draft(props: Props) {
-  const { match, page, fixture, number, champions, results, remove, say, status, view, onView, onPage, attempt, locale } = props
+  const { match, page, fixture, number, champions, results, say, status, view, onView, onPage, attempt, locale } = props
   const { t } = useTranslation()
   const game = fixture.games.find((each) => each.number === number)!
   const [slot, setSlot] = useState<Slot | null>(null)
@@ -108,6 +107,7 @@ export function Draft(props: Props) {
   const five = (side: Side) => (
     <Five
       {...{ side, advice, turn, slot, attempt, locale }}
+      lanes={page.comparison?.lanes ?? []}
       onSlot={choose}
       onRemove={({ id }) => {
         const at = game.log.findIndex(({ champion }) => champion === id)
@@ -120,6 +120,12 @@ export function Draft(props: Props) {
   )
   const { after, gone } = advice
   const then = slot ? t('match.turn.other') : after ? t(`match.then.${after.kind}.${after.side}`) : t('match.then.last')
+  const team = (side: Side) => (
+    <div className={`half ${side}`} data-turn={turn?.side === side ? '' : undefined}>
+      {bans(side)}
+      {five(side)}
+    </div>
+  )
   return (
     <>
       <div className="tools">
@@ -130,24 +136,27 @@ export function Draft(props: Props) {
             </button>
           ))}
         </span>
-        <button type="button" disabled={game.log.length === 0} onClick={undo}>
-          {t('match.undo')}
-        </button>
-        <span className="end">
-          {remove}
-          {turn && results}
-        </span>
+        <span className="end">{turn && results}</span>
       </div>
       <div className="stage">
-        {bans('us')}
-        <div className="phase">
-          <strong ref={phase} tabIndex={-1}>
-            {turn ? words(turn) : t('match.complete')}
-          </strong>
-          <span>{turn ? then : game.result === null && t('match.complete.text')}</span>
+        {team('us')}
+        {/* Whose turn it is, in the colour of that side and with an arrow to it. spec: DRAFT-009.S5, DRAFT-009.S8 */}
+        <div className={`phase ${turn?.side ?? ''}`}>
+          {turn && (
+            <span className="arrow" aria-hidden="true">
+              {turn.side === 'us' ? '◀' : '▶'}
+            </span>
+          )}
+          <div>
+            <strong ref={phase} tabIndex={-1}>
+              {turn ? words(turn) : t('match.complete')}
+            </strong>
+            <span>{turn ? then : game.result === null && t('match.complete.text')}</span>
+          </div>
+          <button type="button" disabled={game.log.length === 0} onClick={undo}>
+            <span aria-hidden="true">↶</span> {t('match.undo')}
+          </button>
         </div>
-        {bans('them')}
-        {five('us')}
         <div className="middle">
           {turn ? (
             <>
@@ -177,7 +186,7 @@ export function Draft(props: Props) {
             </div>
           )}
         </div>
-        {five('them')}
+        {team('them')}
       </div>
       <Questions
         {...{ advice, page, fixture, number, view, onView, attempt, locale }}
