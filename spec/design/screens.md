@@ -111,10 +111,10 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-counter Counter pick
 - **Purpose:** they picked this, what do I play?
 - **Reached from:** the sidebar, group "Champions"
-- **Requirements:** CNTR-005, CNTR-006, CNTR-008 to CNTR-010, CNTR-012, CNTR-013
+- **Requirements:** CNTR-005, CNTR-006, CNTR-008 to CNTR-010, CNTR-012 to CNTR-014
 - **States:**
-  - **no enemy chosen:** the page opens like this: role, search and the nine met most as pictures; without a game only the search
-  - **default:** the enemy with a picture and "Choose another enemy"; the three best of the pool; the list; beside it the chosen row with its parts, mark and note; "Include my results" at the top
+  - **no enemy chosen:** the page opens like this the first time, and after "Clear": role, search and the nine met most as pictures; without a game only the search
+  - **default:** the enemy with a picture, and beside each other the role, "Choose another enemy" and "Clear"; the three best of the pool; the list; beside it the chosen row with its parts, a line to a guide, mark and note; "Include my results" at the top
   - **only public numbers:** the top says that own results do not count; the parts name the own games as not counted
   - **nobody in this role:** `counter.nobody` with a button to the champion pool
   - **the only champion of this role is the enemy pick:** `counter.taken`
@@ -159,7 +159,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 - **Reached from:** the sidebar, area Team
 - **Requirements:** MATCH-001, MATCH-005 to MATCH-007
 - **States:**
-  - **default:** the form for a new match, our games together, all matches with the picks of every game
+  - **default:** the form for a new match, our games together, all matches with the picks of every game; a click anywhere opens the match, or the game that was clicked; every game can be removed
   - **no match yet:** a sentence and the form
   - **no enemy team or no own team:** what is missing, with a button to SCR-teams
 
@@ -168,7 +168,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 - **Reached from:** a match on SCR-matches; "Open the match" on SCR-facts (without a match it is "New match" and leads to SCR-matches)
 - **Requirements:** MATCH-002 to MATCH-004, MATCH-008 to MATCH-012, DRAFT-001 to DRAFT-007, DRAFT-009 to DRAFT-017, SCOUT-018, SCOUT-020
 - **States:**
-  - **default:** as in the champion select: our team on the left, theirs on the right, bans above; in the middle whose turn it is, the field for the next champion, and the advice; the questions below
+  - **default:** as in the champion select: our team on the left, theirs on the right, bans above, the picks in the order in which they were made; in the middle whose turn it is in the colour of that team with "Undo", the field for the next champion, and the advice; the questions below
   - **nothing stands out:** a sentence in place of the advice
   - **draft complete:** both teams, the kind of damage, and the buttons for the result
   - **without a draft:** only the results, with a button to add the draft
@@ -178,9 +178,9 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 
 ### SCR-settings Settings
 - **Purpose:** change the key and the storage folder, see the sources in detail, read the Riot notice.
-- **Requirements:** SET-002, SET-005, SET-006, SET-009
+- **Requirements:** SET-002, SET-005, SET-006, SET-009, SET-014
 - **States:**
-  - **default:** last four characters of the key with "Replace"; list of sources with last success and last error; notice
+  - **default:** last four characters of the key with "Replace"; list of sources with last success, and the last error of those that fail; the button to the log file; notice
   - **error:** as in SCR-setup
 
 ### SCR-storage Change storage folder
