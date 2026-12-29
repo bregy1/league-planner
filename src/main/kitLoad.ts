@@ -35,6 +35,8 @@ export function createKitLoad({ store, communityDragon, sync, counterLoad, clock
   let lastSentAt = -PAUSE
   /** When the source had nothing to say about a champion, such as one that is quite new. */
   const missedAt = new Map<number, number>()
+  /** Those at which a look broke off. The next one asks for them last: when all others are there, it was about them after all. */
+  const doubtful = new Set<number>()
 
   async function turn(signal: AbortSignal): Promise<void> {
     while (sync.isRunning() || counterLoad.isRunning()) {
@@ -56,16 +58,18 @@ export function createKitLoad({ store, communityDragon, sync, counterLoad, clock
     const stored = new Map((await store.kits()).map((kit) => [kit.championId, kit.patch]))
     const isDue = (id: number) => stored.get(id) !== patch && clock.now() - (missedAt.get(id) ?? -DAY) >= DAY
     const listed = await store.championList()
-    const due = listed.filter(({ id }) => isDue(id))
+    const due = listed.filter(({ id }) => isDue(id)).toSorted((a, b) => Number(doubtful.has(a.id)) - Number(doubtful.has(b.id)))
     if (listed.length === 0 || (due.length === 0 && complete === patch)) return
-    let faults = 0
+    const failed: number[] = []
     let isAnswering = false
+    const hasOthers = () => isAnswering || [...stored.values()].includes(patch)
     for (const { id } of due) {
       await turn(signal)
       try {
         const kit = await communityDragon.kit(id, { signal })
         await store.saveKit(kit, patch, clock.now())
-        faults = 0
+        failed.length = 0
+        doubtful.delete(id)
         // The status bar says at once that the source works. Without the patch: that stands for a complete look.
         if (!isAnswering) {
           isAnswering = true
@@ -76,13 +80,14 @@ export function createKitLoad({ store, communityDragon, sync, counterLoad, clock
         signal.throwIfAborted()
         if (!(error instanceof SourceError)) throw error
         const { problem } = error
-        faults++
+        failed.push(id)
         // One answer that is missing or cannot be read says nothing about the others.
         const isOne = problem === 'notFound' || problem === 'unexpected'
         if (isOne) missedAt.set(id, clock.now())
-        if (isOne && faults < MAX_FAULTS) continue
+        if (isOne && (failed.length < MAX_FAULTS || (doubtful.has(id) && hasOthers()))) continue
         // So these answers were not about their champions.
         missedAt.clear()
+        for (const each of failed) doubtful.add(each)
         await store.recordError('communityDragon', clock.now(), isOne ? 'unexpected' : problem)
         return changed()
       }

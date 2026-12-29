@@ -20,8 +20,8 @@
 - **Scenarios:**
   - **S1** Given three of ours usually start fights, one has a front line, and one of theirs starts fights, then the plan is to fight as five, and the reasons name these numbers.
   - **S2** Given two plans with as many signs, then the one that stands first in the table is the plan, and the other one is what to do when it fails.
-  - **S3** Given no plan of which all needed signs hold, then the page says that there is no clear plan and what comes closest to one.
-  - **S4** Given fewer than three players of a team with 10 games or more in their role, then the page says that too little is known, and names no plan.
+  - **S3** Given no plan of which all needed signs hold, then the page says that there is no clear plan and what comes closest to one: the plan with the fewest missing signs. A plan of which no needed sign holds, or about a player who is not there, is not close; without any other the page says that no plan stands out.
+  - **S4** Given fewer than three players of a team with 10 games or more in their role, on champions about which something is known, then the page says that too little is known, and names no plan.
   - **S5** Given they lead by two players or more in something, then one of the three reasons is a warning about it.
   - **S6** Given an enemy who plays one champion (DRAFT-008), then the plan of the other team is this champion, and stopping it is the ban, with how the player does on the next best one.
   - **S7** Given only one team, then the page says instead what most of its players bring, what nobody brings, and which players have fewer than three known champions.
@@ -41,7 +41,7 @@
 - **Requirement:** WHILE two teams are chosen, THE SYSTEM SHALL show for each role how far the best known champion of one player is ahead of the best known champion of the other one, in points of win rate.
 - **Rationale:** The boss, 2026-12-29: "We want to play into top since the champ counters the enemy team".
 - **Scenarios:**
-  - **S1** Given less than 1 point, then the lane says "even"; else who is ahead.
+  - **S1** Given less than 1 point, then the lane says "even"; else who is ahead, and by how much. The number is about the two champions that are named: their own matchup, not what else the opponent may take.
   - **S2** Given the lane that is furthest ahead by 1 point or more, then it says "play here"; the one furthest behind by 1 point or more says "hold on here".
   - **S3** Given a role without a known champion on one side, then it says that too little is known, and shows no number.
 
@@ -54,6 +54,7 @@
   - **S2** Given a champion about which nothing is known, then its games count neither for nor against it.
   - **S3** Given two teams that differ by two players or more, then a sentence says what follows from it; else there is none.
   - **S4** Given the source cannot be reached and nothing is stored, then this part and the plan say so, and everything else works.
+  - **S5** Given fewer than three players of a team with 10 games or more in their role, on champions about which something is known, then nothing follows from a difference to this team, a field without a player says "not known" instead of "nobody", and alone the page does not judge what the team brings or lacks.
 
 ### SCOUT-029 Champions they can play
 - **Status:** approved · **Priority:** MVP · **Since:** CR-0019
@@ -70,7 +71,7 @@
 
 ### SCOUT-030 Pairs that work
 - **Status:** approved · **Priority:** MVP · **Since:** CR-0019
-- **Requirement:** THE SYSTEM SHALL list the pairs of champions that two players of a chosen team played together in 10 games or more, with games and win rate, the best first.
+- **Requirement:** THE SYSTEM SHALL list the pairs of champions that two of the five players of a chosen team played together in 10 games or more, with games and win rate, the best first.
 - **Rationale:** The boss, 2026-12-29: "I like to get a view on the synergy … maybe that is gonna be hard to get right". Only what they really played, no general list.
 - **Scenarios:**
   - **S1** Given pairs of the own team, then they are ordered by (won + 10) / (games + 20), at most six.
@@ -109,6 +110,7 @@
   - **S4** Given a champion, then the page shows games, share, win rate, how well the player plays it, mastery, games of the last 14 days and the last game; for an enemy also the ban value and our answers (SCOUT-016), for one of us how it stands against the opponent (SCOUT-017).
   - **S5** Given SCR-player, then its head has the colour of the team and says the name, the team and the role in large letters; a player of the own team looks different from one of another team also without colour.
   - **S6** Given champions as in SCOUT-012.S12, then they stand at the end of the list of the player, and the list can be sorted by mastery.
+  - **S7** Given one of us, then there is one tab for this player, no matter against which enemy team it was opened, and it stays when that team is deleted.
 
 ### DRAFT-008 Facts to read
 - **Status:** approved · **Priority:** MVP · **Since:** CR-0014
@@ -121,8 +123,10 @@
   - **S4** Given no games of the enemy yet, no own team, or nothing that stands out, then the page says which of these it is.
   - **S5** Given a draft with bans and picks, then the facts do not change: they are about the match, not about one game.
   - **S7** Given a fact, then its colour and a word for screen readers say whether it is about them, about us or about both, and it claims no more than its numbers: "probably worth a ban" is not "worth a ban" (SCOUT-015).
-  - **S8** Given the questions "What do we ban or take first?", "Where are they weak?", "What do we have to watch out for?" and "What can surprise us?", then every fact stands under the one named in the table, at most five each, and a question without a fact is left out.
+  - **S8** Given the questions "What do we ban or take first?", "Where are they weak?", "What do we have to watch out for?" and "What can surprise us?", then every fact stands under the one named in the table, at most five each, and a question without a fact is left out. Of two enemy teams both get their turn.
   - **S9** Given only the own team, then the questions are "What can we count on?" and "What should we practise?".
+
+"Count on" and "practise" are the questions of S9. With two teams the practised pair stands under "Pairs that work" (SCOUT-030).
 
 The games of a player are **complete** when Riot was asked for all accounts of the player and none is to come.
 

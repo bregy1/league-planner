@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import type { AnalysisPage, LaneEdge } from '../../core/analysis'
 import { Portrait } from '../Champion'
-import { points } from '../matches/words'
+import { decimal } from '../time'
 import { lookOf, Name, useTeamWords, type OpenWho } from './words'
 
 /** So many points fill half of the bar. */
@@ -36,7 +36,7 @@ export function Lanes({ page, edges, onOpen, attempt, locale }: Props) {
                 {advice && <b> · {t(`lanes.${advice}`)}</b>}
               </h3>
               <p className="word">
-                {wordOf(edge)} <small>{ahead === null ? t('lanes.unknown.text') : t('lanes.points', { n: points(locale, ahead) })}</small>
+                {wordOf(edge)} <small>{ahead === null ? t('lanes.unknown.text') : t('lanes.points', { n: decimal(locale, Math.abs(ahead), 1) })}</small>
               </p>
               <div className="scale" aria-hidden="true">
                 {/* Its side and its colour are those of the team that is ahead. */}
@@ -49,6 +49,8 @@ export function Lanes({ page, edges, onOpen, attempt, locale }: Props) {
                   <p key={team} className={`an-of ${lookOf(page.teams, team)}`}>
                     {champion ? <Portrait champion={champion} attempt={attempt} /> : <span className="portrait" />}
                     <span>
+                      {/* Else only the order and the colour say whose player it is. */}
+                      <span className="said">{words[team]!.name}: </span>
                       {player ? <Name who={{ ...player, role }} team={team} at={`lane${team}`} onOpen={onOpen} /> : t('comparison.nobody')}
                       <small>{champion?.name ?? t('source.none')}</small>
                     </span>

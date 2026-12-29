@@ -2,8 +2,9 @@
 import type { MouseEvent } from 'react'
 import type { OpenPlayer, TeamView } from '../teams'
 
-/** One of us can be open twice, against two enemy teams. */
-export const samePlayer = (a: OpenPlayer, b: OpenPlayer) => a.team === b.team && a.player === b.player
+/** One of us is the same one against every enemy. */
+export const keyOf = ({ side, team, player }: OpenPlayer) => (side === 'us' ? player : `${team} ${player}`)
+const samePlayer = (a: OpenPlayer, b: OpenPlayer) => keyOf(a) === keyOf(b)
 
 /** With Ctrl or the middle button. The page stays, and nobody is opened twice. spec: SCOUT-023.S3 */
 export function withTab(view: TeamView, open: OpenPlayer): TeamView {

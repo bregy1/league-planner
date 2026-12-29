@@ -129,6 +129,24 @@ it('misses no champion because of answers that came from somebody else', async (
   expect(await world.store.kits()).toHaveLength(EVERY.length)
 })
 
+it('is complete although champions beside each other are missing', async () => {
+  const missing = (await world.store.championList()).slice(4, 7).map(({ id }) => id)
+  world.sources.kitFault = (id) => (missing.includes(id) ? { body: '{"id":1}' } : undefined)
+  await load()
+  // Three in a row look like a fault of the source, so it rests.
+  expect(await source()).toMatchObject({ state: 'failing', lastError: 'unexpected' })
+  expect(asked()).toHaveLength(7)
+  world.pass(HOUR)
+  await load()
+  // Now all others are there, so it was about these three. They are asked for last, and again after a day.
+  expect(asked().slice(-3)).toEqual(missing)
+  expect(await world.store.kits()).toHaveLength(EVERY.length - 3)
+  expect(await source()).toMatchObject({ state: 'working', version: '16.24' })
+  world.pass(HOUR)
+  await load()
+  expect(asked()).toHaveLength(EVERY.length + 3)
+})
+
 it('goes on where it was stopped', async () => {
   world.answered = () => {
     if (asked().length === 5) void world.kitLoad.stop()

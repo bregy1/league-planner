@@ -33,3 +33,4 @@ The boss, 2026-12-29: "lets focus on the statical team analysis, so on the part 
 ## History
 
 - 2026-12-29 opened and approved by the boss with the mockup
+- 2026-12-29 made clearer after two reviews of the finished pages: SCOUT-023.S7, SCOUT-026.S3, SCOUT-027.S1, SCOUT-028.S5, SCOUT-030, DRAFT-008.S8 (A-125, A-137); reported to the boss

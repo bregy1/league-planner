@@ -35,13 +35,13 @@ export interface PlayerPage {
   lane: Lane
 }
 
-/** One player, with the own team and the enemy they were opened with. Null: the player or the enemy team is not there any more. spec: SCOUT-023 */
+/** One player, with the own team and the enemy they were opened with. Null: the player is not there any more. One of us stays without the enemy. spec: SCOUT-023 */
 export function usePlayer({ status, sync, view }: TeamProps, { team, player, side }: OpenPlayer): PlayerPage | null | undefined {
   const ask = async (): Promise<PlayerPage | null> => {
     const lineup = lineupOf(view)
     const placed = async (ids: string[]) => {
       const page = await window.api.getAnalysis(team === null ? [OWN_TEAM] : [OWN_TEAM, team], ids)
-      if (!page || (team !== null && !page.teams.some(({ id }) => id === team))) return null
+      if (!page || (side === 'them' && !page.teams.some(({ id }) => id === team))) return null
       const lane = page.lanes.find(({ choice }) => choice[side].some(({ id }) => id === player))
       return lane ? { page, lane } : null
     }

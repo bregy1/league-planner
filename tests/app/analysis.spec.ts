@@ -2,10 +2,10 @@
 import { expect, test, type Page } from '@playwright/test'
 import { ALL_CHAMPIONS } from '../fakeRiot'
 import { seedPublic, type PublicPairs } from './seed'
-import { openAnalysis, openPart, openTeamPage, say, seedKits, seedTeams, teamRow, withSeed, type SeedTeam } from './teamSeed'
+import { deleteTeam, openAnalysis, openPart, openTeamPage, say, seedKits, seedTeams, teamRow, withSeed, type SeedTeam } from './teamSeed'
 
 const [AATROX, AHRI, DARIUS, WUKONG, JARVAN, LEBLANC, NUNU, JINX, LEE, LEONA] = [266, 103, 122, 62, 59, 7, 20, 222, 64, 89] as const
-const [SYNDRA, LUX, SYLAS, VIKTOR, YASUO, ZED] = [134, 99, 517, 112, 157, 238] as const
+const [SYNDRA, LUX, SYLAS, VIKTOR, YASUO, ZED, THRESH] = [134, 99, 517, 112, 157, 238, 412] as const
 
 const g = (champion: number, games: number, wins: number) => ({ champion, games, wins })
 const THEIRS: SeedTeam = {
@@ -83,6 +83,10 @@ test('@spec SCOUT-025.S1 SCOUT-025.S2 SCOUT-025.S3 SCOUT-025.S4 one team first, 
   await expect(chosen(page)).toHaveText(['Bergwoelfe', 'Alpenfalken'])
   await expect(parts.first()).toHaveText(say('ana.part.plan.theirs'))
   await expect(box(page, 'lanes.title')).not.toContainText(/\bWe\b/)
+  await openPart(page, 'players')
+  await expect(page.getByRole('list', { name: /^Their champions: (Fossil|Granitkopf)$/ })).toHaveCount(2)
+  await expect(page.getByRole('list', { name: /^Our champions/ })).toHaveCount(0)
+  await openPart(page, 'plan')
   // The own team always stands first.
   await second(page).selectOption({ label: say('ana.own') })
   await expect(chosen(page)).toHaveText([say('ana.own'), 'Bergwoelfe'])
@@ -122,11 +126,13 @@ test('@spec SCOUT-026.S1 SCOUT-026.S5 SCOUT-026.S6 SCOUT-026.S7 SCOUT-026.S8 SCO
   await expect(plans.nth(1)).toContainText('26 games on it, 72% of all, and 62% won.')
   await expect(plans.nth(1)).toContainText('Ban Jinx. The next best, Lux, won 50% of 10 games.')
   await expect(main(page)).toContainText(say('plan.note'))
+  // No text is left with a place that nobody filled.
+  await expect(main(page)).not.toContainText(/[{}]/)
 
   const lanes = box(page, 'lanes.title').locator('section')
   await expect(lanes).toHaveCount(5)
   await expect(lanes.filter({ hasText: say('lanes.play') })).toHaveText(/^Mid.*We are ahead/)
-  await expect(lanes.filter({ hasText: say('lanes.hold') })).toHaveText(/^Support.*Alpenfalken are ahead/)
+  await expect(lanes.filter({ hasText: say('lanes.hold') })).toHaveText(/^Support.*Alpenfalken are ahead\D*\d+\.\d points/)
   await expect(lanes.nth(1)).toHaveText(/^Jungle\s*Even/)
 
   const brings = box(page, 'brings.title')
@@ -158,6 +164,70 @@ test('@spec SCOUT-026.S1 SCOUT-026.S5 SCOUT-026.S6 SCOUT-026.S7 SCOUT-026.S8 SCO
   await expect(plans.nth(1)).toContainText('Halm has only 2 well known champions.')
   await expect(plans.nth(1)).not.toContainText('Steinbock')
   await expect(box(page, 'lanes.title')).toHaveCount(0)
+  await stop()
+})
+
+/** A team of three with one champion each. */
+const three = (team: SeedTeam, champions: [top: number, jungle: number, third: number], third: 'MIDDLE' | 'UTILITY' = 'MIDDLE'): SeedTeam => ({
+  ...team,
+  together: [],
+  players: (['TOP', 'JUNGLE', third] as const).map((role, i) => ({ name: team.players.find((player) => player.role === role)!.name, role, games: [g(champions[i]!, 20, 10)] })),
+})
+
+test('@spec SCOUT-026.S3 a team without any sign of a plan', async () => {
+  // They start fights, stand in front and protect. Of ours nobody does anything two others do too.
+  const { page, stop } = await start([three(THEIRS, [LEONA, NUNU, THRESH], 'UTILITY'), three(OURS, [YASUO, ZED, VIKTOR])])
+  await openAnalysis(page, 'plan', 'Alpenfalken')
+  const ours = page.locator('.an-plan').first()
+  await expect(ours.getByRole('heading')).toHaveText(say('plan.none'))
+  await expect(ours).toContainText(say('plan.none.text'))
+  await expect(ours).not.toContainText(say('plan.unclear'))
+  await expect(main(page)).not.toContainText(/[{}]/)
+  await stop()
+})
+
+test('@spec SCOUT-026.S4 SCOUT-028.S5 champions nobody knows anything about: nothing is judged', async () => {
+  // The source has no file about them, as right after a new champion came out.
+  const unknown: [number, number, number] = [LEONA, WUKONG, LUX]
+  const { page, stop } = await withSeed(async (folder, riot) => {
+    riot.sources.kitFault = (id) => (unknown.includes(id) ? { status: 404 } : undefined)
+    await seedTeams(folder, riot, [three(THEIRS, unknown), three(OURS, [YASUO, ZED, VIKTOR])])
+    await seedKits(folder, unknown)
+    await seedPublic(folder, PUBLIC)
+  })
+  await openAnalysis(page, 'plan', 'Alpenfalken')
+  await expect(main(page)).toContainText(say('plan.few'))
+  await expect(page.locator('.an-plan')).toHaveCount(0)
+  const brings = box(page, 'brings.title')
+  await expect(brings).toContainText(say('brings.unknown'))
+  await page.getByRole('button', { name: say('ana.remove.label', { name: 'Alpenfalken' }) }).click()
+  await first(page).selectOption({ label: 'Alpenfalken' })
+  await expect(chosen(page)).toHaveText(['Alpenfalken', say('ana.compare')])
+  await expect(main(page)).toContainText(say('alone.few'))
+  await stop()
+})
+
+test('@spec SCOUT-023.S7 one of us has one tab against every enemy, and it stays without them', async () => {
+  const { page, stop } = await start()
+  const tabs = page.getByRole('navigation', { name: say('tabs.label') })
+  const steinbock = main(page).locator('.ov-who').filter({ hasText: 'Steinbock' })
+  await openAnalysis(page, 'players', 'Alpenfalken')
+  await steinbock.click({ modifiers: ['Control'] })
+  await expect(tabs).toContainText('Steinbock (Top)')
+  await second(page).selectOption({ label: 'Bergwoelfe' })
+  await expect(page.getByRole('list', { name: 'Their champions: Fossil' })).toBeVisible()
+  await steinbock.click({ modifiers: ['Control'] })
+  const tab = tabs.getByRole('button', { name: 'Steinbock (Top)', exact: true })
+  await expect(tab).toHaveCount(1)
+  await tab.click()
+  await expect(page.locator('.pl-head')).toContainText('against Bergwoelfe')
+  await openTeamPage(page, 'Teams')
+  await deleteTeam(page, 'Bergwoelfe')
+  await expect(teamRow(page, 'Bergwoelfe')).toHaveCount(0)
+  await tab.click()
+  await expect(title(page, 'Steinbock (Top)')).toBeVisible()
+  await expect(page.locator('.pl-head')).not.toContainText('against')
+  await expect(page.getByRole('table', { name: say('player.champions', { name: 'Steinbock' }) })).toContainText('Sylas')
   await stop()
 })
 

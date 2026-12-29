@@ -5,7 +5,7 @@ import type { TeamPage } from '../Shell'
 import type { OpenPlayer, TeamProps } from '../teams'
 import { called } from './chosen'
 import { isFocusLost } from './focus'
-import { inTab, opened, withoutTab, withTab } from './openPlayers'
+import { inTab, keyOf, opened, withoutTab, withTab } from './openPlayers'
 import { OpensPlayers } from './PlayerName'
 
 const frame = () => document.querySelector('.page')
@@ -121,5 +121,3 @@ export function TeamTabs({ page, children, ...props }: TeamProps & { page: TeamP
     </OpensPlayers>
   )
 }
-
-const keyOf = ({ team, player }: OpenPlayer) => `${team} ${player}`

@@ -115,7 +115,7 @@ test('@spec SCOUT-001.S1 SCOUT-001.S2 SCOUT-001.S3 SCOUT-001.S4 SCOUT-002.S1 SCO
   await expect(teamRow(page, 'Bergwoelfe')).toContainText(say('teams.noMatch'))
 
   // The overview opens for the open team, not for the one with the next match.
-  await playersOf(page, 'Bergwoelfe').getByRole('button', { name: say('teams.compare') }).click()
+  await playersOf(page, 'Bergwoelfe').getByRole('button', { name: say('teams.overview'), exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Overview', exact: true })).toBeVisible()
   const shown = page.getByLabel(say('ana.first'))
   await expect(shown.locator('option:checked')).toHaveText('Bergwoelfe')
@@ -359,7 +359,7 @@ test('@spec SCOUT-004.S4 SCOUT-009.S1 SCOUT-009.S4 SCOUT-009.S6 SCOUT-009.S7 SCO
   const asked = riot.requests.length
   await chooseInMenu(page, 'Altlast', say('teams.box.renew'))
   await expect.poll(() => riot.requests.length).toBeGreaterThan(asked)
-  await playersOf(page, 'Altlast').getByRole('button', { name: say('teams.compare') }).click()
+  await playersOf(page, 'Altlast').getByRole('button', { name: say('teams.overview'), exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Overview', exact: true })).toBeVisible()
   await openPart(page, 'players')
   await expect(page.getByRole('region', { name: say('comparison.board.alone') })).toContainText('Yasuo')

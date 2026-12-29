@@ -7,6 +7,8 @@ import type { Champion } from './types'
 /** In the order of the table: of two plans with as many signs the first one is the plan (SCOUT-026.S2). */
 export const PLANS = ['fight', 'carry', 'catch', 'afar', 'side', 'lane'] as const
 export type PlanKind = (typeof PLANS)[number]
+/** Those about one player. Without this player there is nothing to say. spec: SCOUT-026.S3 */
+const ABOUT_ONE: readonly PlanKind[] = ['carry', 'side', 'lane']
 
 /** A player of one of the teams, for the name with a link. */
 export interface Who {
@@ -32,7 +34,7 @@ export interface Ahead {
 
 export interface Plan {
   kind: PlanKind
-  /** Whom it is about: the carry, the one in the side lane, or the one of the lane. Null for the others, and when there is nobody. */
+  /** Whom it is about: the carry, the one in the side lane, or the one of the lane. Null for the others. */
   who: Who | null
 }
 
@@ -51,7 +53,8 @@ export type PlanReason =
 export interface FoundPlan {
   /** False: not all needed signs hold, and this is what comes closest to a plan (SCOUT-026.S3). */
   clear: boolean
-  plan: Plan
+  /** Null: nothing comes close either. */
+  plan: Plan | null
   /** At most three. */
   reasons: PlanReason[]
   /** What to do when it fails. Null when no other plan holds. */
@@ -126,19 +129,24 @@ function rowsOf(mine: PlanSide, theirs: PlanSide): Row[] {
 
 const holding = (signs: Sign[]) => signs.filter(({ holds }) => holds).length
 
+/** Something speaks for it, and whoever it is about is there. spec: SCOUT-026.S3 */
+const isClose = ({ plan, needed }: Row) => holding(needed) > 0 && (plan.who !== null || !ABOUT_ONE.includes(plan.kind))
+
 /** spec: SCOUT-026.S1, S2, S3, S5 — `warn`: with a warning about what the other team does better. */
 export function planOf(mine: PlanSide, theirs: PlanSide, warn: boolean): FoundPlan {
-  const rows = rowsOf(mine, theirs).map((row) => ({ ...row, lacks: row.needed.length - holding(row.needed), signs: holding(row.needed) + holding(row.more) }))
+  const rows = rowsOf(mine, theirs)
+    .filter(isClose)
+    .map((row) => ({ ...row, lacks: row.needed.length - holding(row.needed), signs: holding(row.needed) + holding(row.more) }))
   // The sorting keeps the order of the table where both numbers are the same.
   const [first, second] = rows.toSorted((a, b) => a.lacks - b.lacks || b.signs - a.signs)
-  const clear = first!.lacks === 0
+  const clear = first?.lacks === 0
   const [worst] = BRINGS.map((trait) => ({ trait, lead: theirs.can(trait).length - mine.can(trait).length })).toSorted((a, b) => b.lead - a.lead)
   const care: PlanReason[] = warn && worst!.lead >= LEADS ? [{ kind: 'care', trait: worst!.trait }] : []
-  const reasons = [...first!.needed, ...first!.more].flatMap(({ holds, says }) => (holds && says ? [says] : []))
+  const reasons = (first ? [...first.needed, ...first.more] : []).flatMap(({ holds, says }) => (holds && says ? [says] : []))
   return {
     clear,
-    plan: first!.plan,
+    plan: first?.plan ?? null,
     reasons: [...reasons.slice(0, MOST - care.length), ...care],
-    otherwise: clear && second!.lacks === 0 ? second!.plan : null,
+    otherwise: clear && second?.lacks === 0 ? second.plan : null,
   }
 }

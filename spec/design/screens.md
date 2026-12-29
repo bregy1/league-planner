@@ -143,7 +143,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **card of a player:** picture of the champion they play most, symbol of the role, name, best rank, games in the role, three champions, Riot IDs small and in italics. A click opens SCR-player; a click on the symbol chooses another role
   - **narrow window (under 1240 px):** the list stands above the open team, so that the five cards stay in one row
   - **no own team:** the list says what it is for, with a button to enter it; the enemy team with the next match is open
-  - **no enemy team:** a sentence with the button "New enemy team"; the cards of our team do not open, because SCR-player always has both sides
+  - **no enemy team:** a sentence with the button "New enemy team"; the cards of our team open with the own numbers only (A-131)
   - **entering or changing a team:** in the place of the open team: name, field for pasted Riot IDs or an OP.GG link, table of players; problems stand at their field
   - **a role without a player:** its card says so and leads to "Change players"
   - **role not known yet:** a question mark in a place that is free

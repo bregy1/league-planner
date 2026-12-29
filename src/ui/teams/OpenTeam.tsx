@@ -61,7 +61,8 @@ export function OpenTeam({ team, page, opensAs, onCompare, onChange, onRenew, on
         </div>
         <div className="end">
           <button className="main" type="button" onClick={onCompare}>
-            {t(own ? 'teams.overview' : 'teams.compare')}
+            {/* Without a team of ours there is nobody to compare with. */}
+            {t(own || !page.own ? 'teams.overview' : 'teams.compare')}
           </button>
           <button type="button" onClick={onChange}>
             {t('teams.change')}

@@ -32,7 +32,7 @@ describe('the table of plans', () => {
   it('@spec SCOUT-026.S1 every other plan of the table holds with its needed signs', () => {
     const kind = (...input: Parameters<typeof plan>) => {
       const { clear, plan: found } = plan(...input)
-      return clear ? [found.kind, found.who?.name ?? null] : null
+      return clear ? [found!.kind, found!.who?.name ?? null] : null
     }
     expect(kind({ late: 'B', protect: 'S', front: 'T' }, all)).toEqual(['carry', 'B'])
     // Somebody else who gets strong late is not the carry of this plan.
@@ -63,7 +63,18 @@ describe('the table of plans', () => {
     const found = plan({ late: 'B', protect: 'S' }, all)
     expect(found).toMatchObject({ clear: false, plan: { kind: 'carry', who: { name: 'B' } }, otherwise: null })
     expect(says(found.reasons)).toEqual(['can late', 'can protect', 'care fight'])
-    expect(plan({}, all, {}, false)).toMatchObject({ clear: false, reasons: [] })
+    // Nothing speaks for any of them, so none is close.
+    expect(plan({}, all, {}, false)).toEqual({ clear: false, plan: null, reasons: [], otherwise: null })
+    expect(says(plan({}, all).reasons)).toEqual(['care fight'])
+  })
+
+  it('@spec SCOUT-026.S3 a plan about somebody is not close without this player', () => {
+    // Protected and with a front line, but nobody of ours gets strong late.
+    expect(plan({ protect: 'S', front: 'T' }, all).plan).toEqual({ kind: 'fight', who: null })
+    expect(plan({ protect: 'S' }, all).plan).toBeNull()
+    // Nobody pushes, and no lane is clearly ahead.
+    expect(plan({}, { ...all, fight: 'T' }, { T: 1.5, M: 1.4 }).plan).toEqual({ kind: 'afar', who: null })
+    expect(plan({ split: 'T' }, all, { T: 0.5, M: -3 }).plan).toBeNull()
   })
 
   it('@spec SCOUT-026.S5 what they do better by two players is one of the three reasons', () => {

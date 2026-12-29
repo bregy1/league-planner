@@ -52,7 +52,7 @@ export function Pool({ page, team: chosen, onTeam, onlySafe, onOnlySafe, onOpen,
       </div>
       <div className={`an-pool ${lookOf(page.teams, team)}`}>
         {pool.map((each) => (
-          <Champions key={each.role} {...{ each, team, onlySafe, onOpen, attempt, locale }} foe={foe?.pool.find(({ role }) => role === each.role)?.player?.name ?? null} />
+          <Champions key={`${team} ${each.role} ${each.player?.id}`} {...{ each, team, onlySafe, onOpen, attempt, locale }} foe={foe?.pool.find(({ role }) => role === each.role)?.player?.name ?? null} />
         ))}
       </div>
       <section className="an-box" aria-label={t('pairs.title')}>
@@ -102,7 +102,7 @@ function Champions({ each: { role, player, champions }, team, foe, onlySafe, onO
         </span>
       </header>
       {shown.length === 0 ? (
-        <p className="an-none">{t(champions.length === 0 ? 'can.none' : 'can.none.safe')}</p>
+        <p className="an-none">{t(champions.length === 0 ? 'can.none' : champions.some(({ pick }) => pick) ? 'can.none.safe' : 'can.none.unknown')}</p>
       ) : (
         <ul aria-label={t('can.list', { name: player?.name ?? '' })}>
           {shown.map((champion) => (

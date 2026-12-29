@@ -225,10 +225,10 @@ export async function seedTeams(folder: string, riot: FakeRiot, teams: SeedTeam[
 }
 
 /** What the champions can do is known, as after a complete round at Community Dragon. The app must be closed. */
-export async function seedKits(folder: string) {
+export async function seedKits(folder: string, without: number[] = []) {
   const opened = openStore(dataFile(folder), 'drizzle')
   if (!opened.ok) throw new Error(opened.problem)
-  for (const kit of kits()) await opened.store.saveKit(kit, '16.24', Date.now())
+  for (const kit of kits().filter(({ championId }) => !without.includes(championId))) await opened.store.saveKit(kit, '16.24', Date.now())
   await opened.store.recordSuccess('communityDragon', Date.now(), '16.24')
   opened.store.close()
 }

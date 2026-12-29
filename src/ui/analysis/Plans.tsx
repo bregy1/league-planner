@@ -82,7 +82,7 @@ function faceOf({ teams }: AnalysisPage, team: 0 | 1, who: Who | undefined): Cha
   const best = (role: string | undefined) => pool.find((each) => each.role === role)?.champions[0]?.champion
   return best(who?.role) ?? pool.flatMap(({ champions }) => champions[0]?.champion ?? [])[0] ?? null
 }
-const whoOf = ({ plan, reasons }: FoundPlan): Who | undefined => plan.who ?? reasons.flatMap((reason) => (reason.kind === 'can' ? reason.who : 'who' in reason ? [reason.who] : []))[0]
+const whoOf = ({ plan, reasons }: FoundPlan): Who | undefined => plan?.who ?? reasons.flatMap((reason) => (reason.kind === 'can' ? reason.who : 'who' in reason ? [reason.who] : []))[0]
 
 function Found({ page, found, team, onOpen, attempt, locale }: Props & { found: FoundPlan; team: 0 | 1 }) {
   const { t } = useTranslation()
@@ -92,7 +92,14 @@ function Found({ page, found, team, onOpen, attempt, locale }: Props & { found: 
   const link = (at: string) => ({ team, at: `plan${team}-${at}`, onOpen })
   const sentence = (key: string, { who }: Plan, at: string) => <Filled text={t(key)} parts={{ who: who && <Name who={who} {...link(at)} /> }} />
   return (
-    <Card look={lookOf(page.teams, team)} about={clear ? about : `${about}. ${t('plan.unclear')}`} title={sentence(`plan.${plan.kind}`, plan, 'title')} face={faceOf(page, team, whoOf(found))} attempt={attempt}>
+    <Card
+      look={lookOf(page.teams, team)}
+      about={clear || !plan ? about : `${about}. ${t('plan.unclear')}`}
+      title={plan ? sentence(`plan.${plan.kind}`, plan, 'title') : t('plan.none')}
+      face={faceOf(page, team, whoOf(found))}
+      attempt={attempt}
+    >
+      {!plan && <p>{t('plan.none.text')}</p>}
       <ul>
         {reasons.map((reason, i) => (
           <li key={i} className={reason.kind === 'care' ? 'care' : undefined}>
@@ -102,9 +109,11 @@ function Found({ page, found, team, onOpen, attempt, locale }: Props & { found: 
       </ul>
       {/* What the first team does when it goes wrong, and what stops the second one. */}
       {team === 1 ? (
-        <p className="else">
-          <b>{t('plan.stop')}</b> {sentence(`plan.stop.${plan.kind}`, plan, 'stop')}
-        </p>
+        plan && (
+          <p className="else">
+            <b>{t('plan.stop')}</b> {sentence(`plan.stop.${plan.kind}`, plan, 'stop')}
+          </p>
+        )
       ) : (
         clear && (
           <p className="else">
@@ -190,8 +199,13 @@ function Alone({ page, alone, onOpen, attempt, locale }: Props & { alone: NonNul
   const missing = gap ? t(`alone.nobody.${gap}`) : thin.length > 0 ? t('alone.thin.title', { count: thin.length, n: wholeNumber(locale, thin.length) }) : nobody && t('alone.nobody.none')
   return (
     <div className="an-plans">
-      {most === null ? (
+      {page.brings === null ? (
         <Unknown abilities={page.abilities} />
+      ) : most === null ? (
+        <section className="an-note">
+          <h2>{t('alone.few')}</h2>
+          <p>{t('alone.few.text')}</p>
+        </section>
       ) : (
         <Card
           look={lookOf(page.teams, 0)}

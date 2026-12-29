@@ -186,7 +186,7 @@ function Half({ lane, side, team, look, open, all, marked, order, onPlay, onOpen
       {!player || shown.length === 0 ? (
         <p className={`ov-list none ${look}`}>{t(whyEmpty(player, open))}</p>
       ) : (
-        <ul className={`ov-list ${look}`} aria-label={t(`comparison.list.${side}`, { name: player.name })} onKeyDown={move}>
+        <ul className={`ov-list ${look}`} aria-label={t(look === 'us' ? 'comparison.list.us' : 'comparison.list.them', { name: player.name })} onKeyDown={move}>
           {shown.map((row) => {
             const { champion, mastery, use } = row
             const button = {

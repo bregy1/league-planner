@@ -4,7 +4,7 @@ import { called } from '../comparison/chosen'
 import { RoleSymbol } from '../RoleSymbol'
 import { wholeNumber } from '../time'
 import { Tip } from '../Tip'
-import { lookOf, useTeamWords, type Look } from './words'
+import { lookOf, useTeamWords } from './words'
 
 /** How many players of each team usually bring something, around one axis. spec: SCOUT-028 */
 export function BringsBox({ page, rows, locale }: { page: AnalysisPage; rows: BringsRow[]; locale: string }) {
@@ -12,11 +12,11 @@ export function BringsBox({ page, rows, locale }: { page: AnalysisPage; rows: Br
   const words = useTeamWords(page.teams)
   const isAlone = page.teams.length === 1
   const names = (who: BringsRow['who'][number]) => new Intl.ListFormat(i18n.language).format(who.map((each) => called(t, each)))
-  const marks = (who: BringsRow['who'][number], look: Look, label: string) =>
-    who.length === 0 ? (
-      <span className="dim">{t('brings.nobody')}</span>
-    ) : (
-      <Tip className={`brought ${look}`} label={`${label}: ${wholeNumber(locale, who.length)}, ${names(who)}`} text={names(who)}>
+  const marks = (who: BringsRow['who'][number], team: number, label: string) => {
+    // spec: SCOUT-028.S5
+    if (who.length === 0) return <span className="dim">{t(page.teams[team]!.enough ? 'brings.nobody' : 'brings.unknown')}</span>
+    return (
+      <Tip className={`brought ${lookOf(page.teams, team)}`} label={`${label}: ${wholeNumber(locale, who.length)}, ${names(who)}`} text={names(who)}>
         <b>{wholeNumber(locale, who.length)}</b>
         {who.map(({ id, role }) => (
           <i key={id}>
@@ -25,6 +25,7 @@ export function BringsBox({ page, rows, locale }: { page: AnalysisPage; rows: Br
         ))}
       </Tip>
     )
+  }
   return (
     <section className="an-box" aria-label={t(isAlone ? 'brings.title.alone' : 'brings.title')}>
       <header>
@@ -45,9 +46,9 @@ export function BringsBox({ page, rows, locale }: { page: AnalysisPage; rows: Br
             const label = t(`brings.${trait}`)
             return (
               <tr key={trait} data-trait={trait}>
-                {!isAlone && <td className="left">{marks(who[0]!, lookOf(page.teams, 0), label)}</td>}
+                {!isAlone && <td className="left">{marks(who[0]!, 0, label)}</td>}
                 <th scope="row">{label}</th>
-                <td className="right">{marks(who.at(-1)!, lookOf(page.teams, who.length - 1), label)}</td>
+                <td className="right">{marks(who.at(-1)!, who.length - 1, label)}</td>
                 {/* spec: SCOUT-028.S3 */}
                 {!isAlone && (
                   <td className="say">
