@@ -33,6 +33,8 @@ export interface OpenPlayer {
 export interface TeamView {
   /** The enemy team that was chosen on SCR-teams. Null: the one with the next match. */
   team: string | null
+  /** The team that is open on SCR-teams, the own one as well. Null: the own one, or the one with the next match (SCOUT-031.S1). */
+  open: string | null
   /** The teams of SCR-facts, one or two, `OWN_TEAM` first (SCOUT-025). */
   analysed: string[]
   part: Part
@@ -59,7 +61,7 @@ export interface TeamView {
   pair: PairId
 }
 export const FIRST_TEAM_VIEW: TeamView = {
-  ...{ team: null, archive: false, lineups: {}, marked: 'all' as const },
+  ...{ team: null, open: null, archive: false, lineups: {}, marked: 'all' as const },
   ...{ analysed: [OWN_TEAM], part: 'plan' as const, poolOf: 0 as const, onlySafe: false, order: 'games' as const },
   ...{ player: null, tabs: [], tab: null, fixture: null, ask: null, pair: 'bot' as const },
 }

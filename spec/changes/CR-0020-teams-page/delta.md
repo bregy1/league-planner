@@ -10,7 +10,7 @@
   - **S1** Given the first visit since the start of the app, then the own team is open; without one, the page leads to entering it, and the team with the next match is open.
   - **S2** Given a team in the list, then it says its name, its league or that no match is planned, and the day of the next match; what waits, fails or is being loaded is said there too.
   - **S3** Given a click on a team, then it is open, and still is after another page was visited.
-  - **S4** Given the open team, then "Overview" (`teams.overview`), or "Compare with us" (`teams.compare`) at an enemy, and "Change players" stand at its head; renewing, loading the season, archiving and deleting stand in the menu beside them.
+  - **S4** Given the open team, then "Overview" (`teams.overview`), or "Compare with us" (`teams.compare`) at an enemy, and "Change players" stand at its head; renewing, loading the season and deleting stand in the menu beside them.
   - **S5** Given an enemy team with a match to come, then the match can be opened from the page.
   - **S6** Given the smallest window, then the list stands above the open team or beside it, and nothing is cut off.
 

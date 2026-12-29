@@ -92,7 +92,9 @@ export function TeamTabs({ page, children, ...props }: TeamProps & { page: TeamP
         className="tabbed"
         hidden={!isOwn}
         onClickCapture={({ target }) => {
-          left.current = { clicked: (target as Element).closest('button'), top: frame()?.scrollTop ?? 0 }
+          // A card of a player opens with a click anywhere on it; the keyboard goes on at the name.
+          const clicked = (target as Element).closest('button') ?? (target as Element).closest('[data-opens]')?.querySelector('button')
+          left.current = { clicked: clicked ?? null, top: frame()?.scrollTop ?? 0 }
         }}
       >
         {children}

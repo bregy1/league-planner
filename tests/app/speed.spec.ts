@@ -83,7 +83,7 @@ function measureTeam(page: Page) {
     }
     await time('compare', compare, () => main().querySelectorAll('.an-plan').length === 2)
     for (let i = 0; i < 3; i++) {
-      await time('Teams', () => button('Teams').click(), () => main().querySelector('.teams-players tbody tr'))
+      await time('Teams', () => button('Teams').click(), () => main().querySelector('.teams-card'))
       await time('Matches', () => button('Matches').click(), () => main().querySelector('article.match'))
       await time('Overview', () => button('Overview').click(), () => main().querySelector('.an-parts'))
       await time('champions', () => part(1).click(), () => main().querySelector('.an-pool'))

@@ -10,7 +10,7 @@ The current technical truth of the app. All decisions below are accepted.
 | Language | TypeScript for everything | [0002](decisions/ADR-0002-stack.md) |
 | Main packages | Electron (window), React (screens), Vite (build), Drizzle (database layer), i18next (texts), Vitest and Playwright (tests) | 0002 |
 | Database | SQLite, one file on the PC, reached only through a data layer | 0002 |
-| Where does data come from? | Riot (own matches, mastery, ranks, live game), OP.GG and Lolalytics (counters), Data Dragon (champion names and pictures) | [0003](decisions/ADR-0003-data-sources.md) |
+| Where does data come from? | Riot (own matches, mastery, ranks, live game), OP.GG and Lolalytics (counters), Data Dragon (champion names and pictures), Community Dragon (what a champion can do) | [0003](decisions/ADR-0003-data-sources.md) |
 | Shared data (v2, not built yet) | One online database, Neon (PostgreSQL), free plan. Every app reaches it directly; there is no own server | [0008](decisions/ADR-0008-shared-database.md) |
 | Recommendations | Plain maths; AI only explains, from v3 | [0005](decisions/ADR-0005-recommendations.md) |
 | Other people's data | Same database, marked as not own; archived 14 days after the match day | [0006](decisions/ADR-0006-other-teams-data.md) |
@@ -28,6 +28,7 @@ flowchart LR
   CORE --> RIOT["Riot API<br/>matches, ranks, live game"]
   CORE --> STATS["OP.GG and Lolalytics<br/>counters"]
   CORE --> DD["Data Dragon<br/>champions, pictures"]
+  CORE --> CD["Community Dragon<br/>abilities, once per patch"]
   SHARED[("Shared database (v2)<br/>Neon, PostgreSQL")]
   CORE <-. "matches, ratings, update requests" .-> SHARED
   MATES["Apps of the team mates"] <-.-> SHARED

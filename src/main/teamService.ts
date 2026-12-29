@@ -1,17 +1,21 @@
-// The calls behind SCR-teams. spec: SCOUT-001 to SCOUT-009, SCOUT-011
+// The calls behind SCR-teams. spec: SCOUT-001 to SCOUT-009, SCOUT-011, SCOUT-032
 import type { Role } from '../core/match'
 import {
   dayOf,
   isArchived,
   matchOf,
+  ON_CARD,
+  TEAM_FIRST,
   TEAM_GAMES,
   teamProblem,
+  topChampions,
   type ArchivedTeam,
   type SaveTeamResult,
   type Team,
   type TeamInput,
   type TeamPlayer,
   type TeamsPage,
+  type TopChampion,
 } from '../core/team'
 import type { AddResult } from '../core/types'
 import type { Store } from '../data/store'
@@ -44,7 +48,18 @@ export function createTeamService({ store, riot, sync, teamLoad, counterLoad, cl
   /** spec: SCOUT-009.S1 */
   const inArchive = (team: StoredTeam) => team.kind === 'enemy' && isArchived(nextOf(team)?.date ?? null, dayOf(clock.now()))
 
-  /** spec: SCOUT-005, SCOUT-007 */
+  /** Only for a few players and three champions, because a team is put together again after every loaded match. spec: SCOUT-032 */
+  async function byMastery({ accounts }: Member): Promise<TopChampion[]> {
+    const points = await store.mastery(accounts.map(({ id }) => id))
+    const found: TopChampion[] = []
+    for (const [id, mastery] of [...points].sort((a, b) => b[1] - a[1]).slice(0, ON_CARD)) {
+      const champion = await store.champion(id)
+      if (champion) found.push({ champion: { id, name: champion.name }, games: 0, mastery })
+    }
+    return found
+  }
+
+  /** spec: SCOUT-005, SCOUT-007, SCOUT-032 */
   async function playerOf(member: Member, load: TeamLoadState): Promise<TeamPlayer> {
     const { player, accounts, games, place } = member
     const { open, unlisted, left } = await outstanding(store, member, load.accounts)
@@ -52,6 +67,9 @@ export function createTeamService({ store, riot, sync, teamLoad, counterLoad, cl
     const atWork = accounts.some(isOwnShown) ? sync.isRunning() : load.running && load.waiting === null
     let state: TeamPlayer['state'] = accounts.some(({ notFound }) => notFound) ? 'notFound' : 'loaded'
     if (left) state = atWork ? 'loading' : 'waiting'
+    // The first few games say little about what somebody plays, and the mastery is there before them (SCOUT-013).
+    const played = topChampions(games, place.role)
+    const best = played.length === 0 || (left && games.length < TEAM_FIRST) ? await byMastery(member) : []
     return {
       id: player.id,
       name: player.name,
@@ -65,7 +83,7 @@ export function createTeamService({ store, riot, sync, teamLoad, counterLoad, cl
       gamesInRole: place.role === null ? 0 : inRole(member, place.role).length,
       // Before their list is there, at most the newest ones are to be expected.
       expected: Math.max(games.length + open, unlisted ? TEAM_GAMES : 0),
-      champions: new Set(games.map(({ champion }) => champion.id)).size,
+      champions: best.length > 0 ? best : played,
       state,
     }
   }

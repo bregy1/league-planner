@@ -7,6 +7,8 @@ interface Props<T extends string> {
   onChange(value: T): void
   className?: string
   id?: string
+  /** What the pointer gets, when it is not the name of the field. */
+  title?: string
   /** For a choice that is stored: the keys open the list, where a closed one would take the next value at once. */
   opensFirst?: boolean
 }
@@ -18,13 +20,13 @@ function openList(event: KeyboardEvent<HTMLSelectElement>) {
   event.currentTarget.showPicker()
 }
 
-export function Choice<T extends string>({ label, value, options, onChange, className, id, opensFirst = false }: Props<T>) {
+export function Choice<T extends string>({ label, value, options, onChange, className, id, title = label, opensFirst = false }: Props<T>) {
   return (
     <select
       id={id}
       className={className}
       aria-label={label}
-      title={label}
+      title={title}
       value={value}
       onChange={(event) => onChange(event.target.value as T)}
       onKeyDown={opensFirst ? openList : undefined}

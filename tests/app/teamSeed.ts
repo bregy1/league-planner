@@ -81,9 +81,34 @@ export async function paste(field: Locator, text: string) {
 
 export const pasteField = (form: Locator) => form.getByRole('textbox', { name: /^OP\.GG multi-search link/ })
 
+/** The list of enemy teams on the page Teams, without the archive. */
+export const enemyList = (page: Page) => page.getByRole('region', { name: say('teams.enemies'), exact: true })
+/** Their names, in the order of the list. */
+export const namesIn = (list: Locator) => list.locator('.teams-row > b')
+/** A team in the list or in the archive. A click opens it. */
+export const teamRow = (page: Page, name: string) => page.locator('.teams-list').getByRole('button').filter({ has: page.locator('b', { hasText: new RegExp(`^${name}$`) }) })
+/** The open enemy team. */
+export const playersOf = (page: Page, team: string) => page.getByRole('region', { name: say('teams.box', { name: team }), exact: true })
+/** The card of a player, or the entry of a substitute. */
+export const cardOf = (team: Locator, player: string) => team.getByRole('listitem').filter({ has: team.page().locator('.teams-who', { hasText: new RegExp(`^${player}$`) }) })
+/** What is needed less often stands in the menu of the open team. */
+export async function chooseInMenu(page: Page, team: string, item: string) {
+  await page.getByRole('button', { name: say('teams.menu', { name: team }), exact: true }).click()
+  await page.locator('.menu').getByRole('button', { name: new RegExp(`^${item}`) }).click()
+}
+/** Opens a team, asks to delete it, and says yes. */
+export async function deleteTeam(page: Page, name: string) {
+  await teamRow(page, name).click()
+  await chooseInMenu(page, name, say('teams.delete'))
+  await page.getByRole('dialog', { name: say('teams.delete.title', { name }) }).getByRole('button', { name: say('teams.delete.yes'), exact: true }).click()
+  await expect(teamRow(page, name)).toHaveCount(0)
+}
+/** The large button of the first team, or the small one above the list. */
+export const newTeam = (page: Page) => enemyList(page).getByRole('button', { name: new RegExp(`^(${say('teams.new')}|\\${say('teams.add')})$`) })
+
 /** Enters an enemy team with the Riot IDs of its players and saves it. */
 export async function enterEnemy(page: Page, name: string, riotIds: string[]) {
-  await page.getByRole('button', { name: 'New enemy team' }).first().click()
+  await newTeam(page).click()
   const form = page.getByRole('region', { name: 'New enemy team' })
   await form.getByLabel('Team name').fill(name)
   await paste(pasteField(form), riotIds.join('\n'))
@@ -91,9 +116,12 @@ export async function enterEnemy(page: Page, name: string, riotIds: string[]) {
   await expect(form).toHaveCount(0)
 }
 
-/** Waits until every player of the chosen enemy team is loaded. */
+/** Waits until every player of the open enemy team is loaded. */
 export async function teamLoaded(page: Page, name: string, players: number) {
-  await expect(page.getByRole('region', { name: `Players of ${name}` })).toContainText(new RegExp(`${players} of ${players} players? loaded`), { timeout: 25_000 })
+  const team = playersOf(page, name)
+  await expect(team.locator('.teams-who')).toHaveCount(players)
+  await expect(team.locator('header')).toContainText('last checked', { timeout: 25_000 })
+  await expect(team.locator('.teams-correct')).toHaveCount(0)
 }
 
 export interface SeedGames {

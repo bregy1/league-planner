@@ -2,7 +2,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { ALL_CHAMPIONS } from '../fakeRiot'
 import { seedPublic, type PublicPairs } from './seed'
-import { openAnalysis, openPart, openTeamPage, say, seedKits, seedTeams, withSeed, type SeedTeam } from './teamSeed'
+import { openAnalysis, openPart, openTeamPage, say, seedKits, seedTeams, teamRow, withSeed, type SeedTeam } from './teamSeed'
 
 const [AATROX, AHRI, DARIUS, WUKONG, JARVAN, LEBLANC, NUNU, JINX, LEE, LEONA] = [266, 103, 122, 62, 59, 7, 20, 222, 64, 89] as const
 const [SYNDRA, LUX, SYLAS, VIKTOR, YASUO, ZED] = [134, 99, 517, 112, 157, 238] as const
@@ -101,7 +101,8 @@ test('@spec SCOUT-025.S1 SCOUT-025.S2 SCOUT-025.S3 SCOUT-025.S4 one team first, 
   await expect(title(page, say('nav.facts'))).toBeVisible()
   await expect(chosen(page)).toHaveText([say('ana.own'), 'Alpenfalken'])
   await openTeamPage(page, 'Teams')
-  await main(page).getByRole('button', { name: say('teams.compare.with', { name: 'Bergwoelfe' }) }).click()
+  await teamRow(page, 'Bergwoelfe').click()
+  await main(page).getByRole('button', { name: say('teams.compare'), exact: true }).click()
   await expect(chosen(page)).toHaveText([say('ana.own'), 'Bergwoelfe'])
   await stop()
 })
