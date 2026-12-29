@@ -109,6 +109,12 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 every page works by key
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await check('empty overview')
+  await page.getByRole('button', { name: 'Reality check', exact: true }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { name: 'No games yet' })).toBeVisible()
+  await check('reality check without a game')
+  await page.getByRole('button', { name: 'Overview' }).focus()
+  await page.keyboard.press('Enter')
 
   await addAccount(page, 'Birke#EUW')
   await updated(page)
@@ -213,6 +219,17 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 every page works by key
   await page.keyboard.press('Space')
   await expect(page.getByRole('heading', { name: 'My results', exact: true })).toBeVisible()
 
+  await page.getByRole('button', { name: 'Reality check', exact: true }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('button', { name: 'Work it out', exact: true })).toBeVisible()
+  await check('reality check before the first click')
+  await page.getByRole('button', { name: 'Work it out', exact: true }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('region', { name: 'And what happened in it' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Work it out again' })).toBeFocused()
+  await expect(page.getByRole('progressbar')).toHaveCount(0)
+  await check('reality check')
+
   await page.getByRole('button', { name: 'Overview' }).focus()
   await page.keyboard.press('Enter')
 
@@ -270,7 +287,7 @@ for (const sizes of [WIDE, NARROW]) test(`the pages fit into the window: ${sizes
       if (width) window.setContentSize(width, height)
       else window.setSize(...(window.getMinimumSize() as [number, number]))
     }, [width, height] as const)
-    for (const step of ['setup', 'overview', 'champion', 'duo', 'any', 'statistics', 'pool', 'dialog', 'choice', 'counter', 'settings']) {
+    for (const step of ['setup', 'overview', 'champion', 'duo', 'any', 'statistics', 'pool', 'dialog', 'choice', 'counter', 'reality', 'settings']) {
       const first = name === sizes[0]![0]
       if (step === 'setup' && !first) continue
       if (step === 'overview' && first) {
@@ -314,6 +331,11 @@ for (const sizes of [WIDE, NARROW]) test(`the pages fit into the window: ${sizes
           await page.getByLabel('My note', { exact: true }).fill('Stay back early and '.repeat(24))
           await expect(page.locator('td.mine', { hasText: 'Stay back' })).toBeVisible()
         }
+      }
+      if (step === 'reality') {
+        await page.getByRole('button', { name: 'Reality check', exact: true }).click()
+        if (first) await page.getByRole('button', { name: 'Work it out', exact: true }).click()
+        await expect(page.getByRole('region', { name: 'And what happened in it' })).toBeVisible()
       }
       await page.waitForTimeout(150)
       const overflow = await page.evaluate(() => {
@@ -444,7 +466,7 @@ test('@spec SET-012.S1 SET-012.S2 SET-012.S3 every page says at its top where I 
   }
   const pages = Object.keys(seen)
   expect(pages).toEqual([
-    ...['Solo: Overview', 'Solo: Statistics', 'Solo: Champion pool', 'Solo: Counter pick'],
+    ...['Solo: Overview', 'Solo: Statistics', 'Solo: Champion pool', 'Solo: Counter pick', 'Solo: Reality check'],
     ...['Team: Teams', 'Team: Overview', 'Team: Matches', 'Settings: Settings'],
   ])
   // Without any colour: no symbol twice.

@@ -15,6 +15,7 @@ It looks and works like an engineering tool (a log viewer, a monitoring console)
    | Solo | Analyse | Overview, Statistics |
    | Solo | Champions | Champion pool (with learning plan), Counter pick |
    | Solo | In game | Live game (the group comes with it, A-103) |
+   | Solo | Me | Reality check |
    | Team | Prepare | Teams, Overview, Matches |
 
    Every page has a symbol and a colour (`tokens.md`). Symbol, name and colour are the same in the sidebar and at the top of the page, so one look says where I am (SET-012). What opens inside a page, such as a champion, gets no entry of its own: the top says "Champion pool › Ahri", with a way back (STAT-015).

@@ -103,6 +103,10 @@ code,
   --page: #f0914d;
   --page-ground: #472a12;
 }
+[data-page='reality'] {
+  --page: #a9d15e;
+  --page-ground: #2d3b13;
+}
 [data-page='teams'],
 [data-page='facts'],
 [data-page='matches'] {

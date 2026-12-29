@@ -1,0 +1,158 @@
+/* SCR-reality. The one page that may smile, in the same plain boxes as all others. spec: REAL */
+.reality {
+  display: grid;
+  gap: 14px;
+}
+/* Only for screen readers. */
+.reality .said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* The eye-catcher: a large number, and the hourglass in place of a champion. */
+.reality .life {
+  position: relative;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 4px;
+  min-height: 240px;
+  margin: -14px -14px 0;
+  padding: 18px 14px 16px;
+  overflow: hidden;
+  background: #0b0d18;
+}
+.life > :not(.symbol, .said) {
+  position: relative;
+}
+.life > .symbol {
+  position: absolute;
+  top: 50%;
+  right: 40px;
+  width: 230px;
+  height: 230px;
+  color: var(--page-ground);
+  stroke-width: 1;
+  transform: translateY(-50%) rotate(14deg);
+}
+.life h2 {
+  font-size: 16px;
+  font-weight: 500;
+  color: #d4dae2;
+}
+.life .question {
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--ink);
+}
+.life .total {
+  font: 600 60px/1.05 'IBM Plex Sans', sans-serif;
+  letter-spacing: -0.02em;
+}
+.life .joke {
+  margin: 4px 0 6px;
+  font-size: 15px;
+  color: var(--page);
+}
+.life .hint,
+.life .what {
+  max-width: 78ch;
+  color: #c3cad4;
+}
+.life .work {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-top: 10px;
+}
+.life button[aria-disabled='true'] {
+  cursor: default;
+  color: var(--ink-dim);
+  background: var(--raise);
+  border-color: var(--line-strong);
+}
+.life label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.life progress {
+  width: 200px;
+  height: 8px;
+  overflow: hidden;
+  appearance: none;
+  border-radius: 2px;
+}
+.life progress::-webkit-progress-bar {
+  background: var(--raise);
+}
+.life progress::-webkit-progress-value {
+  background: var(--page);
+}
+.reality .flush {
+  --head: #3b4d1c;
+}
+/* The number stands before its name, as one would say it. */
+.reality dl {
+  display: grid;
+  grid-template-columns: auto auto auto minmax(0, 1fr);
+  margin: 0;
+}
+.reality dl > div {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  grid-template-areas: 'sum name most joke';
+  align-items: baseline;
+  column-gap: 14px;
+  padding: 6px 14px;
+}
+.reality dl > div + div {
+  border-top: 1px solid var(--line);
+}
+.reality dd {
+  margin: 0;
+}
+.reality dt {
+  grid-area: name;
+}
+.reality .sum {
+  grid-area: sum;
+  font: 500 15px 'IBM Plex Mono', monospace;
+  text-align: end;
+}
+.reality .most {
+  grid-area: most;
+  font-size: 12px;
+  color: var(--ink-mute);
+}
+.reality .most span {
+  display: block;
+}
+.reality dl .joke {
+  grid-area: joke;
+  padding-inline-start: 10px;
+  /* Between the text and the colour of the page. */
+  color: #cfdcb0;
+}
+@media (max-width: 1180px) {
+  /* Cut off by the window rather than behind the text. */
+  .life > .symbol {
+    right: -50px;
+  }
+  .life .hint,
+  .life .what {
+    max-width: 62ch;
+  }
+  .reality dl {
+    grid-template-columns: auto minmax(0, 200px) minmax(0, 1fr);
+  }
+  .reality dl > div {
+    grid-template-areas: 'sum name joke' '. most joke';
+  }
+}

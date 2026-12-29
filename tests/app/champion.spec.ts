@@ -22,7 +22,7 @@ const arrived = (page: Page) => expect.poll(() => artwork(page).evaluate((image:
 test('@spec STAT-015.S1 STAT-015.S2 STAT-015.S3 STAT-015.S4 STAT-022.S1 STAT-007.S4 a champion opens in place from every table, also by keyboard', async () => {
   const { page, stop } = await withGames([...many(30, { championId: AHRI, role: 'MIDDLE' }), ...many(10, { championId: JINX, role: 'BOTTOM', queue: 440 })])
   const pages = await side(page).locator('.nav').allTextContents()
-  expect(pages).toEqual(['Overview', 'Statistics', 'Champion pool', 'Counter pick'])
+  expect(pages).toEqual(['Overview', 'Statistics', 'Champion pool', 'Counter pick', 'Reality check'])
   const marked = side(page).locator('[aria-current]')
 
   await region(page, 'Most played').getByRole('button', { name: 'Ahri' }).click()

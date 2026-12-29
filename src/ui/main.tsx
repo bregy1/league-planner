@@ -12,6 +12,7 @@ import './style.css'
 import './teams.css'
 import './comparison.css'
 import './draft.css'
+import './reality.css'
 
 // spec: SET-014
 const report = (error: unknown) => {
