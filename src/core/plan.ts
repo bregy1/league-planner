@@ -7,8 +7,6 @@ import type { Champion } from './types'
 /** In the order of the table: of two plans with as many signs the first one is the plan (SCOUT-026.S2). */
 export const PLANS = ['fight', 'carry', 'catch', 'afar', 'side', 'lane'] as const
 export type PlanKind = (typeof PLANS)[number]
-/** Those about one player. Without this player there is nothing to say. spec: SCOUT-026.S3 */
-const ABOUT_ONE: readonly PlanKind[] = ['carry', 'side', 'lane']
 
 /** A player of one of the teams, for the name with a link. */
 export interface Who {
@@ -75,6 +73,8 @@ interface Sign {
 }
 interface Row {
   plan: Plan
+  /** Somebody of this team can do it at all. Without them it is not even close to a plan (SCOUT-026.S3). */
+  able: boolean
   needed: Sign[]
   more: Sign[]
 }
@@ -101,6 +101,7 @@ function rowsOf(mine: PlanSide, theirs: PlanSide): Row[] {
   return [
     {
       plan: { kind: 'fight', who: null },
+      able: fights.length > 0,
       needed: [
         { holds: fights.length >= 2 && fights.length > theirFights.length, says: { kind: 'fights', mine: fights.length, theirs: theirFights.length } },
         atLeast('front', 1),
@@ -109,18 +110,31 @@ function rowsOf(mine: PlanSide, theirs: PlanSide): Row[] {
     },
     {
       plan: { kind: 'carry', who: carry },
+      able: carry !== null,
       needed: [{ holds: carry !== null, says: { kind: 'can', trait: 'late', who: carry ? [carry] : [] } }, atLeast('protect', 1), atLeast('front', 1)],
       more: [fewFights, nobody('catch'), ahead(laneOf('BOTTOM'))],
     },
-    { plan: { kind: 'catch', who: null }, needed: [atLeast('catch', 2), nobody('protect')], more: [nobody('front'), { holds: mine.can('catch').length >= 3 }] },
-    { plan: { kind: 'afar', who: null }, needed: [atLeast('afar', 2), fewFights], more: [{ holds: mine.can('afar').length >= 3 }, atLeast('protect', 1)] },
+    {
+      plan: { kind: 'catch', who: null },
+      able: mine.can('catch').length > 0,
+      needed: [atLeast('catch', 2), nobody('protect')],
+      more: [nobody('front'), { holds: mine.can('catch').length >= 3 }],
+    },
+    {
+      plan: { kind: 'afar', who: null },
+      able: mine.can('afar').length > 0,
+      needed: [atLeast('afar', 2), fewFights],
+      more: [{ holds: mine.can('afar').length >= 3 }, atLeast('protect', 1)],
+    },
     {
       plan: { kind: 'side', who: side?.who ?? null },
+      able: side !== undefined,
       needed: [side ? { holds: true, says: { kind: 'split', ...side } } : { holds: false }],
       more: [fewFights, nobody('split')],
     },
     {
       plan: { kind: 'lane', who: best?.who ?? null },
+      able: isClear,
       needed: [isClear ? ahead(best) : { holds: false }],
       more: best?.who.role === 'JUNGLE' ? [] : [ahead(laneOf('JUNGLE'))],
     },
@@ -129,8 +143,8 @@ function rowsOf(mine: PlanSide, theirs: PlanSide): Row[] {
 
 const holding = (signs: Sign[]) => signs.filter(({ holds }) => holds).length
 
-/** Something speaks for it, and whoever it is about is there. spec: SCOUT-026.S3 */
-const isClose = ({ plan, needed }: Row) => holding(needed) > 0 && (plan.who !== null || !ABOUT_ONE.includes(plan.kind))
+/** spec: SCOUT-026.S3 */
+const isClose = ({ able, needed }: Row) => able && holding(needed) > 0
 
 /** spec: SCOUT-026.S1, S2, S3, S5 — `warn`: with a warning about what the other team does better. */
 export function planOf(mine: PlanSide, theirs: PlanSide, warn: boolean): FoundPlan {

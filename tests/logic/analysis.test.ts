@@ -268,6 +268,9 @@ describe('how a team wins, from the games of its players', () => {
     expect(run({ first, second: { ...few, UTILITY: person('X5', half('Lulu', 10, 'UTILITY')) }, can, plain }).plans).toMatchObject({ kind: 'plans' })
     expect(run({ first, second: { ...few, UTILITY: person('X5', half('Lulu', 8, 'UTILITY')) }, can, plain }).plans).toEqual({ kind: 'few', teams: [1] })
     expect(run({ first: { TOP: first.TOP! }, second: { TOP: second.TOP! }, can, plain }).plans).toEqual({ kind: 'few', teams: [0, 1] })
+    // Two by their games and one by the mastery are enough to say what a team brings, but not for a plan.
+    const byMastery = person('X3', half('Zed', 8, 'MIDDLE'), { loading: true, mastery: new Map([[named('Zed').id, 50_000]]) })
+    expect(run({ first, second: { TOP: second.TOP!, JUNGLE: second.JUNGLE!, MIDDLE: byMastery }, can, plain }).plans).toEqual({ kind: 'few', teams: [1] })
     // Many games, but on champions nobody knows anything about: "nobody protects" would be a guess.
     expect(run({ first, second, can: { fight: ['Malphite', 'Vi', 'Leona'], front: ['Malphite'] } }).plans).toEqual({ kind: 'few', teams: [1] })
   })
@@ -325,10 +328,18 @@ describe('the facts of the chosen teams', () => {
     expect(surprise!.facts[0]!.players).toMatchObject([{ name: 'S1' }])
   })
 
-  it('@spec DRAFT-008.S8 of two enemies none fills a question alone', () => {
-    const unknown = (name: string): Team => Object.fromEntries(ROLES.map((role, i) => [role, person(`${name}${i}`, half('Gnar', 10, role))]))
-    const [surprise] = run({ first: unknown('X'), second: unknown('Y'), enemies: true }).facts.filter(({ question }) => question === 'surprise')
-    expect(surprise!.facts.map(({ team }) => team)).toEqual([0, 1, 0, 1, 0])
+  it('@spec DRAFT-008.S8 of two enemies none fills a question alone, however much stands out about the other one', () => {
+    const hardly = (name: string): Team => Object.fromEntries(ROLES.map((role, i) => [role, person(`${name}${i}`, half('Gnar', 10, role))]))
+    const teamsIn = (first: Team, second: Team, asked: string) => run({ first, second, enemies: true }).facts.find(({ question }) => question === asked)!.facts.map(({ team }) => team)
+    expect(teamsIn(hardly('X'), hardly('Y'), 'surprise')).toEqual([0, 0, 0, 1, 1])
+    // Five with one champion each, and one: they are about the same question, and the one is not lost behind the five.
+    const lone = (name: string): Team => Object.fromEntries(ROLES.map((role, i) => [role, person(`${name}${i}`, old(['Gnar', 'Vi', 'Zed', 'Ashe', 'Lulu'][i]!, 60, role))]))
+    const one = { TOP: person('Y', [...old('Jax', 12), ...old('Fiora', 20)]) }
+    for (const [first, second, team] of [[lone('X'), one, 1], [one, lone('X'), 0]] as const) {
+      const found = teamsIn(first, second, 'ban')
+      expect(found).toHaveLength(5)
+      expect(found.filter((each) => each === team)).toHaveLength(1)
+    }
   })
 
   it('@spec DRAFT-008.S8 @spec SCOUT-025.S3 two enemies: each one is named, and nobody speaks for us', () => {

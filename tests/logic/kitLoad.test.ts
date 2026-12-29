@@ -147,6 +147,26 @@ it('is complete although champions beside each other are missing', async () => {
   expect(asked()).toHaveLength(EVERY.length + 3)
 })
 
+it('does not take a page of a hotel for the end of the list, although nearly everything is stored', async () => {
+  const list = (await world.store.championList()).map(({ id }) => id)
+  const last = list.slice(-4)
+  // Everything else is there. Then only a page of a hotel answers, for hours.
+  world.sources.kitFault = (id) => (last.includes(id) ? { status: 503 } : undefined)
+  await load()
+  expect(await world.store.kits()).toHaveLength(EVERY.length - 4)
+  world.sources.kitFault = () => ({ body: '<html>Welcome</html>' })
+  for (let hour = 0; hour < 4; hour++) {
+    world.pass(HOUR)
+    await load()
+    expect(await source()).toMatchObject({ state: 'failing', version: null })
+  }
+  world.sources.kitFault = undefined
+  world.pass(HOUR)
+  await load()
+  expect(await world.store.kits()).toHaveLength(EVERY.length)
+  expect(await source()).toMatchObject({ state: 'working', version: '16.24' })
+})
+
 it('goes on where it was stopped', async () => {
   world.answered = () => {
     if (asked().length === 5) void world.kitLoad.stop()

@@ -235,9 +235,24 @@ export function factsOf({ lanes, bans, playing, bench, pairs, advice, now }: Fac
 /** Of two players with one champion, the one that is worth a ban comes first, then the higher share. spec: DRAFT-008.S1 */
 const ofOne = ({ kind, means, shares }: Fact) => (kind === 'one' ? shares[0]! + Number(means === 'ban') : 0)
 
-/** `facts`: those of `factsOf`, or of two teams after each other. `alone`: only the own team is chosen. spec: DRAFT-008.S8, DRAFT-008.S9 */
-export function factsByQuestion<T extends Fact>(facts: T[], alone: boolean): { question: FactQuestion; facts: T[] }[] {
+/** The first ones, but everybody gets a turn: else one of two enemy teams could fill a question alone. spec: DRAFT-008.S8 */
+function inTurn<T>(sorted: T[], turnOf: (each: T) => unknown): T[] {
+  const before = new Map<unknown, number>()
+  const turns = sorted.map((each) => {
+    const turn = before.get(turnOf(each)) ?? 0
+    before.set(turnOf(each), turn + 1)
+    return { each, turn }
+  })
+  const first = new Set(turns.toSorted((a, b) => a.turn - b.turn).slice(0, PER_QUESTION).map(({ each }) => each))
+  return sorted.filter((each) => first.has(each))
+}
+
+/**
+ * `facts`: those of `factsOf`, or of two teams after each other. `alone`: only the own team is chosen.
+ * `turnOf`: which of two enemies it is about. spec: DRAFT-008.S8, DRAFT-008.S9
+ */
+export function factsByQuestion<T extends Fact>(facts: T[], alone: boolean, turnOf: (fact: T) => unknown = () => null): { question: FactQuestion; facts: T[] }[] {
   const questionOf = alone ? QUESTION_ALONE : QUESTION_OF
   const sorted = facts.toSorted((a, b) => USEFUL[b.kind] - USEFUL[a.kind] || ofOne(b) - ofOne(a))
-  return FACT_QUESTIONS.map((question) => ({ question, facts: sorted.filter(({ kind }) => questionOf[kind] === question).slice(0, PER_QUESTION) })).filter(({ facts }) => facts.length > 0)
+  return FACT_QUESTIONS.map((question) => ({ question, facts: inTurn(sorted.filter(({ kind }) => questionOf[kind] === question), turnOf) })).filter(({ facts }) => facts.length > 0)
 }

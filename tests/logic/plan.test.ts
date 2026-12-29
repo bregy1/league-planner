@@ -68,12 +68,16 @@ describe('the table of plans', () => {
     expect(says(plan({}, all).reasons)).toEqual(['care fight'])
   })
 
-  it('@spec SCOUT-026.S3 a plan about somebody is not close without this player', () => {
-    // Protected and with a front line, but nobody of ours gets strong late.
-    expect(plan({ protect: 'S', front: 'T' }, all).plan).toEqual({ kind: 'fight', who: null })
-    expect(plan({ protect: 'S' }, all).plan).toBeNull()
+  it('@spec SCOUT-026.S3 a plan that nobody of ours can do is not close', () => {
+    // Of theirs nobody protects, stands in front or starts fights, but that alone is no plan.
+    expect(plan({}, {}).plan).toBeNull()
+    expect(plan({ catch: 'M' }, {}).plan).toEqual({ kind: 'catch', who: null })
+    expect(plan({ afar: 'M' }, { ...all, fight: 'T' }).plan).toEqual({ kind: 'afar', who: null })
+    // A front line and nobody who starts a fight, or gets strong late behind it.
+    expect(plan({ protect: 'S', front: 'T' }, all).plan).toBeNull()
+    expect(plan({ fight: 'J', front: 'T' }, all).plan).toEqual({ kind: 'fight', who: null })
     // Nobody pushes, and no lane is clearly ahead.
-    expect(plan({}, { ...all, fight: 'T' }, { T: 1.5, M: 1.4 }).plan).toEqual({ kind: 'afar', who: null })
+    expect(plan({}, { ...all, fight: 'T' }, { T: 1.5, M: 1.4 }).plan).toBeNull()
     expect(plan({ split: 'T' }, all, { T: 0.5, M: -3 }).plan).toBeNull()
   })
 

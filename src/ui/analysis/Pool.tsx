@@ -92,6 +92,9 @@ interface ChampionsProps extends Pick<Props, 'team' | 'onlySafe' | 'onOpen' | 'a
 function Champions({ each: { role, player, champions }, team, foe, onlySafe, onOpen, attempt, locale }: ChampionsProps) {
   const { t } = useTranslation()
   const shown = onlySafe ? champions.filter(({ pick }) => pick === 'first') : champions
+  // With few games there is no value, and no word on whether it is safe (SCOUT-029.S2).
+  const known = champions.filter(({ value }) => value !== null)
+  const noneIsSafe = known.length > 0 && known.every(({ pick }) => pick === 'late')
   return (
     <section data-role={role}>
       <header>
@@ -102,7 +105,7 @@ function Champions({ each: { role, player, champions }, team, foe, onlySafe, onO
         </span>
       </header>
       {shown.length === 0 ? (
-        <p className="an-none">{t(champions.length === 0 ? 'can.none' : champions.some(({ pick }) => pick) ? 'can.none.safe' : 'can.none.unknown')}</p>
+        <p className="an-none">{t(champions.length === 0 ? 'can.none' : noneIsSafe ? 'can.none.safe' : 'can.none.unknown')}</p>
       ) : (
         <ul aria-label={t('can.list', { name: player?.name ?? '' })}>
           {shown.map((champion) => (

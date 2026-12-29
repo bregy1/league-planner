@@ -20,8 +20,8 @@
 - **Scenarios:**
   - **S1** Given three of ours usually start fights, one has a front line, and one of theirs starts fights, then the plan is to fight as five, and the reasons name these numbers.
   - **S2** Given two plans with as many signs, then the one that stands first in the table is the plan, and the other one is what to do when it fails.
-  - **S3** Given no plan of which all needed signs hold, then the page says that there is no clear plan and what comes closest to one: the plan with the fewest missing signs. A plan of which no needed sign holds, or about a player who is not there, is not close; without any other the page says that no plan stands out.
-  - **S4** Given fewer than three players of a team with 10 games or more in their role, on champions about which something is known, then the page says that too little is known, and names no plan.
+  - **S3** Given no plan of which all needed signs hold, then the page says that there is no clear plan and what comes closest to one: the plan with the fewest missing signs. A plan that nobody of the team can do, or of which no needed sign holds, is not close; without any other the page says that no plan stands out.
+  - **S4** Given fewer than three players of a team with 10 games or more in their role on champions about which something is known, then the page says that too little is known, and names no plan.
   - **S5** Given they lead by two players or more in something, then one of the three reasons is a warning about it.
   - **S6** Given an enemy who plays one champion (DRAFT-008), then the plan of the other team is this champion, and stopping it is the ban, with how the player does on the next best one.
   - **S7** Given only one team, then the page says instead what most of its players bring, what nobody brings, and which players have fewer than three known champions.
@@ -54,7 +54,7 @@
   - **S2** Given a champion about which nothing is known, then its games count neither for nor against it.
   - **S3** Given two teams that differ by two players or more, then a sentence says what follows from it; else there is none.
   - **S4** Given the source cannot be reached and nothing is stored, then this part and the plan say so, and everything else works.
-  - **S5** Given fewer than three players of a team with 10 games or more in their role, on champions about which something is known, then nothing follows from a difference to this team, a field without a player says "not known" instead of "nobody", and alone the page does not judge what the team brings or lacks.
+  - **S5** Given fewer than three players of a team with 10 games or more in their role on champions about which something is known (while the games are missing, the mastery stands in for them, A-127), then nothing follows from a difference to this team, a field without a player says "not known" instead of "nobody", and alone the page does not judge what the team brings or lacks.
 
 ### SCOUT-029 Champions they can play
 - **Status:** approved · **Priority:** MVP · **Since:** CR-0019
