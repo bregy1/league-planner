@@ -1,0 +1,328 @@
+// The reality check: its sums, its sentences, and working it out. spec: REAL
+import Database from 'better-sqlite3'
+import { gzipSync } from 'node:zlib'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { comparisonsOf, createSums, durationParts, REALITY_NAMES, SCALES, sentenceOf, SENTENCES, sizeOf, type RealityName } from '../../src/core/reality'
+import { createReality } from '../../src/main/reality'
+import de from '../../src/ui/i18n/de.reality.json' with { type: 'json' }
+import en from '../../src/ui/i18n/en.reality.json' with { type: 'json' }
+import type { FakePlayer, GameOptions } from '../fakeRiot'
+import { createWorld, HOUR, KEY, MINUTE, type World } from './world'
+
+const TEXTS: Record<string, Record<string, string>> = { en, de }
+
+describe('the sums', () => {
+  const sumsOf = (...games: Parameters<ReturnType<typeof createSums>['add']>[0][]) => {
+    const sums = createSums()
+    games.forEach(sums.add)
+    const { numbers, ...rest } = sums.result(5)!
+    return { ...rest, ...Object.fromEntries(numbers.map(({ name, ...number }) => [name, number])) } as Record<string, unknown>
+  }
+
+  it('@spec REAL-002.S1 REAL-002.S3 a game of two own accounts counts its time once and everything else twice', () => {
+    const found = sumsOf(
+      { startedAt: 200, seconds: 30 * 60, players: [{ deaths: 4 }] },
+      { startedAt: 100, seconds: 45 * 60, players: [{ deaths: 9 }, { deaths: 2 }] },
+    )
+    expect(found).toEqual({
+      ...{ at: 5, games: 2, since: 100 },
+      time: { sum: 75 * 60, most: 45 * 60, games: 2 },
+      // The most of one player, not of both together.
+      deaths: { sum: 15, most: 9, games: 2 },
+    })
+  })
+
+  it('@spec REAL-002.S4 a number that Riot did not send adds nothing, and one it never sent is not there', () => {
+    const found = sumsOf(
+      { startedAt: 1, seconds: 60, players: [{ pings: 7, kills: 0 }] },
+      { startedAt: 2, seconds: 60, players: [{ pings: undefined, kills: 3 }] },
+    )
+    expect(found.pings).toEqual({ sum: 7, most: 7, games: 1 })
+    expect(found.kills).toEqual({ sum: 3, most: 3, games: 2 })
+    expect(found).not.toHaveProperty('gold')
+  })
+
+  it('without a game there is no result', () => expect(createSums().result(1)).toBeNull())
+
+  it('@spec REAL-002.S5 a duration has the two largest units that are not zero', () => {
+    const minute = 60
+    const day = 24 * 60 * minute
+    expect(durationParts(75 * minute)).toEqual([['hours', 1], ['minutes', 15]])
+    expect(durationParts(3 * day + 5 * 60 * minute + 12 * minute)).toEqual([['days', 3], ['hours', 5]])
+    expect(durationParts(3 * day + 12 * minute + 59)).toEqual([['days', 3], ['minutes', 12]])
+    expect(durationParts(2 * day)).toEqual([['days', 2]])
+    expect(durationParts(59)).toEqual([])
+  })
+})
+
+describe('the sentences', () => {
+  const keys = (name: RealityName) => SCALES[name].sizes.flatMap((_, size) => Array.from({ length: SENTENCES }, (_, i) => `reality.${name}.${size}.${i}`))
+  const all = REALITY_NAMES.flatMap(keys)
+  const gaps = (text: string) => [...text.matchAll(/{{(\w+)}}/g)].map(([, gap]) => gap!)
+
+  it('@spec REAL-003.S1 REAL-003.S5 every number has at least three sizes with two sentences each, in both languages', () => {
+    for (const name of REALITY_NAMES) {
+      const { sizes } = SCALES[name]
+      expect(sizes.length, name).toBeGreaterThanOrEqual(3)
+      expect(sizes, name).toEqual(sizes.toSorted((a, b) => a - b))
+      expect(sizes[0], name).toBe(0)
+    }
+    expect(SENTENCES).toBeGreaterThanOrEqual(2)
+    for (const [language, texts] of Object.entries(TEXTS)) {
+      const written = Object.keys(texts).filter((key) => /^reality\.\w+\.\d+\.\d+$/.test(key))
+      expect(written.toSorted(), language).toEqual(all.toSorted())
+      // No joke twice.
+      expect(new Set(all.map((key) => texts[key])).size, language).toBe(all.length)
+      for (const name of REALITY_NAMES) expect(texts[`reality.${name}`], `${language} ${name}`).toBeTruthy()
+    }
+    for (const key of all) expect(TEXTS.de![key], key).not.toBe(TEXTS.en![key])
+  })
+
+  it('@spec REAL-003.S1 REAL-003.S2 the size decides which, and the time of the click which of them', () => {
+    expect([0, 999, 1_000, 7_499, 7_500, 90_000].map((deaths) => sizeOf('deaths', deaths))).toEqual([0, 0, 1, 1, 2, 2])
+    const at = 1_798_500_000_000
+    const deaths = { name: 'deaths', sum: 1_200 } as const
+    expect(sentenceOf(deaths, at)).toBe(sentenceOf({ ...deaths, sum: 1_201 }, at))
+    for (const name of REALITY_NAMES) {
+      const clicks = Array.from({ length: 100 }, (_, i) => sentenceOf({ name, sum: 0 }, at + i * 61_337))
+      expect(new Set(clicks), name).toEqual(new Set([`reality.${name}.0.0`, `reality.${name}.0.1`]))
+    }
+    // One click does not choose the same place everywhere.
+    expect(new Set(REALITY_NAMES.map((name) => sentenceOf({ name, sum: 0 }, at).at(-1))).size).toBe(2)
+  })
+
+  it('@spec REAL-003.S3 what a sentence compares is worked out from the number', () => {
+    const hour = 3_600
+    // 115 hours: 14 days of 8 hours are 112 hours, and 57 films are 114.
+    expect(comparisonsOf('time', 115 * hour)).toMatchObject({ workDays: 14, films: 57 })
+    // 650 hours: 16 weeks of 40 hours are 640, and 4 trips of 144 hours are 576.
+    expect(comparisonsOf('time', 650 * hour)).toMatchObject({ workWeeks: 16, moon: 4 })
+    expect(comparisonsOf('time', 1_900 * hour)).toMatchObject({ languages: 3 })
+    expect(comparisonsOf('dead', 12.5 * hour)).toMatchObject({ eggs: 125 })
+    expect(comparisonsOf('dead', 81 * hour)).toMatchObject({ workDays: 10 })
+    expect(comparisonsOf('deaths', 1_203)).toEqual({ gold: 360_900, aces: 240 })
+    expect(comparisonsOf('kills', 1_999)).toEqual({ gold: 599_700, aces: 399 })
+    expect([comparisonsOf('doubles', 742), comparisonsOf('triples', 96), comparisonsOf('pentas', 3)]).toEqual([{ kills: 1_484 }, { kills: 288 }, { kills: 15 }])
+    expect(comparisonsOf('turrets', 230)).toEqual({ teams: 20 })
+    expect(comparisonsOf('gold', 3_000_100)).toEqual({ wards: 40_001, swords: 8_571 })
+    expect(comparisonsOf('minions', 30_005)).toEqual({ waves: 5_000 })
+    expect(comparisonsOf('damage', 4_003_000)).toEqual({ bars: 2_001 })
+    // 16,000 × 90 seconds are 400 hours.
+    expect(comparisonsOf('wards', 16_000)).toEqual({ hours: 400, days: 16 })
+    expect(comparisonsOf('controlWards', 401)).toEqual({ gold: 30_075 })
+    expect(comparisonsOf('pings', 6_113)).toEqual({ minutes: 101, pages: 3 })
+  })
+
+  it('@spec REAL-003.S3 every gap is filled, and from the smallest number of its size on there are at least two', () => {
+    for (const [language, texts] of Object.entries(TEXTS)) {
+      for (const name of REALITY_NAMES) {
+        SCALES[name].sizes.forEach((from, size) => {
+          for (let i = 0; i < SENTENCES; i++) {
+            const key = `reality.${name}.${size}.${i}`
+            for (const gap of gaps(texts[key]!)) expect(comparisonsOf(name, from)[gap], `${language} ${key} ${gap}`).toBeGreaterThanOrEqual(2)
+          }
+        })
+      }
+    }
+    // Nothing is worked out for no sentence.
+    for (const name of REALITY_NAMES) {
+      const used = keys(name).flatMap((key) => gaps(en[key as keyof typeof en]))
+      expect(new Set(used), name).toEqual(new Set(Object.keys(SCALES[name].comparisons ?? {})))
+    }
+  })
+
+  it('@spec REAL-003.S4 short, and nothing about the body, illness, origin, other people, or a real name', () => {
+    const never = {
+      en: /\b(fat|weight|eyes?|sleep|tired|old|ugly|sick|ill|disease|doctor|therap\w*|addict\w*|blind|deaf|crazy|insane|stupid|idiots?|mother|father|parents|wife|husband|girlfriend|boyfriend|friends?|jungler|supporter|country|nation\w*|riot|apple|google|amazon|netflix|tiktok)\b/i,
+      de: /\b(dick|gewicht|augen|schlaf\w*|müde|alt|hässlich|krank\w*|arzt|therap\w*|süchtig|sucht|blind|taub|verrückt|dumm|idiot\w*|mutter|vater|eltern|frau|mann|freund\w*|jungler|supporter|land|nation\w*|riot|apple|google|amazon|netflix|tiktok)\b/i,
+    }
+    for (const [language, texts] of Object.entries(TEXTS)) {
+      for (const key of all) {
+        const text = texts[key]!
+        expect(text, key).not.toMatch(never[language as 'en' | 'de'])
+        expect(text, key).not.toMatch(/—|–|ß|!/)
+        expect(text.length, key).toBeLessThanOrEqual(125)
+      }
+    }
+  })
+})
+
+describe('working it out', () => {
+  let world: World
+  let check: ReturnType<typeof createReality>
+  let birke: FakePlayer
+  let buche: FakePlayer
+  /** Every state the pages were told about. */
+  let seen: Awaited<ReturnType<typeof check.getReality>>['working'][]
+
+  const start = () =>
+    createReality({
+      store: world.store,
+      clock: {
+        now: world.now,
+        async wait(_ms, signal) {
+          await new Promise((done) => setTimeout(done))
+          signal?.throwIfAborted()
+        },
+      },
+      changed: () => void check.getReality().then(({ working }) => seen.push(working)),
+      changedOften: () => void check.getReality().then(({ working }) => seen.push(working)),
+    })
+  /** Everything about a game that a sentence stands beside. */
+  const ALL = {
+    ...{ totalTimeSpentDead: 100, doubleKills: 4, tripleKills: 3, quadraKills: 2, pentaKills: 1, turretKills: 5, goldEarned: 12_000 },
+    ...{ totalDamageDealtToChampions: 20_000, wardsPlaced: 10, visionWardsBoughtInGame: 2, objectivesStolen: 1, enemyMissingPings: 8 },
+    gameEndedInSurrender: false,
+  }
+  const play = (options: GameOptions = {}, players = [birke]) => world.riot.play(players, { startedAt: world.now() - HOUR, more: players.map(() => ALL), ...options })
+  async function workOut() {
+    await check.workOutReality()
+    while ((await check.getReality()).working) await new Promise((done) => setTimeout(done))
+    return check.getReality()
+  }
+  const sum = ({ result }: Awaited<ReturnType<typeof workOut>>, name: RealityName) => result!.numbers.find((number) => number.name === name)?.sum
+  const database = () => new Database(world.keyFile.replace('riot-key.bin', 'planner.sqlite'))
+
+  beforeEach(async () => {
+    world = createWorld()
+    seen = []
+    await world.service.submitKey(KEY)
+    birke = world.riot.player('Birke')
+    buche = world.riot.player('Buche')
+    check = start()
+  })
+  afterEach(async () => {
+    await check.stop()
+    await world.close()
+  })
+
+  it('@spec REAL-002 every number comes from its own place in the answer of Riot', async () => {
+    play({ minutes: 30, kills: 6, deaths: 7, assists: 9, cs: 180 })
+    play({ minutes: 40, kills: 1, deaths: 2, assists: 3, cs: 200, win: false, more: [{ ...ALL, totalTimeSpentDead: 260, gameEndedInSurrender: true }] })
+    // Won, because the others gave up.
+    play({ minutes: 20, kills: 0, deaths: 0, assists: 0, cs: 100, more: [{ ...ALL, gameEndedInSurrender: true }] })
+    await world.add('Birke#EUW')
+    const { result } = await workOut()
+    expect(result!.games).toBe(3)
+    expect(result!.numbers.map(({ name, sum, most }) => [name, sum, most])).toEqual([
+      ...[['time', 5_400, 2_400], ['dead', 460, 260], ['deaths', 9, 7], ['kills', 7, 6], ['assists', 12, null]],
+      ...[['doubles', 12, null], ['triples', 9, null], ['quadras', 6, null], ['pentas', 3, null], ['turrets', 15, 5]],
+      ...[['gold', 36_000, 12_000], ['minions', 480, 200], ['damage', 60_000, 20_000], ['wards', 30, null]],
+      ...[['controlWards', 6, null], ['stolen', 3, null], ['pings', 24, 8], ['surrendered', 1, null]],
+    ])
+  })
+
+  it('@spec REAL-002.S1 REAL-002.S2 REAL-002.S3 all own accounts count, ticked or not, and nothing else', async () => {
+    const stranger = world.riot.player('Stranger')
+    play({ minutes: 30 })
+    play({ minutes: 45 }, [buche])
+    play({ minutes: 60, remake: true })
+    play({ minutes: 60, result: 'Abort_Unexpected' })
+    play({ minutes: 50 }, [stranger])
+    const [, second] = await world.add('Birke#EUW', 'Buche#EUW')
+    await world.service.selectAccounts([])
+    // As the loader of the teams does it.
+    const id = await world.store.addAccount({ name: 'Stranger', tag: 'EUW', region: 'euw1', puuid: world.riot.puuid(stranger, KEY) }, world.now())
+    await world.update()
+    await world.store.changeAccount(id, { own: false }, world.now())
+    expect(await world.store.storedMatches([id])).toEqual(new Map([[id, 1]]))
+    const found = await workOut()
+    expect([found.games, sum(found, 'time')]).toEqual([2, 75 * 60])
+
+    play({ minutes: 20 }, [birke, buche])
+    await world.update()
+    const both = await workOut()
+    expect([both.games, sum(both, 'time'), sum(both, 'gold')]).toEqual([3, 95 * 60, 4 * 12_000])
+
+    // An account that was removed leaves these numbers like all others.
+    await world.service.removeAccount(second!)
+    expect(sum(await workOut(), 'time')).toBe(50 * 60)
+  })
+
+  it('@spec REAL-001.S1 REAL-001.S3 REAL-001.S4 it changes with a click only, and says how many games are new', async () => {
+    play({ startedAt: world.now() - 50 * HOUR })
+    play({ startedAt: world.now() - 90 * HOUR })
+    const [, second] = await world.add('Birke#EUW', 'Buche#EUW')
+    expect(await check.getReality()).toEqual({ games: 2, fresh: 0, result: null, working: null, failed: false })
+    const oldest = world.now()
+    const first = await workOut()
+    expect(first).toMatchObject({ games: 2, fresh: 0, result: { at: oldest, games: 2 } })
+    expect(first.result!.since).toBeLessThan(oldest - 90 * HOUR)
+
+    world.pass(MINUTE)
+    play()
+    play({}, [buche])
+    play({}, [buche])
+    await world.update()
+    expect(await check.getReality()).toEqual({ ...first, games: 5, fresh: 3 })
+    // Those of a removed account are not new, and do not hide the one that is.
+    await world.service.removeAccount(second!)
+    expect(await check.getReality()).toEqual({ ...first, games: 3, fresh: 1 })
+
+    await check.stop()
+    await world.restart()
+    check = start()
+    expect(await check.getReality()).toEqual({ ...first, games: 3, fresh: 1 })
+    world.pass(MINUTE)
+    const next = await workOut()
+    expect(next).toMatchObject({ fresh: 0, result: { games: 3 } })
+    expect(next.result!.at).toBeGreaterThan(first.result!.at)
+  })
+
+  it('@spec REAL-001.S5 it says how far it is, a second click changes nothing, and closing the data ends it', async () => {
+    for (let i = 0; i < 18; i++) play()
+    await world.add('Birke#EUW')
+    await check.workOutReality()
+    await check.workOutReality()
+    while ((await check.getReality()).working) await new Promise((done) => setTimeout(done))
+    const all = 18
+    expect(seen).toEqual([...[0, 5, 10, 15].map((done) => ({ done, all })), null])
+
+    const { result } = await check.getReality()
+    world.pass(MINUTE)
+    await check.workOutReality()
+    await check.stop()
+    expect(await check.getReality()).toMatchObject({ result, working: null, failed: false })
+    // The data is closed after this, so nothing may begin again.
+    await check.workOutReality()
+    expect((await check.getReality()).working).toBeNull()
+  })
+
+  it('@spec REAL-001.S8 a game that cannot be read is left out, and nothing about the games is written', async () => {
+    const [broken, strange, foreign] = [play(), play(), play()]
+    play({ more: [{ ...ALL, goldEarned: 'a lot', wardsPlaced: undefined }] })
+    play()
+    await world.add('Birke#EUW')
+    const db = database()
+    const set = (id: string, body: Buffer) => db.prepare('update match_raw set body = ? where match_id = (select id from match where riot_id = ?)').run(body, id)
+    set(broken, Buffer.from('not packed'))
+    set(strange, gzipSync('{"info":{}}'))
+    set(foreign, gzipSync('{"info":{"participants":[{"participantId":7}]}}'))
+    const games = () => JSON.stringify(['match', 'match_player', 'match_raw', 'match_course'].map((table) => db.prepare(`select * from ${table} order by id`).all()))
+    const before = games()
+
+    const found = await workOut()
+    expect(found).toMatchObject({ games: 5, fresh: 0, failed: false, result: { games: 2 } })
+    expect([sum(found, 'time'), sum(found, 'gold'), sum(found, 'wards')]).toEqual([3_600, 12_000, 10])
+    expect(found.result!.numbers.find(({ name }) => name === 'gold')!.games).toBe(1)
+    expect(games()).toBe(before)
+
+    // With none that can be read there is no result, and the last one stays.
+    db.prepare('update match_raw set body = ?').run(Buffer.from('not packed'))
+    world.pass(MINUTE)
+    expect(await workOut()).toEqual({ ...found, failed: true })
+    // A result that cannot be read is like none.
+    db.prepare(`update reality set result = '{'`).run()
+    expect(await check.getReality()).toMatchObject({ result: null, fresh: 0 })
+    db.close()
+  })
+
+  it('@spec REAL-001.S7 Riot is never asked', async () => {
+    play()
+    await world.add('Birke#EUW')
+    const asked = world.fetch.mock.calls.length
+    world.offline = true
+    expect((await workOut()).result!.games).toBe(1)
+    expect(world.fetch.mock.calls.length).toBe(asked)
+  })
+})

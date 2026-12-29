@@ -343,3 +343,12 @@ export const damageStat = sqliteTable('damage_stat', {
   /** Riot's "true damage". */
   pure: integer('pure').notNull(),
 })
+
+/** spec: REAL-001 — the last result of the reality check. There is one row at most. */
+export const reality = sqliteTable('reality', {
+  ...base,
+  /** JSON: the sums, when and from how many games. */
+  result: text('result').notNull(),
+  /** How many games there were to read, also those that could not be read. */
+  found: integer('found').notNull(),
+})

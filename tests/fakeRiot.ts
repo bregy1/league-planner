@@ -37,6 +37,7 @@ interface FakeMatch {
   result: string
   entries: FakeEntry[]
   bans: [number[], number[]]
+  more: Record<string, unknown>[]
   /** Riot IDs stay in a match as they were when it was played. */
   names: Map<string, string>
 }
@@ -67,6 +68,8 @@ export interface GameOptions {
   number?: number
   /** Banned champions of both sides in their order, the blue one first. -1 for none. */
   bans?: [number[], number[]]
+  /** Further numbers in Riot's answer for the first players, or `undefined` for one that it leaves out. */
+  more?: Record<string, unknown>[]
 }
 
 export interface Answer {
@@ -179,6 +182,7 @@ export function createFakeRiot(now: () => number = Date.now) {
         result: options.result ?? 'GameComplete',
         entries,
         bans: options.bans ?? [[], []],
+        more: options.more ?? [],
         names: new Map(own.map((player) => [player.id, `${player.name}#${player.tag}`])),
       })
       return id
@@ -218,6 +222,7 @@ export function createFakeRiot(now: () => number = Date.now) {
           physicalDamageDealtToChampions: fake.damage.get(entry.championId)?.[0] ?? 10_000,
           magicDamageDealtToChampions: fake.damage.get(entry.championId)?.[1] ?? 5_000,
           trueDamageDealtToChampions: fake.damage.get(entry.championId)?.[2] ?? 1_000,
+          ...match.more[index],
         }
       })
       return JSON.stringify({

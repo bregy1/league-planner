@@ -197,7 +197,7 @@ it('@spec ACC-013.S1 a data file of the version before keeps every account and m
   expect((await store.courses(['acc'])).filter(({ state }) => state === 'open')).toHaveLength(300)
   store.close()
   const after = new Database(file, { readonly: true })
-  expect(after.pragma('user_version', { simple: true })).toBe(11)
+  expect(after.pragma('user_version', { simple: true })).toBe(12)
   after.close()
 })
 

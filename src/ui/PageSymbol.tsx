@@ -24,6 +24,13 @@ const DRAWN: Record<Page, ReactNode> = {
   ),
   // Two swords.
   counter: <path d="M3.5 3.5l10 10M16.5 3.5l-10 10M10.8 15.8l5-5M4.2 10.8l5 5M14 14l2.8 2.8M6 14l-2.8 2.8" />,
+  // An hourglass, most of it through.
+  reality: (
+    <>
+      <path d="M4.5 2.5h11M4.5 17.5h11M6 2.5c0 4 1.5 5.5 4 7.5 2.5-2 4-3.5 4-7.5M6 17.5c0-4 1.5-5.5 4-7.5 2.5 2 4 3.5 4 7.5" />
+      <path d="M7.2 16.5c.3-2 1.4-3 2.8-4.2 1.4 1.2 2.5 2.2 2.8 4.2z" fill="currentColor" stroke="none" />
+    </>
+  ),
   // Two people.
   teams: (
     <>

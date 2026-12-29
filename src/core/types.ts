@@ -4,6 +4,7 @@ import type { RegionId } from './regions'
 import type { AnalysisPage, TeamChoices } from './analysis'
 import type { DraftPage, FixtureGame, FixtureInput, FixturesPage, SaveFixtureResult } from './fixture'
 import type { RiotResults } from './results'
+import type { RealityCheck } from './reality'
 import type { SaveTeamResult, TeamInput, TeamsPage } from './team'
 
 export const SOURCES = ['riot', 'dataDragon', 'opgg', 'lolalytics', 'communityDragon'] as const
@@ -509,6 +510,9 @@ export interface Api {
   lookNow(fixtureId: string): Promise<void>
   /** Null: this match or game does not exist any more. */
   getDraft(fixtureId: string, number: number): Promise<DraftPage | null>
+  getReality(): Promise<RealityCheck>
+  /** Begins to work it out from the stored games. The progress and the result come with `onChange`. */
+  workOutReality(): Promise<void>
   /** Opens the website of a source in the browser. */
   openSource(source: PublicSource): Promise<void>
   /** The guide for a champion in a role, to the browser or into the clipboard. The app core builds its address (CNTR-014). */

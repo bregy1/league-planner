@@ -12,6 +12,7 @@ import { Facts } from './pages/Facts'
 import { Matches } from './pages/Matches'
 import { Overview } from './pages/Overview'
 import { Pool } from './pages/Pool'
+import { Reality } from './pages/Reality'
 import { Settings } from './pages/Settings'
 import { Setup } from './pages/Setup'
 import { Teams } from './pages/Teams'
@@ -173,6 +174,7 @@ export function App() {
           <CounterPick {...forPage} view={counterView} onView={setCounterView} entries={entries} onPool={() => go('pool')} />
         </Activity>
       )}
+      {page === 'reality' && <Reality sync={sync} locale={locale} onAdd={add} />}
       {teamPage && (
         <TeamTabs {...forTeams} page={teamPage}>
           {teamPage === 'teams' && <Teams {...forTeams} />}

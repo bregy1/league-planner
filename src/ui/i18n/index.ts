@@ -4,15 +4,20 @@ import de from './de.json'
 import deAnalysis from './de.analysis.json'
 import deComparison from './de.comparison.json'
 import deDraft from './de.draft.json'
+import deReality from './de.reality.json'
 import deTeams from './de.teams.json'
 import en from './en.json'
 import enAnalysis from './en.analysis.json'
 import enComparison from './en.comparison.json'
 import enDraft from './en.draft.json'
+import enReality from './en.reality.json'
 import enTeams from './en.teams.json'
 
 /** The texts of one language, in files by area. No key is in two of them. */
-export const TEXTS = { en: [en, enTeams, enComparison, enAnalysis, enDraft], de: [de, deTeams, deComparison, deAnalysis, deDraft] }
+export const TEXTS = {
+  en: [en, enTeams, enComparison, enAnalysis, enDraft, enReality],
+  de: [de, deTeams, deComparison, deAnalysis, deDraft, deReality],
+}
 const together = (files: Record<string, string>[]): Record<string, string> => Object.assign({}, ...files)
 
 /** spec: NFR-INTL-001 — English is the source, German is prepared (A-21). */

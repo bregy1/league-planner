@@ -25,6 +25,7 @@ import { FOLDER_DONE, FOLDER_PROBLEM } from '../../src/ui/StorageFolder'
 import { type BanValue, type TeamPlayer, type TeamProblem, type TeamWait } from '../../src/core/team'
 import { FIXTURE_LEAGUES } from '../../src/core/fixture'
 import { MARKED, ORDERS, PARTS } from '../../src/ui/teams'
+import { REALITY_NAMES, SCALES, SENTENCES } from '../../src/core/reality'
 import { startI18n, TEXTS } from '../../src/ui/i18n'
 import { ago, date, dateTime, day, decimal, wholeNumber } from '../../src/ui/time'
 
@@ -154,7 +155,9 @@ it('@spec NFR-INTL-001 every text key that is put together while running exists'
     lose: ['planB', 'none'],
   }
   const keys = [
-    ...['solo', 'team', 'teams', 'facts', 'matches'].map((page) => `nav.${page}`),
+    ...['solo', 'team', 'teams', 'facts', 'matches', 'me', 'reality'].map((page) => `nav.${page}`),
+    ...REALITY_NAMES.flatMap((name) => [`reality.${name}`, ...SCALES[name].sizes.flatMap((_, size) => Array.from({ length: SENTENCES }, (_, i) => `reality.${name}.${size}.${i}`))]),
+    ...['days', 'hours', 'minutes'].map((unit) => `reality.${unit}`),
     ...QUESTIONS.flatMap((ask) => (ask === 'pair' ? PAIR_IDS.map((id) => `draft.ask.pair.${id}`) : [ask === 'counter' ? 'draft.ask.counter.none' : `draft.ask.${ask}`])),
     ...PAIR_IDS.map((id) => `draft.pair.${id}`),
     ...['own', 'lane', 'together', 'total'].flatMap((column) => [`draft.pair.${column}`, `draft.pair.${column}.meaning`]),

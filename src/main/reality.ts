@@ -1,0 +1,74 @@
+// Works out the reality check when the player asks for it. spec: REAL-001
+import { createSums, type RealityCheck } from '../core/reality'
+import type { Store } from '../data/store'
+import type { Clock } from '../sources/limiter'
+import { logError } from './log'
+
+/** So many stored games are unpacked at once, with a pause after each part, so that every page still answers at once. */
+const PART = 5
+const PAUSE = 10
+
+interface Parts {
+  store: Store
+  clock: Clock
+  changed(): void
+  /** For the progress. It may skip some calls. */
+  changedOften(): void
+}
+
+export function createReality({ store, clock, changed, changedOften }: Parts) {
+  let working: RealityCheck['working'] = null
+  let failed = false
+  let run: Promise<void> | undefined
+  const end = new AbortController()
+
+  async function work(): Promise<void> {
+    const at = clock.now()
+    const ids = await store.reality.games()
+    const sums = createSums()
+    for (let done = 0; done < ids.length; done += PART) {
+      working = { done, all: ids.length }
+      // The first time at once, as the answer to the click.
+      if (done === 0) changed()
+      else changedOften()
+      await clock.wait(PAUSE, end.signal)
+      const games = await store.reality.read(ids.slice(done, done + PART), (error) => logError('data', error))
+      games.forEach(sums.add)
+    }
+    end.signal.throwIfAborted()
+    const result = sums.result(at)
+    failed = result === null
+    if (result) await store.reality.save({ result, found: ids.length })
+  }
+
+  return {
+    async getReality(): Promise<RealityCheck> {
+      const last = await store.reality.last()
+      const { all, fresh } = await store.reality.countGames(last?.result.at ?? 0)
+      // An account may have left the sidebar since, and a game that a team had loaded may be an own one by now.
+      return { games: all, fresh: last ? Math.max(fresh, all - last.found) : 0, result: last?.result ?? null, working, failed }
+    },
+    /** Returns as soon as it has begun. A second click while it runs changes nothing. */
+    async workOutReality(): Promise<void> {
+      if (end.signal.aborted) return
+      run ??= work()
+        .catch((error: unknown) => {
+          if (end.signal.aborted) return
+          failed = true
+          logError('data', error)
+        })
+        .finally(() => {
+          run = undefined
+          working = null
+          changed()
+        })
+    },
+    /** For good, because the data is closed. What was not finished is not kept. */
+    async stop(): Promise<void> {
+      end.abort()
+      await run
+    },
+  }
+}
+
+export type RealityService = Omit<ReturnType<typeof createReality>, 'stop'>

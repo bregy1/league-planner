@@ -78,6 +78,13 @@
       "when": 1798502524882,
       "tag": "0010_champion_kit",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1798507848821,
+      "tag": "0011_reality",
+      "breakpoints": true
     }
   ]
 }
