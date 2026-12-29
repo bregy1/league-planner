@@ -12,7 +12,7 @@ const MOST = 3
 export const CARE = ['playsBadly', 'weak', 'hard', 'blind']
 
 export type Reason =
-  | { kind: 'plays' | 'playsBadly' | 'strong' | 'weak' | 'blind' | 'small' }
+  | { kind: 'plays' | 'playsBadly' | 'strong' | 'weak' | 'blind' | 'small' | 'even' }
   /** Picked enemies only, the one that counts most first. */
   | { kind: 'good' | 'hard'; enemies: { champion: Champion; role: Role }[] }
 
@@ -38,5 +38,9 @@ export function reasonsOf({ plays, strong, against }: Pick<Option, 'plays' | 'st
   ])
   const isBlind = against.some((enemy) => enemy.role === role && !enemy.picked)
   const care: Reason[] = [...(worst ? [worst] : []), ...(isBlind ? [{ kind: 'blind' } as const] : [])]
-  return [...(forIt.length > 0 ? forIt.slice(0, MOST - care.length) : [{ kind: 'small' } as const]), ...care]
+  if (forIt.length > 0) return [...forIt.slice(0, MOST - care.length), ...care]
+  // Only what is true: without a single advantage nothing is said about advantages.
+  const sum = plays + strong + against.reduce((all, { value }) => all + (value ?? 0), 0)
+  if (!worst && sum > 0) return [{ kind: 'small' }, ...care]
+  return care.length > 0 ? care : [{ kind: 'even' }]
 }

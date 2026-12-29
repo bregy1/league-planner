@@ -78,3 +78,8 @@ Word for word where it matters, shortened elsewhere. Input for the spec, not a d
 # Sixth note, a feature for the very end (2026-12-29)
 
 - "Another feature for super late, like v3 or whatever. Add it at the end of the list, and it stays there. A summary of estimated play time, similar to a website I have seen: an overview like pentakills, game time estimate, deaths, kills, turrets destroyed, gold collected, whatever makes sense and is a reality check." A tab for the own profile, "calculated by manual click", with the time of the last update. "It should add funny texts to it, like for deaths and things."
+- Later the same day: "without needing extra numbers it is actually a kinda easy to build feature? Tomorrow, we just let a subagent do that, it is its own page, just uses existing data, doesn't write anything. Safe and easy feature in my eyes, so we squeeze it in, in parallel."
+
+# Seventh note, mastery (2026-12-29)
+
+- "To team and player overview, in team overview the list should be extended with champion mastery. Say I have 0 games ranked on Aatrox but I have 150k mastery, I would actually want to see that as an enemy. So I would append them to the list, and then add a filter by mastery if the user wants it. Default is games played."

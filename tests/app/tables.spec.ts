@@ -104,7 +104,8 @@ test('@spec SET-013.S1 SET-013.S2 every table is sorted by its headings, with wh
     if (name === 'Settings') await page.getByRole('button', { name }).click()
     else await go(page, name)
     if (name === 'Counter pick') await page.locator('.often').getByRole('button', { name: 'Zed' }).click()
-    await expect(page.locator('main table').first()).toBeVisible()
+    // The counter pick stays behind the other pages.
+    await expect(page.locator('main table:visible').first()).toBeVisible()
     expect(await still(page), name).toEqual([])
   }
   await stop()
@@ -207,7 +208,10 @@ test('@spec SET-013.S3 long tables fit into the window, and only one bar is seen
     for (const name of ['Overview', 'Ahri', 'Statistics', 'Champion pool', 'Counter pick']) {
       if (name === 'Ahri') await region(page, 'Most played').getByRole('button', { name }).click()
       else await go(page, name)
-      if (name === 'Counter pick') await page.locator('.often').getByRole('button', { name: 'Zed' }).click()
+      // It stays as it was left, so the enemy is chosen once. spec: CNTR-006.S5
+      if (name === 'Counter pick' && (await page.getByRole('button', { name: say('counter.clear') }).count()) === 0) {
+        await page.locator('.often').getByRole('button', { name: 'Zed' }).click()
+      }
       const more = page.getByRole('main').getByRole('button', { name: /^Show all \d+$|^Show$/ })
       if (await more.count()) await more.first().click()
       await page.mouse.move(0, 0)
@@ -269,8 +273,14 @@ test('@spec SET-013.S1 SET-013.S2 SET-013.S4 the tables of a player and the answ
   await expect(answers.locator('tbody tr')).toHaveCount(6)
   const ranking = await column(answers, 1)
   expect(ranking[0]).toContain('best')
+  // The lowest of all, also of those that are not shown.
+  const byTotal = heading(answers, say('comparison.answers.total')).getByRole('button')
+  for (let i = 0; i < 2; i++) await byTotal.click()
+  const lowest = await column(answers, 1)
   await page.locator('section').filter({ has: answers }).last().getByRole('button', { name: /^Show all \d+$/ }).first().click()
   await expect(answers.locator('tbody tr')).not.toHaveCount(6)
+  expect((await column(answers, 1)).slice(0, 6)).toEqual(lowest)
+  await byTotal.click()
   const whole = await column(answers, 1)
   expect(whole.slice(0, 6)).toEqual(ranking)
   for (const [name, n] of [['own', 2], ['matchup', 3], ['total', 4]] as const) {

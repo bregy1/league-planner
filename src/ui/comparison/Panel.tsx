@@ -47,21 +47,23 @@ interface ShortProps<Row> {
 export function Short<Row>({ list, label, head, name, columns, row, foot, locale }: ShortProps<Row>) {
   const { t } = useTranslation()
   const [all, setAll] = useState(false)
-  const { sorted, by } = useSorting<Row, string>({ [head]: name, ...Object.fromEntries(columns.map(({ text, value }) => [text, value])) })
-  const shown = all ? list : list.slice(0, MOST)
+  // By their place, not by their text: that can hold the name of a player, who can be swapped for a substitute.
+  const { sorted, by } = useSorting<Row, string>({ name, ...Object.fromEntries(columns.map(({ value }, i) => [i, value])) })
+  // Sorted first, then cut: the highest of all is wanted, not of those that were on top before. spec: SET-013.S1
+  const shown = all ? sorted(list) : sorted(list).slice(0, MOST)
   return (
     <>
       <Scroll rows={shown.length} label={label}>
         <table className="answers" aria-label={label}>
           <thead>
             <tr>
-              <SortHeading {...by} column={head} text={head} rising />
-              {columns.map(({ text, meaning, rising }) => (
-                <SortHeading key={text} {...by} column={text} {...{ text, meaning, rising }} />
+              <SortHeading {...by} column="name" text={head} rising />
+              {columns.map(({ text, meaning, rising }, i) => (
+                <SortHeading key={i} {...by} column={`${i}`} {...{ text, meaning, rising }} />
               ))}
             </tr>
           </thead>
-          <tbody>{sorted(shown).map((each) => row(each))}</tbody>
+          <tbody>{shown.map((each) => row(each))}</tbody>
         </table>
       </Scroll>
       {foot?.(shown)}

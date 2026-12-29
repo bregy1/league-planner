@@ -12,6 +12,7 @@
   - **S3** Given a table with more than about 15 rows, then the table scrolls inside, its headings stay visible, and what stands below it on the page can still be reached.
   - **S4** Given "Show all" at a table, then the rest is reached by scrolling inside it.
   - **S5** Given only the keyboard, then every table can be sorted and scrolled, and the sorted column and its direction can be told without colour.
+  - **S6** Given the tables of SCR-teams, then S1 to S5 do not hold for them: cards take their place (CR-0020).
 
 ### SET-014 Log file
 - **Status:** approved · **Priority:** MVP · **Since:** CR-0018

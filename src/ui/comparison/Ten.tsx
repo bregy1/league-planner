@@ -120,7 +120,7 @@ function Stand({ lane, side, open, onPlay }: SideProps) {
       className="ov-stand"
       label={t('comparison.substitute.choose', { role: t(`role.${lane.role}`) })}
       value={now?.id ?? ''}
-      options={[...(now ? [] : [['', t(open ? 'comparison.open' : 'comparison.nobody')] as const]), ...choice.map(({ id, name }) => [id, name] as const)]}
+      options={[...(now ? [] : [['', t(open ? 'comparison.open' : 'comparison.nobody')] as const]), ...choice.map(({ id, name, captain }) => [id, captain ? `${name}, ${t('teams.captain')}` : name] as const)]}
       onChange={(id) => onPlay(lane.role, side, choice.find((each) => each.id === id)!)}
     />
   )

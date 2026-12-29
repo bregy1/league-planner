@@ -94,6 +94,9 @@
   - **S9** Given a champion with half of the player's games in the role or more, and 20 games on it or 200,000 mastery points, then it carries the label "OTP" (A-99); not as long as only the mastery is shown (SCOUT-013).
   - **S10** Given 40 games or more, or 200,000 mastery points or more, then this number stands out.
   - **S11** Given "One-tricks", "Many games", "High mastery" or "Both teams play it", then the champions for which it holds stay bright and all others fade; the list of them scrolls and never pushes the players out of the window.
+  - **S12** Given champions without a ranked game in any role and with 50,000 mastery points or more, then they stand after the played ones, the most points first, with their points and "no ranked games"; the first two are seen without "Show all" as well. Mastery does not tell the role, and the page says so.
+  - **S13** Given the order "Mastery", then all champions of every player stand by mastery points, the most first; at the start the order is "Games".
+  - **S14** Given a champion of S12, then it has no share, no win rate, no ban value and no part in any advice.
 
 ### SCOUT-023 Details of a player
 - **Status:** approved · **Priority:** MVP · **Since:** CR-0015
@@ -105,6 +108,7 @@
   - **S3** Given Ctrl and a click, the middle mouse button or "Keep open in a tab", then the player gets a tab above the pages of the area Team; it stays until it is closed by hand or the app is closed, also when another page is opened. While a tab is open, no entry of the sidebar is marked.
   - **S4** Given a champion, then the page shows games, share, win rate, how well the player plays it, mastery, games of the last 14 days and the last game; for an enemy also the ban value and our answers (SCOUT-016), for one of us how it stands against the opponent (SCOUT-017).
   - **S5** Given SCR-player, then its head has the colour of the team and says the name, the team and the role in large letters; a player of the own team looks different from one of another team also without colour.
+  - **S6** Given champions as in SCOUT-012.S12, then they stand at the end of the list of the player, and the list can be sorted by mastery.
 
 ### DRAFT-008 Facts to read
 - **Status:** approved · **Priority:** MVP · **Since:** CR-0014

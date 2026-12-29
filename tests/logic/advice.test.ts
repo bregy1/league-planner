@@ -156,6 +156,11 @@ describe('no advice instead of bad advice', () => {
     expect(jungleOnly).toMatchObject({ best: { champion: { name: 'Gnar' } }, noNumbers: true })
     // It counts for the one that is advised, not for the others.
     expect(roleOf(advise({ ...top, matchups: [['Ornn', 'TOP', 'Darius', 'TOP', -1]] }), 'TOP').noNumbers).toBe(true)
+    // An enemy who plays many champions has no favourite, but what they play is known. spec: DRAFT-015.S3
+    const many = ['Darius', 'Ahri', 'Vi', 'Teemo', 'Jax', 'Lux', 'Zed', 'Jinx', 'Leona', 'Thresh', 'Viktor', 'Syndra'].flatMap((name) => record(name, 10, 5))
+    const broad = advise({ ...top, matchups: [], them: { TOP: person('X', many) } })
+    expect(roleOf(broad, 'TOP').noNumbers).toBe(true)
+    expect(option(broad, 'Gnar').against.find(({ role }) => role === 'TOP')).toMatchObject({ probably: [], expected: true, value: null })
     // Without an enemy in the lane no number is missing.
     expect(roleOf(advise({ us: top.us!, them: {} }), 'TOP').noNumbers).toBe(false)
   })

@@ -14,8 +14,10 @@ export interface Against {
   role: Role
   /** The champion they picked, or null while the role is open. */
   picked: Champion | null
-  /** While the role is open: what they probably take, the most likely first. */
+  /** While the role is open: what they probably take, the most likely first. Empty as well when nothing stands out. */
   probably: Champion[]
+  /** While the role is open: something is known about what the player takes. */
+  expected: boolean
   /** Null: no public number is known. */
   value: number | null
 }
@@ -325,7 +327,7 @@ interface Foe {
 
 /** spec: ADR-0009 point 2 and 3 — what one enemy changes about a champion. */
 function against(champion: Champion, role: Role, foe: Foe, matchup: MatchupOf): Against {
-  if (foe.picked) return { role: foe.role, picked: foe.picked, probably: [], value: matchup(champion.id, role)(foe.picked.id, foe.role) }
+  if (foe.picked) return { role: foe.role, picked: foe.picked, probably: [], expected: false, value: matchup(champion.id, role)(foe.picked.id, foe.role) }
   const { likely, left, picks } = foe.seat
   // Once we take it, they cannot, and the rest become more likely.
   const own = likely.find((each) => each.champion.id === champion.id)?.weight ?? 0
@@ -333,13 +335,15 @@ function against(champion: Champion, role: Role, foe: Foe, matchup: MatchupOf): 
   const probably: Champion[] = []
   const pointsAgainst = matchup(champion.id, role)
   let value: number | null = null
+  let expected = false
   for (const each of likely) {
     if (each.champion.id === champion.id) continue
+    expected = true
     if (probably.length < PROBABLY && each.weight / all >= LIKELY) probably.push(each.champion)
     const points = pointsAgainst(each.champion.id, foe.role)
     if (points !== null) value = (value ?? 0) + (each.weight / all) * points
   }
-  return { role: foe.role, picked: null, probably, value }
+  return { role: foe.role, picked: null, probably, expected, value }
 }
 
 /** spec: DRAFT-012, ADR-0009 point 1 and 4 — every champion of a player that is left, the highest value first. */
@@ -391,7 +395,7 @@ function roleAdvice(seat: Seat, options: Option[], theirs: Seat[]): RoleAdvice {
   const [top] = known
   const best = top && atLeast(top.ahead, AHEAD) ? top : null
   /** The enemy of the lane has picked, or it is known what they probably take, and there is no number for it. */
-  const lacksLane = ({ against }: Option) => against.some(({ role, picked, probably, value }) => role === seat.role && (picked !== null || probably.length > 0) && value === null)
+  const lacksLane = ({ against }: Option) => against.some(({ role, picked, expected, value }) => role === seat.role && (picked !== null || expected) && value === null)
   return {
     role: seat.role,
     best,

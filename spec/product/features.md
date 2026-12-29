@@ -14,7 +14,7 @@
 | SCOUT | Enemy team and comparison | Compare the own team with the next opponent before match day | v2 | MVP | implemented |
 | LOOK | Account lookup | Look at other people's accounts, keep friends, let the rest go | v2 | later | not started |
 | REVW | Game review with AI | Explain a finished game, explain draft suggestions | v3 | later | not started |
-| REAL | Reality check | How much of my life went into this game, with a wink | v3 | last | not started |
+| REAL | Reality check | How much of my life went into this game, with a wink | v2 | squeezed in | not started |
 
 "Implemented" covers the requirements written so far. SET gets more of them in slice 7 (see Build order).
 
@@ -46,7 +46,7 @@ Each slice is one change request and ends in something usable.
 | after teamplay | Short documentation of the features and their maths (see Documentation) | look up how a number is made |
 | last | Account lookup with guest accounts (LOOK) | look at friends the same way as at yourself |
 | open | Choose seasons (see STAT); small, fits between any two slices | look at one season or several together |
-| very last | Reality check (REAL); stays at the end of this list, whatever is added before it (boss, 2026-12-29) | laugh about your deaths, and see your hours |
+| in between | Reality check (REAL): a page of its own that only reads what is stored, so it is built beside the other work, from 2026-12-30 on (boss, 2026-12-29) | laugh about your deaths, and see your hours |
 
 ## SET — Setup and settings
 
@@ -189,10 +189,10 @@ Other people's accounts next to the own ones (boss, 2026-12-28). It can come ver
 
 ## REAL — Reality check
 
-The very last feature, for fun (boss, 2026-12-29): "a summary of estimated play time … whatever makes sense and is a reality check".
+For fun (boss, 2026-12-29). First meant as the very last feature, then moved up on the same day, because it needs no new data and touches nothing else: "safe and easy, so we squeeze it in, in parallel". The idea: "a summary of estimated play time … whatever makes sense and is a reality check".
 
 - A tab of its own for my own accounts: time played, time spent dead, kills, deaths, pentakills, turrets destroyed, gold collected, and what else is worth a smile — later
-- Worked out **only by a click**, never by itself; the page says when that was, and keeps the numbers until the next click — later
+- Worked out **only by a click**, never by itself; the page says when that was, and keeps the numbers until the next click. This last result is the only thing it stores — later
 - Funny texts beside the numbers, for deaths above all, such as "You died 1'204 times. The fountain knows your name." In both languages, several for each number, chosen by its size — later
 
 What is known today: all of these numbers stand in the matches the app stores anyway, so it costs no question to Riot. They hold only for the ranked games that are loaded, and the page has to say so.

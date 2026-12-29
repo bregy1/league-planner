@@ -4,8 +4,8 @@ import type { Role } from '../../src/core/match'
 import { reasonsOf } from '../../src/core/reasons'
 import { named } from './sides'
 
-const picked = (name: string, role: Role, value: number | null): Option['against'][number] => ({ role, picked: named(name), probably: [], value })
-const open = (role: Role, value: number | null = null): Option['against'][number] => ({ role, picked: null, probably: [named('Zed')], value })
+const picked = (name: string, role: Role, value: number | null): Option['against'][number] => ({ role, picked: named(name), probably: [], expected: false, value })
+const open = (role: Role, value: number | null = null): Option['against'][number] => ({ role, picked: null, probably: [named('Zed')], expected: true, value })
 const kinds = (option: Pick<Option, 'plays' | 'strong' | 'against'>) => reasonsOf(option, 'MIDDLE').map(({ kind }) => kind)
 const known = picked('Viktor', 'MIDDLE', 0)
 
@@ -34,5 +34,11 @@ describe('why a champion is recommended', () => {
 
   it('@spec DRAFT-012.S6 many small advantages are called that', () => {
     expect(kinds({ plays: 0.9, strong: 0.8, against: [picked('Viktor', 'MIDDLE', 0.7)] })).toEqual(['small'])
+  })
+
+  it('@spec DRAFT-012.S6 speaks of advantages only when there are some', () => {
+    expect(kinds({ plays: -3, strong: 0, against: [] })).toEqual(['playsBadly'])
+    expect(kinds({ plays: 0, strong: 0, against: [] })).toEqual(['even'])
+    expect(kinds({ plays: -0.5, strong: 0.2, against: [open('MIDDLE')] })).toEqual(['blind'])
   })
 })

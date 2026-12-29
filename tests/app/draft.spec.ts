@@ -1192,6 +1192,24 @@ test('@spec SCOUT-020.S3 DRAFT-001.S3 a substitute is kept with the match', asyn
   await stop()
 })
 
+test('@spec SCOUT-020.S2 SET-013.S1 a table that is sorted by the name stays when a substitute takes over', async () => {
+  const bench = OWN.players.map((player) => ({ ...player, name: `Sub ${player.name}`, substitute: true }))
+  const { page, stop } = await seedMatch([ENEMY, { ...OWN, players: [...OWN.players, ...bench] }], [{}])
+  await openMatch(page)
+  await openAnswer(page, 'counter')
+  const table = answerBox(page).getByRole('table').first()
+  await table.locator('thead button.sort').first().click()
+  await expect(table.locator('thead th').first()).toHaveAttribute('aria-sort', 'ascending')
+  for (const role of ['Top', 'Jungle', 'Mid', 'Bot', 'Support']) {
+    const choice = five(page, 'us').getByLabel(say('match.who.us', { role }))
+    await choice.selectOption({ index: 1 })
+    await expect(choice).toHaveValue(/./)
+  }
+  await expect(table.locator('thead th').first()).toContainText('Sub ')
+  await expect(table.locator('thead th').first()).toHaveAttribute('aria-sort', 'ascending')
+  await stop()
+})
+
 test('@spec MATCH-005.S4 what cannot be stored stays, everything else goes on, and it is stored with the next try', async () => {
   const { app, page, stop } = await seedMatch([ENEMY, OWN], [{}, {}])
   await openMatch(page)

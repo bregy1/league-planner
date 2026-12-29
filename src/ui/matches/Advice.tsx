@@ -227,11 +227,11 @@ function Numbers({ id, option, options, player, advice, locale }: WhyProps) {
   const { champion, games, wins, plays, strong, against, value, ahead } = option
   const [together, lead] = [round(value), round(ahead)]
   const [playsShown, strongShown, ...enemies] = addUp([plays, strong, ...against.map((enemy) => enemy.value)], together)
-  const foe = ({ role, picked, probably }: Option['against'][number]) => {
+  const foe = ({ role, picked, probably, expected }: Option['against'][number]) => {
     if (picked) return t('advice.why.against', { champion: picked.name, role: t(`role.${role}`) })
     const name = who(t, placeOf(advice, 'them', role))
     const names = probably.slice(0, 2).map((each) => each.name)
-    if (names.length === 0) return t('advice.why.against.unknown', { name })
+    if (names.length === 0) return t(expected ? 'advice.why.against.many' : 'advice.why.against.unknown', { name })
     return names.length === 1 ? t('advice.why.against.one', { name, first: names[0] }) : t('advice.why.against.two', { name, first: names[0], second: names[1] })
   }
   // Somebody with hardly another champion is compared with one that would be new (ADR-0009).

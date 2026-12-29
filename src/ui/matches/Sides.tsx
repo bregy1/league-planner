@@ -167,8 +167,13 @@ function StillOpen({ places, lanes, attempt, locale }: StillOpenProps) {
     const { named } = chances(t, locale, likely, SHOWN)
     if (named.length > 0) return { said: t('match.probably'), shown: named.map(({ champion, share }) => ({ champion, text: share })) }
     const played = lanes.find((lane) => lane.role === role)?.theirs ?? []
-    const gamesOf = ({ id }: Champion) => played.find(({ champion }) => champion.id === id)?.games ?? 0
-    return { said: t('match.mostly'), shown: likely.slice(0, SHOWN).map(({ champion }) => ({ champion, text: t('advice.guess.games', count(locale, gamesOf(champion))) })) }
+    const gamesOf = ({ id }: Champion) => played.find(({ champion }) => champion.id === id)?.games
+    const shown = likely.slice(0, SHOWN).map(({ champion }) => {
+      const games = gamesOf(champion)
+      // None as long as only the mastery is known.
+      return { champion, text: games ? t('advice.guess.games', count(locale, games)) : '' }
+    })
+    return { said: t('match.mostly'), shown }
   }
   return (
     <div className="still">
