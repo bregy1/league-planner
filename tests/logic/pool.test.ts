@@ -346,3 +346,15 @@ it('@spec POOL-008.S4 a champion with two reasons is listed once, with the first
 it('@spec POOL-008.S5 nothing to suggest', () => {
   expect(suggested([])).toEqual([])
 })
+
+it('@spec SET-013.S1 SET-013.S2 sorts by what the rating is, and by whether the status was chosen', () => {
+  const rows = numbers(
+    [...record('Ahri', 20, 5), ...record('Jinx', 5, 20), ...record('Lux', 13, 12), ...record('Zed', 3, 3)],
+    [entry('Ahri', { rating: 1 }), entry('Jinx', { rating: 5, status: 'main' }), entry('Lux', { rating: 3 })],
+  ).rows
+  expect(Object.fromEntries(rows.map(({ champion, check }) => [champion.name, check]))).toEqual({ Ahri: 'below', Jinx: 'above', Lux: 'matches', Zed: 'none' })
+  expect(names(sortPool(rows, 'check', true))).toEqual(['Jinx', 'Lux', 'Ahri', 'Zed'])
+  expect(names(sortPool(rows, 'check', false))).toEqual(['Ahri', 'Lux', 'Jinx', 'Zed'])
+  expect(names(sortPool(rows, 'status', true))[0]).toBe('Jinx')
+  expect(names(sortPool(rows, 'status', false)).at(-1)).toBe('Jinx')
+})

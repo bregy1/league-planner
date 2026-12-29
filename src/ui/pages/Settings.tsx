@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import type { AppState, SourceStatus } from '../../core/types'
 import { KeyForm } from '../KeyForm'
 import { PageName } from '../PageName'
+import { Scroll } from '../Scroll'
+import { SortHeading, useSorting } from '../SortHeading'
 import { StorageFolder } from '../StorageFolder'
 import { dateTime } from '../time'
 
@@ -19,6 +21,13 @@ interface Props {
 export function Settings({ keyEnd, keyRejected, sources, storage, locale }: Props) {
   const { t } = useTranslation()
   const [mode, setMode] = useState<'view' | 'replace' | 'saved'>('view')
+  const { sorted, by } = useSorting({
+    source: ({ source }: SourceStatus) => t(`source.${source}`),
+    state: ({ state }) => t(`source.${state}`),
+    success: ({ lastSuccessAt }) => lastSuccessAt,
+    error: ({ lastErrorAt }) => lastErrorAt,
+    reason: ({ lastError }) => lastError && t(`problem.${lastError}`),
+  })
   const time = (at: number | null) => (at === null ? t('source.none') : dateTime(locale, at))
   return (
     <>
@@ -53,32 +62,34 @@ export function Settings({ keyEnd, keyRejected, sources, storage, locale }: Prop
         <header>
           <h2>{t('settings.sources.title')}</h2>
         </header>
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">{t('settings.sources.source')}</th>
-              <th scope="col">{t('settings.sources.state')}</th>
-              <th scope="col">{t('settings.sources.success')}</th>
-              <th scope="col">{t('settings.sources.error')}</th>
-              <th scope="col">{t('settings.sources.reason')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {sources.map((source) => (
-              <tr key={source.source}>
-                <th scope="row">{t(`source.${source.source}`)}</th>
-                <td>
-                  <span className="source" data-state={source.state}>
-                    {t(`source.${source.state}`)}
-                  </span>
-                </td>
-                <td className="mono">{time(source.lastSuccessAt)}</td>
-                <td className="mono">{time(source.lastErrorAt)}</td>
-                <td>{source.lastError ? t(`problem.${source.lastError}`) : t('source.none')}</td>
+        <Scroll rows={sources.length} label={t('settings.sources.title')}>
+          <table>
+            <thead>
+              <tr>
+                <SortHeading {...by} column="source" text={t('settings.sources.source')} rising />
+                <SortHeading {...by} column="state" text={t('settings.sources.state')} rising />
+                <SortHeading {...by} column="success" text={t('settings.sources.success')} />
+                <SortHeading {...by} column="error" text={t('settings.sources.error')} />
+                <SortHeading {...by} column="reason" text={t('settings.sources.reason')} rising />
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {sorted(sources).map((source) => (
+                <tr key={source.source}>
+                  <th scope="row">{t(`source.${source.source}`)}</th>
+                  <td>
+                    <span className="source" data-state={source.state}>
+                      {t(`source.${source.state}`)}
+                    </span>
+                  </td>
+                  <td className="mono">{time(source.lastSuccessAt)}</td>
+                  <td className="mono">{time(source.lastErrorAt)}</td>
+                  <td>{source.lastError ? t(`problem.${source.lastError}`) : t('source.none')}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Scroll>
       </section>
       <section className="panel">
         <h2>{t('settings.log.title')}</h2>

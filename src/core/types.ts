@@ -293,7 +293,7 @@ export interface PoolRow {
   chosen: boolean
 }
 
-export type PoolColumn = 'name' | 'role' | 'games' | 'winRate' | 'estimate' | 'difference' | 'lastPlayedAt' | 'mastery' | 'rating'
+export type PoolColumn = 'name' | 'role' | 'games' | 'winRate' | 'estimate' | 'difference' | 'lastPlayedAt' | 'mastery' | 'rating' | 'check' | 'status'
 
 /** spec: POOL-007 — games since the champion was added to the plan. */
 export interface Learning {

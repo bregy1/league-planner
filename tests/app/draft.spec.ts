@@ -1032,8 +1032,8 @@ test('@spec DRAFT-001.S1 DRAFT-001.S2 DRAFT-001.S3 DRAFT-001.S5 DRAFT-002.S1 DRA
   // The others met Viktor too. Those with fewer than five games against him are not listed.
   await openAnswer(page, 'counter')
   await expect(answerBox(page)).toHaveCount(1)
-  await expect(answerRow(page, /^Ahri/)).toContainText('+2.7')
-  const help = answerBox(page).getByRole('list').getByRole('listitem')
+  await expect(answerRow(page, /^Ahri/).first()).toContainText('+2.7')
+  const help = answerBox(page).getByRole('table', { name: say('draft.help') }).getByRole('row').filter({ has: page.getByRole('rowheader') })
   await expect(help).toHaveText([/Lux.*Zimtstern \(Jungle\).*8 of 10 won/, /Ahri.*Arve \(Bot\).*2 of 6 won/])
   await shoot(app, page, 'draft-counter')
   // Another champion can be chosen.
