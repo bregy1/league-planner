@@ -1,7 +1,9 @@
 /* SCR-matches and SCR-match: the matches of the team, and the draft of a game. Everything lives under .matches. The values are those of spec/design/mockups/matches.html. */
 .matches {
   --them-ground: #291811;
+  --them-bar: #ee7d3f;
   --us-ground: #1b1735;
+  --us-bar: #9a89f7;
   --questions: #121d33;
   --questions-line: #213357;
   /* Holds what is only for screen readers, which would else make the window scroll. */
@@ -61,6 +63,9 @@
 .matches .top {
   column-gap: 10px;
 }
+.matches .top .end {
+  column-gap: 8px;
+}
 .matches .top .pageName .outer ~ h1 {
   font-size: 16px;
 }
@@ -98,6 +103,55 @@
   position: relative;
   background: var(--active);
   border-color: var(--accent);
+}
+/* A game with the small button that removes it */
+.matches .tab {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-height: 28px;
+  background: var(--raise);
+  border: 1px solid var(--line-strong);
+}
+.matches .tab + * {
+  margin-inline-start: -1px;
+}
+.matches .tab:first-child {
+  border-radius: 3px 0 0 3px;
+}
+.matches .tab:has([aria-pressed='true']) {
+  position: relative;
+  background: var(--active);
+  border-color: var(--accent);
+}
+.matches .filter .tab > button {
+  height: 26px;
+  margin: 0;
+  padding: 0 2px 0 7px;
+  background: none;
+  border-color: transparent;
+}
+.matches .filter .tab > :only-child {
+  padding-inline: 9px;
+}
+.matches .filter .tab > .quiet {
+  width: 18px;
+  padding: 0;
+  color: var(--ink-head);
+}
+.matches .filter .tab > .quiet:hover:enabled {
+  background: var(--frame);
+}
+.matches .filter .tab + button {
+  padding: 0 7px;
+}
+.matches .tab .sure {
+  margin-inline: 8px 4px;
+}
+.matches .filter .sure button {
+  height: 22px;
+  margin: 0;
+  border-radius: 3px;
 }
 /* Results are the one place with green and red, always together with the word. spec: MATCH-006.S4 */
 .matches .filter button[data-result='won'][aria-pressed='true'] {
@@ -243,6 +297,20 @@
   overflow: hidden;
   background: var(--panel);
   border-radius: 4px;
+  cursor: pointer;
+}
+/* What a click would open: the whole match, or one of its games. spec: MATCH-006.S2 */
+.matches .match:hover {
+  box-shadow: 0 0 0 1px var(--ink-mute);
+}
+.matches .match > :is(header, .game):hover {
+  background-image: linear-gradient(rgb(255 255 255 / 0.09) 0 0);
+}
+.matches .match > .game:hover > .toGame {
+  text-decoration: underline;
+}
+.matches .match .sure {
+  cursor: default;
 }
 .matches .match > header {
   display: flex;
@@ -292,7 +360,7 @@
 }
 .matches .game {
   display: grid;
-  grid-template-columns: 74px 74px minmax(0, 1fr);
+  grid-template-columns: 74px 74px minmax(0, 1fr) auto;
   align-items: center;
   gap: 4px 12px;
   min-height: 48px;
@@ -301,6 +369,21 @@
 }
 .matches .game:last-child {
   border-bottom: 0;
+}
+.matches .toGame {
+  height: 26px;
+  padding: 0;
+  text-align: start;
+  background: none;
+  border-color: transparent;
+}
+.matches .game > .quiet {
+  height: 24px;
+  font-size: 12px;
+}
+.matches .game > .sure {
+  grid-column: 1 / -1;
+  justify-self: end;
 }
 .matches .game[data-result='won'] {
   background: #12331f;
@@ -356,19 +439,40 @@
 }
 .matches .stage {
   display: grid;
-  grid-template: 'bansUs phase bansThem' auto 'us middle them' minmax(0, auto) / 232px minmax(0, 1fr) 232px;
-  gap: 8px 10px;
+  grid-template: 'us phase them' auto 'us middle them' 1fr / 232px minmax(0, 1fr) 232px;
+  gap: 8px 14px;
+}
+.matches :is(.half, .phase).us {
+  --bar: var(--us-bar);
+  --ground: var(--us-ground);
+}
+.matches :is(.half, .phase).them {
+  --bar: var(--them-bar);
+  --ground: var(--them-ground);
+}
+.matches .half {
+  display: grid;
+  gap: 8px;
+  align-self: start;
+  min-width: 0;
+  border-radius: 1px;
+}
+.matches .half.us {
+  grid-area: us;
+}
+.matches .half.them {
+  grid-area: them;
+}
+.matches .half[data-turn] {
+  outline: 2px solid var(--bar);
+  outline-offset: 4px;
 }
 .matches .bans {
   display: flex;
   align-items: center;
   gap: 4px;
 }
-.matches .bans.us {
-  grid-area: bansUs;
-}
-.matches .bans.them {
-  grid-area: bansThem;
+.matches .them .bans {
   justify-content: end;
 }
 .matches .ban {
@@ -391,13 +495,39 @@
   inset: 0;
   background: linear-gradient(to top right, transparent 47%, #fc6165 48% 52%, transparent 53%);
 }
-.matches [aria-current='step'] {
-  border: 2px solid var(--accent);
-  box-shadow: 0 0 0 2px #e07fd355;
+/* The one place that is next. spec: DRAFT-009.S8 */
+.matches .half [aria-current='step'] {
+  border: 3px solid var(--bar);
+  box-shadow:
+    0 0 10px var(--bar),
+    inset 0 0 14px color-mix(in srgb, var(--bar) 55%, transparent);
 }
 .matches .phase {
   grid-area: phase;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 3px 10px;
   text-align: center;
+  background: var(--ground, var(--panel));
+  border: 1px solid var(--bar, var(--line-strong));
+  border-radius: 4px;
+}
+.matches .phase > div {
+  flex: 1;
+  min-width: 0;
+}
+.matches .phase strong,
+.matches .phase .arrow {
+  color: var(--bar, var(--ink));
+}
+.matches .phase .arrow {
+  font-size: 20px;
+}
+/* It stands on the side it points to. */
+.matches .phase.them .arrow {
+  order: 1;
 }
 .matches .phase strong {
   display: block;
@@ -405,7 +535,7 @@
   font-weight: 600;
   line-height: 1.2;
 }
-.matches .phase span {
+.matches .phase div > span {
   font-size: 12px;
   color: var(--ink-dim);
 }
@@ -414,12 +544,6 @@
   align-content: start;
   gap: 5px;
   min-width: 0;
-}
-.matches .team.us {
-  grid-area: us;
-}
-.matches .team.them {
-  grid-area: them;
 }
 .matches .slot {
   position: relative;
@@ -436,14 +560,8 @@
   border: 1px solid var(--line-strong);
   border-radius: 4px;
 }
-.matches .us .slot {
-  background: var(--us-ground);
-}
-.matches .them .slot {
-  background: var(--them-ground);
-}
-.matches .slot[aria-current='step'] {
-  border: 2px solid var(--accent);
+.matches .half .slot {
+  background: var(--ground);
 }
 .matches .slot .artwork {
   inset: 0;
@@ -511,17 +629,29 @@
   color: #0b0d18;
   background: #fff;
 }
+/* The open roles of theirs, below the five */
+.matches .still {
+  padding: 3px 2px 0;
+  font-size: 12px;
+}
+.matches .still li {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr);
+  align-items: center;
+  min-height: 34px;
+  padding: 2px 0;
+  border-top: 1px solid var(--line);
+}
 .matches .guess {
   display: flex;
-  gap: 6px;
-  margin-top: 3px;
-  font-size: 12px;
-  white-space: nowrap;
+  flex-wrap: wrap;
+  gap: 2px 5px;
 }
-.matches .guess > span:not(.said) {
+.matches .guess > :not(.said) {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
+  white-space: nowrap;
 }
 .matches .guess .portrait {
   width: 20px;
@@ -1092,9 +1222,6 @@
   .matches .ban {
     width: 31px;
     height: 31px;
-  }
-  .matches .guess > span:nth-of-type(n + 4) {
-    display: none;
   }
   .matches .tools {
     gap: 3px;

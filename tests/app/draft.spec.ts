@@ -126,9 +126,9 @@ const score = (page: Page) => page.getByRole('main').getByRole('banner').or(page
 const result = (page: Page, each: Result) => page.getByRole('group', { name: say('match.result') }).getByRole('button', { name: say(`match.result.${each}`), exact: true })
 /** The question that stands in the place of a button which deletes something. */
 const sure = (page: Page, question: string | RegExp) => page.getByRole('group', { name: question, exact: true })
-/** A text about one match, which names its day. */
-const dated = (key: string, name: string, days: number) =>
-  new RegExp(say(key, { n: 1, name: '@' }).replace('?', '\\?').replace('@', `${name} on \\w{3} ${Number(dayIn(days).slice(8))} \\w{3}( \\d{4})?`))
+/** A text about one match, which names its day. `n`: how many games, or which one. */
+const dated = (key: string, name: string, days: number, n = 1) =>
+  new RegExp(say(key, { n, name: '@' }).replace('?', '\\?').replace('@', `${name} on \\w{3} ${Number(dayIn(days).slice(8))} \\w{3}( \\d{4})?`))
 
 /** Makes that nothing of a game can be stored, or that it works again. */
 const setStoring = (app: ElectronApplication, works: boolean) =>
@@ -147,7 +147,12 @@ const phase = (page: Page) => page.locator('.phase')
 const turn = (kind: Entry['kind'], side: Side, n: number) => say(`match.turn.${kind}.${side}`, { n })
 const bansOf = (page: Page, side: Side) => page.getByRole('group', { name: say(`match.bans.${side}`), exact: true })
 const five = (page: Page, side: Side) => page.getByRole('group', { name: say(`match.picks.${side}`), exact: true })
+/** Where a role stands: at its pick, or while it is open in the list below the five of theirs. */
 const place = (page: Page, side: Side, role: Role) => five(page, side).locator(`[data-role=${role}]`)
+/** The five places of a side, in the order of picking. */
+const places = (page: Page, side: Side) => five(page, side).locator('.slot')
+/** The place that is filled next on this side, to click on it out of order. */
+const nextPlace = (page: Page, side: Side) => places(page, side).and(page.locator('button:enabled'))
 const large = (page: Page) => page.locator('.large')
 const list = (page: Page, title: 'advice.pick' | 'advice.guess' | 'advice.risk' | 'advice.ban.more' | 'advice.ban.little') => page.getByRole('region', { name: say(title), exact: true })
 /** Our open role in the list of advice. */
@@ -250,7 +255,7 @@ test('@spec MATCH-002.S1 MATCH-002.S2 MATCH-003.S1 MATCH-003.S2 MATCH-006.S2 gam
   await expect(games(page).getByRole('button', { name: 'Game 2', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(first('us')).toHaveAttribute('aria-pressed', 'true')
 
-  const question = sure(page, say('match.game.remove.ask', { n: 2 }))
+  const question = sure(page, say('match.game.remove.ask.nothing', { n: 2 }))
   await remove(2).click()
   await expect(question.getByRole('button', { name: say('match.keep') })).toBeFocused()
   await question.getByRole('button', { name: say('match.keep') }).click()
@@ -270,6 +275,62 @@ test('@spec MATCH-002.S1 MATCH-002.S2 MATCH-003.S1 MATCH-003.S2 MATCH-006.S2 gam
   await expect(score(page)).toHaveText('0:0')
   await toList(page)
   await expect(card(page, LATER.name)).toContainText(say('match.state.toCome'))
+  await stop()
+})
+
+test('@spec MATCH-002.S2 every game can be removed at its tab and in the list, after a question that names it', async () => {
+  const { app, page, stop } = await seedMatch([ENEMY, OWN], [
+    { result: 'lost', log: [...NO_BANS, ...picks('us', AHRI)] },
+    { result: 'won', log: [...NO_BANS, ...picks('us', JINX, LUX), ...picks('them', VIKTOR)] },
+    { result: 'won' },
+    { log: [...NO_BANS, ...picks('us', LEBLANC)] },
+  ])
+  await openTeamPage(page, 'Matches')
+  const rows = card(page, ENEMY.name).locator('.game')
+  const inList = (n: number) => rows.nth(n - 1).getByRole('button', { name: dated('matches.game.remove', ENEMY.name, 7, n) })
+  await expect(rows).toHaveCount(4)
+  await expect(inList(3)).toHaveText(say('match.game.remove'))
+  await inList(3).click()
+  const third = sure(page, say('match.game.remove.ask.result', { n: 3 }))
+  await expect(third.getByRole('button', { name: say('match.keep') })).toBeFocused()
+  // A click beside the two answers neither removes nor opens anything.
+  await third.click({ position: { x: 5, y: 5 } })
+  await expect(third).toBeVisible()
+  await shoot(app, page, 'remove-list')
+  // A question that is open for another game ends with it, because its number changes its meaning.
+  await rows.nth(3).getByRole('button', { name: dated('matches.game.remove', ENEMY.name, 7, 4) }).click()
+  await inList(1).click()
+  await expect(page.locator('.sure')).toHaveCount(3)
+  await third.getByRole('button', { name: say('match.game.remove'), exact: true }).click()
+  await expect(rows).toHaveCount(3)
+  await expect(page.locator('.sure')).toHaveCount(0)
+  await expect(said(page)).toHaveText(say('match.game.removed', { n: 3 }))
+  await expect(rows.locator('.word')).toHaveText([say('match.state.lost'), say('match.state.won'), say('match.state.open')])
+  await expect(rows.nth(2).getByRole('listitem')).toHaveText(['LeBlanc'])
+  // The next one has its number now, and nobody has asked for that one.
+  await expect(inList(3)).toBeEnabled()
+
+  // In the match: the one before the open one goes, and the open one stays open.
+  await openMatch(page)
+  const removes = games(page).getByRole('button', { name: /^Remove game \d$/ })
+  await expect(games(page).getByRole('button', { name: 'Game 3', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(removes).toHaveCount(3)
+  await removes.nth(0).click()
+  await shoot(app, page, 'remove-tab')
+  expect(await cutOff(page)).toEqual([])
+  await sure(page, say('match.game.remove.ask.draft', { n: 1 })).getByRole('button', { name: say('match.game.remove'), exact: true }).click()
+  await expect(removes).toHaveCount(2)
+  await expect(games(page).getByRole('button', { name: 'Game 2', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(places(page, 'us').first()).toContainText('LeBlanc')
+  await expect(score(page)).toHaveText('1:0')
+  // The only game that is left has no such button, here and in the list.
+  await removes.nth(1).click()
+  await sure(page, say('match.game.remove.ask.draft', { n: 2 })).getByRole('button', { name: say('match.game.remove'), exact: true }).click()
+  await expect(places(page, 'us').first()).toContainText('Jinx')
+  await expect(removes).toHaveCount(0)
+  await toList(page)
+  await expect(rows).toHaveCount(1)
+  await expect(inList(1)).toHaveCount(0)
   await stop()
 })
 
@@ -453,9 +514,29 @@ test('@spec MATCH-006.S1 MATCH-006.S2 MATCH-006.S4 MATCH-006.S5 MATCH-007.S1 MAT
   await expect(oldest.getByRole('listitem')).toHaveText(['Jinx'])
 
   // A decided match opens at its last game, a running one at the game that is open.
+  const opened = (n: number) => expect(games(page).getByRole('button', { name: new RegExp(`^Game ${n}`) })).toHaveAttribute('aria-pressed', 'true')
   await openButton(won, 'open', ENEMY.name).click()
-  await expect(games(page).getByRole('button', { name: /^Game 2/ })).toHaveAttribute('aria-pressed', 'true')
+  await opened(2)
   await expect(five(page, 'us')).toContainText('Ahri')
+  // The same with a click anywhere on the match. A click on a game opens this one.
+  await toList(page)
+  await expect(won).toHaveCSS('cursor', 'pointer')
+  await won.locator('header .state').click()
+  await opened(2)
+  await toList(page)
+  await won.locator('.game').first().click({ position: { x: 600, y: 10 } })
+  await opened(1)
+  await expect(five(page, 'us')).toContainText('Leona')
+  await toList(page)
+  await won.getByRole('button', { name: say('matches.open.game', { n: 1, name: ENEMY.name }), exact: true }).focus()
+  await page.keyboard.press('Enter')
+  await opened(1)
+  // An older one unfolds first. What has a click of its own keeps it.
+  await toList(page)
+  await oldest.locator('header .state').click()
+  await expect(oldest.locator('.game')).toHaveCount(1)
+  await won.getByRole('button', { name: dated('match.delete.label', ENEMY.name, -1) }).click()
+  await expect(sure(page, dated('match.delete.ask', ENEMY.name, -1, 2))).toBeVisible()
   await stop()
 })
 
@@ -539,11 +620,14 @@ test('@spec DRAFT-009.S3 DRAFT-009.S4 another place first, and champions that ar
   await picture(page, 'Darius').click()
   await expect(phase(page)).toContainText(turn('ban', 'us', 2))
 
-  // A place in a role takes the champion for this role.
-  await place(page, 'them', 'JUNGLE').click()
+  // The next place of theirs, before it is their turn. The places after it have to wait.
+  await expect(places(page, 'them').and(page.locator('button:disabled'))).toHaveCount(4)
+  await nextPlace(page, 'them').click()
   await expect(phase(page)).toContainText(turn('pick', 'them', 1))
+  await expect(places(page, 'them').nth(0)).toHaveAttribute('aria-current', 'step')
   await enterDraft(page, ['Viktor'])
-  await expect(place(page, 'them', 'JUNGLE')).toContainText('Viktor')
+  await expect(places(page, 'them').nth(0)).toContainText('Viktor')
+  await expect(nextPlace(page, 'them')).toHaveText(say('match.pick.open', { n: 2 }))
   await expect(phase(page)).toContainText(turn('ban', 'us', 2))
 
   // Banned or picked: shown as gone, and neither a click nor Enter takes it.
@@ -560,6 +644,82 @@ test('@spec DRAFT-009.S3 DRAFT-009.S4 another place first, and champions that ar
   }
   await draftField(page).press('Escape')
   await expect(draftField(page)).toHaveValue('')
+  await stop()
+})
+
+test('@spec DRAFT-009.S7 DRAFT-010.S2 the first pick stands first, whatever its role, and none moves', async () => {
+  const { app, page, stop } = await seedMatch([ENEMY, OWN], [{ log: NO_BANS }])
+  await openMatch(page)
+  /** What stands in the five places, and how high the filled ones are on the page. */
+  const look = async (side: Side) => {
+    const names = await places(page, side).locator('.caption > b').allInnerTexts()
+    const tops = await places(page, side).evaluateAll((all) => all.map((each) => (each as HTMLElement).offsetTop))
+    return { names, tops }
+  }
+  const open = (n: number) => say('match.pick.open', { n })
+  const empty = [1, 2, 3, 4, 5].map(open)
+  expect((await look('us')).names).toEqual(empty)
+  const { tops } = await look('us')
+  // In the order of the draft: bot lane first, top last.
+  const order: [Side, string][] = [['us', 'Jinx'], ['them', 'Viktor'], ['them', 'Leona'], ['us', 'Lux'], ['us', 'Aatrox'], ['them', 'Lee Sin']]
+  const entered: Record<Side, string[]> = { us: [], them: [] }
+  for (const [side, champion] of order) {
+    await enterDraft(page, [champion])
+    entered[side].push(champion)
+    for (const each of ['us', 'them'] as const) await expect(places(page, each).locator('.caption > b')).toHaveText([...entered[each], ...empty.slice(entered[each].length)])
+    expect((await look('us')).tops).toEqual(tops)
+  }
+  await expect(places(page, 'us').nth(0)).toContainText(`Arve (Bot) · ${say('match.pick.number', { n: 1 })}`)
+  // Who of them is still to come, and what they probably take.
+  const still = page.locator('.still li')
+  await expect(still).toHaveCount(2)
+  await expect(still.nth(0)).toContainText(/Top\s*Granitkopf.*Darius \d\d%/)
+  await expect(still.nth(1)).toContainText(/Bot\s*Firn/)
+  await shoot(app, page, 'draft-order')
+
+  // Another role by hand moves no pick.
+  await five(page, 'us').getByLabel(say('match.role.of', { champion: 'Jinx' })).selectOption('TOP')
+  await expect(places(page, 'us').nth(0)).toContainText('Steinbock (Top)')
+  await expect(places(page, 'us').locator('.caption > b')).toHaveText(['Jinx', 'Lux', 'Aatrox', open(4), open(5)])
+  // One that is taken back leaves its own place open, and the others stay.
+  await five(page, 'us').getByRole('button', { name: say('match.pick.off', { champion: 'Lux' }) }).click()
+  await expect(places(page, 'us').locator('.caption > b')).toHaveText(['Jinx', open(2), 'Aatrox', open(4), open(5)])
+  await expect(places(page, 'us').nth(1)).toHaveAttribute('aria-current', 'step')
+  await enterDraft(page, ['Wukong'])
+  await expect(places(page, 'us').locator('.caption > b')).toHaveText(['Jinx', 'Wukong', 'Aatrox', open(4), open(5)])
+  // So it is kept.
+  await toList(page)
+  await openButton(page, 'continue', ENEMY.name).click()
+  await expect(places(page, 'us').locator('.caption > b')).toHaveText(['Jinx', 'Wukong', 'Aatrox', open(4), open(5)])
+  await stop()
+})
+
+test('@spec DRAFT-009.S5 DRAFT-009.S8 one place glows, and with the line above and its team it has the colour of the side', async () => {
+  const { app, page, stop } = await seedMatch([ENEMY, OWN], [{}, { log: bans(null) }, { log: NO_BANS }, { log: [...NO_BANS, ...picks('us', JINX)] }])
+  await openMatch(page)
+  /** The places that glow, the outlined teams, and the colours of both and of the line above. */
+  const signs = () =>
+    page.locator('.stage').evaluate((stage) => {
+      const now = [...stage.querySelectorAll('[aria-current=step]')]
+      const teams = [...stage.querySelectorAll('.half')].filter((team) => getComputedStyle(team).outlineStyle !== 'none')
+      const colours = [...now.map((each) => getComputedStyle(each).borderTopColor), ...teams.map((each) => getComputedStyle(each).outlineColor), getComputedStyle(stage.querySelector('.phase strong')!).color]
+      return { now: now.length, teams: teams.map((team) => team.querySelector('.team')!.getAttribute('aria-label')), inside: now.every((each) => teams[0]?.contains(each)), colours: [...new Set(colours)] }
+    })
+  const seen: Record<Side, Set<string>> = { us: new Set(), them: new Set() }
+  for (const [n, kind, side] of [[1, 'ban', 'us'], [2, 'ban', 'them'], [3, 'pick', 'us'], [4, 'pick', 'them']] as const) {
+    await openGame(page, n)
+    await expect(phase(page)).toContainText(turn(kind, side, 1))
+    const { colours, ...found } = await signs()
+    expect(found, `game ${n}`).toEqual({ now: 1, teams: [say(`match.picks.${side}`)], inside: true })
+    expect(colours, `game ${n}`).toHaveLength(1)
+    seen[side].add(colours[0]!)
+  }
+  await shoot(app, page, 'draft-turn')
+  expect([seen.us.size, seen.them.size]).toEqual([1, 1])
+  expect([...seen.us]).not.toEqual([...seen.them])
+  // "Undo" stands beside it, and there is something to take back.
+  await phase(page).getByRole('button', { name: say('match.undo'), exact: true }).click()
+  await expect(phase(page)).toContainText(turn('pick', 'us', 1))
   await stop()
 })
 
@@ -804,6 +964,22 @@ test('@spec DRAFT-014.S1 DRAFT-014.S2 DRAFT-014.S3 DRAFT-015.S1 DRAFT-015.S2 wha
   await stop()
 })
 
+test('@spec DRAFT-015.S3 without a likely champion the most played ones stand there, with their games', async () => {
+  // Fourteen champions, none of them with a tenth of the games.
+  const many = [VIKTOR, ZED, AHRI, AATROX, DARIUS, WUKONG, JARVAN, LEBLANC, NUNU, JINX, LEE, YASUO, SYLAS, LUX].map((champion, i) => played(champion, i < 3 ? 4 : 3, 2))
+  const { app, page, stop } = await seedMatch([{ ...ENEMY, together: [], players: [{ name: 'Quarz', role: 'MIDDLE', games: many }] }, OWN])
+  await openMatch(page)
+  await enterDraft(page, ['', '', '', '', '', '', 'Leona'])
+  const mid = place(page, 'them', 'MIDDLE').and(page.locator('.still li'))
+  await expect(mid).toContainText(/Quarz.*Plays most:.*4 games.*4 games.*4 games$/)
+  for (const name of ['Viktor', 'Zed', 'Ahri']) await expect(mid).toContainText(name)
+  const inAdvice = list(page, 'advice.guess').locator('[data-role=MIDDLE]')
+  await expect(inAdvice).toContainText(say('advice.guess.most'))
+  for (const each of [mid, inAdvice]) await expect(each).not.toContainText('%')
+  await shoot(app, page, 'draft-most-played')
+  await stop()
+})
+
 test('@spec DRAFT-016.S1 the kind of damage of both teams', async () => {
   const { page, stop } = await seedMatch([ENEMY, OWN], [{ log: [...picks('us', AHRI, LUX), ...picks('them', DARIUS, VIKTOR)] }, { log: [...picks('us', AHRI), ...picks('them', DARIUS)] }])
   await openMatch(page)
@@ -880,7 +1056,7 @@ test('@spec DRAFT-001.S1 DRAFT-001.S2 DRAFT-001.S3 DRAFT-001.S5 DRAFT-002.S1 DRA
   await expect(shorts(page).nth(0)).toHaveText(/^Viktor/)
   await expect(large(page).getByRole('heading')).toHaveText('Viktor')
   // They have picked, so the question is about this one.
-  await place(page, 'them', 'UTILITY').click()
+  await nextPlace(page, 'them').click()
   await enterDraft(page, ['Leona'])
   await expect(ask(page, 'counter')).toContainText(say('draft.ask.counter', { name: 'Leona' }))
   await expect(ask(page, 'counter')).toContainText(say('draft.about.counter.picked'))
@@ -888,11 +1064,11 @@ test('@spec DRAFT-001.S1 DRAFT-001.S2 DRAFT-001.S3 DRAFT-001.S5 DRAFT-002.S1 DRA
   await openAnswer(page, 'counter')
   await answerBox(page).getByLabel(say('draft.counter.choose')).selectOption({ label: 'Darius, Granitkopf (Top)' })
   await expect(ask(page, 'counter')).toContainText(say('draft.ask.counter', { name: 'Darius' }))
-  await place(page, 'us', 'BOTTOM').click()
+  await nextPlace(page, 'us').click()
   await enterDraft(page, ['Jinx'])
   await expect(place(page, 'us', 'BOTTOM')).toContainText('Jinx')
   await expect(ask(page, 'counter')).toContainText(say('draft.ask.counter', { name: 'Darius' }))
-  await place(page, 'them', 'MIDDLE').click()
+  await nextPlace(page, 'them').click()
   await enterDraft(page, ['Viktor'])
   await expect(ask(page, 'counter')).toContainText(say('draft.ask.counter', { name: 'Viktor' }))
   await stop()
@@ -1166,8 +1342,9 @@ test('@spec NFR-INTL-001 MATCH-006 DRAFT-012 DRAFT-014 DRAFT-001 everything fits
       await page.locator('.history .end button').first().click()
     }
     for (const n of [1, 2, 3, 4, 5]) {
-      await page.locator('header.bar .filter button').nth(n - 1).click()
-      await expect(page.locator('header.bar .filter button').nth(n - 1)).toHaveAttribute('aria-pressed', 'true')
+      const tab = page.locator('header.bar .tab > [aria-pressed]').nth(n - 1)
+      await tab.click()
+      await expect(tab).toHaveAttribute('aria-pressed', 'true')
       await expect(page.locator('.stage')).toBeVisible()
       const why = page.locator('.advice button[aria-expanded=false]').first()
       if (await why.isVisible()) await why.click()

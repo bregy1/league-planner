@@ -8,8 +8,6 @@ import type { Champion } from '../../core/types'
 export interface Slot {
   kind: Step['kind']
   side: Side
-  /** The role that was clicked. The champion then stays in it. */
-  role?: Role
   /** The place in the log of an entry that was taken back, so that the next one takes over its number. */
   at?: number
 }
@@ -30,9 +28,7 @@ export function withEntry(game: FixtureGame, slot: Slot | null, champion: number
   const place = slot ?? nextStep(game)
   if (!place || countOf(game, place) >= PER_SIDE || (champion === null && place.kind === 'pick')) return null
   const at = Math.min(slot?.at ?? game.log.length, game.log.length)
-  const log = game.log.toSpliced(at, 0, { kind: place.kind, side: place.side, champion })
-  const roles = slot?.role && champion !== null ? { ...game.roles, [champion]: slot.role } : game.roles
-  return { game: { ...game, log, roles }, at }
+  return { game: { ...game, log: game.log.toSpliced(at, 0, { kind: place.kind, side: place.side, champion }) }, at }
 }
 
 /** Without one entry. Its place is the next one to fill. spec: DRAFT-009.S5 */
@@ -41,6 +37,17 @@ export function withoutEntry(game: FixtureGame, at: number): { game: FixtureGame
   if (!entry) return null
   const { [entry.champion ?? 0]: _, ...roles } = game.roles
   return { game: { ...game, log: game.log.toSpliced(at, 1), roles }, slot: { kind: entry.kind, side: entry.side, at } }
+}
+
+/**
+ * The five places of a side in the order in which they were filled, whatever role it is. `now`: the number of the place
+ * that is next, or 0. One that was taken back leaves its place open, so that the later ones stay where they are.
+ * spec: DRAFT-009.S7
+ */
+export function inOrder<T>(entered: T[], now: number): (T | null)[] {
+  const places: (T | null)[] = [...entered]
+  if (now > 0) places.splice(now - 1, 0, null)
+  return Array.from({ length: PER_SIDE }, (_, i) => places[i] ?? null)
 }
 
 const byRole = (places: Place[]) => new Map(places.map((place) => [place.role, place]))

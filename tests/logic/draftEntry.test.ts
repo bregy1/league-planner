@@ -4,7 +4,7 @@ import { adviseDraft, type DraftAdvice, type Place } from '../../src/core/advice
 import { goneBefore, orderOf, takenIn, type Entry, type Fixture, type FixtureGame, type Side } from '../../src/core/fixture'
 import { ROLES, type Role } from '../../src/core/match'
 import type { Champion } from '../../src/core/types'
-import { addUp, championsLike, firstLeft, turnOf, withEntered, withEntry, withoutEntry, type Slot } from '../../src/ui/matches/entry'
+import { addUp, championsLike, firstLeft, inOrder, turnOf, withEntered, withEntry, withoutEntry, type Slot } from '../../src/ui/matches/entry'
 import { champions, named, NOW, person, record, strengthOf } from './sides'
 
 const id = (name: string) => named(name).id
@@ -31,10 +31,9 @@ describe('whose turn it is', () => {
   })
 
   it('@spec DRAFT-009.S3 a clicked place comes next, and afterwards the order goes on', () => {
-    const slot: Slot = { kind: 'pick', side: 'them', role: 'TOP' }
+    const slot: Slot = { kind: 'pick', side: 'them' }
     expect(turnOf(gameWith(), slot)).toEqual({ kind: 'pick', side: 'them', number: 1 })
     const game = enter(gameWith(), slot, 'Darius')
-    expect(game.roles).toEqual({ [id('Darius')]: 'TOP' })
     expect(turnOf(game, null)).toEqual({ kind: 'ban', side: 'us', number: 1 })
   })
 
@@ -55,9 +54,17 @@ describe('whose turn it is', () => {
     expect(withoutEntry(before, 9)).toBeNull()
   })
 
+  it('@spec DRAFT-009.S7 the places of a side follow the order of the entries, and one that was taken back stays open', () => {
+    expect(inOrder(['Jinx', 'Aatrox'], 0)).toEqual(['Jinx', 'Aatrox', null, null, null])
+    // The next one comes after them, so none moves.
+    expect(inOrder(['Jinx', 'Aatrox'], 3)).toEqual(['Jinx', 'Aatrox', null, null, null])
+    expect(inOrder(['Aatrox', 'Ahri'], 1)).toEqual([null, 'Aatrox', 'Ahri', null, null])
+    expect(inOrder([], 1)).toEqual([null, null, null, null, null])
+  })
+
   it('a side never gets a sixth ban or pick', () => {
     const five = gameWith(['A', 'B', 'C', 'D', 'E'].map((name) => pick('us', name)))
-    expect(withEntry(five, { kind: 'pick', side: 'us', role: 'TOP' }, id('F'))).toBeNull()
+    expect(withEntry(five, { kind: 'pick', side: 'us' }, id('F'))).toBeNull()
   })
 })
 
