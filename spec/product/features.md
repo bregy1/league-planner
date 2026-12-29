@@ -14,7 +14,7 @@
 | SCOUT | Enemy team and comparison | Compare the own team with the next opponent before match day | v2 | MVP | implemented |
 | LOOK | Account lookup | Look at other people's accounts, keep friends, let the rest go | v2 | later | not started |
 | REVW | Game review with AI | Explain a finished game, explain draft suggestions | v3 | later | not started |
-| REAL | Reality check | How much of my life went into this game, with a wink | v2 | squeezed in | not started |
+| REAL | Reality check | How much of my life went into this game, with a wink | v2 | squeezed in | approved |
 
 "Implemented" covers the requirements written so far. SET gets more of them in slice 7 (see Build order).
 
@@ -197,7 +197,7 @@ For fun (boss, 2026-12-29). First meant as the very last feature, then moved up 
 
 What is known today: all of these numbers stand in the matches the app stores anyway, so it costs no question to Riot. They hold only for the ranked games that are loaded, and the page has to say so.
 
-**To decide when it is specified:** whether the hours of all years and all modes are estimated as well. Riot does not give them; the mastery points could be a rough basis, clearly marked as an estimate.
+The hours of all years and all modes are not estimated: Riot does not give them, and an estimate would look like a fact (A-124). Specified in `reality-check.md`, built with CR-0021.
 
 ## Documentation
 

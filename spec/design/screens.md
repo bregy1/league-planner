@@ -28,6 +28,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 | SCR-champion | Champion | STAT | An own champion on SCR-overview, SCR-statistics or SCR-pool |
 | SCR-pool | Champion pool | POOL | Sidebar, group "Champions" |
 | SCR-counter | Counter pick | CNTR | Sidebar, group "Champions" |
+| SCR-reality | Reality check | REAL | Sidebar, area Solo, last entry |
 | SCR-teams | Teams | SCOUT | Sidebar, area Team, group "Prepare" |
 | SCR-facts | Overview (team) | SCOUT, DRAFT | Sidebar, area Team, group "Prepare" |
 | SCR-player | Details of a player | SCOUT | A player, a champion or a fact on SCR-facts; a tab |
@@ -107,6 +108,17 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **empty plan, nothing to suggest:** a sentence in the box
   - **loading, offline:** as on SCR-overview; mastery is the last stored one
 - **Dialog "Add champion" / "Change plan":** champion (search, with a choice of the role once the general list is loaded), goal in games, note
+
+### SCR-reality Reality check
+- **Purpose:** how much of my life went into this game?
+- **Reached from:** the sidebar, area Solo, last entry
+- **Requirements:** REAL-001 to REAL-004
+- **States:**
+  - **before the first click:** what the page does, and the button "Work it out"
+  - **working:** how far it is; the last result stays visible
+  - **default:** when it was worked out, from how many games and since when; the time in the game first and largest, then the other numbers, each with its sentence; the button to do it again
+  - **empty:** no stored game, with the way to the accounts
+  - **loading, offline:** as default, it never asks a source
 
 ### SCR-counter Counter pick
 - **Purpose:** they picked this, what do I play?
