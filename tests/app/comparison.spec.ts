@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { openStore } from '../../src/data/store'
 import { connect, dataFile, launch, newFolder, startFakeRiot } from './helpers'
 import { seedPublic, type PublicPairs } from './seed'
-import { cutOff, enterEnemy, openTeamPage, resize, say, seedTeams, shoot, showGerman, teamLoaded, TEXTS, withSeed, type SeedTeam } from './teamSeed'
+import { cutOff, enterEnemy, openAnalysis, openPart, openTeamPage, resize, say, seedTeams, shoot, showGerman, teamLoaded, TEXTS, withSeed, type SeedTeam } from './teamSeed'
 
 const [AATROX, AHRI, DARIUS, WUKONG, JARVAN, LEBLANC, NUNU, JINX, LEE, LEONA] = [266, 103, 122, 62, 59, 7, 20, 222, 64, 89] as const
 const [SYNDRA, LUX, SYLAS, VIKTOR, YASUO, ZED, THRESH] = [134, 99, 517, 112, 157, 238, 412] as const
@@ -64,7 +64,8 @@ const seedMatch = (teams: SeedTeam[], pairs = PUBLIC) =>
     await seedPublic(folder, pairs)
   })
 
-const board = (page: Page) => page.getByRole('region', { name: say('comparison.board') })
+/** The players of both teams, or of the only one. */
+const board = (page: Page) => page.getByRole('region', { name: new RegExp(`^(${say('comparison.board')}|${say('comparison.board.alone')})$`) })
 const lane = (page: Page, role: string) => board(page).getByRole('region', { name: role, exact: true })
 const list = (page: Page, player: string, side: 'Their' | 'Our' = 'Their') => page.getByRole('list', { name: `${side} champions: ${player}` })
 /** A champion on the overview; its name leads what is read out. */
@@ -72,7 +73,8 @@ const champion = (page: Page, player: string, name: string, side: 'Their' | 'Our
 /** The head of a player on the overview. */
 const head = (page: Page, player: string) => board(page).getByRole('button', { name: new RegExp(`^${player} `) })
 const mark = (page: Page, name: 'all' | 'oneTrick' | 'many' | 'mastery' | 'both') => page.getByRole('group', { name: say('over.marks') }).getByRole('button', { name: say(`over.marks.${name}`) })
-const notes = (page: Page) => page.getByRole('complementary', { name: say('over.facts') })
+/** The part "Facts": the boxes with the questions, and what is said without one. */
+const notes = (page: Page) => page.getByRole('main')
 const note = (page: Page, text: string) => notes(page).getByRole('listitem').filter({ hasText: text })
 /** The sentence of a fact as the page shows it. */
 const fact = (key: string, values: Record<string, string | number>) => say(key, values).replaceAll(/<\/?b>/g, '')
@@ -93,11 +95,9 @@ const tabRow = (page: Page) => page.getByRole('navigation', { name: say('tabs.la
 
 test('@spec SCOUT-012.S1 SCOUT-012.S2 SCOUT-012.S3 SCOUT-012.S4 SCOUT-012.S5 SCOUT-012.S6 SCOUT-012.S7 SCOUT-012.S9 SCOUT-012.S10 SCOUT-012.S11 ten players at a glance', async () => {
   const { app, page, stop } = await seedMatch([LATER, ENEMY, OWN])
-  await openTeamPage(page, 'Overview')
+  await openAnalysis(page, 'players', 'Alpenfalken')
 
-  // The team with the next match, with the day and the way there.
-  const teams = page.getByLabel(say('comparison.team'))
-  await expect(teams.locator('option:checked')).toContainText('Alpenfalken')
+  // With the day of the match and the way there.
   await expect(page.getByRole('main')).toContainText(/Next match: \S+, in 7 days/)
   await expect(page.getByRole('button', { name: say('over.match') })).toBeVisible()
 
@@ -119,6 +119,8 @@ test('@spec SCOUT-012.S1 SCOUT-012.S2 SCOUT-012.S3 SCOUT-012.S4 SCOUT-012.S5 SCO
   await expect(head(page, 'Steinbock')).toHaveText(/Steinbock\s*Platinum IV · 30 games$/)
   await expect(page.getByRole('main')).toContainText(say('over.winRate.legend'))
   await expect(lane(page, 'Support')).toContainText('also Mid: Zed')
+  // The own team stands first, on top.
+  await expect(lane(page, 'Top').getByRole('button', { name: /^(Steinbock|Granitkopf) / })).toHaveText([/^Steinbock/, /^Granitkopf/])
   for (const role of ['Mid', 'Support']) await expect(lane(page, role)).toContainText(say('comparison.nobody.text'))
 
   // The six most played, and all of them with one click.
@@ -145,7 +147,7 @@ test('@spec SCOUT-012.S1 SCOUT-012.S2 SCOUT-012.S3 SCOUT-012.S4 SCOUT-012.S5 SCO
   await expect(mark(page, 'many')).toHaveAttribute('aria-pressed', 'true')
   await expect.poll(bright).toEqual(['Viktor'])
   await mark(page, 'oneTrick').click()
-  await expect.poll(bright).toEqual(['Darius', 'Leona', 'Lux', 'Viktor'])
+  await expect.poll(bright).toEqual(['Leona', 'Darius', 'Lux', 'Viktor'])
   await mark(page, 'both').click()
   // Lux is the seventh of Quarz, and is shown now all the same.
   await expect.poll(bright).toEqual(['Sylas', 'Lux', 'Ahri', 'Ahri', 'Sylas', 'Lux'])
@@ -156,7 +158,7 @@ test('@spec SCOUT-012.S1 SCOUT-012.S2 SCOUT-012.S3 SCOUT-012.S4 SCOUT-012.S5 SCO
   await expect.poll(bright).toEqual(every)
 
   // Another enemy team.
-  await teams.selectOption({ index: 1 })
+  await page.getByLabel(say('ana.second')).selectOption({ label: 'Bergwoelfe' })
   await expect(list(page, 'Fossil').getByRole('button')).toHaveCount(3)
   await expect(list(page, 'Granitkopf')).toHaveCount(0)
   await stop()
@@ -164,7 +166,7 @@ test('@spec SCOUT-012.S1 SCOUT-012.S2 SCOUT-012.S3 SCOUT-012.S4 SCOUT-012.S5 SCO
 
 test('@spec SCOUT-014.S5 SCOUT-015.S1 SCOUT-016.S1 SCOUT-016.S2 SCOUT-016.S3 SCOUT-017.S1 SCOUT-023.S1 SCOUT-023.S2 SCOUT-023.S4 the page of a player shows the numbers worked out from the games', async () => {
   const { app, page, stop } = await seedMatch([ENEMY, OWN])
-  await openTeamPage(page, 'Overview')
+  await openAnalysis(page, 'players', 'Alpenfalken')
   await champion(page, 'Granitkopf', 'Darius').click()
 
   /*
@@ -240,7 +242,7 @@ test('@spec SCOUT-014.S5 SCOUT-015.S1 SCOUT-016.S1 SCOUT-016.S2 SCOUT-016.S3 SCO
 
 test('@spec SCOUT-023.S3 players stay open in tabs until they are closed by hand', async () => {
   const { app, page, stop } = await seedMatch([ENEMY, OWN])
-  await openTeamPage(page, 'Overview')
+  await openAnalysis(page, 'players', 'Alpenfalken')
   await expect(tabRow(page)).toHaveCount(0)
 
   // Behind the page, and nobody twice.
@@ -288,6 +290,8 @@ test('@spec SCOUT-023.S3 NFR-ACC-001.S1 a tab with the keyboard, and the ways ou
   // Without an own team the page of a player leads to the page Teams.
   const { page, stop } = await seedMatch([ENEMY])
   await openTeamPage(page, 'Overview')
+  await page.getByLabel(say('ana.first')).selectOption({ label: 'Alpenfalken' })
+  await openPart(page, 'players')
   const names = tabRow(page).getByRole('button', { name: /^(?!Close)/ })
   const entry = page.locator('nav.side').getByRole('button', { name: 'Overview', exact: true })
 
@@ -316,7 +320,7 @@ test('@spec SCOUT-023.S3 NFR-ACC-001.S1 a tab with the keyboard, and the ways ou
 
 test('@spec SCOUT-020.S1 SCOUT-020.S2 SCOUT-014 DRAFT-008.S3 playing with a substitute, theirs and ours', async () => {
   const { app, page, stop } = await seedMatch([ENEMY, OWN])
-  await openTeamPage(page, 'Overview')
+  await openAnalysis(page, 'players', 'Alpenfalken')
   const play = (role: string, name: string) => lane(page, role).getByRole('button', { name: say('comparison.substitute.play', { name }) }).click()
 
   /*
@@ -329,12 +333,14 @@ test('@spec SCOUT-020.S1 SCOUT-020.S2 SCOUT-014 DRAFT-008.S3 playing with a subs
   await expect(head(page, 'Murmel')).toContainText('substitute')
   // Murmel and Zimtstern both play Ahri.
   await expect(champion(page, 'Murmel', 'Ahri')).toHaveAccessibleDescription(/Both teams play it\./)
+  await openPart(page, 'facts')
   await expect(note(page, 'If Lawine (Jungle) plays instead of Murmel (Jungle), expect')).toHaveCount(1)
   // Whoever does not play has a page all the same. spec: DRAFT-008.S3
   await note(page, 'If Lawine (Jungle) plays instead of Murmel (Jungle), expect').getByRole('button').click()
   await expect(title(page, 'Lawine (Jungle)')).toBeVisible()
   await expect(chosen(page)).toContainText('Wukong')
   await back(page).click()
+  await openPart(page, 'players')
   await expect(head(page, 'Murmel')).toBeVisible()
   await champion(page, 'Murmel', 'Nunu & Willump').click()
   await expect(part(page, say('comparison.takes'))).toContainText(say('comparison.probably'))
@@ -373,11 +379,14 @@ test('@spec SCOUT-006.S2 SCOUT-013.S1 SCOUT-013.S2 DRAFT-008.S2 DRAFT-008.S4 mas
   riot.slow = 1_500
   await enterEnemy(page, 'Bergwoelfe', ['Quarz#EUW'])
   await openTeamPage(page, 'Overview')
+  await page.getByLabel(say('ana.first')).selectOption({ label: 'Bergwoelfe' })
+  await openPart(page, 'facts')
 
   // No game is there yet, so no role: the page names the player and says that more follows.
   await expect(notes(page)).toContainText(say('over.facts.wait'))
   await expect(page.getByRole('main')).toContainText('not placed yet: Quarz')
   // With the first games the player has a role, and the champions stand by mastery.
+  await openPart(page, 'players')
   await expect(list(page, 'Quarz').getByRole('button')).toHaveText([/^Darius\s*◆ 700k$/, /^Aatrox/, /^Yasuo/, /^Zed/, /^Lux/, /^Ahri/], { timeout: 40_000 })
   await expect(champion(page, 'Quarz', 'Darius')).toHaveAccessibleName('Darius, mastery 700k')
   await expect(head(page, 'Quarz')).toContainText(say('comparison.games.follow'))
@@ -389,11 +398,17 @@ test('@spec SCOUT-006.S2 SCOUT-013.S1 SCOUT-013.S2 DRAFT-008.S2 DRAFT-008.S4 mas
 
   // The games take the place of the points while the page is open.
   riot.slow = 0
-  await expect(rows(page, 'Quarz')).toHaveText([/^Darius\s*OTP\s*25\s*100%/], { timeout: 30_000 })
+  await expect(rows(page, 'Quarz').first()).toHaveText(/^Darius\s*OTP\s*25\s*100%/, { timeout: 30_000 })
+  // The chosen champion stays, and now it is one without a ranked game. spec: SCOUT-012.S14
+  await expect(chosen(page)).toContainText('Aatrox')
+  await expect(page.getByRole('main')).toContainText(say('only.meaning'))
+  await expect(part(page, say('comparison.takes')).locator('dl')).toHaveCount(0)
+  await choose(page, 'Quarz', 'Darius')
   await expect(term(page, 'Share of their games')).toHaveText('100%')
   await back(page).click()
   await expect(champion(page, 'Quarz', 'Darius')).toHaveAccessibleName(/^Darius, one-trick, 25 games, .*mastery 700k$/)
   // The role is the one the app has found.
+  await openPart(page, 'facts')
   await expect(note(page, fact('facts.unknown', { name: 'Quarz (Top)', n: 25 }))).toHaveCount(1, { timeout: 30_000 })
   await openTeamPage(page, 'Teams')
   await teamLoaded(page, 'Bergwoelfe', 1)
@@ -449,13 +464,13 @@ async function banInDraft(folder: string, champions: number[]) {
   opened.store.close()
 }
 
-test('@spec DRAFT-008.S1 DRAFT-008.S2 DRAFT-008.S3 DRAFT-008.S5 DRAFT-008.S7 facts to read, each with a way to the player it is about', async () => {
+test('@spec DRAFT-008.S1 DRAFT-008.S2 DRAFT-008.S3 DRAFT-008.S5 DRAFT-008.S7 DRAFT-008.S8 DRAFT-008.S9 facts to read, each with a way to the player it is about', async () => {
   const { app, page, stop } = await withSeed(async (folder, riot) => {
     await seedTeams(folder, riot, [FULL, LATER, FULL_OWN])
     await seedPublic(folder, FULL_PUBLIC)
     await banInDraft(folder, [DARIUS, VIKTOR])
   })
-  await openTeamPage(page, 'Overview')
+  await openAnalysis(page, 'facts', 'Alpenfalken')
   const one = (name: string, champion: string, share: string) => fact('facts.one', { name, champion, share })
   const viktor = one('Quarz (Mid)', 'Viktor', '83%')
   const noAnswer = fact('facts.noAnswer', { name: 'Steinbock (Top)', champion: 'Darius', share: '50%', other: 'Granitkopf (Top)' })
@@ -470,14 +485,24 @@ test('@spec DRAFT-008.S1 DRAFT-008.S2 DRAFT-008.S3 DRAFT-008.S5 DRAFT-008.S7 fac
   await expect(all.nth(2)).toContainText(viktor)
   // It claims no more than its numbers. Both champions are banned in the draft of this match, which changes nothing here.
   await expect(note(page, viktor)).toContainText(`Them · ${say('facts.one.why.maybeBan')}`)
-  for (const text of [noAnswer, practised, together, 'Both teams play']) await expect(note(page, text)).toHaveCount(1)
+  const depends = fact('facts.lose', { name: 'Zimtstern (Jungle)', champion: 'Lux', share: '100%' })
+  // Under the question it helps with, and a question without a fact is left out.
+  const questions = notes(page).getByRole('heading', { level: 2 })
+  await expect(questions).toHaveText([say('ask.ban'), say('ask.watch'), say('ask.surprise')])
+  const under = (question: string, text: string) => page.getByRole('region', { name: say(question) }).getByRole('listitem').filter({ hasText: text })
+  for (const text of [viktor, noAnswer]) await expect(under('ask.ban', text)).toHaveCount(1)
+  // Not more than five: what both teams play would be the sixth.
+  await expect(under('ask.ban', '')).toHaveCount(5)
+  await expect(note(page, 'Both teams play')).toHaveCount(0)
+  for (const text of [depends, together]) await expect(under('ask.watch', text)).toHaveCount(1)
+  await expect(under('ask.surprise', 'If Murmel (Jungle) plays instead of Lawine (Jungle), expect')).toHaveCount(1)
   await expect(note(page, 'If Murmel (Jungle) plays instead of Lawine (Jungle), expect')).toContainText('Nunu & Willump')
 
   // Whom it is about, in a word and in the colour of the team.
   const colour = (text: string) => note(page, text).locator('> *').evaluate((each) => getComputedStyle(each).borderInlineStartColor)
-  await expect(note(page, practised)).toContainText('Us · ')
+  await expect(note(page, depends)).toContainText('Us · ')
   await expect(note(page, noAnswer)).toContainText('Both · ')
-  expect(new Set([await colour(viktor), await colour(practised), await colour(noAnswer)]).size).toBe(3)
+  expect(new Set([await colour(viktor), await colour(depends), await colour(noAnswer)]).size).toBe(3)
   expect(await colour(together)).toBe(await colour(viktor))
   await shoot(app, page, 'overview-facts')
 
@@ -488,34 +513,50 @@ test('@spec DRAFT-008.S1 DRAFT-008.S2 DRAFT-008.S3 DRAFT-008.S5 DRAFT-008.S7 fac
   await expect(part(page, say('draft.help'))).toContainText(/Lux\s*Zimtstern, Jungle\s*8 of 10 won/)
   await back(page).click()
   await expect(note(page, viktor).getByRole('button')).toBeFocused()
-  await note(page, practised).getByRole('button').click()
-  await expect(title(page, 'Arve (Bot)')).toBeVisible()
-  await expect(chosen(page)).toContainText('Jinx')
+  await note(page, depends).getByRole('button').click()
+  await expect(title(page, 'Zimtstern (Jungle)')).toBeVisible()
+  await expect(chosen(page)).toContainText('Lux')
   await back(page).click()
 
   // Another player in the role changes what there is to say, and so does another enemy team.
+  await openPart(page, 'players')
   await lane(page, 'Jungle').getByRole('button', { name: say('comparison.substitute.play', { name: 'Murmel' }) }).click()
+  await openPart(page, 'facts')
   await expect(note(page, 'If Lawine (Jungle) plays instead of Murmel (Jungle), expect')).toHaveCount(1)
   await expect(note(page, viktor)).toHaveCount(1)
-  await page.getByLabel(say('comparison.team')).selectOption({ index: 1 })
+  await page.getByLabel(say('ana.second')).selectOption({ label: 'Bergwoelfe' })
   await expect(notes(page)).not.toContainText('Quarz')
+
+  // The own team alone has questions of its own. spec: DRAFT-008.S9
+  await page.getByRole('button', { name: say('ana.remove.label', { name: 'Bergwoelfe' }) }).click()
+  await expect(questions).toHaveText([say('ask.count'), say('ask.practise')])
+  await expect(under('ask.count', practised)).toHaveCount(1)
+  await expect(under('ask.practise', depends)).toHaveCount(1)
   await stop()
 })
 
-test('@spec DRAFT-008.S4 SCOUT-012.S8 without games of theirs, without an own team, and without an enemy', async () => {
+test('@spec DRAFT-008.S4 SCOUT-025.S5 without games of theirs, without an own team, and without any team', async () => {
   const quiet: SeedTeam = { ...LATER, name: 'Silberdisteln', inDays: 2, players: [{ name: 'Steinpilz', role: 'TOP', games: [] }] }
   const { app, page, stop } = await seedMatch([quiet, LATER])
   await openTeamPage(page, 'Overview')
   const main = page.getByRole('main')
-  // No game of theirs is known.
-  await expect(notes(page)).toContainText(say('over.facts.empty'))
-  await expect(notes(page)).not.toContainText(say('over.facts.wait'))
-  await expect(main).toContainText('Your own team is missing')
+  // Nothing is chosen by itself, because there is no own team.
+  await expect(main).toContainText(say('comparison.noOwn.title'))
+  const first = page.getByLabel(say('ana.first'))
+  await expect(first.locator('option:checked')).toHaveText(say('ana.choose'))
+  await expect(page.getByRole('group', { name: say('ana.parts') })).toHaveCount(0)
 
-  // Games, but nothing that stands out, and no own team.
-  await page.getByLabel(say('comparison.team')).selectOption({ index: 1 })
-  await expect(notes(page)).toContainText(say('over.facts.noOwn'))
-  await expect(notes(page).getByRole('listitem')).toHaveCount(0)
+  // No game of theirs is known.
+  await first.selectOption({ label: 'Silberdisteln' })
+  await openPart(page, 'facts')
+  await expect(main).toContainText(say('ana.facts.unknown', { name: 'Silberdisteln' }))
+  await expect(main).not.toContainText(say('over.facts.wait'))
+
+  // Games, but nothing that stands out.
+  await first.selectOption({ label: 'Bergwoelfe' })
+  await expect(main).toContainText(say('ana.facts.none'))
+  await expect(main.getByRole('listitem')).toHaveCount(0)
+  await openPart(page, 'players')
   await head(page, 'Fossil').click()
   await expect(main).toContainText(say('comparison.answers.noOwn'))
   await shoot(app, page, 'overview-no-own')
@@ -523,7 +564,6 @@ test('@spec DRAFT-008.S4 SCOUT-012.S8 without games of theirs, without an own te
   await main.getByRole('button', { name: say('comparison.toTeams') }).first().click()
   await expect(title(page, 'Teams')).toBeVisible()
 
-  // Without an enemy the page asks for the next one.
   for (const name of ['Silberdisteln', 'Bergwoelfe']) {
     await page.getByRole('button', { name: `Change or delete ${name}` }).click()
     await page.getByRole('button', { name: 'Delete team' }).click()
@@ -531,16 +571,18 @@ test('@spec DRAFT-008.S4 SCOUT-012.S8 without games of theirs, without an own te
     await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0)
   }
   await openTeamPage(page, 'Overview')
-  await expect(main).toContainText(say('comparison.noTeam.title'))
+  await expect(main).toContainText(say('comparison.noOwn.title'))
+  await expect(first).toHaveCount(0)
   await stop()
 })
 
 test('@spec DRAFT-008.S4 SCOUT-023.S3 nothing stands out, and a player who is gone', async () => {
   const usual: SeedTeam = { ...OWN, players: [{ name: 'Steinbock', role: 'TOP', games: [LEONA, SYLAS, SYNDRA].map((champion) => ({ champion, games: 10, wins: 5 })) }] }
   const { page, stop } = await seedMatch([LATER, usual])
-  await openTeamPage(page, 'Overview')
+  await openAnalysis(page, 'facts', 'Bergwoelfe')
   await expect(notes(page)).toContainText(say('over.facts.none'))
   await expect(notes(page).getByRole('listitem')).toHaveCount(0)
+  await openPart(page, 'players')
   await head(page, 'Fossil').click()
   await page.getByRole('button', { name: say('player.keep') }).click()
   await openTeamPage(page, 'Teams')
@@ -572,7 +614,7 @@ test('@spec NFR-INTL-001 SCOUT-012 SCOUT-021 SCOUT-023 DRAFT-008 in German no te
       )
       return [document.body.textContent, ...names].join('\n')
     })
-    expect(shown.match(/\b(nav|teams|comparison|over|player|tabs|facts|draft|role|rank|source|stat|sync|time|day)\.[a-zA-Z]+[.a-zA-Z]*|\{\{.*?\}\}/g), `${name}: keys instead of text`).toBeNull()
+    expect(shown.match(/\b(nav|teams|comparison|over|player|tabs|facts|draft|role|rank|source|stat|sync|time|day|ana|plan|alone|lanes|brings|can|pairs|ask|only|advice)\.[a-zA-Z]+[.a-zA-Z]*|\{\{.*?\}\}/g), `${name}: keys instead of text`).toBeNull()
     await shoot(app, page, `german-${name}`)
     await resize(app, 960, 600)
     // Soft, so that the pages after this one are checked as well.
@@ -589,8 +631,15 @@ test('@spec NFR-INTL-001 SCOUT-012 SCOUT-021 SCOUT-023 DRAFT-008 in German no te
   await check('form')
 
   await nav.getByRole('button', { name: de['nav.facts']!, exact: true }).click()
-  await expect(page.getByRole('complementary', { name: de['over.facts']! }).getByRole('listitem').first()).toBeVisible()
-  await check('overview')
+  const parts = page.getByRole('group', { name: de['ana.parts']! }).getByRole('button')
+  await expect(parts).toHaveCount(4)
+  await check('alone')
+  await page.locator('#an-second').selectOption({ label: 'Alpenfalken' })
+  await expect(page.getByLabel(de['ana.second']!)).toBeVisible()
+  for (const [i, name] of ['plan', 'pool', 'facts', 'players'].entries()) {
+    await parts.nth(i).click()
+    await check(`overview-${name}`)
+  }
   await page.getByRole('button', { name: de['over.marks.both']! }).click()
   await check('overview-both')
   await page.getByRole('button', { name: /^Granitkopf / }).first().click()

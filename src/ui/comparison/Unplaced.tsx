@@ -1,15 +1,15 @@
 import { useTranslation } from 'react-i18next'
+import type { AnalysedTeam } from '../../core/analysis'
 import type { ComparisonPage } from '../../core/team'
-import { SIDES } from './chosen'
 
 /** Who is in no lane yet. spec: SCOUT-011.S5 */
-export function Unplaced({ names }: { names: ComparisonPage['unplaced'] }) {
+export function Unplaced({ names, teams }: { names: ComparisonPage['unplaced']; teams: Pick<AnalysedTeam, 'own' | 'side'>[] }) {
   const { t } = useTranslation()
-  const sides = SIDES.filter((side) => names[side].length > 0)
-  if (sides.length === 0) return null
+  const missing = teams.filter(({ side }) => names[side].length > 0)
+  if (missing.length === 0) return null
   return (
     <p className="unplaced">
-      {[...sides.map((side) => t(`comparison.unplaced.${side}`, { names: names[side].join(', ') })), t('comparison.unplaced.how')].join(' ')}
+      {[...missing.map(({ own, side }) => t(`comparison.unplaced.${own ? 'us' : 'them'}`, { names: names[side].join(', ') })), t('comparison.unplaced.how')].join(' ')}
     </p>
   )
 }

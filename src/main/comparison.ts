@@ -1,13 +1,12 @@
 // The calls behind SCR-facts and the draft of SCR-match. Collects what the maths needs. spec: SCOUT-012 to SCOUT-018, SCOUT-020, SCOUT-025 to SCOUT-030, DRAFT
-import { adviseBeforeDraft, adviseDraft, type AdviceInput, type Damage } from '../core/advice'
-import { analyse, type AnalysisPage, type TeamChoices, type TeamToAnalyse } from '../core/analysis'
+import { adviseDraft, type AdviceInput, type Damage } from '../core/advice'
+import { analyse, OWN_TEAM, type AnalysisPage, type TeamChoices, type TeamToAnalyse } from '../core/analysis'
 import { compareTeams, type ComparePlayer } from '../core/compare'
 import { strengths } from '../core/counters'
 import { playedTogether, resultsAgainst } from '../core/draft'
-import { factsOf } from '../core/facts'
 import { takenIn, type DraftPage } from '../core/fixture'
 import { ROLES, type Role } from '../core/match'
-import { dayOf, isArchived, type ComparisonPage, type Facts, type NextMatch, type NoMatch } from '../core/team'
+import { dayOf, isArchived, type ComparisonPage, type NextMatch } from '../core/team'
 import { traitsByChampion } from '../core/traits'
 import type { Store } from '../data/store'
 import type { StoredTeam } from '../data/teams'
@@ -186,7 +185,7 @@ export function createComparison({ store, teamLoad, counterLoad, clock }: Parts)
       const { own, enemies } = await teamsNow()
       const wanted = new Set(teamIds)
       const chosen = [...wanted].flatMap((id) => enemies.find((each) => each.id === id) ?? [])
-      const shown = [...(own && wanted.has(own.id) ? [{ ...own, match: null }] : []), ...chosen]
+      const shown = [...(own && (wanted.has(own.id) || wanted.has(OWN_TEAM)) ? [{ ...own, match: null }] : []), ...chosen]
       if (shown.length === 0) return null
 
       const load = await teamLoad.state()
@@ -215,31 +214,6 @@ export function createComparison({ store, teamLoad, counterLoad, clock }: Parts)
         unplaced: { them: unplaced(them?.members ?? []), us: unplaced(us?.members ?? []) },
         met: resultsAgainst((us?.playing ?? []).map(({ role, player }) => ({ role, us: player })), met),
         public: await publicStateOf(store, counterLoad.isRunning(), toLoad, used),
-      }
-    },
-
-    /** spec: SCOUT-012, DRAFT-008 — no draft changes anything here (DRAFT-008.S5). */
-    async getFacts(teamId: string | null, lineupIds: string[]): Promise<Facts> {
-      const { own, enemies } = await teamsNow()
-      // spec: SCOUT-012.S6, SCOUT-012.S8 — the next one also when the chosen one has been deleted in the meantime.
-      const listed = enemies.find((each) => !isArchived(each.match?.date ?? null, dayOf(clock.now())))
-      const enemy = enemies.find(({ id }) => id === teamId) ?? listed
-      if (!enemy) return { kind: 'noTeam', own: own ? { id: own.id } : null } satisfies NoMatch
-
-      const both = await bothTeams(enemy, own, lineupIds)
-      const { them, us, playing, lanes, known } = both
-      const page = await compare(enemy, own, enemies, both, new Set())
-      const bench: Parameters<typeof factsOf>[0]['bench'] = []
-      for (const member of them) {
-        if (!playing.some((lane) => lane.them.member === member)) bench.push({ role: member.place.role, player: await toCompare(member) })
-      }
-      const isKnown = (members: Candidate[]) => members.some(({ games }) => games.length > 0)
-      const advice = adviseBeforeDraft({ lanes, ...known, damage: await damageShares() })
-      return {
-        kind: 'facts',
-        ...page,
-        known: { them: isKnown(them), us: isKnown(us) },
-        facts: factsOf({ lanes: page.lanes, bans: page.bans, playing: lanes, bench, pairs: page.pairs, advice, now: known.now }),
       }
     },
 

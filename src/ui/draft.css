@@ -34,15 +34,6 @@
 .matches b.mono {
   font-weight: 500;
 }
-/* Only for screen readers. */
-.matches .said {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
 .matches .portrait {
   display: block;
 }
@@ -61,10 +52,22 @@
 }
 /* One line at 1366 px, also with three games. */
 .matches .top {
-  column-gap: 10px;
+  column-gap: 8px;
 }
 .matches .top .end {
-  column-gap: 8px;
+  column-gap: 5px;
+}
+/* A picture only, so that the head stays one line high with three games. */
+.matches .toOverview {
+  display: inline-flex;
+  align-items: center;
+  align-self: stretch;
+  padding: 0 6px;
+}
+.matches .toOverview .symbol {
+  width: 18px;
+  height: 18px;
+  color: var(--page);
 }
 .matches .top .pageName .outer ~ h1 {
   font-size: 16px;

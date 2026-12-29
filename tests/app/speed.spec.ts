@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { connect, launch, newFolder, startFakeRiot } from './helpers'
 import { seed } from './seed'
-import { seedTeams, type SeedTeam } from './teamSeed'
+import { seedKits, seedTeams, type SeedTeam } from './teamSeed'
 
 /** From each change of a control until the page with the answer is drawn. */
 function measure(page: Page, control: string, values: string[]) {
@@ -32,7 +32,7 @@ function measure(page: Page, control: string, values: string[]) {
 }
 
 const ROLES = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'] as const
-/** Three teams of five players with 100 games on five champions each, the next one with a whole season of 600. The own team stands for the own accounts. */
+/** Three teams of five players with 100 games on five champions each, the next one with a whole season of 600. In the own team one player stands for the own accounts. */
 const TEAMS: SeedTeam[] = [
   ...['Alpenfalken', 'Bergwoelfe', 'Gratlaeufer'].map((name, team): SeedTeam => ({
     ...{ kind: 'enemy', name, inDays: 3 + team },
@@ -46,7 +46,13 @@ const TEAMS: SeedTeam[] = [
     ...{ kind: 'enemy', name: `Alt ${i}`, inDays: -20 - i },
     players: ROLES.map((role) => ({ name: `Alt ${i}${role[0]}`, role, games: [] })),
   })),
-  { kind: 'own', name: 'own', players: [{ name: 'Ich', role: 'TOP', me: true, games: [] }] },
+  {
+    ...{ kind: 'own', name: 'own' },
+    players: [
+      { name: 'Ich', role: 'TOP', me: true, games: [] },
+      ...ROLES.slice(1).map((role, i) => ({ name: `Wir ${i}`, role, games: [122, 266, 157, 238, 517].map((champion, n) => ({ champion, games: 30 - n * 5, wins: 15 - n * 2 })) })),
+    ],
+  },
 ]
 
 /** spec: SCOUT — from a click in the area Team until the page has followed: its pages, a player, a highlight, and everything in a draft. */
@@ -68,12 +74,22 @@ function measureTeam(page: Page) {
     }
     button('Team').click()
     // The area opens on Teams, so the first measured click has to come from another page.
-    await time('Overview', () => button('Overview').click(), () => main().querySelector('.ov-use'))
+    const part = (n: number) => main().querySelectorAll<HTMLButtonElement>('.an-parts button')[n]!
+    await time('Overview', () => button('Overview').click(), () => main().querySelector('.an-parts'))
+    function compare() {
+      const second = main().querySelector<HTMLSelectElement>('#an-second')!
+      second.value = second.options[1]!.value
+      second.dispatchEvent(new Event('change', { bubbles: true }))
+    }
+    await time('compare', compare, () => main().querySelectorAll('.an-plan').length === 2)
     for (let i = 0; i < 3; i++) {
       await time('Teams', () => button('Teams').click(), () => main().querySelector('.teams-players tbody tr'))
       await time('Matches', () => button('Matches').click(), () => main().querySelector('article.match'))
-      await time('Overview', () => button('Overview').click(), () => main().querySelector('.ov-use'))
-      await time('player', () => main().querySelector<HTMLButtonElement>('.ov-use')!.click(), () => !main().querySelector('.ov-use') && main().querySelector('tbody tr'))
+      await time('Overview', () => button('Overview').click(), () => main().querySelector('.an-parts'))
+      await time('champions', () => part(1).click(), () => main().querySelector('.an-pool'))
+      await time('facts', () => part(2).click(), () => main().querySelector('.an-facts'))
+      await time('players', () => part(3).click(), () => main().querySelector('.ov-use'))
+      await time('player', () => main().querySelector<HTMLButtonElement>('.ov-use')!.click(), () => main().querySelector('.pl-head'))
     }
     button('Matches').click()
     await time('Matches', () => {}, () => main().querySelector('article.match'))
@@ -132,6 +148,7 @@ test.beforeAll(async () => {
   // The gold is still being loaded, which is the harder case.
   await seed(folder, riot, players, ids, false)
   await seedTeams(folder, riot, TEAMS)
+  await seedKits(folder)
 })
 test.afterAll(() => riot.close())
 

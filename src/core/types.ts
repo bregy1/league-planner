@@ -4,7 +4,7 @@ import type { RegionId } from './regions'
 import type { AnalysisPage, TeamChoices } from './analysis'
 import type { DraftPage, FixtureGame, FixtureInput, FixturesPage, SaveFixtureResult } from './fixture'
 import type { RiotResults } from './results'
-import type { Facts, SaveTeamResult, TeamInput, TeamsPage } from './team'
+import type { SaveTeamResult, TeamInput, TeamsPage } from './team'
 
 export const SOURCES = ['riot', 'dataDragon', 'opgg', 'lolalytics', 'communityDragon'] as const
 /** Where the numbers over everybody come from (ADR-0003). */
@@ -488,11 +488,9 @@ export interface Api {
   setPlayerRole(playerId: string, role: Role | null): Promise<void>
   /** Gives an account of a team that Riot does not find its correct Riot ID. `existed`: refused, because it is in this team already (SCOUT-005.S3). */
   correctRiotId(accountId: string, riotId: string): Promise<AddResult>
-  /** Null: the enemy team with the next match. `lineup`: players who take the place of the one in the first line-up. */
-  getFacts(teamId: string | null, lineup: string[]): Promise<Facts>
   /** The teams that can be analysed. spec: SCOUT-025 */
   getTeamChoices(): Promise<TeamChoices>
-  /** One team or two; the own one always comes first. `lineup` as for `getFacts`. Null: none of them exists any more. */
+  /** One team or two; the own one always comes first, and `OWN_TEAM` stands for its ID. `lineup`: players who take the place of those in the first line-up. Null: none of the teams exists. */
   getAnalysis(teamIds: string[], lineup: string[]): Promise<AnalysisPage | null>
   /** All matches of the team in its leagues. spec: MATCH */
   getFixtures(): Promise<FixturesPage>

@@ -11,6 +11,7 @@ import { startI18n } from './i18n'
 import './style.css'
 import './teams.css'
 import './comparison.css'
+import './analysis.css'
 import './draft.css'
 
 // spec: SET-014

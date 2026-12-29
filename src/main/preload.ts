@@ -26,7 +26,6 @@ const api: Api = {
   loadSeason: (teamId) => ipcRenderer.invoke('loadSeason', teamId),
   setPlayerRole: (playerId, role) => ipcRenderer.invoke('setPlayerRole', playerId, role),
   correctRiotId: (accountId, riotId) => ipcRenderer.invoke('correctRiotId', accountId, riotId),
-  getFacts: (...input) => ipcRenderer.invoke('getFacts', ...input),
   getTeamChoices: () => ipcRenderer.invoke('getTeamChoices'),
   getAnalysis: (...input) => ipcRenderer.invoke('getAnalysis', ...input),
   getFixtures: () => ipcRenderer.invoke('getFixtures'),

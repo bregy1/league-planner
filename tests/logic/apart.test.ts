@@ -300,7 +300,6 @@ it('@spec SCOUT-010.S1 no own page changes with any call of the area "Team"', as
   await loaded()
   await teams.setPlayerRole(wrong!.id, 'TOP')
   await teams.renewTeam(saved.id)
-  await comparison.getFacts(saved.id, [])
   const { teams: choices } = await comparison.getTeamChoices()
   await comparison.getAnalysis(choices.map(({ id }) => id).slice(0, 2), [])
   await loaded()

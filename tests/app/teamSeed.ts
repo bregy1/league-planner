@@ -10,10 +10,11 @@ import type { Role } from '../../src/core/match'
 import { openStore } from '../../src/data/store'
 import { readMatch } from '../../src/sources/riot'
 import type { FakePlayer, FakeRiot } from '../fakeRiot'
+import { kits } from '../fakeSources'
 import { connect, dataFile, GOOD_KEY, launch, newFolder, startFakeRiot } from './helpers'
 
 const textsOf = (language: string) =>
-  Object.assign({}, ...['', '.teams', '.comparison', '.draft'].map((area) => JSON.parse(readFileSync(`src/ui/i18n/${language}${area}.json`, 'utf8')) as object)) as Record<string, string>
+  Object.assign({}, ...['', '.teams', '.comparison', '.draft', '.analysis'].map((area) => JSON.parse(readFileSync(`src/ui/i18n/${language}${area}.json`, 'utf8')) as object)) as Record<string, string>
 export const TEXTS = { en: textsOf('en'), de: textsOf('de') }
 /** A text of the app as the screen shows it, taken from its text files, so that a better wording breaks no test. */
 export function say(key: string, values: Record<string, string | number> = {}): string {
@@ -32,6 +33,20 @@ export async function openTeamPage(page: Page, name: 'Teams' | 'Overview' | 'Mat
 }
 
 /** A question on the page of a match, with its short answer. */
+/** The Overview with these teams, in the part with this name. One name: the own team against this one. */
+export async function openAnalysis(page: Page, part: 'plan' | 'pool' | 'facts' | 'players', ...teams: [] | [string] | [string, string]) {
+  await openTeamPage(page, 'Overview')
+  const second = page.locator('#an-second')
+  if (teams.length === 2) await page.getByLabel(say('ana.first'), { exact: true }).selectOption({ label: teams[0] })
+  if (teams.length > 0) await second.selectOption({ label: teams.at(-1)! })
+  await openPart(page, part)
+}
+export async function openPart(page: Page, part: 'plan' | 'pool' | 'facts' | 'players') {
+  const button = page.getByRole('group', { name: say('ana.parts') }).getByRole('button').nth(['plan', 'pool', 'facts', 'players'].indexOf(part))
+  await button.click()
+  await expect(button).toHaveAttribute('aria-pressed', 'true')
+}
+
 export const ask = (page: Page, question: Question) => page.locator(`[data-ask=${question}]`)
 /** The full answer below the open question. */
 export const answerBox = (page: Page) => page.getByRole('group', { name: /^Answer: / })
@@ -102,6 +117,8 @@ export interface SeedPlayer {
   /** Somebody Riot knows already, with other games than the written ones. */
   known?: FakePlayer
   games: SeedGames[]
+  /** Mastery points by champion. */
+  mastery?: Record<number, number>
 }
 
 export interface SeedTeam {
@@ -154,7 +171,7 @@ export async function seedTeams(folder: string, riot: FakeRiot, teams: SeedTeam[
       await store.fixtures.add({ teamId, date: dayIn(inDays), league: 'alpine', withDraft: true, fearless: true }, 'us', now)
     }
     const stored = (await store.teams.list()).find(({ id }) => id === teamId)!
-    for (const [i, { rank, games, me, known: player }] of players.entries()) {
+    for (const [i, { rank, games, mastery = {}, me, known: player }] of players.entries()) {
       if (me) continue
       const fake = player ?? riot.player(players[i]!.name, 'EUW', 'euw1', rank)
       const account = stored.players.find((each) => each.name === players[i]!.name)!.accounts[0]!
@@ -166,7 +183,7 @@ export async function seedTeams(folder: string, riot: FakeRiot, teams: SeedTeam[
       for (const { champion, games: count, wins, role = by.role, daysAgo, against } of games) {
         for (let n = 0; n < count; n++) await write([by], { championId: champion, role, win: isWon(n, count, wins), against: { [role]: BYSTANDER, ...against } }, daysAgo)
       }
-      await store.saveMastery(account.id, [], now)
+      await store.saveMastery(account.id, Object.entries(mastery).map(([id, points]) => ({ championId: Number(id), points, lastPlayedAt: null })), now)
     }
     for (const { players: names, champions, games, wins } of together) {
       const by = names.map((each) => known.get(each)!)
@@ -179,8 +196,17 @@ export async function seedTeams(folder: string, riot: FakeRiot, teams: SeedTeam[
   store.close()
 }
 
+/** What the champions can do is known, as after a complete round at Community Dragon. The app must be closed. */
+export async function seedKits(folder: string) {
+  const opened = openStore(dataFile(folder), 'drizzle')
+  if (!opened.ok) throw new Error(opened.problem)
+  for (const kit of kits()) await opened.store.saveKit(kit, '16.24', Date.now())
+  await opened.store.recordSuccess('communityDragon', Date.now(), '16.24')
+  opened.store.close()
+}
+
 /** A started app that has a key and no own account. `seed` writes into the data file before the start. */
-export async function withSeed(seed: (folder: string, riot: FakeRiot) => Promise<void>) {
+export async function withSeed(seed: (folder: string, riot: Awaited<ReturnType<typeof startFakeRiot>>) => Promise<void>) {
   const riot = await startFakeRiot()
   const folder = newFolder()
   const first = await launch(folder, riot.url)

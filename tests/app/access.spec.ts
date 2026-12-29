@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { QUESTIONS } from '../../src/core/draft'
 import { addAccount, firstKey, GOOD_KEY, launch, newFolder, startFakeRiot, updated } from './helpers'
 import { withGames } from './seed'
-import { ask, openTeamPage, say, seedTeams, withSeed } from './teamSeed'
+import { ask, openPart, openTeamPage, say, seedKits, seedTeams, withSeed } from './teamSeed'
 
 /** Every text whose contrast with its background is below 4.5 : 1. */
 function lowContrast(page: Page) {
@@ -476,16 +476,19 @@ const unnamed = (page: Page) =>
   )
 
 test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 the pages Teams, Overview and Matches work by keyboard, with contrast and without colour', async () => {
-  const { page, stop } = await withSeed((folder, riot) =>
-    seedTeams(folder, riot, [
+  // Three players of each team, so that there is a plan.
+  const more = (names: [string, string]) => names.map((name, i) => ({ name, role: (['JUNGLE', 'MIDDLE'] as const)[i]!, games: [{ champion: i ? 103 : 62, games: 12, wins: 6 }] }))
+  const { page, stop } = await withSeed(async (folder, riot) => {
+    await seedTeams(folder, riot, [
       {
         kind: 'enemy',
         name: 'Alpenfalken',
-        players: [{ name: 'Granitkopf', role: 'TOP', games: [{ champion: 122, games: 20, wins: 14 }, { champion: 266, games: 8, wins: 2 }] }],
+        players: [{ name: 'Granitkopf', role: 'TOP', games: [{ champion: 122, games: 20, wins: 14 }, { champion: 266, games: 8, wins: 2 }] }, ...more(['Lawine', 'Quarz'])],
       },
-      { kind: 'own', name: 'own', players: [{ name: 'Steinbock', role: 'TOP', games: [{ champion: 89, games: 20, wins: 12 }] }] },
-    ]),
-  )
+      { kind: 'own', name: 'own', players: [{ name: 'Steinbock', role: 'TOP', games: [{ champion: 89, games: 20, wins: 12 }] }, ...more(['Zimtstern', 'Halm'])] },
+    ])
+    await seedKits(folder)
+  })
   async function check(name: string) {
     const contrast = await lowContrast(page)
     expect(contrast.checked, name).toBeGreaterThan(4)
@@ -521,6 +524,17 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 the pages Teams, Overvi
   const heading = page.getByRole('heading', { level: 1 })
   await side.getByRole('button', { name: 'Overview', exact: true }).focus()
   await page.keyboard.press('Enter')
+  await expect(page.getByRole('group', { name: say('ana.parts') })).toBeVisible()
+  await check('overview of one team')
+  await page.locator('#an-second').focus()
+  await page.locator('#an-second').selectOption({ label: 'Alpenfalken' })
+  // The keyboard stays on the place of the second team, although another field stands there now.
+  await expect(page.getByLabel(say('ana.second'))).toBeFocused()
+  for (const part of ['plan', 'pool', 'facts'] as const) {
+    await openPart(page, part)
+    await check(`overview, ${part}`)
+  }
+  await openPart(page, 'players')
   const board = page.getByRole('region', { name: say('comparison.board') })
   await expect(board).toBeVisible()
   await check('overview')

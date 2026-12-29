@@ -4,7 +4,7 @@ import { seasonOf, type Role } from './match'
 import type { RegionId } from './regions'
 import { parseRiotId } from './rules'
 import type { Champion, PublicState, Rank } from './types'
-import type { Fact, Met, PairId, PlayedPair } from './draft'
+import type { Met, PairId, PlayedPair } from './draft'
 
 export const TEAM_KINDS = ['own', 'enemy'] as const
 export type TeamKind = (typeof TEAM_KINDS)[number]
@@ -346,15 +346,3 @@ export interface ComparisonPage extends NextMatch {
   public: PublicState
 }
 
-/** There is no enemy team in the list. */
-export type NoMatch = { kind: 'noTeam'; own: { id: string } | null }
-
-/** SCR-facts and SCR-player: both teams without any draft, and the facts. spec: SCOUT-012, SCOUT-023, DRAFT-008 */
-export interface FactsPage extends Omit<ComparisonPage, 'kind'> {
-  kind: 'facts'
-  /** At least one game of somebody is there, by side. */
-  known: Record<'them' | 'us', boolean>
-  /** The most useful first. */
-  facts: Fact[]
-}
-export type Facts = FactsPage | NoMatch

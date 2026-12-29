@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { ALL_CHAMPIONS, type GameOptions } from '../fakeRiot'
 import { enterKey, GOOD_KEY, launch, newFolder, startFakeRiot, updated } from './helpers'
 import { seed, seedPublic } from './seed'
-import { answerBox, ask, cutOff, openTeamPage, resize, say, seedTeams, withSeed } from './teamSeed'
+import { answerBox, ask, cutOff, openAnalysis, openTeamPage, resize, say, seedTeams, withSeed } from './teamSeed'
 
 const [AHRI, ZED] = [103, 238]
 const HOUR = 3_600_000
@@ -261,7 +261,7 @@ test('@spec SET-013.S1 SET-013.S2 SET-013.S4 the tables of a player and the answ
     }
   }
 
-  await openTeamPage(page, 'Overview')
+  await openAnalysis(page, 'players', 'Alpenfalken')
   await page.getByRole('region', { name: say('comparison.board') }).getByRole('button', { name: /^Granitkopf / }).click()
   const champions = page.getByRole('table', { name: say('player.champions', { name: 'Granitkopf' }) })
   await expect(champions.locator('tbody tr')).toHaveCount(16)

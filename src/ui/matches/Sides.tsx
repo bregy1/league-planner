@@ -5,8 +5,10 @@ import type { FixtureGame, Side } from '../../core/fixture'
 import { ROLES, type Role } from '../../core/match'
 import type { Lane } from '../../core/team'
 import type { Champion } from '../../core/types'
+import { Filled } from '../analysis/words'
 import { Artwork, Portrait } from '../Champion'
 import { Choice } from '../Choice'
+import { PlayerName } from '../comparison/PlayerName'
 import { count, wholeNumber } from '../time'
 import { Tip } from '../Tip'
 import { inOrder, type Slot } from './entry'
@@ -119,7 +121,7 @@ export function Five({ side, advice, ordered, lanes, turn, slot, onSlot, onRemov
             <span className="caption">
               <b>{champion.name}</b>
               <small>
-                {who(t, { player, role })}
+                <Filled text={who(t, { player: player && '{who}', role })} parts={{ who: player && <PlayerName {...{ player, role, side }} champion={champion.id} /> }} />
                 {ordered && ` · ${t('match.pick.number', { n: wholeNumber(locale, i + 1) })}`}
               </small>
             </span>
@@ -184,7 +186,11 @@ function StillOpen({ places, lanes, attempt, locale }: StillOpenProps) {
           return (
             <li key={place.role} data-role={place.role}>
               <span className="whose">
-                {t(`role.${place.role}`)} {place.player && <small>{place.player.name}</small>}
+                {t(`role.${place.role}`)} {place.player && (
+                  <small>
+                    <PlayerName player={place.player} role={place.role} side="them" />
+                  </small>
+                )}
               </span>
               {shown.length === 0 ? (
                 <span className="dim">{t('source.none')}</span>

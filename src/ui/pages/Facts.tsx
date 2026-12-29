@@ -1,157 +1,176 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Role } from '../../core/match'
-import type { FactsPage, TeamMatch } from '../../core/team'
-import { Bar } from '../comparison/Bar'
+import type { TeamMatch } from '../../core/team'
+import { BringsBox } from '../analysis/BringsBox'
+import { Lanes } from '../analysis/Lanes'
+import { Plans } from '../analysis/Plans'
+import { Pool } from '../analysis/Pool'
+import { Questions } from '../analysis/Questions'
+import { SECOND, TeamsBar } from '../analysis/TeamsBar'
+import { useTeamWords, type OpenWho } from '../analysis/words'
 import { isFocusLost } from '../comparison/focus'
-import { NoOwn, NoTeam } from '../comparison/Missing'
 import { isMarked } from '../comparison/marks'
-import { Notes } from '../comparison/Notes'
-import { inTab, opened, withTab } from '../comparison/openPlayers'
-import { idOfTarget, Ten, type Target } from '../comparison/Ten'
+import { NoOwn } from '../comparison/Missing'
+import { OpensPlayers } from '../comparison/PlayerName'
+import { Ten } from '../comparison/Ten'
 import { Unplaced } from '../comparison/Unplaced'
-import { useFacts } from '../comparison/useFacts'
+import { useAnalysis, type Analysed } from '../comparison/useAnalysis'
 import { pictureAttempt } from '../PageBar'
-import type { Marked, OpenPlayer, Side, TeamProps } from '../teams'
-import { count } from '../time'
-import { Player } from './Player'
+import { PageName } from '../PageName'
+import { PARTS, type Marked, type Order, type Part, type Side, type TeamProps } from '../teams'
+import { ago, count } from '../time'
+import { Tip } from '../Tip'
+import { useNow } from '../useNow'
 
-/** What was clicked, and how far the page was scrolled. */
-interface Left {
-  id: string
-  top: number
-}
-const frame = () => document.querySelector('.page')
-
-/** SCR-facts, the overview of the team. A player takes its place until "Back". spec: SCOUT-012, SCOUT-020, SCOUT-023, DRAFT-008 */
+/** SCR-facts, the overview of the team: one team, or two side by side. spec: SCOUT-012, SCOUT-025 to SCOUT-030, DRAFT-008 */
 export function Facts(props: TeamProps) {
-  const { view, onView, onPage } = props
-  const page = useFacts(props)
-  const [all, setAll] = useState(false)
-  const left = useRef<Left | null>(null)
-  const { player } = view
-  const away = player !== null || view.tab !== null
-  /** spec: SCOUT-023.S2 */
-  useLayoutEffect(() => {
-    if (away || !left.current) return
-    const { id, top } = left.current
-    left.current = null
-    frame()?.scrollTo({ top })
-    // Whoever chose something in the sidebar stays there.
-    if (isFocusLost()) (document.getElementById(id) ?? document.querySelector<HTMLElement>('.page h1'))?.focus({ preventScroll: true })
-  }, [away])
-
-  if (player) {
-    return (
-      <Player
-        key={`${player.team} ${player.player}`}
-        {...props}
-        open={player}
-        onOpen={(next) => onView({ ...view, player: next })}
-        onBack={() => {
-          // The page was left before it was shown again, so nothing is remembered.
-          left.current ??= { id: idOfTarget({ player: { id: player.player }, champion: null }), top: 0 }
-          onView({ ...view, player: null })
-        }}
-        onKeep={() => onView(inTab(view, player))}
-      />
-    )
-  }
-  if (!page) return null
-  if (page.kind === 'noTeam') return <NoTeam page="facts" own={page.own} onTeams={() => onPage('teams')} />
-  return <Overview {...props} {...{ page, all }} onAll={setAll} onLeave={(id) => (left.current = { id, top: frame()?.scrollTop ?? 0 })} />
+  const answer = useAnalysis(props)
+  return answer ? <Overview {...props} {...answer} /> : null
 }
 
-interface OverviewProps extends TeamProps {
-  page: FactsPage
-  all: boolean
-  onAll(all: boolean): void
-  /** A player is about to take the place of this page. `id`: of what was clicked. */
-  onLeave(id: string): void
-}
-
-function Overview({ status, sync, locale, view, onView, onPage, page, all, onAll, onLeave }: OverviewProps) {
+function Overview({ status, sync, locale, view, onView, onPage, choices, page }: TeamProps & Analysed) {
   const { t } = useTranslation()
   const [said, say] = useState('')
+  const [all, setAll] = useState(false)
   const attempt = pictureAttempt(status, sync)
-  const { team, lanes, own } = page
+  const words = useTeamWords(page?.teams ?? [])
   const onTeams = () => onPage('teams')
 
   const heading = useRef<HTMLHeadingElement>(null)
   /** What has the focus. With new numbers it can move to another place, or go. spec: NFR-ACC-001.S1 */
   const held = useRef<string | null>(null)
   useEffect(() => {
-    if (held.current === null || view.tab !== null || !isFocusLost()) return
+    if (held.current === null || view.tab !== null || view.player || !isFocusLost()) return
     const target = document.getElementById(held.current) ?? heading.current
     target?.focus({ preventScroll: true })
   })
 
-  /** spec: SCOUT-023.S1, SCOUT-023.S3 */
-  function open(player: OpenPlayer, id: string, tab: boolean) {
-    if (tab) {
-      say(t('tabs.said', { name: player.name }))
-      return onView(withTab(view, player))
-    }
-    onLeave(id)
-    onView(opened({ ...view, team: team.id }, player))
+  // Which teams are shown is said once they are there.
+  const shown = words.map(({ name }) => name)
+  const before = useRef(shown.join())
+  useEffect(() => {
+    if (before.current === shown.join()) return
+    before.current = shown.join()
+    if (shown.length > 0) say(t(shown.length === 1 ? 'ana.said.alone' : 'ana.said.two', { name: shown[0], other: shown[1] }))
+  }, [shown.join()])
+
+  function choose(analysed: string[]) {
+    // The button that removed the team is gone with it.
+    held.current = SECOND
+    onView({ ...view, analysed, poolOf: 0 })
   }
-  const openTarget = ({ side, role, player: { id, name }, champion }: Target, tab: boolean) =>
-    open({ team: team.id, player: id, name, role, side, champion }, idOfTarget({ player: { id }, champion }), tab)
+
+  const openPlayer = useContext(OpensPlayers)
+  const open: OpenWho = ({ id: player, name, role }, i, champion, _, tab) => {
+    const team = page!.teams[i]!
+    // The details of an enemy name our answers, those of one of us how they stand against the enemy. spec: SCOUT-023.S4
+    const enemy = team.own ? (page!.teams.find(({ own }) => !own)?.id ?? null) : team.id
+    openPlayer({ team: enemy, player, name, role, side: team.own ? 'us' : 'them', champion }, tab)
+  }
 
   /** spec: SCOUT-020 */
   function play(role: Role, side: Side, player: { id: string; name: string }) {
-    const { choice } = lanes.find((lane) => lane.role === role)!
-    const others = (view.lineups[team.id] ?? []).filter((id) => !choice[side].some((each) => each.id === id))
-    // From here on this team stays, also when another one gets an earlier match.
-    onView({ ...view, team: team.id, lineups: { ...view.lineups, [team.id]: [...others, player.id] } })
+    const { choice } = page!.lanes.find((lane) => lane.role === role)!
+    const team = page!.teams.find((each) => each.side === side)!.id
+    const others = (view.lineups[team] ?? []).filter((id) => !choice[side].some((each) => each.id === id))
+    onView({ ...view, lineups: { ...view.lineups, [team]: [...others, player.id] } })
     say(t('comparison.said.plays', { name: player.name, role: t(`role.${role}`) }))
   }
 
   function mark(marked: Marked) {
-    const stand = lanes.flatMap(({ theirs, ours }) => [...theirs, ...ours]).filter((use) => isMarked(use, marked)).length
+    const stand = page!.lanes.flatMap(({ theirs, ours }) => [...theirs, ...ours]).filter((use) => isMarked(use, marked)).length
     onView({ ...view, marked })
     say(marked === 'all' ? t('over.said.all') : t('over.said.marked', count(locale, stand)))
   }
+  function sort(order: Order) {
+    onView({ ...view, order })
+    say(t(`only.said.${order}`))
+  }
 
   /** The newest game is the one to go on with. */
-  async function openMatch(match: TeamMatch | null) {
+  async function openMatch(team: string, match: TeamMatch | null) {
     const { fixtures } = match ? await window.api.getFixtures() : { fixtures: [] }
     const game = fixtures.find(({ id }) => id === match?.id)?.games.at(-1)?.number ?? 1
-    onView({ ...view, fixture: match && { id: match.id, game } })
+    onView({ ...view, team, fixture: match && { id: match.id, game } })
     onPage('matches')
   }
 
+  const isAlone = page?.teams.length === 1
+  const nameOf = (part: Part) => t(part === 'plan' && isAlone ? 'ana.part.plan.alone' : part === 'plan' && !page!.teams[0]!.own ? 'ana.part.plan.theirs' : `ana.part.${part}`)
+  const props = { onOpen: open, attempt, locale }
   return (
-    <div
-      className="comparison"
-      onFocus={({ target }) => (held.current = target.id || null)}
-      onBlur={() => (held.current = null)}
-    >
-      <Bar
-        {...{ heading, locale }}
-        match={page}
-        onTeam={(id) => onView({ ...view, team: id })}
-        onRenew={() => {
-          void window.api.renewTeam(team.id)
-          say(t('comparison.said.renew', { name: team.name }))
-        }}
-        onMatch={(match) => void openMatch(match)}
-      />
+    <div className="comparison" onFocus={({ target }) => (held.current = target.id || null)} onBlur={() => (held.current = null)}>
+      <header className="bar">
+        <div className="top">
+          <PageName page="facts" heading={heading} />
+          <span className="hint">{t('ana.before')}</span>
+          {page && (
+            <Checked
+              loading={page.teams.some(({ loading }) => loading)}
+              // Of two teams the older one: that is what there is to renew.
+              loadedAt={page.teams.reduce((old: number | null, { loadedAt }) => (old === null || loadedAt === null ? null : Math.min(old, loadedAt)), page.teams[0]!.loadedAt)}
+              onRenew={() => {
+                for (const { id } of page.teams) void window.api.renewTeam(id)
+                say(t('comparison.said.renew', { name: shown.join(', ') }))
+              }}
+            />
+          )}
+        </div>
+      </header>
       <p className="said" role="status">
         {said}
       </p>
-      {!own && <NoOwn onTeams={onTeams} />}
-      <Unplaced names={page.unplaced} />
-      <div className="ov-work">
-        <Ten {...{ page, all, onAll, attempt, locale }} marked={view.marked} onMarked={mark} onOpen={openTarget} onPlay={play} />
-        <Notes
-          {...{ page, onTeams, attempt, locale }}
-          onOpen={({ who }, id, tab) => {
-            const { name } = lanes.find(({ role }) => role === who!.role)!.choice[who!.side].find((each) => each.id === who!.player)!
-            open({ team: team.id, name, ...who! }, id, tab)
-          }}
-        />
-      </div>
+      <TeamsBar {...{ choices, page, locale }} onChoose={choose} onMatch={(team, match) => void openMatch(team, match)} />
+      {!choices.teams.some(({ own }) => own) && <NoOwn onTeams={onTeams} />}
+      {page && (
+        <>
+          <div className="an-parts" role="group" aria-label={t('ana.parts')}>
+            {PARTS.map((part) => (
+              <button key={part} type="button" aria-pressed={view.part === part} onClick={() => onView({ ...view, part })}>
+                {nameOf(part)}
+              </button>
+            ))}
+          </div>
+          <Unplaced names={page.unplaced} teams={page.teams} />
+          {view.part === 'plan' && (
+            <>
+              <Plans {...props} page={page} />
+              {page.edges && <Lanes {...props} page={page} edges={page.edges} />}
+              {page.brings && <BringsBox {...{ page, locale }} rows={page.brings} />}
+            </>
+          )}
+          {view.part === 'pool' && (
+            <Pool
+              {...{ ...props, page }}
+              team={view.poolOf}
+              onTeam={(poolOf) => onView({ ...view, poolOf })}
+              onlySafe={view.onlySafe}
+              onOnlySafe={(onlySafe) => onView({ ...view, onlySafe })}
+            />
+          )}
+          {view.part === 'facts' && <Questions {...props} {...{ page, onTeams }} />}
+          {view.part === 'players' && <Ten {...props} {...{ page, all }} onAll={setAll} marked={view.marked} onMarked={mark} order={view.order} onOrder={sort} onPlay={play} />}
+        </>
+      )}
     </div>
+  )
+}
+
+/** How old the data is. */
+function Checked({ loadedAt, loading, onRenew }: { loadedAt: number | null; loading: boolean; onRenew(): void }) {
+  const { t } = useTranslation()
+  const now = useNow()
+  return (
+    <span className="end">
+      <span className="hint">
+        {loadedAt === null
+          ? t(loading ? 'comparison.games.follow' : 'comparison.checked.never')
+          : t(loading ? 'comparison.checked.more' : 'comparison.checked', { ago: ago(t, loadedAt, now) })}
+      </span>
+      <Tip text={t('comparison.renew.meaning')} onClick={onRenew}>
+        {t('comparison.renew')}
+      </Tip>
+    </span>
   )
 }

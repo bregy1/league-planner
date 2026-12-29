@@ -3,7 +3,7 @@ import { openStore } from '../../src/data/store'
 import type { FakePlayer, FakeRiot, GameOptions } from '../fakeRiot'
 import { addAccount, connect, dataFile, launch, newFolder, startFakeRiot, updated } from './helpers'
 import { seed, withGames } from './seed'
-import { dayIn, enterEnemy, openSolo, openTeamPage, paste, pasteField, say, seedTeams, shoot, teamLoaded, withSeed } from './teamSeed'
+import { dayIn, enterEnemy, openAnalysis, openPart, openSolo, openTeamPage, paste, pasteField, say, seedTeams, shoot, teamLoaded, withSeed } from './teamSeed'
 
 const HOUR = 3_600_000
 /** So many ranked games on one champion in one role, the newest an hour ago. */
@@ -136,7 +136,9 @@ test('@spec SCOUT-003.S1 SCOUT-003.S2 SCOUT-003.S3 the own team with "you: all y
   await enterEnemy(page, 'Bergwoelfe', ['Quarz#EUW'])
   await teamLoaded(page, 'Bergwoelfe', 1)
   await openTeamPage(page, 'Overview')
-  await expect(page.getByRole('region', { name: 'Both teams by role' })).toContainText('Quarz')
+  await page.getByLabel(say('ana.first')).selectOption({ label: 'Bergwoelfe' })
+  await openPart(page, 'players')
+  await expect(page.getByRole('region', { name: say('comparison.board.alone') })).toContainText('Quarz')
   await expect(page.getByRole('main')).toContainText('Your own team is missing')
   await shoot(app, page, 'comparison-no-own')
   await page.getByRole('button', { name: 'Open teams' }).first().click()
@@ -276,7 +278,7 @@ test('@spec SCOUT-024.S1 SCOUT-024.S2 one player of the own team is the captain,
   await expect(own.getByRole('listitem').filter({ has: labels })).toContainText('Lina Captain')
   await shoot(app, page, 'teams-captain')
 
-  await openTeamPage(page, 'Overview')
+  await openAnalysis(page, 'players', 'Bergwoelfe')
   await expect(labels).toHaveCount(1)
   await expect(page.getByRole('button', { name: /Lina Captain/ })).toBeVisible()
   await shoot(app, page, 'overview-captain')

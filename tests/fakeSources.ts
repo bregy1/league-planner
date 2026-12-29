@@ -43,6 +43,10 @@ const KITS: Record<number, [number, number, number, 'melee' | 'ranged', string, 
   89: [1, 3, 3, 'melee', 'Initiator', 'Crowd Control'],
 }
 
+/** The same as the app stores it. */
+export const kits = () =>
+  Object.entries(KITS).map(([id, [damage, durability, crowdControl, attackType, ...tags]]) => ({ championId: Number(id), ...{ damage, durability, crowdControl, tags }, ranged: attackType === 'ranged' }))
+
 /** The one enemy of other roles on every page of Lolalytics: Aatrox. */
 const OTHER_ROLES = 266
 

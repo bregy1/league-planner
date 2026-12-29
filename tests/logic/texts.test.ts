@@ -24,7 +24,7 @@ import { COLUMNS } from '../../src/ui/Breakdown'
 import { FOLDER_DONE, FOLDER_PROBLEM } from '../../src/ui/StorageFolder'
 import { type BanValue, type TeamPlayer, type TeamProblem, type TeamWait } from '../../src/core/team'
 import { FIXTURE_LEAGUES } from '../../src/core/fixture'
-import { MARKED } from '../../src/ui/teams'
+import { MARKED, ORDERS, PARTS } from '../../src/ui/teams'
 import { startI18n, TEXTS } from '../../src/ui/i18n'
 import { ago, date, dateTime, day, decimal, wholeNumber } from '../../src/ui/time'
 
@@ -162,11 +162,13 @@ it('@spec NFR-INTL-001 every text key that is put together while running exists'
     ...['them', 'us', 'both'].map((about) => `facts.side.${about}`),
     ...FACT_KINDS.flatMap((kind) => [`facts.${kind}`, ...(means[kind]?.map((each) => `facts.${kind}.why.${each}`) ?? [`facts.${kind}.why`])]),
     ...['loses', 'few', 'plain'].map((kind) => `advice.reason.${kind}`),
-    ...FACT_QUESTIONS.map((question) => `team.ask.${question}`),
-    ...BRINGS.flatMap((trait) => [`team.brings.${trait}`, ...['us', 'them', 'named'].map((side) => `team.follows.${trait}.${side}`), ...['us', 'them'].map((side) => `team.why.nobody.${trait}.${side}`)]),
-    ...TRAITS.map((trait) => `team.why.can.${trait}`),
-    ...PLANS.flatMap((plan) => [...['us', 'them'].map((side) => `team.plan.${plan}.${side}`), `team.unclear.${plan}`, `team.else.${plan}`, `team.stop.${plan}`]),
-    ...['us', 'them', 'named'].flatMap((side) => [`team.why.fights.${side}`, `team.why.fights.${side}_zero`]),
+    ...FACT_QUESTIONS.map((question) => `ask.${question}`),
+    ...BRINGS.flatMap((trait) => ['brings', 'brings.say', 'brings.care', 'plan.reason.nobody', 'plan.reason.care', 'alone.most', 'alone.nobody'].map((part) => `${part}.${trait}`)),
+    ...TRAITS.map((trait) => `plan.reason.can.${trait}`),
+    ...PLANS.flatMap((plan) => [`plan.${plan}`, `plan.stop.${plan}`]),
+    ...['ahead', 'split'].map((kind) => `plan.reason.${kind}`),
+    ...PARTS.map((part) => `ana.part.${part}`),
+    ...ORDERS.flatMap((order) => [`only.order.${order}`, `only.said.${order}`]),
     ...['hard', 'easy'].map((kind) => `counter.kind.${kind}`),
     ...SOURCES.map((source) => `source.${source}`),
     ...checks.map((check) => `pool.check.${check}`),

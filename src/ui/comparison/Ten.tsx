@@ -1,62 +1,76 @@
-import { useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useState, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { AnalysisPage } from '../../core/analysis'
+import { ONLY_MASTERY } from '../../core/compare'
 import type { Role } from '../../core/match'
-import type { ChampionUse, FactsPage, Lane, LanePlayer } from '../../core/team'
+import type { ChampionUse, Lane, LanePlayer, OnlyMastery } from '../../core/team'
 import { FEW } from '../../core/types'
+import { lookOf, type Look, type OpenWho } from '../analysis/words'
 import { Portrait } from '../Champion'
 import { Choice } from '../Choice'
-import { MARKED, type Marked, type Side } from '../teams'
+import { MARKED, ORDERS, type Marked, type Order, type Side } from '../teams'
 import { count, day } from '../time'
 import { Tip } from '../Tip'
 import { useNow } from '../useNow'
 import { points, show } from '../values'
-import { isOpen, rankName, SIDES, usesOf } from './chosen'
+import { isOpen, rankName, usesOf } from './chosen'
 import { HIGH, isHigh, isMany, isMarked, shownOf } from './marks'
 import { opensPlayer } from './openPlayers'
 
 /** spec: SCOUT-012.S2 */
 const MOST = 6
+/** So many champions without a ranked game are seen at once. spec: SCOUT-012.S12 */
+const MOST_BY_MASTERY = 2
 
-/** A player in a role, and perhaps one of their champions. */
-export interface Target {
-  side: Side
-  role: Role
-  player: { id: string; name: string }
-  champion: number | null
-}
-/** Also the ID of its button, so that the keyboard finds back to it. */
-export const idOfTarget = ({ player: { id }, champion }: { player: { id: string }; champion: number | null }) => (champion === null ? `who-${id}` : `who-${id}-${champion}`)
+/** The ID of the button of a player or of one of their champions, so that the keyboard finds back to it. */
+const idOf = (player: string, champion: number | null) => (champion === null ? `who-${player}` : `who-${player}-${champion}`)
 
 interface Props {
-  page: FactsPage
+  page: AnalysisPage
   marked: Marked
   onMarked(marked: Marked): void
   /** All champions are shown, not only the most played. */
   all: boolean
   onAll(all: boolean): void
-  onOpen(target: Target, tab: boolean): void
+  order: Order
+  onOrder(order: Order): void
+  onOpen: OpenWho
   onPlay(role: Role, side: Side, player: { id: string; name: string }): void
   attempt: string
   locale: string
 }
 
-/** Five roles from top to support, each with the enemy above and our player below. spec: SCOUT-012 */
-export function Ten({ page, marked, onMarked, all, onAll, onPlay, ...props }: Props) {
+/** Five roles from top to support, with the player of the first team above. spec: SCOUT-012 */
+export function Ten({ page, marked: chosen, onMarked, all, onAll, order, onOrder, onPlay, ...props }: Props) {
   const { t } = useTranslation()
   const { locale } = props
-  const more = page.lanes.some((lane) => SIDES.some((side) => usesOf(lane, side).length > MOST))
-  const sides = page.own ? SIDES : (['them'] as const)
+  const { teams } = page
+  const more = page.lanes.some((lane) => teams.some(({ side }) => usesOf(lane, side).length > MOST || (lane[side]?.onlyMastery.length ?? 0) > MOST_BY_MASTERY))
+  const isAlone = teams.length === 1
+  // What both teams play is a question for two teams.
+  const marks = MARKED.filter((each) => !isAlone || each !== 'both')
+  const marked = marks.includes(chosen) ? chosen : 'all'
   return (
-    <section className="ov-ten" aria-label={t('comparison.board')}>
+    <section className="ov-ten" aria-label={t(isAlone ? 'comparison.board.alone' : 'comparison.board')}>
       <div className="ov-marks" role="group" aria-label={t('over.marks')}>
         <span className="dim" aria-hidden="true">
           {t('over.marks')}
         </span>
-        {MARKED.map((each) => (
+        {marks.map((each) => (
           <button key={each} type="button" aria-pressed={marked === each} onClick={() => onMarked(each)}>
             {t(`over.marks.${each}`)}
           </button>
         ))}
+        <span className="dim ov-order" aria-hidden="true">
+          {t('only.order')}
+        </span>
+        <span className="choice" role="group" aria-label={t('only.order')}>
+          {ORDERS.map((each) => (
+            <button key={each} type="button" aria-pressed={order === each} onClick={() => onOrder(each)}>
+              {t(`only.order.${each}`)}
+            </button>
+          ))}
+        </span>
         {more && (
           <button type="button" className="ov-all" aria-expanded={all} onClick={() => onAll(!all)}>
             {all ? t('comparison.all.fewer', { n: MOST }) : t('comparison.all')}
@@ -65,13 +79,12 @@ export function Ten({ page, marked, onMarked, all, onAll, onPlay, ...props }: Pr
       </div>
       <div className="ov-lanes">
         {page.lanes.map((lane) => (
-          <section key={lane.role} className="ov-lane" aria-label={t(`role.${lane.role}`)} data-alone={!page.own || undefined}>
+          <section key={lane.role} className="ov-lane" aria-label={t(`role.${lane.role}`)} data-alone={isAlone || undefined}>
             <header>
               <h2>{t(`role.${lane.role}`)}</h2>
-              <Stand lane={lane} side="them" open={isOpen(page, lane, 'them')} onPlay={onPlay} />
             </header>
-            {sides.map((side) => (
-              <Half key={side} {...{ lane, side, all, marked, onPlay }} open={isOpen(page, lane, side)} {...props} />
+            {teams.map(({ side }, i) => (
+              <Half key={side} {...{ lane, side, all, marked, order, onPlay }} team={i as 0 | 1} look={lookOf(teams, i)} open={isOpen(page, lane, side)} {...props} />
             ))}
           </section>
         ))}
@@ -81,8 +94,9 @@ export function Ten({ page, marked, onMarked, all, onAll, onPlay, ...props }: Pr
           <b className="ov-tag solid">{t('over.otp')}</b> {t('over.otp.legend')}
         </span>
         <span>{t('over.mastery.legend')}</span>
-        <span>{t('comparison.legend.both')}</span>
+        {!isAlone && <span>{t('comparison.legend.both')}</span>}
         <span>{t('over.few.legend', { few: FEW })}</span>
+        <span>{t('only.legend', { n: points(t, locale, ONLY_MASTERY) })}</span>
         <span>{t('over.winRate.legend')}</span>
         <span>{t('over.open.legend')}</span>
       </p>
@@ -126,41 +140,68 @@ function Stand({ lane, side, open, onPlay }: SideProps) {
   )
 }
 
-type HalfProps = SideProps & Pick<Props, 'all' | 'marked' | 'onOpen' | 'attempt' | 'locale'>
+interface HalfProps extends SideProps, Pick<Props, 'all' | 'marked' | 'order' | 'onOpen' | 'attempt' | 'locale'> {
+  /** The place in the teams of the page. */
+  team: 0 | 1
+  look: Look
+}
+
+/** One row of a player: a champion that was played, or one that is known by its mastery only. */
+type Row = { champion: ChampionUse['champion']; mastery: number | null; use: ChampionUse | null }
+
+/** In the order that was chosen, and not more than fit. spec: SCOUT-012.S2, SCOUT-012.S12, SCOUT-012.S13 */
+function rowsOf(uses: ChampionUse[], only: OnlyMastery[], order: Order, marked: Marked, all: boolean): Row[] {
+  const played = uses.map((use): Row => ({ champion: use.champion, mastery: use.mastery, use }))
+  const rest = only.map((each): Row => ({ ...each, use: null }))
+  if (order === 'mastery') {
+    const rows = [...played, ...rest].sort((a, b) => (b.mastery ?? 0) - (a.mastery ?? 0))
+    return all ? rows : rows.slice(0, MOST)
+  }
+  if (all) return [...played, ...rest]
+  const shown = shownOf(uses, MOST, marked)
+  return [...played.filter(({ use }) => shown.includes(use!)), ...rest.slice(0, MOST_BY_MASTERY)]
+}
 
 /** One player: who, and below that what they play. */
-function Half({ lane, side, open, all, marked, onPlay, onOpen, attempt, locale }: HalfProps) {
+function Half({ lane, side, team, look, open, all, marked, order, onPlay, onOpen, attempt, locale }: HalfProps) {
   const { t } = useTranslation()
   const player = lane[side]
   const [last, setLast] = useState<number | null>(null)
-  const uses: ChampionUse[] = usesOf(lane, side)
-  const shown = all ? uses : shownOf(uses, MOST, marked)
+  const shown = rowsOf(usesOf(lane, side), player?.onlyMastery ?? [], order, marked, all)
   const stop = shown.find(({ champion }) => champion.id === last) ?? shown[0]
-  const target = (champion: number | null): Target => ({ side, role: lane.role, player: player!, champion })
+  /** For the button of the player, or of a champion of theirs. */
+  const opens = (champion: number | null) => {
+    const { id, name } = player!
+    const button = idOf(id, champion)
+    return { id: button, ...opensPlayer((tab) => onOpen({ id, name, role: lane.role }, team, champion, button, tab)) }
+  }
   return (
     <>
-      <div className={`ov-player ${side}`}>
-        {player ? <Who player={player} target={target(null)} onOpen={onOpen} locale={locale} /> : <b>{t(open ? 'comparison.open' : 'comparison.nobody')}</b>}
-        {side === 'us' && <Stand {...{ lane, side, open, onPlay }} />}
-        {side === 'them' && player?.also && <Also also={player.also} locale={locale} />}
+      <div className={`ov-player ${look}`}>
+        {player ? <Who player={player} opens={opens(null)} locale={locale} /> : <b>{t(open ? 'comparison.open' : 'comparison.nobody')}</b>}
+        <Stand {...{ lane, side, open, onPlay }} />
+        {look !== 'us' && player?.also && <Also also={player.also} locale={locale} />}
       </div>
       {/* spec: SCOUT-012.S7 */}
       {!player || shown.length === 0 ? (
-        <p className={`ov-list none ${side}`}>{t(whyEmpty(player, open))}</p>
+        <p className={`ov-list none ${look}`}>{t(whyEmpty(player, open))}</p>
       ) : (
-        <ul className={`ov-list ${side}`} aria-label={t(`comparison.list.${side}`, { name: player.name })} onKeyDown={move}>
-          {shown.map((use) => (
-            <Use
-              key={use.champion.id}
-              {...{ use, onOpen, attempt, locale }}
-              target={target(use.champion.id)}
-              byMastery={player.stage === 'mastery'}
-              faded={!isMarked(use, marked)}
+        <ul className={`ov-list ${look}`} aria-label={t(`comparison.list.${side}`, { name: player.name })} onKeyDown={move}>
+          {shown.map((row) => {
+            const { champion, mastery, use } = row
+            const button = {
+              ...opens(champion.id),
               // One tab stop for the whole list; the arrow keys move inside. spec: NFR-ACC-001.S1
-              reachable={use === stop}
-              onReach={() => setLast(use.champion.id)}
-            />
-          ))}
+              tabIndex: row === stop ? 0 : -1,
+              onFocus: () => setLast(champion.id),
+            }
+            const faded = !isMarked(use ?? { games: 0, mastery, oneTrick: false, both: false }, marked)
+            return use ? (
+              <Use key={champion.id} {...{ use, button, faded, attempt, locale }} byMastery={player.stage === 'mastery'} />
+            ) : (
+              <ByMastery key={champion.id} {...{ champion, button, faded, attempt, locale }} mastery={mastery!} />
+            )
+          })}
         </ul>
       )}
     </>
@@ -185,12 +226,12 @@ function move(event: KeyboardEvent<HTMLUListElement>) {
 }
 
 /** Rank and games, without saying who is better. spec: SCOUT-012.S3 */
-function Who({ player, target, onOpen, locale }: { player: LanePlayer; target: Target; locale: string } & Pick<Props, 'onOpen'>) {
+function Who({ player, opens, locale }: { player: LanePlayer; opens: ButtonHTMLAttributes<HTMLButtonElement>; locale: string }) {
   const { t } = useTranslation()
   const { name, accounts, substitute, captain, stage, gamesInRole, few } = player
   const games = t('stat.games', count(locale, gamesInRole))
   return (
-    <Tip id={idOfTarget(target)} className="ov-who" text={t('over.open')} {...opensPlayer((tab) => onOpen(target, tab))}>
+    <Tip className="ov-who" text={t('over.open')} {...opens}>
       <b>
         {name} {captain && <small className="captain">{t('teams.captain')}</small>}
       </b>
@@ -212,21 +253,21 @@ function Also({ also: { role, champion, games }, locale }: { also: NonNullable<L
   )
 }
 
-interface UseProps extends Pick<Props, 'onOpen' | 'attempt' | 'locale'> {
+interface RowProps extends Pick<Props, 'attempt' | 'locale'> {
+  button: ButtonHTMLAttributes<HTMLButtonElement>
+  faded: boolean
+}
+interface UseProps extends RowProps {
   use: ChampionUse
-  target: Target
   /** The games are still to come (SCOUT-013). */
   byMastery: boolean
-  faded: boolean
-  reachable: boolean
-  onReach(): void
 }
 
 /** A number that stands out is brighter and heavier. spec: SCOUT-012.S10 */
 const Strong = ({ high, children }: { high: boolean; children: ReactNode }) => (high ? <b>{children}</b> : children)
 
 /** One champion of a player, the picture as large as its share. spec: SCOUT-012.S1, SCOUT-012.S4, SCOUT-012.S9 */
-function Use({ use, target, byMastery, faded, reachable, onReach, onOpen, attempt, locale }: UseProps) {
+function Use({ use, button, byMastery, faded, attempt, locale }: UseProps) {
   const { t } = useTranslation()
   const { champion, games, winRate, share, both, oneTrick, isNew } = use
   const about = useAbout(use, byMastery, locale)
@@ -245,15 +286,7 @@ function Use({ use, target, byMastery, faded, reachable, onReach, onOpen, attemp
   const look = ['ov-use', few && 'few', both && 'both', faded && 'faded']
   return (
     <li>
-      <Tip
-        id={idOfTarget(target)}
-        className={look.filter(Boolean).join(' ')}
-        label={spoken.filter(Boolean).join(', ')}
-        text={about}
-        tabIndex={reachable ? 0 : -1}
-        onFocus={onReach}
-        {...opensPlayer((tab) => onOpen(target, tab))}
-      >
+      <Tip className={look.filter(Boolean).join(' ')} label={spoken.filter(Boolean).join(', ')} text={about} {...button}>
         <span className="ov-face" style={{ width: size, height: size }}>
           <Portrait champion={champion} attempt={attempt} />
         </span>
@@ -274,6 +307,35 @@ function Use({ use, target, byMastery, faded, reachable, onReach, onOpen, attemp
               <Strong high={isHigh(use)}>◆ {mastery}</Strong>
             </span>
           )}
+        </span>
+      </Tip>
+    </li>
+  )
+}
+
+/** A champion without a ranked game: nobody knows in which role. spec: SCOUT-012.S12, SCOUT-012.S14 */
+function ByMastery({ champion, mastery, button, faded, attempt, locale }: RowProps & OnlyMastery) {
+  const { t } = useTranslation()
+  const shown = points(t, locale, mastery)
+  return (
+    <li>
+      <Tip
+        className={`ov-use only ${faded ? 'faded' : ''}`}
+        label={[champion.name, t('only.none'), t('comparison.use.mastery', { n: shown })].join(', ')}
+        text={t('only.meaning')}
+        {...button}
+      >
+        <span className="ov-face" style={{ width: 24, height: 24 }}>
+          <Portrait champion={champion} attempt={attempt} />
+        </span>
+        <span className="ov-text">
+          <span className="ov-name">
+            <span>{champion.name}</span>
+          </span>
+          <span>{t('only.none')}</span>
+          <span>
+            <Strong high={isHigh({ mastery })}>◆ {shown}</Strong>
+          </span>
         </span>
       </Tip>
     </li>

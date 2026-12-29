@@ -46,10 +46,10 @@ export const matchName = (t: TFunction, language: string, { team, date }: Pick<F
 
 /**
  * "Sat 16 Jan". In the language of the page, because it has words in it; the order is the one of Europe.
- * Another year than the present one is named.
+ * The year is named only when the day is more than half a year away, else it is clear.
  */
 export function matchDay(language: string, date: string, now = Date.now()): string {
   const at = new Date(`${date}T12:00:00`)
-  const year = at.getFullYear() === new Date(now).getFullYear() ? undefined : 'numeric'
+  const year = Math.abs(at.getTime() - now) < 183 * 24 * 3_600_000 ? undefined : 'numeric'
   return new Intl.DateTimeFormat(language === 'en' ? 'en-GB' : language, { weekday: 'short', day: 'numeric', month: 'short', year }).format(at).replaceAll(',', '')
 }

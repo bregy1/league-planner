@@ -4,7 +4,7 @@ import type { Role } from '../../core/match'
 import type { ArchivedTeam, Team, TeamPlayer } from '../../core/team'
 import { Dialog } from '../Dialog'
 import { PageName } from '../PageName'
-import type { TeamProps } from '../teams'
+import { comparedWith, type TeamProps } from '../teams'
 import { draftOf, editingOf, isChanged, newDraft, useEditing, type Draft } from '../teams/draft'
 import { EnemyTeams } from '../teams/EnemyTeams'
 import { OwnTeam } from '../teams/OwnTeam'
@@ -108,7 +108,7 @@ export function Teams({ status, sync, locale, view, onView, onPage }: TeamProps)
   }
   /** spec: SCOUT-012.S8 */
   function compare({ id }: { id: string }) {
-    onView({ ...view, team: id, player: null })
+    onView({ ...comparedWith(view, id), team: id, player: null })
     onPage('facts')
   }
   function remove({ id, name }: { id: string; name: string }) {

@@ -384,7 +384,6 @@ function start() {
   handleData('loadSeason', teamInputs.team, (service, ...input) => service.loadSeason(...input))
   handleData('setPlayerRole', teamInputs.setPlayerRole, (service, ...input) => service.setPlayerRole(...input))
   handleData('correctRiotId', teamInputs.correctRiotId, (service, ...input) => service.correctRiotId(...input))
-  handleData('getFacts', teamInputs.getFacts, (service, ...input) => service.getFacts(...input))
   handleData('getTeamChoices', teamInputs.getTeamChoices, (service) => service.getTeamChoices())
   handleData('getAnalysis', teamInputs.getAnalysis, (service, ...input) => service.getAnalysis(...input))
   handleData('getFixtures', fixtureInputs.getFixtures, (service) => service.getFixtures())

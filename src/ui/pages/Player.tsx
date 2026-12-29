@@ -1,17 +1,19 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { ChampionUse, LanePlayer, OurChampion, TheirChampion } from '../../core/team'
+import type { ChampionUse, LanePlayer, OnlyMastery, OurChampion, TheirChampion } from '../../core/team'
 import { Artwork, Portrait } from '../Champion'
 import { called, isOpen, usesOf } from '../comparison/chosen'
 import { Accounts, Against, Answers, Good, Help, Takes } from '../comparison/Details'
 import { isFocusLost } from '../comparison/focus'
 import { sortUses, USE_COLUMNS, type UseColumn } from '../comparison/sortUses'
 import { useAbout } from '../comparison/Ten'
-import { usePlayer, type PlayerPage } from '../comparison/useFacts'
+import { usePlayer, type PlayerPage } from '../comparison/useAnalysis'
 import { pictureAttempt } from '../PageBar'
 import { PageName } from '../PageName'
 import { PageSymbol } from '../PageSymbol'
+import { RoleSymbol } from '../RoleSymbol'
 import { Scroll } from '../Scroll'
+import type { TeamPage } from '../Shell'
 import { SortHeading, type Sorting } from '../SortHeading'
 import type { OpenPlayer, TeamProps } from '../teams'
 import { count, day, wholeNumber } from '../time'
@@ -19,17 +21,19 @@ import { useNow } from '../useNow'
 import { points, Points, show } from '../values'
 
 interface Props extends TeamProps {
+  /** Whose place it takes, or above which its tab is. */
+  page: TeamPage
   open: OpenPlayer
   /** Another champion of the player was chosen. */
   onOpen(open: OpenPlayer): void
-  /** In the place of the overview: the way back. Without it the page is in a tab. */
-  onBack?(): void
+  /** Back to the page, or the tab goes. */
+  onClose(): void
+  /** Goes on in a tab. Without it the page is in one. */
   onKeep?(): void
-  onClose?(): void
 }
 
 /** SCR-player: everything one player plays, and what we have against it. spec: SCOUT-013 to SCOUT-017, SCOUT-023 */
-export function Player({ open, onOpen, onBack, onKeep, onClose, ...props }: Props) {
+export function Player({ page, open, onOpen, onClose, onKeep, ...props }: Props) {
   const { t } = useTranslation()
   const { status, sync, locale, onPage } = props
   const found = usePlayer(props, open)
@@ -48,6 +52,9 @@ export function Player({ open, onOpen, onBack, onKeep, onClose, ...props }: Prop
   // The role can have changed since the tab was opened.
   const { name: title, role } = found && now ? { name: now.name, role: found.lane.role } : open
   const name = called(t, { name: title, role })
+  const isOurs = open.side === 'us'
+  const enemy = found?.page.teams.find(({ own }) => !own)?.name
+  const team = isOurs ? t('ana.own') : enemy
   // The tab says the same.
   useEffect(() => {
     if (title !== open.name || role !== open.role) onOpen({ ...open, name: title, role })
@@ -56,30 +63,25 @@ export function Player({ open, onOpen, onBack, onKeep, onClose, ...props }: Prop
     <div className="comparison">
       <header className="bar">
         <div className="top">
-          {onBack ? (
-            <PageName page="facts" inside={name} {...{ onBack, heading }} />
+          {onKeep ? (
+            <PageName {...{ page, heading }} inside={name} onBack={onClose} />
           ) : (
-            <div className="pageName" data-page="facts">
-              <PageSymbol page="facts" />
+            <div className="pageName" data-page={page}>
+              <PageSymbol page={page} />
               <h1 ref={heading} tabIndex={-1}>
                 {name}
               </h1>
             </div>
           )}
-          {found && <span className="hint">{open.side === 'us' ? t('player.ours', { name: found.page.team.name }) : found.page.team.name}</span>}
           <span className="end">
-            {onKeep && found && (
-              <button type="button" onClick={onKeep}>
-                {t('player.keep')}
-              </button>
-            )}
-            {onClose && (
-              <>
-                <span className="hint">{t('player.stays')}</span>
-                <button type="button" onClick={onClose}>
-                  {t('player.close')}
+            {!onKeep ? (
+              <span className="hint">{t('player.stays')}</span>
+            ) : (
+              found && (
+                <button type="button" onClick={onKeep}>
+                  {t('player.keep')}
                 </button>
-              </>
+              )
             )}
           </span>
         </div>
@@ -91,10 +93,27 @@ export function Player({ open, onOpen, onBack, onKeep, onClose, ...props }: Prop
         <section className="panel">
           <h2>{t('player.gone.title')}</h2>
           <p>{t('player.gone')}</p>
-          <button className="primary" type="button" onClick={onBack ?? onClose}>
-            {t(onBack ? 'player.back' : 'player.close')}
+          <button className="primary" type="button" onClick={onClose}>
+            {t(onKeep ? 'nav.back' : 'player.close')}
           </button>
         </section>
+      )}
+      {found && now && (
+        <header className={`pl-head ${open.side}`}>
+          <RoleSymbol role={role} />
+          <div>
+            <p className="pl-name">{title}</p>
+            <p>
+              {/* Told apart by the word and the frame, not only by the colour. spec: SCOUT-023.S5 */}
+              <b className="pl-team">{team}</b>
+              <b>{t(`role.${role}`)}</b>
+              {isOurs && enemy && <span>{t('player.against', { name: enemy })}</span>}
+            </p>
+          </div>
+          <button type="button" className="pl-close" aria-label={t('player.close')} title={t('player.close')} onClick={onClose}>
+            <span aria-hidden="true">×</span>
+          </button>
+        </header>
       )}
       {found && now && (
         <Shown
@@ -124,9 +143,12 @@ interface ShownProps {
 function Shown({ found: { page, lane }, open: { side, champion }, player, onTeams, onChoose, attempt, locale }: ShownProps) {
   const { t } = useTranslation()
   const uses = usesOf(lane, side)
+  const only = player.onlyMastery.find((each) => each.champion.id === champion)
   // The one that was chosen can have gone, for example with another role. spec: SCOUT-023.S1
-  const use = uses.find((each) => each.champion.id === champion) ?? uses[0]
+  const use = only ? undefined : (uses.find((each) => each.champion.id === champion) ?? uses[0])
+  const rows = [...uses, ...player.onlyMastery]
   const byMastery = player.stage === 'mastery'
+  const hasOwn = page.teams.some(({ own }) => own)
   const their = side === 'them' ? (use as TheirChampion | undefined) : undefined
   const our = side === 'us' ? (use as OurChampion | undefined) : undefined
   const parts = { lane, attempt, locale }
@@ -134,14 +156,15 @@ function Shown({ found: { page, lane }, open: { side, champion }, player, onTeam
     <div className="pl-work">
       <div className={`pl-main ${side}`}>
         {use && <Large {...{ use, player, byMastery, attempt, locale }} />}
+        {only && <LargeByMastery {...{ only, attempt, locale }} />}
         {byMastery && <p className="pl-line">{t(use ? 'player.follow' : 'comparison.nothing.yet')}</p>}
-        {player.stage === 'nothing' && !use && <p className="pl-line">{t('comparison.nothing')}</p>}
+        {player.stage === 'nothing' && uses.length === 0 && <p className="pl-line">{t('comparison.nothing')}</p>}
         {player.also && (
           <p className="pl-line">
             {t('player.also', { ...count(locale, player.also.games), role: t(`role.${player.also.role}`), champion: player.also.champion.name })}
           </p>
         )}
-        {uses.length > 0 && <Champions {...{ uses, use: use!, player, byMastery, onChoose, attempt, locale }} />}
+        {rows.length > 0 && <Champions {...{ rows, chosen: only ?? use, player, byMastery, onChoose, attempt, locale }} />}
       </div>
       <div className="pl-beside">
         {their && (
@@ -155,14 +178,14 @@ function Shown({ found: { page, lane }, open: { side, champion }, player, onTeam
               </section>
             )}
             <section className="part">
-              <Answers {...parts} own={page.own !== null} open={isOpen(page, lane, 'us')} their={their} onTeams={onTeams} />
-              {page.own && !byMastery && <Help {...{ page, attempt, locale }} role={lane.role} foe={their.champion} />}
+              <Answers {...parts} own={hasOwn} open={isOpen(page, lane, 'us')} their={their} onTeams={onTeams} />
+              {hasOwn && !byMastery && <Help {...{ page, attempt, locale }} role={lane.role} foe={their.champion} />}
             </section>
           </>
         )}
         {our && !lane.them && (
           <section className="part">
-            <p className="dim">{t(isOpen(page, lane, 'them') ? 'comparison.open.text' : 'comparison.nobody.text')}</p>
+            <p className="dim">{t(page.teams.length === 1 ? 'player.noEnemy' : isOpen(page, lane, 'them') ? 'comparison.open.text' : 'comparison.nobody.text')}</p>
           </section>
         )}
         {our && (
@@ -190,6 +213,21 @@ interface UseProps {
   byMastery: boolean
   attempt: string
   locale: string
+}
+
+/** A champion without a ranked game: only its points are known. spec: SCOUT-012.S14, SCOUT-023.S6 */
+function LargeByMastery({ only: { champion, mastery }, attempt, locale }: { only: OnlyMastery; attempt: string; locale: string }) {
+  const { t } = useTranslation()
+  return (
+    <div className="pl-shot">
+      <Artwork key={champion.id} champion={champion} attempt={attempt} />
+      <div>
+        <h2>{champion.name}</h2>
+        <p>{[t('only.none'), t('comparison.use.mastery', { n: points(t, locale, mastery) })].join(' · ')}</p>
+        <p className="pl-about">{t('only.meaning')}</p>
+      </div>
+    </div>
+  )
 }
 
 /** The chosen champion with its picture. */
@@ -228,13 +266,15 @@ function Marks({ use: { oneTrick, isNew, both } }: Pick<UseProps, 'use'>) {
   )
 }
 
-interface ChampionsProps extends UseProps {
-  uses: ChampionUse[]
+interface ChampionsProps extends Omit<UseProps, 'use'> {
+  /** Those that were played first. */
+  rows: (ChampionUse | OnlyMastery)[]
+  chosen: ChampionUse | OnlyMastery | undefined
   onChoose: ShownProps['onChoose']
 }
 
-/** spec: SCOUT-023.S4 */
-function Champions({ uses, use: chosen, player, byMastery, onChoose, attempt, locale }: ChampionsProps) {
+/** spec: SCOUT-023.S4, SCOUT-023.S6 */
+function Champions({ rows, chosen, player, byMastery, onChoose, attempt, locale }: ChampionsProps) {
   const { t } = useTranslation()
   const now = useNow()
   const [chosenSorting, onSort] = useState<Sorting<UseColumn> | null>(null)
@@ -244,7 +284,7 @@ function Champions({ uses, use: chosen, player, byMastery, onChoose, attempt, lo
   )
   const none = t('source.none')
   return (
-    <Scroll rows={uses.length} label={t('player.champions', { name: player.name })}>
+    <Scroll rows={rows.length} label={t('player.champions', { name: player.name })}>
       <table className="games pl-table" aria-label={t('player.champions', { name: player.name })}>
         <thead>
           <tr>
@@ -253,17 +293,31 @@ function Champions({ uses, use: chosen, player, byMastery, onChoose, attempt, lo
           </tr>
         </thead>
         <tbody>
-          {sortUses(uses, sorting).map((use) => {
-            const { champion, games, share, winRate, plays, mastery, last14Days, lastPlayedAt, few } = use
-            const isChosen = use === chosen
+          {sortUses(rows, sorting).map((row) => {
+            const { champion, mastery } = row
+            const isChosen = row === chosen
+            const name = (
+              <button type="button" className="champion" aria-current={isChosen || undefined} onClick={() => onChoose(champion)}>
+                <Portrait champion={champion} attempt={attempt} />
+                <span>{champion.name}</span>
+              </button>
+            )
+            if (!('games' in row)) {
+              return (
+                <tr key={champion.id} data-chosen={isChosen || undefined} data-few data-only>
+                  <th scope="row">{name}</th>
+                  <td colSpan={USE_COLUMNS.indexOf('mastery')}>{t('only.none')}</td>
+                  <td className="number">{points(t, locale, mastery)}</td>
+                  <td colSpan={USE_COLUMNS.length - USE_COLUMNS.indexOf('mastery') - 1} />
+                </tr>
+              )
+            }
+            const { games, share, winRate, plays, last14Days, lastPlayedAt, few } = row
             return (
               <tr key={champion.id} data-chosen={isChosen || undefined} data-few={(few && !byMastery) || undefined}>
                 <th scope="row">
-                  <button type="button" className="champion" aria-current={isChosen || undefined} onClick={() => onChoose(champion)}>
-                    <Portrait champion={champion} attempt={attempt} />
-                    <span>{champion.name}</span>
-                  </button>
-                  <Marks use={use} />
+                  {name}
+                  <Marks use={row} />
                 </th>
                 <td className="number">{byMastery ? none : wholeNumber(locale, games)}</td>
                 <td className="number">{byMastery ? none : show(t, locale, 'winRate', 100 * share, 0)}</td>

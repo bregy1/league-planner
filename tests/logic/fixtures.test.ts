@@ -296,7 +296,8 @@ it('refuses inputs the screens must not send', () => {
   const match = { id: null, teamId: 't', date: '2027-01-16', league: 'alpine', withDraft: true, fearless: true }
   expect(saveFixture.safeParse([match]).success).toBe(true)
   expect(saveFixture.safeParse([{ ...match, league: 'other' }]).success).toBe(false)
-  expect(teamInputs.getFacts.safeParse([null, Array(21).fill('a')]).success).toBe(false)
+  expect(teamInputs.getAnalysis.safeParse([['own', 't'], []]).success).toBe(true)
+  for (const wrong of [[[], []], [['a', 'b', 'c'], []], [['a'], Array(501).fill('a')]]) expect(teamInputs.getAnalysis.safeParse(wrong).success).toBe(false)
 })
 
 /** Writes into the data file past the app. */

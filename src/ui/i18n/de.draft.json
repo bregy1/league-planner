@@ -401,7 +401,7 @@
   "facts.shared.why": "Wer zuerst wählt, hat die Auswahl. In einer Fearless-Serie ist ein gewählter Champion danach weg.",
   "facts.bench": "Falls {{name}} statt {{other}} spielt, erwartet <b>{{champions}}</b>.",
   "facts.bench.alone": "Falls {{name}} spielt, erwartet <b>{{champions}}</b>.",
-  "facts.bench.why": "{{share}} der Spiele. Wähle oben bei der Rolle den Ersatz, um den Unterschied zu sehen.",
+  "facts.bench.why": "{{share}} der Spiele. Wähle unter Spieler den Ersatz, um den Unterschied zu sehen.",
   "facts.early": "{{name}} gewinnt <b>{{share}}</b> der Spiele unter 25 Minuten und {{rest}} der längeren.",
   "facts.early.why": "Gebt keinen frühen Vorsprung her und spielt auf ein langes Spiel.",
   "facts.late": "{{name}} gewinnt <b>{{share}}</b> der Spiele ab 25 Minuten und {{rest}} der kürzeren.",

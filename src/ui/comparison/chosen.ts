@@ -5,8 +5,6 @@ import type { ComparisonPage, Lane, OurChampion, TheirChampion } from '../../cor
 import type { Rank } from '../../core/types'
 import type { Side } from '../teams'
 
-export const SIDES: Side[] = ['them', 'us']
-
 /** Both the draft and the overview have these. */
 export type Lanes = Pick<ComparisonPage, 'lanes'>
 

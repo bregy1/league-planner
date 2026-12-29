@@ -241,10 +241,11 @@ describe('the words of the page', () => {
     expect(percents(t, 'en-GB', [1 / 3, 1 / 3, 1 / 3]).map((share) => parseInt(share)).toSorted()).toEqual([33, 33, 34])
   })
 
-  it('the day of a match has its weekday, and the year only when it is another one', () => {
+  it('the day of a match has its weekday, and the year only when it is more than half a year away', () => {
     const now = new Date(2027, 0, 3).getTime()
     expect(matchDay('en', '2027-01-16', now)).toBe('Sat 16 Jan')
-    expect(matchDay('en', '2026-12-28', now)).toBe('Mon 28 Dec 2026')
+    expect(matchDay('en', '2026-12-28', now)).toBe('Mon 28 Dec')
+    expect(matchDay('en', '2026-05-04', now)).toBe('Mon 4 May 2026')
     expect(matchDay('de', '2027-01-16', now)).toMatch(/^Sa\.? 16\.? Jan\.?$/)
   })
 

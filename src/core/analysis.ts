@@ -134,6 +134,9 @@ export interface TeamChoice {
   match: TeamMatch | null
   archived: boolean
 }
+/** Stands for the own team in what is asked for, whether there is one or not. */
+export const OWN_TEAM = 'own'
+
 export interface TeamChoices {
   /** The own team first, then the others in the order of SCR-teams, those of the archive at the end. */
   teams: TeamChoice[]

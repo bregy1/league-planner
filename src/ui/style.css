@@ -584,8 +584,8 @@ h1:focus-visible {
   align-items: center;
   gap: 2px 18px;
   padding: 3px 14px;
-  font-family: 'IBM Plex Mono', monospace;
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--ink-dim);
   background: var(--frame);
   border-top: 1px solid var(--line);
@@ -1529,13 +1529,24 @@ h3 {
   background: none;
   border: 0;
 }
-/* Only for screen readers. */
-.guide .said {
+/* The symbol of a role in place of its name. */
+.roleSymbol {
+  position: relative;
+  display: inline-grid;
+}
+.roleSymbol svg {
+  width: 18px;
+  height: 18px;
+}
+/* Only for screen readers. What is said stays in the page, so that every change in it is read out. */
+.roleSymbol > span,
+.said {
   position: absolute;
   width: 1px;
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
+  white-space: nowrap;
 }
 .detail .in {
   display: grid;

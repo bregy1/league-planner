@@ -20,15 +20,6 @@
   padding: 0;
   list-style: none;
 }
-/* Only for screen readers. It stays in the page, so that every change in it is read out. */
-.comparison .said {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
 /* Boxes that hide their overflow would cut a ring that stands outside. */
 .pl-main :focus-visible,
 .pl-beside :focus-visible {
@@ -77,13 +68,7 @@
   color: var(--ink-head);
 }
 
-/* SCR-facts: ten players, and beside them what stands out. Its names begin with "ov-". */
-.ov-work {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 322px;
-  gap: 12px;
-  align-items: start;
-}
+/* The part "Players" of SCR-facts. Its names begin with "ov-". */
 .ov-marks {
   display: flex;
   flex-wrap: wrap;
@@ -94,6 +79,9 @@
 }
 .ov-marks > span {
   margin-inline-end: 4px;
+}
+.ov-marks .ov-order {
+  margin-inline: 14px 4px;
 }
 .ov-marks button {
   height: 26px;
@@ -157,8 +145,14 @@
   background: var(--them);
 }
 .ov-player.us {
-  margin-top: 6px;
   background: var(--us);
+}
+.ov-player.other {
+  background: var(--other);
+}
+/* The second team. */
+.ov-list + .ov-player {
+  margin-top: 6px;
 }
 .ov-player > b {
   display: block;
@@ -220,6 +214,11 @@
 }
 .ov-list.us {
   background: var(--us-ground);
+}
+.ov-list.other {
+  background: var(--other-ground);
+}
+.ov-list:last-child {
   border-radius: 0 0 4px 4px;
 }
 .comparison .ov-list.none {
@@ -291,6 +290,12 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* Without a ranked game: a dashed frame around the picture. spec: SCOUT-012.S12 */
+.ov-use.only .ov-face {
+  outline: 1px dashed var(--ink-dim);
+  outline-offset: 2px;
+}
+.ov-use.only .ov-name,
 .ov-use.few .ov-name {
   font-weight: 400;
   color: var(--ink-dim);
@@ -342,23 +347,6 @@
 }
 
 /* What stands out */
-.ov-notes {
-  overflow: hidden;
-  background: var(--panel);
-  border-radius: 4px;
-}
-.ov-notes h2 {
-  padding: 5px 10px;
-  font-size: 13px;
-  background: var(--head);
-}
-.ov-notes li + li {
-  border-top: 1px solid var(--ground);
-}
-.ov-notes > p {
-  padding: 8px 10px;
-  color: var(--ink-dim);
-}
 .ov-note {
   display: grid;
   grid-template-columns: 34px minmax(0, 1fr);
@@ -382,6 +370,10 @@
 .ov-note.us {
   background: var(--us-ground);
   border-color: var(--us-bar);
+}
+.ov-note.other {
+  background: var(--other-ground);
+  border-color: var(--other-bar);
 }
 button.ov-note:hover {
   box-shadow: inset 0 0 0 1px var(--ink-mute);
@@ -411,6 +403,9 @@ button.ov-note:hover {
 }
 .ov-note.us .ov-whose {
   color: var(--us-bar);
+}
+.ov-note.other .ov-whose {
+  color: var(--other-bar);
 }
 
 /* SCR-player: one player. Its names begin with "pl-". */
@@ -667,23 +662,6 @@ button.ov-note:hover {
   gap: 0 8px;
 }
 
-/* Narrow: what stands out comes below the players. */
-@media (width < 1340px) {
-  .ov-work {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .ov-notes ul {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 6px;
-  }
-  .ov-notes li + li {
-    border-top: 0;
-  }
-  .ov-notes li:nth-child(n + 3) {
-    border-top: 1px solid var(--ground);
-  }
-}
 @media (max-width: 1100px) {
   .pl-work {
     grid-template-columns: minmax(0, 1fr);
@@ -696,15 +674,7 @@ button.ov-note:hover {
     max-height: 32px;
   }
 }
-/* Only a zoomed window is as small as this: one column, and a bar that scrolls away. */
-@media (max-width: 800px) {
-  .ov-notes ul {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .ov-notes li + li {
-    border-top: 1px solid var(--ground);
-  }
-}
+/* Only a zoomed window is as low as this: a bar that scrolls away. */
 @media (max-height: 480px) {
   .comparison > .bar {
     position: static;

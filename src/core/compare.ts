@@ -59,7 +59,7 @@ export const GOOD_ANSWER = 1
 /** spec: SCOUT-013.S1 */
 const BY_MASTERY = 6
 /** spec: SCOUT-012.S12, A-123 — from so many points on, a champion without a ranked game is shown. */
-const ONLY_MASTERY = 50_000
+export const ONLY_MASTERY = 50_000
 
 /** One decimal, and never "-0". */
 export const round = (value: number) => Math.round(value * 10) / 10 + 0

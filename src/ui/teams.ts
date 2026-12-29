@@ -1,3 +1,4 @@
+import { OWN_TEAM } from '../core/analysis'
 import type { PairId, Question } from '../core/draft'
 import type { Role } from '../core/match'
 import type { Status, SyncState } from '../core/types'
@@ -9,10 +10,17 @@ export type Side = 'them' | 'us'
 export const MARKED = ['all', 'oneTrick', 'many', 'mastery', 'both'] as const
 export type Marked = (typeof MARKED)[number]
 
+/** The parts of SCR-facts, one at a time. */
+export const PARTS = ['plan', 'pool', 'facts', 'players'] as const
+export type Part = (typeof PARTS)[number]
+/** In which order the champions of a player stand there (SCOUT-012.S13). */
+export const ORDERS = ['games', 'mastery'] as const
+export type Order = (typeof ORDERS)[number]
+
 /** A player whose details are open (SCOUT-023). `champion`: null is the most played one. */
 export interface OpenPlayer {
-  /** The enemy team they were opened with, also for one of us. */
-  team: string
+  /** The enemy team they were opened with, also for one of us. Null: one of us, without an enemy. */
+  team: string | null
   player: string
   /** Name and role for the tab, as they were when it was opened. */
   name: string
@@ -23,14 +31,21 @@ export interface OpenPlayer {
 
 /** What the pages of the area Team keep while the app is open. */
 export interface TeamView {
-  /** The enemy team that was chosen. Null: the one with the next match. */
+  /** The enemy team that was chosen on SCR-teams. Null: the one with the next match. */
   team: string | null
+  /** The teams of SCR-facts, one or two, `OWN_TEAM` first (SCOUT-025). */
+  analysed: string[]
+  part: Part
+  /** In the part "pool": whose champions, by the place in the teams, and only those that are safe (SCOUT-029.S5, S6). */
+  poolOf: 0 | 1
+  onlySafe: boolean
+  order: Order
   /** The archive on SCR-teams is open (SCOUT-009.S6). */
   archive: boolean
-  /** By enemy team: players who take the place of the first line-up on SCR-facts (SCOUT-020). */
+  /** By team: players who take the place of the first line-up on SCR-facts (SCOUT-020). */
   lineups: Record<string, string[]>
   marked: Marked
-  /** SCR-player in the place of SCR-facts, with "Back". */
+  /** SCR-player in the place of the page, with "Back". */
   player: OpenPlayer | null
   /** SCR-player in tabs of their own, in the order in which they were opened. */
   tabs: OpenPlayer[]
@@ -45,8 +60,12 @@ export interface TeamView {
 }
 export const FIRST_TEAM_VIEW: TeamView = {
   ...{ team: null, archive: false, lineups: {}, marked: 'all' as const },
+  ...{ analysed: [OWN_TEAM], part: 'plan' as const, poolOf: 0 as const, onlySafe: false, order: 'games' as const },
   ...{ player: null, tabs: [], tab: null, fixture: null, ask: null, pair: 'bot' as const },
 }
+
+/** SCR-facts with the own team and this one, or with the own team alone. spec: SCOUT-025.S4 */
+export const comparedWith = (view: TeamView, team: string | null): TeamView => ({ ...view, analysed: team === null ? [OWN_TEAM] : [OWN_TEAM, team], poolOf: 0 })
 
 export interface TeamProps {
   status: Status

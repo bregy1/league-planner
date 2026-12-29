@@ -3,8 +3,9 @@ import { useTranslation } from 'react-i18next'
 import { resultAfter, withGame, withoutGame, type Fixture, type FixtureInput, type Result } from '../../core/fixture'
 import type { Champion } from '../../core/types'
 import { isFocusLost } from '../comparison/focus'
+import { EnemyOfMatch } from '../comparison/PlayerName'
 import { pictureAttempt } from '../PageBar'
-import type { TeamProps } from '../teams'
+import { comparedWith, type TeamProps } from '../teams'
 import { useAnswer } from '../useAnswer'
 import { Draft } from './Draft'
 import { FromRiot } from './FromRiot'
@@ -109,7 +110,7 @@ export function OpenMatch(props: Props) {
 
   const results = <Results result={game.result} onResult={setResult} />
   return (
-    <>
+    <EnemyOfMatch value={fixture.team.id}>
       <Head
         {...{ fixture, number, title, locale }}
         onList={toList}
@@ -123,6 +124,10 @@ export function OpenMatch(props: Props) {
         }}
         onFearless={(fearless) => settings({ fearless })}
         onDelete={remove}
+        onOverview={() => {
+          onView({ ...comparedWith(view, fixture.team.id), player: null })
+          onPage('facts')
+        }}
       />
       <FromRiot id={id} changes={[sync, status, fixture.date]} locale={locale} />
       <p className="said" role="status">
@@ -167,6 +172,6 @@ export function OpenMatch(props: Props) {
           )
         )}
       </div>
-    </>
+    </EnemyOfMatch>
   )
 }

@@ -1,7 +1,8 @@
 import { beforeEach, expect, it } from 'vitest'
 import { strengths } from '../../src/core/counters'
 import { ROLES, type Role } from '../../src/core/match'
-import { addDays, dayOf, type ComparisonPage, type FactsPage, type PlayerInput, type TeamInput } from '../../src/core/team'
+import { OWN_TEAM } from '../../src/core/analysis'
+import { addDays, dayOf, type ComparisonPage, type PlayerInput, type TeamInput } from '../../src/core/team'
 import { createComparison } from '../../src/main/comparison'
 import { wantedCounters } from '../../src/main/service'
 import { createTeamService } from '../../src/main/teamService'
@@ -42,11 +43,11 @@ async function loaded() {
   await world.idle()
 }
 
-/** Both teams as SCR-facts shows them. */
-async function compare(teamId: string | null = null, lineup: string[] = []): Promise<FactsPage> {
-  const page = await comparison().getFacts(teamId, lineup)
-  if (page.kind !== 'facts') throw new Error(page.kind)
-  return page
+/** Our team and an enemy as SCR-facts shows them. Without an ID it is the one of the next match. */
+async function compare(teamId: string | null = null, lineup: string[] = []) {
+  const id = teamId ?? (await comparison().getTeamChoices()).next!
+  const page = await analysis([OWN_TEAM, id], lineup)
+  return { ...page, team: page.teams.find((team) => team.id === id)!, facts: page.facts.flatMap(({ facts }) => facts) }
 }
 /** Both teams in the first game of the match against them, in which these champions are banned. */
 async function draftWithout(teamId: string, gone: number[]): Promise<ComparisonPage> {
@@ -112,7 +113,7 @@ it('@spec SCOUT-012.S1 SCOUT-014.S1 entering an enemy team leads to a filled com
 
   const page = await compare()
   expect(page.team).toMatchObject({ id, name: 'Owls', match: { league: 'alpine', daysLeft: 3 } })
-  expect(page).toMatchObject({ loading: false, own: { id: expect.any(String) }, loadedAt: expect.any(Number) })
+  expect(page.teams).toMatchObject([{ own: true, loading: false }, { own: false, loading: false, loadedAt: expect.any(Number) }])
   expect(page.lanes.map(({ role }) => role)).toEqual(ROLES)
   const top = page.lanes[0]!
   expect(top.them).toMatchObject({ name: 'Carry', games: 36, gamesInRole: 36, stage: 'games' })
@@ -163,56 +164,20 @@ it('@spec CNTR-001.S5 A-77 takes at most six champions of each player, and none 
   expect(wanted.map(({ championId }) => championId)).toEqual([AATROX, ...played.slice(0, 6)])
 })
 
-it('@spec SCOUT-003.S2 shows the enemy without an own team, and says when there is no enemy', async () => {
-  expect(await comparison().getFacts(null, [])).toEqual({ kind: 'noTeam', own: null })
-  play(person('Mate'), 'MIDDLE', AHRI, 3)
-  await saveOwn([member('Mate')])
-  await world.idle()
-  expect(await comparison().getFacts(null, [])).toEqual({ kind: 'noTeam', own: { id: expect.any(String) } })
-
-  world = await fresh()
+it('@spec SCOUT-003.S2 SCOUT-025.S5 shows the enemy without an own team', async () => {
+  expect(await comparison().getAnalysis([OWN_TEAM], [])).toBeNull()
   play(person('Foe'), 'TOP', DARIUS, 3)
   await save([member('Foe')])
   await world.idle()
   const page = await compare()
-  expect(page.own).toBeNull()
+  expect(page.teams.map(({ own }) => own)).toEqual([false])
   expect(page.lanes[0]).toMatchObject({ them: { name: 'Foe' }, us: null, ours: [] })
-})
-/** Another, empty world within one test. */
-async function fresh(): Promise<World> {
-  await world.close()
-  const next = createWorld({ withTeams: true })
-  await next.service.submitKey(KEY)
-  return next
-}
-
-it('@spec SCOUT-012.S8 asks for the next opponent when all are in the archive, and still compares a chosen one', async () => {
-  world.offline = true
-  const old = await save([member('A')], { name: 'Old', days: 0 })
-  await save([member('B')], { name: 'Older', days: -1 })
-  world.pass(15 * DAY)
-  expect(await comparison().getFacts(null, [])).toEqual({ kind: 'noTeam', own: null })
-  expect(await compare(old)).toMatchObject({ team: { id: old, match: { daysLeft: -15 } }, teams: [{ name: 'Old' }] })
-  await save([member('C')], { name: 'Next' })
-  expect((await compare()).teams.map(({ name }) => name)).toEqual(['Next'])
-  expect((await compare(old)).teams.map(({ name }) => name)).toEqual(['Next', 'Old'])
-})
-
-it('@spec SCOUT-012.S6 chooses the next match day, or the team that was chosen', async () => {
-  world.offline = true
-  const later = await save([member('A')], { name: 'Later', days: 9 })
-  await save([member('B')], { name: 'Past', days: -1 })
-  const next = await save([member('C')], { name: 'Next' })
-  expect((await compare()).team.id).toBe(next)
-  expect((await compare(later)).team.name).toBe('Later')
-  expect((await compare('deleted')).team.id).toBe(next)
-  expect((await compare()).teams.map(({ name }) => name)).toEqual(['Next', 'Later', 'Past'])
 })
 
 it('@spec SCOUT-013.S1 SCOUT-013.S2 shows mastery while the games are to come, and then the games', async () => {
   const foe = person('Foe', { [JINX]: 5_000, [DARIUS]: 90_000 })
   play(foe, 'TOP', DARIUS, 30)
-  let early: FactsPage | undefined
+  let early: Awaited<ReturnType<typeof compare>> | undefined
   // Riot lets 20 requests through, then the loader waits: rank and mastery are there, not yet 20 games.
   world.waiting = async () => {
     early ??= await compare()
@@ -225,7 +190,7 @@ it('@spec SCOUT-013.S1 SCOUT-013.S2 shows mastery while the games are to come, a
     [DARIUS, 90_000, null],
     [JINX, 5_000, null],
   ])
-  expect(early).toMatchObject({ loading: true, bans: [] })
+  expect(early).toMatchObject({ team: { loading: true }, bans: [] })
   const after = await lane('TOP')
   expect(after.them).toMatchObject({ stage: 'games', games: 30 })
   expect(after.theirs[0]!.ban).not.toBeNull()
@@ -269,10 +234,10 @@ it('@spec SCOUT-020.S1 SCOUT-020.S2 takes the substitute who was chosen, on both
 
 it('@spec SCOUT-008.S2 shows a past team that was never loaded as complete, not as loading', async () => {
   play(person('Foe', { [DARIUS]: 90_000 }), 'TOP', DARIUS, 3)
-  await save([member('Foe', { role: 'TOP' })], { days: -2 })
+  const id = await save([member('Foe', { role: 'TOP' })], { days: -2 })
   await world.idle()
-  const page = await compare()
-  expect(page).toMatchObject({ loading: false, loadedAt: null })
+  const page = await compare(id)
+  expect(page.team).toMatchObject({ loading: false, loadedAt: null })
   expect(page.lanes[0]!.them).toMatchObject({ stage: 'nothing', games: 0 })
 })
 
@@ -280,11 +245,11 @@ it('@spec SCOUT-012.S1 keeps the time of the last look while matches are still t
   play(person('Foe'), 'TOP', DARIUS, 3)
   await save([member('Foe')])
   await world.idle()
-  const { loadedAt } = await compare()
+  const { loadedAt } = (await compare()).team
   expect(loadedAt).toEqual(expect.any(Number))
   const [account] = await world.store.teams.followed()
   await world.store.addJobs(account!.id, ['EUW1_9999999999'], world.now())
-  expect(await compare()).toMatchObject({ loadedAt, loading: true })
+  expect((await compare()).team).toMatchObject({ loadedAt, loading: true })
 })
 
 it('@spec SCOUT-011.S5 names the players who have no role yet, of both teams', async () => {
@@ -320,11 +285,11 @@ it('@spec DRAFT-002.S3 DRAFT-003.S1 knows which games two of us played together,
   world.riot.play([carry, person('Friend')], { startedAt, minutes: 30, champions: [JINX, YASUO], roles: ['BOTTOM', 'MIDDLE'], win: true })
   world.riot.play([carry, helper], { startedAt: startedAt - HOUR, minutes: 3, remake: true, champions: [JINX, THRESH], roles: ['BOTTOM', 'UTILITY'], win: true, against: { MIDDLE: YASUO } })
   await saveOwn([member('Carry'), member('Helper')])
-  await save([member('Mage')])
+  const id = await save([member('Mage')])
   await loaded()
 
   const page = await compare()
-  expect(page.pairs).toMatchObject({ bot: [{ champions: [{ id: JINX }, { id: THRESH }], games: 11, wins: 7 }], mid: [], top: [] })
+  expect((await draftWithout(id, [])).pairs).toMatchObject({ bot: [{ champions: [{ id: JINX }, { id: THRESH }], games: 11, wins: 7 }], mid: [], top: [] })
   const met = page.met.filter(({ foe }) => foe === YASUO)
   expect(met).toHaveLength(2)
   expect(met).toContainEqual({ role: 'BOTTOM', player: 'Carry', champion: { id: JINX, name: 'Jinx' }, foe: YASUO, games: 11, wins: 7 })
@@ -332,7 +297,6 @@ it('@spec DRAFT-002.S3 DRAFT-003.S1 knows which games two of us played together,
 })
 
 it('@spec DRAFT-008.S1 DRAFT-008.S4 finds the facts in the stored games', async () => {
-  expect(await comparison().getFacts(null, [])).toEqual({ kind: 'noTeam', own: null })
   const duo = [person('Firn'), person('Nebel')]
   const id = await save([member('Firn'), member('Nebel')])
   await loaded()
@@ -347,7 +311,7 @@ it('@spec DRAFT-008.S1 DRAFT-008.S4 finds the facts in the stored games', async 
   await teams().renewTeam(id)
   await loaded()
   const page = await compare()
-  expect(page).toMatchObject({ team: { id, name: 'Owls', match: { daysLeft: 3 } }, own: null, loading: false, loadedAt: expect.any(Number) })
+  expect(page.team).toMatchObject({ id, name: 'Owls', match: { daysLeft: 3 }, loading: false, loadedAt: expect.any(Number) })
   const found = new Map(page.facts.map((fact) => [`${fact.kind} ${fact.players[0]!.name}`, fact]))
   expect(found.get('one Firn')).toMatchObject({ champions: [{ id: JINX }], shares: [1] })
   expect(found.get('duo Firn')).toMatchObject({ players: [{ name: 'Firn' }, { name: 'Nebel' }], numbers: [40, 40] })

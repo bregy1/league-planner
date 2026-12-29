@@ -401,7 +401,7 @@
   "facts.shared.why": "Whoever picks first has the choice. In a fearless series a picked champion is gone afterwards.",
   "facts.bench": "If {{name}} plays instead of {{other}}, expect <b>{{champions}}</b>.",
   "facts.bench.alone": "If {{name}} plays, expect <b>{{champions}}</b>.",
-  "facts.bench.why": "{{share}} of the games. Choose the substitute at the top of the role to see the difference.",
+  "facts.bench.why": "{{share}} of the games. Choose the substitute under Players to see the difference.",
   "facts.early": "{{name}} wins <b>{{share}}</b> of the games under 25 minutes, and {{rest}} of the longer ones.",
   "facts.early.why": "Give away no early lead, and play for a long game.",
   "facts.late": "{{name}} wins <b>{{share}}</b> of the games from 25 minutes on, and {{rest}} of the shorter ones.",

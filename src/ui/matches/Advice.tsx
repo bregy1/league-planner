@@ -2,13 +2,14 @@ import { useId, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AHEAD, LIKELY, type BanAdvice, type DraftAdvice, type Option, type RoleAdvice, type Step } from '../../core/advice'
 import { round } from '../../core/compare'
-import type { DraftPage, Fixture } from '../../core/fixture'
+import type { DraftPage, Fixture, Side } from '../../core/fixture'
 import type { Role } from '../../core/match'
 import { CARE, reasonsOf, type Reason } from '../../core/reasons'
 import { FEW } from '../../core/stats'
 import type { ComparisonPage } from '../../core/team'
 import type { Champion } from '../../core/types'
 import { Artwork, Portrait } from '../Champion'
+import { PlayerName } from '../comparison/PlayerName'
 import type { TeamProps } from '../teams'
 import { count, wholeNumber } from '../time'
 import { Tip } from '../Tip'
@@ -97,12 +98,16 @@ function List({ title, about, children }: { title: string; about: string; childr
   )
 }
 
-function Whose({ role, player }: { role: Role; player: { name: string } | null | undefined }) {
+function Whose({ role, side, player }: { role: Role; side: Side; player: { id: string; name: string } | null }) {
   const { t } = useTranslation()
   return (
     <span className="whose">
       {t(`role.${role}`)}
-      {player && <small>{player.name}</small>}
+      {player && (
+        <small>
+          <PlayerName {...{ player, role, side }} />
+        </small>
+      )}
     </span>
   )
 }
@@ -138,7 +143,7 @@ function OurPick({ advice, comparison, attempt, locale }: PartProps) {
           if (!best) {
             return (
               <div key={role} className="line quietLine" data-role={role}>
-                <Whose role={role} player={player} />
+                <Whose role={role} side="us" player={player} />
                 <span>{unclear(t, row, player?.name ?? '', comparison)}</span>
               </div>
             )
@@ -148,7 +153,7 @@ function OurPick({ advice, comparison, attempt, locale }: PartProps) {
           return (
             <div key={role} data-role={role}>
               <div className="line">
-                <Whose role={role} player={player} />
+                <Whose role={role} side="us" player={player} />
                 <Portrait champion={best.champion} attempt={attempt} />
                 <span className="what">
                   <b>{best.champion.name}</b>{' '}
@@ -312,7 +317,7 @@ function OurBan({ advice, comparison, attempt, locale }: PartProps) {
         <List key={title} title={title} about={t('advice.ban.about')}>
           {rows.map((ban) => (
             <div key={ban.champion.id} className="line">
-              <Whose role={ban.role} player={ban.player} />
+              <Whose role={ban.role} side="them" player={ban.player} />
               <Portrait champion={ban.champion} attempt={attempt} />
               <span className="what">
                 <b>{ban.champion.name}</b>{' '}
@@ -337,7 +342,7 @@ function TheirBan({ advice, comparison, attempt, locale }: PartProps) {
       {advice.risk.length === 0 && <div className="line quietLine only">{t(isKnown ? 'advice.risk.none' : 'advice.risk.unknown')}</div>}
       {advice.risk.slice(0, MOST.risks).map(({ champion, role, player, value, planB }) => (
         <div key={champion.id} className="line">
-          <Whose role={role} player={player} />
+          <Whose role={role} side="us" player={player} />
           <Portrait champion={champion} attempt={attempt} />
           <span className="what">
             <b>{champion.name}</b>
@@ -366,7 +371,7 @@ function TheirPick({ advice, comparison, attempt, locale }: PartProps) {
           }
           return (
             <div key={role} className="line quietLine" data-role={role}>
-              <Whose role={role} player={player} />
+              <Whose role={role} side="them" player={player} />
               {likely.length === 0 ? (
                 <span>{t(!player ? 'advice.missing.player' : them?.stage === 'mastery' ? 'advice.missing.wait' : 'advice.missing.games', { name: player?.name })}</span>
               ) : named.length === 0 ? (

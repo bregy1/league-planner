@@ -2,6 +2,7 @@ import type { Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 import { scoreOf, type Fixture } from '../../core/fixture'
 import { PageName } from '../PageName'
+import { PageSymbol } from '../PageSymbol'
 import { count, wholeNumber } from '../time'
 import { AskOnce } from './AskOnce'
 import { RemoveGame } from './RemoveGame'
@@ -21,11 +22,13 @@ interface Props {
   onWhen(changed: Pick<Fixture, 'date' | 'league'>): void
   onFearless(on: boolean): void
   onDelete(): void
+  /** To both teams before the draft. */
+  onOverview(): void
   locale: string
 }
 
 /** spec: MATCH-002, MATCH-003, MATCH-008, DRAFT-011 */
-export function Head({ fixture, number, title, onList, onGame, canMove, onAdd, onRemove, onWhen, onFearless, onDelete, locale }: Props) {
+export function Head({ fixture, number, title, onList, onGame, canMove, onAdd, onRemove, onWhen, onFearless, onDelete, onOverview, locale }: Props) {
   const { t, i18n } = useTranslation()
   const { team, withDraft, fearless, games } = fixture
   const name = matchName(t, i18n.language, fixture)
@@ -62,6 +65,12 @@ export function Head({ fixture, number, title, onList, onGame, canMove, onAdd, o
               <input type="checkbox" checked={fearless} onChange={({ target }) => onFearless(target.checked)} />
               {t('match.fearless')}
             </label>
+          )}
+          {/* spec: SCOUT-025.S4 */}
+          {team.id !== null && (
+            <button type="button" className="toOverview" aria-label={t('nav.facts')} title={t('nav.facts')} onClick={onOverview}>
+              <PageSymbol page="facts" />
+            </button>
           )}
           <AskOnce
             text={t('match.delete')}

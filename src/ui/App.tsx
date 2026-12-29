@@ -106,9 +106,9 @@ export function App() {
     ...{ status, sync, locale },
     view: teamView,
     onView: setTeamView,
-    // Else the player in the tab would cover the page.
+    // Else an open player would cover the page.
     onPage: (next: Page) => {
-      setTeamView((now) => ({ ...now, tab: null }))
+      setTeamView((now) => ({ ...now, tab: null, player: null }))
       go(next)
     },
   }
