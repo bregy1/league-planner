@@ -124,17 +124,21 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-teams Teams
 - **Purpose:** who is our team, who is the next opponent, and is their data there?
 - **Reached from:** the sidebar, area Team
-- **Requirements:** SCOUT-001 to SCOUT-009, SCOUT-011
+- **Requirements:** SCOUT-001 to SCOUT-009, SCOUT-011, SCOUT-022, SCOUT-024, SCOUT-031, SCOUT-032
+- **Mockup:** `mockups/teams.html`
 - **States:**
-  - **default:** our team; table of enemy teams with their next match, players and data, below it the closed archive with its number; the players of the chosen team with role, games and result
-  - **no own team:** the box says what it is for, with a button to enter it
-  - **no enemy team:** a sentence with the button "New enemy team"
-  - **entering or changing a team:** name, field for pasted Riot IDs or an OP.GG link, table of players; problems stand at their field
-  - **loading:** games per player, progress and remaining time of the team
-  - **waiting:** own update, no connection or expired key (SCOUT-007.S2)
-  - **player not found:** field for the correct Riot ID in the row
-  - **deleting:** asks once and says what will be gone
-
+  - **default:** the list of teams, ours first, then the enemy teams with league and day of the next match, below them the closed archive with its number; beside it the open team with its name, "Overview" or "Compare with us", "Change players" and a menu, a card for each of the five roles, the substitutes in one row, and the next match
+  - **card of a player:** picture of the champion they play most, symbol of the role, name, best rank, games in the role, three champions, Riot IDs small and in italics. A click opens SCR-player; a click on the symbol chooses another role
+  - **narrow window (under 1240 px):** the list stands above the open team, so that the five cards stay in one row
+  - **no own team:** the list says what it is for, with a button to enter it; the enemy team with the next match is open
+  - **no enemy team:** a sentence with the button "New enemy team"; the cards of our team do not open, because SCR-player always has both sides
+  - **entering or changing a team:** in the place of the open team: name, field for pasted Riot IDs or an OP.GG link, table of players; problems stand at their field
+  - **a role without a player:** its card says so and leads to "Change players"
+  - **role not known yet:** a question mark in a place that is free
+  - **loading:** share and remaining time at the head, a thin bar and "40 of 100 games" on each card; the champions stand by mastery until there are enough games
+  - **waiting:** own update, no connection or expired key (SCOUT-007.S2), in the list and at the head
+  - **player not found:** the list and the card say so, with a field for the correct Riot ID on the card
+  - **offline, no picture:** a calm ground in the colour of the side, initials in place of the small pictures
 ### SCR-facts Overview (team)
 - **Purpose:** who are the ten players, what do they play, and what is worth knowing?
 - **Reached from:** the sidebar, area Team
