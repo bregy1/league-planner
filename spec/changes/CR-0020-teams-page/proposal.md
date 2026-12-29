@@ -1,6 +1,6 @@
 # CR-0020 One open team on the page Teams
 
-- **Type:** change · **Status:** approved · **Opened:** 2026-12-29
+- **Type:** change · **Status:** verified · **Opened:** 2026-12-29
 - **Intent:** On the page Teams one team is open at a time, and its players can be told apart at a glance.
 
 ## Why
@@ -25,3 +25,4 @@ The boss, 2026-12-29: "The players should be more differentiated, I can barely s
 ## History
 
 - 2026-12-29 opened and approved by the boss with the mockup
+- 2026-12-29 verified; the boss has not tried it yet

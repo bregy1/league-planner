@@ -1,6 +1,6 @@
 # CR-0021 Reality check
 
-- **Type:** baseline · **Status:** approved · **Opened:** 2026-12-29
+- **Type:** baseline · **Status:** verified · **Opened:** 2026-12-29
 - **Intent:** A page of its own that says with a wink how much of my life went into this game.
 
 ## Why
@@ -33,3 +33,4 @@ Nothing that exists changes, apart from one more entry in the sidebar of the are
 ## History
 
 - 2026-12-29 opened; the go of the boss is in the notes, the details are assumptions (A-124)
+- 2026-12-29 verified; the boss has not tried it yet
