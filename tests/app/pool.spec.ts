@@ -52,9 +52,9 @@ async function withStored(players: FakePlayer[], games: Own[]) {
 
 /** Two accounts with champions in every group. */
 function mixed() {
-  const bregy = riot.player('Bregy')
+  const birke = riot.player('Birke')
   const smurf = riot.player('Smurf')
-  bregy.mastery = { [AHRI]: 300_000, [JINX]: 5_400 }
+  birke.mastery = { [AHRI]: 300_000, [JINX]: 5_400 }
   smurf.mastery = { [AHRI]: 12_400 }
   const games: Own[] = [
     ...many(30, 12, { championId: JINX, role: 'BOTTOM' }),
@@ -67,7 +67,7 @@ function mixed() {
     ...many(3, 1, { championId: YASUO, role: 'TOP', queue: 440 }),
     ...many(2, 1, { championId: ZED, role: 'MIDDLE', startedAt: Date.now() - 200 * DAY }),
   ]
-  return { players: [bregy, smurf], games }
+  return { players: [birke, smurf], games }
 }
 
 const openPool = async (page: Page) => {
@@ -326,11 +326,11 @@ test('@spec POOL-004.S2 POOL-004.S3 POOL-004.S4 POOL-004.S7 POOL-005.S1 POOL-005
 })
 
 test('@spec POOL-003.S2 POOL-003.S4 POOL-007.S6 POOL-008.S1 POOL-008.S2 POOL-008.S3 POOL-008.S5 suggestions with their reasons, until there is none left', async () => {
-  const bregy = riot.player('Bregy')
+  const birke = riot.player('Birke')
   const mid = (opponent: number, count: number, wins: number) =>
     many(count, wins, { championId: AHRI, role: 'MIDDLE', against: { MIDDLE: opponent } })
   const { page } = await withStored(
-    [bregy],
+    [birke],
     [
       ...mid(SYNDRA, 5, 1),
       ...mid(VIKTOR, 6, 2),
@@ -375,11 +375,11 @@ test('@spec POOL-003.S2 POOL-003.S4 POOL-007.S6 POOL-008.S1 POOL-008.S2 POOL-008
 })
 
 test('@spec POOL-007.S7 POOL-007.S8 the dialog lists the champions of a role, the most played first', async () => {
-  const bregy = riot.player('Bregy')
+  const birke = riot.player('Birke')
   const games = many(8, 4, { championId: JINX, role: 'BOTTOM' })
   // Nothing was loaded yet, so there is nothing to choose from.
   riot.sources.fault = () => ({ status: 503 })
-  const first = await withStored([bregy], games)
+  const first = await withStored([birke], games)
   await plan(first.page).getByRole('button', { name: 'Add champion' }).click()
   await expect(goalDialog(first.page, 'Add champion').getByRole('combobox', { name: 'Champion' })).toBeFocused()
   await expect(first.page.getByRole('group', { name: 'Played as' })).toHaveCount(0)
@@ -435,9 +435,9 @@ test('@spec POOL-007.S7 POOL-007.S8 the dialog lists the champions of a role, th
 })
 
 test('@spec POOL-001.S7 POOL-004.S4 POOL-007.S1 POOL-007.S2 POOL-007.S3 POOL-007.S4 POOL-007.S5 POOL-007 the learning plan from the first champion to a reached goal', async () => {
-  const bregy = riot.player('Bregy')
+  const birke = riot.player('Birke')
   const { page } = await withStored(
-    [bregy],
+    [birke],
     [...many(8, 4, { championId: JINX, role: 'BOTTOM' }), ...many(6, 3, { championId: AHRI, role: 'MIDDLE' })],
   )
   const add = plan(page).getByRole('button', { name: 'Add champion' })
@@ -513,14 +513,14 @@ test('@spec POOL-001.S7 POOL-004.S4 POOL-007.S1 POOL-007.S2 POOL-007.S3 POOL-007
   await expect(cell(page, 'Ahri', 'games')).toHaveText('6')
 
   // Two games since it was added reach the goal of two.
-  for (const win of [true, false]) riot.play([bregy], { championId: DARIUS, role: 'TOP', win, startedAt: Date.now() })
+  for (const win of [true, false]) riot.play([birke], { championId: DARIUS, role: 'TOP', win, startedAt: Date.now() })
   await page.getByRole('button', { name: 'Update', exact: true }).click()
   await expect(darius).toContainText('2 of 2', { timeout: 20_000 })
   await expect(darius.locator('td').nth(1)).toHaveText('1–1')
   await expect(darius).toContainText('Goal reached.')
 
   // Without a ticked account the plan stays.
-  await page.getByRole('checkbox', { name: 'Count Bregy' }).click()
+  await page.getByRole('checkbox', { name: 'Count Birke' }).click()
   await expect(page.getByRole('heading', { name: 'No account ticked' })).toBeVisible()
   await expect(mine(page)).toHaveCount(0)
   await expect(darius).toContainText('Stay back early')

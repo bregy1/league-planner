@@ -70,9 +70,9 @@ it('@spec NFR-OFFL-001.S2 takes two letters from a champion name', () => {
 
 it('tells accounts with the same name apart', () => {
   const accounts = [
-    { id: '1', name: 'Bregy', tag: 'EUW' },
-    { id: '2', name: 'bregy', tag: 'CH1' },
+    { id: '1', name: 'Birke', tag: 'EUW' },
+    { id: '2', name: 'birke', tag: 'CH1' },
     { id: '3', name: 'Other', tag: 'EUW' },
   ]
-  expect(accounts.map(({ id }) => shownName(id, accounts))).toEqual(['Bregy#EUW', 'bregy#CH1', 'Other'])
+  expect(accounts.map(({ id }) => shownName(id, accounts))).toEqual(['Birke#EUW', 'birke#CH1', 'Other'])
 })

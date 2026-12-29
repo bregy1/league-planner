@@ -34,7 +34,7 @@ export async function seed(folder: string, riot: FakeRiot, players: FakePlayer[]
 const HOUR = 3_600_000
 
 /** Starts the app with these games already loaded. The newest one is the last. */
-export async function withGames(games: GameOptions[], names = ['Bregy']) {
+export async function withGames(games: GameOptions[], names = ['Birke']) {
   const riot = await startFakeRiot()
   const folder = newFolder()
   const players = names.map((name) => riot.player(name))

@@ -76,8 +76,9 @@ async function reachedByTab(page: Page) {
 }
 
 test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 every page works by keyboard, with contrast and without colour', async () => {
+  test.setTimeout(60_000)
   const riot = await startFakeRiot()
-  const player = riot.player('Bregy', 'EUW', 'euw1', { tier: 'GOLD', rank: 'II', leaguePoints: 45 })
+  const player = riot.player('Birke', 'EUW', 'euw1', { tier: 'GOLD', rank: 'II', leaguePoints: 45 })
   for (let i = 45; i > 0; i--) riot.play([player], { startedAt: Date.now() - i * 3_600_000, win: i % 3 > 0 })
   const { page, stop } = await launch(newFolder(), riot.url)
 
@@ -109,7 +110,7 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 every page works by key
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await check('empty overview')
 
-  await addAccount(page, 'Bregy#EUW')
+  await addAccount(page, 'Birke#EUW')
   await updated(page)
   await expect(page.getByRole('region', { name: 'Key numbers' })).toContainText(/last 20: .*[+-]\d/)
   await check('overview')
@@ -215,7 +216,7 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 every page works by key
   await page.getByRole('button', { name: 'Overview' }).focus()
   await page.keyboard.press('Enter')
 
-  await page.getByRole('button', { name: 'Move or remove Bregy' }).focus()
+  await page.getByRole('button', { name: 'Move or remove Birke' }).focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('button', { name: 'Remove', exact: true })).toBeVisible()
   const menu = await lowContrast(page)

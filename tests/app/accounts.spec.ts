@@ -55,7 +55,7 @@ const footer = (page: Page) => page.getByRole('contentinfo')
 const number = (page: Page, term: string) => page.getByRole('region', { name: 'Key numbers' }).getByRole('button', { name: term })
 
 test('@spec SET-002.S1 ACC-001.S1 ACC-001.S6 ACC-007.S1 ACC-007.S2 from the first key to the first numbers', async () => {
-  const ranked = riot.player('Bregy', 'EUW', 'euw1', { tier: 'GOLD', rank: 'II', leaguePoints: 45 })
+  const ranked = riot.player('Birke', 'EUW', 'euw1', { tier: 'GOLD', rank: 'II', leaguePoints: 45 })
   const high = riot.player('High', 'EUW', 'euw1', { tier: 'MASTER', rank: 'I', leaguePoints: 120 })
   riot.player('Unranked')
   riot.play([ranked, high], { win: true })
@@ -69,9 +69,9 @@ test('@spec SET-002.S1 ACC-001.S1 ACC-001.S6 ACC-007.S1 ACC-007.S2 from the firs
   expect(await dialog.getByRole('option').allTextContents()).toEqual(
     ['EUW', 'EUNE', 'TR', 'RU', 'ME', 'NA', 'BR', 'LAN', 'LAS', 'KR', 'JP', 'OCE', 'SG', 'TW', 'VN'],
   )
-  await addAccount(page, 'bregy#euw')
+  await addAccount(page, 'birke#euw')
   await expect(dialog).toHaveCount(0)
-  await expect(page.getByRole('checkbox', { name: 'Count Bregy' })).toBeChecked()
+  await expect(page.getByRole('checkbox', { name: 'Count Birke' })).toBeChecked()
   await expect(number(page, 'Record')).toContainText('1–1')
   await expect(page.getByRole('main')).toContainText('1 account, 2 games since')
 
@@ -83,8 +83,8 @@ test('@spec SET-002.S1 ACC-001.S1 ACC-001.S6 ACC-007.S1 ACC-007.S2 from the firs
   await expect(boxes(page).nth(0)).toContainText('G2')
   await expect(boxes(page).nth(1)).toContainText(/M(?!a)/)
   await expect(boxes(page).nth(2)).toContainText('–')
-  await side(page).getByRole('button', { name: 'Bregy', exact: true }).focus()
-  await expect(page.getByRole('tooltip')).toHaveText('Bregy#EUW, EUW. Gold II, 45 LP in solo queue. A click shows only this account.')
+  await side(page).getByRole('button', { name: 'Birke', exact: true }).focus()
+  await expect(page.getByRole('tooltip')).toHaveText('Birke#EUW, EUW. Gold II, 45 LP in solo queue. A click shows only this account.')
   await side(page).getByRole('button', { name: 'High', exact: true }).focus()
   await expect(page.getByRole('tooltip')).toContainText('Master, 120 LP')
 })
@@ -132,13 +132,13 @@ test('@spec STAT-024.S1 STAT-024.S2 STAT-024.S3 the highest rank of the ticked a
 })
 
 test('@spec ACC-001.S2 ACC-001.S3 ACC-001.S4 ACC-001.S5 the dialog explains what is wrong and keeps the input', async () => {
-  const { page } = await startWith(['Bregy'])
+  const { page } = await startWith(['Birke'])
   const dialog = page.getByRole('dialog', { name: 'Add account' })
   const problem = dialog.getByRole('alert')
   const sent = riot.requests.length
-  await addAccount(page, 'Bregy')
+  await addAccount(page, 'Birke')
   await expect(problem).toContainText('A Riot ID has a name and a tag with #')
-  await expect(dialog.getByLabel('Riot ID')).toHaveValue('Bregy')
+  await expect(dialog.getByLabel('Riot ID')).toHaveValue('Birke')
   expect(riot.requests.length).toBe(sent)
 
   await addAccount(page, 'Nobody#EUW')
@@ -146,19 +146,19 @@ test('@spec ACC-001.S2 ACC-001.S3 ACC-001.S4 ACC-001.S5 the dialog explains what
   await expect(dialog.getByLabel('Riot ID')).toHaveValue('Nobody#EUW')
 
   riot.down = true
-  await addAccount(page, 'Bregy#EUW')
+  await addAccount(page, 'Birke#EUW')
   await expect(problem).toContainText('Riot does not give a proper answer')
   riot.down = false
   riot.offline = true
-  await addAccount(page, 'Bregy#EUW')
+  await addAccount(page, 'Birke#EUW')
   await expect(problem).toContainText('Riot cannot be reached')
-  await expect(dialog.getByLabel('Riot ID')).toHaveValue('Bregy#EUW')
+  await expect(dialog.getByLabel('Riot ID')).toHaveValue('Birke#EUW')
   riot.offline = false
 
-  await addAccount(page, 'BREGY#euw')
+  await addAccount(page, 'BIRKE#euw')
   await expect(dialog).toHaveCount(0)
   await expect(boxes(page)).toHaveCount(1)
-  await expect(side(page).getByRole('status')).toHaveText('Bregy is already in the list.')
+  await expect(side(page).getByRole('status')).toHaveText('Birke is already in the list.')
   await expect(boxes(page).first()).toHaveAttribute('data-highlighted')
 })
 

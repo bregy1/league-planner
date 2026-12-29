@@ -1200,11 +1200,9 @@ test('@spec SCOUT-020.S2 SET-013.S1 a table that is sorted by the name stays whe
   const table = answerBox(page).getByRole('table').first()
   await table.locator('thead button.sort').first().click()
   await expect(table.locator('thead th').first()).toHaveAttribute('aria-sort', 'ascending')
-  for (const role of ['Top', 'Jungle', 'Mid', 'Bot', 'Support']) {
-    const choice = five(page, 'us').getByLabel(say('match.who.us', { role }))
-    await choice.selectOption({ index: 1 })
-    await expect(choice).toHaveValue(/./)
-  }
+  // Its heading names our player of the lane, such as "Steinbock (Top)".
+  const [, role = ''] = /\((\w+)\)/.exec(await table.locator('thead th').first().innerText()) ?? []
+  await five(page, 'us').getByLabel(say('match.who.us', { role })).selectOption({ index: 1 })
   await expect(table.locator('thead th').first()).toContainText('Sub ')
   await expect(table.locator('thead th').first()).toHaveAttribute('aria-sort', 'ascending')
   await stop()

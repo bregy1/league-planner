@@ -97,7 +97,7 @@ test('@spec STAT-011.S1 STAT-011.S2 STAT-012.S1 STAT-012.S4 STAT-013.S1 STAT-013
       ...many(4, { championId: 122, win: true, role: 'TOP' }),
       ...many(2, { championId: 266, win: true, role: '' }),
     ],
-    ['Bregy', 'Smurf'],
+    ['Birke', 'Smurf'],
   )
   await open(page, 'Statistics')
   await page.getByLabel('Group by').selectOption('Queue')
@@ -147,7 +147,7 @@ test('@spec STAT-011.S1 STAT-011.S2 STAT-012.S1 STAT-012.S4 STAT-013.S1 STAT-013
   expect((await names(page)).sort()).toEqual(['Bot', 'Mid', 'No role', 'Support', 'Top'])
   await page.getByLabel('Group by').selectOption('Account')
   await expect(table).toContainText('Smurf')
-  expect(await names(page)).toEqual(['Bregy', 'Smurf'])
+  expect(await names(page)).toEqual(['Birke', 'Smurf'])
   await expect(table.locator('.divider')).toHaveCount(0)
   await open(page, 'Overview')
   await open(page, 'Statistics')
@@ -206,12 +206,12 @@ test('@spec STAT-023.S1 STAT-023.S2 STAT-023.S3 STAT-023.S4 STAT-023.S5 the oppo
 
 test('@spec ACC-014.S5 the gold is loaded in the background and its progress is shown', async () => {
   const riot = await startFakeRiot()
-  const player = riot.player('Bregy')
+  const player = riot.player('Birke')
   // Riot allows 20 requests per second and 100 in two minutes, so after 60 games part of the gold has to wait.
   for (let i = 60; i > 0; i--) riot.play([player], { startedAt: Date.now() - i * HOUR, gold: 250 })
   const { page, stop } = await launch(newFolder(), riot.url)
   await firstKey(page)
-  await addAccount(page, 'Bregy#EUW')
+  await addAccount(page, 'Birke#EUW')
   await updated(page)
   const status = page.getByRole('contentinfo')
   await expect(status).toContainText(/Gold at 15 min: \d+ of 60 loaded, (about|less than) \d+ min left/)
