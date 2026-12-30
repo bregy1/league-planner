@@ -3,25 +3,29 @@ import { useTranslation } from 'react-i18next'
 import type { AnalysisPage, Playable, PlayerPool } from '../../core/analysis'
 import { CARE, type EarlyReason } from '../../core/reasons'
 import { Portrait } from '../Champion'
-import { points, record } from '../matches/words'
+import { counteredShare, points, record } from '../matches/words'
 import { RoleSymbol } from '../RoleSymbol'
+import { POOL_FILTERS, type PoolFilter } from '../teams'
 import { Points } from '../values'
-import { lookOf, Name, useTeamWords, type OpenWho } from './words'
+import { Listed, lookOf, Name, useTeamWords, type OpenWho } from './words'
+
+/** So many champions are named that one is good against. */
+const ANSWERS = 3
 
 interface Props {
   page: AnalysisPage
   /** Whose champions. */
   team: 0 | 1
   onTeam(team: 0 | 1): void
-  onlySafe: boolean
-  onOnlySafe(only: boolean): void
+  filter: PoolFilter
+  onFilter(filter: PoolFilter): void
   onOpen: OpenWho
   attempt: string
   locale: string
 }
 
 /** What each player can play, the one we would pick first on top. spec: SCOUT-029, SCOUT-030 */
-export function Pool({ page, team: chosen, onTeam, onlySafe, onOnlySafe, onOpen, attempt, locale }: Props) {
+export function Pool({ page, team: chosen, onTeam, filter, onFilter, onOpen, attempt, locale }: Props) {
   const { t } = useTranslation()
   const words = useTeamWords(page.teams)
   const isAlone = page.teams.length === 1
@@ -42,17 +46,18 @@ export function Pool({ page, team: chosen, onTeam, onlySafe, onOnlySafe, onOpen,
           </div>
         )}
         <div className="choice" role="group" aria-label={t('can.filter')}>
-          {[false, true].map((only) => (
-            <button key={`${only}`} type="button" aria-pressed={onlySafe === only} onClick={() => onOnlySafe(only)}>
-              {t(only ? 'can.filter.safe' : 'can.filter.all')}
+          {POOL_FILTERS.map((each) => (
+            <button key={each} type="button" aria-pressed={filter === each} onClick={() => onFilter(each)}>
+              {t(`can.filter.${each}`)}
             </button>
           ))}
         </div>
         <span className="dim">{order}</span>
       </div>
+      <p className="dim">{t(foe ? 'can.legend' : 'can.legend.alone')}</p>
       <div className={`an-pool ${lookOf(page.teams, team)}`}>
         {pool.map((each) => (
-          <Champions key={`${team} ${each.role} ${each.player?.id}`} {...{ each, team, onlySafe, onOpen, attempt, locale }} foe={foe?.pool.find(({ role }) => role === each.role)?.player?.name ?? null} />
+          <Champions key={`${team} ${each.role} ${each.player?.id}`} {...{ each, team, filter, onOpen, attempt, locale }} foe={foe?.pool.find(({ role }) => role === each.role)?.player?.name ?? null} />
         ))}
       </div>
       <section className="an-box" aria-label={t('pairs.title')}>
@@ -84,14 +89,25 @@ export function Pool({ page, team: chosen, onTeam, onlySafe, onOnlySafe, onOpen,
   )
 }
 
-interface ChampionsProps extends Pick<Props, 'team' | 'onlySafe' | 'onOpen' | 'attempt' | 'locale'> {
+interface ChampionsProps extends Pick<Props, 'team' | 'filter' | 'onOpen' | 'attempt' | 'locale'> {
   each: PlayerPool
   /** The opponent of the role. */
   foe: string | null
 }
-function Champions({ each: { role, player, champions, noneIsSafe }, team, foe, onlySafe, onOpen, attempt, locale }: ChampionsProps) {
+/** 0 to 1: against the opponent, or else in general. spec: SCOUT-029.S3 */
+const chanceOf = ({ blind }: Playable) => blind.foe ?? blind.general
+
+function Champions({ each: { role, player, champions }, team, foe, filter, onOpen, attempt, locale }: ChampionsProps) {
   const { t } = useTranslation()
-  const shown = onlySafe ? champions.filter(({ pick }) => pick === 'first') : champions
+  const isShown = {
+    all: () => true,
+    blind: ({ word }: Playable) => word === 'blind',
+    // spec: SCOUT-029.S8
+    answer: ({ word, answers }: Playable) => (foe ? answers.length > 0 : word === 'wait'),
+  }[filter]
+  const shown = champions.filter(isShown)
+  const isKnown = champions.some((each) => each.value !== null && chanceOf(each) !== null)
+  const none = champions.length === 0 ? t('can.none') : filter === 'answer' ? t(foe ? 'can.none.answer' : 'can.none.wait', { name: foe }) : t(isKnown ? 'can.none.blind' : 'can.none.unknown')
   return (
     <section data-role={role}>
       <header>
@@ -102,11 +118,11 @@ function Champions({ each: { role, player, champions, noneIsSafe }, team, foe, o
         </span>
       </header>
       {shown.length === 0 ? (
-        <p className="an-none">{t(champions.length === 0 ? 'can.none' : noneIsSafe ? 'can.none.safe' : 'can.none.unknown')}</p>
+        <p className="an-none">{none}</p>
       ) : (
         <ul aria-label={t('can.list', { name: player?.name ?? '' })}>
           {shown.map((champion) => (
-            <One key={champion.champion.id} {...{ champion, foe, attempt, locale }} player={player?.name ?? ''} />
+            <One key={champion.champion.id} {...{ champion, foe, filter, attempt, locale }} player={player?.name ?? ''} />
           ))}
         </ul>
       )}
@@ -114,13 +130,14 @@ function Champions({ each: { role, player, champions, noneIsSafe }, team, foe, o
   )
 }
 
-interface OneProps extends Pick<Props, 'attempt' | 'locale'> {
+interface OneProps extends Pick<Props, 'filter' | 'attempt' | 'locale'> {
   champion: Playable
   player: string
   foe: string | null
 }
-/** One champion, and why. spec: SCOUT-029.S2 to SCOUT-029.S4 */
-function One({ champion: { champion, games, wins, value, pick, reasons }, player, foe, attempt, locale }: OneProps) {
+/** One champion, and why. spec: SCOUT-029.S2 to SCOUT-029.S4, SCOUT-029.S8, SCOUT-029.S9 */
+function One({ champion: each, player, foe, filter, attempt, locale }: OneProps) {
+  const { champion, games, wins, value, word, blind, answers, reasons } = each
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const id = useId()
@@ -130,28 +147,49 @@ function One({ champion: { champion, games, wins, value, pick, reasons }, player
     const names = reason.enemies.map(({ name }) => name).join(t('advice.reason.and'))
     return t(reason.kind === 'loses' && !foe ? 'can.reason.loses.alone' : `advice.reason.${reason.kind}`, { ...values, names })
   }
+  const chance = value === null ? null : chanceOf(each)
+  const shares = { name: foe, general: blind.general !== null && counteredShare(t, locale, blind.general), foe: blind.foe !== null && counteredShare(t, locale, blind.foe) }
+  const isAnswer = filter === 'answer' && answers.length > 0
   return (
     <li>
       <button type="button" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(!open)}>
         <Portrait champion={champion} attempt={attempt} />
         <span>
           <b>{champion.name}</b>
-          {value === null ? <small>{t('can.few')}</small> : pick && <span className={`an-pick ${pick}`}>{t(`can.${pick}`)}</span>}
+          {value === null && <small>{t('can.few')}</small>}
+          {isAnswer ? (
+            <small>
+              {t('can.answers')} <Listed items={answers.slice(0, ANSWERS).map(({ name }) => name)} />
+            </small>
+          ) : (
+            word && <span className={`an-pick ${word}`}>{t(`can.${word}`)}</span>
+          )}
         </span>
         {value !== null && (
-          <span className="value" title={t('can.value', { n: points(locale, value) })}>
-            <Points value={value} locale={locale} />
+          <span className="value">
+            <span title={t('can.value', { n: points(locale, value) })}>
+              <Points value={value} locale={locale} />
+            </span>
+            {chance !== null && (
+              <small title={t('can.chance', { share: counteredShare(t, locale, chance) })}>
+                <span className="said">{t('can.chance.said')} </span>
+                {counteredShare(t, locale, chance)}
+              </small>
+            )}
           </span>
         )}
       </button>
       {open && (
-        <ul id={id} className="why">
-          {reasons.map((reason) => (
-            <li key={reason.kind} className={CARE.includes(reason.kind) ? 'care' : undefined}>
-              {text(reason)}
-            </li>
-          ))}
-        </ul>
+        <div id={id} className="why">
+          <ul>
+            {reasons.map((reason) => (
+              <li key={reason.kind} className={CARE.includes(reason.kind) ? 'care' : undefined}>
+                {text(reason)}
+              </li>
+            ))}
+          </ul>
+          {value !== null && chance !== null && <p>{t(blind.foe === null ? 'can.blind.general' : blind.general === null ? 'can.blind.foe' : 'can.blind.both', shares)}</p>}
+        </div>
       )}
     </li>
   )

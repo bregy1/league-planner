@@ -3,6 +3,7 @@ import { join, resolve, sep } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
 import { z } from 'zod'
+import { KITS } from '../core/kits'
 import { QUEUES, ROLES } from '../core/match'
 import { REGION_IDS } from '../core/regions'
 import { FOLDER_ACTIONS, GROUPINGS, OPPONENTS, PERIODS, type AppState, type DataProblem, type FolderChoice, type FolderResult } from '../core/types'
@@ -194,7 +195,7 @@ function start() {
       daysChanged.start()
     }
     const sync = createSync({ store, riot, clock, changed: changedOften, finished })
-    const kitLoad = createKitLoad({ store, communityDragon, sync, counterLoad, clock, changed: changedOften })
+    const kitLoad = createKitLoad({ store, communityDragon, sync, counterLoad, clock, shipped: KITS, changed: changedOften })
     const teamsChanged = () => {
       changedOften()
       // At the end of a load the own team may have other champions than before (CNTR-001).
@@ -215,7 +216,7 @@ function start() {
     const matches = createFixtures({ store, teamLoad: daysChanged, clock, changed })
     const { getResults, lookNow } = results
     const { stop: stopReality, ...reality } = createReality({ store, clock, changed, changedOften })
-    const service = { ...own, ...teams, ...matches, ...reality, getResults, lookNow, ...createComparison({ store, teamLoad, counterLoad, clock }) }
+    const service = { ...own, ...teams, ...matches, ...reality, getResults, lookNow, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
     // spec: DRAFT-016 — the damage of the matches that were stored before is counted in small steps, so that nothing waits.
     let counting: NodeJS.Timeout | undefined
     function countDamage(): void {
@@ -398,7 +399,7 @@ function start() {
   handleData('saveGame', fixtureInputs.saveGame, (service, ...input) => service.saveGame(...input))
   handleData('getResults', fixtureInputs.fixture, (service, ...input) => service.getResults(...input))
   handleData('lookNow', fixtureInputs.fixture, (service, ...input) => service.lookNow(...input))
-  handleData('getDraft', fixtureInputs.game, (service, ...input) => service.getDraft(...input))
+  handleData('getDraft', fixtureInputs.getDraft, (service, ...input) => service.getDraft(...input))
   handleData('getReality', nothing, (service) => service.getReality())
   handleData('workOutReality', nothing, (service) => service.workOutReality())
   handleData('addAccount', z.tuple([text, z.enum(REGION_IDS)]), (service, ...input) => service.addAccount(...input))

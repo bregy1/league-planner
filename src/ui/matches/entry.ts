@@ -91,6 +91,11 @@ export function withEntered(advice: DraftAdvice, known: Fixture, fixture: Fixtur
     them: placed(advice.places.them, picked('them'), game.roles, taken),
   }
   const isOpen = (side: Side, role: Role) => places[side].some((place) => place.role === role && !place.champion)
+  /** What it says about when to pick holds until one of the two in the role has picked, or the champion is gone. */
+  const isStill = ({ role, when, champion }: DraftAdvice['early'][number]) => {
+    const theirs = places.them.find((place) => place.role === role)!.champion
+    return isOpen('us', role) && (when === 'answer' ? theirs?.id === champion.id : !theirs && !taken.has(champion.id))
+  }
   return {
     ...advice,
     ...{ next: nextStep(game), after: nextStep(game, 1), places },
@@ -101,6 +106,7 @@ export function withEntered(advice: DraftAdvice, known: Fixture, fixture: Fixtur
       .map((row) => ({ ...row, close: row.close.filter(isLeft), options: row.options.filter(isLeft) })),
     ban: advice.ban.filter((row) => isLeft(row) && isOpen('them', row.role)),
     risk: advice.risk.filter((row) => isLeft(row) && isOpen('us', row.role)),
+    early: places.us.filter(({ champion }) => !champion).length < 2 ? [] : advice.early.filter(isStill),
     damage: { us: picked('us').length > 1 ? advice.damage.us : null, them: picked('them').length > 1 ? advice.damage.them : null },
   }
 }

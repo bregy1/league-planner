@@ -116,7 +116,7 @@ describe('what was entered shows before the app core has answered', () => {
   const us = { TOP: person('A', [...record('Gnar', 40, 28), ...record('Ornn', 20, 8)]), MIDDLE: person('B', [...record('Ahri', 40, 28, 'MIDDLE'), ...record('Syndra', 20, 8, 'MIDDLE')]) }
   const them = { TOP: person('X', [...record('Darius', 30, 20), ...record('Garen', 10, 3)]), MIDDLE: person('Y', [...record('Yone', 30, 20, 'MIDDLE'), ...record('Azir', 10, 3, 'MIDDLE')]) }
   const lanes = ROLES.map((role) => ({ role, us: us[role as 'TOP'] ?? null, them: them[role as 'TOP'] ?? null }))
-  const advise = (fixture: Fixture, number = 1) => adviseDraft({ fixture, number, lanes, values: [], strength: strengthOf({}), champions, damage: new Map(), now: NOW })
+  const advise = (fixture: Fixture, number = 1) => adviseDraft({ fixture, number, lanes, values: [], strength: strengthOf({}), champions, damage: new Map(), now: NOW, ownResults: true })
   const championOf = (id: number): Champion => champions.get(id)!
   const entered = (known: Fixture, fixture: Fixture, number = 1) => withEntered(advise(known, number), known, fixture, number, championOf)
   const where = (places: Place[]) => Object.fromEntries(places.flatMap(({ role, champion }) => (champion ? [[role, champion.name]] : []))) as Partial<Record<Role, string>>

@@ -218,6 +218,8 @@ export type Overview =
       numbers: KeyNumber[]
       /** All that were played, the most played first (STAT-011). */
       mostPlayed: Group[]
+      /** Points of the ticked accounts together, by champion, whatever the filters are. */
+      mastery: Record<number, number>
       /** spec: STAT-020 — only what was played. */
       queues: Group[]
       roles: Group[]
@@ -492,7 +494,7 @@ export interface Api {
   /** The teams that can be analysed. spec: SCOUT-025 */
   getTeamChoices(): Promise<TeamChoices>
   /** One team or two; the own one always comes first, and `OWN_TEAM` stands for its ID. `lineup`: players who take the place of those in the first line-up. Null: none of the teams exists. */
-  getAnalysis(teamIds: string[], lineup: string[]): Promise<AnalysisPage | null>
+  getAnalysis(teamIds: string[], lineup: string[], ownResults: boolean): Promise<AnalysisPage | null>
   /** All matches of the team in its leagues. spec: MATCH */
   getFixtures(): Promise<FixturesPage>
   /** A new one gets its first game. */
@@ -509,7 +511,7 @@ export interface Api {
   /** Looks for its games at Riot at once. The answer comes with `onChange`. */
   lookNow(fixtureId: string): Promise<void>
   /** Null: this match or game does not exist any more. */
-  getDraft(fixtureId: string, number: number): Promise<DraftPage | null>
+  getDraft(fixtureId: string, number: number, ownResults: boolean): Promise<DraftPage | null>
   getReality(): Promise<RealityCheck>
   /** Begins to work it out from the stored games. The progress and the result come with `onChange`. */
   workOutReality(): Promise<void>

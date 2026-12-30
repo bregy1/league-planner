@@ -1,0 +1,111 @@
+// How likely a champion is to be countered when it is picked before its opponent. spec: SCOUT-029, DRAFT-018, A-139
+import type { PublicValue } from './counters'
+import type { Role } from './match'
+
+/** So many points behind what both are worth in general, and it is countered. */
+const COUNTERED = -2
+/** With fewer games of a champion in its role nobody can say how far its matchups are apart. */
+const ENOUGH = 10_000
+/** So many champions somebody plays in general. */
+const POOL = 7
+/** What chance alone does to a win rate, in points squared, for one game. */
+const LUCK = 2_500
+/** Without a spread of its own a matchup is pulled to 0 as in the advice: with 1000 games it counts half. */
+const USUAL = LUCK / 1_000
+/** In whole percent, as it is shown. Below the first one it is a blind pick, from the second one on it waits. */
+const LIMITS = { blind: 35, wait: 65 }
+
+export interface Blind {
+  /** Against somebody who plays seven champions as often as everybody does. Null: too few games are known. */
+  general: number | null
+  /** Against somebody who plays exactly these. Null: none of them, or nothing is known about one. */
+  against(opponents: number[]): number | null
+}
+export type BlindOf = (championId: number, role: Role) => Blind
+
+export type BlindWord = 'blind' | 'wait' | null
+/** spec: SCOUT-029.S3 */
+export function blindWord(chance: number | null): BlindWord {
+  const shown = chance === null ? null : Math.round(100 * chance)
+  return shown === null ? null : shown < LIMITS.blind ? 'blind' : shown >= LIMITS.wait ? 'wait' : null
+}
+
+/** The part of the bell curve below z, right to six digits (Abramowitz and Stegun 7.1.26). */
+function below(z: number): number {
+  const x = Math.abs(z) / Math.SQRT2
+  const t = 1 / (1 + 0.3275911 * x)
+  const tail = (((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x)) / 2
+  return z < 0 ? tail : 1 - tail
+}
+/** How likely something around `mean` is a counter. */
+const counters = (mean: number, variance: number) => (variance > 0 ? below((COUNTERED - mean) / Math.sqrt(variance)) : Number(mean <= COUNTERED))
+/** At least one of them. */
+const anyOf = (chances: number[]) => 1 - chances.reduce((none, chance) => none * (1 - chance), 1)
+
+interface Matchup {
+  games: number
+  points: number
+}
+
+/** The sources count mostly the same games, so the larger one says how many there are (CNTR-003). */
+function merged(values: PublicValue[]): Matchup {
+  const all = values.reduce((sum, { games }) => sum + games, 0)
+  return { games: Math.max(...values.map(({ games }) => games)), points: values.reduce((sum, { games, edge }) => sum + games * edge, 0) / all }
+}
+
+/** The mean of all matchups of a champion and how far they are apart, without what chance does. Null with too few games. */
+function spreadOf(matchups: Matchup[]): { mean: number; variance: number } | null {
+  const games = matchups.reduce((sum, matchup) => sum + matchup.games, 0)
+  if (games < ENOUGH) return null
+  const mean = matchups.reduce((sum, { games, points }) => sum + games * points, 0) / games
+  const seen = matchups.reduce((sum, { games, points }) => sum + games * (points - mean) ** 2, 0) / games
+  return { mean, variance: Math.max(0, seen - (LUCK * matchups.length) / games) }
+}
+
+/** Prepared once. What is worked out for a champion is kept. */
+export function blindOf(values: PublicValue[]): BlindOf {
+  /** By champion and role, and in it by opponent. */
+  const lanes = new Map<string, Map<number, PublicValue[]>>()
+  const put = (key: string, opponent: number, value: PublicValue) => {
+    const lane = lanes.get(key) ?? new Map<number, PublicValue[]>()
+    lane.set(opponent, [...(lane.get(opponent) ?? []), value])
+    lanes.set(key, lane)
+  }
+  for (const value of values) if (value.opponentRole === value.role && value.games > 0) put(`${value.role} ${value.championId}`, value.opponentId, value)
+
+  const known = new Map<string, Blind>()
+  function find(championId: number, role: Role): Blind {
+    const own = new Map([...(lanes.get(`${role} ${championId}`) ?? [])].map(([id, values]) => [id, merged(values)]))
+    const spread = spreadOf([...own.values()])
+    const usual = spread && counters(spread.mean, spread.variance)
+    /** The page of the opponent says the same, seen from there. */
+    const from = (opponent: number): Matchup | null => {
+      const found = own.get(opponent)
+      const other = found ? undefined : lanes.get(`${role} ${opponent}`)?.get(championId)
+      if (!other) return found ?? null
+      const { games, points } = merged(other)
+      return { games, points: -points }
+    }
+    function one(opponent: number): number | null {
+      const matchup = from(opponent)
+      if (!matchup) return usual
+      const { mean, variance } = spread ?? { mean: 0, variance: USUAL }
+      const luck = LUCK / matchup.games
+      return counters((matchup.points * variance + mean * luck) / (variance + luck), (variance * luck) / (variance + luck))
+    }
+    return {
+      general: usual === null ? null : anyOf(Array<number>(POOL).fill(usual)),
+      against(opponents) {
+        // Once we take it, they cannot.
+        const chances = opponents.filter((id) => id !== championId).map(one)
+        return chances.length === 0 || chances.includes(null) ? null : anyOf(chances as number[])
+      },
+    }
+  }
+  return (championId, role) => {
+    const key = `${role} ${championId}`
+    const found = known.get(key) ?? find(championId, role)
+    known.set(key, found)
+    return found
+  }
+}

@@ -2,6 +2,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { vi } from 'vitest'
+import type { DatedKit } from '../../src/core/kits'
 import { openStore } from '../../src/data/store'
 import { createCounterLoad } from '../../src/main/counterLoad'
 import { createKeyStore, type Cipher } from '../../src/main/keyStore'
@@ -30,8 +31,9 @@ export const ALL_GAMES: Filters = { period: 'all', queue: null, role: null }
  * The whole app core with a stand-in for Riot, and a clock on which waiting takes no time.
  * Only `withSources` also asks the stand-ins for OP.GG and Lolalytics. Only `withTeams` starts the loader of the teams
  * by itself, like the app does after an own update and after a restart. Only `withKits` asks what the champions can do.
+ * `shipped`: the list of it that comes with the app.
  */
-export function createWorld({ withSources = false, withTeams = false, withKits = false } = {}) {
+export function createWorld({ withSources = false, withTeams = false, withKits = false, shipped = [] as DatedKit[] } = {}) {
   const folder = mkdtempSync(join(tmpdir(), 'ltp-world-'))
   let time = new Date(2026, 11, 27, 18, 0).getTime()
   const riot = createFakeRiot(() => time)
@@ -108,7 +110,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
     const sync = createSync({ store, riot: client, clock, changed, finished: () => finished() })
     const teamLoad = createTeamLoad({ store, riot: client, sync, clock, changed })
     const communityDragon = createCommunityDragon(guarded, 'Planner/1.0')
-    const kitLoad = createKitLoad({ store, communityDragon, sync, counterLoad, clock, changed })
+    const kitLoad = createKitLoad({ store, communityDragon, sync, counterLoad, clock, shipped, changed })
     const finished = () => {
       startLoad()
       if (withKits) kitLoad.start()

@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { beforeEach, expect, it } from 'vitest'
 import type { Entry, FixtureGame, FixtureInput } from '../../src/core/fixture'
+import { KITS } from '../../src/core/kits'
 import type { Role } from '../../src/core/match'
 import { addDays, dayOf, type PlayerInput } from '../../src/core/team'
 import { copyBeforeUpdate, openStore, type Store } from '../../src/data/store'
@@ -30,7 +31,7 @@ beforeEach(async () => {
 const clock = () => ({ now: world.now, wait: async () => {} })
 const loader = { start: () => world.teamLoad.start() }
 const matches = () => createFixtures({ store: world.store, teamLoad: loader, clock: clock(), changed: world.changed })
-const drafts = () => createComparison({ store: world.store, teamLoad: world.teamLoad, counterLoad: world.counterLoad, clock: clock() })
+const drafts = () => createComparison({ store: world.store, sync: world.sync, teamLoad: world.teamLoad, counterLoad: world.counterLoad, clock: clock(), shipped: KITS })
 const teams = () =>
   createTeamService({
     ...{ store: world.store, riot: world.riotClient, sync: world.sync, teamLoad: world.teamLoad, counterLoad: world.counterLoad },
@@ -64,7 +65,7 @@ async function enter(id: string, number: number, change: Partial<FixtureGame>): 
   const game = (await listed()).find((each) => each.id === id)!.games.find((each) => each.number === number)!
   await matches().saveGame(id, { ...game, ...change })
 }
-const draft = async (id: string, number = 1) => (await drafts().getDraft(id, number))!
+const draft = async (id: string, number = 1) => (await drafts().getDraft(id, number, true))!
 
 function person(name: string): FakePlayer {
   return world.riot.player(name, 'EUW', 'euw1', { tier: 'GOLD', rank: 'II', leaguePoints: 45 })
@@ -173,7 +174,7 @@ it('@spec MATCH-005.S2 deletes a match with its games', async () => {
   await matches().removeFixture(id)
   expect(await listed()).toEqual([])
   expect((await teams().getTeams()).enemies[0]!.match).toBeNull()
-  expect(await drafts().getDraft(id, 1)).toBeNull()
+  expect(await drafts().getDraft(id, 1, true)).toBeNull()
 })
 
 it('@spec MATCH-005.S3 keeps the matches of a deleted team with its name, picks and results, without advice', async () => {
@@ -187,7 +188,7 @@ it('@spec MATCH-005.S3 keeps the matches of a deleted team with its name, picks 
   expect(page.advice.places.us.map(({ role, player }) => [role, player])).toEqual(['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'].map((role) => [role, null]))
   expect(page.advice.places.them.filter(({ champion }) => champion?.id === DARIUS)).toHaveLength(1)
   expect(page.advice.picks.every(({ options }) => options.length === 0)).toBe(true)
-  expect(await drafts().getDraft(id, 2)).toBeNull()
+  expect(await drafts().getDraft(id, 2, true)).toBeNull()
 })
 
 it('@spec MATCH-005.S3 keeps the matches of an archived team with advice', async () => {
@@ -277,7 +278,7 @@ it('@spec DRAFT-016 measures the damage of a champion from the stored matches, f
 
 it('refuses inputs the screens must not send', () => {
   const game = { number: 1, first: 'us', result: null, log: [], roles: {}, notes: {} }
-  const { saveGame, saveFixture } = fixtureInputs
+  const { getDraft, saveGame, saveFixture } = fixtureInputs
   expect(saveGame.safeParse(['id', game]).success).toBe(true)
   for (const broken of [
     { number: 0 },
@@ -296,8 +297,12 @@ it('refuses inputs the screens must not send', () => {
   const match = { id: null, teamId: 't', date: '2027-01-16', league: 'alpine', withDraft: true, fearless: true }
   expect(saveFixture.safeParse([match]).success).toBe(true)
   expect(saveFixture.safeParse([{ ...match, league: 'other' }]).success).toBe(false)
-  expect(teamInputs.getAnalysis.safeParse([['own', 't'], []]).success).toBe(true)
-  for (const wrong of [[[], []], [['a', 'b', 'c'], []], [['a'], Array(501).fill('a')]]) expect(teamInputs.getAnalysis.safeParse(wrong).success).toBe(false)
+  expect(teamInputs.getAnalysis.safeParse([['own', 't'], [], false]).success).toBe(true)
+  for (const wrong of [[[], [], true], [['a', 'b', 'c'], [], true], [['a'], Array(501).fill('a'), true], [['a'], []], [['a'], [], 'yes']]) {
+    expect(teamInputs.getAnalysis.safeParse(wrong).success).toBe(false)
+  }
+  expect(getDraft.safeParse(['id', 1, false]).success).toBe(true)
+  for (const wrong of [['id', 1], ['id', 101, true], ['id', 0, true], ['id', 1, 1]]) expect(getDraft.safeParse(wrong).success).toBe(false)
 })
 
 /** Writes into the data file past the app. */
@@ -324,7 +329,7 @@ it('reads a match with broken rows without failing, and leaves out only what is 
       { number: 2, result: null, log: [], notes: { ban: 'Zed' } },
     ],
   })
-  expect(await drafts().getDraft(id, 1)).not.toBeNull()
+  expect(await drafts().getDraft(id, 1, true)).not.toBeNull()
 })
 
 /** The data file as the version before this one left it. */

@@ -167,7 +167,7 @@ describe('the first pick', () => {
     const teams = twoTeams(setting)
     const [first, second] = firstPicks(teams.advice, teams)
     const option = teams.advice.picks.find(({ role }) => role === 'TOP')!.options.find(({ champion }) => champion.name === 'Gnar')!
-    expect(first).toMatchObject({ champion: { name: 'Gnar' }, player: 'A', value: round(option.value), ahead: round(option.ahead), own: round(option.plays + option.strong) })
+    expect(first).toMatchObject({ champion: { name: 'Gnar' }, player: 'A', value: round(option.value), ahead: round(option.ahead), own: round(option.plays! + option.strong) })
     // 30 and 10 games of 40, and 5 for something else: (30 × 2 - 10 × 4) / 45 and (-30 × 2 + 10 × 1) / 45
     expect([first!.matchups, second!.matchups]).toEqual([0.4, -1.1])
     expect(second!.champion.name).toBe('Ornn')

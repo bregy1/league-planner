@@ -15,11 +15,12 @@ interface Setting {
   enemies?: boolean
   bench?: ComparePlayer[]
   /** Of a champion against another one in the same role, in points. */
-  matchups?: [role: Role, own: string, enemy: string, points: number][]
+  matchups?: [role: Role, own: string, enemy: string, points: number, games?: number][]
   general?: Record<string, number>
-  can?: Partial<Record<Trait, string[]>> | null
+  can?: Partial<Record<Trait, string[]>>
   /** Known, and good at nothing. */
   plain?: string[]
+  ownResults?: boolean
 }
 
 const teamOf = (own: boolean, team: Team, bench: ComparePlayer[] = []): TeamToAnalyse => ({
@@ -35,21 +36,22 @@ function traitsBy(can: Partial<Record<Trait, string[]>>, plain: string[]) {
   return traits
 }
 const known = ({ matchups = [], general = {} }: Setting) => ({
-  values: matchups.map(([role, own, enemy, points]) => value(own, enemy, points, 0, role)),
+  values: matchups.map(([role, own, enemy, points, games = 1e12]) => ({ ...value(own, enemy, points, 0, role), games })),
   ...{ strength: strengthOf(general), champions, now: NOW },
 })
 const run = (setting: Setting): Analysis =>
   analyse({
     ...known(setting),
     teams: [teamOf(!setting.enemies, setting.first), ...(setting.second ? [teamOf(false, setting.second, setting.bench)] : [])],
-    traits: setting.can === null ? null : traitsBy(setting.can ?? {}, setting.plain ?? []),
+    traits: traitsBy(setting.can ?? {}, setting.plain ?? []),
+    ownResults: setting.ownResults ?? true,
   })
 
 const names = (list: { name: string }[]) => list.map(({ name }) => name)
 const poolIn = ({ teams }: Analysis, team: number, role: Role = 'TOP'): PlayerPool => teams[team]!.pool.find((each) => each.role === role)!
 const playable = (found: Analysis, name: string, team = 0, role: Role = 'TOP') => poolIn(found, team, role).champions.find(({ champion }) => champion.name === name)!
 const edge = ({ edges }: Analysis, role: Role) => edges!.find((each) => each.role === role)!
-const brings = (found: Analysis, trait: Trait) => found.brings!.find((each) => each.trait === trait)!
+const brings = (found: Analysis, trait: Trait) => found.brings.find((each) => each.trait === trait)!
 /** Half of the games won, so that nobody plays anything well or badly. */
 const half = (champion: string, games: number, role: Role = 'TOP') => record(champion, games, games / 2, role)
 /** Five players with one champion each, who win half of their games. */
@@ -73,10 +75,10 @@ describe('one team or two', () => {
 
   it('@spec SCOUT-025.S1 @spec SCOUT-025.S5 one team alone, our own or any other', () => {
     const own = run({ first: { TOP: person('A', half('Jax', 20)) } })
-    expect(own).toMatchObject({ teams: [{ own: true, side: 'us', known: true }], edges: null, plans: null })
+    expect(own).toMatchObject({ teams: [{ own: true, side: 'us', known: true }], edges: null, alone: expect.any(Object) })
     expect(own.lanes[0]).toMatchObject({ us: { name: 'A' }, them: null })
     const enemy = run({ first: { TOP: person('X', half('Gnar', 20)) }, enemies: true })
-    expect(enemy).toMatchObject({ teams: [{ own: false, side: 'them', known: true }], edges: null, plans: null })
+    expect(enemy).toMatchObject({ teams: [{ own: false, side: 'them', known: true }], edges: null, alone: expect.any(Object) })
     expect(enemy.lanes[0]).toMatchObject({ us: null, them: { name: 'X' } })
     expect(poolIn(enemy, 0).champions).toHaveLength(1)
     expect(run({ first: {} }).teams[0]).toMatchObject({ known: false, pairs: [] })
@@ -139,7 +141,22 @@ describe('what a team brings', () => {
     expect(brings(run({ first, can: { fight: ['Malphite', 'Vi'] } }), 'fight').leads).toBeNull()
   })
 
-  it('@spec SCOUT-028.S5 @spec SCOUT-026.S7 a team with fewer than three known players is not judged', () => {
+  it('@spec SCOUT-028.S6 one team: what most bring, what nobody brings, and who has few champions', () => {
+    const [first, second] = [five('A', ['Malphite', 'Vi', 'Ahri', 'Jinx', 'Leona']), five('X', ['Gnar', 'Elise', 'Zed', 'Ashe', 'Lulu'])]
+    const can = { fight: ['Malphite', 'Vi', 'Leona', 'Elise'], front: ['Malphite'], protect: ['Lulu'] }
+    const plain = ['Ahri', 'Jinx', 'Gnar', 'Zed', 'Ashe', 'Fiora', 'Jax']
+    const wide = person('A2', [...half('Vi', 20, 'JUNGLE'), ...half('Jax', 10, 'JUNGLE'), ...half('Gnar', 10, 'JUNGLE'), ...half('Zed', 8, 'JUNGLE')])
+    const { alone } = run({ first: { ...first, JUNGLE: wide }, can, plain })
+    expect(alone!.most).toMatchObject([{ trait: 'fight', who: [{ name: 'A1' }, { name: 'A2' }, { name: 'A5' }] }])
+    expect(alone!.nobody).toEqual(['catch', 'afar', 'split', 'protect'])
+    expect(alone!.thin.map(({ who, known }) => [who.name, known])).toEqual([['A1', 1], ['A3', 1], ['A4', 1], ['A5', 1]])
+    // Somebody whose games are still to come is not somebody with few champions.
+    const loading = person('A1', [], { loading: true, mastery: new Map([[named('Malphite').id, 50_000]]) })
+    expect(run({ first: { TOP: loading }, can, plain }).alone!.thin).toEqual([])
+    expect(run({ first, second, can, plain }).alone).toBeNull()
+  })
+
+  it('@spec SCOUT-028.S5 a team with fewer than three known players is not judged', () => {
     const first = five('A', ['Malphite', 'Vi', 'Ahri', 'Jinx', 'Lulu'])
     const can = { fight: ['Malphite', 'Vi'] }
     const plain = ['Ahri', 'Jinx', 'Lulu', 'Gnar', 'Zed', 'Elise']
@@ -156,13 +173,6 @@ describe('what a team brings', () => {
     expect(run({ first: { ...two, JUNGLE: person('Z', [], loading) }, can, plain }).teams[0]!.enough).toBe(true)
   })
 
-  it('@spec SCOUT-028.S4 without knowledge about champions only this part and the plan are missing', () => {
-    const found = run({ first: five('A', ['Malphite', 'Vi', 'Ahri', 'Jinx', 'Lulu']), second: five('X', ['Gnar', 'Elise', 'Zed', 'Ashe', 'Leona']), can: null, general: { Vi: 3 } })
-    expect(found).toMatchObject({ brings: null, plans: { kind: 'unknown' } })
-    expect(edge(found, 'JUNGLE')).toMatchObject({ word: 'ahead', advice: 'play' })
-    expect(poolIn(found, 0).champions).toHaveLength(1)
-    expect(run({ first: five('A', ['Malphite', 'Vi', 'Ahri', 'Jinx', 'Lulu']), can: null }).alone).toMatchObject({ most: null, nobody: null, thin: { length: 5 } })
-  })
 })
 
 describe('champions they can play', () => {
@@ -172,50 +182,65 @@ describe('champions they can play', () => {
   it('@spec SCOUT-029.S1 the value is the one of the draft, before anything is picked', () => {
     const setting: Setting = { first, second, matchups: [['TOP', 'Jax', 'Fiora', -3], ['TOP', 'Ornn', 'Gnar', 5]], general: { Shen: 2 } }
     const lanes = ROLES.map((role) => ({ role, us: role === 'TOP' ? first.TOP : null, them: role === 'TOP' ? second.TOP : null }))
-    const [top] = adviseBeforeDraft({ ...known(setting), lanes, damage: new Map() }).picks
+    const [top] = adviseBeforeDraft({ ...known(setting), lanes, damage: new Map(), ownResults: true }).picks
     const found = run(setting)
     for (const option of top!.options.filter((each) => each.known)) expect(playable(found, option.champion.name).value).toBe(round(option.value))
     // Alone the matchups are left out.
     const alone = run({ ...setting, second: undefined })
     const { plays, strong } = top!.options.find(({ champion }) => champion.name === 'Ornn')!
-    expect(playable(alone, 'Ornn').value).toBe(round(plays + strong))
+    expect(playable(alone, 'Ornn').value).toBe(round(plays! + strong))
     expect(playable(alone, 'Ornn').value).toBeLessThan(playable(found, 'Ornn').value!)
   })
 
   it('@spec SCOUT-029.S2 few games stand last and have no value, unless the mastery speaks for them', () => {
     const found = poolIn(run({ first, second }), 0).champions
     expect(found.map(({ champion }) => champion.name).at(-1)).toBe('Kled')
-    expect(found.at(-1)).toMatchObject({ games: 6, value: null, pick: null, reasons: [{ kind: 'few' }] })
+    expect(found.at(-1)).toMatchObject({ games: 6, value: null, word: null, answers: [], reasons: [{ kind: 'few' }] })
     const values = found.slice(0, -1).map((each) => each.value!)
     expect(values).toEqual(values.toSorted((a, b) => b - a))
     const mastery = new Map([[named('Kled').id, 100_000]])
     expect(playable(run({ first: { TOP: { ...first.TOP, mastery } }, second }), 'Kled').value).not.toBeNull()
   })
 
-  it('@spec SCOUT-029.S5 "nothing is safe" is said only when it is known of every champion', () => {
-    const setting = { first: { TOP: person('A', [...half('Jax', 20), ...half('Shen', 20), ...half('Ornn', 4)]) }, second: { TOP: person('X', half('Fiora', 40)) } }
-    const none = (...matchups: [string, number][]) => poolIn(run({ ...setting, matchups: matchups.map(([own, points]) => ['TOP', own, 'Fiora', points]) }), 0).noneIsSafe
-    // Ornn with its few games has no say.
-    expect(none(['Jax', -3], ['Shen', -4])).toBe(true)
-    expect(none(['Jax', -3])).toBe(false)
-    expect(none(['Jax', -3], ['Shen', 1])).toBe(false)
-    expect(none()).toBe(false)
+  it('@spec SCOUT-029.S3 a blind pick, one that waits, or only the chance', () => {
+    const matchups: Setting['matchups'] = [
+      ['TOP', 'Jax', 'Fiora', -3], ['TOP', 'Jax', 'Gnar', 3],
+      // Teemo beats it, but with four games the opponent does not know it.
+      ['TOP', 'Ornn', 'Fiora', -1.5], ['TOP', 'Ornn', 'Gnar', 0], ['TOP', 'Ornn', 'Teemo', -9],
+      // As likely as not.
+      ['TOP', 'Shen', 'Fiora', -2, 1e6], ['TOP', 'Shen', 'Gnar', 3, 1e6],
+    ]
+    const found = run({ first, second, matchups })
+    expect(['Jax', 'Ornn', 'Shen'].map((name) => playable(found, name).word)).toEqual(['wait', 'blind', null])
+    expect(playable(found, 'Shen').blind.foe).toBeCloseTo(0.5, 1)
+    // With few games nothing is said, and without any number neither.
+    expect(playable(run({ first, second, matchups: [['TOP', 'Kled', 'Fiora', 5], ['TOP', 'Kled', 'Gnar', 5]] }), 'Kled').word).toBeNull()
+    expect(playable(run({ first, second }), 'Jax')).toMatchObject({ word: null, blind: { general: null, foe: null } })
+    // spec: SCOUT-029.S9 — alone it is the chance in general, where Teemo counts like everybody else.
+    expect(playable(run({ first, matchups }), 'Ornn')).toMatchObject({ word: 'wait', blind: { foe: null } })
+    expect(playable(found, 'Ornn').blind.general).toBe(playable(run({ first, matchups }), 'Ornn').blind.general)
   })
 
-  it('@spec SCOUT-029.S3 safe first, pick late, or neither', () => {
+  it('@spec SCOUT-029.S8 a good answer is 2 points ahead of a champion the opponent knows', () => {
     const matchups: Setting['matchups'] = [
-      ...([['TOP', 'Jax', 'Fiora', -2], ['TOP', 'Jax', 'Gnar', 3]] as const),
-      ...([['TOP', 'Ornn', 'Fiora', -1.9], ['TOP', 'Ornn', 'Gnar', 0], ['TOP', 'Ornn', 'Teemo', -9]] as const),
-      ...([['TOP', 'Shen', 'Fiora', 1]] as const),
-    ].map((each) => [...each] as [Role, string, string, number])
+      ...([['Jax', 'Fiora', 2], ['Jax', 'Gnar', 5], ['Ornn', 'Fiora', 1.9], ['Shen', 'Teemo', 9], ['Kled', 'Gnar', 9]] as const).map(([own, enemy, points]): [Role, string, string, number] => ['TOP', own, enemy, points]),
+    ]
     const found = run({ first, second, matchups })
-    expect(playable(found, 'Jax').pick).toBe('late')
-    // Teemo beats it, but is taken in fewer than 10% of the games.
-    expect(playable(found, 'Ornn').pick).toBe('first')
-    // Nobody knows about Gnar, who could be the one.
-    expect(playable(found, 'Shen').pick).toBeNull()
-    expect(poolIn(run({ first, matchups }), 0).champions.map(({ pick }) => pick)).toEqual([null, null, null, null])
-    expect(poolIn(found, 0).noneIsSafe).toBe(false)
+    expect(poolIn(found, 0).champions.map(({ champion, answers }) => [champion.name, names(answers)]).toSorted()).toEqual([['Jax', ['Gnar', 'Fiora']], ['Kled', []], ['Ornn', []], ['Shen', []]])
+    expect(poolIn(run({ first, matchups }), 0).champions.flatMap(({ answers }) => answers)).toEqual([])
+  })
+
+  it('@spec SCOUT-034.S1 @spec SCOUT-034.S3 @spec SCOUT-034.S4 without the own results only strength and matchups count', () => {
+    const setting: Setting = { first, second, matchups: [['TOP', 'Jax', 'Fiora', -3], ['TOP', 'Ornn', 'Gnar', 5]], general: { Shen: 2 } }
+    const [found, without] = [run(setting), run({ ...setting, ownResults: false })]
+    expect(playable(without, 'Shen')).toMatchObject({ games: 10, wins: 4, value: 2, reasons: [{ kind: 'strong' }] })
+    expect(playable(found, 'Shen').value).toBeLessThan(2)
+    const kinds = (page: Analysis) => page.teams.flatMap(({ pool }) => pool.flatMap(({ champions }) => champions.flatMap(({ reasons }) => reasons.map(({ kind }) => kind))))
+    expect(kinds(found)).toContain('playsBadly')
+    expect(kinds(without).filter((kind) => kind === 'plays' || kind === 'playsBadly')).toEqual([])
+    // What is about results stays, and so does what they are likely to take.
+    for (const part of ['facts', 'bans', 'lanes', 'brings'] as const) expect(without[part]).toEqual(found[part])
+    expect(playable(without, 'Ornn').blind).toEqual(playable(found, 'Ornn').blind)
   })
 
   it('@spec SCOUT-029.S4 at most three reasons, and the champion it loses to is always one of them', () => {
@@ -232,7 +257,7 @@ describe('champions they can play', () => {
     const matchups: Setting['matchups'] = [['TOP', 'Fiora', 'Jax', 4], ['TOP', 'Gnar', 'Jax', -3]]
     const found = run({ first, second, matchups })
     expect(playable(found, 'Fiora', 1).value).toBeGreaterThan(playable(found, 'Gnar', 1).value!)
-    expect(playable(found, 'Gnar', 1)).toMatchObject({ pick: 'late', reasons: [{ kind: 'loses', enemies: [{ name: 'Jax' }] }] })
+    expect(playable(found, 'Gnar', 1)).toMatchObject({ word: 'wait', reasons: [{ kind: 'loses', enemies: [{ name: 'Jax' }] }] })
     expect(poolIn(found, 1)).toEqual(poolIn(run({ first: second, second: first, matchups, enemies: true }), 0))
   })
 })
@@ -258,56 +283,6 @@ describe('pairs that work', () => {
   it('@spec SCOUT-030.S2 no pair with ten games', () => {
     const [a, b] = together('Jinx', 'Lulu', 9, 9)
     expect(run({ first: { BOTTOM: person('A', a), UTILITY: person('B', b) } }).teams[0]!.pairs).toEqual([])
-  })
-})
-
-describe('how a team wins, from the games of its players', () => {
-  const [first, second] = [five('A', ['Malphite', 'Vi', 'Ahri', 'Jinx', 'Leona']), five('X', ['Gnar', 'Elise', 'Zed', 'Ashe', 'Lulu'])]
-  const can = { fight: ['Malphite', 'Vi', 'Leona', 'Elise'], front: ['Malphite'], protect: ['Lulu'] }
-  /** Known, and nothing of this table. */
-  const plain = ['Ahri', 'Jinx', 'Gnar', 'Zed', 'Ashe', 'Fiora', 'Jax']
-
-  it('@spec SCOUT-026.S1 three who start fights and a front line: fight as five, with these numbers', () => {
-    expect(run({ first, second, can, plain }).plans).toMatchObject({
-      kind: 'plans',
-      first: { clear: true, plan: { kind: 'fight' }, reasons: [{ kind: 'fights', mine: 3, theirs: 1 }, { kind: 'can', trait: 'front', who: [{ name: 'A1' }] }, { kind: 'nobody', trait: 'front' }] },
-    })
-  })
-
-  it('@spec SCOUT-026.S4 with fewer than three known players in a team there is no plan', () => {
-    const few = { ...second, MIDDLE: person('X3', half('Zed', 8, 'MIDDLE')), BOTTOM: person('X4', half('Ashe', 8, 'BOTTOM')) }
-    expect(run({ first, second: { ...few, UTILITY: person('X5', half('Lulu', 10, 'UTILITY')) }, can, plain }).plans).toMatchObject({ kind: 'plans' })
-    expect(run({ first, second: { ...few, UTILITY: person('X5', half('Lulu', 8, 'UTILITY')) }, can, plain }).plans).toEqual({ kind: 'few', teams: [1] })
-    expect(run({ first: { TOP: first.TOP! }, second: { TOP: second.TOP! }, can, plain }).plans).toEqual({ kind: 'few', teams: [0, 1] })
-    // Two by their games and one by the mastery are enough to say what a team brings, but not for a plan.
-    const byMastery = person('X3', half('Zed', 8, 'MIDDLE'), { loading: true, mastery: new Map([[named('Zed').id, 50_000]]) })
-    expect(run({ first, second: { TOP: second.TOP!, JUNGLE: second.JUNGLE!, MIDDLE: byMastery }, can, plain }).plans).toEqual({ kind: 'few', teams: [1] })
-    // Many games, but on champions nobody knows anything about: "nobody protects" would be a guess.
-    expect(run({ first, second, can: { fight: ['Malphite', 'Vi', 'Leona'], front: ['Malphite'] } }).plans).toEqual({ kind: 'few', teams: [1] })
-  })
-
-  it('@spec SCOUT-026.S6 somebody with one champion is the plan of the other team', () => {
-    const lone = person('X1', [...record('Fiora', 60, 36), ...record('Jax', 15, 7), ...record('Gnar', 4, 4)])
-    const { plans } = run({ first, second: { ...second, TOP: lone }, can, plain })
-    expect(plans).toMatchObject({
-      first: { plan: { kind: 'fight' } },
-      second: { kind: 'champion', who: { name: 'X1', role: 'TOP' }, champion: { name: 'Fiora' }, games: 60, wins: 36, next: { champion: { name: 'Jax' }, games: 15, wins: 7 } },
-    })
-    const only = run({ first, second: { ...second, TOP: person('X1', half('Fiora', 40)) }, can, plain }).plans
-    expect(only).toMatchObject({ second: { kind: 'champion', next: null } })
-  })
-
-  it('@spec SCOUT-026.S7 one team: what most bring, what nobody brings, and who has few champions', () => {
-    const wide = person('A2', [...half('Vi', 20, 'JUNGLE'), ...half('Jax', 10, 'JUNGLE'), ...half('Gnar', 10, 'JUNGLE'), ...half('Zed', 8, 'JUNGLE')])
-    const { alone, plans } = run({ first: { ...first, JUNGLE: wide }, can, plain })
-    expect(plans).toBeNull()
-    expect(alone!.most).toMatchObject([{ trait: 'fight', who: [{ name: 'A1' }, { name: 'A2' }, { name: 'A5' }] }])
-    expect(alone!.nobody).toEqual(['catch', 'afar', 'split', 'protect'])
-    expect(alone!.thin.map(({ who, known }) => [who.name, known])).toEqual([['A1', 1], ['A3', 1], ['A4', 1], ['A5', 1]])
-    // Somebody whose games are still to come is not somebody with few champions.
-    const loading = person('A1', [], { loading: true, mastery: new Map([[named('Malphite').id, 50_000]]) })
-    expect(run({ first: { TOP: loading }, can, plain }).alone!.thin).toEqual([])
-    expect(run({ first, second, can, plain }).alone).toBeNull()
   })
 })
 
@@ -376,7 +351,7 @@ it('is there at once for two enemies with 40 champions for each player', () => {
       ROLES.flatMap((opponentRole) => pool.map((enemy) => ({ ...value('C0', 'C1', 1, 0, role), championId, opponentId: named(enemy).id, opponentRole }))),
     ),
   )
-  const input = { ...known({ first }), values, teams: [teamOf(false, first), teamOf(false, second)], traits: traitsBy({ fight: pool.slice(0, 60), front: pool.slice(40, 90), late: pool.slice(80, 120) }, pool) }
+  const input = { ...known({ first }), values, teams: [teamOf(false, first), teamOf(false, second)], traits: traitsBy({ fight: pool.slice(0, 60), front: pool.slice(40, 90), late: pool.slice(80, 120) }, pool), ownResults: false }
   // The fastest of many runs: the others also measure whatever else the computer is doing.
   const times = Array.from({ length: 15 }, () => {
     const start = performance.now()
@@ -387,7 +362,7 @@ it('is there at once for two enemies with 40 champions for each player', () => {
   expect(Math.min(...times)).toBeLessThan(150)
 })
 
-it('@spec SCOUT-012.S14 a champion with mastery only has no part in advice, facts, what a team brings or the plan', () => {
+it('@spec SCOUT-012.S14 a champion with mastery only has no part in advice, facts or what a team brings', () => {
   const having = (team: Team, champion: string): Team =>
     Object.fromEntries(Object.entries(team).map(([role, player]) => [role, { ...player, mastery: new Map([[named(champion).id, 900_000]]) }]))
   const [first, second] = [five('A', ['Jax', 'Vi', 'Ahri', 'Jinx', 'Lulu']), five('X', ['Gnar', 'Elise', 'Zed', 'Ashe', 'Leona'])]
@@ -403,7 +378,6 @@ it('@spec SCOUT-012.S14 a champion with mastery only has no part in advice, fact
     const without = run({ first, second, enemies, ...rest })
     const found = run({ first: having(first, 'Malphite'), second: having(second, 'Sion'), enemies, ...rest })
     expect(found.lanes.map(({ us, them }) => [us, them].map((player) => names(player!.onlyMastery.map(({ champion }) => champion))))).toEqual(ROLES.map(() => [['Malphite'], ['Sion']]))
-    expect(without.plans).toMatchObject({ kind: 'plans' })
     expect(numbersOf(found)).toEqual(numbersOf(without))
   }
   const alone = run({ first: having(first, 'Malphite'), ...rest })

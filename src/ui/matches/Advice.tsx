@@ -16,7 +16,7 @@ import { Tip } from '../Tip'
 import { points as mastery, Points } from '../values'
 import { addUp } from './entry'
 import { laneOf, placeOf } from './asked'
-import { chances, percent, points, record, who } from './words'
+import { chances, counteredShare, percent, points, record, who } from './words'
 
 interface Props extends Pick<TeamProps, 'onPage'> {
   advice: DraftAdvice
@@ -33,7 +33,7 @@ interface PartProps extends Pick<Props, 'advice' | 'attempt' | 'locale'> {
 /** Bans that are shown below the large one. */
 const MOST = { bans: 5, risks: 4, likely: 4, played: 3, close: 3 }
 
-/** What to do now, or what they do. spec: DRAFT-012 to DRAFT-015 */
+/** What to do now, or what they do. spec: DRAFT-012 to DRAFT-015, DRAFT-018 */
 export function Advice({ advice, page: { comparison, own }, fixture, turn, onPage, attempt, locale }: Props) {
   const { t } = useTranslation()
   if (!comparison) {
@@ -54,6 +54,7 @@ export function Advice({ advice, page: { comparison, own }, fixture, turn, onPag
     <>
       {turn.side === 'them' && <TheirPick {...props} />}
       {advice.picks.length > 0 && <OurPick {...props} />}
+      {advice.early.length > 0 && <Early {...props} />}
     </>
   )
 }
@@ -178,6 +179,34 @@ function OurPick({ advice, comparison, attempt, locale }: PartProps) {
   )
 }
 
+/** Which of our roles pick early, and which wait. spec: DRAFT-018 */
+function Early({ advice: { early }, attempt, locale }: PartProps) {
+  const { t } = useTranslation()
+  return (
+    <List title={t('advice.early')} about={t('advice.early.about')}>
+      {(['early', 'answer', 'wait'] as const).map((when) => {
+        const rows = early.filter((row) => row.when === when)
+        if (rows.length === 0) return null
+        return (
+          <div key={when} className="line quietLine" data-when={when}>
+            <span className="whose">{t(`advice.early.${when}`)}</span>
+            <ul className="likely">
+              {rows.map(({ role, champion, chance }) => (
+                <li key={role}>
+                  <Portrait champion={champion} attempt={attempt} />
+                  <span>
+                    <b>{t(`role.${role}`)}</b> {chance === null ? t('advice.early.against', { champion: champion.name }) : `${champion.name} ${counteredShare(t, locale, chance)}`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )
+      })}
+    </List>
+  )
+}
+
 /** Why a role has no advice. spec: DRAFT-013 */
 function unclear(t: ReturnType<typeof useTranslation>['t'], { role, close, options, missing, noNumbers }: RoleAdvice, name: string, comparison: ComparisonPage): string {
   if (missing === 'player') return t('advice.missing.player')
@@ -250,7 +279,8 @@ function Numbers({ id, option, options, player, advice, locale }: WhyProps) {
   )
   return (
     <ul id={id} className="why" aria-label={t('advice.why.numbers.label', { champion: champion.name })}>
-      {part(
+      {/* spec: SCOUT-034.S1 */}
+      {plays !== null && part(
         'plays',
         <>
           {t('advice.why.plays', { name: player })} <small>{[record(t, locale, { games, wins }), option.mastery > 0 && t('advice.why.mastery', { n: mastery(t, locale, option.mastery) })].filter(Boolean).join(', ')}</small>

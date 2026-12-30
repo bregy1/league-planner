@@ -54,7 +54,7 @@ export function whatNow(t: TFunction, locale: string, team: Team, page: TeamsPag
   return [loadingOf(t, locale, team), renewing && t('teams.box.newGames'), until].filter((part) => part !== null && part !== false)
 }
 
-function timeLeft(t: TFunction, doneAt: number, now: number): string {
+export function timeLeft(t: TFunction, doneAt: number, now: number): string {
   const minutes = Math.round((doneAt - now) / MINUTE)
   return minutes < 1 ? t('sync.left.soon') : t('sync.left', { n: minutes })
 }

@@ -1,13 +1,19 @@
 import { useTranslation } from 'react-i18next'
-import type { CounterProps } from './counters'
+import { Tick } from './Tick'
+
+interface Props<View> {
+  view: View
+  onView(view: View): void
+}
 
 /** Whether the own results count on SCR-counter. spec: CNTR-013.S4 */
-export function OwnResults({ view, onView }: Pick<CounterProps, 'view' | 'onView'>) {
+export function OwnResults<View extends { ownResults: boolean }>({ view, onView }: Props<View>) {
   const { t } = useTranslation()
-  return (
-    <label className="tick" title={t('counter.ownResults.meaning')}>
-      <input type="checkbox" checked={view.ownResults} onChange={({ target }) => onView({ ...view, ownResults: target.checked })} />
-      {t('counter.ownResults')}
-    </label>
-  )
+  return <Tick text={t('counter.ownResults')} meaning={t('counter.ownResults.meaning')} checked={view.ownResults} onChange={(ownResults) => onView({ ...view, ownResults })} />
+}
+
+/** Whether the results of the players count on SCR-facts and in the draft. spec: SCOUT-034 */
+export function PlayerResults<View extends { ownResults: boolean }>({ view, onView }: Props<View>) {
+  const { t } = useTranslation()
+  return <Tick text={t('ana.ownResults')} meaning={t('ana.ownResults.meaning')} checked={view.ownResults} onChange={(ownResults) => onView({ ...view, ownResults })} />
 }

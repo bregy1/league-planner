@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import { ALL_CHAMPIONS } from '../fakeRiot'
+import { KITS, newestKits } from '../../src/core/kits'
 import { createWorld, DAY, HOUR, KEY, MINUTE, type World } from './world'
 
 const [JINX, THRESH, WUKONG] = [222, 412, 62]
@@ -205,4 +206,29 @@ it('goes on where it was stopped', async () => {
   // The fifth answer came too late to be stored.
   expect(asked()).toHaveLength(EVERY.length + 1)
   expect(await source()).toMatchObject({ state: 'working', version: '16.24' })
+})
+
+it('@spec SCOUT-028.S4 what comes with the app is not asked for, only a later patch and a champion it does not have', async () => {
+  const shipped = KITS.filter(({ championId }) => championId !== JINX)
+  const own = createWorld({ withSources: true, withKits: true, shipped })
+  await own.service.submitKey(KEY)
+  await own.update()
+  const asked = () => own.sources.kitRequests.map(({ champion }) => champion)
+  own.kitLoad.start()
+  await own.idle()
+  expect(asked()).toEqual([JINX])
+  own.riot.patch = '17.1.1'
+  own.pass(DAY)
+  await own.update()
+  own.kitLoad.start()
+  await own.idle()
+  expect(asked().slice(1).toSorted((a, b) => a - b)).toEqual(EVERY)
+  await own.close()
+})
+
+it('@spec SCOUT-028.S4 of two answers about a champion the one of the later patch counts', () => {
+  const kit = (patch: string, damage: number) => ({ championId: JINX, damage, durability: 1, crowdControl: 1, ranged: true, tags: [], patch })
+  const [old, list, late] = [kit('16.9', 1), kit('16.24', 2), kit('17.1', 3)]
+  const damageOf = (stored: typeof old[]) => newestKits(stored, [list]).map(({ damage }) => damage)
+  expect([damageOf([]), damageOf([old]), damageOf([late]), damageOf([{ ...old, patch: '16.24' }])]).toEqual([[2], [2], [3], [1]])
 })

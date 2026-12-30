@@ -285,7 +285,7 @@ it('@spec SCOUT-010.S1 no own page changes with any call of the area "Team"', as
     ...{ store, sync, teamLoad, counterLoad, clock, riot: world.riotClient, changed: world.changed },
     reconnect: world.service.reconnectAccount,
   })
-  const comparison = createComparison({ store, teamLoad, counterLoad, clock })
+  const comparison = createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: [] })
   const loaded = async () => {
     await world.idle()
     expect(await pages()).toEqual(before)
@@ -301,7 +301,7 @@ it('@spec SCOUT-010.S1 no own page changes with any call of the area "Team"', as
   await teams.setPlayerRole(wrong!.id, 'TOP')
   await teams.renewTeam(saved.id)
   const { teams: choices } = await comparison.getTeamChoices()
-  await comparison.getAnalysis(choices.map(({ id }) => id).slice(0, 2), [])
+  await comparison.getAnalysis(choices.map(({ id }) => id).slice(0, 2), [], true)
   await loaded()
   // spec: SCOUT-010 — matches, drafts and results, also with champions that the own account played.
   const matches = createFixtures({ store, teamLoad, clock, changed: world.changed })
@@ -312,7 +312,7 @@ it('@spec SCOUT-010.S1 no own page changes with any call of the area "Team"', as
   await matches.addGame(match.id)
   await matches.setFixtureLineup(match.id, [wrong!.id])
   await matches.getFixtures()
-  await comparison.getDraft(match.id, 1)
+  await comparison.getDraft(match.id, 1, true)
   await matches.removeGame(match.id, 2)
   await loaded()
   await matches.removeFixture(match.id)

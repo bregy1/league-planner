@@ -6,7 +6,6 @@ import {
   matchOf,
   ON_CARD,
   TEAM_FIRST,
-  TEAM_GAMES,
   teamProblem,
   topChampions,
   type ArchivedTeam,
@@ -23,7 +22,7 @@ import type { StoredTeam } from '../data/teams'
 import type { Clock } from '../sources/limiter'
 import type { Riot } from '../sources/riot'
 import type { CounterLoad } from './counterLoad'
-import { enemiesInOrder, inRole, isOwnShown, membersOfTeam, outstanding, toTeamAccount, type Member } from './roster'
+import { endOf, enemiesInOrder, expectedOf, inRole, isAtWork, isOwnShown, membersOfTeam, outstanding, toTeamAccount, type Member } from './roster'
 import { createLookUp, whileStill } from './service'
 import type { Sync } from './sync'
 import type { TeamLoad, TeamLoadState } from './teamLoad'
@@ -62,11 +61,10 @@ export function createTeamService({ store, riot, sync, teamLoad, counterLoad, cl
   /** spec: SCOUT-005, SCOUT-007, SCOUT-032 */
   async function playerOf(member: Member, load: TeamLoadState): Promise<TeamPlayer> {
     const { player, accounts, games, place } = member
-    const { open, unlisted, left } = await outstanding(store, member, load.accounts)
-    // The own accounts are loaded by the own update, the others by the loader of the teams.
-    const atWork = accounts.some(isOwnShown) ? sync.isRunning() : load.running && load.waiting === null
+    const toCome = await outstanding(store, member, load.accounts)
+    const { left } = toCome
     let state: TeamPlayer['state'] = accounts.some(({ notFound }) => notFound) ? 'notFound' : 'loaded'
-    if (left) state = atWork ? 'loading' : 'waiting'
+    if (left) state = isAtWork(member, load, sync) ? 'loading' : 'waiting'
     // The first few games say little about what somebody plays, and the mastery is there before them (SCOUT-013).
     const played = topChampions(games, place.role)
     const best = played.length === 0 || (left && games.length < TEAM_FIRST) ? await byMastery(member) : []
@@ -81,23 +79,10 @@ export function createTeamService({ store, riot, sync, teamLoad, counterLoad, cl
       accounts: accounts.map(toTeamAccount),
       games: games.length,
       gamesInRole: place.role === null ? 0 : inRole(member, place.role).length,
-      // Before their list is there, at most the newest ones are to be expected.
-      expected: Math.max(games.length + open, unlisted ? TEAM_GAMES : 0),
+      expected: expectedOf(games.length, toCome),
       champions: best.length > 0 ? best : played,
       state,
     }
-  }
-
-  /** spec: SCOUT-007.S1 — the latest end of what the accounts of a team still have to load. */
-  async function endOf(members: Member[], load: TeamLoadState): Promise<number | null> {
-    const ends = members.flatMap(({ accounts }) => accounts.flatMap(({ id }) => load.accounts.get(id)?.doneAt ?? []))
-    // What is left of the sidebar's accounts comes with the own update.
-    for (const member of members.filter(({ accounts }) => accounts.some(isOwnShown))) {
-      if (!sync.isRunning() || !(await outstanding(store, member, load.accounts)).left) continue
-      const { doneAt } = await sync.state()
-      if (doneAt !== null) ends.push(doneAt)
-    }
-    return ends.length > 0 ? Math.max(...ends) : null
   }
 
   async function view(team: StoredTeam, load: TeamLoadState): Promise<Team> {
@@ -117,7 +102,7 @@ export function createTeamService({ store, riot, sync, teamLoad, counterLoad, cl
       renewing: lookedAt !== null && looking,
       // spec: SCOUT-022.S6
       wholeSeason: team.wholeSeason || members.every(({ accounts }) => accounts.every(isOwnShown)),
-      doneAt: await endOf(members, load),
+      doneAt: await endOf(store, members, load, sync),
       players,
     }
   }

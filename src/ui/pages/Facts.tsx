@@ -2,9 +2,10 @@ import { useContext, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Role } from '../../core/match'
 import type { TeamMatch } from '../../core/team'
+import { Alone } from '../analysis/Alone'
 import { BringsBox } from '../analysis/BringsBox'
 import { Lanes } from '../analysis/Lanes'
-import { Plans } from '../analysis/Plans'
+import { Loading } from '../analysis/Loading'
 import { Pool } from '../analysis/Pool'
 import { Questions } from '../analysis/Questions'
 import { SECOND, TeamsBar } from '../analysis/TeamsBar'
@@ -16,6 +17,7 @@ import { OpensPlayers } from '../comparison/PlayerName'
 import { Ten } from '../comparison/Ten'
 import { Unplaced } from '../comparison/Unplaced'
 import { useAnalysis, type Analysed } from '../comparison/useAnalysis'
+import { PlayerResults } from '../OwnResults'
 import { pictureAttempt } from '../PageBar'
 import { PageName } from '../PageName'
 import { PARTS, type Marked, type Order, type Part, type Side, type TeamProps } from '../teams'
@@ -23,7 +25,7 @@ import { ago, count } from '../time'
 import { Tip } from '../Tip'
 import { useNow } from '../useNow'
 
-/** SCR-facts, the overview of the team: one team, or two side by side. spec: SCOUT-012, SCOUT-025 to SCOUT-030, DRAFT-008 */
+/** SCR-facts, the overview of the team: one team, or two side by side. spec: SCOUT-012, SCOUT-025, SCOUT-027 to SCOUT-030, SCOUT-033, SCOUT-034, DRAFT-008 */
 export function Facts(props: TeamProps) {
   const answer = useAnalysis(props)
   return answer ? <Overview {...props} {...answer} /> : null
@@ -58,8 +60,9 @@ function Overview({ status, sync, locale, view, onView, onPage, choices, page }:
   function choose(analysed: string[]) {
     // The button that removed the team is gone with it.
     held.current = SECOND
-    onView({ ...view, analysed, poolOf: 0 })
+    onView({ ...view, analysed, hidden: null, poolOf: 0 })
   }
+  const hide = (hidden: string | null) => onView({ ...view, hidden, poolOf: 0 })
 
   const openPlayer = useContext(OpensPlayers)
   const open: OpenWho = ({ id: player, name, role }, i, champion, _, tab) => {
@@ -97,7 +100,9 @@ function Overview({ status, sync, locale, view, onView, onPage, choices, page }:
   }
 
   const isAlone = page?.teams.length === 1
-  const nameOf = (part: Part) => t(part === 'plan' && isAlone ? 'ana.part.plan.alone' : part === 'plan' && !page!.teams[0]!.own ? 'ana.part.plan.theirs' : `ana.part.${part}`)
+  const nameOf = (part: Part) => t(part === 'lanes' && isAlone ? 'ana.part.lanes.alone' : `ana.part.${part}`)
+  // Only there stand values of champions. spec: SCOUT-034.S3
+  const hasValues = view.part === 'pool' || (view.part === 'lanes' && !isAlone)
   const props = { onOpen: open, attempt, locale }
   return (
     <div className="comparison" onFocus={({ target }) => (held.current = target.id || null)} onBlur={() => (held.current = null)}>
@@ -107,7 +112,7 @@ function Overview({ status, sync, locale, view, onView, onPage, choices, page }:
           <span className="hint">{t('ana.before')}</span>
           {page && (
             <Checked
-              loading={page.teams.some(({ loading }) => loading)}
+              loading={page.teams.some(({ loading }) => loading !== null)}
               // Of two teams the older one: that is what there is to renew.
               loadedAt={page.teams.reduce((old: number | null, { loadedAt }) => (old === null || loadedAt === null ? null : Math.min(old, loadedAt)), page.teams[0]!.loadedAt)}
               onRenew={() => {
@@ -121,23 +126,27 @@ function Overview({ status, sync, locale, view, onView, onPage, choices, page }:
       <p className="said" role="status">
         {said}
       </p>
-      <TeamsBar {...{ choices, page, locale }} onChoose={choose} onMatch={(team, match) => void openMatch(team, match)} />
+      <TeamsBar {...{ choices, page, locale }} analysed={view.analysed} hidden={view.hidden} onChoose={choose} onHide={hide} onMatch={(team, match) => void openMatch(team, match)} />
       {!choices.teams.some(({ own }) => own) && <NoOwn onTeams={onTeams} />}
       {page && (
         <>
-          <div className="an-parts" role="group" aria-label={t('ana.parts')}>
-            {PARTS.map((part) => (
-              <button key={part} type="button" aria-pressed={view.part === part} onClick={() => onView({ ...view, part })}>
-                {nameOf(part)}
-              </button>
-            ))}
+          <Loading teams={page.teams} locale={locale} />
+          <div className="an-bar">
+            <div className="an-parts" role="group" aria-label={t('ana.parts')}>
+              {PARTS.map((part) => (
+                <button key={part} type="button" aria-pressed={view.part === part} onClick={() => onView({ ...view, part })}>
+                  {nameOf(part)}
+                </button>
+              ))}
+            </div>
+            {hasValues && <PlayerResults view={view} onView={onView} />}
           </div>
           <Unplaced names={page.unplaced} teams={page.teams} />
-          {view.part === 'plan' && (
+          {view.part === 'lanes' && (
             <>
-              <Plans {...props} page={page} />
+              {page.alone && <Alone {...props} page={page} alone={page.alone} />}
               {page.edges && <Lanes {...props} page={page} edges={page.edges} />}
-              {page.brings && <BringsBox {...{ page, locale }} rows={page.brings} />}
+              <BringsBox {...{ page, locale }} rows={page.brings} />
             </>
           )}
           {view.part === 'pool' && (
@@ -145,8 +154,8 @@ function Overview({ status, sync, locale, view, onView, onPage, choices, page }:
               {...{ ...props, page }}
               team={view.poolOf}
               onTeam={(poolOf) => onView({ ...view, poolOf })}
-              onlySafe={view.onlySafe}
-              onOnlySafe={(onlySafe) => onView({ ...view, onlySafe })}
+              filter={view.poolFilter}
+              onFilter={(poolFilter) => onView({ ...view, poolFilter })}
             />
           )}
           {view.part === 'facts' && <Questions {...props} {...{ page, onTeams }} />}

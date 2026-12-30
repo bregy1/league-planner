@@ -4,6 +4,7 @@ import type { DraftAdvice, Place, Step } from './advice'
 import { QUESTIONS, type Question } from './draft'
 import { ROLES, type Role } from './match'
 import type { ComparisonPage } from './team'
+import type { PlansOfTen } from './tenPicks'
 import type { Champion } from './types'
 
 /** Seen from the own team. */
@@ -85,6 +86,8 @@ export interface DraftPage {
   advice: DraftAdvice
   /** Both teams without the champions that are gone, banned or picked, for the questions. Null: the team was deleted, or there is no own team. */
   comparison: ComparisonPage | null
+  /** Null as long as not all ten champions are picked (SCOUT-026). */
+  plans: PlansOfTen | null
   own: { id: string; name: string } | null
 }
 

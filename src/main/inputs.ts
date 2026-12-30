@@ -59,7 +59,7 @@ export const teamInputs = {
   setPlayerRole: z.tuple([id, z.enum(ROLES).nullable()]),
   correctRiotId: z.tuple([id, text]),
   getTeamChoices: z.tuple([]),
-  getAnalysis: z.tuple([z.array(id).min(1).max(2), z.array(id).max(500)]),
+  getAnalysis: z.tuple([z.array(id).min(1).max(2), z.array(id).max(500), z.boolean()]),
 }
 
 const gameNumber = z.number().int().positive().max(100)
@@ -82,6 +82,7 @@ export const fixtureInputs = {
   fixture: z.tuple([id]),
   setFixtureLineup: z.tuple([id, z.array(id).max(20)]),
   game: z.tuple([id, gameNumber]),
+  getDraft: z.tuple([id, gameNumber, z.boolean()]),
   saveGame: z.tuple([
     id,
     z.strictObject({

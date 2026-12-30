@@ -6,7 +6,7 @@ import { again, enter, move, settled, unsaved, type Store } from './keeper'
  * One game of a match. What is entered shows at once and is stored after it. Every answer of the app core is shown, also
  * one that does not know the last entries: they are laid over it until an answer does. spec: MATCH-005, DRAFT-009
  */
-export function useMatch(id: string, number: number, changes: unknown[]) {
+export function useMatch(id: string, number: number, ownResults: boolean, changes: unknown[]) {
   const [answer, setAnswer] = useState<{ number: number; page: DraftPage | null }>()
   /** As it was entered, until an answer knows all of it. */
   const [mine, setMine] = useState(() => unsaved.of(id))
@@ -26,7 +26,7 @@ export function useMatch(id: string, number: number, changes: unknown[]) {
       // A later question is waiting already.
       if (request !== asked.current) return
       const before = entered.current
-      const page = await window.api.getDraft(id, number)
+      const page = await window.api.getDraft(id, number, ownResults)
       if (request < shown.current) return
       shown.current = request
       setAnswer({ number, page })
@@ -38,7 +38,7 @@ export function useMatch(id: string, number: number, changes: unknown[]) {
       setMine(null)
     })
   }
-  useEffect(ask, [id, number, failed, moves, ...changes])
+  useEffect(ask, [id, number, ownResults, failed, moves, ...changes])
   // Once more when the page opens, and when it is left in any way.
   useEffect(() => {
     again(id)

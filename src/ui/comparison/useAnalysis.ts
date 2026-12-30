@@ -15,16 +15,16 @@ export interface Analysed {
 
 /** What the app core says about the chosen teams, and which ones there are. Undefined until the first answer. spec: SCOUT-025 */
 export function useAnalysis({ status, sync, view, onView }: TeamProps): Analysed | undefined {
-  const { analysed, lineups } = view
+  const { analysed, hidden, lineups, ownResults } = view
   const answer = useAnswer(async () => {
-    const [choices, page] = await Promise.all([window.api.getTeamChoices(), window.api.getAnalysis(analysed, lineupOf(view))])
+    const [choices, page] = await Promise.all([window.api.getTeamChoices(), window.api.getAnalysis(analysed.filter((id) => id !== hidden), lineupOf(view), ownResults)])
     return { analysed, choices, page }
-  }, [analysed, lineups, sync, status])
+  }, [analysed, hidden, lineups, ownResults, sync, status])
   // A chosen team was deleted, so the other one stays alone.
   const left = answer?.analysed === analysed ? analysed.filter((id) => id === OWN_TEAM || answer.choices.teams.some((team) => team.id === id)) : analysed
   const isLost = left.length < analysed.length
   useEffect(() => {
-    if (isLost) onView({ ...view, analysed: left.length > 0 ? left : [OWN_TEAM], poolOf: 0 })
+    if (isLost) onView({ ...view, analysed: left.length > 0 ? left : [OWN_TEAM], hidden: null, poolOf: 0 })
   }, [isLost])
   return isLost ? undefined : answer
 }
@@ -40,7 +40,8 @@ export function usePlayer({ status, sync, view }: TeamProps, { team, player, sid
   const ask = async (): Promise<PlayerPage | null> => {
     const lineup = lineupOf(view)
     const placed = async (ids: string[]) => {
-      const page = await window.api.getAnalysis(team === null ? [OWN_TEAM] : [OWN_TEAM, team], ids)
+      // This page is about results, so they always count (SCOUT-034.S3).
+      const page = await window.api.getAnalysis(team === null ? [OWN_TEAM] : [OWN_TEAM, team], ids, true)
       if (!page || (side === 'them' && !page.teams.some(({ id }) => id === team))) return null
       const lane = page.lanes.find(({ choice }) => choice[side].some(({ id }) => id === player))
       return lane ? { page, lane } : null

@@ -31,7 +31,7 @@ async function saveSettings(fixture: Fixture) {
 export function OpenMatch(props: Props) {
   const { id, number, status, sync, locale, view, onView, onPage } = props
   const { t, i18n } = useTranslation()
-  const match = useMatch(id, number, [sync, status])
+  const match = useMatch(id, number, view.ownResults, [sync, status])
   const { page, fixture, failed, moving, change, changeGame, moveGames } = match
   const listed = useAnswer(() => window.api.getChampions(), [status])
   const title = useRef<HTMLHeadingElement>(null)

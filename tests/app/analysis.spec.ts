@@ -1,8 +1,11 @@
-// The team analysis before the draft (SCR-facts): one team or two, the plan, the lanes and the champions of every player.
+// The team analysis before the draft (SCR-facts): one team or two, the lanes and the champions of every player.
 import { expect, test, type Page } from '@playwright/test'
+import { openStore } from '../../src/data/store'
+import type { PoolFilter } from '../../src/ui/teams'
 import { ALL_CHAMPIONS } from '../fakeRiot'
+import { dataFile } from './helpers'
 import { seedPublic, type PublicPairs } from './seed'
-import { deleteTeam, openAnalysis, openPart, openTeamPage, say, seedKits, seedTeams, teamRow, withSeed, type SeedTeam } from './teamSeed'
+import { deleteTeam, openAnalysis, openPart, openTeamPage, resize, say, seedKits, seedTeams, teamRow, withSeed, type SeedTeam } from './teamSeed'
 
 const [AATROX, AHRI, DARIUS, WUKONG, JARVAN, LEBLANC, NUNU, JINX, LEE, LEONA] = [266, 103, 122, 62, 59, 7, 20, 222, 64, 89] as const
 const [SYNDRA, LUX, SYLAS, VIKTOR, YASUO, ZED, THRESH] = [134, 99, 517, 112, 157, 238, 412] as const
@@ -70,23 +73,22 @@ test('@spec SCOUT-025.S1 SCOUT-025.S2 SCOUT-025.S3 SCOUT-025.S4 one team first, 
   await openTeamPage(page, 'Overview')
   await expect(chosen(page)).toHaveText([say('ana.own'), say('ana.compare')])
   const parts = page.getByRole('group', { name: say('ana.parts') }).getByRole('button')
-  await expect(parts).toHaveText([say('ana.part.plan.alone'), say('ana.part.pool'), say('ana.part.facts'), say('ana.part.players')])
+  await expect(parts).toHaveText([say('ana.part.lanes.alone'), say('ana.part.pool'), say('ana.part.facts'), say('ana.part.players')])
 
   // The team of the next match with one click, although another one was entered before it.
   await page.getByRole('button', { name: /^Alpenfalken, next match / }).click()
   await expect(chosen(page)).toHaveText([say('ana.own'), 'Alpenfalken'])
-  await expect(parts.first()).toHaveText(say('ana.part.plan'))
+  await expect(parts.first()).toHaveText(say('ana.part.lanes'))
   await expect(main(page)).toContainText(/Next match: \S+, in 7 days/)
 
   // Either of them can be another one. Without the own team both are called by their names.
   await first(page).selectOption({ label: 'Bergwoelfe' })
   await expect(chosen(page)).toHaveText(['Bergwoelfe', 'Alpenfalken'])
-  await expect(parts.first()).toHaveText(say('ana.part.plan.theirs'))
   await expect(box(page, 'lanes.title')).not.toContainText(/\bWe\b/)
   await openPart(page, 'players')
   await expect(page.getByRole('list', { name: /^Their champions: (Fossil|Granitkopf)$/ })).toHaveCount(2)
   await expect(page.getByRole('list', { name: /^Our champions/ })).toHaveCount(0)
-  await openPart(page, 'plan')
+  await openPart(page, 'lanes')
   // The own team always stands first.
   await second(page).selectOption({ label: say('ana.own') })
   await expect(chosen(page)).toHaveText([say('ana.own'), 'Bergwoelfe'])
@@ -111,23 +113,98 @@ test('@spec SCOUT-025.S1 SCOUT-025.S2 SCOUT-025.S3 SCOUT-025.S4 one team first, 
   await stop()
 })
 
-test('@spec SCOUT-026.S1 SCOUT-026.S5 SCOUT-026.S6 SCOUT-026.S7 SCOUT-026.S8 SCOUT-027.S1 SCOUT-027.S2 SCOUT-027.S3 SCOUT-028.S1 SCOUT-028.S3 how we win, where to play and what each team brings', async () => {
-  const { page, stop } = await start()
-  await openAnalysis(page, 'plan', 'Alpenfalken')
-  const plans = page.locator('.an-plan')
+test('@spec SCOUT-025.S6 both boxes keep their place and size, whatever team is in them', async () => {
+  const long: SeedTeam = { ...LATER, name: 'Die sehr langen Namen vom hinteren Tal', players: [{ ...LATER.players[0]!, name: 'Kristall' }], inDays: 20 }
+  const { app, page, stop } = await start([LATER, THEIRS, OURS, long])
+  await openTeamPage(page, 'Overview')
+  const boxes = page.locator('.an-team')
+  const sizes = () => boxes.evaluateAll((all) => all.map((each) => (({ x, y, width, height }) => [x, y, width, height].map(Math.round))(each.getBoundingClientRect())))
+  for (const [width, height] of [[1366, 768], [960, 600]] as const) {
+    await resize(app, width, height)
+    const alone = await sizes()
+    expect(alone).toHaveLength(2)
+    for (const name of ['Alpenfalken', 'Bergwoelfe', long.name]) {
+      await page.locator('#an-second').selectOption({ label: name })
+      await expect(chosen(page).last()).toHaveText(name)
+      await expect(boxes.last().getByRole('button', { name: say('over.match') })).toBeVisible()
+      expect(await sizes(), `${name} at ${width}`).toEqual(alone)
+      // Nothing is cut away without a sign.
+      expect(await boxes.evaluateAll((all) => all.flatMap((each) => [...each.children]).filter((part) => part.getBoundingClientRect().right > part.parentElement!.getBoundingClientRect().right + 1).length)).toBe(0)
+    }
+    await page.getByRole('button', { name: say('ana.remove.label', { name: long.name }) }).click()
+  }
+  await stop()
+})
 
-  // Lux, Ahri, Jinx and LeBlanc catch people, and nobody of theirs protects the carry.
-  await expect(plans.nth(0)).toContainText(say('plan.ours'))
-  await expect(plans.nth(0).getByRole('heading')).toHaveText(say('plan.catch'))
-  await expect(plans.nth(0).getByRole('listitem')).toHaveText(['Zimtstern, Halm, Arve, and Moos catch people.', say('plan.reason.nobody.protect', { Other: 'Alpenfalken' })])
-  await expect(plans.nth(0)).toContainText(say('plan.otherwise'))
-  // Jinx in 72% of the games, so the ban is what stops them.
-  await expect(plans.nth(1).getByRole('heading')).toHaveText('Firn wins on Jinx.')
-  await expect(plans.nth(1)).toContainText('26 games on it, 72% of all, and 62% won.')
-  await expect(plans.nth(1)).toContainText('Ban Jinx. The next best, Lux, won 50% of 10 games.')
-  await expect(main(page)).toContainText(say('plan.note'))
+test('@spec SCOUT-025.S7 one of the two teams can be hidden and shown again', async () => {
+  const { page, stop } = await start()
+  await openAnalysis(page, 'pool', 'Alpenfalken')
+  const button = (what: 'hide' | 'show', name: string) => page.getByRole('button', { name: say(`ana.${what}.label`, { name }), exact: true })
+  await button('hide', say('ana.own')).click()
+  // The page is theirs alone, and our team waits in its box.
+  await expect(shownIn(page, 'Granitkopf')).toHaveCount(3)
+  await expect(page.getByRole('list', { name: say('can.list', { name: 'Steinbock' }) })).toHaveCount(0)
+  await expect(chosen(page)).toHaveText([say('ana.own'), 'Alpenfalken'])
+  await expect(button('show', say('ana.own'))).toBeFocused()
+  await expect(button('hide', 'Alpenfalken')).toBeDisabled()
+  await openPart(page, 'players')
+  await expect(page.getByRole('list', { name: /^Their champions/ })).toHaveCount(5)
+  await expect(page.getByRole('list', { name: /^Our champions/ })).toHaveCount(0)
+  // It stays like this when the page was left.
+  await openTeamPage(page, 'Matches')
+  await openTeamPage(page, 'Overview')
+  await button('show', say('ana.own')).click()
+  await expect(page.getByRole('list', { name: /^Our champions/ })).toHaveCount(5)
+  await button('hide', 'Alpenfalken').click()
+  await expect(page.getByRole('list', { name: /^Their champions/ })).toHaveCount(0)
+  // Another team in its place is shown.
+  await second(page).selectOption({ label: 'Bergwoelfe' })
+  await expect(page.getByRole('list', { name: 'Their champions: Fossil' })).toHaveCount(1)
+  await stop()
+})
+
+test('@spec SCOUT-033.S1 SCOUT-033.S2 SCOUT-033.S3 SCOUT-033.S4 games that are still to come are seen at once, with the reason', async () => {
+  const { riot, page, stop } = await withSeed(async (folder, riot) => {
+    const known = riot.player('Quarz')
+    await seedTeams(folder, riot, [{ ...THEIRS, players: THEIRS.players.map((player) => (player.name === 'Quarz' ? { ...player, known } : player)) }, OURS])
+    await seedPublic(folder, PUBLIC)
+    const more = Array.from({ length: 12 }, (_, i) => riot.play([known], { championId: VIKTOR, role: 'MIDDLE', startedAt: Date.now() - (i + 2) * 24 * 60 * 60_000 }))
+    const opened = openStore(dataFile(folder), 'drizzle')
+    if (!opened.ok) throw new Error(opened.problem)
+    const quarz = (await opened.store.teams.followed()).find(({ name }) => name === 'Quarz')!
+    await opened.store.addJobs(quarz.id, more, Date.now())
+    opened.store.close()
+    riot.slow = 1_500
+  })
+  await openAnalysis(page, 'pool', 'Alpenfalken')
+  const loading = page.getByRole('region', { name: say('loading.title') })
+  await expect(loading).toContainText(say('loading.team', { name: 'Alpenfalken' }))
+  await expect(loading).toContainText(/\d+ of 179 games · (about \d+ min|less than 1 min)/)
+  await expect(loading).toContainText(say('loading.why'))
+  await expect(loading.getByRole('progressbar', { name: say('loading.team', { name: 'Alpenfalken' }) })).toHaveJSProperty('max', 179)
+  const turns = () => loading.locator('.turning').evaluate((sign) => getComputedStyle(sign).animationName !== 'none')
+  expect(await turns()).toBe(true)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  expect(await turns()).toBe(false)
+  await page.emulateMedia({ reducedMotion: null })
+  // The page works meanwhile.
+  await expect(shownIn(page, 'Steinbock')).toHaveCount(3)
+  // Riot stops answering.
+  riot.fault = (_, path) => (/\/matches\/EUW1_\d+$/.test(path) ? { status: 503 } : undefined)
+  riot.slow = 0
+  await expect(loading).toContainText(say('teams.wait.riot'), { timeout: 15_000 })
+  expect(await turns()).toBe(false)
+  await stop()
+})
+
+test('@spec SCOUT-027.S1 SCOUT-027.S2 SCOUT-027.S3 SCOUT-028.S1 SCOUT-028.S3 SCOUT-028.S6 where to play and what each team brings', async () => {
+  const { page, stop } = await start()
+  await openAnalysis(page, 'lanes', 'Alpenfalken')
   // No text is left with a place that nobody filled.
+  await expect(box(page, 'lanes.title')).toBeVisible()
   await expect(main(page)).not.toContainText(/[{}]/)
+  // How to win is a question for the finished draft.
+  await expect(page.locator('.an-plan')).toHaveCount(0)
 
   const lanes = box(page, 'lanes.title').locator('section')
   await expect(lanes).toHaveCount(5)
@@ -152,12 +229,11 @@ test('@spec SCOUT-026.S1 SCOUT-026.S5 SCOUT-026.S6 SCOUT-026.S7 SCOUT-026.S8 SCO
 
   // A team of whom only one player is known: no lane is guessed.
   await second(page).selectOption({ label: 'Bergwoelfe' })
-  await expect(main(page)).toContainText(say('plan.few'))
-  await expect(plans).toHaveCount(0)
   await expect(lanes.filter({ hasText: say('lanes.unknown') })).toHaveCount(4)
   await expect(lanes.nth(1)).toContainText(say('lanes.unknown.text'))
 
   // Alone: what most of us bring, what nobody brings, and who knows few champions.
+  const plans = page.locator('.an-plan')
   await page.getByRole('button', { name: say('ana.remove.label', { name: 'Bergwoelfe' }) }).click()
   await expect(plans.nth(0).getByRole('heading')).toHaveText(say('alone.most.catch'))
   await expect(plans.nth(1)).toContainText(say('alone.nobody.protect'))
@@ -167,42 +243,12 @@ test('@spec SCOUT-026.S1 SCOUT-026.S5 SCOUT-026.S6 SCOUT-026.S7 SCOUT-026.S8 SCO
   await stop()
 })
 
-/** A team of three with one champion each. */
-const three = (team: SeedTeam, champions: [top: number, jungle: number, third: number], third: 'MIDDLE' | 'UTILITY' = 'MIDDLE'): SeedTeam => ({
-  ...team,
-  together: [],
-  players: (['TOP', 'JUNGLE', third] as const).map((role, i) => ({ name: team.players.find((player) => player.role === role)!.name, role, games: [g(champions[i]!, 20, 10)] })),
-})
-
-test('@spec SCOUT-026.S3 a team without any sign of a plan', async () => {
-  // They start fights, stand in front and protect. Of ours nobody does anything two others do too.
-  const { page, stop } = await start([three(THEIRS, [LEONA, NUNU, THRESH], 'UTILITY'), three(OURS, [YASUO, ZED, VIKTOR])])
-  await openAnalysis(page, 'plan', 'Alpenfalken')
-  const ours = page.locator('.an-plan').first()
-  await expect(ours.getByRole('heading')).toHaveText(say('plan.none'))
-  await expect(ours).toContainText(say('plan.none.text'))
-  await expect(ours).not.toContainText(say('plan.unclear'))
-  await expect(main(page)).not.toContainText(/[{}]/)
-  await stop()
-})
-
-test('@spec SCOUT-026.S4 SCOUT-028.S5 champions nobody knows anything about: nothing is judged', async () => {
-  // The source has no file about them, as right after a new champion came out.
-  const unknown: [number, number, number] = [LEONA, WUKONG, LUX]
-  const { page, stop } = await withSeed(async (folder, riot) => {
-    riot.sources.kitFault = (id) => (unknown.includes(id) ? { status: 404 } : undefined)
-    await seedTeams(folder, riot, [three(THEIRS, unknown), three(OURS, [YASUO, ZED, VIKTOR])])
-    await seedKits(folder, unknown)
-    await seedPublic(folder, PUBLIC)
-  })
-  await openAnalysis(page, 'plan', 'Alpenfalken')
-  await expect(main(page)).toContainText(say('plan.few'))
-  await expect(page.locator('.an-plan')).toHaveCount(0)
-  const brings = box(page, 'brings.title')
-  await expect(brings).toContainText(say('brings.unknown'))
-  await page.getByRole('button', { name: say('ana.remove.label', { name: 'Alpenfalken' }) }).click()
-  await first(page).selectOption({ label: 'Alpenfalken' })
-  await expect(chosen(page)).toHaveText(['Alpenfalken', say('ana.compare')])
+test('@spec SCOUT-028.S5 too few known players: nothing is judged', async () => {
+  const two = (team: SeedTeam): SeedTeam => ({ ...team, together: [], players: team.players.slice(0, 2) })
+  const { page, stop } = await start([two(THEIRS), OURS])
+  await openAnalysis(page, 'lanes', 'Alpenfalken')
+  await expect(box(page, 'brings.title')).toContainText(say('brings.unknown'))
+  await page.getByRole('button', { name: say('ana.hide.label', { name: say('ana.own') }) }).click()
   await expect(main(page)).toContainText(say('alone.few'))
   await stop()
 })
@@ -231,26 +277,21 @@ test('@spec SCOUT-023.S7 one of us has one tab against every enemy, and it stays
   await stop()
 })
 
-test('@spec SCOUT-028.S4 without the source the page says so, and the rest works', async () => {
+test('@spec SCOUT-028.S4 what champions can do is there without the source', async () => {
   const { riot, page, stop } = await withSeed(async (folder, riot) => {
     riot.sources.kitFault = () => ({ status: 503 })
     await seedTeams(folder, riot, [THEIRS, OURS])
-    // The matchups come first, so they have to be there.
     await seedPublic(folder, PUBLIC)
   })
-  await openAnalysis(page, 'plan', 'Alpenfalken')
-  await expect(main(page)).toContainText(say('plan.unknown'))
-  await expect(main(page)).toContainText(say('plan.unknown.missing'), { timeout: 15_000 })
-  expect(riot.sources.kitRequests.length).toBeGreaterThan(0)
-  await expect(page.locator('.an-plan')).toHaveCount(0)
-  await expect(box(page, 'brings.title')).toHaveCount(0)
-  await expect(box(page, 'lanes.title')).toBeVisible()
-  await openPart(page, 'pool')
-  await expect(shownIn(page, 'Halm')).toHaveCount(2)
+  await openAnalysis(page, 'lanes', 'Alpenfalken')
+  const row = box(page, 'brings.title').getByRole('row').filter({ has: page.getByRole('rowheader', { name: say('brings.fight'), exact: true }) })
+  await expect(row.getByRole('button').first()).toBeVisible()
+  // For this patch nobody had to be asked.
+  expect(riot.sources.kitRequests).toEqual([])
   await stop()
 })
 
-test('@spec SCOUT-029.S1 SCOUT-029.S2 SCOUT-029.S3 SCOUT-029.S4 SCOUT-029.S5 SCOUT-029.S6 SCOUT-030.S1 SCOUT-030.S2 the champions of every player, and the pairs', async () => {
+test('@spec SCOUT-029.S1 SCOUT-029.S2 SCOUT-029.S3 SCOUT-029.S4 SCOUT-029.S5 SCOUT-029.S6 SCOUT-029.S8 SCOUT-029.S9 SCOUT-030.S1 SCOUT-030.S2 the champions of every player, and the pairs', async () => {
   const { page, stop } = await start()
   await openAnalysis(page, 'pool', 'Alpenfalken')
   // Best against what they probably take, and few games at the end.
@@ -258,18 +299,29 @@ test('@spec SCOUT-029.S1 SCOUT-029.S2 SCOUT-029.S3 SCOUT-029.S4 SCOUT-029.S5 SCO
   await expect(shownIn(page, 'Moos').last()).toHaveText('Leona')
   const one = (player: string, champion: string) => listed(page, player).locator('> li').filter({ has: page.locator('> button b', { hasText: new RegExp(`^${champion}$`) }) })
   await expect(one('Moos', 'Leona')).toContainText(say('can.few'))
-  await expect(one('Steinbock', 'Aatrox')).toContainText(say('can.first'))
-  await expect(one('Steinbock', 'Sylas')).toContainText(say('can.late'))
+  await expect(one('Steinbock', 'Aatrox')).toContainText(say('can.blind'))
+  // Darius beats it nearly for sure.
+  await expect(one('Steinbock', 'Sylas')).toContainText(new RegExp(`${say('can.wait')}.*${say('can.chance.said')} ${say('can.over', { share: '95%' })}`))
+  await expect(one('Moos', 'Leona')).not.toContainText('%')
 
   // Why, in at most three sentences, among them what it loses to.
   await one('Steinbock', 'Sylas').getByRole('button').click()
   const reasons = one('Steinbock', 'Sylas').getByRole('listitem')
   await expect(reasons.filter({ hasText: 'Darius' })).toHaveCount(1)
   expect(await reasons.count()).toBeLessThanOrEqual(3)
+  await expect(one('Steinbock', 'Sylas').locator('.why p')).toHaveText(/^Picked blind, it is countered (over )?\d+% of the time in general, and over 95% by the champions Granitkopf knows\.$/)
 
-  await page.getByRole('button', { name: say('can.filter.safe') }).click()
+  const filter = (each: PoolFilter) => page.getByRole('button', { name: say(`can.filter.${each}`), exact: true })
+  await filter('blind').click()
   await expect(shownIn(page, 'Steinbock')).toHaveText(['Aatrox', 'Leona'])
-  await page.getByRole('button', { name: say('can.filter.all') }).click()
+  await expect(shownIn(page, 'Moos')).toHaveText(['Nunu & Willump'])
+  // Good against what the opponent knows, and against whom.
+  await filter('answer').click()
+  await expect(shownIn(page, 'Steinbock')).toHaveText(['Aatrox', 'Sylas'])
+  await expect(one('Steinbock', 'Aatrox')).toContainText(`${say('can.answers')} Darius`)
+  await expect(one('Steinbock', 'Sylas')).toContainText(`${say('can.answers')} Aatrox`)
+  await expect(page.locator('.an-none').last()).toHaveText(say('can.none.answer', { name: 'Nebelhorn' }))
+  await filter('all').click()
 
   // The same for them, seen from them.
   await page.getByRole('button', { name: say('can.side.team', { name: 'Alpenfalken' }) }).click()
@@ -279,10 +331,38 @@ test('@spec SCOUT-029.S1 SCOUT-029.S2 SCOUT-029.S3 SCOUT-029.S4 SCOUT-029.S5 SCO
   await page.getByRole('button', { name: say('can.side.us') }).click()
   await expect(box(page, 'pairs.title').getByRole('listitem')).toHaveText([/Jinx \+ LeBlanc\s*Arve \+ Moos · 12 games, 75% won/])
 
-  // Alone neither "safe first" nor "pick late", and another order.
+  // Alone the chance is the general one, and the order is another one.
   await page.getByRole('button', { name: say('ana.remove.label', { name: 'Alpenfalken' }) }).click()
   await expect(shownIn(page, 'Steinbock')).toHaveText(['Sylas', 'Aatrox', 'Leona'])
-  await expect(main(page).locator('.an-pick')).toHaveCount(0)
+  await expect(main(page)).toContainText(say('can.legend.alone'))
+  await one('Steinbock', 'Leona').getByRole('button').click()
+  await expect(one('Steinbock', 'Leona').locator('.why p')).toHaveText('Picked blind, it is countered under 5% of the time in general.')
+  await filter('answer').click()
+  await expect(page.locator('.an-none').first()).toHaveText(say('can.none.wait', { name: 'Steinbock' }))
+  await stop()
+})
+
+test('@spec SCOUT-034.S1 SCOUT-034.S2 SCOUT-034.S3 SCOUT-034.S4 the results of the players can be left out, here and in the draft', async () => {
+  const { page, stop } = await start()
+  await openAnalysis(page, 'pool', 'Alpenfalken')
+  const tick = page.getByRole('checkbox', { name: say('ana.ownResults') })
+  await expect(tick).toBeChecked()
+  await listed(page, 'Steinbock').getByRole('button', { name: /^Leona/ }).click()
+  await expect(listed(page, 'Steinbock')).toContainText('Not one of the best champions of Steinbock')
+  await tick.uncheck()
+  await expect(listed(page, 'Steinbock')).not.toContainText('Not one of the best champions of Steinbock')
+  await expect(shownIn(page, 'Steinbock')).toHaveCount(3)
+  for (const part of ['facts', 'players'] as const) {
+    await openPart(page, part)
+    await expect(tick).toHaveCount(0)
+  }
+  await openTeamPage(page, 'Matches')
+  await page.getByRole('button', { name: /: match against Alpenfalken$/ }).click()
+  await expect(tick).not.toBeChecked()
+  await tick.check()
+  await openTeamPage(page, 'Overview')
+  await openPart(page, 'pool')
+  await expect(tick).toBeChecked()
   await stop()
 })
 

@@ -67,6 +67,7 @@ export function Overview({ onAllChampions, ...page }: Props) {
                 blocks={[all ? played : played.slice(0, FIRST)]}
                 start={{ column: 'games', descending: true }}
                 name={({ champion }) => <Champion champion={champion!} attempt={attempt} onOpen={openChampion} />}
+                mastery={data.mastery}
                 locale={locale}
               />
             </section>

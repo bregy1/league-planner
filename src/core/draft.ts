@@ -259,7 +259,7 @@ export function firstPicks({ picks, places }: Pick<DraftAdvice, 'picks' | 'place
           const [worst] = known
           return {
             ...{ role, player: player.name, champion, games, value: round(value), ahead: round(ahead) },
-            own: round(plays + strong),
+            own: round((plays ?? 0) + strong),
             matchups: round(against.reduce((sum, enemy) => sum + (enemy.value ?? 0), 0)),
             worst: worst ? { champion: worst.champion, matchup: points(worst) } : null,
             hard: known.filter((pair) => points(pair) <= -CLEAR_LANE).length,

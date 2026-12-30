@@ -15,6 +15,14 @@ export function who(t: TFunction, { player, role }: { player: { name: string } |
 
 /** `share`: from 0 to 1. */
 export const percent = (t: TFunction, locale: string, share: number) => show(t, locale, 'winRate', 100 * share, 0)
+/** How likely a champion is countered. Near the ends nobody can know it exactly. spec: SCOUT-029.S3 */
+export const counteredShare = (t: TFunction, locale: string, chance: number) =>
+  chance < CERTAIN
+    ? t('can.under', { share: percent(t, locale, CERTAIN) })
+    : chance > 1 - CERTAIN
+      ? t('can.over', { share: percent(t, locale, 1 - CERTAIN) })
+      : percent(t, locale, chance)
+const CERTAIN = 0.05
 /** Whole percents that add up to 100, however they are rounded. */
 export const percents = (t: TFunction, locale: string, shares: number[]) =>
   addUp(shares.map((share) => 10 * share), 10).map((tenth) => percent(t, locale, tenth! / 10))

@@ -81,7 +81,7 @@ export function twoTeams({ them = {}, us = {}, gone = [], matchups = [], general
     ...{ id: 'f', team: { id: 't', name: 'T' }, date: '2027-01-16', league: 'alpine' as const, withDraft: true, fearless: true, lineup: [] },
     games: [{ ...game, number: 1, log: picked }, { ...game, number: 2, log: [] }],
   }
-  const advice = adviseDraft({ ...known, fixture, number: 2, lanes: playing, damage: new Map() })
+  const advice = adviseDraft({ ...known, fixture, number: 2, lanes: playing, damage: new Map(), ownResults: true })
   return { ...found, advice, playing, pairs: playedTogether(playing) }
 }
 

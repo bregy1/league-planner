@@ -1,7 +1,6 @@
 import { Fragment, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { AnalysisPage } from '../../core/analysis'
-import type { Who } from '../../core/plan'
+import type { AnalysisPage, Who } from '../../core/analysis'
 import { opensPlayer } from '../comparison/openPlayers'
 
 type Teams = Pick<AnalysisPage, 'teams'>['teams']
@@ -42,9 +41,10 @@ export function Name({ who, team, at, onOpen }: { who: Who; team: 0 | 1; at: str
   )
 }
 
-/** "Granitkopf, Lawine and Firn", each one a link. */
-export function Names({ who, ...rest }: { who: Who[]; team: 0 | 1; at: string; onOpen: OpenWho }) {
+/** "Granitkopf, Lawine and Firn", where each one can be a link. */
+export function Listed({ items }: { items: ReactNode[] }) {
   const { i18n } = useTranslation()
-  const pieces = new Intl.ListFormat(i18n.language, { type: 'conjunction' }).formatToParts(who.map(({ id }) => id))
-  return pieces.map(({ type, value }, i) => (type === 'element' ? <Name key={i} who={who.find(({ id }) => id === value)!} {...rest} /> : <Fragment key={i}>{value}</Fragment>))
+  const pieces = new Intl.ListFormat(i18n.language, { type: 'conjunction' }).formatToParts(items.map((_, i) => `${i}`))
+  return pieces.map(({ type, value }, i) => <Fragment key={i}>{type === 'element' ? items[Number(value)] : value}</Fragment>)
 }
+export const Names = ({ who, ...rest }: { who: Who[]; team: 0 | 1; at: string; onOpen: OpenWho }) => <Listed items={who.map((each) => <Name key={each.id} who={each} {...rest} />)} />

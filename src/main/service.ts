@@ -243,7 +243,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
       // spec: STAT-007.S5
       const found = await select({ ...filters, role: null })
       if (found.kind === 'empty') return found
-      const { scope, games } = found
+      const { scope, games, accountIds } = found
       const champions = sortGroups(groupGames(games, 'champion'), 'games', true, ({ champion }) => champion!.name)
       const played = (grouping: 'queue' | 'role', order: readonly string[]) => {
         const groups = groupGames(games, grouping)
@@ -254,6 +254,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
         ...scope,
         ...keyNumbers(games),
         mostPlayed: champions,
+        mastery: Object.fromEntries(await store.mastery(accountIds)),
         queues: played('queue', QUEUES),
         roles: played('role', ROLES),
         recent: games.slice(0, recentGames).map(toRecentGame),

@@ -785,6 +785,17 @@
   height: 34px;
   padding: 0 18px;
 }
+/* How to win, below each other between the ten */
+.matches .plans {
+  display: grid;
+  gap: 8px;
+}
+.matches .plans > .an-plan {
+  min-height: 170px;
+}
+.matches .plans h2 {
+  font-size: 22px;
+}
 .matches .goneBefore {
   display: flex;
   flex-wrap: wrap;

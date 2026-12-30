@@ -2,7 +2,7 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import type { Question } from '../../src/core/draft'
 import type { Entry, FixtureGame, Result, Side } from '../../src/core/fixture'
-import type { Role } from '../../src/core/match'
+import { ROLES, type Role } from '../../src/core/match'
 import { openStore } from '../../src/data/store'
 import { dataFile, launch } from './helpers'
 import { seedPublic, type PublicPairs } from './seed'
@@ -102,7 +102,7 @@ const seedMatch = (teams: SeedTeam[], games: SeedGame[] = [{}], fearless = false
     for (const champion of [AHRI, LUX]) riot.damage.set(champion, [1_000, 17_000, 2_000])
     await seedTeams(folder, riot, teams)
     await seedPublic(folder, PUBLIC)
-    if (teams.includes(ENEMY)) await seedMatches(folder, ENEMY.name, [{ days: 7, games, fearless }])
+    if (teams.some(({ name }) => name === ENEMY.name)) await seedMatches(folder, ENEMY.name, [{ days: 7, games, fearless }])
   })
 
 const card = (page: Page, name: string) => page.getByRole('article', { name: new RegExp(`against ${name}`) })
@@ -1273,6 +1273,52 @@ test('@spec MATCH-005.S4 an entry that fails only after the match was opened aga
   await enterDraft(page, ['Jinx'])
   await expect(bansOf(page, 'them').getByRole('button', { name: say('match.ban.set', { champion: 'Jinx' }) })).toBeVisible()
   await expect(bansOf(page, 'us').getByRole('button', { name: say('match.ban.set', { champion: 'Viktor' }) })).toBeVisible()
+  await stop()
+})
+
+test('@spec SCOUT-026.S1 SCOUT-026.S3 SCOUT-026.S5 SCOUT-026.S8 SCOUT-026.S9 SCOUT-026.S10 SCOUT-026.S11 with the ten real picks the draft says how to win', async () => {
+  // Their support is not known: there the champion stands for the player.
+  const [ours, theirs] = [[LEONA, WUKONG, AHRI, JINX, THRESH], [YASUO, LEE, VIKTOR, LUX, NUNU]] as const
+  const roles = Object.fromEntries([...ours, ...theirs].map((champion, i) => [champion, ROLES[i % 5]!]))
+  const { app, page, stop } = await seedMatch([{ ...ENEMY, players: ENEMY.players.slice(0, 4), together: [] }, OWN], [{ log: [...NO_BANS, ...picks('us', ...ours), ...picks('them', ...theirs), ...bans(null, null, null, null)], roles }])
+  await openMatch(page)
+  const plans = page.getByRole('region', { name: say('plan.title') })
+  const [we, they] = [plans.locator('.an-plan.us'), plans.locator('.an-plan.them')]
+  await expect(we).toContainText(say('plan.ours'))
+  await expect(we.getByRole('heading')).toHaveText('Protect Arve until late.')
+  await expect(we.getByRole('listitem')).not.toHaveCount(0)
+  await expect(we).toContainText(say('plan.otherwise'))
+  await expect(they).toContainText(say('plan.of', { name: 'Alpenfalken' }))
+  await expect(they).toContainText(say('plan.stop'))
+  await expect(plans).toContainText(say('plan.note'))
+  await expect(plans).not.toContainText(/[{}]/)
+  await shoot(app, page, 'draft-plans')
+
+  // A pick that is taken back takes the plan with it, and it comes back with the pick.
+  await five(page, 'them').getByRole('button', { name: say('match.pick.off', { champion: 'Nunu & Willump' }) }).click()
+  await expect(plans).toHaveCount(0)
+  await enterDraft(page, ['Nunu'])
+  await expect(we.getByRole('heading')).toHaveText('Protect Arve until late.')
+  // A name leads to the player.
+  await we.getByRole('button', { name: 'Arve' }).first().click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Arve (Bot)', exact: true })).toBeVisible()
+  await stop()
+})
+
+test('@spec DRAFT-018.S1 DRAFT-018.S2 DRAFT-018.S3 DRAFT-018.S4 who picks early, and who waits', async () => {
+  const { app, page, stop } = await seedMatch([ENEMY, OWN], [{ log: NO_BANS }])
+  await openMatch(page)
+  const hint = page.getByRole('region', { name: say('advice.early'), exact: true })
+  const line = (when: 'early' | 'answer' | 'wait') => hint.locator(`[data-when=${when}]`)
+  // Nothing of ours in the middle is behind anything, and nobody waits yet.
+  await expect(line('early')).toContainText(`${say('role.MIDDLE')} `)
+  await expect(line('early')).toContainText(say('can.under', { share: '5%' }))
+  await expect(line('answer')).toHaveCount(0)
+  await shoot(app, page, 'draft-early')
+  await enterDraft(page, ['Jinx', 'Darius'])
+  // The top can answer, and the bot has picked.
+  await expect(line('answer')).toHaveText(new RegExp(`^${say('advice.early.answer')}\\s*${say('role.TOP')} ${say('advice.early.against', { champion: 'Darius' })}$`))
+  await expect(hint).not.toContainText(say('role.BOTTOM'))
   await stop()
 })
 

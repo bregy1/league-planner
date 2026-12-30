@@ -2,9 +2,10 @@
 import { lineup, type Place } from '../core/lineup'
 import { ROLES, type Role } from '../core/match'
 import { FEW, type Game } from '../core/stats'
-import { gamesOfSeason, matchOf, type TeamAccount, type TeamMatch } from '../core/team'
+import { gamesOfSeason, matchOf, TEAM_GAMES, type TeamAccount, type TeamMatch } from '../core/team'
 import type { AccountRow, Store } from '../data/store'
 import type { StoredPlayer, StoredTeam } from '../data/teams'
+import type { Sync } from './sync'
 import type { TeamLoadState } from './teamLoad'
 import type { Wanted } from './counterLoad'
 
@@ -94,6 +95,27 @@ export async function outstanding(store: Store, { accounts, reachBack }: Member,
     }
   }
   return { open, unlisted, left: open > 0 || unlisted }
+}
+
+/** How many games a player will have. Before their list is there, at most the newest ones are to be expected. */
+export const expectedOf = (games: number, { open, unlisted }: { open: number; unlisted: boolean }) => Math.max(games + open, unlisted ? TEAM_GAMES : 0)
+
+type Runs = Pick<Sync, 'isRunning' | 'state'>
+
+/** The own accounts are loaded by the own update, the others by the loader of the teams. */
+export const isAtWork = ({ accounts }: Member, load: TeamLoadState, sync: Pick<Runs, 'isRunning'>) =>
+  accounts.some(isOwnShown) ? sync.isRunning() : load.running && load.waiting === null
+
+/** spec: SCOUT-007.S1, SCOUT-033.S1 — the latest end of what the accounts of a team still have to load. */
+export async function endOf(store: Store, members: Member[], load: TeamLoadState, sync: Runs): Promise<number | null> {
+  const ends = members.flatMap(({ accounts }) => accounts.flatMap(({ id }) => load.accounts.get(id)?.doneAt ?? []))
+  // What is left of the sidebar's accounts comes with the own update.
+  for (const member of members.filter(({ accounts }) => accounts.some(isOwnShown))) {
+    if (!sync.isRunning() || !(await outstanding(store, member, load.accounts)).left) continue
+    const { doneAt } = await sync.state()
+    if (doneAt !== null) ends.push(doneAt)
+  }
+  return ends.length > 0 ? Math.max(...ends) : null
 }
 
 export function toTeamAccount({ id, name, tag, region, notFound, tier, division, points }: AccountRow): TeamAccount {

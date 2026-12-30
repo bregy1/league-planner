@@ -1,3 +1,4 @@
+import { newestKits, type DatedKit } from '../core/kits'
 import { patchName } from '../core/rules'
 import type { Problem } from '../core/types'
 import type { Store } from '../data/store'
@@ -22,6 +23,8 @@ interface Parts {
   sync: Pick<Sync, 'isRunning' | 'idle'>
   counterLoad: Pick<CounterLoad, 'isRunning' | 'idle'>
   clock: Clock
+  /** What comes with the app, and need not be asked for. */
+  shipped: DatedKit[]
   changed(): void
 }
 
@@ -29,7 +32,7 @@ interface Parts {
  * spec: SCOUT-028.S4 — asks once for each patch what every champion can do. It gives way to the own matches and to the
  * matchups, but not to the teams, which can load for hours and only from Riot.
  */
-export function createKitLoad({ store, communityDragon, sync, counterLoad, clock, changed }: Parts) {
+export function createKitLoad({ store, communityDragon, sync, counterLoad, clock, shipped, changed }: Parts) {
   let stop: AbortController | undefined
   let done: Promise<void> = Promise.resolve()
   let lastSentAt = -PAUSE
@@ -55,11 +58,13 @@ export function createKitLoad({ store, communityDragon, sync, counterLoad, clock
     const { lastError, lastErrorAt, version: complete } = sources.find(({ source }) => source === 'communityDragon')!
     if (!version || (lastError !== null && clock.now() - lastErrorAt! < (REST[lastError] ?? 0))) return
     const patch = patchName(version)
-    const stored = new Map((await store.kits()).map((kit) => [kit.championId, kit.patch]))
+    const answered = await store.kits()
+    const stored = new Map(newestKits(answered, shipped).map((kit) => [kit.championId, kit.patch]))
     const isDue = (id: number) => stored.get(id) !== patch && clock.now() - (missedAt.get(id) ?? -DAY) >= DAY
     const listed = await store.championList()
     const due = listed.filter(({ id }) => isDue(id)).toSorted((a, b) => Number(doubtful.has(a.id)) - Number(doubtful.has(b.id)))
-    if (listed.length === 0 || (due.length === 0 && complete === patch)) return
+    // Nothing was asked for as long as the list of the app is enough.
+    if (listed.length === 0 || (due.length === 0 && (complete === patch || !answered.some((kit) => kit.patch === patch)))) return
     const failed: number[] = []
     let isAnswering = false
     // Only doubtful ones are left: whether the source answers at all shows one that is known. An answer from before says nothing about now.

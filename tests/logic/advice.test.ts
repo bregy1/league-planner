@@ -41,6 +41,7 @@ function inputOf({ us = {}, them = {}, matchups = [], general = {}, usual = {}, 
     champions,
     damage: new Map(Object.entries(damage).map(([name, each]) => [id(name), each])),
     now: NOW,
+    ownResults: true,
   }
 }
 const advise = (setting: Setting) => adviseDraft(inputOf(setting))
@@ -48,7 +49,7 @@ const roleOf = (advice: DraftAdvice, role: Role) => advice.picks.find((each) => 
 const option = (advice: DraftAdvice, name: string, role: Role = 'TOP') => roleOf(advice, role).options.find(({ champion }) => champion.name === name)!
 const place = (advice: DraftAdvice, side: Side, role: Role) => advice.places[side].find((each) => each.role === role)!
 const namesOf = (list: { champion: { name: string } }[]) => list.map(({ champion }) => champion.name)
-const sum = (option: Option) => option.plays + option.strong + option.against.reduce((total, enemy) => total + (enemy.value ?? 0), 0)
+const sum = (option: Option) => option.plays! + option.strong + option.against.reduce((total, enemy) => total + (enemy.value ?? 0), 0)
 
 /** A top lane in which Gnar is far better than the others. */
 const top: Setting = {

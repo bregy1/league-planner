@@ -46,7 +46,7 @@ function draftOf({ us = {}, them = {}, log = [], before = [], fearless = true, m
     ...{ id: 'f', team: { id: 't', name: 'T' }, date: '2027-01-16', league: 'alpine', withDraft: true, lineup: [] },
     ...{ fearless, games: [game, { ...game, number: 2, log }] },
   }
-  const advice = adviseDraft({ ...known, fixture, number: 2, lanes: playing, damage: new Map() })
+  const advice = adviseDraft({ ...known, fixture, number: 2, lanes: playing, damage: new Map(), ownResults: true })
   const gone = new Set([...(fearless ? before : []), ...log].flatMap(({ champion }) => champion ?? []))
   const found = compareTeams({ ...known, lanes: playing.map((lane) => ({ ...lane, choice: { them: [], us: [] } })), gone })
   const page = { ...found, pairs: playedTogether(playing), met: [] } as unknown as ComparisonPage
@@ -181,7 +181,7 @@ describe('what is chosen and what is certain', () => {
 describe('the advice', () => {
   /** What the page shows, as plain text. */
   const shown = ({ advice, page, fixture }: ReturnType<typeof draftOf>, kind: 'pick' | 'ban') => {
-    const props = { advice, page: { fixture, number: 2, advice, comparison: page, own: { id: 'o', name: 'O' } }, fixture, turn: { kind, side: 'us' as const, number: 1 }, attempt: '', locale: 'en-GB', onPage: () => {} }
+    const props = { advice, page: { fixture, number: 2, advice, comparison: page, own: { id: 'o', name: 'O' }, plans: null }, fixture, turn: { kind, side: 'us' as const, number: 1 }, attempt: '', locale: 'en-GB', onPage: () => {} }
     const html = renderToStaticMarkup(createElement(I18nextProvider, { i18n, children: createElement(Advice, props) }))
     const plain = (part: string) => part.replace(/<[^>]*>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ')
     const [, large = ''] = /<section class="large[^>]*>(.*?)<\/section>/s.exec(html) ?? []

@@ -27,10 +27,10 @@
 ### SCOUT-012 Ten players at a glance
 - **Status:** approved · **Priority:** MVP · **Since:** CR-0011
 - **Requirement:** THE SYSTEM SHALL show on SCR-facts, in the part "Players", the five roles with the players of the chosen teams, their rank and number of games and their most played champions in the role, or one role with all champions of both players side by side.
-- **Rationale:** The boss, 2026-12-28: "see what champs they play totally", "really compare the two teams"; 2026-12-29: "make it so it is good comparable", "it should be more subtle".
+- **Rationale:** The boss, 2026-12-28: "see what champs they play totally", "really compare the two teams"; 2026-12-29: "make it so it is good comparable", "it should be more subtle"; 2026-12-30: "the whole screen is taken when shown more. Just make the inner champion list scrollable".
 - **Scenarios:**
   - **S1** Given 104 of 135 games in the role on Fiora, 63 won, then the row says 104 games and 61%.
-  - **S2** Given all five roles, then of each player the six most played champions are shown at most, and the page keeps its size.
+  - **S2** Given all five roles, then of each player the six most played champions are seen, all others by scrolling inside the list of this player, and the page keeps its size.
   - **S3** Given two players of a role, then their ranks and games stand side by side, without a verdict who is better, and the page says that win rates are against players of their own rank.
   - **S4** Given a champion both teams play, one with fewer than 10 games, or a new one, then it is marked as such. New: 8 games or more in the last 14 days, at least 60% of all on it, and at least twice the share of the role it had in the games before; without any older game of the player nothing is new.
   - **S5** Given an enemy with 5 games or more in another role, then the most played champion there is named with that role.
@@ -50,7 +50,7 @@
 ### SCOUT-025 One team or two
 - **Status:** approved · **Priority:** MVP · **Since:** CR-0019
 - **Requirement:** THE SYSTEM SHALL let the player choose on SCR-facts one team, and a second one to compare it with.
-- **Rationale:** The boss, 2026-12-29: "I like to first select teams again. Per default just my own team is selected … 2 teams as maximum, and compare them always".
+- **Rationale:** The boss, 2026-12-29: "I like to first select teams again. Per default just my own team is selected … 2 teams as maximum, and compare them always"; 2026-12-30: "i just want to see the enemy, i just hide mine".
 - **Scenarios:**
   - **S1** Given the first visit since the start of the app, then the own team is chosen and no second one; the team of the next match is offered as the second one.
   - **S2** Given two teams, then either can be changed to any other team and the second one removed; the choice stays while the app is open.
@@ -58,6 +58,7 @@
   - **S4** Given "Overview" at a team on SCR-teams or at a match, then the page opens with the own team and this one.
   - **S5** Given no own team, then the page leads to entering it, and other teams can be chosen all the same.
   - **S6** Given no second team, any second team, or one with a long name, then the boxes of both teams keep their place, width and height.
+  - **S7** Given two teams, when "Hide" is chosen at one of them, then the page is the one of the other team alone, and the hidden team stays in its box with "Show", which brings it back. Only one of the two can be hidden.
 
 ### SCOUT-026 How we win with these ten (was: "How we win")
 - **Status:** approved · **Priority:** MVP · **Since:** CR-0019

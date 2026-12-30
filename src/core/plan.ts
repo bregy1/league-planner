@@ -10,21 +10,22 @@ export type PlanKind = (typeof PLANS)[number]
 
 /** A player of one of the teams, for the name with a link. */
 export interface Who {
-  id: string
+  /** Null: nobody is known in this role. Then `name` is the champion. */
+  id: string | null
   name: string
   role: Role
 }
 
 /** What the plan needs to know about a team. */
 export interface PlanSide {
-  /** Who usually plays champions that can do it (SCOUT-028.S1). */
+  /** Whose champion can do it. */
   can(trait: Trait): Who[]
   /** How far each lane is ahead, those without a number left out. Seen from this team. */
   lanes: Ahead[]
 }
 export interface Ahead {
   who: Who
-  /** The best known one of this player. */
+  /** What they have picked. */
   champion: Champion
   /** With one decimal (SCOUT-027). */
   points: number
@@ -95,7 +96,7 @@ function rowsOf(mine: PlanSide, theirs: PlanSide): Row[] {
   const carry = mine.can('late').find(({ role }) => role === 'BOTTOM') ?? null
   const byPoints = mine.lanes.toSorted((a, b) => b.points - a.points)
   const pushers = mine.can('split')
-  const side = byPoints.find((lane) => isAhead(lane) && pushers.some(({ id }) => id === lane.who.id))
+  const side = byPoints.find((lane) => isAhead(lane) && pushers.some(({ role }) => role === lane.who.role))
   const [best, second] = byPoints
   const isClear = best !== undefined && best.points >= 2 && (!second || round(best.points - second.points) >= 1)
   return [

@@ -5,6 +5,7 @@ import { knowsPickOrder, takenIn, withRole, type DraftPage, type Fixture, type F
 import type { Role } from '../../core/match'
 import type { ComparisonPage } from '../../core/team'
 import type { Champion, Status } from '../../core/types'
+import { PlayerResults } from '../OwnResults'
 import { publicHints, PublicSources } from '../PublicNumbers'
 import type { TeamProps } from '../teams'
 import { ago, wholeNumber } from '../time'
@@ -13,6 +14,7 @@ import { Advice } from './Advice'
 import { Chooser } from './Chooser'
 import { turnOf, withEntered, withEntry, withoutEntry, type Slot } from './entry'
 import { Face } from './Face'
+import { Plans } from './Plans'
 import { Questions } from './Questions'
 import { Bans, Five, Substitutes } from './Sides'
 import type { OpenMatch } from './useMatch'
@@ -32,7 +34,7 @@ interface Props extends Pick<TeamProps, 'view' | 'onView' | 'onPage'> {
   locale: string
 }
 
-/** The draft of one game with its advice. spec: DRAFT-009 to DRAFT-016, SCOUT-018, SCOUT-020.S3 */
+/** The draft of one game with its advice, and with ten picks how to win. spec: DRAFT-009 to DRAFT-016, DRAFT-018, SCOUT-018, SCOUT-020.S3, SCOUT-026 */
 export function Draft(props: Props) {
   const { match, page, fixture, number, champions, results, say, status, view, onView, onPage, attempt, locale } = props
   const { t } = useTranslation()
@@ -120,6 +122,9 @@ export function Draft(props: Props) {
     </Five>
   )
   const { after, gone } = advice
+  // Until the app core has answered to a change, its plans can be about other champions. spec: SCOUT-026.S11
+  const asked = page.fixture.games.find((each) => each.number === number)
+  const plans = asked?.log === game.log && asked.roles === game.roles ? page.plans : null
   const then = slot ? t('match.turn.other') : after ? t(`match.then.${after.kind}.${after.side}`) : t('match.then.last')
   const team = (side: Side) => (
     <div className={`half ${side}`} data-turn={turn?.side === side ? '' : undefined}>
@@ -137,6 +142,7 @@ export function Draft(props: Props) {
             </button>
           ))}
         </span>
+        {page.comparison && <PlayerResults view={view} onView={onView} />}
         <span className="end">{turn && results}</span>
       </div>
       <div className="stage">
@@ -172,7 +178,10 @@ export function Draft(props: Props) {
               <Advice {...{ advice, page, fixture, turn, attempt, locale, onPage }} />
             </>
           ) : (
-            <div className="complete">{results}</div>
+            <>
+              <div className="complete">{results}</div>
+              {plans && <Plans {...{ plans, attempt, locale }} places={advice.places} name={fixture.team.name} />}
+            </>
           )}
           {gone.length > 0 && (
             <div className="goneBefore">

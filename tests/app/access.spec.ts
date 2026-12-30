@@ -559,7 +559,7 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 the pages Teams, Overvi
   await page.locator('#an-second').selectOption({ label: 'Alpenfalken' })
   // The keyboard stays on the place of the second team, although another field stands there now.
   await expect(page.getByLabel(say('ana.second'))).toBeFocused()
-  for (const part of ['plan', 'pool', 'facts'] as const) {
+  for (const part of ['lanes', 'pool', 'facts'] as const) {
     await openPart(page, part)
     await check(`overview, ${part}`)
   }

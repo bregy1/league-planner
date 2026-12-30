@@ -11,8 +11,11 @@ export const MARKED = ['all', 'oneTrick', 'many', 'mastery', 'both'] as const
 export type Marked = (typeof MARKED)[number]
 
 /** The parts of SCR-facts, one at a time. */
-export const PARTS = ['plan', 'pool', 'facts', 'players'] as const
+export const PARTS = ['lanes', 'pool', 'facts', 'players'] as const
 export type Part = (typeof PARTS)[number]
+/** Which champions the part "pool" lists (SCOUT-029.S5, SCOUT-029.S8). */
+export const POOL_FILTERS = ['all', 'blind', 'answer'] as const
+export type PoolFilter = (typeof POOL_FILTERS)[number]
 /** In which order the champions of a player stand there (SCOUT-012.S13). */
 export const ORDERS = ['games', 'mastery'] as const
 export type Order = (typeof ORDERS)[number]
@@ -37,10 +40,14 @@ export interface TeamView {
   open: string | null
   /** The teams of SCR-facts, one or two, `OWN_TEAM` first (SCOUT-025). */
   analysed: string[]
+  /** One of two that is not shown at the moment (SCOUT-025.S7). */
+  hidden: string | null
   part: Part
-  /** In the part "pool": whose champions, by the place in the teams, and only those that are safe (SCOUT-029.S5, S6). */
+  /** In the part "pool": whose champions, by the place in the teams (SCOUT-029.S6), and which ones. */
   poolOf: 0 | 1
-  onlySafe: boolean
+  poolFilter: PoolFilter
+  /** Whether the results of the players count, on SCR-facts and in the draft (SCOUT-034). */
+  ownResults: boolean
   order: Order
   /** The archive on SCR-teams is open (SCOUT-009.S6). */
   archive: boolean
@@ -62,12 +69,12 @@ export interface TeamView {
 }
 export const FIRST_TEAM_VIEW: TeamView = {
   ...{ team: null, open: null, archive: false, lineups: {}, marked: 'all' as const },
-  ...{ analysed: [OWN_TEAM], part: 'plan' as const, poolOf: 0 as const, onlySafe: false, order: 'games' as const },
+  ...{ analysed: [OWN_TEAM], hidden: null, part: 'lanes' as const, poolOf: 0 as const, poolFilter: 'all' as const, ownResults: true, order: 'games' as const },
   ...{ player: null, tabs: [], tab: null, fixture: null, ask: null, pair: 'bot' as const },
 }
 
 /** SCR-facts with the own team and this one, or with the own team alone. spec: SCOUT-025.S4 */
-export const comparedWith = (view: TeamView, team: string | null): TeamView => ({ ...view, analysed: team === null ? [OWN_TEAM] : [OWN_TEAM, team], poolOf: 0 })
+export const comparedWith = (view: TeamView, team: string | null): TeamView => ({ ...view, analysed: team === null ? [OWN_TEAM] : [OWN_TEAM, team], hidden: null, poolOf: 0 })
 
 export interface TeamProps {
   status: Status

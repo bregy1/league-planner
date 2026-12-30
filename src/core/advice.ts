@@ -1,4 +1,5 @@
-// What the draft tool says about picks and bans. spec: DRAFT-009 to DRAFT-016, ADR-0009
+// What the draft tool says about picks and bans. spec: DRAFT-009 to DRAFT-016, DRAFT-018, ADR-0009
+import { blindOf, blindWord, type BlindOf } from './blind'
 import { NEW_CHAMPION, round, sideOf, type ComparePlayer, type PlayerSide } from './compare'
 import { mergeEdges, type StoredValue, type Strengths } from './counters'
 import { goneBefore, nextStep, takenIn, type Fixture, type Side } from './fixture'
@@ -30,8 +31,8 @@ export interface Option {
   mastery: number
   /** 10 games or more in the role, or 3 games and 100,000 mastery points. */
   known: boolean
-  /** How well the player plays it: around their own average. */
-  plays: number
+  /** How well the player plays it: around their own average. Null: the own results do not count (SCOUT-034). */
+  plays: number | null
   /** How strong it is in general. */
   strong: number
   against: Against[]
@@ -45,6 +46,8 @@ export interface Option {
   /** Picked enemies it is good against, out of those with a known number. */
   goodInto: number
   outOf: number
+  /** 0 to 1: how likely it is countered when it is picked blind (SCOUT-029.S9). `foe`: by what the opponent of the role knows, as long as they have not picked. */
+  blind: { general: number | null; foe: number | null }
 }
 
 export interface RoleAdvice {
@@ -61,6 +64,16 @@ export interface RoleAdvice {
   missing: 'player' | 'games' | null
   /** No public number against the enemy of the same role: for the best one, or without a best one for any of them (DRAFT-013.S3). */
   noNumbers: boolean
+}
+
+/** When a role of ours should pick. spec: DRAFT-018 */
+export interface EarlyAdvice {
+  role: Role
+  /** `answer`: the opponent has picked. */
+  when: 'early' | 'wait' | 'answer'
+  /** Ours with the smallest chance of being countered, or what the opponent has picked. */
+  champion: Champion
+  chance: number | null
 }
 
 /** A champion one side would miss, for a ban of the other side. */
@@ -116,6 +129,8 @@ export interface DraftAdvice {
   gone: Champion[]
   /** Our open roles, in the order of the roles. */
   picks: RoleAdvice[]
+  /** Those to pick early first, then those that can answer, then those that wait. Empty with fewer than two open roles. */
+  early: EarlyAdvice[]
   /** What we should ban, and what they could take from us, the highest value first. */
   ban: BanAdvice[]
   risk: BanAdvice[]
@@ -167,8 +182,11 @@ export interface AdviceInput {
   champions: ReadonlyMap<number, Champion>
   damage: ReadonlyMap<number, Damage>
   now: number
+  /** Whether the results of the players count in the value of a champion (SCOUT-034). */
+  ownResults: boolean
   /** `values`, prepared. For whoever asks more than once with the same ones. */
   matchup?: MatchupOf
+  blind?: BlindOf
 }
 
 /** A matchup in points, seen from the first champion. Null when nothing is known. */
@@ -264,10 +282,15 @@ interface Seat {
   likely: Likely[]
   /** The sum of the weights of what is left. */
   left: number
+  /** What the player knows, of what is left. */
+  known: number[]
 }
 
+/** spec: DRAFT-013.S1 */
+export const isKnown = ({ games, mastery }: { games: number; mastery: number | null }) => games >= KNOWN.games || (games >= KNOWN.fewGames && (mastery ?? 0) >= KNOWN.mastery)
+
 function seatOf(player: ComparePlayer | null, role: Role, penalise: boolean, taken: ReadonlySet<number>, input: AdviceInput): Seat {
-  if (!player) return { role, side: null, picks: null, likely: [], left: 0 }
+  if (!player) return { role, side: null, picks: null, likely: [], left: 0, known: [] }
   const side = sideOf(player, role, { ...input, gone: taken }, penalise)
   const picks = picksOf(player, role, side, input.now)
   const rows = [...picks.weights].flatMap(([id, weight]) => {
@@ -278,7 +301,8 @@ function seatOf(player: ComparePlayer | null, role: Role, penalise: boolean, tak
   const likely = rows
     .map((row) => ({ ...row, chance: row.weight / (left + picks.extra) }))
     .sort((a, b) => b.weight - a.weight || a.champion.name.localeCompare(b.champion.name))
-  return { role, side, picks, likely, left }
+  const known = side.uses.filter((use) => !use.gone && isKnown(use)).map(({ champion }) => champion.id)
+  return { role, side, picks, likely, left, known }
 }
 
 /** The 120 ways, and fewer with fewer picks: who gets which role, in the order of the picks. */
@@ -349,9 +373,10 @@ function against(champion: Champion, role: Role, foe: Foe, matchup: MatchupOf): 
 }
 
 /** spec: DRAFT-012, ADR-0009 point 1 and 4 — every champion of a player that is left, the highest value first. */
-function optionsOf(seat: Seat, foes: Foe[], matchup: MatchupOf, strength: Strengths): Option[] {
+function optionsOf(seat: Seat, foes: Foe[], { matchup, blind, strength, ownResults }: Pick<AdviceInput, 'strength' | 'ownResults'> & Prepared): Option[] {
   const { role, side } = seat
   if (!side) return []
+  const foe = foes.find((each) => each.role === role)!
   const chances = new Map(seat.likely.map((each) => [each.champion.id, each.chance]))
   const rows = side.uses.flatMap((use) => {
     const estimate = side.estimates.get(use.champion.id)
@@ -359,18 +384,19 @@ function optionsOf(seat: Seat, foes: Foe[], matchup: MatchupOf, strength: Streng
     const general = strength.of(use.champion.id, role) ?? 0
     const enemies = foes.map((foe) => against(use.champion, role, foe, matchup))
     // Without the average: it is what every champion of the player is measured against.
-    const plays = estimate - side.average - general
-    const value = plays + general + enemies.reduce((sum, enemy) => sum + (enemy.value ?? 0), 0)
+    const plays = ownResults ? estimate - side.average - general : null
+    const value = (plays ?? 0) + general + enemies.reduce((sum, enemy) => sum + (enemy.value ?? 0), 0)
     const picked = enemies.filter((enemy) => enemy.picked && enemy.value !== null)
-    const mastery = use.mastery ?? 0
+    const { general: usually, against: countered } = blind(use.champion.id, role)
     return [
       {
-        ...{ champion: use.champion, games: use.games, wins: use.wins, mastery },
-        known: use.games >= KNOWN.games || (use.games >= KNOWN.fewGames && mastery >= KNOWN.mastery),
+        ...{ champion: use.champion, games: use.games, wins: use.wins, mastery: use.mastery ?? 0 },
+        known: isKnown(use),
         ...{ plays, strong: general, against: enemies, value },
         chance: chances.get(use.champion.id) ?? 0,
         goodInto: picked.filter((enemy) => enemy.value! >= GOOD_INTO).length,
         outOf: picked.length,
+        blind: { general: usually, foe: foe.picked ? null : countered(foe.seat.known) },
       },
     ]
   })
@@ -386,6 +412,22 @@ function optionsOf(seat: Seat, foes: Foe[], matchup: MatchupOf, strength: Streng
       return { ...row, others, ahead: row.value - others }
     })
     .sort((a, b) => b.value - a.value || b.games - a.games || a.champion.name.localeCompare(b.champion.name))
+}
+
+/** spec: DRAFT-018 — for the open roles of ours. */
+function earlyOf(picks: RoleAdvice[], foes: Foe[]): EarlyAdvice[] {
+  if (picks.length < 2) return []
+  const found = picks.flatMap(({ role, close }): EarlyAdvice[] => {
+    const { picked } = foes.find((foe) => foe.role === role)!
+    if (picked) return [{ role, when: 'answer', champion: picked, chance: null }]
+    const [safest] = close
+      .flatMap(({ champion, blind }) => ((blind.foe ?? blind.general) === null ? [] : [{ champion, chance: (blind.foe ?? blind.general)! }]))
+      .toSorted((a, b) => a.chance - b.chance)
+    const word = safest ? blindWord(safest.chance) : null
+    return word ? [{ role, when: word === 'blind' ? 'early' : 'wait', ...safest! }] : []
+  })
+  const order = ['early', 'answer', 'wait']
+  return found.toSorted((a, b) => order.indexOf(a.when) - order.indexOf(b.when) || (a.chance ?? 0) - (b.chance ?? 0))
 }
 
 /** The limits count for the numbers as they are shown, with one decimal. */
@@ -443,13 +485,18 @@ function damageOf(picked: number[], damage: ReadonlyMap<number, Damage>): Damage
   return { physical: share('physical'), magic: share('magic'), real: share('real') }
 }
 
-/** spec: DRAFT-009 to DRAFT-016, ADR-0009 */
+interface Prepared {
+  matchup: MatchupOf
+  blind: BlindOf
+}
+
+/** spec: DRAFT-009 to DRAFT-016, DRAFT-018, ADR-0009 */
 export function adviseDraft(input: AdviceInput): DraftAdvice {
   const { fixture, number, strength, champions } = input
   const game = fixture.games.find((each) => each.number === number)
   if (!game) throw new Error('no such game')
   const taken = takenIn(fixture, number)
-  const matchup = input.matchup ?? matchupsOf(input.values)
+  const prepared = { ...input, matchup: input.matchup ?? matchupsOf(input.values), blind: input.blind ?? blindOf(input.values) }
 
   const names = new Map(champions)
   // A champion of the stored games may be missing in the list of the current patch.
@@ -477,16 +524,19 @@ export function adviseDraft(input: AdviceInput): DraftAdvice {
       }
     })
 
-  /** The open roles of one side, each against the five of the other. */
-  const openOf = (own: typeof us, other: typeof us) => {
-    const foes = other.seats.map((seat): Foe => {
-      const taken = other.roles.get(seat.role)
+  const foesOf = ({ seats, roles }: typeof us) =>
+    seats.map((seat): Foe => {
+      const taken = roles.get(seat.role)
       return { role: seat.role, picked: taken ? championOf(taken.champion) : null, seat }
     })
-    return own.seats.filter(({ role }) => !own.roles.has(role)).map((seat) => ({ seat, options: optionsOf(seat, foes, matchup, strength) }))
+  /** The open roles of one side, each against the five of the other. */
+  const openOf = (own: typeof us, other: typeof us) => {
+    const foes = foesOf(other)
+    return own.seats.filter(({ role }) => !own.roles.has(role)).map((seat) => ({ seat, options: optionsOf(seat, foes, prepared) }))
   }
   const [ours, theirs] = [openOf(us, them), openOf(them, us)]
   const theirOpen = them.seats.filter(({ role }) => !them.roles.has(role))
+  const picks = ours.map(({ seat, options }) => roleAdvice(seat, options, theirOpen))
   const bansOf = (side: 'us' | 'them') => game.log.flatMap((entry) => (entry.kind === 'ban' && entry.side === side ? [entry.champion === null ? null : championOf(entry.champion)] : []))
 
   return {
@@ -495,7 +545,8 @@ export function adviseDraft(input: AdviceInput): DraftAdvice {
     places: { us: places(us), them: places(them) },
     bans: { us: bansOf('us'), them: bansOf('them') },
     gone: goneBefore(fixture, number).map(championOf),
-    picks: ours.map(({ seat, options }) => roleAdvice(seat, options, theirOpen)),
+    picks,
+    early: earlyOf(picks, foesOf(them)),
     ban: bansAgainst(theirs, LISTED.ban),
     risk: bansAgainst(ours, LISTED.risk),
     damage: { us: damageOf(us.picked, input.damage), them: damageOf(them.picked, input.damage) },

@@ -33,16 +33,17 @@ export async function openTeamPage(page: Page, name: 'Teams' | 'Overview' | 'Mat
 }
 
 /** A question on the page of a match, with its short answer. */
+type AnalysisPart = 'lanes' | 'pool' | 'facts' | 'players'
 /** The Overview with these teams, in the part with this name. One name: the own team against this one. */
-export async function openAnalysis(page: Page, part: 'plan' | 'pool' | 'facts' | 'players', ...teams: [] | [string] | [string, string]) {
+export async function openAnalysis(page: Page, part: AnalysisPart, ...teams: [] | [string] | [string, string]) {
   await openTeamPage(page, 'Overview')
   const second = page.locator('#an-second')
   if (teams.length === 2) await page.getByLabel(say('ana.first'), { exact: true }).selectOption({ label: teams[0] })
   if (teams.length > 0) await second.selectOption({ label: teams.at(-1)! })
   await openPart(page, part)
 }
-export async function openPart(page: Page, part: 'plan' | 'pool' | 'facts' | 'players') {
-  const button = page.getByRole('group', { name: say('ana.parts') }).getByRole('button').nth(['plan', 'pool', 'facts', 'players'].indexOf(part))
+export async function openPart(page: Page, part: AnalysisPart) {
+  const button = page.getByRole('group', { name: say('ana.parts') }).getByRole('button').nth(['lanes', 'pool', 'facts', 'players'].indexOf(part))
   await button.click()
   await expect(button).toHaveAttribute('aria-pressed', 'true')
 }
@@ -224,11 +225,11 @@ export async function seedTeams(folder: string, riot: FakeRiot, teams: SeedTeam[
   store.close()
 }
 
-/** What the champions can do is known, as after a complete round at Community Dragon. The app must be closed. */
-export async function seedKits(folder: string, without: number[] = []) {
+/** Another list of what the champions can do than the one that comes with the app: the answers of the stand-in, which take its place. The app must be closed. */
+export async function seedKits(folder: string) {
   const opened = openStore(dataFile(folder), 'drizzle')
   if (!opened.ok) throw new Error(opened.problem)
-  for (const kit of kits().filter(({ championId }) => !without.includes(championId))) await opened.store.saveKit(kit, '16.24', Date.now())
+  for (const kit of kits()) await opened.store.saveKit(kit, '16.24', Date.now())
   await opened.store.recordSuccess('communityDragon', Date.now(), '16.24')
   opened.store.close()
 }
