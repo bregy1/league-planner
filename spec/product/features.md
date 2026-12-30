@@ -199,6 +199,17 @@ What is known today: all of these numbers stand in the matches the app stores an
 
 The hours of all years and all modes are not estimated: Riot does not give them, and an estimate would look like a fact (A-124). Specified in `reality-check.md`, built with CR-0021.
 
+## MODE — Normals, ARAM and Arena
+
+At the end of the list (boss, 2026-12-30): "I want to add, at the end, normal and aram and arena overview. Since we have the reality check page now".
+
+- An overview of the own games in normals, ARAM and Arena — later
+- **They never count in the statistics by default** (boss, 2026-12-30): win rates, champion values, matchups and the advice for the draft go on with ranked games only — later
+
+What is known today: the app loads ranked games only, so these games have to be asked for in addition, one request for each. Arena has no lanes and more than two teams, so it needs its own numbers, such as the place.
+
+**To decide then:** a page of its own with numbers for each mode, or only a part of the reality check (proposal: a page, and its hours also count in the reality check).
+
 ## Documentation
 
 A short description of the features and the rules behind them (boss, 2026-12-28). Written once everything for teamplay is ready, so that it describes what is really there.
