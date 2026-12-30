@@ -42,6 +42,8 @@ export interface TeamView {
   poolOf: 0 | 1
   onlySafe: boolean
   order: Order
+  /** In the part "players": the role that is seen alone, with both players side by side. Null: all five (SCOUT-012.S15). */
+  lane: Role | null
   /** The archive on SCR-teams is open (SCOUT-009.S6). */
   archive: boolean
   /** By team: players who take the place of the first line-up on SCR-facts (SCOUT-020). */
@@ -62,7 +64,7 @@ export interface TeamView {
 }
 export const FIRST_TEAM_VIEW: TeamView = {
   ...{ team: null, open: null, archive: false, lineups: {}, marked: 'all' as const },
-  ...{ analysed: [OWN_TEAM], part: 'plan' as const, poolOf: 0 as const, onlySafe: false, order: 'games' as const },
+  ...{ analysed: [OWN_TEAM], part: 'plan' as const, poolOf: 0 as const, onlySafe: false, order: 'games' as const, lane: null },
   ...{ player: null, tabs: [], tab: null, fixture: null, ask: null, pair: 'bot' as const },
 }
 

@@ -1,0 +1,110 @@
+import type { TFunction } from 'i18next'
+import type { ButtonHTMLAttributes } from 'react'
+import { useTranslation } from 'react-i18next'
+import type { ChampionUse } from '../../core/team'
+import { FEW } from '../../core/types'
+import { Portrait } from '../Champion'
+import { count, day, wholeNumber } from '../time'
+import { Tip } from '../Tip'
+import { useNow } from '../useNow'
+import { points, show } from '../values'
+import { HIGH, isHigh, isMany } from './marks'
+
+/** One row of a player: a champion that was played, or one that is known by its mastery only. */
+export type Row = { champion: ChampionUse['champion']; mastery: number | null; use: ChampionUse | null }
+
+interface Props {
+  row: Row
+  /** The games are still to come (SCOUT-013). */
+  byMastery: boolean
+  /** Something else is looked for. spec: SCOUT-012.S11 */
+  faded: boolean
+  /** The pointer or the keyboard is on the same champion on the other side. spec: SCOUT-012.S16 */
+  twin: boolean
+  /** One line with columns; this share of the games fills the bar. Without it two short lines. spec: SCOUT-012.S15 */
+  full?: number
+  button: ButtonHTMLAttributes<HTMLButtonElement>
+  now: number
+  attempt: string
+  locale: string
+}
+
+/** One champion of a player. spec: SCOUT-012.S1, SCOUT-012.S4, SCOUT-012.S9, SCOUT-012.S12, SCOUT-012.S14 */
+export function Use({ row: { champion, mastery, use }, byMastery, faded, twin, full, button, now, attempt, locale }: Props) {
+  const { t } = useTranslation()
+  const played = byMastery ? null : use
+  const winRate = played && show(t, locale, 'winRate', played.winRate, 0)
+  const games = played && t('stat.games', count(locale, played.games))
+  const spoken = [
+    champion.name,
+    use?.oneTrick && t('over.otp.spoken'),
+    games,
+    winRate && t('comparison.use.won', { share: winRate }),
+    !use && t('only.none'),
+    mastery !== null && t('comparison.use.mastery', { n: points(t, locale, mastery) }),
+  ]
+  const look = [full === undefined ? 'ov-use' : 'ov-use line', !use && 'only', played?.few && 'few', faded && 'faded', twin && 'twin']
+  const many = played && isMany(played) ? 'high' : undefined
+  const high = isHigh({ mastery }) ? 'high' : undefined
+  return (
+    <Tip className={look.filter(Boolean).join(' ')} label={spoken.filter(Boolean).join(', ')} text={use ? aboutOf(t, use, byMastery, locale, now) : t('only.meaning')} {...button}>
+      <span className="ov-face">
+        <Portrait champion={champion} attempt={attempt} />
+      </span>
+      <span className="ov-name">
+        <span>{champion.name}</span>
+        {use?.oneTrick && <b className="ov-tag">{t('over.otp')}</b>}
+        {use?.isNew && <b className="ov-tag">{t('comparison.mark.new')}</b>}
+        {use?.both && <span className="ov-both">⇄</span>}
+      </span>
+      {full === undefined ? (
+        <span className="ov-about">
+          {played ? (
+            <span>
+              <span className={many}>{games}</span> · {winRate}
+            </span>
+          ) : (
+            !use && <span>{t('only.none')}</span>
+          )}
+          {mastery !== null && <span className={high}>◆ {points(t, locale, mastery)}</span>}
+        </span>
+      ) : (
+        <>
+          {played ? (
+            <>
+              <span className={many}>{wholeNumber(locale, played.games)}</span>
+              <span className="ov-share">
+                <span style={{ width: `${(100 * played.share) / full}%` }} />
+              </span>
+              <span>{winRate}</span>
+            </>
+          ) : (
+            <span className="ov-none">{!use && t('only.none')}</span>
+          )}
+          <span className={high}>{points(t, locale, mastery)}</span>
+        </>
+      )}
+    </Tip>
+  )
+}
+
+export function useAbout(use: ChampionUse, byMastery: boolean, locale: string): string {
+  const { t } = useTranslation()
+  return aboutOf(t, use, byMastery, locale, useNow())
+}
+
+/** What the marks of a champion mean, and when it was played. */
+function aboutOf(t: TFunction, use: ChampionUse, byMastery: boolean, locale: string, now: number): string {
+  const { share, both, few, isNew, oneTrick, last14Days, lastPlayedAt } = use
+  const last = lastPlayedAt !== null && t('comparison.use.last', { day: day(t, locale, lastPlayedAt, now) })
+  const parts = byMastery
+    ? [t('over.byMastery')]
+    : [
+        t('over.share', { share: show(t, locale, 'winRate', 100 * share, 0) }),
+        last14Days > 0 ? t('comparison.use.recent', count(locale, last14Days)) : last,
+        oneTrick && t('over.otp.meaning', { mastery: points(t, locale, HIGH.mastery) }),
+        isNew && t('comparison.mark.new.meaning'),
+        few && t('comparison.mark.few.meaning', { few: FEW }),
+      ]
+  return [...parts, both && t('comparison.mark.both.meaning')].filter(Boolean).join(' ')
+}

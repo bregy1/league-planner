@@ -1,6 +1,7 @@
 // The Overview of the team (SCR-facts) and the page of a player (SCR-player).
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { openStore } from '../../src/data/store'
+import { ALL_CHAMPIONS } from '../fakeRiot'
 import { connect, dataFile, launch, newFolder, startFakeRiot } from './helpers'
 import { seedPublic, type PublicPairs } from './seed'
 import { cutOff, deleteTeam, enterEnemy, openAnalysis, openPart, openTeamPage, resize, say, seedTeams, shoot, showGerman, teamLoaded, teamRow, TEXTS, withSeed, type SeedTeam } from './teamSeed'
@@ -70,8 +71,18 @@ const lane = (page: Page, role: string) => board(page).getByRole('region', { nam
 const list = (page: Page, player: string, side: 'Their' | 'Our' = 'Their') => page.getByRole('list', { name: `${side} champions: ${player}` })
 /** A champion on the overview; its name leads what is read out. */
 const champion = (page: Page, player: string, name: string, side: 'Their' | 'Our' = 'Their') => list(page, player, side).getByRole('button', { name: new RegExp(`^${name}, `) })
+/** Whether a champion of theirs is seen without scrolling in the list of the player. */
+const seen = (page: Page, player: string, name: string) =>
+  expect.poll(() =>
+    champion(page, player, name).evaluate((each) => {
+      const [row, box] = [each.getBoundingClientRect(), each.closest('ul')!.getBoundingClientRect()]
+      return row.top >= box.top - 1 && row.bottom <= box.bottom + 1
+    }),
+  )
 /** The head of a player on the overview. */
 const head = (page: Page, player: string) => board(page).getByRole('button', { name: new RegExp(`^${player} `) })
+/** All five roles, or one role with both players side by side. */
+const role = (page: Page, name: string) => page.getByRole('group', { name: say('over.roles') }).getByRole('button', { name, exact: true })
 const mark = (page: Page, name: 'all' | 'oneTrick' | 'many' | 'mastery' | 'both') => page.getByRole('group', { name: say('over.marks') }).getByRole('button', { name: say(`over.marks.${name}`) })
 /** The part "Facts": the boxes with the questions, and what is said without one. */
 const notes = (page: Page) => page.getByRole('main')
@@ -123,13 +134,24 @@ test('@spec SCOUT-012.S1 SCOUT-012.S2 SCOUT-012.S3 SCOUT-012.S4 SCOUT-012.S5 SCO
   await expect(lane(page, 'Top').getByRole('button', { name: /^(Steinbock|Granitkopf) / })).toHaveText([/^Steinbock/, /^Granitkopf/])
   for (const role of ['Mid', 'Support']) await expect(lane(page, role)).toContainText(say('comparison.nobody.text'))
 
-  // The six most played, and all of them with one click.
-  await expect(list(page, 'Quarz').getByRole('button')).toHaveCount(6)
-  await expect(champion(page, 'Quarz', 'Lux')).toHaveCount(0)
-  await page.getByRole('button', { name: say('comparison.all') }).click()
+  // The six most played are seen, and the seventh by scrolling in the list. The lists of the others are as high.
   await expect(list(page, 'Quarz').getByRole('button')).toHaveCount(7)
-  await page.getByRole('button', { name: say('comparison.all.fewer', { n: 6 }) }).click()
-  await expect(list(page, 'Quarz').getByRole('button')).toHaveCount(6)
+  await seen(page, 'Quarz', 'Sylas').toBe(true)
+  await seen(page, 'Quarz', 'Lux').toBe(false)
+  const high = await page.locator('main').evaluate((main) => main.scrollHeight)
+  const height = (player: string) => list(page, player).evaluate((each) => each.clientHeight)
+  expect(await height('Quarz')).toBe(await height('Granitkopf'))
+  // With the keyboard: one stop for the list, the arrow keys inside, and the names stay.
+  await champion(page, 'Quarz', 'Viktor').press('End')
+  await expect(champion(page, 'Quarz', 'Lux')).toBeFocused()
+  await seen(page, 'Quarz', 'Lux').toBe(true)
+  await expect(head(page, 'Quarz')).toBeInViewport({ ratio: 1 })
+  await expect(list(page, 'Quarz').locator('[tabindex="0"]')).toHaveCount(1)
+  // Another order begins at its top.
+  await page.getByRole('group', { name: say('only.order') }).getByRole('button', { name: say('only.order.mastery') }).click()
+  await seen(page, 'Quarz', 'Viktor').toBe(true)
+  await page.getByRole('group', { name: say('only.order') }).getByRole('button', { name: say('only.order.games') }).click()
+  expect(await page.locator('main').evaluate((main) => main.scrollHeight)).toBe(high)
 
   // Many games are heavier than others.
   const weight = (player: string, name: string) => champion(page, player, name).getByText(/\d+ games/).last().evaluate((each) => getComputedStyle(each).fontWeight)
@@ -149,7 +171,6 @@ test('@spec SCOUT-012.S1 SCOUT-012.S2 SCOUT-012.S3 SCOUT-012.S4 SCOUT-012.S5 SCO
   await mark(page, 'oneTrick').click()
   await expect.poll(bright).toEqual(['Leona', 'Darius', 'Lux', 'Viktor'])
   await mark(page, 'both').click()
-  // Lux is the seventh of Quarz, and is shown now all the same.
   await expect.poll(bright).toEqual(['Sylas', 'Lux', 'Ahri', 'Ahri', 'Sylas', 'Lux'])
   await shoot(app, page, 'overview-both')
   await mark(page, 'mastery').click()
@@ -161,6 +182,100 @@ test('@spec SCOUT-012.S1 SCOUT-012.S2 SCOUT-012.S3 SCOUT-012.S4 SCOUT-012.S5 SCO
   await page.getByLabel(say('ana.second')).selectOption({ label: 'Bergwoelfe' })
   await expect(list(page, 'Fossil').getByRole('button')).toHaveCount(3)
   await expect(list(page, 'Granitkopf')).toHaveCount(0)
+  await stop()
+})
+
+/** Seventeen champions, so more than fit: 40 games on the first one, and fewer on every one after it. */
+const LONG = ALL_CHAMPIONS.map(({ key }, i) => ({ champion: Number(key), games: Math.max(1, 40 - 4 * i), wins: Math.max(1, 20 - 2 * i) }))
+
+test('@spec SCOUT-012.S11 SCOUT-012.S15 SCOUT-012.S16 SCOUT-012.S17 NFR-ACC-001.S1 one role with both players side by side', async () => {
+  test.setTimeout(60_000)
+  const { app, page, stop } = await seedMatch([
+    { ...ENEMY, players: [{ name: 'Granitkopf', role: 'TOP', games: LONG, mastery: { [LEONA]: 250_000 } }, ENEMY.players[1]!] },
+    { ...OWN, players: [{ ...OWN.players[0]!, mastery: { [LEONA]: 300_000 } }, OWN.players[1]!] },
+  ])
+  await openAnalysis(page, 'players', 'Alpenfalken')
+  const buttons = (player: string, side?: 'Our') => list(page, player, side).getByRole('button')
+
+  // The heading opens the role, and the keyboard is not lost with it.
+  await lane(page, 'Top').getByRole('heading', { name: 'Top' }).getByRole('button').press('Enter')
+  await expect(role(page, 'Top')).toHaveAttribute('aria-pressed', 'true')
+  await expect(role(page, 'Top')).toBeFocused()
+  await expect(lane(page, 'Jungle')).toHaveCount(0)
+  await expect(buttons('Granitkopf')).toHaveCount(ALL_CHAMPIONS.length)
+  await role(page, say('over.roles.all')).click()
+  await expect(buttons('Granitkopf')).toHaveCount(ALL_CHAMPIONS.length)
+  // What is looked for is seen, although it is the last one of the list.
+  await seen(page, 'Granitkopf', 'Leona').toBe(false)
+  await mark(page, 'mastery').click()
+  await seen(page, 'Granitkopf', 'Leona').toBe(true)
+  await mark(page, 'all').click()
+  await seen(page, 'Granitkopf', 'Aatrox').toBe(true)
+  await role(page, 'Top').click()
+
+  // Games, win rate and mastery of every champion, and the share as a bar.
+  await expect(buttons('Steinbock', 'Our')).toHaveText([/^Leona\s*OTP\s*⇄\s*20\s*60%\s*300k$/, /^Sylas\s*⇄\s*10\s*30%\s*–$/])
+  await expect(champion(page, 'Steinbock', 'Leona', 'Our')).toHaveAccessibleName('Leona, one-trick, 20 games, 60% won, mastery 300k')
+  const box = async (each: Locator) => (await each.boundingBox())!
+  const bar = async (player: string, name: string, side?: 'Our') => (await box(champion(page, player, name, side).locator('.ov-share > span'))).width
+  // 20 of 30 games against 10, and 40 of 199 on the same scale.
+  const leona = await bar('Steinbock', 'Leona', 'Our')
+  expect(await bar('Steinbock', 'Sylas', 'Our')).toBeCloseTo(leona / 2, 0)
+  const all = LONG.reduce((sum, { games }) => sum + games, 0)
+  expect(await bar('Granitkopf', 'Aatrox')).toBeCloseTo((leona * (40 / all)) / (20 / 30), 0)
+
+  // Beside each other, every line as low as the others, and the numbers below each other.
+  const [left, right] = [await box(list(page, 'Steinbock', 'Our')), await box(list(page, 'Granitkopf'))]
+  expect(left.y).toBe(right.y)
+  expect(left.x + left.width).toBeLessThanOrEqual(right.x)
+  const lines = await Promise.all((await buttons('Granitkopf').all()).slice(0, 8).map(box))
+  expect(new Set(lines.map(({ height }) => height))).toEqual(new Set([28]))
+  const bars = await Promise.all((await list(page, 'Granitkopf').locator('.ov-share').all()).slice(0, 8).map(box))
+  expect(new Set(bars.map(({ x }) => x)).size).toBe(1)
+
+  // The same champion on the other side stands out, for the pointer and for the keyboard, and is seen also in a long list.
+  const twins = page.locator('.ov-use.twin')
+  await champion(page, 'Steinbock', 'Sylas', 'Our').hover()
+  await expect(twins).toHaveAccessibleName(/^Sylas, /)
+  await expect(list(page, 'Granitkopf').locator('.twin')).toBeInViewport({ ratio: 1 })
+  await shoot(app, page, 'overview-role')
+  await page.getByRole('heading', { level: 1 }).hover()
+  await expect(twins).toHaveCount(0)
+  await champion(page, 'Granitkopf', 'Aatrox').press('End')
+  await expect(champion(page, 'Granitkopf', 'Leona')).toBeFocused()
+  await expect(twins).toHaveAccessibleName(/^Leona, /)
+  await expect(list(page, 'Steinbock', 'Our').locator('.twin')).toHaveCount(1)
+  // Nobody of us plays Aatrox.
+  await page.keyboard.press('Home')
+  await expect(champion(page, 'Granitkopf', 'Aatrox')).toBeFocused()
+  await expect(twins).toHaveCount(0)
+
+  // Both lists scroll inside, and the page does not: the names stay.
+  const scrolls = (each: Locator) => each.evaluate((element) => element.scrollHeight - element.clientHeight)
+  await resize(app, 1366, 640)
+  await expect.poll(() => scrolls(list(page, 'Granitkopf'))).toBeGreaterThan(100)
+  expect(await scrolls(page.locator('main'))).toBe(0)
+  await buttons('Granitkopf').last().scrollIntoViewIfNeeded()
+  await expect(buttons('Granitkopf').last()).toBeInViewport({ ratio: 1 })
+  for (const name of ['Steinbock', 'Granitkopf']) await expect(head(page, name)).toBeInViewport({ ratio: 1 })
+
+  // Back from the details to the same line, and the role stays chosen.
+  await buttons('Granitkopf').last().click()
+  await expect(chosen(page)).toContainText('Leona')
+  await back(page).click()
+  await expect(role(page, 'Top')).toHaveAttribute('aria-pressed', 'true')
+  await expect(champion(page, 'Granitkopf', 'Leona')).toBeFocused()
+  await expect(champion(page, 'Granitkopf', 'Leona')).toBeInViewport()
+
+  // In a small window as well, with one team alone, and with nobody in the role.
+  await resize(app, 720, 600)
+  expect(await cutOff(page)).toEqual([])
+  await resize(app, 1366, 768)
+  await page.getByRole('button', { name: say('ana.remove.label', { name: 'Alpenfalken' }) }).click()
+  await expect(list(page, 'Granitkopf')).toHaveCount(0)
+  await expect(buttons('Steinbock', 'Our')).toHaveCount(2)
+  await role(page, 'Support').click()
+  await expect(lane(page, 'Support')).toContainText(say('comparison.nobody.text'))
   await stop()
 })
 
@@ -208,7 +323,6 @@ test('@spec SCOUT-014.S5 SCOUT-015.S1 SCOUT-016.S1 SCOUT-016.S2 SCOUT-016.S3 SCO
 
   // The name opens the most played champion. An answer with few games stands after the others, although its total is higher.
   await mark(page, 'both').click()
-  await page.getByRole('button', { name: say('comparison.all') }).click()
   await head(page, 'Lawine').press('Enter')
   await expect(title(page, 'Lawine (Jungle)')).toBeFocused()
   await expect(chosen(page)).toContainText('Wukong')
