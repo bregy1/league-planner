@@ -33,7 +33,8 @@ export interface Blind {
 
 /** Win rates in percent, with one decimal, from the numbers of everybody. spec: SCOUT-035, CNTR-015 */
 export interface BlindRates {
-  usual: number
+  /** All of them are null when nobody says how strong the champion is in the role. */
+  usual: number | null
   /** They answer with the best of seven. Null: too few games are known. */
   blind: number | null
   /** It answers itself, against the best of seven for it. */
@@ -54,9 +55,9 @@ export interface BlindRow {
 }
 
 /** `strong`: how strong the champion is in general, in points. `opponents`: what the opponent of the role knows. */
-export function blindRates(strong: number, { range, worstOf }: Blind, opponents: number[]): BlindRates {
-  const rate = (points: number | null) => (points === null ? null : Math.round(10 * winRateAt(strong + points)) / 10)
-  return { usual: rate(0)!, blind: rate(range && range.worst), answer: rate(range && range.best), foe: rate(worstOf(opponents)) }
+export function blindRates(strong: number | null, { range, worstOf }: Blind, opponents: number[]): BlindRates {
+  const rate = (points: number | null) => (points === null || strong === null ? null : Math.round(10 * winRateAt(strong + points)) / 10)
+  return { usual: rate(0), blind: rate(range && range.worst), answer: rate(range && range.best), foe: rate(worstOf(opponents)) }
 }
 export type BlindOf = (championId: number, role: Role) => Blind
 

@@ -87,6 +87,26 @@ it('@spec STAT-004.S1 compares the last 20 games with all', async () => {
   expect(await number('winRate')).toEqual({ measure: 'winRate', digits: 1, score: null, games: 70, all: 48.6, last: 55, difference: 6.4 })
 })
 
+it('@spec STAT-011.S5 the mastery points of all ticked accounts together, whatever the filters are', async () => {
+  a.mastery = { 103: 300_000 }
+  b.mastery = { 103: 12_400, 122: 50 }
+  play(a, [{ championId: 103 }, { championId: 122 }])
+  const [idA] = await world.add('A#EUW', 'B#EUW')
+  await world.update()
+  expect((await world.overview()).mastery).toEqual({ 103: 312_400, 122: 50 })
+  await world.service.selectAccounts([idA!])
+  expect((await world.overview()).mastery).toEqual({ 103: 300_000 })
+})
+
+it('@spec STAT-025.S1 STAT-025.S2 kills, deaths and assists of an average game stand beside every KDA', async () => {
+  play(a, [{ championId: 103, kills: 6, deaths: 1, assists: 7 }, { championId: 103, kills: 0, deaths: 5, assists: 3 }, { championId: 103, kills: 1, deaths: 1, assists: 1 }])
+  await world.add('A#EUW')
+  const score = { kills: 2.3, deaths: 2.3, assists: 3.7 }
+  expect(await number('kda')).toMatchObject({ all: 2.57, score })
+  expect((await number('winRate')).score).toBeNull()
+  expect((await world.overview()).mostPlayed[0]).toMatchObject({ kda: 2.57, score })
+})
+
 it('@spec STAT-004.S2 the last 20 are the newest of all ticked accounts together', async () => {
   const start = world.now() - 200 * HOUR
   play(a, results(0, 30), start)
@@ -167,7 +187,7 @@ it('@spec STAT-006.S1 STAT-006.S2 STAT-006.S3 STAT-006.S4 ACC-004.S2 says why th
 const rank = (tier: string, division: string, points: number): Rank => ({ tier, division, points })
 /** The name of the account that is shown. */
 function highest(...accounts: [name: string, rank: Rank | null, selected?: boolean][]) {
-  const all = accounts.map(([name, rank, selected = true]): Account => ({ id: name, name, tag: 'EUW', region: 'euw1', selected, notFound: false, rank }))
+  const all = accounts.map(([name, rank, selected = true]): Account => ({ id: name, name, tag: 'EUW', region: 'euw1', selected, notFound: false, rank, level: 400 }))
   return highestRank(all)?.name ?? null
 }
 

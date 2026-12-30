@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { ALL_CHAMPIONS, type FakePlayer, type GameOptions } from '../fakeRiot'
 import { addAccount, enterKey, firstKey, GOOD_KEY, launch, newFolder, startFakeRiot, updated, type Running } from './helpers'
 import { seed, seedPublic } from './seed'
+import { say, shoot } from './teamSeed'
 
 const [AHRI, DARIUS, LEE, THRESH, JINX, YASUO, ZED, LUX, LEONA, SYNDRA, VIKTOR] = [103, 122, 64, 412, 222, 157, 238, 99, 89, 134, 112]
 const HOUR = 3_600_000
@@ -577,4 +578,42 @@ test('@spec POOL-001.S7 POOL-007.S1 POOL-007.S6 POOL-010.S4 without a game the p
   await expect(dialog.getByRole('alert').filter({ hasText: 'This could not be saved. Your text is still here.' })).toBeVisible()
   await expect(dialog.getByLabel('My note')).toHaveValue('Typed while loading')
   await expect(rowIn(plan(page), 'Darius')).toHaveCount(0)
+})
+
+test('@spec STAT-011.S5 STAT-011.S6 STAT-025.S1 STAT-025.S2 STAT-025.S3 ACC-015.S1 ACC-015.S2 ACC-015.S4 ACC-015.S5 the overview says mastery, the score behind a KDA and which account is a smurf', async () => {
+  const { players, games } = mixed()
+  const [birke, smurf] = players as [FakePlayer, FakePlayer]
+  birke.rank = { tier: 'PLATINUM', rank: 'II', leaguePoints: 30 }
+  smurf.rank = { tier: 'DIAMOND', rank: 'IV', leaguePoints: 12 }
+  smurf.level = 140
+  const { app, page } = await withStored(players, games.map((game) => (game.championId === ZED ? { ...game, kills: 7, deaths: 2, assists: 4 } : game)))
+  await page.getByRole('navigation').getByRole('button', { name: 'Overview', exact: true }).click()
+  const most = region(page, 'Most played')
+  const row = (name: string) => most.locator('tbody tr').filter({ has: page.getByRole('rowheader', { name, exact: true }) })
+  await expect(row('Ahri').locator('td').last()).toHaveText('312k')
+  await expect(row('Jinx').locator('td').last()).toHaveText('5k')
+  await expect(row('Darius').locator('td').last()).toHaveText('–')
+  const heading = most.getByRole('button', { name: say('pool.mastery'), exact: true })
+  await heading.click()
+  await expect(most.locator('tbody tr > th').first()).toHaveText('Ahri')
+  await expect(most.locator('tbody tr > th').nth(1)).toHaveText('Jinx')
+  await shoot(app, page, 'overview-mastery')
+
+  const score = /\d+[.,]\d \/ \d+[.,]\d \/ \d+[.,]\d/
+  await expect(page.locator('.numbers > div').filter({ hasText: say('stat.kda') })).toContainText(score)
+  await expect(row('Ahri')).toContainText(score)
+  const recent = region(page, say('stat.recent'))
+  await expect(recent.locator('tbody tr').first()).toContainText(/\d+ \/ \d+ \/ \d+/)
+
+  const list = region(page, say('account.list'))
+  await expect(list.locator('.smurf')).toHaveText([say('smurf.likely')])
+  await expect(list.locator('li').filter({ hasText: 'Smurf' }).locator('.smurf')).toHaveCount(1)
+  const highest = region(page, say('rank.highest'))
+  await expect(highest).toContainText('Diamond IV')
+  await highest.locator('.smurf').focus()
+  await expect(page.getByRole('tooltip')).toHaveText(say('smurf.likely.meaning', { level: 140, rank: 'Diamond IV' }))
+  await page.getByRole('navigation').getByRole('button', { name: 'Statistics', exact: true }).click()
+  await page.getByLabel(say('filter.period')).selectOption({ label: say('filter.period.all') })
+  await expect(page.locator('.breakdown tbody tr').filter({ hasText: 'Zed' })).toContainText('7.0 / 2.0 / 4.0')
+  await shoot(app, page, 'statistics-score')
 })

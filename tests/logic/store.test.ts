@@ -177,9 +177,10 @@ it('@spec ACC-013.S1 a data file of the version before keeps every account and m
   db.exec(`insert into account (id, updated_at, name, tag, region, position, selected, not_found) values ('acc', 1, 'Rowan', 'EUW', 'euw1', 0, 1, 0)`)
   const player = db.prepare(`insert into match_player (id, updated_at, match_id, account_id, number, side, role, champion_id, champion_name, win, kills, deaths, assists, cs, vision)
     values (?, 1, ?, ?, ?, ?, 'TOP', ?, 'Ahri', ?, 1, 2, 3, 200, 20)`)
+  const newest = JSON.stringify({ info: { participants: [{ participantId: 1, summonerLevel: 87 }] } })
   for (let i = 1; i <= 300; i++) {
     db.prepare(`insert into match (id, updated_at, riot_id, queue_id, started_at, seconds, patch, outcome) values (?, 1, ?, 420, ?, 1800, '16.24', 'finished')`).run(`m${i}`, `EUW1_${i}`, i)
-    db.prepare('insert into match_raw (id, updated_at, match_id, body) values (?, 1, ?, ?)').run(`r${i}`, `m${i}`, gzipSync(`answer ${i}`))
+    db.prepare('insert into match_raw (id, updated_at, match_id, body) values (?, 1, ?, ?)').run(`r${i}`, `m${i}`, gzipSync(i === 300 ? newest : `answer ${i}`))
     player.run(`p${i}`, `m${i}`, 'acc', 1, 100, 103, i % 3 === 0 ? 1 : 0)
     player.run(`q${i}`, `m${i}`, null, 6, 200, 122, i % 3 === 0 ? 0 : 1)
   }
@@ -193,11 +194,15 @@ it('@spec ACC-013.S1 a data file of the version before keeps every account and m
   expect(games[0]).toMatchObject({ startedAt: 300, champion: { id: 103 }, opponent: { id: 122 }, cs: 200, gold: null })
   expect(await store.rawMatch('EUW1_123')).toBe('answer 123')
   expect(await store.openMatches(['acc'])).toEqual([{ matchId: 'EUW1_301', accountId: 'acc', tries: 2 }])
+  // The level is in the newest of them. spec: ACC-015.S6
+  expect(await store.fillLevels(2)).toBe(true)
+  expect((await store.accounts())[0]).toMatchObject({ level: 87, levelAt: 300 })
+  expect(await store.fillLevels(3)).toBe(false)
   // Their gold can be loaded now.
   expect((await store.courses(['acc'])).filter(({ state }) => state === 'open')).toHaveLength(300)
   store.close()
   const after = new Database(file, { readonly: true })
-  expect(after.pragma('user_version', { simple: true })).toBe(12)
+  expect(after.pragma('user_version', { simple: true })).toBe(13)
   after.close()
 })
 

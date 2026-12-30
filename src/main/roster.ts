@@ -118,7 +118,7 @@ export async function endOf(store: Store, members: Member[], load: TeamLoadState
   return ends.length > 0 ? Math.max(...ends) : null
 }
 
-export function toTeamAccount({ id, name, tag, region, notFound, tier, division, points }: AccountRow): TeamAccount {
+export function toTeamAccount({ id, name, tag, region, notFound, tier, division, points, level }: AccountRow): TeamAccount {
   const rank = tier === null ? null : { tier, division: division ?? '', points: points ?? 0 }
-  return { id, name, tag, region, rank, notFound }
+  return { id, name, tag, region, rank, level, notFound }
 }

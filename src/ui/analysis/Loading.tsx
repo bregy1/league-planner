@@ -18,8 +18,7 @@ export function Loading({ teams, locale }: { teams: AnalysedTeam[]; locale: stri
       <div>
         {open.map(({ id, own, name, games, expected, doneAt, moves, waiting }) => {
           const title = own ? t('loading.own') : t('loading.team', { name })
-          // Without a loader of the teams that waits, it is the own accounts that are not updated at the moment.
-          const until = !moves ? t(waiting ? `teams.wait.${waiting}` : 'loading.wait.own') : doneAt !== null && timeLeft(t, doneAt, now)
+          const until = !moves ? t(waiting ? `teams.wait.${waiting}` : 'loading.wait') : doneAt !== null && timeLeft(t, doneAt, now)
           return (
             <p key={id}>
               <b>{title}</b>

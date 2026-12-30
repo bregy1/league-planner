@@ -106,6 +106,8 @@ export interface TeamAccount {
   tag: string
   region: RegionId
   rank: Rank | null
+  /** From the newest stored match. Null without one. spec: ACC-015 */
+  level: number | null
   /** Riot does not know this Riot ID (SCOUT-005). */
   notFound: boolean
 }

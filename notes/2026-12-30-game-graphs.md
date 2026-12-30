@@ -32,3 +32,5 @@ Looked up in 60 stored matches; nothing has to be asked from Riot again.
 - Opened by a click on a game in a list of games. Later perhaps the gold curve of both teams below it.
 
 Mockup first, then the spec. No value of a real match in the repository.
+
+The boss on this idea, 2026-12-30: "I like the enhancements for the stats overview."

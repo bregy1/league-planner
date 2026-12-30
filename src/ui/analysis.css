@@ -468,7 +468,7 @@
 }
 .an-brings :is(td, th) {
   height: 34px;
-  padding: 2px 12px;
+  padding: 2px 9px;
   text-align: start;
   border-bottom: 1px solid var(--line);
 }

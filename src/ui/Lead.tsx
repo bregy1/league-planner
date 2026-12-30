@@ -33,7 +33,7 @@ export function Lead({ wins, losses, numbers, locale }: Props) {
             <Term name={number.measure} value={valueOf(number)} locale={locale} />
             {number.score && (
               <small className="perGame">
-                <ScoreLine score={number.score} digits={1} locale={locale} /> {t('stat.perGame')}
+                <ScoreLine score={number.score} digits={1} locale={locale} />
               </small>
             )}
             <Comparison number={number} games={games} locale={locale} />

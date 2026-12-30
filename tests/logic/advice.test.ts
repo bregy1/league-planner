@@ -412,3 +412,38 @@ describe('whatever is there', () => {
   })
 
 })
+
+describe('who picks early', () => {
+  /** In the top they have the answer, in the middle they have none. */
+  const lanes: Setting = {
+    us: { TOP: person('A', record('Gnar', 40, 20)), MIDDLE: person('B', record('Ahri', 40, 20, 'MIDDLE')), JUNGLE: person('C', record('Vi', 40, 20, 'JUNGLE')) },
+    them: { TOP: person('X', record('Darius', 40, 20)), MIDDLE: person('Y', record('Yone', 40, 20, 'MIDDLE')) },
+    matchups: [['Gnar', 'TOP', 'Darius', 'TOP', -8], ['Ahri', 'MIDDLE', 'Yone', 'MIDDLE', 8]],
+  }
+  const early = (setting: Setting) => advise(setting).early.map(({ role, when, champion }) => [role, when, champion.name])
+
+  it('@spec DRAFT-018.S1 a role whose champion is hardly countered picks early, one with an answer on the other side waits', () => {
+    expect(early(lanes)).toEqual([['MIDDLE', 'early', 'Ahri'], ['TOP', 'wait', 'Gnar']])
+    const [ahri, gnar] = advise(lanes).early
+    expect(ahri!.chance).toBeLessThan(0.35)
+    expect(gnar!.chance).toBeGreaterThan(0.65)
+  })
+
+  it('@spec DRAFT-018.S2 once they have picked in a role, ours can answer', () => {
+    expect(early({ ...lanes, log: pick('them', 'Darius') })).toEqual([['MIDDLE', 'early', 'Ahri'], ['TOP', 'answer', 'Darius']])
+  })
+
+  it('@spec DRAFT-018.S3 without enough numbers nothing is said about the role', () => {
+    expect(early(lanes).map(([role]) => role)).not.toContain('JUNGLE')
+    expect(early({ ...lanes, matchups: [] })).toEqual([])
+  })
+
+  it('@spec DRAFT-018.S4 the advice keeps its order', () => {
+    expect(advise(lanes).picks.map(({ role }) => role)).toEqual(ROLES)
+  })
+
+  it('@spec DRAFT-018 with a single open role the order says nothing any more', () => {
+    const filled = { ...lanes, log: pick('us', 'Vi', 'Ahri', 'Jinx', 'Leona'), roles: { Vi: 'JUNGLE', Ahri: 'MIDDLE', Jinx: 'BOTTOM', Leona: 'UTILITY' } as const }
+    expect(early(filled)).toEqual([])
+  })
+})

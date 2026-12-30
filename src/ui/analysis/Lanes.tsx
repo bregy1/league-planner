@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import type { AnalysisPage, LaneEdge } from '../../core/analysis'
 import { Portrait } from '../Champion'
+import { SmurfLabel } from '../Smurf'
 import { decimal } from '../time'
 import { lookOf, Name, useTeamWords, type OpenWho } from './words'
 
@@ -43,7 +44,7 @@ export function Lanes({ page, edges, onOpen, attempt, locale }: Props) {
                 {ahead !== null && <i className={lookOf(page.teams, ahead > 0 ? 0 : 1)} data-of={ahead > 0 ? 'first' : 'second'} style={{ width: `${Math.min(50, (50 * Math.abs(ahead)) / FULL)}%` }} />}
               </div>
               {([0, 1] as const).map((team) => {
-                const { player } = page.teams[team]!.pool.find((each) => each.role === role)!
+                const { player, smurf } = page.teams[team]!.pool.find((each) => each.role === role)!
                 const champion = best[team]
                 return (
                   <p key={team} className={`an-of ${lookOf(page.teams, team)}`}>
@@ -52,6 +53,7 @@ export function Lanes({ page, edges, onOpen, attempt, locale }: Props) {
                       {/* Else only the order and the colour say whose player it is. */}
                       <span className="said">{words[team]!.name}: </span>
                       {player ? <Name who={{ ...player, role }} team={team} at={`lane${team}`} onOpen={onOpen} /> : t('comparison.nobody')}
+                      <SmurfLabel smurf={smurf} ofPlayer />
                       <small>{champion?.name ?? t('source.none')}</small>
                     </span>
                   </p>

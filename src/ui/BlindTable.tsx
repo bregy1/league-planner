@@ -69,7 +69,7 @@ export function BlindTable({ title, rows, against, attempt, locale }: Props) {
                   </th>
                   {ofTeam && (
                     <td>
-                      <span className="who">
+                      <span className="blindWho">
                         <RoleSymbol role={role} /> {player}
                       </span>
                     </td>

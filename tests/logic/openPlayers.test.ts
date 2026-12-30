@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { ChampionUse } from '../../src/core/team'
-import { isMarked, shownOf } from '../../src/ui/comparison/marks'
+import { isMarked } from '../../src/ui/comparison/marks'
 import { inTab, opened, opensPlayer, withoutTab, withTab } from '../../src/ui/comparison/openPlayers'
 import { sortUses } from '../../src/ui/comparison/sortUses'
 import { FIRST_TEAM_VIEW, MARKED, type OpenPlayer, type TeamView } from '../../src/ui/teams'
@@ -56,13 +56,6 @@ it('@spec SCOUT-012.S10 SCOUT-012.S11 what stays bright: 40 games, 200,000 maste
   expect(kept({ games: 40, mastery: 200_000 })).toEqual(['all', 'many', 'mastery'])
   expect(kept({ oneTrick: true, mastery: null })).toEqual(['all', 'oneTrick'])
   expect(kept({ both: true })).toEqual(['all', 'both'])
-})
-
-it('@spec SCOUT-012.S2 the most played are shown, and those that are looked for among the others', () => {
-  const uses = ['A', 'BB', 'CCC', 'DDDD'].map((name) => use(name, { both: name === 'DDDD' }))
-  const shown = (mark: TeamView['marked']) => shownOf(uses, 2, mark).map(({ champion }) => champion.name)
-  expect(shown('all')).toEqual(['A', 'BB'])
-  expect(shown('both')).toEqual(['A', 'BB', 'DDDD'])
 })
 
 it('@spec SCOUT-023.S4 the champions of a player by every column, with unknown numbers at the end', () => {

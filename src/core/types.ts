@@ -52,6 +52,8 @@ export interface Account {
   /** Riot does not know this Riot ID any more (SET-004). */
   notFound: boolean
   rank: Rank | null
+  /** From the newest stored match. Null without one. spec: ACC-015 */
+  level: number | null
 }
 
 export interface Progress {

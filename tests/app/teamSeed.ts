@@ -143,6 +143,10 @@ export interface SeedPlayer {
   /** The person using the app, in the own team: stands for the own accounts, so no games are written. */
   me?: boolean
   rank?: FakePlayer['rank']
+  /** Of the account. Without one it is an old account. */
+  level?: number
+  /** Another account of the same player, without games. */
+  second?: { name: string; level: number }
   /** Somebody Riot knows already, with other games than the written ones. */
   known?: FakePlayer
   games: SeedGames[]
@@ -192,7 +196,7 @@ export async function seedTeams(folder: string, riot: FakeRiot, teams: SeedTeam[
     const teamId = await store.teams.save(
       {
         ...{ id: null, kind, name: kind === 'own' ? '' : name, region: 'euw1' as RegionId },
-        players: players.map(({ name, role, substitute = false, me = false }, i) => ({ id: null, name, me, role, substitute, riotIds: me ? [] : [riotIds[i]!] })),
+        players: players.map(({ name, role, substitute = false, me = false, second }, i) => ({ id: null, name, me, role, substitute, riotIds: me ? [] : [riotIds[i]!, ...(second ? [`${second.name}#EUW`] : [])] })),
       },
       now,
     )
@@ -200,10 +204,16 @@ export async function seedTeams(folder: string, riot: FakeRiot, teams: SeedTeam[
       await store.fixtures.add({ teamId, date: dayIn(inDays), league: 'alpine', withDraft: true, fearless: true }, 'us', now)
     }
     const stored = (await store.teams.list()).find(({ id }) => id === teamId)!
-    for (const [i, { rank, games, mastery = {}, me, known: player }] of players.entries()) {
+    for (const [i, { rank, level, second, games, mastery = {}, me, known: player }] of players.entries()) {
       if (me) continue
       const fake = player ?? riot.player(players[i]!.name, 'EUW', 'euw1', rank)
-      const account = stored.players.find((each) => each.name === players[i]!.name)!.accounts[0]!
+      if (level) fake.level = level
+      const accounts = stored.players.find((each) => each.name === players[i]!.name)!.accounts
+      const account = accounts[0]!
+      if (second) {
+        const other = riot.player(second.name)
+        await store.changeAccount(accounts[1]!.id, { puuid: riot.puuid(other, GOOD_KEY), checkedAt: now, nameCheckedAt: now, masteryAt: now, level: second.level, levelAt: now }, now)
+      }
       const puuid = riot.puuid(fake, GOOD_KEY)
       const ranked = rank ? { tier: rank.tier, division: rank.rank, points: rank.leaguePoints } : {}
       await store.changeAccount(account.id, { puuid, checkedAt: now, nameCheckedAt: now, masteryAt: now, ...ranked }, now)

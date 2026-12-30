@@ -69,6 +69,7 @@ describe('the chance of being countered', () => {
     // 25 points are 1.0 in log-odds: 73.1%.
     expect(blindRates(25, jax, [])).toEqual({ usual: 73.1, blind: 70.3, answer: 75.7, foe: null })
     const few = of(wide('Jax', 499), 'Jax')
+    expect(blindRates(null, jax, [id('E0')])).toEqual({ usual: null, blind: null, answer: null, foe: null })
     expect(blindRates(0, few, [id('E0'), id('Unknown')])).toEqual({ usual: 50, blind: null, answer: null, foe: null })
     // Nothing but chance: it does not matter who picks first.
     const shen = of(Array.from({ length: 20 }, (_, i) => matchup('Shen', `E${i}`, i % 2 ? 1 : -1, 1_000)), 'Shen')

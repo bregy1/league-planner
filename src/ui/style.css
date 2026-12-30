@@ -519,6 +519,10 @@ h1:focus-visible {
   font-size: 21px;
   line-height: 1.3;
 }
+.highest .smurf {
+  display: inline-block;
+  margin-inline-start: 8px;
+}
 .highest small {
   font: 400 12px 'IBM Plex Mono', monospace;
   color: #c3cad4;
@@ -743,6 +747,10 @@ h1:focus-visible {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 14px;
 }
+/* The champions have one column more. */
+.pair.champions {
+  grid-template-columns: minmax(0, 5fr) minmax(0, 4fr);
+}
 /* Next to all champions, the other box keeps its height. */
 .pair.long {
   align-items: start;
@@ -762,7 +770,7 @@ h1:focus-visible {
   line-height: 1.45;
   color: var(--ink-dim);
 }
-.blindRates .who {
+.blindWho {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -775,14 +783,50 @@ h1:focus-visible {
 .blindRates .games td.usual {
   color: var(--ink-dim);
 }
+/* The level of an account is low for its rank. */
+.smurf {
+  width: fit-content;
+  height: 17px;
+  padding: 0 5px;
+  font: 500 11.5px/15px 'IBM Plex Sans', sans-serif;
+  white-space: nowrap;
+  color: #ffd9a0;
+  background: #5b3a0c;
+  border: 1px solid transparent;
+  border-radius: 3px;
+}
+.smurf.likely {
+  background: none;
+  border-color: #a9762f;
+  border-style: dashed;
+}
+.an-pool .smurf,
+.an-lanes .smurf {
+  display: inline-block;
+  margin-inline-start: 8px;
+}
+.ov-player > .smurf {
+  margin: 1px 8px 4px 10px;
+}
+.who > .smurf {
+  grid-column: 2 / -1;
+  margin-bottom: 2px;
+}
 /* The score behind a KDA. */
 .kda {
   white-space: nowrap;
 }
-.games .number .kda:not(:first-child) {
+/* Beside the KDA where there is room, else below it. */
+.games td.withScore {
+  white-space: normal;
+  line-height: 1.35;
+}
+.withScore .kda {
   display: inline-block;
-  min-width: 104px;
+  min-width: 86px;
   margin-inline-start: 4px;
+  font-family: 'IBM Plex Sans', sans-serif;
+  font-variant-numeric: tabular-nums;
   color: var(--ink-dim);
 }
 .numbers {
@@ -1749,6 +1793,7 @@ tbody tr:last-child > * {
 }
 @media (max-width: 1180px) {
   .pair,
+  .pair.champions,
   .pair.planned,
   .pair.withDetail,
   .sides {
@@ -1855,6 +1900,10 @@ tbody tr:last-child > * {
 @media (max-width: 1300px) {
   .pull {
     width: 60px;
+  }
+  /* Two tables beside each other. */
+  .pair .games :is(td, th):not(:first-child, :last-child) {
+    padding: 0 4px;
   }
 }
 /* The table of games needs less room. */

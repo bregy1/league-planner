@@ -19,7 +19,7 @@
 - **Scenarios:**
   - **S1** Given "Include the players' results" is off, then the value of a champion is only its strength in general and its matchups. Which champions a player knows, and how likely they are taken, still comes from the games.
   - **S2** Given it is changed, then it counts on both pages for both teams, until the app is closed; at the start it is on.
-  - **S3** Given it is off, then facts, the part "Players", ban values and answers on SCR-player do not change: they are about results.
+  - **S3** Given it is off, then the facts, the part "Players", and the ban values and answers on SCR-player do not change: they are about results. The bans in the draft follow the values of the champions, as in S1.
   - **S4** Given it is off, then no reason says how well somebody plays a champion.
 
 ## MODIFIED
@@ -40,7 +40,7 @@
   - **S9** Given a champion with half of the player's games in the role or more, and 20 games on it or 200,000 mastery points, then it carries the label "OTP" (A-99); not as long as only the mastery is shown (SCOUT-013).
   - **S10** Given 40 games or more, or 200,000 mastery points or more, then this number stands out.
   - **S11** Given "One-tricks", "Many games", "High mastery" or "Both teams play it", then the champions for which it holds stay bright and all others fade; the list of them scrolls and never pushes the players out of the window.
-  - **S12** Given champions without a ranked game in any role and with 50,000 mastery points or more, then they stand after the played ones, the most points first, with their points and "no ranked games"; the first two are seen with all five roles as well. Mastery does not tell the role, and the page says so.
+  - **S12** Given champions without a ranked game in any role and with 50,000 mastery points or more, then they stand after the played ones, the most points first, with their points and "no ranked games". Mastery does not tell the role, and the page says so.
   - **S13** Given the order "Mastery", then all champions of every player stand by mastery points, the most first; at the start the order is "Games".
   - **S14** Given a champion of S12, then it has no share, no win rate, no ban value and no part in any advice.
   - **S15** Given a role is chosen, by its button or by its heading, then both players stand beside each other, each with one line for every champion: games, how much of all games that is as a bar, win rate and mastery, in columns below each other.

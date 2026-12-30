@@ -19,7 +19,7 @@
 - **Scenarios:**
   - **S1** Given a champion with 10,000 games or more in its role, then the table shows its win rate in all games, "picked blind" (they answer with the best of seven champions for it) and "as an answer" (it is taken against the best of seven for it), the chance of being countered (SCOUT-029.S3), the number of games, and who plays it.
   - **S2** Given a second team, then one column more shows the win rate when the opponent of the role answers with the best champion they know.
-  - **S3** Given fewer games, then the columns that cannot be worked out show "–" and are last when sorted by them.
+  - **S3** Given fewer games, or no win rate of the champion in this role, then the columns that cannot be worked out show "–" and are last when sorted by them. The champion stays in the table.
   - **S4** Given the first look, then the highest win rate when picked blind is on top; a click on a heading sorts by it. More than 15 rows scroll inside (SET-013).
   - **S5** Given the table, then it says that the numbers are worked out from matchups and not counted, and that the results of the players are not in them.
 

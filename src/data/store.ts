@@ -9,7 +9,7 @@ import { existsSync, renameSync, rmSync, statSync } from 'node:fs'
 import { basename, dirname, extname, join } from 'node:path'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { z } from 'zod'
-import { COUNTED_QUEUES, goldAt15, MINUTE_15, seasonOf, type Course, type Match, type Role } from '../core/match'
+import { COUNTED_QUEUES, goldAt15, MINUTE_15, seasonOf, type Course, type Match, type MatchPlayer, type Role } from '../core/match'
 import type { RegionId } from '../core/regions'
 import type { ChampionStat, MatchupNote, PublicValue, StoredValue } from '../core/counters'
 import type { GameAgainst } from '../core/draft'
@@ -89,6 +89,8 @@ export interface Store {
   reality: RealityStore
   /** spec: DRAFT-016 — adds the damage of so many stored matches that are not counted yet. Returns how many it went through. */
   countDamage(limit: number, at: number, failed?: (error: unknown) => void): Promise<number>
+  /** spec: ACC-015.S6 — the level of every account that has matches from before the app looked at it. */
+  fillLevels(at: number): Promise<boolean>
   /** Damage to champions of each champion over the stored matches, and in how many games. */
   damage(): Promise<Map<number, DamageSum>>
   /** What the public sources say about these champions against the enemies of every role. spec: DRAFT-012 */
@@ -191,6 +193,10 @@ const damageAnswer = z.object({
       }),
     ),
   }),
+})
+
+const levelAnswer = z.object({
+  info: z.object({ participants: z.array(z.object({ participantId: z.number().int(), summonerLevel: z.number().int().optional() })) }),
 })
 
 export interface PublicLoad {
@@ -483,6 +489,27 @@ function createStore(sqlite: Database.Database): Store {
   let lastCourses: { key: string; accountIds: string[]; season: number | null; rows: CourseRow[] } | undefined
 
   /** spec: ACC-014.S2, ACC-014.S3 — of all matches, or of a single one. Newest first. */
+  /** spec: ACC-015.S6 — the level is the one of the newest match. `read` is only called when this match is newer. */
+  function noteLevels(tx: Tx, startedAt: number, links: Link[], read: () => Pick<MatchPlayer, 'number' | 'level'>[], at: number): void {
+    for (const { accountId, number } of links) {
+      const known = tx.select({ levelAt: account.levelAt }).from(account).where(eq(account.id, accountId)).get()
+      if (!known || (known.levelAt !== null && known.levelAt >= startedAt)) continue
+      const level = read().find((player) => player.number === number)?.level
+      if (level) tx.update(account).set({ level, levelAt: startedAt, updatedAt: at }).where(eq(account.id, accountId)).run()
+    }
+  }
+
+  /** The levels in a stored answer. One that cannot be read has none. */
+  function levelsOf(tx: Tx, matchId: string): Pick<MatchPlayer, 'number' | 'level'>[] {
+    try {
+      const { body } = tx.select({ body: matchRaw.body }).from(matchRaw).where(eq(matchRaw.matchId, matchId)).get()!
+      const { info } = levelAnswer.parse(JSON.parse(gunzipSync(body).toString('utf8')))
+      return info.participants.map(({ participantId, summonerLevel }) => ({ number: participantId, level: summonerLevel ?? null }))
+    } catch {
+      return []
+    }
+  }
+
   function addDamage(tx: Tx, raw: string, at: number): void {
     let answer
     try {
@@ -593,6 +620,23 @@ function createStore(sqlite: Database.Database): Store {
         }),
       )
       return waiting.length
+    },
+    async fillLevels(at) {
+      const waiting = db.select({ id: account.id }).from(account).where(isNull(account.levelAt)).all()
+      for (const { id: accountId } of waiting) {
+        const newest = db
+          .select({ id: match.id, startedAt: match.startedAt, number: matchPlayer.number })
+          .from(matchPlayer)
+          .innerJoin(match, eq(match.id, matchPlayer.matchId))
+          .where(eq(matchPlayer.accountId, accountId))
+          .orderBy(desc(match.startedAt))
+          .limit(1)
+          .get()
+        if (!newest) continue
+        const { id, startedAt, number } = newest
+        writeFor([], () => db.transaction((tx) => noteLevels(tx, startedAt, [{ accountId, number }], () => levelsOf(tx, id), at)))
+      }
+      return waiting.length > 0
     },
     async damage() {
       const { championId, games, physical, magic, pure } = damageStat
@@ -759,7 +803,7 @@ function createStore(sqlite: Database.Database): Store {
             tx.insert(matchRaw).values({ id: randomUUID(), matchId, body, updatedAt: at }).run()
             tx.insert(matchPlayer)
               .values(
-                players.map(({ puuid: _puuid, riotId: _riotId, ...player }) => ({
+                players.map(({ puuid: _puuid, riotId: _riotId, level: _level, ...player }) => ({
                   ...player,
                   id: randomUUID(),
                   matchId,
@@ -769,6 +813,7 @@ function createStore(sqlite: Database.Database): Store {
               .run()
           }
           link(tx, matchId, riotId, links, at)
+          noteLevels(tx, record.startedAt, links, () => players, at)
         }),
         { matches: true },
       )
@@ -776,8 +821,10 @@ function createStore(sqlite: Database.Database): Store {
     async linkMatch(riotMatchId, links, at) {
       writeFor([...accountsIn(riotMatchId), ...links.map(({ accountId }) => accountId)], () =>
         db.transaction((tx) => {
-          const stored = tx.select({ id: match.id }).from(match).where(eq(match.riotId, riotMatchId)).get()
-          if (stored) link(tx, stored.id, riotMatchId, links, at)
+          const stored = tx.select({ id: match.id, startedAt: match.startedAt }).from(match).where(eq(match.riotId, riotMatchId)).get()
+          if (!stored) return
+          link(tx, stored.id, riotMatchId, links, at)
+          noteLevels(tx, stored.startedAt, links, () => levelsOf(tx, stored.id), at)
         }),
         { matches: true },
       )
@@ -930,7 +977,7 @@ function createStore(sqlite: Database.Database): Store {
       writeFor([], () =>
         db.transaction((tx) => {
           tx.delete(mastery).where(eq(mastery.accountId, accountId)).run()
-          tx.update(account).set({ masteryAt: null, updatedAt: at }).where(eq(account.id, accountId)).run()
+          tx.update(account).set({ masteryAt: null, level: null, levelAt: null, updatedAt: at }).where(eq(account.id, accountId)).run()
         }),
       )
     },

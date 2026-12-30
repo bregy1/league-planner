@@ -11,7 +11,3 @@ export const isHigh = ({ mastery }: Pick<ChampionUse, 'mastery'>) => (mastery ??
 export function isMarked(use: Pick<ChampionUse, 'games' | 'mastery' | 'oneTrick' | 'both'>, marked: Marked): boolean {
   return { all: true, oneTrick: use.oneTrick, many: isMany(use), mastery: isHigh(use), both: use.both }[marked]
 }
-
-/** The most played, and whatever else the player looks for. spec: SCOUT-012.S2 */
-export const shownOf = <Use extends ChampionUse>(uses: Use[], most: number, marked: Marked): Use[] =>
-  uses.filter((use, i) => i < most || (marked !== 'all' && isMarked(use, marked)))

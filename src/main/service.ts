@@ -335,9 +335,9 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
       const blind = blindOf(values)
       return {
         kind: 'counter',
-        blind: own.flatMap(({ champion }) => {
-          const [strong, found] = [strength.of(champion.id, role), blind(champion.id, role)]
-          return strong === null ? [] : [{ champion, role, player: null, games: found.games, chance: found.general, rates: blindRates(strong, found, []) }]
+        blind: own.map(({ champion }) => {
+          const found = blind(champion.id, role)
+          return { champion, role, player: null, games: found.games, chance: found.general, rates: blindRates(strength.of(champion.id, role), found, []) }
         }),
         ownResults,
         role,
@@ -454,6 +454,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
         // It may be another player now.
         await store.forgetMastery(id, clock.now())
         await merge((await store.allAccounts()).filter((row) => isSame(row, account.region, found)), id)
+        await store.fillLevels(clock.now())
         sync.start(id)
         changed()
         return { ok: true, id, existed: false }
@@ -527,9 +528,9 @@ export async function wantedCounters(store: Store, strength: Strengths, now: num
   return [...new Map(wanted.map((each) => [`${each.championId} ${each.role}`, each])).values()]
 }
 
-function toAccount({ id, name, tag, region, selected, notFound, tier, division, points }: AccountRow): Account {
+function toAccount({ id, name, tag, region, selected, notFound, tier, division, points, level }: AccountRow): Account {
   const rank = tier === null ? null : { tier, division: division ?? '', points: points ?? 0 }
-  return { id, name, tag, region, selected, notFound, rank }
+  return { id, name, tag, region, selected, notFound, rank, level }
 }
 
 function toRecentGame({ seconds, patch: _patch, cs, vision, ...row }: Game): RecentGame {

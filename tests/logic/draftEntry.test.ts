@@ -129,6 +129,17 @@ describe('what was entered shows before the app core has answered', () => {
     expect(withEntered(advice, fixture, { ...fixture, games: fixture.games.map((game) => ({ ...game, result: 'won' as const })) }, 1, championOf)).toBe(advice)
   })
 
+  it('@spec DRAFT-018.S2 who picks early follows an entry at once', () => {
+    const known = matchOf(gameWith())
+    const row = (role: Role, when: 'early' | 'wait', name: string) => ({ role, when, champion: named(name), chance: when === 'early' ? 0.1 : 0.9 })
+    const advice = { ...advise(known), early: [row('MIDDLE', 'early', 'Ahri'), row('TOP', 'wait', 'Gnar')] }
+    const after = (...log: Entry[]) => withEntered(advice, known, matchOf(gameWith(log)), 1, championOf).early.map(({ role }) => role)
+    expect(after(pick('us', 'Gnar'))).toEqual(['MIDDLE'])
+    expect(after(pick('them', 'Yone'))).toEqual(['TOP'])
+    // The champion it was about is gone.
+    expect(after(ban('them', 'Ahri'))).toEqual(['TOP'])
+  })
+
   it('@spec DRAFT-012.S3 a pick stands at once with whom it fits, and the advice about it is gone', () => {
     const known = matchOf(gameWith())
     expect(listed(advise(known))).toContain('Gnar')

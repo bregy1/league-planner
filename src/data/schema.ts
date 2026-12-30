@@ -35,6 +35,9 @@ export const account = sqliteTable('account', {
   tier: text('tier'),
   division: text('division'),
   points: integer('points'),
+  /** spec: ACC-015 — the level of the account, and the start of the match that says so. */
+  level: integer('level'),
+  levelAt: integer('level_at'),
   /** Last complete look for new matches. */
   checkedAt: integer('checked_at'),
   /** spec: SCOUT-022 — of an account that only teams need: every ranked match since then was listed. Empty when only the newest were. */

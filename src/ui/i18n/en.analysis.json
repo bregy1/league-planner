@@ -36,7 +36,7 @@
   "loading.title": "Games are being loaded",
   "loading.own": "Loading our games",
   "loading.team": "Loading the games of {{name}}",
-  "loading.wait.own": "waits for the next update of your own accounts",
+  "loading.wait": "goes on with the next update",
   "loading.why": "This can take a few minutes: Riot answers only so many questions a minute, and every game is one of them. The calculation itself takes no time. You can use everything on this page meanwhile, and it gets more exact with every game.",
   "alone.most": "What {{name}} does well",
   "alone.most.own": "What we do well",

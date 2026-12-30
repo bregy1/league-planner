@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { OWN_TEAM, type AnalysisPage, type TeamChoice, type TeamChoices } from '../../core/analysis'
 import type { TeamMatch } from '../../core/team'
 import { Choice } from '../Choice'
+import { matchDay } from '../matches/words'
 import { inDays, shownDay } from '../teams/progress'
 import type { Look } from './words'
 
@@ -26,7 +27,7 @@ const idOf = ({ id, own }: Pick<TeamChoice, 'id' | 'own'>) => (own ? OWN_TEAM : 
 
 /** Which teams the page is about: the own one always first. spec: SCOUT-025 */
 export function TeamsBar({ choices, analysed, hidden, page, onChoose, onHide, onMatch, locale }: Props) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const nameOf = ({ name, own, archived }: TeamChoice) => (own ? t('ana.own') : archived ? t('ana.archived', { name }) : name)
   const chosen = analysed.flatMap((id) => choices.teams.find((team) => idOf(team) === id) ?? [])
   const left = choices.teams.filter((team) => !chosen.includes(team))
@@ -59,8 +60,8 @@ export function TeamsBar({ choices, analysed, hidden, page, onChoose, onHide, on
           <small>{t('ana.hidden')}</small>
         ) : (
           match && (
-            <small title={shownDay(locale, match.date)}>
-              {t(isNext ? 'over.next' : 'over.last', { day: shownDay(locale, match.date) })}, {inDays(t, locale, match.daysLeft)}
+            <small title={t(isNext ? 'over.next' : 'over.last', { day: shownDay(locale, match.date) })}>
+              {matchDay(i18n.language, match.date)}, {inDays(t, locale, match.daysLeft)}
             </small>
           )
         )}

@@ -2,12 +2,14 @@ import type { MouseEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Role } from '../../core/match'
 import { rankValue } from '../../core/rank'
+import { smurfOf, smurfPlayer } from '../../core/smurf'
 import type { TeamPlayer, TopChampion } from '../../core/team'
 import type { Rank } from '../../core/types'
 import { Artwork, Portrait } from '../Champion'
 import { rankName } from '../comparison/chosen'
 import { opensPlayer } from '../comparison/openPlayers'
 import { RoleDrawing } from '../RoleSymbol'
+import { SmurfLabel } from '../Smurf'
 import { count, wholeNumber } from '../time'
 import { points } from '../values'
 import { CorrectRiotId } from './CorrectRiotId'
@@ -83,6 +85,8 @@ function Accounts({ player, onCorrected }: Pick<CardProps, 'player' | 'onCorrect
       {player.accounts.map((account) => (
         <li key={account.id} title={account.notFound ? undefined : `${account.name}#${account.tag}, ${rankName(t, account.rank)}`}>
           {account.notFound ? <CorrectRiotId account={account} onCorrected={onCorrected} /> : `${account.name}#${account.tag}`}
+          {/* Else it stands at the name of the player. */}
+          {!smurfPlayer(player.accounts) && <SmurfLabel smurf={smurfOf(account)} />}
         </li>
       ))}
     </ul>
@@ -108,6 +112,7 @@ export function PlayerCard({ player, onOpen, onRole, onCorrected, attempt, local
         <Name {...{ player, onOpen }} />
         {/* Before Riot has answered, nobody knows whether there is one. */}
         {(rank || state === 'loaded') && <span>{rankName(t, rank)}</span>}
+        <SmurfLabel smurf={smurfPlayer(player.accounts)} ofPlayer />
         {(state !== 'notFound' || games > 0) && (
           <span className="dim" title={!open && games > 0 ? t('teams.games.role', { ...count(locale, games), role: wholeNumber(locale, gamesInRole) }) : undefined}>
             {gamesOf(t, locale, player)}
@@ -156,6 +161,7 @@ export function Substitutes({ players, opensAs, onRole, onCorrected, attempt, lo
         <PlayerRole {...{ player, onRole }} />
         <Name {...{ player, onOpen }} />
         {player.captain && <small className="dim">{t('teams.captain')}</small>}
+        <SmurfLabel smurf={smurfPlayer(player.accounts)} ofPlayer />
         {player.champions.length > 0 && <Champions {...{ player, attempt, locale }} />}
         {isOpen(player) && <small className="dim">{gamesOf(t, locale, player)}</small>}
         {missingOf(player).map((account) => (

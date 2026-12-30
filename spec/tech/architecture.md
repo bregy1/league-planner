@@ -28,7 +28,7 @@ flowchart LR
   CORE --> RIOT["Riot API<br/>matches, ranks, live game"]
   CORE --> STATS["OP.GG and Lolalytics<br/>counters"]
   CORE --> DD["Data Dragon<br/>champions, pictures"]
-  CORE --> CD["Community Dragon<br/>abilities, once per patch"]
+  CORE --> CD["Community Dragon<br/>abilities, for patches newer<br/>than the list in the app"]
   SHARED[("Shared database (v2)<br/>Neon, PostgreSQL")]
   CORE <-. "matches, ratings, update requests" .-> SHARED
   MATES["Apps of the team mates"] <-.-> SHARED

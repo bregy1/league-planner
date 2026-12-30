@@ -1,8 +1,10 @@
 import { useTranslation } from 'react-i18next'
 import type { highestRank } from '../core/rank'
 import { rankShort, shownName } from '../core/rules'
+import { smurfOf } from '../core/smurf'
 import type { Account } from '../core/types'
 import { Crest } from './Crest'
+import { SmurfLabel } from './Smurf'
 import { wholeNumber } from './time'
 import { Tip } from './Tip'
 
@@ -13,8 +15,9 @@ interface Props {
 }
 
 /** Beside the key numbers of SCR-overview. spec: STAT-024 */
-export function HighestRank({ best: { id, rank }, accounts, locale }: Props) {
+export function HighestRank({ best, accounts, locale }: Props) {
   const { t } = useTranslation()
+  const { id, rank } = best
   const tier = t(`rank.${rank.tier}`)
   const { division } = rankShort(rank)
   return (
@@ -26,6 +29,7 @@ export function HighestRank({ best: { id, rank }, accounts, locale }: Props) {
         </Tip>
         <strong>{division ? t('rank.divided', { tier, division }) : tier}</strong>
         <small>{t('rank.points', { n: wholeNumber(locale, rank.points), name: shownName(id, accounts) })}</small>
+        <SmurfLabel smurf={smurfOf(best)} />
       </div>
     </section>
   )

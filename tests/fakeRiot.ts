@@ -6,6 +6,8 @@ export interface FakePlayer {
   tag: string
   server: string
   rank?: { tier: string; rank: string; leaguePoints: number }
+  /** Of the account. Without one it is an old account. */
+  level?: number
   /** Mastery points by champion number. Without them the player has none. */
   mastery?: Record<number, number>
 }
@@ -217,6 +219,7 @@ export function createFakeRiot(now: () => number = Date.now) {
           totalMinionsKilled: entry.cs - 10,
           neutralMinionsKilled: 10,
           visionScore: entry.vision,
+          summonerLevel: entry.player?.level ?? 400,
           gameEndedInEarlySurrender: match.remake,
           goldEarned: 11_000,
           physicalDamageDealtToChampions: fake.damage.get(entry.championId)?.[0] ?? 10_000,

@@ -48,7 +48,7 @@ export function Overview({ onAllChampions, ...page }: Props) {
         <NoNumbers {...page} reason={data.reason} />
       ) : (
         <>
-          <div className={all && canExpand ? 'pair long' : 'pair'}>
+          <div className={all && canExpand ? 'pair champions long' : 'pair champions'}>
             <section className="panel flush champs most" aria-label={t('stat.mostPlayed')}>
               <header>
                 <h2>{t('stat.mostPlayed')}</h2>

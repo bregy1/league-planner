@@ -55,7 +55,7 @@ export function Breakdown({ groups, grouping, sorting, onSort, onChampion, accou
       <td className="number">
         {show(t, locale, 'winRate', group.winRate)} <Edge winRate={group.winRate} />
       </td>
-      <td className="number">
+      <td className="number withScore">
         {show(t, locale, 'kda', group.kda)} <ScoreLine score={group.score} digits={1} locale={locale} />
       </td>
       <td className="number">{show(t, locale, 'cs', group.cs)}</td>

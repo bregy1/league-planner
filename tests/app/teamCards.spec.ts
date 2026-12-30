@@ -1,5 +1,5 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { cardOf, chooseInMenu, cutOff, enemyList, namesIn, openTeamPage, playersOf, resize, say, seedTeams, shoot, teamRow, withSeed, type SeedPlayer, type SeedTeam } from './teamSeed'
+import { cardOf, chooseInMenu, cutOff, enemyList, namesIn, openAnalysis, openPart, openTeamPage, playersOf, resize, say, seedKits, seedTeams, shoot, teamRow, withSeed, type SeedPlayer, type SeedTeam } from './teamSeed'
 
 const [AATROX, DARIUS, YASUO, LEE, WUKONG, JARVAN, AHRI, ZED, LUX, JINX, THRESH, LEONA] = [266, 122, 157, 64, 62, 59, 103, 238, 99, 222, 412, 89]
 const rank = (tier: string, division = 'II') => ({ tier, rank: division, leaguePoints: 40 })
@@ -195,5 +195,44 @@ test('@spec SCOUT-031.S1 SCOUT-032.S2 SCOUT-032.S4 without an own team the next 
   await murmel.locator('.face').click()
   await expect(title(page, 'Murmel (Jungle)')).toBeVisible()
   await expect(page.locator('.pl-head')).not.toContainText('against')
+  await stop()
+})
+
+test('@spec SCOUT-036.S1 SCOUT-036.S2 SCOUT-036.S3 ACC-015.S4 an account with a low level for its rank is marked, and the player when no other one is known', async () => {
+  test.setTimeout(90_000)
+  const five = FIVE.map((player) => ({ Lawine: { ...player, level: 80 }, Granitkopf: { ...player, level: 190 }, Pfeffer: { ...player, level: 60, second: { name: 'Hauptkonto', level: 512 } } })[player.name] ?? player)
+  const { app, page, stop } = await withSeed(async (folder, riot) => {
+    await seedTeams(folder, riot, [OWN, { ...NEXT, players: five }])
+    await seedKits(folder)
+  })
+  await openTeamPage(page, 'Teams')
+  await teamRow(page, 'Alpenfalken').click()
+  const team = playersOf(page, 'Alpenfalken')
+  const label = (name: string) => cardOf(team, name).locator('.smurf')
+  await expect(label('Lawine')).toHaveText(say('smurf.sure'))
+  await label('Lawine').hover()
+  await expect(page.getByRole('tooltip')).toHaveText(`${say('smurf.sure.meaning', { level: 80, rank: 'Diamond IV' })} ${say('smurf.main')}`)
+  // Emerald II: up to level 175.
+  await expect(label('Granitkopf')).toHaveCount(0)
+  // The main account of the player is known, so only the account has it.
+  await expect(label('Pfeffer')).toHaveCount(1)
+  const accounts = cardOf(team, 'Pfeffer').locator('.teams-accounts li')
+  await expect(accounts.filter({ hasText: 'Pfeffer#EUW' }).locator('.smurf')).toHaveText(say('smurf.sure'))
+  await expect(accounts.filter({ hasText: 'Hauptkonto#EUW' }).locator('.smurf')).toHaveCount(0)
+  await expect(label('Nebelhorn')).toHaveCount(0)
+  await shots(app, page, 'smurf-cards')
+  for (const width of [960, 1366]) {
+    await resize(app, width, 600)
+    expect(await cutOff(page), `at ${width}`).toEqual([])
+  }
+
+  await openAnalysis(page, 'lanes', 'Alpenfalken')
+  const main = page.getByRole('main')
+  for (const part of ['lanes', 'pool', 'players'] as const) {
+    await openPart(page, part)
+    if (part === 'pool') await main.getByRole('button', { name: say('can.side.team', { name: 'Alpenfalken' }) }).click()
+    await expect(main.locator('.smurf')).toHaveText([say('smurf.sure')])
+    await shoot(app, page, `smurf-${part}`)
+  }
   await stop()
 })

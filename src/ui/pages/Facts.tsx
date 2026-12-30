@@ -34,7 +34,6 @@ export function Facts(props: TeamProps) {
 function Overview({ status, sync, locale, view, onView, onPage, choices, page }: TeamProps & Analysed) {
   const { t } = useTranslation()
   const [said, say] = useState('')
-  const [all, setAll] = useState(false)
   const attempt = pictureAttempt(status, sync)
   const words = useTeamWords(page?.teams ?? [])
   const onTeams = () => onPage('teams')
@@ -159,7 +158,7 @@ function Overview({ status, sync, locale, view, onView, onPage, choices, page }:
             />
           )}
           {view.part === 'facts' && <Questions {...props} {...{ page, onTeams }} />}
-          {view.part === 'players' && <Ten {...props} {...{ page, all }} onAll={setAll} marked={view.marked} onMarked={mark} order={view.order} onOrder={sort} onPlay={play} />}
+          {view.part === 'players' && <Ten {...props} page={page} lane={view.lane} onLane={(lane) => onView({ ...view, lane })} marked={view.marked} onMarked={mark} order={view.order} onOrder={sort} onPlay={play} />}
         </>
       )}
     </div>

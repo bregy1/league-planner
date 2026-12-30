@@ -27,6 +27,8 @@ export interface MatchPlayer {
   assists: number
   cs: number
   vision: number
+  /** Level of the account at that time. Null when Riot does not say it. */
+  level: number | null
 }
 
 export interface Match {

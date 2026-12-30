@@ -118,7 +118,7 @@ test('@spec CNTR-006.S3 CNTR-006.S1 CNTR-006.S4 CNTR-005.S4 nobody is chosen at 
   }
   await empty()
   await expect(pictures(page)).toHaveText(['Zed', 'Sylas', 'Yasuo'])
-  await expect(main.getByRole('button')).toHaveCount(3)
+  await expect(main.getByRole('button').and(page.locator(':not(th button)'))).toHaveCount(3)
   // Champion select leaves little time, so a picture is easy to hit.
   expect((await pictures(page).first().boundingBox())!.height).toBeGreaterThanOrEqual(44)
   // The role the player plays most.
@@ -149,6 +149,20 @@ test('@spec CNTR-006.S3 CNTR-006.S1 CNTR-006.S4 CNTR-005.S4 nobody is chosen at 
   await empty()
   await choose(page, 'Yasuo')
   await expect(picked.locator('.picked')).toContainText('Yasuo')
+})
+
+test('@spec CNTR-015.S1 CNTR-015.S2 CNTR-015.S3 my champions as blind picks while nobody is chosen', async () => {
+  const { app, page } = await openChoice()
+  const table = region(page, say('blind.mine'))
+  const names = () => table.locator('tbody th').allTextContents()
+  await expect(table.getByRole('columnheader')).toHaveCount(6)
+  expect((await names()).toSorted()).toEqual(['Ahri', 'LeBlanc', 'Syndra'])
+  await shoot(app, page, 'counter-blind')
+  await page.getByLabel('Role', { exact: true }).selectOption('TOP')
+  await expect.poll(names).not.toContain('Ahri')
+  await page.getByLabel('Role', { exact: true }).selectOption(MIDDLE)
+  await choose(page, 'Zed')
+  await expect(table).toHaveCount(0)
 })
 
 test('@spec CNTR-006.S5 CNTR-006.S6 CNTR-005.S4 the page stays as it was left until it is cleared', async () => {

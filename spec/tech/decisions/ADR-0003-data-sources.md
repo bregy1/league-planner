@@ -34,7 +34,7 @@ By the boss on 2026-12-27: OP.GG and, scraped, other sites. After the test this 
 | Synergies | OP.GG | Left out of the sum, and the page says so |
 | Live game | Riot live service; players who hide their name stay hidden | The game's own local interface, without ranks (later) |
 | Names, pictures | Riot Data Dragon | Stored copy |
-| What a champion can do (added on 2026-12-29 with CR-0019, A-121) | Community Dragon, a public copy of the files of Riot's client: no key, one champion per second, once for each patch | Last stored values; without any, no plan and no "what a team brings", and the page says so |
+| What a champion can do (added on 2026-12-29 with CR-0019, A-121) | Community Dragon, a public copy of the files of Riot's client: no key, one champion per second, once for each patch that is newer than the list that comes with the app (A-138) | Last stored values; without any, no plan and no "what a team brings", and the page says so |
 
 ## Consequences
 

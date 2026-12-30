@@ -72,9 +72,9 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 
 ### SCR-overview Overview
 - **Purpose:** how am I doing, over all accounts?
-- **Requirements:** STAT-001 to STAT-009, STAT-011, STAT-020, STAT-021, STAT-024, ACC-009
+- **Requirements:** STAT-001 to STAT-009, STAT-011, STAT-020, STAT-021, STAT-024, STAT-025, ACC-009, ACC-015
 - **States:**
-  - **default:** filters for period and queue at the top; win rate, key numbers and highest rank on the picture of the most played champion; solo, flex and roles; seven of the most played champions, or all; table of recent games
+  - **default:** filters for period and queue at the top; win rate, key numbers and highest rank on the picture of the most played champion; solo, flex and roles; seven of the most played champions with their mastery, or all; table of recent games; beside every KDA the kills, deaths and assists
   - **nothing matches the filters:** `stat.empty.filtered` with a button to show all games
   - **empty:** the four cases of STAT-006, and "no games loaded yet" when the last update could not load any
   - **loading:** numbers of what is already there, with "100 of 1,000 loaded"
@@ -123,9 +123,9 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-counter Counter pick
 - **Purpose:** they picked this, what do I play?
 - **Reached from:** the sidebar, group "Champions"
-- **Requirements:** CNTR-005, CNTR-006, CNTR-008 to CNTR-010, CNTR-012 to CNTR-014
+- **Requirements:** CNTR-005, CNTR-006, CNTR-008 to CNTR-010, CNTR-012 to CNTR-015
 - **States:**
-  - **no enemy chosen:** the page opens like this the first time, and after "Clear": role, search and the nine met most as pictures; without a game only the search
+  - **no enemy chosen:** the page opens like this the first time, and after "Clear": role, search and the nine met most as pictures, and below them my champions of the role as blind picks; without a game only the search
   - **default:** the enemy with a picture, and beside each other the role, "Choose another enemy" and "Clear"; the three best of the pool; the list; beside it the chosen row with its parts, a line to a guide, mark and note; "Include my results" at the top
   - **only public numbers:** the top says that own results do not count; the parts name the own games as not counted
   - **nobody in this role:** `counter.nobody` with a button to the champion pool
@@ -136,11 +136,11 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-teams Teams
 - **Purpose:** who is our team, who is the next opponent, and is their data there?
 - **Reached from:** the sidebar, area Team
-- **Requirements:** SCOUT-001 to SCOUT-009, SCOUT-011, SCOUT-022, SCOUT-024, SCOUT-031, SCOUT-032
+- **Requirements:** SCOUT-001 to SCOUT-009, SCOUT-011, SCOUT-022, SCOUT-024, SCOUT-031, SCOUT-032, SCOUT-036
 - **Mockup:** `mockups/teams.html`
 - **States:**
   - **default:** the list of teams, ours first, then the enemy teams with league and day of the next match, below them the closed archive with its number; beside it the open team with its name, "Overview" or "Compare with us", "Change players" and a menu, a card for each of the five roles, the substitutes in one row, and the next match
-  - **card of a player:** picture of the champion they play most, symbol of the role, name, best rank, games in the role, three champions, Riot IDs small and in italics. A click opens SCR-player; a click on the symbol chooses another role
+  - **card of a player:** picture of the champion they play most, symbol of the role, name, best rank, games in the role, three champions, Riot IDs small and in italics; "smurf account" at the name, or at the account when another one looks like the main account. A click opens SCR-player; a click on the symbol chooses another role
   - **narrow window (under 1240 px):** the list stands above the open team, so that the five cards stay in one row
   - **no own team:** the list says what it is for, with a button to enter it; the enemy team with the next match is open
   - **no enemy team:** a sentence with the button "New enemy team"; the cards of our team open with the own numbers only (A-131)
@@ -154,13 +154,14 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-facts Overview (team)
 - **Purpose:** before the draft: how do we win, with which champions, and against what?
 - **Reached from:** the sidebar, area Team; "Overview" at a team on SCR-teams and at a match on SCR-match
-- **Requirements:** SCOUT-012, SCOUT-013, SCOUT-020, SCOUT-023, SCOUT-025 to SCOUT-030, DRAFT-008
+- **Requirements:** SCOUT-012, SCOUT-013, SCOUT-020, SCOUT-023, SCOUT-025 to SCOUT-030, SCOUT-033 to SCOUT-036, DRAFT-008
 - **States:**
   - **default, one team:** on top the own team and a field for a second one, with the team of the next match as a button; below four parts, one at a time: "What we bring", "Champions", "Facts", "Players"
-  - **two teams:** both on top in their colours, the second one with the next match and an X; the first part is "How we win" with a plan for each team, the five lanes, and what each team brings
+  - **two teams:** both on top in their colours, the second one with the next match and an X, always in the same size; the first part is "How we win" with a plan for each team, the five lanes, and what each team brings; "Champions" has the win rates of blind picks; "Include our results" at the top
+  - **one team hidden:** the other one alone over the whole width, with a button that brings the hidden one back
   - **two enemy teams:** as above, with the names of both in place of "we"
   - **abilities not known:** a sentence in place of the plan and of what a team brings, the rest works
-  - **loading:** what is known so far, champions by mastery, and a sentence that more follows
+  - **loading:** a moving sign with the share and a sentence that it takes some minutes and why; below it what is known so far, champions by mastery
   - **nothing stands out, too few games, no own team, no team at all:** a sentence that says which of these it is, with a button to SCR-teams where something is missing
   - **offline:** same as default, with the age of the data
 
@@ -185,9 +186,9 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-match Match with its draft
 - **Purpose:** what do we ban and pick now, against exactly this team?
 - **Reached from:** a match on SCR-matches; "Open the match" on SCR-facts (without a match it is "New match" and leads to SCR-matches)
-- **Requirements:** MATCH-002 to MATCH-004, MATCH-008 to MATCH-012, DRAFT-001 to DRAFT-007, DRAFT-009 to DRAFT-017, SCOUT-018, SCOUT-020
+- **Requirements:** MATCH-002 to MATCH-004, MATCH-008 to MATCH-012, DRAFT-001 to DRAFT-007, DRAFT-009 to DRAFT-018, SCOUT-018, SCOUT-020
 - **States:**
-  - **default:** as in the champion select: our team on the left, theirs on the right, bans above, the picks in the order in which they were made; in the middle whose turn it is in the colour of that team with "Undo", the field for the next champion, and the advice; the questions below
+  - **default:** as in the champion select: our team on the left, theirs on the right, bans above, the picks in the order in which they were made; in the middle whose turn it is in the colour of that team with "Undo", the field for the next champion, and the advice, whose rows say which role can pick early and which should wait; the questions below
   - **nothing stands out:** a sentence in place of the advice
   - **draft complete:** both teams, the kind of damage, and the buttons for the result
   - **without a draft:** only the results, with a button to add the draft

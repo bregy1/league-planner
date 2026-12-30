@@ -6,6 +6,7 @@ import { BlindTable } from '../BlindTable'
 import { Portrait } from '../Champion'
 import { counteredShare, points, record } from '../matches/words'
 import { RoleSymbol } from '../RoleSymbol'
+import { SmurfLabel } from '../Smurf'
 import { POOL_FILTERS, type PoolFilter } from '../teams'
 import { Points } from '../values'
 import { Listed, lookOf, Name, useTeamWords, type OpenWho } from './words'
@@ -99,7 +100,7 @@ interface ChampionsProps extends Pick<Props, 'team' | 'filter' | 'onOpen' | 'att
 /** 0 to 1: against the opponent, or else in general. spec: SCOUT-029.S3 */
 const chanceOf = ({ blind }: Playable) => blind.foe ?? blind.general
 
-function Champions({ each: { role, player, champions }, team, foe, filter, onOpen, attempt, locale }: ChampionsProps) {
+function Champions({ each: { role, player, smurf, champions }, team, foe, filter, onOpen, attempt, locale }: ChampionsProps) {
   const { t } = useTranslation()
   const isShown = {
     all: () => true,
@@ -117,6 +118,7 @@ function Champions({ each: { role, player, champions }, team, foe, filter, onOpe
         <span>
           <small>{t(`role.${role}`)}</small>
           {player ? <Name who={{ ...player, role }} team={team} at={`pool${team}`} onOpen={onOpen} /> : <b>{t('comparison.nobody')}</b>}
+          <SmurfLabel smurf={smurf} ofPlayer />
         </span>
       </header>
       {shown.length === 0 ? (

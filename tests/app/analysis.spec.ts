@@ -291,7 +291,7 @@ test('@spec SCOUT-028.S4 what champions can do is there without the source', asy
   await stop()
 })
 
-test('@spec SCOUT-029.S1 SCOUT-029.S2 SCOUT-029.S3 SCOUT-029.S4 SCOUT-029.S5 SCOUT-029.S6 SCOUT-029.S8 SCOUT-029.S9 SCOUT-030.S1 SCOUT-030.S2 the champions of every player, and the pairs', async () => {
+test('@spec SCOUT-029.S1 SCOUT-029.S2 SCOUT-029.S3 SCOUT-029.S4 SCOUT-029.S5 SCOUT-029.S6 SCOUT-029.S8 SCOUT-029.S9 SCOUT-035.S1 SCOUT-035.S2 SCOUT-035.S4 SCOUT-035.S5 SCOUT-030.S1 SCOUT-030.S2 the champions of every player, and the pairs', async () => {
   const { page, stop } = await start()
   await openAnalysis(page, 'pool', 'Alpenfalken')
   // Best against what they probably take, and few games at the end.
@@ -326,14 +326,18 @@ test('@spec SCOUT-029.S1 SCOUT-029.S2 SCOUT-029.S3 SCOUT-029.S4 SCOUT-029.S5 SCO
   // In numbers, best blind pick first; the numbers of everybody do not know the players' results.
   const numbers = box(page, 'blind.title')
   const cells = (champion: string) => numbers.getByRole('row').filter({ has: page.getByRole('rowheader', { name: champion, exact: true }) }).first().getByRole('cell')
-  await expect(cells('Sylas')).toHaveText(['Steinbock', /^\d\d\.\d%$/, /^\d\d\.\d%$/, /^\d\d\.\d%$/, /^\d\d\.\d%$/, 'over 95%', /^\d/])
+  await expect(cells('Sylas')).toHaveText([/^Top\s*Steinbock$/, /^\d\d\.\d%$/, /^\d\d\.\d%$/, /^\d\d\.\d%$/, /^\d\d\.\d%$/, 'over 95%', /^\d/])
   await expect(numbers.getByRole('columnheader', { name: say('blind.foe', { name: 'Alpenfalken' }) })).toBeVisible()
   const share = async (champion: string) => (await cells(champion).allTextContents()).slice(1, 5).map(parseFloat)
   const [usual, blind, answer, against] = await share('Sylas')
   expect(blind).toBeLessThan(usual!)
   expect(answer).toBeGreaterThan(usual!)
   expect(against).toBeLessThan(blind!)
-  await expect(numbers.locator('tbody tr').last()).not.toContainText('LeBlanc')
+  // Best blind pick first. spec: SCOUT-035.S4
+  const inOrder = (await numbers.locator('td.blind').allTextContents()).map(parseFloat).filter((each) => !Number.isNaN(each))
+  expect(inOrder.length).toBeGreaterThan(5)
+  expect(inOrder).toEqual(inOrder.toSorted((a, b) => b - a))
+  await expect(numbers).toContainText(say('blind.about'))
   await numbers.getByRole('button', { name: say('blind.name'), exact: true }).click()
   await expect(numbers.locator('tbody th').first()).toHaveText('Aatrox')
 
@@ -402,12 +406,13 @@ test('@spec SCOUT-012.S12 SCOUT-012.S13 SCOUT-012.S14 SCOUT-023.S2 SCOUT-023.S5 
   const { page, stop } = await start()
   await openAnalysis(page, 'players', 'Alpenfalken')
   const theirs = page.getByRole('list', { name: 'Their champions: Granitkopf' }).getByRole('button')
-  // After the played ones, the most points first, and only two of them. Nunu has fewer than 50,000 points.
+  // After the played ones, the most points first. Nunu has fewer than 50,000 points.
   const played = [/^Darius/, /^Aatrox/, /^Yasuo/]
-  await expect(theirs).toHaveText([...played, /^Wukong\s*no ranked games\s*◆ 150k$/, /^Zed\s*no ranked games\s*◆ 70k$/])
+  await expect(theirs).toHaveText([...played, /^Wukong\s*no ranked games\s*◆ 150k$/, /^Zed\s*no ranked games\s*◆ 70k$/, /^Lee Sin/])
   await expect(main(page)).toContainText('The role is not known.')
-  await page.getByRole('button', { name: say('comparison.all') }).click()
-  await expect(theirs).toHaveText([...played, /^Wukong/, /^Zed/, /^Lee Sin/])
+  // In the view of the role as well, without games, share and win rate.
+  await page.getByRole('group', { name: say('over.roles') }).getByRole('button', { name: 'Top' }).click()
+  await expect(theirs).toHaveText([...played, /^Wukong\s*no ranked games\s*150k$/, /^Zed/, /^Lee Sin/])
 
   const order = page.getByRole('group', { name: say('only.order') })
   await expect(order.getByRole('button', { name: say('only.order.games') })).toHaveAttribute('aria-pressed', 'true')

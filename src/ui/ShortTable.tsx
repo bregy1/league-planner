@@ -62,7 +62,7 @@ export function ShortTable({ title, heading, blocks, start, name, mastery, local
                 <td className="number">
                   {show(t, locale, 'winRate', group.winRate)} <Edge winRate={group.winRate} />
                 </td>
-                <td className="number">
+                <td className="number withScore">
                   {show(t, locale, 'kda', group.kda)} <ScoreLine score={group.score} digits={1} locale={locale} />
                 </td>
                 <td className="number">

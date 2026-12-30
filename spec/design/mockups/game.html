@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One game in graphs, mockup</title>
+<style>
+@font-face{font-family:'IBM Plex Sans';font-weight:400;src:url('../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2')}
+@font-face{font-family:'IBM Plex Sans';font-weight:500;src:url('../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-500-normal.woff2')}
+@font-face{font-family:'IBM Plex Sans';font-weight:600;src:url('../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2')}
+@font-face{font-family:'IBM Plex Mono';font-weight:500;src:url('../../../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2')}
+/* Shell and values as in the app (spec/design/tokens.md). No text under 12 px. All numbers are invented. */
+:root {
+  --ground: #08090d; --frame: #0f1217; --panel: #14181f; --head: #262d39; --raise: #262c36;
+  --line: #232a35; --line-strong: #4b5566; --ink: #e9ebee; --ink-dim: #a9b2bf; --accent: #2cc4a5; --active: #0f3f38;
+  --good: #4ba0ff; --bad: #fc6165; --us: #7f6fe8; --us-ink: #a99bff; --them: #d9622b; --them-ink: #ff9d6b;
+  color-scheme: dark; font: 400 13px/1.45 'IBM Plex Sans', sans-serif; color: var(--ink); background: var(--ground);
+}
+* { box-sizing: border-box; }
+body, h1, h2, h3, p, ul, ol { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+button { font: inherit; color: var(--ink); background: var(--raise); border: 1px solid var(--line-strong); border-radius: 3px; min-height: 28px; padding: 0 10px; cursor: pointer; }
+button:hover { border-color: #8791a0; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+small, .dim { font-size: 12px; color: var(--ink-dim); }
+.good { color: var(--good); } .bad { color: var(--bad); }
+.num { font: 500 13px/1.3 'IBM Plex Mono', monospace; white-space: nowrap; }
+.said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.shell { display: grid; grid-template: 'side page' minmax(0, 1fr) 'status status' auto / 204px minmax(0, 1fr); height: 100vh; }
+.side { grid-area: side; display: flex; flex-direction: column; gap: 2px; padding: 10px 8px; background: var(--frame); border-right: 1px solid var(--line); }
+.side h2 { padding: 10px 8px 4px; font-size: 12px; font-weight: 500; color: #8791a0; }
+.areas { display: grid; grid-template-columns: 1fr 1fr; }
+.areas button { color: var(--ink-dim); background: none; } .areas .on { background: #14514a; border-color: var(--accent); color: var(--ink); }
+.nav { text-align: start; background: none; border-color: transparent; color: var(--ink-dim); }
+.nav.on { background: var(--active); color: var(--ink); font-weight: 600; box-shadow: inset 3px 0 var(--accent); }
+.status { grid-area: status; padding: 4px 14px; font-size: 12px; color: var(--ink-dim); background: var(--frame); border-top: 1px solid var(--line); }
+.page { grid-area: page; overflow: auto; }
+
+/* The game in one line: who, against whom, how it ended. */
+.top { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 14px; background: linear-gradient(90deg, #0e3d37, #0b0a0f 55%); border-bottom: 2px solid var(--accent); }
+.top h1 { font-size: 20px; font-weight: 600; } .top h1 span { color: var(--ink-dim); font-weight: 400; }
+.top img { width: 34px; height: 34px; border-radius: 4px; display: block; }
+.won { padding: 2px 8px; border-radius: 3px; background: #123a66; color: #a8d0ff; font-weight: 600; }
+.top .end { margin-inline-start: auto; display: flex; gap: 6px; }
+
+.body { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 14px; padding: 12px 14px 20px; align-items: start; }
+/* Left: every value is one line. The small number is my place among the ten. */
+.values { background: var(--frame); border-radius: 5px; padding: 4px 6px 8px; }
+.values h2 { display: flex; justify-content: space-between; padding: 9px 8px 3px; font-size: 12px; font-weight: 500; color: #8791a0; }
+.values label { display: flex; align-items: center; gap: 8px; min-height: 26px; padding: 0 8px; border-radius: 3px; cursor: pointer; }
+.values label:hover { background: #1a1f28; }
+.values label:has(:checked) { background: var(--active); font-weight: 600; box-shadow: inset 3px 0 var(--accent); }
+.values label:has(:focus-visible) { outline: 2px solid var(--accent); }
+.values input { position: absolute; opacity: 0; }
+.place { margin-inline-start: auto; min-width: 34px; text-align: end; font: 500 12px 'IBM Plex Mono', monospace; color: var(--ink-dim); }
+.place.high { color: var(--good); } .place.low { color: var(--bad); }
+
+.graph { background: var(--panel); border-radius: 5px; overflow: hidden; }
+.graph > header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 16px; background: var(--head); }
+.graph h2 { font-size: 18px; font-weight: 600; line-height: 1.2; } .graph header p { color: var(--ink-dim); font-size: 12px; }
+.switches { margin-inline-start: auto; display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.group { display: flex; } .group button { border-radius: 0; margin-inline-start: -1px; color: var(--ink-dim); background: #1a1f28; }
+.group button:first-child { border-radius: 3px 0 0 3px; } .group button:last-child { border-radius: 0 3px 3px 0; }
+.group [aria-pressed=true] { color: var(--ink); background: #3b4556; font-weight: 600; } .group :disabled { opacity: .45; cursor: default; }
+
+/* Both teams together: one line, split where the sum is split. */
+.sum { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 14px 16px 4px; }
+.sum b { font: 500 17px 'IBM Plex Mono', monospace; } .sum .us { color: var(--us-ink); } .sum .them { color: var(--them-ink); }
+.split { display: flex; gap: 2px; height: 6px; } .split i { background: var(--us); border-radius: 3px 0 0 3px; } .split i + i { flex: 1; background: var(--them); border-radius: 0 3px 3px 0; }
+
+.bars { padding: 10px 16px 6px; }
+.row { display: grid; grid-template-columns: 20px 26px 104px minmax(0, 1fr); align-items: center; gap: 9px; width: 100%; min-height: 34px; padding: 0 4px; text-align: start; background: none; border-color: transparent; }
+.row:hover { background: #1a1f28; border-color: transparent; }
+.row svg { width: 16px; height: 16px; color: var(--ink-dim); } .row img { width: 26px; height: 26px; border-radius: 3px; display: block; }
+.row .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row.me .who { font-weight: 600; } .row.me .who::after { content: 'You'; margin-inline-start: 6px; padding: 0 5px; border-radius: 3px; background: #14514a; font-size: 12px; font-weight: 500; }
+.track { position: relative; display: flex; align-items: center; gap: 8px; height: 26px; }
+.track .bar { height: 16px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--c); transition: width .18s; }
+.row.us { --c: var(--us); } .row.them { --c: var(--them); }
+.row.off { opacity: .38; } .row.off .bar { width: 0 !important; min-width: 0; }
+.usual { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; box-shadow: 0 0 0 1.5px var(--panel); }
+@media (prefers-reduced-motion: reduce) { .track .bar { transition: none; } }
+.lane + .lane { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.lane { display: grid; grid-template-columns: minmax(0, 1fr) 92px; align-items: center; gap: 0 10px; } .lane .rows { grid-column: 1; }
+.lane .diff { text-align: end; }
+.about { padding: 8px 20px 14px; color: var(--ink-dim); } .about strong { color: var(--ink); font-weight: 600; }
+.key { display: inline-block; width: 2px; height: 13px; margin: 0 5px -2px 0; background: #fff; }
+
+table { width: 100%; border-collapse: collapse; } th, td { padding: 0 10px; height: 32px; border-bottom: 1px solid var(--line); text-align: end; white-space: nowrap; }
+th { font-weight: 500; color: var(--ink-dim); font-size: 12px; } th:first-child { text-align: start; } tbody th { color: var(--ink); font-size: 13px; }
+tbody th span { display: inline-flex; align-items: center; gap: 8px; } tbody img { width: 22px; height: 22px; border-radius: 3px; }
+tr.us th:first-child { box-shadow: inset 3px 0 var(--us); } tr.them th:first-child { box-shadow: inset 3px 0 var(--them); } tr.me { background: #1b2230; }
+thead button { min-height: 24px; padding: 0; border: 0; background: none; font-size: 12px; color: var(--ink-dim); } thead [aria-sort] button { color: var(--ink); font-weight: 600; }
+.wide { overflow-x: auto; }
+@media (max-width: 1100px) { .body { grid-template-columns: 196px minmax(0, 1fr); } .row { grid-template-columns: 18px 26px 88px minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<div class="shell">
+<nav class="side" aria-label="Pages">
+  <div class="areas"><button class="on">Solo</button><button>Team</button></div>
+  <h2>Analyse</h2><button class="nav on">Overview</button><button class="nav">Statistics</button>
+  <h2>Champions</h2><button class="nav">Champion pool</button><button class="nav">Counter pick</button>
+  <h2>Me</h2><button class="nav">Reality check</button>
+</nav>
+<main class="page">
+  <header class="top" id="top"></header>
+  <div class="body">
+    <form class="values" id="values" aria-label="Value"></form>
+    <section class="graph" id="graph" aria-live="polite"></section>
+  </div>
+</main>
+<footer class="status">Mockup with invented numbers. Click a value on the left, or use the arrow keys.</footer>
+</div>
+<script>
+const $ = (s) => document.querySelector(s)
+const V = '16.24.1'
+const file = (c) => ({ LeBlanc: 'Leblanc' })[c] ?? c.replace(/[ '.]/g, '')
+const img = (c) => `<img alt="" src="https://ddragon.leagueoflegends.com/cdn/${V}/img/champion/${file(c)}.png">`
+const svg = (inside) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">${inside}</svg>`
+const dimmed = 'opacity=".45" stroke-width="2.5"'
+const ROLES = {
+  Top: svg(`<path ${dimmed} d="M21 8v13H8"/><path stroke-width="4" d="M3 20V3h17"/>`),
+  Jungle: svg('<path fill="currentColor" stroke="none" d="M12 23C9 17 6 13 2 10c4 0 6 1 8 4C9 9 7 5 4 1c5 3 7 7 8 11 1-4 3-8 8-11-3 4-5 8-6 13 2-3 4-4 8-4-4 3-7 7-10 13z"/>'),
+  Mid: svg(`<path ${dimmed} d="M3 14V3h11M21 10v11H10"/><path stroke-width="4" d="M4 20 20 4"/>`),
+  Bot: svg(`<path ${dimmed} d="M3 16V3h13"/><path stroke-width="4" d="M4 21h17V4"/>`),
+  Support: svg('<path fill="currentColor" stroke="none" d="M12 2l3 3-3 4-3-4zM1 7h7l3 4-2 3-3-1 1-2zM23 7h-7l-3 4 2 3 3-1-1-2zM12 11l3 9-3 3-3-3z"/>'),
+}
+const MINUTES = 31.4
+/* key: name, group, decimals, my usual value, and whether "per minute" and "share" say something */
+const VALUES = {
+  gold: ['Gold earned', 'Money and farm', 0, 11900, 1], cs: ['Minions and monsters', 'Money and farm', 0, 214, 1], lead: ['Largest CS lead', 'Money and farm', 0, 14, 0],
+  dmg: ['Damage to champions', 'Fight', 0, 22400, 1], perGold: ['Damage per gold', 'Fight', 2, 1.88, 0], kp: ['Kill participation', 'Fight', 0, 54, 0], kills: ['Kills', 'Fight', 0, 6.3, 1], deaths: ['Deaths', 'Fight', 0, 4.1, 1], assists: ['Assists', 'Fight', 0, 7.2, 1],
+  tower: ['Damage to turrets', 'Structures', 0, 3100, 1], boss: ['Damage to monsters', 'Structures', 0, 5200, 1],
+  taken: ['Damage taken', 'Front line', 0, 18900, 1], blocked: ['Damage blocked', 'Front line', 0, 11200, 1], cc: ['Crowd control, seconds', 'Front line', 0, 21, 1],
+  vision: ['Vision score', 'Vision and help', 0, 21, 1], wards: ['Wards placed', 'Vision and help', 0, 10, 1], cleared: ['Wards destroyed', 'Vision and help', 0, 2.6, 1], help: ['Healing teammates', 'Vision and help', 0, 0, 1],
+}
+const PLAYERS = [
+  ['us', 'Top', 'Ornn', { gold: 11240, cs: 197, lead: 9, dmg: 16820, kills: 3, deaths: 4, assists: 11, tower: 2140, boss: 6210, taken: 38900, blocked: 44100, cc: 46, vision: 22, wards: 9, cleared: 2, help: 0 }],
+  ['us', 'Jungle', 'Vi', { gold: 12480, cs: 176, lead: 12, dmg: 18450, kills: 7, deaths: 5, assists: 12, tower: 1980, boss: 38400, taken: 34200, blocked: 26700, cc: 24, vision: 31, wards: 6, cleared: 7, help: 0 }],
+  ['us', 'Mid', 'Ahri', { gold: 13120, cs: 231, lead: 27, dmg: 27960, kills: 9, deaths: 2, assists: 8, tower: 4320, boss: 4870, taken: 16400, blocked: 9800, cc: 19, vision: 24, wards: 11, cleared: 3, help: 0 }],
+  ['us', 'Bot', 'Jinx', { gold: 14870, cs: 262, lead: 18, dmg: 31200, kills: 10, deaths: 4, assists: 7, tower: 9760, boss: 14300, taken: 17800, blocked: 8300, cc: 8, vision: 17, wards: 8, cleared: 1, help: 0 }],
+  ['us', 'Support', 'Leona', { gold: 8060, cs: 31, lead: 4, dmg: 7240, kills: 1, deaths: 6, assists: 20, tower: 640, boss: 1900, taken: 27600, blocked: 39500, cc: 52, vision: 71, wards: 34, cleared: 9, help: 1820 }],
+  ['them', 'Top', 'Darius', { gold: 10680, cs: 188, lead: 11, dmg: 19300, kills: 5, deaths: 6, assists: 4, tower: 2870, boss: 3100, taken: 35700, blocked: 24800, cc: 17, vision: 15, wards: 7, cleared: 1, help: 0 }],
+  ['them', 'Jungle', 'Lee Sin', { gold: 10950, cs: 162, lead: 6, dmg: 14900, kills: 5, deaths: 7, assists: 9, tower: 410, boss: 21700, taken: 36100, blocked: 21900, cc: 11, vision: 29, wards: 5, cleared: 6, help: 940 }],
+  ['them', 'Mid', 'Zed', { gold: 11030, cs: 204, lead: 3, dmg: 21700, kills: 6, deaths: 6, assists: 5, tower: 1260, boss: 1400, taken: 21300, blocked: 11600, cc: 2, vision: 16, wards: 8, cleared: 2, help: 0 }],
+  ['them', 'Bot', 'Kai\'Sa', { gold: 12210, cs: 239, lead: 8, dmg: 25100, kills: 5, deaths: 5, assists: 6, tower: 3650, boss: 5300, taken: 18900, blocked: 9100, cc: 0, vision: 19, wards: 9, cleared: 2, help: 0 }],
+  ['them', 'Support', 'Thresh', { gold: 7340, cs: 28, lead: 2, dmg: 6900, kills: 0, deaths: 6, assists: 14, tower: 380, boss: 800, taken: 22400, blocked: 18600, cc: 38, vision: 64, wards: 29, cleared: 8, help: 2650 }],
+].map(([side, role, champion, of], id) => ({ id, side, role, champion, of }))
+const killsOf = (side) => PLAYERS.filter((p) => p.side === side).reduce((n, p) => n + p.of.kills, 0)
+for (const p of PLAYERS) { p.of.perGold = p.of.dmg / p.of.gold; p.of.kp = ((p.of.kills + p.of.assists) / killsOf(p.side)) * 100 }
+const ME = PLAYERS.find(({ champion }) => champion === 'Ahri')
+
+const state = { value: 'gold', as: 'total', order: 'size', view: 'graph', off: new Set(), sort: 'gold' }
+const teamSum = (p, key) => PLAYERS.filter(({ side }) => side === p.side).reduce((n, each) => n + each.of[key], 0)
+const as = () => (VALUES[state.value][4] ? state.as : 'total')
+const shown = (p, key = state.value) => (as() === 'minute' ? p.of[key] / MINUTES : as() === 'share' ? (100 * p.of[key]) / (teamSum(p, key) || 1) : p.of[key])
+const usual = () => { const v = VALUES[state.value][3]; return as() === 'minute' ? v / 30.2 : as() === 'share' ? null : v }
+const thousands = (n, d) => n.toFixed(d).replace(/\B(?=(\d{3})+(?!\d))/, "'")
+const text = (n) => { const d = as() === 'share' ? 0 : as() === 'minute' ? (n < 20 ? 2 : 0) : VALUES[state.value][2]; return thousands(n, d) + (as() === 'share' || state.value === 'kp' ? '%' : '') }
+const signed = (n) => `<span class="num ${n > 0 ? 'good' : n < 0 ? 'bad' : ''}">${n > 0 ? '+' : n < 0 ? '−' : ''}${text(Math.abs(n)).replace('%', ' points')}</span>`
+
+function place(key) { const mine = ME.of[key]; return 1 + PLAYERS.filter((p) => p.of[key] > mine).length }
+function drawValues() {
+  const groups = [...new Set(Object.values(VALUES).map(([, group]) => group))]
+  $('#values').innerHTML = groups.map((group, i) => `<h2><span>${group}</span>${i ? '' : '<span title="Your place among the ten players">Your place</span>'}</h2>` + Object.entries(VALUES).filter(([, v]) => v[1] === group).map(([key, [name]]) => {
+    const n = place(key), neutral = VALUES[key][1] === 'Front line', low = !neutral && (key === 'deaths' ? n <= 2 : n >= 9), high = !neutral && (key === 'deaths' ? n >= 9 : n <= 2)
+    return `<label><input type="radio" name="value" value="${key}" ${key === state.value ? 'checked' : ''}>${name}<span class="place ${high ? 'high' : low ? 'low' : ''}">${n}<span class="said">. of ten</span></span></label>`
+  }).join('')).join('')
+}
+const choice = (name, options, current, disabled) => `<div class="group" role="group" aria-label="${name}">${options.map(([key, label]) => `<button data-${name}="${key}" aria-pressed="${key === current}" ${disabled ? 'disabled' : ''}>${label}</button>`).join('')}</div>`
+
+function bar(p, max) {
+  const value = shown(p), mark = p === ME && usual() !== null ? usual() : null, off = state.off.has(p.id)
+  return `<button class="row ${p.side} ${p === ME ? 'me' : ''} ${off ? 'off' : ''}" data-player="${p.id}" aria-pressed="${!off}" title="${p.role} ${p.champion}: ${text(value)}. Click to ${off ? 'show' : 'leave out'}">
+    ${ROLES[p.role]}${img(p.champion)}<span class="who">${p.champion}</span>
+    <span class="track"><i class="bar" style="width:${(84 * value) / max}%"></i>${off ? '<small>left out</small>' : `<span class="num">${text(value)}</span>`}${mark === null || off ? '' : `<i class="usual" style="left:${(84 * mark) / max}%" title="Your usual: ${text(mark)}"></i>`}</span></button>`
+}
+function drawGraph() {
+  const [name, , , , more] = VALUES[state.value]
+  const there = PLAYERS.filter(({ id }) => !state.off.has(id))
+  const max = Math.max(...there.map((p) => shown(p)), state.off.has(ME.id) ? 0 : usual() ?? 0) || 1
+  const sums = ['us', 'them'].map((side) => there.filter((p) => p.side === side).reduce((n, p) => n + p.of[state.value], 0))
+  const adds = more && as() !== 'share'
+  const total = (n) => text(as() === 'minute' ? n / MINUTES : n)
+  const lanes = Object.keys(ROLES).map((role) => { const [us, them] = PLAYERS.filter((p) => p.role === role); return `<div class="lane"><div class="rows">${bar(us, max)}${bar(them, max)}</div><div class="diff">${state.off.has(us.id) || state.off.has(them.id) ? '' : signed(shown(us) - shown(them))}</div></div>` }).join('')
+  const enemy = PLAYERS.find((p) => p.side === 'them' && p.role === ME.role)
+  const mine = usual() === null ? '' : `<i class="key"></i>Your usual with Ahri in mid: <strong>${text(usual())}</strong>, this time ${signed(shown(ME) - usual())}. `
+  $('#graph').innerHTML = `<header><div><h2>${name}</h2></div><div class="switches">
+      ${state.view === 'graph' ? choice('as', [['total', 'Total'], ['minute', 'Per minute'], ['share', 'Share of team']], as(), !more) + choice('order', [['size', 'By size'], ['lane', 'By lane']], state.order) : ''}
+      ${choice('view', [['graph', 'Graph'], ['table', 'Table']], state.view)}</div></header>` + (state.view === 'table' ? table() : `
+    ${adds ? `<div class="sum"><span class="us">Your team <b>${total(sums[0])}</b></span><span class="split" aria-hidden="true"><i style="width:${(100 * sums[0]) / (sums[0] + sums[1] || 1)}%"></i><i></i></span><span class="them"><b>${total(sums[1])}</b> Enemy team</span></div>` : ''}
+    <div class="bars">${state.order === 'lane' ? lanes : [...PLAYERS].sort((a, b) => state.off.has(a.id) - state.off.has(b.id) || shown(b) - shown(a)).map((p) => bar(p, max)).join('')}</div>
+    <p class="about">${mine}Against ${enemy.champion}: ${signed(shown(ME) - shown(enemy))}. ${state.off.size ? '<button data-all>Show all ten</button>' : '<span class="dim">Click a player to leave them out.</span>'}</p>`)
+}
+function table() {
+  const keys = ['kills', 'deaths', 'assists', 'kp', 'gold', 'cs', 'dmg', 'perGold', 'tower', 'taken', 'vision']
+  const short = { kills: 'K', deaths: 'D', assists: 'A', kp: 'KP', gold: 'Gold', cs: 'CS', dmg: 'Damage', perGold: 'Per gold', tower: 'Turrets', taken: 'Taken', vision: 'Vision' }
+  const rows = [...PLAYERS].sort((a, b) => b.of[state.sort] - a.of[state.sort])
+  return `<div class="wide"><table><thead><tr><th>Champion</th>${keys.map((key) => `<th ${key === state.sort ? 'aria-sort="descending"' : ''}><button data-sort="${key}" title="${VALUES[key][0]}">${short[key]}${key === state.sort ? ' ▼' : ''}</button></th>`).join('')}</tr></thead><tbody>${rows.map((p) => `<tr class="${p.side} ${p === ME ? 'me' : ''}"><th><span>${img(p.champion)}${p.champion}</span></th>${keys.map((key) => `<td class="num">${thousands(p.of[key], VALUES[key][2])}${key === 'kp' ? '%' : ''}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+}
+$('#top').innerHTML = `<button>‹ Back</button>${img('Ahri')}<h1>Ahri <span>against</span> Zed</h1><span class="won">Win</span><span class="num">9 / 2 / 8</span><span class="dim">Solo · Mid · 31 min · yesterday</span><span class="end"><button title="The game before">‹ Older</button><button title="The next game">Newer ›</button></span>`
+const draw = () => { drawGraph() }
+$('#values').addEventListener('change', ({ target }) => { state.value = target.value; draw() })
+$('#graph').addEventListener('click', ({ target }) => {
+  const button = target.closest('button'); if (!button || button.disabled) return
+  const { as: how, order, view, player, sort } = button.dataset
+  if (how) state.as = how
+  if (order) state.order = order
+  if (view) state.view = view
+  if (sort) state.sort = sort
+  if (player) state.off.has(+player) ? state.off.delete(+player) : state.off.add(+player)
+  if ('all' in button.dataset) state.off.clear()
+  draw()
+  const again = how ? `[data-as="${how}"]` : order ? `[data-order="${order}"]` : view ? `[data-view="${view}"]` : player ? `[data-player="${player}"]` : sort ? `[data-sort="${sort}"]` : null
+  if (again) $(again)?.focus()
+})
+drawValues(); draw()
+</script>
+</body>
+</html>

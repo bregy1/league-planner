@@ -2,7 +2,7 @@ import type { Account, Rank } from './types'
 
 /** From the lowest to the highest. */
 export const TIERS = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND', 'MASTER', 'GRANDMASTER', 'CHALLENGER']
-const DIVISIONS = ['IV', 'III', 'II', 'I']
+export const DIVISIONS = ['IV', 'III', 'II', 'I']
 
 /** Only to compare two ranks. From Master on a division means nothing. spec: STAT-024.S2 */
 export function rankValue({ tier, division, points }: Rank): number {

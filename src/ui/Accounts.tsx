@@ -2,10 +2,12 @@ import { useId, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { REGIONS } from '../core/regions'
 import { rankShort } from '../core/rules'
+import { smurfOf } from '../core/smurf'
 import type { Account, AddResult } from '../core/types'
 import { ADD_PROBLEM, type AddProblem } from './AddAccount'
 import { Dialog } from './Dialog'
 import { Menu } from './Menu'
+import { SmurfLabel } from './Smurf'
 import { Tip } from './Tip'
 
 interface Props {
@@ -147,6 +149,7 @@ function Box({ account, index, count, onTick, onOnly, onRemove }: BoxProps) {
           { text: t('account.remove'), onClick: onRemove },
         ]}
       />
+      <SmurfLabel smurf={smurfOf(account)} />
       {account.notFound && <Reconnect id={id} name={`${name}#${tag}`} />}
     </>
   )

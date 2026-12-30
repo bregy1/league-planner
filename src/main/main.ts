@@ -228,6 +228,11 @@ function start() {
       }, DAMAGE_PAUSE)
     }
     countDamage()
+    // One match for each account, so nobody has to wait for it. spec: ACC-015.S6
+    store
+      .fillLevels(clock.now())
+      .then((filled) => filled && changed())
+      .catch((error: unknown) => logError('data', error))
     // So that the daily look comes also while the app stays open over midnight (SCOUT-008.S1).
     const hourly = setInterval(() => {
       teamLoad.start()
