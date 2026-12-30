@@ -185,7 +185,7 @@ Other people's accounts next to the own ones (boss, 2026-12-28). It can come ver
 
 ## GAME — One game in graphs
 
-Boss, 2026-12-30: "game graphs, like gold earned or whatever … basically like in the league client, a big graph, with selectable sections". Everything needed is in the stored matches; the list of values and the ideas are in `notes/2026-12-30-game-graphs.md`. Mockup first.
+Boss, 2026-12-30: "game graphs, like gold earned or whatever … basically like in the league client, a big graph, with selectable sections". Everything needed is in the stored matches; the list of values and the ideas are in `notes/2026-12-30-game-graphs.md`. The mockup is `design/mockups/game.html`; the boss has not seen it yet.
 
 - One game opened from a list of games: ten bars for one value, such as gold earned, damage to champions or damage to turrets — later
 - **One value at a time** (boss, 2026-12-30: "very rarely makes sense to select multiple infos"), with a quick switch between the values — later

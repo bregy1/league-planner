@@ -109,7 +109,7 @@ test('@spec SCOUT-012.S1 SCOUT-012.S2 SCOUT-012.S3 SCOUT-012.S4 SCOUT-012.S5 SCO
   await openAnalysis(page, 'players', 'Alpenfalken')
 
   // With the day of the match and the way there.
-  await expect(page.getByRole('main')).toContainText(/Next match: \S+, in 7 days/)
+  await expect(page.getByRole('main')).toContainText(/\w{3} \d+ \w{3}, in 7 days/)
   await expect(page.getByRole('button', { name: say('over.match') })).toBeVisible()
 
   // The champions by share, with games and win rate. The first is an OTP, and new champions are marked.

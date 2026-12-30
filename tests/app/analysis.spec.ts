@@ -79,7 +79,7 @@ test('@spec SCOUT-025.S1 SCOUT-025.S2 SCOUT-025.S3 SCOUT-025.S4 one team first, 
   await page.getByRole('button', { name: /^Alpenfalken, next match / }).click()
   await expect(chosen(page)).toHaveText([say('ana.own'), 'Alpenfalken'])
   await expect(parts.first()).toHaveText(say('ana.part.lanes'))
-  await expect(main(page)).toContainText(/Next match: \S+, in 7 days/)
+  await expect(main(page)).toContainText(/\w{3} \d+ \w{3}, in 7 days/)
 
   // Either of them can be another one. Without the own team both are called by their names.
   await first(page).selectOption({ label: 'Bergwoelfe' })

@@ -202,7 +202,7 @@ function table() {
 }
 $('#top').innerHTML = `<button>‹ Back</button>${img('Ahri')}<h1>Ahri <span>against</span> Zed</h1><span class="won">Win</span><span class="num">9 / 2 / 8</span><span class="dim">Solo · Mid · 31 min · yesterday</span><span class="end"><button title="The game before">‹ Older</button><button title="The next game">Newer ›</button></span>`
 const draw = () => { drawGraph() }
-$('#values').addEventListener('change', ({ target }) => { state.value = target.value; draw() })
+$('#values').addEventListener('change', ({ target }) => { state.value = target.value; state.view = 'graph'; draw() })
 $('#graph').addEventListener('click', ({ target }) => {
   const button = target.closest('button'); if (!button || button.disabled) return
   const { as: how, order, view, player, sort } = button.dataset
