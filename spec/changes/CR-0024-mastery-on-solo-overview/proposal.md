@@ -1,6 +1,6 @@
 # CR-0024 Mastery and score on the solo pages
 
-- **Type:** change · **Status:** approved · **Opened:** 2026-12-30
+- **Type:** change · **Status:** verified · **Opened:** 2026-12-30
 - **Intent:** The solo pages show the mastery points of each champion played, and the score behind every KDA.
 
 ## Why
@@ -29,3 +29,4 @@ The boss, 2026-12-30: "In the solo overview, please add the mastery points for a
 
 - 2026-12-30 opened; the request of the boss is the approval
 - 2026-12-30 STAT-025 added on the request of the boss
+- 2026-12-31 verified; the boss has not tried it yet

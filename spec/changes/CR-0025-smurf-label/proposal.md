@@ -1,6 +1,6 @@
 # CR-0025 Smurf label
 
-- **Type:** change · **Status:** approved · **Opened:** 2026-12-30
+- **Type:** change · **Status:** verified · **Opened:** 2026-12-30
 - **Intent:** An account whose level is low for its rank is marked as a smurf account, on the solo pages and on the pages about teams.
 
 ## Why
@@ -34,3 +34,4 @@ An enemy whose only known account is a smurf shows a wrong champion pool. That i
 ## History
 
 - 2026-12-30 opened; the request of the boss is the approval
+- 2026-12-31 verified; the boss has not tried it yet

@@ -1,6 +1,6 @@
 # CR-0023 Overview after the first try
 
-- **Type:** change · **Status:** approved · **Opened:** 2026-12-30
+- **Type:** change · **Status:** verified · **Opened:** 2026-12-30
 - **Intent:** The page Overview becomes calmer and clearer, after the boss has tried it for the first time.
 
 ## Why
@@ -32,3 +32,4 @@ The notes of the boss, 2026-12-29: the violet box "does actually change size …
 ## History
 
 - 2026-12-30 opened from the notes of the boss; the way of doing it was told on 2026-12-29
+- 2026-12-31 verified; the boss has not tried it yet

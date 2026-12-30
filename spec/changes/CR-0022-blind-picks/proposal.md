@@ -1,6 +1,6 @@
 # CR-0022 Blind picks
 
-- **Type:** change · **Status:** approved · **Opened:** 2026-12-30
+- **Type:** change · **Status:** verified · **Opened:** 2026-12-30
 - **Intent:** The app says for every champion what to expect when it is picked before the opponent: how likely it is countered, and how often it wins.
 
 ## Why
@@ -33,3 +33,4 @@ The boss, 2026-12-29: "only safe as first pick is bad phrasing, this should show
 
 - 2026-12-30 opened; the four points were approved by the boss
 - 2026-12-30 SCOUT-035 and CNTR-015 added on the request of the boss ("statistics of win rates for blind picks")
+- 2026-12-31 verified; the boss has not tried it yet
