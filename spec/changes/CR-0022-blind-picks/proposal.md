@@ -1,7 +1,7 @@
 # CR-0022 Blind picks
 
 - **Type:** change · **Status:** approved · **Opened:** 2026-12-30
-- **Intent:** The app says for every champion how likely it is to be countered when it is picked before the opponent.
+- **Intent:** The app says for every champion what to expect when it is picked before the opponent: how likely it is countered, and how often it wins.
 
 ## Why
 
@@ -9,8 +9,8 @@ The boss, 2026-12-29: "only safe as first pick is bad phrasing, this should show
 
 ## Affected
 
-- **IDs:** ADDED DRAFT-018 · MODIFIED SCOUT-029
-- **Screens:** SCR-facts (part "Champions"), SCR-match
+- **IDs:** ADDED DRAFT-018, SCOUT-035, CNTR-015 · MODIFIED SCOUT-029, CNTR-006
+- **Screens:** SCR-facts (part "Champions"), SCR-match, SCR-counter
 
 ## Regression guards
 
@@ -32,3 +32,4 @@ The boss, 2026-12-29: "only safe as first pick is bad phrasing, this should show
 ## History
 
 - 2026-12-30 opened; the four points were approved by the boss
+- 2026-12-30 SCOUT-035 and CNTR-015 added on the request of the boss ("statistics of win rates for blind picks")

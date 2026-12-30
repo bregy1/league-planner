@@ -5,7 +5,7 @@ import { Edge } from './Breakdown'
 import { Scroll } from './Scroll'
 import { SortHeading, useSorting, type Sorting } from './SortHeading'
 import { wholeNumber } from './time'
-import { Gold, points, show } from './values'
+import { Gold, points, ScoreLine, show } from './values'
 
 const COLUMNS = ['games', 'winRate', 'kda', 'gold'] as const
 type ShortColumn = 'name' | 'mastery' | (typeof COLUMNS)[number]
@@ -62,7 +62,9 @@ export function ShortTable({ title, heading, blocks, start, name, mastery, local
                 <td className="number">
                   {show(t, locale, 'winRate', group.winRate)} <Edge winRate={group.winRate} />
                 </td>
-                <td className="number">{show(t, locale, 'kda', group.kda)}</td>
+                <td className="number">
+                  {show(t, locale, 'kda', group.kda)} <ScoreLine score={group.score} digits={1} locale={locale} />
+                </td>
                 <td className="number">
                   <Gold value={group.gold} t={t} locale={locale} />
                 </td>

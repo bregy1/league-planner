@@ -54,7 +54,6 @@ export function Advice({ advice, page: { comparison, own }, fixture, turn, onPag
     <>
       {turn.side === 'them' && <TheirPick {...props} />}
       {advice.picks.length > 0 && <OurPick {...props} />}
-      {advice.early.length > 0 && <Early {...props} />}
     </>
   )
 }
@@ -145,7 +144,9 @@ function OurPick({ advice, comparison, attempt, locale }: PartProps) {
             return (
               <div key={role} className="line quietLine" data-role={role}>
                 <Whose role={role} side="us" player={player} />
-                <span>{unclear(t, row, player?.name ?? '', comparison)}</span>
+                <span>
+                  {unclear(t, row, player?.name ?? '', comparison)} <When early={advice.early} role={role} locale={locale} />
+                </span>
               </div>
             )
           }
@@ -163,6 +164,7 @@ function OurPick({ advice, comparison, attempt, locale }: PartProps) {
                       {t('advice.contested')}
                     </Tip>
                   )}
+                  <When early={advice.early} role={role} locale={locale} />
                   <small>{[about, noNumbers(row)].filter(Boolean).join(' · ')}</small>
                 </span>
                 <span className="value">{points(locale, best.ahead)}</span>
@@ -179,31 +181,18 @@ function OurPick({ advice, comparison, attempt, locale }: PartProps) {
   )
 }
 
-/** Which of our roles pick early, and which wait. spec: DRAFT-018 */
-function Early({ advice: { early }, attempt, locale }: PartProps) {
+/** Whether a role of ours should pick early, can answer, or should wait. spec: DRAFT-018 */
+function When({ early, role, locale }: { early: DraftAdvice['early']; role: Role; locale: string }) {
   const { t } = useTranslation()
+  const found = early.find((each) => each.role === role)
+  if (!found) return null
+  const { when, chance } = found
+  const champion = found.champion.name
+  const meaning = t(chance === null ? 'advice.early.answer.meaning' : 'advice.early.meaning', { champion, share: chance === null ? '' : counteredShare(t, locale, chance) })
   return (
-    <List title={t('advice.early')} about={t('advice.early.about')}>
-      {(['early', 'answer', 'wait'] as const).map((when) => {
-        const rows = early.filter((row) => row.when === when)
-        if (rows.length === 0) return null
-        return (
-          <div key={when} className="line quietLine" data-when={when}>
-            <span className="whose">{t(`advice.early.${when}`)}</span>
-            <ul className="likely">
-              {rows.map(({ role, champion, chance }) => (
-                <li key={role}>
-                  <Portrait champion={champion} attempt={attempt} />
-                  <span>
-                    <b>{t(`role.${role}`)}</b> {chance === null ? t('advice.early.against', { champion: champion.name }) : `${champion.name} ${counteredShare(t, locale, chance)}`}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )
-      })}
-    </List>
+    <Tip className={`tag ${when}`} text={meaning}>
+      {t(`advice.early.${when}`, { champion })}
+    </Tip>
   )
 }
 

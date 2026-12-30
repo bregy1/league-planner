@@ -39,7 +39,7 @@ it('@spec STAT-016.S1 STAT-007.S2 compares a champion with the average over all,
   await world.add('A#EUW')
   const { numbers, ...page } = await world.champion(AHRI, { queue: 'solo' }, 'lane', 100)
   expect(page).toMatchObject({ accounts: 1, games: 43, wins: 28, losses: 15 })
-  expect(numbers[0]).toEqual({ measure: 'winRate', digits: 1, games: 43, value: 65.1, average: 59.4, difference: 5.7 })
+  expect(numbers[0]).toEqual({ measure: 'winRate', digits: 1, score: null, games: 43, value: 65.1, average: 59.4, difference: 5.7 })
   expect(page.since).toBe(page.recent.at(-1)!.startedAt)
   expect(page.recent).toHaveLength(43)
   // With flex, both values change.
@@ -51,7 +51,7 @@ it('@spec STAT-016.S2 STAT-016.S3 says when a value or every game is missing', a
   play([...many(2), { championId: JINX, role: 'BOTTOM', minutes: 30, gold: 500 }])
   await world.add('A#EUW')
   const gold = async (id: number) => (await world.champion(id)).numbers.find(({ measure }) => measure === 'gold')
-  expect(await gold(AHRI)).toEqual({ measure: 'gold', digits: 0, games: 0, value: null, average: 500, difference: null })
+  expect(await gold(AHRI)).toEqual({ measure: 'gold', digits: 0, score: null, games: 0, value: null, average: 500, difference: null })
   expect(await gold(JINX)).toMatchObject({ games: 1, value: 500, average: 500, difference: 0 })
   const reason = async (id: number, queue: 'flex' | null = null) => {
     const page = await world.service.getChampion({ ...ALL_GAMES, queue }, id, 'lane', 20)

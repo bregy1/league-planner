@@ -95,7 +95,7 @@ it('@spec STAT-009.S2 STAT-009.S3 averages the gold of the games in which it is 
   play([{ gold: 300, minutes: 30 }, { gold: -100, minutes: 30 }, {}])
   await world.add('A#EUW')
   const gold = (await world.overview()).numbers.find(({ measure }) => measure === 'gold')
-  expect(gold).toEqual({ measure: 'gold', digits: 0, games: 2, all: 100, last: null, difference: null })
+  expect(gold).toEqual({ measure: 'gold', digits: 0, score: null, games: 2, all: 100, last: null, difference: null })
   const none = await world.overview(20, { period: 'all' })
   expect(none.games).toBe(3)
 
@@ -164,6 +164,7 @@ it('@spec STAT-012.S1 STAT-012.S2 STAT-011.S1 groups by champion, calculated fro
     losses: 1,
     winRate: 50,
     kda: 2.67,
+    score: { kills: 3, deaths: 3, assists: 5 },
     cs: 6.7,
     gold: 200,
     vision: 0.8,
@@ -228,7 +229,7 @@ it('shows the last ten results of a group, the newest at the end', () => {
 
 it('@spec STAT-013.S1 STAT-013.S2 STAT-013.S3 sorts by every column in both directions', () => {
   const group = (key: string, games: number, winRate: number, gold: number | null, last: boolean[] = []): Group => ({
-    ...{ key, champion: null, games, wins: 0, losses: 0, winRate, kda: 1, cs: 1, gold, vision: 1, last },
+    ...{ key, champion: null, games, wins: 0, losses: 0, winRate, kda: 1, score: { kills: 0, deaths: 0, assists: 0 }, cs: 1, gold, vision: 1, last },
   })
   const groups = [group('Ahri', 5, 50, null, [true]), group('Zed', 9, 40, -200), group('Jinx', 5, 60, 300, [true, true]), group('Vi', 2, 50, null)]
   const order = (...by: [Parameters<typeof sortGroups>[1], boolean]) => sortGroups(groups, ...by, ({ key }) => key).map(({ key }) => key)

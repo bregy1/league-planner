@@ -2,6 +2,7 @@ import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Role } from '../../core/match'
 import { TIE, type Champion as ChampionData, type MatchupRow } from '../../core/types'
+import { BlindTable } from '../BlindTable'
 import { Champion, Portrait } from '../Champion'
 import { ChampionSearch } from '../ChampionSearch'
 import { FIRST_COUNTER_VIEW, oneDecimal, type CounterProps } from '../counters'
@@ -20,7 +21,7 @@ import { show } from '../values'
 /** Of the pool, at the top of the page. */
 const BEST = 3
 
-/** SCR-counter. spec: CNTR-005, CNTR-006, CNTR-008 to CNTR-010, CNTR-012 to CNTR-014 */
+/** SCR-counter. spec: CNTR-005, CNTR-006, CNTR-008 to CNTR-010, CNTR-012 to CNTR-015 */
 export function CounterPick({ view, onView, entries, onPool, ...page }: CounterProps) {
   const { t } = useTranslation()
   const { accounts, sync, status, locale } = page
@@ -63,7 +64,7 @@ export function CounterPick({ view, onView, entries, onPool, ...page }: CounterP
           onChoose={({ id }) => onView({ ...view, role, enemy: id, answer: null })}
           {...{ often, champions, attempt }}
         />
-        {!hasPool && <Nobody role={role} onPool={onPool} />}
+        {hasPool ? <BlindTable title={t('blind.mine')} rows={data.blind} {...{ attempt, locale }} /> : <Nobody role={role} onPool={onPool} />}
       </>
     )
   }

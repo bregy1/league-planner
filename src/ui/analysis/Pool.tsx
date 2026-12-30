@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AnalysisPage, Playable, PlayerPool } from '../../core/analysis'
 import { CARE, type EarlyReason } from '../../core/reasons'
+import { BlindTable } from '../BlindTable'
 import { Portrait } from '../Champion'
 import { counteredShare, points, record } from '../matches/words'
 import { RoleSymbol } from '../RoleSymbol'
@@ -30,7 +31,7 @@ export function Pool({ page, team: chosen, onTeam, filter, onFilter, onOpen, att
   const words = useTeamWords(page.teams)
   const isAlone = page.teams.length === 1
   const team = isAlone ? 0 : chosen
-  const { pool, pairs } = page.teams[team]!
+  const { pool, pairs, blind } = page.teams[team]!
   const foe = page.teams[1 - team]
   const order = !foe ? t('can.order.alone') : foe.own ? t('can.order.us') : t('can.order', { name: foe.name })
   return (
@@ -60,6 +61,7 @@ export function Pool({ page, team: chosen, onTeam, filter, onFilter, onOpen, att
           <Champions key={`${team} ${each.role} ${each.player?.id}`} {...{ each, team, filter, onOpen, attempt, locale }} foe={foe?.pool.find(({ role }) => role === each.role)?.player?.name ?? null} />
         ))}
       </div>
+      <BlindTable title={t('blind.title')} rows={blind} against={foe && words[1 - team]!.name} {...{ attempt, locale }} />
       <section className="an-box" aria-label={t('pairs.title')}>
         <header>
           <h2>{t('pairs.title')}</h2>

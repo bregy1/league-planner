@@ -6,7 +6,7 @@ import { Champion } from './Champion'
 import { Scroll } from './Scroll'
 import { SortHeading, type Sorting } from './SortHeading'
 import { count, wholeNumber } from './time'
-import { Gold, groupName, show } from './values'
+import { Gold, groupName, ScoreLine, show } from './values'
 
 interface Props {
   groups: Group[]
@@ -55,7 +55,9 @@ export function Breakdown({ groups, grouping, sorting, onSort, onChampion, accou
       <td className="number">
         {show(t, locale, 'winRate', group.winRate)} <Edge winRate={group.winRate} />
       </td>
-      <td className="number">{show(t, locale, 'kda', group.kda)}</td>
+      <td className="number">
+        {show(t, locale, 'kda', group.kda)} <ScoreLine score={group.score} digits={1} locale={locale} />
+      </td>
       <td className="number">{show(t, locale, 'cs', group.cs)}</td>
       <td className="number">
         <Gold value={group.gold} t={t} locale={locale} />

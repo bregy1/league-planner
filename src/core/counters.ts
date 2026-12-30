@@ -44,6 +44,8 @@ const pointsOf = (games: number, wins: number) => {
   const won = Math.min(Math.max(wins, 0.5), games - 0.5)
   return POINTS * Math.log(won / (games - won))
 }
+/** The way back: the win rate in percent that so many points stand for. */
+export const winRateAt = (points: number) => 100 / (1 + Math.exp(-points / POINTS))
 /** One decimal, and never "-0". */
 const round = (value: number) => Math.round(value * 10) / 10 + 0
 

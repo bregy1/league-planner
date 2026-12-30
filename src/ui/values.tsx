@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { MEASURES } from '../core/stats'
-import type { Account, Group, Grouping, Measure } from '../core/types'
+import type { Account, Group, Grouping, Measure, Score } from '../core/types'
 import { shownName } from '../core/rules'
 import { decimal, wholeNumber } from './time'
 
@@ -9,6 +9,11 @@ import { decimal, wholeNumber } from './time'
 export function show(t: TFunction, locale: string, measure: Measure, value: number | null, digits = MEASURES[measure].digits): string {
   if (value === null) return t('source.none')
   return t(`stat.value.${measure}`, { n: decimal(locale, value, digits, measure === 'gold') })
+}
+
+/** Kills, deaths and assists of one game, or on average. spec: STAT-005, STAT-025 */
+export function ScoreLine({ score: { kills, deaths, assists }, digits = 0, locale }: { score: Score; digits?: number; locale: string }) {
+  return <span className="kda">{[kills, deaths, assists].map((value) => decimal(locale, value, digits)).join(' / ')}</span>
 }
 
 const colourOf = (value: number | null) => (value === null || value === 0 ? '' : value > 0 ? 'good' : 'bad')

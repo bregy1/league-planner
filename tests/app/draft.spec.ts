@@ -1308,17 +1308,16 @@ test('@spec SCOUT-026.S1 SCOUT-026.S3 SCOUT-026.S5 SCOUT-026.S8 SCOUT-026.S9 SCO
 test('@spec DRAFT-018.S1 DRAFT-018.S2 DRAFT-018.S3 DRAFT-018.S4 who picks early, and who waits', async () => {
   const { app, page, stop } = await seedMatch([ENEMY, OWN], [{ log: NO_BANS }])
   await openMatch(page)
-  const hint = page.getByRole('region', { name: say('advice.early'), exact: true })
-  const line = (when: 'early' | 'answer' | 'wait') => hint.locator(`[data-when=${when}]`)
-  // Nothing of ours in the middle is behind anything, and nobody waits yet.
-  await expect(line('early')).toContainText(`${say('role.MIDDLE')} `)
-  await expect(line('early')).toContainText(say('can.under', { share: '5%' }))
-  await expect(line('answer')).toHaveCount(0)
+  const tag = (role: Role, when: 'early' | 'answer' | 'wait') => row(page, role).locator(`.tag.${when}`)
+  await expect(tag('MIDDLE', 'early')).toHaveText(say('advice.early.early'))
+  await tag('MIDDLE', 'early').hover()
+  await expect(page.getByRole('tooltip')).toHaveText(say('advice.early.meaning', { champion: 'Ahri', share: say('can.under', { share: '5%' }) }))
+  await expect(list(page, 'advice.pick').locator('.tag.answer')).toHaveCount(0)
   await shoot(app, page, 'draft-early')
   await enterDraft(page, ['Jinx', 'Darius'])
-  // The top can answer, and the bot has picked.
-  await expect(line('answer')).toHaveText(new RegExp(`^${say('advice.early.answer')}\\s*${say('role.TOP')} ${say('advice.early.against', { champion: 'Darius' })}$`))
-  await expect(hint).not.toContainText(say('role.BOTTOM'))
+  // The top can answer now, and the advice itself stays the same.
+  await expect(tag('TOP', 'answer')).toHaveText(say('advice.early.answer', { champion: 'Darius' }))
+  await expect(tag('TOP', 'early')).toHaveCount(0)
   await stop()
 })
 

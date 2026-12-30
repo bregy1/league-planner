@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import type { ComparedNumber, KeyNumber, Measure } from '../core/types'
 import { count, wholeNumber } from './time'
 import { Tip } from './Tip'
-import { Difference, show } from './values'
+import { Difference, ScoreLine, show } from './values'
 
 interface Props {
   wins: number
@@ -31,6 +31,11 @@ export function Lead({ wins, losses, numbers, locale }: Props) {
         {others.map((number) => (
           <div key={number.measure}>
             <Term name={number.measure} value={valueOf(number)} locale={locale} />
+            {number.score && (
+              <small className="perGame">
+                <ScoreLine score={number.score} digits={1} locale={locale} /> {t('stat.perGame')}
+              </small>
+            )}
             <Comparison number={number} games={games} locale={locale} />
           </div>
         ))}

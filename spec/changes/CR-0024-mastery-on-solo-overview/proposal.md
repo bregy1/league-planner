@@ -1,16 +1,16 @@
-# CR-0024 Mastery on the solo overview
+# CR-0024 Mastery and score on the solo pages
 
 - **Type:** change · **Status:** approved · **Opened:** 2026-12-30
-- **Intent:** "Most played" on SCR-overview also shows the mastery points of each champion.
+- **Intent:** The solo pages show the mastery points of each champion played, and the score behind every KDA.
 
 ## Why
 
-The boss, 2026-12-30: "In the solo overview, please add the mastery points for a champion in total."
+The boss, 2026-12-30: "In the solo overview, please add the mastery points for a champion in total." Later the same day: "So whenever you show KDA, I also like to see the actual score!!"
 
 ## Affected
 
-- **IDs:** MODIFIED STAT-011
-- **Screens:** SCR-overview
+- **IDs:** ADDED STAT-025 · MODIFIED STAT-011
+- **Screens:** SCR-overview, SCR-statistics, SCR-champion
 
 ## Regression guards
 
@@ -28,3 +28,4 @@ The boss, 2026-12-30: "In the solo overview, please add the mastery points for a
 ## History
 
 - 2026-12-30 opened; the request of the boss is the approval
+- 2026-12-30 STAT-025 added on the request of the boss

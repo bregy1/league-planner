@@ -84,7 +84,7 @@ it('@spec STAT-004.S1 compares the last 20 games with all', async () => {
   // 70 games with 34 wins are 48.6%; 11 of the last 20 are won.
   play(a, [...results(23, 50), ...results(11, 20)])
   await world.add('A#EUW')
-  expect(await number('winRate')).toEqual({ measure: 'winRate', digits: 1, games: 70, all: 48.6, last: 55, difference: 6.4 })
+  expect(await number('winRate')).toEqual({ measure: 'winRate', digits: 1, score: null, games: 70, all: 48.6, last: 55, difference: 6.4 })
 })
 
 it('@spec STAT-004.S2 the last 20 are the newest of all ticked accounts together', async () => {

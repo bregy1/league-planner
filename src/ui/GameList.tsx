@@ -7,7 +7,7 @@ import { Scroll } from './Scroll'
 import { SortHeading, useSorting } from './SortHeading'
 import { day } from './time'
 import { useNow } from './useNow'
-import { Gold, show } from './values'
+import { Gold, ScoreLine, show } from './values'
 
 /** Games shown at first, and more with every click. */
 export const PAGE = 20
@@ -86,7 +86,7 @@ export function GameList({ title, games, all, onMore, onChampion, accounts, atte
                   )}
                   <td>{game.opponent ? <Champion champion={game.opponent} attempt={attempt} /> : none}</td>
                   <td>{game.role ? t(`role.${game.role}`) : none}</td>
-                  <td className="number score">{`${game.kills} / ${game.deaths} / ${game.assists}`}</td>
+                  <td className="number score">{<ScoreLine score={game} locale={locale} />}</td>
                   <td className="number">{show(t, locale, 'kda', game.kda)}</td>
                   <td className="number">{show(t, locale, 'cs', game.cs)}</td>
                   <td className="number">

@@ -13,6 +13,7 @@
 | MATCH | Matches | Matches in the leagues with their games, drafts and results | v2 | MVP | implemented |
 | SCOUT | Enemy team and comparison | Compare the own team with the next opponent before match day | v2 | MVP | implemented |
 | LOOK | Account lookup | Look at other people's accounts, keep friends, let the rest go | v2 | later | not started |
+| GAME | One game in graphs | Everything about one finished game, one value at a time for all ten players | v2 | later | not started |
 | REVW | Game review with AI | Explain a finished game, explain draft suggestions | v3 | later | not started |
 | REAL | Reality check | How much of my life went into this game, with a wink | v2 | squeezed in | approved |
 
@@ -181,6 +182,17 @@ Other people's accounts next to the own ones (boss, 2026-12-28). It can come ver
 **Shares its base with SCOUT:** the enemy team also needs accounts of other people that are loaded in the background. Built there first, the lookup is then mostly one more page.
 
 **To decide when it is specified:** after how many days a guest is deleted (proposal: 14), and how many games are loaded for one (proposal: the last 100, one request each).
+
+## GAME — One game in graphs
+
+Boss, 2026-12-30: "game graphs, like gold earned or whatever … basically like in the league client, a big graph, with selectable sections". Everything needed is in the stored matches; the list of values and the ideas are in `notes/2026-12-30-game-graphs.md`. Mockup first.
+
+- One game opened from a list of games: ten bars for one value, such as gold earned, damage to champions or damage to turrets — later
+- **One value at a time** (boss, 2026-12-30: "very rarely makes sense to select multiple infos"), with a quick switch between the values — later
+- Bars by size or in pairs by lane opponent; total, per minute or share of the team; single players can be left out — later
+- A mark for my own usual value on this champion — later
+
+Curves over the minutes need one more request to Riot for each match, so they come last, if at all.
 
 ## REVW — Game review with AI
 

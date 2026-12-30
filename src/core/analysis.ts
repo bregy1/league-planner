@@ -1,6 +1,6 @@
 // One team before the draft, or two of them side by side: what they bring, where they are ahead, and what each player can play. spec: SCOUT-025, SCOUT-027 to SCOUT-030
 import { adviseBeforeDraft, LIKELY, matchupsOf, type DraftAdvice, type MatchupOf, type Option } from './advice'
-import { blindOf, blindWord, type BlindWord } from './blind'
+import { blindOf, blindRates, blindWord, type BlindOf, type BlindRow, type BlindWord } from './blind'
 import { compareTeams, round, type CompareInput, type ComparePlayer } from './compare'
 import { CLEAR_LANE, playedTogether, pulled, sharedGames, type Fact, type PlayedPair } from './draft'
 import { factsByQuestion, factsOf, type FactInput, type FactQuestion } from './facts'
@@ -79,6 +79,8 @@ export interface TeamAnalysis {
   enough: boolean
   /** Always the five roles from top to support. */
   pool: PlayerPool[]
+  /** The known ones of `pool` with the numbers of everybody, by role. spec: SCOUT-035 */
+  blind: BlindRow[]
   pairs: TeamPair[]
 }
 
@@ -205,6 +207,19 @@ function poolOf({ picks, places }: DraftAdvice, foe: DraftAdvice | null, matchup
     })
     champions.sort((a, b) => Number(a.value === null) - Number(b.value === null) || (b.value === null ? b.games - a.games : b.value - a.value!))
     return { role, player: places.us.find((place) => place.role === role)!.player, champions }
+  })
+}
+
+/** spec: SCOUT-035 — `foe`: what the other team can play. */
+function blindRowsOf(pool: PlayerPool[], foe: PlayerPool[] | undefined, blind: BlindOf, strength: AnalysisInput['strength']): BlindRow[] {
+  const knownOf = (one: PlayerPool | undefined) => (one?.champions ?? []).filter(({ value }) => value !== null)
+  return pool.flatMap(({ role, player, champions }) => {
+    const opponents = knownOf(foe?.find((each) => each.role === role)).map(({ champion }) => champion.id)
+    return knownOf({ role, player, champions }).flatMap(({ champion, blind: chance }): BlindRow[] => {
+      const strong = strength.of(champion.id, role)
+      const found = blind(champion.id, role)
+      return strong === null ? [] : [{ champion, role, player: player?.name ?? null, games: found.games, chance: chance.foe ?? chance.general, rates: blindRates(strong, found, opponents) }]
+    })
   })
 }
 
@@ -351,7 +366,7 @@ export function analyse({ teams, traits, ownResults, ...known }: AnalysisInput):
     bans: compared.bans,
     answered: compared.answered,
     teams: teams.map((team, i) => ({
-      ...{ own: team.own, side: sides[i]!, pool: pools[i]!, pairs: pairsOf(team) },
+      ...{ own: team.own, side: sides[i]!, pool: pools[i]!, pairs: pairsOf(team), blind: blindRowsOf(pools[i]!, pools[1 - i], blind, known.strength) },
       enough: abilities[i]!.enough,
       known: [...team.playing, ...team.bench].some(({ player }) => player !== null && player.games.length > 0),
     })),

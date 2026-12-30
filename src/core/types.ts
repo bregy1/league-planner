@@ -2,6 +2,7 @@
 import type { QueueName, Role } from './match'
 import type { RegionId } from './regions'
 import type { AnalysisPage, TeamChoices } from './analysis'
+import type { BlindRow } from './blind'
 import type { DraftPage, FixtureGame, FixtureInput, FixturesPage, SaveFixtureResult } from './fixture'
 import type { RiotResults } from './results'
 import type { RealityCheck } from './reality'
@@ -89,9 +90,18 @@ export interface Filters {
 export const MEASURE_NAMES = ['winRate', 'kda', 'cs', 'gold', 'vision'] as const
 export type Measure = (typeof MEASURE_NAMES)[number]
 
+/** What a KDA is made of, on average for one game. spec: STAT-025 */
+export interface Score {
+  kills: number
+  deaths: number
+  assists: number
+}
+
 export interface KeyNumber {
   measure: Measure
   digits: number
+  /** Only of the KDA. */
+  score: Score | null
   /** In how many games the value is known. */
   games: number
   /** Null when it is known in no game. */
@@ -130,6 +140,7 @@ export interface RecentGame {
 export interface ComparedNumber {
   measure: Measure
   digits: number
+  score: Score | null
   /** In how many games with this champion the value is known. */
   games: number
   value: number | null
@@ -186,6 +197,7 @@ export interface Group {
   losses: number
   winRate: number
   kda: number
+  score: Score
   cs: number
   gold: number | null
   vision: number
@@ -193,7 +205,7 @@ export interface Group {
   last: boolean[]
 }
 
-export type SortColumn = 'name' | Exclude<keyof Group, 'key' | 'champion'>
+export type SortColumn = 'name' | Exclude<keyof Group, 'key' | 'champion' | 'score'>
 
 /** `filtered`: there are games, but none matches the filters. `champion`: none with this champion does. */
 export type EmptyReason = 'noAccount' | 'noneTicked' | 'loading' | 'noGames' | 'notLoaded' | 'filtered' | 'champion'
@@ -443,6 +455,8 @@ export interface CounterPick {
   often: Champion[]
   /** The pool in this role, the highest win rate to expect first. Empty without an enemy. */
   rows: MatchupRow[]
+  /** The pool in this role, picked before the enemy is known. spec: CNTR-015 */
+  blind: BlindRow[]
   /** Whether the pool has a champion with this main role. */
   hasPool: boolean
   public: PublicState

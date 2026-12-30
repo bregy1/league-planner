@@ -1,5 +1,16 @@
 # Delta CR-0024
 
+## ADDED
+
+### STAT-025 The score beside every KDA
+- **Status:** approved · **Priority:** MVP · **Since:** CR-0024
+- **Requirement:** THE SYSTEM SHALL show kills, deaths and assists wherever it shows a KDA: of one game as they were, of several games as the average of a game with one decimal.
+- **Rationale:** The boss, 2026-12-30: "So whenever you show KDA, I also like to see the actual score!!"
+- **Scenarios:**
+  - **S1** Given two games with 6/1/7 and 0/5/3, then the KDA 2.67 stands beside "3.0 / 3.0 / 5.0" in the key numbers of SCR-overview and SCR-champion.
+  - **S2** Given the same two games on one champion, then its rows in "Most played" and in the breakdown show the same, and sorting by KDA still goes by the KDA.
+  - **S3** Given one game in a list of games, then its score and its KDA stand beside each other.
+
 ## MODIFIED
 
 ### STAT-011 Most played champions

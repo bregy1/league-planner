@@ -14,6 +14,7 @@ import {
   sortGroups,
   type Game,
 } from '../core/stats'
+import { blindOf, blindRates } from '../core/blind'
 import { createCounters, strengths, type Strengths } from '../core/counters'
 import { guideAddress } from '../core/guide'
 import { learningPlan, poolMembers, poolNumbers, type PoolMember } from '../core/pool'
@@ -207,7 +208,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
     ])
     const names = new Map(champions.map((champion) => [champion.id, champion]))
     const counters = createCounters({ games: found.games, average, values, strength, notes, champions: names, now: clock.now(), ownResults })
-    return { kind: 'pool' as const, members, counters, names }
+    return { kind: 'pool' as const, members, counters, names, values, strength }
   }
 
   const publicState = (members: PoolMember[], shown: PoolMember[]) => publicStateOf(store, counterLoad.isRunning(), members, shown)
@@ -326,13 +327,18 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
     async getCounterPick(wantedRole: Role | null, enemyId: number | null, ownResults: boolean): Promise<Empty | CounterPick> {
       const base = await counterBase(ownResults)
       if (base.kind === 'empty') return base
-      const { members, counters, names } = base
+      const { members, counters, names, values, strength } = base
       const role = wantedRole ?? usualRole(members, (each) => counters.metIn(each))
       const often = counters.met(role).slice(0, 9).map(({ champion }) => champion)
       const enemy = (enemyId === null ? often[0] : names.get(enemyId)) ?? null
       const own = members.filter((member) => member.role === role)
+      const blind = blindOf(values)
       return {
         kind: 'counter',
+        blind: own.flatMap(({ champion }) => {
+          const [strong, found] = [strength.of(champion.id, role), blind(champion.id, role)]
+          return strong === null ? [] : [{ champion, role, player: null, games: found.games, chance: found.general, rates: blindRates(strong, found, []) }]
+        }),
         ownResults,
         role,
         enemy,

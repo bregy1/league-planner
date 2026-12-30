@@ -12,6 +12,7 @@ import {
   type KeyNumber,
   type Matchup,
   type Measure,
+  type Score,
   type OpponentKind,
   type Situation,
   type SortColumn,
@@ -96,6 +97,13 @@ function valueOf(games: Game[], measure: Measure): number | null {
   return games.length > 0 ? round(of(add(games)), digits) : null
 }
 
+/** spec: STAT-025 */
+function scoreOf(games: Game[]): Score {
+  const sum = add(games)
+  const [kills, deaths, assists] = [sum.kills, sum.deaths, sum.assists].map((all) => round(all / games.length, 1)) as [number, number, number]
+  return { kills, deaths, assists }
+}
+
 /** spec: STAT-007, STAT-008 — `season` is the current one. */
 export function filterGames(games: Game[], { period, queue, role }: Filters, now: number, season: number | null): Game[] {
   const inPeriod = (game: Game) => {
@@ -117,6 +125,7 @@ export function keyNumbers(games: Game[]): { wins: number; losses: number; numbe
     return {
       measure,
       digits,
+      score: measure === 'kda' ? scoreOf(counted) : null,
       games: counted.length,
       all,
       last: counted.length >= LAST ? last : null,
@@ -136,7 +145,7 @@ export function compareNumbers(own: Game[], all: Game[]): { wins: number; losses
     const [value, average] = [valueOf(counted, measure), valueOf(known(all, measure), measure)]
     // From the rounded values, as in `keyNumbers`. Where the value is known, the average is too.
     const difference = value === null ? null : round(value - average!, digits)
-    return { measure, digits, games: counted.length, value, average, difference }
+    return { measure, digits, score: measure === 'kda' ? scoreOf(counted) : null, games: counted.length, value, average, difference }
   })
   const { games, wins } = add(own)
   return { wins, losses: games - wins, numbers }
@@ -169,6 +178,7 @@ export function groupGames(games: Game[], grouping: Grouping): Group[] {
       losses: games.length - wins,
       winRate: valueOf(games, 'winRate')!,
       kda: valueOf(games, 'kda')!,
+      score: scoreOf(games),
       cs: valueOf(games, 'cs')!,
       gold: valueOf(known(games, 'gold'), 'gold'),
       vision: valueOf(games, 'vision')!,

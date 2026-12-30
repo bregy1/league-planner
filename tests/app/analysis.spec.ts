@@ -323,6 +323,20 @@ test('@spec SCOUT-029.S1 SCOUT-029.S2 SCOUT-029.S3 SCOUT-029.S4 SCOUT-029.S5 SCO
   await expect(page.locator('.an-none').last()).toHaveText(say('can.none.answer', { name: 'Nebelhorn' }))
   await filter('all').click()
 
+  // In numbers, best blind pick first; the numbers of everybody do not know the players' results.
+  const numbers = box(page, 'blind.title')
+  const cells = (champion: string) => numbers.getByRole('row').filter({ has: page.getByRole('rowheader', { name: champion, exact: true }) }).first().getByRole('cell')
+  await expect(cells('Sylas')).toHaveText(['Steinbock', /^\d\d\.\d%$/, /^\d\d\.\d%$/, /^\d\d\.\d%$/, /^\d\d\.\d%$/, 'over 95%', /^\d/])
+  await expect(numbers.getByRole('columnheader', { name: say('blind.foe', { name: 'Alpenfalken' }) })).toBeVisible()
+  const share = async (champion: string) => (await cells(champion).allTextContents()).slice(1, 5).map(parseFloat)
+  const [usual, blind, answer, against] = await share('Sylas')
+  expect(blind).toBeLessThan(usual!)
+  expect(answer).toBeGreaterThan(usual!)
+  expect(against).toBeLessThan(blind!)
+  await expect(numbers.locator('tbody tr').last()).not.toContainText('LeBlanc')
+  await numbers.getByRole('button', { name: say('blind.name'), exact: true }).click()
+  await expect(numbers.locator('tbody th').first()).toHaveText('Aatrox')
+
   // The same for them, seen from them.
   await page.getByRole('button', { name: say('can.side.team', { name: 'Alpenfalken' }) }).click()
   await expect(shownIn(page, 'Granitkopf')).toHaveCount(3)

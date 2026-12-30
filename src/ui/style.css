@@ -755,6 +755,36 @@ h1:focus-visible {
   margin-top: 10px;
   border-color: var(--bad);
 }
+/* Win rates of blind picks. The column that matters stands out. */
+.blindRates > .about {
+  padding: 8px 14px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-dim);
+}
+.blindRates .who {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-dim);
+}
+.blindRates .games td.blind {
+  font-weight: 600;
+  color: var(--ink);
+}
+.blindRates .games td.usual {
+  color: var(--ink-dim);
+}
+/* The score behind a KDA. */
+.kda {
+  white-space: nowrap;
+}
+.games .number .kda:not(:first-child) {
+  display: inline-block;
+  min-width: 104px;
+  margin-inline-start: 4px;
+  color: var(--ink-dim);
+}
 .numbers {
   display: flex;
   flex-wrap: wrap;

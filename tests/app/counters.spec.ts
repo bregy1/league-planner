@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { FakePlayer, GameOptions } from '../fakeRiot'
 import { enterKey, GOOD_KEY, launch, newFolder, startFakeRiot, updated, type Running } from './helpers'
 import { seed, seedPublic, type PublicPairs } from './seed'
-import { resize, shoot } from './teamSeed'
+import { resize, say, shoot } from './teamSeed'
 
 const [AHRI, DARIUS, LEBLANC, YASUO, ZED, SYLAS, VIKTOR, SYNDRA, WUKONG] = [103, 122, 7, 157, 238, 517, 112, 134, 62]
 const HOUR = 3_600_000
@@ -111,8 +111,10 @@ test('@spec CNTR-006.S3 CNTR-006.S1 CNTR-006.S4 CNTR-005.S4 nobody is chosen at 
     await expect(main.getByRole('combobox')).toHaveCount(2)
     await expect(search(page)).toBeFocused()
     await expect(search(page)).toHaveValue('')
-    await expect(main.locator('table, .numbers, .detail, .artwork')).toHaveCount(0)
-    await expect(main).not.toContainText('%')
+    await expect(main.locator('.numbers, .detail, .artwork')).toHaveCount(0)
+    // Only what is true without an enemy (CNTR-015).
+    await expect(main.getByRole('table')).toHaveCount(1)
+    await expect(main.getByRole('region', { name: say('blind.mine') }).getByRole('table')).toHaveCount(1)
   }
   await empty()
   await expect(pictures(page)).toHaveText(['Zed', 'Sylas', 'Yasuo'])
