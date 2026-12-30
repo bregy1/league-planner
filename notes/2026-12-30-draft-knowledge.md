@@ -42,7 +42,7 @@ In own words. No numbers from these pages go into the app; they only show which 
 
 **Tools that exist:** [LoLProfile](https://lolprofile.net/clash) (Clash only: pools and a ban list), [Victory View](https://victoryview.gg/features) (scouting by Riot IDs, paid after a trial), [ProComps.gg](https://procomps.gg/) (bans and picks from own pool and tier list), [LoLDraftTool](https://github.com/IcaruzSoftware/LoLDraftTool) (offline, plain points, no licence). None of them puts two whole teams beside each other before a match.
 
-## Proposal for the slice (CR-0026, not written yet)
+## Proposal for the slice (written down as a draft in CR-0026)
 
 1. **Bans 1 to 3:** strongest champions of the patch per role from the stored OP.GG numbers, beside the ban values we have. Each says which kind it is: strong this patch, target ban, protects our first pick.
 2. **Which lane is blind:** first pick (blue): picks 4 and 5 come before red's last pick, and red's pick 4 shows one lane. We answer that one, so the other lane is blind. Second pick (red): our pick 4 is blind and pick 5 answers, so a button chooses which of the open lanes is picked blind.
