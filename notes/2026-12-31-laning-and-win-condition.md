@@ -55,3 +55,8 @@ What is there (SET-014): a file of at most 1 MB that loses its older half, with 
 
 - There will be many more labels, so no table. Search a label, then see its champions; or search a champion and give it several labels. Adding is a mix of search and a few suggestions that can be clicked, never the whole list.
 - The heading in the sidebar is "Library", for what sets up the system and is not used actively.
+
+## The language of the app (same day, on the preview)
+
+- The boxes of Laning look good. The texts, here and in general, are for players of diamond and above, the top 1 to 2 %: proper jargon, short and clear terms. They understand the game.
+- The rule stands in `spec/design/direction.md`. The texts that are in the app already follow in a change of their own.

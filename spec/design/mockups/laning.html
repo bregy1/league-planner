@@ -128,85 +128,87 @@ function lane(l) {
   const half = BASE[l] / 2, ours = Math.max(3, Math.round(half + clear * 0.55)), theirs = Math.max(3, Math.round(half - clear * 0.55)), gold = clear * 28
   const need = Math.round((gold - (win / GOLD[l]) * 1000) / 50) * 50, size = Math.abs(push), sure = size >= 12 ? 78 : size >= 8 ? 72 : size >= 5 ? 69 : 0
   const swing = has(we, 'v').length + has(they, 'v').length, late = Math.sign(has(we, 'l').length - has(they, 'l').length), gap = ours - theirs
-  const word = gap >= 9 ? 'Clearly ours' : gap >= 4 ? 'Rather ours' : gap <= -9 ? 'Clearly theirs' : gap <= -4 ? 'Rather theirs' : 'Even'
+  const word = gap >= 9 ? 'Hard winning' : gap >= 4 ? 'Winning' : gap <= -9 ? 'Hard losing' : gap <= -4 ? 'Losing' : 'Even'
   return { l, we, they, push, sure, side: sure ? (push > 0 ? 'us' : 'them') : null, ours, theirs, gold, win, need, swing: swing >= 2, late, word, gap, setup: has([...we, S.us.JUNGLE], 's'), theirSetup: has([...they, S.them.JUNGLE], 's'), needs: { us: has(we, 'n'), them: has(they, 'n') } }
 }
 const and = (list) => (list.length > 2 ? `${list.slice(0, -1).join(', ')} and ${list.at(-1)}` : list.join(' and ')), signed = (v, d = 0) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(d).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`
-const from = (k) => `<span class="from ${k}">${{ m: 'measured', p: 'public numbers', l: 'your label', g: 'guides' }[k]}</span>`
+const from = (k) => `<span class="from ${k}">${{ m: 'our data', p: 'public WR', l: 'label', g: 'guides' }[k]}</span>`
 const who = (side, r) => `<button class="name" data-player="${side} ${r}">${(side === 'us' ? US : THEM)[r][0]}</button>`
 const button = (on, data, text) => `<button ${data} class="${on ? 'on' : ''}" aria-pressed="${on}">${text}</button>`
-const needText = (n) => (n > 100 ? `${signed(n)} gold` : n < -100 ? `may be ${signed(-n).slice(1)} behind` : 'even is enough')
+const needText = (n) => (n > 100 ? `${signed(n)} g` : n < -100 ? `${signed(n)} g ok` : 'even')
 
 function wayFor(x) {
-  const why = [], name = RN[x.l].toLowerCase()
-  if (x.side === 'them') why.push('they push, so they stand far from their tower')
-  if (x.swing) why.push('whoever gets ahead here runs away')
-  if (x.setup.length > 1 || (x.setup.length && x.setup[0] !== S.us.JUNGLE)) why.push(`${and(x.setup.filter((c) => c !== S.us.JUNGLE))} can hold somebody for you`)
-  if (x.we.some((c) => C[c].has('l') && C[c].has('d'))) why.push(`${x.we.find((c) => C[c].has('l') && C[c].has('d'))} wins the late game for us`)
-  const counter = x.gap <= -4 && (x.theirSetup.length > 0 || x.swing)
-  const act = counter ? 'Counter-gank' : why.length >= 2 ? 'Gank early' : x.side === 'us' ? 'Ward, stay away' : 'If it offers itself'
-  const say = counter ? `Their side wins this lane more often and will force it. Be near ${name} when they go in, before the first dragon.` : why.length >= 2 ? `The best place for the first gank, after the first clear.` : x.side === 'us' ? `We push here, so their jungler comes. A ward is worth more than a gank.` : 'Nothing speaks for going here first.'
+  const why = [], cc = x.setup.filter((c) => c !== S.us.JUNGLE), carry = x.we.find((c) => C[c].has('l') && C[c].has('d')), snow = x.they.filter((c) => C[c].has('v') || C[c].has('n'))
+  if (x.side === 'them') why.push('they shove, long lane')
+  if (x.swing) why.push('volatile')
+  if (cc.length) why.push(`${and(cc)} CC`)
+  if (carry) why.push(`${carry} = late wincon`)
+  const lane = x.l === 'BOTTOM' ? '2v2' : '1v1', counter = x.gap <= -4 && (x.theirSetup.length > 0 || x.swing)
+  const act = counter ? 'Countergank' : why.length >= 2 ? 'Gank after first clear' : x.side === 'us' ? 'Cover, no gank' : 'Only if free'
+  const say = counter ? `They win the ${lane}${snow.length ? ` and ${and(snow)} snowball${snow.length > 1 ? '' : 's'}` : ''}. Hover before first drake, don't force.` : why.length >= 2 ? 'Best first gank. Path towards it.' : x.side === 'us' ? `We have prio. Ward for ${S.them.JUNGLE}, play for crab and invade.` : 'Low value early.'
   return { x, why, act, say, rank: why.length + (counter ? 1.5 : 0) }
 }
 function laning() {
   const all = LANES.map(lane), ways = all.filter(({ l }) => l !== 'JUNGLE').map(wayFor).sort((a, b) => b.rank - a.rank), x = lane(S.lane)
   const picker = (side, r) => { const c = S[side][r], t = side === 'us' ? US : THEM; return `<div class="side1 ${side}">${img(c)}<select data-pick="${side} ${r}" aria-label="Champion of ${t[r][0]}">${Object.keys(t[r][1]).map((k) => `<option ${k === c ? 'selected' : ''}>${k}</option>`).join('')}</select>${who(side, r)}</div>` }
-  const rows = all.map((y) => `<tr data-lane="${y.l}" class="${S.lane === y.l ? 'at' : ''}"><th title="${RN[y.l]}">${ICON[y.l]}<small>${y.l === 'BOTTOM' ? 'Bot and support' : RN[y.l]}</small></th><td>${rolesOf(y.l).map((r) => picker('us', r)).join('')}</td><td>${rolesOf(y.l).map((r) => picker('them', r)).join('')}</td>
-    <td><span class="verdict ${y.gap >= 4 ? 'us-ink' : y.gap <= -4 ? 'them-ink' : ''}">${y.word}</span>${y.swing ? ' <span class="tagv">volatile</span>' : ''}<div class="clear" title="Won clearly: we ${y.ours}%, they ${y.theirs}%"><i style="width:${y.ours * 1.6}%">${y.ours}</i><u style="flex:1">${100 - y.ours - y.theirs} nobody</u><b style="width:${y.theirs * 1.6}%">${y.theirs}</b></div></td>
-    <td>${y.side ? `<b class="${y.side}-ink">${y.side === 'us' ? 'We push' : 'They push'}</b><br><small>${Math.abs(y.push)} minions, right in ${y.sure}%</small>` : 'Even'}</td><td class="num">${needText(y.need)}</td><td class="hide">${y.late ? `<span class="${y.late > 0 ? 'us' : 'them'}-ink">${y.late > 0 ? 'We' : 'They'}</span>` : 'Even'}</td></tr>`).join('')
-  return `<div class="two"><section class="box"><header><h2>Where ${US.JUNGLE[0]} should go</h2><small>jungle, in this order</small></header><ol class="go" style="margin:0;padding:0;list-style:none">${ways.map((w) => `<li><b>${RN[w.x.l]}</b><p><b>${w.act}.</b> ${w.say}</p>${w.why.length ? `<small>Why: ${w.why.join('; ')}.</small>` : ''}</li>`).join('')}</ol></section>
-  <section class="box"><header><h2>Both junglers</h2></header><div class="in">${jungle(lane('JUNGLE'))}</div></section></div>
-  <section class="box"><header><h2>Lanes</h2><small>with the champions they most likely play; choose others to try something</small></header><table class="lanes"><thead><tr><th>Lane</th><th>We</th><th>They</th><th>Who wins it clearly, in %</th><th>First minutes</th><th>Needed at 15 min</th><th class="hide">Stronger late</th></tr></thead><tbody>${rows}</tbody></table></section>
+  const rows = all.map((y) => `<tr data-lane="${y.l}" class="${S.lane === y.l ? 'at' : ''}"><th title="${RN[y.l]}">${ICON[y.l]}<small>${y.l === 'BOTTOM' ? 'Bot 2v2' : RN[y.l]}</small></th><td>${rolesOf(y.l).map((r) => picker('us', r)).join('')}</td><td>${rolesOf(y.l).map((r) => picker('them', r)).join('')}</td>
+    <td><span class="verdict ${y.gap >= 4 ? 'us-ink' : y.gap <= -4 ? 'them-ink' : ''}">${y.word}</span>${y.swing ? ' <span class="tagv">volatile</span>' : ''}<div class="clear" title="Lane won hard: we ${y.ours}%, they ${y.theirs}%"><i style="width:${y.ours * 1.6}%">${y.ours}</i><u style="flex:1">${100 - y.ours - y.theirs} even</u><b style="width:${y.theirs * 1.6}%">${y.theirs}</b></div></td>
+    <td>${y.side ? `<b class="${y.side}-ink">${y.side === 'us' ? 'We' : 'They'}</b> <small>${signed(Math.abs(y.push))} CS, ${y.sure}% sure</small>` : 'Even'}</td><td class="num">${needText(y.need)}</td><td class="hide">${y.late ? `<span class="${y.late > 0 ? 'us' : 'them'}-ink">${y.late > 0 ? 'We outscale' : 'They outscale'}</span>` : 'Even'}</td></tr>`).join('')
+  return `<div class="two"><section class="box"><header><h2>Jungle gameplan</h2><small>${US.JUNGLE[0]} on ${S.us.JUNGLE}, by priority</small></header><ol class="go" style="margin:0;padding:0;list-style:none">${ways.map((w) => `<li><b>${RN[w.x.l]}</b><p><b>${w.act}.</b> ${w.say}</p>${w.why.length ? `<small>${w.why.join(' · ')}</small>` : ''}</li>`).join('')}</ol></section>
+  <section class="box"><header><h2>Jungle matchup</h2></header><div class="in">${jungle(lane('JUNGLE'))}</div></section></div>
+  <section class="box"><header><h2>Lanes</h2><small>most likely picks, swap to test</small></header><table class="lanes"><thead><tr><th>Lane</th><th>We</th><th>They</th><th>Stomp rate, %</th><th>Prio until 10</th><th>GD@15 to go even</th><th class="hide">Scaling</th></tr></thead><tbody>${rows}</tbody></table></section>
   ${detail(x)}`
 }
 function jungle(x) {
-  const [a, b] = [x.we[0], x.they[0]], early = x.gap >= 2 ? 'us' : x.gap <= -2 ? 'them' : null
-  return `<p>${early === 'them' ? `<b>${THEM.JUNGLE[0]} is ahead early.</b> ${b} wins the first minutes more often than ${a} (${x.theirs}% against ${x.ours}% clearly).` : early === 'us' ? `<b>We are ahead early.</b> ${a} wins the first minutes more often (${x.ours}% against ${x.theirs}% clearly).` : '<b>Even.</b> Neither of the two is ahead early.'}</p>
-  <p style="margin-top:6px">${C[a].has('l') || C[a].has('s') ? `From 15 minutes on ${a} is needed in fights more than in the jungle.` : `${a} has to use the first minutes.`} ${from('l')}</p>
-  <p class="dim" style="margin-top:6px">A clear lead of the jungler alone wins 69% of the matches, as much as one of a lane.</p>`
+  const [a, b] = [x.we[0], x.they[0]], early = x.gap >= 2 ? 'us' : x.gap <= -2 ? 'them' : null, late = C[a].has('l') || C[a].has('f')
+  return `<p>${early === 'them' ? `<b>${b} wins early.</b> Expect invades. Mirror the pathing, trade camps, no 1v1 at crab.` : early === 'us' ? `<b>${a} wins early.</b> Invade with lane prio, contest both crabs.` : '<b>Even early.</b> Lane prio decides crab.'} ${from('m')}</p>
+  <p style="margin-top:6px">${late ? `${a}: full clear, teamfight from 15 on.` : `${a}: tempo pick, has to get lanes going early.`} ${from('l')}</p>
+  <p class="dim" style="margin-top:6px">Stomp rate ${x.ours}% vs ${x.theirs}%. A stomped jungle wins 69%, same as a lane.</p>`
 }
 function detail(x) {
-  const names = `${and(x.we)} against ${and(x.they)}`, role = x.l, mine = US[role], [games, won] = mine[1][S.us[role]], [tg, tw] = THEM[role][1][S.them[role]]
+  const names = `${and(x.we)} vs ${and(x.they)}`, role = x.l, mine = US[role], [games, won] = mine[1][S.us[role]], [tg, tw] = THEM[role][1][S.them[role]]
   const carry = won >= 54 && x.win > 0 && x.gap >= 0, danger = tw >= 55 && x.win < 0
   const stage = (v) => (v > 0 ? 'w' : v < 0 ? 't' : ''), word = (v) => (v > 0 ? 'we' : v < 0 ? 'they' : 'even')
   const early = x.side === 'us' ? 1 : x.side === 'them' ? -1 : 0, tower = Math.sign(x.we.filter((c) => C[c].has('t')).length - x.they.filter((c) => C[c].has('t')).length)
+  const volatile = [...x.we, ...x.they].filter((c) => C[c].has('v')), eater = x.we.find((c) => C[c].has('l'))
   const rows = [
-    ['Who wins the lane?', `<b>${x.word}.</b> We win it clearly in ${x.ours}%, they in ${x.theirs}%, in the rest nobody runs away.`, 'm'],
-    ['Can it be stomped?', x.theirs >= 16 ? `Yes, by them. Whoever loses it clearly still wins about 3 of 10 matches, so do not give a second lane as well.` : x.ours >= 16 ? 'Yes, by us. Take plates and then the first dragon, that is what a won lane gives.' : 'Rarely. It mostly stays close.', 'm'],
-    ['Who may move first?', `<span class="three"><span class="${stage(early)}"><small>until 10 min</small>${word(early)}</span><span class="${stage(tower)}"><small>10 to 25 min</small>${word(tower)}</span><span class="${stage(x.late)}"><small>late</small>${word(x.late)}</span></span>`, 'ml'],
-    ['Volatile?', x.swing ? `Yes. ${and([...x.we, ...x.they].filter((c) => C[c].has('v')))} fight early, and one kill decides a lot. ${x.l === 'BOTTOM' || x.l === 'MIDDLE' ? 'The jungler who comes second loses it.' : ''}` : 'No. One kill does not decide it.', 'l'],
-    ['How far ahead?', `At 15 minutes, for even chances: <b class="num">${needText(x.need)}</b>. ${x.need > 100 ? 'They get more out of the same gold.' : x.need < -100 ? 'We get more out of the same gold.' : ''}`, 'p'],
-    ['Ganks', `Ours: ${x.setup.length ? `${and(x.setup)} can hold somebody.` : 'nobody holds the enemy, so only when they stand far up.'} Theirs: ${x.theirSetup.length ? `watch ${and(x.theirSetup)}.` : 'little to fear.'}`, 'l'],
-    ['A way to win?', carry ? `<b class="good">Yes. ${mine[0]} ahead = we win.</b> ${S.us[role]}: ${games} games, ${won}% won, the better matchup.` : danger ? `<b class="bad">For them.</b> ${THEM[role][0]} on ${S.them[role]}: ${tg} games, ${tw}% won, and the better matchup. Must not get ahead.` : `Not by itself. ${mine[0]} on ${S.us[role]}: ${games} games, ${won}% won.`, 'm'],
+    ['Lane', `<b>${x.word}.</b> We stomp ${x.ours}%, they stomp ${x.theirs}%, ${100 - x.ours - x.theirs}% stay even.`, 'm'],
+    ['Stompable', x.theirs >= 16 ? 'By them. Give CS, not kills. One lost lane is still 31% WR, two are 14%.' : x.ours >= 16 ? 'By us. Plates, then first drake.' : 'Rarely. Mostly farm lane.', 'm'],
+    ['Prio', `<span class="three"><span class="${stage(early)}"><small>0-10</small>${word(early)}</span><span class="${stage(tower)}"><small>10-25</small>${word(tower)}</span><span class="${stage(x.late)}"><small>late</small>${word(x.late)}</span></span>`, 'ml'],
+    ['Volatile', x.swing ? `<b>Yes.</b> ${and(volatile)} all-in early, first blood snowballs. Second jungler there loses it.` : 'No.', 'l'],
+    ['GD@15', `<b class="num">${needText(x.need)}</b> ${x.need > 100 ? 'for a 50/50. They outvalue us at even gold.' : x.need < -100 ? `for a 50/50.${eater ? ` ${eater} outscales.` : ' Better matchup at even gold.'}` : 'gold is a 50/50.'}`, 'p'],
+    ['Gank setup', `We: ${x.setup.length ? and(x.setup) : 'none, only on overextend'}. They: ${x.theirSetup.length ? and(x.theirSetup) : 'none'}.`, 'l'],
+    ['Wincon', carry ? `<b class="good">Ahead = win.</b> ${mine[0]} on ${S.us[role]}: ${games} games, ${won}% WR, winning matchup.` : danger ? `<b class="bad">Theirs.</b> ${THEM[role][0]} on ${S.them[role]}: ${tg} games, ${tw}% WR, winning matchup. Shut down.` : `No. ${mine[0]} on ${S.us[role]}: ${games} games, ${won}% WR.`, 'm'],
   ]
-  return `<section class="box"><header><h2>${RN[x.l]}: ${names}</h2><span class="end word ${x.gap >= 9 || x.gap <= -9 ? 'yes' : ''}">${x.word}</span></header><dl class="qa" style="margin:0">${rows.map(([q, a, f]) => `<dt>${q}</dt><dd>${a}</dd><dd>${[...f].map(from).join(' ')}</dd>`).join('')}</dl></section>`
+  return `<section class="box"><header><h2>${RN[x.l]}: ${names}</h2><span class="end word ${x.gap >= 9 ? 'yes' : ''}"${x.gap <= -9 ? ' style="background:var(--them-head);color:#fff"' : ''}>${x.word}</span></header><dl class="qa" style="margin:0">${rows.map(([q, a, f]) => `<dt>${q}</dt><dd>${a}</dd><dd>${[...f].map(from).join(' ')}</dd>`).join('')}</dl></section>`
 }
 
 /* What was measured: matches won by the number of dragons, and by how many more lanes are won clearly. */
-const DRAKES = [['none', 5], ['1', 24], ['2', 56], ['3', 71], ['4, soul', 88]], MORE = [['even', 50], ['1 more', 69], ['2 more', 86], ['3 more', 94]]
+const DRAKES = [['0', 5], ['1', 24], ['2', 56], ['3', 71], ['soul', 88]], MORE = [['even', 50], ['+1', 69], ['+2', 86], ['+3', 94]]
 function winning() {
   const all = LANES.map(lane), by = Object.fromEntries(all.map((x) => [x.l, x])), carry = (side) => ROLES.map((r) => { const mine = S[side][r], other = side === 'us' ? S.them : S.us, t = side === 'us' ? US : THEM, sum = ROLES.reduce((s, q) => s + single(mine, other[q]), 0) / 2, [g, w] = t[r][1][mine], own = (w - 50) * (g / (g + 40)); return { r, c: mine, name: t[r][0], g, w, sum, all: sum + own } }).filter(({ c }) => !C[c].has('f')).sort((a, b) => b.all - a.all)
   const ours = carry('us')[0], theirs = carry('them')[0], late = ROLES.reduce((s, r) => s + C[S.us[r]].has('l') - C[S.them[r]].has('l'), 0)
   const drake = by.BOTTOM.gap + 0.9 * by.JUNGLE.gap + 0.4 * by.MIDDLE.gap, chance = Math.abs(drake) >= 14 ? 61 : Math.abs(drake) >= 8 ? 59 : Math.abs(drake) >= 4 ? 57 : 0, dps = (side) => ROLES.filter((r) => C[S[side][r]].has('d')).map((r) => S[side][r])
   const best = [...all].sort((a, b) => b.gap - a.gap)[0], worst = [...all].sort((a, b) => a.gap - b.gap)[0]
+  const scale = (side) => and(ROLES.map((r) => S[side][r]).filter((c) => C[c].has('l')))
   const how = [
-    late > 0 ? ['Get to the late game even', `${and(ROLES.map((r) => S.us[r]).filter((c) => C[c].has('l')))} get stronger with time, they have ${late > 1 ? 'nobody' : 'less'} of that. Not losing the lanes is enough.`, 'l'] : late < 0 ? ['Use the first 25 minutes', `They get stronger with time. A lead at 15 minutes has to become towers and dragons.`, 'l'] : ['Win one lane more than they do', 'Neither side is stronger late. One lane more that is won clearly wins 69% of the matches.', 'm'],
-    [`Through ${ours.name} on ${ours.c}`, `${ours.g} games, ${ours.w}% won, ${signed(ours.sum, 1)} points against their five together.`, 'p'],
-    best.gap >= 4 ? [`Play for ${RN[best.l].toLowerCase()} first`, `The lane we win clearly most often: ${best.ours}% against ${best.theirs}%.`, 'm'] : ['Two lanes instead of one', 'No lane is clearly ours. Two that are won together win 86% of the matches.', 'm'],
+    late > 0 ? ['Outscale', `${scale('us')} scale, they don't. Go even, no coinflips before 25.`, 'l'] : late < 0 ? ['Tempo, close before they scale', `${scale('them')} outscale. Turn a lead at 15 into towers and drakes.`, 'l'] : ['Win one lane more', 'Even scaling. One stomped lane more = 69% WR.', 'm'],
+    [`Play through ${ours.name} (${ours.c})`, `${ours.g} games, ${ours.w}% WR, ${signed(ours.sum, 1)} vs their comp.`, 'p'],
+    best.gap >= 4 ? [`${RN[best.l]} first`, `Best lane: we stomp ${best.ours}%, they ${best.theirs}%.`, 'm'] : ['No free lane', 'Two stomped lanes = 86% WR, one is not enough.', 'm'],
   ]
   const not = [
-    [`${theirs.name} on ${theirs.c} gets ahead`, `${theirs.g} games, ${theirs.w}% won, ${signed(theirs.sum, 1)} points against our five together. ${theirs.all > 4 ? 'Can carry the match alone.' : 'The strongest of them, but not alone.'}`, 'p'],
-    worst.gap <= -4 ? [`We lose ${RN[worst.l].toLowerCase()} and another lane`, `${RN[worst.l]} is ${worst.word.toLowerCase()}. One lost lane still wins 31%, two only 14%.`, 'm'] : ['We lose two lanes at once', 'One lost lane still wins 31% of the matches, two only 14%.', 'm'],
-    chance && drake < 0 ? ['They get three dragons', 'With three they win 71%, with four 88%. Give the first one, not the third.', 'm'] : ['We fight for nothing while a dragon is up', 'With two dragons we win 56%, with one 24%.', 'm'],
+    [`${theirs.name} (${theirs.c}) fed`, `${theirs.g} games, ${theirs.w}% WR, ${signed(theirs.sum, 1)} vs our comp. ${theirs.all > 4 && theirs.sum > 0 ? 'Can 1v9.' : 'Their best carry, no 1v9.'}`, 'p'],
+    worst.gap <= -4 ? [`${RN[worst.l]} plus a second lane lost`, `${RN[worst.l]}: ${worst.word.toLowerCase()}. One lost lane = 31% WR, two = 14%.`, 'm'] : ['Two lanes lost', 'One lost lane = 31% WR, two = 14%.', 'm'],
+    chance && drake < 0 ? ['Third drake to them', 'Three = 71%, soul = 88% for them. Trade the first for plates or grubs, contest the third.', 'm'] : ['Fights off drake timer', 'Two drakes = 56% WR, one = 24%.', 'm'],
   ]
   const li = (list) => `<ul class="how">${list.map(([a, b, f]) => `<li><b>${a}</b>${from(f)}<p>${b}</p></li>`).join('')}</ul>`, steps = (list) => `<div class="steps">${list.map(([n, v]) => `<div><span class="num">${v}%</span><i style="height:${v * 0.72}px"></i><small>${n}</small></div>`).join('')}</div>`
   const row = (x, side) => `<tr><td><span class="twin">${img(x.c)}<span>${x.c}</span></span></td><td>${who(side, x.r)}</td><td class="n">${x.g}</td><td class="n">${x.w}%</td><td class="n ${x.sum > 0.05 ? 'good' : x.sum < -0.05 ? 'bad' : ''}">${signed(x.sum, 1)}</td></tr>`
-  const carries = (side) => `<table><thead><tr><th>Champion</th><th>Player</th><th class="n">Games</th><th class="n">Won</th><th class="n">Against all five</th></tr></thead><tbody>${carry(side).slice(0, 3).map((x) => row(x, side)).join('')}</tbody></table>`
-  return `<div class="even2"><section class="box"><header style="background:var(--us-head)"><h2>How we win</h2></header>${li(how)}</section><section class="box"><header style="background:var(--them-head)"><h2>What must not happen</h2></header>${li(not)}</section></div>
-  <div class="even2"><section class="box"><header><h2>Dragons</h2><span class="end">${from('m')}</span></header><div class="in"><p><b>First dragon: ${chance ? (drake > 0 ? 'rather ours' : 'rather theirs') : 'open'}.</b> ${chance ? `Such a forecast is right in ${chance}%.` : 'Bot and jungle are too close to say.'} Bot and jungle decide it, mid a little, top not at all.</p><p style="margin:4px 0 10px">${drake < -3 ? (late > 0 ? 'Our time comes later, from the third dragon on.' : 'Take a tower or plates on the other side for it, instead of a lost fight.') : drake > 3 ? 'Take the first two while the lanes are ahead.' : ''}</p>${steps(DRAKES)}<p class="dim" style="margin-top:6px">Matches won by the number of dragons. A team gets the soul in 35% of the matches.</p></div></section>
-  <section class="box"><header><h2>What won lanes are worth</h2><span class="end">${from('m')}</span></header><div class="in"><p><b>We expect ${all.filter((x) => x.gap >= 4).length} for us and ${all.filter((x) => x.gap <= -4).length} for them</b>, counting bot and support as one.</p><p style="margin:4px 0 10px">A champion that wins the lane is no reason to pick it: over all matches it does not win more often.</p>${steps(MORE)}<p class="dim" style="margin-top:6px">Matches won by how many more lanes one side has won clearly.</p></div></section></div>
-  <div class="even2"><section class="box"><header><h2>Who can carry alone</h2><span class="end">${from('p')}</span></header><h3 class="in us-ink" style="padding-bottom:0;margin:0">Of us</h3>${carries('us')}<h3 class="in them-ink" style="padding-bottom:0;margin:0">Of them</h3>${carries('them')}</section>
-  <section class="box"><header><h2>Time and Baron</h2></header><dl class="qa" style="margin:0"><dt>Win before 25 minutes?</dt><dd>${late < 0 ? 'Better early than late: they have more that grows.' : late > 0 ? 'No need. Time is on our side.' : 'Does not matter for these ten.'} Only one match in five ends before 25 minutes.</dd><dd>${from('l')}</dd><dt>Far ahead needed?</dt><dd>${(() => { const n = all.filter((x) => x.need > 300); return n.length ? `In ${and(n.map((x) => RN[x.l].toLowerCase()))}: a small lead there is not enough.` : 'No lane needs a large lead.' })()}</dd><dd>${from('p')}</dd><dt>Damage for Baron</dt><dd>${dps('us').length ? `${and(dps('us'))} ${dps('us').length > 1 ? 'deal' : 'deals'} steady damage` : 'Nobody deals steady damage'}, for them ${and(dps('them')) || 'nobody'}. Who has the first Baron wins 80%, but the champions do not say who gets it.</dd><dd>${from('l')}</dd></dl></section></div>`
+  const carries = (side) => `<table><thead><tr><th>Champion</th><th>Player</th><th class="n">Games</th><th class="n">WR</th><th class="n">vs comp</th></tr></thead><tbody>${carry(side).slice(0, 3).map((x) => row(x, side)).join('')}</tbody></table>`
+  return `<div class="even2"><section class="box"><header style="background:var(--us-head)"><h2>How we win</h2></header>${li(how)}</section><section class="box"><header style="background:var(--them-head)"><h2>How we lose</h2></header>${li(not)}</section></div>
+  <div class="even2"><section class="box"><header><h2>Drakes</h2><span class="end">${from('m')}</span></header><div class="in"><p><b>First drake: ${chance ? (drake > 0 ? 'ours' : 'theirs') : 'coinflip'}.</b> ${chance ? `Forecast hits ${chance}%.` : 'Bot and jungle too even to call.'} Bot and jungle prio decide, mid a bit, top not.</p><p style="margin:4px 0 10px">${drake < -3 ? (late > 0 ? 'Trade early drakes, contest from the third on.' : 'Trade for plates, grubs or top tower.') : drake > 3 ? 'Stack the first two on lane prio.' : ''}</p>${steps(DRAKES)}<p class="dim" style="margin-top:6px">WR by drakes taken. Soul in 35% of games.</p></div></section>
+  <section class="box"><header><h2>Lane wins</h2><span class="end">${from('m')}</span></header><div class="in"><p><b>Expected: we ${all.filter((x) => x.gap >= 4).length}, they ${all.filter((x) => x.gap <= -4).length}.</b> Bot 2v2 counts once.</p><p style="margin:4px 0 10px">Lane bullies don't have a higher WR overall, so don't draft for lane only.</p>${steps(MORE)}<p class="dim" style="margin-top:6px">WR by stomped lanes more than the enemy.</p></div></section></div>
+  <div class="even2"><section class="box"><header><h2>1v9 potential</h2><span class="end">${from('p')}</span></header><h3 class="in us-ink" style="padding-bottom:0;margin:0">We</h3>${carries('us')}<h3 class="in them-ink" style="padding-bottom:0;margin:0">They</h3>${carries('them')}</section>
+  <section class="box"><header><h2>Tempo and Baron</h2></header><dl class="qa" style="margin:0"><dt>Close before 25?</dt><dd>${late < 0 ? 'Yes, they outscale.' : late > 0 ? 'No, we outscale.' : 'Irrelevant, even scaling.'} Only 1 in 5 games ends before 25.</dd><dd>${from('l')}</dd><dt>Lead needed</dt><dd>${(() => { const n = all.filter((x) => x.need > 300); return n.length ? `${and(n.map((x) => RN[x.l]))}: a small lead is not enough.` : 'Nowhere, even gold is fine.' })()}</dd><dd>${from('p')}</dd><dt>Baron DPS</dt><dd>We: ${and(dps('us')) || 'none'}. They: ${and(dps('them')) || 'none'}. First Baron = 80% WR, but the comp doesn't predict who gets it.</dd><dd>${from('l')}</dd></dl></section></div>`
 }
 const TABS = [['laning', 'Laning'], ['win', 'Win condition'], ['champions', 'Champions'], ['facts', 'Facts'], ['players', 'Players']]
 function faceoff() {

@@ -38,6 +38,15 @@ Never: big rounded cards, more than one large number or picture per page, tabs a
 
 Short, factual, on the player's side, without praise or blame. "You rate yourself above your results" is fine; "You are overconfident" is not. Errors say what happened and what to do next. League terms stay as players use them (gank, wave, jungle).
 
+**Written for diamond and above.** _(Boss, 2026-12-31: "Use proper jargon, the proper words. Describe in clear and short terms, people using the tool understand the game to a good degree.")_
+
+- Use the word the players use: prio, countergank, stomp, volatile, snowball, wincon, outscale, 2v2, all-in, plates, crab, tempo, 1v9, WR, GD@15, CC, comp. Never describe a term they know ("can hold somebody" is CC, "stands far from their tower" is a long lane).
+- Say the call first, then the reason in a few words: "Countergank. They win the 2v2 and Draven snowballs." Reasons are a list with dots between them, not sentences.
+- No basics and no advice every player gives themselves. A hint explains how the app gets a number, never what a League term means.
+- One line where one line is enough. What is unsure stays marked as unsure: short is no reason to sound certain.
+- German uses the same English terms, as German players do: "Bot hat Prio", "Countergank", "outscaled".
+- Setup, settings, errors and everything about data and accounts stay in plain words.
+
 ## Look and feel
 
 - **Ground:** near-black with thin lines between panels. Only a dark theme in v1; colours are defined as tokens so a light theme can follow.
