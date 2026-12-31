@@ -160,3 +160,5 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-154 | A profile begins with this season, all queues and all accounts of the player, each time it is opened | The ticks and filters of the own accounts belong to the area Solo | Small |
 | A-155 | Only Overview and the champion page exist for other players | Pool, counter pick and reality check use own marks, notes and hours, which others do not have here | Small |
 | A-156 | The result of the reality check that was kept before it was split by account is dropped, and the page offers the button again | It cannot be split afterwards, and working it out takes a moment | Small |
+| A-157 | A fourth and a fifth champion stand on the card of a player from 30 games on each in their role | "A ton of games" has no number; below 30 a champion is hardly one of the main ones | Small |
+| A-158 | "Best champions" pulls every win rate to the own average, half at 50 games, and lists champions from 10 games on that stay above it | Of the orders tried with the stored matches it found the champions that went on winning, the plain win rate did not (CR-0034) | Small |
