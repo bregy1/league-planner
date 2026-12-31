@@ -129,7 +129,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-counter Counter pick
 - **Purpose:** they picked this, what do I play?
 - **Reached from:** the sidebar, group "Champions"
-- **Requirements:** CNTR-005, CNTR-006, CNTR-008 to CNTR-010, CNTR-012 to CNTR-016
+- **Requirements:** CNTR-005, CNTR-006, CNTR-008 to CNTR-010, CNTR-012 to CNTR-016, CNTR-019
 - **States:**
   - **no enemy chosen:** the page opens like this the first time, and after "Clear": role, search and the nine met most as pictures, and below them my champions of the role as blind picks; without a game only the search
   - **default:** the enemy with a picture, and beside each other the role, "Choose another enemy" and "Clear"; the three best of the pool; the list; beside it the chosen row with its parts, a line to a guide, mark and note; whose results count at the top right, and as an orange label below the enemy
@@ -137,6 +137,9 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **only my results:** no public column; champions never played into the enemy stand below the others without a win rate, and the parts name the public numbers as not counted; without any game into the enemy a sentence says so
   - **general counters:** the second tab, once an enemy is chosen: every champion of the role with everybody's numbers, my own ones marked; no choice of results and no orange label; the three best at the top
   - **general counters, loading:** a line that the numbers of this enemy are being loaded; the rows follow by themselves
+  - **lane:** the third tab, once an enemy is chosen: every champion with its lead at 15 minutes (GD@15, CSD@15, XPD@15), public games and my games, every column sorts; below a lead what it is made of ("all", "me") once own games count or the games are few; "few games" stands at the end; my pool is marked, and a tick shows only it; below the table each page used with a link, elo, patch and age. No choice of results, no orange label, no three best
+  - **lane, loading:** a line says so; what is known already is shown
+  - **lane, source missing:** it did not answer, has no page, or has the enemy in another lane only: a sentence says which, and own games stand alone or with what the pages of my champions say
   - **nobody in this role:** `counter.nobody` with a button to the champion pool
   - **the only champion of this role is the enemy pick:** `counter.taken`
   - **loading:** the values so far, and how many champions are loaded
@@ -256,7 +259,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 - **Reached from:** the sidebar, area Team, heading "Library"
 - **Requirements:** SET-018, SET-019
 - **States:**
-  - **default:** on the left five topics (champion pool, counters, blind picks, bans, pick advice), one at a time; on the right the question as heading, the formula in boxes, one worked example as a table (step, goes in, comes out) with "Does not know" beside it, and below them the fixed numbers with value, effect and how sure (measured, study, judgement, each with a mark). At 960 px "Does not know" stands below the example. The topic chosen last is kept while the app runs
+  - **default:** on the left five topics (champion pool, counters with the tab "Lane", blind picks, bans, pick advice), one at a time; on the right the question as heading, the formula in boxes, one worked example as a table (step, goes in, comes out) with "Does not know" beside it, and below them the fixed numbers with value, effect and how sure (measured, study, judgement, each with a mark). At 960 px "Does not know" stands below the example. The topic chosen last is kept while the app runs
   - **offline, no account, no team:** same as default
 
 ### SCR-labels Champion labels
