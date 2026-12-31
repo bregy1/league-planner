@@ -1,6 +1,6 @@
 # CR-0050 Ranks outlive the season
 
-- **Type:** change · **Status:** approved · **Opened:** 2026-12-31
+- **Type:** change · **Status:** verified · **Opened:** 2026-12-31
 - **Intent:** The app keeps the highest and the last rank it has seen in every season, and uses the last one while a new season has none yet.
 
 ## Why
@@ -42,3 +42,4 @@ The season ends on 6 January 2027. Today every fetched rank replaces the one bef
 ## History
 
 - 2026-12-31 opened and approved: found while checking what happens on 7 January; the boss asked for the peak and the past ranks the same day. It has to be in the app before the season ends
+- 2026-12-31 verified
