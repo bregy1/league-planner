@@ -104,6 +104,8 @@ export const match = sqliteTable('match', {
   outcome: text('outcome').$type<Outcome>().notNull(),
   /** spec: DRAFT-016 — its damage is in `damage_stat`, or there is none to read. */
   damageCounted: yesNo('damage_counted').default(false),
+  /** spec: SCOUT-042 — the same for its lanes in `lane_stat`. */
+  laneCounted: yesNo('lane_counted').default(false),
   /** spec: STAT-002 — played with a tournament code. Empty for a ranked game from before this was asked: it counts anyway. */
   tournament: integer('tournament', { mode: 'boolean' }),
 })
@@ -490,6 +492,23 @@ export const damageStat = sqliteTable('damage_stat', {
   pure: integer('pure').notNull(),
 })
 
+/** spec: SCOUT-042 — the lanes of each champion in each role, added up over the stored ranked matches. */
+export const laneStat = sqliteTable(
+  'lane_stat',
+  {
+    ...base,
+    championId: integer('champion_id').notNull(),
+    role: text('role').$type<Role>().notNull(),
+    games: integer('games').notNull(),
+    /** Lanes won and lost clearly, by Riot's own mark. */
+    won: integer('won').notNull(),
+    lost: integer('lost').notNull(),
+    /** Minions ahead of the lane opponent at 10 minutes, added up. */
+    ahead: real('ahead').notNull(),
+  },
+  (t) => [uniqueIndex('lane_stat_champion').on(t.championId, t.role)],
+)
+
 /** spec: REAL-001 — the last result of the reality check. There is one row at most. */
 export const reality = sqliteTable('reality', {
   ...base,
@@ -497,4 +516,39 @@ export const reality = sqliteTable('reality', {
   result: text('result').notNull(),
   /** How many games there were to read, also those that could not be read. */
   found: integer('found').notNull(),
+})
+
+/** What an AI wrote about two teams, as it was read. spec: ASK-005 */
+export const aiAnalysis = sqliteTable(
+  'ai_analysis',
+  {
+    ...base,
+    ownTeamId: text('own_team_id')
+      .notNull()
+      .references(() => team.id),
+    /** The enemy. */
+    teamId: text('team_id')
+      .notNull()
+      .references(() => team.id),
+    createdAt: integer('created_at').notNull(),
+    /** Stored games of the five of each team in their roles. */
+    gamesUs: integer('games_us').notNull(),
+    gamesThem: integer('games_them').notNull(),
+    /** Stored games of everybody in both teams, to tell how many came since. */
+    stored: integer('stored').notNull(),
+    /** JSON, like the answer: which questions were ticked. */
+    asked: text('asked').notNull(),
+    /** The own question, '' without one. */
+    question: text('question').notNull(),
+    answer: text('answer').notNull(),
+  },
+  (t) => [index('ai_analysis_teams').on(t.ownTeamId, t.teamId)],
+)
+
+/** What is ticked and typed for the next prompt, in one row. spec: ASK-002.S1 */
+export const aiAsk = sqliteTable('ai_ask', {
+  ...base,
+  /** JSON */
+  asked: text('asked').notNull(),
+  question: text('question').notNull(),
 })

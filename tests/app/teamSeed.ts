@@ -6,7 +6,7 @@ import { build, type Plugin } from 'vite'
 import type { Question } from '../../src/core/draft'
 import type { RegionId } from '../../src/core/regions'
 import { addDays, dayOf, type TeamKind } from '../../src/core/team'
-import type { Role } from '../../src/core/match'
+import { ROLES, type Role } from '../../src/core/match'
 import { openStore } from '../../src/data/store'
 import { readMatch } from '../../src/sources/riot'
 import type { FakePlayer, FakeRiot } from '../fakeRiot'
@@ -14,7 +14,7 @@ import { kits } from '../fakeSources'
 import { connect, dataFile, GOOD_KEY, launch, newFolder, startFakeRiot } from './helpers'
 
 const textsOf = (language: string) =>
-  Object.assign({}, ...['', '.teams', '.comparison', '.draft', '.analysis', '.labels', '.live', '.maths', '.synergies'].map((area) => JSON.parse(readFileSync(`src/ui/i18n/${language}${area}.json`, 'utf8')) as object)) as Record<string, string>
+  Object.assign({}, ...['', '.teams', '.comparison', '.draft', '.analysis', '.labels', '.live', '.lanes', '.maths', '.ask', '.synergies'].map((area) => JSON.parse(readFileSync(`src/ui/i18n/${language}${area}.json`, 'utf8')) as object)) as Record<string, string>
 export const TEXTS = { en: textsOf('en'), de: textsOf('de') }
 /** A text of the app as the screen shows it, taken from its text files, so that a better wording breaks no test. */
 export function say(key: string, values: Record<string, string | number> = {}): string {
@@ -42,7 +42,7 @@ export async function openTeamPage(page: Page, name: 'Teams' | 'Face-off' | 'Syn
 }
 
 /** A question on the page of a match, with its short answer. */
-type AnalysisPart = 'lanes' | 'pool' | 'facts' | 'players'
+type AnalysisPart = 'lanes' | 'pool' | 'facts' | 'players' | 'ai'
 /** Face-off with these teams, in the part with this name. One name: the own team against this one. */
 export async function openAnalysis(page: Page, part: AnalysisPart, ...teams: [] | [string] | [string, string]) {
   await openTeamPage(page, 'Face-off')
@@ -52,7 +52,7 @@ export async function openAnalysis(page: Page, part: AnalysisPart, ...teams: [] 
   await openPart(page, part)
 }
 export async function openPart(page: Page, part: AnalysisPart) {
-  const button = page.getByRole('group', { name: say('ana.parts') }).getByRole('button').nth(['lanes', 'pool', 'facts', 'players'].indexOf(part))
+  const button = page.getByRole('group', { name: say('ana.parts') }).getByRole('button').nth(['lanes', 'pool', 'facts', 'players', 'ai'].indexOf(part))
   await button.click()
   await expect(button).toHaveAttribute('aria-pressed', 'true')
 }
@@ -253,6 +253,36 @@ export async function seedTeams(folder: string, riot: FakeRiot, teams: SeedTeam[
     await store.teams.looked(teamId, now)
   }
   store.close()
+}
+
+/** One lane of the invented matches: in so many of ten games the side wins it clearly, and farms so many minions more. */
+export interface SeedLane {
+  us?: number
+  them?: number
+  minions?: number
+}
+
+/**
+ * Ranked matches of strangers, in which these champions meet in their lanes, so that the app can count the lanes.
+ * `ours` and `theirs` by role; `lanes` in the same order. Without `lanes` they are even. The app must be closed.
+ */
+export async function seedLaneMatches(folder: string, riot: FakeRiot, ours: number[], theirs: number[], lanes: SeedLane[] = [], count = 20) {
+  const opened = openStore(dataFile(folder), 'drizzle')
+  if (!opened.ok) throw new Error(opened.problem)
+  const now = Date.now()
+  for (let n = 0; n < count; n++) {
+    const more = Array.from({ length: 10 }, (_, i) => {
+      const { us = 3, them = 3, minions = 0 } = lanes[i % 5] ?? {}
+      const [won, lost] = [n % 10 < us, n % 10 >= 10 - them]
+      const cs = 60 + (i < 5 ? minions : 0)
+      return { challenges: { laningPhaseGoldExpAdvantage: (i < 5 ? won : lost) ? 1 : 0, laneMinionsFirst10Minutes: cs, jungleCsBefore10Minutes: cs } }
+    })
+    const against = Object.fromEntries(ROLES.map((role, i) => [role, theirs[i]!]))
+    const id = riot.play([], { champions: ours, against, more, startedAt: now - 400 * 24 * 60 * 60_000 - n * 60_000 })
+    const text = riot.matchText(id, GOOD_KEY)
+    await opened.store.saveMatch(readMatch(text), text, [], now)
+  }
+  opened.store.close()
 }
 
 /** Another list of what the champions can do than the one that comes with the app: the answers of the stand-in, which take its place. The app must be closed. */

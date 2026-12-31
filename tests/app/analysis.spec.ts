@@ -73,7 +73,7 @@ test('@spec SCOUT-025.S1 SCOUT-025.S2 SCOUT-025.S3 SCOUT-025.S4 one team first, 
   await openTeamPage(page, 'Face-off')
   await expect(chosen(page)).toHaveText([say('ana.own'), say('ana.compare')])
   const parts = page.getByRole('group', { name: say('ana.parts') }).getByRole('button')
-  await expect(parts).toHaveText([say('ana.part.lanes.alone'), say('ana.part.pool'), say('ana.part.facts'), say('ana.part.players')])
+  await expect(parts).toHaveText([say('ana.part.lanes.alone'), say('ana.part.pool'), say('ana.part.facts'), say('ana.part.players'), say('ana.part.ai')])
 
   // The team of the next match with one click, although another one was entered before it.
   await page.getByRole('button', { name: /^Alpenfalken, next match / }).click()

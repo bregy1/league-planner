@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { LIKELY, type BanKind, type BlindAdvice, type BlindLane, type DraftAdvice } from '../../core/advice'
 import type { Role } from '../../core/match'
 import { Portrait } from '../Champion'
-import { PlayerName } from '../comparison/PlayerName'
+import { PlayerInText } from '../lanes/PlayerInText'
 import { RoleDrawing, RoleSymbol } from '../RoleSymbol'
 import { count } from '../time'
 import { Tip } from '../Tip'
@@ -105,7 +105,7 @@ export function Strong({ advice, older, attempt, locale }: ListProps & { older: 
               {knownBy.map(({ side, role, player }) => (
                 <span key={player.id}>
                   {' · '}
-                  {t(`advice.strong.known.${side}`)} <PlayerName {...{ player, role, side }} champion={champion.id} />
+                  {t(`advice.strong.known.${side}`)} <PlayerInText {...{ player, role, side, champion }} named={false} />
                 </span>
               ))}
             </small>

@@ -7,6 +7,7 @@ import type { QueueName, RankQueue, Role } from './match'
 import type { RegionId } from './regions'
 import type { RankHistory } from './seen'
 import type { AnalysisPage, TeamChoices } from './analysis'
+import type { Asked, AskPage, ReadResult } from './ask'
 import type { BlindRow } from './blind'
 import type { DraftPage, Fixture, FixtureGame, FixtureInput, FixturesPage, SaveFixtureResult } from './fixture'
 import type { RiotResults } from './results'
@@ -715,6 +716,17 @@ export interface Api {
   getTeamChoices(): Promise<TeamChoices>
   /** One team or two; the own one always comes first, and `OWN_TEAM` stands for its ID. `lineup`: players who take the place of those in the first line-up. Null: none of the teams exists. */
   getAnalysis(teamIds: string[], lineup: string[], ownResults: boolean): Promise<AnalysisPage | null>
+  /** The part "AI analysis" about the own team and this enemy. Null: one of them is not there. spec: ASK */
+  getAsk(teamId: string, lineup: string[]): Promise<AskPage | null>
+  setAsk(asked: Asked, question: string): Promise<void>
+  /** The text of the prompt, to be read before it is copied. Null: there is nothing to ask. */
+  getPrompt(teamId: string, lineup: string[], german: boolean): Promise<string | null>
+  /** Puts it on the clipboard and says how long it is. */
+  copyPrompt(teamId: string, lineup: string[], german: boolean): Promise<number | null>
+  readAnswer(teamId: string, lineup: string[], pasted: string): Promise<ReadResult>
+  removeAnalysis(id: string): Promise<void>
+  /** As long as the app runs. */
+  restoreAnalysis(id: string): Promise<void>
   /** All matches of the team in its leagues. spec: MATCH */
   getFixtures(): Promise<FixturesPage>
   /** A new one gets its first game. */

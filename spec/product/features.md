@@ -8,7 +8,7 @@
 | POOL | Champion pool | Estimate, own rating, learning plan | v1 | MVP | implemented |
 | CNTR | Matchups and counters | Merged counters, own marks and notes, what to play | v1 | MVP | implemented |
 | LIVE | Live game | Who am I playing with and against | v1 | MVP | not started |
-| TEAM | Teams | Create, invite, share champion pools | v2 | later | not started |
+| TEAM | Teams | Create, invite, share champion pools | v2 | later | draft |
 | DRAFT | Overview and draft | Facts to read before the match, questions for the draft; later picks against a whole team | v2 | MVP | implemented |
 | MATCH | Matches | Matches in the leagues with their games, drafts and results | v2 | MVP | implemented |
 | SCOUT | Enemy team and comparison | Compare the own team with the next opponent before match day | v2 | MVP | implemented |
@@ -176,7 +176,7 @@ For the matches in the Alpine League and the Prime League (boss, 2026-12-28). A 
 
 - "Copy prompt": task, both teams and the form of the answer as one text, for any AI (boss, 2026-12-29) — MVP
 - Paste the answer; it stands on a part of its own on Face-off, marked as written by an AI, with the stored results beside each champion — MVP
-- Stored on this PC only; no names and no numbers of OP.GG or Lolalytics in the prompt — MVP
+- Stored on this PC only; no names and no numbers of OP.GG or Lolalytics in the prompt — MVP, built with CR-0051
 
 ## LOOK — Account lookup
 

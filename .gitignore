@@ -8,3 +8,7 @@ playwright-report/
 *.sqlite
 *.sqlite-*
 .claude/settings.local.json
+*.pfx
+*.p12
+*.pem
+riot-key.bin

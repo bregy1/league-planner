@@ -453,7 +453,7 @@ test('@spec SCOUT-020.S1 SCOUT-020.S2 SCOUT-014 DRAFT-008.S3 playing with a subs
   await openPart(page, 'facts')
   await expect(note(page, 'If Lawine (Jungle) plays instead of Murmel (Jungle), expect')).toHaveCount(1)
   // Whoever does not play has a page all the same. spec: DRAFT-008.S3
-  await note(page, 'If Lawine (Jungle) plays instead of Murmel (Jungle), expect').getByRole('button').click()
+  await note(page, 'If Lawine (Jungle) plays instead of Murmel (Jungle), expect').locator('.ov-open').click()
   await expect(title(page, 'Lawine (Jungle)')).toBeVisible()
   await expect(chosen(page)).toContainText('Wukong')
   await back(page).click()
@@ -582,7 +582,7 @@ async function banInDraft(folder: string, champions: number[]) {
   opened.store.close()
 }
 
-test('@spec DRAFT-008.S1 DRAFT-008.S2 DRAFT-008.S3 DRAFT-008.S5 DRAFT-008.S7 DRAFT-008.S8 DRAFT-008.S9 facts to read, each with a way to the player it is about', async () => {
+test('@spec SCOUT-047.S1 SCOUT-047.S2 DRAFT-008.S1 DRAFT-008.S2 DRAFT-008.S3 DRAFT-008.S5 DRAFT-008.S7 DRAFT-008.S8 DRAFT-008.S9 facts to read, each with a way to the player it is about', async () => {
   const { app, page, stop } = await withSeed(async (folder, riot) => {
     await seedTeams(folder, riot, [FULL, LATER, FULL_OWN])
     await seedPublic(folder, FULL_PUBLIC)
@@ -617,7 +617,7 @@ test('@spec DRAFT-008.S1 DRAFT-008.S2 DRAFT-008.S3 DRAFT-008.S5 DRAFT-008.S7 DRA
   await expect(note(page, 'If Murmel (Jungle) plays instead of Lawine (Jungle), expect')).toContainText('Nunu & Willump')
 
   // Whom it is about, in a word and in the colour of the team.
-  const colour = (text: string) => note(page, text).locator('> *').evaluate((each) => getComputedStyle(each).borderInlineStartColor)
+  const colour = (text: string) => note(page, text).locator('.ov-note').evaluate((each) => getComputedStyle(each).borderInlineStartColor)
   await expect(note(page, depends)).toContainText('Us · ')
   await expect(note(page, noAnswer)).toContainText('Both · ')
   expect(new Set([await colour(viktor), await colour(depends), await colour(noAnswer)]).size).toBe(3)
@@ -625,16 +625,25 @@ test('@spec DRAFT-008.S1 DRAFT-008.S2 DRAFT-008.S3 DRAFT-008.S5 DRAFT-008.S7 DRA
   await shoot(app, page, 'overview-facts')
 
   // To the player with this champion, and back to the fact.
-  await note(page, viktor).getByRole('button').click()
+  await note(page, viktor).locator('.ov-open').click()
   await expect(title(page, 'Quarz (Mid)')).toBeVisible()
   await expect(chosen(page)).toContainText('Viktor')
   await expect(part(page, say('draft.help'))).toContainText(/Lux\s*Zimtstern, Jungle\s*8 of 10 won/)
   await back(page).click()
-  await expect(note(page, viktor).getByRole('button')).toBeFocused()
-  await note(page, depends).getByRole('button').click()
+  await expect(note(page, viktor).locator('.ov-open')).toBeFocused()
+  await note(page, depends).locator('.ov-open').click()
   await expect(title(page, 'Zimtstern (Jungle)')).toBeVisible()
   await expect(chosen(page)).toContainText('Lux')
   await back(page).click()
+
+  // A name in the sentence has the symbol of its lane, and leads to that player. spec: SCOUT-047.S1, SCOUT-047.S2
+  const named = note(page, noAnswer).locator('button.inText.them')
+  await expect(named).toHaveText('Granitkopf')
+  await expect(named.getByRole('img')).toHaveAccessibleName(say('role.TOP'))
+  await named.click()
+  await expect(title(page, 'Granitkopf (Top)')).toBeVisible()
+  await back(page).click()
+  await expect(named).toBeFocused()
 
   // Another player in the role changes what there is to say, and so does another enemy team.
   await openPart(page, 'players')
@@ -746,7 +755,7 @@ test('@spec NFR-INTL-001 SCOUT-012 SCOUT-021 SCOUT-023 DRAFT-008 in German no te
 
   await nav.getByRole('button', { name: de['nav.facts']!, exact: true }).click()
   const parts = page.getByRole('group', { name: de['ana.parts']! }).getByRole('button')
-  await expect(parts).toHaveCount(4)
+  await expect(parts).toHaveCount(5)
   await check('alone')
   await page.locator('#an-second').selectOption({ label: 'Alpenfalken' })
   await expect(page.getByLabel(de['ana.second']!)).toBeVisible()

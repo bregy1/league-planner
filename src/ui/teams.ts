@@ -11,7 +11,7 @@ export const MARKED = ['all', 'oneTrick', 'many', 'mastery', 'both'] as const
 export type Marked = (typeof MARKED)[number]
 
 /** The parts of SCR-facts, one at a time. */
-export const PARTS = ['lanes', 'pool', 'facts', 'players'] as const
+export const PARTS = ['lanes', 'pool', 'facts', 'players', 'ai'] as const
 export type Part = (typeof PARTS)[number]
 /** Which champions the part "pool" lists (SCOUT-029.S5, SCOUT-029.S8). */
 export const POOL_FILTERS = ['all', 'blind', 'answer'] as const

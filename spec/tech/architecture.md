@@ -71,6 +71,9 @@ Every row has a UUID and `updated_at`, so that sharing in v2 needs no rebuild.
 | `team_check` | Which checks of a team are switched off | yes |
 | `champion` | Name, picture, tags per patch | no |
 | `sync_job` | Matches that still have to be fetched, with the number of failed tries | no |
+| `rank_seen` | Per account, queue and season: the highest and the last rank seen, with their days, the games behind the last one (STAT-033) | yes |
+| `ai_analysis` | What an AI wrote about two teams, as pasted and checked, at most five per pair; goes with its team (ASK-005) | yes, stays on the PC |
+| `ai_ask` | One row: which questions are ticked and the own one, for the next prompt (ASK-002) | yes, stays on the PC |
 
 **Riot's player IDs depend on the key.** Riot wrote in 2018 that they are "unique per API Key holder", and the community documentation says that IDs from a development key do not work with another key. Current Riot pages do not mention it. So the app treats them as temporary: own rows are linked to `account` when a match is stored, and after a key change every account is looked up again by its Riot ID (SET-004). The apps of the team mates have no key, so accounts are matched on the team server by Riot ID as well.
 

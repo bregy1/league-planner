@@ -70,7 +70,7 @@ test('@spec SCOUT-038.S1 SCOUT-038.S2 SCOUT-038.S3 SCOUT-038.S4 SCOUT-038.S5 SCO
   await expect(page.getByRole('navigation').getByRole('heading', { name: say('nav.library') })).toBeVisible()
 
   // All labels with their numbers, and the one with the most champions is open.
-  await expect(list(page).getByRole('option')).toHaveCount(22)
+  await expect(list(page).getByRole('option')).toHaveCount(23)
   const numbers = (await found(page, 'labels').locator('small').allTextContents()).map(Number)
   const most = Math.max(...numbers)
   const first = found(page, 'labels').filter({ has: page.locator('small', { hasText: new RegExp(`^${most}$`) }) }).first()
@@ -256,7 +256,7 @@ test('@spec SCOUT-038.S6 SCOUT-041.S1 SCOUT-041.S2 SCOUT-041.S3 SCOUT-041.S4 SCO
     await create(page, text).click()
     await expect(title(page)).toHaveText(label)
   }
-  await expect(list(page).getByRole('option')).toHaveCount(23)
+  await expect(list(page).getByRole('option')).toHaveCount(24)
 
   // Too long, and empty.
   await search(page).fill('x'.repeat(31))
@@ -266,7 +266,7 @@ test('@spec SCOUT-038.S6 SCOUT-041.S1 SCOUT-041.S2 SCOUT-041.S3 SCOUT-041.S4 SCO
   await create(page, '').click()
   await expect(main(page).getByRole('alert')).toHaveText(say('labels.problem.empty'))
   await search(page).fill('')
-  await expect(list(page).getByRole('option')).toHaveCount(23)
+  await expect(list(page).getByRole('option')).toHaveCount(24)
 
   // Those of the app stay as they are.
   await openLabel(page, name('front'))
@@ -298,7 +298,7 @@ test('@spec SCOUT-038.S6 SCOUT-041.S1 SCOUT-041.S2 SCOUT-041.S3 SCOUT-041.S4 SCO
   const question = page.getByRole('dialog', { name: say('labels.delete.title', { label: 'Easy gank' }) })
   await expect(question).toContainText(say('labels.delete.text_one', { count: 1 }))
   await question.getByRole('button', { name: say('labels.delete'), exact: true }).click()
-  await expect(list(page).getByRole('option')).toHaveCount(22)
+  await expect(list(page).getByRole('option')).toHaveCount(23)
   await expect(search(page)).toBeFocused()
   await openChampion(page, 'Leona')
   await expect(chipNames(page, 'Leona').filter({ hasText: 'Easy gank' })).toHaveCount(0)
@@ -399,7 +399,7 @@ test('@spec SCOUT-038.S2 SCOUT-038.S3 fits with every champion in one label and 
     if (!opening.ok) throw new Error(opening.problem)
     const { store } = opening
     let all = ''
-    // With the 22 of the app 60 labels, the first with a name of the longest kind and every champion.
+    // With the 23 of the app more than 60 labels, the first with a name of the longest kind and every champion.
     for (let i = 1; i <= 38; i++) {
       const id = await store.saveOwnLabel({ id: null, name: i === 1 ? 'Alle Champions im Spiel dabei!' : `Own label number ${i}`, meaning: 'What this one means is said in one sentence.' }, Date.now())
       if (i === 1) all = id

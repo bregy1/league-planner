@@ -35,7 +35,7 @@ export function createLabels({ store, clock, shipped }: { store: Store; clock: C
       const of = (id: number, value: 'yes' | 'no') => changes.filter((change) => change.championId === id && change.value === value).map(({ label }) => label)
       return {
         champions: [...names]
-          .map(([id, name]) => ({ id, name, source: source.get(id) ?? null, added: of(id, 'yes'), removed: of(id, 'no') }))
+          .map(([id, name]) => ({ id, name, source: source.get(id) ?? sourceLabels(undefined, id), added: of(id, 'yes'), removed: of(id, 'no') }))
           .toSorted((a, b) => a.name.localeCompare(b.name)),
         own: await store.ownLabels(),
         given: changes.filter(({ value }) => value === 'yes').map(({ championId, label }) => ({ championId, label })),
@@ -47,7 +47,7 @@ export function createLabels({ store, clock, shipped }: { store: Store; clock: C
       if (!BUILT_IN.includes(label) && !(await store.ownLabels()).some(({ id }) => id === label)) throw new Error('No such label')
       const changes = (await store.labelChanges()).filter((change) => change.championId === championId)
       const of = (value: 'yes' | 'no') => changes.filter((change) => change.value === value).map((change) => change.label)
-      const before = { source: (await sourced()).get(championId) ?? null, added: of('yes'), removed: of('no') }
+      const before = { source: (await sourced()).get(championId) ?? sourceLabels(undefined, championId), added: of('yes'), removed: of('no') }
       const after = changedBy(before, label, has)
       const now = new Map([...after.added.map((each) => [each, 'yes'] as const), ...after.removed.map((each) => [each, 'no'] as const)])
       const gone = changes.filter((change) => !now.has(change.label)).map((change) => [change.label, null] as const)

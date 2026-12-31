@@ -5,6 +5,8 @@ import { QUESTIONS, type Question } from './draft'
 import { ROLES, type Role } from './match'
 import type { ComparisonPage } from './team'
 import type { PlansOfTen } from './tenPicks'
+import type { DraftLabels, LaneSum } from './laning'
+import type { WinCondition } from './winCondition'
 import type { Champion } from './types'
 
 /** Seen from the own team. */
@@ -92,6 +94,10 @@ export interface DraftPage {
   comparison: ComparisonPage | null
   /** Null as long as not all ten champions are picked (SCOUT-026). */
   plans: PlansOfTen | null
+  /** spec: SCOUT-042 — what the map is worked out from, so that it follows every pick at once: `laningOf(sums, labels)`. */
+  lanes: { sums: LaneSum[]; labels: DraftLabels; counting: boolean }
+  /** spec: SCOUT-043, SCOUT-044 — null as long as not all ten champions are picked. */
+  win: WinCondition | null
   own: { id: string; name: string } | null
 }
 
