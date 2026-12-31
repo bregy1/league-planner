@@ -149,7 +149,31 @@ export function workOut({ records, strength, lane: [first, second], labels }: In
     return { ...record, byLabels: average, share, together, chance }
   })
   list.sort((x, y) => y.together - x.together || y.games - x.games)
-  return { list, byLabels }
+  /** Whether pairs with these labels tell anything. */
+  const labelled = (a: number, b: number) => keysOf(a, b).some((key) => (groups.get(key)?.pairs ?? 0) >= LABEL_PAIRS)
+  return { list, byLabels, labelled }
+}
+
+/** The points of two champions of one team. Null: neither their own numbers nor their labels tell anything. */
+export type PairPoints = (a: number, aRole: Role, b: number, bRole: Role) => { points: number; byLabels: boolean } | null
+
+/** For the draft, where any two roles can meet. spec: SYN-010, SYN-010.S6 */
+export function pairPointsOf({ stats, strength, labels }: { stats: SynergyStat[] } & Pick<Input, 'strength' | 'labels'>): PairPoints {
+  const worked = new Map<Lane, ReturnType<typeof workOut> & { pairs: Map<string, number> }>()
+  return (a, aRole, b, bRole) => {
+    const lane = LANES.find(([x, y]) => (x === aRole && y === bRole) || (x === bRole && y === aRole))
+    if (!lane) return null
+    let found = worked.get(lane)
+    if (!found) {
+      const result = workOut({ records: pairRecords(stats, lane), lane, strength, labels })
+      found = { ...result, pairs: new Map(result.list.map((each) => [`${each.a} ${each.b}`, each.together])) }
+      worked.set(lane, found)
+    }
+    const [one, two] = lane[0] === aRole ? [a, b] : [b, a]
+    const own = found.pairs.get(`${one} ${two}`)
+    if (own !== undefined) return { points: own, byLabels: false }
+    return found.labelled(one, two) ? { points: found.byLabels(one, two), byLabels: true } : null
+  }
 }
 
 export interface LuckCheck {

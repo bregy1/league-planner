@@ -7,7 +7,7 @@ import type { ComparisonPage } from './team'
 import type { PlansOfTen } from './tenPicks'
 import type { DraftLabels, LaneSum } from './laning'
 import type { WinCondition } from './winCondition'
-import type { Champion } from './types'
+import type { Champion, OwnLabel } from './types'
 
 /** Seen from the own team. */
 export type Side = 'us' | 'them'
@@ -88,6 +88,8 @@ export interface DraftPage {
   number: number
   /** The patch of the public numbers behind the strong champions (DRAFT-019). Null: none are stored. */
   strongPatch: string | null
+  /** The names of the own labels, which a rule of the team can use. spec: SYN-005 */
+  ownLabels: OwnLabel[]
   /** Also there without teams: then it knows the places, but nothing about players. */
   advice: DraftAdvice
   /** Both teams without the champions that are gone, banned or picked, for the questions. Null: the team was deleted, or there is no own team. */

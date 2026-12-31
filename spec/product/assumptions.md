@@ -236,3 +236,9 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-270 | A rule that came with the app and is changed becomes "your rule". A rule with an own label that was deleted is not shown | The guides did not agree on the changed one | Small |
 | A-271 | The switched-off checks are stored in the data file, like the rules | SYN-007.S3 | Small |
 | A-272 | The eight of a player are his known champions in his role in the team, the fifteen of the pool are counted in the games of all ticked accounts together; a champion that is in both is asked once | SYN-003.S1, ADR-0003: "those the own team plays most" | Small: a rarely played champion has no pairs of its own, only those found through a partner |
+| A-275 | In the draft, a gap counts from our first pick on; "within 2 points" is less than 2, as for "equally good"; of close champions the one with more gaps and rules stands first | SYN-010, DRAFT-012.S2 | Small |
+| A-276 | A champion that stands first for a gap but is not 2.5 points ahead is not named; the row says "too close to call" with it first, also if the one behind it would have been named | SYN-010.S1 and SYN-010.S5 together | Medium: now and then a named pick disappears |
+| A-277 | A label rule, made for pairs, counts in the draft for the teams: all "they" labels somewhere in their picks, the "we" labels in our picks with the candidate, and only if the candidate is what makes it met | SYN-010: "meets a label rule" | Medium: which champions a rule lifts |
+| A-278 | The reasons stand at the first champion of a role; a champion further behind only gets a remark for a gap, not for a rule | SYN-010.S2, "a reason is only shown when it changes something" | Small |
+| A-279 | "Best for them" compares the champions listed for one role, at least two | SYN-011.S4 | Small |
+| A-280 | Bans, what they could take from us and the blind lane count no points of pairs | SYN-010 names the advice of DRAFT-012 only | Medium |

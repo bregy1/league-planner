@@ -1,6 +1,6 @@
 // The calls behind SCR-synergies. spec: SYN-001 to SYN-005, SYN-007, SYN-008
 import { randomUUID } from 'node:crypto'
-import { matchupsOf } from '../core/advice'
+import { matchupsOf, type DraftSynergy } from '../core/advice'
 import { strengths } from '../core/counters'
 import type { DatedKit } from '../core/kits'
 import { BUILT_IN } from '../core/labels'
@@ -14,6 +14,7 @@ import {
   fightLabels,
   isBuiltInRule,
   laneOf,
+  pairPointsOf,
   pairRecords,
   rulesNow,
   ruleMet,
@@ -54,6 +55,24 @@ interface Parts {
   shipped: DatedKit[]
 }
 
+/** The labels that there are: a rule with one that was deleted can never be met. */
+async function rulesOf(store: Store) {
+  const labels = new Set([...BUILT_IN, ...(await store.ownLabels()).map(({ id }) => id)])
+  return rulesNow(await store.answerRules()).filter(({ they, we }) => [...they, ...we].every((label) => labels.has(label)))
+}
+
+/** What the draft needs about champions of one team, read once for a page. spec: SYN-010, SYN-011 */
+export async function draftSynergy(store: Store, shipped: DatedKit[]): Promise<DraftSynergy> {
+  const strength = strengths(await store.championStats())
+  const labels = await championLabels(store, shipped)
+  return {
+    pair: pairPointsOf({ stats: await store.synergyStats(), labels, strength: (id, role) => strength.of(id, role) }),
+    labels,
+    off: new Set(await store.checksOff()),
+    rules: await rulesOf(store),
+  }
+}
+
 const byName = (a: Champion, b: Champion) => a.name.localeCompare(b.name)
 
 export function createSynergies({ store, counterLoad, clock, shipped }: Parts) {
@@ -62,11 +81,7 @@ export function createSynergies({ store, counterLoad, clock, shipped }: Parts) {
     return own ? membersOfTeam(store, own) : null
   }
 
-  /** The labels that there are: a rule with one that was deleted can never be met. */
-  async function rules() {
-    const labels = new Set([...BUILT_IN, ...(await store.ownLabels()).map(({ id }) => id)])
-    return rulesNow(await store.answerRules()).filter(({ they, we }) => [...they, ...we].every((label) => labels.has(label)))
-  }
+  const rules = () => rulesOf(store)
 
   /** spec: SYN-003.S2 to SYN-003.S4 — what is still to come, and where the shown numbers are from. */
   async function numbersOf(patches: string[]): Promise<SynergyNumbers> {

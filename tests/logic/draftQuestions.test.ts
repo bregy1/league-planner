@@ -182,7 +182,7 @@ describe('what is chosen and what is certain', () => {
 describe('the advice', () => {
   /** What the page shows, as plain text. */
   const shown = ({ advice, page, fixture }: ReturnType<typeof draftOf>, kind: 'pick' | 'ban') => {
-    const props = { advice, page: { fixture, number: 2, advice, comparison: page, own: { id: 'o', name: 'O' }, plans: null, strongPatch: null, lanes: { sums: [], labels: new Map(), counting: false }, win: null }, fixture, turn: { kind, side: 'us' as const, number: 1 }, game: fixture.games.at(-1)!, patch: null, onBlind: () => {}, attempt: '', locale: 'en-GB', onPage: () => {}, laning: laningOf([], new Map()), picks: { us: {}, them: {} } }
+    const props = { advice, page: { fixture, number: 2, advice, comparison: page, own: { id: 'o', name: 'O' }, plans: null, strongPatch: null, ownLabels: [], lanes: { sums: [], labels: new Map(), counting: false }, win: null }, fixture, turn: { kind, side: 'us' as const, number: 1 }, game: fixture.games.at(-1)!, patch: null, onBlind: () => {}, attempt: '', locale: 'en-GB', onPage: () => {}, laning: laningOf([], new Map()), picks: { us: {}, them: {} } }
     const html = renderToStaticMarkup(createElement(I18nextProvider, { i18n, children: createElement(Advice, props) }))
     const plain = (part: string) => part.replace(/<[^>]*>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ')
     const [, large = ''] = /<section class="large[^>]*>(.*?)<\/section>/s.exec(html) ?? []
