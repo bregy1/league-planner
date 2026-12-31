@@ -1,6 +1,7 @@
 import type { Role } from './match'
+import { heldLast } from './pool'
 import { sortBy } from './sort'
-import type { Champion } from './types'
+import type { Champion, Held } from './types'
 
 /** So many own games weigh as much as the public number. spec: CNTR-019.S2, ADR-0011 */
 export const OWN_WEIGHT = 58
@@ -26,6 +27,8 @@ export interface LaneRow extends Leads {
   champion: Champion
   /** In my pool for this role. */
   pool: boolean
+  /** The player is bad at it: it stands below all others. spec: POOL-012.S2 */
+  held?: Held
   /** Fewer than FEW_LANES games of the pair, the public and the own ones together. */
   few: boolean
   /** Null: the source has no number for this pair. */
@@ -54,6 +57,7 @@ interface Input {
   champions: Champion[]
   /** My champions of the role. */
   pool: ReadonlySet<number>
+  held?: ReadonlyMap<number, Held>
   enemyId: number
   /** The page of the enemy is there. Then a champion of my pool that it does not name has a row that says so. */
   answered: boolean
@@ -63,7 +67,7 @@ interface Input {
 }
 
 /** Every champion of the role against one enemy, the one that is ahead furthest first and those with few games last. spec: CNTR-019.S1 */
-export function laneRows({ champions, pool, enemyId, answered, everybody, own }: Input): LaneRow[] {
+export function laneRows({ champions, pool, held, enemyId, answered, everybody, own }: Input): LaneRow[] {
   const rows = champions.flatMap((champion): LaneRow[] => {
     if (champion.id === enemyId) return []
     const mine = own.filter(({ championId, gold }) => championId === champion.id && gold !== null)
@@ -73,7 +77,7 @@ export function laneRows({ champions, pool, enemyId, answered, everybody, own }:
     if (LANE_MEASURES.every((measure) => lead[measure] === null) && !(answered && pool.has(champion.id))) return []
     return [
       {
-        ...{ champion, pool: pool.has(champion.id), ...lead },
+        ...{ champion, pool: pool.has(champion.id), held: held?.get(champion.id), ...lead },
         few: (theirs?.games ?? 0) + mine.length < FEW_LANES,
         public: theirs,
         own: mine.length > 0 ? { games: mine.length, ...each((measure) => mean(known(mine, measure))) } : null,
@@ -83,11 +87,9 @@ export function laneRows({ champions, pool, enemyId, answered, everybody, own }:
   return lanesInOrder(rows, (list) => sortBy(list, ({ gold }) => gold, true))
 }
 
-/** Sorted in two parts: whatever the order, those with few games stand after all others. spec: CNTR-019.S3 */
-export const lanesInOrder = (rows: LaneRow[], sorted: (rows: LaneRow[]) => LaneRow[]): LaneRow[] => [
-  ...sorted(rows.filter(({ few }) => !few)),
-  ...sorted(rows.filter(({ few }) => few)),
-]
+/** Sorted in two parts: whatever the order, those with few games stand after all others, and what the player is bad at after those. spec: CNTR-019.S3, POOL-012.S2 */
+export const lanesInOrder = (rows: LaneRow[], sorted: (rows: LaneRow[]) => LaneRow[]): LaneRow[] =>
+  heldLast([...sorted(rows.filter(({ few }) => !few)), ...sorted(rows.filter(({ few }) => few))])
 
 /** A number of a stored page: how far `championId` is ahead of `opponentId`. */
 export interface StoredLead extends PublicLead {

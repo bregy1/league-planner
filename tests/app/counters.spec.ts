@@ -768,6 +768,9 @@ test('@spec POOL-012.S2 POOL-012.S5 what I am bad at stands below all others wit
   await expect(list(page).locator('tbody tr').filter({ hasText: first }).locator('.held')).toHaveText('Bad at it')
   await expect(three.filter({ hasText: first })).toHaveCount(0)
   await shoot(app, page, 'counter-general-bad-en')
+  await part(page, 'Lane').click()
+  await expect(inLane(page, first).locator('.held')).toHaveText('Bad at it')
+  await expect(laneNames(page).last()).toHaveText(first)
 
   // With nothing else in the role nobody is named, and it says why.
   await part(page, 'What I can play').click()

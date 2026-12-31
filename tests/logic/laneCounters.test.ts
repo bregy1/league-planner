@@ -65,6 +65,15 @@ describe('the rows', () => {
     expect(byCs(false)).toEqual([YASUO, LUX, LEBLANC, AHRI])
   })
 
+  it('@spec POOL-012.S2 what I am bad at stands after those with few games as well, in every order', () => {
+    const rows = laneRows({
+      ...{ champions: [AHRI, LUX, YASUO].map(champion), pool: new Set([AHRI, YASUO]), held: new Map([[AHRI, 'bad' as const]]), enemyId: ZED, answered: true, own: [] },
+      everybody: new Map([[AHRI, lead(900, 400)], [LUX, lead(400, 120)], [YASUO, lead(20, 90)]]),
+    })
+    expect(rows.map((row) => [row.champion.id, row.held])).toEqual([[LUX, undefined], [YASUO, undefined], [AHRI, 'bad']])
+    expect(lanesInOrder(rows, (list) => sortBy(list, ({ gold }) => gold, false)).at(-1)!.champion.id).toBe(AHRI)
+  })
+
   it('@spec CNTR-019.S1 a champion of my pool that the page does not name has a row without a number, at the end', () => {
     const rows = rowsOf([[YASUO, lead(40, 90)]], [], [AHRI])
     expect(rows.map((row) => [row.champion.id, row.pool, row.gold])).toEqual([[YASUO, false, 18], [AHRI, true, null]])

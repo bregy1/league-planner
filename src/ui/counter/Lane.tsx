@@ -5,6 +5,7 @@ import type { Role } from '../../core/match'
 import type { Champion as ChampionData } from '../../core/types'
 import { Box } from '../Box'
 import { Champion } from '../Champion'
+import { HeldMark } from '../HeldMark'
 import { Scroll } from '../Scroll'
 import { SortHeading, useSorting } from '../SortHeading'
 import { Tick } from '../Tick'
@@ -82,6 +83,7 @@ export function Lane({ enemy, role, onlyPool, onOnlyPool, changes, attempt, loca
       <th scope="row">
         <Champion champion={row.champion} attempt={attempt} />
         {row.pool && <small>{t('counter.lane.pool')}</small>}
+        <HeldMark held={row.held} />
       </th>
       {MEASURES.map((measure) => lead(row, measure))}
       <td className="number">

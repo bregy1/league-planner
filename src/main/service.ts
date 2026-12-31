@@ -489,7 +489,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
     async getLane(enemyId: number, role: Role): Promise<Empty | LaneCounters> {
       const base = await counterBase('with')
       if (base.kind === 'empty') return base
-      const { names, strength } = base
+      const { names, strength, held } = base
       const met = base.games.filter((game) => game.role === role && game.opponent?.id === enemyId)
       const [courses, pairs, loads, sources] = await Promise.all([
         store.laneLeads.ownLeads(met.map(({ id }) => id), enemyId),
@@ -503,7 +503,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
       const common = strength.common(role)
       // Without the list of who is played in the role, everybody with a number.
       const ids = new Set([...(common.length > 0 ? common : everybody.keys()), ...pool, ...own.map(({ championId }) => championId)])
-      const rows = laneRows({ champions: [...ids].flatMap((id) => names.get(id) ?? []), pool, enemyId, answered: pages.has(enemyId), everybody, own })
+      const rows = laneRows({ champions: [...ids].flatMap((id) => names.get(id) ?? []), pool, held, enemyId, answered: pages.has(enemyId), everybody, own })
       const pageOf = (id: number): LaneSource[] => {
         const load = loads.find(({ championId }) => championId === id)
         const champion = names.get(id)
