@@ -47,3 +47,16 @@ Example with invented numbers: our bot is 200 gold ahead on average and wins 47 
 ## For the future
 
 The app keeps gold, minions, experience and level minute by minute, but not when dragons, towers and kills fell. For "the first two dragons" and "who dies to ganks" these events have to be kept as well when a match is loaded; for the 820 that are there they would be asked for again (about 15 minutes).
+
+## How the percentages for a lane are worked out
+
+Champion and role: lanes won clearly minus lanes lost clearly, pulled to the average of the role. The pull decides whether a promised difference comes true (learned on one half, tested on the other; 1 = all of it, each ± 0.2 to 0.35):
+
+| Pull (games) | Top | Jungle | Mid | Bot with support |
+|---|---|---|---|---|
+| 20 | 0.49 | 0.67 | 0.55 | 0.54 |
+| 50 | 0.68 | 0.91 | 0.74 | 0.69 |
+| **100** | **0.96** | **1.26** | **1.01** | **0.89** |
+| 200 | 1.47 | 1.93 | 1.50 | 1.24 |
+
+So 100 games. For minions at 10 minutes 20 games are right (1.02, 1.04, 0.96). With 4,016 matches both champions of a lane have 20 games or more in 88 to 97 % of the lanes.
