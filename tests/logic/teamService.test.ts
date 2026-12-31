@@ -412,7 +412,7 @@ function sidebar() {
     ...{ store: world.store, riot: world.riotClient, sync: world.sync, teamLoad, clock: clock(), changed: world.changed },
     keys: { load: () => KEY, save: () => true },
     dataDragon: { latestVersion: async () => '16.24.1', champions: async () => [], picture: async () => new Uint8Array() } as never,
-    counterLoad: { start: () => {}, isRunning: () => false },
+    counterLoad: { start: () => {}, isRunning: () => false, open: () => {}, isAsking: () => false },
     locale: () => 'de-CH',
   })
   return { service, calls }

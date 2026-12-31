@@ -533,3 +533,98 @@ it('@spec CNTR-012.S4 an answer about another champion replaces nothing', async 
   await world.restart()
   expect(await world.store.publicValues([AHRI])).toEqual(before)
 })
+
+const general = async (enemy = ZED) => (await pick(MID, enemy)).general!
+const open = async (enemy = ZED) => {
+  await world.service.loadEnemy(enemy, MID)
+  await world.idle()
+}
+
+it('@spec CNTR-001.S6 CNTR-016.S5 an enemy is asked for only when its general counters are opened, once, and not counted', async () => {
+  play(AHRI, 6)
+  await join()
+  await pick(MID, ZED)
+  expect(world.sources.asked()).toEqual([AHRI, AHRI])
+  expect((await general()).rows).toEqual([])
+  await open()
+  expect(world.sources.asked()).toEqual([AHRI, AHRI, ZED, ZED])
+  expect((await pick(MID, ZED)).public).toMatchObject({ loaded: 1, wanted: 1 })
+  expect((await general()).rows.length).toBeGreaterThan(1)
+  await open()
+  world.pass(DAY)
+  await open()
+  expect(world.sources.asked()).toHaveLength(4)
+  world.pass(2 * DAY)
+  await open()
+  // Then the enemy again, and before the pool.
+  expect(world.sources.asked()).toEqual([AHRI, AHRI, ZED, ZED, ZED, ZED, AHRI, AHRI])
+})
+
+it('@spec CNTR-001.S6 the enemy goes before the champions that are still to be loaded, one request at a time', async () => {
+  const pool = ALL_CHAMPIONS.slice(0, 4).map(({ key }) => Number(key))
+  for (const id of pool) play(id, 5)
+  let opened = false
+  world.sources.fault = ({ champion }) => {
+    if (champion > 0 && !opened) {
+      opened = true
+      void world.service.loadEnemy(ZED, MID)
+    }
+    return undefined
+  }
+  await join()
+  const asked = world.sources.asked()
+  expect(asked.slice(2, 4)).toEqual([ZED, ZED])
+  expect(asked).toHaveLength(10)
+  expect(world.together).toBe(1)
+})
+
+it('@spec CNTR-016.S5 the page says that the numbers are being loaded until both sources have answered', async () => {
+  play(AHRI, 6)
+  await join()
+  const seen: { loading: boolean; rows: number }[] = []
+  const looks: Promise<void>[] = []
+  world.sources.fault = () => {
+    looks.push(general().then(({ public: state, rows }) => void seen.push({ loading: state.loading, rows: rows.length })))
+    return undefined
+  }
+  await open()
+  await Promise.all(looks)
+  expect(seen[0]).toEqual({ loading: true, rows: 0 })
+  expect((await general()).public.loading).toBe(false)
+})
+
+it('@spec CNTR-016.S5 without an answer of any source there is no list, and nothing is loading any more', async () => {
+  play(AHRI, 6)
+  await join()
+  world.sources.fault = () => ({ status: 500 })
+  await open()
+  const { rows, public: state } = await general()
+  expect(rows).toEqual([])
+  expect(state).toMatchObject({ loading: false, sources: [{ loadedAt: null }, { loadedAt: null }] })
+})
+
+it('@spec CNTR-016.S2 CNTR-016.S4 CNTR-016.S6 the numbers of the enemy count for champions nobody here plays, and own results never', async () => {
+  world.sources.pair('opgg', ZED, MID, LUX, 44, 2_000)
+  world.sources.pair('lolalytics', ZED, MID, LUX, -6, 2_000)
+  world.sources.pair('lolalytics', ZED, MID, YASUO, -20, 40)
+  play(AHRI, 8, { win: false })
+  await join()
+  await open()
+  const row = async (id: number, results: Results = 'with') => (await pick(MID, ZED, results)).general!.rows.find(({ champion }) => champion.id === id)!
+  const lux = await row(LUX)
+  expect(lux.parts.matchup).toBeGreaterThan(3)
+  expect(lux.played).toBeNull()
+  // Few games stay few, so that the page can leave them out of the three at the top.
+  expect(Math.max(...(await row(YASUO)).sources.map(({ games }) => games))).toBeLessThan(1_000)
+  const [counted, mine] = [await row(AHRI), await row(AHRI, 'mine')]
+  expect(mine).toEqual(counted)
+  expect(counted.parts).toMatchObject({ average: 50, own: null })
+  expect(counted.played).toBe(8)
+  // The same number as on the first tab with all players.
+  expect(counted.total).toBe((await against(ZED, AHRI, 'all')).row.total)
+})
+
+it('@spec CNTR-016 only a champion and a role get through', () => {
+  expect(counterInputs.loadEnemy.safeParse([ZED, MID]).success).toBe(true)
+  for (const wrong of [[ZED, 'https://example.org'], ['Zed', MID], [-1, MID], [ZED]]) expect(counterInputs.loadEnemy.safeParse(wrong).success).toBe(false)
+})

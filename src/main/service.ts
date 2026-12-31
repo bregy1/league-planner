@@ -15,7 +15,7 @@ import {
   type Game,
 } from '../core/stats'
 import { blindOf, blindRates } from '../core/blind'
-import { createCounters, strengths, type Strengths } from '../core/counters'
+import { createCounters, strengths, turnedRound, type Strengths } from '../core/counters'
 import { guideAddress } from '../core/guide'
 import { learningPlan, poolMembers, poolNumbers, type PoolMember } from '../core/pool'
 import { PUBLIC_SOURCES } from '../core/types'
@@ -132,7 +132,7 @@ interface Parts {
   riot: Riot
   sync: Sync
   dataDragon: DataDragon
-  counterLoad: Pick<CounterLoad, 'start' | 'isRunning'>
+  counterLoad: Pick<CounterLoad, 'start' | 'isRunning' | 'open' | 'isAsking'>
   /** Stood still while something is written that it writes as well. */
   teamLoad?: Pick<TeamLoad, 'start' | 'stop'>
   clock: Clock
@@ -209,7 +209,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
     ])
     const names = new Map(champions.map((champion) => [champion.id, champion]))
     const counters = createCounters({ games: found.games, average, values, strength, notes, champions: names, now: clock.now(), results })
-    return { kind: 'pool' as const, members, counters, names, values, strength }
+    return { kind: 'pool' as const, members, counters, names, values, notes, strength }
   }
 
   const publicState = (members: PoolMember[], shown: PoolMember[]) => publicStateOf(store, counterLoad.isRunning(), members, shown)
@@ -217,6 +217,17 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
   /** spec: CNTR-005.S4 — the role with the most own games. */
   const usualRole = (members: PoolMember[], games: (role: Role) => number): Role =>
     ROLES.toSorted((a, b) => games(b) - games(a) || members.filter(({ role }) => role === b).length - members.filter(({ role }) => role === a).length)[0]!
+
+  /** spec: CNTR-016 — `mine`: the champions of the player in this role. */
+  async function generalCounters(base: Exclude<Awaited<ReturnType<typeof counterBase>>, Empty>, mine: PoolMember[], role: Role, enemy: Champion) {
+    const { names, strength, notes } = base
+    const values = turnedRound(base.values, await store.publicValues([enemy.id]))
+    const state = await publicStateOf(store, counterLoad.isAsking(enemy.id, role), [], [{ champion: enemy, role }])
+    const everybody = createCounters({ games: [], average: 50, values, strength, notes, champions: names, now: clock.now(), results: 'all' })
+    // spec: CNTR-016.S5 — without an answer about the enemy there is no list.
+    const answered = state.sources.some(({ loadedAt }) => loadedAt !== null)
+    return { rows: answered ? everybody.everybody(mine, role, enemy) : [], public: state }
+  }
 
   async function update(): Promise<void> {
     sync.start()
@@ -347,8 +358,12 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
         rows: enemy ? counters.into(own, enemy) : [],
         hasPool: own.length > 0,
         public: await publicState(members, own),
+        general: enemy && (await generalCounters(base, own, role, enemy)),
       }
     },
+
+    /** spec: CNTR-001.S6 */
+    loadEnemy: async (championId: number, role: Role): Promise<void> => counterLoad.open({ championId, role }),
 
     /** The address of the guide for a champion. spec: CNTR-014 */
     async guideOf(championId: number, role: Role): Promise<string> {

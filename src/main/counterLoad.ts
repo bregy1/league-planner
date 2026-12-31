@@ -49,6 +49,8 @@ interface Answer {
 export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, changed }: Parts) {
   let stop: AbortController | undefined
   let again = false
+  /** The enemy somebody is waiting for. spec: CNTR-001.S6 */
+  let opened: Wanted | undefined
   let done: Promise<void> = Promise.resolve()
   let lastSentAt = -PAUSE
 
@@ -130,7 +132,7 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, chan
     do {
       again = false
       const listed = new Map((await store.championList()).map((champion) => [champion.id, champion]))
-      if (listed.size === 0 || (await wanted(strengths([]))).length === 0) return
+      if (listed.size === 0 || (!opened && (await wanted(strengths([]))).length === 0)) return
       const byName = new Map([...listed.values()].map((champion) => [opggName(champion.name), champion.id]))
 
       await refresh(LIST, async () => {
@@ -153,9 +155,10 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, chan
       })
       const strength = strengths(await store.championStats())
 
-      for (const { championId, role } of await wanted(strength)) {
+      /** Both sources about one champion. */
+      async function load({ championId, role }: Wanted): Promise<void> {
         const champion = listed.get(championId)
-        if (!champion || !role) continue
+        if (!champion || !role) return
         type Records = { opponentId: number; opponentRole: Role; games: number; edge: number }[]
         const answerOf = async (source: PublicSource, patch: string, records: Records, impossible: Impossible[]) => {
           // spec: CNTR-012.S4 — in place of an impossible value, the stored one stays.
@@ -191,26 +194,48 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, chan
           return answerOf('lolalytics', patch, records, impossible)
         })
       }
+
+      const queue = await wanted(strength)
+      for (;;) {
+        const first = opened
+        const next = first ?? queue.shift()
+        if (!next) break
+        await load(next)
+        // Somebody else may be waited for by now.
+        if (first && opened === first) {
+          opened = undefined
+          changed()
+        }
+      }
     } while (again)
   }
 
+  /** Looks for what is due. While it is running, it looks once more afterwards. */
+  function start(): void {
+    if (stop) {
+      again = true
+      return
+    }
+    const current = (stop = new AbortController())
+    done = work(current.signal)
+      .catch((error: unknown) => {
+        if (!current.signal.aborted) logError('counters', error)
+      })
+      .finally(() => {
+        stop = undefined
+        opened = undefined
+        if (!current.signal.aborted) changed()
+      })
+  }
+
   return {
-    /** Looks for what is due. While it is running, it looks once more afterwards. */
-    start(): void {
-      if (stop) {
-        again = true
-        return
-      }
-      const current = (stop = new AbortController())
-      done = work(current.signal)
-        .catch((error: unknown) => {
-          if (!current.signal.aborted) logError('counters', error)
-        })
-        .finally(() => {
-          stop = undefined
-          if (!current.signal.aborted) changed()
-        })
+    start,
+    /** Asks for this champion before all others, if it is due. spec: CNTR-001.S6 */
+    open(enemy: Wanted): void {
+      opened = enemy
+      start()
     },
+    isAsking: (championId: number, role: Role) => opened?.championId === championId && opened.role === role,
     isRunning: () => stop !== undefined,
     /** Resolves when nothing is being loaded, at once if that is so now. */
     idle: () => done,

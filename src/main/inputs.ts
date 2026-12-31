@@ -20,6 +20,7 @@ export const poolInputs = {
 export const counterInputs = {
   getCounterPick: z.tuple([z.enum(ROLES).nullable(), championId.nullable(), z.enum(RESULTS)]),
 
+  loadEnemy: z.tuple([championId, z.enum(ROLES)]),
   setMark: z.tuple([championId, championId, z.enum(MARKS).nullable()]),
   saveMatchupNote: z.tuple([championId, championId, z.string().max(MATCHUP_NOTE_LENGTH)]),
   openSource: z.tuple([z.enum(PUBLIC_SOURCES)]),

@@ -1588,6 +1588,26 @@ h3 {
   white-space: normal;
   color: var(--ink-dim);
 }
+/* The champions of the player among all of the role. spec: CNTR-016.S3 */
+.everybody th .champion {
+  display: inline-flex;
+  vertical-align: middle;
+}
+.everybody th small {
+  margin-inline-start: 8px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-dim);
+}
+.everybody .missing {
+  white-space: nowrap;
+}
+.everybody tr.played {
+  background: var(--active);
+}
+.everybody tr.played th {
+  box-shadow: inset 3px 0 var(--accent);
+}
 /* The middle is the average: to the right is better, to the left is worse. */
 .pull {
   position: relative;

@@ -13,7 +13,7 @@ import { Difference, Points, show } from './values'
 const WIDEST = 6
 
 /** Both sources count mostly the same games (CNTR-005.S5). */
-const gamesOfAll = ({ sources }: MatchupRow) => Math.max(0, ...sources.map(({ games }) => games))
+export const gamesOfAll = ({ sources }: MatchupRow) => Math.max(0, ...sources.map(({ games }) => games))
 
 interface Props {
   title: string
@@ -141,7 +141,7 @@ export function MatchupTable({ title, hint, rows, results, chosen, onChoose, att
 }
 
 /** To the right is better, to the left is worse. The number stands in the row. */
-function Pull({ value }: { value: number }) {
+export function Pull({ value }: { value: number }) {
   const points = oneDecimal(value)
   return (
     <span className="pull" aria-hidden="true">

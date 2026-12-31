@@ -122,7 +122,14 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
       riot: client,
       sync,
       dataDragon: createDataDragon(guarded, DATA_DRAGON_URL),
-      counterLoad: { start: startLoad, isRunning: counterLoad.isRunning },
+      counterLoad: {
+        start: startLoad,
+        isRunning: counterLoad.isRunning,
+        open: (enemy) => {
+          if (withSources) counterLoad.open(enemy)
+        },
+        isAsking: counterLoad.isAsking,
+      },
       clock,
       locale: () => 'de-CH',
       changed,

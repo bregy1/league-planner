@@ -380,6 +380,7 @@ function start() {
   handleData('setPoolStatus', poolInputs.setPoolStatus, (service, ...input) => service.setPoolStatus(...input))
   handleData('savePlan', poolInputs.savePlan, (service, ...input) => service.savePlan(...input))
   handleData('getCounterPick', counterInputs.getCounterPick, (service, ...input) => service.getCounterPick(...input))
+  handleData('loadEnemy', counterInputs.loadEnemy, (service, ...input) => service.loadEnemy(...input))
 
   // spec: CNTR-014 — the pages name a champion and a role, never an address.
   handleData('openGuide', counterInputs.guide, async (service, ...input) => shell.openExternal(await service.guideOf(...input)))

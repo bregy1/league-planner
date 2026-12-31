@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { createCounters, edgeOf, mergeEdges, strengths, type ChampionStat, type MatchupNote, type StoredValue } from '../../src/core/counters'
+import { createCounters, edgeOf, mergeEdges, strengths, turnedRound, type ChampionStat, type MatchupNote, type StoredValue } from '../../src/core/counters'
 import { guideAddress } from '../../src/core/guide'
 import type { Role } from '../../src/core/match'
 import { poolMembers, poolNumbers, type PoolMember } from '../../src/core/pool'
@@ -209,4 +209,49 @@ it('@spec CNTR-001.S3 the pool is Main, Playing and Learning, with the games in 
     ['Viktor', 'BOTTOM', 0],
     ['Zed', null, 0],
   ])
+})
+
+/** Lux is what Ahri is not: none of the player's champions. Only Zed has numbers against her. */
+function everybody({ games = [] as Game[] } = {}) {
+  const stats = [stat(AHRI, 52), stat(ZED, 51), stat(LUX, 49), stat(YASUO, 50, 100)]
+  const own = [value(AHRI, ZED, 2, 3_000), value(AHRI, ZED, 1, 1_000, 'lolalytics')]
+  // What Zed has against Ahri differs from what Ahri has against Zed, at OP.GG.
+  const ofZed = [value(ZED, AHRI, -6, 3_000), value(ZED, LUX, -3, 4_000), value(ZED, LUX, -1, 500, 'lolalytics'), value(ZED, YASUO, 4, 900)]
+  const all = counters({ games, stats, values: turnedRound(own, ofZed), results: 'all' })
+  return { rows: all.everybody([member(AHRI, 50, { games: 7 })], 'MIDDLE', ZED), own, stats }
+}
+const rowOf = (rows: ReturnType<typeof everybody>['rows'], champion: Champion) => rows.find((row) => row.champion.id === champion.id)!
+
+it('@spec CNTR-016.S2 the win rate is 50%, plus the champion, minus the enemy, plus the matchup seen from the other side', () => {
+  const { rows } = everybody()
+  // Lux: the values of Zed with the sign turned, averaged by games and pulled as the larger source says.
+  const merged = ((4_000 * 3 + 500 * 1) / 4_500) * (4_000 / 5_000)
+  const lux = rowOf(rows, LUX)
+  expect(lux.parts).toMatchObject({ average: 50, champion: -1, opponent: -1, matchup: Math.round(merged * 10) / 10, own: null })
+  expect(lux.total).toBeCloseTo(sum(lux.parts), 9)
+  expect(lux.lane).toBeCloseTo(lux.parts.matchup! - 1, 9)
+  // Everybody of the role but the enemy, the highest first. Yasuo is under 0.5% of the games.
+  expect(rows.map(({ champion }) => champion.name)).toEqual(['Ahri', 'Lux'])
+})
+
+it('@spec CNTR-016.S2 CNTR-016.S3 a champion of the player is marked and shows the same number as with all players on the first tab', () => {
+  const { rows, own, stats } = everybody({ games: record(AHRI, ZED, 0, 9) })
+  const [first] = counters({ games: record(AHRI, ZED, 0, 9), stats, values: own, results: 'all' }).into([member(AHRI)], ZED)
+  const ahri = rowOf(rows, AHRI)
+  expect(ahri.played).toBe(7)
+  expect(rowOf(rows, LUX).played).toBeNull()
+  // Her own values go first: the other side of the same source is not counted as well.
+  expect([ahri.total, ahri.lane, ahri.sources]).toEqual([first!.total, first!.lane, first!.sources])
+})
+
+it('@spec CNTR-016.S2 a source that only the enemy has fills the gap, and no source counts twice', () => {
+  const turned = turnedRound([value(AHRI, ZED, 2)], [value(ZED, AHRI, -6), value(ZED, AHRI, -4, 100, 'lolalytics')])
+  expect(turned.map(({ source, edge }) => [source, edge])).toEqual([['opgg', 2], ['lolalytics', 4]])
+  // Those of the player's champion stay as they are, also without a turned one.
+  expect(turnedRound([value(AHRI, ZED, 2)], [])).toEqual([value(AHRI, ZED, 2)])
+})
+
+it('@spec CNTR-016.S3 a champion of the player stands there also when few others play it in the role', () => {
+  const rows = counters({ stats: [stat(AHRI, 50), stat(YASUO, 50, 100)], results: 'all' }).everybody([member(YASUO, 50, { games: 3 })], 'MIDDLE', ZED)
+  expect(rows.map(({ champion, played }) => [champion.name, played])).toEqual([['Ahri', null], ['Yasuo', 3]])
 })

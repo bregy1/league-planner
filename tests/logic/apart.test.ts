@@ -34,10 +34,11 @@ type Writes =
   | 'moveAccount'
   | 'selectAccounts'
   | 'update'
+  | 'loadEnemy'
   | 'open'
 const writes: Record<Writes, true> = {
   ...{ setMark: true, saveMatchupNote: true, rateChampion: true, setPoolStatus: true, savePlan: true, submitKey: true },
-  ...{ addAccount: true, reconnectAccount: true, removeAccount: true, moveAccount: true, selectAccounts: true, update: true, open: true },
+  ...{ addAccount: true, reconnectAccount: true, removeAccount: true, moveAccount: true, selectAccounts: true, update: true, open: true, loadEnemy: true },
 }
 
 /** The times of the last update move with every update, whatever is in the teams. */

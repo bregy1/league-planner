@@ -587,3 +587,115 @@ test('@spec CNTR-012.S3 the page works without any public number', async () => {
   await expect(cell(page, 'Darius', 'mark')).toHaveText('Easy')
   await expect(note(page)).toHaveValue('Early trades')
 })
+
+/** Against Zed, seen from Zed: Ahri and Viktor have numbers of their own side too. Lux is played by nobody here. */
+const [LUX, ZEDS] = [99, 238]
+const OF_ZED: PublicPairs = [...PUBLIC, [ZEDS, MIDDLE, { [LUX]: [-8, -8], [VIKTOR]: [-4, -4], [AHRI]: [9, 9] }]]
+const part = (page: Page, name: 'What I can play' | 'General counters') =>
+  page.getByRole('group', { name: 'Which champions are shown' }).getByRole('button', { name, exact: true })
+const everybody = (page: Page) => page.getByRole('heading', { name: 'Everybody into Zed' })
+const inAll = (page: Page, name: string) => list(page).locator('tbody tr').filter({ has: page.locator('th .champion').getByText(name, { exact: true }) })
+const listed = (page: Page) => list(page).locator('tbody th .champion > :last-child')
+
+test('@spec CNTR-016.S1 an enemy chosen anew begins with my champions, and coming back finds the tab left', async () => {
+  const { page } = await open({ pairs: OF_ZED })
+  await expect(part(page, 'What I can play')).toHaveAttribute('aria-pressed', 'true')
+  // By keyboard.
+  await part(page, 'General counters').focus()
+  await page.keyboard.press('Enter')
+  await expect(everybody(page)).toBeVisible()
+  await expect(part(page, 'General counters')).toBeFocused()
+  await expect(part(page, 'General counters')).toHaveAttribute('aria-pressed', 'true')
+  await go(page, 'Overview')
+  await go(page, 'Counter pick')
+  await expect(everybody(page)).toBeVisible()
+  await expect(part(page, 'General counters')).toHaveAttribute('aria-pressed', 'true')
+  await another(page).click()
+  await choose(page, 'Zed')
+  await expect(part(page, 'What I can play')).toHaveAttribute('aria-pressed', 'true')
+  await part(page, 'General counters').click()
+  await page.getByRole('button', { name: 'Clear', exact: true }).click()
+  await choose(page, 'Zed')
+  await expect(part(page, 'What I can play')).toHaveAttribute('aria-pressed', 'true')
+  await part(page, 'What I can play').focus()
+  await page.keyboard.press('Tab')
+  await expect(part(page, 'General counters')).toBeFocused()
+})
+
+test('@spec CNTR-016.S2 CNTR-016.S3 CNTR-016.S4 CNTR-016.S6 every champion of the role, with my own marked and three at the top', async () => {
+  const { app, page } = await open({ pairs: OF_ZED })
+  await part(page, 'General counters').click()
+  await expect(everybody(page)).toBeVisible()
+  // All champions of the role but the enemy.
+  await expect.poll(() => listed(page).count()).toBeGreaterThan(10)
+  await expect(inAll(page, 'Zed')).toHaveCount(0)
+  await expect(list(page).locator('thead th button')).toHaveText(['Champion', 'To expect', 'Matchup', 'All games in it', 'In general'])
+  const value = async (name: string, column: number) => numberIn(inAll(page, name).locator('td').nth(column))
+  // 50%, the champion in general (0 here) and the matchup.
+  for (const name of ['Lux', 'Viktor', 'Ahri']) expect(await value(name, 0)).toBeCloseTo(50 + (await value(name, 2)) + 0, 6)
+  await expect(inAll(page, 'Lux').locator('td').nth(2)).toHaveText(/^\+7[.,]2$/)
+  await expect(inAll(page, 'Lux').locator('td').nth(3)).toHaveText(/^9.000$/)
+  await expect(inAll(page, 'Ahri')).toContainText('13 own games')
+  await expect(inAll(page, 'Ahri')).toHaveClass('played')
+  await expect(inAll(page, 'Lux')).not.toContainText('own game')
+  // Highest first, and the three at the top have public games.
+  await expect(listed(page).first()).toHaveText('Lux')
+  const best = region(page, 'They picked').locator('.numbers > div')
+  await expect(best).toHaveCount(3)
+  await expect(best.first()).toContainText('Lux')
+  await expect(page.getByRole('group', { name: 'Whose results count' })).toHaveCount(0)
+  await expect(label(page)).toHaveCount(0)
+  await shoot(app, page, 'general')
+  // Also in the smallest window, nothing has to be scrolled sideways.
+  for (const [width, height] of [[960, 600], [1366, 768]] as const) {
+    await resize(app, width, height)
+    await expect.poll(() => page.locator('main').evaluate((main) => {
+      const table = main.querySelector('table.matchups') as HTMLElement
+      return Math.max(main.scrollWidth - main.clientWidth, table.offsetWidth - table.parentElement!.clientWidth)
+    })).toBeLessThanOrEqual(0)
+  }
+  // Every column sorts.
+  for (const column of ['Champion', 'To expect', 'Matchup', 'All games in it', 'In general']) {
+    const heading = list(page).locator('thead th').filter({ has: page.getByRole('button', { name: column, exact: true }) })
+    await heading.getByRole('button').click()
+    await expect(heading).toHaveAttribute('aria-sort', /ascending|descending/)
+  }
+  await list(page).locator('thead').getByRole('button', { name: 'Champion', exact: true }).click()
+  const names = await listed(page).allTextContents()
+  expect(names).toEqual(names.toSorted((a, b) => a.localeCompare(b)))
+  await part(page, 'What I can play').click()
+  await expect(into(page, 'Zed')).toBeVisible()
+  await expect(label(page)).toHaveText('Own results included')
+})
+
+test('@spec CNTR-016.S4 with few public games a champion is none of the three at the top', async () => {
+  const { page } = await open({ pairs: OF_ZED, more: { games: 900 } })
+  await part(page, 'General counters').click()
+  await expect(listed(page).first()).toHaveText('Lux')
+  await expect(region(page, 'They picked')).toContainText(/No champion has 1.000 public games against Zed, so none stands at the top\./)
+  await expect(region(page, 'They picked').locator('.numbers')).toHaveCount(0)
+})
+
+test('@spec CNTR-016.S5 CNTR-001.S6 the numbers of the enemy are loaded when the tab is opened, and the rows follow by themselves', async () => {
+  const { app, page } = await open({ pairs: PUBLIC })
+  const ofZed = () => riot.sources.asked().filter((id) => id === ZEDS).length
+  // Nothing while only the first tab is seen.
+  await page.waitForTimeout(1_000)
+  expect(ofZed()).toBe(0)
+  riot.slow = 2_500
+  await part(page, 'General counters').click()
+  await expect(page.getByRole('main')).toContainText('The numbers of Zed are being loaded.')
+  await shoot(app, page, 'general-loading')
+  await expect(listed(page).first()).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('main')).not.toContainText('being loaded')
+  expect(ofZed()).toBeGreaterThan(0)
+})
+
+test('@spec CNTR-016.S5 without an answer of any source a sentence says so', async () => {
+  riot.sources.fault = () => ({ status: 500 })
+  const { app, page } = await open()
+  await part(page, 'General counters').click()
+  await expect(page.getByRole('main')).toContainText('There are no numbers on Zed in this role: no source has sent any.', { timeout: 20_000 })
+  await expect(list(page)).toHaveCount(0)
+  await shoot(app, page, 'general-none')
+})

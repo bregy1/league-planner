@@ -1,34 +1,43 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Role } from '../../core/match'
-import { TIE, type Champion as ChampionData, type MatchupRow } from '../../core/types'
+import { ENOUGH, TIE, type Champion as ChampionData, type MatchupRow } from '../../core/types'
 import { BlindTable } from '../BlindTable'
 import { Champion, Portrait } from '../Champion'
 import { ChampionSearch } from '../ChampionSearch'
 import { FIRST_COUNTER_VIEW, oneDecimal, type CounterProps } from '../counters'
+import { GeneralTable } from '../GeneralTable'
 import { MatchupDetail } from '../MatchupDetail'
-import { MatchupTable } from '../MatchupTable'
+import { gamesOfAll, MatchupTable } from '../MatchupTable'
 import { Nobody } from '../Nobody'
 import { NoNumbers } from '../NoNumbers'
 import { ResultsChoice } from '../OwnResults'
 import { PageBar, pictureAttempt } from '../PageBar'
 import { publicHints, PublicSources } from '../PublicNumbers'
 import { RoleChoice } from '../RoleChoice'
-import { decimal } from '../time'
+import { decimal, wholeNumber } from '../time'
 import { useAnswer } from '../useAnswer'
 import { show } from '../values'
 
 /** Of the pool, at the top of the page. */
 const BEST = 3
 
-/** SCR-counter. spec: CNTR-005, CNTR-006, CNTR-008 to CNTR-010, CNTR-012 to CNTR-015 */
+const TABS = ['mine', 'general'] as const
+
+/** SCR-counter. spec: CNTR-005, CNTR-006, CNTR-008 to CNTR-010, CNTR-012 to CNTR-016 */
 export function CounterPick({ view, onView, entries, onPool, ...page }: CounterProps) {
   const { t } = useTranslation()
   const { accounts, sync, status, locale } = page
-  const data = useAnswer(() => entries.ask(() => window.api.getCounterPick(view.role, view.enemy, view.results)), [
-    ...[view.role, view.enemy, view.results],
-    ...[accounts, sync],
-  ])
+  // spec: CNTR-001.S6 — the numbers of the enemy are asked for only once its general counters are seen.
+  const opened = view.tab === 'general' && view.enemy !== null && view.role !== null ? `${view.enemy} ${view.role}` : null
+  const [asked, setAsked] = useState<string | null>(null)
+  useEffect(() => {
+    if (opened) void window.api.loadEnemy(view.enemy!, view.role!).then(() => setAsked(opened))
+  }, [opened])
+  const data = useAnswer(
+    () => entries.ask(async () => ({ ...(await window.api.getCounterPick(view.role, view.enemy, view.results)), askedFor: asked })),
+    [...[view.role, view.enemy, view.results], ...[accounts, sync, asked]],
+  )
   /** All pages scroll in the same place. */
   const top = useRef(0)
   // spec: CNTR-006.S5
@@ -61,7 +70,7 @@ export function CounterPick({ view, onView, entries, onPool, ...page }: CounterP
         <Choose
           role={view.role ?? role}
           onRole={setRole}
-          onChoose={({ id }) => onView({ ...view, role, enemy: id, answer: null })}
+          onChoose={({ id }) => onView({ ...view, tab: 'mine', role, enemy: id, answer: null })}
           {...{ often, champions, attempt }}
         />
         {hasPool ? <BlindTable title={t('blind.mine')} rows={data.blind} {...{ attempt, locale }} /> : <Nobody role={role} onPool={onPool} />}
@@ -70,7 +79,10 @@ export function CounterPick({ view, onView, entries, onPool, ...page }: CounterP
   }
   const rows = entries.over(data.rows, data.asked)
   const chosen = rows.find(({ champion }) => champion.id === view.answer) ?? rows[0]
-  const best = rows.filter(({ total }) => total !== null).slice(0, BEST)
+  const isGeneral = view.tab === 'general'
+  const general = data.general!
+  // spec: CNTR-016.S4
+  const best = (isGeneral ? general.rows.filter((row) => gamesOfAll(row) >= ENOUGH) : rows).filter(({ total }) => total !== null).slice(0, BEST)
   const choose = (row: MatchupRow) => onView({ ...view, role, answer: row.champion.id })
   return (
     <>
@@ -78,9 +90,10 @@ export function CounterPick({ view, onView, entries, onPool, ...page }: CounterP
         key="answers"
         {...page}
         page="counter"
-        hints={[t('counter.about'), ...(hasPool && results !== 'mine' ? publicHints(t, state, locale) : [])]}
+        hints={isGeneral ? [t('counter.everybody.about')] : [t('counter.about'), ...(hasPool && results !== 'mine' ? publicHints(t, state, locale) : [])]}
         filterBy={[]}
-        ownFilter={<ResultsChoice results={view.results} onChange={(results) => onView({ ...view, results })} />}
+        // spec: CNTR-016.S6
+        ownFilter={isGeneral ? undefined : <ResultsChoice results={view.results} onChange={(results) => onView({ ...view, results })} />}
         picture={enemy}
         takesFocus
       >
@@ -92,7 +105,7 @@ export function CounterPick({ view, onView, entries, onPool, ...page }: CounterP
               <span>
                 <strong>{enemy.name}</strong>
                 {/* In case nobody looked at the choice at the top right. */}
-                <small className="whose">{t(`counter.results.${results}`)}</small>
+                {!isGeneral && <small className="whose">{t(`counter.results.${results}`)}</small>}
               </span>
             </p>
             <div className="row">
@@ -108,10 +121,24 @@ export function CounterPick({ view, onView, entries, onPool, ...page }: CounterP
           </div>
           {best.length > 0 && <Best rows={best} attempt={attempt} locale={locale} />}
           {/* spec: CNTR-013.S6 */}
-          {rows.length > 0 && best.length === 0 && <p className="noGame">{t('counter.mine.none', { name: enemy.name })}</p>}
+          {!isGeneral && rows.length > 0 && best.length === 0 && <p className="noGame">{t('counter.mine.none', { name: enemy.name })}</p>}
+          {isGeneral && general.rows.length > 0 && best.length === 0 && (
+            <p className="noGame">{t('counter.everybody.few', { n: wholeNumber(locale, ENOUGH), name: enemy.name })}</p>
+          )}
         </section>
       </PageBar>
-      {!hasPool ? (
+      <div className="an-bar">
+        <div className="an-parts" role="group" aria-label={t('counter.tabs')}>
+          {TABS.map((tab) => (
+            <button key={tab} type="button" aria-pressed={view.tab === tab} onClick={() => onView({ ...view, tab })}>
+              {t(`counter.tab.${tab}`)}
+            </button>
+          ))}
+        </div>
+      </div>
+      {isGeneral ? (
+        <GeneralTable {...general} isStale={data.askedFor !== opened} patch={status.patch} {...{ enemy, attempt, locale }} />
+      ) : !hasPool ? (
         <Nobody role={role} onPool={onPool} />
       ) : !chosen ? (
         <section className="panel">

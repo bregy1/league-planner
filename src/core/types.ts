@@ -457,6 +457,12 @@ export interface PublicState {
   sources: { source: PublicSource; patch: string | null; loadedAt: number | null; failing: boolean }[]
 }
 
+/** A champion of the role against the enemy, with everybody's numbers. spec: CNTR-016 */
+export interface GeneralRow extends MatchupRow {
+  /** The player's games on it in this role. Null when it is none of theirs. */
+  played: number | null
+}
+
 export interface CounterPick {
   kind: 'counter'
   results: Results
@@ -472,8 +478,12 @@ export interface CounterPick {
   /** Whether the pool has a champion with this main role. */
   hasPool: boolean
   public: PublicState
+  /** Null without an enemy. `public` here is about the numbers of the enemy itself. spec: CNTR-016 */
+  general: { rows: GeneralRow[]; public: PublicState } | null
 }
 
+/** spec: CNTR-016.S4, A-152 — with fewer public games against the enemy, a champion is none of the three at the top. */
+export const ENOUGH = 1_000
 /** spec: CNTR-005.S2 — closer together is a tie. */
 export const TIE = 2
 export const MATCHUP_NOTE_LENGTH = 500
@@ -501,6 +511,8 @@ export interface Api {
   savePlan(championId: number, goal: number, note: string): Promise<void>
   /** Null: the role played most, and the opponent met most in it. */
   getCounterPick(role: Role | null, enemyId: number | null, results: Results): Promise<Empty | CounterPick>
+  /** Loads the numbers of an enemy before all others, if they are due. spec: CNTR-001.S6 */
+  loadEnemy(championId: number, role: Role): Promise<void>
   setMark(championId: number, opponentId: number, mark: Mark | null): Promise<void>
   /** An empty text takes the note away. */
   saveMatchupNote(championId: number, opponentId: number, note: string): Promise<void>

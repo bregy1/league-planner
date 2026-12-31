@@ -1,7 +1,7 @@
 import type { Role } from './match'
 import { weigh, type PoolMember } from './pool'
 import type { Game } from './stats'
-import type { Champion, Mark, MatchupRow, PublicSource, Results } from './types'
+import type { Champion, GeneralRow, Mark, MatchupRow, PublicSource, Results } from './types'
 
 /** What a source says about an own champion against an enemy, in points (CNTR-003). */
 export interface PublicValue {
@@ -101,6 +101,17 @@ export interface CounterInput {
   results: Results
 }
 
+/**
+ * `values` with those of the enemy seen from the other side, for every champion that has none of that source against it
+ * itself. A champion's own value goes first, so that it is the same wherever it is shown. spec: CNTR-016
+ */
+export function turnedRound(values: StoredValue[], ofEnemy: StoredValue[]): StoredValue[] {
+  const keyOf = ({ source, championId, role, opponentId }: StoredValue) => `${source} ${championId} ${role} ${opponentId}`
+  const known = new Set(values.map(keyOf))
+  const turned = ofEnemy.map((value) => ({ ...value, championId: value.opponentId, opponentId: value.championId, edge: -value.edge }))
+  return values.concat(turned.filter((value) => !known.has(keyOf(value))))
+}
+
 /** The numbers of all pairs, prepared so that each is found at once. */
 export function createCounters({ games, average, values, strength, notes, champions, now, results }: CounterInput) {
   const ownKey = (championId: number, role: Role | null, opponentId: number) => `${championId} ${role} ${opponentId}`
@@ -172,16 +183,30 @@ export function createCounters({ games, average, values, strength, notes, champi
       .sort((a, b) => b.games.length - a.games.length || a.champion.name.localeCompare(b.champion.name))
   }
 
+  /** spec: CNTR-005 */
+  const into = (members: PoolMember[], enemy: Champion): MatchupRow[] =>
+    members
+      .filter(({ champion }) => champion.id !== enemy.id)
+      .map((member) => row(member, enemy))
+      .sort((a, b) => Number(a.total === null) - Number(b.total === null) || (b.total ?? 0) - (a.total ?? 0) || a.champion.name.localeCompare(b.champion.name))
+
   return {
     met,
     /** Own games in a role. */
     metIn: (role: Role) => inLane.filter((game) => game.role === role).length,
+    into,
 
-    /** spec: CNTR-005 */
-    into: (members: PoolMember[], enemy: Champion): MatchupRow[] =>
-      members
-        .filter(({ champion }) => champion.id !== enemy.id)
-        .map((member) => row(member, enemy))
-        .sort((a, b) => Number(a.total === null) - Number(b.total === null) || (b.total ?? 0) - (a.total ?? 0) || a.champion.name.localeCompare(b.champion.name)),
+    /**
+     * Every champion played in the role, and those of the player there, which are marked. For numbers of all players,
+     * so with `results` "all". spec: CNTR-016.S2, CNTR-016.S3, A-151
+     */
+    everybody(mine: PoolMember[], role: Role, enemy: Champion): GeneralRow[] {
+      const played = new Map(mine.map(({ champion, games }) => [champion.id, games]))
+      const others = strength.common(role).flatMap((id): PoolMember[] => {
+        const champion = names.get(id)
+        return champion && !played.has(id) ? [{ champion, role, games: 0, estimate: 50 }] : []
+      })
+      return into([...mine, ...others], enemy).map((each) => ({ ...each, played: played.get(each.champion.id) ?? null }))
+    },
   }
 }
