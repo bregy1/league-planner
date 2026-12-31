@@ -22,6 +22,7 @@ import {
   type DataProblem,
   type Enemy,
   type Mark,
+  type AddedStatus,
   type PoolEntry,
   type PoolStatus,
   type Problem,
@@ -158,8 +159,10 @@ export interface Store {
   mastery(accountIds: string[]): Promise<Map<number, number>>
   poolEntries(): Promise<PoolEntry[]>
   setRating(championId: number, rating: number | null, at: number): Promise<void>
-  /** Takes the champion out of the learning plan. */
+  /** Takes the champion out of the learning plan. Null also forgets the role it was added with. */
   setPoolStatus(championId: number, status: PoolStatus | null, at: number): Promise<void>
+  /** spec: POOL-011 — like a chosen status, with a chosen role. */
+  addToPool(championId: number, status: AddedStatus, role: Role, at: number): Promise<void>
   /** A champion that is in the plan already keeps the date it was added. */
   savePlan(championId: number, goal: number, note: string, at: number): Promise<void>
   matchupNotes(): Promise<MatchupNote[]>
@@ -1042,9 +1045,10 @@ function createStore(sqlite: Database.Database): Store {
       const named = championNames()
       const unlisted = rows.filter(({ championId }) => named(championId, '').name === '').map(({ championId }) => championId)
       const other = unlisted.length > 0 ? matchNames(unlisted) : new Map<number, string>()
-      return rows.map(({ championId, status, rating, goal, note, plannedAt }) => ({
+      return rows.map(({ championId, status, role, rating, goal, note, plannedAt }) => ({
         champion: named(championId, other.get(championId) ?? `#${championId}`),
         status,
+        role,
         rating,
         plan: plannedAt === null || goal === null ? null : { goal, note, since: plannedAt },
       }))
@@ -1053,7 +1057,11 @@ function createStore(sqlite: Database.Database): Store {
       saveEntry(championId, { rating }, at)
     },
     async setPoolStatus(championId, status, at) {
-      saveEntry(championId, { status, goal: null, note: '', plannedAt: null }, at)
+      // spec: POOL-011.S7 — "Automatic" or "Remove": it is not an added one any more.
+      saveEntry(championId, { status, ...(status === null && { role: null }), goal: null, note: '', plannedAt: null }, at)
+    },
+    async addToPool(championId, status, role, at) {
+      saveEntry(championId, { status, role, goal: null, note: '', plannedAt: null }, at)
     },
     async savePlan(championId, goal, note, at) {
       const planned = db.select({ at: poolEntry.plannedAt }).from(poolEntry).where(eq(poolEntry.championId, championId)).get()

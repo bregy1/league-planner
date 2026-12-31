@@ -178,7 +178,7 @@ it('@spec CNTR-009 CNTR-010 a mark and a note stand in the row and change no num
   expect(marked).toEqual({ ...plain, mark: 'hard', note: 'Dodge the shuriken' })
 })
 
-const entry = (champion: Champion, change: Partial<PoolEntry> = {}): PoolEntry => ({ champion, status: null, rating: null, plan: null, ...change })
+const entry = (champion: Champion, change: Partial<PoolEntry> = {}): PoolEntry => ({ champion, status: null, role: null, rating: null, plan: null, ...change })
 const learning = { plan: { goal: 20, note: '', since: 0 } }
 
 it('@spec POOL-002.S5 POOL-002.S6 the general strength of a champion is a part of its estimate', () => {

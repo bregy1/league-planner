@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { ALL_CHAMPIONS, type FakePlayer, type GameOptions } from '../fakeRiot'
 import { addAccount, enterKey, firstKey, GOOD_KEY, launch, newFolder, startFakeRiot, updated, type Running } from './helpers'
 import { seed, seedPublic } from './seed'
-import { say, shoot } from './teamSeed'
+import { cutOff, resize, say, shoot, showGerman, TEXTS } from './teamSeed'
 
 const [AHRI, DARIUS, LEE, THRESH, JINX, YASUO, ZED, LUX, LEONA, SYNDRA, VIKTOR] = [103, 122, 64, 412, 222, 157, 238, 99, 89, 134, 112]
 const HOUR = 3_600_000
@@ -103,7 +103,7 @@ test('@spec POOL-001.S3 POOL-001.S4 POOL-001.S5 POOL-001.S6 POOL-002.S4 POOL-003
   const { players, games } = mixed()
   const { app, page } = await withStored(players, games)
   const top = region(page, 'Key numbers')
-  // Up to 1240 px "vs average" and mastery are left out (A-57).
+  // Up to 1240 px "vs average" is left out (A-57).
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1440, 900))
 
   await expect(listed(page)).toHaveText(START)
@@ -382,16 +382,16 @@ test('@spec POOL-007.S7 POOL-007.S8 the dialog lists the champions of a role, th
   // Nothing was loaded yet, so there is nothing to choose from.
   riot.sources.fault = () => ({ status: 503 })
   const first = await withStored([birke], games)
-  await plan(first.page).getByRole('button', { name: 'Add champion' }).click()
-  await expect(goalDialog(first.page, 'Add champion').getByRole('combobox', { name: 'Champion' })).toBeFocused()
+  await plan(first.page).getByRole('button', { name: 'Add to plan' }).click()
+  await expect(goalDialog(first.page, 'Add to plan').getByRole('combobox', { name: 'Champion' })).toBeFocused()
   await expect(first.page.getByRole('group', { name: 'Played as' })).toHaveCount(0)
   await running.pop()!.stop()
 
   await seedPublic(folder, [], { played: { TOP: [DARIUS, YASUO, JINX, AHRI], MIDDLE: ALL_CHAMPIONS.map(({ key }) => Number(key)) } })
   const { page } = await start()
   await openPool(page)
-  await plan(page).getByRole('button', { name: 'Add champion' }).click()
-  const dialog = goalDialog(page, 'Add champion')
+  await plan(page).getByRole('button', { name: 'Add to plan' }).click()
+  const dialog = goalDialog(page, 'Add to plan')
   const roles = dialog.getByRole('group', { name: 'Played as' })
   const search = dialog.getByRole('combobox', { name: 'Champion' })
   const offered = dialog.getByRole('option')
@@ -442,8 +442,8 @@ test('@spec POOL-001.S7 POOL-004.S4 POOL-007.S1 POOL-007.S2 POOL-007.S3 POOL-007
     [birke],
     [...many(8, 4, { championId: JINX, role: 'BOTTOM' }), ...many(6, 3, { championId: AHRI, role: 'MIDDLE' })],
   )
-  const add = plan(page).getByRole('button', { name: 'Add champion' })
-  const dialog = goalDialog(page, 'Add champion')
+  const add = plan(page).getByRole('button', { name: 'Add to plan' })
+  const dialog = goalDialog(page, 'Add to plan')
   const search = dialog.getByRole('combobox', { name: 'Champion' })
   const goal = dialog.getByLabel('Goal in games')
   const note = dialog.getByLabel('My note')
@@ -546,8 +546,8 @@ test('@spec POOL-001.S7 POOL-007.S1 POOL-007.S6 POOL-010.S4 without a game the p
   await expect(mine(page)).toHaveCount(0)
   await expect(plan(page)).toContainText('Put a champion here that you want to learn.')
 
-  await plan(page).getByRole('button', { name: 'Add champion' }).click()
-  const dialog = goalDialog(page, 'Add champion')
+  await plan(page).getByRole('button', { name: 'Add to plan' }).click()
+  const dialog = goalDialog(page, 'Add to plan')
   await dialog.getByRole('combobox', { name: 'Champion' }).fill('lee')
   await dialog.getByRole('option', { name: 'Lee Sin' }).click()
   await dialog.getByRole('button', { name: 'Add', exact: true }).click()
@@ -558,7 +558,7 @@ test('@spec POOL-001.S7 POOL-007.S1 POOL-007.S6 POOL-010.S4 without a game the p
   riot.slow = 1_500
   await addAccount(page, 'Busy#EUW')
   await expect(page.getByRole('dialog', { name: 'Add account' })).toHaveCount(0)
-  await plan(page).getByRole('button', { name: 'Add champion' }).click()
+  await plan(page).getByRole('button', { name: 'Add to plan' }).click()
   await dialog.getByRole('combobox', { name: 'Champion' }).fill('Darius')
   await page.keyboard.press('Enter')
   await dialog.getByLabel('My note').fill('Typed while loading')
@@ -645,4 +645,163 @@ test('@spec STAT-011.S5 STAT-011.S6 STAT-025.S1 STAT-025.S2 STAT-025.S3 STAT-026
   await page.getByLabel(say('filter.period')).selectOption({ label: say('filter.period.all') })
   await expect(page.locator('.breakdown tbody tr').filter({ hasText: 'Zed' })).toContainText('7.0 / 2.0 / 4.0')
   await shoot(app, page, 'statistics-score')
+})
+
+test('@spec POOL-011.S1 POOL-011.S2 POOL-011.S4 POOL-011.S5 POOL-011.S7 POOL-011.S8 POOL-011.S9 POOL-001.S6 POOL-009.S5 a champion is added by hand, and mastery shows in the smallest window', async () => {
+  const { players, games } = mixed()
+  Object.assign(players[0]!.mastery!, { [LUX]: 90_000, [LEONA]: 50_000, [YASUO]: 40_000 })
+  // The stand-in for the public numbers stays quiet, so that the roles of everybody are the ones below.
+  riot.sources.fault = () => ({ status: 503 })
+  await withStored(players, games)
+  await running.pop()!.stop()
+  await seedPublic(folder, [], { played: { MIDDLE: [LUX], UTILITY: [LEONA] } })
+  let { app, page } = await start()
+  await updated(page)
+  await openPool(page)
+  await resize(app, 960, 600)
+  await expect.poll(() => page.evaluate(() => innerWidth)).toBe(960)
+
+  // Mastery stays, the difference to the average gives way.
+  await expect(cell(page, 'Ahri', 'mastery')).toBeVisible()
+  await expect(cell(page, 'Ahri', 'mastery')).toHaveText('312k')
+  await expect(cell(page, 'Ahri', 'difference')).toBeHidden()
+
+  const add = mine(page).getByRole('button', { name: 'Add champion' })
+  const dialog = page.getByRole('dialog', { name: 'Add champion' })
+  const search = dialog.getByRole('combobox', { name: 'Champion' })
+  const role = dialog.getByLabel('Role', { exact: true })
+  const submit = dialog.getByRole('button', { name: 'Add', exact: true })
+  const offered = dialog.getByRole('group', { name: 'High mastery, not in your pool' }).getByRole('button')
+
+  await add.click()
+  await expect(search).toBeFocused()
+  await expect(dialog.getByRole('radio', { name: 'Main' })).toBeChecked()
+  // Ahri and Jinx have more points and are Main.
+  await expect(offered).toHaveText([/^Lux\s*90k$/, /^Leona\s*50k$/, /^Yasuo\s*40k$/])
+  await offered.filter({ hasText: 'Lux' }).click()
+  await expect(search).toHaveValue('Lux')
+  await expect(role).toHaveValue('MIDDLE')
+  await offered.filter({ hasText: 'Leona' }).click()
+  await expect(role).toHaveValue('UTILITY')
+  await expect(offered.filter({ hasText: 'Leona' })).toHaveAttribute('aria-pressed', 'true')
+  await role.selectOption('TOP')
+  await shoot(app, page, 'pool-add-en')
+  await resize(app, 960, 600)
+  await submit.click()
+  await expect(dialog).toHaveCount(0)
+  await expect(add).toBeFocused()
+
+  async function isAdded() {
+    await expect(listed(page)).toHaveText(['Main, 4', 'Jinx', 'Ahri', 'Darius', 'Leona', 'Playing, 2', 'Lee Sin', 'Thresh', 'Parked, 2Show'])
+    await expect(cell(page, 'Leona', 'role')).toHaveText('Top')
+    await expect(cell(page, 'Leona', 'games')).toHaveText('no games')
+    for (const column of ['winRate', 'estimate', 'difference', 'lastPlayed'] as const) await expect(cell(page, 'Leona', column)).toHaveText('–')
+    await expect(row(page, 'Leona').locator('td.scale')).toHaveText('–')
+    await expect(cell(page, 'Leona', 'mastery')).toHaveText('50k')
+    // No page about a champion without a game.
+    await expect(row(page, 'Leona').getByRole('button', { name: 'Leona' })).toHaveCount(0)
+    await expect(status(page, 'Leona').locator('option')).toHaveText(['Main', 'Playing', 'Learning', 'Parked', 'Remove'])
+    await expect(status(page, 'Jinx').locator('option').last()).toHaveText('Automatic')
+  }
+  await isAdded()
+  await stars(page, 'Leona', 4).click()
+  await expect(cell(page, 'Leona', 'check')).toHaveText('too few games')
+  expect((await cutOff(page)).filter((each) => each.startsWith('table') || each.startsWith('page'))).toEqual([])
+  await shoot(app, page, 'pool-added-en')
+  await resize(app, 960, 600)
+
+  // A parked champion, by keyboard: only status and role change.
+  await showParked(page)
+  await stars(page, 'Zed', 2).click()
+  await add.focus()
+  await page.keyboard.press('Enter')
+  await expect(search).toBeFocused()
+  await page.keyboard.type('zed')
+  await page.keyboard.press('Enter')
+  await expect(role).toHaveValue('MIDDLE')
+  await dialog.getByRole('radio', { name: 'Main' }).focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(dialog.getByRole('radio', { name: 'Playing' })).toBeChecked()
+  await page.keyboard.press('Enter')
+  await expect(dialog).toHaveCount(0)
+  await expect(status(page, 'Zed')).toHaveValue('playing')
+  await expect(stars(page, 'Zed', 2)).toBeChecked()
+  await expect(cell(page, 'Zed', 'games')).toHaveText('2')
+
+  // A champion of the learning plan.
+  await plan(page).getByRole('button', { name: 'Add to plan' }).click()
+  const planning = goalDialog(page, 'Add to plan')
+  await planning.getByRole('combobox', { name: 'Champion' }).fill('Syndra')
+  await page.keyboard.press('Enter')
+  await planning.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(rowIn(plan(page), 'Syndra')).toBeVisible()
+  await add.click()
+  await search.fill('Syndra')
+  await page.keyboard.press('Enter')
+  await expect(dialog.getByRole('status')).toHaveText('Syndra is in the learning plan. Goal and note go when you add it.')
+  // Nobody has played it, so no role is known.
+  await expect(role).toHaveValue('')
+  await submit.click()
+  await expect(dialog.getByRole('alert').filter({ hasText: 'Choose a role.' })).toBeVisible()
+  await expect(role).toBeFocused()
+  await role.selectOption('MIDDLE')
+  await submit.click()
+  await expect(dialog).toHaveCount(0)
+  await expect(rowIn(plan(page), 'Syndra')).toHaveCount(0)
+  await expect(status(page, 'Syndra')).toHaveValue('main')
+
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('addToPool')
+    ipcMain.handle('addToPool', () => {
+      throw new Error('A fault made by the test')
+    })
+  })
+  await add.click()
+  await search.fill('Lux')
+  await page.keyboard.press('Enter')
+  await submit.click()
+  await expect(dialog.getByRole('alert').filter({ hasText: 'This could not be saved.' })).toBeVisible()
+  await expect(search).toHaveValue('Lux')
+  await expect(row(page, 'Lux')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+
+  // After a restart all of it is there.
+  await app.close()
+  ;({ app, page } = await start())
+  await updated(page)
+  await openPool(page)
+  await expect(cell(page, 'Leona', 'role')).toHaveText('Top')
+  await expect(status(page, 'Leona')).toHaveValue('main')
+  await expect(status(page, 'Syndra')).toHaveValue('main')
+
+  await status(page, 'Leona').selectOption({ label: 'Remove' })
+  await expect(row(page, 'Leona')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Profile', exact: true }).click()
+  await openPool(page)
+  await expect(row(page, 'Syndra')).toBeVisible()
+  await expect(row(page, 'Leona')).toHaveCount(0)
+
+  // The same in German.
+  await showGerman(app, page)
+  const german = TEXTS.de
+  await page.getByRole('button', { name: german['nav.pool']!, exact: true }).click()
+  const pool = page.getByRole('region', { name: german['pool.mine']!, exact: true })
+  await resize(app, 960, 600)
+  await expect.poll(() => page.evaluate(() => innerWidth)).toBe(960)
+  await expect(pool.getByRole('button', { name: german['pool.mastery']!, exact: true })).toBeVisible()
+  expect((await cutOff(page)).filter((each) => each.startsWith('table') || each.startsWith('page'))).toEqual([])
+  await shoot(app, page, 'pool-added-de')
+  // Just above the smallest widths the day of the last game is back, and above 1240 the difference too.
+  for (const width of [1101, 1241]) {
+    await resize(app, width, 700)
+    await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width)
+    await expect(pool.getByRole('button', { name: german['pool.lastPlayedAt']!, exact: true })).toBeVisible()
+    await expect(pool.getByRole('button', { name: german['pool.mastery']!, exact: true })).toBeVisible()
+    expect((await cutOff(page)).filter((each) => each.startsWith('table') || each.startsWith('page')), String(width)).toEqual([])
+  }
+  await pool.getByRole('button', { name: german['pool.add']!, exact: true }).click()
+  await page.getByRole('dialog').getByRole('combobox', { name: german['pool.dialog.champion']!, exact: true }).fill('Syndra')
+  await page.keyboard.press('Enter')
+  await shoot(app, page, 'pool-add-de')
 })

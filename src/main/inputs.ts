@@ -5,14 +5,15 @@ import { FIXTURE_LEAGUES, NOTE_LENGTH as GAME_NOTE_LENGTH } from '../core/fixtur
 import { ROLES } from '../core/match'
 import { REGION_IDS } from '../core/regions'
 import { TEAM_KINDS } from '../core/team'
-import { GOAL, MARKS, MATCHUP_NOTE_LENGTH, NOTE_LENGTH, POOL_STATUSES, PUBLIC_SOURCES, RESULTS } from '../core/types'
+import { ADDED_STATUSES, GOAL, MARKS, MATCHUP_NOTE_LENGTH, NOTE_LENGTH, POOL_STATUSES, PUBLIC_SOURCES, RESULTS } from '../core/types'
 
 const championId = z.number().int().positive()
 
-/** spec: POOL-004, POOL-005, POOL-007.S5 */
+/** spec: POOL-004, POOL-005, POOL-007.S5, POOL-011 */
 export const poolInputs = {
   rateChampion: z.tuple([championId, z.number().int().min(1).max(5).nullable()]),
   setPoolStatus: z.tuple([championId, z.enum(POOL_STATUSES).nullable()]),
+  addToPool: z.tuple([championId, z.enum(ADDED_STATUSES), z.enum(ROLES)]),
   savePlan: z.tuple([championId, z.number().int().min(GOAL.least).max(GOAL.most), z.string().max(NOTE_LENGTH)]),
 }
 
