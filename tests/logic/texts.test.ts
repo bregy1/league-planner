@@ -8,6 +8,9 @@ import { COUNTED_QUEUES, ROLES } from '../../src/core/match'
 import { PLANS } from '../../src/core/plan'
 import { BRINGS, TRAITS } from '../../src/core/traits'
 import { BUILT_IN } from '../../src/core/labels'
+import { BUILT_IN_RULES, DUO_QUEUES } from '../../src/core/synergy'
+import { TEAM_CHECKS } from '../../src/core/teamCheck'
+import { PARTS as SYNERGY_PARTS } from '../../src/ui/synergies/view'
 import { EXAMPLES, FIXED, TOPICS } from '../../src/core/maths'
 import { UNKNOWNS } from '../../src/ui/maths/Topic'
 import {
@@ -162,6 +165,15 @@ it('@spec NFR-INTL-001 every text key that is put together while running exists'
     'nav.library',
     'nav.labels',
     'nav.maths',
+    'nav.synergies',
+    ...SYNERGY_PARTS.map((part) => `syn.part.${part}`),
+    ...DUO_QUEUES.map((queue) => `syn.queue.${queue}`),
+    ...TEAM_CHECKS.flatMap((check) => [`syn.check.${check}`, `syn.check.${check}.said`]),
+    ...BUILT_IN_RULES.map(({ id }) => `syn.rule.said.${id}`),
+    ...['guides', 'own'].map((from) => `syn.rule.from.${from}`),
+    ...['solid', 'leaning', 'luck'].map((sure) => `syn.sure.${sure}`),
+    ...['nobody', 'toCome', 'ours', 'none'].map((why) => `syn.empty.${why}`),
+    ...['they', 'we'].flatMap((side) => [`syn.rule.${side}.0`, `syn.rule.${side}.1`]),
     ...TOPICS.flatMap((topic) => [
       `maths.topic.${topic}`,
       `maths.question.${topic}`,

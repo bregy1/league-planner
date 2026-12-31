@@ -36,7 +36,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 | SCR-profile | Profile of a player | SCOUT, STAT | A player on SCR-teams; a tab |
 | SCR-matches | Matches | MATCH | Sidebar, area Team, group "Prepare" |
 | SCR-match | One match with its drafts | MATCH, DRAFT, SCOUT | SCR-matches; "Open the match" on SCR-facts |
-| SCR-synergies | Synergies | SYN | Sidebar, area Team, group "Prepare" (planned) |
+| SCR-synergies | Synergies | SYN | Sidebar, area Team, group "Prepare" |
 | SCR-maths | How it is calculated | SET | Sidebar, area Team, group "Library" |
 | SCR-settings | Settings | SET | Right end of the status bar |
 | SCR-storage | Change storage folder (dialog) | SET | SCR-settings, message about missing data |
@@ -238,7 +238,6 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **offline:** same as default, with the age of the data
 
 ### SCR-synergies Synergies
-Planned with the area SYN, not built yet.
 - **Purpose:** what goes together, and what answers it?
 - **Reached from:** the sidebar, area Team
 - **Requirements:** SYN-001 to SYN-009

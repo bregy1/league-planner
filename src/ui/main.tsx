@@ -18,6 +18,7 @@ import './labels.css'
 import './live.css'
 import './blind.css'
 import './maths.css'
+import './synergies.css'
 
 // spec: SET-014
 const report = (error: unknown, fatal = false) => {

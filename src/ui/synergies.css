@@ -1,0 +1,318 @@
+/* SCR-synergies. spec: SYN-001 to SYN-008 */
+[data-page='synergies'] {
+  --page: #e07fd3;
+  --page-ground: #4a2045;
+}
+.synergies {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 0 20px;
+}
+.synergies .synFilters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.synergies .synFilters .choice.lanes {
+  flex-wrap: wrap;
+}
+.synergies .numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.synergies .numbers:empty {
+  display: none;
+}
+.synergies .warn {
+  color: var(--mine);
+}
+.synergies .pairsGrid,
+.synergies .playersGrid,
+.synergies .rulesGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+  align-items: start;
+  gap: 10px;
+}
+.synergies .rulesGrid > .said {
+  position: absolute;
+}
+@media (max-width: 1180px) {
+  .synergies .pairsGrid,
+  .synergies .playersGrid,
+  .synergies .rulesGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.synergies .synTable {
+  width: 100%;
+  border-collapse: collapse;
+}
+.synergies .synTable th,
+.synergies .synTable td {
+  padding: 5px 8px;
+  text-align: start;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--line);
+  font-weight: 400;
+}
+.synergies .synTable thead th {
+  font-size: 12px;
+  color: var(--ink-mute);
+}
+.synergies .synTable tr > :first-child {
+  padding-inline-start: 14px;
+}
+.synergies .synTable .number {
+  text-align: end;
+  white-space: nowrap;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+}
+.synergies .synTable .total {
+  font-size: 14px;
+  font-weight: 500;
+}
+.synergies .synTable tr.current {
+  background: var(--head);
+}
+.synergies .synTable button.pick {
+  height: auto;
+  min-height: 28px;
+  padding: 2px 4px;
+  text-align: start;
+  white-space: normal;
+}
+.synergies .two {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.synergies .two > span:last-child {
+  margin-inline-start: 2px;
+}
+.synergies .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.synergies .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  font-size: 12px;
+  white-space: nowrap;
+  background: #2c2560;
+  border: 1px solid #8b7bff;
+  border-radius: 3px;
+}
+.synergies .labelled .chips + .chips {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--line-strong);
+}
+.synergies .byHand {
+  position: relative;
+  color: var(--mine);
+}
+.synergies .sure {
+  white-space: nowrap;
+}
+.synergies .sure.solid {
+  font-weight: 600;
+}
+.synergies .sure.luck {
+  color: var(--ink-mute);
+}
+.synergies .showMore {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+}
+.synergies .body {
+  padding: 10px 14px 14px;
+}
+.synergies .body > * + * {
+  margin-top: 8px;
+}
+.synergies .body h3 {
+  margin: 14px 0 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-mute);
+}
+.synergies .steps {
+  margin: 0;
+}
+.synergies .steps > div,
+.synergies .plainList > li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--line);
+}
+.synergies .steps dd {
+  margin: 0;
+  white-space: nowrap;
+}
+.synergies .steps .sum {
+  font-weight: 600;
+}
+.synergies .plainList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.synergies .theirPair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+.synergies .theirPair > * + * {
+  margin-top: 0;
+}
+.synergies .theirPair .end {
+  margin-inline-start: auto;
+}
+.synergies .theirPair .theirLabels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  width: 100%;
+}
+.synergies .matchups {
+  width: max-content;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+.synergies .matchups li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.synergies .matchups .missing {
+  color: var(--mine);
+  white-space: nowrap;
+}
+.synergies .rate {
+  margin-inline-start: 6px;
+}
+.synergies .matrix .rate {
+  margin-inline-start: 0;
+}
+.synergies .met {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.synergies .tag {
+  padding: 0 6px;
+  font-size: 12px;
+  white-space: nowrap;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+}
+.synergies .tag.own {
+  color: var(--mine);
+  border-color: var(--mine);
+}
+.synergies .rules,
+.synergies .checks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.synergies .rules li,
+.synergies .ruleForm,
+.synergies .checks li,
+.synergies .foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.synergies .rules .end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+.synergies .rules .joint,
+.synergies .ruleForm .joint {
+  color: var(--ink-dim);
+}
+.synergies .ruleForm select {
+  max-width: 180px;
+}
+.synergies .checks li {
+  justify-content: space-between;
+}
+.synergies .foot {
+  justify-content: space-between;
+  border-bottom: 0;
+}
+.synergies .matrix {
+  table-layout: fixed;
+}
+.synergies .matrix td,
+.synergies .matrix thead th {
+  text-align: center;
+}
+.synergies .matrix thead th,
+.synergies .matrix tbody th {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.synergies .matrix button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  height: auto;
+  padding: 3px 0;
+}
+.synergies .matrix button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--head);
+}
+.synergies .matrix small {
+  display: block;
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+.synergies .matrix .own {
+  background: var(--raise);
+}
+.synergies .duoOpen .wonTogether {
+  font-size: 15px;
+}
+.synergies .duoOpen .wonTogether .mono {
+  font-size: 24px;
+}
+.synergies .duoOpen header .verdict {
+  margin-inline-start: auto;
+  font-size: 12px;
+  color: var(--ink-head);
+}
+.synergies .duoOpen header .verdict.stands {
+  font-weight: 600;
+  color: var(--mine);
+}

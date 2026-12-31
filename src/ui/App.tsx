@@ -21,6 +21,7 @@ import { Reality } from './pages/Reality'
 import { LiveContext, LiveEntry, useLiveMatch } from './matches/live'
 import { Settings } from './pages/Settings'
 import { Setup } from './pages/Setup'
+import { Synergies } from './pages/Synergies'
 import { Teams } from './pages/Teams'
 import { FIRST_VIEW, Statistics } from './pages/Statistics'
 import { Shell, TEAM_PAGES, type Area, type Page, type SoloPage } from './Shell'
@@ -227,6 +228,7 @@ export function App() {
           {teamPage === 'matches' && <Matches {...forTeams} />}
           {teamPage === 'labels' && <Labels {...forTeams} />}
           {teamPage === 'maths' && <Maths {...forTeams} />}
+          {teamPage === 'synergies' && <Synergies {...forTeams} />}
         </TeamTabs>
       )}
       {page === 'settings' && (
