@@ -127,13 +127,6 @@
       "when": 1798689821746,
       "tag": "0017_blind_lane",
       "breakpoints": true
-    },
-    {
-      "idx": 18,
-      "version": "6",
-      "when": 1798690680202,
-      "tag": "0018_lane_stat",
-      "breakpoints": true
     }
   ]
 }
