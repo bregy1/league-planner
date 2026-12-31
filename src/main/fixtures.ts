@@ -17,6 +17,7 @@ import { dayOf, isArchived } from '../core/team'
 import type { Champion } from '../core/types'
 import type { Store } from '../data/store'
 import type { Clock } from '../sources/limiter'
+import { logStep } from './log'
 import { enemiesInOrder } from './roster'
 import type { TeamLoad } from './teamLoad'
 
@@ -78,8 +79,23 @@ export function createFixtures({ store, teamLoad, clock, changed }: Parts) {
       return { ok: true, id }
     },
 
+    /** spec: MATCH-013 */
+    async getLive(): Promise<Fixture | null> {
+      const id = await store.fixtures.live()
+      return id === null ? null : ((await store.fixtures.list()).find((each) => each.id === id) ?? null)
+    },
+
+    /** spec: MATCH-013.S2, MATCH-013.S4 — null closes it. One that was deleted in the meantime changes nothing. */
+    async setLive(id: string | null): Promise<void> {
+      if (id !== null && !(await store.fixtures.list()).some((each) => each.id === id)) return
+      await store.fixtures.setLive(id, clock.now())
+      logStep('live', id === null ? 'closed' : 'set')
+      changed()
+    },
+
     /** spec: MATCH-005.S2 */
     async removeFixture(id: string): Promise<void> {
+      if ((await store.fixtures.live()) === id) logStep('live', 'closed')
       await store.fixtures.remove(id)
       matchDaysChanged()
     },

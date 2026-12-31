@@ -15,7 +15,9 @@ import {
   sortGroups,
   type Game,
 } from '../core/stats'
+import { matchupsOf as pairsOf } from '../core/advice'
 import { blindOf, blindRates } from '../core/blind'
+import { blindPicks } from '../core/blindPick'
 import { createCounters, strengths, turnedRound, type Strengths } from '../core/counters'
 import { guideAddress } from '../core/guide'
 import { learningPlan, poolMembers, poolNumbers, poolOffer, type PoolMember } from '../core/pool'
@@ -24,6 +26,7 @@ import type {
   Account,
   AddResult,
   AppState,
+  BlindPick,
   Champion,
   ChampionPage,
   ChampionPool,
@@ -398,6 +401,44 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
         hasPool: own.length > 0,
         public: await publicState(members, own),
         general: enemy && (await generalCounters(base, role, enemy)),
+      }
+    },
+
+    /** spec: CNTR-017 */
+    async getBlindPick(wantedRole: Role | null, wanted: { role: Role; champion: number }[]): Promise<Empty | BlindPick> {
+      const found = await select({ period: 'all', queue: null, role: null })
+      if (found.kind === 'empty') return found
+      const { games } = found
+      const strength = strengths(await store.championStats())
+      const { average, members } = await membersOf(store, games, strength, clock.now())
+      const names = new Map((await store.champions()).map((champion) => [champion.id, champion]))
+      // A champion of the stored games may be missing in the list of the current patch.
+      for (const { champion } of [...members, ...games]) if (!names.has(champion.id)) names.set(champion.id, champion)
+      const mainRole = usualRole(members, (each) => games.filter(({ opponent, role }) => opponent && role === each).length)
+      const role = wantedRole ?? mainRole
+      const pool = members.filter((member) => member.role === role)
+      const picks = wanted.flatMap((pick) => {
+        const champion = names.get(pick.champion)
+        return champion && pick.role !== role ? [{ role: pick.role, champion }] : []
+      })
+      const played = games.filter((game) => game.role === role).map(({ champion }) => champion.id)
+      const ids = new Set([...strength.common(role), ...pool.map(({ champion }) => champion.id), ...played])
+      const champions = [...ids].flatMap((id) => names.get(id) ?? [])
+      const values = await store.matchupValues([...new Set([...champions, ...picks.map(({ champion }) => champion)].map(({ id }) => id))])
+      const loads = (await store.publicLoads()).filter((load) => load.loadedAt !== null && load.role === role)
+      const loaded = new Set(loads.map(({ championId }) => championId))
+      const rows = blindPicks({ role, picks, champions, pool, average, games, strength, blind: blindOf(values), matchup: pairsOf(values), loaded })
+      const shown = champions.map((champion) => ({ champion, role }))
+      return {
+        kind: 'blind',
+        role,
+        mainRole,
+        picks,
+        hasPool: pool.length > 0,
+        ...rows,
+        average,
+        ask: pool.find(({ champion }) => !loaded.has(champion.id))?.champion.id ?? null,
+        public: await publicStateOf(store, counterLoad.isRunning(), members, shown),
       }
     },
 

@@ -1,11 +1,13 @@
 import { Activity, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { FIRST_FILTERS, type AppState, type Champion, type Filters, type Screen } from '../core/types'
 import { AddAccount } from './AddAccount'
+import { FIRST_BLIND_VIEW } from './blind'
 import { TeamTabs } from './comparison/Tabs'
 import { FIRST_COUNTER_VIEW } from './counters'
 import { CrashNotice } from './CrashNotice'
 import { FIRST_POOL_VIEW } from './MyChampions'
 import type { OpensChampions } from './PageBar'
+import { BlindPick } from './pages/BlindPick'
 import { ChampionPage } from './pages/ChampionPage'
 import { CounterPick } from './pages/CounterPick'
 import { DataProblem } from './pages/DataProblem'
@@ -15,6 +17,7 @@ import { Matches } from './pages/Matches'
 import { Overview } from './pages/Overview'
 import { Pool } from './pages/Pool'
 import { Reality } from './pages/Reality'
+import { LiveContext, LiveEntry, useLiveMatch } from './matches/live'
 import { Settings } from './pages/Settings'
 import { Setup } from './pages/Setup'
 import { Teams } from './pages/Teams'
@@ -43,7 +46,9 @@ export function App() {
   const [view, setView] = useState(FIRST_VIEW)
   const [poolView, setPoolView] = useState(FIRST_POOL_VIEW)
   const [counterView, setCounterView] = useState(FIRST_COUNTER_VIEW)
+  const [blindView, setBlindView] = useState(FIRST_BLIND_VIEW)
   const [teamView, setTeamView] = useState(FIRST_TEAM_VIEW)
+  const live = useLiveMatch(teamView)
   const entries = useEntries()
   const [opened, setOpened] = useState<Opened | null>(null)
   const wayBack = useWayBack(opened !== null)
@@ -143,10 +148,19 @@ export function App() {
     setView({ ...view, grouping: 'champion', champion: null })
     go('statistics')
   }
+  const liveOpen = page === 'matches' && teamView.tab === null && live.fixture !== null && teamView.fixture?.id === live.fixture.id
+  /** spec: MATCH-013.S3 */
+  function openLive() {
+    setOpened(null)
+    setTeamView((now) => ({ ...now, tab: null, fixture: { id: live.fixture!.id, game: live.game } }))
+    go('matches')
+  }
   return (
+    <LiveContext value={live}>
     <Shell
       page={page}
-      inTab={teamPage !== undefined && teamView.tab !== null}
+      inTab={liveOpen || (teamPage !== undefined && teamView.tab !== null)}
+      live={<LiveEntry live={live} current={liveOpen} onOpen={openLive} />}
       onPage={choose}
       area={area}
       onArea={(next) => go(last[next])}
@@ -192,6 +206,18 @@ export function App() {
           <CounterPick {...forPage} view={counterView} onView={setCounterView} entries={entries} onPool={() => go('pool')} />
         </Activity>
       )}
+      {page === 'blind' && (
+        <BlindPick
+          {...forPage}
+          view={blindView}
+          onView={setBlindView}
+          // spec: CNTR-017.S2 — a known lane opponent is a counter pick.
+          onCounter={(role) => {
+            setCounterView({ ...FIRST_COUNTER_VIEW, role })
+            go('counter')
+          }}
+        />
+      )}
       {page === 'reality' && <Reality accounts={accounts} sync={sync} locale={locale} onAdd={add} />}
       {teamPage && (
         <TeamTabs {...forTeams} page={teamPage} sidebar={profileAccounts}>
@@ -211,5 +237,6 @@ export function App() {
         />
       )}
     </Shell>
+    </LiveContext>
   )
 }

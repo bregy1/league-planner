@@ -28,6 +28,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 | SCR-champion | Champion | STAT | An own champion on SCR-overview, SCR-statistics or SCR-pool |
 | SCR-pool | Champion pool | POOL | Sidebar, group "Champions" |
 | SCR-counter | Counter pick | CNTR | Sidebar, group "Champions" |
+| SCR-blind | Blind pick | CNTR | Sidebar, group "Champions", below "Counter pick" |
 | SCR-reality | Reality check | REAL | Sidebar, area Solo, last entry |
 | SCR-teams | Teams | SCOUT | Sidebar, area Team, group "Prepare" |
 | SCR-facts | Face-off | SCOUT, DRAFT | Sidebar, area Team, group "Prepare" |
@@ -52,9 +53,10 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 
 ### SCR-shell Frame
 - **Purpose:** navigation, whose data, how fresh.
-- **Requirements:** SET-003, SET-005, SET-012, ACC-002 to ACC-011, ACC-014, SCOUT-021
+- **Requirements:** SET-003, SET-005, SET-012, ACC-002 to ACC-011, ACC-014, SCOUT-021, MATCH-013
 - **States:**
   - **default:** switch between Solo and Team; in Solo account boxes with checkbox, name, rank; status bar with patch, stored matches, sources, last update
+  - **a live match:** in Team, above all groups, an entry with "Live", the other team, the number of the game and how far its draft is, and an X that closes it; it opens the draft as it was left and is marked as the current page while that draft is open
   - **account not found:** field for the current Riot ID in its box (SET-004)
   - **matches missing:** the status bar says how many will be tried again and how many are not available
   - **empty:** no account: only "Add account"
@@ -140,6 +142,21 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **loading:** the values so far, and how many champions are loaded
   - **error, offline:** stored values with their age, and which source is missing
 
+### SCR-blind Blind pick
+- **Purpose:** I pick before my lane opponent, what do I take?
+- **Reached from:** the sidebar, group "Champions", below "Counter pick"
+- **Requirements:** CNTR-017
+- **States:**
+  - **default:** at the top my lane, their picks (up to four, none for my lane, the jungler offered first) and a line that leads to the counter pick; the recommendation large, with every part of its number and up to two more good ones; below it the tabs "From my pool" and "In general" with a table: verdict (blind, ok, wait), chance to be countered, picked blind, one column per enemy pick, my results, total
+  - **no good blind pick:** "No good blind pick", to pick late, and the one that loses least
+  - **in general:** every champion of the lane without my results, those of my pool marked; a switch "All" or "In my pool"
+  - **no champion of mine in the lane:** a sentence says so, and "In general" is shown
+  - **a pick entered for the lane chosen now:** it does not count and waits; the line under the picks names it
+  - **too few public games:** "too few games", at the end, without a total
+  - **numbers not loaded:** "not loaded", at the end; below the table how many there are
+  - **empty:** without a stored game as on SCR-counter
+  - **loading, offline:** as on SCR-counter
+
 ### SCR-teams Teams
 - **Purpose:** who is our team, who is the next opponent, and is their data there?
 - **Reached from:** the sidebar, area Team
@@ -162,8 +179,10 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-facts Face-off
 - **Purpose:** before the draft: how do we win, with which champions, and against what?
 - **Reached from:** the sidebar, area Team; "Face-off" at a team on SCR-teams and at a match on SCR-match
-- **Requirements:** SCOUT-012, SCOUT-013, SCOUT-020, SCOUT-023, SCOUT-025 to SCOUT-030, SCOUT-033 to SCOUT-036, DRAFT-008, STAT-031 (icon beside each name in the part "Players", both teams)
+- **Requirements:** SCOUT-012, SCOUT-013, SCOUT-020, SCOUT-023, SCOUT-025 to SCOUT-030, SCOUT-033 to SCOUT-036, DRAFT-008, MATCH-013, STAT-031 (icon beside each name in the part "Players", both teams)
 - **States:**
+  - **the second team has a match to come:** "Set live" in the head
+  - **the live match is against a team shown:** "Back to the live match" in the head
   - **default, one team:** on top the own team and a field for a second one, with the team of the next match as a button; below four parts, one at a time: "What we bring", "Champions", "Facts", "Players"
   - **two teams:** both on top in their colours, the second one with the next match and an X, always in the same size; the first part is "How we win" with a plan for each team, the five lanes, and what each team brings; "Champions" has the win rates of blind picks; "Include our results" at the top
   - **one team hidden:** the other one alone over the whole width, with a button that brings the hidden one back
@@ -194,8 +213,9 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-matches Matches
 - **Purpose:** which matches do we have, how did they go, and how do I start a new one?
 - **Reached from:** the sidebar, area Team
-- **Requirements:** MATCH-001, MATCH-005 to MATCH-007
+- **Requirements:** MATCH-001, MATCH-005 to MATCH-007, MATCH-013
 - **States:**
+  - **set live:** "Set live" at every match that is shown with its games; the live one says "Live" in its place
   - **default:** the form for a new match, our games together, all matches with the picks of every game; a click anywhere opens the match, or the game that was clicked; every game can be removed
   - **no match yet:** a sentence and the form
   - **no enemy team or no own team:** what is missing, with a button to SCR-teams
@@ -203,9 +223,13 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-match Match with its draft
 - **Purpose:** what do we ban and pick now, against exactly this team?
 - **Reached from:** a match on SCR-matches; "Open the match" on SCR-facts (without a match it is "New match" and leads to SCR-matches)
-- **Requirements:** MATCH-002 to MATCH-004, MATCH-008 to MATCH-012, DRAFT-001 to DRAFT-007, DRAFT-009 to DRAFT-018, SCOUT-018, SCOUT-020
+- **Requirements:** MATCH-002 to MATCH-004, MATCH-008 to MATCH-013, DRAFT-001 to DRAFT-007, DRAFT-009 to DRAFT-021, SCOUT-018, SCOUT-020
 - **States:**
+  - **live or not:** "Set live" in the head, in a window narrower than 1600 only as a ring with a dot (named on hover and for screen readers), so that the head stays one line high; in the live match "Live", "Close live match" and "Face-off" with its word. When another match was live until now, one line says which one is no longer live
   - **default:** as in the champion select: our team on the left, theirs on the right, bans above, the picks in the order in which they were made; in the middle whose turn it is in the colour of that team with "Undo", the field for the next champion, and the advice, whose rows say which role can pick early and which should wait; the questions below
+  - **blind lane:** while two or more of our roles are open and at least one of them has no opponent yet, one row with a button for each such role (symbol and name), the proposed one pressed, and in a few words why; with only one such role, the role without a button. At our bans it stands above the advice, at picks below it
+  - **our bans 1 to 3:** the rows of the bans say their kind in short words ("target ban", "OP pick", "guards first pick"); below the large one a list "OP picks this patch" with role, games, who knows the champion, and the win rate of everybody; with older numbers it names their patch; without public numbers it is not there
+  - **our bans 4 and 5:** above the advice a list "Protect blind <lane>", which names our champion it protects ("answers to <champion>"), with what their player knows that is ahead of it, or a line that no ban stands out; below it, if anything, a list "Into our comp" with the picks each champion is good against, marked with their lane symbol
   - **nothing stands out:** a sentence in place of the advice
   - **draft complete:** both teams, the kind of damage, and the buttons for the result
   - **without a draft:** only the results, with a button to add the draft

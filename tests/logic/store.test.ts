@@ -202,7 +202,8 @@ it('@spec ACC-013.S1 a data file of the version before keeps every account and m
   expect((await store.courses(['acc'])).filter(({ state }) => state === 'open')).toHaveLength(300)
   store.close()
   const after = new Database(file, { readonly: true })
-  expect(after.pragma('user_version', { simple: true })).toBe(17)
+  const all = JSON.parse(readFileSync('drizzle/meta/_journal.json', 'utf8')) as { entries: unknown[] }
+  expect(after.pragma('user_version', { simple: true })).toBe(all.entries.length)
   after.close()
 })
 

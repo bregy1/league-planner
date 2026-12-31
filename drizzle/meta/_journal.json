@@ -113,6 +113,27 @@
       "when": 1798686821487,
       "tag": "0015_account_rank",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1798689442252,
+      "tag": "0016_live_match",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1798689821746,
+      "tag": "0017_blind_lane",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1798691381728,
+      "tag": "0018_player_icon",
+      "breakpoints": true
     }
   ]
 }

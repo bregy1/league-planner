@@ -69,7 +69,7 @@
 /* Every part has its own place, so that a box keeps its size whatever is in it. spec: SCOUT-025.S6 */
 .an-team {
   display: grid;
-  grid-template: 'team day match hide close' 30px / fit-content(46%) minmax(0, 1fr) auto auto auto;
+  grid-template: 'team day match hide close' 30px / fit-content(39%) minmax(0, 1fr) auto auto auto;
   align-items: center;
   gap: 4px 8px;
   height: 46px;
@@ -100,6 +100,12 @@
 }
 .an-team > small {
   grid-area: day;
+}
+/* In one line there is room for the day only. */
+@media (min-width: 1181px) and (max-width: 1599px) {
+  .an-team > small > span {
+    display: none;
+  }
 }
 .an-team > small:only-child {
   grid-column: 1 / -1;

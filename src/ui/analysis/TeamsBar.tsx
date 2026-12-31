@@ -61,7 +61,8 @@ export function TeamsBar({ choices, analysed, hidden, page, onChoose, onHide, on
         ) : (
           match && (
             <small title={t(isNext ? 'over.next' : 'over.last', { day: shownDay(locale, match.date) })}>
-              {matchDay(i18n.language, match.date)}, {inDays(t, locale, match.daysLeft)}
+              {matchDay(i18n.language, match.date)}
+              <span>, {inDays(t, locale, match.daysLeft)}</span>
             </small>
           )
         )}

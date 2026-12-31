@@ -1,0 +1,13 @@
+{
+  "live.match": "Live match",
+  "live.mark": "Live",
+  "live.set": "Set live",
+  "live.close": "Close live match",
+  "live.back": "Back to the live match",
+  "live.progress": "Game {{n}} · {{progress}}",
+  "live.ban": "Bans {{n}} of 10",
+  "live.pick": "Picks {{n}} of 10",
+  "live.locked": "All ten locked",
+  "live.noDraft": "No draft",
+  "live.gone": "The match against {{name}} is no longer live."
+}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Fixture } from '../../core/fixture'
 import { dayOf } from '../../core/team'
@@ -9,6 +9,7 @@ import type { TeamProps } from '../teams'
 import { useAnswer } from '../useAnswer'
 import { useNow } from '../useNow'
 import { again, forget, inTurn, move, settled, unsaved } from './keeper'
+import { LiveContext } from './live'
 import { MatchCard } from './MatchCard'
 import { NewMatch } from './NewMatch'
 import { Together } from './Together'
@@ -36,6 +37,7 @@ export function MatchList({ status, sync, locale, view, onView, onPage }: TeamPr
   const page = useAnswer(() => settled().then(async () => ({ ...(await window.api.getFixtures()), times })), [sync, status, times, open])
   const today = dayOf(useNow())
   const attempt = pictureAttempt(status, sync)
+  const live = useContext(LiveContext)
   useEffect(() => {
     // The way back from a match ends here: its button is gone.
     if (isFocusLost()) title.current?.focus({ preventScroll: true })
@@ -57,6 +59,12 @@ export function MatchList({ status, sync, locale, view, onView, onPage }: TeamPr
       setFailed(true)
     }
     setTimes((before) => before + 1)
+  }
+  /** spec: MATCH-013.S1 */
+  async function setLive(id: string) {
+    const next = await live.set(id)
+    setFailed(!next)
+    if (next) show(id, gameToOpen(next))
   }
   /** spec: MATCH-002.S2 */
   async function removeGame({ id }: Fixture, n: number) {
@@ -109,6 +117,8 @@ export function MatchList({ status, sync, locale, view, onView, onPage }: TeamPr
               older={i >= WHOLE}
               onOpen={(game = gameToOpen(fixture)) => show(fixture.id, game)}
               onDelete={() => void remove(fixture)}
+              isLive={live.fixture?.id === fixture.id}
+              onLive={() => void setLive(fixture.id)}
               // Until the list is new, a number can mean another game. While an entry waits, no number may change.
               canMove={!moving && page.times === times && !open.includes(fixture.id)}
               onRemove={(game) => void removeGame(fixture, game)}
