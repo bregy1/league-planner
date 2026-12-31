@@ -13,7 +13,7 @@
 | MATCH | Matches | Matches in the leagues with their games, drafts and results | v2 | MVP | implemented |
 | SCOUT | Enemy team and comparison | Compare the own team with the next opponent before match day | v2 | MVP | implemented |
 | SYN | Synergies | Which champions go together, what answers them, and what a team lacks | v2 | MVP | approved |
-| ASK | AI analysis | A prompt with both teams for any AI, and its answer beside our numbers | v2 | MVP | draft |
+| ASK | AI analysis | A prompt with both teams for any AI, and its answer beside our numbers | v2 | MVP | approved |
 | LOOK | Account lookup | Look at other people's accounts, keep friends, let the rest go | v2 | later | not started |
 | GAME | One game in detail | Everything about one finished game, opened from the last games: both teams, and one value at a time for all ten players | after the release | low | not started |
 | REVW | Game review with AI | Explain a finished game, explain draft suggestions | v3 | later | not started |

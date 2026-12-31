@@ -11,7 +11,7 @@ The app writes a prompt, the player gives it to any AI they like and pastes the 
 ## Requirements
 
 ### ASK-001 Prompt for the two teams
-- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Status:** approved · **Priority:** MVP · **Since:** —
 - **Requirement:** WHEN the player chooses "Copy prompt" on the part "AI analysis" of SCR-facts, THE SYSTEM SHALL copy one text with the task, what is known about both teams, and the form of the answer.
 - **Rationale:** The boss, 2026-12-29: "Export to prompt", with the data of the teams, what the AI shall do, and the format of the answer.
 - **Scenarios:**
@@ -25,7 +25,7 @@ The app writes a prompt, the player gives it to any AI they like and pastes the 
   - **S8** Given a known name of a player, an account or a team in the own question or in the name of an own label, then the role or "our team" and "their team" stand there instead.
 
 ### ASK-002 What the AI is asked
-- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Status:** approved · **Priority:** MVP · **Since:** —
 - **Requirement:** THE SYSTEM SHALL let the player choose which of the four questions go into the prompt: bans, first picks, win conditions, and what to practise until the match.
 - **Rationale:** A short prompt gets a better answer, and a day before the match nobody practises any more.
 - **Scenarios:**
@@ -35,7 +35,7 @@ The app writes a prompt, the player gives it to any AI they like and pastes the 
   - **S4** Given the language of the app is German, then the AI is asked to answer in German, with the terms of the game in English.
 
 ### ASK-003 Paste the answer
-- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Status:** approved · **Priority:** MVP · **Since:** —
 - **Requirement:** WHEN the player pastes the answer of the AI, THE SYSTEM SHALL read the part in the asked form, check it, and show it as the analysis of these two teams.
 - **Rationale:** The boss, 2026-12-29: "The answer (JSON) is imported and shown in a new tab 'AI analysis'".
 - **Scenarios:**
@@ -47,7 +47,7 @@ The app writes a prompt, the player gives it to any AI they like and pastes the 
   - **S6** Given an older analysis of the same two teams, then the new one stands first and the older one stays, up to five.
 
 ### ASK-004 The analysis beside our numbers
-- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Status:** approved · **Priority:** MVP · **Since:** —
 - **Requirement:** THE SYSTEM SHALL show the analysis with a mark that an AI wrote it, and beside each champion what the stored matches say about it.
 - **Rationale:** An AI sounds sure even when it is wrong; with the number beside it, everybody sees at once what to trust. ADR-0005: maths decides, AI explains.
 - **Scenarios:**
@@ -59,7 +59,7 @@ The app writes a prompt, the player gives it to any AI they like and pastes the 
   - **S6** Given the draft advice, the ban list or any other number of the app, then nothing of the analysis goes into it.
 
 ### ASK-005 Stored on this PC only
-- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Status:** approved · **Priority:** MVP · **Since:** —
 - **Requirement:** THE SYSTEM SHALL keep an analysis in the data file of this PC until the player deletes it, and send neither prompt nor answer anywhere.
 - **Rationale:** The boss, 2026-12-29: "Stored on this PC only, nothing to share".
 - **Scenarios:**
