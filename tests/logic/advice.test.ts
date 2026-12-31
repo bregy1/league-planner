@@ -4,6 +4,7 @@ import { NEW_CHAMPION, type ComparePlayer } from '../../src/core/compare'
 import type { StoredValue } from '../../src/core/counters'
 import type { Entry, FixtureGame, Side } from '../../src/core/fixture'
 import { ROLES, type Role } from '../../src/core/match'
+import type { Held } from '../../src/core/types'
 import { champions, named, NOW, person, record, strengthOf, value } from './sides'
 
 const id = (name: string) => named(name).id
@@ -23,13 +24,15 @@ interface Setting {
   gone?: string[]
   roles?: Record<string, Role>
   damage?: Record<string, Damage>
+  /** What the player of the app does not want. */
+  held?: Record<string, Held>
 }
 
 const pick = (side: Side, ...names: string[]): Entry[] => names.map((name) => ({ kind: 'pick', side, champion: id(name) }))
 const ban = (side: Side, ...names: string[]): Entry[] => names.map((name) => ({ kind: 'ban', side, champion: id(name) }))
 const matchupValue = ([own, role, enemy, opponentRole, points]: Matchup): StoredValue => ({ ...value(own, enemy, points, 0, role), opponentRole })
 
-function inputOf({ us = {}, them = {}, matchups = [], general = {}, usual = {}, log = [], gone = [], roles = {}, damage = {} }: Setting): AdviceInput {
+function inputOf({ us = {}, them = {}, matchups = [], general = {}, usual = {}, log = [], gone = [], roles = {}, damage = {}, held }: Setting): AdviceInput {
   const game: FixtureGame = { number: 2, first: 'us', result: null, log, roles: Object.fromEntries(Object.entries(roles).map(([name, role]) => [id(name), role])), notes: {} }
   const before: FixtureGame = { number: 1, first: 'us', result: null, log: pick('them', ...gone), roles: {}, notes: {} }
   return {
@@ -42,6 +45,7 @@ function inputOf({ us = {}, them = {}, matchups = [], general = {}, usual = {}, 
     damage: new Map(Object.entries(damage).map(([name, each]) => [id(name), each])),
     now: NOW,
     ownResults: true,
+    held: held && new Map(Object.entries(held).map(([name, each]) => [id(name), each])),
   }
 }
 const advise = (setting: Setting) => adviseDraft(inputOf(setting))
@@ -108,6 +112,89 @@ describe('the value of a pick', () => {
     expect(roleOf(advise(top), 'TOP').contested).toBe(false)
     const filled = advise({ ...top, them, log: pick('them', 'Vi'), roles: { Vi: 'JUNGLE' } })
     expect(roleOf(filled, 'TOP').contested).toBe(false)
+  })
+})
+
+describe('champions the player of the app does not want', () => {
+  const me = (setting: Setting): Setting => ({ ...setting, us: Object.fromEntries(Object.entries(setting.us!).map(([role, player]) => [role, { ...player, me: role === 'TOP' }])) })
+  /** Gnar is far ahead in our top lane, and two more roles of both sides are open. */
+  const three: Setting = me({
+    ...top,
+    us: {
+      TOP: person('A', [...record('Gnar', 40, 28), ...record('Ornn', 30, 20), ...record('Jax', 20, 8), ...record('Teemo', 3, 1)]),
+      JUNGLE: person('B', [...record('Vi', 30, 18, 'JUNGLE'), ...record('Sejuani', 20, 8, 'JUNGLE')]),
+      MIDDLE: person('C', [...record('Gnar', 20, 14, 'MIDDLE'), ...record('Ahri', 20, 9, 'MIDDLE')]),
+    },
+    them: { ...top.them, JUNGLE: person('Y', [...record('Elise', 20, 10, 'JUNGLE'), ...record('Gnar', 5, 3, 'JUNGLE')]) },
+    general: { Gnar: 3, Ornn: 3 },
+  })
+  const without = (options: Option[]) => options.filter(({ held }) => !held)
+
+  it('@spec DRAFT-022.S1 the next one is named as if it did not exist, and it stands at the end with its status', () => {
+    expect(roleOf(advise(three), 'TOP').best!.champion.name).toBe('Gnar')
+    for (const status of ['bad', 'parked'] as const) {
+      const advice = advise({ ...three, held: { Gnar: status } })
+      const row = roleOf(advice, 'TOP')
+      expect(row.best!.champion.name).toBe('Ornn')
+      expect(namesOf(row.close)).not.toContain('Gnar')
+      expect(row.options.map(({ champion, held }) => [champion.name, held])).toEqual([['Ornn', undefined], ['Jax', undefined], ['Teemo', undefined], ['Gnar', status]])
+      // Its own numbers stay what they are.
+      expect(row.options.at(-1)).toEqual({ ...option(advise(three), 'Gnar'), held: status })
+    }
+  })
+
+  it('@spec DRAFT-022.S1 everything that is said to this player is what it would be without the champion', () => {
+    // A ban takes Gnar from the player as well. Nobody else here plays it, so nothing else differs.
+    const alone = { ...three, us: { ...three.us, MIDDLE: person('C', record('Ahri', 20, 9, 'MIDDLE')) }, them: top.them }
+    const [held, banned] = [advise({ ...alone, held: { Gnar: 'bad' } }), advise({ ...alone, log: ban('them', 'Gnar') })]
+    const said = ({ picks, early, risk, blind, strong }: DraftAdvice) => ({ picks: picks.map((row) => ({ ...row, options: without(row.options) })), early, risk, blind, strong })
+    expect(said(held)).toEqual(said(banned))
+    expect(namesOf(advise(alone).risk)).toContain('Gnar')
+    expect(JSON.stringify(held.early) + JSON.stringify(held.risk) + JSON.stringify(held.blind)).not.toContain('Gnar')
+  })
+
+  it('@spec DRAFT-012 DRAFT-022.S1 the values of all other champions, and what is said about the enemy, stay the same', () => {
+    const [before, after] = [advise(three), advise({ ...three, held: { Gnar: 'bad' } })]
+    const values = (advice: DraftAdvice) => advice.picks.map(({ role, options }) => [role, Object.fromEntries(options.map(({ champion, value }) => [champion.name, value]))])
+    expect(values(after)).toEqual(values(before))
+    const about = ({ places, ban, comp, damage, lacks }: DraftAdvice) => ({ places, comp, damage, lacks, ban: ban.map(({ kinds: _, ...row }) => row) })
+    expect(about(after)).toEqual(about(before))
+  })
+
+  it('@spec DRAFT-022.S2 what nobody has chosen changes nothing', () => {
+    // Never played lately, so the app parks it, and no choice of the player says so.
+    expect(advise({ ...three, held: {} })).toEqual(advise(three))
+  })
+
+  it('@spec DRAFT-022.S3 another player of the team keeps the champion', () => {
+    const [before, after] = [advise(three), advise({ ...three, held: { Gnar: 'bad' } })]
+    expect(roleOf(before, 'MIDDLE').best!.champion.name).toBe('Gnar')
+    expect(roleOf(after, 'MIDDLE')).toEqual(roleOf(before, 'MIDDLE'))
+    // Without me in the line-up the choice counts for nobody.
+    const others = { ...three, us: { ...three.us, TOP: { ...three.us!.TOP!, me: false } } }
+    expect(advise({ ...others, held: { Gnar: 'bad' } })).toEqual(advise(others))
+  })
+
+  it('@spec DRAFT-022.S4 picked all the same, every number counts it as before', () => {
+    const picked = { ...three, log: [...pick('us', 'Gnar'), ...pick('them', 'Darius')], roles: { Gnar: 'TOP' as const } }
+    expect(place(advise({ ...picked, held: { Gnar: 'bad' } }), 'us', 'TOP').champion!.name).toBe('Gnar')
+    expect(advise({ ...picked, held: { Gnar: 'bad' } })).toEqual(advise(picked))
+  })
+
+  it('@spec DRAFT-022.S1 with nothing else left that is known, it says so', () => {
+    const only = me({ ...top, us: { TOP: person('A', [...record('Gnar', 40, 28), ...record('Teemo', 3, 1)]) } })
+    const row = roleOf(advise({ ...only, held: { Gnar: 'bad' } }), 'TOP')
+    expect(row).toMatchObject({ missing: 'held', best: null, close: [], behind: null })
+    expect(namesOf(row.options)).toEqual(['Teemo', 'Gnar'])
+    expect(roleOf(advise({ ...only, held: { Teemo: 'bad' } }), 'TOP')).toMatchObject({ missing: null })
+  })
+
+  it('@spec DRAFT-022 a strong champion of the patch does not name the player for it', () => {
+    const input = inputOf({ ...three, held: { Gnar: 'bad' } })
+    const strength = { ...input.strength, common: (role: Role) => (role === 'TOP' ? [id('Gnar')] : []), record: () => ({ games: 1_000_000, wins: 540_000 }) }
+    const knownBy = (held: AdviceInput['held']) => adviseDraft({ ...input, strength, held }).strong[0]!.knownBy.map(({ player }) => player.name)
+    expect(knownBy(undefined)).toEqual(['A', 'C'])
+    expect(knownBy(input.held)).toEqual(['C'])
   })
 })
 

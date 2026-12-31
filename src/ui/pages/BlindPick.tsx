@@ -2,12 +2,14 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { isGoodBlind, losesLeast } from '../../core/blindPick'
 import { ROLES, type Role } from '../../core/match'
+import { heldLast } from '../../core/pool'
 import { MOST_PLAYED } from '../../core/strong'
 import { PUBLIC_SOURCES, TIE, type BlindEnemy, type BlindPick as Answer, type BlindPickRow, type BlindVerdict, type Champion as ChampionData, type SourceStatus } from '../../core/types'
 import { OFFERED, type BlindSlot, type BlindView } from '../blind'
 import { Champion, Portrait } from '../Champion'
 import { ChampionSearch } from '../ChampionSearch'
 import { oneDecimal } from '../counters'
+import { HeldMark } from '../HeldMark'
 import { counteredShare } from '../matches/words'
 import { NoNumbers } from '../NoNumbers'
 import { PageBar, pictureAttempt, type PageProps } from '../PageBar'
@@ -64,11 +66,13 @@ export function BlindPick({ view, onView, onCounter, ...page }: Props) {
   const rows = tab === 'mine' ? data.mine : data.general
   const best = rows.find(isGoodBlind)
   const shown = best ?? losesLeast(rows)
+  // spec: POOL-012.S3 — there can be numbers, and still nobody to name.
+  const nobody = rows.length > 0 && rows.every(({ held }) => held) ? t('pool.onlyBad') : t(`blindPick.noNumbers.${tab}`)
   const said = best
     ? t('blindPick.said', { name: best.champion.name, rate: show(t, locale, 'winRate', best.total), lane: t(`role.${data.role}`) })
     : shown
       ? t('blindPick.said.none', { lane: t(`role.${data.role}`) })
-      : t(`blindPick.noNumbers.${tab}`)
+      : nobody
   return (
     <>
       <PageBar
@@ -79,7 +83,7 @@ export function BlindPick({ view, onView, onCounter, ...page }: Props) {
         picture={shown?.champion}
       >
         <Setup {...{ lane, champions, view, onView, onCounter, attempt }} mainRole={data.mainRole} />
-        <Lead {...{ data, tab, rows, best, attempt, locale }} onGeneral={() => onView({ ...view, tab: 'general' })} />
+        <Lead {...{ data, tab, rows, best, nobody, attempt, locale }} onGeneral={() => onView({ ...view, tab: 'general' })} />
       </PageBar>
       <p className="said" role="status">
         {said}
@@ -363,13 +367,15 @@ interface LeadProps {
   tab: BlindView['tab']
   rows: BlindPickRow[]
   best: BlindPickRow | undefined
+  /** Why there is not even one that loses least. */
+  nobody: string
   onGeneral(): void
   attempt: string
   locale: string
 }
 
-/** The recommendation, or why there is none. spec: CNTR-017.S4, CNTR-017.S5 */
-function Lead({ data, tab, rows, best, onGeneral, attempt, locale }: LeadProps) {
+/** The recommendation, or why there is none. spec: CNTR-017.S4, CNTR-017.S5, CNTR-017.S8 */
+function Lead({ data, tab, rows, best, nobody, onGeneral, attempt, locale }: LeadProps) {
   const { t } = useTranslation()
   const reasons = useReasons(data.picks, locale)
   const lane = t(`role.${data.role}`)
@@ -386,7 +392,7 @@ function Lead({ data, tab, rows, best, onGeneral, attempt, locale }: LeadProps) 
       <section className="lead" aria-label={t('blindPick.recommendation')}>
         <div className="noBlind">
           {/* Without a number nothing speaks for picking late either. */}
-          <strong>{least ? t(tab === 'mine' ? 'blindPick.none.mine' : 'blindPick.none.general', { lane }) : t(tab === 'mine' ? 'blindPick.noNumbers.mine' : 'blindPick.noNumbers.general')}</strong>
+          <strong>{least ? t(tab === 'mine' ? 'blindPick.none.mine' : 'blindPick.none.general', { lane }) : nobody}</strong>
           {least && (
             <p>
               <span>{t('blindPick.least')}</span> <Champion champion={least.champion} attempt={attempt} /> <Verdict verdict={least.verdict} />{' '}
@@ -563,12 +569,14 @@ function Table({ data, tab, rows, best, patch, attempt, locale }: TableProps) {
               </tr>
             </thead>
             <tbody>
-              {sorted(rows).map((row) => (
+              {/* spec: POOL-012.S3 */}
+              {heldLast(sorted(rows)).map((row) => (
                 <tr key={row.champion.id} className={isGeneral ? (row.pool ? 'pooled' : undefined) : row === best ? 'best' : undefined}>
                   <th scope="row">
                     <Champion champion={row.champion} attempt={attempt} />
                     {/* spec: CNTR-017.S6 */}
                     {isGeneral && row.pool && <span className="inPool">{t('blindPick.inPool')}</span>}
+                    <HeldMark held={row.held} />
                   </th>
                   <td>
                     {isGeneral && row.verdict === 'none' ? <NotLoaded champion={row.champion} isAsked={data.asked.includes(row.champion.id)} /> : <Verdict verdict={row.verdict} />}

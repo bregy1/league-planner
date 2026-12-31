@@ -86,8 +86,9 @@ export function CounterPick({ view, onView, entries, onPool, ...page }: CounterP
   const chosen = rows.find(({ champion }) => champion.id === view.answer) ?? rows[0]
   const isGeneral = view.tab === 'general'
   const general = data.general!
-  // spec: CNTR-016.S4
-  const best = (isGeneral ? general.rows.filter((row) => gamesOfAll(row) >= ENOUGH) : rows).filter(({ total }) => total !== null).slice(0, BEST)
+  // spec: CNTR-016.S4, POOL-012.S2
+  const best = (isGeneral ? general.rows.filter((row) => gamesOfAll(row) >= ENOUGH) : rows).filter(({ total, held }) => total !== null && !held).slice(0, BEST)
+  const onlyBad = rows.length > 0 && rows.every(({ held }) => held)
   const choose = (row: MatchupRow) => onView({ ...view, role, answer: row.champion.id })
   return (
     <>
@@ -132,7 +133,7 @@ export function CounterPick({ view, onView, entries, onPool, ...page }: CounterP
           </div>
           {best.length > 0 && <Best rows={best} attempt={attempt} locale={locale} />}
           {/* spec: CNTR-013.S6 */}
-          {!isGeneral && rows.length > 0 && best.length === 0 && <p className="noGame">{t('counter.mine.none', { name: enemy.name })}</p>}
+          {!isGeneral && rows.length > 0 && best.length === 0 && <p className="noGame">{onlyBad ? t('pool.onlyBad') : t('counter.mine.none', { name: enemy.name })}</p>}
           {isGeneral && general.rows.length > 0 && best.length === 0 && (
             <p className="noGame">{t('counter.everybody.few', { n: wholeNumber(locale, ENOUGH), name: enemy.name })}</p>
           )}

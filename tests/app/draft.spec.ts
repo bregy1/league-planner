@@ -5,8 +5,8 @@ import type { Entry, FixtureGame, Result, Side } from '../../src/core/fixture'
 import { ROLES, type Role } from '../../src/core/match'
 import { openStore } from '../../src/data/store'
 import { dataFile, launch } from './helpers'
-import { seedPublic, type PublicPairs } from './seed'
-import { answerBox, ask, cutOff, dayIn, deleteTeam, draftField, enterDraft, enterEnemy, openTeamPage, resize, say, seedLaneMatches, seedTeams, shoot, showGerman, TEXTS, withSeed, type SeedGames, type SeedTeam } from './teamSeed'
+import { seed, seedPublic, type PublicPairs } from './seed'
+import { answerBox, ask, cutOff, dayIn, deleteTeam, draftField, enterDraft, enterEnemy, openSolo, openTeamPage, resize, say, seedLaneMatches, seedTeams, shoot, showGerman, TEXTS, withSeed, type SeedGames, type SeedTeam } from './teamSeed'
 
 const [AATROX, AHRI, DARIUS, WUKONG, JARVAN, LEBLANC, NUNU, JINX, LEE, THRESH] = [266, 103, 122, 62, 59, 7, 20, 222, 64, 412] as const
 const [YASUO, ZED, SYLAS, VIKTOR, LUX, SYNDRA, LEONA] = [157, 238, 517, 112, 99, 134, 89] as const
@@ -1791,5 +1791,95 @@ test('@spec SYN-007.S1 SYN-007.S2 SYN-007.S3 SYN-007.S4 what our team lacks, as 
   await openMatch(page)
   await expect(lacks.locator('li')).toHaveCount(before - 1)
   await expect(lacks).not.toContainText('physical damage')
+  await stop()
+})
+
+test('@spec DRAFT-022.S1 DRAFT-022.S3 DRAFT-022.S4 a champion I do not want is never named for me, and stands at the end with its label', async () => {
+  const mine = [played(SYLAS, 30, 21), played(LEONA, 20, 8), played(AATROX, 15, 7)]
+  const own: SeedTeam = { ...OWN, players: OWN.players.map((player) => (player.role === 'TOP' ? { ...player, me: true, games: [] } : player)) }
+  const { app, page, stop } = await withSeed(async (folder, riot) => {
+    await seedTeams(folder, riot, [ENEMY, own])
+    await seedPublic(folder, PUBLIC)
+    await seedMatches(folder, ENEMY.name, [{ days: 7, games: [{ log: NO_BANS }] }])
+    // The games of the player of the app are those of the own account.
+    const me = riot.player('Steinbock')
+    let age = 0
+    const ids = mine.flatMap(({ champion, games: count, wins }) =>
+      Array.from({ length: count }, (_, n) => riot.play([me], { championId: champion, role: 'TOP', win: n < wins, against: { TOP: THRESH }, startedAt: Date.now() - ++age * 3_600_000 })),
+    )
+    await seed(folder, riot, [me], ids)
+  })
+  await openMatch(page)
+  await expect(large(page)).toContainText('Sylas')
+  await expect(row(page, 'TOP')).toContainText('Sylas')
+  await openAnswer(page, 'first')
+  await expect(shorts(page).nth(3)).toContainText('Sylas')
+  const before = await answerRow(page, /^Sylas/).innerText()
+
+  await openSolo(page, 'Champion pool')
+  await page.getByLabel('Status of Sylas', { exact: true }).selectOption({ label: 'Bad at it' })
+  await expect(page.getByLabel('Status of Sylas', { exact: true })).toHaveValue('bad')
+  await openMatch(page)
+  await expect(large(page)).not.toContainText('Sylas')
+  await expect(row(page, 'TOP')).not.toContainText('Sylas')
+  for (const short of await shorts(page).all()) await expect(short).not.toContainText('Sylas')
+  await openAnswer(page, 'first')
+  const all = answerBox(page).getByRole('button', { name: /^Show all/ })
+  if (await all.count()) await all.click()
+  const last = answerBox(page).locator('tbody tr').last()
+  await expect(last).toContainText('Sylas')
+  await expect(last.locator('.held')).toHaveText('Bad at it')
+  // Its numbers are the same.
+  expect((await last.innerText()).replace('Bad at it', '').match(/-?\d+\.\d/g)).toEqual(before.match(/-?\d+\.\d/g))
+  await shoot(app, page, 'draft-bad-first-en')
+  await openAnswer(page, 'counter')
+  await answerBox(page).getByLabel(say('draft.counter.choose')).selectOption({ label: 'Darius, Granitkopf (Top)' })
+  const answers = answerBox(page).getByRole('table').first().locator('tbody tr')
+  await expect(answers.last()).toContainText('Sylas')
+  await expect(answers.last().locator('.held')).toHaveText('Bad at it')
+  await expect(ask(page, 'counter').locator('.shortly')).not.toContainText('Sylas')
+  await shoot(app, page, 'draft-bad-counter-en')
+  await openAnswer(page, 'left')
+  await expect(answerRow(page, /^Top/).locator('.held')).toHaveText('Bad at it')
+  await shoot(app, page, 'draft-bad-left-en')
+  for (const [width, height] of [[960, 700], [1366, 768], [1920, 1080]] as const) {
+    await resize(app, width, height)
+    await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width)
+    expect(await cutOff(page), String(width)).toEqual([])
+  }
+
+  // Picked all the same, it is one like any other.
+  await enterDraft(page, ['Sylas'])
+  await expect(place(page, 'us', 'TOP')).toContainText('Sylas')
+  await openAnswer(page, 'left')
+  await expect(page.locator('main .held')).toHaveCount(0)
+  await page.getByRole('button', { name: say('match.undo'), exact: true }).click()
+  await expect(page.locator('main .held')).toHaveText('Bad at it')
+
+  // With nothing else left the row says why nobody is named. In German, with the longest labels.
+  await openSolo(page, 'Champion pool')
+  const status = (name: string) => page.getByLabel(`Status of ${name}`, { exact: true })
+  await status('Aatrox').selectOption({ label: 'Bad at it' })
+  await expect(status('Aatrox')).toHaveValue('bad')
+  await status('Leona').selectOption({ label: 'Parked' })
+  await expect(status('Leona')).toHaveCount(0)
+  await showGerman(app, page)
+  await page.locator('[role=group] button', { hasText: /^Team$/ }).first().click()
+  await page.locator('nav button', { hasText: TEXTS.de['nav.matches']! }).click()
+  await page.locator('.history .end button').first().click()
+  await expect(page.locator('main [data-role=TOP]').filter({ hasText: TEXTS.de['advice.missing.held']! })).toBeVisible()
+  for (const question of ['counter', 'first', 'left'] as const) {
+    if ((await ask(page, question).getAttribute('aria-expanded')) === 'false') await ask(page, question).click()
+    await expect(ask(page, question)).toHaveAttribute('aria-expanded', 'true')
+    if (question === 'counter') await page.locator('main .asking select').selectOption({ label: 'Darius, Granitkopf (Top)' })
+    if (question === 'first') await page.getByRole('main').getByRole('button', { name: /^Alle \d+ zeigen/ }).click()
+    await expect(page.locator('main .held').first()).toBeVisible()
+    for (const [width, height] of [[960, 700], [1366, 768], [1920, 1080]] as const) {
+      await resize(app, width, height)
+      await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width)
+      expect(await cutOff(page), `${question} ${width}`).toEqual([])
+    }
+    await shoot(app, page, `draft-bad-${question}-de`)
+  }
   await stop()
 })

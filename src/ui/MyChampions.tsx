@@ -24,7 +24,7 @@ export const FIRST_POOL_VIEW: PoolView = { sorting: { column: 'games', descendin
 
 /** What the choice in a row can say. Null is the app's own sorting. */
 export type StatusChoice = PoolStatus | 'learning' | null
-const CHOICES = ['main', 'playing', 'learning', 'parked'] as const
+const CHOICES = ['main', 'playing', 'learning', 'bad', 'parked'] as const
 
 const COLUMNS = 12
 
@@ -41,7 +41,7 @@ interface Props extends Pick<PoolNumbers, 'rows' | 'average'> {
   locale: string
 }
 
-/** spec: POOL-001, POOL-002, POOL-004 to POOL-006, POOL-009, POOL-011 */
+/** spec: POOL-001, POOL-002, POOL-004 to POOL-006, POOL-009, POOL-011, POOL-012.S1 */
 export function MyChampions({ rows, average, role, view, onView, onChampion, onRate, onStatus, onAdd, attempt, locale }: Props) {
   const { t } = useTranslation()
   const now = useNow()

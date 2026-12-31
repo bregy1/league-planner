@@ -182,6 +182,7 @@
   "advice.missing.wait": "Die Spiele von {{name}} folgen",
   "advice.missing.games": "Kein Spiel von {{name}} in dieser Rolle ist übrig oder bekannt",
   "advice.missing.known": "Nichts übrig mit genug Spielen, um etwas zu sagen",
+  "advice.missing.held": "Nur noch Geparkte oder «Liegt mir nicht» übrig",
   "advice.why": "Warum",
   "advice.why.label": "Warum {{champion}}",
   "advice.why.numbers": "Zahlen",

@@ -1,7 +1,9 @@
 import { useTranslation } from 'react-i18next'
+import { heldLast } from '../core/pool'
 import type { Champion as ChampionData, CounterPick, GeneralRow } from '../core/types'
 import { Box } from './Box'
 import { Champion } from './Champion'
+import { HeldMark } from './HeldMark'
 import { gamesOfAll, Pull } from './MatchupTable'
 import { PublicSources } from './PublicNumbers'
 import { Scroll } from './Scroll'
@@ -43,6 +45,7 @@ export function GeneralTable({ rows, public: state, enemy, isStale, patch, attem
       <tr key={champion.id} className={played === null ? undefined : 'played'}>
         <th scope="row">
           <Champion champion={champion} attempt={attempt} />
+          <HeldMark held={row.held} />
           {/* spec: CNTR-016.S3 */}
           {played !== null && <small>{t('counter.everybody.own', count(locale, played))}</small>}
         </th>
@@ -79,7 +82,8 @@ export function GeneralTable({ rows, public: state, enemy, isStale, patch, attem
                 <SortHeading {...by} column="general" text={t('counter.general')} meaning={t('counter.everybody.general.meaning')} className="number" />
               </tr>
             </thead>
-            <tbody>{sorted(rows).map(line)}</tbody>
+            {/* spec: POOL-012.S2 */}
+            <tbody>{heldLast(sorted(rows)).map(line)}</tbody>
           </table>
         </Scroll>
       )}

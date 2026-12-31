@@ -2,10 +2,12 @@ import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { CLEAR_LANE, helpAgainst, type Met } from '../../core/draft'
 import type { Role } from '../../core/match'
+import { heldLast } from '../../core/pool'
 import type { Answer, BanValue, ComparisonPage, Lane, LanePlayer, OurChampion, TheirChampion } from '../../core/team'
 import { TIE, type Champion as Data } from '../../core/types'
 import { Champion } from '../Champion'
 import { oneDecimal } from '../counters'
+import { HeldMark } from '../HeldMark'
 import { count, decimal, wholeNumber } from '../time'
 import { Tip } from '../Tip'
 import { balance, Difference, Points, points, show } from '../values'
@@ -223,12 +225,14 @@ export function HelpTable({ rows, who, attempt, locale }: HelpTableProps) {
       head={t('stat.by.champion')}
       name={({ champion }) => champion.name}
       columns={[{ text: t('draft.help.record'), value: ({ games, wins }) => balance({ wins, losses: games - wins }) }]}
+      order={heldLast}
       row={(row) => (
         <tr key={`${row.role} ${row.champion.id}`}>
           <th scope="row">
             <Named champions={[row.champion]} attempt={attempt}>
               {who(row)}
             </Named>
+            <HeldMark held={row.held} />
           </th>
           <td>{t('draft.help.won', { won: wholeNumber(locale, row.wins), n: wholeNumber(locale, row.games) })}</td>
         </tr>

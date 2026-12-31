@@ -3,8 +3,10 @@ import { sortBy, type Value } from './sort'
 import { likelyRange, matchups, OFTEN, sortMatchups, type Game } from './stats'
 import {
   FEW,
+  HELD,
   RATING_STEPS,
   type Champion,
+  type Held,
   type Learning,
   type PoolColumn,
   type PoolEntry,
@@ -124,10 +126,25 @@ function checkRating(rating: number | null, games: number, difference: number): 
   return apart >= 2 ? 'above' : apart <= -2 ? 'below' : 'matches'
 }
 
-/** spec: POOL-003 — `rows` are the most played first, which decides between equal estimates. */
+/**
+ * The champions the player does not want, by their own choice: one the app has parked is none of them (POOL-004.S5), and
+ * neither is one in the learning plan. What names champions for the player asks here. spec: POOL-012, DRAFT-022
+ */
+export const heldBack = (entries: PoolEntry[], which: readonly Held[] = HELD): ReadonlyMap<number, Held> =>
+  new Map(
+    entries.flatMap(({ champion, status, plan }) => {
+      const held = plan ? undefined : which.find((each) => each === status)
+      return held ? [[champion.id, held] as const] : []
+    }),
+  )
+
+/** They stand at the end of every list, whatever it is sorted by. spec: POOL-012, DRAFT-022.S1 */
+export const heldLast = <Row extends { held?: Held }>(rows: Row[]): Row[] => rows.toSorted((a, b) => Number(Boolean(a.held)) - Number(Boolean(b.held)))
+
+/** spec: POOL-003, POOL-012.S4 — `rows` are the most played first, which decides between equal estimates. */
 function reliableIn(rows: PoolRow[], average: number) {
   return rows
-    .filter(({ games, estimate, status }) => games >= 20 && estimate >= average - NOISE && status !== 'parked')
+    .filter(({ games, estimate, status }) => games >= 20 && estimate >= average - NOISE && status !== 'parked' && status !== 'bad')
     .toSorted((a, b) => b.estimate - a.estimate)
 }
 
@@ -143,7 +160,7 @@ const record = ({ champion, wins, losses, lastPlayedAt }: PlayedRow, reason: Sug
   lastAt: lastPlayedAt,
 })
 
-/** spec: POOL-008 — `taken` are Main, Playing, in the plan or parked by the player. Each reason adds to it. */
+/** spec: POOL-008, POOL-012.S4 — `taken` are Main, Playing, in the plan, and what the player parked or is bad at. Each reason adds to it. */
 function suggest(
   { games, now }: PoolInput,
   rows: PoolRow[],
@@ -253,7 +270,7 @@ export interface PoolMember {
   estimate: number
 }
 
-/** spec: CNTR-001 — Main, Playing and Learning, the most played first. `usualRole` is for a champion never played. */
+/** spec: CNTR-001, POOL-012 — Main, Playing, Learning and Bad at it, the most played first. `usualRole` is for a champion never played. */
 export function poolMembers(input: PoolInput, numbers: PoolNumbers, usualRole: (championId: number) => Role | null): PoolMember[] {
   const { games, entries, now, strength = () => 0 } = input
   const played = new Map(byChampion(games).map((each) => [each.champion.id, each.games]))

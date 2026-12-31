@@ -21,7 +21,7 @@ import { blindOf, blindRates } from '../core/blind'
 import { blindPicks } from '../core/blindPick'
 import { createCounters, strengths, turnedRound, type Strengths } from '../core/counters'
 import { guideAddress } from '../core/guide'
-import { learningPlan, poolMembers, poolNumbers, poolOffer, type PoolMember } from '../core/pool'
+import { heldBack, learningPlan, poolMembers, poolNumbers, poolOffer, type PoolMember } from '../core/pool'
 import { rankHistory } from '../core/seen'
 import { MOST_PLAYED } from '../core/strong'
 import { dayOf } from '../core/team'
@@ -230,15 +230,15 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
     const found = await select({ period: 'all', queue: null, role: null })
     if (found.kind === 'empty') return found
     const strength = strengths(await store.championStats())
-    const { average, members } = await membersOf(store, found.games, strength, clock.now(), results !== 'mine')
+    const { average, members, held } = await membersOf(store, found.games, strength, clock.now(), results !== 'mine')
     const [values, notes, champions] = await Promise.all([
       store.publicValues(members.map(({ champion }) => champion.id)),
       store.matchupNotes(),
       store.champions(),
     ])
     const names = new Map(champions.map((champion) => [champion.id, champion]))
-    const counters = createCounters({ games: found.games, average, values, strength, notes, champions: names, now: clock.now(), results })
-    return { kind: 'pool' as const, games: found.games, members, counters, names, values, notes, strength }
+    const counters = createCounters({ games: found.games, average, values, strength, notes, champions: names, now: clock.now(), results, held })
+    return { kind: 'pool' as const, games: found.games, members, counters, names, values, notes, strength, held }
   }
 
   const publicState = (members: PoolMember[], shown: PoolMember[]) => publicStateOf(store, counterLoad.isRunning(), members, shown)
@@ -249,14 +249,14 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
 
   /** spec: CNTR-016 */
   async function generalCounters(base: Exclude<Awaited<ReturnType<typeof counterBase>>, Empty>, role: Role, enemy: Champion) {
-    const { names, strength, notes } = base
+    const { names, strength, notes, held } = base
     const around = await store.valuesAround(enemy.id, role)
     const values = turnedRound(around.filter(({ opponentId }) => opponentId === enemy.id), around.filter(({ championId }) => championId === enemy.id))
     // spec: CNTR-016.S3 — also a champion that is played more in another role.
     const played = new Map<number, number>()
     for (const { champion, role: own } of base.games) if (own === role) played.set(champion.id, (played.get(champion.id) ?? 0) + 1)
     const state = await publicStateOf(store, counterLoad.isAsking(enemy.id, role), [], [{ champion: enemy, role }])
-    const everybody = createCounters({ games: [], average: 50, values, strength, notes, champions: names, now: clock.now(), results: 'all' })
+    const everybody = createCounters({ games: [], average: 50, values, strength, notes, champions: names, now: clock.now(), results: 'all', held })
     // spec: CNTR-016.S5 — without an answer about the enemy there is no list.
     const answered = state.sources.some(({ loadedAt }) => loadedAt !== null)
     return { rows: answered ? everybody.everybody(played, role, enemy) : [], public: state }
@@ -407,7 +407,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
     async getCounterPick(wantedRole: Role | null, enemyId: number | null, results: Results): Promise<Empty | CounterPick> {
       const base = await counterBase(results)
       if (base.kind === 'empty') return base
-      const { members, counters, names, values, strength } = base
+      const { members, counters, names, values, strength, held } = base
       const role = wantedRole ?? usualRole(members, (each) => counters.metIn(each))
       const often = counters.met(role).slice(0, 9).map(({ champion }) => champion)
       const enemy = (enemyId === null ? often[0] : names.get(enemyId)) ?? null
@@ -417,7 +417,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
         kind: 'counter',
         blind: own.map(({ champion }) => {
           const found = blind(champion.id, role)
-          return { champion, role, player: null, games: found.games, chance: found.general, rates: blindRates(strength.of(champion.id, role), found, []) }
+          return { champion, role, player: null, games: found.games, chance: found.general, rates: blindRates(strength.of(champion.id, role), found, []), held: held.get(champion.id) }
         }),
         results,
         role,
@@ -436,7 +436,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
       if (found.kind === 'empty') return found
       const { games } = found
       const strength = strengths(await store.championStats())
-      const { average, members } = await membersOf(store, games, strength, clock.now())
+      const { average, members, held } = await membersOf(store, games, strength, clock.now())
       const names = new Map((await store.champions()).map((champion) => [champion.id, champion]))
       // A champion of the stored games may be missing in the list of the current patch.
       for (const { champion } of [...members, ...games]) if (!names.has(champion.id)) names.set(champion.id, champion)
@@ -453,7 +453,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
       const values = await store.matchupValues([...new Set([...champions, ...picks.map(({ champion }) => champion)].map(({ id }) => id))])
       const loads = (await store.publicLoads()).filter((load) => load.loadedAt !== null && load.role === role)
       const loaded = new Set(loads.map(({ championId }) => championId))
-      const rows = blindPicks({ role, picks, champions, pool, average, games, strength, blind: blindOf(values), matchup: pairsOf(values), loaded })
+      const rows = blindPicks({ role, picks, champions, pool, average, games, strength, blind: blindOf(values), matchup: pairsOf(values), loaded, held })
       const shown = champions.map((champion) => ({ champion, role }))
       const most = strength.common(role).filter((id) => names.has(id)).slice(0, MOST_PLAYED)
       return {
@@ -654,11 +654,12 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
 /** Unknown counts as 0 (POOL-002.S6). */
 const generalStrength = (strength: Strengths) => (championId: number, role: Role | null) => strength.of(championId, role) ?? 0
 
-/** With `general`, how strong a champion is for everybody counts in its estimate (POOL-002). */
+/** With `general`, how strong a champion is for everybody counts in its estimate (POOL-002). `held`: what the player is bad at (POOL-012). */
 async function membersOf(store: Store, games: Game[], strength: Strengths, now: number, general = true) {
-  const input = { games, entries: await store.poolEntries(), mastery: new Map(), now, strength: general ? generalStrength(strength) : undefined }
+  const entries = await store.poolEntries()
+  const input = { games, entries, mastery: new Map(), now, strength: general ? generalStrength(strength) : undefined }
   const numbers = poolNumbers(input)
-  return { average: numbers.average, members: poolMembers(input, numbers, strength.usualRole) }
+  return { average: numbers.average, members: poolMembers(input, numbers, strength.usualRole), held: heldBack(entries, ['bad']) }
 }
 
 /**

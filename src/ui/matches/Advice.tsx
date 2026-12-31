@@ -226,7 +226,9 @@ function unclear(t: ReturnType<typeof useTranslation>['t'], { role, close, optio
   if (missing === 'player') return t('advice.missing.player')
   if (laneOf(comparison, role).us?.stage === 'mastery') return t('advice.missing.wait', { name })
   if (missing === 'games') return t('advice.missing.games', { name })
-  const known = options.filter((option) => option.known)
+  // spec: DRAFT-022.S1
+  if (missing === 'held') return t('advice.missing.held')
+  const known = options.filter((option) => option.known && !option.held)
   if (known.length === 0) return t('advice.missing.known')
   if (known.length === 1) return t('advice.only', { champion: known[0]!.champion.name, name })
   const text = t(close.length === 1 ? 'advice.tooClose.one' : 'advice.tooClose', { names: close.slice(0, MOST.close).map(({ champion }) => champion.name).join(', ') })
@@ -310,8 +312,8 @@ function Numbers({ id, role, option, options, player, advice, locale }: WhyProps
   }
   const mine = placeOf(advice, 'us', role)
   const ours = (key: string) => <Mentioned text={t(key, { name: mine.player ? '{name}' : player })} place={mine} side="us" />
-  // Somebody with hardly another champion is compared with one that would be new (ADR-0009).
-  const rest = options.reduce((sum, each) => sum + each.games, 0) - games
+  // Somebody with hardly another champion is compared with one that would be new (ADR-0009). What they do not want is no part of it (DRAFT-022.S1).
+  const rest = options.reduce((sum, each) => (each.held ? sum : sum + each.games), 0) - games
   const others = rest === 0 ? 'advice.why.new' : rest < FEW ? 'advice.why.few' : 'advice.why.others'
   const part = (key: string, text: ReactNode, value: number | null | undefined, last = false) => (
     <li key={key} className={last ? 'sum' : undefined}>

@@ -106,9 +106,9 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-pool Champion pool
 - **Purpose:** what can I really play, and what do I learn next?
 - **Reached from:** the sidebar, group "Champions"
-- **Requirements:** POOL-001 to POOL-010, STAT-021
+- **Requirements:** POOL-001 to POOL-010, POOL-012, STAT-021
 - **States:**
-  - **default:** number of champions to rely on with a box per role and a picture; my champions in groups; below it the learning plan and "worth learning" side by side
+  - **default:** number of champions to rely on with a box per role and a picture; my champions in groups (Main, Playing, "Bad at it", Parked), each with its status as a list to choose from; below it the learning plan and "worth learning" side by side
   - **empty:** as on SCR-overview; the learning plan stays usable
   - **empty plan, nothing to suggest:** a sentence in the box
   - **loading, offline:** as on SCR-overview; mastery is the last stored one
@@ -129,7 +129,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-counter Counter pick
 - **Purpose:** they picked this, what do I play?
 - **Reached from:** the sidebar, group "Champions"
-- **Requirements:** CNTR-005, CNTR-006, CNTR-008 to CNTR-010, CNTR-012 to CNTR-016
+- **Requirements:** CNTR-005, CNTR-006, CNTR-008 to CNTR-010, CNTR-012 to CNTR-016, POOL-012
 - **States:**
   - **no enemy chosen:** the page opens like this the first time, and after "Clear": role, search and the nine met most as pictures, and below them my champions of the role as blind picks; without a game only the search
   - **default:** the enemy with a picture, and beside each other the role, "Choose another enemy" and "Clear"; the three best of the pool; the list; beside it the chosen row with its parts, a line to a guide, mark and note; whose results count at the top right, and below the enemy as an orange label "Official statistics", with "+ my results" in green beside it when they count
@@ -137,6 +137,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **only my results:** no public column; champions never played into the enemy stand below the others without a win rate, and the parts name the public numbers as not counted; without any game into the enemy a sentence says so
   - **general counters:** the second tab, once an enemy is chosen: every champion of the role with everybody's numbers, my own ones marked; no choice of results and no orange label; the three best at the top
   - **general counters, loading:** a line that the numbers of this enemy are being loaded; the rows follow by themselves
+  - **bad at it:** such a champion stands below all others in every order of the list, with its number and the label "Bad at it" beside the name, and is none of the three; with nothing else in the role a sentence says so in their place
   - **nobody in this role:** `counter.nobody` with a button to the champion pool
   - **the only champion of this role is the enemy pick:** `counter.taken`
   - **loading:** the values so far, and how many champions are loaded
@@ -145,9 +146,9 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-blind Blind pick
 - **Purpose:** I pick before my lane opponent, what do I take?
 - **Reached from:** the sidebar, group "Champions", below "Counter pick"
-- **Requirements:** CNTR-017, CNTR-018
+- **Requirements:** CNTR-017, CNTR-018, POOL-012
 - **States:**
-  - **default:** at the top my lane, "Enemy picks" (up to four, none for my lane, the jungler offered first) and a line that leads to the counter pick; the recommendation large, with every part of its number and up to two more good ones; below it the tabs "From my pool" and "In general" with a table: verdict (blind, ok, wait), chance to be countered, picked blind, one column per enemy pick, my results, total
+  - **default:** at the top my lane, "Enemy picks" (up to four, none for my lane, the jungler offered first) and a line that leads to the counter pick; the recommendation large, with every part of its number and up to two more good ones, never one I am bad at (those stand at the end of the tables with the label, and with nothing else a sentence says so); below it the tabs "From my pool" and "In general" with a table: verdict (blind, ok, wait), chance to be countered, picked blind, one column per enemy pick, my results, total
   - **no good blind pick:** "No good blind pick", to pick late, and the one that loses least
   - **in general:** every champion of the lane without my results, those of my pool marked; a switch "All" or "In my pool"
   - **in general, still loading:** "6 of 15 loaded" above the table, for the 15 most played of the lane; each row fills in when its numbers come
@@ -226,10 +227,11 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-match Match with its draft
 - **Purpose:** what do we ban and pick now, against exactly this team?
 - **Reached from:** a match on SCR-matches; "Open the match" on SCR-facts (without a match it is "New match" and leads to SCR-matches)
-- **Requirements:** MATCH-002 to MATCH-004, MATCH-008 to MATCH-013, DRAFT-001 to DRAFT-007, DRAFT-009 to DRAFT-021, SCOUT-018, SCOUT-020, SYN-010, SYN-011
+- **Requirements:** MATCH-002 to MATCH-004, MATCH-008 to MATCH-013, DRAFT-001 to DRAFT-007, DRAFT-009 to DRAFT-022, SCOUT-018, SCOUT-020, SYN-010, SYN-011
 - **States:**
   - **live or not:** "Set live" in the head, in a window narrower than 1600 only as a ring with a dot (named on hover and for screen readers), so that the head stays one line high; in the live match "Live", "Close live match" and "Face-off" with its word. When another match was live until now, one line says which one is no longer live
   - **default:** as in the champion select: our team on the left, theirs on the right, bans above, the picks in the order in which they were made; in the middle whose turn it is in the colour of that team with "Undo", the field for the next champion, and the advice, whose rows say which role can pick early and which should wait; the questions below
+  - **what I do not want:** a champion the player of the app has set to "Parked" or "Bad at it" is named nowhere for them; in the lists of the questions it stands at the end with that word as a label, and when nothing else is left the row says so
   - **blind lane:** while two or more of our roles are open and at least one of them has no opponent yet, one row with a button for each such role (symbol and name), the proposed one pressed, and in a few words why; with only one such role, the role without a button. At our bans it stands above the advice, at picks below it
   - **our bans 1 to 3:** the rows of the bans say their kind in short words ("target ban", "OP pick", "guards first pick"); below the large one a list "OP picks this patch" with role, games, who knows the champion, and the win rate of everybody; with older numbers it names their patch; without public numbers it is not there
   - **our bans 4 and 5:** above the advice a list "Protect blind <lane>", which names our champion it protects ("answers to <champion>"), with what their player knows that is ahead of it, or a line that no ban stands out; below it, if anything, a list "Into our comp" with the picks each champion is good against, marked with their lane symbol

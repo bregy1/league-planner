@@ -38,19 +38,21 @@ interface ShortProps<Row> {
   name(row: Row): string
   columns: Column<Row>[]
   row(row: Row): ReactNode
+  /** What stays in its place however the table is sorted. spec: DRAFT-022.S1 */
+  order?(sorted: Row[]): Row[]
   /** Below the rows that are shown. */
   foot?(shown: Row[]): ReactNode
   locale: string
 }
 
 /** The first rows of a table that can be long, and a button for all. spec: SET-013 */
-export function Short<Row>({ list, label, head, name, columns, row, foot, locale }: ShortProps<Row>) {
+export function Short<Row>({ list, label, head, name, columns, row, order = (sorted) => sorted, foot, locale }: ShortProps<Row>) {
   const { t } = useTranslation()
   const [all, setAll] = useState(false)
   // By their place, not by their text: that can hold the name of a player, who can be swapped for a substitute.
   const { sorted, by } = useSorting<Row, string>({ name, ...Object.fromEntries(columns.map(({ value }, i) => [i, value])) })
   // Sorted first, then cut: the highest of all is wanted, not of those that were on top before. spec: SET-013.S1
-  const shown = all ? sorted(list) : sorted(list).slice(0, MOST)
+  const shown = order(sorted(list)).slice(0, all ? undefined : MOST)
   return (
     <>
       <Scroll rows={shown.length} label={label}>

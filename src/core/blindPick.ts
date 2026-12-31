@@ -3,9 +3,9 @@ import type { MatchupOf } from './advice'
 import { blindRates, blindWord, type BlindOf } from './blind'
 import type { Strengths } from './counters'
 import type { Role } from './match'
-import type { PoolMember } from './pool'
+import { heldLast, type PoolMember } from './pool'
 import type { Game } from './stats'
-import type { BlindEnemy, BlindPickRow, BlindVerdict, Champion } from './types'
+import type { BlindEnemy, BlindPickRow, BlindVerdict, Champion, Held } from './types'
 
 /** So many points behind into their picks together, and it is no good blind pick. */
 export const BEHIND = 2
@@ -33,25 +33,27 @@ export interface BlindPickInput {
   matchup: MatchupOf
   /** Champions whose numbers were loaded for this lane. */
   loaded: ReadonlySet<number>
+  /** What the player is bad at. spec: POOL-012.S3 */
+  held?: ReadonlyMap<number, Held>
 }
 
-/** spec: CNTR-017.S4 — not one that waits, and what they have already is not bad for it. */
-export const isGoodBlind = ({ verdict, sum }: BlindPickRow) => (verdict === 'blind' || verdict === 'ok') && sum > -BEHIND
+/** spec: CNTR-017.S4, POOL-012.S3 — not one that waits or that the player is bad at, and what they have already is not bad for it. */
+export const isGoodBlind = ({ verdict, sum, held }: BlindPickRow) => !held && (verdict === 'blind' || verdict === 'ok') && sum > -BEHIND
 
-/** spec: CNTR-017.S5 — without a good one, the one with the highest total, whatever its verdict. */
+/** spec: CNTR-017.S5, POOL-012.S3 — without a good one, the one with the highest total, whatever its verdict. */
 export const losesLeast = (rows: BlindPickRow[]): BlindPickRow | undefined =>
-  rows.filter(({ total }) => total !== null).sort((a, b) => b.total! - a.total!)[0]
+  rows.filter(({ total, held }) => total !== null && !held).sort((a, b) => b.total! - a.total!)[0]
 
-/** The best total first: how far a counter sets a champion back is in it already. Without a total by name. spec: CNTR-017.S3, CNTR-017.S7 */
+/** The best total first: how far a counter sets a champion back is in it already. Without a total by name. spec: CNTR-017.S3, CNTR-017.S7, POOL-012.S3 */
 const rank = (rows: BlindPickRow[]) =>
-  rows.sort((a, b) => (WITHOUT[a.verdict] ?? 0) - (WITHOUT[b.verdict] ?? 0) || (b.total ?? 0) - (a.total ?? 0) || a.champion.name.localeCompare(b.champion.name))
+  heldLast(rows.sort((a, b) => (WITHOUT[a.verdict] ?? 0) - (WITHOUT[b.verdict] ?? 0) || (b.total ?? 0) - (a.total ?? 0) || a.champion.name.localeCompare(b.champion.name)))
 
 /**
  * `mine`: my pool with my own results. `general`: every champion without them (CNTR-017.S6). Each part is rounded before it
  * is added, so that the parts shown add up. An unknown matchup counts 0.
  */
 export function blindPicks(input: BlindPickInput): { mine: BlindPickRow[]; general: BlindPickRow[] } {
-  const { role, picks, champions, pool, average, games, strength, blind, matchup, loaded } = input
+  const { role, picks, champions, pool, average, games, strength, blind, matchup, loaded, held } = input
   const members = new Map(pool.map((member) => [member.champion.id, member]))
   const records = new Map<number, { games: number; wins: number }>()
   for (const game of games) {
@@ -87,6 +89,7 @@ export function blindPicks(input: BlindPickInput): { mine: BlindPickRow[]; gener
       own,
       total: known ? round(picked! + (own ?? 0) + sum) : null,
       games: found.games,
+      held: held?.get(id),
     }
   }
   const left = champions.filter(({ id }) => !taken.has(id))

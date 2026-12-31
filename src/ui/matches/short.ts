@@ -5,6 +5,7 @@ import { CLEAR_LANE, fewestLeft, firstPicks, leftOf, pairsOf, thinOf, type PairI
 import { goneBefore, type Fixture } from '../../core/fixture'
 import type { Role } from '../../core/match'
 import type { ComparisonPage } from '../../core/team'
+import type { Held } from '../../core/types'
 import { count, wholeNumber } from '../time'
 import { countersOf, forNextGame, hasFive, missingIn, missingPair, openLanes, placeOf, withPicks, type Counter, type Foe, type Missing } from './asked'
 import { who } from './words'
@@ -55,6 +56,8 @@ export function titleOf(t: TFunction, ask: Question, pair: PairId, foe: Foe | nu
 export function shortAnswer(t: TFunction, locale: string, ask: Question, subject: Subject): string {
   const { page, advice, picked, open, next, pair, foes, foe } = subject
   const why = (reason: Missing) => t(`draft.missing.${reason}`)
+  /** Only what the player of the app does not want is left: it stands in the list, and is no answer. spec: DRAFT-022.S1 */
+  const wanted = <Row extends { held?: Held }>(rows: Row[]) => ({ free: rows.filter(({ held }) => !held), onlyHeld: rows.length > 0 && rows.every(({ held }) => held) })
   const of = (champion: string, player: string, role: Role) => t('draft.short.of', { champion, name: who(t, { player, role }) })
   switch (ask) {
     case 'ban': {
@@ -64,8 +67,9 @@ export function shortAnswer(t: TFunction, locale: string, ask: Question, subject
       return page.lanes.some(({ them }) => them?.stage === 'games') ? t('advice.ban.none') : why(missingIn(page, ['them']))
     }
     case 'pair': {
-      const [best, second] = pairsOf(picked, pair, foes).rows
-      if (!best) return why(missingPair(picked, pair))
+      const { free, onlyHeld } = wanted(pairsOf(picked, pair, foes).rows)
+      const [best, second] = free
+      if (!best) return onlyHeld ? t('advice.missing.held') : why(missingPair(picked, pair))
       if (!best.known) return t('draft.short.noNumbers')
       if (second && round(second.total) === round(best.total)) return t('draft.short.equal')
       return t('draft.short.pair', { first: best.champions[0].name, second: best.champions[1].name })
@@ -74,9 +78,9 @@ export function shortAnswer(t: TFunction, locale: string, ask: Question, subject
       if (!foe) return why(missingIn(page, ['them']))
       const ours = placeOf(advice, 'us', foe.role)
       if (ours.champion) return t('draft.short.picked', { champion: ours.champion.name })
-      const counters = countersOf(page, advice, foe)
+      const { free: counters, onlyHeld } = wanted(countersOf(page, advice, foe))
       const [best, second] = counters
-      if (!best) return why(missingIn(page, ['us'], [foe.role]))
+      if (!best) return onlyHeld ? t('advice.missing.held') : why(missingIn(page, ['us'], [foe.role]))
       if (best.matchup === null) return t('draft.short.noNumbers')
       const isEqual = second !== undefined && round(second.total) === round(best.total)
       const isClose = second !== undefined && advice.picks.some(({ role, best }) => role === foe.role && !best)
@@ -86,9 +90,10 @@ export function shortAnswer(t: TFunction, locale: string, ask: Question, subject
     }
     case 'first': {
       if (hasFive(advice, 'us')) return t('draft.short.wePicked')
-      const rows = firstPicks(advice, page)
+      const { free: rows, onlyHeld } = wanted(firstPicks(advice, page))
       const best = rows.find(({ role, champion }) => advice.picks.some((row) => row.role === role && row.best?.champion.id === champion.id))
       if (best) return of(best.champion.name, best.player, best.role)
+      if (onlyHeld) return t('advice.missing.held')
       return rows.length > 0 ? t('draft.short.close') : why(missingIn(open, ['us', 'them']))
     }
     case 'thin': {

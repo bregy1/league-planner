@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { GameOptions } from '../fakeRiot'
 import { enterKey, GOOD_KEY, launch, newFolder, startFakeRiot, updated, type Running } from './helpers'
 import { seed, seedPublic, type PublicPairs } from './seed'
-import { cutOff, resize, shoot, showGerman } from './teamSeed'
+import { cutOff, resize, say, shoot, showGerman, TEXTS } from './teamSeed'
 
 const [AHRI, LEBLANC, SYNDRA, VIKTOR, LEONA, LUX, YASUO, ZED, SYLAS] = [103, 7, 134, 112, 89, 99, 157, 238, 517]
 const [WUKONG, LEESIN, JINX, THRESH, DARIUS, GAREN] = [62, 64, 222, 412, 122, 86]
@@ -355,4 +355,47 @@ test('@spec CNTR-017.S1 CNTR-017.S2 CNTR-017.S5 German, with four picks, fits bo
   await page.getByRole('button', { name: 'Jungle', exact: true }).click()
   await shoot(app, page, 'blind-empty-de')
   await fits(page)
+})
+
+test('@spec POOL-012.S3 what I am bad at is never the named one nor behind it, and stands at the end with its label', async () => {
+  const { app, page } = await open()
+  const setBad = async (...champions: string[]) => {
+    await go(page, 'Champion pool')
+    for (const name of champions) {
+      await page.getByLabel(`Status of ${name}`, { exact: true }).selectOption({ label: 'Bad at it' })
+      await expect(page.getByLabel(`Status of ${name}`, { exact: true })).toHaveValue('bad')
+    }
+    await go(page, 'Blind pick')
+  }
+  await expect(names(page)).toHaveText(['Ahri', 'Syndra', 'LeBlanc'])
+  await setBad('Ahri')
+  await expect(names(page)).toHaveText(['Syndra', 'LeBlanc', 'Ahri'])
+  await expect(row(page, 'Ahri').locator('.held')).toHaveText('Bad at it')
+  await expect(row(page, 'Syndra')).toHaveClass('best')
+  await expect(lead(page).locator('.who1 strong')).toHaveText('Syndra')
+  await expect(lead(page)).not.toContainText('Ahri')
+  for (const heading of await headings(page).getByRole('button').all()) {
+    await heading.click()
+    await expect(names(page).last()).toHaveText('Ahri')
+  }
+  await shoot(app, page, 'blind-bad-en')
+  await fits(page)
+  await tab(page, 'In general').click()
+  await expect(names(page).last()).toHaveText('Ahri')
+  await expect(lead(page)).not.toContainText('Ahri')
+  await shoot(app, page, 'blind-general-bad-en')
+  await fits(page)
+
+  // With nothing else left nobody is named, and it says why.
+  await tab(page, 'From my pool').click()
+  await setBad('Syndra', 'LeBlanc')
+  await expect(page.getByRole('main')).toContainText(say('pool.onlyBad'))
+  await expect(page.locator('.blindList tbody tr.best')).toHaveCount(0)
+  await expect(page.locator('.blindList .held')).toHaveCount(3)
+  await shoot(app, page, 'blind-only-bad-en')
+  await showGerman(app, page)
+  await page.getByRole('navigation').getByRole('button', { name: TEXTS.de['nav.blind']!, exact: true }).click()
+  await expect(page.locator('.blindList .held').first()).toHaveText('Liegt mir nicht')
+  await fits(page)
+  await shoot(app, page, 'blind-bad-de')
 })

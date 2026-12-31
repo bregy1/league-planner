@@ -1,10 +1,12 @@
 import { useTranslation } from 'react-i18next'
 import { firstPicks, helpAgainst, leftOf, PAIR_IDS, pairsOf, thinOf, type Left, type PairId, type Question } from '../../core/draft'
 import { ROLES, type Role } from '../../core/match'
-import { TIE, type Champion } from '../../core/types'
+import { heldLast } from '../../core/pool'
+import { HELD, TIE, type Champion } from '../../core/types'
 import { Choice } from '../Choice'
 import { HelpTable } from '../comparison/Details'
 import { Named, Short } from '../comparison/Panel'
+import { HeldMark } from '../HeldMark'
 import { SortHeading, useSorting } from '../SortHeading'
 import { count, decimal, wholeNumber } from '../time'
 import { Points } from '../values'
@@ -143,10 +145,12 @@ function Pair({ subject: { picked, pair, foes }, onPair, onFoes, attempt, locale
               { ...column('together'), value: ({ together }) => together && together.games },
               { ...column('total'), value: ({ total }) => total },
             ]}
-            row={({ champions, own, lane, known, total, tie, together }) => (
+            order={heldLast}
+            row={({ champions, own, lane, known, total, tie, together, held }) => (
               <tr key={champions.map(({ id }) => id).join()}>
                 <th scope="row">
                   <Named champions={champions} attempt={attempt} />
+                  <HeldMark held={held} />
                 </th>
                 <td>{one(own)}</td>
                 <td>
@@ -205,12 +209,14 @@ function Counter({ subject: { page, advice, foe }, choice, onFoe, attempt, local
             { ...column('matchup'), value: ({ matchup }) => matchup },
             { ...column('total'), value: ({ total }) => total },
           ]}
-          row={({ champion, games, own, matchup, total }) => (
+          order={heldLast}
+          row={({ champion, games, own, matchup, total, held }) => (
             <tr key={champion.id}>
               <th scope="row">
                 <Named champions={[champion]} attempt={attempt}>
                   {t('stat.games', count(locale, games))}
                 </Named>
+                <HeldMark held={held} />
               </th>
               <td>{decimal(locale, own, 1)}</td>
               <td>
@@ -255,12 +261,14 @@ function First({ subject: { page, open, advice }, attempt, locale }: Props) {
           { ...column('ahead'), value: ({ ahead }) => ahead },
           { ...column('worst'), value: ({ worst }) => worst && worst.matchup },
         ]}
-        row={({ role, player, champion, own, matchups, ahead, worst, hard, of }) => (
+        order={heldLast}
+        row={({ role, player, champion, own, matchups, ahead, worst, hard, of, held }) => (
           <tr key={`${role} ${champion.id}`}>
             <th scope="row">
               <Named champions={[champion]} attempt={attempt}>
                 {who(t, { player, role })}
               </Named>
+              <HeldMark held={held} />
             </th>
             <td>
               <Points value={own} locale={locale} />
@@ -388,7 +396,7 @@ function WhatIsLeft({ subject: { page, next, gone, advice }, fearless, attempt }
           {sorted(leftOf(next)).map(({ role, us, them }) => (
             <tr key={role}>
               <th scope="row">{t(`role.${role}`)}</th>
-              <Faces side={us} attempt={attempt} />
+              <Faces side={us} held={us?.held} attempt={attempt} />
               <Faces side={them} attempt={attempt} />
             </tr>
           ))}
@@ -398,15 +406,22 @@ function WhatIsLeft({ subject: { page, next, gone, advice }, fearless, attempt }
   )
 }
 
-function Faces({ side, attempt }: { side: Left['us']; attempt: string }) {
+/** `held`: at the end, each status with its word before its pictures. spec: DRAFT-022.S1 */
+function Faces({ side, held = [], attempt }: { side: Left['them']; held?: NonNullable<Left['us']>['held']; attempt: string }) {
   const { t } = useTranslation()
-  if (!side || side.champions.length === 0) return <td className="text dim">{t(side ? 'draft.none' : 'draft.left.unknown')}</td>
+  if (!side || side.champions.length + held.length === 0) return <td className="text dim">{t(side ? 'draft.none' : 'draft.left.unknown')}</td>
   return (
     <td className="text">
       <span className="hits">
         {side.champions.map((champion) => (
           <Face key={champion.id} champion={champion} attempt={attempt} />
         ))}
+        {HELD.flatMap((status) => {
+          const faces = held.filter((each) => each.held === status)
+          return faces.length === 0
+            ? []
+            : [<HeldMark key={status} held={status} />, ...faces.map(({ champion }) => <Face key={champion.id} champion={champion} attempt={attempt} />)]
+        })}
       </span>
     </td>
   )

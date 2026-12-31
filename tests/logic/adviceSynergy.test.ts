@@ -5,6 +5,7 @@ import type { StoredValue } from '../../src/core/counters'
 import type { Entry, FixtureGame, Side } from '../../src/core/fixture'
 import { ROLES, type Role } from '../../src/core/match'
 import { pairPointsOf, type AnswerRule, type SynergyStat } from '../../src/core/synergy'
+import type { Held } from '../../src/core/types'
 import { champions, named, NOW, person, record, strengthOf, value } from './sides'
 
 const id = (name: string) => named(name).id
@@ -25,6 +26,8 @@ interface Setting {
   synergy?: Partial<DraftSynergy>
   /** How often each is countered when it is picked blind, 0 to 1. */
   countered?: Record<string, number>
+  /** What the player of the app does not want. */
+  held?: Record<string, Held>
 }
 
 const pick = (side: Side, ...names: string[]): Entry[] => names.map((name) => ({ kind: 'pick', side, champion: id(name) }))
@@ -58,6 +61,7 @@ function advise(setting: Setting): DraftAdvice {
     now: NOW,
     ownResults: true,
     synergy: synergyOf(setting),
+    held: new Map(Object.entries(setting.held ?? {}).map(([name, each]) => [id(name), each])),
     ...(setting.countered && { blind: (champion) => ({ general: setting.countered![champions.get(champion)!.name] ?? null, against: () => null, games: 20_000, range: null, worstOf: () => null }) }),
   }
   return adviseDraft(input)
@@ -92,6 +96,16 @@ describe('synergies in our picks', () => {
     expect(names(role.options)).toEqual(['Lulu', 'Leona'])
     expect(role.behind).toMatchObject({ champion: { name: 'Leona' }, gaps: ['cc'] })
     expect(role.behind!.by).toBeCloseTo(3, 6)
+  })
+
+  it('@spec DRAFT-022.S1 what the player does not want is never named for a gap, whether it is close or behind', () => {
+    for (const lead of [1, 3]) {
+      const setting = open(lead)
+      const role = support(advise({ ...setting, us: { UTILITY: { ...setting.us!.UTILITY!, me: true } }, held: { Leona: 'bad' } }))
+      expect(role.options.map(({ champion, held }) => [champion.name, held])).toEqual([['Lulu', undefined], ['Leona', 'bad']])
+      expect(names(role.close)).toEqual(['Lulu'])
+      expect(role.behind).toBeNull()
+    }
   })
 
   it('@spec SYN-010 @spec SYN-007.S3 no gap before our first pick, or with the check switched off', () => {

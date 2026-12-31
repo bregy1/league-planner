@@ -76,6 +76,21 @@ it('@spec POOL-004.S3 "Automatic" lets the app sort again, and a status takes a 
   expect(await row(AHRI)).toMatchObject({ status: 'parked', chosen: false })
 })
 
+it('@spec POOL-012.S1 POOL-012.S5 "Bad at it" stays after a restart until it is taken back', async () => {
+  play(world.riot.player('Rowan'), 6)
+  await world.add('Rowan#EUW')
+  const before = await numbers()
+  expect(before.rows[0]).toMatchObject({ status: 'main', chosen: false })
+  expect(poolInputs.setPoolStatus.safeParse([AHRI, 'bad']).success).toBe(true)
+  await world.service.setPoolStatus(AHRI, 'bad')
+  expect(await row(AHRI)).toMatchObject({ status: 'bad', chosen: true, games: 6 })
+  await world.service.setPoolStatus(AHRI, null)
+  expect(await numbers()).toEqual(before)
+  await world.service.setPoolStatus(AHRI, 'bad')
+  await world.restart()
+  expect(await row(AHRI)).toMatchObject({ status: 'bad', chosen: true, games: 6 })
+})
+
 it('@spec POOL-005.S1 POOL-005.S2 a rating is kept after a restart and can be taken away', async () => {
   play(world.riot.player('Rowan'), 2)
   await world.add('Rowan#EUW')

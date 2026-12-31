@@ -3,11 +3,12 @@ import { adviseDraft, type AdviceInput, type Damage } from '../core/advice'
 import { analyse, OWN_TEAM, type AnalysisPage, type TeamChoices, type TeamLoading, type TeamToAnalyse } from '../core/analysis'
 import { compareTeams, type ComparePlayer } from '../core/compare'
 import { strengths } from '../core/counters'
-import { playedTogether, resultsAgainst } from '../core/draft'
+import { playedTogether, resultsAgainst, withHeld } from '../core/draft'
 import { pickedIn, takenIn, type DraftPage } from '../core/fixture'
 import { newestKits, type DatedKit } from '../core/kits'
 import { draftLabelsOf, laningOf } from '../core/laning'
 import { ROLES, type Role } from '../core/match'
+import { heldBack } from '../core/pool'
 import { dayOf, isArchived, type ComparisonPage, type NextMatch } from '../core/team'
 import { plansOfTen } from '../core/tenPicks'
 import { traitsByChampion } from '../core/traits'
@@ -244,7 +245,7 @@ export function createComparison({ store, sync, teamLoad, counterLoad, clock, sh
       }
     },
 
-    /** spec: MATCH-005.S3, DRAFT-009 to DRAFT-016, DRAFT-018, SCOUT-018, SCOUT-020.S3, SCOUT-026, SCOUT-034 */
+    /** spec: MATCH-005.S3, DRAFT-009 to DRAFT-016, DRAFT-018, DRAFT-022, SCOUT-018, SCOUT-020.S3, SCOUT-026, SCOUT-034 */
     async getDraft(fixtureId: string, number: number, ownResults: boolean): Promise<DraftPage | null> {
       const fixture = (await store.fixtures.list()).find(({ id }) => id === fixtureId)
       const game = fixture?.games.find((game) => game.number === number)
@@ -255,9 +256,13 @@ export function createComparison({ store, sync, teamLoad, counterLoad, clock, sh
       // Without the enemy there is no advice, only the places and the steps.
       const lanes: AdviceInput['lanes'] = enemy ? both.lanes : []
       const known = { ...both.known, lanes, ownResults }
-      const advice = adviseDraft({ fixture, number, ...known, damage: await damageShares(), synergy: await draftSynergy(store, shipped, clock.now()) })
+      const held = heldBack(await store.poolEntries())
+      const advice = adviseDraft({ fixture, number, held, ...known, damage: await damageShares(), synergy: await draftSynergy(store, shipped, clock.now()) })
       let comparison: ComparisonPage | null = null
-      if (enemy && own) comparison = { kind: 'comparison', ...(await compare(enemy, own, enemies, both, takenIn(fixture, number))) }
+      if (enemy && own) {
+        const found = await compare(enemy, own, enemies, both, takenIn(fixture, number))
+        comparison = { kind: 'comparison', ...found, lanes: withHeld(found.lanes, held) }
+      }
       const { kits, changes } = await labelled()
       const traits = traitsByChampion(kits, changes)
       // spec: SCOUT-042 to SCOUT-044 — read anew each time: a few hundred rows, and more matches are counted meanwhile.

@@ -2,9 +2,10 @@
 import type { DraftAdvice } from './advice'
 import { GOOD_ANSWER, round, type ComparePlayer } from './compare'
 import type { Role } from './match'
+import { heldLast } from './pool'
 import { FEW, type Game } from './stats'
 import type { Answer, ComparisonPage, Lane, OurChampion, TheirChampion } from './team'
-import { TIE, type Champion } from './types'
+import { TIE, type Champion, type Held } from './types'
 
 /** spec: DRAFT-001.S1 — in the order in which they are offered. */
 export const QUESTIONS = ['ban', 'pair', 'counter', 'first', 'thin', 'lose', 'left'] as const
@@ -63,6 +64,10 @@ export interface Fact {
 
 type Lanes = Pick<ComparisonPage, 'lanes'>
 
+/** Marks what the player of the app does not want, in the role they play. No number changes. spec: DRAFT-022 */
+export const withHeld = (lanes: Lane[], held: ReadonlyMap<number, Held>): Lane[] =>
+  lanes.map((lane) => (lane.us?.me ? { ...lane, ours: lane.ours.map((use) => ({ ...use, held: held.get(use.champion.id) })) } : lane))
+
 /** Champions of ours that are left and played enough to be judged. */
 export const knownOurs = ({ us, ours }: Lane): (OurChampion & { estimate: number })[] =>
   us?.stage === 'games' ? ours.flatMap((use) => (use.gone || use.few || use.estimate === null ? [] : [{ ...use, estimate: use.estimate }])) : []
@@ -96,6 +101,8 @@ export interface PairRow {
   tie: boolean
   /** Null when they never played it on one side. */
   together: PlayedPair | null
+  /** The player of the app does not want the champion that would be theirs. spec: DRAFT-022 */
+  held?: Held
 }
 
 export interface PairAnswer {
@@ -126,6 +133,7 @@ export function pairsOf({ lanes, pairs }: Pick<ComparisonPage, 'lanes' | 'pairs'
       rows.push({
         ...{ champions: [a.champion, b.champion], own, lane, total: round(own + lane), tie: false, together: played ?? null },
         known: lanesOf.every((pair) => pair?.known === true),
+        held: a.held ?? b.held,
       })
     }
   }
@@ -139,7 +147,8 @@ export function pairsOf({ lanes, pairs }: Pick<ComparisonPage, 'lanes' | 'pairs'
   return {
     roles,
     against: two.map(({ choice, foe }) => ({ choice, foe })),
-    rows: rows.map((row, i) => ({ ...row, tie: i > 0 && round(rows[0]!.total - row.total) < TIE })),
+    // spec: DRAFT-022.S1
+    rows: heldLast(rows).map((row, i, [first]) => ({ ...row, tie: i > 0 && !row.held && round(first!.total - row.total) < TIE })),
   }
 }
 
@@ -186,6 +195,8 @@ export interface Met {
   foe: number
   games: number
   wins: number
+  /** spec: DRAFT-022 */
+  held?: Held
 }
 /** spec: DRAFT-003.S1 */
 const MET = 5
@@ -207,16 +218,21 @@ export function resultsAgainst(playing: Pick<Playing, 'role' | 'us'>[], met: Gam
   return [...found.values()].filter(({ games }) => games >= MET)
 }
 
-/** spec: DRAFT-003 — who else has done well against it, with what is left. Each counts against their own average (ADR-0007). */
+/** spec: DRAFT-003, DRAFT-022.S1 — who else has done well against it, with what is left. Each counts against their own average (ADR-0007). */
 export function helpAgainst({ lanes, met }: Pick<ComparisonPage, 'lanes' | 'met'>, role: Role, foe: number): Met[] {
-  const isLeft = (each: Met) => lanes.some((lane) => lane.role === each.role && lane.ours.some(({ champion, gone }) => champion.id === each.champion.id && !gone))
+  const useOf = (each: Met) => lanes.find((lane) => lane.role === each.role)?.ours.find(({ champion, gone }) => champion.id === each.champion.id && !gone)
   const value = ({ role, games, wins }: Met) => {
     const usual = lanes.find((lane) => lane.role === role)!.us!.average / 100
     return (wins + FEW * usual) / (games + FEW) - usual
   }
-  return met
-    .filter((each) => each.foe === foe && each.role !== role && isLeft(each))
-    .sort((a, b) => value(b) - value(a) || b.games - a.games || byName(a.champion, b.champion))
+  return heldLast(
+    met
+      .flatMap((each) => {
+        const use = each.foe === foe && each.role !== role ? useOf(each) : undefined
+        return use ? [{ ...each, held: use.held }] : []
+      })
+      .sort((a, b) => value(b) - value(a) || b.games - a.games || byName(a.champion, b.champion)),
+  )
 }
 
 /** One of our champions before its opponent has picked. All values are those of the advice (ADR-0009). */
@@ -236,14 +252,16 @@ export interface FirstPick {
   /** So many of their champions are hard for it, out of so many we know something about. */
   hard: number
   of: number
+  /** spec: DRAFT-022 */
+  held?: Held
 }
 
 /**
- * spec: DRAFT-004 — the known champions, the furthest ahead first. A role is left out when its opponent has picked,
+ * spec: DRAFT-004, DRAFT-022.S1 — the known champions, the furthest ahead first. A role is left out when its opponent has picked,
  * or has no games yet. The worst case comes from the lane, which has what the opponent has left.
  */
 export function firstPicks({ picks, places }: Pick<DraftAdvice, 'picks' | 'places'>, { lanes }: Lanes): FirstPick[] {
-  return picks
+  const found = picks
     .flatMap(({ role, options }) => {
       const lane = lanes.find((each) => each.role === role)
       const player = places.us.find((place) => place.role === role)?.player
@@ -251,7 +269,7 @@ export function firstPicks({ picks, places }: Pick<DraftAdvice, 'picks' | 'place
       if (!lane || !player || theirs.size === 0 || places.them.some((place) => place.role === role && place.champion)) return []
       return options
         .filter(({ known }) => known)
-        .map(({ champion, games, plays, strong, against, value, ahead }): FirstPick => {
+        .map(({ champion, games, plays, strong, against, value, ahead, held }): FirstPick => {
           const rows = lane.ours.find((use) => use.champion.id === champion.id)?.against ?? []
           const known = rows
             .filter((pair) => pair.known && theirs.has(pair.champion.id))
@@ -264,10 +282,12 @@ export function firstPicks({ picks, places }: Pick<DraftAdvice, 'picks' | 'place
             worst: worst ? { champion: worst.champion, matchup: points(worst) } : null,
             hard: known.filter((pair) => points(pair) <= -CLEAR_LANE).length,
             of: known.length,
+            held,
           }
         })
     })
     .sort((a, b) => b.ahead - a.ahead || b.value - a.value || byName(a.champion, b.champion))
+  return heldLast(found)
 }
 
 export interface Thin {
@@ -305,7 +325,8 @@ export function thinOf({ lanes }: Lanes): Thin[] {
 
 export interface Left {
   role: Role
-  us: { player: string; champions: Champion[] } | null
+  /** `held`: also left, but not wanted by the player of the app, so they do not count. spec: DRAFT-022.S1 */
+  us: { player: string; champions: Champion[]; held?: { champion: Champion; held: Held }[] } | null
   them: { player: string; champions: Champion[] } | null
 }
 
@@ -313,9 +334,11 @@ export interface Left {
 export function leftOf({ lanes }: Lanes): Left[] {
   return lanes.map((lane) => {
     const named = (uses: { champion: Champion }[]) => uses.map(({ champion }) => champion)
+    const ours = knownOurs(lane)
+    const held = ours.flatMap(({ champion, held }) => (held ? [{ champion, held }] : []))
     return {
       role: lane.role,
-      us: lane.us && lane.us.stage !== 'mastery' ? { player: lane.us.name, champions: named(knownOurs(lane)) } : null,
+      us: lane.us && lane.us.stage !== 'mastery' ? { player: lane.us.name, champions: named(ours.filter((use) => !use.held)), ...(held.length > 0 && { held }) } : null,
       them: lane.them && lane.them.stage !== 'mastery' ? { player: lane.them.name, champions: named(leftOfThem(lane).filter(({ few }) => !few)) } : null,
     }
   })

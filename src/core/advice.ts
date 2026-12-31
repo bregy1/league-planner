@@ -7,7 +7,7 @@ import { ROLES, type Role } from './match'
 import { FEW } from './stats'
 import { ruleMet, type AnswerRule, type PairPoints } from './synergy'
 import { CHECK_LABELS, checkTeam, type Checked, type TeamCheck } from './teamCheck'
-import { TIE, type Champion } from './types'
+import { TIE, type Champion, type Held } from './types'
 
 /** Win rate points from which on a champion is ahead (DRAFT-013, ADR-0010). */
 export const AHEAD = 2.5
@@ -98,6 +98,8 @@ export interface Option {
   outOf: number
   /** 0 to 1: how likely it is countered when it is picked blind (SCOUT-029.S9). `foe`: by what the opponent of the role knows, as long as they have not picked. `games`: of everybody, behind it. */
   blind: { general: number | null; foe: number | null; games: number }
+  /** The player of the app does not want it, so nothing names it as advice. spec: DRAFT-022 */
+  held?: Held
 }
 
 export interface RoleAdvice {
@@ -106,14 +108,14 @@ export interface RoleAdvice {
   best: Option | null
   /** Known champions close behind the highest known one, in the order of `options`. */
   close: Option[]
-  /** All that are left, the highest value first; while none is named, among close ones the one that fills a gap or meets a rule. */
+  /** All that are left, the highest value first; while none is named, among close ones the one that fills a gap or meets a rule. Those with `held` at the end. */
   options: Option[]
   /** A champion that would fill gaps the first one does not: any while one is named, else one clearly behind. spec: SYN-010.S2, SYN-010.S7 */
   behind: { champion: Champion; gaps: Gap[]; by: number } | null
   /** They play the best one too, in a role that is still open (DRAFT-012.S4). */
   contested: boolean
-  /** Why nothing can be said (DRAFT-013). Null when there are options. */
-  missing: 'player' | 'games' | null
+  /** Why nothing can be said (DRAFT-013). `held`: of those with enough games, only what the player does not want is left (DRAFT-022). Null when there are options. */
+  missing: 'player' | 'games' | 'held' | null
   /** No public number against the enemy of the same role: for the best one, or without a best one for any of them (DRAFT-013.S3). */
   noNumbers: boolean
 }
@@ -301,6 +303,8 @@ export interface AdviceInput {
   blind?: BlindOf
   /** Without it, pairs count nothing. spec: SYN-010 */
   synergy?: DraftSynergy
+  /** What the player of the app has set to "Parked" or "Bad at it". It counts for nobody else. spec: DRAFT-022 */
+  held?: ReadonlyMap<number, Held>
 }
 
 /** A matchup in points, seen from the first champion. Null when nothing is known. */
@@ -611,8 +615,8 @@ function earlyOf(picks: RoleAdvice[], foes: Foe[]): EarlyAdvice[] {
   return found.toSorted((a, b) => order.indexOf(a.when) - order.indexOf(b.when) || (a.chance ?? 0) - (b.chance ?? 0))
 }
 
-/** spec: DRAFT-012, DRAFT-013 */
-function roleAdvice(seat: Seat, options: Option[], theirs: Seat[]): RoleAdvice {
+/** `held`: left out of everything that is said, and listed at the end. spec: DRAFT-012, DRAFT-013, DRAFT-022.S1 */
+function roleAdvice(seat: Seat, options: Option[], theirs: Seat[], held: Option[] = []): RoleAdvice {
   const known = options.filter((option) => option.known)
   const [top] = known
   // The first one can stand there for a gap, but that never makes it the pick. spec: SYN-010.S5, SYN-010.S8
@@ -629,10 +633,10 @@ function roleAdvice(seat: Seat, options: Option[], theirs: Seat[]): RoleAdvice {
     role: seat.role,
     best,
     close: known.filter((option) => round(highest!.value - option.value) < near),
-    options,
+    options: [...options, ...held],
     behind: behind ? { champion: behind.champion, gaps: gapsBeside(behind), by: round(highest!.value - behind.value) } : null,
     contested: best !== null && theirs.some(({ likely }) => likely.some(({ champion }) => champion.id === best.champion.id)),
-    missing: !seat.side ? 'player' : options.length === 0 ? 'games' : null,
+    missing: !seat.side ? 'player' : known.length === 0 && held.some((option) => option.known) ? 'held' : options.length === 0 ? 'games' : null,
     noNumbers: best ? lacksLane(best) : options.length > 0 && options.every(lacksLane),
   }
 }
@@ -753,7 +757,7 @@ interface Prepared {
   blind: BlindOf
 }
 
-/** spec: DRAFT-009 to DRAFT-016, DRAFT-018, ADR-0009 */
+/** spec: DRAFT-009 to DRAFT-016, DRAFT-018, DRAFT-022, ADR-0009 */
 export function adviseDraft(input: AdviceInput): DraftAdvice {
   const { fixture, number, strength, champions } = input
   const game = fixture.games.find((each) => each.number === number)
@@ -792,19 +796,34 @@ export function adviseDraft(input: AdviceInput): DraftAdvice {
       const taken = roles.get(seat.role)
       return { role: seat.role, picked: taken ? championOf(taken.champion) : null, seat }
     })
+  const { held = new Map<number, Held>() } = input
+  /**
+   * What the player of the app has left as if the champions they do not want did not exist. Whatever is said to them comes
+   * from here. The seat itself stays as it is: what they take all the same, and what the enemy is measured against, does
+   * not change. spec: DRAFT-022
+   */
+  const wantedOf = (seat: Seat): Seat =>
+    seat.side?.player.me && held.size > 0 ? seatOf(seat.side.player, seat.role, false, new Set([...taken, ...held.keys()]), input) : seat
   /** The open roles of one side, each against the five of the other. */
   const openOf = (own: typeof us, other: typeof us) => {
     const foes = foesOf(other)
-    return own.seats.filter(({ role }) => !own.roles.has(role)).map((seat) => ({ seat, options: optionsOf(seat, foes, prepared) }))
+    return own.seats
+      .filter(({ role }) => !own.roles.has(role))
+      .map((all) => {
+        const seat = wantedOf(all)
+        return { seat, options: optionsOf(seat, foes, prepared), all: seat === all ? [] : optionsOf(all, foes, prepared) }
+      })
   }
   const [ours, theirs] = [openOf(us, them), openOf(them, us)]
   const theirOpen = them.seats.filter(({ role }) => !them.roles.has(role))
   const pickedOf = ({ roles }: typeof us): Picked => [...roles].map(([role, { champion }]) => ({ role, champion: championOf(champion) }))
   const [ourPicks, theirPicks] = [pickedOf(us), pickedOf(them)]
   const { synergy } = input
-  const picks = ours.map(({ seat, options }) =>
-    roleAdvice(seat, synergy && seat.side ? besidePicks(options, seat.side, seat.role, ourPicks, theirPicks, synergy) : options, theirOpen),
-  )
+  const picks = ours.map(({ seat, options, all }) => {
+    const beside = (list: Option[]) => (synergy && seat.side ? besidePicks(list, seat.side, seat.role, ourPicks, theirPicks, synergy) : list)
+    const unwanted = beside(all).flatMap((option) => (held.has(option.champion.id) ? [{ ...option, held: held.get(option.champion.id) }] : []))
+    return roleAdvice(seat, beside(options), theirOpen, unwanted.toSorted(highestFirst))
+  })
   /** spec: SYN-011.S1, SYN-011.S3 — the chances stay as they are (SYN-011.S2). */
   const fitted = (place: Place): Place => {
     if (!synergy || (ourPicks.length === 0 && theirPicks.length === 0)) return place
@@ -817,7 +836,7 @@ export function adviseDraft(input: AdviceInput): DraftAdvice {
     })
     return { ...place, likely }
   }
-  const strong = strongOf(input, taken, championOf, [them, us])
+  const strong = strongOf(input, taken, championOf, [them, { side: 'us', seats: us.seats.map(wantedOf) }])
   // When to pick blind counts no points of the pairs, as the bans. spec: A-280
   const alone = ours.map(({ seat, options }) => roleAdvice(seat, options, theirOpen))
   const lanes = alone.flatMap((row) => (them.roles.has(row.role) ? [] : [blindLane(row, them.seats.find(({ role }) => role === row.role)!, championOf, prepared.matchup)]))

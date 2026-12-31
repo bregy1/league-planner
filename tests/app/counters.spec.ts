@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { FakePlayer, GameOptions } from '../fakeRiot'
 import { enterKey, GOOD_KEY, launch, newFolder, startFakeRiot, updated, type Running } from './helpers'
 import { seed, seedPublic, type PublicPairs } from './seed'
-import { resize, say, shoot } from './teamSeed'
+import { cutOff, resize, say, shoot, showGerman, TEXTS } from './teamSeed'
 
 const [AHRI, DARIUS, LEBLANC, YASUO, ZED, SYLAS, VIKTOR, SYNDRA, WUKONG] = [103, 122, 7, 157, 238, 517, 112, 134, 62]
 const HOUR = 3_600_000
@@ -729,4 +729,58 @@ test('@spec CNTR-016.S5 without an answer of any source a sentence says so', asy
   await expect(page.getByRole('main')).toContainText('There are no numbers on Zed in this role: no source has sent any.', { timeout: 20_000 })
   await expect(list(page)).toHaveCount(0)
   await shoot(app, page, 'general-none')
+})
+
+/** On the champion pool, and back to the answers against Zed. */
+async function setBad(page: Page, ...champions: string[]) {
+  await go(page, 'Champion pool')
+  for (const name of champions) {
+    await page.getByLabel(`Status of ${name}`, { exact: true }).selectOption({ label: 'Bad at it' })
+    await expect(page.getByLabel(`Status of ${name}`, { exact: true })).toHaveValue('bad')
+  }
+  await go(page, 'Counter pick')
+  if (!(await into(page, 'Zed').isVisible())) await choose(page, 'Zed')
+}
+
+test('@spec POOL-012.S2 POOL-012.S5 what I am bad at stands below all others with its label, and is none of the three', async () => {
+  const { app, page } = await open()
+  const three = region(page, 'They picked').locator('.three .champion')
+  const order = await names(page).allInnerTexts()
+  const first = order[0]!
+  await expect(three.first()).toContainText(first)
+  const total = await cell(page, first, 'total').innerText()
+
+  await setBad(page, first)
+  await expect(names(page)).toHaveText([...order.slice(1), first])
+  await expect(row(page, first).locator('.held')).toHaveText('Bad at it')
+  await expect(cell(page, first, 'total')).toHaveText(total)
+  await expect(list(page).locator('.held')).toHaveCount(1)
+  await expect(three).toHaveCount(order.length - 1)
+  await expect(three.filter({ hasText: first })).toHaveCount(0)
+  // In every order of the table.
+  for (const heading of await list(page).locator('thead button').all()) {
+    await heading.click()
+    await expect(names(page).last()).toHaveText(first)
+  }
+  await shoot(app, page, 'counter-bad-en')
+  await part(page, 'General counters').click()
+  await expect(list(page).locator('tbody tr').filter({ hasText: first }).locator('.held')).toHaveText('Bad at it')
+  await expect(three.filter({ hasText: first })).toHaveCount(0)
+  await shoot(app, page, 'counter-general-bad-en')
+
+  // With nothing else in the role nobody is named, and it says why.
+  await part(page, 'What I can play').click()
+  await setBad(page, ...order)
+  await expect(page.getByRole('main')).toContainText(say('pool.onlyBad'))
+  await expect(three).toHaveCount(0)
+  await expect(list(page).locator('.held')).toHaveCount(order.length)
+  await shoot(app, page, 'counter-only-bad-en')
+  await showGerman(app, page)
+  await page.getByRole('navigation').getByRole('button', { name: TEXTS.de['nav.counter']!, exact: true }).click()
+  await page.getByRole('button', { name: 'Zed', exact: true }).first().click()
+  await expect(list(page).locator('.held').first()).toHaveText('Liegt mir nicht')
+  await resize(app, 960, 700)
+  await expect.poll(() => page.evaluate(() => innerWidth)).toBe(960)
+  expect(await cutOff(page)).toEqual([])
+  await shoot(app, page, 'counter-bad-de')
 })
