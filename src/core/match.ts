@@ -38,6 +38,8 @@ export interface MatchPlayer {
   vision: number
   /** Level of the account at that time. Null when Riot does not say it. */
   level: number | null
+  /** Number of the icon of the account at that time. spec: STAT-031 */
+  icon: number | null
 }
 
 export interface Match {

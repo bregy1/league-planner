@@ -5,6 +5,7 @@ import { smurfPlayer } from '../../core/smurf'
 import type { ChampionUse, Lane, LanePlayer, OnlyMastery } from '../../core/team'
 import type { Look, OpenWho } from '../analysis/words'
 import { Choice } from '../Choice'
+import { PlayerIcon } from '../PlayerIcon'
 import { PlayerSmurfLabel } from '../Smurf'
 import type { Marked, Order, Side } from '../teams'
 import { count } from '../time'
@@ -103,7 +104,7 @@ export function Half({ lane, side, team, look, open, marked, order, beside, onPl
   return (
     <>
       <div className={`ov-player ${look}`}>
-        {player ? <Who player={player} opens={opens(null)} locale={locale} /> : <b>{t(open ? 'comparison.open' : 'comparison.nobody')}</b>}
+        {player ? <Who player={player} opens={opens(null)} attempt={attempt} locale={locale} /> : <b>{t(open ? 'comparison.open' : 'comparison.nobody')}</b>}
         <PlayerSmurfLabel smurf={smurfPlayer(player?.accounts ?? [])} />
         <Stand {...{ lane, side, open, onPlay }} />
         {look !== 'us' && player?.also && <Also also={player.also} locale={locale} />}
@@ -191,13 +192,14 @@ function move(event: KeyboardEvent<HTMLUListElement>) {
 }
 
 /** Rank and games, without saying who is better. spec: SCOUT-012.S3 */
-function Who({ player, opens, locale }: { player: LanePlayer; opens: ButtonHTMLAttributes<HTMLButtonElement>; locale: string }) {
+function Who({ player, opens, attempt, locale }: { player: LanePlayer; opens: ButtonHTMLAttributes<HTMLButtonElement>; attempt: string; locale: string }) {
   const { t } = useTranslation()
   const { name, accounts, substitute, captain, stage, gamesInRole, few } = player
   const games = t('stat.games', count(locale, gamesInRole))
   return (
     <Tip className="ov-who" text={t('over.open')} {...opens}>
       <b>
+        <PlayerIcon {...{ accounts, name, attempt }} />
         {name} {captain && <small className="captain">{t('teams.captain')}</small>}
       </b>
       {substitute && <small>{t('comparison.substitute')}</small>}

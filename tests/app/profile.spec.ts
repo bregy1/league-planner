@@ -299,7 +299,7 @@ test('@spec SCOUT-037.S3 "Back" from a champion finds the profile scrolled as it
   const jinx = page.getByRole('region', { name: say('stat.mostPlayed') }).getByRole('button', { name: 'Jinx' })
   async function openScrolled() {
     await expect(jinx).toBeVisible()
-    await main(page).evaluate((element) => element.scrollTo(0, 200))
+    await main(page).evaluate((element) => element.scrollTo(0, 400))
     // Without Playwright, which would scroll to the button first.
     await jinx.evaluate((button: HTMLButtonElement) => (button.focus(), button.click()))
     await expect(title(page, 'Jinx')).toBeVisible()
@@ -309,7 +309,7 @@ test('@spec SCOUT-037.S3 "Back" from a champion finds the profile scrolled as it
   // Straight back.
   await openScrolled()
   await back(page).click()
-  await expect.poll(scrolled).toBe(200)
+  await expect.poll(scrolled).toBe(400)
   await expect(jinx).toBeFocused()
 
   // With a look at another tab in between.
@@ -320,7 +320,7 @@ test('@spec SCOUT-037.S3 "Back" from a champion finds the profile scrolled as it
   await expect(title(page, 'Jinx')).toBeVisible()
   await back(page).click()
   await expect(jinx).toBeVisible()
-  await expect.poll(scrolled).toBe(200)
+  await expect.poll(scrolled).toBe(400)
   await stop()
 })
 

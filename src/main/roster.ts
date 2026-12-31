@@ -126,6 +126,6 @@ export async function endOf(store: Store, members: Member[], load: TeamLoadState
   return ends.length > 0 ? Math.max(...ends) : null
 }
 
-export function toTeamAccount({ id, name, tag, region, notFound, ranks, level, solo }: RecordedAccount): TeamAccount {
-  return { id, name, tag, region, rank: ranks.solo ?? null, level, solo, notFound }
+export function toTeamAccount({ id, name, tag, region, notFound, ranks, level, icon, solo }: RecordedAccount): TeamAccount {
+  return { id, name, tag, region, rank: ranks.solo ?? null, level, icon, solo, notFound }
 }

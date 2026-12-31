@@ -243,7 +243,7 @@ it('@spec STAT-006.S1 STAT-006.S2 STAT-006.S3 STAT-006.S4 ACC-004.S2 says why th
 const rank = (tier: string, division: string, points: number): Rank => ({ tier, division, points })
 /** The name of the account that is shown. */
 function highest(...accounts: [name: string, rank: Rank | null, selected?: boolean][]) {
-  const all = accounts.map(([name, rank, selected = true]): Account => ({ id: name, name, tag: 'EUW', region: 'euw1', selected, notFound: false, rank, ranks: rank ? { solo: rank } : {}, queues: [], level: 400, solo: { games: 0, wins: 0 } }))
+  const all = accounts.map(([name, rank, selected = true]): Account => ({ id: name, name, tag: 'EUW', region: 'euw1', selected, notFound: false, rank, ranks: rank ? { solo: rank } : {}, queues: [], level: 400, icon: null, solo: { games: 0, wins: 0 } }))
   return highestRank(all, null)?.account.name ?? null
 }
 

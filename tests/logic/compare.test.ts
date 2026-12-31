@@ -203,7 +203,7 @@ it('@spec SCOUT-012.S2 gives all champions, the most played first', () => {
 })
 
 it('@spec SCOUT-012.S3 puts the highest account first', () => {
-  const account = (id: string, tier: string, division: string) => ({ id, name: id, tag: 'EUW', region: 'euw1' as const, rank: { tier, division, points: 0 }, level: 400, solo: { games: 0, wins: 0 }, notFound: false })
+  const account = (id: string, tier: string, division: string) => ({ id, name: id, tag: 'EUW', region: 'euw1' as const, rank: { tier, division, points: 0 }, level: 400, icon: null, solo: { games: 0, wins: 0 }, notFound: false })
   const accounts = [account('gold', 'GOLD', 'I'), { ...account('none', 'IRON', 'IV'), rank: null }, account('diamond', 'DIAMOND', 'IV'), account('emerald', 'EMERALD', 'I')]
   const them = person('them', record('Fiora', 1, 1), { accounts })
   expect(inTop({ them }).lane.them!.accounts.map(({ id }) => id)).toEqual(['diamond', 'emerald', 'gold', 'none'])

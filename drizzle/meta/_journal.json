@@ -127,6 +127,20 @@
       "when": 1798689821746,
       "tag": "0017_blind_lane",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1798691381728,
+      "tag": "0018_player_icon",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1798691542898,
+      "tag": "0019_lane_stat",
+      "breakpoints": true
     }
   ]
 }

@@ -164,7 +164,7 @@ export function createTeamStore(db: Db, changed: () => void): TeamStore {
 
   const newAccount = (name: string, tag: string, region: RegionId, at: number): Row => ({
     ...{ id: randomUUID(), updatedAt: at, name, tag, region, position: 0, own: false, selected: false, notFound: false },
-    ...{ puuid: null, checkedAt: null, listedFrom: null, nameCheckedAt: null, masteryAt: null, sideListedAt: null, level: null, levelAt: null, removedAt: null },
+    ...{ puuid: null, checkedAt: null, listedFrom: null, nameCheckedAt: null, masteryAt: null, sideListedAt: null, level: null, levelAt: null, icon: null, removedAt: null },
   })
 
   const set = (teamId: string, values: Partial<typeof team.$inferInsert>, at: number) =>

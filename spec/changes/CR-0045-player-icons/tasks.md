@@ -7,7 +7,7 @@
 
 ## Tasks
 
-- [ ] **T01 Player icons** · backend-developer, after CR-0041
+- [x] **T01 Player icons** · backend-developer, after CR-0041
   - **Covers:** STAT-031
   - **Touches:** `src/data`, `src/sources/dataDragon.ts`, `src/main/pictures.ts`, profile head, `src/ui/teams`, `src/ui/comparison`, tests
 - [ ] **T02 Verify** · code-reviewer

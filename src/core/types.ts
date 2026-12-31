@@ -69,6 +69,8 @@ export interface Account {
   queues: QueueName[]
   /** From the newest stored match. Null without one. spec: ACC-015 */
   level: number | null
+  /** spec: STAT-031 — from the same match as the level. */
+  icon: number | null
   solo: SoloRecord
 }
 
@@ -272,10 +274,39 @@ export interface Scope {
   since: number
 }
 
+/** One week or month. spec: STAT-029 */
+export interface PlayedSpan {
+  /** The midnight that begins it. */
+  from: number
+  games: number
+  wins: number
+  seconds: number
+}
+
+export interface PlayedChoice {
+  games: number
+  wins: number
+  seconds: number
+  /** Days with a game. */
+  days: number
+  longestWins: number
+  longestLosses: number
+  /** Also those without a game, the oldest first. */
+  spans: PlayedSpan[]
+}
+
+export interface PlayedGames {
+  by: 'week' | 'month'
+  /** Only what has games. */
+  choices: Partial<Record<'all' | QueueName, PlayedChoice>>
+}
+
 export type Overview =
-  | Empty
+  /** `played` when games are stored and the filters leave none. */
+  | (Empty & { played?: PlayedGames })
   | (Scope & {
       kind: 'numbers'
+      played: PlayedGames
       wins: number
       losses: number
       numbers: KeyNumber[]

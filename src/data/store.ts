@@ -112,7 +112,7 @@ export interface Store {
    * Returns how many it went through.
    */
   countDamage(limit: number, at: number, failed?: (error: unknown) => void): Promise<number>
-  /** spec: ACC-015.S6 — the level of every account that has matches from before the app looked at it. */
+  /** spec: ACC-015.S6, STAT-031.S4 — the level and the icon of every account that has matches from before the app kept them. */
   fillLevels(at: number): Promise<boolean>
   /** Damage to champions of each champion over the stored matches, and in how many games. */
   damage(): Promise<Map<number, DamageSum>>
@@ -267,7 +267,7 @@ const laneAnswer = z.object({
 })
 
 const levelAnswer = z.object({
-  info: z.object({ participants: z.array(z.object({ participantId: z.number().int(), summonerLevel: z.number().int().optional() })) }),
+  info: z.object({ participants: z.array(z.object({ participantId: z.number().int(), summonerLevel: z.number().int().optional(), profileIcon: z.number().int().optional() })) }),
 })
 
 export interface PublicLoad {
@@ -564,21 +564,28 @@ function createStore(sqlite: Database.Database): Store {
 
   /** spec: ACC-014.S2, ACC-014.S3 — of all matches, or of a single one. Newest first. */
   /** spec: ACC-015.S6 — the level is the one of the newest match. `read` is only called when this match is newer. */
-  function noteLevels(tx: Tx, startedAt: number, links: Link[], read: () => Pick<MatchPlayer, 'number' | 'level'>[], at: number): void {
+  function noteLevels(tx: Tx, startedAt: number, links: Link[], read: () => Pick<MatchPlayer, 'number' | 'level' | 'icon'>[], at: number): boolean {
+    let changed = false
     for (const { accountId, number } of links) {
-      const known = tx.select({ levelAt: account.levelAt }).from(account).where(eq(account.id, accountId)).get()
-      if (!known || (known.levelAt !== null && known.levelAt >= startedAt)) continue
-      const level = read().find((player) => player.number === number)?.level
-      if (level) tx.update(account).set({ level, levelAt: startedAt, updatedAt: at }).where(eq(account.id, accountId)).run()
+      const known = tx.select({ levelAt: account.levelAt, icon: account.icon }).from(account).where(eq(account.id, accountId)).get()
+      if (!known) continue
+      // The same match is read again for an account from before icons were kept (STAT-031.S4).
+      if (known.levelAt !== null && (known.levelAt > startedAt || (known.levelAt === startedAt && known.icon !== null))) continue
+      const { level, icon } = read().find((player) => player.number === number) ?? {}
+      // Nothing new in the same match.
+      if (!level || (known.levelAt === startedAt && (icon ?? null) === null)) continue
+      tx.update(account).set({ level, icon: icon ?? known.icon, levelAt: startedAt, updatedAt: at }).where(eq(account.id, accountId)).run()
+      changed = true
     }
+    return changed
   }
 
   /** The levels in a stored answer. One that cannot be read has none. */
-  function levelsOf(tx: Tx, matchId: string): Pick<MatchPlayer, 'number' | 'level'>[] {
+  function levelsOf(tx: Tx, matchId: string): Pick<MatchPlayer, 'number' | 'level' | 'icon'>[] {
     try {
       const { body } = tx.select({ body: matchRaw.body }).from(matchRaw).where(eq(matchRaw.matchId, matchId)).get()!
       const { info } = levelAnswer.parse(JSON.parse(gunzipSync(body).toString('utf8')))
-      return info.participants.map(({ participantId, summonerLevel }) => ({ number: participantId, level: summonerLevel ?? null }))
+      return info.participants.map(({ participantId, summonerLevel, profileIcon }) => ({ number: participantId, level: summonerLevel ?? null, icon: profileIcon ?? null }))
     } catch {
       return []
     }
@@ -724,7 +731,8 @@ function createStore(sqlite: Database.Database): Store {
       return waiting.length
     },
     async fillLevels(at) {
-      const waiting = db.select({ id: account.id }).from(account).where(isNull(account.levelAt)).all()
+      const waiting = db.select({ id: account.id }).from(account).where(or(isNull(account.levelAt), isNull(account.icon))).all()
+      let changed = false
       for (const { id: accountId } of waiting) {
         const newest = db
           .select({ id: match.id, startedAt: match.startedAt, number: matchPlayer.number })
@@ -736,9 +744,13 @@ function createStore(sqlite: Database.Database): Store {
           .get()
         if (!newest) continue
         const { id, startedAt, number } = newest
-        writeFor([], () => db.transaction((tx) => noteLevels(tx, startedAt, [{ accountId, number }], () => levelsOf(tx, id), at)))
+        writeFor([], () =>
+          db.transaction((tx) => {
+            if (noteLevels(tx, startedAt, [{ accountId, number }], () => levelsOf(tx, id), at)) changed = true
+          }),
+        )
       }
-      return waiting.length > 0
+      return changed
     },
     async damage() {
       const { championId, games, physical, magic, pure } = damageStat
@@ -1125,7 +1137,7 @@ function createStore(sqlite: Database.Database): Store {
       writeFor([], () =>
         db.transaction((tx) => {
           tx.delete(mastery).where(eq(mastery.accountId, accountId)).run()
-          tx.update(account).set({ masteryAt: null, level: null, levelAt: null, updatedAt: at }).where(eq(account.id, accountId)).run()
+          tx.update(account).set({ masteryAt: null, level: null, levelAt: null, icon: null, updatedAt: at }).where(eq(account.id, accountId)).run()
         }),
       )
     },
