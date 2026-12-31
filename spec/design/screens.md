@@ -28,6 +28,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 | SCR-champion | Champion | STAT | An own champion on SCR-overview, SCR-statistics or SCR-pool |
 | SCR-pool | Champion pool | POOL | Sidebar, group "Champions" |
 | SCR-counter | Counter pick | CNTR | Sidebar, group "Champions" |
+| SCR-blind | Blind pick | CNTR | Sidebar, group "Champions", below "Counter pick" |
 | SCR-reality | Reality check | REAL | Sidebar, area Solo, last entry |
 | SCR-teams | Teams | SCOUT | Sidebar, area Team, group "Prepare" |
 | SCR-facts | Face-off | SCOUT, DRAFT | Sidebar, area Team, group "Prepare" |
@@ -138,6 +139,21 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **the only champion of this role is the enemy pick:** `counter.taken`
   - **loading:** the values so far, and how many champions are loaded
   - **error, offline:** stored values with their age, and which source is missing
+
+### SCR-blind Blind pick
+- **Purpose:** I pick before my lane opponent, what do I take?
+- **Reached from:** the sidebar, group "Champions", below "Counter pick"
+- **Requirements:** CNTR-017
+- **States:**
+  - **default:** at the top my lane, their picks (up to four, none for my lane, the jungler offered first) and a line that leads to the counter pick; the recommendation large, with every part of its number and up to two more good ones; below it the tabs "From my pool" and "In general" with a table: verdict (blind, ok, wait), chance to be countered, picked blind, one column per enemy pick, my results, total
+  - **no good blind pick:** "No good blind pick", to pick late, and the one that loses least
+  - **in general:** every champion of the lane without my results, those of my pool marked; a switch "All" or "In my pool"
+  - **no champion of mine in the lane:** a sentence says so, and "In general" is shown
+  - **a pick entered for the lane chosen now:** it does not count and waits; the line under the picks names it
+  - **too few public games:** "too few games", at the end, without a total
+  - **numbers not loaded:** "not loaded", at the end; below the table how many there are
+  - **empty:** without a stored game as on SCR-counter
+  - **loading, offline:** as on SCR-counter
 
 ### SCR-teams Teams
 - **Purpose:** who is our team, who is the next opponent, and is their data there?

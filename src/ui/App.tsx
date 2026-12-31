@@ -1,11 +1,13 @@
 import { Activity, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { FIRST_FILTERS, type AppState, type Champion, type Filters, type Screen } from '../core/types'
 import { AddAccount } from './AddAccount'
+import { FIRST_BLIND_VIEW } from './blind'
 import { TeamTabs } from './comparison/Tabs'
 import { FIRST_COUNTER_VIEW } from './counters'
 import { CrashNotice } from './CrashNotice'
 import { FIRST_POOL_VIEW } from './MyChampions'
 import type { OpensChampions } from './PageBar'
+import { BlindPick } from './pages/BlindPick'
 import { ChampionPage } from './pages/ChampionPage'
 import { CounterPick } from './pages/CounterPick'
 import { DataProblem } from './pages/DataProblem'
@@ -43,6 +45,7 @@ export function App() {
   const [view, setView] = useState(FIRST_VIEW)
   const [poolView, setPoolView] = useState(FIRST_POOL_VIEW)
   const [counterView, setCounterView] = useState(FIRST_COUNTER_VIEW)
+  const [blindView, setBlindView] = useState(FIRST_BLIND_VIEW)
   const [teamView, setTeamView] = useState(FIRST_TEAM_VIEW)
   const entries = useEntries()
   const [opened, setOpened] = useState<Opened | null>(null)
@@ -188,6 +191,18 @@ export function App() {
         <Activity mode={page === 'counter' ? 'visible' : 'hidden'}>
           <CounterPick {...forPage} view={counterView} onView={setCounterView} entries={entries} onPool={() => go('pool')} />
         </Activity>
+      )}
+      {page === 'blind' && (
+        <BlindPick
+          {...forPage}
+          view={blindView}
+          onView={setBlindView}
+          // spec: CNTR-017.S2 — a known lane opponent is a counter pick.
+          onCounter={(role) => {
+            setCounterView({ ...FIRST_COUNTER_VIEW, role })
+            go('counter')
+          }}
+        />
       )}
       {page === 'reality' && <Reality accounts={accounts} sync={sync} locale={locale} onAdd={add} />}
       {teamPage && (

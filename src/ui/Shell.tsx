@@ -11,7 +11,7 @@ import { useNow } from './useNow'
 /** spec: SCOUT-021 */
 export const TEAM_PAGES = ['teams', 'facts', 'matches', 'labels'] as const
 export type TeamPage = (typeof TEAM_PAGES)[number]
-export type SoloPage = 'overview' | 'statistics' | 'pool' | 'counter' | 'reality'
+export type SoloPage = 'overview' | 'statistics' | 'pool' | 'counter' | 'blind' | 'reality'
 export type Page = SoloPage | TeamPage | 'settings'
 export type Area = 'solo' | 'team'
 
@@ -19,7 +19,7 @@ export type Area = 'solo' | 'team'
 const GROUPS: Record<Area, { name: string; pages: readonly Page[] }[]> = {
   solo: [
     { name: 'analyse', pages: ['overview', 'statistics'] },
-    { name: 'champions', pages: ['pool', 'counter'] },
+    { name: 'champions', pages: ['pool', 'counter', 'blind'] },
     { name: 'me', pages: ['reality'] },
   ],
   team: [

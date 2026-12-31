@@ -492,7 +492,7 @@ test('@spec SET-012.S1 SET-012.S2 SET-012.S3 every page says at its top where I 
   }
   const pages = Object.keys(seen)
   expect(pages).toEqual([
-    ...['Solo: Profile', 'Solo: Statistics', 'Solo: Champion pool', 'Solo: Counter pick', 'Solo: Reality check'],
+    ...['Solo: Profile', 'Solo: Statistics', 'Solo: Champion pool', 'Solo: Counter pick', 'Solo: Blind pick', 'Solo: Reality check'],
     ...['Team: Teams', 'Team: Face-off', 'Team: Matches', 'Team: Champion labels', 'Settings: Settings'],
   ])
   // Without any colour: no symbol twice.

@@ -11,7 +11,7 @@
   - **S2** Given enemy picks, then the matchup into each of them counts and has a column of its own. The lane I pick for is not offered, because an opponent who is known is a counter pick; the page says so and leads there.
   - **S3** Given champions with less than 35% to be countered, then they stand first as "blind", those from 65% on last as "wait", the others between as "ok"; within each the best total first.
   - **S4** Given a champion that is "blind" and less than 2 points behind into their picks together, then the best of these is named large, with every part of its number.
-  - **S5** Given none, then the page says "No good blind pick", advises to pick late and names the one that loses least.
+  - **S5** Given none, then the page says "No good blind pick", advises to pick late and names the one that loses least; given no champion with enough public numbers, then it says only that.
   - **S6** Given "In general", then every champion of the lane is listed without own results, those of my pool are marked with my games and win rate, and the list can be cut down to them.
   - **S7** Given a champion with too few public games, then it stands at the end with "too few games" and no total.
   - **S8** Given no champion of mine in the lane, then the page says so and shows "In general".

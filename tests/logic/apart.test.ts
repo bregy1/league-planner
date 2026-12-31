@@ -61,6 +61,7 @@ async function pages(): Promise<unknown> {
     getChampions: () => service.getChampions(),
     getPlayedIn: () => service.getPlayedIn(),
     getCounterPick: () => each(ROLES, (role) => service.getCounterPick(role, null, 'with')),
+    getBlindPick: () => each(ROLES, (role) => service.getBlindPick(role, [])),
     guideOf: () => each(champions, ({ id }) => service.guideOf(id, 'TOP')),
     getProfile: () => service.getProfile('nobody'),
   }

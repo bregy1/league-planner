@@ -15,6 +15,7 @@ import './analysis.css'
 import './draft.css'
 import './reality.css'
 import './labels.css'
+import './blind.css'
 
 // spec: SET-014
 const report = (error: unknown, fatal = false) => {
