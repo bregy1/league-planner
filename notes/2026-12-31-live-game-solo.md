@@ -14,6 +14,8 @@ For the first part:
 - The Solo section gets a "Live game" at some point.
 - Best case: the running champion select is streamed into the app, and picks and bans come in by themselves.
 - Counter pick and Blind pick then show a "live game" icon by themselves. It can be ticked off. While it is on, both pages use the data of the game directly.
+- Blind pick keeps its own section. Its recommendation also stands inside the preview of the live game.
+- It is not a full draft tool, only the small and fast preview.
 
 ## To investigate when it is its turn
 

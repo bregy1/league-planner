@@ -41,6 +41,10 @@ ADR-0010 says that blind picks give no points in the advice of the draft. That s
 
 - `design/screens.md`: SCR-blind with its states. `product/journeys.md`: none.
 
+## Later
+
+The page stays when the live game of the Solo section is built. Its recommendation then also stands in the preview of the live game (boss, 2026-12-31, `notes/2026-12-31-live-game-solo.md`). So the calculation belongs in the core, apart from the page.
+
 ## History
 
 - 2026-12-31 opened, waits for the boss's look at the preview
