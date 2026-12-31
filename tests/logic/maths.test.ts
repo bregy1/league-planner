@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { AHEAD, ELSE, HALF_LIFE as GUESS_HALF_LIFE, KNOWN, LISTED, MATCHUP_PULL, WORTH_A_BAN } from '../../src/core/advice'
-import { COUNTERED, ENOUGH as BLIND_ENOUGH, LIMITS, POOL, USUAL } from '../../src/core/blind'
+import { AHEAD, ELSE, HALF_LIFE as GUESS_HALF_LIFE, INTO_NUMBERS, KNOWN, LIKELY, LISTED, MATCHUP_PULL, STRONG, WORTH_A_BAN } from '../../src/core/advice'
+import { COUNTERED, ENOUGH as BLIND_ENOUGH, LIMITS, POOL, PROTECT_FROM, USUAL } from '../../src/core/blind'
 import { BEHIND } from '../../src/core/blindPick'
 import { MUCH, NEW_CHAMPION, ONE_TRICK, POINTS_PER_GAME, QUARTER, RANGE, WORTH } from '../../src/core/compare'
 import { edgeOf, mergeEdges, PULL_OWN, PULL_PUBLIC, SHARE } from '../../src/core/counters'
@@ -106,6 +106,10 @@ it('@spec SET-019.S1 every fixed number is the one the app calculates with', () 
   expect(found('bans', 'verdict')).toEqual([WORTH, 100 * QUARTER, 100 * MUCH])
   expect(found('bans', 'banList')).toEqual([LISTED.ban, WORTH_A_BAN])
   expect(found('bans', 'chance')).toEqual([GUESS_HALF_LIFE / DAY, ELSE])
+  expect(found('bans', 'op')).toEqual([STRONG.winRate, STRONG.most, PULL_PUBLIC])
+  expect(found('bans', 'protect')).toEqual([WORTH_A_BAN, PROTECT_FROM.JUNGLE, PROTECT_FROM.UTILITY])
+  expect(PROTECT_FROM.BOTTOM).toBe(PROTECT_FROM.JUNGLE)
+  expect(found('bans', 'comp')).toEqual([WORTH_A_BAN, INTO_NUMBERS, 100 * LIKELY])
   expect(found('pick', 'ahead')).toEqual([AHEAD])
   expect(found('pick', 'known')).toEqual([KNOWN.games, KNOWN.fewGames, KNOWN.mastery])
   expect(found('pick', 'matchups')).toEqual(Object.values(MATCHUP_PULL))
@@ -116,7 +120,7 @@ it('@spec SET-019.S2 SET-019.S3 a measured number says with how many matches and
     const all = texts(files)
     for (const fixed of TOPICS.flatMap((topic) => FIXED[topic])) {
       expect(all[`maths.sure.${fixed.sure}`], fixed.id).toMatch(/\p{L}{4}/u)
-      if (fixed.sure === 'measured') expect(all[`maths.n.${fixed.id}.note`], fixed.id).toMatch(/3[,’]883 [Mm]atches.*\d/)
+      if (fixed.sure === 'measured') expect(all[`maths.n.${fixed.id}.note`], fixed.id).toMatch(/3[,’]8(83|23) [Mm]atches.*\d/)
     }
     // Never the dash that the app does not use, and no ß.
     expect(Object.entries(all).filter(([key, text]) => key.startsWith('maths.') && /ß|—/.test(text))).toEqual([])

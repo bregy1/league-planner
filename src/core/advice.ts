@@ -12,9 +12,9 @@ export const AHEAD = 2.5
 /** Win rate points from which on a ban stands out (DRAFT-014). */
 export const WORTH_A_BAN = 2
 /** So much win rate in percent makes a champion strong in this patch, and so many are listed (DRAFT-019, A-174). */
-const STRONG = { winRate: 52, most: 5 }
+export const STRONG = { winRate: 52, most: 5 }
 /** So many of our picks need a public number before a champion counts as good into them (DRAFT-021.S2). */
-const INTO_NUMBERS = 3
+export const INTO_NUMBERS = 3
 
 /** One enemy in the sum of a pick. */
 export interface Against {

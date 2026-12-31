@@ -36,7 +36,7 @@ test('@spec SET-018.S1 SET-018.S3 SET-018.S4 SET-018.S5 one topic at a time, cho
   for (const id of TOPICS) {
     await topic(page, id).click()
     await expect(question(page, id)).toBeVisible()
-    await expect(page.getByRole('heading', { level: 2 })).toHaveCount(1)
+    await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveCount(1)
     await expect(page.locator('.steps tbody tr').first()).toBeVisible()
     // The question, the formula and the whole example are in the window.
     for (const part of [question(page, id), page.locator('.formulas'), page.locator('.steps tbody tr').last(), page.locator('.unknowns')]) {

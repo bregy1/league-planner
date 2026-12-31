@@ -1,8 +1,9 @@
 import type { TFunction } from 'i18next'
 import { Fragment } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AHEAD } from '../../core/advice'
+import { AHEAD, INTO_NUMBERS, STRONG, WORTH_A_BAN } from '../../core/advice'
 import { LUCK, POOL } from '../../core/blind'
+import { PULL_PUBLIC } from '../../core/counters'
 import { BY_MATHS, EXAMPLES, FIXED, type Num, type Sure, type Topic as Id } from '../../core/maths'
 import { PULL } from '../../core/pool'
 import { Portrait } from '../Champion'
@@ -23,6 +24,9 @@ const FORMULAS: Record<Id, string[][]> = {
   bans: [
     ['share', '×', 'better', '+', 'harder', '=', 'value'],
     ['chance', '×', 'ahead', '=', 'draft'],
+    ['opRate', '=', 'op'],
+    ['guard', '=', 'protect'],
+    ['sum', '=', 'comp'],
   ],
   pick: [
     ['you', '+', 'strength', '+', 'five', '=', 'value'],
@@ -30,9 +34,9 @@ const FORMULAS: Record<Id, string[][]> = {
   ],
 }
 /** How many things each topic does not know. */
-export const UNKNOWNS: Record<Id, number> = { pool: 3, counters: 4, blind: 4, bans: 3, pick: 4 }
+export const UNKNOWNS: Record<Id, number> = { pool: 3, counters: 4, blind: 4, bans: 4, pick: 4 }
 /** The mark stands beside the word, so that the colour is never alone. spec: SET-019.S3 */
-const MARKS: Record<Sure, string> = { measured: '●', study: '◐', judgement: '○' }
+const MARKS: Record<Sure, string> = { measured: '●', study: '◐', judgement: '◇' }
 
 function written(t: TFunction, locale: string, { v, as }: Num): string {
   if (as === 'source') return t(`source.${v}`)
@@ -53,7 +57,7 @@ const values = (t: TFunction, locale: string, all: Record<string, Num>) => Objec
 export function Topic({ topic, locale, attempt }: { topic: Id; locale: string; attempt: string }) {
   const { t } = useTranslation()
   const { champion, steps } = EXAMPLES[topic]()
-  const inFormula = { pull: wholeNumber(locale, PULL), luck: wholeNumber(locale, LUCK), pool: POOL, needed: decimal(locale, AHEAD, 1) }
+  const inFormula = { pull: wholeNumber(locale, PULL), luck: wholeNumber(locale, LUCK), pool: POOL, needed: decimal(locale, AHEAD, 1), strong: STRONG.winRate, public: wholeNumber(locale, PULL_PUBLIC), worth: WORTH_A_BAN, numbers: INTO_NUMBERS }
   const unknown = Array.from({ length: UNKNOWNS[topic] }, (_, i) => i + 1)
   const byMaths = { points: BY_MATHS.points, luck: wholeNumber(locale, BY_MATHS.luck), highest: decimal(locale, BY_MATHS.highest, 2) }
   const follow = topic === 'counters' ? ['points'] : topic === 'blind' ? ['points', 'luck', 'highest'] : []
@@ -65,7 +69,7 @@ export function Topic({ topic, locale, attempt }: { topic: Id; locale: string; a
           <p key={i} className="formula">
             {line.map((part, at) =>
               /\p{L}/u.test(part) ? (
-                <span key={at} className={line[at - 1] === '=' ? 'term result' : 'term'}>
+                <span key={at} className={line[at - 1] === '=' ? 'term outcome' : 'term'}>
                   {t(`maths.${topic}.f.${part}`, inFormula)}
                 </span>
               ) : (

@@ -1,7 +1,7 @@
 // What the page "How it is calculated" shows: per topic one worked example and the fixed numbers. spec: SET-018, SET-019
 // Players and numbers are invented; every result comes from the functions the app itself calculates with.
-import { AHEAD, adviseDraft, ELSE, HALF_LIFE as GUESS_HALF_LIFE, KNOWN, LISTED, MATCHUP_PULL, matchupsOf, WORTH_A_BAN, type AdviceInput } from './advice'
-import { blindOf, blindRates, blindWord, counterChance, COUNTERED, ENOUGH as BLIND_ENOUGH, HIGHEST_OF_POOL, LIMITS, LUCK, POOL, spreadOf, USUAL } from './blind'
+import { AHEAD, adviseDraft, ELSE, HALF_LIFE as GUESS_HALF_LIFE, INTO_NUMBERS, KNOWN, LIKELY, LISTED, MATCHUP_PULL, matchupsOf, STRONG, WORTH_A_BAN, type AdviceInput } from './advice'
+import { blindOf, blindRates, blindWord, counterChance, COUNTERED, ENOUGH as BLIND_ENOUGH, HIGHEST_OF_POOL, LIMITS, LUCK, POOL, PROTECT_FROM, spreadOf, USUAL } from './blind'
 import { BEHIND, blindPicks } from './blindPick'
 import { compareTeams, mean, MUCH, NEW_CHAMPION, ONE_TRICK, POINTS_PER_GAME, QUARTER, RANGE, sideOf, withoutStrength, WORTH, type CompareInput, type ComparePlayer } from './compare'
 import { createCounters, edgeOf, mergeEdges, ownBase, POINTS, PULL_OWN, PULL_PUBLIC, SHARE, strengths, type ChampionStat, type StoredValue } from './counters'
@@ -320,6 +320,9 @@ export const FIXED: Record<Topic, Fixed[]> = {
     fix('verdict', 'judgement', { a: int(WORTH), b: int(100 * QUARTER), c: int(100 * MUCH) }),
     fix('banList', 'judgement', { a: int(LISTED.ban), b: int(WORTH_A_BAN) }),
     fix('chance', 'measured', { a: int(GUESS_HALF_LIFE / DAY), b: int(ELSE) }),
+    fix('op', 'judgement', { a: int(STRONG.winRate), b: int(STRONG.most), c: int(PULL_PUBLIC) }),
+    fix('protect', 'judgement', { a: int(WORTH_A_BAN), b: int(PROTECT_FROM.JUNGLE), c: int(PROTECT_FROM.UTILITY) }),
+    fix('comp', 'measured', { a: int(WORTH_A_BAN), b: int(INTO_NUMBERS), c: int(100 * LIKELY) }),
   ],
   pick: [
     fix('ahead', 'measured', { a: one(AHEAD) }),

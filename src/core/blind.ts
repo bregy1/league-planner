@@ -69,7 +69,7 @@ export function blindWord(chance: number | null): BlindWord {
 }
 
 /** Below these, a ban is not spent on a blind pick in the role. Top and mid matter most. spec: DRAFT-021.S5, DRAFT-014.S4 */
-const PROTECT_FROM: Record<Role, number> = { TOP: 0, MIDDLE: 0, UTILITY: 50, JUNGLE: LIMITS.wait, BOTTOM: LIMITS.wait }
+export const PROTECT_FROM: Record<Role, number> = { TOP: 0, MIDDLE: 0, UTILITY: 50, JUNGLE: LIMITS.wait, BOTTOM: LIMITS.wait }
 export function needsProtection(role: Role, chance: number | null): boolean {
   return PROTECT_FROM[role] === 0 || (chance !== null && Math.round(100 * chance) >= PROTECT_FROM[role])
 }
