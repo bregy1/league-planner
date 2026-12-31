@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "c1b2be79-8451-4548-93f6-0f6f1f33ca45",
+  "id": "9e4ef22f-3818-4cf3-8098-a27d7550794f",
   "prevId": "af1d9b69-7d36-4532-96db-79e75697566b",
   "tables": {
     "account": {
@@ -682,81 +682,6 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "lane_stat": {
-      "name": "lane_stat",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "champion_id": {
-          "name": "champion_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "role": {
-          "name": "role",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "games": {
-          "name": "games",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "won": {
-          "name": "won",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "lost": {
-          "name": "lost",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "ahead": {
-          "name": "ahead",
-          "type": "real",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "lane_stat_champion": {
-          "name": "lane_stat_champion",
-          "columns": [
-            "champion_id",
-            "role"
-          ],
-          "isUnique": true
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
     "mastery": {
       "name": "mastery",
       "columns": {
@@ -886,14 +811,6 @@
         },
         "damage_counted": {
           "name": "damage_counted",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
-        },
-        "lane_counted": {
-          "name": "lane_counted",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
@@ -1432,6 +1349,13 @@
         },
         "status": {
           "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "role": {
+          "name": "role",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

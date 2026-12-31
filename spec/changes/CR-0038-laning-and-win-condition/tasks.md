@@ -8,7 +8,7 @@
 
 ## Tasks
 
-- [ ] **T01 Lanes from the stored matches** · backend-developer
+- [x] **T01 Lanes from the stored matches** · backend-developer
   - **Covers:** the numbers of SCOUT-042 (S2, S3, S4, S7, S8), SCOUT-043, SCOUT-044, SCOUT-026, without a page
   - **Touches:** `src/data/schema.ts`, `src/data/store.ts`, new `src/core/laning.ts`, `src/core/winCondition.ts`, `src/core/plan.ts`, tests in `tests/logic`
 - [ ] **T02 Map in the draft, plan after ten picks, names in texts** · backend-developer, after CR-0026

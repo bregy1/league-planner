@@ -318,6 +318,8 @@ export interface PoolEntry {
   champion: Champion
   /** Null: the app sorts it by itself. */
   status: PoolStatus | null
+  /** spec: POOL-011 — set when the player added the champion by hand. */
+  role: Role | null
   /** 1 to 5 */
   rating: number | null
   plan: { goal: number; note: string; since: number } | null
@@ -330,20 +332,27 @@ export const FEW = 10
 /** spec: POOL-005, POOL-006 — up to so many points from the average are about the same, or a bit apart. */
 export const RATING_STEPS = { even: 0.7, bit: 2 }
 
+/** spec: POOL-011 — what a champion can be added as. */
+export const ADDED_STATUSES = ['main', 'playing'] as const
+export type AddedStatus = (typeof ADDED_STATUSES)[number]
+
 /** spec: POOL-001, POOL-002 — all rates are in percent and not rounded. */
 export interface PoolRow {
   champion: Champion
-  /** The role it was played in most. */
+  /** The role it was played in most. For an added champion with few games the chosen one (POOL-011.S6). */
   role: Role | null
+  /** 0 for an added champion without a game (POOL-011.S2). */
   games: number
   wins: number
   losses: number
-  winRate: number
+  /** Null without a game, like the next but one and the last play. */
+  winRate: number | null
+  /** Also there without a game, for the counters; the pool does not show it then. */
   estimate: number
   /** The estimate next to the average, in points. */
-  difference: number
+  difference: number | null
   range: [low: number, high: number]
-  lastPlayedAt: number
+  lastPlayedAt: number | null
   mastery: number | null
   rating: number | null
   check: RatingCheck
@@ -390,10 +399,18 @@ export interface PoolNumbers {
   suggestions: Suggestion[]
 }
 
+/** spec: POOL-011 — what the dialog that adds a champion offers. */
+export interface PoolOffer {
+  /** Up to six champions with the most points that are neither Main, Playing nor in the learning plan. */
+  mastered: { champion: Champion; points: number }[]
+  /** The role offered first, by champion: where the player plays it most, else where everybody does. */
+  roles: Partial<Record<number, Role>>
+}
+
 /** The plan is there even without any numbers (POOL-001.S7). */
 export interface ChampionPool {
   plan: Learning[]
-  numbers: Empty | (Scope & PoolNumbers & { kind: 'numbers' })
+  numbers: Empty | (Scope & PoolNumbers & { kind: 'numbers'; offer: PoolOffer })
 }
 
 export type AddResult =
@@ -552,6 +569,8 @@ export interface Api {
   rateChampion(championId: number, rating: number | null): Promise<void>
   /** Null: the app sorts it by itself. Either way the champion leaves the learning plan. */
   setPoolStatus(championId: number, status: PoolStatus | null): Promise<void>
+  /** spec: POOL-011 — puts a champion into the pool, also without a game. It leaves the learning plan. */
+  addToPool(championId: number, status: AddedStatus, role: Role): Promise<void>
   /** Adds a champion to the learning plan, or changes goal and note of one that is in it. */
   savePlan(championId: number, goal: number, note: string): Promise<void>
   /** Null: the role played most, and the opponent met most in it. */

@@ -39,18 +39,18 @@ const jungle = (setting: Setting) => jungleOf(known(setting), five(OURS), five(T
 const way = (setting: Setting, lane: string) => jungle(setting).ways.find((each) => each.lane === lane)!
 
 describe('the jungle gameplan', () => {
-  it('@spec SCOUT-043.S1 countergank where we lose and it is volatile or they set up ganks, and that comes first', () => {
-    const setting: Setting = { lead: { Zed: 30 }, labels: { Zed: ['volatile'], Ahri: ['volatile'], Malphite: ['hard-cc', 'scales'] } }
+  it('@spec SCOUT-043.S1 countergank where we lose and it is volatile or they have hard CC, and that comes first', () => {
+    const setting: Setting = { lead: { Zed: 30 }, labels: { Zed: ['snowball'], Ahri: ['snowball'], Malphite: ['hard-cc', 'scales'] } }
     const [first, second] = jungle(setting).ways
-    expect(first).toMatchObject({ lane: 'MIDDLE', call: 'countergank', reasons: [{ key: 'losing', origin: 'tested' }, { key: 'volatile', origin: 'label' }] })
+    expect(first).toMatchObject({ lane: 'MIDDLE', call: 'countergank', reasons: [{ key: 'losing', origin: 'tested' }, { key: 'volatile', origin: 'tested' }] })
     expect(second).toMatchObject({ lane: 'TOP', call: 'gank' })
-    expect(way({ lead: { Zed: 30 }, labels: { Zed: ['gank-setup'] } }, 'MIDDLE')).toMatchObject({ call: 'countergank', reasons: [{}, { key: 'enemy-setup', who: [{ side: 'them', role: 'MIDDLE' }] }] })
+    expect(way({ lead: { Zed: 30 }, labels: { Zed: ['hard-cc'] } }, 'MIDDLE')).toMatchObject({ call: 'countergank', reasons: [{}, { key: 'enemy-setup', who: [{ side: 'them', role: 'MIDDLE' }] }] })
     expect(way({ lead: { Zed: 30 } }, 'MIDDLE').call).toBe('free')
   })
 
   it('@spec SCOUT-043.S2 gank with two reasons or more', () => {
-    const found = way({ minions: { Malphite: 8 }, labels: { Malphite: ['hard-cc'] } }, 'TOP')
-    expect(found).toMatchObject({ call: 'gank', reasons: [{ key: 'prio', origin: 'tested' }, { key: 'cc', origin: 'label', who: [{ side: 'us', role: 'TOP' }] }] })
+    const found = way({ minions: { Gnar: 8 }, labels: { Malphite: ['hard-cc'] } }, 'TOP')
+    expect(found).toMatchObject({ call: 'gank', reasons: [{ key: 'their-prio', origin: 'tested' }, { key: 'cc', origin: 'label', who: [{ side: 'us', role: 'TOP' }] }] })
   })
 
   it('@spec SCOUT-043.S3 @spec SCOUT-043.S4 cover with prio and no second reason, else only if free', () => {

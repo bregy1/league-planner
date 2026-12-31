@@ -3,6 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import Database from 'better-sqlite3'
 import { describe, expect, it } from 'vitest'
+import { KIT_NAMES, KITS } from '../../src/core/kits'
+import { labelsOf, SNOWBALL, sourceLabels } from '../../src/core/labels'
 import { callOf, chancesOf, draftLabelsOf, laneState, lanesOf, laneSumsOf, laningOf, type DraftLabel, type LaneAnswer, type LaneSum, type Picks } from '../../src/core/laning'
 import { ROLES, type Role } from '../../src/core/match'
 import type { Kit } from '../../src/core/traits'
@@ -93,9 +95,29 @@ describe('a lane of the map', () => {
   })
 
   it('@spec SCOUT-042.S8 two that snowball make it volatile, and who scales is by label', () => {
-    const labels = { 1: ['volatile', 'scales'], 2: ['volatile'], 3: ['volatile'] } as Record<number, DraftLabel[]>
-    expect(laneState(laning(sums, labels), 'TOP', { TOP: 1 }, { TOP: 2 })).toMatchObject({ volatile: { value: true, origin: 'label' }, outscales: { value: 'us', origin: 'label' } })
+    const labels = { 1: ['snowball', 'scales'], 2: ['snowball'], 3: ['snowball'] } as Record<number, DraftLabel[]>
+    expect(laneState(laning(sums, labels), 'TOP', { TOP: 1 }, { TOP: 2 })).toMatchObject({ volatile: { value: true, origin: 'tested' }, outscales: { value: 'us', origin: 'label' } })
     expect(laneState(laning(sums, labels), 'TOP', { TOP: 1 }, { TOP: 7 }).volatile.value).toBe(false)
+  })
+
+  it('@spec SCOUT-042.S8 in a volatile lane both chances rise and the difference stays, never in the jungle', () => {
+    const roles: [lane: 'TOP' | 'MIDDLE' | 'JUNGLE', role: Role, times: number][] = [['TOP', 'TOP', 1.5], ['MIDDLE', 'MIDDLE', 1.5], ['JUNGLE', 'JUNGLE', 1]]
+    for (const [lane, role, times] of roles) {
+      const even = [sum(1, role, 100, 0, 0), sum(2, role, 100, 0, 0)]
+      const found = laneState(laning(even, { 1: ['snowball'], 2: ['snowball'] }), lane, { [role]: 1 }, { [role]: 2 })
+      expect(found.volatile.value).toBe(times > 1)
+      // Won clearly in 36 of 100 matches, half of it for each side.
+      expect(found.chance).toEqual({ us: 18 * times, them: 18 * times })
+    }
+    const bot = [3, 4, 5, 6].map((id) => sum(id, id % 2 ? 'BOTTOM' : 'UTILITY', 100, 0, 0))
+    const volatile = laneState(laning(bot, { 3: ['snowball'], 6: ['snowball'] }), 'BOTTOM', { BOTTOM: 3, UTILITY: 4 }, { BOTTOM: 5, UTILITY: 6 })
+    // 22.5 each.
+    expect(volatile.chance).toEqual({ us: 22, them: 22 })
+  })
+
+  it('says nothing about who shoves in the jungle', () => {
+    const found = laneState(laning([sum(1, 'JUNGLE', 100, 0, 0, 2000), sum(2, 'JUNGLE', 100, 0, 0)]), 'JUNGLE', { JUNGLE: 1 }, { JUNGLE: 2 })
+    expect(found).toMatchObject({ state: 'called', shoves: { value: null } })
   })
 
   it('@spec SCOUT-042.S9 follows the picks', () => {
@@ -109,28 +131,33 @@ describe('a lane of the map', () => {
 describe('the labels', () => {
   const kit = (championId: number, change: Partial<Kit> = {}): Kit => ({ championId, tags: [], damage: 2, durability: 2, crowdControl: 1, ranged: false, damageKind: 'physical', ...change })
 
-  it('@spec SCOUT-042.S8 @spec SCOUT-043.S6 as on the page of the labels, with changes by hand and own ones', () => {
-    const own = [
-      { id: 'a', name: 'Snowball', meaning: '' },
-      { id: 'b', name: 'Early all-in', meaning: '' },
-      { id: 'c', name: 'Gank Setup', meaning: '' },
-      { id: 'd', name: 'Other', meaning: '' },
-    ]
+  it('@spec SCOUT-042.S8 @spec SCOUT-043.S6 as on the page of the labels, with changes by hand', () => {
     const found = draftLabelsOf(
-      [kit(1, { tags: ['Hypercarry'], crowdControl: 3 }), kit(2, { tags: ['Durable'] })],
+      [kit(1, { tags: ['Hypercarry'], crowdControl: 3 }), kit(4, { tags: ['Durable'] }), kit(238)],
       [
         { championId: 1, label: 'late', value: 'no' },
-        { championId: 1, label: 'a', value: 'yes' },
-        { championId: 2, label: 'late', value: 'yes' },
-        { championId: 2, label: 'c', value: 'yes' },
-        { championId: 3, label: 'b', value: 'yes' },
-        { championId: 3, label: 'd', value: 'yes' },
+        { championId: 1, label: 'snowball', value: 'yes' },
+        { championId: 4, label: 'late', value: 'yes' },
+        { championId: 238, label: 'snowball', value: 'no' },
+        // No kit is known of this one.
+        { championId: 3, label: 'snowball', value: 'yes' },
       ],
-      own,
     )
-    expect([...found.get(1)!].sort()).toEqual(['hard-cc', 'volatile'])
-    expect([...found.get(2)!].sort()).toEqual(['front', 'gank-setup', 'scales'])
-    expect([...found.get(3)!]).toEqual(['volatile'])
+    expect([...found.get(1)!].sort()).toEqual(['hard-cc', 'snowball'])
+    expect([...found.get(4)!].sort()).toEqual(['front', 'scales'])
+    expect([...found.get(3)!]).toEqual(['snowball'])
+    expect([...found.get(238)!]).toEqual([])
+    // Proposed by the app, also without a kit.
+    expect([...found.get(119)!]).toEqual(['snowball'])
+    expect(sourceLabels(undefined, 119)).toEqual(['snowball'])
+  })
+
+  it('@spec SCOUT-042.S11 32 champions have "Snowball" at the start', () => {
+    expect([...SNOWBALL].map((id) => KIT_NAMES.get(id)).sort()).toEqual(
+      ['Akali', 'Darius', 'Draven', 'Elise', 'Evelynn', 'Fiora', 'Fizz', 'Hecarim', 'Irelia', 'Jayce', 'Kalista', 'Katarina', "Kha'Zix", 'Kindred', 'LeBlanc', 'Lee Sin', 'Lucian', 'Master Yi', 'Nidalee', 'Nilah', 'Olaf', 'Pantheon', 'Pyke', 'Qiyana', 'Rengar', 'Renekton', 'Riven', 'Samira', 'Talon', 'Tristana', 'Tryndamere', 'Zed'].sort(),
+    )
+    const labelled = KITS.filter((kit) => labelsOf({ source: sourceLabels(kit), added: [], removed: [] }).has('snowball'))
+    expect(labelled).toHaveLength(32)
   })
 })
 

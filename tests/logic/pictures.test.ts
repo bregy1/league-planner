@@ -87,3 +87,17 @@ it('refuses an answer that is not a picture of the expected kind', async () => {
   await expect(dragon.portrait('16.24.1', 'Ahri')).rejects.toThrow('unexpected')
   expect(new Set(asked)).toEqual(new Set(['/cdn/16.24.1/img/champion/Ahri.png', '/cdn/img/champion/splash/Ahri_0.jpg']))
 })
+
+it('leaves the data alone when the app closes while a picture is on its way', async () => {
+  let arrive = (_picture: Uint8Array) => {}
+  const { pictures, fetched, close } = await start(() => new Promise((resolve) => (arrive = resolve)))
+  const said = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const coming = pictures.get('portrait', 1)
+  await vi.waitFor(() => expect(fetched).toHaveBeenCalled())
+  void pictures.stop()
+  close()
+  arrive(new Uint8Array([1]))
+  expect(await coming).toBeNull()
+  expect(said).not.toHaveBeenCalled()
+  said.mockRestore()
+})

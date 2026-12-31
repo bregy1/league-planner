@@ -39,10 +39,10 @@ export interface Picked {
 }
 
 export interface Reason {
-  /** `carry`: our laner carries late. */
-  key: 'losing' | 'enemy-setup' | 'prio' | 'volatile' | 'cc' | 'carry'
+  /** `their-prio`: they shove, so the lane is long. `enemy-setup`, `cc`: hard CC in the lane. `carry`: our laner carries late. */
+  key: 'losing' | 'enemy-setup' | 'their-prio' | 'volatile' | 'cc' | 'carry'
   origin: Origin
-  /** Whom it is about. Empty for `losing` and `prio`, which are about the lane. */
+  /** Whom it is about. Empty for `losing` and `their-prio`, which are about the lane. */
   who: Picked[]
 }
 
@@ -71,15 +71,15 @@ function wayFor(laning: Laning, state: LaneState, ours: Picks, theirs: Picks): W
       const championId = (side === 'us' ? ours : theirs)[role]
       return championId !== undefined && laning.labels.get(championId)?.has(label) ? [{ side, role, championId }] : []
     })
-  const volatile: Reason[] = state.volatile.value ? [{ key: 'volatile', origin: 'label', who: [...having('us', 'volatile'), ...having('them', 'volatile')] }] : []
-  const setup = having('them', 'gank-setup')
+  const volatile: Reason[] = state.volatile.value ? [{ key: 'volatile', origin: 'tested', who: [...having('us', 'snowball'), ...having('them', 'snowball')] }] : []
+  const setup = having('them', 'hard-cc')
   const against: Reason[] = [...volatile, ...(setup.length > 0 ? [{ key: 'enemy-setup', origin: 'label', who: setup } as const] : [])]
   if (losing(state.call) && against.length > 0) {
     return { lane: state.lane, call: 'countergank', reasons: [{ key: 'losing', origin: 'tested', who: [] }, ...against] }
   }
   const [cc, carry] = [having('us', 'hard-cc'), having('us', 'scales')]
   const reasons: Reason[] = [
-    ...(state.shoves.value === 'us' ? [{ key: 'prio', origin: 'tested', who: [] } satisfies Reason] : []),
+    ...(state.shoves.value === 'them' ? [{ key: 'their-prio', origin: 'tested', who: [] } satisfies Reason] : []),
     ...volatile,
     ...(cc.length > 0 ? [{ key: 'cc', origin: 'label', who: cc } satisfies Reason] : []),
     ...(carry.length > 0 ? [{ key: 'carry', origin: 'label', who: carry } satisfies Reason] : []),

@@ -19,13 +19,27 @@ const TAGS: Record<string, string[]> = {
   stealth: ['Stealth'],
 }
 
+/**
+ * Champions that snowball their lane, by champion. Riot says nothing about it, so the app proposes these; tested once
+ * with stored matches (notes/2026-12-31-laning-tested.md). spec: SCOUT-042.S11
+ */
+export const SNOWBALL: ReadonlySet<number> = new Set([
+  119, 55, 429, 58, 80, 7, 76, 60, // Draven, Katarina, Kalista, Renekton, Pantheon, LeBlanc, Nidalee, Elise
+  64, 107, 121, 238, 91, 246, 84, 39, // Lee Sin, Rengar, Kha'Zix, Zed, Talon, Qiyana, Akali, Irelia
+  114, 92, 122, 2, 126, 236, 360, 18, // Fiora, Riven, Darius, Olaf, Jayce, Lucian, Samira, Tristana
+  895, 555, 11, 23, 120, 28, 203, 105, // Nilah, Pyke, Master Yi, Tryndamere, Hecarim, Evelynn, Kindred, Fizz
+])
+
 /** The labels that come with the app. Each has a name and a meaning in the texts. */
-export const BUILT_IN: readonly string[] = [...ONE_OF.flat(), ...TRAITS, ...Object.keys(TAGS)]
+export const BUILT_IN: readonly string[] = [...ONE_OF.flat(), ...TRAITS, ...Object.keys(TAGS), 'snowball']
 
 /** What the source says, with the corrections of the traits. Null: nothing. spec: SCOUT-038.S1, SCOUT-038.S5 */
-export function sourceLabels(kit: Kit | undefined): string[] | null {
-  if (!kit) return null
+export function sourceLabels(kit: Kit | undefined, championId = kit?.championId): string[] | null {
+  // The proposals of the app stand there also before the source said anything.
+  const proposed = championId !== undefined && SNOWBALL.has(championId) ? ['snowball'] : []
+  if (!kit) return proposed.length > 0 ? proposed : null
   return [
+    ...proposed,
     kit.crowdControl === 3 ? 'control-strong' : kit.crowdControl === 2 ? 'control-some' : 'control-little',
     ...(kit.damageKind ? [`damage-${kit.damageKind}`] : []),
     kit.ranged ? 'ranged' : 'melee',

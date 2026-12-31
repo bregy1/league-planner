@@ -202,7 +202,7 @@ it('@spec ACC-013.S1 a data file of the version before keeps every account and m
   expect((await store.courses(['acc'])).filter(({ state }) => state === 'open')).toHaveLength(300)
   store.close()
   const after = new Database(file, { readonly: true })
-  expect(after.pragma('user_version', { simple: true })).toBe(15)
+  expect(after.pragma('user_version', { simple: true })).toBe(16)
   after.close()
 })
 
@@ -429,5 +429,25 @@ it('@spec NFR-PERF-001 games are not read again after a request that changed non
   expect((await store.games([rowan])).map(({ gold }) => gold)).toEqual([expect.any(Number)])
   await save(rowan)
   expect(await store.games([rowan])).toHaveLength(2)
+  store.close()
+})
+
+it('@spec POOL-011.S1 POOL-011.S4 POOL-011.S7 keeps an added champion with its role until it is sorted by itself', async () => {
+  const first = open()
+  await first.savePlan(86, 30, 'mine', 1)
+  await first.setRating(86, 4, 1)
+  await first.addToPool(86, 'main', 'TOP', 2)
+  first.close()
+  const store = open()
+  const only = async () => (await store.poolEntries())[0]
+  // Only status and role change, and the learning plan is left.
+  expect(await only()).toMatchObject({ status: 'main', role: 'TOP', rating: 4, plan: null })
+  await store.addToPool(86, 'playing', 'MIDDLE', 3)
+  expect(await only()).toMatchObject({ status: 'playing', role: 'MIDDLE', rating: 4 })
+  await store.setPoolStatus(86, 'parked', 4)
+  await store.savePlan(86, 20, '', 5)
+  expect(await only()).toMatchObject({ status: 'parked', role: 'MIDDLE' })
+  await store.setPoolStatus(86, null, 6)
+  expect(await only()).toMatchObject({ status: null, role: null, rating: 4 })
   store.close()
 })

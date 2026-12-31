@@ -14,9 +14,10 @@
   - **S5** Given a call, then the line of the lane is coloured from our base up to where the lane stands, and in their colour from there on. The call says it in words as well.
   - **S6** Given a click on a call, then one line below the map says for this lane: volatile or not, who shoves until 10, who outscales. Without a click it is the lane completed last.
   - **S7** Given 5 minions or more between the sides at 10 minutes, then the side with more shoves until 10; else nobody does.
-  - **S8** Given two champions with the label "snowball" or "early all-in" in one lane, then it is volatile.
+  - **S8** Given two or more champions with the label "Snowball" in top, mid or bot, then the lane is volatile, and both chances rise to what was measured for such lanes, with the same difference between them. The jungle is never volatile.
   - **S9** Given a pick is taken back or moved to another role, then the map follows.
   - **S10** Given a row of the advice whose lane would be complete with it, then the row says the call and both chances.
+  - **S11** Given the first start with this version, then 32 champions have the label "Snowball" as a proposal; on SCR-labels it is given and taken away like every other label.
 - **Depends on:** SCOUT-039, DRAFT-009, DRAFT-012
 
 ### SCOUT-043 Jungle gameplan
@@ -24,7 +25,7 @@
 - **Requirement:** WHEN all ten champions are picked, THE SYSTEM SHALL list the three lanes in the order in which they are worth the jungler's time, each with a call and its reasons.
 - **Rationale:** The boss, 2026-12-31: "for jungle and mid to know where to go for … 'counter gank or lose' for a volatile lane … jungler wants to gank the most secure and consistent gank".
 - **Scenarios:**
-  - **S1** Given a lane that is losing, and is volatile or has an enemy gank setup, then the call is to countergank, and this counts most for the order.
+  - **S1** Given a lane that is losing, and is volatile or has an enemy laner with hard CC, then the call is to countergank, and this counts most for the order.
   - **S2** Given two or more of these reasons, then the call is the first gank: they have prio, the lane is volatile, our laner has hard CC, our laner carries late.
   - **S3** Given we have prio and fewer than two reasons, then the call is to cover the lane instead of ganking.
   - **S4** Given nothing of it, then the lane is "only if free".

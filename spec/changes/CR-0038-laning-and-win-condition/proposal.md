@@ -60,7 +60,7 @@ Tested on 4,016 stored matches, learned on one half and checked on the other (`n
 
 ## Other spec updates
 
-- `design/screens.md`: SCR-match, SCR-facts. `product/assumptions.md`: A-183 to A-187.
+- `design/screens.md`: SCR-match, SCR-facts. `product/assumptions.md`: A-183 to A-187 (A-183: the list for "Snowball" is a proposal, tested once).
 
 ## History
 

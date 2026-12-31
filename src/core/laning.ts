@@ -1,10 +1,9 @@
 // Who wins which lane, as far as the champions say it: stored matches and labels. spec: SCOUT-042
 // The numbers are measured in notes/2026-12-31-laning-tested.md.
 import type { Side } from './fixture'
-import { labelsOf, sourceLabels } from './labels'
+import { labelsOf, SNOWBALL, sourceLabels } from './labels'
 import { ROLES, type Role } from './match'
 import type { Kit, LabelChange } from './traits'
-import type { OwnLabel } from './types'
 
 /** Ranked solo, flex and Ranked 5s. */
 export const LANE_QUEUES: readonly number[] = [420, 440, 710]
@@ -16,6 +15,13 @@ export const ENOUGH = 20
 export const CALL = { winning: 4, hard: 9 } as const
 /** Minions at 10 minutes from which on a side shoves. */
 export const SHOVES = 5
+/**
+ * A lane with two or more champions that snowball is volatile: it is won clearly so many times as often as the average one.
+ * The jungle is not, and is missing here. Measured: notes/2026-12-31-laning-tested.md, "Second test".
+ */
+export const VOLATILE: Partial<Record<Lane, number>> = { TOP: 1.5, MIDDLE: 1.5, BOTTOM: 1.25 }
+/** Not tested in the jungle, so nothing is said there about who shoves. */
+const SHOVED: ReadonlySet<Lane> = new Set(['TOP', 'MIDDLE', 'BOTTOM'])
 
 export const LANES = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM'] as const
 export type Lane = (typeof LANES)[number]
@@ -69,24 +75,21 @@ export function laneSumsOf(players: LaneAnswer[]): Omit<LaneSum, 'games'>[] | nu
 }
 
 /** The labels these statements rest on. */
-export type DraftLabel = 'scales' | 'volatile' | 'gank-setup' | 'hard-cc' | 'front' | 'protect'
+export type DraftLabel = 'scales' | 'snowball' | 'hard-cc' | 'front' | 'protect'
 export type DraftLabels = ReadonlyMap<number, ReadonlySet<DraftLabel>>
 
 /** Which label that comes with the app means what. */
-const BUILT: Partial<Record<string, DraftLabel>> = { late: 'scales', 'control-strong': 'hard-cc', front: 'front', protect: 'protect' }
-/** There is no such label in the app, so an own one with one of these names counts. */
-const NAMED: Partial<Record<string, DraftLabel>> = { snowball: 'volatile', earlyallin: 'volatile', ganksetup: 'gank-setup' }
+const BUILT: Partial<Record<string, DraftLabel>> = { late: 'scales', snowball: 'snowball', 'control-strong': 'hard-cc', front: 'front', protect: 'protect' }
 
-/** What each champion has, with the changes by hand and the own labels, as on the page of the labels. */
-export function draftLabelsOf(kits: Kit[], changes: LabelChange[], own: OwnLabel[]): DraftLabels {
-  const named = new Map(own.map(({ id, name }) => [id, NAMED[name.toLowerCase().replace(/[\s-]/g, '')]]))
+/** What each champion has, with the changes by hand, as on the page of the labels. */
+export function draftLabelsOf(kits: Kit[], changes: LabelChange[]): DraftLabels {
   const sourced = new Map(kits.map((kit) => [kit.championId, sourceLabels(kit)]))
-  const ids = new Set([...sourced.keys(), ...changes.map(({ championId }) => championId)])
+  const ids = new Set([...sourced.keys(), ...SNOWBALL, ...changes.map(({ championId }) => championId)])
   return new Map(
     [...ids].map((id) => {
       const of = (value: LabelChange['value']) => changes.filter((change) => change.championId === id && change.value === value).map(({ label }) => label)
-      const labels = labelsOf({ source: sourced.get(id) ?? null, added: of('yes'), removed: of('no') })
-      return [id, new Set([...labels].flatMap((label) => BUILT[label] ?? named.get(label) ?? []))] as const
+      const labels = labelsOf({ source: sourced.get(id) ?? sourceLabels(undefined, id), added: of('yes'), removed: of('no') })
+      return [id, new Set([...labels].flatMap((label) => BUILT[label] ?? []))] as const
     }),
   )
 }
@@ -183,9 +186,9 @@ export interface LaneState {
   chance: Record<Side, number> | null
   /** Ours minus theirs in points, not rounded. */
   difference: number | null
-  /** Who shoves until 10 minutes. Null: nobody, or not known. */
+  /** Who shoves until 10 minutes. Null: nobody, not known, or the jungle. */
   shoves: Said<Side | null>
-  /** False as long as champions are missing, like the next one is null. */
+  /** False as long as champions are missing, like the next one is null. Never in the jungle. Tested. */
   volatile: Said<boolean>
   outscales: Said<Side | null>
 }
@@ -205,13 +208,14 @@ export function laneState(laning: Laning, lane: Lane, ours: Picks, theirs: Picks
     chance: null,
     difference: null,
     shoves: { value: null, origin: 'tested' },
-    volatile: { value: false, origin: 'label' },
+    volatile: { value: false, origin: 'tested' },
     outscales: { value: null, origin: 'label' },
   }
   if (mine.length < roles.length || other.length < roles.length) return state
 
   const having = (seats: Seat[], label: DraftLabel) => seats.filter(({ id }) => laning.labels.get(id)?.has(label)).length
-  state.volatile.value = having([...mine, ...other], 'volatile') >= 2
+  const factor = VOLATILE[lane]
+  state.volatile.value = factor !== undefined && having([...mine, ...other], 'snowball') >= 2
   state.outscales.value = more(having(mine, 'scales'), having(other, 'scales'))
 
   const values = [mine, other].map((seats) => seats.map(({ id, role }) => laning.value(id, role)))
@@ -221,8 +225,8 @@ export function laneState(laning: Laning, lane: Lane, ours: Picks, theirs: Picks
     const [us, them] = values.map((side) => side.reduce((sum, each) => sum + each[key]!, 0)) as [number, number]
     return us - them
   }) as [number, number]
-  const chance = chancesOf(diff, laning.often[lane])
-  state.shoves.value = Math.abs(minions) >= SHOVES ? more(minions, 0) : null
+  const chance = chancesOf(diff, laning.often[lane] * (state.volatile.value ? factor! : 1))
+  state.shoves.value = SHOVED.has(lane) && Math.abs(minions) >= SHOVES ? more(minions, 0) : null
   return { ...state, state: 'called', chance, call: callOf(chance), difference: 100 * diff }
 }
 
