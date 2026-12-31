@@ -112,6 +112,8 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
   let run: Run | undefined
   let again = false
   let done: Promise<void> = Promise.resolve()
+  /** spec: SET-024.S2 — no further step is begun. */
+  let held = false
   /** Why the last run could not finish. */
   let stopped: TeamWait | null = null
   // spec: SET-015
@@ -702,7 +704,7 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
       stopped = null
       Object.assign(current, { skipped: new Set(), tried: new Set(), lists: new Map(), faults: 0 })
       try {
-        for (let more = true; more; ) {
+        for (let more = true; more && !held; ) {
           current.stop.signal.throwIfAborted()
           current.wake = new AbortController()
           try {
@@ -720,6 +722,7 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
   }
 
   function start(): void {
+    if (held) return
     if (run) {
       again = true
       run.wake.abort()
@@ -764,6 +767,18 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
       again = false
       run?.stop.abort()
       await done
+    },
+
+    /** spec: SET-024.S2 — resolves when what is being loaded is stored. Nothing starts until `resume`. */
+    async finish(): Promise<void> {
+      held = true
+      run?.wake.abort()
+      await done
+    },
+
+    resume(): void {
+      held = false
+      start()
     },
 
     isRunning: () => run !== undefined,

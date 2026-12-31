@@ -64,6 +64,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **waiting for Riot:** remaining waiting time in the status bar
   - **key expired:** notice with key field above every page
   - **offline:** the status bar says so; everything else stays usable
+  - **a newer version has arrived:** the status bar says `update.ready` "Version x is ready" with "Restart"; "Restarting" while the match that is being loaded is stored (SET-024)
   - **many accounts:** from the point where they no longer fit, only the list of accounts scrolls
 - **Notes for design:** moving and removing an account sit in a small menu on the box, so both work by keyboard. The window cannot be narrower than 960, because the table of recent games needs that.
 
@@ -276,7 +277,8 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 - **Purpose:** change the key and the storage folder, see the sources in detail, read the Riot notice.
 - **Requirements:** SET-002, SET-005, SET-006, SET-009, SET-014, SET-017
 - **States:**
-  - **default:** last four characters of the key with "Replace"; list of sources with last success, and the last error of those that fail; the buttons to the log file and "Copy for an AI"; notice
+  - **default:** last four characters of the key with "Replace"; list of sources with last success, and the last error of those that fail; the buttons to the log file and "Copy for an AI"; "Updates" with the version, the last check and "Check now" (SET-024); notice
+  - **checking, loading a version, check failed:** a line below "Check now"; started from the source: a sentence in place of the check
   - **error:** as in SCR-setup
 
 ### SCR-storage Change storage folder

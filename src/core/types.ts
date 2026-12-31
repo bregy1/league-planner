@@ -485,7 +485,7 @@ export type DataProblem = 'unreadable' | 'newer' | 'blocked' | 'missing'
 
 /** What the app finds in a folder the player chose (SET-009, SET-010). */
 export type FolderChoice =
-  | { kind: 'same' | 'network' | 'notAllowed' | 'notWritable' }
+  | { kind: 'same' | 'network' | 'notAllowed' | 'inProgram' | 'notWritable' }
   /** `canMove` is false when the data in use could not be opened. */
   | { kind: 'free'; folder: string; canMove: boolean }
   /** It already holds data of this app. */
@@ -516,7 +516,27 @@ export type AppState =
       sync: SyncState
       /** The folder with the data. `standard` is the one in the Windows profile (SET-009). */
       storage: { folder: string; standard: boolean }
+      update: UpdateState
     }
+
+/** spec: SET-024 */
+export interface UpdateState {
+  /** The version that runs. */
+  version: string
+  /** False when the app was started from the source: then it never looks. */
+  looks: boolean
+  /** When a look was last answered. */
+  checkedAt: number | null
+  busy: 'checking' | 'loading' | 'restarting' | null
+  /** The version that is being loaded. */
+  loading: string | null
+  /** The version that has arrived and waits to be installed. */
+  ready: string | null
+  /** The last answer named nothing newer. */
+  newest: boolean
+  /** The look the player asked for, or their restart, did not work. */
+  failed: boolean
+}
 
 export type KeyResult = { ok: true } | { ok: false; reason: 'rejected' | 'notChecked' | 'notStored' }
 
@@ -803,5 +823,9 @@ export interface Api {
   openedScreen(screen: Screen): Promise<void>
   /** An error of the pages, for the log. The core keeps only what is safe (SET-014.S1). `fatal`: nothing of the page is left. */
   reportError(name: string, stack: string, fatal?: boolean): Promise<void>
+  /** spec: SET-024.S4 — looks for a newer version now. What comes of it shows in the state. */
+  checkForUpdate(): Promise<void>
+  /** spec: SET-024.S2 — installs the version that has arrived, after the match that is being loaded. */
+  restartForUpdate(): Promise<void>
   onChange(listener: () => void): () => void
 }

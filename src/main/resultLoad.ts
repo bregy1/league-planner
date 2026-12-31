@@ -49,6 +49,8 @@ export function createResultLoad({ store, riot, clock, changed }: Parts) {
   let again = false
   let done: Promise<void> = Promise.resolve()
   let timer: NodeJS.Timeout | undefined
+  /** spec: SET-024.S2 — no further match is looked for. */
+  let held = false
   /** Matches the player wants to be looked for now. */
   const wanted = new Set<string>()
   /** Read since the app was started, also those of other matches (MATCH-011.S5). */
@@ -192,6 +194,7 @@ export function createResultLoad({ store, riot, clock, changed }: Parts) {
       let isOffline = false
       for (const fixture of await store.fixtures.list()) {
         signal.throwIfAborted()
+        if (held) return
         const enemy = teams.find(({ id }) => id === fixture.team.id)
         if (!enemy || !isDue(fixture, looks.get(fixture.id)?.at ?? null)) continue
         const isWanted = wanted.delete(fixture.id)
@@ -220,10 +223,11 @@ export function createResultLoad({ store, riot, clock, changed }: Parts) {
         else failed.set(keyOf(fixture), { ...triesBefore(fixture), problem: end.problem, next: 0 })
         if (isNews || end.asked) changed()
       }
-    } while (again)
+    } while (again && !held)
   }
 
   function start(): void {
+    if (held) return
     if (run) {
       again = true
       return
@@ -261,6 +265,17 @@ export function createResultLoad({ store, riot, clock, changed }: Parts) {
       again = false
       run?.abort()
       await done
+    },
+
+    /** spec: SET-024.S2 — resolves when what is being looked for is stored. Nothing starts until `resume`. */
+    async finish(): Promise<void> {
+      held = true
+      await done
+    },
+
+    resume(): void {
+      held = false
+      start()
     },
 
     isRunning: () => run !== undefined,

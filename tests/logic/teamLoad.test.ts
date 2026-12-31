@@ -964,3 +964,22 @@ it('@spec ACC-009.S4 loads everything else when the tournament list fails', asyn
   expect((await loadOf('Birch')).loaded).toBe(2)
   expect(await world.teamLoad.state()).toMatchObject({ running: false, waiting: null })
 })
+
+it('@spec SET-024.S2 before a restart for an update the match of a team on its way is stored, and the rest later', async () => {
+  person('Ash', 6)
+  await enemy(['Ash'])
+  let finished: Promise<void> | undefined
+  world.answered = () => {
+    if (matchRequests().length === 2) finished ??= world.teamLoad.finish()
+  }
+  await load()
+  await finished
+  expect(matchRequests()).toHaveLength(2)
+  expect(await loadOf('Ash')).toMatchObject({ loaded: 2, open: 4 })
+  world.answered = undefined
+  await load()
+  expect(matchRequests()).toHaveLength(2)
+  world.teamLoad.resume()
+  await settled()
+  expect(await loadOf('Ash')).toMatchObject({ loaded: 6, open: 0 })
+})

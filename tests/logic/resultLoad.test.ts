@@ -566,3 +566,18 @@ it('@spec MATCH-012.S3 waits for players whose accounts are not loaded', async (
   expect(await results.getResults(id)).toMatchObject({ problem: 'players', lookedAt: null })
   expect(lists()).toBe(0)
 })
+
+it('@spec SET-024.S2 before a restart for an update the look that runs ends, and no further one is begun', async () => {
+  await create()
+  play()
+  results.start()
+  await results.finish()
+  expect(results.isRunning()).toBe(false)
+  const asked = world.riot.requests.length
+  results.lookNow((await only()).id)
+  expect(results.isRunning()).toBe(false)
+  expect(world.riot.requests).toHaveLength(asked)
+  results.resume()
+  while (results.isRunning()) await new Promise((done) => setTimeout(done, 1))
+  expect(await outcome()).toEqual(['won'])
+})

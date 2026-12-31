@@ -93,6 +93,24 @@ describe('looking at a chosen folder', () => {
     expect(lookAt(home, home, drive)).toEqual({ kind: 'free', folder: home, canMove: true })
   })
 
+  it('@spec SET-023.S3 refuses a folder inside the folder of the program, which uninstalling deletes', () => {
+    const program = join(drive, 'League Team Planner')
+    mkdirSync(join(program, 'resources'), { recursive: true })
+    writeFileSync(join(program, 'app.exe'), 'the program')
+    const look = (chosen: string) => lookAt(chosen, home, home, undefined, program)
+    expect(look(program)).toEqual({ kind: 'inProgram' })
+    expect(look(program.toUpperCase())).toEqual({ kind: 'inProgram' })
+    expect(look(join(program, 'resources'))).toEqual({ kind: 'inProgram' })
+    // The folder above it, where the data would get a folder with the name of the program.
+    expect(look(drive)).toEqual({ kind: 'inProgram' })
+    expect(look(home)).toEqual({ kind: 'same' })
+    const beside = join(drive, 'beside')
+    mkdirSync(beside)
+    expect(look(beside)).toEqual({ kind: 'free', folder: beside, canMove: true })
+    // Started from the source there is no such folder.
+    expect(lookAt(program, home, home)).toMatchObject({ kind: 'free' })
+  })
+
   it('@spec SET-009.S7 refuses network drives', () => {
     expect(lookAt('\\\\server\\share\\folder', home, home)).toEqual({ kind: 'network' })
     // A drive letter that leads to the network.

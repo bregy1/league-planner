@@ -12,6 +12,7 @@ export const FOLDER_PROBLEM = {
   same: 'storage.same',
   network: 'storage.network',
   notAllowed: 'storage.notAllowed',
+  inProgram: 'storage.inProgram',
   notWritable: 'storage.notWritable',
   full: 'storage.full',
   different: 'storage.different',

@@ -1,6 +1,6 @@
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, net, protocol, safeStorage, session, shell } from 'electron'
 import { release } from 'node:os'
-import { join, resolve, sep } from 'node:path'
+import { dirname, join, resolve, sep } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
 import { z } from 'zod'
@@ -38,6 +38,7 @@ import { createSync } from './sync'
 import { createTeamLoad } from './teamLoad'
 import { allLinks, linkOf } from '../core/links'
 import { createTeamService, type TeamService } from './teamService'
+import { createUpdates, githubUpdater, testUpdater } from './update'
 
 const RIOT_PAGE = 'https://developer.riotgames.com/'
 const SOURCE_PAGES = { opgg: 'https://op.gg/', lolalytics: 'https://lolalytics.com/' }
@@ -131,6 +132,9 @@ interface OpenData {
   folder: string
   service: Core
   pictures: ReturnType<typeof createPictures>
+  /** spec: SET-024.S2 — finishes the match that is being loaded and begins no further one, until `resume`. */
+  finish(): Promise<unknown>
+  resume(): void
   /** Finishes what is running and closes the file. */
   close(): Promise<void>
   /** Closes at once, because the app ends. */
@@ -288,6 +292,12 @@ function start() {
       folder,
       service,
       pictures,
+      finish: () => Promise.all([sync.finish(), teamLoad.finish(), results.finish()]),
+      resume() {
+        sync.resume()
+        teamLoad.resume()
+        results.resume()
+      },
       async close() {
         data = undefined
         clearInterval(hourly)
@@ -337,6 +347,27 @@ function start() {
     if (folder === null) failure = { problem: 'missing', file: location.file }
     else openOrTell(folder, sameFolder(folder, home))
   }
+  async function holdLoads(): Promise<() => void> {
+    let held: OpenData | undefined
+    // The player may change the folder meanwhile: a move has to end, and then the loads of the new one are held.
+    do {
+      await ready
+      held = data
+      await held?.finish()
+    } while (changing || data !== held)
+    return () => held?.resume()
+  }
+  // spec: SET-024.S5 — only the installed app looks. Tests put a stand-in here.
+  const updateUrl = testUrl('LTP_UPDATE_URL')
+  const updates = createUpdates({
+    version: app.getVersion(),
+    load: app.isPackaged ? githubUpdater : updateUrl ? async () => testUpdater(() => net.fetch(updateUrl)) : null,
+    hold: holdLoads,
+    changed,
+    failed: (error) => logError('updater', error),
+    loaded: () => logStep('updater', 'done'),
+    now: Date.now,
+  })
   app.on('will-quit', () => {
     closeLog()
     data?.quit()
@@ -365,8 +396,11 @@ function start() {
     await ready
     if (!data) return { kind: 'dataProblem', ...failure, standard: location.read() === home, locale: app.getSystemLocale() }
     const { folder, service } = data
-    return { ...(await track(service.getState())), storage: { folder, standard: sameFolder(folder, home) }, crashed: crashToTell() }
+    return { ...(await track(service.getState())), storage: { folder, standard: sameFolder(folder, home) }, crashed: crashToTell(), update: updates.state() }
   })
+  // Not waited for, so that the call does not last as long as the download. spec: SET-024.S4
+  handle('checkForUpdate', nothing, () => void updates.check())
+  handle('restartForUpdate', nothing, () => void updates.restart())
   handle('openRiotPage', nothing, () => shell.openExternal(RIOT_PAGE))
   // spec: SET-014.S2
   handle('openLog', nothing, () => {
@@ -414,7 +448,8 @@ function start() {
       if (canceled || filePaths[0] === undefined) return null
       folder = filePaths[0]
     }
-    const choice = lookAt(folder, home, data?.folder ?? null)
+    // spec: SET-023.S3 — started from the source there is no folder that an uninstaller would delete.
+    const choice = lookAt(folder, home, data?.folder ?? null, undefined, app.isPackaged ? dirname(app.getPath('exe')) : null)
     if ('folder' in choice) chosen = choice.folder
     return choice
   })
@@ -533,6 +568,7 @@ function start() {
 
   openKnown()
   createWindow()
+  updates.start()
 }
 
 // spec: SET-007

@@ -91,11 +91,12 @@ async function startGuard() {
 }
 
 /** Without `riotUrl` the app uses the real addresses, which the guard refuses. */
-export async function launch(folder: string, riotUrl?: string): Promise<Running> {
+export async function launch(folder: string, riotUrl?: string, more: Record<string, string> = {}): Promise<Running> {
   const guard = await startGuard()
   const env: Record<string, string> = { ...(process.env as Record<string, string>) }
   delete env.ELECTRON_RUN_AS_NODE
   env.LTP_HIDDEN = '1'
+  Object.assign(env, more)
   if (riotUrl) for (const name of ['RIOT', 'DATA_DRAGON', 'OPGG', 'LOLALYTICS', 'COMMUNITY_DRAGON']) env[`LTP_${name}_URL`] = riotUrl
   const app = await _electron.launch({ args: ['.', `--user-data-dir=${folder}`, `--proxy-server=${guard.url}`], env })
   // No test may open a page or a folder on the PC of whoever runs it. One that looks at it puts its own in place.

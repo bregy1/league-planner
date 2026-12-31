@@ -51,6 +51,8 @@ interface Parts {
 export function createSync({ store, riot, clock, changed, finished }: Parts) {
   let run: Run | undefined
   let failed = false
+  /** spec: SET-024.S2 — no further match is begun. */
+  let held = false
   // spec: SET-015
   const matchesLog = createLoadLog('update', 'matches')
   const goldLog = createLoadLog('gold', 'courses')
@@ -260,6 +262,8 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
 
     for (;;) {
       signal.throwIfAborted()
+      // What is left stays on the list.
+      if (held) return countFaults()
       const accounts = await shownAccounts()
       const account = accounts.find(({ id }) => !checked.has(id))
       if (account) {
@@ -333,7 +337,7 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
      * new matches again (ACC-014.S5).
      */
     start(accountId?: string, { asked = false } = {}): void {
-      if (riot.isRejected()) return
+      if (held || riot.isRejected()) return
       if (run) {
         if (accountId !== undefined) run.checked.delete(accountId)
         else if (!run.finished) return
@@ -377,7 +381,7 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
           nowIdle()
           if (current.stop.signal.aborted) return
           changed()
-          if (!current.finished) finished?.()
+          if (!current.finished && !held) finished?.()
         })
       changed()
     },
@@ -385,6 +389,18 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
     /** Looks again at what is left, because an account was removed. Otherwise a wait would go on for nothing. */
     lookAgain(): void {
       run?.wake.abort()
+    },
+
+    /** spec: SET-024.S2 — resolves when the match that is being loaded is stored. Nothing starts until `resume`. */
+    async finish(): Promise<void> {
+      held = true
+      run?.wake.abort()
+      await run?.done
+    },
+
+    resume(): void {
+      held = false
+      this.start()
     },
 
     async stop(): Promise<void> {

@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { useCopied } from '../useCopied'
 import { useTranslation } from 'react-i18next'
-import type { AppState, SourceStatus } from '../../core/types'
+import type { AppState, SourceStatus, UpdateState } from '../../core/types'
 import { KeyForm } from '../KeyForm'
 import { PageName } from '../PageName'
 import { Scroll } from '../Scroll'
 import { SortHeading, useSorting } from '../SortHeading'
 import { StorageFolder } from '../StorageFolder'
 import { dateTime } from '../time'
+import { UpdateSettings } from '../Updates'
 
 interface Props {
   keyEnd: string
@@ -15,11 +16,12 @@ interface Props {
   keyRejected: boolean
   sources: SourceStatus[]
   storage: Extract<AppState, { kind: 'ready' }>['storage']
+  update: UpdateState
   locale: string
 }
 
-/** SCR-settings. spec: SET-002, SET-005, SET-006, SET-009, SET-014, SET-017 */
-export function Settings({ keyEnd, keyRejected, sources, storage, locale }: Props) {
+/** SCR-settings. spec: SET-002, SET-005, SET-006, SET-009, SET-014, SET-017, SET-024 */
+export function Settings({ keyEnd, keyRejected, sources, storage, update, locale }: Props) {
   const { t } = useTranslation()
   const [copied, copy] = useCopied()
   const [mode, setMode] = useState<'view' | 'replace' | 'saved'>('view')
@@ -106,6 +108,7 @@ export function Settings({ keyEnd, keyRejected, sources, storage, locale }: Prop
         </div>
         <p role="status">{copied && t('settings.log.copied')}</p>
       </section>
+      <UpdateSettings update={update} />
       <section className="panel">
         <h2>{t('settings.notice.title')}</h2>
         <p className="notice">{t('settings.notice.text')}</p>

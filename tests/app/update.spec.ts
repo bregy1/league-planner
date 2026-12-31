@@ -1,0 +1,126 @@
+import { expect, test } from '@playwright/test'
+import { addAccount, firstKey, launch, listen, newFolder, startFakeRiot, updated, type Running } from './helpers'
+import { cutOff } from './teamSeed'
+
+let riot: Awaited<ReturnType<typeof startFakeRiot>>
+let releases: Awaited<ReturnType<typeof startReleases>>
+let folder: string
+let running: Running[]
+
+/** Stands in for the releases on GitHub. */
+async function startReleases() {
+  const state = { version: null as string | null, broken: false }
+  const { server, url } = await listen((_request, response) => {
+    if (state.broken) return response.writeHead(503).end('no')
+    response.writeHead(200).end(JSON.stringify({ version: state.version }))
+  })
+  return Object.assign(state, { url, close: () => server.close() })
+}
+
+test.beforeEach(async () => {
+  riot = await startFakeRiot()
+  releases = await startReleases()
+  folder = newFolder()
+  running = []
+})
+test.afterEach(async () => {
+  for (const { stop } of running) await stop()
+  riot.close()
+  releases.close()
+})
+
+async function start(more: Record<string, string> = { LTP_UPDATE_URL: releases.url }) {
+  const started = await launch(folder, riot.url, more)
+  running.push(started)
+  return started
+}
+
+/** At half a screen nothing is cut off. With `LTP_SHOTS` there is a picture of each width. */
+async function fits({ app, page }: Running, name: string) {
+  for (const width of [1920, 1366, 960]) {
+    await app.evaluate(({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0]!.setContentSize(width, 700), width)
+    await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width)
+    expect(await cutOff(page)).toEqual([])
+    if (name === 'settings') await page.locator('.panel.updates').evaluate((box) => box.scrollIntoView({ block: 'end' }))
+    if (process.env.LTP_SHOTS) await page.screenshot({ path: `${process.env.LTP_SHOTS}/${name}-${width}.png` })
+  }
+}
+
+const settings = (page: Running['page']) => page.getByRole('contentinfo').getByRole('button', { name: 'Settings' }).click()
+
+test('@spec SET-024.S5 started from the source it says so and never looks', async () => {
+  const { page } = await start({})
+  await firstKey(page)
+  await page.keyboard.press('Escape')
+  await settings(page)
+  const box = page.locator('.panel.updates')
+  await expect(box).toContainText('Version 0.1.0')
+  await expect(box).toContainText('Started from the source')
+  await expect(box.getByRole('button')).toHaveCount(0)
+})
+
+test('@spec SET-024.S4 the settings name the version and the last look, and "Check now" looks', async () => {
+  const started = await start()
+  const { page } = started
+  await firstKey(page)
+  await page.keyboard.press('Escape')
+  await settings(page)
+  const box = page.locator('.panel.updates')
+  await expect(box).toContainText('Version 0.1.0')
+  await expect(box).toContainText('Not checked yet')
+  const check = box.getByRole('button', { name: 'Check now' })
+
+  releases.broken = true
+  await check.focus()
+  await page.keyboard.press('Enter')
+  await expect(box.getByRole('alert')).toContainText('The update did not work')
+  await expect(box).toContainText('Not checked yet')
+
+  releases.broken = false
+  await check.click()
+  await expect(box).toContainText('Last checked just now')
+  await expect(box).toContainText('This is the newest version.')
+  await expect(box.getByRole('alert')).toHaveCount(0)
+  await expect(page.getByRole('contentinfo')).not.toContainText('is ready')
+  await fits(started, 'settings')
+})
+
+test('@spec SET-024.S1 SET-024.S2 the status bar offers the restart, which waits for the match that is being loaded', async () => {
+  const player = riot.player('Player')
+  for (let i = 0; i < 8; i++) riot.play([player], { startedAt: Date.now() - (i + 1) * 3_600_000 })
+  const started = await start()
+  const { app, page } = started
+  await firstKey(page)
+  releases.version = '1.2.0'
+  riot.slow = 700
+  await addAccount(page, 'Player#EUW')
+  const bar = page.getByRole('contentinfo')
+  await expect(bar).toContainText(/[1-6] of 8 loaded/, { timeout: 20_000 })
+  await settings(page)
+  await page.locator('.panel.updates').getByRole('button', { name: 'Check now' }).click()
+  await expect(bar).toContainText('Version 1.2.0 is ready')
+  const installed = () => app.evaluate(() => (globalThis as { installed?: number }).installed ?? 0)
+  // Nothing restarts by itself.
+  expect(await installed()).toBe(0)
+  await fits(started, 'ready')
+
+  const restart = bar.getByRole('button', { name: 'Restart' })
+  await restart.focus()
+  await page.keyboard.press('Enter')
+  await expect(bar.getByRole('button', { name: 'Restarting' })).toBeDisabled()
+  await expect.poll(installed).toBe(1)
+  // Every match that was asked for is stored, also the one that was on its way, and no further one is asked for.
+  const stored = async () => Number.parseInt((await bar.getByText(/match(es)? stored/).textContent())!)
+  const asked = riot.matchRequests().length
+  expect(asked).toBeLessThan(8)
+  await expect.poll(stored).toBe(asked)
+  await page.waitForTimeout(2_000)
+  expect(riot.matchRequests()).toHaveLength(asked)
+
+  // After the restart loading goes on.
+  riot.slow = 0
+  await running.pop()!.stop()
+  const again = await start()
+  await updated(again.page)
+  await expect(again.page.getByRole('contentinfo')).toContainText('8 matches stored')
+})
