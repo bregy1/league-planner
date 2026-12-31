@@ -170,7 +170,7 @@ it('@spec NFR-INTL-001 every text key that is put together while running exists'
     ...['outscale', 'tempo', 'one-lane'].map((head) => `win.head.${head}`),
     ...['countergank', 'gank', 'cover', 'free'].map((call) => `jungle.call.${call}`),
     ...['losing', 'enemy-setup', 'their-prio', 'volatile', 'cc', 'carry'].map((why) => `jungle.why.${why}`),
-    ...['our-best', 'lanes'].map((what) => `win.unknown.${what}`),
+    ...['our-best', 'our-losing', 'lanes'].map((what) => `win.unknown.${what}`),
     'nav.labels',
     'nav.maths',
     'nav.synergies',

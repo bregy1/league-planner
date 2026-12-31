@@ -630,7 +630,7 @@
   "blindPick.verdict.few": "too few games",
   "blindPick.verdict.none": "not loaded",
   "blindPick.column.verdict": "Verdict",
-  "blindPick.column.verdict.meaning": "Below 35% countered: blind. From 65% on: wait. Within a verdict the best total comes first.",
+  "blindPick.column.verdict.meaning": "Below 35% countered: blind. From 65% on: wait.",
   "blindPick.column.chance": "Countered",
   "blindPick.column.chance.meaning": "How likely a clear counter is picked into it, by somebody who plays seven champions.",
   "blindPick.column.blind": "Picked blind",

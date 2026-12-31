@@ -344,7 +344,7 @@ function Lead({ data, tab, rows, best, onGeneral, attempt, locale }: LeadProps) 
             <p>
               <span>{t('blindPick.least')}</span> <Champion champion={least.champion} attempt={attempt} /> <Verdict verdict={least.verdict} />{' '}
               <span className="dim">
-                {least.verdict === 'blind'
+                {least.verdict !== 'wait'
                   ? t('blindPick.least.behind', { share: counteredShare(t, locale, least.chance!), points: decimal(locale, least.sum, 1, true) })
                   : reasons(least)}
               </span>
@@ -413,6 +413,7 @@ function Lead({ data, tab, rows, best, onGeneral, attempt, locale }: LeadProps) 
           <p key={row.champion.id}>
             {i === 0 && <span>{t('blindPick.next')}</span>}
             <Champion champion={row.champion} attempt={attempt} />
+            <Verdict verdict={row.verdict} />
             <span className="dim">{gap(row)}</span>
           </p>
         ))}
@@ -461,7 +462,7 @@ function Table({ data, tab, rows, best, patch, attempt, locale }: TableProps) {
       all: ({ games }) => games || null,
       total: ({ total }) => total,
     },
-    { column: 'verdict', descending: true },
+    { column: 'total', descending: true },
   )
   const lane = t(`role.${data.role}`)
   const title = t(tab === 'mine' ? 'blindPick.list.mine' : 'blindPick.list.general', { lane })

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AnalysedTeam } from '../../core/analysis'
-import { ASK_QUESTIONS, canAsk, type Asked, type AskPage, type AskProblem, type StoredAnalysis } from '../../core/ask'
+import { ASK_LIMITS, ASK_QUESTIONS, canAsk, withRoles, type Asked, type AskPage, type AskProblem, type StoredAnalysis } from '../../core/ask'
 import type { OpenWho } from '../analysis/words'
 import { date, wholeNumber } from '../time'
 import { useAnswer } from '../useAnswer'
-import { Analysis } from './Analysis'
+import { Analysis, playing } from './Analysis'
 
 interface Props {
   /** The own team and the enemy, or fewer when they are not both shown. */
@@ -98,7 +98,7 @@ function Pair({ teams, enemy, lineup, changes, locale, ...props }: PairProps) {
         />
       )}
       <Earlier
-        {...{ locale, deleted }}
+        {...{ locale, deleted, teams }}
         analyses={page.analyses}
         shown={isAnalysis ? shown.id : null}
         onOpen={(id) => {
@@ -197,6 +197,7 @@ function Prompt({ wished: { asked, question }, onWish, enemy, lineup, locale, ch
               {t('ask.own')}
               <input type="text" value={question} maxLength={300} placeholder={t('ask.own.placeholder')} onChange={(event) => wish(asked, event.target.value)} />
             </label>
+            <small className="hint">{t('ask.own.names')}</small>
             <div className="ask-row">
               <button type="button" className="primary" disabled={!can} onClick={() => void copy()}>
                 {t('ask.copy')}
@@ -274,6 +275,7 @@ interface EarlierProps {
   deleted: StoredAnalysis[]
   /** The one above. */
   shown: string | null
+  teams: AnalysedTeam[]
   locale: string
   onOpen(id: string): void
   onRemove(analysis: StoredAnalysis): void
@@ -281,7 +283,7 @@ interface EarlierProps {
 }
 
 /** spec: ASK-003.S6, ASK-005.S1 */
-function Earlier({ analyses, deleted, shown, locale, onOpen, onRemove, onRestore }: EarlierProps) {
+function Earlier({ analyses, deleted, shown, teams, locale, onOpen, onRemove, onRestore }: EarlierProps) {
   const { t } = useTranslation()
   if (analyses.length === 0 && deleted.length === 0) return null
   const rows = [...analyses.map((each) => ({ each, gone: false })), ...deleted.map((each) => ({ each, gone: true }))].sort((a, b) => b.each.createdAt - a.each.createdAt)
@@ -289,7 +291,8 @@ function Earlier({ analyses, deleted, shown, locale, onOpen, onRemove, onRestore
     <section className="an-box" aria-label={t('ask.list')}>
       <header>
         <h2>{t('ask.list')}</h2>
-        <small>{t('ask.list.count', { n: analyses.length })}</small>
+        {/* One more than five can be there after "Undo". spec: ASK-005.S1 */}
+        <small>{t(analyses.length > ASK_LIMITS.analyses ? 'ask.list.count.over' : 'ask.list.count', { n: analyses.length })}</small>
       </header>
       <ul className="ask-list">
         {rows.map(({ each, gone }) => {
@@ -304,7 +307,12 @@ function Earlier({ analyses, deleted, shown, locale, onOpen, onRemove, onRestore
           ) : (
             <li key={each.id}>
               <span className="mono">{day}</span>
-              <span className="ask-ai">{each.answer.summary}</span>
+              {/* Names as in the analysis itself, here without a way to the profile. spec: ASK-004.S4 */}
+              <span className="ask-ai">
+                {withRoles(each.answer.summary)
+                  .map((piece) => (typeof piece === 'string' ? piece : (playing(teams, piece.side, piece.role)?.name ?? piece.text)))
+                  .join('')}
+              </span>
               <small>{t('ask.list.games', { us: wholeNumber(locale, each.games.us), them: wholeNumber(locale, each.games.them) })}</small>
               <span className="ask-row">
                 {each.id === shown ? (

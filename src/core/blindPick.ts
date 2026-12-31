@@ -9,8 +9,8 @@ import type { BlindEnemy, BlindPickRow, BlindVerdict, Champion } from './types'
 
 /** So many points behind into their picks together, and it is no good blind pick. */
 export const BEHIND = 2
-/** spec: CNTR-017.S3 */
-const ORDER: Record<BlindVerdict, number> = { blind: 0, ok: 1, wait: 2, few: 3, none: 4 }
+/** Those without a total stand at the end, the ones that are not loaded last. spec: CNTR-017.S7 */
+const WITHOUT: Partial<Record<BlindVerdict, number>> = { few: 1, none: 2 }
 
 /** One decimal, and never "-0". */
 const round = (value: number) => Math.round(value * 10) / 10 + 0
@@ -35,16 +35,16 @@ export interface BlindPickInput {
   loaded: ReadonlySet<number>
 }
 
-/** spec: CNTR-017.S4 — safe to pick first, and what they have already is not bad for it. */
-export const isGoodBlind = ({ verdict, sum }: BlindPickRow) => verdict === 'blind' && sum > -BEHIND
+/** spec: CNTR-017.S4 — not one that waits, and what they have already is not bad for it. */
+export const isGoodBlind = ({ verdict, sum }: BlindPickRow) => (verdict === 'blind' || verdict === 'ok') && sum > -BEHIND
 
 /** spec: CNTR-017.S5 — without a good one, the one with the highest total, whatever its verdict. */
 export const losesLeast = (rows: BlindPickRow[]): BlindPickRow | undefined =>
   rows.filter(({ total }) => total !== null).sort((a, b) => b.total! - a.total!)[0]
 
-/** The safest first, within each verdict the best total. Without a total by name. spec: CNTR-017.S3, CNTR-017.S7 */
+/** The best total first: how far a counter sets a champion back is in it already. Without a total by name. spec: CNTR-017.S3, CNTR-017.S7 */
 const rank = (rows: BlindPickRow[]) =>
-  rows.sort((a, b) => ORDER[a.verdict] - ORDER[b.verdict] || (b.total ?? 0) - (a.total ?? 0) || a.champion.name.localeCompare(b.champion.name))
+  rows.sort((a, b) => (WITHOUT[a.verdict] ?? 0) - (WITHOUT[b.verdict] ?? 0) || (b.total ?? 0) - (a.total ?? 0) || a.champion.name.localeCompare(b.champion.name))
 
 /**
  * `mine`: my pool with my own results. `general`: every champion without them (CNTR-017.S6). Each part is rounded before it

@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { ALL_ASKED, ASK_LIMITS, buildPrompt, championNamed, hideNames, roleOf, withRoles, type Asked, type PromptData } from '../../src/core/ask'
+import { ALL_ASKED, ASK_LIMITS, buildPrompt, championNamed, hideNames, roleOf, withRoles, wordsOf, type Asked, type PromptData } from '../../src/core/ask'
 import type { Role } from '../../src/core/match'
 import { openStore, type Store } from '../../src/data/store'
 import { createAsk, type AskService } from '../../src/main/ask'
@@ -46,7 +46,22 @@ describe('the text of the prompt', () => {
 
   it('@spec ASK-001.S8 puts the role in place of a known name, as a whole word and whatever its case', () => {
     const names = [{ name: 'Kai', instead: 'their Top' }, { name: 'Kai Zen', instead: 'our Mid' }, { name: 'Owls', instead: 'their team' }, { name: 'Zed#EUW', instead: 'their Bot' }]
-    expect(hideNames("kai, KAI  ZEN and Kai'Sa of the owls vs zed#euw; Kaiser stays", names)).toBe("their Top, our Mid and their Top'Sa of the their team vs their Bot; Kaiser stays")
+    expect(hideNames('kai, KAI  ZEN and the owls vs zed#euw; Kaiser stays', names)).toBe('their Top, our Mid and the their team vs their Bot; Kaiser stays')
+  })
+
+  it('@spec ASK-001.S8 also with an "s" or an apostrophe behind it, and one word of a name only as it is spelled', () => {
+    const names = [{ name: 'Kai', instead: 'their Top' }, { name: 'Hans', instead: 'our Mid', exact: true }]
+    expect(hideNames("Kais pool, Kai's pool, Kai’s pool, Kai' pool and Hans' pool, not hans", names)).toBe(
+      "their Tops pool, their Top's pool, their Top’s pool, their Top' pool and our Mid' pool, not hans",
+    )
+    expect(wordsOf('Max "the Wall" von Berg jr')).toEqual(['Max', 'Wall', 'Berg'])
+    expect(wordsOf('Granitkopf')).toEqual([])
+  })
+
+  it('@spec ASK-001.S8 never rewrites a champion or a label of the app', () => {
+    const names = [{ name: 'Kai', instead: 'their Top' }, { name: 'Dive', instead: 'their Jungle' }, { name: 'Lee', instead: 'our Mid' }]
+    const keep = ["Kai'Sa", 'Lee Sin', 'Dive']
+    expect(hideNames("Kai'Sa, kai'sa's ult, Lee Sin and Dive against Kai and Lee", names, keep)).toBe("Kai'Sa, kai'sa's ult, Lee Sin and Dive against their Top and our Mid")
   })
 })
 
@@ -79,6 +94,26 @@ describe('the answer that is pasted', () => {
     expect(problems(good, 'And Fiora?')).toEqual({ problems: [{ kind: 'own' }] })
     // Only what was asked for has to be there.
     expect(read(JSON.stringify({ format: '1', summary: 'x', bans: good.bans }), { ...NONE, bans: true })).toMatchObject({ answer: { bans: [{}] } })
+  })
+
+  it('@spec ASK-003.S7 knows its own prompt, and reads the answer of a whole chat', () => {
+    const written = prompt({}, ALL_ASKED, 'What about {this?')
+    expect(read(written, ALL_ASKED, 'x')).toEqual({ problems: [{ kind: 'prompt' }] })
+    expect(read(prompt())).toEqual({ problems: [{ kind: 'prompt' }] })
+    expect(read(`${prompt()}\n\nSure:\n\`\`\`json\n${JSON.stringify(good)}\n\`\`\``)).toMatchObject({ answer: { summary: good.summary } })
+    // Of two answers the later one, and the earlier one when the later one is not whole.
+    const second = JSON.stringify({ ...good, summary: 'Second.' })
+    expect(read(`${JSON.stringify(good)}\n${second}`)).toMatchObject({ answer: { summary: 'Second.' } })
+    expect(read(`${JSON.stringify(good)}\n{"format":1,"summary":"only this"}`)).toMatchObject({ answer: { summary: good.summary } })
+    // The prompt with an answer that was cut off is not "the prompt".
+    expect(read(`${prompt()}\n${second.slice(0, 40)}`)).toEqual({ problems: [{ kind: 'cutOff' }] })
+  })
+
+  it('@spec ASK-003.S1 is not put off by a single brace in the words around the answer', () => {
+    const text = `I use { for "blocks". Here:\n${JSON.stringify(good)}\nA closing } and another { too.`
+    expect(read(text)).toMatchObject({ answer: { summary: good.summary } })
+    expect(read('just a { brace')).toEqual({ problems: [{ kind: 'none' }] })
+    expect(read('{'.repeat(50_000))).toEqual({ problems: [{ kind: 'none' }] })
   })
 
   it('@spec ASK-003.S3 finds a champion also without punctuation and case, and says when the game has none', () => {
@@ -199,6 +234,62 @@ it('@spec ASK-001.S3 has the picks, bans and results of the games played, and wh
   expect(written).toContain('  Darius: 12 g, 75%, 12 recent | Some CC, AD, Frontline, their Jungle likes it | GONE')
 })
 
+it('@spec ASK-001.S3 ASK-001.S5 says of a match that is over what was played, and that nothing is gone, unless it is live', async () => {
+  const fixtureId = await store.fixtures.add({ teamId: enemy, date: '2026-12-20', league: 'alpine', withDraft: true, fearless: true }, 'us', NOW)
+  expect(await text()).toContain('Patch 16.24. Tournament draft.\n\nDATA')
+  await store.fixtures.saveGame(fixtureId, { number: 1, first: 'us', result: 'won', roles: {}, notes: {}, log: [{ kind: 'pick', side: 'them', champion: DARIUS }] }, NOW)
+  const written = await text()
+  expect(written).toContain('Patch 16.24. Tournament draft.\nEarlier match against them:\nGame 1: we won. Our picks: none. Their picks: Darius.\nOur bans: none. Their bans: none.\n\nDATA')
+  expect(written).not.toMatch(/gone|fearless/i)
+  await store.fixtures.setLive(fixtureId, NOW)
+  const live = await text()
+  expect(live).toContain('fearless')
+  expect(live).toContain('Gone: Darius. Never suggest these.')
+  expect(live).not.toContain('Earlier match')
+})
+
+it('@spec ASK-001.S8 knows removed accounts and the words of an entered name', async () => {
+  const id = await store.addAccount({ name: 'Murmel', tag: 'EUW', region: 'euw1', puuid: 'p-murmel' }, NOW)
+  await store.changeAccount(id, { removedAt: NOW }, NOW)
+  await ask.setAsk(ALL_ASKED, "Does Murmel's old pool help Gemse against Lawines ganks? Every person has one, Person too.")
+  expect(await text()).toContain("Does our team's old pool help our Mid against their Jungles ganks? Every person has one, our Top too.")
+})
+
+it('@spec ASK-004.S2 ASK-004.S7 knows the games of substitutes, and who has none', async () => {
+  const stored = (await store.teams.list()).find((each) => each.id === enemy)!
+  await store.teams.save(
+    { id: enemy, kind: 'enemy', name: stored.name, region: 'euw1', players: [
+      ...stored.players.map(({ id, name, role, accounts }) => ({ id, name, me: false, role, substitute: false, riotIds: accounts.map((each) => `${each.name}#${each.tag}`) })),
+      { id: null, name: 'Ersatz', me: false, role: 'TOP' as const, substitute: true, riotIds: ['Ersatz#EUW'] },
+      { id: null, name: 'Leer', me: false, role: 'BOTTOM' as const, substitute: false, riotIds: ['Leer#EUW'] },
+    ] },
+    NOW,
+  )
+  const added = (await store.teams.list()).find((each) => each.id === enemy)!.players.find(({ name }) => name === 'Ersatz')!
+  accounts.set('Ersatz', { fake: riot.player('Ersatz'), id: added.accounts[0]!.id })
+  await play('Ersatz', ZED, 'TOP', 3, 3)
+  const { them } = (await ask.getAsk(enemy, []))!.players
+  expect(them.find(({ name }) => name === 'Ersatz')).toMatchObject({ role: 'TOP', playing: false, record: { [ZED]: { games: 3, wins: 3 } } })
+  expect(them.find(({ name }) => name === 'Leer')).toMatchObject({ role: 'BOTTOM', playing: true, games: 0, record: {} })
+})
+
+it('@spec ASK-005.S1 brings the oldest one back without costing another, until the next answer', async () => {
+  for (let i = 1; i <= 5; i++) {
+    at = NOW + i * DAY
+    await ask.readAnswer(enemy, [], JSON.stringify({ ...good, summary: `Number ${i}` }))
+  }
+  const summaries = async () => (await ask.getAsk(enemy, []))!.analyses.map(({ answer }) => answer.summary.slice(-1))
+  const oldest = (await ask.getAsk(enemy, []))!.analyses.at(-1)!.id
+  await ask.removeAnalysis(oldest)
+  at = NOW + 6 * DAY
+  await ask.readAnswer(enemy, [], JSON.stringify({ ...good, summary: 'Number 6' }))
+  await ask.restoreAnalysis(oldest)
+  expect(await summaries()).toEqual(['6', '5', '4', '3', '2', '1'])
+  at = NOW + 7 * DAY
+  await ask.readAnswer(enemy, [], JSON.stringify({ ...good, summary: 'Number 7' }))
+  expect(await summaries()).toEqual(['7', '6', '5', '4', '3'])
+})
+
 it('@spec ASK-001.S4 ASK-001.S8 has no name of anybody and no number of OP.GG or Lolalytics', async () => {
   // Numbers that would be seen at once.
   for (const source of ['opgg', 'lolalytics'] as const) {
@@ -238,7 +329,7 @@ it('@spec ASK-003.S2 ASK-003.S6 ASK-004.S1 ASK-004.S5 stores what can be read, f
   const page = (await ask.getAsk(enemy, []))!
   expect(page.analyses.map(({ answer }) => answer.summary)).toEqual([6, 5, 4, 3, 2].map((i) => `Number ${i}`))
   expect(page.analyses[0]).toMatchObject({ createdAt: at, games: { us: 12, them: 21 }, fresh: 0 })
-  expect(page.records.them.TOP![DARIUS]).toEqual({ games: 12, wins: 9 })
+  expect(page.players.them.find(({ role }) => role === 'TOP')).toMatchObject({ name: 'Granitkopf Person', playing: true, games: 15, record: { [DARIUS]: { games: 12, wins: 9 } } })
   await play('Lawine', LEE, 'JUNGLE', 2, 2)
   expect((await ask.getAsk(enemy, []))!.analyses[0]!.fresh).toBe(2)
 })

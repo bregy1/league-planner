@@ -274,3 +274,31 @@ test('@spec SCOUT-036.S1 SCOUT-036.S2 SCOUT-036.S3 ACC-015.S4 an account with a 
   }
   await stop()
 })
+
+test('a name of 16 characters, the longest there is, stays in one piece on the card', async () => {
+  const long: SeedTeam = {
+    ...{ kind: 'enemy', name: 'Alpenfalken', inDays: 3 },
+    players: [
+      { name: 'Gletscherspalten', role: 'TOP', games: games(DARIUS) },
+      { name: 'Der Kaminfegermei', role: 'JUNGLE', games: games(LEE) },
+    ],
+  }
+  const { app, page, stop } = await withSeed((folder, riot) => seedTeams(folder, riot, [long]))
+  await openTeamPage(page, 'Teams')
+  for (const [width, height] of [[1366, 768], [960, 600]] as const) {
+    await resize(app, width, height)
+    await page.waitForTimeout(100)
+    const lines = await page.locator('.teams-card .teams-who').evaluateAll((all) =>
+      all.map((each) => {
+        const words = document.createTreeWalker(each, NodeFilter.SHOW_TEXT).nextNode()!
+        const range = document.createRange()
+        range.selectNodeContents(words)
+        return new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size
+      }),
+    )
+    expect(lines, `${width}`).toEqual([1, 2])
+    expect(await cutOff(page), `${width}`).toEqual([])
+  }
+  await shots(app, page, 'long-names')
+  await stop()
+})

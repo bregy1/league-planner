@@ -141,6 +141,8 @@ export interface Store {
   lanes(): Promise<LaneSum[]>
   /** Matches from before are still to be counted for the lanes. */
   lanesCounting(): Promise<boolean>
+  /** The counting failed twice: until the next start nothing says that it is counting. */
+  lanesGivenUp(): void
   /** What the public sources say about these champions against the enemies of every role. spec: DRAFT-012 */
   matchupValues(championIds: number[]): Promise<StoredValue[]>
   /** Matches an own account played in. spec: SCOUT-010 */
@@ -693,6 +695,7 @@ function createStore(sqlite: Database.Database): Store {
    * rows. Two teams that are compared mostly play what the ones before them play. Only `savePublic` writes them.
    */
   const lastValues = new Map<number, StoredValue[]>()
+  let givenUp = false
 
   function matchupValues(wanted: SQL | undefined): StoredValue[] {
     const { source, championId, role, opponentId, opponentRole, games, edge } = matchupStat
@@ -799,8 +802,11 @@ function createStore(sqlite: Database.Database): Store {
       const { championId, role, games, won, lost, ahead } = laneStat
       return db.select({ championId, role, games, won, lost, ahead }).from(laneStat).all()
     },
+    lanesGivenUp() {
+      givenUp = true
+    },
     async lanesCounting() {
-      return db.select({ id: match.id }).from(match).where(eq(match.laneCounted, false)).limit(1).all().length > 0
+      return !givenUp && db.select({ id: match.id }).from(match).where(eq(match.laneCounted, false)).limit(1).all().length > 0
     },
     async matchupValues(championIds) {
       const missing = championIds.filter((id) => !lastValues.has(id))

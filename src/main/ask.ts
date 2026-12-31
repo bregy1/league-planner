@@ -8,10 +8,12 @@ import {
   buildPrompt,
   canAsk,
   roleWords,
+  wordsOf,
   type Asked,
   type AskPage,
   type AskSide,
   type KnownName,
+  type PlayedBy,
   type PlayedRecord,
   type PromptData,
   type PromptGame,
@@ -20,7 +22,7 @@ import {
   type StoredAnalysis,
 } from '../core/ask'
 import { pickedIn, type Fixture, type FixtureGame, type Side } from '../core/fixture'
-import { labelsOf } from '../core/labels'
+import { BUILT_IN, labelsOf } from '../core/labels'
 import { ROLES, seasonOf, type Role } from '../core/match'
 import type { Game } from '../core/stats'
 import { dayOf, daysBetween, matchOf } from '../core/team'
@@ -28,11 +30,12 @@ import type { AnalysisRow } from '../data/ask'
 import type { Store } from '../data/store'
 import type { StoredTeam } from '../data/teams'
 import type { Clock } from '../sources/limiter'
+import DE from '../ui/i18n/de.labels.json'
 import EN from '../ui/i18n/en.labels.json'
 import { readAnalysis, storedAnswer } from './askAnswer'
 import type { LabelService } from './labels'
 import { logStep } from './log'
-import { isOwnShown, membersOfTeam, type Member } from './roster'
+import { membersOfTeam, type Member } from './roster'
 
 interface Parts {
   store: Store
@@ -103,9 +106,15 @@ export function createAsk({ store, labels, clock }: Parts) {
   /** spec: ASK-001.S8 — everybody the app knows by name, and what is said instead. */
   async function knownNames(pair: Pair): Promise<KnownName[]> {
     const names: KnownName[] = []
+    /** Single words of entered names, which count less than any whole name. */
+    const words: KnownName[] = []
     const add = (instead: string, name: string, tag?: string) => {
       if (tag !== undefined) names.push({ name: `${name}#${tag}`, instead }, { name: `${name} #${tag}`, instead })
       names.push({ name, instead })
+    }
+    const addPlayer = (instead: string, name: string) => {
+      add(instead, name)
+      words.push(...wordsOf(name).map((word) => ({ name: word, instead, exact: true })))
     }
     for (const side of ['us', 'them'] as const) {
       const of = side === 'us' ? 'our' : 'their'
@@ -113,7 +122,7 @@ export function createAsk({ store, labels, clock }: Parts) {
         const role = member.place.role
         const five = role !== null && pair.five[side][ROLES.indexOf(role)] === member
         const instead = role === null ? `a player of ${of} team` : five ? roleWords(side, role) : `${roleWords(side, role)} substitute`
-        add(instead, member.player.name)
+        addPlayer(instead, member.player.name)
         for (const { name, tag } of member.accounts) add(instead, name, tag)
       }
     }
@@ -123,15 +132,22 @@ export function createAsk({ store, labels, clock }: Parts) {
       if (team.id === pair.own.id || team.id === pair.enemy.id) continue
       add('another team', team.name)
       for (const player of team.players) {
-        add('a player', player.name)
+        addPlayer('a player', player.name)
         for (const { name, tag } of player.accounts) add('a player', name, tag)
       }
     }
-    for (const { name, tag } of (await store.accounts()).filter(isOwnShown)) add('our team', name, tag)
+    // Also the accounts that were removed: their names are still known here.
+    for (const { own, name, tag } of await store.allAccounts()) if (own) add('our team', name, tag)
     // Teams that were deleted still stand at their matches.
     for (const { team } of await store.fixtures.list()) if (team.id === null) add('another team', team.name)
     // The first entry of a name counts, so the closest one.
-    return names.filter(({ name }, i) => names.findIndex((each) => each.name.toLowerCase() === name.toLowerCase()) === i)
+    return [...names, ...words]
+  }
+
+  /** What is never rewritten: the champions, and the labels that came with the app, in both languages. */
+  async function keptWords(): Promise<string[]> {
+    const labels = BUILT_IN.flatMap((label) => [EN, DE].flatMap((words) => (words as Record<string, string>)[`label.${label}`] ?? []))
+    return [...(await store.champions()).map(({ name }) => name), ...labels]
   }
 
   /** The labels of every champion by ID, in English. spec: SCOUT-038, SCOUT-039 */
@@ -147,13 +163,13 @@ export function createAsk({ store, labels, clock }: Parts) {
     )
   }
 
-  /** The match the prompt is about: the live one against them, else the next or the last one. */
-  async function matchAt(enemy: StoredTeam): Promise<Fixture | null> {
+  /** The match the prompt is about: the live one against them, else the next or the last one. A live one is never past. */
+  async function matchAt(enemy: StoredTeam): Promise<{ fixture: Fixture; isLive: boolean } | null> {
     const fixtures = (await store.fixtures.list()).filter(({ team }) => team.id === enemy.id)
     const live = await store.fixtures.live()
     const today = dayOf(clock.now())
     const found = fixtures.find(({ id }) => id === live) ?? fixtures.find(({ id }) => id === matchOf(enemy.matches, today)?.id)
-    return found ?? null
+    return found ? { fixture: found, isLive: found.id === live } : null
   }
 
   async function promptData(pair: Pair): Promise<PromptData> {
@@ -193,7 +209,9 @@ export function createAsk({ store, labels, clock }: Parts) {
     })
 
     // spec: ASK-001.S3
-    const fixture = await matchAt(pair.enemy)
+    const found = await matchAt(pair.enemy)
+    const fixture = found?.fixture
+    const daysLeft = fixture ? daysBetween(dayOf(clock.now()), fixture.date) : 0
     const isPlayed = (game: FixtureGame) => game.result !== null || pickedIn(game).length === 10
     const of = (game: FixtureGame, kind: 'ban' | 'pick', side: Side) =>
       named(game.log.flatMap((entry) => (entry.kind === kind && entry.side === side ? (entry.champion ?? []) : [])))
@@ -210,7 +228,7 @@ export function createAsk({ store, labels, clock }: Parts) {
     const patch = version ? version.split('.').slice(0, 2).join('.') : newest && seasonOf(newest.patch) !== null ? newest.patch : null
     return {
       patch,
-      match: fixture && { daysLeft: daysBetween(dayOf(clock.now()), fixture.date), fearless: fixture.fearless, games },
+      match: fixture ? { daysLeft, past: daysLeft < 0 && !found.isLive, fearless: fixture.fearless, games } : null,
       teams: { us: lanes('us'), them: lanes('them') },
       into,
     }
@@ -236,26 +254,22 @@ export function createAsk({ store, labels, clock }: Parts) {
     async getAsk(teamId: string, lineup: string[]): Promise<AskPage | null> {
       const pair = await pairOf(teamId, lineup)
       if (!pair) return null
-      const records = (side: AskSide) => {
-        const found: Partial<Record<Role, PlayedRecord>> = {}
-        ROLES.forEach((role, i) => {
-          const member = pair.five[side][i]
-          if (!member) return
+      const players = (side: AskSide) =>
+        pair.members[side].map((member): PlayedBy => {
           const record: PlayedRecord = {}
           for (const { champion, win } of member.games) {
             const entry = (record[champion.id] ??= { games: 0, wins: 0 })
             entry.games++
             entry.wins += Number(win)
           }
-          found[role] = record
+          const { id, name } = member.player
+          return { id, name, role: member.place.role, playing: pair.five[side].includes(member), games: member.games.length, record }
         })
-        return found
-      }
       const stored = storedOf(pair)
       return {
         ...(await wishNow()),
         champions: await store.champions(),
-        records: { us: records('us'), them: records('them') },
+        players: { us: players('us'), them: players('them') },
         analyses: (await store.ask.analyses(pair.own.id, pair.enemy.id)).flatMap((row) => toAnalysis(row, stored)),
       }
     },
@@ -270,7 +284,7 @@ export function createAsk({ store, labels, clock }: Parts) {
       const pair = await pairOf(teamId, lineup)
       const wish = await wishNow()
       if (!pair || !canAsk(wish)) return null
-      return buildPrompt(await promptData(pair), { ...wish, german }, await knownNames(pair))
+      return buildPrompt(await promptData(pair), { ...wish, german }, await knownNames(pair), await keptWords())
     },
 
     /** spec: ASK-005.S3 — only that it was copied, and how long it is. */
@@ -312,7 +326,8 @@ export function createAsk({ store, labels, clock }: Parts) {
       const teams = await store.teams.list()
       // spec: ASK-005.S2 — with its team it is gone for good.
       if (![row.ownTeamId, row.teamId].every((team) => teams.some((each) => each.id === team))) return
-      await store.ask.keep(row, ASK_LIMITS.analyses)
+      // spec: ASK-005.S1 — bringing one back costs none: there can be one more until the next answer is read.
+      await store.ask.keep(row, Number.MAX_SAFE_INTEGER)
       removed.delete(id)
     },
   }

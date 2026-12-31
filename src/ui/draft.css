@@ -913,9 +913,10 @@
 .matches .advice h2 {
   color: var(--ink);
 }
+/* The first column holds a name of 16 characters, the longest Riot allows. */
 .matches .line {
   display: grid;
-  grid-template-columns: 92px 34px minmax(0, 1fr) auto auto;
+  grid-template-columns: 116px 34px minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 0 9px;
   min-height: 42px;
@@ -951,7 +952,7 @@
   font: 500 16px 'IBM Plex Mono', monospace;
 }
 .matches .quietLine {
-  grid-template-columns: 92px minmax(0, 1fr);
+  grid-template-columns: 116px minmax(0, 1fr);
   color: var(--ink-dim);
 }
 .matches .quietLine.only {

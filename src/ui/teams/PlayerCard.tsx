@@ -1,4 +1,4 @@
-import type { MouseEvent } from 'react'
+import type { CSSProperties, MouseEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Role } from '../../core/match'
 import { rankValue } from '../../core/rank'
@@ -43,8 +43,10 @@ function opens(onOpen: CardProps['onOpen']) {
 
 function Name({ player: { id, name }, onOpen }: Pick<CardProps, 'player' | 'onOpen'>) {
   const { t } = useTranslation()
+  // A long word gets smaller letters instead of a break in the middle.
+  const longest = Math.max(...name.split(/\s+/).map((word) => word.length))
   return (
-    <button id={idOfCard(id)} className="teams-who" type="button" title={t('teams.card.open', { name })}>
+    <button id={idOfCard(id)} className="teams-who" type="button" title={t('teams.card.open', { name })} style={{ '--longest': longest } as CSSProperties}>
       {name}
     </button>
   )
@@ -84,7 +86,7 @@ function Accounts({ player, onCorrected }: Pick<CardProps, 'player' | 'onCorrect
     <ul className="teams-accounts">
       {player.accounts.map((account) => (
         <li key={account.id} title={account.notFound ? undefined : `${account.name}#${account.tag}, ${rankName(t, account.rank)}`}>
-          {account.notFound ? <CorrectRiotId account={account} onCorrected={onCorrected} /> : `${account.name}#${account.tag}`}
+          {account.notFound ? <CorrectRiotId account={account} onCorrected={onCorrected} /> : <>{account.name}<span className="tag">#{account.tag}</span></>}
           {/* Else it stands at the name of the player. */}
           {!smurfPlayer(player.accounts).whole && <SmurfLabel smurf={smurfOf(account)} />}
         </li>

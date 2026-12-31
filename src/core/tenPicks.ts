@@ -2,6 +2,7 @@
 import type { AdviceInput, DraftAdvice, MatchupOf, Place } from './advice'
 import { matchupsOf, isKnown } from './advice'
 import { round, sideOf } from './compare'
+import { laneState, type Laning, type Picks } from './laning'
 import { ROLES, type Role } from './match'
 import { planOf, type Ahead, type FoundPlan, type PlanSide, type Who } from './plan'
 import type { Trait, Traits } from './traits'
@@ -24,7 +25,7 @@ export function between(matchup: MatchupOf, role: Role, one: number, two: number
 type Input = Pick<AdviceInput, 'lanes' | 'values' | 'strength' | 'champions' | 'now' | 'ownResults'>
 
 /** Null as long as a place is open. */
-export function plansOfTen(input: Input, places: DraftAdvice['places'], traits: Traits): PlansOfTen | null {
+export function plansOfTen(input: Input, places: DraftAdvice['places'], traits: Traits, laning: Laning): PlansOfTen | null {
   if ([...places.us, ...places.them].some(({ champion }) => !champion)) return null
   const matchup = matchupsOf(input.values)
 
@@ -38,6 +39,13 @@ export function plansOfTen(input: Input, places: DraftAdvice['places'], traits: 
     const estimate = estimates.get(champion!.id)
     return use && isKnown(use) && estimate !== undefined ? estimate - average - (input.strength.of(champion!.id, role) ?? 0) : 0
   }
+  const [ourPicks, theirPicks] = [places.us, places.them].map((side) => Object.fromEntries(side.map(({ role, champion }) => [role, champion!.id]))) as [Picks, Picks]
+  /** Who is behind on the map is never ahead here, whatever the other numbers say. spec: SCOUT-026.S9 */
+  function onMap(role: Role, side: 'us' | 'them', points: number): number {
+    const { call } = laneState(laning, role === 'UTILITY' ? 'BOTTOM' : role, ourPicks, theirPicks)
+    const behind = side === 'us' ? call === 'losing' || call === 'hard-losing' : call === 'winning' || call === 'hard-winning'
+    return behind ? Math.min(points, 0) : points
+  }
   const lanes = ROLES.flatMap((role): Record<'us' | 'them', Ahead>[] => {
     const [ours, theirs] = [places.us, places.them].map((side) => side.find((place) => place.role === role)!) as [Place, Place]
     const [mine, other] = [ours, theirs].map(({ champion }) => input.strength.of(champion!.id, role))
@@ -47,7 +55,7 @@ export function plansOfTen(input: Input, places: DraftAdvice['places'], traits: 
     const points = round((mine ?? 0) + played('us', ours) - (other ?? 0) - played('them', theirs) + (matched ?? 0))
     const ahead = (place: Place, points: number): Ahead => ({ who: whoOf(place), champion: place.champion!, points })
     // Never "-0", which would be shown with a sign.
-    return [{ us: ahead(ours, points), them: ahead(theirs, 0 - points) }]
+    return [{ us: ahead(ours, onMap(role, 'us', points)), them: ahead(theirs, onMap(role, 'them', 0 - points)) }]
   })
   const sideOfPlan = (side: 'us' | 'them'): PlanSide => ({
     can: (trait: Trait) => places[side].filter(({ champion }) => traits.get(champion!.id)?.has(trait)).map(whoOf),

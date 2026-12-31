@@ -4,10 +4,12 @@ import { COUNTERED, ENOUGH as BLIND_ENOUGH, LIMITS, POOL, PROTECT_FROM, USUAL } 
 import { BEHIND } from '../../src/core/blindPick'
 import { MUCH, NEW_CHAMPION, ONE_TRICK, POINTS_PER_GAME, QUARTER, RANGE, WORTH } from '../../src/core/compare'
 import { edgeOf, mergeEdges, PULL_OWN, PULL_PUBLIC, SHARE } from '../../src/core/counters'
+import { CALL, chancesOf, ENOUGH as LANE_ENOUGH, PULL as LANE_PULL, SHOVES, VOLATILE } from '../../src/core/laning'
 import { EXAMPLES, FIXED, TOPICS, type Step, type Topic } from '../../src/core/maths'
 import { estimateOf, HALF_LIFE, NEW_DEDUCTION, PULL, startOf } from '../../src/core/pool'
 import { FEW_IN_ROLE } from '../../src/core/team'
 import { ENOUGH, FEW, TIE } from '../../src/core/types'
+import { CAN_CARRY, DRAKES, FIRST_DRAKE, LANES_WON } from '../../src/core/winCondition'
 import { TEXTS } from '../../src/ui/i18n'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -65,13 +67,37 @@ describe('@spec SET-018.S2 every step of an example comes from the functions of 
     expect(found.get('call')!.out[0]!.v).toBe('Ahri')
   })
 
+  it('@spec SET-018.S6 lanes: from the stored games of two champions to the call, and what a clear lane is worth', () => {
+    const found = EXAMPLES.lanes().steps
+    const values = found.filter(({ id }) => id === 'value')
+    expect(values.map((step) => step.in.champion!.v)).toEqual(['Darius', 'Kayle'])
+    // Nobody is ahead in the average of a role, so the pull is towards 0.
+    for (const step of values) expect(out(step, 1)).toBeCloseTo((100 * (Number(step.in.won!.v) - Number(step.in.lost!.v))) / (Number(step.in.games!.v) + LANE_PULL.won), 8)
+    const lanes = steps('lanes')
+    expect(out(lanes.get('difference'))).toBeCloseTo(out(values[0], 1) - out(values[1], 1), 8)
+    const both = chancesOf(out(lanes.get('difference')) / 100, out(lanes.get('often')))
+    expect([out(lanes.get('split')), out(lanes.get('split'), 1)]).toEqual([both.us / 100, both.them / 100])
+    expect(both.us - both.them).toBeGreaterThanOrEqual(CALL.hard)
+    expect(lanes.get('call')!.out[0]!.v).toBe('call.hard-winning')
+    expect(lanes.get('prio')!.out[0]!.v).toBe('shoves.us')
+    expect(lanes.get('label')!.out[0]!.v).toBe('outscales.them')
+    expect(out(lanes.get('worth'))).toBe(LANES_WON[0])
+  })
+
   it('the same every day', () => {
     for (const topic of TOPICS) expect(EXAMPLES[topic]()).toEqual(EXAMPLES[topic]())
   })
 })
 
+it('@spec SET-018.S8 the lanes say what was tested and did not hold, in both languages', () => {
+  for (const files of [TEXTS.en, TEXTS.de]) {
+    expect(texts(files)['maths.lanes.not.3']).toMatch(/49 (to|bis) 51/)
+    expect(texts(files)['maths.lanes.not.4']).toMatch(/proof|Beleg/)
+  }
+})
+
 it('@spec SET-018.S5 the champions of the examples are real, the players and numbers are marked as invented in both languages', () => {
-  expect(TOPICS.map((topic) => EXAMPLES[topic]().champion.name)).toEqual(['Ahri', 'Ahri', 'Ahri', 'Yasuo', 'Ahri'])
+  expect(TOPICS.map((topic) => EXAMPLES[topic]().champion.name)).toEqual(['Ahri', 'Ahri', 'Ahri', 'Yasuo', 'Ahri', 'Darius'])
   expect(texts(TEXTS.en)['maths.invented']).toContain('invented')
   expect(texts(TEXTS.de)['maths.invented']).toContain('erfunden')
 })
@@ -113,6 +139,16 @@ it('@spec SET-019.S1 every fixed number is the one the app calculates with', () 
   expect(found('pick', 'ahead')).toEqual([AHEAD])
   expect(found('pick', 'known')).toEqual([KNOWN.games, KNOWN.fewGames, KNOWN.mastery])
   expect(found('pick', 'matchups')).toEqual(Object.values(MATCHUP_PULL))
+  expect(found('lanes', 'lanePull')).toEqual([LANE_PULL.won])
+  expect(found('lanes', 'laneFew')).toEqual([LANE_ENOUGH])
+  expect(found('lanes', 'laneCall')).toEqual([CALL.winning, CALL.hard])
+  expect(found('lanes', 'shoves')).toEqual([SHOVES])
+  expect(found('lanes', 'volatile')).toEqual([VOLATILE.TOP, VOLATILE.BOTTOM])
+  expect(VOLATILE.MIDDLE).toBe(VOLATILE.TOP)
+  expect(found('lanes', 'lanesWon')).toEqual([...LANES_WON])
+  expect(found('lanes', 'drakes')).toEqual(DRAKES.slice(2))
+  expect(found('lanes', 'firstDrake')).toEqual(Object.values(FIRST_DRAKE.weights))
+  expect(found('lanes', 'carry')).toEqual([CAN_CARRY])
 })
 
 it('@spec SET-019.S2 SET-019.S3 a measured number says with how many matches and how sure, and how sure is a word in both languages', () => {
@@ -120,7 +156,7 @@ it('@spec SET-019.S2 SET-019.S3 a measured number says with how many matches and
     const all = texts(files)
     for (const fixed of TOPICS.flatMap((topic) => FIXED[topic])) {
       expect(all[`maths.sure.${fixed.sure}`], fixed.id).toMatch(/\p{L}{4}/u)
-      if (fixed.sure === 'measured') expect(all[`maths.n.${fixed.id}.note`], fixed.id).toMatch(/3[,’]8(83|23) [Mm]atches.*\d/)
+      if (fixed.sure === 'measured') expect(all[`maths.n.${fixed.id}.note`], fixed.id).toMatch(/(3[,’](883|823|975)|4[,’]016) [Mm]atches/)
     }
     // Never the dash that the app does not use, and no ß.
     expect(Object.entries(all).filter(([key, text]) => key.startsWith('maths.') && /ß|—/.test(text))).toEqual([])
