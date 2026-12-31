@@ -22,6 +22,7 @@ const api: Api = {
   getBlindPick: (...input) => ipcRenderer.invoke('getBlindPick', ...input),
   loadEnemy: (...input) => ipcRenderer.invoke('loadEnemy', ...input),
   wantOnPage: (wish) => ipcRenderer.invoke('wantOnPage', wish),
+  loadChampion: (championId) => ipcRenderer.invoke('loadChampion', championId),
 
   setMark: (...input) => ipcRenderer.invoke('setMark', ...input),
   saveMatchupNote: (...input) => ipcRenderer.invoke('saveMatchupNote', ...input),

@@ -77,8 +77,11 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, part
   let again = false
   /** The enemy somebody is waiting for. spec: CNTR-001.S6 */
   let opened: Wanted | undefined
-  /** What the page in front wants besides. spec: SYN-012.S6 */
+  /** What the page in front wants besides, and the champions that were clicked on it. spec: CNTR-018, SYN-012.S6 */
   let wish: PageWish | null = null
+  let clicked: number[] = []
+  /** Whose counters are being asked for. */
+  let inTurn: Wanted | undefined
   /** The list was asked for again because its ratings are missing. */
   let askedForTiers = false
   let done: Promise<void> = Promise.resolve()
@@ -207,8 +210,8 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, part
       changed()
     }
 
-    /** Asks for one thing if it is due, and stores the answer. Nothing here ends the run except `signal`. */
-    async function refresh(what: Pick<PublicLoad, 'source' | 'championId' | 'role'>, ask: () => Promise<Answer>): Promise<void> {
+    /** Asks for one thing if it is due and `still` wanted, and stores the answer. Nothing here ends the run except `signal`. */
+    async function refresh(what: Pick<PublicLoad, 'source' | 'championId' | 'role'>, ask: () => Promise<Answer>, still = () => true): Promise<void> {
       const { source } = what
       const version = (await store.sources()).find((each) => each.source === 'dataDragon')?.version
       const before = (await store.publicLoads()).find(
@@ -216,6 +219,7 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, part
       )
       if (resting.has(source) || !(await isDue(before, version ? patchName(version) : null))) return
       await pause()
+      if (!still()) return
       if (what.championId === LIST.championId) askedForTiers = true
       const empty = { askedAt: 0, loadedAt: null, patch: null, games: 0, missing: false, newerSince: null }
       const last: PublicLoad = { ...empty, ...before, ...what }
@@ -281,8 +285,8 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, part
       })
       const strength = strengths(await store.championStats())
 
-      /** Both sources about one champion. */
-      async function load({ championId, role }: Wanted): Promise<void> {
+      /** Both sources about one champion, as long as `still` says that it is wanted. */
+      async function load({ championId, role }: Wanted, still = () => true): Promise<void> {
         const champion = listed.get(championId)
         if (!champion || !role) return
         type Records = { opponentId: number; opponentRole: Role; games: number; edge: number }[]
@@ -313,24 +317,47 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, part
               return opponent === null ? [] : [{ opponentId, opponentRole: role, games, edge: edgeOf(games, wins, own, opponent) }]
             })
             return answerOf('opgg', patch, known, impossible.map((opponentId) => ({ opponentId, opponentRole: role })))
-          })
+          }, still)
         }
         await refresh({ source: 'lolalytics', championId, role }, async () => {
           const { patch, records, impossible } = await lolalytics.matchups(champion, role, { signal })
           return answerOf('lolalytics', patch, records, impossible)
-        })
+        }, still)
       }
 
       /** The champions of a role that everybody plays most. */
       const mostPlayed = (role: Role) => strength.common(role).filter((id) => listed.has(id)).slice(0, MOST_PLAYED)
+      const there = new Set((await store.publicLoads()).filter(({ loadedAt }) => loadedAt !== null).map((load) => `${load.championId} ${load.role}`))
       /** Those of the page in front that had their turn. */
       const seen = new Set<string>()
+      /** spec: CNTR-018 — a champion that was clicked, before the own ones. */
+      function fromClick(): Wanted | undefined {
+        if (wish?.kind !== 'lane' || clicked.length === 0) return undefined
+        return { championId: clicked.shift()!, role: wish.role }
+      }
+      /** spec: CNTR-018.S1 — the most played of the lane that is open, after the own ones: first those without numbers, then old ones. */
+      function fromLane(): Wanted | undefined {
+        if (wish?.kind !== 'lane') return undefined
+        const { role } = wish
+        const left = mostPlayed(role).filter((id) => !seen.has(`${id} ${role}`))
+        const championId = left.find((id) => !there.has(`${id} ${role}`)) ?? left[0]
+        if (championId === undefined) return undefined
+        seen.add(`${championId} ${role}`)
+        return { championId, role }
+      }
+
       const queue = await wanted(strength)
       for (;;) {
         const first = opened
-        const next = first ?? queue.shift()
+        const open = wish
+        const onPage = first ? undefined : fromClick()
+        const own = first ?? (onPage ? undefined : queue.shift())
+        const next = own ?? onPage ?? fromLane()
         if (!next) break
-        await load(next)
+        // spec: CNTR-018.S2 — what the page wanted is dropped with the page.
+        inTurn = next
+        await load(next, own ? undefined : () => wish === open)
+        inTurn = undefined
         // Somebody else may be waited for by now.
         if (first && opened === first) {
           opened = undefined
@@ -378,6 +405,7 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, part
       .finally((): Promise<void> | undefined => {
         loadLog.end(current.signal.aborted ? 'stopped' : 'done')
         stop = undefined
+        inTurn = undefined
         // Somebody asked after the last look, just before this.
         if (again && !current.signal.aborted) {
           start()
@@ -399,12 +427,24 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, part
     },
     /**
      * What the page in front wants loaded, until it wants something else or, with null, nothing more. What was not asked
-     * for by then is dropped. spec: SYN-012.S6
+     * for by then is dropped. spec: CNTR-018.S2, SYN-012.S6
      */
     want(next: PageWish | null): void {
       wish = next
-      if (next) start()
+      clicked = []
+      if (!next) return
+      start()
+      changed()
     },
+    /** A champion that was clicked on "In general". spec: CNTR-018.S3 */
+    click(championId: number): void {
+      if (wish?.kind !== 'lane') return
+      clicked = [...clicked.filter((id) => id !== championId), championId]
+      start()
+      changed()
+    },
+    /** The champions of this role whose counters are being asked for, or come next because they were clicked. */
+    onTheWay: (role: Role): number[] => [...(inTurn?.role === role ? [inTurn.championId] : []), ...(wish?.kind === 'lane' && wish.role === role ? clicked : [])],
     isAsking: (championId: number, role: Role) => opened?.championId === championId && opened.role === role,
     /** Whether counters are being loaded. */
     isRunning: () => phase === 'counters',

@@ -414,7 +414,7 @@ function sidebar() {
     ...{ store: world.store, riot: world.riotClient, sync: world.sync, teamLoad, clock: clock(), changed: world.changed },
     keys: { load: () => KEY, save: () => true },
     dataDragon: { latestVersion, champions: async () => [], picture: async () => new Uint8Array() } as never,
-    counterLoad: { start: () => {}, isRunning: () => false, open: () => {}, isAsking: () => false, want: () => {} },
+    counterLoad: { ...{ start: () => {}, isRunning: () => false, open: () => {}, isAsking: () => false }, ...{ want: () => {}, click: () => {}, onTheWay: () => [] } },
     locale: () => 'de-CH',
   })
   return { service, calls, asked: () => latestVersion.mock.calls.length }

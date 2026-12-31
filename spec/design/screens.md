@@ -145,17 +145,18 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-blind Blind pick
 - **Purpose:** I pick before my lane opponent, what do I take?
 - **Reached from:** the sidebar, group "Champions", below "Counter pick"
-- **Requirements:** CNTR-017
+- **Requirements:** CNTR-017, CNTR-018
 - **States:**
   - **default:** at the top my lane, their picks (up to four, none for my lane, the jungler offered first) and a line that leads to the counter pick; the recommendation large, with every part of its number and up to two more good ones; below it the tabs "From my pool" and "In general" with a table: verdict (blind, ok, wait), chance to be countered, picked blind, one column per enemy pick, my results, total
   - **no good blind pick:** "No good blind pick", to pick late, and the one that loses least
   - **in general:** every champion of the lane without my results, those of my pool marked; a switch "All" or "In my pool"
+  - **in general, still loading:** "6 of 15 loaded" above the table, for the 15 most played of the lane; each row fills in when its numbers come
   - **no champion of mine in the lane:** a sentence says so, and "In general" is shown
   - **a pick entered for the lane chosen now:** it does not count and waits; the line under the picks names it
   - **too few public games:** "too few games", at the end, without a total
-  - **numbers not loaded:** "not loaded", at the end; below the table how many there are
+  - **numbers not loaded:** "not loaded", at the end; below the table how many there are; in general a click on it loads this champion, and it says "loading" meanwhile
   - **empty:** without a stored game as on SCR-counter
-  - **loading, offline:** as on SCR-counter
+  - **loading, offline:** as on SCR-counter; in general the line above the table says that there is no connection, and how many are loaded
 
 ### SCR-teams Teams
 - **Purpose:** who is our team, who is the next opponent, and is their data there?

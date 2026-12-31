@@ -7,7 +7,7 @@ import { openStore } from '../../src/data/store'
 import { createCounterLoad } from '../../src/main/counterLoad'
 import { createKeyStore, type Cipher } from '../../src/main/keyStore'
 import { createKitLoad } from '../../src/main/kitLoad'
-import { createService, wantedCounters, wantedPartners } from '../../src/main/service'
+import { allPartners, createService, wantedCounters } from '../../src/main/service'
 import { createSynergies, keepPairs } from '../../src/main/synergies'
 import { createSync } from '../../src/main/sync'
 import { createTeamLoad } from '../../src/main/teamLoad'
@@ -104,7 +104,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
       opgg: createOpgg(guarded, 'Planner/1.0'),
       lolalytics: createLolalytics(guarded, 'Planner/1.0'),
       wanted: (strength) => wantedCounters(store, strength, clock.now()),
-      partners: (strength) => wantedPartners(store, strength, clock.now()),
+      partners: (strength) => allPartners(store, strength, clock.now()),
       patchOver: (patch) => keepPairs(store, shipped, patch, clock.now()),
     })
     const synergies = createSynergies({ store, counterLoad, teamLoad: { state: () => world.teamLoad.state() }, clock, shipped })
@@ -132,9 +132,12 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
         open: (enemy) => {
           if (withSources) counterLoad.open(enemy)
         },
-        isAsking: counterLoad.isAsking,
+        ...{ isAsking: counterLoad.isAsking, onTheWay: counterLoad.onTheWay },
         want: (wish) => {
           if (withSources) counterLoad.want(wish)
+        },
+        click: (championId) => {
+          if (withSources) counterLoad.click(championId)
         },
       },
       // Only asked what is still to come, as on a profile.

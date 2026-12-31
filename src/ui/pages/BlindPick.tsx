@@ -2,7 +2,8 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { isGoodBlind, losesLeast } from '../../core/blindPick'
 import { ROLES, type Role } from '../../core/match'
-import { TIE, type BlindEnemy, type BlindPick as Answer, type BlindPickRow, type BlindVerdict, type Champion as ChampionData } from '../../core/types'
+import { MOST_PLAYED } from '../../core/strong'
+import { PUBLIC_SOURCES, TIE, type BlindEnemy, type BlindPick as Answer, type BlindPickRow, type BlindVerdict, type Champion as ChampionData, type SourceStatus } from '../../core/types'
 import { OFFERED, type BlindSlot, type BlindView } from '../blind'
 import { Champion, Portrait } from '../Champion'
 import { ChampionSearch } from '../ChampionSearch'
@@ -39,6 +40,13 @@ export function BlindPick({ view, onView, onCounter, ...page }: Props) {
   useEffect(() => {
     if (data?.kind === 'blind' && data.ask !== null) void window.api.loadEnemy(data.ask, data.role)
   }, [missing])
+  // spec: CNTR-018 — the most played of the lane, as long as "In general" is in front.
+  const open = data?.kind === 'blind' && data.role === (view.role ?? data.role) && (view.tab === 'general' || !data.hasPool) ? data.role : null
+  useEffect(() => {
+    if (open === null) return
+    void window.api.wantOnPage({ kind: 'lane', role: open })
+    return () => void window.api.wantOnPage(null)
+  }, [open])
 
   if (!data) return null
   if (data.kind === 'empty') {
@@ -95,8 +103,24 @@ export function BlindPick({ view, onView, onCounter, ...page }: Props) {
           </div>
         )}
       </div>
+      {tab === 'general' && <LaneLoad data={data} sources={status.sources} />}
       <Table {...{ data, tab, best, attempt, locale }} rows={tab === 'general' && view.onlyPool ? rows.filter((row) => row.pool) : rows} patch={status.patch} />
     </>
+  )
+}
+
+/** How many of the most played champions of the lane are there, and why no more. spec: CNTR-018.S1, CNTR-018.S4 */
+function LaneLoad({ data, sources }: { data: Answer; sources: SourceStatus[] }) {
+  const { t } = useTranslation()
+  const { loaded, wanted } = data.most
+  const { loading } = data.public
+  const offline = !loading && PUBLIC_SOURCES.every((name) => sources.some(({ source, state, lastError }) => source === name && state === 'failing' && lastError === 'offline'))
+  if (wanted === 0 ? !offline : loaded === wanted) return null
+  const key = wanted === 0 ? 'blindPick.most.unknown' : offline ? 'blindPick.most.offline' : loading ? 'blindPick.most' : 'blindPick.most.later'
+  return (
+    <p className="laneLoad" role="status">
+      {t(key, { n: loaded, all: wanted, lane: t(`role.${data.role}`) })}
+    </p>
   )
 }
 
@@ -283,6 +307,24 @@ function Verdict({ verdict }: { verdict: BlindVerdict }) {
       )}
       {t(`blindPick.verdict.${verdict}`)}
     </span>
+  )
+}
+
+/** Nothing is loaded about this champion: a click asks for it. spec: CNTR-018.S3 */
+function NotLoaded({ champion, isAsked }: { champion: ChampionData; isAsked: boolean }) {
+  const { t } = useTranslation()
+  return (
+    <button
+      type="button"
+      className="link verdict none"
+      title={t('blindPick.load', { name: champion.name })}
+      aria-disabled={isAsked}
+      onClick={() => {
+        if (!isAsked) void window.api.loadChampion(champion.id)
+      }}
+    >
+      {t(isAsked ? 'blindPick.verdict.loading' : 'blindPick.verdict.none')}
+    </button>
   )
 }
 
@@ -525,7 +567,7 @@ function Table({ data, tab, rows, best, patch, attempt, locale }: TableProps) {
                     {isGeneral && row.pool && <span className="inPool">{t('blindPick.inPool')}</span>}
                   </th>
                   <td>
-                    <Verdict verdict={row.verdict} />
+                    {isGeneral && row.verdict === 'none' ? <NotLoaded champion={row.champion} isAsked={data.asked.includes(row.champion.id)} /> : <Verdict verdict={row.verdict} />}
                   </td>
                   <td className="number">{row.chance === null ? unknown : counteredShare(t, locale, row.chance)}</td>
                   <td className="number">{row.blind === null ? unknown : show(t, locale, 'winRate', row.blind, 1)}</td>
@@ -549,7 +591,7 @@ function Table({ data, tab, rows, best, patch, attempt, locale }: TableProps) {
       )}
       <p className="foot">{t(isGeneral ? 'blindPick.sumOf.general' : 'blindPick.sumOf.mine')}</p>
       {/* spec: CNTR-012 — which numbers are missing. */}
-      {notLoaded > 0 && <p className="foot">{t('blindPick.notLoaded', count(locale, notLoaded))}</p>}
+      {notLoaded > 0 && <p className="foot">{t(isGeneral ? 'blindPick.notLoaded.general' : 'blindPick.notLoaded', { ...count(locale, notLoaded), most: MOST_PLAYED })}</p>}
       <PublicSources state={data.public} patch={patch} />
     </section>
   )

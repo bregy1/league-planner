@@ -71,32 +71,34 @@ export function enemiesInOrder(teams: StoredTeam[], today: string): (StoredTeam 
     })
 }
 
-/** spec: CNTR-001, A-77 — the champions a player plays often in their role, the most played first. */
-export function oftenPlayed(member: Member): Wanted[] {
+/** What a player plays in their role, the most played first. */
+export function playedMost(member: Member): { championId: number; role: Role; games: number }[] {
   const { role } = member.place
   if (role === null) return []
   const counts = new Map<number, number>()
   for (const { champion } of inRole(member, role)) counts.set(champion.id, (counts.get(champion.id) ?? 0) + 1)
-  return [...counts]
-    .filter(([, games]) => games >= FEW)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, OFTEN_PLAYED)
-    .map(([championId]) => ({ championId, role }))
+  return [...counts].map(([championId, games]) => ({ championId, role, games })).sort((a, b) => b.games - a.games)
 }
+
+/** spec: SCOUT-020.S3 — a substitute who was chosen for the match comes before the starter. */
+export function playerOfRole<T extends Member>(members: T[], role: Role, chosen: ReadonlySet<string>): T | undefined {
+  const able = members.filter(({ place }) => place.role === role)
+  return able.find(({ player }) => chosen.has(player.id)) ?? able.find(({ place }) => !place.substitute)
+}
+
+/** spec: CNTR-001, A-77 — the champions a player plays often in their role, the most played first. */
+export const oftenPlayed = (member: Member): Wanted[] =>
+  playedMost(member)
+    .filter(({ games }) => games >= FEW)
+    .slice(0, OFTEN_PLAYED)
+    .map(({ championId, role }) => ({ championId, role }))
 
 /**
  * spec: SYN-003 — the champions a player knows in their role, as in the draft advice (DRAFT-013.S1), with the games
  * on each.
  */
-export function knownChampions(member: Member, mastery: ReadonlyMap<number, number>): { championId: number; role: Role; games: number }[] {
-  const { role } = member.place
-  if (role === null) return []
-  const counts = new Map<number, number>()
-  for (const { champion } of inRole(member, role)) counts.set(champion.id, (counts.get(champion.id) ?? 0) + 1)
-  return [...counts]
-    .filter(([championId, games]) => isKnown({ games, mastery: mastery.get(championId) ?? null }))
-    .map(([championId, games]) => ({ championId, role, games }))
-}
+export const knownChampions = (member: Member, mastery: ReadonlyMap<number, number>) =>
+  playedMost(member).filter(({ championId, games }) => isKnown({ games, mastery: mastery.get(championId) ?? null }))
 
 /** What is still to come for a player. */
 export async function outstanding(store: Store, { accounts, reachBack }: Pick<Member, 'accounts' | 'reachBack'>, loads: TeamLoadState['accounts']) {

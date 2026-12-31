@@ -33,8 +33,13 @@ export const counterInputs = {
       .max(ROLES.length)
       .refine((picks) => new Set(picks.map(({ role }) => role)).size === picks.length),
   ]),
-  /** spec: SYN-012.S6 */
-  wantOnPage: z.tuple([z.strictObject({ kind: z.literal('pairs'), lane: z.enum(LANE_IDS as [LaneId, ...LaneId[]]) }).nullable()]),
+  /** spec: CNTR-018, SYN-012.S6 */
+  wantOnPage: z.tuple([
+    z
+      .discriminatedUnion('kind', [z.strictObject({ kind: z.literal('lane'), role: z.enum(ROLES) }), z.strictObject({ kind: z.literal('pairs'), lane: z.enum(LANE_IDS as [LaneId, ...LaneId[]]) })])
+      .nullable(),
+  ]),
+  loadChampion: z.tuple([championId]),
   setMark: z.tuple([championId, championId, z.enum(MARKS).nullable()]),
   saveMatchupNote: z.tuple([championId, championId, z.string().max(MATCHUP_NOTE_LENGTH)]),
   openSource: z.tuple([z.enum(PUBLIC_SOURCES)]),

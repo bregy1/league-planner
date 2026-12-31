@@ -216,6 +216,14 @@
   font-weight: 400;
   color: var(--ink-dim);
 }
+[data-page='blind'] button.verdict[aria-disabled='true'] {
+  text-decoration: none;
+  cursor: default;
+}
+[data-page='blind'] .laneLoad {
+  margin-top: 10px;
+  color: var(--ink-dim);
+}
 
 [data-page='blind'] .blindList thead th {
   line-height: 1.1;
