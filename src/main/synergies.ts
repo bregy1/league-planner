@@ -1,4 +1,4 @@
-// The calls behind SCR-synergies. spec: SYN-001 to SYN-005, SYN-007, SYN-008
+// The calls behind SCR-synergies. spec: SYN-001 to SYN-005, SYN-007, SYN-008, SYN-012, SYN-013
 import { randomUUID } from 'node:crypto'
 import { matchupsOf, type DraftSynergy } from '../core/advice'
 import { strengths } from '../core/counters'
@@ -7,13 +7,28 @@ import { BUILT_IN } from '../core/labels'
 import { ROLES, type Role } from '../core/match'
 import { patchName } from '../core/rules'
 import {
+  KEPT_PAIRS,
+  MOST_PLAYED,
+  patchesOf,
+  ratingOf,
+  strongest,
+  STRONG_PAIRS,
+  type PatchPair,
+  type StrongChampion,
+  type StrongPage,
+  type StrongPair,
+  type StrongQuery,
+} from '../core/strong'
+import {
   againstLuck,
   currentStats,
   answerTo,
+  chanceOf,
   BUILT_IN_RULES,
   duosOf,
   fightLabels,
   isBuiltInRule,
+  LANES,
   laneOf,
   pairPointsOf,
   pairRecords,
@@ -64,6 +79,34 @@ interface Parts {
 async function rulesOf(store: Store) {
   const labels = new Set([...BUILT_IN, ...(await store.ownLabels()).map(({ id }) => id)])
   return rulesNow(await store.answerRules()).filter(({ they, we }) => [...they, ...we].every((label) => labels.has(label)))
+}
+
+/** The kept pairs of a patch, or what would be kept of it now. spec: SYN-013.S2 */
+async function pairsOfPatch(store: Store, shipped: DatedKit[], patch: string): Promise<PatchPair[]> {
+  const kept = (await store.patchPairs()).filter((pair) => pair.patch === patch)
+  return kept.length > 0 ? kept : strongestPairs(store, shipped, patch)
+}
+
+/**
+ * The strongest pairs of a patch for every two roles, from what is stored of it now. How strong both champions were in
+ * that patch counts, where it is known.
+ */
+async function strongestPairs(store: Store, shipped: DatedKit[], patch: string): Promise<PatchPair[]> {
+  const stats = (await store.synergyStats()).filter((stat) => stat.patch === patch)
+  const tiers = (await store.championTiers()).filter((tier) => tier.patch === patch)
+  const strength = strengths(tiers.length > 0 ? tiers : await store.championStats())
+  const labels = await championLabels(store, shipped)
+  return LANES.flatMap((lane) =>
+    workOut({ records: pairRecords(stats, lane), lane, labels, strength: (id, role) => strength.of(id, role) })
+      .list.slice(0, KEPT_PAIRS)
+      .map(({ a, b, games, wins, together }) => ({ patch, championId: a, role: lane[0], partnerId: b, partnerRole: lane[1], games, wins, together })),
+  )
+}
+
+/** Before the numbers of a newer patch take their place. spec: SYN-013.S2 */
+export async function keepPairs(store: Store, shipped: DatedKit[], patch: string, now: number): Promise<void> {
+  if ((await store.patchPairs()).some((pair) => pair.patch === patch)) return
+  await store.savePatchPairs(await strongestPairs(store, shipped, patch), now)
 }
 
 /** What the draft needs about champions of one team, read once for a page. spec: SYN-010, SYN-011 */
@@ -200,7 +243,87 @@ export function createSynergies({ store, counterLoad, teamLoad, clock, shipped }
     }
   }
 
+  /** The names of our players by role and champion, for the champions they know. spec: SYN-012.S4 */
+  async function whoPlays(members: Member[]) {
+    const names = new Map<string, string[]>()
+    for (const member of members) {
+      for (const { championId, role } of knownChampions(member, await store.mastery(member.accounts.map(({ id }) => id)))) {
+        const key = `${championId} ${role}`
+        names.set(key, [...(names.get(key) ?? []), member.player.name])
+      }
+    }
+    return (championId: number, role: Role) => names.get(`${championId} ${role}`) ?? []
+  }
+
   return {
+    /** spec: SYN-012, SYN-013 */
+    async getStrong(query: StrongQuery): Promise<StrongPage> {
+      const lane = laneOf(query.lane)
+      const tiers = await store.championTiers()
+      const list = (await store.publicLoads()).find(({ source, championId }) => source === 'opgg' && championId === 0)
+      const newest = patchesOf(tiers)[0] ?? null
+      const patches = patchesOf([...tiers, ...(await store.patchPairs())])
+      const patch = query.patch !== null && patches.includes(query.patch) ? query.patch : newest
+      const isOver = patch !== newest
+      const sources = await store.sources()
+      const version = sources.find(({ source }) => source === 'dataDragon')?.version
+      const now = version ? patchName(version) : null
+
+      const { team, champion, list: live, strength } = await prepare(lane)
+      const players = await whoPlays(team ?? [])
+      const percent = (share: number) => Math.round(1000 * share) / 10
+      const roles = ROLES.map((role) => {
+        const found = strongest(tiers.filter((tier) => tier.patch === patch && tier.role === role))
+        const champions = found.map(
+          ({ championId, tier, rank, rankBefore, games, wins, pickRate, banRate }): StrongChampion => ({
+            champion: champion(championId),
+            rating: ratingOf(tier),
+            moved: rankBefore === null ? null : rankBefore - rank,
+            ...{ games, winRate: percent(wins / games), pickRate: percent(pickRate), banRate: percent(banRate) },
+            players: players(championId, role),
+          }),
+        )
+        return { role, champions: query.ours ? champions.filter((each) => each.players.length > 0) : champions }
+      })
+
+      // spec: SYN-012.S3 — for the newest patch the same numbers as in the part "Champion pairs".
+      const past = isOver ? (await pairsOfPatch(store, shipped, patch!)).filter((pair) => pair.role === lane[0] && pair.partnerRole === lane[1]) : []
+      const worked = isOver ? past.toSorted((x, y) => y.together - x.together).map((pair) => ({ ...pair, a: pair.championId, b: pair.partnerId })) : live
+      const pairs = worked
+        .map(({ patch, a, b, games, wins, together }): StrongPair & { patch: string } => {
+          const who: [string[], string[]] = [players(a, lane[0]), players(b, lane[1])]
+          return {
+            ...{ patch, a: champion(a), b: champion(b), winRate: percent(wins / games), games },
+            together: Math.round(10 * together) / 10 + 0,
+            sure: sureness(chanceOf(together, games), games),
+            // Somebody has to be there for both.
+            players: who.every((names) => names.length > 0) ? who : null,
+          }
+        })
+        .filter(({ players }) => !query.ours || players !== null)
+        .slice(0, STRONG_PAIRS)
+      const from = patchesOf(pairs)
+
+      const most = strength.common(lane[0]).slice(0, MOST_PLAYED)
+      const answered = new Set(
+        (await store.synergyLoads())
+          .filter((load) => load.role === lane[0] && load.partnerRole === lane[1] && (load.newerSince !== null || (load.loadedAt !== null && load.patch === now)))
+          .map(({ championId }) => championId),
+      )
+      const opgg = sources.find(({ source }) => source === 'opgg')
+      return {
+        patches,
+        patch,
+        waits: now !== null && newest !== null && newest !== now ? { patch: now, few: list?.newerSince != null } : null,
+        roles,
+        pairs: pairs.map(({ patch: _patch, ...pair }) => pair),
+        pairPatches: from.length > 0 ? [from.at(-1)!, from[0]!] : null,
+        progress: isOver ? null : { loaded: most.filter((id) => answered.has(id)).length, wanted: most.length, loading: counterLoad.isRunning() || counterLoad.isLoadingPairs() },
+        team: team !== null,
+        failing: opgg !== undefined && (opgg.lastErrorAt ?? 0) > (opgg.lastSuccessAt ?? 0),
+      }
+    },
+
     /** spec: SYN-002 */
     async getSynergyPairs(query: PairsQuery): Promise<PairsPage> {
       const prepared = await prepare(laneOf(query.lane))

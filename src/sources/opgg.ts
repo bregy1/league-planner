@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { ROLES, type Role } from '../core/match'
+import type { ChampionTier } from '../core/strong'
 import { getText, parseJson, SourceError, type Fetch, type Request } from './http'
 
 export const OPGG_URL = 'https://mcp-api.op.gg'
@@ -33,7 +34,14 @@ export interface LaneRecord {
   name: string
   games: number
   wins: number
+  /** spec: SYN-012 — null when the answer has no rating of it. */
+  rated: Rated | null
 }
+/** How strong OP.GG calls a champion in a role. */
+export type Rated = Pick<ChampionTier, 'tier' | 'rank' | 'rankBefore' | 'pickRate' | 'banRate'>
+
+/** What is asked about every champion of a role. */
+const LANE_FIELDS = ['champion', 'play', 'win', 'pick_rate', 'ban_rate', 'tier', 'rank', 'rank_prev_patch']
 
 /** spec: CNTR-012.S4 — more wins than games cannot be true. */
 const isPossible = ({ games, wins }: { games: number; wins: number }) => wins <= games
@@ -69,9 +77,9 @@ export function createOpgg(fetch: Fetch, program: string, baseUrl = OPGG_URL) {
   }
 
   return {
-    /** Games and wins of all champions, for every role. */
+    /** Games, wins and the rating of all champions, for every role. */
     async lanes(request: Request = {}): Promise<{ records: LaneRecord[]; impossible: LaneRecord[] }> {
-      const fields = LANES.flatMap((lane) => ['champion', 'play', 'win'].map((field) => `data.positions.${lane}[].${field}`))
+      const fields = LANES.flatMap((lane) => LANE_FIELDS.map((field) => `data.positions.${lane}[].${field}`))
       const text = await call('lol_list_lane_meta_champions', { position: 'all', desired_output_fields: fields }, request)
       const found = readLanes(text)
       const records = found.filter((record) => isPossible(record) && record.games > 0)
@@ -106,9 +114,9 @@ export function createOpgg(fetch: Fetch, program: string, baseUrl = OPGG_URL) {
 }
 
 /**
- * This answer is no JSON. It first names the fields of its parts ("class Top: champion,play,win") and then lists the
- * values: Positions([Top("Ahri",10,5),…],[…]). Parts with the same fields share one name, so only the order of the
- * lists tells the lane.
+ * This answer is no JSON. It first names the fields of its parts ("class Top: champion,play,win,…") and then lists the
+ * values: Positions([Top("Ahri",10,5,…),…],[…]). Parts with the same fields share one name, so only the order of the
+ * lists tells the lane. The fields come in an order of their own and not as they were asked for (checked 2026-12-31).
  */
 export function readLanes(text: string): LaneRecord[] {
   const fields = /^class Positions: ([\w,]+)$/m.exec(text)?.[1]?.split(',')
@@ -120,12 +128,34 @@ export function readLanes(text: string): LaneRecord[] {
   list.lastIndex = start + 'Positions('.length
   for (let found = list.exec(text); found; found = list.exec(text)) lists.push(found[0])
   if (lists.length !== fields.length) throw new SourceError('unexpected')
+  const parts = new Map([...text.slice(0, start).matchAll(/^class (\w+): ([\w,]+)$/gm)].map(([, name, inside]) => [name!, inside!.split(',')]))
   return lists.flatMap((list, index) => {
     const role = ROLES[LANES.indexOf(fields[index] as (typeof LANES)[number])]
     if (!role) return []
-    const records = list.matchAll(/\(("(?:[^"\\]|\\.)*"),(\d+),(\d+)\)/g)
-    return [...records].map(([, name, games, wins]) => ({ role, name: String(parseJson(name!)), games: Number(games), wins: Number(wins) }))
+    return [...list.matchAll(/\b(\w{1,50})\(((?:"(?:[^"\\]|\\.)*"|[^"()])*)\)/g)].flatMap(([, part, inside]): LaneRecord[] => {
+      const values = valuesOf(parts.get(part!) ?? [], inside!)
+      const [name, games, wins] = [parseJson(values.champion ?? ''), wholeOf(values.play), wholeOf(values.win)]
+      if (typeof name !== 'string' || games === null || wins === null) return []
+      return [{ role, name, games, wins, rated: ratedOf(values) }]
+    })
   })
+}
+
+/** The values of one champion by the names of the fields. */
+function valuesOf(fields: string[], inside: string): Partial<Record<string, string>> {
+  const values = inside.match(/"(?:[^"\\]|\\.)*"|[^",]+/g) ?? []
+  return values.length === fields.length ? Object.fromEntries(fields.map((field, i) => [field, values[i]!])) : {}
+}
+const wholeOf = (value: string | undefined) => (value !== undefined && /^\d+$/.test(value) ? Number(value) : null)
+/** From 0 to 1. */
+const shareOf = (value: string | undefined) => (value !== undefined && /^[01](\.\d+)?$/.test(value) && Number(value) <= 1 ? Number(value) : null)
+
+/** The strength in general does not need it, so an answer without a rating is still one. */
+function ratedOf({ tier, rank, rank_prev_patch, pick_rate, ban_rate }: Partial<Record<string, string>>): Rated | null {
+  const [found, place, pickRate, banRate] = [wholeOf(tier), wholeOf(rank), shareOf(pick_rate), shareOf(ban_rate)]
+  if (found === null || place === null || pickRate === null || banRate === null) return null
+  // "null" for a champion that was not listed in the patch before.
+  return { tier: found, rank: place, rankBefore: wholeOf(rank_prev_patch) || null, pickRate, banRate }
 }
 
 /**

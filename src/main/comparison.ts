@@ -16,7 +16,7 @@ import type { Store } from '../data/store'
 import type { StoredTeam } from '../data/teams'
 import type { Clock } from '../sources/limiter'
 import type { CounterLoad } from './counterLoad'
-import { endOf, enemiesInOrder, expectedOf, isAtWork, membersOfTeam, oftenPlayed, outstanding, toTeamAccount, type Member } from './roster'
+import { endOf, enemiesInOrder, expectedOf, isAtWork, membersOfTeam, oftenPlayed, outstanding, playerOfRole, toTeamAccount, type Member } from './roster'
 import { publicStateOf } from './service'
 import type { Sync } from './sync'
 import { draftSynergy } from './synergies'
@@ -45,7 +45,7 @@ function pick(members: Candidate[], role: Role, chosen: ReadonlySet<string>) {
   const starter = able.find(({ place }) => !place.substitute)
   const choice = starter ? [starter, ...able.filter((member) => member !== starter)] : able
   return {
-    member: able.find(({ player }) => chosen.has(player.id)) ?? starter,
+    member: playerOfRole(members, role, chosen),
     choice: choice.map(({ player: { id, name, captain } }) => ({ id, name, captain })),
   }
 }

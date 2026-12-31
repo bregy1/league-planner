@@ -23,6 +23,8 @@ import { createCounters, strengths, turnedRound, type Strengths } from '../core/
 import { guideAddress } from '../core/guide'
 import { learningPlan, poolMembers, poolNumbers, poolOffer, type PoolMember } from '../core/pool'
 import { rankHistory } from '../core/seen'
+import { MOST_PLAYED } from '../core/strong'
+import { dayOf } from '../core/team'
 import { PUBLIC_SOURCES } from '../core/types'
 import type {
   Account,
@@ -42,6 +44,7 @@ import type {
   Matchup,
   OpponentKind,
   Overview,
+  PageWish,
   PoolStatus,
   AddedStatus,
   Profile,
@@ -60,7 +63,7 @@ import type { Clock } from '../sources/limiter'
 import type { Riot, RiotAccount } from '../sources/riot'
 import type { CounterLoad, Wanted, WantedPartner } from './counterLoad'
 import type { KeyStore } from './keyStore'
-import { isOwnShown, knownChampions, membersOfTeam, oftenPlayed, outstanding, withSolo, type RecordedAccount, type Member } from './roster'
+import { enemiesInOrder, isOwnShown, knownChampions, membersOfTeam, oftenPlayed, outstanding, playedMost, playerOfRole, withSolo, type RecordedAccount, type Member } from './roster'
 import type { Sync } from './sync'
 import type { TeamLoad } from './teamLoad'
 
@@ -144,7 +147,7 @@ interface Parts {
   riot: Riot
   sync: Sync
   dataDragon: DataDragon
-  counterLoad: Pick<CounterLoad, 'start' | 'isRunning' | 'open' | 'isAsking'>
+  counterLoad: Pick<CounterLoad, 'start' | 'isRunning' | 'open' | 'isAsking' | 'want' | 'click' | 'onTheWay'>
   /** Stood still while something is written that it writes as well. A profile also asks what is still to come. */
   teamLoad?: Pick<TeamLoad, 'start' | 'stop' | 'state'>
   clock: Clock
@@ -452,6 +455,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
       const loaded = new Set(loads.map(({ championId }) => championId))
       const rows = blindPicks({ role, picks, champions, pool, average, games, strength, blind: blindOf(values), matchup: pairsOf(values), loaded })
       const shown = champions.map((champion) => ({ champion, role }))
+      const most = strength.common(role).filter((id) => names.has(id)).slice(0, MOST_PLAYED)
       return {
         kind: 'blind',
         role,
@@ -461,12 +465,18 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
         ...rows,
         average,
         ask: pool.find(({ champion }) => !loaded.has(champion.id))?.champion.id ?? null,
+        most: { loaded: most.filter((id) => loaded.has(id)).length, wanted: most.length },
+        asked: counterLoad.onTheWay(role),
         public: await publicStateOf(store, counterLoad.isRunning(), members, shown),
       }
     },
 
     /** spec: CNTR-001.S6 */
     loadEnemy: async (championId: number, role: Role): Promise<void> => counterLoad.open({ championId, role }),
+
+    /** spec: CNTR-018, SYN-012.S6 */
+    wantOnPage: async (wish: PageWish | null): Promise<void> => counterLoad.want(wish),
+    loadChampion: async (championId: number): Promise<void> => counterLoad.click(championId),
 
     /** The address of the guide for a champion. spec: CNTR-014 */
     async guideOf(championId: number, role: Role): Promise<string> {
@@ -699,6 +709,35 @@ export async function wantedPartners(store: Store, strength: Strengths, now: num
     if (!once.has(key)) once.set(key, { championId, role })
   }
   return [...once.values()]
+}
+
+/** spec: SYN-014 */
+const DAYS_AHEAD = 14
+const MAIN_CHAMPIONS = 3
+
+/**
+ * The most played champions of the enemy teams a match lies ahead against, the next match first, by role as they will
+ * play: the substitutes that were chosen for the match included. spec: SYN-014, ADR-0003
+ */
+export async function enemyPartners(store: Store, now: number): Promise<WantedPartner[]> {
+  const enemies = enemiesInOrder(await store.teams.list(), dayOf(now)).filter(({ match }) => match !== null && match.daysLeft >= 0 && match.daysLeft <= DAYS_AHEAD)
+  const lineups = new Map(enemies.length === 0 ? [] : (await store.fixtures.list()).map(({ id, lineup }) => [id, lineup]))
+  const found: WantedPartner[] = []
+  for (const enemy of enemies) {
+    const members = await membersOfTeam(store, enemy)
+    const chosen = new Set(lineups.get(enemy.match!.id))
+    for (const role of ROLES) {
+      const member = playerOfRole(members, role, chosen)
+      if (member) found.push(...playedMost(member).slice(0, MAIN_CHAMPIONS).map(({ championId }) => ({ championId, role })))
+    }
+  }
+  return found
+}
+
+/** Whose pairs are loaded: ours first, then those of the next enemies. */
+export async function allPartners(store: Store, strength: Strengths, now: number): Promise<WantedPartner[]> {
+  const found = [...(await wantedPartners(store, strength, now)), ...(await enemyPartners(store, now))]
+  return [...new Map(found.map((each) => [`${each.championId} ${each.role}`, each])).values()]
 }
 
 function toAccount({ id, name, tag, region, selected, notFound, ranks, level, icon, solo, queues }: RecordedAccount): Account {

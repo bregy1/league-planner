@@ -324,6 +324,82 @@
   color: var(--mine);
 }
 
+/* spec: SYN-012 — five narrow lists side by side, fewer in a small window. */
+.synergies .strongRoles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(208px, 1fr));
+  align-items: start;
+  gap: 10px 8px;
+}
+.synergies .strongTable th,
+.synergies .strongTable td {
+  padding: 0 1px;
+  height: 29px;
+}
+.synergies .strongTable tr > :first-child {
+  padding-inline-start: 8px;
+}
+.synergies .strongTable tr > :last-child {
+  padding-inline-end: 8px;
+}
+.synergies .strongTable button.pick {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 26px;
+  padding: 1px 0;
+}
+/* The player and the arrow take a second line only where the list is too narrow for them. */
+.synergies .strongTable .named {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 4px;
+  min-width: 0;
+  line-height: 1.25;
+  /* A very long name breaks before the list gets too wide. */
+  overflow-wrap: anywhere;
+}
+.synergies .strongTable .number {
+  padding: 0 3px;
+}
+.synergies .strongTable thead .number {
+  font-family: inherit;
+}
+.synergies .strongTable .grade th {
+  height: 24px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-dim);
+  background: var(--head);
+}
+.synergies .strongTable .grade.op th {
+  color: var(--page);
+}
+.synergies .ours {
+  color: var(--mine);
+}
+.synergies small.ours {
+  font-size: 12px;
+}
+.synergies .moved {
+  margin-inline-start: auto;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.synergies .moved.better {
+  color: var(--good);
+}
+.synergies .moved.worse {
+  color: var(--bad);
+}
+.synergies .earlier {
+  color: var(--mine);
+}
+
 /* A name of 16 characters stays in one piece, a longer line breaks at its spaces. spec: SYN-008 */
 .synergies .matrix thead td:first-child {
   width: calc(17ch + 22px);

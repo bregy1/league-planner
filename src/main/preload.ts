@@ -21,6 +21,8 @@ const api: Api = {
   getCounterPick: (...input) => ipcRenderer.invoke('getCounterPick', ...input),
   getBlindPick: (...input) => ipcRenderer.invoke('getBlindPick', ...input),
   loadEnemy: (...input) => ipcRenderer.invoke('loadEnemy', ...input),
+  wantOnPage: (wish) => ipcRenderer.invoke('wantOnPage', wish),
+  loadChampion: (championId) => ipcRenderer.invoke('loadChampion', championId),
 
   setMark: (...input) => ipcRenderer.invoke('setMark', ...input),
   saveMatchupNote: (...input) => ipcRenderer.invoke('saveMatchupNote', ...input),
@@ -46,6 +48,7 @@ const api: Api = {
   lookNow: (fixtureId) => ipcRenderer.invoke('lookNow', fixtureId),
   getDraft: (...input) => ipcRenderer.invoke('getDraft', ...input),
   getSynergyPairs: (...input) => ipcRenderer.invoke('getSynergyPairs', ...input),
+  getStrong: (query) => ipcRenderer.invoke('getStrong', query),
   getSynergyAnswers: (...input) => ipcRenderer.invoke('getSynergyAnswers', ...input),
   getSynergyRules: () => ipcRenderer.invoke('getSynergyRules'),
   saveRule: (...input) => ipcRenderer.invoke('saveRule', ...input),

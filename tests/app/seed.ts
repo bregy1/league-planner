@@ -1,5 +1,6 @@
 import { openStore } from '../../src/data/store'
 import type { RegionId } from '../../src/core/regions'
+import type { ChampionTier } from '../../src/core/strong'
 import { readCourse, readMatch } from '../../src/sources/riot'
 import { ALL_CHAMPIONS, type FakePlayer, type FakeRiot, type GameOptions } from '../fakeRiot'
 import { connect, dataFile, GOOD_KEY, launch, newFolder, startFakeRiot, updated } from './helpers'
@@ -73,8 +74,12 @@ interface PublicOptions {
   played?: Partial<Record<Role, number[]>>
   /** Matchups of a champion with champions of other roles, the same in both sources. */
   across?: Record<number, [opponent: number, role: Role, edge: number][]>
+  /** The champions of a role from the first place on, as OP.GG rates them. Without it all are average. */
+  rated?: Partial<Record<Role, FakeRated[]>>
 }
-export async function seedPublic(folder: string, pairs: PublicPairs, { ago = HOUR, patch = '16.24', games = 9_000, against = {}, played, rates = {}, across = {} }: PublicOptions = {}) {
+/** Place before, null when it was not listed, and the rates in percent. */
+export type FakeRated = [champion: number, tier: number, before: number | null, pick: number, ban: number]
+export async function seedPublic(folder: string, pairs: PublicPairs, { ago = HOUR, patch = '16.24', games = 9_000, against = {}, played, rates = {}, across = {}, rated = {} }: PublicOptions = {}) {
   const opened = openStore(dataFile(folder), 'drizzle')
   if (!opened.ok) throw new Error(opened.problem)
   const { store } = opened
@@ -84,7 +89,12 @@ export async function seedPublic(folder: string, pairs: PublicPairs, { ago = HOU
   const stats = ROLES.flatMap((role) =>
     (played ? (played[role] ?? []) : ALL_CHAMPIONS.map(({ key }) => Number(key))).map((championId, i) => ({ role, championId, games: 10_000 - i * 100, wins: ((10_000 - i * 100) * (rates[championId] ?? 50)) / 100 })),
   )
-  await store.savePublic({ ...load, source: 'opgg', championId: 0, role: 'TOP' }, { stats }, at)
+  const tiers = stats.map(({ role, championId, games, wins }, i): ChampionTier => {
+    const place = rated[role]?.findIndex(([id]) => id === championId) ?? -1
+    const [, tier, rankBefore, pick, ban] = rated[role]?.[place] ?? [championId, 4, 100 + i, 3, 1]
+    return { patch, role, championId, games, wins, tier, rank: place < 0 ? 100 + i : place + 1, rankBefore, pickRate: pick / 100, banRate: ban / 100 }
+  })
+  await store.savePublic({ ...load, source: 'opgg', championId: 0, role: 'TOP' }, { stats, tiers }, at)
   for (const [championId, role, edges] of pairs) {
     for (const [i, source] of (['opgg', 'lolalytics'] as const).entries()) {
       const values = Object.entries(edges).map(([id, edge]) => ({ source, championId, role, opponentId: Number(id), opponentRole: role, games: against[Number(id)] ?? counted[i]!, edge: edge[i]! }))

@@ -88,20 +88,28 @@ export function TogetherHead() {
   )
 }
 
+/** Which two roles. */
+export function LaneChoice({ view, onView }: Pick<Shared, 'view' | 'onView'>) {
+  const { t } = useTranslation()
+  return (
+    <div className="choice lanes" role="group" aria-label={t('syn.lanes')}>
+      {LANE_IDS.map((id) => (
+        <button key={id} type="button" aria-pressed={view.lane === id} onClick={() => onView({ lane: id, champion: null, chosen: null, theirs: null, count: 10, answerCount: 10 })}>
+          {laneOf(id)
+            .map((role) => t(`role.${role}`))
+            .join(' + ')}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 /** Which two roles, and all champions or only ours. */
 export function Filters({ view, onView }: Pick<Shared, 'view' | 'onView'>) {
   const { t } = useTranslation()
   return (
     <>
-      <div className="choice lanes" role="group" aria-label={t('syn.lanes')}>
-        {LANE_IDS.map((id) => (
-          <button key={id} type="button" aria-pressed={view.lane === id} onClick={() => onView({ lane: id, champion: null, chosen: null, theirs: null, count: 10, answerCount: 10 })}>
-            {laneOf(id)
-              .map((role) => t(`role.${role}`))
-              .join(' + ')}
-          </button>
-        ))}
-      </div>
+      <LaneChoice view={view} onView={onView} />
       <div className="choice" role="group" aria-label={t('syn.whose')}>
         {[false, true].map((ours) => (
           <button key={String(ours)} type="button" aria-pressed={view.ours === ours} onClick={() => onView({ ours, count: 10, answerCount: 10 })}>

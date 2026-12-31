@@ -42,6 +42,8 @@ export async function startFakeRiot() {
       request.on('data', (part: Buffer) => parts.push(part))
       request.on('end', () => {
         const { status, headers, body } = fake.sources.handle(path, request.method ?? '', request.headers as Record<string, string>, Buffer.concat(parts).toString())
+        // As the stand-in says it: hung up.
+        if (status === 0) return void request.socket.destroy()
         setTimeout(() => response.writeHead(status, headers).end(body), fake.slow)
       })
       return

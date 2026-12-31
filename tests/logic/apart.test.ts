@@ -38,10 +38,13 @@ type Writes =
   | 'update'
   | 'loadEnemy'
   | 'showStatistics'
+  | 'wantOnPage'
+  | 'loadChampion'
   | 'open'
 const writes: Record<Writes, true> = {
   ...{ setMark: true, saveMatchupNote: true, rateChampion: true, setPoolStatus: true, addToPool: true, savePlan: true, submitKey: true },
   ...{ addAccount: true, reconnectAccount: true, removeAccount: true, moveAccount: true, selectAccounts: true, update: true, open: true, loadEnemy: true, showStatistics: true },
+  ...{ wantOnPage: true, loadChampion: true },
 }
 
 /** The times of the last update move with every update, whatever is in the teams. */

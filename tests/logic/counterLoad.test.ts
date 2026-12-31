@@ -502,7 +502,7 @@ it('@spec CNTR-012.S4 impossible values are left out', async () => {
 })
 
 it('@spec CNTR-012.S4 the same for the general list, and a much shorter one is not believed', async () => {
-  const list = (rows: string) => ({ body: JSON.stringify({ result: { content: [{ text: `class Positions: top,jungle,mid,adc,support\nX(Data(Positions(${Array(5).fill(`[${rows}]`).join()})))` }] } }) })
+  const list = (rows: string) => ({ body: JSON.stringify({ result: { content: [{ text: `class Positions: top,jungle,mid,adc,support\nclass T: champion,play,win\nX(Data(Positions(${Array(5).fill(`[${rows}]`).join()})))` }] } }) })
   play(AHRI, 6)
   world.sources.strength(ZED, MID, 52)
   await join()

@@ -347,7 +347,7 @@ export const championTier = sqliteTable(
     patch: text('patch').notNull(),
     role: text('role').$type<Role>().notNull(),
     championId: integer('champion_id').notNull(),
-    /** 1 is "OP", 2 is "strong", 5 is weak. */
+    /** 0 and 1 are "OP", 2 is "strong", 5 is weak. */
     tier: integer('tier').notNull(),
     rank: integer('rank').notNull(),
     /** The place in the patch before. Empty when it is not known. */

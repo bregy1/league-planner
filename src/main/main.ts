@@ -33,8 +33,8 @@ import {
 } from './log'
 import { createPictures, type PictureKind } from './pictures'
 import { createReality, type RealityService } from './reality'
-import { createSynergies, type SynergyService } from './synergies'
-import { createService, wantedCounters, wantedPartners, type Service } from './service'
+import { createSynergies, keepPairs, type SynergyService } from './synergies'
+import { allPartners, createService, wantedCounters, type Service } from './service'
 import { changeFolder, createLocation, dataFile, lookAt, picturesFolder, sameFolder } from './storage'
 import { createSync } from './sync'
 import { createTeamLoad } from './teamLoad'
@@ -219,8 +219,9 @@ function start() {
     if (!opened.ok) return opened.problem
     const store = withLog(opened.store)
     const wanted = (strength: Parameters<typeof wantedCounters>[1]) => wantedCounters(store, strength, clock.now())
-    const partners = (strength: Parameters<typeof wantedPartners>[1]) => wantedPartners(store, strength, clock.now())
-    const counterLoad = createCounterLoad({ store, opgg, lolalytics, clock, wanted, partners, changed: changedOften })
+    const partners = (strength: Parameters<typeof allPartners>[1]) => allPartners(store, strength, clock.now())
+    const patchOver = (patch: string) => keepPairs(store, KITS, patch, clock.now())
+    const counterLoad = createCounterLoad({ store, opgg, lolalytics, clock, wanted, partners, patchOver, changed: changedOften })
     // Started after each own update, and it waits while one runs. spec: SCOUT-006
     const finished = () => {
       counterLoad.start()
@@ -472,6 +473,8 @@ function start() {
   handleData('getCounterPick', counterInputs.getCounterPick, (service, ...input) => service.getCounterPick(...input))
   handleData('getBlindPick', counterInputs.getBlindPick, (service, ...input) => service.getBlindPick(...input))
   handleData('loadEnemy', counterInputs.loadEnemy, (service, ...input) => service.loadEnemy(...input))
+  handleData('wantOnPage', counterInputs.wantOnPage, (service, wish) => service.wantOnPage(wish))
+  handleData('loadChampion', counterInputs.loadChampion, (service, championId) => service.loadChampion(championId))
 
   // spec: CNTR-014 — the pages name a champion and a role, never an address.
   handleData('openGuide', counterInputs.guide, async (service, ...input) => shell.openExternal(await service.guideOf(...input)))
@@ -508,6 +511,7 @@ function start() {
   handleData('lookNow', fixtureInputs.fixture, (service, ...input) => service.lookNow(...input))
   handleData('getDraft', fixtureInputs.getDraft, (service, ...input) => service.getDraft(...input))
   handleData('getSynergyPairs', synergyInputs.getSynergyPairs, (service, ...input) => service.getSynergyPairs(...input))
+  handleData('getStrong', synergyInputs.getStrong, (service, query) => service.getStrong(query))
   handleData('getSynergyAnswers', synergyInputs.getSynergyAnswers, (service, ...input) => service.getSynergyAnswers(...input))
   handleData('getSynergyRules', nothing, (service) => service.getSynergyRules())
   handleData('saveRule', synergyInputs.saveRule, (service, ...input) => service.saveRule(...input))

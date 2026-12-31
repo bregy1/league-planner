@@ -15,6 +15,8 @@ let running: Running | undefined
 
 test.beforeEach(async () => {
   riot = await startFakeRiot()
+  // What is not stored stays away, unless a test wants to see it come (CNTR-018).
+  riot.sources.fault = () => ({ status: 500, body: '' })
   folder = newFolder()
 })
 test.afterEach(async () => {
@@ -45,11 +47,11 @@ const ACROSS: NonNullable<Parameters<typeof seedPublic>[2]>['across'] = {
 }
 
 /** The app with these games stored already, on the blind pick. */
-async function open({ games = GAMES, pairs = PUBLIC } = {}) {
+async function open({ games = GAMES, pairs = PUBLIC, mid = [AHRI, SYNDRA, LEBLANC, VIKTOR, LEONA, LUX, YASUO] } = {}) {
   const player = riot.player('Rowan')
   const ids = games.map((game, i) => riot.play([player], { startedAt: Date.now() - (i + 1) * HOUR, ...game }))
   await seed(folder, riot, [player], ids)
-  const played = { MIDDLE: [AHRI, SYNDRA, LEBLANC, VIKTOR, LEONA, LUX, YASUO], JUNGLE: [WUKONG, LEESIN], BOTTOM: [JINX], UTILITY: [THRESH] }
+  const played = { MIDDLE: mid, JUNGLE: [WUKONG, LEESIN], BOTTOM: [JINX], UTILITY: [THRESH] }
   await seedPublic(folder, pairs, { played, across: ACROSS, against: { [DARIUS]: 900, [GAREN]: 900 } })
   running = await launch(folder, riot.url)
   await enterKey(running.page, GOOD_KEY)
@@ -233,8 +235,63 @@ test('@spec CNTR-017.S6 CNTR-017.S7 in general every champion without my results
   await expect(names(page)).toHaveText(['Ahri', 'Syndra', 'LeBlanc'])
   await only(page, /^All 7$/).click()
   await expect(names(page)).toHaveCount(7)
-  // Nothing beyond the pool is asked of a source (ADR-0003).
-  expect(riot.sources.asked()).toEqual([])
+  // Only what is missing is asked of a source.
+  expect(riot.sources.asked().filter((id) => id !== LUX)).toEqual([])
+})
+
+/** All champions of the stand-in, 17 of them. Ahri, Syndra, LeBlanc, Viktor, Leona and Yasuo have numbers. */
+const EVERYBODY = [AHRI, LUX, SYNDRA, ZED, LEBLANC, SYLAS, VIKTOR, DARIUS, LEONA, WUKONG, YASUO, LEESIN, JINX, THRESH, 266, 59, 20]
+
+test('@spec CNTR-018.S1 CNTR-018.S2 CNTR-018.S3 in general the rest of the lane comes while the page is open, and any other with a click', async () => {
+  riot.sources.fault = undefined
+  riot.sources.games = 5_000
+  const { app, page } = await open({ mid: EVERYBODY })
+  const lines = page.locator('.laneLoad')
+  await expect(lines).toHaveCount(0)
+  const before = riot.sources.asked().length
+  await tab(page, 'In general').click()
+  await expect(lines).toHaveText('6 of 15 loaded: the most played champions, Mid')
+  await expect(row(page, 'Zed').getByRole('button')).toHaveText(/not loaded|loading/)
+  await shoot(app, page, 'blind-lane-en')
+  await fits(page)
+  await expect(lines).toHaveText(/^(8|9|1\d) of 15 loaded: the most played champions, Mid$/, { timeout: 15_000 })
+  // The most played one that was missing came first.
+  await expect(row(page, 'Lux').locator('.verdict')).toHaveText(/^(blind|ok|wait)$/)
+  expect(riot.sources.asked()[before]).toBe(LUX)
+
+  // Beyond the 15, by keyboard.
+  const nunu = row(page, 'Nunu & Willump').getByRole('button')
+  await expect(nunu).toHaveText('not loaded')
+  await expect(nunu).toHaveAttribute('title', 'Load the numbers of Nunu & Willump')
+  await nunu.focus()
+  await page.keyboard.press('Enter')
+  await expect(nunu).toHaveText('loading')
+  await expect(row(page, 'Nunu & Willump').locator('.verdict')).toHaveText(/^(blind|ok|wait)$/, { timeout: 15_000 })
+  await expect(row(page, 'Jarvan IV').locator('.verdict')).toHaveText('not loaded')
+
+  // Left: at most the one that was on its way is still answered.
+  await tab(page, 'From my pool').click()
+  await expect(lines).toHaveCount(0)
+  const asked = riot.sources.asked().length
+  await page.waitForTimeout(4_000)
+  expect(riot.sources.asked().length).toBeLessThanOrEqual(asked + 1)
+})
+
+test('@spec CNTR-018.S4 without a connection the page says so and shows what is there', async () => {
+  riot.sources.fault = () => ({ status: 0 })
+  const { app, page } = await open({ mid: EVERYBODY })
+  await tab(page, 'In general').click()
+  await expect(page.locator('.laneLoad')).toHaveText('No connection to OP.GG and Lolalytics. 6 of 15 loaded: the most played champions, Mid', { timeout: 30_000 })
+  await expect(row(page, 'Ahri').locator('.verdict')).toHaveText('blind')
+  await expect(row(page, 'Zed').locator('.verdict')).toHaveText('not loaded')
+  await shoot(app, page, 'blind-offline-en')
+  await fits(page)
+  await showGerman(app, page)
+  await page.getByRole('navigation').getByRole('button', { name: 'Blind Pick', exact: true }).click()
+  await page.getByRole('button', { name: 'Allgemein', exact: true }).click()
+  await expect(page.locator('.laneLoad')).toContainText('6 von 15 geladen', { timeout: 30_000 })
+  await shoot(app, page, 'blind-lane-de')
+  await fits(page)
 })
 
 test('@spec CNTR-017.S8 CNTR-017.S9 with no champion of mine in the lane my pool is grey, says why, and the general list is there', async () => {

@@ -100,6 +100,9 @@ function below(z: number): number {
   return z < 0 ? tail : 1 - tail
 }
 
+/** How likely the direction of a pair is right, from what it comes to and its own games. */
+export const chanceOf = (together: number, games: number) => below(Math.abs(together) / Math.sqrt((TRUE_VARIANCE * SYNERGY_HALF) / (games + SYNERGY_HALF)))
+
 export const sureness = (chance: number, games: number): Sureness =>
   games < FEW_PAIR ? 'few' : chance >= SURE.solid ? 'solid' : chance >= SURE.leaning ? 'leaning' : 'luck'
 
@@ -163,8 +166,7 @@ export function workOut({ records, strength, lane: [first, second], labels }: In
     const average = byLabels(record.a, record.b)
     const share = record.games / (record.games + SYNERGY_HALF)
     const together = average + share * (record.seen - average)
-    const chance = below(Math.abs(together) / Math.sqrt(TRUE_VARIANCE * (1 - share)))
-    return { ...record, byLabels: average, share, together, chance }
+    return { ...record, byLabels: average, share, together, chance: chanceOf(together, record.games) }
   })
   list.sort((x, y) => y.together - x.together || y.games - x.games)
   /** Whether pairs with these labels tell anything. */

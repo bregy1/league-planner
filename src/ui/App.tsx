@@ -238,7 +238,16 @@ export function App() {
           {teamPage === 'matches' && <Matches {...forTeams} />}
           {teamPage === 'labels' && <Labels {...forTeams} />}
           {teamPage === 'maths' && <Maths {...forTeams} />}
-          {teamPage === 'synergies' && <Synergies {...forTeams} />}
+          {teamPage === 'synergies' && (
+            <Synergies
+              {...forTeams}
+              // spec: SYN-012.S5
+              onCounter={(role, enemy) => {
+                setCounterView({ ...FIRST_COUNTER_VIEW, tab: 'general', role, enemy })
+                go('counter')
+              }}
+            />
+          )}
         </TeamTabs>
       )}
       {page === 'settings' && (
