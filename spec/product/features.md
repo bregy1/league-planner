@@ -247,7 +247,25 @@ A short description of the features and the rules behind them (boss, 2026-12-28)
 
 "Counter my lane opponent", "see my best champions", "get an overview", "analyse the next match" and "live help" are the examples of the boss; the others are a proposal. The list is checked against the app when it is written.
 
-**To decide then:** where it is read. Proposal: a page "How to" in the app, where each use case has a button that opens the right page, and the numbers link to their maths.
+**Inside the app** (boss, 2026-12-31): "The docs we create should be integrated into the app itself. I really like to have an overview how counters are calculated for example. Well structured, not bloated, but still with detail." Notes: `notes/2026-12-31-docs-in-the-app.md`.
+
+- **How it is calculated** comes early, because the five want to improve the numbers together: one short page per topic (counters, blind picks, bans, pick advice, champion pool) with the formula, one worked example, the fixed numbers in it and how sure each of them is — after the champion labels
+- The fixed numbers can be changed there, the same ones for everybody with the shared database — later
+- The use cases come at the very end: a page "How to", where each use case has a button that opens the right page, and the numbers link to their maths — later
+
+## Champion labels
+
+What each champion can do (crowd control, engage, front line, poke, enchanter, late game and so on) is worked out from Riot's data. The boss, 2026-12-31: "Ideally in its proper page, for labelling it in the app! Everyone can edit the list and it is just stored in the central db later."
+
+- A page where the labels of every champion are seen and changed; what was changed by hand stays, also after a new patch — next, with the synergies
+- The same labels for all five — with the shared database
+
+## Synergies
+
+Notes: `notes/2026-12-31-synergies.md`. A clickable preview comes first — next
+
+- Who played together in solo and flex, with the win rate of each player and of each duo
+- What a team of champions has and what it lacks, and what the last pick should add; part of the draft tool as well
 
 ## Ideas parking lot
 

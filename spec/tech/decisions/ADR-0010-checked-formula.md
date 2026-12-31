@@ -1,9 +1,9 @@
 # ADR-0010 The formula, checked against real matches
 
-- **Status:** proposed · **Date:** 2026-12-29
-- **Decided by:** — · **Prepared by:** Claude, with a test on the stored matches
-- **Affected spec IDs:** POOL-002, SCOUT-013, DRAFT-008, DRAFT-009, DRAFT-012, DRAFT-013
-- **Supersedes:** — (would change constants of ADR-0005 point 1 and ADR-0009 points 3 and 5) · **Superseded by:** —
+- **Status:** accepted · **Date:** 2026-12-31
+- **Decided by:** the boss · **Prepared by:** Claude, with a test on the stored matches
+- **Affected spec IDs:** POOL-002, SCOUT-014, SCOUT-016, DRAFT-008, DRAFT-013, DRAFT-015 (built with CR-0027)
+- **Supersedes:** — (changes constants of ADR-0005 point 1, ADR-0007 and ADR-0009 points 3 and 5) · **Superseded by:** —
 
 ## Context
 
@@ -26,6 +26,17 @@ Every stored match was predicted with only the matches before it, and then compa
 | How often does the app advise although nothing differs? (invented) | Today in 33% of the roles, with three times as many games in 62%. That is too often |
 | How often is the advice right when there is a difference? (invented) | 82 of 100 |
 
+## Checked again with the app of 2026-12-31
+
+| Question | Today | Proposal |
+|---|---|---|
+| Real games, enemies not known yet: how often is one champion named? | 63% | 27% |
+| Invented, nothing differs: how often is one named all the same? | 34% | 4% |
+| Invented, real differences: how often is the named one really better? | 83% | 88% |
+| Real games in which the player took the named champion: won above the own average | +4.0 ± 3.8 | +3.7 ± 5.1 |
+
+New finding, on target bans. The app takes up to 6 points from a one-trick on every other champion, because a public study says so (ADR-0007). In the stored games one-tricks won their other champions no less than usual: -0.3 ± 7.5, from 175 games. That is too few to refute the study, and it does not confirm it either. In invented worlds a value of 3 is nearest to the truth whether one-tricks lose 0, 3 or 6 points: the app says 3.1, true are 2.6, 4.2 and 5.8.
+
 ## Proposal
 
 1. **Own results are pulled with 200 games instead of 100**: `(w + 200 × p) / (n + 200)`. The champions of one player differ less than assumed: the matches suggest a pull of about 500, with a range from 117 to no limit. 200 is the careful step in that direction.
@@ -33,12 +44,13 @@ Every stored match was predicted with only the matches before it, and then compa
 3. **"Wins much with a champion"** only if the pulled win rate `(w + 100 × p) / (n + 100)` is 5 points or more above the player's average. Today's rule finds somebody in 84% of the matches even where nobody is better than usual; the new one in 7%, with three times the games in 17%.
 4. **The most played champion stands beside the chances**, because it is nearly as good a guess.
 5. **Pairs and blind picks stay remarks** and never give points.
+6. **One-tricks lose up to 3 points on other champions instead of 6** (added on 2026-12-31).
 
-Nothing changes in the matchups, the chances, the bans and the roles.
+Nothing changes in the matchups, the chances and the roles.
 
 ## Options
 
-- **A) All five points** (recommended): fewer recommendations, and those that remain mean more.
+- **A) All six points** (recommended): fewer recommendations, and those that remain mean more.
 - **B) Only point 3 to 5:** the numbers stay as they are, and the app goes on advising in a third of the cases without a reason.
 - **C) Wait for more matches:** the parts that are not proven need 16,000 to 28,000 matches each for a clear answer. The season does not have that many.
 
@@ -52,4 +64,4 @@ Nothing changes in the matchups, the chances, the bans and the roles.
 
 ## Decision
 
-—
+A, all six points. The boss chose the recommended answer in each of four questions on 2026-12-31: name one champion "only when clear", "wins much with" only with proof, one-tricks count half, pairs stay a remark. Point 4 and the blind picks were not asked again; they follow the recommendation.

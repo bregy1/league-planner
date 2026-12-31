@@ -217,7 +217,7 @@ describe('where they are thin', () => {
   })
 
   it('@spec DRAFT-005.S1 a good answer counts, also when another one has the higher total', () => {
-    const us = { TOP: person('A', [...record('Jax', 40, 32), ...record('Zac', 20, 8)]) }
+    const us = { TOP: person('A', [...record('Jax', 40, 40), ...record('Zac', 20, 0)]) }
     const [row] = thinOf(twoTeams({ them: { TOP: person('X', record('Darius', 40, 20)) }, us, matchups: [['TOP', 'Jax', 'Darius', -4], ['TOP', 'Zac', 'Darius', 3]] }))
     expect(row!.top!.answers.map(({ champion }) => champion.name)).toEqual(['Jax', 'Zac'])
     expect(row!.answered).toBe(1)

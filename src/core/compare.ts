@@ -38,10 +38,10 @@ const DAY = 24 * 60 * 60 * 1000
 /** Mastery counts as experience: about so many points are one game (ADR-0007). */
 const POINTS_PER_GAME = 600
 /**
- * The others of a one-trick lose up to so many points (ADR-0007). Each limit is gradual, so that a single game never decides:
+ * The others of a one-trick lose up to so many points (ADR-0007, ADR-0010). Each limit is gradual, so that a single game never decides:
  * from the first number on it begins to change, at the second it is done.
  */
-const ONE_TRICK = { loses: 6, share: [0.5, 0.7], gamesInRole: [20, 40], otherGames: [15, 25] } as const
+const ONE_TRICK = { loses: 3, share: [0.5, 0.7], gamesInRole: [20, 40], otherGames: [15, 25] } as const
 /** A champion somebody has to learn: what is missing without any game on it (ADR-0005). */
 export const NEW_CHAMPION = 5
 /** spec: SCOUT-012.S9 */

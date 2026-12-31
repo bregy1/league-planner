@@ -104,14 +104,16 @@ const whole = (value: number) => Math.round(value) + 0
 it('@spec SCOUT-014.S1 gives Fiora and Pyke the numbers of the example', () => {
   const result = mockTeams()
   const fiora = rowOf(result, 'Fiora').ban!
-  expect([whole(fiora.value), fiora.betterOnIt, fiora.harderForUs, whole(fiora.low), whole(fiora.high)]).toEqual([8, 8.5, 1.3, 1, 14])
+  expect([whole(fiora.value), fiora.betterOnIt, fiora.harderForUs, whole(fiora.low), whole(fiora.high)]).toEqual([5, 5.2, 1.2, -1, 11])
   const pyke = rowOf(result, 'Pyke').ban!
-  expect([whole(pyke.value), whole(pyke.low), whole(pyke.high)]).toEqual([4, -3, 11])
+  expect([whole(pyke.value), whole(pyke.low), whole(pyke.high)]).toEqual([3, -4, 10])
 })
 
 it('@spec SCOUT-015.S1 says worth with a range completely above 0, else probably', () => {
-  const result = mockTeams()
-  expect([rowOf(result, 'Fiora').ban!.verdict, rowOf(result, 'Pyke').ban!.verdict]).toEqual(['worth', 'probably'])
+  expect(rowOf(mockTeams(), 'Fiora').ban!.verdict).toBe('probably')
+  const { ban } = inTop({ them: person('them', [...record('Fiora', 100, 85), ...record('Jax', 40, 12)]) }).theirs('Fiora')
+  expect(ban!.low).toBeGreaterThan(0.5)
+  expect(ban!.verdict).toBe('worth')
 })
 
 it('@spec SCOUT-015.S1 the range is wider with fewer than 30 games in the role', () => {
@@ -154,10 +156,10 @@ it.each([
 
 it('@spec SCOUT-016.S1 the answer is the own estimate plus the matchup, the best first', () => {
   const { answers } = rowOf(mockTeams({ feed: 'shown' }), 'Fiora')
-  expect(answers[0]).toMatchObject({ champion: { name: 'Gnar' }, own: 54.1, matchup: 1.2, total: 55.3, tie: false })
+  expect(answers[0]).toMatchObject({ champion: { name: 'Aatrox' }, own: 51.6, matchup: 3.5, total: 55.1, tie: false })
   for (const { own, matchup, total } of answers) expect(total).toBeCloseTo(own + matchup!, 9)
   // Less than 2 points behind the best one is a tie.
-  expect(answers.filter(({ tie }) => tie).map(({ champion }) => champion.name)).toEqual(['Malphite', 'Aatrox'])
+  expect(answers.filter(({ tie }) => tie).map(({ champion }) => champion.name)).toEqual(['Gnar', 'Malphite'])
 })
 
 it('@spec SCOUT-017.S1 shows how an own champion stands against each of theirs', () => {
@@ -263,9 +265,9 @@ it('@spec SCOUT-013.S2 shows the games and ban values from 20 games on', () => {
 })
 
 it('@spec SCOUT-014.S2 counts a new champion for a player with only one', () => {
-  // Average 70. Estimate with 40 games: (28 + 70 - 5 / 256) / 140 = 69.99. The new one: 70 - 5 - 6 as a one-trick = 59.
+  // Average 70. Estimate with 40 games: (28 + 140 - 10 / 256) / 240 = 69.98. The new one: 70 - 5 - 3 as a one-trick = 62.
   const { ban } = inTop({ them: person('them', record('Fiora', 40, 28)) }).theirs('Fiora')
-  expect(ban).toEqual({ betterOnIt: 11, harderForUs: 0, value: 11, low: 3, high: 19, verdict: 'worth', shared: null })
+  expect(ban).toEqual({ betterOnIt: 8, harderForUs: 0, value: 8, low: 0, high: 16, verdict: 'probably', shared: null })
 })
 
 
@@ -308,7 +310,7 @@ it('@spec SCOUT-015.S2 a player with few games stands behind one less than 2 poi
   // Three values about 1 apart, the highest and the lowest of players with few games.
   const lanes = [lane('TOP', 'Few high', 28), lane('JUNGLE', 'Enough', 40), lane('MIDDLE', 'Few low', 28)]
   const order = (input: typeof lanes) => {
-    const result = compareTeams({ lanes: input, gone: new Set(), values: [], strength: strengthOf({ 'Few high': 12.5, Enough: 10.8, 'Few low': 8 }), champions, now: NOW })
+    const result = compareTeams({ lanes: input, gone: new Set(), values: [], strength: strengthOf({ 'Few high': 11.8, Enough: 9.9, 'Few low': 7.5 }), champions, now: NOW })
     const valueOf = (name: string) => result.lanes.flatMap(({ theirs }) => theirs).find(({ champion }) => champion.name === name)!.ban!.value
     return { names: result.bans.map(({ champion }) => champion.name), values: ['Few high', 'Enough', 'Few low'].map(valueOf) }
   }
@@ -375,17 +377,17 @@ function oneTrickGap(main: number, other: number) {
   return inTop({ them }).theirs('Main').ban!.betterOnIt
 }
 /** `points` lost by a champion with `games` games that are won half the time. */
-const gapOf = (points: number, games: number) => Math.round((1000 * points) / (games + 100)) / 10
+const gapOf = (points: number, games: number) => Math.round((2000 * points) / (games + 200)) / 10
 
 it.each([
   // main games, games of the other champion, points it loses
-  [28, 12, 6], // 70% of 40 games: all
-  [36, 12, 6], // beyond 70% no more
-  [24, 16, 2.7], // 60%: half, and 9 tenths for 16 games
+  [28, 12, 3], // 70% of 40 games: all
+  [36, 12, 3], // beyond 70% no more
+  [24, 16, 1.35], // 60%: half, and 9 tenths for 16 games
   [20, 20, 0], // 50%: nothing
-  [20, 10, 2.5], // 30 games in the role: half, at 67% of them
-  [60, 14, 6], // 15 games or fewer: all
-  [60, 20, 3],
+  [20, 10, 1.25], // 30 games in the role: half, at 67% of them
+  [60, 14, 3], // 15 games or fewer: all
+  [60, 20, 1.5],
   [60, 26, 0], // from 25 games: nothing
 ])('@spec SCOUT-014.S1 the one-trick rule is gradual: %i games on the main champion, %i on another', (main, other, points) => {
   expect(oneTrickGap(main, other)).toBe(gapOf(points, other))
@@ -393,8 +395,8 @@ it.each([
 
 it.each([
   [20, 5], // no one-trick yet: average - 5
-  [30, 8], // half of the 6 points
-  [40, 11],
+  [30, 6.5], // half of the 3 points
+  [40, 8],
 ])('@spec SCOUT-014.S2 the champion to learn loses as a champion without games does, with %i games in the role', (games, betterOnIt) => {
   const them = person('them', [...record('Main', games, games / 2), ...record('Elsewhere', 40, 20, 'JUNGLE')], { mastery: known('Main') })
   expect(inTop({ them }).theirs('Main').ban!.betterOnIt).toBe(betterOnIt)
@@ -402,7 +404,7 @@ it.each([
 
 it('@spec SCOUT-018.S1 a gone champion still makes its player a one-trick', () => {
   const them = person('them', [...record('Main', 100, 50), ...record('B', 10, 5), ...record('C', 26, 13)], { mastery: known('Main', 'B', 'C') })
-  expect(inTop({ them, gone: ['Main'] }).theirs('B').ban!.betterOnIt).toBe(-gapOf(6, 10))
+  expect(inTop({ them, gone: ['Main'] }).theirs('B').ban!.betterOnIt).toBe(-gapOf(3, 10))
 })
 
 it('@spec SCOUT-015.S6 says at most probably with less than a quarter of the games', () => {
@@ -429,7 +431,7 @@ function twoLanes(...players: { role: Role; champion: string; main: number; wins
 }
 
 it('@spec SCOUT-015.S5 lists a champion of two enemies once, with the values of both', () => {
-  const { bans, of, answered } = twoLanes({ role: 'TOP', champion: 'Sett', main: 30, wins: 20, rest: 30 }, { role: 'MIDDLE', champion: 'Sett', main: 40, wins: 32, rest: 20 })
+  const { bans, of, answered } = twoLanes({ role: 'TOP', champion: 'Sett', main: 30, wins: 30, rest: 30 }, { role: 'MIDDLE', champion: 'Sett', main: 60, wins: 58, rest: 25 })
   const [top, mid] = [of('TOP', 'Sett').ban!, of('MIDDLE', 'Sett').ban!]
   expect(mid.value).toBeGreaterThan(top.value)
   const value = Math.round((top.value + mid.value) * 10) / 10
@@ -449,7 +451,7 @@ it('@spec SCOUT-015.S5 lists a champion of two enemies once, with the values of 
 })
 
 it('@spec SCOUT-015.S5 lists it also when each value alone is under 2', () => {
-  const player = { champion: 'Sett', main: 30, wins: 17, rest: 30 }
+  const player = { champion: 'Sett', main: 30, wins: 19, rest: 30 }
   const { bans, of } = twoLanes({ role: 'TOP', ...player }, { role: 'MIDDLE', ...player })
   const each = of('TOP', 'Sett').ban!
   expect(each.verdict).toBe('little')
@@ -460,9 +462,9 @@ it('@spec SCOUT-015.S5 lists it also when each value alone is under 2', () => {
 it('@spec SCOUT-015.S2 a champion of two enemies loses a tie only when both have few games', () => {
   const order = (rest: number) =>
     twoLanes(
-      { role: 'TOP', champion: 'Sett', main: 14, wins: 10, rest: 14 },
-      { role: 'MIDDLE', champion: 'Sett', main: 14, wins: 10, rest },
-      { role: 'JUNGLE', champion: 'Vi', main: 20, wins: 15, rest: 20 },
+      { role: 'TOP', champion: 'Sett', main: 14, wins: 13, rest: 14 },
+      { role: 'MIDDLE', champion: 'Sett', main: 14, wins: 13, rest },
+      { role: 'JUNGLE', champion: 'Vi', main: 20, wins: 20, rest: 20 },
     ).bans
   // Both have few games: Sett is a little higher and stands second. One has 30: by value.
   const [few, enough] = [order(14), order(16)]
@@ -543,7 +545,7 @@ it('@spec SCOUT-015.S6 stays at probably when neither of two enemies gives it a 
   // A fifth of the games on Sett for both, and nobody is a one-trick.
   const lanes = (['TOP', 'MIDDLE'] as const).map((role) => ({
     role,
-    them: person(role, [...record('Sett', 10, 10, role), ...['A', 'B'].flatMap((name) => record(`${name} ${role}`, 20, 4, role))]),
+    them: person(role, [...record('Sett', 20, 20, role), ...['A', 'B'].flatMap((name) => record(`${name} ${role}`, 40, 0, role))]),
     us: null,
     choice: { them: [], us: [] },
   }))
@@ -578,11 +580,11 @@ it('@spec SCOUT-012.S9 half of the games and 20 of them, or 200,000 points, make
 it('@spec SCOUT-023.S4 says how well a champion is played, around the average of the player', () => {
   const player = person('p', [...record('Fiora', 40, 30), ...record('Jax', 40, 10)], { mastery: known('Fiora', 'Jax') })
   const { ours, theirs, lane } = inTop({ us: player, them: player, general: { Fiora: 1.5 } })
-  // Half of all games are won. (30 + 51.5) / 140 = 58.2, without the average and the strength of Fiora 6.7.
-  expect(ours('Fiora').plays).toBe(6.7)
-  expect(ours('Jax').plays).toBe(round((100 * (10 + 50)) / 140 - 50))
+  // Half of all games are won. (30 + 2 * 51.5) / 240 = 55.4, without the average and the strength of Fiora 3.9.
+  expect(ours('Fiora').plays).toBe(3.9)
+  expect(ours('Jax').plays).toBe(round((100 * (10 + 100)) / 240 - 50))
   // The enemy is a one-trick from half of the games on; at exactly half nothing is taken.
-  expect(theirs('Fiora').plays).toBe(6.7)
+  expect(theirs('Fiora').plays).toBe(3.9)
   expect(lane.ours.every(({ plays }) => plays !== null)).toBe(true)
   const waiting = inTop({ us: person('w', [], { loading: true, mastery: known('Fiora') }) })
   expect(waiting.ours('Fiora')).toMatchObject({ plays: null, oneTrick: false })

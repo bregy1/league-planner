@@ -3,7 +3,7 @@
 - **Status:** accepted · **Date:** 2026-12-27
 - **Decided by:** the boss · **Prepared by:** Claude, with a research agent
 - **Affected spec IDs:** POOL, CNTR, DRAFT, REVW
-- **Supersedes:** — · **Superseded by:** ADR-0007 for point 5
+- **Supersedes:** — · **Superseded by:** ADR-0007 for point 5; ADR-0010 for the weight of 100 games in point 1, which is 200 now
 
 ## Context
 

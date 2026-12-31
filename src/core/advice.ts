@@ -7,8 +7,10 @@ import { ROLES, type Role } from './match'
 import { FEW } from './stats'
 import { TIE, type Champion } from './types'
 
-/** Win rate points from which on a champion is ahead (DRAFT-013). */
-export const AHEAD = 2
+/** Win rate points from which on a champion is ahead (DRAFT-013, ADR-0010). */
+export const AHEAD = 2.5
+/** Win rate points from which on a ban stands out (DRAFT-014). */
+export const WORTH_A_BAN = 2
 
 /** One enemy in the sum of a pick. */
 export interface Against {
@@ -52,7 +54,7 @@ export interface Option {
 
 export interface RoleAdvice {
   role: Role
-  /** The best one, if it is known and ahead by 2 points or more. */
+  /** The best one, if it is known and ahead by 2.5 points or more. */
   best: Option | null
   /** Known champions less than 2 points behind the best known one, that one first. */
   close: Option[]

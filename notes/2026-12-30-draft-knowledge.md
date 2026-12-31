@@ -19,6 +19,10 @@ Input for the draft tool. Nothing here is decided yet.
 - First pick (blue side): it should be clear which lane is picked blind.
 - Second pick (red side): "we decide for one, which is selectable! So what lane is blind picked."
 
+**Correction of the boss, 2026-12-31**
+- "There are tons of junglers which can be first and blind picked. So bans should not be recommended by that, except exceptionally high counter rate. ADC is same."
+- "Top, mid matter the most, and support can, depends."
+
 **Research wanted**
 - What professional teams do, "and apply the knowledge I just gave you". Numbers from the internet where they exist.
 - "Are there any like team comparison sites or whatever already?"

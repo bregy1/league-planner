@@ -3,7 +3,7 @@
 - **Status:** accepted · **Date:** 2026-12-28
 - **Decided by:** the boss, with "Build it" on the mockup · **Prepared by:** Claude, checked by a second agent with own calculations
 - **Affected spec IDs:** SCOUT, DRAFT
-- **Supersedes:** ADR-0005, point 5 (bans) · **Superseded by:** —
+- **Supersedes:** ADR-0005, point 5 (bans) · **Superseded by:** ADR-0010 for the 6 points of a one-trick, which are 3 now
 
 ## Context
 

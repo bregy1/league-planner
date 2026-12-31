@@ -12,7 +12,7 @@ The current technical truth of the app. All decisions below are accepted.
 | Database | SQLite, one file on the PC, reached only through a data layer | 0002 |
 | Where does data come from? | Riot (own matches, mastery, ranks, live game), OP.GG and Lolalytics (counters), Data Dragon (champion names and pictures), Community Dragon (what a champion can do) | [0003](decisions/ADR-0003-data-sources.md) |
 | Shared data (v2, not built yet) | One online database, Neon (PostgreSQL), free plan. Every app reaches it directly; there is no own server | [0008](decisions/ADR-0008-shared-database.md) |
-| Recommendations | Plain maths; AI only explains, from v3 | [0005](decisions/ADR-0005-recommendations.md) |
+| Recommendations | Plain maths, checked against real matches; AI only explains, from v3 | [0005](decisions/ADR-0005-recommendations.md), [0010](decisions/ADR-0010-checked-formula.md) |
 | Other people's data | Same database, marked as not own; archived 14 days after the match day | [0006](decisions/ADR-0006-other-teams-data.md) |
 | Value of a ban | Share of the games × how much better they are on it, compared with our answers | [0007](decisions/ADR-0007-ban-value.md) |
 | Running cost | 0 for v1 and v2; v3 a few cents per AI review | 0005, 0008 |

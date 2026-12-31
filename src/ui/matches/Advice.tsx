@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AHEAD, LIKELY, type BanAdvice, type DraftAdvice, type Option, type RoleAdvice, type Step } from '../../core/advice'
+import { AHEAD, LIKELY, WORTH_A_BAN, type BanAdvice, type DraftAdvice, type Option, type RoleAdvice, type Step } from '../../core/advice'
 import { round } from '../../core/compare'
 import type { DraftPage, Fixture, Side } from '../../core/fixture'
 import type { Role } from '../../core/match'
@@ -11,7 +11,7 @@ import type { Champion } from '../../core/types'
 import { Artwork, Portrait } from '../Champion'
 import { PlayerName } from '../comparison/PlayerName'
 import type { TeamProps } from '../teams'
-import { count, wholeNumber } from '../time'
+import { count, decimal, wholeNumber } from '../time'
 import { Tip } from '../Tip'
 import { points as mastery, Points } from '../values'
 import { addUp } from './entry'
@@ -133,7 +133,7 @@ function OurPick({ advice, comparison, attempt, locale }: PartProps) {
         </Large>
       ) : (
         <Large side="us" champion={null} value={null} title={t(isKnown ? 'advice.pick.none' : 'advice.pick.unknown')} attempt={attempt}>
-          {isKnown ? t('advice.pick.none.text', { n: AHEAD }) : t('advice.pick.unknown.text')}
+          {isKnown ? t('advice.pick.none.text', { n: decimal(locale, AHEAD, 1) }) : t('advice.pick.unknown.text')}
         </Large>
       )}
       <List title={t('advice.pick')} about={t('advice.pick.about')}>
@@ -302,11 +302,11 @@ export function WeWantIt() {
 function OurBan({ advice, comparison, attempt, locale }: PartProps) {
   const { t } = useTranslation()
   const list = advice.ban.slice(0, MOST.bans)
-  const top = list[0] && round(list[0].value) >= AHEAD ? list[0] : null
+  const top = list[0] && round(list[0].value) >= WORTH_A_BAN ? list[0] : null
   // Also beside a large one, these are not worth a ban by themselves (A-105).
   const lists = [
-    { title: t('advice.ban.more'), rows: list.slice(1).filter(({ value }) => round(value) >= AHEAD) },
-    { title: t('advice.ban.little'), rows: list.filter(({ value }) => round(value) < AHEAD) },
+    { title: t('advice.ban.more'), rows: list.slice(1).filter(({ value }) => round(value) >= WORTH_A_BAN) },
+    { title: t('advice.ban.little'), rows: list.filter(({ value }) => round(value) < WORTH_A_BAN) },
   ].filter(({ rows }) => rows.length > 0)
   const chance = (ban: BanAdvice) => [ban.chance >= LIKELY && t('advice.ban.likely', { share: percent(t, locale, ban.chance) }), record(t, locale, ban)].filter(Boolean).join(' · ')
   const isKnown = comparison.lanes.some(({ them }) => them?.stage === 'games')
@@ -384,9 +384,12 @@ function TheirPick({ advice, comparison, attempt, locale }: PartProps) {
         .map(({ role, player, likely }) => {
           const { named, rest } = chances(t, locale, likely, MOST.likely)
           const { them, theirs } = laneOf(comparison, role)
+          // Nearly as good a guess as the chances. spec: DRAFT-015.S4
+          const most = theirs.filter(({ gone }) => !gone).toSorted((a, b) => b.games - a.games)[0]
           const games = ({ id }: Champion) => {
             const played = theirs.find(({ champion }) => champion.id === id)?.games
-            return played ? <small>{t('advice.guess.games', count(locale, played))}</small> : null
+            const said = named.length > 0 && id === most?.champion.id ? 'advice.guess.mostPlayed' : 'advice.guess.games'
+            return played ? <small>{t(said, count(locale, played))}</small> : null
           }
           return (
             <div key={role} className="line quietLine" data-role={role}>
@@ -411,6 +414,11 @@ function TheirPick({ advice, comparison, attempt, locale }: PartProps) {
                     </li>
                   ))}
                   <li className="dim">{t('advice.guess.else', { share: rest })}</li>
+                  {most && most.games > 0 && !named.some(({ champion }) => champion.id === most.champion.id) && (
+                    <li>
+                      <Portrait champion={most.champion} attempt={attempt} /> {most.champion.name} {games(most.champion)}
+                    </li>
+                  )}
                 </ul>
               )}
             </div>

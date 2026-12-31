@@ -1,6 +1,6 @@
 // What stands out about both teams before a match. spec: DRAFT-008
 import type { DraftAdvice } from './advice'
-import type { ComparePlayer } from './compare'
+import { round, type ComparePlayer } from './compare'
 import { bestAnswer, CLEAR_LANE, firstPicks, goodAnswers, isHopeless, knownOurs, leftOfThem, PAIR_IDS, PAIRS, pulled, sharedGames, type Fact, type FactKind, type PairId, type PlayedPair, type Playing } from './draft'
 import type { Role } from './match'
 import { FEW, type Game } from './stats'
@@ -15,7 +15,8 @@ const MUCH = 0.3
 const DUO = { days: 30, games: FEW, most: 2 }
 const DEPENDS = 0.35
 const PRACTISED = 0.55
-const STRONG = { games: 20, winRate: 58 }
+/** `ahead`: points above the own average, after few games were pulled towards it. ADR-0010 */
+const STRONG = { games: 20, pull: 100, ahead: 5 }
 const AWAY = 21
 const WIDE = { champions: 6, share: 0.3 }
 const LATEST = { games: 10, same: 8, days: 14 }
@@ -123,9 +124,10 @@ export function factsOf({ lanes, bans, playing, bench, pairs, advice, now }: Fac
     for (const use of fresh) {
       add('fresh', 'them', use.champion, their, whose('them', role, use.champion), { champions: [use.champion], numbers: [use.last14Days, use.games], ...answersTo(use) }, use.last14Days)
     }
-    const strong = known.find((use) => use.games >= STRONG.games && use.winRate! >= STRONG.winRate && use.share < HALF)
+    const lead = ({ wins, games }: TheirChampion) => (100 * wins + STRONG.pull * them.average) / (games + STRONG.pull) - them.average
+    const strong = known.find((use) => use.games >= STRONG.games && round(lead(use)) >= STRONG.ahead && use.share < HALF)
     if (strong) {
-      const rest = { champions: [strong.champion], shares: [strong.winRate! / 100], numbers: [strong.games], ...answersTo(strong) }
+      const rest = { champions: [strong.champion], shares: [strong.winRate! / 100, them.average / 100], numbers: [strong.games], ...answersTo(strong) }
       add('strong', 'them', strong.champion, their, whose('them', role, strong.champion), rest, strong.share)
     }
     if (us) {

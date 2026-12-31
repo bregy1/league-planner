@@ -22,10 +22,10 @@ describe('about them', () => {
 
   it('@spec DRAFT-008.S1 the second sentence says ban, maybe ban, or what answers it', () => {
     // Everybody wins with it and with nothing else.
-    const strong = enemy([...record('Gnar', 60, 42), ...record('Olaf', 20, 6), ...record('Shen', 20, 6)])
+    const strong = enemy([...record('Gnar', 60, 60), ...record('Olaf', 20, 0), ...record('Shen', 20, 0)])
     expect(only('one', strong)[0]).toMatchObject({ means: 'ban' })
     // The page Draft says "probably" about this one, so the fact does as well. spec: DRAFT-008.S7
-    const perhaps = enemy([...record('Gnar', 30, 17), ...record('Olaf', 15, 6), ...record('Shen', 15, 6)])
+    const perhaps = enemy([...record('Gnar', 30, 24), ...record('Olaf', 15, 3), ...record('Shen', 15, 3)])
     expect(twoTeams(perhaps).bans[0]).toMatchObject({ champion: { name: 'Gnar' }, verdict: 'probably' })
     expect(only('one', perhaps)[0]).toMatchObject({ means: 'maybeBan' })
     // A certain ban comes first, also when somebody else plays one champion still more often. spec: DRAFT-008.S1
@@ -71,10 +71,14 @@ describe('about them', () => {
 
   it('@spec DRAFT-008.S1 much won with a champion that is not the main one', () => {
     const others = plain(10, 4)
-    expect(only('strong', enemy([...record('Gnar', 20, 12), ...others]))[0]).toMatchObject({ champions: [{ name: 'Gnar' }], shares: [0.6], numbers: [20] })
-    expect(only('strong', enemy([...record('Gnar', 19, 15), ...others]))).toEqual([])
-    expect(only('strong', enemy([...record('Gnar', 20, 11), ...others]))).toEqual([])
-    expect(only('strong', enemy([...record('Gnar', 40, 30), ...others]))).toEqual([])
+    // 65% on average. (19 + 65) / 120 = 70%, which is 5 points above it. With 18 wins it is 4.4.
+    expect(only('strong', enemy([...record('Gnar', 20, 19), ...others]))[0]).toMatchObject({ champions: [{ name: 'Gnar' }], shares: [0.95, expect.closeTo(0.65, 2)], numbers: [20] })
+    expect(only('strong', enemy([...record('Gnar', 20, 18), ...others]))).toEqual([])
+    expect(only('strong', enemy([...record('Gnar', 19, 19), ...others]))).toEqual([])
+    expect(only('strong', enemy([...record('Gnar', 40, 40), ...others]))).toEqual([])
+    // Over many games 57% is much for somebody who wins 42% on average, and nothing for somebody with 57%.
+    const often = (won: number) => only('strong', enemy([...record('Gnar', 100, 57), ...['Olaf', 'Shen', 'Sion', 'Urgot'].flatMap((name) => record(name, 30, won))]))
+    expect([often(9).length, often(17).length]).toEqual([1, 0])
   })
 
   it('@spec DRAFT-008.S1 no ranked game for three weeks', () => {

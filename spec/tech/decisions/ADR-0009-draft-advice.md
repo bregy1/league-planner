@@ -3,7 +3,7 @@
 - **Status:** accepted · **Date:** 2026-12-28
 - **Decided by:** the boss, with the mockup `matches.html` · **Prepared by:** Claude, with own measurements
 - **Affected spec IDs:** DRAFT, MATCH, SCOUT
-- **Supersedes:** — (makes point 3 and 4 of ADR-0005 precise) · **Superseded by:** —
+- **Supersedes:** — (makes point 3 and 4 of ADR-0005 precise) · **Superseded by:** ADR-0010 for the 2 points of point 5, which are 2.5 now
 
 ## Context
 

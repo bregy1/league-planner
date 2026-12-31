@@ -148,3 +148,5 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-142 | The level of an account is the one in its newest stored game | Riot says it in every game, so no further request is needed | Small |
 | A-143 | A champion with mastery that was never played in the stored games is not listed in "Most played" | The table is about played games; the champion pool shows the others | Small |
 | A-144 | The win rates of a blind pick are worked out from the public matchups: picked blind, the opponent answers with the best of seven champions; as an answer, it is the matchup that suits it best among seven. They are not counted from real blind picks | A stored game does not say who picked first in a lane | Medium |
+| A-145 | 2.5 points are needed to name a pick; a ban still stands out from 2 points on | The test was about picks. A ban is a share of the games times the gap, so its numbers are smaller by themselves | Small |
+| A-146 | The range of a ban value stays at 8 points times the share, although the values are smaller now | A range that is too wide only makes the words more careful: "probably" instead of "worth a ban" | Small |

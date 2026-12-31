@@ -31,7 +31,7 @@ const DAY = 24 * 60 * 60 * 1000
 const HALF_LIFE = 90 * DAY
 const RECENT = 90 * DAY
 /** How many games of the average are added to the ones with the champion. */
-const PULL = 100
+const PULL = 200
 /** Far below any difference the rules mean, far above the noise of floating point. */
 const NOISE = 1e-9
 
@@ -68,12 +68,13 @@ export function weigh(games: Game[], now: number): { wins: number; games: number
 
 /**
  * spec: POOL-002 — `wins` and `games` are weighted by age, `ever` is the plain number of games with the champion.
- * The average is in percent, so it is also the number of wins in the 100 games added. `strength` is the general one.
+ * `average` is in percent, `strength` the general one in points. ADR-0010: the champions of one player differ less than their
+ * results, so these are pulled with the weight of 200 games.
  */
 export function estimateOf(wins: number, games: number, average: number, ever: number, strength = 0) {
   // At the edges, neither the deduction nor the strength may lead below no win or above all.
-  const share = Math.min(PULL, Math.max(0, average + strength - 5 * 0.5 ** (ever / 5)))
-  const [won, all] = [wins + share, games + PULL]
+  const share = Math.min(100, Math.max(0, average + strength - 5 * 0.5 ** (ever / 5)))
+  const [won, all] = [wins + (share * PULL) / 100, games + PULL]
   return { estimate: (100 * won) / all, range: likelyRange(won, all) }
 }
 

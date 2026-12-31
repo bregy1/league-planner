@@ -99,16 +99,17 @@ it('@spec POOL-002.S1 pulls few games towards the average', () => {
   const result = numbers([...record('Ahri', 7, 3), ...record('Jinx', 45, 45)])
   expect(result.average).toBeCloseTo(52, 10)
   const { estimate, range, difference } = rowOf(result.rows, 'Ahri')
-  expect(estimate).toBeCloseTo(52.5, 10)
-  expect(difference).toBeCloseTo(0.5, 10)
-  expect(range.map((value) => value.toFixed(1))).toEqual(['46.4', '58.5'])
+  // (7 + 200 × 50.75%) / 210: the average less 1.25 points for ten games ever.
+  expect(estimate).toBeCloseTo((100 * (7 + 101.5)) / 210, 10)
+  expect(difference).toBeCloseTo((100 * 108.5) / 210 - 52, 10)
+  expect(range.map((value) => value.toFixed(1))).toEqual(['47.3', '56.1'])
 })
 
 it('@spec POOL-002.S2 a game of 90 days ago counts half', () => {
   const result = numbers([...record('Ahri', 1, 0), ...record('Ahri', 0, 1, { ago: 90 })])
   expect(result.average).toBeCloseTo(100 / 1.5, 10)
   // The deduction counts both games in full.
-  expect(result.rows[0]!.estimate).toBeCloseTo((100 * (1 + result.average - 5 * 0.5 ** (2 / 5))) / 101.5, 10)
+  expect(result.rows[0]!.estimate).toBeCloseTo((100 * (1 + 2 * (result.average - 5 * 0.5 ** (2 / 5)))) / 201.5, 10)
   expect(result.rows[0]!.winRate).toBe(50)
 })
 
@@ -209,9 +210,9 @@ it('@spec POOL-001 a champion in the plan is not in the pool, and still counts i
 
 /** The check of a champion whose estimate is so many points next to the average. */
 function check(rating: number | null, difference: number, games = 2_000) {
-  // So many games of today that the deduction is nothing: the estimate is (games * r + a) / (games + 100).
+  // So many games of today that the deduction is nothing: the estimate is (games * r + 2 * a) / (games + 200).
   const others = 2_000
-  const share = (difference * (games + 100)) / 100 / games
+  const share = (difference * (games + 200)) / 100 / games
   const wins = Math.round(games * (0.5 + share))
   const lost = Math.round((wins / games - 0.5) * games)
   return numbers([...record('Ahri', wins, games - wins), ...record('Jinx', others / 2 - lost, others / 2 + lost)], [entry('Ahri', { rating })]).rows.find(
@@ -234,10 +235,10 @@ it('@spec POOL-006.S2 a rating two steps below the results', () => {
 })
 
 it('@spec POOL-006 the borders of the steps belong to the inner step', () => {
-  // 2,900 games of each and 100 added: one win more than half is 1/30 point, so 0.7 and 2 points are met exactly.
+  // 2,800 games of each and 200 added: one win more than half is 1/30 point, so 0.7 and 2 points are met exactly.
   const at = (rating: number, points: number) => {
     const more = Math.round(points * 30)
-    const games = [...record('Ahri', 1_450 + more, 1_450 - more), ...record('Jinx', 1_450 - more, 1_450 + more)]
+    const games = [...record('Ahri', 1_400 + more, 1_400 - more), ...record('Jinx', 1_400 - more, 1_400 + more)]
     const row = rowOf(numbers(games, [entry('Ahri', { rating })]).rows, 'Ahri')
     expect(row.difference).toBeCloseTo(points, 9)
     return row.check

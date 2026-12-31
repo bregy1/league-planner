@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import { AHEAD, type DraftAdvice } from '../../core/advice'
+import { WORTH_A_BAN, type DraftAdvice } from '../../core/advice'
 import { round } from '../../core/compare'
 import { CLEAR_LANE, fewestLeft, firstPicks, leftOf, pairsOf, thinOf, type PairId, type Question } from '../../core/draft'
 import { goneBefore, type Fixture } from '../../core/fixture'
@@ -59,7 +59,7 @@ export function shortAnswer(t: TFunction, locale: string, ask: Question, subject
   switch (ask) {
     case 'ban': {
       if (hasFive(advice, 'them')) return t('draft.short.allPicked')
-      const clear = advice.ban.filter(({ value }) => round(value) >= AHEAD).slice(0, 3)
+      const clear = advice.ban.filter(({ value }) => round(value) >= WORTH_A_BAN).slice(0, 3)
       if (clear.length > 0) return clear.map(({ champion }) => champion.name).join(', ')
       return page.lanes.some(({ them }) => them?.stage === 'games') ? t('advice.ban.none') : why(missingIn(page, ['them']))
     }

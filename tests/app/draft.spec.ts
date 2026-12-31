@@ -950,7 +950,7 @@ test('@spec DRAFT-014.S1 DRAFT-014.S2 DRAFT-014.S3 DRAFT-015.S1 DRAFT-015.S2 wha
   // The chances of a player with "something else" are always 100%.
   const guess = (role: Role) => list(page, 'advice.guess').locator(`[data-role=${role}]`).getByRole('listitem')
   await openGame(page, 5)
-  await expect(guess('MIDDLE')).toHaveText([/Viktor 64%/, /Zed 26%/, say('advice.guess.else', { share: '10%' })])
+  await expect(guess('MIDDLE')).toHaveText([/Viktor 64% most played, \d+ games/, /Zed 26% \d+ games/, say('advice.guess.else', { share: '10%' })])
   await openGame(page, 6)
   await expect(guess('MIDDLE')).toHaveText([/Zed 71%/, say('advice.guess.else', { share: '29%' })])
   if (process.env.LTP_SHOTS) await page.screenshot({ path: `${process.env.LTP_SHOTS}/guess.png` })
@@ -974,6 +974,17 @@ test('@spec DRAFT-015.S3 without a likely champion the most played ones stand th
   await expect(inAdvice).toContainText(say('advice.guess.most'))
   for (const each of [mid, inAdvice]) await expect(each).not.toContainText('%')
   await shoot(app, page, 'draft-most-played')
+  await stop()
+})
+
+test('@spec DRAFT-015.S4 the most played champion stands beside the chances, also when it is hardly likely any more', async () => {
+  const games = [played(VIKTOR, 30, 15, { daysAgo: 200 }), played(ZED, 24, 12)]
+  const { app, page, stop } = await seedMatch([{ ...ENEMY, together: [], players: [{ name: 'Quarz', role: 'MIDDLE', games }] }, OWN])
+  await openMatch(page)
+  await enterDraft(page, ['', '', '', '', '', '', 'Leona'])
+  const guess = list(page, 'advice.guess').locator('[data-role=MIDDLE]').getByRole('listitem')
+  await expect(guess).toHaveText([/^ ?Zed \d+% 24 games$/, /^something else \d+%$/, /^ ?Viktor most played, 30 games$/])
+  await shoot(app, page, 'draft-most-played-beside')
   await stop()
 })
 

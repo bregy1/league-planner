@@ -1320,10 +1320,10 @@ window.TEAMS.calculate = function calculate({ lineup = {}, gone = [] } = {}) {
   // 0 up to `from`, 1 from `to` on, in a straight line between.
   const ramp = (x, from, to) => Math.min(1, Math.max(0, (x - from) / (to - from)))
   // One-tricks: their other champions lose up to 6 points, all three limits gradual (ADR-0007).
-  const oneTrick = (p) => { const top = [...p.champs].sort((a, b) => b.games - a.games)[0]; return { main: top.name, points: 6 * ramp(top.games / p.games, 0.5, 0.7) * ramp(p.games, 20, 40) } }
+  const oneTrick = (p) => { const top = [...p.champs].sort((a, b) => b.games - a.games)[0]; return { main: top.name, points: 3 * ramp(top.games / p.games, 0.5, 0.7) * ramp(p.games, 20, 40) } }
   const loses = (trick, name, games) => (trick && name !== trick.main ? trick.points * (1 - ramp(games, 15, 25)) : 0)
   // Win rate to expect on a champion (ADR-0005). Mastery counts as experience, about 600 points a game.
-  const estimate = (p, c, trick) => (100 * c.wins + 100 * (p.average + T.general[c.name] - 5 * 0.5 ** (Math.max(c.games, c.mastery / 600) / 5) - loses(trick, c.name, c.games))) / (c.games + 100)
+  const estimate = (p, c, trick) => (100 * c.wins + 200 * (p.average + T.general[c.name] - 5 * 0.5 ** (Math.max(c.games, c.mastery / 600) / 5) - loses(trick, c.name, c.games))) / (c.games + 200)
   const lanes = T.roles.map((role) => {
     const us = T.own.players.find((p) => p.role === role), them = starter(T.enemy, role), trick = oneTrick(them)
     const mine = us.champs.map((c) => ({ ...c, gone: out.has(c.name), share: c.games / us.games, few: c.games < FEW, estimate: estimate(us, c, null) }))

@@ -331,7 +331,7 @@ describe('the facts of the chosen teams', () => {
   })
 
   it('@spec DRAFT-008.S8 @spec SCOUT-025.S3 two enemies: each one is named, and nobody speaks for us', () => {
-    const [first, second] = [{ TOP: oneTrick('X', 'Gnar', 30) }, { TOP: person('Y', [...old('Gnar', 30), ...record('Jax', 20, 12, 'TOP', 16)]) }]
+    const [first, second] = [{ TOP: oneTrick('X', 'Gnar', 30) }, { TOP: person('Y', [...record('Gnar', 30, 6, 'TOP', 16), ...record('Jax', 20, 16, 'TOP', 16)]) }]
     const found = run({ first, second, enemies: true, matchups: [['TOP', 'Gnar', 'Gnar', 3]] })
     expect(asked(found)).toEqual([['ban', ['one', 'one', 'strong', 'shared']]])
     expect(found.facts[0]!.facts.map(({ team, means, who }) => [team, means, who?.side])).toEqual([[0, 'maybeBan', 'us'], [1, null, 'them'], [1, null, 'them'], [null, null, undefined]])

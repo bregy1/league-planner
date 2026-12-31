@@ -167,13 +167,13 @@ describe('no advice instead of bad advice', () => {
   })
 
   it('@spec DRAFT-013.S4 only the best known champion is advised, not one behind it', () => {
-    // Jax is 2 points or more ahead of its others, because it is played so much, but Gnar has the higher value.
-    const us = { TOP: person('A', [...record('Gnar', 10, 8), ...record('Jax', 80, 40), ...record('Ornn', 20, 4)]) }
+    // Jax is 2.5 points or more ahead of its others, because it is played so much, but Gnar has the higher value.
+    const us = { TOP: person('A', [...record('Gnar', 10, 10), ...record('Jax', 80, 40), ...record('Ornn', 20, 0)]) }
     const role = roleOf(advise({ us }), 'TOP')
     const [gnar, jax] = role.options
     expect([gnar!.champion.name, jax!.champion.name]).toEqual(['Gnar', 'Jax'])
-    expect(jax!.ahead).toBeGreaterThan(2)
-    expect(gnar!.ahead).toBeLessThan(2)
+    expect(jax!.ahead).toBeGreaterThan(2.5)
+    expect(gnar!.ahead).toBeLessThan(2.5)
     expect(role.best).toBeNull()
     expect(namesOf(role.close)).toEqual(['Gnar', 'Jax'])
   })
