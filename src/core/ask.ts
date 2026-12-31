@@ -50,6 +50,8 @@ export interface PromptData {
   teams: Record<AskSide, (PromptLane | null)[]>
   /** Our own results into a champion of theirs. */
   into: { role: Role; ours: string; theirs: string; games: number; wins: number }[]
+  /** What the player of the app is bad at, played or not, and the role they play. Null: nothing, or they do not play. spec: POOL-012.S6 */
+  unwanted: { role: Role; champions: string[] } | null
 }
 export interface Wish {
   asked: Asked
@@ -146,9 +148,10 @@ export function buildPrompt(data: PromptData, { asked, question, german }: Wish,
     ROLES.map((role, i) => {
       const lane = data.teams[side][i]
       if (!lane) return `${ROLE_WORDS[role]}: nothing known`
+      const isUnwanted = (name: string) => side === 'us' && data.unwanted?.role === role && data.unwanted.champions.includes(name)
       const rows = lane.champions.map(({ name, games, wins, recent, labels }) => {
         const said = labels.length > 0 ? ` | ${labels.map((label) => hideNames(label, names, keep)).join(', ')}` : ''
-        return `  ${name}: ${games} g, ${rate(wins, games)}%, ${recent} recent${said}${gone.includes(name) ? ' | GONE' : ''}`
+        return `  ${name}: ${games} g, ${rate(wins, games)}%, ${recent} recent${said}${isUnwanted(name) ? ' | NOT WANTED' : ''}${gone.includes(name) ? ' | GONE' : ''}`
       })
       return [`${ROLE_WORDS[role]} (${lane.games} games stored)`, ...rows].join('\n')
     }).join('\n')
@@ -177,6 +180,7 @@ export function buildPrompt(data: PromptData, { asked, question, german }: Wish,
     '',
     'RULES',
     '- Each list has 2 or 3 options, each with its reason, best first. Options, never one order: we decide.',
+    ...(data.unwanted ? [`- Never suggest these for ${roleWords('us', data.unwanted.role)}, neither to pick nor to practise: ${data.unwanted.champions.join(', ')}. The player does not want them.`] : []),
     '- Do not make up numbers. A number that is not in this text must not appear.',
     '- Champions by their official English name.',
     '- Players only as roles, written exactly "our Top", "our Jungle", "our Mid", "our Bot", "our Support", "their Top" and so on.',

@@ -2,17 +2,18 @@
 import { adviseBeforeDraft, LIKELY, matchupsOf, type DraftAdvice, type MatchupOf, type Option } from './advice'
 import { blindOf, blindRates, blindWord, type BlindOf, type BlindRow, type BlindWord } from './blind'
 import { compareTeams, round, type CompareInput, type ComparePlayer } from './compare'
-import { CLEAR_LANE, playedTogether, pulled, sharedGames, type Fact, type PlayedPair } from './draft'
+import { CLEAR_LANE, playedTogether, pulled, sharedGames, withHeld, type Fact, type PlayedPair } from './draft'
 import { factsByQuestion, factsOf, type FactInput, type FactQuestion } from './facts'
 import { ROLES, type Role } from './match'
 import { LANE_AHEAD, LEADS } from './plan'
+import { heldLast } from './pool'
 import { reasonsBefore, type EarlyReason } from './reasons'
 import { smurfPlayer, type PlayerSmurf } from './smurf'
-import { FEW } from './stats'
+import { FEW, type Game } from './stats'
 import type { ComparisonPage, Lane, TeamMatch, TeamWait } from './team'
 import { between } from './tenPicks'
 import { BRINGS, type Brings, type Trait, type Traits } from './traits'
-import type { Champion } from './types'
+import type { Champion, Held } from './types'
 
 type Side = 'us' | 'them'
 
@@ -38,6 +39,8 @@ export interface AnalysisInput extends Pick<CompareInput, 'values' | 'strength' 
   traits: Traits
   /** Whether the results of the players count in the value of a champion. The facts are about results, so they always have them. spec: SCOUT-034 */
   ownResults: boolean
+  /** The champions the player of the app is bad at. They stay in every list, and nothing names them as ours to take. spec: POOL-012.S6 */
+  held?: ReadonlyMap<number, Held>
 }
 
 /** One champion of a player before the draft. spec: SCOUT-029 */
@@ -56,6 +59,8 @@ export interface Playable {
   answers: Champion[]
   /** At most three. */
   reasons: EarlyReason[]
+  /** The player is bad at it: at the end, without a word that recommends it. spec: POOL-012.S6 */
+  held?: Held
 }
 export interface PlayerPool {
   role: Role
@@ -63,7 +68,7 @@ export interface PlayerPool {
   player: { id: string; name: string } | null
   /** None of the accounts of the player looks like the main one. spec: SCOUT-036 */
   smurf: PlayerSmurf
-  /** Known ones first, the highest value on top. Empty as long as no game in the role is there. */
+  /** Known ones first, the highest value on top, and those with `held` at the end. Empty as long as no game in the role is there. */
   champions: Playable[]
 }
 
@@ -188,29 +193,34 @@ const PAIRS = 6
 /** spec: SCOUT-029 — `foe`: the same advice seen from the other team. */
 function poolOf({ picks, places }: DraftAdvice, foe: DraftAdvice | null, matchup: MatchupOf, playing: TeamToAnalyse['playing']): PlayerPool[] {
   return picks.map(({ role, options }) => {
-    const knows = (foe?.picks.find((each) => each.role === role)?.options ?? []).filter(({ known }) => known).map(({ champion }) => champion)
-    const likely = places.them.find((place) => place.role === role)!.likely.filter(({ chance }) => chance >= LIKELY)
+    const theirs = foe?.picks.find((each) => each.role === role)?.options ?? []
+    // What the opponent does not want is no answer of theirs either. spec: POOL-012.S6
+    const unwanted = new Set(theirs.flatMap(({ champion, held }) => (held ? [champion.id] : [])))
+    const knows = theirs.filter(({ known, held }) => known && !held).map(({ champion }) => champion)
+    const likely = places.them.find((place) => place.role === role)!.likely.filter(({ champion, chance }) => chance >= LIKELY && !unwanted.has(champion.id))
     const champions = options.map((option): Playable => {
-      const { champion, games, wins, mastery, known } = option
+      const { champion, games, wins, mastery, known, held } = option
       const points = matchup(champion.id, role)
       // Once we take it, they cannot.
       const foes = likely.filter((foe) => foe.champion.id !== champion.id).map((foe) => ({ champion: foe.champion, points: points(foe.champion.id, role) }))
       const numbers = foes.flatMap(({ champion, points }) => (points === null ? [] : [{ champion, points }]))
-      const answers = known
+      const answers = known && !held
         ? knows.flatMap((foe) => ({ champion: foe, points: foe.id === champion.id ? null : points(foe.id, role) })).filter((foe) => foe.points !== null && round(foe.points) >= CLEAR_LANE)
         : []
       return {
         ...{ champion, games, wins, mastery },
         value: known ? round(option.value) : null,
         blind: option.blind,
-        word: known ? blindWord(option.blind.foe ?? option.blind.general) : null,
+        word: known && !held ? blindWord(option.blind.foe ?? option.blind.general) : null,
         answers: answers.toSorted((a, b) => b.points! - a.points!).map(({ champion }) => champion),
-        reasons: reasonsBefore(option, numbers),
+        // Without what it would be good against: that is a reason to take it.
+        reasons: reasonsBefore(option, held ? numbers.filter(({ points }) => points < 0) : numbers),
+        held,
       }
     })
     champions.sort((a, b) => Number(a.value === null) - Number(b.value === null) || (b.value === null ? b.games - a.games : b.value - a.value!))
     const accounts = playing.find((each) => each.role === role)?.player?.accounts ?? []
-    return { role, player: places.us.find((place) => place.role === role)!.player, smurf: smurfPlayer(accounts), champions }
+    return { role, player: places.us.find((place) => place.role === role)!.player, smurf: smurfPlayer(accounts), champions: heldLast(champions) }
   })
 }
 
@@ -219,20 +229,22 @@ function blindRowsOf(pool: Pick<PlayerPool, 'role' | 'player' | 'champions'>[], 
   const knownOf = (one: Pick<PlayerPool, 'champions'> | undefined) => (one?.champions ?? []).filter(({ value }) => value !== null)
   return pool.flatMap(({ role, player, champions }) => {
     const opponents = knownOf(foe?.find((each) => each.role === role)).map(({ champion }) => champion.id)
-    return knownOf({ champions }).map(({ champion, blind: chance }): BlindRow => {
+    return knownOf({ champions }).map(({ champion, blind: chance, held }): BlindRow => {
       const found = blind(champion.id, role)
-      return { champion, role, player: player?.name ?? null, games: found.games, chance: chance.foe ?? chance.general, rates: blindRates(strength.of(champion.id, role), found, opponents) }
+      return { champion, role, player: player?.name ?? null, games: found.games, chance: chance.foe ?? chance.general, rates: blindRates(strength.of(champion.id, role), found, opponents), held }
     })
   })
 }
 
-/** spec: SCOUT-030 — of the five who play. */
-function pairsOf({ playing }: TeamToAnalyse): TeamPair[] {
+/** spec: SCOUT-030 — of the five who play. `held`: what the player of the app would bring in no pair (POOL-012.S6). */
+function pairsOf({ playing }: TeamToAnalyse, held: NonNullable<AnalysisInput['held']>): TeamPair[] {
   const five = playing.flatMap(({ role, player }) => (player ? [{ role, player }] : []))
+  const isHeld = ({ player: { me } }: { player: ComparePlayer }, { champion }: Game) => me && held.has(champion.id)
   const found = new Map<string, TeamPair>()
   for (const [i, a] of five.entries()) {
     for (const b of five.slice(i + 1)) {
       for (const [one, two] of sharedGames(a.player.games, b.player.games)) {
+        if (isHeld(a, one) || isHeld(b, two)) continue
         const key = `${a.role} ${one.champion.id} ${b.role} ${two.champion.id}`
         const players = [a, b].map(({ role, player: { id, name } }) => ({ id, name, role })) as [Who, Who]
         const pair = found.get(key) ?? { champions: [one.champion, two.champion], players, games: 0, wins: 0 }
@@ -285,7 +297,7 @@ function aheadBy(a: Option, b: Option, role: Role, matchup: MatchupOf): number {
 
 /** spec: SCOUT-027 */
 function edgesOf([first, second]: [DraftAdvice, DraftAdvice], matchup: MatchupOf): LaneEdge[] {
-  const bestOf = ({ picks }: DraftAdvice, role: Role) => picks.find((each) => each.role === role)!.options.find(({ known }) => known)
+  const bestOf = ({ picks }: DraftAdvice, role: Role) => picks.find((each) => each.role === role)!.options.find(({ known, held }) => known && !held)
   const lanes = ROLES.map((role): LaneEdge => {
     const [a, b] = [bestOf(first, role), bestOf(second, role)]
     const points = a && b ? round(aheadBy(a, b, role, matchup)) : null
@@ -316,7 +328,7 @@ function aloneOf(abilities: Abilities, lanes: Lane[], side: Side, pool: PlayerPo
 /** What factsOf asks of the advice, when there is no team of ours it could be about. */
 const NO_ADVICE: FactInput['advice'] = { picks: [], places: { us: [], them: [] }, risk: [] }
 
-export function analyse({ teams, traits, ownResults, ...known }: AnalysisInput): Analysis {
+export function analyse({ teams, traits, ownResults, held = new Map(), ...known }: AnalysisInput): Analysis {
   const [first, second] = teams as [TeamToAnalyse, TeamToAnalyse | undefined]
   const matchup = matchupsOf(known.values)
   const blind = blindOf(known.values)
@@ -328,13 +340,14 @@ export function analyse({ teams, traits, ownResults, ...known }: AnalysisInput):
     })
   /** Each team seen from itself, so that the same number means the same for both. */
   const adviceFor = (us: TeamToAnalyse, them: TeamToAnalyse | undefined, ownResults: boolean) =>
-    adviseBeforeDraft({ ...known, lanes: lanesOf(us, them), damage: new Map(), matchup, blind, ownResults })
+    adviseBeforeDraft({ ...known, lanes: lanesOf(us, them), damage: new Map(), matchup, blind, ownResults, held })
 
   const sides: Side[] = second ? ['us', 'them'] : [first.own ? 'us' : 'them']
   const advices = teams.map((team, i) => adviceFor(team, teams[1 - i], ownResults))
   const pools = advices.map((advice, i) => poolOf(advice, advices[1 - i] ?? null, matchup, teams[i]!.playing))
   const playing = second || first.own ? lanesOf(first, second) : lanesOf(undefined, first)
-  const compared = compareTeams({ ...known, lanes: playing, gone: new Set() })
+  const found = compareTeams({ ...known, lanes: playing, gone: new Set() })
+  const compared = { ...found, lanes: withHeld(found.lanes, held) }
   const abilities = sides.map((side) => abilitiesOf(compared.lanes, side, traits))
 
   /** With `first` as "us", also when that is an enemy. */
@@ -369,7 +382,7 @@ export function analyse({ teams, traits, ownResults, ...known }: AnalysisInput):
     bans: compared.bans,
     answered: compared.answered,
     teams: teams.map((team, i) => ({
-      ...{ own: team.own, side: sides[i]!, pool: pools[i]!, pairs: pairsOf(team), blind: blindRowsOf(pools[i]!, pools[1 - i], blind, known.strength) },
+      ...{ own: team.own, side: sides[i]!, pool: pools[i]!, pairs: pairsOf(team, held), blind: blindRowsOf(pools[i]!, pools[1 - i], blind, known.strength) },
       enough: abilities[i]!.enough,
       known: [...team.playing, ...team.bench].some(({ player }) => player !== null && player.games.length > 0),
     })),

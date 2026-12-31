@@ -26,9 +26,10 @@ export function withPicks(page: ComparisonPage, advice: DraftAdvice): Comparison
     const options = advice.picks.find(({ role }) => role === lane.role)?.options ?? []
     const only = <T extends { champion: Champion; gone: boolean }>(uses: T[], champion: Champion) =>
       uses.filter((use) => use.champion.id === champion.id).map((use) => ({ ...use, gone: false }))
-    const theirs = them ? only(lane.theirs, them) : lane.theirs
     // Once it is picked, it counts like any other. spec: DRAFT-022.S4
-    const ours = us ? only(lane.ours, us).map((use) => ({ ...use, held: undefined })) : lane.ours
+    const counted = <T extends { champion: Champion }>(uses: T[]) => uses.map((use) => (use.champion.id === us?.id ? { ...use, held: undefined } : use))
+    const theirs = (them ? only(lane.theirs, them) : lane.theirs).map((use) => ({ ...use, answers: counted(use.answers) }))
+    const ours = us ? counted(only(lane.ours, us)) : lane.ours
     return {
       ...lane,
       theirs: them && theirs.length === 0 ? [neverSeen(them)] : theirs,
@@ -106,8 +107,7 @@ export function countersOf(page: ComparisonPage, advice: DraftAdvice, { role, ch
   const use = leftOfThem(lane).find((each) => each.champion.id === champion.id)
   if (use) {
     const sure = use.answers.filter(({ few }) => !few)
-    const heldOf = (id: number) => lane.ours.find((each) => each.champion.id === id)?.held
-    return heldLast(sure.map(({ champion, games, own, matchup, known, total }) => ({ champion, games, own, matchup: known ? matchup : null, total, held: heldOf(champion.id) })))
+    return heldLast(sure.map(({ champion, games, own, matchup, known, total, held }) => ({ champion, games, own, matchup: known ? matchup : null, total, held })))
   }
   const options = advice.picks.find((row) => row.role === role)?.options ?? []
   const found = knownOurs(lane)

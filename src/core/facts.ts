@@ -87,6 +87,9 @@ export function factsOf({ lanes, bans, playing, bench, pairs, advice, now }: Fac
     const player = substitute === undefined ? lane?.[side] : lane?.choice[side].find(({ id }) => id === substitute)
     return player ? { side, role, player: player.id, champion: champion?.id ?? null } : null
   }
+  /** Known and wanted: what a sentence can name as ours. spec: POOL-012.S6 */
+  const wantedOurs = (lane: Lane) => knownOurs(lane).filter(({ held }) => !held)
+  const isHeld = (role: Role, { id }: Champion) => lanes.find((lane) => lane.role === role)?.ours.some(({ champion, held }) => champion.id === id && held) ?? false
   const recent = (games: Game[], days: number) => games.filter(({ startedAt }) => startedAt >= now - days * DAY)
 
   const picks = firstPicks(advice, { lanes })
@@ -159,7 +162,7 @@ export function factsOf({ lanes, bans, playing, bench, pairs, advice, now }: Fac
       // The higher one first.
       if (apart > 2 * error) add(early > late ? 'early' : 'late', 'them', face, their, whose('them', role, face), { shares: [early, late].sort((a, b) => b - a) }, apart)
     }
-    const safe = knownOurs(lane)
+    const safe = wantedOurs(lane)
       .filter((use) => picks.some((pick) => pick.role === role && pick.champion.id === use.champion.id && pick.value > 0))
       .map((use) => {
         const against = use.against.filter(({ champion }) => uses.some((each) => each.champion.id === champion.id))
@@ -198,7 +201,7 @@ export function factsOf({ lanes, bans, playing, bench, pairs, advice, now }: Fac
   }
 
   const practised = PAIR_IDS.flatMap((id) => pairs[id].map((pair) => ({ id, ...pair })))
-    .filter(({ games, wins }) => games >= FEW && wins / games >= PRACTISED)
+    .filter(({ id, champions, games, wins }) => games >= FEW && wins / games >= PRACTISED && !PAIRS[id].some((role, i) => isHeld(role, champions[i]!)))
     .sort((a, b) => pulled(b) - pulled(a))[0]
   if (practised) {
     const { id, champions, games, wins } = practised
@@ -206,7 +209,7 @@ export function factsOf({ lanes, bans, playing, bench, pairs, advice, now }: Fac
     add('practised', 'us', champions[0], players, whose('us', PAIRS[id][0], champions[0]), { champions, numbers: [wins, games] }, 0)
   }
 
-  const ours = new Set(lanes.flatMap((lane) => knownOurs(lane).map(({ champion }) => champion.id)))
+  const ours = new Set(lanes.flatMap((lane) => wantedOurs(lane).map(({ champion }) => champion.id)))
   const both = new Map<number, { champion: Champion; games: number }>()
   for (const { champion, games, few } of lanes.flatMap(leftOfThem)) {
     if (!few && ours.has(champion.id)) both.set(champion.id, { champion, games: games + (both.get(champion.id)?.games ?? 0) })

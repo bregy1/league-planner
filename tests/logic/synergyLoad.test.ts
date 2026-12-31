@@ -175,6 +175,42 @@ it('@spec SYN-004.S6 beside a chosen pair the answers follow "What we can play"'
   expect(await beside(true)).toEqual([])
 })
 
+it('@spec POOL-012.S6 "What we can play" is without what I am bad at, and who plays a pair says so', async () => {
+  world.sources.synergy(JINX, 'BOTTOM', THRESH, 'UTILITY', 55, 8_000)
+  world.sources.synergy(LUX, 'BOTTOM', THRESH, 'UTILITY', 54, 8_000)
+  const mine = world.riot.player('Rowan')
+  play(mine, 'BOTTOM', JINX, 20)
+  play(mine, 'BOTTOM', LUX, 12)
+  play(world.riot.player('Mate'), 'UTILITY', THRESH, 12)
+  await world.add('Rowan#EUW')
+  await teams().saveTeam({
+    ...{ id: null, kind: 'own', name: '', region: 'euw1', matches: [] },
+    players: [member('Rowan', { me: true, role: 'BOTTOM', riotIds: [] }), member('Mate', { role: 'UTILITY' })],
+  })
+  await loaded()
+  const shown = async () => {
+    const answers = await world.synergies.getSynergyAnswers({ lane: 'BOTTOM+UTILITY', theirs: [DARIUS, AHRI], ours: true, count: 10 })
+    const page = await pairs({ ours: true, chosen: [JINX, THRESH] })
+    const both = (rows: { a: { id: number }; b: { id: number } }[]) => rows.map(({ a, b }) => [a.id, b.id]).toSorted()
+    return { pairs: both(page.rows), answers: both(answers.rows), toCome: page.numbers.wanted }
+  }
+  const both = [[JINX, THRESH], [LUX, THRESH]].toSorted()
+  const before = await shown()
+  expect(before).toEqual({ pairs: both, answers: both, toCome: 3 })
+  await world.service.setPoolStatus(JINX, 'bad')
+  expect(await shown()).toEqual({ pairs: [[LUX, THRESH]], answers: [[LUX, THRESH]], toCome: 3 })
+  // Among all pairs it stays, and the games on it are no secret.
+  const { rows, chosen } = await pairs({ chosen: [JINX, THRESH] })
+  expect(rows.map(({ a }) => a.id)).toContain(JINX)
+  expect(chosen!.players).toEqual([[{ name: 'Rowan', games: 20, wins: 10, held: 'bad' }], [{ name: 'Mate', games: 12, wins: 6 }]])
+  // The marks of my pool are none of a team mate.
+  await world.service.setPoolStatus(THRESH, 'bad')
+  expect(await shown()).toMatchObject({ pairs: [[LUX, THRESH]] })
+  await world.service.setPoolStatus(JINX, 'parked')
+  await world.service.setPoolStatus(THRESH, null)
+  expect(await shown()).toEqual(before)
+})
+
 it('@spec SYN-001.S4 the page knows why a list is empty', async () => {
   const numbers = async () => (await pairs({ ours: true })).numbers
   const me = world.riot.player('Rowan')

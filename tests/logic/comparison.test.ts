@@ -485,6 +485,30 @@ it('@spec SCOUT-012.S12 the mastery points of all accounts of a player count tog
   expect((await lane('TOP')).them!.onlyMastery).toEqual(wanted)
 })
 
+it('@spec POOL-012.S6 Face-off knows what I am bad at, and only that', async () => {
+  const mine = person('Myself')
+  play(mine, 'TOP', AATROX, 30, 24)
+  play(mine, 'TOP', JINX, 20, 9)
+  play(person('Mate'), 'MIDDLE', AATROX, 20, 12)
+  play(person('Owl'), 'TOP', DARIUS, 20, 10)
+  await world.add('Myself#EUW')
+  const id = await save([member('Owl')])
+  await saveOwn([me, member('Mate')])
+  await loaded()
+  const shown = async () => {
+    const page = await analysis([OWN_TEAM, id], [])
+    const pool = (role: Role) => page.teams[0]!.pool.find((each) => each.role === role)!.champions.map(({ champion, held }) => [champion.id, held])
+    return { top: pool('TOP'), mid: pool('MIDDLE'), best: page.edges![0]!.best[0]!.id, marked: page.lanes.flatMap(({ ours }) => ours.flatMap(({ champion, held }) => (held ? [[champion.id, held]] : []))) }
+  }
+  const before = await shown()
+  expect(before).toMatchObject({ top: [[AATROX, undefined], [JINX, undefined]], best: AATROX, marked: [] })
+  await world.service.setPoolStatus(AATROX, 'bad')
+  expect(await shown()).toEqual({ top: [[JINX, undefined], [AATROX, 'bad']], mid: before.mid, best: JINX, marked: [[AATROX, 'bad']] })
+  // As on Counter pick: what is parked is played too seldom, not badly.
+  await world.service.setPoolStatus(AATROX, 'parked')
+  expect(await shown()).toEqual(before)
+})
+
 it('@spec DRAFT-022.S1 DRAFT-022.S2 DRAFT-022.S3 the draft leaves out what I have chosen not to play, and nothing the app has parked', async () => {
   const mine = person('Myself')
   // Long ago, so the app parks Thresh by itself. Jinx is what I play now.

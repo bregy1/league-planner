@@ -4,7 +4,7 @@ import { winRateAt } from './counters'
 import type { Role } from './match'
 import type { Game } from './stats'
 import type { TeamCheck } from './teamCheck'
-import type { PublicState, Champion } from './types'
+import type { PublicState, Champion, Held } from './types'
 
 /** With so many games the own result of a pair counts half. */
 export const SYNERGY_HALF = 2_000
@@ -429,6 +429,8 @@ export interface PairPlayer {
   name: string
   games: number
   wins: number
+  /** The player of the app is bad at it. spec: POOL-012.S6 */
+  held?: Held
 }
 export interface ChosenPair extends PairRow {
   expected: number

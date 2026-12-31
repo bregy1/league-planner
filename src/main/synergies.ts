@@ -5,6 +5,7 @@ import { strengths } from '../core/counters'
 import type { DatedKit } from '../core/kits'
 import { BUILT_IN } from '../core/labels'
 import { ROLES, type Role } from '../core/match'
+import { heldBack } from '../core/pool'
 import { patchName } from '../core/rules'
 import {
   KEPT_PAIRS,
@@ -52,7 +53,7 @@ import {
   type Worked,
 } from '../core/synergy'
 import { TEAM_CHECKS, type TeamCheck } from '../core/teamCheck'
-import type { Champion } from '../core/types'
+import type { Champion, Held } from '../core/types'
 import type { Store } from '../data/store'
 import type { Clock } from '../sources/limiter'
 import type { CounterLoad } from './counterLoad'
@@ -134,6 +135,18 @@ export function createSynergies({ store, counterLoad, teamLoad, clock, shipped }
 
   const rules = () => rulesOf(store)
 
+  /** What the player of the app is bad at, and nobody else of the team. spec: POOL-012.S6 */
+  async function heldOf(): Promise<(member: Member, championId: number) => Held | undefined> {
+    const held = heldBack(await store.poolEntries(), ['bad'])
+    return ({ player }, championId) => (player.me ? held.get(championId) : undefined)
+  }
+
+  /** The champions a player of ours knows in their role and would take. */
+  async function wantedChampions(member: Member, held: Awaited<ReturnType<typeof heldOf>>) {
+    const known = knownChampions(member, await store.mastery(member.accounts.map(({ id }) => id)))
+    return known.filter(({ championId }) => !held(member, championId))
+  }
+
   /** spec: SYN-003.S2 to SYN-003.S4 — what is still to come, and where the shown numbers are from. */
   async function numbersOf(patches: string[], members: Member[] | null): Promise<SynergyNumbers> {
     const sources = await store.sources()
@@ -171,11 +184,12 @@ export function createSynergies({ store, counterLoad, teamLoad, clock, shipped }
     const champion = (id: number): Champion => names.get(id) ?? { id, name: `#${id}` }
     const found = await ownMembers()
     const members = found ?? []
+    const held = await heldOf()
     const known: Set<number>[] = [new Set(), new Set()]
     for (const member of members) {
       const at = lane.indexOf(member.place.role as never)
       if (at < 0) continue
-      for (const { championId } of knownChampions(member, await store.mastery(member.accounts.map(({ id }) => id)))) known[at]!.add(championId)
+      for (const { championId } of await wantedChampions(member, held)) known[at]!.add(championId)
     }
     const row = ({ a, b, together, games, chance }: Worked): PairRow => ({
       a: champion(a),
@@ -185,7 +199,7 @@ export function createSynergies({ store, counterLoad, teamLoad, clock, shipped }
       games,
       sure: sureness(chance, games),
     })
-    return { lane, list, byLabels, strength, labels, champion, members, team: found, known: known as [Set<number>, Set<number>], row, patches: list.map(({ patch }) => patch) }
+    return { lane, list, byLabels, strength, labels, champion, members, held, team: found, known: known as [Set<number>, Set<number>], row, patches: list.map(({ patch }) => patch) }
   }
   type Prepared = Awaited<ReturnType<typeof prepare>>
 
@@ -221,14 +235,14 @@ export function createSynergies({ store, counterLoad, teamLoad, clock, shipped }
 
   /** spec: SYN-002.S6 — the steps of the number, what answers the pair, and who of us can play it. */
   async function chosenOf(prepared: Prepared, pair: Worked, ours: boolean): Promise<ChosenPair> {
-    const { lane, members, row } = prepared
+    const { lane, members, held, row } = prepared
     const one = (value: number) => Math.round(10 * value) / 10 + 0
     const playersOf = (role: Role, championId: number): PairPlayer[] =>
       members
         .filter((member) => member.place.role === role)
         .map((member) => {
           const games = member.games.filter((game) => game.role === role && game.champion.id === championId)
-          return { name: member.player.name, games: games.length, wins: games.filter(({ win }) => win).length }
+          return { name: member.player.name, games: games.length, wins: games.filter(({ win }) => win).length, held: held(member, championId) }
         })
     return {
       ...row(pair),
@@ -243,11 +257,11 @@ export function createSynergies({ store, counterLoad, teamLoad, clock, shipped }
     }
   }
 
-  /** The names of our players by role and champion, for the champions they know. spec: SYN-012.S4 */
-  async function whoPlays(members: Member[]) {
+  /** The names of our players by role and champion, for the champions they know and would take. spec: SYN-012.S4 */
+  async function whoPlays(members: Member[], held: Awaited<ReturnType<typeof heldOf>>) {
     const names = new Map<string, string[]>()
     for (const member of members) {
-      for (const { championId, role } of knownChampions(member, await store.mastery(member.accounts.map(({ id }) => id)))) {
+      for (const { championId, role } of await wantedChampions(member, held)) {
         const key = `${championId} ${role}`
         names.set(key, [...(names.get(key) ?? []), member.player.name])
       }
@@ -269,8 +283,8 @@ export function createSynergies({ store, counterLoad, teamLoad, clock, shipped }
       const version = sources.find(({ source }) => source === 'dataDragon')?.version
       const now = version ? patchName(version) : null
 
-      const { team, champion, list: live, strength } = await prepare(lane)
-      const players = await whoPlays(team ?? [])
+      const { team, held, champion, list: live, strength } = await prepare(lane)
+      const players = await whoPlays(team ?? [], held)
       const percent = (share: number) => Math.round(1000 * share) / 10
       const roles = ROLES.map((role) => {
         const found = strongest(tiers.filter((tier) => tier.patch === patch && tier.role === role))
