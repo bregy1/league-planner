@@ -156,3 +156,6 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-150 | The number of matches of a matchup is the one of the source that has more | Both sources count mostly the same games (CNTR-003) | Small |
 | A-151 | "General counters" lists the champions with at least 0.5% of the games in the role, and those the player plays there | Everything below is a rare pick with numbers that say little. It is the same limit as for lane opponents (A-65) | Small |
 | A-152 | The three at the top of "General counters" need 1,000 public games against the enemy | With 1,000 games a matchup counts half (CNTR-003); with fewer, a rare champion would stand on top by luck | Small |
+| A-153 | The page for comparing is called "Face-off", in German "Duell" | The name was left open; it is short, says what happens there and can be changed with one text | Small |
+| A-154 | A profile begins with this season, all queues and all accounts of the player, each time it is opened | The ticks and filters of the own accounts belong to the area Solo | Small |
+| A-155 | Only Overview and the champion page exist for other players | Pool, counter pick and reality check use own marks, notes and hours, which others do not have here | Small |
