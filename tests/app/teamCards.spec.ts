@@ -172,7 +172,7 @@ test('@spec SCOUT-032.S1 SCOUT-032.S2 SCOUT-032.S3 SCOUT-032.S5 SCOUT-032.S6 SCO
 
   // The page of a player, against the next enemy, opens from Face-off.
   await openAnalysis(page, 'players', 'Alpenfalken')
-  await page.getByRole('main').getByRole('button', { name: /^Murmel / }).first().click()
+  await page.getByRole('main').getByRole('button', { name: /^Murmel (?!·)/ }).first().click()
   await expect(title(page, 'Murmel (Jungle)')).toBeVisible()
   await expect(page.getByRole('main')).toContainText(say('player.against', { name: 'Alpenfalken' }))
   await shoot(app, page, 'cards-player')
@@ -225,7 +225,7 @@ test('@spec SCOUT-031.S1 SCOUT-032.S2 SCOUT-032.S4 without an own team the next 
   await shots(app, page, 'cards-offline')
   // There is no enemy to stand against, so the page has only the own numbers.
   await openAnalysis(page, 'players')
-  await page.getByRole('main').getByRole('button', { name: /^Murmel / }).first().click()
+  await page.getByRole('main').getByRole('button', { name: /^Murmel (?!·)/ }).first().click()
   await expect(title(page, 'Murmel (Jungle)')).toBeVisible()
   await expect(page.locator('.pl-head')).not.toContainText('against')
   await stop()

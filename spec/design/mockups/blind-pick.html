@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blind pick, mockup</title>
+<style>
+@font-face{font-family:'IBM Plex Sans';font-weight:400;src:url('../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2')}
+@font-face{font-family:'IBM Plex Sans';font-weight:500;src:url('../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-500-normal.woff2')}
+@font-face{font-family:'IBM Plex Sans';font-weight:600;src:url('../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2')}
+@font-face{font-family:'IBM Plex Mono';font-weight:400;src:url('../../../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2')}
+@font-face{font-family:'IBM Plex Mono';font-weight:500;src:url('../../../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2')}
+/* Shell and values as in the app (spec/design/tokens.md, src/ui/style.css). No text under 12 px. */
+:root {
+  --ground: #08090d; --frame: #0f1217; --panel: #14181f; --head: #262d39; --raise: #262c36;
+  --line: #232a35; --line-strong: #4b5566; --ink: #e9ebee; --ink-dim: #a9b2bf; --ink-head: #dfe3ea; --ink-mute: #8791a0;
+  --good: #4ba0ff; --bad: #fc6165; --active: #14514a; --accent: #2cc0a6;
+  color-scheme: dark; font: 400 13px/1.45 'IBM Plex Sans', sans-serif; color: var(--ink); background: var(--ground);
+}
+* { box-sizing: border-box; }
+body, h1, h2, h3, p, ul, ol, dl, dd { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+h1 { font-size: 20px; font-weight: 600; line-height: 1.2; } h2 { font-size: 13.5px; font-weight: 600; }
+button, select, input { font: inherit; color: var(--ink); background: var(--raise); border: 1px solid var(--line-strong); border-radius: 3px; height: 28px; padding: 0 10px; }
+button { cursor: pointer; white-space: nowrap; } button:hover:enabled { border-color: #8791a0; } button:disabled { cursor: default; color: var(--ink-dim); }
+button.quiet { background: none; border-color: transparent; color: var(--ink-dim); } button.quiet:hover { color: var(--ink); border-color: var(--line-strong); }
+select { padding: 0 6px; }
+input[type=checkbox] { width: 14px; height: 14px; margin: 0; accent-color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+::placeholder { color: var(--ink-dim); opacity: 1; }
+small { font-size: 12px; } .dim { color: var(--ink-dim); } .good { color: var(--good); } .bad { color: var(--bad); }
+.mono { font-family: 'IBM Plex Mono', monospace; font-size: 12px; }
+.said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+[data-page] { --page: #2cc0a6; --page-ground: #0f3b36; }
+[data-page=pool] { --page: #a78bfa; --page-ground: #2f2558; } [data-page=counter] { --page: #f0914d; --page-ground: #472a12; }
+[data-page=blind] { --page: #5fcbe0; --page-ground: #123c47; } [data-page=reality] { --page: #a9d15e; --page-ground: #2d3b13; }
+.symbol { flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+.shell { display: grid; grid-template: 'side page' minmax(0, 1fr) 'status status' auto / 204px minmax(0, 1fr); height: 100vh; }
+.side { grid-area: side; display: flex; flex-direction: column; min-height: 0; padding: 10px 8px; background: var(--frame); border-right: 1px solid var(--line); }
+.side h2 { padding: 4px 8px; font-size: 12px; font-weight: 500; color: var(--ink-mute); } .nav + h2 { margin-top: 8px; }
+.areas { display: grid; flex: none; grid-template-columns: 1fr 1fr; margin-bottom: 6px; } .areas button { color: var(--ink-dim); background: none; border-radius: 3px 0 0 3px; } .areas button + button { margin-inline-start: -1px; border-radius: 0 3px 3px 0; }
+.areas .on { position: relative; color: var(--ink); background: var(--active); border-color: var(--accent); }
+.nav { flex: none; display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border-radius: 3px; text-decoration: none; color: var(--ink-dim); }
+a.nav:hover { color: var(--ink); } .nav .symbol { width: 20px; height: 20px; padding: 1px; color: var(--page); }
+.nav[aria-current] { font-weight: 600; color: var(--ink); background: var(--page-ground); box-shadow: inset 3px 0 var(--page); }
+.nav[aria-current] .symbol, .pageName .symbol { color: #0b0d12; background: var(--page); border-radius: 3px; }
+.people { display: flex; flex-direction: column; gap: 4px; min-height: 0; margin-top: auto; } .people header { display: flex; align-items: center; justify-content: space-between; } .people .quiet { height: 24px; padding: 0 8px; }
+.people ul { display: grid; gap: 4px; padding: 3px; overflow-y: auto; }
+.who { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; gap: 0 8px; padding: 3px 8px; background: var(--head); border: 1px solid var(--line); border-radius: 3px; }
+.who.off { background: none; } .who .name { height: 22px; padding: 0; overflow: hidden; text-align: start; text-overflow: ellipsis; background: none; border: 0; } .who .name:hover { text-decoration: underline; }
+.who.off .name { color: var(--ink-dim); }
+.status { grid-area: status; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 18px; padding: 4px 14px; font-size: 12px; color: var(--ink-dim); background: var(--frame); border-top: 1px solid var(--line); }
+.source::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-inline-end: 6px; border-radius: 50%; border: 1px solid var(--ink-mute); } .source.works::before { background: #2cc0a6; border-color: #2cc0a6; } .source.fails::before { background: var(--bad); border-color: var(--bad); border-radius: 0; }
+
+.page { grid-area: page; overflow: hidden auto; display: flex; flex-direction: column; gap: 12px; padding: 0 14px 14px; }
+.page > * { flex: none; }
+.hero { position: relative; display: flex; flex-direction: column; gap: 12px; margin: 0 -14px; padding: 0 14px 14px; background: #0b0d18; }
+.hero > :not(.artwork) { position: relative; }
+.artwork { position: absolute; top: 0; right: 0; width: min(900px, 72%); height: 100%; object-fit: cover; object-position: 50% 16%; mask-image: linear-gradient(90deg, transparent, #000 48%), linear-gradient(0deg, transparent, #000 34%); mask-composite: intersect; }
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-height: 46px; margin: 0 -14px; padding: 4px 14px; background: linear-gradient(90deg, var(--page-ground), transparent 62%); border-bottom: 2px solid var(--page); box-shadow: inset 4px 0 var(--page); }
+.pageName { display: flex; align-items: center; gap: 10px; } .pageName .symbol { width: 28px; height: 28px; padding: 4px; } .pageName h1 { color: var(--page); }
+.over, .hero .hint { padding: 2px 6px; margin: -2px -6px; color: #c3cad4; background: rgb(11 13 24 / 0.78); border-radius: 3px; }
+.filters { display: flex; gap: 6px; margin-inline-start: auto; }
+.glass { background: rgb(10 12 18 / 0.9); border-radius: 5px; }
+.numbers { display: flex; flex-wrap: wrap; } .numbers > div { min-width: 96px; padding: 7px 12px 8px; background: rgb(10 12 18 / 0.9); } .numbers > * + * { border-inline-start: 1px solid rgb(255 255 255 / 0.12); }
+.numbers > :first-child { border-radius: 5px 0 0 5px; } .numbers > :last-child { border-radius: 0 5px 5px 0; }
+.numbers .term { display: block; font-size: 12px; color: #b9c1cc; } .numbers strong { display: block; font: 500 19px/1.35 'IBM Plex Mono', monospace; } .numbers small { color: #c3cad4; }
+
+.pickone { display: inline-flex; } .pickone button { position: relative; border-radius: 0; color: var(--ink-dim); } .pickone button + button { margin-inline-start: -1px; } .pickone :first-child { border-radius: 3px 0 0 3px; } .pickone :last-child { border-radius: 0 3px 3px 0; }
+.pickone [aria-pressed=true] { z-index: 1; color: var(--ink); background: var(--active); border-color: var(--accent); } .pickone :focus-visible { z-index: 2; }
+.panel { background: var(--panel); border-radius: 5px; overflow: hidden; }
+.panel > header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 34px; padding: 4px 14px; background: var(--head); } .panel > header button { height: 24px; padding: 0 8px; } .panel > header .hint { font-size: 12px; color: var(--ink-head); }
+.champs { --panel: #1b1735; --head: #43358c; --line: #302a55; } .splits { --panel: #0c262e; --head: #125a6b; --line: #17404a; }
+.note { padding: 14px; color: var(--ink-dim); } .foot { padding: 9px 14px; font-size: 12px; color: var(--ink-dim); }
+table { width: 100%; border-collapse: collapse; } th, td { height: 29px; padding: 0 8px; text-align: start; font-weight: 400; border-bottom: 1px solid var(--line); white-space: nowrap; }
+tr > :first-child { padding-inline-start: 14px; } tr > :last-child { padding-inline-end: 14px; } tbody tr:last-child > * { border-bottom: 0; }
+thead th { font-size: 12px; line-height: 1.1; color: var(--ink-dim); } .number { text-align: end; } td.number { font-family: 'IBM Plex Mono', monospace; font-size: 12px; }
+.sort { height: auto; min-height: 26px; padding: 0; font-size: 12px; line-height: 1.1; text-align: inherit; white-space: inherit; color: var(--ink-dim); background: none; border: 0; } .sort:hover { color: var(--ink); }
+[aria-sort] .sort { color: var(--ink); } [aria-sort] .sort::after { content: '▼' / ''; margin-inline-start: 4px; font-size: 9px; } [aria-sort=ascending] .sort::after { content: '▲' / ''; }
+.champion { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; } .portrait { flex: none; width: 20px; height: 20px; border-radius: 2px; background: var(--raise); }
+.rate { display: inline-block; padding: 0 4px; margin-inline: -4px; line-height: 19px; border-radius: 2px; color: color-mix(in srgb, var(--rate-ink) var(--strength), currentcolor); background: color-mix(in srgb, var(--rate) var(--strength), transparent); }
+.rate.high { --rate: #1b7a3d; --rate-ink: #dcffe5; } .rate.low { --rate: #a8262c; --rate-ink: #ffe4e3; }
+.only { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 14px; border: 1px dashed var(--line-strong); border-radius: 5px; font-size: 12px; color: var(--ink-dim); } .only button { height: 24px; padding: 0 8px; font-size: 12px; }
+.role { display: inline-grid; } .role svg { width: 18px; height: 18px; }
+@media (max-width: 1100px) { .shell { grid-template-columns: 180px minmax(0, 1fr); } }
+@media (max-width: 1180px) { th, td { padding: 0 5px; } .numbers > div { min-width: 84px; padding: 6px 10px 7px; } }
+/* This page */
+.setup { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px 14px; padding: 9px 12px; }
+.setup h2 { font-size: 12.5px; font-weight: 500; color: #c3cad4; }
+.lanes button { display: inline-flex; align-items: center; gap: 6px; } .lanes svg { width: 16px; height: 16px; } .lanes small { color: inherit; }
+.slots { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.slot { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 4px 0 7px; background: #291811; border: 1px solid #8a3d1c; border-radius: 3px; }
+.slot.empty { background: none; border-style: dashed; border-color: #a5643f; } .slot .role svg { width: 16px; height: 16px; color: #ff9d6b; } .slot .portrait { width: 24px; height: 24px; } .slot b { font-weight: 600; }
+.slot select, .slot input { height: 26px; } .slot select { padding: 0 2px; } .slot input { width: 128px; padding: 0 7px; } .out { width: 24px; height: 24px; padding: 0; color: var(--ink-dim); background: none; border-color: transparent; }
+.search { position: relative; } .search ul { position: absolute; z-index: 5; inset: calc(100% + 3px) auto auto 0; width: 200px; max-height: 236px; padding: 4px; overflow-y: auto; background: var(--raise); border: 1px solid var(--line-strong); border-radius: 3px; }
+.search li { display: flex; align-items: center; gap: 7px; height: 28px; padding: 0 6px; border-radius: 2px; cursor: pointer; } .search li:hover, .search [aria-selected=true] { background: var(--active); } .search .none { cursor: default; color: var(--ink-dim); background: none; }
+.hero { z-index: 2; } .hero > .setup { z-index: 2; }
+
+.lead { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; min-height: 104px; }
+.first { display: grid; grid-template-columns: auto minmax(0, auto); align-items: center; gap: 4px 14px; padding: 8px 14px 8px 10px; }
+.first > .portrait { grid-row: span 2; width: 76px; height: 76px; box-shadow: 0 0 0 2px var(--good); } .first p { font-size: 13px; }
+.first .who1 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; } .first .who1 strong { font-size: 38px; font-weight: 600; line-height: 1; letter-spacing: -0.02em; } .first .who1 .v { height: 26px; padding: 0 11px; font-size: 14px; }
+.next { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; } .next .over { margin: 0; } .next .champion { font-weight: 500; }
+.numbers .sum { background: #14514a; } .numbers .sum small, .numbers .sum .term { color: #d5e8e5; }
+.none1 { padding: 10px 14px; max-width: 660px; } .none1 strong { display: block; font-size: 21px; font-weight: 600; line-height: 1.25; } .none1 p { margin-top: 6px; } .none1 .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 9px; }
+
+/* The verdict: word, sign and form say the same as the colour. */
+.v { display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 21px; min-width: 66px; padding: 0 8px; font: 600 12px 'IBM Plex Sans', sans-serif; border-radius: 3px; border: 1px solid transparent; } .v svg { width: 11px; height: 11px; stroke-width: 3; }
+.v.blind { color: #fff; background: #1f5fa8; } .v.ok { color: var(--ink); border-color: #6b7686; } .v.wait { color: #ffc9cb; background: #521a20; border-color: #a8434a; border-style: dashed; } .v.few { min-width: 0; font-weight: 400; color: var(--ink-dim); padding: 0; }
+
+.tabs { display: flex; flex-wrap: wrap; align-items: end; gap: 4px; border-bottom: 1px solid var(--line-strong); }
+.tabs > button { height: 34px; padding: 0 16px; font-size: 14px; background: none; border-color: transparent; border-radius: 3px 3px 0 0; color: var(--ink-dim); } .tabs > [aria-pressed=true] { color: var(--ink); font-weight: 600; background: var(--active); box-shadow: inset 0 -3px var(--accent); }
+.tabs .end { display: flex; align-items: center; gap: 8px; margin: 0 0 4px auto; }
+.list thead th .portrait { width: 18px; height: 18px; } .list thead .foe { display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; } .list thead .foe svg { width: 14px; height: 14px; color: #ff9d6b; display: block; }
+.list .total { font-weight: 500; font-size: 13px; color: #fff; } .list tr.best > * { background: rgb(75 160 255 / 0.13); } .list tr.best > :first-child { box-shadow: inset 3px 0 var(--good); } .list tr.best th { font-weight: 600; }
+.list tr.mine > * { background: rgb(44 192 166 / 0.13); } .list tr.mine > :first-child { box-shadow: inset 3px 0 var(--accent); }
+.pool { margin-inline-start: 8px; padding: 1px 6px; font-size: 12px; font-weight: 500; color: #8ff0dc; border: 1px solid #2cc0a6; border-radius: 3px; }
+.share { display: inline-flex; align-items: center; gap: 8px; } .share i { position: relative; width: 60px; height: 6px; border-radius: 2px; background: linear-gradient(90deg, #ffffff30 35%, transparent 35% 37%, #ffffff30 37% 65%, transparent 65% 67%, #ffffff30 67%); } .share i::after { content: ''; position: absolute; top: -3px; left: calc(var(--at) * 1% - 1.5px); width: 3px; height: 12px; border-radius: 1px; background: #fff; }
+.hit { padding: 1px 5px; margin-inline-end: -5px; border-radius: 2px; } .hit.up { background: rgb(75 160 255 / 0.22); } .hit.down { background: rgb(252 97 101 / 0.2); } .hit.up span { color: #8cc3ff; } .hit.down span { color: #ff9ca0; }
+@media (max-width: 1180px) { .next { order: 1; flex: none; flex-direction: column; align-items: start; } .lead .numbers { order: 2; } .numbers small { display: none; } .share i { display: none; } .first > .portrait { width: 60px; height: 60px; } .first .who1 strong { font-size: 30px; } .lead { gap: 10px 14px; min-height: 0; } .pool { margin-inline-start: 6px; padding: 0 4px; } .lanes button { padding: 0 8px; } .setup { gap: 8px 10px; } .slot input { width: 116px; } }
+@media (max-width: 1100px) { .list .wide { display: none; } .list thead th { white-space: normal; } .list .v { min-width: 58px; padding: 0 6px; } }
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav class="side" id="side" aria-label="Pages"></nav>
+  <main class="page" id="page" data-page="blind"></main>
+  <footer class="status"><span>Patch 16.24</span><span>Mockup. Player and all numbers are invented. "Countered" and "picked blind" are worked out as in the app.</span></footer>
+</div>
+<p class="said" role="status" id="say"></p>
+<script>
+'use strict'
+const RN = { TOP: 'Top', JUNGLE: 'Jungle', MIDDLE: 'Mid', BOTTOM: 'Bot', UTILITY: 'Support' }, ROLES = Object.keys(RN)
+/* Names and pictures come from Data Dragon. */
+const FILES = { 'Jarvan IV': 'JarvanIV', "Bel'Veth": 'Belveth', "Kai'Sa": 'Kaisa', "Kha'Zix": 'Khazix', LeBlanc: 'Leblanc', Wukong: 'MonkeyKing', 'Renata Glasc': 'Renata' }
+const file = (c) => FILES[c] ?? c.replace(/[ '.]/g, '')
+const img = (c, k = 'portrait') => `<img class="${k}" alt="" src="https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/${file(c)}.png">`
+const splash = (c) => `<img class="artwork" alt="" src="https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${file(c)}_0.jpg">`
+const pic = (c) => `<span class="champion">${img(c)}<span>${c}</span></span>`
+const svg = (inside) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">${inside}</svg>`, faint = 'stroke-opacity=".32"'
+const ICON = {
+  TOP: svg(`<path ${faint} d="M21 8v13H8"/><path stroke-width="4" d="M3 20V3h17"/>`), JUNGLE: svg('<path fill="currentColor" stroke="none" transform="scale(.706)" d="M25,3c-2.128,3.3-5.147,6.851-6.966,11.469A42.373,42.373,0,0,1,20,20a27.7,27.7,0,0,1,1-3C21,12.023,22.856,8.277,25,3ZM13,20c-1.488-4.487-4.76-6.966-9-9,3.868,3.136,4.422,7.52,5,12l3.743,3.312C14.215,27.917,16.527,30.451,17,31c4.555-9.445-3.366-20.8-8-28C11.67,9.573,13.717,13.342,13,20Zm8,5a15.271,15.271,0,0,1,0,2l4-4c0.578-4.48,1.132-8.864,5-12C24.712,13.537,22.134,18.854,21,25Z"/>'),
+  MIDDLE: svg(`<path ${faint} d="M3 14V3h11M21 10v11H10"/><path stroke-width="4" d="M4 20 20 4"/>`), BOTTOM: svg(`<path ${faint} d="M3 16V3h13"/><path stroke-width="4" d="M4 21h17V4"/>`),
+  UTILITY: svg('<path fill="currentColor" stroke="none" d="M12 2l3 3-3 4-3-4zM1 7h7l3 4-2 3-3-1 1-2zM23 7h-7l-3 4 2 3 3-1-1-2zM12 11l3 9-3 3-3-3z"/>'),
+}
+const roleIcon = (r) => `<span class="role" title="${RN[r]}">${ICON[r]}</span>`
+const sym = (d) => `<svg class="symbol" viewBox="0 0 20 20" aria-hidden="true">${d}</svg>`
+const PAGES = [
+  ['Analyse', [['overview', 'Profile', '<path d="M3 15a7.5 7.5 0 1 1 14 0"/><path d="M10 13l3.2-4.4"/><circle cx="10" cy="13.4" r="1.5" fill="currentColor"/>', 'profile.html'], ['statistics', 'Statistics', '<path d="M4 16.5v-5M8 16.5V7M12 16.5v-7M16 16.5v-13" stroke-width="2.4"/>']]],
+  ['Champions', [['pool', 'Champion pool', '<rect x="3" y="3" width="6" height="6" rx="1" fill="currentColor"/><rect x="11.5" y="3" width="5.5" height="6" rx="1"/><rect x="3" y="11.5" width="6" height="5.5" rx="1"/><rect x="11.5" y="11.5" width="5.5" height="5.5" rx="1" fill="currentColor"/>'], ['counter', 'Counter pick', '<path d="M3.5 3.5l10 10M16.5 3.5l-10 10M10.8 15.8l5-5M4.2 10.8l5 5M14 14l2.8 2.8M6 14l-2.8 2.8"/>'], ['blind', 'Blind pick', '<path d="M2.5 8c2 3 4.6 4.3 7.5 4.300s5.5-1.3 7.5-4.3"/><path d="M4.7 11l-1.7 2.300M8 12.300l-.7 2.900M12 12.300l.7 2.900M15.3 11l1.7 2.3"/>', 'blind-pick.html']]],
+  ['Me', [['reality', 'Reality check', '<path d="M4.5 2.5h11M4.5 17.5h11M6 2.5c0 4 1.5 5.5 4 7.5 2.5-2 4-3.5 4-7.5M6 17.5c0-4 1.5-5.5 4-7.5 2.5 2 4 3.5 4 7.5"/>']]],
+]
+const pageName = (id) => { const [, name, d] = PAGES.flatMap(([, list]) => list).find(([k]) => k === id); return `<div class="pageName">${sym(d)}<h1>${name}</h1></div>` }
+const nav = (id) => `<div class="areas" role="group" aria-label="Area"><button class="on" aria-pressed="true">Solo</button><button disabled aria-pressed="false">Team</button></div>${PAGES.map(([group, list]) => `<h2>${group}</h2>${list.map(([k, name, d, to]) => k === id ? `<a class="nav" data-page="${k}" href="#" aria-current="page">${sym(d)}<span>${name}</span></a>` : to ? `<a class="nav" data-page="${k}" href="${to}">${sym(d)}<span>${name}</span></a>` : `<span class="nav" data-page="${k}">${sym(d)}<span>${name}</span></span>`).join('')}`).join('')}`
+const r1 = (x) => Math.round(x * 10) / 10 + 0, big = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\'')
+const plus = (x, d = 1) => { const v = +x.toFixed(d); return `<span class="${v > 0 ? 'good' : v < 0 ? 'bad' : ''}">${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(d)}</span>` }
+/* Colour of a win rate as in the app: strongest from 35 and 65% on, half of it with 10 games. */
+const rate = (w, n, d = 1) => { const v = 100 * w / n; return `<span class="rate ${v >= 50 ? 'high' : 'low'}" style="--strength:${Math.round(100 * Math.min(1, Math.abs(v - 50) / 15) * n / (n + 10))}%">${v.toFixed(d)}%</span>` }
+const rng = (text) => { let h = 2166136261; for (const c of text) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); h ^= h >>> 13; return (h >>> 0) / 4294967296 }
+const choice = (label, name, options, value) => `<span class="pickone" role="group" aria-label="${label}">${options.map(([v, text, say]) => `<button data-k="${name} ${v}" data-${name}="${v}" aria-pressed="${v === value}"${say ? ` aria-label="${say}"` : ''}>${text}</button>`).join('')}</span>`
+/* Everything is drawn again after a click. The keyboard stays where it was. */
+function keepFocus(work) { const k = document.activeElement?.dataset?.k; work(); if (k) document.querySelector(`[data-k="${CSS.escape(k)}"]`)?.focus({ preventScroll: true }) }
+/* Invented. Name, how far its matchups are apart, how strong it is (points), games of everybody in thousands.
+   Letters: m mobile, i immobile, a sustained damage, b burst, c CC that stops a dive, t tank, d dives, h hook or engage, p protects, o outranges. */
+const LIST = {
+  TOP: `Ornn 1.15 .6 121 tha,Shen 1.25 .8 96 tcp,Gnar 1.24 .1 88 ma,Malphite 2.3 .9 104 thb,Aatrox 1.35 .2 236 mda,Renekton 1.4 -.6 91 dbc,K'Sante 1.32 -1.2 112 tma,Sett 1.6 .5 118 ca,Jayce 1.6 -1 97 ob,Kennen 1.7 .1 38 bh,Mordekaiser 1.7 .7 143 ia,Camille 1.7 .3 131 mdb,Gwen 1.7 -.4 86 ma,Darius 1.8 .3 158 ia,Jax 1.8 .4 149 mda,Riven 1.9 .1 126 mdb,Fiora 2 .5 117 ma,Irelia 2.2 -.3 108 mda,Teemo 2.2 .5 92 oi,Quinn 1.9 1 9.1 mb`,
+  JUNGLE: `Sejuani 1 .2 84 thdc,Jarvan IV 1.1 .4 168 dhb,Lee Sin 1.15 -.4 287 mdb,Vi 1.2 .6 142 dhc,Viego 1.2 -.1 231 mda,Wukong 1.24 .7 79 dhb,Zac 1.22 .8 71 thdc,Nocturne 1.3 .9 133 db,Graves 1.3 -.3 171 mb,Lillia 1.35 .1 98 ma,Elise 1.4 -.5 67 db,Kha'Zix 1.45 .3 164 mdb,Nidalee 1.5 -1.1 88 mo,Kindred 1.5 .2 74 ma,Bel'Veth 1.6 .4 57 ma,Karthus 1.6 .3 49 ia,Rengar 1.7 -.2 78 db,Ivern .9 1.2 8.7 p`,
+  MIDDLE: `Ahri 1.1 .6 312 mbc,Orianna 1.2 .4 178 iac,Aurora 1.24 .1 121 mb,Viktor 1.25 .2 196 iab,Hwei 1.35 -.1 143 io,Lissandra 1.35 .4 58 ch,Twisted Fate 1.36 0 87 ich,Azir 1.4 -.8 134 ma,Syndra 1.45 .1 167 ibc,Taliyah 1.5 .5 62 co,Anivia 1.5 1 51 ic,LeBlanc 1.55 -.6 188 mbd,Yone 1.6 -.2 274 mad,Malzahar 1.6 .9 83 ica,Galio 1.7 .6 77 tch,Sylas 1.75 .2 219 mbd,Akali 1.8 -.9 201 mbd,Vex 1.9 .5 72 ibc,Zed 2 -.1 206 mbd,Yasuo 2.1 -.3 243 mad,Fizz 2.1 .4 109 mbd,Kassadin 2.4 .3 93 mbd,Zilean 1.2 1.1 7.2 pc,Tristana 1.5 -.4 8.4 mad`,
+  BOTTOM: `Ezreal 1 -.6 421 mo,Kai'Sa 1.15 .2 398 mad,Jhin 1.2 .7 356 iob,Jinx 1.24 .6 387 ia,Xayah 1.3 0 121 iac,Ashe 1.3 .5 244 ioc,Miss Fortune 1.35 .8 268 ib,Caitlyn 1.4 -.2 334 io,Sivir 1.4 .4 132 ia,Lucian 1.5 -.3 201 mb,Kalista 1.5 -.9 74 ma,Twitch 1.6 .6 118 ia,Vayne 1.7 .3 186 ma,Draven 1.7 .1 129 ib,Samira 1.9 .2 143 mdb,Nilah 2 1 36 mda,Ziggs 1.4 .9 9.4 io`,
+  UTILITY: `Karma 1.1 .1 176 op,Nami 1.15 .7 234 pc,Milio 1.2 .8 141 pc,Lulu 1.25 .5 262 pc,Rakan 1.3 .4 138 mh,Thresh 1.32 .1 316 hc,Bard 1.33 .6 127 mh,Janna 1.35 1 118 pc,Renata Glasc 1.4 .3 49 pc,Braum 1.4 .4 113 tpc,Alistar 1.42 .2 92 thc,Nautilus 1.5 .3 298 thc,Lux 1.5 -.4 187 ob,Leona 1.6 .6 221 thd,Morgana 1.6 .1 129 pc,Blitzcrank 1.8 .7 163 h,Pyke 1.9 -.2 124 mhd,Taric 1.6 1.3 9.8 tpc`,
+}
+const C = {}, OF = {}
+for (const r of ROLES) OF[r] = LIST[r].split(',').map((x) => { const [, name, apart, strong, games, has] = /^(.+?) ([\d.]+) (-?[\d.]+) ([\d.]+) (\w+)$/.exec(x); C[name] ??= has; return { name, apart: +apart, strong: +strong, games: +games * 1000 } })
+/* My pool: games and wins on it in this role, the same as in profile.html. My average is that of all games there. */
+const AVERAGE = 52.7, MAIN = 'MIDDLE'
+const MINE = { MIDDLE: { Ahri: [92, 51], Orianna: [41, 22], Viktor: [33, 16], Sylas: [28, 16], Syndra: [21, 9], Yasuo: [17, 8], Zilean: [12, 7] }, TOP: { Gwen: [26, 13], Fiora: [36, 21], Riven: [19, 10], Irelia: [24, 12] }, JUNGLE: {}, BOTTOM: { "Kai'Sa": [31, 17], Ezreal: [22, 10], Samira: [14, 8] }, UTILITY: { Nautilus: [14, 7], Thresh: [11, 6], Pyke: [9, 5] } }
+/* Played, but not in the pool. */
+const OTHER = { JUNGLE: { Vi: [5, 2], Viego: [4, 2] } }
+
+const S = { lane: MAIN, slots: [], tab: 'mine', only: 'all', sort: 'verdict', down: true }
+/* As in src/core/blind.ts: countered from 2 points behind on, by one of seven champions somebody can answer with. */
+const below = (z) => { const x = Math.abs(z) / Math.SQRT2, t = 1 / (1 + 0.3275911 * x), tail = ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x) / 2; return z < 0 ? tail : 1 - tail }
+const counteredBy7 = (apart) => Math.round(100 * (1 - (1 - below(-2 / apart)) ** 7)), lost = (apart) => 1.35218 * apart
+/* Points into somebody of another role: invented from what both can do. Null: no public numbers. */
+function into(me, them, role) {
+  const a = C[me], b = C[them], has = (k) => a.includes(k), foe = (k) => b.includes(k)
+  if (rng(`${me}?${them}`) < 0.05) return null
+  let x = 1.3 * (rng(`${me}/${them}`) - 0.5)
+  if (foe('d')) x += (has('i') ? -1.2 : 0) + (has('m') ? 0.3 : 0) + (has('c') ? 0.8 : 0) + (has('t') ? 0.4 : 0)
+  if (foe('t')) x += (has('a') ? 1 : 0) + (has('b') ? -0.9 : 0)
+  if (foe('i')) x += (has('d') ? 0.9 : 0) + (has('b') ? 0.5 : 0)
+  if (foe('h')) x += (has('m') ? 0.5 : 0) + (has('i') ? -0.6 : 0)
+  if (foe('p')) x += (has('b') || has('d') ? -0.7 : 0) + (has('a') ? 0.3 : 0)
+  if (foe('o')) x += (has('d') ? 0.5 : 0) + (has('i') ? -0.3 : 0)
+  return r1(x * (role === 'JUNGLE' ? 1 : 0.7))
+}
+/* Their picks that count. Whoever plays my lane is a counter pick, so that one waits until I change the lane. */
+const shown = () => S.slots.filter(({ role }) => role !== S.lane), picks = () => shown().filter(({ champion }) => champion)
+const freeRoles = () => ['JUNGLE', 'BOTTOM', 'UTILITY', 'TOP', 'MIDDLE'].filter((r) => r !== S.lane && !S.slots.some(({ role }) => role === r))
+function tidy() {
+  S.slots = S.slots.filter(({ role, champion }) => champion || role !== S.lane)
+  if (shown().length === 0) S.slots.push({ role: freeRoles()[0], champion: null })
+}
+/* Every part is rounded before it is added, so that the parts shown add up. */
+function row(one, own, counts) {
+  const isFew = one.games < 10000, countered = isFew ? null : counteredBy7(one.apart), verdict = isFew ? 'few' : countered < 35 ? 'blind' : countered >= 65 ? 'wait' : 'ok'
+  const blind = isFew ? null : r1(50 + one.strong - lost(one.apart)), you = own && counts ? r1((own[0] / (own[0] + 200)) * (100 * own[1] / own[0] - AVERAGE)) : null
+  const vs = picks().map(({ role, champion }) => (isFew ? null : into(one.name, champion, role))), sum = r1(vs.reduce((s, v) => s + (v ?? 0), 0))
+  return { ...one, own, countered, verdict, blind, you, vs, sum, total: isFew ? null : r1(blind + (you ?? 0) + sum), hard: sum <= -2 }
+}
+function rowsOf(tab) {
+  const own = MINE[S.lane], also = OTHER[S.lane] ?? {}, gone = picks().map(({ champion }) => champion)
+  return OF[S.lane].filter(({ name }) => !gone.includes(name) && (tab === 'general' || own[name])).map((one) => ({ ...row(one, own[one.name] ?? also[one.name], tab === 'mine'), pool: !!own[one.name] }))
+}
+const GROUP = { blind: 0, ok: 1, wait: 2, few: 3 }
+const ranked = (rows) => [...rows].sort((a, b) => GROUP[a.verdict] - GROUP[b.verdict] || a.hard - b.hard || b.total - a.total || a.name.localeCompare(b.name))
+/* Picked blind it has to be safe, and what they have already must not be bad for it. Else nothing is recommended. */
+const isGood = (x) => x.verdict === 'blind' && !x.hard
+
+const SIGN = { blind: '<path d="M4 13l5 5L20 6"/>', ok: '<circle cx="12" cy="12" r="7"/>', wait: '<path d="M5 5l14 14M19 5L5 19"/>' }
+const verdict = (v) => v === 'few' ? '<span class="v few">too few games</span>' : `<span class="v ${v}">${svg(SIGN[v])}${v}</span>`
+const pc = (x) => (x === null ? '<span class="dim">–</span>' : `${x.toFixed(1)}%`)
+
+function setup() {
+  const slots = shown(), full = slots.length >= 4, waiting = S.slots.find(({ role, champion }) => role === S.lane && champion)
+  const one = (s) => {
+    const i = S.slots.indexOf(s)
+    if (s.champion) return `<span class="slot">${roleIcon(s.role)}<span class="said">${RN[s.role]}</span>${img(s.champion)}<b>${s.champion}</b><button class="out" data-k="out ${s.role}" data-out="${i}" aria-label="Take out ${s.champion}, ${RN[s.role]}">✕</button></span>`
+    const options = ROLES.filter((r) => r === s.role || freeRoles().includes(r))
+    return `<span class="slot empty">${roleIcon(s.role)}<select data-k="role ${i}" data-role="${i}" aria-label="Role of this pick">${options.map((r) => `<option value="${r}" ${r === s.role ? 'selected' : ''}>${RN[r]}</option>`).join('')}</select>
+      <span class="search"><input data-k="find ${i}" data-find="${i}" role="combobox" autocomplete="off" aria-autocomplete="list" aria-expanded="false" aria-controls="found${i}" aria-label="Their ${RN[s.role]}, optional" placeholder="not picked yet"><ul id="found${i}" role="listbox" tabindex="-1" aria-label="Champions" hidden></ul></span>${slots.length > 1 ? `<button class="out" data-k="out ${s.role}" data-out="${i}" aria-label="Remove the empty place, ${RN[s.role]}">✕</button>` : ''}</span>`
+  }
+  return `<section class="setup glass" aria-label="What is known"><h2>My lane</h2><div><span class="pickone lanes" role="group" aria-label="My lane">${ROLES.map((r) => `<button data-k="lane ${r}" data-lane="${r}" aria-pressed="${r === S.lane}">${ICON[r]}${RN[r]}${r === MAIN ? ' <small>(main)</small>' : ''}</button>`).join('')}</span></div>
+    <h2>Enemy picks so far</h2><div class="slots">${slots.map(one).join('')}${full ? '' : '<button data-k="more" data-more>+ Add pick</button>'}${picks().length ? '<button class="quiet" data-k="clear" data-clear>Clear</button>' : ''}${waiting ? `<small class="dim">Their ${RN[S.lane]} is ${waiting.champion}: that is a counter pick, so it does not count here.</small>` : ''}</div></section>`
+}
+const plain = (x) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x).toFixed(1)}`
+function reasons(x) {
+  const own = MINE[S.lane][x.name], list = [`${x.countered}% countered`]
+  for (const [word, fits] of [['good', (v) => v >= 0.5], ['even', (v) => v !== null && Math.abs(v) < 0.5], ['bad', (v) => v !== null && v <= -0.5], ['no numbers', (v) => v === null]]) {
+    const found = picks().filter((_, i) => fits(x.vs[i])).map(({ champion }) => champion)
+    if (found.length) list.push(`${word} into ${found.join(', ')}`)
+  }
+  list.push(own ? `${own[0]} games, ${(100 * own[1] / own[0]).toFixed(1)}% WR` : 'not in your pool')
+  return list.join(' · ')
+}
+const general = '<div class="row"><button data-k="go" data-tab="general">Blind picks in general</button></div>'
+function lead(rows) {
+  const isMine = S.tab === 'mine', best = rows.find(isGood), lane = RN[S.lane]
+  if (!rows.length) return `<section class="lead" aria-label="Recommendation"><div class="none1 glass"><strong>No champion in your pool for ${lane}.</strong>${general}</div></section>`
+  if (!best) {
+    const least = rows[0], why = least.verdict === 'blind' ? `${least.countered}% countered, but ${plain(least.sum)} into their picks` : least.verdict === 'few' ? '' : reasons(least)
+    return `<section class="lead" aria-label="Recommendation"><div class="none1 glass"><strong>No good blind pick ${isMine ? 'in your pool ' : ''}for ${lane}. Pick late.</strong><p>Least bad: ${pic(least.name)} &nbsp;${verdict(least.verdict)} &nbsp;<span class="dim">${why}</span></p>${isMine ? general : ''}</div></section>`
+  }
+  const parts = [`<div><span class="term">Picked blind</span><strong>${best.blind.toFixed(1)}%</strong><small>WR of everybody</small></div>`]
+  if (best.you !== null) parts.push(`<div><span class="term">You on it</span><strong>${plus(best.you)}</strong><small>own results</small></div>`)
+  picks().forEach(({ role, champion }, i) => parts.push(`<div><span class="term">Into ${champion}</span><strong>${best.vs[i] === null ? '–' : plus(best.vs[i])}</strong><small>${RN[role]}${best.vs[i] === null ? ', unknown' : ''}</small></div>`))
+  parts.push(`<div class="sum"><span class="term">Total</span><strong>${best.total.toFixed(1)}%</strong><small>WR to expect</small></div>`)
+  const others = rows.filter((x) => x !== best && isGood(x)).slice(0, 2), mine = isMine || MINE[S.lane][best.name] ? null : ranked(rowsOf('mine')).find(isGood)
+  const gap = (x) => { const d = r1(best.total - x.total); return `${pic(x.name)} <span class="dim">${d === 0 ? 'the same' : d < 2 ? `${d.toFixed(1)} less, a tie` : `${d.toFixed(1)} less`}</span>` }
+  return `<section class="lead" aria-label="Recommendation"><div class="first glass">${img(best.name)}<div class="who1"><strong>${best.name}</strong>${verdict('blind')}</div><p>${reasons(best)}</p></div><div class="numbers">${parts.join('')}</div>
+    <p class="next">${others.length ? others.map((x, i) => `<span class="over">${i ? '' : 'Next: '}${gap(x)}</span>`).join('') : '<span class="over">No second good blind pick.</span>'}${mine ? `<span class="over">Best of your pool: ${pic(mine.name)}</span>` : ''}</p></section>`
+}
+/* Key, heading, value to sort by, meaning, name for screen readers, class. */
+const COLUMNS = () => [
+  ['name', 'Champion', (x) => x.name, 'Sorts by name.'], ['verdict', 'Verdict', (x) => -GROUP[x.verdict], 'Below 35% countered: blind. From 65% on: wait. Within a verdict the best total comes first.'], ['countered', 'Countered', (x) => x.countered, 'How likely a clear counter is picked into it, by somebody who plays seven champions.'],
+  ['blind', 'Picked blind', (x) => x.blind, 'WR of everybody when the lane opponent answers with the best of seven champions.'],
+  ...picks().map(({ role, champion }, i) => [`vs${i}`, `<span class="foe">${ICON[role]}${img(champion)}</span>`, (x) => x.vs[i], `Points into ${champion} (${RN[role]}), from public numbers.`, `Into ${champion}, ${RN[role]}`]),
+  ...(S.tab === 'mine' ? [['you', 'You on it', (x) => x.you, `Your WR on it against your average of ${AVERAGE}%. Few games count little, 200 count half.`]] : []),
+  ['games', S.tab === 'mine' ? 'Games' : 'Your games', (x) => x.own?.[0] ?? null, 'Your ranked games on it in this role.'], ['wr', S.tab === 'mine' ? 'WR' : 'Your WR', (x) => (x.own ? x.own[1] / x.own[0] : null), 'Your win rate on it.'],
+  ...(S.tab === 'mine' ? [] : [['all', 'All games', (x) => x.games, 'Games of everybody behind the numbers. Below 10,000 there is no verdict.', '', 'wide']]),
+  ['total', 'Total', (x) => x.total, 'WR to expect: the sum of the parts in this row.'],
+]
+function table(all) {
+  const best = all.find(isGood), rows = S.only === 'mine' && S.tab === 'general' ? all.filter(({ pool }) => pool) : all, columns = COLUMNS(), by = columns.find(([k]) => k === S.sort) ?? columns[1]
+  const sorted = by[0] === 'verdict' ? (S.down ? rows : [...rows].reverse()) : [...rows].sort((a, b) => { const [x, y] = [by[2](a), by[2](b)]; if (x === null || y === null) return (x === null) - (y === null); return (typeof x === 'string' ? x.localeCompare(y) : x - y) * (S.down ? -1 : 1) })
+  const head = columns.map(([k, text, , meaning, say, more]) => `<th class="${['name', 'verdict'].includes(k) ? '' : 'number'} ${more ?? ''}"${by[0] === k ? ` aria-sort="${S.down ? 'descending' : 'ascending'}"` : ''}><button class="sort" data-k="sort ${k}" data-sort="${k}" title="${meaning}"${say ? ` aria-label="${say}"` : ''}>${text}</button></th>`).join('')
+  const hit = (v) => (v === null ? '<span class="dim" title="No public numbers, counts 0">–</span>' : `<span class="hit ${v >= 1 ? 'up' : v <= -1 ? 'down' : ''}">${plus(v)}</span>`)
+  const line = (x) => `<tr class="${S.tab === 'general' && x.pool ? 'mine' : S.tab === 'mine' && x === best ? 'best' : ''}"><th scope="row">${pic(x.name)}${S.tab === 'general' && x.pool ? '<span class="pool"><span class="wide">in your </span>pool</span>' : ''}</th><td>${verdict(x.verdict)}</td>
+    <td class="number">${x.countered === null ? '<span class="dim">–</span>' : `<span class="share"><i style="--at:${x.countered}"></i>${x.countered}%</span>`}</td><td class="number">${pc(x.blind)}</td>${x.vs.map((v) => `<td class="number">${hit(v)}</td>`).join('')}${S.tab === 'mine' ? `<td class="number">${plus(x.you)}</td>` : ''}
+    <td class="number">${x.own ? x.own[0] : '<span class="dim">–</span>'}</td><td class="number">${x.own ? rate(x.own[1], x.own[0]) : '<span class="dim">–</span>'}</td>${S.tab === 'general' ? `<td class="number wide">${big(x.games)}</td>` : ''}<td class="number total">${pc(x.total)}</td></tr>`
+  const title = S.tab === 'mine' ? `Your ${RN[S.lane]} pool, picked blind` : `Every ${RN[S.lane]} champion, picked blind`
+  const text = S.tab === 'mine' ? 'Total = picked blind + you on it + points into each of their picks.' : 'Total = picked blind + points into each of their picks. Public numbers only, your results do not count here.'
+  return `<section class="panel champs" aria-label="${title}"><header><h2>${title}</h2><span class="hint">below 35% countered: blind, from 65% on: wait</span></header>${rows.length ? `<table class="list"><thead><tr>${head}</tr></thead><tbody>${sorted.map(line).join('')}</tbody></table>` : `<p class="note">No champion in your pool for ${RN[S.lane]}.</p>`}<p class="foot">${text} "–": no public numbers, counts 0.</p></section>`
+}
+const page = document.getElementById('page')
+function draw() {
+  tidy()
+  const top = page.scrollTop, rows = ranked(rowsOf(S.tab)), best = rows.find(isGood), show = best ?? rows[0], own = rowsOf('mine').length
+  keepFocus(() => {
+    page.innerHTML = `<header class="hero">${show ? splash(show.name) : ''}<div class="top">${pageName('blind')}<p class="hint">you pick first in your lane${picks().length ? ', some of their picks are in' : ''}</p></div>${setup()}${lead(rows)}</header>
+    <div class="tabs" role="group" aria-label="Which champions">${[['mine', 'From my pool'], ['general', 'In general']].map(([k, t]) => `<button data-k="tab ${k}" data-tab="${k}" aria-pressed="${S.tab === k}">${t}</button>`).join('')}${S.tab === 'general' ? `<span class="end">${choice('Which champions are listed', 'only', [['all', `All ${rows.length}`], ['mine', `In my pool ${own}`]], S.only)}</span>` : ''}</div>
+    ${rows.length ? table(rows) : ''}
+    <p class="only">Only in this preview, jump to: ${[['MIDDLE', 'a good one, Mid'], ['TOP', 'nothing good in the pool, Top'], ['JUNGLE', 'no pool, Jungle']].map(([r, t]) => `<button data-k="jump ${r}" data-jump="${r}">${t}</button>`).join('')}</p>`
+    page.scrollTop = top
+  })
+  document.getElementById('say').textContent = best ? `${best.name}, ${best.total.toFixed(1)}%, ${RN[S.lane]}` : `No good blind pick, ${RN[S.lane]}`
+}
+/* The search of a champion: those of the role first, all others when something is typed. */
+function find(input, at = 0) {
+  const only = (n) => n.toLowerCase().replace(/[^a-z]/g, ''), text = only(input.value), { role } = S.slots[input.dataset.find], taken = picks().map(({ champion }) => champion)
+  const names = [...new Set([...OF[role].map(({ name }) => name).sort(), ...(text ? Object.keys(C).sort() : [])])], found = names.filter((n) => !taken.includes(n) && only(n).includes(text)).sort((a, b) => (text ? only(b).startsWith(text) - only(a).startsWith(text) : 0))
+  const list = input.nextElementSibling, i = found.length ? (at + found.length) % found.length : -1
+  list.innerHTML = found.map((n, j) => `<li id="${list.id}-${j}" role="option" aria-selected="${j === i}" data-pick="${n}">${img(n)}${n}</li>`).join('') || '<li class="none">No champion found</li>'
+  list.hidden = false; list.dataset.at = i; input.setAttribute('aria-expanded', 'true')
+  if (i >= 0) { input.setAttribute('aria-activedescendant', `${list.id}-${i}`); list.scrollTop = i * 28 - 100 } else input.removeAttribute('aria-activedescendant')
+}
+function close(input) { input.nextElementSibling.hidden = true; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant') }
+const focus = (...keys) => { for (const k of keys) { const el = document.querySelector(`[data-k="${k}"]`); if (el) return el.focus({ preventScroll: true }) } }
+function pick(input, name) { S.slots[input.dataset.find].champion = name; draw(); focus('more', 'clear') }
+const isFind = (e) => e.target.dataset?.find !== undefined
+page.addEventListener('focusin', (e) => isFind(e) && find(e.target))
+page.addEventListener('focusout', (e) => isFind(e) && e.target.isConnected && close(e.target))
+page.addEventListener('input', (e) => isFind(e) && find(e.target))
+page.addEventListener('keydown', (e) => {
+  if (!isFind(e)) return
+  const list = e.target.nextElementSibling, at = +list.dataset.at
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); find(e.target, list.hidden ? 0 : at + (e.key === 'ArrowDown' ? 1 : -1)) }
+  else if (e.key === 'Enter' && !list.hidden && at >= 0) { e.preventDefault(); pick(e.target, list.children[at].dataset.pick) }
+  else if (e.key === 'Escape') close(e.target)
+})
+page.addEventListener('mousedown', (e) => { const li = e.target.closest('.search li'); if (!li) return; e.preventDefault(); if (li.dataset.pick) pick(li.closest('.search').querySelector('input'), li.dataset.pick) })
+page.addEventListener('change', (e) => { const i = e.target.dataset.role; if (i === undefined) return; S.slots[i].role = e.target.value; draw() })
+page.addEventListener('click', (e) => {
+  if (isFind(e)) { if (e.target.nextElementSibling.hidden) find(e.target); return }
+  const d = e.target.closest('button')?.dataset
+  if (!d) return
+  let then = []
+  if (d.lane) S.lane = d.lane
+  else if (d.jump) { Object.assign(S, { lane: d.jump, tab: 'mine', slots: [], sort: 'verdict', down: true }); page.scrollTop = 0 }
+  else if (d.tab) { Object.assign(S, { tab: d.tab, sort: 'verdict', down: true }); then = [`tab ${d.tab}`] }
+  else if (d.only) S.only = d.only
+  else if (d.sort) { if (S.sort === d.sort) S.down = !S.down; else { S.sort = d.sort; S.down = d.sort !== 'name' && d.sort !== 'countered' } }
+  else if ('more' in d) { S.slots.push({ role: freeRoles()[0], champion: null }); then = [`find ${S.slots.length - 1}`] }
+  else if (d.out) { S.slots.splice(+d.out, 1); then = ['more'] }
+  else if ('clear' in d) { S.slots = S.slots.filter(({ role }) => role === S.lane); then = ['more'] }
+  else return
+  draw()
+  if (then.length) focus(...then)
+})
+document.getElementById('side').innerHTML = nav('blind')
+draw()
+</script>
+</body>
+</html>

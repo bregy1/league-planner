@@ -1,23 +1,24 @@
-# CR-0038 Laning and win condition
+# CR-0038 Lanes and win condition in the draft
 
 - **Type:** change · **Status:** draft · **Opened:** 2026-12-31
-- **Intent:** Face-off says how the lanes go, where the jungler plays, and how the game is won or lost.
+- **Intent:** The draft shows live who wins which lane, and with all ten picked how the game is won or lost.
 
 ## Why
 
 The boss, 2026-12-31: "Instead of 'lanes and strength' we have 'laning' and then we have a new tab 'win condition'. The laning compares matchups and win rates and tries to apply the volatile label, it gives as much info as possible, mostly also for jungle and mid to know where to go for. … For win condition: for literally winning the match. Or technically, things we cannot let happen or we lose."
 
-Preview: `design/mockups/laning.html`. The boss on it: "The laning box looks good", with the texts written for diamond and above.
+After the first preview, the same day: "The laning category is nice, but I think it would belong to the actual match? So it needs 10 champs picked to actually work out. … Also win condition belongs there. So we need to keep things small and easy, with best info for it. The who wins which lane should be a live view visible on drafter. As a help! Win condition is something which can be seen once all champs are picked, like fast and best infos needed for the match."
+
+Preview: `design/mockups/live-match.html`.
 
 ## What changes
 
-1. The part "Lanes and strengths" of SCR-facts becomes "Laning": jungle gameplan, jungle matchup, a table of the lanes, and the answers for the chosen lane. The champions of the ten can be swapped to try something.
-2. A new part "Win condition": how we win, how we lose, drakes, what lane wins are worth, who can 1v9, tempo and Baron. What each team brings moves here.
-3. Every statement says where it comes from: our data, public win rates, a label, or guides.
-4. What was worked out is kept on the PC, with "Refresh" and the time. Whether the other team is still being loaded stands in its box.
-
-5. A simple map of the Rift shows who wins which lane, with the percentages of both sides (the boss, 2026-12-31: "draw like a very basic League Rift, just the lanes, and show the percentage for both sides").
-6. Players in texts have the symbol of their lane and lead to their profile.
+1. In the draft on SCR-match a small map of the Rift shows who wins which lane, with the percentages of both sides. It fills in with every pick; a lane says "waiting" until both sides of it are there.
+2. A row of the advice says how the lane would go with this pick.
+3. With all ten picked, the plan of today (SCOUT-026) gives way to: how we win, how we lose, the jungle gameplan, first drake, and whether to close early. Short enough for the loading screen.
+4. Players in texts have the symbol of their lane and lead to their profile.
+5. The part "Lanes and strengths" of SCR-facts goes (CR-0039 says what stands there instead).
+6. Tables such as what a drake or a won lane is worth go into "How it is calculated" in the Library, not here.
 
 ## What the statements rest on
 
@@ -39,18 +40,18 @@ Tested on 4,016 stored matches, learned on one half and checked on the other (`n
 
 ## Affected
 
-- **IDs:** ADDED SCOUT-042 to SCOUT-047 · MODIFIED SCOUT-028 · REMOVED SCOUT-027
-- **Screens:** SCR-facts
+- **IDs:** ADDED SCOUT-042 to SCOUT-044, SCOUT-047 · MODIFIED SCOUT-026 · REMOVED SCOUT-027
+- **Screens:** SCR-match, SCR-facts
 
 ## Regression guards
 
+- DRAFT-009, DRAFT-012: entering a draft and the advice SHALL CONTINUE TO work as they do, with the map beside them.
 - SCOUT-034: without the results of the players the page SHALL CONTINUE TO work, with the strength of the champions alone.
-- SCOUT-026: the plan on SCR-match SHALL CONTINUE TO follow from the ten picks.
-- NFR-PERF-001: Face-off SHALL CONTINUE TO open within 200 ms.
+- NFR-PERF-001: a pick SHALL CONTINUE TO show within 200 ms.
 
 ## Impact
 
-`src/data/schema.ts` (minions at 10 minutes and the mark of Riot for each player of a match), the step that already reads every stored match for the damage, new `src/core/laning.ts` and `src/core/winCondition.ts`, `src/core/analysis.ts`, `src/main/comparison.ts`, `src/ui/analysis`, `src/ui/pages/Facts.tsx`, both languages.
+`src/data/schema.ts` (minions at 10 minutes and the mark of Riot for each player of a match), the step that already reads every stored match for the damage, new `src/core/laning.ts` and `src/core/winCondition.ts`, `src/core/plan.ts`, `src/main/draft.ts`, `src/ui/matches`, both languages.
 
 ## Risks
 
@@ -59,8 +60,8 @@ Tested on 4,016 stored matches, learned on one half and checked on the other (`n
 
 ## Other spec updates
 
-- `design/screens.md`: SCR-facts. `product/assumptions.md`: A-166 to A-168.
+- `design/screens.md`: SCR-match, SCR-facts. `product/assumptions.md`: A-166 to A-168.
 
 ## History
 
-- 2026-12-31 opened, waits for the boss's look at "Win condition"
+- 2026-12-31 opened for SCR-facts; moved to the draft after the boss saw the preview. Waits for the look at the new one

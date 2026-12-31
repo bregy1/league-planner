@@ -125,7 +125,7 @@ export function OpenMatch(props: Props) {
         onFearless={(fearless) => settings({ fearless })}
         onDelete={remove}
         onOverview={() => {
-          onView({ ...comparedWith(view, fixture.team.id), player: null })
+          onView(comparedWith(view, fixture.team.id))
           onPage('facts')
         }}
       />

@@ -14,7 +14,8 @@ import type { RegionId } from '../core/regions'
 import type { ChampionStat, MatchupNote, PublicValue, StoredValue } from '../core/counters'
 import type { GameAgainst } from '../core/draft'
 import type { Game } from '../core/stats'
-import type { Kit } from '../core/traits'
+import type { Kit, LabelChange } from '../core/traits'
+import type { OwnLabel } from '../core/types'
 import {
   SOURCES,
   type Champion,
@@ -35,6 +36,8 @@ import {
   account,
   champion,
   championKit,
+  championLabel,
+  ownLabel,
   championStat,
   damageStat,
   mastery,
@@ -48,6 +51,8 @@ import {
   publicLoad,
   sourceState,
   syncJob,
+  team,
+  teamPlayer,
 } from './schema'
 import { counted, hasTournamentCode } from './counted'
 import { replaceRanks, withRanks, type AccountRow } from './ranks'
@@ -109,6 +114,8 @@ export interface Store {
   matchupValues(championIds: number[]): Promise<StoredValue[]>
   /** Matches an own account played in. spec: SCOUT-010 */
   countMatches(): Promise<number>
+  /** The number by which the log names an account, a player or a team instead of its name. spec: SET-015.S3 */
+  numberOf(kind: 'account' | 'player' | 'team', id: string): Promise<number>
   /** The own accounts in their order, also removed ones. */
   accounts(): Promise<AccountRow[]>
   /** Own accounts and those of teams, for who played a match. Never for an own page. */
@@ -121,9 +128,11 @@ export interface Store {
   forgetPlayerIds(at: number): Promise<void>
   /** Matches of an account that are stored or already on the list to be fetched. */
   knownMatches(accountId: string): Promise<Set<string>>
-  addJobs(accountId: string, matchIds: string[], at: number): Promise<void>
+  addJobs(accountId: string, matchIds: string[], at: number, tournament?: boolean): Promise<void>
+  /** The games of these accounts with a tournament code, stored or still to be fetched. */
+  tournamentIds(accountIds: string[]): Promise<Set<string>>
   /** Matches still to be fetched for these accounts. */
-  openMatches(accountIds: string[]): Promise<{ matchId: string; accountId: string; tries: number }[]>
+  openMatches(accountIds: string[]): Promise<{ matchId: string; accountId: string; tries: number; tournament: boolean | null }[]>
   progress(accountIds: string[]): Promise<Progress>
   /** The record of each of these accounts. None is left out. */
   records(accountIds: string[]): Promise<Map<string, AccountRecord>>
@@ -177,6 +186,16 @@ export interface Store {
   kits(): Promise<(Kit & { patch: string })[]>
   /** Takes the place of what was known about the champion. */
   saveKit(kit: Kit, patch: string, at: number): Promise<void>
+  /** spec: SCOUT-039 — what was changed by hand, the latest last. */
+  labelChanges(): Promise<LabelChange[]>
+  /** Of one champion. Null takes the change back. */
+  setLabels(championId: number, changes: (readonly [label: string, value: LabelChange['value'] | null])[], at: number): Promise<void>
+  resetLabels(at: number): Promise<void>
+  /** spec: SCOUT-041 */
+  ownLabels(): Promise<OwnLabel[]>
+  saveOwnLabel(label: Omit<OwnLabel, 'id'> & { id: string | null }, at: number): Promise<string>
+  /** Every champion that has it loses it. */
+  deleteOwnLabel(id: string, at: number): Promise<void>
   /** What the public sources say about these champions, each in one role, against the lane opponent. */
   publicValues(championIds: number[]): Promise<StoredValue[]>
   /** What the sources say about this champion in this role against its lane opponents, and about them against it. */
@@ -695,6 +714,10 @@ function createStore(sqlite: Database.Database): Store {
     recordSuccess: (source, at, sourceVersion) =>
       record(source, { lastSuccessAt: at, lastErrorAt: null, lastError: null, ...(sourceVersion === undefined ? {} : { version: sourceVersion, versionAt: at }) }, at),
     recordError: (source, at, lastError) => record(source, { lastErrorAt: at, lastError }, at),
+    async numberOf(kind, id) {
+      const table = { account, player: teamPlayer, team }[kind]
+      return db.select({ number: sql<number>`rowid` }).from(table).where(eq(table.id, id)).get()?.number ?? 0
+    },
     async accounts() {
       return withRanks(db, db.select().from(account).where(eq(account.own, true)).orderBy(account.position).all())
     },
@@ -755,21 +778,35 @@ function createStore(sqlite: Database.Database): Store {
       return new Set([...stored, ...jobs].map((row) => row.id))
     },
     /** spec: ACC-010 — the list survives a restart, and a match leaves it only when it is stored. */
-    async addJobs(accountId, matchIds, at) {
+    async addJobs(accountId, matchIds, at, tournament = false) {
       writeFor([], () =>
         db.transaction((tx) => {
           for (const riotMatchId of matchIds) {
             tx.insert(syncJob)
-              .values({ id: randomUUID(), riotMatchId, accountId, tries: 0, updatedAt: at })
+              .values({ id: randomUUID(), riotMatchId, accountId, tries: 0, tournament, updatedAt: at })
               .onConflictDoNothing()
               .run()
           }
         }),
       )
     },
+    async tournamentIds(accountIds) {
+      const stored = db
+        .select({ id: match.riotId })
+        .from(matchPlayer)
+        .innerJoin(match, eq(match.id, matchPlayer.matchId))
+        .where(and(inArray(matchPlayer.accountId, accountIds), eq(match.tournament, true)))
+        .all()
+      const jobs = db
+        .select({ id: syncJob.riotMatchId })
+        .from(syncJob)
+        .where(and(inArray(syncJob.accountId, accountIds), eq(syncJob.tournament, true)))
+        .all()
+      return new Set([...stored, ...jobs].map((row) => row.id))
+    },
     async openMatches(accountIds) {
       return db
-        .select({ matchId: syncJob.riotMatchId, accountId: syncJob.accountId, tries: syncJob.tries })
+        .select({ matchId: syncJob.riotMatchId, accountId: syncJob.accountId, tries: syncJob.tries, tournament: syncJob.tournament })
         .from(syncJob)
         .where(and(inArray(syncJob.accountId, accountIds), lt(syncJob.tries, MAX_TRIES)))
         .all()
@@ -1068,13 +1105,53 @@ function createStore(sqlite: Database.Database): Store {
       return db.select({ id: champion.riotId, key: champion.key, name: champion.name }).from(champion).all()
     },
     async kits() {
-      const { championId, tags, damage, durability, crowdControl, ranged, patch } = championKit
-      return db.select({ championId, tags, damage, durability, crowdControl, ranged, patch }).from(championKit).all()
+      const { championId, tags, damage, durability, crowdControl, ranged, damageKind, patch } = championKit
+      return db.select({ championId, tags, damage, durability, crowdControl, ranged, damageKind, patch }).from(championKit).all()
     },
     async saveKit({ championId, ...kit }, patch, at) {
       const set = { ...kit, patch, updatedAt: at }
       const target = championKit.championId
       writeFor([], () => db.insert(championKit).values({ id: randomUUID(), championId, ...set }).onConflictDoUpdate({ target, set }).run())
+    },
+    async labelChanges() {
+      const { championId, label, value, updatedAt } = championLabel
+      const stored = db.select({ championId, label, value }).from(championLabel).where(ne(championLabel.value, 'none')).orderBy(updatedAt, sql`rowid`).all()
+      return stored as LabelChange[]
+    },
+    async setLabels(championId, changes, at) {
+      const target = [championLabel.championId, championLabel.label]
+      writeFor([], () =>
+        db.transaction((tx) => {
+          for (const [label, value] of changes) {
+            const set = { value: value ?? ('none' as const), updatedAt: at }
+            tx.insert(championLabel).values({ championId, label, ...set }).onConflictDoUpdate({ target, set }).run()
+          }
+        }),
+      )
+    },
+    async resetLabels(at) {
+      writeFor([], () => db.update(championLabel).set({ value: 'none', updatedAt: at }).where(ne(championLabel.value, 'none')).run())
+    },
+    async ownLabels() {
+      const { id, name, meaning } = ownLabel
+      return db.select({ id, name, meaning }).from(ownLabel).where(eq(ownLabel.deleted, false)).all()
+    },
+    async saveOwnLabel({ id = null, name, meaning }, at) {
+      const known = id ?? randomUUID()
+      const set = { name, meaning, deleted: false, updatedAt: at }
+      writeFor([], () => db.insert(ownLabel).values({ id: known, ...set }).onConflictDoUpdate({ target: ownLabel.id, set }).run())
+      return known
+    },
+    async deleteOwnLabel(id, at) {
+      writeFor([], () =>
+        db.transaction((tx) => {
+          tx.update(championLabel)
+            .set({ value: 'none', updatedAt: at })
+            .where(and(eq(championLabel.label, id), ne(championLabel.value, 'none')))
+            .run()
+          tx.update(ownLabel).set({ deleted: true, updatedAt: at }).where(eq(ownLabel.id, id)).run()
+        }),
+      )
     },
     // spec: CNTR-005 — the pages about counters see the lane only.
     publicValues: async (championIds) => matchupValues(and(inArray(matchupStat.championId, championIds), inLaneOnly)),

@@ -12,6 +12,7 @@ CREATE TABLE `account_rank` (
 CREATE UNIQUE INDEX `account_rank_account_queue` ON `account_rank` (`account_id`,`queue`);--> statement-breakpoint
 ALTER TABLE `account` ADD `side_listed_at` integer;--> statement-breakpoint
 ALTER TABLE `match` ADD `tournament` integer;--> statement-breakpoint
+ALTER TABLE `sync_job` ADD `tournament` integer DEFAULT false NOT NULL;--> statement-breakpoint
 -- Games stored before say in Riot's answer whether they have a tournament code, so nothing is loaded again. The app
 -- gives SQLite the function that reads it. Ranked games count anyway.
 UPDATE `match` SET `tournament` = has_tournament_code((SELECT `body` FROM `match_raw` WHERE `match_raw`.`match_id` = `match`.`id`))

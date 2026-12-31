@@ -8,10 +8,10 @@
 
 ## Tasks
 
-- [ ] **T01 Lines, two files, crash file** · backend-developer
+- [x] **T01 Lines, two files, crash file** · backend-developer
   - **Covers:** SET-014, SET-015, SET-016.S1, SET-016.S3, SET-016.S4
   - **Touches:** `src/main/log.ts`, `src/main/main.ts`, the loading services in `src/main/`, `tests/logic/log.test.ts`
-- [ ] **T02 Copy and the message after a crash** · backend-developer
+- [x] **T02 Copy and the message after a crash** · backend-developer
   - **Covers:** SET-016.S2, SET-017
   - **Depends on:** T01
   - **Touches:** `src/main/preload.ts`, `src/core/types.ts`, `src/ui/pages/Settings.tsx`, `src/ui/Shell.tsx`, `src/ui/i18n`, `tests/app`

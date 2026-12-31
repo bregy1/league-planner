@@ -145,7 +145,7 @@ test('@spec ACC-007.S4 STAT-024.S4 STAT-024.S5 STAT-024.S6 STAT-002.S4 the rank 
   await firstKey(page)
   await addAccount(page, 'Rowan#EUW')
   await updated(page)
-  const queue = page.getByLabel('Queue')
+  const queue = page.getByLabel('Queue', { exact: true })
   const highest = page.getByRole('region', { name: 'Highest rank' })
   const box = boxes(page).nth(0).locator('.mono')
   await expect(queue.locator('option')).toHaveText(['All queues', 'Solo', 'Flex'])
@@ -351,7 +351,7 @@ test('@spec SET-014.S1 SET-014.S2 failures are in the log, without the key and w
   const log = join(folder, 'planner.log')
   const lines = () => (existsSync(log) ? readFileSync(log, 'utf8').split('\n').slice(0, -1) : [])
   // Nothing has failed yet.
-  expect(lines()).toEqual([])
+  expect(lines().filter((line) => / {2}(riot|app|page|call \w+) {2}(?!start|opened|answering)/.test(line) && !line.endsWith('app  end'))).toEqual([])
   riot.down = true
   await addAccount(page, 'Secret Name#EUW')
   await expect(page.getByRole('dialog', { name: 'Add account' }).getByRole('alert')).toBeVisible()
@@ -374,9 +374,11 @@ test('@spec SET-014.S1 SET-014.S2 failures are in the log, without the key and w
     void Promise.reject(new ReferenceError(secret))
     void window.api.openGuide(999_999, 'TOP')
   }, GOOD_KEY + ' Rowan#EUW')
-  await expect.poll(() => lines().map((line) => line.slice(21).replace(/ \w+:\d+:\d+$/, ' here')).sort()).toEqual(
-    expect.arrayContaining(['app  RangeError', 'app  SyntaxError', 'call openGuide  Error here', 'page  Error', 'page  ReferenceError', 'page  TypeError', 'riot  server']),
+  // Whether an error that is thrown in between has a place in the app depends on what the app was doing.
+  await expect.poll(() => lines().map((line) => line.slice(21).replace(/ \w+:\d+:\d+$/, '')).sort()).toEqual(
+    expect.arrayContaining(['app  SyntaxError', 'app  crash RangeError', 'call openGuide  Error', 'page  Error', 'page  ReferenceError', 'page  TypeError', 'riot  server']),
   )
+  expect(readFileSync(log, 'utf8')).toMatch(/call openGuide {2}Error main:\d+:\d+\n/)
   expect(readFileSync(log, 'utf8')).not.toMatch(/RGAPI|1111|Rowan|Secret|EUW|http/i)
 
   await app.evaluate(({ shell }) => {

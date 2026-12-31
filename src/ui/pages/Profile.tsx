@@ -5,6 +5,7 @@ import type { Champion, Profile as PlayerProfile } from '../../core/types'
 import { Accounts } from '../Accounts'
 import type { BarOfProfile, PageProps } from '../PageBar'
 import { PageName } from '../PageName'
+import type { TeamPage } from '../Shell'
 import type { OpenProfile, TeamProps } from '../teams'
 import { useAnswer } from '../useAnswer'
 import { useWayBack } from '../useWayBack'
@@ -12,13 +13,15 @@ import { ChampionPage } from './ChampionPage'
 import { Overview } from './Overview'
 
 interface Props extends TeamProps {
+  /** The page the tab stands beside. */
+  page: TeamPage
   open: OpenProfile
   /** Something that the profile keeps has changed. */
   onChange(open: OpenProfile): void
-  /** Back to the page, or the tab goes. */
+  /** To the page; the tab stays. */
+  onBack(): void
+  /** The tab goes. */
   onClose(): void
-  /** Goes on in a tab. Without it the profile is in one. */
-  onKeep?(): void
   /** Where the accounts stand in the sidebar. */
   sidebar: HTMLElement | null
 }
@@ -38,7 +41,7 @@ export function Profile(props: Props) {
         <h2>{t('player.gone.title')}</h2>
         <p>{t('profile.gone')}</p>
         <button className="primary" type="button" onClick={onClose}>
-          {t(props.onKeep ? 'nav.back' : 'player.close')}
+          {t('player.close')}
         </button>
       </section>
     )
@@ -46,7 +49,7 @@ export function Profile(props: Props) {
   return <Shown {...props} found={found} />
 }
 
-function Shown({ found, open, onChange, onClose, onKeep, sidebar, status, sync, locale }: Props & { found: PlayerProfile }) {
+function Shown({ found, page, open, onChange, onBack, onClose, sidebar, status, sync, locale }: Props & { found: PlayerProfile }) {
   const { t } = useTranslation()
   const { off, filters, champion } = open
   // The same list as long as nothing changes, because the pages ask anew for another one.
@@ -74,30 +77,15 @@ function Shown({ found, open, onChange, onClose, onKeep, sidebar, status, sync, 
   }
   const of = { player: open.player, off }
   const other = !found.me
-  const bar: BarOfProfile = { page: 'teams', name: found.name, ownProgress: found.me }
-  /** spec: SCOUT-037.S8, SCOUT-023.S3 */
+  const bar: BarOfProfile = { page, name: found.name, ownProgress: found.me }
+  /** spec: SCOUT-037.S8, SCOUT-023.S2 */
   const top: BarOfProfile = {
-    ...bar,
-    takesFocus: true,
-    ...(onKeep
-      ? {
-          name: undefined,
-          inside: found.name,
-          onBack: onClose,
-          ownFilter: (
-            <button type="button" onClick={onKeep}>
-              {t('player.keep')}
-            </button>
-          ),
-        }
-      : {
-          hints: [t('player.stays')],
-          ownFilter: (
-            <button type="button" aria-label={t('player.close')} title={t('player.close')} onClick={onClose}>
-              <span aria-hidden="true">×</span>
-            </button>
-          ),
-        }),
+    ...{ ...bar, takesFocus: true, name: undefined, inside: found.name, onBack },
+    ownFilter: (
+      <button type="button" aria-label={t('player.close')} title={t('player.close')} onClick={onClose}>
+        <span aria-hidden="true">×</span>
+      </button>
+    ),
   }
   /** spec: SCOUT-037.S3 */
   function openChampion(next: Champion, first = filters) {
@@ -113,7 +101,7 @@ function Shown({ found, open, onChange, onClose, onKeep, sidebar, status, sync, 
           key={champion.champion.id}
           {...forPage}
           champion={champion.champion}
-          from="teams"
+          from={page}
           onBack={() => onChange({ ...open, champion: null })}
           filters={champion.filters}
           onFilters={(next) => onChange({ ...open, champion: { ...champion, filters: next } })}

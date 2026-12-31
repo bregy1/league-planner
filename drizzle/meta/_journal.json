@@ -96,8 +96,15 @@
     {
       "idx": 13,
       "version": "6",
-      "when": 1798684297971,
-      "tag": "0013_account_rank",
+      "when": 1798683223086,
+      "tag": "0013_champion_label",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1798685734573,
+      "tag": "0014_account_rank",
       "breakpoints": true
     }
   ]

@@ -7,7 +7,7 @@ import type { StoredTeam } from '../data/teams'
 import { SourceError } from '../sources/http'
 import type { Clock, Priority } from '../sources/limiter'
 import { LIST_SIZE, readMatch, type Riot } from '../sources/riot'
-import { logError } from './log'
+import { createLoadLog, logError, logStep } from './log'
 import { enemiesInOrder } from './roster'
 import type { Sync } from './sync'
 
@@ -48,6 +48,7 @@ interface Parts {
 }
 
 interface Player {
+  id: string
   accounts: AccountRow[]
   /** Those that the own update does not load. */
   followed: AccountRow[]
@@ -72,6 +73,8 @@ interface Job {
   matchId: string
   accountId: string
   tries: number
+  /** From the list of tournament games. */
+  tournament: boolean | null
 }
 
 interface Run {
@@ -111,6 +114,9 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
   let done: Promise<void> = Promise.resolve()
   /** Why the last run could not finish. */
   let stopped: TeamWait | null = null
+  // spec: SET-015
+  const loadLog = createLoadLog('teams', 'matches')
+  const numberOfAccount = (id: string) => store.numberOf('account', id)
 
   const today = () => dayOf(clock.now())
   /** spec: SCOUT-008 — from before a click, or from another day. After the match day only the click counts. */
@@ -147,7 +153,7 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
     const planned = (team: StoredTeam): Planned => {
       const daily = !isPast(team)
       const renewedAt = pending(team) && (daily || clickedSince(team)) ? team.renewedAt : null
-      const players = team.players.map(({ accounts }) => ({ accounts, followed: accounts.filter((each) => !isOwnShown(each)) }))
+      const players = team.players.map(({ id, accounts }) => ({ id, accounts, followed: accounts.filter((each) => !isOwnShown(each)) }))
       return { team, daily, renewedAt, wholeSeason: team.wholeSeason, players }
     }
     /** A past team only after a click, and then until its matches are there. */
@@ -188,14 +194,18 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
   async function wantedOf({ accounts, followed }: Player, open: Job[], whole: Set<string>): Promise<{ first: Job[]; rest: Job[] }> {
     const jobs = open.filter(({ accountId }) => followed.some(({ id }) => id === accountId))
     if (jobs.length === 0) return { first: [], rest: [] }
-    // What failed before comes last, so that it cannot keep the others from being loaded.
-    jobs.sort((a, b) => a.tries - b.tries || newestFirst(a.matchId, b.matchId))
+    // What failed before comes last, so that it cannot keep the others from being loaded. Tournament games come first:
+    // there are few, and they say the most (ACC-009.S4).
+    jobs.sort((a, b) => a.tries - b.tries || Number(b.tournament) - Number(a.tournament) || newestFirst(a.matchId, b.matchId))
     const known: string[] = []
     for (const { id } of accounts) known.push(...(await store.knownMatches(id)))
-    const among = newest(known)
+    // Tournament games are loaded anyway, and take no place among the newest.
+    const tournaments = await store.tournamentIds(accounts.map(({ id }) => id))
+    const among = newest(known.filter((id) => !tournaments.has(id)))
+    const isFirst = ({ matchId, tournament }: Job) => tournament || among.has(matchId)
     return {
-      first: jobs.filter(({ matchId }) => among.has(matchId)),
-      rest: jobs.filter(({ matchId, accountId }) => !among.has(matchId) && whole.has(accountId)),
+      first: jobs.filter(isFirst),
+      rest: jobs.filter((job) => !isFirst(job) && whole.has(job.accountId)),
     }
   }
 
@@ -296,12 +306,13 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
     } catch (error) {
       if (!(error instanceof SourceError)) throw error
       const { problem } = error
+      loadLog.fail()
       current.skipped.add(key)
       // Riot did answer: only this one thing is wrong.
       if (problem === 'notFound' || problem === 'unexpected') {
         if (problem === 'unexpected') await recordError(problem)
         if (matchId) await countTry(matchId)
-        else stopped = 'riot'
+        else if (!aside) stopped = 'riot'
         return
       }
       await recordError(problem)
@@ -330,7 +341,8 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
       if (!(error instanceof SourceError) || error.problem !== 'notFound') throw error
       // Nothing was listed, so a corrected ID is loaded at once.
       const unknown = { puuid: null, notFound: true, nameCheckedAt: clock.now(), checkedAt: null, listedFrom: null, masteryAt: null }
-      return store.changeAccount(account.id, unknown, clock.now())
+      await store.changeAccount(account.id, unknown, clock.now())
+      return logStep('teams', 'notFound', { account: await numberOfAccount(account.id) })
     }
     const id = await merge(account, found)
     if (id === null) return
@@ -413,10 +425,32 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
   }
 
   /**
+   * spec: ACC-009.S4 — one page of the tournament games of an account, once a day, or when a new look was asked for. It is
+   * nothing the load waits for: without it everything else goes on.
+   */
+  async function listTournaments(current: Run, account: AccountRow, { renewedAt }: Look, known: Set<string>): Promise<boolean> {
+    const { id, region, puuid, sideListedAt } = account
+    if (sideListedAt !== null && dayOf(sideListedAt) >= today() && !(renewedAt !== null && sideListedAt < renewedAt)) return false
+    const mark = () => store.changeAccount(id, { sideListedAt: clock.now() }, clock.now())
+    const ids = await send(current, 'team', (options) => riot.tournamentList(region, puuid!, 0, options)).catch(async (error: unknown) => {
+      // Riot did answer, so asking again today would change nothing.
+      if (error instanceof SourceError && (error.problem === 'unexpected' || error.problem === 'notFound')) await mark()
+      throw error
+    })
+    const fresh = ids.filter((matchId) => !known.has(matchId))
+    await store.addJobs(id, fresh, clock.now(), true)
+    await mark()
+    for (const matchId of fresh) known.add(matchId)
+    if (fresh.length > 0) logStep('teams', 'listed', { account: await numberOfAccount(id), new: fresh.length })
+    return true
+  }
+
+  /**
    * Puts the matches of a player on the list of jobs: the newest of all accounts together, or every one of the season, and of
    * the last season when there are few in this one. spec: SCOUT-006.S4, SCOUT-022
    */
-  async function list(current: Run, player: Player, due: AccountRow[], wholeSeason: boolean): Promise<void> {
+  async function list(current: Run, teamId: string, player: Player, due: AccountRow[], look: Look): Promise<void> {
+    const { wholeSeason } = look
     const season = (await store.currentSeason()) ?? seasonAt(clock.now())
     const from = seasonStart(season)
     const before = seasonStart(season - 1)
@@ -425,6 +459,9 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
     for (const account of due) {
       if (current.lists.has(account.id)) continue
       const { id, listedFrom } = account
+      if (!current.skipped.has(`tournaments ${id}`)) {
+        await attempt(current, `tournaments ${id}`, () => listTournaments(current, account, look, known.get(id)!), { aside: true })
+      }
       await attempt(current, `list ${id}`, async () => {
         // Once complete, a list stays complete, whichever team looks at it.
         if (listedFrom !== null) {
@@ -454,16 +491,24 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
         })
       }
     }
-    const among = newest([...due.flatMap(({ id }) => current.lists.get(id)?.ids ?? []), ...[...known.values()].flatMap((ids) => [...ids])])
+    const tournaments = await store.tournamentIds(player.accounts.map(({ id }) => id))
+    const ranked = [...known.values()].flatMap((ids) => [...ids]).filter((id) => !tournaments.has(id))
+    const among = newest([...due.flatMap(({ id }) => current.lists.get(id)?.ids ?? []), ...ranked])
     for (const { id, checkedAt } of due) {
       const found = current.lists.get(id)
       if (!found) continue
       const fresh = found.ids.filter((matchId) => !known.get(id)!.has(matchId) && (found.from !== null || among.has(matchId)))
       // spec: SCOUT-008.S4 — rank and mastery change only with new games, not with older ones. A new account has just been asked.
-      const latest = Math.max(0, ...[...known.get(id)!].map(numberOf))
+      const latest = Math.max(0, ...[...known.get(id)!].filter((matchId) => !tournaments.has(matchId)).map(numberOf))
       if (checkedAt !== null && fresh.some((matchId) => numberOf(matchId) > latest)) await store.changeAccount(id, { masteryAt: null }, clock.now())
       await store.addJobs(id, fresh, clock.now())
       await store.teams.accountChecked(id, clock.now(), found.from)
+      logStep('teams', 'listed', {
+        team: await store.numberOf('team', teamId),
+        player: await store.numberOf('player', player.id),
+        account: await numberOfAccount(id),
+        new: fresh.length,
+      })
       current.lists.delete(id)
     }
     changed()
@@ -497,6 +542,7 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
     const links = await linksIn(match)
     if (match.id !== matchId || !links) throw new SourceError('unexpected')
     await store.saveMatch(match, answer, links, clock.now())
+    loadLog.count()
     current.delivered = true
     return true
   }
@@ -520,9 +566,13 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
       return false
     }
 
+    /** Before the first thing that is asked for. */
+    const begin = () =>
+      loadLog.begin({ teams: teams.length, players: teams.reduce((sum, { players }) => sum + players.length, 0), accounts: accounts.length })
     const waiting = accounts.filter((each) => needsLookup(each.account, each) && !current.skipped.has(`lookup ${each.account.id}`))
     const lookup = waiting.find(({ account }) => account.nameCheckedAt === null) ?? waiting[0]
     if (lookup) {
+      begin()
       await attempt(current, `lookup ${lookup.account.id}`, () => lookUp(current, lookup.account))
       // Once in a run, whatever came of it.
       current.skipped.add(`lookup ${lookup.account.id}`)
@@ -536,6 +586,7 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
         !current.skipped.has(`mastery ${account.id}`),
     )
     if (ranked) {
+      begin()
       const { account } = ranked
       await attempt(current, `rank ${account.id}`, () => loadRank(current, account))
       if (!current.skipped.has(`rank ${account.id}`)) {
@@ -550,7 +601,8 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
           (each) => each.puuid !== null && isDue(each, team) && !current.skipped.has(`list ${each.id}`),
         )
         if (due.length === 0) continue
-        await list(current, player, due, team.wholeSeason)
+        begin()
+        await list(current, team.team.id, player, due, team)
         return true
       }
     }
@@ -558,6 +610,7 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
     const job = await nextJob(teams, current.tried)
     if (!job) return false
     const { matchId, wantedBy } = job
+    begin()
     await attempt(current, `match ${matchId}`, () => loadMatch(current, matchId, wantedBy), { matchId })
     // Only now, so that a wait that was ended early does not count.
     current.tried.add(matchId)
@@ -690,6 +743,7 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
         if (!current.stop.signal.aborted) logError('teams', error)
       })
       .finally(() => {
+        loadLog.end(current.stop.signal.aborted ? 'stopped' : stopped ? 'gaveUp' : 'done')
         stopListening()
         run = undefined
         if (!current.stop.signal.aborted) changed()

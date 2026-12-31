@@ -29,8 +29,6 @@ const riotAccount = z.object({ puuid: z.string().min(1), gameName: z.string().mi
 const QUEUE_TYPES: Partial<Record<string, RankQueue>> = { RANKED_SOLO_5x5: 'solo', RANKED_FLEX_SR: 'flex', RANKED_PREMADE_5x5: 'fives' }
 const entries = z.array(z.looseObject({ queueType: z.string() }))
 const entry = z.object({ tier: z.string(), rank: z.string(), leaguePoints: z.number() })
-/** The lists with the games that the one of the ranked matches may not have. spec: ACC-009.S4 */
-export const SIDE_LISTS = ['type=tourney', 'queue=710'] as const
 const list = z.array(z.string())
 const masteries = z.array(z.object({ championId: z.number().int(), championPoints: z.number().int().nonnegative() }))
 const amount = z.number().int().nonnegative()
@@ -301,9 +299,9 @@ export function createRiot({ fetch, clock, paused, address = riotAddress }: Part
       const path = `/lol/match/v5/matches/by-puuid/${encodeURIComponent(puuid)}/ids?${query}`
       return check(list, await ask(regionOf(region).cluster, path, options))
     },
-    /** spec: ACC-009.S4 — one page of the Ranked 5s or the tournament games of a player, newest first. */
-    async sideMatches(region: RegionId, puuid: string, filter: (typeof SIDE_LISTS)[number], start: number, options?: Options): Promise<string[]> {
-      const path = `/lol/match/v5/matches/by-puuid/${encodeURIComponent(puuid)}/ids?${filter}&start=${start}&count=${LIST_SIZE}`
+    /** spec: ACC-009.S4 — one page of the games with a tournament code, newest first. The ranked list does not have them. */
+    async tournamentList(region: RegionId, puuid: string, start: number, options?: Options): Promise<string[]> {
+      const path = `/lol/match/v5/matches/by-puuid/${encodeURIComponent(puuid)}/ids?type=tourney&start=${start}&count=${LIST_SIZE}`
       return check(list, await ask(regionOf(region).cluster, path, options))
     },
     /** spec: MATCH-009 — games with a tournament code that began in this time, in milliseconds. */

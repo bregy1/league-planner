@@ -76,7 +76,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 - **Purpose:** how am I doing, over all accounts?
 - **Requirements:** STAT-001 to STAT-009, STAT-011, STAT-020, STAT-021, STAT-024, STAT-025, STAT-027, ACC-009, ACC-015
 - **States:**
-  - **default:** filters for period and queue at the top; win rate, key numbers and highest rank on the picture of the most played champion; solo, flex and roles; seven of the most played champions with their mastery, or all; below them one row with the best champions (CR-0034); table of recent games; beside every KDA the kills, deaths and assists
+  - **default:** filters for period and queue at the top; the queue filter offers "Ranked 5s" and "Tournament" only when there are games of that kind; win rate, key numbers and highest rank on the picture of the most played champion, the rank being the one of the chosen queue and with "All queues" the highest of any queue, with its name; queues and roles; seven of the most played champions with their mastery, or all; below them one row with the best champions (CR-0034); table of recent games; beside every KDA the kills, deaths and assists
   - **nothing matches the filters:** `stat.empty.filtered` with a button to show all games
   - **empty:** the four cases of STAT-006, and "no games loaded yet" when the last update could not load any
   - **loading:** numbers of what is already there, with "100 of 1,000 loaded"
@@ -109,7 +109,8 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **empty:** as on SCR-overview; the learning plan stays usable
   - **empty plan, nothing to suggest:** a sentence in the box
   - **loading, offline:** as on SCR-overview; mastery is the last stored one
-- **Dialog "Add champion" / "Change plan":** champion (search, with a choice of the role once the general list is loaded), goal in games, note
+- **Dialog "Add champion" of "My champions":** champion (search, with a choice of the role, and up to six with the most mastery), role, Main or Playing
+- **Dialog "Add to the plan" / "Change plan":** champion (search, with a choice of the role once the general list is loaded), goal in games, note
 
 ### SCR-reality Reality check
 - **Purpose:** how much of my life went into this game?
@@ -176,8 +177,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 - **Reached from:** a name on SCR-facts and SCR-match, a champion or a fact on SCR-facts; a tab
 - **Requirements:** SCOUT-012.S12, SCOUT-013 to SCOUT-017, SCOUT-023
 - **States:**
-  - **default:** "Back"; a head in the colour of the team with the symbol of the role, the name in large letters, the team in a word, and an X; accounts; the chosen champion with its picture; the table of all champions, at its end those with much mastery and no ranked games; beside it the answers
-  - **in a tab:** as default, without "Back": only the X closes it
+  - **default:** in a tab; "Back", which keeps the tab; a head in the colour of the team with the symbol of the role, the name in large letters, the team in a word, and an X, which closes the tab; accounts; the chosen champion with its picture; the table of all champions, at its end those with much mastery and no ranked games; beside it the answers
   - **no games yet:** champions by mastery, and a sentence that games follow
 
 ### SCR-profile Profile of a player
@@ -185,9 +185,8 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 - **Reached from:** a card or a substitute on SCR-teams; a tab
 - **Requirements:** SCOUT-037, STAT-001 to STAT-009, STAT-011, STAT-020, STAT-021, STAT-024
 - **States:**
-  - **default:** as SCR-overview, with "Back", the name of the player as the title, and their accounts in the sidebar below the pages of the area Team, each with rank and tick
+  - **default:** in a tab; as SCR-overview, with "Back", which keeps the tab, an X, which closes it, the name of the player as the title, and their accounts in the sidebar below the pages of the area Team, each with rank and tick
   - **a champion:** SCR-champion with the numbers of this player, "Back" leads to the profile
-  - **in a tab:** as default, without "Back": only the X closes it
   - **no games yet, all accounts unticked, nothing in these filters:** a sentence that says which of these it is, and what to do
   - **player or team deleted:** a sentence and the way back
 
@@ -227,21 +226,23 @@ Planned with the area SYN, not built yet.
   - **offline:** same as default, with the patch of the numbers
 
 ### SCR-labels Champion labels
-Planned with CR-0031, not built yet.
 - **Purpose:** what does the app think each champion can do, and is it right?
-- **Reached from:** the sidebar, area Team
-- **Requirements:** SCOUT-038, SCOUT-039
-- **Mockup:** `mockups/synergies.html`, page "Champion labels"
+- **Reached from:** the sidebar, area Team, heading "Library" (German "Bibliothek"). Under it stands what sets the system up and is not used from match to match; later also the rules between labels and "How it is calculated"
+- **Requirements:** SCOUT-038 to SCOUT-041
 - **States:**
-  - **default:** search and filter on top, one row for each champion, one column for each label; what was changed by hand is marked, with its number and "Take back" at the head
-  - **nothing found:** a sentence with a button that clears search and filter
-  - **nothing known about a champion:** its labels say "not known" and can be set
+  - **default:** on the left the search and below it all labels with the number of their champions, in a list that scrolls by itself; on the right what was opened last, at first the label with the most champions. The head says how many changes were made by hand, with "Take back all"
+  - **searching:** labels and champions under their own headings
+  - **a label:** name, meaning, number, the search for adding, up to eight suggested champions, and its champions with pictures, each with a × that takes the label away, as far as it can be taken away
+  - **a champion:** picture and name, its labels as chips, each with a × (not those of which there is exactly one, such as AD or AP: another one takes their place), the search for adding, up to eight suggested labels, and below what was taken away by hand
+  - **nothing found:** a sentence and "Create label"
+  - **nothing known about a champion:** the page says so and offers the search for adding
+  - **a label without champions:** a sentence and the search for adding
 
 ### SCR-settings Settings
 - **Purpose:** change the key and the storage folder, see the sources in detail, read the Riot notice.
-- **Requirements:** SET-002, SET-005, SET-006, SET-009, SET-014
+- **Requirements:** SET-002, SET-005, SET-006, SET-009, SET-014, SET-017
 - **States:**
-  - **default:** last four characters of the key with "Replace"; list of sources with last success, and the last error of those that fail; the button to the log file; notice
+  - **default:** last four characters of the key with "Replace"; list of sources with last success, and the last error of those that fail; the buttons to the log file and "Copy for an AI"; notice
   - **error:** as in SCR-setup
 
 ### SCR-storage Change storage folder

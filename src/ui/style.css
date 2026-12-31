@@ -117,6 +117,9 @@ code,
   --page: #a9b2bf;
   --page-ground: #2b323d;
 }
+[data-page='settings'] .reason {
+  white-space: normal;
+}
 .symbol {
   flex: none;
   fill: none;
@@ -692,6 +695,7 @@ h1:focus-visible {
 }
 .panel.flush > header {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 12px;
   height: 34px;
@@ -768,6 +772,10 @@ h1:focus-visible {
 .ended {
   margin-top: 10px;
   border-color: var(--bad);
+}
+.crashed {
+  margin-top: 10px;
+  border: 1px solid var(--line-strong);
 }
 /* Win rates of blind picks. The column that matters stands out. */
 .blindRates > .about {
@@ -1667,8 +1675,6 @@ h3 {
   width: 18px;
   height: 18px;
 }
-/* Only for screen readers. What is said stays in the page, so that every change in it is read out. */
-.roleSymbol > span,
 /* One quiet row between the tables and the last games. */
 .bestChampions {
   --panel: #14263a;
@@ -1705,6 +1711,8 @@ h3 {
     display: grid;
   }
 }
+/* Only for screen readers. What is said stays in the page, so that every change in it is read out. */
+.roleSymbol > span,
 .said {
   position: absolute;
   width: 1px;

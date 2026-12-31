@@ -181,8 +181,8 @@ export function createComparison({ store, sync, teamLoad, counterLoad, clock, sh
     return shares
   }
 
-  /** spec: SCOUT-028.S4 */
-  const abilities = async () => traitsByChampion(newestKits(await store.kits(), shipped))
+  /** spec: SCOUT-028.S4, SCOUT-039.S4 */
+  const abilities = async () => traitsByChampion(newestKits(await store.kits(), shipped), await store.labelChanges())
 
   return {
     /** spec: SCOUT-025.S1, SCOUT-025.S2 */

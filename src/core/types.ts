@@ -1,4 +1,5 @@
 // The only types the screens and the app core share.
+import type { Labelled, NameProblem } from './labels'
 import type { QueueName, RankQueue, Role } from './match'
 import type { RegionId } from './regions'
 import type { AnalysisPage, TeamChoices } from './analysis'
@@ -135,6 +136,22 @@ export interface KeyNumber {
 export interface Champion {
   id: number
   name: string
+}
+
+/** spec: SCOUT-041 */
+export interface OwnLabel {
+  id: string
+  name: string
+  meaning: string
+}
+
+/** spec: SCOUT-038 to SCOUT-041 — what SCR-labels is built from. */
+export interface LabelsPage {
+  /** By name. `source`: what the source says, null when nothing. */
+  champions: (Champion & Labelled)[]
+  own: OwnLabel[]
+  /** What was given by hand, the latest last. */
+  given: { championId: number; label: string }[]
 }
 
 export interface RecentGame {
@@ -416,6 +433,8 @@ export type AppState =
   /** `locale` is the regional format of Windows, for dates and numbers. It is not the language. */
   | {
       kind: 'ready'
+      /** The app or its page crashed in an earlier run, and the player has not been told. spec: SET-016.S2 */
+      crashed: boolean
       keyEnd: string | null
       /** Riot no longer accepts the stored key (SET-003). */
       keyRejected: boolean
@@ -513,6 +532,13 @@ export const ENOUGH = 1_000
 export const TIE = 2
 export const MATCHUP_NOTE_LENGTH = 500
 
+/** The pages, as the log names them. spec: SET-015 */
+export const SCREENS = [
+  'setup', 'dataProblem', 'overview', 'statistics', 'champion', 'pool', 'counter', 'reality',
+  'teams', 'facts', 'matches', 'match', 'player', 'profile', 'labels', 'settings',
+] as const
+export type Screen = (typeof SCREENS)[number]
+
 export interface Api {
   getState(): Promise<AppState>
   submitKey(input: string): Promise<KeyResult>
@@ -578,6 +604,13 @@ export interface Api {
   /** Null: this match or game does not exist any more. */
   getDraft(fixtureId: string, number: number, ownResults: boolean): Promise<DraftPage | null>
   getReality(): Promise<RealityCheck>
+  getLabels(): Promise<LabelsPage>
+  /** spec: SCOUT-039 — gives a champion a label, or takes it away. */
+  setLabel(championId: number, label: string, has: boolean): Promise<void>
+  resetLabels(): Promise<void>
+  /** spec: SCOUT-041 — null as ID makes a new one. */
+  saveOwnLabel(id: string | null, name: string, meaning: string): Promise<{ id: string } | { problem: NameProblem }>
+  deleteOwnLabel(id: string): Promise<void>
   /** Begins to work it out from the stored games. The progress and the result come with `onChange`. */
   workOutReality(): Promise<void>
   /** Opens the website of a source in the browser. */
@@ -600,7 +633,13 @@ export interface Api {
   tryAgain(): Promise<void>
   /** Shows the log file in the file manager (SET-014.S2). */
   openLog(): Promise<void>
-  /** An error of the pages, for the log. The core keeps only what is safe (SET-014.S1). */
-  reportError(name: string, stack: string): Promise<void>
+  /** Puts the report for an AI into the clipboard (SET-017). */
+  copyLog(): Promise<void>
+  /** The message about a crash is not shown any more (SET-016.S2). */
+  dismissCrash(): Promise<void>
+  /** A page is shown, for the log (SET-015). */
+  openedScreen(screen: Screen): Promise<void>
+  /** An error of the pages, for the log. The core keeps only what is safe (SET-014.S1). `fatal`: nothing of the page is left. */
+  reportError(name: string, stack: string, fatal?: boolean): Promise<void>
   onChange(listener: () => void): () => void
 }

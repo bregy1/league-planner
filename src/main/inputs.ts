@@ -27,6 +27,14 @@ export const counterInputs = {
   guide: z.tuple([championId, z.enum(ROLES)]),
 }
 
+/** spec: SCOUT-039, SCOUT-041 — a name may be too long here, so that the core can say what is wrong with it. */
+const labelId = z.string().min(1).max(100)
+export const labelInputs = {
+  setLabel: z.tuple([championId, labelId, z.boolean()]),
+  saveOwnLabel: z.tuple([labelId.nullable(), z.string().max(1_000), z.string().max(1_000)]),
+  deleteOwnLabel: z.tuple([labelId]),
+}
+
 const id = z.string().max(100)
 /** Longer than anything allowed, so that the core can say what is wrong with it. */
 const text = z.string().max(1_000)

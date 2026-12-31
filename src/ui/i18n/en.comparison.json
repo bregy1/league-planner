@@ -135,8 +135,6 @@
   "over.facts.more": "More games follow, so more can appear here.",
   "over.facts.wait": "Their games follow. The first facts appear as soon as enough are there.",
   "over.facts.none": "Nothing stands out: neither team has something unusual in its games.",
-  "player.keep": "Keep open in a tab",
-  "player.stays": "This tab stays until you close it.",
   "player.close": "Close",
   "player.gone.title": "Not there any more",
   "player.gone": "The player or their team was deleted, or the player has no role at the moment.",
@@ -166,6 +164,7 @@
   "tabs.label": "Open tabs",
   "tabs.close": "Close the tab {{name}}",
   "tabs.said": "{{name}} is open in a tab",
+  "tabs.room": "{{name}} was closed: at most five tabs",
   "comparison.board.alone": "The team by role",
   "player.against": "against {{name}}",
   "player.noEnemy": "Compare our team with another one on the page Face-off. Then this page says how each champion does against the opponent."

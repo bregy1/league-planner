@@ -7,6 +7,7 @@ import { FACT_QUESTIONS } from '../../src/core/facts'
 import { COUNTED_QUEUES, ROLES } from '../../src/core/match'
 import { PLANS } from '../../src/core/plan'
 import { BRINGS, TRAITS } from '../../src/core/traits'
+import { BUILT_IN } from '../../src/core/labels'
 import {
   GROUPINGS,
   MEASURE_NAMES,
@@ -156,6 +157,10 @@ it('@spec NFR-INTL-001 every text key that is put together while running exists'
   }
   const keys = [
     ...['solo', 'team', 'teams', 'facts', 'matches', 'me', 'reality'].map((page) => `nav.${page}`),
+    'nav.library',
+    'nav.labels',
+    ...BUILT_IN.flatMap((id) => [`label.${id}`, `label.${id}.meaning`]),
+    ...['empty', 'long', 'taken'].map((problem) => `labels.problem.${problem}`),
     ...REALITY_NAMES.flatMap((name) => [`reality.${name}`, ...SCALES[name].sizes.flatMap((_, size) => Array.from({ length: SENTENCES }, (_, i) => `reality.${name}.${size}.${i}`))]),
     ...['days', 'hours', 'minutes'].map((unit) => `reality.${unit}`),
     ...QUESTIONS.flatMap((ask) => (ask === 'pair' ? PAIR_IDS.map((id) => `draft.ask.pair.${id}`) : [ask === 'counter' ? 'draft.ask.counter.none' : `draft.ask.${ask}`])),

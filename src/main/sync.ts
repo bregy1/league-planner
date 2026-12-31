@@ -4,8 +4,8 @@ import type { Problem, SyncState } from '../core/types'
 import type { AccountRow, CourseRow, Link, Store } from '../data/store'
 import { SourceError } from '../sources/http'
 import type { Clock } from '../sources/limiter'
-import { LIST_SIZE, readCourse, readMatch, SIDE_LISTS, type Riot } from '../sources/riot'
-import { logError } from './log'
+import { LIST_SIZE, readCourse, readMatch, type Riot } from '../sources/riot'
+import { createLoadLog, logError, logStep } from './log'
 
 const HOUR = 60 * 60 * 1000
 const DAY = 24 * HOUR
@@ -29,8 +29,12 @@ interface Run {
   checked: Set<string>
   /** Jobs that are not tried again in this update. */
   tried: Set<string>
+  /** spec: ACC-009.S4 — the player asked for this update: the tournament games are listed whenever they were listed last. */
+  asked: boolean
   /** Only courses are left. For the player the update is finished. */
   finished: boolean
+  /** Riot did not answer, so the update ended early. */
+  gaveUp: boolean
   done: Promise<void>
 }
 
@@ -47,6 +51,10 @@ interface Parts {
 export function createSync({ store, riot, clock, changed, finished }: Parts) {
   let run: Run | undefined
   let failed = false
+  // spec: SET-015
+  const matchesLog = createLoadLog('update', 'matches')
+  const goldLog = createLoadLog('gold', 'courses')
+  const numberOfAccount = (id: string) => store.numberOf('account', id)
 
   const shownAccounts = async () => (await store.accounts()).filter((account) => account.removedAt === null)
   const startListeners = new Set<() => void>()
@@ -70,6 +78,7 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
     } catch (error) {
       if (!(error instanceof SourceError) || error.problem !== 'notFound') throw error
       await store.changeAccount(id, { puuid: null, notFound: true }, clock.now())
+      logStep('update', 'notFound', { account: await numberOfAccount(id) })
       return null
     }
     await store.changeAccount(id, { ...found, nameCheckedAt: clock.now(), notFound: false }, clock.now())
@@ -104,29 +113,29 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
     }
     await store.addJobs(account.id, [...fresh], clock.now())
     await store.changeAccount(account.id, { checkedAt: clock.now() }, clock.now())
+    logStep('update', 'listed', { account: await numberOfAccount(account.id), new: fresh.size })
     changed()
 
     await store.saveRanks(account.id, await riot.ranks(account.region, puuid, options), clock.now())
   }
 
   /**
-   * spec: ACC-009.S4 — Ranked 5s and tournament games, which the list of ranked matches may not have. They are rare, so
-   * each list is asked once a day, whatever Riot answers.
+   * spec: ACC-009.S4 — the games with a tournament code, which the list of ranked matches does not have. They are rare, so
+   * the list is asked once a day, whatever Riot answers, and when the player asks for an update.
    */
-  async function listSide(accountId: string, signal: AbortSignal): Promise<boolean> {
+  async function listTournaments(accountId: string, asked: boolean, signal: AbortSignal): Promise<boolean> {
     const account = (await shownAccounts()).find(({ id }) => id === accountId)
-    if (!account?.puuid || (account.sideListedAt !== null && clock.now() - account.sideListedAt < DAY)) return false
+    if (!account?.puuid || (!asked && account.sideListedAt !== null && clock.now() - account.sideListedAt < DAY)) return false
     await store.changeAccount(accountId, { sideListedAt: clock.now() }, clock.now())
     const known = await store.knownMatches(accountId)
-    for (const filter of SIDE_LISTS) {
-      const fresh: string[] = []
-      for (let start = 0; ; start += LIST_SIZE) {
-        const page = await riot.sideMatches(account.region, account.puuid, filter, start, { signal })
-        fresh.push(...page.filter((id) => !known.has(id)))
-        if (page.length < LIST_SIZE || (account.sideListedAt !== null && known.has(page.at(-1)!))) break
-      }
-      await store.addJobs(accountId, fresh, clock.now())
+    const fresh: string[] = []
+    for (let start = 0; ; start += LIST_SIZE) {
+      const page = await riot.tournamentList(account.region, account.puuid, start, { signal })
+      fresh.push(...page.filter((id) => !known.has(id)))
+      if (page.length < LIST_SIZE || (account.sideListedAt !== null && known.has(page.at(-1)!))) break
     }
+    await store.addJobs(accountId, fresh, clock.now(), true)
+    if (fresh.length > 0) logStep('update', 'listed', { account: await numberOfAccount(accountId), new: fresh.length })
     return true
   }
 
@@ -214,6 +223,7 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
         if ((await action()) === false) return true
       } catch (error) {
         if (!(error instanceof SourceError)) throw error
+        ;(job?.kind === 'course' ? goldLog : matchesLog).fail()
         if (error.problem === 'notFound' || error.problem === 'unexpected') {
           // Riot did answer: only this one thing is wrong.
           if (error.problem === 'unexpected') await recordError(error.problem)
@@ -226,13 +236,16 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
         if (aside) return true
         if (error.problem === 'offline' || error.problem === 'rejected') {
           faults = []
+          current.gaveUp = true
           return false
         }
         faults.push(job)
-        return faults.length < MAX_FAULTS
+        current.gaveUp = faults.length >= MAX_FAULTS
+        return !current.gaveUp
       }
       // spec: A-24 — Riot works, so the jobs before this one failed by themselves.
       if (job) delivered.add(job.kind)
+      if (job) (job.kind === 'match' ? matchesLog : goldLog).count()
       await countFaults()
       await store.recordSuccess('riot', clock.now())
       changed()
@@ -250,12 +263,13 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
       const accounts = await shownAccounts()
       const account = accounts.find(({ id }) => !checked.has(id))
       if (account) {
+        matchesLog.begin({ accounts: accounts.length })
         checked.add(account.id)
         let done = false
         if (!(await attempt(() => check(account, signal).then(() => void (done = true))))) return countFaults()
         if (done) {
           // Before the matches, so that the newest come first whatever their queue.
-          await attempt(() => listSide(account.id, signal), undefined, true)
+          await attempt(() => listTournaments(account.id, current.asked, signal), undefined, true)
           // Before the matches, so that it does not wait for a long load. It uses the limits of another server.
           await attempt(() => loadMastery(account.id, signal), undefined, true)
         }
@@ -267,10 +281,13 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
         current.finished = kind === 'course'
         changed()
         if (current.finished) {
+          matchesLog.end()
           nowIdle()
           finished?.()
         }
       }
+      if (kind === 'match') matchesLog.begin({ accounts: accounts.length })
+      if (kind === 'course') goldLog.begin({ courses: open.length })
       // What failed before comes last, so that it cannot keep the others from being loaded.
       const least = Math.min(...open.map(({ tries }) => tries))
       const ids = [...new Set(open.filter(({ tries }) => tries === least).map((job) => job.matchId))]
@@ -315,7 +332,7 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
      * it only looks at `accountId` next, which was added or changed. While only courses are left, it looks for
      * new matches again (ACC-014.S5).
      */
-    start(accountId?: string): void {
+    start(accountId?: string, { asked = false } = {}): void {
       if (riot.isRejected()) return
       if (run) {
         if (accountId !== undefined) run.checked.delete(accountId)
@@ -323,8 +340,10 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
         else {
           run.checked.clear()
           run.tried.clear()
+          run.asked = asked
         }
         const resumed = run.finished
+        run.gaveUp = false
         run.finished = false
         if (resumed) nowRunning()
         run.wake.abort()
@@ -337,7 +356,9 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
         wake: new AbortController(),
         checked: new Set(),
         tried: new Set(),
+        asked,
         finished: false,
+        gaveUp: false,
         done: Promise.resolve(),
       }
       run = current
@@ -349,6 +370,9 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
           logError('update', error)
         })
         .finally(() => {
+          const how = current.stop.signal.aborted ? 'stopped' : failed || current.gaveUp ? 'gaveUp' : 'done'
+          matchesLog.end(how)
+          goldLog.end(how)
           run = undefined
           nowIdle()
           if (current.stop.signal.aborted) return

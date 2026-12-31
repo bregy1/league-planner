@@ -7,7 +7,7 @@ import type { StoredTeam } from '../data/teams'
 import { SourceError } from '../sources/http'
 import type { Clock } from '../sources/limiter'
 import { readBans, readMatch, type Riot } from '../sources/riot'
-import { logError, logWord } from './log'
+import { createLoadLog, logError, logWord } from './log'
 import { isOwnShown } from './roster'
 
 /** spec: MATCH-011 */
@@ -32,6 +32,8 @@ interface Failure extends Tries {
 interface End {
   problem: Trouble | null
   asked: boolean
+  /** Games that were found. */
+  found?: number
 }
 
 interface Parts {
@@ -56,6 +58,8 @@ export function createResultLoad({ store, riot, clock, changed }: Parts) {
   /** What held up the last look for a match, by `keyOf`. */
   const failed = new Map<string, Failure>()
   let looking: string | null = null
+  // spec: SET-015
+  const loadLog = createLoadLog('results', 'matches')
 
   /** A match with another day or another team is looked for as if it was new. spec: MATCH-011.S4 */
   const keyOf = ({ id, date, team }: Fixture) => [id, date, team.id].join(' ')
@@ -122,8 +126,8 @@ export function createResultLoad({ store, riot, clock, changed }: Parts) {
     const known = read.get(id)
     if (known) return known
     try {
-      // A refusal of a single game says nothing about the key.
-      const text = await riot.match(regionOfMatch(id, account.region), id, { signal, once: true })
+      // One that was loaded for a player already is not asked for again. A refusal of a single game says nothing about the key.
+      const text = (await store.rawMatch(id)) ?? (await riot.match(regionOfMatch(id, account.region), id, { signal, once: true }))
       const game = { match: readMatch(text), bans: readBans(text) }
       read.set(id, game)
       return game
@@ -175,7 +179,7 @@ export function createResultLoad({ store, riot, clock, changed }: Parts) {
     if (waits) problem ??= 'riot'
     const found = played.map(({ id }) => id)
     await store.fixtures.finishLook(fixture, found, problem === null, (games) => withPlayed(games, played), clock.now())
-    return { problem, asked: true }
+    return { problem, asked: true, found: found.length }
   }
 
   async function work(signal: AbortSignal): Promise<void> {
@@ -194,6 +198,8 @@ export function createResultLoad({ store, riot, clock, changed }: Parts) {
         looking = fixture.id
         const counted = triesNow(fixture)
         let end: End = { problem: 'offline', asked: false }
+        // Not for the tries every minute that cannot ask anything.
+        if (isWanted || failed.get(keyOf(fixture))?.next !== 0) loadLog.begin({ team: await store.numberOf('team', enemy.id) })
         try {
           // Without a connection one try is enough for all of them.
           if (!isOffline) end = await look(fixture, own, enemy, counted.tries >= TRIES, signal)
@@ -205,6 +211,8 @@ export function createResultLoad({ store, riot, clock, changed }: Parts) {
         } finally {
           looking = null
         }
+        loadLog.count(end.found ?? 0)
+        loadLog.end(end.problem === null ? 'done' : 'gaveUp')
         // Every minute the same problem is no news.
         const isNews = isWanted || end.problem === null || end.problem !== failed.get(keyOf(fixture))?.problem
         if (end.problem === null) failed.delete(keyOf(fixture))
@@ -226,7 +234,10 @@ export function createResultLoad({ store, riot, clock, changed }: Parts) {
       .catch((error: unknown) => {
         if (!current.signal.aborted) logError('results', error)
       })
-      .finally(() => (run = undefined))
+      .finally(() => {
+        loadLog.end(current.signal.aborted ? 'stopped' : 'gaveUp')
+        run = undefined
+      })
   }
 
   return {

@@ -152,7 +152,7 @@ it('@spec ACC-010.S2 stores a match completely or not at all', async () => {
   await expect(store.saveMatch(broken, text, [{ accountId, number: 1 }], 1)).rejects.toThrow()
   expect(await store.countMatches()).toBe(0)
   expect(await store.rawMatch(match.id)).toBeNull()
-  expect(await store.openMatches([accountId])).toEqual([{ matchId: match.id, accountId, tries: 0 }])
+  expect(await store.openMatches([accountId])).toEqual([{ matchId: match.id, accountId, tries: 0, tournament: false }])
 
   await store.saveMatch(match, text, [{ accountId, number: 1 }], 1)
   expect(await store.countMatches()).toBe(1)
@@ -193,7 +193,7 @@ it('@spec ACC-013.S1 a data file of the version before keeps every account and m
   expect(games.filter(({ win }) => win)).toHaveLength(100)
   expect(games[0]).toMatchObject({ startedAt: 300, champion: { id: 103 }, opponent: { id: 122 }, cs: 200, gold: null })
   expect(await store.rawMatch('EUW1_123')).toBe('answer 123')
-  expect(await store.openMatches(['acc'])).toEqual([{ matchId: 'EUW1_301', accountId: 'acc', tries: 2 }])
+  expect(await store.openMatches(['acc'])).toEqual([{ matchId: 'EUW1_301', accountId: 'acc', tries: 2, tournament: false }])
   // The level is in the newest of them. spec: ACC-015.S6
   expect(await store.fillLevels(2)).toBe(true)
   expect((await store.accounts())[0]).toMatchObject({ level: 87, levelAt: 300 })
@@ -202,7 +202,7 @@ it('@spec ACC-013.S1 a data file of the version before keeps every account and m
   expect((await store.courses(['acc'])).filter(({ state }) => state === 'open')).toHaveLength(300)
   store.close()
   const after = new Database(file, { readonly: true })
-  expect(after.pragma('user_version', { simple: true })).toBe(14)
+  expect(after.pragma('user_version', { simple: true })).toBe(15)
   after.close()
 })
 
@@ -273,13 +273,13 @@ it('@spec ACC-013.S1 STAT-002.S4 a data file from before the other queues keeps 
   cpSync('drizzle', migrations, { recursive: true })
   const journalFile = join(migrations, 'meta/_journal.json')
   const journal = JSON.parse(readFileSync(journalFile, 'utf8')) as { entries: unknown[] }
-  writeFileSync(journalFile, JSON.stringify({ ...journal, entries: journal.entries.slice(0, 13) }))
+  writeFileSync(journalFile, JSON.stringify({ ...journal, entries: journal.entries.slice(0, 14) }))
   const before = openStore(file, migrations)
   if (!before.ok) throw new Error(before.problem)
   before.store.close()
 
   const db = new Database(file)
-  expect(db.pragma('user_version', { simple: true })).toBe(13)
+  expect(db.pragma('user_version', { simple: true })).toBe(14)
   db.exec(`insert into account (id, updated_at, name, tag, region, position, selected, not_found, tier, division, points)
     values ('acc', 1, 'Rowan', 'EUW', 'euw1', 0, 1, 0, 'GOLD', 'II', 45), ('new', 1, 'Birke', 'EUW', 'euw1', 1, 1, 0, null, null, null)`)
   // A ranked game, Ranked 5s, a tournament game, a game of Clash, a normal one and one that cannot be read.

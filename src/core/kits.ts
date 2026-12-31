@@ -1,190 +1,193 @@
 // What Riot's client says about every champion, as it comes with the app. A newer answer of the source takes its place. spec: SCOUT-028.S4, A-138
-import type { Kit } from './traits'
+import type { DamageKind, Kit } from './traits'
 
 /** The patch of the list. Later patches are asked for in the background. */
 export const KITS_PATCH = '16.24'
 
-/** Champion, damage, durability, crowd control, ranged, tags. */
-const ROWS: [number, number, number, number, boolean, string[]][] = [
-  [1, 3, 1, 3, true, ['Summon', 'Burst']], // Annie
-  [2, 2, 2, 2, false, ['Duelist', 'Self Healing']], // Olaf
-  [3, 2, 3, 3, false, ['Battlecaster', 'Crowd Control']], // Galio
-  [4, 3, 1, 2, true, ['Burst', 'Auto-attack']], // Twisted Fate
-  [5, 2, 2, 2, false, []], // Xin Zhao
-  [6, 2, 2, 2, true, ['Duelist', 'Sustained Damage']], // Urgot
-  [7, 3, 1, 2, true, ['Burst', 'Mobile']], // LeBlanc
-  [8, 3, 2, 1, true, ['Self Healing', 'Battlecaster']], // Vladimir
-  [9, 3, 1, 3, true, ['Self Healing', 'AoE']], // Fiddlesticks
-  [10, 3, 1, 1, false, ['Hypercarry', 'Auto-attack']], // Kayle
-  [11, 3, 1, 1, false, ['Auto-attack', 'Hypercarry']], // Master Yi
-  [12, 1, 3, 3, false, ['Crowd Control', 'Initiator']], // Alistar
-  [13, 3, 1, 2, true, ['Battlecaster', 'Sustained Damage']], // Ryze
-  [14, 2, 3, 3, false, ['Durable', 'Crowd Control']], // Sion
-  [15, 3, 1, 1, true, ['AoE', 'Auto-attack']], // Sivir
-  [16, 1, 1, 2, true, ['Ally Protection', 'Crowd Control']], // Soraka
-  [17, 3, 1, 2, true, ['Damage-over-Time', 'Stealth']], // Teemo
-  [18, 3, 1, 2, true, ['Mobile', 'Auto-attack']], // Tristana
-  [19, 2, 2, 2, false, ['Self Healing', 'Duelist']], // Warwick
-  [20, 1, 3, 2, false, ['Initiator', 'Battlecaster']], // Nunu & Willump
-  [21, 3, 1, 1, true, ['AoE', 'Burst']], // Miss Fortune
-  [22, 2, 1, 3, true, ['Auto-attack', 'Crowd Control']], // Ashe
-  [23, 3, 2, 1, false, ['Duelist', 'Auto-attack']], // Tryndamere
-  [24, 3, 2, 2, false, ['Duelist', 'Auto-attack']], // Jax
-  [25, 2, 1, 3, true, ['Crowd Control', 'Ally Protection']], // Morgana
-  [26, 2, 1, 2, true, ['Crowd Control', 'Ally Protection']], // Zilean
-  [27, 2, 3, 2, false, ['Battlecaster', 'Damage-over-Time']], // Singed
-  [28, 2, 2, 1, false, ['Stealth', 'Burst']], // Evelynn
-  [29, 3, 1, 1, true, ['Hypercarry', 'Stealth']], // Twitch
-  [30, 3, 1, 1, true, ['AoE', 'Sustained Damage']], // Karthus
-  [31, 2, 3, 2, false, ['Durable', 'Crowd Control']], // Cho'Gath
-  [32, 2, 3, 3, false, ['Crowd Control', 'Initiator']], // Amumu
-  [33, 2, 3, 3, false, ['Mobile', 'Crowd Control']], // Rammus
-  [34, 3, 1, 3, true, ['AoE', 'Crowd Control']], // Anivia
-  [35, 3, 1, 2, false, ['Stealth', 'Summon']], // Shaco
-  [36, 2, 3, 1, false, ['Durable', 'Self Healing']], // Dr. Mundo
-  [37, 2, 1, 2, true, ['Ally Protection', 'Crowd Control']], // Sona
-  [38, 3, 2, 1, false, ['Hypercarry', 'Mobile']], // Kassadin
-  [39, 2, 2, 2, false, ['Mobile', 'Duelist']], // Irelia
-  [40, 1, 1, 3, true, ['Crowd Control', 'Ally Protection']], // Janna
-  [41, 3, 1, 1, false, ['AoE', 'Burst']], // Gangplank
-  [42, 3, 1, 1, true, ['Auto-attack', 'AoE']], // Corki
-  [43, 2, 1, 2, true, ['Ally Protection', 'AoE']], // Karma
-  [44, 1, 2, 2, false, ['Durable', 'Ally Protection']], // Taric
-  [45, 3, 1, 3, true, ['Hypercarry', 'Burst']], // Veigar
-  [48, 2, 3, 1, false, ['Duelist', 'Self Healing']], // Trundle
-  [50, 2, 2, 2, true, ['Battlecaster', 'Self Healing']], // Swain
-  [51, 3, 1, 2, true, ['Auto-attack', 'Burst']], // Caitlyn
-  [53, 1, 2, 3, false, ['Initiator', 'Crowd Control']], // Blitzcrank
-  [54, 1, 3, 3, false, ['Initiator', 'Crowd Control']], // Malphite
-  [55, 3, 1, 1, false, ['Mobile', 'Burst']], // Katarina
-  [56, 3, 1, 2, false, ['Dive', 'Duelist']], // Nocturne
-  [57, 1, 3, 3, false, ['Initiator', 'Crowd Control']], // Maokai
-  [58, 2, 2, 2, false, ['Duelist', 'Durable']], // Renekton
-  [59, 2, 2, 2, false, ['Dive', 'Crowd Control']], // Jarvan IV
-  [60, 2, 2, 2, true, ['Shapeshift', 'Burst']], // Elise
-  [61, 2, 1, 2, true, ['AoE', 'Long Range']], // Orianna
-  [62, 2, 2, 2, false, ['Dive', 'AoE']], // Wukong
-  [63, 3, 1, 2, true, ['Damage-over-Time', 'AoE']], // Brand
-  [64, 3, 2, 2, false, ['Mobile', 'Duelist']], // Lee Sin
-  [67, 3, 1, 2, true, ['Hypercarry', 'Stealth']], // Vayne
-  [68, 3, 2, 2, false, ['Damage-over-Time', 'Battlecaster']], // Rumble
-  [69, 3, 1, 3, true, ['Crowd Control', 'Sustained Damage']], // Cassiopeia
-  [72, 2, 3, 3, false, ['Crowd Control', 'Initiator']], // Skarner
-  [74, 3, 1, 2, true, ['Summon', 'Sustained Damage']], // Heimerdinger
-  [75, 2, 3, 2, false, ['Durable', 'Hypercarry']], // Nasus
-  [76, 3, 1, 1, true, ['Shapeshift', 'Mobile']], // Nidalee
-  [77, 2, 3, 2, false, ['Auto-attack', 'Durable']], // Udyr
-  [78, 2, 3, 3, false, ['Durable', 'Dive']], // Poppy
-  [79, 2, 3, 3, false, ['Burst', 'Crowd Control']], // Gragas
-  [80, 3, 2, 2, false, ['Dive', 'Duelist']], // Pantheon
-  [81, 1, 1, 1, true, ['Long Range', 'Mobile']], // Ezreal
-  [82, 3, 2, 1, false, ['Duelist', 'Sustained Damage']], // Mordekaiser
-  [83, 2, 2, 2, false, ['Summon', 'Duelist']], // Yorick
-  [84, 3, 1, 1, false, ['Mobile', 'Burst']], // Akali
-  [85, 3, 1, 3, true, ['Burst', 'AoE']], // Kennen
-  [86, 2, 3, 1, false, ['Durable', 'Sustained Damage']], // Garen
-  [89, 1, 3, 3, false, ['Initiator', 'Crowd Control']], // Leona
-  [90, 3, 1, 3, true, ['Damage-over-Time', 'Summon']], // Malzahar
-  [91, 3, 1, 1, false, ['Mobile', 'Burst']], // Talon
-  [92, 3, 2, 2, false, ['Mobile', 'Duelist']], // Riven
-  [96, 3, 1, 1, true, ['Hypercarry', 'Auto-attack']], // Kog'Maw
-  [98, 2, 3, 2, false, ['Ally Protection', 'Duelist']], // Shen
-  [99, 3, 1, 2, true, ['Burst', 'Long Range']], // Lux
-  [101, 3, 1, 2, true, ['Long Range', 'AoE']], // Xerath
-  [102, 2, 2, 1, false, []], // Shyvana
-  [103, 3, 1, 2, true, ['Mobile', 'Burst']], // Ahri
-  [104, 3, 2, 1, true, ['Burst', 'Auto-attack']], // Graves
-  [105, 3, 1, 2, false, ['Burst', 'Mobile']], // Fizz
-  [106, 2, 3, 2, false, ['Duelist', 'Durable']], // Volibear
-  [107, 3, 1, 2, false, ['Stealth', 'Burst']], // Rengar
-  [110, 3, 1, 2, true, ['Long Range', 'Auto-attack']], // Varus
-  [111, 1, 3, 3, false, ['Initiator', 'Crowd Control']], // Nautilus
-  [112, 3, 1, 2, true, ['Sustained Damage', 'AoE']], // Viktor
-  [113, 2, 2, 3, false, ['Crowd Control', 'Initiator']], // Sejuani
-  [114, 3, 2, 2, false, ['Duelist', 'Mobile']], // Fiora
-  [115, 3, 1, 2, true, ['Long Range', 'AoE']], // Ziggs
-  [117, 2, 1, 2, true, ['Ally Protection', 'Crowd Control']], // Lulu
-  [119, 3, 1, 1, true, ['Auto-attack', 'Burst']], // Draven
-  [120, 2, 2, 2, false, ['Mobile', 'Dive']], // Hecarim
-  [121, 3, 1, 1, false, ['Burst', 'Stealth']], // Kha'Zix
-  [122, 3, 2, 2, false, ['Duelist', 'Self Healing']], // Darius
-  [126, 3, 1, 1, true, ['Shapeshift', 'Long Range']], // Jayce
-  [127, 3, 1, 3, true, ['Crowd Control', 'Burst']], // Lissandra
-  [131, 3, 2, 2, false, ['Burst', 'Dive']], // Diana
-  [133, 3, 1, 2, true, ['Mobile', 'Duelist']], // Quinn
-  [134, 3, 1, 2, true, ['Burst', 'Long Range']], // Syndra
-  [136, 3, 1, 2, true, ['Hypercarry', 'AoE']], // Aurelion Sol
-  [141, 3, 1, 1, false, ['Mobile', 'Dive']], // Kayn
-  [142, 3, 1, 2, true, ['Burst', 'Long Range']], // Zoe
-  [143, 3, 1, 3, true, ['Summon', 'Crowd Control']], // Zyra
-  [145, 3, 1, 0, true, ['Dive', 'Auto-attack']], // Kai'Sa
-  [147, 3, 1, 3, true, ['AoE', 'Ally Protection']], // Seraphine
-  [150, 2, 3, 2, true, ['Shapeshift', 'Crowd Control']], // Gnar
-  [154, 2, 3, 3, false, ['Initiator', 'Self Healing']], // Zac
-  [157, 3, 1, 2, false, ['Duelist', 'Mobile']], // Yasuo
-  [161, 3, 1, 2, true, ['Long Range', 'AoE']], // Vel'Koz
-  [163, 3, 1, 2, true, ['Crowd Control', 'AoE']], // Taliyah
-  [164, 3, 2, 2, false, ['Dive', 'Duelist']], // Camille
-  [166, 3, 1, 1, true, ['Mobile', 'Stealth']], // Akshan
-  [200, 3, 1, 2, false, ['Auto-attack', 'Mobile']], // Bel'Veth
-  [201, 1, 2, 3, false, ['Durable', 'Crowd Control']], // Braum
-  [202, 3, 1, 2, true, ['Long Range', 'Burst']], // Jhin
-  [203, 3, 1, 2, true, ['Auto-attack', 'Mobile']], // Kindred
-  [221, 2, 1, 2, true, ['Mobile', 'Burst']], // Zeri
-  [222, 3, 1, 2, true, ['Auto-attack', 'Hypercarry']], // Jinx
-  [223, 2, 3, 2, false, ['Crowd Control', 'Ally Protection']], // Tahm Kench
-  [233, 2, 2, 3, false, ['Self Healing', 'Dive']], // Briar
-  [234, 3, 1, 2, false, ['Shapeshift', 'Duelist']], // Viego
-  [235, 2, 1, 2, true, ['Auto-attack', 'Ally Protection']], // Senna
-  [236, 3, 1, 1, true, ['Mobile', 'Burst']], // Lucian
-  [238, 3, 1, 1, false, ['Burst', 'Mobile']], // Zed
-  [240, 3, 2, 1, false, ['Dive', 'Duelist']], // Kled
-  [245, 3, 2, 2, false, ['Burst', 'Mobile']], // Ekko
-  [246, 3, 1, 2, false, ['Burst', 'Mobile']], // Qiyana
-  [254, 2, 2, 3, false, ['Dive', 'Auto-attack']], // Vi
-  [266, 3, 3, 2, false, ['Sustained Damage', 'Self Healing']], // Aatrox
-  [267, 1, 1, 3, true, ['Ally Protection', 'Crowd Control']], // Nami
-  [268, 3, 1, 2, true, ['Hypercarry', 'Auto-attack']], // Azir
-  [350, 1, 1, 1, true, ['Ally Protection', 'AoE']], // Yuumi
-  [360, 3, 2, 1, true, ['AoE', 'Dive']], // Samira
-  [412, 1, 2, 3, true, ['Initiator', 'Ally Protection']], // Thresh
-  [420, 3, 2, 1, false, ['Self Healing', 'Duelist']], // Illaoi
-  [421, 2, 2, 2, false, ['Mobile', 'Dive']], // Rek'Sai
-  [427, 1, 1, 3, true, ['Summon', 'Ally Protection']], // Ivern
-  [429, 3, 1, 1, true, ['Mobile', 'Auto-attack']], // Kalista
-  [432, 1, 1, 3, true, ['Crowd Control', 'Mobile']], // Bard
-  [497, 1, 2, 3, false, ['Mobile', 'Crowd Control']], // Rakan
-  [498, 3, 2, 3, true, ['AoE', 'Auto-attack']], // Xayah
-  [516, 1, 3, 3, false, ['Initiator', 'Crowd Control']], // Ornn
-  [517, 2, 2, 1, false, ['Duelist', 'Battlecaster']], // Sylas
-  [518, 3, 1, 3, true, ['AoE', 'Burst']], // Neeko
-  [523, 3, 1, 2, true, ['Hypercarry', 'Auto-attack']], // Aphelios
-  [526, 1, 3, 3, false, ['Crowd Control', 'Initiator']], // Rell
-  [555, 2, 1, 3, false, ['Mobile', 'Stealth']], // Pyke
-  [711, 3, 2, 2, true, ['Burst', 'Crowd Control']], // Vex
-  [777, 3, 1, 2, false, ['Mobile', 'Duelist']], // Yone
-  [799, 3, 2, 1, false, ['Mobile', 'Dive']], // Ambessa
-  [800, 3, 1, 2, true, ['Long Range', 'AoE']], // Mel
-  [804, 3, 1, 1, true, ['Auto-attack', 'Sustained Damage']], // Yunara
-  [805, 3, 2, 1, false, ['Burst', 'Mobile']], // Locke
-  [875, 2, 2, 2, false, ['Duelist', 'Durable']], // Sett
-  [876, 3, 1, 2, false, ['Mobile', 'Damage-over-Time']], // Lillia
-  [887, 3, 2, 1, false, ['Sustained Damage', 'Duelist']], // Gwen
-  [888, 2, 1, 3, true, ['Crowd Control', 'Ally Protection']], // Renata Glasc
-  [893, 3, 1, 2, true, ['Burst', 'Stealth']], // Aurora
-  [895, 3, 1, 1, false, ['Auto-attack', 'AoE']], // Nilah
-  [897, 2, 3, 3, false, ['Durable', 'Duelist']], // K'Sante
-  [901, 3, 1, 1, true, ['Hypercarry', 'AoE']], // Smolder
-  [902, 1, 1, 2, true, ['Ally Protection', 'AoE']], // Milio
-  [904, 2, 2, 2, false, []], // Zaahen
-  [910, 3, 1, 3, true, ['AoE', 'Long Range']], // Hwei
-  [950, 3, 1, 1, false, ['Summon', 'Mobile']], // Naafiri
+/** Champion, name, damage, durability, crowd control, ranged, tags, kind of damage. spec: SCOUT-038.S1 */
+const ROWS: [number, string, number, number, number, boolean, string[], DamageKind | null][] = [
+  [1, 'Annie', 3, 1, 3, true, ['Summon', 'Burst'], 'magic'],
+  [2, 'Olaf', 2, 2, 2, false, ['Duelist', 'Self Healing'], 'physical'],
+  [3, 'Galio', 2, 3, 3, false, ['Battlecaster', 'Crowd Control'], 'magic'],
+  [4, 'Twisted Fate', 3, 1, 2, true, ['Burst', 'Auto-attack'], 'magic'],
+  [5, 'Xin Zhao', 2, 2, 2, false, [], 'physical'],
+  [6, 'Urgot', 2, 2, 2, true, ['Duelist', 'Sustained Damage'], 'physical'],
+  [7, 'LeBlanc', 3, 1, 2, true, ['Burst', 'Mobile'], 'magic'],
+  [8, 'Vladimir', 3, 2, 1, true, ['Self Healing', 'Battlecaster'], 'magic'],
+  [9, 'Fiddlesticks', 3, 1, 3, true, ['Self Healing', 'AoE'], 'magic'],
+  [10, 'Kayle', 3, 1, 1, false, ['Hypercarry', 'Auto-attack'], 'magic'],
+  [11, 'Master Yi', 3, 1, 1, false, ['Auto-attack', 'Hypercarry'], 'physical'],
+  [12, 'Alistar', 1, 3, 3, false, ['Crowd Control', 'Initiator'], 'magic'],
+  [13, 'Ryze', 3, 1, 2, true, ['Battlecaster', 'Sustained Damage'], 'magic'],
+  [14, 'Sion', 2, 3, 3, false, ['Durable', 'Crowd Control'], 'physical'],
+  [15, 'Sivir', 3, 1, 1, true, ['AoE', 'Auto-attack'], 'physical'],
+  [16, 'Soraka', 1, 1, 2, true, ['Ally Protection', 'Crowd Control'], 'magic'],
+  [17, 'Teemo', 3, 1, 2, true, ['Damage-over-Time', 'Stealth'], 'magic'],
+  [18, 'Tristana', 3, 1, 2, true, ['Mobile', 'Auto-attack'], 'physical'],
+  [19, 'Warwick', 2, 2, 2, false, ['Self Healing', 'Duelist'], 'mixed'],
+  [20, 'Nunu & Willump', 1, 3, 2, false, ['Initiator', 'Battlecaster'], 'magic'],
+  [21, 'Miss Fortune', 3, 1, 1, true, ['AoE', 'Burst'], 'physical'],
+  [22, 'Ashe', 2, 1, 3, true, ['Auto-attack', 'Crowd Control'], 'physical'],
+  [23, 'Tryndamere', 3, 2, 1, false, ['Duelist', 'Auto-attack'], 'physical'],
+  [24, 'Jax', 3, 2, 2, false, ['Duelist', 'Auto-attack'], 'physical'],
+  [25, 'Morgana', 2, 1, 3, true, ['Crowd Control', 'Ally Protection'], 'magic'],
+  [26, 'Zilean', 2, 1, 2, true, ['Crowd Control', 'Ally Protection'], 'magic'],
+  [27, 'Singed', 2, 3, 2, false, ['Battlecaster', 'Damage-over-Time'], 'magic'],
+  [28, 'Evelynn', 2, 2, 1, false, ['Stealth', 'Burst'], 'magic'],
+  [29, 'Twitch', 3, 1, 1, true, ['Hypercarry', 'Stealth'], 'physical'],
+  [30, 'Karthus', 3, 1, 1, true, ['AoE', 'Sustained Damage'], 'magic'],
+  [31, "Cho'Gath", 2, 3, 2, false, ['Durable', 'Crowd Control'], 'magic'],
+  [32, 'Amumu', 2, 3, 3, false, ['Crowd Control', 'Initiator'], 'magic'],
+  [33, 'Rammus', 2, 3, 3, false, ['Mobile', 'Crowd Control'], 'magic'],
+  [34, 'Anivia', 3, 1, 3, true, ['AoE', 'Crowd Control'], 'magic'],
+  [35, 'Shaco', 3, 1, 2, false, ['Stealth', 'Summon'], 'mixed'],
+  [36, 'Dr. Mundo', 2, 3, 1, false, ['Durable', 'Self Healing'], 'mixed'],
+  [37, 'Sona', 2, 1, 2, true, ['Ally Protection', 'Crowd Control'], 'magic'],
+  [38, 'Kassadin', 3, 2, 1, false, ['Hypercarry', 'Mobile'], 'magic'],
+  [39, 'Irelia', 2, 2, 2, false, ['Mobile', 'Duelist'], 'physical'],
+  [40, 'Janna', 1, 1, 3, true, ['Crowd Control', 'Ally Protection'], 'magic'],
+  [41, 'Gangplank', 3, 1, 1, false, ['AoE', 'Burst'], 'physical'],
+  [42, 'Corki', 3, 1, 1, true, ['Auto-attack', 'AoE'], 'physical'],
+  [43, 'Karma', 2, 1, 2, true, ['Ally Protection', 'AoE'], 'magic'],
+  [44, 'Taric', 1, 2, 2, false, ['Durable', 'Ally Protection'], 'magic'],
+  [45, 'Veigar', 3, 1, 3, true, ['Hypercarry', 'Burst'], 'magic'],
+  [48, 'Trundle', 2, 3, 1, false, ['Duelist', 'Self Healing'], 'physical'],
+  [50, 'Swain', 2, 2, 2, true, ['Battlecaster', 'Self Healing'], 'magic'],
+  [51, 'Caitlyn', 3, 1, 2, true, ['Auto-attack', 'Burst'], 'physical'],
+  [53, 'Blitzcrank', 1, 2, 3, false, ['Initiator', 'Crowd Control'], 'magic'],
+  [54, 'Malphite', 1, 3, 3, false, ['Initiator', 'Crowd Control'], 'magic'],
+  [55, 'Katarina', 3, 1, 1, false, ['Mobile', 'Burst'], 'magic'],
+  [56, 'Nocturne', 3, 1, 2, false, ['Dive', 'Duelist'], 'physical'],
+  [57, 'Maokai', 1, 3, 3, false, ['Initiator', 'Crowd Control'], 'magic'],
+  [58, 'Renekton', 2, 2, 2, false, ['Duelist', 'Durable'], 'physical'],
+  [59, 'Jarvan IV', 2, 2, 2, false, ['Dive', 'Crowd Control'], 'physical'],
+  [60, 'Elise', 2, 2, 2, true, ['Shapeshift', 'Burst'], 'magic'],
+  [61, 'Orianna', 2, 1, 2, true, ['AoE', 'Long Range'], 'magic'],
+  [62, 'Wukong', 2, 2, 2, false, ['Dive', 'AoE'], 'physical'],
+  [63, 'Brand', 3, 1, 2, true, ['Damage-over-Time', 'AoE'], 'magic'],
+  [64, 'Lee Sin', 3, 2, 2, false, ['Mobile', 'Duelist'], 'physical'],
+  [67, 'Vayne', 3, 1, 2, true, ['Hypercarry', 'Stealth'], 'physical'],
+  [68, 'Rumble', 3, 2, 2, false, ['Damage-over-Time', 'Battlecaster'], 'magic'],
+  [69, 'Cassiopeia', 3, 1, 3, true, ['Crowd Control', 'Sustained Damage'], 'magic'],
+  [72, 'Skarner', 2, 3, 3, false, ['Crowd Control', 'Initiator'], 'physical'],
+  [74, 'Heimerdinger', 3, 1, 2, true, ['Summon', 'Sustained Damage'], 'magic'],
+  [75, 'Nasus', 2, 3, 2, false, ['Durable', 'Hypercarry'], 'physical'],
+  [76, 'Nidalee', 3, 1, 1, true, ['Shapeshift', 'Mobile'], 'magic'],
+  [77, 'Udyr', 2, 3, 2, false, ['Auto-attack', 'Durable'], 'mixed'],
+  [78, 'Poppy', 2, 3, 3, false, ['Durable', 'Dive'], 'physical'],
+  [79, 'Gragas', 2, 3, 3, false, ['Burst', 'Crowd Control'], 'magic'],
+  [80, 'Pantheon', 3, 2, 2, false, ['Dive', 'Duelist'], 'physical'],
+  [81, 'Ezreal', 1, 1, 1, true, ['Long Range', 'Mobile'], 'physical'],
+  [82, 'Mordekaiser', 3, 2, 1, false, ['Duelist', 'Sustained Damage'], 'magic'],
+  [83, 'Yorick', 2, 2, 2, false, ['Summon', 'Duelist'], 'physical'],
+  [84, 'Akali', 3, 1, 1, false, ['Mobile', 'Burst'], 'magic'],
+  [85, 'Kennen', 3, 1, 3, true, ['Burst', 'AoE'], 'magic'],
+  [86, 'Garen', 2, 3, 1, false, ['Durable', 'Sustained Damage'], 'physical'],
+  [89, 'Leona', 1, 3, 3, false, ['Initiator', 'Crowd Control'], 'magic'],
+  [90, 'Malzahar', 3, 1, 3, true, ['Damage-over-Time', 'Summon'], 'magic'],
+  [91, 'Talon', 3, 1, 1, false, ['Mobile', 'Burst'], 'physical'],
+  [92, 'Riven', 3, 2, 2, false, ['Mobile', 'Duelist'], 'physical'],
+  [96, "Kog'Maw", 3, 1, 1, true, ['Hypercarry', 'Auto-attack'], 'mixed'],
+  [98, 'Shen', 2, 3, 2, false, ['Ally Protection', 'Duelist'], 'mixed'],
+  [99, 'Lux', 3, 1, 2, true, ['Burst', 'Long Range'], 'magic'],
+  [101, 'Xerath', 3, 1, 2, true, ['Long Range', 'AoE'], 'magic'],
+  [102, 'Shyvana', 2, 2, 1, false, [], 'mixed'],
+  [103, 'Ahri', 3, 1, 2, true, ['Mobile', 'Burst'], 'magic'],
+  [104, 'Graves', 3, 2, 1, true, ['Burst', 'Auto-attack'], 'physical'],
+  [105, 'Fizz', 3, 1, 2, false, ['Burst', 'Mobile'], 'magic'],
+  [106, 'Volibear', 2, 3, 2, false, ['Duelist', 'Durable'], 'mixed'],
+  [107, 'Rengar', 3, 1, 2, false, ['Stealth', 'Burst'], 'physical'],
+  [110, 'Varus', 3, 1, 2, true, ['Long Range', 'Auto-attack'], 'physical'],
+  [111, 'Nautilus', 1, 3, 3, false, ['Initiator', 'Crowd Control'], 'magic'],
+  [112, 'Viktor', 3, 1, 2, true, ['Sustained Damage', 'AoE'], 'magic'],
+  [113, 'Sejuani', 2, 2, 3, false, ['Crowd Control', 'Initiator'], 'magic'],
+  [114, 'Fiora', 3, 2, 2, false, ['Duelist', 'Mobile'], 'physical'],
+  [115, 'Ziggs', 3, 1, 2, true, ['Long Range', 'AoE'], 'magic'],
+  [117, 'Lulu', 2, 1, 2, true, ['Ally Protection', 'Crowd Control'], 'magic'],
+  [119, 'Draven', 3, 1, 1, true, ['Auto-attack', 'Burst'], 'physical'],
+  [120, 'Hecarim', 2, 2, 2, false, ['Mobile', 'Dive'], 'physical'],
+  [121, "Kha'Zix", 3, 1, 1, false, ['Burst', 'Stealth'], 'physical'],
+  [122, 'Darius', 3, 2, 2, false, ['Duelist', 'Self Healing'], 'physical'],
+  [126, 'Jayce', 3, 1, 1, true, ['Shapeshift', 'Long Range'], 'physical'],
+  [127, 'Lissandra', 3, 1, 3, true, ['Crowd Control', 'Burst'], 'magic'],
+  [131, 'Diana', 3, 2, 2, false, ['Burst', 'Dive'], 'magic'],
+  [133, 'Quinn', 3, 1, 2, true, ['Mobile', 'Duelist'], 'physical'],
+  [134, 'Syndra', 3, 1, 2, true, ['Burst', 'Long Range'], 'magic'],
+  [136, 'Aurelion Sol', 3, 1, 2, true, ['Hypercarry', 'AoE'], 'magic'],
+  [141, 'Kayn', 3, 1, 1, false, ['Mobile', 'Dive'], 'physical'],
+  [142, 'Zoe', 3, 1, 2, true, ['Burst', 'Long Range'], 'magic'],
+  [143, 'Zyra', 3, 1, 3, true, ['Summon', 'Crowd Control'], 'magic'],
+  [145, "Kai'Sa", 3, 1, 0, true, ['Dive', 'Auto-attack'], 'physical'],
+  [147, 'Seraphine', 3, 1, 3, true, ['AoE', 'Ally Protection'], 'magic'],
+  [150, 'Gnar', 2, 3, 2, true, ['Shapeshift', 'Crowd Control'], 'physical'],
+  [154, 'Zac', 2, 3, 3, false, ['Initiator', 'Self Healing'], 'magic'],
+  [157, 'Yasuo', 3, 1, 2, false, ['Duelist', 'Mobile'], 'physical'],
+  [161, "Vel'Koz", 3, 1, 2, true, ['Long Range', 'AoE'], 'magic'],
+  [163, 'Taliyah', 3, 1, 2, true, ['Crowd Control', 'AoE'], 'magic'],
+  [164, 'Camille', 3, 2, 2, false, ['Dive', 'Duelist'], 'physical'],
+  [166, 'Akshan', 3, 1, 1, true, ['Mobile', 'Stealth'], 'physical'],
+  [200, "Bel'Veth", 3, 1, 2, false, ['Auto-attack', 'Mobile'], 'physical'],
+  [201, 'Braum', 1, 2, 3, false, ['Durable', 'Crowd Control'], 'magic'],
+  [202, 'Jhin', 3, 1, 2, true, ['Long Range', 'Burst'], 'physical'],
+  [203, 'Kindred', 3, 1, 2, true, ['Auto-attack', 'Mobile'], 'physical'],
+  [221, 'Zeri', 2, 1, 2, true, ['Mobile', 'Burst'], 'physical'],
+  [222, 'Jinx', 3, 1, 2, true, ['Auto-attack', 'Hypercarry'], 'physical'],
+  [223, 'Tahm Kench', 2, 3, 2, false, ['Crowd Control', 'Ally Protection'], 'magic'],
+  [233, 'Briar', 2, 2, 3, false, ['Self Healing', 'Dive'], 'physical'],
+  [234, 'Viego', 3, 1, 2, false, ['Shapeshift', 'Duelist'], 'physical'],
+  [235, 'Senna', 2, 1, 2, true, ['Auto-attack', 'Ally Protection'], 'physical'],
+  [236, 'Lucian', 3, 1, 1, true, ['Mobile', 'Burst'], 'physical'],
+  [238, 'Zed', 3, 1, 1, false, ['Burst', 'Mobile'], 'physical'],
+  [240, 'Kled', 3, 2, 1, false, ['Dive', 'Duelist'], 'physical'],
+  [245, 'Ekko', 3, 2, 2, false, ['Burst', 'Mobile'], 'magic'],
+  [246, 'Qiyana', 3, 1, 2, false, ['Burst', 'Mobile'], 'physical'],
+  [254, 'Vi', 2, 2, 3, false, ['Dive', 'Auto-attack'], 'physical'],
+  [266, 'Aatrox', 3, 3, 2, false, ['Sustained Damage', 'Self Healing'], 'physical'],
+  [267, 'Nami', 1, 1, 3, true, ['Ally Protection', 'Crowd Control'], 'magic'],
+  [268, 'Azir', 3, 1, 2, true, ['Hypercarry', 'Auto-attack'], 'magic'],
+  [350, 'Yuumi', 1, 1, 1, true, ['Ally Protection', 'AoE'], 'magic'],
+  [360, 'Samira', 3, 2, 1, true, ['AoE', 'Dive'], 'physical'],
+  [412, 'Thresh', 1, 2, 3, true, ['Initiator', 'Ally Protection'], 'magic'],
+  [420, 'Illaoi', 3, 2, 1, false, ['Self Healing', 'Duelist'], 'physical'],
+  [421, "Rek'Sai", 2, 2, 2, false, ['Mobile', 'Dive'], 'physical'],
+  [427, 'Ivern', 1, 1, 3, true, ['Summon', 'Ally Protection'], 'magic'],
+  [429, 'Kalista', 3, 1, 1, true, ['Mobile', 'Auto-attack'], 'physical'],
+  [432, 'Bard', 1, 1, 3, true, ['Crowd Control', 'Mobile'], 'magic'],
+  [497, 'Rakan', 1, 2, 3, false, ['Mobile', 'Crowd Control'], 'magic'],
+  [498, 'Xayah', 3, 2, 3, true, ['AoE', 'Auto-attack'], 'physical'],
+  [516, 'Ornn', 1, 3, 3, false, ['Initiator', 'Crowd Control'], 'magic'],
+  [517, 'Sylas', 2, 2, 1, false, ['Duelist', 'Battlecaster'], 'magic'],
+  [518, 'Neeko', 3, 1, 3, true, ['AoE', 'Burst'], 'magic'],
+  [523, 'Aphelios', 3, 1, 2, true, ['Hypercarry', 'Auto-attack'], 'physical'],
+  [526, 'Rell', 1, 3, 3, false, ['Crowd Control', 'Initiator'], 'magic'],
+  [555, 'Pyke', 2, 1, 3, false, ['Mobile', 'Stealth'], 'physical'],
+  [711, 'Vex', 3, 2, 2, true, ['Burst', 'Crowd Control'], 'magic'],
+  [777, 'Yone', 3, 1, 2, false, ['Mobile', 'Duelist'], 'physical'],
+  [799, 'Ambessa', 3, 2, 1, false, ['Mobile', 'Dive'], 'physical'],
+  [800, 'Mel', 3, 1, 2, true, ['Long Range', 'AoE'], 'magic'],
+  [804, 'Yunara', 3, 1, 1, true, ['Auto-attack', 'Sustained Damage'], 'physical'],
+  [805, 'Locke', 3, 2, 1, false, ['Burst', 'Mobile'], 'magic'],
+  [875, 'Sett', 2, 2, 2, false, ['Duelist', 'Durable'], 'physical'],
+  [876, 'Lillia', 3, 1, 2, false, ['Mobile', 'Damage-over-Time'], 'magic'],
+  [887, 'Gwen', 3, 2, 1, false, ['Sustained Damage', 'Duelist'], 'magic'],
+  [888, 'Renata Glasc', 2, 1, 3, true, ['Crowd Control', 'Ally Protection'], 'magic'],
+  [893, 'Aurora', 3, 1, 2, true, ['Burst', 'Stealth'], 'magic'],
+  [895, 'Nilah', 3, 1, 1, false, ['Auto-attack', 'AoE'], 'physical'],
+  [897, "K'Sante", 2, 3, 3, false, ['Durable', 'Duelist'], 'physical'],
+  [901, 'Smolder', 3, 1, 1, true, ['Hypercarry', 'AoE'], 'physical'],
+  [902, 'Milio', 1, 1, 2, true, ['Ally Protection', 'AoE'], 'magic'],
+  [904, 'Zaahen', 2, 2, 2, false, [], 'physical'],
+  [910, 'Hwei', 3, 1, 3, true, ['AoE', 'Long Range'], 'magic'],
+  [950, 'Naafiri', 3, 1, 1, false, ['Summon', 'Mobile'], 'physical'],
 ]
 
 /** With the patch it is from. */
 export type DatedKit = Kit & { patch: string }
 
-export const KITS: DatedKit[] = ROWS.map(([championId, damage, durability, crowdControl, ranged, tags]) => ({ championId, damage, durability, crowdControl, ranged, tags, patch: KITS_PATCH }))
+export const KITS: DatedKit[] = ROWS.map(([championId, , damage, durability, crowdControl, ranged, tags, damageKind]) => ({ championId, damage, durability, crowdControl, ranged, tags, damageKind, patch: KITS_PATCH }))
+
+/** By champion, for the page of the labels before the app has its list of champions. */
+export const KIT_NAMES = new Map(ROWS.map(([championId, name]) => [championId, name]))
 
 /** "16.9" comes before "16.24". */
 function isNewer(one: string, other: string): boolean {
@@ -197,7 +200,8 @@ export function newestKits(stored: DatedKit[], shipped: DatedKit[]): DatedKit[] 
   const newest = new Map(shipped.map((kit) => [kit.championId, kit]))
   for (const kit of stored) {
     const known = newest.get(kit.championId)
-    if (!known || !isNewer(known.patch, kit.patch)) newest.set(kit.championId, kit)
+    // What was stored before the kind of damage was read takes it from the list.
+    if (!known || !isNewer(known.patch, kit.patch)) newest.set(kit.championId, kit.damageKind || !known?.damageKind ? kit : { ...kit, damageKind: known.damageKind })
   }
   return [...newest.values()]
 }

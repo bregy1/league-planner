@@ -1,14 +1,16 @@
 import { Activity, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { FIRST_FILTERS, type AppState, type Champion, type Filters } from '../core/types'
+import { FIRST_FILTERS, type AppState, type Champion, type Filters, type Screen } from '../core/types'
 import { AddAccount } from './AddAccount'
 import { TeamTabs } from './comparison/Tabs'
 import { FIRST_COUNTER_VIEW } from './counters'
+import { CrashNotice } from './CrashNotice'
 import { FIRST_POOL_VIEW } from './MyChampions'
 import type { OpensChampions } from './PageBar'
 import { ChampionPage } from './pages/ChampionPage'
 import { CounterPick } from './pages/CounterPick'
 import { DataProblem } from './pages/DataProblem'
 import { Facts } from './pages/Facts'
+import { Labels } from './pages/Labels'
 import { Matches } from './pages/Matches'
 import { Overview } from './pages/Overview'
 import { Pool } from './pages/Pool'
@@ -19,7 +21,7 @@ import { Teams } from './pages/Teams'
 import { FIRST_VIEW, Statistics } from './pages/Statistics'
 import { Shell, TEAM_PAGES, type Area, type Page, type SoloPage } from './Shell'
 import { Unsaved } from './Unsaved'
-import { FIRST_TEAM_VIEW } from './teams'
+import { FIRST_TEAM_VIEW, isProfile } from './teams'
 import { useEntries } from './useEntries'
 import { useWayBack } from './useWayBack'
 
@@ -79,9 +81,22 @@ export function App() {
   function choose(next: Page) {
     if (next !== opened?.from) wayBack.forget()
     setOpened(null)
-    if (TEAM_PAGES.some((each) => each === next)) setTeamView((now) => ({ ...now, tab: null, player: null, fixture: null }))
+    if (TEAM_PAGES.some((each) => each === next)) setTeamView((now) => ({ ...now, tab: null, fixture: null }))
     go(next)
   }
+
+  // spec: SET-015 — what is in front of the player.
+  const teamPage = TEAM_PAGES.find((each) => each === page)
+  let screen: Screen | undefined
+  if (state?.kind === 'dataProblem') screen = 'dataProblem'
+  else if (state?.keyEnd === null) screen = 'setup'
+  else if (state && teamPage) {
+    const inFront = teamView.tab === null ? undefined : teamView.tabs[teamView.tab]
+    screen = inFront ? (isProfile(inFront) ? 'profile' : 'player') : teamPage === 'matches' && teamView.fixture ? 'match' : teamPage
+  } else if (state) screen = opened && page === opened.from ? 'champion' : page
+  useEffect(() => {
+    if (screen) void window.api.openedScreen(screen)
+  }, [screen])
 
   if (!state) return null
   if (state.kind === 'dataProblem') return <DataProblem {...state} />
@@ -108,11 +123,10 @@ export function App() {
     onView: setTeamView,
     // Else an open player would cover the page.
     onPage: (next: Page) => {
-      setTeamView((now) => ({ ...now, tab: null, player: null }))
+      setTeamView((now) => ({ ...now, tab: null }))
       go(next)
     },
   }
-  const teamPage = TEAM_PAGES.find((each) => each === page)
   /** A page that opens champions. It stays behind the open one. */
   const withChampions = (own: SoloPage, content: (onChampion: OpensChampions['onChampion']) => ReactNode) =>
     (page === own || opened?.from === own) && (
@@ -149,6 +163,7 @@ export function App() {
       main={wayBack.main}
       profileAccounts={setProfileAccounts}
     >
+      {ready.crashed && <CrashNotice />}
       {opened && page === opened.from && (
         <ChampionPage
           key={opened.champion.id}
@@ -183,6 +198,7 @@ export function App() {
           {teamPage === 'teams' && <Teams {...forTeams} />}
           {teamPage === 'facts' && <Facts {...forTeams} />}
           {teamPage === 'matches' && <Matches {...forTeams} />}
+          {teamPage === 'labels' && <Labels {...forTeams} />}
         </TeamTabs>
       )}
       {page === 'settings' && (

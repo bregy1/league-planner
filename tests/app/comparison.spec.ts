@@ -335,7 +335,7 @@ test('@spec SCOUT-014.S5 SCOUT-015.S1 SCOUT-016.S1 SCOUT-016.S2 SCOUT-016.S3 SCO
   await expect(term(page, 'Ban value: share')).toHaveText('+2')
   await expect(answerRows(page, answers('Zimtstern'))).toHaveText([/^Lux\s*30 games, best.*62[.,]2$/, /^Ahri\s*5 games, few.*64[.,]1$/])
   // The name of the page leads back as well.
-  await page.getByRole('main').getByRole('button', { name: 'Face-off', exact: true }).click()
+  await page.getByRole('main').locator('.pageName').getByRole('button', { name: 'Face-off', exact: true }).click()
   await expect(head(page, 'Lawine')).toBeFocused()
   await expect(mark(page, 'both')).toHaveAttribute('aria-pressed', 'true')
   await expect(list(page, 'Quarz').getByRole('button')).toHaveCount(7)
@@ -368,15 +368,19 @@ test('@spec SCOUT-023.S3 players stay open in tabs until they are closed by hand
   await expect(names).toHaveText(['Face-off', 'Granitkopf (Top)', 'Lawine (Jungle)'])
   await expect(names.first()).toHaveAttribute('aria-current', 'page')
 
-  // From the page of a player, which goes on in the tab.
+  // A click shows it at once.
   await head(page, 'Steinbock').click()
   await choose(page, 'Steinbock', 'Sylas')
-  await page.getByRole('button', { name: say('player.keep') }).click()
   await expect(names).toHaveText(['Face-off', 'Granitkopf (Top)', 'Lawine (Jungle)', 'Steinbock (Top)'])
   await expect(names.last()).toHaveAttribute('aria-current', 'page')
   await expect(chosen(page)).toContainText('Sylas')
-  await expect(back(page)).toHaveCount(0)
   await shoot(app, page, 'player-tab')
+  // "Back" leads to the page, and the tab keeps what was chosen in it.
+  await back(page).click()
+  await expect(title(page, 'Face-off')).toBeVisible()
+  await expect(head(page, 'Steinbock')).toBeFocused()
+  await names.last().click()
+  await expect(chosen(page)).toContainText('Sylas')
 
   // They stay above every page of the area, and choosing a page shows this page.
   await openTeamPage(page, 'Teams')
@@ -410,7 +414,6 @@ test('@spec SCOUT-023.S3 NFR-ACC-001.S1 a tab with the keyboard, and the ways ou
   const entry = page.locator('nav.side').getByRole('button', { name: 'Face-off', exact: true })
 
   await champion(page, 'Granitkopf', 'Aatrox').press('Enter')
-  await page.getByRole('button', { name: say('player.keep') }).press('Enter')
   await expect(names).toHaveText(['Face-off', 'Granitkopf (Top)'])
   await names.first().press('Enter')
   await expect(title(page, 'Face-off')).toBeVisible()
@@ -640,7 +643,7 @@ test('@spec DRAFT-008.S1 DRAFT-008.S2 DRAFT-008.S3 DRAFT-008.S5 DRAFT-008.S7 DRA
   await expect(note(page, 'If Lawine (Jungle) plays instead of Murmel (Jungle), expect')).toHaveCount(1)
   await expect(note(page, viktor)).toHaveCount(1)
   await page.getByLabel(say('ana.second')).selectOption({ label: 'Bergwoelfe' })
-  await expect(notes(page)).not.toContainText('Quarz')
+  await expect(note(page, 'Quarz')).toHaveCount(0)
 
   // The own team alone has questions of its own. spec: DRAFT-008.S9
   await page.getByRole('button', { name: say('ana.remove.label', { name: 'Bergwoelfe' }) }).click()
@@ -696,7 +699,6 @@ test('@spec DRAFT-008.S4 SCOUT-023.S3 nothing stands out, and a player who is go
   await expect(notes(page).getByRole('listitem')).toHaveCount(0)
   await openPart(page, 'players')
   await head(page, 'Fossil').click()
-  await page.getByRole('button', { name: say('player.keep') }).click()
   await openTeamPage(page, 'Teams')
   await deleteTeam(page, 'Bergwoelfe')
   // The tab stays, says what happened, and can be closed.
@@ -757,8 +759,6 @@ test('@spec NFR-INTL-001 SCOUT-012 SCOUT-021 SCOUT-023 DRAFT-008 in German no te
   await page.getByRole('button', { name: /^Granitkopf / }).first().click()
   await expect(title(page, `Granitkopf (${de['role.TOP']})`)).toBeVisible()
   await check('player')
-  await page.getByRole('button', { name: de['player.keep']! }).click()
-  await check('player-tab')
   await nav.getByRole('button', { name: de['nav.facts']!, exact: true }).click()
   await page.getByRole('button', { name: /^Halm / }).first().click()
   await check('player-own')

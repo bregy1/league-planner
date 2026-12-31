@@ -249,14 +249,15 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
     return { rows: answered ? everybody.everybody(played, role, enemy) : [], public: state }
   }
 
-  async function update(): Promise<void> {
-    sync.start()
+  /** `asked`: by the player, not by itself. */
+  async function update(asked = false): Promise<void> {
+    sync.start(undefined, { asked })
     await refreshPatch()
     if (!(await sync.state()).running) counterLoad.start()
   }
 
   return {
-    async getState(): Promise<Omit<Extract<AppState, { kind: 'ready' }>, 'storage'>> {
+    async getState(): Promise<Omit<Extract<AppState, { kind: 'ready' }>, 'storage' | 'crashed'>> {
       const key = keys.load()
       const sources = (await store.sources()).map(withState)
       const version = sources.find((s) => s.source === 'dataDragon')?.version
@@ -531,7 +532,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
     },
 
     /** spec: ACC-008 */
-    update,
+    update: () => update(true),
 
     /** Called once when the app starts. */
     async open(): Promise<void> {

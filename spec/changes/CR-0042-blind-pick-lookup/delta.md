@@ -1,0 +1,26 @@
+# Delta of CR-0042
+
+## ADDED
+
+### CNTR-017 Blind pick lookup
+- **Status:** draft · **Priority:** MVP · **Since:** CR-0042
+- **Requirement:** THE SYSTEM SHALL name on SCR-blind the best blind pick for the chosen lane, first from the player's pool and in a second part among all champions, with the enemy picks that were entered.
+- **Rationale:** The boss, 2026-12-31: "a small lookup for blind picks, or more like a presented recommendation".
+- **Scenarios:**
+  - **S1** Given the page is opened, then my main role is chosen and no enemy pick is entered; the first one offered is the jungler.
+  - **S2** Given enemy picks, then the matchup into each of them counts and has a column of its own. The lane I pick for is not offered, because an opponent who is known is a counter pick; the page says so and leads there.
+  - **S3** Given champions with less than 35% to be countered, then they stand first as "blind", those from 65% on last as "wait", the others between as "ok"; within each the best total first.
+  - **S4** Given a champion that is "blind" and less than 2 points behind into their picks together, then the best of these is named large, with every part of its number.
+  - **S5** Given none, then the page says "No good blind pick", advises to pick late and names the one that loses least.
+  - **S6** Given "In general", then every champion of the lane is listed without own results, those of my pool are marked with my games and win rate, and the list can be cut down to them.
+  - **S7** Given a champion with too few public games, then it stands at the end with "too few games" and no total.
+  - **S8** Given no champion of mine in the lane, then the page says so and shows "In general".
+- **Depends on:** CNTR-005, CNTR-015, CNTR-016
+
+## MODIFIED
+
+None.
+
+## REMOVED
+
+None.

@@ -1,9 +1,10 @@
 import { sql } from 'drizzle-orm'
-import { blob, index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import { blob, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import type { FixtureLeague, Result, Side } from '../core/fixture'
 import type { Outcome, RankQueue, Role } from '../core/match'
 import type { RegionId } from '../core/regions'
 import type { TeamKind } from '../core/team'
+import type { DamageKind, LabelChange } from '../core/traits'
 import type { Mark, PoolStatus, PublicSource } from '../core/types'
 
 const base = {
@@ -142,6 +143,8 @@ export const syncJob = sqliteTable(
       .notNull()
       .references(() => account.id),
     tries: integer('tries').notNull(),
+    /** spec: ACC-009.S4 — from the list of tournament games. Such a match is none of the newest of a player. */
+    tournament: yesNo('tournament').default(false),
   },
   (t) => [uniqueIndex('sync_job_match_account').on(t.riotMatchId, t.accountId)],
 )
@@ -256,8 +259,35 @@ export const championKit = sqliteTable('champion_kit', {
   durability: integer('durability').notNull(),
   crowdControl: integer('crowd_control').notNull(),
   ranged: yesNo('ranged'),
+  /** spec: SCOUT-038 — empty in what was stored before it was read. */
+  damageKind: text('damage_kind').$type<DamageKind | ''>(),
   /** The patch for which it was asked. */
   patch: text('patch').notNull(),
+})
+
+/**
+ * spec: SCOUT-039 — one row for each label of a champion that was ever changed by hand. 'none': taken back. Rows stay,
+ * and `updatedAt` says when, so that several PCs can be brought together later.
+ */
+export const championLabel = sqliteTable(
+  'champion_label',
+  {
+    updatedAt: base.updatedAt,
+    championId: integer('champion_id').notNull(),
+    /** The name of a label that comes with the app, or the ID of an own one. */
+    label: text('label').notNull(),
+    value: text('value').$type<LabelChange['value'] | 'none'>().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.championId, table.label] })],
+)
+
+/** spec: SCOUT-041 */
+export const ownLabel = sqliteTable('own_label', {
+  ...base,
+  name: text('name').notNull(),
+  meaning: text('meaning').notNull(),
+  /** The row stays, as above. */
+  deleted: yesNo('deleted'),
 })
 
 /** spec: SCOUT-001, SCOUT-003 */

@@ -102,6 +102,7 @@ Each slice is one change request and ends in something usable.
 - **The lobby at a glance**, above all for flex and ranked 5v5 (boss, 2026-12-28), in two steps:
   1. A button that opens one page in the browser with all players of the lobby (multi-search) — later, can come with slice 6
   2. A summary of all players inside the app: rank, most played champions, recent form. It has to be there within seconds — later
+- **Champion select streamed into the app** (boss, 2026-12-31, "the breaking feature"): picks and bans come in by themselves, and Counter pick and Blind pick use them, shown by a "live game" icon that can be ticked off. Noted only, see `notes/2026-12-31-live-game-solo.md` — later
 
 **To check before the lobby is specified:**
 
@@ -174,7 +175,7 @@ For the matches in the Alpine League and the Prime League (boss, 2026-12-28). A 
 Other people's accounts next to the own ones (boss, 2026-12-28). It can come very late, because OP.GG and League of Graphs already offer a lookup. What this one adds: the same numbers and the same look as for the own accounts, and friends stay stored.
 
 - A page of its own: enter a Riot ID and region, see rank, most played champions, champion pages and recent games of this player — later
-- **Links to OP.GG and League of Graphs** for every player, to open or to copy (boss, 2026-12-28). They work without any loaded data, so they are the way out when an account is not loaded yet; also useful on the pages Teams and Comparison — later, small
+- **Links to OP.GG and League of Graphs** for every player, to open or to copy (boss, 2026-12-28). Wherever there is a link to OP.GG, the live game page of Porofessor stands beside it (boss, 2026-12-31: "whenever adding op.gg link add the porofessor live game too"). The app only opens these pages, it never reads them. They work without any loaded data, so they are the way out when an account is not loaded yet; also useful on the pages Teams and Comparison — later, small
 - **All accounts of a player** (boss, 2026-12-28): search one name and see the other accounts of the same person. Riot offers no such lookup, and no site was found that has it for ordinary players. What works: anybody in the team adds a further account to a player by hand, with where it is known from, and everybody sees it — later
   - The app does not guess such links. A guess would be weak (many false hits) and slow (hours per name with one key), and comes close to what Riot's rules forbid: revealing players who cannot be recognised from what is visible ([rules](https://developer.riotgames.com/policies/general))
 - **Guest accounts never count in the own numbers.** They are not in the sidebar list of own accounts and not on the overview — later

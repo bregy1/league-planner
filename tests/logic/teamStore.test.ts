@@ -246,7 +246,7 @@ it('@spec SCOUT-006.S7 counts a try only for the accounts it was made for', asyn
   const kai = (await accountsOf(id))[0]!.id
   for (const account of [own, kai]) await store.addJobs(account, ['EUW1_1'], 1)
   for (let i = 0; i < 3; i++) await store.countTry('EUW1_1', [kai], 2)
-  expect(await store.openMatches([own, kai])).toEqual([{ matchId: 'EUW1_1', accountId: own, tries: 0 }])
+  expect(await store.openMatches([own, kai])).toEqual([{ matchId: 'EUW1_1', accountId: own, tries: 0, tournament: false }])
   expect(await store.progress([kai])).toMatchObject({ open: 0, unavailable: 1 })
 })
 

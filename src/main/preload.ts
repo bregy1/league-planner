@@ -40,6 +40,11 @@ const api: Api = {
   getResults: (fixtureId) => ipcRenderer.invoke('getResults', fixtureId),
   lookNow: (fixtureId) => ipcRenderer.invoke('lookNow', fixtureId),
   getDraft: (...input) => ipcRenderer.invoke('getDraft', ...input),
+  getLabels: () => ipcRenderer.invoke('getLabels'),
+  setLabel: (...input) => ipcRenderer.invoke('setLabel', ...input),
+  resetLabels: () => ipcRenderer.invoke('resetLabels'),
+  saveOwnLabel: (...input) => ipcRenderer.invoke('saveOwnLabel', ...input),
+  deleteOwnLabel: (id) => ipcRenderer.invoke('deleteOwnLabel', id),
   getReality: () => ipcRenderer.invoke('getReality'),
   workOutReality: () => ipcRenderer.invoke('workOutReality'),
   openSource: (...input) => ipcRenderer.invoke('openSource', ...input),
@@ -55,7 +60,10 @@ const api: Api = {
   changeFolder: (action) => ipcRenderer.invoke('changeFolder', action),
   tryAgain: () => ipcRenderer.invoke('tryAgain'),
   openLog: () => ipcRenderer.invoke('openLog'),
-  reportError: (name, stack) => ipcRenderer.invoke('reportError', name, stack),
+  copyLog: () => ipcRenderer.invoke('copyLog'),
+  dismissCrash: () => ipcRenderer.invoke('dismissCrash'),
+  openedScreen: (screen) => ipcRenderer.invoke('openedScreen', screen),
+  reportError: (name, stack, fatal) => ipcRenderer.invoke('reportError', name, stack, fatal ?? false),
   onChange(listener) {
     const handler = () => listener()
     ipcRenderer.on('changed', handler)

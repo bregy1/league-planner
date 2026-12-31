@@ -5,7 +5,7 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | # | Assumption | Why | If wrong |
 |---|---|---|---|
 | A-01 | All accounts are on EUW; the region can be chosen per account | Swiss player | Small |
-| A-02 | Only ranked solo and flex count for statistics. Other modes are not even loaded (A-19) | Decided by the boss on 2026-12-27 ("Ranked only") | — |
+| A-02 | Ranked solo, ranked flex, Ranked 5s and games with a tournament code count for statistics. Other modes are not even loaded (A-19) | "Ranked only", decided by the boss on 2026-12-27; Ranked 5s and tournament games added from his notes of 2026-12-29 (CR-0032) | — |
 | A-03 | "Season" is the default period; matches are kept for good | Riot deletes old matches from its service | Small |
 | A-04 | One player per PC in v1, without a login | Only the boss uses it | Medium |
 | A-05 | The own rating never changes the estimate; both stand side by side | Otherwise you would confirm your own opinion | Small |
@@ -82,7 +82,7 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-76 | "Me" in the own team stands for all own accounts, ticked or not | The team plays against the person, not against one account | Small |
 | A-77 | Public counter numbers are also loaded for the champions of the own team that have 10 games or more in the role, at most six for each player | Needed for answers of team mates; keeps the number of requests low | Small |
 | A-78 | For a team the newest 100 games are loaded by themselves, also those of the last season; the rest of the season after a click (SCOUT-022) | At the start of a season nobody has games. The boss, 2026-12-28: "we have starting data but can still load everything" | Small |
-| A-79 | Games with a tournament code fill the matches (MATCH-009), but do not count in the numbers of players, in the facts or in the advice | Riot delivers them, tested by the boss on 2026-12-28. Counting them changes the advice, so it is a step of its own | Medium: a source of information is not used yet |
+| A-79 | Games with a tournament code fill the matches (MATCH-009) and count in the numbers of the players, in the facts and in the advice like every other counted game | Approved by the boss with CR-0032: they are the ones that matter most for the match | Small |
 | A-80 | One own team | The boss plays in one | Small |
 | A-81 | A team can have up to 10 players with up to 5 accounts each | More would load for hours | Small |
 | A-82 | The league is one of Alpine League, Prime League or other | The boss named the two | Small |
@@ -121,7 +121,7 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-115 | In a draft only the first open place of a team can be clicked; a place that was cleared stays open for the next entry, and the later picks keep their number, until another place is clicked or the match is left. Then the later picks move up | A pick is taken back to correct it at once; the picks are kept one after the other, without gaps, as in a real draft | Small |
 | A-116 | A game that was filled from Riot shows its picks by role and without a number | Riot does not tell the order, and an invented one would mislead (see A-113) | Small |
 | A-117 | Of the matches older than the newest five, a click first unfolds one, and the next click opens it | The list stays short | Small |
-| A-118 | The log file has only fixed words, codes of failures and places in the code of the app; the same failure is noted once an hour, and at one megabyte the older half goes | It can be sent to somebody without giving away a key, a name or an address | Small |
+| A-118 | The log file has only fixed words, codes of failures and places in the code of the app; the same failure is noted once an hour; its size is in A-164 | It can be sent to somebody without giving away a key, a name or an address | Small |
 | A-119 | "Clear" of the counter pick also sets "Own results included" again, but not the role; without an enemy the page begins anew | The role is nearly always the same | Small |
 | A-120 | The captain is chosen in the form of the own team and can be nobody; enemy teams have none | The word is only for finding each other, no advice depends on it | Small |
 | A-121 | What a champion can do is read from Community Dragon, a public copy of the files of Riot's client, once for each patch and one champion per second. After a refusal it is left alone for a day | Riot's own list has no abilities that a program can read well. Nothing about players is sent | Small |
@@ -165,4 +165,12 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-159 | Pairs are worked out with 2,000 games as half weight, and one part of the advice from them is at most 1 point | Real pairs lie about 1 point apart; both numbers are easy to change | Small |
 | A-160 | Two label rules come with the app: somebody who starts fights against long range, somebody who protects against somebody who starts fights | The only two on which the guides agree; the others can be added as own rules | Small |
 | A-161 | Champion labels are changed in one click each and kept at once, without a save button | It is quick, and every change can be taken back | Small |
-| A-164 | The log keeps two files of 2 MB, five crash files and names nobody. Copied for an AI are the last 300 lines | Enough for several hours, small enough to paste, nothing private leaves the PC | Small |
+| A-162 | Nine more labels start from the words of Riot's client. It names only two for each champion, so these labels are incomplete until somebody adds to them | More labels at once, and nothing invented | Small |
+| A-163 | An own label has a name and a meaning. It works for searching at once, and in rules as soon as the synergies are built | The boss wants many labels; what one does in the maths is said by a rule | Small |
+| A-164 | The log keeps two files of 2 MB, five crash files and names nobody. Copied for an AI are the last 300 lines. A fault that comes again and again gets one crash file an hour. When the app was cut off (power, Task Manager), the log only says that it did not end | Enough for several hours, small enough to paste, nothing private leaves the PC | Small |
+| A-165 | A player gets a tab, a champion does not: it opens inside the tab of its player, with "Back" | Otherwise four champions would push out the players, and that is the mess the limit is for | Small |
+| A-166 | A champion added by hand keeps the role chosen for it until there are 5 games with it | Two games in another role say nothing yet; from 5 games on the app sorts by results everywhere | Small |
+| A-167 | The dialog offers the six champions with the most mastery that are not in the pool | Most of what somebody adds without games of this season is what they know from before | Small |
+| A-168 | A tournament game is one with a tournament code. Clash never counts, also with a code | Riot has no queue of its own for them; Clash stays out as before | Small |
+| A-169 | Team pages show the solo rank | They have no queue filter that could choose another | Small |
+| A-170 | The list of tournament games is asked once a day per account, and by the Update button; for a player of a team also after "Renew", one page of 100. Ranked 5s are in the list of ranked games, checked on 2026-12-31 with 35 stored matches | Tournament games are rare; one more list per account and day costs little | Small |

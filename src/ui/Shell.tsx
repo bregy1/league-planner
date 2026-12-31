@@ -10,7 +10,7 @@ import { ago, wholeNumber } from './time'
 import { useNow } from './useNow'
 
 /** spec: SCOUT-021 */
-export const TEAM_PAGES = ['teams', 'facts', 'matches'] as const
+export const TEAM_PAGES = ['teams', 'facts', 'matches', 'labels'] as const
 export type TeamPage = (typeof TEAM_PAGES)[number]
 export type SoloPage = 'overview' | 'statistics' | 'pool' | 'counter' | 'reality'
 export type Page = SoloPage | TeamPage | 'settings'
@@ -23,7 +23,10 @@ const GROUPS: Record<Area, { name: string; pages: readonly Page[] }[]> = {
     { name: 'champions', pages: ['pool', 'counter'] },
     { name: 'me', pages: ['reality'] },
   ],
-  team: [{ name: 'prepare', pages: TEAM_PAGES }],
+  team: [
+    { name: 'prepare', pages: TEAM_PAGES.filter((each) => each !== 'labels') },
+    { name: 'library', pages: ['labels'] },
+  ],
 }
 
 interface Props {

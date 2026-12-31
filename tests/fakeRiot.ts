@@ -380,13 +380,10 @@ export function createFakeRiot(now: () => number = Date.now) {
       const [start, count] = [Number(url.searchParams.get('start')), Number(url.searchParams.get('count') ?? 20)]
       if (count > 100) return send(400)
       const type = url.searchParams.get('type')
-      const asked = url.searchParams.get('queue')
       const [from, to] = [Number(url.searchParams.get('startTime') ?? 0), Number(url.searchParams.get('endTime') ?? Infinity)]
       const ids = [...matches.values()]
         .filter((match) => CLUSTERS[match.server] === host && match.entries.some((entry) => entry.player === player))
-        .filter(({ queue }) => (type === 'ranked' ? queue === 420 || queue === 440 : type === 'tourney' ? queue === TOURNAMENT : true))
-        // Whether Riot's ranked list has Ranked 5s is not known, so here it has not.
-        .filter(({ queue }) => asked === null || queue === Number(asked))
+        .filter(({ queue }) => (type === 'ranked' ? queue === 420 || queue === 440 || queue === 710 : type === 'tourney' ? queue === TOURNAMENT : true))
         .filter(({ startedAt }) => startedAt >= from * 1000 && startedAt < to * 1000)
         .sort((a, b) => b.startedAt - a.startedAt || b.number - a.number)
         .map((match) => match.id)
