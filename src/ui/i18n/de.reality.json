@@ -6,7 +6,7 @@
   "reality.start": "Ausrechnen",
   "reality.again": "Neu ausrechnen",
   "reality.progress": "{{n}} von {{all}} Spielen gelesen",
-  "reality.said": "Wird ausgerechnet, {{n}}%",
+  "reality.said": "Wird ausgerechnet, {{n}} %",
   "reality.done": "Ausgerechnet. Zeit im Spiel: {{time}}",
   "reality.failed": "Es liess sich nicht ausrechnen. Versuch es noch einmal.",
   "reality.from_one": "Ausgerechnet {{at}} aus {{n}} Spiel seit {{since}}",

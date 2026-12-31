@@ -242,3 +242,8 @@ it('@spec DRAFT-008.S1 every fact has one part to stand out, in both languages',
     for (const key of [...sentences, 'facts.bench.alone']) expect(texts[key]!.match(/<b>[^<]+<\/b>/g), key).toHaveLength(1)
   }
 })
+
+it('in German the percent sign has a space that never breaks, so it stays with its number', () => {
+  const apart = Object.entries(de).filter(([, text]) => !text.startsWith('https://') && /[^\u00a0]%/.test(text))
+  expect(apart).toEqual([])
+})
