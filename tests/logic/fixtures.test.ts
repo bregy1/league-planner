@@ -177,6 +177,18 @@ it('@spec MATCH-005.S2 deletes a match with its games', async () => {
   expect(await drafts().getDraft(id, 1, true)).toBeNull()
 })
 
+it('@spec SCOUT-042 SCOUT-044 the draft comes with what the lanes are worked out from, and with ten picks with how to win', async () => {
+  const { id } = await twoTeams()
+  const open = await draft(id)
+  expect(open.lanes.labels.get(DARIUS)).toContain('snowball')
+  expect(open.lanes.sums).toEqual(await world.store.lanes())
+  expect(open.win).toBeNull()
+  const picks = [...[1, 2, 3, 4, 5].map((champion) => pickOf(champion, 'us')), ...[10, 11, 12, 13, 14].map((champion) => pickOf(champion, 'them'))]
+  await enter(id, 1, { log: picks })
+  const full = await draft(id)
+  expect(full.win?.jungle.ways).toHaveLength(3)
+})
+
 it('@spec MATCH-005.S3 keeps the matches of a deleted team with its name, picks and results, without advice', async () => {
   const { enemy, id } = await twoTeams()
   await enter(id, 1, { log: [pickOf(DARIUS, 'them')], result: 'won' })

@@ -235,5 +235,11 @@ interface Seat {
   id: number
 }
 
+/** spec: SCOUT-042.S6 — of the complete lanes the one whose last champion was picked last. `order`: the champions as they were picked. */
+export function lastCompleted(states: LaneState[], order: number[]): LaneState | undefined {
+  const at = ({ ours, theirs }: LaneState) => Math.max(...[...ours, ...theirs].map((id) => order.indexOf(id)))
+  return states.filter(({ state }) => state === 'called' || state === 'few').toSorted((a, b) => at(b) - at(a))[0]
+}
+
 /** spec: SCOUT-042 — the four lanes of the map. */
 export const lanesOf = (laning: Laning, ours: Picks, theirs: Picks): LaneState[] => LANES.map((lane) => laneState(laning, lane, ours, theirs))

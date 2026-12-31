@@ -6,10 +6,12 @@ import { strengths } from '../core/counters'
 import { playedTogether, resultsAgainst } from '../core/draft'
 import { pickedIn, takenIn, type DraftPage } from '../core/fixture'
 import { newestKits, type DatedKit } from '../core/kits'
+import { draftLabelsOf, laningOf } from '../core/laning'
 import { ROLES, type Role } from '../core/match'
 import { dayOf, isArchived, type ComparisonPage, type NextMatch } from '../core/team'
 import { plansOfTen } from '../core/tenPicks'
 import { traitsByChampion } from '../core/traits'
+import { winConditionOf } from '../core/winCondition'
 import type { Store } from '../data/store'
 import type { StoredTeam } from '../data/teams'
 import type { Clock } from '../sources/limiter'
@@ -181,8 +183,16 @@ export function createComparison({ store, sync, teamLoad, counterLoad, clock, sh
     return shares
   }
 
+  /** What the champions can do and are labelled as, with the changes by hand. */
+  async function labelled() {
+    return { kits: newestKits(await store.kits(), shipped), changes: await store.labelChanges() }
+  }
+
   /** spec: SCOUT-028.S4, SCOUT-039.S4 */
-  const abilities = async () => traitsByChampion(newestKits(await store.kits(), shipped), await store.labelChanges())
+  async function abilities() {
+    const { kits, changes } = await labelled()
+    return traitsByChampion(kits, changes)
+  }
 
   return {
     /** spec: SCOUT-025.S1, SCOUT-025.S2 */
@@ -247,8 +257,13 @@ export function createComparison({ store, sync, teamLoad, counterLoad, clock, sh
       const advice = adviseDraft({ fixture, number, ...known, damage: await damageShares() })
       let comparison: ComparisonPage | null = null
       if (enemy && own) comparison = { kind: 'comparison', ...(await compare(enemy, own, enemies, both, takenIn(fixture, number))) }
-      const plans = plansOfTen(known, advice.places, await abilities())
-      return { fixture, number, advice, comparison, plans, own: own ? { id: own.id, name: own.name } : null }
+      const { kits, changes } = await labelled()
+      const traits = traitsByChampion(kits, changes)
+      const plans = plansOfTen(known, advice.places, traits)
+      // spec: SCOUT-042 to SCOUT-044 — read anew each time: a few hundred rows, and more matches are counted meanwhile.
+      const counted = { sums: await store.lanes(), labels: draftLabelsOf(kits, changes) }
+      const win = winConditionOf(known, advice.places, traits, laningOf(counted.sums, counted.labels))
+      return { fixture, number, advice, comparison, plans, lanes: counted, win, own: own ? { id: own.id, name: own.name } : null }
     },
   }
 }

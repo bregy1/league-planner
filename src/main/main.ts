@@ -238,7 +238,12 @@ function start() {
       counting = setTimeout(() => {
         store
           .countDamage(DAMAGE_STEP, clock.now(), (error) => logError('data', error))
-          .then((counted) => counted > 0 && data?.service === service && countDamage())
+          .then((counted) => {
+            if (counted === 0 || data?.service !== service) return
+            // spec: SCOUT-042 — what is shown about the lanes grows with every step.
+            changedOften()
+            countDamage()
+          })
           .catch((error: unknown) => logError('data', error))
       }, DAMAGE_PAUSE)
     }

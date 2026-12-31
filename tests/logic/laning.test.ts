@@ -5,7 +5,7 @@ import Database from 'better-sqlite3'
 import { describe, expect, it } from 'vitest'
 import { KIT_NAMES, KITS } from '../../src/core/kits'
 import { labelsOf, SNOWBALL, sourceLabels } from '../../src/core/labels'
-import { callOf, chancesOf, draftLabelsOf, laneState, lanesOf, laneSumsOf, laningOf, type DraftLabel, type LaneAnswer, type LaneSum, type Picks } from '../../src/core/laning'
+import { callOf, chancesOf, draftLabelsOf, laneState, lanesOf, laneSumsOf, laningOf, lastCompleted, type DraftLabel, type LaneAnswer, type LaneSum, type Picks } from '../../src/core/laning'
 import { ROLES, type Role } from '../../src/core/match'
 import type { Kit } from '../../src/core/traits'
 import { openStore } from '../../src/data/store'
@@ -118,6 +118,13 @@ describe('a lane of the map', () => {
   it('says nothing about who shoves in the jungle', () => {
     const found = laneState(laning([sum(1, 'JUNGLE', 100, 0, 0, 2000), sum(2, 'JUNGLE', 100, 0, 0)]), 'JUNGLE', { JUNGLE: 1 }, { JUNGLE: 2 })
     expect(found).toMatchObject({ state: 'called', shoves: { value: null } })
+  })
+
+  it('@spec SCOUT-042.S6 without a click the line is about the lane completed last', () => {
+    const states = lanesOf(laning(sums), { TOP: 1, BOTTOM: 3, UTILITY: 4 }, { TOP: 2, BOTTOM: 5, UTILITY: 6 })
+    expect(lastCompleted(states, [1, 3, 4, 5, 6, 2])?.lane).toBe('TOP')
+    expect(lastCompleted(states, [1, 2, 3, 4, 5, 6])?.lane).toBe('BOTTOM')
+    expect(lastCompleted(lanesOf(laning(sums), { TOP: 1 }, {}), [1])).toBeUndefined()
   })
 
   it('@spec SCOUT-042.S9 follows the picks', () => {

@@ -181,7 +181,7 @@ describe('what is chosen and what is certain', () => {
 describe('the advice', () => {
   /** What the page shows, as plain text. */
   const shown = ({ advice, page, fixture }: ReturnType<typeof draftOf>, kind: 'pick' | 'ban') => {
-    const props = { advice, page: { fixture, number: 2, advice, comparison: page, own: { id: 'o', name: 'O' }, plans: null }, fixture, turn: { kind, side: 'us' as const, number: 1 }, attempt: '', locale: 'en-GB', onPage: () => {} }
+    const props = { advice, page: { fixture, number: 2, advice, comparison: page, own: { id: 'o', name: 'O' }, plans: null, lanes: { sums: [], labels: new Map() }, win: null }, fixture, turn: { kind, side: 'us' as const, number: 1 }, attempt: '', locale: 'en-GB', onPage: () => {} }
     const html = renderToStaticMarkup(createElement(I18nextProvider, { i18n, children: createElement(Advice, props) }))
     const plain = (part: string) => part.replace(/<[^>]*>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ')
     const [, large = ''] = /<section class="large[^>]*>(.*?)<\/section>/s.exec(html) ?? []
