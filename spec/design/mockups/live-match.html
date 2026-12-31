@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live match and Face-off, mockup</title>
+<style>
+@font-face{font-family:'IBM Plex Sans';font-weight:400;src:url('../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2')}
+@font-face{font-family:'IBM Plex Sans';font-weight:500;src:url('../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-500-normal.woff2')}
+@font-face{font-family:'IBM Plex Sans';font-weight:600;src:url('../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2')}
+@font-face{font-family:'IBM Plex Mono';font-weight:500;src:url('../../../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2')}
+/* Shell and values as in the app (spec/design/tokens.md). No text under 12 px. */
+:root {
+  --ground: #08090d; --frame: #0f1217; --panel: #14181f; --head: #262d39; --raise: #262c36;
+  --line: #232a35; --line-strong: #4b5566; --ink: #e9ebee; --ink-dim: #a9b2bf; --ink-head: #dfe3ea;
+  --good: #4ba0ff; --bad: #fc6165; --active: #5a2354; --accent: #e07fd3;
+  --us: #1b1735; --us-head: #43348c; --us-ink: #a99bff; --them: #291811; --them-head: #8a3a17; --them-ink: #ff9d6b;
+  color-scheme: dark; font: 400 13px/1.45 'IBM Plex Sans', sans-serif; color: var(--ink); background: var(--ground);
+}
+* { box-sizing: border-box; }
+body, h1, h2, h3, p, ul { margin: 0; }
+ul { padding: 0; list-style: none; }
+button, select { font: inherit; color: var(--ink); background: var(--raise); border: 1px solid var(--line-strong); border-radius: 3px; min-height: 28px; padding: 0 10px; }
+button { cursor: pointer; }
+button:hover { border-color: #8791a0; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+small, .dim { font-size: 12px; color: var(--ink-dim); }
+.good { color: var(--good); } .bad { color: var(--bad); }
+.num { font-family: 'IBM Plex Mono', monospace; font-weight: 500; }
+/* A name is always a way to the player. */
+.name { min-height: 0; padding: 0; border: 0; background: none; font-weight: 600; text-align: start; text-decoration: underline; text-decoration-color: #ffffff40; text-underline-offset: 3px; }
+.name:hover { text-decoration-color: currentColor; }
+.name svg { width: 13px; height: 13px; margin-inline-end: 4px; vertical-align: -2px; } .name.us, .name.them { color: var(--i); }
+.us-ink { color: var(--us-ink); } .them-ink { color: var(--them-ink); }
+
+.shell { display: grid; grid-template: 'side page' minmax(0, 1fr) 'status status' auto / 204px minmax(0, 1fr); height: 100vh; }
+.side { grid-area: side; display: flex; flex-direction: column; gap: 2px; padding: 10px 8px; background: var(--frame); border-right: 1px solid var(--line); }
+.side h2 { padding: 10px 8px 4px; font-size: 12px; font-weight: 500; color: #8791a0; }
+.areas { display: grid; grid-template-columns: 1fr 1fr; }
+.areas button { color: var(--ink-dim); background: none; }
+.areas .on { background: var(--active); border-color: var(--accent); color: var(--ink); }
+.nav { text-align: start; background: none; border-color: transparent; color: var(--ink-dim); }
+.nav.on { background: var(--active); color: var(--ink); font-weight: 600; box-shadow: inset 3px 0 var(--accent); }
+.status { grid-area: status; padding: 4px 14px; font-size: 12px; color: var(--ink-dim); background: var(--frame); border-top: 1px solid var(--line); }
+.page { grid-area: page; overflow: auto; }
+.top { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 14px; background: linear-gradient(90deg, #4c1f47, #0b0a0f 55%); border-bottom: 2px solid var(--accent); }
+.top h1 { font-size: 20px; font-weight: 600; color: var(--accent); }
+.body { display: grid; gap: 12px; padding: 12px 14px 20px; }
+.team { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 9px 14px; border-radius: 4px; background: var(--c); }
+.us { --c: var(--us-head); --i: var(--us-ink); } .them { --c: var(--them-head); --i: var(--them-ink); }
+.team h2 { font-size: 18px; font-weight: 600; } .team .end { margin-inline-start: auto; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line-strong); }
+.tabs button { min-height: 34px; padding: 0 16px; font-size: 14px; background: none; border-color: transparent; border-radius: 3px 3px 0 0; color: var(--ink-dim); }
+.tabs .on { background: var(--active); color: var(--ink); font-weight: 600; box-shadow: inset 0 -3px var(--accent); }
+.pickone { display: inline-flex; } .pickone button { border-radius: 0; margin-left: -1px; color: var(--ink-dim); }
+.pickone .on { background: var(--active); border-color: var(--accent); color: var(--ink); }
+.two { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr); gap: 12px; align-items: start; }
+.box { background: var(--panel); border-radius: 4px; overflow: hidden; }
+.box > header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 7px 12px; background: var(--head); min-height: 38px; }
+.box > header h2 { font-size: 14px; font-weight: 600; } .box > header .end { margin-inline-start: auto; }
+.box > .in { padding: 10px 12px; }
+table { width: 100%; border-collapse: collapse; } th { font-weight: 500; text-align: start; } thead th { font-size: 12px; color: var(--ink-dim); }
+td, th { padding: 4px 8px; height: 30px; border-top: 1px solid var(--line); } thead th { border-top: 0; }
+td.n, th.n { text-align: end; } td.n { font-family: 'IBM Plex Mono', monospace; font-weight: 500; }
+img { background: var(--raise); }
+.rate { display: inline-block; padding: 0 5px; border-radius: 2px; line-height: 20px; }
+.word { display: inline-block; padding: 1px 8px; border-radius: 3px; font-weight: 600; background: var(--raise); } .word.yes { background: #17406f; } .word.few { background: none; border: 1px dashed var(--line-strong); font-weight: 400; }
+.facts li { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; }
+.tag { font-size: 12px; padding: 0 6px; border-radius: 2px; border: 1px solid var(--line-strong); color: var(--ink-dim); white-space: nowrap; } .tag.mine { border-color: var(--accent); color: var(--accent); }
+.filters { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.twin { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; } .twin img { width: 26px; height: 26px; border-radius: 2px; display: block; } .twin img + img { margin-inline-end: 4px; }
+.plain { min-height: 0; padding: 0; border: 0; background: none; font-weight: 600; } .list [data-row] { cursor: pointer; } .list [data-row]:hover > * { background: #ffffff0a; } .list .at > * { background: #2b1a30; } .list .at > :first-child { box-shadow: inset 3px 0 var(--accent); }
+.list td.big { font-size: 15px; } .four { display: flex; flex-wrap: wrap; gap: 0 12px; } .foot { border-top: 1px solid var(--line); } .in h3 { margin: 14px 0 4px; font-size: 13px; font-weight: 600; } .sum { border-top: 1px solid var(--line-strong); }
+
+@media (max-width: 1180px) { .two { grid-template-columns: minmax(0, 1fr); } }
+/* This page */
+.strip { display: flex; gap: 3px; padding: 5px 14px 0; background: var(--frame); border-bottom: 1px solid var(--line-strong); } .strip span { display: inline-flex; } .strip button { min-height: 26px; border-radius: 3px 3px 0 0; border-bottom: 0; background: none; color: var(--ink-dim); font-size: 12px; } .strip button + button { margin-left: -1px; padding: 0 7px; } .strip .on button { background: var(--active); color: var(--ink); border-color: var(--accent); } .strip em { align-self: center; margin-left: 10px; font-style: normal; font-size: 12px; color: #ffd38a; }
+.live { position: relative; display: grid; margin-bottom: 4px; } .live .nav { display: grid; grid-template-columns: 14px 1fr; gap: 0 6px; padding: 6px 30px 6px 8px; border: 1px solid #2f7d4b; background: #10231a; color: var(--ink); } .live .nav.on { background: var(--active); border-color: var(--accent); } .live .nav small { grid-column: 2; } .live .nav::before { content: ''; width: 9px; height: 9px; margin-top: 5px; border-radius: 50%; background: #35d07f; box-shadow: 0 0 6px #35d07f; } .live .x { position: absolute; right: 2px; top: 4px; min-height: 26px; padding: 0 8px; border-color: transparent; background: none; }
+.bars { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.bars .team small { color: #fff; }
+.livetag { padding: 0 7px; border-radius: 3px; background: #17573a; color: #d5ffe6; font-size: 12px; font-weight: 600; }
+/* The draft */
+.draft { display: grid; grid-template-columns: 196px minmax(0, 1fr) 196px; gap: 12px; align-items: start; }
+.five { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; } .bans { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; } .bans img, .bans i { width: 100%; aspect-ratio: 1; border: 1px solid var(--line-strong); border-radius: 3px; filter: grayscale(.7); display: block; }
+.pick { display: grid; grid-template-columns: 46px 1fr; gap: 0 9px; align-items: center; height: 62px; padding: 7px; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--b); } .five.us { --b: var(--us); } .five.them { --b: var(--them); } .pick img { width: 46px; height: 46px; border-radius: 3px; grid-row: span 2; } .pick b { align-self: end; font-size: 14px; } .pick .name { align-self: start; font-size: 12px; } .pick.next { border: 2px solid var(--i); } .pick.empty { display: flex; color: var(--ink-dim); font-weight: 600; }
+.turn { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 6px 12px; border: 1px solid var(--i, var(--line-strong)); border-radius: 4px; background: var(--b, var(--panel)); text-align: center; position: relative; min-height: 48px; } .turn b { font-size: 17px; } .turn.us { --b: var(--us); } .turn.them { --b: var(--them); } .turn button { position: absolute; right: 10px; }
+.mid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; } .half { display: grid; grid-template-columns: minmax(0, 1fr) 344px; gap: 10px; align-items: start; } .half.flip { grid-template-columns: 344px minmax(0, 1fr); }
+.grid5 { display: grid; gap: 5px; } .grid5 > div { display: flex; align-items: center; gap: 5px; } .grid5 svg { width: 18px; height: 18px; margin-inline-end: 6px; color: var(--ink-dim); } .grid5 button { min-height: 0; padding: 0; line-height: 0; border-radius: 3px; overflow: hidden; } .grid5 img { width: 38px; height: 38px; } .grid5 .gone { opacity: .35; } .type { width: 100%; height: 34px; padding: 0 10px; font: inherit; color: var(--ink); background: var(--raise); border: 1px solid var(--line-strong); border-radius: 3px; }
+.adv { display: grid; } .adv li { display: grid; grid-template-columns: 118px 36px minmax(0, 1fr) auto auto; gap: 0 10px; align-items: center; padding: 6px 12px; border-top: 1px solid var(--line); } .adv li:first-child { border-top: 0; } .adv .best { background: linear-gradient(90deg, #2b2466, transparent); } .adv img { width: 36px; height: 36px; border-radius: 3px; display: block; } .adv b { font-size: 14px; } .adv .num { font-size: 16px; } .adv small { display: block; }
+.early { padding: 0 6px; border-radius: 2px; font-size: 12px; background: #17406f; } .early.no { background: #6b4a10; color: #ffe2ac; }
+/* The Rift: our base is always at the bottom left. */
+.rift { position: relative; aspect-ratio: 520 / 372; } .rift > svg { position: absolute; inset: 0; width: 100%; height: 100%; } .rift > svg path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.rift .at { position: absolute; translate: -50% -50%; }
+.spot { display: flex; align-items: center; gap: 3px; padding: 1px 4px 1px 1px; border-radius: 3px; background: var(--ground); border: 1px solid var(--i); font: 600 12px 'IBM Plex Mono', monospace; } .spot img { width: 22px; height: 22px; border-radius: 2px; display: block; } .spot svg { width: 13px; height: 13px; margin-inline-start: 2px; color: var(--i); } .spot.wait { padding: 1px; opacity: .8; }
+.call { min-height: 0; padding: 1px 7px; font-size: 12px; background: var(--head); border-color: var(--line-strong); font-weight: 600; white-space: nowrap; } .call.us { background: var(--us-head); border-color: var(--us-ink); } .call.them { background: var(--them-head); border-color: var(--them-ink); } .call[aria-pressed=true] { outline: 2px solid var(--ink); outline-offset: 1px; } .call.wait { color: var(--ink-dim); font-weight: 400; }
+.base { font-size: 12px; font-weight: 600; color: #fff; white-space: nowrap; }
+.laneline { min-height: 42px; margin-top: 8px; }
+/* All ten picked */
+.plan { padding: 12px 14px; border-radius: 4px; background: linear-gradient(110deg, var(--c), var(--b) 62%); } .plan.us { --b: var(--us); } .plan.them { --b: var(--them); } .plan small { color: #e6e8ee; } .plan h2 { margin: 2px 0 6px; font-size: 19px; font-weight: 600; line-height: 1.25; } .plan li { padding: 3px 0 3px 16px; position: relative; } .plan li::before { content: '•'; position: absolute; left: 2px; color: var(--i); font-weight: 600; } .plan .name { font-weight: 600; color: #fff; }
+.even2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: stretch; }
+.go { counter-reset: go; margin: 0; padding: 0; list-style: none; } .go li { display: grid; grid-template-columns: 20px 34px minmax(0, 1fr); gap: 0 8px; align-items: baseline; padding: 7px 12px; border-top: 1px solid var(--line); } .go li:first-child { border-top: 0; } .go li::before { counter-increment: go; content: counter(go); font: 600 15px 'IBM Plex Mono', monospace; color: var(--accent); } .go small { grid-column: 3; }
+.lines { display: grid; grid-template-columns: 96px minmax(0, 1fr); } .lines > * { padding: 6px 12px; margin: 0; border-top: 1px solid var(--line); } .lines > :nth-child(-n+2) { border-top: 0; } .lines dt { color: var(--ink-dim); }
+/* Face-off */
+.champ { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; } .champ img { width: 26px; height: 26px; border-radius: 2px; display: block; } .champ small { display: block; line-height: 1.2; } .out img { filter: grayscale(1); opacity: .6; } .none { color: var(--ink-dim); }
+.verdict { display: inline-block; padding: 0 7px; border-radius: 3px; font-size: 12px; font-weight: 600; line-height: 20px; background: var(--raise); white-space: nowrap; } .verdict.a { background: #17406f; } .verdict.b { background: #6b4a10; color: #ffe2ac; } .verdict.c { background: #7a2328; }
+.cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; } .card { padding: 9px 10px; border-radius: 4px; background: var(--b); border-top: 3px solid var(--c); } .card.us { --b: var(--us); } .card.them { --b: var(--them); } .card .name { font-size: 15px; color: var(--ink); } .card ul { display: grid; gap: 5px; margin: 7px 0 8px; } .card .late { padding-top: 6px; border-top: 1px solid #ffffff22; } .card .late b { display: block; }
+.fact { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 0 12px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--line); } .fact:first-child { border-top: 0; } .fact img { width: 34px; height: 34px; border-radius: 3px; display: block; grid-row: span 2; } .fact p { font-size: 14px; } .fact small { grid-column: 2; } .fact .verdict { grid-column: 3; grid-row: 1 / span 2; }
+@media (max-width: 1180px) { .draft { grid-template-columns: 148px minmax(0, 1fr) 148px; gap: 8px; } .half, .half.flip { grid-template-columns: minmax(0, 1fr); } .half .map { order: -1; } .pick { grid-template-columns: 36px 1fr; height: 52px; padding: 5px; } .pick img { width: 36px; height: 36px; } .pick b { font-size: 13px; } .even2 { grid-template-columns: minmax(0, 1fr); } .adv li { grid-template-columns: 74px 32px minmax(0, 1fr) auto; } .adv li > button { display: none; } .cards { grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); } .hide { display: none; } td, th { padding: 4px 6px; } .top h1 { font-size: 18px; } }
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav class="side" aria-label="Pages" id="side"></nav>
+  <main class="page" id="page"></main>
+  <footer class="status">Mockup. Players, teams and the numbers of champions are invented. What a lead, a drake or a won lane is worth is measured on 4,016 real matches.</footer>
+</div>
+<script>
+'use strict'
+const RN = { TOP: 'Top', JUNGLE: 'Jungle', MIDDLE: 'Mid', BOTTOM: 'Bot', UTILITY: 'Support' }, ROLES = Object.keys(RN)
+const FILES = { "Jarvan IV": 'JarvanIV', "Kai'Sa": 'Kaisa', LeBlanc: 'Leblanc', 'Lee Sin': 'LeeSin' }
+const img = (c) => `<img alt="" src="https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/${FILES[c] ?? c}.png">`
+const svg = (inside) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">${inside}</svg>`, dimmed = 'stroke-opacity=".32"'
+const ICON = {
+  TOP: svg(`<path ${dimmed} d="M21 8v13H8"/><path stroke-width="4" d="M3 20V3h17"/>`), MIDDLE: svg(`<path ${dimmed} d="M3 14V3h11M21 10v11H10"/><path stroke-width="4" d="M4 20 20 4"/>`),
+  BOTTOM: svg(`<path ${dimmed} d="M3 16V3h13"/><path stroke-width="4" d="M4 21h17V4"/>`), JUNGLE: svg('<path fill="currentColor" stroke="none" transform="scale(.706)" d="M25,3c-2.128,3.3-5.147,6.851-6.966,11.469A42.373,42.373,0,0,1,20,20a27.7,27.7,0,0,1,1-3C21,12.023,22.856,8.277,25,3ZM13,20c-1.488-4.487-4.76-6.966-9-9,3.868,3.136,4.422,7.52,5,12l3.743,3.312C14.215,27.917,16.527,30.451,17,31c4.555-9.445-3.366-20.8-8-28C11.67,9.573,13.717,13.342,13,20Zm8,5a15.271,15.271,0,0,1,0,2l4-4c0.578-4.48,1.132-8.864,5-12C24.712,13.537,22.134,18.854,21,25Z"/>'), UTILITY: svg('<path fill="currentColor" stroke="none" d="M12 2l3 3-3 4-3-4zM1 7h7l3 4-2 3-3-1 1-2zM23 7h-7l-3 4 2 3 3-1-1-2zM12 11l3 9-3 3-3-3z"/>'),
+}
+/* Invented: minions ahead at 10 minutes, share of lanes won clearly minus lost clearly, points of win rate; s sets up ganks, v volatile, l strong late, t takes towers, n needs a lead, d steady damage, f front line or protector, so nobody who carries. */
+const C = {};
+`Ornn -2 -3 .6 sf,Aatrox 2 2 .3 vd,Gnar 5 1 .2 s,Fiora 3 5 1.1 vtld,Camille -2 1 .8 vts,Renekton 3 6 -.6 vn,Sejuani -1 -2 .9 sf,Viego 1 1 .4 dl,Vi -2 -1 .5 s,Lee Sin 2 5 -.4 n,Nidalee 5 7 -1 n,Elise -1 6 -.7 ns,Ahri 5 5 .5 s,Orianna 3 0 .4 l,Syndra 4 3 .1 v,Azir 4 -2 .2 ltd,LeBlanc 0 4 -.3 vn,Taliyah 3 0 .5 s,Jinx 2 -3 .7 ltd,Ezreal -1 -2 .1 ,Ashe 4 1 .6 sd,Draven 5 9 -.3 vnd,Caitlyn 7 4 -.2 t,Kalista 2 4 -.5 vnd,Nautilus -1 1 .3 svf,Thresh 0 1 .4 sf,Lulu 2 0 .9 f,Pyke -3 4 -.4 vns,Nami 3 2 .6 f,Lux 4 1 .1 `.split(',').forEach((x) => { const [, name, push, clear, win, more] = /^(.+?) (-?\d+) (-?\d+) (-?[\d.]+) ?(\w*)\s*$/.exec(x); C[name] = { push: +push, clear: +clear, win: +win, has: (k) => more.includes(k) } })
+/* Name, champions with games and share won. */
+const US = { TOP: ['Nightjar', { Ornn: [61, 56], Aatrox: [44, 48], Gnar: [23, 57] }], JUNGLE: ['Pico', { Sejuani: [58, 57], Viego: [49, 51], Vi: [31, 58] }], MIDDLE: ['Halfmoon', { Ahri: [92, 55], Orianna: [40, 55], Syndra: [21, 43] }], BOTTOM: ['Tuck', { Jinx: [74, 51], Ezreal: [52, 46], Ashe: [18, 61] }], UTILITY: ['Quillon', { Nautilus: [55, 56], Thresh: [47, 49], Lulu: [25, 56] }] }
+const THEM = { TOP: ['Morrow', { Fiora: [131, 59], Camille: [37, 51], Renekton: [22, 50] }], JUNGLE: ['Kestrel', { 'Lee Sin': [66, 52], Nidalee: [48, 54], Elise: [20, 45] }], MIDDLE: ['Brindle', { Azir: [58, 50], LeBlanc: [51, 53], Taliyah: [19, 53] }], BOTTOM: ['Sable', { Draven: [97, 57], Caitlyn: [44, 48], Kalista: [21, 52] }], UTILITY: ['Wick', { Pyke: [63, 54], Nami: [40, 55], Lux: [18, 50] }] }
+const first = (t) => Object.fromEntries(ROLES.map((r) => [r, Object.keys(t[r][1])[0]]))
+const RANK = { us: ['Diamond II', 'Master', 'Diamond I', 'Diamond III', 'Diamond II'], them: ['Master', 'Diamond I', 'Diamond II', 'Master', 'Diamond IV'] }, LEVEL = { us: [312, 498, 276, 341, 189], them: [604, 233, 187, 455, 301] }
+/* The last 14 days: champion, games on it, all games; new: hardly played before. */
+const LATELY = { us: [['Ornn', 9, 17], ['Sejuani', 12, 20], ['Ahri', 15, 24], ['Jinx', 8, 19], ['Nautilus', 10, 21]], them: [['Renekton', 14, 19, 'new'], ['Lee Sin', 8, 22], ['Azir', 11, 16], ['Draven', 21, 26], ['Pyke', 9, 13]] }
+const FLEX = { Camille: 'also Support', Lux: 'also Mid', Taliyah: 'also Jungle' }
+const ORDER = ['us', 'them', 'them', 'us', 'us', 'them', 'them', 'us', 'us', 'them']
+const SAMPLE = [['us', 'MIDDLE', 'Ahri'], ['them', 'TOP', 'Fiora'], ['them', 'JUNGLE', 'Lee Sin'], ['us', 'JUNGLE', 'Sejuani'], ['us', 'BOTTOM', 'Jinx'], ['them', 'BOTTOM', 'Draven'], ['them', 'MIDDLE', 'Azir'], ['us', 'TOP', 'Ornn'], ['us', 'UTILITY', 'Nautilus'], ['them', 'UTILITY', 'Pyke']]
+const BANS = { us: ['Camille', 'Nidalee', 'Kalista', 'LeBlanc', 'Caitlyn'], them: ['Orianna', 'Viego', 'Thresh', 'Aatrox', 'Ezreal'] }
+const MATCHES = [['Alpenfalken', 'Alpine League', 'Sun 3 Jan', 'in 3 days'], ['Nordlicht', 'Prime League', 'Sat 16 Jan', 'in 16 days'], ['Kieselgrau', 'Alpine League', 'Sun 24 Jan', 'in 24 days']]
+const S = { page: location.hash.slice(1) || 'live', live: 0, tab: 'bans', picks: SAMPLE.slice(0, 6), lane: null, tabs: [], open: 0, note: '', said: '' }
+const LANES = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM'], rolesOf = (l) => (l === 'BOTTOM' ? ['BOTTOM', 'UTILITY'] : [l]), T = { us: US, them: THEM }
+const at = (side, r) => S.picks.find((p) => p[0] === side && p[1] === r)?.[2]
+/* Measured on 4,016 matches: share of lanes that somebody wins clearly, points of win rate for 1,000 gold at 15 minutes. */
+const BASE = { TOP: 36, JUNGLE: 20, MIDDLE: 23, BOTTOM: 24 }, GOLD = { TOP: 12, JUNGLE: 13, MIDDLE: 10, BOTTOM: 11 }
+const rng = (text) => { let h = 2166136261; for (const c of text) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 15; return ((h >>> 0) % 1000) / 1000 }
+const single = (a, b) => (a < b ? 1 : -1) * 4 * (rng([a, b].sort().join('/')) - 0.5) + C[a].win - C[b].win
+const own = ([g, w]) => (w - 50) * (g / (g + 40))
+/* With `more`, as if this champion were picked as well. */
+function lane(l, more = {}) {
+  const pick = (side) => rolesOf(l).map((r) => more[`${side} ${r}`] ?? at(side, r)).filter(Boolean), we = pick('us'), they = pick('them')
+  if (we.length + they.length < rolesOf(l).length * 2) return { l, we, they, wait: true, gap: 0 }
+  const sum = (list, k) => list.reduce((s, c) => s + C[c][k], 0), has = (list, k) => list.filter((c) => C[c].has(k)), jungle = (side) => [at(side, 'JUNGLE')].filter(Boolean)
+  const push = sum(we, 'push') - sum(they, 'push'), clear = sum(we, 'clear') - sum(they, 'clear'), win = we.reduce((s, a) => s + they.reduce((q, b) => q + single(a, b), 0), 0) / we.length
+  const half = BASE[l] / 2, ours = Math.max(3, Math.round(half + clear * 0.55)), theirs = Math.max(3, Math.round(half - clear * 0.55)), gold = clear * 28
+  const need = Math.round((gold - (win / GOLD[l]) * 1000) / 50) * 50, size = Math.abs(push), sure = size >= 12 ? 78 : size >= 8 ? 72 : size >= 5 ? 69 : 0
+  const swing = has(we, 'v').length + has(they, 'v').length, late = Math.sign(has(we, 'l').length - has(they, 'l').length), gap = ours - theirs
+  const word = gap >= 9 ? 'hard winning' : gap >= 4 ? 'winning' : gap <= -9 ? 'hard losing' : gap <= -4 ? 'losing' : 'even'
+  return { l, we, they, push, side: sure ? (push > 0 ? 'us' : 'them') : null, ours, theirs, need, swing: swing >= 2, late, word, gap, setup: has([...we, ...jungle('us')], 's'), theirSetup: has([...they, ...jungle('them')], 's') }
+}
+const and = (list) => (list.length > 2 ? `${list.slice(0, -1).join(', ')} and ${list.at(-1)}` : list.join(' and ')), signed = (v, d = 0) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(d).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`
+/* A player in a text: the lane, the name, and a click opens the profile in a tab. */
+const who = (side, r, look = side) => { const [name] = T[side][r]; return `<button class="name ${look}" data-player="${side} ${r}" title="${name}, ${RN[r]}: open the profile in a tab" aria-label="${name}, ${RN[r]}">${ICON[r]}${name}</button>` }
+const on = (c, side) => `${who(side, ROLES.find((q) => at(side, q) === c))} (${c})`
+const button = (is, data, text) => `<button ${data} class="${is ? 'on' : ''}" aria-pressed="${is}">${text}</button>`
+const needText = (n) => (n > 100 ? `GD@15: ${signed(n)} g to go even` : n < -100 ? `GD@15: ${signed(n)} g is still even` : 'GD@15: 0 g is even')
+const champ = (c, small = '', more = '') => `<span class="champ ${more}">${img(c)}<span>${c}${small ? `<small>${small}</small>` : ''}</span></span>`
+
+/* Where things stand on the map, in percent of its width and height: we, they, the call. */
+const SPOTS = { TOP: [[9, 46], [56, 8], [17, 16]], JUNGLE: [[29, 38], [68, 64], null], MIDDLE: [[30, 72], [72, 27], [50, 50]], BOTTOM: [[45, 92], [90, 54], [82, 86]] }
+const PATHS = { TOP: 'M44 318V52Q44 30 66 30H476', MIDDLE: 'M44 342 476 30', BOTTOM: 'M44 342H454Q476 342 476 320V54' }
+function rift(all) {
+  const line = ({ l, gap, wait }) => { const front = Math.min(80, Math.max(20, 50 + gap * 1.4)), way = (more) => `<path pathLength="100" d="${PATHS[l]}" stroke-width="13" ${more}/>`; return wait ? way('stroke="#39414e"') : way('stroke="#a3481f"') + way(`stroke="#5a49cf" stroke-dasharray="${front} 200"`) + way(`stroke="#fff" style="stroke-linecap:butt" stroke-dasharray="0 ${front - 0.5} 1 200"`) }
+  const put = ([x, y], inside) => `<div class="at" style="left:${x}%;top:${y}%">${inside}</div>`
+  const spot = (x, side) => { const list = side === 'us' ? x.we : x.they, share = side === 'us' ? x.ours : x.theirs; return list.length ? put(SPOTS[x.l][side === 'us' ? 0 : 1], `<div class="spot ${side} ${x.wait ? 'wait' : ''}" ${x.wait ? '' : `title="${RN[x.l]}: ${side === 'us' ? 'we' : 'they'} win it hard in ${share}% of the games"`}>${x.l === 'JUNGLE' ? ICON.JUNGLE : ''}${list.map(img).join('')}${x.wait ? '' : `${share}%`}</div>`) : '' }
+  const call = (x) => (x.wait ? `<span class="call wait" style="border:1px dashed var(--line-strong);border-radius:3px">${x.we.length + x.they.length ? 'waiting' : 'open'}</span>` : `<button class="call ${x.gap >= 4 ? 'us' : x.gap <= -4 ? 'them' : ''}" data-lane="${x.l}" aria-pressed="${S.lane === x.l}" aria-label="${RN[x.l]}, ${x.word}: we win it hard in ${x.ours}%, they in ${x.theirs}%">${x.word}</button>`)
+  return `<div class="rift"><svg viewBox="0 0 520 372" aria-hidden="true"><path d="M20 372V20H500V352H20" stroke="none" style="fill:#0d1410"/><path d="M96 66 424 306" stroke="#17384a" stroke-width="26"/>${all.filter(({ l }) => l !== 'JUNGLE').map(line).join('')}<circle cx="44" cy="334" r="25" fill="#43348c" stroke="#a99bff" stroke-width="2"/><circle cx="476" cy="38" r="25" fill="#8a3a17" stroke="#ff9d6b" stroke-width="2"/></svg>
+    ${put([8.5, 90], '<span class="base">We</span>')}${put([91.5, 10], '<span class="base">They</span>')}${all.map((x) => spot(x, 'us') + spot(x, 'them') + (SPOTS[x.l][2] ? put(SPOTS[x.l][2], call(x)) : '')).join('')}</div>`
+}
+function map() {
+  const all = LANES.map((l) => lane(l)), known = all.filter((x) => !x.wait), x = known.find(({ l }) => l === S.lane) ?? known.at(-1)
+  const more = x && [x.swing ? 'volatile' : '', x.side ? `${x.side === 'us' ? 'we' : 'they'} shove until 10` : 'no shove prio', needText(x.need), x.late ? `${x.late > 0 ? 'we' : 'they'} outscale` : ''].filter(Boolean)
+  return `<section class="box map"><header><h2>Who wins which lane</h2><small class="end">won hard, in % of games</small></header><div class="in">${rift(all)}<p class="laneline">${x ? `<b class="${x.gap >= 4 ? 'us-ink' : x.gap <= -4 ? 'them-ink' : ''}">${RN[x.l]}: ${x.word}, ${x.ours} : ${x.theirs}.</b> <span class="dim">${more.join(' · ')}</span>` : '<span class="dim">Fills in as soon as both sides of a lane are picked.</span>'}</p></div></section>`
+}
+function wayFor(x) {
+  const why = [], cc = x.setup.filter((c) => c !== at('us', 'JUNGLE')), carry = x.we.find((c) => C[c].has('l') && C[c].has('d')), snow = x.they.filter((c) => C[c].has('v') || C[c].has('n')).map((c) => on(c, 'them'))
+  if (x.side === 'them') why.push('they shove, long lane')
+  if (x.swing) why.push('volatile')
+  if (cc.length) why.push(`${and(cc)} CC`)
+  if (carry) why.push(`${carry} = late wincon`)
+  const kind = x.l === 'BOTTOM' ? '2v2' : '1v1', counter = x.gap <= -4 && (x.theirSetup.length > 0 || x.swing)
+  const act = counter ? 'Countergank.' : why.length >= 2 ? 'Gank after first clear.' : x.side === 'us' ? 'Cover, no gank.' : 'Only if free.'
+  const say = counter ? `They win the ${kind}${snow.length ? `, ${and(snow)} snowball${snow.length > 1 ? '' : 's'}` : ''}.` : why.length >= 2 ? 'Path towards it.' : x.side === 'us' ? 'Prio is ours, play for crab.' : 'Low value early.'
+  return { x, why, act, say, rank: why.length + (counter ? 1.5 : 0) }
+}
+/* All ten are picked: what one reads in the loading screen. */
+function plan() {
+  const all = LANES.map((l) => lane(l)), by = Object.fromEntries(all.map((x) => [x.l, x])), ways = all.filter(({ l }) => l !== 'JUNGLE').map(wayFor).sort((a, b) => b.rank - a.rank)
+  const carry = (side) => ROLES.map((r) => { const mine = at(side, r), entry = T[side][r][1][mine], sum = ROLES.reduce((s, q) => s + single(mine, at(side === 'us' ? 'them' : 'us', q)), 0) / 2; return { c: mine, g: entry[0], w: entry[1], sum, all: sum + own(entry) } }).filter(({ c }) => !C[c].has('f')).sort((a, b) => b.all - a.all)[0]
+  const ours = carry('us'), theirs = carry('them'), late = ROLES.reduce((s, r) => s + C[at('us', r)].has('l') - C[at('them', r)].has('l'), 0), scale = (side) => and(ROLES.map((r) => at(side, r)).filter((c) => C[c].has('l')))
+  const drake = by.BOTTOM.gap + 0.9 * by.JUNGLE.gap + 0.4 * by.MIDDLE.gap, chance = Math.abs(drake) >= 14 ? 61 : Math.abs(drake) >= 8 ? 59 : Math.abs(drake) >= 4 ? 57 : 0
+  const best = [...all].sort((a, b) => b.gap - a.gap)[0], worst = [...all].sort((a, b) => a.gap - b.gap)[0], j = by.JUNGLE
+  const win = [late > 0 ? `${scale('us')} scale, they don't. No coinflips before 25.` : late < 0 ? `${scale('them')} outscale. Turn a lead at 15 into towers and drakes.` : 'Even scaling. One stomped lane more = 69% WR.', `Play through ${on(ours.c, 'us')}: ${ours.w}% WR over ${ours.g} games.`, best.gap >= 4 ? `${RN[best.l]} is our best lane.` : 'No free lane. Two stomped lanes = 86% WR.']
+  const lose = [`${on(theirs.c, 'them')}: ${theirs.w}% WR over ${theirs.g} games${theirs.all > 4 && theirs.sum > 0 ? ', can 1v9' : ''}.`, `${RN[worst.l]} plus a second lane lost: 14% WR left.`, drake < -3 ? 'They stack drakes: three = 71%, soul = 88% for them.' : 'Fights off drake timer.']
+  const li = (list) => `<ul>${list.map((x) => `<li>${x}</li>`).join('')}</ul>`
+  return `<div class="even2"><section class="plan us"><small>We win with</small><h2>${late > 0 ? 'Outscale' : late < 0 ? 'Tempo, close early' : 'One lane more'}</h2>${li(win)}</section><section class="plan them"><small>We lose if</small><h2>${theirs.c} gets fed</h2>${li(lose)}</section></div>
+  <div class="half flip">${map()}<div class="mid"><section class="box"><header><h2>Jungle gameplan</h2><small>${on(at('us', 'JUNGLE'), 'us')}</small></header><ol class="go">${ways.map((w) => `<li><b>${RN[w.x.l]}</b><span><b>${w.act}</b> ${w.say}</span>${w.why.length ? `<small>${w.why.join(' · ')}</small>` : ''}</li>`).join('')}</ol></section>
+  <section class="box"><dl class="lines" style="margin:0"><dt>Jungle 1v1</dt><dd>${j.gap <= -2 ? `${j.they[0]} wins early. Mirror, trade camps.` : j.gap >= 2 ? `${j.we[0]} wins early. Invade with prio.` : 'Even. Lane prio decides crab.'}</dd><dt>First drake</dt><dd>${chance ? (drake > 0 ? 'Ours.' : 'Theirs. Trade for plates or grubs.') : 'Coinflip, prio decides.'}</dd><dt>Before 25?</dt><dd>${late < 0 ? 'Yes, they outscale.' : late > 0 ? 'No, we outscale.' : 'Does not matter.'}</dd></dl></section></div></div>
+  <div class="filters" style="justify-content:center"><span class="dim">Game over?</span><span class="pickone"><button data-won>We won</button><button data-won>We lost</button></span></div>`
+}
+function picking() {
+  const side = ORDER[S.picks.length], open = ROLES.filter((r) => !at(side, r)), gone = new Set([...S.picks.map((p) => p[2]), ...BANS.us, ...BANS.them]), other = side === 'us' ? 'them' : 'us'
+  const rows = open.map((r) => {
+    const list = Object.entries(T[side][r][1]).filter(([c]) => !gone.has(c)).map(([c, entry]) => ({ c, entry, points: own(entry) + ROLES.map((q) => at(other, q)).filter(Boolean).reduce((s, b) => s + single(c, b), 0) / 2 })).sort((a, b) => b.points - a.points), top = list[0]
+    if (!top) return { r, points: -9, text: `<li><span>${RN[r]}<small>${T[side][r][0]}</small></span><span></span><span class="dim">Main picks are gone</span></li>` }
+    const x = lane(r === 'UTILITY' ? 'BOTTOM' : r, { [`${side} ${r}`]: top.c }), foe = at(other, r)
+    const games = Object.values(T[side][r][1]).reduce((s, [g]) => s + g, 0)
+    return { r, points: side === 'us' ? top.points : top.entry[0] / games, text: `<li class="%"><span>${RN[r]}<small>${T[side][r][0]}</small></span>${img(top.c)}<span><b>${top.c}</b> ${side === 'us' ? (foe ? '' : C[top.c].win > 0 ? '<span class="early">safe blind</span>' : '<span class="early no">don\'t blind</span>') : ''}<small>${x.wait ? `${top.entry[0]} games, ${top.entry[1]}% WR` : `lane ${side === 'us' ? '' : 'for us '}${x.word}, ${x.ours} : ${x.theirs}`}</small></span><span class="num">${side === 'us' ? signed(top.points, 1) : `${Math.round((top.entry[0] / games) * 100)}%`}</span><button data-take="${r}|${top.c}">Pick</button></li>` }
+  }).sort((a, b) => b.points - a.points)
+  const grid = ROLES.map((r) => `<div title="${RN[r]}">${ICON[r]}${Object.keys(T[side][r][1]).map((c) => `<button data-take="${r}|${c}" title="${c}" aria-label="${c}, ${RN[r]}" class="${gone.has(c) || !open.includes(r) ? 'gone' : ''}" ${gone.has(c) || !open.includes(r) ? 'disabled' : ''}>${img(c)}</button>`).join('')}</div>`).join('')
+  return `<input class="type" aria-label="Champion" placeholder="Type a champion, then Enter"><div class="half"><div class="mid"><section class="box"><header><h2>${side === 'us' ? 'Our champions' : 'Their champions'}</h2></header><div class="in grid5">${grid}</div></section></div>${map()}</div>
+  <section class="box"><header><h2>${side === 'us' ? 'Best for each open role' : 'What they probably pick'}</h2><small class="end">${side === 'us' ? 'points ahead of the other options' : 'chance'}</small></header><ul class="adv">${rows.map((x, i) => x.text.replace('%"', i ? '"' : 'best"')).join('')}</ul></section>`
+}
+function live() {
+  if (S.live === null) return `<header class="top"><h1>Live match</h1></header><div class="body"><section class="box"><div class="in">No match is live. Set one live in Matches.</div></section></div>`
+  const [name, league] = MATCHES[S.live], n = S.picks.length, next = ORDER[n], count = S.picks.filter((p) => p[0] === next).length
+  const team = (side) => `<div class="five ${side}"><div class="bans">${BANS[side].map((c) => img(c).replace('alt=""', `alt="" title="${c} banned"`)).join('')}</div>${ROLES.map((r) => { const c = at(side, r); return c ? `<div class="pick">${img(c)}<b>${c}</b>${who(side, r)}</div>` : `<div class="pick empty ${next === side ? 'next' : ''}">${who(side, r, '')}</div>` }).join('')}</div>`
+  return `<header class="top"><span class="livetag">LIVE</span><h1>Our team vs ${name}</h1><span class="dim">${league} · Game 1</span><span style="margin-left:auto;display:flex;gap:8px"><button data-page="face">Face-off</button><button data-end>Close live match</button></span></header>
+  <div class="body"><div class="draft">${team('us')}<div class="mid"><div class="turn ${next ?? ''}"><span><b>${next ? `${next === 'us' ? 'We pick' : 'They pick'} ${count + 1} of 5` : 'All ten locked'}</b>${next ? '' : '<br><small>Read this in the loading screen</small>'}</span><button data-undo ${n ? '' : 'disabled'}>Undo</button></div>${next ? picking() : plan()}</div>${team('them')}</div>
+  <p class="filters"><small>Only in this preview, jump to:</small><span class="pickone">${[[0, 'start'], [3, '3 picks'], [6, '6 picks'], [9, '9 picks'], [10, 'all ten']].map(([k, t]) => button(n === k, `data-picks="${k}"`, t)).join('')}</span></p></div>`
+}
+
+/* Before the match: everything here holds without a single pick. */
+const share = (side, r, c) => Math.round((T[side][r][1][c][0] / Object.values(T[side][r][1]).reduce((s, [g]) => s + g, 0)) * 100)
+const pool = (side, r) => Object.entries(T[side][r][1]).map(([c, e]) => ({ c, g: e[0], w: e[1], v: own(e) + C[c].win })).sort((a, b) => b.v - a.v)
+function bans() {
+  const list = (side) => ROLES.map((r) => { const [a, b, c] = pool(side, r), chance = share(side, r, a.c), cost = ((a.v - b.v) * chance) / 100; return { r, a, b, c, chance, cost } }).sort((x, y) => y.cost - x.cost)
+  const word = (x) => (x.cost >= 2 ? '<span class="verdict a">worth a ban</span>' : x.cost >= 1 ? '<span class="verdict">probably</span>' : '<span class="none">too close</span>')
+  const row = (side) => (x) => `<tr><td>${champ(x.a.c, FLEX[x.a.c])}</td><td>${who(side, x.r)}</td><td class="n">${x.chance}%</td><td class="n hide">${x.a.w}%</td><td>${champ(x.b.c, `${x.b.g} games, ${x.b.w}%`)}</td><td class="n">${x.cost < 0.05 ? '0' : `−${x.cost.toFixed(1)}`}</td><td>${side === 'them' ? word(x) : x.b.g < 40 ? '<span class="verdict b">practise plan B</span>' : '<span class="none">covered</span>'}</td></tr>`
+  const table = (side, last) => `<table><thead><tr><th>Ban</th><th>Player</th><th class="n">Picks it</th><th class="n hide">WR</th><th>Falls back to</th><th class="n">${last}</th><th></th></tr></thead><tbody>${list(side).map(row(side)).join('')}</tbody></table>`
+  const thin = ROLES.map((r) => ({ r, p: pool('them', r) })).map(({ r, p }) => ({ r, p, drop: p[0].v - p[2].v })).sort((a, b) => b.drop - a.drop)
+  return `<section class="box"><header><h2>What we ban</h2><small>what it costs them, over the whole match</small></header>${table('them', 'Costs them')}</section>
+  <section class="box"><header><h2>Their pools after bans</h2><small>best champion left, points above or below an average pick</small></header><table><thead><tr><th>Player</th><th>No ban</th><th>1 ban</th><th>2 bans</th><th></th></tr></thead><tbody>${thin.map(({ r, p, drop }) => `<tr><td>${who('them', r)}</td>${p.map((x) => `<td>${champ(x.c, `${signed(x.v, 1)}${FLEX[x.c] ? `, ${FLEX[x.c]}` : ''}`)}</td>`).join('')}<td>${drop >= 5 ? '<span class="verdict a">two bans break it</span>' : drop >= 3 ? '<span class="verdict">thin</span>' : '<span class="none">deep, don\'t bother</span>'}</td></tr>`).join('')}</tbody></table></section>
+  <section class="box"><header><h2>What they can ban from us</h2><small>same maths from their side</small></header>${table('us', 'Costs us')}</section>`
+}
+function firstPicks() {
+  const rows = ROLES.flatMap((r) => pool('us', r).map((x) => { const foe = pool('them', r), worst = foe.map((y) => ({ c: y.c, v: single(x.c, y.c) })).sort((a, b) => a.v - b.v)[0], hit = foe.filter((y) => single(x.c, y.c) < -0.2).reduce((s, y) => s + share('them', r, y.c), 0); return { r, ...x, worst, hit, all: Math.round(22 + rng(`${x.c}!`) * 40) } }))
+  const level = (x) => (x.v > 1 && x.hit < 35 ? 2 : x.hit < 50 ? 1 : 0)
+  rows.sort((a, b) => level(b) - level(a) || a.hit - b.hit || b.v - a.v)
+  const word = (x) => ['<span class="verdict c">don\'t blind</span>', '<span class="verdict">fine</span>', '<span class="verdict a">first pick</span>'][level(x)]
+  const need = ROLES.map((r) => { const target = pool('them', r)[0], [best] = pool('us', r).map((x) => ({ ...x, into: single(x.c, target.c) })).sort((a, b) => b.into - a.into); return { r, target, best, few: best.g < 40 } })
+  return `<section class="box"><header><h2>Our first picks</h2><small>champions we can pick before they answer</small></header><table><thead><tr><th>Champion</th><th>Player</th><th class="n hide">Games</th><th class="n">WR</th><th class="n">Countered by their pool</th><th class="n">In general</th><th>Worst matchup</th><th></th></tr></thead><tbody>${rows.slice(0, 10).map((x) => `<tr><td>${champ(x.c)}</td><td>${who('us', x.r)}</td><td class="n hide">${x.g}</td><td class="n">${x.w}%</td><td class="n">${x.hit}%</td><td class="n">${x.all}%</td><td>${x.worst.v < 0 ? `${champ(x.worst.c, signed(x.worst.v, 1))}` : '<span class="none">none</span>'}</td><td>${word(x)}</td></tr>`).join('')}</tbody></table></section>
+  <section class="box"><header><h2>Practise until the match</h2><small>one champion each, the best answer to their main</small></header><table><thead><tr><th>Player</th><th>Practise</th><th class="n">Games</th><th>Into</th><th></th></tr></thead><tbody>${need.sort((a, b) => a.best.g - b.best.g).map((x) => `<tr><td>${who('us', x.r)}</td><td>${champ(x.best.c)}</td><td class="n">${x.best.g}</td><td>${champ(x.target.c, `${signed(x.best.into, 1)} for us`)}</td><td>${x.few ? '<span class="verdict b">few games, play it</span>' : '<span class="none">ready</span>'}</td></tr>`).join('')}</tbody></table></section>`
+}
+function players() {
+  const card = (side) => (r, i) => { const t = T[side][r], [c, g, all, isNew] = LATELY[side][i]; return `<div class="card ${side}">${who(side, r, '')}<small style="display:block">${RANK[side][i]} · level ${LEVEL[side][i]}</small><ul>${Object.entries(t[1]).map(([k, [n, w]]) => `<li>${champ(k, `${n} games, ${w}%`)}</li>`).join('')}</ul><p class="late"><small>Last 14 days</small><b>${g} of ${all} on ${c}</b>${isNew ? '<span class="verdict b">new, prepped?</span>' : ''}</p></div>` }
+  return `<div class="cards">${ROLES.map(card('them')).join('')}</div><div class="cards">${ROLES.map(card('us')).join('')}</div>`
+}
+function facts() {
+  const fact = (c, text, why, tag = '') => `<li class="fact">${img(c)}<p>${text}</p><small>${why}</small>${tag}</li>`
+  return `<section class="box"><ul>${fact('Fiora', `${who('them', 'TOP')}: Fiora in <b>69%</b> of the games.`, 'Worth a ban: forces Morrow off Fiora.', '<span class="verdict a">ban</span>')}${fact('Renekton', `${who('them', 'TOP')} just picked up Renekton: <b>14 of 19 games</b> in the last 14 days.`, 'Maybe prepped for the match. We have a good answer: Gnar.', '<span class="verdict b">prep</span>')}${fact('Draven', `${who('them', 'BOTTOM')} and ${who('them', 'UTILITY')}: <b>31 games together</b> in the last 30 days.`, 'Practised duo. Most often with Draven, in 18 of these games.')}${fact('Azir', `${who('them', 'MIDDLE')}: <b>61%</b> WR in games from 25 min on, 44% in shorter ones.`, 'Look to close early.')}${fact('Ahri', `${who('us', 'MIDDLE')}: Ahri in <b>60%</b> of the games. They can scout that.`, 'Can get banned. Plan B: Orianna.', '<span class="verdict">us</span>')}</ul></section>`
+}
+const PARTS = [['bans', 'Bans', bans], ['first', 'First picks', firstPicks], ['players', 'Players', players], ['facts', 'Facts', facts]]
+function faceoff() {
+  const [name, , day, inDays] = MATCHES[S.live ?? 0]
+  return `<header class="top"><h1>Face-off</h1><span class="dim">prep, before the draft</span><span style="margin-left:auto">${S.live === null ? `<button data-golive="0">Set live</button>` : '<button data-page="live">Back to the live match</button>'}</span></header>
+  <div class="body"><div class="bars"><div class="team us"><h2>Our team</h2></div><div class="team them"><h2>${name}</h2><small>${day}, ${inDays}</small></div></div><div class="tabs">${PARTS.map(([k, t]) => button(S.tab === k, `data-tab="${k}"`, t)).join('')}</div>${PARTS.find(([k]) => k === S.tab)[2]()}</div>`
+}
+function matches() {
+  return `<header class="top"><h1>Matches</h1><span class="dim">${MATCHES.length} planned</span></header><div class="body">${S.said ? `<p>${S.said}</p>` : ''}<section class="box"><table><thead><tr><th>Against</th><th>League</th><th>Date</th><th></th></tr></thead><tbody>${MATCHES.map(([n, l, d, i], k) => `<tr><td style="height:44px"><b>${n}</b></td><td>${l}</td><td>${d}, ${i}</td><td style="text-align:end">${S.live === k ? '<span class="livetag">LIVE</span> <button data-page="live">Open</button>' : `<button data-golive="${k}">Set live</button>`}</td></tr>`).join('')}</tbody></table></section></div>`
+}
+function profile(tab) {
+  const t = T[tab.side][tab.role]
+  return `<header class="top"><h1>${t[0]}</h1><span class="dim">profile</span></header><div class="body"><section class="box"><header><h2>As the profile in the app</h2></header></section></div>`
+}
+const title = (x) => T[x.side][x.role][0]
+/** At most five with the page itself. The one opened last makes room. */
+function openTab(tab) {
+  const found = S.tabs.findIndex((x) => x.side === tab.side && x.role === tab.role)
+  S.note = ''
+  if (found >= 0) { S.open = found + 1; return }
+  if (S.tabs.length === 4) S.note = `${title(S.tabs.pop())} was closed: at most five tabs`
+  S.tabs.push(tab); S.open = S.tabs.length
+}
+const NAMES = { live: 'Live match', face: 'Face-off', matches: 'Matches' }
+function draw() {
+  const page = document.getElementById('page'), top = page.scrollTop, is = (k) => (S.page === k && !S.open ? 'on' : '')
+  document.getElementById('side').innerHTML = `<div class="areas"><button>Solo</button><button class="on">Team</button></div>
+    ${S.live === null ? '' : `<h2>Now</h2><div class="live"><button class="nav ${is('live')}" data-page="live">Live match<small>vs ${MATCHES[S.live][0]}, ${S.picks.length === 10 ? 'draft done' : `pick ${S.picks.length + 1} of 10`}</small></button><button class="x" data-end title="Close, the match stays in Matches" aria-label="Close the live match">×</button></div>`}
+    <h2>Prepare</h2><button class="nav" disabled>Teams</button><button class="nav ${is('face')}" data-page="face">Face-off</button><button class="nav ${is('matches')}" data-page="matches">Matches</button><button class="nav" disabled>Synergies</button><h2>Library</h2><button class="nav" disabled>Champion labels</button>`
+  const strip = S.tabs.length ? `<div class="strip"><span class="${S.open === 0 ? 'on' : ''}"><button data-tabto="0">${NAMES[S.page]}</button></span>${S.tabs.map((x, i) => `<span class="${S.open === i + 1 ? 'on' : ''}"><button data-tabto="${i + 1}">${title(x)}</button><button data-close="${i}" aria-label="Close ${title(x)}">×</button></span>`).join('')}${S.note ? `<em>${S.note}</em>` : ''}</div>` : ''
+  page.innerHTML = strip + (S.open ? profile(S.tabs[S.open - 1]) : { live, face: faceoff, matches }[S.page]())
+  page.scrollTop = top
+}
+const up = () => { document.getElementById('page').scrollTop = 0 }
+document.addEventListener('click', ({ target }) => {
+  const d = target.closest('button')?.dataset
+  if (!d) return
+  S.said = ''
+  if (d.player) { const [side, role] = d.player.split(' '); openTab({ side, role }); up() } else if (d.tabto) { S.open = +d.tabto; S.note = '' } else if (d.close) { S.tabs.splice(+d.close, 1); if (+d.close < S.open) S.open--; S.note = '' } else if (d.tab) { S.tab = d.tab; up() } else if (d.lane) S.lane = d.lane
+  else if (d.take) { const [role, c] = d.take.split('|'); S.picks = [...S.picks, [ORDER[S.picks.length], role, c]]; const l = role === 'UTILITY' ? 'BOTTOM' : role; if (!lane(l).wait) S.lane = l; if (S.picks.length === 10) up() }
+  else if (d.picks) { S.picks = SAMPLE.slice(0, +d.picks); S.lane = null; up() }
+  else if (d.page) { S.page = d.page; S.open = 0; S.tabs = []; up() }
+  else if (d.golive) { const before = S.live; if (before !== +d.golive) S.picks = []; S.live = +d.golive; S.page = 'live'; S.open = 0; S.lane = null; up() }
+  else if ('undo' in d) S.picks = S.picks.slice(0, -1)
+  else if ('end' in d || 'won' in d) { S.said = `${MATCHES[S.live][0]} is no longer live. It stays here with its draft.`; S.live = null; S.page = 'matches'; S.open = 0; up() }
+  else return
+  draw()
+})
+document.addEventListener('keydown', ({ target, key }) => { if (key !== 'Enter' || target.tagName !== 'INPUT') return; const side = ORDER[S.picks.length], text = target.value.trim().toLowerCase(), r = ROLES.find((q) => !at(side, q) && Object.keys(T[side][q][1]).some((c) => c.toLowerCase().startsWith(text))); if (!text || !r) return; const c = Object.keys(T[side][r][1]).find((k) => k.toLowerCase().startsWith(text)); if (S.picks.some((p) => p[2] === c)) return; S.picks = [...S.picks, [side, r, c]]; draw(); document.querySelector('.type')?.focus() })
+draw()
+</script>
+</body>
+</html>
