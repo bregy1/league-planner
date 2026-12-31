@@ -220,6 +220,7 @@
   "advice.bring.front": "eine Frontline",
   "advice.bring.range": "Long range",
   "advice.behind": "{{champion}} brächte {{what}}, liegt aber {{points}} zurück",
+  "advice.beside": "{{champion}} ist etwa gleich gut und brächte {{what}}",
   "advice.fit.with": "mit ihren {{points}}",
   "advice.fit.into": "gegen unsere {{points}}",
   "advice.fit.best": "passt ihnen am besten",

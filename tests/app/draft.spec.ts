@@ -1739,6 +1739,34 @@ test('@spec SYN-010.S4 SYN-011.S1 SYN-011.S2 how a pick goes with ours, and what
   await stop()
 })
 
+test('@spec SYN-010.S1 SYN-010.S2 SYN-010.S3 SYN-010.S7 SYN-010.S8 what a pick would bring that ours lack', async () => {
+  const { app, page, stop } = await withSeed(async (folder, riot) => {
+    await seedTeams(folder, riot, [ENEMY, OWN])
+    await seedPublic(folder, PUBLIC)
+    await seedMatches(folder, ENEMY.name, [{ days: 7, games: [{ log: [...NO_BANS, ...picks('us', JINX), ...picks('them', DARIUS)] }] }])
+    const opened = openStore(dataFile(folder), 'drizzle')
+    if (!opened.ok) throw new Error(opened.problem)
+    await opened.store.saveAnswerRules([{ id: 'own-1', they: ['split'], we: ['fight'], deleted: false }], Date.now())
+    opened.store.close()
+  })
+  await resize(app, 1366, 768)
+  await openMatch(page)
+  // LeBlanc and Nunu are close: Nunu starts fights and stands in front, and meets the team's own rule.
+  const support = row(page, 'UTILITY')
+  await expect(support).toContainText(say('advice.tooClose', { names: 'Nunu & Willump, LeBlanc' }))
+  await expect(support).toContainText(say('advice.gap.starts'))
+  await expect(support).toContainText(say('advice.gap.front'))
+  await expect(support).toContainText(say('syn.rule.from.own'))
+  // Sylas is clear and stays named, although Leona and Aatrox would fill gaps.
+  const top = row(page, 'TOP')
+  await expect(top.locator('b').first()).toContainText('Sylas')
+  await expect(top).toContainText(/(Aatrox|Leona) would bring .+, but is [\d.]+ behind/)
+  await shoot(app, page, 'draft-gaps')
+  if (process.env.LTP_SHOTS) await list(page, 'advice.pick').screenshot({ path: `${process.env.LTP_SHOTS}/draft-gaps-list.png` })
+  expect(await cutOff(page)).toEqual([])
+  await stop()
+})
+
 test('@spec SYN-007.S1 SYN-007.S2 SYN-007.S3 SYN-007.S4 what our team lacks, as remarks in the draft', async () => {
   const { app, page, stop } = await withSeed(async (folder, riot) => {
     await seedTeams(folder, riot, [ENEMY, OWN])

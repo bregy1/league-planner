@@ -239,7 +239,7 @@
   "maths.bans.not.3": "Die Elo zweier Spieler: WRs aus verschiedenen Elos werden nie verglichen.",
   "maths.bans.not.4": "OP-Picks: die Quelle nennt keinen Patch. Kurz nach einem neuen können es die vom alten sein.",
   "maths.pick.not.1": "Ob +3 auch 3 Punkte sind: Faktor 0.75 ± 0.65. Belegt ist nur die Champion-Stärke (1.28 ± 0.43).",
-  "maths.pick.not.2": "Synergien und Comp: Ob die Punkte eines Paars Spiele gewinnen, ist nicht gezeigt. Lücken und Label-Regeln geben keine Punkte, sie ordnen nur Champions, die nah beieinander liegen.",
+  "maths.pick.not.2": "Synergien und Comp: Ob die Punkte eines Paars Spiele gewinnen, ist nicht gezeigt. Lücken und Label-Regeln geben keine Punkte, sie ordnen nur Champions, die zu nah beieinander liegen für eine Empfehlung.",
   "maths.pick.not.3": "Ob die Empfehlung Spiele gewinnt: nicht gezeigt. Liga-Matches sind noch nicht geprüft.",
   "maths.pick.not.4": "In Flex mit zwei oder mehr aus einem Team sind die Pick-Chancen zu hoch: gesagt 49 %, passiert 36 %.",
   "maths.lanes.not.1": "Genau dieses Matchup: viel zu wenig gespeicherte Spiele. Es ist jeder Champion gegen alle in der Rolle.",

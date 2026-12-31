@@ -124,7 +124,7 @@ describe('what a team should have', () => {
   const of = (checked: ReturnType<typeof checkTeam>, check: string) => checked.find((each) => each.check === check)
 
   it('@spec SYN-007.S1 four picks without strong crowd control: the open support can still bring it', () => {
-    const team = [pick(1), pick(2, 'control-some'), pick(3, 'fight', 'front'), pick(4, 'afar')]
+    const team = [pick(1, 'damage-physical'), pick(2, 'control-some'), pick(3, 'fight', 'front'), pick(4, 'afar')]
     expect(of(checkTeam(team, ['UTILITY']), 'cc')).toMatchObject({ ok: false, canStill: ['UTILITY'] })
     expect(of(checkTeam([...team, pick(5, 'control-strong')]), 'cc')).toMatchObject({ ok: true, champions: [5] })
     expect(of(checkTeam(team), 'starts')).toMatchObject({ ok: true, champions: [3] })

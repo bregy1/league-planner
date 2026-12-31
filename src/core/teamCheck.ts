@@ -22,7 +22,7 @@ export interface Checked {
 
 /**
  * `team`: the champions picked so far with their labels. `open`: the roles without a pick. A check that is switched off
- * is not made (SYN-007.S3).
+ * is not made (SYN-007.S3). Every known champion has labels, so one without any is unknown and could bring it (SYN-007.S5).
  */
 export function checkTeam(team: { champion: number; labels: ReadonlySet<string> }[], open: Role[] = [], off: ReadonlySet<TeamCheck> = new Set()): Checked[] {
   return TEAM_CHECKS.filter((check) => !off.has(check)).map((check) => {
@@ -32,7 +32,7 @@ export function checkTeam(team: { champion: number; labels: ReadonlySet<string> 
       return { check, ok: kind === null, champions: kind ? of(kind) : [], kind, canStill: kind ? open : [] }
     }
     const champions = team.filter(({ labels }) => labels.has(CHECK_LABELS[check])).map(({ champion }) => champion)
-    const ok = champions.length > 0
+    const ok = champions.length > 0 || team.some(({ labels }) => labels.size === 0)
     return { check, ok, champions, kind: null, canStill: ok ? [] : open }
   })
 }

@@ -239,7 +239,7 @@
   "maths.bans.not.3": "Ranks of two players: WRs won at different elos are never compared.",
   "maths.bans.not.4": "OP picks: the source names no patch. Just after a new one they can be last patch’s.",
   "maths.pick.not.1": "Whether +3 means 3 points: factor 0.75 ± 0.65. Only champion strength is proven (1.28 ± 0.43).",
-  "maths.pick.not.2": "Synergies and comp: whether the points of a pair win games is not shown. Gaps and label rules give no points, they only order champions that are close.",
+  "maths.pick.not.2": "Synergies and comp: whether the points of a pair win games is not shown. Gaps and label rules give no points, they only order champions that are too close to call.",
   "maths.pick.not.3": "That advice wins matches: not shown. League matches are not tested yet.",
   "maths.pick.not.4": "In flex with two or more of a team, pick chances run high: said 49%, happened 36%.",
   "maths.lanes.not.1": "This exact matchup: far too few stored games. It is each champion against everybody in the role.",

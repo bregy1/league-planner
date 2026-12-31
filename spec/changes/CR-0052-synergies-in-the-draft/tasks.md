@@ -14,6 +14,10 @@
 
 ## Fix tasks (from /spec-verify)
 
-None yet.
+### Fix round 1 — review on 2026-12-31
+
+- [x] **T03 A clear pick stays, close is measured from the highest, unknown labels say nothing**
+  - **Covers:** SYN-007.S5, SYN-010.S1, S2, S7, S8, SYN-011.S4, A-276, A-280
+  - **Gap:** contradicts — `src/core/advice.ts` — a champion that stood first for a gap was the measure of "too close to call", so one 3.8 points behind was listed as close; a clear pick lost its name; "best for them" with nothing known about the others
 
 ## Verify log

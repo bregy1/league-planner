@@ -2,7 +2,7 @@
 import { useTranslation } from 'react-i18next'
 import type { DraftAdvice, Fit, Gap, Option, PairPart, RoleAdvice } from '../../core/advice'
 import type { Role } from '../../core/match'
-import type { Champion, OwnLabel } from '../../core/types'
+import { TIE, type Champion, type OwnLabel } from '../../core/types'
 import { decimal } from '../time'
 import { points } from './words'
 
@@ -44,8 +44,8 @@ export function Together({ row, lead, named = false, own, locale }: { row: RoleA
           ))}
         </small>
       )}
-      {/* spec: SYN-010.S2 */}
-      {row.behind && <small className="fits">{t('advice.behind', { champion: row.behind.champion.name, what: what(row.behind.gaps), points: decimal(locale, row.behind.by, 1) })}</small>}
+      {/* spec: SYN-010.S2, SYN-010.S7 */}
+      {row.behind && <small className="fits">{t(row.behind.by < TIE ? 'advice.beside' : 'advice.behind', { champion: row.behind.champion.name, what: what(row.behind.gaps), points: decimal(locale, row.behind.by, 1) })}</small>}
     </>
   )
 }

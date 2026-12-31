@@ -23,6 +23,8 @@ interface Setting {
   /** By the two names of a pair, in either order. */
   pairs?: Record<string, number | { points: number; byLabels: boolean }>
   synergy?: Partial<DraftSynergy>
+  /** How often each is countered when it is picked blind, 0 to 1. */
+  countered?: Record<string, number>
 }
 
 const pick = (side: Side, ...names: string[]): Entry[] => names.map((name) => ({ kind: 'pick', side, champion: id(name) }))
@@ -56,6 +58,7 @@ function advise(setting: Setting): DraftAdvice {
     now: NOW,
     ownResults: true,
     synergy: synergyOf(setting),
+    ...(setting.countered && { blind: (champion) => ({ general: setting.countered![champions.get(champion)!.name] ?? null, against: () => null, games: 20_000, range: null, worstOf: () => null }) }),
   }
   return adviseDraft(input)
 }
@@ -70,7 +73,7 @@ function open(lead: number, change: Partial<Setting> = {}): Setting {
     matchups: [['Lulu', 'UTILITY', 'Nami', 'UTILITY', lead]],
     log: [...pick('them', 'Nami'), ...pick('us', 'Gnar')],
     roles: { Nami: 'UTILITY', Gnar: 'TOP' },
-    labels: { Leona: ['control-strong'] },
+    labels: { Gnar: ['damage-physical'], Leona: ['control-strong'] },
     ...change,
   }
 }
@@ -100,7 +103,7 @@ describe('synergies in our picks', () => {
 
   it('@spec SYN-010.S3 a rule that the champion would meet counts, with where it is from', () => {
     const rule: AnswerRule = { id: 'r', they: ['fight'], we: ['protect'], from: 'guides' }
-    const role = support(advise(open(1, { labels: { Nami: ['fight'], Leona: ['protect'] }, synergy: { rules: [rule], off: new Set(['cc', 'starts', 'front', 'range']) } })))
+    const role = support(advise(open(1, { labels: { Nami: ['fight'], Gnar: ['damage-physical'], Leona: ['protect'] }, synergy: { rules: [rule], off: new Set(['cc', 'starts', 'front', 'range']) } })))
     expect(names(role.options)[0]).toBe('Leona')
     expect(role.options[0]!.rules).toEqual([rule])
   })
@@ -124,10 +127,52 @@ describe('synergies in our picks', () => {
     expect(at(3, { 'Lulu Gnar': -1 })).toBeNull()
   })
 
-  it('@spec SYN-010.S1 @spec SYN-010.S5 a preferred champion that is not clearly ahead takes the name away', () => {
-    const role = support(advise(open(1.5, { us: { UTILITY: person('A', [...record('Lulu', 40, 24, 'UTILITY'), ...record('Leona', 40, 23, 'UTILITY'), ...record('Zyra', 80, 30, 'UTILITY')]) } })))
-    expect(names(role.options)[0]).toBe('Leona')
+  /** Lulu, Leona 1.9 behind and Zyra 3.8 behind; with `more` a much worse one that is played most, so that Lulu is clear. */
+  const three = (more: boolean, labels: Record<string, string[]>) => {
+    const games = [...record('Lulu', 40, 20, 'UTILITY'), ...record('Leona', 40, 20, 'UTILITY'), ...record('Zyra', 40, 20, 'UTILITY'), ...(more ? record('Sona', 400, 200, 'UTILITY') : [])]
+    const into: Matchup[] = [['Lulu', 'UTILITY', 'Nami', 'UTILITY', 3.8], ['Leona', 'UTILITY', 'Nami', 'UTILITY', 1.9]]
+    return support(advise(open(0, { us: { UTILITY: person('A', games) }, matchups: more ? [...into, ['Sona', 'UTILITY', 'Nami', 'UTILITY', -2]] : [['Lulu', 'UTILITY', 'Nami', 'UTILITY', 2.8], ['Leona', 'UTILITY', 'Nami', 'UTILITY', 1.4]], labels: { Gnar: ['damage-physical'], ...labels } })))
+  }
+
+  it('@spec SYN-010.S7 a clear pick stays named, and what a close one would bring is a remark', () => {
+    const role = three(true, { Leona: ['control-strong'] })
+    expect(role.best?.champion.name).toBe('Lulu')
+    expect(names(role.options)[0]).toBe('Lulu')
+    expect(names(role.close)).toEqual(['Lulu', 'Leona'])
+    expect(role.behind).toEqual({ champion: named('Leona'), gaps: ['cc'], by: 1.9 })
+    expect(role.options[0]!.gaps).toEqual([])
+  })
+
+  it('@spec SYN-010.S2 the remark is only about what the first one does not bring itself', () => {
+    const role = three(true, { Lulu: ['afar'], Leona: ['afar', 'control-strong'], Zyra: ['front'] })
+    expect(role.best?.champion.name).toBe('Lulu')
+    expect(role.behind).toMatchObject({ champion: { name: 'Leona' }, gaps: ['cc'] })
+  })
+
+  it('@spec SYN-010.S8 what is close is measured from the highest one, also when another stands first for a gap', () => {
+    const role = three(false, { Leona: ['control-strong'] })
     expect(role.best).toBeNull()
+    expect(names(role.options)).toEqual(['Leona', 'Lulu', 'Zyra'])
+    // Zyra is 1.4 behind Leona, but 2.8 behind Lulu.
+    expect(names(role.close)).toEqual(['Leona', 'Lulu'])
+    const zyra = three(false, { Leona: ['control-strong'], Zyra: ['front'] })
+    expect(zyra.behind).toEqual({ champion: named('Zyra'), gaps: ['front'], by: 2.8 })
+  })
+
+  it('@spec SYN-007.S5 nothing is missing for sure while the labels of one of our picks are not known', () => {
+    const lacks = (labels: Record<string, string[]>) => advise(open(1, { labels })).lacks.map(({ check }) => check)
+    expect(lacks({ Gnar: ['damage-physical', 'front'] })).toEqual(['cc', 'starts', 'range'])
+    expect(lacks({})).toEqual([])
+  })
+
+  it('@spec DRAFT-018 @spec DRAFT-020 what to pick early or blind stays without the points of the pairs', () => {
+    // With them Leona, who is countered least, would be 4 points behind.
+    const setting = open(0, { log: pick('us', 'Gnar', 'Vi'), roles: { Gnar: 'TOP', Vi: 'JUNGLE' }, labels: {}, countered: { Lulu: 0.5, Leona: 0.2 } })
+    const safest = (pairs: Setting['pairs']) => advise({ ...setting, pairs }).blind!.lanes.find(({ role }) => role === 'UTILITY')!.safest
+    expect(safest({})).toEqual({ champion: named('Leona'), chance: 0.2 })
+    const pairs = { 'Leona Gnar': -1, 'Leona Vi': -1, 'Lulu Gnar': 1, 'Lulu Vi': 1 }
+    expect(safest(pairs)).toEqual(safest({}))
+    expect(advise({ ...setting, pairs }).early).toEqual([{ role: 'UTILITY', when: 'early', champion: named('Leona'), chance: 0.2 }])
   })
 
   it('@spec SYN-010 bans and what we would miss stay without the pairs', () => {
@@ -173,12 +218,13 @@ describe('what would fit for them', () => {
     expect(chances(setting)).toEqual(chances({ ...setting, pairs: {}, matchups: [] }))
   })
 
-  it('@spec SYN-011.S4 no mark before they pick, or without a whole point ahead', () => {
+  it('@spec SYN-011.S4 no mark before they pick, without a whole point ahead, or when nothing is known about one of them', () => {
     const row = (name: string, fit: Fit) => ({ champion: named(name), fit })
     const two = [row('Leona', { with: 0.9, into: null, byLabels: false }), row('Nami', { with: 0, into: null, byLabels: false })]
     expect(bestForThem(two, true)).toBeNull()
     expect(bestForThem([two[0]!, row('Nami', { with: -0.1, into: null, byLabels: false })], true)).toBe(id('Leona'))
     expect(bestForThem([two[0]!, row('Nami', { with: -0.1, into: null, byLabels: false })], false)).toBeNull()
+    expect(bestForThem([row('Leona', { with: 1, into: 1, byLabels: false }), row('Nami', { with: null, into: null, byLabels: false })], true)).toBeNull()
   })
 })
 

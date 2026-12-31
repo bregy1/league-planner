@@ -104,11 +104,11 @@ export interface RoleAdvice {
   role: Role
   /** The best one, if it is known and ahead by 2.5 points or more. */
   best: Option | null
-  /** Known champions less than 2 points behind the best known one, that one first. */
+  /** Known champions close behind the highest known one, in the order of `options`. */
   close: Option[]
-  /** All that are left, the highest value first; among close ones the one that fills a gap or meets a rule. */
+  /** All that are left, the highest value first; while none is named, among close ones the one that fills a gap or meets a rule. */
   options: Option[]
-  /** A champion that is clearly behind and would fill a gap that the first one does not. spec: SYN-010.S2 */
+  /** A champion that would fill gaps the first one does not: any while one is named, else one clearly behind. spec: SYN-010.S2, SYN-010.S7 */
   behind: { champion: Champion; gaps: Gap[]; by: number } | null
   /** They play the best one too, in a role that is still open (DRAFT-012.S4). */
   contested: boolean
@@ -536,17 +536,25 @@ function ranked<T extends Pick<Option, 'champion' | 'games' | 'value'>>(rows: T[
 /** The champions picked by one side, with their roles. */
 type Picked = { role: Role; champion: Champion }[]
 
+/** The limits count for the numbers as they are shown, with one decimal. */
+const atLeast = (value: number, limit: number) => round(value) >= limit
+
+/** Enough ahead to be named, with the points of the pairs and without them. spec: DRAFT-013, SYN-010.S5 */
+const isClear = ({ ahead, aheadWithout }: Option) => atLeast(ahead, AHEAD) && atLeast(aheadWithout, AHEAD)
+
 /** The points of a champion with each of the others. spec: SYN-010.S4, SYN-010.S6 */
 const partsWith = (champion: Champion, role: Role, others: Picked, { pair }: DraftSynergy): PairPart[] =>
   others.flatMap((other) => {
     const found = pair(champion.id, role, other.champion.id, other.role)
     if (!found) return []
-    return [{ ...other, value: Math.max(-PAIR_PART, Math.min(PAIR_PART, found.points)), byLabels: found.byLabels }]
+    // Rounded, so that the parts that are shown add up to the same everywhere.
+    return [{ ...other, value: round(Math.max(-PAIR_PART, Math.min(PAIR_PART, found.points))), byLabels: found.byLabels }]
   })
 
 /**
- * spec: SYN-010 — the options of one of our roles with our picks counted in. Among the known ones within TIE of the
- * first, those that fill a gap or meet a rule come first. Bans keep the numbers without this.
+ * spec: SYN-010 — the options of one of our roles with our picks counted in. While none is clear enough to be named,
+ * those that fill a gap or meet a rule come first among the known ones within TIE of the highest. Bans keep the
+ * numbers without this.
  */
 function besidePicks(options: Option[], side: PlayerSide, role: Role, ours: Picked, theirs: Picked, synergy: DraftSynergy): Option[] {
   const labels = ({ champion }: { champion: Champion }) => synergy.labels(champion.id)
@@ -570,7 +578,7 @@ function besidePicks(options: Option[], side: PlayerSide, role: Role, ours: Pick
   })
   const sorted = ranked(added, -NEW_CHAMPION - side.loses(0, 0))
   const first = sorted.find(({ known }) => known)
-  if (!first) return sorted
+  if (!first || isClear(first)) return sorted
   const near = sorted.filter(({ known, value }) => known && round(first.value - value) < TIE)
   const reasons = ({ gaps, rules }: Option) => gaps.length + rules.length
   const preferred = near.toSorted((a, b) => reasons(b) - reasons(a))
@@ -600,17 +608,16 @@ function earlyOf(picks: RoleAdvice[], foes: Foe[]): EarlyAdvice[] {
   return found.toSorted((a, b) => order.indexOf(a.when) - order.indexOf(b.when) || (a.chance ?? 0) - (b.chance ?? 0))
 }
 
-/** The limits count for the numbers as they are shown, with one decimal. */
-const atLeast = (value: number, limit: number) => round(value) >= limit
-
 /** spec: DRAFT-012, DRAFT-013 */
 function roleAdvice(seat: Seat, options: Option[], theirs: Seat[]): RoleAdvice {
   const known = options.filter((option) => option.known)
   const [top] = known
-  // spec: SYN-010.S5 — with the points of the pairs and without them.
-  const best = top && atLeast(top.ahead, AHEAD) && atLeast(top.aheadWithout, AHEAD) ? top : null
-  // spec: SYN-010.S2
-  const behind = top && top.gaps.length === 0 ? known.find((option) => option.gaps.length > 0 && round(top.value - option.value) >= TIE) : undefined
+  const best = top && isClear(top) ? top : null
+  // The first one can stand there for a gap, so the highest value is looked for. spec: SYN-010.S8
+  const highest = Math.max(...known.map(({ value }) => value))
+  const gapsBeside = ({ gaps }: Option) => gaps.filter((gap) => !top!.gaps.includes(gap))
+  // spec: SYN-010.S2, SYN-010.S7
+  const behind = known.find((option) => gapsBeside(option).length > 0 && (best !== null || round(highest - option.value) >= TIE))
   // Without an advice everything counts as close that is not clearly behind, so that nobody stands there alone.
   const near = best ? TIE : AHEAD
   /** The enemy of the lane has picked, or it is known what they probably take, and there is no number for it. */
@@ -618,9 +625,9 @@ function roleAdvice(seat: Seat, options: Option[], theirs: Seat[]): RoleAdvice {
   return {
     role: seat.role,
     best,
-    close: known.filter((option) => round(top!.value - option.value) < near),
+    close: known.filter((option) => round(highest - option.value) < near),
     options,
-    behind: behind ? { champion: behind.champion, gaps: behind.gaps, by: top!.value - behind.value } : null,
+    behind: behind ? { champion: behind.champion, gaps: gapsBeside(behind), by: round(highest - behind.value) } : null,
     contested: best !== null && theirs.some(({ likely }) => likely.some(({ champion }) => champion.id === best.champion.id)),
     missing: !seat.side ? 'player' : options.length === 0 ? 'games' : null,
     noNumbers: best ? lacksLane(best) : options.length > 0 && options.every(lacksLane),
@@ -808,7 +815,9 @@ export function adviseDraft(input: AdviceInput): DraftAdvice {
     return { ...place, likely }
   }
   const strong = strongOf(input, taken, championOf, [them, us])
-  const lanes = picks.flatMap((row) => (them.roles.has(row.role) ? [] : [blindLane(row, them.seats.find(({ role }) => role === row.role)!, championOf, prepared.matchup)]))
+  // When to pick blind counts no points of the pairs, as the bans. spec: A-280
+  const alone = ours.map(({ seat, options }) => roleAdvice(seat, options, theirOpen))
+  const lanes = alone.flatMap((row) => (them.roles.has(row.role) ? [] : [blindLane(row, them.seats.find(({ role }) => role === row.role)!, championOf, prepared.matchup)]))
   const answers = picks.flatMap(({ role }) => {
     const taken = them.roles.get(role)
     return taken ? [{ role, champion: championOf(taken.champion) }] : []
@@ -837,7 +846,7 @@ export function adviseDraft(input: AdviceInput): DraftAdvice {
     bans: { us: bansOf('us'), them: bansOf('them') },
     gone: goneBefore(fixture, number).map(championOf),
     picks,
-    early: earlyOf(picks, foesOf(them)),
+    early: earlyOf(alone, foesOf(them)),
     lacks:
       synergy && ourPicks.length > 0
         ? checkTeam(
@@ -857,14 +866,13 @@ export function adviseDraft(input: AdviceInput): DraftAdvice {
 
 /**
  * The champion of the listed ones that is best for them: with their picks and into ours together at least FITS_AHEAD
- * above every other. Null while they have picked nothing. spec: SYN-011.S1, SYN-011.S4
+ * above every other. Null while they have picked nothing, or nothing is known about one of them. spec: SYN-011.S1, SYN-011.S4
  */
 export function bestForThem(listed: { champion: Champion; fit?: Fit }[], theyPicked: boolean): number | null {
   if (!theyPicked || listed.length < 2) return null
-  const [first, second] = listed
-    .map(({ champion, fit }) => ({ id: champion.id, known: fit !== undefined && (fit.with !== null || fit.into !== null), sum: (fit?.with ?? 0) + (fit?.into ?? 0) }))
-    .toSorted((a, b) => b.sum - a.sum)
-  return first!.known && atLeast(first!.sum - second!.sum, FITS_AHEAD) ? first!.id : null
+  if (listed.some(({ fit }) => !fit || (fit.with === null && fit.into === null))) return null
+  const [first, second] = listed.map(({ champion, fit }) => ({ id: champion.id, sum: (fit!.with ?? 0) + (fit!.into ?? 0) })).toSorted((a, b) => b.sum - a.sum)
+  return atLeast(first!.sum - second!.sum, FITS_AHEAD) ? first!.id : null
 }
 
 /** The advice before anything is entered, for what is about the match and not about one game (DRAFT-008.S5). */

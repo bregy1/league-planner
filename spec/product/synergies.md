@@ -95,6 +95,7 @@ Which champions go together, what answers them, and what does our team lack?
   - **S2** Given four or five champions with the same kind of damage, then the page says so.
   - **S3** Given a check is switched off on SCR-synergies, then it is not made anywhere.
   - **S4** Given a check, then it stands without points, because no effect was found in the stored matches; the page says that too.
+  - **S5** Given a picked champion whose labels are not known, such as a new one, then the page does not say that something is missing which this champion could bring.
 
 ### SYN-008 Our players together
 - **Status:** approved · **Priority:** MVP · **Since:** —
@@ -119,15 +120,17 @@ Which champions go together, what answers them, and what does our team lack?
 
 ### SYN-010 Synergies in our picks
 - **Status:** approved · **Priority:** MVP · **Since:** —
-- **Requirement:** WHILE a role of ours is open in a draft, THE SYSTEM SHALL add the points together with our picks to the advice of DRAFT-012, each part at most 1 point, and prefer among champions within 2 points the one that fills a gap or meets a label rule.
+- **Requirement:** WHILE a role of ours is open in a draft, THE SYSTEM SHALL add the points together with our picks to the advice of DRAFT-012, each part at most 1 point, and prefer among champions within 2 points, while none is clear enough to be named, the one that fills a gap or meets a label rule.
 - **Rationale:** The boss, 2026-12-31: "if we picked almost no cc in our team, our 5th pick is also recommended to be 'leona support' since it has tons of cc we lack".
 - **Scenarios:**
-  - **S1** Given Leona is 1 point behind Lulu and we have no strong crowd control yet, then Leona stands first with the reason "no strong crowd control yet".
+  - **S1** Given Leona is 1 point behind Lulu, Lulu is not clear enough to be named (S5), and we have no strong crowd control yet, then Leona stands first with the reason "no strong crowd control yet".
   - **S2** Given Leona is 3 points behind, then the order stays, and the gap is a remark.
   - **S3** Given a reason from a rule, then it says "your rule" or "guides agree", never that it was measured.
   - **S4** Given two of our picks, then the row shows the points with each of them.
   - **S5** Given a champion, then it is only named as the pick when it is ahead by 2.5 points with the points of the synergies and without them; synergies alone never make a recommendation (DRAFT-013).
   - **S6** Given nothing is loaded about a pair, then the average of the two champions' labels counts, and the part says "by labels"; without that either, the pair counts 0 and nothing is said.
+  - **S7** Given Lulu is clear enough to be named, then she stays first and is named, however many gaps or rules another champion would fill; one that would fill a gap she does not is a remark: "Leona is about as good and would bring strong crowd control", or how far behind it is.
+  - **S8** Given no champion is named, then only champions less than 2.5 points behind the highest one are called close, whichever of them stands first.
 - **Depends on:** DRAFT-012, DRAFT-013, SYN-002, SYN-005, SYN-007
 
 ### SYN-011 What would fit for them
@@ -138,7 +141,7 @@ Which champions go together, what answers them, and what does our team lack?
   - **S1** Given their open support plays Nami and Leona, then each row has its chance, its points with their picks and its points into ours, and the highest sum has the mark "best for them".
   - **S2** Given this mark, then the chance does not change: it follows what the player plays (DRAFT-015), until a test shows that what fits is picked more often.
   - **S3** Given nothing is loaded about one of their pairs, then SYN-010.S6 holds for them as well.
-  - **S4** Given they have not picked yet, or no row is ahead of the others by a whole point, then no row has the mark.
+  - **S4** Given they have not picked yet, or no row is ahead of the others by a whole point, or nothing at all is known about one of the rows, then no row has the mark.
 - **Depends on:** DRAFT-015, SYN-002
 
 ## Out of scope
