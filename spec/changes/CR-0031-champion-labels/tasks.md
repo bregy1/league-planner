@@ -1,0 +1,25 @@
+# Tasks of CR-0031
+
+| Wave | Tasks |
+|---|---|
+| 1 | T01 |
+| 2 | T02 |
+| 3 | T03 |
+
+## Tasks
+
+- [ ] **T01 Labels from the source, changes by hand on top** · backend-developer
+  - **Covers:** SCOUT-038.S1, SCOUT-038.S4, SCOUT-039.S2, SCOUT-039.S3, SCOUT-039.S4, SCOUT-039.S5
+  - **Touches:** `src/core/traits.ts`, `src/core/kits.ts`, `src/sources/communityDragon.ts`, `src/data/schema.ts`, `src/data/store.ts`, `drizzle/`, `src/main/`, `tests/logic`
+- [ ] **T02 The page** · backend-developer
+  - **Covers:** SCOUT-038, SCOUT-039
+  - **Depends on:** T01
+  - **Touches:** `src/ui/pages/Labels.tsx`, navigation, `src/ui/i18n`, `tests/app`
+- [ ] **T03 Verify** · code-reviewer
+  - **Depends on:** T02
+
+## Fix tasks (from /spec-verify)
+
+None yet.
+
+## Verify log

@@ -3,7 +3,7 @@
 ## ADDED
 
 ### SCOUT-038 See the champion labels
-- **Status:** draft · **Priority:** MVP · **Since:** CR-0031
+- **Status:** approved · **Priority:** MVP · **Since:** CR-0031
 - **Requirement:** THE SYSTEM SHALL list on SCR-labels every champion with its labels: crowd control (strong, some, little), kind of damage (physical, magic, mixed), starts fights, front line, catches someone, long range, split push, protects a carry and strong late.
 - **Rationale:** The boss, 2026-12-31: "ideally in its proper page".
 - **Scenarios:**
@@ -14,7 +14,7 @@
 - **Depends on:** SCOUT-028
 
 ### SCOUT-039 Change a champion label
-- **Status:** draft · **Priority:** MVP · **Since:** CR-0031
+- **Status:** approved · **Priority:** MVP · **Since:** CR-0031
 - **Requirement:** WHEN the player changes a label, THE SYSTEM SHALL store it and use it everywhere in place of what the source says.
 - **Rationale:** The boss, 2026-12-31: "for labelling it in the app! Everyone can edit the list".
 - **Scenarios:**
