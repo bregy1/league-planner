@@ -8,6 +8,7 @@ import { adviseDraft } from '../../src/core/advice'
 import { compareTeams, type ComparePlayer } from '../../src/core/compare'
 import { playedTogether, QUESTIONS, type Question } from '../../src/core/draft'
 import type { Entry, Fixture, FixtureGame, Side } from '../../src/core/fixture'
+import { laningOf } from '../../src/core/laning'
 import { ROLES, type Role } from '../../src/core/match'
 import type { ComparisonPage } from '../../src/core/team'
 import { startI18n, TEXTS } from '../../src/ui/i18n'
@@ -181,7 +182,7 @@ describe('what is chosen and what is certain', () => {
 describe('the advice', () => {
   /** What the page shows, as plain text. */
   const shown = ({ advice, page, fixture }: ReturnType<typeof draftOf>, kind: 'pick' | 'ban') => {
-    const props = { advice, page: { fixture, number: 2, advice, comparison: page, own: { id: 'o', name: 'O' }, plans: null, lanes: { sums: [], labels: new Map() }, win: null }, fixture, turn: { kind, side: 'us' as const, number: 1 }, attempt: '', locale: 'en-GB', onPage: () => {} }
+    const props = { advice, page: { fixture, number: 2, advice, comparison: page, own: { id: 'o', name: 'O' }, plans: null, strongPatch: null, lanes: { sums: [], labels: new Map(), counting: false }, win: null }, fixture, turn: { kind, side: 'us' as const, number: 1 }, game: fixture.games.at(-1)!, patch: null, onBlind: () => {}, attempt: '', locale: 'en-GB', onPage: () => {}, laning: laningOf([], new Map()), picks: { us: {}, them: {} } }
     const html = renderToStaticMarkup(createElement(I18nextProvider, { i18n, children: createElement(Advice, props) }))
     const plain = (part: string) => part.replace(/<[^>]*>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ')
     const [, large = ''] = /<section class="large[^>]*>(.*?)<\/section>/s.exec(html) ?? []
@@ -213,7 +214,7 @@ describe('the advice', () => {
 
   it('@spec DRAFT-014 a ban below 2 points costs them a little, also when another one costs them much', () => {
     const draft = draftOf({ us, them })
-    const row = (name: string, value: number) => ({ ...{ champion: named(name), role: 'TOP' as const, player: { id: 'x', name: 'Xeno' }, games: 20, wins: 10, chance: 0.3, value, planB: null } })
+    const row = (name: string, value: number) => ({ ...{ champion: named(name), role: 'TOP' as const, player: { id: 'x', name: 'Xeno' }, games: 20, wins: 10, chance: 0.3, value, planB: null, kinds: [] } })
     const withBans = (...ban: ReturnType<typeof row>[]) => shown({ ...draft, advice: { ...draft.advice, ban } }, 'ban')
     const mixed = withBans(row('Darius', 5), row('Garen', 1.96), row('Sett', 1.9), row('Teemo', 1))
     expect(mixed.large).toContain('Darius')

@@ -39,7 +39,7 @@ export function Overview({ onAllChampions, profile, ...page }: Props) {
   if (!data) return null
   const attempt = pictureAttempt(status, sync)
   const played = data.kind === 'numbers' ? data.mostPlayed : []
-  const best = highestRank(accounts)
+  const best = highestRank(accounts, filters.queue)
   const canExpand = played.length > FIRST
   return (
     <>
@@ -47,7 +47,7 @@ export function Overview({ onAllChampions, profile, ...page }: Props) {
         {(data.kind === 'numbers' || best) && (
           <div className="leads">
             {data.kind === 'numbers' && <Lead {...data} locale={locale} ofOther={profile?.other} />}
-            {best && <HighestRank {...{ best, accounts, locale }} ofOther={profile?.other} />}
+            {best && <HighestRank {...{ best, accounts, locale }} chosen={filters.queue} ofOther={profile?.other} />}
           </div>
         )}
       </PageBar>

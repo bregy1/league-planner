@@ -5,7 +5,10 @@ export interface FakePlayer {
   name: string
   tag: string
   server: string
+  /** In solo queue. */
   rank?: { tier: string; rank: string; leaguePoints: number }
+  /** By Riot's names of the other queues. */
+  otherRanks?: Record<string, { tier: string; rank: string; leaguePoints: number }>
   /** Of the account. Without one it is an old account. */
   level?: number
   /** Mastery points by champion number. Without them the player has none. */
@@ -239,6 +242,7 @@ export function createFakeRiot(now: () => number = Date.now) {
           gameVersion: `${match.patch}.555.1234`,
           gameMode: 'CLASSIC',
           queueId: match.queue,
+          tournamentCode: match.queue === TOURNAMENT ? 'EUW-TEST-CODE' : '',
           platformId: match.server.toUpperCase(),
           participants,
           teams: match.bans.map((bans, i) => ({ teamId: 100 + 100 * i, bans: bans.map((championId, turn) => ({ championId, pickTurn: 2 * turn + i + 1 })) })),
@@ -361,8 +365,8 @@ export function createFakeRiot(now: () => number = Date.now) {
     if ((rest = part('/lol/league/v4/entries/by-puuid/'))) {
       const player = byPuuid(rest[0])
       if (!player || player.server !== host) return send(400)
-      const flex = { queueType: 'RANKED_FLEX_SR', tier: 'IRON', rank: 'IV', leaguePoints: 1 }
-      return send(200, player.rank ? [flex, { queueType: 'RANKED_SOLO_5x5', ...player.rank }] : [flex])
+      const ranks = Object.entries({ ...player.otherRanks, ...(player.rank && { RANKED_SOLO_5x5: player.rank }) })
+      return send(200, ranks.map(([queueType, rank]) => ({ queueType, ...rank })))
     }
     if ((rest = part('/lol/champion-mastery/v4/champion-masteries/by-puuid/'))) {
       const player = byPuuid(rest[0])
@@ -379,7 +383,7 @@ export function createFakeRiot(now: () => number = Date.now) {
       const [from, to] = [Number(url.searchParams.get('startTime') ?? 0), Number(url.searchParams.get('endTime') ?? Infinity)]
       const ids = [...matches.values()]
         .filter((match) => CLUSTERS[match.server] === host && match.entries.some((entry) => entry.player === player))
-        .filter(({ queue }) => (type === 'ranked' ? queue === 420 || queue === 440 : type === 'tourney' ? queue === TOURNAMENT : true))
+        .filter(({ queue }) => (type === 'ranked' ? queue === 420 || queue === 440 || queue === 710 : type === 'tourney' ? queue === TOURNAMENT : true))
         .filter(({ startedAt }) => startedAt >= from * 1000 && startedAt < to * 1000)
         .sort((a, b) => b.startedAt - a.startedAt || b.number - a.number)
         .map((match) => match.id)

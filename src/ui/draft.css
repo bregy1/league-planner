@@ -708,6 +708,7 @@
 
 /* The field for the next champion */
 .matches .middle {
+  container: middle / inline-size;
   grid-area: middle;
   display: flex;
   flex-direction: column;
@@ -774,27 +775,48 @@
   font-size: 12px;
   color: var(--ink-dim);
 }
-.matches .complete {
-  display: grid;
-  place-items: center;
-  padding: 22px;
-  background: var(--panel);
-  border-radius: 4px;
-}
-.matches .complete button {
-  height: 34px;
-  padding: 0 18px;
-}
-/* How to win, below each other between the ten */
-.matches .plans {
-  display: grid;
+/* With all ten picked: the plan, and below it the map beside the jungle gameplan. spec: SCOUT-044.S7 */
+.matches .atTen,
+.matches .withMap {
+  display: flex;
+  flex-direction: column;
   gap: 8px;
 }
-.matches .plans > .an-plan {
-  min-height: 170px;
+.matches .tenPlan .note {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--ink-dim);
 }
-.matches .plans h2 {
-  font-size: 22px;
+.matches .underPlan {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+/* Below the advice where there is no room beside it. */
+.matches .withMap > .laneMap {
+  order: 1;
+}
+@container middle (min-width: 560px) {
+  /* Beside the field and the first advice. The lists below have the whole width. */
+  .matches .withMap {
+    display: flow-root;
+  }
+  .matches .withMap > * {
+    margin-bottom: 8px;
+  }
+  .matches .withMap > .laneMap {
+    float: right;
+    width: 272px;
+    margin-inline-start: 8px;
+  }
+  .matches .withMap > .advice {
+    clear: right;
+  }
+  .matches .underPlan {
+    display: grid;
+    grid-template-columns: 272px minmax(0, 1fr);
+    align-items: start;
+  }
 }
 .matches .goneBefore {
   display: flex;
@@ -937,6 +959,46 @@
 .matches .quietLine .whose,
 .matches .likely {
   color: var(--ink);
+}
+/* Which lane is picked blind, in one row. */
+.matches .blindRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.matches .blindRow .filter button,
+.matches .blindRow .only {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  font-size: 12px;
+}
+.matches .blindRow svg {
+  width: 16px;
+  height: 16px;
+}
+.matches .blindRow small {
+  color: var(--ink-head);
+}
+.matches .what small.into {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 10px;
+}
+.matches .into > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.matches .into svg {
+  width: 14px;
+  height: 14px;
+}
+.matches .large .tag {
+  margin-inline-end: 0;
 }
 .matches .tag {
   height: 18px;

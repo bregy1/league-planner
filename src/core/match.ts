@@ -1,10 +1,19 @@
 import { REGION_IDS, type RegionId } from './regions'
 
-/** spec: STAT-002 — ranked solo and flex. */
-export const COUNTED_QUEUES = { 420: 'solo', 440: 'flex' } as const
-export type QueueName = (typeof COUNTED_QUEUES)[keyof typeof COUNTED_QUEUES]
+/** spec: STAT-002 — the ranked queues: solo, flex and Ranked 5s. A queue that is not here never counts by itself. */
+export const COUNTED_QUEUES = { 420: 'solo', 440: 'flex', 710: 'fives' } as const
+/** The queues that have a rank. */
+export type RankQueue = (typeof COUNTED_QUEUES)[keyof typeof COUNTED_QUEUES]
+/** `tournament`: a game with a tournament code, whatever its queue. */
+export type QueueName = RankQueue | 'tournament'
+/** Clash is played with tournament codes as well, and does not count. */
+export const CLASH_QUEUES = [700, 720]
 
-export const QUEUES = ['solo', 'flex'] as const satisfies readonly QueueName[]
+export const RANK_QUEUES = ['solo', 'flex', 'fives'] as const satisfies readonly RankQueue[]
+export const QUEUES = [...RANK_QUEUES, 'tournament'] as const satisfies readonly QueueName[]
+
+/** The queue of a game that counts. */
+export const queueName = (queueId: number): QueueName => COUNTED_QUEUES[queueId as keyof typeof COUNTED_QUEUES] ?? 'tournament'
 
 export const ROLES = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'] as const
 export type Role = (typeof ROLES)[number]
@@ -34,6 +43,8 @@ export interface MatchPlayer {
 export interface Match {
   id: string
   queueId: number
+  /** It was played with a tournament code. */
+  tournament: boolean
   startedAt: number
   seconds: number
   patch: string

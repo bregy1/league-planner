@@ -1,6 +1,6 @@
 import { beforeEach, expect, it } from 'vitest'
 import { createLimiter } from '../../src/sources/limiter'
-import type { FakePlayer } from '../fakeRiot'
+import { TOURNAMENT, type FakePlayer } from '../fakeRiot'
 import { ALL_GAMES, createWorld, DAY, HOUR, KEY, MINUTE, OTHER_KEY, type World } from './world'
 
 let world: World
@@ -133,7 +133,7 @@ it('@spec ACC-008.S1 ACC-008.S2 ACC-011.S4 an update asks for as little as possi
   await world.add('Rowan#EUW')
   world.pass(HOUR)
   world.riot.requests.length = 0
-  await world.update()
+  await byItself()
   expect(paths()).toEqual([
     '/lol/match/v5/matches/by-puuid/ids?type=ranked&start=0&count=100',
     '/lol/league/v4/entries/by-puuid',
@@ -157,7 +157,8 @@ it('@spec ACC-008.S3 ACC-008.S4 runs one update at a time, also for accounts tha
   world.riot.requests.length = 0
   await Promise.all([world.service.update(), world.service.update(), world.service.update()])
   await world.idle()
-  expect(world.riot.requests).toHaveLength(4 + 4)
+  // Asked by the player, so with the list of tournament games.
+  expect(world.riot.requests).toHaveLength(5 + 5)
   expect((await world.state()).sync.stored).toBe(4)
 })
 
@@ -598,4 +599,53 @@ it('@spec SCOUT-006.S1 a load for a team leaves a part of the limit to everythin
   for (let i = 0; i < 14; i++) await limiter.take('team')
   expect(limiter.delay('team')).toBeGreaterThan(0)
   expect(limiter.delay('course')).toBe(0)
+})
+
+const lists = () => paths().filter((path) => path.includes('/ids?')).map((path) => new URLSearchParams(path.split('?')[1]).get('type'))
+/** An update that starts by itself, as when the app is opened. */
+async function byItself() {
+  world.sync.start()
+  await world.idle()
+}
+
+it('@spec ACC-009.S4 fetches ranked and tournament games, and no others', async () => {
+  const player = world.riot.player('Rowan')
+  const wanted = [420, 440, 710, TOURNAMENT].map((queue) => world.riot.play([player], { queue, minutes: 14 }))
+  for (const queue of [400, 450, 480, 700]) world.riot.play([player], { queue, minutes: 14 })
+  await world.add('Rowan#EUW')
+  expect(world.riot.matchRequests().toSorted()).toEqual(wanted.toSorted())
+  expect((await world.overview()).games).toBe(4)
+})
+
+it('@spec ACC-009.S4 asks for the tournament list once a day by itself, and whenever the player asks', async () => {
+  const player = world.riot.player('Rowan')
+  play(player, 2)
+  await world.add('Rowan#EUW')
+  expect(lists()).toEqual(['ranked', 'tourney'])
+
+  world.riot.play([player], { queue: TOURNAMENT, minutes: 14 })
+  world.riot.requests.length = 0
+  await byItself()
+  expect(lists()).toEqual(['ranked'])
+  world.riot.requests.length = 0
+  await world.update()
+  expect(lists()).toEqual(['ranked', 'tourney'])
+  expect((await world.state()).sync.stored).toBe(3)
+
+  world.pass(DAY)
+  world.riot.requests.length = 0
+  await byItself()
+  expect(lists()).toEqual(['ranked', 'tourney'])
+})
+
+it('@spec STAT-002.S5 a queue that Riot does not have, or one the app does not know, never stops an update', async () => {
+  const player = world.riot.player('Rowan', 'EUW', 'euw1', { tier: 'GOLD', rank: 'II', leaguePoints: 45 })
+  // Such as an entry of Arena, which has no tier.
+  player.otherRanks = { CHERRY: {} as NonNullable<FakePlayer['rank']>, RANKED_FLEX_SR: { tier: 'IRON', rank: 'IV', leaguePoints: 1 } }
+  play(player, 3)
+  world.riot.fault = (_host, path) => (path.includes('type=tourney') ? { status: 400 } : undefined)
+  await world.add('Rowan#EUW')
+  const { accounts, sync } = await world.state()
+  expect(sync).toMatchObject({ stored: 3, open: 0, running: false, failed: false })
+  expect(Object.keys(accounts[0]!.ranks).toSorted()).toEqual(['flex', 'solo'])
 })

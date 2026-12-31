@@ -95,7 +95,7 @@ function Shown({ found, page, open, onChange, onBack, onClose, sidebar, status, 
   }
   return (
     <>
-      {sidebar && createPortal(<Accounts accounts={accounts} onSelect={select} />, sidebar)}
+      {sidebar && createPortal(<Accounts accounts={accounts} queue={(champion ?? open).filters.queue} onSelect={select} />, sidebar)}
       {champion && (
         <ChampionPage
           key={champion.champion.id}

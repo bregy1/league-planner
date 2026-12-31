@@ -46,9 +46,11 @@ interface Props {
   order: number[]
   champions: ReadonlyMap<number, Champion>
   attempt: string
+  /** The stored matches are still being counted for the first time. */
+  counting?: boolean
 }
 
-export function LaneMap({ laning, ours, theirs, order, champions, attempt }: Props) {
+export function LaneMap({ laning, ours, theirs, order, champions, attempt, counting = false }: Props) {
   const { t } = useTranslation()
   const [chosen, setChosen] = useState<Lane | null>(null)
   const states = lanesOf(laning, ours, theirs)
@@ -56,7 +58,7 @@ export function LaneMap({ laning, ours, theirs, order, champions, attempt }: Pro
   const shown = complete.find(({ lane }) => lane === chosen) ?? lastCompleted(complete, order)
   const championOf = (id: number): Champion => champions.get(id) ?? { id, name: `#${id}` }
   const laneName = (lane: Lane) => t(`role.${lane}`)
-  const word = ({ state, call }: LaneState) => t(state === 'called' ? `laneMap.call.${call}` : `laneMap.${state}`)
+  const word = ({ state, call }: LaneState) => t(state === 'called' ? `laneMap.call.${call}` : state === 'few' && counting ? 'laneMap.counting' : `laneMap.${state}`)
 
   function spot(state: LaneState, side: Side) {
     const picked = side === 'us' ? state.ours : state.theirs
@@ -87,7 +89,7 @@ export function LaneMap({ laning, ours, theirs, order, champions, attempt }: Pro
             type="button"
             className={`call ${lookOfLane(state)}`}
             aria-pressed={shown?.lane === state.lane}
-            aria-label={state.chance ? t('laneMap.call.said', { lane: laneName(state.lane), call: word(state), ...state.chance }) : t('laneMap.line.few', { lane: laneName(state.lane) })}
+            aria-label={state.chance ? t('laneMap.call.said', { lane: laneName(state.lane), call: word(state), ...state.chance }) : t(counting ? 'laneMap.line.counting' : 'laneMap.line.few', { lane: laneName(state.lane) })}
             onClick={() => setChosen(state.lane)}
           >
             {word(state)}
@@ -131,7 +133,7 @@ export function LaneMap({ laning, ours, theirs, order, champions, attempt }: Pro
         ))}
       </div>
       <p className="laneline" aria-live="polite">
-        {shown ? <Line1 state={shown} /> : <span className="hint">{t('laneMap.fill')}</span>}
+        {counting ? <span className="hint">{t('laneMap.counting.text')}</span> : shown ? <Line1 state={shown} /> : <span className="hint">{t('laneMap.fill')}</span>}
       </p>
     </section>
   )

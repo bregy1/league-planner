@@ -18,6 +18,8 @@ interface Props {
   /** Without a number it opens where it was left. */
   onOpen(game?: number): void
   onDelete(): void
+  isLive: boolean
+  onLive(): void
   /** Games can be removed at the moment. */
   canMove: boolean
   onRemove(game: number): void
@@ -26,7 +28,7 @@ interface Props {
 }
 
 /** One match with its games. spec: MATCH-006 */
-export function MatchCard({ fixture, today, older, championOf, onOpen, onDelete, canMove, onRemove, attempt, locale }: Props) {
+export function MatchCard({ fixture, today, older, championOf, onOpen, onDelete, isLive, onLive, canMove, onRemove, attempt, locale }: Props) {
   const { t, i18n } = useTranslation()
   const id = useId()
   const [unfolded, setUnfolded] = useState(false)
@@ -67,6 +69,16 @@ export function MatchCard({ fixture, today, older, championOf, onOpen, onDelete,
         <span className="end">
           <span className="state">{t(`match.state.${state}`)}</span>
           <b className="mono">{t('match.score', { won: wholeNumber(locale, won), lost: wholeNumber(locale, lost) })}</b>
+          {/* spec: MATCH-013.S1 */}
+          {isLive ? (
+            <span className="liveTag">{t('live.mark')}</span>
+          ) : (
+            open && (
+              <button type="button" aria-label={t('matches.open.label', { text: t('live.set'), name: team.name })} onClick={onLive}>
+                {t('live.set')}
+              </button>
+            )
+          )}
           {open && (
             <button type="button" aria-label={t('matches.open.label', { text: opens, name: team.name })} onClick={() => onOpen()}>
               {opens}

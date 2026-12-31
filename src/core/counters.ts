@@ -33,7 +33,7 @@ export interface MatchupNote {
 /** spec: ADR-0005 — so many points are 1.0 in log-odds. */
 const POINTS = 25
 /** spec: CNTR-003 — with so many games a value counts half. */
-const PULL_PUBLIC = 1_000
+export const PULL_PUBLIC = 1_000
 /** spec: CNTR-004 */
 const PULL_OWN = 100
 /** spec: A-65 — the smallest share of the games in a role that makes a lane opponent. */
@@ -53,6 +53,8 @@ const round = (value: number) => Math.round(value * 10) / 10 + 0
 export interface Strengths {
   /** Points above or below 50%. Null when unknown. */
   of(championId: number, role: Role | null): number | null
+  /** Games and wins over everybody. Null when unknown. */
+  record(championId: number, role: Role): { games: number; wins: number } | null
   /** The role a champion is played in most. */
   usualRole(championId: number): Role | null
   /** The champions with a noticeable share in a role, the most played first. */
@@ -67,6 +69,10 @@ export function strengths(stats: ChampionStat[]): Strengths {
     of(championId, role) {
       const stat = byKey.get(`${role} ${championId}`)
       return stat ? pointsOf(stat.games, stat.wins) : null
+    },
+    record(championId, role) {
+      const stat = byKey.get(`${role} ${championId}`)
+      return stat ? { games: stat.games, wins: stat.wins } : null
     },
     usualRole: (id) => stats.filter(({ championId }) => championId === id).toSorted((a, b) => b.games - a.games)[0]?.role ?? null,
     common: (role) =>

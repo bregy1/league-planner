@@ -6,6 +6,7 @@ import deComparison from './de.comparison.json'
 import deDraft from './de.draft.json'
 import deLanes from './de.lanes.json'
 import deLabels from './de.labels.json'
+import deLive from './de.live.json'
 import deReality from './de.reality.json'
 import deTeams from './de.teams.json'
 import en from './en.json'
@@ -14,13 +15,14 @@ import enComparison from './en.comparison.json'
 import enDraft from './en.draft.json'
 import enLanes from './en.lanes.json'
 import enLabels from './en.labels.json'
+import enLive from './en.live.json'
 import enReality from './en.reality.json'
 import enTeams from './en.teams.json'
 
 /** The texts of one language, in files by area. No key is in two of them. */
 export const TEXTS = {
-  en: [en, enTeams, enComparison, enAnalysis, enDraft, enReality, enLabels, enLanes],
-  de: [de, deTeams, deComparison, deAnalysis, deDraft, deReality, deLabels, deLanes],
+  en: [en, enTeams, enComparison, enAnalysis, enDraft, enReality, enLabels, enLive, enLanes],
+  de: [de, deTeams, deComparison, deAnalysis, deDraft, deReality, deLabels, deLive, deLanes],
 }
 const together = (files: Record<string, string>[]): Record<string, string> => Object.assign({}, ...files)
 

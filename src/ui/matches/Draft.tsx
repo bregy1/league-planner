@@ -2,9 +2,12 @@ import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'reac
 import { useTranslation } from 'react-i18next'
 import type { Step } from '../../core/advice'
 import { knowsPickOrder, takenIn, withRole, type DraftPage, type Fixture, type FixtureGame, type Side } from '../../core/fixture'
+import { laningOf, type Picks } from '../../core/laning'
 import type { Role } from '../../core/match'
 import type { ComparisonPage } from '../../core/team'
 import type { Champion, Status } from '../../core/types'
+import { JunglePlan, WinBoxes } from '../lanes/GamePlan'
+import { LaneMap } from '../lanes/LaneMap'
 import { PlayerResults } from '../OwnResults'
 import { publicHints, PublicSources } from '../PublicNumbers'
 import type { TeamProps } from '../teams'
@@ -14,7 +17,6 @@ import { Advice } from './Advice'
 import { Chooser } from './Chooser'
 import { turnOf, withEntered, withEntry, withoutEntry, type Slot } from './entry'
 import { Face } from './Face'
-import { Plans } from './Plans'
 import { Questions } from './Questions'
 import { Bans, Five, Substitutes } from './Sides'
 import type { OpenMatch } from './useMatch'
@@ -51,6 +53,10 @@ export function Draft(props: Props) {
   const taken = useMemo(() => takenIn(fixture, number), [fixture, number])
   const advice = useMemo(() => withEntered(page.advice, page.fixture, fixture, number, championOf), [page, fixture, number, champions])
   const turn = turnOf(game, slot)
+  // spec: SCOUT-042 — from the picks as they are entered, so that the map follows each one at once.
+  const laning = useMemo(() => laningOf(page.lanes.sums, page.lanes.labels), [page.lanes])
+  const picksOf = (side: Side): Picks => Object.fromEntries(advice.places[side].flatMap(({ role, champion }) => (champion ? [[role, champion.id]] : [])))
+  const picks = { us: picksOf('us'), them: picksOf('them') }
   // Not `useEffect`: it could run after the next click, and take the wish of that click for a page that is gone.
   useLayoutEffect(() => {
     if (!toField.current) return
@@ -98,6 +104,11 @@ export function Draft(props: Props) {
     // The control that was used can be gone, or belong to another champion.
     toField.current = true
   }
+  /** spec: DRAFT-020.S4 */
+  function setBlind(blind: Role) {
+    change((now) => ({ ...now, blind }))
+    say(t('advice.blind.said', { role: t(`role.${blind}`) }))
+  }
   function setPlayer(choice: { id: string }[], player: string) {
     match.change(
       'lineup',
@@ -122,9 +133,20 @@ export function Draft(props: Props) {
     </Five>
   )
   const { after, gone } = advice
-  // Until the app core has answered to a change, its plans can be about other champions. spec: SCOUT-026.S11
+  // Until the app core has answered to a change, its plan can be about other champions. spec: SCOUT-026.S11
   const asked = page.fixture.games.find((each) => each.number === number)
-  const plans = asked?.log === game.log && asked.roles === game.roles ? page.plans : null
+  const isAsked = asked?.log === game.log && asked.roles === game.roles
+  const win = !turn && isAsked ? page.win : null
+  const map = (
+    <LaneMap
+      laning={laning}
+      ours={picks.us}
+      theirs={picks.them}
+      order={game.log.flatMap(({ kind, champion }) => (kind === 'pick' && champion !== null ? [champion] : []))}
+      {...{ champions, attempt }}
+      counting={page.lanes.counting}
+    />
+  )
   const then = slot ? t('match.turn.other') : after ? t(`match.then.${after.kind}.${after.side}`) : t('match.then.last')
   const team = (side: Side) => (
     <div className={`half ${side}`} data-turn={turn?.side === side ? '' : undefined}>
@@ -143,7 +165,7 @@ export function Draft(props: Props) {
           ))}
         </span>
         {page.comparison && <PlayerResults view={view} onView={onView} />}
-        <span className="end">{turn && results}</span>
+        <span className="end">{results}</span>
       </div>
       <div className="stage">
         {team('us')}
@@ -166,7 +188,9 @@ export function Draft(props: Props) {
         </div>
         <div className="middle">
           {turn ? (
-            <>
+            <div className="withMap">
+              {/* Beside the field and the first advice where there is room, else below the advice. */}
+              {map}
               <Chooser
                 {...{ field, text, turn, taken, champions, attempt }}
                 lanes={page.comparison?.lanes ?? []}
@@ -175,13 +199,29 @@ export function Draft(props: Props) {
                 onEnter={enter}
                 onEscape={() => (text ? setText('') : setSlot(null))}
               />
-              <Advice {...{ advice, page, fixture, turn, attempt, locale, onPage }} />
-            </>
+              <Advice {...{ advice, page, fixture, turn, game, attempt, locale, onPage }} patch={status.patch} onBlind={setBlind} laning={laning} picks={picks} />
+            </div>
           ) : (
-            <>
-              <div className="complete">{results}</div>
-              {plans && <Plans {...{ plans, attempt, locale }} places={advice.places} name={fixture.team.name} />}
-            </>
+            <div className="atTen">
+              {win && (
+                <section className="tenPlan" aria-label={t('plan.title')}>
+                  <WinBoxes
+                    win={win}
+                    places={advice.places}
+                    // Without a clear plan only the warning stays. spec: SCOUT-026.S5
+                    reasons={(page.plans?.ours.reasons ?? []).filter(({ kind }) => page.plans?.ours.clear || kind === 'care')}
+                    name={fixture.team.name}
+                    locale={locale}
+                  />
+                  {/* spec: SCOUT-026.S8 */}
+                  <p className="note">{t('plan.note')}</p>
+                </section>
+              )}
+              <div className="underPlan">
+                {map}
+                {win && <JunglePlan jungle={win.jungle} places={advice.places} />}
+              </div>
+            </div>
           )}
           {gone.length > 0 && (
             <div className="goneBefore">

@@ -22,13 +22,16 @@ interface Props {
   onWhen(changed: Pick<Fixture, 'date' | 'league'>): void
   onFearless(on: boolean): void
   onDelete(): void
+  isLive: boolean
+  /** Sets it live, or closes it when it is. */
+  onLive(): void
   /** To both teams before the draft. */
   onOverview(): void
   locale: string
 }
 
 /** spec: MATCH-002, MATCH-003, MATCH-008, DRAFT-011 */
-export function Head({ fixture, number, title, onList, onGame, canMove, onAdd, onRemove, onWhen, onFearless, onDelete, onOverview, locale }: Props) {
+export function Head({ fixture, number, title, onList, onGame, canMove, onAdd, onRemove, onWhen, onFearless, onDelete, isLive, onLive, onOverview, locale }: Props) {
   const { t, i18n } = useTranslation()
   const { team, withDraft, fearless, games } = fixture
   const name = matchName(t, i18n.language, fixture)
@@ -37,6 +40,7 @@ export function Head({ fixture, number, title, onList, onGame, canMove, onAdd, o
     <header className="bar">
       <div className="top">
         <PageName page="matches" inside={t('match.title', { name: team.name })} onBack={onList} heading={title} />
+        {isLive && <span className="liveTag">{t('live.mark')}</span>}
         <When fixture={fixture} onSave={onWhen} />
         <b className="mono">{t('match.score', { won: wholeNumber(locale, won), lost: wholeNumber(locale, lost) })}</b>
         <span className="filter" role="group" aria-label={t('match.games')}>
@@ -66,10 +70,17 @@ export function Head({ fixture, number, title, onList, onGame, canMove, onAdd, o
               {t('match.fearless')}
             </label>
           )}
-          {/* spec: SCOUT-025.S4 */}
+          {/* spec: MATCH-013.S1, MATCH-013.S4 — one button, so that the keyboard stays on it. */}
+          <button type="button" className={isLive ? undefined : 'toOverview toLive'} aria-label={t(isLive ? 'live.close' : 'live.set')} title={t(isLive ? 'live.close' : 'live.set')} onClick={onLive}>
+            {/* Not live, it is a picture where room is short, so that the head stays one line high. */}
+            {!isLive && <i aria-hidden="true" />}
+            <span>{t(isLive ? 'live.close' : 'live.set')}</span>
+          </button>
+          {/* spec: SCOUT-025.S4, MATCH-013.S5 */}
           {team.id !== null && (
             <button type="button" className="toOverview" aria-label={t('nav.facts')} title={t('nav.facts')} onClick={onOverview}>
               <PageSymbol page="facts" />
+              {isLive && <span>{t('nav.facts')}</span>}
             </button>
           )}
           <AskOnce

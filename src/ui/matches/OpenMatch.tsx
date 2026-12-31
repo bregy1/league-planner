@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { resultAfter, withGame, withoutGame, type Fixture, type FixtureInput, type Result } from '../../core/fixture'
 import type { Champion } from '../../core/types'
@@ -11,9 +11,10 @@ import { Draft } from './Draft'
 import { FromRiot } from './FromRiot'
 import { Head } from './Head'
 import { forget, inTurn } from './keeper'
+import { LiveContext } from './live'
 import { Results } from './Results'
 import { useMatch } from './useMatch'
-import { matchDay } from './words'
+import { matchDay, matchName } from './words'
 
 interface Props extends TeamProps {
   id: string
@@ -40,6 +41,12 @@ export function OpenMatch(props: Props) {
   const say = (text: string) => setSaid(({ times }) => ({ text, times: times + 1 }))
   /** A game could not be added or removed, or the match not deleted. */
   const [problem, setProblem] = useState(false)
+  const live = useContext(LiveContext)
+  /** spec: MATCH-013.S2 — set after the line is there, so that a screen reader reads it. */
+  const [gone, setGone] = useState('')
+  useEffect(() => {
+    setGone(live.replaced?.by === id ? t('live.gone', { name: matchName(t, i18n.language, live.replaced.before) }) : '')
+  }, [live.replaced?.by, live.replaced?.before.id])
   const isThere = fixture !== null
   useEffect(() => {
     if (!isThere) return
@@ -108,6 +115,11 @@ export function OpenMatch(props: Props) {
     )
   }
 
+  const isLive = live.fixture?.id === id
+  async function toggleLive() {
+    setProblem(!(isLive ? await live.close() : await live.set(id)))
+  }
+
   const results = <Results result={game.result} onResult={setResult} />
   return (
     <EnemyOfMatch value={fixture.team.id}>
@@ -124,11 +136,16 @@ export function OpenMatch(props: Props) {
         }}
         onFearless={(fearless) => settings({ fearless })}
         onDelete={remove}
+        isLive={isLive}
+        onLive={() => void toggleLive()}
         onOverview={() => {
           onView(comparedWith(view, fixture.team.id))
           onPage('facts')
         }}
       />
+      <p className="hint liveGone" role="status">
+        {gone}
+      </p>
       <FromRiot id={id} changes={[sync, status, fixture.date]} locale={locale} />
       <p className="said" role="status">
         <span key={said.times}>{said.text}</span>

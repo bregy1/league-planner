@@ -4,8 +4,8 @@ import type { drizzle } from 'drizzle-orm/better-sqlite3'
 import { randomUUID } from 'node:crypto'
 import { gunzipSync } from 'node:zlib'
 import { z } from 'zod'
-import { COUNTED_QUEUES } from '../core/match'
 import { REALITY_NAMES, type PlayedGame, type PlayerNumbers, type RealitySums } from '../core/reality'
+import { counted } from './counted'
 import { account, match, matchPlayer, matchRaw, reality } from './schema'
 
 type Db = ReturnType<typeof drizzle>
@@ -94,11 +94,7 @@ export function createRealityStore(db: Db, write: (change: () => void) => void):
     .from(matchPlayer)
     .innerJoin(account, eq(account.id, matchPlayer.accountId))
     .where(shown)
-  const counts = and(
-    inArray(match.id, played),
-    inArray(match.queueId, Object.keys(COUNTED_QUEUES).map(Number)),
-    eq(match.outcome, 'finished'),
-  )
+  const counts = and(inArray(match.id, played), counted)
 
   return {
     async games() {

@@ -17,6 +17,8 @@ import { OpensPlayers } from '../comparison/PlayerName'
 import { Ten } from '../comparison/Ten'
 import { Unplaced } from '../comparison/Unplaced'
 import { useAnalysis, type Analysed } from '../comparison/useAnalysis'
+import { LiveContext } from '../matches/live'
+import { gameToOpen } from '../matches/MatchList'
 import { PlayerResults } from '../OwnResults'
 import { pictureAttempt } from '../PageBar'
 import { PageName } from '../PageName'
@@ -98,6 +100,23 @@ function Overview({ status, sync, locale, view, onView, onPage, choices, page }:
     onPage('matches')
   }
 
+  // spec: MATCH-013.S1, MATCH-013.S5 — the second team: the last of the chosen ones that is not the own one.
+  const live = useContext(LiveContext)
+  const others = view.analysed.flatMap((id) => choices.teams.find((team) => !team.own && team.id === id) ?? [])
+  const second = others.at(-1)
+  const coming = second?.match && second.match.daysLeft >= 0 && second.match.id !== live.fixture?.id ? second.match : null
+  const isBack = others.some(({ id }) => id === live.fixture?.team.id)
+  async function setLive(id: string) {
+    const next = await live.set(id)
+    if (!next) return say(t('matches.problem.failed'))
+    onView({ ...view, fixture: { id, game: gameToOpen(next) } })
+    onPage('matches')
+  }
+  function backToLive() {
+    onView({ ...view, fixture: { id: live.fixture!.id, game: live.game } })
+    onPage('matches')
+  }
+
   const isAlone = page?.teams.length === 1
   const nameOf = (part: Part) => t(part === 'lanes' && isAlone ? 'ana.part.lanes.alone' : `ana.part.${part}`)
   // Only there stand values of champions. spec: SCOUT-034.S3
@@ -109,6 +128,16 @@ function Overview({ status, sync, locale, view, onView, onPage, choices, page }:
         <div className="top">
           <PageName page="facts" heading={heading} />
           <span className="hint">{t('ana.before')}</span>
+          {isBack && (
+            <button type="button" onClick={backToLive}>
+              {t('live.back')}
+            </button>
+          )}
+          {coming && (
+            <button type="button" aria-label={t('matches.open.label', { text: t('live.set'), name: second!.name })} onClick={() => void setLive(coming.id)}>
+              {t('live.set')}
+            </button>
+          )}
           {page && (
             <Checked
               loading={page.teams.some(({ loading }) => loading !== null)}

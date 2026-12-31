@@ -25,6 +25,12 @@
 .inText.them {
   color: var(--them-bar);
 }
+.inText.other {
+  color: var(--other-bar);
+}
+.inText .lane {
+  line-height: 0;
+}
 button.inText {
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -37,6 +43,12 @@ button.inText {
   vertical-align: -2px;
 }
 
+.laneMap,
+.junglePlan {
+  padding: 8px 10px;
+  border-radius: 4px;
+  background: var(--panel);
+}
 .laneMap header,
 .junglePlan header {
   display: flex;
@@ -141,7 +153,7 @@ button.inText {
 
 .winBoxes {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   gap: 8px;
 }
 .winBox {
@@ -168,6 +180,13 @@ button.inText {
 }
 .winBox .about {
   margin: 0;
+}
+.winBox .why {
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+.winBox .why .care {
+  color: var(--them-bar);
 }
 /* A name in a heading or a box keeps the white of the text, the symbol says the lane. */
 .winBox .inText {

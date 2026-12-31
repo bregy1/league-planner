@@ -140,7 +140,7 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 every page works by key
   await page.keyboard.press('Enter')
   await expect(page.getByRole('region', { name: 'Breakdown' })).toBeVisible()
   await page.getByLabel('Period').selectOption('days30')
-  await page.getByLabel('Queue').selectOption('flex')
+  await page.getByLabel('Queue', { exact: true }).selectOption('flex')
   await expect(page.getByRole('heading', { name: 'No game matches the filters' })).toBeVisible()
   await check('nothing matches the filters')
   await page.getByRole('button', { name: 'Show all games' }).focus()
@@ -492,7 +492,7 @@ test('@spec SET-012.S1 SET-012.S2 SET-012.S3 every page says at its top where I 
   }
   const pages = Object.keys(seen)
   expect(pages).toEqual([
-    ...['Solo: Profile', 'Solo: Statistics', 'Solo: Champion pool', 'Solo: Counter pick', 'Solo: Reality check'],
+    ...['Solo: Profile', 'Solo: Statistics', 'Solo: Champion pool', 'Solo: Counter pick', 'Solo: Blind pick', 'Solo: Reality check'],
     ...['Team: Teams', 'Team: Face-off', 'Team: Matches', 'Team: Champion labels', 'Settings: Settings'],
   ])
   // Without any colour: no symbol twice.

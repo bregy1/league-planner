@@ -2,20 +2,25 @@ import { useId, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AHEAD, LIKELY, WORTH_A_BAN, type BanAdvice, type DraftAdvice, type Option, type RoleAdvice, type Step } from '../../core/advice'
 import { round } from '../../core/compare'
-import type { DraftPage, Fixture, Side } from '../../core/fixture'
+import type { DraftPage, Fixture, FixtureGame, Side } from '../../core/fixture'
+import { laneState, type Laning, type Picks } from '../../core/laning'
 import type { Role } from '../../core/match'
 import { CARE, reasonsOf, type Reason } from '../../core/reasons'
 import { FEW } from '../../core/stats'
 import type { ComparisonPage } from '../../core/team'
 import type { Champion } from '../../core/types'
 import { Artwork, Portrait } from '../Champion'
+import { Filled } from '../analysis/words'
 import { PlayerName } from '../comparison/PlayerName'
+import { LaneOfPick } from '../lanes/LaneMap'
+import { PlayerInText } from '../lanes/PlayerInText'
 import type { TeamProps } from '../teams'
 import { count, decimal, wholeNumber } from '../time'
 import { Tip } from '../Tip'
 import { points as mastery, Points } from '../values'
 import { addUp } from './entry'
 import { laneOf, placeOf } from './asked'
+import { blindOfGame, BlindRow, Comp, EARLY_KINDS, Kinds, LATE_KINDS, Protect, Strong } from './Phases'
 import { chances, counteredShare, percent, points, record, who } from './words'
 
 interface Props extends Pick<TeamProps, 'onPage'> {
@@ -23,8 +28,16 @@ interface Props extends Pick<TeamProps, 'onPage'> {
   page: DraftPage
   fixture: Fixture
   turn: Step
+  game: FixtureGame
+  /** The current one. */
+  patch: string | null
+  /** Chooses the lane of ours that is picked blind. */
+  onBlind(role: Role): void
   attempt: string
   locale: string
+  /** For the lane a pick would complete. spec: SCOUT-042.S10 */
+  laning: Laning
+  picks: Record<Side, Picks>
 }
 interface PartProps extends Pick<Props, 'advice' | 'attempt' | 'locale'> {
   comparison: ComparisonPage
@@ -33,8 +46,8 @@ interface PartProps extends Pick<Props, 'advice' | 'attempt' | 'locale'> {
 /** Bans that are shown below the large one. */
 const MOST = { bans: 5, risks: 4, likely: 4, played: 3, close: 3 }
 
-/** What to do now, or what they do. spec: DRAFT-012 to DRAFT-015, DRAFT-018 */
-export function Advice({ advice, page: { comparison, own }, fixture, turn, onPage, attempt, locale }: Props) {
+/** What to do now, or what they do. spec: DRAFT-012 to DRAFT-015, DRAFT-018 to DRAFT-021 */
+export function Advice({ advice, page: { comparison, own, strongPatch }, fixture, turn, game, patch, onBlind, onPage, attempt, locale, laning, picks }: Props) {
   const { t } = useTranslation()
   if (!comparison) {
     return (
@@ -49,11 +62,17 @@ export function Advice({ advice, page: { comparison, own }, fixture, turn, onPag
     )
   }
   const props = { advice, comparison, attempt, locale }
-  if (turn.kind === 'ban') return turn.side === 'us' ? <OurBan {...props} /> : <TheirBan {...props} />
+  const older = strongPatch && patch && strongPatch !== patch ? strongPatch : null
+  const lane = advice.blind && <BlindRow blind={advice.blind} chosen={game.blind} onBlind={onBlind} locale={locale} />
+  // Above the bans, which it steers. Below the advice for picks, so that all five roles stay in sight.
   return (
     <>
-      {turn.side === 'them' && <TheirPick {...props} />}
-      {advice.picks.length > 0 && <OurPick {...props} />}
+      {turn.kind === 'ban' && lane}
+      {turn.kind === 'ban' && turn.side === 'us' && <OurBan {...props} number={turn.number} chosen={game.blind} older={older} />}
+      {turn.kind === 'ban' && turn.side === 'them' && <TheirBan {...props} />}
+      {turn.kind === 'pick' && turn.side === 'them' && <TheirPick {...props} />}
+      {turn.kind === 'pick' && advice.picks.length > 0 && <OurPick {...props} laning={laning} picks={picks} />}
+      {turn.kind === 'pick' && lane}
     </>
   )
 }
@@ -85,7 +104,7 @@ function Large({ side, champion, value, about, title, children, attempt }: Large
   )
 }
 
-function List({ title, about, children }: { title: string; about: string; children: ReactNode }) {
+export function List({ title, about, children }: { title: string; about: string; children: ReactNode }) {
   const id = useId()
   return (
     <section className="advice" aria-labelledby={id}>
@@ -98,7 +117,7 @@ function List({ title, about, children }: { title: string; about: string; childr
   )
 }
 
-function Whose({ role, side, player }: { role: Role; side: Side; player: { id: string; name: string } | null }) {
+export function Whose({ role, side, player }: { role: Role; side: Side; player: { id: string; name: string } | null }) {
   const { t } = useTranslation()
   return (
     <span className="whose">
@@ -113,7 +132,7 @@ function Whose({ role, side, player }: { role: Role; side: Side; player: { id: s
 }
 
 /** spec: DRAFT-012, DRAFT-013 */
-function OurPick({ advice, comparison, attempt, locale }: PartProps) {
+function OurPick({ advice, comparison, attempt, locale, laning, picks }: PartProps & Pick<Props, 'laning' | 'picks'>) {
   const { t } = useTranslation()
   const [open, setOpen] = useState<Role | null>(null)
   const id = useId()
@@ -128,7 +147,7 @@ function OurPick({ advice, comparison, attempt, locale }: PartProps) {
   return (
     <>
       {top ? (
-        <Large side="us" champion={top.best.champion} value={points(locale, top.best.ahead)} about={who(t, placeOf(advice, 'us', top.role))} title={top.best.champion.name} attempt={attempt}>
+        <Large side="us" champion={top.best.champion} value={points(locale, top.best.ahead)} about={<Placed place={placeOf(advice, 'us', top.role)} side="us" />} title={top.best.champion.name} attempt={attempt}>
           {[asGood(top.row), top.best.goodInto > 0 && t('advice.goodInto.large', goodInto(top.best)), noNumbers(top.row), record(t, locale, top.best)].filter(Boolean).join(' · ')}
         </Large>
       ) : (
@@ -145,11 +164,12 @@ function OurPick({ advice, comparison, attempt, locale }: PartProps) {
               <div key={role} className="line quietLine" data-role={role}>
                 <Whose role={role} side="us" player={player} />
                 <span>
-                  {unclear(t, row, player?.name ?? '', comparison)} <When early={advice.early} role={role} locale={locale} />
+                  <Mentioned text={unclear(t, row, player ? '{name}' : '', comparison)} place={{ player, role }} side="us" /> <When early={advice.early} role={role} locale={locale} />
                 </span>
               </div>
             )
           }
+          const lane = laneState(laning, role === 'UTILITY' ? 'BOTTOM' : role, { ...picks.us, [role]: best.champion.id }, picks.them)
           const about = asGood(row) || (best.goodInto > 0 ? t('advice.goodInto', goodInto(best)) : t('advice.clear'))
           const isOpen = open === role
           return (
@@ -165,7 +185,9 @@ function OurPick({ advice, comparison, attempt, locale }: PartProps) {
                     </Tip>
                   )}
                   <When early={advice.early} role={role} locale={locale} />
-                  <small>{[about, noNumbers(row)].filter(Boolean).join(' · ')}</small>
+                  <small>
+                    {[about, noNumbers(row)].filter(Boolean).join(' · ')} <LaneOfPick state={lane} />
+                  </small>
                 </span>
                 <span className="value">{points(locale, best.ahead)}</span>
                 <button type="button" aria-label={t('advice.why.label', { champion: best.champion.name })} aria-expanded={isOpen} aria-controls={isOpen ? `${id}-${role}` : undefined} onClick={() => setOpen(isOpen ? null : role)}>
@@ -218,14 +240,33 @@ interface WhyProps {
   locale: string
 }
 
+/** "Granitkopf (Top)" in a sentence, the name as a way to the player. The champion that is picked there opens with it. */
+export function Placed({ place, side }: { place: { player: { id: string; name: string } | null; role: Role; champion?: Champion | null }; side: Side }) {
+  const { t } = useTranslation()
+  const { player, role, champion } = place
+  if (!player) return who(t, place)
+  return <Filled text={who(t, { player: { name: '{who}' }, role })} parts={{ who: <PlayerInText {...{ player, role, side, champion }} named={false} /> }} />
+}
+
+/** A sentence with `{name}` in the place of the player of a role. spec: SCOUT-047 */
+function Mentioned({ text, place: { player, role }, side }: { text: string; place: { player: { id: string; name: string } | null; role: Role }; side: Side }) {
+  return <Filled text={text} parts={{ name: player && <PlayerInText {...{ player, role, side }} /> }} />
+}
+
 /** A few sentences that can be read while the draft is running, and the numbers behind one more click. spec: DRAFT-012.S6 */
 function Why(props: WhyProps) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const { id, role, option, player, advice, locale } = props
-  const text = (reason: Reason): string => {
+  const text = (reason: Reason): ReactNode => {
     if ('enemies' in reason) return t(`advice.reason.${reason.kind}`, { names: reason.enemies.map(({ champion, role }) => t('advice.reason.enemy', { champion: champion.name, role: t(`role.${role}`) })).join(t('advice.reason.and')) })
-    return t(`advice.reason.${reason.kind}`, { name: player, champion: option.champion.name, record: record(t, locale, option), foe: who(t, placeOf(advice, 'them', role)) })
+    const [us, them] = [placeOf(advice, 'us', role), placeOf(advice, 'them', role)]
+    return (
+      <Filled
+        text={t(`advice.reason.${reason.kind}`, { name: us.player ? '{name}' : player, champion: option.champion.name, record: record(t, locale, option), foe: '{foe}' })}
+        parts={{ name: us.player && <PlayerInText player={us.player} role={role} side="us" />, foe: <Placed place={them} side="them" /> }}
+      />
+    )
   }
   return (
     <div id={id} className="reasons">
@@ -245,18 +286,25 @@ function Why(props: WhyProps) {
 }
 
 /** Every part of the number, so that they add up to it. spec: DRAFT-012.S5 */
-function Numbers({ id, option, options, player, advice, locale }: WhyProps) {
+function Numbers({ id, role, option, options, player, advice, locale }: WhyProps) {
   const { t } = useTranslation()
   const { champion, games, wins, plays, strong, against, value, ahead } = option
   const [together, lead] = [round(value), round(ahead)]
   const [playsShown, strongShown, ...enemies] = addUp([plays, strong, ...against.map((enemy) => enemy.value)], together)
   const foe = ({ role, picked, probably, expected }: Option['against'][number]) => {
     if (picked) return t('advice.why.against', { champion: picked.name, role: t(`role.${role}`) })
-    const name = who(t, placeOf(advice, 'them', role))
     const names = probably.slice(0, 2).map((each) => each.name)
-    if (names.length === 0) return t(expected ? 'advice.why.against.many' : 'advice.why.against.unknown', { name })
-    return names.length === 1 ? t('advice.why.against.one', { name, first: names[0] }) : t('advice.why.against.two', { name, first: names[0], second: names[1] })
+    const name = '{who}'
+    const text =
+      names.length === 0
+        ? t(expected ? 'advice.why.against.many' : 'advice.why.against.unknown', { name })
+        : names.length === 1
+          ? t('advice.why.against.one', { name, first: names[0] })
+          : t('advice.why.against.two', { name, first: names[0], second: names[1] })
+    return <Filled text={text} parts={{ who: <Placed place={placeOf(advice, 'them', role)} side="them" /> }} />
   }
+  const mine = placeOf(advice, 'us', role)
+  const ours = (key: string) => <Mentioned text={t(key, { name: mine.player ? '{name}' : player })} place={mine} side="us" />
   // Somebody with hardly another champion is compared with one that would be new (ADR-0009).
   const rest = options.reduce((sum, each) => sum + each.games, 0) - games
   const others = rest === 0 ? 'advice.why.new' : rest < FEW ? 'advice.why.few' : 'advice.why.others'
@@ -272,14 +320,14 @@ function Numbers({ id, option, options, player, advice, locale }: WhyProps) {
       {plays !== null && part(
         'plays',
         <>
-          {t('advice.why.plays', { name: player })} <small>{[record(t, locale, { games, wins }), option.mastery > 0 && t('advice.why.mastery', { n: mastery(t, locale, option.mastery) })].filter(Boolean).join(', ')}</small>
+          {ours('advice.why.plays')} <small>{[record(t, locale, { games, wins }), option.mastery > 0 && t('advice.why.mastery', { n: mastery(t, locale, option.mastery) })].filter(Boolean).join(', ')}</small>
         </>,
         playsShown,
       )}
       {part('strong', t('advice.why.strong'), strongShown)}
       {against.map((enemy, i) => part(enemy.role, foe(enemy), enemies[i]))}
       {part('together', t('advice.why.together', { champion: champion.name }), together)}
-      {part('others', t(others, { name: player }), round(together - lead))}
+      {part('others', ours(others), round(together - lead))}
       {part('ahead', t('advice.why.ahead', { champion: champion.name }), lead, true)}
     </ul>
   )
@@ -298,9 +346,14 @@ export function WeWantIt() {
   )
 }
 
-/** spec: DRAFT-014 */
-function OurBan({ advice, comparison, attempt, locale }: PartProps) {
+/** spec: DRAFT-014, DRAFT-019, DRAFT-021 — `number`: which of our five bans. */
+function OurBan({ advice, comparison, number, chosen, older, attempt, locale }: PartProps & { number: number; chosen: Role | undefined; older: string | null }) {
   const { t } = useTranslation()
+  const early = number <= 3
+  const kinds = early ? EARLY_KINDS : LATE_KINDS
+  const lane = early ? undefined : blindOfGame(advice.blind, chosen)
+  /** The last two bans have a ban to name, so it would be wrong to say that none stands out. */
+  const isNamed = !early && ((lane?.bans.length ?? 0) > 0 || advice.comp.length > 0)
   const list = advice.ban.slice(0, MOST.bans)
   const top = list[0] && round(list[0].value) >= WORTH_A_BAN ? list[0] : null
   // Also beside a large one, these are not worth a ban by themselves (A-105).
@@ -312,6 +365,8 @@ function OurBan({ advice, comparison, attempt, locale }: PartProps) {
   const isKnown = comparison.lanes.some(({ them }) => them?.stage === 'games')
   return (
     <>
+      {lane && <Protect lane={lane} attempt={attempt} locale={locale} />}
+      {!early && <Comp advice={advice} attempt={attempt} locale={locale} />}
       {top ? (
         <Large
           side="them"
@@ -319,7 +374,7 @@ function OurBan({ advice, comparison, attempt, locale }: PartProps) {
           value={points(locale, top.value)}
           about={
             <>
-              {t('advice.ban.against', { name: who(t, top) })} {wantedByUs(advice, top.champion.id) && <WeWantIt />}
+              <Filled text={t('advice.ban.against', { name: '{who}' })} parts={{ who: <Placed place={{ player: top.player, role: top.role }} side="them" /> }} /> <Kinds kinds={top.kinds} shown={kinds} role={top.role} /> {wantedByUs(advice, top.champion.id) && <WeWantIt />}
             </>
           }
           title={top.champion.name}
@@ -328,10 +383,13 @@ function OurBan({ advice, comparison, attempt, locale }: PartProps) {
           {chance(top)}
         </Large>
       ) : (
-        <Large side="them" champion={null} value={null} title={t(isKnown ? 'advice.ban.none' : 'advice.ban.unknown')} attempt={attempt}>
-          {t(isKnown ? 'advice.ban.none.text' : 'advice.ban.unknown.text')}
-        </Large>
+        !isNamed && (
+          <Large side="them" champion={null} value={null} title={t(isKnown ? 'advice.ban.none' : 'advice.ban.unknown')} attempt={attempt}>
+            {t(isKnown ? 'advice.ban.none.text' : 'advice.ban.unknown.text')}
+          </Large>
+        )
       )}
+      {early && <Strong advice={advice} older={older} attempt={attempt} locale={locale} />}
       {lists.map(({ title, rows }) => (
         <List key={title} title={title} about={t('advice.ban.about')}>
           {rows.map((ban) => (
@@ -340,6 +398,7 @@ function OurBan({ advice, comparison, attempt, locale }: PartProps) {
               <Portrait champion={ban.champion} attempt={attempt} />
               <span className="what">
                 <b>{ban.champion.name}</b>{' '}
+                <Kinds kinds={ban.kinds} shown={kinds} role={ban.role} />
                 {wantedByUs(advice, ban.champion.id) && <WeWantIt />}
                 <small>{chance(ban)}</small>
               </span>
@@ -395,7 +454,9 @@ function TheirPick({ advice, comparison, attempt, locale }: PartProps) {
             <div key={role} className="line quietLine" data-role={role}>
               <Whose role={role} side="them" player={player} />
               {likely.length === 0 ? (
-                <span>{t(!player ? 'advice.missing.player' : them?.stage === 'mastery' ? 'advice.missing.wait' : 'advice.missing.games', { name: player?.name })}</span>
+                <span>
+                  <Mentioned text={t(!player ? 'advice.missing.player' : them?.stage === 'mastery' ? 'advice.missing.wait' : 'advice.missing.games', { name: player && '{name}' })} place={{ player, role }} side="them" />
+                </span>
               ) : named.length === 0 ? (
                 // Nothing stands out, so it says what they play instead of a guess. spec: DRAFT-015.S3
                 <ul className="likely">

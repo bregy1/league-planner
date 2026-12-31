@@ -261,9 +261,11 @@ export function createComparison({ store, sync, teamLoad, counterLoad, clock, sh
       const traits = traitsByChampion(kits, changes)
       const plans = plansOfTen(known, advice.places, traits)
       // spec: SCOUT-042 to SCOUT-044 — read anew each time: a few hundred rows, and more matches are counted meanwhile.
-      const counted = { sums: await store.lanes(), labels: draftLabelsOf(kits, changes) }
+      const counted = { sums: await store.lanes(), labels: draftLabelsOf(kits, changes), counting: await store.lanesCounting() }
       const win = winConditionOf(known, advice.places, traits, laningOf(counted.sums, counted.labels))
-      return { fixture, number, advice, comparison, plans, lanes: counted, win, own: own ? { id: own.id, name: own.name } : null }
+      // The list of the general strength has the champion 0.
+      const list = (await store.publicLoads()).find(({ source, championId, loadedAt }) => source === 'opgg' && championId === 0 && loadedAt !== null)
+      return { fixture, number, advice, strongPatch: list?.patch || null, comparison, plans, lanes: counted, win, own: own ? { id: own.id, name: own.name } : null }
     },
   }
 }

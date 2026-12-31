@@ -1,19 +1,22 @@
 // With all ten picked: how we win, what loses the game, and where the jungler goes. spec: SCOUT-043, SCOUT-044, SCOUT-047
-import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { DraftAdvice } from '../../core/advice'
 import type { Side } from '../../core/fixture'
-import type { Who } from '../../core/plan'
+import type { PlanReason, Who } from '../../core/plan'
 import type { Champion } from '../../core/types'
 import { DRAKES, type Best, type Jungle, type LosePoint, type Picked, type Reason, type Way, type WinCondition, type WinPoint } from '../../core/winCondition'
 import { Filled, Listed } from '../analysis/words'
+import { PlanReasons } from './PlanReasons'
 import { PlayerInText } from './PlayerInText'
 
 interface Props {
   win: WinCondition
   places: DraftAdvice['places']
-  /** Why the plan of the headline is the plan (SCOUT-026), for the one who has the words. */
-  reasons?: ReactNode
+  /** Why the plan of the headline is the plan, or else only the warning (SCOUT-026.S5). */
+  reasons: PlanReason[]
+  /** The enemy team. */
+  name: string
+  locale: string
 }
 
 /** Who is meant, in the words of the page: the player with the champion, or the champion alone. */
@@ -33,7 +36,7 @@ type Names = ReturnType<typeof useNames>
 const rateOf = ({ record }: Best) => (record ? { rate: Math.round((100 * record.wins) / record.games), games: record.games } : null)
 
 /** The two boxes. */
-export function WinBoxes({ win, places, reasons }: Props) {
+export function WinBoxes({ win, places, reasons, name, locale }: Props) {
   const { t } = useTranslation()
   const names = useNames(places)
   const { headline } = win.win
@@ -45,7 +48,7 @@ export function WinBoxes({ win, places, reasons }: Props) {
       <section className="winBox us" aria-labelledby="win-us">
         <p className="about">{t('win.us')}</p>
         <h2 id="win-us">{plan ? sentence(plan.plan!) : t(`win.head.${headline.kind}`)}</h2>
-        {reasons}
+        <PlanReasons {...{ reasons, name, locale }} planned={names.planned} />
         <ul>
           {win.win.points.map((point) => (
             <li key={point.kind}>
@@ -53,9 +56,9 @@ export function WinBoxes({ win, places, reasons }: Props) {
             </li>
           ))}
         </ul>
-        {plan?.otherwise && (
+        {plan && (
           <p>
-            <b>{t('plan.otherwise')}</b> {sentence(plan.otherwise)}
+            <b>{t('plan.otherwise')}</b> {plan.otherwise ? sentence(plan.otherwise) : t('plan.otherwise.none')}
           </p>
         )}
         {win.unknown.includes('our-best') && <p className="hint">{t('win.unknown.our-best')}</p>}

@@ -22,6 +22,14 @@ export const counterInputs = {
   getCounterPick: z.tuple([z.enum(ROLES).nullable(), championId.nullable(), z.enum(RESULTS)]),
 
   loadEnemy: z.tuple([championId, z.enum(ROLES)]),
+  /** spec: CNTR-017.S2 — one pick for a lane at most. */
+  getBlindPick: z.tuple([
+    z.enum(ROLES).nullable(),
+    z
+      .array(z.strictObject({ role: z.enum(ROLES), champion: championId }))
+      .max(ROLES.length)
+      .refine((picks) => new Set(picks.map(({ role }) => role)).size === picks.length),
+  ]),
   setMark: z.tuple([championId, championId, z.enum(MARKS).nullable()]),
   saveMatchupNote: z.tuple([championId, championId, z.string().max(MATCHUP_NOTE_LENGTH)]),
   openSource: z.tuple([z.enum(PUBLIC_SOURCES)]),
@@ -97,6 +105,8 @@ export const fixtureInputs = {
     }),
   ]),
   fixture: z.tuple([id]),
+  getLive: z.tuple([]),
+  setLive: z.tuple([id.nullable()]),
   setFixtureLineup: z.tuple([id, z.array(id).max(20)]),
   game: z.tuple([id, gameNumber]),
   getDraft: z.tuple([id, gameNumber, z.boolean()]),
@@ -109,6 +119,7 @@ export const fixtureInputs = {
       log: z.array(z.strictObject({ kind: z.enum(['ban', 'pick']), side, champion: championId.nullable() })).max(20),
       roles: z.record(z.string().regex(/^[1-9]\d{0,6}$/), z.enum(ROLES)),
       notes: z.partialRecord(z.enum(QUESTIONS), z.string().max(GAME_NOTE_LENGTH)),
+      blind: z.enum(ROLES).optional(),
       riotGame: id.optional(),
     }),
   ]),
