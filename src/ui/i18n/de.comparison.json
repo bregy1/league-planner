@@ -135,8 +135,6 @@
   "over.facts.more": "Weitere Spiele folgen, es kann also mehr dazukommen.",
   "over.facts.wait": "Ihre Spiele folgen. Die ersten Tatsachen erscheinen, sobald genug da sind.",
   "over.facts.none": "Nichts sticht heraus: Kein Team hat etwas Auffälliges in seinen Spielen.",
-  "player.keep": "In einem Tab offen lassen",
-  "player.stays": "Dieser Tab bleibt, bis du ihn schliesst.",
   "player.close": "Schliessen",
   "player.gone.title": "Nicht mehr da",
   "player.gone": "Der Spieler oder sein Team ist gelöscht, oder der Spieler hat gerade keine Rolle.",
@@ -166,6 +164,7 @@
   "tabs.label": "Offene Tabs",
   "tabs.close": "Tab {{name}} schliessen",
   "tabs.said": "{{name}} ist in einem Tab offen",
+  "tabs.room": "{{name}} wurde geschlossen: höchstens fünf Tabs",
   "comparison.board.alone": "Das Team nach Rolle",
   "player.against": "gegen {{name}}",
   "player.noEnemy": "Vergleiche unser Team auf der Seite Duell mit einem anderen. Dann sagt diese Seite, wie jeder Champion gegen den Gegner steht."

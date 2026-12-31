@@ -625,6 +625,12 @@ button.ov-note:hover {
   background: var(--active);
   border-color: var(--accent);
 }
+.tabRow em {
+  align-self: center;
+  margin-inline-start: 8px;
+  font-size: 12px;
+  font-style: normal;
+}
 .tabbed {
   display: contents;
 }

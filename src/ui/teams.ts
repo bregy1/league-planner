@@ -48,7 +48,7 @@ export interface OpenProfile {
 /** spec: A-154 — as it begins each time. */
 export const profileOf = (player: string, name: string): OpenProfile => ({ player, name, off: [], filters: FIRST_FILTERS, champion: null, opponents: 'lane' })
 
-/** What takes the place of a page of the area Team, or stands in a tab above it. */
+/** What stands in a tab above the pages of the area Team. */
 export type OpenPage = OpenPlayer | OpenProfile
 export const isProfile = (open: OpenPage): open is OpenProfile => 'off' in open
 
@@ -76,8 +76,6 @@ export interface TeamView {
   /** By team: players who take the place of the first line-up on SCR-facts (SCOUT-020). */
   lineups: Record<string, string[]>
   marked: Marked
-  /** SCR-player or SCR-profile in the place of the page, with "Back". */
-  player: OpenPage | null
   /** SCR-player and SCR-profile in tabs of their own, in the order in which they were opened. */
   tabs: OpenPage[]
   /** The tab that is open, by its place in `tabs`. Null: the page itself. */
@@ -92,7 +90,7 @@ export interface TeamView {
 export const FIRST_TEAM_VIEW: TeamView = {
   ...{ team: null, open: null, archive: false, lineups: {}, marked: 'all' as const },
   ...{ analysed: [OWN_TEAM], hidden: null, part: 'lanes' as const, poolOf: 0 as const, poolFilter: 'all' as const, ownResults: true, order: 'games' as const, lane: null },
-  ...{ player: null, tabs: [], tab: null, fixture: null, ask: null, pair: 'bot' as const },
+  ...{ tabs: [], tab: null, fixture: null, ask: null, pair: 'bot' as const },
 }
 
 /** SCR-facts with the own team and this one, or with the own team alone. spec: SCOUT-025.S4 */

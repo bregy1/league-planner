@@ -6,7 +6,7 @@ import type { TeamPage } from '../Shell'
 import { isProfile, type OpenPage, type TeamProps } from '../teams'
 import { called } from './chosen'
 import { isFocusLost } from './focus'
-import { inTab, keyOf, opened, withoutTab, withTab } from './openPlayers'
+import { keyOf, makesRoom, opened, withoutTab, withTab } from './openPlayers'
 import { OpensPlayers } from './PlayerName'
 
 const frame = () => document.querySelector('.page')
@@ -18,29 +18,38 @@ interface Left {
 }
 
 /**
- * A page of the area Team. A player who was opened takes its place until "Back", or stands in a tab above it until that is closed.
- * spec: SCOUT-023.S2, SCOUT-023.S3
+ * A page of the area Team, which is the first tab, and the players that were opened, in tabs beside it.
+ * spec: SCOUT-023.S2, SCOUT-023.S3, SCOUT-023.S9
  */
 export function TeamTabs({ page, sidebar, children, ...props }: TeamProps & { page: TeamPage; sidebar: HTMLElement | null; children: ReactNode }) {
   const { t } = useTranslation()
   const { view, onView } = props
-  const { tabs, tab, player } = view
+  const { tabs, tab } = view
   const open = tab === null ? undefined : tabs[tab]
   const [said, say] = useState('')
+  /** Whose tab had to go. */
+  const [gone, setGone] = useState<string>()
   const row = useRef<HTMLElement>(null)
   const own = useRef<HTMLDivElement>(null)
-  const isOwn = open === undefined && player === null
+  const isOwn = open === undefined
   const left = useRef<Left>({ clicked: null, top: 0 })
+  /** The page is shown again because of "Back". */
+  const isBack = useRef(false)
   useLayoutEffect(() => {
     left.current = { clicked: null, top: 0 }
+    setGone(undefined)
   }, [page])
   useLayoutEffect(() => {
     if (!isOwn) return
     const { clicked, top } = left.current
+    const wasBack = isBack.current
+    isBack.current = false
     if (top > 0) frame()?.scrollTo({ top })
     // Whoever chose something in the sidebar stays there. New numbers can have replaced what was clicked.
-    if (!clicked || !isFocusLost()) return
-    const target = clicked.isConnected ? clicked : (document.getElementById(clicked.id) ?? own.current?.querySelector('h1'))
+    if ((!clicked && !wasBack) || !isFocusLost()) return
+    // Whoever came through the row of tabs has clicked nothing on the page.
+    const other = clicked?.id ? document.getElementById(clicked.id) : null
+    const target = clicked?.isConnected ? clicked : (other ?? own.current?.querySelector('h1') ?? row.current?.querySelector('[aria-current]'))
     if (target instanceof HTMLElement) target.focus({ preventScroll: true })
   }, [isOwn])
 
@@ -55,27 +64,30 @@ export function TeamTabs({ page, sidebar, children, ...props }: TeamProps & { pa
   }, [tabs.length])
 
   function show(next: number | null) {
+    setGone(undefined)
     if (isOwn) left.current = { clicked: null, top: frame()?.scrollTop ?? 0 }
     onView({ ...view, tab: next })
   }
   /** spec: SCOUT-023.S1, SCOUT-023.S3 */
-  function openPlayer(next: OpenPage, asTab: boolean) {
-    if (asTab) say(t('tabs.said', { name: next.name }))
-    onView(asTab ? withTab(view, next) : opened(view, next))
+  function openPlayer(next: OpenPage, behind: boolean) {
+    const closed = makesRoom(view, next)
+    setGone(closed && t('tabs.room', { name: nameOf(closed) }))
+    say(behind ? t('tabs.said', { name: next.name }) : '')
+    onView(behind ? withTab(view, next) : opened(view, next))
   }
   const current = (is: boolean) => ({ type: 'button' as const, 'aria-current': is ? ('page' as const) : undefined })
-  const close = (closed: number) => onView(withoutTab(view, closed))
+  function close(closed: number) {
+    setGone(undefined)
+    onView(withoutTab(view, closed))
+  }
   /** spec: SCOUT-023.S8 */
   const nameOf = (each: OpenPage) => (isProfile(each) ? t('profile.tab', { name: each.name }) : called(t, each))
-  /** The page of a player or a profile, in its tab or in the place of the page. */
-  function shown(each: OpenPage, onOpen: (next: OpenPage) => void, onClose: () => void, onKeep?: () => void) {
-    const ways = { onClose, onKeep }
-    return isProfile(each) ? (
-      <Profile key={keyOf(each)} {...props} {...ways} open={each} onChange={onOpen} sidebar={sidebar} />
-    ) : (
-      <Player key={keyOf(each)} {...{ ...props, page }} {...ways} open={each} onOpen={onOpen} />
-    )
+  const change = (next: OpenPage) => onView({ ...view, tabs: tabs.map((each) => (each === open ? next : each)) })
+  function goBack() {
+    isBack.current = true
+    show(null)
   }
+  const ways = { onBack: goBack, onClose: () => close(tab!) }
   return (
     <OpensPlayers value={openPlayer}>
       {tabs.length > 0 && (
@@ -93,6 +105,8 @@ export function TeamTabs({ page, sidebar, children, ...props }: TeamProps & { pa
               </button>
             </span>
           ))}
+          {/* Always there, because a screen reader reads out only what changes inside it. */}
+          <em role="status">{gone}</em>
         </nav>
       )}
       <span className="said" role="status">
@@ -111,15 +125,12 @@ export function TeamTabs({ page, sidebar, children, ...props }: TeamProps & { pa
       >
         {children}
       </div>
-      {open && shown(open, (next) => onView({ ...view, tabs: tabs.map((each) => (each === open ? next : each)) }), () => close(tab!))}
-      {!open &&
-        player &&
-        shown(
-          player,
-          (next) => onView({ ...view, player: next }),
-          () => onView({ ...view, player: null }),
-          () => onView(inTab(view, player)),
-        )}
+      {open &&
+        (isProfile(open) ? (
+          <Profile key={keyOf(open)} {...props} {...ways} page={page} open={open} onChange={change} sidebar={sidebar} />
+        ) : (
+          <Player key={keyOf(open)} {...props} {...ways} page={page} open={open} onOpen={change} />
+        ))}
     </OpensPlayers>
   )
 }

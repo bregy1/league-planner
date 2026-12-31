@@ -10,7 +10,6 @@ import { useAbout } from '../comparison/Ten'
 import { usePlayer, type PlayerPage } from '../comparison/useAnalysis'
 import { pictureAttempt } from '../PageBar'
 import { PageName } from '../PageName'
-import { PageSymbol } from '../PageSymbol'
 import { RoleSymbol } from '../RoleSymbol'
 import { Scroll } from '../Scroll'
 import type { TeamPage } from '../Shell'
@@ -22,19 +21,19 @@ import { points, Points, show } from '../values'
 import { WinRate } from '../WinRate'
 
 interface Props extends TeamProps {
-  /** Whose place it takes, or above which its tab is. */
+  /** Above which its tab is. */
   page: TeamPage
   open: OpenPlayer
   /** Another champion of the player was chosen. */
   onOpen(open: OpenPlayer): void
-  /** Back to the page, or the tab goes. */
+  /** To the page; the tab stays. */
+  onBack(): void
+  /** The tab goes. */
   onClose(): void
-  /** Goes on in a tab. Without it the page is in one. */
-  onKeep?(): void
 }
 
 /** SCR-player: everything one player plays, and what we have against it. spec: SCOUT-013 to SCOUT-017, SCOUT-023 */
-export function Player({ page, open, onOpen, onClose, onKeep, ...props }: Props) {
+export function Player({ page, open, onOpen, onBack, onClose, ...props }: Props) {
   const { t } = useTranslation()
   const { status, sync, locale, onPage } = props
   const found = usePlayer(props, open)
@@ -64,27 +63,7 @@ export function Player({ page, open, onOpen, onClose, onKeep, ...props }: Props)
     <div className="comparison">
       <header className="bar">
         <div className="top">
-          {onKeep ? (
-            <PageName {...{ page, heading }} inside={name} onBack={onClose} />
-          ) : (
-            <div className="pageName" data-page={page}>
-              <PageSymbol page={page} />
-              <h1 ref={heading} tabIndex={-1}>
-                {name}
-              </h1>
-            </div>
-          )}
-          <span className="end">
-            {!onKeep ? (
-              <span className="hint">{t('player.stays')}</span>
-            ) : (
-              found && (
-                <button type="button" onClick={onKeep}>
-                  {t('player.keep')}
-                </button>
-              )
-            )}
-          </span>
+          <PageName {...{ page, heading, onBack }} inside={name} />
         </div>
       </header>
       <p className="said" role="status">
@@ -95,7 +74,7 @@ export function Player({ page, open, onOpen, onClose, onKeep, ...props }: Props)
           <h2>{t('player.gone.title')}</h2>
           <p>{t('player.gone')}</p>
           <button className="primary" type="button" onClick={onClose}>
-            {t(onKeep ? 'nav.back' : 'player.close')}
+            {t('player.close')}
           </button>
         </section>
       )}

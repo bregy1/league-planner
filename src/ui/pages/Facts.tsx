@@ -42,7 +42,7 @@ function Overview({ status, sync, locale, view, onView, onPage, choices, page }:
   /** What has the focus. With new numbers it can move to another place, or go. spec: NFR-ACC-001.S1 */
   const held = useRef<string | null>(null)
   useEffect(() => {
-    if (held.current === null || view.tab !== null || view.player || !isFocusLost()) return
+    if (held.current === null || view.tab !== null || !isFocusLost()) return
     const target = document.getElementById(held.current) ?? heading.current
     target?.focus({ preventScroll: true })
   })
