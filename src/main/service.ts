@@ -55,9 +55,9 @@ import type { DataDragon } from '../sources/dataDragon'
 import { SourceError } from '../sources/http'
 import type { Clock } from '../sources/limiter'
 import type { Riot, RiotAccount } from '../sources/riot'
-import type { CounterLoad, Wanted } from './counterLoad'
+import type { CounterLoad, Wanted, WantedPartner } from './counterLoad'
 import type { KeyStore } from './keyStore'
-import { isOwnShown, membersOfTeam, oftenPlayed, outstanding, withSolo, type RecordedAccount } from './roster'
+import { isOwnShown, knownChampions, membersOfTeam, oftenPlayed, outstanding, withSolo, type RecordedAccount } from './roster'
 import type { Sync } from './sync'
 import type { TeamLoad } from './teamLoad'
 
@@ -634,6 +634,30 @@ export async function wantedCounters(store: Store, strength: Strengths, now: num
   const team = (await store.teams.list()).find(({ kind }) => kind === 'own')
   if (team) wanted.push(...(await membersOfTeam(store, team)).flatMap(oftenPlayed))
   return [...new Map(wanted.map((each) => [`${each.championId} ${each.role}`, each])).values()]
+}
+
+/**
+ * spec: SYN-003.S1, ADR-0003 — whose partners are loaded: the known champions of the own team and the pool of the
+ * ticked accounts, those with the most games first. Never a champion that nobody of us plays.
+ */
+export async function wantedPartners(store: Store, strength: Strengths, now: number): Promise<WantedPartner[]> {
+  const ticked = (await store.accounts()).filter(({ removedAt, selected }) => removedAt === null && selected)
+  const games = await store.games(ticked.map(({ id }) => id))
+  const pool = games.length === 0 ? [] : (await membersOf(store, games, strength, now)).members
+  const found = pool.flatMap(({ champion, role, games }) => (role === null ? [] : [{ championId: champion.id, role, games }]))
+
+  const team = (await store.teams.list()).find(({ kind }) => kind === 'own')
+  if (team) {
+    for (const member of await membersOfTeam(store, team)) {
+      found.push(...knownChampions(member, await store.mastery(member.accounts.map(({ id }) => id))))
+    }
+  }
+  const most = new Map<string, { championId: number; role: Role; games: number }>()
+  for (const each of found.sort((a, b) => b.games - a.games)) {
+    const key = `${each.championId} ${each.role}`
+    if (!most.has(key)) most.set(key, each)
+  }
+  return [...most.values()].map(({ championId, role }) => ({ championId, role }))
 }
 
 function toAccount({ id, name, tag, region, selected, notFound, ranks, level, icon, solo, queues }: RecordedAccount): Account {

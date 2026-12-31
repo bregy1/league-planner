@@ -1,4 +1,6 @@
 // The only types the screens and the app core share.
+import type { AnswersPage, AnswersQuery, DuoQueue, DuosPage, PairsPage, PairsQuery, RulesPage } from './synergy'
+import type { TeamCheck } from './teamCheck'
 import type { Labelled, NameProblem } from './labels'
 import type { QueueName, RankQueue, Role } from './match'
 import type { RegionId } from './regions'
@@ -635,7 +637,7 @@ export const MATCHUP_NOTE_LENGTH = 500
 /** The pages, as the log names them. spec: SET-015 */
 export const SCREENS = [
   'setup', 'dataProblem', 'overview', 'statistics', 'champion', 'pool', 'counter', 'blind', 'reality',
-  'teams', 'facts', 'matches', 'match', 'player', 'profile', 'labels', 'maths', 'settings',
+  'teams', 'facts', 'matches', 'match', 'player', 'profile', 'labels', 'maths', 'synergies', 'settings',
 ] as const
 export type Screen = (typeof SCREENS)[number]
 
@@ -712,6 +714,18 @@ export interface Api {
   /** Null: this match or game does not exist any more. */
   getDraft(fixtureId: string, number: number, ownResults: boolean): Promise<DraftPage | null>
   getReality(): Promise<RealityCheck>
+  /** spec: SYN-002, SYN-004, SYN-005, SYN-007, SYN-008 */
+  getSynergyPairs(query: PairsQuery): Promise<PairsPage>
+  getSynergyAnswers(query: AnswersQuery): Promise<AnswersPage>
+  getSynergyRules(): Promise<RulesPage>
+  /** Null makes a new rule. */
+  saveRule(id: string | null, they: string[], we: string[]): Promise<void>
+  removeRule(id: string): Promise<void>
+  /** Brings back the rules that came with the app. */
+  restoreRules(): Promise<void>
+  setCheck(check: TeamCheck, on: boolean): Promise<void>
+  /** Null without a team of one's own. */
+  getDuos(queue: DuoQueue): Promise<DuosPage | null>
   getLabels(): Promise<LabelsPage>
   /** spec: SCOUT-039 — gives a champion a label, or takes it away. */
   setLabel(championId: number, label: string, has: boolean): Promise<void>

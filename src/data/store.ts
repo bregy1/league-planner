@@ -16,6 +16,8 @@ import type { GameAgainst } from '../core/draft'
 import type { Game } from '../core/stats'
 import type { Kit, LabelChange } from '../core/traits'
 import type { OwnLabel } from '../core/types'
+import type { StoredRule, SynergyStat } from '../core/synergy'
+import type { TeamCheck } from '../core/teamCheck'
 import {
   SOURCES,
   type Champion,
@@ -35,6 +37,7 @@ import {
 } from '../core/types'
 import {
   account,
+  answerRule,
   champion,
   championKit,
   championLabel,
@@ -52,7 +55,10 @@ import {
   publicLoad,
   sourceState,
   syncJob,
+  synergyLoad,
+  synergyStat,
   team,
+  teamCheckState,
   teamPlayer,
 } from './schema'
 import { counted, hasTournamentCode } from './counted'
@@ -100,6 +106,16 @@ export interface CourseRow {
 }
 
 /** Everything is asynchronous, so that another database can take over later. */
+/** spec: SYN-003 — the champion is asked for its partners in one other role. */
+export interface SynergyLoad {
+  championId: number
+  role: Role
+  partnerRole: Role
+  askedAt: number
+  loadedAt: number | null
+  patch: string | null
+}
+
 export interface Store {
   /** Teams and the accounts only they need. */
   teams: TeamStore
@@ -204,6 +220,17 @@ export interface Store {
   /** What the sources say about this champion in this role against its lane opponents, and about them against it. */
   valuesAround(championId: number, role: Role): Promise<StoredValue[]>
   championStats(): Promise<ChampionStat[]>
+  /** spec: SYN-003 */
+  synergyStats(): Promise<SynergyStat[]>
+  synergyLoads(): Promise<SynergyLoad[]>
+  /** With `stats` they replace what the champion had with this role of partners. */
+  saveSynergy(load: SynergyLoad, stats: SynergyStat[] | null, at: number): Promise<void>
+  /** spec: SYN-005 */
+  answerRules(): Promise<StoredRule[]>
+  saveAnswerRules(rules: StoredRule[], at: number): Promise<void>
+  restoreAnswerRules(ids: string[], at: number): Promise<void>
+  checksOff(): Promise<TeamCheck[]>
+  setCheck(check: TeamCheck, on: boolean, at: number): Promise<void>
   publicLoads(): Promise<PublicLoad[]>
   /** Remembers a question, and with `values` or `stats` its answer in place of the earlier one. */
   savePublic(load: PublicLoad, answer: { values?: PublicValue[]; stats?: ChampionStat[] }, at: number): Promise<void>
@@ -1180,6 +1207,53 @@ function createStore(sqlite: Database.Database): Store {
     async championStats() {
       const { role, championId, games, wins } = championStat
       return db.select({ role, championId, games, wins }).from(championStat).all()
+    },
+    async synergyStats() {
+      const { championId, role, partnerId, partnerRole, games, wins, patch } = synergyStat
+      return db.select({ championId, role, partnerId, partnerRole, games, wins, patch }).from(synergyStat).all()
+    },
+    async synergyLoads() {
+      const { championId, role, partnerRole, askedAt, loadedAt, patch } = synergyLoad
+      return db.select({ championId, role, partnerRole, askedAt, loadedAt, patch }).from(synergyLoad).all()
+    },
+    async saveSynergy({ championId, role, partnerRole, ...rest }, stats, at) {
+      writeFor([], () =>
+        db.transaction((tx) => {
+          const set = { ...rest, updatedAt: at }
+          const target = [synergyLoad.championId, synergyLoad.role, synergyLoad.partnerRole]
+          tx.insert(synergyLoad).values({ id: randomUUID(), championId, role, partnerRole, ...set }).onConflictDoUpdate({ target, set }).run()
+          if (!stats) return
+          tx.delete(synergyStat)
+            .where(and(eq(synergyStat.championId, championId), eq(synergyStat.role, role), eq(synergyStat.partnerRole, partnerRole)))
+            .run()
+          for (const stat of stats) tx.insert(synergyStat).values({ id: randomUUID(), source: 'opgg', ...stat, updatedAt: at }).onConflictDoNothing().run()
+        }),
+      )
+    },
+    async answerRules() {
+      const { id, they, we, deleted } = answerRule
+      return db.select({ id, they, we, deleted }).from(answerRule).orderBy(sql`rowid`).all()
+    },
+    async saveAnswerRules(rules, at) {
+      writeFor([], () =>
+        db.transaction((tx) => {
+          for (const { id, ...rule } of rules) {
+            const set = { ...rule, updatedAt: at }
+            tx.insert(answerRule).values({ id, ...set }).onConflictDoUpdate({ target: answerRule.id, set }).run()
+          }
+        }),
+      )
+    },
+    async restoreAnswerRules(ids, at) {
+      writeFor([], () => db.update(answerRule).set({ deleted: false, updatedAt: at }).where(inArray(answerRule.id, ids)).run())
+    },
+    async checksOff() {
+      const rows = db.select({ id: teamCheckState.id }).from(teamCheckState).where(eq(teamCheckState.off, true)).all()
+      return rows.map(({ id }) => id as TeamCheck)
+    },
+    async setCheck(check, on, at) {
+      const set = { off: !on, updatedAt: at }
+      writeFor([], () => db.insert(teamCheckState).values({ id: check, ...set }).onConflictDoUpdate({ target: teamCheckState.id, set }).run())
     },
     async publicLoads() {
       const { source, championId, role, askedAt, loadedAt, patch, games, missing, newerSince } = publicLoad

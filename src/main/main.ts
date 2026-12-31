@@ -20,7 +20,7 @@ import { createComparison, type ComparisonService } from './comparison'
 import { createCounterLoad } from './counterLoad'
 import { createResultLoad, type ResultLoad } from './resultLoad'
 import { createFixtures, type FixtureService } from './fixtures'
-import { counterInputs, fixtureInputs, labelInputs, poolInputs, teamInputs, profileInputs } from './inputs'
+import { counterInputs, synergyInputs, fixtureInputs, labelInputs, poolInputs, teamInputs, profileInputs } from './inputs'
 import { createKeyStore } from './keyStore'
 import { createKitLoad } from './kitLoad'
 import { createLabels, type LabelService } from './labels'
@@ -30,7 +30,8 @@ import {
 } from './log'
 import { createPictures, type PictureKind } from './pictures'
 import { createReality, type RealityService } from './reality'
-import { createService, wantedCounters, type Service } from './service'
+import { createSynergies, type SynergyService } from './synergies'
+import { createService, wantedCounters, wantedPartners, type Service } from './service'
 import { changeFolder, createLocation, dataFile, lookAt, picturesFolder, sameFolder } from './storage'
 import { createSync } from './sync'
 import { createTeamLoad } from './teamLoad'
@@ -107,7 +108,7 @@ function createWindow() {
 }
 
 /** What the screens can ask of the core. */
-type Core = Service & TeamService & ComparisonService & FixtureService & RealityService & LabelService & Pick<ResultLoad, 'getResults' | 'lookNow'> & { counts(): Promise<Stored> }
+type Core = Service & TeamService & ComparisonService & FixtureService & RealityService & LabelService & SynergyService & Pick<ResultLoad, 'getResults' | 'lookNow'> & { counts(): Promise<Stored> }
 
 /** Everything that works with the data in one folder. */
 interface OpenData {
@@ -197,7 +198,8 @@ function start() {
     if (!opened.ok) return opened.problem
     const store = withLog(opened.store)
     const wanted = (strength: Parameters<typeof wantedCounters>[1]) => wantedCounters(store, strength, clock.now())
-    const counterLoad = createCounterLoad({ store, opgg, lolalytics, clock, wanted, changed: changedOften })
+    const partners = (strength: Parameters<typeof wantedPartners>[1]) => wantedPartners(store, strength, clock.now())
+    const counterLoad = createCounterLoad({ store, opgg, lolalytics, clock, wanted, partners, changed: changedOften })
     // Started after each own update, and it waits while one runs. spec: SCOUT-006
     const finished = () => {
       counterLoad.start()
@@ -231,7 +233,7 @@ function start() {
       accounts: (await store.accounts()).filter(({ removedAt }) => removedAt === null).length,
       teams: (await store.teams.list()).length,
     })
-    const service = { ...own, ...teams, ...matches, ...reality, ...createLabels({ store, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
+    const service = { ...own, ...teams, ...matches, ...reality, ...createLabels({ store, clock, shipped: KITS }), ...createSynergies({ store, counterLoad, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
     // spec: DRAFT-016 — the damage of the matches that were stored before is counted in small steps, so that nothing waits.
     let counting: NodeJS.Timeout | undefined
     function countDamage(): void {
@@ -453,6 +455,14 @@ function start() {
   handleData('getResults', fixtureInputs.fixture, (service, ...input) => service.getResults(...input))
   handleData('lookNow', fixtureInputs.fixture, (service, ...input) => service.lookNow(...input))
   handleData('getDraft', fixtureInputs.getDraft, (service, ...input) => service.getDraft(...input))
+  handleData('getSynergyPairs', synergyInputs.getSynergyPairs, (service, ...input) => service.getSynergyPairs(...input))
+  handleData('getSynergyAnswers', synergyInputs.getSynergyAnswers, (service, ...input) => service.getSynergyAnswers(...input))
+  handleData('getSynergyRules', nothing, (service) => service.getSynergyRules())
+  handleData('saveRule', synergyInputs.saveRule, (service, ...input) => service.saveRule(...input))
+  handleData('removeRule', synergyInputs.removeRule, (service, ...input) => service.removeRule(...input))
+  handleData('restoreRules', nothing, (service) => service.restoreRules())
+  handleData('setCheck', synergyInputs.setCheck, (service, ...input) => service.setCheck(...input))
+  handleData('getDuos', synergyInputs.getDuos, (service, ...input) => service.getDuos(...input))
   handleData('getLabels', nothing, (service) => service.getLabels())
   handleData('setLabel', labelInputs.setLabel, (service, ...input) => service.setLabel(...input))
   handleData('resetLabels', nothing, (service) => service.resetLabels())

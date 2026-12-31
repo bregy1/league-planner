@@ -1,4 +1,5 @@
 // The players of a team with their games and roles, for everything that shows or uses a team.
+import { isKnown } from '../core/advice'
 import { lineup, type Place } from '../core/lineup'
 import { ROLES, type Role } from '../core/match'
 import { FEW, type Game } from '../core/stats'
@@ -81,6 +82,20 @@ export function oftenPlayed(member: Member): Wanted[] {
     .sort((a, b) => b[1] - a[1])
     .slice(0, OFTEN_PLAYED)
     .map(([championId]) => ({ championId, role }))
+}
+
+/**
+ * spec: SYN-003 — the champions a player knows in their role, as in the draft advice (DRAFT-013.S1), with the games
+ * on each.
+ */
+export function knownChampions(member: Member, mastery: ReadonlyMap<number, number>): { championId: number; role: Role; games: number }[] {
+  const { role } = member.place
+  if (role === null) return []
+  const counts = new Map<number, number>()
+  for (const { champion } of inRole(member, role)) counts.set(champion.id, (counts.get(champion.id) ?? 0) + 1)
+  return [...counts]
+    .filter(([championId, games]) => isKnown({ games, mastery: mastery.get(championId) ?? null }))
+    .map(([championId, games]) => ({ championId, role, games }))
 }
 
 /** What is still to come for a player. */

@@ -1,12 +1,29 @@
 // The labels of every champion, what was changed by hand, and the own labels. spec: SCOUT-038 to SCOUT-041
 import { KIT_NAMES, newestKits, type DatedKit } from '../core/kits'
-import { BUILT_IN, changedBy, MEANING_LENGTH, nameProblem, sourceLabels, type NameProblem } from '../core/labels'
+import { BUILT_IN, changedBy, labelsOf, MEANING_LENGTH, nameProblem, sourceLabels, type NameProblem } from '../core/labels'
 import type { LabelsPage } from '../core/types'
 import type { Store } from '../data/store'
 import type { Clock } from '../sources/limiter'
 
+const sourcedOf = async (store: Store, shipped: DatedKit[]) => new Map(newestKits(await store.kits(), shipped).map((kit) => [kit.championId, sourceLabels(kit)]))
+
+/** What each champion has now, for everything that asks what it can do. spec: SCOUT-038, SCOUT-039 */
+export async function championLabels(store: Store, shipped: DatedKit[]): Promise<(championId: number) => ReadonlySet<string>> {
+  const source = await sourcedOf(store, shipped)
+  const changes = await store.labelChanges()
+  const found = new Map<number, ReadonlySet<string>>()
+  return (championId) => {
+    const known = found.get(championId)
+    if (known) return known
+    const of = (value: 'yes' | 'no') => changes.filter((change) => change.championId === championId && change.value === value).map(({ label }) => label)
+    const labels = labelsOf({ source: source.get(championId) ?? null, added: of('yes'), removed: of('no') })
+    found.set(championId, labels)
+    return labels
+  }
+}
+
 export function createLabels({ store, clock, shipped }: { store: Store; clock: Clock; shipped: DatedKit[] }) {
-  const sourced = async () => new Map(newestKits(await store.kits(), shipped).map((kit) => [kit.championId, sourceLabels(kit)]))
+  const sourced = () => sourcedOf(store, shipped)
 
   return {
     /** Every champion of the patch and every one that came with the app, by name. spec: SCOUT-038.S1 */

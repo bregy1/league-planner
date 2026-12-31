@@ -1,0 +1,262 @@
+// The calls behind SCR-synergies. spec: SYN-001 to SYN-005, SYN-007, SYN-008
+import { randomUUID } from 'node:crypto'
+import { matchupsOf } from '../core/advice'
+import { strengths } from '../core/counters'
+import type { DatedKit } from '../core/kits'
+import { BUILT_IN } from '../core/labels'
+import { ROLES, type Role } from '../core/match'
+import { patchName } from '../core/rules'
+import {
+  againstLuck,
+  answerTo,
+  BUILT_IN_RULES,
+  duosOf,
+  isBuiltInRule,
+  laneOf,
+  pairRecords,
+  rulesNow,
+  ruleMet,
+  sureness,
+  workOut,
+  type AnswerRow,
+  type AnswersPage,
+  type AnswersQuery,
+  type ChosenPair,
+  type DuoQueue,
+  type DuosPage,
+  type Lane,
+  type PairPlayer,
+  type PairRow,
+  type PairsPage,
+  type PairsQuery,
+  type RulesPage,
+  type SynergyNumbers,
+  type Worked,
+} from '../core/synergy'
+import { TEAM_CHECKS, type TeamCheck } from '../core/teamCheck'
+import type { Champion } from '../core/types'
+import type { Store } from '../data/store'
+import type { Clock } from '../sources/limiter'
+import type { CounterLoad } from './counterLoad'
+import { championLabels } from './labels'
+import { knownChampions, membersOfTeam, type Member } from './roster'
+import { wantedPartners } from './service'
+
+/** So many answers stand beside a chosen pair. */
+const BESIDE = 3
+
+interface Parts {
+  store: Store
+  counterLoad: Pick<CounterLoad, 'isRunning' | 'isLoadingPairs'>
+  clock: Clock
+  /** What champions can do, as it comes with the app (SCOUT-028.S4). */
+  shipped: DatedKit[]
+}
+
+const byName = (a: Champion, b: Champion) => a.name.localeCompare(b.name)
+
+export function createSynergies({ store, counterLoad, clock, shipped }: Parts) {
+  async function ownMembers(): Promise<Member[] | null> {
+    const own = (await store.teams.list()).find(({ kind }) => kind === 'own')
+    return own ? membersOfTeam(store, own) : null
+  }
+
+  /** The labels that there are: a rule with one that was deleted can never be met. */
+  async function rules() {
+    const labels = new Set([...BUILT_IN, ...(await store.ownLabels()).map(({ id }) => id)])
+    return rulesNow(await store.answerRules()).filter(({ they, we }) => [...they, ...we].every((label) => labels.has(label)))
+  }
+
+  /** spec: SYN-003.S2 to SYN-003.S4 — what is still to come, and where the shown numbers are from. */
+  async function numbersOf(patches: string[]): Promise<SynergyNumbers> {
+    const sources = await store.sources()
+    const version = sources.find(({ source }) => source === 'dataDragon')?.version
+    const patch = version ? patchName(version) : null
+    const wanted = await wantedPartners(store, strengths(await store.championStats()), clock.now())
+    const loads = new Set(
+      (await store.synergyLoads())
+        .filter((load) => load.patch === patch && load.loadedAt !== null)
+        .map(({ championId, role, partnerRole }) => `${championId} ${role} ${partnerRole}`),
+    )
+    const open = wanted.filter(({ championId, role }) => ROLES.some((partner) => partner !== role && !loads.has(`${championId} ${role} ${partner}`)))
+    const opgg = sources.find(({ source }) => source === 'opgg')
+    return {
+      toCome: new Set(open.map(({ championId }) => championId)).size,
+      wanted: new Set(wanted.map(({ championId }) => championId)).size,
+      loading: counterLoad.isRunning() || counterLoad.isLoadingPairs(),
+      patch: patches.toSorted((a, b) => a.localeCompare(b, undefined, { numeric: true }))[0] ?? null,
+      failing: opgg !== undefined && (opgg.lastErrorAt ?? 0) > (opgg.lastSuccessAt ?? 0),
+    }
+  }
+
+  /** Everything about the pairs of two roles, prepared once for a page. */
+  async function prepare(lane: Lane) {
+    const records = pairRecords(await store.synergyStats(), lane)
+    const strength = strengths(await store.championStats())
+    const labels = await championLabels(store, shipped)
+    const { list, byLabels } = workOut({ records, lane, labels, strength: (id, role) => strength.of(id, role) })
+    const names = new Map((await store.champions()).map((champion) => [champion.id, champion]))
+    const champion = (id: number): Champion => names.get(id) ?? { id, name: `#${id}` }
+    const members = (await ownMembers()) ?? []
+    const known: Set<number>[] = [new Set(), new Set()]
+    for (const member of members) {
+      const at = lane.indexOf(member.place.role as never)
+      if (at < 0) continue
+      for (const { championId } of knownChampions(member, await store.mastery(member.accounts.map(({ id }) => id)))) known[at]!.add(championId)
+    }
+    const row = ({ a, b, together, games, chance }: Worked): PairRow => ({
+      a: champion(a),
+      b: champion(b),
+      labels: [[...labels(a)], [...labels(b)]],
+      together: Math.round(10 * together) / 10 + 0,
+      games,
+      sure: sureness(chance),
+    })
+    return { lane, list, byLabels, strength, labels, champion, members, known: known as [Set<number>, Set<number>], row, patches: list.map(({ patch }) => patch) }
+  }
+  type Prepared = Awaited<ReturnType<typeof prepare>>
+
+  /** spec: SYN-004 — `ours`: every pair of champions two of us know; else every pair with public numbers. */
+  async function answers({ lane, list, byLabels, labels, champion, known }: Prepared, theirs: readonly [number, number], ours: boolean): Promise<AnswerRow[]> {
+    const worked = new Map(list.map((each) => [`${each.a} ${each.b}`, each]))
+    const candidates = (ours ? [...known[0]].flatMap((a) => [...known[1]].map((b): [number, number] => [a, b])) : list.map((each): [number, number] => [each.a, each.b])).filter(
+      ([a, b]) => a !== b && !theirs.includes(a) && !theirs.includes(b),
+    )
+    const matchup = matchupsOf(await store.matchupValues([...new Set([...candidates.flat(), ...theirs])]))
+    const all = await rules()
+    const theirLabels = theirs.map(labels)
+    const found = candidates.map(([a, b]): AnswerRow => {
+      const pair = worked.get(`${a} ${b}`)
+      const answer = answerTo([a, b], theirs, pair?.together ?? byLabels(a, b), (own, mine, their, other) => matchup(own, lane[mine])(their, lane[other]))
+      return {
+        a: champion(a),
+        b: champion(b),
+        matchups: answer.matchups.map((each) => ({ ours: champion(each.ours), theirs: champion(each.theirs), points: each.points })),
+        answer: answer.answer,
+        together: answer.together,
+        total: answer.total,
+        unknownPair: !pair,
+        // spec: SYN-004.S3 — a rule is named and changes neither the points nor the order.
+        rules: all.filter((rule) => ruleMet(rule, theirLabels, [labels(a), labels(b)])),
+      }
+    })
+    return found.sort((x, y) => y.total - x.total || y.together - x.together || byName(x.a, y.a) || byName(x.b, y.b))
+  }
+
+  /** spec: SYN-002.S6 — the steps of the number, what answers the pair, and who of us can play it. */
+  async function chosenOf(prepared: Prepared, pair: Worked): Promise<ChosenPair> {
+    const { lane, members, row } = prepared
+    const one = (value: number) => Math.round(10 * value) / 10 + 0
+    const playersOf = (role: Role, championId: number): PairPlayer[] =>
+      members
+        .filter((member) => member.place.role === role)
+        .map((member) => {
+          const games = member.games.filter((game) => game.role === role && game.champion.id === championId)
+          return { name: member.player.name, games: games.length, wins: games.filter(({ win }) => win).length }
+        })
+    return {
+      ...row(pair),
+      expected: one(pair.expected),
+      won: one((100 * pair.wins) / pair.games),
+      seen: one(pair.seen),
+      byLabels: one(pair.byLabels),
+      share: Math.round(100 * pair.share),
+      chance: Math.round(100 * pair.chance),
+      answers: (await answers(prepared, [pair.a, pair.b], false)).slice(0, BESIDE),
+      players: [playersOf(lane[0], pair.a), playersOf(lane[1], pair.b)],
+    }
+  }
+
+  return {
+    /** spec: SYN-002 */
+    async getSynergyPairs(query: PairsQuery): Promise<PairsPage> {
+      const prepared = await prepare(laneOf(query.lane))
+      const { list, known, champion, row, patches } = prepared
+      const all = list.filter(
+        ({ a, b }) => (query.champion === null || a === query.champion || b === query.champion) && (!query.ours || (known[0].has(a) && known[1].has(b))),
+      )
+      if (query.worst) all.reverse()
+      const chosen = all.find(({ a, b }) => query.chosen?.[0] === a && query.chosen[1] === b) ?? all[0]
+      return {
+        rows: all.slice(0, query.count).map(row),
+        total: all.length,
+        champions: [...new Set(list.flatMap(({ a, b }) => [a, b]))].map(champion).sort(byName),
+        luck: againstLuck(list),
+        chosen: chosen ? await chosenOf(prepared, chosen) : null,
+        numbers: await numbersOf(patches),
+      }
+    },
+
+    /** spec: SYN-004 */
+    async getSynergyAnswers(query: AnswersQuery): Promise<AnswersPage> {
+      const prepared = await prepare(laneOf(query.lane))
+      const { lane, list, known, strength, champion, labels, patches } = prepared
+      const choices = ([0, 1] as const).map((place) =>
+        [...new Set([...list.map((pair) => (place === 0 ? pair.a : pair.b)), ...strength.common(lane[place]), ...known[place]])].map(champion).sort(byName),
+      ) as [Champion[], Champion[]]
+      const offered = (id: number | undefined, place: 0 | 1) => choices[place].some((each) => each.id === id)
+      // At first their best pair.
+      const first = list[0] ? ([list[0].a, list[0].b] as const) : ([choices[0][0]?.id, choices[1].find((each) => each.id !== choices[0][0]?.id)?.id] as const)
+      const asked = query.theirs && offered(query.theirs[0], 0) && offered(query.theirs[1], 1) && query.theirs[0] !== query.theirs[1] ? query.theirs : first
+      const numbers = await numbersOf(patches)
+      const [a, b] = asked
+      if (a === undefined || b === undefined) return { theirs: null, choices, rows: [], total: 0, numbers }
+      const found = await answers(prepared, [a, b], query.ours)
+      const pair = list.find((each) => each.a === a && each.b === b)
+      return {
+        theirs: { a: champion(a), b: champion(b), labels: [[...labels(a)], [...labels(b)]], together: pair ? Math.round(10 * pair.together) / 10 + 0 : null },
+        choices,
+        rows: found.slice(0, query.count),
+        total: found.length,
+        numbers,
+      }
+    },
+
+    /** spec: SYN-005, SYN-007 */
+    async getSynergyRules(): Promise<RulesPage> {
+      const off = await store.checksOff()
+      return {
+        rules: await rules(),
+        removed: (await store.answerRules()).filter(({ id, deleted }) => deleted && isBuiltInRule(id)).length,
+        checks: TEAM_CHECKS.map((check) => ({ check, on: !off.includes(check) })),
+      }
+    },
+
+    /** Null as ID makes a new rule. A changed rule that came with the app is an own one from then on. spec: SYN-005 */
+    async saveRule(id: string | null, they: string[], we: string[]): Promise<void> {
+      const labels = new Set([...BUILT_IN, ...(await store.ownLabels()).map((label) => label.id)])
+      if (![...they, ...we].every((label) => labels.has(label))) throw new Error('No such label')
+      const before = id === null ? undefined : (await rules()).find((rule) => rule.id === id)
+      if (id !== null && !before) throw new Error('No such rule')
+      const changed = before?.from === 'guides'
+      await store.saveAnswerRules(
+        [
+          ...(changed ? [{ id: before.id, they: before.they, we: before.we, deleted: true }] : []),
+          { id: id === null || changed ? randomUUID() : id, they, we, deleted: false },
+        ],
+        clock.now(),
+      )
+    },
+
+    async removeRule(id: string): Promise<void> {
+      const rule = (await rules()).find((each) => each.id === id)
+      if (!rule) throw new Error('No such rule')
+      await store.saveAnswerRules([{ id, they: rule.they, we: rule.we, deleted: true }], clock.now())
+    },
+
+    /** spec: SYN-005.S4 */
+    restoreRules: (): Promise<void> => store.restoreAnswerRules(BUILT_IN_RULES.map(({ id }) => id), clock.now()),
+
+    setCheck: (check: TeamCheck, on: boolean): Promise<void> => store.setCheck(check, on, clock.now()),
+
+    /** Null without a team of one's own. spec: SYN-008, SYN-001.S3 */
+    async getDuos(queue: DuoQueue): Promise<DuosPage | null> {
+      const members = await ownMembers()
+      if (!members) return null
+      const { each, duos, groups } = duosOf(members.map(({ games }) => games), queue)
+      return { players: members.map(({ player }, i) => ({ id: player.id, name: player.name, ...each[i]! })), duos, groups }
+    },
+  }
+}
+
+export type SynergyService = ReturnType<typeof createSynergies>
