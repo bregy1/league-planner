@@ -182,6 +182,12 @@
   display: block;
   color: var(--ink-dim);
 }
+.ask-stored {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+}
 .ask-data {
   display: inline-block;
   padding: 0 6px;
@@ -190,10 +196,7 @@
   border: 1px solid var(--line-strong);
   border-radius: 3px;
 }
-.ask-data small {
-  display: block;
-  color: var(--ink-dim);
-}
+
 .ask-data.none {
   color: var(--ink-dim);
 }
@@ -222,6 +225,11 @@
   justify-content: space-between;
   gap: 4px 8px;
   margin-bottom: 3px;
+}
+/* The champion on one line, its games and whose they are below. */
+.ask-win li > .ask-stored,
+.ask-win li > .ask-data {
+  flex-basis: 100%;
 }
 .ask-list li {
   display: grid;

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AnalysedTeam } from '../../core/analysis'
-import { ASK_QUESTIONS, canAsk, type Asked, type AskPage, type AskProblem, type StoredAnalysis } from '../../core/ask'
+import { ASK_LIMITS, ASK_QUESTIONS, canAsk, type Asked, type AskPage, type AskProblem, type StoredAnalysis } from '../../core/ask'
 import type { OpenWho } from '../analysis/words'
 import { date, wholeNumber } from '../time'
 import { useAnswer } from '../useAnswer'
@@ -197,6 +197,7 @@ function Prompt({ wished: { asked, question }, onWish, enemy, lineup, locale, ch
               {t('ask.own')}
               <input type="text" value={question} maxLength={300} placeholder={t('ask.own.placeholder')} onChange={(event) => wish(asked, event.target.value)} />
             </label>
+            <small className="hint">{t('ask.own.names')}</small>
             <div className="ask-row">
               <button type="button" className="primary" disabled={!can} onClick={() => void copy()}>
                 {t('ask.copy')}
@@ -289,7 +290,8 @@ function Earlier({ analyses, deleted, shown, locale, onOpen, onRemove, onRestore
     <section className="an-box" aria-label={t('ask.list')}>
       <header>
         <h2>{t('ask.list')}</h2>
-        <small>{t('ask.list.count', { n: analyses.length })}</small>
+        {/* One more than five can be there after "Undo". spec: ASK-005.S1 */}
+        <small>{t(analyses.length > ASK_LIMITS.analyses ? 'ask.list.count.over' : 'ask.list.count', { n: analyses.length })}</small>
       </header>
       <ul className="ask-list">
         {rows.map(({ each, gone }) => {

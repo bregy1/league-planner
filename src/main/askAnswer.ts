@@ -38,29 +38,45 @@ const ENTRIES = {
 const isAnalysis = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && ['format', 'summary', ...ASK_QUESTIONS].some((key) => Object.hasOwn(value, key))
 
-/** The first part between { and } that looks like an analysis. spec: ASK-003.S1 */
-function partOf(pasted: string): Record<string, unknown> | AskProblem {
-  const { found, open } = objectsIn(pasted)
+/** A key of an analysis. */
+const HAS_KEY = /["'“”]?\b(format|summary|bans|firstPicks|winConditions|practise|own)["'“”]?\s*:/
+
+/** The form of the prompt, still to be filled in. spec: ASK-003.S7 */
+const isForm = ({ summary }: Record<string, unknown>) => typeof summary === 'string' && /^<[^<>]*>$/.test(summary.trim())
+
+/** The parts that look like an analysis, the last one first, or why there is none. spec: ASK-003.S1, ASK-003.S2, ASK-003.S7 */
+function partsOf(pasted: string): Record<string, unknown>[] | AskProblem {
+  const { found, unended } = objectsIn(pasted)
+  const parts: Record<string, unknown>[] = []
   let broken = false
-  for (const part of found) {
-    try {
-      const value: unknown = JSON.parse(part)
-      if (isAnalysis(value)) return value
-    } catch {
-      broken = true
-    }
+  let form = false
+  for (const { text, value } of found) {
+    if (value === undefined) broken ||= HAS_KEY.test(text)
+    else if (!isAnalysis(value)) continue
+    else if (isForm(value)) form = true
+    else parts.unshift(value)
   }
-  return { kind: open ? 'cutOff' : broken ? 'badJson' : 'none' }
+  if (parts.length > 0) return parts
+  return { kind: unended.some((rest) => HAS_KEY.test(rest)) ? 'cutOff' : broken ? 'badJson' : form ? 'prompt' : 'none' }
 }
 
 const MOST_PROBLEMS = 6
 
-/** spec: ASK-003.S2, ASK-003.S4 — `asked` and `question`: what the answer has to have. */
-export function readAnalysis(pasted: string, asked: Asked, question: string): { answer: AskAnswer } | { problems: AskProblem[] } {
-  if (pasted.length > ASK_LIMITS.pasted) return { problems: [{ kind: 'tooLong', length: pasted.length }] }
-  const data = partOf(pasted)
-  if ('kind' in data) return { problems: [data as unknown as AskProblem] }
+type Read = { answer: AskAnswer } | { problems: AskProblem[] }
 
+/**
+ * spec: ASK-003.S2, ASK-003.S4 — `asked` and `question`: what the answer has to have. Of several parts the last one
+ * in that form counts; without one, what the last part lacks is said.
+ */
+export function readAnalysis(pasted: string, asked: Asked, question: string): Read {
+  if (pasted.length > ASK_LIMITS.pasted) return { problems: [{ kind: 'tooLong', length: pasted.length }] }
+  const parts = partsOf(pasted)
+  if (!Array.isArray(parts)) return { problems: [parts] }
+  const read = parts.map((part) => checked(part, asked, question))
+  return read.find((each) => 'answer' in each) ?? read[0]!
+}
+
+function checked(data: Record<string, unknown>, asked: Asked, question: string): Read {
   const problems: AskProblem[] = []
   if (data.format !== 1 && data.format !== '1') problems.push({ kind: 'format' })
   const summary = text(ASK_LIMITS.summary).safeParse(data.summary)
