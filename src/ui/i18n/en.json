@@ -21,7 +21,7 @@
   "account.all": "All",
   "account.add": "Add account",
   "account.tick": "Count {{name}}",
-  "account.menu": "Move or remove {{name}}",
+  "account.menu": "Menu for {{name}}",
   "account.up": "Move up",
   "account.down": "Move down",
   "account.remove": "Remove",

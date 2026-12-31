@@ -54,7 +54,9 @@ test('@spec SCOUT-037.S1 SCOUT-037.S2 SCOUT-037.S3 SCOUT-037.S4 SCOUT-037.S6 SCO
   for (const name of ['Pfeffer', 'Pfefferminz']) await expect(tick(page, name)).toBeChecked()
   await expect(side(page).locator('.who').first()).toContainText('P1')
   await expect(side(page).locator('.who .smurf')).toHaveText(say('smurf.sure'))
-  for (const gone of [say('account.add'), say('account.menu', { name: 'Pfeffer' })]) await expect(side(page).getByRole('button', { name: gone })).toHaveCount(0)
+  await expect(side(page).getByRole('button', { name: say('account.add') })).toHaveCount(0)
+  // The menu of an account of somebody else has the links only.
+  await expect(side(page).getByRole('button', { name: say('account.remove') })).toHaveCount(0)
   await expect(record(page)).toHaveText('20–20')
   await expect(main(page)).toContainText('2 accounts, 40 games')
   await expect(page.getByRole('region', { name: say('rank.highest') })).toContainText('Emerald III')
@@ -210,7 +212,7 @@ test('@spec SCOUT-037.S5 "me" has all own accounts, and the ticks of the area So
   await expect(main(page)).toContainText('1 account, 4 games')
 
   await openTeamPage(page, 'Teams')
-  await cardOf(page.getByRole('region', { name: say('teams.own'), exact: true }), 'Ich').getByRole('button', { name: 'Ich' }).click()
+  await cardOf(page.getByRole('region', { name: say('teams.own'), exact: true }), 'Ich').getByRole('button', { name: 'Ich', exact: true }).click()
   await expect(ticks(page)).toHaveCount(2)
   await expect(main(page)).toContainText('2 accounts, 7 games')
   await tick(page, 'Eigener').uncheck()

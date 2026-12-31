@@ -1,4 +1,5 @@
 // What the screens may send, checked before it reaches the core.
+import { SITES } from '../core/links'
 import { z } from 'zod'
 import { QUESTIONS } from '../core/draft'
 import { FIXTURE_LEAGUES, NOTE_LENGTH as GAME_NOTE_LENGTH } from '../core/fixture'
@@ -49,6 +50,12 @@ const id = z.string().max(100)
 const text = z.string().max(1_000)
 
 /** spec: SCOUT-001 to SCOUT-020 */
+/** spec: ACC-016 */
+export const linkInputs = {
+  account: z.tuple([id]),
+  openLink: z.tuple([id, z.enum(SITES)]),
+}
+
 export const teamInputs = {
   saveTeam: z.tuple([
     z.object({

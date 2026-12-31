@@ -138,5 +138,13 @@
   "profile.empty.loading.title": "Spiele kommen noch",
   "profile.empty.loading": "Von den angehakten Accounts ist noch kein Spiel gespeichert. Die Seite füllt sich, sobald sie da sind.",
   "profile.empty.noGames.title": "Keine Ranglistenspiele",
-  "profile.empty.noGames": "Von den angehakten Accounts ist kein Ranglistenspiel gespeichert, und es kommt keines mehr."
+  "profile.empty.noGames": "Von den angehakten Accounts ist kein Ranglistenspiel gespeichert, und es kommt keines mehr.",
+  "links.opgg": "OP.GG",
+  "links.leagueOfGraphs": "League of Graphs",
+  "links.porofessor": "Live Game (Porofessor)",
+  "links.copy": "Links kopieren",
+  "links.copied": "Links kopiert",
+  "links.of": "Links für {{name}}",
+  "links.all": "Alle bei OP.GG ({{n}})",
+  "links.all.meaning": "Öffnet OP.GG mit dem Account mit den meisten Spielen jedes Spielers im Lineup, alle aus einer Region"
 }

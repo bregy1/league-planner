@@ -55,7 +55,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 - **Purpose:** navigation, whose data, how fresh.
 - **Requirements:** SET-003, SET-005, SET-012, ACC-002 to ACC-011, ACC-014, SCOUT-021, MATCH-013
 - **States:**
-  - **default:** switch between Solo and Team; in Solo account boxes with checkbox, name, rank; status bar with patch, stored matches, sources, last update
+  - **default:** switch between Solo and Team; in Solo account boxes with checkbox, name, rank; every account box has a menu "⋮" with "OP.GG", "League of Graphs", "Live game (Porofessor)" and "Copy links" (ACC-016), on own accounts also to move and remove; status bar with patch, stored matches, sources, last update
   - **a live match:** in Team, above all groups, an entry with "Live", the other team, the number of the game and how far its draft is, and an X that closes it; it opens the draft as it was left and is marked as the current page while that draft is open
   - **account not found:** field for the current Riot ID in its box (SET-004)
   - **matches missing:** the status bar says how many will be tried again and how many are not available
@@ -163,8 +163,8 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 - **Requirements:** SCOUT-001 to SCOUT-009, SCOUT-011, SCOUT-022, SCOUT-024, SCOUT-031, SCOUT-032, SCOUT-036, STAT-031 (icon beside the name on each card)
 - **Mockup:** `mockups/teams.html`
 - **States:**
-  - **default:** the list of teams, ours first, then the enemy teams with league and day of the next match, below them the closed archive with its number; beside it the open team with its name, "Face-off", "Change players" and a menu, a card for each of the five roles, the substitutes in one row, and the next match
-  - **card of a player:** picture of the champion they play most, symbol of the role, name, best rank, games in the role, three champions, Riot IDs small and in italics; "smurf account" at the name, or at the account when another one looks like the main account (on SCR-facts the name then says "+ smurf account"). A click opens SCR-profile; a click on the symbol chooses another role
+  - **default:** the list of teams, ours first, then the enemy teams with league and day of the next match, below them the closed archive with its number; beside it the open team with its name, "Face-off", "Change players", "All at OP.GG (n)" (ACC-016) and a menu, a card for each of the five roles, the substitutes in one row, and the next match
+  - **card of a player:** picture of the champion they play most, symbol of the role, name, best rank, games in the role, three champions, Riot IDs small and in italics; "smurf account" at the name, or at the account when another one looks like the main account (on SCR-facts the name then says "+ smurf account"). In the top corner a menu "⋮" with the links of the account with the most games. A click opens SCR-profile; a click on the symbol chooses another role
   - **narrow window (under 1240 px):** the list stands above the open team, so that the five cards stay in one row
   - **no own team:** the list says what it is for, with a button to enter it; the enemy team with the next match is open
   - **no enemy team:** a sentence with the button "New enemy team"; the cards of our team open with the own numbers only (A-131)

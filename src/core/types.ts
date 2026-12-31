@@ -1,4 +1,5 @@
 // The only types the screens and the app core share.
+import type { Site } from './links'
 import type { Labelled, NameProblem } from './labels'
 import type { QueueName, RankQueue, Role } from './match'
 import type { RegionId } from './regions'
@@ -725,6 +726,11 @@ export interface Api {
   openSource(source: PublicSource): Promise<void>
   /** The guide for a champion in a role, to the browser or into the clipboard. The app core builds its address (CNTR-014). */
   openGuide(championId: number, role: Role): Promise<void>
+  /** spec: ACC-016 — the page of this account at another site, in the browser. */
+  openLink(accountId: string, site: Site): Promise<void>
+  copyLinks(accountId: string): Promise<void>
+  /** OP.GG's page with all players of the lineup of a team. */
+  openTeamLinks(teamId: string): Promise<void>
   copyGuide(championId: number, role: Role): Promise<void>
   addAccount(riotId: string, region: RegionId): Promise<AddResult>
   /** Gives an account that Riot no longer finds its current Riot ID. */

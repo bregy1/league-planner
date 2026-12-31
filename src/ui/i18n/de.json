@@ -21,7 +21,7 @@
   "account.all": "Alle",
   "account.add": "Account hinzufügen",
   "account.tick": "{{name}} mitzählen",
-  "account.menu": "{{name}} verschieben oder entfernen",
+  "account.menu": "Menü für {{name}}",
   "account.up": "Nach oben",
   "account.down": "Nach unten",
   "account.remove": "Entfernen",

@@ -586,6 +586,13 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
       counterLoad.start()
     },
 
+    /** spec: ACC-016 — of any stored account, also one of a team. */
+    async linkAccount(id: string): Promise<AccountRow> {
+      const account = (await store.allAccounts()).find((row) => row.id === id)
+      if (!account) throw new Error('Unknown account')
+      return account
+    },
+
     /** spec: ACC-008 */
     update: () => update(true),
 

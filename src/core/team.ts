@@ -155,6 +155,8 @@ export interface TeamPlayer {
   chosen: { role: Role | null; substitute: boolean }
   /** For `me` all accounts in the sidebar. */
   accounts: TeamAccount[]
+  /** The account with the most stored games, which the links of the player lead to. Null without one. spec: ACC-016.S5 */
+  linkAccount: string | null
   /** Loaded ranked games that count. */
   games: number
   /** Those of them in the role above. */

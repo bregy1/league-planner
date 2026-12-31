@@ -246,7 +246,7 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 every page works by key
   await page.getByRole('button', { name: 'Profile' }).focus()
   await page.keyboard.press('Enter')
 
-  await page.getByRole('button', { name: 'Move or remove Birke' }).focus()
+  await page.getByRole('button', { name: 'Menu for Birke' }).focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('button', { name: 'Remove', exact: true })).toBeVisible()
   const menu = await lowContrast(page)
