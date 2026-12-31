@@ -626,7 +626,7 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 the pages Teams, Face-o
   expect((await lowContrast(page)).low, 'delete a match').toEqual([])
   await page.keyboard.press('Escape')
   await expect(remove).toBeFocused()
-  await page.getByRole('button', { name: /: match against Alpenfalken$/ }).focus()
+  await page.getByRole('button', { name: /^(?!Set live).*: match against Alpenfalken$/ }).focus()
   await page.keyboard.press('Enter')
   const field = page.getByRole('textbox', { name: say('match.type') })
   await expect(field).toBeFocused()

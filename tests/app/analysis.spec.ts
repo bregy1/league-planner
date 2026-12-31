@@ -102,7 +102,7 @@ test('@spec SCOUT-025.S1 SCOUT-025.S2 SCOUT-025.S3 SCOUT-025.S4 one team first, 
 
   // From a match, and from a team.
   await openTeamPage(page, 'Matches')
-  await page.getByRole('button', { name: /: match against Alpenfalken$/ }).click()
+  await page.getByRole('button', { name: /^(?!Set live).*: match against Alpenfalken$/ }).click()
   await main(page).getByRole('button', { name: say('nav.facts'), exact: true }).click()
   await expect(title(page, say('nav.facts'))).toBeVisible()
   await expect(chosen(page)).toHaveText([say('ana.own'), 'Alpenfalken'])
@@ -379,7 +379,7 @@ test('@spec SCOUT-034.S1 SCOUT-034.S2 SCOUT-034.S3 SCOUT-034.S4 the results of t
     await expect(tick).toHaveCount(0)
   }
   await openTeamPage(page, 'Matches')
-  await page.getByRole('button', { name: /: match against Alpenfalken$/ }).click()
+  await page.getByRole('button', { name: /^(?!Set live).*: match against Alpenfalken$/ }).click()
   await expect(tick).not.toBeChecked()
   await tick.check()
   await openTeamPage(page, 'Face-off')
@@ -454,7 +454,7 @@ test('@spec SCOUT-012.S12 SCOUT-012.S13 SCOUT-012.S14 SCOUT-023.S2 SCOUT-023.S5 
 test('@spec SCOUT-023.S1 SCOUT-023.S2 SCOUT-023.S3 a name in a match opens the player, and back leads to the match', async () => {
   const { page, stop } = await start()
   await openTeamPage(page, 'Matches')
-  await page.getByRole('button', { name: /: match against Alpenfalken$/ }).click()
+  await page.getByRole('button', { name: /^(?!Set live).*: match against Alpenfalken$/ }).click()
   const name = main(page).getByRole('button', { name: /^Granitkopf/ }).first()
   await name.click()
   await expect(title(page, 'Granitkopf (Top)')).toBeVisible()
