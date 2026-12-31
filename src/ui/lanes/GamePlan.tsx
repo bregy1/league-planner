@@ -50,6 +50,8 @@ export function WinBoxes({ win, places, reasons, name, locale }: Props) {
   const through = win.win.points.find((point) => point.kind === 'through')
   const second = plan?.otherwise
   const repeated = (second?.kind === 'lane' || second?.kind === 'carry') && second.who?.role === through?.best.role
+  /** Then it would be odd to say that nobody can be named. spec: SCOUT-044.S6 */
+  const named = [plan?.plan, second].some((each) => each?.who)
   const sentence = ({ kind, who }: { kind: string; who: Who | null }) => <Filled text={t(`plan.${kind}`)} parts={{ who: who && names.planned(who, 'us') }} />
   return (
     <div className="winBoxes">
@@ -69,7 +71,7 @@ export function WinBoxes({ win, places, reasons, name, locale }: Props) {
             <b>{t('plan.otherwise')}</b> {plan.otherwise ? sentence(plan.otherwise) : t('plan.otherwise.none')}
           </p>
         )}
-        {win.unknown.includes('our-best') && <p className="hint">{t('win.unknown.our-best')}</p>}
+        {win.unknown.includes('our-best') && !named && <p className="hint">{t('win.unknown.our-best')}</p>}
         {win.unknown.includes('our-losing') && <p className="hint">{t('win.unknown.our-losing')}</p>}
       </section>
       <section className="winBox them" aria-labelledby="win-them">
@@ -182,7 +184,7 @@ function WayOf({ way, names }: { way: Way; names: Names }) {
   return (
     <li>
       <b>{t(`role.${way.lane}`)}</b>
-      <b className={way.call ?? 'none'}>{t(way.call ? `jungle.call.${way.call}` : 'laneMap.few')}</b>
+      <b className={way.call ?? 'unsaid'}>{t(way.call ? `jungle.call.${way.call}` : 'laneMap.few')}</b>
       {said.length > 0 && <small>{said.map((each, i) => [i > 0 && ' · ', each])}</small>}
     </li>
   )

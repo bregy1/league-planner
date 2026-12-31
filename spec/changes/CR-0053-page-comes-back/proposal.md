@@ -1,6 +1,6 @@
 # CR-0053 The page comes back after a crash
 
-- **Type:** change · **Status:** approved · **Opened:** 2026-12-31
+- **Type:** change · **Status:** verified · **Opened:** 2026-12-31
 - **Intent:** After a crash of the page the window is not blank until the next start: the page is loaded again by itself.
 
 ## Why
@@ -23,3 +23,4 @@ None.
 ## History
 
 - 2026-12-31 opened and approved: small addition by Claude, reported to the boss
+- 2026-12-31 verified

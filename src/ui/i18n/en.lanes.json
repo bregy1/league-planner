@@ -22,6 +22,7 @@
   "laneMap.line": "{{lane}}: {{call}}, {{us}} : {{them}}.",
   "laneMap.line.few": "{{lane}}: too few games.",
   "laneMap.row": "{{call}} {{us}} : {{them}}",
+  "laneMap.row.few": "lane: too few games",
   "laneMap.volatile": "volatile",
   "laneMap.volatile.hint": "From the champion labels.",
   "laneMap.shoves.us": "we have prio until 10",

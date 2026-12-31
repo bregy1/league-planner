@@ -47,6 +47,7 @@ Short, factual, on the player's side, without praise or blame. "You rate yoursel
 - No basics and no advice every player gives themselves. A hint explains how the app gets a number, never what a League term means.
 - One line where one line is enough. What is unsure stays marked as unsure: short is no reason to sound certain.
 - German uses the same English terms, as German players do: "Bot hat Prio", "Countergank", "outscaled".
+- German percent signs have a space that never breaks before them, so the sign stays with its number.
 - Setup, settings, errors and everything about data and accounts stay in plain words.
 
 ## Look and feel

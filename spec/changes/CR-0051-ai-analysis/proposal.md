@@ -1,6 +1,6 @@
 # CR-0051 AI analysis of the two teams
 
-- **Type:** baseline · **Status:** approved · **Opened:** 2026-12-31
+- **Type:** baseline · **Status:** verified · **Opened:** 2026-12-31
 - **Intent:** Face-off gets a part "AI analysis": the app writes a prompt with both teams, the player gives it to any AI and pastes the answer, and the app shows it beside the stored results.
 
 ## Why
@@ -37,3 +37,4 @@ ASK-001 to ASK-005.
 ## History
 
 - 2026-12-31 opened and approved: the boss asked for it on 2026-12-29 and wants the work to go on overnight; they look at it in the running app
+- 2026-12-31 verified
