@@ -20,7 +20,7 @@ One online database, which every app reaches by itself. It is a cache: every app
   - **S2** Given a database of a newer version of the app, then the page says that this app has to be updated, and nothing is written.
   - **S3** Given an app built from the public code, then it has no login and works alone, and the page says so.
   - **S4** Given something in the database that is not in the expected form, then it is left out, and the rest works.
-  - **S5** Given the login is used by somebody else, then nothing can be deleted or emptied with it.
+  - **S5** Given the login is used by somebody else, then nothing can be deleted or emptied with it, a stored match cannot be changed, and an entry that was overwritten can be brought back.
 
 ### TEAM-003 Say who I am
 - **Status:** draft · **Priority:** MVP · **Since:** —
@@ -103,7 +103,7 @@ One online database, which every app reaches by itself. It is a cache: every app
 ## Needed from the boss before anything is built
 
 1. An account at Neon: opened by the boss on 2026-12-31.
-2. To try with it: a login that can read, add and change but not delete, how many hours five apps use, and what Riot says about a shared database.
+2. To try with it: a login that can read, add and change but not delete (**tried on 2026-12-31, works**, ADR-0014); how many hours five apps use; and what Riot says about a shared database.
 3. OP.GG's answer whether friends may use the interface, and an installer (`features.md`, slice 7).
 
 ## To settle before it is built
@@ -111,7 +111,7 @@ One online database, which every app reaches by itself. It is a cache: every app
 Preview: `spec/design/mockups/sharing.html` (2026-12-31, not seen by the boss yet). Drawing it showed what the requirements above leave open.
 
 1. **No codes any more** (ADR-0014): the preview still shows them.
-2. **How often the apps exchange** is not said (TEAM-004). It decides how many of the free hours are used, because the database sleeps when nobody asks. Proposal: at the start, after loading, with "Update", every 10 minutes while the app is in front, and every 2 seconds only during a live draft.
+2. **How often the apps exchange** is not said (TEAM-004). It decides how many of the free hours are used, because the database sleeps when nobody asks. Proposal: at the start, after loading, with "Update", every 10 minutes while the app is in front, and every 2 seconds only during a live draft. The free plan has 100 hours of the size 1, and the project may grow up to size 2 by itself, which would use them up in 50 hours. Held at the smallest size (0.25) they last 400 hours a month, more than 13 a day; this setting has to be made before the friends start.
 3. **What one change is** (TEAM-007.S1): proposal: one player of a team, one entry of a pool, one label of a champion, one rule, one match. Who changed something without connection and was overtaken reads it once.
 4. **Two people write a live draft** when the first one loses the connection and somebody takes over (TEAM-008). Proposal: the draft of whoever took over counts, the other one is kept as a copy. Closing a live match closes it for the person who does it; only the one who writes ends it for all.
 5. **Deleting a person** (TEAM-010): the next load would bring the account back, the list of deleted things has to be emptied of it as well, and an app that never starts again keeps its copy. Proposal: the shared database keeps a list of accounts that nobody loads any more, and the page says what it cannot reach.

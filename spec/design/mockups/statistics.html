@@ -1,0 +1,580 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strengths and weaknesses, mockup</title>
+<style>
+/* The second address is for a working copy under .claude/worktrees, which has no node_modules of its own. */
+@font-face{font-family:'IBM Plex Sans';font-weight:400;src:url('../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2'),url('../../../../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2')}
+@font-face{font-family:'IBM Plex Sans';font-weight:500;src:url('../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-500-normal.woff2'),url('../../../../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-500-normal.woff2')}
+@font-face{font-family:'IBM Plex Sans';font-weight:600;src:url('../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2'),url('../../../../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2')}
+@font-face{font-family:'IBM Plex Mono';font-weight:400;src:url('../../../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2'),url('../../../../../../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2')}
+@font-face{font-family:'IBM Plex Mono';font-weight:500;src:url('../../../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2'),url('../../../../../../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2')}
+/* Shell and values as in the app (spec/design/tokens.md, src/ui/style.css). No text under 12 px. */
+:root {
+  --ground: #08090d; --frame: #0f1217; --panel: #14181f; --head: #262d39; --raise: #262c36;
+  --line: #232a35; --line-strong: #4b5566; --ink: #e9ebee; --ink-dim: #a9b2bf; --ink-head: #dfe3ea; --ink-mute: #8791a0;
+  --good: #4ba0ff; --bad: #fc6165; --won: #6fe39a; --lost: #ff9497; --active: #14514a; --accent: #2cc0a6;
+  color-scheme: dark; font: 400 13px/1.45 'IBM Plex Sans', sans-serif; color: var(--ink); background: var(--ground);
+}
+* { box-sizing: border-box; }
+body, h1, h2, h3, p, ul, ol, dl, dd { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+h1 { font-size: 20px; font-weight: 600; line-height: 1.2; } h2 { font-size: 13.5px; font-weight: 600; }
+button, select, input { font: inherit; color: var(--ink); background: var(--raise); border: 1px solid var(--line-strong); border-radius: 3px; height: 28px; padding: 0 10px; }
+button { cursor: pointer; white-space: nowrap; } button:hover:enabled { border-color: #8791a0; } button:disabled { cursor: default; color: var(--ink-dim); }
+button.quiet { background: none; border-color: transparent; color: var(--ink-dim); } button.quiet:hover { color: var(--ink); border-color: var(--line-strong); }
+select { padding: 0 6px; }
+input[type=checkbox] { width: 14px; height: 14px; margin: 0; accent-color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+small { font-size: 12px; } .dim { color: var(--ink-dim); } .good { color: var(--good); } .bad { color: var(--bad); }
+.said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+[data-page] { --page: #2cc0a6; --page-ground: #0f3b36; }
+[data-page=pool] { --page: #a78bfa; --page-ground: #2f2558; } [data-page=counter] { --page: #f0914d; --page-ground: #472a12; }
+[data-page=blind] { --page: #5fcbe0; --page-ground: #123c47; } [data-page=reality] { --page: #a9d15e; --page-ground: #2d3b13; }
+[data-page=team], [data-area=team] [data-page] { --page: #e07fd3; --page-ground: #4a2045; }
+.symbol { flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+body { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+.preview { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 5px 10px; font-size: 12px; color: var(--ink-dim); background: #000; border-bottom: 1px dashed #8791a0; }
+.preview label { display: flex; align-items: center; gap: 6px; } .preview button, .preview select { height: 24px; padding: 0 8px; font-size: 12px; }
+.shell { flex: 1; min-height: 0; display: grid; grid-template: 'side page' minmax(0, 1fr) 'status status' auto / 204px minmax(0, 1fr); }
+.shell[data-area=team] { --active: #5a2354; --accent: #e07fd3; }
+.side { grid-area: side; display: flex; flex-direction: column; min-height: 0; padding: 10px 8px; background: var(--frame); border-right: 1px solid var(--line); overflow: hidden; }
+.side h2 { padding: 4px 8px; font-size: 12px; font-weight: 500; color: var(--ink-mute); } .nav + h2 { margin-top: 8px; }
+.areas { display: grid; flex: none; grid-template-columns: 1fr 1fr; margin-bottom: 6px; } .areas button { color: var(--ink-dim); background: none; border-radius: 3px 0 0 3px; } .areas button + button { margin-inline-start: -1px; border-radius: 0 3px 3px 0; }
+.areas [aria-pressed=true] { position: relative; color: var(--ink); background: var(--active); border-color: var(--accent); }
+.nav { flex: none; display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border-radius: 3px; text-decoration: none; color: var(--ink-dim); }
+a.nav:hover { color: var(--ink); } .nav .symbol { width: 20px; height: 20px; padding: 1px; color: var(--page); }
+.nav[aria-current] { font-weight: 600; color: var(--ink); background: var(--page-ground); box-shadow: inset 3px 0 var(--page); }
+.nav[aria-current] .symbol, .pageName .symbol { color: #0b0d12; background: var(--page); border-radius: 3px; }
+.people { display: flex; flex-direction: column; gap: 4px; flex: 0 1 auto; min-height: 90px; margin-top: auto; padding-top: 6px; } .people header { display: flex; align-items: center; justify-content: space-between; } .people .quiet { flex: none; height: 24px; padding: 0 8px; text-align: start; }
+.people ul { display: grid; gap: 4px; min-height: 0; padding: 3px; overflow-y: auto; scrollbar-width: thin; }
+.who { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto 18px; align-items: center; gap: 0 8px; padding: 3px 4px 3px 8px; background: var(--head); border: 1px solid var(--line); border-radius: 3px; }
+.who.off { background: none; } .who .name { height: 22px; padding: 0; overflow: hidden; text-align: start; text-overflow: ellipsis; background: none; border: 0; } .who .name:hover { text-decoration: underline; }
+.who.off .name { color: var(--ink-mute); } .who .dots { width: 18px; height: 22px; padding: 0; background: none; border: 0; color: var(--ink-dim); }
+.who .more { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 0 8px; font-size: 12px; color: var(--ink-dim); }
+.smurf { display: inline-block; padding: 0 5px; line-height: 17px; font-size: 12px; font-weight: 500; white-space: nowrap; color: #ffd9a0; background: #5b3a0c; border-radius: 3px; }
+.status { grid-area: status; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 18px; padding: 3px 14px; font-size: 12px; color: var(--ink-dim); background: var(--frame); border-top: 1px solid var(--line); }
+.status .end { margin-inline-start: auto; display: flex; gap: 8px; } .status button { height: 22px; font-size: 12px; }
+.source::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-inline-end: 6px; border-radius: 50%; border: 1px solid var(--ink-mute); } .source.works::before { background: #2cc0a6; border-color: #2cc0a6; }
+
+.preview .blocksPick { display: inline-flex; gap: 3px; } .preview .blocksPick button { width: 26px; padding: 0; font-weight: 600; color: var(--ink-dim); } .preview .blocksPick button[aria-pressed=true] { color: #14120a; background: #eac54a; border-color: #eac54a; } .preview .blocksPick button[aria-pressed=false] { text-decoration: line-through; }
+/* The line above every block: letter, advice, reason. Only in the preview. */
+.pv { display: flex; align-items: baseline; gap: 8px; min-width: 0; margin-bottom: 4px; padding: 2px 8px 2px 2px; font-size: 12px; color: var(--ink-dim); background: #000; border: 1px dashed #6b7483; border-radius: 3px; }
+.pv > b { flex: none; width: 20px; text-align: center; font-size: 13px; color: #14120a; background: #eac54a; border-radius: 2px; } .pv > strong { flex: none; color: var(--ink); } .pv button, .pv select { height: 22px; margin-inline-start: auto; font-size: 12px; }
+
+.page { grid-area: page; min-width: 0; overflow: hidden auto; scrollbar-width: thin; display: flex; flex-direction: column; gap: 12px; padding: 0 14px 14px; }
+.page > * { flex: none; }
+.playerTabs { display: flex; gap: 2px; margin: 0 -14px -12px; padding: 5px 14px 0; background: var(--ground); }
+.playerTabs > span { display: flex; align-items: center; min-width: 0; border: 1px solid var(--line); border-bottom: 0; border-radius: 3px 3px 0 0; color: var(--ink-dim); }
+.playerTabs > span > b { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 10px; font-weight: 400; }
+.playerTabs > span.on { color: var(--ink); background: #4a2045; border-color: #e07fd3; } .playerTabs button { height: 26px; padding: 0 8px; }
+
+.hero { position: relative; margin: 0 -14px; padding: 0 14px 12px; overflow: hidden; background: #0b0d18; container-type: inline-size; }
+.hero > :not(.artwork) { position: relative; }
+.artwork { position: absolute; top: 0; right: 0; width: min(900px, 68%); height: 100%; object-fit: cover; object-position: 50% 22%; mask-image: linear-gradient(90deg, transparent, #000 55%); }
+.top { display: flex; align-items: center; gap: 4px 12px; min-height: 46px; margin: 0 -14px; padding: 4px 14px; background: linear-gradient(90deg, var(--page-ground), transparent 62%); border-bottom: 2px solid var(--page); box-shadow: inset 4px 0 var(--page); }
+.pageName { display: flex; align-items: center; gap: 10px; min-width: 0; } .pageName .symbol { width: 28px; height: 28px; padding: 4px; } .pageName h1 { color: var(--page); white-space: nowrap; }
+.pageName .outer { font-size: 15px; font-weight: 600; color: var(--page); } .pageName h1.in { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
+.pageName .back { border-color: var(--page); }
+.hint { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 2px 6px; color: #c3cad4; background: rgb(11 13 24 / 0.82); border-radius: 3px; }
+.filters { flex: none; display: flex; gap: 6px; margin-inline-start: auto; }
+
+.sumOf { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 7px; font-size: 12px; font-weight: 500; color: #ffe9a8; background: #3d3310; border: 1px solid #b8962e; border-radius: 3px; white-space: nowrap; cursor: help; } .sumOf svg { width: 14px; height: 14px; }
+
+/* A: the first weakness is the one large number of the page. */
+.first { max-width: 1640px; padding-top: 10px; } .firstHead { display: flex; align-items: center; gap: 8px; } .first h2 { padding: 1px 8px; font-size: 13.5px; background: rgb(11 13 24 / 0.86); border-radius: 3px; }
+.firstRow { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 10px; align-items: stretch; max-width: 1640px; margin-top: 4px; }
+.firstRow.one { grid-template-columns: minmax(0, 760px); } @container (max-width: 900px) { .firstRow { grid-template-columns: minmax(0, 1fr); } }
+.main { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 16px; align-items: center; padding: 8px 14px; background: rgb(11 13 24 / 0.86); border-left: 3px solid var(--bad); border-radius: 4px; } .main.calm { border-left-color: var(--line-strong); }
+.big { font: 500 46px/1 'IBM Plex Mono', monospace; letter-spacing: -0.04em; text-align: end; } .big small { display: block; margin-top: 4px; font: 400 12px/1.2 'IBM Plex Sans', sans-serif; letter-spacing: 0; color: #c3cad4; }
+.call { font-size: 15px; font-weight: 600; line-height: 1.3; } .main .call { font-size: 18px; }
+.facts { display: flex; flex-wrap: wrap; gap: 2px 16px; margin-top: 4px; font-size: 12.5px; color: #c3cad4; } .facts b { font: 500 12.5px 'IBM Plex Mono', monospace; color: var(--ink); } .facts b.good { color: var(--good); } .facts b.bad { color: var(--bad); } .facts > span { white-space: nowrap; }
+.next { display: grid; gap: 6px; align-content: stretch; } .next > li { display: grid; align-content: center; padding: 6px 12px; background: rgb(11 13 24 / 0.86); border-left: 3px solid var(--bad); border-radius: 4px; }
+.pick { height: auto; padding: 0; text-align: start; white-space: normal; background: none; border: 0; font-weight: inherit; } .pick:hover { text-decoration: underline; }
+.meter { width: 220px; height: 8px; accent-color: var(--accent); } .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+
+.bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; margin: -12px -14px 0; padding: 0 14px; background: var(--frame); border-bottom: 1px solid var(--line); }
+.queues { display: flex; gap: 2px; } .queues button { height: 34px; padding: 0 12px; color: var(--ink-dim); background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; }
+.queues button:hover { color: var(--ink); } .queues button[aria-pressed=true] { color: var(--ink); font-weight: 600; border-bottom-color: var(--page); background: var(--page-ground); }
+.queues button span { margin-inline-start: 6px; font: 400 12px 'IBM Plex Mono', monospace; color: var(--ink-dim); } .queues button:focus-visible { outline-offset: -2px; }
+.roleSwitch { margin-inline-start: auto; } .roleSwitch button { display: inline-flex; align-items: center; gap: 5px; padding: 0 8px; } .roleSwitch i { font: 400 12px 'IBM Plex Mono', monospace; }
+
+.blocks { display: grid; gap: 12px; max-width: 1640px; width: 100%; container-type: inline-size; }
+.pair { display: grid; gap: 12px; align-items: start; min-width: 0; } .pair > section, .blocks > section { min-width: 0; }
+@container (min-width: 1000px) { .pair.be { grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr); } .pair.cd { grid-template-columns: minmax(0, 0.68fr) minmax(0, 1fr); } }
+.panel { background: var(--panel); border-radius: 4px; overflow: hidden; container-type: inline-size; }
+.panel > header { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; min-height: 36px; padding: 4px 12px; background: var(--head); }
+.panel > header small { color: var(--ink-head); } .panel > header .end { margin-inline-start: auto; }
+.champs { --panel: #1b1735; --head: #43358c; --line: #302a55; } .foes { --panel: #291811; --head: #8a3d1c; --line: #45291c; --raise: #3d241a; } .when { --panel: #0c262e; --head: #125a6b; --line: #1b414c; --raise: #17404c; } .squad { --head: #4a2045; }
+.say { padding: 7px 12px; border-bottom: 1px solid var(--line); } .say b { font-weight: 600; } .foot { padding: 6px 12px; font-size: 12px; color: var(--ink-dim); border-top: 1px solid var(--line); }
+.foot summary { cursor: pointer; } .foot summary:hover { color: var(--ink); } .foot details p { margin-top: 4px; max-width: 86ch; } .note { padding: 14px; color: var(--ink-dim); }
+
+table { width: 100%; border-collapse: collapse; } th, td { height: 28px; padding: 0 5px; text-align: start; font-weight: 400; border-bottom: 1px solid var(--line); white-space: nowrap; }
+tr > :first-child { padding-inline-start: 12px; } tr > :last-child { padding-inline-end: 12px; } tbody:last-child tr:last-child > * { border-bottom: 0; }
+thead th { height: 27px; font-size: 12px; line-height: 1.15; color: var(--ink-dim); } .number { text-align: end; } td.number { font-family: 'IBM Plex Mono', monospace; font-size: 12px; }
+.champion { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; } .portrait { flex: none; width: 22px; height: 22px; border-radius: 2px; background: var(--raise); }
+.role { display: inline-grid; } .role svg { width: 18px; height: 18px; }
+.pickone { display: inline-flex; } .pickone button { position: relative; border-radius: 0; color: var(--ink-dim); } .pickone button + button { margin-inline-start: -1px; } .pickone > :first-child { border-radius: 3px 0 0 3px; } .pickone > :last-child { border-radius: 0 3px 3px 0; }
+.pickone [aria-pressed=true] { z-index: 1; color: var(--ink); background: var(--active); border-color: var(--accent); }
+
+/* B: one scale for all measures. The centre line runs through every row. */
+.measures { table-layout: fixed; } .measures col.g { width: 80px; } .measures col.m { width: 132px; } .measures col.v { width: 48px; } .measures col.w { width: 56px; } .measures col.s { width: 80px; }
+.measures tbody + tbody th, .measures tbody + tbody td { border-top: 0; } .measures tbody tr:last-child > * { border-bottom-color: var(--line-strong); } .measures .grp { vertical-align: top; padding-top: 5px; font-size: 12px; color: var(--ink-dim); border-bottom-color: var(--line-strong); }
+.measures tr[data-measure] { cursor: pointer; } .measures tr[data-measure]:hover > :not(.grp) { background: #1c222c; } .measures tr.on > :not(.grp) { background: var(--raise); } .measures tr.on > .name { box-shadow: inset 3px 0 var(--page); }
+.measures .name { padding-inline-start: 10px; } .measures .pick { width: 100%; height: 24px; white-space: nowrap; } .measures tr.on .pick { font-weight: 600; }
+.plot { position: relative; height: 28px; padding: 0 !important; overflow: hidden; background-clip: padding-box; } .plot::before { content: ''; position: absolute; inset: 0 auto; left: calc(50% - var(--band)); width: calc(2 * var(--band)); background: #ffffff0d; } .plot::after { content: ''; position: absolute; inset: 0 auto; left: 50%; width: 1px; background: #8791a0; }
+.plot > i { position: absolute; z-index: 1; top: 50%; } .range { height: 4px; margin-top: -2px; border-radius: 2px; background: #6b7687; } .dot { width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 50%; background: #a9b2bf; box-shadow: 0 0 0 2px var(--panel); }
+.plot.good .range { background: color-mix(in srgb, var(--good) 55%, transparent); } .plot.good .dot { background: var(--good); } .plot.bad .range { background: color-mix(in srgb, var(--bad) 55%, transparent); } .plot.bad .dot { background: var(--bad); }
+.scale { display: flex; justify-content: space-between; } .scale > :nth-child(2) { position: absolute; left: 50%; transform: translateX(-50%); } th.scaled { position: relative; } .scale .full { display: none; } @container (min-width: 760px) { .scale .full { display: inline; } }
+.word { font-size: 12px; color: var(--ink-dim); } .word.good { color: var(--good); } .word.bad { color: var(--bad); }
+.keys { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; margin-bottom: 2px; } .keys span { display: inline-flex; align-items: center; gap: 6px; } .keys .band { width: 14px; height: 12px; background: #ffffff26; } .keys .range { width: 26px; } .keys .dot { position: relative; margin: 0; width: 10px; height: 10px; box-shadow: none; }
+
+.parts { display: flex; flex-wrap: wrap; gap: 2px 20px; } .parts > span { font-weight: 600; } .parts .word { font-size: 13px; font-weight: 400; }
+
+/* C and D */
+.versus { table-layout: fixed; } .versus col.c { width: 122px; } .versus col.r { width: 58px; } .versus col.n { width: 40px; } .versus col.gd { width: 62px; } .versus a { color: var(--ink); text-decoration: none; } .versus a:hover { text-decoration: underline; } .versus tbody tr:hover > * { background: var(--raise); }
+.versus .sub th { height: 24px; font-size: 12px; font-weight: 600; color: var(--ink-dim); } .diverge { position: relative; height: 28px; padding: 0 !important; } .diverge::after { content: ''; position: absolute; inset: 0 auto; left: 50%; width: 1px; background: #b0a59f; }
+.diverge i { position: absolute; top: 10px; height: 8px; } .diverge i.good { left: 50%; background: var(--good); border-radius: 0 3px 3px 0; } .diverge i.bad { right: 50%; background: var(--bad); border-radius: 3px 0 0 3px; }
+.minor td, .minor th { height: 25px; } .minor .portrait { width: 18px; height: 18px; } .minor .diverge { height: 25px; } .minor .diverge i { top: 9px; height: 7px; }
+.matrix { table-layout: fixed; } .matrix .who1 { width: 122px; } .matrix .n1 { width: 52px; } .matrix .lead1 { width: 0; } @container (min-width: 1000px) { .matrix .lead1 { width: 190px; } } .matrix th, .matrix td { padding: 0 3px; } .matrix td { text-align: center; border-inline-start: 1px solid var(--line); font: 400 12px 'IBM Plex Mono', monospace; color: var(--ink-mute); } .matrix td.n { border-inline-start: 0; text-align: end; color: var(--ink); padding-inline-end: 8px; } .matrix td.hit { color: var(--ink); font-weight: 500; background: color-mix(in srgb, var(--tone) var(--strength), transparent); }
+.matrix thead th { height: 36px; text-align: center; padding: 0 1px; border-inline-start: 1px solid var(--line); white-space: normal; } .matrix thead th:nth-child(-n+2) { border: 0; border-bottom: 1px solid var(--line); text-align: start; } .matrix thead th:nth-child(2) { text-align: end; padding-inline-end: 8px; } .matrix .pick { font-size: 12px; line-height: 1.15; text-align: center; color: var(--ink-dim); } .matrix thead th.on .pick { color: var(--ink); font-weight: 600; } .matrix .on { box-shadow: inset 1px 0 var(--page), inset -1px 0 var(--page); } .matrix thead .on { box-shadow: inset 1px 0 var(--page), inset -1px 0 var(--page), inset 0 2px var(--page); }
+.matrix tr > :first-child { padding-inline-start: 12px; } .matrix tr.all th, .matrix tr.all td { border-bottom-color: var(--line-strong); font-weight: 500; } .matrix .top1 { outline: 2px solid var(--ink); outline-offset: -3px; } .matrix .lead { text-align: start; font-family: inherit; color: var(--ink); padding-inline-start: 8px; } .matrix .na { color: var(--ink-mute); } .squad .lead, .squad th.leadHead { display: none; } @container (min-width: 1000px) { .squad .lead, .squad th.leadHead { display: table-cell; } }
+.cell { display: inline-block; width: 14px; height: 12px; border-radius: 2px; }
+
+/* E */
+.trend { display: block; width: 100%; } .trend text { font: 400 12px 'IBM Plex Mono', monospace; fill: var(--ink-dim); } .trend .words { font-family: 'IBM Plex Sans', sans-serif; } .readout { min-height: 33px; }
+/* F */
+.kills { display: grid; grid-template-columns: minmax(0, 1fr) 190px; } @container (max-width: 640px) { .kills { grid-template-columns: minmax(0, 1fr); } }
+.kill { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1fr) minmax(0, 0.6fr); gap: 4px 16px; align-items: center; padding: 8px 12px; } .kill + .kill { border-top: 1px solid var(--line); } .kill small { display: block; color: var(--ink-dim); }
+.minutes { display: flex; align-items: flex-end; gap: 2px; height: 52px; } .minutes span { position: relative; flex: 1; display: grid; justify-items: center; align-items: end; height: 100%; font: 400 12px/14px 'IBM Plex Mono', monospace; color: var(--ink-dim); grid-template-rows: 1fr 14px; } .minutes i { width: 100%; max-width: 22px; background: var(--mark); border-radius: 3px 3px 0 0; }
+.halves { display: flex; gap: 2px; height: 9px; margin-bottom: 4px; } .halves i { background: var(--mark); } .halves i + i { opacity: 0.45; } .map { display: block; width: 166px; margin: 10px auto 4px; } .map text { font: 400 12px 'IBM Plex Sans', sans-serif; fill: var(--ink); paint-order: stroke; stroke: #0a1c22; stroke-width: 4px; }
+.shape { display: inline-block; width: 9px; height: 9px; margin-inline-end: 6px; background: var(--mark); border-radius: 50%; } .shape.solo { border-radius: 0; transform: rotate(45deg) scale(0.85); }
+.offer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 12px; }
+@media (max-width: 1100px) { .shell { grid-template-columns: 180px minmax(0, 1fr); } .status { gap: 2px 12px; } .queues button { padding: 0 9px; } .roleSwitch button { padding: 0 7px; } .roleSwitch button > span:not(.role) { display: none; } }
+</style>
+</head>
+<body>
+<div class="preview" id="preview"></div>
+<div class="shell" id="shell">
+  <nav class="side" aria-label="Pages"><div id="pages" style="display:contents"></div><section class="people" id="people" aria-label="Accounts"></section></nav>
+  <main class="page" id="page" data-page="statistics"></main>
+  <footer class="status" id="status"></footer>
+</div>
+<p class="said" role="status" id="say"></p>
+<script>
+'use strict'
+const RN = { TOP: 'Top', JUNGLE: 'Jungle', MIDDLE: 'Mid', BOTTOM: 'Bot', UTILITY: 'Support' }
+/* Names and pictures come from Data Dragon. */
+const FILES = { 'Jarvan IV': 'JarvanIV', "Bel'Veth": 'Belveth', "Kai'Sa": 'Kaisa', "Kha'Zix": 'Khazix', LeBlanc: 'Leblanc', Wukong: 'MonkeyKing', 'Renata Glasc': 'Renata' }
+const file = (c) => FILES[c] ?? c.replace(/[ '.]/g, '')
+const img = (c) => `<img class="portrait" alt="" src="https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/${file(c)}.png">`
+const splash = (c) => `<img class="artwork" alt="" src="https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${file(c)}_0.jpg">`
+const pic = (c) => `<span class="champion">${img(c)}<span>${c}</span></span>`
+const svg = (inside) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">${inside}</svg>`, faint = 'stroke-opacity=".32"'
+const ICON = {
+  TOP: svg(`<path ${faint} d="M21 8v13H8"/><path stroke-width="4" d="M3 20V3h17"/>`), JUNGLE: svg('<path fill="currentColor" stroke="none" transform="scale(.706)" d="M25,3c-2.128,3.3-5.147,6.851-6.966,11.469A42.373,42.373,0,0,1,20,20a27.7,27.7,0,0,1,1-3C21,12.023,22.856,8.277,25,3ZM13,20c-1.488-4.487-4.76-6.966-9-9,3.868,3.136,4.422,7.52,5,12l3.743,3.312C14.215,27.917,16.527,30.451,17,31c4.555-9.445-3.366-20.8-8-28C11.67,9.573,13.717,13.342,13,20Zm8,5a15.271,15.271,0,0,1,0,2l4-4c0.578-4.48,1.132-8.864,5-12C24.712,13.537,22.134,18.854,21,25Z"/>'),
+  MIDDLE: svg(`<path ${faint} d="M3 14V3h11M21 10v11H10"/><path stroke-width="4" d="M4 20 20 4"/>`), BOTTOM: svg(`<path ${faint} d="M3 16V3h13"/><path stroke-width="4" d="M4 21h17V4"/>`),
+  UTILITY: svg('<path fill="currentColor" stroke="none" d="M12 2l3 3-3 4-3-4zM1 7h7l3 4-2 3-3-1 1-2zM23 7h-7l-3 4 2 3 3-1-1-2zM12 11l3 9-3 3-3-3z"/>'),
+}
+const roleIcon = (r) => `<span class="role" title="${RN[r]}">${ICON[r]}</span>`
+const sym = (d) => `<svg class="symbol" viewBox="0 0 20 20" aria-hidden="true">${d}</svg>`
+const D = {
+  overview: '<path d="M3 15a7.5 7.5 0 1 1 14 0"/><path d="M10 13l3.2-4.4"/><circle cx="10" cy="13.4" r="1.5" fill="currentColor"/>',
+  statistics: '<path d="M4 16.5v-5M8 16.5V7M12 16.5v-7M16 16.5v-13" stroke-width="2.4"/>',
+  pool: '<rect x="3" y="3" width="6" height="6" rx="1" fill="currentColor"/><rect x="11.5" y="3" width="5.5" height="6" rx="1"/><rect x="3" y="11.5" width="6" height="5.5" rx="1"/><rect x="11.5" y="11.5" width="5.5" height="5.5" rx="1" fill="currentColor"/>',
+  counter: '<path d="M3.5 3.5l10 10M16.5 3.5l-10 10M10.8 15.8l5-5M4.2 10.8l5 5M14 14l2.8 2.8M6 14l-2.8 2.8"/>',
+  blind: '<path d="M2.5 8c2 3 4.6 4.3 7.5 4.3s5.5-1.3 7.5-4.3"/><path d="M4.7 11l-1.7 2.3M8 12.3l-.7 2.9M12 12.3l.7 2.9M15.3 11l1.7 2.3"/>',
+  reality: '<path d="M4.5 2.5h11M4.5 17.5h11M6 2.5c0 4 1.5 5.5 4 7.5 2.5-2 4-3.5 4-7.5M6 17.5c0-4 1.5-5.5 4-7.5 2.5 2 4 3.5 4 7.5"/>',
+  teams: '<circle cx="7.5" cy="7" r="2.7"/><path d="M2.5 16c0-3 2.2-4.8 5-4.8s5 1.8 5 4.8M13 4.6a2.7 2.7 0 0 1 0 5M14.5 11.6c1.9.6 3 2.2 3 4.4"/>',
+  faceoff: '<path d="M10 3v14M3 5l5 5-5 5zM17 5l-5 5 5 5z"/>', synergies: '<circle cx="7.5" cy="10" r="4.5"/><circle cx="12.5" cy="10" r="4.5"/>',
+  matches: '<path d="M6 3h8v4a4 4 0 0 1-8 0zM6 4H3.5c0 2.5 1 3.8 3 4M14 4h2.5c0 2.5-1 3.8-3 4M10 11v3.5M6.5 17h7"/>',
+  labels: '<path d="M3 3h6.5l7.5 7.5-6.5 6.5L3 9.5z"/><circle cx="7" cy="7" r="1"/>', calc: '<path d="M15 5V3H5l5 7-5 7h10v-2"/>',
+}
+const NAV = {
+  solo: [['Analyse', [['overview', 'Profile'], ['statistics', 'Strengths']]], ['Champions', [['pool', 'Champion pool'], ['counter', 'Counter pick'], ['blind', 'Blind pick']]], ['Me', [['reality', 'Reality check']]]],
+  team: [['Prepare', [['teams', 'Teams'], ['faceoff', 'Face-off'], ['synergies', 'Synergies'], ['matches', 'Matches']]], ['Library', [['labels', 'Champion labels'], ['calc', 'How it is calculated']]]],
+}
+const LINKS = { overview: 'profile.html', counter: 'counters.html', blind: 'blind-pick.html' }
+const nav = (team) => `<div class="areas" role="group" aria-label="Area"><button data-k="area own" data-view="own" aria-pressed="${!team}">Solo</button><button data-k="area player" data-view="player" aria-pressed="${team}">Team</button></div>${NAV[team ? 'team' : 'solo'].map(([group, list]) => `<h2>${group}</h2>${list.map(([k, name]) => { const inner = `${sym(D[k])}<span>${name}</span>`; return k === (team ? 'teams' : 'statistics') ? `<a class="nav" data-page="${k}" href="#" aria-current="page">${inner}</a>` : LINKS[k] ? `<a class="nav" data-page="${k}" href="${LINKS[k]}">${inner}</a>` : `<span class="nav" data-page="${k}">${inner}</span>` }).join('')}`).join('')}`
+
+/* ---- The ten measures (notes/2026-12-31-strengths.md) ----
+   worth: win chance in points for one usual swing of a game, at most 15. base and swing: average of the lane opponents and the
+   usual spread of one game, per role; rough orders of size, not measured. Every player and game is invented. low: fewer is better. both: the call names both numbers. */
+const ROLES = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY']
+const per = (role, list) => list[ROLES.indexOf(role)]
+const M = [
+  { id: 'lane', both: true, group: 'Lane', name: 'Lane clearly won', short: 'Lane won', unit: '%', dec: 0, worth: 11.5, base: [18, 10, 11, 12, 8], swing: [60, 45, 45, 50, 40], tip: 'Games with Riot’s own mark for a clear gold and XP lead out of lane', call: (g, me, foe) => `Lane: clear win in ${me}%, your opponents ${foe}%` },
+  { id: 'early', group: 'Lane', name: 'Early takedowns', short: 'Early TD', unit: 'a game', dec: 1, worth: 11.3, base: [3, 5.5, 4, 5.5, 6], swing: [3.5, 4.5, 4, 4.5, 5], tip: 'Kills and assists in the early game, as Riot counts them', call: (g) => `Early takedowns: ${g} fewer than your opponents, every game` },
+  { id: 'cs10', group: 'Lane', name: 'CS at 10', short: 'CS at 10', unit: 'CS', dec: 1, worth: 12.1, base: [70, 70, 75, 65, null], swing: [20, 14, 17, 17, null], tip: 'CS after 10 minutes', call: (g) => `CS first 10: ${Math.round(g)} behind your opponents, every game` },
+  { id: 'solo', group: 'Lane', name: 'Solo kills', short: 'Solo kills', unit: 'a game', dec: 1, worth: 10, base: [2.5, null, 2, 0.9, null], swing: [3.5, null, 3, 1.5, null], tip: 'Own solo kills in the whole game. Top, mid and bot only', call: (g) => `Solo kills: ${g} fewer than your opponents, every game` },
+  { id: 'csm', group: 'Mid to late', name: 'CS/min after 10', short: 'CS/min', unit: 'a minute', dec: 1, worth: 15, base: [7, 6.5, 7, 8, null], swing: [2, 2.5, 2, 2, null], tip: 'CS per minute from minute 10 on', call: (g) => `CS after 10: ${g} a minute behind, ${Math.round(g * 20)} CS by 30` },
+  { id: 'vis', both: true, group: 'Vision', name: 'Vision score/min', short: 'Vision', unit: 'a minute', dec: 2, worth: 6.3, base: [0.75, 0.9, 0.7, 0.65, 2.5], swing: [0.3, 0.4, 0.35, 0.3, 0.7], tip: 'Vision score per minute', call: (g, me, foe) => `Vision score low: ${me} a minute, your opponents ${foe}` },
+  { id: 'pink', both: true, group: 'Vision', name: 'Control wards', short: 'Control wards', unit: 'a game', dec: 1, worth: 2.3, base: [0.6, 1.5, 0.9, 0.6, 4], swing: [1.5, 2.5, 2, 1.5, 4], tip: 'Control wards placed', call: (g, me, foe) => `Control wards: ${me} a game, your opponents ${foe}` },
+  { id: 'clear', both: true, group: 'Vision', name: 'Wards cleared', short: 'Wards cleared', unit: 'a game', dec: 1, worth: 3.5, base: [2, 4, 2, 2.5, 7.5], swing: [2.5, 4, 2.5, 3, 5], tip: 'Enemy wards cleared', call: (g, me, foe) => `Wards cleared: ${me} a game, your opponents ${foe}` },
+  { id: 'deaths', group: 'Fights', name: 'Deaths', short: 'Fewer deaths', unit: 'a game', dec: 1, worth: 15, low: true, base: [6, 6, 6, 6.5, 6.5], swing: [4.5, 4.5, 4, 4, 4.5], tip: 'Deaths. Fewer is better, so fewer stands on the side of the strengths', call: (g) => `Deaths: ${g} more than your opponents, every game` },
+  { id: 'kp', both: true, group: 'Fights', name: 'Kill participation', short: 'KP', unit: '%', dec: 0, worth: 15, base: [35, 50, 45, 50, 55], swing: [21, 21, 21, 23, 21], tip: 'Share of the team’s kills with a kill or an assist', call: (g, me, foe) => `KP low: ${me}%, your opponents ${foe}%` },
+]
+const measuresOf = (role) => M.filter((m) => per(role, m.base) !== null)
+const RULE = { games: 40, distance: 0.15, errors: 2.5, both: 0.1 }
+
+/* ---- Invented players. d: distance to the lane opponent in usual swings of one game, over the season. ---- */
+const SHORT = { solo: 'Solo', flex: 'Flex', fives: 'Ranked 5s', tournament: 'Tournament' }
+const acc = (name, level, solo, g, smurf) => ({ name, level, solo, g, smurf })
+const PLAYERS = {
+  Halfmoon: { seed: 39, accounts: [acc('Halfmoon', 412, 'D2', { solo: 391, flex: 146, fives: 34, tournament: 21 }), acc('Brindle', 231, 'E1', { solo: 148, flex: 83 }), acc('Wick', 64, 'D3', { solo: 129 }, true)], role: 'MIDDLE', roles: {
+    MIDDLE: { d: { lane: 0.03, early: 0.23, cs10: -0.31, solo: 0.28, csm: -0.21, vis: -0.35, pink: -0.19, clear: -0.05, deaths: 0.2, kp: 0.08 }, lately: { cs10: -0.02, vis: 0.42, csm: -0.3 },
+      pool: { Ahri: [152, 56], Orianna: [68, 51], Viktor: [54, 48], Sylas: [46, 54], Syndra: [35, 49], Yasuo: [28, 57], Azir: [23, 48], Zilean: [20, 55], Hwei: [15, 47], Akali: [11, 45] },
+      off: { Ahri: { cs10: -0.1 }, Orianna: { cs10: -0.16, solo: -0.3, early: -0.1 }, Viktor: { cs10: -0.22, solo: -0.15 }, Sylas: { cs10: 0.36, solo: 0.25, csm: 0.1, kp: 0.15 }, Yasuo: { cs10: 0.4, solo: 0.3, deaths: -0.35 }, Akali: { cs10: 0.3, solo: 0.3 }, Zilean: { solo: -0.45, vis: 0.1, kp: 0.25 } } },
+    TOP: { d: { lane: -0.06, early: 0.12, cs10: -0.2, solo: 0.05, csm: -0.12, vis: -0.3, pink: -0.1, clear: 0.02, deaths: 0.12, kp: 0.2 }, pool: { Fiora: [60, 53], Gwen: [44, 55], Irelia: [40, 50], Riven: [32, 53], Aatrox: [14, 50], Jax: [12, 58], "K'Sante": [9, 44], Camille: [7, 57] } },
+    BOTTOM: { d: { lane: 0.02, early: 0.05, cs10: -0.24, solo: 0.22, csm: -0.08, vis: -0.22, pink: 0.02, clear: 0.05, deaths: 0.1, kp: -0.04 }, pool: { "Kai'Sa": [52, 52], Ezreal: [37, 51], Samira: [23, 57], Jhin: [15, 47], Lucian: [10, 50], Xayah: [6, 50] } },
+    UTILITY: { d: { lane: 0.04, early: 0.1, vis: -0.28, pink: -0.2, clear: -0.05, deaths: 0.08, kp: 0.05 }, pool: { Nautilus: [35, 54], Thresh: [27, 52], Pyke: [22, 55], Rakan: [15, 53], Karma: [10, 50], Leona: [7, 43] } },
+    JUNGLE: { d: { lane: -0.02, early: 0.1, cs10: -0.5, csm: -0.3, vis: -0.2, pink: -0.1, clear: 0, deaths: 0.05, kp: 0.1 }, pool: { Vi: [9, 56], Viego: [7, 43], 'Lee Sin': [4, 50], Graves: [3, 33] } } } },
+  Nightjar: { seed: 12, accounts: [acc('Nightjar', 288, 'D4', { solo: 128, flex: 48 }), acc('Nightjar two', 97, 'E1', { solo: 69 })], role: 'TOP', roles: {
+    TOP: { d: { lane: 0.05, early: -0.04, cs10: 0.06, solo: -0.07, csm: -0.09, vis: 0.04, pink: 0.08, clear: -0.06, deaths: 0.1, kp: -0.02 }, pool: { Ornn: [74, 54], Aatrox: [58, 48], Gnar: [36, 53], Malphite: [20, 60], Renekton: [14, 43], Jax: [12, 50] } },
+    MIDDLE: { d: { cs10: -0.1, vis: 0.05 }, pool: { Galio: [18, 56], Viktor: [13, 46] } } } },
+  Pico: { seed: 77, accounts: [acc('Pico', 340, 'D2', { solo: 121, flex: 69 })], role: 'JUNGLE', roles: {
+    JUNGLE: { d: { lane: 0.05, early: -0.25, cs10: 0.3, csm: 0.27, vis: -0.34, pink: -0.24, clear: 0.03, deaths: 0.21, kp: -0.24 }, lately: { kp: 0.1 }, pool: { Sejuani: [58, 57], Viego: [49, 51], Vi: [31, 58], 'Lee Sin': [18, 44], Graves: [12, 50] }, off: { Viego: { early: -0.2, kp: -0.1 }, Sejuani: { kp: 0.15, cs10: -0.1 } } },
+    TOP: { d: { cs10: 0.2 }, pool: { Gnar: [12, 50], Ornn: [10, 50] } } } },
+  Quillon: { seed: 8, accounts: [acc('Quillon', 176, 'D3', { solo: 84, flex: 43 })], role: 'BOTTOM', roles: {
+    BOTTOM: { past: 21, d: { lane: 0.12, early: 0.2, cs10: 0.25, solo: -0.1, csm: 0.1, vis: -0.3, pink: -0.15, clear: 0.1, deaths: -0.12, kp: 0.05 }, pool: { Jinx: [12, 58], Ashe: [8, 50], "Kai'Sa": [6, 50], Caitlyn: [5, 40] } },
+    MIDDLE: { d: { lane: 0.1, early: 0.05, cs10: 0.32, solo: 0.05, csm: 0.3, vis: -0.3, pink: -0.1, clear: 0, deaths: 0.05, kp: -0.1 }, pool: { Syndra: [38, 55], Orianna: [31, 52], Azir: [27, 48] } } } },
+  Tuck: { seed: 30, accounts: [acc('Tuck', 301, 'D3', { solo: 117, flex: 72 })], role: 'UTILITY', roles: {
+    UTILITY: { d: { lane: -0.04, early: -0.27, vis: 0.38, pink: 0.3, clear: -0.27, deaths: 0.06, kp: -0.25 }, lately: { early: -0.1 }, pool: { Thresh: [52, 54], Nautilus: [44, 55], Lulu: [31, 52], Nami: [24, 50], Rakan: [20, 45] }, off: { Lulu: { early: -0.15, kp: 0.2 }, Thresh: { kp: -0.15 } } },
+    BOTTOM: { d: { cs10: -0.2 }, pool: { Ashe: [18, 50] } } } },
+}
+/* [champion, weight, lane against it, results against it, labels as in src/core/kits.ts] */
+const FOES = {
+  MIDDLE: [['Yone', 44, 0.05, -0.1, 'Mobile, Duelist'], ['Akali', 42, 0.25, 0.4, 'Mobile, Burst'], ['Ahri', 40, 0, 0, 'Mobile, Burst'], ['Syndra', 38, -0.45, -0.6, 'Burst, Long Range'], ['Sylas', 36, 0.15, 0.3, 'Duelist, Battlecaster'], ['Viktor', 34, -0.05, -0.1, 'Sustained Damage, AoE'], ['LeBlanc', 33, 0, -0.2, 'Burst, Mobile'], ['Azir', 31, 0, 0.1, 'Hypercarry, Auto-attack'], ['Orianna', 29, -0.25, -0.1, 'AoE, Long Range'], ['Hwei', 26, -0.5, -0.8, 'AoE, Long Range'], ['Vex', 24, -0.1, -0.35, 'Burst, Crowd Control'], ['Galio', 22, 0.05, 0.25, 'Battlecaster, Crowd Control'], ['Zed', 21, 0.1, 0.1, 'Burst, Mobile'], ['Yasuo', 18, 0.35, 0.7, 'Duelist, Mobile'], ['Xerath', 14, -0.6, -0.9, 'Long Range, AoE']],
+  TOP: [['Aatrox', 30, -0.1, -0.2, 'Sustained Damage, Self Healing'], ['Ornn', 28, 0.1, 0.1, 'Initiator, Crowd Control'], ["K'Sante", 26, 0, 0.1, 'Durable, Duelist'], ['Camille', 24, 0.05, -0.3, 'Dive, Duelist'], ['Jax', 22, -0.1, -0.4, 'Duelist, Auto-attack'], ['Renekton', 20, -0.2, 0, 'Duelist, Durable'], ['Gnar', 18, -0.2, -0.1, 'Shapeshift, Crowd Control'], ['Fiora', 16, 0, -0.5, 'Duelist, Mobile'], ['Malphite', 14, 0.2, 0.4, 'Initiator, Crowd Control'], ['Gwen', 12, 0.1, 0.3, 'Sustained Damage, Duelist']],
+  JUNGLE: [['Lee Sin', 28, -0.1, -0.3, 'Mobile, Duelist'], ['Sejuani', 24, 0.1, 0.1, 'Crowd Control, Initiator'], ['Viego', 22, 0, 0, 'Shapeshift, Duelist'], ['Graves', 18, -0.2, -0.3, 'Burst, Auto-attack'], ['Nidalee', 16, -0.3, -0.5, 'Shapeshift, Mobile'], ['Vi', 16, 0.1, 0.3, 'Dive, Crowd Control'], ['Elise', 14, -0.1, 0.1, 'Shapeshift, Burst'], ['Amumu', 12, 0.2, 0.4, 'Crowd Control, Initiator']],
+  BOTTOM: [['Jinx', 26, 0, 0.1, 'Auto-attack, Hypercarry'], ['Caitlyn', 24, -0.3, -0.3, 'Auto-attack, Burst'], ['Jhin', 22, 0, 0, 'Long Range, Burst'], ['Ashe', 20, -0.1, 0.1, 'Auto-attack, Crowd Control'], ['Ezreal', 20, 0.1, 0.2, 'Long Range, Mobile'], ["Kai'Sa", 18, 0.1, -0.1, 'Auto-attack, Burst'], ['Varus', 13, -0.2, -0.4, 'Long Range, Auto-attack']],
+  UTILITY: [['Lulu', 26, -0.1, -0.3, 'Ally Protection, Crowd Control'], ['Nautilus', 24, 0, 0.1, 'Initiator, Crowd Control'], ['Thresh', 22, 0, 0, 'Initiator, Ally Protection'], ['Karma', 20, -0.2, -0.3, 'Ally Protection, AoE'], ['Nami', 18, -0.1, 0, 'Ally Protection, Crowd Control'], ['Leona', 16, 0.2, 0.3, 'Initiator, Crowd Control'], ['Blitzcrank', 14, 0.1, 0.3, 'Initiator, Crowd Control'], ['Pyke', 12, 0.1, -0.2, 'Mobile, Stealth']],
+}
+/* F: deaths a game before 15 with their jungler, and solo deaths; own and of the opponent, and the share in their half. */
+const KILLED = { Halfmoon: [1.12, 0.74, 0.64, 0.5, 0.56, 0.45], Nightjar: [0.82, 0.78, 0.5, 0.62, 0.6, 0.5], Pico: [0, 0, 0, 0.42, 0.4, 0.6], Quillon: [0.9, 0.8, 0.55, 0.3, 0.3, 0.5], Tuck: [0.95, 0.99, 0.55, 0.24, 0.22, 0.6] }
+const DAY = 864e5, NOW = Date.UTC(2026, 11, 31), START = Date.UTC(2026, 0, 8), FIRST = Date.UTC(2025, 8, 1)
+const pad = (n) => String(n).padStart(2, '0'), dm = (t) => { const d = new Date(t); return `${pad(d.getUTCDate())}.${pad(d.getUTCMonth() + 1)}.` }, dmy = (t) => `${dm(t)}${new Date(t).getUTCFullYear()}`
+const seeded = (start) => { let seed = start; return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } }
+const sum = (list, of) => list.reduce((s, x) => s + of(x), 0), mean = (list, of) => (list.length ? sum(list, of) / list.length : 0), winsOf = (list) => list.filter(({ win }) => win).length
+const WHEN = { ganked: [0.5, 1.6, 1.3, 0.9, 1.6, 1.8, 1.5, 1.1, 1, 1.1, 1, 0.9, 0.8], solo: [0.2, 0.5, 0.5, 0.6, 1.6, 1.3, 1, 0.9, 0.8, 0.8, 0.8, 0.7, 0.7] }
+
+/* Single games of a player. Every number on the page is counted from these. */
+const cache = new Map()
+function build(name) {
+  if (cache.has(name)) return cache.get(name)
+  const p = PLAYERS[name], random = seeded(p.seed * 7919), games = []
+  const gauss = () => Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random())
+  const shuffle = (list) => { for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]] } return list }
+  const slots = shuffle(p.accounts.flatMap((a) => Object.entries(a.g).flatMap(([queue, n]) => Array.from({ length: n }, () => [a.name, queue]))))
+  for (const [role, c] of Object.entries(p.roles)) {
+    const list = measuresOf(role), champs = Object.entries(c.pool), n = sum(champs, ([, [g]]) => g), own = []
+    /* Every champion differs a little, and some clearly. */
+    const off = Object.fromEntries(champs.map(([k, [g]]) => [k, Object.fromEntries(list.map((m) => [m.id, (c.off?.[k]?.[m.id] ?? 0) + (m.id === 'cs10' ? 0.03 : 0.75 / Math.sqrt(g)) * gauss()]))]))
+    const middle = Object.fromEntries(list.map((m) => [m.id, sum(champs, ([k, [g]]) => g * off[k][m.id]) / n]))
+    const one = (part, champion, foe, win, at, slot) => own.push({ part, role, champion, foe: foe[0], lane: foe[2], tags: foe[4], win, at, account: slot[0], queue: slot[1], z: {}, o: {} })
+    for (const part of [1, 0]) {
+      for (const [champion, [g, wr]] of champs) {
+        const count = part ? g : Math.round(g * (c.past ?? n * 0.3) / n)
+        const others = FOES[role].filter((f) => f[0] !== champion), weight = sum(others, ([, w]) => w)
+        const order = Array.from({ length: count }, () => { let x = random() * weight; const f = others.find((o) => (x -= o[1]) <= 0) ?? others[0]; return [f, 0.5 * f[3] + 1.25 * gauss()] }).sort((a, b) => b[1] - a[1])
+        order.forEach(([foe], i) => one(part, champion, foe, i < Math.round(count * wr / 100), part ? START + random() * (NOW + 0.8 * DAY - START) : FIRST + random() * 108 * DAY, part ? slots.pop() : slots[0] ?? [p.accounts[0].name, 'solo']))
+      }
+    }
+    own.sort((a, b) => b.at - a.at)
+    own.forEach((g, i) => {
+      const recent = Math.max(0, 1 - Math.max(0, i - 28) / 35)
+      for (const m of list) {
+        const push = { deaths: 0.7, kp: 0.3, csm: 0.35, lane: 0.3, early: 0.25, cs10: 0.2, solo: 0.25 }[m.id] ?? 0.08
+        g.z[m.id] = (c.d[m.id] ?? 0) + off[g.champion][m.id] - middle[m.id] + (c.lately?.[m.id] ?? 0) * recent + push * (g.win ? 0.5 : -0.5) + (m.id === 'lane' || m.id === 'cs10' ? g.lane : 0) + gauss()
+        g.o[m.id] = per(role, m.base) + 0.5 * per(role, m.swing) * gauss()
+      }
+    })
+    /* The average of each champion over the season is exactly the one named above. */
+    for (const [champion] of champs) for (const m of list) {
+      const all = own.filter((g) => g.champion === champion), shift = (c.d[m.id] ?? 0) + off[champion][m.id] - middle[m.id] - mean(all.filter((g) => g.part), (g) => g.z[m.id])
+      for (const g of all) g.z[m.id] += shift
+    }
+    const scale = role === 'UTILITY' ? 0.6 : 1, [gank, gankFoe, gankFar, solo, soloFoe, soloFar] = KILLED[name]
+    const deaths = (rate) => { let k = 0, x = Math.exp(-rate), r = random(); let s = x; while (r > s && k < 6) { k++; x *= rate / k; s += x } return k }
+    const at = (kind) => { let x = random() * sum(WHEN[kind], (w) => w); return 2 + Math.max(0, WHEN[kind].findIndex((w) => (x -= w) <= 0)) }
+    for (const g of own) {
+      g.gold = scale * (330 * g.z.lane + 300 * g.z.early + 220 * (g.z.cs10 ?? 0) + 130 * (g.z.solo ?? 0) + 380 * g.lane + 850 * gauss())
+      const event = (kind, far) => ({ kind, minute: at(kind), far: random() < far, x: random(), y: gauss() })
+      g.killed = [...Array.from({ length: role === 'JUNGLE' ? 0 : deaths(gank) }, () => event('ganked', gankFar)), ...Array.from({ length: deaths(solo) }, () => event('solo', soloFar))]
+      g.killedFoe = { ganked: role === 'JUNGLE' ? 0 : deaths(gankFoe), solo: deaths(soloFoe) }
+    }
+    games.push(...own)
+  }
+  games.sort((a, b) => b.at - a.at)
+  cache.set(name, games)
+  return games
+}
+
+/* ---- What the page says ---- */
+const fix = (x, dec) => { const v = Number(x.toFixed(dec)); return Object.is(v, -0) ? 0 : v }
+const signed = (v, dec, unit = '') => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.abs(v).toFixed(dec)}${unit}`
+const tone = (v) => (v > 0 ? 'good' : v < 0 ? 'bad' : '')
+/* One measure over a list of games of one role. gap: plus is always the better side. */
+function judge(list, m) {
+  if (!list.length) return null
+  const role = list[0].role, swing = per(role, m.swing), of = (g) => g.z[m.id], n = list.length, d = mean(list, of)
+  const sd = n > 1 ? Math.sqrt(sum(list, (g) => (of(g) - d) ** 2) / (n - 1)) : 1, error = sd / Math.sqrt(n), won = list.filter((g) => g.win), lost = list.filter((g) => !g.win)
+  const both = won.length && lost.length ? (mean(won, of) + mean(lost, of)) / 2 : 0
+  const gap = fix(d * swing, m.dec), foe = fix(mean(list, (g) => g.o[m.id]), m.dec), me = fix(foe + (m.low ? -gap : gap), m.dec)
+  const holds = n >= RULE.games && Math.abs(d) >= RULE.distance && Math.abs(d) >= RULE.errors * error && both * Math.sign(d) >= RULE.both
+  return { m, n, d, sd, error, me, foe, gap, worth: fix(d * m.worth, 1), holds, side: holds ? tone(d) : '', swing }
+}
+function lately(list, m) {
+  if (list.length < 60) return null
+  const now = judge(list.slice(0, 30), m), before = judge(list.slice(30), m), change = now.d - before.d, clear = Math.abs(change) >= 2 * now.sd * Math.sqrt(1 / 30 + 1 / before.n)
+  return { now, before, word: clear ? (change > 0 ? 'better' : 'worse') : 'no clear change', side: clear ? tone(change) : '' }
+}
+const text = (m, v) => `${v.toFixed(m.dec)}${m.unit === '%' ? '%' : ''}`
+const gapText = (m, v) => signed(v, m.dec, m.unit === '%' ? '%' : '')
+const calls = (j) => { const line = j.m.call(Math.abs(j.gap).toFixed(j.m.dec), j.me.toFixed(j.m.dec), j.foe.toFixed(j.m.dec)); return team() ? line.replace('your opponents', 'the opponents') : line }
+
+/* The own page says "you", the page of another player does not. */
+const words = () => {
+  const own = !team(), jungle = S.role === 'JUNGLE'
+  return { you: own ? 'You' : 'Player', they: own ? 'They' : 'Opp.', pair: (me, foe) => `${own ? 'You' : 'Player'} <b>${me}</b>, ${own ? 'they' : 'opponents'} <b>${foe}</b>`, rival: own ? (jungle ? 'You minus the enemy jungler' : 'You minus your lane opponent') : jungle ? 'Player minus the enemy jungler' : 'Player minus the lane opponent', diff: jungle ? 'Difference to the enemy jungler' : 'Difference to the lane opponent', against: own ? 'What you struggle against' : `What ${S.player} struggles against`, champs: own ? 'Your champions compared' : `Champions of ${S.player} compared`, level: own ? 'You play level with your opponents.' : `${S.player} plays level with the opponents.`, average: own ? 'your' : 'the own' }
+}
+/* A jungler has no lane. */
+const nameOf = (m) => (S.role === 'JUNGLE' && m.id === 'lane' ? 'Early clearly won' : m.name), groupOf = (m) => (S.role === 'JUNGLE' && m.group === 'Lane' ? 'Early game' : m.group)
+const S = { view: 'own', state: 'clear', player: 'Halfmoon', role: 'MIDDLE', queue: 'all', period: 'season', off: [], measure: null, hidden: [], kills: 'known', point: null }
+const STATES = { clear: ['Halfmoon', 'clear weaknesses (mid)'], even: ['Nightjar', 'nothing stands out (top)'], few: ['Quillon', 'too few games in the role (bot)'], support: ['Tuck', 'support'], jungle: ['Pico', 'clear weaknesses (jungle)'] }
+const PERIODS = { days30: ['30 days', NOW + DAY - 30 * DAY], days60: ['60 days', NOW + DAY - 60 * DAY], season: ['Season', START], all: ['All games', FIRST] }
+const team = () => S.view === 'player'
+const BLOCKS = {
+  A: ['Work on this first', 'Recommended', 'The answer to “what should I improve”, in one look.'],
+  B: ['Strengths and weaknesses', 'Recommended', 'The proof for A, and what already works. A click on a row shows it in E.'],
+  C: ['What you struggle against', 'Recommended', 'A click on a champion leads to Counter pick.'],
+  D: ['Your champions compared', 'Optional', 'Tells a habit from a champion problem. Needs 40 games on a champion.'],
+  E: ['Trend', 'Optional', 'You dropped the graph of everything. This is one measure.'],
+  F: ['Ganked and solo killed', 'Later', 'Needs older matches to be asked once more: about 2 min for 100 games, only the last year.'],
+  G: ['For the whole team', 'Recommended', 'Before a match day. In the app it stands on the page of the team.'],
+}
+const shown = (k) => !S.hidden.includes(k)
+/* Several accounts together carry the same mark in every box, as on the profile (STAT-037). */
+const MANY = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M10 3l7 3.6-7 3.6-7-3.6z"/><path d="M3 10.2l7 3.6 7-3.6M3 13.6l7 3.6 7-3.6"/></svg>'
+const mark = () => { const on = PLAYERS[S.player].accounts.map((a) => a.name).filter((a) => !S.off.includes(a)); return on.length > 1 ? `<span class="sumOf" tabindex="0" title="${on.join(', ')}">${MANY}Combined, ${on.length} accounts</span>` : '' }
+const pv = (k, extra = '') => `<div class="pv" id="block${k}"><b>${k}</b><strong>${BLOCKS[k][1]}</strong><span>${BLOCKS[k][2]}</span>${extra}</div>`
+
+function blockA(list, all) {
+  const js = measuresOf(S.role).map((m) => judge(list, m)), n = list.length, missing = RULE.games - n
+  const box = (title, body, side = 'calm') => `<div class="first">${pv('A')}<div class="firstHead"><h2>${title}</h2>${mark()}</div><div class="firstRow one"><div class="main ${side}">${body}</div></div></div>`
+  if (missing > 0) {
+    const every = all.filter((g) => g.role === S.role).length, other = Object.entries(Object.groupBy(all.filter((g) => g.at >= PERIODS[S.period][1]), (g) => g.role)).filter(([r, g]) => r !== S.role && g.length >= RULE.games).sort((a, b) => b[1].length - a[1].length)[0]
+    return box('Too few games', `<div class="big">${missing}<small>${missing === 1 ? 'game' : 'games'} missing</small></div><div><p class="call">${n} of ${RULE.games} games as ${RN[S.role]}. Below that it would be luck.</p><progress class="meter" max="${RULE.games}" value="${n}" aria-label="${n} of ${RULE.games} games"></progress><div class="acts">${S.period !== 'all' && every >= RULE.games ? `<button data-k="every" data-every>All stored games: ${every}</button>` : ''}${other ? `<button data-k="other" data-role="${other[0]}">${RN[other[0]]}: ${other[1].length} games</button>` : ''}</div></div>`)
+  }
+  const weak = js.filter((j) => j.holds && j.d < 0).sort((a, b) => a.worth - b.worth).slice(0, 3)
+  if (!weak.length) {
+    const low = [...js].sort((a, b) => a.worth - b.worth)[0], strong = js.some((j) => j.holds)
+    return box(strong ? 'No weakness stands out' : 'Nothing stands out', `<div><p class="call">${strong ? 'No weakness' : 'Nothing'} holds over ${n} games. ${words().level}</p><div class="facts"><span>Lowest: ${nameOf(low.m)} <b>${gapText(low.m, low.gap)}</b> ${low.m.unit === '%' ? '' : low.m.unit}</span><span>${words().pair(text(low.m, low.me), text(low.m, low.foe))}</span><span>within luck</span></div></div>`)
+  }
+  const facts = (j, big) => {
+    const l = lately(list, j.m)
+    return `<div class="facts">${j.m.both ? '' : `<span>${words().pair(text(j.m, j.me), text(j.m, j.foe))}</span>`}<span title="Over ${j.n} games, the other lanes even">Worth <b class="bad">${signed(j.worth, 1)}</b> WR pts</span>${big ? `<span><b>${j.n}</b> games</span>` : ''}${l ? `<span>Last 30 <b>${gapText(j.m, l.now.gap)}</b>, before <b>${gapText(j.m, l.before.gap)}</b>: <span class="word ${l.side}">${l.word}</span></span>` : ''}</div>`
+  }
+  const link = (j) => `<button class="pick" data-k="a ${j.m.id}" data-measure="${j.m.id}" title="Show ${j.m.name} below">${calls(j)}</button>`
+  const [first, ...rest] = weak
+  return `<div class="first">${pv('A')}<div class="firstHead"><h2>Work on this first</h2>${mark()}</div><div class="firstRow ${rest.length ? '' : 'one'}"><div class="main"><div class="big bad">${gapText(first.m, first.gap)}<small>${first.m.name}</small></div><div><p class="call">${link(first)}</p>${facts(first, true)}</div></div>${rest.length ? `<ul class="next">${rest.map((j) => `<li><p class="call" style="font-size:13px">${link(j)}</p>${facts(j)}</li>`).join('')}</ul>` : ''}</div></div>`
+}
+
+const domain = (n) => (n < 60 ? 1.1 : n < 120 ? 0.8 : 0.5)
+function blockB(list) {
+  const ms = measuresOf(S.role), wide = domain(list.length), at = (d) => 50 + 50 * Math.max(-1, Math.min(1, d / wide)), few = list.length < RULE.games
+  const groups = Object.entries(Object.groupBy(ms, groupOf))
+  const body = groups.map(([group, of]) => `<tbody>${of.map((m, i) => {
+    const j = judge(list, m), low = at(j.d - RULE.errors * j.error), high = at(j.d + RULE.errors * j.error), on = m.id === S.measure
+    const word = few ? 'few games' : j.holds ? (j.d > 0 ? 'Strength' : 'Weakness') : 'even'
+    return `<tr class="${on ? 'on' : ''}" data-measure="${m.id}">${i ? '' : `<th class="grp" scope="rowgroup" rowspan="${of.length}">${group}</th>`}<th class="name" scope="row"><button class="pick" data-k="b ${m.id}" data-measure="${m.id}" aria-pressed="${on}" title="${m.tip}">${nameOf(m)}</button></th><td class="plot ${j.side}" title="${m.name}: ${text(m, j.me)} against ${text(m, j.foe)}. Distance ${signed(j.d, 2)} of a usual swing, likely ${signed(j.d - RULE.errors * j.error, 2)} to ${signed(j.d + RULE.errors * j.error, 2)}"><i class="range" style="left:${low}%;width:${high - low}%"></i><i class="dot" style="left:${at(j.d)}%"></i></td><td class="number">${text(m, j.me)}</td><td class="number">${text(m, j.foe)}</td><td class="number"><span class="${j.side}">${few ? '–' : signed(j.worth, 1)}</span></td><td><span class="word ${j.side}">${word}</span></td></tr>`
+  }).join('')}</tbody>`).join('')
+  const parts = groups.map(([group, of]) => { const js = of.map((m) => judge(list, m)), up = js.some((j) => j.side === 'good'), down = js.some((j) => j.side === 'bad'); return `<span>${group} <span class="word ${up && down ? '' : up ? 'good' : down ? 'bad' : ''}">${up && down ? 'mixed' : up ? '+ ahead' : down ? '− behind' : 'even'}</span></span>` }).join('')
+  const gone = M.filter((m) => !ms.includes(m)).map((m) => m.name), scale = (a, b, c) => `<span class="scale"><span>${a}</span><span>${b}</span><span>${c}</span></span>`
+  return `<section aria-label="Strengths and weaknesses">${pv('B')}<div class="panel" style="--band:${(50 * RULE.distance / wide).toFixed(2)}%"><header><h2>Strengths and weaknesses</h2>${mark()}<small>${words().rival}, ${list.length} games as ${RN[S.role]}</small></header>${few ? '' : `<p class="say parts">${parts}</p>`}
+    <table class="measures"><colgroup><col class="g"><col class="m"><col><col class="v"><col class="v"><col class="w"><col class="s"></colgroup><thead><tr><th></th><th style="padding-inline-start:10px">Measure</th><th class="scaled">${scale('behind', 'even<span class="full"> with the opponent</span>', 'ahead')}</th><th class="number">${words().you}</th><th class="number">${words().they}</th><th class="number" title="Distance times the win chance of one usual swing, the other lanes even. Do not add them up, they overlap.">WR pts</th><th></th></tr></thead>${body}</table>
+    <div class="foot">${gone.length ? `<p>Not measured as ${RN[S.role]}: ${gone.join(', ')}</p>` : ''}<div class="keys"><span><i class="dot"></i>average</span><span><i class="range"></i>likely range</span><span><i class="band"></i>too close to call</span></div><details><summary>How it is worked out</summary><p>For each game: ${words().rival.replace('You', 'you').replace('Player', 'the player')}, divided by the usual swing of one game in this role. It counts as a strength or weakness only from ${RULE.games} games on, if the range does not touch the centre, the dot lies outside the band, and it holds in wins and losses alike. WR pts is the distance times what one swing is worth in win chance, at most 15; the measures overlap, so do not add them up. “Struggles late” by the length of the game would need about 600 games, so CS after 10 stands in for it.</p></details></div></div></section>`
+}
+
+function blockE(list) {
+  const m = M.find((x) => x.id === S.measure), l = lately(list, m)
+  const line = list.length < RULE.games ? `${RULE.games - list.length} games missing for a trend` : l ? `Last 30 <b>${gapText(m, l.now.gap)}</b>, before <b>${gapText(m, l.before.gap)}</b>: <span class="word ${l.side}">${l.word}</span>` : `${list.length} games, 60 are needed to compare`
+  return `<section aria-label="Trend">${pv('E')}<div class="panel"><header><h2>Trend: ${m.low ? m.short : m.name}</h2>${mark()}<small>30-game avg</small></header><p class="say readout" id="readout" data-rest="${encodeURIComponent(line)}">${line}</p>${list.length < RULE.games ? '' : '<div id="trend"></div>'}</div></section>`
+}
+/* Beside the measures it is as high as they are. */
+const heightFor = (box) => { const [b, e] = ['B', 'E'].map((k) => document.getElementById(`block${k}`)?.parentElement); return b && b.offsetTop === e.offsetTop ? Math.max(214, b.offsetHeight - (e.offsetHeight - box.offsetHeight)) : 214 }
+/* Drawn at its real width, so that no text shrinks. */
+function drawTrend(list) {
+  const box = document.getElementById('trend')
+  if (!box) return
+  box.innerHTML = ''
+  const m = M.find((x) => x.id === S.measure), games = [...list].reverse(), swing = per(S.role, m.swing), W = Math.max(280, box.clientWidth), H = heightFor(box), L = 46, R = 58, T = 10, B = 26
+  const points = games.slice(29).map((g, i) => ({ at: g.at, v: mean(games.slice(i, i + 30), (x) => x.z[m.id]) * swing })), average = mean(games, (g) => g.z[m.id]) * swing
+  let top = Math.max(0, ...points.map((p) => p.v)), low = Math.min(0, ...points.map((p) => p.v))
+  const raw = (top - low) / 4, mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].map((k) => k * mag).find((s) => s >= raw)
+  top = Math.ceil(top / step + 0.15) * step; low = Math.floor(low / step - 0.15) * step
+  const from = games[0].at, to = games.at(-1).at, X = (t) => L + (W - L - R) * (t - from) / Math.max(1, to - from), Y = (v) => T + (H - T - B) * (top - v) / (top - low), dec = Math.max(m.dec, step < 1 ? Math.ceil(-Math.log10(step)) : 0)
+  const ticks = []; for (let v = low; v <= top + step / 9; v += step) ticks.push(fix(v, 4))
+  const months = []; const d = new Date(from); for (let t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1); t < to; t = Date.UTC(new Date(t).getUTCFullYear(), new Date(t).getUTCMonth() + 1, 1)) months.push(t)
+  const every = Math.ceil(months.length * 44 / (W - L - R)), path = points.map((p, i) => `${i ? 'L' : 'M'}${X(p.at).toFixed(1)} ${Y(p.v).toFixed(1)}`).join('')
+  const name = (t) => ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][new Date(t).getUTCMonth()]
+  box.innerHTML = `<svg class="trend" style="height:${H}px" viewBox="0 0 ${W} ${H}" tabindex="0" data-k="trend" role="img" aria-label="Trend of ${m.name}, ${points.length} points. Arrow keys read single points.">
+    <defs><clipPath id="up"><rect x="0" y="0" width="${W}" height="${Y(0)}"/></clipPath><clipPath id="down"><rect x="0" y="${Y(0)}" width="${W}" height="${H}"/></clipPath></defs>
+    ${ticks.map((v) => `<path d="M${L} ${Y(v)}H${W - R}" stroke="${v ? '#232a35' : '#8791a0'}"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${v ? signed(v, dec, m.unit === '%' ? '%' : '') : 'even'}</text>`).join('')}
+    ${months.filter((_, i) => i % every === 0).map((t) => `<path d="M${X(t)} ${H - B}v4" stroke="#4b5566"/>${X(t) < W - R - 22 ? `<text class="words" x="${X(t)}" y="${H - 8}">${name(t)}</text>` : ''}`).join('')}
+    <path d="M${L} ${Y(average)}H${W - R}" stroke="#a9b2bf" stroke-dasharray="5 4"/><text class="words" x="${W - R + 5}" y="${Y(average) - 2}">average</text><text x="${W - R + 5}" y="${Y(average) + 12}">${gapText(m, fix(average, m.dec))}</text>
+    <g fill="none" stroke-width="1.75" stroke-linejoin="round"><path d="${path}" stroke="#4ba0ff" clip-path="url(#up)"/><path d="${path}" stroke="#fc6165" clip-path="url(#down)"/></g>
+    <g id="cross" hidden><path stroke="#a9b2bf"/><circle r="4.5" stroke="#14181f" stroke-width="2"/></g></svg>`
+  const svg = box.firstElementChild, cross = svg.querySelector('#cross'), readout = document.getElementById('readout')
+  const show = (i) => {
+    S.point = i
+    if (i === null) { cross.setAttribute('hidden', ''); readout.innerHTML = decodeURIComponent(readout.dataset.rest); return }
+    const p = points[i], v = fix(p.v, m.dec)
+    cross.removeAttribute('hidden'); cross.children[0].setAttribute('d', `M${X(p.at)} ${T}V${H - B}`); cross.children[1].setAttribute('cx', X(p.at)); cross.children[1].setAttribute('cy', Y(p.v)); cross.children[1].setAttribute('fill', v < 0 ? '#fc6165' : '#4ba0ff')
+    readout.innerHTML = `${dm(p.at)} <b class="${tone(v)}">${gapText(m, v)}</b> over the 30 games up to here`
+  }
+  svg.addEventListener('pointermove', (e) => { const t = from + (e.offsetX - L) / (W - L - R) * (to - from); show(points.reduce((b, p, i) => (Math.abs(p.at - t) < Math.abs(points[b].at - t) ? i : b), 0)) })
+  svg.addEventListener('pointerleave', () => show(null)); svg.addEventListener('blur', () => show(null))
+  svg.addEventListener('keydown', (e) => { const by = { ArrowLeft: -1, ArrowRight: 1, PageUp: 20, PageDown: -20 }[e.key]; if (!by) return; e.preventDefault(); show(Math.max(0, Math.min(points.length - 1, (S.point ?? points.length - 1) + by))) })
+}
+
+/* Few games are pulled towards the own average, with the weight of 10 games. */
+const PULL = 10
+function blockC(list) {
+  const p = winsOf(list) / list.length, gold = mean(list, (g) => g.gold), n = list.length
+  const met = Object.entries(Object.groupBy(list, (g) => g.foe)).map(([champion, g]) => { const w = winsOf(g), pts = 100 * ((w + PULL * p) / (g.length + PULL) - p), gd = (sum(g, (x) => x.gold) + PULL * gold) / (g.length + PULL); return { champion, n: g.length, w, pts, gd, order: pts + (gd - gold) / 60 } }).filter((f) => f.n >= 5).sort((a, b) => a.order - b.order)
+  const bad = met.filter((f) => f.pts <= -0.5 && f.order < 0).slice(0, 6), good = met.filter((f) => f.pts >= 0.5 && f.order > 0).slice(-3).reverse(), top = Math.max(12, ...met.map((f) => Math.abs(f.pts)))
+  const row = (f) => { const v = Math.round(f.pts), d = Math.round(f.gd / 10) * 10; return `<tr><th scope="row"><a href="counters.html" title="Open ${f.champion} in Counter pick">${pic(f.champion)}</a></th><td class="number">${f.w}–${f.n - f.w}</td><td class="diverge" title="WR ${(100 * f.w / f.n).toFixed(0)}% in ${f.n} games. ${signed(v, 0)} points against your average, after few games are pulled in"><i class="${tone(v)}" style="width:${50 * Math.abs(f.pts) / top}%"></i></td><td class="number"><span class="${tone(v)}">${signed(v, 0)}</span></td><td class="number"><span class="${tone(d)}">${signed(d, 0)}</span></td></tr>` }
+  /* A kind of champion only if its lane lead or its results are clearly off. */
+  const kinds = [...new Set(list.flatMap((g) => g.tags.split(', ')))].map((label) => {
+    const a = list.filter((g) => g.tags.split(', ').includes(label)), b = list.filter((g) => !g.tags.split(', ').includes(label)); if (a.length < RULE.games || b.length < RULE.games) return null
+    const sd = Math.sqrt(mean(list, (g) => (g.gold - gold) ** 2)), z = (mean(a, (g) => g.gold) - mean(b, (g) => g.gold)) / (sd * Math.sqrt(1 / a.length + 1 / b.length)), w = winsOf(a), wr = (w / a.length - winsOf(b) / b.length) / Math.sqrt(p * (1 - p) * (1 / a.length + 1 / b.length))
+    return { label, n: a.length, w, z, wr, gd: Math.round(mean(a, (g) => g.gold) / 10) * 10 }
+  }).filter((k) => k && Math.abs(k.z) >= 2.5 && k.wr * k.z > 0 && Math.abs(k.wr) >= 1.5).sort((a, b) => a.z - b.z)
+  const hard = kinds.find((k) => k.z < 0)
+  const kind = n < RULE.games ? '' : hard ? `<b>${hard.label}</b>: ${hard.w}–${hard.n - hard.w}, GD@15 <span class="${tone(hard.gd)}">${signed(hard.gd, 0)}</span>. The only kind clearly below ${words().average} average.` : 'By kind of champion nothing is clear.'
+  const cols = '<colgroup><col class="c"><col class="r"><col><col class="n"><col class="gd"></colgroup>'
+  const body = bad.length + good.length ? `<table class="versus">${cols}<thead><tr><th>vs</th><th class="number">W–L</th><th style="text-align:center">WR against ${words().average} ${(100 * p).toFixed(0)}%</th><th class="number">pts</th><th class="number" title="Gold difference to the lane opponent at 15 minutes, few games pulled in">GD@15</th></tr></thead><tbody>${bad.map(row).join('')}</tbody>${good.length ? `<tbody class="minor"><tr class="sub"><th colspan="5">Best against</th></tr>${good.map(row).join('')}</tbody>` : ''}</table><p class="foot">By record and lane lead, from 5 games on. Few games are pulled to ${words().average} average.</p>` : '<p class="note">No champion met five times yet.</p>'
+  return `<section aria-label="What you struggle against">${pv('C')}<div class="panel foes"><header><h2>${words().against}</h2>${mark()}</header>${kind ? `<p class="say">${kind}</p>` : ''}${body}</div></section>`
+}
+
+const cellOf = (j, name, first) => {
+  const strength = Math.round(14 + 40 * Math.min(1, Math.abs(j.d) / 0.6))
+  return `<td class="${j.holds ? 'hit' : ''} ${first ? 'top1' : ''} ${j.m.id === S.measure ? 'on' : ''}" ${j.holds ? `style="--tone:var(--${j.side});--strength:${strength}%"` : ''} title="${name}, ${j.m.name}: ${text(j.m, j.me)} against ${text(j.m, j.foe)}, ${j.n} games. ${j.holds ? (j.d > 0 ? 'Strength' : 'Weakness') : j.n < RULE.games ? 'Too few games' : 'Even'}${first ? '. First to work on' : ''}">${gapText(j.m, j.gap)}</td>`
+}
+const headOf = (m) => `<th scope="col" class="${m.id === S.measure ? 'on' : ''}"><button class="pick" data-k="head ${m.id}" data-measure="${m.id}" title="${m.tip}${m.low ? '. Plus means fewer deaths' : ''}" aria-pressed="${m.id === S.measure}">${m.short}</button></th>`
+const matrixFoot = '<p class="foot keys" style="margin:0"><span><i class="cell" style="background:color-mix(in srgb, var(--good) 45%, transparent)"></i>+ strength</span><span><i class="cell" style="background:color-mix(in srgb, var(--bad) 45%, transparent)"></i>− weakness</span><span>grey: even or too few games</span>'
+function blockD(list) {
+  const ms = measuresOf(S.role), champs = Object.entries(Object.groupBy(list, (g) => g.champion)).sort((a, b) => b[1].length - a[1].length), rows = champs.slice(0, 7).map(([c, g]) => [c, g, ms.map((m) => judge(g, m))]), all = ms.map((m) => judge(list, m))
+  const m = ms.find((x) => x.id === S.measure), total = all.find((j) => j.m === m), enough = rows.filter(([, g]) => g.length >= RULE.games), hit = enough.filter(([, , js]) => { const j = js.find((x) => x.m === m); return j.holds && j.side === total.side }).map(([c]) => c), not = enough.filter(([, , js]) => js.find((x) => x.m === m).d * total.d <= RULE.distance * Math.abs(total.d)).map(([c]) => c), open = enough.map(([c]) => c).filter((c) => !hit.includes(c) && !not.includes(c))
+  const and = (l) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0])
+  const say = !enough.length ? 'No champion has 40 games yet.' : !total.holds ? `<b>${m.name}</b>: even over all champions.` : !hit.length ? `<b>${m.name}</b>: clear over all games, not yet on a single champion.` : `<b>${m.name}</b>: ${hit.length > 1 && !not.length && !open.length ? `on every champion with 40 games, ${and(hit)}` : [`clear on ${and(hit)}`, not.length ? `not on ${and(not)}` : '', open.length ? `too close to call on ${and(open)}` : ''].filter(Boolean).join(', ')}.`
+  return `<section aria-label="Your champions compared">${pv('D')}<div class="panel champs"><header><h2>${words().champs}</h2>${mark()}<small>${words().diff}</small></header><p class="say">${say}</p><table class="matrix"><colgroup><col class="who1"><col class="n1"></colgroup><thead><tr><th>Champion</th><th>Games</th>${ms.map(headOf).join('')}</tr></thead><tbody><tr class="all"><th scope="row">All</th><td class="n">${list.length}</td>${all.map((j) => cellOf(j, 'All champions')).join('')}</tr>${rows.map(([c, g, js]) => `<tr><th scope="row">${pic(c)}</th><td class="n">${g.length}</td>${js.map((j) => cellOf(j, c)).join('')}</tr>`).join('')}</tbody></table>${matrixFoot}</p></div></section>`
+}
+
+function blockF(list) {
+  const toggle = `<button data-k="kills" data-kills>${S.kills === 'known' ? 'Show it before loading' : 'Show it with data'}</button>`, n = list.length, minutes = Math.max(1, Math.round(n / 50))
+  const head = `<section aria-label="Ganked and solo killed">${pv('F', toggle)}<div class="panel when"><header><h2>Ganked and solo killed</h2>${mark()}<small>Deaths before 15${S.kills === 'known' ? `, ${n} games` : ''}</small></header>`
+  if (S.kills !== 'known') return `${head}<div class="offer"><button data-k="ask" data-kills>Ask Riot for ${n} matches</button><span class="dim">About ${minutes} min, once. Riot keeps the course of a match for one year.</span></div></div></section>`
+  const MARK = { ganked: '#f0a860', solo: '#c4b2ff' }, NAME = { ganked: 'Ganked', solo: 'Solo killed' }
+  const row = (kind) => {
+    const events = list.flatMap((g) => g.killed.filter((k) => k.kind === kind)), me = fix(events.length / n, 1), foe = fix(mean(list, (g) => g.killedFoe[kind]), 1), diff = list.map((g) => g.killedFoe[kind] - g.killed.filter((k) => k.kind === kind).length), d = mean(diff, (x) => x), sd = Math.sqrt(mean(diff, (x) => (x - d) ** 2)), holds = n >= RULE.games && Math.abs(d / sd) >= RULE.distance && Math.abs(d) >= RULE.errors * sd / Math.sqrt(n), side = holds ? tone(d) : ''
+    const bins = Array.from({ length: 13 }, (_, i) => events.filter((k) => k.minute === i + 2).length), most = Math.max(...bins, 1), three = Array.from({ length: 11 }, (_, i) => bins[i] + bins[i + 1] + bins[i + 2]), peak = three.indexOf(Math.max(...three)) + 2, far = Math.round(100 * events.filter((k) => k.far).length / Math.max(1, events.length))
+    const word = n < RULE.games ? 'few games' : holds ? (d > 0 ? 'less than the opponents' : 'more than the opponents') : 'even'
+    return `<div class="kill" style="--mark:${MARK[kind]}"><div><p class="call" style="font-size:13px"><i class="shape ${kind}"></i>${NAME[kind]}: ${me.toFixed(1)} a game, opponents ${foe.toFixed(1)}</p><small><span class="word ${side}">${side === 'bad' ? '− ' : side === 'good' ? '+ ' : ''}${word}</span>, ${events.length} deaths</small></div><div role="img" aria-label="${NAME[kind]}, deaths by minute: ${bins.map((b, i) => `${i + 2}: ${b}`).join(', ')}"><div class="minutes">${bins.map((b, i) => `<span title="Minute ${i + 2}: ${b}"><i style="height:${Math.round(100 * b / most)}%"></i>${i % 2 ? '' : i + 2}</span>`).join('')}</div><small>most at ${peak} to ${peak + 2} min</small></div><div><div class="halves" title="${far}% in the enemy half"><i style="flex:${far}"></i><i style="flex:${100 - far}"></i></div><small>${far}% in the enemy half, ${100 - far}% in the own</small></div></div>`
+  }
+  const place = (k) => { const s = 0.03 + 0.27 * k.x, j = 0.022 * Math.max(-2, Math.min(2, k.y)); if (S.role === 'MIDDLE') { const c = 0.5 + (k.far ? s : -s) * 0.75; return [c + j, 1 - c + j] } if (S.role === 'JUNGLE') { const c = (k.far ? 1 : -1) * (0.06 + 0.2 * k.x); return [0.5 + c + 6 * j, 0.5 - c + 6 * j] } const along = 0.12 + 0.33 * k.x; return S.role === 'TOP' ? (k.far ? [0.1 + along, 0.08 + j] : [0.08 + j, 0.1 + along]) : k.far ? [0.92 + j, 0.9 - along] : [0.9 - along, 0.92 + j] }
+  const dots = list.slice(0, 100).flatMap((g) => g.killed).map((k) => { const [x, y] = place(k).map((v) => (8 + 150 * v).toFixed(1)); return k.kind === 'solo' ? `<path d="M${x} ${(y - 3.4).toFixed(1)}l3.4 3.4-3.4 3.4-3.4-3.4z" fill="${MARK.solo}"/>` : `<circle cx="${x}" cy="${y}" r="2.7" fill="${MARK.ganked}"/>` }).join('')
+  const map = `<svg class="map" viewBox="0 0 166 166" role="img" aria-label="Map with the deaths of the newest ${Math.min(100, n)} games"><rect x="8" y="8" width="150" height="150" fill="#0a1c22" stroke="#2b5a67"/><path d="M8 8l150 150" stroke="#2b6f80" stroke-width="9" opacity=".55"/><path d="M20 146V20h126M20 146h126V20M20 146L146 20" fill="none" stroke="#3b5a63" stroke-width="2"/><text x="13" y="153">own base</text><text x="153" y="22" text-anchor="end">enemy base</text><g opacity=".8">${dots}</g></svg>`
+  return `${head}<div class="kills"><div>${S.role === 'JUNGLE' ? '<p class="say">Ganked does not apply in the jungle.</p>' : row('ganked')}${row('solo')}</div><div>${map}<p class="dim" style="text-align:center;font-size:12px;padding-bottom:8px">newest ${Math.min(100, n)} games</p></div></div><p class="foot">${S.role === 'JUNGLE' ? '' : 'Ganked: their jungler took part in the kill. '}What it is worth in WR is not known yet, so it is not in “Work on this first”.</p></div></section>`
+}
+
+const TEAM = ['Nightjar', 'Pico', 'Halfmoon', 'Quillon', 'Tuck']
+function blockG() {
+  const rows = TEAM.map((name) => { const p = PLAYERS[name], list = build(name).filter((g) => g.role === p.role && g.at >= START), js = M.map((m) => (per(p.role, m.base) === null ? null : judge(list, m))); return { name, p, list, js, first: js.filter((j) => j?.holds && j.d < 0).sort((a, b) => a.worth - b.worth)[0] } })
+  const shared = M.map((m, i) => [m, rows.filter((r) => r.js[i]?.holds && r.js[i].d < 0).map((r) => r.name)]).filter(([, who]) => who.length > 1).sort((a, b) => b[1].length - a[1].length || b[0].worth - a[0].worth).slice(0, 3)
+  const say = shared.length ? `Behind in more than one role: ${shared.map(([m, who]) => `<b>${m.name}</b> (${who.join(', ')})`).join(' · ')}` : 'No measure is behind in more than one role.'
+  return `<section aria-label="For the whole team">${pv('G')}<div class="panel squad"><header><h2>For the whole team</h2><small>Everyone against their own lane opponents, this season</small></header><p class="say">${say}</p><table class="matrix"><colgroup><col class="who1"><col class="n1"><col span="10"><col class="lead1"></colgroup><thead><tr><th>Player</th><th>Games</th>${M.map(headOf).join('')}<th class="leadHead" style="text-align:start;padding-inline-start:8px">Work on first</th></tr></thead><tbody>${rows.map((r) => `<tr><th scope="row"><span class="champion">${roleIcon(r.p.role)}<button class="pick" data-k="g ${r.name}" data-open="${r.name}" title="Open ${r.name}">${r.name}</button></span></th><td class="n">${r.list.length}</td>${r.js.map((j) => (j ? cellOf(j, r.name, j === r.first) : `<td class="na" title="Not measured as ${RN[r.p.role]}">·</td>`)).join('')}<td class="lead">${r.list.length < RULE.games ? `<span class="dim">${RULE.games - r.list.length} games missing</span>` : r.first ? `${r.first.m.name} ${gapText(r.first.m, r.first.gap)}` : '<span class="dim">nothing stands out</span>'}</td></tr>`).join('')}</tbody></table>${matrixFoot}<span><i class="cell" style="outline:2px solid var(--ink);outline-offset:-1px"></i>first to work on</span><span>· not measured in this role</span></p></div></section>`
+}
+
+function preview() {
+  const option = (v, t, value) => `<option value="${v}" ${v === value ? 'selected' : ''}>${t}</option>`
+  return `<strong>Only in this preview</strong><span class="pickone" role="group" aria-label="Page">${[['own', 'Own page'], ['player', 'Player of a team']].map(([v, t]) => `<button data-k="v ${v}" data-view="${v}" aria-pressed="${S.view === v}">${t}</button>`).join('')}</span>
+  <label>Player with <select data-k="state" data-set="state">${Object.entries(STATES).map(([v, [, t]]) => option(v, t, S.state)).join('')}</select></label>
+  <span style="display:inline-flex;align-items:center;gap:6px">Blocks <span class="blocksPick" role="group" aria-label="Blocks on the page">${Object.entries(BLOCKS).map(([k, [name]]) => `<button data-k="block ${k}" data-block="${k}" aria-pressed="${shown(k)}" aria-label="${k}, ${name}" title="${k}: ${name}. Click to take it off the page">${k}</button>`).join('')}</span></span>
+  <span>Your answer in the chat: <b style="color:var(--ink)">${Object.keys(BLOCKS).filter(shown).join(', ') || 'none'}</b></span>`
+}
+function people() {
+  const list = PLAYERS[S.player].accounts
+  document.getElementById('people').innerHTML = `<header><h2>Accounts</h2>${list.length > 1 ? '<button class="quiet" data-k="everyone" data-everyone>All</button>' : ''}</header><ul>${list.map((a, i) => { const on = !S.off.includes(a.name); return `<li class="who ${on ? '' : 'off'}"><input type="checkbox" data-k="tick ${a.name}" data-tick="${a.name}" ${on ? 'checked' : ''} aria-label="Count ${a.name}"><button class="name" data-k="just ${a.name}" data-just="${a.name}" title="Only ${a.name}">${a.name}</button><span style="font:400 12px 'IBM Plex Mono',monospace">${a.solo}</span><button class="dots" aria-label="More for ${a.name}">⋮</button><span class="more"><span>Level ${a.level}</span>${list.length > 1 && !i ? '<span>main</span>' : ''}${a.smurf ? '<span class="smurf">smurf account</span>' : ''}</span></li>` }).join('')}</ul>${team() ? '' : '<button class="quiet">Add account</button>'}`
+}
+
+const page = document.getElementById('page')
+let current = []
+/* Everything is drawn again after a change. Keyboard and scroll positions stay. */
+function draw() {
+  const y = page.scrollTop, k = document.activeElement?.dataset?.k, name = S.player, stored = build(name), all = stored.filter((g) => !S.off.includes(g.account))
+  const inPeriod = all.filter((g) => g.at >= PERIODS[S.period][1]), roleGames = inPeriod.filter((g) => g.role === S.role)
+  const tabs = ['all', ...Object.keys(SHORT)].map((q) => [q, q === 'all' ? roleGames.length : roleGames.filter((g) => g.queue === q).length]).filter(([q, n]) => n || !['fives', 'tournament'].includes(q))
+  if (!tabs.some(([q]) => q === S.queue)) S.queue = 'all'
+  const list = (current = S.queue === 'all' ? roleGames : roleGames.filter((g) => g.queue === S.queue)), ms = measuresOf(S.role)
+  if (!ms.some((m) => m.id === S.measure) && list.length) S.measure = [...ms].map((m) => judge(list, m)).sort((a, b) => (b.holds && b.d < 0) - (a.holds && a.d < 0) || a.worth - b.worth)[0].m.id
+  const hero = Object.entries(Object.groupBy(list, (g) => g.champion)).sort((a, b) => b[1].length - a[1].length)[0]?.[0], ticked = PLAYERS[name].accounts.length - S.off.length
+  const scope = `${ticked} ${ticked === 1 ? 'account' : 'accounts'}, ${list.length} games as ${RN[S.role]}${list.length ? ` since ${dmy(list.at(-1).at)}` : ''}`
+  const period = `<select data-k="period" data-set="period" aria-label="Period">${Object.entries(PERIODS).map(([v, [t]]) => `<option value="${v}" ${v === S.period ? 'selected' : ''}>${t}</option>`).join('')}</select>`
+  const title = team() ? `<div class="pageName"><button class="back" data-k="back" data-view="own">← Back</button>${sym(D.teams)}<span class="outer">Teams</span><span class="dim">›</span><h1 class="in">${name}: Strengths</h1></div>` : `<div class="pageName">${sym(D.statistics)}<h1>Strengths</h1></div>`
+  const roles = ROLES.filter((r) => PLAYERS[name].roles[r]).map((r) => [r, inPeriod.filter((g) => g.role === r && (S.queue === 'all' || g.queue === S.queue)).length])
+
+  document.getElementById('preview').innerHTML = preview()
+  document.getElementById('shell').dataset.area = team() ? 'team' : 'solo'
+  document.getElementById('pages').innerHTML = nav(team())
+  people()
+  page.dataset.page = team() ? 'team' : 'statistics'
+  const pair = (cls, one, two, first, second) => (shown(one) || shown(two) ? `<div class="${shown(one) && shown(two) && cls ? `pair ${cls}` : 'pair'}">${shown(one) ? first() : ''}${shown(two) ? second() : ''}</div>` : '')
+  page.innerHTML = `${team() ? `<div class="playerTabs"><span><b>Teams</b></span><span class="on"><b>${name}</b><button class="quiet" data-view="own" aria-label="Close ${name}">×</button></span></div>` : ''}
+    <header class="hero">${hero ? splash(hero) : ''}<div class="top">${title}<span class="hint">${scope}</span><div class="filters">${period}</div></div>${ticked && list.length && shown('A') ? blockA(list, all) : ''}</header>
+    <div class="bar"><nav class="queues" aria-label="Queue">${tabs.map(([q, n]) => `<button data-k="q ${q}" data-queue="${q}" aria-pressed="${q === S.queue}">${q === 'all' ? 'All' : SHORT[q]}<span>${n}</span></button>`).join('')}</nav><div class="pickone roleSwitch" role="group" aria-label="Role">${roles.map(([r, n]) => `<button data-k="r ${r}" data-role="${r}" aria-pressed="${r === S.role}" aria-label="${RN[r]}, ${n} games" title="${RN[r]}, ${n} games">${roleIcon(r)}<span>${RN[r]}</span><i>${n}</i></button>`).join('')}</div></div>
+    <div class="blocks">${!ticked ? '<section class="panel"><p class="note">No account ticked. Tick at least one in the sidebar.</p></section>' : !list.length ? `<section class="panel"><p class="note">No games as ${RN[S.role]} in this period.</p></section>` : pair(list.length < RULE.games ? '' : 'be', 'B', 'E', () => blockB(list), () => blockE(list)) + pair('cd', 'C', 'D', () => blockC(list), () => blockD(list)) + (shown('F') ? blockF(list) : '')}${shown('G') ? blockG() : ''}</div>`
+  document.getElementById('status').innerHTML = `<span>Patch 16.24</span><span>${stored.length} matches stored</span><span class="source works">Riot working, just now</span><span class="source works">Data Dragon working, just now</span><span>Mockup, everything is invented</span><span class="end"><button>Update</button><button>Settings</button></span>`
+  drawTrend(list)
+  page.scrollTop = y
+  if (k) document.querySelector(`[data-k="${CSS.escape(k)}"]`)?.focus({ preventScroll: true })
+}
+
+const open = (name) => { S.player = name; S.role = PLAYERS[name].role; S.queue = 'all'; S.period = 'season'; S.off = []; S.measure = null; S.state = Object.keys(STATES).find((k) => STATES[k][0] === name) }
+document.addEventListener('change', (e) => {
+  const d = e.target.dataset, v = e.target.value
+  if (d.set === 'state') { open(STATES[v][0]); page.scrollTop = 0 }
+  else if (d.set) S[d.set] = v
+  else if (d.tick) S.off = e.target.checked ? S.off.filter((x) => x !== d.tick) : [...S.off, d.tick]
+  else return
+  draw()
+})
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('button, tr[data-measure]'), d = el?.dataset
+  if (!d) return
+  let to = null
+  if (d.view) S.view = d.view
+  else if (d.queue) S.queue = d.queue
+  else if (d.role) S.role = d.role
+  else if (d.measure) { S.measure = d.measure; if (d.k?.startsWith('a ')) to = shown('B') ? 'B' : 'E' }
+  else if (d.block) { S.hidden = shown(d.block) ? [...S.hidden, d.block] : S.hidden.filter((x) => x !== d.block); if (shown(d.block)) to = d.block }
+  else if (d.open) { open(d.open); S.view = 'player'; page.scrollTop = 0 }
+  else if ('kills' in d) S.kills = S.kills === 'known' ? 'unknown' : 'known'
+  else if ('every' in d) S.period = 'all'
+  else if (d.just) S.off = PLAYERS[S.player].accounts.map((a) => a.name).filter((x) => x !== d.just)
+  else if ('everyone' in d) S.off = []
+  else return
+  draw()
+  if (to === 'A') page.scrollTop = 0
+  else if (to) { const at = document.getElementById(`block${to}`); if (at) page.scrollTop += at.getBoundingClientRect().top - page.getBoundingClientRect().top - 44 }
+})
+let width = 0
+new ResizeObserver(() => { if (page.clientWidth !== width) { width = page.clientWidth; drawTrend(current) } }).observe(page)
+draw()
+</script>
+</body>
+</html>
