@@ -157,10 +157,10 @@ For the matches in the Alpine League and the Prime League (boss, 2026-12-28). A 
   - What to ban: players with one main champion, most played champions, and how much a ban takes away from the player
   - Possible counters out of the own champion pools, with the parts of the result (ADR-0005)
   - Champions that are gone in a fearless series or banned are left out with one click
-- **Page Overview with facts** (boss, 2026-12-28; mockup `draft.html`): a list to read through before the match, the most useful fact first, each with what it means for us and a way to the matching question of the page Draft — MVP, see `draft.md`
+- **Page Face-off with facts** (first called Overview; boss, 2026-12-28; mockup `draft.html`): a list to read through before the match, the most useful fact first, each with what it means for us and a way to the matching question of the page Draft — MVP, see `draft.md`
 - **Changes to what is built** (boss, 2026-12-28; mockup `matches.html`), for the next change request — next
   - A team needs no match day and no league any more, both belong to the match. It is archived 14 days after its last match; without a match it stays
-  - The Overview shows all ten players with their champions again, beside the facts. One-tricks, many games, high mastery and champions of both teams stand out
+  - Face-off shows all ten players with their champions again, beside the facts. One-tricks, many games, high mastery and champions of both teams stand out
   - A click on a player or a champion opens the details, with a clear way back, or in a tab that stays until it is closed
   - Facts write every player with the role: "Name (Role)", the one set by hand or found by the app
 - **A team out of five dropped names** (boss, 2026-12-28): a name that belongs to a known player brings all accounts of this player, the others count as they are. Known are the own accounts and the players of all teams, archived ones too — next
@@ -248,14 +248,14 @@ A short description of the features and the rules behind them (boss, 2026-12-28)
 | Area | I want to … | Begins on |
 |---|---|---|
 | First steps | connect the app to Riot and add my accounts | first start |
-| Solo | counter my lane opponent | Champions, counter pick |
-| Solo | see my best champions | Champions |
-| Solo | get an overview of all my accounts | Statistics |
+| Solo | counter my lane opponent | Counter pick |
+| Solo | see my best champions | Profile, Champion pool |
+| Solo | get an overview of all my accounts | Profile |
 | Solo | find out against whom I lose | Champions, details of a champion |
 | Teamplay | enter our team or an enemy team | Teams |
-| Teamplay | analyse the next match: how we win, what to ban | Overview (Team) |
-| Teamplay | know which champions each of us can play | Overview (Team), Champions |
-| Teamplay | look at one player | Teams or Overview, click on the player |
+| Teamplay | analyse the next match: how we win, what to ban | Face-off |
+| Teamplay | know which champions each of us can play | Face-off, Champion pool |
+| Teamplay | look at one player | Teams or Face-off, click on the player |
 | Teamplay | get live help with the draft | Matches, open the match |
 | Teamplay | enter or load the result afterwards | Matches |
 
