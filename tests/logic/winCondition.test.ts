@@ -188,7 +188,7 @@ describe('how we win and how we lose', () => {
     const found = (games: number) =>
       run({ players: { us: { BOTTOM: person('Lärche', record('Jinx', games, games, 'BOTTOM')) }, them: { MIDDLE: person('Gneis', record('Zed', games, games, 'MIDDLE')) } }, matchups: judged({ Zed: 1 }), general: even })!
     const few = found(19)
-    expect(few.win.points[1]).toMatchObject({ best: { playerId: 'Lärche', record: null } })
+    expect(few.win.points[1]).toMatchObject({ best: { record: null } })
     expect(few.lose.headline).toMatchObject({ best: { playerId: 'Gneis', record: null, bestMatchups: true } })
     const enough = found(20)
     expect(enough.win.points[1]).toMatchObject({ best: { record: { games: 20, wins: 20 } } })
@@ -214,7 +214,20 @@ describe('how we win and how we lose', () => {
     const lost = (name: string, role: Role) => person(name, record(name, 30, 10, role))
     const found = run({ players: { them: { JUNGLE: lost('Elise', 'JUNGLE'), MIDDLE: lost('Zed', 'MIDDLE'), BOTTOM: lost('Ashe', 'BOTTOM') } }, matchups: judged(), general: even, labels: { Gnar: ['front'], Lulu: ['protect'] } })!
     expect(found.lose.headline).toBeNull()
-    expect(found.unknown).toContain('their-best')
+    expect(found.unknown).toContain('their-losing')
+    expect(found.unknown).not.toContain('their-best')
+  })
+
+  it('@spec SCOUT-044.S2 SCOUT-044.S4 results of fewer than 20 games do not choose who is named', () => {
+    const found = (games: number) =>
+      run({ players: { us: { BOTTOM: person('Lärche', record('Jinx', games, 0.8 * games, 'BOTTOM')) }, them: { BOTTOM: person('Gneis', record('Ashe', games, 0.8 * games, 'BOTTOM')) } }, matchups: judged({ Ahri: 0.5, Zed: 0.5 }), general: even })!
+    expect(found(15).win.points[1]).toMatchObject({ best: { role: 'MIDDLE' } })
+    expect(found(15).lose.headline).toMatchObject({ best: { role: 'MIDDLE' } })
+    // 19 games with 80% cannot be had: 15 of 19 is as near as it gets.
+    const nineteen = run({ players: { us: { BOTTOM: person('Lärche', record('Jinx', 19, 15, 'BOTTOM')) } }, matchups: judged({ Ahri: 0.5 }), general: even })!
+    expect(nineteen.win.points[1]).toMatchObject({ best: { role: 'MIDDLE' } })
+    expect(found(20).win.points[1]).toMatchObject({ best: { role: 'BOTTOM', record: { games: 20, wins: 16 } } })
+    expect(found(20).lose.headline).toMatchObject({ best: { role: 'BOTTOM' } })
   })
 
   it('@spec SCOUT-044.S3 names a winning lane as our best', () => {

@@ -1,6 +1,6 @@
 // With all ten picked: where the jungler goes, and how the game is won or lost. spec: SCOUT-043, SCOUT-044, SCOUT-026
 // The measured numbers are from notes/2026-12-31-laning-tested.md.
-import { isKnown, matchupsOf, type AdviceInput, type DraftAdvice, type MatchupOf, type Place } from './advice'
+import { matchupsOf, type AdviceInput, type DraftAdvice, type MatchupOf, type Place } from './advice'
 import { sideOf } from './compare'
 import type { Side } from './fixture'
 import { ENOUGH, laneState, lanesOf, rolesOf, type Call, type DraftLabel, type Lane, type LaneState, type Laning, type Origin, type Picks } from './laning'
@@ -126,13 +126,13 @@ export function jungleOf(laning: Laning, ours: Picks, theirs: Picks): Jungle {
 
 export interface Best extends Picked {
   playerId: string | null
-  /** Points above an even game: the win rate to expect on the champion, and the matchups against all five. */
+  /** Points above an even game: the strength of the champion, or with a record the win rate to expect of the player on it, and the matchups against all five. */
   value: number
   /** The matchups alone. */
   matchups: number
   /** No other of the five has better matchups, and these are good ones. spec: SCOUT-044.S2 */
   bestMatchups: boolean
-  /** The own games on it in the role. Null: they do not count, or they are too few to be named (fewer than 20 games). */
+  /** The own games on it in the role. Null: fewer than 20, or results are left out; then they do not count in `value` either. */
   record: { games: number; wins: number } | null
   canCarry: boolean
 }
@@ -140,8 +140,8 @@ export interface Best extends Picked {
 type Input = Pick<AdviceInput, 'lanes' | 'values' | 'strength' | 'champions' | 'now' | 'ownResults'>
 type Places = DraftAdvice['places']
 
-/** spec: SCOUT-044.S2, SCOUT-044.S4 — the best of one side. Null: too little is known about it. */
-function bestOf(input: Input, places: Places, laning: Laning, side: Side, matchup: MatchupOf): Best | null {
+/** spec: SCOUT-044.S2, SCOUT-044.S4 — the best of one side. Null: too little is known about it. `losing`: nobody is left (SCOUT-044.S11). */
+function bestOf(input: Input, places: Places, laning: Laning, side: Side, matchup: MatchupOf): Best | 'losing' | null {
   const other = places[side === 'us' ? 'them' : 'us']
   const matchupsOfPick = ({ role, champion }: Place) => other.flatMap((foe) => matchup(champion!.id, role)(foe.champion!.id, foe.role) ?? [])
   const sumOf = (points: number[]) => points.reduce((sum, each) => sum + each, 0)
@@ -162,17 +162,19 @@ function bestOf(input: Input, places: Places, laning: Laning, side: Side, matchu
       const { uses, estimates } = sideOf(player, role, { ...input, gone: new Set() }, false)
       const use = uses.find((each) => each.champion.id === champion.id)
       const estimate = estimates.get(champion.id)
-      if (use && isKnown(use) && estimate !== undefined) {
+      // Fewer games than that say nothing about who is the best.
+      if (use && use.games >= ENOUGH && estimate !== undefined) {
         record = { games: use.games, wins: use.wins }
         own = estimate - 50
+        if (2 * use.wins < use.games) out.add(role)
       }
-      if (use && use.games >= ENOUGH && 2 * use.wins < use.games) out.add(role)
     }
     if (!record && found.length < ENOUGH_MATCHUPS) return []
     const value = own + matchups
     const canCarry = value >= CAN_CARRY && matchups > 0
-    return [{ side, role, championId: champion.id, playerId: place.player?.id ?? null, value, matchups, bestMatchups: matchups > 0 && matchups >= most, record: record && record.games >= ENOUGH ? record : null, canCarry }]
+    return [{ side, role, championId: champion.id, playerId: place.player?.id ?? null, value, matchups, bestMatchups: matchups > 0 && matchups >= most, record, canCarry }]
   })
+  if (eligible.length > 0 && eligible.every(({ role }) => out.has(role))) return 'losing'
   if (judged.length < Math.min(ENOUGH_JUDGED, eligible.length)) return null
   const left = judged.filter(({ role }) => !out.has(role))
   return left.toSorted((a, b) => b.value - a.value || ROLES.indexOf(a.role) - ROLES.indexOf(b.role))[0] ?? null
@@ -204,8 +206,8 @@ export interface WinCondition {
     headline: { kind: 'fed'; best: Best } | null
     points: LosePoint[]
   }
-  /** What could not be said for lack of numbers (SCOUT-044.S6). */
-  unknown: ('our-best' | 'their-best' | 'lanes')[]
+  /** What could not be said (SCOUT-044.S6): for lack of numbers, or `losing` because nobody of the side wins on the pick. */
+  unknown: ('our-best' | 'their-best' | 'our-losing' | 'their-losing' | 'lanes')[]
 }
 
 /** spec: SCOUT-043, SCOUT-044, SCOUT-026 — null as long as a place is open. */
@@ -216,7 +218,9 @@ export function winConditionOf(input: Input, places: Places, traits: Traits, lan
   const lanes = lanesOf(laning, ours, theirs)
   const jungle = jungleOf(laning, ours, theirs)
   const matchup = matchupsOf(input.values)
-  const [ourBest, theirBest] = (['us', 'them'] as const).map((side) => bestOf(input, places, laning, side, matchup)) as [Best | null, Best | null]
+  const [ourSide, theirSide] = (['us', 'them'] as const).map((side) => bestOf(input, places, laning, side, matchup)) as [Best | 'losing' | null, Best | 'losing' | null]
+
+  const [ourBest, theirBest] = [ourSide, theirSide].map((found) => (found === 'losing' ? null : found)) as [Best | null, Best | null]
 
   const scaling = (['us', 'them'] as const).map((side) =>
     places[side].filter(({ champion }) => laning.labels.get(champion!.id)?.has('scales')).map(({ role, champion }): Picked => ({ side, role, championId: champion!.id })),
@@ -243,6 +247,10 @@ export function winConditionOf(input: Input, places: Places, traits: Traits, lan
       points: win,
     },
     lose: { headline: theirBest && { kind: 'fed', best: theirBest }, points: lose },
-    unknown: [...(ourBest ? [] : ['our-best' as const]), ...(theirBest ? [] : ['their-best' as const]), ...(called.length < lanes.length ? ['lanes' as const] : [])],
+    unknown: [
+      ...(ourSide === 'losing' ? ['our-losing' as const] : ourSide ? [] : ['our-best' as const]),
+      ...(theirSide === 'losing' ? ['their-losing' as const] : theirSide ? [] : ['their-best' as const]),
+      ...(called.length < lanes.length ? ['lanes' as const] : []),
+    ],
   }
 }

@@ -60,7 +60,7 @@ describe('the two boxes', () => {
   it('@spec SCOUT-044.S2 names the best matchups only for the pick that has them', () => {
     const through = (bestMatchups: boolean) => boxes({ points: [{ kind: 'through', origin: 'tested', best: { ...best, bestMatchups } }] })
     expect(through(true)).toContain('best matchups into their comp')
-    expect(through(false)).toContain('strongest pick this patch')
+    expect(through(false)).toContain('best overall, patch strength plus matchups')
     expect(through(false)).not.toContain('best matchups')
   })
 
@@ -75,8 +75,21 @@ describe('the two boxes', () => {
       return shown(createElement(WinBoxes, { win: condition, places, reasons: [], name: 'Alpenfalken', locale: 'en-GB' }))
     }
     expect(fed({ bestMatchups: true })).toContain('Darius, best matchups into our comp')
-    expect(fed({})).toContain('Darius, strongest pick this patch')
+    expect(fed({})).toContain('Darius, best overall: patch strength plus matchups')
     expect(fed({ record: { games: 24, wins: 15 } })).toContain('Darius, 63% WR over 24 games')
+  })
+
+  it('@spec SCOUT-044.S11 says that nobody wins on the pick, not that games are missing', () => {
+    const condition: WinCondition = {
+      jungle: { ways: [], early: null, firstDrake: null },
+      win: { headline: { kind: 'one-lane' }, points: [] },
+      lose: { headline: null, points: [] },
+      unknown: ['our-losing', 'their-losing'],
+    }
+    const html = shown(createElement(WinBoxes, { win: condition, places, reasons: [], name: 'Alpenfalken', locale: 'en-GB' }))
+    expect(html).toContain('Nobody of us has a winning record on the pick.')
+    expect(html).toContain('Nobody of them has a winning record on the pick.')
+    expect(html).not.toContain('Too few games')
   })
 
   it('@spec SCOUT-044.S12 does not repeat as plan B whom the point already goes through', () => {

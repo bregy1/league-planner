@@ -37,7 +37,7 @@ type Names = ReturnType<typeof useNames>
 const rateOf = ({ record }: Best) => (record ? { rate: Math.round((100 * record.wins) / record.games), games: record.games } : null)
 
 /** Their own games where there are enough of them, else why it is them. spec: SCOUT-044.S4 */
-const fedKey = ({ record, bestMatchups }: Best) => (record ? 'win.fed.record' : bestMatchups ? 'win.fed.matchups' : 'win.fed.strongest')
+const fedKey = ({ record, bestMatchups }: Best) => (record ? 'win.fed.record' : bestMatchups ? 'win.fed.matchups' : 'win.fed.overall')
 
 /** The two boxes. */
 export function WinBoxes({ win, places, reasons, name, locale }: Props) {
@@ -70,10 +70,11 @@ export function WinBoxes({ win, places, reasons, name, locale }: Props) {
           </p>
         )}
         {win.unknown.includes('our-best') && <p className="hint">{t('win.unknown.our-best')}</p>}
+        {win.unknown.includes('our-losing') && <p className="hint">{t('win.unknown.our-losing')}</p>}
       </section>
       <section className="winBox them" aria-labelledby="win-them">
         <p className="about">{t('win.them')}</p>
-        <h2 id="win-them">{fed ? <Filled text={t('win.head.fed')} parts={{ who: names.player(fed, false) }} /> : t('win.head.unknown')}</h2>
+        <h2 id="win-them">{fed ? <Filled text={t('win.head.fed')} parts={{ who: names.player(fed, false) }} /> : t(win.unknown.includes('their-losing') ? 'win.head.losing' : 'win.head.unknown')}</h2>
         {fed && (
           <p>
             {[t(fedKey(fed), { champion: names.champion(fed).name, ...rateOf(fed) }), fed.canCarry && t('win.fed.carry')].filter(Boolean).join(' · ')}
@@ -111,7 +112,7 @@ function WinLine({ point, names }: { point: WinPoint; names: Names }) {
       )
     case 'through': {
       const record = rateOf(point.best)
-      const text = record ? t('win.through', record) : t(point.best.bestMatchups ? 'win.through.matchups' : 'win.through.strongest')
+      const text = record ? t('win.through', record) : t(point.best.bestMatchups ? 'win.through.matchups' : 'win.through.overall')
       return <Filled text={text} parts={{ who: names.player(point.best) }} />
     }
     case 'best-lane':
