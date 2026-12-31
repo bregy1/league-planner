@@ -17,7 +17,15 @@
 
 ## MODIFIED
 
-None.
+### SET-005 State of the sources
+- **Status:** approved · **Priority:** MVP · **Since:** CR-0001
+- **Requirement:** THE SYSTEM SHALL show on every page the game patch, the number of stored matches, and for each source in use its state and the time of its last successful answer.
+- **Rationale:** The player must know how fresh the numbers are (design rule 7).
+- **Scenarios:**
+  - **S1** Given a successful update five minutes ago, when any page is open, then the status bar shows Riot as working with "5 min ago".
+  - **S2** Given a source whose last request failed, when the status bar is shown, then it names the source as failing in text, not only by colour, and the reason and time can be read there.
+  - **S3** Given a source that was never asked, then the status bar shows `source.never` instead of a time.
+  - **S4** Given a window up to 1700 px wide, then a source without a problem has its mark and its name there, its state and time on hover, for screen readers and in the settings, so that the bar is one line high at 1366 px with all sources.
 
 ## REMOVED
 

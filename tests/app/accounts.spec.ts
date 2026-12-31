@@ -535,6 +535,8 @@ test('@spec NFR-OFFL-001.S1 NFR-OFFL-001.S2 everything stored works without inte
   await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
   await updated(page)
   await page.waitForTimeout(500)
+  // Every picture has to be stored before the app closes.
+  await expect.poll(() => page.locator('img.portrait').evaluateAll((all) => (all as HTMLImageElement[]).filter((img) => !img.complete || img.naturalWidth === 0).length)).toBe(0)
   const before = await page.getByRole('region', { name: 'Key numbers' }).textContent()
   await app.close()
 

@@ -715,6 +715,20 @@ h1:focus-visible {
   border-color: var(--bad);
   border-radius: 0;
 }
+/* The bar stays one line. Screen readers still get the words. spec: SET-005.S4 */
+@media (max-width: 1700px) {
+  .source:not([data-state='failing']) .how {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .status {
+    column-gap: 14px;
+  }
+}
 
 .panel {
   flex: none;

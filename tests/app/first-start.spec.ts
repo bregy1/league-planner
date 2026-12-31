@@ -5,7 +5,7 @@ import { chmodSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { openStore } from '../../src/data/store'
 import { addAccount, allFiles, connect, dataFile, enterKey, GOOD_KEY, launch, listen, newFolder, SECOND_KEY, startFakeRiot, updated, type Running } from './helpers'
-import { shoot } from './teamSeed'
+import { resize, shoot } from './teamSeed'
 
 let riot: Awaited<ReturnType<typeof startFakeRiot>>
 let folder: string
@@ -143,6 +143,23 @@ test('@spec SET-005.S3 a source that was never asked says so', async () => {
   for (const file of allFiles(folder)) if (file.includes('planner.sqlite')) rmSync(file)
   const second = await start()
   await expect(second.page.getByRole('contentinfo')).toContainText('Riot not asked yet')
+})
+
+test('@spec SET-005.S4 on a small screen all sources fit into one line, and a wide one spells them out', async () => {
+  const { app, page } = await start()
+  await enterKey(page, GOOD_KEY)
+  await expect(page.getByRole('contentinfo')).toContainText('Riot working, just now')
+  await page.keyboard.press('Escape')
+  const how = page.locator('.source .how').first()
+  const width = async () => (await how.boundingBox())!.width
+  for (const [wide, seen] of [[1366, false], [1900, true]] as const) {
+    await resize(app, wide, 768)
+    await expect.poll(() => page.evaluate(() => innerWidth)).toBe(wide)
+    await expect(page.locator('.source')).toHaveCount(6)
+    expect(await width() > 20, String(wide)).toBe(seen)
+    expect((await page.getByRole('contentinfo').boundingBox())!.height, String(wide)).toBeLessThan(34)
+  }
+  await expect(page.locator('.source').first()).toHaveAttribute('title', 'Riot working, just now')
 })
 
 test('@spec SET-002.S1 NFR-SEC-001.S2 SET-006.S1 the key can be replaced in the settings', async () => {

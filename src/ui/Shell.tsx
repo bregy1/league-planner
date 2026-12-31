@@ -137,16 +137,19 @@ function SourceLine({ source }: { source: SourceStatus }) {
   const { t } = useTranslation()
   const now = useNow()
   const at = source.state === 'failing' ? source.lastErrorAt : source.lastSuccessAt
+  const name = t(`source.${source.source}`)
+  const line = t(`source.line.${source.state}`, { reason: t(`problem.${source.lastError}`), ago: at === null ? '' : ago(t, at, now) })
+  // spec: SET-005.S4 — in a narrow window only the name of a source without a problem is seen.
   return (
-    <span className="source" data-state={source.state}>
-      {t(`source.line.${source.state}`, {
-        name: t(`source.${source.source}`),
-        reason: t(`problem.${source.lastError}`),
-        ago: at === null ? '' : ago(t, at, now),
-      })}
-      {source.state === 'failing' &&
-        source.lastSuccessAt !== null &&
-        t('source.line.lastSuccess', { ago: ago(t, source.lastSuccessAt, now) })}
+    <span className="source" data-state={source.state} title={`${name} ${line}`}>
+      {name}
+      <span className="how">
+        {' '}
+        {line}
+        {source.state === 'failing' &&
+          source.lastSuccessAt !== null &&
+          t('source.line.lastSuccess', { ago: ago(t, source.lastSuccessAt, now) })}
+      </span>
     </span>
   )
 }
