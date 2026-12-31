@@ -649,6 +649,7 @@
   padding: 0 5px;
   font-size: 12px;
   line-height: 16px;
+  white-space: nowrap;
   border: 1px solid transparent;
   border-radius: 2px;
 }
