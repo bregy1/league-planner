@@ -1,6 +1,6 @@
 # CR-0029 General counters beside my own
 
-- **Type:** change · **Status:** approved · **Opened:** 2026-12-31
+- **Type:** change · **Status:** verified · **Opened:** 2026-12-31
 - **Intent:** The counter pick also answers what beats a champion in general, with champions the player does not play.
 
 ## Why
@@ -38,3 +38,4 @@ Counters in the lane are not part of this change. They wait for the answer wheth
 ## History
 
 - 2026-12-31 opened; the request of the boss is the approval
+- 2026-12-31 verified

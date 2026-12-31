@@ -1,6 +1,6 @@
 # CR-0028 Which results count, smurfs by win rate, win rates in colour
 
-- **Type:** change · **Status:** approved · **Opened:** 2026-12-31
+- **Type:** change · **Status:** verified · **Opened:** 2026-12-31
 - **Intent:** What the boss noted after trying the counter details and the Overview: numbers say at a glance whose results they are, how many matches are behind them and how good they are.
 
 ## Why
@@ -50,3 +50,4 @@ The boss, 2026-12-31:
 ## History
 
 - 2026-12-31 opened; the request of the boss is the approval
+- 2026-12-31 verified

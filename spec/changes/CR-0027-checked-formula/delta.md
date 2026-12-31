@@ -38,7 +38,6 @@ None.
   - **S1** Given Aatrox with an estimate of 51.6 and a matchup of +3.5, then the total is 55.1, and it stands first as "best"; answers less than 2 points behind say "tie".
   - **S2** Given an answer with fewer than 10 games, then it stands after the others and says "few games".
   - **S3** Given the record, then games, win rate, games in the last 14 days, last played and mastery are shown, and the accounts of the player with their ranks.
-  - **S4** Given the question how to counter a champion before one was chosen, or asked again after the chosen one is gone, then it is about the most valuable ban.
 
 ### DRAFT-008 Facts to read
 - **Status:** approved · **Priority:** MVP · **Since:** CR-0014

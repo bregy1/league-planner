@@ -1,6 +1,6 @@
 # CR-0027 The checked formula
 
-- **Type:** change · **Status:** in-progress · **Opened:** 2026-12-31
+- **Type:** change · **Status:** verified · **Opened:** 2026-12-31
 - **Intent:** The numbers behind every advice are those that held in the test on real matches and in invented worlds (ADR-0010).
 
 ## Why
@@ -43,3 +43,5 @@ The boss, 2026-12-29: "do predictions and then actually confirm the results … 
 ## History
 
 - 2026-12-31 opened; the answers of the boss to ADR-0010 are the approval
+- 2026-12-31 SCOUT-016.S4 dropped: it contradicted DRAFT-001.S5, which is newer and built (the question is about what they take most likely)
+- 2026-12-31 verified
