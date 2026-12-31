@@ -1,7 +1,7 @@
 # CR-0056 The prompt says that bans count for one game
 
 - **Type:** change
-- **Status:** approved
+- **Status:** verified
 - **Opened:** 2026-12-31
 - **Intent:** The prompt of the AI analysis says that the bans of an earlier game are over.
 
@@ -29,3 +29,4 @@ None.
 ## History
 
 - 2026-12-31 opened and approved under the standing permission of the boss for small, reversible choices
+- 2026-12-31 verified

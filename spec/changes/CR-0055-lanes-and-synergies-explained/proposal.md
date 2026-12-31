@@ -1,7 +1,7 @@
 # CR-0055 Lanes, win condition and synergies are explained as well
 
 - **Type:** change
-- **Status:** approved
+- **Status:** verified
 - **Opened:** 2026-12-31
 - **Intent:** The page "How it is calculated" gets the two topics that were built after it: lanes with the win condition, and synergies.
 
@@ -36,3 +36,4 @@ None.
 ## History
 
 - 2026-12-31 opened and approved: the wish covers every calculation, and nothing here is hard to reverse
+- 2026-12-31 verified

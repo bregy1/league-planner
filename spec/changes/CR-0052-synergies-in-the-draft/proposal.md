@@ -1,6 +1,6 @@
 # CR-0052 Synergies in the draft
 
-- **Type:** baseline · **Status:** approved · **Opened:** 2026-12-31
+- **Type:** baseline · **Status:** verified · **Opened:** 2026-12-31
 - **Intent:** The advice in the draft counts how well a pick goes with our other picks, and says what would fit for them.
 
 ## Why
@@ -37,3 +37,4 @@ SYN-010, SYN-011.
 ## History
 
 - 2026-12-31 opened and approved: the boss asked for it in these words; SYN-010.S5 was made precise, S6 and SYN-011.S3, S4 were added for pairs that are not loaded
+- 2026-12-31 verified

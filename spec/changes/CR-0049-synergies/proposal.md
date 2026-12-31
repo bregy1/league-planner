@@ -1,6 +1,6 @@
 # CR-0049 Synergies, a section of its own
 
-- **Type:** baseline · **Status:** approved · **Opened:** 2026-12-31
+- **Type:** baseline · **Status:** verified · **Opened:** 2026-12-31
 - **Intent:** The page "Synergies" shows which champions go together, what answers a pair, which labels belong together, and who of us plays well with whom.
 
 ## Why
@@ -37,3 +37,4 @@ SYN-001 to SYN-005, SYN-007, SYN-008.
 ## History
 
 - 2026-12-31 opened and approved: the boss described the section in detail and wants the work to go on overnight; they look at it in the running app
+- 2026-12-31 verified
