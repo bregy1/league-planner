@@ -384,6 +384,8 @@ dialog h2 {
   font-weight: 500;
 }
 .page {
+  /* What is only for screen readers scrolls with the page, not with the window. */
+  position: relative;
   grid-area: page;
   overflow: auto;
   display: flex;
