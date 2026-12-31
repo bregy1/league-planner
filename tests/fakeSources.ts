@@ -52,8 +52,20 @@ export const kits = () =>
 /** The one enemy of other roles on every page of Lolalytics: Aatrox. */
 const OTHER_ROLES = 266
 
+/** What OP.GG says about a champion in a role besides its games. The rates are in percent. */
+export interface FakeRating {
+  tier: number
+  rank: number
+  /** Null: not listed in the patch before. */
+  before: number | null
+  pick: number
+  ban: number
+}
+const AVERAGE: FakeRating = { tier: 4, rank: 50, before: 50, pick: 3, ban: 1 }
+
 export function createFakeSources(now: () => number = Date.now) {
   const strengths = new Map<string, { games: number; wins: number }>()
+  const ratings = new Map<string, FakeRating>()
   const pairs = new Map<string, { games: number; value: number }>()
   const synergies = new Map<string, { games: number; wins: number }>()
 
@@ -78,6 +90,12 @@ export function createFakeSources(now: () => number = Date.now) {
     strength(champion: number, role: string, winRate: number, games = 10_000) {
       strengths.set(`${role} ${champion}`, { games, wins: Math.round((games * winRate) / 100) })
     },
+    /** Without a wish a champion is average, on place 50 now and before. */
+    rating(champion: number, role: string, change: Partial<FakeRating>) {
+      ratings.set(`${role} ${champion}`, { ...AVERAGE, ...change })
+    },
+    /** The list of all champions comes without ratings, as if OP.GG had taken them out. */
+    unrated: false,
     /**
      * At OP.GG `value` is the win rate in percent, at Lolalytics the points above or below what is expected. Only
      * Lolalytics knows enemies of other roles: those that are wished for, and one that changes nothing.
@@ -161,13 +179,17 @@ export function createFakeSources(now: () => number = Date.now) {
     return text(JSON.stringify({ data: { summary: { id: request.champion, average_stats: { play: 1 } }, counters, trends } }))
   }
 
-  /** All lanes have the same fields, so OP.GG gives all of them the name of the first. */
+  /** All lanes have the same fields, so OP.GG gives all of them the name of the first. The order of the fields is its own. */
   function lanesText() {
+    const ratingOf = (role: string, id: string) => {
+      const { tier, rank, before, pick, ban } = ratings.get(`${role} ${id}`) ?? AVERAGE
+      return `,${pick / 100},${ban / 100},${tier},${rank},${before ?? 'null'}`
+    }
     const lists = ROLES.map((role) => {
-      const rows = ALL_CHAMPIONS.map(({ key, name }) => ({ name, ...(strengths.get(`${role} ${key}`) ?? { games: 10_000, wins: 5_000 }) }))
-      return `[${rows.filter(({ games }) => games > 0).map(({ name, games, wins }) => `Top(${JSON.stringify(name)},${games},${wins})`).join()}]`
+      const rows = ALL_CHAMPIONS.map(({ key, name }) => ({ name, rated: fake.unrated ? '' : ratingOf(role, key), ...(strengths.get(`${role} ${key}`) ?? { games: 10_000, wins: 5_000 }) }))
+      return `[${rows.filter(({ games }) => games > 0).map(({ name, games, wins, rated }) => `Top(${JSON.stringify(name)},${games},${wins}${rated})`).join()}]`
     })
-    const classes = ['LolListLaneMetaChampions: data', 'Data: positions', `Positions: ${OPGG_LANES.join()}`, 'Top: champion,play,win']
+    const classes = ['LolListLaneMetaChampions: data', 'Data: positions', `Positions: ${OPGG_LANES.join()}`, `Top: champion,play,win${fake.unrated ? '' : ',pick_rate,ban_rate,tier,rank,rank_prev_patch'}`]
     return `${classes.map((line) => `class ${line}`).join('\n')}\n\nLolListLaneMetaChampions(Data(Positions(${lists.join()})))`
   }
 

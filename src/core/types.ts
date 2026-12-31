@@ -1,6 +1,7 @@
 // The only types the screens and the app core share.
 import type { Site } from './links'
-import type { AnswersPage, AnswersQuery, DuoQueue, DuosPage, PairsPage, PairsQuery, RulesPage } from './synergy'
+import type { StrongPage, StrongQuery } from './strong'
+import type { AnswersPage, AnswersQuery, DuoQueue, DuosPage, LaneId, PairsPage, PairsQuery, RulesPage } from './synergy'
 import type { TeamCheck } from './teamCheck'
 import type { Labelled, NameProblem } from './labels'
 import type { QueueName, RankQueue, Role } from './match'
@@ -663,6 +664,9 @@ export const SCREENS = [
 ] as const
 export type Screen = (typeof SCREENS)[number]
 
+/** What the page in front wants loaded until it is left: the most played champions of a role. spec: SYN-012.S6 */
+export type PageWish = { kind: 'pairs'; lane: LaneId }
+
 export interface Api {
   getState(): Promise<AppState>
   submitKey(input: string): Promise<KeyResult>
@@ -696,6 +700,8 @@ export interface Api {
   getBlindPick(role: Role | null, picks: { role: Role; champion: number }[]): Promise<Empty | BlindPick>
   /** Loads the numbers of an enemy before all others, if they are due. spec: CNTR-001.S6 */
   loadEnemy(championId: number, role: Role): Promise<void>
+  /** Null once the page is left. */
+  wantOnPage(wish: PageWish | null): Promise<void>
   setMark(championId: number, opponentId: number, mark: Mark | null): Promise<void>
   /** An empty text takes the note away. */
   saveMatchupNote(championId: number, opponentId: number, note: string): Promise<void>
@@ -751,6 +757,8 @@ export interface Api {
   getReality(): Promise<RealityCheck>
   /** spec: SYN-002, SYN-004, SYN-005, SYN-007, SYN-008 */
   getSynergyPairs(query: PairsQuery): Promise<PairsPage>
+  /** spec: SYN-012, SYN-013 */
+  getStrong(query: StrongQuery): Promise<StrongPage>
   getSynergyAnswers(query: AnswersQuery): Promise<AnswersPage>
   getSynergyRules(): Promise<RulesPage>
   /** Null makes a new rule. */

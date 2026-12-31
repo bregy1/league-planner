@@ -42,6 +42,7 @@ import type {
   Matchup,
   OpponentKind,
   Overview,
+  PageWish,
   PoolStatus,
   AddedStatus,
   Profile,
@@ -142,7 +143,7 @@ interface Parts {
   riot: Riot
   sync: Sync
   dataDragon: DataDragon
-  counterLoad: Pick<CounterLoad, 'start' | 'isRunning' | 'open' | 'isAsking'>
+  counterLoad: Pick<CounterLoad, 'start' | 'isRunning' | 'open' | 'isAsking' | 'want'>
   /** Stood still while something is written that it writes as well. A profile also asks what is still to come. */
   teamLoad?: Pick<TeamLoad, 'start' | 'stop' | 'state'>
   clock: Clock
@@ -458,6 +459,9 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
 
     /** spec: CNTR-001.S6 */
     loadEnemy: async (championId: number, role: Role): Promise<void> => counterLoad.open({ championId, role }),
+
+    /** spec: SYN-012.S6 */
+    wantOnPage: async (wish: PageWish | null): Promise<void> => counterLoad.want(wish),
 
     /** The address of the guide for a champion. spec: CNTR-014 */
     async guideOf(championId: number, role: Role): Promise<string> {

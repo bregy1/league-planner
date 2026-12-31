@@ -18,6 +18,7 @@ import type { SeenRank } from '../core/seen'
 import type { Game } from '../core/stats'
 import type { Kit, LabelChange } from '../core/traits'
 import type { OwnLabel } from '../core/types'
+import type { ChampionTier, PatchPair } from '../core/strong'
 import type { StoredRule, SynergyStat } from '../core/synergy'
 import type { TeamCheck } from '../core/teamCheck'
 import {
@@ -46,6 +47,7 @@ import {
   championLabel,
   ownLabel,
   championStat,
+  championTier,
   damageStat,
   laneStat,
   mastery,
@@ -55,6 +57,7 @@ import {
   matchRaw,
   matchupNote,
   matchupStat,
+  patchPair,
   poolEntry,
   publicLoad,
   sourceState,
@@ -238,6 +241,12 @@ export interface Store {
   /** What the sources say about this champion in this role against its lane opponents, and about them against it. */
   valuesAround(championId: number, role: Role): Promise<StoredValue[]>
   championStats(): Promise<ChampionStat[]>
+  /** spec: SYN-012, SYN-013 — of every patch that was loaded. */
+  championTiers(): Promise<ChampionTier[]>
+  /** The strongest pairs of the patches that are over. */
+  patchPairs(): Promise<PatchPair[]>
+  /** Adds them. A pair that is there already stays as it is. */
+  savePatchPairs(pairs: PatchPair[], at: number): Promise<void>
   /** spec: SYN-003 */
   synergyStats(): Promise<SynergyStat[]>
   synergyLoads(): Promise<SynergyLoad[]>
@@ -250,8 +259,11 @@ export interface Store {
   checksOff(): Promise<TeamCheck[]>
   setCheck(check: TeamCheck, on: boolean, at: number): Promise<void>
   publicLoads(): Promise<PublicLoad[]>
-  /** Remembers a question, and with `values` or `stats` its answer in place of the earlier one. */
-  savePublic(load: PublicLoad, answer: { values?: PublicValue[]; stats?: ChampionStat[] }, at: number): Promise<void>
+  /**
+   * Remembers a question, and with `values` or `stats` its answer in place of the earlier one. `tiers` are those of the
+   * patch of the load and take the place of what was there for this patch.
+   */
+  savePublic(load: PublicLoad, answer: { values?: PublicValue[]; stats?: ChampionStat[]; tiers?: ChampionTier[] }, at: number): Promise<void>
   sources(): Promise<SourceRecord[]>
   recordSuccess(source: SourceId, at: number, version?: string): Promise<void>
   recordError(source: SourceId, at: number, problem: Problem): Promise<void>
@@ -1295,6 +1307,21 @@ function createStore(sqlite: Database.Database): Store {
       const { role, championId, games, wins } = championStat
       return db.select({ role, championId, games, wins }).from(championStat).all()
     },
+    async championTiers() {
+      const { patch, role, championId, tier, rank, rankBefore, games, wins, pickRate, banRate } = championTier
+      return db.select({ patch, role, championId, tier, rank, rankBefore, games, wins, pickRate, banRate }).from(championTier).all()
+    },
+    async patchPairs() {
+      const { patch, championId, role, partnerId, partnerRole, games, wins, together } = patchPair
+      return db.select({ patch, championId, role, partnerId, partnerRole, games, wins, together }).from(patchPair).all()
+    },
+    async savePatchPairs(pairs, at) {
+      writeFor([], () =>
+        db.transaction((tx) => {
+          for (const pair of pairs) tx.insert(patchPair).values({ id: randomUUID(), ...pair, updatedAt: at }).onConflictDoNothing().run()
+        }),
+      )
+    },
     async synergyStats() {
       const { championId, role, partnerId, partnerRole, games, wins, patch } = synergyStat
       return db.select({ championId, role, partnerId, partnerRole, games, wins, patch }).from(synergyStat).all()
@@ -1346,7 +1373,7 @@ function createStore(sqlite: Database.Database): Store {
       const { source, championId, role, askedAt, loadedAt, patch, games, missing, newerSince } = publicLoad
       return db.select({ source, championId, role, askedAt, loadedAt, patch, games, missing, newerSince }).from(publicLoad).all()
     },
-    async savePublic({ source, championId, role, ...rest }, { values, stats }, at) {
+    async savePublic({ source, championId, role, ...rest }, { values, stats, tiers }, at) {
       lastValues.delete(championId)
       writeFor([], () =>
         db.transaction((tx) => {
@@ -1361,6 +1388,10 @@ function createStore(sqlite: Database.Database): Store {
           if (stats) {
             tx.delete(championStat).run()
             for (const stat of stats) tx.insert(championStat).values({ id: randomUUID(), ...stat, updatedAt: at }).onConflictDoNothing().run()
+          }
+          if (tiers && tiers.length > 0 && rest.patch !== null) {
+            tx.delete(championTier).where(eq(championTier.patch, rest.patch)).run()
+            for (const tier of tiers) tx.insert(championTier).values({ id: randomUUID(), ...tier, updatedAt: at }).onConflictDoNothing().run()
           }
         }),
       )

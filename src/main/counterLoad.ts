@@ -1,8 +1,9 @@
 import { edgeOf, strengths, type ChampionStat, type PublicValue, type Strengths } from '../core/counters'
 import { patchName } from '../core/rules'
 import { ROLES, type Role } from '../core/match'
-import type { SynergyStat } from '../core/synergy'
-import { PUBLIC_SOURCES, type PublicSource } from '../core/types'
+import { MOST_PLAYED, type ChampionTier } from '../core/strong'
+import { laneOf, type SynergyStat } from '../core/synergy'
+import { PUBLIC_SOURCES, type PageWish, type PublicSource } from '../core/types'
 import type { PublicLoad, Store, SynergyLoad } from '../data/store'
 import { SourceError } from '../sources/http'
 import type { Clock } from '../sources/limiter'
@@ -43,6 +44,8 @@ interface Parts {
   wanted(strength: Strengths): Promise<Wanted[]>
   /** Whose pairs are loaded after the counters, the most important first. spec: SYN-003.S1 */
   partners?(strength: Strengths): Promise<WantedPartner[]>
+  /** Called before the first pairs of a newer patch take the place of those of this one. spec: SYN-013.S2 */
+  patchOver?(patch: string): Promise<void>
   changed(): void
 }
 
@@ -52,10 +55,11 @@ interface Answer {
   games: number
   values?: PublicValue[]
   stats?: ChampionStat[]
+  tiers?: ChampionTier[]
 }
 
 /** spec: CNTR-001, CNTR-002, CNTR-012 — one request at a time, over both sources together. */
-export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, partners = async () => [], changed }: Parts) {
+export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, partners = async () => [], patchOver = async () => {}, changed }: Parts) {
   let stop: AbortController | undefined
   /** The counters are what pages and the other loaders wait for; the pairs come after them. */
   let phase: 'counters' | 'pairs' | null = null
@@ -73,6 +77,10 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, part
   let again = false
   /** The enemy somebody is waiting for. spec: CNTR-001.S6 */
   let opened: Wanted | undefined
+  /** What the page in front wants besides. spec: SYN-012.S6 */
+  let wish: PageWish | null = null
+  /** The list was asked for again because its ratings are missing. */
+  let askedForTiers = false
   let done: Promise<void> = Promise.resolve()
   let lastSentAt = -PAUSE
   // spec: SET-015
@@ -96,6 +104,15 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, part
     return !values.some((value) => value.source === source && value.role === role && value.opponentRole !== role)
   }
 
+  /**
+   * spec: SYN-012 — the list was read by a version of the app that did not keep the ratings, so it is asked for once
+   * more and not only the next day.
+   */
+  async function lacksTiers({ championId, askedAt, loadedAt, patch }: PublicLoad): Promise<boolean> {
+    if (championId !== LIST.championId || askedForTiers || loadedAt === null || askedAt > loadedAt) return false
+    return !(await store.championTiers()).some((tier) => tier.patch === patch)
+  }
+
   /** Pairs: once for each patch; thin numbers again after three days; after a failure the next day. spec: SYN-003 */
   function pairsDue({ askedAt, loadedAt, patch: had, newerSince }: SynergyLoad, patch: string): boolean {
     const since = clock.now() - askedAt
@@ -109,6 +126,7 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, part
   /** spec: CNTR-002 */
   async function isDue(load: PublicLoad | undefined, patch: string | null): Promise<boolean> {
     if (!load) return true
+    if (await lacksTiers(load)) return true
     const now = clock.now()
     // spec: A-67 — a champion that the source does not know
     if (now - load.askedAt < (load.missing ? OLD : DAY)) return false
@@ -145,13 +163,14 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, part
       return { sent, unknown }
     }
 
-    /** The ten partners of a champion in one other role, once for each patch. spec: SYN-003 */
-    async function loadPartners(champion: { id: number; name: string }, role: Role, partnerRole: Role, listed: ReadonlyMap<number, unknown>) {
+    /** The ten partners of a champion in one other role, once for each patch, unless `still` says it is not wanted any more. spec: SYN-003 */
+    async function loadPartners(champion: { id: number; name: string }, role: Role, partnerRole: Role, listed: ReadonlyMap<number, unknown>, still = () => true) {
       if (resting.has('opgg')) return
       const patch = await currentPatch()
       const before = (await store.synergyLoads()).find((load) => load.championId === champion.id && load.role === role && load.partnerRole === partnerRole)
       if (patch === null || (before && !pairsDue(before, patch))) return
       await pause()
+      if (!still()) return
       const last = { loadedAt: null, patch: null, newerSince: null, ...before, championId: champion.id, role, partnerRole }
       const keep = (change: Partial<SynergyLoad>, stats: SynergyStat[] | null = null) =>
         store.saveSynergy({ ...last, askedAt: lastSentAt, ...change }, stats, clock.now())
@@ -173,7 +192,10 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, part
         // spec: SYN-003.S5 — just after a patch, a thin answer does not replace the stored one.
         const newerSince = last.patch === null || last.patch === patch ? null : (last.newerSince ?? now)
         if (newerSince !== null && total([...stats, ...kept]) * 2 < total(own) && now - newerSince < LONGEST_WAIT) await keep({ newerSince })
-        else await keep({ loadedAt: now, patch, newerSince: null }, [...stats, ...kept])
+        else {
+          if (last.patch !== null && last.patch !== patch) await patchOver(last.patch)
+          await keep({ loadedAt: now, patch, newerSince: null }, [...stats, ...kept])
+        }
         faults.delete('opgg')
         await store.recordSuccess('opgg', now)
       } catch (error) {
@@ -194,6 +216,7 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, part
       )
       if (resting.has(source) || !(await isDue(before, version ? patchName(version) : null))) return
       await pause()
+      if (what.championId === LIST.championId) askedForTiers = true
       const empty = { askedAt: 0, loadedAt: null, patch: null, games: 0, missing: false, newerSince: null }
       const last: PublicLoad = { ...empty, ...before, ...what }
       const keep = (change: Partial<PublicLoad>) => store.savePublic({ ...last, askedAt: lastSentAt, ...change }, {}, clock.now())
@@ -225,7 +248,7 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, part
       counting()
       const listed = new Map((await store.championList()).map((champion) => [champion.id, champion]))
       // `opened` comes last: somebody may open an enemy while the others are looked up.
-      const nobody = async () => (await wanted(strengths([]))).length === 0 && !opened && (await partners(strengths([]))).length === 0
+      const nobody = async () => (await wanted(strengths([]))).length === 0 && !opened && !wish && (await partners(strengths([]))).length === 0
       if (listed.size === 0 || (await nobody())) return
       const byName = new Map([...listed.values()].map((champion) => [opggName(champion.name), champion.id]))
 
@@ -245,7 +268,16 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, part
         if (stats.length === 0 || stats.length * 2 < stored.length) throw new SourceError('unexpected')
         // This list does not name its patch.
         const { version } = (await store.sources()).find(({ source }) => source === 'dataDragon')!
-        return { patch: version ? patchName(version) : '', games: stats.reduce((sum, { games }) => sum + games, 0), stats }
+        const patch = version ? patchName(version) : ''
+        // spec: SYN-012
+        const rated = records.flatMap(({ role, name, games, wins, rated }): ChampionTier[] => {
+          const championId = byName.get(opggName(name))
+          return championId === undefined || !rated || games === 0 ? [] : [{ patch, role, championId, games, wins, ...rated }]
+        })
+        const keptTiers = (await store.championTiers()).filter(
+          (tier) => tier.patch === patch && kept.some(({ role, championId }) => tier.role === role && tier.championId === championId),
+        )
+        return { patch, games: stats.reduce((sum, { games }) => sum + games, 0), stats, tiers: [...rated, ...keptTiers] }
       })
       const strength = strengths(await store.championStats())
 
@@ -289,6 +321,10 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, part
         })
       }
 
+      /** The champions of a role that everybody plays most. */
+      const mostPlayed = (role: Role) => strength.common(role).filter((id) => listed.has(id)).slice(0, MOST_PLAYED)
+      /** Those of the page in front that had their turn. */
+      const seen = new Set<string>()
       const queue = await wanted(strength)
       for (;;) {
         const first = opened
@@ -306,13 +342,23 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, part
       if (again) continue
       over('pairs')
       changed()
-      pairs: for (const { championId, role } of await partners(strength)) {
-        const champion = listed.get(championId)
-        if (!champion) continue
-        for (const partnerRole of ROLES) {
-          if (again || opened) break pairs
-          if (partnerRole !== role) await loadPartners(champion, role, partnerRole, listed)
-        }
+      /** spec: SYN-012.S6 — somebody is looking at these two roles, so they come before the own champions with all roles. */
+      function fromPairs() {
+        if (wish?.kind !== 'pairs') return undefined
+        const [role, partnerRole] = laneOf(wish.lane)
+        const championId = mostPlayed(role).find((id) => !seen.has(`${id} ${role} ${partnerRole}`))
+        if (championId === undefined) return undefined
+        seen.add(`${championId} ${role} ${partnerRole}`)
+        return { championId, role, partnerRole }
+      }
+      const rest = (await partners(strength)).flatMap((each) => ROLES.filter((partnerRole) => partnerRole !== each.role).map((partnerRole) => ({ ...each, partnerRole })))
+      while (!again && !opened) {
+        const open = wish
+        const onPage = fromPairs()
+        const next = onPage ?? rest.shift()
+        if (!next) break
+        const champion = listed.get(next.championId)
+        if (champion) await loadPartners(champion, next.role, next.partnerRole, listed, onPage && (() => wish === open))
       }
     } while (again)
   }
@@ -350,6 +396,14 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, part
     open(enemy: Wanted): void {
       opened = enemy
       start()
+    },
+    /**
+     * What the page in front wants loaded, until it wants something else or, with null, nothing more. What was not asked
+     * for by then is dropped. spec: SYN-012.S6
+     */
+    want(next: PageWish | null): void {
+      wish = next
+      if (next) start()
     },
     isAsking: (championId: number, role: Role) => opened?.championId === championId && opened.role === role,
     /** Whether counters are being loaded. */

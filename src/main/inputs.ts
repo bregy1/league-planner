@@ -33,6 +33,8 @@ export const counterInputs = {
       .max(ROLES.length)
       .refine((picks) => new Set(picks.map(({ role }) => role)).size === picks.length),
   ]),
+  /** spec: SYN-012.S6 */
+  wantOnPage: z.tuple([z.strictObject({ kind: z.literal('pairs'), lane: z.enum(LANE_IDS as [LaneId, ...LaneId[]]) }).nullable()]),
   setMark: z.tuple([championId, championId, z.enum(MARKS).nullable()]),
   saveMatchupNote: z.tuple([championId, championId, z.string().max(MATCHUP_NOTE_LENGTH)]),
   openSource: z.tuple([z.enum(PUBLIC_SOURCES)]),
@@ -47,7 +49,7 @@ export const labelInputs = {
   deleteOwnLabel: z.tuple([labelId]),
 }
 
-/** spec: SYN-002, SYN-004, SYN-005, SYN-007, SYN-008 */
+/** spec: SYN-002, SYN-004, SYN-005, SYN-007, SYN-008, SYN-012, SYN-013 */
 const lane = z.enum(LANE_IDS as [LaneId, ...LaneId[]])
 const shownRows = z.number().int().min(1).max(10_000)
 const ruleSide = z
@@ -59,6 +61,7 @@ export const synergyInputs = {
   getSynergyPairs: z.tuple([
     z.strictObject({ lane, champion: championId.nullable(), ours: z.boolean(), worst: z.boolean(), count: shownRows, chosen: z.tuple([championId, championId]).nullable() }),
   ]),
+  getStrong: z.tuple([z.strictObject({ lane, patch: z.string().max(20).nullable(), ours: z.boolean() })]),
   getSynergyAnswers: z.tuple([z.strictObject({ lane, theirs: z.tuple([championId, championId]).nullable(), ours: z.boolean(), count: shownRows })]),
   saveRule: z.tuple([labelId.nullable(), ruleSide, ruleSide]),
   removeRule: z.tuple([labelId]),

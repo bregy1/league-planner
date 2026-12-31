@@ -8,7 +8,7 @@ import { createCounterLoad } from '../../src/main/counterLoad'
 import { createKeyStore, type Cipher } from '../../src/main/keyStore'
 import { createKitLoad } from '../../src/main/kitLoad'
 import { createService, wantedCounters, wantedPartners } from '../../src/main/service'
-import { createSynergies } from '../../src/main/synergies'
+import { createSynergies, keepPairs } from '../../src/main/synergies'
 import { createSync } from '../../src/main/sync'
 import { createTeamLoad } from '../../src/main/teamLoad'
 import { COMMUNITY_DRAGON_URL, createCommunityDragon } from '../../src/sources/communityDragon'
@@ -105,6 +105,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
       lolalytics: createLolalytics(guarded, 'Planner/1.0'),
       wanted: (strength) => wantedCounters(store, strength, clock.now()),
       partners: (strength) => wantedPartners(store, strength, clock.now()),
+      patchOver: (patch) => keepPairs(store, shipped, patch, clock.now()),
     })
     const synergies = createSynergies({ store, counterLoad, teamLoad: { state: () => world.teamLoad.state() }, clock, shipped })
     const startLoad = () => {
@@ -132,6 +133,9 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
           if (withSources) counterLoad.open(enemy)
         },
         isAsking: counterLoad.isAsking,
+        want: (wish) => {
+          if (withSources) counterLoad.want(wish)
+        },
       },
       // Only asked what is still to come, as on a profile.
       teamLoad: { start: () => {}, stop: async () => {}, state: teamLoad.state },

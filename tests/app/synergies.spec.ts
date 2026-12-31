@@ -2,11 +2,11 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { ROLES, type Role } from '../../src/core/match'
 import { openStore } from '../../src/data/store'
-import { connect, dataFile, launch, newFolder, startFakeRiot, type Running } from './helpers'
-import { seedPublic } from './seed'
+import { addAccount, connect, dataFile, launch, newFolder, startFakeRiot, type Running } from './helpers'
+import { seedPublic, type FakeRated } from './seed'
 import { cutOff, openTeamPage, resize, say, seedTeams, shoot, showGerman, TEXTS, withSeed, type SeedTeam } from './teamSeed'
 
-const [AATROX, WUKONG, LEESIN, AHRI, LUX, JINX, THRESH, LEONA, ZED, YASUO, LEBLANC, DARIUS] = [266, 62, 64, 103, 99, 222, 412, 89, 238, 157, 7, 122]
+const [AATROX, WUKONG, LEESIN, AHRI, LUX, JINX, THRESH, LEONA, ZED, YASUO, LEBLANC, DARIUS, NUNU, JARVAN, SYLAS, VIKTOR, SYNDRA] = [266, 62, 64, 103, 99, 222, 412, 89, 238, 157, 7, 122, 20, 59, 517, 112, 134]
 
 const TEAM: SeedTeam = {
   kind: 'own',
@@ -58,12 +58,23 @@ const OURS: [champion: number, role: Role, partners: [number, Role, number, numb
   [LEONA, 'UTILITY', [[YASUO, 'BOTTOM', 48, 2_000]]],
 ]
 
+/** What OP.GG rates in this patch and in the one before. */
+const RATED: Partial<Record<Role, FakeRated[]>> = {
+  TOP: [[AATROX, 1, 4, 9, 21], [DARIUS, 2, 1, 8, 30], [YASUO, 2, 3, 4, 12]],
+  JUNGLE: [WUKONG, LEESIN, ZED, DARIUS, AATROX, YASUO, NUNU, JARVAN, SYLAS, VIKTOR, LUX, AHRI, JINX, THRESH, LEONA, LEBLANC, SYNDRA].map((id, i): FakeRated => [id, i < 3 ? 1 : 2, i % 4 === 0 ? i + 1 : 18 - i, 14 - Math.floor(i / 2), i % 5]),
+  MIDDLE: [[AHRI, 0, 1, 11, 4], [VIKTOR, 1, 9, 7, 2], [SYLAS, 2, null, 6, 17], [LEBLANC, 2, 3, 0, 0], [SYNDRA, 2, 12, 5, 1], [YASUO, 2, 5, 9, 14]],
+  BOTTOM: [[JINX, 1, 6, 21, 3], [LUX, 2, 2, 2, 1], [YASUO, 2, 1, 1, 14]],
+  UTILITY: [[THRESH, 1, 2, 13, 9], [LEONA, 1, 1, 9, 6], [LUX, 2, 8, 8, 5], [NUNU, 2, 4, 0, 0], [DARIUS, 2, 11, 0, 1]],
+}
+const RATED_BEFORE: typeof RATED = { ...RATED, BOTTOM: [[YASUO, 1, 3, 2, 18], [LUX, 2, 5, 2, 1], [ZED, 2, 4, 1, 0]] }
+
 /** As if everything had been loaded, so that the running app has nothing to ask. The app must be closed. */
-async function seedPairs(folder: string) {
+async function seedPairs(folder: string, before = false) {
+  if (before) await seedPublic(folder, [], { patch: '16.23', rated: RATED_BEFORE, ago: 20 * 24 * 3_600_000 })
   await seedPublic(
     folder,
     OURS.map(([champion, role]) => [champion, role, champion === THRESH ? { [LEONA]: [1, 1] } : { [ZED]: [2, 2] }] as [number, Role, Record<number, [number, number]>]),
-    { across: { [JINX]: [[LEBLANC, 'UTILITY', 2]], [THRESH]: [[JINX, 'BOTTOM', -1]] } },
+    { across: { [JINX]: [[LEBLANC, 'UTILITY', 2]], [THRESH]: [[JINX, 'BOTTOM', -1]] }, rated: RATED },
   )
   const opened = openStore(dataFile(folder), 'drizzle')
   if (!opened.ok) throw new Error(opened.problem)
@@ -76,13 +87,15 @@ async function seedPairs(folder: string) {
       await opened.store.saveSynergy({ championId, role, partnerRole, askedAt: now, loadedAt: now, patch: '16.24', newerSince: null }, stats, now)
     }
   }
+  const old = { patch: '16.23', role: 'BOTTOM', partnerRole: 'UTILITY' } as const
+  if (before) await opened.store.savePatchPairs([{ ...old, championId: YASUO, partnerId: LEONA, games: 5_000, wins: 2_750, together: 2.4 }, { ...old, championId: JINX, partnerId: THRESH, games: 7_000, wins: 3_640, together: 1.1 }], now)
   opened.store.close()
 }
 
-const seeded = () =>
+const seeded = (before = false) =>
   withSeed(async (folder, riot) => {
     await seedTeams(folder, riot, [TEAM])
-    await seedPairs(folder)
+    await seedPairs(folder, before)
   })
 
 /** Nothing is cut off, in the small window and in the usual one. */
@@ -93,7 +106,7 @@ async function fits(app: ElectronApplication, page: Page) {
     expect(await cutOff(page), `at ${width}`).toEqual([])
   }
 }
-const part = (page: Page, id: 'pairs' | 'answers' | 'rules' | 'players') => page.getByRole('group', { name: say('syn.parts') }).getByRole('button', { name: say(`syn.part.${id}`), exact: true })
+const part = (page: Page, id: 'strong' | 'pairs' | 'answers' | 'rules' | 'players') => page.getByRole('group', { name: say('syn.parts') }).getByRole('button', { name: say(`syn.part.${id}`), exact: true })
 const choose = (page: Page, group: string, button: string) => page.getByRole('group', { name: group }).getByRole('button', { name: button, exact: true }).click()
 const region = (page: Page, name: string) => page.getByRole('region', { name, exact: true })
 const rows = (page: Page) => page.getByRole('main').locator('table.synTable tbody tr')
@@ -146,6 +159,121 @@ test('@spec SYN-001.S1 SYN-001.S2 SYN-002.S1 SYN-002.S3 SYN-002.S4 SYN-002.S6 SY
   await expect(rows(page)).toHaveCount(4)
   await choose(page, say('syn.lanes'), 'Top + Bot')
   await expect(page.getByText(say('syn.empty.ours'))).toBeVisible()
+  await stop()
+})
+
+/** A picture in one size, when somebody wants to look. */
+async function picture(app: ElectronApplication, page: Page, name: string, sizes: [number, number][]) {
+  if (!process.env.LTP_SHOTS) return
+  for (const [width, height] of sizes) {
+    await resize(app, width, height)
+    await page.waitForTimeout(200)
+    await page.screenshot({ path: `${process.env.LTP_SHOTS}/${name}-${width}x${height}.png` })
+  }
+}
+const strongIn = (page: Page, role: string) => region(page, say('syn.strong.role', { role }))
+
+test('@spec SYN-012.S1 SYN-012.S2 SYN-012.S3 SYN-012.S4 SYN-012.S5 SYN-012.S6 SYN-013.S1 what is strong in this patch', async () => {
+  const { app, page, riot, stop } = await seeded()
+  await resize(app, 1366, 768)
+  await openTeamPage(page, 'Synergies')
+  // It is the first part, and the page opens as before.
+  await expect(page.getByRole('group', { name: say('syn.parts') }).getByRole('button').first()).toHaveText(say('syn.part.strong'))
+  await expect(part(page, 'pairs')).toHaveAttribute('aria-pressed', 'true')
+  expect(riot.sources.pairRequests).toEqual([])
+  await part(page, 'strong').click()
+
+  const bot = strongIn(page, 'Bot')
+  await expect(bot.locator('tbody tr')).toHaveText([/^OP$/, /^Jinx/, /^Strong$/, /^Lux/, /^Yasuo/, /^Average$/, /./, /./])
+  const jinx = bot.getByRole('row', { name: /Jinx/ })
+  await expect(jinx).toContainText('▲5')
+  await expect(jinx).toContainText(say('syn.strong.better', { count: 5, n: 5 }))
+  await expect(jinx).toContainText('Delta')
+  await expect(jinx.getByRole('cell')).toHaveText(['50.0', '21', '3'])
+  await expect(bot.getByRole('row', { name: /Yasuo/ })).toContainText('▼2')
+  await expect(bot.getByRole('row', { name: /Lux/ })).not.toContainText(/[▲▼]/)
+  await expect(strongIn(page, 'Mid').getByRole('row', { name: /LeBlanc/ }).getByRole('cell')).toHaveText(['50.0', '<1', '<1'])
+  // Not listed in the patch before.
+  await expect(strongIn(page, 'Mid').getByRole('row', { name: /Sylas/ })).not.toContainText(/[▲▼]/)
+  await expect(page.locator('.synergies .numbers').first().getByRole('button', { name: 'OP.GG', exact: true })).toBeVisible()
+  await expect(page.locator('.synergies .numbers').first()).toContainText('patch 16.24, from ranked games')
+  await expect(page.getByLabel(say('syn.strong.patch'), { exact: true })).toHaveCount(0)
+
+  const best = region(page, say('syn.strong.pairs', { lane: 'Bot + Support' }))
+  await expect(best.locator('tbody tr')).toHaveCount(10)
+  await expect(best.locator('tbody tr').first()).toContainText('Jinx + Thresh')
+  await expect(best.locator('tbody tr').first()).toContainText('Delta + Echo')
+  await expect(best.locator('tbody tr').first()).toContainText("9'000")
+  // spec: SYN-012.S6 — two of the most played are stored, the others come while the part is open.
+  await expect(best.getByRole('status')).toContainText(/^\d+ of 15 loaded/)
+  await expect.poll(() => riot.sources.pairRequests.length).toBeGreaterThan(1)
+  expect(new Set(riot.sources.pairRequests.map(({ role, partnerRole }) => `${role} ${partnerRole}`))).toEqual(new Set(['BOTTOM UTILITY']))
+  await picture(app, page, 'en-strong', [[960, 700], [1366, 1100], [1920, 1080]])
+  await fits(app, page)
+  await resize(app, 1366, 768)
+
+  // Only what our team plays.
+  await page.getByRole('checkbox', { name: say('syn.strong.ours') }).check()
+  await expect(bot.locator('tbody tr')).toHaveText([/^OP$/, /^Jinx/, /^Strong$/, /^Lux/])
+  await expect(best.locator('tbody tr')).toHaveCount(4)
+  await picture(app, page, 'en-strong-ours', [[1366, 768]])
+
+  // The other parts do not follow, and nothing is asked once the part is left.
+  await part(page, 'pairs').click()
+  await expect(rows(page)).toHaveCount(10)
+  const asked = riot.sources.pairRequests.length
+  await page.waitForTimeout(3_500)
+  expect(riot.sources.pairRequests.length).toBeLessThanOrEqual(asked + 1)
+  await part(page, 'strong').click()
+  await expect(page.getByRole('checkbox', { name: say('syn.strong.ours') })).toBeChecked()
+
+  // spec: SYN-012.S5 — with the keyboard. The page for counters wants an account.
+  const own = riot.player('Rowan')
+  for (let i = 0; i < 4; i++) riot.play([own], { startedAt: Date.now() - (i + 1) * 3_600_000, championId: LUX, role: 'BOTTOM' })
+  await page.getByRole('group', { name: say('nav.area') }).getByRole('button', { name: say('nav.solo'), exact: true }).click()
+  await addAccount(page, 'Rowan#EUW')
+  await openTeamPage(page, 'Synergies')
+  const open = bot.getByRole('button', { name: /Jinx/ })
+  await open.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { level: 1, name: say('nav.counter') })).toBeVisible()
+  await expect(page.getByRole('button', { name: say('counter.tab.general'), exact: true })).toHaveAttribute('aria-pressed', 'true', { timeout: 20_000 })
+  await expect(page.getByRole('main')).toContainText('Jinx')
+  await picture(app, page, 'en-strong-counters', [[1366, 768]])
+  await stop()
+})
+
+test('@spec SYN-012.S7 SYN-013.S2 SYN-013.S3 an earlier patch can be chosen, and everything in German', async () => {
+  const { app, page, stop } = await seeded(true)
+  await resize(app, 1366, 1100)
+  await openTeamPage(page, 'Synergies')
+  await part(page, 'strong').click()
+  const patch = page.getByLabel(say('syn.strong.patch'), { exact: true })
+  await expect(patch.locator('option')).toHaveText(['Patch 16.24', 'Patch 16.23'])
+  await expect(strongIn(page, 'Bot').locator('tbody tr').nth(1)).toContainText('Jinx')
+  await patch.selectOption({ label: 'Patch 16.23' })
+  await expect(page.getByText(say('syn.strong.earlier', { patch: '16.23' }))).toBeVisible()
+  await expect(strongIn(page, 'Bot').locator('tbody tr').nth(1)).toContainText('Yasuo')
+  const best = region(page, say('syn.strong.pairs', { lane: 'Bot + Support' }))
+  await expect(best.locator('tbody tr')).toHaveText([/Yasuo \+ Leona/, /Jinx \+ Thresh/])
+  await expect(best.getByRole('status')).toHaveCount(0)
+  await picture(app, page, 'en-strong-earlier', [[1366, 900]])
+  await fits(app, page)
+  await choose(page, say('syn.lanes'), 'Top + Jungle')
+  await expect(page.locator('.strongPairs')).toContainText(say('syn.strong.pairs.notKept'))
+  await choose(page, say('syn.lanes'), 'Bot + Support')
+  // Nothing else follows the choice.
+  await part(page, 'pairs').click()
+  await expect(bestPairs(page).locator('tbody tr').first()).toContainText('Jinx + Thresh')
+  await expect(page.getByText(say('syn.patch', { patch: '16.24' }))).toBeVisible()
+
+  await showGerman(app, page)
+  await page.getByRole('group', { name: TEXTS.de['nav.area'] }).getByRole('button', { name: TEXTS.de['nav.team'], exact: true }).click()
+  await page.getByRole('navigation', { name: TEXTS.de['nav.label'] }).getByRole('button', { name: TEXTS.de['nav.synergies'], exact: true }).click()
+  await page.getByRole('group', { name: TEXTS.de['syn.parts'] }).getByRole('button', { name: TEXTS.de['syn.part.strong'], exact: true }).click()
+  await expect(page.locator('.strongRoles')).toBeVisible()
+  await picture(app, page, 'de-strong', [[960, 1300], [1366, 1100]])
+  await fits(app, page)
   await stop()
 })
 
