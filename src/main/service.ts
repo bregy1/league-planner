@@ -1,5 +1,5 @@
 import { countSeasons } from '../core/seasons'
-import { ROLES, sameRiotId, type Role } from '../core/match'
+import { ROLES, sameRiotId, seasonAt, type Role } from '../core/match'
 import type { RegionId } from '../core/regions'
 import { canBeSent, cleanKey, keyEnd, parseRiotId, patchName, withState } from '../core/rules'
 import {
@@ -58,6 +58,7 @@ import type { Clock } from '../sources/limiter'
 import type { Riot, RiotAccount } from '../sources/riot'
 import type { CounterLoad, Wanted, WantedPartner } from './counterLoad'
 import type { KeyStore } from './keyStore'
+import type { PastLoad } from './pastLoad'
 import { isOwnShown, knownChampions, membersOfTeam, oftenPlayed, outstanding, withSolo, type RecordedAccount, type Member } from './roster'
 import type { Sync } from './sync'
 import type { TeamLoad } from './teamLoad'
@@ -143,13 +144,14 @@ interface Parts {
   counterLoad: Pick<CounterLoad, 'start' | 'isRunning' | 'open' | 'isAsking'>
   /** Stood still while something is written that it writes as well. A profile also asks what is still to come. */
   teamLoad?: Pick<TeamLoad, 'start' | 'stop' | 'state'>
+  pastLoad: Pick<PastLoad, 'open' | 'stateOf'>
   clock: Clock
   locale(): string
   /** Called when something changed that the screens show. */
   changed(): void
 }
 
-export function createService({ store, keys, riot, sync, dataDragon, counterLoad, teamLoad, clock, locale, changed }: Parts) {
+export function createService({ store, keys, riot, sync, dataDragon, counterLoad, teamLoad, pastLoad, clock, locale, changed }: Parts) {
   const shownAccounts = async () => (await store.accounts()).filter(isOwnShown)
 
   const playerOf = async (id: string) => (await store.teams.list()).flatMap(({ players }) => players).find((player) => player.id === id)
@@ -280,7 +282,8 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
 
     /** spec: STAT-001, STAT-002, STAT-005 to STAT-008, STAT-011, STAT-035, STAT-036 */
     async getOverview(filters: Filters, recentGames: number, of?: ProfileChoice | null): Promise<Overview> {
-      const ticked = (await accountsOf(of)).filter((account) => account.selected).map(({ id }) => id)
+      const accounts = (await accountsOf(of)).filter((account) => account.selected)
+      const ticked = accounts.map(({ id }) => id)
       const season = await store.currentSeason()
       // spec: STAT-007.S5
       const chosen = { ...filters, role: null }
@@ -290,8 +293,10 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
         byQueue[queue]++
       }
       /** Also without a game, as in the first days of a season. spec: STAT-037.S1 — several accounts have no history together. */
-      const history = ticked.length === 1 ? rankHistory(await store.seenRanks(), ticked[0]!, filters.queue, season) : null
-      const always = { byQueue, ...(history && { history }) }
+      const one = accounts.length === 1 ? accounts[0]! : null
+      const history = one && rankHistory(await store.seenRanks(), one.id, filters.queue, season ?? seasonAt(clock.now()), await store.pastRanks(one.id))
+      const past = one && !one.notFound && (await pastLoad.stateOf(one))
+      const always = { byQueue, ...(history && { history }), ...(past && { past }) }
       const found = await select(chosen, of)
       if (found.kind === 'empty') return { ...found, ...always }
       const { scope, games, accountIds } = found
@@ -312,6 +317,9 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
         recent: games.slice(0, recentGames).map(toRecentGame),
       }
     },
+
+    /** spec: STAT-030.S2, STAT-030.S3 */
+    loadPastRanks: (accountId: string, again: boolean) => pastLoad.open(accountId, again),
 
     /** spec: STAT-032.S1, STAT-032.S7 — whatever is filtered at the moment. */
     async getSeasons(of?: ProfileChoice | null): Promise<Seasons> {
@@ -544,7 +552,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
           await store.changeAccount(id, { ...found, ...moved, ...back }, now)
           if (same.region !== region) {
             await store.saveRanks(id, {}, now)
-            await store.forgetMastery(id, now)
+            await store.forgetPlayer(id, now)
           }
           await store.moveAccount(id, (await shownAccounts()).length - 1, now)
         }
@@ -567,7 +575,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
       return whileStill(teamLoad, async (): Promise<AddResult> => {
         await store.changeAccount(id, { ...found, nameCheckedAt: clock.now(), notFound: false }, clock.now())
         // It may be another player now.
-        await store.forgetMastery(id, clock.now())
+        await store.forgetPlayer(id, clock.now())
         await merge((await store.allAccounts()).filter((row) => isSame(row, account.region, found)), id)
         await store.fillLevels(clock.now())
         sync.start(id)

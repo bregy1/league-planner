@@ -77,10 +77,11 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 
 ### SCR-overview Profile (own)
 - **Purpose:** how am I doing, over all accounts?
-- **Requirements:** STAT-001, STAT-002, STAT-005 to STAT-008, STAT-011, STAT-021, STAT-024, STAT-025, STAT-028, STAT-031, STAT-033, STAT-035 to STAT-037, ACC-009, ACC-015
+- **Requirements:** STAT-001, STAT-002, STAT-005 to STAT-008, STAT-011, STAT-021, STAT-024, STAT-025, STAT-028, STAT-030, STAT-031, STAT-033, STAT-035 to STAT-037, ACC-009, ACC-015
 - **States:**
-  - **default, one account:** the period at the top (as on SCR-statistics); on the picture of the most played champion the icon, the name, the level and the region; directly below, the tabs "All", "Solo", "Flex" and, where there are such games, "Ranked 5s" and "Tournament", each with its number of games, which stay at the top while the page scrolls; at the left the best rank with its crest, the other ranks in one line each, wins and losses as the largest number of the page with the win rate beside them, the peak of this season with the day since when the app has been watching, the seasons before, and the roles; at the right "Champions" (by games or by mastery, eight or all) and the last games. An old rank that counts shows its year, dimmed, here, on the account boxes and on the cards of Teams and Face-off (STAT-033)
+  - **default, one account:** the period at the top (as on SCR-statistics); on the picture of the most played champion the icon, the name, the level and the region; directly below, the tabs "All", "Solo", "Flex" and, where there are such games, "Ranked 5s" and "Tournament", each with its number of games, which stay at the top while the page scrolls; at the left the best rank with its crest, the other ranks in one line each, wins and losses as the largest number of the page with the win rate beside them, the peak of this season with its day, or with the day since when the app has been watching, "Past seasons" with the last rank of each year and its peak, and the roles; at the right "Champions" (by games or by mastery, eight or all) and the last games. An old rank that counts shows its year, dimmed, here, on the account boxes and on the cards of Teams and Face-off (STAT-033)
   - **default, several accounts:** the same page, slimmer: a symbol in place of the icon, "Combined accounts", "3 of 4 accounts" and their names; no level, no peak and no seasons before; at the left "Ranks" with the highest of each queue and whose it is, "Record" and "Roles"; every box has the yellow mark "Combined, 3 accounts" in its head, which names them; every one of the last games names its account; a name leads to this account alone (STAT-037)
+  - **past seasons (STAT-030):** "Asking OP.GG …" while the page is already there; the list; "OP.GG knows no earlier season"; "No answer from OP.GG" with the day of what is there and "Try again"; "Past seasons are not available right now" after an answer the app cannot read
   - **small window (960 px):** the left column stays, and a game takes two lines, so that none of its numbers is missing
   - **no game in the period:** the ranks stay at the left, the sentence stands at the right
   - **nothing matches the filters:** `stat.empty.filtered` with a button to show all games
@@ -207,7 +208,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-profile Profile of a player
 - **Purpose:** who is this player, and what do they play?
 - **Reached from:** a card or a substitute on SCR-teams; a tab
-- **Requirements:** SCOUT-037, STAT-001, STAT-002, STAT-005 to STAT-008, STAT-011, STAT-021, STAT-024, STAT-028, STAT-035 to STAT-037
+- **Requirements:** SCOUT-037, STAT-001, STAT-002, STAT-005 to STAT-008, STAT-011, STAT-021, STAT-024, STAT-028, STAT-030, STAT-035 to STAT-037
 - **States:**
   - **default:** in a tab; as SCR-overview, with "Back", which keeps the tab, an X, which closes it, the name of the player as the title, also with several accounts, which are then called "Combined accounts" below it, and their accounts in the sidebar below the pages of the area Team, each with rank and tick
   - **a champion:** SCR-champion with the numbers of this player, "Back" leads to the profile

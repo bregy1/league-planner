@@ -13,7 +13,7 @@ import { opggName, type LaneRecord, type Opgg } from '../sources/opgg'
 const DAY = 24 * 60 * 60 * 1000
 /** spec: CNTR-002, A-67 */
 const OLD = 3 * DAY
-const PAUSE = 1_500
+export const PAUSE = 1_500
 /** spec: CNTR-002.S2 */
 const LONGEST_WAIT = 14 * DAY
 /** After so many failures in a row, it is the source and not one champion. */
@@ -54,6 +54,15 @@ interface Answer {
   stats?: ChampionStat[]
 }
 
+/** The sources that said no, which are left alone for a day. spec: CNTR-002.S3 */
+export async function silentSources(store: Pick<Store, 'sources'>, clock: Clock): Promise<Set<PublicSource>> {
+  const refused = (await store.sources()).filter(
+    ({ lastError, lastErrorAt, lastSuccessAt }) =>
+      (lastError === 'rejected' || lastError === 'limit') && lastErrorAt! > (lastSuccessAt ?? 0) && clock.now() - lastErrorAt! < DAY,
+  )
+  return new Set(PUBLIC_SOURCES.filter((source) => refused.some((each) => each.source === source)))
+}
+
 /** spec: CNTR-001, CNTR-002, CNTR-012 — one request at a time, over both sources together. */
 export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, partners = async () => [], changed }: Parts) {
   let stop: AbortController | undefined
@@ -77,17 +86,6 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, part
   let lastSentAt = -PAUSE
   // spec: SET-015
   const loadLog = createLoadLog('counters', 'requests')
-
-  /** spec: CNTR-002.S3 — a source that said no is left alone for a day. */
-  async function silent(): Promise<Set<PublicSource>> {
-    const refused = (await store.sources()).filter(
-      ({ lastError, lastErrorAt, lastSuccessAt }) =>
-        (lastError === 'rejected' || lastError === 'limit') &&
-        lastErrorAt! > (lastSuccessAt ?? 0) &&
-        clock.now() - lastErrorAt! < DAY,
-    )
-    return new Set(PUBLIC_SOURCES.filter((source) => refused.some((each) => each.source === source)))
-  }
 
   /** spec: A-107 — the page was read by a version of the app that knew the lane only. */
   async function lacksRoles({ source, championId, role }: PublicLoad): Promise<boolean> {
@@ -117,7 +115,7 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, part
   }
 
   async function work(signal: AbortSignal): Promise<void> {
-    const resting = await silent()
+    const resting = await silentSources(store, clock)
     const faults = new Map<PublicSource, number>()
 
     const currentPatch = async () => {

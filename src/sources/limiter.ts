@@ -29,6 +29,26 @@ function readLimits(header: string | null): Limit[] {
     .map(([count, seconds]) => ({ count: count!, ms: seconds! * 1_000 }))
 }
 
+/** Sends when it is its turn. */
+export type Turn = <T>(send: () => Promise<T>, signal?: AbortSignal) => Promise<T>
+
+/** spec: ADR-0003 — one question at a time, and `pause` between the starts of two, for a source without limits of its own. */
+export function createTurn(clock: Clock, pause: number): Turn {
+  let sentAt = -Infinity
+  let last: Promise<unknown> = Promise.resolve()
+  return (send, signal) => {
+    const mine = last.then(async () => {
+      const wait = sentAt + pause - clock.now()
+      if (wait > 0) await clock.wait(Math.min(wait, pause), signal)
+      signal?.throwIfAborted()
+      sentAt = clock.now()
+      return send()
+    })
+    last = mine.catch(() => {})
+    return mine
+  }
+}
+
 /** spec: ACC-011 — keeps to the limits of one address of Riot. */
 export function createLimiter(clock: Clock) {
   let limits = DEFAULT

@@ -23,7 +23,7 @@ interface Props extends PageProps, OpensChampions {
 
 /**
  * SCR-overview, and SCR-profile: one account, or several of them together.
- * spec: STAT-001 to STAT-008, STAT-011, STAT-021, STAT-024, STAT-035 to STAT-037, ACC-009.S1, SCOUT-037
+ * spec: STAT-001 to STAT-008, STAT-011, STAT-021, STAT-024, STAT-030, STAT-035 to STAT-037, ACC-009.S1, SCOUT-037
  */
 export function Overview({ onAllChampions, profile, ...page }: Props) {
   const { t } = useTranslation()
@@ -89,7 +89,7 @@ export function Overview({ onAllChampions, profile, ...page }: Props) {
                 <RanksOfOne {...{ accounts, locale }} chosen={queue} history={data.history}>
                   {record}
                 </RanksOfOne>
-                {data.history && <PastSeasons history={data.history} locale={locale} />}
+                <PastSeasons accountId={ticked[0]!.id} history={data.history} past={data.past} locale={locale} />
               </>
             )}
             {data.kind === 'numbers' && <Roles roles={data.roles} {...{ ticked, locale }} />}

@@ -5,7 +5,7 @@ import type { TeamCheck } from './teamCheck'
 import type { Labelled, NameProblem } from './labels'
 import type { QueueName, RankQueue, Role } from './match'
 import type { RegionId } from './regions'
-import type { RankHistory } from './seen'
+import type { PastState, RankHistory } from './seen'
 import type { AnalysisPage, TeamChoices } from './analysis'
 import type { Asked, AskPage, ReadResult } from './ask'
 import type { BlindRow } from './blind'
@@ -287,6 +287,8 @@ interface OfTicked {
   byQueue: Record<'all' | QueueName, number>
   /** Of the one ticked account. Left out with several of them, and when no rank of it was ever seen. spec: STAT-030, STAT-033.S4 */
   history?: RankHistory
+  /** Of the same account, and only while Riot knows it. spec: STAT-030 */
+  past?: PastState
 }
 
 export type Overview = OfTicked &
@@ -633,6 +635,8 @@ export interface Api {
   openRiotPage(): Promise<void>
   /** The role is not used: this page does not show it (STAT-007.S5). `of`: the profile of this player instead of the own accounts. */
   getOverview(filters: Filters, recentGames: number, of?: ProfileChoice): Promise<Overview>
+  /** Asks OP.GG for the past ranks of an account when it is due, or at once when the player tries again. spec: STAT-030 */
+  loadPastRanks(accountId: string, again: boolean): Promise<void>
   /** spec: STAT-032 — of the ticked accounts, or of this player. */
   getSeasons(of?: ProfileChoice | null): Promise<Seasons>
   /** With `championId` only the games on this own champion count. */

@@ -236,6 +236,22 @@
 .otherRanks {
   padding-bottom: 6px;
 }
+.pastState {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  padding: 8px 12px;
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+.pastState:empty {
+  padding: 0 0 5px;
+}
+.pastSeasons + .pastState:not(:empty) {
+  border-top: 1px solid var(--line);
+}
 .otherRanks li {
   display: grid;
   grid-template-columns: 26px auto minmax(0, 1fr) auto;

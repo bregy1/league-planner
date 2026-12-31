@@ -4,9 +4,10 @@ import { join } from 'node:path'
 import { vi } from 'vitest'
 import type { DatedKit } from '../../src/core/kits'
 import { openStore } from '../../src/data/store'
-import { createCounterLoad } from '../../src/main/counterLoad'
+import { createCounterLoad, PAUSE } from '../../src/main/counterLoad'
 import { createKeyStore, type Cipher } from '../../src/main/keyStore'
 import { createKitLoad } from '../../src/main/kitLoad'
+import { createPastLoad } from '../../src/main/pastLoad'
 import { createService, wantedCounters, wantedPartners } from '../../src/main/service'
 import { createSynergies } from '../../src/main/synergies'
 import { createSync } from '../../src/main/sync'
@@ -14,6 +15,7 @@ import { createTeamLoad } from '../../src/main/teamLoad'
 import { COMMUNITY_DRAGON_URL, createCommunityDragon } from '../../src/sources/communityDragon'
 import { createDataDragon, DATA_DRAGON_URL } from '../../src/sources/dataDragon'
 import { onlyKnownSources, type Fetch } from '../../src/sources/http'
+import { createTurn } from '../../src/sources/limiter'
 import { createLolalytics, LOLALYTICS_URL } from '../../src/sources/lolalytics'
 import { createOpgg, OPGG_URL } from '../../src/sources/opgg'
 import { createRiot, RIOT_ORIGINS } from '../../src/sources/riot'
@@ -99,9 +101,10 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
     }
     const guarded = onlyKnownSources(fetch, [...RIOT_ORIGINS, DATA_DRAGON_URL, OPGG_URL, LOLALYTICS_URL, COMMUNITY_DRAGON_URL])
     const client = createRiot({ fetch: guarded, clock, paused: changed })
+    const opgg = createOpgg(guarded, 'Planner/1.0', OPGG_URL, createTurn(clock, PAUSE))
+    const pastLoad = createPastLoad({ store, opgg, clock, changed })
     const counterLoad = createCounterLoad({
-      ...{ store, clock, changed },
-      opgg: createOpgg(guarded, 'Planner/1.0'),
+      ...{ store, clock, changed, opgg },
       lolalytics: createLolalytics(guarded, 'Planner/1.0'),
       wanted: (strength) => wantedCounters(store, strength, clock.now()),
       partners: (strength) => wantedPartners(store, strength, clock.now()),
@@ -135,11 +138,12 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
       },
       // Only asked what is still to come, as on a profile.
       teamLoad: { start: () => {}, stop: async () => {}, state: teamLoad.state },
+      pastLoad,
       clock,
       locale: () => 'de-CH',
       changed,
     })
-    return { store, sync, service, synergies, counterLoad, teamLoad, kitLoad, riotClient: client }
+    return { store, sync, service, synergies, counterLoad, teamLoad, kitLoad, pastLoad, riotClient: client }
   }
 
   const world = {

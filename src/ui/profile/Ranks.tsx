@@ -49,7 +49,7 @@ export function RanksOfOne({ accounts, chosen, history, locale, children }: OneP
           </div>
         </div>
       ) : (
-        <p className="noRank">{t(hasRank(chosen) ? 'rank.none.queue' : history?.past.length ? 'rank.none.season' : 'rank.none.yet')}</p>
+        <p className="noRank">{t(hasRank(chosen) ? 'rank.none.queue' : history?.past.years.length ? 'rank.none.season' : 'rank.none.yet')}</p>
       )}
       {others.length > 0 && (
         <ul className="otherRanks">
@@ -74,7 +74,12 @@ export function RanksOfOne({ accounts, chosen, history, locale, children }: OneP
               {rankName(t, history.peak)}, {t('profile.points', { n: wholeNumber(locale, history.peak.points) })}
             </b>
           </span>
-          <span>{t('seen.since', { date: date(locale, history.since) })}</span>
+          {/* spec: STAT-030.S4 — what the app has seen itself is only as old as its first look. */}
+          {history.since !== null ? (
+            <span>{t('seen.since', { date: date(locale, history.since) })}</span>
+          ) : (
+            history.peak.at !== null && <span>{date(locale, history.peak.at)}</span>
+          )}
         </p>
       )}
     </section>

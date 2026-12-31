@@ -14,7 +14,7 @@ import type { RegionId } from '../core/regions'
 import type { ChampionStat, MatchupNote, PublicValue, StoredValue } from '../core/counters'
 import type { GameAgainst } from '../core/draft'
 import { LANE_QUEUES, laneSumsOf, type LaneSum } from '../core/laning'
-import type { SeenRank } from '../core/seen'
+import type { PastRank, SeenRank } from '../core/seen'
 import type { Game } from '../core/stats'
 import type { Kit, LabelChange } from '../core/traits'
 import type { OwnLabel } from '../core/types'
@@ -55,6 +55,7 @@ import {
   matchRaw,
   matchupNote,
   matchupStat,
+  pastRank,
   poolEntry,
   publicLoad,
   sourceState,
@@ -66,7 +67,7 @@ import {
   teamPlayer,
 } from './schema'
 import { counted, hasTournamentCode } from './counted'
-import { replaceRanks, seenRanks, withRanks, type AccountRow } from './ranks'
+import { pastRanks, replacePast, replaceRanks, seenRanks, withRanks, type AccountRow } from './ranks'
 import { createFixtureStore, type FixtureStore } from './fixtures'
 import { createAskStore, type AskStore } from './ask'
 import { createRealityStore, type RealityStore } from './reality'
@@ -173,6 +174,9 @@ export interface Store {
   saveRanks(accountId: string, ranks: FetchedRanks, at: number): Promise<void>
   /** What was seen of every account, by queue and season. spec: STAT-033 */
   seenRanks(): Promise<SeenRank[]>
+  /** What OP.GG said about an account, the newest year first. spec: STAT-030 */
+  pastRanks(accountId: string): Promise<PastRank[]>
+  savePastRanks(accountId: string, ranks: PastRank[], at: number): Promise<void>
   /** How many matches are stored for each of these accounts. None is left out. */
   storedMatches(accountIds: string[]): Promise<Map<string, number>>
   /** Riot's answer for a stored match. */
@@ -202,8 +206,8 @@ export interface Store {
   champions(): Promise<Champion[]>
   /** Replaces all points of the account. */
   saveMastery(accountId: string, points: ChampionPoints[], at: number): Promise<void>
-  /** For an account that now is another player. */
-  forgetMastery(accountId: string, at: number): Promise<void>
+  /** Of an account that now is another player: mastery, level, icon and what OP.GG said. */
+  forgetPlayer(accountId: string, at: number): Promise<void>
   /** The points of these accounts added up, by champion. */
   mastery(accountIds: string[]): Promise<Map<number, number>>
   poolEntries(): Promise<PoolEntry[]>
@@ -961,6 +965,12 @@ function createStore(sqlite: Database.Database): Store {
     async seenRanks() {
       return seenRanks(db)
     },
+    async pastRanks(accountId) {
+      return pastRanks(db, accountId)
+    },
+    async savePastRanks(accountId, ranks, at) {
+      writeFor([], () => replacePast(db, accountId, ranks, at))
+    },
     async progress(accountIds) {
       const jobs = (condition: ReturnType<typeof lt>) =>
         db
@@ -1181,11 +1191,12 @@ function createStore(sqlite: Database.Database): Store {
         }),
       )
     },
-    async forgetMastery(accountId, at) {
+    async forgetPlayer(accountId, at) {
       writeFor([], () =>
         db.transaction((tx) => {
           tx.delete(mastery).where(eq(mastery.accountId, accountId)).run()
-          tx.update(account).set({ masteryAt: null, level: null, levelAt: null, icon: null, updatedAt: at }).where(eq(account.id, accountId)).run()
+          tx.delete(pastRank).where(eq(pastRank.accountId, accountId)).run()
+          tx.update(account).set({ masteryAt: null, pastAskedAt: null, pastLoadedAt: null, level: null, levelAt: null, icon: null, updatedAt: at }).where(eq(account.id, accountId)).run()
         }),
       )
     },

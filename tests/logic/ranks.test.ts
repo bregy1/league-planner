@@ -69,7 +69,8 @@ it('@spec STAT-033.S4 STAT-033.S6 lists the peak of this season and the seasons 
   ]
   const history = rankHistory(rows, 'a', null, 17)!
   expect(history).toMatchObject({ queue: 'solo', since: 5, peak: { tier: 'PLATINUM' } })
-  expect(history.past).toMatchObject([
+  expect(history.past.queue).toBe('solo')
+  expect(history.past.years).toMatchObject([
     { year: 2026, peak: { tier: 'DIAMOND' }, end: { tier: 'MASTER' } },
     { year: 2025, peak: { division: 'II' }, end: { division: 'III' } },
   ])
@@ -78,9 +79,11 @@ it('@spec STAT-033.S4 STAT-033.S6 lists the peak of this season and the seasons 
   // Found by the games before the patch.
   expect(rankHistory(rows, 'a', 'solo', 16)!.peak).toMatchObject({ tier: 'PLATINUM' })
   expect(rankHistory(rows, 'a', 'flex', 17)!.queue).toBe('flex')
-  expect(rankHistory(rows, 'a', 'fives', 17)).toBeNull()
+  expect(rankHistory(rows, 'a', 'flex', 17)!.past).toMatchObject({ queue: 'flex', years: [{ year: 2026 }] })
+  // Nothing was seen in this queue, so the seasons before are those of solo, and say so.
+  expect(rankHistory(rows, 'a', 'fives', 17)).toMatchObject({ queue: 'fives', since: null, peak: null, past: { queue: 'solo', years: [{ year: 2026 }, { year: 2025 }] } })
   expect(rankHistory(rows, 'nobody', null, 17)).toBeNull()
-  expect(rankHistory([seen(16)], 'a', 'tournament', 16)).toMatchObject({ queue: 'solo', past: [], peak: { tier: 'DIAMOND' } })
+  expect(rankHistory([seen(16)], 'a', 'tournament', 16)).toMatchObject({ queue: 'solo', past: { years: [] }, peak: { tier: 'DIAMOND' } })
 })
 
 let folder: string
@@ -174,6 +177,34 @@ async function before(fetched: number, version: string | null) {
   db.close()
   store = open()
 }
+
+it('@spec STAT-030.S2 what OP.GG said goes to the row that stays, and is erased with the account', async () => {
+  const team = (name: string, riotIds: string[]) =>
+    store.teams.save({ id: null, kind: 'enemy', name, region: 'euw1', players: [{ id: null, name, me: false, role: null, substitute: false, riotIds }] }, day(2026, 12, 28))
+  const said = (year: number) => [{ year, end: rank('GOLD', 'II', 5), peak: { ...rank('DIAMOND', 'IV', 1), at: 7 } }]
+  await team('Owls', ['Two#EUW', 'Three#EUW'])
+  const [two, three] = (await store.allAccounts()).map(({ id }) => id)
+  const [own, other] = [await add('One'), await add('Four')]
+  await store.savePastRanks(two!, said(2024), 100)
+  await store.savePastRanks(three!, said(2023), 100)
+  await store.savePastRanks(other, said(2025), 200)
+  await store.teams.replaceAccount(two!, own, 300)
+  await store.teams.replaceAccount(three!, other, 300)
+  expect(await store.pastRanks(own)).toEqual(said(2024))
+  expect(await account(own)).toMatchObject({ pastLoadedAt: 100 })
+  // What is there already stays.
+  expect(await store.pastRanks(other)).toEqual(said(2025))
+  expect(await account(other)).toMatchObject({ pastLoadedAt: 200 })
+
+  const gone = await team('Eagles', ['Five#EUW'])
+  const five = (await store.allAccounts()).find(({ name }) => name === 'Five')!.id
+  await store.savePastRanks(five, said(2022), 400)
+  await store.teams.remove(gone, 500)
+  expect(await store.pastRanks(five)).toEqual([])
+  // An answer that comes too late has nowhere to go.
+  await store.savePastRanks(five, said(2022), 600)
+  expect(await store.pastRanks(five)).toEqual([])
+})
 
 it.each([
   ['in December, the patch of the old season', day(2026, 12, 30), '16.24.1', 16],

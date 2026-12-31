@@ -415,6 +415,7 @@ function sidebar() {
     keys: { load: () => KEY, save: () => true },
     dataDragon: { latestVersion, champions: async () => [], picture: async () => new Uint8Array() } as never,
     counterLoad: { start: () => {}, isRunning: () => false, open: () => {}, isAsking: () => false },
+    pastLoad: world.pastLoad,
     locale: () => 'de-CH',
   })
   return { service, calls, asked: () => latestVersion.mock.calls.length }

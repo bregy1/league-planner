@@ -209,7 +209,7 @@ it('@spec STAT-037.S1 STAT-037.S3 STAT-030.S1 several accounts have one record t
   expect(both.roles.map(({ key, games }) => [key, games])).toEqual([['TOP', 3]])
   expect(both).not.toHaveProperty('history')
   await world.service.selectAccounts([idA!])
-  expect((await world.overview()).history).toMatchObject({ queue: 'solo', peak: { tier: 'GOLD', points: 45 }, past: [] })
+  expect((await world.overview()).history).toMatchObject({ queue: 'solo', peak: { tier: 'GOLD', points: 45 }, past: { years: [] } })
 })
 
 it('@spec STAT-005.S1 STAT-005.S2 lists the newest games with the opponent of the same role', async () => {
