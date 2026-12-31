@@ -6,6 +6,7 @@ import { NoNumbers } from '../NoNumbers'
 import { PageBar, pictureAttempt, type OfProfile, type OpensChampions, type PageProps } from '../PageBar'
 import { Champions } from '../profile/Champions'
 import { CombinedMark } from '../profile/Combined'
+import { Normals, NormalsSwitch, showNormals } from '../profile/Normals'
 import { PastSeasons } from '../profile/PastSeasons'
 import { ProfileName } from '../profile/ProfileName'
 import { panelOf, QueueTabs } from '../profile/QueueTabs'
@@ -23,7 +24,7 @@ interface Props extends PageProps, OpensChampions {
 
 /**
  * SCR-overview, and SCR-profile: one account, or several of them together.
- * spec: STAT-001 to STAT-008, STAT-011, STAT-021, STAT-024, STAT-030, STAT-035 to STAT-037, ACC-009.S1, SCOUT-037
+ * spec: STAT-001 to STAT-008, STAT-011, STAT-021, STAT-024, STAT-030, STAT-034 to STAT-037, ACC-009.S1, ACC-017, SCOUT-037
  */
 export function Overview({ onAllChampions, profile, ...page }: Props) {
   const { t } = useTranslation()
@@ -32,14 +33,17 @@ export function Overview({ onAllChampions, profile, ...page }: Props) {
   const [recent, setRecent] = useState(PAGE)
   /** This page counts all roles, so a role chosen elsewhere must not empty the page that opens (A-42). */
   const openChampion = (champion: ChampionData) => onChampion(champion, { ...filters, role: null })
-  const data = useAnswer(() => window.api.getOverview(filters, recent, profile?.of), [filters, recent, accounts, sync])
+  const { queue } = filters
+  // spec: STAT-034.S4
+  const canShowNormals = queue === null
+  const withNormals = showNormals.use() && canShowNormals
+  const data = useAnswer(() => window.api.getOverview(filters, recent, profile?.of, withNormals), [filters, recent, accounts, sync, withNormals])
   const shown = data !== undefined
   useLayoutEffect(() => {
     if (shown) profile?.onShown?.()
   }, [shown])
   if (!data) return null
   const attempt = pictureAttempt(status, sync)
-  const { queue } = filters
   const ticked = accounts.filter((account) => account.selected)
   const together = ticked.length > 1
   /** spec: STAT-037.S5 */
@@ -103,8 +107,20 @@ export function Overview({ onAllChampions, profile, ...page }: Props) {
                 <GameList
                   title={t('stat.recent')}
                   mark={mark}
+                  tools={canShowNormals && <NormalsSwitch />}
+                  note={
+                    withNormals &&
+                    data.normals && (
+                      <Normals
+                        normals={data.normals}
+                        onLoad={() => void window.api.loadNormals(profile?.of)}
+                        onStop={() => void window.api.stopNormals(profile?.of)}
+                        locale={locale}
+                      />
+                    )
+                  }
                   games={data.recent}
-                  all={data.games}
+                  all={data.listed}
                   onMore={() => setRecent(recent + PAGE)}
                   onChampion={openChampion}
                   // spec: STAT-037.S4, STAT-037.S7

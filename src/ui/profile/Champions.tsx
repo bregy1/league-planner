@@ -1,8 +1,9 @@
-import { useState, useSyncExternalStore } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { sortBy } from '../../core/sort'
 import type { Account, Champion as ChampionData, Group, Overview } from '../../core/types'
 import { Champion } from '../Champion'
+import { createKept } from '../kept'
 import { Scroll } from '../Scroll'
 import { SortHeading, useSorting } from '../SortHeading'
 import { wholeNumber } from '../time'
@@ -15,17 +16,8 @@ const FIRST = 8
 
 const ORDERS = ['mostPlayed', 'mastery'] as const
 type Order = (typeof ORDERS)[number]
-/** For every profile, until the app is closed. spec: STAT-011.S7 */
-let chosenOrder: Order = 'mostPlayed'
-const listeners = new Set<() => void>()
-function listen(listener: () => void) {
-  listeners.add(listener)
-  return () => void listeners.delete(listener)
-}
-function choose(order: Order) {
-  chosenOrder = order
-  for (const listener of listeners) listener()
-}
+/** For every profile. spec: STAT-011.S7 */
+const chosenOrder = createKept<Order>('mostPlayed')
 
 interface Row {
   champion: ChampionData
@@ -45,7 +37,7 @@ interface Props extends Pick<Extract<Overview, { kind: 'numbers' }>, 'mostPlayed
 /** The champions of a profile, by games or by mastery. spec: STAT-011 */
 export function Champions({ mostPlayed, mastery, unplayed, ticked, attempt, locale, onOpen, onAll }: Props) {
   const { t } = useTranslation()
-  const order = useSyncExternalStore(listen, () => chosenOrder)
+  const order = chosenOrder.use()
   const [all, setAll] = useState(false)
   const played = mostPlayed.map((group): Row => ({ champion: group.champion!, group }))
   // spec: STAT-011.S6
@@ -58,7 +50,7 @@ export function Champions({ mostPlayed, mastery, unplayed, ticked, attempt, loca
         <CombinedMark {...{ ticked, locale }} />
         <span className="toggle" role="group" aria-label={t('profile.order')}>
           {ORDERS.map((each) => (
-            <button key={each} type="button" aria-pressed={each === order} onClick={() => choose(each)}>
+            <button key={each} type="button" aria-pressed={each === order} onClick={() => chosenOrder.choose(each)}>
               {t(`stat.${each}`)}
             </button>
           ))}

@@ -35,6 +35,7 @@ import { createReality, type RealityService } from './reality'
 import { createSynergies, type SynergyService } from './synergies'
 import { createService, wantedCounters, wantedPartners, type Service } from './service'
 import { changeFolder, createLocation, dataFile, lookAt, picturesFolder, sameFolder } from './storage'
+import { createNormalLoad } from './normalLoad'
 import { createSync } from './sync'
 import { createTeamLoad } from './teamLoad'
 import { allLinks, linkOf } from '../core/links'
@@ -222,18 +223,23 @@ function start() {
       counterLoad.start()
       kitLoad.start()
       daysChanged.start()
+      // After the teams, which it waits for. spec: ACC-017.S3
+      normalLoad.start()
     }
     const sync = createSync({ store, riot, clock, changed: changedOften, finished })
     const kitLoad = createKitLoad({ store, communityDragon, sync, counterLoad, clock, shipped: KITS, changed: changedOften })
     const teamsChanged = () => {
       changedOften()
       // At the end of a load the own team may have other champions than before (CNTR-001).
-      if (!teamLoad.isRunning()) counterLoad.start()
+      if (teamLoad.isRunning()) return
+      counterLoad.start()
+      normalLoad.start()
     }
     const teamLoad = createTeamLoad({ store, riot, sync, clock, changed: teamsChanged })
+    const normalLoad = createNormalLoad({ store, riot, sync, teamLoad, clock, changed: changedOften })
     const pictures = createPictures({ folder: picturesFolder(folder), store, dataDragon, clock, changed: changedOften })
     const pastLoad = createPastLoad({ store, opgg, clock, changed })
-    const own = createService({ store, keys, riot, sync, dataDragon, counterLoad, teamLoad, pastLoad, clock, locale: () => app.getSystemLocale(), changed })
+    const own = createService({ store, keys, riot, sync, dataDragon, counterLoad, teamLoad, pastLoad, normalLoad, clock, locale: () => app.getSystemLocale(), changed })
     const reconnect = own.reconnectAccount
     const teams = createTeamService({ store, riot, sync, teamLoad, counterLoad, clock, changed, reconnect })
     const results = createResultLoad({ store, riot, clock, changed })
@@ -294,11 +300,12 @@ function start() {
         data = undefined
         clearInterval(hourly)
         clearTimeout(counting)
-        await Promise.all([sync.stop(), pictures.stop(), counterLoad.stop(), kitLoad.stop(), teamLoad.stop(), pastLoad.stop(), results.stop(), stopReality()])
+        await Promise.all([sync.stop(), pictures.stop(), counterLoad.stop(), kitLoad.stop(), teamLoad.stop(), normalLoad.stop(), pastLoad.stop(), results.stop(), stopReality()])
         await Promise.allSettled(running)
         // One of those calls may have started an update or a load.
         await sync.stop()
         await teamLoad.stop()
+        await normalLoad.stop()
         await counterLoad.stop()
         await kitLoad.stop()
         await results.stop()
@@ -310,6 +317,7 @@ function start() {
         void pictures.stop()
         void sync.stop()
         void teamLoad.stop()
+        void normalLoad.stop()
         void pastLoad.stop()
         void counterLoad.stop()
         void kitLoad.stop()
@@ -450,7 +458,9 @@ function start() {
   handleData('submitKey', z.tuple([text]), (service, ...input) => service.submitKey(...input))
   handleData('getSeasons', z.tuple([profileInputs.of]), (service, of) => service.getSeasons(of))
   handleData('loadPastRanks', z.tuple([id, z.boolean()]), (service, ...input) => service.loadPastRanks(...input))
-  handleData('getOverview', z.tuple([filters, positive, profileInputs.of]), (service, ...input) => service.getOverview(...input))
+  handleData('getOverview', z.tuple([filters, positive, profileInputs.of, z.boolean()]), (service, ...input) => service.getOverview(...input))
+  handleData('loadNormals', z.tuple([profileInputs.of]), (service, of) => service.loadNormals(of))
+  handleData('stopNormals', z.tuple([profileInputs.of]), (service, of) => service.stopNormals(of))
   handleData('getStatistics', z.tuple([filters, z.enum(GROUPINGS), opponents, positive.nullable()]), (service, ...input) => service.getStatistics(...input))
   handleData('getChampion', z.tuple([filters, positive, opponents, positive, profileInputs.of]), (service, ...input) => service.getChampion(...input))
   handleData('getProfile', profileInputs.getProfile, (service, ...input) => service.getProfile(...input))

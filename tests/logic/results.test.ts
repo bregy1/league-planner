@@ -15,7 +15,7 @@ function match(names: string[], change: Partial<Match> = {}, blueWins = true): M
     ...{ id: 'EUW1_100', queueId: 3130, tournament: true, startedAt: 0, seconds: 1_800, patch: '16.24', outcome: 'finished' },
     players: names.map((name, i) => ({
       ...{ number: i + 1, puuid: name, riotId: `${name}#EUW`, side: i < 5 ? 100 : 200, role: ROLES[i % 5]!, championId: i + 1, championName: `C${i + 1}` },
-      ...{ win: i < 5 === blueWins, kills: 1, deaths: 1, assists: 1, cs: 1, vision: 1, level: 400, icon: null },
+      ...{ win: i < 5 === blueWins, kills: 1, deaths: 1, assists: 1, cs: 1, vision: 1, level: 400, icon: null, place: null },
     })),
     ...change,
   }

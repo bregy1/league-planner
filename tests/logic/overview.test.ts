@@ -50,14 +50,14 @@ it('@spec STAT-002.S1 STAT-002.S2 STAT-002.S3 counts only finished ranked games'
   await world.add('A#EUW')
   expect((await world.state()).status.storedMatches).toBe(13)
   expect((await world.overview()).games).toBe(10)
-  // Other modes are not fetched; if one is stored after all, it does not count either.
+  // Other modes are only fetched when the player asks for them, and count nowhere: STAT-034.S2.
   for (const queue of [400, 450, 480, 700]) {
     const id = world.riot.play([a], { queue })
     const match = world.riot.matchText(id, KEY)
     const { readMatch } = await import('../../src/sources/riot')
     await world.store.saveMatch(readMatch(match), match, [{ accountId: (await world.state()).accounts[0]!.id, number: 1 }], 1)
   }
-  expect((await world.state()).status.storedMatches).toBe(17)
+  expect((await world.state()).status.storedMatches).toBe(13)
   expect((await world.overview()).games).toBe(10)
   expect((await world.overview(50)).recent).toHaveLength(10)
 })
@@ -89,7 +89,8 @@ it('@spec STAT-002.S3 STAT-002.S5 a game of Clash or of an unknown queue never c
     await world.store.saveMatch(readMatch(text), text, [{ accountId: id!, number: 1 }], 1)
   }
   await world.update()
-  expect((await world.state()).status.storedMatches).toBe(4)
+  // Those with a code are on the list of tournament games. The other one is only a game of another mode.
+  expect((await world.state()).status.storedMatches).toBe(3)
   expect((await world.overview()).games).toBe(1)
   expect((await world.state()).accounts[0]!.queues).toEqual(['solo'])
   expect((await world.state()).sync.failed).toBe(false)

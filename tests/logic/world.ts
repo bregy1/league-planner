@@ -7,6 +7,7 @@ import { openStore } from '../../src/data/store'
 import { createCounterLoad, PAUSE } from '../../src/main/counterLoad'
 import { createKeyStore, type Cipher } from '../../src/main/keyStore'
 import { createKitLoad } from '../../src/main/kitLoad'
+import { createNormalLoad } from '../../src/main/normalLoad'
 import { createPastLoad } from '../../src/main/pastLoad'
 import { createService, wantedCounters, wantedPartners } from '../../src/main/service'
 import { createSynergies } from '../../src/main/synergies'
@@ -115,12 +116,14 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
     }
     const sync = createSync({ store, riot: client, clock, changed, finished: () => finished() })
     const teamLoad = createTeamLoad({ store, riot: client, sync, clock, changed })
+    const normalLoad = createNormalLoad({ store, riot: client, sync, teamLoad, clock, changed })
     const communityDragon = createCommunityDragon(guarded, 'Planner/1.0')
     const kitLoad = createKitLoad({ store, communityDragon, sync, counterLoad, clock, shipped, changed })
     const finished = () => {
       startLoad()
       if (withKits) kitLoad.start()
       if (withTeams) teamLoad.start()
+      normalLoad.start()
     }
     const service = createService({
       store,
@@ -139,11 +142,12 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
       // Only asked what is still to come, as on a profile.
       teamLoad: { start: () => {}, stop: async () => {}, state: teamLoad.state },
       pastLoad,
+      normalLoad,
       clock,
       locale: () => 'de-CH',
       changed,
     })
-    return { store, sync, service, synergies, counterLoad, teamLoad, kitLoad, pastLoad, riotClient: client }
+    return { store, sync, service, synergies, counterLoad, teamLoad, kitLoad, pastLoad, normalLoad, riotClient: client }
   }
 
   const world = {
@@ -188,7 +192,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
     async idle(withGold = true) {
       for (;;) {
         const { running, gold } = await world.sync.state()
-        if (!running && !(withGold && gold) && !world.counterLoad.isRunning() && !world.counterLoad.isLoadingPairs() && !world.teamLoad.isRunning() && !world.kitLoad.isRunning()) return
+        if (!running && !(withGold && gold) && !world.counterLoad.isRunning() && !world.counterLoad.isLoadingPairs() && !world.teamLoad.isRunning() && !world.normalLoad.isRunning() && !world.kitLoad.isRunning()) return
         await new Promise((done) => setTimeout(done, 1))
       }
     },
@@ -208,7 +212,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
     },
     /** Like closing the app and opening it again. */
     async restart(withGold = true) {
-      await Promise.all([world.sync.stop(), world.counterLoad.stop(), world.teamLoad.stop(), world.kitLoad.stop()])
+      await Promise.all([world.sync.stop(), world.counterLoad.stop(), world.teamLoad.stop(), world.normalLoad.stop(), world.kitLoad.stop()])
       world.store.close()
       Object.assign(world, start())
       await world.service.open()
@@ -216,7 +220,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
       await world.idle(withGold)
     },
     async close() {
-      await Promise.all([world.sync.stop(), world.counterLoad.stop(), world.teamLoad.stop(), world.kitLoad.stop()])
+      await Promise.all([world.sync.stop(), world.counterLoad.stop(), world.teamLoad.stop(), world.normalLoad.stop(), world.kitLoad.stop()])
       world.store.close()
     },
   }

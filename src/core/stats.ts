@@ -1,4 +1,4 @@
-import { ROLES, seasonOf, type QueueName, type Role } from './match'
+import { ROLES, seasonOf, type Mode, type QueueName, type Role } from './match'
 import { sortBy } from './sort'
 import {
   LANES,
@@ -39,6 +39,13 @@ export interface Game {
   vision: number
   /** Difference to the lane opponent at 15 minutes, or null when it is not known. */
   gold: number | null
+}
+
+/** spec: STAT-034 — a normal, ARAM or Arena game. It counts nowhere. */
+export interface OtherGame extends Omit<Game, 'queue'> {
+  queue: Mode
+  /** Only in Arena. */
+  place: number | null
 }
 
 const DAY = 24 * 60 * 60 * 1000
@@ -102,8 +109,8 @@ function scoreOf(games: Game[]): Score {
 }
 
 /** spec: STAT-007, STAT-008 — `season` is the current one. */
-export function filterGames(games: Game[], { period, queue, role }: Filters, now: number, season: number | null): Game[] {
-  const inPeriod = (game: Game) => {
+export function filterGames<T extends Game | OtherGame>(games: T[], { period, queue, role }: Filters, now: number, season: number | null): T[] {
+  const inPeriod = (game: T) => {
     if (period === 'all') return true
     // spec: STAT-032.S2
     if (Array.isArray(period)) return period.includes(seasonOf(game.patch) ?? NaN)

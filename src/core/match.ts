@@ -12,6 +12,20 @@ export const CLASH_QUEUES = [700, 720]
 export const RANK_QUEUES = ['solo', 'flex', 'fives'] as const satisfies readonly RankQueue[]
 export const QUEUES = [...RANK_QUEUES, 'tournament'] as const satisfies readonly QueueName[]
 
+/** spec: STAT-034 — games that are listed when the player asks for them, and never count. */
+export const MODES = ['normal', 'aram', 'arena', 'urf', 'other'] as const
+export type Mode = (typeof MODES)[number]
+const MODE_QUEUES: Record<number, Mode> = {
+  ...{ 400: 'normal', 430: 'normal', 480: 'normal', 490: 'normal' },
+  ...{ 100: 'aram', 450: 'aram', 2400: 'aram' },
+  ...{ 1700: 'arena', 1710: 'arena' },
+  ...{ 76: 'urf', 900: 'urf', 1010: 'urf', 1900: 'urf' },
+}
+/** Riot adds queues now and then. One that is not known here is "Other mode", or Arena when it has places. */
+export const modeName = (queueId: number, place: number | null = null): Mode => MODE_QUEUES[queueId] ?? (place === null ? 'other' : 'arena')
+/** No normals either: custom games, Clash and the tutorials. */
+export const UNLISTED_QUEUES = [0, ...CLASH_QUEUES, 2000, 2010, 2020]
+
 /** The queue of a game that counts. */
 export const queueName = (queueId: number): QueueName => COUNTED_QUEUES[queueId as keyof typeof COUNTED_QUEUES] ?? 'tournament'
 
@@ -22,7 +36,7 @@ export type Role = (typeof ROLES)[number]
 export type Outcome = 'finished' | 'remake' | 'aborted'
 
 export interface MatchPlayer {
-  /** Riot's number of the player in this match, 1 to 10. */
+  /** Riot's number of the player in this match, from 1. */
   number: number
   puuid: string
   riotId: string | null
@@ -40,6 +54,8 @@ export interface MatchPlayer {
   level: number | null
   /** Number of the icon of the account at that time. spec: STAT-031 */
   icon: number | null
+  /** The place in an Arena game. spec: STAT-034.S3 */
+  place: number | null
 }
 
 export interface Match {

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ROLES } from '../core/match'
+import { QUEUES, ROLES } from '../core/match'
 import { shownName } from '../core/rules'
 import type { Account, Champion as ChampionData, RecentGame } from '../core/types'
 import { Champion } from './Champion'
@@ -19,6 +19,9 @@ interface Props {
   title: string
   /** Beside the title. */
   mark?: ReactNode
+  /** At the end of the heading, and a line below it. */
+  tools?: ReactNode
+  note?: ReactNode
   games: RecentGame[]
   /** How many there are altogether. */
   all: number
@@ -32,14 +35,18 @@ interface Props {
   locale: string
 }
 
-/** spec: STAT-005, STAT-022 */
-export function GameList({ title, mark, games, all, onMore, onChampion, account, accounts, attempt, locale }: Props) {
+/** A normal, ARAM or Arena game. */
+const isAside = ({ queue }: RecentGame) => !(QUEUES as readonly string[]).includes(queue)
+
+/** spec: STAT-005, STAT-022, STAT-034 */
+export function GameList({ title, mark, tools, note, games, all, onMore, onChampion, account, accounts, attempt, locale }: Props) {
   const { t } = useTranslation()
   const now = useNow()
   const none = t('source.none')
   const { sorted, by } = useSorting(
     {
-      result: ({ win }: RecentGame) => Number(win),
+      // The first place is like a win.
+      result: ({ win, place }: RecentGame) => (place === null ? Number(win) : 1 / place),
       champion: ({ champion }) => champion.name,
       opponent: ({ opponent }) => opponent && opponent.name,
       role: ({ role }) => role && ROLES.indexOf(role),
@@ -60,7 +67,9 @@ export function GameList({ title, mark, games, all, onMore, onChampion, account,
         <header>
           <h2>{title}</h2>
           {mark}
+          {tools}
         </header>
+        {note}
         <Scroll rows={games.length} label={title}>
           <table className="games recent">
             <thead>
@@ -81,11 +90,9 @@ export function GameList({ title, mark, games, all, onMore, onChampion, account,
             </thead>
             <tbody>
               {sorted(games).map((game) => (
-                <tr key={game.id} className={game.win ? 'won' : 'lost'}>
+                <tr key={game.id} className={isAside(game) ? 'uncounted' : game.win ? 'won' : 'lost'}>
                   <td data-column="result">
-                    <abbr className={game.win ? 'result good' : 'result bad'} title={t(game.win ? 'stat.win' : 'stat.loss')}>
-                      {t(game.win ? 'stat.win.short' : 'stat.loss.short')}
-                    </abbr>
+                    <Result game={game} />
                   </td>
                   {onChampion && (
                     <td data-column="champion">
@@ -103,7 +110,15 @@ export function GameList({ title, mark, games, all, onMore, onChampion, account,
                     <Gold value={game.gold} t={t} locale={locale} />
                   </td>
                   <td data-column="vision" className="number">{show(t, locale, 'vision', game.vision)}</td>
-                  <td data-column="queue">{t(`queue.${game.queue}`)}</td>
+                  <td data-column="queue">
+                    {isAside(game) ? (
+                      <abbr className="mode" title={t('profile.normals.not.this')}>
+                        {t(`queue.${game.queue}`)}
+                      </abbr>
+                    ) : (
+                      t(`queue.${game.queue}`)
+                    )}
+                  </td>
                   {account !== false && (
                     <td data-column="account" className="account" title={account ? undefined : shownName(game.accountId, accounts)}>
                       {account ? <OnlyAccount id={game.accountId} accounts={accounts} onOnly={account} /> : shownName(game.accountId, accounts)}
@@ -123,4 +138,13 @@ export function GameList({ title, mark, games, all, onMore, onChampion, account,
       )}
     </>
   )
+}
+
+/** Won or lost, or the place in Arena. */
+function Result({ game }: { game: RecentGame }) {
+  const { t } = useTranslation()
+  const { win, place } = game
+  if (place !== null) return <abbr className="result" title={t('stat.place', { n: place })}>{t('stat.place.short', { n: place })}</abbr>
+  const colour = isAside(game) ? '' : win ? ' good' : ' bad'
+  return <abbr className={`result${colour}`} title={t(win ? 'stat.win' : 'stat.loss')}>{t(win ? 'stat.win.short' : 'stat.loss.short')}</abbr>
 }

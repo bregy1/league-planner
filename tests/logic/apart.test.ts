@@ -12,7 +12,7 @@ import type { Service } from '../../src/main/service'
 import { createTeamService } from '../../src/main/teamService'
 import { readMatch } from '../../src/sources/riot'
 import type { FakePlayer, GameOptions } from '../fakeRiot'
-import { ALL_GAMES, createWorld, HOUR, KEY, type World } from './world'
+import { ALL_GAMES, createWorld, HOUR, KEY, MINUTE, type World } from './world'
 
 let world: World
 beforeEach(async () => {
@@ -39,9 +39,11 @@ type Writes =
   | 'loadEnemy'
   | 'open'
   | 'loadPastRanks'
+  | 'loadNormals'
+  | 'stopNormals'
 const writes: Record<Writes, true> = {
   ...{ setMark: true, saveMatchupNote: true, rateChampion: true, setPoolStatus: true, addToPool: true, savePlan: true, submitKey: true },
-  ...{ addAccount: true, reconnectAccount: true, removeAccount: true, moveAccount: true, selectAccounts: true, update: true, open: true, loadEnemy: true, loadPastRanks: true },
+  ...{ addAccount: true, reconnectAccount: true, removeAccount: true, moveAccount: true, selectAccounts: true, update: true, open: true, loadEnemy: true, loadPastRanks: true, loadNormals: true, stopNormals: true },
 }
 
 /** The times of the last update move with every update, whatever is in the teams. */
@@ -198,6 +200,41 @@ it('@spec SCOUT-009.S3 adding, loading and deleting teams leaves every other row
   })
   expect(looked(tables())).toEqual(looked(before))
 }, 60_000)
+
+it('@spec STAT-034.S2 no page and no other table changes with normal, ARAM and Arena games', async () => {
+  const { addTeams } = await arrange()
+  await addTeams()
+  const [rowan] = played.keys()
+  // Everything that could leak: a new season, a higher level, champions nobody else has, and one that only a mode has.
+  const others: GameOptions[] = [
+    { queue: 400, patch: '17.1', championId: 157, minutes: 30, win: true, gold: 900 },
+    { queue: 450, role: '', championId: 103, startedAt: world.now() - 20 * HOUR },
+    { queue: 1700, role: '', championId: 238, more: [{ placement: 1 }] },
+    { queue: 1820, role: '', championId: 3147 },
+    { queue: 0, championId: 517 },
+  ]
+  rowan!.level = 900
+  rowan!.icon = 4_000
+  for (const options of others) play([rowan!], { startedAt: world.now() - MINUTE, ...options })
+  const before = { pages: await pages(), tables: tables() }
+  const stored = await world.store.damage()
+  await world.service.loadNormals()
+  await world.idle()
+  expect(await pages()).toEqual(before.pages)
+  expect(await world.store.damage()).toEqual(stored)
+
+  const after = tables()
+  expect(after.match!.length).toBe(before.tables.match!.length + others.length)
+  // What is stored of the new games, and that they were asked for.
+  const ids = new Set((before.tables.match as { id: string }[]).map(({ id }) => id))
+  const known = ({ match, match_player, match_raw, source_state: _, ...all }: Record<string, unknown[]>) => ({
+    ...all,
+    match: (match as { id: string }[]).filter(({ id }) => ids.has(id)),
+    ofMatches: [match_player, match_raw].map((rows) => (rows as { match_id: string }[]).filter((row) => ids.has(row.match_id))),
+    account: (all.account as object[]).map((row) => ({ ...row, normals_wanted: 0, normals_end: 0, updated_at: 0 })),
+  })
+  expect(known(after)).toEqual(known(before.tables))
+})
 
 it('@spec SCOUT-010.S1 SCOUT-010.S2 no own page changes with teams, after an own update and after they are gone', async () => {
   const { addTeams, removeTeams } = await arrange()

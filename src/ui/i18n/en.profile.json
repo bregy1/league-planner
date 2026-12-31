@@ -32,5 +32,17 @@
   "profile.combined.of": "{{n}} of {{all}} accounts",
   "profile.combined.mark": "Combined, {{n}} accounts",
   "profile.combined.ranks": "Highest of {{n}} accounts",
-  "profile.only": "Show only {{name}}"
+  "profile.only": "Show only {{name}}",
+  "profile.normals": "Show normals",
+  "profile.normals.not": "Normals, ARAM and Arena count in no statistic.",
+  "profile.normals.not.this": "Counts in no statistic",
+  "profile.normals.offer": "The newest {{n}} take about {{minutes}} min, because Riot allows only so many requests.",
+  "profile.normals.load": "Load normals",
+  "profile.normals.more": "Load {{n}} more",
+  "profile.normals.stop": "Stop",
+  "profile.normals.first": "ranked games come first",
+  "profile.normals.loaded": "{{n}} loaded",
+  "profile.normals.none": "None found",
+  "profile.normals.failed": "no answer from Riot",
+  "profile.normals.key": "A valid Riot key is needed. You enter it in the settings."
 }

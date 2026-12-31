@@ -223,6 +223,17 @@ it('@spec SCOUT-001.S3 two rows that are one person become one, and an own row a
   expect((await store.accounts())[0]!.checkedAt).toBeNull()
 })
 
+it('@spec ACC-017.S5 two rows that are one person: the normals that were asked for stay asked for', async () => {
+  const id = await store.teams.save(enemy([player('Kai', ['Old name#EUW', 'New name#EUW'])]), 1)
+  const [old, next] = await accountsOf(id)
+  await store.changeAccount(old!.id, { normalsWanted: 100, normalsEnd: true }, 1)
+  await store.addJobs(old!.id, ['EUW1_1'], 1, 'normal')
+  await store.teams.replaceAccount(old!.id, next!.id, 2)
+  // Listed once more, because what was still to be fetched is gone.
+  expect((await accountsOf(id))[0]).toMatchObject({ id: next!.id, normalsWanted: 100, normalsEnd: false })
+  expect(await store.openNormals([old!.id, next!.id])).toEqual([])
+})
+
 it('@spec SCOUT-008.S1 SCOUT-008.S3 keeps what the daily look needs', async () => {
   const own = await addOwn('Rowan')
   const id = await store.teams.save(enemy([player('Kai', ['Kai#EUW']), player('R', ['Rowan#EUW'])]), 1)

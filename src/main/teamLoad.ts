@@ -438,7 +438,7 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
       throw error
     })
     const fresh = ids.filter((matchId) => !known.has(matchId))
-    await store.addJobs(id, fresh, clock.now(), true)
+    await store.addJobs(id, fresh, clock.now(), 'tournament')
     await mark()
     for (const matchId of fresh) known.add(matchId)
     if (fresh.length > 0) logStep('teams', 'listed', { account: await numberOfAccount(id), new: fresh.length })
@@ -767,6 +767,8 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
     },
 
     isRunning: () => run !== undefined,
+    /** Resolves when nothing of the teams is being loaded. */
+    idle: () => done,
 
     /** spec: SCOUT-007 */
     async state(): Promise<TeamLoadState> {

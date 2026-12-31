@@ -303,6 +303,8 @@ export function createTeamStore(db: Db, changed: () => void, season: () => numbe
         moveSeen(tx, oldId, newId)
         movePast(tx, oldId, newId)
         tx.delete(syncJob).where(eq(syncJob.accountId, oldId)).run()
+        // spec: ACC-017
+        if (old.normalsWanted > next.normalsWanted) tx.update(account).set({ normalsWanted: old.normalsWanted, normalsEnd: false, updatedAt: at }).where(eq(account.id, newId)).run()
         tx.delete(account).where(eq(account.id, oldId)).run()
         // An own account that got matches this way has to be looked at from the start, or older ones would never come.
         if (next.own && moved.changes > 0) tx.update(account).set({ checkedAt: null, updatedAt: at }).where(eq(account.id, newId)).run()

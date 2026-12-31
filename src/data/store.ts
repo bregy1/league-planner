@@ -9,13 +9,13 @@ import { existsSync, renameSync, rmSync, statSync } from 'node:fs'
 import { basename, dirname, extname, join } from 'node:path'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { z } from 'zod'
-import { goldAt15, MINUTE_15, queueName, seasonOf, type Course, type QueueName, type Match, type MatchPlayer, type Role } from '../core/match'
+import { goldAt15, MINUTE_15, modeName, queueName, seasonOf, type Course, type QueueName, type Match, type MatchPlayer, type Role } from '../core/match'
 import type { RegionId } from '../core/regions'
 import type { ChampionStat, MatchupNote, PublicValue, StoredValue } from '../core/counters'
 import type { GameAgainst } from '../core/draft'
 import { LANE_QUEUES, laneSumsOf, type LaneSum } from '../core/laning'
 import type { PastRank, SeenRank } from '../core/seen'
-import type { Game } from '../core/stats'
+import type { Game, OtherGame } from '../core/stats'
 import type { Kit, LabelChange } from '../core/traits'
 import type { OwnLabel } from '../core/types'
 import type { StoredRule, SynergyStat } from '../core/synergy'
@@ -66,7 +66,7 @@ import {
   teamCheckState,
   teamPlayer,
 } from './schema'
-import { counted, hasTournamentCode } from './counted'
+import { counted, hasTournamentCode, isAside, listedAside, notAside } from './counted'
 import { pastRanks, replacePast, replaceRanks, seenRanks, withRanks, type AccountRow } from './ranks'
 import { createFixtureStore, type FixtureStore } from './fixtures'
 import { createAskStore, type AskStore } from './ask'
@@ -146,7 +146,7 @@ export interface Store {
   lanesGivenUp(): void
   /** What the public sources say about these champions against the enemies of every role. spec: DRAFT-012 */
   matchupValues(championIds: number[]): Promise<StoredValue[]>
-  /** Matches an own account played in. spec: SCOUT-010 */
+  /** Matches an own account played in, without normals. spec: SCOUT-010, STAT-034.S2 */
   countMatches(): Promise<number>
   /** The number by which the log names an account, a player or a team instead of its name. spec: SET-015.S3 */
   numberOf(kind: 'account' | 'player' | 'team', id: string): Promise<number>
@@ -160,12 +160,19 @@ export interface Store {
   moveAccount(id: string, position: number, at: number): Promise<void>
   selectAccounts(ids: string[], at: number): Promise<void>
   forgetPlayerIds(at: number): Promise<void>
-  /** Matches of an account that are stored or already on the list to be fetched. */
+  /** Matches of an account that are stored or already on the list to be fetched, without normals. */
   knownMatches(accountId: string): Promise<Set<string>>
-  addJobs(accountId: string, matchIds: string[], at: number, tournament?: boolean): Promise<void>
+  addJobs(accountId: string, matchIds: string[], at: number, kind?: 'tournament' | 'normal'): Promise<void>
+  /** spec: ACC-017 — what is known of the matches of an account, normals or not: `normals` are listed or still to be fetched. */
+  normalIds(accountId: string): Promise<{ normals: Set<string>; others: Set<string> }>
+  /** How many normals of each of these accounts are stored and still to be fetched. None is left out. */
+  normals(accountIds: string[]): Promise<Map<string, { stored: number; open: number }>>
+  openNormals(accountIds: string[]): Promise<{ matchId: string; accountId: string; tries: number }[]>
+  /** What is still to be fetched is not wanted any more. */
+  stopNormals(accountId: string, at: number): Promise<void>
   /** The games of these accounts with a tournament code, stored or still to be fetched. */
   tournamentIds(accountIds: string[]): Promise<Set<string>>
-  /** Matches still to be fetched for these accounts. */
+  /** Matches still to be fetched for these accounts, without normals. */
   openMatches(accountIds: string[]): Promise<{ matchId: string; accountId: string; tries: number; tournament: boolean | null }[]>
   progress(accountIds: string[]): Promise<Progress>
   /** The record of each of these accounts. None is left out. */
@@ -177,7 +184,7 @@ export interface Store {
   /** What OP.GG said about an account, the newest year first. spec: STAT-030 */
   pastRanks(accountId: string): Promise<PastRank[]>
   savePastRanks(accountId: string, ranks: PastRank[], at: number): Promise<void>
-  /** How many matches are stored for each of these accounts. None is left out. */
+  /** How many matches are stored for each of these accounts, without normals. None is left out. */
   storedMatches(accountIds: string[]): Promise<Map<string, number>>
   /** Riot's answer for a stored match. */
   rawMatch(matchId: string): Promise<string | null>
@@ -195,6 +202,8 @@ export interface Store {
   currentSeason(): Promise<number | null>
   /** Counted games of these accounts, newest first. */
   games(accountIds: string[]): Promise<Game[]>
+  /** The normal, ARAM and Arena games of these accounts, newest first. spec: STAT-034 */
+  otherGames(accountIds: string[]): Promise<OtherGame[]>
   /** The enemies in the counted games of these accounts, by the ID of the game. Without a champion: in all of them. */
   enemies(accountIds: string[], championId?: number): Promise<Map<string, Enemy[]>>
   /** The counted games of these accounts in which one of these champions was on the other side. */
@@ -412,7 +421,21 @@ function createStore(sqlite: Database.Database): Store {
     .select({ id: matchPlayer.matchId })
     .from(matchPlayer)
     .innerJoin(account, eq(account.id, matchPlayer.accountId))
-    .where(eq(account.own, true))
+    .innerJoin(match, eq(match.id, matchPlayer.matchId))
+    .where(and(eq(account.own, true), notAside))
+
+  /** spec: ACC-017 — on the list of what is still to be fetched, and not given up. */
+  const openNormal = and(eq(syncJob.normal, true), lt(syncJob.tries, MAX_TRIES))
+  function storedNormals(accountIds: string[]): Map<string, number> {
+    const rows = db
+      .select({ id: matchPlayer.accountId, n: count() })
+      .from(matchPlayer)
+      .innerJoin(match, eq(match.id, matchPlayer.matchId))
+      .where(and(inArray(matchPlayer.accountId, accountIds), listedAside))
+      .groupBy(matchPlayer.accountId)
+      .all()
+    return new Map(rows.map(({ id, n }) => [id!, n]))
+  }
 
   /** Champions get their name as Data Dragon writes it, and until that is known, as Riot writes it in the match. */
   function championNames() {
@@ -468,8 +491,8 @@ function createStore(sqlite: Database.Database): Store {
       for (const [key, last] of kept) if (accountIds.some((id) => last.accountIds.includes(id))) kept.delete(key)
     }
   }
-  /** The counted games of these accounts, the latest first, or only the one of this match. */
-  function readGames(accountIds: string[], riotMatchId?: string): Game[] {
+  /** The games of these accounts that `which` allows, the latest first. */
+  function readRows(accountIds: string[], which: SQL | undefined) {
     const named = championNames()
     const rows = db
       .select({
@@ -489,6 +512,7 @@ function createStore(sqlite: Database.Database): Store {
         assists: matchPlayer.assists,
         cs: matchPlayer.cs,
         vision: matchPlayer.vision,
+        place: matchPlayer.place,
         ownGold: matchPlayer.gold,
         opponentId: other.championId,
         opponentName: other.championName,
@@ -497,22 +521,27 @@ function createStore(sqlite: Database.Database): Store {
       .from(matchPlayer)
       .innerJoin(match, eq(match.id, matchPlayer.matchId))
       .leftJoin(other, isOpponent)
-      .where(and(inArray(matchPlayer.accountId, accountIds), counted, riotMatchId === undefined ? undefined : eq(match.riotId, riotMatchId)))
+      .where(and(inArray(matchPlayer.accountId, accountIds), which))
       .orderBy(desc(match.startedAt), desc(match.riotId), matchPlayer.number)
       .all()
     return rows
       // One game counts once, even if Riot gave two opponents the same role.
       .filter(({ id }, index) => id !== rows[index - 1]?.id)
-      .map(({ accountId, queueId, championId, championName, opponentId, opponentName, ownGold, otherGold, ...row }) => ({
+      .map(({ accountId, championId, championName, opponentId, opponentName, ownGold, otherGold, ...row }) => ({
         ...row,
         accountId: accountId!,
-        queue: queueName(queueId),
         champion: named(championId, championName),
         opponent: opponentId === null ? null : named(opponentId, opponentName!),
         // spec: STAT-009
         gold: ownGold === null || otherGold === null ? null : ownGold - otherGold,
       }))
   }
+  /** The counted games of these accounts, or only the one of this match. */
+  const readGames = (accountIds: string[], riotMatchId?: string): Game[] =>
+    readRows(accountIds, and(counted, riotMatchId === undefined ? undefined : eq(match.riotId, riotMatchId))).map(({ queueId, place: _place, ...row }) => ({
+      ...row,
+      queue: queueName(queueId),
+    }))
   /** Gold changes one game only, and comes thousands of times in a row. So the others are not read again. spec: NFR-PERF-001 */
   function renewGame(accountIds: string[], riotMatchId: string): void {
     for (const kept of lastGames.values()) {
@@ -783,7 +812,7 @@ function createStore(sqlite: Database.Database): Store {
           .select({ id: match.id, startedAt: match.startedAt, number: matchPlayer.number })
           .from(matchPlayer)
           .innerJoin(match, eq(match.id, matchPlayer.matchId))
-          .where(eq(matchPlayer.accountId, accountId))
+          .where(and(eq(matchPlayer.accountId, accountId), notAside))
           .orderBy(desc(match.startedAt))
           .limit(1)
           .get()
@@ -823,7 +852,8 @@ function createStore(sqlite: Database.Database): Store {
       forgetOldAnswers()
       if (lastCount !== undefined) return lastCount
       const rows = db.select({ n: countDistinct(matchPlayer.matchId) }).from(matchPlayer)
-      return (lastCount = rows.innerJoin(account, eq(account.id, matchPlayer.accountId)).where(eq(account.own, true)).get()?.n ?? 0)
+      const own = rows.innerJoin(account, eq(account.id, matchPlayer.accountId)).innerJoin(match, eq(match.id, matchPlayer.matchId))
+      return (lastCount = own.where(and(eq(account.own, true), notAside)).get()?.n ?? 0)
     },
     async sources() {
       const rows = db.select().from(sourceState).all()
@@ -901,21 +931,61 @@ function createStore(sqlite: Database.Database): Store {
         .select({ id: match.riotId })
         .from(matchPlayer)
         .innerJoin(match, eq(match.id, matchPlayer.matchId))
-        .where(eq(matchPlayer.accountId, accountId))
+        .where(and(eq(matchPlayer.accountId, accountId), notAside))
         .all()
-      const jobs = db.select({ id: syncJob.riotMatchId }).from(syncJob).where(eq(syncJob.accountId, accountId)).all()
+      const jobs = db.select({ id: syncJob.riotMatchId }).from(syncJob).where(and(eq(syncJob.accountId, accountId), eq(syncJob.normal, false))).all()
       return new Set([...stored, ...jobs].map((row) => row.id))
     },
     /** spec: ACC-010 — the list survives a restart, and a match leaves it only when it is stored. */
-    async addJobs(accountId, matchIds, at, tournament = false) {
+    async addJobs(accountId, matchIds, at, kind) {
+      const [tournament, normal] = [kind === 'tournament', kind === 'normal']
       writeFor([], () =>
         db.transaction((tx) => {
           for (const riotMatchId of matchIds) {
-            tx.insert(syncJob)
-              .values({ id: randomUUID(), riotMatchId, accountId, tries: 0, tournament, updatedAt: at })
-              .onConflictDoNothing()
-              .run()
+            const insert = tx.insert(syncJob).values({ id: randomUUID(), riotMatchId, accountId, tries: 0, tournament, normal, updatedAt: at })
+            // One that was taken for a normal, and counts.
+            if (!normal) insert.onConflictDoUpdate({ target: [syncJob.riotMatchId, syncJob.accountId], set: { normal, tournament }, setWhere: eq(syncJob.normal, true) }).run()
+            else insert.onConflictDoNothing().run()
           }
+        }),
+      )
+    },
+    async normalIds(accountId) {
+      const played = db
+        .select({ id: match.riotId, listed: sql<number>`${listedAside}` })
+        .from(matchPlayer)
+        .innerJoin(match, eq(match.id, matchPlayer.matchId))
+        .where(eq(matchPlayer.accountId, accountId))
+        .all()
+      const jobs = db.select({ id: syncJob.riotMatchId, normal: syncJob.normal, tries: syncJob.tries }).from(syncJob).where(eq(syncJob.accountId, accountId)).all()
+      const all = [...played, ...jobs.map(({ id, normal, tries }) => ({ id, listed: normal && tries < MAX_TRIES }))]
+      const ids = (listed: boolean) => new Set(all.filter((each) => Boolean(each.listed) === listed).map(({ id }) => id))
+      return { normals: ids(true), others: ids(false) }
+    },
+    async normals(accountIds) {
+      const stored = storedNormals(accountIds)
+      const jobs = db
+        .select({ id: syncJob.accountId, n: count() })
+        .from(syncJob)
+        .where(and(inArray(syncJob.accountId, accountIds), openNormal))
+        .groupBy(syncJob.accountId)
+        .all()
+      const open = new Map(jobs.map(({ id, n }) => [id, n]))
+      return new Map(accountIds.map((id) => [id, { stored: stored.get(id) ?? 0, open: open.get(id) ?? 0 }]))
+    },
+    async openNormals(accountIds) {
+      return db
+        .select({ matchId: syncJob.riotMatchId, accountId: syncJob.accountId, tries: syncJob.tries })
+        .from(syncJob)
+        .where(and(inArray(syncJob.accountId, accountIds), openNormal))
+        .all()
+    },
+    async stopNormals(accountId, at) {
+      const stored = storedNormals([accountId]).get(accountId) ?? 0
+      writeFor([], () =>
+        db.transaction((tx) => {
+          tx.delete(syncJob).where(and(eq(syncJob.accountId, accountId), eq(syncJob.normal, true))).run()
+          tx.update(account).set({ normalsWanted: stored, normalsEnd: false, updatedAt: at }).where(eq(account.id, accountId)).run()
         }),
       )
     },
@@ -937,7 +1007,7 @@ function createStore(sqlite: Database.Database): Store {
       return db
         .select({ matchId: syncJob.riotMatchId, accountId: syncJob.accountId, tries: syncJob.tries, tournament: syncJob.tournament })
         .from(syncJob)
-        .where(and(inArray(syncJob.accountId, accountIds), lt(syncJob.tries, MAX_TRIES)))
+        .where(and(inArray(syncJob.accountId, accountIds), eq(syncJob.normal, false), lt(syncJob.tries, MAX_TRIES)))
         .all()
     },
     async records(accountIds) {
@@ -976,12 +1046,13 @@ function createStore(sqlite: Database.Database): Store {
         db
           .select({ n: countDistinct(syncJob.riotMatchId) })
           .from(syncJob)
-          .where(and(inArray(syncJob.accountId, accountIds), condition))
+          .where(and(inArray(syncJob.accountId, accountIds), eq(syncJob.normal, false), condition))
           .get()?.n ?? 0
       const stored = db
         .select({ n: countDistinct(matchPlayer.matchId) })
         .from(matchPlayer)
-        .where(inArray(matchPlayer.accountId, accountIds))
+        .innerJoin(match, eq(match.id, matchPlayer.matchId))
+        .where(and(inArray(matchPlayer.accountId, accountIds), notAside))
         .get()
       return {
         stored: stored?.n ?? 0,
@@ -993,7 +1064,8 @@ function createStore(sqlite: Database.Database): Store {
       const rows = db
         .select({ id: matchPlayer.accountId, n: count() })
         .from(matchPlayer)
-        .where(inArray(matchPlayer.accountId, accountIds))
+        .innerJoin(match, eq(match.id, matchPlayer.matchId))
+        .where(and(inArray(matchPlayer.accountId, accountIds), notAside))
         .groupBy(matchPlayer.accountId)
         .all()
       const found = new Map(rows.map(({ id, n }) => [id, n]))
@@ -1010,14 +1082,15 @@ function createStore(sqlite: Database.Database): Store {
     },
     async saveMatch(record, raw, links, at) {
       const body = gzipSync(raw)
-      writeFor([...accountsIn(record.id), ...links.map(({ accountId }) => accountId)], () =>
+      const counts = !isAside(record)
+      writeFor(counts ? [...accountsIn(record.id), ...links.map(({ accountId }) => accountId)] : [], () =>
         db.transaction((tx) => {
           const { id: riotId, players, ...values } = record
           const stored = tx.select({ id: match.id }).from(match).where(eq(match.riotId, riotId)).get()
           const matchId = stored?.id ?? randomUUID()
           if (!stored) {
             tx.insert(match).values({ ...values, id: matchId, riotId, damageCounted: true, laneCounted: true, updatedAt: at }).run()
-            if (values.outcome === 'finished') addUp(tx, raw, { damage: true, lanes: true }, at)
+            if (counts && values.outcome === 'finished') addUp(tx, raw, { damage: true, lanes: true }, at)
             tx.insert(matchRaw).values({ id: randomUUID(), matchId, body, updatedAt: at }).run()
             tx.insert(matchPlayer)
               .values(
@@ -1031,18 +1104,18 @@ function createStore(sqlite: Database.Database): Store {
               .run()
           }
           link(tx, matchId, riotId, links, at)
-          noteLevels(tx, record.startedAt, links, () => players, at)
+          if (counts) noteLevels(tx, record.startedAt, links, () => players, at)
         }),
-        { matches: true },
+        { matches: counts },
       )
     },
     async linkMatch(riotMatchId, links, at) {
       writeFor([...accountsIn(riotMatchId), ...links.map(({ accountId }) => accountId)], () =>
         db.transaction((tx) => {
-          const stored = tx.select({ id: match.id, startedAt: match.startedAt }).from(match).where(eq(match.riotId, riotMatchId)).get()
+          const stored = tx.select({ id: match.id, startedAt: match.startedAt, queueId: match.queueId, tournament: match.tournament }).from(match).where(eq(match.riotId, riotMatchId)).get()
           if (!stored) return
           link(tx, stored.id, riotMatchId, links, at)
-          noteLevels(tx, stored.startedAt, links, () => levelsOf(tx, stored.id), at)
+          if (!isAside(stored)) noteLevels(tx, stored.startedAt, links, () => levelsOf(tx, stored.id), at)
         }),
         { matches: true },
       )
@@ -1109,6 +1182,9 @@ function createStore(sqlite: Database.Database): Store {
       if (lastGames.size >= KEPT_GAMES) lastGames.delete(lastGames.keys().next().value!)
       lastGames.set(key, { accountIds, games })
       return games
+    },
+    async otherGames(accountIds) {
+      return readRows(accountIds, listedAside).map(({ queueId, ...row }) => ({ ...row, queue: modeName(queueId, row.place) }))
     },
     async enemies(accountIds, championId) {
       const named = championNames()

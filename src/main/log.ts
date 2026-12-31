@@ -21,7 +21,7 @@ const DAY = 24 * 60 * MINUTE
 const CRASH_NAME = /^crash-\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d-\d{3}\.log$/
 
 /** What is loaded. */
-type Loading = 'update' | 'gold' | 'teams' | 'counters' | 'kits' | 'results' | 'reality'
+type Loading = 'update' | 'gold' | 'teams' | 'normals' | 'counters' | 'kits' | 'results' | 'reality'
 type Place = SourceId | Loading | 'pastRanks' | 'live' | 'ask' | 'app' | 'page' | 'data' | 'storage' | 'key' | 'pictures' | `call ${keyof Api}`
 type Word = Problem | DataProblem | Extract<FolderResult, { ok: false }>['reason']
 type Step = 'start' | 'end' | 'notEnded' | 'begin' | 'progress' | 'done' | 'stopped' | 'gaveUp' | 'listed' | 'notFound' | 'answering' | 'slow' | 'set' | 'closed' | 'opened' | 'copied' | 'read'

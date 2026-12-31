@@ -419,6 +419,8 @@ test('@spec SCOUT-009.S3 SCOUT-009.S4 SCOUT-010.S1 SCOUT-010.S2 teams are loaded
 
   const { page, stop } = await launch(folder, riot.url)
   await updated(page)
+  // The own profile asks OP.GG once, whatever happens with teams.
+  await expect(page.getByText(say('profile.past.none'))).toBeVisible()
   await openTeamPage(page, 'Teams')
   await expect(enemyList(page)).toContainText('No next opponent yet')
   const before = await soloPages(page)

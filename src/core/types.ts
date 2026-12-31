@@ -3,7 +3,7 @@ import type { Site } from './links'
 import type { AnswersPage, AnswersQuery, DuoQueue, DuosPage, PairsPage, PairsQuery, RulesPage } from './synergy'
 import type { TeamCheck } from './teamCheck'
 import type { Labelled, NameProblem } from './labels'
-import type { QueueName, RankQueue, Role } from './match'
+import type { Mode, QueueName, RankQueue, Role } from './match'
 import type { RegionId } from './regions'
 import type { PastState, RankHistory } from './seen'
 import type { AnalysisPage, TeamChoices } from './analysis'
@@ -173,11 +173,15 @@ export interface RecentGame {
   deaths: number
   assists: number
   kda: number
-  cs: number
+  /** These two are null where they say nothing: STAT-034.S3 */
+  cs: number | null
+  vision: number | null
   /** Difference to the lane opponent at 15 minutes. */
   gold: number | null
-  vision: number
-  queue: QueueName
+  /** One of the modes only when they were asked for. They do not count. spec: STAT-034 */
+  queue: QueueName | Mode
+  /** In an Arena game, in place of a win or a loss. */
+  place: number | null
   accountId: string
   startedAt: number
 }
@@ -307,8 +311,31 @@ export type Overview = OfTicked &
         /** Only what was played, the most played first. spec: STAT-035.S4 */
         roles: Group[]
         recent: RecentGame[]
+        /** How many games the match history has. More than `games` with the normals. */
+        listed: number
+        /** How far the normals are, when they were asked for. spec: ACC-017 */
+        normals?: NormalsState
       })
   )
+
+/** The normal, ARAM and Arena games of the ticked accounts together. spec: ACC-017 */
+export interface NormalsState {
+  /**
+   * `offer`: nobody asked for them. `loading`: also while they wait. `failed`: some are missing. `done`: as many as were
+   * asked for, or all there are.
+   */
+  state: 'offer' | 'loading' | 'failed' | 'done'
+  /** Games that count are still to come, and these are loaded first. */
+  waiting: boolean
+  /** False: without a key that Riot accepts nothing can be loaded. */
+  hasKey: boolean
+  loaded: number
+  /** With those still to come. */
+  expected: number
+  doneAt: number | null
+  /** What can be loaded next: how many games at most, and how long that takes, in milliseconds. Null when Riot has no more. */
+  next: { games: number; ms: number } | null
+}
 
 export type Statistics =
   | Empty
@@ -634,7 +661,12 @@ export interface Api {
   submitKey(input: string): Promise<KeyResult>
   openRiotPage(): Promise<void>
   /** The role is not used: this page does not show it (STAT-007.S5). `of`: the profile of this player instead of the own accounts. */
-  getOverview(filters: Filters, recentGames: number, of?: ProfileChoice): Promise<Overview>
+  /** `normals`: the match history lists them as well. spec: STAT-034 */
+  getOverview(filters: Filters, recentGames: number, of?: ProfileChoice, normals?: boolean): Promise<Overview>
+  /** The newest of each ticked account, or more of them. spec: ACC-017 */
+  loadNormals(of?: ProfileChoice): Promise<void>
+  /** What is loaded stays. spec: ACC-017.S2 */
+  stopNormals(of?: ProfileChoice): Promise<void>
   /** Asks OP.GG for the past ranks of an account when it is due, or at once when the player tries again. spec: STAT-030 */
   loadPastRanks(accountId: string, again: boolean): Promise<void>
   /** spec: STAT-032 — of the ticked accounts, or of this player. */

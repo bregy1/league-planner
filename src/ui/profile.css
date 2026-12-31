@@ -409,6 +409,48 @@
 .gameList {
   container-type: inline-size;
 }
+.gameList .showNormals {
+  height: 24px;
+  margin-inline-start: auto;
+  background: none;
+  border-color: rgb(255 255 255 / 0.35);
+}
+.normals {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 6px 14px;
+  font-size: 12px;
+  color: var(--ink-dim);
+  border-bottom: 1px solid var(--line);
+}
+.normals progress {
+  width: 120px;
+  height: 8px;
+  accent-color: var(--accent);
+}
+.normals button {
+  height: 24px;
+  margin-inline-start: auto;
+}
+/* Paler, because they do not count. spec: STAT-034.S1 */
+.recent .uncounted {
+  color: var(--ink-mute);
+}
+.recent .uncounted :is(td, .mono, .kda, .champion, button) {
+  color: inherit;
+}
+.recent .uncounted .portrait {
+  opacity: 0.55;
+}
+.recent .mode {
+  padding: 0 5px;
+  text-decoration: none;
+  border: 1px dashed var(--line-strong);
+  border-radius: 3px;
+}
 .recent .won > :first-child {
   box-shadow: inset 3px 0 #6fe39a;
 }
