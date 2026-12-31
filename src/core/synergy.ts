@@ -12,12 +12,19 @@ export const SYNERGY_HALF = 2_000
 export const TRUE_VARIANCE = LUCK / SYNERGY_HALF
 /** From so many pairs on two labels have an average of their own. */
 export const LABEL_PAIRS = 3
-/** So many pairs without any difference pull the average of two labels to 0. spec: A-227 */
+/** So many pairs without any difference pull the average of two labels to 0. spec: A-261 */
 export const LABEL_PULL = 3
+/**
+ * spec: SYN-002.S3, A-261 — the labels that say what a champion does in a fight: only they count for the average and
+ * stand beside a pair. Broad ones ("Ranged", "AP") would pull every pair towards the same number; own ones are for
+ * rules (A-163).
+ */
+export const FIGHT_LABELS: readonly string[] = ['fight', 'front', 'protect', 'afar', 'catch', 'dive', 'late']
+export const fightLabels = (labels: Iterable<string>): string[] => [...labels].filter((id) => FIGHT_LABELS.includes(id))
 export const SURE = { solid: 0.9, leaning: 0.75 }
 export const PAGE = 10
 
-/** The two roles of a pair. The first ones are those most asked for. spec: A-228 */
+/** The two roles of a pair. The first ones are those most asked for. spec: A-262 */
 export const LANES = [
   ['BOTTOM', 'UTILITY'],
   ['JUNGLE', 'MIDDLE'],
@@ -108,7 +115,7 @@ interface Input {
 
 /**
  * spec: "How a pair is worked out" — every pair is pulled to what pairs with its labels have, and its own games move it
- * away from there. A champion has several labels, so the average is that over every two of them (A-227). A pair with a
+ * away from there. A champion has several labels, so the average is that over every two of them (A-261). A pair with a
  * champion of unknown strength is left out: nobody can say what both win anyway.
  */
 export function workOut({ records, strength, lane: [first, second], labels }: Input) {
@@ -119,7 +126,7 @@ export function workOut({ records, strength, lane: [first, second], labels }: In
     return [{ ...record, expected, seen: (100 * record.wins) / record.games - expected }]
   })
   const groups = new Map<string, { weights: number; sum: number; pairs: number }>()
-  const keysOf = (a: number, b: number) => [...labels(a)].flatMap((one) => [...labels(b)].map((other) => `${one} ${other}`))
+  const keysOf = (a: number, b: number) => fightLabels(labels(a)).flatMap((one) => fightLabels(labels(b)).map((other) => `${one} ${other}`))
   for (const { a, b, games, seen } of usable) {
     const weight = games / (games + SYNERGY_HALF)
     for (const key of keysOf(a, b)) {

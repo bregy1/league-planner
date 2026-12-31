@@ -3,7 +3,7 @@ import { patchName } from '../core/rules'
 import { ROLES, type Role } from '../core/match'
 import type { SynergyStat } from '../core/synergy'
 import { PUBLIC_SOURCES, type PublicSource } from '../core/types'
-import type { PublicLoad, Store } from '../data/store'
+import type { PublicLoad, Store, SynergyLoad } from '../data/store'
 import { SourceError } from '../sources/http'
 import type { Clock } from '../sources/limiter'
 import { createLoadLog, logError } from './log'
@@ -96,6 +96,14 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, part
     return !values.some((value) => value.source === source && value.role === role && value.opponentRole !== role)
   }
 
+  /** Pairs: once for each patch; thin numbers again after three days; after a failure the next day. spec: SYN-003 */
+  function pairsDue({ askedAt, loadedAt, patch: had, newerSince }: SynergyLoad, patch: string): boolean {
+    const since = clock.now() - askedAt
+    // spec: SYN-003.S5
+    if (newerSince !== null) return since >= OLD
+    return loadedAt !== null && loadedAt >= askedAt ? had !== patch : since >= DAY
+  }
+
   /** spec: CNTR-002 */
   async function isDue(load: PublicLoad | undefined, patch: string | null): Promise<boolean> {
     if (!load) return true
@@ -135,17 +143,15 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, part
       return { sent, unknown }
     }
 
-    /** The ten partners of a champion in one other role, at most once for each patch. spec: SYN-003 */
+    /** The ten partners of a champion in one other role, once for each patch. spec: SYN-003 */
     async function loadPartners(champion: { id: number; name: string }, role: Role, partnerRole: Role, listed: ReadonlyMap<number, unknown>) {
       if (resting.has('opgg')) return
       const patch = await currentPatch()
       const before = (await store.synergyLoads()).find((load) => load.championId === champion.id && load.role === role && load.partnerRole === partnerRole)
-      const answered = before?.loadedAt != null && before.loadedAt >= before.askedAt
-      // Once for the patch; after a failure not before the next day.
-      if (patch === null || (before && (answered ? before.patch === patch : clock.now() - before.askedAt < DAY))) return
+      if (patch === null || (before && !pairsDue(before, patch))) return
       await pause()
-      const last = { loadedAt: null, patch: null, ...before, championId: champion.id, role, partnerRole }
-      const keep = (change: { loadedAt?: number; patch?: string; askedAt?: number }, stats: SynergyStat[] | null = null) =>
+      const last = { loadedAt: null, patch: null, newerSince: null, ...before, championId: champion.id, role, partnerRole }
+      const keep = (change: Partial<SynergyLoad>, stats: SynergyStat[] | null = null) =>
         store.saveSynergy({ ...last, askedAt: lastSentAt, ...change }, stats, clock.now())
       // Counts from now on, even if the app is closed before the answer is there.
       await keep({})
@@ -158,11 +164,14 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, part
           .map((record) => ({ championId: champion.id, role, partnerRole, patch, ...record }))
         // spec: CNTR-012.S4 — in place of an impossible value, the stored one stays.
         const stored = await store.synergyStats()
-        const kept = stored.filter(
-          (stat) => stat.championId === champion.id && stat.role === role && stat.partnerRole === partnerRole && impossible.includes(stat.partnerId),
-        )
+        const own = stored.filter((stat) => stat.championId === champion.id && stat.role === role && stat.partnerRole === partnerRole)
+        const kept = own.filter((stat) => impossible.includes(stat.partnerId))
         const now = clock.now()
-        await keep({ loadedAt: now, patch }, [...stats, ...kept])
+        const total = (list: { games: number }[]) => list.reduce((sum, { games }) => sum + games, 0)
+        // spec: SYN-003.S5 — just after a patch, a thin answer does not replace the stored one.
+        const newerSince = last.patch === null || last.patch === patch ? null : (last.newerSince ?? now)
+        if (newerSince !== null && total([...stats, ...kept]) * 2 < total(own) && now - newerSince < LONGEST_WAIT) await keep({ newerSince })
+        else await keep({ loadedAt: now, patch, newerSince: null }, [...stats, ...kept])
         faults.delete('opgg')
         await store.recordSuccess('opgg', now)
       } catch (error) {

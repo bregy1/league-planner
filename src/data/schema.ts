@@ -299,6 +299,8 @@ export const synergyLoad = sqliteTable(
     /** Empty while the source never had an answer. */
     loadedAt: integer('loaded_at'),
     patch: text('patch'),
+    /** spec: SYN-003.S5 — since when a newer patch answers with too few games to replace the stored numbers. */
+    newerSince: integer('newer_since'),
   },
   (t) => [uniqueIndex('synergy_load_what').on(t.championId, t.role, t.partnerRole)],
 )

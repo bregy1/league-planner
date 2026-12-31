@@ -133,8 +133,8 @@ export function readLanes(text: string): LaneRecord[] {
  * as Synergie(222,412,"SUPPORT",10654,5700). The order of the fields is read from the first part.
  */
 export function readSynergies(text: string): { championId: number; partnerId: number; games: number; wins: number }[] {
-  // A champion without any partner has no line for one.
-  if (/Data\(\[\]\)/.test(text)) return []
+  // Where nobody plays the combination, the whole answer is an empty list (checked 2026-12-31).
+  if (text.trim() === '[]') return []
   const fields = /^class Synergie: ([\w,]+)$/m.exec(text)?.[1]?.split(',')
   const wanted = ['champion_id', 'synergy_champion_id', 'play', 'win'].map((field) => fields?.indexOf(field) ?? -1)
   if (!fields || wanted.includes(-1)) throw new SourceError('unexpected')

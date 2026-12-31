@@ -124,7 +124,8 @@ function Answering({ row, locale, attempt, labelName }: { row: AnswerRow; locale
       <td>
         {/* spec: SYN-004.S3 */}
         {row.rules.length === 0 ? (
-          <span className="hint">{t('syn.rule.none')}</span>
+          // Most rows meet none: the field stays empty, and says so to a screen reader.
+          <span className="said">{t('syn.rule.none')}</span>
         ) : (
           row.rules.map((rule) => (
             <div key={rule.id} className="met">

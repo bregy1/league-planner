@@ -71,7 +71,7 @@ async function seedPairs(folder: string) {
       const stats = partners
         .filter(([, theirs]) => theirs === partnerRole)
         .map(([partnerId, , rate, games]) => ({ championId, role, partnerId, partnerRole, games, wins: Math.round((games * rate) / 100), patch: '16.24' }))
-      await opened.store.saveSynergy({ championId, role, partnerRole, askedAt: now, loadedAt: now, patch: '16.24' }, stats, now)
+      await opened.store.saveSynergy({ championId, role, partnerRole, askedAt: now, loadedAt: now, patch: '16.24', newerSince: null }, stats, now)
     }
   }
   opened.store.close()

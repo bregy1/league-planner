@@ -62,6 +62,7 @@ export function createFakeSources(now: () => number = Date.now) {
     /** The questions about pairs, which are not among `requests`: they come after all of those. */
     pairRequests: [] as (SourceRequest & { partnerRole: string })[],
     /** What OP.GG says about `champion` in `role` with a partner. Without a wish nobody has a partner. */
+    clearSynergies: () => synergies.clear(),
     synergy(champion: number, role: string, partner: number, partnerRole: string, winRate: number, games: number) {
       synergies.set(`${role} ${champion} ${partnerRole} ${partner}`, { games, wins: Math.round((games * winRate) / 100) })
     },
@@ -131,7 +132,7 @@ export function createFakeSources(now: () => number = Date.now) {
       .slice(0, 10)
       .map(([key, { games, wins }]) => `Synergie(${champion},${key.slice(start.length)},"${input.synergy_position!.toUpperCase()}",${games},${wins})`)
     const classes = ['LolGetChampionSynergies: data', 'Data: synergies', 'Synergie: champion_id,synergy_champion_id,synergy_position,play,win']
-    const text = `${classes.map((line) => `class ${line}`).join('\n')}\n\nLolGetChampionSynergies(Data([${rows.join()}]))`
+    const text = rows.length === 0 ? '[]' : `${classes.map((line) => `class ${line}`).join('\n')}\n\nLolGetChampionSynergies(Data([${rows.join()}]))`
     const body = JSON.stringify({ jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text }] } })
     return { status: 200, body, headers: { 'content-type': 'application/json' }, ...fake.fault?.(request) }
   }

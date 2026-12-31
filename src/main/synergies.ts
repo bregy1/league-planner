@@ -11,6 +11,7 @@ import {
   answerTo,
   BUILT_IN_RULES,
   duosOf,
+  fightLabels,
   isBuiltInRule,
   laneOf,
   pairRecords,
@@ -75,7 +76,8 @@ export function createSynergies({ store, counterLoad, clock, shipped }: Parts) {
     const wanted = await wantedPartners(store, strengths(await store.championStats()), clock.now())
     const loads = new Set(
       (await store.synergyLoads())
-        .filter((load) => load.patch === patch && load.loadedAt !== null)
+        // spec: SYN-003.S5 — an answer that left the stored one in place is an answer too.
+        .filter((load) => load.newerSince !== null || (load.patch === patch && load.loadedAt !== null))
         .map(({ championId, role, partnerRole }) => `${championId} ${role} ${partnerRole}`),
     )
     const open = wanted.filter(({ championId, role }) => ROLES.some((partner) => partner !== role && !loads.has(`${championId} ${role} ${partner}`)))
@@ -107,7 +109,7 @@ export function createSynergies({ store, counterLoad, clock, shipped }: Parts) {
     const row = ({ a, b, together, games, chance }: Worked): PairRow => ({
       a: champion(a),
       b: champion(b),
-      labels: [[...labels(a)], [...labels(b)]],
+      labels: [fightLabels(labels(a)), fightLabels(labels(b))],
       together: Math.round(10 * together) / 10 + 0,
       games,
       sure: sureness(chance),
@@ -204,7 +206,7 @@ export function createSynergies({ store, counterLoad, clock, shipped }: Parts) {
       const found = await answers(prepared, [a, b], query.ours)
       const pair = list.find((each) => each.a === a && each.b === b)
       return {
-        theirs: { a: champion(a), b: champion(b), labels: [[...labels(a)], [...labels(b)]], together: pair ? Math.round(10 * pair.together) / 10 + 0 : null },
+        theirs: { a: champion(a), b: champion(b), labels: [fightLabels(labels(a)), fightLabels(labels(b))], together: pair ? Math.round(10 * pair.together) / 10 + 0 : null },
         choices,
         rows: found.slice(0, query.count),
         total: found.length,

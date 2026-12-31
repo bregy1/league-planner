@@ -41,7 +41,7 @@ Which champions go together, what answers them, and what does our team lack?
 - **Requirement:** THE SYSTEM SHALL load the public numbers of pairs for the champions of our pool and our team from OP.GG in the background, one request after the other, once for each patch and once more while its numbers are thin.
 - **Rationale:** ADR-0003 has the source already; its interface offers them. One answer holds the ten most played partners of a champion in one other role (checked 2026-12-31), so a champion takes four requests. ADR-0003 allows only the champions of our pool and our team; for those of the enemy the boss has to decide.
 - **Scenarios:**
-  - **S1** Given the team plays a match soon, then the champions its players use most come first; no champion is asked for that none of us plays.
+  - **S1** Given the team plays a match soon, then the champions its players use most come first; no champion is asked for that none of us plays, and of each player at most the eight, of the pool of the ticked accounts at most the fifteen with the most games.
   - **S2** Given the loading is not done, then the page works with what is there and says how many champions are still to come. Given a pair was in the answer for one of its champions only, then it counts all the same.
   - **S3** Given no connection, then the numbers of the last load are used, with their patch.
   - **S4** Given the source refuses, then the page says so, and labels and rules work without it.

@@ -116,6 +116,7 @@ export interface SynergyLoad {
   askedAt: number
   loadedAt: number | null
   patch: string | null
+  newerSince: number | null
 }
 
 export interface Store {
@@ -1224,8 +1225,8 @@ function createStore(sqlite: Database.Database): Store {
       return db.select({ championId, role, partnerId, partnerRole, games, wins, patch }).from(synergyStat).all()
     },
     async synergyLoads() {
-      const { championId, role, partnerRole, askedAt, loadedAt, patch } = synergyLoad
-      return db.select({ championId, role, partnerRole, askedAt, loadedAt, patch }).from(synergyLoad).all()
+      const { championId, role, partnerRole, askedAt, loadedAt, patch, newerSince } = synergyLoad
+      return db.select({ championId, role, partnerRole, askedAt, loadedAt, patch, newerSince }).from(synergyLoad).all()
     },
     async saveSynergy({ championId, role, partnerRole, ...rest }, stats, at) {
       writeFor([], () =>

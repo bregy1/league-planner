@@ -658,27 +658,39 @@ export async function wantedCounters(store: Store, strength: Strengths, now: num
 }
 
 /**
- * spec: SYN-003.S1, ADR-0003 — whose partners are loaded: the known champions of the own team and the pool of the
- * ticked accounts, those with the most games first. Never a champion that nobody of us plays.
+ * The bounds of the pair questions, four for each champion: about 160 a patch for a team of five, as the plan of
+ * CR-0049 counted them. spec: SYN-003.S1
+ */
+const PARTNERS_OF_PLAYER = 8
+const PARTNERS_OF_POOL = 15
+
+/**
+ * spec: SYN-003.S1, ADR-0003, A-272 — whose partners are loaded: the most played known champions of each player of
+ * the own team and the most played of the pool of the ticked accounts, those with the most games first. Never a
+ * champion that nobody of us plays.
  */
 export async function wantedPartners(store: Store, strength: Strengths, now: number): Promise<WantedPartner[]> {
   const ticked = (await store.accounts()).filter(({ removedAt, selected }) => removedAt === null && selected)
   const games = await store.games(ticked.map(({ id }) => id))
   const pool = games.length === 0 ? [] : (await membersOf(store, games, strength, now)).members
-  const found = pool.flatMap(({ champion, role, games }) => (role === null ? [] : [{ championId: champion.id, role, games }]))
+  const most = <T extends { games: number }>(list: T[], count: number) => list.toSorted((a, b) => b.games - a.games).slice(0, count)
+  const found = most(
+    pool.flatMap(({ champion, role, games }) => (role === null ? [] : [{ championId: champion.id, role, games }])),
+    PARTNERS_OF_POOL,
+  )
 
   const team = (await store.teams.list()).find(({ kind }) => kind === 'own')
   if (team) {
     for (const member of await membersOfTeam(store, team)) {
-      found.push(...knownChampions(member, await store.mastery(member.accounts.map(({ id }) => id))))
+      found.push(...most(knownChampions(member, await store.mastery(member.accounts.map(({ id }) => id))), PARTNERS_OF_PLAYER))
     }
   }
-  const most = new Map<string, { championId: number; role: Role; games: number }>()
-  for (const each of found.sort((a, b) => b.games - a.games)) {
-    const key = `${each.championId} ${each.role}`
-    if (!most.has(key)) most.set(key, each)
+  const once = new Map<string, { championId: number; role: Role }>()
+  for (const { championId, role } of found.sort((a, b) => b.games - a.games)) {
+    const key = `${championId} ${role}`
+    if (!once.has(key)) once.set(key, { championId, role })
   }
-  return [...most.values()].map(({ championId, role }) => ({ championId, role }))
+  return [...once.values()]
 }
 
 function toAccount({ id, name, tag, region, selected, notFound, ranks, level, icon, solo, queues }: RecordedAccount): Account {

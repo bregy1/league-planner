@@ -236,9 +236,9 @@
   padding: 0;
   list-style: none;
 }
-.synergies .rules li,
+.synergies .rules > li,
 .synergies .ruleForm,
-.synergies .checks li,
+.synergies .checks > li,
 .synergies .foot {
   display: flex;
   flex-wrap: wrap;

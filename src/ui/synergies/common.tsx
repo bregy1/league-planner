@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { LANE_IDS, laneOf, type SynergyNumbers } from '../../core/synergy'
+import { fightLabels, LANE_IDS, laneOf, type SynergyNumbers } from '../../core/synergy'
 import { labelsOf } from '../../core/labels'
 import type { Champion, LabelsPage } from '../../core/types'
 import { Portrait } from '../Champion'
@@ -40,12 +40,12 @@ export function Chip({ name, byHand }: { name: string; byHand?: boolean }) {
   )
 }
 
-/** spec: SYN-002.S3 — the labels of a champion, by name, with those given by hand marked. */
+/** spec: SYN-002.S3 — the labels of a champion that count for the average, by name, with those given by hand marked. */
 export function Labels({ champion, labels }: { champion: Champion; labels: LabelsPage }) {
   const { t } = useTranslation()
   const name = useLabelName(labels)
   const found = labels.champions.find((each) => each.id === champion.id)
-  const all = found ? [...labelsOf(found)].sort((a, b) => name(a).localeCompare(name(b))) : []
+  const all = found ? fightLabels(labelsOf(found)).sort((a, b) => name(a).localeCompare(name(b))) : []
   return (
     <ul className="chips" aria-label={t('labels.of', { champion: champion.name })}>
       {all.map((id) => (

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "e3c9032d-1c06-4b6a-bb77-8615a3d99459",
+  "id": "7a27dde0-3f97-4451-a68c-a659f31572c1",
   "prevId": "a497e566-6d95-4a94-94b4-deba68b5cf6a",
   "tables": {
     "account": {
@@ -2067,6 +2067,13 @@
         "patch": {
           "name": "patch",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "newer_since": {
+          "name": "newer_since",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false

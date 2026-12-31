@@ -2,6 +2,8 @@ import { beforeEach, expect, it } from 'vitest'
 import { KITS } from '../../src/core/kits'
 import { ROLES, type Role } from '../../src/core/match'
 import type { PlayerInput } from '../../src/core/team'
+import { strengths } from '../../src/core/counters'
+import { wantedPartners } from '../../src/main/service'
 import { createTeamService } from '../../src/main/teamService'
 import type { FakePlayer } from '../fakeRiot'
 import { createWorld, DAY, HOUR, KEY, type World } from './world'
@@ -79,6 +81,52 @@ it('@spec SYN-003 asks once for each patch', async () => {
   world.pass(2 * DAY)
   await world.update()
   expect(asked()).toHaveLength(2 * first)
+})
+
+it('@spec SYN-003.S5 a thin answer just after a patch leaves the stored one, and is asked again three days later', async () => {
+  world.sources.synergy(JINX, 'BOTTOM', THRESH, 'UTILITY', 54, 2_000)
+  await botLane()
+  const first = asked().length
+  const jinx = () => asked().filter((each) => each === `${JINX} BOTTOM UTILITY`).length
+  const later = async (days: number) => {
+    world.pass(days * DAY)
+    await world.update()
+  }
+  const shown = async () => {
+    const { rows, numbers } = await pairs()
+    return [rows.map(({ games }) => games), numbers.patch, numbers.toCome]
+  }
+  world.sources.synergy(JINX, 'BOTTOM', THRESH, 'UTILITY', 60, 500)
+  world.riot.patch = '16.25.1'
+  await later(2)
+  expect(jinx()).toBe(2)
+  expect(await shown()).toEqual([[2_000], '16.24', 0])
+  // Not before the third day.
+  await later(2)
+  expect(jinx()).toBe(2)
+  await later(1.5)
+  expect(jinx()).toBe(3)
+  expect(await shown()).toEqual([[2_000], '16.24', 0])
+  // Half of the games is enough.
+  world.sources.synergy(JINX, 'BOTTOM', THRESH, 'UTILITY', 60, 1_000)
+  await later(3.5)
+  expect(await shown()).toEqual([[1_000], '16.25', 0])
+  expect(asked().length).toBeGreaterThan(first)
+})
+
+it('@spec SYN-003.S5 after two weeks the thin answer is taken, and an empty one counts as thin', async () => {
+  world.sources.synergy(JINX, 'BOTTOM', THRESH, 'UTILITY', 54, 2_000)
+  await botLane()
+  world.sources.clearSynergies()
+  world.riot.patch = '16.25.1'
+  for (const days of [2, 3.5, 3.5, 3.5]) {
+    world.pass(days * DAY)
+    await world.update()
+  }
+  expect((await pairs()).rows).toHaveLength(1)
+  world.pass(5 * DAY)
+  await world.update()
+  expect((await pairs()).rows).toEqual([])
 })
 
 it('@spec SYN-002.S3 @spec SYN-003.S2 a pair answered for one of its champions counts', async () => {
@@ -213,6 +261,27 @@ it('@spec SYN-008.S3 our players with their ranked games together', async () => 
   const page = (await world.synergies.getDuos('all'))!
   expect(page.players.map(({ name, games }) => [name, games])).toEqual([['Carry', 12], ['Support', 12]])
   expect(page.duos).toMatchObject([{ a: 0, b: 1, together: { games: 12, wins: 9 }, flex: { games: 12 }, solo: { games: 0 }, expected: null }])
+})
+
+it('@spec SYN-003.S1 asks for the eight most played champions of a player, not more', async () => {
+  const carry = world.riot.player('Carry')
+  const many = [222, 99, 103, 122, 412, 89, 238, 266, 1, 2]
+  // Known by their mastery, so that all matches stay among those a team loads.
+  carry.mastery = Object.fromEntries(many.map((champion) => [champion, 200_000]))
+  many.forEach((champion, i) => play(carry, 'BOTTOM', champion, 12 - i))
+  await teams().saveTeam({ ...{ id: null, kind: 'own', name: '', region: 'euw1', matches: [] }, players: [member('Carry', { role: 'BOTTOM' })] })
+  await loaded()
+  const champions = (await wantedPartners(world.store, strengths([]), world.now())).map(({ championId }) => championId)
+  expect(champions).toEqual(many.slice(0, 8))
+})
+
+it('@spec SYN-003.S1 asks for the fifteen most played champions of the pool, not more', async () => {
+  const me = world.riot.player('Rowan')
+  const many = [222, 99, 103, 122, 412, 89, 238, 266, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+  many.forEach((champion, i) => play(me, 'MIDDLE', champion, 30 - i))
+  await world.add('Rowan#EUW')
+  const champions = (await wantedPartners(world.store, strengths([]), world.now())).map(({ championId }) => championId)
+  expect(champions).toEqual(many.slice(0, 15))
 })
 
 it('@spec SYN-003.S1 asks for the pool of the player as well', async () => {

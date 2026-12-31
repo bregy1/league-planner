@@ -9,7 +9,7 @@ import {
   rulesNow,
   ruleMet,
   sureness,
-  workOut,
+  fightLabels, workOut,
   type SynergyStat,
 } from '../../src/core/synergy'
 import { checkTeam } from '../../src/core/teamCheck'
@@ -196,7 +196,16 @@ describe('the answer of OP.GG', () => {
   })
 
   it('takes an empty list as no partner and anything else as broken', () => {
-    expect(readSynergies(text(''))).toEqual([])
+    expect(readSynergies('[]')).toEqual([])
     for (const broken of ['nothing', text('Synergie(222,412)'), text('Synergie(222,"x","SUPPORT",1,1)'), text('Other(1)')]) expect(() => readSynergies(broken)).toThrow()
   })
+})
+
+it('@spec SYN-002.S3 only labels of a role in a fight count for the average', () => {
+  const records = [1, 3, 5, 7].map((a) => record(a, a + 1, 55, 2_000))
+  const averageWith = (labels: string[]) => workOut({ records, lane: BOT, labels: () => new Set(labels), strength: even }).byLabels(1, 2)
+  expect(averageWith(['ranged', 'damage-magic', 'burst', 'own-label'])).toBe(0)
+  expect(averageWith(['ranged', 'late'])).toBe(averageWith(['late']))
+  expect(averageWith(['late'])).toBeGreaterThan(0)
+  expect(fightLabels(['ranged', 'late', 'afar', 'own-label'])).toEqual(['late', 'afar'])
 })

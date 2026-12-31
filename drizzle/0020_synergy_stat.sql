@@ -14,7 +14,8 @@ CREATE TABLE `synergy_load` (
 	`partner_role` text NOT NULL,
 	`asked_at` integer NOT NULL,
 	`loaded_at` integer,
-	`patch` text
+	`patch` text,
+	`newer_since` integer
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `synergy_load_what` ON `synergy_load` (`champion_id`,`role`,`partner_role`);--> statement-breakpoint
