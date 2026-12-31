@@ -1,3 +1,4 @@
+import { lineupAccounts, ofOneRegion } from '../../core/links'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ROLES } from '../../core/match'
@@ -50,7 +51,8 @@ export function OpenTeam({ team, page, opensAs, onCompare, onChange, onRenew, on
     match && !next && t('over.last', { day: matchDay(i18n.language, match.date) }),
     ...whatNow(t, locale, team, page, now),
   ].filter(Boolean)
-  const { games, all } = gamesOfAll(team)
+  const { games, all: expected } = gamesOfAll(team)
+  const all = ofOneRegion(lineupAccounts(players)).length
   return (
     <section className="teams-open" data-side={own ? 'us' : 'them'} data-team={id} aria-label={own ? name : t('teams.box', { name })}>
       <header>
@@ -65,6 +67,12 @@ export function OpenTeam({ team, page, opensAs, onCompare, onChange, onRenew, on
           <button type="button" onClick={onChange}>
             {t('teams.change')}
           </button>
+          {/* spec: ACC-016.S6 */}
+          {all > 0 && (
+            <button type="button" title={t('links.all.meaning')} onClick={() => void window.api.openTeamLinks(id)}>
+              {t('links.all', { n: wholeNumber(locale, all) })}
+            </button>
+          )}
           <Menu
             label={t('teams.menu', { name })}
             items={[
@@ -84,11 +92,11 @@ export function OpenTeam({ team, page, opensAs, onCompare, onChange, onRenew, on
             role="progressbar"
             aria-label={t('teams.box.progress')}
             aria-valuemin={0}
-            aria-valuemax={all}
+            aria-valuemax={expected}
             aria-valuenow={games}
-            aria-valuetext={t('sync.progress', { n: wholeNumber(locale, games), all: wholeNumber(locale, all) })}
+            aria-valuetext={t('sync.progress', { n: wholeNumber(locale, games), all: wholeNumber(locale, expected) })}
           >
-            <i style={{ width: `${all > 0 ? (100 * games) / all : 0}%` }} />
+            <i style={{ width: `${expected > 0 ? (100 * games) / expected : 0}%` }} />
           </div>
         )}
       </div>

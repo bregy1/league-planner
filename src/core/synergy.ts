@@ -12,12 +12,12 @@ export const SYNERGY_HALF = 2_000
 export const TRUE_VARIANCE = LUCK / SYNERGY_HALF
 /** From so many pairs on two labels have an average of their own. */
 export const LABEL_PAIRS = 3
-/** So many pairs without any difference pull the average of two labels to 0. spec: A-211 */
+/** So many pairs without any difference pull the average of two labels to 0. spec: A-227 */
 export const LABEL_PULL = 3
 export const SURE = { solid: 0.9, leaning: 0.75 }
 export const PAGE = 10
 
-/** The two roles of a pair. The first ones are those most asked for. spec: A-212 */
+/** The two roles of a pair. The first ones are those most asked for. spec: A-228 */
 export const LANES = [
   ['BOTTOM', 'UTILITY'],
   ['JUNGLE', 'MIDDLE'],
@@ -108,7 +108,7 @@ interface Input {
 
 /**
  * spec: "How a pair is worked out" — every pair is pulled to what pairs with its labels have, and its own games move it
- * away from there. A champion has several labels, so the average is that over every two of them (A-211). A pair with a
+ * away from there. A champion has several labels, so the average is that over every two of them (A-227). A pair with a
  * champion of unknown strength is left out: nobody can say what both win anyway.
  */
 export function workOut({ records, strength, lane: [first, second], labels }: Input) {

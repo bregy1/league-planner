@@ -1,4 +1,5 @@
 // The most important rule of the storage: nothing of other people reaches the own pages. spec: SCOUT-010, ADR-0006
+import { allLinks } from '../../src/core/links'
 import Database from 'better-sqlite3'
 import { dirname, join } from 'node:path'
 import { beforeEach, expect, it } from 'vitest'
@@ -64,6 +65,8 @@ async function pages(): Promise<unknown> {
     getBlindPick: () => each(ROLES, (role) => service.getBlindPick(role, [])),
     guideOf: () => each(champions, ({ id }) => service.guideOf(id, 'TOP')),
     getProfile: () => service.getProfile('nobody'),
+    getSeasons: () => service.getSeasons(),
+    linkAccount: async () => each((await service.getState()).accounts, async ({ id }) => allLinks(await service.linkAccount(id))),
   }
   // A new call of the service belongs into one of the two lists.
   expect(Object.keys(service).sort()).toEqual([...Object.keys(reads), ...Object.keys(writes)].sort())

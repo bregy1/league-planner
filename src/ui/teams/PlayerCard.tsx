@@ -6,7 +6,9 @@ import { smurfOf, smurfPlayer } from '../../core/smurf'
 import type { TeamPlayer, TopChampion } from '../../core/team'
 import type { Rank } from '../../core/types'
 import { Artwork, Portrait } from '../Champion'
+import { LinkMenu } from '../LinkMenu'
 import { rankName } from '../comparison/chosen'
+import { RankName } from '../RankName'
 import { opensPlayer } from '../comparison/openPlayers'
 import { PlayerIcon } from '../PlayerIcon'
 import { RoleDrawing } from '../RoleSymbol'
@@ -34,7 +36,7 @@ export const idOfCard = (player: string) => `teams-player-${player}`
 function opens(onOpen: CardProps['onOpen']) {
   const { onClick, onAuxClick, onMouseDown } = opensPlayer(onOpen)
   const only = (then: (event: MouseEvent) => void) => (event: MouseEvent) => {
-    if (!(event.target as Element).closest('select, form')) then(event)
+    if (!(event.target as Element).closest('select, form, .more, .menu')) then(event)
   }
   return { 'data-opens': true, onClick: only(onClick), onAuxClick: only(onAuxClick), onMouseDown: only(onMouseDown) }
 }
@@ -112,7 +114,7 @@ export function PlayerCard({ player, onOpen, onRole, onCorrected, attempt, local
           <Name {...{ player, onOpen }} />
         </div>
         {/* Before Riot has answered, nobody knows whether there is one. */}
-        {(rank || state === 'loaded') && <span>{rankName(t, rank)}</span>}
+        {(rank || state === 'loaded') && <span><RankName rank={rank} /></span>}
         <SmurfLabel smurf={smurfPlayer(player.accounts).whole} ofPlayer />
         {(state !== 'notFound' || games > 0) && (
           <span className="dim" title={!open && games > 0 ? t('teams.games.role', { ...count(locale, games), role: wholeNumber(locale, gamesInRole) }) : undefined}>
@@ -127,6 +129,8 @@ export function PlayerCard({ player, onOpen, onRole, onCorrected, attempt, local
           </span>
         )}
       </div>
+      {/* In the corner, so that it takes no room from the name. Last, so that the name comes first. spec: ACC-016.S5 */}
+      {player.linkAccount && <LinkMenu accountId={player.linkAccount} label={t('links.of', { name: player.name })} />}
     </li>
   )
 }

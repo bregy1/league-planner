@@ -1,4 +1,5 @@
 // The calls behind SCR-teams. spec: SCOUT-001 to SCOUT-009, SCOUT-011, SCOUT-032
+import { lineupAccounts, multiSearch } from '../core/links'
 import type { Role } from '../core/match'
 import {
   dayOf,
@@ -58,6 +59,13 @@ export function createTeamService({ store, riot, sync, teamLoad, counterLoad, cl
     return found
   }
 
+  /** The one with the most stored games; of equals one that Riot knows, and then the first. */
+  async function mostPlayed(accounts: Member['accounts']): Promise<string | null> {
+    const stored = await store.storedMatches(accounts.map(({ id }) => id))
+    const ordered = accounts.toSorted((a, b) => stored.get(b.id)! - stored.get(a.id)! || Number(a.notFound) - Number(b.notFound))
+    return ordered[0]?.id ?? null
+  }
+
   /** spec: SCOUT-005, SCOUT-007, SCOUT-032 */
   async function playerOf(member: Member, load: TeamLoadState): Promise<TeamPlayer> {
     const { player, accounts, games, place } = member
@@ -77,6 +85,7 @@ export function createTeamService({ store, riot, sync, teamLoad, counterLoad, cl
       captain: player.captain,
       chosen: { role: player.role, substitute: player.substitute },
       accounts: accounts.map(toTeamAccount),
+      linkAccount: await mostPlayed(accounts),
       games: games.length,
       gamesInRole: place.role === null ? 0 : inRole(member, place.role).length,
       expected: expectedOf(games.length, toCome),
@@ -153,6 +162,16 @@ export function createTeamService({ store, riot, sync, teamLoad, counterLoad, cl
     async removeTeam(id: string): Promise<void> {
       await whileStill(teamLoad, () => store.teams.remove(id, clock.now()))
       ownTeamMayHaveChanged()
+    },
+
+    /** spec: ACC-016.S6 — the address of OP.GG's page with all players of the lineup. */
+    async teamSearchOf(teamId: string): Promise<string> {
+      const team = (await store.teams.list()).find(({ id }) => id === teamId)
+      if (!team) throw new Error('Unknown team')
+      const { players } = await view(team, await teamLoad.state())
+      const address = multiSearch(lineupAccounts(players))
+      if (!address) throw new Error('Nobody to look up')
+      return address
     },
 
     /** spec: SCOUT-008.S3 */

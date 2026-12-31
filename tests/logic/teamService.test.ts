@@ -404,6 +404,7 @@ const isBobs = async (matchId: string) => {
 /** The service of the sidebar with a loader that says when it is stopped and started. */
 function sidebar() {
   const calls: string[] = []
+  const latestVersion = vi.fn(async () => '16.24.1')
   const teamLoad = {
     start: () => (calls.push('start'), world.teamLoad.start()),
     stop: () => (calls.push('stop'), world.teamLoad.stop()),
@@ -412,12 +413,23 @@ function sidebar() {
   const service = createService({
     ...{ store: world.store, riot: world.riotClient, sync: world.sync, teamLoad, clock: clock(), changed: world.changed },
     keys: { load: () => KEY, save: () => true },
-    dataDragon: { latestVersion: async () => '16.24.1', champions: async () => [], picture: async () => new Uint8Array() } as never,
+    dataDragon: { latestVersion, champions: async () => [], picture: async () => new Uint8Array() } as never,
     counterLoad: { start: () => {}, isRunning: () => false, open: () => {}, isAsking: () => false },
     locale: () => 'de-CH',
   })
-  return { service, calls }
+  return { service, calls, asked: () => latestVersion.mock.calls.length }
 }
+
+it('@spec SET-005.S5 an update asks a source again that failed, for instance with a picture, and else only once a day', async () => {
+  const { service, asked } = sidebar()
+  await service.update()
+  await service.update()
+  expect(asked()).toBe(1)
+  await world.store.recordError('dataDragon', clock().now(), 'server')
+  await service.update()
+  expect(asked()).toBe(2)
+  expect((await world.store.sources()).find(({ source }) => source === 'dataDragon')).toMatchObject({ lastError: null })
+})
 
 it('@spec SCOUT-010.S3 stands the loader still while an account of a team becomes an own one', async () => {
   person('Ann', 3)

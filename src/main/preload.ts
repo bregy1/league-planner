@@ -9,6 +9,7 @@ const api: Api = {
   getStatistics: (...input) => ipcRenderer.invoke('getStatistics', ...input),
   getChampion: (filters, championId, opponents, recentGames, of) =>
     ipcRenderer.invoke('getChampion', filters, championId, opponents, recentGames, of ?? null),
+  getSeasons: (of) => ipcRenderer.invoke('getSeasons', of ?? null),
   getProfile: (playerId) => ipcRenderer.invoke('getProfile', playerId),
   getPool: () => ipcRenderer.invoke('getPool'),
   getChampions: () => ipcRenderer.invoke('getChampions'),
@@ -61,6 +62,9 @@ const api: Api = {
   workOutReality: () => ipcRenderer.invoke('workOutReality'),
   openSource: (...input) => ipcRenderer.invoke('openSource', ...input),
   openGuide: (...input) => ipcRenderer.invoke('openGuide', ...input),
+  openLink: (...input) => ipcRenderer.invoke('openLink', ...input),
+  copyLinks: (id) => ipcRenderer.invoke('copyLinks', id),
+  openTeamLinks: (teamId) => ipcRenderer.invoke('openTeamLinks', teamId),
   copyGuide: (...input) => ipcRenderer.invoke('copyGuide', ...input),
   addAccount: (riotId, region) => ipcRenderer.invoke('addAccount', riotId, region),
   reconnectAccount: (id, riotId) => ipcRenderer.invoke('reconnectAccount', id, riotId),

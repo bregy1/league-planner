@@ -138,5 +138,13 @@
   "profile.empty.loading.title": "Games are still to come",
   "profile.empty.loading": "No game of the ticked accounts is stored yet. The page fills as they arrive.",
   "profile.empty.noGames.title": "No ranked games",
-  "profile.empty.noGames": "No ranked game of the ticked accounts is stored, and none is to come."
+  "profile.empty.noGames": "No ranked game of the ticked accounts is stored, and none is to come.",
+  "links.opgg": "OP.GG",
+  "links.leagueOfGraphs": "League of Graphs",
+  "links.porofessor": "Live game (Porofessor)",
+  "links.copy": "Copy links",
+  "links.copied": "Links copied",
+  "links.of": "Links for {{name}}",
+  "links.all": "All at OP.GG ({{n}})",
+  "links.all.meaning": "Opens OP.GG with the account with the most games of each player of the lineup, all of one region"
 }

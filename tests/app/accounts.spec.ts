@@ -258,7 +258,7 @@ test('@spec ACC-004.S1 ACC-004.S2 ACC-005.S1 ACC-005.S2 ACC-006.S1 ACC-006.S2 ST
 
 test('@spec ACC-002.S1 ACC-002.S2 ACC-002.S3 an account can be removed and added again', async () => {
   const { page } = await startWith(['A', 'B', 'C'], 4)
-  const more = page.getByRole('button', { name: 'Move or remove B' })
+  const more = page.getByRole('button', { name: 'Menu for B' })
   const question = page.getByRole('dialog', { name: 'Remove B?' })
   await more.click()
   await page.getByRole('button', { name: 'Remove', exact: true }).click()
@@ -289,11 +289,12 @@ test('@spec ACC-003.S1 ACC-003.S2 accounts can be moved with the mouse and with 
   const { page: again } = await start()
   await expect.poll(() => names(again)).toEqual(['C', 'A', 'B'])
 
-  const more = again.getByRole('button', { name: 'Move or remove B' })
+  const more = again.getByRole('button', { name: 'Menu for B' })
   for (const expected of [['C', 'B', 'A'], ['B', 'C', 'A']]) {
     await more.focus()
     await again.keyboard.press('Enter')
-    await again.keyboard.press('Tab')
+    // The four links stand above.
+    for (let tab = 0; tab < 5; tab++) await again.keyboard.press('Tab')
     await expect(again.getByRole('button', { name: 'Move up' })).toBeFocused()
     await again.keyboard.press('Enter')
     await expect.poll(() => names(again)).toEqual(expected)

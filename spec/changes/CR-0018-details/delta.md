@@ -74,6 +74,7 @@
   - **S2** Given a source whose last request failed, when the status bar is shown, then it names the source as failing in text, not only by colour, and the reason and time can be read there.
   - **S3** Given a source that was never asked, then the status bar shows `source.never` instead of a time.
   - **S4** Given a source that failed and answers again, then its last error is gone from the page and the status bar.
+  - **S5** Given Data Dragon failed, for instance with one picture, when the player presses "Update", then it is asked again at once instead of the next day.
 
 ### SCOUT-004 Change a team
 - **Status:** approved · **Priority:** MVP · **Since:** CR-0011

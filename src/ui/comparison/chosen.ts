@@ -23,7 +23,9 @@ export function rankName(t: TFunction, rank: Rank | null | undefined): string {
   // Riot may add a tier one day.
   const tier = t(`rank.${rank.tier}`, { defaultValue: rank.tier })
   const { division } = rankShort(rank)
-  return division ? t('comparison.rank', { tier, division }) : tier
+  const name = division ? t('comparison.rank', { tier, division }) : tier
+  // spec: STAT-033.S5 — an old one names its year.
+  return rank.year ? `${name} ${t('rank.old', { year: rank.year })}` : name
 }
 
 /** Whose value it is when several enemies play the same champion. spec: SCOUT-015.S5 */

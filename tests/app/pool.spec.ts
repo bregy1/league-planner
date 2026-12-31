@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { ALL_CHAMPIONS, type FakePlayer, type GameOptions } from '../fakeRiot'
 import { addAccount, enterKey, firstKey, GOOD_KEY, launch, newFolder, startFakeRiot, updated, type Running } from './helpers'
 import { seed, seedPublic } from './seed'
-import { cutOff, resize, say, shoot, showGerman, TEXTS } from './teamSeed'
+import { cutOff, resize, say, shoot, showGerman, TEXTS, choosePeriod, periodButton } from './teamSeed'
 
 const [AHRI, DARIUS, LEE, THRESH, JINX, YASUO, ZED, LUX, LEONA, SYNDRA, VIKTOR] = [103, 122, 64, 412, 222, 157, 238, 99, 89, 134, 112]
 const HOUR = 3_600_000
@@ -151,7 +151,7 @@ test('@spec POOL-001.S3 POOL-001.S4 POOL-001.S5 POOL-001.S6 POOL-002.S4 POOL-003
 
   // What is chosen on another page does not count here.
   await page.getByRole('button', { name: 'Statistics', exact: true }).click()
-  await page.getByLabel('Period').selectOption('days30')
+  await choosePeriod(page, 'days30')
   await page.getByLabel('Queue', { exact: true }).selectOption('flex')
   await openPool(page)
   await expect(listed(page)).toHaveText(START)
@@ -201,7 +201,7 @@ test('@spec POOL-001.S3 POOL-001.S4 POOL-001.S5 POOL-001.S6 POOL-002.S4 POOL-003
   await expect(page.getByRole('main').locator('header').first()).toContainText('12 games')
   // Without the hidden pool behind it.
   const filter = (name: string) => page.getByRole('combobox', { name, exact: true })
-  await expect(filter('Period')).toHaveValue('all')
+  await expect(periodButton(page).filter({ visible: true })).toHaveText(say('filter.period.all'))
   await expect(filter('Role')).toHaveValue('')
 })
 
@@ -642,7 +642,7 @@ test('@spec STAT-011.S5 STAT-011.S6 STAT-025.S1 STAT-025.S2 STAT-025.S3 STAT-026
   await highest.locator('.smurf').focus()
   await expect(page.getByRole('tooltip')).toHaveText(`${say('smurf.level.likely', { level: 140, rank: 'Diamond IV' })} ${say('smurf.likely.meaning')}`)
   await page.getByRole('navigation').getByRole('button', { name: 'Statistics', exact: true }).click()
-  await page.getByLabel(say('filter.period')).selectOption({ label: say('filter.period.all') })
+  await choosePeriod(page, 'all')
   await expect(page.locator('.breakdown tbody tr').filter({ hasText: 'Zed' })).toContainText('7.0 / 2.0 / 4.0')
   await shoot(app, page, 'statistics-score')
 })

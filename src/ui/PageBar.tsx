@@ -1,13 +1,15 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { QUEUES, ROLES } from '../core/match'
-import { PERIODS, type Account, type Champion, type Empty, type Filters, type ProfileChoice, type Scope, type Status, type SyncState } from '../core/types'
+import { type Account, type Champion, type Empty, type Filters, type ProfileChoice, type Scope, type Status, type SyncState } from '../core/types'
 import { Artwork } from './Champion'
 import { Choice } from './Choice'
 import { PageName } from './PageName'
+import { PeriodChoice, SeasonOffer } from './Period'
 import type { Page } from './Shell'
 import { progress } from './SyncStatus'
 import { count, date } from './time'
+import { useAnswer } from './useAnswer'
 
 /** What every page with numbers gets. */
 export interface PageProps {
@@ -45,10 +47,12 @@ export interface OfProfile {
 }
 
 /** What a profile changes at the head of a page. */
-export type BarOfProfile = Pick<Props, 'page' | 'name' | 'inside' | 'onBack' | 'hints' | 'ownFilter' | 'ownProgress' | 'takesFocus'>
+export type BarOfProfile = Pick<Props, 'page' | 'name' | 'inside' | 'onBack' | 'hints' | 'ownFilter' | 'ownProgress' | 'takesFocus' | 'of'>
 
 interface Props extends Pick<PageProps, 'accounts' | 'sync' | 'status' | 'locale' | 'filters' | 'onFilters'> {
   page: Page
+  /** Whose profile this is. Without it, the own accounts. */
+  of?: ProfileChoice
   /** See `PageName`. */
   name?: string
   /** Not on a profile of somebody else: the progress is that of the own accounts. */
@@ -76,7 +80,12 @@ interface Props extends Pick<PageProps, 'accounts' | 'sync' | 'status' | 'locale
 /** Name, whose games, and the filters this page uses. spec: STAT-001.S3, STAT-007, STAT-021 */
 export function PageBar(props: Props) {
   const { page, name, ownProgress = true, inside, onBack, scope, hints = [], counted, sync, status, locale, filters, onFilters, picture, takesFocus = false, children } = props
-  const { filterBy = ['period', 'queue'], ownFilter, accounts } = props
+  const { filterBy = ['period', 'queue'], ownFilter, accounts, of } = props
+  const dated = filterBy.includes('period')
+  /** spec: STAT-032 */
+  const seasons =
+    useAnswer(async () => (dated ? window.api.getSeasons(of) : null), [dated, of?.player, of?.off.join(), accounts, sync]) ?? null
+  const period = { period: filters.period, seasons, locale, onChange: (next: Filters['period']) => onFilters({ ...filters, period: next }) }
   /** spec: STAT-002.S4 — Ranked 5s and tournament only with such a game, or while chosen. */
   const stored = new Set(accounts.flatMap((account) => account.queues))
   const queues = QUEUES.filter((queue) => queue === 'solo' || queue === 'flex' || queue === filters.queue || stored.has(queue))
@@ -88,51 +97,47 @@ export function PageBar(props: Props) {
     if (takesFocus && (activeElement === document.body || !activeElement?.checkVisibility())) heading.current?.focus({ preventScroll: true })
   }, [])
   return (
-    <header className={children ? 'hero' : 'bar'}>
-      {children && picture && <Artwork key={picture.id} champion={picture} attempt={pictureAttempt(status, sync)} />}
-      <div className="top">
-        <PageName {...{ page, name, inside, onBack, heading }} />
-        {scope?.kind === 'numbers' && (
-          <p className="hint">
-            {t('stat.accounts', { count: scope.accounts })},{' '}
-            {counted ?? `${t('stat.games', count(locale, scope.games))} ${t('stat.since', { date: date(locale, scope.since) })}`}
-          </p>
-        )}
-        {hints.map((hint) => (
-          <p key={hint} className="hint">
-            {hint}
-          </p>
-        ))}
-        {ownProgress && sync.open > 0 && <p className="hint">{progress(t, sync, locale)}</p>}
-        <div className="filters">
-          {filterBy.includes('period') && (
-            <Choice
-              label={t('filter.period')}
-              value={filters.period}
-              options={PERIODS.map((period) => [period, t(`filter.period.${period}`)])}
-              onChange={(period) => onFilters({ ...filters, period })}
-            />
+    <>
+      <header className={children ? 'hero' : 'bar'}>
+        {children && picture && <Artwork key={picture.id} champion={picture} attempt={pictureAttempt(status, sync)} />}
+        <div className="top">
+          <PageName {...{ page, name, inside, onBack, heading }} />
+          {scope?.kind === 'numbers' && (
+            <p className="hint">
+              {t('stat.accounts', { count: scope.accounts })},{' '}
+              {counted ?? `${t('stat.games', count(locale, scope.games))} ${t('stat.since', { date: date(locale, scope.since) })}`}
+            </p>
           )}
-          {filterBy.includes('queue') && (
-            <Choice
-              label={t('filter.queue')}
-              value={filters.queue ?? ''}
-              options={[['', t('filter.queue.all')], ...queues.map((queue) => [queue, t(`queue.${queue}`)] as const)]}
-              onChange={(queue) => onFilters({ ...filters, queue: queue || null })}
-            />
-          )}
-          {filterBy.includes('role') && (
-            <Choice
-              label={t('filter.role')}
-              value={filters.role ?? ''}
-              options={[['', t('filter.role.all')], ...ROLES.map((role) => [role, t(`role.${role}`)] as const)]}
-              onChange={(role) => onFilters({ ...filters, role: role || null })}
-            />
-          )}
-          {ownFilter}
+          {hints.map((hint) => (
+            <p key={hint} className="hint">
+              {hint}
+            </p>
+          ))}
+          {ownProgress && sync.open > 0 && <p className="hint">{progress(t, sync, locale)}</p>}
+          <div className="filters">
+            {dated && <PeriodChoice {...period} />}
+            {filterBy.includes('queue') && (
+              <Choice
+                label={t('filter.queue')}
+                value={filters.queue ?? ''}
+                options={[['', t('filter.queue.all')], ...queues.map((queue) => [queue, t(`queue.${queue}`)] as const)]}
+                onChange={(queue) => onFilters({ ...filters, queue: queue || null })}
+              />
+            )}
+            {filterBy.includes('role') && (
+              <Choice
+                label={t('filter.role')}
+                value={filters.role ?? ''}
+                options={[['', t('filter.role.all')], ...ROLES.map((role) => [role, t(`role.${role}`)] as const)]}
+                onChange={(role) => onFilters({ ...filters, role: role || null })}
+              />
+            )}
+            {ownFilter}
+          </div>
         </div>
-      </div>
-      {children}
-    </header>
+        {children}
+      </header>
+    {dated && <SeasonOffer {...period} player={of?.player ?? ''} />}
+    </>
   )
 }

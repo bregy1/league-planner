@@ -7,7 +7,7 @@
 
 ## Tasks
 
-- [ ] **T01 The links** · backend-developer
+- [x] **T01 The links** · backend-developer
   - **Covers:** ACC-016
   - **Touches:** new `src/core/links.ts`, `src/main/main.ts`, `inputs.ts`, `preload.ts`, `src/ui/Accounts.tsx`, `src/ui/teams/`, texts, `tests/logic/links.test.ts`, `tests/app/links.spec.ts`
 - [ ] **T02 Verify** · code-reviewer

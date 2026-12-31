@@ -6,9 +6,9 @@ export interface FakePlayer {
   tag: string
   server: string
   /** In solo queue. */
-  rank?: { tier: string; rank: string; leaguePoints: number }
+  rank?: { tier: string; rank: string; leaguePoints: number; wins?: number; losses?: number }
   /** By Riot's names of the other queues. */
-  otherRanks?: Record<string, { tier: string; rank: string; leaguePoints: number }>
+  otherRanks?: Record<string, { tier: string; rank: string; leaguePoints: number; wins?: number; losses?: number }>
   /** Of the account. Without one it is an old account. */
   level?: number
   /** Number of the icon. */
@@ -306,8 +306,8 @@ export function createFakeRiot(now: () => number = Date.now) {
       if (path === `/cdn/${fake.patch}/data/en_US/champion.json`) {
         return send(200, { data: Object.fromEntries(ALL_CHAMPIONS.map((champion) => [champion.id, champion])) })
       }
-      const picture = /^\/cdn\/16\.24\.1\/img\/champion\/(\w+)\.png$/.exec(path)
-      if (picture && ALL_CHAMPIONS.some(({ id }) => id === picture[1])) {
+      const picture = /^\/cdn\/([\d.]+)\/img\/champion\/(\w+)\.png$/.exec(path)
+      if (picture && (picture[1] === '16.24.1' || picture[1] === fake.patch) && ALL_CHAMPIONS.some(({ id }) => id === picture[2])) {
         return { status: 200, body: PNG, headers: { 'content-type': 'image/png' } }
       }
       // Every icon below 6000; a higher one is newer than the patch.

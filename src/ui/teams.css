@@ -209,7 +209,8 @@
 .teams-open > header :focus-visible {
   outline-color: #fff;
 }
-.teams-open .menu {
+/* The one of the team explains each entry, those of the players only name a site. */
+.teams-open > header .menu {
   width: 330px;
 }
 .teams-open .menu button {

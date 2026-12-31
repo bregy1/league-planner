@@ -142,7 +142,7 @@ test('@spec SCOUT-032.S1 SCOUT-032.S2 SCOUT-032.S3 SCOUT-032.S5 SCOUT-032.S6 SCO
   await shoot(app, page, 'cards-profile')
   await back(page).click()
   await expect(title(page, 'Teams')).toBeVisible()
-  await expect(murmel.getByRole('button', { name: 'Murmel' })).toBeFocused()
+  await expect(murmel.getByRole('button', { name: 'Murmel', exact: true })).toBeFocused()
 
   // The substitutes, below the five.
   const substitutes = page.getByRole('region', { name: say('teams.substitutes') })
@@ -164,7 +164,7 @@ test('@spec SCOUT-032.S1 SCOUT-032.S2 SCOUT-032.S3 SCOUT-032.S5 SCOUT-032.S6 SCO
   await expect(title(page, 'Teams')).toBeVisible()
 
   // A page that is chosen in the sidebar shows itself and not the player.
-  await quarz.getByRole('button', { name: 'Quarz' }).click()
+  await quarz.getByRole('button', { name: 'Quarz', exact: true }).click()
   await expect(title(page, 'Quarz')).toBeVisible()
   await openTeamPage(page, 'Face-off')
   await openTeamPage(page, 'Teams')
