@@ -295,6 +295,10 @@ export function cutOff(page: Page) {
       const more = table.offsetWidth - table.parentElement!.clientWidth
       if (more > 0) found.push(`table ${table.className} is ${more} px too wide`)
     }
+    // The word of a symbol is for screen readers and the pointer.
+    for (const word of main.querySelectorAll<HTMLElement>('.roleSymbol > span')) {
+      if (word.offsetWidth > 1) found.push(`shown beside its symbol: ${word.textContent}`)
+    }
     for (const element of main.querySelectorAll<HTMLElement>('*')) {
       const style = getComputedStyle(element)
       if (!element.checkVisibility() || element.clientWidth === 0 || style.position === 'absolute') continue

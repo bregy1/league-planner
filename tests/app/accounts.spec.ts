@@ -314,9 +314,11 @@ test('@spec SET-014.S1 SET-014.S2 failures are in the log, without the key and w
     void Promise.reject(new ReferenceError(secret))
     void window.api.openGuide(999_999, 'TOP')
   }, GOOD_KEY + ' Rowan#EUW')
-  await expect.poll(() => lines().map((line) => line.slice(21).replace(/ \w+:\d+:\d+$/, ' here')).sort()).toEqual(
-    expect.arrayContaining(['app  SyntaxError', 'app  crash RangeError', 'call openGuide  Error here', 'page  Error', 'page  ReferenceError', 'page  TypeError', 'riot  server']),
+  // Whether an error that is thrown in between has a place in the app depends on what the app was doing.
+  await expect.poll(() => lines().map((line) => line.slice(21).replace(/ \w+:\d+:\d+$/, '')).sort()).toEqual(
+    expect.arrayContaining(['app  SyntaxError', 'app  crash RangeError', 'call openGuide  Error', 'page  Error', 'page  ReferenceError', 'page  TypeError', 'riot  server']),
   )
+  expect(readFileSync(log, 'utf8')).toMatch(/call openGuide {2}Error main:\d+:\d+\n/)
   expect(readFileSync(log, 'utf8')).not.toMatch(/RGAPI|1111|Rowan|Secret|EUW|http/i)
 
   await app.evaluate(({ shell }) => {

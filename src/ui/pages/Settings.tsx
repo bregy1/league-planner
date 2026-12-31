@@ -86,7 +86,7 @@ export function Settings({ keyEnd, keyRejected, sources, storage, locale }: Prop
                   </td>
                   <td className="mono">{time(source.lastSuccessAt)}</td>
                   <td className="mono">{time(source.lastErrorAt)}</td>
-                  <td>{source.lastError ? t(`problem.${source.lastError}`) : t('source.none')}</td>
+                  <td className="reason">{source.lastError ? t(`problem.${source.lastError}`) : t('source.none')}</td>
                 </tr>
               ))}
             </tbody>

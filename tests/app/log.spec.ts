@@ -231,9 +231,7 @@ test('@spec SET-017.S1 SET-017.S2 SET-017.S3 "Copy for an AI" puts one text into
   await page.getByRole('button', { name: say('settings.log.copy'), exact: true }).click()
   await expect.poll(() => clipboard(app)).toContain('The log is empty.')
 
-  // With a source that works again: the reason of a failing one makes the table of sources too wide in German.
-  await page.getByRole('contentinfo').getByRole('button', { name: say('sync.start') }).click()
-  await updated(page)
+  // With a source that fails: its reason is the longest text in the table of sources.
   await resize(app, 960, 600)
   await showGerman(app, page)
   await page.getByRole('contentinfo').getByRole('button', { name: TEXTS.de['nav.settings']!, exact: true }).click()
