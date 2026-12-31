@@ -6,7 +6,7 @@ import type { FakeRiot } from '../fakeRiot'
 import { dataFile, GOOD_KEY, launch } from './helpers'
 import { cutOff, openAnalysis, openPart, resize, say, seedTeams, shoot, showGerman, TEXTS, withSeed, type SeedTeam } from './teamSeed'
 
-const [AATROX, DARIUS, LEE, AHRI, YASUO, JINX] = [266, 122, 64, 103, 157, 222]
+const [AATROX, DARIUS, LEE, AHRI, YASUO, JINX, ZED] = [266, 122, 64, 103, 157, 222, 238]
 const g = (champion: number, games: number, wins: number) => ({ champion, games, wins })
 const THEIRS: SeedTeam = {
   kind: 'enemy',
@@ -16,6 +16,7 @@ const THEIRS: SeedTeam = {
     { name: 'Granitkopf', role: 'TOP', games: [g(DARIUS, 40, 38), g(YASUO, 10, 0)] },
     { name: 'Lawine', role: 'JUNGLE', games: [g(LEE, 30, 18)] },
     { name: 'Firn', role: 'BOTTOM', games: [g(JINX, 25, 15)] },
+    { name: 'Ersatz', role: 'TOP', substitute: true, games: [g(ZED, 12, 9)] },
   ],
 }
 const OURS: SeedTeam = {
@@ -33,6 +34,8 @@ const ANSWER = {
   bans: [
     { champion: 'darius', against: 'their Top', why: 'Comfort pick, our Top is behind into it.' },
     { champion: 'Ahri', against: 'their Jungle', why: '<a href="https://example.com">see https://example.com</a> <script>alert(1)</script>' },
+    { champion: 'Zed', against: 'their Top', why: 'Their substitute plays it.' },
+    { champion: 'Aatrox', against: 'their Support', why: 'Nobody there yet.' },
   ],
   firstPicks: [{ champion: 'Ahri', for: 'our Mid', why: 'Safe blind, holds prio.' }],
   winConditions: [{ title: 'Play through mid', how: 'our Mid gets prio, their Jungle has no answer.', champions: ['Ahri', 'Lee Sin'] }],
@@ -79,7 +82,7 @@ async function look(app: ElectronApplication, page: Page, name: string) {
   await shoot(app, page, name)
 }
 
-test('@spec ASK-001.S6 ASK-002.S1 ASK-002.S3 ASK-003.S2 ASK-003.S3 ASK-003.S5 ASK-003.S6 ASK-004.S1 ASK-004.S2 ASK-004.S3 ASK-004.S4 ASK-004.S5 ASK-004.S6 ASK-005.S1 a prompt, a wrong answer, a good one and what stands beside it', async () => {
+test('@spec ASK-001.S6 ASK-002.S1 ASK-002.S2 ASK-002.S3 ASK-003.S2 ASK-003.S3 ASK-003.S5 ASK-003.S6 ASK-003.S7 ASK-004.S1 ASK-004.S2 ASK-004.S3 ASK-004.S4 ASK-004.S5 ASK-004.S6 ASK-004.S7 ASK-004.S8 ASK-005.S1 a prompt, a wrong answer, a good one and what stands beside it', async () => {
   test.setTimeout(240_000)
   const { app, page, folder, riot } = await withSeed((folder, riot) => seedTeams(folder, riot, [OURS, THEIRS]))
   await holdClipboard(app)
@@ -120,6 +123,12 @@ test('@spec ASK-001.S6 ASK-002.S1 ASK-002.S3 ASK-003.S2 ASK-003.S3 ASK-003.S5 AS
   await field(page).scrollIntoViewIfNeeded()
   await look(app, page, 'en-wrong')
 
+  // The prompt itself is not an answer.
+  await paste(page, written)
+  await expect(page.locator('.ask-error')).toContainText(say('ask.problem.prompt'))
+  await page.locator('.ask-error').scrollIntoViewIfNeeded()
+  await look(app, page, 'en-pasted-prompt')
+
   await paste(page, pasted())
   await expect(main(page)).toContainText(say('ask.byAi'))
   await expect(main(page)).toContainText('from 54 games of our team and 105 of theirs')
@@ -136,6 +145,16 @@ test('@spec ASK-001.S6 ASK-002.S1 ASK-002.S3 ASK-003.S2 ASK-003.S3 ASK-003.S5 AS
   const jarvan = box(page, say('ask.practise.title')).getByRole('row').nth(1)
   await expect(jarvan).toContainText(say('ask.noChampion'))
   await expect(box(page, say('ask.question.firstPicks')).getByRole('row').nth(1)).toContainText('30 games, 60% WR')
+  // spec: ASK-002.S2 — the answer to the own question.
+  await expect(box(page, say('ask.ourQuestion'))).toContainText('Countergank.')
+  await expect(box(page, say('ask.ourQuestion'))).toContainText('How do we play into Granitkopf?')
+  // Every number says whose games it counts; a substitute's as well, and without data nothing is claimed.
+  await expect(darius).toContainText('Granitkopf')
+  const zed = bans.getByRole('row').nth(3)
+  await expect(zed.getByRole('cell').last()).toContainText('12 games, 75% WR')
+  await expect(zed.getByRole('cell').last()).toContainText('Ersatz')
+  const nobody = bans.getByRole('row').nth(4)
+  await expect(nobody.getByRole('cell').last()).toHaveText(say('ask.noData'))
   // Roles are players.
   await expect(main(page).locator('.ask-summary .ask-who')).toHaveText(['Granitkopf', 'Gemse'])
   await look(app, page, 'en-analysis')
@@ -180,6 +199,11 @@ test('@spec ASK-001.S6 ASK-002.S1 ASK-002.S3 ASK-003.S2 ASK-003.S3 ASK-003.S5 AS
   await again.page.locator('#an-second').selectOption({ label: 'Alpenfalken' })
   await again.page.getByRole('button', { name: de['ana.part.ai'], exact: true }).click()
   await expect(main(again.page)).toContainText(de['ask.byAi']!)
+  // For the picture: the analysis with a substitute and a row without data.
+  await again.page.locator('.ask-list li').last().getByRole('button').first().click()
+  await expect(main(again.page)).toContainText(de['ask.noData']!)
+  await expect(main(again.page)).toContainText('Ersatz')
+  await again.page.locator('.ask-summary').scrollIntoViewIfNeeded()
   await look(again.app, again.page, 'de-analysis')
   await again.page.getByRole('button', { name: de['ask.new'], exact: true }).first().click()
   await look(again.app, again.page, 'de-before')
@@ -192,6 +216,11 @@ test('@spec ASK-001.S6 ASK-002.S1 ASK-002.S3 ASK-003.S2 ASK-003.S3 ASK-003.S5 AS
   await expect(again.page.locator('.ask-error')).toContainText(de['ask.problem.none']!)
   await again.page.locator('.ask-error').scrollIntoViewIfNeeded()
   await look(again.app, again.page, 'de-wrong')
+  await again.page.getByRole('textbox', { name: de['ask.paste.label'] }).fill(written)
+  await again.page.getByRole('button', { name: de['ask.read'], exact: true }).click()
+  await expect(again.page.locator('.ask-error')).toContainText(de['ask.problem.prompt']!)
+  await again.page.locator('.ask-error').scrollIntoViewIfNeeded()
+  await look(again.app, again.page, 'de-pasted-prompt')
   await again.stop()
   riot.close()
 })
