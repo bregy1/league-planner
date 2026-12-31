@@ -183,24 +183,6 @@ it('@spec A-39 the likely range stays between 0 and 100% and gets narrower with 
   expect(width(range(5, 10))).toBeGreaterThan(width(range(50, 100)))
 })
 
-it('@spec STAT-020.S1 STAT-020.S2 solo, flex and the played roles in a fixed order', async () => {
-  play([
-    ...record(1, 2, { queue: 440, role: 'UTILITY' }),
-    ...record(0, 1, { queue: 440, role: '' }),
-    ...record(4, 1, { role: 'JUNGLE' }),
-    ...record(1, 0, { role: 'TOP' }),
-  ])
-  await world.add('A#EUW')
-  const rows = (groups: { key: string; games: number }[]) => groups.map(({ key, games }) => [key, games])
-  const all = await world.overview()
-  expect(rows(all.queues)).toEqual([['solo', 6], ['flex', 4]])
-  expect(rows(all.roles)).toEqual([['TOP', 1], ['JUNGLE', 5], ['UTILITY', 3]])
-  expect(all.queues[1]).toMatchObject({ wins: 1, winRate: 25 })
-  const solo = await world.overview(20, { queue: 'solo' })
-  expect(rows(solo.queues)).toEqual([['solo', 6]])
-  expect(rows(solo.roles)).toEqual([['TOP', 1], ['JUNGLE', 5]])
-})
-
 it('@spec STAT-017.S5 a duo that swaps its roles stays one duo', async () => {
   play([
     { role: 'BOTTOM', win: true, against: { BOTTOM: LUX, UTILITY: LEONA } },

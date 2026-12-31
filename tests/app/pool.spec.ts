@@ -593,7 +593,7 @@ test('@spec STAT-011.S5 STAT-011.S6 STAT-025.S1 STAT-025.S2 STAT-025.S3 STAT-026
     ...many(80, 48, { championId: VIKTOR, role: 'MIDDLE' }),
   ])
   await page.getByRole('navigation').getByRole('button', { name: 'Profile', exact: true }).click()
-  const most = region(page, 'Most played')
+  const most = region(page, say('profile.champions'))
   const row = (name: string) => most.locator('tbody tr').filter({ has: page.getByRole('rowheader', { name, exact: true }) })
   await expect(row('Ahri').locator('td').last()).toHaveText('312k')
   await expect(row('Jinx').locator('td').last()).toHaveText('5k')
@@ -605,12 +605,11 @@ test('@spec STAT-011.S5 STAT-011.S6 STAT-025.S1 STAT-025.S2 STAT-025.S3 STAT-026
   await shoot(app, page, 'overview-mastery')
 
   const score = /\d+[.,]\d \/ \d+[.,]\d \/ \d+[.,]\d/
-  await expect(page.locator('.numbers > div').filter({ hasText: say('stat.kda') })).toContainText(score)
   await expect(row('Ahri')).toContainText(score)
   const recent = region(page, say('stat.recent'))
   await expect(recent.locator('tbody tr').first()).toContainText(/\d+ \/ \d+ \/ \d+/)
 
-  await most.getByRole('button', { name: /^Show all/ }).click()
+  await most.getByRole('button', { name: /^All \d+$/ }).click()
   const rate = (name: string) => row(name).locator('td').nth(1)
   await expect(rate('Lux')).toHaveText('100.0%')
   await expect(rate('Viktor')).toHaveText('60.0%')
@@ -637,7 +636,7 @@ test('@spec STAT-011.S5 STAT-011.S6 STAT-025.S1 STAT-025.S2 STAT-025.S3 STAT-026
   const list = region(page, say('account.list'))
   await expect(list.locator('.smurf')).toHaveText([say('smurf.likely')])
   await expect(list.locator('li').filter({ hasText: 'Smurf' }).locator('.smurf')).toHaveCount(1)
-  const highest = region(page, say('rank.highest'))
+  const highest = region(page, say('profile.ranks'))
   await expect(highest).toContainText('Diamond IV')
   await highest.locator('.smurf').focus()
   await expect(page.getByRole('tooltip')).toHaveText(`${say('smurf.level.likely', { level: 140, rank: 'Diamond IV' })} ${say('smurf.likely.meaning')}`)

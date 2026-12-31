@@ -53,40 +53,32 @@ export function countingRank(today: Rank | undefined, newest: SeenRank | undefin
   return { tier, division, points, year }
 }
 
-interface Held {
-  accountId: string
-  rank: Seen
-}
-
+/** Of one account, in one queue. */
 export interface RankHistory {
   queue: RankQueue
-  /** Since when the app has been looking at these accounts. */
+  /** Since when the app has been looking at this account. */
   since: number
   /** The highest of this season. Null while nothing was seen in it. */
-  peak: Held | null
+  peak: Seen | null
   /** The seasons before, the newest first, only those of which something was seen. */
-  past: { year: number; peak: Held; end: Held }[]
+  past: { year: number; peak: Seen; end: Seen }[]
 }
 
-const best = (held: Held[]) => held.reduce((high, each) => (rankValue(each.rank) > rankValue(high.rank) ? each : high))
-
 /**
- * For the best of the given accounts, in the chosen queue. With all queues and for tournament games it is solo, or
- * the first queue of which something was seen. Null when nothing was. spec: STAT-033.S4, STAT-033.S6
+ * Of one account in the chosen queue. With all queues and for tournament games it is solo, or the first queue of which
+ * something was seen. Null when nothing was. spec: STAT-033.S4, STAT-033.S6
  */
-export function rankHistory(seen: SeenRank[], accountIds: string[], chosen: QueueName | null, current: number | null): RankHistory | null {
-  const mine = seen.filter(({ accountId }) => accountIds.includes(accountId))
+export function rankHistory(seen: SeenRank[], accountId: string, chosen: QueueName | null, current: number | null): RankHistory | null {
+  const mine = seen.filter((row) => row.accountId === accountId)
   const queue = RANK_QUEUES.find((each) => each === chosen) ?? RANK_QUEUES.find((each) => mine.some((row) => row.queue === each))
-  const rows = mine.filter((row) => row.queue === queue)
-  if (!queue || rows.length === 0) return null
+  const rows = mine.filter((row) => row.queue === queue).sort((a, b) => b.season - a.season)
+  if (!queue || !rows[0]) return null
   // A season can have begun by the games before its patch is known.
-  const now = Math.max(current ?? 0, ...(current === null ? rows.map(({ season }) => season) : rows.filter(({ season }) => season > current).map(({ season }) => season)))
-  const of = (season: number, which: 'peak' | 'last') => best(rows.filter((row) => row.season === season).map((row) => ({ accountId: row.accountId, rank: row[which] })))
-  const seasons = [...new Set(rows.map(({ season }) => season))].sort((a, b) => b - a)
+  const now = Math.max(current ?? 0, rows[0].season)
   return {
     queue,
     since: Math.min(...rows.map(({ since }) => since)),
-    peak: seasons.includes(now) ? of(now, 'peak') : null,
-    past: seasons.filter((season) => season < now).map((season) => ({ year: yearOf(season), peak: of(season, 'peak'), end: of(season, 'last') })),
+    peak: rows.find(({ season }) => season === now)?.peak ?? null,
+    past: rows.filter(({ season }) => season < now).map(({ season, peak, last }) => ({ year: yearOf(season), peak, end: last })),
   }
 }

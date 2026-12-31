@@ -1,5 +1,5 @@
 import { beforeEach, expect, it } from 'vitest'
-import { groupGames, keyNumbers, sortGroups, type Game } from '../../src/core/stats'
+import { groupGames, sortGroups, type Game } from '../../src/core/stats'
 import type { Filters, Group } from '../../src/core/types'
 import type { FakePlayer, GameOptions } from '../fakeRiot'
 import { ALL_GAMES, createWorld, DAY, HOUR, KEY, type World } from './world'
@@ -34,7 +34,6 @@ it('@spec STAT-007.S2 STAT-007.S5 STAT-001.S3 every number follows the filters',
 
   const solo = await world.overview(20, { queue: 'solo' })
   expect(solo).toMatchObject({ accounts: 1, games: 6, since: first, wins: 5, losses: 1 })
-  expect(solo.numbers[0]).toMatchObject({ measure: 'winRate', all: 83.3 })
   expect(solo.recent).toHaveLength(6)
   expect(solo.recent.every(({ queue }) => queue === 'solo')).toBe(true)
   expect(solo.mostPlayed.reduce((sum, { games }) => sum + games, 0)).toBe(6)
@@ -92,18 +91,17 @@ it('@spec STAT-008.S1 STAT-008.S2 STAT-008.S3 a season is the main number of the
 })
 
 it('@spec STAT-009.S2 STAT-009.S3 averages the gold of the games in which it is known', async () => {
-  play([{ gold: 300, minutes: 30 }, { gold: -100, minutes: 30 }, {}])
+  play([{ championId: 103, gold: 300, minutes: 30 }, { championId: 103, gold: -100, minutes: 30 }, { championId: 103 }])
   await world.add('A#EUW')
-  const gold = (await world.overview()).numbers.find(({ measure }) => measure === 'gold')
-  expect(gold).toEqual({ measure: 'gold', digits: 0, score: null, games: 2, all: 100, last: null, difference: null })
-  const none = await world.overview(20, { period: 'all' })
-  expect(none.games).toBe(3)
+  const gold = async () => (await world.champion(103)).numbers.find(({ measure }) => measure === 'gold')
+  expect(await gold()).toMatchObject({ games: 2, value: 100 })
+  expect((await world.overview()).mostPlayed).toMatchObject([{ games: 3, gold: 100 }])
 
   const b = world.riot.player('B')
-  play([{}, {}], b)
+  play([{ championId: 103 }, { championId: 103 }], b)
   const [idB] = await world.add('B#EUW')
   await world.service.selectAccounts([idB!])
-  expect((await world.overview()).numbers.find(({ measure }) => measure === 'gold')).toMatchObject({ games: 0, all: null })
+  expect(await gold()).toMatchObject({ games: 0, value: null })
   expect((await world.statistics('role')).groups.every(({ gold }) => gold === null)).toBe(true)
 })
 
@@ -129,19 +127,6 @@ const games = (count: number, change: (index: number) => Partial<Game> = () => (
     gold: null,
     ...change(index),
   }))
-
-it('@spec STAT-009.S4 compares only when enough games have a value', () => {
-  /** 60 games; the gold is known in the newest `count` ones. */
-  const gold = (count: number) =>
-    keyNumbers(games(60, (i) => ({ gold: i < count ? (i < 20 ? 100 : 0) : null }))).numbers.find(({ measure }) => measure === 'gold')
-  expect(gold(19)).toMatchObject({ games: 19, all: 100, last: null, difference: null })
-  expect(gold(20)).toMatchObject({ games: 20, all: 100, last: 100, difference: null })
-  expect(gold(39)).toMatchObject({ games: 39, all: 51, last: 100, difference: null })
-  expect(gold(40)).toMatchObject({ games: 40, all: 50, last: 100, difference: 50 })
-  // The last 20 are the last ones with a value, not the last ones played.
-  const some = games(60, (i) => ({ gold: i % 3 ? null : i < 30 ? 90 : 30 }))
-  expect(keyNumbers(some).numbers.find(({ measure }) => measure === 'gold')).toMatchObject({ games: 20, last: 60 })
-})
 
 it('rounds a minus like a plus', () => {
   const gold = (value: number) => groupGames([...games(1, () => ({ gold: value })), ...games(1, () => ({ gold: 0 }))], 'champion')[0]!.gold

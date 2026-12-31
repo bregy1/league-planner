@@ -33,11 +33,11 @@ export async function seed(folder: string, riot: FakeRiot, players: FakePlayer[]
 
 const HOUR = 3_600_000
 
-/** Starts the app with these games already loaded. The newest one is the last. */
-export async function withGames(games: GameOptions[], names = ['Birke']) {
+/** Starts the app with these games already loaded, each account having one in turn. The newest one is the last. */
+export async function withGames(games: GameOptions[], who: (string | (Partial<FakePlayer> & { name: string }))[] = ['Birke']) {
   const riot = await startFakeRiot()
   const folder = newFolder()
-  const players = names.map((name) => riot.player(name))
+  const players = who.map((each) => (typeof each === 'string' ? riot.player(each) : Object.assign(riot.player(each.name), each)))
   const ids = games.map((game, i) =>
     riot.play([players[i % players.length]!], { startedAt: Date.now() - (games.length - i) * HOUR, ...game }),
   )

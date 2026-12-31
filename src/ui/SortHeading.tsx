@@ -54,7 +54,7 @@ export function SortHeading<Column extends string>({ column, text, label, meanin
     },
   }
   return (
-    <th scope="col" className={className} aria-sort={!sorted ? undefined : sorted.descending ? 'descending' : 'ascending'}>
+    <th scope="col" data-column={column} className={className} aria-sort={!sorted ? undefined : sorted.descending ? 'descending' : 'ascending'}>
       {meaning ? (
         <Tip {...button} text={meaning} label={label}>
           {text}

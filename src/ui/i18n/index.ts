@@ -9,6 +9,7 @@ import deLanes from './de.lanes.json'
 import deLabels from './de.labels.json'
 import deLive from './de.live.json'
 import deMaths from './de.maths.json'
+import deProfile from './de.profile.json'
 import deReality from './de.reality.json'
 import deSynergies from './de.synergies.json'
 import deTeams from './de.teams.json'
@@ -21,14 +22,15 @@ import enLanes from './en.lanes.json'
 import enLabels from './en.labels.json'
 import enLive from './en.live.json'
 import enMaths from './en.maths.json'
+import enProfile from './en.profile.json'
 import enReality from './en.reality.json'
 import enSynergies from './en.synergies.json'
 import enTeams from './en.teams.json'
 
 /** The texts of one language, in files by area. No key is in two of them. */
 export const TEXTS = {
-  en: [en, enTeams, enComparison, enAnalysis, enDraft, enReality, enLabels, enLive, enLanes, enMaths, enAsk, enSynergies],
-  de: [de, deTeams, deComparison, deAnalysis, deDraft, deReality, deLabels, deLive, deLanes, deMaths, deAsk, deSynergies],
+  en: [en, enTeams, enComparison, enAnalysis, enDraft, enReality, enLabels, enLive, enLanes, enMaths, enAsk, enSynergies, enProfile],
+  de: [de, deTeams, deComparison, deAnalysis, deDraft, deReality, deLabels, deLive, deLanes, deMaths, deAsk, deSynergies, deProfile],
 }
 const together = (files: Record<string, string>[]): Record<string, string> => Object.assign({}, ...files)
 

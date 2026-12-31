@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { addAccount, connect, enterKey, firstKey, GOOD_KEY, launch, newFolder, SECOND_KEY, startFakeRiot, updated, type Running } from './helpers'
 import { seed } from './seed'
 import { TOURNAMENT } from '../fakeRiot'
-import { cutOff, shoot, showGerman } from './teamSeed'
+import { champions, cutOff, queueTab, record, shoot, showGerman, wonLost } from './teamSeed'
 
 const HOUR = 3_600_000
 
@@ -53,6 +53,7 @@ const recent = (page: Page) => page.locator('.recent')
 const boxes = (page: Page) => side(page).getByRole('listitem')
 const names = (page: Page) => side(page).locator('.name').allTextContents()
 const footer = (page: Page) => page.getByRole('contentinfo')
+/** On the page of a champion. */
 const number = (page: Page, term: string) => page.getByRole('region', { name: 'Key numbers' }).getByRole('button', { name: term })
 
 test('@spec SET-002.S1 ACC-001.S1 ACC-001.S6 ACC-007.S1 ACC-007.S2 from the first key to the first numbers', async () => {
@@ -73,7 +74,7 @@ test('@spec SET-002.S1 ACC-001.S1 ACC-001.S6 ACC-007.S1 ACC-007.S2 from the firs
   await addAccount(page, 'birke#euw')
   await expect(dialog).toHaveCount(0)
   await expect(page.getByRole('checkbox', { name: 'Count Birke' })).toBeChecked()
-  await expect(number(page, 'Record')).toContainText('1–1')
+  await expect(record(page)).toHaveText(wonLost(1, 1))
   await expect(page.getByRole('main')).toContainText('1 account, 2 games since')
 
   await addAccount(page, 'High#EUW')
@@ -90,7 +91,7 @@ test('@spec SET-002.S1 ACC-001.S1 ACC-001.S6 ACC-007.S1 ACC-007.S2 from the firs
   await expect(page.getByRole('tooltip')).toContainText('Master, 120 LP')
 })
 
-test('@spec STAT-024.S1 STAT-024.S2 STAT-024.S3 the highest rank of the ticked accounts stands on the overview', async () => {
+test('@spec STAT-024.S1 STAT-024.S2 STAT-035.S5 the highest rank of the ticked accounts stands on the overview', async () => {
   const gold = riot.player('Rowan', 'EUW', 'euw1', { tier: 'GOLD', rank: 'II', leaguePoints: 45 })
   const emerald = riot.player('Pinewood', 'EUW', 'euw1', { tier: 'EMERALD', rank: 'IV', leaguePoints: 34 })
   const more = riot.player('Larch', 'EUW', 'euw1', { tier: 'EMERALD', rank: 'IV', leaguePoints: 71 })
@@ -98,20 +99,19 @@ test('@spec STAT-024.S1 STAT-024.S2 STAT-024.S3 the highest rank of the ticked a
   riot.play([gold, emerald, more, unranked], { win: true })
   const { page } = await start()
   await firstKey(page)
-  const highest = page.getByRole('region', { name: 'Highest rank' })
+  const highest = page.locator('.bestRank, .highestRanks > li')
   const only = (name: string) => side(page).getByRole('button', { name, exact: true }).click()
 
   await addAccount(page, 'Thistle#EUW')
   await updated(page)
-  await expect(number(page, 'Record')).toContainText('1–0')
+  await expect(record(page)).toHaveText(wonLost(1, 0))
   await expect(highest).toHaveCount(0)
+  await expect(page.getByRole('main')).toContainText('No rank yet')
 
   await addAccount(page, 'Rowan#EUW')
-  await expect(highest).toContainText('Gold II')
-  await expect(highest).toContainText('45 LP, Rowan')
+  await expect(highest).toHaveText('Gold II45 LPSolo, Rowan')
   await addAccount(page, 'Pinewood#EUW')
-  await expect(highest).toContainText('Emerald IV')
-  await expect(highest).toContainText('34 LP, Pinewood')
+  await expect(highest).toHaveText('Emerald IV34 LPSolo, Pinewood')
   // Drawn by the app itself, in the colour of the tier.
   const crest = highest.locator('svg')
   await expect(crest).toHaveAttribute('aria-hidden', 'true')
@@ -120,15 +120,15 @@ test('@spec STAT-024.S1 STAT-024.S2 STAT-024.S3 the highest rank of the ticked a
   const green = await color()
   // The same division, but more points.
   await addAccount(page, 'Larch#EUW')
-  await expect(highest).toContainText('71 LP, Larch')
+  await expect(highest).toHaveText('Emerald IV71 LPSolo, Larch')
   expect(await color()).toBe(green)
 
   // Only ticked accounts count.
   await only('Rowan')
-  await expect(highest).toContainText('45 LP, Rowan')
+  await expect(highest).toContainText('SoloGold II45 LP')
   expect(await color()).not.toBe(green)
   await only('Thistle')
-  await expect(number(page, 'Record')).toContainText('1–0')
+  await expect(record(page)).toHaveText(wonLost(1, 0))
   await expect(highest).toHaveCount(0)
 })
 
@@ -145,48 +145,46 @@ test('@spec ACC-007.S4 STAT-024.S4 STAT-024.S5 STAT-024.S6 STAT-002.S4 the rank 
   await firstKey(page)
   await addAccount(page, 'Rowan#EUW')
   await updated(page)
-  const queue = page.getByLabel('Queue', { exact: true })
-  const highest = page.getByRole('region', { name: 'Highest rank' })
+  const queues = page.getByRole('tab')
+  const highest = page.locator('.bestRank, .highestRanks > li')
   const box = boxes(page).nth(0).locator('.mono')
-  await expect(queue.locator('option')).toHaveText(['All queues', 'Solo', 'Flex'])
-  await expect(highest).toContainText('Platinum IV')
-  await expect(highest).toContainText('Flex: 10 LP, Rowan')
+  await expect(queues).toHaveText(['All 2', 'Solo 1', 'Flex 1'])
+  await expect(highest).toContainText('FlexPlatinum IV10 LP')
   await expect(box).toHaveText('P4')
-  await queue.selectOption('Solo')
-  await expect(highest).toContainText('Gold II')
-  await expect(highest).toContainText('45 LP, Rowan')
+  await queueTab(page, 'Solo').click()
+  await expect(highest).toContainText('SoloGold II45 LP')
   await expect(box).toHaveText('G2')
-  await queue.selectOption('Flex')
+  await queueTab(page, 'Flex').click()
   await expect(highest).toContainText('Platinum IV')
   await expect(box).toHaveText('P4')
   await side(page).getByRole('button', { name: 'Rowan', exact: true }).focus()
   await expect(page.getByRole('tooltip')).toHaveText('Rowan#EUW, EUW. Gold II, 45 LP in Solo · Platinum IV, 10 LP in Flex. A click shows only this account.')
 
-  await queue.selectOption('All queues')
+  await queueTab(page, 'All').click()
   await addAccount(page, 'Birke#EUW')
   await updated(page)
-  await expect(queue.locator('option')).toHaveText(['All queues', 'Solo', 'Flex', 'Ranked 5s', 'Tournament'])
-  await expect(number(page, 'Record')).toContainText(/\d+–\d+/)
+  await expect(queues).toHaveText(['All 4', 'Solo 1', 'Flex 1', 'Ranked 5s 1', 'Tournament 1'])
+  await expect(record(page)).toBeVisible()
   await expect(page.getByRole('main')).toContainText('2 accounts, 4 games since')
-  await queue.selectOption('Ranked 5s')
-  await expect(highest).toContainText('Silver I')
-  await expect(highest).toContainText('7 LP, Birke')
+  await queueTab(page, 'Ranked 5s').click()
+  await expect(highest).toHaveText('Silver I7 LPRanked 5s, Birke')
   await expect(boxes(page).nth(0).locator('.mono')).toHaveText('–')
   await expect(boxes(page).nth(1).locator('.mono')).toHaveText('S1')
-  await queue.selectOption('Tournament')
-  await expect(highest).toContainText('Flex: 10 LP, Rowan')
+  await queueTab(page, 'Tournament').click()
+  await expect(highest).toHaveText('Platinum IV10 LPFlex, Rowan')
   // A page without the queue filter shows the highest of any queue.
-  await queue.selectOption('Solo')
+  await queueTab(page, 'Solo').click()
   await page.locator('nav button[data-page=pool]').click()
   await expect(box).toHaveText('P4')
   await page.locator('nav button[data-page=overview]').click()
   await expect(box).toHaveText('G2')
-  await queue.selectOption('All queues')
+  await queueTab(page, 'All').click()
+  await expect(highest).toHaveText(['Gold II45 LPSolo, Rowan', 'Platinum IV10 LPFlex, Rowan', 'Silver I7 LPRanked 5s, Birke'])
   await shoot(app, page, 'queues-overview-en')
   expect(await cutOff(page)).toEqual([])
   await showGerman(app, page)
-  await expect(page.getByRole('region', { name: 'Höchster Rang' })).toContainText('Flex: 10 LP, Rowan')
-  await expect(page.getByLabel('Queue').locator('option')).toContainText(['Ranked 5s', 'Turnier'])
+  await expect(highest.nth(1)).toHaveText('Platin IV10 LPFlex, Rowan')
+  await expect(queues).toHaveText(['Alle 4', 'Solo 1', 'Flex 1', 'Ranked 5s 1', 'Turnier 1'])
   await shoot(app, page, 'queues-overview-de')
   expect(await cutOff(page)).toEqual([])
 })
@@ -225,35 +223,35 @@ test('@spec ACC-001.S2 ACC-001.S3 ACC-001.S4 ACC-001.S5 the dialog explains what
 test('@spec ACC-004.S1 ACC-004.S2 ACC-005.S1 ACC-005.S2 ACC-006.S1 ACC-006.S2 STAT-006.S2 the ticks decide what counts', async () => {
   const { app, page } = await startWith(['A', 'B', 'C'], 6)
   const main = page.getByRole('main')
-  await expect(number(page, 'Record')).toContainText('11–7')
+  await expect(record(page)).toHaveText(wonLost(11, 7))
   await expect(recent(page).getByRole('row')).toHaveCount(1 + 18)
   await page.getByRole('checkbox', { name: 'Count C' }).uncheck()
-  await expect(number(page, 'Record')).toContainText('9–3')
-  await expect(number(page, 'Win rate')).toContainText('75.0%')
+  await expect(record(page)).toHaveText(wonLost(9, 3))
+  await expect(record(page)).toContainText('75.0%')
   await expect(main).toContainText('2 accounts, 12 games')
   await expect(recent(page).getByRole('row')).toHaveCount(1 + 12)
 
   await page.getByRole('button', { name: 'Settings' }).click()
   await page.getByRole('button', { name: 'Profile' }).click()
-  await expect(number(page, 'Record')).toContainText('9–3')
+  await expect(record(page)).toHaveText(wonLost(9, 3))
   await app.close()
   const { page: again } = await start()
-  await expect(number(again, 'Record')).toContainText('9–3')
+  await expect(record(again)).toHaveText(wonLost(9, 3))
   await expect(again.getByRole('checkbox', { name: 'Count C' })).not.toBeChecked()
 
   await side(again).getByRole('button', { name: 'B', exact: true }).click()
-  await expect(number(again, 'Record')).toContainText('3–3')
+  await expect(record(again)).toHaveText(wonLost(3, 3))
   await expect(again.getByRole('checkbox', { checked: true })).toHaveCount(1)
   await again.getByRole('checkbox', { name: 'Count B' }).uncheck()
   await expect(again.getByRole('heading', { name: 'No account ticked' })).toBeVisible()
   await expect(again.locator('.panel')).toHaveCount(1)
   await expect(again.locator('.panel')).not.toContainText('0')
   await again.getByRole('button', { name: 'Tick all' }).click()
-  await expect(number(again, 'Record')).toContainText('11–7')
+  await expect(record(again)).toHaveText(wonLost(11, 7))
   await side(again).getByRole('button', { name: 'A', exact: true }).click()
-  await expect(number(again, 'Record')).toContainText('6–0')
+  await expect(record(again)).toHaveText(wonLost(6, 0))
   await side(again).getByRole('button', { name: 'All', exact: true }).click()
-  await expect(number(again, 'Record')).toContainText('11–7')
+  await expect(record(again)).toHaveText(wonLost(11, 7))
 })
 
 test('@spec ACC-002.S1 ACC-002.S2 ACC-002.S3 an account can be removed and added again', async () => {
@@ -313,7 +311,7 @@ test('@spec SET-003.S1 SET-003.S2 SET-003.S3 an ended key is announced on every 
   await page.getByRole('button', { name: 'Update' }).click()
   const notice = page.getByText('Your Riot key has ended')
   await expect(notice).toBeVisible()
-  await expect(number(page, 'Record')).toContainText('3–0')
+  await expect(record(page)).toHaveText(wonLost(3, 0))
   await page.getByRole('button', { name: 'Settings' }).click()
   await expect(notice).toBeVisible()
   await expect(page.getByLabel('Riot key')).toHaveCount(1)
@@ -326,7 +324,7 @@ test('@spec SET-003.S1 SET-003.S2 SET-003.S3 an ended key is announced on every 
 
   await enterKey(page, SECOND_KEY)
   await expect(notice).toHaveCount(0)
-  await expect(number(page, 'Record')).toContainText('4–0')
+  await expect(record(page)).toHaveText(wonLost(4, 0))
 })
 
 test('@spec SET-005.S2 SET-005.S4 the last error of a source is gone as soon as it answers again', async () => {
@@ -462,10 +460,10 @@ test('@spec ACC-012.S1 ACC-012.S2 the status bar tells about missing matches', a
   await expect(footer(page)).not.toContainText('missing')
 })
 
-test('@spec STAT-003.S4 STAT-004.S1 STAT-004.S3 key numbers explain themselves and compare', async () => {
-  const { app, page, players } = await startWith(['A'], 39)
+test('@spec STAT-003.S4 STAT-009.S2 key numbers explain themselves', async () => {
+  const { page } = await startWith(['A'], 39)
+  await champions(page).getByRole('button', { name: 'Ahri' }).click()
   await expect(number(page, 'Win rate')).toContainText('100.0%')
-  await expect(page.getByRole('region', { name: 'Key numbers' })).toContainText('too few games to compare')
   for (const [term, meaning] of [
     ['Record', 'Wins and losses'],
     ['Win rate', 'Share of the counted games'],
@@ -482,11 +480,6 @@ test('@spec STAT-003.S4 STAT-004.S1 STAT-004.S3 key numbers explain themselves a
     await page.mouse.move(400, 500)
     await expect(page.getByRole('tooltip')).toHaveCount(0)
   }
-  await app.close()
-  // 39 wins and 1 loss are 97.5%, the last 20 are 95%.
-  riot.play(players, { win: false, startedAt: Date.now() - 60_000 })
-  const { page: again } = await start()
-  await expect(again.getByRole('region', { name: 'Key numbers' })).toContainText('last 20: 95.0% -2.5')
 })
 
 test('@spec STAT-005.S1 STAT-005.S2 STAT-005.S3 recent games, 20 at a time', async () => {
@@ -497,10 +490,10 @@ test('@spec STAT-005.S1 STAT-005.S2 STAT-005.S3 recent games, 20 at a time', asy
   const rows = recent(page).getByRole('row')
   await expect(rows).toHaveCount(1 + 20)
   expect(await rows.nth(0).getByRole('columnheader').allTextContents()).toEqual(
-    ['Result', 'Champion', 'Opponent', 'Role', 'K / D / A', 'KDA', 'CS/min', 'GD@15', 'Vision/min', 'Queue', 'Account', 'When'],
+    ['Result', 'Champion', 'Opponent', 'Role', 'K / D / A', 'KDA', 'CS/min', 'GD@15', 'Vision/min', 'Queue', 'When'],
   )
   const cells = await rows.nth(1).getByRole('cell').allTextContents()
-  expect([cells[0], ...cells.slice(2)]).toEqual(['L', '–', '–', '3 / 0 / 4', '7.00', '7.0', '–', '1.50', 'Flex', 'A', 'today'])
+  expect([cells[0], ...cells.slice(2)]).toEqual(['L', '–', '–', '3 / 0 / 4', '7.00', '7.0', '–', '1.50', 'Flex', 'today'])
   const more = page.getByRole('button', { name: 'Show 20 more' })
   await more.click()
   await expect(rows).toHaveCount(1 + 40)
@@ -526,7 +519,7 @@ test('@spec STAT-006.S1 STAT-006.S3 STAT-006.S4 every empty page names the next 
   await addAccount(page, 'B#EUW')
   await expect(page.getByRole('main')).toContainText('The numbers appear as soon as the first game is stored. 0 of 2 loaded')
   riot.fault = undefined
-  await expect(number(page, 'Record')).toBeVisible({ timeout: 10_000 })
+  await expect(record(page)).toBeVisible({ timeout: 10_000 })
 })
 
 test('@spec NFR-OFFL-001.S1 NFR-OFFL-001.S2 everything stored works without internet', async () => {
@@ -535,13 +528,13 @@ test('@spec NFR-OFFL-001.S1 NFR-OFFL-001.S2 everything stored works without inte
   await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
   await updated(page)
   await page.waitForTimeout(500)
-  const before = await page.getByRole('region', { name: 'Key numbers' }).textContent()
+  const before = await page.locator('.profile').textContent()
   await app.close()
 
   riot.offline = true
   const again = await start()
   await expect(footer(again.page)).toContainText('Riot failing, cannot be reached')
-  expect(await again.page.getByRole('region', { name: 'Key numbers' }).textContent()).toBe(before)
+  expect(await again.page.locator('.profile').textContent()).toBe(before)
   await expect(again.page.locator('span.portrait')).toHaveCount(0)
   await again.page.getByRole('button', { name: 'Settings' }).click()
   await expect(again.page.getByRole('heading', { name: 'Sources' })).toBeVisible()

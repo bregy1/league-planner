@@ -1,8 +1,11 @@
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ROLES } from '../core/match'
 import { shownName } from '../core/rules'
 import type { Account, Champion as ChampionData, RecentGame } from '../core/types'
 import { Champion } from './Champion'
+import { OnlyAccount } from './profile/Combined'
+import { RoleSymbol } from './RoleSymbol'
 import { Scroll } from './Scroll'
 import { SortHeading, useSorting } from './SortHeading'
 import { day } from './time'
@@ -14,19 +17,23 @@ export const PAGE = 20
 
 interface Props {
   title: string
+  /** Beside the title. */
+  mark?: ReactNode
   games: RecentGame[]
   /** How many there are altogether. */
   all: number
   onMore(): void
   /** Opens the page of the own champion. Without it, all games are with the same one and it is not listed (STAT-022). */
   onChampion?(champion: ChampionData): void
+  /** The account of each game, whose name leads to it. False: all games are of the same one, and it is not named. */
+  account?: false | ((id: string) => void)
   accounts: Account[]
   attempt: string
   locale: string
 }
 
 /** spec: STAT-005, STAT-022 */
-export function GameList({ title, games, all, onMore, onChampion, accounts, attempt, locale }: Props) {
+export function GameList({ title, mark, games, all, onMore, onChampion, account, accounts, attempt, locale }: Props) {
   const { t } = useTranslation()
   const now = useNow()
   const none = t('source.none')
@@ -49,9 +56,10 @@ export function GameList({ title, games, all, onMore, onChampion, accounts, atte
   )
   return (
     <>
-      <section className="panel flush" aria-label={title}>
+      <section className="panel flush gameList" aria-label={title}>
         <header>
           <h2>{title}</h2>
+          {mark}
         </header>
         <Scroll rows={games.length} label={title}>
           <table className="games recent">
@@ -67,37 +75,41 @@ export function GameList({ title, games, all, onMore, onChampion, accounts, atte
                 <SortHeading {...by} column="gold" text={t('stat.gold')} className="number" />
                 <SortHeading {...by} column="vision" text={t('stat.vision')} className="number" />
                 <SortHeading {...by} column="queue" text={t('stat.recent.queue')} rising />
-                <SortHeading {...by} column="account" text={t('stat.recent.account')} rising />
+                {account !== false && <SortHeading {...by} column="account" text={t('stat.recent.account')} rising />}
                 <SortHeading {...by} column="when" text={t('stat.recent.when')} className="number" />
               </tr>
             </thead>
             <tbody>
               {sorted(games).map((game) => (
                 <tr key={game.id} className={game.win ? 'won' : 'lost'}>
-                  <td>
+                  <td data-column="result">
                     <abbr className={game.win ? 'result good' : 'result bad'} title={t(game.win ? 'stat.win' : 'stat.loss')}>
                       {t(game.win ? 'stat.win.short' : 'stat.loss.short')}
                     </abbr>
                   </td>
                   {onChampion && (
-                    <td>
+                    <td data-column="champion">
                       <Champion champion={game.champion} attempt={attempt} onOpen={onChampion} />
                     </td>
                   )}
-                  <td>{game.opponent ? <Champion champion={game.opponent} attempt={attempt} /> : none}</td>
-                  <td>{game.role ? t(`role.${game.role}`) : none}</td>
-                  <td className="number score">{<ScoreLine score={game} locale={locale} />}</td>
-                  <td className="number">{show(t, locale, 'kda', game.kda)}</td>
-                  <td className="number">{show(t, locale, 'cs', game.cs)}</td>
-                  <td className="number">
+                  <td data-column="opponent">{game.opponent ? <Champion champion={game.opponent} attempt={attempt} /> : none}</td>
+                  <td data-column="role">{game.role ? <RoleSymbol role={game.role} /> : none}</td>
+                  <td data-column="score" className="number score">
+                    <ScoreLine score={game} locale={locale} />
+                  </td>
+                  <td data-column="kda" className="number">{show(t, locale, 'kda', game.kda)}</td>
+                  <td data-column="cs" className="number">{show(t, locale, 'cs', game.cs)}</td>
+                  <td data-column="gold" className="number">
                     <Gold value={game.gold} t={t} locale={locale} />
                   </td>
-                  <td className="number">{show(t, locale, 'vision', game.vision)}</td>
-                  <td>{t(`queue.${game.queue}`)}</td>
-                  <td className="account" title={shownName(game.accountId, accounts)}>
-                    {shownName(game.accountId, accounts)}
-                  </td>
-                  <td className="number">{day(t, locale, game.startedAt, now)}</td>
+                  <td data-column="vision" className="number">{show(t, locale, 'vision', game.vision)}</td>
+                  <td data-column="queue">{t(`queue.${game.queue}`)}</td>
+                  {account !== false && (
+                    <td data-column="account" className="account" title={account ? undefined : shownName(game.accountId, accounts)}>
+                      {account ? <OnlyAccount id={game.accountId} accounts={accounts} onOnly={account} /> : shownName(game.accountId, accounts)}
+                    </td>
+                  )}
+                  <td data-column="when" className="number">{day(t, locale, game.startedAt, now)}</td>
                 </tr>
               ))}
             </tbody>

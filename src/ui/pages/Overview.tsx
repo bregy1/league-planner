@@ -1,23 +1,18 @@
-import { useLayoutEffect, useState } from 'react'
+import { useId, useLayoutEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { highestRank } from '../../core/rank'
 import type { Champion as ChampionData } from '../../core/types'
-import { Champion } from '../Champion'
 import { GameList, PAGE } from '../GameList'
-import { HighestRank } from '../HighestRank'
-import { SeenRanks } from '../SeenRanks'
-import { Lead } from '../Lead'
 import { NoNumbers } from '../NoNumbers'
-import { PlayedBox } from '../PlayedBox'
-import { ProfileName } from '../ProfileName'
 import { PageBar, pictureAttempt, type OfProfile, type OpensChampions, type PageProps } from '../PageBar'
-import { BestChampions } from '../BestChampions'
-import { ShortTable } from '../ShortTable'
-import { wholeNumber } from '../time'
+import { Champions } from '../profile/Champions'
+import { CombinedMark } from '../profile/Combined'
+import { PastSeasons } from '../profile/PastSeasons'
+import { ProfileName } from '../profile/ProfileName'
+import { panelOf, QueueTabs } from '../profile/QueueTabs'
+import { RanksOfOne, RanksOfSeveral } from '../profile/Ranks'
+import { Record } from '../profile/Record'
+import { Roles } from '../profile/Roles'
 import { useAnswer } from '../useAnswer'
-
-/** Champions listed before all are asked for. */
-const FIRST = 7
 
 interface Props extends PageProps, OpensChampions {
   /** Opens the statistics by champion (STAT-011.S2). Only the own ones have them. */
@@ -26,12 +21,15 @@ interface Props extends PageProps, OpensChampions {
   profile?: OfProfile
 }
 
-/** SCR-overview, and SCR-profile. spec: STAT-001 to STAT-009, STAT-011, STAT-020, STAT-021, STAT-024, ACC-009.S1, SCOUT-037 */
+/**
+ * SCR-overview, and SCR-profile: one account, or several of them together.
+ * spec: STAT-001 to STAT-008, STAT-011, STAT-021, STAT-024, STAT-035 to STAT-037, ACC-009.S1, SCOUT-037
+ */
 export function Overview({ onAllChampions, profile, ...page }: Props) {
   const { t } = useTranslation()
-  const { accounts, sync, status, locale, filters, onChampion } = page
+  const { accounts, sync, status, locale, filters, onFilters, onChampion } = page
+  const tabs = useId()
   const [recent, setRecent] = useState(PAGE)
-  const [all, setAll] = useState(false)
   /** This page counts all roles, so a role chosen elsewhere must not empty the page that opens (A-42). */
   const openChampion = (champion: ChampionData) => onChampion(champion, { ...filters, role: null })
   const data = useAnswer(() => window.api.getOverview(filters, recent, profile?.of), [filters, recent, accounts, sync])
@@ -41,81 +39,82 @@ export function Overview({ onAllChampions, profile, ...page }: Props) {
   }, [shown])
   if (!data) return null
   const attempt = pictureAttempt(status, sync)
-  const played = data.kind === 'numbers' ? data.mostPlayed : []
-  const best = highestRank(accounts, filters.queue)
-  const canExpand = played.length > FIRST
+  const { queue } = filters
   const ticked = accounts.filter((account) => account.selected)
-  const box = data.played && (
-    <PlayedBox played={data.played} queue={filters.queue} stored={new Set(accounts.flatMap((account) => account.queues))} locale={locale} />
-  )
+  const together = ticked.length > 1
+  /** spec: STAT-037.S5 */
+  function showOnly(id: string) {
+    page.onSelectOnly(id)
+    document.querySelector('.page')?.scrollTo({ top: 0 })
+    // The name that was clicked goes, so the keyboard goes on from the title.
+    const titles = [...document.querySelectorAll<HTMLElement>('.page h1')]
+    titles.find((title) => title.checkVisibility())?.focus({ preventScroll: true })
+  }
+  const record = data.kind === 'numbers' && <Record wins={data.wins} losses={data.losses} locale={locale} />
+  const mark = <CombinedMark {...{ ticked, locale }} />
+  const noNumbers = data.kind === 'empty' && <NoNumbers {...page} reason={data.reason} ofProfile={profile !== undefined} />
   return (
     <>
-      <PageBar {...page} page="overview" {...profile?.bar} scope={data} picture={played[0]?.champion}>
-        {(data.kind === 'numbers' || best || data.history || ticked.length > 0) && (
-          <div className="leads">
-            {ticked.length > 0 && <ProfileName accounts={ticked} name={profile?.other ? profile.bar.inside : undefined} attempt={attempt} />}
-            {data.kind === 'numbers' && <Lead {...data} locale={locale} ofOther={profile?.other} />}
-            {best && <HighestRank {...{ best, accounts, locale }} chosen={filters.queue} ofOther={profile?.other} />}
-            {data.history && <SeenRanks {...{ accounts, locale }} history={data.history} />}
-          </div>
-        )}
+      <PageBar
+        {...page}
+        page="overview"
+        {...profile?.bar}
+        scope={data}
+        picture={data.kind === 'numbers' ? data.mostPlayed[0]?.champion : null}
+        filterBy={['period']}
+        tabs={ticked.length > 0 && <QueueTabs id={tabs} games={data.byQueue} {...{ queue, locale }} onQueue={(next) => onFilters({ ...filters, queue: next })} />}
+      >
+        {ticked.length > 0 && <ProfileName {...{ accounts, attempt, locale }} name={profile?.bar.inside} onOnly={showOnly} />}
       </PageBar>
-      {data.kind === 'empty' ? (
-        <>
-          {box}
-          <NoNumbers {...page} reason={data.reason} ofProfile={profile !== undefined} />
-        </>
+      {ticked.length === 0 ? (
+        noNumbers
       ) : (
-        <>
-          {box}
-          <div className={all && canExpand ? 'pair champions long' : 'pair champions'}>
-            <section className="panel flush champs most" aria-label={t('stat.mostPlayed')}>
-              <header>
-                <h2>{t('stat.mostPlayed')}</h2>
-                {canExpand && (
-                  <button className="quiet" type="button" onClick={() => setAll(!all)}>
-                    {all ? t('stat.mostPlayed.fewer') : t('stat.mostPlayed.all', { n: wholeNumber(locale, played.length) })}
-                  </button>
+        <div className="profile" {...panelOf(tabs, queue)}>
+          <div className="left">
+            {together ? (
+              <>
+                <RanksOfSeveral {...{ accounts, locale }} chosen={queue} onOnly={showOnly} />
+                {record && (
+                  <section className="panel flush" aria-label={t('stat.record')}>
+                    <header>
+                      <h2>{t('stat.record')}</h2>
+                      {mark}
+                    </header>
+                    {record}
+                  </section>
                 )}
-                {onAllChampions && (
-                  <button className="quiet" type="button" onClick={onAllChampions}>
-                    {t('stat.mostPlayed.open')}
-                  </button>
-                )}
-              </header>
-              <ShortTable
-                title={t('stat.mostPlayed')}
-                heading={t('stat.by.champion')}
-                blocks={[all ? played : played.slice(0, FIRST)]}
-                start={{ column: 'games', descending: true }}
-                name={({ champion }) => <Champion champion={champion!} attempt={attempt} onOpen={openChampion} />}
-                mastery={data.mastery}
-                locale={locale}
-              />
-            </section>
-            <section className="panel flush splits queues" aria-label={t('stat.splits')}>
-              <header>
-                <h2>{t('stat.splits')}</h2>
-              </header>
-              <ShortTable
-                title={t('stat.splits')}
-                heading={t('stat.splits.name')}
-                blocks={[data.queues, data.roles]}
-                name={({ key }) => (data.queues.some((queue) => queue.key === key) ? t(`queue.${key}`) : t(`role.${key}`))}
-                locale={locale}
-              />
-            </section>
+              </>
+            ) : (
+              <>
+                <RanksOfOne {...{ accounts, locale }} chosen={queue} history={data.history}>
+                  {record}
+                </RanksOfOne>
+                {data.history && <PastSeasons history={data.history} locale={locale} />}
+              </>
+            )}
+            {data.kind === 'numbers' && <Roles roles={data.roles} {...{ ticked, locale }} />}
           </div>
-          <BestChampions {...{ played, attempt, locale }} onOpen={openChampion} />
-          <GameList
-            title={t('stat.recent')}
-            games={data.recent}
-            all={data.games}
-            onMore={() => setRecent(recent + PAGE)}
-            onChampion={openChampion}
-            {...{ accounts, attempt, locale }}
-          />
-        </>
+          <div className="right">
+            {data.kind === 'empty' ? (
+              noNumbers
+            ) : (
+              <>
+                <Champions {...data} {...{ ticked, attempt, locale }} onOpen={openChampion} onAll={onAllChampions} />
+                <GameList
+                  title={t('stat.recent')}
+                  mark={mark}
+                  games={data.recent}
+                  all={data.games}
+                  onMore={() => setRecent(recent + PAGE)}
+                  onChampion={openChampion}
+                  // spec: STAT-037.S4, STAT-037.S7
+                  account={together ? showOnly : false}
+                  {...{ accounts, attempt, locale }}
+                />
+              </>
+            )}
+          </div>
+        </div>
       )}
     </>
   )

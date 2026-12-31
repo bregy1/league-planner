@@ -1,7 +1,6 @@
 import { countSeasons } from '../core/seasons'
-import { QUEUES, ROLES, sameRiotId, type Role } from '../core/match'
+import { ROLES, sameRiotId, type Role } from '../core/match'
 import type { RegionId } from '../core/regions'
-import { playedGames } from '../core/played'
 import { canBeSent, cleanKey, keyEnd, parseRiotId, patchName, withState } from '../core/rules'
 import {
   afterLane,
@@ -10,7 +9,6 @@ import {
   filterGames,
   groupGames,
   kda,
-  keyNumbers,
   matchups,
   perMinute,
   sortGroups,
@@ -280,37 +278,37 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
       }
     },
 
-    /** spec: STAT-001 to STAT-009, STAT-011, STAT-020 */
+    /** spec: STAT-001, STAT-002, STAT-005 to STAT-008, STAT-011, STAT-035, STAT-036 */
     async getOverview(filters: Filters, recentGames: number, of?: ProfileChoice | null): Promise<Overview> {
-      /** spec: STAT-033.S4 — also without a game, as in the first days of a season. */
       const ticked = (await accountsOf(of)).filter((account) => account.selected).map(({ id }) => id)
-      const history = rankHistory(await store.seenRanks(), ticked, filters.queue, await store.currentSeason())
+      const season = await store.currentSeason()
       // spec: STAT-007.S5
-      const found = await select({ ...filters, role: null }, of)
-      /** spec: STAT-029 — of the period, whatever queue the page shows: the box has its own switch. */
-      const played = async () => {
-        const ids = (await accountsOf(of)).filter((account) => account.selected).map(({ id }) => id)
-        const chosen = { period: filters.period, queue: null, role: null }
-        return playedGames(filterGames(await store.games(ids), chosen, clock.now(), await store.currentSeason()), filters.period, clock.now())
+      const chosen = { ...filters, role: null }
+      const byQueue = { all: 0, solo: 0, flex: 0, fives: 0, tournament: 0 }
+      for (const { queue } of filterGames(await store.games(ticked), { ...chosen, queue: null }, clock.now(), season)) {
+        byQueue.all++
+        byQueue[queue]++
       }
-      const seen = history && { history }
-      if (found.kind === 'empty') return found.reason === 'filtered' ? { ...found, played: await played(), ...seen } : { ...found, ...seen }
+      /** Also without a game, as in the first days of a season. spec: STAT-037.S1 — several accounts have no history together. */
+      const history = ticked.length === 1 ? rankHistory(await store.seenRanks(), ticked[0]!, filters.queue, season) : null
+      const always = { byQueue, ...(history && { history }) }
+      const found = await select(chosen, of)
+      if (found.kind === 'empty') return { ...found, ...always }
       const { scope, games, accountIds } = found
-      const champions = sortGroups(groupGames(games, 'champion'), 'games', true, ({ champion }) => champion!.name)
-      const split = (grouping: 'queue' | 'role', order: readonly string[]) => {
-        const groups = groupGames(games, grouping)
-        return order.flatMap((name) => groups.find(({ key }) => key === name) ?? [])
-      }
+      const mostPlayed = sortGroups(groupGames(games, 'champion'), 'games', true, ({ champion }) => champion!.name)
+      const mastery = await store.mastery(accountIds)
+      const played = new Set(mostPlayed.map(({ champion }) => champion!.id))
+      const wins = games.filter(({ win }) => win).length
       return {
         kind: 'numbers',
         ...scope,
-        ...keyNumbers(games),
-        ...seen,
-        mostPlayed: champions,
-        mastery: Object.fromEntries(await store.mastery(accountIds)),
-        queues: split('queue', QUEUES),
-        roles: split('role', ROLES),
-        played: await played(),
+        ...always,
+        wins,
+        losses: games.length - wins,
+        mostPlayed,
+        mastery: Object.fromEntries(mastery),
+        unplayed: filters.queue ? [] : (await store.champions()).filter(({ id }) => mastery.get(id) && !played.has(id)),
+        roles: sortGroups(groupGames(games, 'role').filter(({ key }) => key !== ''), 'games', true, ({ key }) => String(ROLES.indexOf(key as Role))),
         recent: games.slice(0, recentGames).map(toRecentGame),
       }
     },

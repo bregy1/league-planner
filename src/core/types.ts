@@ -142,21 +142,6 @@ export interface Score {
   assists: number
 }
 
-export interface KeyNumber {
-  measure: Measure
-  digits: number
-  /** Only of the KDA. */
-  score: Score | null
-  /** In how many games the value is known. */
-  games: number
-  /** Null when it is known in no game. */
-  all: number | null
-  /** Over the last 20 games, or null when there are fewer. */
-  last: number | null
-  /** Null when there are too few games to compare. */
-  difference: number | null
-}
-
 export interface Champion {
   id: number
   name: string
@@ -296,53 +281,32 @@ export interface Scope {
   since: number
 }
 
-/** One week or month. spec: STAT-029 */
-export interface PlayedSpan {
-  /** The midnight that begins it. */
-  from: number
-  games: number
-  wins: number
-  seconds: number
+/** What a profile has whatever its filters leave. */
+interface OfTicked {
+  /** Counted games of the period, whatever queue is chosen. spec: STAT-036 */
+  byQueue: Record<'all' | QueueName, number>
+  /** Of the one ticked account. Left out with several of them, and when no rank of it was ever seen. spec: STAT-030, STAT-033.S4 */
+  history?: RankHistory
 }
 
-export interface PlayedChoice {
-  games: number
-  wins: number
-  seconds: number
-  /** Days with a game. */
-  days: number
-  longestWins: number
-  longestLosses: number
-  /** Also those without a game, the oldest first. */
-  spans: PlayedSpan[]
-}
-
-export interface PlayedGames {
-  by: 'week' | 'month'
-  /** Only what has games. */
-  choices: Partial<Record<'all' | QueueName, PlayedChoice>>
-}
-
-export type Overview =
-  /** `played` when games are stored and the filters leave none. */
-  | (Empty & { played?: PlayedGames; history?: RankHistory })
-  | (Scope & {
-      kind: 'numbers'
-      played: PlayedGames
-      /** spec: STAT-033.S4 — left out when no rank of the ticked accounts was ever seen. */
-      history?: RankHistory
-      wins: number
-      losses: number
-      numbers: KeyNumber[]
-      /** All that were played, the most played first (STAT-011). */
-      mostPlayed: Group[]
-      /** Points of the ticked accounts together, by champion, whatever the filters are. */
-      mastery: Record<number, number>
-      /** spec: STAT-020 — only what was played. */
-      queues: Group[]
-      roles: Group[]
-      recent: RecentGame[]
-    })
+export type Overview = OfTicked &
+  (
+    | Empty
+    | (Scope & {
+        kind: 'numbers'
+        wins: number
+        losses: number
+        /** All that were played, the most played first (STAT-011). */
+        mostPlayed: Group[]
+        /** Points of the ticked accounts together, by champion, whatever the filters are. */
+        mastery: Record<number, number>
+        /** Champions with points and without one of these games. Empty while one queue is chosen. spec: STAT-011.S6 */
+        unplayed: Champion[]
+        /** Only what was played, the most played first. spec: STAT-035.S4 */
+        roles: Group[]
+        recent: RecentGame[]
+      })
+  )
 
 export type Statistics =
   | Empty

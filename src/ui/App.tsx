@@ -123,6 +123,7 @@ export function App() {
     onFilters: setFilters,
     onAdd: add,
     onSelectAll: () => select(accounts.map(({ id }) => id)),
+    onSelectOnly: (id: string) => select([id]),
   }
   const forTeams = {
     ...{ status, sync, locale },

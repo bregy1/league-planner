@@ -60,7 +60,7 @@ const question = (page: Page) => page.getByRole('dialog', { name: 'Storage folde
 const press = (page: Page, name: string) => page.getByRole('button', { name }).click()
 const numbers = async (page: Page) => {
   await page.getByRole('button', { name: 'Profile' }).click()
-  return page.getByRole('region', { name: 'Key numbers' }).textContent()
+  return page.locator('.profile').textContent()
 }
 const data = (path: string) => (existsSync(path) ? readdirSync(path).filter((name) => /^(planner\.sqlite|pictures)$/.test(name)).sort() : [])
 

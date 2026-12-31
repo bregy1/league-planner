@@ -61,7 +61,7 @@ test('@spec SET-013.S1 SET-013.S2 every table is sorted by its headings, with wh
   const { page, stop } = await longTables()
 
   // A table that stands by one of its columns.
-  const most = region(page, 'Most played').getByRole('table')
+  const most = region(page, 'Champions').getByRole('table')
   await expect(heading(most, 'Games')).toHaveAttribute('aria-sort', 'descending')
   const first = await column(most, 1)
   await heading(most, 'Champion').getByRole('button').click()
@@ -74,7 +74,7 @@ test('@spec SET-013.S1 SET-013.S2 every table is sorted by its headings, with wh
   expect(await column(most, 1)).toEqual(first)
 
   // Few games have no gold.
-  await region(page, 'Most played').getByRole('button', { name: 'Show all 17' }).click()
+  await region(page, 'Champions').getByRole('button', { name: 'All 17' }).click()
   await expect(most.locator('tbody tr')).toHaveCount(17)
   for (const order of [down, up]) {
     await heading(most, 'GD@15').getByRole('button').click()
@@ -116,11 +116,11 @@ test('@spec SET-013.S3 SET-013.S4 a long table scrolls inside, under its heading
   const main = page.locator('main')
   const height = () => main.evaluate(({ scrollHeight }) => scrollHeight)
 
-  // "Show all" makes the page longer by a part of the rows only, and the rest is in the box.
-  const most = region(page, 'Most played').getByRole('table')
+  // "All 17" makes the page longer by a part of the rows only, and the rest is in the box.
+  const most = region(page, 'Champions').getByRole('table')
   await expect(box(most)).not.toHaveAttribute('tabindex')
   const before = await height()
-  await region(page, 'Most played').getByRole('button', { name: 'Show all 17' }).click()
+  await region(page, 'Champions').getByRole('button', { name: 'All 17' }).click()
   await expect(box(most)).toHaveAttribute('tabindex', '0')
   await expectBox(most)
   expect((await height()) - before).toBeLessThan(9 * 29)
@@ -206,13 +206,13 @@ test('@spec SET-013.S3 long tables fit into the window, and only one bar is seen
   for (const [width, height] of [[1280, 800], [1241, 800], [1101, 800], [960, 600]] as const) {
     await resize(app, width, height)
     for (const name of ['Profile', 'Ahri', 'Statistics', 'Champion pool', 'Counter pick']) {
-      if (name === 'Ahri') await region(page, 'Most played').getByRole('button', { name }).click()
+      if (name === 'Ahri') await region(page, 'Champions').getByRole('button', { name }).click()
       else await go(page, name)
       // It stays as it was left, so the enemy is chosen once. spec: CNTR-006.S5
       if (name === 'Counter pick' && (await page.getByRole('button', { name: say('counter.clear') }).count()) === 0) {
         await page.locator('.often').getByRole('button', { name: 'Zed' }).click()
       }
-      const more = page.getByRole('main').getByRole('button', { name: /^Show all \d+$|^Show$/ })
+      const more = page.getByRole('main').getByRole('button', { name: /^(Show all|All) \d+$|^Show$/ })
       if (await more.count()) await more.first().click()
       await page.mouse.move(0, 0)
       await page.waitForTimeout(150)

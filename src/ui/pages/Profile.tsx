@@ -74,6 +74,7 @@ function Shown({ found, page, open, onChange, onBack, onClose, sidebar, status, 
     // Nothing is added from a profile.
     onAdd: () => {},
     onSelectAll: () => onChange({ ...open, off: [] }),
+    onSelectOnly: (id) => select([id]),
   }
   const of = { player: open.player, off }
   const other = !found.me

@@ -9,7 +9,6 @@ import {
   type Filters,
   type Group,
   type Grouping,
-  type KeyNumber,
   type Matchup,
   type Measure,
   type Score,
@@ -43,8 +42,6 @@ export interface Game {
 }
 
 const DAY = 24 * 60 * 60 * 1000
-const LAST = 20
-const ENOUGH = 40
 /** Results shown per group. */
 const RESULTS = 10
 type Sum = ReturnType<typeof add>
@@ -118,34 +115,13 @@ export function filterGames(games: Game[], { period, queue, role }: Filters, now
   )
 }
 
-/** spec: STAT-001, STAT-003, STAT-004, STAT-009 — `games` is sorted, newest first, and not empty. */
-export function keyNumbers(games: Game[]): { wins: number; losses: number; numbers: KeyNumber[] } {
-  const numbers = (Object.keys(MEASURES) as Measure[]).map((measure): KeyNumber => {
-    const { digits } = MEASURES[measure]
-    const counted = known(games, measure)
-    const [all, last] = [valueOf(counted, measure), valueOf(counted.slice(0, LAST), measure)]
-    return {
-      measure,
-      digits,
-      score: measure === 'kda' ? scoreOf(counted) : null,
-      games: counted.length,
-      all,
-      last: counted.length >= LAST ? last : null,
-      // From the rounded values, so that it matches what the player can calculate from the screen.
-      difference: counted.length >= ENOUGH ? round(last! - all!, digits) : null,
-    }
-  })
-  const { games: total, wins } = add(games)
-  return { wins, losses: total - wins, numbers }
-}
-
 /** spec: STAT-016 — `own` are the games with the champion, `all` the ones with any. */
 export function compareNumbers(own: Game[], all: Game[]): { wins: number; losses: number; numbers: ComparedNumber[] } {
   const numbers = (Object.keys(MEASURES) as Measure[]).map((measure): ComparedNumber => {
     const { digits } = MEASURES[measure]
     const counted = known(own, measure)
     const [value, average] = [valueOf(counted, measure), valueOf(known(all, measure), measure)]
-    // From the rounded values, as in `keyNumbers`. Where the value is known, the average is too.
+    // From the rounded values, so that it matches what the player can calculate from the screen. Where the value is known, the average is too.
     const difference = value === null ? null : round(value - average!, digits)
     return { measure, digits, score: measure === 'kda' ? scoreOf(counted) : null, games: counted.length, value, average, difference }
   })
@@ -198,20 +174,6 @@ export function sortGroups(groups: Group[], column: SortColumn, descending: bool
 
 /** spec: STAT-014 */
 export const FEW = 10
-
-/** From `from` games on, at most `most`; the own games of a champion count half at `half`. spec: STAT-027, A-158 */
-const BEST = { most: 5, from: 10, half: 50 }
-
-/** Those a player wins most with, where few games say little. Only champions above the average of all these games. spec: STAT-027 */
-export function bestChampions(groups: Group[]): Group[] {
-  const sum = (of: (group: Group) => number) => groups.reduce((all, group) => all + of(group), 0)
-  const average = sum(({ wins }) => wins) / sum(({ games }) => games)
-  const pulled = ({ wins, games }: Group) => (wins + BEST.half * average) / (games + BEST.half)
-  return groups
-    .filter(({ wins, games }) => games >= BEST.from && wins / games > average)
-    .sort((a, b) => pulled(b) - pulled(a))
-    .slice(0, BEST.most)
-}
 
 /** spec: A-36 — the two enemies who matter for a role. The same pair is the same for both sides of it. */
 const DUO: Record<Role, [Role, Role]> = {
