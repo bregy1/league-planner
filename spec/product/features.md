@@ -102,6 +102,7 @@ Each slice is one change request and ends in something usable.
 - **The lobby at a glance**, above all for flex and ranked 5v5 (boss, 2026-12-28), in two steps:
   1. A button that opens one page in the browser with all players of the lobby (multi-search) — later, can come with slice 6
   2. A summary of all players inside the app: rank, most played champions, recent form. It has to be there within seconds — later
+- **Champion select streamed into the app** (boss, 2026-12-31, "the breaking feature"): picks and bans come in by themselves, and Counter pick and Blind pick use them, shown by a "live game" icon that can be ticked off. Noted only, see `notes/2026-12-31-live-game-solo.md` — later
 
 **To check before the lobby is specified:**
 
