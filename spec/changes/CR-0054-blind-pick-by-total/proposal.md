@@ -1,7 +1,7 @@
 # CR-0054 The best blind pick is the one with the best total
 
 - **Type:** change
-- **Status:** approved
+- **Status:** verified
 - **Opened:** 2026-12-31
 - **Intent:** The page "Blind pick" names the champion with the highest total that is not a "wait", instead of the one that is countered least.
 
@@ -34,3 +34,4 @@ None. Reported to the boss, who can turn it back.
 ## History
 
 - 2026-12-31 opened and approved under the standing permission of the boss for small, reversible choices
+- 2026-12-31 verified

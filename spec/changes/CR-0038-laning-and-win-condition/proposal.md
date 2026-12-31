@@ -1,6 +1,6 @@
 # CR-0038 Lanes and win condition in the draft
 
-- **Type:** change · **Status:** approved · **Opened:** 2026-12-31
+- **Type:** change · **Status:** verified · **Opened:** 2026-12-31
 - **Intent:** The draft shows live who wins which lane, and with all ten picked how the game is won or lost.
 
 ## Why
@@ -66,3 +66,4 @@ Tested on 4,016 stored matches, learned on one half and checked on the other (`n
 
 - 2026-12-31 opened for SCR-facts; moved to the draft after the boss saw the preview. Waits for the look at the new one
 - 2026-12-31 approved without the change of SCR-facts: the boss described it and said "just keep on working, also with next steps"; they look at it in the running app
+- 2026-12-31 verified
