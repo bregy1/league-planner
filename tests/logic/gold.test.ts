@@ -1,3 +1,6 @@
+import Database from 'better-sqlite3'
+import { dirname, join } from 'node:path'
+import { gunzipSync } from 'node:zlib'
 import { beforeEach, expect, it } from 'vitest'
 import { goldAt15, seasonOf, type Course } from '../../src/core/match'
 import type { SyncState } from '../../src/core/types'
@@ -212,6 +215,52 @@ it('keeps four values per minute of every player from the course of a game', () 
   const text = world.riot.courseText(id, KEY)
   for (const wrong of ['{}', text.replace('"totalGold"', '"other"'), text.replace(/"10":\{[^}]*\}/, '"9":null')]) {
     expect(() => readCourse(wrong)).toThrow('unexpected')
+  }
+})
+
+/** The course of a game of 20 minutes with these events in its frames, by minute. */
+function courseWith(events: Record<number, unknown>): string {
+  const course = JSON.parse(world.riot.courseText(world.riot.play([a], { minutes: 20 }), KEY))
+  for (const [minute, list] of Object.entries(events)) course.info.frames[Number(minute)].events = list
+  return JSON.stringify(course)
+}
+const kill = (timestamp: number, killerId: number, victimId: number, helpers?: number[]) => ({
+  ...{ type: 'CHAMPION_KILL' as const, timestamp, killerId, victimId, position: { x: 1_200, y: 9_800 }, bounty: 300 },
+  ...(helpers && { assistingParticipantIds: helpers }),
+})
+
+it('@spec ACC-018.S1 ACC-018.S2 keeps every kill of the course in its order', () => {
+  const { kills } = readCourse(
+    courseWith({
+      4: [{ type: 'WARD_PLACED', timestamp: 190_000 }, kill(200_500, 6, 1, [7])],
+      9: [kill(539_000, 0, 6), kill(521_000, 2, 7)],
+    }),
+  )
+  const place = { x: 1_200, y: 9_800 }
+  expect(kills).toEqual([
+    { at: 200_500, ...place, killer: 6, victim: 1, helpers: [7] },
+    { at: 521_000, ...place, killer: 2, victim: 7, helpers: [] },
+    { at: 539_000, ...place, killer: null, victim: 6, helpers: [] },
+  ])
+  expect(readCourse(courseWith({})).kills).toEqual([])
+})
+
+it('@spec ACC-018.S1 stores the kills with the match', async () => {
+  const [id] = play(1)
+  world.riot.kills = [kill(300_000, 6, 1)]
+  await world.add('A#EUW')
+  expect(world.riot.courseRequests()).toEqual([id])
+  const db = new Database(join(dirname(world.keyFile), 'planner.sqlite'), { readonly: true })
+  const body = db.prepare('select body from match_course').pluck().get() as Buffer
+  db.close()
+  expect(JSON.parse(gunzipSync(body).toString('utf8')).kills).toEqual([{ at: 300_000, x: 1_200, y: 9_800, killer: 6, victim: 1, helpers: [] }])
+})
+
+it('@spec ACC-018.S3 a course without kills says that they are not known, and gives the gold all the same', () => {
+  for (const events of [undefined, 'none', [{ type: 'CHAMPION_KILL', timestamp: 5 }], [kill(5, 1, 0)]]) {
+    const course = readCourse(courseWith({ 3: events }))
+    expect(course).not.toHaveProperty('kills')
+    expect(goldAt15(course).size).toBe(10)
   }
 })
 

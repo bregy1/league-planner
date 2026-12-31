@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { ROLES, type Course, type Match, type RankQueue } from '../core/match'
+import { ROLES, type Course, type Kill, type Match, type RankQueue } from '../core/match'
 import type { Ban } from '../core/results'
 import { regionOf, REGIONS, type Cluster, type RegionId } from '../core/regions'
 import type { FetchedRanks } from '../core/types'
@@ -89,9 +89,20 @@ const courseAnswer = z.object({
           z.string(),
           z.object({ participantId: z.number().int(), totalGold: z.number(), minionsKilled: amount, jungleMinionsKilled: amount, xp: amount, level: amount }),
         ),
+        // Read apart from the rest: a kill in an unknown form must not cost the gold.
+        events: z.unknown().optional(),
       }),
     ),
   }),
+})
+
+const events = z.array(z.looseObject({ type: z.string() }))
+const killEvent = z.object({
+  timestamp: amount,
+  position: z.object({ x: z.number(), y: z.number() }),
+  killerId: z.number().int(),
+  victimId: z.number().int().positive(),
+  assistingParticipantIds: z.array(z.number().int().positive()).optional(),
 })
 
 function valid<T>(schema: z.ZodType<T>, value: unknown): T {
@@ -160,7 +171,25 @@ export function readCourse(text: string): Course & { matchId: string } {
       level: course.map(({ level }) => level),
     }
   })
-  return { matchId: metadata.matchId, times: info.frames.map(({ timestamp }) => timestamp), players }
+  const kills = readKills(info.frames.map((frame) => frame.events))
+  return { matchId: metadata.matchId, times: info.frames.map(({ timestamp }) => timestamp), players, ...(kills && { kills }) }
+}
+
+/** spec: ACC-018 — all of them or none: with some missing, every count would be wrong. */
+function readKills(minutes: unknown[]): Kill[] | null {
+  const kills: Kill[] = []
+  for (const minute of minutes) {
+    const list = events.safeParse(minute)
+    if (!list.success) return null
+    for (const event of list.data) {
+      if (event.type !== 'CHAMPION_KILL') continue
+      const read = killEvent.safeParse(event)
+      if (!read.success) return null
+      const { timestamp: at, position, killerId, victimId: victim, assistingParticipantIds: helpers = [] } = read.data
+      kills.push({ at, x: position.x, y: position.y, killer: killerId > 0 ? killerId : null, victim, helpers })
+    }
+  }
+  return kills.sort((a, b) => a.at - b.at)
 }
 
 export interface RiotAccount {

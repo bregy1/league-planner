@@ -59,6 +59,21 @@ export interface Course {
   /** Milliseconds since the start of the match. */
   times: number[]
   players: { number: number; gold: number[]; cs: number[]; xp: number[]; level: number[] }[]
+  /** spec: ACC-018 — in the order they happened. Missing when they are not known, as in every course stored before this was read. */
+  kills?: Kill[]
+}
+
+/** Players are Riot's numbers in this match. */
+export interface Kill {
+  /** Milliseconds since the start of the match. */
+  at: number
+  /** On Riot's map, from the bottom left. */
+  x: number
+  y: number
+  /** Null for a tower, minions or monsters. */
+  killer: number | null
+  victim: number
+  helpers: number[]
 }
 
 /** In seconds. A shorter game has no gold at 15 minutes. */

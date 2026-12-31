@@ -141,6 +141,8 @@ export function createFakeRiot(now: () => number = Date.now) {
     overLimit: 0,
     /** Damage to champions by champion number: physical, magic and true. Without a wish it is the same for everybody. */
     damage: new Map<number, [number, number, number]>(),
+    /** Kills in the course of every match, as Riot writes them. */
+    kills: [] as { type: 'CHAMPION_KILL'; timestamp: number; killerId: number; victimId: number; position: { x: number; y: number }; assistingParticipantIds?: number[] }[],
     /** Answers a request differently, for faults. */
     fault: undefined as ((host: string, path: string) => Partial<Answer> | undefined) | undefined,
 
@@ -276,7 +278,7 @@ export function createFakeRiot(now: () => number = Date.now) {
             return [String(index + 1), frame]
           }),
         ),
-        events: [],
+        events: fake.kills.filter((kill) => kill.timestamp <= timestamp && kill.timestamp > timestamp - 60_017),
       }))
       return JSON.stringify({
         metadata: { dataVersion: '2', matchId: id, participants: match.entries.map((_, index) => `x${index}-${key.length}`) },
