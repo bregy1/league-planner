@@ -11,12 +11,13 @@ import type { AnalysisPage, TeamChoices } from './analysis'
 import type { Asked, AskPage, ReadResult } from './ask'
 import type { OwnAi, OwnAiInput, OwnAiResult } from './ownAi'
 import type { BlindRow } from './blind'
+import type { LaneCounters } from './laneCounters'
 import type { DraftPage, Fixture, FixtureGame, FixtureInput, FixturesPage, SaveFixtureResult } from './fixture'
 import type { RiotResults } from './results'
 import type { RealityCheck } from './reality'
 import type { SaveTeamResult, TeamInput, TeamsPage } from './team'
 
-export const SOURCES = ['riot', 'dataDragon', 'opgg', 'lolalytics', 'communityDragon'] as const
+export const SOURCES = ['riot', 'dataDragon', 'opgg', 'lolalytics', 'communityDragon', 'metabot'] as const
 /** Where the numbers over everybody come from (ADR-0003). */
 export const PUBLIC_SOURCES = ['opgg', 'lolalytics'] as const
 export type PublicSource = (typeof PUBLIC_SOURCES)[number]
@@ -718,6 +719,12 @@ export interface Api {
   wantOnPage(wish: PageWish | null): Promise<void>
   /** Loads the numbers of this champion for "In general" of SCR-blind, if they are due. spec: CNTR-018.S3 */
   loadChampion(championId: number): Promise<void>
+  /** Asks for the page about the lane opponents of this enemy before all others, if it is due. spec: CNTR-019.S4 */
+  loadLane(enemyId: number, role: Role): Promise<void>
+  /** spec: CNTR-019 */
+  getLane(enemyId: number, role: Role): Promise<Empty | LaneCounters>
+  /** Opens the page of the source about this champion in the browser. spec: CNTR-019.S6 */
+  openLanePage(championId: number): Promise<void>
   setMark(championId: number, opponentId: number, mark: Mark | null): Promise<void>
   /** An empty text takes the note away. */
   saveMatchupNote(championId: number, opponentId: number, note: string): Promise<void>

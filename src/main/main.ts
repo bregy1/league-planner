@@ -15,6 +15,7 @@ import { onlyKnownSources } from '../sources/http'
 import type { Clock } from '../sources/limiter'
 import { createRiot, riotAddress, RIOT_ORIGINS } from '../sources/riot'
 import { createLolalytics, LOLALYTICS_URL } from '../sources/lolalytics'
+import { createMetabot, METABOT_URL } from '../sources/metabot'
 import { createOpgg, OPGG_URL } from '../sources/opgg'
 import { createOwnAi } from '../sources/ownAi'
 import { createAiStore } from './aiStore'
@@ -26,6 +27,7 @@ import { createFixtures, type FixtureService } from './fixtures'
 import { askInputs, counterInputs, filters, fixtureInputs, labelInputs, linkInputs, ownAiInputs, poolInputs, synergyInputs, teamInputs, profileInputs } from './inputs'
 import { createKeyStore, type Cipher } from './keyStore'
 import { createKitLoad } from './kitLoad'
+import { createLaneLoad } from './laneLoad'
 import { createLabels, type LabelService } from './labels'
 import {
   closeLog, crashToTell, dismissCrash, forgetCrash, logCall, logCrash, logError, logFile, logGone, logPageError, logScreen, logStep,
@@ -34,7 +36,7 @@ import {
 import { createPictures, type PictureKind } from './pictures'
 import { createReality, type RealityService } from './reality'
 import { createSynergies, keepPairs, type SynergyService } from './synergies'
-import { allPartners, createService, wantedCounters, type Service } from './service'
+import { allPartners, createService, wantedCounters, wantedLanes, type Service } from './service'
 import { changeFolder, createLocation, dataFile, lookAt, picturesFolder, sameFolder } from './storage'
 import { createSync } from './sync'
 import { createTeamLoad } from './teamLoad'
@@ -168,13 +170,15 @@ function start() {
   const opggUrl = testUrl('LTP_OPGG_URL') ?? OPGG_URL
   const lolalyticsUrl = testUrl('LTP_LOLALYTICS_URL') ?? LOLALYTICS_URL
   const communityDragonUrl = testUrl('LTP_COMMUNITY_DRAGON_URL') ?? COMMUNITY_DRAGON_URL
-  const origins = [...(riotUrl ? [riotUrl] : RIOT_ORIGINS), dataDragonUrl, opggUrl, lolalyticsUrl, communityDragonUrl]
+  const metabotUrl = testUrl('LTP_METABOT_URL') ?? METABOT_URL
+  const origins = [...(riotUrl ? [riotUrl] : RIOT_ORIGINS), dataDragonUrl, opggUrl, lolalyticsUrl, communityDragonUrl, metabotUrl]
   const fetch = onlyKnownSources(net.fetch, origins)
   // spec: ADR-0003 — the sources are told honestly which program asks.
   const program = `${app.getName().replaceAll(' ', '')}/${app.getVersion()}`
   const opgg = createOpgg(fetch, program, opggUrl)
   const lolalytics = createLolalytics(fetch, program, lolalyticsUrl)
   const communityDragon = createCommunityDragon(fetch, program, communityDragonUrl)
+  const metabot = createMetabot(fetch, program, metabotUrl)
   const dataDragon = createDataDragon(fetch, dataDragonUrl)
   // Stays the same when the folder changes, because it counts the requests for Riot's limits.
   const riot = createRiot({
@@ -226,10 +230,13 @@ function start() {
     const finished = () => {
       counterLoad.start()
       kitLoad.start()
+      laneLoad.start()
       daysChanged.start()
     }
     const sync = createSync({ store, riot, clock, changed: changedOften, finished })
     const kitLoad = createKitLoad({ store, communityDragon, sync, counterLoad, clock, shipped: KITS, changed: changedOften })
+    // spec: CNTR-019.S4
+    const laneLoad = createLaneLoad({ store, metabot, sync, counterLoad, clock, wanted: () => wantedLanes(store, clock.now()), changed: changedOften })
     const teamsChanged = () => {
       changedOften()
       // At the end of a load the own team may have other champions than before (CNTR-001).
@@ -237,7 +244,7 @@ function start() {
     }
     const teamLoad = createTeamLoad({ store, riot, sync, clock, changed: teamsChanged })
     const pictures = createPictures({ folder: picturesFolder(folder), store, dataDragon, clock, changed: changedOften })
-    const own = createService({ store, keys, riot, sync, dataDragon, counterLoad, teamLoad, clock, locale: () => app.getSystemLocale(), changed })
+    const own = createService({ store, keys, riot, sync, dataDragon, counterLoad, laneLoad, teamLoad, clock, locale: () => app.getSystemLocale(), changed })
     const reconnect = own.reconnectAccount
     const teams = createTeamService({ store, riot, sync, teamLoad, counterLoad, clock, changed, reconnect })
     const results = createResultLoad({ store, riot, clock, changed })
@@ -299,13 +306,14 @@ function start() {
         data = undefined
         clearInterval(hourly)
         clearTimeout(counting)
-        await Promise.all([sync.stop(), pictures.stop(), counterLoad.stop(), kitLoad.stop(), teamLoad.stop(), results.stop(), stopReality(), stopAsking()])
+        await Promise.all([sync.stop(), pictures.stop(), counterLoad.stop(), kitLoad.stop(), laneLoad.stop(), teamLoad.stop(), results.stop(), stopReality(), stopAsking()])
         await Promise.allSettled(running)
         // One of those calls may have started an update or a load.
         await sync.stop()
         await teamLoad.stop()
         await counterLoad.stop()
         await kitLoad.stop()
+        await laneLoad.stop()
         await results.stop()
         store.close()
       },
@@ -317,6 +325,7 @@ function start() {
         void teamLoad.stop()
         void counterLoad.stop()
         void kitLoad.stop()
+        void laneLoad.stop()
         void results.stop()
         void stopReality()
         void stopAsking()
@@ -475,6 +484,10 @@ function start() {
   handleData('loadEnemy', counterInputs.loadEnemy, (service, ...input) => service.loadEnemy(...input))
   handleData('wantOnPage', counterInputs.wantOnPage, (service, wish) => service.wantOnPage(wish))
   handleData('loadChampion', counterInputs.loadChampion, (service, championId) => service.loadChampion(championId))
+  handleData('loadLane', counterInputs.lane, (service, ...input) => service.loadLane(...input))
+  handleData('getLane', counterInputs.lane, (service, ...input) => service.getLane(...input))
+  // spec: CNTR-019.S6 — the pages name a champion, never an address.
+  handleData('openLanePage', counterInputs.lanePage, async (service, championId) => shell.openExternal(await service.lanePageOf(championId)))
 
   // spec: CNTR-014 — the pages name a champion and a role, never an address.
   handleData('openGuide', counterInputs.guide, async (service, ...input) => shell.openExternal(await service.guideOf(...input)))

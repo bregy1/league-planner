@@ -1,10 +1,11 @@
-// A stand-in for OP.GG and Lolalytics with invented numbers. Without a wish, everything is even: 50% everywhere.
+// A stand-in for OP.GG, Lolalytics and metabot.gg with invented numbers. Without a wish, everything is even: 50% everywhere.
 // And one for Community Dragon, with what Riot's client says about the champions of the tests.
 import { ALL_CHAMPIONS, type Answer } from './fakeRiot'
 
 const ROLES = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY']
 const OPGG_LANES = ['top', 'jungle', 'mid', 'adc', 'support']
 const LOLALYTICS_LANES = ['top', 'jungle', 'middle', 'bottom', 'support']
+const METABOT_LANES = ['Top', 'Jungle', 'Mid', 'Bot', 'Support']
 
 type Site = 'opgg' | 'lolalytics'
 export interface SourceRequest {
@@ -49,6 +50,36 @@ const KITS: Record<number, [number, number, number, 'melee' | 'ranged', string, 
 export const kits = () =>
   Object.entries(KITS).map(([id, [damage, durability, crowdControl, attackType, ...tags]]) => ({ championId: Number(id), ...{ damage, durability, crowdControl, tags }, ranged: attackType === 'ranged' }))
 
+/** By opponent: the games, and how far the opponent is ahead in gold, minions and experience. Null: not known. */
+export type Leads = Record<number, [games: number, gold: number | null, cs: number | null, xp: number | null]>
+
+/** The parts of a page of metabot.gg that the app reads, in the form they had on 2026-12-31. The words are its own. */
+export function lanePageOf(key: string, role: string, against: Leads, patch = '26.24'): string {
+  const number = (value: number | null, digits = 0) => {
+    if (value === null) return '—'
+    const size = Math.abs(value).toLocaleString('en', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+    return `${value > 0 ? '+' : value < 0 ? '−' : ''}${size}`
+  }
+  const rows = Object.entries(against).map(([id, [games, gold, cs, xp]]) => {
+    const { id: opponent, name } = ALL_CHAMPIONS.find((each) => each.key === id)!
+    const link = `<a class="x_entity" title="${name}" href="/en/league/champion/${key}/matchups/${opponent}"><img src="/api/image?src=x" alt=""/><span>${name}</span></a>`
+    const leads = `<td class="x_num" data-label="Gold @15"><span class="x_good">${number(gold)}</span></td><td class="x_num" data-label="CS @15">${number(cs, 1)}</td><td class="x_num" data-label="XP @15">${number(xp)}</td>`
+    return `<tr><td>${link}</td><td class="x_num" data-label="Their win rate"><span>50.0<!-- -->%</span></td>${leads}<td data-label="Verdict"><span class="x_badge">Even</span></td><td class="x_num" data-label="Games">${number(games).slice(1)}</td></tr>`
+  })
+  const table = (list: string[]) => `<table class="x_table"><thead><tr><th>Opponent</th></tr></thead><tbody>${list.join('')}</tbody></table>`
+  const all = Object.values(against).reduce((sum, [games]) => sum + games, 0)
+  const facts = { Patch: patch, Lane: METABOT_LANES[ROLES.indexOf(role)]!, Tier: 'Emerald+' }
+  return [
+    `<!DOCTYPE html><html lang="en"><head><link rel="canonical" href="https://metabot.gg/en/league/champion/${key}/counters"/></head><body>`,
+    `<dl class="x_facts">${Object.entries(facts).map(([name, value]) => `<div class="x_fact"><dt class="x_dt">${name}</dt><dd class="x_dd">${value}</dd></div>`).join('')}</dl>`,
+    // The best ones are in two tables. A third one has win rates only.
+    `<span class="x_kicker">Emerald+ · ${rows.length} lane opponents · ${number(all).slice(1)} games</span>${table(rows.slice(0, 2))}${table(rows)}`,
+    `<table><tbody><tr><td><a href="/en/league/champion/Teemo/matchups/${key}">Teemo</a></td><td data-label="Gold @15">+9</td><td data-label="Games">9</td></tr></tbody></table>`,
+    '<p class="x_note">Ranked games this patch; gold, CS and XP are the opponent&#x27;s lead at 15:00.</p>',
+    '<script>self.push("<tr><td data-label=\\"CS @15\\">+99</td></tr>")</script></body></html>',
+  ].join('')
+}
+
 /** The one enemy of other roles on every page of Lolalytics: Aatrox. */
 const OTHER_ROLES = 266
 
@@ -68,6 +99,7 @@ export function createFakeSources(now: () => number = Date.now) {
   const ratings = new Map<string, FakeRating>()
   const pairs = new Map<string, { games: number; value: number }>()
   const synergies = new Map<string, { games: number; wins: number }>()
+  const leads = new Map<number, { role: string; against: Leads }>()
 
   const fake = {
     requests: [] as SourceRequest[],
@@ -117,6 +149,24 @@ export function createFakeSources(now: () => number = Date.now) {
         ...{ playstyleInfo: { damage, durability, crowdControl, mobility: 1, utility: 1 }, championTagInfo: { championTagPrimary, championTagSecondary } },
       }
       return { status: 200, body: JSON.stringify(answer), headers: { 'content-type': 'application/json' }, ...fake.kitFault?.(id) }
+    },
+    /** The questions to metabot.gg, and a different answer to them, for faults. The status 0 hangs up. */
+    laneRequests: [] as { champion: number; text: string; headers: Record<string, string>; at: number }[],
+    laneFault: undefined as ((champion: number, body: string) => Partial<Answer> | undefined) | undefined,
+    /** As this site calls 16.24. */
+    lanePatch: '26.24',
+    /** What the page of `champion` says about its opponents. Without a wish it is played in mid, and everybody is even with it. */
+    lanes(champion: number, role: string, against: Leads) {
+      leads.set(champion, { role, against })
+    },
+    lanePage(path: string, headers: Record<string, string>): Answer {
+      const champion = ALL_CHAMPIONS.find(({ id }) => id === /^\/en\/league\/champion\/(\w+)\/counters$/.exec(path)?.[1])
+      const id = Number(champion?.key ?? 0)
+      fake.laneRequests.push({ champion: id, text: path, headers, at: now() })
+      if (!champion) return { status: 404, body: '', headers: {}, ...fake.laneFault?.(id, '') }
+      const { role, against } = leads.get(id) ?? { role: 'MIDDLE', against: Object.fromEntries(ALL_CHAMPIONS.flatMap(({ key }) => (Number(key) === id ? [] : [[key, [500, 0, 0, 0]]]))) }
+      const body = lanePageOf(champion.id, role, against, fake.lanePatch)
+      return { status: 200, body, headers: { 'content-type': 'text/html' }, ...fake.laneFault?.(id, body) }
     },
     /** Champions asked for, without the list of all. */
     asked: (site?: Site) => fake.requests.filter((request) => request.champion > 0 && (!site || request.site === site)).map(({ champion }) => champion),

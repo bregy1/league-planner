@@ -8,6 +8,7 @@ import { COUNTED_QUEUES, ROLES } from '../../src/core/match'
 import { PLANS } from '../../src/core/plan'
 import { BRINGS, TRAITS } from '../../src/core/traits'
 import { BUILT_IN } from '../../src/core/labels'
+import type { LaneState } from '../../src/core/laneCounters'
 import { MAKERS, type AiProblem } from '../../src/core/ownAi'
 import { BUILT_IN_RULES, DUO_QUEUES } from '../../src/core/synergy'
 import { TEAM_CHECKS } from '../../src/core/teamCheck'
@@ -214,6 +215,9 @@ it('@spec NFR-INTL-001 every text key that is put together while running exists'
     ...PARTS.map((part) => `ana.part.${part}`),
     ...ORDERS.flatMap((order) => [`only.order.${order}`, `only.said.${order}`]),
     ...['hard', 'easy'].map((kind) => `counter.kind.${kind}`),
+    ...['mine', 'general', 'lane'].map((tab) => `counter.tab.${tab}`),
+    ...(['otherLane', 'missing', 'failed'] satisfies LaneState[]).map((state) => `counter.lane.${state}`),
+    ...['gold', 'cs', 'xp', 'seen', 'own'].flatMap((column) => [`counter.lane.${column}`, `counter.lane.${column}.meaning`]),
     ...['early', 'answer', 'wait'].map((when) => `advice.early.${when}`),
     ...['usual', 'blind', 'answer', 'foe', 'chance', 'games'].flatMap((column) => [`blind.${column}`, `blind.${column}.meaning`]),
     ...['sure', 'likely'].flatMap((sign) => [`smurf.${sign}`, `smurf.${sign}.meaning`, `smurf.${sign}.more`, `smurf.level.${sign}`]),

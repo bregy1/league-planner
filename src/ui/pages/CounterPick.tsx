@@ -5,6 +5,7 @@ import { ENOUGH, TIE, type Champion as ChampionData, type MatchupRow } from '../
 import { BlindTable } from '../BlindTable'
 import { Champion, Portrait } from '../Champion'
 import { ChampionSearch } from '../ChampionSearch'
+import { Lane } from '../counter/Lane'
 import { FIRST_COUNTER_VIEW, oneDecimal, type CounterProps } from '../counters'
 import { GeneralTable } from '../GeneralTable'
 import { MatchupDetail } from '../MatchupDetail'
@@ -22,9 +23,9 @@ import { show } from '../values'
 /** Of the pool, at the top of the page. */
 const BEST = 3
 
-const TABS = ['mine', 'general'] as const
+const TABS = ['mine', 'general', 'lane'] as const
 
-/** SCR-counter. spec: CNTR-005, CNTR-006, CNTR-008 to CNTR-010, CNTR-012 to CNTR-016 */
+/** SCR-counter. spec: CNTR-005, CNTR-006, CNTR-008 to CNTR-010, CNTR-012 to CNTR-016, CNTR-019 */
 export function CounterPick({ view, onView, entries, onPool, ...page }: CounterProps) {
   const { t } = useTranslation()
   const { accounts, sync, status, locale } = page
@@ -85,9 +86,11 @@ export function CounterPick({ view, onView, entries, onPool, ...page }: CounterP
   const rows = entries.over(data.rows, data.asked)
   const chosen = rows.find(({ champion }) => champion.id === view.answer) ?? rows[0]
   const isGeneral = view.tab === 'general'
+  // spec: CNTR-019 — who is ahead in the lane, so nothing here is about the WR.
+  const isLane = view.tab === 'lane'
   const general = data.general!
   // spec: CNTR-016.S4, POOL-012.S2
-  const best = (isGeneral ? general.rows.filter((row) => gamesOfAll(row) >= ENOUGH) : rows).filter(({ total, held }) => total !== null && !held).slice(0, BEST)
+  const best = isLane ? [] : (isGeneral ? general.rows.filter((row) => gamesOfAll(row) >= ENOUGH) : rows).filter(({ total, held }) => total !== null && !held).slice(0, BEST)
   const onlyBad = rows.length > 0 && rows.every(({ held }) => held)
   const choose = (row: MatchupRow) => onView({ ...view, role, answer: row.champion.id })
   return (
@@ -96,10 +99,10 @@ export function CounterPick({ view, onView, entries, onPool, ...page }: CounterP
         key="answers"
         {...page}
         page="counter"
-        hints={isGeneral ? [t('counter.everybody.about')] : [t('counter.about'), ...(hasPool && results !== 'mine' ? publicHints(t, state, locale) : [])]}
+        hints={isLane ? [t('counter.lane.about')] : isGeneral ? [t('counter.everybody.about')] : [t('counter.about'), ...(hasPool && results !== 'mine' ? publicHints(t, state, locale) : [])]}
         filterBy={[]}
         // spec: CNTR-016.S6
-        ownFilter={isGeneral ? undefined : <ResultsChoice results={view.results} onChange={(results) => onView({ ...view, results })} />}
+        ownFilter={isGeneral || isLane ? undefined : <ResultsChoice results={view.results} onChange={(results) => onView({ ...view, results })} />}
         picture={enemy}
         takesFocus
       >
@@ -111,7 +114,7 @@ export function CounterPick({ view, onView, entries, onPool, ...page }: CounterP
               <span>
                 <strong>{enemy.name}</strong>
                 {/* In case nobody looked at the choice at the top right. */}
-                {!isGeneral && (
+                {!isGeneral && !isLane && (
                   <small className="whose">
                     <span>{t(`counter.results.${results === 'with' ? 'all' : results}`)}</span>
                     {/* spec: CNTR-013.S8 */}
@@ -133,7 +136,7 @@ export function CounterPick({ view, onView, entries, onPool, ...page }: CounterP
           </div>
           {best.length > 0 && <Best rows={best} attempt={attempt} locale={locale} />}
           {/* spec: CNTR-013.S6 */}
-          {!isGeneral && rows.length > 0 && best.length === 0 && <p className="noGame">{onlyBad ? t('pool.onlyBad') : t('counter.mine.none', { name: enemy.name })}</p>}
+          {!isGeneral && !isLane && rows.length > 0 && best.length === 0 && <p className="noGame">{onlyBad ? t('pool.onlyBad') : t('counter.mine.none', { name: enemy.name })}</p>}
           {isGeneral && general.rows.length > 0 && best.length === 0 && (
             <p className="noGame">{t('counter.everybody.few', { n: wholeNumber(locale, ENOUGH), name: enemy.name })}</p>
           )}
@@ -148,7 +151,16 @@ export function CounterPick({ view, onView, entries, onPool, ...page }: CounterP
           ))}
         </div>
       </div>
-      {isGeneral ? (
+      {isLane ? (
+        <Lane
+          key={`${enemy.id} ${view.role ?? role}`}
+          role={view.role ?? role}
+          onlyPool={view.onlyPool}
+          onOnlyPool={(onlyPool) => onView({ ...view, onlyPool })}
+          changes={[accounts, sync]}
+          {...{ enemy, attempt, locale }}
+        />
+      ) : isGeneral ? (
         <GeneralTable {...general} isStale={data.askedFor !== opened} patch={status.patch} {...{ enemy, attempt, locale }} />
       ) : !hasPool ? (
         <Nobody role={role} onPool={onPool} />

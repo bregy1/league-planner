@@ -35,6 +35,7 @@ it('creates a new file and keeps what was recorded', async () => {
     { source: 'opgg', lastSuccessAt: null, lastErrorAt: null, lastError: null, version: null, versionAt: null },
     { source: 'lolalytics', lastSuccessAt: null, lastErrorAt: null, lastError: null, version: null, versionAt: null },
     { source: 'communityDragon', lastSuccessAt: null, lastErrorAt: null, lastError: null, version: null, versionAt: null },
+    { source: 'metabot', lastSuccessAt: null, lastErrorAt: null, lastError: null, version: null, versionAt: null },
   ])
   again.close()
 })
@@ -48,6 +49,7 @@ it('@spec SET-005.S4 forgets the error of a source that answers again, and of no
     { source: 'riot', lastSuccessAt: 200, lastErrorAt: null, lastError: null },
     {},
     { source: 'opgg', lastSuccessAt: null, lastErrorAt: 100, lastError: 'limit' },
+    {},
     {},
     {},
   ])

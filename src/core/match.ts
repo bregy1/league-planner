@@ -81,13 +81,16 @@ export const MINUTE_15 = 15 * 60
 /** Riot's minutes are never exact. */
 const TOLERANCE = 30_000
 
-/** spec: STAT-009 — the gold of each player at 15 minutes, by their number. Empty when the course has no such minute. */
-export function goldAt15({ times, players }: Course): Map<number, number> {
+/** What each player has at 15 minutes, by their number. Empty when the course has no such minute. */
+export function at15({ times, players }: Course): Map<number, { gold: number; cs: number; xp: number }> {
   const distance = (time: number) => Math.abs(time - MINUTE_15 * 1_000)
   const minute = times.reduce((best, time, index) => (distance(time) < distance(times[best]!) ? index : best), 0)
   if (times.length === 0 || distance(times[minute]!) > TOLERANCE) return new Map()
-  return new Map(players.map(({ number, gold }) => [number, gold[minute]!]))
+  return new Map(players.map(({ number, gold, cs, xp }) => [number, { gold: gold[minute]!, cs: cs[minute]!, xp: xp[minute]! }]))
 }
+
+/** spec: STAT-009 — the gold of each player at 15 minutes. */
+export const goldAt15 = (course: Course): Map<number, number> => new Map([...at15(course)].map(([number, { gold }]) => [number, gold]))
 
 /** spec: STAT-008 — "16.24" and "16.24.1" belong to season 16. The newest of the given patches decides. */
 export function seasonOf(...patches: (string | null | undefined)[]): number | null {

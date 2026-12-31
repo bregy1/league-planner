@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { FakePlayer, GameOptions } from '../fakeRiot'
+import type { Leads } from '../fakeSources'
 import { enterKey, GOOD_KEY, launch, newFolder, startFakeRiot, updated, type Running } from './helpers'
 import { seed, seedPublic, type PublicPairs } from './seed'
 import { cutOff, resize, say, shoot, showGerman, TEXTS } from './teamSeed'
@@ -603,7 +604,7 @@ test('@spec CNTR-012.S3 the page works without any public number', async () => {
 /** Against Zed, seen from Zed: Ahri and Viktor have numbers of their own side too. Lux is played by nobody here. */
 const [LUX, ZEDS] = [99, 238]
 const OF_ZED: PublicPairs = [...PUBLIC, [ZEDS, MIDDLE, { [LUX]: [-8, -8], [VIKTOR]: [-4, -4], [AHRI]: [9, 9] }]]
-const part = (page: Page, name: 'What I can play' | 'General counters') =>
+const part = (page: Page, name: 'What I can play' | 'General counters' | 'Lane') =>
   page.getByRole('group', { name: 'Which champions are shown' }).getByRole('button', { name, exact: true })
 const everybody = (page: Page) => page.getByRole('heading', { name: 'Everybody into Zed' })
 const inAll = (page: Page, name: string) => list(page).locator('tbody tr').filter({ has: page.locator('th .champion').getByText(name, { exact: true }) })
@@ -783,4 +784,169 @@ test('@spec POOL-012.S2 POOL-012.S5 what I am bad at stands below all others wit
   await expect.poll(() => page.evaluate(() => innerWidth)).toBe(960)
   expect(await cutOff(page)).toEqual([])
   await shoot(app, page, 'counter-bad-de')
+})
+
+// The tab "Lane": who is ahead at 15 minutes.
+const lane = (page: Page) => region(page, 'Lane into Zed')
+const inLane = (page: Page, name: string) => lane(page).locator('tbody tr').filter({ has: page.getByRole('rowheader').getByText(name, { exact: true }) })
+const laneNames = (page: Page) => lane(page).locator('tbody th .champion')
+/** The page of Zed at metabot.gg: how far each opponent is ahead of him. Ahri has 8 own games, 200 gold ahead. */
+const LANE_OF_ZED: Leads = { [AHRI]: [6_154, 60, 3.2, 85], [LUX]: [2_310, 145, 6.4, -60], [VIKTOR]: [1_480, -212, -4.8, -333], [YASUO]: [1_050, 0, 0.6, 12], [SYNDRA]: [150, 480, 9.5, 610], [WUKONG]: [40, -900, -21.3, -1_204] }
+
+test('@spec CNTR-019.S1 CNTR-019.S2 CNTR-019.S3 CNTR-019.S4 CNTR-019.S6 who is ahead of the enemy at 15 minutes, loaded when the tab is opened', async () => {
+  riot.sources.lanes(ZEDS, MIDDLE, LANE_OF_ZED)
+  // Her page, which is loaded for my pool, does not name Zed either.
+  riot.sources.lanes(LEBLANC, MIDDLE, { [AHRI]: [500, 0, 0, 0] })
+  const { app, page } = await open({ pairs: OF_ZED })
+  const ofZed = () => riot.sources.laneRequests.filter(({ champion }) => champion === ZEDS).length
+  await page.waitForTimeout(1_000)
+  expect(ofZed()).toBe(0)
+  riot.slow = 2_000
+  await part(page, 'Lane').click()
+  await expect(lane(page).getByRole('status')).toHaveText(/^The lane numbers of Zed are being loaded\./)
+  await shoot(app, page, 'lane-loading')
+  await expect(inLane(page, 'Lux')).toBeVisible({ timeout: 20_000 })
+  riot.slow = 0
+  await expect(lane(page).getByRole('status')).toHaveCount(0)
+  expect(ofZed()).toBe(1)
+
+  // The highest lead in gold first; those with few games after all others, LeBlanc with 7 own games alone.
+  await expect(lane(page).locator('thead th button')).toHaveText(['Champion', 'GD@15', 'CSD@15', 'XPD@15', 'Public games', 'My games'])
+  await expect(laneNames(page)).toHaveText(['Lux', 'Ahri', 'Yasuo', 'Viktor', 'Syndra', 'LeBlanc', 'Wukong'])
+  const cells = (name: string) => inLane(page, name).locator('td')
+  await expect(cells('Lux').first()).toHaveText('+145')
+  await expect(cells('Lux').nth(3)).toHaveText(/^2.310$/)
+  await expect(cells('Lux').nth(4)).toHaveText('–')
+  // 58 × 60 and 8 × 200, by 66. Both averages stand below.
+  await expect(cells('Ahri').first().locator('.difference')).toHaveText('+77')
+  await expect(cells('Ahri').first().locator('small')).toHaveText('all +60me +200')
+  await expect(cells('Ahri').nth(4)).toHaveText('8')
+  // 150 of 200 games: three quarters of the lead.
+  await expect(cells('Syndra').first().locator('.difference')).toHaveText('+360')
+  await expect(cells('Syndra').first()).toContainText('all +480')
+  await expect(cells('Syndra').nth(3)).toContainText('few games')
+  await expect(cells('Yasuo').first().locator('.good, .bad')).toHaveCount(0)
+  // My pool is marked by a word as well.
+  for (const name of ['Ahri', 'LeBlanc', 'Syndra']) await expect(inLane(page, name).getByRole('rowheader')).toContainText('my pool')
+  await expect(inLane(page, 'Lux')).not.toContainText('my pool')
+  // Nothing here is about the WR.
+  await expect(region(page, 'They picked').locator('.numbers')).toHaveCount(0)
+  await expect(page.getByRole('group', { name: 'Whose results count' })).toHaveCount(0)
+
+  // Every column sorts, and few games stay at the end.
+  const few = ['Syndra', 'Wukong', 'LeBlanc']
+  for (const column of ['Champion', 'CSD@15', 'XPD@15', 'Public games', 'My games', 'GD@15']) {
+    const heading = lane(page).locator('thead th').filter({ has: page.getByRole('button', { name: column, exact: true }) })
+    for (let turn = 0; turn < 2; turn++) {
+      await heading.getByRole('button').click()
+      await expect(heading).toHaveAttribute('aria-sort', /ascending|descending/)
+      expect((await laneNames(page).allTextContents()).slice(-3).toSorted(), column).toEqual(few.toSorted())
+    }
+  }
+  await lane(page).getByRole('button', { name: 'XPD@15', exact: true }).click()
+  await expect(laneNames(page)).toHaveText(['Ahri', 'Yasuo', 'Lux', 'Viktor', 'Syndra', 'LeBlanc', 'Wukong'])
+
+  // The source with elo and patch, and a link to the exact page.
+  const foot = lane(page).locator('.foot')
+  await expect(foot).toContainText('metabot.gg, Zed, Emerald+, patch 16.24, loaded')
+  await app.evaluate(({ shell }) => {
+    const used: string[] = []
+    Object.assign(globalThis, { used })
+    shell.openExternal = async (url) => void used.push(url)
+  })
+  await foot.getByRole('button', { name: 'metabot.gg, Zed' }).click()
+  await expect.poll(() => app.evaluate(() => (globalThis as unknown as { used: string[] }).used)).toEqual(['https://metabot.gg/en/league/champion/Zed/counters'])
+  await shoot(app, page, 'lane')
+  if (process.env.LTP_SHOTS) {
+    await resize(app, 1920, 1080)
+    await page.waitForTimeout(300)
+    await page.screenshot({ path: `${process.env.LTP_SHOTS}/lane-1920.png` })
+  }
+  for (const [width, height] of [[960, 700], [1366, 768], [1920, 1080]] as const) {
+    await resize(app, width, height)
+    await expect.poll(() => cutOff(page), `${width}`).toEqual([])
+  }
+})
+
+test('@spec CNTR-019.S1 only my pool with a tick, which stays, and everything by keyboard', async () => {
+  riot.sources.lanes(ZEDS, MIDDLE, LANE_OF_ZED)
+  // Her page, which is loaded for my pool, does not name Zed either.
+  riot.sources.lanes(LEBLANC, MIDDLE, { [AHRI]: [500, 0, 0, 0] })
+  const { page } = await open({ pairs: OF_ZED })
+  await part(page, 'General counters').focus()
+  await page.keyboard.press('Tab')
+  await expect(part(page, 'Lane')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(inLane(page, 'Lux')).toBeVisible({ timeout: 20_000 })
+  await expect(part(page, 'Lane')).toHaveAttribute('aria-pressed', 'true')
+  await expect(part(page, 'Lane')).toBeFocused()
+  await page.keyboard.press('Tab')
+  const only = page.getByRole('checkbox', { name: 'Only my pool' })
+  await expect(only).toBeFocused()
+  await page.keyboard.press('Space')
+  await expect(laneNames(page)).toHaveText(['Ahri', 'Syndra', 'LeBlanc'])
+  await page.keyboard.press('Tab')
+  await expect(lane(page).getByRole('button', { name: 'Champion', exact: true })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(laneNames(page)).toHaveText(['Ahri', 'LeBlanc', 'Syndra'])
+  await go(page, 'Profile')
+  await go(page, 'Counter pick')
+  await expect(only).toBeChecked()
+  await expect(laneNames(page)).toHaveText(['Ahri', 'LeBlanc', 'Syndra'])
+  await only.click()
+  await expect(inLane(page, 'Lux')).toBeVisible()
+})
+
+test('@spec CNTR-019.S5 CNTR-005 CNTR-016 CNTR-012 a page of another form gives own games alone, and the other tabs stay as they are', async () => {
+  riot.sources.laneFault = (_, body) => ({ body: body.replaceAll('Gold @15', 'Gold @10') })
+  const { app, page } = await open({ pairs: OF_ZED })
+  const tableOf = async (tab: 'What I can play' | 'General counters') => {
+    await part(page, tab).click()
+    await expect(list(page)).toBeVisible()
+    return list(page).locator('tbody').innerText()
+  }
+  const before = [await tableOf('What I can play'), await tableOf('General counters')]
+  await part(page, 'Lane').click()
+  await expect(lane(page).getByRole('status')).toHaveText('metabot.gg did not answer, or its page has changed. These are your own games alone.', { timeout: 20_000 })
+  // 8 and 7 own games with 200 gold each, mixed with 0.
+  await expect(laneNames(page)).toHaveText(['Ahri', 'LeBlanc'])
+  await expect(inLane(page, 'Ahri').locator('td').first().locator('.difference')).toHaveText('+24')
+  await expect(inLane(page, 'Ahri').locator('td').first()).toContainText('me +200')
+  await expect(inLane(page, 'Ahri').locator('td').nth(3)).toHaveText('–few games')
+  await expect(lane(page).locator('.foot')).toContainText('metabot.gg, failing right now')
+  await expect(lane(page).locator('.foot').getByRole('button')).toHaveCount(0)
+  await shoot(app, page, 'lane-failed')
+  expect([await tableOf('What I can play'), await tableOf('General counters')]).toEqual(before)
+})
+
+test('@spec CNTR-019.S5 the source has the enemy in another lane only', async () => {
+  riot.sources.lanes(ZEDS, 'JUNGLE', { [WUKONG]: [900, 60, 1, 5] })
+  riot.sources.lanes(AHRI, MIDDLE, { [ZEDS]: [6_000, 80, 2, 10] })
+  const { app, page } = await open({ pairs: OF_ZED })
+  await part(page, 'Lane').click()
+  await expect(lane(page).getByRole('status')).toHaveText('metabot.gg has Zed only in another lane: Jungle. These are your own games and what the pages of your champions say.', { timeout: 20_000 })
+  await expect(lane(page).locator('.foot')).toContainText('metabot.gg, Ahri, Emerald+, patch 16.24')
+  await expect(inLane(page, 'Ahri').locator('td').first()).toContainText('all -80')
+  await shoot(app, page, 'lane-other')
+})
+
+test('@spec CNTR-019.S1 CNTR-019.S3 CNTR-019.S6 the tab "Lane" in German, with long numbers, is not cut off', async () => {
+  // As large as the largest of the real pages.
+  riot.sources.lanes(ZEDS, MIDDLE, { ...LANE_OF_ZED, [AHRI]: [26_154, -2_433, -52.4, -1_877] })
+  const { app, page } = await open({ pairs: OF_ZED })
+  await part(page, 'Lane').click()
+  await expect(inLane(page, 'Lux')).toBeVisible({ timeout: 20_000 })
+  await showGerman(app, page)
+  await page.locator('nav button[data-page=counter]').click()
+  await page.getByRole('main').getByRole('button', { name: 'Zed', exact: true }).click()
+  await page.getByRole('main').getByRole('button', { name: 'Lane', exact: true }).click()
+  const box = region(page, 'Lane gegen Zed')
+  await expect(box.locator('tbody tr').filter({ hasText: 'Ahri' })).toContainText('mein Pool')
+  await expect(box.locator('tbody tr').filter({ hasText: 'Syndra' })).toContainText('wenige Spiele')
+  await expect(box.locator('.foot')).toContainText('Öffentliche Zahlen: metabot.gg, Zed, Emerald+, Patch 16.24')
+  await shoot(app, page, 'lane-de')
+  for (const [width, height] of [[960, 700], [1366, 768], [1920, 1080]] as const) {
+    await resize(app, width, height)
+    await expect.poll(() => cutOff(page), `${width}`).toEqual([])
+  }
 })

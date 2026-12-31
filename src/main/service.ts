@@ -21,6 +21,7 @@ import { blindOf, blindRates } from '../core/blind'
 import { blindPicks } from '../core/blindPick'
 import { createCounters, strengths, turnedRound, type Strengths } from '../core/counters'
 import { guideAddress } from '../core/guide'
+import { againstEnemy, laneRows, type LaneCounters, type LaneSource } from '../core/laneCounters'
 import { heldBack, learningPlan, poolMembers, poolNumbers, poolOffer, type PoolMember } from '../core/pool'
 import { rankHistory } from '../core/seen'
 import { MOST_PLAYED } from '../core/strong'
@@ -60,9 +61,11 @@ import type { AccountRow, Store } from '../data/store'
 import type { DataDragon } from '../sources/dataDragon'
 import { SourceError } from '../sources/http'
 import type { Clock } from '../sources/limiter'
+import { isLanePage } from '../sources/metabot'
 import type { Riot, RiotAccount } from '../sources/riot'
 import type { CounterLoad, Wanted, WantedPartner } from './counterLoad'
 import type { KeyStore } from './keyStore'
+import type { LaneLoad } from './laneLoad'
 import { enemiesInOrder, isOwnShown, knownChampions, membersOfTeam, oftenPlayed, outstanding, playedMost, playerOfRole, withSolo, type RecordedAccount, type Member } from './roster'
 import type { Sync } from './sync'
 import type { TeamLoad } from './teamLoad'
@@ -148,6 +151,7 @@ interface Parts {
   sync: Sync
   dataDragon: DataDragon
   counterLoad: Pick<CounterLoad, 'start' | 'isRunning' | 'open' | 'isAsking' | 'want' | 'click' | 'onTheWay'>
+  laneLoad: Pick<LaneLoad, 'open' | 'isAsking'>
   /** Stood still while something is written that it writes as well. A profile also asks what is still to come. */
   teamLoad?: Pick<TeamLoad, 'start' | 'stop' | 'state'>
   clock: Clock
@@ -156,7 +160,7 @@ interface Parts {
   changed(): void
 }
 
-export function createService({ store, keys, riot, sync, dataDragon, counterLoad, teamLoad, clock, locale, changed }: Parts) {
+export function createService({ store, keys, riot, sync, dataDragon, counterLoad, laneLoad, teamLoad, clock, locale, changed }: Parts) {
   const shownAccounts = async () => (await store.accounts()).filter(isOwnShown)
 
   const playerOf = async (id: string) => (await store.teams.list()).flatMap(({ players }) => players).find((player) => player.id === id)
@@ -478,6 +482,53 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
     wantOnPage: async (wish: PageWish | null): Promise<void> => counterLoad.want(wish),
     loadChampion: async (championId: number): Promise<void> => counterLoad.click(championId),
 
+    /** spec: CNTR-019.S4 */
+    loadLane: async (championId: number, role: Role): Promise<void> => laneLoad.open({ championId, role }),
+
+    /** spec: CNTR-019 */
+    async getLane(enemyId: number, role: Role): Promise<Empty | LaneCounters> {
+      const base = await counterBase('with')
+      if (base.kind === 'empty') return base
+      const { names, strength } = base
+      const met = base.games.filter((game) => game.role === role && game.opponent?.id === enemyId)
+      const [courses, pairs, loads, sources] = await Promise.all([
+        store.laneLeads.ownLeads(met.map(({ id }) => id), enemyId),
+        store.laneLeads.pairsWith(enemyId, role),
+        store.laneLeads.loads(),
+        store.sources(),
+      ])
+      const { everybody, pages } = againstEnemy(pairs, enemyId)
+      const own = met.map(({ id, champion, gold }) => ({ championId: champion.id, gold, cs: courses.get(id)?.cs ?? null, xp: courses.get(id)?.xp ?? null }))
+      const pool = new Set(base.members.filter((member) => member.role === role).map(({ champion }) => champion.id))
+      const common = strength.common(role)
+      // Without the list of who is played in the role, everybody with a number.
+      const ids = new Set([...(common.length > 0 ? common : everybody.keys()), ...pool, ...own.map(({ championId }) => championId)])
+      const rows = laneRows({ champions: [...ids].flatMap((id) => names.get(id) ?? []), pool, enemyId, answered: pages.has(enemyId), everybody, own })
+      const pageOf = (id: number): LaneSource[] => {
+        const load = loads.find(({ championId }) => championId === id)
+        const champion = names.get(id)
+        return champion && load?.loadedAt != null && load.patch !== null && load.elo !== null ? [{ champion, patch: load.patch, elo: load.elo, loadedAt: load.loadedAt }] : []
+      }
+      const asked = loads.find(({ championId }) => championId === enemyId)
+      const isOther = asked !== undefined && asked.loadedAt !== null && asked.role !== role
+      return {
+        kind: 'lane',
+        rows,
+        state: pages.has(enemyId) ? 'ready' : laneLoad.isAsking(enemyId) ? 'loading' : asked?.missing ? 'missing' : isOther ? 'otherLane' : 'failed',
+        lane: isOther ? asked.role : null,
+        failing: sources.some((source) => source.source === 'metabot' && withState(source).state === 'failing'),
+        pages: [enemyId, ...rows.map(({ champion }) => champion.id)].filter((id) => pages.has(id)).flatMap(pageOf),
+      }
+    },
+
+    /** The page about a champion, for the browser. spec: CNTR-019.S6 */
+    async lanePageOf(championId: number): Promise<string> {
+      const page = (await store.laneLeads.loads()).find((load) => load.championId === championId)?.page
+      // The data file may come from somewhere else, so not every address in it is opened.
+      if (!page || !isLanePage(page)) throw new Error('Unknown page')
+      return page
+    },
+
     /** The address of the guide for a champion. spec: CNTR-014 */
     async guideOf(championId: number, role: Role): Promise<string> {
       // One that Data Dragon does not list yet has the name from the matches, which is the same word.
@@ -675,6 +726,15 @@ export async function wantedCounters(store: Store, strength: Strengths, now: num
   const team = (await store.teams.list()).find(({ kind }) => kind === 'own')
   if (team) wanted.push(...(await membersOfTeam(store, team)).flatMap(oftenPlayed))
   return [...new Map(wanted.map((each) => [`${each.championId} ${each.role}`, each])).values()]
+}
+
+/** spec: ADR-0011 — the pool of the ticked accounts alone. */
+export async function wantedLanes(store: Store, now: number): Promise<Wanted[]> {
+  const ticked = (await store.accounts()).filter(({ removedAt, selected }) => removedAt === null && selected)
+  const games = await store.games(ticked.map(({ id }) => id))
+  if (games.length === 0) return []
+  const { members } = await membersOf(store, games, strengths(await store.championStats()), now)
+  return members.map(({ champion, role }) => ({ championId: champion.id, role }))
 }
 
 /**

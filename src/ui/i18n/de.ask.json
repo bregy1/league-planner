@@ -38,7 +38,7 @@
   "ask.in.match": "Patch, Format, gespielte Games, gesperrte Champions",
   "ask.never": "Nie drin",
   "ask.never.names": "Namen von Spielern, Accounts oder Teams. Die KI liest \"their Top\"",
-  "ask.never.public": "Zahlen von OP.GG oder Lolalytics, oder damit berechnete",
+  "ask.never.public": "Zahlen von OP.GG, Lolalytics oder metabot.gg, oder damit berechnete",
   "ask.paste": "2 · Antwort einfügen",
   "ask.paste.label": "Antwort der KI",
   "ask.paste.placeholder": "Füge die ganze Antwort ein. Text um den JSON-Block wird weggelassen.",

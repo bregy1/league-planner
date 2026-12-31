@@ -5,6 +5,7 @@ import { BEHIND } from '../../src/core/blindPick'
 import { MUCH, NEW_CHAMPION, ONE_TRICK, POINTS_PER_GAME, QUARTER, RANGE, WORTH } from '../../src/core/compare'
 import { edgeOf, mergeEdges, PULL_OWN, PULL_PUBLIC, SHARE } from '../../src/core/counters'
 import { CALL, chancesOf, ENOUGH as LANE_ENOUGH, PULL as LANE_PULL, SHOVES, VOLATILE } from '../../src/core/laning'
+import { FEW_LANES, OWN_WEIGHT } from '../../src/core/laneCounters'
 import { EXAMPLES, FIXED, TOPICS, type Step, type Topic } from '../../src/core/maths'
 import { estimateOf, HALF_LIFE, NEW_DEDUCTION, PULL, startOf } from '../../src/core/pool'
 import { FEW_IN_ROLE } from '../../src/core/team'
@@ -40,6 +41,12 @@ describe('@spec SET-018.S2 every step of an example comes from the functions of 
     const total = steps('counters').get('total')!
     const sum = Object.values(total.in).reduce((all, { v }) => all + Number(v), 0)
     expect(out(total)).toBeCloseTo(sum, 6)
+  })
+
+  it('@spec SET-018.S2 CNTR-019.S2 counters: the lead of the tab "Lane" is the mean of both, weighted', () => {
+    const found = steps('counters').get('lane')!
+    const [all, mine, own] = [found.in.all!, found.in.mine!, found.in.own!].map(({ v }) => Number(v))
+    expect(out(found)).toBeCloseTo((OWN_WEIGHT * all! + own! * mine!) / (OWN_WEIGHT + own!), 8)
   })
 
   it('blind picks', () => {
@@ -134,6 +141,8 @@ it('@spec SET-019.S1 every fixed number is the one the app calculates with', () 
   expect(found('counters', 'listed')).toEqual([100 * SHARE])
   expect(found('counters', 'top')).toEqual([ENOUGH])
   expect(found('counters', 'tie')).toEqual([TIE])
+  expect(found('counters', 'laneOwn')).toEqual([OWN_WEIGHT])
+  expect(found('counters', 'laneThin')).toEqual([FEW_LANES])
   expect(found('blind', 'countered')).toEqual([-COUNTERED])
   expect(found('blind', 'seven')).toEqual([POOL])
   expect(found('blind', 'enough')).toEqual([BLIND_ENOUGH])

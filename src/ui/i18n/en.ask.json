@@ -38,7 +38,7 @@
   "ask.in.match": "Patch, format, games played, gone champions",
   "ask.never": "Never in it",
   "ask.never.names": "Names of players, accounts or teams. The AI reads \"their Top\"",
-  "ask.never.public": "Numbers of OP.GG or Lolalytics, or worked out with one",
+  "ask.never.public": "Numbers of OP.GG, Lolalytics or metabot.gg, or worked out with one",
   "ask.paste": "2 · Paste the answer",
   "ask.paste.label": "Answer of the AI",
   "ask.paste.placeholder": "Paste the whole answer. Text around the JSON block is left out.",

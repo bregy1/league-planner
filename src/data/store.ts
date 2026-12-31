@@ -73,6 +73,7 @@ import { counted, hasTournamentCode } from './counted'
 import { replaceRanks, seenRanks, withRanks, type AccountRow } from './ranks'
 import { createFixtureStore, type FixtureStore } from './fixtures'
 import { createAskStore, type AskStore } from './ask'
+import { createLaneStore, type LaneStore } from './laneCounters'
 import { createRealityStore, type RealityStore } from './reality'
 import { createTeamStore, type TeamStore } from './teams'
 
@@ -131,6 +132,7 @@ export interface Store {
   teams: TeamStore
   fixtures: FixtureStore
   ask: AskStore
+  laneLeads: LaneStore
   reality: RealityStore
   /**
    * spec: DRAFT-016, SCOUT-042 — adds the damage and the lanes of so many stored matches that are not counted yet.
@@ -762,6 +764,7 @@ function createStore(sqlite: Database.Database): Store {
     teams: createTeamStore(db, () => (lastCourses = undefined), () => seasonNow()),
     fixtures: createFixtureStore(db, (change) => writeFor([], change)),
     ask: createAskStore(db, (change) => writeFor([], change)),
+    laneLeads: createLaneStore(db, (change) => writeFor([], change)),
     reality: createRealityStore(db, (change) => writeFor([], change)),
     async countDamage(limit, at, failed) {
       const waiting = db

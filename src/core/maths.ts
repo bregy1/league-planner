@@ -6,6 +6,7 @@ import { BEHIND, blindPicks } from './blindPick'
 import { compareTeams, mean, MUCH, NEW_CHAMPION, ONE_TRICK, POINTS_PER_GAME, QUARTER, RANGE, sideOf, withoutStrength, WORTH, type CompareInput, type ComparePlayer } from './compare'
 import { createCounters, edgeOf, mergeEdges, ownBase, POINTS, PULL_OWN, PULL_PUBLIC, SHARE, strengths, type ChampionStat, type StoredValue } from './counters'
 import type { Fixture } from './fixture'
+import { FEW_LANES, mixedLead, OWN_WEIGHT, type OwnLane } from './laneCounters'
 import { CALL, ENOUGH as LANE_ENOUGH, laneState, laningOf, PULL as LANE_PULL, SHOVES, VOLATILE, type LaneSum } from './laning'
 import type { Role } from './match'
 import { estimateOf, HALF_LIFE, NEW_DEDUCTION, newDeduction, PULL, startOf, weigh, type PoolMember } from './pool'
@@ -20,11 +21,11 @@ export type Topic = (typeof TOPICS)[number]
 
 /**
  * How a number is shown. int: whole. one, two: so many digits. points, fine: in win rate points with a sign, one or two
- * digits. wr: a win rate in percent. chance: 0 to 1, as percent. name: a champion. verdict: the words of a ban.
- * lane: words of the lane map. factor: as short as it is.
+ * digits. gold: a lead in gold, with a sign. wr: a win rate in percent. chance: 0 to 1, as percent. name: a champion.
+ * verdict: the words of a ban. lane: words of the lane map. factor: as short as it is.
  * label: a champion label. sureness: the word for how sure a pair is.
  */
-export type As = 'int' | 'one' | 'two' | 'points' | 'fine' | 'wr' | 'chance' | 'name' | 'verdict' | 'source' | 'blindWord' | 'lane' | 'factor' | 'label' | 'sureness'
+export type As = 'int' | 'one' | 'two' | 'points' | 'fine' | 'gold' | 'wr' | 'chance' | 'name' | 'verdict' | 'source' | 'blindWord' | 'lane' | 'factor' | 'label' | 'sureness'
 export interface Num {
   v: number | string
   as: As
@@ -49,6 +50,7 @@ const one = num('one')
 const two = num('two')
 const points = num('points')
 const fine = num('fine')
+const gold = num('gold')
 const wr = num('wr')
 const chance = num('chance')
 const name = num('name')
@@ -140,6 +142,9 @@ function counters(): Example {
   const { parts, total, share } = row!
   const merged = mergeEdges(values)!
   const larger = Math.max(...records.map(({ games }) => games))
+  // spec: CNTR-019 — the tab "Lane", with the same 8 games.
+  const lane = { games: 3_000, gold: 120, cs: null, xp: null }
+  const mine = own.map((): OwnLane => ({ championId: AHRI.id, gold: 400, cs: null, xp: null }))
   return {
     champion: AHRI,
     steps: [
@@ -149,6 +154,7 @@ function counters(): Example {
       step('opponent', { enemy: name(SYNDRA.name), rate: wr(49) }, points(parts.opponent!)),
       step('own', { wins: int(row!.wins), games: int(own.length), base: wr(ownBase(estimate, theirs, merged)), share: int(share) }, points(parts.own!)),
       step('total', { average: wr(parts.average), champion: points(parts.champion!), opponent: points(parts.opponent!), matchup: points(parts.matchup!), own: points(parts.own!) }, wr(total!)),
+      step('lane', { all: gold(lane.gold), games: int(lane.games), mine: gold(400), own: int(mine.length), weight: int(OWN_WEIGHT) }, gold(mixedLead(lane, mine, 'gold')!)),
     ],
   }
 }
@@ -393,6 +399,8 @@ export const FIXED: Record<Topic, Fixed[]> = {
     pull,
     fix('listed', 'judgement', { a: two(100 * SHARE) }),
     fix('top', 'judgement', { a: int(ENOUGH) }),
+    fix('laneOwn', 'judgement', { a: int(OWN_WEIGHT) }),
+    fix('laneThin', 'judgement', { a: int(FEW_LANES) }),
     tie,
   ],
   blind: [

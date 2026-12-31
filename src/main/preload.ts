@@ -23,6 +23,9 @@ const api: Api = {
   loadEnemy: (...input) => ipcRenderer.invoke('loadEnemy', ...input),
   wantOnPage: (wish) => ipcRenderer.invoke('wantOnPage', wish),
   loadChampion: (championId) => ipcRenderer.invoke('loadChampion', championId),
+  loadLane: (...input) => ipcRenderer.invoke('loadLane', ...input),
+  getLane: (...input) => ipcRenderer.invoke('getLane', ...input),
+  openLanePage: (championId) => ipcRenderer.invoke('openLanePage', championId),
 
   setMark: (...input) => ipcRenderer.invoke('setMark', ...input),
   saveMatchupNote: (...input) => ipcRenderer.invoke('saveMatchupNote', ...input),
