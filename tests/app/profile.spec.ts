@@ -1,7 +1,7 @@
 // The profile of a player of a team (SCR-profile), and the name and symbol of Face-off.
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { addAccount, updated } from './helpers'
-import { cardOf, cutOff, deleteTeam, enterEnemy, openAnalysis, openSolo, openTeamPage, playersOf, resize, say, seedTeams, shoot, teamRow, withSeed, type SeedPlayer, type SeedTeam } from './teamSeed'
+import { cardOf, cutOff, deleteTeam, enterEnemy, openAnalysis, openSolo, openTeamPage, playersOf, resize, say, seedTeams, shoot, teamRow, withSeed, type SeedPlayer, type SeedTeam, choosePeriod, periodButton } from './teamSeed'
 
 const [AATROX, DARIUS, YASUO, LEE, AHRI, LUX, JINX] = [266, 122, 157, 64, 103, 99, 222]
 const rank = (tier: string, division = 'II') => ({ tier, rank: division, leaguePoints: 40 })
@@ -84,7 +84,7 @@ test('@spec SCOUT-037.S1 SCOUT-037.S2 SCOUT-037.S3 SCOUT-037.S4 SCOUT-037.S6 SCO
   await expect(best).toHaveCount(0)
 
   await main(page).getByLabel(say('filter.queue'), { exact: true }).filter({ visible: true }).selectOption('solo')
-  await main(page).getByLabel(say('filter.period')).filter({ visible: true }).selectOption('all')
+  await choosePeriod(page, 'all')
   const champion = page.getByRole('region', { name: say('stat.mostPlayed') }).getByRole('button', { name: 'Ahri' })
   await champion.click()
   await expect(title(page, 'Ahri')).toBeFocused()
@@ -109,7 +109,7 @@ test('@spec SCOUT-037.S1 SCOUT-037.S2 SCOUT-037.S3 SCOUT-037.S4 SCOUT-037.S6 SCO
   // The area Solo keeps its own filters.
   await openSolo(page, 'Profile')
   await expect(main(page).getByLabel(say('filter.queue'), { exact: true }).filter({ visible: true })).toHaveValue('')
-  await expect(main(page).getByLabel(say('filter.period'))).toHaveValue('season')
+  await expect(periodButton(main(page))).toHaveText(say('filter.period.season'))
 
   // One account stands there in the same way.
   await openProfile(page, 'Alpenfalken', 'Lawine')
@@ -146,17 +146,17 @@ test('@spec SCOUT-037.S8 SCOUT-023.S3 SCOUT-023.S8 SCOUT-025.S8 SCOUT-031.S4 bac
   await tab(page, first).press('Enter')
   await expect(title(page, 'Pfeffer')).toBeVisible()
   await tick(page, 'Pfeffer').uncheck()
-  await main(page).getByLabel(say('filter.period')).selectOption('all')
+  await choosePeriod(page, 'all')
   await expect(record(page)).toHaveText('2–8')
   await shoot(app, page, 'profile-tab')
   await fits(app, page, 'profile in a tab')
   // Each tab has its own ticks and filters.
   await tab(page, second).click()
   await expect(tick(page, 'Lawine')).toBeChecked()
-  await expect(main(page).getByLabel(say('filter.period'))).toHaveValue('season')
+  await expect(periodButton(main(page))).toHaveText(say('filter.period.season'))
   await tab(page, first).click()
   await expect(tick(page, 'Pfeffer')).not.toBeChecked()
-  await expect(main(page).getByLabel(say('filter.period'))).toHaveValue('all')
+  await expect(periodButton(main(page))).toHaveText(say('filter.period.all'))
 
   // A champion inside the tab, and back to the profile there.
   await page.getByRole('region', { name: say('stat.mostPlayed') }).getByRole('button', { name: 'Ahri' }).click()
@@ -249,7 +249,7 @@ test('@spec SCOUT-037.S7 without a game the profile says why, and shows rank and
   await expect(tick(page, 'Nebelhorn')).toBeChecked()
 
   await openProfile(page, 'Bergwoelfe', 'Fossil')
-  await main(page).getByLabel(say('filter.period')).selectOption('days30')
+  await choosePeriod(page, 'days30')
   await expect(main(page)).toContainText(say('stat.empty.filtered'))
   await main(page).getByRole('button', { name: say('stat.empty.showAll') }).click()
   await expect(record(page)).toHaveText('1–2')

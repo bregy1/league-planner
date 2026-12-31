@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { KITS } from '../core/kits'
 import { QUEUES, ROLES } from '../core/match'
 import { REGION_IDS } from '../core/regions'
-import { FOLDER_ACTIONS, GROUPINGS, OPPONENTS, PERIODS, SCREENS, type Api, type AppState, type DataProblem, type FolderChoice, type FolderResult } from '../core/types'
+import { FOLDER_ACTIONS, GROUPINGS, OPPONENTS, SCREENS, type Api, type AppState, type DataProblem, type FolderChoice, type FolderResult } from '../core/types'
 import { openStore } from '../data/store'
 import { COMMUNITY_DRAGON_URL, createCommunityDragon } from '../sources/communityDragon'
 import { createDataDragon, DATA_DRAGON_URL } from '../sources/dataDragon'
@@ -20,7 +20,7 @@ import { createComparison, type ComparisonService } from './comparison'
 import { createCounterLoad } from './counterLoad'
 import { createResultLoad, type ResultLoad } from './resultLoad'
 import { createFixtures, type FixtureService } from './fixtures'
-import { counterInputs, fixtureInputs, labelInputs, linkInputs, poolInputs, teamInputs, profileInputs } from './inputs'
+import { counterInputs, filters, fixtureInputs, labelInputs, linkInputs, poolInputs, teamInputs, profileInputs } from './inputs'
 import { createKeyStore } from './keyStore'
 import { createKitLoad } from './kitLoad'
 import { createLabels, type LabelService } from './labels'
@@ -409,10 +409,10 @@ function start() {
       return track(action(data.service, ...values))
     })
   }
-  const filters = z.object({ period: z.enum(PERIODS), queue: z.enum(QUEUES).nullable(), role: z.enum(ROLES).nullable() })
   const positive = z.number().int().positive()
   const opponents = z.enum(OPPONENTS)
   handleData('submitKey', z.tuple([text]), (service, ...input) => service.submitKey(...input))
+  handleData('getSeasons', z.tuple([profileInputs.of]), (service, of) => service.getSeasons(of))
   handleData('getOverview', z.tuple([filters, positive, profileInputs.of]), (service, ...input) => service.getOverview(...input))
   handleData('getStatistics', z.tuple([filters, z.enum(GROUPINGS), opponents, positive.nullable()]), (service, ...input) => service.getStatistics(...input))
   handleData('getChampion', z.tuple([filters, positive, opponents, positive, profileInputs.of]), (service, ...input) => service.getChampion(...input))

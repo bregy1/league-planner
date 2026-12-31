@@ -82,6 +82,8 @@ export function seasonOf(...patches: (string | null | undefined)[]): number | nu
 const FIRST_YEAR = 2010
 /** spec: A-93 — from this moment on its matches are asked for. Season 16 was 2026. */
 export const seasonStart = (season: number) => Date.UTC(FIRST_YEAR + season, 0, 1)
+/** What a season is called. spec: STAT-032 */
+export const yearOf = (season: number) => FIRST_YEAR + season
 /** Good enough as long as no patch is known. */
 export const seasonAt = (time: number) => new Date(time).getUTCFullYear() - FIRST_YEAR
 

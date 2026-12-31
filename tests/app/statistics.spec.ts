@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import type { GameOptions } from '../fakeRiot'
 import { addAccount, firstKey, launch, newFolder, startFakeRiot, updated } from './helpers'
 import { withGames } from './seed'
-import { shoot } from './teamSeed'
+import { shoot, choosePeriod, periodButton } from './teamSeed'
 
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
@@ -10,7 +10,9 @@ const DAY = 24 * HOUR
 const many = (count: number, game: GameOptions) => Array<GameOptions>(count).fill(game)
 const open = (page: Page, name: 'Profile' | 'Statistics') => page.getByRole('navigation').getByRole('button', { name, exact: true }).click()
 const names = (page: Page) => page.locator('.breakdown tbody tr:not(.divider) > th').allTextContents()
-const chosen = (page: Page, label: string) => page.getByLabel(label, { exact: true }).locator('option:checked').textContent()
+/** The period is no list: its button says what is chosen. */
+const chosen = (page: Page, label: string) =>
+  label === 'Period' ? periodButton(page).filter({ visible: true }).textContent() : page.getByLabel(label, { exact: true }).locator('option:checked').textContent()
 
 test('@spec STAT-007.S1 STAT-007.S4 STAT-007.S5 STAT-007.S6 the filters start with the season and stay while the app is open', async () => {
   const { page, stop } = await withGames([
@@ -23,7 +25,7 @@ test('@spec STAT-007.S1 STAT-007.S4 STAT-007.S5 STAT-007.S6 the filters start wi
   expect([await chosen(page, 'Period'), await chosen(page, 'Queue')]).toEqual(['Season', 'All queues'])
   // The overview does not offer the role.
   await expect(page.getByLabel('Role', { exact: true })).toHaveCount(0)
-  await page.getByLabel('Period').selectOption('All games')
+  await choosePeriod(page, 'all')
   await expect(header).toContainText('9 games')
   await page.getByLabel('Queue', { exact: true }).selectOption('Solo')
   await expect(header).toContainText('6 games')

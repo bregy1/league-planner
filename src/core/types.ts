@@ -99,7 +99,19 @@ export interface SyncState extends Progress {
 
 /** spec: A-30 */
 export const PERIODS = ['days30', 'days60', 'season', 'all'] as const
-export type Period = (typeof PERIODS)[number]
+/** One of the single choices, or the seasons ticked by hand. spec: STAT-032 */
+export type Period = (typeof PERIODS)[number] | number[]
+
+export interface SeasonGames {
+  season: number
+  games: number
+}
+
+/** The seasons with stored games of the ticked accounts, the newest first, and the one that is current. */
+export interface Seasons {
+  current: number | null
+  seasons: SeasonGames[]
+}
 
 /** spec: STAT-007 — null means all. */
 export interface Filters {
@@ -647,6 +659,7 @@ export interface Api {
   /** The role is not used: this page does not show it (STAT-007.S5). `of`: the profile of this player instead of the own accounts. */
   getOverview(filters: Filters, recentGames: number, of?: ProfileChoice): Promise<Overview>
   /** With `championId` only the games on this own champion count. */
+  getSeasons(of?: ProfileChoice | null): Promise<Seasons>
   getStatistics(filters: Filters, grouping: Grouping, opponents: OpponentKind, championId: number | null): Promise<Statistics>
   getChampion(filters: Filters, championId: number, opponents: OpponentKind, recentGames: number, of?: ProfileChoice): Promise<ChampionPage>
   /** Null: the player or their team does not exist any more. */

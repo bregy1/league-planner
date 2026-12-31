@@ -1,3 +1,4 @@
+import { countSeasons } from '../core/seasons'
 import { QUEUES, ROLES, sameRiotId, type Role } from '../core/match'
 import type { RegionId } from '../core/regions'
 import { playedGames } from '../core/played'
@@ -43,6 +44,7 @@ import type {
   PoolStatus,
   AddedStatus,
   Profile,
+  Seasons,
   ProfileChoice,
   PublicState,
   RecentGame,
@@ -305,6 +307,12 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
         played: await played(),
         recent: games.slice(0, recentGames).map(toRecentGame),
       }
+    },
+
+    /** spec: STAT-032.S1, STAT-032.S7 — whatever is filtered at the moment. */
+    async getSeasons(of?: ProfileChoice | null): Promise<Seasons> {
+      const ids = (await accountsOf(of)).filter((account) => account.selected).map(({ id }) => id)
+      return { current: await store.currentSeason(), seasons: countSeasons(await store.games(ids)) }
     },
 
     /** spec: SCOUT-037 */

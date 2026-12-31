@@ -3,10 +3,10 @@ import { SITES } from '../core/links'
 import { z } from 'zod'
 import { QUESTIONS } from '../core/draft'
 import { FIXTURE_LEAGUES, NOTE_LENGTH as GAME_NOTE_LENGTH } from '../core/fixture'
-import { ROLES } from '../core/match'
+import { QUEUES, ROLES } from '../core/match'
 import { REGION_IDS } from '../core/regions'
 import { TEAM_KINDS } from '../core/team'
-import { ADDED_STATUSES, GOAL, MARKS, MATCHUP_NOTE_LENGTH, NOTE_LENGTH, POOL_STATUSES, PUBLIC_SOURCES, RESULTS } from '../core/types'
+import { ADDED_STATUSES, GOAL, MARKS, MATCHUP_NOTE_LENGTH, NOTE_LENGTH, PERIODS, POOL_STATUSES, PUBLIC_SOURCES, RESULTS } from '../core/types'
 
 const championId = z.number().int().positive()
 
@@ -86,6 +86,13 @@ export const teamInputs = {
   getTeamChoices: z.tuple([]),
   getAnalysis: z.tuple([z.array(id).min(1).max(2), z.array(id).max(500), z.boolean()]),
 }
+
+/** spec: STAT-007, STAT-032 — the period: a single choice, or the seasons ticked by hand. */
+export const filters = z.object({
+  period: z.union([z.enum(PERIODS), z.array(z.number().int().positive()).min(1).max(20)]),
+  queue: z.enum(QUEUES).nullable(),
+  role: z.enum(ROLES).nullable(),
+})
 
 /** spec: SCOUT-037 */
 export const profileInputs = {

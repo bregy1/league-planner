@@ -49,7 +49,7 @@ Each slice is one change request and ends in something usable.
 | after teamplay | Short documentation of the features and their maths (see Documentation) | look up how a number is made |
 | last | Account lookup with guest accounts (LOOK) | look at friends the same way as at yourself |
 | after the release | One game in detail, from the list of the last games (GAME); low priority, because other sites have it (boss, 2026-12-31) | see what happened in a game without leaving the app |
-| open | Choose seasons (see STAT); small, fits between any two slices | look at one season or several together |
+| built (CR-0048) | Choose seasons (see STAT); small, fits between any two slices | look at one season or several together |
 | in between | Reality check (REAL): a page of its own that only reads what is stored, so it is built beside the other work, from 2026-12-30 on (boss, 2026-12-29) | laugh about your deaths, and see your hours |
 
 ## SET — Setup and settings
@@ -74,7 +74,7 @@ Each slice is one change request and ends in something usable.
 - One breakdown table, grouped by champion, role, opponent, account or queue; every column can be sorted — MVP
 - Recent games — MVP
 - Filters for period, queue and role. Each page shows only the ones that help there, and never applies a filter it does not show — MVP
-- Choose one season or several together, like the accounts; offered are the seasons with stored games (boss, 2026-12-28) — being built, CR-0048
+- Choose one season or several together, like the accounts; offered are the seasons with stored games (boss, 2026-12-28) — built (CR-0048)
   - No button "load season x": the first load of an account already takes every ranked game Riot still has, which is two years back; there is nothing older to be had (ADR-0003). For last season's games the gold at 15 minutes stays unknown, because Riot keeps that data for one year only
 
 ## POOL — Champion pool

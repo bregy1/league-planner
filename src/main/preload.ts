@@ -9,6 +9,7 @@ const api: Api = {
   getStatistics: (...input) => ipcRenderer.invoke('getStatistics', ...input),
   getChampion: (filters, championId, opponents, recentGames, of) =>
     ipcRenderer.invoke('getChampion', filters, championId, opponents, recentGames, of ?? null),
+  getSeasons: (of) => ipcRenderer.invoke('getSeasons', of ?? null),
   getProfile: (playerId) => ipcRenderer.invoke('getProfile', playerId),
   getPool: () => ipcRenderer.invoke('getPool'),
   getChampions: () => ipcRenderer.invoke('getChampions'),

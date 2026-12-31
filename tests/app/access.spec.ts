@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { QUESTIONS } from '../../src/core/draft'
 import { addAccount, firstKey, GOOD_KEY, launch, newFolder, startFakeRiot, updated } from './helpers'
 import { withGames } from './seed'
-import { ask, cardOf, newTeam, openPart, openTeamPage, playersOf, say, seedKits, seedTeams, teamRow, withSeed } from './teamSeed'
+import { ask, cardOf, newTeam, openPart, openTeamPage, playersOf, say, seedKits, seedTeams, teamRow, withSeed, choosePeriod } from './teamSeed'
 
 /** Every text whose contrast with its background is below 4.5 : 1. */
 function lowContrast(page: Page) {
@@ -139,7 +139,7 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 every page works by key
   await page.getByRole('button', { name: 'Back', exact: true }).focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('region', { name: 'Breakdown' })).toBeVisible()
-  await page.getByLabel('Period').selectOption('days30')
+  await choosePeriod(page, 'days30')
   await page.getByLabel('Queue', { exact: true }).selectOption('flex')
   await expect(page.getByRole('heading', { name: 'No game matches the filters' })).toBeVisible()
   await check('nothing matches the filters')

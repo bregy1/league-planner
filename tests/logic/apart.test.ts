@@ -65,6 +65,7 @@ async function pages(): Promise<unknown> {
     getBlindPick: () => each(ROLES, (role) => service.getBlindPick(role, [])),
     guideOf: () => each(champions, ({ id }) => service.guideOf(id, 'TOP')),
     getProfile: () => service.getProfile('nobody'),
+    getSeasons: () => service.getSeasons(),
     linkAccount: async () => each((await service.getState()).accounts, async ({ id }) => allLinks(await service.linkAccount(id))),
   }
   // A new call of the service belongs into one of the two lists.
