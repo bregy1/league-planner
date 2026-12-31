@@ -327,6 +327,8 @@ export interface StoredAnalysis {
 export interface AskPage {
   asked: Asked
   question: string
+  /** Stored games of the five of each team in their roles: what a prompt is made of now. spec: ASK-006 */
+  games: Record<AskSide, number>
   /** Every champion of the patch, to tell whether the game has one with a name. */
   champions: Champion[]
   players: Record<AskSide, PlayedBy[]>

@@ -5,7 +5,9 @@ import { ASK_LIMITS, ASK_QUESTIONS, canAsk, withRoles, type Asked, type AskPage,
 import type { OpenWho } from '../analysis/words'
 import { date, wholeNumber } from '../time'
 import { useAnswer } from '../useAnswer'
+import { AiSign } from './AiSign'
 import { Analysis, playing } from './Analysis'
+import { PromptDocument } from './PromptDocument'
 
 interface Props {
   /** The own team and the enemy, or fewer when they are not both shown. */
@@ -84,6 +86,7 @@ function Pair({ teams, enemy, lineup, changes, locale, ...props }: PairProps) {
         <Prompt
           {...{ enemy, lineup, locale, changes }}
           wished={wished ?? page}
+          games={page.games}
           onWish={(next) => {
             setWished(next)
             void window.api.setAsk(next.asked, next.question)
@@ -116,6 +119,7 @@ type Wished = Pick<AskPage, 'asked' | 'question'>
 
 interface PromptProps {
   wished: Wished
+  games: AskPage['games']
   onWish(next: Wished): void
   enemy: string
   lineup: string[]
@@ -125,8 +129,20 @@ interface PromptProps {
   onRead(id: string): void
 }
 
-/** Writing the prompt, and pasting the answer. spec: ASK-001 to ASK-003 */
-function Prompt({ wished: { asked, question }, onWish, enemy, lineup, locale, changes, onBack, onRead }: PromptProps) {
+/** While somebody types, the text waits for a pause as long as this. */
+const PAUSE = 250
+
+function useSettled(value: string): string {
+  const [settled, setSettled] = useState(value)
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(value), PAUSE)
+    return () => clearTimeout(timer)
+  }, [value])
+  return settled
+}
+
+/** Writing the prompt, and pasting the answer. spec: ASK-001 to ASK-003, ASK-006 */
+function Prompt({ wished: { asked, question }, games, onWish, enemy, lineup, locale, changes, onBack, onRead }: PromptProps) {
   const { t, i18n } = useTranslation()
   const german = i18n.language === 'de'
   const [show, setShow] = useState(false)
@@ -136,18 +152,15 @@ function Prompt({ wished: { asked, question }, onWish, enemy, lineup, locale, ch
   const [failed, setFailed] = useState(false)
   const isBusy = useRef(false)
   const can = canAsk({ asked, question })
-  const text = useAnswer(
-    async () => (show && can ? window.api.getPrompt(enemy, lineup, german) : null),
-    [show, asked, question, german, lineup.join(), ...changes],
-  )
-  useEffect(() => setCopied(''), [asked, question, german])
+  const text = useAnswer(async () => (can ? window.api.getPrompt(enemy, lineup, german) : null), [can, asked, useSettled(question), german, lineup.join(), ...changes])
+  // What was copied is not what stands there any more.
+  useEffect(() => setCopied(''), [text])
 
   const wish = (nextAsked: Asked, nextQuestion: string) => onWish({ asked: nextAsked, question: nextQuestion })
 
   async function copy() {
     try {
-      const length = await window.api.copyPrompt(enemy, lineup, german)
-      if (length !== null) setCopied(t('ask.copied', { n: wholeNumber(locale, length) }))
+      if ((await window.api.copyPrompt(enemy, lineup, german)) !== null) setCopied(t('ask.copied'))
     } catch {
       setShow(true)
       setCopied(t('ask.copy.failed'))
@@ -198,24 +211,12 @@ function Prompt({ wished: { asked, question }, onWish, enemy, lineup, locale, ch
               <input type="text" value={question} maxLength={300} placeholder={t('ask.own.placeholder')} onChange={(event) => wish(asked, event.target.value)} />
             </label>
             <small className="hint">{t('ask.own.names')}</small>
+            {can ? text && <PromptDocument {...{ text, games, locale }} said={copied} open={show} onOpen={setShow} /> : <p className="hint">{t('ask.why')}</p>}
             <div className="ask-row">
               <button type="button" className="primary" disabled={!can} onClick={() => void copy()}>
                 {t('ask.copy')}
               </button>
-              <button type="button" aria-expanded={show} disabled={!can} onClick={() => setShow(!show)}>
-                {t(show ? 'ask.hide' : 'ask.show')}
-              </button>
-              <span role="status">{copied}</span>
             </div>
-            {!can && <p className="hint">{t('ask.why')}</p>}
-            {show && can && text && (
-              <>
-                <pre tabIndex={0} aria-label={t('ask.text')}>
-                  {text}
-                </pre>
-                <small>{t('ask.length', { n: wholeNumber(locale, text.length) })}</small>
-              </>
-            )}
           </div>
         </section>
         <section className="an-box" aria-label={t('ask.in')}>
@@ -282,7 +283,7 @@ interface EarlierProps {
   onRestore(id: string): void
 }
 
-/** spec: ASK-003.S6, ASK-005.S1 */
+/** spec: ASK-003.S6, ASK-005.S1, ASK-006.S4 */
 function Earlier({ analyses, deleted, shown, teams, locale, onOpen, onRemove, onRestore }: EarlierProps) {
   const { t } = useTranslation()
   if (analyses.length === 0 && deleted.length === 0) return null
@@ -307,6 +308,7 @@ function Earlier({ analyses, deleted, shown, teams, locale, onOpen, onRemove, on
           ) : (
             <li key={each.id}>
               <span className="mono">{day}</span>
+              <AiSign />
               {/* Names as in the analysis itself, here without a way to the profile. spec: ASK-004.S4 */}
               <span className="ask-ai">
                 {withRoles(each.answer.summary)

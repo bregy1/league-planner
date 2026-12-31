@@ -179,7 +179,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-facts Face-off
 - **Purpose:** before the draft: how do we win, with which champions, and against what?
 - **Reached from:** the sidebar, area Team; "Face-off" at a team on SCR-teams and at a match on SCR-match
-- **Requirements:** SCOUT-012, SCOUT-013, SCOUT-020, SCOUT-023, SCOUT-025 to SCOUT-030, SCOUT-033 to SCOUT-036, DRAFT-008, MATCH-013, STAT-031 (icon beside each name in the part "Players", both teams), ASK-001 to ASK-005
+- **Requirements:** SCOUT-012, SCOUT-013, SCOUT-020, SCOUT-023, SCOUT-025 to SCOUT-030, SCOUT-033 to SCOUT-036, DRAFT-008, MATCH-013, SCOUT-048, STAT-031 (icon beside each name in the part "Players", both teams), ASK-001 to ASK-006
 - **States:**
   - **the second team has a match to come:** "Set live" in the head
   - **the live match is against a team shown:** "Back to the live match" in the head
@@ -191,7 +191,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **loading:** a moving sign with the share and a sentence that it takes some minutes and why; below it what is known so far, champions by mastery
   - **nothing stands out, too few games, no own team, no team at all:** a sentence that says which of these it is, with a button to SCR-teams where something is missing
   - **offline:** same as default, with the age of the data
-  - **part "AI analysis":** for the own team and one enemy, both shown, else a sentence that says so; nothing stored yet: the questions, "Copy prompt" with the text to read first, what is in it and what never is, and the field for the answer; an answer that cannot be read: what is missing, the text stays; an analysis: marked as written by an AI, its players as links, the stored games beside each champion, how many games came since; below it up to five analyses of the two teams, deleted with "Undo" (ASK-001 to ASK-005)
+  - **part "AI analysis":** for the own team and one enemy, both shown, else a sentence that says so; nothing stored yet: the questions, the prompt as a document (symbol, length, games behind it, first lines, "Show all", "new" for a moment after a change), "Copy prompt", what is in it and what never is, and the field for the answer; an answer that cannot be read: what is missing, the text stays; an analysis: the symbol "written by an AI" at its head, at every list and at its entry below, its players as links, the stored games beside each champion, how many games came since; below it up to five analyses of the two teams, deleted with "Undo" (ASK-001 to ASK-006)
 
 ### SCR-player Details of a player
 - **Purpose:** what does this player play, and how well?

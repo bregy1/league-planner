@@ -268,6 +268,7 @@ export function createAsk({ store, labels, clock }: Parts) {
       const stored = storedOf(pair)
       return {
         ...(await wishNow()),
+        games: { us: countOf(pair, 'us'), them: countOf(pair, 'them') },
         champions: await store.champions(),
         players: { us: players('us'), them: players('them') },
         analyses: (await store.ask.analyses(pair.own.id, pair.enemy.id)).flatMap((row) => toAnalysis(row, stored)),

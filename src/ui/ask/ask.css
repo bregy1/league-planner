@@ -1,5 +1,7 @@
 /* The part "AI analysis" of SCR-facts, after spec/design/mockups/ai-analysis.html. Its names begin with "ask-". spec: ASK */
 .ask {
+  /* What an AI wrote. */
+  --ai: #8af0cf;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -69,17 +71,63 @@
   flex-direction: column;
   gap: 3px;
 }
-.ask pre {
-  max-height: 300px;
+/* The prompt as a sheet of paper, of which the first lines can be seen. spec: ASK-006 */
+.ask-doc {
+  overflow: hidden;
+  background: var(--ground);
+  border: 1px solid var(--line-strong);
+  border-inline-start: 4px solid var(--accent);
+  border-radius: 4px;
+}
+.ask-doc > .ask-row {
+  flex-wrap: nowrap;
+  padding: 8px 10px;
+  background: var(--raise);
+}
+.ask-doc svg {
+  flex: none;
+  width: 24px;
+  height: 30px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.ask-doc small {
+  display: block;
+  color: var(--ink-dim);
+}
+.ask-new:not(:empty) {
+  margin-inline-start: 8px;
+  padding: 0 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ground);
+  background: var(--accent);
+  border-radius: 3px;
+}
+.ask-doc pre {
+  max-height: 340px;
   margin: 0;
   padding: 8px 10px;
   overflow: auto;
   font: 400 12px/1.5 'IBM Plex Mono', monospace;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  background: var(--ground);
-  border: 1px solid var(--line);
-  border-radius: 3px;
+}
+.ask-doc[data-open='false'] pre {
+  max-height: 104px;
+  overflow: hidden;
+  mask-image: linear-gradient(#000 30%, transparent);
+}
+.ask-done {
+  margin: 0;
+  padding: 7px 10px;
+  font-weight: 600;
+  background: var(--active);
+}
+.ask-done:empty {
+  display: none;
 }
 .ask textarea {
   width: 100%;
@@ -112,7 +160,7 @@
 .ask-ai {
   padding-inline-start: 8px;
   overflow-wrap: anywhere;
-  border-inline-start: 2px dashed var(--ink-mute);
+  border-inline-start: 2px dashed var(--ai);
 }
 .ask-summary {
   font-size: 15px;
@@ -126,7 +174,21 @@
   border-radius: 3px;
 }
 .ask-tag.ai {
-  border-style: dashed;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  color: var(--ai);
+  background: rgb(138 240 207 / 0.12);
+  border: 1px dashed var(--ai);
+}
+.ask-tag.ai svg {
+  width: 13px;
+  height: 13px;
+  fill: currentColor;
+}
+.ask .an-box > header:has(.ask-tag) {
+  align-items: center;
 }
 .ask-who {
   display: inline-flex;
@@ -233,7 +295,7 @@
 }
 .ask-list li {
   display: grid;
-  grid-template-columns: 70px minmax(0, 1fr) auto auto;
+  grid-template-columns: 70px auto minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 4px 12px;
   padding: 6px 12px;

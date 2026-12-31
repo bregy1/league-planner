@@ -9,6 +9,7 @@ import { Portrait } from '../Champion'
 import { RoleDrawing } from '../RoleSymbol'
 import { count, date, wholeNumber } from '../time'
 import { show } from '../values'
+import { AiSign } from './AiSign'
 
 interface Props {
   analysis: StoredAnalysis
@@ -27,7 +28,7 @@ export const playing = (teams: AnalysedTeam[], side: AskSide, role: Role) =>
 
 /**
  * One analysis: what the AI wrote, and beside it what the stored games say. Everything of the AI is shown as text
- * only. spec: ASK-003.S3, ASK-003.S5, ASK-004
+ * only. spec: ASK-003.S3, ASK-003.S5, ASK-004, ASK-006.S4
  */
 export function Analysis({ analysis, page, teams, appBans, onOpen, onNew, attempt, locale }: Props) {
   const { t } = useTranslation()
@@ -127,24 +128,20 @@ export function Analysis({ analysis, page, teams, appBans, onOpen, onNew, attemp
     return nothing(isKnown ? 'ask.never.played' : 'ask.noData')
   }
 
-  const ai = <span className="ask-tag ai">{t('ask.tag.ai')}</span>
   const app = <span className="ask-tag app">{t('ask.tag.app')}</span>
 
   const picks = (title: string, key: 'bans' | 'firstPicks' | 'practise', entries: AskPick[]) => (
     <section className="an-box" aria-label={title}>
       <header>
+        <AiSign />
         <h2>{title}</h2>
       </header>
       <table className="ask-table">
         <thead>
           <tr>
-            <th className="c">
-              {ai} {t('ask.col.champion')}
-            </th>
+            <th className="c">{t('ask.col.champion')}</th>
             <th className="p">{t(key === 'bans' ? 'ask.col.against' : 'ask.col.for')}</th>
-            <th>
-              {ai} {t('ask.col.why')}
-            </th>
+            <th>{t('ask.col.why')}</th>
             <th className="a">
               {app} {t('ask.col.stored')}
             </th>
@@ -175,6 +172,7 @@ export function Analysis({ analysis, page, teams, appBans, onOpen, onNew, attemp
   const wins = (entries: WinCondition[]) => (
     <section className="an-box" aria-label={t('ask.question.winConditions')}>
       <header>
+        <AiSign />
         <h2>{t('ask.question.winConditions')}</h2>
         <small>{t('ask.wins.legend')}</small>
       </header>
@@ -201,7 +199,7 @@ export function Analysis({ analysis, page, teams, appBans, onOpen, onNew, attemp
     <>
       <div className="ask-head" ref={head} tabIndex={-1}>
         <div className="ask-row">
-          <span className="ask-tag ai">{t('ask.byAi')}</span>
+          <AiSign whole />
           <span>{t('ask.from', { day: date(locale, analysis.createdAt), us: wholeNumber(locale, games.us), them: wholeNumber(locale, games.them) })}</span>
           <button type="button" className="end" onClick={onNew}>
             {t('ask.new')}
@@ -225,6 +223,7 @@ export function Analysis({ analysis, page, teams, appBans, onOpen, onNew, attemp
       {answer.own && (
         <section className="an-box" aria-label={t('ask.ourQuestion')}>
           <header>
+            <AiSign />
             <h2>{t('ask.ourQuestion')}</h2>
             <small>{analysis.question}</small>
           </header>
