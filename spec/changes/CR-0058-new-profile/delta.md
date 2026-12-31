@@ -4,15 +4,15 @@
 
 ### STAT-035 Who this is, on the left
 - **Status:** approved · **Priority:** MVP · **Since:** CR-0058
-- **Requirement:** THE SYSTEM SHALL show at the left of every profile the ranks of the chosen accounts, the record as won and lost games, the peak, the past seasons, and the roles.
+- **Requirement:** WHILE one account is chosen on a profile, THE SYSTEM SHALL show at the left its ranks, the record as won and lost games, the peak, the past seasons, and the roles.
 - **Rationale:** The boss, 2026-12-31: "put the ranks on the left … simply a number with 502-450, wins green and losses red … I like to see past seasons there then".
 - **Scenarios:**
   - **S1** Given 952 counted games with 502 won, then "502 – 450" is the largest number of the page, 502 green and 450 red, each with its word, and the win rate stands beside it, smaller.
-  - **S2** Given ranks in several queues, then the best one is large with its crest, points and account, and the others stand below it, one line each.
+  - **S2** Given ranks in several queues, then the best one is large with its crest and points, and the others stand below it, one line each.
   - **S3** Given a queue tab, then the rank, the record, the peak and the roles are those of this queue; for "Tournament", which has no rank, the best rank of any queue stays, with the name of its queue.
   - **S4** Given the roles, then each played role has its games and its win rate, the most played first.
   - **S5** Given an account that has no rank and no past season, then the box says "no rank yet", and nothing is made up.
-- **Depends on:** STAT-002, STAT-024, STAT-033
+- **Depends on:** STAT-002, STAT-024, STAT-033, STAT-037
 
 ### STAT-036 Queues as tabs
 - **Status:** approved · **Priority:** MVP · **Since:** CR-0058
@@ -25,7 +25,29 @@
   - **S4** Given a tab is chosen on the own profile, then SCR-statistics and SCR-champion follow it (STAT-007.S4); the profile of another player keeps its own.
 - **Depends on:** STAT-007
 
+### STAT-037 Several accounts together
+- **Status:** approved · **Priority:** MVP · **Since:** CR-0058
+- **Requirement:** WHILE several accounts are chosen on a profile, THE SYSTEM SHALL show the page as "Combined accounts" (`profile.combined`), with only what is true of all of them together.
+- **Rationale:** The boss, 2026-12-31: "it is not ultimately clear that ALL ticked accounts come together. So we show this new design page if only 1 account is selected. For multiple accounts … basically the same page, just a little less, the specific account info we don't need."
+- **Scenarios:**
+  - **S1** Given three of four accounts are ticked, then the page is headed "Combined accounts", says "3 of 4 accounts" and names the three; there is no level, no picture of an account, no peak and no past season.
+  - **S2** Given the ranks, then the highest current one of each queue stands there, one line each, with the name of its account; a queue without a rank is left out.
+  - **S3** Given record, roles, champions and mastery, then they are the sums of the ticked accounts.
+  - **S4** Given the last games, then each names its account, at every width of the window.
+  - **S5** Given the name of an account on this page is clicked, then only this account is ticked, and the page shows it as STAT-035 says; "All" in the sidebar leads back.
+  - **S6** Given a player of a team, then the name of the player stays the heading, and "Combined accounts" stands below it.
+  - **S7** Given a profile with a single account, or one tick left, then nothing on the page says "combined", and the last games name no account.
+- **Depends on:** STAT-011, STAT-024, STAT-036, ACC-015
+
 ## MODIFIED
+
+### STAT-028 Level
+- **Status:** approved · **Priority:** MVP · **Since:** CR-0041
+- **Requirement:** WHILE one account is chosen on a profile, THE SYSTEM SHALL show its level beside the name, and always the level of each account in its box.
+- **Rationale:** The boss, 2026-12-31: "for any player profile, player level is missing!"; later the same day: "the specific account info we don't need" for several accounts.
+- **Scenarios:**
+  - **S1** Given several chosen accounts, then no level stands at the name; each account box keeps its own.
+  - **S2** Given an account without a stored game, then its level is "–".
 
 ### STAT-003 Key numbers
 - **Status:** approved · **Priority:** MVP · **Since:** CR-0002

@@ -260,3 +260,4 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-294 | The own AI is asked in Anthropic's form when the address is that of Anthropic, else in the form "chat completions" | Covers nearly every maker and programs on the own PC | Small |
 | A-295 | Fewer than 200 public games of a pair in the lane are "few games" | About ±200 gold for one pair | Small |
 | A-296 | On the day of a match a shared account is outdated after 1 hour | Proposed to the boss, not confirmed yet | Small |
+| A-297 | "Combined accounts" keeps record, roles and queue tabs; only level, picture, peak and past seasons go | They are sums of all accounts, and the record is what the page is for | Small |
