@@ -24,7 +24,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 | SCR-shell | Frame: sidebar and status bar | SET, ACC | Always visible |
 | SCR-add-account | Add account (dialog) | ACC | Sidebar, SCR-setup, empty overview |
 | SCR-overview | Profile | STAT | App start, sidebar |
-| SCR-statistics | Statistics | STAT | Sidebar, "Open statistics" on SCR-overview |
+| SCR-statistics | Statistics | STAT | Sidebar, "Open statistics" on SCR-overview; both only when it is switched on in SCR-settings (SET-021) |
 | SCR-champion | Champion | STAT | An own champion on SCR-overview, SCR-statistics or SCR-pool |
 | SCR-pool | Champion pool | POOL | Sidebar, group "Champions" |
 | SCR-counter | Counter pick | CNTR | Sidebar, group "Champions" |
@@ -37,7 +37,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 | SCR-matches | Matches | MATCH | Sidebar, area Team, group "Prepare" |
 | SCR-match | One match with its drafts | MATCH, DRAFT, SCOUT | SCR-matches; "Open the match" on SCR-facts |
 | SCR-synergies | Synergies | SYN | Sidebar, area Team, group "Prepare" |
-| SCR-maths | How it is calculated | SET | Sidebar, area Team, group "Library" |
+| SCR-maths | Maths | SET | Sidebar, area Team, group "Library" |
 | SCR-settings | Settings | SET | Right end of the status bar |
 | SCR-storage | Change storage folder (dialog) | SET | SCR-settings, message about missing data |
 
@@ -45,9 +45,9 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 
 ### SCR-setup First start
 - **Purpose:** connect the app to Riot once.
-- **Requirements:** SET-001, SET-002
+- **Requirements:** SET-001, SET-002, SET-022
 - **States:**
-  - **default:** short explanation, link to Riot's developer page, key field, button
+  - **default:** short explanation, link to Riot's developer page, key field, button; below them where the data is: only on this PC, the folder, what a backup is for, and a button that opens the folder
   - **loading:** button disabled, "Checking"
   - **error:** `setup.key.rejected` or `setup.key.notChecked` below the field; the input stays
 
@@ -81,12 +81,12 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 - **States:**
   - **default:** filters for period and queue at the top (the period as on SCR-statistics); the queue filter offers "Ranked 5s" and "Tournament" only when there are games of that kind; win rate, key numbers and highest rank on the picture of the most played champion, the rank being the one of the chosen queue and with "All queues" the highest of any queue, with its name; the name (on the own profile that of the main account, with the others below) with its level and the icon of the main account (or the first letter of the name), and every account box with its own level; below the head the box "Games played" with won and lost games for each week or month, its own switch for the queue, a table and the numbers beside it, also when the filters leave no game; queues and roles; seven of the most played champions with their mastery, or all; below them one row with the best champions (CR-0034); table of recent games; beside every KDA the kills, deaths and assists; beside the highest rank a box of the ranks seen, with the peak of this season, one line per season before (peak, end) and since when the app has been watching, and no box while nothing was ever seen; an old rank that counts shows its year, dimmed, here, on the account boxes and on the cards of Teams and Face-off (STAT-033)
   - **nothing matches the filters:** `stat.empty.filtered` with a button to show all games
-  - **empty:** the four cases of STAT-006, and "no games loaded yet" when the last update could not load any
+  - **empty:** the four cases of STAT-006, and "no games loaded yet" when the last update could not load any; without an account also where the data is, as on SCR-setup (SET-022)
   - **loading:** numbers of what is already there, with "100 of 1,000 loaded"
   - **offline:** same as default
 
 ### SCR-statistics Statistics
-- **Purpose:** where do my numbers come from, and against whom?
+- **Purpose:** where do my numbers come from, and against whom? Hidden until it is switched on in SCR-settings (SET-021)
 - **Requirements:** STAT-001, STAT-007 to STAT-009, STAT-012 to STAT-014, STAT-017, STAT-023
 - **States:**
   - **default:** filters for period, queue, role and own champion at the top. The period is one control that opens a small panel: 30 days, 60 days, this season, all games as single choices, below them one tick per stored season with its number of games; the control says what is chosen ("Season", "2026 + 2025"). While the current season has fewer than 20 games and the one before more, one line under the bar offers to take both (STAT-032), on SCR-overview, SCR-champion and SCR-profile too; hardest and best matchups with a choice of the kind of opponent; breakdown with a choice of the grouping
@@ -132,8 +132,8 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 - **Requirements:** CNTR-005, CNTR-006, CNTR-008 to CNTR-010, CNTR-012 to CNTR-016
 - **States:**
   - **no enemy chosen:** the page opens like this the first time, and after "Clear": role, search and the nine met most as pictures, and below them my champions of the role as blind picks; without a game only the search
-  - **default:** the enemy with a picture, and beside each other the role, "Choose another enemy" and "Clear"; the three best of the pool; the list; beside it the chosen row with its parts, a line to a guide, mark and note; whose results count at the top right, and as an orange label below the enemy
-  - **all players:** only public numbers; the parts name the own games as not counted
+  - **default:** the enemy with a picture, and beside each other the role, "Choose another enemy" and "Clear"; the three best of the pool; the list; beside it the chosen row with its parts, a line to a guide, mark and note; whose results count at the top right, and below the enemy as an orange label "Official statistics", with "+ my results" in green beside it when they count
+  - **official statistics:** only public numbers; the parts name the own games as not counted
   - **only my results:** no public column; champions never played into the enemy stand below the others without a win rate, and the parts name the public numbers as not counted; without any game into the enemy a sentence says so
   - **general counters:** the second tab, once an enemy is chosen: every champion of the role with everybody's numbers, my own ones marked; no choice of results and no orange label; the three best at the top
   - **general counters, loading:** a line that the numbers of this enemy are being loaded; the rows follow by themselves
@@ -147,10 +147,10 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 - **Reached from:** the sidebar, group "Champions", below "Counter pick"
 - **Requirements:** CNTR-017
 - **States:**
-  - **default:** at the top my lane, their picks (up to four, none for my lane, the jungler offered first) and a line that leads to the counter pick; the recommendation large, with every part of its number and up to two more good ones; below it the tabs "From my pool" and "In general" with a table: verdict (blind, ok, wait), chance to be countered, picked blind, one column per enemy pick, my results, total
+  - **default:** at the top my lane, "Enemy picks" (up to four, none for my lane, the jungler offered first) and a line that leads to the counter pick; the recommendation large, with every part of its number and up to two more good ones; below it the tabs "From my pool" and "In general" with a table: verdict (blind, ok, wait), chance to be countered, picked blind, one column per enemy pick, my results, total
   - **no good blind pick:** "No good blind pick", to pick late, and the one that loses least
   - **in general:** every champion of the lane without my results, those of my pool marked; a switch "All" or "In my pool"
-  - **no champion of mine in the lane:** a sentence says so, and "In general" is shown
+  - **no champion of mine in the lane:** "In general" is shown; "From my pool" is greyed out and says why when pointed at or reached by keyboard
   - **a pick entered for the lane chosen now:** it does not count and waits; the line under the picks names it
   - **too few public games:** "too few games", at the end, without a total
   - **numbers not loaded:** "not loaded", at the end; below the table how many there are
@@ -183,8 +183,8 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 - **States:**
   - **the second team has a match to come:** "Set live" in the head
   - **the live match is against a team shown:** "Back to the live match" in the head
-  - **default, one team:** on top the own team and a field for a second one, with the team of the next match as a button; below five parts, one at a time: "What we bring", "Champions", "Facts", "Players", "AI analysis"
-  - **two teams:** both on top in their colours, the second one with the next match and an X, always in the same size; the first part is "How we win" with a plan for each team, the five lanes, and what each team brings; "Champions" has the win rates of blind picks; "Include our results" at the top
+  - **default, one team:** on top the own team and a field for a second one, with the team of the next match as a button; below five parts, one at a time: "Players", "What we bring", "Champions", "Facts", "AI analysis"
+  - **two teams:** both on top in their colours, the second one with the next match and an X, always in the same size; the second part is "How we win" with a plan for each team, the five lanes, and what each team brings; "Champions" has the win rates of blind picks; "Include our results" at the top
   - **one team hidden:** the other one alone over the whole width, with a button that brings the hidden one back
   - **two enemy teams:** as above, with the names of both in place of "we"
   - **abilities not known:** a sentence in place of the plan and of what a team brings, the rest works
@@ -251,7 +251,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **no own team:** "Our players" says what is missing, with a button to SCR-teams
   - **offline:** same as default, with the patch of the numbers
 
-### SCR-maths How it is calculated
+### SCR-maths Maths
 - **Purpose:** where does this number come from, and how sure is it?
 - **Reached from:** the sidebar, area Team, heading "Library"
 - **Requirements:** SET-018, SET-019
@@ -261,7 +261,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 
 ### SCR-labels Champion labels
 - **Purpose:** what does the app think each champion can do, and is it right?
-- **Reached from:** the sidebar, area Team, heading "Library" (German "Bibliothek"). Under it stands what sets the system up and is not used from match to match; later also the rules between labels and "How it is calculated"
+- **Reached from:** the sidebar, area Team, heading "Library" (German "Bibliothek"). Under it stands what sets the system up and is not used from match to match; later also the rules between labels and "Maths"
 - **Requirements:** SCOUT-038 to SCOUT-041
 - **States:**
   - **default:** on the left the search and below it all labels with the number of their champions, in a list that scrolls by itself; on the right what was opened last, at first the label with the most champions. The head says how many changes were made by hand, with "Take back all"
@@ -274,9 +274,9 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 
 ### SCR-settings Settings
 - **Purpose:** change the key and the storage folder, see the sources in detail, read the Riot notice.
-- **Requirements:** SET-002, SET-005, SET-006, SET-009, SET-014, SET-017
+- **Requirements:** SET-002, SET-005, SET-006, SET-009, SET-014, SET-017, SET-021, SET-022
 - **States:**
-  - **default:** last four characters of the key with "Replace"; list of sources with last success, and the last error of those that fail; the buttons to the log file and "Copy for an AI"; notice
+  - **default:** last four characters of the key with "Replace"; where the data is and what a backup is for, with a button that opens the folder; a tick for the page "Statistics"; list of sources with last success, and the last error of those that fail; the buttons to the log file and "Copy for an AI"; notice
   - **error:** as in SCR-setup
 
 ### SCR-storage Change storage folder

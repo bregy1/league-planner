@@ -802,6 +802,9 @@ h1:focus-visible {
   border-radius: 3px;
   cursor: pointer;
 }
+.panel > .tick {
+  width: fit-content;
+}
 .filters select,
 .panel.flush > header select {
   padding: 0 6px;
@@ -1943,6 +1946,11 @@ h3 {
 }
 .alone ol {
   padding-inline-start: 18px;
+}
+.alone section > h2.place {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-strong);
 }
 .row {
   display: flex;

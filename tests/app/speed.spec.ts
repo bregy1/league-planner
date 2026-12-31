@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { openStore } from '../../src/data/store'
 import type { Role } from '../../src/core/match'
-import { connect, dataFile, launch, newFolder, startFakeRiot } from './helpers'
+import { connect, dataFile, launch, newFolder, showStatistics, startFakeRiot } from './helpers'
 import { seed, seedPublic } from './seed'
 import { openTeamPage, seedKits, seedTeams, type SeedTeam } from './teamSeed'
 
@@ -213,6 +213,7 @@ test('@spec NFR-PERF-001.S1 NFR-PERF-001.S2 NFR-PERF-001.S3 POOL-001 POOL-005 wi
   console.log(`accounts, ms: ${times.map(Math.round).join(' ')}`)
   expect(Math.max(...times)).toBeLessThan(200)
 
+  await showStatistics(page)
   await page.getByRole('button', { name: 'Statistics', exact: true }).click()
   await expect(page.locator('.breakdown')).toBeVisible()
   const own = page.getByLabel('Champion', { exact: true }).locator('option')

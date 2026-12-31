@@ -373,6 +373,11 @@ function start() {
     const file = logFile()
     if (file !== undefined) shell.showItemInFolder(file)
   })
+  // spec: SET-022.S1
+  handle('openData', nothing, async () => {
+    await ready
+    if (data) shell.showItemInFolder(dataFile(data.folder))
+  })
   /** What the report says about the stored data. Null when it cannot be read. */
   async function counted(): Promise<Stored | null> {
     await ready
@@ -530,6 +535,7 @@ function start() {
   handleData('moveAccount', z.tuple([id, z.number().int().nonnegative()]), (service, ...input) => service.moveAccount(...input))
   handleData('selectAccounts', z.tuple([z.array(id)]), (service, ...input) => service.selectAccounts(...input))
   handleData('update', nothing, (service) => service.update())
+  handleData('showStatistics', z.tuple([z.boolean()]), (service, ...input) => service.showStatistics(...input))
 
   openKnown()
   createWindow()

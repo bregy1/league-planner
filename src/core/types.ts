@@ -514,6 +514,8 @@ export type AppState =
       status: Status
       accounts: Account[]
       sync: SyncState
+      /** The page Statistics is in the sidebar. spec: SET-021 */
+      statistics: boolean
       /** The folder with the data. `standard` is the one in the Windows profile (SET-009). */
       storage: { folder: string; standard: boolean }
     }
@@ -795,6 +797,10 @@ export interface Api {
   tryAgain(): Promise<void>
   /** Shows the log file in the file manager (SET-014.S2). */
   openLog(): Promise<void>
+  /** Shows the data file in the file manager (SET-022.S1). */
+  openData(): Promise<void>
+  /** Whether the page Statistics is in the sidebar (SET-021). */
+  showStatistics(shown: boolean): Promise<void>
   /** Puts the report for an AI into the clipboard (SET-017). */
   copyLog(): Promise<void>
   /** The message about a crash is not shown any more (SET-016.S2). */

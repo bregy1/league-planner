@@ -31,6 +31,8 @@ const GROUPS: Record<Area, { name: string; pages: readonly Page[] }[]> = {
 
 interface Props {
   page: Page
+  /** Pages that are switched off in the settings. spec: SET-021 */
+  hidden: readonly Page[]
   /** A player in a tab or the live match has taken its place, so no page is the open one. */
   inTab: boolean
   /** A page was chosen here, and not by a button inside a page. */
@@ -59,9 +61,9 @@ interface Props {
   children: ReactNode
 }
 
-/** SCR-shell. spec: SET-003, SET-005, SET-012, SCOUT-021 */
+/** SCR-shell. spec: SET-003, SET-005, SET-012, SET-021, SCOUT-021 */
 export function Shell(props: Props) {
-  const { page, inTab, onPage, area, onArea, live, status, sync, locale, accounts, queue, highlighted, keyRejected, onSelect, onAdd, notice, main, profileAccounts, children } = props
+  const { page, hidden, inTab, onPage, area, onArea, live, status, sync, locale, accounts, queue, highlighted, keyRejected, onSelect, onAdd, notice, main, profileAccounts, children } = props
   const { t } = useTranslation()
   const entry = (target: Page, className?: string) => (
     <button
@@ -90,7 +92,7 @@ export function Shell(props: Props) {
         {GROUPS[area].map(({ name, pages }) => (
           <Fragment key={name}>
             <h2>{t(`nav.${name}`)}</h2>
-            {pages.map((each) => entry(each, 'nav'))}
+            {pages.filter((each) => !hidden.includes(each)).map((each) => entry(each, 'nav'))}
           </Fragment>
         ))}
         {area === 'solo' ? (

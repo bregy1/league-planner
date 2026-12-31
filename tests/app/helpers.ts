@@ -151,6 +151,9 @@ export async function addAccount(page: Page, riotId: string) {
   await dialog.getByRole('button', { name: 'Add', exact: true }).click()
 }
 
+/** The page Statistics is hidden until it is switched on in the settings. spec: SET-021 */
+export const showStatistics = (page: Page) => page.evaluate(() => window.api.showStatistics(true))
+
 /** Resolves when the running update has ended. */
 export async function updated(page: Page) {
   await expect(page.getByRole('contentinfo')).toContainText('Updated just now', { timeout: 20_000 })

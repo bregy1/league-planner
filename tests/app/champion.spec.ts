@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 import type { GameOptions } from '../fakeRiot'
-import { launch } from './helpers'
+import { launch, showStatistics } from './helpers'
 import { withGames } from './seed'
 
 const [AHRI, JINX] = [103, 222]
@@ -21,6 +21,8 @@ const arrived = (page: Page) => expect.poll(() => artwork(page).evaluate((image:
 
 test('@spec STAT-015.S1 STAT-015.S2 STAT-015.S3 STAT-015.S4 STAT-022.S1 STAT-007.S4 a champion opens in place from every table, also by keyboard', async () => {
   const { page, stop } = await withGames([...many(30, { championId: AHRI, role: 'MIDDLE' }), ...many(10, { championId: JINX, role: 'BOTTOM', queue: 440 })])
+  await showStatistics(page)
+  await expect(side(page).locator('.nav')).toHaveCount(6)
   const pages = await side(page).locator('.nav').allTextContents()
   expect(pages).toEqual(['Profile', 'Statistics', 'Champion pool', 'Counter pick', 'Blind pick', 'Reality check'])
   const marked = side(page).locator('[aria-current]')
@@ -104,6 +106,7 @@ test('@spec STAT-015.S3 SET-012.S2 the way back leads to the page as it was left
   await expect(clicked).toBeFocused()
 
   // The order and the filters of the statistics.
+  await showStatistics(page)
   await side(page).getByRole('button', { name: 'Statistics', exact: true }).click()
   const table = region(page, 'Breakdown')
   await filter(page, 'Role').selectOption('Bot')
@@ -216,6 +219,7 @@ test('@spec STAT-017.S1 STAT-017.S2 STAT-017.S3 STAT-017.S4 STAT-017.S7 STAT-017
   await expect(page.getByRole('button', { name: /^Show all/ })).toHaveCount(0)
 
   // On the statistics all my champions count, and the choice stays.
+  await showStatistics(page)
   await page.getByRole('button', { name: 'Statistics', exact: true }).click()
   await expect(heading(page)).toHaveText('Statistics')
   await expect(kind.locator('option:checked')).toHaveText('Enemy jungler')
@@ -228,6 +232,7 @@ test('@spec STAT-017.S1 STAT-017.S2 STAT-017.S3 STAT-017.S4 STAT-017.S7 STAT-017
 
 test('@spec STAT-015.S1 STAT-007.S5 a role chosen on the statistics does not empty a page opened from the overview', async () => {
   const { page, stop } = await withGames([...many(3, { championId: AHRI, role: 'MIDDLE' }), ...many(2, { championId: JINX, role: 'BOTTOM' })])
+  await showStatistics(page)
   await page.getByRole('button', { name: 'Statistics', exact: true }).click()
   await page.getByLabel('Role', { exact: true }).selectOption('Mid')
   await page.getByRole('button', { name: 'Profile' }).click()

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { openStore } from '../../src/data/store'
 import type { FakePlayer, FakeRiot, GameOptions } from '../fakeRiot'
-import { addAccount, connect, dataFile, launch, newFolder, startFakeRiot, updated } from './helpers'
+import { addAccount, connect, dataFile, launch, newFolder, showStatistics, startFakeRiot, updated } from './helpers'
 import { seed, withGames } from './seed'
 import { cardOf, chooseInMenu, dayIn, deleteTeam, enemyList, enterEnemy, namesIn, newTeam, openAnalysis, openPart, openSolo, openTeamPage, paste, pasteField, playersOf, say, seedTeams, shoot, teamLoaded, teamRow, withSeed } from './teamSeed'
 
@@ -181,6 +181,7 @@ test('@spec SCOUT-003.S1 SCOUT-003.S2 SCOUT-003.S3 SCOUT-032.S3 the own team wit
 
 /** Everything the pages of the area Solo show, without what only depends on the time. */
 async function soloPages(page: Page) {
+  await showStatistics(page)
   const shown: Record<string, string> = {}
   for (const name of ['Profile', 'Statistics', 'Champion pool', 'Counter pick']) {
     await openSolo(page, name)
@@ -505,6 +506,7 @@ test('@spec SCOUT-021.S1 SCOUT-021.S2 each area remembers its page', async () =>
   const nav = page.getByRole('navigation')
   const area = (name: string) => page.getByRole('group', { name: 'Area' }).getByRole('button', { name, exact: true })
   const title = (name: string) => page.getByRole('heading', { level: 1, name, exact: true })
+  await showStatistics(page)
   await nav.getByRole('button', { name: 'Statistics', exact: true }).click()
   await expect(nav.getByRole('checkbox', { name: /Eigener/ })).toBeVisible()
 

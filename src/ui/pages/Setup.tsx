@@ -1,8 +1,9 @@
 import { useTranslation } from 'react-i18next'
+import { DataPlace } from '../DataPlace'
 import { KeyForm } from '../KeyForm'
 
-/** SCR-setup. spec: SET-001 */
-export function Setup({ onSaved }: { onSaved(): void }) {
+/** SCR-setup. `folder`: where the data will be. spec: SET-001, SET-022 */
+export function Setup({ folder, onSaved }: { folder: string; onSaved(): void }) {
   const { t } = useTranslation()
   return (
     <main className="alone">
@@ -19,6 +20,8 @@ export function Setup({ onSaved }: { onSaved(): void }) {
         </button>
         <KeyForm onSaved={onSaved} />
         <p className="hint">{t('setup.hint')}</p>
+        <h2 className="place">{t('place.title')}</h2>
+        <DataPlace folder={folder} />
       </section>
     </main>
   )
