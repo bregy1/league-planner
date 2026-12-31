@@ -30,6 +30,7 @@ One canonical term per concept. The spec, code identifiers and UI text use these
 | Hardest and best matchups | The enemies the player wins least and most often against (STAT-017) | Matchups | *Matchups* | counters (for own games) |
 | Matchup | One own champion against an enemy, in the same role unless the page says otherwise | Matchup | *Matchup* | counter (for the pair) |
 | Merged value | A matchup value calculated from all sources together | Merged | *Zusammengeführt* | average |
+| OP pick | A champion that wins much over everybody in the current patch (DRAFT-019) | OP pick | *OP-Pick* | meta pick |
 | Own rating | How well the player says they play a champion, 1 to 5 | Own rating | *Eigene Einschätzung* | self skill |
 | Player | The person using the tool | Player | *Spieler* | user (in the UI) |
 | Region | The Riot server an account plays on, such as EUW | Region | *Region* | server, platform |
@@ -42,4 +43,5 @@ One canonical term per concept. The spec, code identifiers and UI text use these
 | Sync | Fetching new matches and ranks for the accounts | Update | *Aktualisieren* | crawl, scrape |
 | Share | Games on a champion out of all games of the player in the role | Share | *Anteil* | pick rate (that one is over everybody) |
 | Substitute | A player who is not in the first line-up | Substitute | *Ersatz* | sub (in the UI) |
+| Target ban | A ban against one player: it takes what that player would miss most (DRAFT-014) | Target ban | *Target Ban* | Bann |
 | Team | A group of players who share their champion pools | Team | *Team* | clan, group |

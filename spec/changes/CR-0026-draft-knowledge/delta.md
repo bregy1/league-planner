@@ -25,11 +25,11 @@
 
 ### DRAFT-021 What the last two bans are for
 - **Status:** approved · **Priority:** MVP · **Since:** CR-0026
-- **Requirement:** WHILE the fourth or fifth ban of ours is next, THE SYSTEM SHALL name the champions that would hurt our blind pick most, and those that are good against several of our picks.
+- **Requirement:** WHILE the fourth or fifth ban of ours is next, THE SYSTEM SHALL name the champions that would hurt our blind pick most, and those that are good into our picks together.
 - **Rationale:** The boss: "the 4th and 5th bans are something for our blind pick, or in some scenarios something which counters the whole team".
 - **Scenarios:**
-  - **S1** Given a blind lane in top or mid, then the champions their player of this role knows are listed by how far they are ahead of our best champion there, with the chance that they are taken.
-  - **S2** Given a champion of theirs that is ahead of three or more of our picks, then it is listed with whom it is good against.
+  - **S1** Given a blind lane in top or mid, then the champions their player of this role knows are listed by how far they are ahead of our best champion there, with the chance that they are taken. Our champions of the lane are ranked without the open opposing lane: own results, general strength and the points into their known picks.
+  - **S2** Given a champion that a player of theirs with an open role takes with a chance of 10% or more, whose matchups into our picks add up to 2 points or more, then it is listed as "into our comp" with the picks it is good against; how many of ours these are does not count.
   - **S3** Given nothing reaches 2 points, then the page says that no ban stands out (DRAFT-013).
   - **S4** Given their player of the role has picked already, then the lane is no longer protected.
   - **S5** Given the blind lane is support, then a ban protects it only from a chance of 50% on that our champion is countered; given jungle or bot, only from 65% on.

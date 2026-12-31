@@ -1458,3 +1458,141 @@ test('@spec NFR-INTL-001 MATCH-006 DRAFT-012 DRAFT-014 DRAFT-001 everything fits
   await shoot(app, page, 'draft-german')
   await stop()
 })
+
+/** The pictures and the check that everything fits, in both languages and both window sizes. */
+async function lookAt(app: ElectronApplication, page: Page, name: string) {
+  for (const [width, height] of [[1366, 768], [960, 600]] as const) {
+    await resize(app, width, height)
+    await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width)
+    expect(await cutOff(page), `${name} at ${width}`).toEqual([])
+    if (process.env.LTP_SHOTS) await page.screenshot({ path: `${process.env.LTP_SHOTS}/${name}-${width}.png` })
+  }
+  await resize(app, 1366, 768)
+}
+
+/** Their top and mid laner each have a champion that is far ahead of ours, and their mid is good into three others. */
+const PHASES: PublicPairs = [
+  ...PUBLIC.filter(([champion]) => champion !== SYLAS && champion !== AHRI),
+  [SYLAS, 'TOP', { ...even, [DARIUS]: [-4, -4] }],
+  [AHRI, 'MIDDLE', even],
+  [AHRI, 'BOTTOM', even],
+]
+async function seedPhases(games: SeedGame[], patch = '16.24') {
+  return withSeed(async (folder, riot) => {
+    await seedTeams(folder, riot, [ENEMY, OWN])
+    const played = { TOP: [DARIUS, AATROX, SYLAS, LEONA], JUNGLE: [LEE, WUKONG, JARVAN, LUX], MIDDLE: [VIKTOR, AHRI, ZED, SYNDRA], BOTTOM: [JINX, THRESH], UTILITY: [NUNU, LEBLANC] }
+    await seedPublic(folder, PHASES, { patch, played, rates: { [VIKTOR]: 54, [DARIUS]: 53.5, [NUNU]: 53, [LEE]: 52.8, [JINX]: 52.6, [ZED]: 52.4 } })
+    const opened = openStore(dataFile(folder), 'drizzle')
+    if (!opened.ok) throw new Error(opened.problem)
+    const at = Date.now()
+    const into: [number, Role][] = [[LUX, 'JUNGLE'], [JINX, 'BOTTOM'], [LEBLANC, 'UTILITY']]
+    const load = { askedAt: at, loadedAt: at, patch, games: 9_000, missing: false, newerSince: null }
+    const ourMids = [AHRI, SYNDRA, ZED].map((id): [number, Role] => [id, 'MIDDLE'])
+    const values = [...into, ...ourMids].map(([opponentId, opponentRole]) => ({ source: 'lolalytics' as const, championId: VIKTOR, role: 'MIDDLE' as const, opponentId, opponentRole, games: 9_000, edge: opponentRole === 'MIDDLE' ? 4.5 : 2 }))
+    await opened.store.savePublic({ ...load, source: 'lolalytics', championId: VIKTOR, role: 'MIDDLE' }, { values }, at)
+    opened.store.close()
+    await seedMatches(folder, ENEMY.name, [{ days: 7, games, fearless: false }])
+  })
+}
+
+/** Three bans and three picks each, then `more`. Who picks first is said by the game. */
+const afterFirstPicks = (ours: number[], theirs: number[], more: Entry[] = []): Entry[] => [...NO_BANS, ...picks('us', ...ours), ...picks('them', ...theirs), ...more]
+const blindRow = (page: Page) => page.locator('.blindRow')
+const lane = (page: Page, role: Role) => blindRow(page).getByRole('button', { name: say(`role.${role}`), exact: true })
+const listed = (page: Page, title: string) => page.getByRole('region', { name: title, exact: true })
+const protecting = (page: Page, role: Role) => listed(page, say('advice.protect', { role: say(`role.${role}`) }))
+
+test('@spec DRAFT-019.S1 DRAFT-019.S2 DRAFT-019.S3 DRAFT-014.S4 in the first three bans the strong champions of the patch, and what kind each ban is', async () => {
+  test.setTimeout(60_000)
+  const { app, page, stop } = await seedPhases([{}])
+  await openMatch(page)
+  const strong = listed(page, say('advice.strong'))
+  await expect(strong.locator('.line b')).toHaveText(['Viktor', 'Darius', 'Nunu & Willump', 'Lee Sin', 'Jinx'])
+  await expect(strong.locator('.line').first()).toContainText(new RegExp(`Mid.*${say('advice.strong.known.them')} Quarz.*53\\.6%`))
+  await expect(strong).toContainText(say('advice.strong.about'))
+  await expect(large(page).getByRole('heading')).toHaveText('Viktor')
+  await expect(large(page).locator('.tag')).toContainText([say('advice.kind.target'), say('advice.kind.op')])
+  await large(page).locator('.tag', { hasText: say('advice.kind.op') }).hover()
+  await expect(page.getByRole('tooltip')).toHaveText(say('advice.kind.op.meaning'))
+  await page.mouse.move(0, 0)
+  await lookAt(app, page, 'first-ban-en')
+  await showGerman(app, page)
+  await page.locator('[role=group] button', { hasText: /^Team$/ }).first().click()
+  await page.locator('nav button', { hasText: TEXTS.de['nav.matches']! }).click()
+  await page.locator('.history .end button').first().click()
+  await expect(page.locator('.blindRow')).toBeVisible()
+  await lookAt(app, page, 'first-ban-de')
+  // A banned one leaves its place to the next.
+  await page.getByRole('textbox', { name: TEXTS.de['match.type']!, exact: true }).fill('Viktor')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Yasuo')
+  await page.keyboard.press('Enter')
+  await expect(listed(page, TEXTS.de['advice.strong']!).locator('.line b')).toHaveText(['Darius', 'Nunu und Willump', 'Lee Sin', 'Jinx', 'Zed'].map((name) => new RegExp(name.replace(' und ', '.*'))))
+  await stop()
+})
+
+test('@spec DRAFT-020.S1 DRAFT-020.S2 DRAFT-020.S4 DRAFT-021.S1 DRAFT-021.S2 DRAFT-021.S3 the blind lane, and what the last two bans are for', async () => {
+  test.setTimeout(90_000)
+  const second = { first: 'them' as const, log: afterFirstPicks([LUX, JINX, LEBLANC], [WUKONG, THRESH, NUNU]) }
+  // We pick first: their fourth pick shows its role.
+  const fourth = [...bans(null, null, null, null).map((entry) => ({ ...entry, side: entry.side === 'us' ? ('them' as const) : ('us' as const) })), ...picks('them', DARIUS)]
+  const first = { log: afterFirstPicks([LUX, JINX, LEBLANC], [WUKONG, THRESH, NUNU], fourth) }
+  const nothing = { first: 'them' as const, log: afterFirstPicks([SYLAS, AHRI, LEBLANC], [AATROX, VIKTOR, LEONA]) }
+  const { app, page, stop } = await seedPhases([second, first, nothing])
+  await openMatch(page)
+  await expect(phase(page)).toContainText(turn('ban', 'us', 4))
+  await expect(blindRow(page).getByRole('button')).toHaveText([say('role.TOP'), say('role.MIDDLE')])
+  await expect(listed(page, say('advice.strong'))).toHaveCount(0)
+  await lane(page, 'MIDDLE').click()
+  await expect(lane(page, 'MIDDLE')).toHaveAttribute('aria-pressed', 'true')
+  await expect(blindRow(page)).toContainText(say('advice.blind.chosen'))
+  await expect(protecting(page, 'MIDDLE').locator('.line b')).toHaveText(['Viktor'])
+  await expect(protecting(page, 'MIDDLE')).toContainText(new RegExp(say('advice.protect.about', { champion: '(Ahri|Syndra|Zed)' })))
+  const comp = listed(page, say('advice.comp'))
+  await expect(comp.locator('.line b')).toHaveText(['Viktor'])
+  for (const name of ['LeBlanc', 'Lux', 'Jinx']) await expect(comp.locator('.line')).toContainText(name)
+  // Another lane: the bans follow at once, and it stays with the game.
+  await lane(page, 'TOP').focus()
+  await page.keyboard.press('Enter')
+  await expect(protecting(page, 'TOP').locator('.line b')).toHaveText(['Darius'])
+  await expect(protecting(page, 'MIDDLE')).toHaveCount(0)
+  await expect(blindRow(page)).toContainText(say('advice.blind.safest', { champion: 'Aatrox', share: say('can.under', { share: '5%' }) }))
+  await openGame(page, 2)
+  await openGame(page, 1)
+  await expect(lane(page, 'TOP')).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(() => page.evaluate(async () => (await window.api.getFixtures()).fixtures[0]!.games[0]!.blind)).toBe('TOP')
+  await lookAt(app, page, 'second-pick-ban4-en')
+
+  await openGame(page, 2)
+  await expect(phase(page)).toContainText(turn('pick', 'us', 4))
+  await expect(blindRow(page).getByRole('button')).toHaveCount(0)
+  await expect(blindRow(page)).toContainText(say('advice.blind.only', { role: say('role.TOP'), champion: 'Darius' }))
+  await expect(blindRow(page).locator('.only')).toHaveText(say('role.MIDDLE'))
+  await lookAt(app, page, 'first-pick-blind-en')
+
+  await openGame(page, 3)
+  await expect(blindRow(page).getByRole('button')).toHaveText([say('role.JUNGLE'), say('role.BOTTOM')])
+  await expect(page.locator('.advice').first()).toContainText(say('advice.ban.none'))
+  await expect(listed(page, say('advice.comp'))).toHaveCount(0)
+  await lookAt(app, page, 'ban4-nothing-en')
+
+  await showGerman(app, page)
+  await page.locator('[role=group] button', { hasText: /^Team$/ }).first().click()
+  await page.locator('nav button', { hasText: TEXTS.de['nav.matches']! }).click()
+  await page.locator('.history .end button').first().click()
+  for (const [game, name] of [[1, 'second-pick-ban4'], [2, 'first-pick-blind'], [3, 'ban4-nothing']] as const) {
+    const tab = page.locator('header.bar .tab > [aria-pressed]').nth(game - 1)
+    await tab.click()
+    await expect(tab).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.locator('.blindRow')).toBeVisible()
+    await lookAt(app, page, `${name}-de`)
+  }
+  await stop()
+})
+
+test('@spec DRAFT-019.S1 numbers of an older patch say which patch they are of', async () => {
+  const { page, stop } = await seedPhases([{}], '16.23')
+  await openMatch(page)
+  await expect(listed(page, say('advice.strong'))).toContainText(say('advice.strong.older', { patch: '16.23' }))
+  await stop()
+})

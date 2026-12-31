@@ -96,6 +96,14 @@ export function withEntered(advice: DraftAdvice, known: Fixture, fixture: Fixtur
     const theirs = places.them.find((place) => place.role === role)!.champion
     return isOpen('us', role) && (when === 'answer' ? theirs?.id === champion.id : !theirs && !taken.has(champion.id))
   }
+  const blind = () => {
+    if (!advice.blind || places.us.filter(({ champion }) => !champion).length < 2) return null
+    const lanes = advice.blind.lanes
+      .filter(({ role }) => isOpen('us', role) && isOpen('them', role))
+      .map((lane) => ({ ...lane, bans: lane.bans.filter(isLeft) }))
+    const proposed = advice.blind.proposed && lanes.some(({ role }) => role === advice.blind!.proposed!.role) ? advice.blind.proposed : null
+    return lanes.length > 0 ? { ...advice.blind, lanes, proposed } : null
+  }
   return {
     ...advice,
     ...{ next: nextStep(game), after: nextStep(game, 1), places },
@@ -105,6 +113,9 @@ export function withEntered(advice: DraftAdvice, known: Fixture, fixture: Fixtur
       .filter(({ role, best }) => isOpen('us', role) && (!best || isLeft(best)))
       .map((row) => ({ ...row, close: row.close.filter(isLeft), options: row.options.filter(isLeft) })),
     ban: advice.ban.filter((row) => isLeft(row) && isOpen('them', row.role)),
+    strong: advice.strong.filter(isLeft),
+    blind: blind(),
+    comp: advice.comp.filter((row) => isLeft(row) && isOpen('them', row.role)),
     risk: advice.risk.filter((row) => isLeft(row) && isOpen('us', row.role)),
     early: places.us.filter(({ champion }) => !champion).length < 2 ? [] : advice.early.filter(isStill),
     damage: { us: picked('us').length > 1 ? advice.damage.us : null, them: picked('them').length > 1 ? advice.damage.them : null },

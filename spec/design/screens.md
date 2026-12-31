@@ -202,9 +202,12 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-match Match with its draft
 - **Purpose:** what do we ban and pick now, against exactly this team?
 - **Reached from:** a match on SCR-matches; "Open the match" on SCR-facts (without a match it is "New match" and leads to SCR-matches)
-- **Requirements:** MATCH-002 to MATCH-004, MATCH-008 to MATCH-012, DRAFT-001 to DRAFT-007, DRAFT-009 to DRAFT-018, SCOUT-018, SCOUT-020
+- **Requirements:** MATCH-002 to MATCH-004, MATCH-008 to MATCH-012, DRAFT-001 to DRAFT-007, DRAFT-009 to DRAFT-021, SCOUT-018, SCOUT-020
 - **States:**
   - **default:** as in the champion select: our team on the left, theirs on the right, bans above, the picks in the order in which they were made; in the middle whose turn it is in the colour of that team with "Undo", the field for the next champion, and the advice, whose rows say which role can pick early and which should wait; the questions below
+  - **blind lane:** while two or more of our roles are open and at least one of them has no opponent yet, one row with a button for each such role (symbol and name), the proposed one pressed, and in a few words why; with only one such role, the role without a button. At our bans it stands above the advice, at picks below it
+  - **our bans 1 to 3:** the rows of the bans say their kind in short words ("target ban", "OP pick", "guards first pick"); below the large one a list "OP picks this patch" with role, games, who knows the champion, and the win rate of everybody; with older numbers it names their patch; without public numbers it is not there
+  - **our bans 4 and 5:** above the advice a list "Protect blind <lane>", which names our champion it protects ("answers to <champion>"), with what their player knows that is ahead of it, or a line that no ban stands out; below it, if anything, a list "Into our comp" with the picks each champion is good against, marked with their lane symbol
   - **nothing stands out:** a sentence in place of the advice
   - **draft complete:** both teams, the kind of damage, and the buttons for the result
   - **without a draft:** only the results, with a button to add the draft
