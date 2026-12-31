@@ -1,6 +1,6 @@
 # CR-0026 The draft knows its phases
 
-- **Type:** change · **Status:** draft · **Opened:** 2026-12-31
+- **Type:** change · **Status:** approved · **Opened:** 2026-12-31
 - **Intent:** The advice for bans follows how a draft really goes: first the strong champions of the patch and single players, later what would hurt our blind pick or the whole team.
 
 ## Why
@@ -39,3 +39,4 @@ The boss, 2026-12-31: "There are tons of junglers which can be first and blind p
 
 - 2026-12-31 written down from the message of the boss
 - 2026-12-31 corrected by the boss: no bans to protect jungle and bot, except where the counter rate is very high
+- 2026-12-31 approved: the boss described it and said "just keep on working, also with next steps" (2026-12-31); they look at it in the running app
