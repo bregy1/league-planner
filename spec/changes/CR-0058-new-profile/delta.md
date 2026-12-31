@@ -27,8 +27,8 @@
 
 ### STAT-037 Several accounts together
 - **Status:** approved · **Priority:** MVP · **Since:** CR-0058
-- **Requirement:** WHILE several accounts are chosen on a profile, THE SYSTEM SHALL show the page as "Combined accounts" (`profile.combined`), with only what is true of all of them together.
-- **Rationale:** The boss, 2026-12-31: "it is not ultimately clear that ALL ticked accounts come together. So we show this new design page if only 1 account is selected. For multiple accounts … basically the same page, just a little less, the specific account info we don't need."
+- **Requirement:** WHILE several accounts are chosen on a profile, THE SYSTEM SHALL show the page as "Combined accounts" (`profile.combined`), with only what is true of all of them together, and say in every box that its data is combined.
+- **Rationale:** The boss, 2026-12-31: "it is not ultimately clear that ALL ticked accounts come together. So we show this new design page if only 1 account is selected. For multiple accounts … basically the same page, just a little less, the specific account info we don't need." And: "use almost the same but give the info everywhere … User has to know this is combined data, that is the important part."
 - **Scenarios:**
   - **S1** Given three of four accounts are ticked, then the page is headed "Combined accounts", says "3 of 4 accounts" and names the three; there is no level, no picture of an account, no peak and no past season.
   - **S2** Given the ranks, then the highest current one of each queue stands there, one line each, with the name of its account; a queue without a rank is left out.
@@ -37,6 +37,7 @@
   - **S5** Given the name of an account on this page is clicked, then only this account is ticked, and the page shows it as STAT-035 says; "All" in the sidebar leads back.
   - **S6** Given a player of a team, then the name of the player stays the heading, and "Combined accounts" stands below it.
   - **S7** Given a profile with a single account, or one tick left, then nothing on the page says "combined", and the last games name no account.
+  - **S8** Given record, roles, champions and last games, then the head of each box carries the same mark, "Combined, 3 accounts" (`profile.combined.mark`), and pointing at it or reaching it by keyboard names the accounts. The box with the ranks says "Highest of 3 accounts" instead, because ranks cannot be added up.
 - **Depends on:** STAT-011, STAT-024, STAT-036, ACC-015
 
 ## MODIFIED
