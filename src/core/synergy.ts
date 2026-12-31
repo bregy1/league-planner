@@ -4,7 +4,7 @@ import { winRateAt } from './counters'
 import type { Role } from './match'
 import type { Game } from './stats'
 import type { TeamCheck } from './teamCheck'
-import type { Champion } from './types'
+import type { PublicState, Champion } from './types'
 
 /** With so many games the own result of a pair counts half. */
 export const SYNERGY_HALF = 2_000
@@ -75,7 +75,9 @@ export function pairRecords(stats: SynergyStat[], [first, second]: Lane): PairRe
   return [...found.values()]
 }
 
-export type Sureness = 'solid' | 'leaning' | 'luck'
+export type Sureness = 'solid' | 'leaning' | 'luck' | 'few'
+/** With fewer own games a pair is never called solid or leaning: the average of the labels could carry it alone. spec: SYN-002.S3, A-281 */
+export const FEW_PAIR = 500
 
 export interface Worked extends PairRecord {
   /** Win rate in percent that both champions have anyway. */
@@ -98,7 +100,23 @@ function below(z: number): number {
   return z < 0 ? tail : 1 - tail
 }
 
-export const sureness = (chance: number): Sureness => (chance >= SURE.solid ? 'solid' : chance >= SURE.leaning ? 'leaning' : 'luck')
+export const sureness = (chance: number, games: number): Sureness =>
+  games < FEW_PAIR ? 'few' : chance >= SURE.solid ? 'solid' : chance >= SURE.leaning ? 'leaning' : 'luck'
+
+/** Pairs that are no longer asked for leave the lists once their numbers are so old and there are newer ones. spec: SYN-003.S6, A-282 */
+export const STALE = 30 * 24 * 60 * 60 * 1000
+const later = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true }) > 0
+
+/** The stored numbers that still count. Without anything of a newer patch, all of them do (SYN-003.S3). */
+export function currentStats(
+  stats: SynergyStat[],
+  loads: { championId: number; role: Role; partnerRole: Role; loadedAt: number | null }[],
+  now: number,
+): SynergyStat[] {
+  const loaded = new Map(loads.map((load) => [`${load.championId} ${load.role} ${load.partnerRole}`, load.loadedAt ?? 0]))
+  const newest = stats.reduce((found, { patch }) => (later(patch, found) ? patch : found), '')
+  return stats.filter(({ championId, role, partnerRole, patch }) => !later(newest, patch) || now - (loaded.get(`${championId} ${role} ${partnerRole}`) ?? 0) <= STALE)
+}
 
 /** What two champions win anyway, from the points of each. */
 export const expectedRate = (a: number, b: number) => winRateAt(a + b)
@@ -280,6 +298,8 @@ export const DUO_QUEUES = ['all', 'solo', 'flex'] as const
 export type DuoQueue = (typeof DUO_QUEUES)[number]
 /** With fewer games a field has no colour. spec: SYN-008.S4 */
 export const DUO_COLOURED = 10
+/** So many games each needs without the other before the two together are compared with anything. spec: SYN-008.S2 */
+export const DUO_ALONE = 10
 
 export interface Tally {
   games: number
@@ -295,11 +315,12 @@ export interface Duo {
   together: Tally
   /** What each of the two wins without the other. */
   alone: [Tally, Tally]
-  /** In percent: the mean of both. Null: one of them never plays without the other. */
+  /** In percent: the mean of both. Null: one of them has fewer than DUO_ALONE games without the other. */
   expected: number | null
   /** In percent: the true value probably lies between these. Null without a game. */
   range: [number, number] | null
-  standsOut: boolean
+  /** Above or below what both win anyway, or neither for sure. Null: nothing to compare with. */
+  verdict: 'stands' | 'below' | 'luck' | null
 }
 export interface Group {
   players: number[]
@@ -339,10 +360,10 @@ export function duosOf(players: Played[][], queue: DuoQueue) {
       // In a game on opposite sides neither plays without the other.
       const alone = (mine: Map<string, Played>, theirs: Map<string, Played>) => recordOf(chosen([...mine.values()].filter((game) => !theirs.has(game.matchId))))
       const without: [Tally, Tally] = [alone(one, other), alone(other, one)]
-      const expected = without.every(({ games }) => games > 0) ? without.reduce((sum, { games, wins }) => sum + (50 * wins) / games, 0) : null
+      const expected = without.every(({ games }) => games >= DUO_ALONE) ? without.reduce((sum, { games, wins }) => sum + (50 * wins) / games, 0) : null
       const range = together.games > 0 ? rangeOf(together) : null
-      const standsOut = range !== null && expected !== null && range[0] > expected
-      duos.push({ a, b, solo: of('solo'), flex: of('flex'), together, alone: without, expected, range, standsOut })
+      const verdict = range === null || expected === null ? null : range[0] > expected ? 'stands' : range[1] < expected ? 'below' : 'luck'
+      duos.push({ a, b, solo: of('solo'), flex: of('flex'), together, alone: without, expected, range, verdict })
     }
   }
   /** spec: SYN-008.S5 — three and more of us, each set of them on its own. */
@@ -372,8 +393,12 @@ export interface SynergyNumbers {
   /** Champions of us whose pairs are not all there yet. */
   toCome: number
   loading: boolean
-  /** The oldest of the patches behind what is shown. Null: nothing is shown. */
+  /** The oldest and the newest of the patches behind what is shown. Null: nothing is shown. */
   patch: string | null
+  newest: string | null
+  /** There is a team of one's own, and there is at least an account or a team. */
+  team: boolean
+  entered: boolean
   /** The source failed at its last request. */
   failing: boolean
   /** Without a team and without a pool there is nobody to load for. */
@@ -392,6 +417,8 @@ export interface AnswerRow extends Omit<Answer, 'a' | 'b' | 'matchups'> {
   a: Champion
   b: Champion
   matchups: { ours: Champion; theirs: Champion; points: number | null }[]
+  /** So many of the four matchups have public numbers. */
+  known: number
   /** Nothing is loaded about these two together: what their labels say counts alone. */
   unknownPair: boolean
   rules: AnswerRule[]
@@ -440,6 +467,8 @@ export interface AnswersQuery {
   count: number
 }
 export interface AnswersPage {
+  /** Where the matchups are from. spec: SYN-004.S7 */
+  public: PublicState
   /** Null: nothing is known about any champion. */
   theirs: { a: Champion; b: Champion; labels: [string[], string[]]; together: number | null } | null
   choices: [Champion[], Champion[]]
@@ -456,6 +485,8 @@ export interface RulesPage {
 }
 
 export interface DuosPage {
+  /** Match histories of ours are still coming in. spec: SYN-008.S7 */
+  loading: boolean
   players: { id: string; name: string; games: number; wins: number }[]
   duos: Duo[]
   groups: Group[]

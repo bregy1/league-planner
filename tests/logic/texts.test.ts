@@ -179,8 +179,11 @@ it('@spec NFR-INTL-001 every text key that is put together while running exists'
     ...TEAM_CHECKS.flatMap((check) => [`syn.check.${check}`, `syn.check.${check}.said`]),
     ...BUILT_IN_RULES.map(({ id }) => `syn.rule.said.${id}`),
     ...['guides', 'own'].map((from) => `syn.rule.from.${from}`),
-    ...['solid', 'leaning', 'luck'].map((sure) => `syn.sure.${sure}`),
-    ...['nobody', 'toCome', 'ours', 'none'].map((why) => `syn.empty.${why}`),
+    ...['stands', 'below', 'luck'].map((verdict) => `syn.duo.${verdict}`),
+    ...['cc', 'starts', 'front', 'range'].flatMap((check) => [`lacks.${check}`, `advice.gap.${check}`, `advice.bring.${check}`]),
+    ...['physical', 'magic'].map((kind) => `lacks.damage.${kind}`),
+    ...['solid', 'leaning', 'luck', 'few'].map((sure) => `syn.sure.${sure}`),
+    ...['nobody', 'noTeam', 'notYet', 'toCome', 'ours', 'none'].map((why) => `syn.empty.${why}`),
     ...['they', 'we'].flatMap((side) => [`syn.rule.${side}.0`, `syn.rule.${side}.1`]),
     ...TOPICS.flatMap((topic) => [
       `maths.topic.${topic}`,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   againstLuck,
+  currentStats,
   answerTo,
   BUILT_IN_RULES,
   duosOf,
@@ -26,7 +27,7 @@ describe('pairs', () => {
     expect(list.map(({ a }) => a)).toEqual([3, 1])
     expect(list[0]!.together).toBeCloseTo(2.4, 1)
     expect(list[1]!.together).toBeCloseTo(0.2, 1)
-    expect([list[0]!, list[1]!].map(({ chance }) => sureness(chance))).toEqual(['solid', 'luck'])
+    expect([list[0]!, list[1]!].map(({ chance, games }) => sureness(chance, games))).toEqual(['solid', 'few'])
   })
 
   it('takes what both win anyway from the strength of each', () => {
@@ -140,7 +141,30 @@ describe('what a team should have', () => {
   })
 })
 
+it('@spec SYN-002.S3 with fewer than 500 own games a pair is never called solid or leaning, and keeps its place', () => {
+  expect([499, 500].map((games) => sureness(0.99, games))).toEqual(['few', 'solid'])
+  expect(sureness(0.8, 40)).toBe('few')
+})
+
+it('@spec SYN-003.S6 old numbers leave once there are numbers of a newer patch', () => {
+  const DAY = 24 * 60 * 60 * 1000
+  const stat = (championId: number, patch: string): SynergyStat => ({ championId, role: 'BOTTOM', partnerId: 9, partnerRole: 'UTILITY', games: 100, wins: 50, patch })
+  const load = (championId: number, days: number) => ({ championId, role: 'BOTTOM' as const, partnerRole: 'UTILITY' as const, loadedAt: 100 * DAY - days * DAY })
+  const left = (stats: SynergyStat[], ages: number[]) => currentStats(stats, stats.map((each, i) => load(each.championId, ages[i]!)), 100 * DAY).map(({ championId }) => championId)
+  expect(left([stat(1, '16.9'), stat(2, '16.10'), stat(3, '16.9')], [31, 1, 29])).toEqual([2, 3])
+  // Nothing newer: they stay, however old (SYN-003.S3).
+  expect(left([stat(1, '16.9'), stat(2, '16.9')], [90, 90])).toEqual([1, 2])
+})
+
 describe('our players together', () => {
+  it('@spec SYN-008.S2 nothing to compare with below 10 games of each without the other, and below is said too', () => {
+    const shared = Array.from({ length: 40 }, (_, i) => ({ matchId: `s${i}`, win: i < 10, queue: 'solo' as const }))
+    const alone = (who: string, count: number, wins: number) => Array.from({ length: count }, (_, i) => ({ matchId: `${who}${i}`, win: i < wins, queue: 'solo' as const }))
+    const duo = (count: number) => duosOf([[...shared, ...alone('a', count, count)], [...shared, ...alone('b', 10, 8)]], 'all').duos[0]!
+    expect(duo(9)).toMatchObject({ expected: null, verdict: null })
+    expect(duo(10)).toMatchObject({ expected: 90, verdict: 'below' })
+  })
+
   let next = 0
   const game = (matchId: string, win: boolean, queue: 'solo' | 'flex' | 'fives' = 'solo') => ({ matchId, win, queue })
   const games = (count: number, wins: number, queue: 'solo' | 'flex' = 'solo') => Array.from({ length: count }, (_, i) => game(`m${++next}`, i < wins, queue))
@@ -154,9 +178,9 @@ describe('our players together', () => {
     expect(duos[0]!.alone).toEqual([{ games: 20, wins: 10 }, { games: 30, wins: 15 }])
     expect(duos[0]!.expected).toBe(50)
     expect(duos[0]!.range![0]).toBeGreaterThan(55)
-    expect(duos[0]!.standsOut).toBe(true)
+    expect(duos[0]!.verdict).toBe('stands')
     const luck = duosOf([[...together, ...games(20, 14)], [...together, ...games(30, 21)]], 'all').duos[0]!
-    expect(luck.standsOut).toBe(false)
+    expect(luck.verdict).toBe('luck')
     expect(duosOf([together, together], 'flex').duos[0]!.together).toEqual({ games: 31, wins: 19 })
   })
 

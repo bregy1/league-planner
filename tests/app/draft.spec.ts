@@ -1738,3 +1738,30 @@ test('@spec SYN-010.S4 SYN-011.S1 SYN-011.S2 how a pick goes with ours, and what
   await shoot(app, page, 'draft-synergy-de')
   await stop()
 })
+
+test('@spec SYN-007.S1 SYN-007.S2 SYN-007.S3 SYN-007.S4 what our team lacks, as remarks in the draft', async () => {
+  const { app, page, stop } = await withSeed(async (folder, riot) => {
+    await seedTeams(folder, riot, [ENEMY, OWN])
+    await seedPublic(folder, PUBLIC)
+    // Four of ours with physical damage and without strong crowd control.
+    await seedMatches(folder, ENEMY.name, [{ days: 7, games: [{ log: [...NO_BANS, ...picks('us', JINX, DARIUS, LEE, ZED)] }] }])
+  })
+  await resize(app, 1366, 768)
+  await openMatch(page)
+  const lacks = page.getByRole('region', { name: say('lacks.title'), exact: true })
+  await expect(lacks).toContainText(say('lacks.noPoints'))
+  await expect(lacks).toContainText(say('lacks.damage.physical', { count: 4, names: '' }).replace(/[.:]\s*$/, ''))
+  await lacks.scrollIntoViewIfNeeded()
+  await shoot(app, page, 'draft-lacks')
+  expect(await cutOff(page)).toEqual([])
+
+  // Switched off on SCR-synergies, a check is not made here either.
+  const before = await lacks.locator('li').count()
+  await openTeamPage(page, 'Synergies')
+  await page.getByRole('group', { name: say('syn.parts') }).getByRole('button', { name: say('syn.part.rules'), exact: true }).click()
+  await page.getByRole('region', { name: say('syn.checks'), exact: true }).getByRole('checkbox', { name: say('syn.check.damage') }).uncheck()
+  await openMatch(page)
+  await expect(lacks.locator('li')).toHaveCount(before - 1)
+  await expect(lacks).not.toContainText('physical damage')
+  await stop()
+})

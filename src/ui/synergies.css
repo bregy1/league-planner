@@ -47,6 +47,13 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.synergies .rulesGrid > .checkedOnce {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.synergies .synTable th small.hint {
+  display: block;
+}
 .synergies .synTable {
   width: 100%;
   border-collapse: collapse;
@@ -315,4 +322,14 @@
 .synergies .duoOpen header .verdict.stands {
   font-weight: 600;
   color: var(--mine);
+}
+
+/* A name of 16 characters stays in one piece, a longer line breaks at its spaces. spec: SYN-008 */
+.synergies .matrix thead td:first-child {
+  width: calc(17ch + 22px);
+}
+.synergies .matrix thead th,
+.synergies .matrix tbody th {
+  white-space: normal;
+  overflow-wrap: break-word;
 }

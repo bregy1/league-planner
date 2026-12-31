@@ -106,7 +106,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
       wanted: (strength) => wantedCounters(store, strength, clock.now()),
       partners: (strength) => wantedPartners(store, strength, clock.now()),
     })
-    const synergies = createSynergies({ store, counterLoad, clock, shipped })
+    const synergies = createSynergies({ store, counterLoad, teamLoad: { state: () => world.teamLoad.state() }, clock, shipped })
     const startLoad = () => {
       if (withSources) counterLoad.start()
     }

@@ -255,7 +255,7 @@ export function createComparison({ store, sync, teamLoad, counterLoad, clock, sh
       // Without the enemy there is no advice, only the places and the steps.
       const lanes: AdviceInput['lanes'] = enemy ? both.lanes : []
       const known = { ...both.known, lanes, ownResults }
-      const advice = adviseDraft({ fixture, number, ...known, damage: await damageShares(), synergy: await draftSynergy(store, shipped) })
+      const advice = adviseDraft({ fixture, number, ...known, damage: await damageShares(), synergy: await draftSynergy(store, shipped, clock.now()) })
       let comparison: ComparisonPage | null = null
       if (enemy && own) comparison = { kind: 'comparison', ...(await compare(enemy, own, enemies, both, takenIn(fixture, number))) }
       const { kits, changes } = await labelled()

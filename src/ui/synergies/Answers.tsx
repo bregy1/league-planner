@@ -3,8 +3,9 @@ import { PAGE, type AnswerRow } from '../../core/synergy'
 import type { Champion } from '../../core/types'
 import { Portrait } from '../Champion'
 import { Choice } from '../Choice'
+import { PublicSources } from '../PublicNumbers'
 import { useAnswer } from '../useAnswer'
-import { Chip, emptyReason, Filters, Labels, More, Numbers, Signed, Two, useLabelName, type Shared } from './common'
+import { Chip, emptyReason, Filters, Labels, More, Numbers, Signed, TogetherHead, Two, useLabelName, type Shared } from './common'
 
 /** spec: SYN-004 */
 export function Answers({ view, onView, locale, attempt, labels, changes }: Shared) {
@@ -74,7 +75,9 @@ export function Answers({ view, onView, locale, attempt, labels, changes }: Shar
                   <th>{t('syn.column.pair')}</th>
                   <th className="number">{t('syn.column.total')}</th>
                   <th className="number">{t('syn.column.against')}</th>
-                  <th className="number">{t('syn.column.together')}</th>
+                  <th className="number">
+                    <TogetherHead />
+                  </th>
                   <th>{t('syn.column.matchups')}</th>
                   <th>{t('syn.column.rule')}</th>
                 </tr>
@@ -89,6 +92,9 @@ export function Answers({ view, onView, locale, attempt, labels, changes }: Shar
           </>
         )}
       </section>
+      <p className="hint">{t('syn.strength')}</p>
+      {/* spec: SYN-004.S7 */}
+      <PublicSources state={page.public} patch={null} />
     </>
   )
 }
@@ -100,6 +106,7 @@ function Answering({ row, locale, attempt, labelName }: { row: AnswerRow; locale
       <th scope="row">
         <Two a={row.a} b={row.b} attempt={attempt} />
         {row.unknownPair && <small className="hint">{t('syn.pair.unknown')}</small>}
+        {row.known < 3 && <small className="hint">{t('syn.answering.known', { n: row.known })}</small>}
       </th>
       <td className="number total">
         <Signed value={row.total} locale={locale} />

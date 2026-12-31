@@ -129,6 +129,61 @@ it('@spec SYN-003.S5 after two weeks the thin answer is taken, and an empty one 
   expect((await pairs()).rows).toEqual([])
 })
 
+it('@spec SYN-003.S7 no question about pairs twice within a day, also when the patch changes its name', async () => {
+  await botLane()
+  const first = asked().length
+  world.riot.patch = '16.25.1'
+  world.pass(HOUR)
+  await world.update()
+  expect(asked()).toHaveLength(first)
+  world.pass(DAY)
+  await world.update()
+  expect(asked()).toHaveLength(2 * first)
+})
+
+/** Public numbers of one champion against others, in points. */
+async function matchups(championId: number, role: Role, against: [number, Role][], edge: number, source: 'lolalytics' | 'opgg' = 'lolalytics') {
+  const values = against.map(([opponentId, opponentRole]) => ({ source, championId, role, opponentId, opponentRole, games: 100_000, edge }))
+  await world.store.savePublic({ source, championId, role, askedAt: world.now(), loadedAt: world.now(), patch: '16.24', games: 400_000, missing: false, newerSince: null }, { values }, world.now())
+}
+
+it('@spec SYN-004.S5 a pair with fewer than three matchups known stands below the others, however high its sum', async () => {
+  await botLane()
+  // Champions nobody of us asks about, so only what is written here is known.
+  const them: [number, Role][] = [[DARIUS, 'BOTTOM'], [AHRI, 'UTILITY']]
+  // Thresh is badly off into both, so is Jinx; nothing at all is known about Leona.
+  await matchups(JINX, 'BOTTOM', them, -5)
+  await matchups(THRESH, 'UTILITY', them, -5)
+  // Nothing is left of what was loaded about Leona, from neither source.
+  for (const source of ['lolalytics', 'opgg'] as const) await matchups(LEONA, 'UTILITY', [], 0, source)
+  const { rows } = await world.synergies.getSynergyAnswers({ lane: 'BOTTOM+UTILITY', theirs: [DARIUS, AHRI], ours: true, count: 10 })
+  expect(rows.map(({ a, b, known }) => [a.id, b.id, known])).toEqual([
+    [JINX, THRESH, 4],
+    [JINX, LEONA, 2],
+  ])
+  expect(rows[1]!.total).toBeGreaterThan(rows[0]!.total)
+})
+
+it('@spec SYN-004.S6 beside a chosen pair the answers follow "What we can play"', async () => {
+  world.sources.synergy(JINX, 'BOTTOM', THRESH, 'UTILITY', 54, 2_000)
+  world.sources.synergy(THRESH, 'UTILITY', AATROX, 'BOTTOM', 58, 8_000)
+  world.sources.synergy(LEONA, 'UTILITY', ZED, 'BOTTOM', 55, 8_000)
+  await botLane()
+  const beside = async (ours: boolean) => (await pairs({ ours, chosen: [JINX, THRESH] })).chosen!.answers.map(({ a, b }) => [a.id, b.id])
+  expect(await beside(false)).toContainEqual([ZED, LEONA])
+  // Our only other carry is Jinx, who is theirs here.
+  expect(await beside(true)).toEqual([])
+})
+
+it('@spec SYN-001.S4 the page knows why a list is empty', async () => {
+  const numbers = async () => (await pairs({ ours: true })).numbers
+  const me = world.riot.player('Rowan')
+  expect(await numbers()).toMatchObject({ team: false, entered: false })
+  await world.add('Rowan#EUW')
+  expect(await numbers()).toMatchObject({ team: false, entered: true, wanted: 0 })
+  expect(me).toBeDefined()
+})
+
 it('@spec SYN-002.S3 @spec SYN-003.S2 a pair answered for one of its champions counts', async () => {
   world.sources.synergy(THRESH, 'UTILITY', AATROX, 'BOTTOM', 55, 4_000)
   world.sources.synergy(JINX, 'BOTTOM', THRESH, 'UTILITY', 53, 8_000)

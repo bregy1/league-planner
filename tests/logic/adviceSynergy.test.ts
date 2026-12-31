@@ -181,3 +181,27 @@ describe('what would fit for them', () => {
     expect(bestForThem([two[0]!, row('Nami', { with: -0.1, into: null, byLabels: false })], false)).toBeNull()
   })
 })
+
+describe('what our team lacks', () => {
+  const four = (change: Partial<Setting> = {}): Setting => ({
+    log: pick('us', 'Gnar', 'Vi', 'Ahri', 'Jinx'),
+    roles: { Gnar: 'TOP', Vi: 'JUNGLE', Ahri: 'MIDDLE', Jinx: 'BOTTOM' },
+    labels: { Gnar: ['damage-physical', 'front'], Vi: ['damage-physical', 'fight'], Ahri: ['damage-magic', 'afar'], Jinx: ['damage-physical'] },
+    ...change,
+  })
+  const lacks = (setting: Setting) => advise(setting).lacks
+
+  it('@spec SYN-007.S1 four picks without strong crowd control: the open support can still bring it', () => {
+    expect(lacks(four())).toMatchObject([{ check: 'cc', canStill: ['UTILITY'] }])
+  })
+
+  it('@spec SYN-007.S2 four with the same kind of damage are said', () => {
+    const labels = { ...four().labels, Ahri: ['damage-physical', 'afar'] }
+    expect(lacks(four({ labels }))).toContainEqual(expect.objectContaining({ check: 'damage', kind: 'physical', champions: ['Gnar', 'Vi', 'Ahri', 'Jinx'].map(id) }))
+  })
+
+  it('@spec SYN-007.S3 @spec SYN-007 a check that is switched off is not there, and nothing before our first pick', () => {
+    expect(lacks(four({ synergy: { off: new Set(['cc']) } }))).toEqual([])
+    expect(lacks(four({ log: [] }))).toEqual([])
+  })
+})

@@ -174,7 +174,7 @@ export interface SeedTeam {
   inDays?: number | null
   players: SeedPlayer[]
   /** Games that two of the players played on one side, each in the own role. */
-  together?: { players: [string, string]; champions: [number, number]; games: number; wins: number }[]
+  together?: { players: string[]; champions: number[]; games: number; wins: number }[]
 }
 
 const solo = ({ tier, rank, leaguePoints }: NonNullable<FakePlayer['rank']>) => ({ solo: { tier, division: rank, points: leaguePoints } })

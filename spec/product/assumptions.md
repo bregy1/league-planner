@@ -243,4 +243,8 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-278 | The reasons stand at the first champion of a role; a champion further behind only gets a remark for a gap, not for a rule | SYN-010.S2, "a reason is only shown when it changes something" | Small |
 | A-279 | "Best for them" compares the champions listed for one role, at least two | SYN-011.S4 | Small |
 | A-280 | Bans, what they could take from us and the blind lane count no points of pairs | SYN-010 names the advice of DRAFT-012 only | Medium |
+| A-281 | A pair with fewer than 500 own games is called "few games", never solid or leaning; the order does not change | The average of the labels alone could make it "solid"; a judgement | Small |
+| A-282 | "Newer" numbers are any stored pair numbers of a later patch, not only of the same champion; 30 days count from the load | SYN-003.S6 | Small |
+| A-283 | "2 of 4 matchups known" is said for pairs with fewer than three, the ones that stand below | SYN-004.S5 | Small |
+| A-284 | The remarks of what our team lacks stand in the draft from our first pick on, only what is missing, and name all our open roles as those that can still bring it; also after the last pick | SYN-007, as in the preview | Small |
 | A-273 | On "Blind pick" the best total is recommended, not the champion countered least; only "wait" (65% or more countered) is never recommended | The total already contains what a counter costs. With a copy of real data the old order named a champion with 73 games and 48.7% before the main with 362 games and 50.4% | Small |

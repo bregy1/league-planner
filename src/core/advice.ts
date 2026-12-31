@@ -6,7 +6,7 @@ import { goneBefore, nextStep, takenIn, type Fixture, type Side } from './fixtur
 import { ROLES, type Role } from './match'
 import { FEW } from './stats'
 import { ruleMet, type AnswerRule, type PairPoints } from './synergy'
-import { CHECK_LABELS, checkTeam, type TeamCheck } from './teamCheck'
+import { CHECK_LABELS, checkTeam, type Checked, type TeamCheck } from './teamCheck'
 import { TIE, type Champion } from './types'
 
 /** Win rate points from which on a champion is ahead (DRAFT-013, ADR-0010). */
@@ -231,6 +231,8 @@ export interface DraftAdvice {
   bans: Record<Side, (Champion | null)[]>
   /** Picked in an earlier game of the match, while fearless is on. */
   gone: Champion[]
+  /** What our picks lack of what a team should have, without points. Empty before our first pick. spec: SYN-007 */
+  lacks: Checked[]
   /** Our open roles, in the order of the roles. */
   picks: RoleAdvice[]
   /** Those to pick early first, then those that can answer, then those that wait. Empty with fewer than two open roles. */
@@ -836,6 +838,14 @@ export function adviseDraft(input: AdviceInput): DraftAdvice {
     gone: goneBefore(fixture, number).map(championOf),
     picks,
     early: earlyOf(picks, foesOf(them)),
+    lacks:
+      synergy && ourPicks.length > 0
+        ? checkTeam(
+            ourPicks.map(({ champion }) => ({ champion: champion.id, labels: synergy.labels(champion.id) })),
+            ours.map(({ seat }) => seat.role),
+            synergy.off,
+          ).filter(({ ok }) => !ok)
+        : [],
     ban,
     strong,
     blind,

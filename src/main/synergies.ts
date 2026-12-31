@@ -8,6 +8,7 @@ import { ROLES, type Role } from '../core/match'
 import { patchName } from '../core/rules'
 import {
   againstLuck,
+  currentStats,
   answerTo,
   BUILT_IN_RULES,
   duosOf,
@@ -41,15 +42,19 @@ import type { Store } from '../data/store'
 import type { Clock } from '../sources/limiter'
 import type { CounterLoad } from './counterLoad'
 import { championLabels } from './labels'
-import { knownChampions, membersOfTeam, type Member } from './roster'
-import { wantedPartners } from './service'
+import { knownChampions, membersOfTeam, outstanding, type Member } from './roster'
+import { publicStateOf, wantedPartners } from './service'
+import type { TeamLoad } from './teamLoad'
 
+/** spec: SYN-004.S5 */
+const ENOUGH_MATCHUPS = 3
 /** So many answers stand beside a chosen pair. */
 const BESIDE = 3
 
 interface Parts {
   store: Store
   counterLoad: Pick<CounterLoad, 'isRunning' | 'isLoadingPairs'>
+  teamLoad: Pick<TeamLoad, 'state'>
   clock: Clock
   /** What champions can do, as it comes with the app (SCOUT-028.S4). */
   shipped: DatedKit[]
@@ -62,11 +67,11 @@ async function rulesOf(store: Store) {
 }
 
 /** What the draft needs about champions of one team, read once for a page. spec: SYN-010, SYN-011 */
-export async function draftSynergy(store: Store, shipped: DatedKit[]): Promise<DraftSynergy> {
+export async function draftSynergy(store: Store, shipped: DatedKit[], now: number): Promise<DraftSynergy> {
   const strength = strengths(await store.championStats())
   const labels = await championLabels(store, shipped)
   return {
-    pair: pairPointsOf({ stats: await store.synergyStats(), labels, strength: (id, role) => strength.of(id, role) }),
+    pair: pairPointsOf({ stats: await statsNow(store, now), labels, strength: (id, role) => strength.of(id, role) }),
     labels,
     off: new Set(await store.checksOff()),
     rules: await rulesOf(store),
@@ -75,7 +80,10 @@ export async function draftSynergy(store: Store, shipped: DatedKit[]): Promise<D
 
 const byName = (a: Champion, b: Champion) => a.name.localeCompare(b.name)
 
-export function createSynergies({ store, counterLoad, clock, shipped }: Parts) {
+/** The stored numbers of pairs that still count. */
+const statsNow = async (store: Store, now: number) => currentStats(await store.synergyStats(), await store.synergyLoads(), now)
+
+export function createSynergies({ store, counterLoad, teamLoad, clock, shipped }: Parts) {
   async function ownMembers(): Promise<Member[] | null> {
     const own = (await store.teams.list()).find(({ kind }) => kind === 'own')
     return own ? membersOfTeam(store, own) : null
@@ -84,11 +92,11 @@ export function createSynergies({ store, counterLoad, clock, shipped }: Parts) {
   const rules = () => rulesOf(store)
 
   /** spec: SYN-003.S2 to SYN-003.S4 — what is still to come, and where the shown numbers are from. */
-  async function numbersOf(patches: string[]): Promise<SynergyNumbers> {
+  async function numbersOf(patches: string[], members: Member[] | null): Promise<SynergyNumbers> {
     const sources = await store.sources()
     const version = sources.find(({ source }) => source === 'dataDragon')?.version
     const patch = version ? patchName(version) : null
-    const wanted = await wantedPartners(store, strengths(await store.championStats()), clock.now())
+    const wanted = await wantedPartners(store, strengths(await store.championStats()), clock.now(), members)
     const loads = new Set(
       (await store.synergyLoads())
         // spec: SYN-003.S5 — an answer that left the stored one in place is an answer too.
@@ -97,24 +105,29 @@ export function createSynergies({ store, counterLoad, clock, shipped }: Parts) {
     )
     const open = wanted.filter(({ championId, role }) => ROLES.some((partner) => partner !== role && !loads.has(`${championId} ${role} ${partner}`)))
     const opgg = sources.find(({ source }) => source === 'opgg')
+    const inOrder = patches.toSorted((a, b) => a.localeCompare(b, undefined, { numeric: true }))
     return {
       toCome: new Set(open.map(({ championId }) => championId)).size,
       wanted: new Set(wanted.map(({ championId }) => championId)).size,
       loading: counterLoad.isRunning() || counterLoad.isLoadingPairs(),
-      patch: patches.toSorted((a, b) => a.localeCompare(b, undefined, { numeric: true }))[0] ?? null,
+      patch: inOrder[0] ?? null,
+      newest: inOrder.at(-1) ?? null,
+      team: members !== null,
+      entered: members !== null || (await store.accounts()).some(({ removedAt }) => removedAt === null),
       failing: opgg !== undefined && (opgg.lastErrorAt ?? 0) > (opgg.lastSuccessAt ?? 0),
     }
   }
 
   /** Everything about the pairs of two roles, prepared once for a page. */
   async function prepare(lane: Lane) {
-    const records = pairRecords(await store.synergyStats(), lane)
+    const records = pairRecords(await statsNow(store, clock.now()), lane)
     const strength = strengths(await store.championStats())
     const labels = await championLabels(store, shipped)
     const { list, byLabels } = workOut({ records, lane, labels, strength: (id, role) => strength.of(id, role) })
     const names = new Map((await store.champions()).map((champion) => [champion.id, champion]))
     const champion = (id: number): Champion => names.get(id) ?? { id, name: `#${id}` }
-    const members = (await ownMembers()) ?? []
+    const found = await ownMembers()
+    const members = found ?? []
     const known: Set<number>[] = [new Set(), new Set()]
     for (const member of members) {
       const at = lane.indexOf(member.place.role as never)
@@ -127,9 +140,9 @@ export function createSynergies({ store, counterLoad, clock, shipped }: Parts) {
       labels: [fightLabels(labels(a)), fightLabels(labels(b))],
       together: Math.round(10 * together) / 10 + 0,
       games,
-      sure: sureness(chance),
+      sure: sureness(chance, games),
     })
-    return { lane, list, byLabels, strength, labels, champion, members, known: known as [Set<number>, Set<number>], row, patches: list.map(({ patch }) => patch) }
+    return { lane, list, byLabels, strength, labels, champion, members, team: found, known: known as [Set<number>, Set<number>], row, patches: list.map(({ patch }) => patch) }
   }
   type Prepared = Awaited<ReturnType<typeof prepare>>
 
@@ -152,16 +165,19 @@ export function createSynergies({ store, counterLoad, clock, shipped }: Parts) {
         answer: answer.answer,
         together: answer.together,
         total: answer.total,
+        known: answer.matchups.filter(({ points }) => points !== null).length,
         unknownPair: !pair,
         // spec: SYN-004.S3 — a rule is named and changes neither the points nor the order.
         rules: all.filter((rule) => ruleMet(rule, theirLabels, [labels(a), labels(b)])),
       }
     })
-    return found.sort((x, y) => y.total - x.total || y.together - x.together || byName(x.a, y.a) || byName(x.b, y.b))
+    // spec: SYN-004.S5 — with fewer than three of the four matchups known, a pair stands below the others.
+    const enough = (row: AnswerRow) => Number(row.known >= ENOUGH_MATCHUPS)
+    return found.sort((x, y) => enough(y) - enough(x) || y.total - x.total || y.together - x.together || byName(x.a, y.a) || byName(x.b, y.b))
   }
 
   /** spec: SYN-002.S6 — the steps of the number, what answers the pair, and who of us can play it. */
-  async function chosenOf(prepared: Prepared, pair: Worked): Promise<ChosenPair> {
+  async function chosenOf(prepared: Prepared, pair: Worked, ours: boolean): Promise<ChosenPair> {
     const { lane, members, row } = prepared
     const one = (value: number) => Math.round(10 * value) / 10 + 0
     const playersOf = (role: Role, championId: number): PairPlayer[] =>
@@ -179,7 +195,7 @@ export function createSynergies({ store, counterLoad, clock, shipped }: Parts) {
       byLabels: one(pair.byLabels),
       share: Math.round(100 * pair.share),
       chance: Math.round(100 * pair.chance),
-      answers: (await answers(prepared, [pair.a, pair.b], false)).slice(0, BESIDE),
+      answers: (await answers(prepared, [pair.a, pair.b], ours)).slice(0, BESIDE),
       players: [playersOf(lane[0], pair.a), playersOf(lane[1], pair.b)],
     }
   }
@@ -199,8 +215,8 @@ export function createSynergies({ store, counterLoad, clock, shipped }: Parts) {
         total: all.length,
         champions: [...new Set(list.flatMap(({ a, b }) => [a, b]))].map(champion).sort(byName),
         luck: againstLuck(list),
-        chosen: chosen ? await chosenOf(prepared, chosen) : null,
-        numbers: await numbersOf(patches),
+        chosen: chosen ? await chosenOf(prepared, chosen, query.ours) : null,
+        numbers: await numbersOf(patches, prepared.team),
       }
     },
 
@@ -215,10 +231,13 @@ export function createSynergies({ store, counterLoad, clock, shipped }: Parts) {
       // At first their best pair.
       const first = list[0] ? ([list[0].a, list[0].b] as const) : ([choices[0][0]?.id, choices[1].find((each) => each.id !== choices[0][0]?.id)?.id] as const)
       const asked = query.theirs && offered(query.theirs[0], 0) && offered(query.theirs[1], 1) && query.theirs[0] !== query.theirs[1] ? query.theirs : first
-      const numbers = await numbersOf(patches)
+      const numbers = await numbersOf(patches, prepared.team)
       const [a, b] = asked
-      if (a === undefined || b === undefined) return { theirs: null, choices, rows: [], total: 0, numbers }
+      const sourcesFor = (shown: { champion: Champion; role: Role }[]) => publicStateOf(store, counterLoad.isRunning(), [], shown)
+      if (a === undefined || b === undefined) return { theirs: null, choices, rows: [], total: 0, numbers, public: await sourcesFor([]) }
       const found = await answers(prepared, [a, b], query.ours)
+      const shown = found.slice(0, query.count).flatMap((row) => [{ champion: row.a, role: lane[0] }, { champion: row.b, role: lane[1] }])
+      shown.push({ champion: champion(a), role: lane[0] }, { champion: champion(b), role: lane[1] })
       const pair = list.find((each) => each.a === a && each.b === b)
       return {
         theirs: { a: champion(a), b: champion(b), labels: [fightLabels(labels(a)), fightLabels(labels(b))], together: pair ? Math.round(10 * pair.together) / 10 + 0 : null },
@@ -226,6 +245,7 @@ export function createSynergies({ store, counterLoad, clock, shipped }: Parts) {
         rows: found.slice(0, query.count),
         total: found.length,
         numbers,
+        public: await sourcesFor(shown),
       }
     },
 
@@ -271,7 +291,10 @@ export function createSynergies({ store, counterLoad, clock, shipped }: Parts) {
       const members = await ownMembers()
       if (!members) return null
       const { each, duos, groups } = duosOf(members.map(({ games }) => games), queue)
-      return { players: members.map(({ player }, i) => ({ id: player.id, name: player.name, ...each[i]! })), duos, groups }
+      const { accounts } = await teamLoad.state()
+      let loading = false
+      for (const member of members) loading ||= (await outstanding(store, member, accounts)).left
+      return { players: members.map(({ player }, i) => ({ id: player.id, name: player.name, ...each[i]! })), duos, groups, loading }
     },
   }
 }

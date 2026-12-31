@@ -99,9 +99,11 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, part
   /** Pairs: once for each patch; thin numbers again after three days; after a failure the next day. spec: SYN-003 */
   function pairsDue({ askedAt, loadedAt, patch: had, newerSince }: SynergyLoad, patch: string): boolean {
     const since = clock.now() - askedAt
+    // spec: SYN-003.S7, ADR-0003 — no question twice within a day, also when the patch changes its name.
+    if (since < DAY) return false
     // spec: SYN-003.S5
     if (newerSince !== null) return since >= OLD
-    return loadedAt !== null && loadedAt >= askedAt ? had !== patch : since >= DAY
+    return loadedAt !== null && loadedAt >= askedAt ? had !== patch : true
   }
 
   /** spec: CNTR-002 */

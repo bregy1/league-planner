@@ -32,6 +32,8 @@ export function Players(props: Shared & { onTeams(): void }) {
           ))}
         </div>
       </div>
+      {/* spec: SYN-008.S7 */}
+      {page.loading && <p role="status">{t('syn.players.loading')}</p>}
       <Matrix page={page} {...props} />
       {/* spec: SYN-008.S6 */}
       <p className="hint advice">{t('syn.players.noAdvice')}</p>
@@ -161,7 +163,7 @@ function Pair({ duo, page, view, locale }: { duo: Duo; page: DuosPage; view: Sha
     <section className="panel flush duoOpen" aria-label={t('syn.duo', { a, b })}>
       <header>
         <h2>{t('syn.duo', { a, b })}</h2>
-        {together.games > 0 && expected !== null && <span className={`verdict ${duo.standsOut ? 'stands' : ''}`}>{t(duo.standsOut ? 'syn.duo.stands' : 'syn.duo.luck')}</span>}
+        {duo.verdict && <span className={`verdict ${duo.verdict}`}>{t(`syn.duo.${duo.verdict}`)}</span>}
       </header>
       <div className="body">
         {together.games === 0 || !range ? (

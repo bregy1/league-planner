@@ -22,11 +22,13 @@ const TEAM: SeedTeam = {
     { players: ['Delta', 'Echo'], champions: [JINX, THRESH], games: 40, wins: 33 },
     { players: ['Bravo', 'Charlie'], champions: [LEESIN, AHRI], games: 16, wins: 8 },
     { players: ['Alpha', 'Bravo'], champions: [AATROX, LEESIN], games: 6, wins: 4 },
+    // Three of us in one game.
+    { players: ['Alpha', 'Charlie', 'Echo'], champions: [AATROX, AHRI, LEONA], games: 3, wins: 2 },
   ],
 }
 /** Ours, and what was answered for them: the partner, its role, the win rate and the games. */
 const OURS: [champion: number, role: Role, partners: [number, Role, number, number][]][] = [
-  [AATROX, 'TOP', [[LEESIN, 'JUNGLE', 51, 3_000]]],
+  [AATROX, 'TOP', [[LEESIN, 'JUNGLE', 51, 3_000], [WUKONG, 'JUNGLE', 51, 3_000]]],
   [LEESIN, 'JUNGLE', [[AHRI, 'MIDDLE', 53, 5_000]]],
   [WUKONG, 'JUNGLE', []],
   [AHRI, 'MIDDLE', []],
@@ -126,6 +128,13 @@ test('@spec SYN-001.S1 SYN-001.S2 SYN-002.S1 SYN-002.S3 SYN-002.S4 SYN-002.S6 th
   await choose(page, say('syn.whose'), say('syn.whose.ours'))
   await expect(rows(page)).toHaveCount(4)
 
+  await choose(page, say('syn.whose'), say('syn.whose.all'))
+  // spec: SYN-002.S5 — two pairs that lie no further apart than luck would put them.
+  await choose(page, say('syn.lanes'), 'Top + Jungle')
+  await expect(page.locator('.synergies p.luck')).toHaveText(say('syn.luck.none', { count: 2 }))
+  await choose(page, say('syn.lanes'), 'Bot + Support')
+  await choose(page, say('syn.whose'), say('syn.whose.ours'))
+
   // Left and opened again, it is as before.
   await openTeamPage(page, 'Face-off')
   await openTeamPage(page, 'Synergies')
@@ -184,6 +193,12 @@ test('@spec SYN-008.S1 SYN-008.S2 SYN-008.S4 SYN-008.S5 SYN-008.S6 our players t
   await expect(duo).toContainText(say('syn.duo.stands'))
   await expect(duo).toContainText('40 games')
   await expect(page.getByText(say('syn.players.noAdvice'))).toBeVisible()
+  // spec: SYN-008.S4 — a field with 6 games has no colour, one with 40 has.
+  const field = (a: string, b: string, n: number) => page.getByRole('button', { name: say('syn.matrix.pair', { a, b, n }).replace('{{count}}', String(n)), exact: true }).first()
+  await expect(field('Delta', 'Echo', 40).locator('.rate')).toHaveCount(1)
+  await expect(field('Alpha', 'Bravo', 6).locator('.rate')).toHaveCount(0)
+  // spec: SYN-008.S5
+  await expect(region(page, say('syn.groups'))).toContainText('Alpha, Charlie, Echo')
   await shoot(app, page, 'en-players')
   await fits(app, page)
   await choose(page, say('syn.queue'), say('syn.queue.flex'))

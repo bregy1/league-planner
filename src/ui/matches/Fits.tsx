@@ -1,6 +1,7 @@
 // How the champions of a team go together, in the advice of the draft. spec: SYN-010, SYN-011
 import { useTranslation } from 'react-i18next'
-import type { Fit, Gap, Option, PairPart, RoleAdvice } from '../../core/advice'
+import type { DraftAdvice, Fit, Gap, Option, PairPart, RoleAdvice } from '../../core/advice'
+import type { Role } from '../../core/match'
 import type { Champion, OwnLabel } from '../../core/types'
 import { decimal } from '../time'
 import { points } from './words'
@@ -63,3 +64,32 @@ export function TheirFit({ fit, best, locale }: { fit: Fit | undefined; best: bo
 }
 
 export const fitOf = (likely: { champion: Champion; fit?: Fit }[], { id }: Champion) => likely.find(({ champion }) => champion.id === id)?.fit
+
+/** What our picks lack, as remarks without points. spec: SYN-007 */
+export function TeamLacks({ lacks, ours }: { lacks: DraftAdvice['lacks']; ours: DraftAdvice['places']['us'] }) {
+  const { t } = useTranslation()
+  if (lacks.length === 0) return null
+  const roles = (list: Role[]) => list.map((role) => t(`role.${role}`)).join(', ')
+  return (
+    <section className="advice lacks" aria-label={t('lacks.title')}>
+      <header>
+        <h2>{t('lacks.title')}</h2>
+      </header>
+      <ul>
+        {lacks.map(({ check, champions, kind, canStill }) => (
+          <li key={check}>
+            {kind ? (
+              <b>{t(`lacks.damage.${kind}`, { count: champions.length, names: ours.flatMap(({ champion }) => (champion && champions.includes(champion.id) ? [champion.name] : [])).join(', ') })}</b>
+            ) : (
+              <>
+                <b>{t(`lacks.${check}`)}</b> {canStill.length > 0 && <span>{t('lacks.canStill', { roles: roles(canStill) })}</span>}
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+      {/* spec: SYN-007.S4 */}
+      <p className="hint">{t('lacks.noPoints')}</p>
+    </section>
+  )
+}

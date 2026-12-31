@@ -4,6 +4,7 @@ import { labelsOf } from '../../core/labels'
 import type { Champion, LabelsPage } from '../../core/types'
 import { Portrait } from '../Champion'
 import { Difference } from '../values'
+import { Tip } from '../Tip'
 import { decimal } from '../time'
 import type { SetView, View } from './view'
 
@@ -77,6 +78,16 @@ export function Percent({ value, locale, digits = 0 }: { value: number; locale: 
   return <span className="mono">{t('syn.percent', { n: decimal(locale, value, digits) })}</span>
 }
 
+/** spec: SYN-002.S8 — the head of the column says what the number is. */
+export function TogetherHead() {
+  const { t } = useTranslation()
+  return (
+    <Tip className="term" text={t('syn.column.together.meaning')}>
+      {t('syn.column.together')}
+    </Tip>
+  )
+}
+
 /** Which two roles, and all champions or only ours. */
 export function Filters({ view, onView }: Pick<Shared, 'view' | 'onView'>) {
   const { t } = useTranslation()
@@ -105,19 +116,24 @@ export function Filters({ view, onView }: Pick<Shared, 'view' | 'onView'>) {
 /** spec: SYN-003.S2 to SYN-003.S4 — what is still to come and where the numbers are from. */
 export function Numbers({ numbers }: { numbers: SynergyNumbers }) {
   const { t } = useTranslation()
-  const { toCome, loading, patch, failing } = numbers
+  const { toCome, loading, patch, newest, failing } = numbers
   return (
     <div className="numbers">
       {toCome > 0 && <p role="status">{t(loading ? 'syn.toCome.loading' : 'syn.toCome.later', { count: toCome })}</p>}
       {failing && <p className="warn">{t('syn.refused')}</p>}
-      {patch !== null && <p className="hint">{t('syn.patch', { patch })}</p>}
+      {patch !== null && <p className="hint">{patch === newest ? t('syn.patch', { patch }) : t('syn.patches', { from: patch, to: newest })}</p>}
+      {/* spec: SYN-002.S7 — what is in the lists at all. */}
+      <p className="hint">{t('syn.listed')}</p>
     </div>
   )
 }
 
 /** Why a list has no row. */
 export function emptyReason(numbers: SynergyNumbers, ours: boolean): string {
-  if (numbers.wanted === 0) return 'syn.empty.nobody'
+  // spec: SYN-001.S4
+  if (!numbers.entered) return 'syn.empty.nobody'
+  if (ours && !numbers.team) return 'syn.empty.noTeam'
+  if (numbers.wanted === 0) return 'syn.empty.notYet'
   if (numbers.toCome > 0) return 'syn.empty.toCome'
   return ours ? 'syn.empty.ours' : 'syn.empty.none'
 }

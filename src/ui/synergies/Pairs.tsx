@@ -4,7 +4,7 @@ import { Choice } from '../Choice'
 import { decimal, wholeNumber } from '../time'
 import { useAnswer } from '../useAnswer'
 import { WinRate } from '../WinRate'
-import { emptyReason, Filters, Labels, More, Numbers, Percent, Signed, Two, type Shared } from './common'
+import { emptyReason, Filters, Labels, More, Numbers, Percent, Signed, TogetherHead, Two, type Shared } from './common'
 
 /** spec: SYN-002 */
 export function Pairs(props: Shared) {
@@ -39,7 +39,7 @@ export function Pairs(props: Shared) {
       {/* spec: SYN-002.S5 — above the list */}
       {luck && (
         <p className={luck.real ? 'hint luck' : 'warn luck'}>
-          {luck.real ? t('syn.luck.real', { count: luck.pairs, times: decimal(locale, luck.times, 1) }) : t('syn.luck.none')}
+          {luck.real ? t('syn.luck.real', { count: luck.pairs, times: decimal(locale, luck.times, 1) }) : t('syn.luck.none', { count: luck.pairs })}
         </p>
       )}
       <div className="pairsGrid">
@@ -56,7 +56,9 @@ export function Pairs(props: Shared) {
                   <tr>
                     <th>{t('syn.column.pair')}</th>
                     <th>{t('syn.column.labels')}</th>
-                    <th className="number">{t('syn.column.together')}</th>
+                    <th className="number">
+                      <TogetherHead />
+                    </th>
                     <th className="number">{t('syn.column.games')}</th>
                     <th>{t('syn.column.sure')}</th>
                   </tr>
@@ -119,7 +121,7 @@ function Chosen({ pair, view, onView, locale, attempt }: Shared & { pair: Chosen
           {step(t('syn.step.share'), <Percent value={pair.share} locale={locale} />)}
           {step(t('syn.step.together'), <Signed value={pair.together} locale={locale} />, true)}
           {/* Never "100%": nobody is that sure. */}
-          {step(t('syn.step.chance'), pair.chance > 98 ? t('syn.step.chance.most') : <Percent value={pair.chance} locale={locale} />)}
+          {step(t('syn.step.chance'), pair.sure === 'few' ? t('syn.sure.few') : pair.chance > 98 ? t('syn.step.chance.most') : <Percent value={pair.chance} locale={locale} />)}
         </dl>
         <h3>{t('syn.answering')}</h3>
         {pair.answers.length === 0 ? (
@@ -130,6 +132,7 @@ function Chosen({ pair, view, onView, locale, attempt }: Shared & { pair: Chosen
               <li key={`${answer.a.id} ${answer.b.id}`}>
                 <Two a={answer.a} b={answer.b} attempt={attempt} />
                 <Signed value={answer.total} locale={locale} />
+                {answer.known < 3 && <small className="hint">{t('syn.answering.known', { n: answer.known })}</small>}
               </li>
             ))}
           </ul>
@@ -137,6 +140,7 @@ function Chosen({ pair, view, onView, locale, attempt }: Shared & { pair: Chosen
         <button type="button" onClick={() => onView({ part: 'answers', lane: view.lane, theirs: [a.id, b.id], answerCount: PAGE })}>
           {t('syn.answering.all')}
         </button>
+        <p className="hint">{t('syn.strength')}</p>
         <h3>{t('syn.who')}</h3>
         <ul className="plainList">
           {[a, b].flatMap((champion, place) =>

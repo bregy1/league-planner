@@ -69,6 +69,8 @@ export function Rules({ labels, changes }: Shared) {
       <p className="said" role="status">
         {said}
       </p>
+      {/* spec: SYN-005.S2 SYN-007.S4 — said once for the rules and the checks. */}
+      <p className="hint checkedOnce">{t('syn.checked')}</p>
       <section className="panel flush" aria-label={t('syn.rules')}>
         <header>
           <h2>{t('syn.rules')}</h2>

@@ -250,7 +250,7 @@ function start() {
       teams: (await store.teams.list()).length,
     })
     const labels = createLabels({ store, clock, shipped: KITS })
-    const service = { ...own, ...teams, ...matches, ...reality, ...labels, ...createAsk({ store, labels, clock }), ...createSynergies({ store, counterLoad, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
+    const service = { ...own, ...teams, ...matches, ...reality, ...labels, ...createAsk({ store, labels, clock }), ...createSynergies({ store, counterLoad, teamLoad, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
     // spec: DRAFT-016 — the damage of the matches that were stored before is counted in small steps, so that nothing waits.
     let counting: NodeJS.Timeout | undefined
     function countDamage(failedBefore = false): void {

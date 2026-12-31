@@ -60,7 +60,7 @@ import type { Clock } from '../sources/limiter'
 import type { Riot, RiotAccount } from '../sources/riot'
 import type { CounterLoad, Wanted, WantedPartner } from './counterLoad'
 import type { KeyStore } from './keyStore'
-import { isOwnShown, knownChampions, membersOfTeam, oftenPlayed, outstanding, withSolo, type RecordedAccount } from './roster'
+import { isOwnShown, knownChampions, membersOfTeam, oftenPlayed, outstanding, withSolo, type RecordedAccount, type Member } from './roster'
 import type { Sync } from './sync'
 import type { TeamLoad } from './teamLoad'
 
@@ -658,8 +658,8 @@ export async function wantedCounters(store: Store, strength: Strengths, now: num
 }
 
 /**
- * The bounds of the pair questions, four for each champion: about 160 a patch for a team of five, as the plan of
- * CR-0049 counted them. spec: SYN-003.S1
+ * The bounds of the pair questions, four for each champion: at most (15 + 5 × 8) × 4 = 220 a patch for a team of
+ * five, fewer where a champion is in both lists. spec: SYN-003.S1
  */
 const PARTNERS_OF_PLAYER = 8
 const PARTNERS_OF_POOL = 15
@@ -669,7 +669,7 @@ const PARTNERS_OF_POOL = 15
  * the own team and the most played of the pool of the ticked accounts, those with the most games first. Never a
  * champion that nobody of us plays.
  */
-export async function wantedPartners(store: Store, strength: Strengths, now: number): Promise<WantedPartner[]> {
+export async function wantedPartners(store: Store, strength: Strengths, now: number, members?: Member[] | null): Promise<WantedPartner[]> {
   const ticked = (await store.accounts()).filter(({ removedAt, selected }) => removedAt === null && selected)
   const games = await store.games(ticked.map(({ id }) => id))
   const pool = games.length === 0 ? [] : (await membersOf(store, games, strength, now)).members
@@ -679,11 +679,10 @@ export async function wantedPartners(store: Store, strength: Strengths, now: num
     PARTNERS_OF_POOL,
   )
 
-  const team = (await store.teams.list()).find(({ kind }) => kind === 'own')
-  if (team) {
-    for (const member of await membersOfTeam(store, team)) {
-      found.push(...most(knownChampions(member, await store.mastery(member.accounts.map(({ id }) => id))), PARTNERS_OF_PLAYER))
-    }
+  // Whoever has the team already hands it over: it is read from all stored games.
+  const team = members === undefined ? (await store.teams.list()).find(({ kind }) => kind === 'own') : undefined
+  for (const member of members ?? (team ? await membersOfTeam(store, team) : [])) {
+    found.push(...most(knownChampions(member, await store.mastery(member.accounts.map(({ id }) => id))), PARTNERS_OF_PLAYER))
   }
   const once = new Map<string, { championId: number; role: Role }>()
   for (const { championId, role } of found.sort((a, b) => b.games - a.games)) {

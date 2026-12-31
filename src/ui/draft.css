@@ -1363,3 +1363,14 @@
   border: 1px solid var(--line-strong);
   color: var(--ink);
 }
+
+/* What our picks lack. spec: SYN-007 */
+.matches .lacks ul {
+  margin: 0;
+  padding: 6px 10px;
+  list-style: none;
+}
+.matches .lacks p {
+  margin: 0;
+  padding: 0 10px 8px;
+}
