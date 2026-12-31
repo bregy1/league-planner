@@ -107,15 +107,17 @@ function measureTeam(page: Page) {
       second.value = second.options[1]!.value
       second.dispatchEvent(new Event('change', { bubbles: true }))
     }
-    // The lanes are only there with two teams.
-    await time('compare', compare, () => main().querySelector('.an-lanes'))
+    // The page opens with the players: those of the second team come beside the own ones. The lanes are only there with two teams.
+    const alone = main().querySelectorAll('.ov-use').length
+    await time('compare', compare, () => main().querySelectorAll('.ov-use').length > alone)
     for (let i = 0; i < 3; i++) {
       await time('Teams', () => button('Teams').click(), () => main().querySelector('.teams-card'))
       await time('Matches', () => button('Matches').click(), () => main().querySelector('article.match'))
       await time('Face-off', () => button('Face-off').click(), () => main().querySelector('.an-parts'))
-      await time('champions', () => part(1).click(), () => main().querySelector('.an-pool'))
-      await time('facts', () => part(2).click(), () => main().querySelector('.an-facts'))
-      await time('players', () => part(3).click(), () => main().querySelector('.ov-use'))
+      await time('lanes', () => part(1).click(), () => main().querySelector('.an-lanes'))
+      await time('champions', () => part(2).click(), () => main().querySelector('.an-pool'))
+      await time('facts', () => part(3).click(), () => main().querySelector('.an-facts'))
+      await time('players', () => part(0).click(), () => main().querySelector('.ov-use'))
       await time('player', () => main().querySelector<HTMLButtonElement>('.ov-use')!.click(), () => main().querySelector('.pl-head'))
     }
     button('Matches').click()

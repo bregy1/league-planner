@@ -150,7 +150,7 @@ function AiForm({ onSaved, onCancel }: FormProps) {
       <label htmlFor={`${id}-address`}>{t('ownAi.address')}</label>
       <input id={`${id}-address`} type="text" spellCheck={false} autoComplete="off" maxLength={500} value={address} onChange={(event) => enter(event.target.value)} />
       <label htmlFor={`${id}-key`}>{t(needsKey ? 'ownAi.key' : 'ownAi.key.optional')}</label>
-      <input id={`${id}-key`} type="password" autoComplete="off" maxLength={1_000} value={key} onChange={(event) => setKey(event.target.value)} aria-describedby={`${id}-hint ${id}-error`} />
+      <input id={`${id}-key`} type="password" autoComplete="off" maxLength={1_000} value={key} onChange={(event) => setKey(event.target.value)} aria-describedby={refused ? `${id}-hint ${id}-error` : `${id}-hint`} />
       <p className="hint" id={`${id}-hint`}>
         {t('ownAi.key.hint')}
       </p>
@@ -160,10 +160,12 @@ function AiForm({ onSaved, onCancel }: FormProps) {
           <input id={`${id}-model`} type="text" spellCheck={false} autoComplete="off" maxLength={200} value={model} onChange={(event) => setModel(event.target.value)} />
         </>
       )}
-      <p className="error" id={`${id}-error`} role="alert">
-        {refused && (isOwn(refused.reason) ? t(`ownAi.problem.${refused.reason}`) : `${t(`ai.problem.${refused.reason}`)} ${t('ownAi.nothing')}`)}
-        {refused?.said && ` ${t('ai.said', { said: refused.said })}`}
-      </p>
+      {refused && (
+        <p className="error" id={`${id}-error`} role="alert">
+          {isOwn(refused.reason) ? t(`ownAi.problem.${refused.reason}`) : `${t(`ai.problem.${refused.reason}`)} ${t('ownAi.nothing')}`}
+          {refused.said && ` ${t('ai.said', { said: refused.said })}`}
+        </p>
+      )}
       <div className="row">
         <button className="primary" type="submit" disabled={isChecking || !isReady}>
           {t(isChecking ? 'setup.key.checking' : isTyped ? 'ownAi.submit.anyway' : 'setup.key.submit')}
