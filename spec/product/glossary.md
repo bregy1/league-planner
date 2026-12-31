@@ -36,7 +36,7 @@ One canonical term per concept. The spec, code identifiers and UI text use these
 | Riot ID | Name and tag of an account, such as Name#EUW | Riot ID | *Riot-ID* | summoner name |
 | Riot key | The personal access key for Riot's data | Riot key | *Riot-Schlüssel* | API key, token |
 | Season | All patches with the same main number (STAT-008) | Season | *Saison* | split |
-| Smurf account | A second account of a good player, seen by a level that is low for its rank (ACC-015) | Smurf account | *Smurf-Account* | fake account |
+| Smurf account | A second account of a good player, seen by a level that is low for its rank, or by a win rate far above normal (ACC-015) | Smurf account | *Smurf-Account* | fake account |
 | Source | A place outside the app where data comes from | Source | *Quelle* | provider (in the UI) |
 | Sync | Fetching new matches and ranks for the accounts | Update | *Aktualisieren* | crawl, scrape |
 | Share | Games on a champion out of all games of the player in the role | Share | *Anteil* | pick rate (that one is over everybody) |

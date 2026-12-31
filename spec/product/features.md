@@ -13,7 +13,7 @@
 | MATCH | Matches | Matches in the leagues with their games, drafts and results | v2 | MVP | implemented |
 | SCOUT | Enemy team and comparison | Compare the own team with the next opponent before match day | v2 | MVP | implemented |
 | LOOK | Account lookup | Look at other people's accounts, keep friends, let the rest go | v2 | later | not started |
-| GAME | One game in graphs | Everything about one finished game, one value at a time for all ten players | v2 | later | not started |
+| GAME | One game in detail | Everything about one finished game, opened from the last games: both teams, and one value at a time for all ten players | after the release | low | not started |
 | REVW | Game review with AI | Explain a finished game, explain draft suggestions | v3 | later | not started |
 | REAL | Reality check | How much of my life went into this game, with a wink | v2 | squeezed in | approved |
 
@@ -46,6 +46,7 @@ Each slice is one change request and ends in something usable.
 | 8+ | v2: enemy team and comparison (needs no shared data, see SCOUT), shared database, teams, draft | prepare a match day, draft together |
 | after teamplay | Short documentation of the features and their maths (see Documentation) | look up how a number is made |
 | last | Account lookup with guest accounts (LOOK) | look at friends the same way as at yourself |
+| after the release | One game in detail, from the list of the last games (GAME); low priority, because other sites have it (boss, 2026-12-31) | see what happened in a game without leaving the app |
 | open | Choose seasons (see STAT); small, fits between any two slices | look at one season or several together |
 | in between | Reality check (REAL): a page of its own that only reads what is stored, so it is built beside the other work, from 2026-12-30 on (boss, 2026-12-29) | laugh about your deaths, and see your hours |
 
@@ -183,9 +184,13 @@ Other people's accounts next to the own ones (boss, 2026-12-28). It can come ver
 
 **To decide when it is specified:** after how many days a guest is deleted (proposal: 14), and how many games are loaded for one (proposal: the last 100, one request each).
 
-## GAME — One game in graphs
+## GAME — One game in detail
 
-Boss, 2026-12-30: "game graphs, like gold earned or whatever … basically like in the league client, a big graph, with selectable sections". Everything needed is in the stored matches; the list of values and the ideas are in `notes/2026-12-30-game-graphs.md`. The mockup is `design/mockups/game.html`; the boss has not seen it yet.
+Boss, 2026-12-31: "We also will have at some point to add the details for matches in the last played overview … after we released kinda, since this is a feature which really exists on other sites! So not too much priority."
+
+- A game in the list of the last games opens: both teams with champions, players, score, gold, damage and the rest of the values — after the release
+
+Its second part are the graphs. Boss, 2026-12-30: "game graphs, like gold earned or whatever … basically like in the league client, a big graph, with selectable sections". Everything needed is in the stored matches; the list of values and the ideas are in `notes/2026-12-30-game-graphs.md`. The mockup is `design/mockups/game.html`; the boss has not seen it yet.
 
 - One game opened from a list of games: ten bars for one value, such as gold earned, damage to champions or damage to turrets — later
 - **One value at a time** (boss, 2026-12-30: "very rarely makes sense to select multiple infos"), with a quick switch between the values — later

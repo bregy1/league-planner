@@ -18,6 +18,9 @@ Dark theme. Source: Claude's mockup, approved by the boss on 2026-12-27; ground 
 | `bad` | `#fc6165` | Loss, negative difference |
 | `won` | `#12331f`, head `#1d5a35`, line `#3ecf74`, word `#6fe39a` | Row, head and word of a match or game that was won (MATCH-006) |
 | `lost` | `#3a1519`, head `#6b2329`, line `#ff5a5f`, word `#ff9497` | The same for a lost one |
+| `rate-high` | ground `#1b7a3d`, text `#dcffe5` | Strong end of the colour of a win rate from 65% on; between it and 50% both fade into the ground and the normal text (STAT-026) |
+| `rate-low` | ground `#a8262c`, text `#ffe4e3` | The same from 35% down |
+| `results` | ground `rgb(120 58 8 / 0.62)`, text `#ffd9a8`, line `#e08a35`, glow `rgb(255 146 46 / 0.45)` | Label of whose results count, below the enemy champion (CNTR-013) |
 | `mine` / `mine-ground` | `#eac54a` / `#1f1c10` | What the player entered / background of notes |
 | `solo` / `solo-accent` | `#14514a` / `#2cc0a6` | Active navigation in Solo / focus, checkbox, state dot |
 | `team` / `team-accent` | `#5a2354` / `#e07fd3` | The same in Team |

@@ -126,8 +126,9 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 - **Requirements:** CNTR-005, CNTR-006, CNTR-008 to CNTR-010, CNTR-012 to CNTR-015
 - **States:**
   - **no enemy chosen:** the page opens like this the first time, and after "Clear": role, search and the nine met most as pictures, and below them my champions of the role as blind picks; without a game only the search
-  - **default:** the enemy with a picture, and beside each other the role, "Choose another enemy" and "Clear"; the three best of the pool; the list; beside it the chosen row with its parts, a line to a guide, mark and note; "Include my results" at the top
-  - **only public numbers:** the top says that own results do not count; the parts name the own games as not counted
+  - **default:** the enemy with a picture, and beside each other the role, "Choose another enemy" and "Clear"; the three best of the pool; the list; beside it the chosen row with its parts, a line to a guide, mark and note; whose results count at the top right, and as an orange label below the enemy
+  - **all players:** only public numbers; the parts name the own games as not counted
+  - **only my results:** no public column; champions never played into the enemy stand below the others without a win rate, and the parts name the public numbers as not counted; without any game into the enemy a sentence says so
   - **nobody in this role:** `counter.nobody` with a button to the champion pool
   - **the only champion of this role is the enemy pick:** `counter.taken`
   - **loading:** the values so far, and how many champions are loaded
@@ -140,7 +141,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 - **Mockup:** `mockups/teams.html`
 - **States:**
   - **default:** the list of teams, ours first, then the enemy teams with league and day of the next match, below them the closed archive with its number; beside it the open team with its name, "Overview" or "Compare with us", "Change players" and a menu, a card for each of the five roles, the substitutes in one row, and the next match
-  - **card of a player:** picture of the champion they play most, symbol of the role, name, best rank, games in the role, three champions, Riot IDs small and in italics; "smurf account" at the name, or at the account when another one looks like the main account. A click opens SCR-player; a click on the symbol chooses another role
+  - **card of a player:** picture of the champion they play most, symbol of the role, name, best rank, games in the role, three champions, Riot IDs small and in italics; "smurf account" at the name, or at the account when another one looks like the main account (on SCR-facts the name then says "+ smurf account"). A click opens SCR-player; a click on the symbol chooses another role
   - **narrow window (under 1240 px):** the list stands above the open team, so that the five cards stay in one row
   - **no own team:** the list says what it is for, with a button to enter it; the enemy team with the next match is open
   - **no enemy team:** a sentence with the button "New enemy team"; the cards of our team open with the own numbers only (A-131)
