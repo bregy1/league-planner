@@ -131,6 +131,19 @@ test('@spec SET-016.S2 after a crash of the page the next start says so until it
   await expect(notice(fourth.page)).toHaveCount(0)
 })
 
+test('@spec SET-020.S1 a page that crashes comes back by itself, says so, and nothing that was entered is lost', async () => {
+  const { app, page } = await start()
+  await connect(page)
+  await page.getByRole('button', { name: 'Statistics', exact: true }).click()
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.forcefullyCrashRenderer())
+  await expect.poll(crashes).toHaveLength(1)
+  // The page object of the test died with the page, so the app itself is asked what it shows.
+  const shown = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.executeJavaScript('document.body.innerText') as Promise<string>).catch(() => '')
+  await expect.poll(shown, { timeout: 15_000 }).toContain(say('crash.title'))
+  expect(await shown()).toContain('Statistics')
+  expect(texts().filter((line) => line.startsWith('app  start'))).toHaveLength(1)
+})
+
 test('@spec SET-016.S2 a dismissed message about a crash does not come back', async () => {
   const second = await afterCrash()
   await pressByKeyboard(second.page, say('crash.dismiss'))
@@ -141,10 +154,12 @@ test('@spec SET-016.S2 a dismissed message about a crash does not come back', as
   await expect(notice(third.page)).toHaveCount(0)
 })
 
-test('@spec SET-016 an error that takes the whole page away is a crash', async () => {
+test('@spec SET-020.S2 SET-016 an error that takes the whole page away is a crash', async () => {
   const { app, page, output } = await start()
   await connect(page)
   await app.evaluate(({ ipcMain, BrowserWindow }) => {
+    ;(globalThis as { starts?: number }).starts = 0
+    BrowserWindow.getAllWindows()[0]!.webContents.on('did-finish-load', () => void ((globalThis as { starts?: number }).starts! += 1))
     ipcMain.removeHandler('getState')
     // No page can show this.
     ipcMain.handle('getState', () => ({ kind: 'ready', keyEnd: '1111', accounts: null }))
@@ -152,6 +167,11 @@ test('@spec SET-016 an error that takes the whole page away is a crash', async (
   })
   await expect.poll(crashes).toHaveLength(1)
   expect(crashFile()).toMatch(/Fault: page {2}crash TypeError index:\d+:\d+/)
+  // It was brought back, met the same answer and crashed again. After that it stays away.
+  const starts = () => app.evaluate(() => (globalThis as { starts?: number }).starts)
+  await expect.poll(starts).toBe(1)
+  await page.waitForTimeout(1_500)
+  expect(await starts()).toBe(1)
   // The error was meant to happen.
   output.length = 0
 })
