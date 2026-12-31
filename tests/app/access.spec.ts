@@ -64,11 +64,13 @@ async function reachedByTab(page: Page) {
     const name = await page.evaluate(() => {
       const element = document.activeElement
       if (!element || element === document.body) return ''
-      const all = [...document.querySelectorAll('*')]
+      // Its own number, which stays when something appears before it meanwhile.
+      const known = ((window as { reached?: Map<Element, number> }).reached ??= new Map())
+      if (!known.has(element)) known.set(element, known.size)
       // Inside a date field the browser marks the part that has the focus, such as its calendar button.
       const visible = getComputedStyle(element).outlineStyle !== 'none' || element.matches('input[type="date"]')
       const label = element.getAttribute('aria-label') ?? element.textContent
-      return `${all.indexOf(element)} ${visible ? label : `NO FOCUS RING ${label}`}`
+      return `${known.get(element)} ${visible ? label : `NO FOCUS RING ${label}`}`
     })
     if (name) reached.add(name)
   }
@@ -222,6 +224,13 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 every page works by key
   await page.getByRole('button', { name: 'Own results included', exact: true }).focus()
   await page.keyboard.press('Space')
   await expect(page.getByRole('heading', { name: 'My results', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'General counters', exact: true }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('tr.played').first()).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByRole('main')).not.toContainText('being loaded')
+  await check('general counters')
+  // My champions are named, not only coloured.
+  for (const mine of await page.locator('tr.played').allTextContents()) expect(mine).toContain('own game')
 
   await page.getByRole('button', { name: 'Reality check', exact: true }).focus()
   await page.keyboard.press('Enter')
@@ -276,6 +285,7 @@ const WIDE: Size[] = [['wide', 1280, 800], ['1241', 1241, 800], ['1181', 1181, 8
 const NARROW: Size[] = [['1101', 1101, 800], ['half', 960, 1040], ['smallest', 0, 0]]
 
 for (const sizes of [WIDE, NARROW]) test(`the pages fit into the window: ${sizes.map(([name]) => name).join(', ')}`, async () => {
+  test.setTimeout(60_000)
   const riot = await startFakeRiot()
   const player = riot.player('A name of 16 let', 'EUW', 'euw1', { tier: 'GRANDMASTER', rank: 'I', leaguePoints: 1045 })
   const roles = ['UTILITY', 'JUNGLE', 'TOP']
@@ -291,7 +301,7 @@ for (const sizes of [WIDE, NARROW]) test(`the pages fit into the window: ${sizes
       if (width) window.setContentSize(width, height)
       else window.setSize(...(window.getMinimumSize() as [number, number]))
     }, [width, height] as const)
-    for (const step of ['setup', 'overview', 'champion', 'duo', 'any', 'statistics', 'pool', 'dialog', 'choice', 'counter', 'reality', 'settings']) {
+    for (const step of ['setup', 'overview', 'champion', 'duo', 'any', 'statistics', 'pool', 'dialog', 'choice', 'counter', 'general', 'reality', 'settings']) {
       const first = name === sizes[0]![0]
       if (step === 'setup' && !first) continue
       if (step === 'overview' && first) {
@@ -335,6 +345,10 @@ for (const sizes of [WIDE, NARROW]) test(`the pages fit into the window: ${sizes
           await page.getByLabel('My note', { exact: true }).fill('Stay back early and '.repeat(24))
           await expect(page.locator('td.mine', { hasText: 'Stay back' })).toBeVisible()
         }
+      }
+      if (step === 'general') {
+        await page.getByRole('button', { name: 'General counters', exact: true }).click()
+        await expect(page.locator('tr.played').first()).toBeVisible({ timeout: 15_000 })
       }
       if (step === 'reality') {
         await page.getByRole('button', { name: 'Reality check', exact: true }).click()

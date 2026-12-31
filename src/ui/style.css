@@ -1599,8 +1599,8 @@ h3 {
 .everybody .missing {
   white-space: nowrap;
 }
-.everybody tr.played {
-  background: var(--active);
+.everybody tr.played > * {
+  background: rgb(44 192 166 / 0.12);
 }
 .everybody tr.played th {
   box-shadow: inset 3px 0 var(--accent);
@@ -1953,6 +1953,10 @@ tbody tr:last-child > * {
 }
 /* The table of games needs less room. */
 @media (max-width: 1240px) {
+  /* Beside the box of the chosen row: the bar repeats its number, the note needs the room. */
+  .withDetail .matchups .drawn {
+    display: none;
+  }
   .games td,
   .games th {
     padding: 0 4px;
