@@ -108,6 +108,8 @@ function scoreOf(games: Game[]): Score {
 export function filterGames(games: Game[], { period, queue, role }: Filters, now: number, season: number | null): Game[] {
   const inPeriod = (game: Game) => {
     if (period === 'all') return true
+    // spec: STAT-032.S2
+    if (Array.isArray(period)) return period.includes(seasonOf(game.patch) ?? NaN)
     if (period === 'season') return seasonOf(game.patch) === season
     return game.startedAt >= now - (period === 'days30' ? 30 : 60) * DAY
   }

@@ -13,7 +13,7 @@
   - **S4** Given the profile, then it shows the peak of this season and below it the seasons before with peak and end, the newest first, for the best of the chosen accounts with its name, and since which day the app has been watching.
   - **S5** Given an account without a rank in the current season and a rank at the end of the one before, then the highest rank, the main account and the smurf label follow the old one, and it is shown with its year.
   - **S6** Given an account that never had a rank while the app was watching, then nothing is made up, and no empty season is listed.
-  - **S7** Given the ranks stored before this version, then they are taken over as seen on the day they were fetched.
+  - **S7** Given the ranks stored before this version, then they are taken over as seen on the day they were fetched, and those of team accounts are asked for once more with the next update, because only then the app knows their number of games.
 
 ## MODIFIED
 

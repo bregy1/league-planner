@@ -1,7 +1,9 @@
 // The only types the screens and the app core share.
+import type { Site } from './links'
 import type { Labelled, NameProblem } from './labels'
 import type { QueueName, RankQueue, Role } from './match'
 import type { RegionId } from './regions'
+import type { RankHistory } from './seen'
 import type { AnalysisPage, TeamChoices } from './analysis'
 import type { BlindRow } from './blind'
 import type { DraftPage, Fixture, FixtureGame, FixtureInput, FixturesPage, SaveFixtureResult } from './fixture'
@@ -42,10 +44,15 @@ export interface Rank {
   /** I to IV. Riot also sends one for the tiers above Diamond, where it means nothing. */
   division: string
   points: number
+  /** Set on an old one that counts while this season has none: the year of its season. spec: STAT-033.S5 */
+  year?: number
 }
 
 /** The ranks of an account, by queue. A queue without a rank is left out. */
 export type Ranks = Partial<Record<RankQueue, Rank>>
+
+/** As Riot gives them. `games`: won and lost ones of this rank, left out when it does not say. */
+export type FetchedRanks = Partial<Record<RankQueue, Rank & { games?: number }>>
 
 /** The stored solo games of an account, over all seasons. spec: ACC-015, A-147 */
 export interface SoloRecord {
@@ -98,7 +105,19 @@ export interface SyncState extends Progress {
 
 /** spec: A-30 */
 export const PERIODS = ['days30', 'days60', 'season', 'all'] as const
-export type Period = (typeof PERIODS)[number]
+/** One of the single choices, or the seasons ticked by hand. spec: STAT-032 */
+export type Period = (typeof PERIODS)[number] | number[]
+
+export interface SeasonGames {
+  season: number
+  games: number
+}
+
+/** The seasons with stored games of the ticked accounts, the newest first, and the one that is current. */
+export interface Seasons {
+  current: number | null
+  seasons: SeasonGames[]
+}
 
 /** spec: STAT-007 — null means all. */
 export interface Filters {
@@ -303,10 +322,12 @@ export interface PlayedGames {
 
 export type Overview =
   /** `played` when games are stored and the filters leave none. */
-  | (Empty & { played?: PlayedGames })
+  | (Empty & { played?: PlayedGames; history?: RankHistory })
   | (Scope & {
       kind: 'numbers'
       played: PlayedGames
+      /** spec: STAT-033.S4 — left out when no rank of the ticked accounts was ever seen. */
+      history?: RankHistory
       wins: number
       losses: number
       numbers: KeyNumber[]
@@ -645,6 +666,8 @@ export interface Api {
   openRiotPage(): Promise<void>
   /** The role is not used: this page does not show it (STAT-007.S5). `of`: the profile of this player instead of the own accounts. */
   getOverview(filters: Filters, recentGames: number, of?: ProfileChoice): Promise<Overview>
+  /** spec: STAT-032 — of the ticked accounts, or of this player. */
+  getSeasons(of?: ProfileChoice | null): Promise<Seasons>
   /** With `championId` only the games on this own champion count. */
   getStatistics(filters: Filters, grouping: Grouping, opponents: OpponentKind, championId: number | null): Promise<Statistics>
   getChampion(filters: Filters, championId: number, opponents: OpponentKind, recentGames: number, of?: ProfileChoice): Promise<ChampionPage>
@@ -725,6 +748,11 @@ export interface Api {
   openSource(source: PublicSource): Promise<void>
   /** The guide for a champion in a role, to the browser or into the clipboard. The app core builds its address (CNTR-014). */
   openGuide(championId: number, role: Role): Promise<void>
+  /** spec: ACC-016 — the page of this account at another site, in the browser. */
+  openLink(accountId: string, site: Site): Promise<void>
+  copyLinks(accountId: string): Promise<void>
+  /** OP.GG's page with all players of the lineup of a team. */
+  openTeamLinks(teamId: string): Promise<void>
   copyGuide(championId: number, role: Role): Promise<void>
   addAccount(riotId: string, region: RegionId): Promise<AddResult>
   /** Gives an account that Riot no longer finds its current Riot ID. */

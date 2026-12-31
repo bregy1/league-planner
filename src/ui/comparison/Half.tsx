@@ -11,7 +11,8 @@ import type { Marked, Order, Side } from '../teams'
 import { count } from '../time'
 import { Tip } from '../Tip'
 import { useNow } from '../useNow'
-import { rankName, usesOf } from './chosen'
+import { RankName } from '../RankName'
+import { usesOf } from './chosen'
 import { isMarked } from './marks'
 import { opensPlayer } from './openPlayers'
 import { Use, type Row } from './Use'
@@ -204,7 +205,7 @@ function Who({ player, opens, attempt, locale }: { player: LanePlayer; opens: Bu
       </b>
       {substitute && <small>{t('comparison.substitute')}</small>}
       <small>
-        {rankName(t, accounts[0]?.rank)} · {stage === 'mastery' ? t('comparison.games.follow') : few && gamesInRole > 0 ? t('comparison.games.few', { games }) : games}
+        <RankName rank={accounts[0]?.rank} /> · {stage === 'mastery' ? t('comparison.games.follow') : few && gamesInRole > 0 ? t('comparison.games.few', { games }) : games}
       </small>
     </Tip>
   )

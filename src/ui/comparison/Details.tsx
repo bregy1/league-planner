@@ -9,7 +9,8 @@ import { oneDecimal } from '../counters'
 import { count, decimal, wholeNumber } from '../time'
 import { Tip } from '../Tip'
 import { balance, Difference, Points, points, show } from '../values'
-import { allOf, laneOf, listed, rankName, whole, type Lanes } from './chosen'
+import { RankName } from '../RankName'
+import { allOf, laneOf, listed, whole, type Lanes } from './chosen'
 import { Big, Named, Short } from './Panel'
 
 /** What the parts below share. SCR-player shows them beside its table. spec: SCOUT-016, SCOUT-017, DRAFT-003 */
@@ -328,7 +329,7 @@ export function Accounts({ player: { name, accounts } }: { player: LanePlayer })
         {accounts.map((account) => (
           <li key={account.id}>
             <span className="mono">{`${account.name}#${account.tag}`}</span>
-            <span>{account.notFound ? t('problem.notFound') : rankName(t, account.rank)}</span>
+            <span>{account.notFound ? t('problem.notFound') : <RankName rank={account.rank} />}</span>
           </li>
         ))}
       </ul>

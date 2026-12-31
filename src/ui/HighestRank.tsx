@@ -5,6 +5,7 @@ import { rankShort, shownName } from '../core/rules'
 import { smurfOf } from '../core/smurf'
 import type { Account } from '../core/types'
 import { Crest } from './Crest'
+import { OldYear } from './RankName'
 import { SmurfLabel } from './Smurf'
 import { wholeNumber } from './time'
 import { Tip } from './Tip'
@@ -32,10 +33,16 @@ export function HighestRank({ best, accounts, chosen, locale, ofOther }: Props) 
     <section className="highest" aria-label={t('rank.highest')}>
       <Crest tier={rank.tier} />
       <div>
-        <Tip className="term" text={t(any ? 'rank.highest.meaning' : 'rank.highest.meaning.queue', { context: ofOther ? 'profile' : undefined, queue })}>
+        <Tip
+          className="term"
+          text={rank.year ? t('rank.highest.meaning.old', { year: rank.year }) : t(any ? 'rank.highest.meaning' : 'rank.highest.meaning.queue', { context: ofOther ? 'profile' : undefined, queue })}
+        >
           {t('rank.highest')}
         </Tip>
-        <strong>{division ? t('rank.divided', { tier, division }) : tier}</strong>
+        <strong>
+          {division ? t('rank.divided', { tier, division }) : tier}
+          <OldYear rank={rank} />
+        </strong>
         <small>{t(any ? 'rank.points.queue' : 'rank.points', { n: wholeNumber(locale, rank.points), queue, name: shownName(account.id, accounts) })}</small>
         <SmurfLabel smurf={smurfOf(account)} />
       </div>

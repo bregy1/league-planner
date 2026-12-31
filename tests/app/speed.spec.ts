@@ -12,12 +12,18 @@ function measure(page: Page, control: string, values: string[]) {
       for (const value of values) {
         await new Promise((done) => setTimeout(done, 200))
         const select = document.querySelector<HTMLSelectElement>(`select[aria-label="${control}"]`)!
+        // The period is a panel, its single choices in the order of `PERIODS`.
+        const single = control === 'Period' ? ['days30', 'days60', 'season', 'all'].indexOf(value) : null
+        const panel = [...document.querySelectorAll('.periodButton')].find((each) => each.checkVisibility())?.nextElementSibling
         // The chosen value itself changes at once, so only what is calculated counts.
         const shown = () => main.querySelector('.sides')!.textContent! + main.querySelector('.breakdown')!.textContent!
         const before = shown()
         const start = performance.now()
-        select.value = value
-        select.dispatchEvent(new Event('change', { bubbles: true }))
+        if (single !== null) panel!.querySelectorAll<HTMLInputElement>('input[type="radio"]')[single]!.click()
+        else {
+          select.value = value
+          select.dispatchEvent(new Event('change', { bubbles: true }))
+        }
         while (shown() === before) {
           if (performance.now() - start > 5_000) throw new Error(`${control} ${value} changed nothing`)
           await new Promise(requestAnimationFrame)

@@ -77,7 +77,7 @@ function Shown({ found, page, open, onChange, onBack, onClose, sidebar, status, 
   }
   const of = { player: open.player, off }
   const other = !found.me
-  const bar: BarOfProfile = { page, name: found.name, ownProgress: found.me }
+  const bar: BarOfProfile = { page, name: found.name, ownProgress: found.me, of }
   /** spec: SCOUT-037.S8, SCOUT-023.S2 */
   const top: BarOfProfile = {
     ...{ ...bar, takesFocus: true, name: undefined, inside: found.name, onBack },

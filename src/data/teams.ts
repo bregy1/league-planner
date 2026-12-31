@@ -6,8 +6,8 @@ import { sameRiotId, type Role } from '../core/match'
 import type { RegionId } from '../core/regions'
 import { parseRiotId } from '../core/rules'
 import { isDay, type TeamInput, type TeamKind, type TeamMatch } from '../core/team'
-import { withRanks, type AccountRow } from './ranks'
-import { account, accountRank, fixture, mastery, match, matchCourse, matchPlayer, matchRaw, syncJob, team, teamAccount, teamPlayer } from './schema'
+import { moveSeen, withRanks, type AccountRow } from './ranks'
+import { account, accountRank, fixture, mastery, match, matchCourse, matchPlayer, matchRaw, rankSeen, syncJob, team, teamAccount, teamPlayer } from './schema'
 
 type Db = ReturnType<typeof drizzle>
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
@@ -85,7 +85,7 @@ const isPerson = (row: Row, found: Person, region: RegionId) =>
   row.puuid === null ? row.region === region && sameRiotId(`${row.name}#${row.tag}`, `${found.name}#${found.tag}`) : row.puuid === found.puuid
 
 /** `changed` is called when matches of accounts may have changed. */
-export function createTeamStore(db: Db, changed: () => void): TeamStore {
+export function createTeamStore(db: Db, changed: () => void, season: () => number | null): TeamStore {
   const playersOf = (tx: Tx, teamId: string) =>
     tx.select().from(teamPlayer).where(eq(teamPlayer.teamId, teamId)).orderBy(asc(teamPlayer.position)).all()
   const linksOf = (tx: Tx, playerIds: string[]) =>
@@ -138,6 +138,7 @@ export function createTeamStore(db: Db, changed: () => void): TeamStore {
     tx.update(matchPlayer).set({ accountId: null, updatedAt: at }).where(inArray(matchPlayer.accountId, unused)).run()
     tx.delete(mastery).where(inArray(mastery.accountId, unused)).run()
     tx.delete(accountRank).where(inArray(accountRank.accountId, unused)).run()
+    tx.delete(rankSeen).where(inArray(rankSeen.accountId, unused)).run()
     tx.delete(syncJob).where(inArray(syncJob.accountId, unused)).run()
     tx.delete(account).where(inArray(account.id, unused)).run()
     deleteUnused(tx, [...played, ...listed].map(({ id }) => id))
@@ -180,7 +181,7 @@ export function createTeamStore(db: Db, changed: () => void): TeamStore {
         .innerJoin(account, eq(account.id, teamAccount.accountId))
         .orderBy(asc(teamAccount.position))
         .all()
-      const ranked = new Map(withRanks(db, links.map((link) => link.account)).map((row) => [row.id, row]))
+      const ranked = new Map(withRanks(db, links.map((link) => link.account), season()).map((row) => [row.id, row]))
       const matches = db
         .select({ teamId: fixture.teamId, id: fixture.id, date: fixture.date, league: fixture.league })
         .from(fixture)
@@ -276,7 +277,7 @@ export function createTeamStore(db: Db, changed: () => void): TeamStore {
 
     async followed() {
       const needed = db.select({ id: teamAccount.accountId }).from(teamAccount)
-      return withRanks(db, db.select().from(account).where(inArray(account.id, needed)).all().filter((row) => !isShown(row)))
+      return withRanks(db, db.select().from(account).where(inArray(account.id, needed)).all().filter((row) => !isShown(row)), season())
     },
 
     async replaceAccount(oldId, newId, at) {
@@ -294,6 +295,8 @@ export function createTeamStore(db: Db, changed: () => void): TeamStore {
         const moved = tx.update(matchPlayer).set({ accountId: newId, updatedAt: at }).where(eq(matchPlayer.accountId, oldId)).run()
         tx.delete(mastery).where(eq(mastery.accountId, oldId)).run()
         tx.delete(accountRank).where(eq(accountRank.accountId, oldId)).run()
+        // spec: STAT-033 — the same person: what was seen stays.
+        moveSeen(tx, oldId, newId)
         tx.delete(syncJob).where(eq(syncJob.accountId, oldId)).run()
         tx.delete(account).where(eq(account.id, oldId)).run()
         // An own account that got matches this way has to be looked at from the start, or older ones would never come.

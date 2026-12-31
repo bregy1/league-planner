@@ -55,7 +55,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 - **Purpose:** navigation, whose data, how fresh.
 - **Requirements:** SET-003, SET-005, SET-012, ACC-002 to ACC-011, ACC-014, SCOUT-021, MATCH-013
 - **States:**
-  - **default:** switch between Solo and Team; in Solo account boxes with checkbox, name, rank; status bar with patch, stored matches, sources, last update
+  - **default:** switch between Solo and Team; in Solo account boxes with checkbox, name, rank; every account box has a menu "⋮" with "OP.GG", "League of Graphs", "Live game (Porofessor)" and "Copy links" (ACC-016), on own accounts also to move and remove; status bar with patch, stored matches, sources, last update
   - **a live match:** in Team, above all groups, an entry with "Live", the other team, the number of the game and how far its draft is, and an X that closes it; it opens the draft as it was left and is marked as the current page while that draft is open
   - **account not found:** field for the current Riot ID in its box (SET-004)
   - **matches missing:** the status bar says how many will be tried again and how many are not available
@@ -77,9 +77,9 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 
 ### SCR-overview Profile (own)
 - **Purpose:** how am I doing, over all accounts?
-- **Requirements:** STAT-001 to STAT-009, STAT-011, STAT-020, STAT-021, STAT-024, STAT-025, STAT-027, STAT-028, STAT-029, STAT-031, ACC-009, ACC-015
+- **Requirements:** STAT-001 to STAT-009, STAT-011, STAT-020, STAT-021, STAT-024, STAT-025, STAT-027, STAT-028, STAT-029, STAT-031, STAT-033, ACC-009, ACC-015
 - **States:**
-  - **default:** filters for period and queue at the top; the queue filter offers "Ranked 5s" and "Tournament" only when there are games of that kind; win rate, key numbers and highest rank on the picture of the most played champion, the rank being the one of the chosen queue and with "All queues" the highest of any queue, with its name; the name (on the own profile that of the main account, with the others below) with its level and the icon of the main account (or the first letter of the name), and every account box with its own level; below the head the box "Games played" with won and lost games for each week or month, its own switch for the queue, a table and the numbers beside it, also when the filters leave no game; queues and roles; seven of the most played champions with their mastery, or all; below them one row with the best champions (CR-0034); table of recent games; beside every KDA the kills, deaths and assists
+  - **default:** filters for period and queue at the top (the period as on SCR-statistics); the queue filter offers "Ranked 5s" and "Tournament" only when there are games of that kind; win rate, key numbers and highest rank on the picture of the most played champion, the rank being the one of the chosen queue and with "All queues" the highest of any queue, with its name; the name (on the own profile that of the main account, with the others below) with its level and the icon of the main account (or the first letter of the name), and every account box with its own level; below the head the box "Games played" with won and lost games for each week or month, its own switch for the queue, a table and the numbers beside it, also when the filters leave no game; queues and roles; seven of the most played champions with their mastery, or all; below them one row with the best champions (CR-0034); table of recent games; beside every KDA the kills, deaths and assists; beside the highest rank a box of the ranks seen, with the peak of this season, one line per season before (peak, end) and since when the app has been watching, and no box while nothing was ever seen; an old rank that counts shows its year, dimmed, here, on the account boxes and on the cards of Teams and Face-off (STAT-033)
   - **nothing matches the filters:** `stat.empty.filtered` with a button to show all games
   - **empty:** the four cases of STAT-006, and "no games loaded yet" when the last update could not load any
   - **loading:** numbers of what is already there, with "100 of 1,000 loaded"
@@ -89,7 +89,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 - **Purpose:** where do my numbers come from, and against whom?
 - **Requirements:** STAT-001, STAT-007 to STAT-009, STAT-012 to STAT-014, STAT-017, STAT-023
 - **States:**
-  - **default:** filters for period, queue, role and own champion at the top; hardest and best matchups with a choice of the kind of opponent; breakdown with a choice of the grouping
+  - **default:** filters for period, queue, role and own champion at the top. The period is one control that opens a small panel: 30 days, 60 days, this season, all games as single choices, below them one tick per stored season with its number of games; the control says what is chosen ("Season", "2026 + 2025"). While the current season has fewer than 20 games and the one before more, one line under the bar offers to take both (STAT-032), on SCR-overview, SCR-champion and SCR-profile too; hardest and best matchups with a choice of the kind of opponent; breakdown with a choice of the grouping
   - **empty:** as on SCR-overview; when nothing matches the filters, a button to show all games
   - **loading, offline:** as on SCR-overview
 
@@ -163,8 +163,8 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 - **Requirements:** SCOUT-001 to SCOUT-009, SCOUT-011, SCOUT-022, SCOUT-024, SCOUT-031, SCOUT-032, SCOUT-036, STAT-031 (icon beside the name on each card)
 - **Mockup:** `mockups/teams.html`
 - **States:**
-  - **default:** the list of teams, ours first, then the enemy teams with league and day of the next match, below them the closed archive with its number; beside it the open team with its name, "Face-off", "Change players" and a menu, a card for each of the five roles, the substitutes in one row, and the next match
-  - **card of a player:** picture of the champion they play most, symbol of the role, name, best rank, games in the role, three champions, Riot IDs small and in italics; "smurf account" at the name, or at the account when another one looks like the main account (on SCR-facts the name then says "+ smurf account"). A click opens SCR-profile; a click on the symbol chooses another role
+  - **default:** the list of teams, ours first, then the enemy teams with league and day of the next match, below them the closed archive with its number; beside it the open team with its name, "Face-off", "Change players", "All at OP.GG (n)" (ACC-016) and a menu, a card for each of the five roles, the substitutes in one row, and the next match
+  - **card of a player:** picture of the champion they play most, symbol of the role, name, best rank, games in the role, three champions, Riot IDs small and in italics; "smurf account" at the name, or at the account when another one looks like the main account (on SCR-facts the name then says "+ smurf account"). In the top corner a menu "⋮" with the links of the account with the most games. A click opens SCR-profile; a click on the symbol chooses another role
   - **narrow window (under 1240 px):** the list stands above the open team, so that the five cards stay in one row
   - **no own team:** the list says what it is for, with a button to enter it; the enemy team with the next match is open
   - **no enemy team:** a sentence with the button "New enemy team"; the cards of our team open with the own numbers only (A-131)

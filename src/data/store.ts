@@ -14,6 +14,7 @@ import type { RegionId } from '../core/regions'
 import type { ChampionStat, MatchupNote, PublicValue, StoredValue } from '../core/counters'
 import type { GameAgainst } from '../core/draft'
 import { LANE_QUEUES, laneSumsOf, type LaneSum } from '../core/laning'
+import type { SeenRank } from '../core/seen'
 import type { Game } from '../core/stats'
 import type { Kit, LabelChange } from '../core/traits'
 import type { OwnLabel } from '../core/types'
@@ -28,6 +29,7 @@ import {
   type PoolStatus,
   type Problem,
   type Progress,
+  type FetchedRanks,
   type Ranks,
   type SoloRecord,
   type PublicSource,
@@ -58,7 +60,7 @@ import {
   teamPlayer,
 } from './schema'
 import { counted, hasTournamentCode } from './counted'
-import { replaceRanks, withRanks, type AccountRow } from './ranks'
+import { replaceRanks, seenRanks, withRanks, type AccountRow } from './ranks'
 import { createFixtureStore, type FixtureStore } from './fixtures'
 import { createRealityStore, type RealityStore } from './reality'
 import { createTeamStore, type TeamStore } from './teams'
@@ -147,7 +149,9 @@ export interface Store {
   /** The record of each of these accounts. None is left out. */
   records(accountIds: string[]): Promise<Map<string, AccountRecord>>
   /** All ranks of an account, in place of those stored before. */
-  saveRanks(accountId: string, ranks: Ranks, at: number): Promise<void>
+  saveRanks(accountId: string, ranks: FetchedRanks, at: number): Promise<void>
+  /** What was seen of every account, by queue and season. spec: STAT-033 */
+  seenRanks(): Promise<SeenRank[]>
   /** How many matches are stored for each of these accounts. None is left out. */
   storedMatches(accountIds: string[]): Promise<Map<string, number>>
   /** Riot's answer for a stored match. */
@@ -513,6 +517,9 @@ function createStore(sqlite: Database.Database): Store {
 
   /** spec: STAT-008.S3 */
   async function currentSeason() {
+    return seasonNow()
+  }
+  function seasonNow() {
     forgetOldAnswers()
     if (lastSeason !== undefined) return lastSeason
     // spec: SCOUT-010.S2
@@ -703,7 +710,7 @@ function createStore(sqlite: Database.Database): Store {
   }
 
   return {
-    teams: createTeamStore(db, () => (lastCourses = undefined)),
+    teams: createTeamStore(db, () => (lastCourses = undefined), () => seasonNow()),
     fixtures: createFixtureStore(db, (change) => writeFor([], change)),
     reality: createRealityStore(db, (change) => writeFor([], change)),
     async countDamage(limit, at, failed) {
@@ -800,10 +807,10 @@ function createStore(sqlite: Database.Database): Store {
       return db.select({ number: sql<number>`rowid` }).from(table).where(eq(table.id, id)).get()?.number ?? 0
     },
     async accounts() {
-      return withRanks(db, db.select().from(account).where(eq(account.own, true)).orderBy(account.position).all())
+      return withRanks(db, db.select().from(account).where(eq(account.own, true)).orderBy(account.position).all(), seasonNow())
     },
     async allAccounts() {
-      return withRanks(db, db.select().from(account).orderBy(desc(account.own), account.position).all())
+      return withRanks(db, db.select().from(account).orderBy(desc(account.own), account.position).all(), seasonNow())
     },
     async addAccount(values, at) {
       const id = randomUUID()
@@ -911,7 +918,11 @@ function createStore(sqlite: Database.Database): Store {
       return new Map(accountIds.map((id) => [id, lastRecords.get(id)!]))
     },
     async saveRanks(accountId, ranks, at) {
-      writeFor([], () => replaceRanks(db, accountId, ranks, at))
+      const season = seasonNow()
+      writeFor([], () => replaceRanks(db, accountId, ranks, at, season))
+    },
+    async seenRanks() {
+      return seenRanks(db)
     },
     async progress(accountIds) {
       const jobs = (condition: ReturnType<typeof lt>) =>

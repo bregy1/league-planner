@@ -68,6 +68,32 @@ export const accountRank = sqliteTable(
   (table) => [uniqueIndex('account_rank_account_queue').on(table.accountId, table.queue)],
 )
 
+/** spec: STAT-033 — the highest and the last rank seen of an account, one row for each queue and season. */
+export const rankSeen = sqliteTable(
+  'rank_seen',
+  {
+    ...base,
+    accountId: text('account_id')
+      .notNull()
+      .references(() => account.id),
+    queue: text('queue').$type<RankQueue>().notNull(),
+    season: integer('season').notNull(),
+    peakTier: text('peak_tier').notNull(),
+    peakDivision: text('peak_division').notNull(),
+    peakPoints: integer('peak_points').notNull(),
+    peakAt: integer('peak_at').notNull(),
+    lastTier: text('last_tier').notNull(),
+    lastDivision: text('last_division').notNull(),
+    lastPoints: integer('last_points').notNull(),
+    lastAt: integer('last_at').notNull(),
+    /** Won and lost games of the last one. Empty when Riot did not say. */
+    games: integer('games'),
+    /** The first look. */
+    firstAt: integer('first_at').notNull(),
+  },
+  (table) => [uniqueIndex('rank_seen_account_queue_season').on(table.accountId, table.queue, table.season)],
+)
+
 export const match = sqliteTable('match', {
   ...base,
   riotId: text('riot_id').notNull().unique(),

@@ -1302,6 +1302,12 @@
   .matches .slot .caption > small {
     white-space: normal;
   }
+  /* A second line there must not push the name under the controls. */
+  .matches div.slot {
+    height: auto;
+    min-height: 78px;
+    padding-top: 28px;
+  }
   .matches .large::before {
     background: linear-gradient(90deg, var(--plain) 32%, color-mix(in srgb, var(--plain) 75%, transparent));
   }

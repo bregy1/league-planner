@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { GameOptions } from '../fakeRiot'
 import { withGames } from './seed'
-import { cutOff, say, shoot, showGerman, TEXTS } from './teamSeed'
+import { cutOff, say, shoot, showGerman, TEXTS, choosePeriod } from './teamSeed'
 
 const DAY = 24 * 3_600_000
 
@@ -76,7 +76,7 @@ test('@spec STAT-029.S6 STAT-028.S1 a period without a game is said in the box, 
   const { page, stop } = await withGames([{ startedAt: Date.now() - 45 * DAY }, { startedAt: Date.now() - 44 * DAY }], ['Birke', 'Rowan'])
   const box = page.getByRole('region', { name: say('played.title') })
   await expect(page.getByRole('main').locator('.profileName')).toContainText(say('profile.with', { names: 'Rowan' }))
-  await page.getByLabel('Period').selectOption('30 days')
+  await choosePeriod(page, 'days30')
   await expect(box).toContainText(say('played.none'))
   await stop()
 })
