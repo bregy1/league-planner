@@ -240,9 +240,9 @@ Planned with the area SYN, not built yet.
 
 ### SCR-settings Settings
 - **Purpose:** change the key and the storage folder, see the sources in detail, read the Riot notice.
-- **Requirements:** SET-002, SET-005, SET-006, SET-009, SET-014
+- **Requirements:** SET-002, SET-005, SET-006, SET-009, SET-014, SET-017
 - **States:**
-  - **default:** last four characters of the key with "Replace"; list of sources with last success, and the last error of those that fail; the button to the log file; notice
+  - **default:** last four characters of the key with "Replace"; list of sources with last success, and the last error of those that fail; the buttons to the log file and "Copy for an AI"; notice
   - **error:** as in SCR-setup
 
 ### SCR-storage Change storage folder

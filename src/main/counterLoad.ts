@@ -5,7 +5,7 @@ import { PUBLIC_SOURCES, type PublicSource } from '../core/types'
 import type { PublicLoad, Store } from '../data/store'
 import { SourceError } from '../sources/http'
 import type { Clock } from '../sources/limiter'
-import { logError } from './log'
+import { createLoadLog, logError } from './log'
 import type { Impossible, Lolalytics } from '../sources/lolalytics'
 import { opggName, type LaneRecord, type Opgg } from '../sources/opgg'
 
@@ -53,6 +53,8 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, chan
   let opened: Wanted | undefined
   let done: Promise<void> = Promise.resolve()
   let lastSentAt = -PAUSE
+  // spec: SET-015
+  const loadLog = createLoadLog('counters', 'requests')
 
   /** spec: CNTR-002.S3 — a source that said no is left alone for a day. */
   async function silent(): Promise<Set<PublicSource>> {
@@ -102,6 +104,8 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, chan
       const keep = (change: Partial<PublicLoad>) => store.savePublic({ ...last, askedAt: lastSentAt, ...change }, {}, clock.now())
       // Counts from now on, even if the app is closed before the answer is there.
       await keep({})
+      loadLog.begin()
+      loadLog.count()
       try {
         const { patch, games, ...answer } = await ask()
         const now = clock.now()
@@ -116,6 +120,7 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, chan
         signal.throwIfAborted()
         if (!(error instanceof SourceError)) throw error
         const { problem, sent } = error
+        loadLog.fail()
         const count = (faults.get(source) ?? 0) + 1
         faults.set(source, count)
         if (!sent || problem === 'rejected' || problem === 'limit' || count >= MAX_FAULTS) resting.add(source)
@@ -223,6 +228,7 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, chan
         if (!current.signal.aborted) logError('counters', error)
       })
       .finally((): Promise<void> | undefined => {
+        loadLog.end(current.signal.aborted ? 'stopped' : 'done')
         stop = undefined
         // Somebody asked after the last look, just before this.
         if (again && !current.signal.aborted) {

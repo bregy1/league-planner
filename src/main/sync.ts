@@ -5,7 +5,7 @@ import type { AccountRow, CourseRow, Link, Store } from '../data/store'
 import { SourceError } from '../sources/http'
 import type { Clock } from '../sources/limiter'
 import { LIST_SIZE, readCourse, readMatch, type Riot } from '../sources/riot'
-import { logError } from './log'
+import { createLoadLog, logError, logStep } from './log'
 
 const HOUR = 60 * 60 * 1000
 const DAY = 24 * HOUR
@@ -31,6 +31,8 @@ interface Run {
   tried: Set<string>
   /** Only courses are left. For the player the update is finished. */
   finished: boolean
+  /** Riot did not answer, so the update ended early. */
+  gaveUp: boolean
   done: Promise<void>
 }
 
@@ -47,6 +49,10 @@ interface Parts {
 export function createSync({ store, riot, clock, changed, finished }: Parts) {
   let run: Run | undefined
   let failed = false
+  // spec: SET-015
+  const matchesLog = createLoadLog('update', 'matches')
+  const goldLog = createLoadLog('gold', 'courses')
+  const numberOfAccount = (id: string) => store.numberOf('account', id)
 
   const shownAccounts = async () => (await store.accounts()).filter((account) => account.removedAt === null)
   const startListeners = new Set<() => void>()
@@ -70,6 +76,7 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
     } catch (error) {
       if (!(error instanceof SourceError) || error.problem !== 'notFound') throw error
       await store.changeAccount(id, { puuid: null, notFound: true }, clock.now())
+      logStep('update', 'notFound', { account: await numberOfAccount(id) })
       return null
     }
     await store.changeAccount(id, { ...found, nameCheckedAt: clock.now(), notFound: false }, clock.now())
@@ -104,6 +111,7 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
     }
     await store.addJobs(account.id, [...fresh], clock.now())
     await store.changeAccount(account.id, { checkedAt: clock.now() }, clock.now())
+    logStep('update', 'listed', { account: await numberOfAccount(account.id), new: fresh.size })
     changed()
 
     const rank = await riot.rank(account.region, puuid, options)
@@ -195,6 +203,7 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
         if ((await action()) === false) return true
       } catch (error) {
         if (!(error instanceof SourceError)) throw error
+        ;(job?.kind === 'course' ? goldLog : matchesLog).fail()
         if (error.problem === 'notFound' || error.problem === 'unexpected') {
           // Riot did answer: only this one thing is wrong.
           if (error.problem === 'unexpected') await recordError(error.problem)
@@ -207,13 +216,16 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
         if (aside) return true
         if (error.problem === 'offline' || error.problem === 'rejected') {
           faults = []
+          current.gaveUp = true
           return false
         }
         faults.push(job)
-        return faults.length < MAX_FAULTS
+        current.gaveUp = faults.length >= MAX_FAULTS
+        return !current.gaveUp
       }
       // spec: A-24 — Riot works, so the jobs before this one failed by themselves.
       if (job) delivered.add(job.kind)
+      if (job) (job.kind === 'match' ? matchesLog : goldLog).count()
       await countFaults()
       await store.recordSuccess('riot', clock.now())
       changed()
@@ -231,6 +243,7 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
       const accounts = await shownAccounts()
       const account = accounts.find(({ id }) => !checked.has(id))
       if (account) {
+        matchesLog.begin({ accounts: accounts.length })
         checked.add(account.id)
         let done = false
         if (!(await attempt(() => check(account, signal).then(() => void (done = true))))) return countFaults()
@@ -244,10 +257,13 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
         current.finished = kind === 'course'
         changed()
         if (current.finished) {
+          matchesLog.end()
           nowIdle()
           finished?.()
         }
       }
+      if (kind === 'match') matchesLog.begin({ accounts: accounts.length })
+      if (kind === 'course') goldLog.begin({ courses: open.length })
       // What failed before comes last, so that it cannot keep the others from being loaded.
       const least = Math.min(...open.map(({ tries }) => tries))
       const ids = [...new Set(open.filter(({ tries }) => tries === least).map((job) => job.matchId))]
@@ -302,6 +318,7 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
           run.tried.clear()
         }
         const resumed = run.finished
+        run.gaveUp = false
         run.finished = false
         if (resumed) nowRunning()
         run.wake.abort()
@@ -315,6 +332,7 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
         checked: new Set(),
         tried: new Set(),
         finished: false,
+        gaveUp: false,
         done: Promise.resolve(),
       }
       run = current
@@ -326,6 +344,9 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
           logError('update', error)
         })
         .finally(() => {
+          const how = current.stop.signal.aborted ? 'stopped' : failed || current.gaveUp ? 'gaveUp' : 'done'
+          matchesLog.end(how)
+          goldLog.end(how)
           run = undefined
           nowIdle()
           if (current.stop.signal.aborted) return

@@ -17,8 +17,8 @@ import './reality.css'
 import './labels.css'
 
 // spec: SET-014
-const report = (error: unknown) => {
-  if (error instanceof Error) window.api.reportError(error.name, error.stack ?? '').catch(() => {})
+const report = (error: unknown, fatal = false) => {
+  if (error instanceof Error) window.api.reportError(error.name, error.stack ?? '', fatal).catch(() => {})
 }
 addEventListener('error', ({ error }) => report(error))
 addEventListener('unhandledrejection', ({ reason }) => report(reason))
@@ -27,7 +27,13 @@ const i18n = await startI18n()
 document.title = i18n.t('app.name')
 document.documentElement.lang = i18n.language
 
-createRoot(document.getElementById('root')!).render(
+createRoot(document.getElementById('root')!, {
+  // Nothing catches it, so React takes the whole page away: the page has crashed. spec: SET-016
+  onUncaughtError(error) {
+    console.error(error)
+    report(error, true)
+  },
+}).render(
   <StrictMode>
     <I18nextProvider i18n={i18n}>
       <App />

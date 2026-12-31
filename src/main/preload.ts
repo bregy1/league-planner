@@ -60,7 +60,10 @@ const api: Api = {
   changeFolder: (action) => ipcRenderer.invoke('changeFolder', action),
   tryAgain: () => ipcRenderer.invoke('tryAgain'),
   openLog: () => ipcRenderer.invoke('openLog'),
-  reportError: (name, stack) => ipcRenderer.invoke('reportError', name, stack),
+  copyLog: () => ipcRenderer.invoke('copyLog'),
+  dismissCrash: () => ipcRenderer.invoke('dismissCrash'),
+  openedScreen: (screen) => ipcRenderer.invoke('openedScreen', screen),
+  reportError: (name, stack, fatal) => ipcRenderer.invoke('reportError', name, stack, fatal ?? false),
   onChange(listener) {
     const handler = () => listener()
     ipcRenderer.on('changed', handler)

@@ -50,6 +50,8 @@ import {
   publicLoad,
   sourceState,
   syncJob,
+  team,
+  teamPlayer,
 } from './schema'
 import { createFixtureStore, type FixtureStore } from './fixtures'
 import { createRealityStore, type RealityStore } from './reality'
@@ -101,6 +103,8 @@ export interface Store {
   matchupValues(championIds: number[]): Promise<StoredValue[]>
   /** Matches an own account played in. spec: SCOUT-010 */
   countMatches(): Promise<number>
+  /** The number by which the log names an account, a player or a team instead of its name. spec: SET-015.S3 */
+  numberOf(kind: 'account' | 'player' | 'team', id: string): Promise<number>
   /** The own accounts in their order, also removed ones. */
   accounts(): Promise<AccountRow[]>
   /** Own accounts and those of teams, for who played a match. Never for an own page. */
@@ -698,6 +702,10 @@ function createStore(sqlite: Database.Database): Store {
     recordSuccess: (source, at, sourceVersion) =>
       record(source, { lastSuccessAt: at, lastErrorAt: null, lastError: null, ...(sourceVersion === undefined ? {} : { version: sourceVersion, versionAt: at }) }, at),
     recordError: (source, at, lastError) => record(source, { lastErrorAt: at, lastError }, at),
+    async numberOf(kind, id) {
+      const table = { account, player: teamPlayer, team }[kind]
+      return db.select({ number: sql<number>`rowid` }).from(table).where(eq(table.id, id)).get()?.number ?? 0
+    },
     async accounts() {
       return db.select().from(account).where(eq(account.own, true)).orderBy(account.position).all()
     },
