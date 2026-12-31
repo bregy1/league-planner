@@ -110,6 +110,11 @@ it('@spec ACC-015.S7 ACC-015.S8 the record is that of the stored, finished solo 
     expect((await world.service.getState()).accounts[0]!.solo).toEqual(won(3, 5))
     const ids = (await world.store.accounts()).map(({ id }) => id)
     expect([...(await world.store.soloRecords([...ids, 'nobody']))]).toEqual([[ids[0], won(3, 5)], ['nobody', NONE]])
+
+    // The answer is remembered, and a new match still counts at once.
+    play({}, 2)
+    await world.update()
+    expect((await world.service.getState()).accounts[0]!.solo).toEqual(won(5, 7))
   } finally {
     await world.close()
   }
