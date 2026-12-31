@@ -113,13 +113,6 @@
       "when": 1798686821487,
       "tag": "0015_account_rank",
       "breakpoints": true
-    },
-    {
-      "idx": 16,
-      "version": "6",
-      "when": 1798688565217,
-      "tag": "0016_player_icon",
-      "breakpoints": true
     }
   ]
 }
