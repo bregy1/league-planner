@@ -519,8 +519,11 @@ function optionsOf(seat: Seat, foes: Foe[], { matchup, blind, strength, ownResul
   return ranked(rows, -NEW_CHAMPION - side.loses(0, 0)).map((option) => ({ ...option, aheadWithout: option.ahead }))
 }
 
+type Rated = Pick<Option, 'champion' | 'games' | 'value'>
+const highestFirst = (a: Rated, b: Rated) => b.value - a.value || b.games - a.games || a.champion.name.localeCompare(b.champion.name)
+
 /** Each against the average of the others, and the highest value first. */
-function ranked<T extends Pick<Option, 'champion' | 'games' | 'value'>>(rows: T[], learned: number): (T & Pick<Option, 'others' | 'ahead'>)[] {
+function ranked<T extends Rated>(rows: T[], learned: number): (T & Pick<Option, 'others' | 'ahead'>)[] {
   const games = rows.reduce((sum, row) => sum + row.games, 0)
   const total = rows.reduce((sum, row) => sum + row.games * row.value, 0)
   return rows
@@ -530,7 +533,7 @@ function ranked<T extends Pick<Option, 'champion' | 'games' | 'value'>>(rows: T[
       const others = (total - row.games * row.value + missing * learned) / (played + missing)
       return { ...row, others, ahead: row.value - others }
     })
-    .sort((a, b) => b.value - a.value || b.games - a.games || a.champion.name.localeCompare(b.champion.name))
+    .sort(highestFirst)
 }
 
 /** The champions picked by one side, with their roles. */
@@ -612,12 +615,12 @@ function earlyOf(picks: RoleAdvice[], foes: Foe[]): EarlyAdvice[] {
 function roleAdvice(seat: Seat, options: Option[], theirs: Seat[]): RoleAdvice {
   const known = options.filter((option) => option.known)
   const [top] = known
-  const best = top && isClear(top) ? top : null
-  // The first one can stand there for a gap, so the highest value is looked for. spec: SYN-010.S8
-  const highest = Math.max(...known.map(({ value }) => value))
+  // The first one can stand there for a gap, but that never makes it the pick. spec: SYN-010.S5, SYN-010.S8
+  const [highest] = known.toSorted(highestFirst)
+  const best = highest && isClear(highest) ? highest : null
   const gapsBeside = ({ gaps }: Option) => gaps.filter((gap) => !top!.gaps.includes(gap))
   // spec: SYN-010.S2, SYN-010.S7
-  const behind = known.find((option) => gapsBeside(option).length > 0 && (best !== null || round(highest - option.value) >= TIE))
+  const behind = known.find((option) => gapsBeside(option).length > 0 && (best !== null || round(highest!.value - option.value) >= TIE))
   // Without an advice everything counts as close that is not clearly behind, so that nobody stands there alone.
   const near = best ? TIE : AHEAD
   /** The enemy of the lane has picked, or it is known what they probably take, and there is no number for it. */
@@ -625,9 +628,9 @@ function roleAdvice(seat: Seat, options: Option[], theirs: Seat[]): RoleAdvice {
   return {
     role: seat.role,
     best,
-    close: known.filter((option) => round(highest - option.value) < near),
+    close: known.filter((option) => round(highest!.value - option.value) < near),
     options,
-    behind: behind ? { champion: behind.champion, gaps: gapsBeside(behind), by: round(highest - behind.value) } : null,
+    behind: behind ? { champion: behind.champion, gaps: gapsBeside(behind), by: round(highest!.value - behind.value) } : null,
     contested: best !== null && theirs.some(({ likely }) => likely.some(({ champion }) => champion.id === best.champion.id)),
     missing: !seat.side ? 'player' : options.length === 0 ? 'games' : null,
     noNumbers: best ? lacksLane(best) : options.length > 0 && options.every(lacksLane),

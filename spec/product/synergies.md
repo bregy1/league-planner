@@ -127,7 +127,7 @@ Which champions go together, what answers them, and what does our team lack?
   - **S2** Given Leona is 3 points behind, then the order stays, and the gap is a remark.
   - **S3** Given a reason from a rule, then it says "your rule" or "guides agree", never that it was measured.
   - **S4** Given two of our picks, then the row shows the points with each of them.
-  - **S5** Given a champion, then it is only named as the pick when it is ahead by 2.5 points with the points of the synergies and without them; synergies alone never make a recommendation (DRAFT-013).
+  - **S5** Given a champion, then it is only named as the pick when it is ahead by 2.5 points with the points of the synergies and without them; synergies alone never make a recommendation (DRAFT-013). A champion that stands first for a gap or a rule is not named for that, however far it is ahead of what the player plays otherwise.
   - **S6** Given nothing is loaded about a pair, then the average of the two champions' labels counts, and the part says "by labels"; without that either, the pair counts 0 and nothing is said.
   - **S7** Given Lulu is clear enough to be named, then she stays first and is named, however many gaps or rules another champion would fill; one that would fill a gap she does not is a remark: "Leona is about as good and would bring strong crowd control", or how far behind it is.
   - **S8** Given no champion is named, then only champions less than 2.5 points behind the highest one are called close, whichever of them stands first.

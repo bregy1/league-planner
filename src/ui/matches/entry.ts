@@ -111,7 +111,7 @@ export function withEntered(advice: DraftAdvice, known: Fixture, fixture: Fixtur
     gone: goneBefore(fixture, number).map(championOf),
     picks: advice.picks
       .filter(({ role, best }) => isOpen('us', role) && (!best || isLeft(best)))
-      .map((row) => ({ ...row, close: row.close.filter(isLeft), options: row.options.filter(isLeft) })),
+      .map((row) => ({ ...row, close: row.close.filter(isLeft), options: row.options.filter(isLeft), behind: row.behind && isLeft(row.behind) ? row.behind : null })),
     ban: advice.ban.filter((row) => isLeft(row) && isOpen('them', row.role)),
     strong: advice.strong.filter(isLeft),
     blind: blind(),

@@ -159,6 +159,16 @@ describe('synergies in our picks', () => {
     expect(zyra.behind).toEqual({ champion: named('Zyra'), gaps: ['front'], by: 2.8 })
   })
 
+  it('@spec SYN-010.S5 a champion that stands first for a gap is not named for that, however much it is played', () => {
+    const us = { UTILITY: person('A', [...record('Lulu', 10, 5, 'UTILITY'), ...record('Leona', 400, 200, 'UTILITY'), ...record('Zyra', 10, 5, 'UTILITY')]) }
+    const matchups: Matchup[] = [['Lulu', 'UTILITY', 'Nami', 'UTILITY', 5], ['Leona', 'UTILITY', 'Nami', 'UTILITY', 2], ['Zyra', 'UTILITY', 'Nami', 'UTILITY', -6]]
+    const role = support(advise(open(0, { us, matchups })))
+    expect(role.options[0]).toMatchObject({ champion: { name: 'Leona' }, gaps: ['cc'] })
+    expect(role.options[0]!.ahead).toBeGreaterThan(2.5)
+    expect(role.best).toBeNull()
+    expect(names(role.close)).toEqual(['Leona', 'Lulu'])
+  })
+
   it('@spec SYN-007.S5 nothing is missing for sure while the labels of one of our picks are not known', () => {
     const lacks = (labels: Record<string, string[]>) => advise(open(1, { labels })).lacks.map(({ check }) => check)
     expect(lacks({ Gnar: ['damage-physical', 'front'] })).toEqual(['cc', 'starts', 'range'])

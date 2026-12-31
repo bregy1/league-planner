@@ -159,6 +159,15 @@ describe('what was entered shows before the app core has answered', () => {
     expect(listed(advice)).not.toContain('Darius')
   })
 
+  it('@spec DRAFT-009.S4 @spec SYN-010.S7 nor in the remark of what it would bring', () => {
+    const known = matchOf(gameWith())
+    const { picks, ...rest } = advise(known)
+    const advice = { ...rest, picks: picks.map((row) => (row.role === 'TOP' ? { ...row, behind: { champion: named('Ornn'), gaps: ['front' as const], by: 3 } } : row)) }
+    const after = (...log: Entry[]) => withEntered(advice, known, matchOf(gameWith(log)), 1, championOf).picks.find(({ role }) => role === 'TOP')!.behind
+    expect(after(ban('us', 'Darius'))).toMatchObject({ champion: { name: 'Ornn' } })
+    expect(after(ban('us', 'Ornn'))).toBeNull()
+  })
+
   it('@spec DRAFT-010.S2 a role chosen by hand holds, and nobody else moves', () => {
     const log = [pick('us', 'Gnar'), pick('us', 'Ahri')]
     const advice = entered(matchOf(gameWith(log)), matchOf(gameWith(log, { roles: { [id('Gnar')]: 'MIDDLE', [id('Ahri')]: 'TOP' } })))
