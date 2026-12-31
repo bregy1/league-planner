@@ -3,7 +3,7 @@
 ## ADDED
 
 ### DRAFT-019 Strong champions of the patch
-- **Status:** draft · **Priority:** MVP · **Since:** CR-0026
+- **Status:** approved · **Priority:** MVP · **Since:** CR-0026
 - **Requirement:** WHILE the first three bans of a side are open, THE SYSTEM SHALL list the champions that win most over everybody in this patch and are still left, with role, win rate and number of games.
 - **Rationale:** The boss: "usually initial bans are op picks, depending on patch (so would be good to list those)".
 - **Scenarios:**
@@ -13,7 +13,7 @@
   - **S4** Given no public numbers, then the list is not shown.
 
 ### DRAFT-020 Which lane is picked blind
-- **Status:** draft · **Priority:** MVP · **Since:** CR-0026
+- **Status:** approved · **Priority:** MVP · **Since:** CR-0026
 - **Requirement:** WHILE two or more roles of ours are open, THE SYSTEM SHALL say which of them is picked before its opponent, and let the player choose another one.
 - **Rationale:** The boss: "On blue side, the blind pick should be clear, on red side we decide for one, which is selectable".
 - **Scenarios:**
@@ -24,12 +24,12 @@
   - **S5** Given jungle or bot is open together with top or mid, then the proposal names jungle or bot as the one to pick early, unless it is countered in 65% or more.
 
 ### DRAFT-021 What the last two bans are for
-- **Status:** draft · **Priority:** MVP · **Since:** CR-0026
-- **Requirement:** WHILE the fourth or fifth ban of ours is next, THE SYSTEM SHALL name the champions that would hurt our blind pick most, and those that are good against several of our picks.
+- **Status:** approved · **Priority:** MVP · **Since:** CR-0026
+- **Requirement:** WHILE the fourth or fifth ban of ours is next, THE SYSTEM SHALL name the champions that would hurt our blind pick most, and those that are good into our picks together.
 - **Rationale:** The boss: "the 4th and 5th bans are something for our blind pick, or in some scenarios something which counters the whole team".
 - **Scenarios:**
   - **S1** Given a blind lane in top or mid, then the champions their player of this role knows are listed by how far they are ahead of our best champion there, with the chance that they are taken.
-  - **S2** Given a champion of theirs that is ahead of three or more of our picks, then it is listed with whom it is good against.
+  - **S2** Given a champion that a player of theirs with an open role takes with a chance of 10% or more, whose matchups into our picks add up to 2 points or more, then it is listed as "into our comp" with the picks it is good against; how many of ours these are does not count.
   - **S3** Given nothing reaches 2 points, then the page says that no ban stands out (DRAFT-013).
   - **S4** Given their player of the role has picked already, then the lane is no longer protected.
   - **S5** Given the blind lane is support, then a ban protects it only from a chance of 50% on that our champion is countered; given jungle or bot, only from 65% on.
@@ -37,7 +37,7 @@
 ## MODIFIED
 
 ### DRAFT-014 Advice for our ban
-- **Status:** draft · **Priority:** MVP · **Since:** CR-0015
+- **Status:** approved · **Priority:** MVP · **Since:** CR-0015
 - **Requirement:** WHILE it is our turn to ban, THE SYSTEM SHALL list the champions whose loss costs them most, times how likely they take them.
 - **Rationale:** A ban only helps if they would have taken the champion and have nothing as good.
 - **Scenarios:**

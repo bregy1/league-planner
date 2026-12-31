@@ -154,6 +154,8 @@ export const poolEntry = sqliteTable('pool_entry', {
   ...base,
   championId: integer('champion_id').notNull().unique(),
   status: text('status').$type<PoolStatus>(),
+  /** spec: POOL-011 — chosen when the champion was added by hand. Only then is it listed without a game. */
+  role: text('role').$type<Role>(),
   rating: integer('rating'),
   goal: integer('goal'),
   note: text('note').notNull(),

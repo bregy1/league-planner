@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { estimateOf, learningPlan, poolNumbers, sortPool } from '../../src/core/pool'
+import { estimateOf, learningPlan, poolMembers, poolNumbers, poolOffer, sortPool } from '../../src/core/pool'
 import type { Game } from '../../src/core/stats'
 import type { Champion, PoolColumn, PoolEntry, PoolRow } from '../../src/core/types'
 
@@ -30,7 +30,7 @@ function record(name: string, wins: number, losses: number, { ago = 0, against, 
 
 /** The newest first, as the data gives them. */
 const newest = (games: Game[]) => games.toSorted((a, b) => b.startedAt - a.startedAt)
-const entry = (name: string, change: Partial<PoolEntry> = {}): PoolEntry => ({ champion: named(name), status: null, rating: null, plan: null, ...change })
+const entry = (name: string, change: Partial<PoolEntry> = {}): PoolEntry => ({ champion: named(name), status: null, role: null, rating: null, plan: null, ...change })
 const plan = (name: string, since = 0, goal = 20, note = '') => entry(name, { plan: { goal, note, since } })
 const numbers = (games: Game[], entries: PoolEntry[] = [], mastery = new Map<number, number>()) =>
   poolNumbers({ games: newest(games), entries, mastery, now: NOW })
@@ -43,7 +43,7 @@ it('@spec POOL-001.S1 counts the games of all the accounts given', () => {
   const both = rowOf(numbers([...onA, ...onB]).rows, 'Ahri')
   expect(both).toMatchObject({ games: 10, wins: 6, losses: 4, winRate: 60 })
   const one = rowOf(numbers(onA).rows, 'Ahri')
-  expect([one.games, one.winRate.toFixed(1)]).toEqual([9, '55.6'])
+  expect([one.games, one.winRate!.toFixed(1)]).toEqual([9, '55.6'])
 })
 
 it('@spec POOL-001.S2 the main role is the one played most, without unknown ones', () => {
@@ -358,4 +358,63 @@ it('@spec SET-013.S1 SET-013.S2 sorts by what the rating is, and by whether the 
   expect(names(sortPool(rows, 'check', false))).toEqual(['Ahri', 'Lux', 'Jinx', 'Zed'])
   expect(names(sortPool(rows, 'status', true))[0]).toBe('Jinx')
   expect(names(sortPool(rows, 'status', false)).at(-1)).toBe('Jinx')
+})
+
+/** spec: POOL-011 — added by hand. */
+const added = (name: string, change: Partial<PoolEntry> = {}) => entry(name, { status: 'main', role: 'TOP', ...change })
+
+it('@spec POOL-011.S2 POOL-001 an added champion without a game has a row without results, with mastery and rating', () => {
+  const result = numbers(record('Ahri', 3, 2), [added('Garen', { rating: 4 })], new Map([[named('Garen').id, 1_200]]))
+  expect(rowOf(result.rows, 'Garen')).toMatchObject({
+    ...{ games: 0, wins: 0, losses: 0, winRate: null, difference: null, lastPlayedAt: null },
+    ...{ role: 'TOP', status: 'main', chosen: true, mastery: 1_200, rating: 4, check: 'few' },
+  })
+  expect(names(result.rows)).toEqual(['Ahri', 'Garen'])
+  // A chosen status alone adds nothing.
+  expect(names(numbers(record('Ahri', 3, 2), [entry('Garen', { status: 'main' })]).rows)).toEqual(['Ahri'])
+  expect(names(numbers(record('Ahri', 3, 2), [added('Garen', { plan: { goal: 20, note: '', since: 0 } })]).rows)).toEqual(['Ahri'])
+  // It takes none of the three places the app gives in Main (POOL-004).
+  const games = [...record('A', 12, 0), ...record('B', 9, 0), ...record('C', 7, 0)]
+  expect(numbers(games, [added('Garen')]).rows.map(({ status }) => status)).toEqual(['main', 'main', 'main', 'main'])
+})
+
+it('@spec POOL-011.S3 an added champion is an answer in its role and none to rely on', () => {
+  const input = { games: newest([...record('Ahri', 30, 0), ...record('Jinx', 0, 40)]), entries: [added('Garen'), added('Lux', { status: 'playing' })], mastery: new Map(), now: NOW }
+  const result = poolNumbers(input)
+  expect(reliableNames(result)).toEqual(['Ahri'])
+  expect(poolMembers(input, result, () => 'MIDDLE').find(({ champion }) => champion.name === 'Garen')).toMatchObject({ role: 'TOP', games: 0 })
+  expect(result.suggestions.map(({ champion }) => champion.name)).not.toContain('Garen')
+  // Without any played champion in the pool, the picture stays that of a played one.
+  expect(numbers(record('Ahri', 3, 0), [plan('Ahri'), added('Garen')]).picture.name).toBe('Ahri')
+})
+
+it('@spec POOL-011.S6 the chosen role counts until there are 5 games', () => {
+  const role = (games: Game[]) => rowOf(numbers(games, [added('Ahri')]).rows, 'Ahri').role
+  expect(role(record('Ahri', 4, 0))).toBe('TOP')
+  expect(role(record('Ahri', 5, 0))).toBe('MIDDLE')
+  expect(role(record('Ahri', 5, 0, { role: null }))).toBe('TOP')
+})
+
+it('@spec POOL-001.S5 a champion without a value stands last in both directions', () => {
+  const rows = numbers([...record('Ahri', 1, 2, { ago: 3 }), ...record('Zed', 5, 0)], [added('Garen')]).rows
+  for (const column of ['winRate', 'estimate', 'difference', 'lastPlayedAt'] as const)
+    for (const descending of [false, true]) expect(names(sortPool(rows, column, descending)).at(-1), column).toBe('Garen')
+})
+
+it('@spec POOL-011.S1 the role offered first is the one the player plays most, else everybody', () => {
+  const champions = [named('Ahri'), named('Garen'), named('Zed')]
+  const input = { games: newest([...record('Ahri', 2, 0), ...record('Ahri', 1, 0, { role: 'TOP', ago: 1 })]), entries: [], mastery: new Map(), now: NOW }
+  const usual = (id: number) => (id === named('Zed').id ? null : ('JUNGLE' as const))
+  expect(poolOffer(input, poolNumbers(input), champions, usual).roles).toEqual({ [AHRI.id]: 'MIDDLE', [named('Garen').id]: 'JUNGLE' })
+})
+
+it('@spec POOL-011.S8 offers the six with the most mastery that are not Main, Playing or in the plan', () => {
+  const all = ['Ahri', 'Braum', 'Corki', 'Diana', 'Ekko', 'Fizz', 'Gwen', 'Hecarim', 'Irelia', 'Jax']
+  const champions = all.map(named)
+  // Ahri is Main, Braum in the plan, Corki parked: only the parked one may be offered. Jax has no points.
+  const mastery = new Map(champions.slice(0, -1).map(({ id }, i) => [id, 1_000 - i]))
+  const input = { games: newest([...record('Ahri', 5, 0), ...record('Corki', 1, 0)]), entries: [plan('Braum')], mastery, now: NOW }
+  const offered = poolOffer(input, poolNumbers(input), champions, () => null).mastered
+  expect(offered.map(({ champion }) => champion.name)).toEqual(['Corki', 'Diana', 'Ekko', 'Fizz', 'Gwen', 'Hecarim'])
+  expect(offered[0]!.points).toBe(998)
 })

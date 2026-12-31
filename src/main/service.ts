@@ -17,7 +17,7 @@ import {
 import { blindOf, blindRates } from '../core/blind'
 import { createCounters, strengths, turnedRound, type Strengths } from '../core/counters'
 import { guideAddress } from '../core/guide'
-import { learningPlan, poolMembers, poolNumbers, type PoolMember } from '../core/pool'
+import { learningPlan, poolMembers, poolNumbers, poolOffer, type PoolMember } from '../core/pool'
 import { PUBLIC_SOURCES } from '../core/types'
 import type {
   Account,
@@ -37,6 +37,7 @@ import type {
   OpponentKind,
   Overview,
   PoolStatus,
+  AddedStatus,
   Profile,
   ProfileChoice,
   PublicState,
@@ -350,10 +351,11 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
       if (found.kind === 'empty') return { plan: learningPlan([], entries), numbers: found }
       const { scope, games, accountIds } = found
       const mastery = await store.mastery(accountIds)
-      return {
-        plan: learningPlan(games, entries),
-        numbers: { kind: 'numbers', ...scope, ...poolNumbers({ games, entries, mastery, now: clock.now(), strength: generalStrength(strengths(await store.championStats())) }) },
-      }
+      const strength = strengths(await store.championStats())
+      const input = { games, entries, mastery, now: clock.now(), strength: generalStrength(strength) }
+      const numbers = poolNumbers(input)
+      const offer = poolOffer(input, numbers, await store.champions(), strength.usualRole)
+      return { plan: learningPlan(games, entries), numbers: { kind: 'numbers', ...scope, ...numbers, offer } }
     },
 
     getChampions: (): Promise<Champion[]> => store.champions(),
@@ -417,6 +419,10 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
     /** spec: POOL-004 */
     setPoolStatus: (championId: number, status: PoolStatus | null) =>
       enter(championId, (at) => store.setPoolStatus(championId, status, at)).then(counterLoad.start),
+
+    /** spec: POOL-011 */
+    addToPool: (championId: number, status: AddedStatus, role: Role) =>
+      enter(championId, (at) => store.addToPool(championId, status, role, at)).then(counterLoad.start),
 
     /** spec: POOL-007 */
     savePlan: (championId: number, goal: number, note: string) =>

@@ -26,6 +26,7 @@ type Writes =
   | 'saveMatchupNote'
   | 'rateChampion'
   | 'setPoolStatus'
+  | 'addToPool'
   | 'savePlan'
   | 'submitKey'
   | 'addAccount'
@@ -37,7 +38,7 @@ type Writes =
   | 'loadEnemy'
   | 'open'
 const writes: Record<Writes, true> = {
-  ...{ setMark: true, saveMatchupNote: true, rateChampion: true, setPoolStatus: true, savePlan: true, submitKey: true },
+  ...{ setMark: true, saveMatchupNote: true, rateChampion: true, setPoolStatus: true, addToPool: true, savePlan: true, submitKey: true },
   ...{ addAccount: true, reconnectAccount: true, removeAccount: true, moveAccount: true, selectAccounts: true, update: true, open: true, loadEnemy: true },
 }
 

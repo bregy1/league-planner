@@ -202,7 +202,7 @@ it('@spec ACC-013.S1 a data file of the version before keeps every account and m
   expect((await store.courses(['acc'])).filter(({ state }) => state === 'open')).toHaveLength(300)
   store.close()
   const after = new Database(file, { readonly: true })
-  expect(after.pragma('user_version', { simple: true })).toBe(15)
+  expect(after.pragma('user_version', { simple: true })).toBe(16)
   after.close()
 })
 
@@ -273,13 +273,13 @@ it('@spec ACC-013.S1 STAT-002.S4 a data file from before the other queues keeps 
   cpSync('drizzle', migrations, { recursive: true })
   const journalFile = join(migrations, 'meta/_journal.json')
   const journal = JSON.parse(readFileSync(journalFile, 'utf8')) as { entries: unknown[] }
-  writeFileSync(journalFile, JSON.stringify({ ...journal, entries: journal.entries.slice(0, 14) }))
+  writeFileSync(journalFile, JSON.stringify({ ...journal, entries: journal.entries.slice(0, 15) }))
   const before = openStore(file, migrations)
   if (!before.ok) throw new Error(before.problem)
   before.store.close()
 
   const db = new Database(file)
-  expect(db.pragma('user_version', { simple: true })).toBe(14)
+  expect(db.pragma('user_version', { simple: true })).toBe(15)
   db.exec(`insert into account (id, updated_at, name, tag, region, position, selected, not_found, tier, division, points)
     values ('acc', 1, 'Rowan', 'EUW', 'euw1', 0, 1, 0, 'GOLD', 'II', 45), ('new', 1, 'Birke', 'EUW', 'euw1', 1, 1, 0, null, null, null)`)
   // A ranked game, Ranked 5s, a tournament game, a game of Clash, a normal one and one that cannot be read.
@@ -461,5 +461,25 @@ it('@spec NFR-PERF-001 games are not read again after a request that changed non
   expect((await store.games([rowan])).map(({ gold }) => gold)).toEqual([expect.any(Number)])
   await save(rowan)
   expect(await store.games([rowan])).toHaveLength(2)
+  store.close()
+})
+
+it('@spec POOL-011.S1 POOL-011.S4 POOL-011.S7 keeps an added champion with its role until it is sorted by itself', async () => {
+  const first = open()
+  await first.savePlan(86, 30, 'mine', 1)
+  await first.setRating(86, 4, 1)
+  await first.addToPool(86, 'main', 'TOP', 2)
+  first.close()
+  const store = open()
+  const only = async () => (await store.poolEntries())[0]
+  // Only status and role change, and the learning plan is left.
+  expect(await only()).toMatchObject({ status: 'main', role: 'TOP', rating: 4, plan: null })
+  await store.addToPool(86, 'playing', 'MIDDLE', 3)
+  expect(await only()).toMatchObject({ status: 'playing', role: 'MIDDLE', rating: 4 })
+  await store.setPoolStatus(86, 'parked', 4)
+  await store.savePlan(86, 20, '', 5)
+  expect(await only()).toMatchObject({ status: 'parked', role: 'MIDDLE' })
+  await store.setPoolStatus(86, null, 6)
+  expect(await only()).toMatchObject({ status: null, role: null, rating: 4 })
   store.close()
 })

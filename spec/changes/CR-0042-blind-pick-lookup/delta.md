@@ -3,7 +3,7 @@
 ## ADDED
 
 ### CNTR-017 Blind pick lookup
-- **Status:** draft · **Priority:** MVP · **Since:** CR-0042
+- **Status:** approved · **Priority:** MVP · **Since:** CR-0042
 - **Requirement:** THE SYSTEM SHALL name on SCR-blind the best blind pick for the chosen lane, first from the player's pool and in a second part among all champions, with the enemy picks that were entered.
 - **Rationale:** The boss, 2026-12-31: "a small lookup for blind picks, or more like a presented recommendation".
 - **Scenarios:**

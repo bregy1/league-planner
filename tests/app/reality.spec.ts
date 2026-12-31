@@ -76,6 +76,7 @@ test('@spec REAL-001.S5 it says how far it is, and the other pages can be used m
   await open(page)
   const said: string[] = []
   await page.exposeFunction('heard', (text: string) => void said.push(text))
+  await page.locator('.reality [role=status]').waitFor({ state: 'attached' })
   await page.evaluate(() => {
     const status = document.querySelector('.reality [role=status]')!
     const { heard } = window as unknown as { heard(text: string): void }

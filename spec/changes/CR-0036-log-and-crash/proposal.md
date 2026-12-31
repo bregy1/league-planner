@@ -1,6 +1,6 @@
 # CR-0036 A log that explains a fault
 
-- **Type:** change · **Status:** approved · **Opened:** 2026-12-31
+- **Type:** change · **Status:** verified · **Opened:** 2026-12-31
 - **Intent:** After a fault or a crash the player copies one text, and whoever reads it, a person or an AI, sees what the app did before.
 
 ## Why
@@ -41,3 +41,4 @@ Taken earlier than point 8: every part that is built from now on writes its own 
 ## History
 
 - 2026-12-31 opened and approved: the boss asked for exactly this
+- 2026-12-31 verified

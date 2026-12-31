@@ -1,6 +1,6 @@
 # CR-0031 The champion labels get their own page
 
-- **Type:** change · **Status:** approved · **Opened:** 2026-12-31
+- **Type:** change · **Status:** verified · **Opened:** 2026-12-31
 - **Intent:** The player sees what the app thinks every champion can do, and corrects it in the app.
 
 ## Why
@@ -48,3 +48,4 @@ The labels decide which plan the Overview names (SCOUT-026) and what a team brin
 - 2026-12-31 approved: the boss asked for this page, and the preview shows it
 - 2026-12-31 changed by the boss: search and suggestions in place of the table, because there will be many labels; own labels
 - 2026-12-31 the heading in the sidebar is "Library", in German "Bibliothek" (boss: "where we do settings, and not actively use. We configure the system")
+- 2026-12-31 verified

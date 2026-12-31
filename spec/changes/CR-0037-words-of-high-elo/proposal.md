@@ -1,6 +1,6 @@
 # CR-0037 Words of high elo
 
-- **Type:** change · **Status:** approved · **Opened:** 2026-12-31
+- **Type:** change · **Status:** verified · **Opened:** 2026-12-31
 - **Intent:** The texts about the game speak like the people who use the app.
 
 ## Why
@@ -41,3 +41,4 @@ The boss, 2026-12-31: "The texts, and also texts in general, can be written for 
 ## History
 
 - 2026-12-31 opened; the request of the boss is the approval
+- 2026-12-31 verified

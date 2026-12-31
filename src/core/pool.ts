@@ -9,6 +9,7 @@ import {
   type PoolColumn,
   type PoolEntry,
   type PoolNumbers,
+  type PoolOffer,
   type PoolRow,
   type PoolStatus,
   type RatingCheck,
@@ -32,6 +33,10 @@ const HALF_LIFE = 90 * DAY
 const RECENT = 90 * DAY
 /** How many games of the average are added to the ones with the champion. */
 const PULL = 200
+/** spec: POOL-011.S6 — from so many games on, the games say the role of an added champion. */
+const OWN_ROLE = 5
+/** spec: POOL-011.S8 */
+const OFFERED = 6
 /** Far below any difference the rules mean, far above the noise of floating point. */
 const NOISE = 1e-9
 
@@ -98,6 +103,11 @@ function mainRole(games: Game[]): Role | null {
   return [...counts].toSorted((a, b) => b[1] - a[1])[0]?.[0] ?? null
 }
 
+/** spec: POOL-011.S6 — the role of a champion in the pool. */
+function roleOf(games: Game[], chosen: Role | null = null): Role | null {
+  return chosen && games.length < OWN_ROLE ? chosen : (mainRole(games) ?? chosen)
+}
+
 /** spec: POOL-006 */
 function checkRating(rating: number | null, games: number, difference: number): RatingCheck {
   if (rating === null) return 'none'
@@ -115,7 +125,11 @@ function reliableIn(rows: PoolRow[], average: number) {
     .toSorted((a, b) => b.estimate - a.estimate)
 }
 
-const record = ({ champion, wins, losses, lastPlayedAt }: PoolRow, reason: Suggestion['reason']): Suggestion => ({
+/** A row with at least one game. */
+type PlayedRow = PoolRow & { winRate: number; lastPlayedAt: number }
+const isPlayed = (row: PoolRow): row is PlayedRow => row.games > 0
+
+const record = ({ champion, wins, losses, lastPlayedAt }: PlayedRow, reason: Suggestion['reason']): Suggestion => ({
   champion,
   reason,
   wins,
@@ -150,12 +164,13 @@ function suggest(
   )
 
   // Without dividing, so that equal win rates are exactly equal.
+  const played = rows.filter(isPlayed)
   const byWinRate = (a: PoolRow, b: PoolRow) => b.wins * a.games - a.wins * b.games
-  const starts = rows.filter((row) => row.games >= 3 && row.games <= 9 && row.wins * 5 >= row.games * 3)
+  const starts = played.filter((row) => row.games >= 3 && row.games <= 9 && row.wins * 5 >= row.games * 3)
   add(starts.toSorted(byWinRate).map((row) => record(row, 'start')), 2)
 
   const fills = (row: PoolRow) => Number(row.role !== null && gaps.has(row.role))
-  const again = rows.filter((row) => row.games >= 10 && row.winRate > average + NOISE && row.lastPlayedAt < now - 60 * DAY)
+  const again = played.filter((row) => row.games >= 10 && row.winRate > average + NOISE && row.lastPlayedAt < now - 60 * DAY)
   add(again.toSorted((a, b) => fills(b) - fills(a) || byWinRate(a, b)).map((row) => record(row, 'again')), 1)
   return found
 }
@@ -169,12 +184,17 @@ export function poolNumbers(input: PoolInput): PoolNumbers {
   const entryOf = new Map(entries.map((entry) => [entry.champion.id, entry]))
   const pool = played.filter(({ champion }) => !entryOf.get(champion.id)?.plan)
   const sorted = automatic(pool, now)
+  // spec: POOL-001, POOL-011.S2 — the added ones are listed also without a game.
+  const withGames = new Set(played.map(({ champion }) => champion.id))
+  const added = entries
+    .filter(({ champion, role, status, plan }) => role && status && !plan && !withGames.has(champion.id))
+    .map(({ champion }) => ({ champion, games: [] as Game[], wins: 0, lastAt: null }))
 
-  const rows = pool
+  const rows = [...pool, ...added]
     .map(({ champion, games, wins, lastAt }): PoolRow => {
       const entry = entryOf.get(champion.id)
       const weighted = weigh(games, now)
-      const role = mainRole(games)
+      const role = roleOf(games, entry?.role)
       const { estimate, range } = estimateOf(weighted.wins, weighted.games, average, games.length, strength(champion.id, role))
       const difference = estimate - average
       const rating = entry?.rating ?? null
@@ -184,9 +204,9 @@ export function poolNumbers(input: PoolInput): PoolNumbers {
         games: games.length,
         wins,
         losses: games.length - wins,
-        winRate: (100 * wins) / games.length,
+        winRate: games.length > 0 ? (100 * wins) / games.length : null,
         estimate,
-        difference,
+        difference: games.length > 0 ? difference : null,
         range,
         lastPlayedAt: lastAt,
         mastery: mastery.get(champion.id) ?? null,
@@ -196,7 +216,7 @@ export function poolNumbers(input: PoolInput): PoolNumbers {
         chosen: Boolean(entry?.status),
       }
     })
-    .sort((a, b) => b.games - a.games || b.lastPlayedAt - a.lastPlayedAt || a.champion.name.localeCompare(b.champion.name))
+    .sort((a, b) => b.games - a.games || (b.lastPlayedAt ?? 0) - (a.lastPlayedAt ?? 0) || a.champion.name.localeCompare(b.champion.name))
 
   const relied = reliableIn(rows, average)
   const reliable = ROLES.map((role) => ({ role, champions: relied.filter((row) => row.role === role).map((row) => row.champion) }))
@@ -212,7 +232,7 @@ export function poolNumbers(input: PoolInput): PoolNumbers {
     rows,
     reliable,
     // Every champion played may be in the learning plan; then there is no row.
-    picture: (best ?? rows[0])?.champion ?? played.toSorted((a, b) => b.games.length - a.games.length)[0]!.champion,
+    picture: (best ?? rows.find(isPlayed))?.champion ?? played.toSorted((a, b) => b.games.length - a.games.length)[0]!.champion,
     suggestions: suggest(input, rows, taken, average, gaps),
   }
 }
@@ -249,6 +269,28 @@ export function poolMembers(input: PoolInput, numbers: PoolNumbers, usualRole: (
     .sort((a, b) => b.games - a.games || a.champion.name.localeCompare(b.champion.name))
 }
 
+/** spec: POOL-011.S1, POOL-011.S8 — `champions` are all of the game. */
+export function poolOffer(input: PoolInput, numbers: PoolNumbers, champions: Champion[], usualRole: (championId: number) => Role | null): PoolOffer {
+  const own = new Map(byChampion(input.games).map(({ champion, games }) => [champion.id, mainRole(games)]))
+  const taken = new Set(input.entries.filter(({ plan }) => plan).map(({ champion }) => champion.id))
+  for (const { champion, status } of numbers.rows) if (status !== 'parked') taken.add(champion.id)
+  return {
+    mastered: champions
+      .flatMap((champion) => {
+        const points = input.mastery.get(champion.id)
+        return points && !taken.has(champion.id) ? [{ champion, points }] : []
+      })
+      .sort((a, b) => b.points - a.points || a.champion.name.localeCompare(b.champion.name))
+      .slice(0, OFFERED),
+    roles: Object.fromEntries(
+      champions.flatMap(({ id }) => {
+        const role = own.get(id) ?? usualRole(id)
+        return role ? [[id, role] as const] : []
+      }),
+    ),
+  }
+}
+
 /** spec: POOL-007 — in the order in which the champions were added. */
 export function learningPlan(games: Game[], entries: PoolEntry[]): Learning[] {
   return entries
@@ -278,6 +320,8 @@ function valueIn(row: PoolRow, column: PoolColumn): Value {
   if (column === 'name') return row.champion.name
   if (column === 'role') return row.role && ROLES.indexOf(row.role)
   if (column === 'check') return CHECKS[row.check] ?? null
+  // spec: POOL-011.S2 — without a game there is no estimate to compare.
+  if (column === 'estimate') return row.games > 0 ? row.estimate : null
   // The group says what the status is, and the column whether the player chose it.
   if (column === 'status') return Number(row.chosen)
   return row[column]
