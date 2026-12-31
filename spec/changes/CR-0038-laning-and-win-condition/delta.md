@@ -15,7 +15,19 @@
   - **S6** Given a player with 54% won or more on the champion, a better matchup and a lane that is not losing, then the lane is one of our ways to win; the same for the enemy is a warning.
   - **S7** Given bot, then both champions of a side count together as one 2v2.
   - **S8** Given any statement, then its origin stands beside it: our data, public win rate, label or guides.
+  - **S9** Given two teams, then a simple map of the Rift shows the three lanes with the champions of both sides at their half, each side's chance to win the lane hard, and the call. The line of a lane is coloured from our base up to where the lane stands, and in their colour from there on. Both junglers stand beside the river with their chances. A click on a lane opens its answers.
 - **Depends on:** SCOUT-034, SCOUT-039
+
+### SCOUT-047 Players in texts
+- **Status:** draft · **Priority:** MVP · **Since:** CR-0038
+- **Requirement:** WHEN a text on SCR-facts or SCR-match names a player, THE SYSTEM SHALL show the symbol of their lane before the name and open their profile in a tab with a click.
+- **Rationale:** The boss, 2026-12-31: "In texts I like proper player references, so 'player1 gets fed, we lose', then I can click on player 1. Per default it should also have a small lane icon to the name."
+- **Scenarios:**
+  - **S1** Given a sentence with a player, then the name has the colour of the team, the symbol of the lane, and in words for a screen reader the name and the lane.
+  - **S2** Given a click on the name, then the profile opens in a tab as in SCOUT-023, and the page keeps its place.
+  - **S3** Given a sentence about a champion somebody plays, then the player is named with the champion behind it.
+  - **S4** Given a player whose lane is not known, then the name stands without a symbol.
+- **Depends on:** SCOUT-023, SCOUT-037
 
 ### SCOUT-043 Jungle gameplan
 - **Status:** draft · **Priority:** MVP · **Since:** CR-0038

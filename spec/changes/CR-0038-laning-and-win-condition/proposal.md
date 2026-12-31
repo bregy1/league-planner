@@ -16,6 +16,9 @@ Preview: `design/mockups/laning.html`. The boss on it: "The laning box looks goo
 3. Every statement says where it comes from: our data, public win rates, a label, or guides.
 4. What was worked out is kept on the PC, with "Refresh" and the time. Whether the other team is still being loaded stands in its box.
 
+5. A simple map of the Rift shows who wins which lane, with the percentages of both sides (the boss, 2026-12-31: "draw like a very basic League Rift, just the lanes, and show the percentage for both sides").
+6. Players in texts have the symbol of their lane and lead to their profile.
+
 ## What the statements rest on
 
 Tested on 4,016 stored matches, learned on one half and checked on the other (`notes/2026-12-31-laning-tested.md`).
@@ -36,7 +39,7 @@ Tested on 4,016 stored matches, learned on one half and checked on the other (`n
 
 ## Affected
 
-- **IDs:** ADDED SCOUT-042 to SCOUT-046 · MODIFIED SCOUT-028 · REMOVED SCOUT-027
+- **IDs:** ADDED SCOUT-042 to SCOUT-047 · MODIFIED SCOUT-028 · REMOVED SCOUT-027
 - **Screens:** SCR-facts
 
 ## Regression guards
