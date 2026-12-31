@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { blob, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import { blob, check, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import type { FixtureLeague, Result, Side } from '../core/fixture'
 import type { Outcome, Role } from '../core/match'
 import type { RegionId } from '../core/regions'
@@ -364,6 +364,18 @@ export const fixtureGame = sqliteTable(
     riotGame: text('riot_game'),
   },
   (t) => [uniqueIndex('fixture_game_number').on(t.fixtureId, t.number)],
+)
+
+/** spec: MATCH-013 — which match is live. The only id there can be is `live`, so there is one row at most. */
+export const liveMatch = sqliteTable(
+  'live_match',
+  {
+    ...base,
+    fixtureId: text('fixture_id')
+      .notNull()
+      .references(() => fixture.id),
+  },
+  (t) => [check('live_match_one', sql`${t.id} = 'live'`)],
 )
 
 /** spec: DRAFT-016 — the damage to champions of each champion, added up over the stored matches. */

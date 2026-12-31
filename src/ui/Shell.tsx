@@ -30,13 +30,15 @@ const GROUPS: Record<Area, { name: string; pages: readonly Page[] }[]> = {
 
 interface Props {
   page: Page
-  /** A player in a tab has taken its place, so no page is the open one. */
+  /** A player in a tab or the live match has taken its place, so no page is the open one. */
   inTab: boolean
   /** A page was chosen here, and not by a button inside a page. */
   onPage(page: Page): void
   area: Area
   /** Opens the page shown there last. */
   onArea(area: Area): void
+  /** The entry of the live match, above the pages of the area Team. spec: MATCH-013 */
+  live: ReactNode
   status: Status
   sync: SyncState
   locale: string
@@ -56,7 +58,7 @@ interface Props {
 
 /** SCR-shell. spec: SET-003, SET-005, SET-012, SCOUT-021 */
 export function Shell(props: Props) {
-  const { page, inTab, onPage, area, onArea, status, sync, locale, accounts, highlighted, keyRejected, onSelect, onAdd, notice, main, profileAccounts, children } = props
+  const { page, inTab, onPage, area, onArea, live, status, sync, locale, accounts, highlighted, keyRejected, onSelect, onAdd, notice, main, profileAccounts, children } = props
   const { t } = useTranslation()
   const entry = (target: Page, className?: string) => (
     <button
@@ -81,6 +83,7 @@ export function Shell(props: Props) {
             </button>
           ))}
         </div>
+        {area === 'team' && live}
         {GROUPS[area].map(({ name, pages }) => (
           <Fragment key={name}>
             <h2>{t(`nav.${name}`)}</h2>

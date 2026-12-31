@@ -97,6 +97,8 @@ export const fixtureInputs = {
     }),
   ]),
   fixture: z.tuple([id]),
+  getLive: z.tuple([]),
+  setLive: z.tuple([id.nullable()]),
   setFixtureLineup: z.tuple([id, z.array(id).max(20)]),
   game: z.tuple([id, gameNumber]),
   getDraft: z.tuple([id, gameNumber, z.boolean()]),

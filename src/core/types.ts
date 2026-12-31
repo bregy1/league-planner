@@ -4,7 +4,7 @@ import type { QueueName, Role } from './match'
 import type { RegionId } from './regions'
 import type { AnalysisPage, TeamChoices } from './analysis'
 import type { BlindRow } from './blind'
-import type { DraftPage, FixtureGame, FixtureInput, FixturesPage, SaveFixtureResult } from './fixture'
+import type { DraftPage, Fixture, FixtureGame, FixtureInput, FixturesPage, SaveFixtureResult } from './fixture'
 import type { RiotResults } from './results'
 import type { RealityCheck } from './reality'
 import type { SaveTeamResult, TeamInput, TeamsPage } from './team'
@@ -601,6 +601,10 @@ export interface Api {
   getFixtures(): Promise<FixturesPage>
   /** A new one gets its first game. */
   saveFixture(input: FixtureInput): Promise<SaveFixtureResult>
+  /** The match that is set live. spec: MATCH-013 */
+  getLive(): Promise<Fixture | null>
+  /** Takes the place of the one before. Null closes it. */
+  setLive(fixtureId: string | null): Promise<void>
   removeFixture(id: string): Promise<void>
   setFixtureLineup(id: string, playerIds: string[]): Promise<void>
   /** At the end. The other side than in the game before picks first (MATCH-002.S1). */

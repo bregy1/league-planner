@@ -51,9 +51,10 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 
 ### SCR-shell Frame
 - **Purpose:** navigation, whose data, how fresh.
-- **Requirements:** SET-003, SET-005, SET-012, ACC-002 to ACC-011, ACC-014, SCOUT-021
+- **Requirements:** SET-003, SET-005, SET-012, ACC-002 to ACC-011, ACC-014, SCOUT-021, MATCH-013
 - **States:**
   - **default:** switch between Solo and Team; in Solo account boxes with checkbox, name, rank; status bar with patch, stored matches, sources, last update
+  - **a live match:** in Team, above all groups, an entry with "Live", the other team, the number of the game and how far its draft is, and an X that closes it; it opens the draft as it was left and is marked as the current page while that draft is open
   - **account not found:** field for the current Riot ID in its box (SET-004)
   - **matches missing:** the status bar says how many will be tried again and how many are not available
   - **empty:** no account: only "Add account"
@@ -161,8 +162,10 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-facts Face-off
 - **Purpose:** before the draft: how do we win, with which champions, and against what?
 - **Reached from:** the sidebar, area Team; "Face-off" at a team on SCR-teams and at a match on SCR-match
-- **Requirements:** SCOUT-012, SCOUT-013, SCOUT-020, SCOUT-023, SCOUT-025 to SCOUT-030, SCOUT-033 to SCOUT-036, DRAFT-008
+- **Requirements:** SCOUT-012, SCOUT-013, SCOUT-020, SCOUT-023, SCOUT-025 to SCOUT-030, SCOUT-033 to SCOUT-036, DRAFT-008, MATCH-013
 - **States:**
+  - **the second team has a match to come:** "Set live" in the head
+  - **the live match is against a team shown:** "Back to the live match" in the head
   - **default, one team:** on top the own team and a field for a second one, with the team of the next match as a button; below four parts, one at a time: "What we bring", "Champions", "Facts", "Players"
   - **two teams:** both on top in their colours, the second one with the next match and an X, always in the same size; the first part is "How we win" with a plan for each team, the five lanes, and what each team brings; "Champions" has the win rates of blind picks; "Include our results" at the top
   - **one team hidden:** the other one alone over the whole width, with a button that brings the hidden one back
@@ -193,8 +196,9 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-matches Matches
 - **Purpose:** which matches do we have, how did they go, and how do I start a new one?
 - **Reached from:** the sidebar, area Team
-- **Requirements:** MATCH-001, MATCH-005 to MATCH-007
+- **Requirements:** MATCH-001, MATCH-005 to MATCH-007, MATCH-013
 - **States:**
+  - **set live:** "Set live" at every match that is shown with its games; the live one says "Live" in its place
   - **default:** the form for a new match, our games together, all matches with the picks of every game; a click anywhere opens the match, or the game that was clicked; every game can be removed
   - **no match yet:** a sentence and the form
   - **no enemy team or no own team:** what is missing, with a button to SCR-teams
@@ -202,8 +206,9 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-match Match with its draft
 - **Purpose:** what do we ban and pick now, against exactly this team?
 - **Reached from:** a match on SCR-matches; "Open the match" on SCR-facts (without a match it is "New match" and leads to SCR-matches)
-- **Requirements:** MATCH-002 to MATCH-004, MATCH-008 to MATCH-012, DRAFT-001 to DRAFT-007, DRAFT-009 to DRAFT-018, SCOUT-018, SCOUT-020
+- **Requirements:** MATCH-002 to MATCH-004, MATCH-008 to MATCH-013, DRAFT-001 to DRAFT-007, DRAFT-009 to DRAFT-018, SCOUT-018, SCOUT-020
 - **States:**
+  - **live or not:** "Set live" in the head, in a window narrower than 1600 only as a ring with a dot (named on hover and for screen readers), so that the head stays one line high; in the live match "Live", "Close live match" and "Face-off" with its word. When another match was live until now, one line says which one is no longer live
   - **default:** as in the champion select: our team on the left, theirs on the right, bans above, the picks in the order in which they were made; in the middle whose turn it is in the colour of that team with "Undo", the field for the next champion, and the advice, whose rows say which role can pick early and which should wait; the questions below
   - **nothing stands out:** a sentence in place of the advice
   - **draft complete:** both teams, the kind of damage, and the buttons for the result

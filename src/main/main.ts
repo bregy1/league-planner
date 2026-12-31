@@ -441,6 +441,8 @@ function start() {
   handleData('getAnalysis', teamInputs.getAnalysis, (service, ...input) => service.getAnalysis(...input))
   handleData('getFixtures', fixtureInputs.getFixtures, (service) => service.getFixtures())
   handleData('saveFixture', fixtureInputs.saveFixture, (service, ...input) => service.saveFixture(...input))
+  handleData('getLive', fixtureInputs.getLive, (service) => service.getLive())
+  handleData('setLive', fixtureInputs.setLive, (service, ...input) => service.setLive(...input))
   handleData('removeFixture', fixtureInputs.fixture, (service, ...input) => service.removeFixture(...input))
   handleData('setFixtureLineup', fixtureInputs.setFixtureLineup, (service, ...input) => service.setFixtureLineup(...input))
   handleData('addGame', fixtureInputs.fixture, (service, ...input) => service.addGame(...input))

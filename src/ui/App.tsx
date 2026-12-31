@@ -15,6 +15,7 @@ import { Matches } from './pages/Matches'
 import { Overview } from './pages/Overview'
 import { Pool } from './pages/Pool'
 import { Reality } from './pages/Reality'
+import { LiveContext, LiveEntry, useLiveMatch } from './matches/live'
 import { Settings } from './pages/Settings'
 import { Setup } from './pages/Setup'
 import { Teams } from './pages/Teams'
@@ -44,6 +45,7 @@ export function App() {
   const [poolView, setPoolView] = useState(FIRST_POOL_VIEW)
   const [counterView, setCounterView] = useState(FIRST_COUNTER_VIEW)
   const [teamView, setTeamView] = useState(FIRST_TEAM_VIEW)
+  const live = useLiveMatch(teamView)
   const entries = useEntries()
   const [opened, setOpened] = useState<Opened | null>(null)
   const wayBack = useWayBack(opened !== null)
@@ -141,10 +143,19 @@ export function App() {
     setView({ ...view, grouping: 'champion', champion: null })
     go('statistics')
   }
+  const liveOpen = page === 'matches' && teamView.tab === null && live.fixture !== null && teamView.fixture?.id === live.fixture.id
+  /** spec: MATCH-013.S3 */
+  function openLive() {
+    setOpened(null)
+    setTeamView((now) => ({ ...now, tab: null, fixture: { id: live.fixture!.id, game: live.game } }))
+    go('matches')
+  }
   return (
+    <LiveContext value={live}>
     <Shell
       page={page}
-      inTab={teamPage !== undefined && teamView.tab !== null}
+      inTab={liveOpen || (teamPage !== undefined && teamView.tab !== null)}
+      live={<LiveEntry live={live} current={liveOpen} onOpen={openLive} />}
       onPage={choose}
       area={area}
       onArea={(next) => go(last[next])}
@@ -208,5 +219,6 @@ export function App() {
         />
       )}
     </Shell>
+    </LiveContext>
   )
 }
