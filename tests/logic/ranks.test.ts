@@ -161,6 +161,11 @@ async function before(fetched: number, version: string | null) {
   open(migrations).close()
   const db = new Database(file)
   db.prepare("insert into account (id, updated_at, name, tag, region, position, selected, not_found) values ('a', 1, 'One', 'EUW', 'euw1', 0, 1, 0)").run()
+  // An account of a team with a rank, and one without.
+  const theirs = db.prepare("insert into account (id, updated_at, name, tag, region, position, selected, not_found, own, mastery_at) values (?, 1, ?, 'EUW', 'euw1', 0, 1, 0, 0, 5)")
+  theirs.run('b', 'Two')
+  theirs.run('c', 'Three')
+  db.prepare("insert into account_rank (id, updated_at, account_id, queue, tier, division, points) values ('r2', ?, 'b', 'solo', 'GOLD', 'I', 0)").run(fetched)
   db.prepare("insert into account_rank (id, updated_at, account_id, queue, tier, division, points) values ('r', ?, 'a', 'solo', 'DIAMOND', 'II', 42)").run(fetched)
   if (version) db.prepare("insert into source_state (id, updated_at, source, version) values ('s', 1, 'dataDragon', ?)").run(version)
   db.close()
@@ -175,7 +180,11 @@ it.each([
 ])('@spec STAT-033.S7 takes over a rank stored before, fetched %s', async (_, fetched, version, season) => {
   await before(fetched, version)
   const stored = { ...rank('DIAMOND', 'II', 42), at: fetched }
-  expect(await store.seenRanks()).toEqual([{ accountId: 'a', queue: 'solo', season, games: null, since: fetched, peak: stored, last: stored }])
+  expect((await store.seenRanks()).filter(({ accountId }) => accountId === 'a')).toEqual([
+    { accountId: 'a', queue: 'solo', season, games: null, since: fetched, peak: stored, last: stored },
+  ])
+  // Only what has a rank without a number of games is asked for once more.
+  expect((await store.allAccounts()).filter(({ own }) => !own).map(({ id, masteryAt }) => [id, masteryAt])).toEqual([['b', null], ['c', 5]])
 })
 
 it('@spec STAT-033.S2 reads how many games a rank of Riot has, and lives without it', async () => {

@@ -7,7 +7,7 @@
 
 ## Tasks
 
-- [ ] **T01 The filter** · backend-developer
+- [x] **T01 The filter** · backend-developer
   - **Covers:** STAT-032
   - **Touches:** `src/core/stats.ts`, `src/core/types.ts`, `src/main/inputs.ts`, `src/main/service.ts`, filter bar in `src/ui`, texts, `tests/logic/statistics.test.ts`, `tests/app/seasons.spec.ts`
 - [ ] **T02 Verify** · code-reviewer

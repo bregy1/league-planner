@@ -24,7 +24,8 @@ test('@spec STAT-031.S1 STAT-031.S2 STAT-031.S5 STAT-028.S1 the icons on the car
   // The first letter of the name, in the same size.
   await expect(card('Zimt').locator('span.playerIcon')).toHaveText('Z')
   const size = (name: string) => card(name).locator('.playerIcon').evaluate((icon) => [icon.clientWidth, icon.clientHeight])
-  expect(await size('Zimt')).toEqual(await size('Pfeffer'))
+  // The page may draw a card once more in between, and what is taken off the page has no size.
+  await expect.poll(async () => String(await size('Zimt')) === String(await size('Pfeffer')) && (await size('Zimt'))[0]! > 0).toBe(true)
   expect(await cutOff(page)).toEqual([])
   await shoot(app, page, 'icons-teams')
 

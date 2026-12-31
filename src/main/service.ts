@@ -1,3 +1,4 @@
+import { countSeasons } from '../core/seasons'
 import { QUEUES, ROLES, sameRiotId, type Role } from '../core/match'
 import type { RegionId } from '../core/regions'
 import { playedGames } from '../core/played'
@@ -44,6 +45,7 @@ import type {
   PoolStatus,
   AddedStatus,
   Profile,
+  Seasons,
   ProfileChoice,
   PublicState,
   RecentGame,
@@ -173,12 +175,12 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
     for (const row of rows) if (!row.own && row.id !== keptId) await store.teams.replaceAccount(row.id, keptId, clock.now())
   }
 
-  /** Asks for the current patch at most once a day, and for the champions once per patch. */
+  /** Asks for the current patch at most once a day, or when the source failed (SET-005.S5), and for the champions once per patch. */
   async function refreshPatch(): Promise<void> {
     const source = (await store.sources()).find((s) => s.source === 'dataDragon')
     let version = source?.version ?? null
     try {
-      if (!version || !source?.versionAt || clock.now() - source.versionAt >= DAY) {
+      if (!version || !source?.versionAt || source.lastError || clock.now() - source.versionAt >= DAY) {
         version = await dataDragon.latestVersion()
         await store.recordSuccess('dataDragon', clock.now(), version)
         changed()
@@ -311,6 +313,12 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
         played: await played(),
         recent: games.slice(0, recentGames).map(toRecentGame),
       }
+    },
+
+    /** spec: STAT-032.S1, STAT-032.S7 — whatever is filtered at the moment. */
+    async getSeasons(of?: ProfileChoice | null): Promise<Seasons> {
+      const ids = (await accountsOf(of)).filter((account) => account.selected).map(({ id }) => id)
+      return { current: await store.currentSeason(), seasons: countSeasons(await store.games(ids)) }
     },
 
     /** spec: SCOUT-037 */
@@ -590,6 +598,13 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
       await store.selectAccounts(ids, clock.now())
       changed()
       counterLoad.start()
+    },
+
+    /** spec: ACC-016 — of any stored account, also one of a team. */
+    async linkAccount(id: string): Promise<AccountRow> {
+      const account = (await store.allAccounts()).find((row) => row.id === id)
+      if (!account) throw new Error('Unknown account')
+      return account
     },
 
     /** spec: ACC-008 */

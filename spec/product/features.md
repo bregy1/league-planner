@@ -49,7 +49,7 @@ Each slice is one change request and ends in something usable.
 | after teamplay | Short documentation of the features and their maths (see Documentation) | look up how a number is made |
 | last | Account lookup with guest accounts (LOOK) | look at friends the same way as at yourself |
 | after the release | One game in detail, from the list of the last games (GAME); low priority, because other sites have it (boss, 2026-12-31) | see what happened in a game without leaving the app |
-| open | Choose seasons (see STAT); small, fits between any two slices | look at one season or several together |
+| built (CR-0048) | Choose seasons (see STAT); small, fits between any two slices | look at one season or several together |
 | in between | Reality check (REAL): a page of its own that only reads what is stored, so it is built beside the other work, from 2026-12-30 on (boss, 2026-12-29) | laugh about your deaths, and see your hours |
 
 ## SET — Setup and settings
@@ -75,7 +75,7 @@ Each slice is one change request and ends in something usable.
 - Recent games — MVP
 - Ranks outlive the season: the highest and the last rank seen are kept for every account, queue and season, and the last one counts while there is none in the current season (boss, 2026-12-31) — CR-0050
 - Filters for period, queue and role. Each page shows only the ones that help there, and never applies a filter it does not show — MVP
-- Choose one season or several together, like the accounts; offered are the seasons with stored games (boss, 2026-12-28) — being built, CR-0048
+- Choose one season or several together, like the accounts; offered are the seasons with stored games (boss, 2026-12-28) — built (CR-0048)
   - No button "load season x": the first load of an account already takes every ranked game Riot still has, which is two years back; there is nothing older to be had (ADR-0003). For last season's games the gold at 15 minutes stays unknown, because Riot keeps that data for one year only
 
 ## POOL — Champion pool
@@ -183,7 +183,7 @@ For the matches in the Alpine League and the Prime League (boss, 2026-12-28). A 
 Other people's accounts next to the own ones (boss, 2026-12-28). It can come very late, because OP.GG and League of Graphs already offer a lookup. What this one adds: the same numbers and the same look as for the own accounts, and friends stay stored.
 
 - A page of its own: enter a Riot ID and region, see rank, most played champions, champion pages and recent games of this player — later
-- **Links to OP.GG and League of Graphs** for every player, to open or to copy (boss, 2026-12-28). Wherever there is a link to OP.GG, the live game page of Porofessor stands beside it (boss, 2026-12-31: "whenever adding op.gg link add the porofessor live game too"). The app only opens these pages, it never reads them. They work without any loaded data, so they are the way out when an account is not loaded yet; also useful on the pages Teams and Comparison — being built, CR-0047
+- **Links to OP.GG and League of Graphs** for every player, to open or to copy (boss, 2026-12-28). Wherever there is a link to OP.GG, the live game page of Porofessor stands beside it (boss, 2026-12-31: "whenever adding op.gg link add the porofessor live game too"). The app only opens these pages, it never reads them. They work without any loaded data, so they are the way out when an account is not loaded yet; also useful on the pages Teams and Comparison — built (CR-0047): in the menu of every account box, on the card of a player, and "All at OP.GG" at the open team
 - **All accounts of a player** (boss, 2026-12-28): search one name and see the other accounts of the same person. Riot offers no such lookup, and no site was found that has it for ordinary players. What works: anybody in the team adds a further account to a player by hand, with where it is known from, and everybody sees it — later
   - The app does not guess such links. A guess would be weak (many false hits) and slow (hours per name with one key), and comes close to what Riot's rules forbid: revealing players who cannot be recognised from what is visible ([rules](https://developer.riotgames.com/policies/general))
 - **Guest accounts never count in the own numbers.** They are not in the sidebar list of own accounts and not on the overview — later

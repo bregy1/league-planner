@@ -1,6 +1,6 @@
 # CR-0046 How it is calculated
 
-- **Type:** change · **Status:** approved · **Opened:** 2026-12-31
+- **Type:** change · **Status:** verified · **Opened:** 2026-12-31
 - **Intent:** The app explains its own maths, so that the five can judge it and improve it together.
 
 ## Why
@@ -46,3 +46,4 @@ New page in `src/ui/pages`, `src/ui/Shell.tsx`, new texts in both languages, nam
 ## History
 
 - 2026-12-31 opened and approved: the boss described it, and the night's order was "just keep on working, also with next steps"
+- 2026-12-31 verified

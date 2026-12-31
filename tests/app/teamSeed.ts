@@ -23,6 +23,15 @@ export function say(key: string, values: Record<string, string | number> = {}): 
   return text.replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(values[name] ?? `{{${name}}}`))
 }
 
+/** The control of the period. Its text says what is chosen. */
+export const periodButton = (scope: Page | Locator) => scope.getByRole('button', { name: new RegExp(`^${say('filter.period.button', { choice: '' })}`) })
+/** Takes one of the single choices in the panel of the period. */
+export async function choosePeriod(page: Page, period: 'days30' | 'days60' | 'season' | 'all', scope: Page | Locator = page.getByRole('main')) {
+  await periodButton(scope).filter({ visible: true }).click()
+  await page.locator('.period:popover-open').getByRole('radio', { name: say(`filter.period.${period}`), exact: true }).click()
+  await expect(page.locator('.period:popover-open')).toHaveCount(0)
+}
+
 export const dayIn = (days: number) => addDays(dayOf(Date.now()), days)
 
 /** To the area "Team" and there to one of its pages. */
@@ -132,6 +141,8 @@ export interface SeedGames {
   role?: Role
   /** How long ago they were played. Without it all of them are from today. */
   daysAgo?: number
+  /** Without one they carry the current patch. */
+  patch?: string
   /** Champions on the other side, by role. */
   against?: Partial<Record<Role, number>>
 }
@@ -228,8 +239,8 @@ export async function seedTeams(folder: string, riot: FakeRiot, teams: SeedTeam[
       if (rank) await store.saveRanks(account.id, solo(rank), now)
       const by = { fake, accountId: account.id, role: players[i]!.role }
       known.set(players[i]!.name, by)
-      for (const { champion, games: count, wins, role = by.role, daysAgo, against } of games) {
-        for (let n = 0; n < count; n++) await write([by], { championId: champion, role, win: isWon(n, count, wins), against: { [role]: BYSTANDER, ...against } }, daysAgo)
+      for (const { champion, games: count, wins, role = by.role, daysAgo, against, patch } of games) {
+        for (let n = 0; n < count; n++) await write([by], { championId: champion, role, patch, win: isWon(n, count, wins), against: { [role]: BYSTANDER, ...against } }, daysAgo)
       }
       await store.saveMastery(account.id, Object.entries(mastery).map(([id, points]) => ({ championId: Number(id), points, lastPlayedAt: null })), now)
     }

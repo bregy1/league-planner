@@ -1,4 +1,5 @@
 // The only types the screens and the app core share.
+import type { Site } from './links'
 import type { Labelled, NameProblem } from './labels'
 import type { QueueName, RankQueue, Role } from './match'
 import type { RegionId } from './regions'
@@ -104,7 +105,19 @@ export interface SyncState extends Progress {
 
 /** spec: A-30 */
 export const PERIODS = ['days30', 'days60', 'season', 'all'] as const
-export type Period = (typeof PERIODS)[number]
+/** One of the single choices, or the seasons ticked by hand. spec: STAT-032 */
+export type Period = (typeof PERIODS)[number] | number[]
+
+export interface SeasonGames {
+  season: number
+  games: number
+}
+
+/** The seasons with stored games of the ticked accounts, the newest first, and the one that is current. */
+export interface Seasons {
+  current: number | null
+  seasons: SeasonGames[]
+}
 
 /** spec: STAT-007 — null means all. */
 export interface Filters {
@@ -653,6 +666,8 @@ export interface Api {
   openRiotPage(): Promise<void>
   /** The role is not used: this page does not show it (STAT-007.S5). `of`: the profile of this player instead of the own accounts. */
   getOverview(filters: Filters, recentGames: number, of?: ProfileChoice): Promise<Overview>
+  /** spec: STAT-032 — of the ticked accounts, or of this player. */
+  getSeasons(of?: ProfileChoice | null): Promise<Seasons>
   /** With `championId` only the games on this own champion count. */
   getStatistics(filters: Filters, grouping: Grouping, opponents: OpponentKind, championId: number | null): Promise<Statistics>
   getChampion(filters: Filters, championId: number, opponents: OpponentKind, recentGames: number, of?: ProfileChoice): Promise<ChampionPage>
@@ -733,6 +748,11 @@ export interface Api {
   openSource(source: PublicSource): Promise<void>
   /** The guide for a champion in a role, to the browser or into the clipboard. The app core builds its address (CNTR-014). */
   openGuide(championId: number, role: Role): Promise<void>
+  /** spec: ACC-016 — the page of this account at another site, in the browser. */
+  openLink(accountId: string, site: Site): Promise<void>
+  copyLinks(accountId: string): Promise<void>
+  /** OP.GG's page with all players of the lineup of a team. */
+  openTeamLinks(teamId: string): Promise<void>
   copyGuide(championId: number, role: Role): Promise<void>
   addAccount(riotId: string, region: RegionId): Promise<AddResult>
   /** Gives an account that Riot no longer finds its current Riot ID. */

@@ -2393,3 +2393,68 @@ tbody tr:last-child > * {
   font-size: 11px;
   white-space: nowrap;
 }
+
+/* spec: ACC-016 — nothing is there until something was copied. */
+.linksSaid {
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+.linksSaid:empty {
+  position: absolute;
+}
+.who > .linksSaid {
+  grid-column: 2 / -1;
+}
+.teams-card > .more {
+  position: absolute;
+  inset: 10px 8px auto auto;
+  z-index: 1;
+  background: var(--ground);
+}
+/* The captain's label makes room for it. */
+.teams-card:has(> .more) > .captain {
+  top: 42px;
+}
+
+/* spec: STAT-032 — the period looks like the choices beside it and opens a small panel. */
+.periodButton::after {
+  content: '▾';
+  margin-inline-start: 8px;
+  color: var(--ink-mute);
+}
+.filters .periodButton {
+  padding-inline: 8px;
+}
+.menu.period {
+  min-width: 170px;
+  gap: 2px;
+}
+.period label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 24px;
+  padding-inline: 6px;
+  cursor: pointer;
+}
+.period input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+.period small {
+  margin-inline-start: auto;
+  color: var(--ink-dim);
+}
+.period p {
+  margin: 4px 0 0;
+  padding: 6px 6px 0;
+  border-top: 1px solid var(--line-strong);
+  color: var(--ink-dim);
+}
+.seasonOffer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
