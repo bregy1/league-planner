@@ -176,7 +176,7 @@ test('@spec POOL-001.S3 POOL-001.S4 POOL-001.S5 POOL-001.S6 POOL-002.S4 POOL-003
   // Worked out from what is stored.
   await expect(cell(page, 'Ahri', 'check')).toHaveText('like my results')
   await expect(cell(page, 'Jinx', 'check')).toHaveText('like my results')
-  await page.getByRole('button', { name: 'Overview' }).click()
+  await page.getByRole('button', { name: 'Profile' }).click()
   await openPool(page)
   await expect(stars(page, 'Ahri', 4)).toBeChecked()
   await expect(stars(page, 'Jinx', 2)).toBeChecked()
@@ -270,7 +270,7 @@ test('@spec POOL-004.S2 POOL-004.S3 POOL-004.S4 POOL-004.S7 POOL-005.S1 POOL-005
 
   // A key only opens the list. A closed list would take the next value at once: Playing after Main.
   const away = async () => {
-    await page.getByRole('button', { name: 'Overview' }).click()
+    await page.getByRole('button', { name: 'Profile' }).click()
     await openPool(page)
   }
   for (const key of ['ArrowDown', 'ArrowUp', 'p', 'End']) {
@@ -592,7 +592,7 @@ test('@spec STAT-011.S5 STAT-011.S6 STAT-025.S1 STAT-025.S2 STAT-025.S3 STAT-026
     ...many(2, 2, { championId: LUX, role: 'MIDDLE' }),
     ...many(80, 48, { championId: VIKTOR, role: 'MIDDLE' }),
   ])
-  await page.getByRole('navigation').getByRole('button', { name: 'Overview', exact: true }).click()
+  await page.getByRole('navigation').getByRole('button', { name: 'Profile', exact: true }).click()
   const most = region(page, 'Most played')
   const row = (name: string) => most.locator('tbody tr').filter({ has: page.getByRole('rowheader', { name, exact: true }) })
   await expect(row('Ahri').locator('td').last()).toHaveText('312k')

@@ -40,6 +40,6 @@ Dark theme. Source: Claude's mockup, approved by the boss on 2026-12-27; ground 
 
 - **Type:** IBM Plex Sans (text) and IBM Plex Mono (numbers), both under the SIL Open Font License. Sizes 12, 12.5, 13, 15, 21 px, and one large number per page.
 - **Symbols:** one per page, own line drawings on a ground of 20 × 20, lines 1.6; 16 to 20 px in the sidebar and at the top of the page. Screen readers skip them, because the name stands beside.
-- **Roles:** five own drawings on a ground of 24 × 24, not those of the game (`src/ui/RoleSymbol.tsx`): Top, Mid and Bot show the map as a thin square with their lane drawn thick, Jungle three leaves, Support two wings; a question mark while the role is not known. They take the colour of the side. A broken frame around the symbol means that the role is only suggested. Pointer and screen readers get the word (SCOUT-032).
+- **Roles:** five drawings on a ground of 24 × 24 (`src/ui/RoleSymbol.tsx`): Top, Mid and Bot show the map as a thin square with their lane drawn thick, Support two wings, all four drawn for the app. Jungle is the symbol of the League client (the boss, 2026-12-31); a question mark while the role is not known. They take the colour of the side. A broken frame around the symbol means that the role is only suggested. Pointer and screen readers get the word (SCOUT-032).
 - **Spacing:** 4, 6, 8, 10, 14 px. **Radii:** 2 (marks, portraits), 3 (controls), 4 (panels) px.
 - **Charts:** bars 8 to 9 px thick, lines 1.75 px, heat cells tinted at most 50%.

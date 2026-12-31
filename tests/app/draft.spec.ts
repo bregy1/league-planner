@@ -1011,7 +1011,7 @@ test('@spec DRAFT-016.S1 the kind of damage of both teams', async () => {
   }).toPass({ timeout: 20_000 })
   await expect(five(page, 'us')).toContainText(say('match.damage.magic'))
   await expect(five(page, 'them')).toContainText(say('match.damage', { physical: '63%', magic: '31%', real: '6%' }))
-  await expect(five(page, 'them')).not.toContainText(/Almost only/)
+  await expect(five(page, 'them')).not.toContainText(/Almost full/)
   // One pick says nothing about a team.
   await openGame(page, 2)
   await expect(five(page, 'us')).toContainText('Ahri')
@@ -1308,7 +1308,7 @@ test('@spec SCOUT-026.S1 SCOUT-026.S3 SCOUT-026.S5 SCOUT-026.S8 SCOUT-026.S9 SCO
   const plans = page.getByRole('region', { name: say('plan.title') })
   const [we, they] = [plans.locator('.an-plan.us'), plans.locator('.an-plan.them')]
   await expect(we).toContainText(say('plan.ours'))
-  await expect(we.getByRole('heading')).toHaveText('Protect Arve until late.')
+  await expect(we.getByRole('heading')).toHaveText('Scale and peel for Arve.')
   await expect(we.getByRole('listitem')).not.toHaveCount(0)
   await expect(we).toContainText(say('plan.otherwise'))
   await expect(they).toContainText(say('plan.of', { name: 'Alpenfalken' }))
@@ -1321,7 +1321,7 @@ test('@spec SCOUT-026.S1 SCOUT-026.S3 SCOUT-026.S5 SCOUT-026.S8 SCOUT-026.S9 SCO
   await five(page, 'them').getByRole('button', { name: say('match.pick.off', { champion: 'Nunu & Willump' }) }).click()
   await expect(plans).toHaveCount(0)
   await enterDraft(page, ['Nunu'])
-  await expect(we.getByRole('heading')).toHaveText('Protect Arve until late.')
+  await expect(we.getByRole('heading')).toHaveText('Scale and peel for Arve.')
   // A name leads to the player.
   await we.getByRole('button', { name: 'Arve' }).first().click()
   await expect(page.getByRole('heading', { level: 1, name: 'Arve (Bot)', exact: true })).toBeVisible()

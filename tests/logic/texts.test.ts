@@ -84,7 +84,7 @@ it('@spec NFR-INTL-001.S1 English and German have the same keys', () => {
 
 it('@spec NFR-INTL-001.S2 a text missing in German appears in English', async () => {
   const i18n = await startI18n('de')
-  expect(i18n.t('nav.overview')).toBe('Übersicht')
+  expect(i18n.t('nav.overview')).toBe('Profil')
   i18n.addResourceBundle('en', 'translation', { 'only.english': 'Only English' })
   expect(i18n.t('only.english')).toBe('Only English')
 })

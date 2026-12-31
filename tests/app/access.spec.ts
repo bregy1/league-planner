@@ -115,7 +115,7 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 every page works by key
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { name: 'No games yet' })).toBeVisible()
   await check('reality check without a game')
-  await page.getByRole('button', { name: 'Overview' }).focus()
+  await page.getByRole('button', { name: 'Profile' }).focus()
   await page.keyboard.press('Enter')
 
   await addAccount(page, 'Birke#EUW')
@@ -243,7 +243,7 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 every page works by key
   await expect(page.getByRole('progressbar')).toHaveCount(0)
   await check('reality check')
 
-  await page.getByRole('button', { name: 'Overview' }).focus()
+  await page.getByRole('button', { name: 'Profile' }).focus()
   await page.keyboard.press('Enter')
 
   await page.getByRole('button', { name: 'Move or remove Birke' }).focus()
@@ -309,7 +309,7 @@ for (const sizes of [WIDE, NARROW]) test(`the pages fit into the window: ${sizes
         await addAccount(page, 'A name of 16 let#EUW')
         await updated(page)
       }
-      if (step === 'overview') await page.getByRole('button', { name: 'Overview' }).click()
+      if (step === 'overview') await page.getByRole('button', { name: 'Profile' }).click()
       if (step === 'champion') await page.getByRole('region', { name: 'Most played' }).locator('button.champion').first().click()
       if (step === 'duo') await page.getByLabel('Kind of opponent').selectOption('Duo')
       if (step === 'any') await page.getByLabel('Kind of opponent').selectOption('Any enemy')
@@ -421,7 +421,7 @@ test('@spec NFR-ACC-001.S1 STAT-021 the key numbers can be read on an all white 
   await expect.poll(() => page.locator('.artwork').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
   for (const width of [1920, 1280, 960]) {
     await app.evaluate(({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0]!.setContentSize(width, 800), width)
-    for (const name of ['Overview', 'Ahri', 'Champion pool', 'Counter pick']) {
+    for (const name of ['Profile', 'Ahri', 'Champion pool', 'Counter pick']) {
       if (name === 'Ahri') await page.locator('.most button.champion').first().click()
       else await page.getByRole('navigation').getByRole('button', { name, exact: true }).click()
       // Afterwards it stays as it was left (CNTR-006.S5).
@@ -436,7 +436,7 @@ test('@spec NFR-ACC-001.S1 STAT-021 the key numbers can be read on an all white 
   }
   // The highest rank lies on the picture as well.
   players[0]!.rank = { tier: 'IRON', rank: 'IV', leaguePoints: 12 }
-  await page.getByRole('navigation').getByRole('button', { name: 'Overview', exact: true }).click()
+  await page.getByRole('navigation').getByRole('button', { name: 'Profile', exact: true }).click()
   await page.getByRole('button', { name: 'Update' }).click()
   await expect(page.getByRole('region', { name: 'Highest rank' })).toContainText('Iron IV', { timeout: 15_000 })
   for (const width of [1920, 1280, 960]) {
@@ -485,13 +485,13 @@ test('@spec SET-012.S1 SET-012.S2 SET-012.S3 every page says at its top where I 
   }
   const pages = Object.keys(seen)
   expect(pages).toEqual([
-    ...['Solo: Overview', 'Solo: Statistics', 'Solo: Champion pool', 'Solo: Counter pick', 'Solo: Reality check'],
+    ...['Solo: Profile', 'Solo: Statistics', 'Solo: Champion pool', 'Solo: Counter pick', 'Solo: Reality check'],
     ...['Team: Teams', 'Team: Face-off', 'Team: Matches', 'Settings: Settings'],
   ])
   // Without any colour: no symbol twice.
   expect(new Set(Object.values(seen).map(({ lines }) => lines)).size).toBe(pages.length)
   expect(seen['Solo: Champion pool']!.colour).not.toBe(seen['Solo: Counter pick']!.colour)
-  expect(seen['Solo: Overview']!.colour).not.toBe(seen['Team: Face-off']!.colour)
+  expect(seen['Solo: Profile']!.colour).not.toBe(seen['Team: Face-off']!.colour)
 
   // A page inside another one.
   await side.getByRole('button', { name: 'Solo', exact: true }).click()

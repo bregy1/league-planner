@@ -174,7 +174,7 @@ test('@spec ACC-004.S1 ACC-004.S2 ACC-005.S1 ACC-005.S2 ACC-006.S1 ACC-006.S2 ST
   await expect(recent(page).getByRole('row')).toHaveCount(1 + 12)
 
   await page.getByRole('button', { name: 'Settings' }).click()
-  await page.getByRole('button', { name: 'Overview' }).click()
+  await page.getByRole('button', { name: 'Profile' }).click()
   await expect(number(page, 'Record')).toContainText('9–3')
   await app.close()
   const { page: again } = await start()
@@ -258,7 +258,7 @@ test('@spec SET-003.S1 SET-003.S2 SET-003.S3 an ended key is announced on every 
   await expect(page.getByLabel('Riot key')).toHaveCount(1)
   await expect(page.getByRole('button', { name: 'Replace' })).toHaveCount(0)
   const sent = riot.requests.length
-  await page.getByRole('button', { name: 'Overview' }).click()
+  await page.getByRole('button', { name: 'Profile' }).click()
   await page.getByRole('button', { name: 'Update' }).click()
   await page.waitForTimeout(500)
   expect(riot.requests.length).toBe(sent)
@@ -337,7 +337,7 @@ test('@spec SET-004.S2 an account that is not found asks for its current Riot ID
   await page.getByRole('button', { name: 'Settings' }).click()
   await page.getByRole('button', { name: 'Replace' }).click()
   await enterKey(page, SECOND_KEY)
-  await page.getByRole('button', { name: 'Overview' }).click()
+  await page.getByRole('button', { name: 'Profile' }).click()
   const field = page.getByLabel('Riot does not find Old#EUW any more')
   await expect(field).toBeVisible()
   await expect(page.getByRole('main')).toContainText('2 accounts, 6 games')
@@ -406,7 +406,7 @@ test('@spec STAT-003.S4 STAT-004.S1 STAT-004.S3 key numbers explain themselves a
   for (const [term, meaning] of [
     ['Record', 'Wins and losses'],
     ['Win rate', 'Share of the counted games'],
-    ['KDA', 'divided by all deaths'],
+    ['KDA', '(K + A) / D'],
     ['CS/min', 'Minions and monsters'],
     ['Vision/min', 'vision score per minute'],
   ] as const) {
@@ -514,8 +514,8 @@ test('only the list of accounts scrolls when there are many', async () => {
   const { page } = await startWith(Array.from({ length: 24 }, (_, i) => `Account ${i}`))
   await expect(boxes(page)).toHaveCount(24)
   await expect(side(page).getByRole('button', { name: 'Add account' })).toBeInViewport()
-  await expect(side(page).getByRole('button', { name: 'Overview' })).toBeInViewport()
+  await expect(side(page).getByRole('button', { name: 'Profile' })).toBeInViewport()
   await boxes(page).nth(23).scrollIntoViewIfNeeded()
   await expect(boxes(page).nth(23)).toBeInViewport()
-  await expect(side(page).getByRole('button', { name: 'Overview' })).toBeInViewport()
+  await expect(side(page).getByRole('button', { name: 'Profile' })).toBeInViewport()
 })
