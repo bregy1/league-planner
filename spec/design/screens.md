@@ -109,7 +109,8 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **empty:** as on SCR-overview; the learning plan stays usable
   - **empty plan, nothing to suggest:** a sentence in the box
   - **loading, offline:** as on SCR-overview; mastery is the last stored one
-- **Dialog "Add champion" / "Change plan":** champion (search, with a choice of the role once the general list is loaded), goal in games, note
+- **Dialog "Add champion" of "My champions":** champion (search, with a choice of the role, and up to six with the most mastery), role, Main or Playing
+- **Dialog "Add to the plan" / "Change plan":** champion (search, with a choice of the role once the general list is loaded), goal in games, note
 
 ### SCR-reality Reality check
 - **Purpose:** how much of my life went into this game?

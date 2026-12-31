@@ -169,3 +169,5 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-163 | An own label has a name and a meaning. It works for searching at once, and in rules as soon as the synergies are built | The boss wants many labels; what one does in the maths is said by a rule | Small |
 | A-164 | The log keeps two files of 2 MB, five crash files and names nobody. Copied for an AI are the last 300 lines | Enough for several hours, small enough to paste, nothing private leaves the PC | Small |
 | A-165 | A player gets a tab, a champion does not: it opens inside the tab of its player, with "Back" | Otherwise four champions would push out the players, and that is the mess the limit is for | Small |
+| A-166 | A champion added by hand keeps the role chosen for it until there are 5 games with it | Two games in another role say nothing yet; from 5 games on the app sorts by results everywhere | Small |
+| A-167 | The dialog offers the six champions with the most mastery that are not in the pool | Most of what somebody adds without games of this season is what they know from before | Small |
