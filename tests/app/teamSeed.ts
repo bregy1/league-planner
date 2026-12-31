@@ -291,9 +291,15 @@ export function cutOff(page: Page) {
     const found: string[] = []
     const over = Math.max(main.scrollWidth - main.clientWidth, document.body.scrollWidth - innerWidth)
     if (over > 0) found.push(`page is ${over} px too wide`)
+    const below = document.documentElement.scrollHeight - innerHeight
+    if (below > 0) found.push(`the window scrolls by ${below} px beside the page`)
     for (const table of main.querySelectorAll('table')) {
       const more = table.offsetWidth - table.parentElement!.clientWidth
       if (more > 0) found.push(`table ${table.className} is ${more} px too wide`)
+    }
+    // The word of a symbol is for screen readers and the pointer.
+    for (const word of main.querySelectorAll<HTMLElement>('.roleSymbol > span')) {
+      if (word.offsetWidth > 1) found.push(`shown beside its symbol: ${word.textContent}`)
     }
     for (const element of main.querySelectorAll<HTMLElement>('*')) {
       const style = getComputedStyle(element)

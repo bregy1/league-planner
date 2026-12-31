@@ -1,4 +1,5 @@
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, net, protocol, safeStorage, session, shell } from 'electron'
+import { release } from 'node:os'
 import { join, resolve, sep } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
@@ -6,7 +7,7 @@ import { z } from 'zod'
 import { KITS } from '../core/kits'
 import { QUEUES, ROLES } from '../core/match'
 import { REGION_IDS } from '../core/regions'
-import { FOLDER_ACTIONS, GROUPINGS, OPPONENTS, PERIODS, type AppState, type DataProblem, type FolderChoice, type FolderResult } from '../core/types'
+import { FOLDER_ACTIONS, GROUPINGS, OPPONENTS, PERIODS, SCREENS, type Api, type AppState, type DataProblem, type FolderChoice, type FolderResult } from '../core/types'
 import { openStore } from '../data/store'
 import { COMMUNITY_DRAGON_URL, createCommunityDragon } from '../sources/communityDragon'
 import { createDataDragon, DATA_DRAGON_URL } from '../sources/dataDragon'
@@ -23,7 +24,10 @@ import { counterInputs, fixtureInputs, labelInputs, poolInputs, teamInputs, prof
 import { createKeyStore } from './keyStore'
 import { createKitLoad } from './kitLoad'
 import { createLabels, type LabelService } from './labels'
-import { closeLog, logError, logFile, logPageError, logWord, openLog, withLog } from './log'
+import {
+  closeLog, crashToTell, dismissCrash, forgetCrash, logCall, logCrash, logError, logFile, logGone, logPageError, logScreen,
+  logWord, openLog, reportText, withLog, type Stored,
+} from './log'
 import { createPictures, type PictureKind } from './pictures'
 import { createReality, type RealityService } from './reality'
 import { createService, wantedCounters, type Service } from './service'
@@ -93,12 +97,17 @@ function createWindow() {
   window.on('closed', () => (window = undefined))
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   window.webContents.on('will-navigate', (event) => event.preventDefault())
-  window.webContents.on('render-process-gone', (_event, { reason }) => logWord('page', reason))
+  // spec: SET-016
+  window.webContents.on('render-process-gone', (_event, { reason, exitCode }) => {
+    if (reason !== 'clean-exit') logGone(reason, exitCode)
+  })
+  // Windows ends the app without `will-quit` when it shuts down, and that is no fault of the app.
+  window.on('session-end', closeLog)
   void window.loadURL(`${APP_ORIGIN}/index.html`)
 }
 
 /** What the screens can ask of the core. */
-type Core = Service & TeamService & ComparisonService & FixtureService & RealityService & LabelService & Pick<ResultLoad, 'getResults' | 'lookNow'>
+type Core = Service & TeamService & ComparisonService & FixtureService & RealityService & LabelService & Pick<ResultLoad, 'getResults' | 'lookNow'> & { counts(): Promise<Stored> }
 
 /** Everything that works with the data in one folder. */
 interface OpenData {
@@ -114,9 +123,9 @@ interface OpenData {
 function start() {
   const home = app.getPath('userData')
   // spec: SET-014 — never in the folder that the player chose for the data.
-  openLog(join(home, 'planner.log'))
+  openLog(join(home, 'planner.log'), app.getVersion(), `${process.platform} ${release()} ${process.arch}`)
   // The app goes on or ends as it would without this.
-  process.on('uncaughtExceptionMonitor', (error) => logError('app', error))
+  process.on('uncaughtExceptionMonitor', (error) => logCrash('app', error))
   process.on('unhandledRejection', (error) => logError('app', error))
   Menu.setApplicationMenu(null)
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, decide) => decide(false))
@@ -217,7 +226,12 @@ function start() {
     const matches = createFixtures({ store, teamLoad: daysChanged, clock, changed })
     const { getResults, lookNow } = results
     const { stop: stopReality, ...reality } = createReality({ store, clock, changed, changedOften })
-    const service = { ...own, ...teams, ...matches, ...reality, ...createLabels({ store, clock, shipped: KITS }), getResults, lookNow, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
+    const counts = async (): Promise<Stored> => ({
+      matches: await store.countMatches(),
+      accounts: (await store.accounts()).filter(({ removedAt }) => removedAt === null).length,
+      teams: (await store.teams.list()).length,
+    })
+    const service = { ...own, ...teams, ...matches, ...reality, ...createLabels({ store, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
     // spec: DRAFT-016 — the damage of the matches that were stored before is counted in small steps, so that nothing waits.
     let counting: NodeJS.Timeout | undefined
     function countDamage(): void {
@@ -281,7 +295,9 @@ function start() {
   /** Remembers the problem, if there is one, for the message about it. */
   function openOrTell(folder: string, mayCreate: boolean): void {
     const problem = open(folder, mayCreate)
-    if (problem !== null) failure = { problem, file: problem === 'missing' ? folder : dataFile(folder) }
+    if (problem === null) return
+    logWord('data', problem)
+    failure = { problem, file: problem === 'missing' ? folder : dataFile(folder) }
   }
   /** spec: SET-011 — only in the Windows profile may missing data be a first start. */
   function openKnown() {
@@ -295,14 +311,18 @@ function start() {
   })
 
   /** Accepts a call only from the own screens and only with the expected values. */
-  function handle<T extends unknown[]>(name: string, input: z.ZodType<T>, action: (...input: T) => unknown) {
+  function handle<T extends unknown[]>(name: keyof Api, input: z.ZodType<T>, action: (...input: T) => unknown) {
     ipcMain.handle(name, async (event, ...values) => {
+      const since = Date.now()
       try {
         if (!event.senderFrame?.url.startsWith(`${APP_ORIGIN}/`)) throw new Error('Unknown caller')
         return await action(...input.parse(values))
       } catch (error) {
         logError(`call ${name}`, error)
         throw error
+      } finally {
+        // This one waits for the player in a window of Windows.
+        if (name !== 'chooseFolder') logCall(name, Date.now() - since)
       }
     })
   }
@@ -313,7 +333,7 @@ function start() {
     await ready
     if (!data) return { kind: 'dataProblem', ...failure, standard: location.read() === home, locale: app.getSystemLocale() }
     const { folder, service } = data
-    return { ...(await track(service.getState())), storage: { folder, standard: sameFolder(folder, home) } }
+    return { ...(await track(service.getState())), storage: { folder, standard: sameFolder(folder, home) }, crashed: crashToTell() }
   })
   handle('openRiotPage', nothing, () => shell.openExternal(RIOT_PAGE))
   // spec: SET-014.S2
@@ -321,7 +341,27 @@ function start() {
     const file = logFile()
     if (file !== undefined) shell.showItemInFolder(file)
   })
-  handle('reportError', z.tuple([z.string(), z.string()]), logPageError)
+  /** What the report says about the stored data. Null when it cannot be read. */
+  async function counted(): Promise<Stored | null> {
+    await ready
+    if (!data) return null
+    const { service } = data
+    return track(service.counts()).catch((error: unknown) => {
+      logError('data', error)
+      return null
+    })
+  }
+  // spec: SET-017
+  handle('copyLog', nothing, async () => {
+    clipboard.writeText(reportText(await counted()))
+    forgetCrash()
+  })
+  handle('dismissCrash', nothing, () => {
+    dismissCrash()
+    changed()
+  })
+  handle('openedScreen', z.tuple([z.enum(SCREENS)]), logScreen)
+  handle('reportError', z.tuple([z.string(), z.string(), z.boolean()]), logPageError)
   // spec: CNTR-008.S3
   handle('openSource', counterInputs.openSource, (source) => shell.openExternal(SOURCE_PAGES[source]))
 
@@ -360,7 +400,7 @@ function start() {
     changed()
   })
 
-  function handleData<T extends unknown[]>(name: string, input: z.ZodType<T>, action: (service: Core, ...input: T) => Promise<unknown>) {
+  function handleData<T extends unknown[]>(name: keyof Api, input: z.ZodType<T>, action: (service: Core, ...input: T) => Promise<unknown>) {
     handle(name, input, async (...values) => {
       await ready
       if (!data) throw new Error('No data')
@@ -440,7 +480,7 @@ if (app.requestSingleInstanceLock()) {
     .whenReady()
     .then(start)
     .catch((error: unknown) => {
-      logError('app', error)
+      logCrash('app', error)
       dialog.showErrorBox(app.getName(), String(error))
       app.exit(1)
     })

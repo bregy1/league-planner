@@ -114,7 +114,7 @@ test('@spec SCOUT-012.S1 SCOUT-012.S2 SCOUT-012.S3 SCOUT-012.S4 SCOUT-012.S5 SCO
 
   // The champions by share, with games and win rate. The first is an OTP, and new champions are marked.
   await expect(list(page, 'Granitkopf').getByRole('button')).toHaveText([/^Darius\s*OTP\s*20 games · 70%/, /^Aatrox\s*12 games · 50%/, /^Yasuo\s*8 games · 25%/])
-  await expect(champion(page, 'Granitkopf', 'Darius')).toHaveAccessibleName(/^Darius, one-trick, 20 games, 70% won/)
+  await expect(champion(page, 'Granitkopf', 'Darius')).toHaveAccessibleName(/^Darius, one-trick, 20 games, 70% WR/)
   await expect(champion(page, 'Granitkopf', 'Darius')).toHaveAccessibleDescription(/50% of the games in this role\./)
   await expect(champion(page, 'Lawine', 'Wukong')).not.toContainText('OTP')
   // Before the last 14 days Nebelhorn played only Zed. Nothing is known from before about Granitkopf.
@@ -215,7 +215,7 @@ test('@spec SCOUT-012.S11 SCOUT-012.S15 SCOUT-012.S16 SCOUT-012.S17 NFR-ACC-001.
 
   // Games, win rate and mastery of every champion, and the share as a bar.
   await expect(buttons('Steinbock', 'Our')).toHaveText([/^Leona\s*OTP\s*⇄\s*20\s*60%\s*300k$/, /^Sylas\s*⇄\s*10\s*30%\s*–$/])
-  await expect(champion(page, 'Steinbock', 'Leona', 'Our')).toHaveAccessibleName('Leona, one-trick, 20 games, 60% won, mastery 300k')
+  await expect(champion(page, 'Steinbock', 'Leona', 'Our')).toHaveAccessibleName('Leona, one-trick, 20 games, 60% WR, mastery 300k')
   const box = async (each: Locator) => (await each.boundingBox())!
   const bar = async (player: string, name: string, side?: 'Our') => (await box(champion(page, player, name, side).locator('.ov-share > span'))).width
   // 20 of 30 games against 10, and 40 of 199 on the same scale.
@@ -293,7 +293,7 @@ test('@spec SCOUT-014.S5 SCOUT-015.S1 SCOUT-016.S1 SCOUT-016.S2 SCOUT-016.S3 SCO
    */
   await expect(title(page, 'Granitkopf (Top)')).toBeFocused()
   await expect(chosen(page)).toContainText('Darius')
-  await expect(page.getByRole('main')).toContainText('20 of 40 games · 70% won')
+  await expect(page.getByRole('main')).toContainText('20 of 40 games · 70% WR')
   await expect(rows(page, 'Granitkopf')).toHaveText([/^Darius\s*OTP\s*20\s*50%\s*70%\s*\+\d[.,]\d\s*–\s*20\s*today$/, /^Aatrox\s*12\s*30%\s*50%/, /^Yasuo\s*8\s*20%\s*25%/])
   await expect(part(page, say('comparison.takes'))).toContainText(say('comparison.worth'))
   await expect(term(page, 'Share of their games')).toHaveText('50%')
@@ -343,7 +343,7 @@ test('@spec SCOUT-014.S5 SCOUT-015.S1 SCOUT-016.S1 SCOUT-016.S2 SCOUT-016.S3 SCO
   // Our own champion: good against the one opponent whose matchup is +2 or more.
   await champion(page, 'Steinbock', 'Leona', 'Our').click()
   await expect(title(page, 'Steinbock (Top)')).toBeVisible()
-  await expect(page.getByRole('main')).toContainText('Good against 1 of 3 champions of Granitkopf')
+  await expect(page.getByRole('main')).toContainText('Good into 1 of 3 champions of Granitkopf')
   await expect(answerRows(page, say('comparison.versus', { name: 'Granitkopf' }))).toHaveText([
     /^Aatrox\s*\+4[.,]5\s*55[.,]1\s*\+ good$/,
     /^Yasuo\s*0[.,]0\s*50[.,]6\s*even$/,
@@ -445,7 +445,7 @@ test('@spec SCOUT-020.S1 SCOUT-020.S2 SCOUT-014 DRAFT-008.S3 playing with a subs
    * Ahri 56.7, Nunu 60.6. Value 0.67 x (60.6 - 56.7) = 2.6: shown +3 (without the one-trick rule it would be +2).
    */
   await play('Jungle', 'Murmel')
-  await expect(champion(page, 'Murmel', 'Nunu & Willump')).toHaveAccessibleName(/20 games, 70% won/)
+  await expect(champion(page, 'Murmel', 'Nunu & Willump')).toHaveAccessibleName(/20 games, 70% WR/)
   await expect(list(page, 'Lawine')).toHaveCount(0)
   await expect(head(page, 'Murmel')).toContainText('substitute')
   // Murmel and Zimtstern both play Ahri.

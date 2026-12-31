@@ -23,7 +23,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 | SCR-setup | First start | SET | App start without a key |
 | SCR-shell | Frame: sidebar and status bar | SET, ACC | Always visible |
 | SCR-add-account | Add account (dialog) | ACC | Sidebar, SCR-setup, empty overview |
-| SCR-overview | Overview | STAT | App start, sidebar |
+| SCR-overview | Profile | STAT | App start, sidebar |
 | SCR-statistics | Statistics | STAT | Sidebar, "Open statistics" on SCR-overview |
 | SCR-champion | Champion | STAT | An own champion on SCR-overview, SCR-statistics or SCR-pool |
 | SCR-pool | Champion pool | POOL | Sidebar, group "Champions" |
@@ -72,7 +72,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **loading:** button disabled, "Looking up"
   - **error:** `account.add.notFound`, `account.add.format`, `account.add.wait`, `source.offline` or `source.fault` below the field; the input stays
 
-### SCR-overview Overview
+### SCR-overview Profile (own)
 - **Purpose:** how am I doing, over all accounts?
 - **Requirements:** STAT-001 to STAT-009, STAT-011, STAT-020, STAT-021, STAT-024, STAT-025, STAT-027, ACC-009, ACC-015
 - **States:**
@@ -95,8 +95,8 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 - **Reached from:** an own champion on SCR-overview, SCR-statistics or SCR-pool; "Back" leads there (STAT-015)
 - **Requirements:** STAT-007, STAT-015 to STAT-019, STAT-021, STAT-022
 - **States:**
-  - **default:** "Back" and the way, such as "Champion pool › Ahri"; picture, win rate against the own average and key numbers at the top; hardest and best matchups with a choice of the kind of opponent; after the lane; game length; games with this champion
-  - **no gold difference known:** a sentence in place of the table "After the lane"
+  - **default:** "Back" and the way, such as "Champion pool › Ahri"; picture, win rate against the own average and key numbers at the top; hardest and best matchups with a choice of the kind of opponent; after laning; game length; games with this champion
+  - **no gold difference known:** a sentence in place of the table "After laning"
   - **empty:** `champion.empty` when no game with this champion matches the filters, with a button to show all games; else as on SCR-overview
   - **loading, offline:** as on SCR-overview; without a stored picture the numbers stand on the plain ground
 
@@ -240,9 +240,9 @@ Planned with the area SYN, not built yet.
 
 ### SCR-settings Settings
 - **Purpose:** change the key and the storage folder, see the sources in detail, read the Riot notice.
-- **Requirements:** SET-002, SET-005, SET-006, SET-009, SET-014
+- **Requirements:** SET-002, SET-005, SET-006, SET-009, SET-014, SET-017
 - **States:**
-  - **default:** last four characters of the key with "Replace"; list of sources with last success, and the last error of those that fail; the button to the log file; notice
+  - **default:** last four characters of the key with "Replace"; list of sources with last success, and the last error of those that fail; the buttons to the log file and "Copy for an AI"; notice
   - **error:** as in SCR-setup
 
 ### SCR-storage Change storage folder

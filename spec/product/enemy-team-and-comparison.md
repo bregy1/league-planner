@@ -186,7 +186,7 @@ Who is the next opponent, what do they play, what is worth a ban, and what do we
 - **Requirement:** WHEN the player chooses a champion of the own team, THE SYSTEM SHALL show how it stands against each champion of the lane opponent.
 - **Rationale:** The other direction of the same question: which of our champions is safe to pick?
 - **Scenarios:**
-  - **S1** Given Gnar against four champions with matchups of +3.4, +2.3, +2.3 and +1.2, then the page says "good against 3 of 4" and lists them with matchup and total.
+  - **S1** Given Gnar against four champions with matchups of +3.4, +2.3, +2.3 and +1.2, then the page says "good into 3 of 4" and lists them with matchup and total.
 
 ### SCOUT-018 Champions that are gone
 - **Status:** implemented · **Priority:** MVP · **Since:** CR-0011

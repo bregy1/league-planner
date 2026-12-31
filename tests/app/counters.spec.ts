@@ -192,7 +192,7 @@ test('@spec CNTR-006.S5 CNTR-006.S6 CNTR-005.S4 the page stays as it was left un
     await expect.poll(top).toBe(120)
   }
   // By the sidebar.
-  await go(page, 'Overview')
+  await go(page, 'Profile')
   await expect(into(page, 'Zed')).toHaveCount(0)
   await go(page, 'Counter pick')
   await asLeft()
@@ -206,7 +206,7 @@ test('@spec CNTR-006.S5 CNTR-006.S6 CNTR-005.S4 the page stays as it was left un
   await asLeft()
   // A new choice of the role stays too.
   await role.selectOption('Top')
-  await go(page, 'Overview')
+  await go(page, 'Profile')
   await go(page, 'Counter pick')
   await expect(role).toHaveValue('TOP')
   await expect(region(page, 'They picked')).toContainText('Zed')
@@ -217,7 +217,7 @@ test('@spec CNTR-006.S5 CNTR-006.S6 CNTR-005.S4 the page stays as it was left un
   await expect(search(page)).toBeFocused()
   await expect(role).toHaveValue(MIDDLE)
   await expect(clear).toHaveCount(0)
-  await go(page, 'Overview')
+  await go(page, 'Profile')
   await go(page, 'Counter pick')
   await expect(search(page)).toBeFocused()
   await choose(page, 'Zed')
@@ -390,7 +390,7 @@ test('@spec CNTR-013.S1 CNTR-013.S2 CNTR-013.S3 CNTR-013.S4 CNTR-008.S4 with and
   await another(page).click()
   await choose(page, 'Yasuo')
   await expect(pressed).toHaveText('All players')
-  await go(page, 'Overview')
+  await go(page, 'Profile')
   await go(page, 'Counter pick')
   await expect(pressed).toHaveText('All players')
   await another(page).click()
@@ -473,7 +473,7 @@ test('@spec CNTR-009.S1 CNTR-009.S2 CNTR-010.S1 CNTR-010.S3 CNTR-010.S4 a mark a
   // Typed, and another page opened at once.
   await row(page, 'Ahri').click()
   await note(page).fill('Save the charm')
-  await go(page, 'Overview')
+  await go(page, 'Profile')
   await go(page, 'Counter pick')
   await expect(into(page, 'Yasuo')).toBeVisible()
   await expect(cell(page, 'Ahri', 'note')).toHaveText('Save the charm')
@@ -516,7 +516,7 @@ test('@spec CNTR-010.S2 a note that cannot be stored stays in the field', async 
   await expect(page.getByRole('alert').filter({ hasText: 'Your note on Ahri into Zed could not be saved.' })).toBeVisible()
   await expect(note(page)).toHaveValue('Take exhaust')
   // On every page, and over it: the row under the mouse stays where it is.
-  await go(page, 'Overview')
+  await go(page, 'Profile')
   await expect(page.getByRole('alert').filter({ hasText: 'The text stays in its field as long as the app is open.' })).toBeVisible()
   await replace(false)
   await page.getByRole('button', { name: 'Try again' }).click()
@@ -615,7 +615,7 @@ test('@spec CNTR-016.S1 an enemy chosen anew begins with my champions, and comin
   await expect(everybody(page)).toBeVisible()
   await expect(part(page, 'General counters')).toBeFocused()
   await expect(part(page, 'General counters')).toHaveAttribute('aria-pressed', 'true')
-  await go(page, 'Overview')
+  await go(page, 'Profile')
   await go(page, 'Counter pick')
   await expect(everybody(page)).toBeVisible()
   await expect(part(page, 'General counters')).toHaveAttribute('aria-pressed', 'true')

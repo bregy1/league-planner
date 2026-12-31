@@ -12,7 +12,7 @@ It looks and works like an engineering tool (a log viewer, a monitoring console)
 
    | Area | Group | Pages |
    |---|---|---|
-   | Solo | Analyse | Overview, Statistics |
+   | Solo | Analyse | Profile, Statistics |
    | Solo | Champions | Champion pool (with learning plan), Counter pick |
    | Solo | In game | Live game (the group comes with it, A-103) |
    | Solo | Me | Reality check |

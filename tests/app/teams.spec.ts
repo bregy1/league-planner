@@ -165,12 +165,12 @@ test('@spec SCOUT-003.S1 SCOUT-003.S2 SCOUT-003.S3 SCOUT-032.S3 the own team wit
   await shoot(app, page, 'teams-own')
 
   // An account added in the sidebar counts for "me" without any further input, with or without its tick.
-  await openSolo(page, 'Overview')
+  await openSolo(page, 'Profile')
   await addAccount(page, 'Zweitkonto#EUW')
   await updated(page)
   await openTeamPage(page, 'Teams')
   await expect(me).toContainText('few games: 10')
-  await openSolo(page, 'Overview')
+  await openSolo(page, 'Profile')
   const tick = page.getByRole('navigation').getByRole('checkbox', { name: /Zweitkonto/ })
   await tick.uncheck()
   await expect(tick).not.toBeChecked()
@@ -182,7 +182,7 @@ test('@spec SCOUT-003.S1 SCOUT-003.S2 SCOUT-003.S3 SCOUT-032.S3 the own team wit
 /** Everything the pages of the area Solo show, without what only depends on the time. */
 async function soloPages(page: Page) {
   const shown: Record<string, string> = {}
-  for (const name of ['Overview', 'Statistics', 'Champion pool', 'Counter pick']) {
+  for (const name of ['Profile', 'Statistics', 'Champion pool', 'Counter pick']) {
     await openSolo(page, name)
     await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible()
     // It shows no number before somebody is chosen.
@@ -236,7 +236,7 @@ test('@spec SCOUT-004.S5 a form in which nothing was changed is closed when the 
   await teamRow(page, 'Bergwoelfe').click()
   await change.click()
   await expect(enemy).toBeVisible()
-  await openSolo(page, 'Overview')
+  await openSolo(page, 'Profile')
   await openTeamPage(page, 'Teams')
   await expect(enemy).toHaveCount(0)
   await expect(playersOf(page, 'Bergwoelfe')).toBeVisible()

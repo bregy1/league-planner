@@ -2,7 +2,7 @@
 import { createSums, resultOf, type RealityCheck } from '../core/reality'
 import type { Store } from '../data/store'
 import type { Clock } from '../sources/limiter'
-import { logError } from './log'
+import { createLoadLog, logError } from './log'
 
 /** So many stored games are unpacked at once, with a pause after each part, so that every page still answers at once. */
 const PART = 5
@@ -21,11 +21,14 @@ export function createReality({ store, clock, changed, changedOften }: Parts) {
   let failed = false
   let run: Promise<void> | undefined
   const end = new AbortController()
+  // spec: SET-015
+  const loadLog = createLoadLog('reality', 'games')
 
   async function work(): Promise<void> {
     const at = clock.now()
     const ids = await store.reality.games()
     const sums = createSums()
+    loadLog.begin({ games: ids.length })
     for (let done = 0; done < ids.length; done += PART) {
       working = { done, all: ids.length }
       // The first time at once, as the answer to the click.
@@ -34,6 +37,7 @@ export function createReality({ store, clock, changed, changedOften }: Parts) {
       await clock.wait(PAUSE, end.signal)
       const games = await store.reality.read(ids.slice(done, done + PART), (error) => logError('data', error))
       games.forEach(sums.add)
+      loadLog.count(games.length)
     }
     end.signal.throwIfAborted()
     const result = sums.result(at)
@@ -71,6 +75,7 @@ export function createReality({ store, clock, changed, changedOften }: Parts) {
           logError('data', error)
         })
         .finally(() => {
+          loadLog.end(end.signal.aborted ? 'stopped' : failed ? 'gaveUp' : 'done')
           run = undefined
           working = null
           changed()

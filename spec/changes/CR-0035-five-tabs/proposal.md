@@ -1,6 +1,6 @@
 # CR-0035 Players in at most five tabs
 
-- **Type:** change · **Status:** approved · **Opened:** 2026-12-31
+- **Type:** change · **Status:** verified · **Opened:** 2026-12-31
 - **Intent:** A player always opens in a tab, and there are never more than five.
 
 ## Why
@@ -35,3 +35,4 @@ The boss, 2026-12-31: "We open certain sub sites always in new tab, we have a ma
 ## History
 
 - 2026-12-31 opened and approved: the boss described exactly this
+- 2026-12-31 verified

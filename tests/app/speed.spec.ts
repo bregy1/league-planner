@@ -209,7 +209,7 @@ test('@spec NFR-PERF-001.S1 NFR-PERF-001.S2 NFR-PERF-001.S3 POOL-001 POOL-005 wi
   const opened: number[] = []
   for (const kind of ['lane', 'any', 'duo']) {
     await page.getByLabel('Kind of opponent').selectOption(kind)
-    await page.getByRole('navigation').getByRole('button', { name: 'Overview' }).click()
+    await page.getByRole('navigation').getByRole('button', { name: 'Profile' }).click()
     await expect(page.getByRole('region', { name: 'Most played' })).toBeVisible()
     await page.waitForTimeout(200)
     opened.push(
@@ -228,7 +228,7 @@ test('@spec NFR-PERF-001.S1 NFR-PERF-001.S2 NFR-PERF-001.S3 POOL-001 POOL-005 wi
   /** From the click in the sidebar until the champions of the pool are drawn. */
   const pool: number[] = []
   for (let i = 0; i < 3; i++) {
-    await page.getByRole('navigation').getByRole('button', { name: 'Overview' }).click()
+    await page.getByRole('navigation').getByRole('button', { name: 'Profile' }).click()
     await expect(page.getByRole('region', { name: 'Most played' })).toBeVisible()
     await page.waitForTimeout(200)
     pool.push(
@@ -252,7 +252,7 @@ test('@spec NFR-PERF-001.S1 NFR-PERF-001.S2 NFR-PERF-001.S3 POOL-001 POOL-005 wi
   for (const [name, drawn, answers] of [['Counter pick', '.often button', '.detail']] as const) {
     const times: number[] = []
     for (let i = 0; i < 3; i++) {
-      await page.getByRole('navigation').getByRole('button', { name: 'Overview' }).click()
+      await page.getByRole('navigation').getByRole('button', { name: 'Profile' }).click()
       await expect(page.getByRole('region', { name: 'Most played' })).toBeVisible()
       await page.waitForTimeout(200)
       times.push(

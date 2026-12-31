@@ -62,7 +62,7 @@ test('@spec SCOUT-037.S1 SCOUT-037.S2 SCOUT-037.S3 SCOUT-037.S4 SCOUT-037.S6 SCO
   await expect(page.locator('.pl-head')).toHaveCount(0)
   await expect(main(page)).not.toContainText(say('comparison.takes'))
   await expect(main(page).getByRole('button', { name: say('stat.mostPlayed.open') })).toHaveCount(0)
-  // The best champions stand here as on the Overview.
+  // The best champions stand here as on the own profile.
   const best = page.getByRole('region', { name: say('stat.best') })
   await expect(best.getByRole('listitem')).toHaveText(['Jinx62.5% 24 games'])
   await shoot(app, page, 'profile')
@@ -105,7 +105,7 @@ test('@spec SCOUT-037.S1 SCOUT-037.S2 SCOUT-037.S3 SCOUT-037.S4 SCOUT-037.S6 SCO
   await back(page).click()
 
   // The area Solo keeps its own filters.
-  await openSolo(page, 'Overview')
+  await openSolo(page, 'Profile')
   await expect(main(page).getByLabel(say('filter.queue')).filter({ visible: true })).toHaveValue('')
   await expect(main(page).getByLabel(say('filter.period'))).toHaveValue('season')
 
@@ -201,7 +201,7 @@ test('@spec SCOUT-037.S5 "me" has all own accounts, and the ticks of the area So
   }
   play('Eigener', 4, AHRI)
   play('Zweitkonto', 3, LUX)
-  await openSolo(page, 'Overview')
+  await openSolo(page, 'Profile')
   await addAccount(page, 'Eigener#EUW')
   await updated(page)
   await addAccount(page, 'Zweitkonto#EUW')
@@ -216,7 +216,7 @@ test('@spec SCOUT-037.S5 "me" has all own accounts, and the ticks of the area So
   await tick(page, 'Eigener').uncheck()
   await expect(main(page)).toContainText('1 account, 3 games')
   await shoot(app, page, 'profile-me')
-  await openSolo(page, 'Overview')
+  await openSolo(page, 'Profile')
   await expect(tick(page, 'Eigener')).toBeChecked()
   await expect(tick(page, 'Zweitkonto')).not.toBeChecked()
   await stop()

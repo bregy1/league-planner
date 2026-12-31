@@ -100,7 +100,7 @@ test('@spec SET-013.S1 SET-013.S2 every table is sorted by its headings, with wh
 
   // No page has a heading that sorts nothing.
   expect(await still(page), 'Ahri').toEqual([])
-  for (const name of ['Overview', 'Statistics', 'Champion pool', 'Counter pick', 'Settings']) {
+  for (const name of ['Profile', 'Statistics', 'Champion pool', 'Counter pick', 'Settings']) {
     if (name === 'Settings') await page.getByRole('button', { name }).click()
     else await go(page, name)
     if (name === 'Counter pick') await page.locator('.often').getByRole('button', { name: 'Zed' }).click()
@@ -151,7 +151,7 @@ test('@spec SET-013.S3 SET-013.S4 a long table scrolls inside, under its heading
   expect((await heading(breakdown, 'Champion').boundingBox())!.y).toBeGreaterThanOrEqual(bar.y + bar.height)
 
   // What stands below a box can still be reached.
-  await go(page, 'Overview')
+  await go(page, 'Profile')
   const games = region(page, 'Recent games')
   const more = page.getByRole('button', { name: /^Show \d+ more$/ })
   await expectBox(games.getByRole('table'))
@@ -205,7 +205,7 @@ test('@spec SET-013.S3 long tables fit into the window, and only one bar is seen
   const shots = process.env.LTP_SHOTS
   for (const [width, height] of [[1280, 800], [1241, 800], [1101, 800], [960, 600]] as const) {
     await resize(app, width, height)
-    for (const name of ['Overview', 'Ahri', 'Statistics', 'Champion pool', 'Counter pick']) {
+    for (const name of ['Profile', 'Ahri', 'Statistics', 'Champion pool', 'Counter pick']) {
       if (name === 'Ahri') await region(page, 'Most played').getByRole('button', { name }).click()
       else await go(page, name)
       // It stays as it was left, so the enemy is chosen once. spec: CNTR-006.S5
