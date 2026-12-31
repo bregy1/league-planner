@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Synergies, champion labels and the last pick, mockup</title>
+<title>Synergies, how a match uses them, and champion labels, mockup</title>
 <style>
 @font-face{font-family:'IBM Plex Sans';font-weight:400;src:url('../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2')}
 @font-face{font-family:'IBM Plex Sans';font-weight:500;src:url('../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-500-normal.woff2')}
@@ -84,6 +84,12 @@ img { background: var(--raise); }
 .labels { table-layout: fixed; } .labels td, .labels th { text-align: center; padding: 3px 4px; } .labels th:first-child { width: 142px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 12px; } .labels th:first-child { text-align: start; } .labels th img { width: 26px; height: 26px; border-radius: 2px; vertical-align: middle; margin-right: 8px; }
 .labels button { width: 100%; max-width: 84px; padding: 0 4px; min-height: 24px; font-size: 12px; } .labels .yes { background: #2c2560; border-color: #8b7bff; } .labels .no { background: none; border-color: var(--line); color: var(--ink-dim); } .labels .P { color: #ffb08a; } .labels .M { color: #8fc4ff; } .labels .changed { box-shadow: 0 0 0 2px var(--accent); }
 .rule { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 10px 12px; border-top: 1px solid var(--line); }
+.filters { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.twin { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; } .twin img { width: 26px; height: 26px; border-radius: 2px; display: block; } .twin img + img { margin-inline-end: 4px; }
+.plain { min-height: 0; padding: 0; border: 0; background: none; font-weight: 600; } .list [data-row] { cursor: pointer; } .list [data-row]:hover > * { background: #ffffff0a; } .list .at > * { background: #2b1a30; } .list .at > :first-child { box-shadow: inset 3px 0 var(--accent); }
+.list td.big { font-size: 15px; } .four { display: flex; flex-wrap: wrap; gap: 0 12px; } .foot { border-top: 1px solid var(--line); } .in h3 { margin: 14px 0 4px; font-size: 13px; font-weight: 600; } .sum { border-top: 1px solid var(--line-strong); }
+.chip { display: inline-block; padding: 1px 8px; border-radius: 3px; background: #2c2560; border: 1px solid #8b7bff; font-weight: 500; } .rule .end { margin-inline-start: auto; } .rule.new { background: #0f1319; } .rule.new select { width: auto; } .team select { font-weight: 600; } .team img { width: 34px; height: 34px; border-radius: 3px; }
+.next li { padding: 8px 12px; border-top: 1px solid var(--line); display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 0 8px; align-items: center; } .next img { width: 30px; height: 30px; border-radius: 2px; } .next p { grid-column: 2 / -1; font-size: 12px; color: var(--ink-dim); } .parts { display: flex; flex-wrap: wrap; gap: 0 12px; font-size: 12px; color: var(--ink-dim); }
 @media (max-width: 1180px) { .two { grid-template-columns: minmax(0, 1fr); } .draft { grid-template-columns: 1fr 1fr; } .draft > :nth-child(2) { grid-column: 1 / -1; order: 3; } }
 </style>
 </head>
@@ -91,11 +97,11 @@ img { background: var(--raise); }
 <div class="shell">
   <nav class="side" aria-label="Pages">
     <div class="areas"><button>Solo</button><button class="on">Team</button></div>
-    <h2>Prepare</h2><button class="nav" disabled>Teams</button><button class="nav" data-go="face">Face-off</button><button class="nav" data-go="draft">Matches (draft)</button>
+    <h2>Prepare</h2><button class="nav" disabled>Teams</button><button class="nav" data-go="draft">Matches</button><button class="nav" disabled>Face-off</button><button class="nav" data-go="synergies">Synergies</button>
     <h2>Knowledge</h2><button class="nav" data-go="labels">Champion labels</button>
   </nav>
   <main class="page" id="page"></main>
-  <footer class="status">Mockup. Players, games and win rates are invented; what "measured" says comes from the real check.</footer>
+  <footer class="status">Mockup. Players and all numbers of pairs are invented; the way they are worked out and what "measured" says are real.</footer>
 </div>
 <script>
 'use strict'
@@ -124,7 +130,12 @@ const CC = ['little', 'some', 'strong'], DMG = { P: 'physical', M: 'magic' }
 const KNOWN = `Ornn 2sf M,Aatrox 1f P,Gnar 1sf P,Malphite 2sf M,Renekton 1f P,Sejuani 2sf M,Viego 1 P,Vi 2s P,Jarvan IV 1s P,Wukong 1s P,Ahri 1 M,Orianna 1r M,Syndra 1r M,Galio 2sf M,LeBlanc 1 M,Jinx 1l P,Ezreal 0r P,Ashe 2 P,Kai'Sa 0l P,Nautilus 2sf M,Thresh 2sp M,Lulu 1p M,Rell 2sf M,Fiora 1 P,Jax 1 P,Camille 1s P,Garen 0f P,Lee Sin 1 P,Nidalee 0r M,Elise 1 M,Maokai 2sf M,Yone 1 P,Sylas 0 M,Akali 0 M,Azir 1l M,Taliyah 1 M,Caitlyn 1r P,Jhin 1r P,Xayah 2l P,Pyke 2 P,Blitzcrank 2s M,Bard 2 M,Zac 2sf M,Amumu 2sf M,Leona 2sf M,Lux 1r M,Nami 2p M,Braum 2fp M`
 KNOWN.split(',').forEach((x) => { const [, name, cc, more, damage] = /^(.+) (\d)(\w*) ([PM])$/.exec(x); L[name] = { cc: +cc, starts: more.includes('s'), front: more.includes('f'), protects: more.includes('p'), range: more.includes('r'), late: more.includes('l'), damage } })
 const FIRST = structuredClone(L)
-const S = { view: location.hash.slice(1) || 'face', queue: 'all', pair: 'Tuck+Quillon', find: '', us: ['Aatrox', 'Viego', 'Syndra', 'Ezreal', null], them: ['Fiora', 'Nidalee', 'Azir', 'Jhin', 'Lulu'], off: new Set(), rules: [{ who: 'them', what: 'protects', want: 'starts' }] }
+const S = { view: location.hash.slice(1).split('/')[0] || 'synergies', tab: location.hash.split('/')[1] || 'pairs', lane: 'BOTTOM+UTILITY', whose: 'all', with: '', worst: false, count: 10, chosen: '', foe: ['Jhin', 'Lulu'], n: ['starts', 'late', 'protects', 'cc'], queue: 'all', pair: 'Tuck+Quillon', find: '', us: ['Aatrox', 'Viego', 'Syndra', 'Ezreal', null], them: ['Fiora', 'Nidalee', 'Azir', 'Jhin', null], off: new Set(), rules: [
+  { has: ['range'], want: ['starts'], points: '+2.5', said: 'good', from: 'guides agree' },
+  { has: ['starts'], want: ['protects'], points: '+1.3', said: 'good', from: 'guides agree' },
+  { has: ['protects'], want: ['starts'], points: '−1.3', said: 'bad' },
+  { has: ['starts', 'late'], want: ['cc', 'range'], points: '', said: 'none' },
+] }
 const five = ROLES.map((r) => OWN.find((p) => p.role === r))
 /* Invented: games and wins together in solo queue and in flex. */
 const DUO = { 'Tuck+Quillon': [[50, 38], [31, 17]], 'Pico+Halfmoon': [[34, 15], [28, 15]], 'Nightjar+Pico': [[12, 8], [30, 16]], 'Halfmoon+Quillon': [[9, 6], [26, 13]], 'Pico+Quillon': [[6, 2], [29, 16]], 'Nightjar+Halfmoon': [[0, 0], [24, 11]], 'Nightjar+Tuck': [[4, 3], [23, 13]], 'Pico+Tuck': [[0, 0], [27, 14]], 'Halfmoon+Tuck': [[7, 3], [25, 13]], 'Nightjar+Quillon': [[2, 1], [24, 14]] }
@@ -146,7 +157,7 @@ function verdict(g, w, expected) {
 const button = (on, data, text) => `<button ${data} class="${on ? 'on' : ''}" aria-pressed="${on}">${text}</button>`
 const head = (title, hint) => `<header class="top"><h1>${title}</h1><span class="dim">${hint}</span></header>`
 
-function face() {
+function players() {
   const cell = (a, b) => {
     if (a === b) { const [, , r] = alone(a); return `<button class="own" disabled title="${a.name} in all ranked games"><b>${Math.round(r)}%</b><small>${a.games} in all</small></button>` }
     const key = keyOf(a.name, b.name), [g, w] = sumOf(key)
@@ -154,10 +165,7 @@ function face() {
   }
   const [a, b] = S.pair.split('+').map((n) => five.find((p) => p.name === n)), [g, w] = sumOf(S.pair), expected = (alone(a)[2] + alone(b)[2]) / 2, [low, high] = g ? range(g, w) : [0, 0], [kind, word, why] = verdict(g, w, expected)
   const brings = ['cc', 'starts', 'front', 'protects', 'range'].map((k) => ({ k, by: five.map((p) => p.champs.filter((c) => c.games >= 10 && (k === 'cc' ? L[c.name].cc === 2 : L[c.name][k])).map((c) => c.name)) }))
-  return `${head('Face-off', 'before the draft')}<div class="body">
-  <div class="team us"><h2>Our team</h2><span class="end"><button>+ Compare with another team</button></span></div>
-  <div class="tabs"><button>What we bring</button><button>Champions</button><button class="on">Synergy</button><button>Facts</button><button>Players</button></div>
-  <div class="two"><section class="box"><header><h2>Who wins with whom</h2><span class="end pickone">${[['all', 'Solo and flex'], ['solo', 'Solo/Duo'], ['flex', 'Flex']].map(([k, t]) => button(S.queue === k, `data-queue="${k}"`, t)).join('')}</span></header><div class="in">
+  return `<div class="two"><section class="box"><header><h2>Who wins with whom</h2><span class="end pickone">${[['all', 'Solo and flex'], ['solo', 'Solo/Duo'], ['flex', 'Flex']].map(([k, t]) => button(S.queue === k, `data-queue="${k}"`, t)).join('')}</span></header><div class="in">
     <table class="grid"><thead><tr><th></th>${five.map((p) => `<th>${p.name}<br><small>${RN[p.role]}</small></th>`).join('')}</tr></thead><tbody>${five.map((p) => `<tr><th>${p.name}</th>${five.map((q) => `<td>${cell(p, q)}</td>`).join('')}</tr>`).join('')}</tbody></table>
     <p class="dim" style="margin-top:8px">Grey fields: the player in all ranked games. The colour gets stronger with the number of games. Choose a pair to see more.</p></div></section>
   <section class="box"><header><h2>${a.name} and ${b.name}</h2><span class="end"><span class="word ${kind}">${word}</span></span></header><div class="in">
@@ -168,9 +176,86 @@ function face() {
     <p>${why}</p></div></section></div>
   <div class="two"><section class="box"><header><h2>What we can bring together</h2><small>champions with 10 games or more, by player</small></header>
     <table><thead><tr><th>Label</th>${five.map((p) => `<th>${p.name}</th>`).join('')}<th>Players</th></tr></thead><tbody>${brings.map(({ k, by }) => { const n = by.filter((x) => x.length).length; return `<tr><th>${k === 'cc' ? 'Strong crowd control' : NAMES[k]}</th>${by.map((x) => `<td title="${x.join(', ') || 'none'}">${x.length ? `<span class="dots">${'●'.repeat(x.length)}</span>` : '<span class="dim">–</span>'}</td>`).join('')}<td class="${n < 2 ? 'none' : ''}">${n} of 5</td></tr>` }).join('')}</tbody></table></section>
-  <section class="box"><header><h2>Three and more of us</h2></header><table><thead><tr><th>Together</th><th class="n">Games</th><th class="n">Won</th></tr></thead><tbody>${GROUPS.map(([n, g, w]) => `<tr><th>${n}</th><td class="n">${g}</td><td class="n">${rate(g, w)}</td></tr>`).join('')}</tbody></table></section></div></div>`
+  <section class="box"><header><h2>Three and more of us</h2></header><table><thead><tr><th>Together</th><th class="n">Games</th><th class="n">Won</th></tr></thead><tbody>${GROUPS.map(([n, g, w]) => `<tr><th>${n}</th><td class="n">${g}</td><td class="n">${rate(g, w)}</td></tr>`).join('')}</tbody></table></section></div>`
 }
 
+/* ---- Champion pairs: invented numbers, but the way from them to the list is the real one ---- */
+const POOLS = { TOP: ['Ornn', 'Aatrox', 'Gnar', 'Malphite', 'Renekton', 'Fiora', 'Jax', 'Camille', 'Garen'], JUNGLE: ['Sejuani', 'Viego', 'Vi', 'Jarvan IV', 'Wukong', 'Lee Sin', 'Nidalee', 'Elise', 'Maokai', 'Zac', 'Amumu'], MIDDLE: ['Ahri', 'Orianna', 'Syndra', 'Galio', 'LeBlanc', 'Yone', 'Sylas', 'Akali', 'Azir', 'Taliyah'], BOTTOM: ['Jinx', 'Ezreal', 'Ashe', "Kai'Sa", 'Caitlyn', 'Jhin', 'Xayah'], UTILITY: ['Nautilus', 'Thresh', 'Lulu', 'Rell', 'Pyke', 'Blitzcrank', 'Bard', 'Leona', 'Lux', 'Nami', 'Braum'] }
+const LANES = ['BOTTOM+UTILITY', 'JUNGLE+MIDDLE', 'JUNGLE+UTILITY', 'TOP+JUNGLE', 'MIDDLE+UTILITY']
+const laneName = (l) => l.split('+').map((r) => RN[r]).join(' + ')
+const rng = (text) => { let h = 2166136261; for (const c of text) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296 } }
+const bell = (r) => Math.sqrt(-2 * Math.log(r() || 1e-9)) * Math.cos(2 * Math.PI * r())
+const GENERAL = Object.fromEntries(Object.keys(L).map((c) => [c, 1.3 * bell(rng('general ' + c))]))
+const SHORT = { starts: 'starts fights', protects: 'protects', range: 'long range', late: 'strong late', cc: 'strong crowd control', front: 'front line' }
+/** The one label that says most about a champion in a pair. */
+const kindOf = (c) => ['starts', 'protects', 'range', 'late'].find((k) => L[c][k]) ?? 'none'
+const kindName = (k) => SHORT[k] ?? 'no label'
+/** Half of a pair is its own result at 2,000 games: true pairs lie about 1.1 points apart. */
+const HALF = 2000, TRUE = 50 / Math.sqrt(HALF), RAW = {}
+const normal = (x) => { const t = 1 / (1 + 0.2316419 * Math.abs(x)), p = 0.3989423 * Math.exp((-x * x) / 2) * t * (0.3193815 + t * (-0.3565638 + t * (1.7814779 + t * (-1.821256 + t * 1.3302744)))); return x > 0 ? 1 - p : p }
+function raw(lane) {
+  if (RAW[lane]) return RAW[lane]
+  const [ra, rb] = lane.split('+'), likes = { 'late+starts': 0.7, 'late+protects': 1, 'range+range': 0.6, 'starts+none': 0.3, 'starts+range': -0.5 }
+  return (RAW[lane] = POOLS[ra].flatMap((a) => POOLS[rb].map((b) => { const r = rng(`${a} with ${b}`), games = Math.round(Math.exp(6.5 + 1.2 * bell(r))) + 20, truth = 0.9 * bell(r) + (likes[`${kindOf(a)}+${kindOf(b)}`] ?? 0); return { a, b, games, seen: truth + (50 / Math.sqrt(games)) * bell(r) } })))
+}
+/** Every pair is pulled to what its labels say; its own games move it away from there. */
+function pairsOf(lane) {
+  const list = raw(lane).map((p) => ({ ...p, kind: `${kindOf(p.a)}+${kindOf(p.b)}` })), groups = {}
+  for (const p of list) { const g = (groups[p.kind] ??= { w: 0, s: 0, n: 0 }), w = p.games / (p.games + HALF); g.w += w; g.s += w * p.seen; g.n++ }
+  for (const p of list) { const g = groups[p.kind]; p.byLabel = g.s / (g.w + 3); p.share = p.games / (p.games + HALF); p.value = p.byLabel + p.share * (p.seen - p.byLabel); p.chance = normal(p.value / (TRUE * Math.sqrt(1 - p.share))) }
+  // How large the differences are compared with luck, each pair measured with its own number of games.
+  const times = Math.sqrt(list.reduce((s, p) => s + (p.seen ** 2 * p.games) / 2500, 0) / list.length)
+  return { list: list.sort((x, y) => y.value - x.value), groups, times, real: times ** 2 > 1 + 2 * Math.sqrt(2 / list.length) }
+}
+const pairOf = (lane, a, b) => pairsOf(lane).list.find((p) => p.a === a && p.b === b)
+/** A single matchup, seen from the first one. Invented, but the same from both sides. */
+const against = (a, b) => (a === b ? 0 : (a < b ? 1 : -1) * 1.1 * bell(rng([a, b].sort().join(' into '))))
+const signed = (v) => `<span class="num ${v >= 0.05 ? 'good' : v <= -0.05 ? 'bad' : ''}">${v >= 0.05 ? '+' : v <= -0.05 ? '−' : ''}${Math.abs(v).toFixed(1)}</span>`
+const canPlay = (role) => five[ROLES.indexOf(role)].champs.filter((c) => c.games >= 9).map((c) => c.name)
+const weCan = (lane, p) => { const [ra, rb] = lane.split('+'); return canPlay(ra).includes(p.a) && canPlay(rb).includes(p.b) }
+const two = (p) => `<span class="twin">${img(p.a)}${img(p.b)}<span>${p.a} + ${p.b}</span></span>`
+const chanceOf = (p) => { const c = Math.round(100 * Math.max(p.chance, 1 - p.chance)); return c > 98 ? 'over 98%' : `${c}%` }
+const markOf = (p) => { const c = Math.max(p.chance, 1 - p.chance); return c >= 0.9 ? ['yes', 'solid'] : c >= 0.75 ? ['', 'leaning'] : ['few', 'could be luck'] }
+const sure = (p) => { const [kind, word] = markOf(p); return `<span class="word ${kind}" title="${chanceOf(p)} that the direction is right">${word}</span>` }
+const oneOf = (name, options, value, label) => `<select data-set="${name}" aria-label="${label}">${options.map(([v, t]) => `<option value="${v}" ${v === value ? 'selected' : ''}>${t}</option>`).join('')}</select>`
+const answersTo = (lane, them) => pairsOf(lane).list.map((p) => { const four = [[p.a, them.a], [p.a, them.b], [p.b, them.a], [p.b, them.b]].map(([x, y]) => ({ x, y, v: against(x, y) })), answer = four.reduce((s, f) => s + f.v, 0) / 2; return { ...p, four, answer, total: answer + p.value, rules: S.rules.filter((r) => r.has.every((k) => [them.a, them.b].some((c) => has(c, k))) && r.want.every((k) => [p.a, p.b].some((c) => has(c, k)))) } }).filter((p) => ![them.a, them.b].includes(p.a) && ![them.a, them.b].includes(p.b)).sort((x, y) => y.total - x.total)
+
+const TABS = [['pairs', 'Champion pairs'], ['answers', 'Answers to a pair'], ['rules', 'Label rules'], ['players', 'Our players']]
+function synergies() {
+  return `${head('Synergies', 'what goes together, and what answers it')}<div class="body"><div class="tabs">${TABS.map(([k, t]) => button(S.tab === k, `data-tab="${k}"`, t)).join('')}</div>${{ pairs, answers, rules, players }[S.tab]()}</div>`
+}
+const filters = (extra = '') => `<div class="filters"><span class="pickone">${LANES.map((l) => button(S.lane === l, `data-lane="${l}"`, laneName(l))).join('')}</span><span class="pickone">${[['all', 'All champions'], ['ours', 'What we can play']].map(([k, t]) => button(S.whose === k, `data-whose="${k}"`, t)).join('')}</span>${extra}</div>`
+const more = (all, shown) => (all.length > shown ? `<p class="in"><button data-more>Show 10 more</button> <small>${shown} of ${all.length}</small></p>` : `<p class="in"><small>all ${all.length}</small></p>`)
+function pairs() {
+  const [ra, rb] = S.lane.split('+'), { list, times, real } = pairsOf(S.lane), known = [...POOLS[ra], ...POOLS[rb]].sort()
+  const all = list.filter((p) => (S.whose === 'all' || weCan(S.lane, p)) && (!S.with || p.a === S.with || p.b === S.with)); if (S.worst) all.reverse()
+  const rows = all.slice(0, S.count), at = all.find((p) => p.a + p.b === S.chosen) ?? all[0]
+  const back = at && answersTo(S.lane, at).slice(0, 3), who = at && [five[ROLES.indexOf(ra)], five[ROLES.indexOf(rb)]]
+  return `${filters(oneOf('with', [['', 'With any champion'], ...known.map((n) => [n, `With ${n}`])], S.with, 'With champion') + `<span class="pickone">${button(!S.worst, 'data-worst="0"', 'Best')}${button(S.worst, 'data-worst="1"', 'Worst')}</span>`)}
+  <div class="two"><section class="box"><header><h2>${laneName(S.lane)}: ${S.worst ? 'worst' : 'best'} pairs</h2><small>never cut off: every pair is worked out, the first ones are shown</small></header>
+    ${rows.length ? `<table class="list"><thead><tr><th>Pair</th><th>Labels</th><th class="n">Together</th><th class="n">Games</th><th>How sure</th></tr></thead><tbody>${rows.map((p) => `<tr data-row="${p.a + p.b}" class="${p === at ? 'at' : ''}"><th><button class="plain" aria-pressed="${p === at}">${two(p)}</button></th><td><small>${kindName(p.kind.split('+')[0])} + ${kindName(p.kind.split('+')[1])}</small></td><td class="n">${signed(p.value)}</td><td class="n">${p.games.toLocaleString('de-CH')}</td><td>${sure(p)}</td></tr>`).join('')}</tbody></table>${more(all, S.count)}` : '<p class="in">None of us plays a champion for this pair yet.</p>'}
+    <p class="in foot"><small>${real ? `Over all ${list.length} pairs the differences are ${times.toFixed(1)} times as large as luck alone would make them, so a part of them is real.` : 'The differences are no larger than luck would make them. Read the order as a hint only.'}</small></p></section>
+  ${at ? `<section class="box"><header><h2>${at.a} + ${at.b}</h2><span class="end">${signed(at.value)}</span></header><div class="in">
+    <ul class="facts"><li><span>To expect from both alone</span><span class="num">${(50 + GENERAL[at.a] + GENERAL[at.b]).toFixed(1)}%</span></li><li><span>Really won together, ${at.games.toLocaleString('de-CH')} games</span><span class="num">${(50 + GENERAL[at.a] + GENERAL[at.b] + at.seen).toFixed(1)}%</span></li><li><span>Difference</span>${signed(at.seen)}</li><li><span>What pairs with these labels have</span>${signed(at.byLabel)}</li><li><span>Its own games count for</span><span class="num">${Math.round(100 * at.share)}%</span></li><li class="sum"><b>Together</b>${signed(at.value)}</li><li><span>Chance that the direction is right</span><span class="num">${chanceOf(at)}</span></li></ul>
+    <h3>What answers it</h3><ul class="facts">${back.map((p) => `<li><span>${two(p)}</span>${signed(p.total)}</li>`).join('')}</ul><button data-answer="${at.a}|${at.b}">See all answers</button>
+    <h3>Who of us can play it</h3><ul class="facts">${[[who[0], at.a], [who[1], at.b]].map(([p, c]) => { const k = p.champs.find((x) => x.name === c); return `<li><span>${p.name}, ${c}</span><span class="num">${k ? `${k.games} games ${rate(k.games, k.wins)}` : 'not played'}</span></li>` }).join('')}</ul></div></section>` : ''}</div>`
+}
+function answers() {
+  const [ra, rb] = S.lane.split('+'); if (!POOLS[ra].includes(S.foe[0]) || !POOLS[rb].includes(S.foe[1])) S.foe = [POOLS[ra][0], POOLS[rb][0]]
+  const them = pairOf(S.lane, ...S.foe), all = answersTo(S.lane, them).filter((p) => S.whose === 'all' || weCan(S.lane, p)), rows = all.slice(0, S.count), names = (r) => POOLS[r].slice().sort().map((n) => [n, n])
+  return `${filters()}<section class="team them"><h2>They have</h2>${img(them.a)}${oneOf('foe0', names(ra), them.a, RN[ra])}${img(them.b)}${oneOf('foe1', names(rb), them.b, RN[rb])}<span class="end">together ${signed(them.value)} <small style="color:#fff">${kindName(kindOf(them.a))} + ${kindName(kindOf(them.b))}</small></span></section>
+  <section class="box"><header><h2>What we could take against it</h2><small>the four single matchups count half, because in real matches about half of them arrives</small></header>${rows.length ? `<table class="list"><thead><tr><th>Pair</th><th class="n">In all</th><th class="n">Against them</th><th class="n">Together</th><th>The four matchups</th><th>Label rule met</th></tr></thead><tbody>${rows.map((p) => `<tr><th>${two(p)}</th><td class="n big">${signed(p.total)}</td><td class="n">${signed(p.answer)}</td><td class="n">${signed(p.value)}</td><td><span class="four">${p.four.map((f) => `<span title="${f.x} into ${f.y}"><small>${f.x} → ${f.y}</small> ${signed(f.v)}</span>`).join('')}</span></td><td>${[...new Set(p.rules.map((r) => r.want.map(kindName).join(' + ')))].map((r) => `<span class="tag mine">${r}</span>`).join(' ') || '<small>–</small>'}</td></tr>`).join('')}</tbody></table>${more(all, S.count)}` : '<p class="in">None of us plays a champion for this pair yet.</p>'}</section>`
+}
+const said = { good: 'leans this way, not proven', bad: 'leans the other way, not proven', none: 'not measured' }
+function rules() {
+  const { groups } = pairsOf(S.lane), kinds = Object.entries(groups).map(([k, g]) => ({ k, n: g.n, v: g.s / (g.w + 3) })).sort((x, y) => y.v - x.v), options = ['starts', 'protects', 'range', 'late', 'cc', 'front'].map((k) => [k, SHORT[k]])
+  const words = (ks) => ks.map((k) => `<b class="chip">${SHORT[k]}</b>`).join(' and ')
+  return `<div class="two"><section class="box"><header><h2>Labels that answer labels</h2><small>one label can need two</small></header>${S.rules.map((r, i) => `<div class="rule">They have ${words(r.has)} → we want ${words(r.want)}<span class="end"><span class="tag ${r.from ? '' : 'mine'}">${r.from ?? 'your rule'}</span> <small class="${r.said === 'none' ? '' : r.said}">${r.points ? `${r.points} ` : ''}${said[r.said]}</small> <button data-drop="${i}">Remove</button></span></div>`).join('')}
+    <div class="rule new">They have ${oneOf('n0', options, S.n[0], 'They have')} and ${oneOf('n1', [['', '(nothing else)'], ...options], S.n[1], 'and')} → we want ${oneOf('n2', options, S.n[2], 'We want')} and ${oneOf('n3', [['', '(nothing else)'], ...options], S.n[3], 'and')}<button data-add>Add rule</button></div>
+    <p class="in foot"><small>A rule adds no points. Between picks that are close it decides, and the reason says "your rule".</small></p></section>
+  <section class="box"><header><h2>Labels that go together</h2><span class="end">${oneOf('lane', LANES.map((l) => [l, laneName(l)]), S.lane, 'Roles')}</span></header><table class="list"><thead><tr><th>Labels</th><th class="n">Pairs</th><th class="n">Together</th></tr></thead><tbody>${kinds.map((k) => `<tr><th style="font-weight:400">${k.k.split('+').map(kindName).join(' + ')}</th><td class="n">${k.n}</td><td class="n">${signed(k.v)}</td></tr>`).join('')}</tbody></table><p class="in foot"><small>Worked out from all pairs with these labels. It fills in for a pair that has few games. Change a label and this follows.</small></p></section></div>
+  <section class="box"><header><h2>What a whole team should have</h2><small>shown in the match as hints</small></header><ul>${[['cc', 'Strong crowd control', 'Measured: too rare to say.'], ['starts', 'Somebody starts fights', 'Measured: no effect found.'], ['front', 'A front line', 'Measured: no effect found.'], ['range', 'Somebody with long range', 'Measured: no effect found.'], ['damage', 'Not four or five with the same damage', 'Measured: 3.3 points worse (0.1 to 6.5), not proven.']].map(([id, n, text]) => `<li class="check"><input type="checkbox" data-check="${id}" id="c-${id}" ${S.off.has(id) ? '' : 'checked'}><label for="c-${id}"><b>${n}</b></label><p>${text}</p></li>`).join('')}</ul></section>`
+}
 const has = (c, k) => (k === 'cc' ? L[c].cc === 2 : L[c][k] === true)
 const LACK = { cc: 'no strong crowd control yet', starts: 'nobody who starts fights yet', front: 'no front line yet', range: 'no long range yet', protects: 'nobody who protects yet' }
 /* Every check says what is missing, and what would fill it. */
@@ -179,7 +264,7 @@ function checks(us, them) {
   const list = [
     ...['cc', 'starts', 'front', 'range'].map((k) => ({ id: k, ok: all.some((c) => has(c, k)), good: `${{ cc: 'Strong crowd control', starts: 'Starts fights', front: 'Front line', range: 'Long range' }[k]}: ${all.filter((c) => has(c, k)).join(', ')}`, bad: LACK[k][0].toUpperCase() + LACK[k].slice(1), why: LACK[k], fills: (c) => has(c, k), said: { cc: 'Measured: too rare to say.', starts: 'Measured: no effect found.', front: 'Measured: no effect found.', range: 'Measured: no effect found.' }[k] })),
     { id: 'damage', ok: all.length < 4 || (most < 4 && all.length - most < 4), good: `Damage: ${most} physical, ${all.length - most} magic`, bad: `${Math.max(most, all.length - most)} with ${most >= 4 ? 'physical' : 'magic'} damage: they buy one kind of armour`, why: `almost only ${most >= all.length - most ? 'physical' : 'magic'} damage yet`, fills: (c) => L[c].damage !== (most >= all.length - most ? 'P' : 'M'), said: 'Measured: about 3 points worse, not proven.' },
-    ...S.rules.map((r, i) => { const from = (r.who === 'them' ? other : all).filter((c) => has(c, r.what)), met = from.length === 0 || all.some((c) => has(c, r.want)); return { id: `rule${i}`, mine: true, ok: met, good: from.length ? `${from.join(', ')} answered` : `Nothing to answer: ${r.who === 'them' ? 'they have' : 'we have'} no "${NAMES[r.what].toLowerCase()}"`, bad: `They have ${from.join(', ')}: we want "${NAMES[r.want].toLowerCase()}"`, why: `your rule against ${from.join(', ')}`, fills: (c) => has(c, r.want), said: 'Your rule, not measured.' } }),
+    ...S.rules.filter((r) => r.has.every((k) => other.some((c) => has(c, k)))).map((r, i) => { const from = [...new Set(r.has.flatMap((k) => other.filter((c) => has(c, k))))], miss = r.want.filter((k) => !all.some((c) => has(c, k))); return { id: `rule${i}`, mine: true, ok: miss.length === 0, good: `${from.join(', ')} answered: ${r.want.map((k) => SHORT[k]).join(' and ')}`, bad: `Against ${from.join(', ')} we still want ${miss.map((k) => SHORT[k]).join(' and ')}`, why: `${miss.map((k) => SHORT[k]).join(' and ')} against ${from.join(', ')}`, fills: (c) => miss.some((k) => has(c, k)), said: r.said === 'none' ? 'Your rule, not measured.' : `Your rule. Measured: ${r.points}, ${said[r.said]}.` } }),
   ]
   return list.filter(({ id }) => !S.off.has(id))
 }
@@ -187,51 +272,70 @@ const POINTS = { Nautilus: 1.6, Thresh: 0.9, Lulu: 1.9, Rell: 0.4, Leona: 0.7, O
 function seats(side) {
   return `<section class="box ${side}"><header style="background:var(--c)"><h2>${side === 'us' ? 'Our team' : 'Grey Marmots'}</h2></header><div class="seats">${ROLES.map((r, i) => { const c = S[side][i]; return `<label class="seat"><span title="${RN[r]}">${ICON[r]}</span>${c ? img(c) : '<span class="open"></span>'}<select data-seat="${side}${i}" aria-label="${RN[r]}"><option value="">open</option>${Object.keys(L).sort().map((n) => `<option ${n === c ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` }).join('')}</div></section>`
 }
+/** What a champion gets from those beside it: each pair once, only where these two roles have numbers. */
+function beside(champion, role, picks) {
+  return LANES.flatMap((lane) => { const [ra, rb] = lane.split('+'); if (ra !== role && rb !== role) return []; const other = picks[ROLES.indexOf(ra === role ? rb : ra)]; if (!other) return []; const p = ra === role ? pairOf(lane, champion, other) : pairOf(lane, other, champion); return p ? [{ name: other, v: p.value }] : [] })
+}
+const total = (list) => list.reduce((sum, { v }) => sum + v, 0)
+const facing = (c, picks) => picks.filter(Boolean).map((x) => ({ name: x, v: against(c, x) / 2 }))
+const partsOf = (o) => `<span class="parts"><span>${o.games} games ${rate(o.games, o.wins)}</span>${o.with.map(({ name, v }) => `<span>with ${name} ${signed(v)}</span>`).join('')}<span title="${o.into.map(({ name, v }) => `${name} ${v.toFixed(1)}`).join(', ')}">into their picks ${signed(total(o.into))}</span></span>`
+/** Invented: how often this enemy plays what in the last 60 days. */
+const THEIRS = { UTILITY: ['Moss', [['Nami', 34], ['Lux', 27], ['Braum', 21], ['Leona', 11], ['Bard', 4]]], TOP: ['Slate', [['Fiora', 40], ['Jax', 31], ['Camille', 20]]], JUNGLE: ['Rime', [['Nidalee', 36], ['Elise', 30], ['Zac', 18]]], MIDDLE: ['Flint', [['Azir', 41], ['Taliyah', 25], ['Yone', 17]]], BOTTOM: ['Drift', [['Jhin', 44], ['Caitlyn', 24], ['Xayah', 16]]] }
+function next() {
+  const open = S.them.map((c, i) => (c ? null : ROLES[i])).filter(Boolean)
+  if (!open.length) return ''
+  return `<section class="box"><header><h2>What they may take next</h2><small>the chance comes from what they play; what fits is a remark until it is proven to help the guess</small></header>${open.map((role) => { const [player, champs] = THEIRS[role], taken = [...S.us, ...S.them], options = champs.filter(([c, share]) => share >= 10 && !taken.includes(c)).map(([c, share]) => { const list = beside(c, role, S.them); return { c, share, list, fits: total(list), hurts: total(facing(c, S.us)) } }), best = options.reduce((x, y) => (y.fits + y.hurts > x.fits + x.hurts ? y : x), options[0]); return `<ul class="next">${options.map((o) => `<li>${img(o.c)}<span><b>${o.c}</b> <small>${player}, ${RN[role]}</small>${o === best ? ' <span class="tag mine">best for them</span>' : ''}</span><span class="num">${o.share}%</span><p>${o.list.map(({ name, v }) => `with ${name} ${signed(v)}`).join(' · ')} · into our picks ${signed(o.hurts)}</p></li>`).join('')}</ul>` }).join('')}</section>`
+}
 function draft() {
   const list = checks(S.us, S.them), gaps = list.filter(({ ok }) => !ok), open = S.us.findIndex((c) => c === null)
   let picks = ''
   if (open >= 0) {
-    const p = five[open], taken = [...S.us, ...S.them], options = p.champs.filter((c) => c.games >= 9 && !taken.includes(c.name)).map((c) => ({ ...c, points: POINTS[c.name] ?? 0, fills: gaps.filter((x) => x.fills(c.name)) })), best = Math.max(...options.map((o) => o.points))
+    const p = five[open], taken = [...S.us, ...S.them], options = p.champs.filter((c) => c.games >= 9 && !taken.includes(c.name)).map((c) => { const pair = beside(c.name, p.role, S.us), into = facing(c.name, S.them); return { ...c, with: pair, into, points: (POINTS[c.name] ?? 0) + total(pair) + total(into), fills: gaps.filter((x) => x.fills(c.name)) } }), best = Math.max(...options.map((o) => o.points))
     const near = (o) => best - o.points < 2
     options.sort((x, y) => near(y) - near(x) || (near(x) ? y.fills.length - x.fills.length : 0) || y.points - x.points)
-    picks = `<section class="box"><header><h2>Pick for ${p.name} (${RN[p.role]})</h2><small>champions within 2 points count as equal; then the one that fills more gaps stands first</small></header><ul class="picks">${options.map((o, i) => `<li class="${i === 0 ? 'top' : ''}">${img(o.name)}<span><b>${o.name}</b> <small>${o.games} games ${rate(o.games, o.wins)}</small><br>${o.fills.length ? `<span class="fills">${o.fills.map((f) => f.why).join(' · ')}</span>` : '<small>fills no gap</small>'}</span><span class="num ${o.points >= 0 ? 'good' : 'bad'}">${o.points > 0 ? '+' : ''}${o.points.toFixed(1)}</span></li>`).join('')}</ul></section>`
+    picks = `<section class="box"><header><h2>Pick for ${p.name} (${RN[p.role]})</h2><small>within 2 points counts as equal; then the one that fills more gaps stands first</small></header><ul class="picks">${options.map((o, i) => `<li class="${i === 0 ? 'top' : ''}">${img(o.name)}<span><b>${o.name}</b>${o.fills.length ? ` <span class="fills">${o.fills.map((f) => f.why).join(' · ')}</span>` : ''}${partsOf(o)}</span><span style="font-size:16px">${signed(o.points)}</span></li>`).join('')}</ul></section>`
   } else picks = '<section class="box"><header><h2>All five are picked</h2></header><p class="in">Set one of our roles to "open" to see the advice for it.</p></section>'
-  return `${head('Matches', 'the draft, game 1. Change any pick: hints and advice follow')}<div class="body"><div class="draft">${seats('us')}<div class="body" style="padding:0">${picks}
+  return `${head('Matches', 'the draft, game 1. Change any pick: advice, their next pick and hints follow')}<div class="body"><div class="draft">${seats('us')}<div class="body" style="padding:0">${picks}${next()}
     <section class="box"><header><h2>What our team has and lacks</h2><small>hints, they add no points</small></header><ul>${list.map((c) => `<li class="check ${c.ok ? 'ok' : 'gap'}"><span class="sign" aria-label="${c.ok ? 'there' : 'missing'}">${c.ok ? '✓' : '!'}</span><b>${c.ok ? c.good : c.bad}</b>${c.mine ? '<span class="tag mine">your rule</span>' : ''}<p>${c.said}</p></li>`).join('')}</ul></section></div>${seats('them')}</div></div>`
 }
 function labels() {
   const names = Object.keys(L).sort().filter((n) => n.toLowerCase().includes(S.find.toLowerCase())), changed = Object.keys(L).filter((n) => KEYS.some((k) => L[n][k] !== FIRST[n][k]))
   const cell = (n, k) => { const v = L[n][k], text = k === 'cc' ? CC[v] : k === 'damage' ? DMG[v] : v ? 'yes' : '–'; return `<td><button data-label="${n}|${k}" class="${(k === 'cc' ? v === 2 : k === 'damage' ? 0 : v) ? 'yes' : 'no'} ${k === 'damage' ? v : ''} ${v !== FIRST[n][k] ? 'changed' : ''}" aria-label="${n}, ${NAMES[k]}: ${text}">${text}</button></td>` }
-  const pick = (name, options, value) => `<select data-rule="${name}">${options.map(([v, t]) => `<option value="${v}" ${v === value ? 'selected' : ''}>${t}</option>`).join('')}</select>`
-  const kinds = ['cc', 'starts', 'front', 'protects', 'range'].map((k) => [k, NAMES[k].toLowerCase()])
-  return `${head('Champion labels', 'what the app thinks a champion can do. A click changes it; your changes stay when a new patch comes')}<div class="body"><div class="two">
+  return `${head('Champion labels', 'what the app thinks a champion can do. A click changes it; your changes stay when a new patch comes')}<div class="body">
   <section class="box"><header><h2>${names.length} champions</h2><input id="find" placeholder="Search" value="${S.find}" aria-label="Search" style="font:inherit;color:inherit;background:#0a0c11;border:1px solid var(--line-strong);border-radius:3px;height:28px;padding:0 8px"><span class="end">${changed.length ? `<span class="tag mine">${changed.length} changed</span> <button data-reset>Take back</button>` : '<small>nothing changed yet</small>'}</span></header>
-  <table class="labels"><thead><tr><th>Champion</th>${KEYS.map((k) => `<th>${NAMES[k]}</th>`).join('')}</tr></thead><tbody>${names.map((n) => `<tr><th>${img(n)}${n}</th>${KEYS.map((k) => cell(n, k)).join('')}</tr>`).join('')}</tbody></table></section>
-  <div class="body" style="padding:0"><section class="box"><header><h2>What the draft looks at</h2></header><ul>${[['cc', 'Strong crowd control', 'Measured: too rare to say (41 of 3,981 matches had hardly any).'], ['starts', 'Somebody starts fights', 'Measured: no effect found.'], ['front', 'A front line', 'Measured: no effect found.'], ['range', 'Somebody with long range', 'Measured: no effect found.'], ['damage', 'Not four or five with the same damage', 'Measured: 3.3 points worse (0.1 to 6.5), the best of the five, still not proven.']].map(([id, n, said]) => `<li class="check"><input type="checkbox" data-check="${id}" id="c-${id}" ${S.off.has(id) ? '' : 'checked'}><label for="c-${id}"><b>${n}</b></label><p>${said}</p></li>`).join('')}</ul></section>
-  <section class="box"><header><h2>Rules of our team</h2><small>what you believe, the app calls it "your rule"</small></header>${S.rules.map((r, i) => `<div class="rule">If ${r.who === 'them' ? 'they' : 'we'} have <b>${NAMES[r.what].toLowerCase()}</b>, we want <b>${NAMES[r.want].toLowerCase()}</b><button data-drop="${i}" style="margin-inline-start:auto">Remove</button></div>`).join('')}
-  <div class="rule">If ${pick('who', [['them', 'they'], ['us', 'we']], 'them')} have ${pick('what', kinds, 'range')}, we want ${pick('want', kinds, 'starts')}<button data-add>Add</button></div></section></div></div></div>`
+  <table class="labels"><thead><tr><th>Champion</th>${KEYS.map((k) => `<th>${NAMES[k]}</th>`).join('')}</tr></thead><tbody>${names.map((n) => `<tr><th>${img(n)}${n}</th>${KEYS.map((k) => cell(n, k)).join('')}</tr>`).join('')}</tbody></table></section></div>`
 }
 function draw() {
   const page = document.getElementById('page'), top = page.scrollTop
-  page.innerHTML = { face, draft, labels }[S.view]()
+  page.innerHTML = { synergies, draft, labels }[S.view]()
   page.scrollTop = top
   document.querySelectorAll('[data-go]').forEach((b) => { b.classList.toggle('on', b.dataset.go === S.view) })
 }
 document.addEventListener('click', ({ target }) => {
-  const b = target.closest('button'); if (!b) return
+  const b = target.closest('button:not(.plain)') ?? target.closest('[data-row]'); if (!b) return
+  if (b.dataset.row) { S.chosen = b.dataset.row; return draw() }
   const d = b.dataset
   if (d.go) { S.view = d.go; document.getElementById('page').scrollTop = 0 }
   else if (d.queue) S.queue = d.queue
+  else if (d.tab) { S.tab = d.tab; S.count = 10 }
+  else if (d.lane) { S.lane = d.lane; S.count = 10; S.with = ''; S.chosen = '' }
+  else if (d.whose) { S.whose = d.whose; S.count = 10 }
+  else if (d.worst) { S.worst = d.worst === '1'; S.count = 10; S.chosen = '' }
+  else if ('more' in d) S.count += 10
+  else if (d.answer) { S.foe = d.answer.split('|'); S.tab = 'answers'; S.count = 10; document.getElementById('page').scrollTop = 0 }
   else if (d.pair) S.pair = d.pair
   else if (d.label) { const [n, k] = d.label.split('|'); L[n][k] = k === 'cc' ? (L[n].cc + 1) % 3 : k === 'damage' ? (L[n].damage === 'P' ? 'M' : 'P') : !L[n][k] }
   else if ('reset' in d) for (const n in L) L[n] = structuredClone(FIRST[n])
   else if (d.drop) S.rules.splice(+d.drop, 1)
-  else if ('add' in d) S.rules.push(Object.fromEntries([...document.querySelectorAll('[data-rule]')].map((s) => [s.dataset.rule, s.value])))
+  else if ('add' in d) S.rules.push({ has: [...new Set([S.n[0], S.n[1]].filter(Boolean))], want: [...new Set([S.n[2], S.n[3]].filter(Boolean))], points: '', said: 'none' })
   else return
   draw()
 })
 document.addEventListener('change', ({ target: { dataset: d, value, checked } }) => {
   if (d.seat) S[d.seat.slice(0, -1)][+d.seat.slice(-1)] = value || null
+  else if (d.set?.startsWith('foe')) S.foe[+d.set[3]] = value
+  else if (/^n\d$/.test(d.set ?? '')) S.n[+d.set[1]] = value
+  else if (d.set) { S[d.set] = value; S.count = 10; S.chosen = '' }
   else if (d.check) checked ? S.off.delete(d.check) : S.off.add(d.check)
   else return
   draw()
