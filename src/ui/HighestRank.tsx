@@ -12,10 +12,12 @@ interface Props {
   best: NonNullable<ReturnType<typeof highestRank>>
   accounts: Account[]
   locale: string
+  /** On the profile of somebody else. */
+  ofOther?: boolean
 }
 
 /** Beside the key numbers of SCR-overview. spec: STAT-024 */
-export function HighestRank({ best, accounts, locale }: Props) {
+export function HighestRank({ best, accounts, locale, ofOther }: Props) {
   const { t } = useTranslation()
   const { id, rank } = best
   const tier = t(`rank.${rank.tier}`)
@@ -24,7 +26,7 @@ export function HighestRank({ best, accounts, locale }: Props) {
     <section className="highest" aria-label={t('rank.highest')}>
       <Crest tier={rank.tier} />
       <div>
-        <Tip className="term" text={t('rank.highest.meaning')}>
+        <Tip className="term" text={t('rank.highest.meaning', { context: ofOther ? 'profile' : undefined })}>
           {t('rank.highest')}
         </Tip>
         <strong>{division ? t('rank.divided', { tier, division }) : tier}</strong>

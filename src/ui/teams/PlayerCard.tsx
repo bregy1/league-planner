@@ -18,8 +18,8 @@ import { gamesOf, isOpen, missingOf } from './progress'
 
 export interface CardProps {
   player: TeamPlayer
-  /** Opens SCR-player, here or in a tab. Null as long as there is nothing to show there. */
-  onOpen: ((tab: boolean) => void) | null
+  /** Opens SCR-profile, here or in a tab. */
+  onOpen(tab: boolean): void
   onRole(player: TeamPlayer, role: Role | null): Promise<void>
   onCorrected(riotId: string): void
   attempt: string
@@ -31,7 +31,6 @@ export const idOfCard = (player: string) => `teams-player-${player}`
 
 /** A click anywhere opens the player, except on what does something else. The keyboard has the name for it. */
 function opens(onOpen: CardProps['onOpen']) {
-  if (!onOpen) return {}
   const { onClick, onAuxClick, onMouseDown } = opensPlayer(onOpen)
   const only = (then: (event: MouseEvent) => void) => (event: MouseEvent) => {
     if (!(event.target as Element).closest('select, form')) then(event)
@@ -41,12 +40,10 @@ function opens(onOpen: CardProps['onOpen']) {
 
 function Name({ player: { id, name }, onOpen }: Pick<CardProps, 'player' | 'onOpen'>) {
   const { t } = useTranslation()
-  return onOpen ? (
+  return (
     <button id={idOfCard(id)} className="teams-who" type="button" title={t('teams.card.open', { name })}>
       {name}
     </button>
-  ) : (
-    <b className="teams-who">{name}</b>
   )
 }
 

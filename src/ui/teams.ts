@@ -1,7 +1,7 @@
 import { OWN_TEAM } from '../core/analysis'
 import type { PairId, Question } from '../core/draft'
 import type { Role } from '../core/match'
-import type { Status, SyncState } from '../core/types'
+import { FIRST_FILTERS, type Champion, type Filters, type OpponentKind, type Status, type SyncState } from '../core/types'
 import type { TeamPage } from './Shell'
 
 export type Side = 'them' | 'us'
@@ -32,6 +32,26 @@ export interface OpenPlayer {
   champion: number | null
 }
 
+/** A player whose profile is open, with what it keeps as long as it is open (SCOUT-037). */
+export interface OpenProfile {
+  player: string
+  /** For the tab, as it was when it was opened. */
+  name: string
+  /** The accounts that are not ticked. */
+  off: string[]
+  filters: Filters
+  /** Whose page has taken the place of the profile, with filters of its own (STAT-015.S3). */
+  champion: { champion: Champion; filters: Filters; top: number } | null
+  opponents: OpponentKind
+}
+
+/** spec: A-154 — as it begins each time. */
+export const profileOf = (player: string, name: string): OpenProfile => ({ player, name, off: [], filters: FIRST_FILTERS, champion: null, opponents: 'lane' })
+
+/** What takes the place of a page of the area Team, or stands in a tab above it. */
+export type OpenPage = OpenPlayer | OpenProfile
+export const isProfile = (open: OpenPage): open is OpenProfile => 'off' in open
+
 /** What the pages of the area Team keep while the app is open. */
 export interface TeamView {
   /** The enemy team that was chosen on SCR-teams. Null: the one with the next match. */
@@ -56,10 +76,10 @@ export interface TeamView {
   /** By team: players who take the place of the first line-up on SCR-facts (SCOUT-020). */
   lineups: Record<string, string[]>
   marked: Marked
-  /** SCR-player in the place of the page, with "Back". */
-  player: OpenPlayer | null
-  /** SCR-player in tabs of their own, in the order in which they were opened. */
-  tabs: OpenPlayer[]
+  /** SCR-player or SCR-profile in the place of the page, with "Back". */
+  player: OpenPage | null
+  /** SCR-player and SCR-profile in tabs of their own, in the order in which they were opened. */
+  tabs: OpenPage[]
   /** The tab that is open, by its place in `tabs`. Null: the page itself. */
   tab: number | null
   /** The match that is open on SCR-matches, and its game. Null: the list. */

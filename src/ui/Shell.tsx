@@ -46,12 +46,14 @@ interface Props {
   notice: ReactNode
   /** The part that scrolls. */
   main: Ref<HTMLElement>
+  /** Where an open profile puts the accounts of its player. */
+  profileAccounts: Ref<HTMLDivElement>
   children: ReactNode
 }
 
 /** SCR-shell. spec: SET-003, SET-005, SET-012, SCOUT-021 */
 export function Shell(props: Props) {
-  const { page, inTab, onPage, area, onArea, status, sync, locale, accounts, highlighted, keyRejected, onSelect, onAdd, notice, main, children } = props
+  const { page, inTab, onPage, area, onArea, status, sync, locale, accounts, highlighted, keyRejected, onSelect, onAdd, notice, main, profileAccounts, children } = props
   const { t } = useTranslation()
   const entry = (target: Page, className?: string) => (
     <button
@@ -82,7 +84,12 @@ export function Shell(props: Props) {
             {pages.map((each) => entry(each, 'nav'))}
           </Fragment>
         ))}
-        {area === 'solo' && <Accounts accounts={accounts} highlighted={highlighted} onSelect={onSelect} onAdd={onAdd} />}
+        {area === 'solo' ? (
+          <Accounts accounts={accounts} highlighted={highlighted} onSelect={onSelect} onAdd={onAdd} />
+        ) : (
+          // spec: SCOUT-021.S2
+          <div ref={profileAccounts} className="profileAccounts" />
+        )}
       </nav>
       <main ref={main} className="page" data-page={page}>
         {keyRejected && (

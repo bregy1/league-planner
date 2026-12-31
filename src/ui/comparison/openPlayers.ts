@@ -1,25 +1,30 @@
-// Which players are open, in the place of the overview or in tabs. spec: SCOUT-023
+// Which players are open, in the place of a page or in tabs. spec: SCOUT-023, SCOUT-037
 import type { MouseEvent } from 'react'
-import type { OpenPlayer, TeamView } from '../teams'
+import { isProfile, type OpenPage, type TeamView } from '../teams'
 
-/** One of us is the same one against every enemy. */
-export const keyOf = ({ side, team, player }: OpenPlayer) => (side === 'us' ? player : `${team} ${player}`)
-const samePlayer = (a: OpenPlayer, b: OpenPlayer) => keyOf(a) === keyOf(b)
+/** One of us is the same one against every enemy. A profile is not the page of the same person. spec: SCOUT-023.S8 */
+export const keyOf = (open: OpenPage) => {
+  if (isProfile(open)) return `profile ${open.player}`
+  return open.side === 'us' ? open.player : `${open.team} ${open.player}`
+}
+const samePlayer = (a: OpenPage, b: OpenPage) => keyOf(a) === keyOf(b)
 
 /** With Ctrl or the middle button. The page stays, and nobody is opened twice. spec: SCOUT-023.S3 */
-export function withTab(view: TeamView, open: OpenPlayer): TeamView {
+export function withTab(view: TeamView, open: OpenPage): TeamView {
   const there = view.tabs.some((each) => samePlayer(each, open))
-  return { ...view, tabs: there ? view.tabs.map((each) => (samePlayer(each, open) ? open : each)) : [...view.tabs, open] }
+  // A profile that has a tab keeps its ticks and filters there (SCOUT-037).
+  const next = (each: OpenPage) => (samePlayer(each, open) && !isProfile(open) ? open : each)
+  return { ...view, tabs: there ? view.tabs.map(next) : [...view.tabs, open] }
 }
 
 /** Goes on in a tab: "Keep open in a tab", or somebody who has one already. */
-export function inTab(view: TeamView, open: OpenPlayer): TeamView {
+export function inTab(view: TeamView, open: OpenPage): TeamView {
   const next = withTab(view, open)
   return { ...next, player: null, tab: next.tabs.findIndex((each) => samePlayer(each, open)) }
 }
 
 /** spec: SCOUT-023.S1 */
-export const opened = (view: TeamView, open: OpenPlayer): TeamView =>
+export const opened = (view: TeamView, open: OpenPage): TeamView =>
   view.tabs.some((each) => samePlayer(each, open)) ? inTab(view, open) : { ...view, player: open, tab: null }
 
 /** The page itself takes the place of a tab that was open. */

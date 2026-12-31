@@ -70,7 +70,7 @@ const title = (page: Page, name: string) => page.getByRole('heading', { level: 1
 
 test('@spec SCOUT-025.S1 SCOUT-025.S2 SCOUT-025.S3 SCOUT-025.S4 one team first, a second one to compare, and the ways to it', async () => {
   const { page, stop } = await start()
-  await openTeamPage(page, 'Overview')
+  await openTeamPage(page, 'Face-off')
   await expect(chosen(page)).toHaveText([say('ana.own'), say('ana.compare')])
   const parts = page.getByRole('group', { name: say('ana.parts') }).getByRole('button')
   await expect(parts).toHaveText([say('ana.part.lanes.alone'), say('ana.part.pool'), say('ana.part.facts'), say('ana.part.players')])
@@ -95,7 +95,7 @@ test('@spec SCOUT-025.S1 SCOUT-025.S2 SCOUT-025.S3 SCOUT-025.S4 one team first, 
 
   // The choice stays, also when the page was left.
   await openTeamPage(page, 'Matches')
-  await openTeamPage(page, 'Overview')
+  await openTeamPage(page, 'Face-off')
   await expect(chosen(page)).toHaveText([say('ana.own'), 'Bergwoelfe'])
   await page.getByRole('button', { name: say('ana.remove.label', { name: 'Bergwoelfe' }) }).click()
   await expect(chosen(page)).toHaveText([say('ana.own'), say('ana.compare')])
@@ -108,7 +108,7 @@ test('@spec SCOUT-025.S1 SCOUT-025.S2 SCOUT-025.S3 SCOUT-025.S4 one team first, 
   await expect(chosen(page)).toHaveText([say('ana.own'), 'Alpenfalken'])
   await openTeamPage(page, 'Teams')
   await teamRow(page, 'Bergwoelfe').click()
-  await main(page).getByRole('button', { name: say('teams.compare'), exact: true }).click()
+  await main(page).getByRole('button', { name: say('nav.facts'), exact: true }).click()
   await expect(chosen(page)).toHaveText([say('ana.own'), 'Bergwoelfe'])
   await stop()
 })
@@ -116,7 +116,7 @@ test('@spec SCOUT-025.S1 SCOUT-025.S2 SCOUT-025.S3 SCOUT-025.S4 one team first, 
 test('@spec SCOUT-025.S6 both boxes keep their place and size, whatever team is in them', async () => {
   const long: SeedTeam = { ...LATER, name: 'Die sehr langen Namen vom hinteren Tal', players: [{ ...LATER.players[0]!, name: 'Kristall' }], inDays: 20 }
   const { app, page, stop } = await start([LATER, THEIRS, OURS, long])
-  await openTeamPage(page, 'Overview')
+  await openTeamPage(page, 'Face-off')
   const boxes = page.locator('.an-team')
   const sizes = () => boxes.evaluateAll((all) => all.map((each) => (({ x, y, width, height }) => [x, y, width, height].map(Math.round))(each.getBoundingClientRect())))
   for (const [width, height] of [[1366, 768], [960, 600]] as const) {
@@ -152,7 +152,7 @@ test('@spec SCOUT-025.S7 one of the two teams can be hidden and shown again', as
   await expect(page.getByRole('list', { name: /^Our champions/ })).toHaveCount(0)
   // It stays like this when the page was left.
   await openTeamPage(page, 'Matches')
-  await openTeamPage(page, 'Overview')
+  await openTeamPage(page, 'Face-off')
   await button('show', say('ana.own')).click()
   await expect(page.getByRole('list', { name: /^Our champions/ })).toHaveCount(5)
   await button('hide', 'Alpenfalken').click()
@@ -382,7 +382,7 @@ test('@spec SCOUT-034.S1 SCOUT-034.S2 SCOUT-034.S3 SCOUT-034.S4 the results of t
   await page.getByRole('button', { name: /: match against Alpenfalken$/ }).click()
   await expect(tick).not.toBeChecked()
   await tick.check()
-  await openTeamPage(page, 'Overview')
+  await openTeamPage(page, 'Face-off')
   await openPart(page, 'pool')
   await expect(tick).toBeChecked()
   await stop()
@@ -391,7 +391,7 @@ test('@spec SCOUT-034.S1 SCOUT-034.S2 SCOUT-034.S3 SCOUT-034.S4 the results of t
 test('@spec SCOUT-029.S7 more than eight champions scroll inside their list', async () => {
   const many = ALL_CHAMPIONS.slice(0, 11).map(({ key }) => g(Number(key), 10, 5))
   const { page, stop } = await start([{ ...OURS, together: [], players: [{ name: 'Steinbock', role: 'TOP', games: many }, { name: 'Halm', role: 'MIDDLE', games: many.slice(0, 8) }] }])
-  await openTeamPage(page, 'Overview')
+  await openTeamPage(page, 'Face-off')
   await openPart(page, 'pool')
   await expect(shownIn(page, 'Steinbock')).toHaveCount(11)
   const heights = (player: string) => listed(page, player).evaluate((list) => ({ all: list.scrollHeight, seen: list.clientHeight }))

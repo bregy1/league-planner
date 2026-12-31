@@ -13,9 +13,10 @@ import { Tip } from './Tip'
 interface Props {
   accounts: Account[]
   /** The account that was just added a second time (ACC-001.S4). */
-  highlighted: string | null
+  highlighted?: string | null
   onSelect(ids: string[]): void
-  onAdd(): void
+  /** Only for the own accounts. Without it they cannot be added, removed or moved, as those of a profile (SCOUT-037). */
+  onAdd?(): void
 }
 
 /** The account boxes in the sidebar. spec: ACC-002 to ACC-007 */
@@ -45,7 +46,7 @@ export function Accounts({ accounts, highlighted, onSelect, onAdd }: Props) {
             data-off={!account.selected || undefined}
             data-over={over === account.id || undefined}
             data-highlighted={highlighted === account.id || undefined}
-            draggable={!account.notFound}
+            draggable={onAdd !== undefined && !account.notFound}
             onDragStart={() => setDragged(account.id)}
             onDragEnd={() => {
               setDragged(null)
@@ -68,17 +69,21 @@ export function Accounts({ accounts, highlighted, onSelect, onAdd }: Props) {
               onTick={(on) => onSelect(on ? [...ticked, account.id] : ticked.filter((id) => id !== account.id))}
               // spec: ACC-005
               onOnly={() => onSelect([account.id])}
-              onRemove={() => setRemoving(account)}
+              onRemove={onAdd && (() => setRemoving(account))}
             />
           </li>
         ))}
       </ul>
-      <p className="hint" role="status">
-        {again && t('account.existed', { name: again.name })}
-      </p>
-      <button className="quiet" type="button" onClick={onAdd}>
-        {t('account.add')}
-      </button>
+      {onAdd && (
+        <>
+          <p className="hint" role="status">
+            {again && t('account.existed', { name: again.name })}
+          </p>
+          <button className="quiet" type="button" onClick={onAdd}>
+            {t('account.add')}
+          </button>
+        </>
+      )}
       {removing && (
         <Dialog title={t('account.remove.title', { name: removing.name })} onClose={() => setRemoving(null)}>
           {(close) => (
@@ -113,7 +118,8 @@ interface BoxProps {
   count: number
   onTick(on: boolean): void
   onOnly(): void
-  onRemove(): void
+  /** Only for an own account. */
+  onRemove?(): void
 }
 
 function Box({ account, index, count, onTick, onOnly, onRemove }: BoxProps) {
@@ -141,16 +147,18 @@ function Box({ account, index, count, onTick, onOnly, onRemove }: BoxProps) {
         {name}
       </Tip>
       <span className="mono">{rank ? short.text : t('source.none')}</span>
-      <Menu
-        label={t('account.menu', { name })}
-        items={[
-          { text: t('account.up'), onClick: () => void window.api.moveAccount(id, index - 1), disabled: index === 0 },
-          { text: t('account.down'), onClick: () => void window.api.moveAccount(id, index + 1), disabled: index === count - 1 },
-          { text: t('account.remove'), onClick: onRemove },
-        ]}
-      />
+      {onRemove && (
+        <Menu
+          label={t('account.menu', { name })}
+          items={[
+            { text: t('account.up'), onClick: () => void window.api.moveAccount(id, index - 1), disabled: index === 0 },
+            { text: t('account.down'), onClick: () => void window.api.moveAccount(id, index + 1), disabled: index === count - 1 },
+            { text: t('account.remove'), onClick: onRemove },
+          ]}
+        />
+      )}
       <SmurfLabel smurf={smurfOf(account)} />
-      {account.notFound && <Reconnect id={id} name={`${name}#${tag}`} />}
+      {onRemove && account.notFound && <Reconnect id={id} name={`${name}#${tag}`} />}
     </>
   )
 }

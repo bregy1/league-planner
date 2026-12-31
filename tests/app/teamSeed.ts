@@ -26,7 +26,7 @@ export function say(key: string, values: Record<string, string | number> = {}): 
 export const dayIn = (days: number) => addDays(dayOf(Date.now()), days)
 
 /** To the area "Team" and there to one of its pages. */
-export async function openTeamPage(page: Page, name: 'Teams' | 'Overview' | 'Matches') {
+export async function openTeamPage(page: Page, name: 'Teams' | 'Face-off' | 'Matches') {
   await page.getByRole('group', { name: 'Area' }).getByRole('button', { name: 'Team', exact: true }).click()
   await page.getByRole('navigation').getByRole('button', { name, exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible()
@@ -34,9 +34,9 @@ export async function openTeamPage(page: Page, name: 'Teams' | 'Overview' | 'Mat
 
 /** A question on the page of a match, with its short answer. */
 type AnalysisPart = 'lanes' | 'pool' | 'facts' | 'players'
-/** The Overview with these teams, in the part with this name. One name: the own team against this one. */
+/** Face-off with these teams, in the part with this name. One name: the own team against this one. */
 export async function openAnalysis(page: Page, part: AnalysisPart, ...teams: [] | [string] | [string, string]) {
-  await openTeamPage(page, 'Overview')
+  await openTeamPage(page, 'Face-off')
   const second = page.locator('#an-second')
   if (teams.length === 2) await page.getByLabel(say('ana.first'), { exact: true }).selectOption({ label: teams[0] })
   if (teams.length > 0) await second.selectOption({ label: teams.at(-1)! })
@@ -145,8 +145,8 @@ export interface SeedPlayer {
   rank?: FakePlayer['rank']
   /** Of the account. Without one it is an old account. */
   level?: number
-  /** Another account of the same player, without games. */
-  second?: { name: string; level: number }
+  /** Another account of the same player, without games unless some are named. */
+  second?: { name: string; level: number; rank?: FakePlayer['rank']; games?: SeedGames[] }
   /** Somebody Riot knows already, with other games than the written ones. */
   known?: FakePlayer
   games: SeedGames[]
@@ -211,8 +211,12 @@ export async function seedTeams(folder: string, riot: FakeRiot, teams: SeedTeam[
       const accounts = stored.players.find((each) => each.name === players[i]!.name)!.accounts
       const account = accounts[0]!
       if (second) {
-        const other = riot.player(second.name)
-        await store.changeAccount(accounts[1]!.id, { puuid: riot.puuid(other, GOOD_KEY), checkedAt: now, nameCheckedAt: now, masteryAt: now, level: second.level, levelAt: now }, now)
+        const other = riot.player(second.name, 'EUW', 'euw1', second.rank)
+        const theirs = second.rank ? { tier: second.rank.tier, division: second.rank.rank, points: second.rank.leaguePoints } : {}
+        await store.changeAccount(accounts[1]!.id, { puuid: riot.puuid(other, GOOD_KEY), checkedAt: now, nameCheckedAt: now, masteryAt: now, level: second.level, levelAt: now, ...theirs }, now)
+        for (const { champion, games: count, wins, role = players[i]!.role, daysAgo } of second.games ?? []) {
+          for (let n = 0; n < count; n++) await write([{ fake: other, accountId: accounts[1]!.id }], { championId: champion, role, win: isWon(n, count, wins), against: { [role]: BYSTANDER } }, daysAgo)
+        }
       }
       const puuid = riot.puuid(fake, GOOD_KEY)
       const ranked = rank ? { tier: rank.tier, division: rank.rank, points: rank.leaguePoints } : {}

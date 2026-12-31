@@ -168,5 +168,5 @@
   "tabs.said": "{{name}} is open in a tab",
   "comparison.board.alone": "The team by role",
   "player.against": "against {{name}}",
-  "player.noEnemy": "Compare our team with another one on the page Overview. Then this page says how each champion does against the opponent."
+  "player.noEnemy": "Compare our team with another one on the page Face-off. Then this page says how each champion does against the opponent."
 }

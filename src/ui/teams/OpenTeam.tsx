@@ -13,7 +13,6 @@ import { gamesOfAll, inDays, isOpen, whatNow } from './progress'
 interface Props extends Omit<CardProps, 'player' | 'onOpen'> {
   team: Team
   page: TeamsPage
-  /** Null for a player there is no page for at the moment. */
   opensAs(player: TeamPlayer): CardProps['onOpen']
   /** To the overview, against this team or against the next one. */
   onCompare(): void
@@ -61,8 +60,7 @@ export function OpenTeam({ team, page, opensAs, onCompare, onChange, onRenew, on
         </div>
         <div className="end">
           <button className="main" type="button" onClick={onCompare}>
-            {/* Without a team of ours there is nobody to compare with. */}
-            {t(own || !page.own ? 'teams.overview' : 'teams.compare')}
+            {t('nav.facts')}
           </button>
           <button type="button" onClick={onChange}>
             {t('teams.change')}

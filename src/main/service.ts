@@ -37,6 +37,8 @@ import type {
   OpponentKind,
   Overview,
   PoolStatus,
+  Profile,
+  ProfileChoice,
   PublicState,
   RecentGame,
   Results,
@@ -50,7 +52,7 @@ import type { Clock } from '../sources/limiter'
 import type { Riot, RiotAccount } from '../sources/riot'
 import type { CounterLoad, Wanted } from './counterLoad'
 import type { KeyStore } from './keyStore'
-import { membersOfTeam, oftenPlayed, withSolo, type RecordedAccount } from './roster'
+import { isOwnShown, membersOfTeam, oftenPlayed, outstanding, withSolo, type RecordedAccount } from './roster'
 import type { Sync } from './sync'
 import type { TeamLoad } from './teamLoad'
 
@@ -133,8 +135,8 @@ interface Parts {
   sync: Sync
   dataDragon: DataDragon
   counterLoad: Pick<CounterLoad, 'start' | 'isRunning' | 'open' | 'isAsking'>
-  /** Stood still while something is written that it writes as well. */
-  teamLoad?: Pick<TeamLoad, 'start' | 'stop'>
+  /** Stood still while something is written that it writes as well. A profile also asks what is still to come. */
+  teamLoad?: Pick<TeamLoad, 'start' | 'stop' | 'state'>
   clock: Clock
   locale(): string
   /** Called when something changed that the screens show. */
@@ -142,7 +144,21 @@ interface Parts {
 }
 
 export function createService({ store, keys, riot, sync, dataDragon, counterLoad, teamLoad, clock, locale, changed }: Parts) {
-  const shownAccounts = async () => (await store.accounts()).filter((account) => account.removedAt === null)
+  const shownAccounts = async () => (await store.accounts()).filter(isOwnShown)
+
+  const playerOf = async (id: string) => (await store.teams.list()).flatMap(({ players }) => players).find((player) => player.id === id)
+
+  /**
+   * Whose games a page shows: the own accounts as ticked in the sidebar, or those of a player of a team, ticked as in
+   * their profile. spec: SCOUT-037.S1, SCOUT-037.S5
+   */
+  async function accountsOf(of?: ProfileChoice | null): Promise<AccountRow[]> {
+    if (!of) return shownAccounts()
+    const player = await playerOf(of.player)
+    if (!player) return []
+    const accounts = player.me ? await shownAccounts() : player.accounts
+    return accounts.map((account) => ({ ...account, selected: !of.off.includes(account.id) }))
+  }
 
   const lookUp = createLookUp({ store, riot, clock, changed })
 
@@ -172,12 +188,12 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
   }
 
   /** spec: STAT-001, STAT-006, STAT-007 — the games of a page, or why there are none. */
-  async function select(filters: Filters): Promise<Empty | Selection> {
-    const accounts = await shownAccounts()
+  async function select(filters: Filters, of?: ProfileChoice | null): Promise<Empty | Selection> {
+    const accounts = await accountsOf(of)
     const ticked = accounts.filter((account) => account.selected)
     const accountIds = ticked.map(({ id }) => id)
     const all = await store.games(accountIds)
-    if (all.length === 0) return { kind: 'empty', reason: await emptyReason(accounts, ticked) }
+    if (all.length === 0) return { kind: 'empty', reason: await emptyReason(accounts, ticked, Boolean(of)) }
     const games = filterGames(all, filters, clock.now(), await store.currentSeason())
     const oldest = games.at(-1)
     if (!oldest) return { kind: 'empty', reason: 'filtered' }
@@ -256,9 +272,9 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
     },
 
     /** spec: STAT-001 to STAT-009, STAT-011, STAT-020 */
-    async getOverview(filters: Filters, recentGames: number): Promise<Overview> {
+    async getOverview(filters: Filters, recentGames: number, of?: ProfileChoice | null): Promise<Overview> {
       // spec: STAT-007.S5
-      const found = await select({ ...filters, role: null })
+      const found = await select({ ...filters, role: null }, of)
       if (found.kind === 'empty') return found
       const { scope, games, accountIds } = found
       const champions = sortGroups(groupGames(games, 'champion'), 'games', true, ({ champion }) => champion!.name)
@@ -276,6 +292,14 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
         roles: played('role', ROLES),
         recent: games.slice(0, recentGames).map(toRecentGame),
       }
+    },
+
+    /** spec: SCOUT-037 */
+    async getProfile(playerId: string): Promise<Profile | null> {
+      const player = await playerOf(playerId)
+      if (!player) return null
+      const accounts = await withSolo(store, await accountsOf({ player: playerId, off: [] }))
+      return { name: player.name, me: player.me, accounts: accounts.map(toAccount) }
     },
 
     /** spec: STAT-007 to STAT-009, STAT-012 to STAT-014, STAT-017, STAT-023 */
@@ -298,8 +322,8 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
     },
 
     /** spec: STAT-016 to STAT-019, STAT-022 */
-    async getChampion(filters: Filters, championId: number, opponents: OpponentKind, recentGames: number): Promise<ChampionPage> {
-      const found = await select(filters)
+    async getChampion(filters: Filters, championId: number, opponents: OpponentKind, recentGames: number, of?: ProfileChoice | null): Promise<ChampionPage> {
+      const found = await select(filters, of)
       if (found.kind === 'empty') return found.reason === 'filtered' ? { ...found, reason: 'champion' } : found
       const games = found.games.filter(({ champion }) => champion.id === championId)
       const oldest = games.at(-1)
@@ -513,10 +537,14 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
     },
   }
 
-  /** spec: STAT-006 */
-  async function emptyReason(accounts: AccountRow[], ticked: AccountRow[]): Promise<EmptyReason> {
+  /** spec: STAT-006, SCOUT-037.S7 — for a profile only whether games are still to come: by the own update or by that of the teams. */
+  async function emptyReason(accounts: AccountRow[], ticked: AccountRow[], ofProfile: boolean): Promise<EmptyReason> {
     if (accounts.length === 0) return 'noAccount'
     if (ticked.length === 0) return 'noneTicked'
+    if (ofProfile) {
+      const loads = (await teamLoad?.state())?.accounts ?? new Map()
+      return (await outstanding(store, { accounts: await withSolo(store, ticked), reachBack: new Set() }, loads)).left ? 'loading' : 'noGames'
+    }
     const { open, unavailable } = await store.progress(ticked.map(({ id }) => id))
     const unchecked = ticked.some((account) => account.checkedAt === null)
     if (open + unavailable === 0 && !unchecked) return 'noGames'

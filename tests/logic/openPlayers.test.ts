@@ -3,7 +3,7 @@ import type { ChampionUse } from '../../src/core/team'
 import { isMarked } from '../../src/ui/comparison/marks'
 import { inTab, opened, opensPlayer, withoutTab, withTab } from '../../src/ui/comparison/openPlayers'
 import { sortUses } from '../../src/ui/comparison/sortUses'
-import { FIRST_TEAM_VIEW, MARKED, type OpenPlayer, type TeamView } from '../../src/ui/teams'
+import { FIRST_TEAM_VIEW, MARKED, profileOf, type OpenPlayer, type TeamView } from '../../src/ui/teams'
 
 const player = (name: string, champion: number | null = null, team = 'owls'): OpenPlayer => ({ team, player: name, name, role: 'TOP', side: 'them', champion })
 const [first, second, third] = ['Granitkopf', 'Lawine', 'Quarz'].map((name) => player(name)) as [OpenPlayer, OpenPlayer, OpenPlayer]
@@ -66,4 +66,12 @@ it('@spec SCOUT-023.S4 the champions of a player by every column, with unknown n
   expect(sorted('plays', true)).toEqual(['Yasuo', 'Darius', 'Aatrox'])
   expect(sorted('plays', false)).toEqual(['Darius', 'Yasuo', 'Aatrox'])
   expect(sorted('name', false)).toEqual(['Aatrox', 'Darius', 'Yasuo'])
+})
+
+it('@spec SCOUT-023.S8 SCOUT-037.S8 a profile and the page of the same person have a tab each, and the profile keeps its ticks', () => {
+  const profile = profileOf('Granitkopf', 'Granitkopf')
+  const view = withTab(withTab(FIRST_TEAM_VIEW, first), profile)
+  expect(view.tabs).toEqual([first, profile])
+  const kept: TeamView = { ...view, tabs: [first, { ...profile, off: ['second account'] }] }
+  expect(opened(kept, profileOf('Granitkopf', 'Granitkopf'))).toMatchObject({ player: null, tab: 1, tabs: [first, { off: ['second account'] }] })
 })

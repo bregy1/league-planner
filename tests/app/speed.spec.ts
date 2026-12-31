@@ -75,7 +75,7 @@ function measureTeam(page: Page) {
     button('Team').click()
     // The area opens on Teams, so the first measured click has to come from another page.
     const part = (n: number) => main().querySelectorAll<HTMLButtonElement>('.an-parts button')[n]!
-    await time('Overview', () => button('Overview').click(), () => main().querySelector('.an-parts'))
+    await time('Face-off', () => button('Face-off').click(), () => main().querySelector('.an-parts'))
     function compare() {
       const second = main().querySelector<HTMLSelectElement>('#an-second')!
       second.value = second.options[1]!.value
@@ -86,7 +86,7 @@ function measureTeam(page: Page) {
     for (let i = 0; i < 3; i++) {
       await time('Teams', () => button('Teams').click(), () => main().querySelector('.teams-card'))
       await time('Matches', () => button('Matches').click(), () => main().querySelector('article.match'))
-      await time('Overview', () => button('Overview').click(), () => main().querySelector('.an-parts'))
+      await time('Face-off', () => button('Face-off').click(), () => main().querySelector('.an-parts'))
       await time('champions', () => part(1).click(), () => main().querySelector('.an-pool'))
       await time('facts', () => part(2).click(), () => main().querySelector('.an-facts'))
       await time('players', () => part(3).click(), () => main().querySelector('.ov-use'))
@@ -342,5 +342,38 @@ test('@spec NFR-PERF-001.S1 NFR-PERF-001.S2 the pages about both teams and every
     console.log(`${name}, ms: ${times.map(Math.round).join(' ')}`)
     expect(Math.max(...times), name).toBeLessThan(200)
   }
+  await stop()
+})
+
+test('@spec NFR-PERF-001.S1 SCOUT-037 the profile of a player with 5,000 matches and one of their champions open within 200 ms', async () => {
+  const { page, stop } = await start()
+  await page.getByRole('button', { name: 'Team', exact: true }).click()
+  await expect(page.locator('.teams-card').first()).toBeVisible()
+  const times = await page.evaluate(async () => {
+    const main = () => document.querySelector('main')!
+    const measured: number[] = []
+    async function time(click: () => void, done: () => unknown) {
+      await new Promise((end) => setTimeout(end, 200))
+      const start = performance.now()
+      click()
+      while (!done()) {
+        if (performance.now() - start > 5_000) throw new Error('the click changed nothing')
+        await new Promise(requestAnimationFrame)
+      }
+      await new Promise((end) => requestAnimationFrame(() => setTimeout(end)))
+      measured.push(performance.now() - start)
+    }
+    // "Me" stands for the own accounts with all their matches.
+    const me = () => [...main().querySelectorAll<HTMLButtonElement>('button.teams-who')].find((each) => each.textContent === 'Ich')!
+    for (let i = 0; i < 3; i++) {
+      await time(() => me().click(), () => main().querySelector('.recent'))
+      await time(() => main().querySelector<HTMLButtonElement>('.most button.champion')!.click(), () => main().querySelector('.foes')?.checkVisibility())
+      await time(() => main().querySelector<HTMLButtonElement>('.pageName .back')!.click(), () => main().querySelector('.most')?.checkVisibility())
+      await time(() => main().querySelector<HTMLButtonElement>('.pageName .back')!.click(), () => me()?.checkVisibility())
+    }
+    return measured
+  })
+  console.log(`profile, champion, back, back, ms: ${times.map(Math.round).join(' ')}`)
+  expect(Math.max(...times)).toBeLessThan(200)
   await stop()
 })

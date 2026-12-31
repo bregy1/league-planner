@@ -407,6 +407,7 @@ function sidebar() {
   const teamLoad = {
     start: () => (calls.push('start'), world.teamLoad.start()),
     stop: () => (calls.push('stop'), world.teamLoad.stop()),
+    state: () => world.teamLoad.state(),
   }
   const service = createService({
     ...{ store: world.store, riot: world.riotClient, sync: world.sync, teamLoad, clock: clock(), changed: world.changed },

@@ -19,7 +19,7 @@ import { createComparison, type ComparisonService } from './comparison'
 import { createCounterLoad } from './counterLoad'
 import { createResultLoad, type ResultLoad } from './resultLoad'
 import { createFixtures, type FixtureService } from './fixtures'
-import { counterInputs, fixtureInputs, poolInputs, teamInputs } from './inputs'
+import { counterInputs, fixtureInputs, poolInputs, teamInputs, profileInputs } from './inputs'
 import { createKeyStore } from './keyStore'
 import { createKitLoad } from './kitLoad'
 import { closeLog, logError, logFile, logPageError, logWord, openLog, withLog } from './log'
@@ -370,9 +370,10 @@ function start() {
   const positive = z.number().int().positive()
   const opponents = z.enum(OPPONENTS)
   handleData('submitKey', z.tuple([text]), (service, ...input) => service.submitKey(...input))
-  handleData('getOverview', z.tuple([filters, positive]), (service, ...input) => service.getOverview(...input))
+  handleData('getOverview', z.tuple([filters, positive, profileInputs.of]), (service, ...input) => service.getOverview(...input))
   handleData('getStatistics', z.tuple([filters, z.enum(GROUPINGS), opponents, positive.nullable()]), (service, ...input) => service.getStatistics(...input))
-  handleData('getChampion', z.tuple([filters, positive, opponents, positive]), (service, ...input) => service.getChampion(...input))
+  handleData('getChampion', z.tuple([filters, positive, opponents, positive, profileInputs.of]), (service, ...input) => service.getChampion(...input))
+  handleData('getProfile', profileInputs.getProfile, (service, ...input) => service.getProfile(...input))
   handleData('getPool', nothing, (service) => service.getPool())
   handleData('getChampions', nothing, (service) => service.getChampions())
   handleData('getPlayedIn', nothing, (service) => service.getPlayedIn())

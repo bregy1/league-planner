@@ -63,6 +63,13 @@ export const teamInputs = {
   getAnalysis: z.tuple([z.array(id).min(1).max(2), z.array(id).max(500), z.boolean()]),
 }
 
+/** spec: SCOUT-037 */
+export const profileInputs = {
+  /** Null: the own accounts, as ticked in the sidebar. */
+  of: z.strictObject({ player: id, off: z.array(id).max(500) }).nullable(),
+  getProfile: z.tuple([id]),
+}
+
 const gameNumber = z.number().int().positive().max(100)
 const side = z.enum(['us', 'them'])
 

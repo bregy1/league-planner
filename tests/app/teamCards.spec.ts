@@ -47,7 +47,7 @@ test('@spec SCOUT-031.S1 SCOUT-031.S2 SCOUT-031.S3 SCOUT-031.S4 SCOUT-031.S5 SCO
   await expect(own).toHaveAttribute('aria-current', 'true')
   await expect(own).toContainText('4 + 2 subs')
   await expect(ownTeam(page).getByRole('heading', { level: 2 })).toHaveText(say('teams.own'))
-  await expect(ownTeam(page).getByRole('button', { name: say('teams.overview'), exact: true })).toBeVisible()
+  await expect(ownTeam(page).getByRole('button', { name: say('nav.facts'), exact: true })).toBeVisible()
   await expect(ownTeam(page)).not.toContainText(say('teams.match'))
   await page.getByRole('button', { name: say('teams.menu', { name: say('teams.own') }) }).click()
   // Nobody deletes the own team by accident.
@@ -67,7 +67,7 @@ test('@spec SCOUT-031.S1 SCOUT-031.S2 SCOUT-031.S3 SCOUT-031.S4 SCOUT-031.S5 SCO
   const team = playersOf(page, 'Alpenfalken')
   await expect(ownTeam(page)).toHaveCount(0)
   await expect(own).not.toHaveAttribute('aria-current')
-  await expect(team.getByRole('button', { name: say('teams.compare') })).toBeVisible()
+  await expect(team.getByRole('button', { name: say('nav.facts') })).toBeVisible()
   await expect(team.getByRole('button', { name: say('teams.change'), exact: true })).toBeVisible()
   await page.getByRole('button', { name: say('teams.menu', { name: 'Alpenfalken' }) }).click()
   await expect(page.locator('.menu').getByRole('button')).toHaveText([/^Renew data/, /^Load all/, /^Delete team/])
@@ -88,12 +88,12 @@ test('@spec SCOUT-031.S1 SCOUT-031.S2 SCOUT-031.S3 SCOUT-031.S4 SCOUT-031.S5 SCO
   await expect(team).toBeVisible()
   await teamRow(page, 'Bergwoelfe').click()
   await expect(playersOf(page, 'Bergwoelfe').getByRole('button', { name: say('teams.match.open') })).toHaveCount(0)
-  await playersOf(page, 'Bergwoelfe').getByRole('button', { name: say('teams.compare') }).click()
+  await playersOf(page, 'Bergwoelfe').getByRole('button', { name: say('nav.facts') }).click()
   await expect(page.getByRole('group', { name: say('ana.teams') }).locator('select option:checked')).toHaveText([say('ana.own'), 'Bergwoelfe'])
   // From the own team it is about us alone.
   await openTeamPage(page, 'Teams')
   await teamRow(page, say('teams.own')).click()
-  await ownTeam(page).getByRole('button', { name: say('teams.overview'), exact: true }).click()
+  await ownTeam(page).getByRole('button', { name: say('nav.facts'), exact: true }).click()
   await expect(page.getByRole('group', { name: say('ana.teams') }).locator('select option:checked')).toHaveText([say('ana.own'), say('ana.compare')])
 
   await openTeamPage(page, 'Teams')
@@ -138,9 +138,8 @@ test('@spec SCOUT-032.S1 SCOUT-032.S2 SCOUT-032.S3 SCOUT-032.S5 SCOUT-032.S6 SCO
 
   // A click anywhere on the card, and back to it.
   await murmel.locator('.face').click()
-  await expect(title(page, 'Murmel (Jungle)')).toBeVisible()
-  await expect(page.getByRole('main')).toContainText(say('player.against', { name: 'Alpenfalken' }))
-  await shoot(app, page, 'cards-player')
+  await expect(title(page, 'Murmel')).toBeVisible()
+  await shoot(app, page, 'cards-profile')
   await back(page).click()
   await expect(title(page, 'Teams')).toBeVisible()
   await expect(murmel.getByRole('button', { name: 'Murmel' })).toBeFocused()
@@ -151,7 +150,7 @@ test('@spec SCOUT-032.S1 SCOUT-032.S2 SCOUT-032.S3 SCOUT-032.S5 SCOUT-032.S6 SCO
   await expect(cardOf(substitutes, 'Extra').getByRole('combobox')).toHaveAttribute('title', /^Mid, /)
   await expect(cardOf(substitutes, 'Extra').getByRole('listitem')).toHaveText([/Lux: 24 games/, /Ahri: 15 games/])
   await cardOf(substitutes, 'Extra').getByRole('button', { name: 'Extra' }).press('Enter')
-  await expect(title(page, 'Extra (Mid)')).toBeVisible()
+  await expect(title(page, 'Extra')).toBeFocused()
   await back(page).click()
 
   // An enemy, and with Ctrl in a tab.
@@ -159,17 +158,24 @@ test('@spec SCOUT-032.S1 SCOUT-032.S2 SCOUT-032.S3 SCOUT-032.S5 SCOUT-032.S6 SCO
   const quarz = cardOf(playersOf(page, 'Bergwoelfe'), 'Quarz')
   await quarz.locator('.face').click({ modifiers: ['Control'] })
   await expect(title(page, 'Teams')).toBeVisible()
-  await page.getByRole('navigation', { name: say('tabs.label') }).getByRole('button', { name: 'Quarz (Top)', exact: true }).click()
-  await expect(title(page, 'Quarz (Top)')).toBeVisible()
+  await page.getByRole('navigation', { name: say('tabs.label') }).getByRole('button', { name: say('profile.tab', { name: 'Quarz' }), exact: true }).click()
+  await expect(title(page, 'Quarz')).toBeVisible()
   await page.getByRole('main').getByRole('button', { name: say('player.close'), exact: true }).click()
   await expect(title(page, 'Teams')).toBeVisible()
 
   // A page that is chosen in the sidebar shows itself and not the player.
   await quarz.getByRole('button', { name: 'Quarz' }).click()
-  await expect(title(page, 'Quarz (Top)')).toBeVisible()
-  await openTeamPage(page, 'Overview')
+  await expect(title(page, 'Quarz')).toBeVisible()
+  await openTeamPage(page, 'Face-off')
   await openTeamPage(page, 'Teams')
   await expect(quarz).toBeVisible()
+
+  // The page of a player, against the next enemy, opens from Face-off.
+  await openAnalysis(page, 'players', 'Alpenfalken')
+  await page.getByRole('main').getByRole('button', { name: /^Murmel / }).first().click()
+  await expect(title(page, 'Murmel (Jungle)')).toBeVisible()
+  await expect(page.getByRole('main')).toContainText(say('player.against', { name: 'Alpenfalken' }))
+  await shoot(app, page, 'cards-player')
   await stop()
 })
 
@@ -218,7 +224,8 @@ test('@spec SCOUT-031.S1 SCOUT-032.S2 SCOUT-032.S4 without an own team the next 
   await expect(murmel.locator('.teams-played .portrait').first()).toHaveText('LS')
   await shots(app, page, 'cards-offline')
   // There is no enemy to stand against, so the page has only the own numbers.
-  await murmel.locator('.face').click()
+  await openAnalysis(page, 'players')
+  await page.getByRole('main').getByRole('button', { name: /^Murmel / }).first().click()
   await expect(title(page, 'Murmel (Jungle)')).toBeVisible()
   await expect(page.locator('.pl-head')).not.toContainText('against')
   await stop()

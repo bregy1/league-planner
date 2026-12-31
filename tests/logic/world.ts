@@ -130,6 +130,8 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
         },
         isAsking: counterLoad.isAsking,
       },
+      // Only asked what is still to come, as on a profile.
+      teamLoad: { start: () => {}, stop: async () => {}, state: teamLoad.state },
       clock,
       locale: () => 'de-CH',
       changed,
