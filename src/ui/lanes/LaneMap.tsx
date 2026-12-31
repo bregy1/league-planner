@@ -1,5 +1,5 @@
 // The small map of the Rift: who wins which lane, filling in with every pick. spec: SCOUT-042
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Side } from '../../core/fixture'
 import { lanesOf, lastCompleted, type Lane, type Laning, type LaneState, type Picks } from '../../core/laning'
@@ -133,9 +133,21 @@ export function LaneMap({ laning, ours, theirs, order, champions, attempt, count
         ))}
       </div>
       <p className="laneline" aria-live="polite">
-        {counting ? <span className="hint">{t('laneMap.counting.text')}</span> : shown ? <Line1 state={shown} /> : <span className="hint">{t('laneMap.fill')}</span>}
+        {/* A lane that has its call says so also while others are still counted. spec: SCOUT-042.S6 */}
+        {counting && shown?.state !== 'called' ? <span className="hint">{t('laneMap.counting.text')}</span> : shown ? <Line1 state={shown} /> : <span className="hint">{t('laneMap.fill')}</span>}
       </p>
     </section>
+  )
+}
+
+/** spec: SCOUT-042.S8 — wherever it says "volatile", it says that this comes from the labels. */
+export function Volatile({ children }: { children: ReactNode }) {
+  const { t } = useTranslation()
+  return (
+    <span title={t('laneMap.volatile.hint')}>
+      {children}
+      <span className="said"> ({t('laneMap.volatile.hint')})</span>
+    </span>
   )
 }
 
@@ -145,7 +157,7 @@ function Line1({ state }: { state: LaneState }) {
   const lane = t(`role.${state.lane}`)
   const { chance, shoves, volatile, outscales } = state
   const more = [
-    volatile.value && <span key="volatile">{t('laneMap.volatile')}</span>,
+    volatile.value && <Volatile key="volatile">{t('laneMap.volatile')}</Volatile>,
     // Nothing is said about who shoves in the jungle.
     state.lane !== 'JUNGLE' && state.state === 'called' && <span key="shoves">{t(shoves.value ? `laneMap.shoves.${shoves.value}` : 'laneMap.shoves.none')}</span>,
     // A remark from the labels, and marked as one.
