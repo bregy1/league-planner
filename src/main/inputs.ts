@@ -20,11 +20,13 @@ export const poolInputs = {
   savePlan: z.tuple([championId, z.number().int().min(GOAL.least).max(GOAL.most), z.string().max(NOTE_LENGTH)]),
 }
 
-/** spec: CNTR-005 to CNTR-010, CNTR-013, CNTR-014 */
+/** spec: CNTR-005 to CNTR-010, CNTR-013, CNTR-014, CNTR-019 */
 export const counterInputs = {
   getCounterPick: z.tuple([z.enum(ROLES).nullable(), championId.nullable(), z.enum(RESULTS)]),
 
   loadEnemy: z.tuple([championId, z.enum(ROLES)]),
+  lane: z.tuple([championId, z.enum(ROLES)]),
+  lanePage: z.tuple([championId]),
   /** spec: CNTR-017.S2 — one pick for a lane at most. */
   getBlindPick: z.tuple([
     z.enum(ROLES).nullable(),

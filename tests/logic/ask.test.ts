@@ -290,6 +290,25 @@ it('@spec ASK-005.S1 brings the oldest one back without costing another, until t
   expect(await summaries()).toEqual(['7', '6', '5', '4', '3'])
 })
 
+it('@spec ASK-001.S4 CNTR-019 has nothing of metabot.gg, whatever is stored of it', async () => {
+  await ask.setAsk(ALL_ASKED, '')
+  const before = await text()
+  for (const [championId, opponentId] of [[DARIUS, AATROX], [AATROX, DARIUS]] as const) {
+    await store.laneLeads.save(
+      { championId, role: 'TOP', askedAt: NOW, loadedAt: NOW, patch: '16.24', elo: 'Emerald+', page: 'https://metabot.gg/en/league/champion/Darius/counters', missing: false },
+      [{ championId, opponentId, games: 45_678, gold: 1_234, cs: 23.4, xp: -987 }],
+      NOW,
+    )
+  }
+  await store.recordSuccess('metabot', NOW)
+  expect(await text()).toBe(before)
+  expect(before).not.toMatch(/metabot|emerald/i)
+  // Nothing that writes or reads the prompt knows where these numbers are.
+  for (const file of ['src/core/ask.ts', 'src/main/ask.ts', 'src/main/askAnswer.ts', 'src/data/ask.ts']) {
+    expect(readFileSync(file, 'utf8'), file).not.toMatch(/laneLeads|laneCounters|lanePair|metabot/)
+  }
+})
+
 it('@spec ASK-001.S4 ASK-001.S8 has no name of anybody and no number of OP.GG or Lolalytics', async () => {
   // Numbers that would be seen at once.
   for (const source of ['opgg', 'lolalytics'] as const) {

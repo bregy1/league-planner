@@ -1730,6 +1730,22 @@ h3 {
 .everybody tr.played th {
   box-shadow: inset 3px 0 var(--accent);
 }
+/* What a lead is made of, below it. spec: CNTR-019.S2 */
+.laneLeads .made {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  justify-content: flex-end;
+  font: 400 11.5px/1.3 'IBM Plex Sans', sans-serif;
+  color: var(--ink-dim);
+}
+.laneLeads .made span {
+  white-space: nowrap;
+}
+.panel.flush > header .tick {
+  height: 24px;
+  margin-inline-start: auto;
+}
 /* The middle is the average: to the right is better, to the left is worse. */
 .pull {
   position: relative;

@@ -21,6 +21,9 @@ const api: Api = {
   getCounterPick: (...input) => ipcRenderer.invoke('getCounterPick', ...input),
   getBlindPick: (...input) => ipcRenderer.invoke('getBlindPick', ...input),
   loadEnemy: (...input) => ipcRenderer.invoke('loadEnemy', ...input),
+  loadLane: (...input) => ipcRenderer.invoke('loadLane', ...input),
+  getLane: (...input) => ipcRenderer.invoke('getLane', ...input),
+  openLanePage: (championId) => ipcRenderer.invoke('openLanePage', championId),
 
   setMark: (...input) => ipcRenderer.invoke('setMark', ...input),
   saveMatchupNote: (...input) => ipcRenderer.invoke('saveMatchupNote', ...input),

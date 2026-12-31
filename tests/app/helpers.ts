@@ -50,6 +50,10 @@ export async function startFakeRiot() {
       const { status, headers, body } = fake.sources.kit(path, request.headers as Record<string, string>)
       return void response.writeHead(status, headers).end(body)
     }
+    if (path.startsWith('/en/league/')) {
+      const { status, headers, body } = fake.sources.lanePage(path, request.headers as Record<string, string>)
+      return void setTimeout(() => response.writeHead(status, headers).end(body), fake.slow)
+    }
     if (/^\/(api|cdn)\//.test(path)) {
       fake.dragonRequests.push(path)
       answer = riot.dragon(path)
@@ -74,7 +78,7 @@ export interface Running {
   stop(): Promise<void>
 }
 
-const KNOWN = ['ddragon.leagueoflegends.com:443', 'raw.communitydragon.org:443', 'euw1.api.riotgames.com:443', 'europe.api.riotgames.com:443']
+const KNOWN = ['ddragon.leagueoflegends.com:443', 'raw.communitydragon.org:443', 'metabot.gg:443', 'euw1.api.riotgames.com:443', 'europe.api.riotgames.com:443']
 
 /** All traffic that leaves the PC goes through here. It is written down and refused. */
 async function startGuard() {
@@ -96,7 +100,7 @@ export async function launch(folder: string, riotUrl?: string): Promise<Running>
   const env: Record<string, string> = { ...(process.env as Record<string, string>) }
   delete env.ELECTRON_RUN_AS_NODE
   env.LTP_HIDDEN = '1'
-  if (riotUrl) for (const name of ['RIOT', 'DATA_DRAGON', 'OPGG', 'LOLALYTICS', 'COMMUNITY_DRAGON']) env[`LTP_${name}_URL`] = riotUrl
+  if (riotUrl) for (const name of ['RIOT', 'DATA_DRAGON', 'OPGG', 'LOLALYTICS', 'COMMUNITY_DRAGON', 'METABOT']) env[`LTP_${name}_URL`] = riotUrl
   const app = await _electron.launch({ args: ['.', `--user-data-dir=${folder}`, `--proxy-server=${guard.url}`], env })
   // No test may open a page or a folder on the PC of whoever runs it. One that looks at it puts its own in place.
   await app.evaluate(({ shell }) => {

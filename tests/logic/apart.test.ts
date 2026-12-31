@@ -37,10 +37,11 @@ type Writes =
   | 'selectAccounts'
   | 'update'
   | 'loadEnemy'
+  | 'loadLane'
   | 'open'
 const writes: Record<Writes, true> = {
   ...{ setMark: true, saveMatchupNote: true, rateChampion: true, setPoolStatus: true, addToPool: true, savePlan: true, submitKey: true },
-  ...{ addAccount: true, reconnectAccount: true, removeAccount: true, moveAccount: true, selectAccounts: true, update: true, open: true, loadEnemy: true },
+  ...{ addAccount: true, reconnectAccount: true, removeAccount: true, moveAccount: true, selectAccounts: true, update: true, open: true, loadEnemy: true, loadLane: true },
 }
 
 /** The times of the last update move with every update, whatever is in the teams. */
@@ -63,6 +64,9 @@ async function pages(): Promise<unknown> {
     getPlayedIn: () => service.getPlayedIn(),
     getCounterPick: () => each(ROLES, (role) => service.getCounterPick(role, null, 'with')),
     getBlindPick: () => each(ROLES, (role) => service.getBlindPick(role, [])),
+    getLane: () => each(ROLES, (role) => each(champions, ({ id }) => service.getLane(id, role))),
+    // Without a stored page there is none to open.
+    lanePageOf: () => each(champions, ({ id }) => service.lanePageOf(id).catch(() => 'none')),
     guideOf: () => each(champions, ({ id }) => service.guideOf(id, 'TOP')),
     getProfile: () => service.getProfile('nobody'),
     getSeasons: () => service.getSeasons(),
