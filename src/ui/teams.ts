@@ -10,8 +10,8 @@ export type Side = 'them' | 'us'
 export const MARKED = ['all', 'oneTrick', 'many', 'mastery', 'both'] as const
 export type Marked = (typeof MARKED)[number]
 
-/** The parts of SCR-facts, one at a time. */
-export const PARTS = ['lanes', 'pool', 'facts', 'players', 'ai'] as const
+/** The parts of SCR-facts, one at a time. The first one is open at first. spec: SCOUT-048 */
+export const PARTS = ['players', 'lanes', 'pool', 'facts', 'ai'] as const
 export type Part = (typeof PARTS)[number]
 /** Which champions the part "pool" lists (SCOUT-029.S5, SCOUT-029.S8). */
 export const POOL_FILTERS = ['all', 'blind', 'answer'] as const
@@ -89,7 +89,7 @@ export interface TeamView {
 }
 export const FIRST_TEAM_VIEW: TeamView = {
   ...{ team: null, open: null, archive: false, lineups: {}, marked: 'all' as const },
-  ...{ analysed: [OWN_TEAM], hidden: null, part: 'lanes' as const, poolOf: 0 as const, poolFilter: 'all' as const, ownResults: true, order: 'games' as const, lane: null },
+  ...{ analysed: [OWN_TEAM], hidden: null, part: PARTS[0] as Part, poolOf: 0 as const, poolFilter: 'all' as const, ownResults: true, order: 'games' as const, lane: null },
   ...{ tabs: [], tab: null, fixture: null, ask: null, pair: 'bot' as const },
 }
 

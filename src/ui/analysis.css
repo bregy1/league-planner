@@ -56,6 +56,10 @@
   border-color: var(--accent);
 }
 
+/* The scroll bar has its place also while nothing scrolls, so that the boxes stay where they are. spec: SCOUT-025.S6 */
+.page[data-page='facts'] {
+  scrollbar-gutter: stable;
+}
 /* Which teams */
 .an-teams {
   display: grid;
@@ -231,6 +235,10 @@
   background: none;
   border-color: transparent;
   border-radius: 3px 3px 0 0;
+}
+.an-parts [aria-disabled='true'] {
+  color: #76818f;
+  cursor: default;
 }
 .an-parts [aria-pressed='true'] {
   font-weight: 600;

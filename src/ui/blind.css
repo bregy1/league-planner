@@ -153,15 +153,10 @@
   align-items: center;
   gap: 4px 8px;
 }
-[data-page='blind'] .next p,
-[data-page='blind'] .lead > .nobody {
+[data-page='blind'] .next p {
   padding: 3px 8px;
   background: rgb(11 13 24 / 0.82);
   border-radius: 3px;
-}
-[data-page='blind'] .lead > .nobody {
-  flex-basis: 100%;
-  width: fit-content;
 }
 [data-page='blind'] .noBlind {
   display: grid;

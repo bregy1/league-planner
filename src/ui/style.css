@@ -1596,17 +1596,27 @@ h3 {
 }
 /* Whose results count, in case nobody looked at the choice. spec: CNTR-013 */
 .picked .whose {
-  display: block;
-  width: fit-content;
-  padding: 2px 11px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
   margin-top: 7px;
   font-size: 12px;
   line-height: 18px;
+}
+.picked .whose > span {
+  padding: 2px 11px;
   color: #ffd9a8;
   background: rgb(120 58 8 / 0.62);
   border: 1px solid #e08a35;
   border-radius: 12px;
   box-shadow: 0 0 10px rgb(255 146 46 / 0.45);
+}
+/* As the pressed choice at the top right. */
+.picked .whose > .added {
+  color: #c4f3ea;
+  background: rgb(20 81 74 / 0.85);
+  border-color: var(--accent);
+  box-shadow: none;
 }
 .noGame {
   align-self: center;

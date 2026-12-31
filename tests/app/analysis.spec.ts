@@ -68,17 +68,19 @@ const listed = (page: Page, player: string) => page.getByRole('list', { name: sa
 const shownIn = (page: Page, player: string) => listed(page, player).locator('> li > button b')
 const title = (page: Page, name: string) => page.getByRole('heading', { level: 1, name, exact: true })
 
-test('@spec SCOUT-025.S1 SCOUT-025.S2 SCOUT-025.S3 SCOUT-025.S4 one team first, a second one to compare, and the ways to it', async () => {
+test('@spec SCOUT-025.S1 SCOUT-025.S2 SCOUT-025.S3 SCOUT-025.S4 SCOUT-048.S1 SCOUT-048.S2 SCOUT-048.S3 one team first, a second one to compare, and the ways to it', async () => {
   const { page, stop } = await start()
   await openTeamPage(page, 'Face-off')
   await expect(chosen(page)).toHaveText([say('ana.own'), say('ana.compare')])
   const parts = page.getByRole('group', { name: say('ana.parts') }).getByRole('button')
-  await expect(parts).toHaveText([say('ana.part.lanes.alone'), say('ana.part.pool'), say('ana.part.facts'), say('ana.part.players'), say('ana.part.ai')])
+  await expect(parts).toHaveText([say('ana.part.players'), say('ana.part.lanes.alone'), say('ana.part.pool'), say('ana.part.facts'), say('ana.part.ai')])
+  await expect(parts.first()).toHaveAttribute('aria-pressed', 'true')
+  await openPart(page, 'lanes')
 
   // The team of the next match with one click, although another one was entered before it.
   await page.getByRole('button', { name: /^Alpenfalken, next match / }).click()
   await expect(chosen(page)).toHaveText([say('ana.own'), 'Alpenfalken'])
-  await expect(parts.first()).toHaveText(say('ana.part.lanes'))
+  await expect(parts.nth(1)).toHaveText(say('ana.part.lanes'))
   await expect(main(page)).toContainText(/\w{3} \d+ \w{3}, in 7 days/)
 
   // Either of them can be another one. Without the own team both are called by their names.
@@ -93,9 +95,10 @@ test('@spec SCOUT-025.S1 SCOUT-025.S2 SCOUT-025.S3 SCOUT-025.S4 one team first, 
   await second(page).selectOption({ label: say('ana.own') })
   await expect(chosen(page)).toHaveText([say('ana.own'), 'Bergwoelfe'])
 
-  // The choice stays, also when the page was left.
+  // The choice stays, also when the page was left, and so does the part.
   await openTeamPage(page, 'Matches')
   await openTeamPage(page, 'Face-off')
+  await expect(parts.nth(1)).toHaveAttribute('aria-pressed', 'true')
   await expect(chosen(page)).toHaveText([say('ana.own'), 'Bergwoelfe'])
   await page.getByRole('button', { name: say('ana.remove.label', { name: 'Bergwoelfe' }) }).click()
   await expect(chosen(page)).toHaveText([say('ana.own'), say('ana.compare')])
@@ -106,6 +109,7 @@ test('@spec SCOUT-025.S1 SCOUT-025.S2 SCOUT-025.S3 SCOUT-025.S4 one team first, 
   await main(page).getByRole('button', { name: say('nav.facts'), exact: true }).click()
   await expect(title(page, say('nav.facts'))).toBeVisible()
   await expect(chosen(page)).toHaveText([say('ana.own'), 'Alpenfalken'])
+  await expect(parts.nth(1)).toHaveAttribute('aria-pressed', 'true')
   await openTeamPage(page, 'Teams')
   await teamRow(page, 'Bergwoelfe').click()
   await main(page).getByRole('button', { name: say('nav.facts'), exact: true }).click()

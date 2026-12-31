@@ -24,7 +24,7 @@ async function open(): Promise<{ app: ElectronApplication; page: Page }> {
   running = await launch(newFolder(), riot.url)
   await connect(running.page)
   riot.offline = true
-  await openTeamPage(running.page, 'How it is calculated')
+  await openTeamPage(running.page, 'Maths')
   return running
 }
 const topic = (page: Page, id: (typeof TOPICS)[number]) => page.getByRole('group', { name: say('maths.topics') }).getByRole('button', { name: say(`maths.topic.${id}`), exact: true })
@@ -49,7 +49,7 @@ test('@spec SET-018.S1 SET-018.S3 SET-018.S4 SET-018.S5 one topic at a time, cho
   }
   await topic(page, 'blind').click()
   await page.getByRole('navigation').getByRole('button', { name: 'Champion labels', exact: true }).click()
-  await page.getByRole('navigation').getByRole('button', { name: 'How it is calculated', exact: true }).click()
+  await page.getByRole('navigation').getByRole('button', { name: 'Maths', exact: true }).click()
   await expect(question(page, 'blind')).toBeVisible()
   await expect(topic(page, 'blind')).toHaveAttribute('aria-pressed', 'true')
 })

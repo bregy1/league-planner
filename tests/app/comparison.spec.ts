@@ -759,10 +759,11 @@ test('@spec NFR-INTL-001 SCOUT-012 SCOUT-021 SCOUT-023 DRAFT-008 in German no te
   await check('alone')
   await page.locator('#an-second').selectOption({ label: 'Alpenfalken' })
   await expect(page.getByLabel(de['ana.second']!)).toBeVisible()
-  for (const [i, name] of ['plan', 'pool', 'facts', 'players'].entries()) {
+  for (const [i, name] of ['players', 'plan', 'pool', 'facts'].entries()) {
     await parts.nth(i).click()
     await check(`overview-${name}`)
   }
+  await parts.first().click()
   await page.getByRole('button', { name: de['over.marks.both']! }).click()
   await check('overview-both')
   await page.getByRole('button', { name: /^Granitkopf / }).first().click()

@@ -92,7 +92,7 @@ const row = (page: Page, name: string) => list(page).locator('tbody tr').filter(
 const cell = (page: Page, name: string, column: 'total' | 'matchup' | 'seen' | 'record' | 'last' | 'mark' | 'note') =>
   row(page, name).locator('td').nth({ total: 0, matchup: 2, seen: 3, record: 4, last: 5, mark: 6, note: 7 }[column])
 /** Whose results count. */
-const results = (page: Page, name: 'All players' | 'Own results included' | 'Only my results') =>
+const results = (page: Page, name: 'Official statistics' | '+ my results' | 'Only my results') =>
   page.getByRole('group', { name: 'Whose results count' }).getByRole('button', { name, exact: true })
 const label = (page: Page) => region(page, 'They picked').locator('.whose')
 const names = (page: Page) => list(page).locator('tbody button.champion')
@@ -179,7 +179,7 @@ test('@spec CNTR-006.S5 CNTR-006.S6 CNTR-005.S4 the page stays as it was left un
   await expect(clear).toHaveCount(0)
   await choose(page, 'Zed')
   await shoot(app, page, 'counter')
-  await results(page, 'All players').click()
+  await results(page, 'Official statistics').click()
   await row(page, 'Syndra').click()
   // Low enough that the page has to scroll.
   await resize(app, 960, 600)
@@ -188,7 +188,7 @@ test('@spec CNTR-006.S5 CNTR-006.S6 CNTR-005.S4 the page stays as it was left un
   const asLeft = async () => {
     await expect(into(page, 'Zed')).toBeVisible()
     await expect(detail(page)).toContainText('Syndra into Zed')
-    await isPressed('All players')
+    await isPressed('Official statistics')
     await expect.poll(top).toBe(120)
   }
   // By the sidebar.
@@ -221,7 +221,7 @@ test('@spec CNTR-006.S5 CNTR-006.S6 CNTR-005.S4 the page stays as it was left un
   await go(page, 'Counter pick')
   await expect(search(page)).toBeFocused()
   await choose(page, 'Zed')
-  await isPressed('Own results included')
+  await isPressed('+ my results')
   await expect(detail(page)).toContainText('Ahri into Zed')
 })
 
@@ -358,11 +358,14 @@ test('@spec CNTR-006 the search knows the champions as soon as they are loaded',
   await expect(page.getByRole('option', { name: 'Viktor' })).toBeVisible()
 })
 
-test('@spec CNTR-013.S1 CNTR-013.S2 CNTR-013.S3 CNTR-013.S4 CNTR-008.S4 with and without my own results', async () => {
+test('@spec CNTR-013.S1 CNTR-013.S2 CNTR-013.S3 CNTR-013.S4 CNTR-013.S8 CNTR-008.S4 with and without my own results', async () => {
   const { app, page } = await open({ games: [...GAMES, ...many(5, 5, AHRI, ZED)] })
   const pressed = page.getByRole('group', { name: 'Whose results count' }).locator('[aria-pressed="true"]')
-  await expect(pressed).toHaveText('Own results included')
-  await expect(label(page)).toHaveText('Own results included')
+  await expect(pressed).toHaveText('+ my results')
+  // Set apart in its own colour.
+  await expect(label(page).locator('span')).toHaveText(['Official statistics', '+ my results'])
+  const colours = await label(page).locator('span').evaluateAll((spans) => spans.map((span) => getComputedStyle(span).color))
+  expect(new Set(colours).size).toBe(2)
   await expect(names(page)).toHaveText(['Ahri', 'LeBlanc', 'Syndra'])
   await expect(detail(page)).toContainText(/13 games count for 1[12]% of the result\./)
   await expect(detail(page)).not.toContainText('say little')
@@ -370,12 +373,12 @@ test('@spec CNTR-013.S1 CNTR-013.S2 CNTR-013.S3 CNTR-013.S4 CNTR-008.S4 with and
   await expect(detail(page)).toContainText('7 games count for 7% of the result. Fewer than 10 games say little.')
   await mark(page, 'Hard').click()
 
-  await results(page, 'All players').click()
+  await results(page, 'Official statistics').click()
   await expect(names(page)).toHaveText(['LeBlanc', 'Ahri', 'Syndra'])
   // Every champion wins 50% in general here, so only the matchup is left.
   await expect(cell(page, 'LeBlanc', 'total')).toHaveText(/^51[.,]8%$/)
   await expect(cell(page, 'Ahri', 'total')).toHaveText(/^47[.,]3%$/)
-  await expect(label(page)).toHaveText('All players')
+  await expect(label(page).locator('span')).toHaveText(['Official statistics'])
   await shoot(app, page, 'counter-all-players')
   await expect(region(page, 'They picked').locator('.numbers > div').first()).toContainText('LeBlanc')
   await expect(detail(page).getByRole('heading', { level: 3 })).toHaveText(['Public numbers', 'My results, not counted'])
@@ -389,16 +392,16 @@ test('@spec CNTR-013.S1 CNTR-013.S2 CNTR-013.S3 CNTR-013.S4 CNTR-008.S4 with and
   // It counts for every enemy, and stays while the app is open.
   await another(page).click()
   await choose(page, 'Yasuo')
-  await expect(pressed).toHaveText('All players')
+  await expect(pressed).toHaveText('Official statistics')
   await go(page, 'Profile')
   await go(page, 'Counter pick')
-  await expect(pressed).toHaveText('All players')
+  await expect(pressed).toHaveText('Official statistics')
   await another(page).click()
   await choose(page, 'Zed')
-  await expect(pressed).toHaveText('All players')
+  await expect(pressed).toHaveText('Official statistics')
   await expect(names(page)).toHaveText(['LeBlanc', 'Ahri', 'Syndra'])
   await expect(cell(page, 'Ahri', 'total')).toHaveText(/^47[.,]3%$/)
-  await results(page, 'Own results included').click()
+  await results(page, '+ my results').click()
   await expect(names(page)).toHaveText(['Ahri', 'LeBlanc', 'Syndra'])
   await expect(cell(page, 'Ahri', 'total')).not.toHaveText(/^47[.,]3%$/)
 })
@@ -683,7 +686,7 @@ test('@spec CNTR-016.S2 CNTR-016.S3 CNTR-016.S4 CNTR-016.S6 every champion of th
   expect(names).toEqual(names.toSorted((a, b) => a.localeCompare(b)))
   await part(page, 'What I can play').click()
   await expect(into(page, 'Zed')).toBeVisible()
-  await expect(label(page)).toHaveText('Own results included')
+  await expect(label(page).locator('span')).toHaveText(['Official statistics', '+ my results'])
 })
 
 test('@spec CNTR-016.S4 the highest champion of the list is none of the three at the top when its games are few', async () => {
