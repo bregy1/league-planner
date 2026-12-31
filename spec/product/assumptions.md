@@ -159,3 +159,4 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-153 | The page for comparing is called "Face-off", in German "Duell" | The name was left open; it is short, says what happens there and can be changed with one text | Small |
 | A-154 | A profile begins with this season, all queues and all accounts of the player, each time it is opened | The ticks and filters of the own accounts belong to the area Solo | Small |
 | A-155 | Only Overview and the champion page exist for other players | Pool, counter pick and reality check use own marks, notes and hours, which others do not have here | Small |
+| A-156 | The result of the reality check that was kept before it was split by account is dropped, and the page offers the button again | It cannot be split afterwards, and working it out takes a moment | Small |
