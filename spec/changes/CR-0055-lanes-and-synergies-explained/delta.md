@@ -18,7 +18,7 @@ None.
   - **S5** Given the examples, then their champions are real and their players and numbers are marked as invented.
   - **S6** Given the topic "Lanes", then the example follows one lane from the stored games of two champions to the call on the map, and one line says what a clearly won lane is worth for the game.
   - **S7** Given the topic "Synergies", then the example follows one pair from its games to "together", and one line says how a pair against a pair is worked out.
-  - **S8** Given "What it does not know" of the lanes, then it names what was tested and did not hold: a won lane as a reason to win the whole game, and champions that outscale.
+  - **S8** Given "What it does not know" of the lanes, then it names what was tested and did not hold: champions that often win their lane do not win more matches (49 to 51%), and outscaling is a tendency without proof.
 
 ## REMOVED
 
