@@ -7,7 +7,7 @@ None.
 ## MODIFIED
 
 ### STAT-002 Which games count
-- **Status:** draft · **Priority:** MVP · **Since:** CR-0002
+- **Status:** approved · **Priority:** MVP · **Since:** CR-0002
 - **Requirement:** THE SYSTEM SHALL count only finished games of the ranked queues (solo, flex, Ranked 5s) and games with a tournament code.
 - **Rationale:** Boss, 2026-12-27: "Ranked only." Boss, 2026-12-29: Ranked 5s and the tournament games as well, "just so we have all together".
 - **Scenarios:**
@@ -18,7 +18,7 @@ None.
   - **S5** Given a stored game of a queue the app does not know, then it is not counted, and everything else works.
 
 ### STAT-024 Highest rank
-- **Status:** draft · **Priority:** MVP · **Since:** CR-0016
+- **Status:** approved · **Priority:** MVP · **Since:** CR-0016
 - **Requirement:** THE SYSTEM SHALL show at the top of SCR-overview the highest rank of the chosen accounts in the chosen queue.
 - **Rationale:** The boss, 2026-12-28: "I like the highest rank to be displayed, it just looks good"; 2026-12-29: "Solo chosen: show the solo rank. Flex chosen: the flex rank. None chosen: the highest."
 - **Scenarios:**
@@ -30,7 +30,7 @@ None.
   - **S6** Given "Tournament", which has no rank, then the highest rank of any queue is shown.
 
 ### ACC-007 What an account box shows
-- **Status:** draft · **Priority:** MVP · **Since:** CR-0002
+- **Status:** approved · **Priority:** MVP · **Since:** CR-0002
 - **Requirement:** THE SYSTEM SHALL show for each account its current name and its rank in the queue that is chosen on the page.
 - **Rationale:** Mockup. The boss, 2026-12-29: the rank follows the queue.
 - **Scenarios:**
@@ -40,7 +40,7 @@ None.
   - **S4** Given an account in Gold II in solo and Platinum IV in flex, then its box shows "G2" with "Solo", "P4" with "Flex" and "P4" with "All queues", and all its ranks can be read there.
 
 ### ACC-009 Newest matches first
-- **Status:** draft · **Priority:** MVP · **Since:** CR-0002
+- **Status:** approved · **Priority:** MVP · **Since:** CR-0002
 - **Requirement:** WHILE matches are being loaded, THE SYSTEM SHALL load the newest first and use each one as soon as it is stored.
 - **Rationale:** A first load of 1,000 matches takes about 20 minutes. The app must be useful long before it ends.
 - **Scenarios:**

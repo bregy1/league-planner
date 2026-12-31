@@ -1,6 +1,6 @@
 # CR-0032 Every queue that counts, with its own rank
 
-- **Type:** change · **Status:** draft · **Opened:** 2026-12-31
+- **Type:** change · **Status:** approved · **Opened:** 2026-12-31
 - **Intent:** Ranked 5s and tournament games count like solo and flex, and the rank on a page is the one of the chosen queue.
 
 ## Why
@@ -42,3 +42,4 @@ The boss, 2026-12-29: "Solo chosen: show the solo rank. Flex chosen: the flex ra
 ## History
 
 - 2026-12-31 opened as a draft
+- 2026-12-31 approved: the notes of the boss of 2026-12-29 ask for exactly this
