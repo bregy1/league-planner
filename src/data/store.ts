@@ -331,6 +331,8 @@ function createStore(sqlite: Database.Database): Store {
   const lastGames = new Map<string, { accountIds: string[]; games: Game[] }>()
   /** The results against the champions of an enemy: the same on every page about both teams, and at every step of a draft. */
   const lastMet = new Map<string, { accountIds: string[]; met: GameAgainst[] }>()
+  /** Asked for with every state of the app, for one account after the other. */
+  const lastSolo = new Map<string, SoloRecord>()
   let lastSeason: number | null | undefined
   let lastCount: number | undefined
   let lastChampions: Champion[] | undefined
@@ -344,6 +346,7 @@ function createStore(sqlite: Database.Database): Store {
     answersAsOf = changes
     lastGames.clear()
     lastMet.clear()
+    lastSolo.clear()
     lastSeason = lastCount = lastChampions = undefined
   }
 
@@ -357,6 +360,7 @@ function createStore(sqlite: Database.Database): Store {
     write()
     answersAsOf = changesSoFar()
     if (matches) lastSeason = lastCount = lastChampions = undefined
+    for (const id of accountIds) lastSolo.delete(id)
     for (const kept of [lastGames, lastMet]) {
       for (const [key, last] of kept) if (accountIds.some((id) => last.accountIds.includes(id))) kept.delete(key)
     }
@@ -761,16 +765,19 @@ function createStore(sqlite: Database.Database): Store {
         .all()
     },
     async soloRecords(accountIds) {
+      forgetOldAnswers()
+      const unknown = accountIds.filter((id) => !lastSolo.has(id))
       const rows = db
         .select({ accountId: matchPlayer.accountId, games: count(), wins: sql<number>`sum(${matchPlayer.win})` })
         .from(matchPlayer)
         .innerJoin(match, eq(match.id, matchPlayer.matchId))
         // spec: ACC-015.S8 — flex never counts here.
-        .where(and(inArray(matchPlayer.accountId, accountIds), eq(match.queueId, SOLO_QUEUE), eq(match.outcome, 'finished')))
+        .where(and(inArray(matchPlayer.accountId, unknown), eq(match.queueId, SOLO_QUEUE), eq(match.outcome, 'finished')))
         .groupBy(matchPlayer.accountId)
         .all()
       const found = new Map(rows.map(({ accountId, games, wins }) => [accountId, { games, wins }]))
-      return new Map(accountIds.map((id) => [id, found.get(id) ?? { games: 0, wins: 0 }]))
+      for (const id of unknown) lastSolo.set(id, found.get(id) ?? { games: 0, wins: 0 })
+      return new Map(accountIds.map((id) => [id, lastSolo.get(id)!]))
     },
     async progress(accountIds) {
       const jobs = (condition: ReturnType<typeof lt>) =>

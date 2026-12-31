@@ -267,7 +267,7 @@ What each champion can do (crowd control, engage, front line, poke, enchanter, l
 
 ## Synergies
 
-Notes: `notes/2026-12-31-synergies.md`. A clickable preview comes first — next
+Notes: `notes/2026-12-31-synergies.md`, and what holds in the numbers in `notes/2026-12-31-synergies-tested.md`. The clickable preview is `design/mockups/synergies.html`; the boss has not seen it yet
 
 - Who played together in solo and flex, with the win rate of each player and of each duo
 - What a team of champions has and what it lacks, and what the last pick should add; part of the draft tool as well
