@@ -7,7 +7,7 @@ The boss, 2026-12-31. Nothing is investigated or decided yet.
 Two parts:
 
 1. **Before the game starts** (champion select): this is the breaking feature, see the points below.
-2. **Once the game has started:** a small and fast overview of all players, with an OP.GG link for each, just in case.
+2. **Once the game has started:** a small and fast overview of all players, with an OP.GG link and the live game page of Porofessor for each, just in case. Porofessor goes wherever OP.GG is linked. How its addresses are built is still to check.
 
 For the first part:
 
