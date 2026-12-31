@@ -33,9 +33,11 @@ const names = (rows: ReturnType<typeof run>['general']) => rows.map(({ champion,
 const jungle = (name: string) => [{ role: 'JUNGLE' as const, champion: named(name) }]
 
 describe('the blind pick', () => {
-  it('@spec CNTR-017.S3 CNTR-017.S7 blind first, wait last, within each the best total; without numbers at the end', () => {
+  it('@spec CNTR-017.S3 CNTR-017.S7 the best total first, whatever it is called; without numbers at the end', () => {
     const { general } = run()
-    expect(names(general)).toEqual(['Calmer blind', 'Calm blind', 'Middle ok', 'Wild wait', 'Rare few', 'Unknown none'])
+    expect(names(general)).toEqual(['Middle ok', 'Wild wait', 'Calmer blind', 'Calm blind', 'Rare few', 'Unknown none'])
+    const totals = general.slice(0, 4).map(({ total }) => total!)
+    expect(totals).toEqual(totals.toSorted((a, b) => b - a))
     for (const row of general.slice(-2)) expect(row).toMatchObject({ total: null, blind: null, chance: null })
   })
 
@@ -55,11 +57,17 @@ describe('the blind pick', () => {
   })
 
   it('@spec CNTR-017.S5 with nothing safe there is no good one, and the highest total loses least', () => {
-    const { mine } = run({ pool: [member('Middle', 50), member('Wild', 70)] })
+    const { mine } = run({ pool: [member('Wild', 70), member('Rare', 60)] })
     expect(mine.find(isGoodBlind)).toBeUndefined()
-    expect(mine.map(({ champion }) => champion.name)).toEqual(['Middle', 'Wild'])
     expect(losesLeast(mine)!.champion.name).toBe('Wild')
     expect(losesLeast(run({ pool: [] }).mine)).toBeUndefined()
+  })
+
+  it('@spec CNTR-017.S4 the best total is recommended, also when another one is countered less; one that waits never is', () => {
+    // Countered less often, but clearly worse with everything added up.
+    const { mine } = run({ pool: [member('Calm', 48), member('Middle', 60), member('Wild', 80)] })
+    expect(names(mine)).toEqual(['Wild wait', 'Middle ok', 'Calm blind'])
+    expect(mine.find(isGoodBlind)!.champion.name).toBe('Middle')
   })
 
   it('@spec CNTR-017.S4 my own results are those of the pool, without how strong the champion is for everybody', () => {
