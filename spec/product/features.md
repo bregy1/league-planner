@@ -267,10 +267,12 @@ What each champion can do (crowd control, engage, front line, poke, enchanter, l
 
 ## Synergies
 
-Notes: `notes/2026-12-31-synergies.md`, and what holds in the numbers in `notes/2026-12-31-synergies-tested.md`. The clickable preview is `design/mockups/synergies.html`; the boss has not seen it yet
+Notes: `notes/2026-12-31-synergies.md`, and what holds in the numbers in `notes/2026-12-31-synergies-tested.md`. The clickable preview is `design/mockups/synergies.html`; the boss has not seen it yet. Decided on 2026-12-31: a section of its own beside Teams and Matches, not a tab of the comparison
 
+- Champions that go well together, and pairs that answer other pairs: always a minimum number of them, with a mark how sure each is
+- Labels that go together and labels that answer other labels, also one that needs two
 - Who played together in solo and flex, with the win rate of each player and of each duo
-- What a team of champions has and what it lacks, and what the last pick should add; part of the draft tool as well
+- What a team of champions has and what it lacks, and what the last pick should add; part of the matches as well, for our picks and for what the enemies may still take
 
 ## Ideas parking lot
 

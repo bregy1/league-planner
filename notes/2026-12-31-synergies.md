@@ -28,3 +28,12 @@ The boss, 2026-12-31: "I will edit it on app release. Ideally in its proper page
 - A page where the labels of every champion can be seen and changed. What the app worked out from Riot's data is the start, and a change by hand wins and stays, also after a new patch.
 - Stored on this PC at first. With the shared database (ADR-0008) the changes are the same for all five.
 - It replaces checking the seven lists of `2026-12-29-champion-lists.md` by hand.
+
+## Synergies as a section of their own (the boss, 2026-12-31, later)
+
+- A whole section "Synergies", beside Teams and Matches, as a general feature. SCR-facts (Face-off) needs no tab for it.
+- The matches then use it: for our own recommendations, and for what the enemies might pick because it goes well with what they have.
+- The hard part is a good overview. Pairs of champions flood the list: "using high treshold means list gets super small, and vice versa it shows too much". So a minimum number of pairs is always shown.
+- Pairs can counter pairs. Labels can counter labels, or "one label needs 2 labels to be countered". The labels the app has already may be the start, with new ones built on them.
+- It depends on the actual spells, which makes it hard. "So maybe we could calculate something on winrate?"
+- To look up: whether an established method exists that can be used here.
