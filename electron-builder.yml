@@ -1,0 +1,47 @@
+# The installer and the updates. spec: SET-023, SET-024 (ADR-0013)
+# Build: npm run dist. Publishing is done by hand, see README.md.
+
+# Windows knows the installed app by this. Changing it would install a second app beside the first.
+appId: io.github.bregy1.league-team-planner
+
+directories:
+  output: dist
+  buildResources: build
+
+# Only what the program needs: the built code and the steps that convert the data. The libraries that the built code
+# does not hold already are added by electron-builder itself (`dependencies` in package.json).
+files:
+  - out/**
+  - drizzle/**
+  - package.json
+  # better-sqlite3 comes with its compiled file for Windows; its sources and the files for other systems stay out.
+  - "!node_modules/better-sqlite3/{deps,src}/**"
+  - "!node_modules/better-sqlite3/binding.gyp"
+  - "!node_modules/better-sqlite3/prebuilds/{darwin,linux,linuxmusl}-*.node"
+  - "!node_modules/better-sqlite3/prebuilds/win32-arm64.node"
+  - "!node_modules/node-addon-api/**"
+  - "!**/*.map"
+
+# Nothing is compiled on this PC: the compiled file above fits Electron as it is.
+npmRebuild: false
+
+win:
+  target:
+    - target: nsis
+      arch: x64
+  icon: build/icon.ico
+
+nsis:
+  # One click, for this Windows user only, no admin rights.
+  oneClick: true
+  perMachine: false
+  # The data of the player stay when the app is removed.
+  deleteAppDataOnUninstall: false
+  # Without spaces, so that the name of the file in the release is the one that latest.yml names.
+  artifactName: League-Team-Planner-Setup-${version}.${ext}
+
+publish:
+  provider: github
+  owner: bregy1
+  repo: league-planner
+  releaseType: release

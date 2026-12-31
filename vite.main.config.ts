@@ -7,6 +7,8 @@ export default defineConfig({
     outDir: 'out/main',
     emptyOutDir: true,
     target: 'node24',
-    rollupOptions: { output: { format: 'es', entryFileNames: 'main.js' } },
+    // electron-updater stays outside without being looked for: only the installed app loads it, and `npm start` also
+    // works where it is not installed. spec: SET-024.S5
+    rollupOptions: { external: ['electron-updater'], output: { format: 'es', entryFileNames: 'main.js' } },
   },
 })

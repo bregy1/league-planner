@@ -1,12 +1,13 @@
 import { Fragment, type ReactNode, type Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { QueueName } from '../core/match'
-import type { Account, SourceStatus, Status, SyncState } from '../core/types'
+import type { Account, SourceStatus, Status, SyncState, UpdateState } from '../core/types'
 import { Accounts } from './Accounts'
 import { KeyForm } from './KeyForm'
 import { PageSymbol } from './PageSymbol'
 import { SyncStatus } from './SyncStatus'
 import { ago, wholeNumber } from './time'
+import { UpdateReady } from './Updates'
 import { useNow } from './useNow'
 
 /** spec: SCOUT-021 */
@@ -44,6 +45,7 @@ interface Props {
   live: ReactNode
   status: Status
   sync: SyncState
+  update: UpdateState
   locale: string
   accounts: Account[]
   /** The queue filter of the page. spec: ACC-007 */
@@ -63,7 +65,7 @@ interface Props {
 
 /** SCR-shell. spec: SET-003, SET-005, SET-012, SET-021, SCOUT-021 */
 export function Shell(props: Props) {
-  const { page, hidden, inTab, onPage, area, onArea, live, status, sync, locale, accounts, queue, highlighted, keyRejected, onSelect, onAdd, notice, main, profileAccounts, children } = props
+  const { page, hidden, inTab, onPage, area, onArea, live, status, sync, update, locale, accounts, queue, highlighted, keyRejected, onSelect, onAdd, notice, main, profileAccounts, children } = props
   const { t } = useTranslation()
   const entry = (target: Page, className?: string) => (
     <button
@@ -119,6 +121,7 @@ export function Shell(props: Props) {
           <SourceLine key={source.source} source={source} />
         ))}
         <SyncStatus sync={sync} locale={locale} />
+        <UpdateReady update={update} />
         <span className="statusLinks">
           <button type="button" disabled={sync.running} onClick={() => void window.api.update()}>
             {t('sync.start')}

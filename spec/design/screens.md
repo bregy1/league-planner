@@ -64,6 +64,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **waiting for Riot:** remaining waiting time in the status bar
   - **key expired:** notice with key field above every page
   - **offline:** the status bar says so; everything else stays usable
+  - **a newer version has arrived:** the status bar says `update.ready` "Version x is ready" with "Restart"; "Restarting" while the match that is being loaded is stored (SET-024)
   - **many accounts:** from the point where they no longer fit, only the list of accounts scrolls
 - **Notes for design:** moving and removing an account sit in a small menu on the box, so both work by keyboard. The window cannot be narrower than 960, because the table of recent games needs that.
 
@@ -286,7 +287,8 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 - **Purpose:** change the key and the storage folder, see the sources in detail, read the Riot notice.
 - **Requirements:** SET-002, SET-005, SET-006, SET-009, SET-014, SET-017, SET-021, SET-022, ASK-007
 - **States:**
-  - **default:** last four characters of the key with "Replace"; where the data is and what a backup is for, with a button that opens the folder; the own AI; a tick for the page "Statistics"; list of sources with last success, and the last error of those that fail; the buttons to the log file and "Copy for an AI"; notice
+  - **default:** last four characters of the key with "Replace"; where the data is and what a backup is for, with a button that opens the folder; the own AI; a tick for the page "Statistics"; list of sources with last success, and the last error of those that fail; the buttons to the log file and "Copy for an AI"; "Updates" with the version, the last check and "Check now" (SET-024); notice
+  - **checking, loading a version, check failed:** a line below "Check now"; started from the source: a sentence in place of the check
   - **own AI, none connected:** who pays and that nothing is sent without a click; Claude, OpenAI, a program on this PC or "Other", which fills in the address; address, key, "Check and save"; an address without a list of models: a field for the name of the model and "Save without a check"
   - **own AI connected:** whose it is, address, last four characters of the key, "Replace", "Remove", and the choice of the model, which has no default
   - **error:** as in SCR-setup; for the own AI in plain words what was refused, and that nothing was stored

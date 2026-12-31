@@ -66,15 +66,20 @@ export function createLocation(home: string) {
 export type Location = ReturnType<typeof createLocation>
 
 /** What the app would do with a folder the player chose. Changes nothing. spec: SET-009, SET-010.S4 */
-export function lookAt(chosen: string, home: string, current: string | null, where = whereIs): FolderChoice {
+export function lookAt(chosen: string, home: string, current: string | null, where = whereIs, program: string | null = null): FolderChoice {
   // spec: A-47 — asked first, because a network that does not answer would keep the player waiting.
   if (chosen.startsWith('\\\\') || where(chosen).startsWith('\\\\')) return { kind: 'network' }
   if (isInside(where(chosen), where(home))) return { kind: 'notAllowed' }
+  // spec: SET-023.S3 — the installer empties this folder when it updates or uninstalls.
+  const inProgram = (folder: string) => program !== null && (sameFolder(folder, where(program)) || isInside(folder, where(program)))
+  if (inProgram(where(chosen))) return { kind: 'inProgram' }
   const isHome = sameFolder(where(chosen), where(home))
   let folder = isHome ? home : chosen
   try {
     const asItIs = isHome || basename(chosen) === OWN_FOLDER || holdsData(chosen) || readdirSync(chosen).length === 0
     if (!asItIs) folder = join(chosen, OWN_FOLDER)
+    // A folder with the name of the program may be the one it is installed in.
+    if (!asItIs && inProgram(join(where(chosen), OWN_FOLDER))) return { kind: 'inProgram' }
     if (current !== null && sameFolder(where(folder), where(current))) return { kind: 'same' }
     if (!holdsData(folder)) return { kind: 'free', folder, canMove: current !== null }
     const times = ['', '-wal'].map((end) => statSync(dataFile(folder) + end, { throwIfNoEntry: false })?.mtimeMs ?? 0)

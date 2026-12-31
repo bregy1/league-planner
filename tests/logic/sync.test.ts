@@ -649,3 +649,25 @@ it('@spec STAT-002.S5 a queue that Riot does not have, or one the app does not k
   expect(sync).toMatchObject({ stored: 3, open: 0, running: false, failed: false })
   expect(Object.keys(accounts[0]!.ranks).toSorted()).toEqual(['flex', 'solo'])
 })
+
+it('@spec SET-024.S2 before a restart for an update the match on its way is stored, and loading goes on afterwards', async () => {
+  play(world.riot.player('Rowan'), 10)
+  let finished: Promise<void> | undefined
+  world.answered = () => {
+    if (world.riot.matchRequests().length === 3) finished ??= world.sync.finish()
+  }
+  await world.add('Rowan#EUW')
+  await finished
+  expect(world.riot.matchRequests()).toHaveLength(3)
+  expect((await world.state()).sync).toMatchObject({ stored: 3, open: 7, running: false, failed: false })
+  // Nothing starts while the app is about to restart.
+  world.answered = undefined
+  world.sync.start()
+  await world.idle()
+  expect(world.riot.matchRequests()).toHaveLength(3)
+  // The installer could not be started.
+  world.sync.resume()
+  await world.idle()
+  expect((await world.state()).sync).toMatchObject({ stored: 10, open: 0 })
+  expect(new Set(world.riot.matchRequests()).size).toBe(world.riot.matchRequests().length)
+})

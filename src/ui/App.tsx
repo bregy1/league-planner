@@ -117,7 +117,7 @@ export function App() {
   if (!state) return null
   if (state.kind === 'dataProblem') return <DataProblem {...state} />
   const ready = state
-  const { keyEnd, keyRejected, locale, status, accounts, sync, storage, statistics } = ready
+  const { keyEnd, keyRejected, locale, status, accounts, sync, storage, statistics, update } = ready
   if (keyEnd === null) return <Setup folder={storage.folder} onSaved={() => setAdding(accounts.length === 0)} />
 
   function select(ids: string[]) {
@@ -178,6 +178,7 @@ export function App() {
       onArea={(next) => go(last[next])}
       status={status}
       sync={sync}
+      update={update}
       locale={locale}
       accounts={accounts}
       queue={queue}
@@ -251,7 +252,7 @@ export function App() {
         </TeamTabs>
       )}
       {page === 'settings' && (
-        <Settings {...{ keyEnd, keyRejected, storage, statistics, locale }} sources={status.sources} />
+        <Settings {...{ keyEnd, keyRejected, storage, statistics, update, locale }} sources={status.sources} />
       )}
       {adding && (
         <AddAccount

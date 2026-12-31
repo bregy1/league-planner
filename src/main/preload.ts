@@ -101,6 +101,8 @@ const api: Api = {
   dismissCrash: () => ipcRenderer.invoke('dismissCrash'),
   openedScreen: (screen) => ipcRenderer.invoke('openedScreen', screen),
   reportError: (name, stack, fatal) => ipcRenderer.invoke('reportError', name, stack, fatal ?? false),
+  checkForUpdate: () => ipcRenderer.invoke('checkForUpdate'),
+  restartForUpdate: () => ipcRenderer.invoke('restartForUpdate'),
   onChange(listener) {
     const handler = () => listener()
     ipcRenderer.on('changed', handler)

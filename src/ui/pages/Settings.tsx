@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useCopied } from '../useCopied'
 import { useTranslation } from 'react-i18next'
-import type { AppState, SourceStatus } from '../../core/types'
+import type { AppState, SourceStatus, UpdateState } from '../../core/types'
 import { DataPlace } from '../DataPlace'
 import { KeyForm } from '../KeyForm'
 import { OwnAiSettings } from '../OwnAi'
@@ -11,6 +11,7 @@ import { SortHeading, useSorting } from '../SortHeading'
 import { StorageFolder } from '../StorageFolder'
 import { Tick } from '../Tick'
 import { dateTime } from '../time'
+import { UpdateSettings } from '../Updates'
 
 interface Props {
   keyEnd: string
@@ -20,11 +21,12 @@ interface Props {
   storage: Extract<AppState, { kind: 'ready' }>['storage']
   /** The page Statistics is in the sidebar. */
   statistics: boolean
+  update: UpdateState
   locale: string
 }
 
-/** SCR-settings. spec: SET-002, SET-005, SET-006, SET-009, SET-014, SET-017, SET-021, SET-022, ASK-007 */
-export function Settings({ keyEnd, keyRejected, sources, storage, statistics, locale }: Props) {
+/** SCR-settings. spec: SET-002, SET-005, SET-006, SET-009, SET-014, SET-017, SET-021, SET-022, SET-024, ASK-007 */
+export function Settings({ keyEnd, keyRejected, sources, storage, statistics, update, locale }: Props) {
   const { t } = useTranslation()
   const [copied, copy] = useCopied()
   const [mode, setMode] = useState<'view' | 'replace' | 'saved'>('view')
@@ -114,6 +116,7 @@ export function Settings({ keyEnd, keyRejected, sources, storage, statistics, lo
         </div>
         <p role="status">{copied && t('settings.log.copied')}</p>
       </section>
+      <UpdateSettings update={update} />
       <section className="panel">
         <h2>{t('settings.notice.title')}</h2>
         <p className="notice">{t('settings.notice.text')}</p>

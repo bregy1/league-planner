@@ -667,6 +667,18 @@ h1:focus-visible {
   gap: 8px;
   margin-inline-start: auto;
 }
+.updateReady {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.updateReady button {
+  height: 22px;
+  padding: 0 8px;
+  font-family: 'IBM Plex Sans', sans-serif;
+  font-size: 12px;
+  border-color: var(--accent);
+}
 .statusLinks button {
   display: flex;
   align-items: center;

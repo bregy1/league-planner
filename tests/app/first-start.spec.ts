@@ -191,6 +191,7 @@ test('@spec NFR-SEC-001.S3 a redirect does not carry the key to another address'
   other.server.close()
 })
 
+// GitHub is asked for a newer version only by the installed app (tests/logic/update.test.ts, SET-024.S5).
 test('@spec NFR-PRIV-001.S1 SET-002.S3 the app contacts only Riot and Data Dragon', async () => {
   const started = await launch(folder)
   running.push(started)
