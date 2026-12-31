@@ -74,9 +74,9 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 
 ### SCR-overview Overview
 - **Purpose:** how am I doing, over all accounts?
-- **Requirements:** STAT-001 to STAT-009, STAT-011, STAT-020, STAT-021, STAT-024, STAT-025, ACC-009, ACC-015
+- **Requirements:** STAT-001 to STAT-009, STAT-011, STAT-020, STAT-021, STAT-024, STAT-025, STAT-027, ACC-009, ACC-015
 - **States:**
-  - **default:** filters for period and queue at the top; win rate, key numbers and highest rank on the picture of the most played champion; solo, flex and roles; seven of the most played champions with their mastery, or all; table of recent games; beside every KDA the kills, deaths and assists
+  - **default:** filters for period and queue at the top; win rate, key numbers and highest rank on the picture of the most played champion; solo, flex and roles; seven of the most played champions with their mastery, or all; below them one row with the best champions (CR-0034); table of recent games; beside every KDA the kills, deaths and assists
   - **nothing matches the filters:** `stat.empty.filtered` with a button to show all games
   - **empty:** the four cases of STAT-006, and "no games loaded yet" when the last update could not load any
   - **loading:** numbers of what is already there, with "100 of 1,000 loaded"

@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import type { GameOptions } from '../fakeRiot'
 import { addAccount, firstKey, launch, newFolder, startFakeRiot, updated } from './helpers'
 import { withGames } from './seed'
+import { shoot } from './teamSeed'
 
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
@@ -69,6 +70,27 @@ test('@spec STAT-011.S1 STAT-011.S3 STAT-011.S4 the most played champions can be
   await expect(most.locator('tbody tr')).toHaveCount(9)
   await most.locator('button.champion').last().click()
   await expect(page.getByRole('main').locator('header').first()).toContainText('2 games')
+  await stop()
+})
+
+test('@spec STAT-027.S1 STAT-027.S2 STAT-027.S3 STAT-027.S4 STAT-027.S5 the best champions stand in a row of their own, few games count little', async () => {
+  const won = (championId: number, wins: number, games: number, queue = 420) => Array.from({ length: games }, (_, i) => ({ championId, queue, win: i < wins, minutes: 14 }))
+  const { app, page, stop } = await withGames([...won(103, 24, 40), ...won(222, 8, 12, 440), ...won(122, 5, 5), ...won(64, 8, 35)])
+  const best = page.getByRole('region', { name: 'Best champions' })
+  await expect(best.getByRole('listitem')).toHaveText(['Ahri60.0% 40 games', 'Jinx66.7% 12 games'])
+  await expect(best.getByRole('heading')).toHaveAttribute('title', /^By win rate\. Few games count little/)
+  // Below the tables, not beside the most played ones.
+  const [table, row, last] = await Promise.all(['Most played', 'Best champions', 'Recent games'].map((name) => page.getByRole('region', { name }).boundingBox()))
+  expect(row!.y).toBeGreaterThanOrEqual(table!.y + table!.height)
+  expect(last!.y).toBeGreaterThanOrEqual(row!.y + row!.height)
+  await shoot(app, page, 'best-champions')
+
+  // Nothing is above the average of a single champion.
+  await page.getByLabel('Queue').selectOption('Flex')
+  await expect(best).toHaveCount(0)
+  await page.getByLabel('Queue').selectOption('All queues')
+  await best.getByRole('button', { name: 'Ahri' }).click()
+  await expect(page.getByRole('main').locator('header').first()).toContainText('40 games')
   await stop()
 })
 

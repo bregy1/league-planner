@@ -129,6 +129,8 @@
   "stat.unknown": "für diese Spiele nicht bekannt",
   "stat.part_one": "aus {{n}} von {{all}} Spiel",
   "stat.part_other": "aus {{n}} von {{all}} Spielen",
+  "stat.best": "Beste Champions",
+  "stat.best.meaning": "Nach Siegrate. Wenige Spiele zählen wenig: Jeder Champion wird zum Durchschnitt dieser Spiele gezogen, seine eigenen Spiele zählen ab 50 zur Hälfte. Ab 10 Spielen.",
   "stat.mostPlayed": "Meistgespielt",
   "stat.mostPlayed.all": "Alle {{n}} zeigen",
   "stat.mostPlayed.fewer": "Weniger zeigen",

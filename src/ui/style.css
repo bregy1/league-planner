@@ -1663,6 +1663,42 @@ h3 {
 }
 /* Only for screen readers. What is said stays in the page, so that every change in it is read out. */
 .roleSymbol > span,
+/* One quiet row between the tables and the last games. */
+.bestChampions {
+  --panel: #14263a;
+  display: flex;
+  align-items: center;
+  gap: 6px 22px;
+  padding: 8px 14px;
+}
+.bestChampions h2 {
+  flex: none;
+  margin: 0;
+}
+.bestChampions ol {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bestChampions li {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.bestChampions .dim {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+@media (max-width: 1099px) {
+  .bestChampions {
+    display: grid;
+  }
+}
 .said {
   position: absolute;
   width: 1px;

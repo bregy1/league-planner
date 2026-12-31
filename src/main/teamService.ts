@@ -51,7 +51,7 @@ export function createTeamService({ store, riot, sync, teamLoad, counterLoad, cl
   async function byMastery({ accounts }: Member): Promise<TopChampion[]> {
     const points = await store.mastery(accounts.map(({ id }) => id))
     const found: TopChampion[] = []
-    for (const [id, mastery] of [...points].sort((a, b) => b[1] - a[1]).slice(0, ON_CARD)) {
+    for (const [id, mastery] of [...points].sort((a, b) => b[1] - a[1]).slice(0, ON_CARD.least)) {
       const champion = await store.champion(id)
       if (champion) found.push({ champion: { id, name: champion.name }, games: 0, mastery })
     }

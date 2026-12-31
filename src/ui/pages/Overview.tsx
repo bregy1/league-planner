@@ -8,6 +8,7 @@ import { HighestRank } from '../HighestRank'
 import { Lead } from '../Lead'
 import { NoNumbers } from '../NoNumbers'
 import { PageBar, pictureAttempt, type OpensChampions, type PageProps } from '../PageBar'
+import { BestChampions } from '../BestChampions'
 import { ShortTable } from '../ShortTable'
 import { wholeNumber } from '../time'
 import { useAnswer } from '../useAnswer'
@@ -84,6 +85,7 @@ export function Overview({ onAllChampions, ...page }: Props) {
               />
             </section>
           </div>
+          <BestChampions {...{ played, attempt, locale }} onOpen={openChampion} />
           <GameList
             title={t('stat.recent')}
             games={data.recent}

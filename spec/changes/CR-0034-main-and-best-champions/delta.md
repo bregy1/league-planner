@@ -10,7 +10,7 @@
   - **S1** Given an average of 50%, a champion with 8 wins in 10 games and one with 60 wins in 100, then the second one stands first: each is pulled to the average of the shown games, and its own games count half at 50 (55.0 against 56.7).
   - **S2** Given a champion with fewer than 10 games, or one that is not above the average after this, then it is not in the row; without any champion left the row is not there.
   - **S3** Given a champion in the row, then it shows its picture, name, real win rate and number of games, and a hint on the row says how it is sorted.
-  - **S4** Given a period, a queue, a role or ticked accounts, then the row follows them as the rest of the page does.
+  - **S4** Given a period, a queue or ticked accounts, then the row follows them as the rest of the page does.
   - **S5** Given a click on a champion of the row, then SCR-champion opens as from the table of the most played ones.
 
 ## MODIFIED

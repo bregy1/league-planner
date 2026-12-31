@@ -173,6 +173,32 @@ test('@spec SCOUT-032.S1 SCOUT-032.S2 SCOUT-032.S3 SCOUT-032.S5 SCOUT-032.S6 SCO
   await stop()
 })
 
+test('@spec SCOUT-032.S7 a player with five main champions has all of them on the card', async () => {
+  const often = (...champions: number[]) => champions.map((champion, i) => ({ champion, games: 44 - 3 * i, wins: 20 }))
+  const team: SeedTeam = {
+    ...{ kind: 'own', name: '' },
+    players: [
+      { name: 'Steinbock', role: 'TOP', games: often(AATROX, DARIUS, YASUO, WUKONG, LEE, JARVAN) },
+      { name: 'Murmel', role: 'JUNGLE', games: games(LEE, WUKONG, JARVAN) },
+      { name: 'Nino', role: 'MIDDLE', games: often(AHRI, ZED, LUX, YASUO) },
+    ],
+  }
+  const { app, page, stop } = await withSeed((folder, riot) => seedTeams(folder, riot, [team]))
+  await openTeamPage(page, 'Teams')
+  const icons = (name: string) => cardOf(ownTeam(page), name).locator('.teams-played').getByRole('listitem')
+  await expect(icons('Steinbock')).toHaveText([/^44/, /^41/, /^38/, /^35/, /^32/])
+  await expect(icons('Murmel')).toHaveCount(3)
+  await expect(icons('Nino')).toHaveCount(4)
+  await shots(app, page, 'cards-five')
+  for (const width of [1600, 1280, 1240, 960]) {
+    await resize(app, width, 800)
+    const [first, last, card] = await Promise.all([icons('Steinbock').first().boundingBox(), icons('Steinbock').last().boundingBox(), cardOf(ownTeam(page), 'Steinbock').boundingBox()])
+    expect(last!.y, `one row at ${width}`).toBe(first!.y)
+    expect(last!.x + last!.width, `inside the card at ${width}`).toBeLessThanOrEqual(card!.x + card!.width - 8)
+  }
+  await stop()
+})
+
 test('@spec SCOUT-031.S1 SCOUT-032.S2 SCOUT-032.S4 without an own team the next enemy is open, and without an enemy or a picture the cards stay calm', async () => {
   const first = await withSeed((folder, riot) => seedTeams(folder, riot, [LATER, NEXT]))
   await openTeamPage(first.page, 'Teams')

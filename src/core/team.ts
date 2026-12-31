@@ -122,8 +122,8 @@ export interface TopChampion {
   mastery: number | null
 }
 
-/** So many champions stand on the card of a player. spec: SCOUT-032 */
-export const ON_CARD = 3
+/** So many champions stand on the card of a player, and up to `most` when each has `often` games or more in the role. spec: SCOUT-032 */
+export const ON_CARD = { least: 3, most: 5, often: 30 }
 
 /** Those played most in the role; of two with as many games the one played last. `games` has the newest first. spec: SCOUT-032 */
 export function topChampions(games: Game[], role: Role | null): TopChampion[] {
@@ -134,7 +134,9 @@ export function topChampions(games: Game[], role: Role | null): TopChampion[] {
     if (known) known.games++
     else played.set(champion.id, { champion, games: 1, mastery: null })
   }
-  return [...played.values()].sort((a, b) => b.games - a.games).slice(0, ON_CARD)
+  return [...played.values()]
+    .sort((a, b) => b.games - a.games)
+    .filter(({ games }, place) => place < ON_CARD.least || (place < ON_CARD.most && games >= ON_CARD.often))
 }
 
 export interface TeamPlayer {

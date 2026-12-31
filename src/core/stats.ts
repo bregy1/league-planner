@@ -197,6 +197,20 @@ export function sortGroups(groups: Group[], column: SortColumn, descending: bool
 /** spec: STAT-014 */
 export const FEW = 10
 
+/** From `from` games on, at most `most`; the own games of a champion count half at `half`. spec: STAT-027, A-158 */
+const BEST = { most: 5, from: 10, half: 50 }
+
+/** Those a player wins most with, where few games say little. Only champions above the average of all these games. spec: STAT-027 */
+export function bestChampions(groups: Group[]): Group[] {
+  const sum = (of: (group: Group) => number) => groups.reduce((all, group) => all + of(group), 0)
+  const average = sum(({ wins }) => wins) / sum(({ games }) => games)
+  const pulled = ({ wins, games }: Group) => (wins + BEST.half * average) / (games + BEST.half)
+  return groups
+    .filter(({ wins, games }) => games >= BEST.from && wins / games > average)
+    .sort((a, b) => pulled(b) - pulled(a))
+    .slice(0, BEST.most)
+}
+
 /** spec: A-36 — the two enemies who matter for a role. The same pair is the same for both sides of it. */
 const DUO: Record<Role, [Role, Role]> = {
   TOP: ['TOP', 'JUNGLE'],

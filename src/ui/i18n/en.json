@@ -129,6 +129,8 @@
   "stat.unknown": "not known for these games",
   "stat.part_one": "from {{n}} of {{all}} game",
   "stat.part_other": "from {{n}} of {{all}} games",
+  "stat.best": "Best champions",
+  "stat.best.meaning": "By win rate. Few games count little: each champion is pulled to the average of these games, and its own games count half at 50. From 10 games on.",
   "stat.mostPlayed": "Most played",
   "stat.mostPlayed.all": "Show all {{n}}",
   "stat.mostPlayed.fewer": "Show fewer",
