@@ -16,7 +16,7 @@ Which champions go together, what answers them, and what does our team lack?
 ## Requirements
 
 ### SYN-001 A section of its own
-- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Status:** approved · **Priority:** MVP · **Since:** —
 - **Requirement:** THE SYSTEM SHALL offer the page SCR-synergies in the area Team, beside Teams and Matches, with champion pairs, answers to a pair, label rules and our players.
 - **Rationale:** The boss, 2026-12-31: "I want a whole 'synergies' section, one like 'teams' or 'matches'".
 - **Scenarios:**
@@ -25,7 +25,7 @@ Which champions go together, what answers them, and what does our team lack?
   - **S3** Given no own team, then pairs, answers and rules work, and "Our players" says what is missing.
 
 ### SYN-002 Champion pairs
-- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Status:** approved · **Priority:** MVP · **Since:** —
 - **Requirement:** THE SYSTEM SHALL list for two chosen roles the ten pairs that go best together, worked out as described above, and ten more on each click.
 - **Rationale:** The boss, 2026-12-31: "using high threshold means list gets super small, and vice versa it shows too much … I guess a minimum amount of shown pairs". A test with invented pairs: this order is wrong in 1 of 100 rows, the highest win rate in 40.
 - **Scenarios:**
@@ -37,18 +37,18 @@ Which champions go together, what answers them, and what does our team lack?
   - **S6** Given a pair is chosen, then the page shows the steps of its number, what answers it, and who of us can play it.
 
 ### SYN-003 Public numbers of pairs
-- **Status:** draft · **Priority:** MVP · **Since:** —
-- **Requirement:** THE SYSTEM SHALL load the public numbers of pairs from OP.GG in the background, one champion after the other, at most once for each patch.
-- **Rationale:** ADR-0003 has the source already; its interface offers them.
+- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Requirement:** THE SYSTEM SHALL load the public numbers of pairs for the champions of our pool and our team from OP.GG in the background, one request after the other, at most once for each patch.
+- **Rationale:** ADR-0003 has the source already; its interface offers them. One answer holds the ten most played partners of a champion in one other role (checked 2026-12-31), so a champion takes four requests. ADR-0003 allows only the champions of our pool and our team; for those of the enemy the boss has to decide.
 - **Scenarios:**
-  - **S1** Given champions our team or the next enemy knows, then these are loaded first.
-  - **S2** Given the loading is not done, then the page works with what is there and says how many champions are still to come.
+  - **S1** Given the team plays a match soon, then the champions its players use most come first; no champion is asked for that none of us plays.
+  - **S2** Given the loading is not done, then the page works with what is there and says how many champions are still to come. Given a pair was in the answer for one of its champions only, then it counts all the same.
   - **S3** Given no connection, then the numbers of the last load are used, with their patch.
   - **S4** Given the source refuses, then the page says so, and labels and rules work without it.
 - **Depends on:** CNTR-003
 
 ### SYN-004 Answers to a pair
-- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Status:** approved · **Priority:** MVP · **Since:** —
 - **Requirement:** WHEN the player chooses a pair of theirs, THE SYSTEM SHALL list ten pairs for us against it, by half of the sum of the four single matchups plus the points together.
 - **Rationale:** The boss, 2026-12-31: "countering pairs could be a thing, right?" Nobody publishes pair against pair. In 3,842 stored matches about half of what added-up matchups promise arrived (+4.7 of 10, 0.9 to 8.5).
 - **Scenarios:**
@@ -58,7 +58,7 @@ Which champions go together, what answers them, and what does our team lack?
   - **S4** Given "What we can play", then only pairs of known champions of two of our players are listed.
 
 ### SYN-005 Labels that answer labels
-- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Status:** approved · **Priority:** MVP · **Since:** —
 - **Requirement:** THE SYSTEM SHALL let the player add, change and remove rules of the form "they have one or two labels, we want one or two labels".
 - **Rationale:** The boss, 2026-12-31: "labels counter labels … or one label needs 2 labels to be countered".
 - **Scenarios:**
@@ -78,7 +78,7 @@ Which champions go together, what answers them, and what does our team lack?
 - **Depends on:** SCOUT-039
 
 ### SYN-007 What a team should have
-- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Status:** approved · **Priority:** MVP · **Since:** —
 - **Requirement:** THE SYSTEM SHALL check a team of champions for strong crowd control, somebody who starts fights, a front line, long range and mixed damage, and say what is missing.
 - **Rationale:** The boss, 2026-12-31: "every team should have cc, if laners don't have cc, the jungler should have".
 - **Scenarios:**
@@ -88,7 +88,7 @@ Which champions go together, what answers them, and what does our team lack?
   - **S4** Given a check, then it stands without points, because no effect was found in the stored matches; the page says that too.
 
 ### SYN-008 Our players together
-- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Status:** approved · **Priority:** MVP · **Since:** —
 - **Requirement:** THE SYSTEM SHALL show for every two players of the own team their ranked games together with the win rate, for solo and flex together or one of them, beside what both win anyway.
 - **Rationale:** The boss, 2026-12-31: "Player 1 and player 2 play together. They play 50 games and have 75% win rate on a duo. Show that."
 - **Scenarios:**
@@ -116,7 +116,7 @@ Which champions go together, what answers them, and what does our team lack?
   - **S2** Given Leona is 3 points behind, then the order stays, and the gap is a remark.
   - **S3** Given a reason from a rule, then it says "your rule" or "guides agree", never that it was measured.
   - **S4** Given two of our picks, then the row shows the points with each of them.
-  - **S5** Given no champion is ahead by 2 points, then DRAFT-013 holds as before; synergies alone never make a recommendation.
+  - **S5** Given no champion is ahead by 2.5 points, then DRAFT-013 holds as before; synergies alone never make a recommendation.
 - **Depends on:** DRAFT-012, DRAFT-013, SYN-002, SYN-005, SYN-007
 
 ### SYN-011 What would fit for them
