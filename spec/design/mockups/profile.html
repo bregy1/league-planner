@@ -153,6 +153,26 @@ tr.other > * { color: var(--ink-dim); background: repeating-linear-gradient(135d
 @container (max-width: 919px) { .gamebox .rolecol .champion > span:last-child { display: none; } }
 .acc .cut { display: inline-block; max-width: 100px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 .note { padding: 14px; color: var(--ink-dim); }
+/* Several accounts together: the same mark in every box, in a colour used for nothing else. */
+.sumOf { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 7px; font-size: 12px; font-weight: 500; color: #ffe9a8; background: #3d3310; border: 1px solid #b8962e; border-radius: 3px; white-space: nowrap; cursor: help; }
+.sumOf svg { width: 14px; height: 14px; }
+.id .sumOf { height: 24px; font-size: 13px; }
+.icon.many { color: #ffe9a8; background: #3d3310; border-color: #b8962e; } .icon.many svg { width: 32px; height: 32px; }
+.link { height: auto; padding: 0; color: inherit; background: none; border: 0; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 2px; } .link:hover { color: var(--ink); text-decoration-color: currentColor; }
+.ranks { padding: 4px 0; } .ranks li { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 0 10px; padding: 5px 12px; } .ranks li + li { border-top: 1px solid var(--line); }
+.ranks .crest { width: 34px; height: 29px; grid-row: span 2; } .ranks strong { font-size: 15px; font-weight: 600; line-height: 1.2; } .ranks .lp { font: 400 12px 'IBM Plex Mono', monospace; color: var(--ink-dim); text-align: end; } .ranks small { grid-column: 2 / -1; color: var(--ink-dim); }
+.gamebox.many .acc { display: table-cell; } .gamebox:not(.many) .acc { display: none; }
+@container (max-width: 639px) { .gamebox.many .gd { display: none; } }
+/* The table of all accounts. */
+.accounts { overflow-x: auto; container-type: inline-size; }
+@container (max-width: 1310px) { .p1 { display: none; } } @container (max-width: 1140px) { .panel .accounts td, .panel .accounts th { padding: 0 6px; } } @container (max-width: 1100px) { .p2 { display: none; } } @container (max-width: 940px) { .p3 { display: none; } } @container (max-width: 780px) { .accounts .share { width: 56px; } .accounts .faces { gap: 5px; } }
+ .accounts td, .accounts th { height: 40px; padding: 0 8px; } .accounts thead th { height: 28px; } .accounts tbody tr:hover { background: var(--raise); }
+.accounts .cell { display: inline-flex; align-items: center; gap: 6px; } .accounts .crest { width: 24px; height: 20px; } .accounts small { color: var(--ink-dim); }
+.accounts tr.out > * { color: var(--ink-mute); } .accounts tfoot > tr > * { height: 40px; font-weight: 600; background: #3d3310; border-top: 1px solid #b8962e; border-bottom: 0; } .accounts tfoot td.number { font-weight: 500; }
+.share { display: block; width: 88px; height: 5px; margin-top: 3px; margin-inline-start: auto; background: #ffffff14; border-radius: 2px; } .share i { display: block; height: 100%; background: var(--page); border-radius: 2px; }
+.wl b { font-weight: 500; } .wl .w { color: var(--won); } .wl .l { color: var(--lost); }
+.faces { display: inline-flex; gap: 8px; } .faces span { display: inline-flex; align-items: center; gap: 3px; font: 400 12px 'IBM Plex Mono', monospace; color: var(--ink-dim); }
+.matrix td, .matrix th { height: 32px; padding: 0 10px; } .matrix td.number small { margin-inline-start: 6px; } .matrix td.sum { background: #3d331066; } .matrix thead .sum { color: #ffe9a8; }
 @media (max-width: 1100px) { .shell { grid-template-columns: 180px minmax(0, 1fr); } .record .row { font-size: 36px; } .status { gap: 2px 12px; } }
 </style>
 </head>
@@ -277,7 +297,7 @@ function build(accounts) {
   return made
 }
 
-const S = { view: 'own', data: 'known', queue: 'all', period: 'season', off: [], sort: 'games', asc: false, all: false, other: false, normals: 'idle', done: 37, layout: 'beside' }
+const S = { view: 'own', data: 'known', queue: 'all', period: 'season', off: [], sort: 'games', asc: false, tab: 'profile', all: false, other: false, normals: 'idle', done: 37, layout: 'beside' }
 const PERIODS = { days30: ['30 days', NOW + DAY - 30 * DAY], days60: ['60 days', NOW + DAY - 60 * DAY], season: ['Season', START], all: ['All games', FIRST] }
 const QUEUE = { all: 'All', solo: 'Solo', flex: 'Flex', fives: 'Ranked 5s', tournament: 'Tournament' }
 const team = () => S.view === 'player'
@@ -290,7 +310,7 @@ const kda = (list) => sum(list, (g) => g.k + g.a) / Math.max(1, sum(list, (g) =>
 const avg = (list) => `${mean(list, (g) => g.k).toFixed(1)}/${mean(list, (g) => g.d).toFixed(1)}/${mean(list, (g) => g.a).toFixed(1)}`
 /* The best of the ticked accounts. */
 const best = (of) => ticked().map((a) => ({ a, r: of(a) })).filter(({ r }) => r).sort((x, y) => y.r.value - x.r.value)[0] ?? null
-const who = (a) => `${ticked().length > 1 || listed().length > 1 ? `${a.name} ` : ''}${a.smurf ? '<span class="smurf">smurf account</span>' : ''}`
+const who = (a) => `${a.smurf ? '<span class="smurf">smurf account</span>' : ''}`
 
 function rankCard(queue, games) {
   const known = S.data !== 'unknown'
@@ -320,7 +340,7 @@ function pastSeasons(queue) {
 function roles(games) {
   if (!games.length) return ''
   const list = Object.entries(Object.groupBy(games, (g) => g.role)).sort((a, b) => b[1].length - a[1].length)
-  return `<section class="panel roles" aria-label="Roles"><table><thead><tr><th>Role</th><th class="number">Games</th><th class="number">WR</th></tr></thead><tbody>${list.map(([r, g]) => `<tr><th scope="row"><span class="champion">${roleIcon(r)}<span>${RN[r]}</span></span></th><td class="number">${g.length}</td><td class="number">${rate(wins(g), g.length)}</td></tr>`).join('')}</tbody></table></section>`
+  return `<section class="panel roles" aria-label="Roles">${many() ? `<header><h2>Roles</h2>${mark()}</header>` : ''}<table><thead><tr><th>Role</th><th class="number">Games</th><th class="number">WR</th></tr></thead><tbody>${list.map(([r, g]) => `<tr><th scope="row"><span class="champion">${roleIcon(r)}<span>${RN[r]}</span></span></th><td class="number">${g.length}</td><td class="number">${rate(wins(g), g.length)}</td></tr>`).join('')}</tbody></table></section>`
 }
 const MASTERY_SAY = 'Mastery points count every mode, not only the games on this page'
 function champions(games, queue, mastery) {
@@ -335,7 +355,7 @@ function champions(games, queue, mastery) {
   const toggle = [['games', 'Most played', ''], ['mastery', 'Highest mastery', MASTERY_SAY]].map(([k, text, title]) => `<button data-k="sort ${k}" data-sort="${k}" title="${title}" aria-pressed="${S.sort === k}">${text}</button>`).join('')
   const more = groups.length > 8 ? `<button class="quiet end" data-k="all" data-all aria-expanded="${S.all}" style="color:var(--ink-head)">${S.all ? 'Top 8' : `All ${groups.length}`}</button>` : ''
   const rows = groups.slice(0, S.all ? 999 : 8).map((g) => `<tr><th scope="row">${pic(g.champion)}</th><td class="number">${g.n}</td><td class="number">${g.n ? rate(g.w, g.n, 0) : '–'}</td><td class="number">${g.n ? `${kda(g.list).toFixed(2)}<span class="score">${avg(g.list)}</span>` : '–'}</td><td class="number">${g.n ? plus(mean(g.list, (x) => x.gold)) : '–'}</td><td class="number" title="${MASTERY_SAY}">${points(pointsOf(g.champion))}</td></tr>`).join('')
-  return `<section class="panel champs champbox" aria-label="Champions"><header><h2>Champions</h2><span class="pickone" role="group" aria-label="Order">${toggle}</span>${more}</header>${groups.length ? `<div class="list ${S.all ? 'all' : ''}" data-k="list" ${S.all ? 'tabindex="0" role="region" aria-label="All champions"' : ''}><table><thead><tr><th>Champion</th>${head('games', 'Games')}${head('wr', 'WR', 'Win rate')}${head('kda', 'KDA', 'Kills and assists per death, with the average score')}${head('gd', 'GD@15', 'Gold difference to the lane opponent at 15 minutes')}${head('mastery', 'Mastery', MASTERY_SAY)}</tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="note">No games in this period.</p>'}</section>`
+  return `<section class="panel champs champbox" aria-label="Champions"><header><h2>Champions</h2>${mark()}<span class="pickone" role="group" aria-label="Order">${toggle}</span>${more}</header>${groups.length ? `<div class="list ${S.all ? 'all' : ''}" data-k="list" ${S.all ? 'tabindex="0" role="region" aria-label="All champions"' : ''}><table><thead><tr><th>Champion</th>${head('games', 'Games')}${head('wr', 'WR', 'Win rate')}${head('kda', 'KDA', 'Kills and assists per death, with the average score')}${head('gd', 'GD@15', 'Gold difference to the lane opponent at 15 minutes')}${head('mastery', 'Mastery', MASTERY_SAY)}</tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="note">No games in this period.</p>'}</section>`
 }
 /* Normals, ARAM and Arena: shown, never counted. */
 function others() {
@@ -356,14 +376,15 @@ function recent(games, queue) {
   const rows = [...games.slice(0, 14), ...(on && S.normals === 'loaded' ? others() : [])].sort((a, b) => b.at - a.at).slice(0, 14)
   const body = rows.map((g) => {
     const arena = g.other === 'Arena', result = arena ? `#${g.place}` : g.win ? 'W' : 'L'
-    return `<tr class="${g.other ? 'other' : g.win ? 'won' : 'lost'}"><td><span class="result" title="${arena ? `Place ${g.place}` : g.win ? 'Win' : 'Loss'}">${result}</span></td><td>${pic(g.champion)}</td><td class="foe">${g.foe ? `<span title="${g.foe}">${pic(g.foe)}</span>` : '–'}</td><td class="rolecol">${g.role ? `<span class="champion">${roleIcon(g.role)}<span>${RN[g.role]}</span></span>` : '–'}</td><td class="number">${g.k} / ${g.d} / ${g.a}</td><td class="number wide">${g.cs ? g.cs.toFixed(1) : '–'}</td><td class="number">${g.other ? '–' : plus(g.gold)}</td><td class="number wider">${g.other ? '–' : g.vision.toFixed(2)}</td><td>${g.other ? `<span class="mode" title="Not counted in any statistic">${g.other}</span>` : QUEUE[g.queue]}</td><td class="acc"><span class="cut" title="${g.account}">${g.account}</span></td><td class="number">${g.at >= NOW ? 'today' : when(g.at)}</td></tr>`
+    return `<tr class="${g.other ? 'other' : g.win ? 'won' : 'lost'}"><td><span class="result" title="${arena ? `Place ${g.place}` : g.win ? 'Win' : 'Loss'}">${result}</span></td><td>${pic(g.champion)}</td><td class="foe">${g.foe ? `<span title="${g.foe}">${pic(g.foe)}</span>` : '–'}</td><td class="rolecol">${g.role ? `<span class="champion">${roleIcon(g.role)}<span>${RN[g.role]}</span></span>` : '–'}</td><td class="number">${g.k} / ${g.d} / ${g.a}</td><td class="number wide">${g.cs ? g.cs.toFixed(1) : '–'}</td><td class="number gd">${g.other ? '–' : plus(g.gold)}</td><td class="number wider">${g.other ? '–' : g.vision.toFixed(2)}</td><td>${g.other ? `<span class="mode" title="Not counted in any statistic">${g.other}</span>` : QUEUE[g.queue]}</td><td class="acc"><span class="cut" title="${g.account}">${only({ name: g.account })}</span></td><td class="number">${g.at >= NOW ? 'today' : when(g.at)}</td></tr>`
   }).join('')
-  return `<section class="panel gamebox" aria-label="Recent games"><header><h2>Recent games</h2>${on && S.normals === 'loaded' ? '<small>Dashed modes are not counted</small>' : ''}${tick}</header>${line}${rows.length ? `<table><thead><tr><th title="Result">W/L</th><th>Champion</th><th class="foe">vs</th><th class="rolecol">Role</th><th class="number">K / D / A</th><th class="number wide">CS/min</th><th class="number">GD@15</th><th class="number wider">Vision/min</th><th>Queue</th><th class="acc">Account</th><th class="number">When</th></tr></thead><tbody>${body}</tbody></table>` : '<p class="note">No games in this period.</p>'}</section>`
+  return `<section class="panel gamebox ${many() ? 'many' : ''}" aria-label="Recent games"><header><h2>Recent games</h2>${mark()}${on && S.normals === 'loaded' ? '<small>Dashed modes are not counted</small>' : ''}${tick}</header>${line}${rows.length ? `<table><thead><tr><th title="Result">W/L</th><th>Champion</th><th class="foe">vs</th><th class="rolecol">Role</th><th class="number">K / D / A</th><th class="number wide">CS/min</th><th class="number gd">GD@15</th><th class="number wider">Vision/min</th><th>Queue</th><th class="acc">Account</th><th class="number">When</th></tr></thead><tbody>${body}</tbody></table>` : '<p class="note">No games in this period.</p>'}</section>`
 }
 
 function preview() {
   const options = (name, list, value) => `<select data-k="p ${name}" data-set="${name}">${list.map(([v, t]) => `<option value="${v}" ${v === value ? 'selected' : ''}>${t}</option>`).join('')}</select>`
   return `<strong>Only in this preview</strong><span class="pickone" role="group" aria-label="Page">${[['own', 'Own profile'], ['player', 'Player of a team']].map(([v, t]) => `<button data-k="v ${v}" data-view="${v}" aria-pressed="${S.view === v}">${t}</button>`).join('')}</span>
+  <span class="pickone" role="group" aria-label="Accounts shown">${[['one', 'One account'], ['many', 'Combined'], ['accounts', 'All accounts (idea)']].map(([v, t]) => `<button data-k="s ${v}" data-show="${v}" aria-pressed="${v === (S.tab === 'accounts' ? 'accounts' : many() ? 'many' : 'one')}">${t}</button>`).join('')}</span>
   <label>Player data ${options('data', [['known', 'past seasons known'], ['unknown', 'past seasons unknown'], ['unranked', 'unranked'], ['few', 'few games'], ['long', 'very long name, 5 accounts']], S.data)}</label>
   <label>Normals ${options('normals', [['idle', 'not loaded'], ['loading', 'loading'], ['loaded', 'loaded'], ['none', 'nothing found']], S.normals)}</label>
   <label>Recent games ${options('layout', [['beside', 'beside the left column'], ['full', 'over the full width']], S.layout)}</label>`
@@ -371,6 +392,43 @@ function preview() {
 function people() {
   const list = listed(), first = [...list].sort((a, b) => b.level - a.level)[0]
   document.getElementById('people').innerHTML = `<header><h2>Accounts</h2>${list.length > 1 ? '<button class="quiet" data-k="everyone" data-everyone>All</button>' : ''}</header><ul>${list.map((a) => { const on = !S.off.includes(a.name), r = rank(a.solo); return `<li class="who ${on ? '' : 'off'}"><input type="checkbox" data-k="tick ${a.name}" data-tick="${a.name}" ${on ? 'checked' : ''} aria-label="Count ${a.name}"><button class="name" data-k="just ${a.name}" data-just="${a.name}" title="Only ${a.name}">${a.name}</button><span style="font:400 12px 'IBM Plex Mono',monospace" title="${r ? `${r.name}, ${r.lp} LP, solo` : 'Unranked'}">${r ? r.short : '–'}</span><button class="dots" aria-label="More for ${a.name}">⋮</button><span class="more"><span>Level ${a.level}</span>${list.length > 1 && a === first ? '<span>main</span>' : ''}${a.smurf ? '<span class="smurf">smurf account</span>' : ''}</span></li>` }).join('')}</ul>${team() ? '' : '<button class="quiet">Add account</button>'}`
+}
+
+/* ---- Several accounts together, and the table of all accounts ---- */
+const MANY = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M10 3l7 3.6-7 3.6-7-3.6z"/><path d="M3 10.2l7 3.6 7-3.6M3 13.6l7 3.6 7-3.6"/></svg>'
+const many = () => ticked().length > 1
+const mark = (text = 'Combined') => (many() ? `<span class="sumOf" tabindex="0" title="${ticked().map((a) => a.name).join(', ')}">${MANY}${text}${text === 'Combined' ? ', ' : ' '}${ticked().length} accounts</span>` : '')
+const only = (a) => `<button class="link" data-k="only ${a.name}" data-just="${a.name}" title="Show only ${a.name}">${a.name}</button>`
+function combinedCard(queue, games) {
+  const of = ['all', 'tournament'].includes(queue) ? ['solo', 'flex', 'fives'] : [queue]
+  let lines = of.map((q) => [q, best((a) => rank(a[q]))]).filter(([, x]) => x)
+  /* Tournament games have no rank: the highest of any queue stays (STAT-024.S6). */
+  if (queue === 'tournament') lines = lines.sort((x, y) => y[1].r.value - x[1].r.value).slice(0, 1)
+  const list = lines.map(([q, { a, r }]) => `<li>${crest(r.tier)}<strong>${r.name}</strong><span class="lp">${r.lp} LP</span><small>${QUEUE[q]}, ${only(a)} ${a.smurf ? '<span class="smurf">smurf account</span>' : ''}</small></li>`).join('')
+  const n = games.length, w = wins(games), l = n - w
+  return `<section class="panel" aria-label="Highest ranks"><header><h2>Ranks</h2>${mark('Highest of')}</header>${list ? `<ul class="ranks">${list}</ul>` : `<p class="note" style="padding:8px 12px">No rank in this queue.</p>`}</section>
+  <section class="panel" aria-label="Record"><header><h2>Record</h2>${mark()}</header>${n ? `<div class="record" style="margin:0;border:0"><div class="row" role="group" aria-label="${w} wins, ${l} losses, win rate ${(100 * w / n).toFixed(1)}%, all accounts together"><span class="part w">${w}<small>wins</small></span><span class="dash">–</span><span class="part l">${l}<small>losses</small></span><span class="wr"><b>${rate(w, n)}</b>${n < 10 ? 'few games' : 'WR'}</span></div></div>` : '<div class="record none" style="margin:0;border:0">No games in this period.</div>'}</section>`
+}
+const minutes = (g) => 25 + ((g.k * 3 + g.a + g.d * 2) % 13)
+const hours = (list) => `${Math.round(sum(list, minutes) / 60)} h`
+/* An idea, not decided: every account of this player side by side. */
+function accountTable(games, queue) {
+  const all = listed(), inSum = ticked(), total = games.filter((g) => inSum.some((a) => a.name === g.account)).length
+  const rankCell = (text) => { const r = rank(text); return r ? `<span class="cell">${crest(r.tier, true)}<span>${r.name} <small>${r.lp} LP</small></span></span>` : '<small>–</small>' }
+  const wl = (list) => { const w = wins(list); return `<span class="wl"><b class="w">${w}</b> – <b class="l">${list.length - w}</b></span>` }
+  const faces = (list) => `<span class="faces">${Object.entries(Object.groupBy(list, (g) => g.champion)).sort((a, b) => b[1].length - a[1].length).slice(0, 3).map(([c, x]) => `<span title="${c}, ${x.length} games">${img(c)}${x.length}</span>`).join('')}</span>`
+  const role = (list) => { const [r, x] = Object.entries(Object.groupBy(list, (g) => g.role)).sort((a, b) => b[1].length - a[1].length)[0]; return `<span class="cell">${roleIcon(r)}<span>${RN[r]} <small>${Math.round(100 * x.length / list.length)}%</small></span></span>` }
+  const first = [...all].sort((a, b) => b.level - a.level)[0]
+  const rows = [...all].sort((a, b) => S.off.includes(a.name) - S.off.includes(b.name)).map((a) => {
+    const list = games.filter((g) => g.account === a.name), on = !S.off.includes(a.name), n = list.length
+    return `<tr class="${on ? '' : 'out'}"><th scope="row">${only(a)} <small>${a === first ? 'main' : ''}</small>${a.smurf ? '<span class="smurf">smurf account</span>' : ''}${on ? '' : ' <small>not ticked</small>'}</th><td class="number p1">${a.level}</td><td>${rankCell(a.solo)}</td><td class="p3">${rankCell(a.flex)}</td><td class="p2">${a.peak.solo ? `${rank(a.peak.solo[0]).name} <small>${a.peak.solo[1]}</small>` : '<small>–</small>'}</td><td class="number">${n}${on && total ? `<span class="share" title="${Math.round(100 * n / total)}% of the games"><i style="width:${100 * n / total}%"></i></span>` : ''}</td><td class="number">${n ? wl(list) : '–'}</td><td class="number">${n ? rate(wins(list), n) : '–'}</td><td class="number p1">${n ? kda(list).toFixed(2) : '–'}</td><td class="p3">${n ? role(list) : '–'}</td><td>${n ? faces(list) : '–'}</td><td class="number">${n ? hours(list) : '–'}</td><td class="number p1">${n ? (list[0].at >= NOW ? 'today' : when(list[0].at)) : '–'}</td></tr>`
+  }).join('')
+  const mine = games.filter((g) => inSum.some((a) => a.name === g.account)), top = best((a) => rank(a.solo)), flex = best((a) => rank(a.flex))
+  const foot = mine.length ? `<tfoot><tr><th scope="row"><span class="cell">${MANY.replace('<svg', '<svg width="16" height="16"')}Combined, ${inSum.length} accounts</span></th><td class="p1"></td><td>${top ? top.r.name : '–'}</td><td class="p3">${flex ? flex.r.name : '–'}</td><td class="p2"></td><td class="number">${mine.length}</td><td class="number">${wl(mine)}</td><td class="number">${rate(wins(mine), mine.length)}</td><td class="number p1">${kda(mine).toFixed(2)}</td><td class="p3">${role(mine)}</td><td>${faces(mine)}</td><td class="number">${hours(mine)}</td><td class="p1"></td></tr></tfoot>` : ''
+  const champs = Object.entries(Object.groupBy(mine, (g) => g.champion)).sort((a, b) => b[1].length - a[1].length).slice(0, 10)
+  const cell = (list) => (list.length ? `${rate(wins(list), list.length, 0)}<small>${list.length}</small>` : '<span class="dim">–</span>')
+  const matrix = `<section class="panel" aria-label="Champions by account"><header><h2>Champions by account</h2><small>Win rate and games</small></header><div class="accounts"><table class="matrix"><thead><tr><th>Champion</th><th class="number sum">Combined</th>${inSum.map((a) => `<th class="number">${a.name}</th>`).join('')}</tr></thead><tbody>${champs.map(([c, list]) => `<tr><th scope="row">${pic(c)}</th><td class="number sum">${cell(list)}</td>${inSum.map((a) => `<td class="number">${cell(list.filter((g) => g.account === a.name))}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`
+  return `<section class="panel" aria-label="Accounts"><header><h2>Accounts</h2><small>${queue === 'all' ? 'All queues' : QUEUE[queue]}. A click on a name opens this account alone.</small></header><div class="accounts"><table><thead><tr><th>Account</th><th class="number p1">Level</th><th>Solo</th><th class="p3">Flex</th><th class="p2">Solo peak</th><th class="number">Games</th><th class="number">Record</th><th class="number">WR</th><th class="number p1">KDA</th><th class="p3">Main role</th><th>Most played</th><th class="number">In game</th><th class="number p1">Last game</th></tr></thead><tbody>${rows}</tbody>${foot}</table></div></section>${mine.length ? matrix : ''}`
 }
 
 const page = document.getElementById('page')
@@ -390,7 +448,10 @@ function draw() {
     ? `<div class="pageName"><button class="back" data-view="own">← Back</button>${sym(D.teams)}<span class="outer">Teams</span><span class="dim">›</span><h1 class="in" title="${name}">${name}</h1></div>`
     : `<div class="pageName">${sym(D.overview)}<h1>Profile</h1></div>`
   const rest = ticked().filter((a) => a !== main).map((a) => a.name)
-  const line = `${main ? `${S.data === 'long' ? main.name + ' · ' : ''}EUW` : ''}${rest.length ? ` · with ${rest.join(', ')}` : ''}`
+  const together = many(), heading = together && !team() ? 'Combined accounts' : name
+  const line = `${main ? `${main.name !== name ? main.name + ' · ' : ''}EUW` : ''}${rest.length ? ` · with ${rest.join(', ')}` : ''}`
+
+  const both = listed().length > 1 ? `<span class="pickone" role="group" aria-label="View" style="margin-inline-start:auto;align-self:flex-end">${[['profile', 'Profile'], ['accounts', 'All accounts']].map(([v, t]) => `<button data-k="tab ${v}" data-tab="${v}" aria-pressed="${S.tab === v}">${t}</button>`).join('')}</span>` : ''
 
   document.getElementById('preview').innerHTML = preview()
   document.getElementById('shell').dataset.area = team() ? 'team' : 'solo'
@@ -399,10 +460,12 @@ function draw() {
   page.dataset.page = team() ? 'team' : 'overview'
   page.innerHTML = `${team() ? `<div class="playerTabs"><span><b>Teams</b></span><span class="on"><b title="${name}">${name} · Profile</b><button class="quiet" data-view="own" aria-label="Close ${name}">×</button></span></div>` : ''}
     <header class="hero">${top ? splash(top) : ''}<div class="top">${title}<span class="hint">${scope}</span><div class="filters">${period}${team() ? '<button data-view="own" aria-label="Close">×</button>' : ''}</div></div>
-      ${main ? `<div class="id"><span class="icon">${name[0]}<img alt="" src="https://ddragon.leagueoflegends.com/cdn/16.24.1/img/profileicon/${main.icon}.png" onerror="this.remove()"></span><div><div class="line1"><strong title="${name}">${name}</strong><span class="level">Level ${main.level}</span></div><small title="${line}">${line}</small></div></div>` : ''}</header>
+      ${!main ? '' : S.tab === 'accounts' ? `<div class="id"><span class="icon many">${MANY}</span><div><div class="line1"><strong title="${name}">${team() ? name : 'My accounts'}</strong></div><small>${listed().length} accounts, ${names.length} ticked</small></div>${both}</div>`
+      : together ? `<div class="id"><span class="icon many">${MANY}</span><div><div class="line1"><strong title="${heading}">${heading}</strong><span class="sumOf">${team() ? 'Combined, ' : ''}${names.length} of ${listed().length} accounts</span></div><small>${ticked().map(only).join(', ')}</small></div>${both}</div>`
+      : `<div class="id"><span class="icon">${name[0]}<img alt="" src="https://ddragon.leagueoflegends.com/cdn/16.24.1/img/profileicon/${main.icon}.png" onerror="this.remove()"></span><div><div class="line1"><strong title="${name}">${name}</strong><span class="level">Level ${main.level}</span></div><small title="${line}">${line}</small></div>${both}</div>`}</header>
     ${!main ? '<section class="panel"><p class="note">No account ticked. Tick at least one in the sidebar.</p></section>' : `
     <nav class="queues" aria-label="Queue">${tabs.map(([q, n]) => `<button data-k="q ${q}" data-queue="${q}" aria-pressed="${q === queue}">${QUEUE[q]}<span>${n}</span></button>`).join('')}</nav>
-    <div class="cols ${S.layout === 'full' ? 'full' : ''}"><div class="left">${rankCard(queue, games)}${pastSeasons(queue)}${roles(games)}</div>${champions(games, queue, mastery)}${recent(games, queue)}</div>`}`
+    ${S.tab === 'accounts' ? accountTable(all.filter((g) => g.at >= PERIODS[S.period][1] && (queue === 'all' || g.queue === queue)), queue) : `<div class="cols ${S.layout === 'full' ? 'full' : ''}"><div class="left">${together ? combinedCard(queue, games) : rankCard(queue, games) + pastSeasons(queue)}${roles(games)}</div>${champions(games, queue, mastery)}${recent(games, queue)}</div>`}`}`
   document.getElementById('status').innerHTML = `<span>Patch 16.24</span><span>${all.filter((g) => g.at >= START).length} matches stored</span><span class="source works">Riot working, just now</span><span class="source works">Data Dragon working, just now</span><span class="source ${S.data === 'unknown' ? '' : 'works'}">${S.data === 'unknown' ? 'OP.GG not asked yet' : 'OP.GG working, 2 h ago'}</span><span>Mockup, everything is invented</span><span class="end"><button>Update</button><button>Settings</button></span>`
   page.scrollTop = y
   const list = page.querySelector('.list')
@@ -422,7 +485,7 @@ function loadOthers() {
     draw()
   }, 450)
 }
-const fresh = () => { S.off = []; S.queue = 'all'; S.all = false; page.scrollTop = 0 }
+const fresh = () => { S.off = []; S.tab = 'profile'; S.queue = 'all'; S.all = false; page.scrollTop = 0 }
 document.addEventListener('change', (e) => {
   const d = e.target.dataset, v = e.target.value
   if (d.set) {
@@ -444,7 +507,9 @@ document.addEventListener('click', (e) => {
   else if (d.sort) { S.sort = d.sort; S.asc = false }
   else if (d.col) { S.asc = S.sort === d.col ? !S.asc : false; S.sort = d.col }
   else if ('all' in d) S.all = !S.all
-  else if (d.just) S.off = listed().map((a) => a.name).filter((x) => x !== d.just)
+  else if (d.tab) S.tab = d.tab
+  else if (d.show) { S.off = d.show === 'one' ? listed().slice(1).map((a) => a.name) : []; S.tab = d.show === 'accounts' ? 'accounts' : 'profile' }
+  else if (d.just) { S.off = listed().map((a) => a.name).filter((x) => x !== d.just); S.tab = 'profile'; page.scrollTop = 0 }
   else if ('everyone' in d) S.off = []
   else if ('opgg' in d) S.data = 'known'
   else if ('load' in d) loadOthers()
