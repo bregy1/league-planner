@@ -13,6 +13,7 @@ import { COUNTED_QUEUES, goldAt15, MINUTE_15, seasonOf, type Course, type Match,
 import type { RegionId } from '../core/regions'
 import type { ChampionStat, MatchupNote, PublicValue, StoredValue } from '../core/counters'
 import type { GameAgainst } from '../core/draft'
+import { LANE_QUEUES, laneSumsOf, type LaneSum } from '../core/laning'
 import type { Game } from '../core/stats'
 import type { Kit, LabelChange } from '../core/traits'
 import type { OwnLabel } from '../core/types'
@@ -39,6 +40,7 @@ import {
   ownLabel,
   championStat,
   damageStat,
+  laneStat,
   mastery,
   match,
   matchCourse,
@@ -93,12 +95,17 @@ export interface Store {
   teams: TeamStore
   fixtures: FixtureStore
   reality: RealityStore
-  /** spec: DRAFT-016 — adds the damage of so many stored matches that are not counted yet. Returns how many it went through. */
+  /**
+   * spec: DRAFT-016, SCOUT-042 — adds the damage and the lanes of so many stored matches that are not counted yet.
+   * Returns how many it went through.
+   */
   countDamage(limit: number, at: number, failed?: (error: unknown) => void): Promise<number>
   /** spec: ACC-015.S6 — the level of every account that has matches from before the app looked at it. */
   fillLevels(at: number): Promise<boolean>
   /** Damage to champions of each champion over the stored matches, and in how many games. */
   damage(): Promise<Map<number, DamageSum>>
+  /** spec: SCOUT-042 — the lanes of every champion and role over the stored ranked matches. */
+  lanes(): Promise<LaneSum[]>
   /** What the public sources say about these champions against the enemies of every role. spec: DRAFT-012 */
   matchupValues(championIds: number[]): Promise<StoredValue[]>
   /** Matches an own account played in. spec: SCOUT-010 */
@@ -212,6 +219,28 @@ const damageAnswer = z.object({
         physicalDamageDealtToChampions: z.number().int().nonnegative(),
         magicDamageDealtToChampions: z.number().int().nonnegative(),
         trueDamageDealtToChampions: z.number().int().nonnegative(),
+      }),
+    ),
+  }),
+})
+
+/** What is read of it for the lanes. Without `challenges` the match counts for nothing. */
+const laneAnswer = z.object({
+  info: z.object({
+    queueId: z.number().int(),
+    participants: z.array(
+      z.object({
+        teamId: z.number().int(),
+        teamPosition: z.string(),
+        championId: z.number().int().positive(),
+        challenges: z
+          .object({
+            laningPhaseGoldExpAdvantage: z.number().optional(),
+            laneMinionsFirst10Minutes: z.number().nonnegative().optional(),
+            jungleCsBefore10Minutes: z.number().nonnegative().optional(),
+          })
+          .optional()
+          .catch(undefined),
       }),
     ),
   }),
@@ -538,13 +567,41 @@ function createStore(sqlite: Database.Database): Store {
     }
   }
 
-  function addDamage(tx: Tx, raw: string, at: number): void {
-    let answer
+  /** A stored answer is read once, for all that is added up from it. */
+  function addUp(tx: Tx, raw: string, what: { damage: boolean; lanes: boolean }, at: number): void {
+    let answer: unknown
     try {
-      answer = damageAnswer.safeParse(JSON.parse(raw))
+      answer = JSON.parse(raw)
     } catch {
       return
     }
+    if (what.damage) addDamage(tx, answer, at)
+    if (what.lanes) addLanes(tx, answer, at)
+  }
+
+  /** spec: SCOUT-042 */
+  function addLanes(tx: Tx, raw: unknown, at: number): void {
+    const answer = laneAnswer.safeParse(raw)
+    if (!answer.success || !LANE_QUEUES.includes(answer.data.info.queueId)) return
+    for (const sum of laneSumsOf(answer.data.info.participants) ?? []) {
+      tx.insert(laneStat)
+        .values({ id: randomUUID(), games: 1, ...sum, updatedAt: at })
+        .onConflictDoUpdate({
+          target: [laneStat.championId, laneStat.role],
+          set: {
+            games: sql`${laneStat.games} + 1`,
+            won: sql`${laneStat.won} + ${sum.won}`,
+            lost: sql`${laneStat.lost} + ${sum.lost}`,
+            ahead: sql`${laneStat.ahead} + ${sum.ahead}`,
+            updatedAt: at,
+          },
+        })
+        .run()
+    }
+  }
+
+  function addDamage(tx: Tx, raw: unknown, at: number): void {
+    const answer = damageAnswer.safeParse(raw)
     // An answer without these numbers says nothing about damage.
     if (!answer.success) return
     for (const player of answer.data.info.participants) {
@@ -627,23 +684,23 @@ function createStore(sqlite: Database.Database): Store {
     reality: createRealityStore(db, (change) => writeFor([], change)),
     async countDamage(limit, at, failed) {
       const waiting = db
-        .select({ id: match.id, outcome: match.outcome, body: matchRaw.body })
+        .select({ id: match.id, outcome: match.outcome, body: matchRaw.body, damage: match.damageCounted, lanes: match.laneCounted })
         .from(match)
         .leftJoin(matchRaw, eq(matchRaw.matchId, match.id))
-        .where(eq(match.damageCounted, false))
+        .where(or(eq(match.damageCounted, false), eq(match.laneCounted, false)))
         .limit(limit)
         .all()
       if (waiting.length === 0) return 0
       writeFor([], () =>
         db.transaction((tx) => {
-          for (const { id, outcome, body } of waiting) {
+          for (const { id, outcome, body, damage, lanes } of waiting) {
             // A stored answer that cannot be unpacked is passed over, so that it never holds up the others.
             try {
-              if (outcome === 'finished' && body) addDamage(tx, gunzipSync(body).toString('utf8'), at)
+              if (outcome === 'finished' && body) addUp(tx, gunzipSync(body).toString('utf8'), { damage: !damage, lanes: !lanes }, at)
             } catch (error) {
               failed?.(error)
             }
-            tx.update(match).set({ damageCounted: true }).where(eq(match.id, id)).run()
+            tx.update(match).set({ damageCounted: true, laneCounted: true }).where(eq(match.id, id)).run()
           }
         }),
       )
@@ -670,6 +727,10 @@ function createStore(sqlite: Database.Database): Store {
       const { championId, games, physical, magic, pure } = damageStat
       const rows = db.select({ championId, games, physical, magic, pure }).from(damageStat).all()
       return new Map(rows.map(({ championId, ...sum }) => [championId, sum]))
+    },
+    async lanes() {
+      const { championId, role, games, won, lost, ahead } = laneStat
+      return db.select({ championId, role, games, won, lost, ahead }).from(laneStat).all()
     },
     async matchupValues(championIds) {
       const missing = championIds.filter((id) => !lastValues.has(id))
@@ -845,8 +906,8 @@ function createStore(sqlite: Database.Database): Store {
           const stored = tx.select({ id: match.id }).from(match).where(eq(match.riotId, riotId)).get()
           const matchId = stored?.id ?? randomUUID()
           if (!stored) {
-            tx.insert(match).values({ ...values, id: matchId, riotId, damageCounted: true, updatedAt: at }).run()
-            if (values.outcome === 'finished') addDamage(tx, raw, at)
+            tx.insert(match).values({ ...values, id: matchId, riotId, damageCounted: true, laneCounted: true, updatedAt: at }).run()
+            if (values.outcome === 'finished') addUp(tx, raw, { damage: true, lanes: true }, at)
             tx.insert(matchRaw).values({ id: randomUUID(), matchId, body, updatedAt: at }).run()
             tx.insert(matchPlayer)
               .values(
