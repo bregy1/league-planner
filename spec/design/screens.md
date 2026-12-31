@@ -227,15 +227,17 @@ Planned with the area SYN, not built yet.
   - **offline:** same as default, with the patch of the numbers
 
 ### SCR-labels Champion labels
-Planned with CR-0031, not built yet.
 - **Purpose:** what does the app think each champion can do, and is it right?
-- **Reached from:** the sidebar, area Team
-- **Requirements:** SCOUT-038, SCOUT-039
-- **Mockup:** `mockups/synergies.html`, page "Champion labels"
+- **Reached from:** the sidebar, area Team, heading "Library" (German "Bibliothek"). Under it stands what sets the system up and is not used from match to match; later also the rules between labels and "How it is calculated"
+- **Requirements:** SCOUT-038 to SCOUT-041
 - **States:**
-  - **default:** search and filter on top, one row for each champion, one column for each label; what was changed by hand is marked, with its number and "Take back" at the head
-  - **nothing found:** a sentence with a button that clears search and filter
-  - **nothing known about a champion:** its labels say "not known" and can be set
+  - **default:** on the left the search and below it all labels with the number of their champions, in a list that scrolls by itself; on the right what was opened last, at first the label with the most champions. The head says how many changes were made by hand, with "Take back all"
+  - **searching:** labels and champions under their own headings
+  - **a label:** name, meaning, number, the search for adding, up to eight suggested champions, and its champions with pictures, each with a × that takes the label away, as far as it can be taken away
+  - **a champion:** picture and name, its labels as chips, each with a × (not those of which there is exactly one, such as AD or AP: another one takes their place), the search for adding, up to eight suggested labels, and below what was taken away by hand
+  - **nothing found:** a sentence and "Create label"
+  - **nothing known about a champion:** the page says so and offers the search for adding
+  - **a label without champions:** a sentence and the search for adding
 
 ### SCR-settings Settings
 - **Purpose:** change the key and the storage folder, see the sources in detail, read the Riot notice.

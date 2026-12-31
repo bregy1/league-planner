@@ -9,6 +9,7 @@ import { ChampionPage } from './pages/ChampionPage'
 import { CounterPick } from './pages/CounterPick'
 import { DataProblem } from './pages/DataProblem'
 import { Facts } from './pages/Facts'
+import { Labels } from './pages/Labels'
 import { Matches } from './pages/Matches'
 import { Overview } from './pages/Overview'
 import { Pool } from './pages/Pool'
@@ -180,6 +181,7 @@ export function App() {
           {teamPage === 'teams' && <Teams {...forTeams} />}
           {teamPage === 'facts' && <Facts {...forTeams} />}
           {teamPage === 'matches' && <Matches {...forTeams} />}
+          {teamPage === 'labels' && <Labels {...forTeams} />}
         </TeamTabs>
       )}
       {page === 'settings' && (

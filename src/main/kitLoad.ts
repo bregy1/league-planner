@@ -60,7 +60,9 @@ export function createKitLoad({ store, communityDragon, sync, counterLoad, clock
     const patch = patchName(version)
     const answered = await store.kits()
     const stored = new Map(newestKits(answered, shipped).map((kit) => [kit.championId, kit.patch]))
-    const isDue = (id: number) => stored.get(id) !== patch && clock.now() - (missedAt.get(id) ?? -DAY) >= DAY
+    // Stored by a version that did not ask for the kind of damage, and newer than the list of the app.
+    const unasked = new Set(newestKits(answered, shipped).filter((kit) => kit.damageKind === null).map((kit) => kit.championId))
+    const isDue = (id: number) => (stored.get(id) !== patch || unasked.has(id)) && clock.now() - (missedAt.get(id) ?? -DAY) >= DAY
     const listed = await store.championList()
     const due = listed.filter(({ id }) => isDue(id)).toSorted((a, b) => Number(doubtful.has(a.id)) - Number(doubtful.has(b.id)))
     // Nothing was asked for as long as the list of the app is enough.

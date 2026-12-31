@@ -19,9 +19,10 @@ import { createComparison, type ComparisonService } from './comparison'
 import { createCounterLoad } from './counterLoad'
 import { createResultLoad, type ResultLoad } from './resultLoad'
 import { createFixtures, type FixtureService } from './fixtures'
-import { counterInputs, fixtureInputs, poolInputs, teamInputs } from './inputs'
+import { counterInputs, fixtureInputs, labelInputs, poolInputs, teamInputs } from './inputs'
 import { createKeyStore } from './keyStore'
 import { createKitLoad } from './kitLoad'
+import { createLabels, type LabelService } from './labels'
 import { closeLog, logError, logFile, logPageError, logWord, openLog, withLog } from './log'
 import { createPictures, type PictureKind } from './pictures'
 import { createReality, type RealityService } from './reality'
@@ -97,7 +98,7 @@ function createWindow() {
 }
 
 /** What the screens can ask of the core. */
-type Core = Service & TeamService & ComparisonService & FixtureService & RealityService & Pick<ResultLoad, 'getResults' | 'lookNow'>
+type Core = Service & TeamService & ComparisonService & FixtureService & RealityService & LabelService & Pick<ResultLoad, 'getResults' | 'lookNow'>
 
 /** Everything that works with the data in one folder. */
 interface OpenData {
@@ -216,7 +217,7 @@ function start() {
     const matches = createFixtures({ store, teamLoad: daysChanged, clock, changed })
     const { getResults, lookNow } = results
     const { stop: stopReality, ...reality } = createReality({ store, clock, changed, changedOften })
-    const service = { ...own, ...teams, ...matches, ...reality, getResults, lookNow, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
+    const service = { ...own, ...teams, ...matches, ...reality, ...createLabels({ store, clock, shipped: KITS }), getResults, lookNow, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
     // spec: DRAFT-016 — the damage of the matches that were stored before is counted in small steps, so that nothing waits.
     let counting: NodeJS.Timeout | undefined
     function countDamage(): void {
@@ -406,6 +407,11 @@ function start() {
   handleData('getResults', fixtureInputs.fixture, (service, ...input) => service.getResults(...input))
   handleData('lookNow', fixtureInputs.fixture, (service, ...input) => service.lookNow(...input))
   handleData('getDraft', fixtureInputs.getDraft, (service, ...input) => service.getDraft(...input))
+  handleData('getLabels', nothing, (service) => service.getLabels())
+  handleData('setLabel', labelInputs.setLabel, (service, ...input) => service.setLabel(...input))
+  handleData('resetLabels', nothing, (service) => service.resetLabels())
+  handleData('saveOwnLabel', labelInputs.saveOwnLabel, (service, ...input) => service.saveOwnLabel(...input))
+  handleData('deleteOwnLabel', labelInputs.deleteOwnLabel, (service, ...input) => service.deleteOwnLabel(...input))
   handleData('getReality', nothing, (service) => service.getReality())
   handleData('workOutReality', nothing, (service) => service.workOutReality())
   handleData('addAccount', z.tuple([text, z.enum(REGION_IDS)]), (service, ...input) => service.addAccount(...input))

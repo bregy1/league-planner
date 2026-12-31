@@ -301,7 +301,7 @@ for (const sizes of [WIDE, NARROW]) test(`the pages fit into the window: ${sizes
       if (width) window.setContentSize(width, height)
       else window.setSize(...(window.getMinimumSize() as [number, number]))
     }, [width, height] as const)
-    for (const step of ['setup', 'overview', 'champion', 'duo', 'any', 'statistics', 'pool', 'dialog', 'choice', 'counter', 'general', 'reality', 'settings']) {
+    for (const step of ['setup', 'overview', 'champion', 'duo', 'any', 'statistics', 'pool', 'dialog', 'choice', 'counter', 'general', 'reality', 'settings', 'labels']) {
       const first = name === sizes[0]![0]
       if (step === 'setup' && !first) continue
       if (step === 'overview' && first) {
@@ -309,7 +309,10 @@ for (const sizes of [WIDE, NARROW]) test(`the pages fit into the window: ${sizes
         await addAccount(page, 'A name of 16 let#EUW')
         await updated(page)
       }
-      if (step === 'overview') await page.getByRole('button', { name: 'Overview' }).click()
+      if (step === 'overview') {
+        await page.getByRole('group', { name: 'Area' }).getByRole('button', { name: 'Solo', exact: true }).click()
+        await page.getByRole('button', { name: 'Overview' }).click()
+      }
       if (step === 'champion') await page.getByRole('region', { name: 'Most played' }).locator('button.champion').first().click()
       if (step === 'duo') await page.getByLabel('Kind of opponent').selectOption('Duo')
       if (step === 'any') await page.getByLabel('Kind of opponent').selectOption('Any enemy')
@@ -354,6 +357,10 @@ for (const sizes of [WIDE, NARROW]) test(`the pages fit into the window: ${sizes
         await page.getByRole('button', { name: 'Reality check', exact: true }).click()
         if (first) await page.getByRole('button', { name: 'Work it out', exact: true }).click()
         await expect(page.getByRole('region', { name: 'And what happened in it' })).toBeVisible()
+      }
+      if (step === 'labels') {
+        await openTeamPage(page, 'Champion labels')
+        await expect(page.locator('.opened .champions li').nth(20)).toBeVisible()
       }
       await page.waitForTimeout(150)
       const overflow = await page.evaluate(() => {
@@ -486,7 +493,7 @@ test('@spec SET-012.S1 SET-012.S2 SET-012.S3 every page says at its top where I 
   const pages = Object.keys(seen)
   expect(pages).toEqual([
     ...['Solo: Overview', 'Solo: Statistics', 'Solo: Champion pool', 'Solo: Counter pick', 'Solo: Reality check'],
-    ...['Team: Teams', 'Team: Overview', 'Team: Matches', 'Settings: Settings'],
+    ...['Team: Teams', 'Team: Overview', 'Team: Matches', 'Team: Champion labels', 'Settings: Settings'],
   ])
   // Without any colour: no symbol twice.
   expect(new Set(Object.values(seen).map(({ lines }) => lines)).size).toBe(pages.length)
@@ -516,7 +523,7 @@ const unnamed = (page: Page) =>
       .map((control) => control.outerHTML.slice(0, 120)),
   )
 
-test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 the pages Teams, Overview and Matches work by keyboard, with contrast and without colour', async () => {
+test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 the pages Teams, Overview, Matches and Champion labels work by keyboard, with contrast and without colour', async () => {
   test.setTimeout(90_000)
   // Three players of each team, so that there is a plan.
   const more = (names: [string, string]) => names.map((name, i) => ({ name, role: (['JUNGLE', 'MIDDLE'] as const)[i]!, games: [{ champion: i ? 103 : 62, games: 12, wins: 6 }] }))
@@ -649,5 +656,27 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 the pages Teams, Overvi
   await page.keyboard.press('Enter')
   await expect(page.getByRole('region', { name: say('matches.all') })).toContainText(say('match.state.won'))
   await check('matches with a won game')
+
+  // The labels: what has the most champions, then one champion, with a change that is told by a sign and not only by a colour.
+  await openTeamPage(page, 'Champion labels')
+  await expect(page.locator('.opened .champions li').nth(20)).toBeVisible()
+  const whole = await lowContrast(page)
+  expect(whole.checked, 'labels').toBeGreaterThan(100)
+  expect(whole.low, 'labels').toEqual([])
+  expect(await unnamed(page), 'labels').toEqual([])
+  const labelSearch = page.getByRole('combobox', { name: say('labels.search') })
+  await labelSearch.fill('Leona')
+  await labelSearch.press('Enter')
+  await labelSearch.fill('')
+  await page.getByRole('combobox', { name: say('labels.add.label') }).fill(say('label.stealth'))
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.opened .byHand')).toContainText(say('labels.byHand'))
+  await page.getByRole('button', { name: say('labels.take', { label: say('label.front'), champion: 'Leona' }) }).focus()
+  await page.keyboard.press('Enter')
+  await check('champion labels')
+  await page.getByRole('button', { name: say('labels.reset'), exact: true }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await check('taking back all labels')
   await stop()
 })

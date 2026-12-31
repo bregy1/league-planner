@@ -77,7 +77,7 @@ function tables(): Record<string, unknown[]> {
   const db = new Database(join(dirname(world.keyFile), 'planner.sqlite'), { readonly: true })
   const names = db.prepare("select name from sqlite_master where type = 'table' and name not like 'team%' and name not like 'sqlite%'").pluck().all()
   const rows = (name: string) =>
-    (db.prepare(`select * from "${name}" order by id`).all() as Record<string, unknown>[]).map((row) =>
+    (db.prepare(`select * from "${name}" order by ${name === 'champion_label' ? 'champion_id, label' : 'id'}`).all() as Record<string, unknown>[]).map((row) =>
       // Whose place in a shared match it was may be written again.
       name === 'match_player' ? { ...row, updated_at: 0 } : row,
     )

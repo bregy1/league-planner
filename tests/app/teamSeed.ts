@@ -14,7 +14,7 @@ import { kits } from '../fakeSources'
 import { connect, dataFile, GOOD_KEY, launch, newFolder, startFakeRiot } from './helpers'
 
 const textsOf = (language: string) =>
-  Object.assign({}, ...['', '.teams', '.comparison', '.draft', '.analysis'].map((area) => JSON.parse(readFileSync(`src/ui/i18n/${language}${area}.json`, 'utf8')) as object)) as Record<string, string>
+  Object.assign({}, ...['', '.teams', '.comparison', '.draft', '.analysis', '.labels'].map((area) => JSON.parse(readFileSync(`src/ui/i18n/${language}${area}.json`, 'utf8')) as object)) as Record<string, string>
 export const TEXTS = { en: textsOf('en'), de: textsOf('de') }
 /** A text of the app as the screen shows it, taken from its text files, so that a better wording breaks no test. */
 export function say(key: string, values: Record<string, string | number> = {}): string {
@@ -26,7 +26,7 @@ export function say(key: string, values: Record<string, string | number> = {}): 
 export const dayIn = (days: number) => addDays(dayOf(Date.now()), days)
 
 /** To the area "Team" and there to one of its pages. */
-export async function openTeamPage(page: Page, name: 'Teams' | 'Overview' | 'Matches') {
+export async function openTeamPage(page: Page, name: 'Teams' | 'Overview' | 'Matches' | 'Champion labels') {
   await page.getByRole('group', { name: 'Area' }).getByRole('button', { name: 'Team', exact: true }).click()
   await page.getByRole('navigation').getByRole('button', { name, exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible()

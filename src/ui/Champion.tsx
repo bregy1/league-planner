@@ -11,14 +11,14 @@ interface Props {
 }
 
 /** The small picture alone. Without a stored one the initials take its place. spec: NFR-OFFL-001.S2 */
-export function Portrait({ champion, attempt }: Pick<Props, 'champion' | 'attempt'>) {
+export function Portrait({ champion, attempt, lazy = false }: Pick<Props, 'champion' | 'attempt'> & { lazy?: boolean }) {
   const [failed, setFailed] = useState<string>()
   return failed === attempt ? (
     <span className="portrait" aria-hidden="true">
       {initials(champion.name)}
     </span>
   ) : (
-    <img className="portrait" src={`/portrait/${champion.id}`} alt="" onError={() => setFailed(attempt)} />
+    <img className="portrait" src={`/portrait/${champion.id}`} alt="" loading={lazy ? 'lazy' : undefined} onError={() => setFailed(attempt)} />
   )
 }
 

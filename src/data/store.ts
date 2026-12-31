@@ -14,7 +14,8 @@ import type { RegionId } from '../core/regions'
 import type { ChampionStat, MatchupNote, PublicValue, StoredValue } from '../core/counters'
 import type { GameAgainst } from '../core/draft'
 import type { Game } from '../core/stats'
-import type { Kit } from '../core/traits'
+import type { Kit, LabelChange } from '../core/traits'
+import type { OwnLabel } from '../core/types'
 import {
   SOURCES,
   type Champion,
@@ -34,6 +35,8 @@ import {
   account,
   champion,
   championKit,
+  championLabel,
+  ownLabel,
   championStat,
   damageStat,
   mastery,
@@ -164,6 +167,16 @@ export interface Store {
   kits(): Promise<(Kit & { patch: string })[]>
   /** Takes the place of what was known about the champion. */
   saveKit(kit: Kit, patch: string, at: number): Promise<void>
+  /** spec: SCOUT-039 — what was changed by hand, the latest last. */
+  labelChanges(): Promise<LabelChange[]>
+  /** Of one champion. Null takes the change back. */
+  setLabels(championId: number, changes: (readonly [label: string, value: LabelChange['value'] | null])[], at: number): Promise<void>
+  resetLabels(at: number): Promise<void>
+  /** spec: SCOUT-041 */
+  ownLabels(): Promise<OwnLabel[]>
+  saveOwnLabel(label: Omit<OwnLabel, 'id'> & { id: string | null }, at: number): Promise<string>
+  /** Every champion that has it loses it. */
+  deleteOwnLabel(id: string, at: number): Promise<void>
   /** What the public sources say about these champions, each in one role, against the lane opponent. */
   publicValues(championIds: number[]): Promise<StoredValue[]>
   /** What the sources say about this champion in this role against its lane opponents, and about them against it. */
@@ -1052,13 +1065,53 @@ function createStore(sqlite: Database.Database): Store {
       return db.select({ id: champion.riotId, key: champion.key, name: champion.name }).from(champion).all()
     },
     async kits() {
-      const { championId, tags, damage, durability, crowdControl, ranged, patch } = championKit
-      return db.select({ championId, tags, damage, durability, crowdControl, ranged, patch }).from(championKit).all()
+      const { championId, tags, damage, durability, crowdControl, ranged, damageKind, patch } = championKit
+      return db.select({ championId, tags, damage, durability, crowdControl, ranged, damageKind, patch }).from(championKit).all()
     },
     async saveKit({ championId, ...kit }, patch, at) {
       const set = { ...kit, patch, updatedAt: at }
       const target = championKit.championId
       writeFor([], () => db.insert(championKit).values({ id: randomUUID(), championId, ...set }).onConflictDoUpdate({ target, set }).run())
+    },
+    async labelChanges() {
+      const { championId, label, value, updatedAt } = championLabel
+      const stored = db.select({ championId, label, value }).from(championLabel).where(ne(championLabel.value, 'none')).orderBy(updatedAt, sql`rowid`).all()
+      return stored as LabelChange[]
+    },
+    async setLabels(championId, changes, at) {
+      const target = [championLabel.championId, championLabel.label]
+      writeFor([], () =>
+        db.transaction((tx) => {
+          for (const [label, value] of changes) {
+            const set = { value: value ?? ('none' as const), updatedAt: at }
+            tx.insert(championLabel).values({ championId, label, ...set }).onConflictDoUpdate({ target, set }).run()
+          }
+        }),
+      )
+    },
+    async resetLabels(at) {
+      writeFor([], () => db.update(championLabel).set({ value: 'none', updatedAt: at }).where(ne(championLabel.value, 'none')).run())
+    },
+    async ownLabels() {
+      const { id, name, meaning } = ownLabel
+      return db.select({ id, name, meaning }).from(ownLabel).where(eq(ownLabel.deleted, false)).all()
+    },
+    async saveOwnLabel({ id = null, name, meaning }, at) {
+      const known = id ?? randomUUID()
+      const set = { name, meaning, deleted: false, updatedAt: at }
+      writeFor([], () => db.insert(ownLabel).values({ id: known, ...set }).onConflictDoUpdate({ target: ownLabel.id, set }).run())
+      return known
+    },
+    async deleteOwnLabel(id, at) {
+      writeFor([], () =>
+        db.transaction((tx) => {
+          tx.update(championLabel)
+            .set({ value: 'none', updatedAt: at })
+            .where(and(eq(championLabel.label, id), ne(championLabel.value, 'none')))
+            .run()
+          tx.update(ownLabel).set({ deleted: true, updatedAt: at }).where(eq(ownLabel.id, id)).run()
+        }),
+      )
     },
     // spec: CNTR-005 — the pages about counters see the lane only.
     publicValues: async (championIds) => matchupValues(and(inArray(matchupStat.championId, championIds), inLaneOnly)),

@@ -53,6 +53,13 @@ const DRAWN: Record<Page, ReactNode> = {
       <path d="M6 4.5H3c0 3 1 4.8 3.4 5M14 4.5h3c0 3-1 4.8-3.4 5M10 12v4M6.5 17h7" />
     </>
   ),
+  // A tag.
+  labels: (
+    <>
+      <path d="M2.5 3.5v6l7.8 7.8a1 1 0 0 0 1.4 0l5.6-5.6a1 1 0 0 0 0-1.4L9.5 2.5h-6a1 1 0 0 0-1 1z" />
+      <circle cx="6.5" cy="6.5" r="1.5" fill="currentColor" />
+    </>
+  ),
   // Three sliders.
   settings: (
     <>

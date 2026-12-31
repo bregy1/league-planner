@@ -10,6 +10,7 @@ One canonical term per concept. The spec, code identifiers and UI text use these
 | Ban value | What a ban takes away from an enemy, in win rate points (ADR-0007) | Ban value | *Bann-Wert* | ban score, ban priority |
 | Blind pick | A champion picked before the opponent in the role has picked | Blind pick | *Blind Pick* | first pick (that one is about the turn) |
 | Breakdown | The counted games in groups, such as one row per champion or role | Breakdown | *Aufschlüsselung* | — |
+| Champion label | A word for what a champion is or brings, such as "Engage" or "Heavy CC"; from the source, corrected by hand, or an own one | Champion label | *Champion-Label* | tag, class, category |
 | Champion pool | All champions the player plays, learns or wants to learn | Champion pool | *Champion-Pool* | roster |
 | Counted game | A finished ranked game, solo or flex, that is part of the statistics (STAT-002) | Counted game | *Gewertetes Spiel* | valid game |
 | Counter pick | A champion picked after the opponent in the role, because it is good against theirs | Counter pick | *Konter-Pick* | — |
