@@ -30,3 +30,23 @@ Tested by a helper on the stored matches (about 4,000 matches, 20,000 pairs of l
 - "Gets ganked a lot", "gets solo killed a lot": the course of a match is loaded with every kill (who, where, when), but the app keeps only gold, minions and experience. With the kills kept, one question for each older match would bring them back: about 2 minutes for 100 games. Riot keeps the course for one year.
 - "Struggles late": the win rate by length of the game does not agree between the halves; a gap of 10 points needs about 600 games. "Farm after 10 minutes" is the honest substitute.
 - "Throws leads", "tilts after a loss": within luck for nearly everybody.
+
+## Usual spread of one game, by role
+
+Standard deviation of the difference to the lane opponent in one game, over about 20,000 pairs. The distance of a player is their average difference divided by this.
+
+| Measure | Top | Jungle | Mid | Bot | Support |
+|---|---|---|---|---|---|
+| lane clearly won | 0.60 | 0.44 | 0.48 | 0.49 | 0.41 |
+| early takedowns | 3.33 | 4.32 | 4.04 | 4.75 | 4.91 |
+| CS at 10 | 20.18 | 13.79 | 16.56 | 16.96 | - |
+| solo kills | 2.32 | 1.63 | 2.18 | 1.27 | 0.67 |
+| solo killed | 2.32 | 1.63 | 2.18 | 1.27 | 0.67 |
+| CS per minute after 10 | 2.13 | 2.60 | 2.04 | 2.02 | - |
+| vision score per minute | 0.32 | 0.42 | 0.34 | 0.32 | 0.69 |
+| control wards in 10 minutes | 0.43 | 0.83 | 0.58 | 0.45 | 1.33 |
+| wards cleared in 10 minutes | 1.62 | 1.27 | 0.80 | 0.95 | 1.57 |
+| deaths in 10 minutes | 1.54 | 1.59 | 1.51 | 1.54 | 1.57 |
+| kill participation in points | 21.28 | 20.62 | 21.01 | 22.73 | 20.75 |
+
+Solo kills have no opponent to compare with, so they are measured against the usual number of the role: 2.42 top, 1.35 jungle, 2.14 mid, 0.89 bot, 0.29 support.
