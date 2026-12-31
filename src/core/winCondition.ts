@@ -3,7 +3,7 @@
 import { isKnown, matchupsOf, type AdviceInput, type DraftAdvice, type MatchupOf, type Place } from './advice'
 import { sideOf } from './compare'
 import type { Side } from './fixture'
-import { laneState, lanesOf, rolesOf, type Call, type DraftLabel, type Lane, type LaneState, type Laning, type Origin, type Picks } from './laning'
+import { ENOUGH, laneState, lanesOf, rolesOf, type Call, type DraftLabel, type Lane, type LaneState, type Laning, type Origin, type Picks } from './laning'
 import { ROLES, type Role } from './match'
 import type { FoundPlan } from './plan'
 import { plansOfTen } from './tenPicks'
@@ -51,6 +51,8 @@ export interface Way {
   /** `free`: only if free. Null: too little is known to say anything. */
   call: 'countergank' | 'gank' | 'cover' | 'free' | null
   reasons: Reason[]
+  /** The lane has too few games, and the line says so also when the labels give a call (SCOUT-043.S6). */
+  few: boolean
 }
 
 export interface Jungle {
@@ -74,8 +76,11 @@ function wayFor(laning: Laning, state: LaneState, ours: Picks, theirs: Picks): W
   const volatile: Reason[] = state.volatile.value ? [{ key: 'volatile', origin: 'tested', who: [...having('us', 'snowball'), ...having('them', 'snowball')] }] : []
   const setup = having('them', 'hard-cc')
   const against: Reason[] = [...volatile, ...(setup.length > 0 ? [{ key: 'enemy-setup', origin: 'label', who: setup } as const] : [])]
-  if (losing(state.call) && against.length > 0) {
-    return { lane: state.lane, call: 'countergank', reasons: [{ key: 'losing', origin: 'tested', who: [] }, ...against] }
+  const few = state.state === 'few'
+  // Into a lane the map calls lost the jungler is only sent to counter their gank. spec: SCOUT-043.S4
+  if (losing(state.call)) {
+    const lost: Reason = { key: 'losing', origin: 'tested', who: [] }
+    return against.length > 0 ? { lane: state.lane, call: 'countergank', reasons: [lost, ...against], few } : { lane: state.lane, call: 'free', reasons: [lost], few }
   }
   const [cc, carry] = [having('us', 'hard-cc'), having('us', 'scales')]
   const reasons: Reason[] = [
@@ -85,8 +90,11 @@ function wayFor(laning: Laning, state: LaneState, ours: Picks, theirs: Picks): W
     ...(carry.length > 0 ? [{ key: 'carry', origin: 'label', who: carry } satisfies Reason] : []),
   ]
   const call = reasons.length >= 2 ? 'gank' : state.shoves.value === 'us' ? 'cover' : state.state === 'called' ? 'free' : null
-  return { lane: state.lane, call, reasons }
+  return { lane: state.lane, call, reasons, few }
 }
+
+/** How much speaks for going there. That a lane is lost does not, unless it is to counter. */
+const speaksFor = ({ call, reasons }: Way) => (call === 'countergank' ? reasons.length : reasons.filter(({ key }) => key !== 'losing').length)
 
 /** spec: SCOUT-043 — `ours` and `theirs` with all five. */
 export function jungleOf(laning: Laning, ours: Picks, theirs: Picks): Jungle {
@@ -99,7 +107,7 @@ export function jungleOf(laning: Laning, ours: Picks, theirs: Picks): Jungle {
       const [one, two] = [a.way, b.way].map(({ call }) => (call ? rank[call] : -1)) as [number, number]
       // Of two with the same call the one with more reasons, then the surer gank, or the lane in more danger.
       const surer = a.way.call === 'countergank' ? a.difference - b.difference : b.difference - a.difference
-      return two - one || b.way.reasons.length - a.way.reasons.length || surer
+      return two - one || speaksFor(b.way) - speaksFor(a.way) || surer
     })
     .map(({ way }) => way)
 
@@ -122,7 +130,9 @@ export interface Best extends Picked {
   value: number
   /** The matchups alone. */
   matchups: number
-  /** The own games on it in the role. Null: they do not count, because the champion is not known well enough. */
+  /** No other of the five has better matchups, and these are good ones. spec: SCOUT-044.S2 */
+  bestMatchups: boolean
+  /** The own games on it in the role. Null: they do not count, or they are too few to be named (fewer than 20 games). */
   record: { games: number; wins: number } | null
   canCarry: boolean
 }
@@ -133,13 +143,18 @@ type Places = DraftAdvice['places']
 /** spec: SCOUT-044.S2, SCOUT-044.S4 — the best of one side. Null: too little is known about it. */
 function bestOf(input: Input, places: Places, laning: Laning, side: Side, matchup: MatchupOf): Best | null {
   const other = places[side === 'us' ? 'them' : 'us']
+  const matchupsOfPick = ({ role, champion }: Place) => other.flatMap((foe) => matchup(champion!.id, role)(foe.champion!.id, foe.role) ?? [])
+  const sumOf = (points: number[]) => points.reduce((sum, each) => sum + each, 0)
+  const most = Math.max(...places[side].map((place) => sumOf(matchupsOfPick(place))))
   // A champion without labels is neither.
   const eligible = places[side].filter(({ champion }) => !laning.labels.get(champion!.id)?.has('front') && !laning.labels.get(champion!.id)?.has('protect'))
+  /** Who has lost more than half of enough games on the pick: nobody would believe in them. spec: SCOUT-044.S11 */
+  const out = new Set<Role>()
   const judged = eligible.flatMap((place): Best[] => {
     const { role, champion } = place as Place & { champion: NonNullable<Place['champion']> }
     const player = input.lanes.find((lane) => lane.role === role)?.[side]
-    const found = other.flatMap((foe) => matchup(champion.id, role)(foe.champion!.id, foe.role) ?? [])
-    const matchups = found.reduce((sum, points) => sum + points, 0)
+    const found = matchupsOfPick(place)
+    const matchups = sumOf(found)
     let record: Best['record'] = null
     let own = input.strength.of(champion.id, role) ?? 0
     if (player && input.ownResults) {
@@ -151,26 +166,29 @@ function bestOf(input: Input, places: Places, laning: Laning, side: Side, matchu
         record = { games: use.games, wins: use.wins }
         own = estimate - 50
       }
+      if (use && use.games >= ENOUGH && 2 * use.wins < use.games) out.add(role)
     }
     if (!record && found.length < ENOUGH_MATCHUPS) return []
     const value = own + matchups
     const canCarry = value >= CAN_CARRY && matchups > 0
-    return [{ side, role, championId: champion.id, playerId: place.player?.id ?? null, value, matchups, record, canCarry }]
+    return [{ side, role, championId: champion.id, playerId: place.player?.id ?? null, value, matchups, bestMatchups: matchups > 0 && matchups >= most, record: record && record.games >= ENOUGH ? record : null, canCarry }]
   })
   if (judged.length < Math.min(ENOUGH_JUDGED, eligible.length)) return null
-  return judged.toSorted((a, b) => b.value - a.value || ROLES.indexOf(a.role) - ROLES.indexOf(b.role))[0] ?? null
+  const left = judged.filter(({ role }) => !out.has(role))
+  return left.toSorted((a, b) => b.value - a.value || ROLES.indexOf(a.role) - ROLES.indexOf(b.role))[0] ?? null
 }
 
 export type WinPoint =
   /** `side` null: as many on both, then one lane more is what it takes (`winRate`). */
-  | { kind: 'scaling'; origin: 'label'; side: Side | null; who: Picked[]; winRate: number | null }
+  /** `despite`: our plan is to protect a carry, and they have more who scale all the same (SCOUT-044.S10). */
+  | { kind: 'scaling'; origin: 'label'; side: Side | null; who: Picked[]; winRate: number | null; despite: boolean }
   | { kind: 'through'; origin: 'tested'; best: Best }
   | { kind: 'best-lane'; origin: 'tested'; lane: Lane; call: Call }
 
 export type LosePoint =
   /** This lane and a second one lost: so many percent of such games are still won. */
   | { kind: 'two-lanes'; origin: 'tested'; lane: Lane; left: number }
-  /** The first drake is theirs: what three drakes and four are worth to them. */
+  /** The first drake is theirs as clearly as there is: what three drakes and four are worth to them. */
   | { kind: 'drakes'; origin: 'tested'; three: number; soul: number }
   | { kind: 'stop'; origin: 'label'; plan: FoundPlan }
 
@@ -192,7 +210,7 @@ export interface WinCondition {
 
 /** spec: SCOUT-043, SCOUT-044, SCOUT-026 — null as long as a place is open. */
 export function winConditionOf(input: Input, places: Places, traits: Traits, laning: Laning): WinCondition | null {
-  const plans = plansOfTen(input, places, traits)
+  const plans = plansOfTen(input, places, traits, laning)
   if (!plans) return null
   const [ours, theirs] = (['us', 'them'] as const).map((side) => Object.fromEntries(places[side].map(({ role, champion }) => [role, champion!.id])) as Picks) as [Picks, Picks]
   const lanes = lanesOf(laning, ours, theirs)
@@ -209,13 +227,13 @@ export function winConditionOf(input: Input, places: Places, traits: Traits, lan
   const [best, worst] = [called[0], called.at(-1)]
 
   const win: WinPoint[] = [
-    { kind: 'scaling', origin: 'label', side, who: side === null ? [] : scaling[side === 'us' ? 0 : 1], winRate: side === null ? LANES_WON[0] : null },
+    { kind: 'scaling', origin: 'label', side, who: side === null ? [] : scaling[side === 'us' ? 0 : 1], winRate: side === null ? LANES_WON[0] : null, despite: side === 'them' && plans.ours.clear && plans.ours.plan?.kind === 'carry' },
     ...(ourBest ? [{ kind: 'through', origin: 'tested', best: ourBest } as const] : []),
     ...(best && winning(best.call) ? [{ kind: 'best-lane', origin: 'tested', lane: best.lane, call: best.call! } as const] : []),
   ]
   const lose: LosePoint[] = [
     ...(worst && losing(worst.call) ? [{ kind: 'two-lanes', origin: 'tested', lane: worst.lane, left: 100 - LANES_WON[1] } as const] : []),
-    ...(jungle.firstDrake?.side === 'them' ? [{ kind: 'drakes', origin: 'tested', three: DRAKES[3], soul: DRAKES[4] } as const] : []),
+    ...(jungle.firstDrake?.side === 'them' && jungle.firstDrake.right === FIRST_DRAKE.right[0][1] ? [{ kind: 'drakes', origin: 'tested', three: DRAKES[3], soul: DRAKES[4] } as const] : []),
     ...(plans.theirs.clear && plans.theirs.plan ? [{ kind: 'stop', origin: 'label', plan: plans.theirs } as const] : []),
   ]
   return {

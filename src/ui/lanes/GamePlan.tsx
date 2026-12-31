@@ -7,6 +7,7 @@ import type { Champion } from '../../core/types'
 import { DRAKES, type Best, type Jungle, type LosePoint, type Picked, type Reason, type Way, type WinCondition, type WinPoint } from '../../core/winCondition'
 import { Filled, Listed } from '../analysis/words'
 import { PlanReasons } from './PlanReasons'
+import { Volatile } from './LaneMap'
 import { PlayerInText } from './PlayerInText'
 
 interface Props {
@@ -35,6 +36,9 @@ type Names = ReturnType<typeof useNames>
 
 const rateOf = ({ record }: Best) => (record ? { rate: Math.round((100 * record.wins) / record.games), games: record.games } : null)
 
+/** Their own games where there are enough of them, else why it is them. spec: SCOUT-044.S4 */
+const fedKey = ({ record, bestMatchups }: Best) => (record ? 'win.fed.record' : bestMatchups ? 'win.fed.matchups' : 'win.fed.strongest')
+
 /** The two boxes. */
 export function WinBoxes({ win, places, reasons, name, locale }: Props) {
   const { t } = useTranslation()
@@ -42,6 +46,10 @@ export function WinBoxes({ win, places, reasons, name, locale }: Props) {
   const { headline } = win.win
   const fed = win.lose.headline?.best
   const plan = headline.kind === 'plan' ? headline.plan : null
+  // A plan B that is all about the one the point above goes through says the same twice. spec: SCOUT-044.S12
+  const through = win.win.points.find((point) => point.kind === 'through')
+  const second = plan?.otherwise
+  const repeated = (second?.kind === 'lane' || second?.kind === 'carry') && second.who?.role === through?.best.role
   const sentence = ({ kind, who }: { kind: string; who: Who | null }) => <Filled text={t(`plan.${kind}`)} parts={{ who: who && names.planned(who, 'us') }} />
   return (
     <div className="winBoxes">
@@ -56,7 +64,7 @@ export function WinBoxes({ win, places, reasons, name, locale }: Props) {
             </li>
           ))}
         </ul>
-        {plan && (
+        {plan && !repeated && (
           <p>
             <b>{t('plan.otherwise')}</b> {plan.otherwise ? sentence(plan.otherwise) : t('plan.otherwise.none')}
           </p>
@@ -68,7 +76,7 @@ export function WinBoxes({ win, places, reasons, name, locale }: Props) {
         <h2 id="win-them">{fed ? <Filled text={t('win.head.fed')} parts={{ who: names.player(fed, false) }} /> : t('win.head.unknown')}</h2>
         {fed && (
           <p>
-            {[rateOf(fed) ? t('win.fed.record', { champion: names.champion(fed).name, ...rateOf(fed) }) : names.champion(fed).name, fed.canCarry && t('win.fed.carry')].filter(Boolean).join(' · ')}
+            {[t(fedKey(fed), { champion: names.champion(fed).name, ...rateOf(fed) }), fed.canCarry && t('win.fed.carry')].filter(Boolean).join(' · ')}
           </p>
         )}
         <ul>
@@ -92,6 +100,10 @@ function WinLine({ point, names }: { point: WinPoint; names: Names }) {
     case 'scaling':
       return point.side === null ? (
         t('win.scaling.even', { rate: point.winRate })
+      ) : point.despite ? (
+        <span title={t('laneMap.label')}>
+          <Filled text={t('win.scaling.despite')} parts={{ who: names.champions(point.who) }} />
+        </span>
       ) : (
         <span title={t('laneMap.label')}>
           <Filled text={t(`win.scaling.${point.side}`, { count: point.who.length })} parts={{ who: names.champions(point.who) }} />
@@ -99,7 +111,8 @@ function WinLine({ point, names }: { point: WinPoint; names: Names }) {
       )
     case 'through': {
       const record = rateOf(point.best)
-      return <Filled text={record ? t('win.through', record) : t('win.through.matchups')} parts={{ who: names.player(point.best) }} />
+      const text = record ? t('win.through', record) : t(point.best.bestMatchups ? 'win.through.matchups' : 'win.through.strongest')
+      return <Filled text={text} parts={{ who: names.player(point.best) }} />
     }
     case 'best-lane':
       return t('win.bestLane', { lane: t(`role.${point.lane}`) })
@@ -117,7 +130,8 @@ function LoseLine({ point, names }: { point: LosePoint; names: Names }) {
       const { kind, who } = point.plan.plan!
       return (
         <>
-          <b>{t('plan.stop')}</b> <Filled text={t(`plan.stop.${kind}`)} parts={{ who: who && names.planned(who, 'them') }} />
+          {/* What is to be stopped stands before how. spec: SCOUT-044.S9 */}
+          <b>{t('plan.theirs')}</b> <Filled text={t(`plan.${kind}`)} parts={{ who: who && names.planned(who, 'them') }} /> <b>{t('plan.stop')}</b> <Filled text={t(`plan.stop.${kind}`)} parts={{ who: who && names.planned(who, 'them') }} />
         </>
       )
     }
@@ -158,16 +172,17 @@ export function JunglePlan({ jungle, places }: { jungle: Jungle; places: DraftAd
 
 function WayOf({ way, names }: { way: Way; names: Names }) {
   const { t } = useTranslation()
-  const word = ({ key, who, origin }: Reason) => (
-    <span title={origin === 'label' ? t('laneMap.label') : undefined}>
-      <Filled text={t(key === 'losing' && way.lane === 'BOTTOM' ? 'jungle.why.losing.bot' : `jungle.why.${key}`)} parts={{ who: names.champions(who) }} />
-    </span>
-  )
+  const word = ({ key, who, origin }: Reason) => {
+    const text = <Filled text={t(key === 'losing' && way.lane === 'BOTTOM' ? 'jungle.why.losing.bot' : `jungle.why.${key}`)} parts={{ who: names.champions(who) }} />
+    if (key === 'volatile') return <Volatile>{text}</Volatile>
+    return <span title={origin === 'label' ? t('laneMap.label') : undefined}>{text}</span>
+  }
+  const said = [...way.reasons.map((reason) => <span key={reason.key}>{word(reason)}</span>), ...(way.few && way.call ? [<span key="few">{t('laneMap.few')}</span>] : [])]
   return (
     <li>
       <b>{t(`role.${way.lane}`)}</b>
       <b className={way.call ?? 'none'}>{t(way.call ? `jungle.call.${way.call}` : 'laneMap.few')}</b>
-      {way.reasons.length > 0 && <small>{way.reasons.map((reason, i) => [i > 0 && ' · ', <span key={reason.key}>{word(reason)}</span>])}</small>}
+      {said.length > 0 && <small>{said.map((each, i) => [i > 0 && ' · ', each])}</small>}
     </li>
   )
 }

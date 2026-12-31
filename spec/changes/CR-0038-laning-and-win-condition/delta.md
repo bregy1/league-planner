@@ -39,15 +39,17 @@
 - **Rationale:** The boss, 2026-12-31: "Win condition is something which can be seen once all champs are picked, like fast and best infos needed for the match", and "things we cannot let happen or we lose".
 - **Scenarios:**
   - **S1** Given a clear plan (SCOUT-026), then it is the headline of how we win. Without one it is to outscale when more champions with the label "scales" are on our side, tempo when more are on theirs, and one lane more when there are as many. Who outscales is a point in any case.
-  - **S2** Given our players, then one point goes through the one with the best results and matchups against all five together, who is neither front line nor protector. It names what is true of this pick: the player's own results, or the best matchups if no other pick has better ones, or else the strongest pick.
+  - **S2** Given our players, then one point goes through the one with the best results and matchups against all five together, who is neither front line nor protector. It names what is true of this pick: the player's own results, from 20 stored games on the champion on, or the best matchups if no other pick has better ones, or else the strongest pick.
   - **S3** Given a lane that is winning, then it is named as our best lane.
-  - **S4** Given their best player by the same rule, then this one fed is the headline of what loses the game; from 4 points on with a better matchup it says "can 1v9".
+  - **S4** Given their best player by the same rule, then this one fed is the headline of what loses the game; from 4 points on with a better matchup it says "can 1v9". Their record is shown only from 20 games on; with fewer it says the champion and the other reason (matchup or strength) instead.
   - **S5** Given our worst lane is losing, then a point says what is left of the win rate with two lanes more lost than won.
   - **S6** Given too little is known about a side, then its sentences are missing, and the page says so instead of guessing.
   - **S7** Given a window of 1366 x 768, then both boxes, the map and the jungle gameplan are visible without scrolling.
   - **S8** Given the first drake is theirs in 61% of games, the clearest there is, then a point says as a condition what their third drake and the soul are worth. Otherwise drakes are no point.
   - **S9** Given they have a plan (SCOUT-026), then it is named before what stops it.
   - **S10** Given our plan is to protect the carry and more champions that scale are on their side, then the point about it does not contradict the plan: it says that they outscale us in spite of it.
+  - **S11** Given a player with 20 stored games or more on the champion and less than 50% of them won, then they are named neither as the one we play through nor as the one who must not get fed; the next best by the same rule is. Given nobody is left on a side, then S6 holds for it.
+  - **S12** Given plan B is to protect the same player the point already goes through, then plan B is not repeated.
 - **Depends on:** SCOUT-042
 
 ### SCOUT-047 Players in texts

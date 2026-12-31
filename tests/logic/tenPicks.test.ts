@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { DraftAdvice, Place } from '../../src/core/advice'
 import type { ComparePlayer } from '../../src/core/compare'
+import { laningOf, type LaneSum } from '../../src/core/laning'
 import { ROLES, type Role } from '../../src/core/match'
 import { plansOfTen } from '../../src/core/tenPicks'
 import type { Trait } from '../../src/core/traits'
@@ -17,8 +18,16 @@ interface Setting {
   general?: Record<string, number>
   can?: Partial<Record<Trait, string[]>>
   ownResults?: boolean
+  /** Lanes on the map: won minus lost out of 100 games, by champion. Without it the map knows nothing. */
+  map?: Record<string, number>
 }
-function run({ us = OURS, them = THEIRS, players = {}, matchups = [], general = {}, can = {}, ownResults = true }: Setting = {}) {
+function onMap(lead: Record<string, number> | undefined, us: (string | null)[], them: (string | null)[]) {
+  const sums = lead
+    ? [us, them].flatMap((names) => names.map((name, i): LaneSum => ({ championId: named(name!).id, role: ROLES[i]!, games: 100, won: 18 + (lead[name!] ?? 0) / 2, lost: 18 - (lead[name!] ?? 0) / 2, ahead: 0 })))
+    : []
+  return laningOf(sums, new Map())
+}
+function run({ us = OURS, them = THEIRS, players = {}, matchups = [], general = {}, can = {}, ownResults = true, map }: Setting = {}) {
   const five = (side: 'us' | 'them', picks: (string | null)[]) =>
     ROLES.map((role, i): Place => {
       const player = players[side]?.[role]
@@ -28,7 +37,7 @@ function run({ us = OURS, them = THEIRS, players = {}, matchups = [], general = 
   const traits = new Map([...OURS, ...THEIRS, ...us, ...them].flatMap((name) => (name ? [[named(name).id, new Set<Trait>()]] : [])))
   for (const [trait, names] of Object.entries(can)) for (const name of names) traits.get(named(name).id)?.add(trait as Trait)
   const lanes = ROLES.map((role) => ({ role, us: players.us?.[role] ?? null, them: players.them?.[role] ?? null }))
-  return plansOfTen({ lanes, values: matchups.map(([role, own, enemy, points]) => value(own, enemy, points, 0, role)), strength: strengthOf(general), champions, now: NOW, ownResults }, places, traits)
+  return plansOfTen({ lanes, values: matchups.map(([role, own, enemy, points]) => value(own, enemy, points, 0, role)), strength: strengthOf(general), champions, now: NOW, ownResults }, places, traits, onMap(map, us, them))
 }
 const can = { fight: ['Malphite', 'Vi', 'Leona', 'Elise'], front: ['Malphite'], protect: ['Lulu'] }
 
@@ -52,6 +61,16 @@ describe('how to win with the ten picks', () => {
     const carry = { late: ['Jinx'], protect: ['Leona'], front: ['Malphite'] }
     expect(run({ can: carry })!.ours.plan).toMatchObject({ kind: 'carry', who: { name: 'Jinx' } })
     expect(run({ us: ['Malphite', 'Vi', 'Jinx', 'Ahri', 'Leona'], can: carry })!.ours.plan?.kind).not.toBe('carry')
+  })
+
+  it('@spec SCOUT-026.S9 a lane the map calls lost is never ahead, for neither side', () => {
+    const general = { Malphite: 0, Gnar: 0 }
+    const plan = (side: 'ours' | 'theirs', champion: string, points: number, map?: Record<string, number>) =>
+      run({ can: { split: [champion] }, general, matchups: [['TOP', 'Malphite', 'Gnar', points]], ...(map ? { map } : {}) })![side]
+    expect(plan('ours', 'Malphite', 3).plan).toMatchObject({ kind: 'side' })
+    expect(plan('ours', 'Malphite', 3, { Gnar: 30 })).toMatchObject({ plan: null, reasons: [] })
+    expect(plan('theirs', 'Gnar', -3).plan).toMatchObject({ kind: 'side' })
+    expect(plan('theirs', 'Gnar', -3, { Malphite: 30 })).toMatchObject({ plan: null, reasons: [] })
   })
 
   it('@spec SCOUT-026.S9 what the players usually play does not count', () => {

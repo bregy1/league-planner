@@ -4,7 +4,7 @@ import type { ComparePlayer } from '../../src/core/compare'
 import { laningOf, type DraftLabel, type LaneSum, type Picks } from '../../src/core/laning'
 import { ROLES, type Role } from '../../src/core/match'
 import type { Trait } from '../../src/core/traits'
-import { DRAKES, jungleOf, LANES_WON, winConditionOf } from '../../src/core/winCondition'
+import { DRAKES, jungleOf, LANES_WON, winConditionOf, type Best } from '../../src/core/winCondition'
 import { champions, named, NOW, person, record, strengthOf, value } from './sides'
 
 const OURS = ['Malphite', 'Vi', 'Ahri', 'Jinx', 'Leona']
@@ -48,6 +48,18 @@ describe('the jungle gameplan', () => {
     expect(way({ lead: { Zed: 30 } }, 'MIDDLE').call).toBe('free')
   })
 
+  it('@spec SCOUT-043.S4 a losing lane without a reason to counter is only if free, whatever else speaks for a gank', () => {
+    const setting: Setting = { lead: { Gnar: 30 }, minions: { Gnar: 8 }, labels: { Malphite: ['hard-cc', 'scales'] } }
+    expect(way(setting, 'TOP')).toMatchObject({ call: 'free', reasons: [{ key: 'losing' }] })
+    // It is the last one to go to.
+    expect(jungle(setting).ways.at(-1)!.lane).toBe('TOP')
+  })
+
+  it('@spec SCOUT-043.S6 a lane with too few games is marked, also when the labels give a call', () => {
+    expect(way({ few: ['Gnar'], labels: { Malphite: ['hard-cc', 'scales'] } }, 'TOP')).toMatchObject({ call: 'gank', few: true })
+    expect(way({}, 'TOP').few).toBe(false)
+  })
+
   it('@spec SCOUT-043.S2 gank with two reasons or more', () => {
     const found = way({ minions: { Gnar: 8 }, labels: { Malphite: ['hard-cc'] } }, 'TOP')
     expect(found).toMatchObject({ call: 'gank', reasons: [{ key: 'their-prio', origin: 'tested' }, { key: 'cc', origin: 'label', who: [{ side: 'us', role: 'TOP' }] }] })
@@ -56,11 +68,11 @@ describe('the jungle gameplan', () => {
   it('@spec SCOUT-043.S3 @spec SCOUT-043.S4 cover with prio and no second reason, else only if free', () => {
     expect(way({ minions: { Malphite: 8 } }, 'TOP').call).toBe('cover')
     expect(way({ labels: { Malphite: ['hard-cc'] } }, 'TOP').call).toBe('free')
-    expect(way({}, 'TOP')).toEqual({ lane: 'TOP', call: 'free', reasons: [] })
+    expect(way({}, 'TOP')).toEqual({ lane: 'TOP', call: 'free', reasons: [], few: false })
   })
 
   it('@spec SCOUT-043.S6 too few games and no label: nothing is said', () => {
-    expect(way({ few: ['Gnar'] }, 'TOP')).toEqual({ lane: 'TOP', call: null, reasons: [] })
+    expect(way({ few: ['Gnar'] }, 'TOP')).toEqual({ lane: 'TOP', call: null, reasons: [], few: true })
     expect(jungle({ few: ['Gnar'] }).ways.at(-1)!.lane).toBe('TOP')
   })
 
@@ -149,6 +161,60 @@ describe('how we win and how we lose', () => {
     const tank = run({ players, matchups: judged({ Ahri: 0.5 }), general: even, labels: { Jinx: ['protect'] } })!
     expect(tank.win.points[1]).toMatchObject({ best: { role: 'MIDDLE', record: null } })
     expect(run({ players, matchups: judged({ Ahri: 0.5 }), general: even, ownResults: false })!.win.points[1]).toMatchObject({ best: { role: 'MIDDLE' } })
+  })
+
+  it('@spec SCOUT-044.S2 knows whether the pick has the best matchups of the five', () => {
+    const best = (matchups: Matchup[], general: Record<string, number> = {}) => (run({ matchups, general: { ...even, ...general } })!.win.points[1] as { best: Best }).best
+    expect(best(judged({ Ahri: 0.5 }))).toMatchObject({ role: 'MIDDLE', bestMatchups: true })
+    // Chosen for its strength, while another of the five has the better matchups.
+    expect(best(judged({ Ahri: 0.5 }), { Jinx: 9 })).toMatchObject({ role: 'BOTTOM', bestMatchups: false })
+    // Matchups that are not good ones are never named as the best.
+    expect(best(judged(), { Jinx: 9 })).toMatchObject({ bestMatchups: false })
+  })
+
+  it('@spec SCOUT-044.S8 drakes are a point only when the first one is theirs as clearly as there is', () => {
+    const kinds = (lead: number) => run({ lead: { Ashe: lead } })!.lose.points.map(({ kind }) => kind)
+    expect(kinds(18)).not.toContain('drakes')
+    expect(kinds(30)).toContain('drakes')
+  })
+
+  it('@spec SCOUT-044.S10 with the plan to protect a carry, more who scale on their side is said in spite of it', () => {
+    const scaling = (can: Game['can']) => run({ ...(can ? { can } : {}), labels: { Gnar: ['scales'], Zed: ['scales'] } })!.win.points[0]
+    expect(scaling({ late: ['Jinx'], protect: ['Leona'], front: ['Malphite'] })).toMatchObject({ kind: 'scaling', side: 'them', despite: true })
+    expect(scaling(undefined)).toMatchObject({ side: 'them', despite: false })
+  })
+
+  it('@spec SCOUT-044.S2 SCOUT-044.S4 their own record is named only from 20 games on', () => {
+    const found = (games: number) =>
+      run({ players: { us: { BOTTOM: person('Lärche', record('Jinx', games, games, 'BOTTOM')) }, them: { MIDDLE: person('Gneis', record('Zed', games, games, 'MIDDLE')) } }, matchups: judged({ Zed: 1 }), general: even })!
+    const few = found(19)
+    expect(few.win.points[1]).toMatchObject({ best: { playerId: 'Lärche', record: null } })
+    expect(few.lose.headline).toMatchObject({ best: { playerId: 'Gneis', record: null, bestMatchups: true } })
+    const enough = found(20)
+    expect(enough.win.points[1]).toMatchObject({ best: { record: { games: 20, wins: 20 } } })
+    expect(enough.lose.headline).toMatchObject({ best: { record: { games: 20, wins: 20 } } })
+  })
+
+  it('@spec SCOUT-044.S11 who loses more than half of 20 games on the pick is not named, the next best is', () => {
+    const players = (games: number, wins: number) => ({
+      us: { BOTTOM: person('Lärche', record('Jinx', games, wins, 'BOTTOM')) },
+      them: { MIDDLE: person('Gneis', record('Zed', games, wins, 'MIDDLE')) },
+    })
+    const found = (games: number, wins: number, more: Game = {}) => run({ players: players(games, wins), matchups: judged({ Zed: 2, Jinx: 2 }), general: even, ...more })!
+    const bad = found(34, 14)
+    expect(bad.win.points[1]).not.toMatchObject({ best: { role: 'BOTTOM' } })
+    expect(bad.lose.headline).not.toMatchObject({ best: { role: 'MIDDLE' } })
+    expect(bad.lose.headline).not.toBeNull()
+    // Half of them won is not less than half, and 19 games are too few to tell.
+    expect(found(20, 10).lose.headline).toMatchObject({ best: { role: 'MIDDLE' } })
+    expect(found(19, 9).lose.headline).toMatchObject({ best: { role: 'MIDDLE' } })
+  })
+
+  it('@spec SCOUT-044.S11 with nobody left on a side it says so instead', () => {
+    const lost = (name: string, role: Role) => person(name, record(name, 30, 10, role))
+    const found = run({ players: { them: { JUNGLE: lost('Elise', 'JUNGLE'), MIDDLE: lost('Zed', 'MIDDLE'), BOTTOM: lost('Ashe', 'BOTTOM') } }, matchups: judged(), general: even, labels: { Gnar: ['front'], Lulu: ['protect'] } })!
+    expect(found.lose.headline).toBeNull()
+    expect(found.unknown).toContain('their-best')
   })
 
   it('@spec SCOUT-044.S3 names a winning lane as our best', () => {
