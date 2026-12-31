@@ -105,6 +105,16 @@ describe('the two boxes', () => {
     expect(text('side', 'BOTTOM')).toContain('Plan B')
   })
 
+  it('@spec SCOUT-044.S6 does not say that nobody can be named beside a plan that names somebody', () => {
+    const text = (who: { id: string; name: string; role: 'MIDDLE' } | null) => {
+      const plan = { clear: true, plan: { kind: 'fight' as const, who: null }, reasons: [], otherwise: { kind: 'lane' as const, who } }
+      const condition: WinCondition = { jungle: { ways: [], early: null, firstDrake: null }, win: { headline: { kind: 'plan', plan }, points: [] }, lose: { headline: null, points: [] }, unknown: ['our-best'] }
+      return shown(createElement(WinBoxes, { win: condition, places, reasons: [], name: 'Alpenfalken', locale: 'en-GB' }))
+    }
+    expect(text({ id: 'b', name: 'Birk', role: 'MIDDLE' })).not.toContain('Too few games to say whom')
+    expect(text(null)).toContain('Too few games to say whom')
+  })
+
   it('@spec SCOUT-044.S5 says what is left with two lanes down net', () => {
     expect(boxes({}, [{ kind: 'two-lanes', origin: 'tested', lane: 'BOTTOM', left: 14 }])).toContain('Bot is behind. Two lanes down net: 14% WR.')
   })

@@ -179,5 +179,5 @@ function Line1({ state }: { state: LaneState }) {
 export function LaneOfPick({ state }: { state: LaneState }) {
   const { t } = useTranslation()
   if (state.state !== 'called' && state.state !== 'few') return null
-  return <span className={`laneOfPick ${lookOfLane(state)}`}>{state.chance ? t('laneMap.row', { call: t(`laneMap.call.${state.call}`), ...state.chance }) : t('laneMap.few')}</span>
+  return <span className={`laneOfPick ${lookOfLane(state)}`}>{state.chance ? t('laneMap.row', { call: t(`laneMap.call.${state.call}`), ...state.chance }) : `· ${t('laneMap.row.few')}`}</span>
 }

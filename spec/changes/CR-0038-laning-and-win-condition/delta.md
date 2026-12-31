@@ -43,7 +43,7 @@
   - **S3** Given a lane that is winning, then it is named as our best lane.
   - **S4** Given their best player by the same rule, then this one fed is the headline of what loses the game; from 4 points on with a better matchup it says "can 1v9". Their record counts and is shown only from 20 games on; with fewer it says the champion and the other reason (best matchups, or best overall: patch strength plus matchups) instead.
   - **S5** Given our worst lane is losing, then a point says what is left of the win rate with two lanes more lost than won.
-  - **S6** Given too little is known about a side, then its sentences are missing, and the page says so instead of guessing.
+  - **S6** Given too little is known about a side, then its sentences are missing, and the page says so instead of guessing; it does not say that nobody can be named to play through when the plan itself names somebody.
   - **S7** Given a window of 1366 x 768, then both boxes, the map and the jungle gameplan are visible without scrolling.
   - **S8** Given the first drake is theirs in 61% of games, the clearest there is, then a point says as a condition what their third drake and the soul are worth. Otherwise drakes are no point.
   - **S9** Given they have a plan (SCOUT-026), then it is named before what stops it.
