@@ -49,7 +49,7 @@ test('@spec SET-001.S2 the link opens in the normal browser', async () => {
 test('@spec SET-002.S1 SET-001.S3 SET-005.S1 a good key leads to the overview, also after a restart', async () => {
   const first = await start()
   await enterKey(first.page, GOOD_KEY)
-  await expect(first.page.getByRole('heading', { name: 'Overview' })).toBeVisible()
+  await expect(first.page.getByRole('heading', { name: 'Profile' })).toBeVisible()
   const status = first.page.getByRole('contentinfo')
   await expect(status).toContainText('Patch 16.24')
   await expect(status).toContainText('0 matches stored')
@@ -63,7 +63,7 @@ test('@spec SET-002.S1 SET-001.S3 SET-005.S1 a good key leads to the overview, a
   opened.store.close()
 
   const second = await start()
-  await expect(second.page.getByRole('heading', { name: 'Overview' })).toBeVisible()
+  await expect(second.page.getByRole('heading', { name: 'Profile' })).toBeVisible()
   await expect(second.page.getByRole('contentinfo')).toContainText('Riot working, 5 min ago')
   await expect(second.page.getByRole('dialog')).toHaveCount(0)
   await second.page.getByRole('button', { name: 'Settings' }).click()
@@ -76,7 +76,7 @@ test('@spec SET-002.S2 a rejected key is explained and the input stays', async (
   await expect(page.getByRole('alert')).toContainText('Riot does not accept this key')
   await expect(page.getByLabel('Riot key')).toHaveValue('RGAPI-wrong')
   await enterKey(page, `  ${GOOD_KEY}  `)
-  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible()
 })
 
 test('@spec SET-002.S3 SET-005.S2 SET-005.S3 a fault at Riot stores nothing and shows in the sources', async () => {
@@ -103,7 +103,7 @@ test('@spec SET-002.S3 SET-005.S2 SET-005.S3 a fault at Riot stores nothing and 
 test('@spec SET-005.S3 a source that was never asked says so', async () => {
   const first = await start()
   await enterKey(first.page, GOOD_KEY)
-  await expect(first.page.getByRole('heading', { name: 'Overview' })).toBeVisible()
+  await expect(first.page.getByRole('heading', { name: 'Profile' })).toBeVisible()
   await first.app.close()
   // The key survives, but the data file is new: nothing is known about Riot any more.
   for (const file of allFiles(folder)) if (file.includes('planner.sqlite')) rmSync(file)
@@ -129,7 +129,7 @@ test('@spec NFR-SEC-001.S1 the key is nowhere in files or logs', async () => {
   await enterKey(page, 'RGAPI-wrong-but-secret')
   await expect(page.getByRole('alert')).toContainText('does not accept')
   await enterKey(page, GOOD_KEY)
-  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible()
   await app.close()
   const files = allFiles(folder)
   expect(files.some((file) => file.endsWith('riot-key.bin'))).toBe(true)

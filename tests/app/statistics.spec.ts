@@ -8,7 +8,7 @@ const HOUR = 3_600_000
 const DAY = 24 * HOUR
 
 const many = (count: number, game: GameOptions) => Array<GameOptions>(count).fill(game)
-const open = (page: Page, name: 'Overview' | 'Statistics') => page.getByRole('navigation').getByRole('button', { name, exact: true }).click()
+const open = (page: Page, name: 'Profile' | 'Statistics') => page.getByRole('navigation').getByRole('button', { name, exact: true }).click()
 const names = (page: Page) => page.locator('.breakdown tbody tr:not(.divider) > th').allTextContents()
 const chosen = (page: Page, label: string) => page.getByLabel(label, { exact: true }).locator('option:checked').textContent()
 
@@ -37,7 +37,7 @@ test('@spec STAT-007.S1 STAT-007.S4 STAT-007.S5 STAT-007.S6 the filters start wi
   await expect(page.getByRole('heading', { name: 'No game matches the filters' })).toBeVisible()
 
   // The role does not count here, because the page does not show it.
-  await open(page, 'Overview')
+  await open(page, 'Profile')
   await expect(header).toContainText('6 games')
   await open(page, 'Statistics')
   expect(await chosen(page, 'Role')).toBe('Support')
@@ -101,7 +101,7 @@ test('@spec STAT-009.S2 STAT-009.S3 STAT-003.S4 STAT-004.S3 too few games and un
   await expect(gold).toContainText('from 2 of 22 games')
   await expect(gold).toContainText('too few games to compare')
   await gold.getByRole('button').hover()
-  await expect(page.getByRole('tooltip')).toContainText('minus that of your lane opponent')
+  await expect(page.getByRole('tooltip')).toContainText('Average gold difference to your lane opponent')
   // Short games have no value, and it is not shown as 0.
   await expect(page.locator('.recent tbody tr').nth(0)).toContainText('+340')
   expect(await page.locator('.recent tbody tr').nth(5).locator('td').nth(7).textContent()).toBe('–')
@@ -124,7 +124,7 @@ test('@spec STAT-011.S1 STAT-011.S2 STAT-012.S1 STAT-012.S4 STAT-013.S1 STAT-013
   await open(page, 'Statistics')
   await page.getByLabel('Group by').selectOption('Queue')
   expect(await names(page)).toEqual(['Solo', 'Flex'])
-  await open(page, 'Overview')
+  await open(page, 'Profile')
   const most = page.getByRole('region', { name: 'Most played' })
   await expect(most.locator('tbody tr')).toHaveCount(5)
   await expect(most.locator('tbody tr').first()).toContainText(/Jinx.*12.*50\.0%/)
@@ -171,7 +171,7 @@ test('@spec STAT-011.S1 STAT-011.S2 STAT-012.S1 STAT-012.S4 STAT-013.S1 STAT-013
   await expect(table).toContainText('Smurf')
   expect(await names(page)).toEqual(['Birke', 'Smurf'])
   await expect(table.locator('.divider')).toHaveCount(0)
-  await open(page, 'Overview')
+  await open(page, 'Profile')
   await open(page, 'Statistics')
   expect(await chosen(page, 'Group by')).toBe('Account')
   await expect(table.getByRole('img').first()).toHaveAttribute('aria-label', /^Won \d+ of the last 10$/)
@@ -203,12 +203,12 @@ test('@spec STAT-023.S1 STAT-023.S2 STAT-023.S3 STAT-023.S4 STAT-023.S5 the oppo
   await expect(met).toContainText('4–1')
 
   // It stays while the app is open, and only this page counts it.
-  await open(page, 'Overview')
+  await open(page, 'Profile')
   await expect(header).toContainText('11 games')
   await open(page, 'Statistics')
   await expect(header).toContainText('7 games')
   expect(await chosen(page, 'Champion')).toBe('Ahri (7)')
-  await open(page, 'Overview')
+  await open(page, 'Profile')
   await page.getByRole('region', { name: 'Most played' }).getByRole('button', { name: 'Open statistics' }).click()
   await expect(header).toContainText('11 games')
   expect(await chosen(page, 'Champion')).toBe('All champions')

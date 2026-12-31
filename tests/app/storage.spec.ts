@@ -59,7 +59,7 @@ const box = (page: Page) => page.locator('.panel', { has: page.getByRole('headin
 const question = (page: Page) => page.getByRole('dialog', { name: 'Storage folder' })
 const press = (page: Page, name: string) => page.getByRole('button', { name }).click()
 const numbers = async (page: Page) => {
-  await page.getByRole('button', { name: 'Overview' }).click()
+  await page.getByRole('button', { name: 'Profile' }).click()
   return page.getByRole('region', { name: 'Key numbers' }).textContent()
 }
 const data = (path: string) => (existsSync(path) ? readdirSync(path).filter((name) => /^(planner\.sqlite|pictures)$/.test(name)).sort() : [])
