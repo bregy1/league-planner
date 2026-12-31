@@ -166,3 +166,4 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-160 | Two label rules come with the app: somebody who starts fights against long range, somebody who protects against somebody who starts fights | The only two on which the guides agree; the others can be added as own rules | Small |
 | A-161 | Champion labels are changed in one click each and kept at once, without a save button | It is quick, and every change can be taken back | Small |
 | A-164 | The log keeps two files of 2 MB, five crash files and names nobody. Copied for an AI are the last 300 lines | Enough for several hours, small enough to paste, nothing private leaves the PC | Small |
+| A-165 | A player gets a tab, a champion does not: it opens inside the tab of its player, with "Back" | Otherwise four champions would push out the players, and that is the mess the limit is for | Small |

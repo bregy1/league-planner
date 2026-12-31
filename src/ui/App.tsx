@@ -79,7 +79,7 @@ export function App() {
   function choose(next: Page) {
     if (next !== opened?.from) wayBack.forget()
     setOpened(null)
-    if (TEAM_PAGES.some((each) => each === next)) setTeamView((now) => ({ ...now, tab: null, player: null, fixture: null }))
+    if (TEAM_PAGES.some((each) => each === next)) setTeamView((now) => ({ ...now, tab: null, fixture: null }))
     go(next)
   }
 
@@ -108,7 +108,7 @@ export function App() {
     onView: setTeamView,
     // Else an open player would cover the page.
     onPage: (next: Page) => {
-      setTeamView((now) => ({ ...now, tab: null, player: null }))
+      setTeamView((now) => ({ ...now, tab: null }))
       go(next)
     },
   }

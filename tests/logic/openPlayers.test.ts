@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import type { ChampionUse } from '../../src/core/team'
 import { isMarked } from '../../src/ui/comparison/marks'
-import { inTab, opened, opensPlayer, withoutTab, withTab } from '../../src/ui/comparison/openPlayers'
+import { makesRoom, opened, opensPlayer, withoutTab, withTab } from '../../src/ui/comparison/openPlayers'
 import { sortUses } from '../../src/ui/comparison/sortUses'
 import { FIRST_TEAM_VIEW, MARKED, profileOf, type OpenPlayer, type TeamView } from '../../src/ui/teams'
 
@@ -9,19 +9,32 @@ const player = (name: string, champion: number | null = null, team = 'owls'): Op
 const [first, second, third] = ['Granitkopf', 'Lawine', 'Quarz'].map((name) => player(name)) as [OpenPlayer, OpenPlayer, OpenPlayer]
 const names = ({ tabs }: TeamView) => tabs.map(({ name }) => name)
 
-it('@spec SCOUT-023.S1 a click opens the player in the place of the overview, or the tab they have already', () => {
-  expect(opened(FIRST_TEAM_VIEW, first)).toMatchObject({ player: first, tabs: [], tab: null })
+it('@spec SCOUT-023.S1 SCOUT-023.S3 a click opens the player in a tab and shows it, or the tab they have already', () => {
+  expect(opened(FIRST_TEAM_VIEW, first)).toMatchObject({ tabs: [first], tab: 0 })
   const view = withTab(withTab(FIRST_TEAM_VIEW, first), second)
-  expect(opened(view, player('Lawine', 62))).toMatchObject({ player: null, tab: 1, tabs: [first, { name: 'Lawine', champion: 62 }] })
-  // The same player of ours against another enemy team is another page.
-  expect(opened(view, player('Lawine', null, 'foxes'))).toMatchObject({ player: { team: 'foxes' }, tab: null })
+  expect(opened(view, player('Lawine', 62))).toMatchObject({ tab: 1, tabs: [first, { name: 'Lawine', champion: 62 }] })
+  // The same player of theirs in another enemy team is another page.
+  expect(opened(view, player('Lawine', null, 'foxes'))).toMatchObject({ tab: 2, tabs: [first, second, { team: 'foxes' }] })
 })
 
-it('@spec SCOUT-023.S3 a tab opens behind the page, never twice, and "Keep open in a tab" goes on in it', () => {
+it('@spec SCOUT-023.S3 with Ctrl a tab opens behind the page, never twice', () => {
   const view = withTab(withTab(FIRST_TEAM_VIEW, first), player('Granitkopf', 122))
   expect(names(view)).toEqual(['Granitkopf'])
-  expect(view).toMatchObject({ player: null, tab: null, tabs: [{ champion: 122 }] })
-  expect(inTab({ ...view, player: second }, second)).toMatchObject({ player: null, tab: 1 })
+  expect(view).toMatchObject({ tab: null, tabs: [{ champion: 122 }] })
+})
+
+it('@spec SCOUT-023.S9 the page and four players: one more takes the place of the one opened last', () => {
+  const ten = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'].map((name) => player(name))
+  const view = ten.slice(0, 4).reduce(opened, FIRST_TEAM_VIEW)
+  expect(names(view)).toEqual(['One', 'Two', 'Three', 'Four'])
+  expect(makesRoom(view, player('Two'))).toBeUndefined()
+  expect(names(opened(view, player('Two')))).toEqual(['One', 'Two', 'Three', 'Four'])
+  expect(makesRoom(view, player('Five'))).toMatchObject({ name: 'Four' })
+  expect(opened(view, player('Five'))).toMatchObject({ tab: 3 })
+  const after = ten.reduce(opened, FIRST_TEAM_VIEW)
+  expect(names(after)).toEqual(['One', 'Two', 'Three', 'Ten'])
+  expect(after.tab).toBe(3)
+  expect(names(withTab(after, player('Four')))).toEqual(['One', 'Two', 'Three', 'Four'])
 })
 
 it('@spec SCOUT-023.S3 a closed tab leaves the others open, and the page itself takes its place', () => {
@@ -32,9 +45,9 @@ it('@spec SCOUT-023.S3 a closed tab leaves the others open, and the page itself 
   expect(withoutTab({ ...view, tab: null }, 0)).toMatchObject({ tabs: [second, third], tab: null })
 })
 
-it('@spec SCOUT-023.S3 Ctrl, Cmd and the middle button ask for a tab, the right button for nothing', () => {
+it('@spec SCOUT-023.S3 Ctrl, Cmd and the middle button open behind the page, the right button nothing', () => {
   const asked: boolean[] = []
-  const { onClick, onAuxClick } = opensPlayer((tab) => asked.push(tab))
+  const { onClick, onAuxClick } = opensPlayer((behind) => asked.push(behind))
   const event = (change: object) => ({ ctrlKey: false, metaKey: false, button: 0, ...change }) as Parameters<typeof onClick>[0]
   onClick(event({}))
   onClick(event({ ctrlKey: true }))
@@ -73,5 +86,5 @@ it('@spec SCOUT-023.S8 SCOUT-037.S8 a profile and the page of the same person ha
   const view = withTab(withTab(FIRST_TEAM_VIEW, first), profile)
   expect(view.tabs).toEqual([first, profile])
   const kept: TeamView = { ...view, tabs: [first, { ...profile, off: ['second account'] }] }
-  expect(opened(kept, profileOf('Granitkopf', 'Granitkopf'))).toMatchObject({ player: null, tab: 1, tabs: [first, { off: ['second account'] }] })
+  expect(opened(kept, profileOf('Granitkopf', 'Granitkopf'))).toMatchObject({ tab: 1, tabs: [first, { off: ['second account'] }] })
 })

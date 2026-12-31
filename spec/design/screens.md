@@ -176,8 +176,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 - **Reached from:** a name on SCR-facts and SCR-match, a champion or a fact on SCR-facts; a tab
 - **Requirements:** SCOUT-012.S12, SCOUT-013 to SCOUT-017, SCOUT-023
 - **States:**
-  - **default:** "Back"; a head in the colour of the team with the symbol of the role, the name in large letters, the team in a word, and an X; accounts; the chosen champion with its picture; the table of all champions, at its end those with much mastery and no ranked games; beside it the answers
-  - **in a tab:** as default, without "Back": only the X closes it
+  - **default:** in a tab; "Back", which keeps the tab; a head in the colour of the team with the symbol of the role, the name in large letters, the team in a word, and an X, which closes the tab; accounts; the chosen champion with its picture; the table of all champions, at its end those with much mastery and no ranked games; beside it the answers
   - **no games yet:** champions by mastery, and a sentence that games follow
 
 ### SCR-profile Profile of a player
@@ -185,9 +184,8 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 - **Reached from:** a card or a substitute on SCR-teams; a tab
 - **Requirements:** SCOUT-037, STAT-001 to STAT-009, STAT-011, STAT-020, STAT-021, STAT-024
 - **States:**
-  - **default:** as SCR-overview, with "Back", the name of the player as the title, and their accounts in the sidebar below the pages of the area Team, each with rank and tick
+  - **default:** in a tab; as SCR-overview, with "Back", which keeps the tab, an X, which closes it, the name of the player as the title, and their accounts in the sidebar below the pages of the area Team, each with rank and tick
   - **a champion:** SCR-champion with the numbers of this player, "Back" leads to the profile
-  - **in a tab:** as default, without "Back": only the X closes it
   - **no games yet, all accounts unticked, nothing in these filters:** a sentence that says which of these it is, and what to do
   - **player or team deleted:** a sentence and the way back
 

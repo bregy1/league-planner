@@ -28,7 +28,7 @@ export const dayIn = (days: number) => addDays(dayOf(Date.now()), days)
 /** To the area "Team" and there to one of its pages. */
 export async function openTeamPage(page: Page, name: 'Teams' | 'Face-off' | 'Matches') {
   await page.getByRole('group', { name: 'Area' }).getByRole('button', { name: 'Team', exact: true }).click()
-  await page.getByRole('navigation').getByRole('button', { name, exact: true }).click()
+  await page.getByRole('navigation', { name: say('nav.label') }).getByRole('button', { name, exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible()
 }
 
@@ -68,7 +68,7 @@ export async function enterDraft(page: Page, champions: string[]) {
 
 export async function openSolo(page: Page, name: string) {
   await page.getByRole('group', { name: 'Area' }).getByRole('button', { name: 'Solo', exact: true }).click()
-  await page.getByRole('navigation').getByRole('button', { name, exact: true }).click()
+  await page.getByRole('navigation', { name: say('nav.label') }).getByRole('button', { name, exact: true }).click()
 }
 
 /** Pastes like Ctrl+V does: the field gets the event with the text on it. */

@@ -116,7 +116,7 @@ function AllTeams({ status, sync, locale, view, onView, onPage, asked, page }: A
   /** The own team alone, or this one against us. spec: SCOUT-025.S4, SCOUT-012.S8 */
   function compare({ id, kind }: Team) {
     const own = kind === 'own'
-    onView({ ...comparedWith(view, own ? null : id), team: own ? view.team : id, player: null })
+    onView({ ...comparedWith(view, own ? null : id), team: own ? view.team : id })
     onPage('facts')
   }
   function remove({ id, name }: Team) {
@@ -141,11 +141,11 @@ function AllTeams({ status, sync, locale, view, onView, onPage, asked, page }: A
   async function openMatch({ match }: Team) {
     const { fixtures } = await window.api.getFixtures()
     const fixture = fixtures.find(({ id }) => id === match?.id)
-    onView({ ...view, player: null, fixture: fixture ? { id: fixture.id, game: gameToOpen(fixture) } : null })
+    onView({ ...view, fixture: fixture ? { id: fixture.id, game: gameToOpen(fixture) } : null })
     onPage('matches')
   }
   /** spec: SCOUT-032.S2, SCOUT-037 */
-  const opensAs = ({ id, name }: TeamPlayer) => (tab: boolean) => openPlayer(profileOf(id, name), tab)
+  const opensAs = ({ id, name }: TeamPlayer) => (behind: boolean) => openPlayer(profileOf(id, name), behind)
 
   function enterNew() {
     // The form for a new team is open already.
