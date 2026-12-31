@@ -14,6 +14,10 @@
 
 ## Fix tasks (from /spec-verify)
 
-None yet.
+### Fix round 1 (review of 2026-12-31)
+
+- [ ] **T03 The prompt is no answer, and "never played" is true** · backend-developer
+  - **Covers:** ASK-001.S3, S8, ASK-002.S2, ASK-003.S1, S7, ASK-004.S2, S7, S8, ASK-005.S1
+  - **Gap:** contradicts: the app accepts its own prompt; "never played" without data or for a substitute's champion; numbers without a name; champions gone from an old match; names with an "s"; "Undo" with five analyses
 
 ## Verify log
