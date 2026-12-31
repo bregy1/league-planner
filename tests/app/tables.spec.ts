@@ -1,7 +1,7 @@
 // Every table can be sorted, and a long one scrolls inside.
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { ALL_CHAMPIONS, type GameOptions } from '../fakeRiot'
-import { enterKey, GOOD_KEY, launch, newFolder, startFakeRiot, updated } from './helpers'
+import { enterKey, GOOD_KEY, launch, newFolder, showStatistics, startFakeRiot, updated } from './helpers'
 import { seed, seedPublic } from './seed'
 import { answerBox, ask, cutOff, openAnalysis, openTeamPage, resize, say, seedTeams, withSeed } from './teamSeed'
 
@@ -100,6 +100,7 @@ test('@spec SET-013.S1 SET-013.S2 every table is sorted by its headings, with wh
 
   // No page has a heading that sorts nothing.
   expect(await still(page), 'Ahri').toEqual([])
+  await showStatistics(page)
   for (const name of ['Profile', 'Statistics', 'Champion pool', 'Counter pick', 'Settings']) {
     if (name === 'Settings') await page.getByRole('button', { name }).click()
     else await go(page, name)
@@ -128,6 +129,7 @@ test('@spec SET-013.S3 SET-013.S4 a long table scrolls inside, under its heading
   expect(await scrolled(box(most))).toBeGreaterThan(20)
   await expect(most.locator('tbody tr').last()).toBeInViewport({ ratio: 0.9 })
 
+  await showStatistics(page)
   await go(page, 'Statistics')
   const breakdown = region(page, 'Breakdown').getByRole('table')
   await expect(breakdown.locator('tbody tr:not(.divider)')).toHaveCount(17)
@@ -165,6 +167,7 @@ test('@spec SET-013.S3 SET-013.S4 a long table scrolls inside, under its heading
 
 test('@spec SET-013.S5 every table can be sorted and scrolled with the keyboard alone', async () => {
   const { page, stop } = await longTables()
+  await showStatistics(page)
   await go(page, 'Statistics')
   const breakdown = region(page, 'Breakdown').getByRole('table')
   await expect(breakdown.locator('tbody tr:not(.divider)')).toHaveCount(17)
@@ -202,6 +205,7 @@ test('@spec SET-013.S5 every table can be sorted and scrolled with the keyboard 
 test('@spec SET-013.S3 long tables fit into the window, and only one bar is seen at rest', async () => {
   test.setTimeout(60_000)
   const { app, page, stop } = await longTables()
+  await showStatistics(page)
   const shots = process.env.LTP_SHOTS
   for (const [width, height] of [[1280, 800], [1241, 800], [1101, 800], [960, 600]] as const) {
     await resize(app, width, height)

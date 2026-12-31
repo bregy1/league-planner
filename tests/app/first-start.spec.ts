@@ -4,7 +4,8 @@ import { spawn } from 'node:child_process'
 import { chmodSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { openStore } from '../../src/data/store'
-import { allFiles, connect, dataFile, enterKey, GOOD_KEY, launch, listen, newFolder, SECOND_KEY, startFakeRiot, type Running } from './helpers'
+import { addAccount, allFiles, connect, dataFile, enterKey, GOOD_KEY, launch, listen, newFolder, SECOND_KEY, startFakeRiot, updated, type Running } from './helpers'
+import { shoot } from './teamSeed'
 
 let riot: Awaited<ReturnType<typeof startFakeRiot>>
 let folder: string
@@ -44,6 +45,39 @@ test('@spec SET-001.S2 the link opens in the normal browser', async () => {
     .poll(() => app.evaluate(() => (globalThis as { opened?: string }).opened))
     .toBe('https://developer.riotgames.com/')
   await expect(page.getByRole('heading', { name: 'Connect to Riot' })).toBeVisible()
+})
+
+test('@spec SET-022.S1 SET-022.S4 an empty app says that the data is only on this PC, and where', async () => {
+  const { app, page } = await start()
+  await app.evaluate(({ shell }) => {
+    shell.showItemInFolder = (path) => void ((globalThis as { shown?: string[] }).shown ??= []).push(path)
+  })
+  const shown = () => app.evaluate(() => (globalThis as { shown?: string[] }).shown ?? [])
+  const main = page.getByRole('main')
+  const says = async () => {
+    await expect(main.getByRole('heading', { name: 'Your data is on this PC' })).toBeVisible()
+    const text = await main.getByText(/stored only on this PC, not online/).innerText()
+    expect(text.match(/\./g)!.length).toBeLessThanOrEqual(3)
+    await expect(main.locator('code')).toHaveText(folder)
+    const before = (await shown()).length
+    await main.getByRole('button', { name: 'Open folder' }).click()
+    await expect.poll(shown).toHaveLength(before + 1)
+    expect((await shown()).at(-1)).toBe(dataFile(folder))
+  }
+  await says()
+  await shoot(app, page, 'setup-place')
+  await expect(page.getByLabel('Riot key')).toBeVisible()
+  await connect(page)
+  await expect(main.getByRole('heading', { name: 'Whose games?' })).toBeVisible()
+  await says()
+  await shoot(app, page, 'profile-place')
+
+  riot.player('Birke')
+  await addAccount(page, 'Birke#EUW')
+  await updated(page)
+  await expect(main).not.toContainText('Your data is on this PC')
+  await page.getByRole('contentinfo').getByRole('button', { name: 'Settings' }).click()
+  await expect(main).toContainText('stored only on this PC, not online')
 })
 
 test('@spec SET-002.S1 SET-001.S3 SET-005.S1 a good key leads to the overview, also after a restart', async () => {
@@ -164,6 +198,23 @@ test('@spec NFR-PRIV-001.S1 SET-002.S3 the app contacts only Riot and Data Drago
   await expect(started.page.getByRole('alert')).toContainText('could not be checked')
   await started.page.waitForTimeout(4_000)
   expect([...started.contacted].sort()).toEqual(['ddragon.leagueoflegends.com:443', 'euw1.api.riotgames.com:443'])
+})
+
+test('@spec NFR-PRIV-001.S1 ASK-007.S1 ASK-007.S2 the address of an own AI is asked only on a click, and only that one', async () => {
+  const started = await launch(folder, riot.url)
+  await connect(started.page)
+  await started.page.getByRole('button', { name: 'Settings' }).click()
+  const own = started.page.getByRole('region', { name: 'Own AI' })
+  await own.getByRole('button', { name: 'Claude', exact: true }).click()
+  await own.getByLabel('API key').fill('invented-for-this-test')
+  await started.page.waitForTimeout(1_000)
+  expect([...started.contacted]).toEqual([])
+  // The guard refuses it, so that nothing ever leaves this PC.
+  await own.getByRole('button', { name: 'Check and save' }).click()
+  await expect(own.getByRole('alert')).toHaveText('Your AI cannot be reached. Nothing was stored.')
+  expect([...started.contacted]).toEqual(['api.anthropic.com:443'])
+  expect(allFiles(folder).some((file) => file.includes('own-ai'))).toBe(false)
+  await started.stop(['api.anthropic.com:443'])
 })
 
 test('@spec NFR-SEC-001.S3 a stand-in for Riot outside this PC is ignored', async () => {

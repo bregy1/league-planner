@@ -6,9 +6,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { ALL_ASKED, ASK_LIMITS, buildPrompt, championNamed, hideNames, roleOf, withRoles, wordsOf, type Asked, type PromptData } from '../../src/core/ask'
 import type { Role } from '../../src/core/match'
 import { openStore, type Store } from '../../src/data/store'
-import { createAsk, type AskService } from '../../src/main/ask'
+import type { AskedAi } from '../../src/main/aiStore'
+import { createAsk } from '../../src/main/ask'
 import { readAnalysis } from '../../src/main/askAnswer'
 import { closeLog, openLog } from '../../src/main/log'
+import { AiError, type AiAnswer } from '../../src/sources/ownAi'
 import { readMatch } from '../../src/sources/riot'
 import { createFakeRiot, type FakePlayer } from '../fakeRiot'
 
@@ -149,7 +151,9 @@ let file: string
 let log: string
 let store: Store
 let riot: ReturnType<typeof createFakeRiot>
-let ask: AskService
+let ask: ReturnType<typeof createAsk>
+/** The own AI, once one is connected. */
+let ownAi: AskedAi | null
 let at = NOW
 let enemy: string
 let own: string
@@ -200,7 +204,8 @@ beforeEach(async () => {
       given: [],
     }),
   }
-  ask = createAsk({ store, labels, clock: { now: () => at, wait: async () => {} } })
+  ownAi = null
+  ask = createAsk({ store, labels, clock: { now: () => at, wait: async () => {} }, ai: { connected: () => ownAi }, changed: () => {}, patience: 300 })
 })
 afterEach(() => {
   closeLog()
@@ -313,7 +318,7 @@ it('@spec ASK-002.S1 ASK-002.S3 starts with all four ticked, keeps the choice, a
   const again = openStore(file, 'drizzle')
   if (!again.ok) throw new Error(again.problem)
   store = again.store
-  ask = createAsk({ store, labels: { getLabels: async () => ({ champions: [], own: [], given: [] }) }, clock: { now: () => at, wait: async () => {} } })
+  ask = createAsk({ store, labels: { getLabels: async () => ({ champions: [], own: [], given: [] }) }, clock: { now: () => at, wait: async () => {} }, ai: { connected: () => null }, changed: () => {} })
   expect(await ask.getAsk(enemy, [])).toMatchObject({ asked: { ...NONE, bans: true }, question: 'Why?' })
   await ask.setAsk(NONE, '  ')
   expect(await ask.getPrompt(enemy, [], false)).toBeNull()
@@ -358,4 +363,109 @@ it('@spec ASK-005.S3 writes into the log only that a prompt was copied or an ans
   expect(lines).toContain(`ask  copied length=${written.length}`)
   expect(lines).toContain(`ask  read length=${answer.length}`)
   for (const secret of ['Darius', 'Their Top carries', 'Alpenfalken', 'Granitkopf']) expect(lines).not.toContain(secret)
+})
+
+describe('the own AI', () => {
+  /** What was sent, and the way to let it answer. */
+  let sent: string[]
+  let reply: (answer: AiAnswer | Error) => void
+  beforeEach(() => {
+    sent = []
+    ownAi = {
+      model: 'my-model',
+      ask: (prompt, signal) => {
+        sent.push(prompt)
+        return new Promise((done, fail) => {
+          signal.addEventListener('abort', () => fail(signal.reason as Error))
+          reply = (answer) => (answer instanceof Error ? fail(answer) : done(answer))
+        })
+      },
+    }
+  })
+  const page = async () => (await ask.getAsk(enemy, []))!
+  /** Asks with what is shown, and waits for what becomes of the answer. */
+  async function asked(answer: AiAnswer | Error) {
+    await ask.askOwnAi(await text())
+    reply(answer)
+    await expect.poll(async () => (await page()).asking?.kind).not.toBe('writing')
+    return page()
+  }
+  const whole = (value: unknown): AiAnswer => ({ text: typeof value === 'string' ? value : JSON.stringify(value), isCut: false })
+
+  it('@spec ASK-008.S1 ASK-008.S2 ASK-008.S3 sends the shown text once, and stores the answer with the name of the model', async () => {
+    expect(await page()).toMatchObject({ model: 'my-model', asking: null })
+    // Only a text that the app wrote and showed is ever sent.
+    await ask.askOwnAi('Some other text.')
+    expect(sent).toEqual([])
+    const shown = await text()
+    await ask.askOwnAi(shown)
+    await ask.askOwnAi(shown)
+    expect(sent).toEqual([shown])
+    expect((await page()).asking).toEqual({ kind: 'writing', model: 'my-model', since: NOW })
+    // What is ticked meanwhile is for the next prompt.
+    await ask.setAsk({ ...NONE, bans: true }, 'And Fiora?')
+    reply(whole(`Sure.\n${JSON.stringify(good)}`))
+    await expect.poll(async () => (await page()).asking).toBeNull()
+    expect((await page()).analyses).toMatchObject([{ model: 'my-model', asked: ALL_ASKED, question: '', games: { us: 12, them: 21 }, answer: { summary: good.summary } }])
+    // A pasted one has no name of a model.
+    await ask.setAsk(ALL_ASKED, '')
+    await ask.readAnswer(enemy, [], JSON.stringify(good))
+    expect((await page()).analyses[0]).toMatchObject({ model: null })
+  })
+
+  it('@spec ASK-008.S4 keeps an answer in another form with what is missing, until one is read', async () => {
+    const other = JSON.stringify({ ...good, bans: [] })
+    expect(await asked(whole(other))).toMatchObject({ analyses: [], asking: { kind: 'notRead', text: other, problems: [{ kind: 'missing', list: 'bans' }] } })
+    await ask.readAnswer(enemy, [], other)
+    expect((await page()).asking).toMatchObject({ kind: 'notRead' })
+    await ask.readAnswer(enemy, [], JSON.stringify(good))
+    expect((await page()).asking).toBeNull()
+  })
+
+  it('@spec ASK-008.S4 ASK-008.S5 keeps what there is of an answer that was cut off, and reads it when all is there', async () => {
+    expect((await asked({ text: JSON.stringify(good).slice(0, 90), isCut: true })).asking).toMatchObject({ kind: 'notRead', problems: [{ kind: 'cutOff' }] })
+    expect(await asked({ text: `${JSON.stringify(good)} And one more thi`, isCut: true })).toMatchObject({ asking: null, analyses: [{}] })
+  })
+
+  it('@spec ASK-008.S5 says what went wrong, and that nothing came in time', async () => {
+    expect((await asked(new AiError('credit'))).asking).toEqual({ kind: 'failed', model: 'my-model', problem: 'credit' })
+    expect((await asked(new AiError('unexpected', 'Too odd.'))).asking).toEqual({ kind: 'failed', model: 'my-model', problem: 'unexpected', said: 'Too odd.' })
+    await ask.askOwnAi(await text())
+    expect((await page()).asking).toMatchObject({ kind: 'writing' })
+    await expect.poll(async () => (await page()).asking).toEqual({ kind: 'failed', model: 'my-model', problem: 'timeout' })
+    expect((await page()).analyses).toEqual([])
+    // Cancelling takes the message away.
+    await ask.cancelOwnAi(enemy)
+    expect((await page()).asking).toBeNull()
+  })
+
+  it('@spec ASK-008.S2 stores nothing after "Cancel", and waits no more when the data is closed', async () => {
+    await ask.askOwnAi(await text())
+    await ask.cancelOwnAi(enemy)
+    reply(whole(good))
+    expect((await page()).asking).toBeNull()
+    await ask.askOwnAi(await text())
+    await ask.stop()
+    reply(whole(good))
+    expect(await page()).toMatchObject({ analyses: [], asking: null })
+    expect(sent).toHaveLength(2)
+  })
+
+  it('stores nothing for a team that was deleted meanwhile', async () => {
+    await ask.askOwnAi(await text())
+    await store.teams.remove(enemy, NOW)
+    reply(whole(good))
+    await ask.stop()
+    expect(await store.ask.analyses(own, enemy)).toEqual([])
+  })
+
+  it('@spec ASK-005.S3 ASK-007.S6 writes into the log only how long the texts were and what went wrong', async () => {
+    const shown = await text()
+    await asked(whole(good))
+    await asked(new AiError('unexpected', 'Too odd.'))
+    const lines = readFileSync(log, 'utf8')
+    expect(lines).toContain(`ask  sent length=${shown.length}`)
+    expect(lines).toContain('ask  unexpected')
+    for (const secret of ['my-model', 'Too odd', 'Darius', 'Their Top carries', 'Alpenfalken']) expect(lines).not.toContain(secret)
+  })
 })

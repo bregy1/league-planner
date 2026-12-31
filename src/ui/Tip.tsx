@@ -1,4 +1,4 @@
-import { useId, useRef, type ButtonHTMLAttributes, type SyntheticEvent } from 'react'
+import { useCallback, useEffect, useId, useRef, type ButtonHTMLAttributes, type SyntheticEvent } from 'react'
 
 interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
   text: string
@@ -6,13 +6,23 @@ interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
   label?: string
 }
 
-/** A button that explains itself when pointed at or reached by keyboard. spec: STAT-003.S4 */
-export function Tip({ text, label, children, onFocus, ...rest }: Props) {
+/** A button that explains itself when pointed at, pressed or reached by keyboard. spec: STAT-003.S4, SCOUT-049.S1 */
+export function Tip({ text, label, children, onFocus, onClick, ...rest }: Props) {
   const id = useId()
   const tip = useRef<HTMLSpanElement>(null)
-  const show = ({ currentTarget }: SyntheticEvent<HTMLElement>) =>
+  // For the whole page, because the keyboard can be elsewhere while the mouse points here.
+  const onEscape = useCallback((event: KeyboardEvent) => {
+    if (event.key === 'Escape') tip.current?.togglePopover(false)
+  }, [])
+  useEffect(() => () => removeEventListener('keydown', onEscape), [onEscape])
+  const show = ({ currentTarget }: SyntheticEvent<HTMLElement>) => {
     tip.current?.togglePopover({ force: true, source: currentTarget })
-  const hide = () => tip.current?.togglePopover(false)
+    addEventListener('keydown', onEscape)
+  }
+  const hide = () => {
+    tip.current?.togglePopover(false)
+    removeEventListener('keydown', onEscape)
+  }
   return (
     <>
       <button
@@ -27,7 +37,10 @@ export function Tip({ text, label, children, onFocus, ...rest }: Props) {
           onFocus?.(event)
         }}
         onBlur={hide}
-        onKeyDown={(event) => event.key === 'Escape' && hide()}
+        onClick={(event) => {
+          show(event)
+          onClick?.(event)
+        }}
       >
         {children}
       </button>

@@ -1,4 +1,4 @@
-// What the page "How it is calculated" shows: per topic one worked example and the fixed numbers. spec: SET-018, SET-019
+// What the page "Maths" shows: per topic one worked example and the fixed numbers. spec: SET-018, SET-019
 // Players and numbers are invented; every result comes from the functions the app itself calculates with.
 import { AHEAD, adviseDraft, ELSE, HALF_LIFE as GUESS_HALF_LIFE, INTO_NUMBERS, KNOWN, LIKELY, LISTED, MATCHUP_PULL, matchupsOf, PAIR_PART, STRONG, WORTH_A_BAN, type AdviceInput } from './advice'
 import { blindOf, blindRates, blindWord, counterChance, COUNTERED, ENOUGH as BLIND_ENOUGH, HIGHEST_OF_POOL, LIMITS, LUCK, POOL, PROTECT_FROM, spreadOf, USUAL } from './blind'

@@ -8,6 +8,7 @@ import { COUNTED_QUEUES, ROLES } from '../../src/core/match'
 import { PLANS } from '../../src/core/plan'
 import { BRINGS, TRAITS } from '../../src/core/traits'
 import { BUILT_IN } from '../../src/core/labels'
+import { MAKERS, type AiProblem } from '../../src/core/ownAi'
 import { BUILT_IN_RULES, DUO_QUEUES } from '../../src/core/synergy'
 import { TEAM_CHECKS } from '../../src/core/teamCheck'
 import { PARTS as SYNERGY_PARTS } from '../../src/ui/synergies/view'
@@ -27,6 +28,7 @@ import {
 } from '../../src/core/types'
 import { ADD_PROBLEM } from '../../src/ui/AddAccount'
 import { COLUMNS } from '../../src/ui/Breakdown'
+import { OWN_TEXTS } from '../../src/ui/OwnAi'
 import { FOLDER_DONE, FOLDER_PROBLEM } from '../../src/ui/StorageFolder'
 import { type BanValue, type TeamPlayer, type TeamProblem, type TeamWait } from '../../src/core/team'
 import { FIXTURE_LEAGUES } from '../../src/core/fixture'
@@ -148,6 +150,7 @@ it('numbers follow the regional format of Windows and show a sign where it matte
 it('@spec NFR-INTL-001 every text key that is put together while running exists', () => {
   const reasons: EmptyReason[] = ['noAccount', 'noneTicked', 'loading', 'noGames', 'notLoaded', 'filtered']
   const problems: Problem[] = ['offline', 'timeout', 'limit', 'server', 'rejected', 'notFound', 'unexpected']
+  const aiProblems: AiProblem[] = ['rejected', 'model', 'credit', 'limit', 'declined', 'cutOff', 'timeout', 'offline', 'server', 'moved', 'unexpected']
   const dataProblems: DataProblem[] = ['unreadable', 'newer', 'blocked', 'missing']
   const tiers = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND', 'MASTER', 'GRANDMASTER', 'CHALLENGER']
   const checks: RatingCheck[] = ['above', 'below', 'matches', 'none', 'few']
@@ -232,6 +235,9 @@ it('@spec NFR-INTL-001 every text key that is put together while running exists'
     ...PERIODS.map((period) => `filter.period.${period}`),
     ...reasons.flatMap((reason) => [`stat.empty.${reason}`, `stat.empty.${reason}.title`]),
     ...problems.map((problem) => `problem.${problem}`),
+    ...MAKERS.map((maker) => `ownAi.maker.${maker}`),
+    ...OWN_TEXTS.map((problem) => `ownAi.problem.${problem}`),
+    ...aiProblems.map((problem) => `ai.problem.${problem}`),
     ...ROLES.map((role) => `role.${role}`),
     ...Object.values(COUNTED_QUEUES).map((queue) => `queue.${queue}`),
     ...tiers.map((tier) => `rank.${tier}`),

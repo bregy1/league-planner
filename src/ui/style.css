@@ -802,6 +802,9 @@ h1:focus-visible {
   border-radius: 3px;
   cursor: pointer;
 }
+.panel > .tick {
+  width: fit-content;
+}
 .filters select,
 .panel.flush > header select {
   padding: 0 6px;
@@ -1596,17 +1599,27 @@ h3 {
 }
 /* Whose results count, in case nobody looked at the choice. spec: CNTR-013 */
 .picked .whose {
-  display: block;
-  width: fit-content;
-  padding: 2px 11px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
   margin-top: 7px;
   font-size: 12px;
   line-height: 18px;
+}
+.picked .whose > span {
+  padding: 2px 11px;
   color: #ffd9a8;
   background: rgb(120 58 8 / 0.62);
   border: 1px solid #e08a35;
   border-radius: 12px;
   box-shadow: 0 0 10px rgb(255 146 46 / 0.45);
+}
+/* As the pressed choice at the top right. */
+.picked .whose > .added {
+  color: #c4f3ea;
+  background: rgb(20 81 74 / 0.85);
+  border-color: var(--accent);
+  box-shadow: none;
 }
 .noGame {
   align-self: center;
@@ -1934,6 +1947,11 @@ h3 {
 .alone ol {
   padding-inline-start: 18px;
 }
+.alone section > h2.place {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-strong);
+}
 .row {
   display: flex;
   flex-wrap: wrap;
@@ -1952,6 +1970,28 @@ h3 {
 }
 .keyForm p {
   margin-top: 6px;
+}
+/* spec: ASK-007 */
+.ownAi > .hint,
+.ownAi > .row {
+  margin-bottom: 8px;
+}
+.ownAi code {
+  overflow-wrap: anywhere;
+}
+.ownAi select {
+  max-width: min(420px, 100%);
+}
+.ownAi .choice {
+  flex-wrap: wrap;
+}
+.ownAi .keyForm > label,
+.ownAi .keyForm > .row {
+  margin-top: 10px;
+}
+.ownAi .keyForm > input {
+  display: block;
+  width: min(420px, 100%);
 }
 .hint,
 .notice {

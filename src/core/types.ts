@@ -8,6 +8,7 @@ import type { RegionId } from './regions'
 import type { RankHistory } from './seen'
 import type { AnalysisPage, TeamChoices } from './analysis'
 import type { Asked, AskPage, ReadResult } from './ask'
+import type { OwnAi, OwnAiInput, OwnAiResult } from './ownAi'
 import type { BlindRow } from './blind'
 import type { DraftPage, Fixture, FixtureGame, FixtureInput, FixturesPage, SaveFixtureResult } from './fixture'
 import type { RiotResults } from './results'
@@ -514,6 +515,8 @@ export type AppState =
       status: Status
       accounts: Account[]
       sync: SyncState
+      /** The page Statistics is in the sidebar. spec: SET-021 */
+      statistics: boolean
       /** The folder with the data. `standard` is the one in the Windows profile (SET-009). */
       storage: { folder: string; standard: boolean }
     }
@@ -724,6 +727,15 @@ export interface Api {
   /** Puts it on the clipboard and says how long it is. */
   copyPrompt(teamId: string, lineup: string[], german: boolean): Promise<number | null>
   readAnswer(teamId: string, lineup: string[], pasted: string): Promise<ReadResult>
+  /** Sends a text of `getPrompt` to the own AI. How it goes stands in `getAsk`. spec: ASK-008 */
+  askOwnAi(text: string): Promise<void>
+  cancelOwnAi(teamId: string): Promise<void>
+  /** Null: none is connected. The key is never given back. spec: ASK-007 */
+  getOwnAi(): Promise<OwnAi | null>
+  /** Asks the address with this key, and stores both only when it takes the key. */
+  saveOwnAi(input: OwnAiInput): Promise<OwnAiResult>
+  chooseModel(model: string): Promise<void>
+  removeOwnAi(): Promise<void>
   removeAnalysis(id: string): Promise<void>
   /** As long as the app runs. */
   restoreAnalysis(id: string): Promise<void>
@@ -795,6 +807,10 @@ export interface Api {
   tryAgain(): Promise<void>
   /** Shows the log file in the file manager (SET-014.S2). */
   openLog(): Promise<void>
+  /** Shows the data file in the file manager (SET-022.S1). */
+  openData(): Promise<void>
+  /** Whether the page Statistics is in the sidebar (SET-021). */
+  showStatistics(shown: boolean): Promise<void>
   /** Puts the report for an AI into the clipboard (SET-017). */
   copyLog(): Promise<void>
   /** The message about a crash is not shown any more (SET-016.S2). */

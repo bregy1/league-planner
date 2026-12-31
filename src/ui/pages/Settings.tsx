@@ -2,11 +2,14 @@ import { useState } from 'react'
 import { useCopied } from '../useCopied'
 import { useTranslation } from 'react-i18next'
 import type { AppState, SourceStatus } from '../../core/types'
+import { DataPlace } from '../DataPlace'
 import { KeyForm } from '../KeyForm'
+import { OwnAiSettings } from '../OwnAi'
 import { PageName } from '../PageName'
 import { Scroll } from '../Scroll'
 import { SortHeading, useSorting } from '../SortHeading'
 import { StorageFolder } from '../StorageFolder'
+import { Tick } from '../Tick'
 import { dateTime } from '../time'
 
 interface Props {
@@ -15,11 +18,13 @@ interface Props {
   keyRejected: boolean
   sources: SourceStatus[]
   storage: Extract<AppState, { kind: 'ready' }>['storage']
+  /** The page Statistics is in the sidebar. */
+  statistics: boolean
   locale: string
 }
 
-/** SCR-settings. spec: SET-002, SET-005, SET-006, SET-009, SET-014, SET-017 */
-export function Settings({ keyEnd, keyRejected, sources, storage, locale }: Props) {
+/** SCR-settings. spec: SET-002, SET-005, SET-006, SET-009, SET-014, SET-017, SET-021, SET-022, ASK-007 */
+export function Settings({ keyEnd, keyRejected, sources, storage, statistics, locale }: Props) {
   const { t } = useTranslation()
   const [copied, copy] = useCopied()
   const [mode, setMode] = useState<'view' | 'replace' | 'saved'>('view')
@@ -54,11 +59,14 @@ export function Settings({ keyEnd, keyRejected, sources, storage, locale }: Prop
       </section>
       <section className="panel storage">
         <h2>{t('storage.title')}</h2>
-        <p>
-          <code className="path">{storage.folder}</code>
-        </p>
+        <DataPlace folder={storage.folder} />
         <p className="hint">{t('storage.what')}</p>
         <StorageFolder standard={storage.standard} locale={locale} />
+      </section>
+      <OwnAiSettings />
+      <section className="panel">
+        <h2>{t('settings.pages.title')}</h2>
+        <Tick text={t('settings.statistics')} meaning={t('settings.statistics.meaning')} checked={statistics} onChange={(shown) => void window.api.showStatistics(shown)} />
       </section>
       <section className="panel flush">
         <header>

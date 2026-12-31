@@ -2,7 +2,7 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { addAccount, connect, firstKey, GOOD_KEY, launch, newFolder, startFakeRiot, updated, type Running } from './helpers'
+import { addAccount, connect, firstKey, GOOD_KEY, launch, newFolder, showStatistics, startFakeRiot, updated, type Running } from './helpers'
 import { cutOff, resize, say, shoot, showGerman, TEXTS } from './teamSeed'
 
 let riot: Awaited<ReturnType<typeof startFakeRiot>>
@@ -74,6 +74,7 @@ test('@spec SET-015.S1 SET-015.S3 the steps of the app are in the log: start, pa
   await expect.poll(() => texts().join('\n'), { timeout: 20_000 }).toMatch(/call addAccount {2}slow ms=\d{4}/)
   riot.slow = 0
   await updated(page)
+  await showStatistics(page)
   await page.getByRole('button', { name: 'Statistics', exact: true }).click()
   await settings(page)
   await expect.poll(texts).toContain('page  opened settings')
@@ -134,6 +135,7 @@ test('@spec SET-016.S2 after a crash of the page the next start says so until it
 test('@spec SET-020.S1 a page that crashes comes back by itself, says so, and nothing that was entered is lost', async () => {
   const { app, page } = await start()
   await connect(page)
+  await showStatistics(page)
   await page.getByRole('button', { name: 'Statistics', exact: true }).click()
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.forcefullyCrashRenderer())
   await expect.poll(crashes).toHaveLength(1)

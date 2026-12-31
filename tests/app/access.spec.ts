@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { QUESTIONS } from '../../src/core/draft'
-import { addAccount, firstKey, GOOD_KEY, launch, newFolder, startFakeRiot, updated } from './helpers'
+import { addAccount, firstKey, GOOD_KEY, launch, newFolder, showStatistics, startFakeRiot, updated } from './helpers'
 import { withGames } from './seed'
 import { ask, cardOf, newTeam, openPart, openTeamPage, playersOf, say, seedKits, seedTeams, teamRow, withSeed, choosePeriod } from './teamSeed'
 
@@ -126,6 +126,7 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 every page works by key
   for (const mark of await page.locator('.result').allTextContents()) expect(mark).toMatch(/^[WL]$/)
   for (const element of await page.locator('.difference.good, .difference.bad').allTextContents()) expect(element).toMatch(/^[+-]/)
 
+  await showStatistics(page)
   await page.getByRole('button', { name: 'Statistics', exact: true }).focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('region', { name: 'Breakdown' })).toBeVisible()
@@ -213,7 +214,7 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 every page works by key
   await check('counter pick')
   for (const element of await page.locator('.difference.good, .difference.bad').allTextContents()) expect(element).toMatch(/^[+-]/)
   // Without the own results, and nothing but them.
-  await page.getByRole('button', { name: 'All players', exact: true }).focus()
+  await page.getByRole('button', { name: 'Official statistics', exact: true }).focus()
   await page.keyboard.press('Space')
   await expect(page.getByRole('heading', { name: 'My results, not counted' })).toBeVisible()
   await check('counter pick, public numbers only')
@@ -221,7 +222,7 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 every page works by key
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { name: 'Public numbers, not counted' })).toBeVisible()
   await check('counter pick, only my results')
-  await page.getByRole('button', { name: 'Own results included', exact: true }).focus()
+  await page.getByRole('button', { name: '+ my results', exact: true }).focus()
   await page.keyboard.press('Space')
   await expect(page.getByRole('heading', { name: 'My results', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'General counters', exact: true }).focus()
@@ -308,6 +309,7 @@ for (const sizes of [WIDE, NARROW]) test(`the pages fit into the window: ${sizes
         await firstKey(page)
         await addAccount(page, 'A name of 16 let#EUW')
         await updated(page)
+        await showStatistics(page)
       }
       if (step === 'overview') {
         await page.getByRole('group', { name: 'Area' }).getByRole('button', { name: 'Solo', exact: true }).click()
@@ -460,6 +462,8 @@ test('@spec SET-012.S1 SET-012.S2 SET-012.S3 every page says at its top where I 
   const { page, stop } = await withGames(Array.from({ length: 12 }, () => ({ championId: 103, role: 'MIDDLE' })))
   const main = page.getByRole('main')
   const side = page.getByRole('navigation')
+  await showStatistics(page)
+  await expect(side.locator('.nav')).toHaveCount(6)
   const marked = page.locator('[aria-current=page]')
   /** What is drawn, and in which colours. */
   const drawn = (place: Locator) =>
@@ -493,7 +497,7 @@ test('@spec SET-012.S1 SET-012.S2 SET-012.S3 every page says at its top where I 
   const pages = Object.keys(seen)
   expect(pages).toEqual([
     ...['Solo: Profile', 'Solo: Statistics', 'Solo: Champion pool', 'Solo: Counter pick', 'Solo: Blind pick', 'Solo: Reality check'],
-    ...['Team: Teams', 'Team: Face-off', 'Team: Synergies', 'Team: Matches', 'Team: Champion labels', 'Team: How it is calculated', 'Settings: Settings'],
+    ...['Team: Teams', 'Team: Face-off', 'Team: Synergies', 'Team: Matches', 'Team: Champion labels', 'Team: Maths', 'Settings: Settings'],
   ])
   // Without any colour: no symbol twice.
   expect(new Set(Object.values(seen).map(({ lines }) => lines)).size).toBe(pages.length)

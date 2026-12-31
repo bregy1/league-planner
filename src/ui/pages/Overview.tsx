@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { highestRank } from '../../core/rank'
 import type { Champion as ChampionData } from '../../core/types'
 import { Champion } from '../Champion'
+import { DataPlace } from '../DataPlace'
 import { GameList, PAGE } from '../GameList'
 import { HighestRank } from '../HighestRank'
 import { SeenRanks } from '../SeenRanks'
@@ -20,14 +21,16 @@ import { useAnswer } from '../useAnswer'
 const FIRST = 7
 
 interface Props extends PageProps, OpensChampions {
-  /** Opens the statistics by champion (STAT-011.S2). Only the own ones have them. */
+  /** Opens the statistics by champion (STAT-011.S2). Only the own ones have them, while the page is shown (SET-021). */
   onAllChampions?(): void
+  /** Where the own data is. spec: SET-022 */
+  folder?: string
   /** The profile of a player, with the head of the page that goes with it. Without it, the own accounts. */
   profile?: OfProfile
 }
 
 /** SCR-overview, and SCR-profile. spec: STAT-001 to STAT-009, STAT-011, STAT-020, STAT-021, STAT-024, ACC-009.S1, SCOUT-037 */
-export function Overview({ onAllChampions, profile, ...page }: Props) {
+export function Overview({ onAllChampions, folder, profile, ...page }: Props) {
   const { t } = useTranslation()
   const { accounts, sync, status, locale, filters, onChampion } = page
   const [recent, setRecent] = useState(PAGE)
@@ -64,6 +67,13 @@ export function Overview({ onAllChampions, profile, ...page }: Props) {
         <>
           {box}
           <NoNumbers {...page} reason={data.reason} ofProfile={profile !== undefined} />
+          {/* spec: SET-022.S1, SET-022.S4 */}
+          {data.reason === 'noAccount' && folder !== undefined && (
+            <section className="panel">
+              <h2>{t('place.title')}</h2>
+              <DataPlace folder={folder} />
+            </section>
+          )}
         </>
       ) : (
         <>

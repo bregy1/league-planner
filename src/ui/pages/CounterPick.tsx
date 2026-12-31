@@ -110,7 +110,13 @@ export function CounterPick({ view, onView, entries, onPool, ...page }: CounterP
               <span>
                 <strong>{enemy.name}</strong>
                 {/* In case nobody looked at the choice at the top right. */}
-                {!isGeneral && <small className="whose">{t(`counter.results.${results}`)}</small>}
+                {!isGeneral && (
+                  <small className="whose">
+                    <span>{t(`counter.results.${results === 'with' ? 'all' : results}`)}</span>
+                    {/* spec: CNTR-013.S8 */}
+                    {results === 'with' && <span className="added">{t('counter.results.with')}</span>}
+                  </small>
+                )}
               </span>
             </p>
             <div className="row">

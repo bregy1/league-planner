@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import type { GameOptions } from '../fakeRiot'
-import { addAccount, firstKey, launch, newFolder, startFakeRiot, updated } from './helpers'
+import { addAccount, firstKey, launch, newFolder, showStatistics, startFakeRiot, updated } from './helpers'
 import { withGames } from './seed'
 import { shoot, choosePeriod, periodButton } from './teamSeed'
 
@@ -30,6 +30,7 @@ test('@spec STAT-007.S1 STAT-007.S4 STAT-007.S5 STAT-007.S6 the filters start wi
   await page.getByLabel('Queue', { exact: true }).selectOption('Solo')
   await expect(header).toContainText('6 games')
 
+  await showStatistics(page)
   await open(page, 'Statistics')
   await expect(header).toContainText('6 games')
   expect([await chosen(page, 'Period'), await chosen(page, 'Queue'), await chosen(page, 'Role')]).toEqual(['All games', 'Solo', 'All roles'])
@@ -123,6 +124,7 @@ test('@spec STAT-011.S1 STAT-011.S2 STAT-012.S1 STAT-012.S4 STAT-013.S1 STAT-013
     ],
     ['Birke', 'Smurf'],
   )
+  await showStatistics(page)
   await open(page, 'Statistics')
   await page.getByLabel('Group by').selectOption('Queue')
   expect(await names(page)).toEqual(['Solo', 'Flex'])
@@ -190,6 +192,7 @@ test('@spec STAT-023.S1 STAT-023.S2 STAT-023.S3 STAT-023.S4 STAT-023.S5 the oppo
     ...against(JINX, ZED, 0, 3),
     ...against(SYNDRA, LUX, 1, 0, { queue: 440 }),
   ])
+  await showStatistics(page)
   await open(page, 'Statistics')
   const own = page.getByLabel('Champion', { exact: true })
   const header = page.getByRole('main').locator('header').first()
@@ -247,5 +250,48 @@ test('@spec ACC-014.S5 the gold is loaded in the background and its progress is 
   await expect(page.locator('.recent tbody tr').first()).toContainText('Jinx', { timeout: 20_000 })
   await expect(page.getByRole('main')).toContainText('61 games')
   await stop()
+  riot.close()
+})
+
+test('@spec SET-021.S1 SET-021.S2 SET-021.S3 the page Statistics is hidden until it is switched on in the settings', async () => {
+  const { app, page, folder, riot, stop } = await withGames(many(3, { championId: 103, role: 'MIDDLE' }))
+  const side = (page: Page) => page.getByRole('navigation')
+  const entry = (page: Page) => side(page).getByRole('button', { name: 'Statistics', exact: true })
+  const settings = (page: Page) => page.getByRole('contentinfo').getByRole('button', { name: 'Settings' }).click()
+  const tick = (page: Page) => page.getByRole('checkbox', { name: 'Show the page Statistics' })
+  const link = page.getByRole('button', { name: 'Open statistics' })
+  await expect(page.getByRole('region', { name: 'Most played' })).toContainText('Ahri')
+  await expect(entry(page)).toHaveCount(0)
+  await expect(link).toHaveCount(0)
+
+  await settings(page)
+  await expect(tick(page)).not.toBeChecked()
+  await tick(page).focus()
+  await page.keyboard.press('Space')
+  await expect(tick(page)).toBeChecked()
+  await expect(entry(page)).toBeVisible()
+  await shoot(app, page, 'settings-pages')
+  await open(page, 'Profile')
+  await link.click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Statistics' })).toBeVisible()
+
+  // A champion that was opened there goes with it.
+  await page.locator('.breakdown').getByRole('button', { name: 'Ahri' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Ahri' })).toBeVisible()
+  await settings(page)
+  await tick(page).click()
+  await expect(entry(page)).toHaveCount(0)
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
+  await side(page).getByRole('button', { name: 'Team', exact: true }).click()
+  await side(page).getByRole('button', { name: 'Solo', exact: true }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Profile' })).toBeVisible()
+
+  await settings(page)
+  await tick(page).click()
+  await expect(entry(page)).toBeVisible()
+  await stop({ keepRiot: true })
+  const again = await launch(folder, riot.url)
+  await expect(entry(again.page)).toBeVisible()
+  await again.stop()
   riot.close()
 })

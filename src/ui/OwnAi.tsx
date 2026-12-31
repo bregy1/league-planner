@@ -1,0 +1,181 @@
+import { useId, useState, type FormEvent } from 'react'
+import { useTranslation } from 'react-i18next'
+import { ADDRESSES, checkAddress, makerOf, MAKERS, type OwnAi, type OwnAiResult } from '../core/ownAi'
+import { Choice } from './Choice'
+import { useAnswer } from './useAnswer'
+
+type Refused = Extract<OwnAiResult, { ok: false }>
+/** Everything else that can go wrong is said as on the part "AI analysis". */
+export const OWN_TEXTS = ['address', 'notHttps', 'noKey', 'noList', 'notStored', 'timeout'] as const
+const isOwn = (reason: Refused['reason']): reason is (typeof OWN_TEXTS)[number] => OWN_TEXTS.some((each) => each === reason)
+
+/** The section "Own AI" of SCR-settings. spec: ASK-007 */
+export function OwnAiSettings() {
+  const { t } = useTranslation()
+  const [version, setVersion] = useState(0)
+  const stored = useAnswer(() => window.api.getOwnAi(), [version])
+  const [isReplacing, setIsReplacing] = useState(false)
+  const [said, say] = useState('')
+  const reload = () => setVersion((now) => now + 1)
+
+  async function change(action: Promise<void>, text: string) {
+    await action
+    say(text)
+    reload()
+  }
+
+  return (
+    <section className="panel ownAi" aria-label={t('ownAi.title')}>
+      <h2>{t('ownAi.title')}</h2>
+      <p className="hint">{t('ownAi.what')}</p>
+      {stored && (
+        <Connected
+          ai={stored}
+          isReplacing={isReplacing}
+          onModel={(model) => void change(window.api.chooseModel(model), t('ownAi.ready', { model }))}
+          onReplace={() => {
+            say('')
+            setIsReplacing(true)
+          }}
+          onRemove={() => {
+            setIsReplacing(false)
+            void change(window.api.removeOwnAi(), t('ownAi.removed'))
+          }}
+        />
+      )}
+      {(stored === null || isReplacing) && (
+        <AiForm
+          onSaved={(needsModel) => {
+            setIsReplacing(false)
+            say(t(needsModel ? 'ownAi.saved.model' : 'ownAi.saved'))
+            reload()
+          }}
+          onCancel={isReplacing ? () => setIsReplacing(false) : null}
+        />
+      )}
+      <p role="status">{said}</p>
+    </section>
+  )
+}
+
+interface ConnectedProps {
+  ai: OwnAi
+  isReplacing: boolean
+  onModel(model: string): void
+  onReplace(): void
+  onRemove(): void
+}
+
+/** Of the key only its end. spec: ASK-007.S3 */
+function Connected({ ai: { address, keyEnd, model, models }, isReplacing, onModel, onReplace, onRemove }: ConnectedProps) {
+  const { t } = useTranslation()
+  return (
+    <>
+      <div className="row">
+        <b>{t(`ownAi.maker.${makerOf(address)}`)}</b>
+        <code>{address}</code>
+        <span>{keyEnd === null ? t('ownAi.key.none') : t('ownAi.key.ends', { end: keyEnd })}</span>
+        {!isReplacing && (
+          <button type="button" onClick={onReplace}>
+            {t('settings.key.replace')}
+          </button>
+        )}
+        <button type="button" onClick={onRemove}>
+          {t('ownAi.remove')}
+        </button>
+      </div>
+      <div className="row">
+        <span>{t('ownAi.model')}</span>
+        {models.length === 0 ? (
+          <code>{model}</code>
+        ) : (
+          <Choice
+            label={t('ownAi.model')}
+            value={model ?? ''}
+            options={[...(model === null ? [['', t('ownAi.model.choose')] as const] : []), ...models.map((each) => [each, each] as const)]}
+            onChange={(next) => next !== '' && onModel(next)}
+            opensFirst
+          />
+        )}
+      </div>
+    </>
+  )
+}
+
+interface FormProps {
+  /** `needsModel`: one of the list is still to be chosen. */
+  onSaved(needsModel: boolean): void
+  onCancel: (() => void) | null
+}
+
+/** spec: ASK-007.S1, ASK-007.S2, ASK-007.S4 */
+function AiForm({ onSaved, onCancel }: FormProps) {
+  const { t } = useTranslation()
+  const id = useId()
+  const [address, setAddress] = useState(ADDRESSES.claude)
+  const [key, setKey] = useState('')
+  const [model, setModel] = useState('')
+  const [isChecking, setIsChecking] = useState(false)
+  const [refused, setRefused] = useState<Refused | null>(null)
+  const checked = checkAddress(address)
+  const needsKey = !(checked.ok && checked.isHere)
+  /** The address has no list of models: the next click stores what was typed. */
+  const isTyped = refused?.reason === 'noList'
+  const isReady = address.trim() !== '' && (!needsKey || key.trim() !== '') && (!isTyped || model.trim() !== '')
+
+  function enter(next: string) {
+    setAddress(next)
+    setRefused(null)
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    if (isChecking || !isReady) return
+    setIsChecking(true)
+    const result = await window.api.saveOwnAi({ address, key, model: isTyped ? model : null }).catch((): OwnAiResult => ({ ok: false, reason: 'unexpected' }))
+    setIsChecking(false)
+    if (result.ok) onSaved(!isTyped)
+    else setRefused(result)
+  }
+
+  return (
+    <form className="keyForm" onSubmit={submit}>
+      <div className="choice" role="group" aria-label={t('ownAi.maker')}>
+        {MAKERS.map((maker) => (
+          <button key={maker} type="button" aria-pressed={makerOf(address) === maker} onClick={() => enter(ADDRESSES[maker])}>
+            {t(`ownAi.maker.${maker}`)}
+          </button>
+        ))}
+      </div>
+      <label htmlFor={`${id}-address`}>{t('ownAi.address')}</label>
+      <input id={`${id}-address`} type="text" spellCheck={false} autoComplete="off" maxLength={500} value={address} onChange={(event) => enter(event.target.value)} />
+      <label htmlFor={`${id}-key`}>{t(needsKey ? 'ownAi.key' : 'ownAi.key.optional')}</label>
+      <input id={`${id}-key`} type="password" autoComplete="off" maxLength={1_000} value={key} onChange={(event) => setKey(event.target.value)} aria-describedby={refused ? `${id}-hint ${id}-error` : `${id}-hint`} />
+      <p className="hint" id={`${id}-hint`}>
+        {t('ownAi.key.hint')}
+      </p>
+      {isTyped && (
+        <>
+          <label htmlFor={`${id}-model`}>{t('ownAi.model.typed')}</label>
+          <input id={`${id}-model`} type="text" spellCheck={false} autoComplete="off" maxLength={200} value={model} onChange={(event) => setModel(event.target.value)} />
+        </>
+      )}
+      {refused && (
+        <p className="error" id={`${id}-error`} role="alert">
+          {isOwn(refused.reason) ? t(`ownAi.problem.${refused.reason}`) : `${t(`ai.problem.${refused.reason}`)} ${t('ownAi.nothing')}`}
+          {refused.said && ` ${t('ai.said', { said: refused.said })}`}
+        </p>
+      )}
+      <div className="row">
+        <button className="primary" type="submit" disabled={isChecking || !isReady}>
+          {t(isChecking ? 'setup.key.checking' : isTyped ? 'ownAi.submit.anyway' : 'setup.key.submit')}
+        </button>
+        {onCancel && (
+          <button type="button" onClick={onCancel} disabled={isChecking}>
+            {t('settings.key.cancel')}
+          </button>
+        )}
+      </div>
+    </form>
+  )
+}

@@ -41,6 +41,16 @@ const LONGEST = 10_000_000
 /** What Chromium calls it when there is no way to the internet, other than a server that hangs up. */
 const NO_NETWORK = /ERR_(INTERNET_DISCONNECTED|NETWORK_|NAME_|DNS_|ADDRESS_|PROXY_)/
 
+/** What it means when no answer came at all, or not all of it. */
+function broken(error: unknown, { signal, moved }: Request, isLate = false): unknown {
+  if (signal?.aborted) return signal.reason
+  if (error instanceof SourceError) return error
+  const { name, message, cause } = error as Error
+  if (moved && /redirect/i.test(`${message} ${(cause as Error | undefined)?.message}`)) return new SourceError(moved)
+  if (isLate || name === 'TimeoutError') return new SourceError('timeout')
+  return new SourceError('offline', undefined, !NO_NETWORK.test(message))
+}
+
 /** Returns only complete, successful answers. Everything else is a SourceError, or the reason of `signal`. */
 async function get<T>(fetch: Fetch, url: string, { headers = {}, signal, moved, ...rest }: Request, read: (r: Response) => Promise<T>) {
   const timeout = AbortSignal.timeout(10_000)
@@ -55,12 +65,19 @@ async function get<T>(fetch: Fetch, url: string, { headers = {}, signal, moved, 
     if (!response.ok) throw new SourceError('unexpected')
     return { body: await read(response), headers: response.headers }
   } catch (error) {
-    if (signal?.aborted) throw signal.reason
-    if (error instanceof SourceError) throw error
-    const { message, cause } = error as Error
-    if (moved && /redirect/i.test(`${message} ${(cause as Error | undefined)?.message}`)) throw new SourceError(moved)
-    if (timeout.aborted || (error as Error).name === 'TimeoutError') throw new SourceError('timeout')
-    throw new SourceError('offline', undefined, !NO_NETWORK.test(message))
+    throw broken(error, { ...(signal && { signal }), ...(moved && { moved }) }, timeout.aborted)
+  }
+}
+
+/** Any complete answer, also one that refuses: what it says is for the caller to read, and `signal` is the only limit of time. */
+export async function getAny(fetch: Fetch, url: string, { moved, ...request }: Request & { signal: AbortSignal }): Promise<{ status: number; text: string }> {
+  try {
+    const response = await fetch(url, request)
+    const text = await response.text()
+    if (text.length > LONGEST) throw new SourceError('unexpected')
+    return { status: response.status, text }
+  } catch (error) {
+    throw broken(error, { signal: request.signal, ...(moved && { moved }) })
   }
 }
 

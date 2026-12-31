@@ -66,6 +66,8 @@ async function newGames(folder: string, riot: FakeRiot, player: string, games: n
 const main = (page: Page) => page.getByRole('main')
 const box = (page: Page, name: string) => page.getByRole('region', { name, exact: true })
 const copy = (page: Page) => page.getByRole('button', { name: say('ask.copy'), exact: true })
+/** The prompt as a document. */
+const sheet = (page: Page) => page.locator('.ask-doc')
 const field = (page: Page) => page.getByRole('textbox', { name: say('ask.paste.label') })
 const readButton = (page: Page) => page.getByRole('button', { name: say('ask.read'), exact: true })
 const questions = (page: Page) => page.getByRole('group', { name: say('ask.questions') })
@@ -82,7 +84,7 @@ async function look(app: ElectronApplication, page: Page, name: string) {
   await shoot(app, page, name)
 }
 
-test('@spec ASK-001.S6 ASK-002.S1 ASK-002.S2 ASK-002.S3 ASK-003.S2 ASK-003.S3 ASK-003.S5 ASK-003.S6 ASK-003.S7 ASK-004.S1 ASK-004.S2 ASK-004.S3 ASK-004.S4 ASK-004.S5 ASK-004.S6 ASK-004.S7 ASK-004.S8 ASK-005.S1 a prompt, a wrong answer, a good one and what stands beside it', async () => {
+test('@spec ASK-001.S6 ASK-002.S1 ASK-002.S2 ASK-002.S3 ASK-003.S2 ASK-003.S3 ASK-003.S5 ASK-003.S6 ASK-003.S7 ASK-004.S1 ASK-004.S2 ASK-004.S3 ASK-004.S4 ASK-004.S5 ASK-004.S6 ASK-004.S7 ASK-004.S8 ASK-005.S1 ASK-006.S1 ASK-006.S2 ASK-006.S3 ASK-006.S4 a prompt, a wrong answer, a good one and what stands beside it', async () => {
   test.setTimeout(240_000)
   const { app, page, folder, riot } = await withSeed((folder, riot) => seedTeams(folder, riot, [OURS, THEIRS]))
   await holdClipboard(app)
@@ -92,28 +94,41 @@ test('@spec ASK-001.S6 ASK-002.S1 ASK-002.S2 ASK-002.S3 ASK-003.S2 ASK-003.S3 AS
 
   // Nothing yet. Without a question there is nothing to copy.
   await expect(questions(page).getByRole('checkbox')).toHaveCount(4)
+  // The prompt is there without a click, as a document with its first lines. The first one is not called new.
+  await expect(sheet(page)).toContainText(say('ask.doc.ready'))
+  await expect(sheet(page)).toContainText('from 54 games of our team and 105 of theirs')
+  const text = page.getByLabel(say('ask.text'))
+  const start = await text.innerText()
+  expect(start.split('\n').length).toBeLessThan(10)
+  await expect(sheet(page)).not.toContainText(say('ask.doc.new'))
   for (const box of await questions(page).getByRole('checkbox').all()) await expect(box).toBeChecked()
   await look(app, page, 'en-before')
   for (const box of await questions(page).getByRole('checkbox').all()) await box.uncheck()
   await expect(copy(page)).toBeDisabled()
+  await expect(sheet(page)).toHaveCount(0)
   await expect(main(page)).toContainText(say('ask.why'))
   for (const box of await questions(page).getByRole('checkbox').all()) await box.check()
+  await expect(sheet(page)).toBeVisible()
   await page.getByRole('textbox', { name: say('ask.own') }).fill('How do we play into Granitkopf?')
+  // The document follows what is typed and says so for a moment.
+  await expect(sheet(page)).toContainText(say('ask.doc.new'))
+  await expect(sheet(page)).not.toContainText(say('ask.doc.new'))
 
-  // The text can be read before it is copied.
+  // The text can be read before it is copied: opened and closed in the document.
   await page.getByRole('button', { name: say('ask.show'), exact: true }).click()
-  const text = page.getByLabel(say('ask.text'))
   await expect(text).toContainText('Our own question: How do we play into their Top?')
   await expect(text).not.toContainText(/Granitkopf|Steinbock|Alpenfalken/i)
   await copy(page).click()
-  await expect(main(page).getByRole('status').filter({ hasText: 'Copied' })).toBeVisible()
+  // spec: ASK-006.S3
+  await expect(sheet(page)).toContainText(say('ask.copied'))
   const written = await copied(app)
   expect(written).toBe(await text.innerText())
   // The thousands are written as this PC does.
   const length = String(written.length).replace(/\B(?=(\d{3})+$)/, "\\D")
-  await expect(main(page)).toContainText(new RegExp(`Copied, ${length} characters`))
+  await expect(sheet(page)).toContainText(new RegExp(`${length} characters`))
   await look(app, page, 'en-prompt')
   await page.getByRole('button', { name: say('ask.hide'), exact: true }).click()
+  await expect(text).not.toContainText('Our own question')
 
   // A cut-off answer: said in plain words, the text stays, nothing is stored.
   await paste(page, pasted().slice(0, 300))
@@ -155,6 +170,11 @@ test('@spec ASK-001.S6 ASK-002.S1 ASK-002.S2 ASK-002.S3 ASK-003.S2 ASK-003.S3 AS
   await expect(zed.getByRole('cell').last()).toContainText('Ersatz')
   const nobody = bans.getByRole('row').nth(4)
   await expect(nobody.getByRole('cell').last()).toHaveText(say('ask.noData'))
+  // spec: ASK-006.S4 — the symbol at the head, at every list and at the entry below.
+  for (const part of ['ask.question.bans', 'ask.question.firstPicks', 'ask.question.winConditions', 'ask.practise.title', 'ask.ourQuestion', 'ask.list'] as const) {
+    await expect(box(page, say(part)).getByTitle(say('ask.byAi')), part).toHaveCount(1)
+  }
+  await expect(main(page).locator('.ask-head').getByTitle(say('ask.byAi'))).toHaveText(say('ask.byAi'))
   // Roles are players.
   await expect(main(page).locator('.ask-summary .ask-who')).toHaveText(['Granitkopf', 'Gemse'])
   await look(app, page, 'en-analysis')

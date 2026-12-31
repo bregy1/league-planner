@@ -28,13 +28,18 @@ import { ago, count } from '../time'
 import { Tip } from '../Tip'
 import { useNow } from '../useNow'
 
+interface FactsProps extends TeamProps {
+  /** To connect an own AI. spec: ASK-008.S1 */
+  onSettings(): void
+}
+
 /** SCR-facts, the overview of the team: one team, or two side by side. spec: SCOUT-012, SCOUT-025, SCOUT-027 to SCOUT-030, SCOUT-033, SCOUT-034, DRAFT-008 */
-export function Facts(props: TeamProps) {
+export function Facts(props: FactsProps) {
   const answer = useAnalysis(props)
   return answer ? <Overview {...props} {...answer} /> : null
 }
 
-function Overview({ status, sync, locale, view, onView, onPage, choices, page }: TeamProps & Analysed) {
+function Overview({ status, sync, locale, view, onView, onPage, onSettings, choices, page }: FactsProps & Analysed) {
   const { t } = useTranslation()
   const [said, say] = useState('')
   const attempt = pictureAttempt(status, sync)
@@ -192,7 +197,7 @@ function Overview({ status, sync, locale, view, onView, onPage, choices, page }:
           {view.part === 'ai' && (
             <Ask
               {...props}
-              {...{ onTeams }}
+              {...{ onTeams, onSettings }}
               teams={page.teams}
               lineup={Object.values(view.lineups).flat()}
               appBans={new Set(page.bans.flatMap(({ champion, verdict }) => (verdict === 'worth' ? champion.id : [])))}

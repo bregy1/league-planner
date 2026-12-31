@@ -105,11 +105,20 @@ export function App() {
     if (screen) void window.api.openedScreen(screen)
   }, [screen])
 
+  // spec: SET-021.S3 — also when another folder is opened, where it is not switched on.
+  const noStatistics = state?.kind === 'ready' && !state.statistics
+  useEffect(() => {
+    if (!noStatistics) return
+    openPage((now) => (now === 'statistics' ? 'overview' : now))
+    setLast((now) => (now.solo === 'statistics' ? { ...now, solo: 'overview' } : now))
+    setOpened((now) => (now?.from === 'statistics' ? null : now))
+  }, [noStatistics])
+
   if (!state) return null
   if (state.kind === 'dataProblem') return <DataProblem {...state} />
   const ready = state
-  const { keyEnd, keyRejected, locale, status, accounts, sync, storage } = ready
-  if (keyEnd === null) return <Setup onSaved={() => setAdding(accounts.length === 0)} />
+  const { keyEnd, keyRejected, locale, status, accounts, sync, storage, statistics } = ready
+  if (keyEnd === null) return <Setup folder={storage.folder} onSaved={() => setAdding(accounts.length === 0)} />
 
   function select(ids: string[]) {
     void window.api.selectAccounts(ids)
@@ -161,6 +170,7 @@ export function App() {
     <LiveContext value={live}>
     <Shell
       page={page}
+      hidden={statistics ? [] : ['statistics']}
       inTab={liveOpen || (teamPage !== undefined && teamView.tab !== null)}
       live={<LiveEntry live={live} current={liveOpen} onOpen={openLive} />}
       onPage={choose}
@@ -194,7 +204,7 @@ export function App() {
         />
       )}
       {withChampions('overview', (onChampion) => (
-        <Overview {...forPage} onChampion={onChampion} onAllChampions={showChampions} />
+        <Overview {...forPage} folder={storage.folder} onChampion={onChampion} onAllChampions={statistics ? showChampions : undefined} />
       ))}
       {withChampions('statistics', (onChampion) => (
         <Statistics {...forPage} onChampion={onChampion} view={view} onView={setView} />
@@ -224,7 +234,7 @@ export function App() {
       {teamPage && (
         <TeamTabs {...forTeams} page={teamPage} sidebar={profileAccounts}>
           {teamPage === 'teams' && <Teams {...forTeams} />}
-          {teamPage === 'facts' && <Facts {...forTeams} />}
+          {teamPage === 'facts' && <Facts {...forTeams} onSettings={() => go('settings')} />}
           {teamPage === 'matches' && <Matches {...forTeams} />}
           {teamPage === 'labels' && <Labels {...forTeams} />}
           {teamPage === 'maths' && <Maths {...forTeams} />}
@@ -232,7 +242,7 @@ export function App() {
         </TeamTabs>
       )}
       {page === 'settings' && (
-        <Settings keyEnd={keyEnd} keyRejected={keyRejected} sources={status.sources} storage={storage} locale={locale} />
+        <Settings {...{ keyEnd, keyRejected, storage, statistics, locale }} sources={status.sources} />
       )}
       {adding && (
         <AddAccount

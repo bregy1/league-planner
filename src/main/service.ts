@@ -67,6 +67,8 @@ import type { TeamLoad } from './teamLoad'
 const DAY = 24 * 60 * 60 * 1000
 /** spec: A-27 — how long the player waits in front of a dialog. */
 const PATIENCE = 5_000
+/** The name of the setting. */
+const STATISTICS = 'statistics'
 
 /** The games of a page. */
 interface Selection {
@@ -277,7 +279,14 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
         status: { patch: version ? patchName(version) : null, storedMatches: await store.countMatches(), sources },
         accounts: (await withSolo(store, await shownAccounts())).map(toAccount),
         sync: await sync.state(),
+        statistics: (await store.setting(STATISTICS)) === true,
       }
+    },
+
+    /** spec: SET-021 */
+    async showStatistics(shown: boolean): Promise<void> {
+      await store.saveSetting(STATISTICS, shown, clock.now())
+      changed()
     },
 
     /** spec: STAT-001 to STAT-009, STAT-011, STAT-020 */

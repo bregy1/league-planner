@@ -8,6 +8,7 @@ import type { RegionId } from '../../src/core/regions'
 import { addDays, dayOf, type TeamKind } from '../../src/core/team'
 import { ROLES, type Role } from '../../src/core/match'
 import { openStore } from '../../src/data/store'
+import { PARTS, type Part } from '../../src/ui/teams'
 import { readMatch } from '../../src/sources/riot'
 import type { FakePlayer, FakeRiot } from '../fakeRiot'
 import { kits } from '../fakeSources'
@@ -35,24 +36,23 @@ export async function choosePeriod(page: Page, period: 'days30' | 'days60' | 'se
 export const dayIn = (days: number) => addDays(dayOf(Date.now()), days)
 
 /** To the area "Team" and there to one of its pages. */
-export async function openTeamPage(page: Page, name: 'Teams' | 'Face-off' | 'Synergies' | 'Matches' | 'Champion labels' | 'How it is calculated') {
+export async function openTeamPage(page: Page, name: 'Teams' | 'Face-off' | 'Synergies' | 'Matches' | 'Champion labels' | 'Maths') {
   await page.getByRole('group', { name: 'Area' }).getByRole('button', { name: 'Team', exact: true }).click()
   await page.getByRole('navigation', { name: say('nav.label') }).getByRole('button', { name, exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible()
 }
 
 /** A question on the page of a match, with its short answer. */
-type AnalysisPart = 'lanes' | 'pool' | 'facts' | 'players' | 'ai'
 /** Face-off with these teams, in the part with this name. One name: the own team against this one. */
-export async function openAnalysis(page: Page, part: AnalysisPart, ...teams: [] | [string] | [string, string]) {
+export async function openAnalysis(page: Page, part: Part, ...teams: [] | [string] | [string, string]) {
   await openTeamPage(page, 'Face-off')
   const second = page.locator('#an-second')
   if (teams.length === 2) await page.getByLabel(say('ana.first'), { exact: true }).selectOption({ label: teams[0] })
   if (teams.length > 0) await second.selectOption({ label: teams.at(-1)! })
   await openPart(page, part)
 }
-export async function openPart(page: Page, part: AnalysisPart) {
-  const button = page.getByRole('group', { name: say('ana.parts') }).getByRole('button').nth(['lanes', 'pool', 'facts', 'players', 'ai'].indexOf(part))
+export async function openPart(page: Page, part: Part) {
+  const button = page.getByRole('group', { name: say('ana.parts') }).getByRole('button').nth(PARTS.indexOf(part))
   await button.click()
   await expect(button).toHaveAttribute('aria-pressed', 'true')
 }

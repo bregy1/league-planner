@@ -15,6 +15,7 @@ import { RoleDrawing, RoleSymbol } from '../RoleSymbol'
 import { Scroll } from '../Scroll'
 import { SortHeading, useSorting } from '../SortHeading'
 import { count, decimal, wholeNumber } from '../time'
+import { Tip } from '../Tip'
 import { useAnswer } from '../useAnswer'
 import { Difference, show } from '../values'
 import { WinRate } from '../WinRate'
@@ -77,8 +78,14 @@ export function BlindPick({ view, onView, onCounter, ...page }: Props) {
       </p>
       <div className="an-bar">
         <div className="an-parts" role="group" aria-label={t('blindPick.tabs')}>
-          {(['mine', 'general'] as const).map((each) => (
-            <button key={each} type="button" aria-pressed={tab === each} disabled={each === 'mine' && !data.hasPool} onClick={() => onView({ ...view, tab: each })}>
+          {/* spec: CNTR-017.S8 — grey, but the keyboard still gets there to hear why. */}
+          {!data.hasPool && (
+            <Tip text={t('blindPick.noPool', { lane: t(`role.${data.role}`) })} aria-pressed={false} aria-disabled>
+              {t('blindPick.tab.mine')}
+            </Tip>
+          )}
+          {(data.hasPool ? (['mine', 'general'] as const) : (['general'] as const)).map((each) => (
+            <button key={each} type="button" aria-pressed={tab === each} onClick={() => onView({ ...view, tab: each })}>
               {t(`blindPick.tab.${each}`)}
             </button>
           ))}
@@ -319,12 +326,11 @@ interface LeadProps {
   locale: string
 }
 
-/** The recommendation, or why there is none. spec: CNTR-017.S4, CNTR-017.S5, CNTR-017.S8 */
+/** The recommendation, or why there is none. spec: CNTR-017.S4, CNTR-017.S5 */
 function Lead({ data, tab, rows, best, onGeneral, attempt, locale }: LeadProps) {
   const { t } = useTranslation()
   const reasons = useReasons(data.picks, locale)
   const lane = t(`role.${data.role}`)
-  const noPool = !data.hasPool && <p className="nobody">{t('blindPick.noPool', { lane })}</p>
   const points = (value: number) => <Difference value={value} digits={1} locale={locale} />
   const general = tab === 'mine' && (
     <button type="button" onClick={onGeneral}>
@@ -337,7 +343,6 @@ function Lead({ data, tab, rows, best, onGeneral, attempt, locale }: LeadProps) 
     return (
       <section className="lead" aria-label={t('blindPick.recommendation')}>
         <div className="noBlind">
-          {noPool}
           {/* Without a number nothing speaks for picking late either. */}
           <strong>{least ? t(tab === 'mine' ? 'blindPick.none.mine' : 'blindPick.none.general', { lane }) : t(tab === 'mine' ? 'blindPick.noNumbers.mine' : 'blindPick.noNumbers.general')}</strong>
           {least && (
@@ -364,7 +369,6 @@ function Lead({ data, tab, rows, best, onGeneral, attempt, locale }: LeadProps) 
   }
   return (
     <section className="lead" aria-label={t('blindPick.recommendation')}>
-      {noPool}
       <div className="first">
         <Portrait champion={best.champion} attempt={attempt} />
         <p className="who1">

@@ -1,5 +1,6 @@
 // The prompt for any AI, and what is read of its answer. Plain data in, plain text out. spec: ASK-001 to ASK-005
 import { ROLES, type Role } from './match'
+import type { AiProblem } from './ownAi'
 import type { Champion } from './types'
 
 export const ASK_QUESTIONS = ['bans', 'firstPicks', 'winConditions', 'practise'] as const
@@ -318,20 +319,35 @@ export interface StoredAnalysis {
   games: Record<AskSide, number>
   /** Games that were loaded since. spec: ASK-004.S5 */
   fresh: number
+  /** The own AI that wrote it. Null: the answer was pasted. spec: ASK-008.S3 */
+  model: string | null
   asked: Asked
   question: string
   answer: AskAnswer
 }
 
+/** How it stands with the own AI about these two teams. Nothing of it is stored but the analysis at the end. spec: ASK-008 */
+export type Asking =
+  | { kind: 'writing'; model: string; since: number }
+  /** `said`: words of the maker about a refusal that the app does not know. */
+  | { kind: 'failed'; model: string; problem: AiProblem; said?: string }
+  /** It came, but in another form. */
+  | { kind: 'notRead'; text: string; problems: AskProblem[] }
+
 /** What the part "AI analysis" shows about one pair of teams. */
 export interface AskPage {
   asked: Asked
   question: string
+  /** Stored games of the five of each team in their roles: what a prompt is made of now. spec: ASK-006 */
+  games: Record<AskSide, number>
   /** Every champion of the patch, to tell whether the game has one with a name. */
   champions: Champion[]
   players: Record<AskSide, PlayedBy[]>
   /** The newest first. */
   analyses: StoredAnalysis[]
+  /** The model of the own AI. Null: none is connected. spec: ASK-008.S1 */
+  model: string | null
+  asking: Asking | null
 }
 
 export type ReadResult = { ok: true; id: string } | { ok: false; problems: AskProblem[] }

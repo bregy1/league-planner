@@ -64,11 +64,13 @@ const numbers = async (page: Page) => {
 }
 const data = (path: string) => (existsSync(path) ? readdirSync(path).filter((name) => /^(planner\.sqlite|pictures)$/.test(name)).sort() : [])
 
-test('@spec SET-009.S1 SET-009.S2 SET-009.S3 SET-009.S4 SET-010.S1 SET-010.S5 the data moves to another folder and stays in use there', async () => {
+test('@spec SET-009.S1 SET-009.S2 SET-009.S3 SET-009.S4 SET-010.S1 SET-010.S5 SET-022.S2 SET-022.S3 the data moves to another folder and stays in use there', async () => {
   const { app, page } = await startWithData()
   const before = await numbers(page)
   await settings(page)
   await expect(box(page)).toContainText(folder)
+  await expect(box(page)).toContainText('stored only on this PC, not online')
+  await expect(box(page)).toContainText('teams, drafts, notes, ratings, labels and the ranks of past seasons cannot')
   await expect(page.getByRole('button', { name: 'Use standard folder' })).toHaveCount(0)
 
   // Cancelled in the window of Windows, and then in the own one.
