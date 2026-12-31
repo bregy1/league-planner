@@ -100,14 +100,14 @@ In `%APPDATA%\League Team Planner`: `planner.sqlite` (all data) and `riot-key.bi
 ## Update queue
 
 - Riot allows a development or personal key 20 requests per second and 100 per 2 minutes, counted per server address. The queue keeps to that and to what Riot answers in its headers, and keeps a part free for what is more important (A-25).
-- **As few requests as possible:** one list request covers up to 100 ranked games (`type=ranked`), a stored match is never fetched again, and an update with nothing new asks for one list and the rank per account. A match itself always costs one request; Riot offers no way to fetch several at once.
+- **As few requests as possible:** one list request covers up to 100 ranked games (`type=ranked`), a stored match is never fetched again, and an update with nothing new asks for one list and the rank per account. The games with a tournament code (`type=tourney`) need one more list per account, asked once a day and by the Update button (A-170). A match itself always costs one request; Riot offers no way to fetch several at once.
 - A first load of 1,000 matches takes about 20 minutes, about 40 with timelines. The newest matches come first and the app is usable meanwhile.
 - The gold difference at 15 minutes needs the timeline, a second request per game. Order: lists and ranks, then matches, then timelines of the current season, each newest first (A-31).
 - Queue state is stored, so closing the app loses nothing. The list of an account is stored in one step, so it is either complete or asked for again.
 
 **What Riot answers** ([portal](https://developer.riotgames.com/docs/portal), checked 2026-12-27): 401 no key, 403 invalid key, 429 too many requests with the waiting time in `Retry-After`. In a test on the same day an unknown key was answered with 401, so both mean "rejected". A 429 can also come from a single service.
 
-**Counted queues** ([Riot's list](https://static.developer.riotgames.com/docs/lol/queues.json)): 420 solo and 440 flex. Everything else does not count (A-02).
+**Counted queues** ([Riot's list](https://static.developer.riotgames.com/docs/lol/queues.json)): 420 solo, 440 flex, 710 Ranked 5s (ranks: `RANKED_PREMADE_5x5`), and every game with a tournament code except Clash (700, 720). Everything else does not count (A-02). `type=ranked` lists 420, 440 and 710 (checked on 2026-12-31 in stored data: 35 matches of queue 710 among 4,103 listed this way); a game without a tournament code has an empty one.
 
 **Addresses:** matches and Riot IDs come from a regional address (`europe` for EUW), ranks from the address of the server (`euw1`). The mapping of all servers and the fields of all answers follow the [community description of the Riot API](https://github.com/MingweiSamuel/riotapi-schema), which is generated daily from Riot's portal.
 
@@ -115,7 +115,7 @@ The status service is used to test a key; confirmed with a real key on 2026-12-2
 
 **Games with a tournament code** are listed with `type=tourney`, and can be read like every other match (tested with a development key on 2026-12-28; the newest had queue 3130, a tournament code and ten players). That their bans and roles are filled in as in ranked games is not verified; without them only the result and the picks are taken. A game that Riot lists but does not deliver holds back the later ones for two looks, so that the numbers of the games stay right (MATCH-011.S6).
 
-**Still to check with a real key:** whether `type=ranked` lists exactly solo and flex games, whether an expired key answers 403, how far back matches and timelines go (the community documentation says two years and one year), and the change from a development to a personal key.
+**Still to check with a real key:** whether an expired key answers 403, how far back matches and timelines go (the community documentation says two years and one year), and the change from a development to a personal key.
 
 ## Topics
 

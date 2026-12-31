@@ -5,7 +5,7 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | # | Assumption | Why | If wrong |
 |---|---|---|---|
 | A-01 | All accounts are on EUW; the region can be chosen per account | Swiss player | Small |
-| A-02 | Only ranked solo and flex count for statistics. Other modes are not even loaded (A-19) | Decided by the boss on 2026-12-27 ("Ranked only") | — |
+| A-02 | Ranked solo, ranked flex, Ranked 5s and games with a tournament code count for statistics. Other modes are not even loaded (A-19) | "Ranked only", decided by the boss on 2026-12-27; Ranked 5s and tournament games added from his notes of 2026-12-29 (CR-0032) | — |
 | A-03 | "Season" is the default period; matches are kept for good | Riot deletes old matches from its service | Small |
 | A-04 | One player per PC in v1, without a login | Only the boss uses it | Medium |
 | A-05 | The own rating never changes the estimate; both stand side by side | Otherwise you would confirm your own opinion | Small |
@@ -71,7 +71,7 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-65 | In the lists stand champions with 0.5% or more of the games in the role, and those met in own games | Else some 170 names, most of them never seen in this lane | Small |
 | A-66 | _No longer used since CR-0010:_ for bans, a meeting counts from the last 90 days in this role | Older games say little about what is played now | Small |
 | A-67 | Between two requests the app waits 1.5 seconds; a champion a source does not know is asked for again after 3 days | Polite, and a full load still takes only about a minute | Small |
-| A-68 | In the lists of "Counter pick" and "Matchups" a click chooses the row instead of opening the champion's page | The parts of a row are what you need there | Small |
+| A-68 | In the list of "Counter pick" a click chooses the row instead of opening the champion's page | The parts of a row are what you need there | Small |
 | A-69 | A question counts as asked when it is sent, also without an answer; only without a connection it does not. A page that is gone counts as a fault of the source if the app had numbers from it before, or if three in a row are gone. A champion missing in OP.GG's general list is judged by all its opponents there together | "Never twice within 24 hours" has to hold when the app is closed in between; and a rare pick would else look better or worse than it is | Small |
 | A-70 | The choice whose results count (CNTR-013) switches all own numbers together: average, skill on the champion, and own games in the matchup. "Own results included" is chosen at the start of the app | One choice is easier to grasp than three; "All players" then means exactly what the websites show | Small |
 | A-71 | The learning list is filtered by lane role only; a role holds the champions with 0.5% or more of the public games there. A name typed in full is taken in any role | The boss named roles; the list is stored already, so nothing more has to be loaded | Small |
@@ -82,12 +82,12 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-76 | "Me" in the own team stands for all own accounts, ticked or not | The team plays against the person, not against one account | Small |
 | A-77 | Public counter numbers are also loaded for the champions of the own team that have 10 games or more in the role, at most six for each player | Needed for answers of team mates; keeps the number of requests low | Small |
 | A-78 | For a team the newest 100 games are loaded by themselves, also those of the last season; the rest of the season after a click (SCOUT-022) | At the start of a season nobody has games. The boss, 2026-12-28: "we have starting data but can still load everything" | Small |
-| A-79 | Games with a tournament code fill the matches (MATCH-009), but do not count in the numbers of players, in the facts or in the advice | Riot delivers them, tested by the boss on 2026-12-28. Counting them changes the advice, so it is a step of its own | Medium: a source of information is not used yet |
+| A-79 | Games with a tournament code fill the matches (MATCH-009) and count in the numbers of the players, in the facts and in the advice like every other counted game | Approved by the boss with CR-0032: they are the ones that matter most for the match | Small |
 | A-80 | One own team | The boss plays in one | Small |
 | A-81 | A team can have up to 10 players with up to 5 accounts each | More would load for hours | Small |
 | A-82 | The league is one of Alpine League, Prime League or other | The boss named the two | Small |
 | A-83 | The leagues' pages are not read by the app; Riot IDs are pasted | Prime League blocks programs, and one way for both is simpler | Small |
-| A-84 | What is marked as gone is forgotten when the app closes | It belongs to one evening | Small |
+| A-84 | What is marked as gone is forgotten when the app closes | It belongs to one evening. In a match entered on "Matches" the app works it out from the earlier games (DRAFT-011) | Small |
 | A-85 | Before a new version of the app changes the data file, it keeps one copy named `planner-before-update.sqlite` beside it. It is deleted when the data moves to another folder | The file holds matches that Riot may no longer offer, and is small | Small |
 | A-86 | An own account that was removed from the sidebar and is then entered in a team stays an own one: its new games raise the number of stored matches and can make a new season begin on the own pages | Two rows for one person would load the same matches twice | Small |
 | A-87 | Two enemies who play the same champion are one ban, and their values are added | One ban takes it from both, and only one of them can play it in a game | Small |
@@ -99,7 +99,7 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-93 | A season is the year 2010 plus its number, and its matches are asked for from 1 January on | 15 was 2025 and 16 is 2026; it only decides what is loaded, the patch decides what counts (A-28) | Small |
 | A-94 | "Help from the other roles" counts own games with the champion on the other side, from 5 games on | OP.GG and Lolalytics are asked for lane opponents only; more would mean many more requests | Small |
 | A-95 | The limits of the facts are those in the table of DRAFT-008, and a duo counts from 10 games in 30 days | Fewer games show patterns that are only chance | Small |
-| A-96 | The page of the team area with the facts is called "Overview", the former "Comparison" is called "Draft" | As in the mockup | Small |
+| A-96 | _Replaced by A-153: the page is called "Face-off", and drafts belong to "Matches"._ | As in the mockup | Small |
 | A-97 | Fearless means: what either team picked in an earlier game is gone for both; bans count for one game only | As the leagues play it; it can be switched off per match | Small |
 | A-98 | The draft runs in the order of a tournament: three bans, three picks, two bans, two picks each; we always stand on the left, and the app only knows who picks first, not blue or red | The champion select shows the own team on the left too; any place can be filled out of order | Small |
 | A-99 | A one-trick is somebody with half of the games in the role or more on one champion, with 20 games on it or 200,000 mastery points | A second account has few games, but the mastery gives it away | Small |
@@ -171,6 +171,9 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-165 | A player gets a tab, a champion does not: it opens inside the tab of its player, with "Back" | Otherwise four champions would push out the players, and that is the mess the limit is for | Small |
 | A-166 | A champion added by hand keeps the role chosen for it until there are 5 games with it | Two games in another role say nothing yet; from 5 games on the app sorts by results everywhere | Small |
 | A-167 | The dialog offers the six champions with the most mastery that are not in the pool | Most of what somebody adds without games of this season is what they know from before | Small |
+| A-168 | A tournament game is one with a tournament code. Clash never counts, also with a code | Riot has no queue of its own for them; Clash stays out as before | Small |
+| A-169 | Team pages show the solo rank | They have no queue filter that could choose another | Small |
+| A-170 | The list of tournament games is asked once a day per account, and by the Update button; for a player of a team also after "Renew", one page of 100. Ranked 5s are in the list of ranked games, checked on 2026-12-31 with 35 stored matches | Tournament games are rare; one more list per account and day costs little | Small |
 | A-171 | On "Blind pick", "You on it" is what the champion pool says (its small deduction for a champion hardly played included), without the general strength of the champion, as in the draft. The mockup left the deduction out | CNTR-017 asks for own results as everywhere; the strength is already in "Picked blind" | Small |
 | A-172 | "Blind pick" loads nothing new: the app has public numbers for the pool and the own team (ADR-0003), so in "In general" other champions say "not loaded". Only a pool champion without numbers is asked for first | Loading every champion of a lane would be many times the requests the boss approved for a scraped site | Medium |
 | A-173 | "The one that loses least" is the highest total, whatever its verdict. An unknown matchup counts 0 and does not stop a recommendation. In the table a blind pick that is 2 points behind keeps its place by total, above or below the recommended one | The wording of CNTR-017.S3 to S5; the mockup sorted differently | Small |

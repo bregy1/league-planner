@@ -30,10 +30,25 @@
 - **Crowd control of a lane and kills of the own jungler early:** 5.3 to 5.7 with the support, 5.6 to 5.7 with mid. Too little to call a gank safe because of it.
 - **How long a match lasts** by the ten champions: 28.7 against 30.8 minutes. Not enough for "win before 25 minutes".
 
+## Second test, 04:20: volatile lanes by a list of champions
+
+The first test asked whether a champion's own stored games say how volatile its lanes are. They do not. A list of 32 typical snowball champions, written down before the test, does. How often somebody wins the lane clearly, by the number of such champions in it (3,975 matches):
+
+| Lane | None | One | Two or more |
+|---|---|---|---|
+| Top | 34 % ± 2 | 39 % ± 3 | **56 % ± 8** |
+| Mid | 21 % ± 2 | 27 % ± 3 | **34 % ± 9** |
+| Bot (four champions) | 23 % ± 2 | 26 % ± 3 | **30 % ± 6** |
+| Jungle | 19 % ± 2 | 20 % ± 2 | 20 % ± 4 |
+
+So a lane with two of them is volatile, except in the jungle, and is won clearly 1.5 times as often as the average lane in top and mid, 1.25 times in bot. A second list with "early all-in" champions adds nothing.
+
+**Outscaling stays a remark.** With a list of 32 late champions, a team with two more of them wins 45 % ± 8 of the matches under 25 minutes, 55 % ± 5 between 25 and 35, and 50 % ± 8 after that. A tendency, no proof.
+
 ## What follows for the two pages
 
 1. **Say with a number:** who pushes, who wins the lane how often, what a lead is worth, the dragons, the value of a second lane.
-2. **Say as a remark, with its origin** ("guides", "your label"): where a gank is easy, volatile lanes outside top, who scales, what a composition wants, Baron.
+2. **Say as a remark, with its origin** ("guides", "your label"): where a gank is easy, who scales, what a composition wants, Baron.
 3. **Not said:** "a kill is almost certain", "win before 25 minutes", exact chances for the soul.
 
 ## "Has to be 2k ahead at 15"

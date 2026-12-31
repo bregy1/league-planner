@@ -253,8 +253,9 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
     return { rows: answered ? everybody.everybody(played, role, enemy) : [], public: state }
   }
 
-  async function update(): Promise<void> {
-    sync.start()
+  /** `asked`: by the player, not by itself. */
+  async function update(asked = false): Promise<void> {
+    sync.start(undefined, { asked })
     await refreshPatch()
     if (!(await sync.state()).running) counterLoad.start()
   }
@@ -517,11 +518,14 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
         const id = same?.id ?? (await store.addAccount({ ...found, region }, now))
         if (same) {
           // Another region means other matches and another rank.
-          const moved = same.region === region ? {} : { region, tier: null, division: null, points: null }
+          const moved = same.region === region ? {} : { region }
           // A team may have loaded only its newest matches, so all of them are listed again (ACC-009).
-          const back = { own: true, nameCheckedAt: now, notFound: false, removedAt: null, selected: true, checkedAt: null }
+          const back = { own: true, nameCheckedAt: now, notFound: false, removedAt: null, selected: true, checkedAt: null, sideListedAt: null }
           await store.changeAccount(id, { ...found, ...moved, ...back }, now)
-          if (same.region !== region) await store.forgetMastery(id, now)
+          if (same.region !== region) {
+            await store.saveRanks(id, {}, now)
+            await store.forgetMastery(id, now)
+          }
           await store.moveAccount(id, (await shownAccounts()).length - 1, now)
         }
         sync.start(id)
@@ -575,7 +579,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
     },
 
     /** spec: ACC-008 */
-    update,
+    update: () => update(true),
 
     /** Called once when the app starts. */
     async open(): Promise<void> {
@@ -624,9 +628,8 @@ export async function wantedCounters(store: Store, strength: Strengths, now: num
   return [...new Map(wanted.map((each) => [`${each.championId} ${each.role}`, each])).values()]
 }
 
-function toAccount({ id, name, tag, region, selected, notFound, tier, division, points, level, solo }: RecordedAccount): Account {
-  const rank = tier === null ? null : { tier, division: division ?? '', points: points ?? 0 }
-  return { id, name, tag, region, selected, notFound, rank, level, solo }
+function toAccount({ id, name, tag, region, selected, notFound, ranks, level, solo, queues }: RecordedAccount): Account {
+  return { id, name, tag, region, selected, notFound, rank: ranks.solo ?? null, ranks, level, solo, queues }
 }
 
 function toRecentGame({ seconds, patch: _patch, cs, vision, ...row }: Game): RecentGame {

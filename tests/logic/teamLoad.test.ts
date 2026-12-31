@@ -2,7 +2,7 @@ import { beforeEach, expect, it } from 'vitest'
 import { createTeamLoad } from '../../src/main/teamLoad'
 import { addDays, dayOf, type PlayerInput } from '../../src/core/team'
 import { ROLES } from '../../src/core/match'
-import type { FakePlayer, GameOptions } from '../fakeRiot'
+import { TOURNAMENT, type FakePlayer, type GameOptions } from '../fakeRiot'
 import { ALL_GAMES, createWorld, DAY, HOUR, KEY, MINUTE, OTHER_KEY, type World } from './world'
 
 let world: World
@@ -73,7 +73,8 @@ function kindOf(path: string): Kind {
   if (path.startsWith('/lol/champion-mastery/')) return 'mastery'
   return path.includes('/by-puuid/') ? 'list' : 'match'
 }
-const kinds = () => world.riot.requests.map(({ path }) => kindOf(path))
+/** Without the lists of tournament games, which have their own tests (ACC-009.S4). */
+const kinds = () => world.riot.requests.filter(({ path }) => !path.includes('type=tourney')).map(({ path }) => kindOf(path))
 const matchRequests = () => world.riot.matchRequests()
 /** Riot lists the match but does not deliver it. */
 const withhold = (id: string) => {
@@ -95,7 +96,7 @@ it('@spec SCOUT-006.S2 looks up everybody, then rank and mastery, then the lists
     ...Array<string>(6).fill('match'),
   ])
   const ash = await accountNamed('Ash')
-  expect(ash).toMatchObject({ tier: 'GOLD', division: 'II', points: 45, notFound: false })
+  expect(ash).toMatchObject({ ranks: { solo: { tier: 'GOLD', division: 'II', points: 45 } }, notFound: false })
   expect(await world.store.mastery([ash.id])).toEqual(new Map([[266, 1_000]]))
   expect(await loadOf('Ash')).toEqual({ open: 0, loaded: 2, notFound: false, looked: true, planned: true, looking: false, doneAt: null })
   const [team] = await world.store.teams.list()
@@ -308,7 +309,7 @@ it('@spec SCOUT-006.S7 never counts a try for an own account', async () => {
   await world.store.addJobs(own, [broken!], world.now())
   withhold(broken!)
   await load()
-  expect(await world.store.openMatches([own])).toEqual([{ matchId: broken, accountId: own, tries: 0 }])
+  expect(await world.store.openMatches([own])).toEqual([{ matchId: broken, accountId: own, tries: 0, tournament: false }])
   expect(await world.store.openMatches([(await accountNamed('Ash')).id])).toMatchObject([{ tries: 1 }])
 })
 
@@ -603,7 +604,7 @@ it('@spec SCOUT-008.S4 asks only for the list of a player without new games, and
   for (const player of players) play([player], 1)
   players[0]!.rank = { tier: 'PLATINUM', rank: 'IV', leaguePoints: 1 }
   expect(await count()).toEqual({ list: 7, rank: 7, mastery: 7, match: 7 })
-  expect((await accountNamed('Ash')).tier).toBe('PLATINUM')
+  expect((await accountNamed('Ash')).ranks.solo?.tier).toBe('PLATINUM')
 })
 
 it('@spec SCOUT-008.S4 does not ask for ever for a mastery that Riot refuses', async () => {
@@ -911,3 +912,55 @@ it('@spec SCOUT-022.S5 SCOUT-006.S6 loads the season of a past team after a clic
   await load()
   expect(world.riot.requests).toEqual([])
 }, 60_000)
+
+const tournamentLists = () => world.riot.requests.filter(({ path }) => path.includes('type=tourney')).length
+
+it('@spec ACC-009.S4 asks for the tournament games of a player of a team once a day, and after a click', async () => {
+  const ash = person('Ash', 2)
+  const [tournament] = play([ash], 1, { queue: TOURNAMENT }, MINUTE)
+  const id = await enemy(['Ash'])
+  await load()
+  expect(tournamentLists()).toBe(1)
+  // Before the ranked ones of the same account.
+  expect(matchRequests()[0]).toBe(tournament)
+  expect((await loadOf('Ash')).loaded).toBe(3)
+
+  world.riot.requests.length = 0
+  world.pass(MINUTE)
+  await world.teamLoad.renew(id)
+  await settled()
+  expect(tournamentLists()).toBe(1)
+  expect(matchRequests()).toEqual([])
+
+  world.riot.requests.length = 0
+  world.pass(DAY)
+  await load()
+  expect(tournamentLists()).toBe(1)
+})
+
+it('@spec ACC-009.S4 SCOUT-006.S4 loads tournament games besides the newest 100, not instead of some of them', async () => {
+  const ash = person('Ash')
+  const ranked = play([ash], 110, {}, -DAY)
+  const tournaments = play([ash], 3, { queue: TOURNAMENT })
+  await enemy(['Ash'])
+  await load()
+  expect([...matchRequests()].sort()).toEqual([...ranked.slice(-100), ...tournaments].sort())
+  expect((await loadOf('Ash')).open).toBe(0)
+
+  // A later look adds nothing older.
+  world.riot.requests.length = 0
+  world.pass(DAY)
+  await load()
+  expect(matchRequests()).toEqual([])
+})
+
+it('@spec ACC-009.S4 loads everything else when the tournament list fails', async () => {
+  person('Ash', 2)
+  person('Birch', 2)
+  await enemy(['Ash', 'Birch'])
+  world.riot.fault = (_host, path) => (path.includes('type=tourney') ? { status: 400 } : undefined)
+  await load()
+  expect((await loadOf('Ash')).loaded).toBe(2)
+  expect((await loadOf('Birch')).loaded).toBe(2)
+  expect(await world.teamLoad.state()).toMatchObject({ running: false, waiting: null })
+})

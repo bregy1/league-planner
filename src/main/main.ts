@@ -274,6 +274,7 @@ function start() {
       quit() {
         clearInterval(hourly)
         clearTimeout(counting)
+        void pictures.stop()
         void sync.stop()
         void teamLoad.stop()
         void counterLoad.stop()

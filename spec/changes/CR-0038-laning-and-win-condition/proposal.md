@@ -1,6 +1,6 @@
 # CR-0038 Lanes and win condition in the draft
 
-- **Type:** change · **Status:** draft · **Opened:** 2026-12-31
+- **Type:** change · **Status:** approved · **Opened:** 2026-12-31
 - **Intent:** The draft shows live who wins which lane, and with all ten picked how the game is won or lost.
 
 ## Why
@@ -15,9 +15,9 @@ Preview: `design/mockups/live-match.html`.
 
 1. In the draft on SCR-match a small map of the Rift shows who wins which lane, with the percentages of both sides. It fills in with every pick; a lane says "waiting" until both sides of it are there.
 2. A row of the advice says how the lane would go with this pick.
-3. With all ten picked, the plan of today (SCOUT-026) gives way to: how we win, how we lose, the jungle gameplan, first drake, and whether to close early. Short enough for the loading screen.
+3. With all ten picked, the page shows, with the plan of today (SCOUT-026) as the headline when there is a clear one: how we win, how we lose, the jungle gameplan, first drake, and whether to close early. Short enough for the loading screen.
 4. Players in texts have the symbol of their lane and lead to their profile.
-5. The part "Lanes and strengths" of SCR-facts goes (CR-0039 says what stands there instead).
+5. SCR-facts stays as it is. That "Lanes and strengths" goes there is part of CR-0039, which waits for the boss.
 6. Tables such as what a drake or a won lane is worth go into "How it is calculated" in the Library, not here.
 
 ## What the statements rest on
@@ -40,8 +40,8 @@ Tested on 4,016 stored matches, learned on one half and checked on the other (`n
 
 ## Affected
 
-- **IDs:** ADDED SCOUT-042 to SCOUT-044, SCOUT-047 · MODIFIED SCOUT-026 · REMOVED SCOUT-027
-- **Screens:** SCR-match, SCR-facts
+- **IDs:** ADDED SCOUT-042 to SCOUT-044, SCOUT-047 · MODIFIED SCOUT-026
+- **Screens:** SCR-match, SCR-facts (names in texts)
 
 ## Regression guards
 
@@ -60,8 +60,9 @@ Tested on 4,016 stored matches, learned on one half and checked on the other (`n
 
 ## Other spec updates
 
-- `design/screens.md`: SCR-match, SCR-facts. `product/assumptions.md`: A-166 to A-168.
+- `design/screens.md`: SCR-match, SCR-facts. `product/assumptions.md`: A-183 to A-187 (A-183: the list for "Snowball" is a proposal, tested once).
 
 ## History
 
 - 2026-12-31 opened for SCR-facts; moved to the draft after the boss saw the preview. Waits for the look at the new one
+- 2026-12-31 approved without the change of SCR-facts: the boss described it and said "just keep on working, also with next steps"; they look at it in the running app

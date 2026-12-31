@@ -25,7 +25,7 @@ test('@spec STAT-007.S1 STAT-007.S4 STAT-007.S5 STAT-007.S6 the filters start wi
   await expect(page.getByLabel('Role', { exact: true })).toHaveCount(0)
   await page.getByLabel('Period').selectOption('All games')
   await expect(header).toContainText('9 games')
-  await page.getByLabel('Queue').selectOption('Solo')
+  await page.getByLabel('Queue', { exact: true }).selectOption('Solo')
   await expect(header).toContainText('6 games')
 
   await open(page, 'Statistics')
@@ -62,10 +62,10 @@ test('@spec STAT-011.S1 STAT-011.S3 STAT-011.S4 the most played champions can be
   await expect(most.locator('tbody tr')).toHaveCount(7)
 
   await most.getByRole('button', { name: 'Show all 9' }).click()
-  await page.getByLabel('Queue').selectOption('Flex')
+  await page.getByLabel('Queue', { exact: true }).selectOption('Flex')
   await expect(most.locator('tbody tr')).toHaveCount(7)
   await expect(most.getByRole('button', { name: /^Show/ })).toHaveCount(0)
-  await page.getByLabel('Queue').selectOption('All queues')
+  await page.getByLabel('Queue', { exact: true }).selectOption('All queues')
   // Until the answer is there, the last row is still the one of flex.
   await expect(most.locator('tbody tr')).toHaveCount(9)
   await most.locator('button.champion').last().click()
@@ -86,9 +86,9 @@ test('@spec STAT-027.S1 STAT-027.S2 STAT-027.S3 STAT-027.S4 STAT-027.S5 the best
   await shoot(app, page, 'best-champions')
 
   // Nothing is above the average of a single champion.
-  await page.getByLabel('Queue').selectOption('Flex')
+  await page.getByLabel('Queue', { exact: true }).selectOption('Flex')
   await expect(best).toHaveCount(0)
-  await page.getByLabel('Queue').selectOption('All queues')
+  await page.getByLabel('Queue', { exact: true }).selectOption('All queues')
   await best.getByRole('button', { name: 'Ahri' }).click()
   await expect(page.getByRole('main').locator('header').first()).toContainText('40 games')
   await stop()
@@ -213,11 +213,11 @@ test('@spec STAT-023.S1 STAT-023.S2 STAT-023.S3 STAT-023.S4 STAT-023.S5 the oppo
   await expect(header).toContainText('11 games')
   expect(await chosen(page, 'Champion')).toBe('All champions')
 
-  await page.getByLabel('Queue').selectOption('Solo')
+  await page.getByLabel('Queue', { exact: true }).selectOption('Solo')
   await expect(own.locator('option')).toHaveText(['All champions', 'Ahri (7)', 'Jinx (3)'])
   await own.selectOption('Jinx (3)')
   await expect(header).toContainText('3 games')
-  await page.getByLabel('Queue').selectOption('Flex')
+  await page.getByLabel('Queue', { exact: true }).selectOption('Flex')
   await expect(page.getByRole('heading', { name: 'No game matches the filters' })).toBeVisible()
   expect(await chosen(page, 'Champion')).toBe('Jinx (0)')
   await page.getByRole('button', { name: 'Show all games' }).click()

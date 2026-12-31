@@ -1,6 +1,6 @@
 // The only types the screens and the app core share.
 import type { Labelled, NameProblem } from './labels'
-import type { QueueName, Role } from './match'
+import type { QueueName, RankQueue, Role } from './match'
 import type { RegionId } from './regions'
 import type { AnalysisPage, TeamChoices } from './analysis'
 import type { BlindRow } from './blind'
@@ -44,6 +44,9 @@ export interface Rank {
   points: number
 }
 
+/** The ranks of an account, by queue. A queue without a rank is left out. */
+export type Ranks = Partial<Record<RankQueue, Rank>>
+
 /** The stored solo games of an account, over all seasons. spec: ACC-015, A-147 */
 export interface SoloRecord {
   games: number
@@ -58,7 +61,12 @@ export interface Account {
   selected: boolean
   /** Riot does not know this Riot ID any more (SET-004). */
   notFound: boolean
+  /** In solo queue. */
   rank: Rank | null
+  /** spec: ACC-007, STAT-024 */
+  ranks: Ranks
+  /** The queues of which a counted game is stored. spec: STAT-002.S4 */
+  queues: QueueName[]
   /** From the newest stored match. Null without one. spec: ACC-015 */
   level: number | null
   solo: SoloRecord
