@@ -7,6 +7,7 @@ import type { TeamPlayer, TopChampion } from '../../core/team'
 import type { Rank } from '../../core/types'
 import { Artwork, Portrait } from '../Champion'
 import { rankName } from '../comparison/chosen'
+import { RankName } from '../RankName'
 import { opensPlayer } from '../comparison/openPlayers'
 import { PlayerIcon } from '../PlayerIcon'
 import { RoleDrawing } from '../RoleSymbol'
@@ -112,7 +113,7 @@ export function PlayerCard({ player, onOpen, onRole, onCorrected, attempt, local
           <Name {...{ player, onOpen }} />
         </div>
         {/* Before Riot has answered, nobody knows whether there is one. */}
-        {(rank || state === 'loaded') && <span>{rankName(t, rank)}</span>}
+        {(rank || state === 'loaded') && <span><RankName rank={rank} /></span>}
         <SmurfLabel smurf={smurfPlayer(player.accounts).whole} ofPlayer />
         {(state !== 'notFound' || games > 0) && (
           <span className="dim" title={!open && games > 0 ? t('teams.games.role', { ...count(locale, games), role: wholeNumber(locale, gamesInRole) }) : undefined}>

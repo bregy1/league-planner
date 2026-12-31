@@ -21,6 +21,7 @@ import { blindPicks } from '../core/blindPick'
 import { createCounters, strengths, turnedRound, type Strengths } from '../core/counters'
 import { guideAddress } from '../core/guide'
 import { learningPlan, poolMembers, poolNumbers, poolOffer, type PoolMember } from '../core/pool'
+import { rankHistory } from '../core/seen'
 import { PUBLIC_SOURCES } from '../core/types'
 import type {
   Account,
@@ -279,6 +280,9 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
 
     /** spec: STAT-001 to STAT-009, STAT-011, STAT-020 */
     async getOverview(filters: Filters, recentGames: number, of?: ProfileChoice | null): Promise<Overview> {
+      /** spec: STAT-033.S4 — also without a game, as in the first days of a season. */
+      const ticked = (await accountsOf(of)).filter((account) => account.selected).map(({ id }) => id)
+      const history = rankHistory(await store.seenRanks(), ticked, filters.queue, await store.currentSeason())
       // spec: STAT-007.S5
       const found = await select({ ...filters, role: null }, of)
       /** spec: STAT-029 — of the period, whatever queue the page shows: the box has its own switch. */
@@ -287,7 +291,8 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
         const chosen = { period: filters.period, queue: null, role: null }
         return playedGames(filterGames(await store.games(ids), chosen, clock.now(), await store.currentSeason()), filters.period, clock.now())
       }
-      if (found.kind === 'empty') return found.reason === 'filtered' ? { ...found, played: await played() } : found
+      const seen = history && { history }
+      if (found.kind === 'empty') return found.reason === 'filtered' ? { ...found, played: await played(), ...seen } : { ...found, ...seen }
       const { scope, games, accountIds } = found
       const champions = sortGroups(groupGames(games, 'champion'), 'games', true, ({ champion }) => champion!.name)
       const split = (grouping: 'queue' | 'role', order: readonly string[]) => {
@@ -298,6 +303,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
         kind: 'numbers',
         ...scope,
         ...keyNumbers(games),
+        ...seen,
         mostPlayed: champions,
         mastery: Object.fromEntries(await store.mastery(accountIds)),
         queues: split('queue', QUEUES),

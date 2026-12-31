@@ -9,6 +9,7 @@ import type { Account, AddResult, Rank } from '../core/types'
 import { ADD_PROBLEM, type AddProblem } from './AddAccount'
 import { Dialog } from './Dialog'
 import { Menu } from './Menu'
+import { OldYear } from './RankName'
 import { SmurfLabel } from './Smurf'
 import { Tip } from './Tip'
 
@@ -136,13 +137,14 @@ function Box({ account, queue, index, count, onTick, onOnly, onRemove }: BoxProp
   const short = rankShort(rank)
   const inFull = (each: Rank, of: QueueName) => {
     const { division } = rankShort(each)
-    return t(division ? 'account.rank' : 'account.rank.high', {
+    const text = t(division ? 'account.rank' : 'account.rank.high', {
       // Riot may add a tier one day.
       tier: t(`rank.${each.tier}`, { defaultValue: each.tier }),
       division,
       points: each.points,
       queue: t(`queue.${of}`),
     })
+    return each.year ? `${text} ${t('rank.old', { year: each.year })}` : text
   }
   // All of them can be read there. spec: ACC-007.S4
   const all = RANK_QUEUES.flatMap((each) => (ranks[each] ? [inFull(ranks[each], each)] : []))
@@ -158,7 +160,9 @@ function Box({ account, queue, index, count, onTick, onOnly, onRemove }: BoxProp
       <Tip className="name" text={t('account.about', { riotId: `${name}#${tag}`, region, rank: fullRank })} onClick={onOnly}>
         {name}
       </Tip>
-      <span className="mono">{rank ? short.text : t('source.none')}</span>
+      <span className="mono">
+        {rank ? short.text : t('source.none')}
+      </span>
       {onRemove && (
         <Menu
           label={t('account.menu', { name })}
@@ -173,6 +177,12 @@ function Box({ account, queue, index, count, onTick, onOnly, onRemove }: BoxProp
       <span className="level" title={account.level === null ? t('profile.level.unknown') : undefined}>
         {t('profile.level', { level: account.level ?? t('source.none') })}
       </span>
+      {/* Below the rank, so that the name keeps its room. spec: STAT-033.S5 */}
+      {rank?.year && (
+        <span className="seenIn mono">
+          <OldYear rank={rank} />
+        </span>
+      )}
       <SmurfLabel smurf={smurfOf(account)} />
       {onRemove && account.notFound && <Reconnect id={id} name={`${name}#${tag}`} />}
     </>

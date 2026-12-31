@@ -73,6 +73,7 @@ Each slice is one change request and ends in something usable.
 - Solo, flex and roles side by side — MVP
 - One breakdown table, grouped by champion, role, opponent, account or queue; every column can be sorted — MVP
 - Recent games — MVP
+- Ranks outlive the season: the highest and the last rank seen are kept for every account, queue and season, and the last one counts while there is none in the current season (boss, 2026-12-31) — CR-0050
 - Filters for period, queue and role. Each page shows only the ones that help there, and never applies a filter it does not show — MVP
 - Choose one season or several together, like the accounts; offered are the seasons with stored games (boss, 2026-12-28) — being built, CR-0048
   - No button "load season x": the first load of an account already takes every ranked game Riot still has, which is two years back; there is nothing older to be had (ADR-0003). For last season's games the gold at 15 minutes stays unknown, because Riot keeps that data for one year only

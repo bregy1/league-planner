@@ -134,6 +134,13 @@
       "when": 1798691381728,
       "tag": "0018_player_icon",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1798694098412,
+      "tag": "0021_rank_seen",
+      "breakpoints": true
     }
   ]
 }

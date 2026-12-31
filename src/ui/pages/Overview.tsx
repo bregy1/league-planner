@@ -5,6 +5,7 @@ import type { Champion as ChampionData } from '../../core/types'
 import { Champion } from '../Champion'
 import { GameList, PAGE } from '../GameList'
 import { HighestRank } from '../HighestRank'
+import { SeenRanks } from '../SeenRanks'
 import { Lead } from '../Lead'
 import { NoNumbers } from '../NoNumbers'
 import { PlayedBox } from '../PlayedBox'
@@ -50,11 +51,12 @@ export function Overview({ onAllChampions, profile, ...page }: Props) {
   return (
     <>
       <PageBar {...page} page="overview" {...profile?.bar} scope={data} picture={played[0]?.champion}>
-        {(data.kind === 'numbers' || best || ticked.length > 0) && (
+        {(data.kind === 'numbers' || best || data.history || ticked.length > 0) && (
           <div className="leads">
             {ticked.length > 0 && <ProfileName accounts={ticked} name={profile?.other ? profile.bar.inside : undefined} attempt={attempt} />}
             {data.kind === 'numbers' && <Lead {...data} locale={locale} ofOther={profile?.other} />}
             {best && <HighestRank {...{ best, accounts, locale }} chosen={filters.queue} ofOther={profile?.other} />}
+            {data.history && <SeenRanks {...{ accounts, locale }} history={data.history} />}
           </div>
         )}
       </PageBar>

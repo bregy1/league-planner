@@ -513,6 +513,51 @@ h1:focus-visible {
   align-items: end;
   gap: 14px 36px;
 }
+/* spec: STAT-033 — dimmed, and not by colour, because it stands on coloured grounds as well. */
+.oldYear {
+  font-weight: 400;
+  opacity: 0.72;
+}
+.seen {
+  padding: 8px 14px;
+  background: rgb(10 12 18 / 0.88);
+  border-radius: 5px;
+  font-size: 13px;
+}
+.seen .term,
+.seen > small {
+  display: block;
+  font-size: 12px;
+  color: #c3cad4;
+}
+.seen strong {
+  display: block;
+  font-size: 15px;
+}
+.seen > strong + small {
+  font: 400 12px 'IBM Plex Mono', monospace;
+}
+.seen table {
+  margin-block: 4px;
+  border-collapse: collapse;
+}
+.seen th,
+.seen td {
+  height: auto;
+  padding: 1px 12px 1px 0;
+  text-align: start;
+  white-space: nowrap;
+  border: 0;
+  background: none;
+}
+.seen thead th {
+  font-size: 12px;
+  font-weight: 400;
+  color: #c3cad4;
+}
+.seen td small {
+  color: #c3cad4;
+}
 /* spec: STAT-024 */
 .highest {
   display: flex;
@@ -2336,4 +2381,15 @@ tbody tr:last-child > * {
   height: 28px;
   margin-inline-end: 8px;
   vertical-align: middle;
+}
+
+/* spec: STAT-033 */
+.who .level:has(+ .seenIn) {
+  grid-column: 2;
+}
+.who .seenIn {
+  grid-column: 3 / -1;
+  justify-self: start;
+  font-size: 11px;
+  white-space: nowrap;
 }

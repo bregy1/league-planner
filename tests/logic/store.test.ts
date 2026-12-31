@@ -281,8 +281,10 @@ it('@spec ACC-013.S1 STAT-002.S4 a data file from before the other queues keeps 
 
   const db = new Database(file)
   expect(db.pragma('user_version', { simple: true })).toBe(15)
+  // The day the rank was fetched: the year of it is what it counts for (STAT-033.S7).
+  const seen = Date.UTC(2026, 11, 1)
   db.exec(`insert into account (id, updated_at, name, tag, region, position, selected, not_found, tier, division, points)
-    values ('acc', 1, 'Rowan', 'EUW', 'euw1', 0, 1, 0, 'GOLD', 'II', 45), ('new', 1, 'Birke', 'EUW', 'euw1', 1, 1, 0, null, null, null)`)
+    values ('acc', ${seen}, 'Rowan', 'EUW', 'euw1', 0, 1, 0, 'GOLD', 'II', 45), ('new', ${seen}, 'Birke', 'EUW', 'euw1', 1, 1, 0, null, null, null)`)
   // A ranked game, Ranked 5s, a tournament game, a game of Clash, a normal one and one that cannot be read.
   const stored = [[420, ''], [710, ''], [3130, 'CODE'], [700, 'CODE'], [400, ''], [0, null]] as const
   stored.forEach(([queue, code], i) => {

@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { ROLES, type Course, type Match, type RankQueue } from '../core/match'
 import type { Ban } from '../core/results'
 import { regionOf, REGIONS, type Cluster, type RegionId } from '../core/regions'
-import type { Ranks } from '../core/types'
+import type { FetchedRanks } from '../core/types'
 import { getText, parseJson, SourceError, type Fetch } from './http'
 import { createLimiter, type Clock, type Limiter, type Priority } from './limiter'
 
@@ -28,7 +28,8 @@ const riotAccount = z.object({ puuid: z.string().min(1), gameName: z.string().mi
 /** Riot's names of the queues with a rank. Entries of other queues are passed over, whatever is in them. */
 const QUEUE_TYPES: Partial<Record<string, RankQueue>> = { RANKED_SOLO_5x5: 'solo', RANKED_FLEX_SR: 'flex', RANKED_PREMADE_5x5: 'fives' }
 const entries = z.array(z.looseObject({ queueType: z.string() }))
-const entry = z.object({ tier: z.string(), rank: z.string(), leaguePoints: z.number() })
+const count = z.number().int().nonnegative().optional().catch(undefined)
+const entry = z.object({ tier: z.string(), rank: z.string(), leaguePoints: z.number(), wins: count, losses: count })
 const list = z.array(z.string())
 const masteries = z.array(z.object({ championId: z.number().int(), championPoints: z.number().int().nonnegative() }))
 const amount = z.number().int().nonnegative()
@@ -277,14 +278,16 @@ export function createRiot({ fetch, clock, paused, address = riotAddress }: Part
     accountOf: (region: RegionId, puuid: string, options?: Options) =>
       account(accountHost(region), `/riot/account/v1/accounts/by-puuid/${encodeURIComponent(puuid)}`, options),
     /** The ranks of all queues that have one, in one answer. */
-    async ranks(region: RegionId, puuid: string, options?: Options): Promise<Ranks> {
+    async ranks(region: RegionId, puuid: string, options?: Options): Promise<FetchedRanks> {
       const answer = check(entries, await ask(region, `/lol/league/v4/entries/by-puuid/${encodeURIComponent(puuid)}`, options))
-      const ranks: Ranks = {}
+      const ranks: FetchedRanks = {}
       for (const found of answer) {
         const queue = QUEUE_TYPES[found.queueType]
         if (!queue) continue
-        const { tier, rank, leaguePoints } = valid(entry, found)
-        ranks[queue] = { tier, division: rank, points: leaguePoints }
+        const { tier, rank, leaguePoints, wins, losses } = valid(entry, found)
+        // spec: STAT-033.S2 — how many games, so that a reset is seen.
+        const games = wins === undefined || losses === undefined ? undefined : wins + losses
+        ranks[queue] = { tier, division: rank, points: leaguePoints, ...(games !== undefined && { games }) }
       }
       return ranks
     },
