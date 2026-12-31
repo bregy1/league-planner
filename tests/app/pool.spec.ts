@@ -696,7 +696,7 @@ test('@spec POOL-011.S1 POOL-011.S2 POOL-011.S4 POOL-011.S5 POOL-011.S7 POOL-011
     await expect(cell(page, 'Leona', 'role')).toHaveText('Top')
     await expect(cell(page, 'Leona', 'games')).toHaveText('no games')
     for (const column of ['winRate', 'estimate', 'difference', 'lastPlayed'] as const) await expect(cell(page, 'Leona', column)).toHaveText('–')
-    await expect(row(page, 'Leona').locator('td.scale')).toBeEmpty()
+    await expect(row(page, 'Leona').locator('td.scale')).toHaveText('–')
     await expect(cell(page, 'Leona', 'mastery')).toHaveText('50k')
     // No page about a champion without a game.
     await expect(row(page, 'Leona').getByRole('button', { name: 'Leona' })).toHaveCount(0)

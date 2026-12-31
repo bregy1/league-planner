@@ -1310,6 +1310,10 @@ button.small {
 .planForm .search ul {
   max-height: 208px;
 }
+/* The dash of a champion without a range, apart from the one of the difference. */
+.pool td.scale {
+  text-align: center;
+}
 /* The champions offered by mastery, three beside each other. spec: POOL-011.S8 */
 .quick {
   display: grid;

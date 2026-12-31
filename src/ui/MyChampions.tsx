@@ -71,7 +71,7 @@ export function MyChampions({ rows, average, role, view, onView, onChampion, onR
         {row.difference === null ? t('source.none') : <Difference value={Math.round(row.difference * 10) / 10} digits={1} locale={locale} />}
       </td>
       <td className="scale">
-        {row.games > 0 ? <Range {...{ row, average, axis, locale }} /> : null}
+        {row.games > 0 ? <Range {...{ row, average, axis, locale }} /> : t('source.none')}
       </td>
       <td className="number late">{row.lastPlayedAt === null ? t('source.none') : day(t, locale, row.lastPlayedAt, now)}</td>
       <td className="number">{points(t, locale, row.mastery)}</td>
