@@ -186,7 +186,7 @@ test('@spec ACC-007.S4 STAT-024.S4 STAT-024.S5 STAT-024.S6 STAT-002.S4 the rank 
   expect(await cutOff(page)).toEqual([])
   await showGerman(app, page)
   await expect(page.getByRole('region', { name: 'Höchster Rang' })).toContainText('Flex: 10 LP, Rowan')
-  await expect(page.getByLabel('Warteschlange').locator('option')).toContainText(['Ranked 5s', 'Turnier'])
+  await expect(page.getByLabel('Queue').locator('option')).toContainText(['Ranked 5s', 'Turnier'])
   await shoot(app, page, 'queues-overview-de')
   expect(await cutOff(page)).toEqual([])
 })
