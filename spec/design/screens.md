@@ -65,7 +65,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **waiting for Riot:** remaining waiting time in the status bar
   - **key expired:** notice with key field above every page
   - **offline:** the status bar says so; everything else stays usable
-  - **a newer version has arrived:** the status bar says `update.ready` "Version x is ready" with "Restart"; "Restarting" while the match that is being loaded is stored (SET-024)
+  - **a newer version has arrived:** the status bar says `update.ready` "Version x is ready" with "Restart"; "Restarting" while the match that is being loaded is stored; a version whose release was taken back is not offered any more; when the loaded file is gone, `update.gone` "The loaded version is gone" with "Download again" stands there and the app stays open (SET-024)
   - **many accounts:** from the point where they no longer fit, only the list of accounts scrolls
 - **Notes for design:** moving and removing an account sit in a small menu on the box, so both work by keyboard. The window cannot be narrower than 960, because the table of recent games needs that.
 

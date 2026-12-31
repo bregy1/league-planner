@@ -1,5 +1,43 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createUpdates, type Updater } from '../../src/main/update'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { checkedFile, createUpdates, githubUpdater, UpdateGone, type Updater } from '../../src/main/update'
+
+/** Stands in for the library itself, for what the app tells it and asks of it. */
+const library = vi.hoisted(() => {
+  const autoUpdater = {
+    autoInstallOnAppQuit: true,
+    logger: null as unknown,
+    disableWebInstaller: false,
+    requestHeaders: {},
+    /** The published version, when it is newer than the installed one. */
+    newer: null as string | null,
+    /** Where the download puts it. */
+    file: '',
+    installs: 0,
+    /** Ends the download that runs, as the library does: it tells, then the promise ends. */
+    arrive: () => {},
+    /** Whether the closing of the app was to be watched when the download ended: only then the library does it. */
+    watched: false,
+    listeners: {} as Record<string, () => void>,
+    on: (event: string, listener: () => void) => void (autoUpdater.listeners[event] = listener),
+    async checkForUpdates() {
+      const { newer, file } = autoUpdater
+      if (newer === null) return { isUpdateAvailable: false }
+      return { isUpdateAvailable: true, updateInfo: { version: newer }, downloadPromise: new Promise<string[]>((resolve) => {
+        autoUpdater.arrive = () => {
+          autoUpdater.listeners['update-downloaded']!()
+          autoUpdater.watched = autoUpdater.autoInstallOnAppQuit
+          resolve([file])
+        }
+      }) }
+    },
+    quitAndInstall: () => void autoUpdater.installs++,
+  }
+  return { autoUpdater }
+})
+vi.mock('electron-updater', () => ({ default: library }))
 
 const SECOND = 1_000
 const HOUR = 3_600_000
@@ -13,6 +51,10 @@ function standIn() {
     looks: 0,
     installed: 0,
     installFails: false,
+    /** The loaded file is not there any more. */
+    gone: false,
+    /** The time of the last look, as it is kept between two runs. */
+    checkedAt: null as number | null,
     /** Ends the download that runs. */
     arrive: () => {},
     break: (() => {}) as (error: Error) => void,
@@ -29,6 +71,7 @@ function standIn() {
       return { version: world.newer, loaded }
     },
     install() {
+      if (world.gone) throw new UpdateGone()
       if (world.installFails) throw new Error('blocked')
       world.installed++
     },
@@ -55,8 +98,9 @@ function loads(running: boolean) {
   }
 }
 
-function start({ running = false, installed = true } = {}) {
+function start({ running = false, installed = true, checkedAt = null as number | null } = {}) {
   const { world, updater } = standIn()
+  world.checkedAt = checkedAt
   const { hold, stored } = loads(running)
   const load = vi.fn(async () => updater)
   const updates = createUpdates({
@@ -67,6 +111,7 @@ function start({ running = false, installed = true } = {}) {
     failed: (error) => errors.push(error),
     loaded: () => steps.push('loaded'),
     now: Date.now,
+    checked: { read: () => world.checkedAt, write: (at) => void (world.checkedAt = at) },
   })
   updates.start()
   return { world, updates, load, stored }
@@ -181,7 +226,7 @@ describe('a newer version', () => {
 describe('nothing to say', () => {
   it('@spec SET-024.S4 without a newer version only the time of the look is noted', async () => {
     const { updates } = start()
-    expect(updates.state()).toEqual({ version: '0.1.0', looks: true, checkedAt: null, busy: null, loading: null, ready: null, newest: false, failed: false })
+    expect(updates.state()).toEqual({ version: '0.1.0', looks: true, checkedAt: null, busy: null, loading: null, ready: null, gone: false, newest: false, failed: false })
     await pass(30 * SECOND)
     expect(updates.state()).toMatchObject({ checkedAt: Date.now(), newest: true, ready: null, failed: false })
   })
@@ -221,5 +266,144 @@ describe('nothing to say', () => {
     await pass(0)
     expect(updates.state()).toMatchObject({ busy: null, loading: null, ready: null, failed: false })
     expect(errors).toHaveLength(1)
+  })
+})
+
+/** A version that has arrived and waits. */
+async function arrived() {
+  const all = start()
+  all.world.newer = '1.2.0'
+  await pass(30 * SECOND)
+  all.world.arrive()
+  await pass(0)
+  return all
+}
+
+describe('the loaded file is gone', () => {
+  it('@spec SET-024.S1 "Restart" does not close the app: it says so, goes on loading and offers the download again', async () => {
+    const { world, updates } = await arrived()
+    world.gone = true
+    await updates.restart()
+    expect(world.installed).toBe(0)
+    expect(release).toHaveBeenCalledOnce()
+    expect(updates.state()).toMatchObject({ busy: null, ready: null, gone: true, failed: false })
+    expect(errors).toHaveLength(1)
+
+    // The offer stays while it does not work.
+    world.offline = true
+    await updates.check()
+    expect(updates.state()).toMatchObject({ gone: true, failed: true })
+
+    world.offline = false
+    world.gone = false
+    const looking = updates.check()
+    await pass(0)
+    world.arrive()
+    await looking
+    expect(updates.state()).toMatchObject({ ready: '1.2.0', gone: false })
+    expect(steps.filter((step) => step === 'loaded')).toHaveLength(2)
+  })
+})
+
+describe('a release that was taken back', () => {
+  it('@spec SET-024.S1 SET-024.S4 is not offered any more', async () => {
+    const { world, updates } = await arrived()
+    world.newer = null
+    await pass(6 * HOUR)
+    expect(updates.state()).toMatchObject({ ready: null, newest: true, failed: false })
+    await updates.restart()
+    expect(world.installed).toBe(0)
+  })
+
+  it('@spec SET-024.S4 stays offered while nothing is known, such as without a connection', async () => {
+    const { world, updates } = await arrived()
+    world.offline = true
+    await pass(6 * HOUR)
+    expect(updates.state().ready).toBe('1.2.0')
+  })
+})
+
+describe('the last look', () => {
+  it('@spec SET-024.S4 is still known after the next start', async () => {
+    const before = 1_000
+    const { world, updates } = start({ checkedAt: before })
+    expect(updates.state().checkedAt).toBe(before)
+    await pass(30 * SECOND)
+    expect(world.checkedAt).toBe(Date.now())
+  })
+
+  it('@spec SET-024.S4 is kept in a file of its own, and a file that cannot be read counts as never', () => {
+    const folder = mkdtempSync(join(tmpdir(), 'ltp-update-'))
+    const file = join(folder, 'update.json')
+    const faults: unknown[] = []
+    const checked = checkedFile(file, (error) => faults.push(error))
+    expect(checked.read()).toBeNull()
+    checked.write(12_345)
+    expect(checkedFile(file, () => {}).read()).toBe(12_345)
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ checkedAt: 12_345 })
+    for (const broken of ['{', '{"checkedAt":"yesterday"}']) {
+      writeFileSync(file, broken)
+      expect(checked.read()).toBeNull()
+    }
+    expect(faults).toEqual([])
+    // A folder that is not there: told to the log, and nothing else happens.
+    rmSync(folder, { recursive: true })
+    checked.write(1)
+    expect(faults).toHaveLength(1)
+  })
+})
+
+describe('what the library is told', () => {
+  const { autoUpdater } = library
+  let folder: string
+
+  beforeEach(() => {
+    folder = mkdtempSync(join(tmpdir(), 'ltp-setup-'))
+    Object.assign(autoUpdater, { autoInstallOnAppQuit: true, newer: null, installs: 0, file: join(folder, 'setup.exe') })
+    writeFileSync(autoUpdater.file, 'setup')
+  })
+  afterEach(() => rmSync(folder, { recursive: true, force: true }))
+
+  async function load(updater: Updater, version: string) {
+    autoUpdater.newer = version
+    const found = await updater.check()
+    autoUpdater.arrive()
+    await found!.loaded
+    expect(autoUpdater.watched).toBe(true)
+  }
+
+  it('@spec SET-024.S1 the setup file is started only while it is there', async () => {
+    const updater = await githubUpdater()
+    expect(() => updater.install()).toThrow(UpdateGone)
+    await load(updater, '1.2.0')
+    rmSync(autoUpdater.file)
+    expect(() => updater.install()).toThrow(UpdateGone)
+    expect(autoUpdater.installs).toBe(0)
+    writeFileSync(autoUpdater.file, 'setup')
+    await load(updater, '1.2.0')
+    updater.install()
+    expect(autoUpdater.installs).toBe(1)
+  })
+
+  it('@spec SET-024.S3 SET-024.S4 a release that was taken back is not installed on closing either', async () => {
+    const updater = await githubUpdater()
+    await load(updater, '1.2.0')
+    autoUpdater.newer = null
+    await updater.check()
+    expect(autoUpdater.autoInstallOnAppQuit).toBe(false)
+    expect(() => updater.install()).toThrow(UpdateGone)
+    await load(updater, '1.2.1')
+    expect(autoUpdater.autoInstallOnAppQuit).toBe(true)
+  })
+
+  it('@spec SET-024.S3 while another version is loaded, the one before it is not installed on closing', async () => {
+    const updater = await githubUpdater()
+    await load(updater, '1.2.0')
+    autoUpdater.newer = '1.3.0'
+    const found = await updater.check()
+    expect(autoUpdater.autoInstallOnAppQuit).toBe(false)
+    autoUpdater.arrive()
+    await found!.loaded
+    expect(autoUpdater.autoInstallOnAppQuit).toBe(true)
   })
 })

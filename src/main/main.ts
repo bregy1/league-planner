@@ -42,7 +42,7 @@ import { createSync } from './sync'
 import { createTeamLoad } from './teamLoad'
 import { allLinks, linkOf } from '../core/links'
 import { createTeamService, type TeamService } from './teamService'
-import { createUpdates, githubUpdater, testUpdater } from './update'
+import { checkedFile, createUpdates, githubUpdater, testUpdater } from './update'
 
 const RIOT_PAGE = 'https://developer.riotgames.com/'
 const SOURCE_PAGES = { opgg: 'https://op.gg/', lolalytics: 'https://lolalytics.com/' }
@@ -384,6 +384,7 @@ function start() {
     failed: (error) => logError('updater', error),
     loaded: () => logStep('updater', 'done'),
     now: Date.now,
+    checked: checkedFile(join(home, 'update.json'), (error) => logError('updater', error)),
   })
   app.on('will-quit', () => {
     closeLog()

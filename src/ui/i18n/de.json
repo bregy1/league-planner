@@ -613,6 +613,8 @@
   "update.ready": "Version {{version}} ist bereit",
   "update.restart": "Neu starten",
   "update.restarting": "Startet neu",
+  "update.gone": "Die geladene Version ist weg",
+  "update.again": "Erneut herunterladen",
   "update.newest": "Du hast die neuste Version.",
   "update.failed": "Das Update hat nicht geklappt. Prüf deine Verbindung und versuch es nochmal.",
   "update.source": "Aus dem Quellcode gestartet, darum wird nicht nach Updates gesucht.",
