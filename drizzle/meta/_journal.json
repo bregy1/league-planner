@@ -134,13 +134,6 @@
       "when": 1798691381728,
       "tag": "0018_player_icon",
       "breakpoints": true
-    },
-    {
-      "idx": 20,
-      "version": "6",
-      "when": 1798694165330,
-      "tag": "0020_synergy_stat",
-      "breakpoints": true
     }
   ]
 }
