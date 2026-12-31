@@ -37,6 +37,7 @@
   font-size: 17px;
 }
 [data-page='maths'] h3 {
+  padding: 0;
   font-size: 13px;
 }
 [data-page='maths'] .formulas {
