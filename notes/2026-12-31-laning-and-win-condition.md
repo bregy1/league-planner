@@ -42,3 +42,16 @@ What wins the match, or what we must not let happen.
 - No data, scores or weights of the site behind the video (their terms). The app works out its own numbers.
 - ADR-0009 and ADR-0010: no recommendation instead of a bad one; every number is checked against stored matches before it decides something.
 - Lane numbers for each pairing (gold, CS and XP at 15 minutes) would come from metabot.gg, which needs the yes of the boss (ADR-0011).
+
+## The log (same day, "late, or earlier when that is more efficient")
+
+- Proper logging, in a way that the log can be copied and given to an AI, which can find and fix the fault right away. Point 8, but log lines may be written along with each new part when that is less work.
+- Only a few MB are kept and rotated. The disk never fills up, but the last hours can still be seen after a crash.
+- After a crash a separate crash log is saved as well.
+
+What is there (SET-014): a file of at most 1 MB that loses its older half, with failures only, in fixed words, without key, names or addresses.
+
+## The label page (same day)
+
+- There will be many more labels, so no table. Search a label, then see its champions; or search a champion and give it several labels. Adding is a mix of search and a few suggestions that can be clicked, never the whole list.
+- The heading in the sidebar is "Library", for what sets up the system and is not used actively.
