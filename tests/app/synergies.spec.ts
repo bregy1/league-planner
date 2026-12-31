@@ -99,7 +99,7 @@ const region = (page: Page, name: string) => page.getByRole('region', { name, ex
 const rows = (page: Page) => page.getByRole('main').locator('table.synTable tbody tr')
 const bestPairs = (page: Page) => region(page, say('syn.pairs.best', { lane: 'Bot + Support' }))
 
-test('@spec SYN-001.S1 SYN-001.S2 SYN-002.S1 SYN-002.S3 SYN-002.S4 SYN-002.S6 the pairs, with the steps of the chosen one', async () => {
+test('@spec SYN-001.S1 SYN-001.S2 SYN-002.S1 SYN-002.S3 SYN-002.S4 SYN-002.S6 SYN-002.S7 SYN-002.S8 the pairs, with the steps of the chosen one', async () => {
   const { app, page, stop } = await seeded()
   await resize(app, 1366, 768)
   await openTeamPage(page, 'Synergies')
@@ -114,6 +114,10 @@ test('@spec SYN-001.S1 SYN-001.S2 SYN-002.S1 SYN-002.S3 SYN-002.S4 SYN-002.S6 th
   await expect(page.locator('.pairsGrid .chosen h2')).toHaveText('Jinx + Thresh')
   await expect(page.locator('.chosen')).toContainText('Delta, Jinx')
   await expect(page.getByText(say('syn.patch', { patch: '16.24' }))).toBeVisible()
+  // spec: SYN-002.S7, SYN-002.S8
+  await expect(page.getByText(say('syn.listed'))).toBeVisible()
+  await expect(page.locator('.synergies p.luck')).toContainText('Across all 13 pairs of these roles')
+  await expect(bestPairs(page).locator('thead')).toContainText(say('syn.column.together.meaning'))
   await shoot(app, page, 'en-pairs')
   await fits(app, page)
 
@@ -145,7 +149,7 @@ test('@spec SYN-001.S1 SYN-001.S2 SYN-002.S1 SYN-002.S3 SYN-002.S4 SYN-002.S6 th
   await stop()
 })
 
-test('@spec SYN-004.S1 SYN-004.S2 SYN-005.S1 SYN-005.S2 SYN-005.S4 SYN-007.S3 SYN-007.S4 answers, rules and checks', async () => {
+test('@spec SYN-004.S1 SYN-004.S2 SYN-004.S7 SYN-005.S1 SYN-005.S2 SYN-005.S4 SYN-007.S3 SYN-007.S4 answers, rules and checks', async () => {
   const { app, page, stop } = await seeded()
   await resize(app, 1366, 768)
   await openTeamPage(page, 'Synergies')
@@ -154,6 +158,9 @@ test('@spec SYN-004.S1 SYN-004.S2 SYN-005.S1 SYN-005.S2 SYN-005.S4 SYN-007.S3 SY
   await page.getByLabel(say('syn.theirs.role', { role: 'Bot' }), { exact: true }).selectOption({ label: 'Lux' })
   await expect(rows(page).first()).toContainText(say('syn.into.missing'))
   await expect(rows(page)).not.toHaveCount(0)
+  // spec: SYN-004.S7
+  await expect(page.getByText(say('syn.strength'))).toBeVisible()
+  await expect(page.locator('.synergies').getByRole('button', { name: 'OP.GG', exact: true })).toBeVisible()
   await shoot(app, page, 'en-answers')
   await fits(app, page)
 
@@ -182,7 +189,7 @@ test('@spec SYN-004.S1 SYN-004.S2 SYN-005.S1 SYN-005.S2 SYN-005.S4 SYN-007.S3 SY
   await stop()
 })
 
-test('@spec SYN-008.S1 SYN-008.S2 SYN-008.S4 SYN-008.S5 SYN-008.S6 our players together, and everything in German', async () => {
+test('@spec SYN-008.S1 SYN-008.S2 SYN-008.S4 SYN-008.S5 SYN-008.S6 SYN-008.S7 our players together, and everything in German', async () => {
   test.setTimeout(90_000)
   const { app, page, stop } = await seeded()
   await resize(app, 1366, 768)
@@ -193,6 +200,9 @@ test('@spec SYN-008.S1 SYN-008.S2 SYN-008.S4 SYN-008.S5 SYN-008.S6 our players t
   await expect(duo).toContainText(say('syn.duo.stands'))
   await expect(duo).toContainText('40 games')
   await expect(page.getByText(say('syn.players.noAdvice'))).toBeVisible()
+  // spec: SYN-008.S7 — everything is loaded, so nothing says otherwise.
+  await expect(region(page, say('syn.matrix'))).toContainText('this season')
+  await expect(page.getByText(say('syn.players.loading'))).toHaveCount(0)
   // spec: SYN-008.S4 — a field with 6 games has no colour, one with 40 has.
   const field = (a: string, b: string, n: number) => page.getByRole('button', { name: say('syn.matrix.pair', { a, b, n }).replace('{{count}}', String(n)), exact: true }).first()
   await expect(field('Delta', 'Echo', 40).locator('.rate')).toHaveCount(1)

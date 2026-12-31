@@ -318,6 +318,15 @@ it('@spec SYN-008.S3 our players with their ranked games together', async () => 
   expect(page.duos).toMatchObject([{ a: 0, b: 1, together: { games: 12, wins: 9 }, flex: { games: 12 }, solo: { games: 0 }, expected: null }])
 })
 
+it('@spec SYN-008.S7 says so while the match histories of our players are still coming in', async () => {
+  const both = [world.riot.player('Carry'), world.riot.player('Support')]
+  for (let i = 0; i < 12; i++) world.riot.play(both, { startedAt: world.now() - HOUR - i * 60_000, minutes: 14, queue: 440 })
+  await teams().saveTeam({ ...{ id: null, kind: 'own', name: '', region: 'euw1', matches: [] }, players: [member('Carry'), member('Support')] })
+  expect((await world.synergies.getDuos('all'))!.loading).toBe(true)
+  await loaded()
+  expect((await world.synergies.getDuos('all'))!.loading).toBe(false)
+})
+
 it('@spec SYN-003.S1 asks for the eight most played champions of a player, not more', async () => {
   const carry = world.riot.player('Carry')
   const many = [222, 99, 103, 122, 412, 89, 238, 266, 1, 2]

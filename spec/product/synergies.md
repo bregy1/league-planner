@@ -44,7 +44,7 @@ Which champions go together, what answers them, and what does our team lack?
 - **Requirement:** THE SYSTEM SHALL load the public numbers of pairs for the champions of our pool and our team from OP.GG in the background, one request after the other, once for each patch and once more while its numbers are thin.
 - **Rationale:** ADR-0003 has the source already; its interface offers them. One answer holds the ten most played partners of a champion in one other role (checked 2026-12-31), so a champion takes four requests. ADR-0003 allows only the champions of our pool and our team; for those of the enemy the boss has to decide.
 - **Scenarios:**
-  - **S1** Given the team plays a match soon, then the champions its players use most come first; no champion is asked for that none of us plays, and of each player at most the eight, of the pool of the ticked accounts at most the fifteen with the most games.
+  - **S1** Given the champions of our players and of our pool, then those with the most games come first; no champion is asked for that none of us plays, and of each player at most the eight, of the pool of the ticked accounts at most the fifteen with the most games.
   - **S2** Given the loading is not done, then the page works with what is there and says how many champions are still to come. Given a pair was in the answer for one of its champions only, then it counts all the same.
   - **S3** Given no connection, then the numbers of the last load are used, with their patch.
   - **S4** Given the source refuses, then the page says so, and labels and rules work without it.
@@ -60,7 +60,7 @@ Which champions go together, what answers them, and what does our team lack?
 - **Scenarios:**
   - **S1** Given matchups of +2, +2, +1 and −1 and a pair with +1 together, then the row says +3.0 and shows every part.
   - **S2** Given a matchup without public numbers, then it counts 0 and the row says that it is missing.
-  - **S3** Given a label rule that the pair meets, then the row names the rule; it changes neither the points nor the order beyond 2 points.
+  - **S3** Given a label rule that the pair meets, then the row names the rule; it changes neither the points nor the order.
   - **S4** Given "What we can play", then only pairs of known champions of two of our players are listed.
   - **S5** Given a pair of ours with fewer than three of its four matchups known, then it stands below those with three or more, and it says "2 of 4 matchups known" in the list and beside a chosen pair.
   - **S6** Given "What we can play", then the answers beside a chosen pair follow it too.
