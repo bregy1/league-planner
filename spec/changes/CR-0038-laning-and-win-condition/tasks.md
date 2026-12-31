@@ -18,6 +18,10 @@
 
 ## Fix tasks (from /spec-verify)
 
-None yet.
+### Fix round 1 (review of 2026-12-31)
+
+- [ ] **T04 Nothing the numbers do not carry** · backend-developer
+  - **Covers:** SCOUT-026.S9, SCOUT-042.S6, S8, SCOUT-043.S4 to S6, SCOUT-044.S2, S5, S8 to S10
+  - **Gap:** contradicts: "best matchups" for a pick without them; "14% WR left" although a lane is won; a plan or a gank on a lane the map calls lost; drakes from a near coinflip; "Stop it" without their plan; "scale" beside "they outscale"
 
 ## Verify log
