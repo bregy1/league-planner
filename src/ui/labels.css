@@ -8,6 +8,30 @@
   font-size: 12px;
   color: var(--ink-dim);
 }
+/* A question mark beside the name of the page: quiet, but there. spec: SCOUT-049 */
+[data-page='labels'] .help {
+  flex: none;
+  align-self: center;
+  width: 20px;
+  height: 20px;
+  margin-inline-start: -4px;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--ink-dim);
+  background: none;
+  border-radius: 50%;
+}
+[data-page='labels'] .help:is(:hover, :focus-visible) {
+  color: var(--ink);
+  border-color: var(--page);
+}
+[data-page='labels'] .help + .tip {
+  max-width: 400px;
+  padding: 10px 12px;
+  white-space: pre-line;
+}
 /* The list and what is open fill the window, and each scrolls by itself. */
 .labelling {
   display: grid;

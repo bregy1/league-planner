@@ -1,7 +1,9 @@
 {
   "nav.library": "Bibliothek",
   "nav.labels": "Champion-Labels",
-  "labels.about": "Was ein Champion laut App kann. Deine Änderungen bleiben auch nach einem neuen Patch.",
+  "labels.about": "Was ein Champion laut App kann.",
+  "labels.help": "Wozu sind diese Labels?",
+  "labels.help.text": "Die Bibliothek hinter der Analyse: was ein Champion in einen Draft bringt, etwa Engage, Peel oder Late Scaling.\n\nDie Labels kommen aus den Spieldaten von Community Dragon, nur Snowball ist von der App, und der Rest ist, was du hier änderst.\n\n{{facts}}, {{matches}} (Draft-Tipps) und {{synergies}} arbeiten damit, und der KI-Prompt nennt sie. Eine Änderung zählt dort sofort und bleibt auch nach einem neuen Patch.",
   "labels.search": "Label oder Champion suchen",
   "labels.group.labels": "Labels",
   "labels.group.champions": "Champions",

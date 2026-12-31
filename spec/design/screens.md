@@ -262,9 +262,10 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-labels Champion labels
 - **Purpose:** what does the app think each champion can do, and is it right?
 - **Reached from:** the sidebar, area Team, heading "Library" (German "Bibliothek"). Under it stands what sets the system up and is not used from match to match; later also the rules between labels and "Maths"
-- **Requirements:** SCOUT-038 to SCOUT-041
+- **Requirements:** SCOUT-038 to SCOUT-041, SCOUT-049
 - **States:**
   - **default:** on the left the search and below it all labels with the number of their champions, in a list that scrolls by itself; on the right what was opened last, at first the label with the most champions. The head says how many changes were made by hand, with "Take back all"
+  - **question mark beside the name:** pointed at, pressed or reached by keyboard, it says what the labels are, where they come from and which pages use them
   - **searching:** labels and champions under their own headings
   - **a label:** name, meaning, number, the search for adding, up to eight suggested champions, and its champions with pictures, each with a × that takes the label away, as far as it can be taken away
   - **a champion:** picture and name, its labels as chips, each with a × (not those of which there is exactly one, such as AD or AP: another one takes their place), the search for adding, up to eight suggested labels, and below what was taken away by hand

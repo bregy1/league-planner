@@ -1,7 +1,9 @@
 {
   "nav.library": "Library",
   "nav.labels": "Champion labels",
-  "labels.about": "What the app thinks a champion can do. Your changes stay when a new patch comes.",
+  "labels.about": "What the app thinks a champion can do.",
+  "labels.help": "What are these labels for?",
+  "labels.help.text": "The library behind the analysis: what a champion brings to a draft, such as engage, peel or late scaling.\n\nThe labels come from the game data at Community Dragon, only Snowball is from the app, and the rest is what you change here.\n\n{{facts}}, {{matches}} (draft advice) and {{synergies}} work with them, and the AI prompt names them. A change counts there at once and stays after a new patch.",
   "labels.search": "Search label or champion",
   "labels.group.labels": "Labels",
   "labels.group.champions": "Champions",

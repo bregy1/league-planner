@@ -9,6 +9,7 @@ import { ChampionView, LabelView, matching, type LabelShown, type Shared } from 
 import { pictureAttempt } from '../PageBar'
 import { PageName } from '../PageName'
 import type { TeamProps } from '../teams'
+import { Tip } from '../Tip'
 
 interface Target {
   kind: 'label' | 'champion'
@@ -17,7 +18,7 @@ interface Target {
 /** What was opened last stays so while the app runs. */
 let lastOpened: Target | null = null
 
-/** SCR-labels. spec: SCOUT-038 to SCOUT-041 */
+/** SCR-labels. spec: SCOUT-038 to SCOUT-041, SCOUT-049 */
 export function Labels({ status, sync }: TeamProps) {
   const { t, i18n } = useTranslation()
   const [data, setData] = useState<LabelsPage>()
@@ -186,6 +187,9 @@ export function Labels({ status, sync }: TeamProps) {
       <header className="bar">
         <div className="top">
           <PageName page="labels" />
+          <Tip className="help" label={t('labels.help')} text={t('labels.help.text', { facts: t('nav.facts'), matches: t('nav.matches'), synergies: t('nav.synergies') })}>
+            ?
+          </Tip>
           <p className="hint">{t('labels.about')}</p>
           <span className="changes">{changes > 0 ? t('labels.changed', { count: changes }) : t('labels.changed.none')}</span>
           {changes > 0 && (

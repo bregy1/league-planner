@@ -442,3 +442,45 @@ test('@spec SCOUT-038.S2 SCOUT-038.S3 fits with every champion in one label and 
   }
   await stop()
 })
+
+test('@spec SCOUT-049.S1 SCOUT-049.S2 a question mark beside the name says what the labels are for', async () => {
+  const { app, page, stop } = await start()
+  await openTeamPage(page, 'Champion labels')
+  const help = page.getByRole('button', { name: say('labels.help') })
+  const text = page.getByRole('tooltip').filter({ hasText: 'Community Dragon' })
+  await expect(text).toBeHidden()
+  // With the mouse: until it leaves, or until Esc, wherever the keyboard is.
+  await help.hover()
+  await expect(text).toBeVisible()
+  for (const width of [1366, 960]) {
+    await resize(app, width, 768)
+    await page.mouse.move(600, 500)
+    await help.hover()
+    await expect(text).toBeInViewport({ ratio: 1 })
+    if (process.env.LTP_SHOTS) await page.screenshot({ path: `${process.env.LTP_SHOTS}/labels-help-${width}.png` })
+  }
+  for (const part of [say('nav.facts'), say('nav.matches'), say('nav.synergies'), 'AI prompt', 'at once', 'after a new patch']) await expect(text).toContainText(part)
+  await page.keyboard.press('Escape')
+  await expect(text).toBeHidden()
+  await page.getByRole('heading', { level: 1 }).hover()
+  await help.hover()
+  await expect(text).toBeVisible()
+  await page.mouse.move(600, 500)
+  await expect(text).toBeHidden()
+  // Pressed, and closed with a click elsewhere.
+  await help.click()
+  await expect(text).toBeVisible()
+  await page.getByRole('heading', { level: 1 }).click()
+  await expect(text).toBeHidden()
+  // With the keyboard.
+  await page.mouse.move(600, 500)
+  await help.focus()
+  await expect(text).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(text).toBeHidden()
+  await page.keyboard.press('Enter')
+  await expect(text).toBeVisible()
+  await page.keyboard.press('Tab')
+  await expect(text).toBeHidden()
+  await stop()
+})
