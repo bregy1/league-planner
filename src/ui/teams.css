@@ -361,8 +361,20 @@
   background: none;
   border: 0;
 }
+.teams-card .teams-head {
+  container-type: inline-size;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+/* A word that does not fit beside the picture goes below it, and one too long for the card gets smaller. */
 .teams-card .teams-who {
-  align-self: start;
+  flex: 1 1 min-content;
+  font-size: clamp(12px, calc(100cqi / (var(--longest) * 0.6)), 18px);
+  overflow-wrap: break-word;
+}
+/* The part behind the # stays in one piece. */
+.teams-accounts .tag {
+  display: inline-block;
 }
 .teams-card .in > .dim {
   font-size: 12px;
