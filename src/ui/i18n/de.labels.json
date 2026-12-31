@@ -94,5 +94,7 @@
   "label.heal": "Selfheal",
   "label.heal.meaning": "Heilt sich im Fight selbst.",
   "label.stealth": "Stealth",
-  "label.stealth.meaning": "Unsichtbar oder getarnt durch das eigene Kit."
+  "label.stealth.meaning": "Unsichtbar oder getarnt durch das eigene Kit.",
+  "label.snowball": "Snowball",
+  "label.snowball.meaning": "Snowballt die Lane, sobald er vorne ist. Zwei davon machen sie volatile."
 }

@@ -12,9 +12,9 @@
   - **S3** Given a champion with fewer games in the role, then the call is "too few games", and no chance is shown.
   - **S4** Given bot, then both champions of a side count together as one 2v2.
   - **S5** Given a call, then the line of the lane is coloured from our base up to where the lane stands, and in their colour from there on. The call says it in words as well.
-  - **S6** Given a click on a call, then one line below the map says for this lane: volatile or not, who shoves until 10, who outscales. Without a click it is the lane completed last.
+  - **S6** Given a click on a call, then one line below the map says for this lane: volatile or not, who shoves until 10, who outscales. Without a click it is the lane completed last. This also holds while stored matches are still being counted.
   - **S7** Given 5 minions or more between the sides at 10 minutes, then the side with more shoves until 10; else nobody does.
-  - **S8** Given two or more champions with the label "Snowball" in top, mid or bot, then the lane is volatile, and both chances rise to what was measured for such lanes, with the same difference between them. The jungle is never volatile.
+  - **S8** Given two or more champions with the label "Snowball" in top, mid or bot, then the lane is volatile, and both chances rise to what was measured for such lanes, with the same difference between them. The jungle is never volatile. Where a page says "volatile", it says as well that this comes from the labels.
   - **S9** Given a pick is taken back or moved to another role, then the map follows.
   - **S10** Given a row of the advice whose lane would be complete with it, then the row says the call and both chances.
   - **S11** Given the first start with this version, then 32 champions have the label "Snowball" as a proposal; on SCR-labels it is given and taken away like every other label.
@@ -28,9 +28,9 @@
   - **S1** Given a lane that is losing, and is volatile or has an enemy laner with hard CC, then the call is to countergank, and this counts most for the order.
   - **S2** Given two or more of these reasons, then the call is the first gank: they have prio, the lane is volatile, our laner has hard CC, our laner carries late.
   - **S3** Given we have prio and fewer than two reasons, then the call is to cover the lane instead of ganking.
-  - **S4** Given nothing of it, then the lane is "only if free".
-  - **S5** Given the two junglers, then one line says who wins early, and one who is likelier to get the first drake, from the lanes of bot, jungle and mid, or that it is a coinflip.
-  - **S6** Given champions without a label, then a missing label is no reason, and no call rests on it.
+  - **S4** Given nothing of it, or a lane that is losing without S1, then the lane is "only if free", so the plan never sends the jungler into a lane the map calls lost.
+  - **S5** Given the two junglers, then one line says who is favoured early, and one who is likelier to get the first drake, from the lanes of bot, jungle and mid, or that it is a coinflip.
+  - **S6** Given champions without a label, then a missing label is no reason, and no call rests on it. Given a lane with too few games, then its line says so.
 - **Depends on:** SCOUT-042
 
 ### SCOUT-044 How we win, how we lose
@@ -39,12 +39,15 @@
 - **Rationale:** The boss, 2026-12-31: "Win condition is something which can be seen once all champs are picked, like fast and best infos needed for the match", and "things we cannot let happen or we lose".
 - **Scenarios:**
   - **S1** Given a clear plan (SCOUT-026), then it is the headline of how we win. Without one it is to outscale when more champions with the label "scales" are on our side, tempo when more are on theirs, and one lane more when there are as many. Who outscales is a point in any case.
-  - **S2** Given our players, then one point goes through the one with the best results and matchups against all five together, who is neither front line nor protector.
+  - **S2** Given our players, then one point goes through the one with the best results and matchups against all five together, who is neither front line nor protector. It names what is true of this pick: the player's own results, or the best matchups if no other pick has better ones, or else the strongest pick.
   - **S3** Given a lane that is winning, then it is named as our best lane.
   - **S4** Given their best player by the same rule, then this one fed is the headline of what loses the game; from 4 points on with a better matchup it says "can 1v9".
-  - **S5** Given our worst lane is losing, then losing it together with a second one is a point, with what is left of the win rate.
+  - **S5** Given our worst lane is losing, then a point says what is left of the win rate with two lanes more lost than won.
   - **S6** Given too little is known about a side, then its sentences are missing, and the page says so instead of guessing.
   - **S7** Given a window of 1366 x 768, then both boxes, the map and the jungle gameplan are visible without scrolling.
+  - **S8** Given the first drake is theirs in 61% of games, the clearest there is, then a point says as a condition what their third drake and the soul are worth. Otherwise drakes are no point.
+  - **S9** Given they have a plan (SCOUT-026), then it is named before what stops it.
+  - **S10** Given our plan is to protect the carry and more champions that scale are on their side, then the point about it does not contradict the plan: it says that they outscale us in spite of it.
 - **Depends on:** SCOUT-042
 
 ### SCOUT-047 Players in texts
@@ -70,7 +73,7 @@
   - **S3** Given no plan of which all needed signs hold, then the headline is the one of SCOUT-044.S1, and no plan is named.
   - **S5** Given they lead by two players or more in something, then one of the three reasons is a warning about it.
   - **S8** Given any plan, then a note says that it is worked out from the ten champions, and is a start and no promise.
-  - **S9** Given the ten picks, then only they count and not what the players usually play; a lane is ahead by strength and matchup of the two picks and, with the results of the players (SCOUT-034), by how well each plays it, as long as the champion is known.
+  - **S9** Given the ten picks, then only they count and not what the players usually play; a lane is ahead by strength and matchup of the two picks and, with the results of the players (SCOUT-034), by how well each plays it, as long as the champion is known. A lane that is losing on the map (SCOUT-042) is never ahead here, so no plan and no reason rests on it.
   - **S10** Given a role without a player, or an enemy whose games are not loaded, then the plan is named all the same, with the champion in the place of the name.
   - **S11** Given a pick that is taken back or put on another role, then the plan goes, or follows.
 

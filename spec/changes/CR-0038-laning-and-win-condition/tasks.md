@@ -8,16 +8,20 @@
 
 ## Tasks
 
-- [ ] **T01 Lanes from the stored matches** · backend-developer
+- [x] **T01 Lanes from the stored matches** · backend-developer
   - **Covers:** the numbers of SCOUT-042 (S2, S3, S4, S7, S8), SCOUT-043, SCOUT-044, SCOUT-026, without a page
   - **Touches:** `src/data/schema.ts`, `src/data/store.ts`, new `src/core/laning.ts`, `src/core/winCondition.ts`, `src/core/plan.ts`, tests in `tests/logic`
-- [ ] **T02 Map in the draft, plan after ten picks, names in texts** · backend-developer, after CR-0026
+- [x] **T02 Map in the draft, plan after ten picks, names in texts** · backend-developer, after CR-0026
   - **Covers:** SCOUT-026, SCOUT-042 to SCOUT-044, SCOUT-047
   - **Touches:** `src/main/draft.ts`, `src/ui/matches`, `src/ui/facts`, both languages, tests in `tests/app`
 - [ ] **T03 Verify** · code-reviewer
 
 ## Fix tasks (from /spec-verify)
 
-None yet.
+### Fix round 1 (review of 2026-12-31)
+
+- [ ] **T04 Nothing the numbers do not carry** · backend-developer
+  - **Covers:** SCOUT-026.S9, SCOUT-042.S6, S8, SCOUT-043.S4 to S6, SCOUT-044.S2, S5, S8 to S10
+  - **Gap:** contradicts: "best matchups" for a pick without them; "14% WR left" although a lane is won; a plan or a gank on a lane the map calls lost; drakes from a near coinflip; "Stop it" without their plan; "scale" beside "they outscale"
 
 ## Verify log

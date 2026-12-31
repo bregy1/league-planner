@@ -17,6 +17,7 @@ import './reality.css'
 import './labels.css'
 import './live.css'
 import './blind.css'
+import './lanes.css'
 import './maths.css'
 
 // spec: SET-014
