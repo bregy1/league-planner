@@ -361,6 +361,8 @@ test('@spec MATCH-004.S1 a match without a draft asks for results only, and gets
 })
 
 test('@spec MATCH-005.S1 MATCH-005.S2 DRAFT-017.S1 DRAFT-017.S2 DRAFT-001.S2 a draft and what we decided stay until the match is deleted', async () => {
+  // The app starts twice.
+  test.setTimeout(60_000)
   const { riot, folder, app, page: before, stop } = await seedMatch([ENEMY, LATER, OWN])
   await openMatch(before)
   await enterDraft(before, ['Darius', 'Sylas', 'Yasuo', '', 'Zed', 'Syndra', 'Jinx', 'Viktor', 'Leona', 'Lux'])

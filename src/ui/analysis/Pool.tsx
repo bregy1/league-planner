@@ -160,7 +160,7 @@ function One({ champion: each, player, foe, filter, attempt, locale }: OneProps)
       <button type="button" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(!open)}>
         <Portrait champion={champion} attempt={attempt} />
         <span>
-          <b title={champion.name}>{champion.name}</b>
+          <b>{champion.name}</b>
           {/* spec: SCOUT-029.S10 */}
           <span className="played">
             <small>{t(value === null ? 'can.few' : 'stat.games', count(locale, games))}</small>

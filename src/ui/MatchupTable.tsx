@@ -8,6 +8,7 @@ import { Scroll } from './Scroll'
 import { SortHeading, useSorting } from './SortHeading'
 import { wholeNumber } from './time'
 import { Difference, Points, show } from './values'
+import { WinRate } from './WinRate'
 
 /** So many points fill one half of the drawing. */
 const WIDEST = 6
@@ -31,13 +32,15 @@ interface Props {
 /** My champions against one enemy. spec: CNTR-005, CNTR-008.S5, CNTR-009, CNTR-010.S4, CNTR-013 */
 export function MatchupTable({ title, hint, rows, results, chosen, onChoose, attempt, locale, children }: Props) {
   const { t } = useTranslation()
+  // spec: CNTR-013.S7
+  const isPublic = results !== 'mine'
   const { sorted, by } = useSorting(
     {
       name: ({ champion }: MatchupRow) => champion.name,
       expect: ({ total }) => total,
-      // The general strength alone says nothing about the pair.
-      matchup: ({ lane, parts }) => (parts.matchup === null ? null : lane),
-      seen: (row) => gamesOfAll(row) || null,
+      // The general strength alone says nothing about the pair. A column that is not there does not sort either.
+      matchup: ({ lane, parts }) => (isPublic && parts.matchup !== null ? lane : null),
+      seen: (row) => (isPublic && gamesOfAll(row)) || null,
       games: ({ wins, losses }) => wins + losses || null,
       skill: ({ parts }) => parts.champion,
       mark: ({ mark }) => mark && t(`counter.kind.${mark}`),
@@ -46,8 +49,6 @@ export function MatchupTable({ title, hint, rows, results, chosen, onChoose, att
     { column: 'expect', descending: true },
   )
   const listed = sorted(rows)
-  // spec: CNTR-013.S7
-  const isPublic = results !== 'mine'
 
   /** One stop for the Tab key, so that the box with the parts is close; the arrow keys go through the rows. */
   function move(event: KeyboardEvent<HTMLElement>) {
@@ -91,9 +92,13 @@ export function MatchupTable({ title, hint, rows, results, chosen, onChoose, att
           </>
         )}
         <td className={games < FEW ? 'number dim' : 'number'}>
-          {games === 0
-            ? t('source.none')
-            : t('counter.games.record', { share: show(t, locale, 'winRate', (100 * wins) / games, 0), n: wholeNumber(locale, games) })}
+          {games === 0 ? (
+            t('source.none')
+          ) : (
+            <>
+              <WinRate value={(100 * wins) / games} games={games} digits={0} locale={locale} /> {t('counter.games.of', { n: wholeNumber(locale, games) })}
+            </>
+          )}
         </td>
         <td className="number">
           <Points value={parts.champion} locale={locale} />

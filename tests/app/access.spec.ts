@@ -369,7 +369,8 @@ async function contrastOnPicture(page: Page) {
       range.setStartBefore(nodes[0]!)
       range.setEndAfter(nodes.at(-1)!)
       const { x, y, width, height } = range.getBoundingClientRect()
-      found.push({ text: element.textContent!, color: getComputedStyle(element).color, x, y, width, height })
+      // Above and below the letters there is room, into which the frame of a label can reach.
+      found.push({ text: element.textContent!, color: getComputedStyle(element).color, x, y: y + 1, width, height: height - 2 })
     }
     for (const element of document.querySelectorAll<HTMLElement>('.hero *')) element.style.color = 'transparent'
     return found

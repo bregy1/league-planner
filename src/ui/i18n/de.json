@@ -385,7 +385,7 @@
   "counter.seen.meaning": "So viele öffentliche Spiele stehen hinter dem Matchup, aus der Quelle, die mehr davon hat.",
   "counter.games": "Meine Spiele darin",
   "counter.games.meaning": "Deine Siegquote in diesem Matchup und aus wie vielen Spielen, in der Hauptrolle deines Champions. Weniger als {{few}} Spiele sind grau, weil sie wenig aussagen.",
-  "counter.games.record": "{{share}} von {{n}}",
+  "counter.games.of": "von {{n}}",
   "counter.skill": "Ich damit",
   "counter.skill.meaning": "Wie gut du diesen Champion spielst: deine Schätzung aus dem Champion-Pool minus deinen Schnitt, in Punkten.",
   "counter.general": "Allgemein",
