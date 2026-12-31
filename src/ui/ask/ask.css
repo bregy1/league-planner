@@ -40,11 +40,11 @@
   margin: 0;
   padding-inline-start: 16px;
 }
-.ask-in li::marker {
+.ask-yes li::marker {
   content: '✓  ';
   color: var(--good);
 }
-.ask-in .ask-no li::marker {
+.ask-no li::marker {
   content: '✕  ';
   color: var(--them-ink);
 }

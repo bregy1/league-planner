@@ -222,7 +222,7 @@ function Prompt({ wished: { asked, question }, onWish, enemy, lineup, locale, ch
             <h2>{t('ask.in')}</h2>
           </header>
           <div className="ask-in">
-            <ul>
+            <ul className="ask-yes">
               {(['played', 'labels', 'into', 'match'] as const).map((each) => (
                 <li key={each}>{t(`ask.in.${each}`)}</li>
               ))}

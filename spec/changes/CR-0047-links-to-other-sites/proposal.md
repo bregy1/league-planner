@@ -1,6 +1,6 @@
 # CR-0047 Links to other sites
 
-- **Type:** change · **Status:** approved · **Opened:** 2026-12-31
+- **Type:** change · **Status:** verified · **Opened:** 2026-12-31
 - **Intent:** From every player it is one click to OP.GG, League of Graphs and the live game page of Porofessor.
 
 ## Why
@@ -44,3 +44,4 @@ The boss, 2026-12-28: "drop 2 links the user can copy, the op.gg and the leagueo
 ## History
 
 - 2026-12-31 opened and approved: the boss asked for it twice, and the night's order was "just keep on working, also with next steps"
+- 2026-12-31 verified

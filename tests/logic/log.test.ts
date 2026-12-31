@@ -268,14 +268,9 @@ it('@spec SET-016.S3 SET-014.S5 a fault that comes back again and again does not
   expect(crashFiles()).toHaveLength(2)
 })
 
-it('@spec SET-016.S2 after a crash the next start has something to tell, until it is dismissed or copied', () => {
+it('@spec SET-016.S2 after a crash the app has something to tell, at once and at the next start, until it is dismissed or copied', () => {
   expect(crashToTell()).toBe(false)
   logCrash('app', faultAt(1))
-  // Only at the next start, also when the app goes on for now.
-  expect(crashToTell()).toBe(false)
-  dismissCrash()
-  closeLog()
-  open()
   expect(crashToTell()).toBe(true)
   closeLog()
   open()
@@ -285,10 +280,12 @@ it('@spec SET-016.S2 after a crash the next start has something to tell, until i
   open()
   expect(crashToTell()).toBe(false)
   logCrash('app', faultAt(2))
-  closeLog()
-  open()
   dismissCrash()
   expect(crashToTell()).toBe(false)
+  // The same fault again: no second file within the hour, but it is told again.
+  logCrash('app', faultAt(2))
+  expect(crashToTell()).toBe(true)
+  dismissCrash()
   closeLog()
   open()
   expect(crashToTell()).toBe(false)

@@ -104,6 +104,8 @@ export const match = sqliteTable('match', {
   outcome: text('outcome').$type<Outcome>().notNull(),
   /** spec: DRAFT-016 — its damage is in `damage_stat`, or there is none to read. */
   damageCounted: yesNo('damage_counted').default(false),
+  /** spec: SCOUT-042 — the same for its lanes in `lane_stat`. */
+  laneCounted: yesNo('lane_counted').default(false),
   /** spec: STAT-002 — played with a tournament code. Empty for a ranked game from before this was asked: it counts anyway. */
   tournament: integer('tournament', { mode: 'boolean' }),
 })
@@ -437,6 +439,23 @@ export const damageStat = sqliteTable('damage_stat', {
   /** Riot's "true damage". */
   pure: integer('pure').notNull(),
 })
+
+/** spec: SCOUT-042 — the lanes of each champion in each role, added up over the stored ranked matches. */
+export const laneStat = sqliteTable(
+  'lane_stat',
+  {
+    ...base,
+    championId: integer('champion_id').notNull(),
+    role: text('role').$type<Role>().notNull(),
+    games: integer('games').notNull(),
+    /** Lanes won and lost clearly, by Riot's own mark. */
+    won: integer('won').notNull(),
+    lost: integer('lost').notNull(),
+    /** Minions ahead of the lane opponent at 10 minutes, added up. */
+    ahead: real('ahead').notNull(),
+  },
+  (t) => [uniqueIndex('lane_stat_champion').on(t.championId, t.role)],
+)
 
 /** spec: REAL-001 — the last result of the reality check. There is one row at most. */
 export const reality = sqliteTable('reality', {

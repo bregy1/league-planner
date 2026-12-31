@@ -1,0 +1,242 @@
+/* The map of the Rift, the two boxes and the jungle gameplan. spec: SCOUT-042 to SCOUT-044, SCOUT-047 */
+/* The team colours, as on the other pages about both teams: the values of spec/design/mockups/matches.html. */
+.laneMap,
+.winBoxes,
+.junglePlan,
+.laneOfPick,
+.inText {
+  --us: #43358c;
+  --us-ground: #1b1735;
+  --us-bar: #9a89f7;
+  --them: #8a3d1c;
+  --them-ground: #291811;
+  --them-bar: #ee7d3f;
+}
+.inText {
+  padding: 0;
+  min-height: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--us-bar);
+}
+.inText.them {
+  color: var(--them-bar);
+}
+.inText.other {
+  color: var(--other-bar);
+}
+.inText .lane {
+  line-height: 0;
+}
+button.inText {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.inText svg {
+  width: 13px;
+  height: 13px;
+  margin-inline-end: 4px;
+  vertical-align: -2px;
+}
+
+.laneMap,
+.junglePlan {
+  padding: 8px 10px;
+  border-radius: 4px;
+  background: var(--panel);
+}
+.laneMap header,
+.junglePlan header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+/* The title and what the numbers are on one line, so that the map stays low. */
+.laneMap header h2 {
+  white-space: nowrap;
+  font-size: 13px;
+}
+.laneMap header .hint {
+  white-space: nowrap;
+  font-size: 11px;
+}
+.laneMap .rift {
+  position: relative;
+  aspect-ratio: 520 / 372;
+}
+.laneMap .rift > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.laneMap .rift > svg path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.laneMap .rift > svg .front {
+  stroke-linecap: butt;
+}
+.laneMap .rift > svg .ground {
+  fill: var(--frame);
+}
+.laneMap .rift > svg .river {
+  stroke: var(--line);
+  stroke-width: 26;
+}
+.laneMap .at {
+  position: absolute;
+  translate: -50% -50%;
+}
+.laneMap .base {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.laneMap .spot {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 4px 1px 1px;
+  border: 1px solid var(--us-bar);
+  border-radius: 3px;
+  background: var(--ground);
+  font: 500 12px 'IBM Plex Mono', monospace;
+}
+.laneMap .spot.them {
+  border-color: var(--them-bar);
+}
+.laneMap .spot .portrait {
+  display: block;
+  width: 22px;
+  height: 22px;
+}
+.laneMap .spot svg {
+  width: 13px;
+  height: 13px;
+}
+.laneMap .call {
+  min-height: 0;
+  padding: 1px 7px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--head);
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+}
+.laneMap .call.us {
+  background: var(--us);
+  border-color: var(--us-bar);
+}
+.laneMap .call.them {
+  background: var(--them);
+  border-color: var(--them-bar);
+}
+.laneMap .call[aria-pressed='true'] {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+.laneMap .call.wait {
+  border-style: dashed;
+  color: var(--ink-dim);
+  font-weight: 400;
+}
+.laneMap .laneline {
+  min-height: 42px;
+  margin: 8px 0 0;
+}
+.laneMap b.us,
+.laneOfPick.us {
+  color: var(--us-bar);
+}
+.laneMap b.them,
+.laneOfPick.them {
+  color: var(--them-bar);
+}
+
+.winBoxes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 8px;
+}
+.winBox {
+  padding: 10px 14px;
+  border-radius: 4px;
+  background: var(--us-ground);
+  border-top: 3px solid var(--us);
+}
+.winBox.them {
+  background: var(--them-ground);
+  border-color: var(--them);
+}
+.winBox h2 {
+  margin: 2px 0 6px;
+  font-size: 19px;
+  line-height: 1.25;
+}
+.winBox p,
+.winBox ul {
+  margin: 4px 0;
+}
+.winBox ul {
+  padding-inline-start: 16px;
+  list-style: disc;
+}
+.winBox .about {
+  margin: 0;
+}
+.winBox .note {
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+.winBox .planWhy {
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+.winBox .planWhy .care {
+  color: var(--them-bar);
+}
+/* A name in a heading or a box keeps the white of the text, the symbol says the lane. */
+.winBox .inText {
+  color: var(--ink);
+}
+
+.junglePlan ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: way;
+}
+.junglePlan li {
+  display: grid;
+  grid-template-columns: 20px 34px minmax(0, 1fr);
+  gap: 0 8px;
+  align-items: baseline;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+.junglePlan li::before {
+  counter-increment: way;
+  content: counter(way);
+  font: 500 15px 'IBM Plex Mono', monospace;
+  color: var(--accent);
+}
+.junglePlan li small {
+  grid-column: 3;
+  color: var(--ink-dim);
+}
+.junglePlan dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 8px 0 0;
+}
+.junglePlan dd {
+  margin: 0;
+}

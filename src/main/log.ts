@@ -37,9 +37,8 @@ let about = ''
 const said = new Map<string, { at: number; missed: number; quiet: number }>()
 /** The sources of which the last line said that they fail. False: they answer. None: not heard of yet. */
 const failing = new Map<SourceId, boolean>()
-/** A crash of an earlier run that the player has not been told of. */
+/** A crash that the player has not been told of: of an earlier run, or of the page in this one. */
 let toTell = false
-let crashedNow = false
 
 const beside = (name: string) => join(dirname(file!), name)
 const older = (path: string) => path.replace(/\.log$/, '.1.log')
@@ -135,7 +134,6 @@ export function openLog(path: string, version = '', system = ''): void {
   about = `${plain(version)} on ${plain(system)}`
   said.clear()
   failing.clear()
-  crashedNow = false
   safely(() => {
     toTell = existsSync(beside('planner.crashed'))
     // Still there: the last run could not take it away, so it did not end by itself.
@@ -195,7 +193,10 @@ function crash(what: () => { fault: string; places: string[] }): void {
   if (file === undefined) return
   safely(() => {
     const { fault, places } = what()
-    if (!fail(fault)) return
+    const isNews = fail(fault)
+    writeFileSync(beside('planner.crashed'), '')
+    toTell = true
+    if (!isNews) return
     const now = Date.now()
     const stamp = `${timeOf(now).replace(' ', '_').replaceAll(':', '-')}-${String(now % 1000).padStart(3, '0')}`
     const text = [
@@ -207,9 +208,7 @@ function crash(what: () => { fault: string; places: string[] }): void {
       'Last lines of the log:',
       ...lastLines(CRASH_LINES),
     ]
-    crashedNow = true
     writeFileSync(beside(`crash-${stamp}.log`), `${text.join('\n')}\n`)
-    writeFileSync(beside('planner.crashed'), '')
     // spec: SET-016.S3
     for (const name of crashFiles().slice(0, -CRASH_FILES)) rmSync(beside(name), { force: true })
   })
@@ -233,9 +232,9 @@ export function logPageError(name: string, stack: string, fatal = false): void {
 /** spec: SET-016.S2 */
 export const crashToTell = () => toTell
 
-/** The player has been told, or has copied it. A crash of this run is still to be told at the next start. */
+/** The player has been told, or has copied it. */
 export function forgetCrash(): void {
-  if (file !== undefined && !crashedNow) safely(() => rmSync(beside('planner.crashed'), { force: true }))
+  if (file !== undefined) safely(() => rmSync(beside('planner.crashed'), { force: true }))
 }
 
 export function dismissCrash(): void {

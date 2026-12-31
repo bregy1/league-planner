@@ -94,5 +94,7 @@
   "label.heal": "Self-heal",
   "label.heal.meaning": "Heals itself in combat.",
   "label.stealth": "Stealth",
-  "label.stealth.meaning": "Invisible or camouflaged from its own kit."
+  "label.stealth.meaning": "Invisible or camouflaged from its own kit.",
+  "label.snowball": "Snowball",
+  "label.snowball.meaning": "Runs away with the lane once ahead. Two of them make it volatile."
 }

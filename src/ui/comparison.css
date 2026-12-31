@@ -483,11 +483,28 @@
   background: var(--other-ground);
   border-color: var(--other-bar);
 }
-button.ov-note:hover {
+/* The button lies over the line, and the names in the line over the button. */
+.ov-item {
+  position: relative;
+}
+.ov-open {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: none;
+}
+.ov-open:hover {
+  background: none;
   box-shadow: inset 0 0 0 1px var(--ink-mute);
 }
-.ov-note:focus-visible {
+.ov-open:focus-visible {
   outline-offset: -2px;
+}
+.ov-note .inText {
+  position: relative;
+  z-index: 1;
 }
 .ov-note .portrait {
   width: 34px;

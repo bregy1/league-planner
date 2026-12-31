@@ -75,6 +75,18 @@ const changedOften = () => {
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true } }])
 
+/** So soon after it was brought back a page is not brought back again. */
+const CIRCLE = 60_000
+let broughtBack = -Infinity
+
+/** After a crash of the page. One that crashes at once again stays away until the next start. spec: SET-020 */
+function bringBack() {
+  if (performance.now() - broughtBack < CIRCLE) return
+  broughtBack = performance.now()
+  // Not while the event of the crash is still being told.
+  setImmediate(() => window?.webContents.reload())
+}
+
 function createWindow() {
   window = new BrowserWindow({
     width: 1280,
@@ -101,7 +113,9 @@ function createWindow() {
   window.webContents.on('will-navigate', (event) => event.preventDefault())
   // spec: SET-016
   window.webContents.on('render-process-gone', (_event, { reason, exitCode }) => {
-    if (reason !== 'clean-exit') logGone(reason, exitCode)
+    if (reason === 'clean-exit') return
+    logGone(reason, exitCode)
+    bringBack()
   })
   // Windows ends the app without `will-quit` when it shuts down, and that is no fault of the app.
   window.on('session-end', closeLog)
@@ -241,7 +255,12 @@ function start() {
       counting = setTimeout(() => {
         store
           .countDamage(DAMAGE_STEP, clock.now(), (error) => logError('data', error))
-          .then((counted) => counted > 0 && data?.service === service && countDamage())
+          .then((counted) => {
+            if (counted === 0 || data?.service !== service) return
+            // spec: SCOUT-042 — what is shown about the lanes grows with every step.
+            changedOften()
+            countDamage()
+          })
           .catch((error: unknown) => logError('data', error))
       }, DAMAGE_PAUSE)
     }
@@ -365,7 +384,10 @@ function start() {
     changed()
   })
   handle('openedScreen', z.tuple([z.enum(SCREENS)]), logScreen)
-  handle('reportError', z.tuple([z.string(), z.string(), z.boolean()]), logPageError)
+  handle('reportError', z.tuple([z.string(), z.string(), z.boolean()]), (name, stack, fatal) => {
+    logPageError(name, stack, fatal)
+    if (fatal) bringBack()
+  })
   // spec: CNTR-008.S3
   handle('openSource', counterInputs.openSource, (source) => shell.openExternal(SOURCE_PAGES[source]))
 

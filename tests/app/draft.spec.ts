@@ -6,7 +6,7 @@ import { ROLES, type Role } from '../../src/core/match'
 import { openStore } from '../../src/data/store'
 import { dataFile, launch } from './helpers'
 import { seedPublic, type PublicPairs } from './seed'
-import { answerBox, ask, cutOff, dayIn, deleteTeam, draftField, enterDraft, enterEnemy, openTeamPage, resize, say, seedTeams, shoot, showGerman, TEXTS, withSeed, type SeedGames, type SeedTeam } from './teamSeed'
+import { answerBox, ask, cutOff, dayIn, deleteTeam, draftField, enterDraft, enterEnemy, openTeamPage, resize, say, seedLaneMatches, seedTeams, shoot, showGerman, TEXTS, withSeed, type SeedGames, type SeedTeam } from './teamSeed'
 
 const [AATROX, AHRI, DARIUS, WUKONG, JARVAN, LEBLANC, NUNU, JINX, LEE, THRESH] = [266, 103, 122, 62, 59, 7, 20, 222, 64, 412] as const
 const [YASUO, ZED, SYLAS, VIKTOR, LUX, SYNDRA, LEONA] = [157, 238, 517, 112, 99, 134, 89] as const
@@ -1306,12 +1306,13 @@ test('@spec SCOUT-026.S1 SCOUT-026.S3 SCOUT-026.S5 SCOUT-026.S8 SCOUT-026.S9 SCO
   const { app, page, stop } = await seedMatch([{ ...ENEMY, players: ENEMY.players.slice(0, 4), together: [] }, OWN], [{ log: [...NO_BANS, ...picks('us', ...ours), ...picks('them', ...theirs), ...bans(null, null, null, null)], roles }])
   await openMatch(page)
   const plans = page.getByRole('region', { name: say('plan.title') })
-  const [we, they] = [plans.locator('.an-plan.us'), plans.locator('.an-plan.them')]
-  await expect(we).toContainText(say('plan.ours'))
+  const [we, they] = [plans.locator('.winBox.us'), plans.locator('.winBox.them')]
+  await expect(we).toContainText(say('win.us'))
   await expect(we.getByRole('heading')).toHaveText('Scale and peel for Arve.')
+  await expect(we.locator('.planWhy')).not.toBeEmpty()
   await expect(we.getByRole('listitem')).not.toHaveCount(0)
   await expect(we).toContainText(say('plan.otherwise'))
-  await expect(they).toContainText(say('plan.of', { name: 'Alpenfalken' }))
+  await expect(they).toContainText(say('win.them'))
   await expect(they).toContainText(say('plan.stop'))
   await expect(plans).toContainText(say('plan.note'))
   await expect(plans).not.toContainText(/[{}]/)
@@ -1325,6 +1326,85 @@ test('@spec SCOUT-026.S1 SCOUT-026.S3 SCOUT-026.S5 SCOUT-026.S8 SCOUT-026.S9 SCO
   // A name leads to the player.
   await we.getByRole('button', { name: 'Arve' }).first().click()
   await expect(page.getByRole('heading', { level: 1, name: 'Arve (Bot)', exact: true })).toBeVisible()
+  await stop()
+})
+
+/** The five of each side by role, and how their lanes usually go. */
+const TEN = [[LEONA, WUKONG, AHRI, JINX, THRESH], [YASUO, LEE, VIKTOR, LUX, NUNU]] as const
+const LANES_OF_TEN = [{ us: 5, them: 1, minions: 8 }, { us: 3, them: 2 }, { us: 1, them: 5, minions: -8 }, { us: 3, them: 3 }, { us: 3, them: 3 }]
+const map = (page: Page) => page.getByRole('region', { name: say('laneMap.title') })
+const jungle = (page: Page) => page.getByRole('region', { name: say('jungle.title') })
+
+/** A match with its games, and stored matches in which these champions met in their lanes. */
+const seedLanes = (games: SeedGame[]) =>
+  withSeed(async (folder, riot) => {
+    await seedTeams(folder, riot, [ENEMY, OWN])
+    await seedPublic(folder, PUBLIC)
+    await seedMatches(folder, ENEMY.name, [{ days: 7, games, fearless: false }])
+    await seedLaneMatches(folder, riot, [...TEN[0]], [...TEN[1]], LANES_OF_TEN)
+    await seedLaneMatches(folder, riot, [SYLAS, LUX, AHRI, JINX, LEBLANC], [DARIUS, LEE, VIKTOR, LUX, NUNU], LANES_OF_TEN)
+  })
+
+test('@spec SCOUT-042.S1 SCOUT-042.S5 SCOUT-042.S6 SCOUT-042.S9 SCOUT-042.S10 the map fills in with every pick, and the advice says the lane a pick completes', async () => {
+  const { app, page, stop } = await seedLanes([{ log: [...NO_BANS, ...picks('us', THRESH), ...picks('them', DARIUS, LEE)], roles: { [THRESH]: 'UTILITY', [DARIUS]: 'TOP', [LEE]: 'JUNGLE' } }, { log: NO_BANS }])
+  await openMatch(page)
+  // Their top laner is there: the rows of the advice for the top say how that lane would go.
+  await expect(map(page)).toContainText(say('laneMap.waiting'))
+  await expect(map(page).locator('.at img')).not.toHaveCount(0)
+  await expect(row(page, 'TOP').locator('.laneOfPick')).toHaveText(/\d+ : \d+/)
+  await expect(row(page, 'MIDDLE').locator('.laneOfPick')).toHaveCount(0)
+  await shoot(app, page, 'lanes-advice')
+
+  await openGame(page, 2)
+  await expect(map(page).locator('.call.wait')).toHaveCount(4)
+  await expect(map(page)).toContainText(say('laneMap.open'))
+  await expect(map(page)).toContainText(say('laneMap.fill'))
+  await enterDraft(page, ['Leona', 'Yasuo'])
+  // The lane that was completed stands in the line below the map, and its call colours the line.
+  const top = map(page).getByRole('button', { name: new RegExp(`^${say('role.TOP')}, `) })
+  await expect(top).toBeVisible()
+  await expect(map(page).locator('.laneline')).toContainText(say('role.TOP'))
+  await expect(map(page).locator('.rift > svg path[stroke="var(--us)"]')).toHaveCount(1)
+  await expect(map(page).locator('.spot.us')).toContainText(/\d+%/)
+  await enterDraft(page, ['Viktor', 'Wukong', 'Ahri'])
+  await expect(map(page).locator('.laneline')).toContainText(say('role.MIDDLE'))
+  await top.click()
+  await expect(top).toHaveAttribute('aria-pressed', 'true')
+  await expect(map(page).locator('.laneline')).toContainText(say('role.TOP'))
+  await expect(map(page).locator('.laneline')).toContainText(say('laneMap.shoves.us'))
+
+  // A pick that is taken back leaves its lane waiting.
+  await five(page, 'them').getByRole('button', { name: say('match.pick.off', { champion: 'Viktor' }) }).click()
+  await expect(map(page).getByRole('button', { name: new RegExp(`^${say('role.MIDDLE')}, `) })).toHaveCount(0)
+  await shoot(app, page, 'lanes-draft')
+  await stop()
+})
+
+test('@spec SCOUT-044.S7 SCOUT-043.S2 SCOUT-047.S1 SCOUT-047.S2 SCOUT-047.S3 with ten picks the two boxes, the map and the jungle gameplan are in sight', async () => {
+  const roles = Object.fromEntries([...TEN[0], ...TEN[1]].map((champion, i) => [champion, ROLES[i % 5]!]))
+  const { app, page, stop } = await seedLanes([{ log: [...NO_BANS, ...picks('us', ...TEN[0]), ...picks('them', ...TEN[1]), ...bans(null, null, null, null)], roles }])
+  await openMatch(page)
+  await resize(app, 1366, 768)
+  await expect.poll(() => page.evaluate(() => innerWidth)).toBe(1366)
+  await expect(jungle(page).getByRole('listitem')).toHaveCount(3)
+  await expect(page.locator('.winBox')).toHaveCount(2)
+  const outOfSight = await page.locator('main').evaluate((main) => {
+    const end = main.getBoundingClientRect().bottom
+    return [...main.querySelectorAll('.winBox, .laneMap, .junglePlan, .team .slot')].filter((element) => element.getBoundingClientRect().bottom > end).map((element) => `${element.className} ${Math.round(element.getBoundingClientRect().bottom - end)}`)
+  })
+  await shoot(app, page, 'lanes-ten')
+  expect(outOfSight).toEqual([])
+  expect(await cutOff(page)).toEqual([])
+
+  // A player in a sentence: the symbol of the lane, which says it in words, and the champion behind the name.
+  const we = page.locator('.winBox.us')
+  const name = we.locator('button.inText.us').first()
+  await expect(name.getByRole('img')).toHaveAccessibleName(/\S/)
+  await expect(jungle(page)).toContainText('Zimtstern (Wukong)')
+  const player = await name.innerText()
+  await name.click()
+  await expect(page.getByRole('navigation', { name: say('tabs.label') })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: new RegExp(`^${player.trim()} `) })).toBeVisible()
   await stop()
 })
 

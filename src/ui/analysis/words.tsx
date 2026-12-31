@@ -2,6 +2,7 @@ import { Fragment, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AnalysisPage, Who } from '../../core/analysis'
 import { opensPlayer } from '../comparison/openPlayers'
+import { PlayerInText } from '../lanes/PlayerInText'
 
 type Teams = Pick<AnalysisPage, 'teams'>['teams']
 
@@ -32,8 +33,12 @@ export function Filled({ text, parts }: { text: string; parts: Record<string, Re
 export type OpenWho = (who: Who, team: 0 | 1, champion: number | null, id: string, tab: boolean) => void
 
 /** Every name is a way to the player. spec: SCOUT-023 */
-export function Name({ who, team, at, onOpen }: { who: Who; team: 0 | 1; at: string; onOpen: OpenWho }) {
+export function Name({ who, team, at, onOpen, look }: { who: Who; team: 0 | 1; at: string; onOpen: OpenWho; look?: Look }) {
   const id = `${at}-${who.id}`
+  // In a sentence: with the colour of the team and the symbol of the lane. spec: SCOUT-047
+  if (look) {
+    return <PlayerInText id={id} player={who} role={who.role} side={look === 'us' ? 'us' : 'them'} look={look} open={(tab) => onOpen(who, team, null, id, tab)} />
+  }
   return (
     <button id={id} type="button" className="name" {...opensPlayer((tab) => onOpen(who, team, null, id, tab))}>
       {who.name}
@@ -47,4 +52,4 @@ export function Listed({ items }: { items: ReactNode[] }) {
   const pieces = new Intl.ListFormat(i18n.language, { type: 'conjunction' }).formatToParts(items.map((_, i) => `${i}`))
   return pieces.map(({ type, value }, i) => <Fragment key={i}>{type === 'element' ? items[Number(value)] : value}</Fragment>)
 }
-export const Names = ({ who, ...rest }: { who: Who[]; team: 0 | 1; at: string; onOpen: OpenWho }) => <Listed items={who.map((each) => <Name key={each.id} who={each} {...rest} />)} />
+export const Names = ({ who, ...rest }: { who: Who[]; team: 0 | 1; at: string; onOpen: OpenWho; look?: Look }) => <Listed items={who.map((each) => <Name key={each.id} who={each} {...rest} />)} />

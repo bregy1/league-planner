@@ -38,7 +38,7 @@ export function Alone({ page, alone, onOpen, attempt, locale }: Props) {
             {[best, ...others].flatMap((row) =>
               row ? (
                 <li key={row.trait}>
-                  <Filled text={t(`plan.reason.can.${row.trait}`, { count: row.who.length })} parts={{ who: <Names who={row.who} team={0} at={`most-${row.trait}`} onOpen={onOpen} /> }} />
+                  <Filled text={t(`plan.reason.can.${row.trait}`, { count: row.who.length })} parts={{ who: <Names who={row.who} team={0} at={`most-${row.trait}`} onOpen={onOpen} look={lookOf(page.teams, 0)} /> }} />
                 </li>
               ) : (
                 []
@@ -57,7 +57,7 @@ export function Alone({ page, alone, onOpen, attempt, locale }: Props) {
             ))}
             {thin.map(({ who, known }) => (
               <li key={who.id} className="care">
-                <Filled text={t('alone.thin', { count: known, n: wholeNumber(locale, known) })} parts={{ who: <Name who={who} team={0} at="thin" onOpen={onOpen} /> }} />
+                <Filled text={t('alone.thin', { count: known, n: wholeNumber(locale, known) })} parts={{ who: <Name who={who} team={0} at="thin" onOpen={onOpen} look={lookOf(page.teams, 0)} /> }} />
               </li>
             ))}
           </ul>
