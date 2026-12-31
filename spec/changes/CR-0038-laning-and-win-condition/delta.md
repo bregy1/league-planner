@@ -59,7 +59,7 @@
 
 ## MODIFIED
 
-### SCOUT-026 [NEEDS DECISION: the full text follows when the preview is approved; the plan from what the champions can do stays as the headline where the labels say more than scaling, for example "Splitpush with …"]
+SCOUT-026 (how we win with these ten): its text follows when the preview is approved. Proposal: the plan from what the champions can do stays as the headline where it says more than scaling, for example "Splitpush".
 
 ## REMOVED
 
