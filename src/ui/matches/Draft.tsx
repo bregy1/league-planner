@@ -98,6 +98,11 @@ export function Draft(props: Props) {
     // The control that was used can be gone, or belong to another champion.
     toField.current = true
   }
+  /** spec: DRAFT-020.S4 */
+  function setBlind(blind: Role) {
+    change((now) => ({ ...now, blind }))
+    say(t('advice.blind.said', { role: t(`role.${blind}`) }))
+  }
   function setPlayer(choice: { id: string }[], player: string) {
     match.change(
       'lineup',
@@ -175,7 +180,7 @@ export function Draft(props: Props) {
                 onEnter={enter}
                 onEscape={() => (text ? setText('') : setSlot(null))}
               />
-              <Advice {...{ advice, page, fixture, turn, attempt, locale, onPage }} />
+              <Advice {...{ advice, page, fixture, turn, game, attempt, locale, onPage }} patch={status.patch} onBlind={setBlind} />
             </>
           ) : (
             <>

@@ -248,7 +248,9 @@ export function createComparison({ store, sync, teamLoad, counterLoad, clock, sh
       let comparison: ComparisonPage | null = null
       if (enemy && own) comparison = { kind: 'comparison', ...(await compare(enemy, own, enemies, both, takenIn(fixture, number))) }
       const plans = plansOfTen(known, advice.places, await abilities())
-      return { fixture, number, advice, comparison, plans, own: own ? { id: own.id, name: own.name } : null }
+      // The list of the general strength has the champion 0.
+      const list = (await store.publicLoads()).find(({ source, championId, loadedAt }) => source === 'opgg' && championId === 0 && loadedAt !== null)
+      return { fixture, number, advice, strongPatch: list?.patch || null, comparison, plans, own: own ? { id: own.id, name: own.name } : null }
     },
   }
 }

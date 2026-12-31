@@ -379,6 +379,8 @@ export const fixtureGame = sqliteTable(
     log: text('log').notNull(),
     roles: text('roles').notNull(),
     notes: text('notes').notNull(),
+    /** spec: DRAFT-020 — the role the player chose to pick blind. Empty: none chosen. */
+    blindLane: text('blind_lane').$type<Role>(),
     /** The game at Riot it was filled from (MATCH-009). */
     riotGame: text('riot_game'),
   },

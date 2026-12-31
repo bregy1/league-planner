@@ -73,14 +73,15 @@ function toGame(row: typeof fixtureGame.$inferSelect): FixtureGame {
     log: readLog(row.log),
     roles: readRoles(row.roles),
     notes: readNotes(row.notes),
+    ...(z.enum(ROLES).safeParse(row.blindLane).success && { blind: row.blindLane! }),
     ...(row.riotGame !== null && { riotGame: row.riotGame }),
   }
 }
 
-const emptyGame = { result: null, log: '[]', roles: '{}', notes: '{}', riotGame: null }
+const emptyGame = { result: null, log: '[]', roles: '{}', notes: '{}', blindLane: null, riotGame: null }
 /** What the player can enter in a game. */
-const entered = ({ first, result, log, roles, notes }: FixtureGame) => ({
-  ...{ first, result, log: JSON.stringify(log), roles: JSON.stringify(roles), notes: JSON.stringify(notes) },
+const entered = ({ first, result, log, roles, notes, blind }: FixtureGame) => ({
+  ...{ first, result, log: JSON.stringify(log), roles: JSON.stringify(roles), notes: JSON.stringify(notes), blindLane: blind ?? null },
 })
 
 /** `write` runs a change that touches no games of Riot. */

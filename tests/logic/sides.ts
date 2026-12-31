@@ -49,6 +49,7 @@ export const value = (own: string, enemy: string, points: number, general: numbe
 })
 export const strengthOf = (general: Record<string, number>): CompareInput['strength'] => ({
   of: (id) => general[champions.get(id)!.name] ?? null,
+  record: () => null,
   usualRole: () => null,
   common: () => [],
 })
