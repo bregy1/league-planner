@@ -777,7 +777,7 @@ test('@spec POOL-011.S1 POOL-011.S2 POOL-011.S4 POOL-011.S5 POOL-011.S7 POOL-011
 
   await status(page, 'Leona').selectOption({ label: 'Remove' })
   await expect(row(page, 'Leona')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Overview' }).click()
+  await page.getByRole('button', { name: 'Profile', exact: true }).click()
   await openPool(page)
   await expect(row(page, 'Syndra')).toBeVisible()
   await expect(row(page, 'Leona')).toHaveCount(0)

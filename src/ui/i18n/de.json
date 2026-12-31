@@ -285,7 +285,7 @@
   "pool.add.role": "Rolle",
   "pool.add.role.missing": "Wähle eine Rolle.",
   "pool.add.status": "Aufnehmen als",
-  "pool.add.mastery": "Hohe Meisterschaft, nicht in deinem Pool",
+  "pool.add.mastery": "Viel Mastery, nicht in deinem Pool",
   "pool.add.planned": "{{name}} ist im Lernplan. Ziel und Notiz fallen beim Hinzufügen weg.",
   "pool.add.failed": "Das konnte nicht gespeichert werden.",
   "pool.plan": "Lernplan",
