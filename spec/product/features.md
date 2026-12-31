@@ -13,6 +13,7 @@
 | MATCH | Matches | Matches in the leagues with their games, drafts and results | v2 | MVP | implemented |
 | SCOUT | Enemy team and comparison | Compare the own team with the next opponent before match day | v2 | MVP | implemented |
 | SYN | Synergies | Which champions go together, what answers them, and what a team lacks | v2 | MVP | draft |
+| ASK | AI analysis | A prompt with both teams for any AI, and its answer beside our numbers | v2 | MVP | draft |
 | LOOK | Account lookup | Look at other people's accounts, keep friends, let the rest go | v2 | later | not started |
 | GAME | One game in detail | Everything about one finished game, opened from the last games: both teams, and one value at a time for all ten players | after the release | low | not started |
 | REVW | Game review with AI | Explain a finished game, explain draft suggestions | v3 | later | not started |
@@ -169,6 +170,12 @@ For the matches in the Alpine League and the Prime League (boss, 2026-12-28). A 
 **Needs no shared data:** both teams can be loaded by their Riot IDs. With the shared database (TEAM), the own ratings of the team mates are added.
 
 **Requests:** the champion mastery of a player is one request and shows the whole pool at once; 100 games of each of seven players are about 700 requests, some 16 minutes. So mastery comes first and the games follow in the background.
+
+## ASK — AI analysis
+
+- "Copy prompt": task, both teams and the form of the answer as one text, for any AI (boss, 2026-12-29) — MVP
+- Paste the answer; it stands on a part of its own on Face-off, marked as written by an AI, with the stored results beside each champion — MVP
+- Stored on this PC only; no names and no numbers of OP.GG or Lolalytics in the prompt — MVP
 
 ## LOOK — Account lookup
 
