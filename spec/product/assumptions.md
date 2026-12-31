@@ -261,3 +261,21 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-295 | Fewer than 200 public games of a pair in the lane are "few games" | About ±200 gold for one pair | Small |
 | A-296 | On the day of a match a shared account is outdated after 1 hour | Proposed to the boss, not confirmed yet | Small |
 | A-297 | "Combined accounts" keeps record, roles and queue tabs; only level, picture, peak and past seasons go | They are sums of all accounts, and the record is what the page is for | Small |
+| A-298 | "Strengths" replaces the tables of Statistics completely, and its tick in the settings goes | The boss found them of little use; all champions and matchups are on the profile and the page of a champion | Medium |
+| A-299 | A weakness that got better stays in "Work on this first", marked "better" | It is still behind | Small |
+| A-300 | Kills of older games are asked for only after a click, newest first, only the last year | Riot keeps them for one year, and requests are scarce | Small |
+| A-301 | "Ganked" means that the enemy jungler killed or helped, before minute 15 | The usual meaning, and it can be read from the kills | Small |
+| A-302 | "All accounts" shows accounts that are not ticked as well, dimmed and not counted | So that one sees what is left out | Small |
+| A-303 | On Counter pick and Blind pick only "Bad at it" holds a champion back, not "Parked"; in the draft both do | The draft is where the app speaks for the player | Small |
+| A-304 | A champion in the learning plan is never held back | Learning it is a wish to play it | Small |
+| A-305 | OP.GG has a rating 0 above 1; both are called "OP" | Two words for the top would say nothing more | Small |
+| A-306 | With fewer than five OP or strong champions in a role, the next best fill up, under their own word | A box with one champion helps nobody | Small |
+| A-307 | A pair counts for "only ours" when we know both champions | One alone is no pair we can bring | Small |
+| A-308 | The thin page of a new patch does not replace the lane numbers of the old one until it has half as many games; asked once a day, at most for 28 days | The first days of a patch are luck | Small |
+| A-309 | "Few games" in the tab "Lane" counts public and own games together | Both are what the number stands on | Small |
+| A-310 | An own AI of Anthropic may answer with at most 20,000 tokens | Its form asks for a limit, and an analysis is far shorter | Small |
+| A-311 | Replacing the own AI means choosing its model again | Another address has other models | Small |
+| A-312 | Closing the app while the own AI writes ends the question, and the answer is lost | No request may run without the app | Small |
+| A-313 | The installed app is known to Windows as `io.github.bregy1.league-team-planner`, and makes a shortcut on the desktop too | Changing the name later would install a second app | Large after the first release |
+| A-314 | The number that the update library would send to tell PCs apart is replaced by zeros | No tracking (constitution) | Small |
+| A-315 | The app looks for an update 30 seconds after the start and every 6 hours | Soon enough, and it does not slow the start | Small |

@@ -78,5 +78,5 @@ A, Neon. Chosen by the boss on 2026-12-28, following the recommendation.
 - Before anything is built on it, the three points under "Not verified" are tried with a real account, which the boss opens.
 - The maths stays in every app. A new version of the app that calculates differently needs no change in the database.
 - The constitution still speaks of a key "held by the team server". To change with the boss when TEAM is specified.
-- New package to approve when TEAM is planned: Neon's web driver.
+- Neon's web driver (`@neondatabase/serverless`) was approved by the boss on 2026-12-31. It is added when TEAM is built.
 - Enemy teams are archived, not deleted (ADR-0006, revision of 2026-12-28), so the shared copy needs no rule for deleting either, except for a player who asks for it.

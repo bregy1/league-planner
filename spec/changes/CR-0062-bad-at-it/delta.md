@@ -12,6 +12,7 @@
   - **S3** Given such a champion on SCR-blind, then it is never the named one nor one of the two behind it, and stands at the end of the list with the label.
   - **S4** Given such a champion, then it is none to rely on (POOL-003), and it is no idea for the learning plan.
   - **S5** Given the status is taken back, then everything is as before.
+  - **S6** Given SCR-facts and SCR-synergies, then no remark names such a champion as mine to pick, to blind pick, to answer with or to bring in a pair; in lists of all champions of the team it stays, with the label.
 - **Depends on:** POOL-004, CNTR-005, CNTR-017
 
 ### DRAFT-022 Never named against my will

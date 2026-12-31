@@ -70,8 +70,9 @@ Each slice is one change request and ends in something usable.
 - Win rate, KDA, CS per minute, gold against the lane opponent at 15 minutes, vision, for the selected accounts together — MVP
 - A page per own champion: against the own average, after the lane, by game length — MVP
 - Hardest and best matchups from own games, against the lane opponent, any enemy or a duo — MVP
-- Solo, flex and roles side by side — MVP
-- One breakdown table, grouped by champion, role, opponent, account or queue; every column can be sorted — MVP
+- A profile with the queues as tabs; several accounts together are "Combined accounts", and "All accounts" shows them side by side (boss, 2026-12-31) — CR-0058
+- Normals, ARAM and Arena in the list of games, on a click, never counted (boss, 2026-12-31) — CR-0059
+- Strengths: what the player does better and worse than the lane opponents, what to work on first, what they struggle against, how often they are ganked, and the same for the whole team (boss, 2026-12-31) — CR-0067, takes the place of the breakdown table
 - Recent games — MVP
 - Ranks outlive the season: the highest and the last rank seen are kept for every account, queue and season, and the last one counts while there is none in the current season (boss, 2026-12-31) — CR-0050
 - Filters for period, queue and role. Each page shows only the ones that help there, and never applies a filter it does not show — MVP
@@ -83,7 +84,7 @@ Each slice is one change request and ends in something usable.
 - Champions already played are loaded with games, mastery and estimate — MVP
 - Estimate with likely range, compared with the player's own average (ADR-0005) — MVP
 - Own rating from 1 to 5, and a plain sentence where it disagrees with the results — MVP
-- Status per champion: main, playing, learning, parked; sorted by the app, changed by the player — MVP
+- Status per champion: main, playing, learning, parked, bad at it (never recommended; boss, 2026-12-31); sorted by the app, changed by the player — MVP
 - Champions to rely on, per role; suggestions what to learn from own games — MVP
 - Learning plan: goal in games, progress, short note; champions can be browsed by role — MVP
 
@@ -93,6 +94,7 @@ Each slice is one change request and ends in something usable.
 - Own record against each opponent — MVP
 - Own mark (hard or easy) and a note per matchup — MVP
 - "They picked this. What do I play?": own pool ranked by matchup and by how well I play each champion — MVP
+- Who is ahead in the lane at 15 minutes, for each pair (boss, 2026-12-31) — CR-0063
 - With or without my own results, and which part of a number comes from where — MVP
 
 ## LIVE — Live game

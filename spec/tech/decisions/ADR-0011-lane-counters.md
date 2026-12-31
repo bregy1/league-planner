@@ -44,4 +44,14 @@ metabot.gg, as recommended. The boss, 2026-12-31: "sure". Built with CR-0063.
 ## Not verified
 
 - Whether the site minds that the values are stored on the PC. Its terms do not mention it.
-- How the values fit the own matches.
+
+## Checked before it was built (2026-12-31)
+
+1,296 stored lane games on 481 pairs were compared with 13 pages. Our lead divided by the lead of the source, so 1 is a perfect fit:
+
+| | Gold | Minions | Experience |
+|---|---|---|---|
+| All stored patches | 0.85 ± 0.10 | 0.70 ± 0.08 | 1.28 ± 0.14 |
+| The last three patches (358 games) | 0.98 | 0.91 | 1.29 |
+
+The direction is right for all three. Minions fit worst, above all in the jungle (0.37 ± 0.32); old patches are the likely reason, which is not proven. About half of the pairs on a page have fewer than 200 games and say so.

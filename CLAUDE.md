@@ -25,12 +25,13 @@ Short version of `spec/tech/architecture.md`; reasons are in `spec/tech/decision
 - Windows desktop app with Electron, no server in v1 (ADR-0001, accepted)
 - TypeScript, React, Vite, SQLite through Drizzle, i18next, Vitest, Playwright (ADR-0002, accepted)
 - Riot API, OP.GG interface, Lolalytics scraped politely, Data Dragon (ADR-0003, accepted)
-- v2: one shared online database, Neon, reached directly by every app, no own server (ADR-0008, accepted)
+- v2: one shared online database, Neon, reached directly by every app, no own server (ADR-0008); a login that cannot delete comes with the installed app, never in this repository (ADR-0014)
+- One unsigned installer, updates from GitHub releases (ADR-0013); the player's own AI by plain web requests (ADR-0012); lane numbers from metabot.gg (ADR-0011)
 - Recommendations are plain maths; AI explains from v3 on (ADR-0005, accepted)
 
 ## Commands
 
-- Install: `npm install`, then `npx install-electron` once
+- Install: `npm install --ignore-scripts` (without it better-sqlite3 wants to be compiled), then `npx install-electron` once
 - Run: `npm start` (builds first)
 - Check types: `npm run typecheck`
 - Test the logic: `npm test`

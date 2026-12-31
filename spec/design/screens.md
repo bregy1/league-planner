@@ -25,6 +25,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 | SCR-add-account | Add account (dialog) | ACC | Sidebar, SCR-setup, empty overview |
 | SCR-overview | Profile | STAT | App start, sidebar |
 | SCR-statistics | Statistics | STAT | Sidebar, "Open statistics" on SCR-overview; both only when it is switched on in SCR-settings (SET-021) |
+| SCR-strengths | Strengths (CR-0067, not built yet; takes the place of SCR-statistics) | STAT, SCOUT | Sidebar, area Solo; beside "Profile" on SCR-profile; for a whole team beside "Face-off" on SCR-teams |
 | SCR-champion | Champion | STAT | An own champion on SCR-overview, SCR-statistics or SCR-pool |
 | SCR-pool | Champion pool | POOL | Sidebar, group "Champions" |
 | SCR-counter | Counter pick | CNTR | Sidebar, group "Champions" |
@@ -93,6 +94,20 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **default:** filters for period, queue, role and own champion at the top. The period is one control that opens a small panel: 30 days, 60 days, this season, all games as single choices, below them one tick per stored season with its number of games; the control says what is chosen ("Season", "2026 + 2025"). While the current season has fewer than 20 games and the one before more, one line under the bar offers to take both (STAT-032), on SCR-overview, SCR-champion and SCR-profile too; hardest and best matchups with a choice of the kind of opponent; breakdown with a choice of the grouping
   - **empty:** as on SCR-overview; when nothing matches the filters, a button to show all games
   - **loading, offline:** as on SCR-overview
+
+### SCR-strengths Strengths
+- **Purpose:** what do I do better and worse than my lane opponents, and what do I work on first? Not built yet (CR-0067); it takes the place of SCR-statistics
+- **Reached from:** the sidebar, area Solo; beside "Profile" on SCR-profile; for a whole team beside "Face-off" on SCR-teams
+- **Requirements:** STAT-007, STAT-039 to STAT-044, SCOUT-050
+- **Mockup:** `mockups/statistics.html`, blocks A, B, C, D, F and G
+- **States:**
+  - **default:** tabs for the queues and the choice of the role; on top "Work on this first", one large and up to two smaller; "Strengths and weaknesses" with one row for each measure; "What you struggle against" with the three best below; "Your champions compared"; "Ganked and solo killed" with the times and a map
+  - **nothing stands out:** a sentence with the lowest measure in place of the call
+  - **fewer than 40 games in the role:** how many are missing, with a button for the longer period or the role with more games
+  - **kills not loaded:** how many games have them, and a button with the number of games and the time it takes; while it runs "120 of 300" and "Stop"
+  - **several accounts:** the mark "Combined, 3 accounts" on each box
+  - **a team:** one table with a row for each role, a column for each measure and "Work on first" ("Weak spot" for an enemy team)
+  - **empty, loading, offline:** as on SCR-overview
 
 ### SCR-champion Champion
 - **Purpose:** how do I do on this champion, and against whom?

@@ -10,8 +10,10 @@ The current technical truth of the app. All decisions below are accepted.
 | Language | TypeScript for everything | [0002](decisions/ADR-0002-stack.md) |
 | Main packages | Electron (window), React (screens), Vite (build), Drizzle (database layer), i18next (texts), Vitest and Playwright (tests) | 0002 |
 | Database | SQLite, one file on the PC, reached only through a data layer | 0002 |
-| Where does data come from? | Riot (own matches, mastery, ranks, live game), OP.GG and Lolalytics (counters), Data Dragon (champion names and pictures), Community Dragon (what a champion can do) | [0003](decisions/ADR-0003-data-sources.md) |
-| Shared data (v2, not built yet) | One online database, Neon (PostgreSQL), free plan. Every app reaches it directly; there is no own server | [0008](decisions/ADR-0008-shared-database.md) |
+| Where does data come from? | Riot (own matches, mastery, ranks, live game), OP.GG and Lolalytics (counters, synergies, strongest of the patch, past ranks), metabot.gg (lead in the lane at 15 minutes), Data Dragon (champion names and pictures), Community Dragon (what a champion can do) | [0003](decisions/ADR-0003-data-sources.md), [0011](decisions/ADR-0011-lane-counters.md) |
+| Shared data (v2, not built yet) | One online database, Neon (PostgreSQL), free plan. Every app reaches it directly; there is no own server. A limited login comes with the installed app | [0008](decisions/ADR-0008-shared-database.md), [0014](decisions/ADR-0014-database-login-in-the-app.md) |
+| Own AI | The player may connect an own one with address and key; plain web requests, only on a click | [0012](decisions/ADR-0012-own-ai-connection.md) |
+| How does it get to others? | One unsigned installer, and updates from the releases on GitHub | [0013](decisions/ADR-0013-installer-and-updates.md) |
 | Recommendations | Plain maths, checked against real matches; AI only explains, from v3 | [0005](decisions/ADR-0005-recommendations.md), [0010](decisions/ADR-0010-checked-formula.md) |
 | Other people's data | Same database, marked as not own; archived 14 days after the match day | [0006](decisions/ADR-0006-other-teams-data.md) |
 | Value of a ban | Share of the games × how much better they are on it, compared with our answers | [0007](decisions/ADR-0007-ban-value.md) |
@@ -81,7 +83,7 @@ Every row has a UUID and `updated_at`, so that sharing in v2 needs no rebuild.
 
 The apps of the team share one online database. It is a cache: every app reads it by itself, keeps a local copy of what it uses, and does all the maths (ADR-0008).
 
-1. The boss opens the database once and gives each friend an invite code, which they paste into their app.
+1. The boss has opened the database. A login that can read, add and change, but not delete, comes with the installed app (ADR-0014), so nobody enters anything.
 2. An app with a Riot key loads matches from Riot and puts them into the database. The others read them there. More than one app may load; the same match is stored once.
 3. An account that is missing or outdated becomes an update request in the database. An app with a key asks its player whether to load the open requests.
 4. Every app sends what its own player enters: champion pool, own rating, learning goals.
@@ -129,11 +131,11 @@ The status service is used to test a key; confirmed with a real key on 2026-12-2
 |---|---|---|
 | App framework | Electron, React, TypeScript | 0001, 0002 |
 | Backend & data | v1 none; SQLite with Drizzle. v2 also Neon, reached directly | 0002, 0008 |
-| Auth | v1 none; v2 one invite code per person | 0008 |
+| Auth | v1 none; v2 one limited login for all, which comes with the installed app | 0008, 0014 |
 | Realtime & push | None in v1. v2: open until the draft is specified; no push | 0008 |
 | i18n | i18next, English source, German prepared | 0002 |
 | Testing | Vitest for logic and data, Playwright for the running app | 0002 |
-| Hosting & environments | v1 none; code and installer on GitHub. v2 Neon, account of the boss | 0001, 0008 |
+| Hosting & environments | v1 none; code, installer and updates on GitHub. v2 Neon, account of the boss, held at the smallest size (0.25) so that the free hours last | 0001, 0008, 0013 |
 
 ## Approved libraries
 
@@ -145,7 +147,9 @@ The status service is used to test a key; confirmed with a real key on 2026-12-2
 | Zod | Checks answers of outside sources | 2026-12-27 | ADR-0002 |
 | i18next, react-i18next | Texts | 2026-12-27 | ADR-0002 |
 | Vitest, Playwright | Tests | 2026-12-27 | ADR-0002 |
-| electron-builder | Installer | 2026-12-27 | ADR-0002 |
+| electron-builder | Installer | 2026-12-27 | ADR-0002, ADR-0013 |
+| electron-updater | Looks for a new version and installs it | 2026-12-31 | ADR-0013 |
+| @neondatabase/serverless | Reaches the shared database over HTTPS; not added yet, comes with TEAM | 2026-12-31 | The boss, 2026-12-31 (ADR-0008, ADR-0014) |
 | Companions of the above: React plugin for Vite, drizzle-kit, type definitions | Build, migrations, type check | 2026-12-27 | ADR-0002, reported to the boss |
 | IBM Plex Sans and Mono from Fontsource | Fonts, bundled | 2026-12-27 | `design/tokens.md`, reported to the boss |
 
