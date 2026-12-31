@@ -63,6 +63,7 @@ const matchAnswer = z.object({
           visionScore: z.number().nonnegative(),
           // A match is worth having without it.
           summonerLevel: z.number().int().optional().catch(undefined),
+          profileIcon: z.number().int().nonnegative().optional().catch(undefined),
           gameEndedInEarlySurrender: z.boolean().optional(),
         }),
       )
@@ -129,6 +130,8 @@ export function readMatch(text: string): Match {
       cs: player.totalMinionsKilled + player.neutralMinionsKilled,
       vision: Math.round(player.visionScore),
       level: player.summonerLevel || null,
+      // 0 is an icon like the others.
+      icon: player.profileIcon ?? null,
     })),
   }
 }

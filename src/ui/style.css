@@ -2112,7 +2112,9 @@ tbody tr:last-child > * {
 }
 
 /* spec: STAT-028 */
+/* A line of its own, so that the numbers beside each other stand where they stood. */
 .profileName {
+  flex-basis: 100%;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -2148,11 +2150,15 @@ tbody tr:last-child > * {
 .played > header .toggle {
   margin-top: 0;
 }
-.played > header .asTable {
-  margin-inline-start: auto;
-  height: 26px;
+/* The buttons of the switch are no buttons at the end of a header. */
+.panel.flush.played > header .toggle button {
+  margin-inline-start: 0;
 }
-.played > header .asTable[aria-pressed='true'] {
+.panel.flush.played > header .toggle button + button {
+  margin-inline-start: -1px;
+}
+.panel.flush.played > header .toggle button[aria-pressed='true'],
+.panel.flush.played > header .asTable[aria-pressed='true'] {
   color: #14120a;
   background: var(--mine);
   border-color: var(--mine);
@@ -2289,4 +2295,37 @@ tbody tr:last-child > * {
 }
 .played .facts dd:last-child {
   text-align: end;
+}
+
+/* spec: STAT-031 */
+.playerIcon {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  object-fit: cover;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--raise);
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+}
+.profileName .playerIcon {
+  width: 44px;
+  height: 44px;
+  font-size: 20px;
+}
+.teams-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ov-who b > .playerIcon {
+  width: 28px;
+  height: 28px;
+  margin-inline-end: 8px;
+  vertical-align: middle;
 }

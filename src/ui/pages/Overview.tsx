@@ -52,7 +52,7 @@ export function Overview({ onAllChampions, profile, ...page }: Props) {
       <PageBar {...page} page="overview" {...profile?.bar} scope={data} picture={played[0]?.champion}>
         {(data.kind === 'numbers' || best || ticked.length > 0) && (
           <div className="leads">
-            {ticked.length > 0 && <ProfileName accounts={ticked} name={profile?.other ? profile.bar.inside : undefined} />}
+            {ticked.length > 0 && <ProfileName accounts={ticked} name={profile?.other ? profile.bar.inside : undefined} attempt={attempt} />}
             {data.kind === 'numbers' && <Lead {...data} locale={locale} ofOther={profile?.other} />}
             {best && <HighestRank {...{ best, accounts, locale }} chosen={filters.queue} ofOther={profile?.other} />}
           </div>

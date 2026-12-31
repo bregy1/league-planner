@@ -595,8 +595,8 @@ export async function wantedCounters(store: Store, strength: Strengths, now: num
   return [...new Map(wanted.map((each) => [`${each.championId} ${each.role}`, each])).values()]
 }
 
-function toAccount({ id, name, tag, region, selected, notFound, ranks, level, solo, queues }: RecordedAccount): Account {
-  return { id, name, tag, region, selected, notFound, rank: ranks.solo ?? null, ranks, level, solo, queues }
+function toAccount({ id, name, tag, region, selected, notFound, ranks, level, icon, solo, queues }: RecordedAccount): Account {
+  return { id, name, tag, region, selected, notFound, rank: ranks.solo ?? null, ranks, level, icon, solo, queues }
 }
 
 function toRecentGame({ seconds, patch: _patch, cs, vision, ...row }: Game): RecentGame {

@@ -75,9 +75,9 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 
 ### SCR-overview Profile (own)
 - **Purpose:** how am I doing, over all accounts?
-- **Requirements:** STAT-001 to STAT-009, STAT-011, STAT-020, STAT-021, STAT-024, STAT-025, STAT-027, STAT-028, STAT-029, ACC-009, ACC-015
+- **Requirements:** STAT-001 to STAT-009, STAT-011, STAT-020, STAT-021, STAT-024, STAT-025, STAT-027, STAT-028, STAT-029, STAT-031, ACC-009, ACC-015
 - **States:**
-  - **default:** filters for period and queue at the top; the queue filter offers "Ranked 5s" and "Tournament" only when there are games of that kind; win rate, key numbers and highest rank on the picture of the most played champion, the rank being the one of the chosen queue and with "All queues" the highest of any queue, with its name; the name (on the own profile that of the main account, with the others below) with its level, and every account box with its own; below the head the box "Games played" with won and lost games for each week or month, its own switch for the queue, a table and the numbers beside it, also when the filters leave no game; queues and roles; seven of the most played champions with their mastery, or all; below them one row with the best champions (CR-0034); table of recent games; beside every KDA the kills, deaths and assists
+  - **default:** filters for period and queue at the top; the queue filter offers "Ranked 5s" and "Tournament" only when there are games of that kind; win rate, key numbers and highest rank on the picture of the most played champion, the rank being the one of the chosen queue and with "All queues" the highest of any queue, with its name; the name (on the own profile that of the main account, with the others below) with its level and the icon of the main account (or the first letter of the name), and every account box with its own level; below the head the box "Games played" with won and lost games for each week or month, its own switch for the queue, a table and the numbers beside it, also when the filters leave no game; queues and roles; seven of the most played champions with their mastery, or all; below them one row with the best champions (CR-0034); table of recent games; beside every KDA the kills, deaths and assists
   - **nothing matches the filters:** `stat.empty.filtered` with a button to show all games
   - **empty:** the four cases of STAT-006, and "no games loaded yet" when the last update could not load any
   - **loading:** numbers of what is already there, with "100 of 1,000 loaded"
@@ -143,7 +143,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-teams Teams
 - **Purpose:** who is our team, who is the next opponent, and is their data there?
 - **Reached from:** the sidebar, area Team
-- **Requirements:** SCOUT-001 to SCOUT-009, SCOUT-011, SCOUT-022, SCOUT-024, SCOUT-031, SCOUT-032, SCOUT-036
+- **Requirements:** SCOUT-001 to SCOUT-009, SCOUT-011, SCOUT-022, SCOUT-024, SCOUT-031, SCOUT-032, SCOUT-036, STAT-031 (icon beside the name on each card)
 - **Mockup:** `mockups/teams.html`
 - **States:**
   - **default:** the list of teams, ours first, then the enemy teams with league and day of the next match, below them the closed archive with its number; beside it the open team with its name, "Face-off", "Change players" and a menu, a card for each of the five roles, the substitutes in one row, and the next match
@@ -162,7 +162,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-facts Face-off
 - **Purpose:** before the draft: how do we win, with which champions, and against what?
 - **Reached from:** the sidebar, area Team; "Face-off" at a team on SCR-teams and at a match on SCR-match
-- **Requirements:** SCOUT-012, SCOUT-013, SCOUT-020, SCOUT-023, SCOUT-025 to SCOUT-030, SCOUT-033 to SCOUT-036, DRAFT-008
+- **Requirements:** SCOUT-012, SCOUT-013, SCOUT-020, SCOUT-023, SCOUT-025 to SCOUT-030, SCOUT-033 to SCOUT-036, DRAFT-008, STAT-031 (icon beside each name in the part "Players", both teams)
 - **States:**
   - **default, one team:** on top the own team and a field for a second one, with the team of the next match as a button; below four parts, one at a time: "What we bring", "Champions", "Facts", "Players"
   - **two teams:** both on top in their colours, the second one with the next match and an X, always in the same size; the first part is "How we win" with a plan for each team, the five lanes, and what each team brings; "Champions" has the win rates of blind picks; "Include our results" at the top

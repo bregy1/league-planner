@@ -108,6 +108,8 @@ export interface TeamAccount {
   rank: Rank | null
   /** From the newest stored match. Null without one. spec: ACC-015 */
   level: number | null
+  /** spec: STAT-031 */
+  icon: number | null
   solo: SoloRecord
   /** Riot does not know this Riot ID (SCOUT-005). */
   notFound: boolean

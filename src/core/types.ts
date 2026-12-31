@@ -69,6 +69,8 @@ export interface Account {
   queues: QueueName[]
   /** From the newest stored match. Null without one. spec: ACC-015 */
   level: number | null
+  /** spec: STAT-031 — from the same match as the level. */
+  icon: number | null
   solo: SoloRecord
 }
 
