@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { QUEUES, type QueueName } from '../core/match'
 import type { PlayedGames, PlayedSpan } from '../core/types'
@@ -21,11 +21,16 @@ const HOUR = 3600
 
 /** Games won and lost by week or month, on a profile. spec: STAT-029 */
 export function PlayedBox({ played, queue, stored, locale }: Props) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [box, setBox] = useState<'all' | QueueName>(queue ?? 'all')
   const [table, setTable] = useState(false)
   const [chosen, setChosen] = useState<number | null>(null)
-  useEffect(() => setBox(queue ?? 'all'), [queue])
+  // Not in an effect: that runs again when a hidden page is shown, and the box is to stay as it was left.
+  const [followed, setFollowed] = useState(queue)
+  if (followed !== queue) {
+    setFollowed(queue)
+    setBox(queue ?? 'all')
+  }
   const { by, choices } = played
   const numbers = choices[box]
   const offered = QUEUES.filter((each) => each === 'solo' || each === 'flex' || each === box || stored.has(each))
@@ -34,7 +39,8 @@ export function PlayedBox({ played, queue, stored, locale }: Props) {
   const n = (value: number) => wholeNumber(locale, value)
   const hours = (seconds: number) => decimal(locale, seconds / HOUR, 1)
   const rate = (wins: number, games: number) => show(t, locale, 'winRate', (100 * wins) / games, 0)
-  const month = (time: number, form: 'short' | 'long', year?: 'numeric') => new Intl.DateTimeFormat(locale, { month: form, year }).format(time)
+  // Month names are words, so they are in the language of the texts.
+  const month = (time: number, form: 'short' | 'long', year?: 'numeric') => new Intl.DateTimeFormat(i18n.language, { month: form, year }).format(time)
 
   /** Its dates, or its month. */
   function name({ from }: PlayedSpan): string {
