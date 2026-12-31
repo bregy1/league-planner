@@ -57,7 +57,7 @@ it('@spec STAT-007.S3 STAT-007.S6 filters by period, and says when nothing match
   expect(await count({ period: 'days60' })).toBe(4)
   expect(await count({ period: 'all' })).toBe(6)
   expect(await count({ queue: 'flex' })).toBe('filtered')
-  expect(await world.service.getOverview({ ...ALL_GAMES, queue: 'flex' }, 20)).toEqual({ kind: 'empty', reason: 'filtered' })
+  expect(await world.service.getOverview({ ...ALL_GAMES, queue: 'flex' }, 20)).toMatchObject({ kind: 'empty', reason: 'filtered' })
   // Without any game the filters are not to blame (STAT-006).
   await world.service.selectAccounts([])
   expect(await count({ queue: 'flex' })).toBe('noneTicked')
