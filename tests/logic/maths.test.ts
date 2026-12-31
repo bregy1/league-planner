@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AHEAD, ELSE, HALF_LIFE as GUESS_HALF_LIFE, INTO_NUMBERS, KNOWN, LIKELY, LISTED, MATCHUP_PULL, STRONG, WORTH_A_BAN } from '../../src/core/advice'
+import { AHEAD, ELSE, HALF_LIFE as GUESS_HALF_LIFE, INTO_NUMBERS, KNOWN, LIKELY, LISTED, MATCHUP_PULL, PAIR_PART, STRONG, WORTH_A_BAN } from '../../src/core/advice'
 import { COUNTERED, ENOUGH as BLIND_ENOUGH, LIMITS, POOL, PROTECT_FROM, USUAL } from '../../src/core/blind'
 import { BEHIND } from '../../src/core/blindPick'
 import { MUCH, NEW_CHAMPION, ONE_TRICK, POINTS_PER_GAME, QUARTER, RANGE, WORTH } from '../../src/core/compare'
@@ -10,6 +10,7 @@ import { estimateOf, HALF_LIFE, NEW_DEDUCTION, PULL, startOf } from '../../src/c
 import { FEW_IN_ROLE } from '../../src/core/team'
 import { ENOUGH, FEW, TIE } from '../../src/core/types'
 import { CAN_CARRY, DRAKES, FIRST_DRAKE, LANES_WON } from '../../src/core/winCondition'
+import { DUO_ALONE, FEW_PAIR, LABEL_PAIRS, LABEL_PULL, SURE, SYNERGY_HALF } from '../../src/core/synergy'
 import { TEXTS } from '../../src/ui/i18n'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -84,6 +85,21 @@ describe('@spec SET-018.S2 every step of an example comes from the functions of 
     expect(out(lanes.get('worth'))).toBe(LANES_WON[0])
   })
 
+  it('@spec SET-018.S7 synergies: one pair from its games to "together", and into another pair', () => {
+    const found = steps('synergies')
+    const [labels, share, seen] = [out(found.get('labels')), out(found.get('share')), out(found.get('seen'))]
+    expect(seen).toBeCloseTo(Number(found.get('seen')!.in.won!.v) - out(found.get('expected')), 8)
+    expect(share).toBe(3_000 / (3_000 + SYNERGY_HALF))
+    expect(labels).toBeGreaterThan(0)
+    expect(out(found.get('together'))).toBeCloseTo(labels + share * (seen - labels), 8)
+    expect(found.get('sure')!.out[0]!.v).toBe('solid')
+    expect(out(found.get('draft'))).toBe(PAIR_PART)
+    const four = found.get('answer')!
+    expect(out(four)).toBeCloseTo(['a', 'b', 'c', 'd'].reduce((sum, key) => sum + Number(four.in[key]!.v), 0) / 2, 8)
+    const total = found.get('total')!
+    expect(out(total)).toBeCloseTo(Number(total.in.answer!.v) + Number(total.in.together!.v), 8)
+  })
+
   it('the same every day', () => {
     for (const topic of TOPICS) expect(EXAMPLES[topic]()).toEqual(EXAMPLES[topic]())
   })
@@ -97,7 +113,7 @@ it('@spec SET-018.S8 the lanes say what was tested and did not hold, in both lan
 })
 
 it('@spec SET-018.S5 the champions of the examples are real, the players and numbers are marked as invented in both languages', () => {
-  expect(TOPICS.map((topic) => EXAMPLES[topic]().champion.name)).toEqual(['Ahri', 'Ahri', 'Ahri', 'Yasuo', 'Ahri', 'Darius'])
+  expect(TOPICS.map((topic) => EXAMPLES[topic]().champion.name)).toEqual(['Ahri', 'Ahri', 'Ahri', 'Yasuo', 'Ahri', 'Darius', 'Jinx'])
   expect(texts(TEXTS.en)['maths.invented']).toContain('invented')
   expect(texts(TEXTS.de)['maths.invented']).toContain('erfunden')
 })
@@ -149,6 +165,11 @@ it('@spec SET-019.S1 every fixed number is the one the app calculates with', () 
   expect(found('lanes', 'drakes')).toEqual(DRAKES.slice(2))
   expect(found('lanes', 'firstDrake')).toEqual(Object.values(FIRST_DRAKE.weights))
   expect(found('lanes', 'carry')).toEqual([CAN_CARRY])
+  expect(found('synergies', 'synHalf')).toEqual([SYNERGY_HALF])
+  expect(found('synergies', 'synLabels')).toEqual([LABEL_PAIRS, LABEL_PULL])
+  expect(found('synergies', 'synSure')).toEqual([SURE.solid, SURE.leaning])
+  expect(found('synergies', 'synFew')).toEqual([FEW_PAIR])
+  expect(found('synergies', 'synDuo')).toEqual([DUO_ALONE])
 })
 
 it('@spec SET-019.S2 SET-019.S3 a measured number says with how many matches and how sure, and how sure is a word in both languages', () => {
@@ -156,7 +177,7 @@ it('@spec SET-019.S2 SET-019.S3 a measured number says with how many matches and
     const all = texts(files)
     for (const fixed of TOPICS.flatMap((topic) => FIXED[topic])) {
       expect(all[`maths.sure.${fixed.sure}`], fixed.id).toMatch(/\p{L}{4}/u)
-      if (fixed.sure === 'measured') expect(all[`maths.n.${fixed.id}.note`], fixed.id).toMatch(/(3[,’](883|823|975)|4[,’]016) [Mm]atches/)
+      if (fixed.sure === 'measured') expect(all[`maths.n.${fixed.id}.note`], fixed.id).toMatch(/(3[,’](883|842|823|975)|4[,’]016) [Mm]atches/)
     }
     // Never the dash that the app does not use, and no ß.
     expect(Object.entries(all).filter(([key, text]) => key.startsWith('maths.') && /ß|—/.test(text))).toEqual([])

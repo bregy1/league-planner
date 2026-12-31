@@ -10,19 +10,21 @@ import { CALL, ENOUGH as LANE_ENOUGH, laneState, laningOf, PULL as LANE_PULL, SH
 import type { Role } from './match'
 import { estimateOf, HALF_LIFE, NEW_DEDUCTION, newDeduction, PULL, startOf, weigh, type PoolMember } from './pool'
 import { Z, type Game } from './stats'
+import { answerTo, DUO_ALONE, FEW_PAIR, LABEL_PAIRS, LABEL_PULL, SURE, sureness, SYNERGY_HALF, workOut, type PairRecord } from './synergy'
 import { FEW_IN_ROLE } from './team'
 import { ENOUGH, FEW, TIE, type Champion } from './types'
 import { CAN_CARRY, DRAKES, FIRST_DRAKE, LANES_WON } from './winCondition'
 
-export const TOPICS = ['pool', 'counters', 'blind', 'bans', 'pick', 'lanes'] as const
+export const TOPICS = ['pool', 'counters', 'blind', 'bans', 'pick', 'lanes', 'synergies'] as const
 export type Topic = (typeof TOPICS)[number]
 
 /**
  * How a number is shown. int: whole. one, two: so many digits. points, fine: in win rate points with a sign, one or two
  * digits. wr: a win rate in percent. chance: 0 to 1, as percent. name: a champion. verdict: the words of a ban.
  * lane: words of the lane map. factor: as short as it is.
+ * label: a champion label. sureness: the word for how sure a pair is.
  */
-export type As = 'int' | 'one' | 'two' | 'points' | 'fine' | 'wr' | 'chance' | 'name' | 'verdict' | 'source' | 'blindWord' | 'lane' | 'factor'
+export type As = 'int' | 'one' | 'two' | 'points' | 'fine' | 'wr' | 'chance' | 'name' | 'verdict' | 'source' | 'blindWord' | 'lane' | 'factor' | 'label' | 'sureness'
 export interface Num {
   v: number | string
   as: As
@@ -74,6 +76,8 @@ const JINX = champion(222, 'Jinx')
 const CAITLYN = champion(51, 'Caitlyn')
 const DARIUS = champion(122, 'Darius')
 const KAYLE = champion(10, 'Kayle')
+const LULU = champion(117, 'Lulu')
+const LEONA = champion(89, 'Leona')
 const CHAMPIONS = new Map([AHRI, ORIANNA, SYNDRA, YASUO, VIKTOR, ZED, SYLAS, LEESIN, JINX, CAITLYN].map((each) => [each.id, each]))
 
 /** So many games on a champion, the wins first. All are invented. */
@@ -316,7 +320,49 @@ function lanes(): Example {
   }
 }
 
-export const EXAMPLES: Record<Topic, () => Example> = { pool, counters, blind, bans, pick, lanes }
+/** spec: SET-018.S7 — one pair of champions, and against another pair. */
+function synergies(): Example {
+  const labelsOf = new Map([
+    [JINX.id, 'late'],
+    [LULU.id, 'protect'],
+  ])
+  const strong = new Map([
+    [JINX.id, 1.4],
+    [LULU.id, 0.8],
+  ])
+  const pair = (a: number, b: number, games: number, percent: number): PairRecord => ({ a, b, games, wins: (games * percent) / 100, patch: '' })
+  // Three more pairs with the same two labels, of champions that are neither strong nor weak.
+  const more = [1, 2, 3].map((id) => pair(id, id, 4_000, 50.6))
+  const found = workOut({
+    records: [pair(JINX.id, LULU.id, 3_000, 54), ...more],
+    lane: ['BOTTOM', 'UTILITY'],
+    strength: (id) => strong.get(id) ?? 0,
+    labels: (id) => new Set([labelsOf.get(id) ?? '', ...(id <= 3 ? ['late', 'protect'] : [])]),
+  })
+  const own = found.list.find(({ a }) => a === JINX.id)!
+  const into = [
+    [0.8, -0.4],
+    [1.2, 0.6],
+  ] as const
+  const answer = answerTo([JINX.id, LULU.id], [CAITLYN.id, LEONA.id], own.together, (_, mine, __, theirs) => into[mine][theirs])
+  const won = (100 * own.wins) / own.games
+  return {
+    champion: JINX,
+    steps: [
+      step('expected', { one: name(JINX.name), first: points(strong.get(JINX.id)!), two: name(LULU.name), second: points(strong.get(LULU.id)!) }, wr(own.expected)),
+      step('seen', { won: wr(won), games: int(own.games), expected: wr(own.expected) }, points(own.seen)),
+      step('labels', { pairs: int(more.length + 1), one: num('label')('late'), other: num('label')('protect') }, points(own.byLabels)),
+      step('share', { games: int(own.games), half: int(SYNERGY_HALF) }, chance(own.share)),
+      step('together', { labels: points(own.byLabels), share: chance(own.share), seen: points(own.seen) }, points(own.together)),
+      step('sure', { chance: chance(own.chance) }, num('sureness')(sureness(own.chance, own.games))),
+      step('draft', {}, points(Math.min(PAIR_PART, own.together))),
+      step('answer', { one: name(CAITLYN.name), other: name(LEONA.name), a: points(into[0][0]), b: points(into[0][1]), c: points(into[1][0]), d: points(into[1][1]) }, points(answer.answer)),
+      step('total', { answer: points(answer.answer), together: points(answer.together) }, points(answer.total)),
+    ],
+  }
+}
+
+export const EXAMPLES: Record<Topic, () => Example> = { pool, counters, blind, bans, pick, lanes, synergies }
 
 /** measured: tested with stored matches. study: from a study, ours or another. judgement: chosen. */
 export type Sure = 'measured' | 'study' | 'judgement'
@@ -333,6 +379,7 @@ const pull = fix('pull', 'measured', { a: int(PULL) })
 const age = fix('age', 'judgement', { a: int(HALF_LIFE / DAY) })
 const fresh = fix('new', 'study', { a: int(NEW_DEDUCTION.points), b: int(NEW_DEDUCTION.half) })
 const tie = fix('tie', 'judgement', { a: int(TIE) })
+const pairs = fix('pairs', 'judgement', { a: int(PAIR_PART) })
 const [share1, share2] = whole(ONE_TRICK.share.map((each) => 100 * each))
 const [role1, role2] = whole(ONE_TRICK.gamesInRole)
 const [other1, other2] = whole(ONE_TRICK.otherGames)
@@ -373,7 +420,7 @@ export const FIXED: Record<Topic, Fixed[]> = {
     fix('ahead', 'measured', { a: one(AHEAD) }),
     tie,
     fix('known', 'judgement', { a: int(KNOWN.games), b: int(KNOWN.fewGames), c: int(KNOWN.mastery) }),
-    fix('pairs', 'judgement', { a: int(PAIR_PART) }),
+    pairs,
     fix('matchups', 'study', { a: int(MATCHUP_PULL.lane), b: int(MATCHUP_PULL.botSupport), c: int(MATCHUP_PULL.jungle), d: int(MATCHUP_PULL.other) }),
     fix('chance', 'measured', { a: int(GUESS_HALF_LIFE / DAY), b: int(ELSE) }),
     pull,
@@ -388,6 +435,15 @@ export const FIXED: Record<Topic, Fixed[]> = {
     fix('drakes', 'measured', { a: int(DRAKES[2]), b: int(DRAKES[3]), c: int(DRAKES[4]) }),
     fix('firstDrake', 'measured', { a: num('factor')(FIRST_DRAKE.weights.BOTTOM), b: num('factor')(FIRST_DRAKE.weights.JUNGLE), c: num('factor')(FIRST_DRAKE.weights.MIDDLE) }),
     fix('carry', 'judgement', { a: int(CAN_CARRY) }),
+  ],
+  synergies: [
+    fix('synHalf', 'study', { a: int(SYNERGY_HALF) }),
+    fix('synFour', 'measured', { a: num('factor')(0.5) }),
+    fix('synLabels', 'judgement', { a: int(LABEL_PAIRS), b: int(LABEL_PULL) }),
+    fix('synSure', 'judgement', { a: chance(SURE.solid), b: chance(SURE.leaning) }),
+    fix('synFew', 'judgement', { a: int(FEW_PAIR) }),
+    pairs,
+    fix('synDuo', 'judgement', { a: int(DUO_ALONE) }),
   ],
 }
 
