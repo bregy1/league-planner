@@ -176,7 +176,7 @@ For the matches in the Alpine League and the Prime League (boss, 2026-12-28). A 
 
 - "Copy prompt": task, both teams and the form of the answer as one text, for any AI (boss, 2026-12-29) — MVP
 - Paste the answer; it stands on a part of its own on Face-off, marked as written by an AI, with the stored results beside each champion — MVP
-- Stored on this PC only; no names and no numbers of OP.GG or Lolalytics in the prompt — MVP
+- Stored on this PC only; no names and no numbers of OP.GG or Lolalytics in the prompt — MVP, built with CR-0051
 
 ## LOOK — Account lookup
 

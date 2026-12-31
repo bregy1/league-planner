@@ -155,7 +155,7 @@ async function before(fetched: number, version: string | null) {
   cpSync('drizzle', migrations, { recursive: true })
   const journalFile = join(migrations, 'meta/_journal.json')
   const journal = JSON.parse(readFileSync(journalFile, 'utf8')) as { entries: { tag: string }[] }
-  writeFileSync(journalFile, JSON.stringify({ ...journal, entries: journal.entries.filter(({ tag }) => !tag.endsWith('_rank_seen')) }))
+  writeFileSync(journalFile, JSON.stringify({ ...journal, entries: journal.entries.slice(0, journal.entries.findIndex(({ tag }) => tag.endsWith('_rank_seen'))) }))
   store.close()
   file = join(folder, `old-${fetched}.sqlite`)
   open(migrations).close()

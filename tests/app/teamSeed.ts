@@ -14,7 +14,7 @@ import { kits } from '../fakeSources'
 import { connect, dataFile, GOOD_KEY, launch, newFolder, startFakeRiot } from './helpers'
 
 const textsOf = (language: string) =>
-  Object.assign({}, ...['', '.teams', '.comparison', '.draft', '.analysis', '.labels', '.live', '.maths'].map((area) => JSON.parse(readFileSync(`src/ui/i18n/${language}${area}.json`, 'utf8')) as object)) as Record<string, string>
+  Object.assign({}, ...['', '.teams', '.comparison', '.draft', '.analysis', '.labels', '.live', '.maths', '.ask'].map((area) => JSON.parse(readFileSync(`src/ui/i18n/${language}${area}.json`, 'utf8')) as object)) as Record<string, string>
 export const TEXTS = { en: textsOf('en'), de: textsOf('de') }
 /** A text of the app as the screen shows it, taken from its text files, so that a better wording breaks no test. */
 export function say(key: string, values: Record<string, string | number> = {}): string {
@@ -42,7 +42,7 @@ export async function openTeamPage(page: Page, name: 'Teams' | 'Face-off' | 'Mat
 }
 
 /** A question on the page of a match, with its short answer. */
-type AnalysisPart = 'lanes' | 'pool' | 'facts' | 'players'
+type AnalysisPart = 'lanes' | 'pool' | 'facts' | 'players' | 'ai'
 /** Face-off with these teams, in the part with this name. One name: the own team against this one. */
 export async function openAnalysis(page: Page, part: AnalysisPart, ...teams: [] | [string] | [string, string]) {
   await openTeamPage(page, 'Face-off')
@@ -52,7 +52,7 @@ export async function openAnalysis(page: Page, part: AnalysisPart, ...teams: [] 
   await openPart(page, part)
 }
 export async function openPart(page: Page, part: AnalysisPart) {
-  const button = page.getByRole('group', { name: say('ana.parts') }).getByRole('button').nth(['lanes', 'pool', 'facts', 'players'].indexOf(part))
+  const button = page.getByRole('group', { name: say('ana.parts') }).getByRole('button').nth(['lanes', 'pool', 'facts', 'players', 'ai'].indexOf(part))
   await button.click()
   await expect(button).toHaveAttribute('aria-pressed', 'true')
 }

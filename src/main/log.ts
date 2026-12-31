@@ -22,13 +22,13 @@ const CRASH_NAME = /^crash-\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d-\d{3}\.log$/
 
 /** What is loaded. */
 type Loading = 'update' | 'gold' | 'teams' | 'counters' | 'kits' | 'results' | 'reality'
-type Place = SourceId | Loading | 'live' | 'app' | 'page' | 'data' | 'storage' | 'key' | 'pictures' | `call ${keyof Api}`
+type Place = SourceId | Loading | 'live' | 'ask' | 'app' | 'page' | 'data' | 'storage' | 'key' | 'pictures' | `call ${keyof Api}`
 type Word = Problem | DataProblem | Extract<FolderResult, { ok: false }>['reason']
-type Step = 'start' | 'end' | 'notEnded' | 'begin' | 'progress' | 'done' | 'stopped' | 'gaveUp' | 'listed' | 'notFound' | 'answering' | 'slow' | 'set' | 'closed' | 'opened'
+type Step = 'start' | 'end' | 'notEnded' | 'begin' | 'progress' | 'done' | 'stopped' | 'gaveUp' | 'listed' | 'notFound' | 'answering' | 'slow' | 'set' | 'closed' | 'opened' | 'copied' | 'read'
 /** Accounts, players and teams are named by their number only. spec: SET-015.S3 */
 type Field =
   | 'account' | 'player' | 'team' | 'accounts' | 'players' | 'teams'
-  | 'matches' | 'courses' | 'games' | 'champions' | 'requests' | 'new' | 'found' | 'failed' | 'seconds' | 'ms'
+  | 'matches' | 'courses' | 'games' | 'champions' | 'requests' | 'new' | 'found' | 'failed' | 'seconds' | 'ms' | 'length'
 export type Numbers = Partial<Record<Field, number>>
 
 let file: string | undefined

@@ -2,6 +2,7 @@ import i18next from 'i18next'
 import { initReactI18next } from 'react-i18next'
 import de from './de.json'
 import deAnalysis from './de.analysis.json'
+import deAsk from './de.ask.json'
 import deComparison from './de.comparison.json'
 import deDraft from './de.draft.json'
 import deLabels from './de.labels.json'
@@ -11,6 +12,7 @@ import deReality from './de.reality.json'
 import deTeams from './de.teams.json'
 import en from './en.json'
 import enAnalysis from './en.analysis.json'
+import enAsk from './en.ask.json'
 import enComparison from './en.comparison.json'
 import enDraft from './en.draft.json'
 import enLabels from './en.labels.json'
@@ -21,8 +23,8 @@ import enTeams from './en.teams.json'
 
 /** The texts of one language, in files by area. No key is in two of them. */
 export const TEXTS = {
-  en: [en, enTeams, enComparison, enAnalysis, enDraft, enReality, enLabels, enLive, enMaths],
-  de: [de, deTeams, deComparison, deAnalysis, deDraft, deReality, deLabels, deLive, deMaths],
+  en: [en, enTeams, enComparison, enAnalysis, enDraft, enReality, enLabels, enLive, enMaths, enAsk],
+  de: [de, deTeams, deComparison, deAnalysis, deDraft, deReality, deLabels, deLive, deMaths, deAsk],
 }
 const together = (files: Record<string, string>[]): Record<string, string> => Object.assign({}, ...files)
 

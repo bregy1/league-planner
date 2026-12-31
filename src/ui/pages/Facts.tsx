@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { Role } from '../../core/match'
 import type { TeamMatch } from '../../core/team'
 import { Alone } from '../analysis/Alone'
+import { Ask } from '../ask/Ask'
 import { BringsBox } from '../analysis/BringsBox'
 import { Lanes } from '../analysis/Lanes'
 import { Loading } from '../analysis/Loading'
@@ -188,6 +189,16 @@ function Overview({ status, sync, locale, view, onView, onPage, choices, page }:
           )}
           {view.part === 'facts' && <Questions {...props} {...{ page, onTeams }} />}
           {view.part === 'players' && <Ten {...props} page={page} lane={view.lane} onLane={(lane) => onView({ ...view, lane })} marked={view.marked} onMarked={mark} order={view.order} onOrder={sort} onPlay={play} />}
+          {view.part === 'ai' && (
+            <Ask
+              {...props}
+              {...{ onTeams }}
+              teams={page.teams}
+              lineup={Object.values(view.lineups).flat()}
+              appBans={new Set(page.bans.flatMap(({ champion, verdict }) => (verdict === 'worth' ? champion.id : [])))}
+              changes={[sync, status]}
+            />
+          )}
         </>
       )}
     </div>

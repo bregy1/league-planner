@@ -16,11 +16,12 @@ import type { Clock } from '../sources/limiter'
 import { createRiot, riotAddress, RIOT_ORIGINS } from '../sources/riot'
 import { createLolalytics, LOLALYTICS_URL } from '../sources/lolalytics'
 import { createOpgg, OPGG_URL } from '../sources/opgg'
+import { createAsk, type AskService } from './ask'
 import { createComparison, type ComparisonService } from './comparison'
 import { createCounterLoad } from './counterLoad'
 import { createResultLoad, type ResultLoad } from './resultLoad'
 import { createFixtures, type FixtureService } from './fixtures'
-import { counterInputs, filters, fixtureInputs, labelInputs, linkInputs, poolInputs, teamInputs, profileInputs } from './inputs'
+import { askInputs, counterInputs, filters, fixtureInputs, labelInputs, linkInputs, poolInputs, teamInputs, profileInputs } from './inputs'
 import { createKeyStore } from './keyStore'
 import { createKitLoad } from './kitLoad'
 import { createLabels, type LabelService } from './labels'
@@ -108,7 +109,7 @@ function createWindow() {
 }
 
 /** What the screens can ask of the core. */
-type Core = Service & TeamService & ComparisonService & FixtureService & RealityService & LabelService & Pick<ResultLoad, 'getResults' | 'lookNow'> & { counts(): Promise<Stored> }
+type Core = Service & TeamService & ComparisonService & FixtureService & RealityService & LabelService & AskService & Pick<ResultLoad, 'getResults' | 'lookNow'> & { counts(): Promise<Stored> }
 
 /** Everything that works with the data in one folder. */
 interface OpenData {
@@ -232,7 +233,8 @@ function start() {
       accounts: (await store.accounts()).filter(({ removedAt }) => removedAt === null).length,
       teams: (await store.teams.list()).length,
     })
-    const service = { ...own, ...teams, ...matches, ...reality, ...createLabels({ store, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
+    const labels = createLabels({ store, clock, shipped: KITS })
+    const service = { ...own, ...teams, ...matches, ...reality, ...labels, ...createAsk({ store, labels, clock }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
     // spec: DRAFT-016 — the damage of the matches that were stored before is counted in small steps, so that nothing waits.
     let counting: NodeJS.Timeout | undefined
     function countDamage(): void {
@@ -467,6 +469,20 @@ function start() {
   handleData('resetLabels', nothing, (service) => service.resetLabels())
   handleData('saveOwnLabel', labelInputs.saveOwnLabel, (service, ...input) => service.saveOwnLabel(...input))
   handleData('deleteOwnLabel', labelInputs.deleteOwnLabel, (service, ...input) => service.deleteOwnLabel(...input))
+  // spec: ASK — the pages name a team; the prompt goes to the clipboard here, and nowhere else.
+  handleData('getAsk', askInputs.getAsk, (service, ...input) => service.getAsk(...input))
+  handleData('setAsk', askInputs.setAsk, (service, ...input) => service.setAsk(...input))
+  handleData('getPrompt', askInputs.prompt, (service, ...input) => service.getPrompt(...input))
+  handleData('copyPrompt', askInputs.prompt, async (service, ...input) => {
+    const text = await service.getPrompt(...input)
+    if (text === null) return null
+    clipboard.writeText(text)
+    service.promptCopied(text.length)
+    return text.length
+  })
+  handleData('readAnswer', askInputs.readAnswer, (service, ...input) => service.readAnswer(...input))
+  handleData('removeAnalysis', askInputs.analysis, (service, ...input) => service.removeAnalysis(...input))
+  handleData('restoreAnalysis', askInputs.analysis, (service, ...input) => service.restoreAnalysis(...input))
   handleData('getReality', nothing, (service) => service.getReality())
   handleData('workOutReality', nothing, (service) => service.workOutReality())
   handleData('addAccount', z.tuple([text, z.enum(REGION_IDS)]), (service, ...input) => service.addAccount(...input))

@@ -446,3 +446,38 @@ export const reality = sqliteTable('reality', {
   /** How many games there were to read, also those that could not be read. */
   found: integer('found').notNull(),
 })
+
+/** What an AI wrote about two teams, as it was read. spec: ASK-005 */
+export const aiAnalysis = sqliteTable(
+  'ai_analysis',
+  {
+    ...base,
+    ownTeamId: text('own_team_id')
+      .notNull()
+      .references(() => team.id),
+    /** The enemy. */
+    teamId: text('team_id')
+      .notNull()
+      .references(() => team.id),
+    createdAt: integer('created_at').notNull(),
+    /** Stored games of the five of each team in their roles. */
+    gamesUs: integer('games_us').notNull(),
+    gamesThem: integer('games_them').notNull(),
+    /** Stored games of everybody in both teams, to tell how many came since. */
+    stored: integer('stored').notNull(),
+    /** JSON, like the answer: which questions were ticked. */
+    asked: text('asked').notNull(),
+    /** The own question, '' without one. */
+    question: text('question').notNull(),
+    answer: text('answer').notNull(),
+  },
+  (t) => [index('ai_analysis_teams').on(t.ownTeamId, t.teamId)],
+)
+
+/** What is ticked and typed for the next prompt, in one row. spec: ASK-002.S1 */
+export const aiAsk = sqliteTable('ai_ask', {
+  ...base,
+  /** JSON */
+  asked: text('asked').notNull(),
+  question: text('question').notNull(),
+})

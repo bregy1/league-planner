@@ -6,6 +6,7 @@ import { sameRiotId, type Role } from '../core/match'
 import type { RegionId } from '../core/regions'
 import { parseRiotId } from '../core/rules'
 import { isDay, type TeamInput, type TeamKind, type TeamMatch } from '../core/team'
+import { removeAnalysesOf } from './ask'
 import { moveSeen, withRanks, type AccountRow } from './ranks'
 import { account, accountRank, fixture, mastery, match, matchCourse, matchPlayer, matchRaw, rankSeen, syncJob, team, teamAccount, teamPlayer } from './schema'
 
@@ -267,6 +268,7 @@ export function createTeamStore(db: Db, changed: () => void, season: () => numbe
         tx.delete(teamAccount).where(inArray(teamAccount.playerId, players)).run()
         tx.delete(teamPlayer).where(eq(teamPlayer.teamId, teamId)).run()
         // spec: MATCH-005.S3 — its matches stay, with its name.
+        removeAnalysesOf(tx, teamId)
         const name = tx.select({ name: team.name }).from(team).where(eq(team.id, teamId)).get()?.name
         if (name !== undefined) tx.update(fixture).set({ teamId: null, teamName: name, updatedAt: at }).where(eq(fixture.teamId, teamId)).run()
         tx.delete(team).where(eq(team.id, teamId)).run()

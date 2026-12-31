@@ -204,3 +204,13 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-223 | Seen ranks stay when an account changes its region or is connected to another Riot ID, move along when two rows turn out to be one account, and are deleted with an unused account of a team | They belong to the row the player sees | Small |
 | A-224 | A rank stored before this version counts for the year it was fetched in, at most the season of the known patch | A migration has nothing else to go by | Small |
 | A-225 | After the change to this version the ranks of all team accounts are asked for once more (two requests an account) | Without a number of games the reset of 6 January could not be seen | Small |
+| A-230 | The AI analysis is for the own team and one enemy team, both shown; with one team or two enemies the part says so | The prompt speaks of "us" and "them" | Small |
+| A-231 | The prompt has per player the three champions most played in the role, with all their labels except "ranged", "melee" and "little CC" | Short prompts get better answers, and these three labels tell a Diamond player nothing | Small |
+| A-232 | The prompt is about the live match against that team, else the next one, else the last one. A game counts as played with a result or all ten picks; the days are named only while the match is ahead | What is half drafted is not played yet | Small |
+| A-233 | "Our results into their champions" are the games of our player against a lane opponent of the same role that their player of that role has played | As in the preview | Small |
+| A-234 | In the own question and in own labels a substitute becomes "our Top substitute", and names of other teams and their players "another team" and "a player" | No known name leaves the PC, also none of a third team | Small |
+| A-235 | A pasted answer is checked against the questions ticked at that moment. Longer texts are cut with "…", and of a list the first five entries count | An AI that writes a little too much should not be refused | Small |
+| A-236 | Beside a champion stand the stored games of the player named, for a ban else of anybody of theirs, in a win condition of ours first | "What the stored matches say about it" | Small |
+| A-237 | The head counts the games of the five in their roles; "new games since" counts those of everybody in both teams | Another line-up must not look like new games | Small |
+| A-238 | A deleted analysis can be brought back while the part stays open; a sixth one of a pair drops the oldest | "Until the page is left" (ASK-005.S1) | Small |
+| A-239 | The ticked questions and the own question are kept once, for all pairs of teams | ASK-002.S1 speaks of one choice | Small |
