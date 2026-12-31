@@ -3,7 +3,7 @@
 ## ADDED
 
 ### MATCH-013 Live match
-- **Status:** draft · **Priority:** MVP · **Since:** CR-0040
+- **Status:** approved · **Priority:** MVP · **Since:** CR-0040
 - **Requirement:** WHILE a match is set live, THE SYSTEM SHALL show it at the top of the sidebar of the area Team, from where one click opens its draft as it was left.
 - **Rationale:** The boss, 2026-12-31: "for easy access and to continue, in case other data was looked at".
 - **Scenarios:**
