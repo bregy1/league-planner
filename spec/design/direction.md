@@ -13,11 +13,12 @@ It looks and works like an engineering tool (a log viewer, a monitoring console)
    | Area | Group | Pages |
    |---|---|---|
    | Solo | Analyse | Profile, Statistics |
-   | Solo | Champions | Champion pool (with learning plan), Counter pick |
+   | Solo | Champions | Champion pool (with learning plan), Counter pick, Blind pick |
    | Solo | In game | Live game (the group comes with it, A-103) |
    | Solo | Me | Reality check |
-   | Team | Prepare | Teams, Face-off, Matches |
-   | Team | Set up | Library with the champion labels |
+   | Team | Live | Live match, only while one is set live (MATCH-013) |
+   | Team | Prepare | Teams, Face-off, Synergies, Matches |
+   | Team | Library | Champion labels, How it is calculated |
 
    Every page has a symbol and a colour (`tokens.md`). Symbol, name and colour are the same in the sidebar and at the top of the page, so one look says where I am (SET-012). What opens inside a page, such as a champion, gets no entry of its own: the top says "Champion pool › Ahri", with a way back (STAT-015).
 

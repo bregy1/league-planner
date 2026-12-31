@@ -1,0 +1,249 @@
+/* The part "AI analysis" of SCR-facts, after spec/design/mockups/ai-analysis.html. Its names begin with "ask-". spec: ASK */
+.ask {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ask > p {
+  margin: 0;
+}
+.ask > .said:empty {
+  display: none;
+}
+.ask-need {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 8px;
+}
+.ask-two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
+  align-items: start;
+  gap: 12px;
+}
+.ask-in {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 10px 12px;
+}
+.ask-in h3,
+.ask-win h3 {
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+  text-align: start;
+  border: 0;
+}
+.ask-in ul {
+  margin: 0;
+  padding-inline-start: 16px;
+}
+.ask-yes li::marker {
+  content: '✓  ';
+  color: var(--good);
+}
+.ask-no li::marker {
+  content: '✕  ';
+  color: var(--them-ink);
+}
+.ask-questions,
+.ask-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.ask-questions label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.ask-questions input {
+  height: auto;
+  accent-color: var(--accent);
+}
+.ask-own {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.ask pre {
+  max-height: 300px;
+  margin: 0;
+  padding: 8px 10px;
+  overflow: auto;
+  font: 400 12px/1.5 'IBM Plex Mono', monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--ground);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
+.ask textarea {
+  width: 100%;
+}
+.ask-error {
+  padding: 8px 10px;
+  border: 1px solid var(--bad);
+  border-radius: 3px;
+}
+.ask-error ul {
+  margin: 4px 0 0;
+}
+.ask-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--panel);
+  border-radius: 4px;
+}
+.ask-row .end {
+  margin-inline-start: auto;
+}
+.ask-fresh {
+  padding: 5px 8px;
+  border: 1px solid var(--mine);
+  border-radius: 3px;
+}
+/* What the AI wrote has a dashed edge, what the app says a frame: a shape, not only a colour. */
+.ask-ai {
+  padding-inline-start: 8px;
+  overflow-wrap: anywhere;
+  border-inline-start: 2px dashed var(--ink-mute);
+}
+.ask-summary {
+  font-size: 15px;
+}
+.ask-tag {
+  display: inline-block;
+  padding: 0 5px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+}
+.ask-tag.ai {
+  border-style: dashed;
+}
+.ask-who {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+}
+.ask-who svg {
+  align-self: center;
+  width: 13px;
+  height: 13px;
+}
+.ask-who.us {
+  color: var(--us-ink);
+}
+.ask-who.them {
+  color: var(--them-ink);
+}
+.ask-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+.ask-table th,
+.ask-table td {
+  padding: 6px 8px;
+  text-align: start;
+  vertical-align: top;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--line);
+}
+.ask-table th {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-dim);
+}
+.ask-table .c {
+  width: 24%;
+}
+.ask-table .p {
+  width: 17%;
+}
+.ask-table .a {
+  width: 22%;
+}
+.ask .champion {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: normal;
+}
+.ask .champion small {
+  display: block;
+  color: var(--ink-dim);
+}
+.ask-stored {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+}
+.ask-data {
+  display: inline-block;
+  padding: 0 6px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+}
+
+.ask-data.none {
+  color: var(--ink-dim);
+}
+.ask-same {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+}
+.ask-win {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 260px);
+  gap: 12px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.ask-win ul,
+.ask-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ask-win li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  margin-bottom: 3px;
+}
+/* The champion on one line, its games and whose they are below. */
+.ask-win li > .ask-stored,
+.ask-win li > .ask-data {
+  flex-basis: 100%;
+}
+.ask-list li {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.ask-list li.gone {
+  grid-template-columns: 1fr auto;
+  color: var(--ink-dim);
+}
+.ask-list .ask-row {
+  flex-wrap: nowrap;
+  justify-content: end;
+}

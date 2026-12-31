@@ -49,6 +49,19 @@ const id = z.string().max(100)
 /** Longer than anything allowed, so that the core can say what is wrong with it. */
 const text = z.string().max(1_000)
 
+const lineup = z.array(id).max(500)
+/** spec: ASK-002, ASK-003 — a pasted text may be far too long here, so that the core can say so. */
+export const askInputs = {
+  getAsk: z.tuple([id, lineup]),
+  setAsk: z.tuple([
+    z.strictObject({ bans: z.boolean(), firstPicks: z.boolean(), winConditions: z.boolean(), practise: z.boolean() }),
+    z.string().max(1_000),
+  ]),
+  prompt: z.tuple([id, lineup, z.boolean()]),
+  readAnswer: z.tuple([id, lineup, z.string().max(20_000_000)]),
+  analysis: z.tuple([id]),
+}
+
 /** spec: ACC-016 */
 export const linkInputs = {
   account: z.tuple([id]),

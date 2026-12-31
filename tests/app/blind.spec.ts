@@ -107,9 +107,24 @@ test('@spec CNTR-017.S1 CNTR-017.S3 CNTR-017.S4 my main role, no pick entered, a
   await expect(lead(page).locator('dt')).toHaveText(['Picked blind', 'You on it', 'Total'])
   const parts = lead(page).locator('dd strong')
   expect(await numberIn(parts.nth(2))).toBeCloseTo((await numberIn(parts.nth(0))) + (await numberIn(parts.nth(1))), 6)
-  await expect(lead(page)).toContainText('No second good blind pick.')
+  const next = lead(page).locator('.next')
+  await expect(next).toContainText('Syndra')
+  await expect(next.locator('.verdict')).toHaveText('ok')
   await expect(page.getByRole('status').filter({ hasText: /^Ahri, / })).toHaveCount(1)
   await shoot(app, page, 'blind-en')
+  await fits(page)
+})
+
+test('@spec CNTR-017.S4 the best total is recommended, also when another one is countered less', async () => {
+  const { app, page } = await open()
+  // Ahri is countered least, but far behind into Wukong.
+  await pick(page, 'Jungle', 'Wukong')
+  await expect(lead(page).locator('.who1 strong')).toHaveText('Syndra')
+  await expect(lead(page).locator('.who1 .verdict')).toHaveText('ok')
+  await expect(lead(page)).toContainText('even into Wukong')
+  await expect(lead(page)).toContainText('No second good blind pick.')
+  await expect(names(page)).toHaveText(['Syndra', 'Ahri', 'LeBlanc'])
+  await shoot(app, page, 'blind-total-en')
   await fits(page)
 })
 
@@ -158,14 +173,14 @@ test('@spec CNTR-017.S2 their picks count with a column each, my lane is not off
 })
 
 test('@spec CNTR-017.S5 with nothing safe it says so, advises to pick late and names the one that loses least', async () => {
-  const { app, page } = await open()
+  const { app, page } = await open({ games: many(12, 6, LEBLANC) })
   await pick(page, 'Jungle', 'Wukong')
   await expect(lead(page)).toContainText('No good blind pick in your pool for Mid. Pick late.')
   await expect(lead(page)).toContainText('Loses least:')
-  // The highest total, although Ahri stands above it.
-  await expect(lead(page).locator('.champion')).toHaveText('Syndra')
-  await expect(names(page)).toHaveText(['Ahri', 'Syndra', 'LeBlanc'])
-  await expect(lead(page)).toContainText('even into Wukong')
+  await expect(lead(page).locator('.champion')).toHaveText('LeBlanc')
+  await expect(lead(page).locator('.verdict')).toHaveText('wait')
+  await expect(names(page)).toHaveText(['LeBlanc'])
+  await expect(lead(page)).toContainText('good into Wukong')
   await expect(lead(page).locator('dt')).toHaveCount(0)
   await expect(page.locator('.blindList tr.best')).toHaveCount(0)
   await shoot(app, page, 'blind-none-en')

@@ -1,6 +1,6 @@
 # CR-0048 Choose seasons
 
-- **Type:** change · **Status:** approved · **Opened:** 2026-12-31
+- **Type:** change · **Status:** verified · **Opened:** 2026-12-31
 - **Intent:** The player chooses one season or several together as the period of a page.
 
 ## Why
@@ -43,3 +43,4 @@ The boss, 2026-12-28: choose one season or several, like the accounts. It become
 ## History
 
 - 2026-12-31 opened and approved: on the roadmap since 2026-12-28 as "small, fits between any two slices"; the night's order was "just keep on working, also with next steps"
+- 2026-12-31 verified

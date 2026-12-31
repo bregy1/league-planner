@@ -98,6 +98,12 @@ export async function launch(folder: string, riotUrl?: string): Promise<Running>
   env.LTP_HIDDEN = '1'
   if (riotUrl) for (const name of ['RIOT', 'DATA_DRAGON', 'OPGG', 'LOLALYTICS', 'COMMUNITY_DRAGON']) env[`LTP_${name}_URL`] = riotUrl
   const app = await _electron.launch({ args: ['.', `--user-data-dir=${folder}`, `--proxy-server=${guard.url}`], env })
+  // No test may open a page or a folder on the PC of whoever runs it. One that looks at it puts its own in place.
+  await app.evaluate(({ shell }) => {
+    shell.openExternal = async () => {}
+    shell.openPath = async () => ''
+    shell.showItemInFolder = () => {}
+  })
   const output: string[] = []
   app.process().stdout?.on('data', (text) => output.push(String(text)))
   app.process().stderr?.on('data', (text) => output.push(String(text)))

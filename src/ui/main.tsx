@@ -19,6 +19,7 @@ import './live.css'
 import './blind.css'
 import './lanes.css'
 import './maths.css'
+import './ask/ask.css'
 
 // spec: SET-014
 const report = (error: unknown, fatal = false) => {

@@ -108,7 +108,7 @@ Which champions go together, what answers them, and what does our team lack?
   - **S2** Given one player only who can protect, then the row is marked, in words too.
 
 ### SYN-010 Synergies in our picks
-- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Status:** approved · **Priority:** MVP · **Since:** —
 - **Requirement:** WHILE a role of ours is open in a draft, THE SYSTEM SHALL add the points together with our picks to the advice of DRAFT-012, each part at most 1 point, and prefer among champions within 2 points the one that fills a gap or meets a label rule.
 - **Rationale:** The boss, 2026-12-31: "if we picked almost no cc in our team, our 5th pick is also recommended to be 'leona support' since it has tons of cc we lack".
 - **Scenarios:**
@@ -116,16 +116,19 @@ Which champions go together, what answers them, and what does our team lack?
   - **S2** Given Leona is 3 points behind, then the order stays, and the gap is a remark.
   - **S3** Given a reason from a rule, then it says "your rule" or "guides agree", never that it was measured.
   - **S4** Given two of our picks, then the row shows the points with each of them.
-  - **S5** Given no champion is ahead by 2.5 points, then DRAFT-013 holds as before; synergies alone never make a recommendation.
+  - **S5** Given a champion, then it is only named as the pick when it is ahead by 2.5 points with the points of the synergies and without them; synergies alone never make a recommendation (DRAFT-013).
+  - **S6** Given nothing is loaded about a pair, then the average of the two champions' labels counts, and the part says "by labels"; without that either, the pair counts 0 and nothing is said.
 - **Depends on:** DRAFT-012, DRAFT-013, SYN-002, SYN-005, SYN-007
 
 ### SYN-011 What would fit for them
-- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Status:** approved · **Priority:** MVP · **Since:** —
 - **Requirement:** THE SYSTEM SHALL say for the champions they probably take next how well each goes with their picks and against ours, and mark the best one.
 - **Rationale:** The boss, 2026-12-31: "also for enemies, for synergies they might pick".
 - **Scenarios:**
   - **S1** Given their open support plays Nami and Leona, then each row has its chance, its points with their picks and its points into ours, and the highest sum has the mark "best for them".
   - **S2** Given this mark, then the chance does not change: it follows what the player plays (DRAFT-015), until a test shows that what fits is picked more often.
+  - **S3** Given nothing is loaded about one of their pairs, then SYN-010.S6 holds for them as well.
+  - **S4** Given they have not picked yet, or no row is ahead of the others by a whole point, then no row has the mark.
 - **Depends on:** DRAFT-015, SYN-002
 
 ## Out of scope

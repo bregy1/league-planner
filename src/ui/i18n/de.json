@@ -630,7 +630,7 @@
   "blindPick.verdict.few": "zu wenige Spiele",
   "blindPick.verdict.none": "nicht geladen",
   "blindPick.column.verdict": "Urteil",
-  "blindPick.column.verdict.meaning": "Unter 35 % gekontert: blind. Ab 65 %: warten. Innerhalb eines Urteils steht das beste Total zuerst.",
+  "blindPick.column.verdict.meaning": "Unter 35 % gekontert: blind. Ab 65 %: warten.",
   "blindPick.column.chance": "Gekontert",
   "blindPick.column.chance.meaning": "Wie wahrscheinlich ein klarer Konter dagegen gepickt wird, von jemandem mit sieben Champions.",
   "blindPick.column.blind": "Blind gepickt",
