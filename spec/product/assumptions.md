@@ -165,3 +165,4 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-159 | Pairs are worked out with 2,000 games as half weight, and one part of the advice from them is at most 1 point | Real pairs lie about 1 point apart; both numbers are easy to change | Small |
 | A-160 | Two label rules come with the app: somebody who starts fights against long range, somebody who protects against somebody who starts fights | The only two on which the guides agree; the others can be added as own rules | Small |
 | A-161 | Champion labels are changed in one click each and kept at once, without a save button | It is quick, and every change can be taken back | Small |
+| A-164 | The log keeps two files of 2 MB, five crash files and names nobody. Copied for an AI are the last 300 lines | Enough for several hours, small enough to paste, nothing private leaves the PC | Small |
