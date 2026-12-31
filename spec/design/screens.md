@@ -36,6 +36,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 | SCR-matches | Matches | MATCH | Sidebar, area Team, group "Prepare" |
 | SCR-match | One match with its drafts | MATCH, DRAFT, SCOUT | SCR-matches; "Open the match" on SCR-facts |
 | SCR-synergies | Synergies | SYN | Sidebar, area Team, group "Prepare" (planned) |
+| SCR-maths | How it is calculated | SET | Sidebar, area Team, group "Library" (planned) |
 | SCR-settings | Settings | SET | Right end of the status bar |
 | SCR-storage | Change storage folder (dialog) | SET | SCR-settings, message about missing data |
 
@@ -224,6 +225,15 @@ Planned with the area SYN, not built yet.
   - **nothing stands out:** a sentence above the list; the ten pairs are there all the same
   - **no own team:** "Our players" says what is missing, with a button to SCR-teams
   - **offline:** same as default, with the patch of the numbers
+
+### SCR-maths How it is calculated
+Planned with CR-0046, not built yet.
+- **Purpose:** where does this number come from, and how sure is it?
+- **Reached from:** the sidebar, area Team, heading "Library"
+- **Requirements:** SET-018, SET-019
+- **States:**
+  - **default:** five topics to choose from; the chosen one with question, formula, worked example and fixed numbers
+  - **offline, no account, no team:** same as default
 
 ### SCR-labels Champion labels
 - **Purpose:** what does the app think each champion can do, and is it right?
