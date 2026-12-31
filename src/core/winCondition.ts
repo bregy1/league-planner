@@ -23,7 +23,7 @@ export const FIRST_DRAKE = {
   ],
 } as const
 /** From so many points on, with better matchups, somebody can carry a game alone. */
-const CAN_CARRY = 4
+export const CAN_CARRY = 4
 /** A player is only judged with own results, or with public numbers against so many of the five. */
 const ENOUGH_MATCHUPS = 3
 /** And the best of a side is only named when so many of it can be judged, or all there are. */

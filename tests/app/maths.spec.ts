@@ -17,7 +17,7 @@ test.afterEach(async () => {
   riot.close()
 })
 
-const TOPICS = ['pool', 'counters', 'blind', 'bans', 'pick'] as const
+const TOPICS = ['pool', 'counters', 'blind', 'bans', 'pick', 'lanes'] as const
 
 /** The app with a key and nothing else, and no internet from then on. */
 async function open(): Promise<{ app: ElectronApplication; page: Page }> {
@@ -70,6 +70,9 @@ test('@spec SET-018.S2 SET-019.S1 SET-019.S2 SET-019.S3 the steps show their num
   await expect(number('ahead').getByRole('rowheader')).toHaveText(`${AHEAD} points`)
   await expect(number('matchups')).toContainText('study')
   await expect(page.locator('.steps tbody tr').last().locator('td.number')).toHaveText('Ahri')
+  await topic(page, 'lanes').click()
+  await expect(row(say('maths.lanes.s.call')).locator('td.number')).toHaveText(say('laneMap.call.hard-winning'))
+  await expect(number('volatile').getByRole('rowheader')).toHaveText('× 1.5 · × 1.25')
 })
 
 test('@spec SET-018 SET-019 nothing is cut off in either size and either language', async () => {

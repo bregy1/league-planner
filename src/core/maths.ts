@@ -6,20 +6,23 @@ import { BEHIND, blindPicks } from './blindPick'
 import { compareTeams, mean, MUCH, NEW_CHAMPION, ONE_TRICK, POINTS_PER_GAME, QUARTER, RANGE, sideOf, withoutStrength, WORTH, type CompareInput, type ComparePlayer } from './compare'
 import { createCounters, edgeOf, mergeEdges, ownBase, POINTS, PULL_OWN, PULL_PUBLIC, SHARE, strengths, type ChampionStat, type StoredValue } from './counters'
 import type { Fixture } from './fixture'
+import { CALL, ENOUGH as LANE_ENOUGH, laneState, laningOf, PULL as LANE_PULL, SHOVES, VOLATILE, type LaneSum } from './laning'
 import type { Role } from './match'
 import { estimateOf, HALF_LIFE, NEW_DEDUCTION, newDeduction, PULL, startOf, weigh, type PoolMember } from './pool'
 import { Z, type Game } from './stats'
 import { FEW_IN_ROLE } from './team'
 import { ENOUGH, FEW, TIE, type Champion } from './types'
+import { CAN_CARRY, DRAKES, FIRST_DRAKE, LANES_WON } from './winCondition'
 
-export const TOPICS = ['pool', 'counters', 'blind', 'bans', 'pick'] as const
+export const TOPICS = ['pool', 'counters', 'blind', 'bans', 'pick', 'lanes'] as const
 export type Topic = (typeof TOPICS)[number]
 
 /**
  * How a number is shown. int: whole. one, two: so many digits. points, fine: in win rate points with a sign, one or two
  * digits. wr: a win rate in percent. chance: 0 to 1, as percent. name: a champion. verdict: the words of a ban.
+ * lane: words of the lane map. factor: as short as it is.
  */
-export type As = 'int' | 'one' | 'two' | 'points' | 'fine' | 'wr' | 'chance' | 'name' | 'verdict' | 'source' | 'blindWord'
+export type As = 'int' | 'one' | 'two' | 'points' | 'fine' | 'wr' | 'chance' | 'name' | 'verdict' | 'source' | 'blindWord' | 'lane' | 'factor'
 export interface Num {
   v: number | string
   as: As
@@ -50,6 +53,7 @@ const name = num('name')
 const verdict = num('verdict')
 const from = num('source')
 const blindSaid = num('blindWord')
+const lane = num('lane')
 const step = (id: string, goes: Step['in'], ...out: Num[]): Step => ({ id, in: goes, out })
 
 /** Fixed, so that the examples are the same on every day. */
@@ -68,6 +72,8 @@ const SYLAS = champion(517, 'Sylas')
 const LEESIN = champion(64, 'Lee Sin')
 const JINX = champion(222, 'Jinx')
 const CAITLYN = champion(51, 'Caitlyn')
+const DARIUS = champion(122, 'Darius')
+const KAYLE = champion(10, 'Kayle')
 const CHAMPIONS = new Map([AHRI, ORIANNA, SYNDRA, YASUO, VIKTOR, ZED, SYLAS, LEESIN, JINX, CAITLYN].map((each) => [each.id, each]))
 
 /** So many games on a champion, the wins first. All are invented. */
@@ -271,7 +277,39 @@ function pick(): Example {
   }
 }
 
-export const EXAMPLES: Record<Topic, () => Example> = { pool, counters, blind, bans, pick }
+/** spec: SET-018.S6 — one lane of the map in the draft, and what it is worth. */
+function lanes(): Example {
+  const [ours, theirs] = [
+    { championId: DARIUS.id, role: 'TOP', games: 80, won: 34, lost: 16, ahead: 250 },
+    { championId: KAYLE.id, role: 'TOP', games: 60, won: 8, lost: 24, ahead: -240 },
+  ] satisfies [LaneSum, LaneSum]
+  // All tops of 4,000 matches. Every lane that is won clearly is lost clearly by somebody.
+  const all = { games: 8_000, won: 1_440, lost: 1_440, ahead: 0 }
+  const rest = (key: keyof typeof all) => all[key] - ours[key] - theirs[key]
+  const sums: LaneSum[] = [ours, theirs, { championId: 0, role: 'TOP', games: rest('games'), won: rest('won'), lost: rest('lost'), ahead: rest('ahead') }]
+  const laning = laningOf(sums, new Map([[KAYLE.id, new Set(['scales'] as const)]]))
+  const found = laneState(laning, 'TOP', { TOP: DARIUS.id }, { TOP: KAYLE.id })
+  const [mine, other] = [ours, theirs].map(({ championId }) => laning.value(championId, 'TOP')) as [ReturnType<typeof laning.value>, ReturnType<typeof laning.value>]
+  const chances = found.chance!
+  const seen = (id: string, of: Champion, sum: LaneSum, value: number) =>
+    step(id, { champion: name(of.name), won: int(sum.won), lost: int(sum.lost), games: int(sum.games), pull: int(LANE_PULL.won) }, points((100 * (sum.won - sum.lost)) / sum.games), points(100 * value))
+  return {
+    champion: DARIUS,
+    steps: [
+      seen('value', DARIUS, ours, mine.diff!),
+      seen('value', KAYLE, theirs, other.diff!),
+      step('difference', { ours: points(100 * mine.diff!), theirs: points(100 * other.diff!) }, points(found.difference!)),
+      step('often', { games: int(all.games / 2) }, chance(laning.often.TOP)),
+      step('split', { often: chance(laning.often.TOP), difference: points(found.difference!) }, chance(chances.us / 100), chance(chances.them / 100)),
+      step('call', { gap: int(chances.us - chances.them), hard: int(CALL.hard) }, lane(`call.${found.call}`)),
+      step('prio', { ours: points(mine.ahead!), theirs: points(other.ahead!) }, lane(`shoves.${found.shoves.value}`)),
+      step('label', { champion: name(KAYLE.name) }, lane(`outscales.${found.outscales.value}`)),
+      step('worth', {}, wr(LANES_WON[0])),
+    ],
+  }
+}
+
+export const EXAMPLES: Record<Topic, () => Example> = { pool, counters, blind, bans, pick, lanes }
 
 /** measured: tested with stored matches. study: from a study, ours or another. judgement: chosen. */
 export type Sure = 'measured' | 'study' | 'judgement'
@@ -331,6 +369,17 @@ export const FIXED: Record<Topic, Fixed[]> = {
     fix('matchups', 'study', { a: int(MATCHUP_PULL.lane), b: int(MATCHUP_PULL.botSupport), c: int(MATCHUP_PULL.jungle), d: int(MATCHUP_PULL.other) }),
     fix('chance', 'measured', { a: int(GUESS_HALF_LIFE / DAY), b: int(ELSE) }),
     pull,
+  ],
+  lanes: [
+    fix('lanePull', 'measured', { a: int(LANE_PULL.won) }),
+    fix('laneFew', 'judgement', { a: int(LANE_ENOUGH) }),
+    fix('laneCall', 'judgement', { a: int(CALL.winning), b: int(CALL.hard) }),
+    fix('shoves', 'measured', { a: int(SHOVES) }),
+    fix('volatile', 'measured', { a: num('factor')(VOLATILE.TOP!), b: num('factor')(VOLATILE.BOTTOM!) }),
+    fix('lanesWon', 'measured', { a: int(LANES_WON[0]), b: int(LANES_WON[1]), c: int(LANES_WON[2]) }),
+    fix('drakes', 'measured', { a: int(DRAKES[2]), b: int(DRAKES[3]), c: int(DRAKES[4]) }),
+    fix('firstDrake', 'measured', { a: num('factor')(FIRST_DRAKE.weights.BOTTOM), b: num('factor')(FIRST_DRAKE.weights.JUNGLE), c: num('factor')(FIRST_DRAKE.weights.MIDDLE) }),
+    fix('carry', 'judgement', { a: int(CAN_CARRY) }),
   ],
 }
 
