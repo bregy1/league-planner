@@ -272,6 +272,58 @@ export const publicLoad = sqliteTable(
   (t) => [uniqueIndex('public_load_what').on(t.source, t.championId, t.role)],
 )
 
+/** spec: SYN-003 — a pair as it was answered for `championId`. Asked the other way round it has a row of its own. */
+export const synergyStat = sqliteTable(
+  'synergy_stat',
+  {
+    ...base,
+    source: text('source').$type<PublicSource>().notNull(),
+    patch: text('patch').notNull(),
+    championId: integer('champion_id').notNull(),
+    role: text('role').$type<Role>().notNull(),
+    partnerId: integer('partner_id').notNull(),
+    partnerRole: text('partner_role').$type<Role>().notNull(),
+    games: integer('games').notNull(),
+    wins: integer('wins').notNull(),
+  },
+  (t) => [uniqueIndex('synergy_stat_pair').on(t.championId, t.role, t.partnerId, t.partnerRole)],
+)
+
+/** spec: SYN-003 — what was asked for, and when. */
+export const synergyLoad = sqliteTable(
+  'synergy_load',
+  {
+    ...base,
+    championId: integer('champion_id').notNull(),
+    role: text('role').$type<Role>().notNull(),
+    partnerRole: text('partner_role').$type<Role>().notNull(),
+    askedAt: integer('asked_at').notNull(),
+    /** Empty while the source never had an answer. */
+    loadedAt: integer('loaded_at'),
+    patch: text('patch'),
+    /** spec: SYN-003.S5 — since when a newer patch answers with too few games to replace the stored numbers. */
+    newerSince: integer('newer_since'),
+  },
+  (t) => [uniqueIndex('synergy_load_what').on(t.championId, t.role, t.partnerRole)],
+)
+
+/**
+ * spec: SYN-005 — the own rules, and a row for each rule that came with the app and was removed. Rows stay, so that
+ * several PCs can be brought together later.
+ */
+export const answerRule = sqliteTable('answer_rule', {
+  ...base,
+  they: text('they', { mode: 'json' }).$type<string[]>().notNull(),
+  we: text('we', { mode: 'json' }).$type<string[]>().notNull(),
+  deleted: yesNo('deleted'),
+})
+
+/** spec: SYN-007.S3 — the ID is the name of the check. */
+export const teamCheckState = sqliteTable('team_check', {
+  ...base,
+  off: yesNo('off'),
+})
+
 export const champion = sqliteTable('champion', {
   ...base,
   riotId: integer('riot_id').notNull().unique(),

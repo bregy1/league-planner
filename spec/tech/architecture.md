@@ -66,6 +66,9 @@ Every row has a UUID and `updated_at`, so that sharing in v2 needs no rebuild.
 | `champion_stat` | Role, champion, games and wins over everybody | no |
 | `public_load` | Source, champion, role, patch, games, when loaded and when last asked | no |
 | `synergy_stat` | Source, patch, two champions with roles, games, wins | no |
+| `synergy_load` | Champion, role, role of the partners, when last asked and answered, patch | no |
+| `answer_rule` | Own label rules, and which of the app's rules were removed | yes, shared in v2 |
+| `team_check` | Which checks of a team are switched off | yes |
 | `champion` | Name, picture, tags per patch | no |
 | `sync_job` | Matches that still have to be fetched, with the number of failed tries | no |
 | `rank_seen` | Per account, queue and season: the highest and the last rank seen, with their days, the games behind the last one (STAT-033) | yes |

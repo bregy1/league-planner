@@ -14,7 +14,7 @@ import { kits } from '../fakeSources'
 import { connect, dataFile, GOOD_KEY, launch, newFolder, startFakeRiot } from './helpers'
 
 const textsOf = (language: string) =>
-  Object.assign({}, ...['', '.teams', '.comparison', '.draft', '.analysis', '.labels', '.live', '.lanes', '.maths', '.ask'].map((area) => JSON.parse(readFileSync(`src/ui/i18n/${language}${area}.json`, 'utf8')) as object)) as Record<string, string>
+  Object.assign({}, ...['', '.teams', '.comparison', '.draft', '.analysis', '.labels', '.live', '.lanes', '.maths', '.ask', '.synergies'].map((area) => JSON.parse(readFileSync(`src/ui/i18n/${language}${area}.json`, 'utf8')) as object)) as Record<string, string>
 export const TEXTS = { en: textsOf('en'), de: textsOf('de') }
 /** A text of the app as the screen shows it, taken from its text files, so that a better wording breaks no test. */
 export function say(key: string, values: Record<string, string | number> = {}): string {
@@ -35,7 +35,7 @@ export async function choosePeriod(page: Page, period: 'days30' | 'days60' | 'se
 export const dayIn = (days: number) => addDays(dayOf(Date.now()), days)
 
 /** To the area "Team" and there to one of its pages. */
-export async function openTeamPage(page: Page, name: 'Teams' | 'Face-off' | 'Matches' | 'Champion labels' | 'How it is calculated') {
+export async function openTeamPage(page: Page, name: 'Teams' | 'Face-off' | 'Synergies' | 'Matches' | 'Champion labels' | 'How it is calculated') {
   await page.getByRole('group', { name: 'Area' }).getByRole('button', { name: 'Team', exact: true }).click()
   await page.getByRole('navigation', { name: say('nav.label') }).getByRole('button', { name, exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible()
@@ -174,7 +174,7 @@ export interface SeedTeam {
   inDays?: number | null
   players: SeedPlayer[]
   /** Games that two of the players played on one side, each in the own role. */
-  together?: { players: [string, string]; champions: [number, number]; games: number; wins: number }[]
+  together?: { players: string[]; champions: number[]; games: number; wins: number }[]
 }
 
 const solo = ({ tier, rank, leaguePoints }: NonNullable<FakePlayer['rank']>) => ({ solo: { tier, division: rank, points: leaguePoints } })

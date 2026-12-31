@@ -17,6 +17,7 @@ import { Advice } from './Advice'
 import { Chooser } from './Chooser'
 import { turnOf, withEntered, withEntry, withoutEntry, type Slot } from './entry'
 import { Face } from './Face'
+import { TeamLacks } from './Fits'
 import { Questions } from './Questions'
 import { Bans, Five, Substitutes } from './Sides'
 import type { OpenMatch } from './useMatch'
@@ -221,6 +222,7 @@ export function Draft(props: Props) {
               </div>
             </div>
           )}
+          <TeamLacks lacks={advice.lacks} ours={advice.places.us} />
           {gone.length > 0 && (
             <div className="goneBefore">
               <span>{t('match.goneBefore')}</span>

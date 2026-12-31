@@ -28,7 +28,7 @@ SYN-001 to SYN-005, SYN-007, SYN-008.
 ## Risks
 
 - OP.GG has only the ten most played partners in an answer. Rare pairs stay unknown, and the page says so.
-- About 160 requests for each patch for five players with eight champions each. One at a time with a pause, so about ten minutes in the background.
+- Up to 220 requests for each patch: eight champions for each of five players and fifteen of the pool, four each, fewer where they overlap. One at a time with a pause, so about ten minutes in the background.
 
 ## Other spec updates
 

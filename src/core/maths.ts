@@ -1,6 +1,6 @@
 // What the page "How it is calculated" shows: per topic one worked example and the fixed numbers. spec: SET-018, SET-019
 // Players and numbers are invented; every result comes from the functions the app itself calculates with.
-import { AHEAD, adviseDraft, ELSE, HALF_LIFE as GUESS_HALF_LIFE, INTO_NUMBERS, KNOWN, LIKELY, LISTED, MATCHUP_PULL, matchupsOf, STRONG, WORTH_A_BAN, type AdviceInput } from './advice'
+import { AHEAD, adviseDraft, ELSE, HALF_LIFE as GUESS_HALF_LIFE, INTO_NUMBERS, KNOWN, LIKELY, LISTED, MATCHUP_PULL, matchupsOf, PAIR_PART, STRONG, WORTH_A_BAN, type AdviceInput } from './advice'
 import { blindOf, blindRates, blindWord, counterChance, COUNTERED, ENOUGH as BLIND_ENOUGH, HIGHEST_OF_POOL, LIMITS, LUCK, POOL, PROTECT_FROM, spreadOf, USUAL } from './blind'
 import { BEHIND, blindPicks } from './blindPick'
 import { compareTeams, mean, MUCH, NEW_CHAMPION, ONE_TRICK, POINTS_PER_GAME, QUARTER, RANGE, sideOf, withoutStrength, WORTH, type CompareInput, type ComparePlayer } from './compare'
@@ -251,12 +251,18 @@ function pick(): Example {
     games: [
       {
         ...{ number: 1, first: 'them', result: null, notes: {} },
-        log: [YASUO, LEESIN].map(({ id }) => ({ kind: 'pick' as const, side: 'them' as const, champion: id })),
-        roles: { [YASUO.id]: ROLE, [LEESIN.id]: 'JUNGLE' },
+        // Two picks of theirs, and one of ours that the candidates go more or less well with.
+        log: [
+          ...[YASUO, LEESIN].map(({ id }) => ({ kind: 'pick' as const, side: 'them' as const, champion: id })),
+          { kind: 'pick' as const, side: 'us' as const, champion: SYLAS.id },
+        ],
+        roles: { [YASUO.id]: ROLE, [LEESIN.id]: 'JUNGLE', [SYLAS.id]: 'JUNGLE' },
       },
     ],
   }
-  const advice = adviseDraft({ ...advised(fixture), lanes: [{ role: ROLE, us, them: null }, { role: 'BOTTOM', us: null, them: bot }], values, strength, champions: CHAMPIONS, now: NOW })
+  const paired: Record<number, number> = { [AHRI.id]: 0.4, [SYNDRA.id]: -0.2 }
+  const synergy = { pair: (of: number) => (of in paired ? { points: paired[of]!, byLabels: false } : null), labels: () => new Set<string>(), off: new Set<never>(), rules: [] }
+  const advice = adviseDraft({ ...advised(fixture), synergy, lanes: [{ role: ROLE, us, them: null }, { role: 'BOTTOM', us: null, them: bot }], values, strength, champions: CHAMPIONS, now: NOW })
   const role = advice.picks.find((each) => each.role === ROLE)!
   const option = role.options.find(({ champion }) => champion.id === AHRI.id)!
   const against = (of: Role) => option.against.find(({ role }) => role === of)!.value!
@@ -269,7 +275,8 @@ function pick(): Example {
       step('lane', { enemy: name(YASUO.name) }, points(against(ROLE))),
       step('jungle', { enemy: name(LEESIN.name) }, points(against('JUNGLE'))),
       step('open', { one: name(likely[0]!.champion.name), first: chance(likely[0]!.chance), two: name(likely[1]!.champion.name), second: chance(likely[1]!.chance) }, points(against('BOTTOM'))),
-      step('value', { plays: points(option.plays!), strong: points(option.strong), lane: points(against(ROLE)), jungle: points(against('JUNGLE')), bot: points(against('BOTTOM')) }, points(option.value)),
+      step('pair', { ally: name(SYLAS.name) }, points(option.together[0]!.value)),
+      step('value', { plays: points(option.plays!), strong: points(option.strong), lane: points(against(ROLE)), jungle: points(against('JUNGLE')), bot: points(against('BOTTOM')), pair: points(option.together[0]!.value) }, points(option.value)),
       step('others', {}, points(option.others)),
       step('ahead', { value: points(option.value), others: points(option.others) }, points(option.ahead)),
       step('call', { ahead: points(option.ahead), needed: one(AHEAD) }, name(role.best?.champion.name ?? '')),
@@ -366,6 +373,7 @@ export const FIXED: Record<Topic, Fixed[]> = {
     fix('ahead', 'measured', { a: one(AHEAD) }),
     tie,
     fix('known', 'judgement', { a: int(KNOWN.games), b: int(KNOWN.fewGames), c: int(KNOWN.mastery) }),
+    fix('pairs', 'judgement', { a: int(PAIR_PART) }),
     fix('matchups', 'study', { a: int(MATCHUP_PULL.lane), b: int(MATCHUP_PULL.botSupport), c: int(MATCHUP_PULL.jungle), d: int(MATCHUP_PULL.other) }),
     fix('chance', 'measured', { a: int(GUESS_HALF_LIFE / DAY), b: int(ELSE) }),
     pull,

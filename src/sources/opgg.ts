@@ -91,6 +91,17 @@ export function createOpgg(fetch: Fetch, program: string, baseUrl = OPGG_URL) {
       const impossible = found.filter((record) => !isPossible(record)).map(({ opponentId }) => opponentId)
       return { patch: trends.win[0]!.version, records, impossible }
     },
+
+    /** The ten partners a champion plays most with in one other role. spec: SYN-003 */
+    async synergies(champion: { id: number; name: string }, role: Role, partnerRole: Role, request: Request = {}) {
+      const fields = ['data.synergies[].{champion_id,play,win,synergy_champion_id,synergy_position}']
+      const input = { champion: opggName(champion.name), my_position: laneOf(role), synergy_position: laneOf(partnerRole), desired_output_fields: fields }
+      const found = readSynergies(await call('lol_get_champion_synergies', input, request))
+      if (found.some(({ championId }) => championId !== champion.id)) throw new SourceError('unexpected')
+      const records = found.filter((record) => isPossible(record) && record.games > 0).map(({ partnerId, games, wins }) => ({ partnerId, games, wins }))
+      const impossible = found.filter((record) => !isPossible(record)).map(({ partnerId }) => partnerId)
+      return { records, impossible }
+    },
   }
 }
 
@@ -115,6 +126,26 @@ export function readLanes(text: string): LaneRecord[] {
     const records = list.matchAll(/\(("(?:[^"\\]|\\.)*"),(\d+),(\d+)\)/g)
     return [...records].map(([, name, games, wins]) => ({ role, name: String(parseJson(name!)), games: Number(games), wins: Number(wins) }))
   })
+}
+
+/**
+ * Like the answer about the lanes: first the names of the fields ("class Synergie: champion_id,…"), then the values,
+ * as Synergie(222,412,"SUPPORT",10654,5700). The order of the fields is read from the first part.
+ */
+export function readSynergies(text: string): { championId: number; partnerId: number; games: number; wins: number }[] {
+  // Where nobody plays the combination, the whole answer is an empty list (checked 2026-12-31).
+  if (text.trim() === '[]') return []
+  const fields = /^class Synergie: ([\w,]+)$/m.exec(text)?.[1]?.split(',')
+  const wanted = ['champion_id', 'synergy_champion_id', 'play', 'win'].map((field) => fields?.indexOf(field) ?? -1)
+  if (!fields || wanted.includes(-1)) throw new SourceError('unexpected')
+  const found = [...text.matchAll(/Synergie\(((?:"(?:[^"\\]|\\.)*"|[^"()])*)\)/g)].map(([, inside]) => {
+    const values = inside!.match(/"(?:[^"\\]|\\.)*"|[^",]+/g) ?? []
+    const [championId, partnerId, games, wins] = wanted.map((index) => (/^\d+$/.test(values[index] ?? '') ? Number(values[index]) : NaN))
+    if (values.length !== fields.length || [championId, partnerId, games, wins].some(Number.isNaN)) throw new SourceError('unexpected')
+    return { championId: championId!, partnerId: partnerId!, games: games!, wins: wins! }
+  })
+  if (found.length === 0) throw new SourceError('unexpected')
+  return found
 }
 
 export type Opgg = ReturnType<typeof createOpgg>

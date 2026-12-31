@@ -8,6 +8,9 @@ import { COUNTED_QUEUES, ROLES } from '../../src/core/match'
 import { PLANS } from '../../src/core/plan'
 import { BRINGS, TRAITS } from '../../src/core/traits'
 import { BUILT_IN } from '../../src/core/labels'
+import { BUILT_IN_RULES, DUO_QUEUES } from '../../src/core/synergy'
+import { TEAM_CHECKS } from '../../src/core/teamCheck'
+import { PARTS as SYNERGY_PARTS } from '../../src/ui/synergies/view'
 import { EXAMPLES, FIXED, TOPICS } from '../../src/core/maths'
 import { UNKNOWNS } from '../../src/ui/maths/Topic'
 import {
@@ -170,6 +173,18 @@ it('@spec NFR-INTL-001 every text key that is put together while running exists'
     ...['our-best', 'our-losing', 'lanes'].map((what) => `win.unknown.${what}`),
     'nav.labels',
     'nav.maths',
+    'nav.synergies',
+    ...SYNERGY_PARTS.map((part) => `syn.part.${part}`),
+    ...DUO_QUEUES.map((queue) => `syn.queue.${queue}`),
+    ...TEAM_CHECKS.flatMap((check) => [`syn.check.${check}`, `syn.check.${check}.said`]),
+    ...BUILT_IN_RULES.map(({ id }) => `syn.rule.said.${id}`),
+    ...['guides', 'own'].map((from) => `syn.rule.from.${from}`),
+    ...['stands', 'below', 'luck'].map((verdict) => `syn.duo.${verdict}`),
+    ...['cc', 'starts', 'front', 'range'].flatMap((check) => [`lacks.${check}`, `advice.gap.${check}`, `advice.bring.${check}`]),
+    ...['physical', 'magic'].map((kind) => `lacks.damage.${kind}`),
+    ...['solid', 'leaning', 'luck', 'few'].map((sure) => `syn.sure.${sure}`),
+    ...['nobody', 'noTeam', 'notYet', 'toCome', 'ours', 'none'].map((why) => `syn.empty.${why}`),
+    ...['they', 'we'].flatMap((side) => [`syn.rule.${side}.0`, `syn.rule.${side}.1`]),
     ...TOPICS.flatMap((topic) => [
       `maths.topic.${topic}`,
       `maths.question.${topic}`,
@@ -246,4 +261,8 @@ it('@spec DRAFT-008.S1 every fact has one part to stand out, in both languages',
 it('in German the percent sign has a space that never breaks, so it stays with its number', () => {
   const apart = Object.entries(de).filter(([, text]) => !text.startsWith('https://') && /[^\u00a0]%/.test(text))
   expect(apart).toEqual([])
+})
+
+it('in German the decimals have a point, like the numbers in the tables', () => {
+  expect(Object.entries(de).filter(([, text]) => /[0-9],[0-9]/.test(text))).toEqual([])
 })

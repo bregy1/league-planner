@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AHEAD, LIKELY, WORTH_A_BAN, type BanAdvice, type DraftAdvice, type Option, type RoleAdvice, type Step } from '../../core/advice'
+import { AHEAD, bestForThem, LIKELY, WORTH_A_BAN, type BanAdvice, type DraftAdvice, type Option, type RoleAdvice, type Step } from '../../core/advice'
 import { round } from '../../core/compare'
 import type { DraftPage, Fixture, FixtureGame, Side } from '../../core/fixture'
 import { laneState, type Laning, type Picks } from '../../core/laning'
@@ -8,7 +8,7 @@ import type { Role } from '../../core/match'
 import { CARE, reasonsOf, type Reason } from '../../core/reasons'
 import { FEW } from '../../core/stats'
 import type { ComparisonPage } from '../../core/team'
-import type { Champion } from '../../core/types'
+import type { Champion, OwnLabel } from '../../core/types'
 import { Artwork, Portrait } from '../Champion'
 import { Filled } from '../analysis/words'
 import { PlayerName } from '../comparison/PlayerName'
@@ -19,6 +19,7 @@ import { count, decimal, wholeNumber } from '../time'
 import { Tip } from '../Tip'
 import { points as mastery, Points } from '../values'
 import { addUp } from './entry'
+import { fitOf, TheirFit, Together } from './Fits'
 import { laneOf, placeOf } from './asked'
 import { blindOfGame, BlindRow, Comp, EARLY_KINDS, Kinds, LATE_KINDS, Protect, Strong } from './Phases'
 import { chances, counteredShare, percent, points, record, who } from './words'
@@ -47,7 +48,7 @@ interface PartProps extends Pick<Props, 'advice' | 'attempt' | 'locale'> {
 const MOST = { bans: 5, risks: 4, likely: 4, played: 3, close: 3 }
 
 /** What to do now, or what they do. spec: DRAFT-012 to DRAFT-015, DRAFT-018 to DRAFT-021 */
-export function Advice({ advice, page: { comparison, own, strongPatch }, fixture, turn, game, patch, onBlind, onPage, attempt, locale, laning, picks }: Props) {
+export function Advice({ advice, page: { comparison, own, strongPatch, ownLabels }, fixture, turn, game, patch, onBlind, onPage, attempt, locale, laning, picks }: Props) {
   const { t } = useTranslation()
   if (!comparison) {
     return (
@@ -71,7 +72,7 @@ export function Advice({ advice, page: { comparison, own, strongPatch }, fixture
       {turn.kind === 'ban' && turn.side === 'us' && <OurBan {...props} number={turn.number} chosen={game.blind} older={older} />}
       {turn.kind === 'ban' && turn.side === 'them' && <TheirBan {...props} />}
       {turn.kind === 'pick' && turn.side === 'them' && <TheirPick {...props} />}
-      {turn.kind === 'pick' && advice.picks.length > 0 && <OurPick {...props} laning={laning} picks={picks} />}
+      {turn.kind === 'pick' && advice.picks.length > 0 && <OurPick {...props} laning={laning} picks={picks} ownLabels={ownLabels} />}
       {turn.kind === 'pick' && lane}
     </>
   )
@@ -132,7 +133,7 @@ export function Whose({ role, side, player }: { role: Role; side: Side; player: 
 }
 
 /** spec: DRAFT-012, DRAFT-013 */
-function OurPick({ advice, comparison, attempt, locale, laning, picks }: PartProps & Pick<Props, 'laning' | 'picks'>) {
+function OurPick({ advice, comparison, attempt, locale, laning, picks, ownLabels }: PartProps & Pick<Props, 'laning' | 'picks'> & { ownLabels: OwnLabel[] }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState<Role | null>(null)
   const id = useId()
@@ -165,6 +166,7 @@ function OurPick({ advice, comparison, attempt, locale, laning, picks }: PartPro
                 <Whose role={role} side="us" player={player} />
                 <span>
                   <Mentioned text={unclear(t, row, player ? '{name}' : '', comparison)} place={{ player, role }} side="us" /> <When early={advice.early} role={role} locale={locale} />
+                  <Together row={row} lead={row.close[0]} own={ownLabels} locale={locale} />
                 </span>
               </div>
             )
@@ -188,6 +190,7 @@ function OurPick({ advice, comparison, attempt, locale, laning, picks }: PartPro
                   <small>
                     {[about, noNumbers(row)].filter(Boolean).join(' · ')} <LaneOfPick state={lane} />
                   </small>
+                  <Together row={row} lead={best} named own={ownLabels} locale={locale} />
                 </span>
                 <span className="value">{points(locale, best.ahead)}</span>
                 <button type="button" aria-label={t('advice.why.label', { champion: best.champion.name })} aria-expanded={isOpen} aria-controls={isOpen ? `${id}-${role}` : undefined} onClick={() => setOpen(isOpen ? null : role)}>
@@ -290,7 +293,9 @@ function Numbers({ id, role, option, options, player, advice, locale }: WhyProps
   const { t } = useTranslation()
   const { champion, games, wins, plays, strong, against, value, ahead } = option
   const [together, lead] = [round(value), round(ahead)]
-  const [playsShown, strongShown, ...enemies] = addUp([plays, strong, ...against.map((enemy) => enemy.value)], together)
+  const pairs = option.together
+  const [playsShown, strongShown, ...shown] = addUp([plays, strong, ...against.map((enemy) => enemy.value), ...pairs.map((each) => each.value)], together)
+  const [enemies, partners] = [shown.slice(0, against.length), shown.slice(against.length)]
   const foe = ({ role, picked, probably, expected }: Option['against'][number]) => {
     if (picked) return t('advice.why.against', { champion: picked.name, role: t(`role.${role}`) })
     const names = probably.slice(0, 2).map((each) => each.name)
@@ -326,6 +331,7 @@ function Numbers({ id, role, option, options, player, advice, locale }: WhyProps
       )}
       {part('strong', t('advice.why.strong'), strongShown)}
       {against.map((enemy, i) => part(enemy.role, foe(enemy), enemies[i]))}
+      {pairs.map((each, i) => part(`pair-${each.role}`, t(each.byLabels ? 'advice.why.pair.byLabels' : 'advice.why.pair', { champion: each.champion.name }), partners[i]))}
       {part('together', t('advice.why.together', { champion: champion.name }), together)}
       {part('others', ours(others), round(together - lead))}
       {part('ahead', t('advice.why.ahead', { champion: champion.name }), lead, true)}
@@ -445,6 +451,12 @@ function TheirPick({ advice, comparison, attempt, locale }: PartProps) {
           const { them, theirs } = laneOf(comparison, role)
           // Nearly as good a guess as the chances. spec: DRAFT-015.S4
           const most = theirs.filter(({ gone }) => !gone).toSorted((a, b) => b.games - a.games)[0]
+          const listed = named.length > 0 ? [...named.map(({ champion }) => champion), ...(most && most.games > 0 && !named.some(({ champion }) => champion.id === most.champion.id) ? [most.champion] : [])] : likely.slice(0, MOST.played).map(({ champion }) => champion)
+          const best = bestForThem(
+            listed.map((champion) => ({ champion, fit: fitOf(likely, champion) })),
+            advice.places.them.some(({ champion }) => champion !== null),
+          )
+          const fits = (champion: Champion) => <TheirFit fit={fitOf(likely, champion)} best={best === champion.id} locale={locale} />
           const games = ({ id }: Champion) => {
             const played = theirs.find(({ champion }) => champion.id === id)?.games
             const said = named.length > 0 && id === most?.champion.id ? 'advice.guess.mostPlayed' : 'advice.guess.games'
@@ -463,7 +475,7 @@ function TheirPick({ advice, comparison, attempt, locale }: PartProps) {
                   <li className="dim">{t('advice.guess.most')}</li>
                   {likely.slice(0, MOST.played).map(({ champion }) => (
                     <li key={champion.id}>
-                      <Portrait champion={champion} attempt={attempt} /> {champion.name} {games(champion)}
+                      <Portrait champion={champion} attempt={attempt} /> {champion.name} {games(champion)}{fits(champion)}
                     </li>
                   ))}
                 </ul>
@@ -471,13 +483,13 @@ function TheirPick({ advice, comparison, attempt, locale }: PartProps) {
                 <ul className="likely">
                   {named.map(({ champion, share }) => (
                     <li key={champion.id}>
-                      <Portrait champion={champion} attempt={attempt} /> {champion.name} {share} {games(champion)}
+                      <Portrait champion={champion} attempt={attempt} /> {champion.name} {share} {games(champion)}{fits(champion)}
                     </li>
                   ))}
                   <li className="dim">{t('advice.guess.else', { share: rest })}</li>
                   {most && most.games > 0 && !named.some(({ champion }) => champion.id === most.champion.id) && (
                     <li>
-                      <Portrait champion={most.champion} attempt={attempt} /> {most.champion.name} {games(most.champion)}
+                      <Portrait champion={most.champion} attempt={attempt} /> {most.champion.name} {games(most.champion)}{fits(most.champion)}
                     </li>
                   )}
                 </ul>

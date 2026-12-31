@@ -58,9 +58,9 @@ import type { DataDragon } from '../sources/dataDragon'
 import { SourceError } from '../sources/http'
 import type { Clock } from '../sources/limiter'
 import type { Riot, RiotAccount } from '../sources/riot'
-import type { CounterLoad, Wanted } from './counterLoad'
+import type { CounterLoad, Wanted, WantedPartner } from './counterLoad'
 import type { KeyStore } from './keyStore'
-import { isOwnShown, membersOfTeam, oftenPlayed, outstanding, withSolo, type RecordedAccount } from './roster'
+import { isOwnShown, knownChampions, membersOfTeam, oftenPlayed, outstanding, withSolo, type RecordedAccount, type Member } from './roster'
 import type { Sync } from './sync'
 import type { TeamLoad } from './teamLoad'
 
@@ -655,6 +655,41 @@ export async function wantedCounters(store: Store, strength: Strengths, now: num
   const team = (await store.teams.list()).find(({ kind }) => kind === 'own')
   if (team) wanted.push(...(await membersOfTeam(store, team)).flatMap(oftenPlayed))
   return [...new Map(wanted.map((each) => [`${each.championId} ${each.role}`, each])).values()]
+}
+
+/**
+ * The bounds of the pair questions, four for each champion: at most (15 + 5 × 8) × 4 = 220 a patch for a team of
+ * five, fewer where a champion is in both lists. spec: SYN-003.S1
+ */
+const PARTNERS_OF_PLAYER = 8
+const PARTNERS_OF_POOL = 15
+
+/**
+ * spec: SYN-003.S1, ADR-0003, A-272 — whose partners are loaded: the most played known champions of each player of
+ * the own team and the most played of the pool of the ticked accounts, those with the most games first. Never a
+ * champion that nobody of us plays.
+ */
+export async function wantedPartners(store: Store, strength: Strengths, now: number, members?: Member[] | null): Promise<WantedPartner[]> {
+  const ticked = (await store.accounts()).filter(({ removedAt, selected }) => removedAt === null && selected)
+  const games = await store.games(ticked.map(({ id }) => id))
+  const pool = games.length === 0 ? [] : (await membersOf(store, games, strength, now)).members
+  const most = <T extends { games: number }>(list: T[], count: number) => list.toSorted((a, b) => b.games - a.games).slice(0, count)
+  const found = most(
+    pool.flatMap(({ champion, role, games }) => (role === null ? [] : [{ championId: champion.id, role, games }])),
+    PARTNERS_OF_POOL,
+  )
+
+  // Whoever has the team already hands it over: it is read from all stored games.
+  const team = members === undefined ? (await store.teams.list()).find(({ kind }) => kind === 'own') : undefined
+  for (const member of members ?? (team ? await membersOfTeam(store, team) : [])) {
+    found.push(...most(knownChampions(member, await store.mastery(member.accounts.map(({ id }) => id))), PARTNERS_OF_PLAYER))
+  }
+  const once = new Map<string, { championId: number; role: Role }>()
+  for (const { championId, role } of found.sort((a, b) => b.games - a.games)) {
+    const key = `${championId} ${role}`
+    if (!once.has(key)) once.set(key, { championId, role })
+  }
+  return [...once.values()]
 }
 
 function toAccount({ id, name, tag, region, selected, notFound, ranks, level, icon, solo, queues }: RecordedAccount): Account {

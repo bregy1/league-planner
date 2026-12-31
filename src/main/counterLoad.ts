@@ -1,8 +1,9 @@
 import { edgeOf, strengths, type ChampionStat, type PublicValue, type Strengths } from '../core/counters'
 import { patchName } from '../core/rules'
-import type { Role } from '../core/match'
+import { ROLES, type Role } from '../core/match'
+import type { SynergyStat } from '../core/synergy'
 import { PUBLIC_SOURCES, type PublicSource } from '../core/types'
-import type { PublicLoad, Store } from '../data/store'
+import type { PublicLoad, Store, SynergyLoad } from '../data/store'
 import { SourceError } from '../sources/http'
 import type { Clock } from '../sources/limiter'
 import { createLoadLog, logError } from './log'
@@ -27,6 +28,12 @@ export interface Wanted {
   role: Role | null
 }
 
+/** spec: SYN-003 — a champion of ours whose partners are wanted. */
+export interface WantedPartner {
+  championId: number
+  role: Role
+}
+
 interface Parts {
   store: Store
   opgg: Opgg
@@ -34,6 +41,8 @@ interface Parts {
   clock: Clock
   /** Which champions need numbers now, the most important first. */
   wanted(strength: Strengths): Promise<Wanted[]>
+  /** Whose pairs are loaded after the counters, the most important first. spec: SYN-003.S1 */
+  partners?(strength: Strengths): Promise<WantedPartner[]>
   changed(): void
 }
 
@@ -46,8 +55,21 @@ interface Answer {
 }
 
 /** spec: CNTR-001, CNTR-002, CNTR-012 — one request at a time, over both sources together. */
-export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, changed }: Parts) {
+export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, partners = async () => [], changed }: Parts) {
   let stop: AbortController | undefined
+  /** The counters are what pages and the other loaders wait for; the pairs come after them. */
+  let phase: 'counters' | 'pairs' | null = null
+  let counted: Promise<void> = Promise.resolve()
+  let countersOver = () => {}
+  function counting(): void {
+    if (phase === 'counters') return
+    phase = 'counters'
+    counted = new Promise((resolve) => (countersOver = resolve))
+  }
+  function over(next: 'pairs' | null): void {
+    phase = next
+    countersOver()
+  }
   let again = false
   /** The enemy somebody is waiting for. spec: CNTR-001.S6 */
   let opened: Wanted | undefined
@@ -74,6 +96,16 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, chan
     return !values.some((value) => value.source === source && value.role === role && value.opponentRole !== role)
   }
 
+  /** Pairs: once for each patch; thin numbers again after three days; after a failure the next day. spec: SYN-003 */
+  function pairsDue({ askedAt, loadedAt, patch: had, newerSince }: SynergyLoad, patch: string): boolean {
+    const since = clock.now() - askedAt
+    // spec: SYN-003.S7, ADR-0003 — no question twice within a day, also when the patch changes its name.
+    if (since < DAY) return false
+    // spec: SYN-003.S5
+    if (newerSince !== null) return since >= OLD
+    return loadedAt !== null && loadedAt >= askedAt ? had !== patch : true
+  }
+
   /** spec: CNTR-002 */
   async function isDue(load: PublicLoad | undefined, patch: string | null): Promise<boolean> {
     if (!load) return true
@@ -88,6 +120,71 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, chan
     const resting = await silent()
     const faults = new Map<PublicSource, number>()
 
+    const currentPatch = async () => {
+      const version = (await store.sources()).find((each) => each.source === 'dataDragon')?.version
+      return version ? patchName(version) : null
+    }
+    /** Waits until the next question may be sent. */
+    async function pause(): Promise<void> {
+      const wait = lastSentAt + PAUSE - clock.now()
+      if (wait > 0) await clock.wait(Math.min(wait, PAUSE), signal)
+      lastSentAt = clock.now()
+    }
+    /** A question that failed. Returns whether the source has no numbers for this champion, which is no fault of it. */
+    async function failed(source: PublicSource, error: unknown, champion: boolean): Promise<{ sent: boolean; unknown: boolean }> {
+      signal.throwIfAborted()
+      if (!(error instanceof SourceError)) throw error
+      const { problem, sent } = error
+      loadLog.fail()
+      const count = (faults.get(source) ?? 0) + 1
+      faults.set(source, count)
+      if (!sent || problem === 'rejected' || problem === 'limit' || count >= MAX_FAULTS) resting.add(source)
+      // The source has no numbers for this champion. If it had them before, or says so again and again, it has changed.
+      const unknown = problem === 'notFound' && champion
+      if (!unknown || count >= MAX_FAULTS) await store.recordError(source, clock.now(), problem === 'notFound' ? 'unexpected' : problem)
+      return { sent, unknown }
+    }
+
+    /** The ten partners of a champion in one other role, once for each patch. spec: SYN-003 */
+    async function loadPartners(champion: { id: number; name: string }, role: Role, partnerRole: Role, listed: ReadonlyMap<number, unknown>) {
+      if (resting.has('opgg')) return
+      const patch = await currentPatch()
+      const before = (await store.synergyLoads()).find((load) => load.championId === champion.id && load.role === role && load.partnerRole === partnerRole)
+      if (patch === null || (before && !pairsDue(before, patch))) return
+      await pause()
+      const last = { loadedAt: null, patch: null, newerSince: null, ...before, championId: champion.id, role, partnerRole }
+      const keep = (change: Partial<SynergyLoad>, stats: SynergyStat[] | null = null) =>
+        store.saveSynergy({ ...last, askedAt: lastSentAt, ...change }, stats, clock.now())
+      // Counts from now on, even if the app is closed before the answer is there.
+      await keep({})
+      loadLog.begin()
+      loadLog.count()
+      try {
+        const { records, impossible } = await opgg.synergies(champion, role, partnerRole, { signal })
+        const stats = records
+          .filter(({ partnerId }) => listed.has(partnerId))
+          .map((record) => ({ championId: champion.id, role, partnerRole, patch, ...record }))
+        // spec: CNTR-012.S4 — in place of an impossible value, the stored one stays.
+        const stored = await store.synergyStats()
+        const own = stored.filter((stat) => stat.championId === champion.id && stat.role === role && stat.partnerRole === partnerRole)
+        const kept = own.filter((stat) => impossible.includes(stat.partnerId))
+        const now = clock.now()
+        const total = (list: { games: number }[]) => list.reduce((sum, { games }) => sum + games, 0)
+        // spec: SYN-003.S5 — just after a patch, a thin answer does not replace the stored one.
+        const newerSince = last.patch === null || last.patch === patch ? null : (last.newerSince ?? now)
+        if (newerSince !== null && total([...stats, ...kept]) * 2 < total(own) && now - newerSince < LONGEST_WAIT) await keep({ newerSince })
+        else await keep({ loadedAt: now, patch, newerSince: null }, [...stats, ...kept])
+        faults.delete('opgg')
+        await store.recordSuccess('opgg', now)
+      } catch (error) {
+        const { sent, unknown } = await failed('opgg', error, true)
+        // Nothing left this PC, so this was no question.
+        if (!sent) await keep({ askedAt: before?.askedAt ?? 0 })
+        if (unknown) await keep({ loadedAt: clock.now(), patch })
+      }
+      changed()
+    }
+
     /** Asks for one thing if it is due, and stores the answer. Nothing here ends the run except `signal`. */
     async function refresh(what: Pick<PublicLoad, 'source' | 'championId' | 'role'>, ask: () => Promise<Answer>): Promise<void> {
       const { source } = what
@@ -96,9 +193,7 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, chan
         (load) => load.source === source && load.championId === what.championId && load.role === what.role,
       )
       if (resting.has(source) || !(await isDue(before, version ? patchName(version) : null))) return
-      const pause = lastSentAt + PAUSE - clock.now()
-      if (pause > 0) await clock.wait(Math.min(pause, PAUSE), signal)
-      lastSentAt = clock.now()
+      await pause()
       const empty = { askedAt: 0, loadedAt: null, patch: null, games: 0, missing: false, newerSince: null }
       const last: PublicLoad = { ...empty, ...before, ...what }
       const keep = (change: Partial<PublicLoad>) => store.savePublic({ ...last, askedAt: lastSentAt, ...change }, {}, clock.now())
@@ -117,28 +212,21 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, chan
         faults.delete(source)
         await store.recordSuccess(source, now)
       } catch (error) {
-        signal.throwIfAborted()
-        if (!(error instanceof SourceError)) throw error
-        const { problem, sent } = error
-        loadLog.fail()
-        const count = (faults.get(source) ?? 0) + 1
-        faults.set(source, count)
-        if (!sent || problem === 'rejected' || problem === 'limit' || count >= MAX_FAULTS) resting.add(source)
+        const { sent, unknown } = await failed(source, error, what.championId !== LIST.championId && last.loadedAt === null)
         // Nothing left this PC, so this was no question.
         if (!sent) await keep({ askedAt: last.askedAt })
-        // The source has no numbers for this champion. If it had them before, or says so again and again, it has changed.
-        const unknown = problem === 'notFound' && what.championId !== LIST.championId && last.loadedAt === null
         if (unknown) await keep({ missing: true })
-        if (!unknown || count >= MAX_FAULTS) await store.recordError(source, clock.now(), problem === 'notFound' ? 'unexpected' : problem)
       }
       changed()
     }
 
     do {
       again = false
+      counting()
       const listed = new Map((await store.championList()).map((champion) => [champion.id, champion]))
       // `opened` comes last: somebody may open an enemy while the others are looked up.
-      if (listed.size === 0 || ((await wanted(strengths([]))).length === 0 && !opened)) return
+      const nobody = async () => (await wanted(strengths([]))).length === 0 && !opened && (await partners(strengths([]))).length === 0
+      if (listed.size === 0 || (await nobody())) return
       const byName = new Map([...listed.values()].map((champion) => [opggName(champion.name), champion.id]))
 
       await refresh(LIST, async () => {
@@ -213,11 +301,25 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, chan
           changed()
         }
       }
+
+      // Whoever asked for something in the meantime comes first.
+      if (again) continue
+      over('pairs')
+      changed()
+      pairs: for (const { championId, role } of await partners(strength)) {
+        const champion = listed.get(championId)
+        if (!champion) continue
+        for (const partnerRole of ROLES) {
+          if (again || opened) break pairs
+          if (partnerRole !== role) await loadPartners(champion, role, partnerRole, listed)
+        }
+      }
     } while (again)
   }
 
   /** Looks for what is due. While it is running, it looks once more afterwards. */
   function start(): void {
+    counting()
     if (stop) {
       again = true
       return
@@ -236,6 +338,7 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, chan
           return done
         }
         opened = undefined
+        over(null)
         if (!current.signal.aborted) changed()
         return undefined
       })
@@ -249,12 +352,17 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, chan
       start()
     },
     isAsking: (championId: number, role: Role) => opened?.championId === championId && opened.role === role,
-    isRunning: () => stop !== undefined,
-    /** Resolves when nothing is being loaded, at once if that is so now. */
-    idle: () => done,
+    /** Whether counters are being loaded. */
+    isRunning: () => phase === 'counters',
+    isLoadingPairs: () => phase === 'pairs',
+    /** Resolves when no counters are being loaded, at once if that is so now. */
+    idle: () => counted,
+    /** Resolves when nothing at all is being loaded. */
+    allIdle: () => done,
     async stop(): Promise<void> {
       stop?.abort()
       await done
+      over(null)
     },
   }
 }

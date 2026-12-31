@@ -55,9 +55,17 @@ const OTHER_ROLES = 266
 export function createFakeSources(now: () => number = Date.now) {
   const strengths = new Map<string, { games: number; wins: number }>()
   const pairs = new Map<string, { games: number; value: number }>()
+  const synergies = new Map<string, { games: number; wins: number }>()
 
   const fake = {
     requests: [] as SourceRequest[],
+    /** The questions about pairs, which are not among `requests`: they come after all of those. */
+    pairRequests: [] as (SourceRequest & { partnerRole: string })[],
+    /** What OP.GG says about `champion` in `role` with a partner. Without a wish nobody has a partner. */
+    clearSynergies: () => synergies.clear(),
+    synergy(champion: number, role: string, partner: number, partnerRole: string, winRate: number, games: number) {
+      synergies.set(`${role} ${champion} ${partnerRole} ${partner}`, { games, wins: Math.round((games * winRate) / 100) })
+    },
     patch: { opgg: '16.24', lolalytics: '16.24' },
     /** Games of every pair without a wish. */
     games: 500,
@@ -99,6 +107,7 @@ export function createFakeSources(now: () => number = Date.now) {
       const page = /^\/lol\/(\w+)\/build\/\?lane=(\w+)$/.exec(path)
       const call = path === '/mcp' && method === 'POST' ? (JSON.parse(body) as { params: { name: string; arguments: Record<string, string> } }).params : undefined
       const role = ROLES[page ? LOLALYTICS_LANES.indexOf(page[2]!) : OPGG_LANES.indexOf(call?.arguments.position ?? '')]
+      if (call?.name === 'lol_get_champion_synergies') return synergiesOf(call.arguments, headers, `${path} ${body}`)
       const champion = page ? bySlug(page[1]!) : byOpggName(call?.arguments.my_champion)
       const request: SourceRequest = {
         ...{ site: page ? 'lolalytics' : 'opgg', champion: Number(champion?.key ?? 0), role: role ?? '' },
@@ -108,6 +117,24 @@ export function createFakeSources(now: () => number = Date.now) {
       const answer = page ? pageOf(request) : call ? answerOf(call.name, request, byOpggName(call.arguments.opponent_champion)) : undefined
       return { ...{ status: 404, body: '', headers: {} }, ...answer, ...fake.fault?.(request) }
     },
+  }
+
+  /** Like the real answer: the fields first, then the values, the most played partners first and ten at most. */
+  function synergiesOf(input: Record<string, string>, headers: Record<string, string>, sent: string): Answer {
+    const champion = Number(byOpggName(input.champion)?.key ?? 0)
+    const roleOf = (lane: string | undefined) => ROLES[OPGG_LANES.indexOf(lane ?? '')] ?? ''
+    const request = { site: 'opgg' as const, champion, role: roleOf(input.my_position), partnerRole: roleOf(input.synergy_position), text: sent, headers, at: now() }
+    fake.pairRequests.push(request)
+    const start = `${request.role} ${champion} ${request.partnerRole} `
+    const rows = [...synergies]
+      .filter(([key]) => key.startsWith(start))
+      .sort(([, a], [, b]) => b.games - a.games)
+      .slice(0, 10)
+      .map(([key, { games, wins }]) => `Synergie(${champion},${key.slice(start.length)},"${input.synergy_position!.toUpperCase()}",${games},${wins})`)
+    const classes = ['LolGetChampionSynergies: data', 'Data: synergies', 'Synergie: champion_id,synergy_champion_id,synergy_position,play,win']
+    const text = rows.length === 0 ? '[]' : `${classes.map((line) => `class ${line}`).join('\n')}\n\nLolGetChampionSynergies(Data([${rows.join()}]))`
+    const body = JSON.stringify({ jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text }] } })
+    return { status: 200, body, headers: { 'content-type': 'application/json' }, ...fake.fault?.(request) }
   }
 
   const opponentsOf = ({ site, champion, role }: SourceRequest, opponentRole = role) =>

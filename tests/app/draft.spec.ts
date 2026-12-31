@@ -1700,3 +1700,68 @@ test('@spec MATCH-013 DRAFT-020.S1 DRAFT-020.S2 in a live match, with its higher
   }
   await stop()
 })
+
+test('@spec SYN-010.S4 SYN-011.S1 SYN-011.S2 how a pick goes with ours, and what would fit for them', async () => {
+  const { app, page, stop } = await withSeed(async (folder, riot) => {
+    await seedTeams(folder, riot, [ENEMY, OWN])
+    await seedPublic(folder, PUBLIC)
+    await seedMatches(folder, ENEMY.name, [{ days: 7, games: [{ log: [...NO_BANS, ...picks('us', JINX), ...picks('them', VIKTOR)] }] }])
+    const opened = openStore(dataFile(folder), 'drizzle')
+    if (!opened.ok) throw new Error(opened.problem)
+    const now = Date.now()
+    // Nebelhorn's Leona with their Viktor, and our LeBlanc with our Jinx.
+    for (const [championId, role, partnerId, partnerRole] of [
+      [LEONA, 'UTILITY', VIKTOR, 'MIDDLE'],
+      [LEBLANC, 'UTILITY', JINX, 'BOTTOM'],
+    ] as const) {
+      const stat = { championId, role, partnerId, partnerRole, games: 8_000, wins: 4_480, patch: '16.24' }
+      await opened.store.saveSynergy({ championId, role, partnerRole, askedAt: now, loadedAt: now, patch: '16.24', newerSince: null }, [stat], now)
+    }
+    opened.store.close()
+  })
+  await resize(app, 1366, 768)
+  await openMatch(page)
+  await expect(row(page, 'UTILITY')).toContainText(say('advice.pair', { champion: 'Jinx', points: '+' }))
+  const theirs = list(page, 'advice.guess').locator('[data-role=UTILITY]')
+  await expect(theirs).toContainText(say('advice.fit.with', { points: '+' }))
+  await shoot(app, page, 'draft-synergy')
+  for (const [width, height] of [[960, 600], [1366, 768]] as const) {
+    await resize(app, width, height)
+    await page.waitForTimeout(200)
+    expect(await cutOff(page), `at ${width}`).toEqual([])
+  }
+  await showGerman(app, page)
+  await page.getByRole('group', { name: TEXTS.de['nav.area'] }).getByRole('button', { name: TEXTS.de['nav.team'], exact: true }).click()
+  await page.getByRole('navigation', { name: TEXTS.de['nav.label'] }).getByRole('button', { name: TEXTS.de['nav.matches'], exact: true }).click()
+  await page.getByRole('main').getByRole('button', { name: new RegExp(`${ENEMY.name}`) }).filter({ hasText: TEXTS.de['matches.continue']! }).first().click()
+  await expect(page.locator('main')).toContainText('mit Jinx +')
+  await shoot(app, page, 'draft-synergy-de')
+  await stop()
+})
+
+test('@spec SYN-007.S1 SYN-007.S2 SYN-007.S3 SYN-007.S4 what our team lacks, as remarks in the draft', async () => {
+  const { app, page, stop } = await withSeed(async (folder, riot) => {
+    await seedTeams(folder, riot, [ENEMY, OWN])
+    await seedPublic(folder, PUBLIC)
+    // Four of ours with physical damage and without strong crowd control.
+    await seedMatches(folder, ENEMY.name, [{ days: 7, games: [{ log: [...NO_BANS, ...picks('us', JINX, DARIUS, LEE, ZED)] }] }])
+  })
+  await resize(app, 1366, 768)
+  await openMatch(page)
+  const lacks = page.getByRole('region', { name: say('lacks.title'), exact: true })
+  await expect(lacks).toContainText(say('lacks.noPoints'))
+  await expect(lacks).toContainText(say('lacks.damage.physical', { count: 4, names: '' }).replace(/[.:]\s*$/, ''))
+  await lacks.scrollIntoViewIfNeeded()
+  await shoot(app, page, 'draft-lacks')
+  expect(await cutOff(page)).toEqual([])
+
+  // Switched off on SCR-synergies, a check is not made here either.
+  const before = await lacks.locator('li').count()
+  await openTeamPage(page, 'Synergies')
+  await page.getByRole('group', { name: say('syn.parts') }).getByRole('button', { name: say('syn.part.rules'), exact: true }).click()
+  await page.getByRole('region', { name: say('syn.checks'), exact: true }).getByRole('checkbox', { name: say('syn.check.damage') }).uncheck()
+  await openMatch(page)
+  await expect(lacks.locator('li')).toHaveCount(before - 1)
+  await expect(lacks).not.toContainText('physical damage')
+  await stop()
+})

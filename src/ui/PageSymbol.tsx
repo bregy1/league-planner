@@ -3,6 +3,13 @@ import type { Page } from './Shell'
 
 /** Lines on a ground of 20 × 20. What is filled stands out. */
 const DRAWN: Record<Page, ReactNode> = {
+  // Two that overlap.
+  synergies: (
+    <>
+      <circle cx="7.5" cy="10" r="5" />
+      <circle cx="12.5" cy="10" r="5" />
+    </>
+  ),
   // A gauge.
   overview: (
     <>

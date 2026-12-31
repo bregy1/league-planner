@@ -1343,3 +1343,34 @@
 .comparison .part h3 + .dim {
   margin-top: 0;
 }
+
+/* How champions go together, under a row of the advice. spec: SYN-010, SYN-011 */
+.matches .fits {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-dim);
+}
+.matches .fits > * {
+  margin-right: 10px;
+}
+.matches .fits .reason {
+  color: var(--ink);
+}
+.matches .fits .tag {
+  margin-right: 0;
+  padding: 0 5px;
+  border: 1px solid var(--line-strong);
+  color: var(--ink);
+}
+
+/* What our picks lack. spec: SYN-007 */
+.matches .lacks ul {
+  margin: 0;
+  padding: 6px 10px;
+  list-style: none;
+}
+.matches .lacks p {
+  margin: 0;
+  padding: 0 10px 8px;
+}

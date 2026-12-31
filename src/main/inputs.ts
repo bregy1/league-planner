@@ -5,7 +5,9 @@ import { QUESTIONS } from '../core/draft'
 import { FIXTURE_LEAGUES, NOTE_LENGTH as GAME_NOTE_LENGTH } from '../core/fixture'
 import { QUEUES, ROLES } from '../core/match'
 import { REGION_IDS } from '../core/regions'
+import { DUO_QUEUES, LANE_IDS, type LaneId } from '../core/synergy'
 import { TEAM_KINDS } from '../core/team'
+import { TEAM_CHECKS } from '../core/teamCheck'
 import { ADDED_STATUSES, GOAL, MARKS, MATCHUP_NOTE_LENGTH, NOTE_LENGTH, PERIODS, POOL_STATUSES, PUBLIC_SOURCES, RESULTS } from '../core/types'
 
 const championId = z.number().int().positive()
@@ -43,6 +45,25 @@ export const labelInputs = {
   setLabel: z.tuple([championId, labelId, z.boolean()]),
   saveOwnLabel: z.tuple([labelId.nullable(), z.string().max(1_000), z.string().max(1_000)]),
   deleteOwnLabel: z.tuple([labelId]),
+}
+
+/** spec: SYN-002, SYN-004, SYN-005, SYN-007, SYN-008 */
+const lane = z.enum(LANE_IDS as [LaneId, ...LaneId[]])
+const shownRows = z.number().int().min(1).max(10_000)
+const ruleSide = z
+  .array(labelId)
+  .min(1)
+  .max(2)
+  .refine((labels) => new Set(labels).size === labels.length)
+export const synergyInputs = {
+  getSynergyPairs: z.tuple([
+    z.strictObject({ lane, champion: championId.nullable(), ours: z.boolean(), worst: z.boolean(), count: shownRows, chosen: z.tuple([championId, championId]).nullable() }),
+  ]),
+  getSynergyAnswers: z.tuple([z.strictObject({ lane, theirs: z.tuple([championId, championId]).nullable(), ours: z.boolean(), count: shownRows })]),
+  saveRule: z.tuple([labelId.nullable(), ruleSide, ruleSide]),
+  removeRule: z.tuple([labelId]),
+  setCheck: z.tuple([z.enum(TEAM_CHECKS), z.boolean()]),
+  getDuos: z.tuple([z.enum(DUO_QUEUES)]),
 }
 
 const id = z.string().max(100)

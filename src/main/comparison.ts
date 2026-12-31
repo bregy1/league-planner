@@ -19,6 +19,7 @@ import type { CounterLoad } from './counterLoad'
 import { endOf, enemiesInOrder, expectedOf, isAtWork, membersOfTeam, oftenPlayed, outstanding, toTeamAccount, type Member } from './roster'
 import { publicStateOf } from './service'
 import type { Sync } from './sync'
+import { draftSynergy } from './synergies'
 import type { TeamLoad, TeamLoadState } from './teamLoad'
 
 interface Parts {
@@ -254,7 +255,7 @@ export function createComparison({ store, sync, teamLoad, counterLoad, clock, sh
       // Without the enemy there is no advice, only the places and the steps.
       const lanes: AdviceInput['lanes'] = enemy ? both.lanes : []
       const known = { ...both.known, lanes, ownResults }
-      const advice = adviseDraft({ fixture, number, ...known, damage: await damageShares() })
+      const advice = adviseDraft({ fixture, number, ...known, damage: await damageShares(), synergy: await draftSynergy(store, shipped, clock.now()) })
       let comparison: ComparisonPage | null = null
       if (enemy && own) comparison = { kind: 'comparison', ...(await compare(enemy, own, enemies, both, takenIn(fixture, number))) }
       const { kits, changes } = await labelled()
@@ -266,7 +267,7 @@ export function createComparison({ store, sync, teamLoad, counterLoad, clock, sh
       const win = winConditionOf(known, advice.places, traits, laning)
       // The list of the general strength has the champion 0.
       const list = (await store.publicLoads()).find(({ source, championId, loadedAt }) => source === 'opgg' && championId === 0 && loadedAt !== null)
-      return { fixture, number, advice, strongPatch: list?.patch || null, comparison, plans, lanes: counted, win, own: own ? { id: own.id, name: own.name } : null }
+      return { fixture, number, advice, strongPatch: list?.patch || null, ownLabels: await store.ownLabels(), comparison, plans, lanes: counted, win, own: own ? { id: own.id, name: own.name } : null }
     },
   }
 }

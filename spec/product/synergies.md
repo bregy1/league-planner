@@ -9,9 +9,9 @@ Which champions go together, what answers them, and what does our team lack?
 ## How a pair is worked out
 
 1. **Seen:** win rate of the pair minus what both champions win anyway.
-2. **Average of the labels:** the mean of all pairs with the same two labels, itself pulled to 0.
+2. **Average of the labels:** the mean of all pairs with the same two labels, itself pulled to 0. Only labels that say what a champion does in a fight count here: starts fights, front line, protects, long range, pick, dive, late. Broad ones such as "Ranged" or "AP" would pull every pair towards the same number. With several of them it is the mean over every two.
 3. **Together** = average of the labels + weight × (seen − average of the labels), weight = games ÷ (games + 2,000).
-4. **How sure:** the chance that the direction is right. From 90% on "solid", from 75% on "leaning", below "could be luck".
+4. **How sure:** the chance that the direction is right. From 90% on "solid", from 75% on "leaning", below "could be luck". With fewer than 500 own games it is "few games" instead, never solid or leaning (A-281); the order stays.
 
 ## Requirements
 
@@ -23,6 +23,7 @@ Which champions go together, what answers them, and what does our team lack?
   - **S1** Given the area Team, then "Synergies" stands in the sidebar below Face-off, and SCR-facts has no part about synergies.
   - **S2** Given a part of the page was open, when the player comes back to it, then it is open again with the same choices.
   - **S3** Given no own team, then pairs, answers and rules work, and "Our players" says what is missing.
+  - **S4** Given a list is empty, then it says why: with "What we can play" and no own team, that the team is missing; with an account or a team entered and nothing of ours loaded yet, that there is nothing to go by yet, not to add one.
 
 ### SYN-002 Champion pairs
 - **Status:** approved · **Priority:** MVP · **Since:** —
@@ -31,20 +32,25 @@ Which champions go together, what answers them, and what does our team lack?
 - **Scenarios:**
   - **S1** Given ten pairs or more with public numbers, then ten rows are there, however few games they have; no pair is hidden for its games.
   - **S2** Given a pair with 60% in 40 games and one with 53% in 8,000, both expected at 50% and with labels that average 0, then the second one stands first.
-  - **S3** Given a row, then it shows both champions, their labels, the points together, the number of games and how sure it is, in words and not only in colour.
+  - **S3** Given a row, then it shows both champions, those of their labels that count for the average, the points together, the number of games and how sure it is, in words and not only in colour; with fewer than 500 own games that word is "few games".
   - **S4** Given a champion is chosen, then only pairs with it are listed; given "What we can play", then only pairs of champions two of our players know in these roles; given "Worst", then the order is turned round.
   - **S5** Given the pairs lie no further apart than luck alone would make them, then the page says so above the list.
   - **S6** Given a pair is chosen, then the page shows the steps of its number, what answers it, and who of us can play it.
+  - **S7** Given a list of pairs, then one line above it says that the public numbers hold only the ten most played partners of each champion we play.
+  - **S8** Given the column "Together", then a hint says what the number is; the sentence about luck says that it is about all pairs of these roles.
 
 ### SYN-003 Public numbers of pairs
 - **Status:** approved · **Priority:** MVP · **Since:** —
-- **Requirement:** THE SYSTEM SHALL load the public numbers of pairs for the champions of our pool and our team from OP.GG in the background, one request after the other, at most once for each patch.
+- **Requirement:** THE SYSTEM SHALL load the public numbers of pairs for the champions of our pool and our team from OP.GG in the background, one request after the other, once for each patch and once more while its numbers are thin.
 - **Rationale:** ADR-0003 has the source already; its interface offers them. One answer holds the ten most played partners of a champion in one other role (checked 2026-12-31), so a champion takes four requests. ADR-0003 allows only the champions of our pool and our team; for those of the enemy the boss has to decide.
 - **Scenarios:**
-  - **S1** Given the team plays a match soon, then the champions its players use most come first; no champion is asked for that none of us plays.
+  - **S1** Given the team plays a match soon, then the champions its players use most come first; no champion is asked for that none of us plays, and of each player at most the eight, of the pool of the ticked accounts at most the fifteen with the most games.
   - **S2** Given the loading is not done, then the page works with what is there and says how many champions are still to come. Given a pair was in the answer for one of its champions only, then it counts all the same.
   - **S3** Given no connection, then the numbers of the last load are used, with their patch.
   - **S4** Given the source refuses, then the page says so, and labels and rules work without it.
+  - **S5** Given an answer just after a patch with less than half of the games of the stored one, then the stored one stays, with its patch, and the question is asked again three days later at the earliest, as for the counters.
+  - **S6** Given the numbers of a champion are older than 30 days and there are numbers of a newer patch, then they are left out of every list. With nothing newer they stay (S3). The line about the patch names the range when the shown numbers are of more than one.
+  - **S7** Given a pair was asked about less than a day ago, then it is not asked about again, also when the patch changes its name.
 - **Depends on:** CNTR-003
 
 ### SYN-004 Answers to a pair
@@ -56,6 +62,9 @@ Which champions go together, what answers them, and what does our team lack?
   - **S2** Given a matchup without public numbers, then it counts 0 and the row says that it is missing.
   - **S3** Given a label rule that the pair meets, then the row names the rule; it changes neither the points nor the order beyond 2 points.
   - **S4** Given "What we can play", then only pairs of known champions of two of our players are listed.
+  - **S5** Given a pair of ours with fewer than three of its four matchups known, then it stands below those with three or more, and it says "2 of 4 matchups known" in the list and beside a chosen pair.
+  - **S6** Given "What we can play", then the answers beside a chosen pair follow it too.
+  - **S7** Given the answers, then they say that how strong the champions are in general is not in the sum, and name the sources of the matchups with their links.
 
 ### SYN-005 Labels that answer labels
 - **Status:** approved · **Priority:** MVP · **Since:** —
@@ -93,11 +102,12 @@ Which champions go together, what answers them, and what does our team lack?
 - **Rationale:** The boss, 2026-12-31: "Player 1 and player 2 play together. They play 50 games and have 75% win rate on a duo. Show that."
 - **Scenarios:**
   - **S1** Given a pair with 81 games and 68%, then it shows both queues, what each player wins alone, and the range in which the true value probably lies.
-  - **S2** Given the lower end of this range is above what both win anyway, then the pair "stands out"; else it says that it could be luck.
+  - **S2** Given each of the two has at least 10 games without the other: when the lower end of this range is above what both win anyway, the pair "stands out"; when the upper end is below it, it is "below what both win anyway"; else it could be luck. With fewer games of either there is nothing to compare with, and no "both win X% anyway".
   - **S3** Given several accounts of one player, then the games of all of them count, and a game counts once.
   - **S4** Given two players with fewer than 10 games together, then the field shows the games without a colour.
   - **S5** Given games of three or more of us, then they are listed on their own.
   - **S6** Given this page, then no advice follows from it: pairs above average were not better afterwards (7.8 points worse, ± 9.9).
+  - **S7** Given this page, then it says that it counts this season, and while match histories are still loading it says so.
 
 ### SYN-009 What we can bring together
 - **Status:** draft · **Priority:** Later · **Since:** —

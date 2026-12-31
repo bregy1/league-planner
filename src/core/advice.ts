@@ -5,6 +5,8 @@ import { mergeEdges, PULL_PUBLIC, type StoredValue, type Strengths } from './cou
 import { goneBefore, nextStep, takenIn, type Fixture, type Side } from './fixture'
 import { ROLES, type Role } from './match'
 import { FEW } from './stats'
+import { ruleMet, type AnswerRule, type PairPoints } from './synergy'
+import { CHECK_LABELS, checkTeam, type Checked, type TeamCheck } from './teamCheck'
 import { TIE, type Champion } from './types'
 
 /** Win rate points from which on a champion is ahead (DRAFT-013, ADR-0010). */
@@ -15,6 +17,41 @@ export const WORTH_A_BAN = 2
 export const STRONG = { winRate: 52, most: 5 }
 /** So many of our picks need a public number before a champion counts as good into them (DRAFT-021.S2). */
 export const INTO_NUMBERS = 3
+/** A pair of our champions, or of theirs, is worth at most so many points. spec: SYN-010 */
+export const PAIR_PART = 1
+/** So far the best one for them has to be ahead of their other likely champions. spec: SYN-011.S4 */
+export const FITS_AHEAD = 1
+
+/** A check of SYN-007 that a champion can fill; the one kind of damage cannot be filled by one pick. */
+export type Gap = Exclude<TeamCheck, 'damage'>
+
+/** The points with one other champion of the same team. spec: SYN-010.S4 */
+export interface PairPart {
+  champion: Champion
+  role: Role
+  /** In points, at most PAIR_PART either way. */
+  value: number
+  /** Nothing is loaded about the pair: it is what pairs with these labels do. spec: SYN-010.S6 */
+  byLabels: boolean
+}
+
+/** What the draft needs to know about champions of one team. spec: SYN-010, SYN-011 */
+export interface DraftSynergy {
+  pair: PairPoints
+  labels(championId: number): ReadonlySet<string>
+  /** Checks that are switched off (SYN-007.S3). */
+  off: ReadonlySet<TeamCheck>
+  rules: AnswerRule[]
+}
+
+/** How well a champion of theirs would fit. spec: SYN-011 */
+export interface Fit {
+  /** With their picks. Null: nothing is known. */
+  with: number | null
+  /** The single matchups into our picks, added up. Null: no public numbers. */
+  into: number | null
+  byLabels: boolean
+}
 
 /** One enemy in the sum of a pick. */
 export interface Against {
@@ -42,7 +79,14 @@ export interface Option {
   /** How strong it is in general. */
   strong: number
   against: Against[]
-  /** plays + strong + all of against */
+  /** With each of our picks. spec: SYN-010.S4 */
+  together: PairPart[]
+  /** What it would bring that our picks lack, and the label rules it would meet. spec: SYN-010 */
+  gaps: Gap[]
+  rules: AnswerRule[]
+  /** `ahead` without the points of the pairs. spec: SYN-010.S5 */
+  aheadWithout: number
+  /** plays + strong + all of against and of together */
   value: number
   /** The average value of the player's other champions, and how far this one is ahead of it. */
   others: number
@@ -62,8 +106,10 @@ export interface RoleAdvice {
   best: Option | null
   /** Known champions less than 2 points behind the best known one, that one first. */
   close: Option[]
-  /** All that are left, the highest value first. */
+  /** All that are left, the highest value first; among close ones the one that fills a gap or meets a rule. */
   options: Option[]
+  /** A champion that is clearly behind and would fill a gap that the first one does not. spec: SYN-010.S2 */
+  behind: { champion: Champion; gaps: Gap[]; by: number } | null
   /** They play the best one too, in a role that is still open (DRAFT-012.S4). */
   contested: boolean
   /** Why nothing can be said (DRAFT-013). Null when there are options. */
@@ -166,8 +212,8 @@ export interface Place {
   fixed: boolean
   /** Another way to give out the roles is nearly as likely (DRAFT-010.S3). */
   unsure: boolean
-  /** While it is open: what the player probably takes, the most likely first (DRAFT-015). */
-  likely: { champion: Champion; chance: number }[]
+  /** While it is open: what the player probably takes, the most likely first (DRAFT-015). `fit`: of theirs, once a champion is picked (SYN-011). */
+  likely: { champion: Champion; chance: number; fit?: Fit }[]
 }
 
 /** Shares of the damage of the picks, 0 to 1 (DRAFT-016). */
@@ -185,6 +231,8 @@ export interface DraftAdvice {
   bans: Record<Side, (Champion | null)[]>
   /** Picked in an earlier game of the match, while fearless is on. */
   gone: Champion[]
+  /** What our picks lack of what a team should have, without points. Empty before our first pick. spec: SYN-007 */
+  lacks: Checked[]
   /** Our open roles, in the order of the roles. */
   picks: RoleAdvice[]
   /** Those to pick early first, then those that can answer, then those that wait. Empty with fewer than two open roles. */
@@ -251,6 +299,8 @@ export interface AdviceInput {
   /** `values`, prepared. For whoever asks more than once with the same ones. */
   matchup?: MatchupOf
   blind?: BlindOf
+  /** Without it, pairs count nothing. spec: SYN-010 */
+  synergy?: DraftSynergy
 }
 
 /** A matchup in points, seen from the first champion. Null when nothing is known. */
@@ -457,6 +507,7 @@ function optionsOf(seat: Seat, foes: Foe[], { matchup, blind, strength, ownResul
         ...{ champion: use.champion, games: use.games, wins: use.wins, mastery: use.mastery ?? 0 },
         known: isKnown(use),
         ...{ plays, strong: general, against: enemies, value },
+        ...{ together: [], gaps: [], rules: [], aheadWithout: 0 },
         chance: chances.get(use.champion.id) ?? 0,
         goodInto: picked.filter((enemy) => enemy.value! >= GOOD_INTO).length,
         outOf: picked.length,
@@ -464,18 +515,66 @@ function optionsOf(seat: Seat, foes: Foe[], { matchup, blind, strength, ownResul
       },
     ]
   })
+  // A champion to learn: what is missing without a game on it, and what a one-trick loses (ADR-0007).
+  return ranked(rows, -NEW_CHAMPION - side.loses(0, 0)).map((option) => ({ ...option, aheadWithout: option.ahead }))
+}
+
+/** Each against the average of the others, and the highest value first. */
+function ranked<T extends Pick<Option, 'champion' | 'games' | 'value'>>(rows: T[], learned: number): (T & Pick<Option, 'others' | 'ahead'>)[] {
   const games = rows.reduce((sum, row) => sum + row.games, 0)
   const total = rows.reduce((sum, row) => sum + row.games * row.value, 0)
-  // A champion to learn: what is missing without a game on it, and what a one-trick loses (ADR-0007).
-  const learned = -NEW_CHAMPION - side.loses(0, 0)
   return rows
-    .map((row): Option => {
+    .map((row) => {
       const played = games - row.games
       const missing = Math.max(0, FEW - played)
       const others = (total - row.games * row.value + missing * learned) / (played + missing)
       return { ...row, others, ahead: row.value - others }
     })
     .sort((a, b) => b.value - a.value || b.games - a.games || a.champion.name.localeCompare(b.champion.name))
+}
+
+/** The champions picked by one side, with their roles. */
+type Picked = { role: Role; champion: Champion }[]
+
+/** The points of a champion with each of the others. spec: SYN-010.S4, SYN-010.S6 */
+const partsWith = (champion: Champion, role: Role, others: Picked, { pair }: DraftSynergy): PairPart[] =>
+  others.flatMap((other) => {
+    const found = pair(champion.id, role, other.champion.id, other.role)
+    if (!found) return []
+    return [{ ...other, value: Math.max(-PAIR_PART, Math.min(PAIR_PART, found.points)), byLabels: found.byLabels }]
+  })
+
+/**
+ * spec: SYN-010 — the options of one of our roles with our picks counted in. Among the known ones within TIE of the
+ * first, those that fill a gap or meet a rule come first. Bans keep the numbers without this.
+ */
+function besidePicks(options: Option[], side: PlayerSide, role: Role, ours: Picked, theirs: Picked, synergy: DraftSynergy): Option[] {
+  const labels = ({ champion }: { champion: Champion }) => synergy.labels(champion.id)
+  const [we, they] = [ours.map(labels), theirs.map(labels)]
+  // Before our first pick nothing is missing "yet".
+  const missing =
+    ours.length === 0
+      ? []
+      : checkTeam(ours.map((each) => ({ champion: each.champion.id, labels: labels(each) })), [], synergy.off).flatMap(({ check, ok }) => (ok || check === 'damage' ? [] : [check]))
+  const open = synergy.rules.filter((rule) => !ruleMet(rule, they, we))
+  const added = options.map((option) => {
+    const own = labels(option)
+    const together = partsWith(option.champion, role, ours, synergy)
+    return {
+      ...option,
+      together,
+      gaps: missing.filter((check) => own.has(CHECK_LABELS[check])),
+      rules: open.filter((rule) => ruleMet(rule, they, [...we, own])),
+      value: option.value + together.reduce((sum, part) => sum + part.value, 0),
+    }
+  })
+  const sorted = ranked(added, -NEW_CHAMPION - side.loses(0, 0))
+  const first = sorted.find(({ known }) => known)
+  if (!first) return sorted
+  const near = sorted.filter(({ known, value }) => known && round(first.value - value) < TIE)
+  const reasons = ({ gaps, rules }: Option) => gaps.length + rules.length
+  const preferred = near.toSorted((a, b) => reasons(b) - reasons(a))
+  return sorted.map((option) => (near.includes(option) ? preferred.shift()! : option))
 }
 
 /** The close champion that is countered least often when it is picked blind. */
@@ -508,7 +607,10 @@ const atLeast = (value: number, limit: number) => round(value) >= limit
 function roleAdvice(seat: Seat, options: Option[], theirs: Seat[]): RoleAdvice {
   const known = options.filter((option) => option.known)
   const [top] = known
-  const best = top && atLeast(top.ahead, AHEAD) ? top : null
+  // spec: SYN-010.S5 — with the points of the pairs and without them.
+  const best = top && atLeast(top.ahead, AHEAD) && atLeast(top.aheadWithout, AHEAD) ? top : null
+  // spec: SYN-010.S2
+  const behind = top && top.gaps.length === 0 ? known.find((option) => option.gaps.length > 0 && round(top.value - option.value) >= TIE) : undefined
   // Without an advice everything counts as close that is not clearly behind, so that nobody stands there alone.
   const near = best ? TIE : AHEAD
   /** The enemy of the lane has picked, or it is known what they probably take, and there is no number for it. */
@@ -518,6 +620,7 @@ function roleAdvice(seat: Seat, options: Option[], theirs: Seat[]): RoleAdvice {
     best,
     close: known.filter((option) => round(top!.value - option.value) < near),
     options,
+    behind: behind ? { champion: behind.champion, gaps: behind.gaps, by: top!.value - behind.value } : null,
     contested: best !== null && theirs.some(({ likely }) => likely.some(({ champion }) => champion.id === best.champion.id)),
     missing: !seat.side ? 'player' : options.length === 0 ? 'games' : null,
     noNumbers: best ? lacksLane(best) : options.length > 0 && options.every(lacksLane),
@@ -686,7 +789,24 @@ export function adviseDraft(input: AdviceInput): DraftAdvice {
   }
   const [ours, theirs] = [openOf(us, them), openOf(them, us)]
   const theirOpen = them.seats.filter(({ role }) => !them.roles.has(role))
-  const picks = ours.map(({ seat, options }) => roleAdvice(seat, options, theirOpen))
+  const pickedOf = ({ roles }: typeof us): Picked => [...roles].map(([role, { champion }]) => ({ role, champion: championOf(champion) }))
+  const [ourPicks, theirPicks] = [pickedOf(us), pickedOf(them)]
+  const { synergy } = input
+  const picks = ours.map(({ seat, options }) =>
+    roleAdvice(seat, synergy && seat.side ? besidePicks(options, seat.side, seat.role, ourPicks, theirPicks, synergy) : options, theirOpen),
+  )
+  /** spec: SYN-011.S1, SYN-011.S3 — the chances stay as they are (SYN-011.S2). */
+  const fitted = (place: Place): Place => {
+    if (!synergy || (ourPicks.length === 0 && theirPicks.length === 0)) return place
+    const likely = place.likely.map((each) => {
+      const parts = partsWith(each.champion, place.role, theirPicks.filter(({ role }) => role !== place.role), synergy)
+      const against = prepared.matchup(each.champion.id, place.role)
+      const into = ourPicks.flatMap((pick) => against(pick.champion.id, pick.role) ?? [])
+      const sum = (list: number[]) => (list.length === 0 ? null : list.reduce((all, value) => all + value, 0))
+      return { ...each, fit: { with: sum(parts.map(({ value }) => value)), into: sum(into), byLabels: parts.some(({ byLabels }) => byLabels) } }
+    })
+    return { ...place, likely }
+  }
   const strong = strongOf(input, taken, championOf, [them, us])
   const lanes = picks.flatMap((row) => (them.roles.has(row.role) ? [] : [blindLane(row, them.seats.find(({ role }) => role === row.role)!, championOf, prepared.matchup)]))
   const answers = picks.flatMap(({ role }) => {
@@ -694,7 +814,7 @@ export function adviseDraft(input: AdviceInput): DraftAdvice {
     return taken ? [{ role, champion: championOf(taken.champion) }] : []
   })
   const blind = picks.length < 2 || lanes.length === 0 ? null : { lanes, proposed: proposedOf(lanes), answers }
-  const comp = compOf(theirOpen, [...us.roles].map(([role, { champion }]) => ({ role, champion: championOf(champion) })), prepared.matchup)
+  const comp = compOf(theirOpen, ourPicks, prepared.matchup)
 
   const ban = bansAgainst(theirs, LISTED.ban).map((row) => {
     const best = lanes.find(({ role }) => role === row.role)
@@ -713,11 +833,19 @@ export function adviseDraft(input: AdviceInput): DraftAdvice {
   return {
     next: nextStep(game),
     after: nextStep(game, 1),
-    places: { us: places(us), them: places(them) },
+    places: { us: places(us), them: places(them).map(fitted) },
     bans: { us: bansOf('us'), them: bansOf('them') },
     gone: goneBefore(fixture, number).map(championOf),
     picks,
     early: earlyOf(picks, foesOf(them)),
+    lacks:
+      synergy && ourPicks.length > 0
+        ? checkTeam(
+            ourPicks.map(({ champion }) => ({ champion: champion.id, labels: synergy.labels(champion.id) })),
+            ours.map(({ seat }) => seat.role),
+            synergy.off,
+          ).filter(({ ok }) => !ok)
+        : [],
     ban,
     strong,
     blind,
@@ -725,6 +853,18 @@ export function adviseDraft(input: AdviceInput): DraftAdvice {
     risk: bansAgainst(ours, LISTED.risk),
     damage: { us: damageOf(us.picked, input.damage), them: damageOf(them.picked, input.damage) },
   }
+}
+
+/**
+ * The champion of the listed ones that is best for them: with their picks and into ours together at least FITS_AHEAD
+ * above every other. Null while they have picked nothing. spec: SYN-011.S1, SYN-011.S4
+ */
+export function bestForThem(listed: { champion: Champion; fit?: Fit }[], theyPicked: boolean): number | null {
+  if (!theyPicked || listed.length < 2) return null
+  const [first, second] = listed
+    .map(({ champion, fit }) => ({ id: champion.id, known: fit !== undefined && (fit.with !== null || fit.into !== null), sum: (fit?.with ?? 0) + (fit?.into ?? 0) }))
+    .toSorted((a, b) => b.sum - a.sum)
+  return first!.known && atLeast(first!.sum - second!.sum, FITS_AHEAD) ? first!.id : null
 }
 
 /** The advice before anything is entered, for what is about the match and not about one game (DRAFT-008.S5). */

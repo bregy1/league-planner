@@ -7,8 +7,8 @@
 
 ## Tasks
 
-- [ ] **T01 Points, gaps and reasons in the draft** · backend-developer
-  - **Covers:** SYN-010, SYN-011
+- [x] **T01 Points, gaps and reasons in the draft** · backend-developer
+  - **Covers:** SYN-010, SYN-011, and SYN-007 for our team in the draft (published together with CR-0049)
   - **Touches:** `src/core/advice.ts`, `src/core/synergy.ts`, `src/core/teamCheck.ts`, `src/main/` (fixtures), `src/ui/matches/`, the topic "Pick advice" in `src/ui/maths/`, texts, `tests/logic`, `tests/app`
 - [ ] **T02 Verify** · code-reviewer
 

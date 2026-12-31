@@ -1,7 +1,27 @@
 import { expect, test, type Page } from '@playwright/test'
-import { connect, launch, newFolder, startFakeRiot } from './helpers'
-import { seed } from './seed'
-import { seedKits, seedTeams, type SeedTeam } from './teamSeed'
+import { openStore } from '../../src/data/store'
+import type { Role } from '../../src/core/match'
+import { connect, dataFile, launch, newFolder, startFakeRiot } from './helpers'
+import { seed, seedPublic } from './seed'
+import { openTeamPage, seedKits, seedTeams, type SeedTeam } from './teamSeed'
+
+/** Pairs of the champions the own team plays, with the general strength of each. */
+async function seedPairNumbers(folder: string) {
+  const champions = [122, 266, 157, 238, 517]
+  await seedPublic(folder, ROLES.flatMap((role) => champions.map((champion) => [champion, role, { [412]: [1, 1] }] as [number, Role, Record<number, [number, number]>])))
+  const opened = openStore(dataFile(folder), 'drizzle')
+  if (!opened.ok) throw new Error(opened.problem)
+  const now = Date.now()
+  for (const championId of champions) {
+    for (const role of ROLES) {
+      for (const partnerRole of ROLES.filter((each) => each !== role)) {
+        const stats = champions.filter((partnerId) => partnerId !== championId).map((partnerId) => ({ championId, role, partnerId, partnerRole, games: 3_000, wins: 1_500 + (partnerId % 90) + 40 * ROLES.indexOf(role), patch: '16.24' }))
+        await opened.store.saveSynergy({ championId, role, partnerRole, askedAt: now, loadedAt: now, patch: '16.24', newerSince: null }, stats, now)
+      }
+    }
+  }
+  opened.store.close()
+}
 
 /** From each change of a control until the page with the answer is drawn. */
 function measure(page: Page, control: string, values: string[]) {
@@ -381,5 +401,46 @@ test('@spec NFR-PERF-001.S1 SCOUT-037 the profile of a player with 5,000 matches
   })
   console.log(`profile, champion, back, back, ms: ${times.map(Math.round).join(' ')}`)
   expect(Math.max(...times)).toBeLessThan(200)
+  await stop()
+})
+
+// Last, because it adds pairs to the data.
+test('@spec NFR-PERF-001 SYN-002 SYN-004 with 5,000 matches a pair and two roles follow a click within 200 ms', async () => {
+  test.setTimeout(90_000)
+  await seedPairNumbers(folder)
+  const { page, stop } = await start()
+  await openTeamPage(page, 'Synergies')
+  await expect(page.locator('table.synTable tbody tr').first()).toBeVisible()
+  const times = await page.evaluate(async () => {
+    const main = () => document.querySelector('main')!
+    const measured: Record<string, number[]> = {}
+    async function time(name: string, click: () => void, done: () => unknown) {
+      await new Promise((end) => setTimeout(end, 300))
+      const start = performance.now()
+      click()
+      while (!done()) {
+        if (performance.now() - start > 5_000) throw new Error(`${name} changed nothing`)
+        await new Promise(requestAnimationFrame)
+      }
+      await new Promise((end) => requestAnimationFrame(() => setTimeout(end)))
+      ;(measured[name] ??= []).push(performance.now() - start)
+    }
+    const rows = () => [...main().querySelectorAll<HTMLButtonElement>('table.synTable button.pick')]
+    const chosen = () => main().querySelector('.chosen h2')?.textContent ?? ''
+    for (let i = 1; i < 6; i++) {
+      const before = chosen()
+      await time('pair', () => rows()[i % rows().length]!.click(), () => chosen() !== before)
+    }
+    const lane = (n: number) => main().querySelectorAll<HTMLButtonElement>('.choice.lanes button')[n]!
+    // The numbers of the other roles, not only the new title.
+    const first = () => main().querySelector('.pairsGrid table tbody')?.textContent
+    for (const n of [1, 0, 1, 0]) {
+      const before = first()
+      await time('roles', () => lane(n).click(), () => first() !== undefined && first() !== before)
+    }
+    return measured
+  })
+  console.log(`synergies, ms: ${Object.entries(times).map(([name, each]) => `${name} ${each.map(Math.round).join(' ')}`).join('; ')}`)
+  expect(Math.max(...Object.values(times).flat())).toBeLessThan(200)
   await stop()
 })

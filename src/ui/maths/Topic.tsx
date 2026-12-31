@@ -30,7 +30,7 @@ const FORMULAS: Record<Id, string[][]> = {
     ['sum', '=', 'comp'],
   ],
   pick: [
-    ['you', '+', 'strength', '+', 'five', '=', 'value'],
+    ['you', '+', 'strength', '+', 'five', '+', 'pairs', '=', 'value'],
     ['value', '−', 'others', '=', 'ahead'],
   ],
   lanes: [

@@ -7,7 +7,8 @@ import { openStore } from '../../src/data/store'
 import { createCounterLoad } from '../../src/main/counterLoad'
 import { createKeyStore, type Cipher } from '../../src/main/keyStore'
 import { createKitLoad } from '../../src/main/kitLoad'
-import { createService, wantedCounters } from '../../src/main/service'
+import { createService, wantedCounters, wantedPartners } from '../../src/main/service'
+import { createSynergies } from '../../src/main/synergies'
 import { createSync } from '../../src/main/sync'
 import { createTeamLoad } from '../../src/main/teamLoad'
 import { COMMUNITY_DRAGON_URL, createCommunityDragon } from '../../src/sources/communityDragon'
@@ -103,7 +104,9 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
       opgg: createOpgg(guarded, 'Planner/1.0'),
       lolalytics: createLolalytics(guarded, 'Planner/1.0'),
       wanted: (strength) => wantedCounters(store, strength, clock.now()),
+      partners: (strength) => wantedPartners(store, strength, clock.now()),
     })
+    const synergies = createSynergies({ store, counterLoad, teamLoad: { state: () => world.teamLoad.state() }, clock, shipped })
     const startLoad = () => {
       if (withSources) counterLoad.start()
     }
@@ -136,7 +139,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
       locale: () => 'de-CH',
       changed,
     })
-    return { store, sync, service, counterLoad, teamLoad, kitLoad, riotClient: client }
+    return { store, sync, service, synergies, counterLoad, teamLoad, kitLoad, riotClient: client }
   }
 
   const world = {
@@ -181,7 +184,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
     async idle(withGold = true) {
       for (;;) {
         const { running, gold } = await world.sync.state()
-        if (!running && !(withGold && gold) && !world.counterLoad.isRunning() && !world.teamLoad.isRunning() && !world.kitLoad.isRunning()) return
+        if (!running && !(withGold && gold) && !world.counterLoad.isRunning() && !world.counterLoad.isLoadingPairs() && !world.teamLoad.isRunning() && !world.kitLoad.isRunning()) return
         await new Promise((done) => setTimeout(done, 1))
       }
     },
