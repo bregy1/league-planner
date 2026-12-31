@@ -4,19 +4,19 @@ import type { Role } from './match'
 import type { Champion } from './types'
 
 /** So many points behind what both are worth in general, and it is countered. */
-const COUNTERED = -2
+export const COUNTERED = -2
 /** With fewer games of a champion in its role nobody can say how far its matchups are apart. */
-const ENOUGH = 10_000
+export const ENOUGH = 10_000
 /** So many champions somebody plays in general. */
-const POOL = 7
+export const POOL = 7
 /** What chance alone does to a win rate, in points squared, for one game. */
-const LUCK = 2_500
+export const LUCK = 2_500
 /** How many widths of a bell curve the highest of seven random values lies above its middle, on average. */
-const HIGHEST_OF_POOL = 1.35218
+export const HIGHEST_OF_POOL = 1.35218
 /** Without a spread of its own a matchup is pulled to 0 as in the advice: with 1000 games it counts half. */
-const USUAL = LUCK / 1_000
+export const USUAL = LUCK / 1_000
 /** In whole percent, as it is shown. Below the first one it is a blind pick, from the second one on it waits. */
-const LIMITS = { blind: 35, wait: 65 }
+export const LIMITS = { blind: 35, wait: 65 }
 
 export interface Blind {
   /** Against somebody who plays seven champions as often as everybody does. Null: too few games are known. */
@@ -76,7 +76,7 @@ function below(z: number): number {
   return z < 0 ? tail : 1 - tail
 }
 /** How likely something around `mean` is a counter. */
-const counters = (mean: number, variance: number) => (variance > 0 ? below((COUNTERED - mean) / Math.sqrt(variance)) : Number(mean <= COUNTERED))
+export const counterChance = (mean: number, variance: number) => (variance > 0 ? below((COUNTERED - mean) / Math.sqrt(variance)) : Number(mean <= COUNTERED))
 /** At least one of them. */
 const anyOf = (chances: number[]) => 1 - chances.reduce((none, chance) => none * (1 - chance), 1)
 
@@ -106,13 +106,21 @@ function merged(values: PublicValue[]): Matchup {
   return { games: Math.max(...values.map(({ games }) => games)), points: values.reduce((sum, { games, edge }) => sum + games * edge, 0) / all }
 }
 
+export interface Spread extends Guess {
+  games: number
+  /** How far the matchups are apart as they are seen, and the part of it that chance does: both as squares. */
+  seen: number
+  luck: number
+}
+
 /** The mean of all matchups of a champion and how far they are apart, without what chance does. Null with too few games. */
-function spreadOf(matchups: Matchup[]): Guess | null {
+export function spreadOf(matchups: Matchup[]): Spread | null {
   const games = matchups.reduce((sum, matchup) => sum + matchup.games, 0)
   if (games < ENOUGH) return null
   const mean = matchups.reduce((sum, { games, points }) => sum + games * points, 0) / games
   const seen = matchups.reduce((sum, { games, points }) => sum + games * (points - mean) ** 2, 0) / games
-  return { mean, variance: Math.max(0, seen - (LUCK * matchups.length) / games) }
+  const luck = (LUCK * matchups.length) / games
+  return { mean, variance: Math.max(0, seen - luck), games, seen, luck }
 }
 
 /** Prepared once. What is worked out for a champion is kept. */
@@ -130,7 +138,7 @@ export function blindOf(values: PublicValue[]): BlindOf {
   function find(championId: number, role: Role): Blind {
     const own = new Map([...(lanes.get(`${role} ${championId}`) ?? [])].map(([id, values]) => [id, merged(values)]))
     const spread = spreadOf([...own.values()])
-    const usual = spread && counters(spread.mean, spread.variance)
+    const usual = spread && counterChance(spread.mean, spread.variance)
     /** The page of the opponent says the same, seen from there. */
     const from = (opponent: number): Matchup | null => {
       const found = own.get(opponent)
@@ -156,7 +164,7 @@ export function blindOf(values: PublicValue[]): BlindOf {
       general: usual === null ? null : anyOf(Array<number>(POOL).fill(usual)),
       against(opponents) {
         const guesses = all(opponents)
-        return guesses && anyOf(guesses.map(({ mean, variance }) => counters(mean, variance)))
+        return guesses && anyOf(guesses.map(({ mean, variance }) => counterChance(mean, variance)))
       },
       games: [...own.values()].reduce((sum, { games }) => sum + games, 0),
       range: spread && { worst: spread.mean - apart!, best: spread.mean + apart! },

@@ -31,13 +31,13 @@ export interface MatchupNote {
 }
 
 /** spec: ADR-0005 — so many points are 1.0 in log-odds. */
-const POINTS = 25
+export const POINTS = 25
 /** spec: CNTR-003 — with so many games a value counts half. */
-const PULL_PUBLIC = 1_000
+export const PULL_PUBLIC = 1_000
 /** spec: CNTR-004 */
-const PULL_OWN = 100
+export const PULL_OWN = 100
 /** spec: A-65 — the smallest share of the games in a role that makes a lane opponent. */
-const SHARE = 0.005
+export const SHARE = 0.005
 
 /** A record without a loss counts as half a loss, so that it stays finite. */
 const pointsOf = (games: number, wins: number) => {
@@ -112,6 +112,9 @@ export function turnedRound(values: StoredValue[], ofEnemy: StoredValue[]): Stor
   return values.concat(turned.filter((value) => !known.has(keyOf(value))))
 }
 
+/** What own games into a champion are measured against: the estimate with the enemy's strength and the public matchup in it. spec: CNTR-004 */
+export const ownBase = (estimate: number, opponentStrength: number | null, matchup: number | null) => estimate - (opponentStrength ?? 0) + (matchup ?? 0)
+
 /** The numbers of all pairs, prepared so that each is found at once. */
 export function createCounters({ games, average, values, strength, notes, champions, now, results }: CounterInput) {
   const ownKey = (championId: number, role: Role | null, opponentId: number) => `${championId} ${role} ${opponentId}`
@@ -151,7 +154,7 @@ export function createCounters({ games, average, values, strength, notes, champi
     const weighted = weigh(own, now)
     const share = weighted.games / (weighted.games + PULL_OWN)
     if (results !== 'all' && own.length > 0) {
-      const base = estimate - (general ?? 0) + (merged ?? 0)
+      const base = ownBase(estimate, general, merged)
       parts.own = round(((100 * weighted.wins) / weighted.games - base) * share)
     }
     const wins = own.filter(({ win }) => win).length

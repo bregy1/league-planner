@@ -36,24 +36,24 @@ export interface CompareInput {
 
 const DAY = 24 * 60 * 60 * 1000
 /** Mastery counts as experience: about so many points are one game (ADR-0007). */
-const POINTS_PER_GAME = 600
+export const POINTS_PER_GAME = 600
 /**
  * The others of a one-trick lose up to so many points (ADR-0007, ADR-0010). Each limit is gradual, so that a single game never decides:
  * from the first number on it begins to change, at the second it is done.
  */
-const ONE_TRICK = { loses: 3, share: [0.5, 0.7], gamesInRole: [20, 40], otherGames: [15, 25] } as const
+export const ONE_TRICK = { loses: 3, share: [0.5, 0.7], gamesInRole: [20, 40], otherGames: [15, 25] } as const
 /** A champion somebody has to learn: what is missing without any game on it (ADR-0005). */
 export const NEW_CHAMPION = 5
 /** spec: SCOUT-012.S9 */
 const OTP = { share: 0.5, games: 20, mastery: 200_000 }
 /** So many points around the value, for a whole share (ADR-0007). */
-const RANGE = { enough: 8, few: 11 }
+export const RANGE = { enough: 8, few: 11 }
 /** spec: SCOUT-015 — the smallest value of a ban. */
-const WORTH = 2
+export const WORTH = 2
 /** spec: SCOUT-015.S3 — from this share on a champion is named also without a ban. */
-const MUCH = 0.35
+export const MUCH = 0.35
 /** spec: SCOUT-015.S6 — with less of the games a champion is never more than "probably". */
-const QUARTER = 0.25
+export const QUARTER = 0.25
 /** From this matchup on, our answer is the reason. */
 export const GOOD_ANSWER = 1
 /** spec: SCOUT-013.S1 */
@@ -231,6 +231,9 @@ interface Valued {
   share: number
 }
 
+/** How strong their champion is in general is in their estimate already, so the answer is taken without it. spec: ADR-0007 */
+export const withoutStrength = (total: number, theirStrength: number | null) => round(total - round(-(theirStrength ?? 0)))
+
 /** spec: SCOUT-014, ADR-0007 — by champion, for those of the enemy that are left and have games enough. */
 function banValues(them: PlayerSide, us: PlayerSide | null, input: CompareInput, answersTo: (enemy: Champion) => Answer[]): Map<number, Valued> {
   if (them.stage !== 'games') return new Map()
@@ -245,9 +248,8 @@ function banValues(them: PlayerSide, us: PlayerSide | null, input: CompareInput,
     .filter(({ gone }) => !gone)
     .map(({ champion, games, share }) => {
       const best = us && answersTo(champion).find(({ few }) => !few)
-      // How strong their champion is in general is in their estimate already, so the answer is taken without it.
-      const general = round(-(input.strength.of(champion.id, them.role) ?? 0))
-      return { id: champion.id, games, share, estimate: them.estimates.get(champion.id)!, answer: best ? round(best.total - general) : otherwise }
+      const answer = best ? withoutStrength(best.total, input.strength.of(champion.id, them.role)) : otherwise
+      return { id: champion.id, games, share, estimate: them.estimates.get(champion.id)!, answer }
     })
 
   const found = new Map<number, Valued>()

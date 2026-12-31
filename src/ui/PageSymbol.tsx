@@ -63,6 +63,8 @@ const DRAWN: Record<Page, ReactNode> = {
       <circle cx="6.5" cy="6.5" r="1.5" fill="currentColor" />
     </>
   ),
+  // A sum sign.
+  maths: <path d="M15.5 6V3.5h-11L11 10l-6.5 6.5h11V14" strokeWidth="2" />,
   // Three sliders.
   settings: (
     <>

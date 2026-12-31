@@ -1,0 +1,342 @@
+// What the page "How it is calculated" shows: per topic one worked example and the fixed numbers. spec: SET-018, SET-019
+// Players and numbers are invented; every result comes from the functions the app itself calculates with.
+import { AHEAD, adviseDraft, ELSE, HALF_LIFE as GUESS_HALF_LIFE, KNOWN, LISTED, MATCHUP_PULL, matchupsOf, WORTH_A_BAN, type AdviceInput } from './advice'
+import { blindOf, blindRates, blindWord, counterChance, COUNTERED, ENOUGH as BLIND_ENOUGH, HIGHEST_OF_POOL, LIMITS, LUCK, POOL, spreadOf, USUAL } from './blind'
+import { BEHIND, blindPicks } from './blindPick'
+import { compareTeams, mean, MUCH, NEW_CHAMPION, ONE_TRICK, POINTS_PER_GAME, QUARTER, RANGE, sideOf, withoutStrength, WORTH, type CompareInput, type ComparePlayer } from './compare'
+import { createCounters, edgeOf, mergeEdges, ownBase, POINTS, PULL_OWN, PULL_PUBLIC, SHARE, strengths, type ChampionStat, type StoredValue } from './counters'
+import type { Fixture } from './fixture'
+import type { Role } from './match'
+import { estimateOf, HALF_LIFE, NEW_DEDUCTION, newDeduction, PULL, startOf, weigh, type PoolMember } from './pool'
+import { Z, type Game } from './stats'
+import { FEW_IN_ROLE } from './team'
+import { ENOUGH, FEW, TIE, type Champion } from './types'
+
+export const TOPICS = ['pool', 'counters', 'blind', 'bans', 'pick'] as const
+export type Topic = (typeof TOPICS)[number]
+
+/**
+ * How a number is shown. int: whole. one, two: so many digits. points, fine: in win rate points with a sign, one or two
+ * digits. wr: a win rate in percent. chance: 0 to 1, as percent. name: a champion. verdict: the words of a ban.
+ */
+export type As = 'int' | 'one' | 'two' | 'points' | 'fine' | 'wr' | 'chance' | 'name' | 'verdict' | 'source' | 'blindWord'
+export interface Num {
+  v: number | string
+  as: As
+}
+/** One line of a worked example: what goes in, what comes out. */
+export interface Step {
+  id: string
+  in: Record<string, Num>
+  /** Two numbers for a range. */
+  out: Num[]
+}
+export interface Example {
+  champion: Champion
+  steps: Step[]
+}
+
+const num =
+  (as: As) =>
+  (v: number | string): Num => ({ v, as })
+const int = num('int')
+const one = num('one')
+const two = num('two')
+const points = num('points')
+const fine = num('fine')
+const wr = num('wr')
+const chance = num('chance')
+const name = num('name')
+const verdict = num('verdict')
+const from = num('source')
+const blindSaid = num('blindWord')
+const step = (id: string, goes: Step['in'], ...out: Num[]): Step => ({ id, in: goes, out })
+
+/** Fixed, so that the examples are the same on every day. */
+const NOW = Date.UTC(2026, 11, 31)
+const DAY = 24 * 60 * 60 * 1000
+const ROLE: Role = 'MIDDLE'
+
+const champion = (id: number, name: string): Champion => ({ id, name })
+const AHRI = champion(103, 'Ahri')
+const ORIANNA = champion(61, 'Orianna')
+const SYNDRA = champion(134, 'Syndra')
+const YASUO = champion(157, 'Yasuo')
+const VIKTOR = champion(112, 'Viktor')
+const ZED = champion(238, 'Zed')
+const SYLAS = champion(517, 'Sylas')
+const LEESIN = champion(64, 'Lee Sin')
+const JINX = champion(222, 'Jinx')
+const CAITLYN = champion(51, 'Caitlyn')
+const CHAMPIONS = new Map([AHRI, ORIANNA, SYNDRA, YASUO, VIKTOR, ZED, SYLAS, LEESIN, JINX, CAITLYN].map((each) => [each.id, each]))
+
+/** So many games on a champion, the wins first. All are invented. */
+function games(of: Champion, count: number, wins: number, { daysAgo = 0, role = ROLE, against = null as Champion | null } = {}): Game[] {
+  return Array.from({ length: count }, (_, i): Game => {
+    const id = `${of.id}-${daysAgo}-${against?.id ?? 0}-${i}`
+    return {
+      ...{ id, matchId: id, accountId: 'example', queue: 'solo', patch: '16.24', startedAt: NOW - daysAgo * DAY, seconds: 1_800 },
+      ...{ role, champion: of, opponent: against, win: i < wins, kills: 0, deaths: 0, assists: 0, cs: 0, vision: 0, gold: null },
+    }
+  })
+}
+const player = (id: string, played: Game[]): ComparePlayer => ({ id, name: id, me: false, substitute: false, accounts: [], games: played, mastery: new Map(), loading: false, lookedAt: NOW })
+
+/** Of everybody: so many games of 200,000 are won. */
+const stat = (of: Champion, percent: number, role: Role = ROLE): ChampionStat => ({ role, championId: of.id, games: 200_000, wins: 2_000 * percent })
+const STATS = [stat(AHRI, 51), stat(ORIANNA, 50.4), stat(SYNDRA, 49), stat(YASUO, 49.6), stat(VIKTOR, 50.8), stat(LEESIN, 49.2, 'JUNGLE'), stat(JINX, 51.4, 'BOTTOM'), stat(CAITLYN, 49.4, 'BOTTOM')]
+const strength = strengths(STATS)
+
+const value = (of: Champion, against: Champion, games: number, edge: number, opponentRole: Role = ROLE): StoredValue => ({
+  ...{ source: 'lolalytics', championId: of.id, role: ROLE, opponentId: against.id, opponentRole, games, edge, patch: '16.24' },
+})
+
+/** spec: SET-018 — the champion pool. */
+function pool(): Example & { estimate: number; average: number } {
+  const average = 52
+  const played = [...games(AHRI, 20, 13), ...games(AHRI, 10, 4, { daysAgo: HALF_LIFE / DAY })]
+  const weighted = weigh(played, NOW)
+  const general = strength.of(AHRI.id, ROLE)!
+  const start = startOf(average, played.length, general)
+  const { estimate, range } = estimateOf(weighted.wins, weighted.games, average, played.length, general)
+  const wins = played.filter(({ win }) => win).length
+  return {
+    champion: AHRI,
+    estimate,
+    average,
+    steps: [
+      step('weigh', { games: int(played.length), wins: int(wins), old: int(10), days: int(HALF_LIFE / DAY) }, one(weighted.wins), one(weighted.games)),
+      step('strength', { rate: wr(51) }, fine(general)),
+      step('new', { games: int(played.length) }, two(newDeduction(played.length))),
+      step('start', { average: wr(average), strength: fine(general), new: two(newDeduction(played.length)) }, wr(start)),
+      step('estimate', { wins: one(weighted.wins), games: one(weighted.games), pull: int(PULL), start: wr(start) }, wr(estimate)),
+      step('range', { plain: wr((100 * wins) / played.length) }, wr(range[0]), wr(range[1])),
+    ],
+  }
+}
+
+/** spec: SET-018 — counters. The champion is that of the pool example, with its estimate. */
+function counters(): Example {
+  const { estimate, average } = pool()
+  const [ours, theirs] = [strength.of(AHRI.id, ROLE)!, strength.of(SYNDRA.id, ROLE)!]
+  const records = [
+    { source: 'lolalytics' as const, games: 4_000, wins: 2_160 },
+    { source: 'opgg' as const, games: 2_500, wins: 1_325 },
+  ]
+  const values = records.map(({ source, games, wins }): StoredValue => ({ ...value(AHRI, SYNDRA, games, edgeOf(games, wins, ours, theirs)), source }))
+  const own = games(AHRI, 8, 6, { against: SYNDRA })
+  const counted = createCounters({ games: own, average, values, strength, notes: [], champions: CHAMPIONS, now: NOW, results: 'with' })
+  const [row] = counted.into([{ champion: AHRI, role: ROLE, games: 30, estimate }], SYNDRA)
+  const { parts, total, share } = row!
+  const merged = mergeEdges(values)!
+  const larger = Math.max(...records.map(({ games }) => games))
+  return {
+    champion: AHRI,
+    steps: [
+      ...records.map(({ source, games, wins }, i) => step('source', { source: from(source), wins: int(wins), games: int(games), expected: fine(ours - theirs) }, fine(values[i]!.edge))),
+      step('merge', { games: int(larger), pull: int(PULL_PUBLIC) }, fine(mergeEdges(values, 0)!), fine(merged)),
+      step('champion', { estimate: wr(estimate), average: wr(average) }, points(parts.champion!)),
+      step('opponent', { enemy: name(SYNDRA.name), rate: wr(49) }, points(parts.opponent!)),
+      step('own', { wins: int(row!.wins), games: int(own.length), base: wr(ownBase(estimate, theirs, merged)), share: int(share) }, points(parts.own!)),
+      step('total', { average: wr(parts.average), champion: points(parts.champion!), opponent: points(parts.opponent!), matchup: points(parts.matchup!), own: points(parts.own!) }, wr(total!)),
+    ],
+  }
+}
+
+/** spec: SET-018 — blind picks, as on SCR-blind. */
+function blind(): Example {
+  const { estimate, average } = pool()
+  const lane: [Champion, number, number][] = [
+    [SYNDRA, 6_000, 1.6],
+    [ZED, 5_000, -2.4],
+    [YASUO, 4_000, 0.4],
+    [VIKTOR, 3_000, -0.3],
+    [ORIANNA, 3_000, 1.4],
+    [SYLAS, 2_000, -1.6],
+  ]
+  const picks = [
+    { champion: LEESIN, role: 'JUNGLE' as Role },
+    { champion: JINX, role: 'BOTTOM' as Role },
+  ]
+  const values = [...lane.map(([against, games, edge]) => value(AHRI, against, games, edge)), value(AHRI, LEESIN, 5_000, 0.9, 'JUNGLE'), value(AHRI, JINX, 4_000, -0.4, 'BOTTOM')]
+  const found = blindOf(values)(AHRI.id, ROLE)
+  const spread = spreadOf(lane.map(([, games, edge]) => ({ games, points: edge })))!
+  const general = strength.of(AHRI.id, ROLE)!
+  const single = counterChance(spread.mean, spread.variance)
+  const member: PoolMember = { champion: AHRI, role: ROLE, games: 30, estimate }
+  const [row] = blindPicks({ role: ROLE, picks, champions: [AHRI], pool: [member], average, games: [], strength, blind: blindOf(values), matchup: matchupsOf(values), loaded: new Set([AHRI.id]) }).mine
+  const width = Math.sqrt(spread.variance)
+  return {
+    champion: AHRI,
+    steps: [
+      step('matchups', { count: int(lane.length), games: int(spread.games), worst: points(Math.min(...lane.map(([, , edge]) => edge))), best: points(Math.max(...lane.map(([, , edge]) => edge))) }, fine(spread.mean)),
+      step('seen', { mean: fine(spread.mean) }, two(spread.seen)),
+      step('luck', { luck: int(LUCK), count: int(lane.length), games: int(spread.games) }, two(spread.luck)),
+      step('spread', { seen: two(spread.seen), luck: two(spread.luck) }, two(width)),
+      step('single', { mean: fine(spread.mean), spread: two(width), limit: int(COUNTERED) }, chance(single)),
+      step('pool', { single: chance(single), pool: int(POOL) }, chance(found.general!), blindSaid(blindWord(found.general) ?? 'ok')),
+      step('picked', { strength: fine(general), mean: fine(spread.mean), factor: two(HIGHEST_OF_POOL), spread: two(width) }, wr(blindRates(general, found, []).blind!)),
+      step('you', { estimate: wr(estimate), average: wr(average), strength: fine(general) }, points(row!.own!)),
+      step('into', { one: name(LEESIN.name), first: points(row!.into[0]!), two: name(JINX.name), second: points(row!.into[1]!) }, points(row!.sum)),
+      step('total', { picked: wr(row!.blind!), own: points(row!.own!), into: points(row!.sum) }, wr(row!.total!)),
+    ],
+  }
+}
+
+/** spec: SET-018 — bans. The first lines are Face-off, the last one is the draft. */
+function bans(): Example {
+  const them = player('them', [...games(YASUO, 24, 17), ...games(SYNDRA, 10, 5), ...games(VIKTOR, 6, 3)])
+  const us = player('us', [...games(AHRI, 20, 11), ...games(ORIANNA, 10, 5)])
+  const values = [
+    value(AHRI, YASUO, 5_000, -1.8),
+    value(ORIANNA, YASUO, 4_000, -0.9),
+    value(AHRI, SYNDRA, 6_000, 1.2),
+    value(ORIANNA, SYNDRA, 4_000, 0.4),
+    value(AHRI, VIKTOR, 3_000, 1.5),
+    value(ORIANNA, VIKTOR, 3_000, 0.2),
+  ]
+  const input: CompareInput = { lanes: [{ role: ROLE, them, us, choice: { them: [], us: [] } }], gone: new Set(), values, strength, champions: CHAMPIONS, now: NOW }
+  const lane = compareTeams(input).lanes.find(({ role }) => role === ROLE)!
+  const side = sideOf(them, ROLE, input, true)
+  const [first, ...rest] = [YASUO, SYNDRA, VIKTOR].map((of) => {
+    const theirs = lane.theirs.find(({ champion }) => champion.id === of.id)!
+    const best = theirs.answers.find(({ few }) => !few)!
+    return { ...theirs, estimate: side.estimates.get(of.id)!, best, answer: withoutStrength(best.total, strength.of(of.id, ROLE)) }
+  })
+  const ban = first!.ban!
+  const [others, otherAnswers] = [mean(rest, (each) => each.estimate), mean(rest, (each) => each.answer)]
+  const fixture: Fixture = {
+    ...{ id: '', team: { id: null, name: '' }, date: '2026-12-31', league: 'alpine', withDraft: true, fearless: false, lineup: [] },
+    games: [{ number: 1, first: 'us', result: null, log: [], roles: {}, notes: {} }],
+  }
+  const draft = adviseDraft({ ...input, ...advised(fixture), lanes: [{ role: ROLE, us, them }] }).ban.find(({ champion }) => champion.id === YASUO.id)!
+  return {
+    champion: YASUO,
+    steps: [
+      step('theirs', { wins: int(first!.wins), games: int(first!.games) }, wr(first!.estimate)),
+      step('trick', { share: chance(first!.games / side.gamesInRole), games: int(side.gamesInRole) }, points(-side.loses(SYNDRA.id, rest[0]!.games))),
+      step('others', { one: name(SYNDRA.name), first: wr(rest[0]!.estimate), two: name(VIKTOR.name), second: wr(rest[1]!.estimate) }, wr(others)),
+      step('better', { theirs: wr(first!.estimate), others: wr(others) }, points(ban.betterOnIt)),
+      step('answer', { ours: name(first!.best.champion.name), total: wr(first!.best.total) }, wr(first!.answer)),
+      step('harder', { others: wr(otherAnswers), answer: wr(first!.answer) }, points(ban.harderForUs)),
+      step('value', { share: chance(first!.share), better: points(ban.betterOnIt), harder: points(ban.harderForUs) }, points(ban.value)),
+      step('word', { low: points(ban.low), high: points(ban.high), share: chance(first!.share) }, verdict(ban.verdict)),
+      step('draft', { chance: chance(draft.chance), ahead: points(draft.value / draft.chance) }, points(draft.value)),
+    ],
+  }
+}
+
+/** What the draft needs besides the players and the numbers. */
+const advised = (fixture: Fixture): Omit<AdviceInput, 'lanes' | 'values' | 'strength' | 'champions' | 'now'> => ({ fixture, number: 1, damage: new Map(), ownResults: true })
+
+/** spec: SET-018 — the advice for a pick. */
+function pick(): Example {
+  const us = player('us', [...games(AHRI, 30, 19), ...games(ORIANNA, 20, 9), ...games(SYNDRA, 12, 5)])
+  const bot = player('them', [...games(JINX, 18, 10, { role: 'BOTTOM' }), ...games(CAITLYN, 9, 4, { role: 'BOTTOM' })])
+  const values = [
+    ...[[AHRI, 1.4, 0.9, 0.5, -0.2], [ORIANNA, -0.6, 0.3, -0.4, 0.1], [SYNDRA, 0.2, -0.5, -0.3, 0.2]].flatMap(([of, ...edges]) => {
+      const [yasuo, leesin, jinx, caitlyn] = edges as number[]
+      const own = of as Champion
+      return [value(own, YASUO, 5_000, yasuo!), value(own, LEESIN, 6_000, leesin!, 'JUNGLE'), value(own, JINX, 7_000, jinx!, 'BOTTOM'), value(own, CAITLYN, 7_000, caitlyn!, 'BOTTOM')]
+    }),
+  ]
+  const fixture: Fixture = {
+    ...{ id: '', team: { id: null, name: '' }, date: '2026-12-31', league: 'alpine', withDraft: true, fearless: false, lineup: [] },
+    games: [
+      {
+        ...{ number: 1, first: 'them', result: null, notes: {} },
+        log: [YASUO, LEESIN].map(({ id }) => ({ kind: 'pick' as const, side: 'them' as const, champion: id })),
+        roles: { [YASUO.id]: ROLE, [LEESIN.id]: 'JUNGLE' },
+      },
+    ],
+  }
+  const advice = adviseDraft({ ...advised(fixture), lanes: [{ role: ROLE, us, them: null }, { role: 'BOTTOM', us: null, them: bot }], values, strength, champions: CHAMPIONS, now: NOW })
+  const role = advice.picks.find((each) => each.role === ROLE)!
+  const option = role.options.find(({ champion }) => champion.id === AHRI.id)!
+  const against = (of: Role) => option.against.find(({ role }) => role === of)!.value!
+  const likely = advice.places.them.find((place) => place.role === 'BOTTOM')!.likely
+  return {
+    champion: AHRI,
+    steps: [
+      step('plays', { wins: int(option.wins), games: int(option.games) }, points(option.plays!)),
+      step('strong', { rate: wr(51) }, points(option.strong)),
+      step('lane', { enemy: name(YASUO.name) }, points(against(ROLE))),
+      step('jungle', { enemy: name(LEESIN.name) }, points(against('JUNGLE'))),
+      step('open', { one: name(likely[0]!.champion.name), first: chance(likely[0]!.chance), two: name(likely[1]!.champion.name), second: chance(likely[1]!.chance) }, points(against('BOTTOM'))),
+      step('value', { plays: points(option.plays!), strong: points(option.strong), lane: points(against(ROLE)), jungle: points(against('JUNGLE')), bot: points(against('BOTTOM')) }, points(option.value)),
+      step('others', {}, points(option.others)),
+      step('ahead', { value: points(option.value), others: points(option.others) }, points(option.ahead)),
+      step('call', { ahead: points(option.ahead), needed: one(AHEAD) }, name(role.best?.champion.name ?? '')),
+    ],
+  }
+}
+
+export const EXAMPLES: Record<Topic, () => Example> = { pool, counters, blind, bans, pick }
+
+/** measured: tested with stored matches. study: from a study, ours or another. judgement: chosen. */
+export type Sure = 'measured' | 'study' | 'judgement'
+export interface Fixed {
+  id: string
+  /** As the app calculates with them, by the names the text uses. */
+  values: Record<string, Num>
+  sure: Sure
+}
+const fix = (id: string, sure: Sure, values: Fixed['values']): Fixed => ({ id, sure, values })
+const whole = (values: readonly number[]) => values.map((v) => int(v))
+
+const pull = fix('pull', 'measured', { a: int(PULL) })
+const age = fix('age', 'judgement', { a: int(HALF_LIFE / DAY) })
+const fresh = fix('new', 'study', { a: int(NEW_DEDUCTION.points), b: int(NEW_DEDUCTION.half) })
+const tie = fix('tie', 'judgement', { a: int(TIE) })
+const [share1, share2] = whole(ONE_TRICK.share.map((each) => 100 * each))
+const [role1, role2] = whole(ONE_TRICK.gamesInRole)
+const [other1, other2] = whole(ONE_TRICK.otherGames)
+
+/** spec: SET-019 */
+export const FIXED: Record<Topic, Fixed[]> = {
+  pool: [pull, age, fresh, fix('range', 'judgement', { a: int(Math.round(100 * (2 * normal(Z) - 1))) })],
+  counters: [
+    fix('public', 'judgement', { a: int(PULL_PUBLIC) }),
+    fix('own', 'judgement', { a: int(PULL_OWN) }),
+    pull,
+    fix('listed', 'judgement', { a: two(100 * SHARE) }),
+    fix('top', 'judgement', { a: int(ENOUGH) }),
+    tie,
+  ],
+  blind: [
+    fix('countered', 'judgement', { a: int(-COUNTERED) }),
+    fix('seven', 'judgement', { a: int(POOL) }),
+    fix('enough', 'judgement', { a: int(BLIND_ENOUGH) }),
+    fix('usual', 'judgement', { a: int(USUAL) }),
+    fix('words', 'judgement', { a: int(LIMITS.blind), b: int(LIMITS.wait) }),
+    fix('behind', 'judgement', { a: int(BEHIND) }),
+  ],
+  bans: [
+    fix('trick', 'judgement', { a: int(ONE_TRICK.loses) }),
+    fix('ramps', 'judgement', { a: share1!, b: share2!, c: role1!, d: role2!, e: other1!, f: other2! }),
+    fix('mastery', 'study', { a: int(POINTS_PER_GAME) }),
+    fix('learn', 'study', { a: int(NEW_CHAMPION), b: int(FEW) }),
+    fix('spread', 'judgement', { a: int(RANGE.enough), b: int(RANGE.few), c: int(FEW_IN_ROLE) }),
+    fix('verdict', 'judgement', { a: int(WORTH), b: int(100 * QUARTER), c: int(100 * MUCH) }),
+    fix('banList', 'judgement', { a: int(LISTED.ban), b: int(WORTH_A_BAN) }),
+    fix('chance', 'measured', { a: int(GUESS_HALF_LIFE / DAY), b: int(ELSE) }),
+  ],
+  pick: [
+    fix('ahead', 'measured', { a: one(AHEAD) }),
+    tie,
+    fix('known', 'judgement', { a: int(KNOWN.games), b: int(KNOWN.fewGames), c: int(KNOWN.mastery) }),
+    fix('matchups', 'study', { a: int(MATCHUP_PULL.lane), b: int(MATCHUP_PULL.botSupport), c: int(MATCHUP_PULL.jungle), d: int(MATCHUP_PULL.other) }),
+    fix('chance', 'measured', { a: int(GUESS_HALF_LIFE / DAY), b: int(ELSE) }),
+    pull,
+  ],
+}
+
+/** The numbers that follow from the maths itself and are no choice. */
+export const BY_MATHS = { points: POINTS, luck: LUCK, highest: HIGHEST_OF_POOL }
+
+/** The share of a normal distribution below z. */
+function normal(z: number): number {
+  const t = 1 / (1 + 0.2316419 * z)
+  const tail = Math.exp((-z * z) / 2) * 0.3989423 * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))))
+  return 1 - tail
+}

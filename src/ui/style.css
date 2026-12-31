@@ -107,6 +107,10 @@ code,
   --page: #5fcbe0;
   --page-ground: #123c47;
 }
+[data-page='maths'] {
+  --page: #d9c58f;
+  --page-ground: #423719;
+}
 [data-page='reality'] {
   --page: #a9d15e;
   --page-ground: #2d3b13;
