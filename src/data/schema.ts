@@ -48,6 +48,13 @@ export const account = sqliteTable('account', {
   /** spec: ACC-009.S4 — when the Ranked 5s and tournament games were last listed. */
   sideListedAt: integer('side_listed_at'),
   removedAt: integer('removed_at'),
+  /** spec: ACC-017 — how many of its newest normal, ARAM and Arena games were asked for. */
+  normalsWanted: integer('normals_wanted').notNull().default(0),
+  /** spec: ACC-017 — Riot has no more of them than were listed. */
+  normalsEnd: yesNo('normals_end').default(false),
+  /** spec: STAT-030 — when OP.GG was last asked for its past ranks, and when it last answered. */
+  pastAskedAt: integer('past_asked_at'),
+  pastLoadedAt: integer('past_loaded_at'),
   /** spec: SCOUT-010 — false for an account that only a team needs. Such a row is never part of an own page. */
   own: yesNo('own').default(true),
 })
@@ -94,6 +101,27 @@ export const rankSeen = sqliteTable(
   (table) => [uniqueIndex('rank_seen_account_queue_season').on(table.accountId, table.queue, table.season)],
 )
 
+/** spec: STAT-030 — solo ranks of earlier seasons and the peak of this one, as OP.GG tells them. One row for each year. */
+export const pastRank = sqliteTable(
+  'past_rank',
+  {
+    ...base,
+    accountId: text('account_id')
+      .notNull()
+      .references(() => account.id),
+    /** "2025". Of a year with splits the last one counts. */
+    year: integer('year').notNull(),
+    tier: text('tier'),
+    division: text('division'),
+    points: integer('points'),
+    peakTier: text('peak_tier'),
+    peakDivision: text('peak_division'),
+    peakPoints: integer('peak_points'),
+    peakAt: integer('peak_at'),
+  },
+  (table) => [uniqueIndex('past_rank_account_year').on(table.accountId, table.year)],
+)
+
 export const match = sqliteTable('match', {
   ...base,
   riotId: text('riot_id').notNull().unique(),
@@ -132,6 +160,8 @@ export const matchPlayer = sqliteTable(
     vision: integer('vision').notNull(),
     /** Gold at 15 minutes. Empty until it is loaded, or when Riot has none (STAT-009). */
     gold: integer('gold'),
+    /** spec: STAT-034 — the place in an Arena game. Empty in every other one. */
+    place: integer('place'),
   },
   // spec: NFR-PERF-001 — the numbers of an account, and which champions there are, are found without reading every match.
   (t) => [
@@ -175,6 +205,8 @@ export const syncJob = sqliteTable(
     tries: integer('tries').notNull(),
     /** spec: ACC-009.S4 — from the list of tournament games. Such a match is none of the newest of a player. */
     tournament: yesNo('tournament').default(false),
+    /** spec: ACC-017 — a normal, ARAM or Arena game. It is loaded after everything that counts. */
+    normal: yesNo('normal').default(false),
   },
   (t) => [uniqueIndex('sync_job_match_account').on(t.riotMatchId, t.accountId)],
 )
@@ -306,6 +338,89 @@ export const synergyLoad = sqliteTable(
   },
   (t) => [uniqueIndex('synergy_load_what').on(t.championId, t.role, t.partnerRole)],
 )
+
+/** spec: SYN-012, SYN-013 — how strong a champion is in a role in a patch, as OP.GG rates it. Rows of older patches stay. */
+export const championTier = sqliteTable(
+  'champion_tier',
+  {
+    ...base,
+    patch: text('patch').notNull(),
+    role: text('role').$type<Role>().notNull(),
+    championId: integer('champion_id').notNull(),
+    /** 1 is "OP", 2 is "strong", 5 is weak. */
+    tier: integer('tier').notNull(),
+    rank: integer('rank').notNull(),
+    /** The place in the patch before. Empty when it is not known. */
+    rankBefore: integer('rank_before'),
+    games: integer('games').notNull(),
+    wins: integer('wins').notNull(),
+    /** From 0 to 1. */
+    pickRate: real('pick_rate').notNull(),
+    banRate: real('ban_rate').notNull(),
+  },
+  (t) => [uniqueIndex('champion_tier_what').on(t.patch, t.role, t.championId)],
+)
+
+/** spec: SYN-013 — the strongest pairs of a patch that is over. Those of the current one are in `synergy_stat`. */
+export const patchPair = sqliteTable(
+  'patch_pair',
+  {
+    ...base,
+    patch: text('patch').notNull(),
+    championId: integer('champion_id').notNull(),
+    role: text('role').$type<Role>().notNull(),
+    partnerId: integer('partner_id').notNull(),
+    partnerRole: text('partner_role').$type<Role>().notNull(),
+    games: integer('games').notNull(),
+    wins: integer('wins').notNull(),
+    /** In points: how much better the two are together than each alone. */
+    together: real('together').notNull(),
+  },
+  (t) => [uniqueIndex('patch_pair_what').on(t.patch, t.championId, t.role, t.partnerId, t.partnerRole)],
+)
+
+/** spec: CNTR-019 — the lead of a champion over a lane opponent at 15 minutes, on average, as metabot.gg says it. */
+export const lanePair = sqliteTable(
+  'lane_pair',
+  {
+    ...base,
+    championId: integer('champion_id').notNull(),
+    role: text('role').$type<Role>().notNull(),
+    opponentId: integer('opponent_id').notNull(),
+    games: integer('games').notNull(),
+    gold: real('gold'),
+    cs: real('cs'),
+    xp: real('xp'),
+  },
+  (t) => [uniqueIndex('lane_pair_what').on(t.championId, t.role, t.opponentId)],
+)
+
+/** spec: CNTR-019 — which page was asked for, and when. */
+export const lanePairLoad = sqliteTable(
+  'lane_pair_load',
+  {
+    ...base,
+    championId: integer('champion_id').notNull(),
+    role: text('role').$type<Role>().notNull(),
+    askedAt: integer('asked_at').notNull(),
+    /** Empty while the source never had an answer. */
+    loadedAt: integer('loaded_at'),
+    patch: text('patch'),
+    elo: text('elo'),
+    /** The address of the page, to link to it. */
+    page: text('page'),
+    /** The source does not know this champion in this role. */
+    missing: yesNo('missing').default(false),
+  },
+  (t) => [uniqueIndex('lane_pair_load_what').on(t.championId, t.role)],
+)
+
+/** What the player has chosen in the settings: the ID is its name, such as "statistics". spec: SET-021 */
+export const setting = sqliteTable('setting', {
+  ...base,
+  /** JSON */
+  value: text('value').notNull(),
+})
 
 /**
  * spec: SYN-005 — the own rules, and a row for each rule that came with the app and was removed. Rows stay, so that
@@ -541,6 +656,8 @@ export const aiAnalysis = sqliteTable(
     /** The own question, '' without one. */
     question: text('question').notNull(),
     answer: text('answer').notNull(),
+    /** spec: ASK-008.S3 — the model that was asked by the app. Empty when the answer was pasted. */
+    model: text('model'),
   },
   (t) => [index('ai_analysis_teams').on(t.ownTeamId, t.teamId)],
 )

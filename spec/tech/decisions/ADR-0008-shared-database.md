@@ -3,7 +3,7 @@
 - **Status:** accepted · **Date:** 2026-12-28
 - **Decided by:** the boss · **Prepared by:** Claude, consulted: architect-reviewer
 - **Affected spec IDs:** TEAM, LOOK, DRAFT, SCOUT-009, NFR-PRIV-001, NFR-SEC-001
-- **Supersedes:** ADR-0004 · **Superseded by:** —
+- **Supersedes:** ADR-0004 · **Superseded by:** — · **Changed by:** ADR-0014 (how an app gets in)
 
 ## Context
 

@@ -1,7 +1,7 @@
 # ADR-0011 Numbers for the lane alone
 
-- **Status:** proposed · **Date:** 2026-12-31
-- **Decided by:** open, the boss · **Prepared by:** Claude, with a research agent and own test calls
+- **Status:** accepted · **Date:** 2026-12-31
+- **Decided by:** the boss · **Prepared by:** Claude, with a research agent and own test calls
 - **Affected spec IDs:** CNTR (a new requirement), CNTR-012, ADR-0003
 - **Supersedes:** — · **Superseded by:** —
 
@@ -31,7 +31,11 @@ Use metabot.gg with the rules of ADR-0003: only the pages of the chosen enemy an
 
 **What would change it:** a no from the site, or numbers that do not fit the stored matches. That is checked before the page is built, against the averages of the champions with enough own games.
 
-## Consequences if accepted
+## Decision
+
+metabot.gg, as recommended. The boss, 2026-12-31: "sure". Built with CR-0063.
+
+## Consequences
 
 - One more source that can fail or change its pages. Without it only the lane part is missing.
 - Being ahead matters: in the stored matches, mid players who were ahead at 15 minutes won about 63% of their games.

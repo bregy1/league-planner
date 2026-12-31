@@ -47,3 +47,18 @@ In the words of the boss, sorted. What comes of it is decided in the change requ
 ## After that
 
 "After those changes we can start sharing, I think we added all features from the list?"
+
+## Later the same day: where the data is
+
+"For the user it has to be clear that his profile is NOT stored online. So basically inform them when opening the empty app about this, and which folder they need to back up etc. Usually not the biggest, since most data comes from online anyways."
+
+## Later the same day: the open decisions
+
+- Past ranks from OP.GG: "Sure", for every player whose profile is opened.
+- metabot.gg for lane counters (ADR-0011): "sure".
+- Blind picks "In general", the 15 most played champions of the lane, and the main champions of the next enemy team for synergies: "sure".
+- Neon: the boss creates the account and says so. "The db key gets baked into the app!" Answered with the risk (whoever has the file can read it out and delete everything) and the proposal that each friend pastes a code once.
+- Installer without a certificate: "sure". Updates come from the public GitHub releases; the first file is handed out by the boss. No server.
+- Annie, and "Parked" is never named in the draft: "sure".
+- Leftover test folders: deleted.
+- Synergies: "fine for now, I will need other users' input to improve that".

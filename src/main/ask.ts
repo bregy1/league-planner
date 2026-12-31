@@ -307,6 +307,7 @@ export function createAsk({ store, labels, clock }: Parts) {
           ...{ gamesUs: countOf(pair, 'us'), gamesThem: countOf(pair, 'them'), stored: storedOf(pair) },
           ...{ asked: JSON.stringify(Object.fromEntries(ASK_QUESTIONS.map((each) => [each, asked[each]]))), question: question.trim() },
           answer: JSON.stringify(read.answer),
+          model: null,
         },
         ASK_LIMITS.analyses,
       )

@@ -1,6 +1,6 @@
 # CR-0044 Peak and past ranks on every profile
 
-- **Type:** change · **Status:** draft · **Opened:** 2026-12-31
+- **Type:** change · **Status:** approved · **Opened:** 2026-12-31
 - **Intent:** A profile says how high a player was: the peak of this season and the ranks of earlier ones.
 
 ## Why
@@ -9,9 +9,9 @@ The boss, 2026-12-31: "Profile of player should also have the 'highest rank this
 
 Preview: `design/mockups/profile.html`. Level and games played are CR-0041.
 
-## Decision needed first
+## Decision
 
-Riot gives no past ranks. OP.GG's official interface has them (tried once with a public account: peak of the season with its date, and the end of every season since 2013). Asking for them sends the Riot ID of each shown player to OP.GG. The constitution keeps personal data on the PC, so this is the boss's decision; without a yes, the profile shows only the peak the app has seen itself.
+Riot gives no past ranks. OP.GG's official interface has them (tried once with a public account: peak of the season with its date, and the end of every season since 2013). Asking for them sends the Riot ID of each shown player to OP.GG. The constitution keeps personal data on the PC, so this was the boss's decision. The boss said yes on 2026-12-31, for every player whose profile is opened, enemies too.
 
 ## Affected
 
@@ -39,3 +39,4 @@ Riot gives no past ranks. OP.GG's official interface has them (tried once with a
 
 - 2026-12-31 split off from CR-0041, waits for the decision on OP.GG
 - 2026-12-31 the ranks the app sees itself are kept by CR-0050; what is left here is what OP.GG knows from before
+- 2026-12-31 approved: the boss said yes to OP.GG for every opened profile

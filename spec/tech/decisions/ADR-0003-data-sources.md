@@ -33,12 +33,14 @@ By the boss on 2026-12-27: OP.GG and, scraped, other sites. After the test this 
 | Matchups across lanes | Lolalytics | Lane only, and the page says so |
 | Synergies | OP.GG | Left out of the sum, and the page says so |
 | Live game | Riot live service; players who hide their name stay hidden | The game's own local interface, without ranks (later) |
+| Peak and past ranks (added on 2026-12-31 with CR-0044) | OP.GG, asked with the Riot ID when a profile is opened, at most once in 30 days | What the app has seen itself (STAT-033) |
+| Lead at 15 minutes in the lane (added on 2026-12-31 with ADR-0011) | metabot.gg, read from its pages | The lane part says that it is missing |
 | Names, pictures | Riot Data Dragon | Stored copy |
 | What a champion can do (added on 2026-12-29 with CR-0019, A-121) | Community Dragon, a public copy of the files of Riot's client: no key, one champion per second, once for each patch that is newer than the list that comes with the app (A-138) | Last stored values; without any, no plan and no "what a team brings", and the page says so |
 
 ## Consequences
 
-- **Rules for scraping:** only champions in the player's pool and those the own team plays most (ADR-0006), once per patch and at most once a day, one request at a time, no way around blocks, source named with a link. An honest program name is sent with each request.
+- **Rules for scraping:** only champions in the player's pool and those the own team plays most (ADR-0006), an enemy that was chosen on Counter pick, the 15 most played champions of a lane when "In general" is opened on Blind pick, and the three main champions of each player of the next enemy team (the last two decided by the boss on 2026-12-31), once per patch and at most once a day, one request at a time, no way around blocks, source named with a link. An honest program name is sent with each request.
 - **No scraped content goes to an AI model.** The robots rules of Lolalytics reserve that. The AI (v3) only gets values we calculated ourselves.
 - **Riot key:** personal key, entered in the settings and stored encrypted. It must not be part of a distributed program, so friends get their matches from the shared database and need no key; whoever has an own key can enter it and load too (ADR-0008).
 - **Local client interface (LCU) is not used.** Riot does not support it officially and its future after the 2027 client is unclear.

@@ -248,3 +248,15 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-283 | "2 of 4 matchups known" is said for pairs with fewer than three, the ones that stand below | SYN-004.S5 | Small |
 | A-284 | The remarks of what our team lacks stand in the draft from our first pick on, only what is missing, and name all our open roles as those that can still bring it; also after the last pick | SYN-007, as in the preview | Small |
 | A-273 | On "Blind pick" the best total is recommended, not the champion countered least; only "wait" (65% or more countered) is never recommended | The total already contains what a counter costs. With a copy of real data the old order named a champion with 73 games and 48.7% before the main with 362 games and 50.4% | Small |
+| A-285 | The page Statistics is hidden until it is switched on in the settings | The boss: "show or hide the statistics page actually for now" | Small |
+| A-286 | A profile shows one line for each past year; of a year with splits the last one counts. OP.GG is asked at most once in 30 days for an account | As in the preview; past ranks do not change | Small |
+| A-287 | Past seasons are those of solo, also in the tabs "Flex" and "Ranked 5s", and say so | OP.GG names one rank for each season | Small |
+| A-288 | Won and lost games on a profile are green and red; everywhere else blue stays "good for me" | The boss named the colours | Small |
+| A-289 | "Highest mastery" counts all modes; in a queue tab it lists only champions played in this queue | Riot has no mastery for each queue | Small |
+| A-290 | Normals are loaded 100 newest for each account at a time, after everything that counts, and shown only in the tab "All" | The key allows 100 questions in two minutes | Small |
+| A-291 | "I suck at" is called "Bad at it" (German: "Liegt mir nicht"). It is a status like "Main", so a champion is either the one or the other | It has to fit into a table and stay friendly | Small |
+| A-292 | "OP" and "strong" are the two best ratings of OP.GG for ranked games, not a judgement of the app | A source for professional games is not connected | Medium: Worlds picks can differ |
+| A-293 | Numbers of a patch are kept from now on; there are none of earlier ones | No source offers them | Small |
+| A-294 | The own AI is asked in Anthropic's form when the address is that of Anthropic, else in the form "chat completions" | Covers nearly every maker and programs on the own PC | Small |
+| A-295 | Fewer than 200 public games of a pair in the lane are "few games" | About ±200 gold for one pair | Small |
+| A-296 | On the day of a match a shared account is outdated after 1 hour | Proposed to the boss, not confirmed yet | Small |

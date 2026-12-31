@@ -8,17 +8,17 @@ It looks and works like an engineering tool (a log viewer, a monitoring console)
 
 1. **Tables first.** Data is shown in compact tables with fixed columns, right-aligned numbers and a unit or meaning in the header. A click on a header sorts. Rows are about 29 px high.
 2. **Solo and Team are two separate areas.** A switch at the top of the sidebar changes between them; each has its own pages and accent colour. Going back opens the page last used there.
-3. **All navigation is in the left sidebar.** No tabs above the content, except in the area Team, where players open in tabs, at most five with the page itself (SCOUT-023).
+3. **All navigation is in the left sidebar.** No tabs above the content, except in the area Team, where players open in tabs, at most five with the page itself (SCOUT-023). The queues of a profile are tabs too, because they filter this one page and lead nowhere (STAT-036; boss, 2026-12-31).
 
    | Area | Group | Pages |
    |---|---|---|
-   | Solo | Analyse | Profile, Statistics |
+   | Solo | Analyse | Profile, Statistics (only when switched on, SET-021) |
    | Solo | Champions | Champion pool (with learning plan), Counter pick, Blind pick |
    | Solo | In game | Live game (the group comes with it, A-103) |
    | Solo | Me | Reality check |
    | Team | Live | Live match, only while one is set live (MATCH-013) |
    | Team | Prepare | Teams, Face-off, Synergies, Matches |
-   | Team | Library | Champion labels, How it is calculated |
+   | Team | Library | Champion labels, Maths |
 
    Every page has a symbol and a colour (`tokens.md`). Symbol, name and colour are the same in the sidebar and at the top of the page, so one look says where I am (SET-012). What opens inside a page, such as a champion, gets no entry of its own: the top says "Champion pool › Ahri", with a way back (STAT-015).
 

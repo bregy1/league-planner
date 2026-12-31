@@ -2,7 +2,7 @@
 
 How do all five see the same teams, matches and numbers, when only one of us has a Riot key?
 
-- **Journeys:** J-07, J-09 · **Screens:** SCR-settings, SCR-shell, SCR-match, a new one for sharing (planned) · **NFRs:** NFR-PRIV-001, NFR-SEC-001, NFR-OFFL-001, NFR-INTL-001 · **Decisions:** ADR-0008 (Neon, no own server) · **Depends on:** SCOUT, MATCH, POOL
+- **Journeys:** J-07, J-09 · **Screens:** SCR-settings, SCR-shell, SCR-match, a new one for sharing (planned) · **NFRs:** NFR-PRIV-001, NFR-SEC-001, NFR-OFFL-001, NFR-INTL-001 · **Decisions:** ADR-0008 (Neon, no own server), ADR-0014 (the login comes with the app) · **Depends on:** SCOUT, MATCH, POOL
 
 One online database, which every app reaches by itself. It is a cache: every app works everything out itself and keeps a local copy, so the database can be emptied or moved without a loss. Whoever has a Riot key loads, everybody else reads.
 
@@ -11,35 +11,26 @@ One online database, which every app reaches by itself. It is a cache: every app
 
 ## Requirements
 
-### TEAM-001 Open the shared database
+### TEAM-001 The shared database is ready
 - **Status:** draft · **Priority:** MVP · **Since:** —
-- **Requirement:** WHEN the owner enters the address of their Neon database, THE SYSTEM SHALL check it, prepare it and keep the address encrypted on this PC.
-- **Rationale:** ADR-0008. Only the owner has an account at Neon.
+- **Requirement:** THE SYSTEM SHALL reach the shared database with the login that comes with the installed app, which can read, add and change, but not delete or empty anything.
+- **Rationale:** ADR-0014. The boss, 2026-12-31: friends shall not have to enter anything.
 - **Scenarios:**
-  - **S1** Given a wrong address, or a database that cannot be reached, then the page says which of the two, and nothing is stored.
-  - **S2** Given a database that is prepared already, then nothing in it changes and the app joins it as the owner.
-  - **S3** Given a database prepared by a newer version of the app, then the page says that this app has to be updated.
-  - **S4** Given the files and logs of the app are searched for the address, then it is found nowhere in readable form.
+  - **S1** Given the installed app, then nobody enters an address, a code or a password.
+  - **S2** Given a database of a newer version of the app, then the page says that this app has to be updated, and nothing is written.
+  - **S3** Given an app built from the public code, then it has no login and works alone, and the page says so.
+  - **S4** Given something in the database that is not in the expected form, then it is left out, and the rest works.
+  - **S5** Given the login is used by somebody else, then nothing can be deleted or emptied with it.
 
-### TEAM-002 Invite a friend
+### TEAM-003 Say who I am
 - **Status:** draft · **Priority:** MVP · **Since:** —
-- **Requirement:** THE SYSTEM SHALL make an invite code for one person of our team, and let the owner block that person at any time.
-- **Rationale:** No secret in the program; one lost code must not mean new codes for all.
-- **Scenarios:**
-  - **S1** Given a player of our team, then the code is shown once, to copy, and the list says "invited" and later "joined" with the day.
-  - **S2** Given a blocked person, then their app cannot read or write any more, and the others notice nothing.
-  - **S3** Given a new code for the same person, then the old one no longer works.
-  - **S4** Given a code, then it opens this database only, and what the owner alone may do (invite, block) cannot be done with it.
-
-### TEAM-003 Join with a code
-- **Status:** draft · **Priority:** MVP · **Since:** —
-- **Requirement:** WHEN a friend pastes their code, THE SYSTEM SHALL join the shared database as that player.
+- **Requirement:** WHEN the app is started for the first time and the shared database has our team, THE SYSTEM SHALL ask which of its players this is.
 - **Rationale:** No account, no login, no Riot key needed.
 - **Scenarios:**
-  - **S1** Given a first start, then the setup offers "I have a code" beside the Riot key, and with a code no key is asked for.
-  - **S2** Given a joined app without a Riot key, then the page Profile shows the accounts this player has in our team.
-  - **S3** Given a code that is wrong, used up or blocked, then the page says so in plain words.
-  - **S4** Given "Leave", then the code is deleted from this PC, the local copy stays, and nothing is shared any more.
+  - **S1** Given the players of our team, then one click chooses, and the page Profile has the accounts of this player; "Not in the list" leads to the usual start with a Riot key.
+  - **S2** Given the choice, then it can be changed in the settings.
+  - **S3** Given "Do not share", then nothing is written or read any more, and the local copy stays.
+  - **S4** Given the question, then it says that everything shared is as good as public, and what is never shared.
 
 ### TEAM-004 Give and take matches
 - **Status:** draft · **Priority:** MVP · **Since:** —
@@ -111,16 +102,15 @@ One online database, which every app reaches by itself. It is a cache: every app
 
 ## Needed from the boss before anything is built
 
-1. An account at Neon, free and without a credit card, opened by the boss. The app gets one address, typed into the app and never into a chat.
-2. The three points of ADR-0008 that are not verified are then tried with it: an access for each person, how many hours five apps use, and what Riot says about a shared database.
-3. The constitution says the key is "held by the team server". There is none any more: it stays on the PC of whoever entered it. To change with the boss.
-4. OP.GG's answer whether friends may use the interface, and an installer (`features.md`, slice 7).
+1. An account at Neon: opened by the boss on 2026-12-31.
+2. To try with it: a login that can read, add and change but not delete, how many hours five apps use, and what Riot says about a shared database.
+3. OP.GG's answer whether friends may use the interface, and an installer (`features.md`, slice 7).
 
 ## To settle before it is built
 
 Preview: `spec/design/mockups/sharing.html` (2026-12-31, not seen by the boss yet). Drawing it showed what the requirements above leave open.
 
-1. **The code is long.** Without a server it has to contain where the database is and the access of that person, so it can only be copied, not typed. Whether the app can tell "wrong", "used up" and "blocked" apart has to be tried with the real account (TEAM-003.S3).
+1. **No codes any more** (ADR-0014): the preview still shows them.
 2. **How often the apps exchange** is not said (TEAM-004). It decides how many of the free hours are used, because the database sleeps when nobody asks. Proposal: at the start, after loading, with "Update", every 10 minutes while the app is in front, and every 2 seconds only during a live draft.
 3. **What one change is** (TEAM-007.S1): proposal: one player of a team, one entry of a pool, one label of a champion, one rule, one match. Who changed something without connection and was overtaken reads it once.
 4. **Two people write a live draft** when the first one loses the connection and somebody takes over (TEAM-008). Proposal: the draft of whoever took over counts, the other one is kept as a copy. Closing a live match closes it for the person who does it; only the one who writes ends it for all.
