@@ -85,7 +85,7 @@ export function oftenPlayed(member: Member): Wanted[] {
 }
 
 /** What is still to come for a player. */
-export async function outstanding(store: Store, { accounts, reachBack }: Member, loads: TeamLoadState['accounts']) {
+export async function outstanding(store: Store, { accounts, reachBack }: Pick<Member, 'accounts' | 'reachBack'>, loads: TeamLoadState['accounts']) {
   let open = 0
   /** Nobody knows yet how many matches there are. */
   let unlisted = false

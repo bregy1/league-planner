@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { highestRank } from '../../core/rank'
 import type { Champion as ChampionData } from '../../core/types'
@@ -7,7 +7,7 @@ import { GameList, PAGE } from '../GameList'
 import { HighestRank } from '../HighestRank'
 import { Lead } from '../Lead'
 import { NoNumbers } from '../NoNumbers'
-import { PageBar, pictureAttempt, type OpensChampions, type PageProps } from '../PageBar'
+import { PageBar, pictureAttempt, type OfProfile, type OpensChampions, type PageProps } from '../PageBar'
 import { ShortTable } from '../ShortTable'
 import { wholeNumber } from '../time'
 import { useAnswer } from '../useAnswer'
@@ -16,19 +16,25 @@ import { useAnswer } from '../useAnswer'
 const FIRST = 7
 
 interface Props extends PageProps, OpensChampions {
-  /** Opens the statistics by champion (STAT-011.S2). */
-  onAllChampions(): void
+  /** Opens the statistics by champion (STAT-011.S2). Only the own ones have them. */
+  onAllChampions?(): void
+  /** The profile of a player, with the head of the page that goes with it. Without it, the own accounts. */
+  profile?: OfProfile
 }
 
-/** SCR-overview. spec: STAT-001 to STAT-009, STAT-011, STAT-020, STAT-021, STAT-024, ACC-009.S1 */
-export function Overview({ onAllChampions, ...page }: Props) {
+/** SCR-overview, and SCR-profile. spec: STAT-001 to STAT-009, STAT-011, STAT-020, STAT-021, STAT-024, ACC-009.S1, SCOUT-037 */
+export function Overview({ onAllChampions, profile, ...page }: Props) {
   const { t } = useTranslation()
   const { accounts, sync, status, locale, filters, onChampion } = page
   const [recent, setRecent] = useState(PAGE)
   const [all, setAll] = useState(false)
   /** This page counts all roles, so a role chosen elsewhere must not empty the page that opens (A-42). */
   const openChampion = (champion: ChampionData) => onChampion(champion, { ...filters, role: null })
-  const data = useAnswer(() => window.api.getOverview(filters, recent), [filters, recent, accounts, sync])
+  const data = useAnswer(() => window.api.getOverview(filters, recent, profile?.of), [filters, recent, accounts, sync])
+  const shown = data !== undefined
+  useLayoutEffect(() => {
+    if (shown) profile?.onShown?.()
+  }, [shown])
   if (!data) return null
   const attempt = pictureAttempt(status, sync)
   const played = data.kind === 'numbers' ? data.mostPlayed : []
@@ -36,16 +42,16 @@ export function Overview({ onAllChampions, ...page }: Props) {
   const canExpand = played.length > FIRST
   return (
     <>
-      <PageBar {...page} page="overview" scope={data} picture={played[0]?.champion}>
+      <PageBar {...page} page="overview" {...profile?.bar} scope={data} picture={played[0]?.champion}>
         {(data.kind === 'numbers' || best) && (
           <div className="leads">
-            {data.kind === 'numbers' && <Lead {...data} locale={locale} />}
-            {best && <HighestRank {...{ best, accounts, locale }} />}
+            {data.kind === 'numbers' && <Lead {...data} locale={locale} ofOther={profile?.other} />}
+            {best && <HighestRank {...{ best, accounts, locale }} ofOther={profile?.other} />}
           </div>
         )}
       </PageBar>
       {data.kind === 'empty' ? (
-        <NoNumbers {...page} reason={data.reason} />
+        <NoNumbers {...page} reason={data.reason} ofProfile={profile !== undefined} />
       ) : (
         <>
           <div className={all && canExpand ? 'pair champions long' : 'pair champions'}>
@@ -57,9 +63,11 @@ export function Overview({ onAllChampions, ...page }: Props) {
                     {all ? t('stat.mostPlayed.fewer') : t('stat.mostPlayed.all', { n: wholeNumber(locale, played.length) })}
                   </button>
                 )}
-                <button className="quiet" type="button" onClick={onAllChampions}>
-                  {t('stat.mostPlayed.open')}
-                </button>
+                {onAllChampions && (
+                  <button className="quiet" type="button" onClick={onAllChampions}>
+                    {t('stat.mostPlayed.open')}
+                  </button>
+                )}
               </header>
               <ShortTable
                 title={t('stat.mostPlayed')}

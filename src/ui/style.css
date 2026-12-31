@@ -228,6 +228,9 @@ input[type='checkbox'] {
   background: var(--page);
   border-radius: 3px;
 }
+.profileAccounts {
+  display: contents;
+}
 .people {
   display: flex;
   flex-direction: column;

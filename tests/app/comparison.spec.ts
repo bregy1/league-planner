@@ -1,4 +1,4 @@
-// The Overview of the team (SCR-facts) and the page of a player (SCR-player).
+// The Face-off of the team (SCR-facts) and the page of a player (SCR-player).
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { openStore } from '../../src/data/store'
 import { ALL_CHAMPIONS } from '../fakeRiot'
@@ -318,7 +318,7 @@ test('@spec SCOUT-014.S5 SCOUT-015.S1 SCOUT-016.S1 SCOUT-016.S2 SCOUT-016.S3 SCO
 
   // Back to what was clicked, with everything as it was left.
   await back(page).click()
-  await expect(title(page, 'Overview')).toBeVisible()
+  await expect(title(page, 'Face-off')).toBeVisible()
   await expect(champion(page, 'Granitkopf', 'Darius')).toBeFocused()
 
   // The name opens the most played champion. An answer with few games stands after the others, although its total is higher.
@@ -335,7 +335,7 @@ test('@spec SCOUT-014.S5 SCOUT-015.S1 SCOUT-016.S1 SCOUT-016.S2 SCOUT-016.S3 SCO
   await expect(term(page, 'Ban value: share')).toHaveText('+2')
   await expect(answerRows(page, answers('Zimtstern'))).toHaveText([/^Lux\s*30 games, best.*62[.,]2$/, /^Ahri\s*5 games, few.*64[.,]1$/])
   // The name of the page leads back as well.
-  await page.getByRole('main').getByRole('button', { name: 'Overview', exact: true }).click()
+  await page.getByRole('main').getByRole('button', { name: 'Face-off', exact: true }).click()
   await expect(head(page, 'Lawine')).toBeFocused()
   await expect(mark(page, 'both')).toHaveAttribute('aria-pressed', 'true')
   await expect(list(page, 'Quarz').getByRole('button')).toHaveCount(7)
@@ -361,18 +361,18 @@ test('@spec SCOUT-023.S3 players stay open in tabs until they are closed by hand
 
   // Behind the page, and nobody twice.
   await champion(page, 'Granitkopf', 'Darius').click({ modifiers: ['Control'] })
-  await expect(title(page, 'Overview')).toBeVisible()
+  await expect(title(page, 'Face-off')).toBeVisible()
   await head(page, 'Lawine').click({ button: 'middle' })
   await champion(page, 'Granitkopf', 'Aatrox').click({ modifiers: ['Control'] })
   const names = tabRow(page).getByRole('button', { name: /^(?!Close)/ })
-  await expect(names).toHaveText(['Overview', 'Granitkopf (Top)', 'Lawine (Jungle)'])
+  await expect(names).toHaveText(['Face-off', 'Granitkopf (Top)', 'Lawine (Jungle)'])
   await expect(names.first()).toHaveAttribute('aria-current', 'page')
 
   // From the page of a player, which goes on in the tab.
   await head(page, 'Steinbock').click()
   await choose(page, 'Steinbock', 'Sylas')
   await page.getByRole('button', { name: say('player.keep') }).click()
-  await expect(names).toHaveText(['Overview', 'Granitkopf (Top)', 'Lawine (Jungle)', 'Steinbock (Top)'])
+  await expect(names).toHaveText(['Face-off', 'Granitkopf (Top)', 'Lawine (Jungle)', 'Steinbock (Top)'])
   await expect(names.last()).toHaveAttribute('aria-current', 'page')
   await expect(chosen(page)).toContainText('Sylas')
   await expect(back(page)).toHaveCount(0)
@@ -384,15 +384,15 @@ test('@spec SCOUT-023.S3 players stay open in tabs until they are closed by hand
   await names.nth(1).click()
   await expect(title(page, 'Granitkopf (Top)')).toBeVisible()
   await expect(chosen(page)).toContainText('Aatrox')
-  await openTeamPage(page, 'Overview')
+  await openTeamPage(page, 'Face-off')
   await expect(names).toHaveCount(4)
 
   // Closed by the button in the row, or by the one of the page.
   await tabRow(page).getByRole('button', { name: say('tabs.close', { name: 'Lawine (Jungle)' }) }).click()
-  await expect(names).toHaveText(['Overview', 'Granitkopf (Top)', 'Steinbock (Top)'])
+  await expect(names).toHaveText(['Face-off', 'Granitkopf (Top)', 'Steinbock (Top)'])
   await names.last().click()
   await page.getByRole('main').getByRole('button', { name: say('player.close'), exact: true }).click()
-  await expect(title(page, 'Overview')).toBeVisible()
+  await expect(title(page, 'Face-off')).toBeVisible()
   await tabRow(page).getByRole('button', { name: say('tabs.close', { name: 'Granitkopf (Top)' }) }).click()
   await expect(tabRow(page)).toHaveCount(0)
   // The keyboard is not lost with the button that closed it.
@@ -403,17 +403,17 @@ test('@spec SCOUT-023.S3 players stay open in tabs until they are closed by hand
 test('@spec SCOUT-023.S3 NFR-ACC-001.S1 a tab with the keyboard, and the ways out of it', async () => {
   // Without an own team the page of a player leads to the page Teams.
   const { page, stop } = await seedMatch([ENEMY])
-  await openTeamPage(page, 'Overview')
+  await openTeamPage(page, 'Face-off')
   await page.getByLabel(say('ana.first')).selectOption({ label: 'Alpenfalken' })
   await openPart(page, 'players')
   const names = tabRow(page).getByRole('button', { name: /^(?!Close)/ })
-  const entry = page.locator('nav.side').getByRole('button', { name: 'Overview', exact: true })
+  const entry = page.locator('nav.side').getByRole('button', { name: 'Face-off', exact: true })
 
   await champion(page, 'Granitkopf', 'Aatrox').press('Enter')
   await page.getByRole('button', { name: say('player.keep') }).press('Enter')
-  await expect(names).toHaveText(['Overview', 'Granitkopf (Top)'])
+  await expect(names).toHaveText(['Face-off', 'Granitkopf (Top)'])
   await names.first().press('Enter')
-  await expect(title(page, 'Overview')).toBeVisible()
+  await expect(title(page, 'Face-off')).toBeVisible()
   await expect(entry).toHaveAttribute('aria-current', 'page')
 
   // While the tab is open it is the place, and no entry of the sidebar.
@@ -421,7 +421,7 @@ test('@spec SCOUT-023.S3 NFR-ACC-001.S1 a tab with the keyboard, and the ways ou
   await expect(chosen(page)).toContainText('Aatrox')
   await expect(entry).not.toHaveAttribute('aria-current')
   await names.first().press('Enter')
-  await expect(title(page, 'Overview')).toBeVisible()
+  await expect(title(page, 'Face-off')).toBeVisible()
   await expect(entry).toHaveAttribute('aria-current', 'page')
 
   // A button inside the tab opens its page, and the tab stays.
@@ -492,7 +492,7 @@ test('@spec SCOUT-006.S2 SCOUT-013.S1 SCOUT-013.S2 DRAFT-008.S2 DRAFT-008.S4 mas
   await openTeamPage(page, 'Teams')
   riot.slow = 1_500
   await enterEnemy(page, 'Bergwoelfe', ['Quarz#EUW'])
-  await openTeamPage(page, 'Overview')
+  await openTeamPage(page, 'Face-off')
   await page.getByLabel(say('ana.first')).selectOption({ label: 'Bergwoelfe' })
   await openPart(page, 'facts')
 
@@ -653,7 +653,7 @@ test('@spec DRAFT-008.S1 DRAFT-008.S2 DRAFT-008.S3 DRAFT-008.S5 DRAFT-008.S7 DRA
 test('@spec DRAFT-008.S4 SCOUT-025.S5 without games of theirs, without an own team, and without any team', async () => {
   const quiet: SeedTeam = { ...LATER, name: 'Silberdisteln', inDays: 2, players: [{ name: 'Steinpilz', role: 'TOP', games: [] }] }
   const { app, page, stop } = await seedMatch([quiet, LATER])
-  await openTeamPage(page, 'Overview')
+  await openTeamPage(page, 'Face-off')
   const main = page.getByRole('main')
   // Nothing is chosen by itself, because there is no own team.
   await expect(main).toContainText(say('comparison.noOwn.title'))
@@ -682,7 +682,7 @@ test('@spec DRAFT-008.S4 SCOUT-025.S5 without games of theirs, without an own te
   for (const name of ['Silberdisteln', 'Bergwoelfe']) {
     await deleteTeam(page, name)
   }
-  await openTeamPage(page, 'Overview')
+  await openTeamPage(page, 'Face-off')
   await expect(main).toContainText(say('comparison.noOwn.title'))
   await expect(first).toHaveCount(0)
   await stop()

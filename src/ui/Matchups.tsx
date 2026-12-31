@@ -22,10 +22,12 @@ interface Props {
   onChoose(kind: OpponentKind): void
   attempt: string
   locale: string
+  /** On the profile of somebody else. */
+  ofOther?: boolean
 }
 
 /** spec: STAT-017 */
-export function Matchups({ matchups, shown, chosen, onChoose, attempt, locale }: Props) {
+export function Matchups({ matchups, shown, chosen, onChoose, attempt, locale, ofOther }: Props) {
   const { t } = useTranslation()
   const [all, setAll] = useState(false)
   const amount = all ? matchups.length : FIRST
@@ -52,7 +54,7 @@ export function Matchups({ matchups, shown, chosen, onChoose, attempt, locale }:
         <div className="sides">
           {(['hardest', 'best'] as const).map((first) => (
             // Another kind of opponent has other columns.
-            <Side key={`${first} ${shown}`} {...{ matchups, first, amount, shown, attempt, locale }} />
+            <Side key={`${first} ${shown}`} {...{ matchups, first, amount, shown, attempt, locale, ofOther }} />
           ))}
         </div>
       )}
@@ -60,12 +62,12 @@ export function Matchups({ matchups, shown, chosen, onChoose, attempt, locale }:
   )
 }
 
-interface SideProps extends Pick<Props, 'matchups' | 'shown' | 'attempt' | 'locale'> {
+interface SideProps extends Pick<Props, 'matchups' | 'shown' | 'attempt' | 'locale' | 'ofOther'> {
   first: 'hardest' | 'best'
   amount: number
 }
 
-function Side({ matchups, first, amount, shown, attempt, locale }: SideProps) {
+function Side({ matchups, first, amount, shown, attempt, locale, ofOther }: SideProps) {
   const { t } = useTranslation()
   const rows = useMemo(() => sortMatchups(matchups, first).slice(0, amount), [matchups, first, amount])
   const { sorted, by } = useSorting({
@@ -88,7 +90,7 @@ function Side({ matchups, first, amount, shown, attempt, locale }: SideProps) {
               <SortHeading {...by} column="games" text={t('stat.games')} className="number" />
               <SortHeading {...by} column="record" text={t('stat.record.short')} className="number" />
               <SortHeading {...by} column="winRate" text={t('stat.winRate')} className="number" />
-              <SortHeading {...by} column="gold" text={t(shown === 'lane' ? 'stat.gold' : 'matchups.gold')} meaning={t('stat.gold.meaning')} className="number" />
+              <SortHeading {...by} column="gold" text={t(shown === 'lane' ? 'stat.gold' : 'matchups.gold')} meaning={t('stat.gold.meaning', { context: ofOther ? 'profile' : undefined })} className="number" />
             </tr>
           </thead>
           <tbody>

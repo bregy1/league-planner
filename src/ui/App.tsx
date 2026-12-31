@@ -1,5 +1,5 @@
 import { Activity, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import type { AppState, Champion, Filters } from '../core/types'
+import { FIRST_FILTERS, type AppState, type Champion, type Filters } from '../core/types'
 import { AddAccount } from './AddAccount'
 import { TeamTabs } from './comparison/Tabs'
 import { FIRST_COUNTER_VIEW } from './counters'
@@ -24,9 +24,6 @@ import { useEntries } from './useEntries'
 import { useWayBack } from './useWayBack'
 
 const HIGHLIGHT_TIME = 8_000
-/** spec: STAT-007.S1 */
-const FIRST_FILTERS: Filters = { period: 'season', queue: null, role: null }
-
 /** The page of a champion takes the place of the page it was opened from. Its filters are its own, so that the other page stays as it was left. spec: STAT-015.S3 */
 interface Opened {
   champion: Champion
@@ -49,6 +46,8 @@ export function App() {
   const [opened, setOpened] = useState<Opened | null>(null)
   const wayBack = useWayBack(opened !== null)
   const [adding, setAdding] = useState(false)
+  /** The place in the sidebar for the accounts of an open profile (SCOUT-037.S1). */
+  const [profileAccounts, setProfileAccounts] = useState<HTMLDivElement | null>(null)
   const [highlighted, setHighlighted] = useState<string | null>(null)
 
   const latest = useRef(0)
@@ -145,6 +144,7 @@ export function App() {
       onAdd={add}
       notice={<Unsaved entries={entries} />}
       main={wayBack.main}
+      profileAccounts={setProfileAccounts}
     >
       {opened && page === opened.from && (
         <ChampionPage
@@ -176,7 +176,7 @@ export function App() {
       )}
       {page === 'reality' && <Reality sync={sync} locale={locale} onAdd={add} />}
       {teamPage && (
-        <TeamTabs {...forTeams} page={teamPage}>
+        <TeamTabs {...forTeams} page={teamPage} sidebar={profileAccounts}>
           {teamPage === 'teams' && <Teams {...forTeams} />}
           {teamPage === 'facts' && <Facts {...forTeams} />}
           {teamPage === 'matches' && <Matches {...forTeams} />}

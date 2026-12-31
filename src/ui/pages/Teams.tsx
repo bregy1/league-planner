@@ -8,7 +8,7 @@ import { Dialog } from '../Dialog'
 import { gameToOpen } from '../matches/MatchList'
 import { pictureAttempt } from '../PageBar'
 import { PageName } from '../PageName'
-import { comparedWith, type TeamProps } from '../teams'
+import { comparedWith, profileOf, type TeamProps } from '../teams'
 import { draftOf, editingOf, isChanged, newDraft, useEditing, type Draft } from '../teams/draft'
 import { OpenTeam } from '../teams/OpenTeam'
 import { loadedPlayers, waitOf } from '../teams/progress'
@@ -144,12 +144,8 @@ function AllTeams({ status, sync, locale, view, onView, onPage, asked, page }: A
     onView({ ...view, player: null, fixture: fixture ? { id: fixture.id, game: gameToOpen(fixture) } : null })
     onPage('matches')
   }
-  /** One of us stands against the next enemy, if there is one. spec: SCOUT-032.S2, SCOUT-023.S4 */
-  function opensAs(team: Team, { id: player, name, role }: TeamPlayer) {
-    const side = team.kind === 'own' ? 'us' : 'them'
-    const enemy = side === 'us' ? (enemies[0]?.id ?? null) : team.id
-    return role && ((tab: boolean) => openPlayer({ team: enemy, player, name, role, side, champion: null }, tab))
-  }
+  /** spec: SCOUT-032.S2, SCOUT-037 */
+  const opensAs = ({ id, name }: TeamPlayer) => (tab: boolean) => openPlayer(profileOf(id, name), tab)
 
   function enterNew() {
     // The form for a new team is open already.
@@ -201,7 +197,7 @@ function AllTeams({ status, sync, locale, view, onView, onPage, asked, page }: A
               key={chosen.id}
               team={chosen}
               page={page}
-              opensAs={(player) => opensAs(chosen, player)}
+              opensAs={opensAs}
               onCompare={() => compare(chosen)}
               onChange={() => enter(draftOf(chosen))}
               onRenew={() => renew(chosen)}

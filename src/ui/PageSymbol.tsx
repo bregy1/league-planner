@@ -39,11 +39,12 @@ const DRAWN: Record<Page, ReactNode> = {
       <path d="M13 3.8a3 3 0 0 1 0 5.4M15 11.9c1.9.8 3 2.4 3 4.6" />
     </>
   ),
-  // An eye.
+  // Two sides against each other, one filled and one not, and the line between them.
   facts: (
     <>
-      <path d="M1.8 10S5 4.5 10 4.5 18.2 10 18.2 10 15 15.5 10 15.5 1.8 10 1.8 10z" />
-      <circle cx="10" cy="10" r="2.5" fill="currentColor" />
+      <path d="M2 5l5.5 5L2 15z" fill="currentColor" />
+      <path d="M18 5l-5.5 5 5.5 5z" />
+      <path d="M10 2.5v15" />
     </>
   ),
   // A cup.

@@ -96,6 +96,9 @@ export interface Filters {
   role: Role | null
 }
 
+/** spec: STAT-007.S1 */
+export const FIRST_FILTERS: Filters = { period: 'season', queue: null, role: null }
+
 export const MEASURE_NAMES = ['winRate', 'kda', 'cs', 'gold', 'vision'] as const
 export type Measure = (typeof MEASURE_NAMES)[number]
 
@@ -221,6 +224,20 @@ export type EmptyReason = 'noAccount' | 'noneTicked' | 'loading' | 'noGames' | '
 export interface Empty {
   kind: 'empty'
   reason: EmptyReason
+}
+
+/** Whose profile a page shows, and the accounts that are not ticked there. spec: SCOUT-037 */
+export interface ProfileChoice {
+  player: string
+  off: string[]
+}
+
+/** A player of a team, as their profile needs them. spec: SCOUT-037 */
+export interface Profile {
+  name: string
+  /** The person using the app, who has all own accounts. */
+  me: boolean
+  accounts: Account[]
 }
 
 /** Where the numbers of a page come from (STAT-001.S3). */
@@ -482,11 +499,13 @@ export interface Api {
   getState(): Promise<AppState>
   submitKey(input: string): Promise<KeyResult>
   openRiotPage(): Promise<void>
-  /** The role is not used: this page does not show it (STAT-007.S5). */
-  getOverview(filters: Filters, recentGames: number): Promise<Overview>
+  /** The role is not used: this page does not show it (STAT-007.S5). `of`: the profile of this player instead of the own accounts. */
+  getOverview(filters: Filters, recentGames: number, of?: ProfileChoice): Promise<Overview>
   /** With `championId` only the games on this own champion count. */
   getStatistics(filters: Filters, grouping: Grouping, opponents: OpponentKind, championId: number | null): Promise<Statistics>
-  getChampion(filters: Filters, championId: number, opponents: OpponentKind, recentGames: number): Promise<ChampionPage>
+  getChampion(filters: Filters, championId: number, opponents: OpponentKind, recentGames: number, of?: ProfileChoice): Promise<ChampionPage>
+  /** Null: the player or their team does not exist any more. */
+  getProfile(playerId: string): Promise<Profile | null>
   /** All games of the ticked accounts; the filters of other pages do not count (POOL-001.S4). */
   getPool(): Promise<ChampionPool>
   /** Every champion of the game by name, for the learning plan. */

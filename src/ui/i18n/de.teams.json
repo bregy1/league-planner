@@ -5,7 +5,7 @@
   "teams.failed": "Das hat nicht geklappt. Versuche es noch einmal.",
   "teams.ours": "Unseres",
   "teams.own": "Unser Team",
-  "teams.own.none": "Gib dein Team einmal ein. Übersicht und Draft zeigen dann, was jeder von euch gegen die Champions der Gegner spielen kann.",
+  "teams.own.none": "Gib dein Team einmal ein. Duell und Draft zeigen dann, was jeder von euch gegen die Champions der Gegner spielen kann.",
   "teams.own.enter": "Unser Team eingeben",
   "teams.own.renewing": "Sucht neue Spiele unseres Teams",
   "teams.own.loadingAll": "Lädt die ganze Saison unseres Teams",
@@ -30,8 +30,6 @@
   "teams.archive.hide": "Archiv ausblenden",
   "teams.archive.asOf": "Stand {{day}}",
   "teams.archive.never": "nie geladen",
-  "teams.overview": "Übersicht",
-  "teams.compare": "Mit uns vergleichen",
   "teams.menu": "Mehr zu {{name}}",
   "teams.change": "Spieler ändern",
   "teams.delete": "Team löschen",
@@ -132,5 +130,13 @@
   "teams.leave.title": "Eingabe verwerfen?",
   "teams.leave.text": "Was du eingegeben hast, ist noch nicht gespeichert.",
   "teams.leave.yes": "Verwerfen",
-  "teams.leave.no": "Weiter eingeben"
+  "teams.leave.no": "Weiter eingeben",
+  "profile.tab": "{{name}} · Profil",
+  "profile.gone": "Der Spieler oder sein Team wurde gelöscht.",
+  "profile.empty.noAccount.title": "Kein Account",
+  "profile.empty.noAccount": "Dieser Spieler hat keinen Account, darum gibt es keine Spiele.",
+  "profile.empty.loading.title": "Spiele kommen noch",
+  "profile.empty.loading": "Von den angehakten Accounts ist noch kein Spiel gespeichert. Die Seite füllt sich, sobald sie da sind.",
+  "profile.empty.noGames.title": "Keine Ranglistenspiele",
+  "profile.empty.noGames": "Von den angehakten Accounts ist kein Ranglistenspiel gespeichert, und es kommt keines mehr."
 }

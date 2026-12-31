@@ -123,6 +123,8 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
       sync,
       dataDragon: createDataDragon(guarded, DATA_DRAGON_URL),
       counterLoad: { start: startLoad, isRunning: counterLoad.isRunning },
+      // Only asked what is still to come, as on a profile.
+      teamLoad: { start: () => {}, stop: async () => {}, state: teamLoad.state },
       clock,
       locale: () => 'de-CH',
       changed,

@@ -1,10 +1,10 @@
 import { createContext, useContext } from 'react'
 import type { Role } from '../../core/match'
-import type { OpenPlayer, Side } from '../teams'
+import type { OpenPage, Side } from '../teams'
 import { opensPlayer } from './openPlayers'
 
 /** Opens a player from any page of the area Team, in its place or in a tab. */
-export const OpensPlayers = createContext<(open: OpenPlayer, tab: boolean) => void>(() => {})
+export const OpensPlayers = createContext<(open: OpenPage, tab: boolean) => void>(() => {})
 /** The enemy team of an open match. Null: it was deleted, so nobody can be opened. */
 export const EnemyOfMatch = createContext<string | null>(null)
 

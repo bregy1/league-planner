@@ -7,16 +7,19 @@ interface Props extends Pick<PageProps, 'sync' | 'locale' | 'filters' | 'onAdd' 
   reason: EmptyReason
   /** Whose page is empty. */
   champion?: Champion
+  /** Of a player of a team, for whom nothing is added or checked here (SCOUT-037.S7). */
+  ofProfile?: boolean
 }
 
 /** Says why there are no numbers, and what to do. spec: STAT-006, STAT-007.S6, STAT-016.S3 */
-export function NoNumbers({ reason, champion, sync, locale, filters, onAdd, onSelectAll, onFilters }: Props) {
+export function NoNumbers({ reason, champion, ofProfile = false, sync, locale, filters, onAdd, onSelectAll, onFilters }: Props) {
   const { t } = useTranslation()
   const showAll = ['stat.empty.showAll', () => onFilters({ period: 'all', queue: null, role: null })]
   const filtered = filters.period !== 'all' || filters.queue !== null || filters.role !== null
-  const text = reason === 'champion' ? 'champion.empty' : `stat.empty.${reason}`
+  const theirs = ofProfile && ['noAccount', 'loading', 'noGames'].includes(reason)
+  const text = reason === 'champion' ? 'champion.empty' : `${theirs ? 'profile' : 'stat'}.empty.${reason}`
   const [label, act] = {
-    noAccount: ['account.add', onAdd],
+    noAccount: ofProfile ? [] : ['account.add', onAdd],
     noneTicked: ['stat.empty.tickAll', onSelectAll],
     notLoaded: ['sync.start', () => void window.api.update()],
     filtered: showAll,

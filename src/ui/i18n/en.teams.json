@@ -5,7 +5,7 @@
   "teams.failed": "This did not work. Try again.",
   "teams.ours": "Ours",
   "teams.own": "Our team",
-  "teams.own.none": "Enter your team once. The overview and the draft then show what each of you can answer to the champions of the enemy.",
+  "teams.own.none": "Enter your team once. Face-off and the draft then show what each of you can answer to the champions of the enemy.",
   "teams.own.enter": "Enter our team",
   "teams.own.renewing": "Looking for new games of our team",
   "teams.own.loadingAll": "Loading the whole season of our team",
@@ -30,8 +30,6 @@
   "teams.archive.hide": "Hide archive",
   "teams.archive.asOf": "as of {{day}}",
   "teams.archive.never": "never loaded",
-  "teams.overview": "Overview",
-  "teams.compare": "Compare with us",
   "teams.menu": "More for {{name}}",
   "teams.change": "Change players",
   "teams.delete": "Delete team",
@@ -132,5 +130,13 @@
   "teams.leave.title": "Discard your input?",
   "teams.leave.text": "What you have entered is not saved yet.",
   "teams.leave.yes": "Discard",
-  "teams.leave.no": "Keep entering"
+  "teams.leave.no": "Keep entering",
+  "profile.tab": "{{name}} · Profile",
+  "profile.gone": "The player or their team was deleted.",
+  "profile.empty.noAccount.title": "No account",
+  "profile.empty.noAccount": "This player has no account, so there are no games.",
+  "profile.empty.loading.title": "Games are still to come",
+  "profile.empty.loading": "No game of the ticked accounts is stored yet. The page fills as they arrive.",
+  "profile.empty.noGames.title": "No ranked games",
+  "profile.empty.noGames": "No ranked game of the ticked accounts is stored, and none is to come."
 }

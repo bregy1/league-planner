@@ -60,6 +60,7 @@ async function pages(): Promise<unknown> {
     getPlayedIn: () => service.getPlayedIn(),
     getCounterPick: () => each(ROLES, (role) => service.getCounterPick(role, null, 'with')),
     guideOf: () => each(champions, ({ id }) => service.guideOf(id, 'TOP')),
+    getProfile: () => service.getProfile('nobody'),
   }
   // A new call of the service belongs into one of the two lists.
   expect(Object.keys(service).sort()).toEqual([...Object.keys(reads), ...Object.keys(writes)].sort())

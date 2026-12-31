@@ -115,8 +115,8 @@ test('@spec SCOUT-001.S1 SCOUT-001.S2 SCOUT-001.S3 SCOUT-001.S4 SCOUT-002.S1 SCO
   await expect(teamRow(page, 'Bergwoelfe')).toContainText(say('teams.noMatch'))
 
   // The overview opens for the open team, not for the one with the next match.
-  await playersOf(page, 'Bergwoelfe').getByRole('button', { name: say('teams.overview'), exact: true }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Overview', exact: true })).toBeVisible()
+  await playersOf(page, 'Bergwoelfe').getByRole('button', { name: say('nav.facts'), exact: true }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Face-off', exact: true })).toBeVisible()
   const shown = page.getByLabel(say('ana.first'))
   await expect(shown.locator('option:checked')).toHaveText('Bergwoelfe')
   await expect(page.getByRole('main')).toContainText('Your own team is missing')
@@ -142,7 +142,7 @@ test('@spec SCOUT-003.S1 SCOUT-003.S2 SCOUT-003.S3 SCOUT-032.S3 the own team wit
   await expect(page.getByRole('region', { name: say('teams.ours') })).toContainText('Enter your team once.')
   await enterEnemy(page, 'Bergwoelfe', ['Quarz#EUW'])
   await teamLoaded(page, 'Bergwoelfe', 1)
-  await openTeamPage(page, 'Overview')
+  await openTeamPage(page, 'Face-off')
   await page.getByLabel(say('ana.first')).selectOption({ label: 'Bergwoelfe' })
   await openPart(page, 'players')
   await expect(page.getByRole('region', { name: say('comparison.board.alone') })).toContainText('Quarz')
@@ -209,7 +209,7 @@ test('@spec SCOUT-004.S5 a form in which nothing was changed is closed when the 
   )
   const save = page.getByRole('button', { name: say('teams.form.save') })
   const awayAndBack = async () => {
-    await openTeamPage(page, 'Overview')
+    await openTeamPage(page, 'Face-off')
     await openTeamPage(page, 'Teams')
   }
   await openTeamPage(page, 'Teams')
@@ -359,8 +359,8 @@ test('@spec SCOUT-004.S4 SCOUT-009.S1 SCOUT-009.S4 SCOUT-009.S6 SCOUT-009.S7 SCO
   const asked = riot.requests.length
   await chooseInMenu(page, 'Altlast', say('teams.box.renew'))
   await expect.poll(() => riot.requests.length).toBeGreaterThan(asked)
-  await playersOf(page, 'Altlast').getByRole('button', { name: say('teams.overview'), exact: true }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Overview', exact: true })).toBeVisible()
+  await playersOf(page, 'Altlast').getByRole('button', { name: say('nav.facts'), exact: true }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Face-off', exact: true })).toBeVisible()
   await openPart(page, 'players')
   await expect(page.getByRole('region', { name: say('comparison.board.alone') })).toContainText('Yasuo')
   await openTeamPage(page, 'Teams')
@@ -515,15 +515,15 @@ test('@spec SCOUT-021.S1 SCOUT-021.S2 each area remembers its page', async () =>
   await expect(nav).not.toContainText('Eigener')
   await expect(nav.getByRole('button', { name: 'Statistics' })).toHaveCount(0)
   // Both areas have an overview, and this one is about the teams.
-  await nav.getByRole('button', { name: 'Overview', exact: true }).click()
-  await expect(title('Overview')).toBeVisible()
+  await nav.getByRole('button', { name: 'Face-off', exact: true }).click()
+  await expect(title('Face-off')).toBeVisible()
   await expect(page.getByRole('main')).toContainText(say('comparison.noOwn.title'))
 
   await area('Solo').click()
   await expect(title('Statistics')).toBeVisible()
   await expect(nav.getByRole('checkbox', { name: /Eigener/ })).toBeVisible()
   await area('Team').click()
-  await expect(title('Overview')).toBeVisible()
+  await expect(title('Face-off')).toBeVisible()
   await expect(page.getByRole('main')).toContainText(say('comparison.noOwn.title'))
   await stop()
 })

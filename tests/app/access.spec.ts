@@ -471,12 +471,12 @@ test('@spec SET-012.S1 SET-012.S2 SET-012.S3 every page says at its top where I 
   const pages = Object.keys(seen)
   expect(pages).toEqual([
     ...['Solo: Overview', 'Solo: Statistics', 'Solo: Champion pool', 'Solo: Counter pick', 'Solo: Reality check'],
-    ...['Team: Teams', 'Team: Overview', 'Team: Matches', 'Settings: Settings'],
+    ...['Team: Teams', 'Team: Face-off', 'Team: Matches', 'Settings: Settings'],
   ])
   // Without any colour: no symbol twice.
   expect(new Set(Object.values(seen).map(({ lines }) => lines)).size).toBe(pages.length)
   expect(seen['Solo: Champion pool']!.colour).not.toBe(seen['Solo: Counter pick']!.colour)
-  expect(seen['Solo: Overview']!.colour).not.toBe(seen['Team: Overview']!.colour)
+  expect(seen['Solo: Overview']!.colour).not.toBe(seen['Team: Face-off']!.colour)
 
   // A page inside another one.
   await side.getByRole('button', { name: 'Solo', exact: true }).click()
@@ -501,7 +501,7 @@ const unnamed = (page: Page) =>
       .map((control) => control.outerHTML.slice(0, 120)),
   )
 
-test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 the pages Teams, Overview and Matches work by keyboard, with contrast and without colour', async () => {
+test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 the pages Teams, Face-off and Matches work by keyboard, with contrast and without colour', async () => {
   test.setTimeout(90_000)
   // Three players of each team, so that there is a plan.
   const more = (names: [string, string]) => names.map((name, i) => ({ name, role: (['JUNGLE', 'MIDDLE'] as const)[i]!, games: [{ champion: i ? 103 : 62, games: 12, wins: 6 }] }))
@@ -555,7 +555,7 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 the pages Teams, Overvi
 
   const side = page.getByRole('navigation', { name: say('nav.label') })
   const heading = page.getByRole('heading', { level: 1 })
-  await side.getByRole('button', { name: 'Overview', exact: true }).focus()
+  await side.getByRole('button', { name: 'Face-off', exact: true }).focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('group', { name: say('ana.parts') })).toBeVisible()
   await check('overview of one team')

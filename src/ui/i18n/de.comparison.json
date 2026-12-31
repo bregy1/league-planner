@@ -168,5 +168,5 @@
   "tabs.said": "{{name}} ist in einem Tab offen",
   "comparison.board.alone": "Das Team nach Rolle",
   "player.against": "gegen {{name}}",
-  "player.noEnemy": "Vergleiche unser Team auf der Seite Übersicht mit einem anderen. Dann sagt diese Seite, wie jeder Champion gegen den Gegner steht."
+  "player.noEnemy": "Vergleiche unser Team auf der Seite Duell mit einem anderen. Dann sagt diese Seite, wie jeder Champion gegen den Gegner steht."
 }
