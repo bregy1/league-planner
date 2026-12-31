@@ -374,9 +374,8 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
   async function loadRank(current: Run, account: AccountRow): Promise<void> {
     const { id, region, puuid } = account
     try {
-      const rank = await send(current, 'team', (options) => riot.rank(region, puuid!, options))
-      const { tier = null, division = null, points = null } = rank ?? {}
-      await store.changeAccount(id, { tier, division, points }, clock.now())
+      const ranks = await send(current, 'team', (options) => riot.ranks(region, puuid!, options))
+      await store.saveRanks(id, ranks, clock.now())
     } catch (error) {
       // An answer that cannot be read is no reason to ask for ever. The stored rank stays.
       if (!(error instanceof SourceError) || error.problem !== 'unexpected') return forgetId(current, account, error)

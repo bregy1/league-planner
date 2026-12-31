@@ -123,6 +123,8 @@ export function App() {
         })}
       </Activity>
     )
+  /** The queue filter of the page that is shown, and none on a page without that filter. spec: ACC-007 */
+  const queue = opened?.from === page ? opened.filters.queue : page === 'overview' || page === 'statistics' ? filters.queue : null
   function showChampions() {
     setView({ ...view, grouping: 'champion', champion: null })
     go('statistics')
@@ -138,6 +140,7 @@ export function App() {
       sync={sync}
       locale={locale}
       accounts={accounts}
+      queue={queue}
       highlighted={highlighted}
       keyRejected={keyRejected}
       onSelect={select}

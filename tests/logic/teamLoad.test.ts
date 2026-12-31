@@ -95,7 +95,7 @@ it('@spec SCOUT-006.S2 looks up everybody, then rank and mastery, then the lists
     ...Array<string>(6).fill('match'),
   ])
   const ash = await accountNamed('Ash')
-  expect(ash).toMatchObject({ tier: 'GOLD', division: 'II', points: 45, notFound: false })
+  expect(ash).toMatchObject({ ranks: { solo: { tier: 'GOLD', division: 'II', points: 45 } }, notFound: false })
   expect(await world.store.mastery([ash.id])).toEqual(new Map([[266, 1_000]]))
   expect(await loadOf('Ash')).toEqual({ open: 0, loaded: 2, notFound: false, looked: true, planned: true, looking: false, doneAt: null })
   const [team] = await world.store.teams.list()
@@ -603,7 +603,7 @@ it('@spec SCOUT-008.S4 asks only for the list of a player without new games, and
   for (const player of players) play([player], 1)
   players[0]!.rank = { tier: 'PLATINUM', rank: 'IV', leaguePoints: 1 }
   expect(await count()).toEqual({ list: 7, rank: 7, mastery: 7, match: 7 })
-  expect((await accountNamed('Ash')).tier).toBe('PLATINUM')
+  expect((await accountNamed('Ash')).ranks.solo?.tier).toBe('PLATINUM')
 })
 
 it('@spec SCOUT-008.S4 does not ask for ever for a mastery that Riot refuses', async () => {

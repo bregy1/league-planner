@@ -202,7 +202,7 @@ it('@spec ACC-013.S1 a data file of the version before keeps every account and m
   expect((await store.courses(['acc'])).filter(({ state }) => state === 'open')).toHaveLength(300)
   store.close()
   const after = new Database(file, { readonly: true })
-  expect(after.pragma('user_version', { simple: true })).toBe(13)
+  expect(after.pragma('user_version', { simple: true })).toBe(14)
   after.close()
 })
 
@@ -265,6 +265,38 @@ it('@spec ACC-013.S1 SCOUT-024 a data file from before the captain keeps every t
   // Not a single value has changed, there is only one more.
   expect(all()).toEqual([old[0]!.map((row) => ({ ...row, captain: null })), old[1]])
   db.close()
+  store.close()
+})
+
+it('@spec ACC-013.S1 STAT-002.S4 a data file from before the other queues keeps every rank, and its games of them count', async () => {
+  const migrations = join(folder, 'drizzle')
+  cpSync('drizzle', migrations, { recursive: true })
+  const journalFile = join(migrations, 'meta/_journal.json')
+  const journal = JSON.parse(readFileSync(journalFile, 'utf8')) as { entries: unknown[] }
+  writeFileSync(journalFile, JSON.stringify({ ...journal, entries: journal.entries.slice(0, 13) }))
+  const before = openStore(file, migrations)
+  if (!before.ok) throw new Error(before.problem)
+  before.store.close()
+
+  const db = new Database(file)
+  expect(db.pragma('user_version', { simple: true })).toBe(13)
+  db.exec(`insert into account (id, updated_at, name, tag, region, position, selected, not_found, tier, division, points)
+    values ('acc', 1, 'Rowan', 'EUW', 'euw1', 0, 1, 0, 'GOLD', 'II', 45), ('new', 1, 'Birke', 'EUW', 'euw1', 1, 1, 0, null, null, null)`)
+  // A ranked game, Ranked 5s, a tournament game, a game of Clash, a normal one and one that cannot be read.
+  const stored = [[420, ''], [710, ''], [3130, 'CODE'], [700, 'CODE'], [400, ''], [0, null]] as const
+  stored.forEach(([queue, code], i) => {
+    db.prepare(`insert into match (id, updated_at, riot_id, queue_id, started_at, seconds, patch, outcome) values (?, 1, ?, ?, ?, 1800, '16.24', 'finished')`).run(`m${i}`, `EUW1_${i}`, queue, i)
+    const body = code === null ? Buffer.from('broken') : gzipSync(JSON.stringify({ info: { tournamentCode: code } }))
+    db.prepare('insert into match_raw (id, updated_at, match_id, body) values (?, 1, ?, ?)').run(`r${i}`, `m${i}`, body)
+    db.prepare(`insert into match_player (id, updated_at, match_id, account_id, number, side, champion_id, champion_name, win, kills, deaths, assists, cs, vision)
+      values (?, 1, ?, 'acc', 1, 100, 103, 'Ahri', 1, 1, 2, 3, 200, 20)`).run(`p${i}`, `m${i}`)
+  })
+  db.close()
+
+  const store = open()
+  expect((await store.accounts()).map(({ ranks }) => ranks)).toEqual([{ solo: { tier: 'GOLD', division: 'II', points: 45 } }, {}])
+  expect((await store.games(['acc'])).map(({ queue }) => queue)).toEqual(['tournament', 'fives', 'solo'])
+  expect((await store.records(['acc'])).get('acc')).toEqual({ solo: { games: 1, wins: 1 }, queues: expect.arrayContaining(['solo', 'fives', 'tournament']) })
   store.close()
 })
 

@@ -2,9 +2,8 @@
 import { lineup, type Place } from '../core/lineup'
 import { ROLES, type Role } from '../core/match'
 import { FEW, type Game } from '../core/stats'
-import type { SoloRecord } from '../core/types'
 import { gamesOfSeason, matchOf, TEAM_GAMES, type TeamAccount, type TeamMatch } from '../core/team'
-import type { AccountRow, Store } from '../data/store'
+import type { AccountRecord, AccountRow, Store } from '../data/store'
 import type { StoredPlayer, StoredTeam } from '../data/teams'
 import type { Sync } from './sync'
 import type { TeamLoadState } from './teamLoad'
@@ -13,12 +12,12 @@ import type { Wanted } from './counterLoad'
 /** spec: A-77 */
 const OFTEN_PLAYED = 6
 
-export type RecordedAccount = AccountRow & { solo: SoloRecord }
+export type RecordedAccount = AccountRow & AccountRecord
 
-/** The accounts with their stored solo games, asked for all at once. spec: ACC-015 */
+/** The accounts with what their stored games say, asked for all at once. */
 export async function withSolo(store: Store, accounts: AccountRow[]): Promise<RecordedAccount[]> {
-  const records = await store.soloRecords(accounts.map(({ id }) => id))
-  return accounts.map((account) => ({ ...account, solo: records.get(account.id)! }))
+  const records = await store.records(accounts.map(({ id }) => id))
+  return accounts.map((account) => ({ ...account, ...records.get(account.id)! }))
 }
 
 export interface Member {
@@ -127,7 +126,6 @@ export async function endOf(store: Store, members: Member[], load: TeamLoadState
   return ends.length > 0 ? Math.max(...ends) : null
 }
 
-export function toTeamAccount({ id, name, tag, region, notFound, tier, division, points, level, solo }: RecordedAccount): TeamAccount {
-  const rank = tier === null ? null : { tier, division: division ?? '', points: points ?? 0 }
-  return { id, name, tag, region, rank, level, solo, notFound }
+export function toTeamAccount({ id, name, tag, region, notFound, ranks, level, solo }: RecordedAccount): TeamAccount {
+  return { id, name, tag, region, rank: ranks.solo ?? null, level, solo, notFound }
 }

@@ -1,7 +1,7 @@
 import { beforeEach, expect, it } from 'vitest'
-import { highestRank } from '../../src/core/rank'
-import type { Account, Rank } from '../../src/core/types'
-import type { FakePlayer, GameOptions } from '../fakeRiot'
+import { highestRank, shownRank } from '../../src/core/rank'
+import type { Account, Rank, Ranks } from '../../src/core/types'
+import { TOURNAMENT, type FakePlayer, type GameOptions } from '../fakeRiot'
 import { ALL_GAMES, createWorld, DAY, HOUR, KEY, type World } from './world'
 
 let world: World
@@ -60,6 +60,62 @@ it('@spec STAT-002.S1 STAT-002.S2 STAT-002.S3 counts only finished ranked games'
   expect((await world.state()).status.storedMatches).toBe(17)
   expect((await world.overview()).games).toBe(10)
   expect((await world.overview(50)).recent).toHaveLength(10)
+})
+
+it('@spec STAT-002.S4 counts Ranked 5s and tournament games as well, and says of which queues there are games', async () => {
+  play(a, Array(6).fill({ queue: 420 }))
+  play(a, Array(4).fill({ queue: 440 }))
+  await world.add('A#EUW')
+  const queues = async () => (await world.state()).accounts[0]!.queues.toSorted()
+  expect(await queues()).toEqual(['flex', 'solo'])
+
+  play(a, [{ queue: 710 }, { queue: 710 }, { queue: TOURNAMENT }], world.now() - 30 * 60_000)
+  world.pass(DAY)
+  await world.update()
+  expect((await world.overview()).games).toBe(13)
+  expect((await world.overview(20, { queue: 'fives' })).games).toBe(2)
+  expect((await world.overview(20, { queue: 'tournament' })).games).toBe(1)
+  expect((await world.overview()).queues.map(({ key, games }) => [key, games])).toEqual([['solo', 6], ['flex', 4], ['fives', 2], ['tournament', 1]])
+  expect(await queues()).toEqual(['fives', 'flex', 'solo', 'tournament'])
+})
+
+it('@spec STAT-002.S3 STAT-002.S5 a game of Clash or of an unknown queue never counts, and everything else works', async () => {
+  play(a, [{}])
+  const [id] = await world.add('A#EUW')
+  const { readMatch } = await import('../../src/sources/riot')
+  // Clash is played with a tournament code; an unknown queue without one.
+  for (const [queue, tournamentCode] of [[700, 'CODE'], [720, 'CODE'], [9999, '']] as const) {
+    const answer = JSON.parse(world.riot.matchText(world.riot.play([a], { queue }), KEY)) as { info: object }
+    const text = JSON.stringify({ ...answer, info: { ...answer.info, tournamentCode } })
+    await world.store.saveMatch(readMatch(text), text, [{ accountId: id!, number: 1 }], 1)
+  }
+  await world.update()
+  expect((await world.state()).status.storedMatches).toBe(4)
+  expect((await world.overview()).games).toBe(1)
+  expect((await world.state()).accounts[0]!.queues).toEqual(['solo'])
+  expect((await world.state()).sync.failed).toBe(false)
+})
+
+it('@spec STAT-024.S4 STAT-024.S5 STAT-024.S6 ACC-007.S4 the rank is that of the chosen queue, and the highest of any without one', async () => {
+  a.rank = { tier: 'GOLD', rank: 'II', leaguePoints: 45 }
+  a.otherRanks = { RANKED_FLEX_SR: { tier: 'PLATINUM', rank: 'IV', leaguePoints: 10 }, RANKED_PREMADE_5x5: { tier: 'SILVER', rank: 'I', leaguePoints: 2 } }
+  await world.add('A#EUW')
+  const [account] = (await world.state()).accounts
+  const shown = (queue: Parameters<typeof shownRank>[1]) => {
+    const best = highestRank([account!], queue)
+    return best && [best.queue, best.rank.tier]
+  }
+  expect([shown('solo'), shown('flex'), shown('fives'), shown(null), shown('tournament')]).toEqual([
+    ['solo', 'GOLD'],
+    ['flex', 'PLATINUM'],
+    ['fives', 'SILVER'],
+    ['flex', 'PLATINUM'],
+    ['flex', 'PLATINUM'],
+  ])
+  // The smurf label and the pages of the teams keep the solo rank.
+  expect(account!.rank).toMatchObject({ tier: 'GOLD' })
+  const ranks: Ranks = { solo: { tier: 'GOLD', division: 'II', points: 45 } }
+  expect(shownRank(ranks, 'flex')).toBeNull()
 })
 
 it('@spec STAT-003.S1 STAT-003.S3 calculates from the sums, not from averages', async () => {
@@ -187,8 +243,8 @@ it('@spec STAT-006.S1 STAT-006.S2 STAT-006.S3 STAT-006.S4 ACC-004.S2 says why th
 const rank = (tier: string, division: string, points: number): Rank => ({ tier, division, points })
 /** The name of the account that is shown. */
 function highest(...accounts: [name: string, rank: Rank | null, selected?: boolean][]) {
-  const all = accounts.map(([name, rank, selected = true]): Account => ({ id: name, name, tag: 'EUW', region: 'euw1', selected, notFound: false, rank, level: 400, solo: { games: 0, wins: 0 } }))
-  return highestRank(all)?.name ?? null
+  const all = accounts.map(([name, rank, selected = true]): Account => ({ id: name, name, tag: 'EUW', region: 'euw1', selected, notFound: false, rank, ranks: rank ? { solo: rank } : {}, queues: [], level: 400, solo: { games: 0, wins: 0 } }))
+  return highestRank(all, null)?.account.name ?? null
 }
 
 it('@spec STAT-024.S1 the highest rank is that of the best chosen account', () => {
