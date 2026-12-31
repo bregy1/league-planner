@@ -155,6 +155,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **waiting:** own update, no connection or expired key (SCOUT-007.S2), in the list and at the head
   - **player not found:** the list and the card say so, with a field for the correct Riot ID on the card
   - **offline, no picture:** a calm ground in the colour of the side, initials in place of the small pictures
+
 ### SCR-facts Face-off
 - **Purpose:** before the draft: how do we win, with which champions, and against what?
 - **Reached from:** the sidebar, area Team; "Face-off" at a team on SCR-teams and at a match on SCR-match
@@ -210,6 +211,17 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **from the match day on:** one line below the head says how many games came from Riot, when it looked, and what holds it up, with "Look now"
   - **games or public numbers still loading:** the draft can be entered; the advice says what is missing
   - **offline:** same as default, with the age of the data
+
+### SCR-labels Champion labels
+Planned with CR-0031, not built yet.
+- **Purpose:** what does the app think each champion can do, and is it right?
+- **Reached from:** the sidebar, area Team
+- **Requirements:** SCOUT-038, SCOUT-039
+- **Mockup:** `mockups/synergies.html`, page "Champion labels"
+- **States:**
+  - **default:** search and filter on top, one row for each champion, one column for each label; what was changed by hand is marked, with its number and "Take back" at the head
+  - **nothing found:** a sentence with a button that clears search and filter
+  - **nothing known about a champion:** its labels say "not known" and can be set
 
 ### SCR-settings Settings
 - **Purpose:** change the key and the storage folder, see the sources in detail, read the Riot notice.
