@@ -23,7 +23,7 @@ Pools after bans, the last 14 days on the cards, and the list to practise.
 
 ## Affected
 
-- **IDs:** written after the boss's look at the preview
+- **IDs:** written after the boss's look at the preview, among them REMOVED SCOUT-027 (where to play), which SCOUT-042 and SCOUT-043 say in the draft
 - **Screens:** SCR-facts
 
 ## Risks
