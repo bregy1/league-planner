@@ -369,8 +369,11 @@ export type ChampionPage =
     })
 
 /** What the player can choose in place of the app (POOL-004). */
-export const POOL_STATUSES = ['main', 'playing', 'parked'] as const
+export const POOL_STATUSES = ['main', 'playing', 'bad', 'parked'] as const
 export type PoolStatus = (typeof POOL_STATUSES)[number]
+/** With one of these the player says: not for me. spec: POOL-012, DRAFT-022 */
+export const HELD = ['bad', 'parked'] as const satisfies PoolStatus[]
+export type Held = (typeof HELD)[number]
 
 /** spec: POOL-007 */
 export const GOAL = { least: 1, most: 200, standard: 20 } as const
@@ -560,6 +563,8 @@ export interface MatchupRow {
   gold: number | null
   mark: Mark | null
   note: string
+  /** The player is bad at it: below all others, and never among the best. spec: POOL-012.S2 */
+  held?: Held
 }
 
 /** What a page of this area says about its public numbers (CNTR-001.S1, CNTR-008, CNTR-012). */
@@ -629,6 +634,8 @@ export interface BlindPickRow {
   total: number | null
   /** Public games behind the numbers. */
   games: number
+  /** The player is bad at it: at the end, and never recommended. spec: POOL-012.S3 */
+  held?: Held
 }
 
 export interface BlindPick {

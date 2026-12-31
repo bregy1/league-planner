@@ -1,9 +1,11 @@
 import type { KeyboardEvent, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { heldLast } from '../core/pool'
 import { FEW, type MatchupRow, type Results } from '../core/types'
 import { Box } from './Box'
 import { Portrait } from './Champion'
 import { oneDecimal } from './counters'
+import { HeldMark } from './HeldMark'
 import { Scroll } from './Scroll'
 import { SortHeading, useSorting } from './SortHeading'
 import { wholeNumber } from './time'
@@ -48,7 +50,8 @@ export function MatchupTable({ title, hint, rows, results, chosen, onChoose, att
     },
     { column: 'expect', descending: true },
   )
-  const listed = sorted(rows)
+  // spec: POOL-012.S2
+  const listed = heldLast(sorted(rows))
 
   /** One stop for the Tab key, so that the box with the parts is close; the arrow keys go through the rows. */
   function move(event: KeyboardEvent<HTMLElement>) {
@@ -77,6 +80,7 @@ export function MatchupTable({ title, hint, rows, results, chosen, onChoose, att
             <Portrait champion={champion} attempt={attempt} />
             <span>{champion.name}</span>
           </button>
+          <HeldMark held={row.held} />
         </th>
         <td className="number estimate">{show(t, locale, 'winRate', total)}</td>
         <td className="drawn">

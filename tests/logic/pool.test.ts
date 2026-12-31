@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { estimateOf, learningPlan, poolMembers, poolNumbers, poolOffer, sortPool } from '../../src/core/pool'
+import { estimateOf, heldBack, heldLast, learningPlan, poolMembers, poolNumbers, poolOffer, sortPool } from '../../src/core/pool'
 import type { Game } from '../../src/core/stats'
 import type { Champion, PoolColumn, PoolEntry, PoolRow } from '../../src/core/types'
 
@@ -417,4 +417,50 @@ it('@spec POOL-011.S8 offers the six with the most mastery that are not Main, Pl
   const offered = poolOffer(input, poolNumbers(input), champions, () => null).mastered
   expect(offered.map(({ champion }) => champion.name)).toEqual(['Corki', 'Diana', 'Ekko', 'Fizz', 'Gwen', 'Hecarim'])
   expect(offered[0]!.points).toBe(998)
+})
+
+it('@spec POOL-012.S4 what the player is bad at is none to rely on and no idea for the plan, and keeps its estimate', () => {
+  const games = [...record('Ahri', 20, 0), ...record('Zed', 20, 0), ...record('Jinx', 0, 30)]
+  const bad = entry('Ahri', { status: 'bad' })
+  expect(reliableNames(numbers(games))).toEqual(['Ahri', 'Zed'])
+  expect(reliableNames(numbers(games, [bad]))).toEqual(['Zed'])
+  // spec: POOL-002 — from the games alone.
+  expect(rowOf(numbers(games, [bad]).rows, 'Ahri')).toEqual({ ...rowOf(numbers(games).rows, 'Ahri'), status: 'bad', chosen: true })
+  // Each of the three reasons for a suggestion.
+  const ideas = [...met('Sylas', 0, 5), ...record('Ahri', 5, 0, { ago: 100 }), ...record('Lux', 9, 1, { ago: 100 })]
+  expect(names(suggested(ideas))).toEqual(['Sylas', 'Ahri', 'Lux'])
+  expect(names(suggested(ideas, ['Sylas', 'Ahri', 'Lux'].map((name) => entry(name, { status: 'bad' }))))).toEqual([])
+})
+
+it('@spec POOL-012.S5 taken back, everything is as before', () => {
+  const games = [...record('Ahri', 20, 0), ...record('Zed', 20, 0), ...record('Jinx', 0, 30)]
+  expect(numbers(games, [entry('Ahri', { status: null })])).toEqual(numbers(games))
+})
+
+it('@spec POOL-012 it stays in the pool of its role', () => {
+  const input = { games: newest(record('Ahri', 8, 2)), entries: [entry('Ahri', { status: 'bad' })], mastery: new Map(), now: NOW }
+  expect(poolMembers(input, poolNumbers(input), () => null)).toMatchObject([{ champion: AHRI, role: 'MIDDLE', games: 10 }])
+  // One that was added by hand and never played keeps its role and its row as well.
+  const added = { ...input, entries: [entry('Zed', { status: 'bad', role: 'TOP' })] }
+  expect(rowOf(poolNumbers(added).rows, 'Zed')).toMatchObject({ role: 'TOP', status: 'bad', games: 0 })
+  expect(poolMembers(added, poolNumbers(added), () => null).at(-1)).toMatchObject({ champion: named('Zed'), role: 'TOP', games: 0 })
+  // It is not offered as a champion to add either: it is there already.
+  const mastery = new Map([[AHRI.id, 100_000]])
+  expect(poolOffer({ ...input, mastery }, poolNumbers(input), [AHRI], () => null).mastered).toEqual([])
+})
+
+it('@spec DRAFT-022.S2 POOL-004.S5 only what the player has chosen is held back, never what the app has parked', () => {
+  const entries = [entry('Ahri', { status: 'bad' }), entry('Zed', { status: 'parked' }), entry('Lux', { status: 'main' }), entry('Jinx', { rating: 2 })]
+  expect(heldBack(entries)).toEqual(new Map([[AHRI.id, 'bad'], [named('Zed').id, 'parked']]))
+  expect(heldBack(entries, ['bad'])).toEqual(new Map([[AHRI.id, 'bad']]))
+  // Parked by the app, and without an entry of the player.
+  expect(rowOf(numbers(record('Garen', 1, 1)).rows, 'Garen').status).toBe('parked')
+  expect(heldBack([entry('Garen')])).toEqual(new Map())
+  // In the learning plan it is wanted again, whatever it was before.
+  expect(heldBack([entry('Ahri', { status: 'bad', plan: { goal: 20, note: '', since: 0 } })])).toEqual(new Map())
+})
+
+it('@spec DRAFT-022.S1 what is held back stands at the end, and nothing else moves', () => {
+  const rows = [{ id: 1, held: 'bad' as const }, { id: 2 }, { id: 3, held: 'parked' as const }, { id: 4 }]
+  expect(heldLast(rows).map(({ id }) => id)).toEqual([2, 4, 1, 3])
 })

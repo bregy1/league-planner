@@ -700,7 +700,7 @@ test('@spec POOL-011.S1 POOL-011.S2 POOL-011.S4 POOL-011.S5 POOL-011.S7 POOL-011
     await expect(cell(page, 'Leona', 'mastery')).toHaveText('50k')
     // No page about a champion without a game.
     await expect(row(page, 'Leona').getByRole('button', { name: 'Leona' })).toHaveCount(0)
-    await expect(status(page, 'Leona').locator('option')).toHaveText(['Main', 'Playing', 'Learning', 'Parked', 'Remove'])
+    await expect(status(page, 'Leona').locator('option')).toHaveText(['Main', 'Playing', 'Learning', 'Bad at it', 'Parked', 'Remove'])
     await expect(status(page, 'Jinx').locator('option').last()).toHaveText('Automatic')
   }
   await isAdded()
@@ -804,4 +804,40 @@ test('@spec POOL-011.S1 POOL-011.S2 POOL-011.S4 POOL-011.S5 POOL-011.S7 POOL-011
   await page.getByRole('dialog').getByRole('combobox', { name: german['pool.dialog.champion']!, exact: true }).fill('Syndra')
   await page.keyboard.press('Enter')
   await shoot(app, page, 'pool-add-de')
+})
+
+test('@spec POOL-012.S1 POOL-012.S4 POOL-012.S5 "Bad at it" is a choice like the others, with a group of its own after Playing', async () => {
+  const { players, games } = mixed()
+  const { app, page } = await withStored(players, games)
+  const reliable = region(page, 'Key numbers').locator('.big .term')
+  await expect(reliable).toHaveText(/\s1$/)
+  const estimate = await cell(page, 'Ahri', 'estimate').innerText()
+  await expect(status(page, 'Ahri').locator('option:not([value=""])')).toHaveText(['Main', 'Playing', 'Learning', 'Bad at it', 'Parked'])
+
+  // By the keyboard as well.
+  await status(page, 'Ahri').focus()
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('b')
+  await page.keyboard.press('Enter')
+  await expect(status(page, 'Ahri')).toHaveValue('bad')
+  await expect(status(page, 'Ahri')).toBeFocused()
+  await expect(listed(page)).toHaveText(['Main, 2', 'Jinx', 'Darius', 'Playing, 2', 'Lee Sin', 'Thresh', 'Bad at it, 1', 'Ahri', 'Parked, 2Show'])
+  await expect(cell(page, 'Ahri', 'estimate')).toHaveText(estimate)
+  await expect(reliable).toHaveText(/\s0$/)
+  await expect(region(page, 'Key numbers').locator('.perRole')).not.toContainText('Ahri')
+  await shoot(app, page, 'pool-bad-en')
+
+  await status(page, 'Ahri').selectOption({ label: 'Automatic' })
+  await expect(listed(page)).toHaveText(START)
+  await expect(reliable).toHaveText(/\s1$/)
+
+  await status(page, 'Ahri').selectOption('bad')
+  await showGerman(app, page)
+  await page.getByRole('button', { name: TEXTS.de['nav.pool']!, exact: true }).click()
+  const pool = page.getByRole('region', { name: TEXTS.de['pool.mine']!, exact: true })
+  await expect(pool.locator('tbody th').filter({ hasText: 'Liegt mir nicht, 1' })).toBeVisible()
+  await resize(app, 960, 700)
+  await expect.poll(() => page.evaluate(() => innerWidth)).toBe(960)
+  expect((await cutOff(page)).filter((each) => each.startsWith('table') || each.startsWith('page'))).toEqual([])
+  await shoot(app, page, 'pool-bad-de')
 })

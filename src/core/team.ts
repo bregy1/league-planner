@@ -4,7 +4,7 @@ import { seasonOf, type Role } from './match'
 import type { RegionId } from './regions'
 import { parseRiotId } from './rules'
 import type { Game } from './stats'
-import type { Champion, PublicState, Rank, SoloRecord } from './types'
+import type { Champion, Held, PublicState, Rank, SoloRecord } from './types'
 import type { Met, PairId, PlayedPair } from './draft'
 
 export const TEAM_KINDS = ['own', 'enemy'] as const
@@ -288,6 +288,8 @@ export interface OurChampion extends ChampionUse {
   estimate: number | null
   /** The same against each champion of the lane opponent that is not gone, the best first. */
   against: Pick<Answer, 'champion' | 'matchup' | 'known' | 'total'>[]
+  /** In a draft: the player of the app does not want it, so no answer names it. spec: DRAFT-022 */
+  held?: Held
 }
 
 export interface LanePlayer {

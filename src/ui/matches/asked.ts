@@ -3,8 +3,9 @@ import type { DraftAdvice } from '../../core/advice'
 import { knownOurs, leftOfThem, PAIRS, type PairId } from '../../core/draft'
 import { goneBefore, type Fixture, type Side } from '../../core/fixture'
 import { ROLES, type Role } from '../../core/match'
+import { heldLast } from '../../core/pool'
 import type { ComparisonPage, Lane, TheirChampion } from '../../core/team'
-import type { Champion } from '../../core/types'
+import type { Champion, Held } from '../../core/types'
 
 export const laneOf = ({ lanes }: Pick<ComparisonPage, 'lanes'>, role: Role): Lane => lanes.find((lane) => lane.role === role)!
 export const placeOf = ({ places }: Pick<DraftAdvice, 'places'>, side: Side, role: Role) => places[side].find((place) => place.role === role)!
@@ -26,7 +27,8 @@ export function withPicks(page: ComparisonPage, advice: DraftAdvice): Comparison
     const only = <T extends { champion: Champion; gone: boolean }>(uses: T[], champion: Champion) =>
       uses.filter((use) => use.champion.id === champion.id).map((use) => ({ ...use, gone: false }))
     const theirs = them ? only(lane.theirs, them) : lane.theirs
-    const ours = us ? only(lane.ours, us) : lane.ours
+    // Once it is picked, it counts like any other. spec: DRAFT-022.S4
+    const ours = us ? only(lane.ours, us).map((use) => ({ ...use, held: undefined })) : lane.ours
     return {
       ...lane,
       theirs: them && theirs.length === 0 ? [neverSeen(them)] : theirs,
@@ -94,23 +96,27 @@ export interface Counter {
   /** Null: nothing is known. It counts as 0. */
   matchup: number | null
   total: number
+  /** spec: DRAFT-022 */
+  held?: Held
 }
 
-/** The best first. The numbers of a champion they have picked are those of the advice. spec: SCOUT-016, DRAFT-001.S5 */
+/** The best first. The numbers of a champion they have picked are those of the advice. spec: SCOUT-016, DRAFT-001.S5, DRAFT-022.S1 */
 export function countersOf(page: ComparisonPage, advice: DraftAdvice, { role, champion }: Foe): Counter[] {
   const lane = laneOf(page, role)
   const use = leftOfThem(lane).find((each) => each.champion.id === champion.id)
   if (use) {
     const sure = use.answers.filter(({ few }) => !few)
-    return sure.map(({ champion, games, own, matchup, known, total }) => ({ champion, games, own, matchup: known ? matchup : null, total }))
+    const heldOf = (id: number) => lane.ours.find((each) => each.champion.id === id)?.held
+    return heldLast(sure.map(({ champion, games, own, matchup, known, total }) => ({ champion, games, own, matchup: known ? matchup : null, total, held: heldOf(champion.id) })))
   }
   const options = advice.picks.find((row) => row.role === role)?.options ?? []
-  return knownOurs(lane)
-    .flatMap(({ champion, games, estimate }): Counter[] => {
+  const found = knownOurs(lane)
+    .flatMap(({ champion, games, estimate, held }): Counter[] => {
       const enemy = options.find((option) => option.champion.id === champion.id)?.against.find((each) => each.role === role)
-      return enemy ? [{ champion, games, own: estimate, matchup: enemy.value, total: estimate + (enemy.value ?? 0) }] : []
+      return enemy ? [{ champion, games, own: estimate, matchup: enemy.value, total: estimate + (enemy.value ?? 0), held }] : []
     })
     .toSorted((a, b) => b.total - a.total)
+  return heldLast(found)
 }
 
 export type Missing = 'noOwn' | 'noTeam' | 'wait' | 'them' | 'few' | 'pair'

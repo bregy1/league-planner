@@ -70,6 +70,21 @@ describe('the blind pick', () => {
     expect(mine.find(isGoodBlind)!.champion.name).toBe('Middle')
   })
 
+  it('@spec POOL-012.S3 what I am bad at is never the named one nor one behind it, and stands at the end', () => {
+    const pool = [member('Calm', 48), member('Calmer', 50), member('Middle', 60), member('Rare', 50)]
+    const held = new Map([[named('Middle').id, 'bad' as const]])
+    expect(names(run({ pool }).mine)).toEqual(['Middle ok', 'Calmer blind', 'Calm blind', 'Rare few'])
+    const { mine, general } = run({ pool, held })
+    expect(names(mine)).toEqual(['Calmer blind', 'Calm blind', 'Rare few', 'Middle ok'])
+    expect(mine.filter(isGoodBlind).map(({ champion }) => champion.name)).toEqual(['Calmer', 'Calm'])
+    expect(mine.at(-1)).toEqual({ ...run({ pool }).mine[0], held: 'bad' })
+    expect(names(general).at(-1)).toBe('Middle ok')
+    expect(general.find(isGoodBlind)!.champion.name).toBe('Calmer')
+    // Nor is it the one that loses least when nothing is safe.
+    const two = [member('Wild', 70), member('Rare', 60)]
+    expect(losesLeast(run({ pool: two, held: new Map([[named('Wild').id, 'bad']]) }).mine)).toBeUndefined()
+  })
+
   it('@spec CNTR-017.S4 my own results are those of the pool, without how strong the champion is for everybody', () => {
     const own = run({ pool: [member('Calmer', 56)], average: 52 }).mine[0]!.own
     // 56 as the pool says it, of which 2 are the champion itself.

@@ -4,7 +4,7 @@ import { guideAddress } from '../../src/core/guide'
 import type { Role } from '../../src/core/match'
 import { poolMembers, poolNumbers, type PoolMember } from '../../src/core/pool'
 import type { Game } from '../../src/core/stats'
-import type { Champion, MatchupRow, PoolEntry, Results } from '../../src/core/types'
+import type { Champion, Held, MatchupRow, PoolEntry, Results } from '../../src/core/types'
 
 const DAY = 24 * 60 * 60 * 1000
 const NOW = 1_000 * DAY
@@ -38,9 +38,10 @@ interface Setting {
   stats?: ChampionStat[]
   notes?: MatchupNote[]
   results?: Results
+  held?: ReadonlyMap<number, Held>
 }
-const counters = ({ games = [], average = 50, values = [], stats = [], notes = [], results = 'with' }: Setting) =>
-  createCounters({ games, average, values, notes, results, strength: strengths(stats), champions: new Map([...ids].map(([name, id]) => [id, { id, name }])), now: NOW })
+const counters = ({ games = [], average = 50, values = [], stats = [], notes = [], results = 'with', held }: Setting) =>
+  createCounters({ games, average, values, notes, results, held, strength: strengths(stats), champions: new Map([...ids].map(([name, id]) => [id, { id, name }])), now: NOW })
 const sum = ({ average, champion, opponent, matchup, own }: MatchupRow['parts']) => average + (champion ?? 0) + (opponent ?? 0) + (matchup ?? 0) + (own ?? 0)
 /** The value before it is multiplied: `mergeEdges` halves it at 1,000 games. */
 const merged = (...records: [games: number, winRate: number][]) => {
@@ -254,4 +255,21 @@ it('@spec CNTR-016.S2 a source that only the enemy has fills the gap, and no sou
 it('@spec CNTR-016.S3 a champion of the player stands there also when few others play it in the role', () => {
   const rows = counters({ stats: [stat(AHRI, 50), stat(YASUO, 50, 100)], results: 'all' }).everybody(new Map([[YASUO.id, 3]]), 'MIDDLE', ZED)
   expect(rows.map(({ champion, played }) => [champion.name, played])).toEqual([['Ahri', null], ['Yasuo', 3]])
+})
+
+it('@spec POOL-012.S2 what the player is bad at stands below all others, with the same number', () => {
+  const setting = { values: [value(AHRI, ZED, 6), value(LUX, ZED, 1)], stats: [stat(AHRI, 53), stat(LUX, 50), stat(YASUO, 48)] }
+  const held = new Map([[AHRI.id, 'bad' as const]])
+  const members = [member(AHRI, 60), member(LUX), member(YASUO, 40)]
+  const rows = (change: Setting = {}) => counters({ ...setting, ...change }).into(members, ZED)
+  const namesOf = (list: MatchupRow[]) => list.map(({ champion }) => champion.name)
+  expect(namesOf(rows())).toEqual(['Ahri', 'Lux', 'Yasuo'])
+  expect(namesOf(rows({ held }))).toEqual(['Lux', 'Yasuo', 'Ahri'])
+  expect(rows({ held }).map((row) => row.held)).toEqual([undefined, undefined, 'bad'])
+  expect(rows({ held }).at(-1)).toEqual({ ...rows()[0], held: 'bad' })
+  // Also among everybody, and also below one without any number: only with own results there is one.
+  const everybody = (change: Setting = {}) => namesOf(counters({ ...setting, results: 'all', ...change }).everybody(new Map(), 'MIDDLE', ZED))
+  expect(everybody()).toEqual(['Ahri', 'Lux', 'Yasuo'])
+  expect(everybody({ held })).toEqual(['Lux', 'Yasuo', 'Ahri'])
+  expect(namesOf(rows({ held, results: 'mine', games: record(AHRI, ZED, 5, 0) }))).toEqual(['Lux', 'Yasuo', 'Ahri'])
 })

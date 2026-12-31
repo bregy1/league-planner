@@ -1,7 +1,7 @@
 // How likely a champion is to be countered when it is picked before its opponent. spec: SCOUT-029, DRAFT-018, A-139
 import { winRateAt, type PublicValue } from './counters'
 import type { Role } from './match'
-import type { Champion } from './types'
+import type { Champion, Held } from './types'
 
 /** So many points behind what both are worth in general, and it is countered. */
 export const COUNTERED = -2
@@ -52,6 +52,8 @@ export interface BlindRow {
   /** 0 to 1: how likely it is countered. */
   chance: number | null
   rates: BlindRates
+  /** The player is bad at it: at the end. spec: POOL-012.S2 */
+  held?: Held
 }
 
 /** `strong`: how strong the champion is in general, in points. `opponents`: what the opponent of the role knows. */

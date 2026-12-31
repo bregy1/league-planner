@@ -484,3 +484,47 @@ it('@spec SCOUT-012.S12 the mastery points of all accounts of a player count tog
   expect((await analysis([id], [])).lanes[0]!.them!.onlyMastery).toEqual(wanted)
   expect((await lane('TOP')).them!.onlyMastery).toEqual(wanted)
 })
+
+it('@spec DRAFT-022.S1 DRAFT-022.S2 DRAFT-022.S3 the draft leaves out what I have chosen not to play, and nothing the app has parked', async () => {
+  const mine = person('Myself')
+  // Long ago, so the app parks Thresh by itself. Jinx is what I play now.
+  for (let i = 0; i < 20; i++) world.riot.play([mine], { startedAt: world.now() - 200 * DAY - i * HOUR, minutes: 14, role: 'TOP', championId: THRESH, win: i < 15 })
+  play(mine, 'TOP', AATROX, 30, 24)
+  play(mine, 'TOP', JINX, 20, 9)
+  play(person('Mate'), 'MIDDLE', AATROX, 20, 12)
+  play(person('Owl'), 'TOP', DARIUS, 20, 10)
+  await world.add('Myself#EUW')
+  const id = await save([member('Owl')])
+  await saveOwn([me, member('Mate')])
+  await loaded()
+  const [match] = await world.store.fixtures.list()
+  expect(match!.team.id).toBe(id)
+  const draft = async () => {
+    const page = (await comparison().getDraft(match!.id, 1, true))!
+    const of = (role: Role) => ({
+      options: page.advice.picks.find((row) => row.role === role)!.options.map(({ champion, held }) => [champion.id, held]),
+      ours: page.comparison!.lanes.find((row) => row.role === role)!.ours.flatMap(({ champion, held }) => (held ? [[champion.id, held]] : [])),
+    })
+    return { top: of('TOP'), mid: of('MIDDLE') }
+  }
+  const pool = await world.service.getPool()
+  expect(pool.numbers.kind === 'numbers' && pool.numbers.rows.find(({ champion }) => champion.id === THRESH)).toMatchObject({ status: 'parked', chosen: false })
+  const before = await draft()
+  expect([before.top.ours, before.top.options.map(([, held]) => held)]).toEqual([[], [undefined, undefined, undefined]])
+
+  await world.service.setPoolStatus(AATROX, 'bad')
+  const after = await draft()
+  expect(after.top.options.at(-1)).toEqual([AATROX, 'bad'])
+  expect(after.top.options.slice(0, 2).toSorted()).toEqual([[JINX, undefined], [THRESH, undefined]].toSorted())
+  expect(after.top.ours).toEqual([[AATROX, 'bad']])
+  // Somebody else of the team plays it as well.
+  expect(after.mid).toEqual(before.mid)
+  // Once I park it myself, Thresh is one of them.
+  await world.service.setPoolStatus(THRESH, 'parked')
+  expect((await draft()).top.options.flatMap(([id, held]) => (held ? [[id, held]] : [])).toSorted()).toEqual([[AATROX, 'bad'], [THRESH, 'parked']].toSorted())
+
+  // Taken back, everything is as before.
+  await world.service.setPoolStatus(THRESH, null)
+  await world.service.setPoolStatus(AATROX, null)
+  expect(await draft()).toEqual(before)
+})

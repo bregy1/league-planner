@@ -1,7 +1,7 @@
 import type { Role } from './match'
-import { weigh, type PoolMember } from './pool'
+import { heldLast, weigh, type PoolMember } from './pool'
 import type { Game } from './stats'
-import type { Champion, GeneralRow, Mark, MatchupRow, PublicSource, Results } from './types'
+import type { Champion, GeneralRow, Held, Mark, MatchupRow, PublicSource, Results } from './types'
 
 /** What a source says about an own champion against an enemy, in points (CNTR-003). */
 export interface PublicValue {
@@ -105,6 +105,8 @@ export interface CounterInput {
   champions: ReadonlyMap<number, Champion>
   now: number
   results: Results
+  /** What the player is bad at. spec: POOL-012.S2 */
+  held?: ReadonlyMap<number, Held>
 }
 
 /**
@@ -122,7 +124,7 @@ export function turnedRound(values: StoredValue[], ofEnemy: StoredValue[]): Stor
 export const ownBase = (estimate: number, opponentStrength: number | null, matchup: number | null) => estimate - (opponentStrength ?? 0) + (matchup ?? 0)
 
 /** The numbers of all pairs, prepared so that each is found at once. */
-export function createCounters({ games, average, values, strength, notes, champions, now, results }: CounterInput) {
+export function createCounters({ games, average, values, strength, notes, champions, now, results, held }: CounterInput) {
   const ownKey = (championId: number, role: Role | null, opponentId: number) => `${championId} ${role} ${opponentId}`
   const group = <T>(list: T[], keyOf: (item: T) => string) => {
     const groups = new Map<string, T[]>()
@@ -181,6 +183,7 @@ export function createCounters({ games, average, values, strength, notes, champi
       gold: gold.length > 0 ? Math.round(gold.reduce((sum, value) => sum + value, 0) / gold.length) : null,
       mark: note?.mark ?? null,
       note: note?.note ?? '',
+      held: held?.get(champion.id),
     }
   }
 
@@ -192,12 +195,14 @@ export function createCounters({ games, average, values, strength, notes, champi
       .sort((a, b) => b.games.length - a.games.length || a.champion.name.localeCompare(b.champion.name))
   }
 
-  /** spec: CNTR-005 */
+  /** spec: CNTR-005, POOL-012.S2 */
   const into = (members: PoolMember[], enemy: Champion): MatchupRow[] =>
-    members
-      .filter(({ champion }) => champion.id !== enemy.id)
-      .map((member) => row(member, enemy))
-      .sort((a, b) => Number(a.total === null) - Number(b.total === null) || (b.total ?? 0) - (a.total ?? 0) || a.champion.name.localeCompare(b.champion.name))
+    heldLast(
+      members
+        .filter(({ champion }) => champion.id !== enemy.id)
+        .map((member) => row(member, enemy))
+        .sort((a, b) => Number(a.total === null) - Number(b.total === null) || (b.total ?? 0) - (a.total ?? 0) || a.champion.name.localeCompare(b.champion.name)),
+    )
 
   return {
     met,

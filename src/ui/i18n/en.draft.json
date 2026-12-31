@@ -182,6 +182,7 @@
   "advice.missing.wait": "The games of {{name}} follow",
   "advice.missing.games": "No game of {{name}} in this role is left or known",
   "advice.missing.known": "Nothing left with enough games to say something",
+  "advice.missing.held": "Only parked or \"Bad at it\" ones left",
   "advice.why": "Why",
   "advice.why.label": "Why {{champion}}",
   "advice.why.numbers": "Numbers",

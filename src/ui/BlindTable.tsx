@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next'
 import type { BlindRow } from '../core/blind'
+import { heldLast } from '../core/pool'
 import { Champion } from './Champion'
+import { HeldMark } from './HeldMark'
 import { counteredShare } from './matches/words'
 import { RoleSymbol } from './RoleSymbol'
 import { Scroll } from './Scroll'
@@ -62,10 +64,12 @@ export function BlindTable({ title, rows, against, attempt, locale }: Props) {
               </tr>
             </thead>
             <tbody>
-              {sorted(rows).map(({ champion, role, player, games, chance, rates: found }) => (
+              {/* spec: POOL-012.S2 */}
+              {heldLast(sorted(rows)).map(({ champion, role, player, games, chance, rates: found, held }) => (
                 <tr key={`${role} ${champion.id}`}>
                   <th scope="row">
                     <Champion champion={champion} attempt={attempt} />
+                    <HeldMark held={held} />
                   </th>
                   {ofTeam && (
                     <td>

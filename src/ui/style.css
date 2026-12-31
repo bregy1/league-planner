@@ -1730,6 +1730,23 @@ h3 {
 .everybody tr.played th {
   box-shadow: inset 3px 0 var(--accent);
 }
+/* The player does not want this champion. The word says it, so no colour is needed. */
+.held {
+  display: inline-block;
+  align-self: center;
+  margin-inline-start: 8px;
+  padding: 0 5px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+  color: var(--ink-dim);
+  border: 1px dashed var(--ink-mute);
+  border-radius: 3px;
+}
+.held:first-child {
+  margin-inline-start: 0;
+}
 /* The middle is the average: to the right is better, to the left is worse. */
 .pull {
   position: relative;
