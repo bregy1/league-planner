@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useCopied } from '../useCopied'
 import { useTranslation } from 'react-i18next'
 import type { AppState, SourceStatus } from '../../core/types'
 import { KeyForm } from '../KeyForm'
@@ -17,9 +18,10 @@ interface Props {
   locale: string
 }
 
-/** SCR-settings. spec: SET-002, SET-005, SET-006, SET-009, SET-014 */
+/** SCR-settings. spec: SET-002, SET-005, SET-006, SET-009, SET-014, SET-017 */
 export function Settings({ keyEnd, keyRejected, sources, storage, locale }: Props) {
   const { t } = useTranslation()
+  const [copied, copy] = useCopied()
   const [mode, setMode] = useState<'view' | 'replace' | 'saved'>('view')
   const { sorted, by } = useSorting({
     source: ({ source }: SourceStatus) => t(`source.${source}`),
@@ -94,9 +96,15 @@ export function Settings({ keyEnd, keyRejected, sources, storage, locale }: Prop
       <section className="panel">
         <h2>{t('settings.log.title')}</h2>
         <p className="hint">{t('settings.log.what')}</p>
-        <button type="button" onClick={() => void window.api.openLog()}>
-          {t('settings.log.open')}
-        </button>
+        <div className="row">
+          <button type="button" onClick={() => void window.api.openLog()}>
+            {t('settings.log.open')}
+          </button>
+          <button type="button" onClick={copy}>
+            {t('settings.log.copy')}
+          </button>
+        </div>
+        <p role="status">{copied && t('settings.log.copied')}</p>
       </section>
       <section className="panel">
         <h2>{t('settings.notice.title')}</h2>

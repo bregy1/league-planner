@@ -408,6 +408,8 @@ export type AppState =
   /** `locale` is the regional format of Windows, for dates and numbers. It is not the language. */
   | {
       kind: 'ready'
+      /** The app or its page crashed in an earlier run, and the player has not been told. spec: SET-016.S2 */
+      crashed: boolean
       keyEnd: string | null
       /** Riot no longer accepts the stored key (SET-003). */
       keyRejected: boolean
@@ -505,6 +507,13 @@ export const ENOUGH = 1_000
 export const TIE = 2
 export const MATCHUP_NOTE_LENGTH = 500
 
+/** The pages, as the log names them. spec: SET-015 */
+export const SCREENS = [
+  'setup', 'dataProblem', 'overview', 'statistics', 'champion', 'pool', 'counter', 'reality',
+  'teams', 'facts', 'matches', 'match', 'player', 'profile', 'settings',
+] as const
+export type Screen = (typeof SCREENS)[number]
+
 export interface Api {
   getState(): Promise<AppState>
   submitKey(input: string): Promise<KeyResult>
@@ -592,7 +601,13 @@ export interface Api {
   tryAgain(): Promise<void>
   /** Shows the log file in the file manager (SET-014.S2). */
   openLog(): Promise<void>
-  /** An error of the pages, for the log. The core keeps only what is safe (SET-014.S1). */
-  reportError(name: string, stack: string): Promise<void>
+  /** Puts the report for an AI into the clipboard (SET-017). */
+  copyLog(): Promise<void>
+  /** The message about a crash is not shown any more (SET-016.S2). */
+  dismissCrash(): Promise<void>
+  /** A page is shown, for the log (SET-015). */
+  openedScreen(screen: Screen): Promise<void>
+  /** An error of the pages, for the log. The core keeps only what is safe (SET-014.S1). `fatal`: nothing of the page is left. */
+  reportError(name: string, stack: string, fatal?: boolean): Promise<void>
   onChange(listener: () => void): () => void
 }

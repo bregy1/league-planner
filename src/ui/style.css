@@ -769,6 +769,10 @@ h1:focus-visible {
   margin-top: 10px;
   border-color: var(--bad);
 }
+.crashed {
+  margin-top: 10px;
+  border: 1px solid var(--line-strong);
+}
 /* Win rates of blind picks. The column that matters stands out. */
 .blindRates > .about {
   padding: 8px 14px;

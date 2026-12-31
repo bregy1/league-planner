@@ -6,7 +6,7 @@ import type { CommunityDragon } from '../sources/communityDragon'
 import { SourceError } from '../sources/http'
 import type { Clock } from '../sources/limiter'
 import type { CounterLoad } from './counterLoad'
-import { logError } from './log'
+import { createLoadLog, logError } from './log'
 import type { Sync } from './sync'
 
 const HOUR = 60 * 60 * 1000
@@ -40,6 +40,9 @@ export function createKitLoad({ store, communityDragon, sync, counterLoad, clock
   const missedAt = new Map<number, number>()
   /** Those at which a look broke off. The next one asks for them last: when all others are there, it was about them after all. */
   const doubtful = new Set<number>()
+  // spec: SET-015
+  const loadLog = createLoadLog('kits', 'champions')
+  let gaveUp = false
 
   async function turn(signal: AbortSignal): Promise<void> {
     while (sync.isRunning() || counterLoad.isRunning()) {
@@ -65,6 +68,7 @@ export function createKitLoad({ store, communityDragon, sync, counterLoad, clock
     const due = listed.filter(({ id }) => isDue(id)).toSorted((a, b) => Number(doubtful.has(a.id)) - Number(doubtful.has(b.id)))
     // Nothing was asked for as long as the list of the app is enough.
     if (listed.length === 0 || (due.length === 0 && (complete === patch || !answered.some((kit) => kit.patch === patch)))) return
+    if (due.length > 0) loadLog.begin({ champions: due.length })
     const failed: number[] = []
     let isAnswering = false
     // Only doubtful ones are left: whether the source answers at all shows one that is known. An answer from before says nothing about now.
@@ -74,6 +78,7 @@ export function createKitLoad({ store, communityDragon, sync, counterLoad, clock
       try {
         const kit = await communityDragon.kit(id, { signal })
         await store.saveKit(kit, patch, clock.now())
+        loadLog.count()
         failed.length = 0
         doubtful.delete(id)
         // The status bar says at once that the source works. Without the patch: that stands for a complete look.
@@ -86,6 +91,7 @@ export function createKitLoad({ store, communityDragon, sync, counterLoad, clock
         signal.throwIfAborted()
         if (!(error instanceof SourceError)) throw error
         const { problem } = error
+        loadLog.fail()
         failed.push(id)
         // One answer that is missing or cannot be read says nothing about the others.
         const isOne = problem === 'notFound' || problem === 'unexpected'
@@ -95,6 +101,7 @@ export function createKitLoad({ store, communityDragon, sync, counterLoad, clock
         missedAt.clear()
         if (isOne) for (const each of failed) if (each !== proof?.id) doubtful.add(each)
         await store.recordError('communityDragon', clock.now(), isOne ? 'unexpected' : problem)
+        gaveUp = true
         return changed()
       }
     }
@@ -108,11 +115,16 @@ export function createKitLoad({ store, communityDragon, sync, counterLoad, clock
     start(): void {
       if (stop) return
       const current = (stop = new AbortController())
+      gaveUp = false
       done = work(current.signal)
         .catch((error: unknown) => {
+          gaveUp = true
           if (!current.signal.aborted) logError('communityDragon', error)
         })
-        .finally(() => (stop = undefined))
+        .finally(() => {
+          loadLog.end(current.signal.aborted ? 'stopped' : gaveUp ? 'gaveUp' : 'done')
+          stop = undefined
+        })
     },
     isRunning: () => stop !== undefined,
     async stop(): Promise<void> {

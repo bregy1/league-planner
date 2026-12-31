@@ -291,7 +291,7 @@ test('@spec SET-014.S1 SET-014.S2 failures are in the log, without the key and w
   const log = join(folder, 'planner.log')
   const lines = () => (existsSync(log) ? readFileSync(log, 'utf8').split('\n').slice(0, -1) : [])
   // Nothing has failed yet.
-  expect(lines()).toEqual([])
+  expect(lines().filter((line) => / {2}(riot|app|page|call \w+) {2}(?!start|opened|answering)/.test(line) && !line.endsWith('app  end'))).toEqual([])
   riot.down = true
   await addAccount(page, 'Secret Name#EUW')
   await expect(page.getByRole('dialog', { name: 'Add account' }).getByRole('alert')).toBeVisible()
@@ -315,7 +315,7 @@ test('@spec SET-014.S1 SET-014.S2 failures are in the log, without the key and w
     void window.api.openGuide(999_999, 'TOP')
   }, GOOD_KEY + ' Rowan#EUW')
   await expect.poll(() => lines().map((line) => line.slice(21).replace(/ \w+:\d+:\d+$/, ' here')).sort()).toEqual(
-    expect.arrayContaining(['app  RangeError', 'app  SyntaxError', 'call openGuide  Error here', 'page  Error', 'page  ReferenceError', 'page  TypeError', 'riot  server']),
+    expect.arrayContaining(['app  SyntaxError', 'app  crash RangeError', 'call openGuide  Error here', 'page  Error', 'page  ReferenceError', 'page  TypeError', 'riot  server']),
   )
   expect(readFileSync(log, 'utf8')).not.toMatch(/RGAPI|1111|Rowan|Secret|EUW|http/i)
 
