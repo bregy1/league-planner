@@ -116,6 +116,18 @@ One online database, which every app reaches by itself. It is a cache: every app
 3. The constitution says the key is "held by the team server". There is none any more: it stays on the PC of whoever entered it. To change with the boss.
 4. OP.GG's answer whether friends may use the interface, and an installer (`features.md`, slice 7).
 
+## To settle before it is built
+
+Preview: `spec/design/mockups/sharing.html` (2026-12-31, not seen by the boss yet). Drawing it showed what the requirements above leave open.
+
+1. **The code is long.** Without a server it has to contain where the database is and the access of that person, so it can only be copied, not typed. Whether the app can tell "wrong", "used up" and "blocked" apart has to be tried with the real account (TEAM-003.S3).
+2. **How often the apps exchange** is not said (TEAM-004). It decides how many of the free hours are used, because the database sleeps when nobody asks. Proposal: at the start, after loading, with "Update", every 10 minutes while the app is in front, and every 2 seconds only during a live draft.
+3. **What one change is** (TEAM-007.S1): proposal: one player of a team, one entry of a pool, one label of a champion, one rule, one match. Who changed something without connection and was overtaken reads it once.
+4. **Two people write a live draft** when the first one loses the connection and somebody takes over (TEAM-008). Proposal: the draft of whoever took over counts, the other one is kept as a copy. Closing a live match closes it for the person who does it; only the one who writes ends it for all.
+5. **Deleting a person** (TEAM-010): the next load would bring the account back, the list of deleted things has to be emptied of it as well, and an app that never starts again keeps its copy. Proposal: the shared database keeps a list of accounts that nobody loads any more, and the page says what it cannot reach.
+6. **"Update" without a Riot key** (TEAM-005): proposal: it takes what is new in the shared database and leaves requests for the rest. After "Later" the question comes back with a button in the status bar (TEAM-006).
+7. **Notes during a match** (TEAM-008.S3) have no requirement in `matches.md` yet.
+
 ## Out of scope
 
 - An own server, regular jobs, chat, a login
