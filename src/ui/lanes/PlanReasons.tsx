@@ -45,7 +45,7 @@ export function PlanReasons({ reasons, name, locale, planned }: Props) {
     }
   }
   return (
-    <p className="why">
+    <p className="planWhy">
       {reasons.map((reason, i) => (
         <Fragment key={i}>
           {i > 0 && ' '}

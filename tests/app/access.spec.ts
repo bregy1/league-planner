@@ -519,7 +519,7 @@ const unnamed = (page: Page) =>
   page.evaluate(() =>
     [...document.querySelectorAll<HTMLInputElement>('button, input, select, textarea, [role="progressbar"]')]
       .filter((control) => control.checkVisibility())
-      .filter((control) => !(control.getAttribute('aria-label') || control.labels?.[0]?.textContent?.trim() || (control.matches('button') && control.textContent?.trim())))
+      .filter((control) => !(control.getAttribute('aria-label') || document.getElementById(control.getAttribute('aria-labelledby') ?? '')?.textContent?.trim() || control.labels?.[0]?.textContent?.trim() || (control.matches('button') && control.textContent?.trim())))
       .map((control) => control.outerHTML.slice(0, 120)),
   )
 

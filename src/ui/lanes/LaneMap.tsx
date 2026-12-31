@@ -11,9 +11,9 @@ import { RoleDrawing } from '../RoleSymbol'
 const PATHS: Partial<Record<Lane, string>> = { TOP: 'M44 318V52Q44 30 66 30H476', MIDDLE: 'M44 342 476 30', BOTTOM: 'M44 342H454Q476 342 476 320V54' }
 /** Where ours, theirs and the call stand, in percent of width and height. */
 const SPOTS: Record<Lane, Record<Side | 'call', [number, number]>> = {
-  TOP: { us: [9, 46], them: [56, 8], call: [17, 16] },
-  JUNGLE: { us: [29, 38], them: [68, 64], call: [29, 49] },
-  MIDDLE: { us: [30, 72], them: [72, 27], call: [50, 50] },
+  TOP: { us: [9, 60], them: [56, 8], call: [17, 15] },
+  JUNGLE: { us: [27, 29], them: [66, 69], call: [25, 43] },
+  MIDDLE: { us: [30, 75], them: [72, 27], call: [49, 55] },
   BOTTOM: { us: [45, 92], them: [90, 54], call: [82, 86] },
 }
 const at = ([left, top]: [number, number]) => ({ left: `${left}%`, top: `${top}%` })

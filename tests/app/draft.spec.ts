@@ -1309,7 +1309,7 @@ test('@spec SCOUT-026.S1 SCOUT-026.S3 SCOUT-026.S5 SCOUT-026.S8 SCOUT-026.S9 SCO
   const [we, they] = [plans.locator('.winBox.us'), plans.locator('.winBox.them')]
   await expect(we).toContainText(say('win.us'))
   await expect(we.getByRole('heading')).toHaveText('Scale and peel for Arve.')
-  await expect(we.locator('.why')).not.toBeEmpty()
+  await expect(we.locator('.planWhy')).not.toBeEmpty()
   await expect(we.getByRole('listitem')).not.toHaveCount(0)
   await expect(we).toContainText(say('plan.otherwise'))
   await expect(they).toContainText(say('win.them'))
@@ -1346,7 +1346,7 @@ const seedLanes = (games: SeedGame[]) =>
   })
 
 test('@spec SCOUT-042.S1 SCOUT-042.S5 SCOUT-042.S6 SCOUT-042.S9 SCOUT-042.S10 the map fills in with every pick, and the advice says the lane a pick completes', async () => {
-  const { app, page, stop } = await seedLanes([{ log: [...NO_BANS, ...picks('us', THRESH), ...picks('them', DARIUS, LEE)] }, { log: NO_BANS }])
+  const { app, page, stop } = await seedLanes([{ log: [...NO_BANS, ...picks('us', THRESH), ...picks('them', DARIUS, LEE)], roles: { [THRESH]: 'UTILITY', [DARIUS]: 'TOP', [LEE]: 'JUNGLE' } }, { log: NO_BANS }])
   await openMatch(page)
   // Their top laner is there: the rows of the advice for the top say how that lane would go.
   await expect(map(page)).toContainText(say('laneMap.waiting'))
@@ -1400,7 +1400,7 @@ test('@spec SCOUT-044.S7 SCOUT-043.S2 SCOUT-047.S1 SCOUT-047.S2 SCOUT-047.S3 wit
   const we = page.locator('.winBox.us')
   const name = we.locator('button.inText.us').first()
   await expect(name.getByRole('img')).toHaveAccessibleName(/\S/)
-  await expect(we.getByRole('listitem').filter({ has: page.locator('button.inText') }).first()).toContainText(/\w+ \(\w[^)]*\)/)
+  await expect(jungle(page)).toContainText('Zimtstern (Wukong)')
   const player = await name.innerText()
   await name.click()
   await expect(page.getByRole('navigation', { name: say('tabs.label') })).toBeVisible()

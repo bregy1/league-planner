@@ -165,7 +165,7 @@ it('@spec NFR-INTL-001 every text key that is put together while running exists'
     ...['outscale', 'tempo', 'one-lane'].map((head) => `win.head.${head}`),
     ...['countergank', 'gank', 'cover', 'free'].map((call) => `jungle.call.${call}`),
     ...['losing', 'enemy-setup', 'their-prio', 'volatile', 'cc', 'carry'].map((why) => `jungle.why.${why}`),
-    ...['our-best', 'their-best', 'lanes'].map((what) => `win.unknown.${what}`),
+    ...['our-best', 'lanes'].map((what) => `win.unknown.${what}`),
     'nav.labels',
     ...BUILT_IN.flatMap((id) => [`label.${id}`, `label.${id}.meaning`]),
     ...['empty', 'long', 'taken'].map((problem) => `labels.problem.${problem}`),

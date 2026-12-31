@@ -213,8 +213,6 @@ export function Draft(props: Props) {
                     name={fixture.team.name}
                     locale={locale}
                   />
-                  {/* spec: SCOUT-026.S8 */}
-                  <p className="note">{t('plan.note')}</p>
                 </section>
               )}
               <div className="underPlan">

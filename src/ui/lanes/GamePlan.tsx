@@ -78,8 +78,9 @@ export function WinBoxes({ win, places, reasons, name, locale }: Props) {
             </li>
           ))}
         </ul>
-        {win.unknown.includes('their-best') && <p className="hint">{t('win.unknown.their-best')}</p>}
         {win.unknown.includes('lanes') && <p className="hint">{t('win.unknown.lanes')}</p>}
+        {/* spec: SCOUT-026.S8 — in the box that has the room. */}
+        <p className="note">{t('plan.note')}</p>
       </section>
     </div>
   )
@@ -93,7 +94,7 @@ function WinLine({ point, names }: { point: WinPoint; names: Names }) {
         t('win.scaling.even', { rate: point.winRate })
       ) : (
         <span title={t('laneMap.label')}>
-          <Filled text={t(`win.scaling.${point.side}`)} parts={{ who: names.champions(point.who) }} />
+          <Filled text={t(`win.scaling.${point.side}`, { count: point.who.length })} parts={{ who: names.champions(point.who) }} />
         </span>
       )
     case 'through': {

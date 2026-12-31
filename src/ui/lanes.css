@@ -56,6 +56,15 @@ button.inText {
   align-items: baseline;
   gap: 8px;
 }
+/* The title and what the numbers are on one line, so that the map stays low. */
+.laneMap header h2 {
+  white-space: nowrap;
+  font-size: 13px;
+}
+.laneMap header .hint {
+  white-space: nowrap;
+  font-size: 11px;
+}
 .laneMap .rift {
   position: relative;
   aspect-ratio: 520 / 372;
@@ -177,15 +186,20 @@ button.inText {
 }
 .winBox ul {
   padding-inline-start: 16px;
+  list-style: disc;
 }
 .winBox .about {
   margin: 0;
 }
-.winBox .why {
+.winBox .note {
   font-size: 12px;
   color: var(--ink-dim);
 }
-.winBox .why .care {
+.winBox .planWhy {
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+.winBox .planWhy .care {
   color: var(--them-bar);
 }
 /* A name in a heading or a box keeps the white of the text, the symbol says the lane. */
