@@ -52,14 +52,14 @@ async function withStored(players: FakePlayer[], games: Own[]) {
 }
 
 /** Two accounts with champions in every group. */
-function mixed() {
+function mixed(ahriWins = 15) {
   const birke = riot.player('Birke')
   const smurf = riot.player('Smurf')
   birke.mastery = { [AHRI]: 300_000, [JINX]: 5_400 }
   smurf.mastery = { [AHRI]: 12_400 }
   const games: Own[] = [
     ...many(30, 12, { championId: JINX, role: 'BOTTOM' }),
-    ...many(20, 15, { championId: AHRI, role: 'MIDDLE' }),
+    ...many(20, ahriWins, { championId: AHRI, role: 'MIDDLE' }),
     ...many(4, 3, { championId: AHRI, role: 'MIDDLE' }).map((game) => ({ ...game, by: smurf })),
     ...many(11, 6, { championId: DARIUS, role: 'TOP' }),
     { championId: DARIUS, role: 'JUNGLE', win: false, startedAt: Date.now() - 500 * DAY },
@@ -212,7 +212,8 @@ const willChoose = (app: ElectronApplication, path: string) =>
   }, path)
 
 test('@spec POOL-004.S2 POOL-004.S3 POOL-004.S4 POOL-004.S7 POOL-005.S1 POOL-005.S2 POOL-005.S3 POOL-005.S4 POOL-006.S1 POOL-006.S2 POOL-006.S3 POOL-010.S2 own rating and status, by keyboard, after a move and a restart', async () => {
-  const { players, games } = mixed()
+  // Ahri wins 21 of 24, about 3 points above the average, so that "about the same" is clearly below the results (POOL-006).
+  const { players, games } = mixed(18)
   const { app, page } = await withStored(players, games)
 
   await expect(cell(page, 'Ahri', 'check')).toHaveText('not given')
@@ -580,13 +581,17 @@ test('@spec POOL-001.S7 POOL-007.S1 POOL-007.S6 POOL-010.S4 without a game the p
   await expect(rowIn(plan(page), 'Darius')).toHaveCount(0)
 })
 
-test('@spec STAT-011.S5 STAT-011.S6 STAT-025.S1 STAT-025.S2 STAT-025.S3 ACC-015.S1 ACC-015.S2 ACC-015.S4 ACC-015.S5 the overview says mastery, the score behind a KDA and which account is a smurf', async () => {
+test('@spec STAT-011.S5 STAT-011.S6 STAT-025.S1 STAT-025.S2 STAT-025.S3 STAT-026.S2 STAT-026.S3 STAT-026.S4 ACC-015.S1 ACC-015.S2 ACC-015.S4 ACC-015.S5 the overview says mastery, the score behind a KDA, win rates in colour and which account is a smurf', async () => {
   const { players, games } = mixed()
   const [birke, smurf] = players as [FakePlayer, FakePlayer]
   birke.rank = { tier: 'PLATINUM', rank: 'II', leaguePoints: 30 }
   smurf.rank = { tier: 'DIAMOND', rank: 'IV', leaguePoints: 12 }
   smurf.level = 140
-  const { app, page } = await withStored(players, games.map((game) => (game.championId === ZED ? { ...game, kills: 7, deaths: 2, assists: 4 } : game)))
+  const { app, page } = await withStored(players, [
+    ...games.map((game) => (game.championId === ZED ? { ...game, kills: 7, deaths: 2, assists: 4 } : game)),
+    ...many(2, 2, { championId: LUX, role: 'MIDDLE' }),
+    ...many(80, 48, { championId: VIKTOR, role: 'MIDDLE' }),
+  ])
   await page.getByRole('navigation').getByRole('button', { name: 'Overview', exact: true }).click()
   const most = region(page, 'Most played')
   const row = (name: string) => most.locator('tbody tr').filter({ has: page.getByRole('rowheader', { name, exact: true }) })
@@ -605,13 +610,37 @@ test('@spec STAT-011.S5 STAT-011.S6 STAT-025.S1 STAT-025.S2 STAT-025.S3 ACC-015.
   const recent = region(page, say('stat.recent'))
   await expect(recent.locator('tbody tr').first()).toContainText(/\d+ \/ \d+ \/ \d+/)
 
+  await most.getByRole('button', { name: /^Show all/ }).click()
+  const rate = (name: string) => row(name).locator('td').nth(1)
+  await expect(rate('Lux')).toHaveText('100.0%')
+  await expect(rate('Viktor')).toHaveText('60.0%')
+  await expect(rate('Jinx')).toHaveText('40.0%')
+  await expect(rate('Lee Sin')).toHaveText('50.0%')
+  /** Red, green, blue and how much of it lies on the ground of the table. */
+  const colour = (name: string) =>
+    rate(name)
+      .locator('.rate')
+      .evaluate((box) => getComputedStyle(box).backgroundColor.match(/[\d.]+/g)!.map(Number) as [number, number, number, number])
+  const [few, often, lost, even] = [await colour('Lux'), await colour('Viktor'), await colour('Jinx'), await colour('Lee Sin')]
+  // 2 games won are paler than 48 of 80, and half of the games won has no colour.
+  expect(few[3]).toBeCloseTo(0.17, 2)
+  expect(often[3]).toBeCloseTo(0.59, 2)
+  expect(even[3]).toBe(0)
+  expect(often[1]).toBeGreaterThan(often[0])
+  expect(lost[0]).toBeGreaterThan(lost[1])
+  // No bar beside the number, and the number sorts.
+  await expect(rate('Viktor').locator('*')).toHaveCount(1)
+  await most.getByRole('button', { name: say('stat.winRate'), exact: true }).click()
+  await expect(most.locator('tbody tr > th').first()).toHaveText('Lux')
+  await expect(most.locator('tbody tr > th').last()).toHaveText('Yasuo')
+
   const list = region(page, say('account.list'))
   await expect(list.locator('.smurf')).toHaveText([say('smurf.likely')])
   await expect(list.locator('li').filter({ hasText: 'Smurf' }).locator('.smurf')).toHaveCount(1)
   const highest = region(page, say('rank.highest'))
   await expect(highest).toContainText('Diamond IV')
   await highest.locator('.smurf').focus()
-  await expect(page.getByRole('tooltip')).toHaveText(say('smurf.likely.meaning', { level: 140, rank: 'Diamond IV' }))
+  await expect(page.getByRole('tooltip')).toHaveText(`${say('smurf.level.likely', { level: 140, rank: 'Diamond IV' })} ${say('smurf.likely.meaning')}`)
   await page.getByRole('navigation').getByRole('button', { name: 'Statistics', exact: true }).click()
   await page.getByLabel(say('filter.period')).selectOption({ label: say('filter.period.all') })
   await expect(page.locator('.breakdown tbody tr').filter({ hasText: 'Zed' })).toContainText('7.0 / 2.0 / 4.0')

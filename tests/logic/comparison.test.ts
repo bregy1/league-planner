@@ -397,7 +397,7 @@ it('@spec SCOUT-025.S3 SCOUT-012.S7 SCOUT-011.S5 says for each team how far it i
   expect(await middle([])).toMatchObject({ player: { name: 'First' }, champions: [{ champion: { id: YASUO }, games: 40 }] })
   const second = page.lanes[2]!.choice.them.find(({ name }) => name === 'Second')!
   expect(await middle([second.id])).toMatchObject({ player: { name: 'Second' }, champions: [{ champion: { id: VIKTOR }, games: 40 }] })
-  expect(page.teams[1]!.pool[0]).toEqual({ role: 'TOP', player: null, smurf: null, champions: [] })
+  expect(page.teams[1]!.pool[0]).toEqual({ role: 'TOP', player: null, smurf: { whole: null, beside: [] }, champions: [] })
 })
 
 it('@spec SCOUT-028.S4 what champions can do is there at once, and a later answer of the source takes its place', async () => {

@@ -5,7 +5,7 @@ import { FIXTURE_LEAGUES, NOTE_LENGTH as GAME_NOTE_LENGTH } from '../core/fixtur
 import { ROLES } from '../core/match'
 import { REGION_IDS } from '../core/regions'
 import { TEAM_KINDS } from '../core/team'
-import { GOAL, MARKS, MATCHUP_NOTE_LENGTH, NOTE_LENGTH, POOL_STATUSES, PUBLIC_SOURCES } from '../core/types'
+import { GOAL, MARKS, MATCHUP_NOTE_LENGTH, NOTE_LENGTH, POOL_STATUSES, PUBLIC_SOURCES, RESULTS } from '../core/types'
 
 const championId = z.number().int().positive()
 
@@ -18,7 +18,7 @@ export const poolInputs = {
 
 /** spec: CNTR-005 to CNTR-010, CNTR-013, CNTR-014 */
 export const counterInputs = {
-  getCounterPick: z.tuple([z.enum(ROLES).nullable(), championId.nullable(), z.boolean()]),
+  getCounterPick: z.tuple([z.enum(ROLES).nullable(), championId.nullable(), z.enum(RESULTS)]),
 
   setMark: z.tuple([championId, championId, z.enum(MARKS).nullable()]),
   saveMatchupNote: z.tuple([championId, championId, z.string().max(MATCHUP_NOTE_LENGTH)]),

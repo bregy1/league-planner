@@ -43,6 +43,12 @@ export interface Rank {
   points: number
 }
 
+/** The stored solo games of an account, over all seasons. spec: ACC-015, A-147 */
+export interface SoloRecord {
+  games: number
+  wins: number
+}
+
 export interface Account {
   id: string
   name: string
@@ -54,6 +60,7 @@ export interface Account {
   rank: Rank | null
   /** From the newest stored match. Null without one. spec: ACC-015 */
   level: number | null
+  solo: SoloRecord
 }
 
 export interface Progress {
@@ -402,12 +409,16 @@ export const MARKS = ['hard', 'easy'] as const
 /** spec: CNTR-009 */
 export type Mark = (typeof MARKS)[number]
 
+/** Whose results count in a matchup: only those of everybody, the own ones as well, or nothing else. spec: CNTR-013 */
+export const RESULTS = ['all', 'with', 'mine'] as const
+export type Results = (typeof RESULTS)[number]
+
 /** One own champion against one lane opponent. All parts are points with one decimal, and they add up to `total`. */
 export interface MatchupRow {
   champion: Champion
   opponent: Champion
-  /** Win rate to expect, in percent (CNTR-004). */
-  total: number
+  /** Win rate to expect, in percent (CNTR-004). Null when only own results count and there is no game (CNTR-013.S6). */
+  total: number | null
   parts: {
     /** The player's average, in percent. Without own results 50. */
     average: number
@@ -448,8 +459,7 @@ export interface PublicState {
 
 export interface CounterPick {
   kind: 'counter'
-  /** Whether the own results count, or only the public numbers (CNTR-013). */
-  ownResults: boolean
+  results: Results
   role: Role
   /** Null when none was chosen and none was met in this role. */
   enemy: Champion | null
@@ -490,7 +500,7 @@ export interface Api {
   /** Adds a champion to the learning plan, or changes goal and note of one that is in it. */
   savePlan(championId: number, goal: number, note: string): Promise<void>
   /** Null: the role played most, and the opponent met most in it. */
-  getCounterPick(role: Role | null, enemyId: number | null, ownResults: boolean): Promise<Empty | CounterPick>
+  getCounterPick(role: Role | null, enemyId: number | null, results: Results): Promise<Empty | CounterPick>
   setMark(championId: number, opponentId: number, mark: Mark | null): Promise<void>
   /** An empty text takes the note away. */
   saveMatchupNote(championId: number, opponentId: number, note: string): Promise<void>

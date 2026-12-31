@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Group } from '../core/types'
-import { Edge } from './Breakdown'
 import { Scroll } from './Scroll'
 import { SortHeading, useSorting, type Sorting } from './SortHeading'
 import { wholeNumber } from './time'
 import { Gold, points, ScoreLine, show } from './values'
+import { WinRate } from './WinRate'
 
 const COLUMNS = ['games', 'winRate', 'kda', 'gold'] as const
 type ShortColumn = 'name' | 'mastery' | (typeof COLUMNS)[number]
@@ -60,7 +60,7 @@ export function ShortTable({ title, heading, blocks, start, name, mastery, local
                 <th scope="row">{name(group)}</th>
                 <td className="number">{wholeNumber(locale, group.games)}</td>
                 <td className="number">
-                  {show(t, locale, 'winRate', group.winRate)} <Edge winRate={group.winRate} />
+                  <WinRate value={group.winRate} games={group.games} locale={locale} />
                 </td>
                 <td className="number withScore">
                   {show(t, locale, 'kda', group.kda)} <ScoreLine score={group.score} digits={1} locale={locale} />

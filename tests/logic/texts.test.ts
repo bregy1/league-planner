@@ -175,7 +175,7 @@ it('@spec NFR-INTL-001 every text key that is put together while running exists'
     ...['hard', 'easy'].map((kind) => `counter.kind.${kind}`),
     ...['early', 'answer', 'wait'].map((when) => `advice.early.${when}`),
     ...['usual', 'blind', 'answer', 'foe', 'chance', 'games'].flatMap((column) => [`blind.${column}`, `blind.${column}.meaning`]),
-    ...['sure', 'likely'].flatMap((sign) => [`smurf.${sign}`, `smurf.${sign}.meaning`]),
+    ...['sure', 'likely'].flatMap((sign) => [`smurf.${sign}`, `smurf.${sign}.meaning`, `smurf.${sign}.more`, `smurf.level.${sign}`]),
     ...SOURCES.map((source) => `source.${source}`),
     ...checks.map((check) => `pool.check.${check}`),
     ...[...POOL_STATUSES, 'learning'].map((status) => `pool.status.${status}`),

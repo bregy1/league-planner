@@ -4,7 +4,7 @@ import { guideAddress } from '../../src/core/guide'
 import type { Role } from '../../src/core/match'
 import { poolMembers, poolNumbers, type PoolMember } from '../../src/core/pool'
 import type { Game } from '../../src/core/stats'
-import type { Champion, MatchupRow, PoolEntry } from '../../src/core/types'
+import type { Champion, MatchupRow, PoolEntry, Results } from '../../src/core/types'
 
 const DAY = 24 * 60 * 60 * 1000
 const NOW = 1_000 * DAY
@@ -37,10 +37,10 @@ interface Setting {
   values?: StoredValue[]
   stats?: ChampionStat[]
   notes?: MatchupNote[]
-  ownResults?: boolean
+  results?: Results
 }
-const counters = ({ games = [], average = 50, values = [], stats = [], notes = [], ownResults = true }: Setting) =>
-  createCounters({ games, average, values, notes, ownResults, strength: strengths(stats), champions: new Map([...ids].map(([name, id]) => [id, { id, name }])), now: NOW })
+const counters = ({ games = [], average = 50, values = [], stats = [], notes = [], results = 'with' }: Setting) =>
+  createCounters({ games, average, values, notes, results, strength: strengths(stats), champions: new Map([...ids].map(([name, id]) => [id, { id, name }])), now: NOW })
 const sum = ({ average, champion, opponent, matchup, own }: MatchupRow['parts']) => average + (champion ?? 0) + (opponent ?? 0) + (matchup ?? 0) + (own ?? 0)
 /** The value before it is multiplied: `mergeEdges` halves it at 1,000 games. */
 const merged = (...records: [games: number, winRate: number][]) => {
@@ -117,7 +117,7 @@ it('@spec CNTR-008.S4 few and old games count for little', () => {
 })
 
 it('@spec CNTR-013.S1 without own results only the public numbers count, and the parts still add up', () => {
-  const setting = { average: 40, stats: [stat(AHRI, 51), stat(ZED, 51.2)], values: [value(AHRI, ZED, 2.4 * (1 + 1_000 / 10_000), 10_000)], ownResults: false }
+  const setting = { average: 40, stats: [stat(AHRI, 51), stat(ZED, 51.2)], values: [value(AHRI, ZED, 2.4 * (1 + 1_000 / 10_000), 10_000)], results: 'all' as const }
   const parts = { average: 50, champion: 1, opponent: -1.2, matchup: 2.4, own: null }
   for (const games of [[], record(AHRI, ZED, 9, 4), record(AHRI, ZED, 0, 40)]) {
     expect(counters({ ...setting, games }).into([member(AHRI, 40 + games.length)], ZED)[0]).toMatchObject({ total: 52.2, lane: 1.2, parts })
@@ -126,16 +126,27 @@ it('@spec CNTR-013.S1 without own results only the public numbers count, and the
   const games = record(AHRI, ZED, 9, 4, { gold: 300 })
   expect(counters({ ...setting, games }).into([member(AHRI)], ZED)[0]).toMatchObject({ wins: 9, losses: 4, gold: 300, share: 12 })
   // Unknown to the sources.
-  expect(counters({ ownResults: false }).into([member(AHRI, 60)], ZED)[0]).toMatchObject({ total: 50, lane: null, parts: { champion: null, opponent: null, matchup: null } })
+  expect(counters({ results: 'all' }).into([member(AHRI, 60)], ZED)[0]).toMatchObject({ total: 50, lane: null, parts: { champion: null, opponent: null, matchup: null } })
 })
 
 it('@spec CNTR-013.S2 the order follows the numbers that count', () => {
   const games = [...record(AHRI, ZED, 0, 60), ...record(LUX, ZED, 60, 0)]
   const values = [value(AHRI, ZED, 3), value(LUX, ZED, -3)]
-  const order = (ownResults: boolean) =>
-    counters({ values, games, ownResults }).into([member(AHRI, 45), member(LUX, 60)], ZED).map(({ champion }) => champion.name)
-  expect(order(true)).toEqual(['Lux', 'Ahri'])
-  expect(order(false)).toEqual(['Ahri', 'Lux'])
+  const order = (results: Results) =>
+    counters({ values, games, results }).into([member(AHRI, 45), member(LUX, 60)], ZED).map(({ champion }) => champion.name)
+  expect(order('with')).toEqual(['Lux', 'Ahri'])
+  expect(order('all')).toEqual(['Ahri', 'Lux'])
+  expect(order('mine')).toEqual(['Lux', 'Ahri'])
+})
+
+it('@spec CNTR-013.S5 CNTR-013.S6 only the own results: nothing of everybody, and no number without a game', () => {
+  const setting = { average: 52, stats: [stat(AHRI, 54), stat(ZED, 48)], values: [value(AHRI, ZED, 6, 10_000), value(LUX, ZED, 9, 10_000)], results: 'mine' as const }
+  // 13 games now, 9 of them won: (69.23 - 53) x 13 / 113 = 1.9.
+  const rows = counters({ ...setting, games: record(AHRI, ZED, 9, 4) }).into([member(LUX, 58), member(SYLAS, 50), member(AHRI, 53)], ZED)
+  expect(rows.map(({ champion, total }) => [champion.name, total])).toEqual([['Ahri', 54.9], ['Lux', null], ['Sylas', null]])
+  expect(rows[0]).toMatchObject({ lane: null, parts: { average: 52, champion: 1, opponent: null, matchup: null, own: 1.9 } })
+  // They are still there to be seen.
+  expect(rows[0]!.sources).toHaveLength(1)
 })
 
 it('@spec CNTR-005.S1 the champions of the role stand by the win rate to expect, without the enemy itself', () => {

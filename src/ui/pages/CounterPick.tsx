@@ -10,7 +10,7 @@ import { MatchupDetail } from '../MatchupDetail'
 import { MatchupTable } from '../MatchupTable'
 import { Nobody } from '../Nobody'
 import { NoNumbers } from '../NoNumbers'
-import { OwnResults } from '../OwnResults'
+import { ResultsChoice } from '../OwnResults'
 import { PageBar, pictureAttempt } from '../PageBar'
 import { publicHints, PublicSources } from '../PublicNumbers'
 import { RoleChoice } from '../RoleChoice'
@@ -25,8 +25,8 @@ const BEST = 3
 export function CounterPick({ view, onView, entries, onPool, ...page }: CounterProps) {
   const { t } = useTranslation()
   const { accounts, sync, status, locale } = page
-  const data = useAnswer(() => entries.ask(() => window.api.getCounterPick(view.role, view.enemy, view.ownResults)), [
-    ...[view.role, view.enemy, view.ownResults],
+  const data = useAnswer(() => entries.ask(() => window.api.getCounterPick(view.role, view.enemy, view.results)), [
+    ...[view.role, view.enemy, view.results],
     ...[accounts, sync],
   ])
   /** All pages scroll in the same place. */
@@ -51,7 +51,7 @@ export function CounterPick({ view, onView, entries, onPool, ...page }: CounterP
       </>
     )
   }
-  const { enemy, often, role, hasPool, ownResults, public: state } = data
+  const { enemy, often, role, hasPool, results, public: state } = data
   const setRole = (next: Role) => onView({ ...view, role: next, answer: null })
   // Until somebody is chosen, the answer is about the one met most. That is not shown (CNTR-006.S3).
   if (!enemy || enemy.id !== view.enemy) {
@@ -70,6 +70,7 @@ export function CounterPick({ view, onView, entries, onPool, ...page }: CounterP
   }
   const rows = entries.over(data.rows, data.asked)
   const chosen = rows.find(({ champion }) => champion.id === view.answer) ?? rows[0]
+  const best = rows.filter(({ total }) => total !== null).slice(0, BEST)
   const choose = (row: MatchupRow) => onView({ ...view, role, answer: row.champion.id })
   return (
     <>
@@ -77,9 +78,9 @@ export function CounterPick({ view, onView, entries, onPool, ...page }: CounterP
         key="answers"
         {...page}
         page="counter"
-        hints={[t(ownResults ? 'counter.about' : 'counter.onlyPublic'), ...(hasPool ? publicHints(t, state, locale) : [])]}
+        hints={[t('counter.about'), ...(hasPool && results !== 'mine' ? publicHints(t, state, locale) : [])]}
         filterBy={[]}
-        ownFilter={<OwnResults view={view} onView={onView} />}
+        ownFilter={<ResultsChoice results={view.results} onChange={(results) => onView({ ...view, results })} />}
         picture={enemy}
         takesFocus
       >
@@ -88,7 +89,11 @@ export function CounterPick({ view, onView, entries, onPool, ...page }: CounterP
             <h2>{t('counter.enemy')}</h2>
             <p>
               <Portrait champion={enemy} attempt={attempt} />
-              <strong>{enemy.name}</strong>
+              <span>
+                <strong>{enemy.name}</strong>
+                {/* In case nobody looked at the choice at the top right. */}
+                <small className="whose">{t(`counter.results.${results}`)}</small>
+              </span>
             </p>
             <div className="row">
               <RoleChoice role={view.role ?? role} onChange={setRole} />
@@ -101,7 +106,9 @@ export function CounterPick({ view, onView, entries, onPool, ...page }: CounterP
               </button>
             </div>
           </div>
-          {rows.length > 0 && <Best rows={rows.slice(0, BEST)} attempt={attempt} locale={locale} />}
+          {best.length > 0 && <Best rows={best} attempt={attempt} locale={locale} />}
+          {/* spec: CNTR-013.S6 */}
+          {rows.length > 0 && best.length === 0 && <p className="noGame">{t('counter.mine.none', { name: enemy.name })}</p>}
         </section>
       </PageBar>
       {!hasPool ? (
@@ -116,11 +123,11 @@ export function CounterPick({ view, onView, entries, onPool, ...page }: CounterP
             title={t('counter.list', { name: enemy.name })}
             hint={t('counter.list.hint', { n: TIE })}
             onChoose={choose}
-            {...{ rows, ownResults, chosen, attempt, locale }}
+            {...{ rows, results, chosen, attempt, locale }}
           >
-            <PublicSources state={state} patch={status.patch} />
+            {results !== 'mine' && <PublicSources state={state} patch={status.patch} />}
           </MatchupTable>
-          <MatchupDetail row={chosen} role={role} patch={status.patch} onHold={() => choose(chosen)} {...{ ownResults, entries, locale }} />
+          <MatchupDetail row={chosen} role={role} patch={status.patch} onHold={() => choose(chosen)} {...{ results, entries, locale }} />
         </div>
       )}
     </>
@@ -177,14 +184,14 @@ function Choose({ role, onRole, often, champions, onChoose, attempt }: ChoosePro
   )
 }
 
-/** spec: CNTR-005.S1, CNTR-005.S2 */
+/** Only with a win rate to expect. spec: CNTR-005.S1, CNTR-005.S2 */
 function Best({ rows, attempt, locale }: { rows: MatchupRow[]; attempt: string; locale: string }) {
   const { t } = useTranslation()
   const [first] = rows
   return (
     <div className="numbers three">
       {rows.map((row) => {
-        const less = oneDecimal(first!.total - row.total)
+        const less = oneDecimal(first!.total! - row.total!)
         return (
           <div key={row.champion.id}>
             <Champion champion={row.champion} attempt={attempt} />

@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import type { AnalysisPage, LaneEdge } from '../../core/analysis'
 import { Portrait } from '../Champion'
-import { SmurfLabel } from '../Smurf'
+import { PlayerSmurfLabel } from '../Smurf'
 import { decimal } from '../time'
 import { lookOf, Name, useTeamWords, type OpenWho } from './words'
 
@@ -53,7 +53,7 @@ export function Lanes({ page, edges, onOpen, attempt, locale }: Props) {
                       {/* Else only the order and the colour say whose player it is. */}
                       <span className="said">{words[team]!.name}: </span>
                       {player ? <Name who={{ ...player, role }} team={team} at={`lane${team}`} onOpen={onOpen} /> : t('comparison.nobody')}
-                      <SmurfLabel smurf={smurf} ofPlayer />
+                      <PlayerSmurfLabel smurf={smurf} />
                       <small>{champion?.name ?? t('source.none')}</small>
                     </span>
                   </p>

@@ -4,7 +4,7 @@ import { seasonOf, type Role } from './match'
 import type { RegionId } from './regions'
 import { parseRiotId } from './rules'
 import type { Game } from './stats'
-import type { Champion, PublicState, Rank } from './types'
+import type { Champion, PublicState, Rank, SoloRecord } from './types'
 import type { Met, PairId, PlayedPair } from './draft'
 
 export const TEAM_KINDS = ['own', 'enemy'] as const
@@ -108,6 +108,7 @@ export interface TeamAccount {
   rank: Rank | null
   /** From the newest stored match. Null without one. spec: ACC-015 */
   level: number | null
+  solo: SoloRecord
   /** Riot does not know this Riot ID (SCOUT-005). */
   notFound: boolean
 }

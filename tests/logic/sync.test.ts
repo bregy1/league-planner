@@ -436,7 +436,9 @@ it('@spec SET-004.S1 a new key keeps accounts and matches', async () => {
   world.riot.requests.length = 0
   await world.update()
   const { accounts, status } = await world.state()
-  expect(accounts).toEqual(before)
+  // The new match of A is one more solo game, and nothing else is another.
+  const [first, ...others] = before
+  expect(accounts).toEqual([{ ...first!, solo: { games: 21, wins: 21 } }, ...others])
   expect(status.storedMatches).toBe(61)
   expect(world.riot.matchRequests()).toHaveLength(1)
 })

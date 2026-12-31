@@ -210,12 +210,16 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 every page works by key
   await expect(page.locator('td.mine', { hasText: 'Stay back' })).toBeVisible()
   await check('counter pick')
   for (const element of await page.locator('.difference.good, .difference.bad').allTextContents()) expect(element).toMatch(/^[+-]/)
-  // Without the own results.
-  await page.getByRole('checkbox', { name: 'Include my results' }).focus()
+  // Without the own results, and nothing but them.
+  await page.getByRole('button', { name: 'All players', exact: true }).focus()
   await page.keyboard.press('Space')
   await expect(page.getByRole('heading', { name: 'My results, not counted' })).toBeVisible()
   await check('counter pick, public numbers only')
-  await page.getByRole('checkbox', { name: 'Include my results' }).focus()
+  await page.getByRole('button', { name: 'Only my results', exact: true }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { name: 'Public numbers, not counted' })).toBeVisible()
+  await check('counter pick, only my results')
+  await page.getByRole('button', { name: 'Own results included', exact: true }).focus()
   await page.keyboard.press('Space')
   await expect(page.getByRole('heading', { name: 'My results', exact: true })).toBeVisible()
 

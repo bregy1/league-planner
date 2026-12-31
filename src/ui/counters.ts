@@ -1,11 +1,11 @@
 import type { Role } from '../core/match'
+import type { Results } from '../core/types'
 import type { PageProps } from './PageBar'
 import type { Entries } from './useEntries'
 
 /** What the player has chosen on SCR-counter. It stays while the app is open. spec: CNTR-005.S4, CNTR-006.S5, CNTR-013.S4 */
 export interface CounterView {
-  /** The own results count, or only the public numbers. */
-  ownResults: boolean
+  results: Results
   /** Null: the one played most. */
   role: Role | null
   /** Null: still to be chosen. */
@@ -13,7 +13,7 @@ export interface CounterView {
   /** The own champion of the chosen row. Null: the first row. */
   answer: number | null
 }
-export const FIRST_COUNTER_VIEW: CounterView = { ownResults: true, role: null, enemy: null, answer: null }
+export const FIRST_COUNTER_VIEW: CounterView = { results: 'with', role: null, enemy: null, answer: null }
 
 export interface CounterProps extends PageProps {
   view: CounterView

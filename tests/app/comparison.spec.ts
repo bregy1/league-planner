@@ -53,10 +53,10 @@ const LATER: SeedTeam = {
  */
 const even = Object.fromEntries([DARIUS, AATROX, YASUO, WUKONG, JARVAN, LEE, NUNU, AHRI, VIKTOR, ZED, JINX, LEBLANC, LUX, LEONA].map((id) => [id, [0, 0]])) as Record<number, [number, number]>
 const PUBLIC: PublicPairs = [
-  [LEONA, 'TOP', { ...even, [DARIUS]: [-5, -5], [AATROX]: [3, 3] }],
+  [LEONA, 'TOP', { ...even, [DARIUS]: [-5, -5], [AATROX]: [5, 5] }],
   [SYLAS, 'TOP', { ...even, [DARIUS]: [-5, -5] }],
   [SYNDRA, 'TOP', even],
-  [LUX, 'JUNGLE', even],
+  [LUX, 'JUNGLE', { ...even, [WUKONG]: [-3, -3] }],
   [AHRI, 'JUNGLE', even],
 ]
 const seedMatch = (teams: SeedTeam[], pairs = PUBLIC) =>
@@ -285,11 +285,11 @@ test('@spec SCOUT-014.S5 SCOUT-015.S1 SCOUT-016.S1 SCOUT-016.S2 SCOUT-016.S3 SCO
   await champion(page, 'Granitkopf', 'Darius').click()
 
   /*
-   * Granitkopf: 40 games, 22 won (55%). Darius 20/14, Aatrox 12/6, Yasuo 8/2. Estimates (ADR-0005): 57.2, 53.6, 51.3.
-   * Steinbock answers (own estimate + matchup): vs Darius Leona 51.4 - 4.5 = 46.9, Sylas 47.0 - 4.5 = 42.5;
-   * vs Aatrox Leona 51.4 + 2.7 = 54.1; vs Yasuo Leona 51.4.
-   * Darius: share 50%. Better 57.2 - (12 x 53.6 + 8 x 51.3) / 20 = 4.6. Harder (12 x 54.1 + 8 x 51.4) / 20 - 46.9 = 6.1.
-   * Value 0.5 x (4.6 + 6.1) = 5.3, range 5.3 -+ 8 x 0.5 = 1.3 to 9.3: shown +5, worth.
+   * Granitkopf: 40 games, 22 won (55%). Darius 20/14, Aatrox 12/6, Yasuo 8/2. Estimates (POOL-002): 56.1, 53.8, 52.3.
+   * Steinbock answers (own estimate + matchup): vs Darius Leona 50.6 - 4.5 = 46.1, Sylas 47.9 - 4.5 = 43.4;
+   * vs Aatrox Leona 50.6 + 4.5 = 55.1; vs Yasuo Leona 50.6.
+   * Darius: share 50%. Better 56.1 - (12 x 53.8 + 8 x 52.3) / 20 = 2.9. Harder (12 x 55.1 + 8 x 50.6) / 20 - 46.1 = 7.2.
+   * Value 0.5 x (2.9 + 7.2) = 5.0, range 5.0 -+ 8 x 0.5 = 1.0 to 9.0: shown +5, worth.
    */
   await expect(title(page, 'Granitkopf (Top)')).toBeFocused()
   await expect(chosen(page)).toContainText('Darius')
@@ -297,11 +297,11 @@ test('@spec SCOUT-014.S5 SCOUT-015.S1 SCOUT-016.S1 SCOUT-016.S2 SCOUT-016.S3 SCO
   await expect(rows(page, 'Granitkopf')).toHaveText([/^Darius\s*OTP\s*20\s*50%\s*70%\s*\+\d[.,]\d\s*–\s*20\s*today$/, /^Aatrox\s*12\s*30%\s*50%/, /^Yasuo\s*8\s*20%\s*25%/])
   await expect(part(page, say('comparison.takes'))).toContainText(say('comparison.worth'))
   await expect(term(page, 'Share of their games')).toHaveText('50%')
-  await expect(term(page, 'Better on it than on their other champions')).toHaveText(/^\+4[.,]6$/)
-  await expect(term(page, 'Harder for Steinbock')).toHaveText(/^\+6[.,]1$/)
+  await expect(term(page, 'Better on it than on their other champions')).toHaveText(/^\+2[.,]9$/)
+  await expect(term(page, 'Harder for Steinbock')).toHaveText(/^\+7[.,]2$/)
   await expect(term(page, 'Ban value: share')).toHaveText('+5')
   await expect(term(page, 'Likely between')).toHaveText('+1 and +9')
-  await expect(answerRows(page, answers('Steinbock'))).toHaveText([/^Leona\s*20 games, best\s*51[.,]4\s*[-−]4[.,]5\s*46[.,]9$/, /^Sylas\s*10 games\s*47[.,]0\s*[-−]4[.,]5\s*42[.,]5$/])
+  await expect(answerRows(page, answers('Steinbock'))).toHaveText([/^Leona\s*20 games, best\s*50[.,]6\s*[-−]4[.,]5\s*46[.,]1$/, /^Sylas\s*10 games\s*47[.,]9\s*[-−]4[.,]5\s*43[.,]4$/])
   await expect(page.getByRole('main')).toContainText(/Granitkopf#EUW\s*Gold II/)
   await shoot(app, page, 'player')
 
@@ -327,13 +327,13 @@ test('@spec SCOUT-014.S5 SCOUT-015.S1 SCOUT-016.S1 SCOUT-016.S2 SCOUT-016.S3 SCO
   await expect(title(page, 'Lawine (Jungle)')).toBeFocused()
   await expect(chosen(page)).toContainText('Wukong')
   /*
-   * Lawine: 30 games, 19 won. Wukong 12/11 (40%), Jarvan IV 11/5 (37%), Lee Sin 7/3. Estimates 65.5, 60.6, 60.2.
-   * Lux answers all of them alike, so only "better" counts: 65.5 - (11 x 60.6 + 7 x 60.2) / 18 = 5.1; x 0.4 = 2.0,
-   * range -1.2 to 5.2: shown +2, probably.
+   * Lawine: 30 games, 19 won. Wukong 12/11 (40%), Jarvan IV 11/5 (37%), Lee Sin 7/3. Estimates 64.0, 61.4, 60.8.
+   * Lux answers: 64.9 - 2.7 = 62.2 vs Wukong, 64.9 vs the others. Better 64.0 - (11 x 61.4 + 7 x 60.8) / 18 = 2.9,
+   * harder 2.7. Value 0.4 x (2.9 + 2.7) = 2.2, range -1.0 to 5.4: shown +2, probably.
    */
   await expect(part(page, say('comparison.takes'))).toContainText(say('comparison.probably'))
   await expect(term(page, 'Ban value: share')).toHaveText('+2')
-  await expect(answerRows(page, answers('Zimtstern'))).toHaveText([/^Lux\s*30 games, best.*64[.,]3$/, /^Ahri\s*5 games, few.*65[.,]0$/])
+  await expect(answerRows(page, answers('Zimtstern'))).toHaveText([/^Lux\s*30 games, best.*62[.,]2$/, /^Ahri\s*5 games, few.*64[.,]1$/])
   // The name of the page leads back as well.
   await page.getByRole('main').getByRole('button', { name: 'Overview', exact: true }).click()
   await expect(head(page, 'Lawine')).toBeFocused()
@@ -345,9 +345,9 @@ test('@spec SCOUT-014.S5 SCOUT-015.S1 SCOUT-016.S1 SCOUT-016.S2 SCOUT-016.S3 SCO
   await expect(title(page, 'Steinbock (Top)')).toBeVisible()
   await expect(page.getByRole('main')).toContainText('Good against 1 of 3 champions of Granitkopf')
   await expect(answerRows(page, say('comparison.versus', { name: 'Granitkopf' }))).toHaveText([
-    /^Aatrox\s*\+2[.,]7\s*54[.,]1\s*\+ good$/,
-    /^Yasuo\s*0[.,]0\s*51[.,]4\s*even$/,
-    /^Darius\s*[-−]4[.,]5\s*46[.,]9\s*- hard$/,
+    /^Aatrox\s*\+4[.,]5\s*55[.,]1\s*\+ good$/,
+    /^Yasuo\s*0[.,]0\s*50[.,]6\s*even$/,
+    /^Darius\s*[-−]4[.,]5\s*46[.,]1\s*- hard$/,
   ])
   await expect(page.getByRole('main')).toContainText(/Steinbock#EUW\s*Platinum IV/)
   await shoot(app, page, 'player-own')
@@ -438,8 +438,8 @@ test('@spec SCOUT-020.S1 SCOUT-020.S2 SCOUT-014 DRAFT-008.S3 playing with a subs
   const play = (role: string, name: string) => lane(page, role).getByRole('button', { name: say('comparison.substitute.play', { name }) }).click()
 
   /*
-   * Murmel: 30 games, 18 won. Nunu 20/14, Ahri 10/4. 67% on one champion with 30 games costs the other one 6 x 0.83 x 0.5 = 2.5:
-   * Ahri 54.8, Nunu 61.4. Value 0.67 x (61.4 - 54.8) = 4.4: shown +4 (without the one-trick rule it would be +3).
+   * Murmel: 30 games, 18 won. Nunu 20/14, Ahri 10/4. 67% on one champion with 30 games costs the other one 3 x 0.83 x 0.5 = 1.25:
+   * Ahri 56.7, Nunu 60.6. Value 0.67 x (60.6 - 56.7) = 2.6: shown +3 (without the one-trick rule it would be +2).
    */
   await play('Jungle', 'Murmel')
   await expect(champion(page, 'Murmel', 'Nunu & Willump')).toHaveAccessibleName(/20 games, 70% won/)
@@ -458,8 +458,8 @@ test('@spec SCOUT-020.S1 SCOUT-020.S2 SCOUT-014 DRAFT-008.S3 playing with a subs
   await expect(head(page, 'Murmel')).toBeVisible()
   await champion(page, 'Murmel', 'Nunu & Willump').click()
   await expect(part(page, say('comparison.takes'))).toContainText(say('comparison.probably'))
-  await expect(term(page, 'Ban value: share')).toHaveText('+4')
-  await expect(term(page, 'Likely between')).toHaveText(/^[-−]1 and \+10$/)
+  await expect(term(page, 'Ban value: share')).toHaveText('+3')
+  await expect(term(page, 'Likely between')).toHaveText(/^[-−]3 and \+8$/)
   await back(page).click()
 
   // Our substitute: Syndra answers, with the same total against all, so Darius is only as much worth as they are better on it.
@@ -469,7 +469,7 @@ test('@spec SCOUT-020.S1 SCOUT-020.S2 SCOUT-014 DRAFT-008.S3 playing with a subs
   await champion(page, 'Granitkopf', 'Darius').click()
   await expect(answerRows(page, answers('Kiesel'))).toHaveText([/^Syndra\s*30 games, best/])
   await expect(term(page, 'Harder for Kiesel')).toHaveText(/^0[.,]0$/)
-  await expect(term(page, 'Ban value: share')).toHaveText('+2')
+  await expect(term(page, 'Ban value: share')).toHaveText('+1')
   await back(page).click()
 
   // The first line-up again.
@@ -556,13 +556,14 @@ const FULL_OWN: SeedTeam = {
   ],
   together: [{ players: ['Arve', 'Moos'], champions: [JINX, LEBLANC], games: 12, wins: 9 }],
 }
+/** Against Darius and against Lux we are so much better off that banning Darius and Jinx is worth it for sure (SCOUT-015). */
 const FULL_PUBLIC: PublicPairs = [
-  [SYLAS, 'TOP', { ...even, [DARIUS]: [-5, -5] }],
-  [LEONA, 'TOP', { ...even, [DARIUS]: [-5, -5] }],
+  [SYLAS, 'TOP', { ...even, [DARIUS]: [-8, -8] }],
+  [LEONA, 'TOP', { ...even, [DARIUS]: [-8, -8] }],
   [LUX, 'JUNGLE', even],
   [AHRI, 'MIDDLE', { ...even, [VIKTOR]: [3, 3] }],
   [SYNDRA, 'MIDDLE', even],
-  [JINX, 'BOTTOM', { ...even, [LUX]: [2, 2] }],
+  [JINX, 'BOTTOM', { ...even, [LUX]: [6, 6] }],
   [AHRI, 'BOTTOM', even],
   [LEBLANC, 'UTILITY', even],
   [NUNU, 'UTILITY', even],

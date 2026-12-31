@@ -6,8 +6,9 @@ import { BlindTable } from '../BlindTable'
 import { Portrait } from '../Champion'
 import { counteredShare, points, record } from '../matches/words'
 import { RoleSymbol } from '../RoleSymbol'
-import { SmurfLabel } from '../Smurf'
+import { PlayerSmurfLabel } from '../Smurf'
 import { POOL_FILTERS, type PoolFilter } from '../teams'
+import { count } from '../time'
 import { Points } from '../values'
 import { Listed, lookOf, Name, useTeamWords, type OpenWho } from './words'
 
@@ -118,7 +119,7 @@ function Champions({ each: { role, player, smurf, champions }, team, foe, filter
         <span>
           <small>{t(`role.${role}`)}</small>
           {player ? <Name who={{ ...player, role }} team={team} at={`pool${team}`} onOpen={onOpen} /> : <b>{t('comparison.nobody')}</b>}
-          <SmurfLabel smurf={smurf} ofPlayer />
+          <PlayerSmurfLabel smurf={smurf} />
         </span>
       </header>
       {shown.length === 0 ? (
@@ -159,14 +160,16 @@ function One({ champion: each, player, foe, filter, attempt, locale }: OneProps)
       <button type="button" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(!open)}>
         <Portrait champion={champion} attempt={attempt} />
         <span>
-          <b>{champion.name}</b>
-          {value === null && <small>{t('can.few')}</small>}
-          {isAnswer ? (
+          <b title={champion.name}>{champion.name}</b>
+          {/* spec: SCOUT-029.S10 */}
+          <span className="played">
+            <small>{t(value === null ? 'can.few' : 'stat.games', count(locale, games))}</small>
+            {!isAnswer && word && <span className={`an-pick ${word}`}>{t(`can.${word}`)}</span>}
+          </span>
+          {isAnswer && (
             <small>
               {t('can.answers')} <Listed items={answers.slice(0, ANSWERS).map(({ name }) => name)} />
             </small>
-          ) : (
-            word && <span className={`an-pick ${word}`}>{t(`can.${word}`)}</span>
           )}
         </span>
         {value !== null && (
@@ -192,7 +195,7 @@ function One({ champion: each, player, foe, filter, attempt, locale }: OneProps)
               </li>
             ))}
           </ul>
-          {value !== null && chance !== null && <p>{t(blind.foe === null ? 'can.blind.general' : blind.general === null ? 'can.blind.foe' : 'can.blind.both', shares)}</p>}
+          {value !== null && chance !== null && <p>{t(blind.foe === null ? 'can.blind.general' : blind.general === null ? 'can.blind.foe' : 'can.blind.both', shares)} {t('can.blind.games', count(locale, blind.games))}</p>}
         </div>
       )}
     </li>

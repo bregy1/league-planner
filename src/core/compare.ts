@@ -198,7 +198,7 @@ function answering(us: PlayerSide, input: CompareInput): (enemy: Champion) => An
     notes: [],
     champions: input.champions,
     now: input.now,
-    ownResults: true,
+    results: 'with',
   })
   return (enemy) => {
     const rows = counters.into(members, enemy).map(({ champion, total, lane, parts }) => {
@@ -206,7 +206,8 @@ function answering(us: PlayerSide, input: CompareInput): (enemy: Champion) => An
       const own = round(parts.average + parts.champion!)
       const matchup = lane === null && parts.own === null ? null : round((lane ?? 0) + (parts.own ?? 0))
       const known = parts.matchup !== null || parts.own !== null
-      return { champion, games, few: games < FEW, own, matchup, known, total, tie: false }
+      // Only without the public numbers a row can be without it.
+      return { champion, games, few: games < FEW, own, matchup, known, total: total!, tie: false }
     })
     rows.sort((a, b) => Number(a.few) - Number(b.few))
     return rows.map((row, i) => ({ ...row, tie: i > 0 && !row.few && round(rows[0]!.total - row.total) < TIE }))

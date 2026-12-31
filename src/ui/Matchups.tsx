@@ -3,13 +3,13 @@ import { useTranslation } from 'react-i18next'
 import { ROLES } from '../core/match'
 import { OFTEN, sortMatchups } from '../core/stats'
 import { OPPONENTS, type Matchup, type OpponentKind } from '../core/types'
-import { Edge } from './Breakdown'
 import { Champion } from './Champion'
 import { Choice } from './Choice'
 import { Scroll } from './Scroll'
 import { SortHeading, useSorting } from './SortHeading'
 import { wholeNumber } from './time'
-import { balance, Gold, show } from './values'
+import { balance, Gold } from './values'
+import { WinRate } from './WinRate'
 
 /** Rows before all are asked for. */
 const FIRST = 7
@@ -111,7 +111,7 @@ function Side({ matchups, first, amount, shown, attempt, locale }: SideProps) {
                   <td className="number played">{wholeNumber(locale, games)}</td>
                   <td className="number">{`${wholeNumber(locale, wins)}–${wholeNumber(locale, losses)}`}</td>
                   <td className="number">
-                    {show(t, locale, 'winRate', winRate)} {shown !== 'duo' && <Edge winRate={winRate} />}
+                    <WinRate value={winRate} games={games} locale={locale} />
                   </td>
                   <td className="number">
                     <Gold value={gold} t={t} locale={locale} />

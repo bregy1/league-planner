@@ -549,7 +549,7 @@ async function ownPages(): Promise<unknown> {
     await service.getPool(),
     champions,
     await service.getPlayedIn(),
-    await Promise.all(ROLES.map((role) => service.getCounterPick(role, null, true))),
+    await Promise.all(ROLES.map((role) => service.getCounterPick(role, null, 'with'))),
   ]
   // The clock of the test goes on: times of the last answer move, and older games weigh less in the last digits.
   return JSON.parse(

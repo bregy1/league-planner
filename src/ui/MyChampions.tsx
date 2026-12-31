@@ -12,6 +12,7 @@ import { day, wholeNumber } from './time'
 import { Tip } from './Tip'
 import { useNow } from './useNow'
 import { Difference, points, show } from './values'
+import { WinRate } from './WinRate'
 
 /** What the player has chosen here. It stays while the app is open. */
 export interface PoolView {
@@ -50,7 +51,6 @@ export function MyChampions({ rows, average, role, view, onView, onChampion, onR
   const heading = (column: PoolColumn, text: string, meaning?: string, className = 'number') => (
     <SortHeading rising={column === 'name' || column === 'role'} {...{ column, text, meaning, className, sorting }} onSort={(next) => onView({ ...view, sorting: next })} />
   )
-  const winRate = (value: number) => show(t, locale, 'winRate', value)
   const line = (row: PoolRow) => (
     <tr key={row.champion.id}>
       <th scope="row">
@@ -60,8 +60,10 @@ export function MyChampions({ rows, average, role, view, onView, onChampion, onR
         {row.role ? t(`role.${row.role}`) : t('source.none')}
       </td>
       <td className="number">{wholeNumber(locale, row.games)}</td>
-      <td className="number">{winRate(row.winRate)}</td>
-      <td className="number estimate">{winRate(row.estimate)}</td>
+      <td className="number">
+        <WinRate value={row.winRate} games={row.games} locale={locale} />
+      </td>
+      <td className="number estimate">{show(t, locale, 'winRate', row.estimate)}</td>
       <td className="number less">
         {/* Rounded first, so that 0.0 has no colour. */}
         <Difference value={Math.round(row.difference * 10) / 10} digits={1} locale={locale} />

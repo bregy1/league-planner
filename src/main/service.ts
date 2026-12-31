@@ -39,6 +39,7 @@ import type {
   PoolStatus,
   PublicState,
   RecentGame,
+  Results,
   Scope,
   Statistics,
 } from '../core/types'
@@ -49,7 +50,7 @@ import type { Clock } from '../sources/limiter'
 import type { Riot, RiotAccount } from '../sources/riot'
 import type { CounterLoad, Wanted } from './counterLoad'
 import type { KeyStore } from './keyStore'
-import { membersOfTeam, oftenPlayed } from './roster'
+import { membersOfTeam, oftenPlayed, withSolo, type RecordedAccount } from './roster'
 import type { Sync } from './sync'
 import type { TeamLoad } from './teamLoad'
 
@@ -196,18 +197,18 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
   }
 
   /** What the pages about counters need: the games, the pool and what the sources say about it. */
-  async function counterBase(ownResults: boolean) {
+  async function counterBase(results: Results) {
     const found = await select({ period: 'all', queue: null, role: null })
     if (found.kind === 'empty') return found
     const strength = strengths(await store.championStats())
-    const { average, members } = await membersOf(store, found.games, strength, clock.now())
+    const { average, members } = await membersOf(store, found.games, strength, clock.now(), results !== 'mine')
     const [values, notes, champions] = await Promise.all([
       store.publicValues(members.map(({ champion }) => champion.id)),
       store.matchupNotes(),
       store.champions(),
     ])
     const names = new Map(champions.map((champion) => [champion.id, champion]))
-    const counters = createCounters({ games: found.games, average, values, strength, notes, champions: names, now: clock.now(), ownResults })
+    const counters = createCounters({ games: found.games, average, values, strength, notes, champions: names, now: clock.now(), results })
     return { kind: 'pool' as const, members, counters, names, values, strength }
   }
 
@@ -234,7 +235,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
         keyRejected: riot.isRejected(),
         locale: locale(),
         status: { patch: version ? patchName(version) : null, storedMatches: await store.countMatches(), sources },
-        accounts: (await shownAccounts()).map(toAccount),
+        accounts: (await withSolo(store, await shownAccounts())).map(toAccount),
         sync: await sync.state(),
       }
     },
@@ -324,8 +325,8 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
     },
 
     /** spec: CNTR-005, CNTR-006 */
-    async getCounterPick(wantedRole: Role | null, enemyId: number | null, ownResults: boolean): Promise<Empty | CounterPick> {
-      const base = await counterBase(ownResults)
+    async getCounterPick(wantedRole: Role | null, enemyId: number | null, results: Results): Promise<Empty | CounterPick> {
+      const base = await counterBase(results)
       if (base.kind === 'empty') return base
       const { members, counters, names, values, strength } = base
       const role = wantedRole ?? usualRole(members, (each) => counters.metIn(each))
@@ -339,7 +340,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
           const found = blind(champion.id, role)
           return { champion, role, player: null, games: found.games, chance: found.general, rates: blindRates(strength.of(champion.id, role), found, []) }
         }),
-        ownResults,
+        results,
         role,
         enemy,
         often,
@@ -507,8 +508,9 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
 /** Unknown counts as 0 (POOL-002.S6). */
 const generalStrength = (strength: Strengths) => (championId: number, role: Role | null) => strength.of(championId, role) ?? 0
 
-async function membersOf(store: Store, games: Game[], strength: Strengths, now: number) {
-  const input = { games, entries: await store.poolEntries(), mastery: new Map(), now, strength: generalStrength(strength) }
+/** With `general`, how strong a champion is for everybody counts in its estimate (POOL-002). */
+async function membersOf(store: Store, games: Game[], strength: Strengths, now: number, general = true) {
+  const input = { games, entries: await store.poolEntries(), mastery: new Map(), now, strength: general ? generalStrength(strength) : undefined }
   const numbers = poolNumbers(input)
   return { average: numbers.average, members: poolMembers(input, numbers, strength.usualRole) }
 }
@@ -528,9 +530,9 @@ export async function wantedCounters(store: Store, strength: Strengths, now: num
   return [...new Map(wanted.map((each) => [`${each.championId} ${each.role}`, each])).values()]
 }
 
-function toAccount({ id, name, tag, region, selected, notFound, tier, division, points, level }: AccountRow): Account {
+function toAccount({ id, name, tag, region, selected, notFound, tier, division, points, level, solo }: RecordedAccount): Account {
   const rank = tier === null ? null : { tier, division: division ?? '', points: points ?? 0 }
-  return { id, name, tag, region, selected, notFound, rank, level }
+  return { id, name, tag, region, selected, notFound, rank, level, solo }
 }
 
 function toRecentGame({ seconds, patch: _patch, cs, vision, ...row }: Game): RecentGame {

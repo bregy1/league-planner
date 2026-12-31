@@ -2,6 +2,7 @@
 import { lineup, type Place } from '../core/lineup'
 import { ROLES, type Role } from '../core/match'
 import { FEW, type Game } from '../core/stats'
+import type { SoloRecord } from '../core/types'
 import { gamesOfSeason, matchOf, TEAM_GAMES, type TeamAccount, type TeamMatch } from '../core/team'
 import type { AccountRow, Store } from '../data/store'
 import type { StoredPlayer, StoredTeam } from '../data/teams'
@@ -12,10 +13,18 @@ import type { Wanted } from './counterLoad'
 /** spec: A-77 */
 const OFTEN_PLAYED = 6
 
+export type RecordedAccount = AccountRow & { solo: SoloRecord }
+
+/** The accounts with their stored solo games, asked for all at once. spec: ACC-015 */
+export async function withSolo(store: Store, accounts: AccountRow[]): Promise<RecordedAccount[]> {
+  const records = await store.soloRecords(accounts.map(({ id }) => id))
+  return accounts.map((account) => ({ ...account, solo: records.get(account.id)! }))
+}
+
 export interface Member {
   player: StoredPlayer
   /** For `me` all accounts in the sidebar, ticked or not (SCOUT-003). */
-  accounts: AccountRow[]
+  accounts: RecordedAccount[]
   /** Those that count, the newest first, over all accounts. */
   games: Game[]
   /** The accounts of which older ones are stored as well. */
@@ -33,7 +42,7 @@ export async function membersOfTeam(store: Store, team: StoredTeam): Promise<Mem
   const season = await store.currentSeason()
   const members: Omit<Member, 'place'>[] = []
   for (const player of team.players) {
-    const accounts = player.me ? sidebar : player.accounts
+    const accounts = await withSolo(store, player.me ? sidebar : player.accounts)
     const stored = accounts.length > 0 ? await store.games(accounts.map(({ id }) => id)) : []
     const games = gamesOfSeason(stored, season)
     const counted = new Set(games)
@@ -118,7 +127,7 @@ export async function endOf(store: Store, members: Member[], load: TeamLoadState
   return ends.length > 0 ? Math.max(...ends) : null
 }
 
-export function toTeamAccount({ id, name, tag, region, notFound, tier, division, points, level }: AccountRow): TeamAccount {
+export function toTeamAccount({ id, name, tag, region, notFound, tier, division, points, level, solo }: RecordedAccount): TeamAccount {
   const rank = tier === null ? null : { tier, division: division ?? '', points: points ?? 0 }
-  return { id, name, tag, region, rank, level, notFound }
+  return { id, name, tag, region, rank, level, solo, notFound }
 }

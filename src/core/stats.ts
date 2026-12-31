@@ -284,6 +284,14 @@ function situation<Key extends string>(key: Key, games: Game[]): Situation<Key> 
   return { key, games: games.length, wins, losses: games.length - wins, winRate, range }
 }
 
+/** spec: A-148 — so many points from 50% the colour of a win rate is at its strongest, and from so many games it has half of that. */
+const [STRONGEST, HALF] = [15, 10]
+
+/** How strong the colour of a win rate in percent is, from 0 to 1. spec: STAT-026 */
+export function colourStrength(winRate: number, games: number): number {
+  return (Math.min(1, Math.abs(winRate - 50) / STRONGEST) * games) / (games + HALF)
+}
+
 /** spec: A-37 — up to so much gold in both directions is even. */
 export const EVEN = 300
 

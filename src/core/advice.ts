@@ -48,8 +48,8 @@ export interface Option {
   /** Picked enemies it is good against, out of those with a known number. */
   goodInto: number
   outOf: number
-  /** 0 to 1: how likely it is countered when it is picked blind (SCOUT-029.S9). `foe`: by what the opponent of the role knows, as long as they have not picked. */
-  blind: { general: number | null; foe: number | null }
+  /** 0 to 1: how likely it is countered when it is picked blind (SCOUT-029.S9). `foe`: by what the opponent of the role knows, as long as they have not picked. `games`: of everybody, behind it. */
+  blind: { general: number | null; foe: number | null; games: number }
 }
 
 export interface RoleAdvice {
@@ -389,7 +389,7 @@ function optionsOf(seat: Seat, foes: Foe[], { matchup, blind, strength, ownResul
     const plays = ownResults ? estimate - side.average - general : null
     const value = (plays ?? 0) + general + enemies.reduce((sum, enemy) => sum + (enemy.value ?? 0), 0)
     const picked = enemies.filter((enemy) => enemy.picked && enemy.value !== null)
-    const { general: usually, against: countered } = blind(use.champion.id, role)
+    const { general: usually, against: countered, games: seen } = blind(use.champion.id, role)
     return [
       {
         ...{ champion: use.champion, games: use.games, wins: use.wins, mastery: use.mastery ?? 0 },
@@ -398,7 +398,7 @@ function optionsOf(seat: Seat, foes: Foe[], { matchup, blind, strength, ownResul
         chance: chances.get(use.champion.id) ?? 0,
         goodInto: picked.filter((enemy) => enemy.value! >= GOOD_INTO).length,
         outOf: picked.length,
-        blind: { general: usually, foe: foe.picked ? null : countered(foe.seat.known) },
+        blind: { general: usually, foe: foe.picked ? null : countered(foe.seat.known), games: seen },
       },
     ]
   })

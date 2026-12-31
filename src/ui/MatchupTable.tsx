@@ -1,6 +1,6 @@
 import type { KeyboardEvent, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { FEW, type MatchupRow } from '../core/types'
+import { FEW, type MatchupRow, type Results } from '../core/types'
 import { Box } from './Box'
 import { Portrait } from './Champion'
 import { oneDecimal } from './counters'
@@ -12,12 +12,14 @@ import { Difference, Points, show } from './values'
 /** So many points fill one half of the drawing. */
 const WIDEST = 6
 
+/** Both sources count mostly the same games (CNTR-005.S5). */
+const gamesOfAll = ({ sources }: MatchupRow) => Math.max(0, ...sources.map(({ games }) => games))
+
 interface Props {
   title: string
   hint: string
   rows: MatchupRow[]
-  /** They count, or only the public numbers (CNTR-013). */
-  ownResults: boolean
+  results: Results
   chosen: MatchupRow
   onChoose(row: MatchupRow): void
   attempt: string
@@ -27,7 +29,7 @@ interface Props {
 }
 
 /** My champions against one enemy. spec: CNTR-005, CNTR-008.S5, CNTR-009, CNTR-010.S4, CNTR-013 */
-export function MatchupTable({ title, hint, rows, ownResults, chosen, onChoose, attempt, locale, children }: Props) {
+export function MatchupTable({ title, hint, rows, results, chosen, onChoose, attempt, locale, children }: Props) {
   const { t } = useTranslation()
   const { sorted, by } = useSorting(
     {
@@ -35,6 +37,7 @@ export function MatchupTable({ title, hint, rows, ownResults, chosen, onChoose, 
       expect: ({ total }) => total,
       // The general strength alone says nothing about the pair.
       matchup: ({ lane, parts }) => (parts.matchup === null ? null : lane),
+      seen: (row) => gamesOfAll(row) || null,
       games: ({ wins, losses }) => wins + losses || null,
       skill: ({ parts }) => parts.champion,
       mark: ({ mark }) => mark && t(`counter.kind.${mark}`),
@@ -43,6 +46,8 @@ export function MatchupTable({ title, hint, rows, ownResults, chosen, onChoose, 
     { column: 'expect', descending: true },
   )
   const listed = sorted(rows)
+  // spec: CNTR-013.S7
+  const isPublic = results !== 'mine'
 
   /** One stop for the Tab key, so that the box with the parts is close; the arrow keys go through the rows. */
   function move(event: KeyboardEvent<HTMLElement>) {
@@ -74,12 +79,17 @@ export function MatchupTable({ title, hint, rows, ownResults, chosen, onChoose, 
         </th>
         <td className="number estimate">{show(t, locale, 'winRate', total)}</td>
         <td className="drawn">
-          <Pull value={total - parts.average} />
+          {total !== null && <Pull value={total - parts.average} />}
         </td>
-        <td className="number">
-          {/* spec: CNTR-004.S3 — the general strength alone says nothing about the pair. */}
-          {lane === null || parts.matchup === null ? <span className="missing">{t('counter.noPublic')}</span> : <Difference value={lane} digits={1} locale={locale} />}
-        </td>
+        {isPublic && (
+          <>
+            <td className="number">
+              {/* spec: CNTR-004.S3 — the general strength alone says nothing about the pair. */}
+              {lane === null || parts.matchup === null ? <span className="missing">{t('counter.noPublic')}</span> : <Difference value={lane} digits={1} locale={locale} />}
+            </td>
+            <td className="number">{gamesOfAll(row) > 0 ? wholeNumber(locale, gamesOfAll(row)) : t('source.none')}</td>
+          </>
+        )}
         <td className={games < FEW ? 'number dim' : 'number'}>
           {games === 0
             ? t('source.none')
@@ -102,15 +112,20 @@ export function MatchupTable({ title, hint, rows, ownResults, chosen, onChoose, 
           <thead>
             <tr>
               <SortHeading {...by} column="name" text={t('stat.by.champion')} rising />
-              <SortHeading {...by} column="expect" text={t('counter.expect')} meaning={t(ownResults ? 'counter.expect.meaning' : 'counter.expect.public')} className="number" />
+              <SortHeading {...by} column="expect" text={t('counter.expect')} meaning={t(`counter.expect.${results}`)} className="number" />
               <td className="drawn" />
-              <SortHeading {...by} column="matchup" text={t('counter.matchup')} meaning={t('counter.matchup.meaning')} className="number" />
+              {isPublic && (
+                <>
+                  <SortHeading {...by} column="matchup" text={t('counter.matchup')} meaning={t('counter.matchup.meaning')} className="number" />
+                  <SortHeading {...by} column="seen" text={t('counter.seen')} meaning={t('counter.seen.meaning')} className="number" />
+                </>
+              )}
               <SortHeading {...by} column="games" text={t('counter.games')} meaning={t('counter.games.meaning', { few: FEW })} className="number" />
               <SortHeading
                 {...by}
                 column="skill"
-                text={t(ownResults ? 'counter.skill' : 'counter.general')}
-                meaning={t(ownResults ? 'counter.skill.meaning' : 'counter.general.meaning')}
+                text={t(results === 'all' ? 'counter.general' : 'counter.skill')}
+                meaning={t(results === 'all' ? 'counter.general.meaning' : 'counter.skill.meaning')}
                 className="number"
               />
               <SortHeading {...by} column="mark" text={t('counter.mark')} rising className="ownMark" />

@@ -423,7 +423,7 @@ it('@spec CNTR-005.S1 shows the same numbers in the counter pick, whatever is st
   world.sources.pair('lolalytics', AATROX, 'TOP', DARIUS, 2, 700)
   await world.add('Myself#EUW')
   const pick = async () => {
-    const page = await world.service.getCounterPick('TOP', DARIUS, true)
+    const page = await world.service.getCounterPick('TOP', DARIUS, 'with')
     if (page.kind !== 'counter') throw new Error(page.kind)
     return page.rows
   }

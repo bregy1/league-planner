@@ -7,7 +7,7 @@ import { factsByQuestion, factsOf, type FactInput, type FactQuestion } from './f
 import { ROLES, type Role } from './match'
 import { LANE_AHEAD, LEADS } from './plan'
 import { reasonsBefore, type EarlyReason } from './reasons'
-import { smurfPlayer, type Smurf } from './smurf'
+import { smurfPlayer, type PlayerSmurf } from './smurf'
 import { FEW } from './stats'
 import type { ComparisonPage, Lane, TeamMatch, TeamWait } from './team'
 import { between } from './tenPicks'
@@ -62,7 +62,7 @@ export interface PlayerPool {
   /** Null: nobody plays this role. */
   player: { id: string; name: string } | null
   /** None of the accounts of the player looks like the main one. spec: SCOUT-036 */
-  smurf: Smurf | null
+  smurf: PlayerSmurf
   /** Known ones first, the highest value on top. Empty as long as no game in the role is there. */
   champions: Playable[]
 }

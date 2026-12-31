@@ -1,7 +1,7 @@
 import type { Role } from './match'
 import { weigh, type PoolMember } from './pool'
 import type { Game } from './stats'
-import type { Champion, Mark, MatchupRow, PublicSource } from './types'
+import type { Champion, Mark, MatchupRow, PublicSource, Results } from './types'
 
 /** What a source says about an own champion against an enemy, in points (CNTR-003). */
 export interface PublicValue {
@@ -98,12 +98,11 @@ export interface CounterInput {
   notes: MatchupNote[]
   champions: ReadonlyMap<number, Champion>
   now: number
-  /** Without them, only the public numbers count (CNTR-013). */
-  ownResults: boolean
+  results: Results
 }
 
 /** The numbers of all pairs, prepared so that each is found at once. */
-export function createCounters({ games, average, values, strength, notes, champions, now, ownResults }: CounterInput) {
+export function createCounters({ games, average, values, strength, notes, champions, now, results }: CounterInput) {
   const ownKey = (championId: number, role: Role | null, opponentId: number) => `${championId} ${role} ${opponentId}`
   const group = <T>(list: T[], keyOf: (item: T) => string) => {
     const groups = new Map<string, T[]>()
@@ -128,19 +127,19 @@ export function createCounters({ games, average, values, strength, notes, champi
     const key = ownKey(champion.id, role, opponent.id)
     const sources = known.get(key) ?? []
     const own = played.get(key) ?? []
-    const general = strength.of(opponent.id, role)
-    const merged = mergeEdges(sources)
+    // What everybody plays. With only the own results it is shown, and changes nothing.
+    const [general, merged] = results === 'mine' ? [null, null] : [strength.of(opponent.id, role), mergeEdges(sources)]
     const usual = strength.of(champion.id, role)
     const parts: MatchupRow['parts'] = {
-      average: ownResults ? round(average) : 50,
-      champion: ownResults ? round(round(estimate) - round(average)) : usual === null ? null : round(usual),
+      average: results === 'all' ? 50 : round(average),
+      champion: results !== 'all' ? round(round(estimate) - round(average)) : usual === null ? null : round(usual),
       opponent: general === null ? null : round(-general),
       matchup: merged === null ? null : round(merged),
       own: null,
     }
     const weighted = weigh(own, now)
     const share = weighted.games / (weighted.games + PULL_OWN)
-    if (ownResults && own.length > 0) {
+    if (results !== 'all' && own.length > 0) {
       const base = estimate - (general ?? 0) + (merged ?? 0)
       parts.own = round(((100 * weighted.wins) / weighted.games - base) * share)
     }
@@ -151,7 +150,8 @@ export function createCounters({ games, average, values, strength, notes, champi
     return {
       champion,
       opponent,
-      total: round(parts.average + (parts.champion ?? 0) + (lane ?? 0) + (parts.own ?? 0)),
+      // spec: CNTR-013.S6
+      total: results === 'mine' && own.length === 0 ? null : round(parts.average + (parts.champion ?? 0) + (lane ?? 0) + (parts.own ?? 0)),
       parts,
       lane,
       sources: sources.map(({ source, games, edge, patch }) => ({ source, games, edge: round(edge), patch })),
@@ -182,6 +182,6 @@ export function createCounters({ games, average, values, strength, notes, champi
       members
         .filter(({ champion }) => champion.id !== enemy.id)
         .map((member) => row(member, enemy))
-        .sort((a, b) => b.total - a.total || a.champion.name.localeCompare(b.champion.name)),
+        .sort((a, b) => Number(a.total === null) - Number(b.total === null) || (b.total ?? 0) - (a.total ?? 0) || a.champion.name.localeCompare(b.champion.name)),
   }
 }

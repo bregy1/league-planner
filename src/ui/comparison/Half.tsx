@@ -5,7 +5,7 @@ import { smurfPlayer } from '../../core/smurf'
 import type { ChampionUse, Lane, LanePlayer, OnlyMastery } from '../../core/team'
 import type { Look, OpenWho } from '../analysis/words'
 import { Choice } from '../Choice'
-import { SmurfLabel } from '../Smurf'
+import { PlayerSmurfLabel } from '../Smurf'
 import type { Marked, Order, Side } from '../teams'
 import { count } from '../time'
 import { Tip } from '../Tip'
@@ -104,7 +104,7 @@ export function Half({ lane, side, team, look, open, marked, order, beside, onPl
     <>
       <div className={`ov-player ${look}`}>
         {player ? <Who player={player} opens={opens(null)} locale={locale} /> : <b>{t(open ? 'comparison.open' : 'comparison.nobody')}</b>}
-        <SmurfLabel smurf={smurfPlayer(player?.accounts ?? [])} ofPlayer />
+        <PlayerSmurfLabel smurf={smurfPlayer(player?.accounts ?? [])} />
         <Stand {...{ lane, side, open, onPlay }} />
         {look !== 'us' && player?.also && <Also also={player.also} locale={locale} />}
       </div>

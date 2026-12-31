@@ -19,6 +19,7 @@ import type { OpenPlayer, TeamProps } from '../teams'
 import { count, day, wholeNumber } from '../time'
 import { useNow } from '../useNow'
 import { points, Points, show } from '../values'
+import { WinRate } from '../WinRate'
 
 interface Props extends TeamProps {
   /** Whose place it takes, or above which its tab is. */
@@ -321,7 +322,7 @@ function Champions({ rows, chosen, player, byMastery, onChoose, attempt, locale 
                 </th>
                 <td className="number">{byMastery ? none : wholeNumber(locale, games)}</td>
                 <td className="number">{byMastery ? none : show(t, locale, 'winRate', 100 * share, 0)}</td>
-                <td className="number">{byMastery ? none : show(t, locale, 'winRate', winRate, 0)}</td>
+                <td className="number">{byMastery ? none : <WinRate value={winRate} games={games} digits={0} locale={locale} />}</td>
                 <td className="number">
                   <Points value={plays} locale={locale} />
                 </td>

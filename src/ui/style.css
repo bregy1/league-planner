@@ -800,6 +800,16 @@ h1:focus-visible {
   border-color: #a9762f;
   border-style: dashed;
 }
+/* On the picture of a champion. */
+.hero .smurf.likely {
+  background: #0d1017;
+}
+/* An account beside the main one: quieter, and as high as the other label. spec: SCOUT-036.S2 */
+.smurf.more {
+  color: var(--ink-dim);
+  background: none;
+  border-color: var(--line-strong);
+}
 .an-pool .smurf,
 .an-lanes .smurf {
   display: inline-block;
@@ -939,28 +949,24 @@ h1:focus-visible {
   color: var(--ink-dim);
   background: var(--line);
 }
-/* How far from 50%: to the right is better, to the left is worse. */
-.edge {
-  position: relative;
+/* A win rate from played games. Without any strength it looks like the other numbers of its row. spec: STAT-026 */
+.rate {
   display: inline-block;
-  width: 44px;
-  height: 8px;
-  margin-inline-start: 6px;
-  background: linear-gradient(var(--line-strong), var(--line-strong)) center / 1px 100% no-repeat;
-  vertical-align: middle;
+  padding: 0 4px;
+  /* The digits end below the heading, and the box needs no room of its own. */
+  margin-inline: -4px;
+  line-height: 19px;
+  color: color-mix(in srgb, var(--rate-ink) var(--strength), currentcolor);
+  background: color-mix(in srgb, var(--rate) var(--strength), transparent);
+  border-radius: 2px;
 }
-.edge i {
-  position: absolute;
-  top: 1px;
-  bottom: 1px;
+.rate.high {
+  --rate: #1b7a3d;
+  --rate-ink: #dcffe5;
 }
-.edge .win {
-  left: 50%;
-  background: var(--good);
-}
-.edge .loss {
-  right: 50%;
-  background: var(--bad);
+.rate.low {
+  --rate: #a8262c;
+  --rate-ink: #ffe4e3;
 }
 .ticks {
   display: inline-flex;
@@ -1467,6 +1473,24 @@ h3 {
   font-size: 20px;
   box-shadow: 0 0 0 2px var(--page);
 }
+/* Whose results count, in case nobody looked at the choice. spec: CNTR-013 */
+.picked .whose {
+  display: block;
+  width: fit-content;
+  padding: 2px 11px;
+  margin-top: 7px;
+  font-size: 12px;
+  line-height: 18px;
+  color: #ffd9a8;
+  background: rgb(120 58 8 / 0.62);
+  border: 1px solid #e08a35;
+  border-radius: 12px;
+  box-shadow: 0 0 10px rgb(255 146 46 / 0.45);
+}
+.noGame {
+  align-self: center;
+  max-width: 52ch;
+}
 .picked > :not(.row) {
   background: rgb(11 13 24 / 0.72);
   box-shadow: 0 0 8px 4px rgb(11 13 24 / 0.72);
@@ -1509,6 +1533,7 @@ h3 {
   max-width: none;
 }
 .three .champion {
+  margin-bottom: 2px;
   font-weight: 600;
 }
 .three small {
@@ -1544,6 +1569,9 @@ h3 {
   line-height: 1.1;
   text-wrap: balance;
   white-space: normal;
+}
+.matchups thead th:nth-child(5) {
+  min-width: 74px;
 }
 .matchups thead .number {
   text-align: end;

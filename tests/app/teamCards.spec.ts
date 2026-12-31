@@ -211,7 +211,7 @@ test('@spec SCOUT-036.S1 SCOUT-036.S2 SCOUT-036.S3 ACC-015.S4 an account with a 
   const label = (name: string) => cardOf(team, name).locator('.smurf')
   await expect(label('Lawine')).toHaveText(say('smurf.sure'))
   await label('Lawine').hover()
-  await expect(page.getByRole('tooltip')).toHaveText(`${say('smurf.sure.meaning', { level: 80, rank: 'Diamond IV' })} ${say('smurf.main')}`)
+  await expect(page.getByRole('tooltip')).toHaveText(`${say('smurf.level.sure', { level: 80, rank: 'Diamond IV' })} ${say('smurf.sure.meaning')} ${say('smurf.main')}`)
   // Emerald II: up to level 175.
   await expect(label('Granitkopf')).toHaveCount(0)
   // The main account of the player is known, so only the account has it.
@@ -231,7 +231,12 @@ test('@spec SCOUT-036.S1 SCOUT-036.S2 SCOUT-036.S3 ACC-015.S4 an account with a 
   for (const part of ['lanes', 'pool', 'players'] as const) {
     await openPart(page, part)
     if (part === 'pool') await main.getByRole('button', { name: say('can.side.team', { name: 'Alpenfalken' }) }).click()
-    await expect(main.locator('.smurf')).toHaveText([say('smurf.sure')])
+    // Lawine as a whole, and the second account of Pfeffer beside the main one.
+    await expect(main.locator('.smurf:not(.more)')).toHaveText([say('smurf.sure')])
+    await expect(main.locator('.smurf.more')).toHaveText([say('smurf.sure.more')])
+    await main.locator('.smurf.more').hover()
+    const why = `${say('smurf.level.sure', { level: 60, rank: 'Platinum I' })} ${say('smurf.sure.meaning')}`
+    await expect(page.getByRole('tooltip')).toHaveText(say('smurf.account', { name: 'Pfeffer', why }))
     await shoot(app, page, `smurf-${part}`)
   }
   await stop()

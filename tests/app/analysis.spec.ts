@@ -198,7 +198,9 @@ test('@spec SCOUT-033.S1 SCOUT-033.S2 SCOUT-033.S3 SCOUT-033.S4 games that are s
 })
 
 test('@spec SCOUT-027.S1 SCOUT-027.S2 SCOUT-027.S3 SCOUT-028.S1 SCOUT-028.S3 SCOUT-028.S6 where to play and what each team brings', async () => {
-  const { page, stop } = await start()
+  // Their support wins 12 of 15 on Leona, so that lane is clearly theirs although few games count less (POOL-002).
+  const strong = { ...THEIRS, players: THEIRS.players.map((each) => (each.name === 'Nebelhorn' ? { ...each, games: [g(LEONA, 15, 12), g(LEBLANC, 10, 5)] } : each)) }
+  const { page, stop } = await start([LATER, strong, OURS])
   await openAnalysis(page, 'lanes', 'Alpenfalken')
   // No text is left with a place that nobody filled.
   await expect(box(page, 'lanes.title')).toBeVisible()
@@ -298,7 +300,9 @@ test('@spec SCOUT-029.S1 SCOUT-029.S2 SCOUT-029.S3 SCOUT-029.S4 SCOUT-029.S5 SCO
   await expect(shownIn(page, 'Steinbock')).toHaveText(['Aatrox', 'Sylas', 'Leona'])
   await expect(shownIn(page, 'Moos').last()).toHaveText('Leona')
   const one = (player: string, champion: string) => listed(page, player).locator('> li').filter({ has: page.locator('> button b', { hasText: new RegExp(`^${champion}$`) }) })
-  await expect(one('Moos', 'Leona')).toContainText(say('can.few'))
+  await expect(one('Moos', 'Leona')).toContainText(/few games: \d+/)
+  // spec: SCOUT-029.S10 — how often it was played.
+  await expect(one('Steinbock', 'Aatrox')).toContainText(/Aatrox\d+ games/)
   await expect(one('Steinbock', 'Aatrox')).toContainText(say('can.blind'))
   // Darius beats it nearly for sure.
   await expect(one('Steinbock', 'Sylas')).toContainText(new RegExp(`${say('can.wait')}.*${say('can.chance.said')} ${say('can.over', { share: '95%' })}`))
@@ -309,7 +313,7 @@ test('@spec SCOUT-029.S1 SCOUT-029.S2 SCOUT-029.S3 SCOUT-029.S4 SCOUT-029.S5 SCO
   const reasons = one('Steinbock', 'Sylas').getByRole('listitem')
   await expect(reasons.filter({ hasText: 'Darius' })).toHaveCount(1)
   expect(await reasons.count()).toBeLessThanOrEqual(3)
-  await expect(one('Steinbock', 'Sylas').locator('.why p')).toHaveText(/^Picked blind, it is countered (over )?\d+% of the time in general, and over 95% by the champions Granitkopf knows\.$/)
+  await expect(one('Steinbock', 'Sylas').locator('.why p')).toHaveText(/^Picked blind, it is countered (over )?\d+% of the time in general, and over 95% by the champions Granitkopf knows\. 144\D?000 games of everybody are behind it\.$/)
 
   const filter = (each: PoolFilter) => page.getByRole('button', { name: say(`can.filter.${each}`), exact: true })
   await filter('blind').click()
@@ -354,7 +358,7 @@ test('@spec SCOUT-029.S1 SCOUT-029.S2 SCOUT-029.S3 SCOUT-029.S4 SCOUT-029.S5 SCO
   await expect(shownIn(page, 'Steinbock')).toHaveText(['Sylas', 'Aatrox', 'Leona'])
   await expect(main(page)).toContainText(say('can.legend.alone'))
   await one('Steinbock', 'Leona').getByRole('button').click()
-  await expect(one('Steinbock', 'Leona').locator('.why p')).toHaveText('Picked blind, it is countered under 5% of the time in general.')
+  await expect(one('Steinbock', 'Leona').locator('.why p')).toHaveText(/^Picked blind, it is countered under 5% of the time in general\. 144\D?000 games of everybody are behind it\.$/)
   await filter('answer').click()
   await expect(page.locator('.an-none').first()).toHaveText(say('can.none.wait', { name: 'Steinbock' }))
   await stop()

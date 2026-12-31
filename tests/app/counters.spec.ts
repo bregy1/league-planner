@@ -89,8 +89,12 @@ async function choose(page: Page, enemy: string) {
 const region = (page: Page, name: string | RegExp) => page.getByRole('region', { name, exact: true })
 const list = (page: Page) => page.locator('table.matchups')
 const row = (page: Page, name: string) => list(page).locator('tbody tr').filter({ has: page.getByRole('button', { name, exact: true }) })
-const cell = (page: Page, name: string, column: 'total' | 'matchup' | 'record' | 'last' | 'mark' | 'note') =>
-  row(page, name).locator('td').nth({ total: 0, matchup: 2, record: 3, last: 4, mark: 5, note: 6 }[column])
+const cell = (page: Page, name: string, column: 'total' | 'matchup' | 'seen' | 'record' | 'last' | 'mark' | 'note') =>
+  row(page, name).locator('td').nth({ total: 0, matchup: 2, seen: 3, record: 4, last: 5, mark: 6, note: 7 }[column])
+/** Whose results count. */
+const results = (page: Page, name: 'All players' | 'Own results included' | 'Only my results') =>
+  page.getByRole('group', { name: 'Whose results count' }).getByRole('button', { name, exact: true })
+const label = (page: Page) => region(page, 'They picked').locator('.whose')
 const names = (page: Page) => list(page).locator('tbody button.champion')
 const note = (page: Page) => page.getByLabel('My note', { exact: true })
 const mark = (page: Page, name: 'Hard' | 'Easy') => page.getByRole('group', { name: 'My mark' }).getByRole('button', { name })
@@ -168,14 +172,14 @@ test('@spec CNTR-015.S1 CNTR-015.S2 CNTR-015.S3 my champions as blind picks whil
 test('@spec CNTR-006.S5 CNTR-006.S6 CNTR-005.S4 the page stays as it was left until it is cleared', async () => {
   const { app, page } = await openChoice()
   const role = page.getByLabel('Role', { exact: true })
-  const mine = page.getByRole('checkbox', { name: 'Include my results' })
+  const isPressed = (name: Parameters<typeof results>[1]) => expect(results(page, name)).toHaveAttribute('aria-pressed', 'true')
   const clear = page.getByRole('button', { name: 'Clear', exact: true })
   const top = () => page.getByRole('main').evaluate((element) => element.scrollTop)
   // On the first visit there is nothing to clear.
   await expect(clear).toHaveCount(0)
   await choose(page, 'Zed')
   await shoot(app, page, 'counter')
-  await mine.uncheck()
+  await results(page, 'All players').click()
   await row(page, 'Syndra').click()
   // Low enough that the page has to scroll.
   await resize(app, 960, 600)
@@ -184,7 +188,7 @@ test('@spec CNTR-006.S5 CNTR-006.S6 CNTR-005.S4 the page stays as it was left un
   const asLeft = async () => {
     await expect(into(page, 'Zed')).toBeVisible()
     await expect(detail(page)).toContainText('Syndra into Zed')
-    await expect(mine).not.toBeChecked()
+    await isPressed('All players')
     await expect.poll(top).toBe(120)
   }
   // By the sidebar.
@@ -217,7 +221,7 @@ test('@spec CNTR-006.S5 CNTR-006.S6 CNTR-005.S4 the page stays as it was left un
   await go(page, 'Counter pick')
   await expect(search(page)).toBeFocused()
   await choose(page, 'Zed')
-  await expect(mine).toBeChecked()
+  await isPressed('Own results included')
   await expect(detail(page)).toContainText('Ahri into Zed')
 })
 
@@ -355,9 +359,10 @@ test('@spec CNTR-006 the search knows the champions as soon as they are loaded',
 })
 
 test('@spec CNTR-013.S1 CNTR-013.S2 CNTR-013.S3 CNTR-013.S4 CNTR-008.S4 with and without my own results', async () => {
-  const { page } = await open({ games: [...GAMES, ...many(5, 5, AHRI, ZED)] })
-  const mine = page.getByRole('checkbox', { name: 'Include my results' })
-  await expect(mine).toBeChecked()
+  const { app, page } = await open({ games: [...GAMES, ...many(5, 5, AHRI, ZED)] })
+  const pressed = page.getByRole('group', { name: 'Whose results count' }).locator('[aria-pressed="true"]')
+  await expect(pressed).toHaveText('Own results included')
+  await expect(label(page)).toHaveText('Own results included')
   await expect(names(page)).toHaveText(['Ahri', 'LeBlanc', 'Syndra'])
   await expect(detail(page)).toContainText(/13 games count for 1[12]% of the result\./)
   await expect(detail(page)).not.toContainText('say little')
@@ -365,12 +370,13 @@ test('@spec CNTR-013.S1 CNTR-013.S2 CNTR-013.S3 CNTR-013.S4 CNTR-008.S4 with and
   await expect(detail(page)).toContainText('7 games count for 7% of the result. Fewer than 10 games say little.')
   await mark(page, 'Hard').click()
 
-  await mine.uncheck()
+  await results(page, 'All players').click()
   await expect(names(page)).toHaveText(['LeBlanc', 'Ahri', 'Syndra'])
   // Every champion wins 50% in general here, so only the matchup is left.
   await expect(cell(page, 'LeBlanc', 'total')).toHaveText(/^51[.,]8%$/)
   await expect(cell(page, 'Ahri', 'total')).toHaveText(/^47[.,]3%$/)
-  await expect(page.getByRole('main').locator('header').first()).toContainText('public numbers only, my results do not count')
+  await expect(label(page)).toHaveText('All players')
+  await shoot(app, page, 'counter-all-players')
   await expect(region(page, 'They picked').locator('.numbers > div').first()).toContainText('LeBlanc')
   await expect(detail(page).getByRole('heading', { level: 3 })).toHaveText(['Public numbers', 'My results, not counted'])
   await expect(detail(page)).not.toContainText('count for')
@@ -383,18 +389,51 @@ test('@spec CNTR-013.S1 CNTR-013.S2 CNTR-013.S3 CNTR-013.S4 CNTR-008.S4 with and
   // It counts for every enemy, and stays while the app is open.
   await another(page).click()
   await choose(page, 'Yasuo')
-  await expect(mine).not.toBeChecked()
+  await expect(pressed).toHaveText('All players')
   await go(page, 'Overview')
   await go(page, 'Counter pick')
-  await expect(mine).not.toBeChecked()
+  await expect(pressed).toHaveText('All players')
   await another(page).click()
   await choose(page, 'Zed')
-  await expect(mine).not.toBeChecked()
+  await expect(pressed).toHaveText('All players')
   await expect(names(page)).toHaveText(['LeBlanc', 'Ahri', 'Syndra'])
   await expect(cell(page, 'Ahri', 'total')).toHaveText(/^47[.,]3%$/)
-  await mine.check()
+  await results(page, 'Own results included').click()
   await expect(names(page)).toHaveText(['Ahri', 'LeBlanc', 'Syndra'])
   await expect(cell(page, 'Ahri', 'total')).not.toHaveText(/^47[.,]3%$/)
+})
+
+test('@spec CNTR-013.S2 CNTR-013.S5 CNTR-013.S6 CNTR-013.S7 CNTR-005.S5 only my results, and how many games of everybody there are', async () => {
+  const { app, page } = await open()
+  const columns = page.locator('table.matchups thead th')
+  // The source with more games in it: both have 9,000 here.
+  await expect(columns.filter({ hasText: 'All games in it' })).toHaveCount(1)
+  await expect(cell(page, 'Ahri', 'seen')).toHaveText(/^9\D?000$/)
+
+  await results(page, 'Only my results').click()
+  await expect(label(page)).toHaveText('Only my results')
+  // Syndra never met Zed: no number, at the end, and not among the best.
+  await expect(names(page)).toHaveText(['Ahri', 'LeBlanc', 'Syndra'])
+  await expect(row(page, 'Syndra').locator('td').first()).toHaveText('–')
+  const best = region(page, 'They picked').locator('.numbers > div')
+  await expect(best).toHaveCount(2)
+  await expect(best.first()).toContainText('Ahri')
+  // No column of everybody.
+  await expect(columns.filter({ hasText: /^(Matchup|All games in it)/ })).toHaveCount(0)
+  await expect(page.locator('.foot')).toHaveCount(0)
+  await expect(detail(page).getByRole('heading', { level: 3 })).toHaveText(['My results', 'Public numbers, not counted'])
+  expect(await sumOfParts(page)).toBeCloseTo(await numberIn(row(page, 'Ahri').locator('td').first()), 6)
+  await shoot(app, page, 'counter-only-mine')
+  await row(page, 'Syndra').click()
+  await expect(detail(page)).toContainText('Syndra into Zed')
+
+  // Nobody of mine has met this one.
+  await another(page).click()
+  await search(page).fill('Viktor')
+  await page.keyboard.press('Enter')
+  await expect(region(page, 'They picked')).toContainText('You have not played any of your champions into Viktor yet.')
+  await expect(best).toHaveCount(0)
+  await shoot(app, page, 'counter-only-mine-none')
 })
 
 test('@spec CNTR-009.S1 CNTR-009.S2 CNTR-010.S1 CNTR-010.S3 CNTR-010.S4 a mark and a note are there whenever this enemy is chosen, also after a restart', async () => {

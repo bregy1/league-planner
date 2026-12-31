@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Role } from '../core/match'
-import { FEW, MARKS, MATCHUP_NOTE_LENGTH, PUBLIC_SOURCES, type Champion as ChampionData, type MatchupRow } from '../core/types'
+import { FEW, MARKS, MATCHUP_NOTE_LENGTH, PUBLIC_SOURCES, type Champion as ChampionData, type MatchupRow, type Results } from '../core/types'
 import { Box } from './Box'
 import { Guide } from './Guide'
 import { otherPatch } from './PublicNumbers'
@@ -18,17 +18,18 @@ interface Props {
   /** The chosen one, for the guide. */
   role: Role
   patch: string | null
-  /** They count, or only the public numbers (CNTR-013). */
-  ownResults: boolean
+  results: Results
   entries: Entries
   /** The player is working here, so this matchup has to stay, whatever new numbers say. */
   onHold(): void
   locale: string
 }
 
-/** The chosen row with all its parts, the own mark and the own note. spec: CNTR-008 to CNTR-010, CNTR-013.S3, CNTR-014 */
-export function MatchupDetail({ row, role, patch, ownResults, entries, onHold, locale }: Props) {
+/** The chosen row with all its parts, the own mark and the own note. spec: CNTR-008 to CNTR-010, CNTR-013.S3, CNTR-013.S7, CNTR-014 */
+export function MatchupDetail({ row, role, patch, results, entries, onHold, locale }: Props) {
   const { t } = useTranslation()
+  const ownResults = results !== 'all'
+  const publicNumbers = results !== 'mine'
   const id = useId()
   const { champion, opponent, parts, wins, losses } = row
   const names = { champion: champion.name, opponent: opponent.name }
@@ -57,7 +58,7 @@ export function MatchupDetail({ row, role, patch, ownResults, entries, onHold, l
   const total = (
     <dl key="total" className="total">
       <dt className="sum">{t('counter.part.total')}</dt>
-      <dd className="sum">{percent(row.total)}</dd>
+      <dd className="sum">{show(t, locale, 'winRate', row.total)}</dd>
       {ownResults && gold}
     </dl>
   )
@@ -106,7 +107,7 @@ export function MatchupDetail({ row, role, patch, ownResults, entries, onHold, l
   )
   const everybody = (
     <section key="public">
-      <h3>{t('counter.from.public')}</h3>
+      <h3>{t(publicNumbers ? 'counter.from.public' : 'counter.from.publicNotCounted')}</h3>
       <dl>
         {!ownResults && (
           <>
@@ -115,15 +116,19 @@ export function MatchupDetail({ row, role, patch, ownResults, entries, onHold, l
             {inGeneral(champion, parts.champion)}
           </>
         )}
-        {inGeneral(opponent, parts.opponent)}
-        <dt>
-          <Tip className="term" text={t('counter.part.matchup.meaning')}>
-            {t('counter.pair', names)}
-          </Tip>
-        </dt>
-        <dd className="part">
-          <Points value={parts.matchup} locale={locale} />
-        </dd>
+        {publicNumbers && (
+          <>
+            {inGeneral(opponent, parts.opponent)}
+            <dt>
+              <Tip className="term" text={t('counter.part.matchup.meaning')}>
+                {t('counter.pair', names)}
+              </Tip>
+            </dt>
+            <dd className="part">
+              <Points value={parts.matchup} locale={locale} />
+            </dd>
+          </>
+        )}
         {PUBLIC_SOURCES.map((source) => {
           const name = t(`source.${source}`)
           const said = row.sources.find((each) => each.source === source)
@@ -146,7 +151,7 @@ export function MatchupDetail({ row, role, patch, ownResults, entries, onHold, l
       <Box className="detail" title={t('counter.pair', names)}>
         <div className="in">
           <div className="parts">
-            {ownResults ? [mine, everybody, total] : [everybody, total, mine]}
+            {{ with: [mine, everybody, total], all: [everybody, total, mine], mine: [mine, total, everybody] }[results]}
           </div>
           {row.sources.length < PUBLIC_SOURCES.length && (
             <p className="hint">{known ? t('counter.public.only', { name: t(`source.${known.source}`) }) : t('counter.noPublic')}</p>

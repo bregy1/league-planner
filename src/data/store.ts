@@ -25,6 +25,7 @@ import {
   type PoolStatus,
   type Problem,
   type Progress,
+  type SoloRecord,
   type PublicSource,
   type SourceId,
   type SourceRecord,
@@ -113,6 +114,8 @@ export interface Store {
   /** Matches still to be fetched for these accounts. */
   openMatches(accountIds: string[]): Promise<{ matchId: string; accountId: string; tries: number }[]>
   progress(accountIds: string[]): Promise<Progress>
+  /** The stored, finished solo games of each of these accounts. None is left out. spec: ACC-015.S7 */
+  soloRecords(accountIds: string[]): Promise<Map<string, SoloRecord>>
   /** How many matches are stored for each of these accounts. None is left out. */
   storedMatches(accountIds: string[]): Promise<Map<string, number>>
   /** Riot's answer for a stored match. */
@@ -285,6 +288,8 @@ function createStore(sqlite: Database.Database): Store {
 
   type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
 
+  /** Riot's number of the ranked solo queue. */
+  const SOLO_QUEUE = 420
   const counted = and(
     inArray(match.queueId, Object.keys(COUNTED_QUEUES).map(Number)),
     eq(match.outcome, 'finished'),
@@ -752,6 +757,18 @@ function createStore(sqlite: Database.Database): Store {
         .from(syncJob)
         .where(and(inArray(syncJob.accountId, accountIds), lt(syncJob.tries, MAX_TRIES)))
         .all()
+    },
+    async soloRecords(accountIds) {
+      const rows = db
+        .select({ accountId: matchPlayer.accountId, games: count(), wins: sql<number>`sum(${matchPlayer.win})` })
+        .from(matchPlayer)
+        .innerJoin(match, eq(match.id, matchPlayer.matchId))
+        // spec: ACC-015.S8 — flex never counts here.
+        .where(and(inArray(matchPlayer.accountId, accountIds), eq(match.queueId, SOLO_QUEUE), eq(match.outcome, 'finished')))
+        .groupBy(matchPlayer.accountId)
+        .all()
+      const found = new Map(rows.map(({ accountId, games, wins }) => [accountId, { games, wins }]))
+      return new Map(accountIds.map((id) => [id, found.get(id) ?? { games: 0, wins: 0 }]))
     },
     async progress(accountIds) {
       const jobs = (condition: ReturnType<typeof lt>) =>

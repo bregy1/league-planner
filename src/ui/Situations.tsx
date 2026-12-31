@@ -4,6 +4,7 @@ import { Scroll } from './Scroll'
 import { SortHeading, useSorting } from './SortHeading'
 import { decimal, wholeNumber } from './time'
 import { balance, show } from './values'
+import { WinRate } from './WinRate'
 
 interface Row {
   name: string
@@ -66,7 +67,9 @@ export function Situations({ title, hint, heading, rows, none, locale }: Props) 
                   </th>
                   <td className="number">{wholeNumber(locale, games)}</td>
                   <td className="number">{`${wholeNumber(locale, wins)}–${wholeNumber(locale, losses)}`}</td>
-                  <td className="number">{show(t, locale, 'winRate', winRate, 0)}</td>
+                  <td className="number">
+                    <WinRate value={winRate} games={games} digits={0} locale={locale} />
+                  </td>
                   <td className="number">
                     {range ? t('range.value', { low: decimal(locale, range[0], 0), high: decimal(locale, range[1], 0) }) : t('source.none')}
                   </td>

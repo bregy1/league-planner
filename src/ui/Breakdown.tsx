@@ -7,6 +7,7 @@ import { Scroll } from './Scroll'
 import { SortHeading, type Sorting } from './SortHeading'
 import { count, wholeNumber } from './time'
 import { Gold, groupName, ScoreLine, show } from './values'
+import { WinRate } from './WinRate'
 
 interface Props {
   groups: Group[]
@@ -53,7 +54,7 @@ export function Breakdown({ groups, grouping, sorting, onSort, onChampion, accou
       <td className="number">{wholeNumber(locale, group.wins)}</td>
       <td className="number">{wholeNumber(locale, group.losses)}</td>
       <td className="number">
-        {show(t, locale, 'winRate', group.winRate)} <Edge winRate={group.winRate} />
+        <WinRate value={group.winRate} games={group.games} locale={locale} />
       </td>
       <td className="number withScore">
         {show(t, locale, 'kda', group.kda)} <ScoreLine score={group.score} digits={1} locale={locale} />
@@ -90,16 +91,6 @@ export function Breakdown({ groups, grouping, sorting, onSort, onChampion, accou
         )}
       </table>
     </Scroll>
-  )
-}
-
-/** How far the win rate is from 50%, to the right or to the left. The number stands next to it. */
-export function Edge({ winRate }: { winRate: number }) {
-  const width = `${Math.min(50, Math.abs(winRate - 50) * 2)}%`
-  return (
-    <span className="edge" aria-hidden="true">
-      <i className={winRate >= 50 ? 'win' : 'loss'} style={{ width }} />
-    </span>
   )
 }
 

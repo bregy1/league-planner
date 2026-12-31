@@ -797,7 +797,14 @@ test('@spec DRAFT-011.S1 DRAFT-011.S2 SCOUT-018.S1 SCOUT-018.S2 fearless, and wh
 })
 
 test('@spec DRAFT-012.S1 DRAFT-012.S2 DRAFT-012.S3 DRAFT-012.S4 DRAFT-012.S5 DRAFT-012.S6 the best pick for every open role, and why', async () => {
-  const { app, page, stop } = await seedMatch([ENEMY, OWN], [
+  // More clear than the usual games, so that every role has a pick that is far enough ahead (DRAFT-013) and Sylas leads.
+  const clearer: Record<string, SeedGames[]> = {
+    Steinbock: [played(SYLAS, 30, 24), played(LEONA, 20, 8), played(AATROX, 15, 7), played(SYNDRA, 8, 8)],
+    Halm: [played(AHRI, 20, 12), played(SYNDRA, 15, 9), played(ZED, 20, 1)],
+    Moos: [played(LEBLANC, 20, 11), played(NUNU, 8, 0), played(NUNU, 4, 4, viktor)],
+  }
+  const own = { ...OWN, players: OWN.players.map((each) => ({ ...each, games: clearer[each.name] ?? each.games })) }
+  const { app, page, stop } = await seedMatch([ENEMY, own], [
     { log: NO_BANS },
     { log: bans(VIKTOR, SYLAS, YASUO, JINX, LEE, LUX) },
     { log: [...bans(DARIUS, SYLAS, YASUO, JINX, LEE, LUX), ...picks('us', LEBLANC), ...picks('them', VIKTOR, LEONA)] },
@@ -908,7 +915,7 @@ test('@spec DRAFT-014.S1 DRAFT-014.S2 DRAFT-014.S3 DRAFT-015.S1 DRAFT-015.S2 wha
   const { app, page, stop } = await seedMatch([ENEMY, OWN], [
     {},
     { log: picks('them', VIKTOR) },
-    { log: [...bans(VIKTOR, DARIUS, LEONA, LEBLANC), ...picks('them', JINX)] },
+    { log: [...bans(VIKTOR, ZED), ...picks('them', JINX, LEBLANC)] },
     { log: bans(DARIUS) },
     { log: [...NO_BANS, ...picks('us', AHRI)] },
     { log: [...bans(VIKTOR, null, null, null, null, null), ...picks('us', AHRI)] },
@@ -918,7 +925,9 @@ test('@spec DRAFT-014.S1 DRAFT-014.S2 DRAFT-014.S3 DRAFT-015.S1 DRAFT-015.S2 wha
   await expect(large(page)).toContainText(say('advice.ban.against', { name: 'Quarz (Mid)' }))
   await expect(large(page)).toContainText(`${say('advice.ban.likely', { share: '64%' })} · ${say('advice.record', { n: 30, share: '67%' })}`)
   const more = list(page, 'advice.ban.more').locator('.line')
-  await expect(more.locator('b')).toHaveText(['Jinx', 'Leona', 'Darius'])
+  await expect(more.locator('b')).toHaveText(['Jinx', 'Leona'])
+  // Darius is worth 1.3 points, under the 2 from which on a ban stands out.
+  await expect(list(page, 'advice.ban.little').locator('.line').locator('b')).toHaveText(['Darius'])
   const values = (await more.locator('.value').allInnerTexts()).map(Number)
   expect(values).toEqual(values.toSorted((a, b) => b - a))
   // Jinx is also our advice for the bot lane, so a ban takes her from both.
@@ -937,6 +946,7 @@ test('@spec DRAFT-014.S1 DRAFT-014.S2 DRAFT-014.S3 DRAFT-015.S1 DRAFT-015.S2 wha
 
   await openGame(page, 3)
   await expect(large(page).getByRole('heading')).toHaveText(say('advice.ban.none'))
+  await expect(list(page, 'advice.ban.little').locator('.line').locator('b')).toHaveText(['Darius'])
   for (const value of await list(page, 'advice.ban.little').locator('.value').allInnerTexts()) expect(Number(value)).toBeLessThan(2)
 
   // Their turn to ban: what we would miss most, each with plan B.
@@ -1059,7 +1069,7 @@ test('@spec DRAFT-001.S1 DRAFT-001.S2 DRAFT-001.S3 DRAFT-001.S5 DRAFT-002.S1 DRA
   // Every answer follows the draft, and the first ban is always the one of the advice above.
   await enterDraft(page, ['Viktor'])
   await expect(ask(page, 'counter')).not.toContainText('Viktor')
-  await expect(shorts(page).nth(0)).toHaveText('Jinx, Leona, Darius')
+  await expect(shorts(page).nth(0)).toHaveText('Jinx, Leona, Zed')
   await page.getByRole('button', { name: say('match.undo'), exact: true }).click()
   await expect(shorts(page).nth(0)).toHaveText(/^Viktor/)
   await expect(large(page).getByRole('heading')).toHaveText('Viktor')

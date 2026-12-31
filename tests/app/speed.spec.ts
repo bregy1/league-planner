@@ -283,18 +283,18 @@ test('@spec NFR-PERF-001.S1 NFR-PERF-001.S2 NFR-PERF-001.S3 POOL-001 POOL-005 wi
         return performance.now() - start
       }, answers),
     )
-    // With the own results and without them.
+    // The three choices of whose results count.
     times.push(
       ...(await page.evaluate(async () => {
         const measured: number[] = []
-        const parts = () => document.querySelector('.parts h3')!.textContent
-        for (let i = 0; i < 4; i++) {
+        const parts = () => document.querySelector('.whose')!.textContent
+        for (const which of [0, 2, 1, 2, 0]) {
           await new Promise((done) => setTimeout(done, 200))
           const before = parts()
           const start = performance.now()
-          document.querySelector<HTMLInputElement>('.tick input')!.click()
+          document.querySelectorAll<HTMLButtonElement>('.choice button')[which]!.click()
           while (parts() === before) {
-            if (performance.now() - start > 5_000) throw new Error('the tick changed nothing')
+            if (performance.now() - start > 5_000) throw new Error('the choice changed nothing')
             await new Promise(requestAnimationFrame)
           }
           await new Promise((done) => requestAnimationFrame(() => setTimeout(done)))
