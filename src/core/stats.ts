@@ -283,7 +283,7 @@ export function sortMatchups(list: Matchup[], first: 'hardest' | 'best'): Matchu
 }
 
 /** For 80%: one in ten lies below and one in ten above. */
-const Z = 1.2816
+export const Z = 1.2816
 
 /** spec: A-39 — Wilson's interval, in percent. */
 export function likelyRange(wins: number, games: number): [number, number] {

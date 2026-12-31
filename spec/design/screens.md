@@ -37,7 +37,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 | SCR-matches | Matches | MATCH | Sidebar, area Team, group "Prepare" |
 | SCR-match | One match with its drafts | MATCH, DRAFT, SCOUT | SCR-matches; "Open the match" on SCR-facts |
 | SCR-synergies | Synergies | SYN | Sidebar, area Team, group "Prepare" (planned) |
-| SCR-maths | How it is calculated | SET | Sidebar, area Team, group "Library" (planned) |
+| SCR-maths | How it is calculated | SET | Sidebar, area Team, group "Library" |
 | SCR-settings | Settings | SET | Right end of the status bar |
 | SCR-storage | Change storage folder (dialog) | SET | SCR-settings, message about missing data |
 
@@ -251,12 +251,11 @@ Planned with the area SYN, not built yet.
   - **offline:** same as default, with the patch of the numbers
 
 ### SCR-maths How it is calculated
-Planned with CR-0046, not built yet.
 - **Purpose:** where does this number come from, and how sure is it?
 - **Reached from:** the sidebar, area Team, heading "Library"
 - **Requirements:** SET-018, SET-019
 - **States:**
-  - **default:** five topics to choose from; the chosen one with question, formula, worked example and fixed numbers
+  - **default:** on the left five topics (champion pool, counters, blind picks, bans, pick advice), one at a time; on the right the question as heading, the formula in boxes, one worked example as a table (step, goes in, comes out) with "Does not know" beside it, and below them the fixed numbers with value, effect and how sure (measured, study, judgement, each with a mark). At 960 px "Does not know" stands below the example. The topic chosen last is kept while the app runs
   - **offline, no account, no team:** same as default
 
 ### SCR-labels Champion labels

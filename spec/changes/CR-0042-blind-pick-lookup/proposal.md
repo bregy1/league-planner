@@ -1,6 +1,6 @@
 # CR-0042 Blind pick lookup
 
-- **Type:** change · **Status:** approved · **Opened:** 2026-12-31
+- **Type:** change · **Status:** verified · **Opened:** 2026-12-31
 - **Intent:** One look says what I pick blind in my lane, with the enemy picks that are already in.
 
 ## Why
@@ -49,3 +49,4 @@ The page stays when the live game of the Solo section is built. Its recommendati
 
 - 2026-12-31 opened, waits for the boss's look at the preview
 - 2026-12-31 approved: the boss described it and said "just keep on working, also with next steps" (2026-12-31); they look at it in the running app
+- 2026-12-31 verified

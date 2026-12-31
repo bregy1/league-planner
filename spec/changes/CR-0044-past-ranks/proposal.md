@@ -38,3 +38,4 @@ Riot gives no past ranks. OP.GG's official interface has them (tried once with a
 ## History
 
 - 2026-12-31 split off from CR-0041, waits for the decision on OP.GG
+- 2026-12-31 the ranks the app sees itself are kept by CR-0050; what is left here is what OP.GG knows from before

@@ -13,6 +13,7 @@ import { CounterPick } from './pages/CounterPick'
 import { DataProblem } from './pages/DataProblem'
 import { Facts } from './pages/Facts'
 import { Labels } from './pages/Labels'
+import { Maths } from './pages/Maths'
 import { Matches } from './pages/Matches'
 import { Overview } from './pages/Overview'
 import { Pool } from './pages/Pool'
@@ -225,6 +226,7 @@ export function App() {
           {teamPage === 'facts' && <Facts {...forTeams} />}
           {teamPage === 'matches' && <Matches {...forTeams} />}
           {teamPage === 'labels' && <Labels {...forTeams} />}
+          {teamPage === 'maths' && <Maths {...forTeams} />}
         </TeamTabs>
       )}
       {page === 'settings' && (

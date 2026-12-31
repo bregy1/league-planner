@@ -174,12 +174,12 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
     for (const row of rows) if (!row.own && row.id !== keptId) await store.teams.replaceAccount(row.id, keptId, clock.now())
   }
 
-  /** Asks for the current patch at most once a day, and for the champions once per patch. */
+  /** Asks for the current patch at most once a day, or when the source failed (SET-005.S5), and for the champions once per patch. */
   async function refreshPatch(): Promise<void> {
     const source = (await store.sources()).find((s) => s.source === 'dataDragon')
     let version = source?.version ?? null
     try {
-      if (!version || !source?.versionAt || clock.now() - source.versionAt >= DAY) {
+      if (!version || !source?.versionAt || source.lastError || clock.now() - source.versionAt >= DAY) {
         version = await dataDragon.latestVersion()
         await store.recordSuccess('dataDragon', clock.now(), version)
         changed()

@@ -8,6 +8,8 @@ import { COUNTED_QUEUES, ROLES } from '../../src/core/match'
 import { PLANS } from '../../src/core/plan'
 import { BRINGS, TRAITS } from '../../src/core/traits'
 import { BUILT_IN } from '../../src/core/labels'
+import { EXAMPLES, FIXED, TOPICS } from '../../src/core/maths'
+import { UNKNOWNS } from '../../src/ui/maths/Topic'
 import {
   GROUPINGS,
   MEASURE_NAMES,
@@ -159,6 +161,14 @@ it('@spec NFR-INTL-001 every text key that is put together while running exists'
     ...['solo', 'team', 'teams', 'facts', 'matches', 'me', 'reality'].map((page) => `nav.${page}`),
     'nav.library',
     'nav.labels',
+    'nav.maths',
+    ...TOPICS.flatMap((topic) => [
+      `maths.topic.${topic}`,
+      `maths.question.${topic}`,
+      ...Array.from({ length: UNKNOWNS[topic] }, (_, i) => `maths.${topic}.not.${i + 1}`),
+      ...EXAMPLES[topic]().steps.flatMap(({ id, out }) => [`maths.${topic}.s.${id}`, `maths.${topic}.s.${id}.in`, ...(out.length > 1 ? [`maths.${topic}.s.${id}.out`] : [])]),
+      ...FIXED[topic].flatMap(({ id, sure }) => [`maths.n.${id}`, `maths.n.${id}.value`, `maths.sure.${sure}`, ...(sure === 'measured' ? [`maths.n.${id}.note`] : [])]),
+    ]),
     ...BUILT_IN.flatMap((id) => [`label.${id}`, `label.${id}.meaning`]),
     ...['empty', 'long', 'taken'].map((problem) => `labels.problem.${problem}`),
     ...REALITY_NAMES.flatMap((name) => [`reality.${name}`, ...SCALES[name].sizes.flatMap((_, size) => Array.from({ length: SENTENCES }, (_, i) => `reality.${name}.${size}.${i}`))]),

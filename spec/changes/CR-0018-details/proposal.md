@@ -32,3 +32,4 @@
 
 - 2026-12-29 opened and approved: asked for by the boss; assumptions reported to them
 - 2026-12-29 verified: every scenario has a test, the whole suite passes. To be closed once the boss has tried it
+- 2026-12-31 SET-005.S5 added: "Update" asks Data Dragon again after an error; before, one failed picture showed it as failing until the next day

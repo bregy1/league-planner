@@ -12,7 +12,7 @@
   - **S3** Given the source does not answer, then the ranks fetched before stay with their age, and the page offers to try again.
   - **S4** Given no source was asked yet, then the peak is the highest rank the app has seen itself, with the day since when.
   - **S5** Given a season without a rank, then it is not in the list.
-- **Depends on:** STAT-024, CNTR-012
+- **Depends on:** STAT-024, STAT-033, CNTR-012
 
 ## MODIFIED
 
