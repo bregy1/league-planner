@@ -1,0 +1,1 @@
+ALTER TABLE `pool_entry` ADD `role` text;

@@ -380,6 +380,7 @@ function start() {
   handleData('getPlayedIn', nothing, (service) => service.getPlayedIn())
   handleData('rateChampion', poolInputs.rateChampion, (service, ...input) => service.rateChampion(...input))
   handleData('setPoolStatus', poolInputs.setPoolStatus, (service, ...input) => service.setPoolStatus(...input))
+  handleData('addToPool', poolInputs.addToPool, (service, ...input) => service.addToPool(...input))
   handleData('savePlan', poolInputs.savePlan, (service, ...input) => service.savePlan(...input))
   handleData('getCounterPick', counterInputs.getCounterPick, (service, ...input) => service.getCounterPick(...input))
   handleData('loadEnemy', counterInputs.loadEnemy, (service, ...input) => service.loadEnemy(...input))

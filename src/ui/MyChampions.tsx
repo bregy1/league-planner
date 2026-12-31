@@ -36,12 +36,13 @@ interface Props extends Pick<PoolNumbers, 'rows' | 'average'> {
   onChampion(champion: ChampionData): void
   onRate(row: PoolRow, rating: number | null): void
   onStatus(row: PoolRow, status: StatusChoice): void
+  onAdd(): void
   attempt: string
   locale: string
 }
 
-/** spec: POOL-001, POOL-002, POOL-004 to POOL-006, POOL-009 */
-export function MyChampions({ rows, average, role, view, onView, onChampion, onRate, onStatus, attempt, locale }: Props) {
+/** spec: POOL-001, POOL-002, POOL-004 to POOL-006, POOL-009, POOL-011 */
+export function MyChampions({ rows, average, role, view, onView, onChampion, onRate, onStatus, onAdd, attempt, locale }: Props) {
   const { t } = useTranslation()
   const now = useNow()
   const { sorting, parked } = view
@@ -54,25 +55,26 @@ export function MyChampions({ rows, average, role, view, onView, onChampion, onR
   const line = (row: PoolRow) => (
     <tr key={row.champion.id}>
       <th scope="row">
-        <Champion champion={row.champion} attempt={attempt} onOpen={onChampion} />
+        {/* Without a game there is no page about this champion. */}
+        <Champion champion={row.champion} attempt={attempt} onOpen={row.games > 0 ? onChampion : undefined} />
       </th>
       <td className="role" title={row.role ? t(`role.${row.role}`) : undefined}>
         {row.role ? t(`role.${row.role}`) : t('source.none')}
       </td>
-      <td className="number">{wholeNumber(locale, row.games)}</td>
+      <td className={row.games > 0 ? 'number' : 'number none'}>{row.games > 0 ? wholeNumber(locale, row.games) : t('pool.games.none')}</td>
       <td className="number">
         <WinRate value={row.winRate} games={row.games} locale={locale} />
       </td>
-      <td className="number estimate">{show(t, locale, 'winRate', row.estimate)}</td>
+      <td className="number estimate">{show(t, locale, 'winRate', row.games > 0 ? row.estimate : null)}</td>
       <td className="number less">
         {/* Rounded first, so that 0.0 has no colour. */}
-        <Difference value={Math.round(row.difference * 10) / 10} digits={1} locale={locale} />
+        {row.difference === null ? t('source.none') : <Difference value={Math.round(row.difference * 10) / 10} digits={1} locale={locale} />}
       </td>
       <td className="scale">
-        <Range {...{ row, average, axis, locale }} />
+        {row.games > 0 ? <Range {...{ row, average, axis, locale }} /> : null}
       </td>
-      <td className="number">{day(t, locale, row.lastPlayedAt, now)}</td>
-      <td className="number less">{points(t, locale, row.mastery)}</td>
+      <td className="number late">{row.lastPlayedAt === null ? t('source.none') : day(t, locale, row.lastPlayedAt, now)}</td>
+      <td className="number">{points(t, locale, row.mastery)}</td>
       <td>
         <Rating name={row.champion.name} value={row.rating} locale={locale} onChange={(rating) => onRate(row, rating)} />
       </td>
@@ -84,14 +86,26 @@ export function MyChampions({ rows, average, role, view, onView, onChampion, onR
           className={row.chosen ? 'mine' : undefined}
           label={t('pool.status.of', { name: row.champion.name })}
           value={row.chosen ? row.status : ''}
-          options={[...CHOICES.map((status) => [status, t(`pool.status.${status}`)] as const), ['', t('pool.status.automatic')]]}
+          options={[
+            ...CHOICES.map((status) => [status, t(`pool.status.${status}`)] as const),
+            ['', t(row.games > 0 ? 'pool.status.automatic' : 'pool.status.remove')],
+          ]}
           onChange={(status) => onStatus(row, status || null)}
         />
       </td>
     </tr>
   )
   return (
-    <Box className="champs pool" title={t('pool.mine')} hint={t('pool.mine.hint')}>
+    <Box
+      className="champs pool"
+      title={t('pool.mine')}
+      hint={t('pool.mine.hint')}
+      button={
+        <button className="quiet" type="button" onClick={onAdd}>
+          {t('pool.add')}
+        </button>
+      }
+    >
       {shown.length === 0 ? (
         <p className="note">{t(rows.length > 0 ? 'pool.mine.noneInRole' : 'pool.mine.none')}</p>
       ) : (
@@ -119,8 +133,8 @@ export function MyChampions({ rows, average, role, view, onView, onChampion, onR
                       ))}
                     </span>
                   </td>
-                  {heading('lastPlayedAt', t('pool.lastPlayedAt'), t('pool.lastPlayedAt.meaning'))}
-                  {heading('mastery', t('pool.mastery'), t('pool.mastery.meaning'), 'number less')}
+                  {heading('lastPlayedAt', t('pool.lastPlayedAt'), t('pool.lastPlayedAt.meaning'), 'number late')}
+                  {heading('mastery', t('pool.mastery'), t('pool.mastery.meaning'))}
                   {heading('rating', t('pool.rating'), t('pool.rating.meaning'), '')}
                   {heading('check', t('pool.check'), undefined, '')}
                   {heading('status', t('pool.status'), undefined, '')}
@@ -157,8 +171,9 @@ export function MyChampions({ rows, average, role, view, onView, onChampion, onR
 
 /** Every range has room between two multiples of 5. It is the same for every filter, so that rows can be compared. */
 function axisOf(rows: PoolRow[], average: number) {
-  const from = 5 * Math.floor(Math.min(average, ...rows.map(({ range }) => range[0])) / 5)
-  const to = 5 * Math.ceil(Math.max(average, ...rows.map(({ range }) => range[1])) / 5)
+  const ranged = rows.filter(({ games }) => games > 0)
+  const from = 5 * Math.floor(Math.min(average, ...ranged.map(({ range }) => range[0])) / 5)
+  const to = 5 * Math.ceil(Math.max(average, ...ranged.map(({ range }) => range[1])) / 5)
   const step = to - from <= 20 ? 5 : to - from <= 40 ? 10 : 20
   const marks: number[] = []
   for (let mark = step * Math.floor(from / step) + step; mark < to; mark += step) marks.push(mark)
@@ -173,8 +188,9 @@ interface RangeProps {
 }
 
 /** The dot is the estimate, the bar its likely range, the dashed line the average. spec: POOL-002.S4 */
-function Range({ row: { estimate, difference, range }, average, axis, locale }: RangeProps) {
+function Range({ row: { estimate, range }, average, axis, locale }: RangeProps) {
   const { t } = useTranslation()
+  const difference = estimate - average
   const [low, high] = range
   const percent = (value: number) => show(t, locale, 'winRate', value)
   const text = t('pool.range', { estimate: percent(estimate), low: percent(low), high: percent(high), average: percent(average) })
