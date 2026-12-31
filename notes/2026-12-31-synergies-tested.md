@@ -75,3 +75,12 @@ All point the same way, and about half of what is promised arrives. This is the 
 | **Pulled to the average (half at 2,500 games), the highest ten** | 10 | +1.6 | +1.8 | 1% |
 
 So nothing is cut off. Every pair is pulled, then sorted, and the list always shows the same number of rows. With hardly any games (half of the pairs below 60) 11% of the ten are wrong. If no pair were better than another, the ten would still look like something: the app first has to compare how far the pairs lie apart with what luck alone would give, and say so when nothing stands out.
+
+## Does an established method exist? (looked up 2026-12-31; DraftGap checked at the source, the studies read by a helper only)
+
+- **For the numbers: yes.** Pulling every pair to an average by its number of games is the usual way when there are many small groups (empirical Bayes, [Gelman, Hill, Yajima](https://arxiv.org/abs/0907.2478); in statistics of regions "Fay-Herriot"). The free tool [DraftGap](https://github.com/vigovlugt/draftgap) (MIT licence) does it for League with 250 to 3,000 added games. It leaves engage and poke out on purpose. Its data come from Lolalytics, so only the idea is used here, no data and no code.
+- **How large pairs are:** a model for Heroes of the Storm found pairs of one team 1.7 to 1.8 points apart and pairs of opponents 1.1 ([study](https://arxiv.org/abs/2611.38323)). A model for League gained 0.1 points of accuracy from it ([DraftRec](https://ar5iv.labs.arxiv.org/html/2204.12750)).
+- **For labels that answer labels, or one that needs two: no.** Nothing found beyond opinions in guides, and the stored matches are far too few to find out. So these stay rules of the team.
+- **What the guides agree on:** engage beats poke, and protection beats engage. They disagree on picks against engage and on split push. "Poke beats engage" is the opposite of what they say.
+- **Labels:** the classes of Riot's Data Dragon and Community Dragon may be used. The LoL Wiki refuses programs, so it is not read.
+- **What enemies pick next:** what is often picked together says more than what wins together. Until a test shows that it improves the guess, it is a remark.

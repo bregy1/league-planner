@@ -35,6 +35,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 | SCR-profile | Profile of a player | SCOUT, STAT | A player on SCR-teams; a tab |
 | SCR-matches | Matches | MATCH | Sidebar, area Team, group "Prepare" |
 | SCR-match | One match with its drafts | MATCH, DRAFT, SCOUT | SCR-matches; "Open the match" on SCR-facts |
+| SCR-synergies | Synergies | SYN | Sidebar, area Team, group "Prepare" (planned) |
 | SCR-settings | Settings | SET | Right end of the status bar |
 | SCR-storage | Change storage folder (dialog) | SET | SCR-settings, message about missing data |
 
@@ -211,6 +212,19 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **from the match day on:** one line below the head says how many games came from Riot, when it looked, and what holds it up, with "Look now"
   - **games or public numbers still loading:** the draft can be entered; the advice says what is missing
   - **offline:** same as default, with the age of the data
+
+### SCR-synergies Synergies
+Planned with the area SYN, not built yet.
+- **Purpose:** what goes together, and what answers it?
+- **Reached from:** the sidebar, area Team
+- **Requirements:** SYN-001 to SYN-009
+- **Mockup:** `mockups/synergies.html`, page "Synergies"
+- **States:**
+  - **default:** four parts: champion pairs with the steps of the chosen one beside them, answers to a pair, label rules with what a team should have, our players
+  - **loading:** what is there already, with the number of champions still to come
+  - **nothing stands out:** a sentence above the list; the ten pairs are there all the same
+  - **no own team:** "Our players" says what is missing, with a button to SCR-teams
+  - **offline:** same as default, with the patch of the numbers
 
 ### SCR-labels Champion labels
 Planned with CR-0031, not built yet.

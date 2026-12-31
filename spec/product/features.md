@@ -12,6 +12,7 @@
 | DRAFT | Overview and draft | Facts to read before the match, questions for the draft; later picks against a whole team | v2 | MVP | implemented |
 | MATCH | Matches | Matches in the leagues with their games, drafts and results | v2 | MVP | implemented |
 | SCOUT | Enemy team and comparison | Compare the own team with the next opponent before match day | v2 | MVP | implemented |
+| SYN | Synergies | Which champions go together, what answers them, and what a team lacks | v2 | MVP | draft |
 | LOOK | Account lookup | Look at other people's accounts, keep friends, let the rest go | v2 | later | not started |
 | GAME | One game in detail | Everything about one finished game, opened from the last games: both teams, and one value at a time for all ten players | after the release | low | not started |
 | REVW | Game review with AI | Explain a finished game, explain draft suggestions | v3 | later | not started |
@@ -267,7 +268,7 @@ What each champion can do (crowd control, engage, front line, poke, enchanter, l
 
 ## Synergies
 
-Notes: `notes/2026-12-31-synergies.md`, and what holds in the numbers in `notes/2026-12-31-synergies-tested.md`. The clickable preview is `design/mockups/synergies.html`; the boss has not seen it yet. Decided on 2026-12-31: a section of its own beside Teams and Matches, not a tab of the comparison
+Notes: `notes/2026-12-31-synergies.md`, and what holds in the numbers in `notes/2026-12-31-synergies-tested.md`. The clickable preview is `design/mockups/synergies.html`; sent to the boss on 2026-12-31, no answer yet. Requirements: `synergies.md`, draft. Decided on 2026-12-31: a section of its own beside Teams and Matches, not a tab of the comparison
 
 - Champions that go well together, and pairs that answer other pairs: always a minimum number of them, with a mark how sure each is
 - Labels that go together and labels that answer other labels, also one that needs two
