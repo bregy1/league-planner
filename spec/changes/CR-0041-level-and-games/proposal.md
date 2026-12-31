@@ -1,6 +1,6 @@
 # CR-0041 Level and games played on every profile
 
-- **Type:** change · **Status:** approved · **Opened:** 2026-12-31
+- **Type:** change · **Status:** verified · **Opened:** 2026-12-31
 - **Intent:** A profile says how experienced a player is: their level and how much they play.
 
 ## Why
@@ -43,3 +43,4 @@ The peak of this season and the ranks of earlier seasons are CR-0044, because th
 - 2026-12-31 opened, waits for the boss's look at the preview and the decision on OP.GG
 - 2026-12-31 approved: the boss described it and said "just keep on working, also with next steps" (2026-12-31); they look at it in the running app
 - 2026-12-31 peak and past ranks moved to CR-0044
+- 2026-12-31 verified

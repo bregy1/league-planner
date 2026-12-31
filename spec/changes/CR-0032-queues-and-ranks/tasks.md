@@ -21,7 +21,7 @@ Starts after CR-0030, because both change the account boxes and the head of the 
   - **Covers:** STAT-024, ACC-007.S4
   - **Depends on:** T01
   - **Touches:** `src/ui/HighestRank.tsx`, `src/ui/Accounts.tsx`, `tests/app`
-- [ ] **T04 Verify** · code-reviewer
+- [x] **T04 Verify** · code-reviewer
   - **Depends on:** T02, T03
 
 ## Fix tasks (from /spec-verify)
@@ -29,3 +29,5 @@ Starts after CR-0030, because both change the account boxes and the head of the 
 None yet.
 
 ## Verify log
+
+- 2026-12-31 06:07 · converged · missing 0 · partial 0 · contradicts 0 · unrequested 0 · lint 0 · tests 1198/1198 · HEAD 04660d0 clean

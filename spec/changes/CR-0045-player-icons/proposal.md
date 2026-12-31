@@ -1,6 +1,6 @@
 # CR-0045 Player icons
 
-- **Status:** approved · **Type:** change · **Opened:** 2026-12-31
+- **Status:** verified · **Type:** change · **Opened:** 2026-12-31
 
 ## Intent
 
@@ -42,3 +42,4 @@ A very new icon may be missing at Data Dragon until the next patch; then the fir
 ## History
 
 - 2026-12-31 opened and approved: asked for by the boss, small and easily changed
+- 2026-12-31 verified

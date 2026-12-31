@@ -13,10 +13,12 @@
   - **Touches:** `src/core/advice.ts`, `src/core/fixture.ts`, `src/data/fixtures.ts`, `src/ui/matches`, both languages, tests
 - [x] **T02 Good against several of ours** · backend-developer, after the test with the stored matches
   - **Covers:** DRAFT-021.S2
-- [ ] **T03 Verify** · code-reviewer
+- [x] **T03 Verify** · code-reviewer
 
 ## Fix tasks (from /spec-verify)
 
 None yet.
 
 ## Verify log
+
+- 2026-12-31 06:07 · converged · missing 0 · partial 0 · contradicts 0 · unrequested 0 · lint 0 · tests 1198/1198 · HEAD 04660d0 clean

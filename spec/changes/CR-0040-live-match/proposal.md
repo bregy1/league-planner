@@ -1,6 +1,6 @@
 # CR-0040 One live match
 
-- **Type:** change · **Status:** approved · **Opened:** 2026-12-31
+- **Type:** change · **Status:** verified · **Opened:** 2026-12-31
 - **Intent:** One match at a time can be set live and is then one click away from everywhere.
 
 ## Why
@@ -30,3 +30,4 @@ Preview: `design/mockups/live-match.html`.
 
 - 2026-12-31 opened, preview sent
 - 2026-12-31 approved: the boss described it and said "just keep on working, also with next steps" (2026-12-31); they look at it in the running app
+- 2026-12-31 verified

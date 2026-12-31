@@ -1,6 +1,6 @@
 # CR-0043 Add a champion to the pool, mastery always visible
 
-- **Type:** change · **Status:** approved · **Opened:** 2026-12-31
+- **Type:** change · **Status:** verified · **Opened:** 2026-12-31
 - **Intent:** The player decides what is in the pool, also without a game on it, and sees the mastery of every champion there.
 
 ## Why
@@ -38,3 +38,4 @@ The column for mastery exists, but below a width of 1240 it is hidden. A status 
 ## History
 
 - 2026-12-31 opened; the request of the boss is the approval
+- 2026-12-31 verified
