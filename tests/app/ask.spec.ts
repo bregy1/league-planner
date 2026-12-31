@@ -173,6 +173,7 @@ test('@spec ASK-001.S6 ASK-002.S1 ASK-002.S2 ASK-002.S3 ASK-003.S2 ASK-003.S3 AS
   const list = box(page, say('ask.list'))
   await expect(list.getByRole('listitem')).toHaveCount(2)
   await expect(list.getByRole('listitem').first()).toContainText('Play bot side')
+  await expect(list.getByRole('listitem').last()).toContainText('Granitkopf')
   await list.getByRole('button', { name: /^Open the analysis/ }).click()
   await expect(main(page).locator('.ask-summary')).toContainText('Their damage runs through')
   await list.scrollIntoViewIfNeeded()

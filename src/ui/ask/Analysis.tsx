@@ -21,6 +21,10 @@ interface Props {
   locale: string
 }
 
+/** Who plays a role on one side now. */
+export const playing = (teams: AnalysedTeam[], side: AskSide, role: Role) =>
+  teams.find(({ own }) => own === (side === 'us'))?.pool.find((each) => each.role === role)?.player
+
 /**
  * One analysis: what the AI wrote, and beside it what the stored games say. Everything of the AI is shown as text
  * only. spec: ASK-003.S3, ASK-003.S5, ASK-004
@@ -54,7 +58,7 @@ export function Analysis({ analysis, page, teams, appBans, onOpen, onNew, attemp
 
   /** A player of one side by their role. */
   function player(side: AskSide, role: Role, key: string, otherwise: string): ReactNode {
-    const found = teams.find(({ own }) => own === (side === 'us'))?.pool.find((each) => each.role === role)?.player
+    const found = playing(teams, side, role)
     return found ? link(side, found, role, key) : otherwise
   }
 
