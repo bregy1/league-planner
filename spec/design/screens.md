@@ -123,12 +123,14 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-counter Counter pick
 - **Purpose:** they picked this, what do I play?
 - **Reached from:** the sidebar, group "Champions"
-- **Requirements:** CNTR-005, CNTR-006, CNTR-008 to CNTR-010, CNTR-012 to CNTR-015
+- **Requirements:** CNTR-005, CNTR-006, CNTR-008 to CNTR-010, CNTR-012 to CNTR-016
 - **States:**
   - **no enemy chosen:** the page opens like this the first time, and after "Clear": role, search and the nine met most as pictures, and below them my champions of the role as blind picks; without a game only the search
   - **default:** the enemy with a picture, and beside each other the role, "Choose another enemy" and "Clear"; the three best of the pool; the list; beside it the chosen row with its parts, a line to a guide, mark and note; whose results count at the top right, and as an orange label below the enemy
   - **all players:** only public numbers; the parts name the own games as not counted
   - **only my results:** no public column; champions never played into the enemy stand below the others without a win rate, and the parts name the public numbers as not counted; without any game into the enemy a sentence says so
+  - **general counters:** the second tab, once an enemy is chosen: every champion of the role with everybody's numbers, my own ones marked; no choice of results and no orange label; the three best at the top
+  - **general counters, loading:** a line that the numbers of this enemy are being loaded; the rows follow by themselves
   - **nobody in this role:** `counter.nobody` with a button to the champion pool
   - **the only champion of this role is the enemy pick:** `counter.taken`
   - **loading:** the values so far, and how many champions are loaded
