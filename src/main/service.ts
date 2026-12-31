@@ -14,7 +14,9 @@ import {
   sortGroups,
   type Game,
 } from '../core/stats'
+import { matchupsOf as pairsOf } from '../core/advice'
 import { blindOf, blindRates } from '../core/blind'
+import { blindPicks } from '../core/blindPick'
 import { createCounters, strengths, turnedRound, type Strengths } from '../core/counters'
 import { guideAddress } from '../core/guide'
 import { learningPlan, poolMembers, poolNumbers, poolOffer, type PoolMember } from '../core/pool'
@@ -23,6 +25,7 @@ import type {
   Account,
   AddResult,
   AppState,
+  BlindPick,
   Champion,
   ChampionPage,
   ChampionPool,
@@ -250,8 +253,9 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
     return { rows: answered ? everybody.everybody(played, role, enemy) : [], public: state }
   }
 
-  async function update(): Promise<void> {
-    sync.start()
+  /** `asked`: by the player, not by itself. */
+  async function update(asked = false): Promise<void> {
+    sync.start(undefined, { asked })
     await refreshPatch()
     if (!(await sync.state()).running) counterLoad.start()
   }
@@ -392,6 +396,44 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
       }
     },
 
+    /** spec: CNTR-017 */
+    async getBlindPick(wantedRole: Role | null, wanted: { role: Role; champion: number }[]): Promise<Empty | BlindPick> {
+      const found = await select({ period: 'all', queue: null, role: null })
+      if (found.kind === 'empty') return found
+      const { games } = found
+      const strength = strengths(await store.championStats())
+      const { average, members } = await membersOf(store, games, strength, clock.now())
+      const names = new Map((await store.champions()).map((champion) => [champion.id, champion]))
+      // A champion of the stored games may be missing in the list of the current patch.
+      for (const { champion } of [...members, ...games]) if (!names.has(champion.id)) names.set(champion.id, champion)
+      const mainRole = usualRole(members, (each) => games.filter(({ opponent, role }) => opponent && role === each).length)
+      const role = wantedRole ?? mainRole
+      const pool = members.filter((member) => member.role === role)
+      const picks = wanted.flatMap((pick) => {
+        const champion = names.get(pick.champion)
+        return champion && pick.role !== role ? [{ role: pick.role, champion }] : []
+      })
+      const played = games.filter((game) => game.role === role).map(({ champion }) => champion.id)
+      const ids = new Set([...strength.common(role), ...pool.map(({ champion }) => champion.id), ...played])
+      const champions = [...ids].flatMap((id) => names.get(id) ?? [])
+      const values = await store.matchupValues([...new Set([...champions, ...picks.map(({ champion }) => champion)].map(({ id }) => id))])
+      const loads = (await store.publicLoads()).filter((load) => load.loadedAt !== null && load.role === role)
+      const loaded = new Set(loads.map(({ championId }) => championId))
+      const rows = blindPicks({ role, picks, champions, pool, average, games, strength, blind: blindOf(values), matchup: pairsOf(values), loaded })
+      const shown = champions.map((champion) => ({ champion, role }))
+      return {
+        kind: 'blind',
+        role,
+        mainRole,
+        picks,
+        hasPool: pool.length > 0,
+        ...rows,
+        average,
+        ask: pool.find(({ champion }) => !loaded.has(champion.id))?.champion.id ?? null,
+        public: await publicStateOf(store, counterLoad.isRunning(), members, shown),
+      }
+    },
+
     /** spec: CNTR-001.S6 */
     loadEnemy: async (championId: number, role: Role): Promise<void> => counterLoad.open({ championId, role }),
 
@@ -476,11 +518,14 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
         const id = same?.id ?? (await store.addAccount({ ...found, region }, now))
         if (same) {
           // Another region means other matches and another rank.
-          const moved = same.region === region ? {} : { region, tier: null, division: null, points: null }
+          const moved = same.region === region ? {} : { region }
           // A team may have loaded only its newest matches, so all of them are listed again (ACC-009).
-          const back = { own: true, nameCheckedAt: now, notFound: false, removedAt: null, selected: true, checkedAt: null }
+          const back = { own: true, nameCheckedAt: now, notFound: false, removedAt: null, selected: true, checkedAt: null, sideListedAt: null }
           await store.changeAccount(id, { ...found, ...moved, ...back }, now)
-          if (same.region !== region) await store.forgetMastery(id, now)
+          if (same.region !== region) {
+            await store.saveRanks(id, {}, now)
+            await store.forgetMastery(id, now)
+          }
           await store.moveAccount(id, (await shownAccounts()).length - 1, now)
         }
         sync.start(id)
@@ -534,7 +579,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
     },
 
     /** spec: ACC-008 */
-    update,
+    update: () => update(true),
 
     /** Called once when the app starts. */
     async open(): Promise<void> {
@@ -583,9 +628,8 @@ export async function wantedCounters(store: Store, strength: Strengths, now: num
   return [...new Map(wanted.map((each) => [`${each.championId} ${each.role}`, each])).values()]
 }
 
-function toAccount({ id, name, tag, region, selected, notFound, tier, division, points, level, solo }: RecordedAccount): Account {
-  const rank = tier === null ? null : { tier, division: division ?? '', points: points ?? 0 }
-  return { id, name, tag, region, selected, notFound, rank, level, solo }
+function toAccount({ id, name, tag, region, selected, notFound, ranks, level, solo, queues }: RecordedAccount): Account {
+  return { id, name, tag, region, selected, notFound, rank: ranks.solo ?? null, ranks, level, solo, queues }
 }
 
 function toRecentGame({ seconds, patch: _patch, cs, vision, ...row }: Game): RecentGame {

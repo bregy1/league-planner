@@ -18,6 +18,7 @@ const api: Api = {
   addToPool: (championId, status, role) => ipcRenderer.invoke('addToPool', championId, status, role),
   savePlan: (championId, goal, note) => ipcRenderer.invoke('savePlan', championId, goal, note),
   getCounterPick: (...input) => ipcRenderer.invoke('getCounterPick', ...input),
+  getBlindPick: (...input) => ipcRenderer.invoke('getBlindPick', ...input),
   loadEnemy: (...input) => ipcRenderer.invoke('loadEnemy', ...input),
 
   setMark: (...input) => ipcRenderer.invoke('setMark', ...input),

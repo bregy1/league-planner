@@ -274,6 +274,7 @@ function start() {
       quit() {
         clearInterval(hourly)
         clearTimeout(counting)
+        void pictures.stop()
         void sync.stop()
         void teamLoad.stop()
         void counterLoad.stop()
@@ -423,6 +424,7 @@ function start() {
   handleData('addToPool', poolInputs.addToPool, (service, ...input) => service.addToPool(...input))
   handleData('savePlan', poolInputs.savePlan, (service, ...input) => service.savePlan(...input))
   handleData('getCounterPick', counterInputs.getCounterPick, (service, ...input) => service.getCounterPick(...input))
+  handleData('getBlindPick', counterInputs.getBlindPick, (service, ...input) => service.getBlindPick(...input))
   handleData('loadEnemy', counterInputs.loadEnemy, (service, ...input) => service.loadEnemy(...input))
 
   // spec: CNTR-014 — the pages name a champion and a role, never an address.

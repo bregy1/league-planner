@@ -152,7 +152,7 @@ test('@spec POOL-001.S3 POOL-001.S4 POOL-001.S5 POOL-001.S6 POOL-002.S4 POOL-003
   // What is chosen on another page does not count here.
   await page.getByRole('button', { name: 'Statistics', exact: true }).click()
   await page.getByLabel('Period').selectOption('days30')
-  await page.getByLabel('Queue').selectOption('flex')
+  await page.getByLabel('Queue', { exact: true }).selectOption('flex')
   await openPool(page)
   await expect(listed(page)).toHaveText(START)
   await expect(cell(page, 'Darius', 'games')).toHaveText('12')

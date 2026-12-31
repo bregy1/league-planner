@@ -6,11 +6,11 @@ import { sameRiotId, type Role } from '../core/match'
 import type { RegionId } from '../core/regions'
 import { parseRiotId } from '../core/rules'
 import { isDay, type TeamInput, type TeamKind, type TeamMatch } from '../core/team'
-import { account, fixture, mastery, match, matchCourse, matchPlayer, matchRaw, syncJob, team, teamAccount, teamPlayer } from './schema'
+import { withRanks, type AccountRow } from './ranks'
+import { account, accountRank, fixture, mastery, match, matchCourse, matchPlayer, matchRaw, syncJob, team, teamAccount, teamPlayer } from './schema'
 
 type Db = ReturnType<typeof drizzle>
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
-type AccountRow = typeof account.$inferSelect
 
 export interface StoredPlayer {
   id: string
@@ -74,12 +74,14 @@ export interface Person {
   tag: string
 }
 
-const isShown = (row: AccountRow) => row.own && row.removedAt === null
+type Row = typeof account.$inferSelect
+
+const isShown = (row: Row) => row.own && row.removedAt === null
 /** Which of several rows with the same name is linked: an own one rather than one of another team. */
-const rank = (row: AccountRow) => (isShown(row) ? 0 : row.own ? 1 : 2)
+const rank = (row: Row) => (isShown(row) ? 0 : row.own ? 1 : 2)
 
 /** Without a player ID only the name can tell, like when an account is added. */
-const isPerson = (row: AccountRow, found: Person, region: RegionId) =>
+const isPerson = (row: Row, found: Person, region: RegionId) =>
   row.puuid === null ? row.region === region && sameRiotId(`${row.name}#${row.tag}`, `${found.name}#${found.tag}`) : row.puuid === found.puuid
 
 /** `changed` is called when matches of accounts may have changed. */
@@ -135,6 +137,7 @@ export function createTeamStore(db: Db, changed: () => void): TeamStore {
       .all()
     tx.update(matchPlayer).set({ accountId: null, updatedAt: at }).where(inArray(matchPlayer.accountId, unused)).run()
     tx.delete(mastery).where(inArray(mastery.accountId, unused)).run()
+    tx.delete(accountRank).where(inArray(accountRank.accountId, unused)).run()
     tx.delete(syncJob).where(inArray(syncJob.accountId, unused)).run()
     tx.delete(account).where(inArray(account.id, unused)).run()
     deleteUnused(tx, [...played, ...listed].map(({ id }) => id))
@@ -146,7 +149,7 @@ export function createTeamStore(db: Db, changed: () => void): TeamStore {
     return (riotId) => {
       const { name, tag } = parseRiotId(riotId)!
       const named = rows.filter((row) => sameRiotId(`${row.name}#${row.tag}`, `${name}#${tag}`))
-      const inRegion = (row: AccountRow) => row.region === input.region
+      const inRegion = (row: Row) => row.region === input.region
       const found =
         // What the team has already stays, also when it is from another region than the form says now.
         named.find((row) => current.has(row.id) && (inRegion(row) || !row.notFound)) ??
@@ -159,9 +162,9 @@ export function createTeamStore(db: Db, changed: () => void): TeamStore {
     }
   }
 
-  const newAccount = (name: string, tag: string, region: RegionId, at: number): AccountRow => ({
+  const newAccount = (name: string, tag: string, region: RegionId, at: number): Row => ({
     ...{ id: randomUUID(), updatedAt: at, name, tag, region, position: 0, own: false, selected: false, notFound: false },
-    ...{ puuid: null, tier: null, division: null, points: null, checkedAt: null, listedFrom: null, nameCheckedAt: null, masteryAt: null, level: null, levelAt: null, removedAt: null },
+    ...{ puuid: null, checkedAt: null, listedFrom: null, nameCheckedAt: null, masteryAt: null, sideListedAt: null, level: null, levelAt: null, removedAt: null },
   })
 
   const set = (teamId: string, values: Partial<typeof team.$inferInsert>, at: number) =>
@@ -177,6 +180,7 @@ export function createTeamStore(db: Db, changed: () => void): TeamStore {
         .innerJoin(account, eq(account.id, teamAccount.accountId))
         .orderBy(asc(teamAccount.position))
         .all()
+      const ranked = new Map(withRanks(db, links.map((link) => link.account)).map((row) => [row.id, row]))
       const matches = db
         .select({ teamId: fixture.teamId, id: fixture.id, date: fixture.date, league: fixture.league })
         .from(fixture)
@@ -190,7 +194,7 @@ export function createTeamStore(db: Db, changed: () => void): TeamStore {
         players: players
           .filter(({ teamId }) => teamId === each.id)
           .map(({ id, name, role, substitute, me }) => {
-            const accounts = links.filter(({ playerId }) => playerId === id).map((link) => link.account)
+            const accounts = links.filter(({ playerId }) => playerId === id).map((link) => ranked.get(link.account.id)!)
             return { id, name, role, substitute, me, captain: id === captain, accounts }
           }),
       }))
@@ -272,7 +276,7 @@ export function createTeamStore(db: Db, changed: () => void): TeamStore {
 
     async followed() {
       const needed = db.select({ id: teamAccount.accountId }).from(teamAccount)
-      return db.select().from(account).where(inArray(account.id, needed)).all().filter((row) => !isShown(row))
+      return withRanks(db, db.select().from(account).where(inArray(account.id, needed)).all().filter((row) => !isShown(row)))
     },
 
     async replaceAccount(oldId, newId, at) {
@@ -289,6 +293,7 @@ export function createTeamStore(db: Db, changed: () => void): TeamStore {
         }
         const moved = tx.update(matchPlayer).set({ accountId: newId, updatedAt: at }).where(eq(matchPlayer.accountId, oldId)).run()
         tx.delete(mastery).where(eq(mastery.accountId, oldId)).run()
+        tx.delete(accountRank).where(eq(accountRank.accountId, oldId)).run()
         tx.delete(syncJob).where(eq(syncJob.accountId, oldId)).run()
         tx.delete(account).where(eq(account.id, oldId)).run()
         // An own account that got matches this way has to be looked at from the start, or older ones would never come.

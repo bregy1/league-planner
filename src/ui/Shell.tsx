@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode, type Ref } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { QueueName } from '../core/match'
 import type { Account, SourceStatus, Status, SyncState } from '../core/types'
 import { Accounts } from './Accounts'
 import { KeyForm } from './KeyForm'
@@ -11,7 +12,7 @@ import { useNow } from './useNow'
 /** spec: SCOUT-021 */
 export const TEAM_PAGES = ['teams', 'facts', 'matches', 'labels'] as const
 export type TeamPage = (typeof TEAM_PAGES)[number]
-export type SoloPage = 'overview' | 'statistics' | 'pool' | 'counter' | 'reality'
+export type SoloPage = 'overview' | 'statistics' | 'pool' | 'counter' | 'blind' | 'reality'
 export type Page = SoloPage | TeamPage | 'settings'
 export type Area = 'solo' | 'team'
 
@@ -19,7 +20,7 @@ export type Area = 'solo' | 'team'
 const GROUPS: Record<Area, { name: string; pages: readonly Page[] }[]> = {
   solo: [
     { name: 'analyse', pages: ['overview', 'statistics'] },
-    { name: 'champions', pages: ['pool', 'counter'] },
+    { name: 'champions', pages: ['pool', 'counter', 'blind'] },
     { name: 'me', pages: ['reality'] },
   ],
   team: [
@@ -43,6 +44,8 @@ interface Props {
   sync: SyncState
   locale: string
   accounts: Account[]
+  /** The queue filter of the page. spec: ACC-007 */
+  queue: QueueName | null
   highlighted: string | null
   keyRejected: boolean
   onSelect(ids: string[]): void
@@ -58,7 +61,7 @@ interface Props {
 
 /** SCR-shell. spec: SET-003, SET-005, SET-012, SCOUT-021 */
 export function Shell(props: Props) {
-  const { page, inTab, onPage, area, onArea, live, status, sync, locale, accounts, highlighted, keyRejected, onSelect, onAdd, notice, main, profileAccounts, children } = props
+  const { page, inTab, onPage, area, onArea, live, status, sync, locale, accounts, queue, highlighted, keyRejected, onSelect, onAdd, notice, main, profileAccounts, children } = props
   const { t } = useTranslation()
   const entry = (target: Page, className?: string) => (
     <button
@@ -91,7 +94,7 @@ export function Shell(props: Props) {
           </Fragment>
         ))}
         {area === 'solo' ? (
-          <Accounts accounts={accounts} highlighted={highlighted} onSelect={onSelect} onAdd={onAdd} />
+          <Accounts accounts={accounts} queue={queue} highlighted={highlighted} onSelect={onSelect} onAdd={onAdd} />
         ) : (
           // spec: SCOUT-021.S2
           <div ref={profileAccounts} className="profileAccounts" />

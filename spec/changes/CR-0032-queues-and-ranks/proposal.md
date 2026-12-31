@@ -31,7 +31,7 @@ The boss, 2026-12-29: "Solo chosen: show the solo rank. Flex chosen: the flex ra
 ## Risks
 
 - Ranked 5s is an experiment until 7 January 2027. The queue may go or get another number, so an unknown queue must never stop an update.
-- Not known: whether Riot's list of ranked matches contains Ranked 5s. The first load with a real key shows it; if not, one more list per account is needed.
+- Riot's list of ranked matches contains Ranked 5s: checked on 2026-12-31 in stored data, 35 matches of queue 710. Only the tournament games need one more list per account.
 - Tournament games are few, but they are the ones that matter most for the match. In this change they weigh the same as any other game.
 
 ## Other spec updates

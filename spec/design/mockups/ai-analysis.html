@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Face-off, AI analysis, mockup</title>
+<style>
+@font-face{font-family:'IBM Plex Sans';font-weight:400;src:url('../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2')}
+@font-face{font-family:'IBM Plex Sans';font-weight:600;src:url('../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2')}
+@font-face{font-family:'IBM Plex Mono';font-weight:500;src:url('../../../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2')}
+/* Shell and values as in live-match.html (spec/design/tokens.md). spec: ASK-001 to ASK-005 */
+:root {
+  --ground: #08090d; --frame: #0f1217; --panel: #14181f; --head: #262d39; --raise: #262c36;
+  --line: #232a35; --line-strong: #4b5566; --ink: #e9ebee; --ink-dim: #a9b2bf;
+  --active: #5a2354; --accent: #e07fd3; --us-head: #43348c; --us-ink: #a99bff; --them-head: #8a3a17; --them-ink: #ff9d6b;
+  color-scheme: dark; font: 400 13px/1.45 'IBM Plex Sans', sans-serif; color: var(--ink); background: var(--ground);
+}
+* { box-sizing: border-box; }
+body, h1, h2, h3, p, ul, pre { margin: 0; }
+ul { padding: 0; list-style: none; }
+button, textarea, input[type=text] { font: inherit; color: var(--ink); background: var(--raise); border: 1px solid var(--line-strong); border-radius: 3px; }
+button { min-height: 28px; padding: 0 10px; cursor: pointer; }
+button:hover { border-color: #8791a0; }
+button:disabled { cursor: default; color: #8791a0; border-style: dashed; }
+button.main { background: var(--active); border-color: var(--accent); font-weight: 600; }
+button.main:disabled { background: none; border-color: var(--line-strong); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+small, .dim { font-size: 12px; color: var(--ink-dim); }
+.num { font-family: 'IBM Plex Mono', monospace; font-weight: 500; }
+.name { min-height: 0; padding: 0; border: 0; background: none; font-weight: 600; white-space: nowrap; text-decoration: underline; text-decoration-color: #ffffff40; text-underline-offset: 3px; color: var(--i); }
+.name svg { width: 13px; height: 13px; margin-inline-end: 4px; vertical-align: -2px; }
+.us { --c: var(--us-head); --i: var(--us-ink); } .them { --c: var(--them-head); --i: var(--them-ink); }
+.shell { display: grid; grid-template: 'side page' minmax(0, 1fr) 'status status' auto / 204px minmax(0, 1fr); height: 100vh; }
+body { margin: 0; }
+.side { grid-area: side; display: flex; flex-direction: column; gap: 2px; padding: 10px 8px; background: var(--frame); border-right: 1px solid var(--line); overflow: auto; }
+.side h2 { padding: 10px 8px 4px; font-size: 12px; font-weight: 500; color: #8791a0; }
+.areas { display: grid; grid-template-columns: 1fr 1fr; }
+.areas button { color: var(--ink-dim); background: none; }
+.areas .on { background: var(--active); border-color: var(--accent); color: var(--ink); }
+.nav { text-align: start; background: none; border-color: transparent; color: var(--ink-dim); }
+.nav.on { background: var(--active); color: var(--ink); font-weight: 600; box-shadow: inset 3px 0 var(--accent); }
+.status { grid-area: status; padding: 4px 14px; font-size: 12px; color: var(--ink-dim); background: var(--frame); border-top: 1px solid var(--line); }
+.page { grid-area: page; overflow: auto; }
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 14px; background: linear-gradient(90deg, #4c1f47, #0b0a0f 55%); border-bottom: 2px solid var(--accent); }
+.top h1 { font-size: 20px; font-weight: 600; color: var(--accent); }
+.body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 12px 14px 20px; }
+.bars { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.team { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 9px 14px; border-radius: 4px; background: var(--c); }
+.team h2 { font-size: 18px; font-weight: 600; } .team small { color: #fff; }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--line-strong); }
+.tabs button { min-height: 34px; padding: 0 16px; font-size: 14px; background: none; border-color: transparent; border-radius: 3px 3px 0 0; color: var(--ink-dim); }
+.tabs .on { background: var(--active); color: var(--ink); font-weight: 600; box-shadow: inset 0 -3px var(--accent); }
+.two { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr); gap: 12px; align-items: start; }
+.box { background: var(--panel); border-radius: 4px; overflow: hidden; }
+.box > header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 7px 12px; background: var(--head); min-height: 38px; }
+.box h2 { font-size: 14px; font-weight: 600; } .end { margin-inline-start: auto; }
+.in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 10px 12px; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.asks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; }
+.asks label { display: flex; align-items: center; gap: 8px; min-height: 28px; cursor: pointer; }
+input[type=checkbox] { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); }
+input[type=text] { width: 100%; height: 32px; padding: 0 10px; }
+textarea { width: 100%; min-height: 110px; padding: 8px 10px; resize: vertical; font: 500 12px/1.45 'IBM Plex Mono', monospace; }
+pre { max-height: 260px; overflow: auto; padding: 8px 10px; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--ground); border: 1px solid var(--line); border-radius: 3px; font: 500 12px/1.5 'IBM Plex Mono', monospace; }
+.said { font-weight: 600; }
+.in h3 { margin: 0 0 3px; font-size: 13px; font-weight: 600; }
+.in li { padding-left: 14px; position: relative; } .in li::before { content: '•'; position: absolute; left: 2px; color: var(--ink-dim); }
+.in li.no::before { content: '×'; }
+.error { padding: 9px 12px; border: 2px solid #fc6165; border-radius: 3px; background: #3a1519; }
+/* The AI's words: dashed edge and the tag "AI". The app's numbers: solid plate, mono, the tag "APP". */
+.tag { display: inline-block; padding: 0 5px; border-radius: 2px; font: 600 12px/18px 'IBM Plex Mono', monospace; }
+.tag.ai { border: 1px dashed #c8ced8; } .tag.app { background: #c8ced8; color: #10141a; }
+.ai-text { padding-left: 9px; border-left: 2px dashed #8791a0; }
+.data { display: inline-block; padding: 1px 7px; border: 1px solid var(--line-strong); border-radius: 2px; background: var(--ground); font: 500 12px/18px 'IBM Plex Mono', monospace; }
+.data.none { border-width: 2px; border-color: #c8ced8; font-weight: 600; }
+.same { display: block; margin-top: 3px; font-size: 12px; font-weight: 600; }
+table { width: 100%; border-collapse: collapse; } th { font-weight: 500; text-align: start; font-size: 12px; color: var(--ink-dim); }
+td, th { padding: 6px 8px; vertical-align: middle; border-top: 1px solid var(--line); } thead th { border-top: 0; }
+th.c, td.c { width: 150px; } th.p, td.p { width: 126px; } th.a, td.a { width: 172px; background: #1b212b; border-left: 1px solid var(--line-strong); }
+.champ { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; }
+.champ img, .noimg { flex: none; width: 26px; height: 26px; border-radius: 2px; background: var(--raise); }
+.noimg { display: inline-grid; place-items: center; border: 1px dashed var(--line-strong); color: var(--ink-dim); }
+.head { padding: 10px 12px; border-radius: 4px; background: var(--head); display: grid; gap: 7px; }
+.fresh { padding: 6px 10px; border-radius: 3px; background: #6b4a10; color: #ffe2ac; font-weight: 600; }
+.win { display: grid; grid-template-columns: minmax(0, 1fr) 290px; border-top: 1px solid var(--line); } .win:first-of-type { border-top: 0; }
+.win > div { padding: 8px 12px; } .win > .a { display: grid; gap: 4px; align-content: center; background: #1b212b; border-left: 1px solid var(--line-strong); }
+.win .a span.pair { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.old td { height: 38px; }
+.jump { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line-strong); }
+.jump button { font-size: 12px; } .jump button[aria-pressed=true] { background: var(--active); border-color: var(--accent); }
+@media (max-width: 1180px) { .two { grid-template-columns: minmax(0, 1fr); } .top h1 { font-size: 18px; } th.c, td.c { width: 130px; } th.p, td.p { width: 112px; } th.a, td.a { width: 158px; } .win { grid-template-columns: minmax(0, 1fr) 270px; } td, th { padding: 5px 6px; } }
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav class="side" aria-label="Pages">
+    <div class="areas"><button>Solo</button><button class="on">Team</button></div>
+    <h2>Prepare</h2><button class="nav" disabled>Teams</button><button class="nav on" aria-current="page">Face-off</button><button class="nav" disabled>Matches</button><button class="nav" disabled>Synergies</button>
+    <h2>Library</h2><button class="nav" disabled>Champion labels</button>
+  </nav>
+  <main class="page" id="page"></main>
+  <footer class="status" id="status">Mockup. Players, teams and numbers are invented.</footer>
+</div>
+<script>
+'use strict'
+const RN = { TOP: 'Top', JUNGLE: 'Jungle', MIDDLE: 'Mid', BOTTOM: 'Bot', UTILITY: 'Support' }, ROLES = Object.keys(RN)
+const svg = (inside) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">${inside}</svg>`, dimmed = 'stroke-opacity=".32"'
+const ICON = {
+  TOP: svg(`<path ${dimmed} d="M21 8v13H8"/><path stroke-width="4" d="M3 20V3h17"/>`), MIDDLE: svg(`<path ${dimmed} d="M3 14V3h11M21 10v11H10"/><path stroke-width="4" d="M4 20 20 4"/>`),
+  BOTTOM: svg(`<path ${dimmed} d="M3 16V3h13"/><path stroke-width="4" d="M4 21h17V4"/>`), JUNGLE: svg('<path fill="currentColor" stroke="none" transform="scale(.706)" d="M25,3c-2.128,3.3-5.147,6.851-6.966,11.469A42.373,42.373,0,0,1,20,20a27.7,27.7,0,0,1,1-3C21,12.023,22.856,8.277,25,3ZM13,20c-1.488-4.487-4.76-6.966-9-9,3.868,3.136,4.422,7.52,5,12l3.743,3.312C14.215,27.917,16.527,30.451,17,31c4.555-9.445-3.366-20.8-8-28C11.67,9.573,13.717,13.342,13,20Zm8,5a15.271,15.271,0,0,1,0,2l4-4c0.578-4.48,1.132-8.864,5-12C24.712,13.537,22.134,18.854,21,25Z"/>'), UTILITY: svg('<path fill="currentColor" stroke="none" d="M12 2l3 3-3 4-3-4zM1 7h7l3 4-2 3-3-1 1-2zM23 7h-7l-3 4 2 3 3-1-1-2zM12 11l3 9-3 3-3-3z"/>'),
+}
+
+/* Every champion of the patch, to tell whether the game has a name the AI wrote. */
+const ALL = "Aatrox,Ahri,Akali,Akshan,Alistar,Ambessa,Amumu,Anivia,Annie,Aphelios,Ashe,Aurelion Sol,Aurora,Azir,Bard,Bel'Veth,Blitzcrank,Brand,Braum,Briar,Caitlyn,Camille,Cassiopeia,Cho'Gath,Corki,Darius,Diana,Dr. Mundo,Draven,Ekko,Elise,Evelynn,Ezreal,Fiddlesticks,Fiora,Fizz,Galio,Gangplank,Garen,Gnar,Gragas,Graves,Gwen,Hecarim,Heimerdinger,Hwei,Illaoi,Irelia,Ivern,Janna,Jarvan IV,Jax,Jayce,Jhin,Jinx,K'Sante,Kai'Sa,Kalista,Karma,Karthus,Kassadin,Katarina,Kayle,Kayn,Kennen,Kha'Zix,Kindred,Kled,Kog'Maw,LeBlanc,Lee Sin,Leona,Lillia,Lissandra,Lucian,Lulu,Lux,Malphite,Malzahar,Maokai,Master Yi,Mel,Milio,Miss Fortune,Mordekaiser,Morgana,Naafiri,Nami,Nasus,Nautilus,Neeko,Nidalee,Nilah,Nocturne,Nunu & Willump,Olaf,Orianna,Ornn,Pantheon,Poppy,Pyke,Qiyana,Quinn,Rakan,Rammus,Rek'Sai,Rell,Renata Glasc,Renekton,Rengar,Riven,Rumble,Ryze,Samira,Sejuani,Senna,Seraphine,Sett,Shaco,Shen,Shyvana,Singed,Sion,Sivir,Skarner,Smolder,Sona,Soraka,Swain,Sylas,Syndra,Tahm Kench,Taliyah,Talon,Taric,Teemo,Thresh,Tristana,Trundle,Tryndamere,Twisted Fate,Twitch,Udyr,Urgot,Varus,Vayne,Veigar,Vel'Koz,Vex,Vi,Viego,Viktor,Vladimir,Volibear,Warwick,Wukong,Xayah,Xerath,Xin Zhao,Yasuo,Yone,Yorick,Yunara,Yuumi,Zac,Zed,Zeri,Ziggs,Zilean,Zoe,Zyra".split(',')
+const FILES = { "Bel'Veth": 'Belveth', "Cho'Gath": 'Chogath', "Kai'Sa": 'Kaisa', "Kha'Zix": 'Khazix', "Vel'Koz": 'Velkoz', LeBlanc: 'Leblanc', Wukong: 'MonkeyKing', 'Renata Glasc': 'Renata', 'Nunu & Willump': 'Nunu' }
+const norm = (s) => String(s).toLowerCase().replace(/[^a-z]/g, ''), BY = new Map(ALL.map((c) => [norm(c), c]))
+const img = (c) => `<img alt="" src="https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/${FILES[c] ?? c.replace(/[^A-Za-z]/g, '')}.png">`
+
+/* Invented, as in live-match.html. Role: player, stored games, [champion, games, WR, games of the last 14 days, labels]. */
+const T = {
+  us: {
+    TOP: ['Nightjar', 145, [['Ornn', 61, 56, 9, 'Frontline, Engage, Heavy CC'], ['Aatrox', 44, 48, 5, 'AD, AoE, Self-heal'], ['Gnar', 23, 57, 2, 'AD, Splitpush, Heavy CC']]],
+    JUNGLE: ['Pico', 168, [['Sejuani', 58, 57, 12, 'Frontline, Engage, Heavy CC'], ['Viego', 49, 51, 5, 'AD, Mobile, Self-heal'], ['Vi', 31, 58, 3, 'AD, Dive, Engage']]],
+    MIDDLE: ['Halfmoon', 179, [['Ahri', 92, 55, 15, 'AP, Mobile, Pick'], ['Orianna', 40, 55, 4, 'AP, AoE, Late scaling'], ['Syndra', 21, 43, 2, 'AP, Burst, Long range']]],
+    BOTTOM: ['Tuck', 158, [['Jinx', 74, 51, 8, 'AD, Late scaling, Long range'], ['Ezreal', 52, 46, 6, 'Mobile, Long range'], ['Ashe', 18, 61, 2, 'AD, Pick, Some CC']]],
+    UTILITY: ['Quillon', 136, [['Nautilus', 55, 56, 10, 'Engage, Frontline, Heavy CC'], ['Thresh', 47, 49, 5, 'Engage, Pick, Heavy CC'], ['Lulu', 25, 56, 3, 'Peel, Some CC']]],
+  },
+  them: {
+    TOP: ['Morrow', 219, [['Fiora', 131, 59, 4, 'Splitpush, Mobile, Self-heal'], ['Camille', 37, 51, 1, 'Dive, Splitpush, Mobile'], ['Renekton', 22, 50, 14, 'AD, Dive, Some CC']]],
+    JUNGLE: ['Kestrel', 154, [['Lee Sin', 66, 52, 8, 'AD, Mobile, Dive'], ['Nidalee', 48, 54, 6, 'AP, Mobile, Long range'], ['Elise', 20, 45, 1, 'AP, Burst, Dive']]],
+    MIDDLE: ['Brindle', 146, [['Azir', 58, 50, 11, 'AP, Sustained DPS, Late scaling'], ['LeBlanc', 51, 53, 3, 'AP, Burst, Mobile'], ['Taliyah', 19, 53, 2, 'AP, AoE, Some CC']]],
+    BOTTOM: ['Sable', 182, [['Draven', 97, 57, 21, 'AD, Sustained DPS'], ['Caitlyn', 44, 48, 3, 'AD, Long range'], ['Kalista', 21, 52, 1, 'AD, Mobile, Sustained DPS']]],
+    UTILITY: ['Wick', 135, [['Pyke', 63, 54, 9, 'Pick, Stealth, Heavy CC'], ['Nami', 40, 55, 2, 'Peel, Heavy CC'], ['Lux', 18, 50, 1, 'AP, Long range, Pick']]],
+  },
+}
+/* Our own results into a champion of theirs, from 5 games on: role, ours, theirs, games, WR. */
+const INTO = [['TOP', 'Ornn', 'Fiora', 9, 44], ['TOP', 'Gnar', 'Renekton', 6, 67], ['JUNGLE', 'Sejuani', 'Lee Sin', 11, 55], ['JUNGLE', 'Viego', 'Nidalee', 7, 43], ['MIDDLE', 'Ahri', 'Azir', 12, 50], ['MIDDLE', 'Ahri', 'LeBlanc', 8, 63], ['BOTTOM', 'Jinx', 'Draven', 14, 43], ['BOTTOM', 'Ezreal', 'Caitlyn', 9, 44], ['UTILITY', 'Nautilus', 'Pyke', 10, 60], ['UTILITY', 'Thresh', 'Nami', 5, 40]]
+const G1 = { us: ['Ornn', 'Sejuani', 'Ahri', 'Jinx', 'Nautilus'], them: ['Fiora', 'Lee Sin', 'Azir', 'Draven', 'Pyke'], ourBans: ['Camille', 'Nidalee', 'Kalista', 'LeBlanc', 'Caitlyn'], theirBans: ['Orianna', 'Viego', 'Thresh', 'Aatrox', 'Ezreal'] }
+const total = (side) => ROLES.reduce((s, r) => s + (T[side][r]?.[1] ?? 0), 0)
+
+/* ---------- The prompt. No name, no number from OP.GG or Lolalytics (ASK-001.S4). ---------- */
+const QUESTIONS = [
+  ['bans', 'Bans', 'Bans: what we ban against them.', '"bans":[{"champion":"<champion>","against":"their Top","why":"<reason>"}]'],
+  ['firstPicks', 'First picks', 'First picks: what we can take early.', '"firstPicks":[{"champion":"<champion>","for":"our Mid","why":"<reason>"}]'],
+  ['winConditions', 'Win conditions', 'Win conditions: how we win this match.', '"winConditions":[{"title":"<short>","how":"<plan>","champions":["<champion>","<champion>"]}]'],
+  ['practise', 'What to practise', 'Practise: what who of us should practise until the match.', '"practise":[{"champion":"<champion>","for":"our Bot","why":"<reason>"}]'],
+]
+function buildPrompt({ asked, own, german, played }) {
+  const gone = played ? [...G1.us, ...G1.them] : [], question = own.trim()
+  const row = ([c, g, w, recent, labels]) => `  ${c}: ${g} g, ${w}%, ${recent} recent | ${labels}${gone.includes(c) ? ' | GONE' : ''}`
+  const team = (side) => ROLES.map((r) => { const x = T[side][r]; return x ? [`${RN[r]} (${x[1]} games stored)`, ...x[2].map(row)].join('\n') : `${RN[r]}: nothing known` }).join('\n')
+  const picked = QUESTIONS.filter(([k]) => asked[k])
+  const form = ['"format":1', '"summary":"<2 sentences at most>"', ...picked.map((q) => q[3]), ...(question ? ['"own":"<answer to our question>"'] : [])]
+  return [
+    'You help a League of Legends team (Diamond+) prepare a tournament match. Use the data below and your champion knowledge.',
+    '',
+    'MATCH',
+    'Patch 16.24. Tournament draft, best of 3, fearless: a champion picked in an earlier game is gone for both teams. Match in 3 days.',
+    ...(played
+      ? [`Game 1: we lost. Our picks: ${G1.us.join(', ')}. Their picks: ${G1.them.join(', ')}.`, `Our bans: ${G1.ourBans.join(', ')}. Their bans: ${G1.theirBans.join(', ')}.`, `Gone: ${gone.join(', ')}. Never suggest these.`]
+      : ['No game played yet. No champion is gone.']),
+    '',
+    'DATA (Riot match results stored on our PC; small samples are weak)',
+    'Per champion: games, win rate, games in the last 14 days | labels. Most played only.',
+    'US',
+    team('us'),
+    'THEM',
+    team('them'),
+    'OUR RESULTS INTO THEIR CHAMPIONS (5 games or more)',
+    ...INTO.map(([r, a, b, g, w]) => `our ${RN[r]} ${a} into ${b}: ${g} g, ${w}%`),
+    '',
+    'TASK',
+    ...picked.map((q) => `- ${q[2]}`),
+    ...(question ? [`- Our own question: ${question}`] : []),
+    '',
+    'RULES',
+    '- Each list has 2 or 3 options, each with its reason, best first. Options, never one order: we decide.',
+    '- Do not make up numbers. A number that is not in this text must not appear.',
+    '- Champions by their official English name.',
+    '- Players only as roles, written exactly "our Top", "our Jungle", "our Mid", "our Bot", "our Support", "their Top" and so on.',
+    '- Short, high-elo terms, no basics. Each "why" and "how" at most 25 words.',
+    german ? '- Write the texts in German. Game terms, champion names, roles ("our Mid") and JSON keys stay English.' : '- Answer in English.',
+    '',
+    'ANSWER',
+    'Exactly one JSON object in one code block, with these keys and no others. Replace every <...>:',
+    '```json',
+    `{${form.join(',\n ')}}`,
+    '```',
+  ].join('\n')
+}
+
+/* ---------- The answer. Read, checked, shown as text only (ASK-003). ---------- */
+function objects(text) {
+  const found = []; let depth = 0, start = 0, quoted = false, escaped = false
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]
+    if (quoted) { if (escaped) escaped = false; else if (c === '\\') escaped = true; else if (c === '"') quoted = false; continue }
+    if (c === '"' && depth) quoted = true
+    else if (c === '{') { if (!depth++) start = i } else if (c === '}' && depth && !--depth) found.push(text.slice(start, i + 1))
+  }
+  return { found, open: depth > 0 }
+}
+const roleOf = (text) => { const m = /^(our|their) (top|jungle|mid|bot|support)$/i.exec(String(text).trim()); return m && { side: m[1].toLowerCase() === 'our' ? 'us' : 'them', role: ROLES.find((r) => RN[r].toLowerCase() === m[2].toLowerCase()) } }
+function read(text, asked, own) {
+  if (text.length > 100000) return { problems: [`Too long: ${fmt(text.length)} characters, at most 100,000 are read.`] }
+  const { found, open } = objects(text); let data, broken
+  for (const part of found) { try { const v = JSON.parse(part); if ('format' in v || 'summary' in v || QUESTIONS.some(([k]) => k in v)) { data = v; break } } catch { broken = part } }
+  if (!data) return { problems: [open ? 'The answer is cut off: it ends before the last "}". Let the AI send it again, whole.' : broken ? 'The part between { and } has a mistake, often a comma or a quote. Ask the AI for valid JSON.' : 'No analysis in this text. It is the block that starts with {"format":1. Copy the whole answer.'] }
+  const problems = [], str = (v) => typeof v === 'string' && v.trim() !== ''
+  if (Number(data.format) !== 1) problems.push('"format": 1 is missing. This is another form than the one asked for.')
+  if (!str(data.summary)) problems.push('The summary is missing.')
+  for (const [k, label] of QUESTIONS) {
+    if (!asked[k]) continue
+    if (!Array.isArray(data[k]) || !data[k].length) { problems.push(`${label}: nothing there.`); continue }
+    data[k].forEach((x, i) => {
+      const at = `${label}, entry ${i + 1}`
+      if (k === 'winConditions') { if (!str(x?.title) || !str(x?.how) || !Array.isArray(x?.champions) || !x.champions.every(str)) problems.push(`${at}: needs "title", "how" and "champions".`); return }
+      if (!str(x?.champion) || !str(x?.why)) problems.push(`${at}: needs "champion" and "why".`)
+      const key = k === 'bans' ? 'against' : 'for', who = roleOf(x?.[key]), side = k === 'bans' ? 'them' : 'us'
+      if (who?.side !== side) problems.push(`${at}: "${key}" must be a role such as "${side === 'us' ? 'our Mid' : 'their Top'}".`)
+    })
+  }
+  if (own && !str(data.own)) problems.push('No answer to your own question.')
+  return problems.length ? { problems: problems.slice(0, 6) } : { data }
+}
+
+/* The example answer, also saved as answer.json. "Jarvan" is wrong on purpose: the game has no champion of this name. */
+const EXAMPLE = {
+  format: 1,
+  summary: 'Their damage runs through their Top and their Bot. Take one of the two away, then play for drakes through our Bot.',
+  bans: [
+    { champion: 'Fiora', against: 'their Top', why: 'Clear comfort with 131 games. Ornn is at 44% into it.' },
+    { champion: 'Draven', against: 'their Bot', why: 'Wins the 2v2, snowballs, 21 recent games.' },
+    { champion: 'Aatrox', against: 'their Top', why: 'Punishes our frontline if their Top takes it.' },
+  ],
+  firstPicks: [
+    { champion: 'Ahri', for: 'our Mid', why: 'Safe blind, holds prio into Azir, roams with our Jungle.' },
+    { champion: 'Sejuani', for: 'our Jungle', why: 'Frontline and CC whatever they take.' },
+    { champion: 'Nautilus', for: 'our Support', why: 'Engage for Jinx or Ashe, 60% into Pyke.' },
+  ],
+  winConditions: [
+    { title: 'Drake stack through bot', how: 'our Bot and our Support hold prio, our Jungle paths bot and trades top side for drake.', champions: ['Jinx', 'Nautilus', 'Sejuani'] },
+    { title: 'Outscale, no coinflips before 25', how: 'Give plates before a bad fight. Teamfight on two items behind the frontline.', champions: ['Ornn', 'Jinx', 'Orianna'] },
+  ],
+  practise: [
+    { champion: 'Gnar', for: 'our Top', why: 'Answer to Renekton, which their Top just picked up.' },
+    { champion: 'Ashe', for: 'our Bot', why: 'Range and arrow into Draven, only 18 games.' },
+    { champion: 'Jarvan', for: 'our Jungle', why: 'Second engage if Sejuani is banned.' },
+  ],
+  own: 'Jinx if our Support brings peel. Ashe if you expect early all-ins and want arrow for our Jungle.',
+}
+const GOOD = `Here is the analysis.\n\n\`\`\`json\n${JSON.stringify(EXAMPLE, null, 1)}\n\`\`\`\n\nGood luck.`, CUT = GOOD.slice(0, 640)
+
+/* ---------- The page ---------- */
+const OWN = 'Jinx or Ashe into their Draven?', ALLASKED = Object.fromEntries(QUESTIONS.map(([k]) => [k, true]))
+const entry = (day, us, them, summary = EXAMPLE.summary, id = day) => ({ id, day, games: [us, them], data: { ...EXAMPLE, summary }, asked: ALLASKED, own: OWN, fresh: 0 })
+const OLDER = () => [entry('29 Dec', 748, 802, 'Ban around their Top, their other lanes are answerable.'), entry('28 Dec', 741, 790, 'Play bot side, trade top.'), entry('27 Dec', 733, 781, 'Their Bot is the carry to shut down.'), entry('22 Dec', 690, 744, 'Early picture, few games of their Support.')]
+const S = { tab: 'ai', view: 'ask', asked: { ...ALLASKED }, own: OWN, german: false, played: false, show: false, copied: '', paste: '', problems: null, list: [], open: null, deleted: [], told: '' }
+const fmt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+const who = (side, r) => `<button class="name ${side}" data-player="${side} ${r}" data-k="p-${side}-${r}" title="${T[side][r][0]}, ${RN[r]}: open the profile in a tab" aria-label="${T[side][r][0]}, ${RN[r]}">${ICON[r]}${T[side][r][0]}</button>`
+/* A text of the AI: escaped first, then its roles become players (ASK-004.S4). Nothing becomes a link. */
+const said = (text) => esc(text).replace(/\b(our|their) (top|jungle|mid|bot|support)\b/gi, (all) => { const x = roleOf(all); return who(x.side, x.role) })
+const champ = (name) => { const c = BY.get(norm(name)); return c ? `<span class="champ">${img(c)}<span>${c}</span></span>` : `<span class="champ"><span class="noimg" aria-hidden="true">?</span><span>${esc(name)}<br><small>no champion has this name</small></span></span>` }
+const stored = (name, pools) => { const c = BY.get(norm(name)); if (!c) return '<span class="data none">no data</span>'; const hit = pools.flatMap(([s, r]) => T[s][r][2]).find((x) => x[0] === c); return hit ? `<span class="data">${hit[1]} games, ${hit[2]}% WR</span>` : '<span class="data none">never played</span>' }
+const APP_BANS = ['Fiora', 'Draven'] // what the app's own ban list calls worth it
+const team = (side) => ROLES.map((r) => [side, r])
+const AI = '<span class="tag ai">AI</span>', APP = '<span class="tag app">APP</span>'
+
+function picks(title, k, items) {
+  const bans = k === 'bans'
+  return `<section class="box"><header><h2>${title}</h2></header><table><thead><tr><th class="c">${AI} Champion</th><th class="p">${bans ? 'Against' : 'For'}</th><th>${AI} Why</th><th class="a">${APP} Stored games</th></tr></thead><tbody>${items.map((x) => { const at = roleOf(x[bans ? 'against' : 'for']), c = BY.get(norm(x.champion)); return `<tr><td class="c">${champ(x.champion)}</td><td class="p">${who(at.side, at.role)}</td><td><div class="ai-text">${said(x.why)}</div></td><td class="a">${stored(x.champion, bans ? team('them') : [[at.side, at.role]])}${bans && APP_BANS.includes(c) ? '<span class="same">✓ the app says so too</span>' : ''}</td></tr>` }).join('')}</tbody></table></section>`
+}
+function wins(items) {
+  return `<section class="box"><header><h2>Win conditions</h2><small class="end">${AI} plan · ${APP} stored games</small></header>${items.map((x) => `<div class="win"><div><div class="ai-text"><h3 style="margin:0;font-size:13px">${said(x.title)}</h3>${said(x.how)}</div></div><div class="a">${x.champions.map((c) => `<span class="pair">${champ(c)}${stored(c, [...team('us'), ...team('them')])}</span>`).join('')}</div></div>`).join('')}</section>`
+}
+function earlier() {
+  if (!S.list.length && !S.deleted.length) return ''
+  const rows = [...S.list.map((a) => ({ a })), ...S.deleted.map((a) => ({ a, gone: true }))].sort((x, y) => y.a.order - x.a.order)
+  return `<section class="box old"><header><h2>Analyses of these two teams</h2><small class="end">${S.list.length} of 5 · stored on this PC only</small></header><table><tbody>${rows.map(({ a, gone }) => gone
+    ? `<tr><td colspan="3"><span class="dim">Analysis of ${a.day} deleted.</span></td><td style="text-align:end"><button data-undo="${a.id}" data-k="undo-${a.id}">Undo</button></td></tr>`
+    : `<tr><td class="num" style="width:70px">${a.day}</td><td><div class="ai-text">${esc(a.data.summary)}</div></td><td class="dim" style="width:130px">${a.games[0]} + ${a.games[1]} games</td><td style="width:150px;text-align:end;white-space:nowrap">${S.view === 'analysis' && S.open === a.id ? '<span class="dim">shown</span> ' : `<button data-open="${a.id}" data-k="open-${a.id}" aria-label="Open the analysis of ${a.day}">Open</button> `}<button data-delete="${a.id}" data-k="del-${a.id}" aria-label="Delete the analysis of ${a.day}">Delete</button></td></tr>`).join('')}</tbody></table></section>`
+}
+const anything = () => QUESTIONS.some(([k]) => S.asked[k]) || S.own.trim() !== ''
+function ask() {
+  const text = buildPrompt(S)
+  return `${S.list.length ? '<p><button data-back data-k="back">‹ Back to the analysis</button></p>' : ''}
+  <div class="two"><section class="box"><header><h2>1 · Prompt for any AI</h2><small class="end">the app sends nothing</small></header><div class="in">
+    <div class="asks" role="group" aria-label="Questions to the AI">${QUESTIONS.map(([k, label]) => `<label><input type="checkbox" data-q="${k}" data-k="q-${k}" ${S.asked[k] ? 'checked' : ''}>${label}</label>`).join('')}</div>
+    <label>Own question<input type="text" id="own" data-k="own" value="${esc(S.own)}" placeholder="optional, e.g. how do we play into Fiora?"></label>
+    <div class="row"><button class="main" data-copy data-k="copy" ${anything() ? '' : 'disabled'}>Copy prompt</button><button data-show data-k="show" aria-expanded="${S.show}">${S.show ? 'Hide the text' : 'Show the text first'}</button><span class="said" role="status" id="copied">${S.copied}</span></div>
+    <p class="dim" id="why" ${anything() ? 'hidden' : ''}>Tick a question or type one, then the prompt can be copied.</p>
+    ${S.show ? `<pre id="text" tabindex="0" aria-label="Text of the prompt">${esc(text)}</pre><small id="len">${fmt(text.length)} characters</small>` : ''}
+  </div></section>
+  <section class="box"><header><h2>What is in it</h2></header><div class="in"><ul><li>Per role and side: most played champions, games, WR, last 14 days</li><li>Champion labels</li><li>Our results into their champions, from 5 games</li><li>Patch, format, games played, gone champions</li></ul><div><h3>Never in it</h3><ul><li class="no">Names of players, accounts or teams. The AI reads "their Top"</li><li class="no">Numbers of OP.GG or Lolalytics, or worked out with one</li></ul></div></div></section></div>
+  <section class="box"><header><h2>2 · Paste the answer</h2></header><div class="in">
+    ${S.problems ? `<div class="error" role="alert"><b>Not read, nothing stored.</b><ul>${S.problems.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></div>` : ''}
+    <textarea id="paste" data-k="paste" aria-label="Answer of the AI" placeholder="Paste the whole answer. Text around the JSON block is left out.">${esc(S.paste)}</textarea>
+    <div class="row"><button class="main" data-read data-k="read" ${S.paste.trim() ? '' : 'disabled'}>Read answer</button></div>
+  </div></section>${earlier()}`
+}
+function analysis() {
+  const a = S.list.find((x) => x.id === S.open), d = a.data, has = (k) => a.asked[k]
+  return `<div class="head"><div class="row"><span class="tag ai">Written by an AI</span><span>${a.day} · from <b class="num">${a.games[0]}</b> games of our team and <b class="num">${a.games[1]}</b> of theirs</span><span class="end row"><button data-new data-k="new">New prompt</button></span></div>
+    ${a.fresh ? `<div class="fresh row"><span>${a.fresh} new games since this analysis.</span><button class="end" data-new data-k="newer">Make a new prompt</button></div>` : ''}
+    <div class="ai-text" style="font-size:15px">${said(d.summary)}</div>
+    <small>${AI} dashed edge: the AI's words. ${APP} framed numbers: our stored games. The analysis changes no number of the app.</small></div>
+  ${has('bans') ? picks('Bans', 'bans', d.bans) : ''}${has('firstPicks') ? picks('First picks', 'firstPicks', d.firstPicks) : ''}${has('winConditions') ? wins(d.winConditions) : ''}${has('practise') ? picks('Practise until the match', 'practise', d.practise) : ''}
+  ${a.own ? `<section class="box"><header><h2>Our question</h2><small>${esc(a.own)}</small></header><div class="in"><div class="ai-text">${said(d.own)}</div></div></section>` : ''}${earlier()}`
+}
+const TABS = [['bans', 'Bans'], ['first', 'First picks'], ['players', 'Players'], ['facts', 'Facts'], ['ai', 'AI analysis']]
+function jump() {
+  const b = (data, text, on) => `<button ${data} data-k="${data.replace(/\W/g, '')}" ${on === undefined ? '' : `aria-pressed="${on}"`}>${text}</button>`
+  return `<div class="jump"><small>Only in this preview, jump to:</small>${[['empty', 'nothing yet'], ['done', 'analysis'], ['bad', 'cannot be read'], ['fresh', 'new games since'], ['old', 'earlier analyses']].map(([k, t]) => b(`data-jump="${k}"`, t)).join('')}<small>try:</small>${b('data-fill="good"', 'put in an example answer')}${b('data-fill="cut"', 'put in a cut-off one')}${b('data-toggle="played"', 'game 1 played', S.played)}${b('data-toggle="german"', 'app in German', S.german)}</div>`
+}
+function draw() {
+  const page = document.getElementById('page'), top = page.scrollTop, key = document.activeElement?.dataset?.k
+  page.innerHTML = `<header class="top"><h1>Face-off</h1><span class="dim">prep, before the draft</span></header><div class="body"><div class="bars"><div class="team us"><h2>Our team</h2></div><div class="team them"><h2>Alpenfalken</h2><small>Sun 3 Jan, in 3 days</small></div></div>
+  <div class="tabs">${TABS.map(([k, t]) => `<button data-tab="${k}" data-k="tab-${k}" class="${S.tab === k ? 'on' : ''}" aria-pressed="${S.tab === k}">${t}</button>`).join('')}</div>
+  ${S.tab !== 'ai' ? '<section class="box"><div class="in">This part is shown in the preview <a href="live-match.html#face" style="color:var(--accent)">Face-off</a>.</div></section>' : S.view === 'analysis' ? analysis() : ask()}
+  <p class="said" role="status">${S.told}</p>${jump()}</div>`
+  page.scrollTop = top
+  if (key) page.querySelector(`[data-k='${key}']`)?.focus({ preventScroll: true })
+}
+const up = () => { document.getElementById('page').scrollTop = 0 }
+let count = 100
+const keep = (a) => { a.order = count++; a.id = `a${a.order}`; S.list = [a, ...S.list].slice(0, 5); S.open = a.id }
+function readAnswer() {
+  const own = S.own.trim(), result = read(S.paste, S.asked, own)
+  S.problems = result.problems ?? null
+  if (result.problems) return
+  keep({ day: '31 Dec', games: [total('us'), total('them')], data: result.data, asked: { ...S.asked }, own, fresh: 0 })
+  Object.assign(S, { view: 'analysis', paste: '', copied: '' }); up()
+}
+async function copy() {
+  const text = buildPrompt(S)
+  try { await navigator.clipboard.writeText(text) } catch {
+    const box = Object.assign(document.createElement('textarea'), { value: text })
+    document.body.append(box); box.select(); const ok = document.execCommand('copy'); box.remove()
+    if (!ok) { S.show = true; S.copied = 'Could not copy. Select the text below.'; return draw() }
+  }
+  S.copied = `✓ Copied, ${fmt(text.length)} characters`; draw()
+}
+function jumpTo(k) {
+  Object.assign(S, { tab: 'ai', view: 'ask', problems: null, paste: '', copied: '', show: false, deleted: [], list: [], asked: { ...ALLASKED }, own: OWN, told: '' })
+  if (k === 'bad') { S.paste = CUT; readAnswer() }
+  if (k === 'done' || k === 'fresh' || k === 'old') {
+    if (k === 'old') OLDER().reverse().forEach(keep)
+    keep({ ...entry('31 Dec', total('us'), total('them')), fresh: k === 'fresh' ? 38 : 0 })
+    S.view = 'analysis'
+  }
+}
+document.addEventListener('click', (event) => {
+  const button = event.target.closest('button'), d = button?.dataset
+  if (!d) return
+  S.told = ''
+  if ('copy' in d) return void copy()
+  if (d.jump) { jumpTo(d.jump); up() } else if (d.tab) { if (d.tab !== S.tab) S.deleted = []; S.tab = d.tab } else if ('show' in d) S.show = !S.show
+  else if ('read' in d) readAnswer()
+  else if (d.fill) { Object.assign(S, { tab: 'ai', view: 'ask', paste: d.fill === 'good' ? GOOD : CUT, problems: null }) }
+  else if (d.toggle) { S[d.toggle] = !S[d.toggle]; S.copied = '' }
+  else if ('new' in d) { Object.assign(S, { view: 'ask', copied: '', problems: null }); up() } else if ('back' in d) { S.view = 'analysis'; S.open ??= S.list[0].id; up() } else if (d.open) { S.open = d.open; S.view = 'analysis'; up() }
+  else if (d.delete) { const a = S.list.find((x) => x.id === d.delete); S.list = S.list.filter((x) => x !== a); S.deleted.push(a); if (S.open === a.id) { S.open = S.list[0]?.id ?? null; if (!S.open) S.view = 'ask' } }
+  else if (d.undo) { const a = S.deleted.find((x) => x.id === d.undo); S.deleted = S.deleted.filter((x) => x !== a); S.list = [...S.list, a].sort((x, y) => y.order - x.order); S.open ??= a.id }
+  else if (d.player) { const [side, r] = d.player.split(' '); S.told = `In the app: the profile of ${T[side][r][0]} opens in a tab.` }
+  else return
+  draw()
+})
+document.addEventListener('change', ({ target }) => { if (target.dataset.q) { S.asked[target.dataset.q] = target.checked; S.copied = ''; draw() } })
+/* Typing does not redraw the page, or the cursor would jump. */
+document.addEventListener('input', ({ target }) => {
+  if (target.id === 'paste') { S.paste = target.value; document.querySelector('[data-read]').disabled = !S.paste.trim() }
+  if (target.id !== 'own') return
+  S.own = target.value; S.copied = ''
+  document.getElementById('copied').textContent = ''
+  document.querySelector('[data-copy]').disabled = !anything()
+  document.getElementById('why').hidden = anything()
+  if (S.show) { const text = buildPrompt(S); document.getElementById('text').textContent = text; document.getElementById('len').textContent = `${fmt(text.length)} characters` }
+})
+draw()
+</script>
+</body>
+</html>

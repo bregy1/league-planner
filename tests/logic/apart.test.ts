@@ -61,6 +61,7 @@ async function pages(): Promise<unknown> {
     getChampions: () => service.getChampions(),
     getPlayedIn: () => service.getPlayedIn(),
     getCounterPick: () => each(ROLES, (role) => service.getCounterPick(role, null, 'with')),
+    getBlindPick: () => each(ROLES, (role) => service.getBlindPick(role, [])),
     guideOf: () => each(champions, ({ id }) => service.guideOf(id, 'TOP')),
     getProfile: () => service.getProfile('nobody'),
   }
@@ -107,8 +108,9 @@ async function load(people: FakePlayer[], newest = 100): Promise<void> {
   for (const account of await store.teams.followed()) {
     const player = people.find(({ name }) => name === account.name)!
     if (!account.own) {
-      const found = { puuid: world.riot.puuid(player, KEY), nameCheckedAt: at, tier: 'CHALLENGER', division: 'I', points: 900 }
+      const found = { puuid: world.riot.puuid(player, KEY), nameCheckedAt: at }
       await store.changeAccount(account.id, found, at)
+      await store.saveRanks(account.id, { solo: { tier: 'CHALLENGER', division: 'I', points: 900 } }, at)
       await store.saveMastery(account.id, [{ championId: 999, points: 5_000_000 }, { championId: 266, points: 9 }], at)
     }
     const known = await store.knownMatches(account.id)

@@ -73,7 +73,8 @@ async function look() {
 }
 const only = async () => (await matches().getFixtures()).fixtures[0]!
 const outcome = async () => (await only()).games.map(({ result }) => result)
-const lists = () => world.riot.requests.filter(({ path }) => path.includes('type=tourney')).length
+/** Of the matches only: the list of a player's tournament games has no time. */
+const lists = () => world.riot.requests.filter(({ path }) => path.includes('type=tourney') && path.includes('startTime=')).length
 
 it('@spec MATCH-009.S1 fills the first game and adds the second one, with ten picks and the bans', async () => {
   await create()
@@ -95,7 +96,7 @@ it('@spec MATCH-009.S1 fills the first game and adds the second one, with ten pi
   expect((await only()).games).toEqual(games)
 })
 
-it('tournament games stay out of the numbers of the players (A-02)', async () => {
+it('@spec STAT-002.S4 tournament games count in the numbers of the players, and a loaded one is not asked for again', async () => {
   await create()
   play()
   play({ queue: 420 })
@@ -104,7 +105,14 @@ it('tournament games stay out of the numbers of the players (A-02)', async () =>
   await load()
   const accounts = (await world.store.teams.followed()).map(({ id }) => id)
   const games = await world.store.games(accounts)
-  expect(new Set(games.map(({ queue }) => queue))).toEqual(new Set(['solo']))
+  expect(new Set(games.map(({ queue }) => queue))).toEqual(new Set(['solo', 'tournament']))
+
+  // Another match on the same day finds the stored game.
+  const stored = world.riot.matchRequests()
+  await create({ league: 'alpine' })
+  results.start()
+  while (results.isRunning()) await new Promise((done) => setTimeout(done, 1))
+  expect(world.riot.matchRequests()).toEqual(stored)
 })
 
 it('@spec MATCH-009.S2 MATCH-009.S5 leaves out other games of the day and other days', async () => {

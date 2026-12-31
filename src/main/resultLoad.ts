@@ -126,8 +126,8 @@ export function createResultLoad({ store, riot, clock, changed }: Parts) {
     const known = read.get(id)
     if (known) return known
     try {
-      // A refusal of a single game says nothing about the key.
-      const text = await riot.match(regionOfMatch(id, account.region), id, { signal, once: true })
+      // One that was loaded for a player already is not asked for again. A refusal of a single game says nothing about the key.
+      const text = (await store.rawMatch(id)) ?? (await riot.match(regionOfMatch(id, account.region), id, { signal, once: true }))
       const game = { match: readMatch(text), bans: readBans(text) }
       read.set(id, game)
       return game

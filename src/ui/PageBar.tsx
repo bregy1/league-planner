@@ -47,7 +47,7 @@ export interface OfProfile {
 /** What a profile changes at the head of a page. */
 export type BarOfProfile = Pick<Props, 'page' | 'name' | 'inside' | 'onBack' | 'hints' | 'ownFilter' | 'ownProgress' | 'takesFocus'>
 
-interface Props extends Pick<PageProps, 'sync' | 'status' | 'locale' | 'filters' | 'onFilters'> {
+interface Props extends Pick<PageProps, 'accounts' | 'sync' | 'status' | 'locale' | 'filters' | 'onFilters'> {
   page: Page
   /** See `PageName`. */
   name?: string
@@ -76,7 +76,10 @@ interface Props extends Pick<PageProps, 'sync' | 'status' | 'locale' | 'filters'
 /** Name, whose games, and the filters this page uses. spec: STAT-001.S3, STAT-007, STAT-021 */
 export function PageBar(props: Props) {
   const { page, name, ownProgress = true, inside, onBack, scope, hints = [], counted, sync, status, locale, filters, onFilters, picture, takesFocus = false, children } = props
-  const { filterBy = ['period', 'queue'], ownFilter } = props
+  const { filterBy = ['period', 'queue'], ownFilter, accounts } = props
+  /** spec: STAT-002.S4 — Ranked 5s and tournament only with such a game, or while chosen. */
+  const stored = new Set(accounts.flatMap((account) => account.queues))
+  const queues = QUEUES.filter((queue) => queue === 'solo' || queue === 'flex' || queue === filters.queue || stored.has(queue))
   const { t } = useTranslation()
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
@@ -114,7 +117,7 @@ export function PageBar(props: Props) {
             <Choice
               label={t('filter.queue')}
               value={filters.queue ?? ''}
-              options={[['', t('filter.queue.all')], ...QUEUES.map((queue) => [queue, t(`queue.${queue}`)] as const)]}
+              options={[['', t('filter.queue.all')], ...queues.map((queue) => [queue, t(`queue.${queue}`)] as const)]}
               onChange={(queue) => onFilters({ ...filters, queue: queue || null })}
             />
           )}

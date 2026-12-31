@@ -10,14 +10,14 @@ Starts after CR-0030, because both change the account boxes and the head of the 
 
 ## Tasks
 
-- [ ] **T01 Queues and ranks are stored** · backend-developer
+- [x] **T01 Queues and ranks are stored** · backend-developer
   - **Covers:** STAT-002, ACC-009.S4
   - **Touches:** `src/core/match.ts`, `src/core/rank.ts`, `src/sources/riot.ts`, `src/main/sync.ts`, `src/main/teamLoad.ts`, `src/data/`, `drizzle/`, `tests/logic`
-- [ ] **T02 The filter names the queues there are** · backend-developer
+- [x] **T02 The filter names the queues there are** · backend-developer
   - **Covers:** STAT-002.S4
   - **Depends on:** T01
   - **Touches:** `src/ui/PageBar.tsx`, `src/ui/i18n`, `tests/app`
-- [ ] **T03 The rank follows the queue** · backend-developer
+- [x] **T03 The rank follows the queue** · backend-developer
   - **Covers:** STAT-024, ACC-007.S4
   - **Depends on:** T01
   - **Touches:** `src/ui/HighestRank.tsx`, `src/ui/Accounts.tsx`, `tests/app`

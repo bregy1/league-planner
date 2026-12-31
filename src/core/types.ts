@@ -1,6 +1,6 @@
 // The only types the screens and the app core share.
 import type { Labelled, NameProblem } from './labels'
-import type { QueueName, Role } from './match'
+import type { QueueName, RankQueue, Role } from './match'
 import type { RegionId } from './regions'
 import type { AnalysisPage, TeamChoices } from './analysis'
 import type { BlindRow } from './blind'
@@ -44,6 +44,9 @@ export interface Rank {
   points: number
 }
 
+/** The ranks of an account, by queue. A queue without a rank is left out. */
+export type Ranks = Partial<Record<RankQueue, Rank>>
+
 /** The stored solo games of an account, over all seasons. spec: ACC-015, A-147 */
 export interface SoloRecord {
   games: number
@@ -58,7 +61,12 @@ export interface Account {
   selected: boolean
   /** Riot does not know this Riot ID any more (SET-004). */
   notFound: boolean
+  /** In solo queue. */
   rank: Rank | null
+  /** spec: ACC-007, STAT-024 */
+  ranks: Ranks
+  /** The queues of which a counted game is stored. spec: STAT-002.S4 */
+  queues: QueueName[]
   /** From the newest stored match. Null without one. spec: ACC-015 */
   level: number | null
   solo: SoloRecord
@@ -535,6 +543,58 @@ export interface CounterPick {
   general: { rows: GeneralRow[]; public: PublicState } | null
 }
 
+/** An enemy pick of another lane than mine. spec: CNTR-017.S2 */
+export interface BlindEnemy {
+  role: Role
+  champion: Champion
+}
+
+/** `few`: too few public games. `none`: its numbers are not loaded. spec: CNTR-017.S3, CNTR-017.S7 */
+export type BlindVerdict = 'blind' | 'ok' | 'wait' | 'few' | 'none'
+
+/** A champion of my lane, picked before the lane opponent is known. Win rates in percent, the rest in points. */
+export interface BlindPickRow {
+  champion: Champion
+  /** In my pool for this lane. */
+  pool: boolean
+  /** My games on it in this lane. */
+  record: { games: number; wins: number } | null
+  verdict: BlindVerdict
+  /** 0 to 1: how likely it is countered. */
+  chance: number | null
+  /** Win rate when the lane opponent answers with the best of seven. */
+  blind: number | null
+  /** Into each enemy pick. Null: no public number, which counts 0. */
+  into: (number | null)[]
+  /** All of `into` together. */
+  sum: number
+  /** My own results on it. Null where they do not count. */
+  own: number | null
+  /** blind + own + sum */
+  total: number | null
+  /** Public games behind the numbers. */
+  games: number
+}
+
+export interface BlindPick {
+  kind: 'blind'
+  role: Role
+  /** The role I play most. */
+  mainRole: Role
+  /** The enemy picks that count. */
+  picks: BlindEnemy[]
+  /** Whether my pool has a champion with this main role. */
+  hasPool: boolean
+  /** My pool with my own results, the best blind pick first. */
+  mine: BlindPickRow[]
+  /** Every champion of the lane, without them. */
+  general: BlindPickRow[]
+  average: number
+  /** Of my pool in this lane, the first one whose numbers are not loaded. */
+  ask: number | null
+  public: PublicState
+}
+
 /** spec: CNTR-016.S4, A-152 — with fewer public games against the enemy, a champion is none of the three at the top. */
 export const ENOUGH = 1_000
 /** spec: CNTR-005.S2 — closer together is a tie. */
@@ -543,7 +603,7 @@ export const MATCHUP_NOTE_LENGTH = 500
 
 /** The pages, as the log names them. spec: SET-015 */
 export const SCREENS = [
-  'setup', 'dataProblem', 'overview', 'statistics', 'champion', 'pool', 'counter', 'reality',
+  'setup', 'dataProblem', 'overview', 'statistics', 'champion', 'pool', 'counter', 'blind', 'reality',
   'teams', 'facts', 'matches', 'match', 'player', 'profile', 'labels', 'settings',
 ] as const
 export type Screen = (typeof SCREENS)[number]
@@ -575,6 +635,8 @@ export interface Api {
   savePlan(championId: number, goal: number, note: string): Promise<void>
   /** Null: the role played most, and the opponent met most in it. */
   getCounterPick(role: Role | null, enemyId: number | null, results: Results): Promise<Empty | CounterPick>
+  /** `role` null: the one I play most. spec: CNTR-017 */
+  getBlindPick(role: Role | null, picks: { role: Role; champion: number }[]): Promise<Empty | BlindPick>
   /** Loads the numbers of an enemy before all others, if they are due. spec: CNTR-001.S6 */
   loadEnemy(championId: number, role: Role): Promise<void>
   setMark(championId: number, opponentId: number, mark: Mark | null): Promise<void>

@@ -28,6 +28,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 | SCR-champion | Champion | STAT | An own champion on SCR-overview, SCR-statistics or SCR-pool |
 | SCR-pool | Champion pool | POOL | Sidebar, group "Champions" |
 | SCR-counter | Counter pick | CNTR | Sidebar, group "Champions" |
+| SCR-blind | Blind pick | CNTR | Sidebar, group "Champions", below "Counter pick" |
 | SCR-reality | Reality check | REAL | Sidebar, area Solo, last entry |
 | SCR-teams | Teams | SCOUT | Sidebar, area Team, group "Prepare" |
 | SCR-facts | Face-off | SCOUT, DRAFT | Sidebar, area Team, group "Prepare" |
@@ -36,6 +37,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 | SCR-matches | Matches | MATCH | Sidebar, area Team, group "Prepare" |
 | SCR-match | One match with its drafts | MATCH, DRAFT, SCOUT | SCR-matches; "Open the match" on SCR-facts |
 | SCR-synergies | Synergies | SYN | Sidebar, area Team, group "Prepare" (planned) |
+| SCR-maths | How it is calculated | SET | Sidebar, area Team, group "Library" (planned) |
 | SCR-settings | Settings | SET | Right end of the status bar |
 | SCR-storage | Change storage folder (dialog) | SET | SCR-settings, message about missing data |
 
@@ -77,7 +79,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 - **Purpose:** how am I doing, over all accounts?
 - **Requirements:** STAT-001 to STAT-009, STAT-011, STAT-020, STAT-021, STAT-024, STAT-025, STAT-027, ACC-009, ACC-015
 - **States:**
-  - **default:** filters for period and queue at the top; win rate, key numbers and highest rank on the picture of the most played champion; solo, flex and roles; seven of the most played champions with their mastery, or all; below them one row with the best champions (CR-0034); table of recent games; beside every KDA the kills, deaths and assists
+  - **default:** filters for period and queue at the top; the queue filter offers "Ranked 5s" and "Tournament" only when there are games of that kind; win rate, key numbers and highest rank on the picture of the most played champion, the rank being the one of the chosen queue and with "All queues" the highest of any queue, with its name; queues and roles; seven of the most played champions with their mastery, or all; below them one row with the best champions (CR-0034); table of recent games; beside every KDA the kills, deaths and assists
   - **nothing matches the filters:** `stat.empty.filtered` with a button to show all games
   - **empty:** the four cases of STAT-006, and "no games loaded yet" when the last update could not load any
   - **loading:** numbers of what is already there, with "100 of 1,000 loaded"
@@ -139,6 +141,21 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **the only champion of this role is the enemy pick:** `counter.taken`
   - **loading:** the values so far, and how many champions are loaded
   - **error, offline:** stored values with their age, and which source is missing
+
+### SCR-blind Blind pick
+- **Purpose:** I pick before my lane opponent, what do I take?
+- **Reached from:** the sidebar, group "Champions", below "Counter pick"
+- **Requirements:** CNTR-017
+- **States:**
+  - **default:** at the top my lane, their picks (up to four, none for my lane, the jungler offered first) and a line that leads to the counter pick; the recommendation large, with every part of its number and up to two more good ones; below it the tabs "From my pool" and "In general" with a table: verdict (blind, ok, wait), chance to be countered, picked blind, one column per enemy pick, my results, total
+  - **no good blind pick:** "No good blind pick", to pick late, and the one that loses least
+  - **in general:** every champion of the lane without my results, those of my pool marked; a switch "All" or "In my pool"
+  - **no champion of mine in the lane:** a sentence says so, and "In general" is shown
+  - **a pick entered for the lane chosen now:** it does not count and waits; the line under the picks names it
+  - **too few public games:** "too few games", at the end, without a total
+  - **numbers not loaded:** "not loaded", at the end; below the table how many there are
+  - **empty:** without a stored game as on SCR-counter
+  - **loading, offline:** as on SCR-counter
 
 ### SCR-teams Teams
 - **Purpose:** who is our team, who is the next opponent, and is their data there?
@@ -229,6 +246,15 @@ Planned with the area SYN, not built yet.
   - **nothing stands out:** a sentence above the list; the ten pairs are there all the same
   - **no own team:** "Our players" says what is missing, with a button to SCR-teams
   - **offline:** same as default, with the patch of the numbers
+
+### SCR-maths How it is calculated
+Planned with CR-0046, not built yet.
+- **Purpose:** where does this number come from, and how sure is it?
+- **Reached from:** the sidebar, area Team, heading "Library"
+- **Requirements:** SET-018, SET-019
+- **States:**
+  - **default:** five topics to choose from; the chosen one with question, formula, worked example and fixed numbers
+  - **offline, no account, no team:** same as default
 
 ### SCR-labels Champion labels
 - **Purpose:** what does the app think each champion can do, and is it right?

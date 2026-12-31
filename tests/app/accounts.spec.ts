@@ -3,7 +3,8 @@ import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { addAccount, connect, enterKey, firstKey, GOOD_KEY, launch, newFolder, SECOND_KEY, startFakeRiot, updated, type Running } from './helpers'
 import { seed } from './seed'
-import { shoot } from './teamSeed'
+import { TOURNAMENT } from '../fakeRiot'
+import { cutOff, shoot, showGerman } from './teamSeed'
 
 const HOUR = 3_600_000
 
@@ -84,7 +85,7 @@ test('@spec SET-002.S1 ACC-001.S1 ACC-001.S6 ACC-007.S1 ACC-007.S2 from the firs
   await expect(boxes(page).nth(1)).toContainText(/M(?!a)/)
   await expect(boxes(page).nth(2)).toContainText('–')
   await side(page).getByRole('button', { name: 'Birke', exact: true }).focus()
-  await expect(page.getByRole('tooltip')).toHaveText('Birke#EUW, EUW. Gold II, 45 LP in solo queue. A click shows only this account.')
+  await expect(page.getByRole('tooltip')).toHaveText('Birke#EUW, EUW. Gold II, 45 LP in Solo. A click shows only this account.')
   await side(page).getByRole('button', { name: 'High', exact: true }).focus()
   await expect(page.getByRole('tooltip')).toContainText('Master, 120 LP')
 })
@@ -129,6 +130,65 @@ test('@spec STAT-024.S1 STAT-024.S2 STAT-024.S3 the highest rank of the ticked a
   await only('Thistle')
   await expect(number(page, 'Record')).toContainText('1–0')
   await expect(highest).toHaveCount(0)
+})
+
+test('@spec ACC-007.S4 STAT-024.S4 STAT-024.S5 STAT-024.S6 STAT-002.S4 the rank follows the queue, and the filter names the queues there are', async () => {
+  const rowan = riot.player('Rowan', 'EUW', 'euw1', { tier: 'GOLD', rank: 'II', leaguePoints: 45 })
+  rowan.otherRanks = { RANKED_FLEX_SR: { tier: 'PLATINUM', rank: 'IV', leaguePoints: 10 } }
+  const birke = riot.player('Birke')
+  birke.otherRanks = { RANKED_PREMADE_5x5: { tier: 'SILVER', rank: 'I', leaguePoints: 7 } }
+  riot.play([rowan], { queue: 420, win: true })
+  riot.play([rowan], { queue: 440, win: false, startedAt: Date.now() - 2 * HOUR })
+  riot.play([birke], { queue: 710, startedAt: Date.now() - 3 * HOUR })
+  riot.play([birke], { queue: TOURNAMENT, startedAt: Date.now() - 4 * HOUR })
+  const { app, page } = await start()
+  await firstKey(page)
+  await addAccount(page, 'Rowan#EUW')
+  await updated(page)
+  const queue = page.getByLabel('Queue', { exact: true })
+  const highest = page.getByRole('region', { name: 'Highest rank' })
+  const box = boxes(page).nth(0).locator('.mono')
+  await expect(queue.locator('option')).toHaveText(['All queues', 'Solo', 'Flex'])
+  await expect(highest).toContainText('Platinum IV')
+  await expect(highest).toContainText('Flex: 10 LP, Rowan')
+  await expect(box).toHaveText('P4')
+  await queue.selectOption('Solo')
+  await expect(highest).toContainText('Gold II')
+  await expect(highest).toContainText('45 LP, Rowan')
+  await expect(box).toHaveText('G2')
+  await queue.selectOption('Flex')
+  await expect(highest).toContainText('Platinum IV')
+  await expect(box).toHaveText('P4')
+  await side(page).getByRole('button', { name: 'Rowan', exact: true }).focus()
+  await expect(page.getByRole('tooltip')).toHaveText('Rowan#EUW, EUW. Gold II, 45 LP in Solo · Platinum IV, 10 LP in Flex. A click shows only this account.')
+
+  await queue.selectOption('All queues')
+  await addAccount(page, 'Birke#EUW')
+  await updated(page)
+  await expect(queue.locator('option')).toHaveText(['All queues', 'Solo', 'Flex', 'Ranked 5s', 'Tournament'])
+  await expect(number(page, 'Record')).toContainText(/\d+–\d+/)
+  await expect(page.getByRole('main')).toContainText('2 accounts, 4 games since')
+  await queue.selectOption('Ranked 5s')
+  await expect(highest).toContainText('Silver I')
+  await expect(highest).toContainText('7 LP, Birke')
+  await expect(boxes(page).nth(0).locator('.mono')).toHaveText('–')
+  await expect(boxes(page).nth(1).locator('.mono')).toHaveText('S1')
+  await queue.selectOption('Tournament')
+  await expect(highest).toContainText('Flex: 10 LP, Rowan')
+  // A page without the queue filter shows the highest of any queue.
+  await queue.selectOption('Solo')
+  await page.locator('nav button[data-page=pool]').click()
+  await expect(box).toHaveText('P4')
+  await page.locator('nav button[data-page=overview]').click()
+  await expect(box).toHaveText('G2')
+  await queue.selectOption('All queues')
+  await shoot(app, page, 'queues-overview-en')
+  expect(await cutOff(page)).toEqual([])
+  await showGerman(app, page)
+  await expect(page.getByRole('region', { name: 'Höchster Rang' })).toContainText('Flex: 10 LP, Rowan')
+  await expect(page.getByLabel('Queue').locator('option')).toContainText(['Ranked 5s', 'Turnier'])
+  await shoot(app, page, 'queues-overview-de')
+  expect(await cutOff(page)).toEqual([])
 })
 
 test('@spec ACC-001.S2 ACC-001.S3 ACC-001.S4 ACC-001.S5 the dialog explains what is wrong and keeps the input', async () => {
