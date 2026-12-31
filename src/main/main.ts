@@ -459,6 +459,7 @@ function start() {
   handleData('getSeasons', z.tuple([profileInputs.of]), (service, of) => service.getSeasons(of))
   handleData('loadPastRanks', z.tuple([id, z.boolean()]), (service, ...input) => service.loadPastRanks(...input))
   handleData('getOverview', z.tuple([filters, positive, profileInputs.of, z.boolean()]), (service, ...input) => service.getOverview(...input))
+  handleData('getSideBySide', z.tuple([filters, profileInputs.of]), (service, ...input) => service.getSideBySide(...input))
   handleData('loadNormals', z.tuple([profileInputs.of]), (service, of) => service.loadNormals(of))
   handleData('stopNormals', z.tuple([profileInputs.of]), (service, of) => service.stopNormals(of))
   handleData('getStatistics', z.tuple([filters, z.enum(GROUPINGS), opponents, positive.nullable()]), (service, ...input) => service.getStatistics(...input))

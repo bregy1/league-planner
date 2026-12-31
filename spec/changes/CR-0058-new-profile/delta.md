@@ -40,6 +40,22 @@
   - **S8** Given record, roles, champions and last games, then the head of each box carries the same mark, "Combined, 3 accounts" (`profile.combined.mark`), and pointing at it or reaching it by keyboard names the accounts. The box with the ranks says "Highest of 3 accounts" instead, because ranks cannot be added up.
 - **Depends on:** STAT-011, STAT-024, STAT-036, ACC-015
 
+### STAT-038 All accounts side by side
+- **Status:** approved · **Priority:** MVP · **Since:** CR-0058
+- **Requirement:** WHEN "All accounts" (`profile.accounts`) is chosen on a profile with more than one account, THE SYSTEM SHALL show one row for each account, one row for the ticked ones together, and the champions played most by account.
+- **Rationale:** The boss, 2026-12-31: "an account overview page within the profile is an idea, so where all accounts similar to reality check get combined", and yes to the preview the same day.
+- **Scenarios:**
+  - **S1** Given a profile with four accounts, then "Profile | All accounts" stands at the top right; with one account the switch is not there.
+  - **S2** Given the table, then each row has the account, "main" or "smurf account" as elsewhere, level, rank in Solo and Flex, peak in Solo, games with their share, record, win rate, KDA, main role, the three champions played most, the time in game and the day of the last game; every column with a value to compare sorts.
+  - **S3** Given an account that is not ticked, then its row stands below the others, dimmed, with "not ticked", and the row "Combined, 3 accounts" does not count it.
+  - **S4** Given the row "Combined, 3 accounts", then games, record, win rate, KDA, role, champions and time are sums of the ticked accounts, the ranks are the highest ones, and level, peak and last game stay empty.
+  - **S5** Given "Champions by account", then the ten champions played most have a combined column first and one column for each ticked account, each with win rate and games; "–" means never played there.
+  - **S6** Given a queue tab or a season, then both tables count only its games.
+  - **S7** Given the name of an account is clicked, then only this account is ticked, and "Profile" shows it (STAT-035).
+  - **S8** Given a player of a team, then the same view stands on their profile, with their accounts and their own ticks.
+  - **S9** Given a narrow window, then columns drop out, the least important first, and nothing is cut off; the name, the rank in Solo, games, record and win rate always stay.
+- **Depends on:** STAT-030, STAT-036, STAT-037, REAL-002
+
 ## MODIFIED
 
 ### STAT-028 Level

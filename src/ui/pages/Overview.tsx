@@ -4,6 +4,7 @@ import type { Champion as ChampionData } from '../../core/types'
 import { GameList, PAGE } from '../GameList'
 import { NoNumbers } from '../NoNumbers'
 import { PageBar, pictureAttempt, type OfProfile, type OpensChampions, type PageProps } from '../PageBar'
+import { AllAccounts, useAllAccounts, ViewSwitch } from '../profile/AllAccounts'
 import { Champions } from '../profile/Champions'
 import { CombinedMark } from '../profile/Combined'
 import { Normals, NormalsSwitch, showNormals } from '../profile/Normals'
@@ -23,14 +24,17 @@ interface Props extends PageProps, OpensChampions {
 }
 
 /**
- * SCR-overview, and SCR-profile: one account, or several of them together.
- * spec: STAT-001 to STAT-008, STAT-011, STAT-021, STAT-024, STAT-030, STAT-034 to STAT-037, ACC-009.S1, ACC-017, SCOUT-037
+ * SCR-overview, and SCR-profile: one account, several of them together, or all of them side by side.
+ * spec: STAT-001 to STAT-008, STAT-011, STAT-021, STAT-024, STAT-030, STAT-034 to STAT-038, ACC-009.S1, ACC-017, SCOUT-037
  */
 export function Overview({ onAllChampions, profile, ...page }: Props) {
   const { t } = useTranslation()
   const { accounts, sync, status, locale, filters, onFilters, onChampion } = page
   const tabs = useId()
   const [recent, setRecent] = useState(PAGE)
+  const [wantsAll, showAll] = useAllAccounts(profile?.of.player)
+  // spec: STAT-038.S1
+  const all = wantsAll && accounts.length > 1
   /** This page counts all roles, so a role chosen elsewhere must not empty the page that opens (A-42). */
   const openChampion = (champion: ChampionData) => onChampion(champion, { ...filters, role: null })
   const { queue } = filters
@@ -46,9 +50,10 @@ export function Overview({ onAllChampions, profile, ...page }: Props) {
   const attempt = pictureAttempt(status, sync)
   const ticked = accounts.filter((account) => account.selected)
   const together = ticked.length > 1
-  /** spec: STAT-037.S5 */
+  /** spec: STAT-037.S5, STAT-038.S7 */
   function showOnly(id: string) {
     page.onSelectOnly(id)
+    showAll(false)
     document.querySelector('.page')?.scrollTo({ top: 0 })
     // The name that was clicked goes, so the keyboard goes on from the title.
     const titles = [...document.querySelectorAll<HTMLElement>('.page h1')]
@@ -68,10 +73,19 @@ export function Overview({ onAllChampions, profile, ...page }: Props) {
         filterBy={['period']}
         tabs={ticked.length > 0 && <QueueTabs id={tabs} games={data.byQueue} {...{ queue, locale }} onQueue={(next) => onFilters({ ...filters, queue: next })} />}
       >
-        {ticked.length > 0 && <ProfileName {...{ accounts, attempt, locale }} name={profile?.bar.inside} onOnly={showOnly} />}
+        {ticked.length > 0 && (
+          <ProfileName {...{ accounts, attempt, locale }} name={profile?.bar.inside} onOnly={showOnly} all={all}>
+            {accounts.length > 1 && <ViewSwitch all={all} onAll={showAll} />}
+          </ProfileName>
+        )}
       </PageBar>
       {ticked.length === 0 ? (
         noNumbers
+      ) : all ? (
+        <div className="allAccounts" {...panelOf(tabs, queue)}>
+          <AllAccounts {...{ accounts, sync, filters, attempt, locale }} of={profile?.of} onOnly={showOnly} onChampion={openChampion} />
+          {noNumbers}
+        </div>
       ) : (
         <div className="profile" {...panelOf(tabs, queue)}>
           <div className="left">

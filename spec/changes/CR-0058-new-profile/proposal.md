@@ -29,3 +29,4 @@ Later the same day, after the preview: several ticked accounts get a slimmer pag
 
 - 2026-12-31 opened and approved: asked for by the boss in the feedback after trying the app
 - 2026-12-31 STAT-037 added, STAT-028 and STAT-035 changed: asked for by the boss after the preview
+- 2026-12-31 STAT-038 added: drawn as an idea in `design/mockups/profile.html`, and the boss said yes

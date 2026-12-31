@@ -3,8 +3,10 @@ import { ROLES, sameRiotId, seasonAt, type Role } from '../core/match'
 import type { RegionId } from '../core/regions'
 import { canBeSent, cleanKey, keyEnd, parseRiotId, patchName, withState } from '../core/rules'
 import {
+  accountNumbers,
   afterLane,
   byLength,
+  championsByAccount,
   compareNumbers,
   filterGames,
   groupGames,
@@ -45,6 +47,7 @@ import type {
   AddedStatus,
   Profile,
   Seasons,
+  SideBySide,
   ProfileChoice,
   PublicState,
   RecentGame,
@@ -327,6 +330,21 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
         listed: listed.length,
         ...(normals && { normals: await normalLoad.state(accounts) }),
       }
+    },
+
+    /** spec: STAT-038 */
+    async getSideBySide(filters: Filters, of?: ProfileChoice | null): Promise<SideBySide> {
+      const accounts = await accountsOf(of)
+      const season = await store.currentSeason()
+      const games = filterGames(await store.games(accounts.map(({ id }) => id)), { ...filters, role: null }, clock.now(), season)
+      const ticked = new Set(accounts.filter(({ selected }) => selected).map(({ id }) => id))
+      const counted = games.filter(({ accountId }) => ticked.has(accountId))
+      const seen = await store.seenRanks()
+      const rows = accounts.map(async ({ id }) => {
+        const history = rankHistory(seen, id, 'solo', season ?? seasonAt(clock.now()), await store.pastRanks(id))
+        return { id, peak: history?.peak ?? null, since: history?.since ?? null, numbers: accountNumbers(games.filter(({ accountId }) => accountId === id)) }
+      })
+      return { rows: await Promise.all(rows), combined: accountNumbers(counted), champions: championsByAccount(counted) }
     },
 
     /** spec: ACC-017 */
