@@ -540,6 +540,9 @@ h1:focus-visible {
   font-size: 12px;
   color: #c3cad4;
 }
+.lead .perGame {
+  display: block;
+}
 .lead .difference {
   margin-inline-start: 4px;
 }
