@@ -30,7 +30,7 @@
 - **Crowd control of a lane and kills of the own jungler early:** 5.3 to 5.7 with the support, 5.6 to 5.7 with mid. Too little to call a gank safe because of it.
 - **How long a match lasts** by the ten champions: 28.7 against 30.8 minutes. Not enough for "win before 25 minutes".
 
-## Second test, 04:35: volatile lanes by a list of champions
+## Second test, 04:20: volatile lanes by a list of champions
 
 The first test asked whether a champion's own stored games say how volatile its lanes are. They do not. A list of 32 typical snowball champions, written down before the test, does. How often somebody wins the lane clearly, by the number of such champions in it (3,975 matches):
 
