@@ -389,6 +389,9 @@ export function createAsk({ store, labels, clock, ai, changed, patience = PATIEN
       changed()
     },
 
+    /** Whether an answer would be lost if the data was closed now. spec: ASK-008.S7 */
+    isWriting: (): boolean => [...asking.values()].some(({ now }) => now.kind === 'writing'),
+
     /** Before the data file is closed. */
     async stop(): Promise<void> {
       const all = [...asking.values()]
@@ -435,4 +438,4 @@ export function createAsk({ store, labels, clock, ai, changed, patience = PATIEN
   }
 }
 
-export type AskService = Omit<ReturnType<typeof createAsk>, 'stop'>
+export type AskService = Omit<ReturnType<typeof createAsk>, 'stop' | 'isWriting'>

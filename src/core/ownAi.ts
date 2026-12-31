@@ -15,6 +15,9 @@ export const ADDRESSES: Record<Maker, string> = {
 /** Claude is asked in a form of its own. */
 export const isClaude = (address: string) => new URL(address).hostname === 'api.anthropic.com'
 
+/** Shows its list of models to everybody, so that the list proves no key. */
+export const isOpenRouter = (address: string) => new URL(address).hostname === 'openrouter.ai'
+
 /** Two names of this PC. No request to them leaves it. */
 const HERE = ['localhost', '127.0.0.1']
 

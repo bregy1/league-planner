@@ -421,10 +421,13 @@ describe('the own AI', () => {
     await ask.askOwnAi(shown)
     expect(sent).toEqual([shown])
     expect((await page()).asking).toEqual({ kind: 'writing', model: 'my-model', since: NOW })
+    // spec: ASK-008.S7
+    expect(ask.isWriting()).toBe(true)
     // What is ticked meanwhile is for the next prompt.
     await ask.setAsk({ ...NONE, bans: true }, 'And Fiora?')
     reply(whole(`Sure.\n${JSON.stringify(good)}`))
     await expect.poll(async () => (await page()).asking).toBeNull()
+    expect(ask.isWriting()).toBe(false)
     expect((await page()).analyses).toMatchObject([{ model: 'my-model', asked: ALL_ASKED, question: '', games: { us: 12, them: 21 }, answer: { summary: good.summary } }])
     // A pasted one has no name of a model.
     await ask.setAsk(ALL_ASKED, '')
@@ -448,6 +451,7 @@ describe('the own AI', () => {
 
   it('@spec ASK-008.S5 says what went wrong, and that nothing came in time', async () => {
     expect((await asked(new AiError('credit'))).asking).toEqual({ kind: 'failed', model: 'my-model', problem: 'credit' })
+    expect(ask.isWriting()).toBe(false)
     expect((await asked(new AiError('unexpected', 'Too odd.'))).asking).toEqual({ kind: 'failed', model: 'my-model', problem: 'unexpected', said: 'Too odd.' })
     await ask.askOwnAi(await text())
     expect((await page()).asking).toMatchObject({ kind: 'writing' })
