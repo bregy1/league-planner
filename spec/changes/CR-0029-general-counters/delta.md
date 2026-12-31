@@ -9,7 +9,7 @@
 - **Scenarios:**
   - **S1** Given an enemy that is chosen anew, then "What I can play" is open, whatever was open before; coming back from another page, the tab is the one that was left.
   - **S2** Given the second tab, then each row has the champion, the win rate to expect, the matchup in points, the public games behind it and the champion in general, the highest win rate first, and every column sorts. The win rate is 50%, plus the general strength of the champion, minus that of the enemy, plus the merged matchup (CNTR-003).
-  - **S3** Given a champion the player plays in this role, then its row is marked and names the games.
+  - **S3** Given a champion the player has played in this role, also one played more in another role, then its row is marked and names the games in this role.
   - **S4** Given a champion with fewer than 1,000 public games against the enemy, then it is none of the three at the top.
   - **S5** Given the numbers of the enemy were never loaded, when the tab is opened, then they are loaded, the page says so meanwhile, and the rows come without another click. Without an answer of any source a sentence says so.
   - **S6** Given the second tab, then own results never count, and the choice of CNTR-013 and its label are not there.

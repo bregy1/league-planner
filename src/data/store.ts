@@ -1,5 +1,5 @@
 import Database from 'better-sqlite3'
-import { and, count, countDistinct, desc, eq, gte, inArray, isNull, like, lt, lte, max, ne, or, sql } from 'drizzle-orm'
+import { and, count, countDistinct, desc, eq, gte, inArray, isNull, like, lt, lte, max, ne, or, sql, type SQL } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/better-sqlite3'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import { readMigrationFiles } from 'drizzle-orm/migrator'
@@ -166,6 +166,8 @@ export interface Store {
   saveKit(kit: Kit, patch: string, at: number): Promise<void>
   /** What the public sources say about these champions, each in one role, against the lane opponent. */
   publicValues(championIds: number[]): Promise<StoredValue[]>
+  /** What the sources say about this champion in this role against its lane opponents, and about them against it. */
+  valuesAround(championId: number, role: Role): Promise<StoredValue[]>
   championStats(): Promise<ChampionStat[]>
   publicLoads(): Promise<PublicLoad[]>
   /** Remembers a question, and with `values` or `stats` its answer in place of the earlier one. */
@@ -553,13 +555,13 @@ function createStore(sqlite: Database.Database): Store {
    */
   const lastValues = new Map<number, StoredValue[]>()
 
-  function matchupValuesOf(championIds: number[], laneOnly: boolean): StoredValue[] {
+  function matchupValues(wanted: SQL | undefined): StoredValue[] {
     const { source, championId, role, opponentId, opponentRole, games, edge } = matchupStat
     const values = { source, championId, role, opponentId, opponentRole, games, edge, patch: publicLoad.patch }
     const load = and(eq(publicLoad.source, source), eq(publicLoad.championId, championId), eq(publicLoad.role, role))
-    const wanted = and(inArray(championId, championIds), laneOnly ? eq(opponentRole, role) : undefined)
     return db.select(values).from(matchupStat).leftJoin(publicLoad, load).where(wanted).all()
   }
+  const inLaneOnly = eq(matchupStat.opponentRole, matchupStat.role)
 
   function readCourses(season: number | null, accountIds: string[], riotMatchId?: string): CourseRow[] {
     const rows = db
@@ -650,7 +652,7 @@ function createStore(sqlite: Database.Database): Store {
     },
     async matchupValues(championIds) {
       const missing = championIds.filter((id) => !lastValues.has(id))
-      const found = missing.length > 0 ? matchupValuesOf(missing, false) : []
+      const found = missing.length > 0 ? matchupValues(inArray(matchupStat.championId, missing)) : []
       for (const id of missing) lastValues.set(id, [])
       for (const value of found) lastValues.get(value.championId)!.push(value)
       return championIds.flatMap((id) => lastValues.get(id)!)
@@ -1052,7 +1054,9 @@ function createStore(sqlite: Database.Database): Store {
       writeFor([], () => db.insert(championKit).values({ id: randomUUID(), championId, ...set }).onConflictDoUpdate({ target, set }).run())
     },
     // spec: CNTR-005 — the pages about counters see the lane only.
-    publicValues: async (championIds) => matchupValuesOf(championIds, true),
+    publicValues: async (championIds) => matchupValues(and(inArray(matchupStat.championId, championIds), inLaneOnly)),
+    valuesAround: async (championId, role) =>
+      matchupValues(and(eq(matchupStat.role, role), inLaneOnly, or(eq(matchupStat.championId, championId), eq(matchupStat.opponentId, championId)))),
     async championStats() {
       const { role, championId, games, wins } = championStat
       return db.select({ role, championId, games, wins }).from(championStat).all()

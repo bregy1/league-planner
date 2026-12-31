@@ -32,7 +32,12 @@ export function CounterPick({ view, onView, entries, onPool, ...page }: CounterP
   const opened = view.tab === 'general' && view.enemy !== null && view.role !== null ? `${view.enemy} ${view.role}` : null
   const [asked, setAsked] = useState<string | null>(null)
   useEffect(() => {
-    if (opened) void window.api.loadEnemy(view.enemy!, view.role!).then(() => setAsked(opened))
+    // Opened again, it is asked again: what failed may be due by then.
+    setAsked(null)
+    if (!opened) return
+    let isLeft = false
+    void window.api.loadEnemy(view.enemy!, view.role!).then(() => !isLeft && setAsked(opened))
+    return () => void (isLeft = true)
   }, [opened])
   const data = useAnswer(
     () => entries.ask(async () => ({ ...(await window.api.getCounterPick(view.role, view.enemy, view.results)), askedFor: asked })),

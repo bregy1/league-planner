@@ -624,6 +624,36 @@ it('@spec CNTR-016.S2 CNTR-016.S4 CNTR-016.S6 the numbers of the enemy count for
   expect(counted.total).toBe((await against(ZED, AHRI, 'all')).row.total)
 })
 
+it('@spec CNTR-016.S3 the champions played in the role are marked, also those played more in another one, and none without a game', async () => {
+  play(AHRI, 8)
+  play(LUX, 9, { role: 'TOP' })
+  play(LUX, 2)
+  await join()
+  await world.service.savePlan(YASUO, 20, '')
+  await open()
+  const rows = (await general()).rows
+  expect(rows.filter(({ played }) => played !== null).map(({ champion, played }) => [champion.id, played]).toSorted()).toEqual([[AHRI, 8], [LUX, 2]].toSorted())
+  expect(rows.find(({ champion }) => champion.id === YASUO)!.played).toBeNull()
+})
+
+it('@spec CNTR-001.S6 an enemy opened while the app looks for others to load is not forgotten', async () => {
+  play(AHRI, 6)
+  await join()
+  await world.service.setPoolStatus(AHRI, 'parked')
+  await world.idle()
+  // Nothing is to be loaded, and the enemy is opened at every moment of finding that out.
+  for (let steps = 0; steps < 25; steps++) {
+    world.pass(4 * DAY)
+    const before = world.sources.asked().length
+    const other = world.service.setPoolStatus(AHRI, 'parked')
+    for (let i = 0; i < steps; i++) await Promise.resolve()
+    await world.service.loadEnemy(ZED, MID)
+    await other
+    await world.idle()
+    expect([steps, ...world.sources.asked().slice(before)]).toEqual([steps, ZED, ZED])
+  }
+})
+
 it('@spec CNTR-016 only a champion and a role get through', () => {
   expect(counterInputs.loadEnemy.safeParse([ZED, MID]).success).toBe(true)
   for (const wrong of [[ZED, 'https://example.org'], ['Zed', MID], [-1, MID], [ZED]]) expect(counterInputs.loadEnemy.safeParse(wrong).success).toBe(false)

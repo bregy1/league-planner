@@ -65,10 +65,12 @@ interface PublicOptions {
   patch?: string
   /** The same for both sources, or one number for each. */
   games?: number | [opgg: number, lolalytics: number]
+  /** Other numbers of games against single champions. */
+  against?: Record<number, number>
   /** The champions of each role, the most played first. Without it all of them in every role. */
   played?: Partial<Record<Role, number[]>>
 }
-export async function seedPublic(folder: string, pairs: PublicPairs, { ago = HOUR, patch = '16.24', games = 9_000, played }: PublicOptions = {}) {
+export async function seedPublic(folder: string, pairs: PublicPairs, { ago = HOUR, patch = '16.24', games = 9_000, against = {}, played }: PublicOptions = {}) {
   const opened = openStore(dataFile(folder), 'drizzle')
   if (!opened.ok) throw new Error(opened.problem)
   const { store } = opened
@@ -81,7 +83,7 @@ export async function seedPublic(folder: string, pairs: PublicPairs, { ago = HOU
   await store.savePublic({ ...load, source: 'opgg', championId: 0, role: 'TOP' }, { stats }, at)
   for (const [championId, role, edges] of pairs) {
     for (const [i, source] of (['opgg', 'lolalytics'] as const).entries()) {
-      const values = Object.entries(edges).map(([id, edge]) => ({ source, championId, role, opponentId: Number(id), opponentRole: role, games: counted[i]!, edge: edge[i]! }))
+      const values = Object.entries(edges).map(([id, edge]) => ({ source, championId, role, opponentId: Number(id), opponentRole: role, games: against[Number(id)] ?? counted[i]!, edge: edge[i]! }))
       await store.savePublic({ ...load, games: counted[i]!, source, championId, role }, { values }, at)
     }
   }

@@ -459,7 +459,7 @@ export interface PublicState {
 
 /** A champion of the role against the enemy, with everybody's numbers. spec: CNTR-016 */
 export interface GeneralRow extends MatchupRow {
-  /** The player's games on it in this role. Null when it is none of theirs. */
+  /** The player's games on it in this role. Null without one. */
   played: number | null
 }
 

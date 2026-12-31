@@ -209,7 +209,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
     ])
     const names = new Map(champions.map((champion) => [champion.id, champion]))
     const counters = createCounters({ games: found.games, average, values, strength, notes, champions: names, now: clock.now(), results })
-    return { kind: 'pool' as const, members, counters, names, values, notes, strength }
+    return { kind: 'pool' as const, games: found.games, members, counters, names, values, notes, strength }
   }
 
   const publicState = (members: PoolMember[], shown: PoolMember[]) => publicStateOf(store, counterLoad.isRunning(), members, shown)
@@ -218,15 +218,19 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
   const usualRole = (members: PoolMember[], games: (role: Role) => number): Role =>
     ROLES.toSorted((a, b) => games(b) - games(a) || members.filter(({ role }) => role === b).length - members.filter(({ role }) => role === a).length)[0]!
 
-  /** spec: CNTR-016 — `mine`: the champions of the player in this role. */
-  async function generalCounters(base: Exclude<Awaited<ReturnType<typeof counterBase>>, Empty>, mine: PoolMember[], role: Role, enemy: Champion) {
+  /** spec: CNTR-016 */
+  async function generalCounters(base: Exclude<Awaited<ReturnType<typeof counterBase>>, Empty>, role: Role, enemy: Champion) {
     const { names, strength, notes } = base
-    const values = turnedRound(base.values, await store.publicValues([enemy.id]))
+    const around = await store.valuesAround(enemy.id, role)
+    const values = turnedRound(around.filter(({ opponentId }) => opponentId === enemy.id), around.filter(({ championId }) => championId === enemy.id))
+    // spec: CNTR-016.S3 — also a champion that is played more in another role.
+    const played = new Map<number, number>()
+    for (const { champion, role: own } of base.games) if (own === role) played.set(champion.id, (played.get(champion.id) ?? 0) + 1)
     const state = await publicStateOf(store, counterLoad.isAsking(enemy.id, role), [], [{ champion: enemy, role }])
     const everybody = createCounters({ games: [], average: 50, values, strength, notes, champions: names, now: clock.now(), results: 'all' })
     // spec: CNTR-016.S5 — without an answer about the enemy there is no list.
     const answered = state.sources.some(({ loadedAt }) => loadedAt !== null)
-    return { rows: answered ? everybody.everybody(mine, role, enemy) : [], public: state }
+    return { rows: answered ? everybody.everybody(played, role, enemy) : [], public: state }
   }
 
   async function update(): Promise<void> {
@@ -358,7 +362,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
         rows: enemy ? counters.into(own, enemy) : [],
         hasPool: own.length > 0,
         public: await publicState(members, own),
-        general: enemy && (await generalCounters(base, own, role, enemy)),
+        general: enemy && (await generalCounters(base, role, enemy)),
       }
     },
 

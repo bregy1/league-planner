@@ -218,7 +218,7 @@ function everybody({ games = [] as Game[] } = {}) {
   // What Zed has against Ahri differs from what Ahri has against Zed, at OP.GG.
   const ofZed = [value(ZED, AHRI, -6, 3_000), value(ZED, LUX, -3, 4_000), value(ZED, LUX, -1, 500, 'lolalytics'), value(ZED, YASUO, 4, 900)]
   const all = counters({ games, stats, values: turnedRound(own, ofZed), results: 'all' })
-  return { rows: all.everybody([member(AHRI, 50, { games: 7 })], 'MIDDLE', ZED), own, stats }
+  return { rows: all.everybody(new Map([[AHRI.id, 7]]), 'MIDDLE', ZED), own, stats }
 }
 const rowOf = (rows: ReturnType<typeof everybody>['rows'], champion: Champion) => rows.find((row) => row.champion.id === champion.id)!
 
@@ -252,6 +252,6 @@ it('@spec CNTR-016.S2 a source that only the enemy has fills the gap, and no sou
 })
 
 it('@spec CNTR-016.S3 a champion of the player stands there also when few others play it in the role', () => {
-  const rows = counters({ stats: [stat(AHRI, 50), stat(YASUO, 50, 100)], results: 'all' }).everybody([member(YASUO, 50, { games: 3 })], 'MIDDLE', ZED)
+  const rows = counters({ stats: [stat(AHRI, 50), stat(YASUO, 50, 100)], results: 'all' }).everybody(new Map([[YASUO.id, 3]]), 'MIDDLE', ZED)
   expect(rows.map(({ champion, played }) => [champion.name, played])).toEqual([['Ahri', null], ['Yasuo', 3]])
 })

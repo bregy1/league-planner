@@ -102,8 +102,8 @@ export interface CounterInput {
 }
 
 /**
- * `values` with those of the enemy seen from the other side, for every champion that has none of that source against it
- * itself. A champion's own value goes first, so that it is the same wherever it is shown. spec: CNTR-016
+ * What the champions have against the enemy. Where a source knows nothing about that, what the enemy has against them is seen
+ * from the other side. A champion's own value goes first, so that it is the same wherever it is shown. spec: CNTR-016
  */
 export function turnedRound(values: StoredValue[], ofEnemy: StoredValue[]): StoredValue[] {
   const keyOf = ({ source, championId, role, opponentId }: StoredValue) => `${source} ${championId} ${role} ${opponentId}`
@@ -197,16 +197,15 @@ export function createCounters({ games, average, values, strength, notes, champi
     into,
 
     /**
-     * Every champion played in the role, and those of the player there, which are marked. For numbers of all players,
-     * so with `results` "all". spec: CNTR-016.S2, CNTR-016.S3, A-151
+     * Every champion played in the role, and those the player has played there, which are marked. `played`: these with the
+     * number of games. For numbers of all players, so with `results` "all". spec: CNTR-016.S2, CNTR-016.S3, A-151
      */
-    everybody(mine: PoolMember[], role: Role, enemy: Champion): GeneralRow[] {
-      const played = new Map(mine.map(({ champion, games }) => [champion.id, games]))
-      const others = strength.common(role).flatMap((id): PoolMember[] => {
+    everybody(played: ReadonlyMap<number, number>, role: Role, enemy: Champion): GeneralRow[] {
+      const listed = [...new Set([...strength.common(role), ...played.keys()])].flatMap((id): PoolMember[] => {
         const champion = names.get(id)
-        return champion && !played.has(id) ? [{ champion, role, games: 0, estimate: 50 }] : []
+        return champion ? [{ champion, role, games: 0, estimate: 50 }] : []
       })
-      return into([...mine, ...others], enemy).map((each) => ({ ...each, played: played.get(each.champion.id) ?? null }))
+      return into(listed, enemy).map((each) => ({ ...each, played: played.get(each.champion.id) ?? null }))
     },
   }
 }

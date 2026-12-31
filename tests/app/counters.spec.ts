@@ -668,6 +668,15 @@ test('@spec CNTR-016.S2 CNTR-016.S3 CNTR-016.S4 CNTR-016.S6 every champion of th
     const heading = list(page).locator('thead th').filter({ has: page.getByRole('button', { name: column, exact: true }) })
     await heading.getByRole('button').click()
     await expect(heading).toHaveAttribute('aria-sort', /ascending|descending/)
+    if (column === 'Champion') continue
+    // The rows really follow, and those without a number stand below.
+    const place = ['Champion', 'To expect', '', 'Matchup', 'All games in it', 'In general'].indexOf(column) - 1
+    const texts = await list(page).locator(`tbody tr td:nth-of-type(${place + 1})`).allTextContents()
+    const values = texts.map((text) => (/\d/.test(text) ? Number(text.replace(/[^\d.,-]/g, '').replace(',', '.')) : null))
+    const known = values.filter((value) => value !== null)
+    expect(values.slice(0, known.length)).toEqual(known)
+    const isRising = (await heading.getAttribute('aria-sort')) === 'ascending'
+    expect(known).toEqual(known.toSorted((a, b) => (isRising ? a - b : b - a)))
   }
   await list(page).locator('thead').getByRole('button', { name: 'Champion', exact: true }).click()
   const names = await listed(page).allTextContents()
@@ -677,7 +686,17 @@ test('@spec CNTR-016.S2 CNTR-016.S3 CNTR-016.S4 CNTR-016.S6 every champion of th
   await expect(label(page)).toHaveText('Own results included')
 })
 
-test('@spec CNTR-016.S4 with few public games a champion is none of the three at the top', async () => {
+test('@spec CNTR-016.S4 the highest champion of the list is none of the three at the top when its games are few', async () => {
+  const pairs: PublicPairs = [...PUBLIC, [ZEDS, MIDDLE, { [LUX]: [-60, -60], [VIKTOR]: [-4, -4], [AHRI]: [-3, -3], [LEBLANC]: [-2, -2] }]]
+  const { page } = await open({ pairs, more: { against: { [LUX]: 900 } } })
+  await part(page, 'General counters').click()
+  await expect(listed(page).first()).toHaveText('Lux')
+  const best = region(page, 'They picked').locator('.numbers > div')
+  await expect(best).toHaveCount(3)
+  await expect(region(page, 'They picked').locator('.numbers')).not.toContainText('Lux')
+})
+
+test('@spec CNTR-016.S4 without a champion with enough public games nobody stands at the top', async () => {
   const { page } = await open({ pairs: OF_ZED, more: { games: 900 } })
   await part(page, 'General counters').click()
   await expect(listed(page).first()).toHaveText('Lux')

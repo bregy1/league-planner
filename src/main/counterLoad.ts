@@ -132,7 +132,8 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, chan
     do {
       again = false
       const listed = new Map((await store.championList()).map((champion) => [champion.id, champion]))
-      if (listed.size === 0 || (!opened && (await wanted(strengths([]))).length === 0)) return
+      // `opened` comes last: somebody may open an enemy while the others are looked up.
+      if (listed.size === 0 || ((await wanted(strengths([]))).length === 0 && !opened)) return
       const byName = new Map([...listed.values()].map((champion) => [opggName(champion.name), champion.id]))
 
       await refresh(LIST, async () => {
@@ -221,10 +222,16 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, chan
       .catch((error: unknown) => {
         if (!current.signal.aborted) logError('counters', error)
       })
-      .finally(() => {
+      .finally((): Promise<void> | undefined => {
         stop = undefined
+        // Somebody asked after the last look, just before this.
+        if (again && !current.signal.aborted) {
+          start()
+          return done
+        }
         opened = undefined
         if (!current.signal.aborted) changed()
+        return undefined
       })
   }
 
