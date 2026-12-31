@@ -373,7 +373,7 @@
   "counter.seen.meaning": "So many public games are behind the matchup, from the source that has more of them.",
   "counter.games": "My games in it",
   "counter.games.meaning": "Your win rate in this matchup and in how many games, in the main role of your champion. Fewer than {{few}} games are grey, because they say little.",
-  "counter.games.record": "{{share}} of {{n}}",
+  "counter.games.of": "of {{n}}",
   "counter.skill": "Me on it",
   "counter.skill.meaning": "How well you play this champion: your estimate from the champion pool minus your average, in points.",
   "counter.general": "In general",

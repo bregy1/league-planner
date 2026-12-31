@@ -440,12 +440,14 @@ function roleAdvice(seat: Seat, options: Option[], theirs: Seat[]): RoleAdvice {
   const known = options.filter((option) => option.known)
   const [top] = known
   const best = top && atLeast(top.ahead, AHEAD) ? top : null
+  // Without an advice everything counts as close that is not clearly behind, so that nobody stands there alone.
+  const near = best ? TIE : AHEAD
   /** The enemy of the lane has picked, or it is known what they probably take, and there is no number for it. */
   const lacksLane = ({ against }: Option) => against.some(({ role, picked, expected, value }) => role === seat.role && (picked !== null || expected) && value === null)
   return {
     role: seat.role,
     best,
-    close: known.filter((option) => round(top!.value - option.value) < TIE),
+    close: known.filter((option) => round(top!.value - option.value) < near),
     options,
     contested: best !== null && theirs.some(({ likely }) => likely.some(({ champion }) => champion.id === best.champion.id)),
     missing: !seat.side ? 'player' : options.length === 0 ? 'games' : null,

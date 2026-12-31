@@ -63,7 +63,8 @@ export type PublicPairs = [champion: number, role: Role, edges: Record<number, [
 interface PublicOptions {
   ago?: number
   patch?: string
-  games?: number
+  /** The same for both sources, or one number for each. */
+  games?: number | [opgg: number, lolalytics: number]
   /** The champions of each role, the most played first. Without it all of them in every role. */
   played?: Partial<Record<Role, number[]>>
 }
@@ -72,15 +73,16 @@ export async function seedPublic(folder: string, pairs: PublicPairs, { ago = HOU
   if (!opened.ok) throw new Error(opened.problem)
   const { store } = opened
   const at = Date.now() - ago
-  const load = { askedAt: at, loadedAt: at, patch, games, missing: false, newerSince: null }
+  const counted = Array.isArray(games) ? games : [games, games]
+  const load = { askedAt: at, loadedAt: at, patch, games: counted[0]!, missing: false, newerSince: null }
   const stats = ROLES.flatMap((role) =>
     (played ? (played[role] ?? []) : ALL_CHAMPIONS.map(({ key }) => Number(key))).map((championId, i) => ({ role, championId, games: 10_000 - i * 100, wins: 5_000 - i * 50 })),
   )
   await store.savePublic({ ...load, source: 'opgg', championId: 0, role: 'TOP' }, { stats }, at)
   for (const [championId, role, edges] of pairs) {
     for (const [i, source] of (['opgg', 'lolalytics'] as const).entries()) {
-      const values = Object.entries(edges).map(([id, edge]) => ({ source, championId, role, opponentId: Number(id), opponentRole: role, games, edge: edge[i]! }))
-      await store.savePublic({ ...load, source, championId, role }, { values }, at)
+      const values = Object.entries(edges).map(([id, edge]) => ({ source, championId, role, opponentId: Number(id), opponentRole: role, games: counted[i]!, edge: edge[i]! }))
+      await store.savePublic({ ...load, games: counted[i]!, source, championId, role }, { values }, at)
     }
   }
   store.close()

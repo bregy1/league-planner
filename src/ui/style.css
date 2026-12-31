@@ -800,10 +800,6 @@ h1:focus-visible {
   border-color: #a9762f;
   border-style: dashed;
 }
-/* On the picture of a champion. */
-.hero .smurf.likely {
-  background: #0d1017;
-}
 /* An account beside the main one: quieter, and as high as the other label. spec: SCOUT-036.S2 */
 .smurf.more {
   color: var(--ink-dim);
@@ -1564,8 +1560,9 @@ h3 {
 .choosable:has([aria-current='true']) > :first-child {
   box-shadow: inset 3px 0 var(--accent);
 }
-/* A heading may take two lines, so that the note keeps some room. */
-.matchups thead th {
+/* A heading may take two lines, so that the rows keep some room. */
+.matchups thead th,
+.blindRates thead th {
   line-height: 1.1;
   text-wrap: balance;
   white-space: normal;

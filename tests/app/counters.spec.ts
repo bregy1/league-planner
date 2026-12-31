@@ -403,13 +403,22 @@ test('@spec CNTR-013.S1 CNTR-013.S2 CNTR-013.S3 CNTR-013.S4 CNTR-008.S4 with and
   await expect(cell(page, 'Ahri', 'total')).not.toHaveText(/^47[.,]3%$/)
 })
 
-test('@spec CNTR-013.S2 CNTR-013.S5 CNTR-013.S6 CNTR-013.S7 CNTR-005.S5 only my results, and how many games of everybody there are', async () => {
-  const { app, page } = await open()
+test('@spec CNTR-013.S2 CNTR-013.S5 CNTR-013.S6 CNTR-013.S7 CNTR-005.S5 STAT-026.S5 only my results, and how many games of everybody there are', async () => {
+  const { app, page } = await open({ more: { games: [7_000, 9_000] } })
   const columns = page.locator('table.matchups thead th')
-  // The source with more games in it: both have 9,000 here.
+  // The source with more games in it.
   await expect(columns.filter({ hasText: 'All games in it' })).toHaveCount(1)
   await expect(cell(page, 'Ahri', 'seen')).toHaveText(/^9\D?000$/)
+  // Played games have a colour, an estimate has none.
+  await expect(cell(page, 'Ahri', 'record').locator('.rate')).toHaveText(/^75%$/)
+  await expect(cell(page, 'Ahri', 'total').locator('.rate')).toHaveCount(0)
+  await expect(cell(page, 'Ahri', 'seen').locator('.rate')).toHaveCount(0)
 
+  // The hardest matchup first. That column is gone with my results alone, so it does not sort any more.
+  const matchup = columns.filter({ hasText: /^Matchup/ }).getByRole('button', { name: /^Matchup/ })
+  await matchup.click()
+  await matchup.click()
+  await expect(names(page)).toHaveText(['Syndra', 'Ahri', 'LeBlanc'])
   await results(page, 'Only my results').click()
   await expect(label(page)).toHaveText('Only my results')
   // Syndra never met Zed: no number, at the end, and not among the best.

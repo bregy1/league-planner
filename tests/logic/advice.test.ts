@@ -132,11 +132,14 @@ describe('no advice instead of bad advice', () => {
     expect([known(10, 0), known(9, 99_999), known(3, 100_000), known(2, 900_000)]).toEqual([true, false, true, false])
   })
 
-  it('@spec DRAFT-013.S1 a lead under 2 points is not advised', () => {
-    const us = { TOP: person('A', [...record('Gnar', 40, 21), ...record('Ornn', 40, 20)]) }
-    const role = roleOf(advise({ us }), 'TOP')
-    expect(role.best).toBeNull()
-    expect(namesOf(role.close)).toEqual(['Gnar', 'Ornn'])
+  it('@spec DRAFT-013 a lead under 2.5 points is not advised, and the one just behind is named', () => {
+    const leads = [21, 25, 26].map((wins) => {
+      const role = roleOf(advise({ us: { TOP: person('A', [...record('Gnar', 40, wins), ...record('Ornn', 40, 20)]) } }), 'TOP')
+      return { ahead: role.options[0]!.ahead, best: role.best?.champion.name ?? null, close: namesOf(role.close) }
+    })
+    expect(leads.map(({ ahead }) => Number(ahead.toFixed(1)))).toEqual([0.4, 2.1, 2.5])
+    expect(leads.map(({ best }) => best)).toEqual([null, null, 'Gnar'])
+    expect(leads.map(({ close }) => close)).toEqual([['Gnar', 'Ornn'], ['Gnar', 'Ornn'], ['Gnar']])
   })
 
   it('@spec DRAFT-013.S2 with one known champion left, it is the only close one', () => {
