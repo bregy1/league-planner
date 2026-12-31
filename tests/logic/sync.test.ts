@@ -285,7 +285,7 @@ it('@spec ACC-012.S2 a single broken match is given up too, but not during a sho
   }
   expect((await world.state()).sync).toMatchObject({ open: 0, unavailable: 1 })
   // There is a game, only Riot does not deliver it. So the app does not claim that there is none.
-  expect(await world.service.getOverview(ALL_GAMES, 20)).toEqual({ kind: 'empty', reason: 'notLoaded' })
+  expect(await world.service.getOverview(ALL_GAMES, 20)).toMatchObject({ kind: 'empty', reason: 'notLoaded' })
 })
 
 it('@spec ACC-001.S1 ACC-013.S2 a match shared with another own account does not hide older ones', async () => {
@@ -317,12 +317,12 @@ it('@spec STAT-006.S4 ACC-002.S3 a wrong region can be corrected by adding the a
   play(player, 5)
   const wrong = await world.service.addAccount('Rowan#EUW', 'na1')
   await world.idle()
-  expect(await world.service.getOverview(ALL_GAMES, 20)).toEqual({ kind: 'empty', reason: 'noGames' })
+  expect(await world.service.getOverview(ALL_GAMES, 20)).toMatchObject({ kind: 'empty', reason: 'noGames' })
   await world.service.removeAccount(wrong.ok ? wrong.id : '')
   world.riot.fault = (_host, path) => (path.includes('/ids') ? { status: 503 } : undefined)
   await world.add('Rowan#EUW')
   // The app has not looked in the right region yet, so it does not claim that there are no games.
-  expect(await world.service.getOverview(ALL_GAMES, 20)).toEqual({ kind: 'empty', reason: 'notLoaded' })
+  expect(await world.service.getOverview(ALL_GAMES, 20)).toMatchObject({ kind: 'empty', reason: 'notLoaded' })
   world.riot.fault = undefined
   await world.update()
   expect((await world.state()).accounts).toMatchObject([{ region: 'euw1', rank: { tier: 'GOLD' } }])

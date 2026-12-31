@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { QUESTIONS } from '../../src/core/draft'
 import { addAccount, firstKey, GOOD_KEY, launch, newFolder, showStatistics, startFakeRiot, updated } from './helpers'
 import { withGames } from './seed'
-import { ask, cardOf, newTeam, openPart, openTeamPage, playersOf, say, seedKits, seedTeams, teamRow, withSeed, choosePeriod } from './teamSeed'
+import { ask, cardOf, champions, newTeam, openPart, openTeamPage, playersOf, record, say, seedKits, seedTeams, teamRow, withSeed, choosePeriod } from './teamSeed'
 
 /** Every text whose contrast with its background is below 4.5 : 1. */
 function lowContrast(page: Page) {
@@ -120,7 +120,7 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 every page works by key
 
   await addAccount(page, 'Birke#EUW')
   await updated(page)
-  await expect(page.getByRole('region', { name: 'Key numbers' })).toContainText(/last 20: .*[+-]\d/)
+  await expect(record(page)).toHaveText(/^\d+ wins–\d+ losses/)
   await check('overview')
   // Wins and losses, and better and worse, also without colour.
   for (const mark of await page.locator('.result').allTextContents()) expect(mark).toMatch(/^[WL]$/)
@@ -135,6 +135,10 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 every page works by key
   await page.keyboard.press('Enter')
   await expect(page.getByRole('region', { name: 'Game length' })).toBeVisible()
   await check('champion')
+  await page.getByRole('region', { name: 'Key numbers' }).getByRole('button', { name: 'Win rate' }).focus()
+  await expect(page.getByRole('tooltip')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('tooltip')).toHaveCount(0)
   // The bars and dots only repeat what the numbers say.
   await expect(page.getByRole('region', { name: 'Game length' })).toContainText(/\d+–\d+%/)
   await page.getByRole('button', { name: 'Back', exact: true }).focus()
@@ -254,10 +258,6 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 every page works by key
   expect(menu.low).toEqual([])
   await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: 'Remove', exact: true })).toBeHidden()
-  await page.getByRole('region', { name: 'Key numbers' }).getByRole('button', { name: 'Win rate' }).focus()
-  await expect(page.getByRole('tooltip')).toBeVisible()
-  await page.keyboard.press('Escape')
-  await expect(page.getByRole('tooltip')).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Settings' }).focus()
   await page.keyboard.press('Enter')
@@ -315,7 +315,7 @@ for (const sizes of [WIDE, NARROW]) test(`the pages fit into the window: ${sizes
         await page.getByRole('group', { name: 'Area' }).getByRole('button', { name: 'Solo', exact: true }).click()
         await page.getByRole('button', { name: 'Profile', exact: true }).click()
       }
-      if (step === 'champion') await page.getByRole('region', { name: 'Most played' }).locator('button.champion').first().click()
+      if (step === 'champion') await champions(page).locator('button.champion').first().click()
       if (step === 'duo') await page.getByLabel('Kind of opponent').selectOption('Duo')
       if (step === 'any') await page.getByLabel('Kind of opponent').selectOption('Any enemy')
       if (step === 'statistics') await page.getByRole('button', { name: 'Statistics', exact: true }).click()
@@ -417,7 +417,7 @@ async function contrastOnPicture(page: Page) {
         return { text, ratio: (light((color.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number)) + 0.05) / (brightest + 0.05) }
       })
       // Beside the texts the picture itself must be there, or this test would prove nothing.
-      const right = canvas.getImageData(image.width - 60, 90, 1, 1).data
+      const right = canvas.getImageData(image.width - 60, 70, 1, 1).data
       for (const element of document.querySelectorAll<HTMLElement>('.hero *')) element.style.color = ''
       return { result, picture: light([right[0]!, right[1]!, right[2]!]) }
     },
@@ -426,12 +426,12 @@ async function contrastOnPicture(page: Page) {
 }
 
 test('@spec NFR-ACC-001.S1 STAT-021 the key numbers can be read on an all white picture', async () => {
-  const { app, page, players, stop } = await withGames(Array.from({ length: 45 }, (_, i) => ({ win: i % 3 > 0, championId: 103, gold: i % 2 ? -700 : 200, minutes: i < 5 ? 14 : 30 })))
+  const { app, page, stop } = await withGames(Array.from({ length: 45 }, (_, i) => ({ win: i % 3 > 0, championId: 103, gold: i % 2 ? -700 : 200, minutes: i < 5 ? 14 : 30 })))
   await expect.poll(() => page.locator('.artwork').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
   for (const width of [1920, 1280, 960]) {
     await app.evaluate(({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0]!.setContentSize(width, 800), width)
     for (const name of ['Profile', 'Ahri', 'Champion pool', 'Counter pick']) {
-      if (name === 'Ahri') await page.locator('.most button.champion').first().click()
+      if (name === 'Ahri') await champions(page).locator('button.champion').first().click()
       else await page.getByRole('navigation').getByRole('button', { name, exact: true }).click()
       // Afterwards it stays as it was left (CNTR-006.S5).
       if (name === 'Counter pick' && width === 1920) await page.locator('.often button').first().click()
@@ -442,18 +442,6 @@ test('@spec NFR-ACC-001.S1 STAT-021 the key numbers can be read on an all white 
       expect(result.length, name).toBeGreaterThan(5)
       expect(result.filter(({ ratio }) => ratio < 4.5), `${name} at ${width}`).toEqual([])
     }
-  }
-  // The highest rank lies on the picture as well.
-  players[0]!.rank = { tier: 'IRON', rank: 'IV', leaguePoints: 12 }
-  await page.getByRole('navigation').getByRole('button', { name: 'Profile', exact: true }).click()
-  await page.getByRole('button', { name: 'Update' }).click()
-  await expect(page.getByRole('region', { name: 'Highest rank' })).toContainText('Iron IV', { timeout: 15_000 })
-  for (const width of [1920, 1280, 960]) {
-    await app.evaluate(({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0]!.setContentSize(width, 800), width)
-    await page.waitForTimeout(200)
-    const { result } = await contrastOnPicture(page)
-    expect(result.map(({ text }) => text)).toContain('Iron IV')
-    expect(result.filter(({ ratio }) => ratio < 4.5), `highest rank at ${width}`).toEqual([])
   }
   await stop()
 })

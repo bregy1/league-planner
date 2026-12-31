@@ -1,7 +1,6 @@
 import { countSeasons } from '../core/seasons'
-import { QUEUES, ROLES, sameRiotId, type Role } from '../core/match'
+import { ROLES, sameRiotId, seasonAt, type Role } from '../core/match'
 import type { RegionId } from '../core/regions'
-import { playedGames } from '../core/played'
 import { canBeSent, cleanKey, keyEnd, parseRiotId, patchName, withState } from '../core/rules'
 import {
   afterLane,
@@ -10,11 +9,11 @@ import {
   filterGames,
   groupGames,
   kda,
-  keyNumbers,
   matchups,
   perMinute,
   sortGroups,
   type Game,
+  type OtherGame,
 } from '../core/stats'
 import { matchupsOf as pairsOf } from '../core/advice'
 import { blindOf, blindRates } from '../core/blind'
@@ -66,6 +65,8 @@ import type { Riot, RiotAccount } from '../sources/riot'
 import type { CounterLoad, Wanted, WantedPartner } from './counterLoad'
 import type { KeyStore } from './keyStore'
 import type { LaneLoad } from './laneLoad'
+import type { NormalLoad } from './normalLoad'
+import type { PastLoad } from './pastLoad'
 import { enemiesInOrder, isOwnShown, knownChampions, membersOfTeam, oftenPlayed, outstanding, playedMost, playerOfRole, withSolo, type RecordedAccount, type Member } from './roster'
 import type { Sync } from './sync'
 import type { TeamLoad } from './teamLoad'
@@ -154,13 +155,15 @@ interface Parts {
   laneLoad: Pick<LaneLoad, 'open' | 'isAsking'>
   /** Stood still while something is written that it writes as well. A profile also asks what is still to come. */
   teamLoad?: Pick<TeamLoad, 'start' | 'stop' | 'state'>
+  pastLoad: Pick<PastLoad, 'open' | 'stateOf'>
+  normalLoad: Pick<NormalLoad, 'load' | 'cancel' | 'state'>
   clock: Clock
   locale(): string
   /** Called when something changed that the screens show. */
   changed(): void
 }
 
-export function createService({ store, keys, riot, sync, dataDragon, counterLoad, laneLoad, teamLoad, clock, locale, changed }: Parts) {
+export function createService({ store, keys, riot, sync, dataDragon, counterLoad, laneLoad, teamLoad, pastLoad, normalLoad, clock, locale, changed }: Parts) {
   const shownAccounts = async () => (await store.accounts()).filter(isOwnShown)
 
   const playerOf = async (id: string) => (await store.teams.list()).flatMap(({ players }) => players).find((player) => player.id === id)
@@ -176,6 +179,8 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
     const accounts = player.me ? await shownAccounts() : player.accounts
     return accounts.map((account) => ({ ...account, selected: !of.off.includes(account.id) }))
   }
+
+  const tickedOf = async (of?: ProfileChoice | null) => (await accountsOf(of)).filter((account) => account.selected)
 
   const lookUp = createLookUp({ store, riot, clock, changed })
 
@@ -296,44 +301,60 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
       changed()
     },
 
-    /** spec: STAT-001 to STAT-009, STAT-011, STAT-020 */
-    async getOverview(filters: Filters, recentGames: number, of?: ProfileChoice | null): Promise<Overview> {
-      /** spec: STAT-033.S4 — also without a game, as in the first days of a season. */
-      const ticked = (await accountsOf(of)).filter((account) => account.selected).map(({ id }) => id)
-      const history = rankHistory(await store.seenRanks(), ticked, filters.queue, await store.currentSeason())
+    /** spec: STAT-001, STAT-002, STAT-005 to STAT-008, STAT-011, STAT-035, STAT-036 */
+    async getOverview(filters: Filters, recentGames: number, of?: ProfileChoice | null, withNormals = false): Promise<Overview> {
+      const accounts = await tickedOf(of)
+      const ticked = accounts.map(({ id }) => id)
+      const season = await store.currentSeason()
       // spec: STAT-007.S5
-      const found = await select({ ...filters, role: null }, of)
-      /** spec: STAT-029 — of the period, whatever queue the page shows: the box has its own switch. */
-      const played = async () => {
-        const ids = (await accountsOf(of)).filter((account) => account.selected).map(({ id }) => id)
-        const chosen = { period: filters.period, queue: null, role: null }
-        return playedGames(filterGames(await store.games(ids), chosen, clock.now(), await store.currentSeason()), filters.period, clock.now())
+      const chosen = { ...filters, role: null }
+      const byQueue = { all: 0, solo: 0, flex: 0, fives: 0, tournament: 0 }
+      for (const { queue } of filterGames(await store.games(ticked), { ...chosen, queue: null }, clock.now(), season)) {
+        byQueue.all++
+        byQueue[queue]++
       }
-      const seen = history && { history }
-      if (found.kind === 'empty') return found.reason === 'filtered' ? { ...found, played: await played(), ...seen } : { ...found, ...seen }
+      /** Also without a game, as in the first days of a season. spec: STAT-037.S1 — several accounts have no history together. */
+      const one = accounts.length === 1 ? accounts[0]! : null
+      const history = one && rankHistory(await store.seenRanks(), one.id, filters.queue, season ?? seasonAt(clock.now()), await store.pastRanks(one.id))
+      const past = one && !one.notFound && (await pastLoad.stateOf(one))
+      const always = { byQueue, ...(history && { history }), ...(past && { past }) }
+      const found = await select(chosen, of)
+      if (found.kind === 'empty') return { ...found, ...always }
       const { scope, games, accountIds } = found
-      const champions = sortGroups(groupGames(games, 'champion'), 'games', true, ({ champion }) => champion!.name)
-      const split = (grouping: 'queue' | 'role', order: readonly string[]) => {
-        const groups = groupGames(games, grouping)
-        return order.flatMap((name) => groups.find(({ key }) => key === name) ?? [])
-      }
+      const mostPlayed = sortGroups(groupGames(games, 'champion'), 'games', true, ({ champion }) => champion!.name)
+      const mastery = await store.mastery(accountIds)
+      const played = new Set(mostPlayed.map(({ champion }) => champion!.id))
+      const wins = games.filter(({ win }) => win).length
+      // spec: STAT-034.S2, STAT-034.S4 — next to the games that count, and in no number.
+      const normals = withNormals && filters.queue === null
+      const aside = normals ? filterGames(await store.otherGames(accountIds), chosen, clock.now(), season) : []
+      const listed = aside.length > 0 ? [...games, ...aside].sort((a, b) => b.startedAt - a.startedAt) : games
       return {
         kind: 'numbers',
         ...scope,
-        ...keyNumbers(games),
-        ...seen,
-        mostPlayed: champions,
-        mastery: Object.fromEntries(await store.mastery(accountIds)),
-        queues: split('queue', QUEUES),
-        roles: split('role', ROLES),
-        played: await played(),
-        recent: games.slice(0, recentGames).map(toRecentGame),
+        ...always,
+        wins,
+        losses: games.length - wins,
+        mostPlayed,
+        mastery: Object.fromEntries(mastery),
+        unplayed: filters.queue ? [] : (await store.champions()).filter(({ id }) => mastery.get(id) && !played.has(id)),
+        roles: sortGroups(groupGames(games, 'role').filter(({ key }) => key !== ''), 'games', true, ({ key }) => String(ROLES.indexOf(key as Role))),
+        recent: listed.slice(0, recentGames).map(toRecentGame),
+        listed: listed.length,
+        ...(normals && { normals: await normalLoad.state(accounts) }),
       }
     },
 
+    /** spec: ACC-017 */
+    loadNormals: async (of?: ProfileChoice | null) => normalLoad.load(await tickedOf(of)),
+    stopNormals: async (of?: ProfileChoice | null) => normalLoad.cancel(await tickedOf(of)),
+
+    /** spec: STAT-030.S2, STAT-030.S3 */
+    loadPastRanks: (accountId: string, again: boolean) => pastLoad.open(accountId, again),
+
     /** spec: STAT-032.S1, STAT-032.S7 — whatever is filtered at the moment. */
     async getSeasons(of?: ProfileChoice | null): Promise<Seasons> {
-      const ids = (await accountsOf(of)).filter((account) => account.selected).map(({ id }) => id)
+      const ids = (await tickedOf(of)).map(({ id }) => id)
       return { current: await store.currentSeason(), seasons: countSeasons(await store.games(ids)) }
     },
 
@@ -616,7 +637,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
           await store.changeAccount(id, { ...found, ...moved, ...back }, now)
           if (same.region !== region) {
             await store.saveRanks(id, {}, now)
-            await store.forgetMastery(id, now)
+            await store.forgetPlayer(id, now)
           }
           await store.moveAccount(id, (await shownAccounts()).length - 1, now)
         }
@@ -639,7 +660,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
       return whileStill(teamLoad, async (): Promise<AddResult> => {
         await store.changeAccount(id, { ...found, nameCheckedAt: clock.now(), notFound: false }, clock.now())
         // It may be another player now.
-        await store.forgetMastery(id, clock.now())
+        await store.forgetPlayer(id, clock.now())
         await merge((await store.allAccounts()).filter((row) => isSame(row, account.region, found)), id)
         await store.fillLevels(clock.now())
         sync.start(id)
@@ -805,12 +826,16 @@ function toAccount({ id, name, tag, region, selected, notFound, ranks, level, ic
   return { id, name, tag, region, selected, notFound, rank: ranks.solo ?? null, ranks, level, icon, solo, queues }
 }
 
-function toRecentGame({ seconds, patch: _patch, cs, vision, ...row }: Game): RecentGame {
+function toRecentGame({ seconds, patch: _patch, cs, vision, ...row }: Game | OtherGame): RecentGame {
+  const arena = row.queue === 'arena'
   return {
     ...row,
     kda: kda(row.kills, row.deaths, row.assists),
-    cs: perMinute(cs, seconds),
-    vision: perMinute(vision, seconds),
+    place: 'place' in row ? row.place : null,
+    // spec: STAT-034.S3 — Arena has no lanes and no minions, and only Summoner's Rift has wards.
+    ...(arena && { role: null, opponent: null }),
+    cs: arena ? null : perMinute(cs, seconds),
+    vision: arena || row.queue === 'aram' ? null : perMinute(vision, seconds),
   }
 }
 

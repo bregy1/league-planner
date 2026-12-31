@@ -7,8 +7,8 @@ import type { RegionId } from '../core/regions'
 import { parseRiotId } from '../core/rules'
 import { isDay, type TeamInput, type TeamKind, type TeamMatch } from '../core/team'
 import { removeAnalysesOf } from './ask'
-import { moveSeen, withRanks, type AccountRow } from './ranks'
-import { account, accountRank, fixture, mastery, match, matchCourse, matchPlayer, matchRaw, rankSeen, syncJob, team, teamAccount, teamPlayer } from './schema'
+import { movePast, moveSeen, withRanks, type AccountRow } from './ranks'
+import { account, accountRank, fixture, mastery, match, matchCourse, matchPlayer, matchRaw, pastRank, rankSeen, syncJob, team, teamAccount, teamPlayer } from './schema'
 
 type Db = ReturnType<typeof drizzle>
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
@@ -140,6 +140,7 @@ export function createTeamStore(db: Db, changed: () => void, season: () => numbe
     tx.delete(mastery).where(inArray(mastery.accountId, unused)).run()
     tx.delete(accountRank).where(inArray(accountRank.accountId, unused)).run()
     tx.delete(rankSeen).where(inArray(rankSeen.accountId, unused)).run()
+    tx.delete(pastRank).where(inArray(pastRank.accountId, unused)).run()
     tx.delete(syncJob).where(inArray(syncJob.accountId, unused)).run()
     tx.delete(account).where(inArray(account.id, unused)).run()
     deleteUnused(tx, [...played, ...listed].map(({ id }) => id))
@@ -300,7 +301,10 @@ export function createTeamStore(db: Db, changed: () => void, season: () => numbe
         tx.delete(accountRank).where(eq(accountRank.accountId, oldId)).run()
         // spec: STAT-033 — the same person: what was seen stays.
         moveSeen(tx, oldId, newId)
+        movePast(tx, oldId, newId)
         tx.delete(syncJob).where(eq(syncJob.accountId, oldId)).run()
+        // spec: ACC-017
+        if (old.normalsWanted > next.normalsWanted) tx.update(account).set({ normalsWanted: old.normalsWanted, normalsEnd: false, updatedAt: at }).where(eq(account.id, newId)).run()
         tx.delete(account).where(eq(account.id, oldId)).run()
         // An own account that got matches this way has to be looked at from the start, or older ones would never come.
         if (next.own && moved.changes > 0) tx.update(account).set({ checkedAt: null, updatedAt: at }).where(eq(account.id, newId)).run()

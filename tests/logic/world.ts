@@ -4,10 +4,12 @@ import { join } from 'node:path'
 import { vi } from 'vitest'
 import type { DatedKit } from '../../src/core/kits'
 import { openStore } from '../../src/data/store'
-import { createCounterLoad } from '../../src/main/counterLoad'
+import { createCounterLoad, PAUSE } from '../../src/main/counterLoad'
 import { createKeyStore, type Cipher } from '../../src/main/keyStore'
 import { createKitLoad } from '../../src/main/kitLoad'
 import { createLaneLoad } from '../../src/main/laneLoad'
+import { createNormalLoad } from '../../src/main/normalLoad'
+import { createPastLoad } from '../../src/main/pastLoad'
 import { allPartners, createService, wantedCounters, wantedLanes } from '../../src/main/service'
 import { createSynergies, keepPairs } from '../../src/main/synergies'
 import { createSync } from '../../src/main/sync'
@@ -15,6 +17,7 @@ import { createTeamLoad } from '../../src/main/teamLoad'
 import { COMMUNITY_DRAGON_URL, createCommunityDragon } from '../../src/sources/communityDragon'
 import { createDataDragon, DATA_DRAGON_URL } from '../../src/sources/dataDragon'
 import { onlyKnownSources, type Fetch } from '../../src/sources/http'
+import { createTurn } from '../../src/sources/limiter'
 import { createLolalytics, LOLALYTICS_URL } from '../../src/sources/lolalytics'
 import { createMetabot, METABOT_URL } from '../../src/sources/metabot'
 import { createOpgg, OPGG_URL } from '../../src/sources/opgg'
@@ -110,9 +113,10 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
     }
     const guarded = onlyKnownSources(fetch, [...RIOT_ORIGINS, DATA_DRAGON_URL, OPGG_URL, LOLALYTICS_URL, COMMUNITY_DRAGON_URL, METABOT_URL])
     const client = createRiot({ fetch: guarded, clock, paused: changed })
+    const opgg = createOpgg(guarded, 'Planner/1.0', OPGG_URL, createTurn(clock, PAUSE))
+    const pastLoad = createPastLoad({ store, opgg, clock, changed })
     const counterLoad = createCounterLoad({
-      ...{ store, clock, changed },
-      opgg: createOpgg(guarded, 'Planner/1.0'),
+      ...{ store, clock, changed, opgg },
       lolalytics: createLolalytics(guarded, 'Planner/1.0'),
       wanted: (strength) => wantedCounters(store, strength, clock.now()),
       partners: (strength) => allPartners(store, strength, clock.now()),
@@ -124,6 +128,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
     }
     const sync = createSync({ store, riot: client, clock, changed, finished: () => finished() })
     const teamLoad = createTeamLoad({ store, riot: client, sync, clock, changed })
+    const normalLoad = createNormalLoad({ store, riot: client, sync, teamLoad, clock, changed })
     const communityDragon = createCommunityDragon(guarded, 'Planner/1.0')
     const kitLoad = createKitLoad({ store, communityDragon, sync, counterLoad, clock, shipped, changed })
     const laneLoad = createLaneLoad({ store, metabot: createMetabot(guarded, 'Planner/1.0'), sync, counterLoad, clock, wanted: () => wantedLanes(store, clock.now()), changed })
@@ -132,6 +137,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
       if (withKits) kitLoad.start()
       if (withLanes) laneLoad.start()
       if (withTeams) teamLoad.start()
+      normalLoad.start()
     }
     const service = createService({
       store,
@@ -161,11 +167,13 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
       },
       // Only asked what is still to come, as on a profile.
       teamLoad: { start: () => {}, stop: async () => {}, state: teamLoad.state },
+      pastLoad,
+      normalLoad,
       clock,
       locale: () => 'de-CH',
       changed,
     })
-    return { store, sync, service, synergies, counterLoad, teamLoad, kitLoad, laneLoad, riotClient: client }
+    return { store, sync, service, synergies, counterLoad, teamLoad, kitLoad, laneLoad, pastLoad, normalLoad, riotClient: client }
   }
 
   const world = {
@@ -210,7 +218,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
     async idle(withGold = true) {
       for (;;) {
         const { running, gold } = await world.sync.state()
-        if (!running && !(withGold && gold) && !world.counterLoad.isRunning() && !world.counterLoad.isLoadingPairs() && !world.teamLoad.isRunning() && !world.kitLoad.isRunning() && !world.laneLoad.isRunning()) return
+        if (!running && !(withGold && gold) && !world.counterLoad.isRunning() && !world.counterLoad.isLoadingPairs() && !world.teamLoad.isRunning() && !world.normalLoad.isRunning() && !world.kitLoad.isRunning() && !world.laneLoad.isRunning()) return
         await new Promise((done) => setTimeout(done, 1))
       }
     },
@@ -230,7 +238,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
     },
     /** Like closing the app and opening it again. */
     async restart(withGold = true) {
-      await Promise.all([world.sync.stop(), world.counterLoad.stop(), world.teamLoad.stop(), world.kitLoad.stop(), world.laneLoad.stop()])
+      await Promise.all([world.sync.stop(), world.counterLoad.stop(), world.teamLoad.stop(), world.normalLoad.stop(), world.kitLoad.stop(), world.laneLoad.stop()])
       world.store.close()
       Object.assign(world, start())
       await world.service.open()
@@ -238,7 +246,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
       await world.idle(withGold)
     },
     async close() {
-      await Promise.all([world.sync.stop(), world.counterLoad.stop(), world.teamLoad.stop(), world.kitLoad.stop(), world.laneLoad.stop()])
+      await Promise.all([world.sync.stop(), world.counterLoad.stop(), world.teamLoad.stop(), world.normalLoad.stop(), world.kitLoad.stop(), world.laneLoad.stop()])
       world.store.close()
     },
   }

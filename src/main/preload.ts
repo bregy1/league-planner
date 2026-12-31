@@ -5,7 +5,10 @@ const api: Api = {
   getState: () => ipcRenderer.invoke('getState'),
   submitKey: (input) => ipcRenderer.invoke('submitKey', input),
   openRiotPage: () => ipcRenderer.invoke('openRiotPage'),
-  getOverview: (filters, recentGames, of) => ipcRenderer.invoke('getOverview', filters, recentGames, of ?? null),
+  getOverview: (filters, recentGames, of, normals) => ipcRenderer.invoke('getOverview', filters, recentGames, of ?? null, normals ?? false),
+  loadNormals: (of) => ipcRenderer.invoke('loadNormals', of ?? null),
+  stopNormals: (of) => ipcRenderer.invoke('stopNormals', of ?? null),
+  loadPastRanks: (...input) => ipcRenderer.invoke('loadPastRanks', ...input),
   getStatistics: (...input) => ipcRenderer.invoke('getStatistics', ...input),
   getChampion: (filters, championId, opponents, recentGames, of) =>
     ipcRenderer.invoke('getChampion', filters, championId, opponents, recentGames, of ?? null),

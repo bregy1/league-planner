@@ -65,6 +65,7 @@ const matchAnswer = z.object({
           // A match is worth having without it.
           summonerLevel: z.number().int().optional().catch(undefined),
           profileIcon: z.number().int().nonnegative().optional().catch(undefined),
+          placement: z.number().int().nonnegative().optional().catch(undefined),
           gameEndedInEarlySurrender: z.boolean().optional(),
         }),
       )
@@ -144,6 +145,8 @@ export function readMatch(text: string): Match {
       level: player.summonerLevel || null,
       // 0 is an icon like the others.
       icon: player.profileIcon ?? null,
+      // 0 in every game without places.
+      place: player.placement || null,
     })),
   }
 }
@@ -289,6 +292,8 @@ export function createRiot({ fetch, clock, paused, address = riotAddress }: Part
       rejected = false
     },
     isRejected: () => rejected,
+    /** There is a key, and Riot did not refuse it. */
+    canAsk: () => key !== null && !rejected,
     /** The time until which Riot asked to wait, or null. */
     waitingUntil: () => (pausedUntil > clock.now() ? pausedUntil : null),
     /** How long until the next match or course may be loaded, in milliseconds. */
@@ -326,8 +331,7 @@ export function createRiot({ fetch, clock, paused, address = riotAddress }: Part
       const answer = check(masteries, await ask(region, path, options))
       return answer.map(({ championId, championPoints }) => ({ championId, points: championPoints }))
     },
-    /** One page of the ranked matches of a player, newest first. */
-    /** `from` and `to` in milliseconds. */
+    /** One page of the ranked matches of a player, newest first. `from` and `to` in milliseconds. */
     async rankedMatches(region: RegionId, puuid: string, start: number, options?: Options, { from, to }: { from?: number; to?: number } = {}): Promise<string[]> {
       const since = (from === undefined ? '' : `&startTime=${Math.floor(from / 1000)}`) + (to === undefined ? '' : `&endTime=${Math.floor(to / 1000)}`)
       const query = `type=ranked&start=${start}&count=${LIST_SIZE}${since}`
@@ -337,6 +341,11 @@ export function createRiot({ fetch, clock, paused, address = riotAddress }: Part
     /** spec: ACC-009.S4 — one page of the games with a tournament code, newest first. The ranked list does not have them. */
     async tournamentList(region: RegionId, puuid: string, start: number, options?: Options): Promise<string[]> {
       const path = `/lol/match/v5/matches/by-puuid/${encodeURIComponent(puuid)}/ids?type=tourney&start=${start}&count=${LIST_SIZE}`
+      return check(list, await ask(regionOf(region).cluster, path, options))
+    },
+    /** spec: ACC-017 — one page of all matches of a player, newest first, whatever was played. */
+    async everyMatch(region: RegionId, puuid: string, start: number, options?: Options): Promise<string[]> {
+      const path = `/lol/match/v5/matches/by-puuid/${encodeURIComponent(puuid)}/ids?start=${start}&count=${LIST_SIZE}`
       return check(list, await ask(regionOf(region).cluster, path, options))
     },
     /** spec: MATCH-009 — games with a tournament code that began in this time, in milliseconds. */

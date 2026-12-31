@@ -1,4 +1,4 @@
-import { findPlayer, nextMatch, oldestMatch, regionOfMatch, serverOf } from '../core/match'
+import { findPlayer, nextMatch, oldestMatch, regionOfMatch, serverOf, type Match } from '../core/match'
 import { regionOf, type Cluster, type RegionId } from '../core/regions'
 import type { Problem, SyncState } from '../core/types'
 import type { AccountRow, CourseRow, Link, Store } from '../data/store'
@@ -45,6 +45,39 @@ interface Parts {
   changed(): void
   /** Called when all matches are loaded, or as far as it is possible now. */
   finished?(): void
+}
+
+function linksTo(match: Match, accounts: AccountRow[]): Link[] {
+  return accounts.flatMap((account) => {
+    const player = findPlayer(match, account)
+    return player ? [{ accountId: account.id, number: player.number }] : []
+  })
+}
+
+/**
+ * Asks for a match unless it is stored already, and links it to the accounts in it. Returns when it was played.
+ * `ask` gets the region where it is.
+ */
+export async function loadMatch(store: Store, matchId: string, wantedBy: AccountRow[], ask: (region: RegionId) => Promise<string>, clock: Clock): Promise<number> {
+  /** Whether everybody who asked for it was found. */
+  const complete = (links: Link[]) => wantedBy.every(({ id }) => links.some((link) => link.accountId === id))
+  const stored = await store.rawMatch(matchId)
+  if (stored !== null) {
+    const match = readMatch(stored)
+    // Everybody in it, as for a new one: a team may have stored it, and a removed own account may have played in it.
+    const links = linksTo(match, await store.allAccounts())
+    if (complete(links)) {
+      await store.linkMatch(matchId, links, clock.now())
+      return match.startedAt
+    }
+  }
+  const answer = await ask(regionOfMatch(matchId, wantedBy[0]!.region))
+  const match = readMatch(answer)
+  // Accounts of teams as well, so that their matches are not asked for again.
+  const links = linksTo(match, await store.allAccounts())
+  if (match.id !== matchId || !complete(links)) throw new SourceError('unexpected')
+  await store.saveMatch(match, answer, links, clock.now())
+  return match.startedAt
 }
 
 /** spec: ACC-008 to ACC-014 — the update queue. One request at a time, so the newest match always comes first. */
@@ -136,7 +169,7 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
       fresh.push(...page.filter((id) => !known.has(id)))
       if (page.length < LIST_SIZE || (account.sideListedAt !== null && known.has(page.at(-1)!))) break
     }
-    await store.addJobs(accountId, fresh, clock.now(), true)
+    await store.addJobs(accountId, fresh, clock.now(), 'tournament')
     if (fresh.length > 0) logStep('update', 'listed', { account: await numberOfAccount(accountId), new: fresh.length })
     return true
   }
@@ -148,31 +181,6 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
     await store.changeAccount(accountId, { masteryAt: clock.now() }, clock.now())
     await store.saveMastery(accountId, await riot.mastery(account.region, account.puuid, { once: true, signal }), clock.now())
     return true
-  }
-
-  /** Fetches a match unless it is stored already, and links it to the own accounts in it. */
-  async function load(matchId: string, wantedBy: AccountRow[], signal: AbortSignal): Promise<number> {
-    /** Whether everybody who asked for it was found. */
-    const complete = (links: Link[]) => wantedBy.every(({ id }) => links.some((link) => link.accountId === id))
-    const stored = await store.rawMatch(matchId)
-    if (stored !== null) {
-      const match = readMatch(stored)
-      // Everybody in it, as for a new one: a team may have stored it, and a removed own account may have played in it.
-      const links = linksTo(match, await store.allAccounts())
-      if (complete(links)) {
-        await store.linkMatch(matchId, links, clock.now())
-        return match.startedAt
-      }
-    }
-    const answer = await riot.match(regionOfMatch(matchId, wantedBy[0]!.region), matchId, { signal })
-    const match = readMatch(answer)
-    // Accounts of teams as well, so that their matches are not asked for again.
-    const links = linksTo(match, await store.allAccounts())
-    if (match.id !== matchId || !complete(links)) {
-      throw new SourceError('unexpected')
-    }
-    await store.saveMatch(match, answer, links, clock.now())
-    return match.startedAt
   }
 
   async function loadCourse(region: RegionId, matchId: string, signal: AbortSignal): Promise<void> {
@@ -197,13 +205,6 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
     if (matches.length > 0) return matches
     const courses = await store.courses(accounts.map(({ id }) => id))
     return open(courses.filter(({ state }) => state === 'open'), 'course')
-  }
-
-  function linksTo(match: ReturnType<typeof readMatch>, accounts: AccountRow[]): Link[] {
-    return accounts.flatMap((account) => {
-      const player = findPlayer(match, account)
-      return player ? [{ accountId: account.id, number: player.number }] : []
-    })
   }
 
   async function work(current: Run): Promise<void> {
@@ -313,7 +314,7 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
       tried.add(keyOf(job))
       const goOn = await attempt(async () => {
         if (kind === 'course') return loadCourse(region, matchId, signal)
-        const startedAt = await load(matchId, wantedBy, signal)
+        const startedAt = await loadMatch(store, matchId, wantedBy, (server) => riot.match(server, matchId, { signal }), clock)
         if (!probing) lastLoaded.set(serverOf(matchId), startedAt)
       }, job)
       if (!goOn) return countFaults()
@@ -323,6 +324,8 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
   return {
     /** spec: SCOUT-006.S1 */
     isRunning,
+    /** Only the gold of matches that are stored is left. */
+    isLoadingGold: () => run !== undefined && run.finished,
     /** Resolves when no own matches are being loaded, at once if that is so now. */
     idle: (): Promise<void> => (isRunning() ? new Promise((resolve) => waitingForIdle.push(resolve)) : Promise.resolve()),
     /** Calls the listener whenever an own update starts to load, before its first request. Returns how to stop that. */

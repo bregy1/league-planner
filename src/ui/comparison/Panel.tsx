@@ -71,7 +71,7 @@ export function Short<Row>({ list, label, head, name, columns, row, order = (sor
       {foot?.(shown)}
       {list.length > MOST && (
         <button type="button" className="small" aria-expanded={all} onClick={() => setAll(!all)}>
-          {all ? t('stat.mostPlayed.fewer') : t('stat.mostPlayed.all', { n: wholeNumber(locale, list.length) })}
+          {all ? t('matchups.fewer') : t('matchups.all', { n: wholeNumber(locale, list.length) })}
         </button>
       )}
     </>

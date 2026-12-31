@@ -10,8 +10,12 @@ const [AATROX, DARIUS, LEE, AHRI, JINX] = [266, 122, 64, 103, 222]
 const rank = (tier: string, division: string, leaguePoints: number, wins: number, losses: number) => ({ tier, rank: division, leaguePoints, wins, losses })
 
 const sidebar = (page: Page) => page.getByRole('navigation', { name: say('nav.label') })
-const box = (page: Page, queue = 'Solo') => page.getByRole('region', { name: say('seen.label', { queue }), exact: true })
-const highest = (page: Page) => page.getByRole('region', { name: say('rank.highest'), exact: true })
+/** The ranks of one ticked account, with its peak below, and its seasons before. */
+const ranks = (page: Page) => page.getByRole('region', { name: say('profile.rankAndRecord'), exact: true })
+const past = (page: Page) => page.getByRole('region', { name: say('profile.past'), exact: true })
+/** The highest of several ticked accounts. */
+const highest = (page: Page) => page.getByRole('region', { name: say('profile.ranks'), exact: true })
+const tick = (page: Page, name: string) => sidebar(page).getByRole('checkbox', { name: say('account.tick', { name }), exact: true })
 const toPage = async (page: Page, area: 'Solo' | 'Team', name: string) => {
   await page.getByRole('group', { name: 'Area' }).getByRole('button', { name: area, exact: true }).click()
   await sidebar(page).getByRole('button', { name, exact: true }).click()
@@ -66,7 +70,7 @@ function aDayLater(folder: string) {
   db.close()
 }
 
-test('@spec STAT-033.S2 STAT-033.S3 STAT-033.S4 STAT-033.S5 STAT-033.S6 the season changes: old ranks with their year, then the new ones', async () => {
+test('@spec STAT-033.S2 STAT-033.S3 STAT-033.S4 STAT-033.S5 STAT-033.S6 STAT-030.S1 STAT-037.S1 the season changes: old ranks with their year, then the new ones', async () => {
   test.setTimeout(240_000)
   const riot = await startFakeRiot()
   const folder = newFolder()
@@ -113,11 +117,15 @@ test('@spec STAT-033.S2 STAT-033.S3 STAT-033.S4 STAT-033.S5 STAT-033.S6 the seas
   const granitCard = () => cardOf(playersOf(page, 'Alpenfalken'), 'Granitkopf')
   await expect(granitCard()).toContainText('Emerald I')
   await toPage(page, 'Solo', 'Profile')
+  // Two accounts have no peak together, only each of them.
   await expect(highest(page)).toContainText('Diamond II')
-  await expect(box(page)).toContainText(say('seen.peak', { queue: 'Solo' }))
-  await expect(box(page)).toContainText('Diamond II')
-  await expect(box(page)).toContainText('Watching since')
-  await expect(box(page).getByRole('table')).toHaveCount(0)
+  await expect(page.locator('.peak')).toHaveCount(0)
+  await tick(page, 'Birke').uncheck()
+  await expect(ranks(page).locator('.bestRank')).toContainText('Diamond II')
+  await expect(ranks(page).locator('.peak')).toContainText('Solo peak Diamond II, 42 LP')
+  await expect(ranks(page).locator('.peak')).toContainText('Watching since')
+  await expect(past(page).getByRole('listitem')).toHaveCount(0)
+  await expect(past(page)).toContainText(say('profile.past.none'))
   await fits(app, page, 'before-profile')
   await tour(app, page, 'before')
   await app.close()
@@ -130,11 +138,11 @@ test('@spec STAT-033.S2 STAT-033.S3 STAT-033.S4 STAT-033.S5 STAT-033.S6 the seas
   ;({ app, page } = running)
   await expect(page.getByRole('contentinfo')).toContainText('Patch 17.1')
   await toPage(page, 'Solo', 'Profile')
-  await expect(highest(page)).toContainText('Diamond II · 2026')
+  await expect(ranks(page).locator('.bestRank')).toContainText('Diamond II · 2026')
   await expect(sidebar(page).locator('.who').filter({ hasText: 'Rowan' })).toContainText(/D2.*2026/)
   await expect(sidebar(page).locator('.who').filter({ hasText: 'Birke' }).locator('.smurf')).toBeVisible()
-  await expect(box(page).getByRole('row', { name: /^2026 Diamond II Rowan Diamond II Rowan/ })).toBeVisible()
-  await expect(box(page)).not.toContainText(say('seen.peak', { queue: 'Solo' }))
+  await expect(past(page).getByRole('listitem')).toHaveText(['2026Diamond II'])
+  await expect(page.locator('.peak')).toHaveCount(0)
   await fits(app, page, 'new-patch-profile')
   await toPage(page, 'Team', 'Teams')
   await teamRow(page, 'Alpenfalken').click()
@@ -152,12 +160,14 @@ test('@spec STAT-033.S2 STAT-033.S3 STAT-033.S4 STAT-033.S5 STAT-033.S6 the seas
   running = await launch(folder, riot.url)
   ;({ app, page } = running)
   await toPage(page, 'Solo', 'Profile')
-  await expect(box(page)).toContainText(say('seen.peak', { queue: 'Solo' }))
-  await expect(box(page)).toContainText('Emerald II')
-  await expect(box(page).getByRole('row', { name: /^2026 Diamond II Rowan Diamond II Rowan/ })).toBeVisible()
-  // The one who has not played yet counts with the old one.
-  await expect(highest(page)).toContainText('Diamond IV · 2026')
+  await expect(ranks(page).locator('.peak')).toContainText('Solo peak Emerald II, 0 LP')
+  await expect(past(page).getByRole('listitem')).toHaveText(['2026Diamond II'])
   await fits(app, page, 'new-ranks-profile')
+  // The one who has not played yet counts with the old one.
+  await tick(page, 'Birke').check()
+  await expect(highest(page)).toContainText('Diamond IV · 2026')
+  await expect(past(page)).toHaveCount(0)
+  await tick(page, 'Birke').uncheck()
   await toPage(page, 'Team', 'Teams')
   await teamRow(page, 'Alpenfalken').click()
   await expect(granitCard()).toContainText('Platinum I')

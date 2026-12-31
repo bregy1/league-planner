@@ -21,6 +21,8 @@ export interface PageProps {
   onFilters(filters: Filters): void
   onAdd(): void
   onSelectAll(): void
+  /** Ticks this account alone. */
+  onSelectOnly(id: string): void
 }
 
 /** What a page with own champions gets. */
@@ -73,13 +75,15 @@ interface Props extends Pick<PageProps, 'accounts' | 'sync' | 'status' | 'locale
   picture?: Champion | null
   /** The page was opened by a button that is gone now, so the keyboard goes on from the title. */
   takesFocus?: boolean
-  /** The key numbers. */
+  /** Whose numbers these are, or the key numbers. */
   children?: ReactNode
+  /** Directly below the head. */
+  tabs?: ReactNode
 }
 
 /** Name, whose games, and the filters this page uses. spec: STAT-001.S3, STAT-007, STAT-021 */
 export function PageBar(props: Props) {
-  const { page, name, ownProgress = true, inside, onBack, scope, hints = [], counted, sync, status, locale, filters, onFilters, picture, takesFocus = false, children } = props
+  const { page, name, ownProgress = true, inside, onBack, scope, hints = [], counted, sync, status, locale, filters, onFilters, picture, takesFocus = false, children, tabs } = props
   const { filterBy = ['period', 'queue'], ownFilter, accounts, of } = props
   const dated = filterBy.includes('period')
   /** spec: STAT-032 */
@@ -137,7 +141,8 @@ export function PageBar(props: Props) {
         </div>
         {children}
       </header>
-    {dated && <SeasonOffer {...period} player={of?.player ?? ''} />}
+      {tabs}
+      {dated && <SeasonOffer {...period} player={of?.player ?? ''} />}
     </>
   )
 }

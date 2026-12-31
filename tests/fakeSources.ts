@@ -107,6 +107,10 @@ export function createFakeSources(now: () => number = Date.now) {
     pairRequests: [] as (SourceRequest & { partnerRole: string })[],
     /** What OP.GG says about `champion` in `role` with a partner. Without a wish nobody has a partner. */
     clearSynergies: () => synergies.clear(),
+    /** The questions about past ranks, and what OP.GG says about "Name#TAG". It knows nobody else. */
+    profileRequests: [] as { player: string; region: string; input: Record<string, unknown>; text: string; headers: Record<string, string>; at: number }[],
+    profiles: new Map<string, string>(),
+    profileFault: undefined as (() => Partial<Answer> | undefined) | undefined,
     synergy(champion: number, role: string, partner: number, partnerRole: string, winRate: number, games: number) {
       synergies.set(`${role} ${champion} ${partnerRole} ${partner}`, { games, wins: Math.round((games * winRate) / 100) })
     },
@@ -175,6 +179,7 @@ export function createFakeSources(now: () => number = Date.now) {
       const page = /^\/lol\/(\w+)\/build\/\?lane=(\w+)$/.exec(path)
       const call = path === '/mcp' && method === 'POST' ? (JSON.parse(body) as { params: { name: string; arguments: Record<string, string> } }).params : undefined
       const role = ROLES[page ? LOLALYTICS_LANES.indexOf(page[2]!) : OPGG_LANES.indexOf(call?.arguments.position ?? '')]
+      if (call?.name === 'lol_get_summoner_profile') return profileOf(call.arguments, headers, `${path} ${body}`)
       if (call?.name === 'lol_get_champion_synergies') return synergiesOf(call.arguments, headers, `${path} ${body}`)
       const champion = page ? bySlug(page[1]!) : byOpggName(call?.arguments.my_champion)
       const request: SourceRequest = {
@@ -185,6 +190,15 @@ export function createFakeSources(now: () => number = Date.now) {
       const answer = page ? pageOf(request) : call ? answerOf(call.name, request, byOpggName(call.arguments.opponent_champion)) : undefined
       return { ...{ status: 404, body: '', headers: {} }, ...answer, ...fake.fault?.(request) }
     },
+  }
+
+  function profileOf(input: Record<string, string>, headers: Record<string, string>, text: string): Answer {
+    const player = `${input.game_name}#${input.tag_line}`
+    fake.profileRequests.push({ player, region: input.region!, input, text, headers, at: now() })
+    const found = fake.profiles.get(player)
+    const answer = found ? { result: { content: [{ type: 'text', text: found }] } } : { error: { code: -32600, message: 'Summoner not found' } }
+    const body = JSON.stringify({ jsonrpc: '2.0', id: 1, ...answer })
+    return { status: 200, body, headers: { 'content-type': 'application/json' }, ...fake.profileFault?.() }
   }
 
   /** Like the real answer: the fields first, then the values, the most played partners first and ten at most. */
@@ -271,3 +285,26 @@ export function createFakeSources(now: () => number = Date.now) {
 }
 
 export type FakeSources = ReturnType<typeof createFakeSources>
+
+/** OP.GG's number of a season, tier, division (1 is the highest) and points, and for a peak its time. */
+type FakeEnd = [season: number, tier: string | null, division: number | null, points: number | null]
+type FakePeak = [...FakeEnd, at: string | null]
+
+/** An invented answer about past ranks in the form of the real one, which names the fields first. */
+export function opggProfile(ends: FakeEnd[], peaks: FakePeak[] = [], currentPeak?: FakePeak): string {
+  const list = (values: unknown[]) => values.map((value) => JSON.stringify(value)).join()
+  const seasonOf = ([season, ...rank]: FakePeak) =>
+    `PreviousSeasonTier(${season},[RankEntrie("SOLORANKED",HighRankInfo(${list(rank)})),RankEntrie1("FLEXRANKED")])`
+  const without = ends.filter(([season]) => !peaks.some((peak) => peak[0] === season))
+  const classes = [
+    ...['LolGetSummonerProfile: data', 'Data: summoner', 'Summoner: previous_seasons,previous_season_tiers,current_season_high_tiers'],
+    ...['PreviousSeason: season_id,tier_info', 'TierInfo: tier,division,lp', 'PreviousSeasonTier: season_id,rank_entries'],
+    ...['RankEntrie: game_type,high_rank_info', 'HighRankInfo: tier,division,lp,created_at', 'RankEntrie1: game_type'],
+  ]
+  const parts = [
+    `[${ends.map(([season, ...rank]) => `PreviousSeason(${season},TierInfo(${list(rank)}))`).join()}]`,
+    `[${[...peaks.map(seasonOf), ...without.map(([season]) => `PreviousSeasonTier(${season},[RankEntrie1("SOLORANKED"),RankEntrie1("FLEXRANKED")])`)].join()}]`,
+    currentPeak ? seasonOf(currentPeak) : 'null',
+  ]
+  return `${classes.map((line) => `class ${line}`).join('\n')}\n\nLolGetSummonerProfile(Data(Summoner(${parts.join()})))`
+}

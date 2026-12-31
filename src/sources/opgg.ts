@@ -1,7 +1,11 @@
 import { z } from 'zod'
 import { ROLES, type Role } from '../core/match'
+import { regionOf, type RegionId } from '../core/regions'
+import type { PastRank } from '../core/seen'
 import type { ChampionTier } from '../core/strong'
 import { getText, parseJson, SourceError, type Fetch, type Request } from './http'
+import type { Turn } from './limiter'
+import { PAST_FIELDS, readPastRanks } from './opggRanks'
 
 export const OPGG_URL = 'https://mcp-api.op.gg'
 
@@ -53,16 +57,19 @@ export const opggName = (name: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, '_')
     .toUpperCase()
 
-export function createOpgg(fetch: Fetch, program: string, baseUrl = OPGG_URL) {
+/** `turn`: the questions come from several places of the app, and never two at once. */
+export function createOpgg(fetch: Fetch, program: string, baseUrl = OPGG_URL, turn: Turn = (ask) => ask()) {
   /** spec: ADR-0003 — OP.GG's official interface: one call per request, without a session. */
   async function call(name: string, input: object, { signal }: Request): Promise<string> {
-    const asked = getText(fetch, `${baseUrl}/mcp`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'user-agent': program },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: input } }),
-      moved: 'unexpected',
-      ...(signal && { signal }),
-    })
+    const send = () =>
+      getText(fetch, `${baseUrl}/mcp`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'user-agent': program },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: input } }),
+        moved: 'unexpected',
+        ...(signal && { signal }),
+      })
+    const asked = turn(send, signal)
     const { body } = await asked.catch((error: unknown) => {
       throw error instanceof SourceError && error.problem === 'notFound' ? new SourceError('unexpected') : error
     })
@@ -70,7 +77,7 @@ export function createOpgg(fetch: Fetch, program: string, baseUrl = OPGG_URL) {
     const answer = called.safeParse(parseJson(/^data: (.*)$/m.exec(body)?.[1] ?? body))
     if (!answer.success) throw new SourceError('unexpected')
     const { result, error } = answer.data
-    // Only this says that OP.GG does not know the champion. An address that is not found means that the interface has moved.
+    // Only this says that OP.GG does not know the champion or the player. An address that is not found means that the interface has moved.
     if (error?.code === -32600) throw new SourceError('notFound')
     if (!result || result.isError) throw new SourceError('unexpected')
     return result.content[0]!.text
@@ -109,6 +116,12 @@ export function createOpgg(fetch: Fetch, program: string, baseUrl = OPGG_URL) {
       const records = found.filter((record) => isPossible(record) && record.games > 0).map(({ partnerId, games, wins }) => ({ partnerId, games, wins }))
       const impossible = found.filter((record) => !isPossible(record)).map(({ partnerId }) => partnerId)
       return { records, impossible }
+    },
+
+    /** In solo queue. Nothing about the player is sent but the Riot ID and the region. spec: STAT-030.S2 */
+    async pastRanks({ name, tag, region }: { name: string; tag: string; region: RegionId }, request: Request = {}): Promise<PastRank[]> {
+      const input = { game_name: name, tag_line: tag, region: regionOf(region).name, desired_output_fields: PAST_FIELDS }
+      return readPastRanks(await call('lol_get_summoner_profile', input, request))
     },
   }
 }

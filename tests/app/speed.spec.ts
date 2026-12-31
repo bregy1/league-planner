@@ -3,7 +3,7 @@ import { openStore } from '../../src/data/store'
 import type { Role } from '../../src/core/match'
 import { connect, dataFile, launch, newFolder, showStatistics, startFakeRiot } from './helpers'
 import { seed, seedPublic } from './seed'
-import { openTeamPage, seedKits, seedTeams, type SeedTeam } from './teamSeed'
+import { champions, openTeamPage, seedKits, seedTeams, type SeedTeam } from './teamSeed'
 
 /** Pairs of the champions the own team plays, with the general strength of each. */
 async function seedPairNumbers(folder: string) {
@@ -196,7 +196,7 @@ test('@spec NFR-PERF-001.S1 NFR-PERF-001.S2 NFR-PERF-001.S3 POOL-001 POOL-005 wi
   /** From the click until the new numbers are drawn. */
   const times = await page.evaluate(async () => {
     const pause = (ms: number) => new Promise((done) => setTimeout(done, ms))
-    const strip = () => document.querySelector('.numbers')!.textContent! + document.querySelector('main header')!.textContent!
+    const strip = () => document.querySelector('.record')!.textContent! + document.querySelector('main header')!.textContent!
     const measured: number[] = []
     for (const box of [...document.querySelectorAll<HTMLInputElement>('.who input')]) {
       // Off and on again.
@@ -239,12 +239,12 @@ test('@spec NFR-PERF-001.S1 NFR-PERF-001.S2 NFR-PERF-001.S3 POOL-001 POOL-005 wi
   for (const kind of ['lane', 'any', 'duo']) {
     await page.getByLabel('Kind of opponent').selectOption(kind)
     await page.getByRole('navigation').getByRole('button', { name: 'Profile' }).click()
-    await expect(page.getByRole('region', { name: 'Most played' })).toBeVisible()
+    await expect(champions(page)).toBeVisible()
     await page.waitForTimeout(200)
     opened.push(
       await page.evaluate(async () => {
         const start = performance.now()
-        document.querySelector<HTMLButtonElement>('.most button.champion')!.click()
+        document.querySelector<HTMLButtonElement>('.profile .champs button.champion')!.click()
         while (!document.querySelector('.situations')) await new Promise(requestAnimationFrame)
         await new Promise((done) => requestAnimationFrame(() => setTimeout(done)))
         return performance.now() - start
@@ -258,7 +258,7 @@ test('@spec NFR-PERF-001.S1 NFR-PERF-001.S2 NFR-PERF-001.S3 POOL-001 POOL-005 wi
   const pool: number[] = []
   for (let i = 0; i < 3; i++) {
     await page.getByRole('navigation').getByRole('button', { name: 'Profile' }).click()
-    await expect(page.getByRole('region', { name: 'Most played' })).toBeVisible()
+    await expect(champions(page)).toBeVisible()
     await page.waitForTimeout(200)
     pool.push(
       await page.evaluate(async () => {
@@ -282,7 +282,7 @@ test('@spec NFR-PERF-001.S1 NFR-PERF-001.S2 NFR-PERF-001.S3 POOL-001 POOL-005 wi
     const times: number[] = []
     for (let i = 0; i < 3; i++) {
       await page.getByRole('navigation').getByRole('button', { name: 'Profile' }).click()
-      await expect(page.getByRole('region', { name: 'Most played' })).toBeVisible()
+      await expect(champions(page)).toBeVisible()
       await page.waitForTimeout(200)
       times.push(
         await page.evaluate(async ([name, drawn]) => {
@@ -396,7 +396,7 @@ test('@spec NFR-PERF-001.S1 SCOUT-037 the profile of a player with 5,000 matches
     const me = () => [...main().querySelectorAll<HTMLButtonElement>('button.teams-who')].find((each) => each.textContent === 'Ich')!
     for (let i = 0; i < 3; i++) {
       await time(() => me().click(), () => main().querySelector('.recent'))
-      await time(() => main().querySelector<HTMLButtonElement>('.most button.champion')!.click(), () => main().querySelector('.foes')?.checkVisibility())
+      await time(() => main().querySelector<HTMLButtonElement>('.profile .champs button.champion')!.click(), () => main().querySelector('.foes')?.checkVisibility())
       await time(() => main().querySelector<HTMLButtonElement>('.pageName .back')!.click(), () => main().querySelector('.most')?.checkVisibility())
       await time(() => main().querySelector<HTMLButtonElement>('.pageName .back')!.click(), () => me()?.checkVisibility())
     }

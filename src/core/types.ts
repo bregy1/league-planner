@@ -4,9 +4,9 @@ import type { StrongPage, StrongQuery } from './strong'
 import type { AnswersPage, AnswersQuery, DuoQueue, DuosPage, LaneId, PairsPage, PairsQuery, RulesPage } from './synergy'
 import type { TeamCheck } from './teamCheck'
 import type { Labelled, NameProblem } from './labels'
-import type { QueueName, RankQueue, Role } from './match'
+import type { Mode, QueueName, RankQueue, Role } from './match'
 import type { RegionId } from './regions'
-import type { RankHistory } from './seen'
+import type { PastState, RankHistory } from './seen'
 import type { AnalysisPage, TeamChoices } from './analysis'
 import type { Asked, AskPage, ReadResult } from './ask'
 import type { OwnAi, OwnAiInput, OwnAiResult } from './ownAi'
@@ -145,21 +145,6 @@ export interface Score {
   assists: number
 }
 
-export interface KeyNumber {
-  measure: Measure
-  digits: number
-  /** Only of the KDA. */
-  score: Score | null
-  /** In how many games the value is known. */
-  games: number
-  /** Null when it is known in no game. */
-  all: number | null
-  /** Over the last 20 games, or null when there are fewer. */
-  last: number | null
-  /** Null when there are too few games to compare. */
-  difference: number | null
-}
-
 export interface Champion {
   id: number
   name: string
@@ -191,11 +176,15 @@ export interface RecentGame {
   deaths: number
   assists: number
   kda: number
-  cs: number
+  /** These two are null where they say nothing: STAT-034.S3 */
+  cs: number | null
+  vision: number | null
   /** Difference to the lane opponent at 15 minutes. */
   gold: number | null
-  vision: number
-  queue: QueueName
+  /** One of the modes only when they were asked for. They do not count. spec: STAT-034 */
+  queue: QueueName | Mode
+  /** In an Arena game, in place of a win or a loss. */
+  place: number | null
   accountId: string
   startedAt: number
 }
@@ -299,53 +288,57 @@ export interface Scope {
   since: number
 }
 
-/** One week or month. spec: STAT-029 */
-export interface PlayedSpan {
-  /** The midnight that begins it. */
-  from: number
-  games: number
-  wins: number
-  seconds: number
+/** What a profile has whatever its filters leave. */
+interface OfTicked {
+  /** Counted games of the period, whatever queue is chosen. spec: STAT-036 */
+  byQueue: Record<'all' | QueueName, number>
+  /** Of the one ticked account. Left out with several of them, and when no rank of it was ever seen. spec: STAT-030, STAT-033.S4 */
+  history?: RankHistory
+  /** Of the same account, and only while Riot knows it. spec: STAT-030 */
+  past?: PastState
 }
 
-export interface PlayedChoice {
-  games: number
-  wins: number
-  seconds: number
-  /** Days with a game. */
-  days: number
-  longestWins: number
-  longestLosses: number
-  /** Also those without a game, the oldest first. */
-  spans: PlayedSpan[]
-}
+export type Overview = OfTicked &
+  (
+    | Empty
+    | (Scope & {
+        kind: 'numbers'
+        wins: number
+        losses: number
+        /** All that were played, the most played first (STAT-011). */
+        mostPlayed: Group[]
+        /** Points of the ticked accounts together, by champion, whatever the filters are. */
+        mastery: Record<number, number>
+        /** Champions with points and without one of these games. Empty while one queue is chosen. spec: STAT-011.S6 */
+        unplayed: Champion[]
+        /** Only what was played, the most played first. spec: STAT-035.S4 */
+        roles: Group[]
+        recent: RecentGame[]
+        /** How many games the match history has. More than `games` with the normals. */
+        listed: number
+        /** How far the normals are, when they were asked for. spec: ACC-017 */
+        normals?: NormalsState
+      })
+  )
 
-export interface PlayedGames {
-  by: 'week' | 'month'
-  /** Only what has games. */
-  choices: Partial<Record<'all' | QueueName, PlayedChoice>>
+/** The normal, ARAM and Arena games of the ticked accounts together. spec: ACC-017 */
+export interface NormalsState {
+  /**
+   * `offer`: nobody asked for them. `loading`: also while they wait. `failed`: some are missing. `done`: as many as were
+   * asked for, or all there are.
+   */
+  state: 'offer' | 'loading' | 'failed' | 'done'
+  /** Games that count are still to come, and these are loaded first. */
+  waiting: boolean
+  /** False: without a key that Riot accepts nothing can be loaded. */
+  hasKey: boolean
+  loaded: number
+  /** With those still to come. */
+  expected: number
+  doneAt: number | null
+  /** What can be loaded next: how many games at most, and how long that takes, in milliseconds. Null when Riot has no more. */
+  next: { games: number; ms: number } | null
 }
-
-export type Overview =
-  /** `played` when games are stored and the filters leave none. */
-  | (Empty & { played?: PlayedGames; history?: RankHistory })
-  | (Scope & {
-      kind: 'numbers'
-      played: PlayedGames
-      /** spec: STAT-033.S4 — left out when no rank of the ticked accounts was ever seen. */
-      history?: RankHistory
-      wins: number
-      losses: number
-      numbers: KeyNumber[]
-      /** All that were played, the most played first (STAT-011). */
-      mostPlayed: Group[]
-      /** Points of the ticked accounts together, by champion, whatever the filters are. */
-      mastery: Record<number, number>
-      /** spec: STAT-020 — only what was played. */
-      queues: Group[]
-      roles: Group[]
-      recent: RecentGame[]
-    })
 
 export type Statistics =
   | Empty
@@ -707,7 +700,14 @@ export interface Api {
   submitKey(input: string): Promise<KeyResult>
   openRiotPage(): Promise<void>
   /** The role is not used: this page does not show it (STAT-007.S5). `of`: the profile of this player instead of the own accounts. */
-  getOverview(filters: Filters, recentGames: number, of?: ProfileChoice): Promise<Overview>
+  /** `normals`: the match history lists them as well. spec: STAT-034 */
+  getOverview(filters: Filters, recentGames: number, of?: ProfileChoice, normals?: boolean): Promise<Overview>
+  /** The newest of each ticked account, or more of them. spec: ACC-017 */
+  loadNormals(of?: ProfileChoice): Promise<void>
+  /** What is loaded stays. spec: ACC-017.S2 */
+  stopNormals(of?: ProfileChoice): Promise<void>
+  /** Asks OP.GG for the past ranks of an account when it is due, or at once when the player tries again. spec: STAT-030 */
+  loadPastRanks(accountId: string, again: boolean): Promise<void>
   /** spec: STAT-032 — of the ticked accounts, or of this player. */
   getSeasons(of?: ProfileChoice | null): Promise<Seasons>
   /** With `championId` only the games on this own champion count. */

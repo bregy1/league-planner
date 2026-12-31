@@ -53,40 +53,78 @@ export function countingRank(today: Rank | undefined, newest: SeenRank | undefin
   return { tier, division, points, year }
 }
 
-interface Held {
-  accountId: string
-  rank: Seen
+/** A peak, and its day where that is known. */
+export interface PastPeak extends Rank {
+  at: number | null
 }
 
+/** What OP.GG knows of one year, in solo queue. spec: STAT-030 */
+export interface PastRank {
+  year: number
+  /** Null for the current one, which has not ended. */
+  end: Rank | null
+  peak: PastPeak | null
+}
+
+/** How the question to OP.GG went. `unreadable`: it answers in a form the app does not know. spec: STAT-030.S3, STAT-030.S7 */
+export interface PastState {
+  state: 'asking' | 'known' | 'failed' | 'unreadable'
+  /** The age of what is there. */
+  loadedAt: number | null
+}
+
+/** Of one account. */
 export interface RankHistory {
+  /** That of the peak. */
   queue: RankQueue
-  /** Since when the app has been looking at these accounts. */
-  since: number
-  /** The highest of this season. Null while nothing was seen in it. */
-  peak: Held | null
-  /** The seasons before, the newest first, only those of which something was seen. */
-  past: { year: number; peak: Held; end: Held }[]
+  /** Since when the app has been looking at this account. Null when OP.GG knows the peak of the whole season. */
+  since: number | null
+  /** The highest of this season. Null while nothing is known of it. */
+  peak: PastPeak | null
+  /** The seasons before, the newest first, only those of which something is known. */
+  past: { queue: RankQueue; years: { year: number; peak: PastPeak | null; end: Rank }[] }
 }
-
-const best = (held: Held[]) => held.reduce((high, each) => (rankValue(each.rank) > rankValue(high.rank) ? each : high))
 
 /**
- * For the best of the given accounts, in the chosen queue. With all queues and for tournament games it is solo, or
- * the first queue of which something was seen. Null when nothing was. spec: STAT-033.S4, STAT-033.S6
+ * Of one account in the chosen queue. With all queues and for tournament games it is solo, or the first queue of which
+ * something was seen. `known`: what OP.GG says, which is solo only. Where the app has seen no past season of the queue,
+ * that is shown instead. Null when nothing is known. spec: STAT-030, STAT-033.S4, STAT-033.S6
  */
-export function rankHistory(seen: SeenRank[], accountIds: string[], chosen: QueueName | null, current: number | null): RankHistory | null {
-  const mine = seen.filter(({ accountId }) => accountIds.includes(accountId))
-  const queue = RANK_QUEUES.find((each) => each === chosen) ?? RANK_QUEUES.find((each) => mine.some((row) => row.queue === each))
-  const rows = mine.filter((row) => row.queue === queue)
-  if (!queue || rows.length === 0) return null
+export function rankHistory(
+  seen: SeenRank[],
+  accountId: string,
+  chosen: QueueName | null,
+  current: number | null,
+  known: PastRank[] = [],
+): RankHistory | null {
+  const mine = seen.filter((row) => row.accountId === accountId).sort((a, b) => b.season - a.season)
+  if (mine.length === 0 && known.length === 0) return null
+  const hasSolo = known.length > 0 || mine.some((row) => row.queue === 'solo')
+  const queue = RANK_QUEUES.find((each) => each === chosen) ?? (hasSolo ? 'solo' : mine[0]!.queue)
   // A season can have begun by the games before its patch is known.
-  const now = Math.max(current ?? 0, ...(current === null ? rows.map(({ season }) => season) : rows.filter(({ season }) => season > current).map(({ season }) => season)))
-  const of = (season: number, which: 'peak' | 'last') => best(rows.filter((row) => row.season === season).map((row) => ({ accountId: row.accountId, rank: row[which] })))
-  const seasons = [...new Set(rows.map(({ season }) => season))].sort((a, b) => b - a)
+  const thisYear = yearOf(Math.max(current ?? 0, ...mine.map(({ season }) => season)))
+
+  /** Both sources together: the higher peak, and the end the app has seen itself. spec: STAT-030.S6 */
+  function yearsOf(wanted: RankQueue) {
+    const own = mine.filter((row) => row.queue === wanted).map(({ season, peak, last }) => ({ year: yearOf(season), peak, end: last }))
+    const theirs = wanted === 'solo' ? known : []
+    const years = [...new Set([...own, ...theirs].map(({ year }) => year))].sort((a, b) => b - a)
+    return years.map((year) => {
+      const both = [own, theirs].map((list) => list.find((each) => each.year === year))
+      const peaks = both.flatMap((each) => each?.peak ?? [])
+      return { year, peak: peaks.toSorted((a, b) => rankValue(b) - rankValue(a))[0] ?? null, end: both[0]?.end ?? both[1]?.end ?? null }
+    })
+  }
+  const pastOf = (wanted: RankQueue) =>
+    // spec: STAT-030.S5
+    yearsOf(wanted).flatMap(({ year, peak, end }) => (year < thisYear && end ? [{ year, peak, end }] : []))
+
+  const past = pastOf(queue)
+  const looks = mine.filter((row) => row.queue === queue).map(({ since }) => since)
   return {
     queue,
-    since: Math.min(...rows.map(({ since }) => since)),
-    peak: seasons.includes(now) ? of(now, 'peak') : null,
-    past: seasons.filter((season) => season < now).map((season) => ({ year: yearOf(season), peak: of(season, 'peak'), end: of(season, 'last') })),
+    since: looks.length === 0 || (queue === 'solo' && known.length > 0) ? null : Math.min(...looks),
+    peak: yearsOf(queue).find(({ year }) => year === thisYear)?.peak ?? null,
+    past: past.length > 0 ? { queue, years: past } : { queue: 'solo', years: pastOf('solo') },
   }
 }

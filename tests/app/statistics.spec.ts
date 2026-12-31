@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import type { GameOptions } from '../fakeRiot'
 import { addAccount, firstKey, launch, newFolder, showStatistics, startFakeRiot, updated } from './helpers'
 import { withGames } from './seed'
-import { shoot, choosePeriod, periodButton } from './teamSeed'
+import { champions, choosePeriod, chosenQueue, periodButton, queueTab, shoot } from './teamSeed'
 
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
@@ -22,12 +22,13 @@ test('@spec STAT-007.S1 STAT-007.S4 STAT-007.S5 STAT-007.S6 the filters start wi
   ])
   const header = page.getByRole('main').locator('header').first()
   await expect(header).toContainText('8 games')
-  expect([await chosen(page, 'Period'), await chosen(page, 'Queue')]).toEqual(['Season', 'All queues'])
+  expect(await chosen(page, 'Period')).toBe('Season')
+  await expect(chosenQueue(page)).toHaveText('All 8')
   // The overview does not offer the role.
   await expect(page.getByLabel('Role', { exact: true })).toHaveCount(0)
   await choosePeriod(page, 'all')
   await expect(header).toContainText('9 games')
-  await page.getByLabel('Queue', { exact: true }).selectOption('Solo')
+  await queueTab(page, 'Solo').click()
   await expect(header).toContainText('6 games')
 
   await showStatistics(page)
@@ -50,64 +51,18 @@ test('@spec STAT-007.S1 STAT-007.S4 STAT-007.S5 STAT-007.S6 the filters start wi
   await stop()
 })
 
-test('@spec STAT-011.S1 STAT-011.S3 STAT-011.S4 the most played champions can be expanded to all', async () => {
-  // Nine champions; only seven of them in flex.
-  const played = [222, 103, 412, 122, 266, 64, 20, 59, 7]
-  const { page, stop } = await withGames(played.flatMap((championId, i) => many(10 - i, { championId, queue: i < 7 ? 440 : 420 })))
-  const most = page.getByRole('region', { name: 'Most played' })
-  const games = () => most.locator('tbody td:nth-child(2)').allTextContents()
-  await expect(most.locator('tbody tr')).toHaveCount(7)
-  expect(await games()).toEqual(['10', '9', '8', '7', '6', '5', '4'])
-  await most.getByRole('button', { name: 'Show all 9' }).click()
-  await expect(most.locator('tbody tr')).toHaveCount(9)
-  expect(await games()).toEqual(['10', '9', '8', '7', '6', '5', '4', '3', '2'])
-  await most.getByRole('button', { name: 'Show fewer' }).click()
-  await expect(most.locator('tbody tr')).toHaveCount(7)
-
-  await most.getByRole('button', { name: 'Show all 9' }).click()
-  await page.getByLabel('Queue', { exact: true }).selectOption('Flex')
-  await expect(most.locator('tbody tr')).toHaveCount(7)
-  await expect(most.getByRole('button', { name: /^Show/ })).toHaveCount(0)
-  await page.getByLabel('Queue', { exact: true }).selectOption('All queues')
-  // Until the answer is there, the last row is still the one of flex.
-  await expect(most.locator('tbody tr')).toHaveCount(9)
-  await most.locator('button.champion').last().click()
-  await expect(page.getByRole('main').locator('header').first()).toContainText('2 games')
-  await stop()
-})
-
-test('@spec STAT-027.S1 STAT-027.S2 STAT-027.S3 STAT-027.S4 STAT-027.S5 the best champions stand in a row of their own, few games count little', async () => {
-  const won = (championId: number, wins: number, games: number, queue = 420) => Array.from({ length: games }, (_, i) => ({ championId, queue, win: i < wins, minutes: 14 }))
-  const { app, page, stop } = await withGames([...won(103, 24, 40), ...won(222, 8, 12, 440), ...won(122, 5, 5), ...won(64, 8, 35)])
-  const best = page.getByRole('region', { name: 'Best champions' })
-  await expect(best.getByRole('listitem')).toHaveText(['Ahri60.0% 40 games', 'Jinx66.7% 12 games'])
-  await expect(best.getByRole('heading')).toHaveAttribute('title', /^By win rate\. Few games count little/)
-  // Below the tables, not beside the most played ones.
-  const [table, row, last] = await Promise.all(['Most played', 'Best champions', 'Recent games'].map((name) => page.getByRole('region', { name }).boundingBox()))
-  expect(row!.y).toBeGreaterThanOrEqual(table!.y + table!.height)
-  expect(last!.y).toBeGreaterThanOrEqual(row!.y + row!.height)
-  await shoot(app, page, 'best-champions')
-
-  // Nothing is above the average of a single champion.
-  await page.getByLabel('Queue', { exact: true }).selectOption('Flex')
-  await expect(best).toHaveCount(0)
-  await page.getByLabel('Queue', { exact: true }).selectOption('All queues')
-  await best.getByRole('button', { name: 'Ahri' }).click()
-  await expect(page.getByRole('main').locator('header').first()).toContainText('40 games')
-  await stop()
-})
-
-test('@spec STAT-009.S2 STAT-009.S3 STAT-003.S4 STAT-004.S3 too few games and unknown gold are said', async () => {
-  const { page, stop } = await withGames([...many(20, { minutes: 14 }), ...many(2, { gold: 340 })])
+test('@spec STAT-009.S2 STAT-009.S3 STAT-003.S4 unknown gold is said', async () => {
+  const { page, stop } = await withGames([...many(20, { championId: 103, minutes: 14 }), ...many(2, { championId: 103, gold: 340 })])
+  await champions(page).locator('button.champion').first().click()
   const gold = page.locator('.numbers > div').filter({ hasText: 'GD@15' })
   await expect(gold).toContainText('+340')
   await expect(gold).toContainText('from 2 of 22 games')
-  await expect(gold).toContainText('too few games to compare')
   await gold.getByRole('button').hover()
   await expect(page.getByRole('tooltip')).toContainText('Average gold difference to your lane opponent')
   // Short games have no value, and it is not shown as 0.
-  await expect(page.locator('.recent tbody tr').nth(0)).toContainText('+340')
-  expect(await page.locator('.recent tbody tr').nth(5).locator('td').nth(7).textContent()).toBe('–')
+  const games = page.locator('.recent').filter({ visible: true }).locator('tbody tr')
+  await expect(games.nth(0)).toContainText('+340')
+  await expect(games.nth(5).locator('[data-column=gold]')).toHaveText('–')
   await stop()
 })
 
@@ -129,7 +84,7 @@ test('@spec STAT-011.S1 STAT-011.S2 STAT-012.S1 STAT-012.S4 STAT-013.S1 STAT-013
   await page.getByLabel('Group by').selectOption('Queue')
   expect(await names(page)).toEqual(['Solo', 'Flex'])
   await open(page, 'Profile')
-  const most = page.getByRole('region', { name: 'Most played' })
+  const most = champions(page)
   await expect(most.locator('tbody tr')).toHaveCount(5)
   await expect(most.locator('tbody tr').first()).toContainText(/Jinx.*12.*50\.0%/)
   await most.getByRole('button', { name: 'Open statistics' }).click()
@@ -214,7 +169,7 @@ test('@spec STAT-023.S1 STAT-023.S2 STAT-023.S3 STAT-023.S4 STAT-023.S5 the oppo
   await expect(header).toContainText('7 games')
   expect(await chosen(page, 'Champion')).toBe('Ahri (7)')
   await open(page, 'Profile')
-  await page.getByRole('region', { name: 'Most played' }).getByRole('button', { name: 'Open statistics' }).click()
+  await champions(page).getByRole('button', { name: 'Open statistics' }).click()
   await expect(header).toContainText('11 games')
   expect(await chosen(page, 'Champion')).toBe('All champions')
 

@@ -15,7 +15,7 @@ import { kits } from '../fakeSources'
 import { connect, dataFile, GOOD_KEY, launch, newFolder, startFakeRiot } from './helpers'
 
 const textsOf = (language: string) =>
-  Object.assign({}, ...['', '.teams', '.comparison', '.draft', '.analysis', '.labels', '.live', '.lanes', '.maths', '.ask', '.synergies'].map((area) => JSON.parse(readFileSync(`src/ui/i18n/${language}${area}.json`, 'utf8')) as object)) as Record<string, string>
+  Object.assign({}, ...['', '.teams', '.comparison', '.draft', '.analysis', '.labels', '.live', '.lanes', '.maths', '.ask', '.synergies', '.profile'].map((area) => JSON.parse(readFileSync(`src/ui/i18n/${language}${area}.json`, 'utf8')) as object)) as Record<string, string>
 export const TEXTS = { en: textsOf('en'), de: textsOf('de') }
 /** A text of the app as the screen shows it, taken from its text files, so that a better wording breaks no test. */
 export function say(key: string, values: Record<string, string | number> = {}): string {
@@ -32,6 +32,14 @@ export async function choosePeriod(page: Page, period: 'days30' | 'days60' | 'se
   await page.locator('.period:popover-open').getByRole('radio', { name: say(`filter.period.${period}`), exact: true }).click()
   await expect(page.locator('.period:popover-open')).toHaveCount(0)
 }
+
+/** The record of the profile that is shown, such as "18 – 12". */
+export const record = (page: Page) => page.locator('.record').filter({ visible: true })
+export const wonLost = (wins: number, losses: number) => new RegExp(`^${wins} wins?–${losses} loss(es)?`)
+/** The tab of a queue, and the one that is chosen. */
+export const queueTab = (page: Page, name: string) => page.getByRole('tab', { name: new RegExp(`^${name} [\\d,]+$`) }).filter({ visible: true })
+export const chosenQueue = (page: Page) => page.getByRole('tab', { selected: true }).filter({ visible: true })
+export const champions = (page: Page) => page.getByRole('region', { name: say('profile.champions'), exact: true }).filter({ visible: true })
 
 export const dayIn = (days: number) => addDays(dayOf(Date.now()), days)
 

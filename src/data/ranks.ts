@@ -1,13 +1,13 @@
 // The ranks of the accounts, one row for each queue: what Riot says today, and what was seen in every season.
-// spec: ACC-007, STAT-024, STAT-033
+// Beside them what OP.GG knows of earlier years. spec: ACC-007, STAT-024, STAT-030, STAT-033
 import { and, desc, eq } from 'drizzle-orm'
 import type { drizzle } from 'drizzle-orm/better-sqlite3'
 import { randomUUID } from 'node:crypto'
 import { RANK_QUEUES, seasonAt } from '../core/match'
 import { rankValue } from '../core/rank'
-import { countingRank, seasonOfRank, type Seen, type SeenRank } from '../core/seen'
-import type { FetchedRanks, Ranks } from '../core/types'
-import { account, accountRank, rankSeen } from './schema'
+import { countingRank, seasonOfRank, type PastRank, type Seen, type SeenRank } from '../core/seen'
+import type { FetchedRanks, Rank, Ranks } from '../core/types'
+import { account, accountRank, pastRank, rankSeen } from './schema'
 
 type Db = ReturnType<typeof drizzle>
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
@@ -104,4 +104,39 @@ export function moveSeen(tx: Tx, fromId: string, toId: string): void {
       .run()
     tx.delete(rankSeen).where(eq(rankSeen.id, row.id)).run()
   }
+}
+
+/** What OP.GG said about this account, the newest year first. spec: STAT-030 */
+export function pastRanks(db: Db, accountId: string): PastRank[] {
+  const rows = db.select().from(pastRank).where(eq(pastRank.accountId, accountId)).orderBy(desc(pastRank.year)).all()
+  const toRank = (tier: string | null, division: string | null, points: number | null): Rank | null =>
+    tier === null ? null : { tier, division: division ?? '', points: points ?? 0 }
+  return rows.map((row) => {
+    const peak = toRank(row.peakTier, row.peakDivision, row.peakPoints)
+    return { year: row.year, end: toRank(row.tier, row.division, row.points), peak: peak && { ...peak, at: row.peakAt } }
+  })
+}
+
+/** In place of what it said before. Nothing for an account that was deleted in the meantime. */
+export function replacePast(db: Db, accountId: string, ranks: PastRank[], at: number): void {
+  db.transaction((tx) => {
+    const change = { pastLoadedAt: at, updatedAt: at }
+    if (tx.update(account).set(change).where(eq(account.id, accountId)).run().changes === 0) return
+    tx.delete(pastRank).where(eq(pastRank.accountId, accountId)).run()
+    for (const { year, end, peak } of ranks) {
+      const values = { tier: end?.tier, division: end?.division, points: end?.points }
+      const highest = { peakTier: peak?.tier, peakDivision: peak?.division, peakPoints: peak?.points, peakAt: peak?.at }
+      tx.insert(pastRank).values({ id: randomUUID(), accountId, year, ...values, ...highest, updatedAt: at }).run()
+    }
+  })
+}
+
+/** Two rows were the same person: what OP.GG said about the one that goes helps the one that stays, if that has nothing. */
+export function movePast(tx: Tx, fromId: string, toId: string): void {
+  const [from, to] = [fromId, toId].map((id) => tx.select().from(account).where(eq(account.id, id)).get())
+  if (from?.pastLoadedAt && !to?.pastLoadedAt) {
+    tx.update(pastRank).set({ accountId: toId }).where(eq(pastRank.accountId, fromId)).run()
+    tx.update(account).set({ pastAskedAt: from.pastAskedAt, pastLoadedAt: from.pastLoadedAt }).where(eq(account.id, toId)).run()
+  }
+  tx.delete(pastRank).where(eq(pastRank.accountId, fromId)).run()
 }

@@ -12,7 +12,7 @@ import { openStore } from '../data/store'
 import { COMMUNITY_DRAGON_URL, createCommunityDragon } from '../sources/communityDragon'
 import { createDataDragon, DATA_DRAGON_URL } from '../sources/dataDragon'
 import { onlyKnownSources } from '../sources/http'
-import type { Clock } from '../sources/limiter'
+import { createTurn, type Clock } from '../sources/limiter'
 import { createRiot, riotAddress, RIOT_ORIGINS } from '../sources/riot'
 import { createLolalytics, LOLALYTICS_URL } from '../sources/lolalytics'
 import { createMetabot, METABOT_URL } from '../sources/metabot'
@@ -21,7 +21,7 @@ import { createOwnAi } from '../sources/ownAi'
 import { createAiStore } from './aiStore'
 import { createAsk, type AskService } from './ask'
 import { createComparison, type ComparisonService } from './comparison'
-import { createCounterLoad } from './counterLoad'
+import { createCounterLoad, PAUSE } from './counterLoad'
 import { createResultLoad, type ResultLoad } from './resultLoad'
 import { createFixtures, type FixtureService } from './fixtures'
 import { askInputs, counterInputs, filters, fixtureInputs, labelInputs, linkInputs, ownAiInputs, poolInputs, synergyInputs, teamInputs, profileInputs } from './inputs'
@@ -33,11 +33,13 @@ import {
   closeLog, crashToTell, dismissCrash, forgetCrash, logCall, logCrash, logError, logFile, logGone, logPageError, logScreen, logStep,
   logWord, openLog, reportText, withLog, type Stored,
 } from './log'
+import { createPastLoad } from './pastLoad'
 import { createPictures, type PictureKind } from './pictures'
 import { createReality, type RealityService } from './reality'
 import { createSynergies, keepPairs, type SynergyService } from './synergies'
 import { allPartners, createService, wantedCounters, wantedLanes, type Service } from './service'
 import { changeFolder, createLocation, dataFile, lookAt, picturesFolder, sameFolder } from './storage'
+import { createNormalLoad } from './normalLoad'
 import { createSync } from './sync'
 import { createTeamLoad } from './teamLoad'
 import { allLinks, linkOf } from '../core/links'
@@ -179,7 +181,7 @@ function start() {
   const fetch = onlyKnownSources(net.fetch, origins)
   // spec: ADR-0003 — the sources are told honestly which program asks.
   const program = `${app.getName().replaceAll(' ', '')}/${app.getVersion()}`
-  const opgg = createOpgg(fetch, program, opggUrl)
+  const opgg = createOpgg(fetch, program, opggUrl, createTurn(clock, PAUSE))
   const lolalytics = createLolalytics(fetch, program, lolalyticsUrl)
   const communityDragon = createCommunityDragon(fetch, program, communityDragonUrl)
   const metabot = createMetabot(fetch, program, metabotUrl)
@@ -236,6 +238,8 @@ function start() {
       kitLoad.start()
       laneLoad.start()
       daysChanged.start()
+      // After the teams, which it waits for. spec: ACC-017.S3
+      normalLoad.start()
     }
     const sync = createSync({ store, riot, clock, changed: changedOften, finished })
     const kitLoad = createKitLoad({ store, communityDragon, sync, counterLoad, clock, shipped: KITS, changed: changedOften })
@@ -244,11 +248,15 @@ function start() {
     const teamsChanged = () => {
       changedOften()
       // At the end of a load the own team may have other champions than before (CNTR-001).
-      if (!teamLoad.isRunning()) counterLoad.start()
+      if (teamLoad.isRunning()) return
+      counterLoad.start()
+      normalLoad.start()
     }
     const teamLoad = createTeamLoad({ store, riot, sync, clock, changed: teamsChanged })
+    const normalLoad = createNormalLoad({ store, riot, sync, teamLoad, clock, changed: changedOften })
     const pictures = createPictures({ folder: picturesFolder(folder), store, dataDragon, clock, changed: changedOften })
-    const own = createService({ store, keys, riot, sync, dataDragon, counterLoad, laneLoad, teamLoad, clock, locale: () => app.getSystemLocale(), changed })
+    const pastLoad = createPastLoad({ store, opgg, clock, changed })
+    const own = createService({ store, keys, riot, sync, dataDragon, counterLoad, laneLoad, teamLoad, pastLoad, normalLoad, clock, locale: () => app.getSystemLocale(), changed })
     const reconnect = own.reconnectAccount
     const teams = createTeamService({ store, riot, sync, teamLoad, counterLoad, clock, changed, reconnect })
     const results = createResultLoad({ store, riot, clock, changed })
@@ -316,11 +324,12 @@ function start() {
         data = undefined
         clearInterval(hourly)
         clearTimeout(counting)
-        await Promise.all([sync.stop(), pictures.stop(), counterLoad.stop(), kitLoad.stop(), laneLoad.stop(), teamLoad.stop(), results.stop(), stopReality(), stopAsking()])
+        await Promise.all([sync.stop(), pictures.stop(), counterLoad.stop(), kitLoad.stop(), laneLoad.stop(), teamLoad.stop(), normalLoad.stop(), pastLoad.stop(), results.stop(), stopReality(), stopAsking()])
         await Promise.allSettled(running)
         // One of those calls may have started an update or a load.
         await sync.stop()
         await teamLoad.stop()
+        await normalLoad.stop()
         await counterLoad.stop()
         await kitLoad.stop()
         await laneLoad.stop()
@@ -333,6 +342,8 @@ function start() {
         void pictures.stop()
         void sync.stop()
         void teamLoad.stop()
+        void normalLoad.stop()
+        void pastLoad.stop()
         void counterLoad.stop()
         void kitLoad.stop()
         void laneLoad.stop()
@@ -503,7 +514,10 @@ function start() {
   const opponents = z.enum(OPPONENTS)
   handleData('submitKey', z.tuple([text]), (service, ...input) => service.submitKey(...input))
   handleData('getSeasons', z.tuple([profileInputs.of]), (service, of) => service.getSeasons(of))
-  handleData('getOverview', z.tuple([filters, positive, profileInputs.of]), (service, ...input) => service.getOverview(...input))
+  handleData('loadPastRanks', z.tuple([id, z.boolean()]), (service, ...input) => service.loadPastRanks(...input))
+  handleData('getOverview', z.tuple([filters, positive, profileInputs.of, z.boolean()]), (service, ...input) => service.getOverview(...input))
+  handleData('loadNormals', z.tuple([profileInputs.of]), (service, of) => service.loadNormals(of))
+  handleData('stopNormals', z.tuple([profileInputs.of]), (service, of) => service.stopNormals(of))
   handleData('getStatistics', z.tuple([filters, z.enum(GROUPINGS), opponents, positive.nullable()]), (service, ...input) => service.getStatistics(...input))
   handleData('getChampion', z.tuple([filters, positive, opponents, positive, profileInputs.of]), (service, ...input) => service.getChampion(...input))
   handleData('getProfile', profileInputs.getProfile, (service, ...input) => service.getProfile(...input))
