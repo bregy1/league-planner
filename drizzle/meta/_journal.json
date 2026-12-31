@@ -141,13 +141,6 @@
       "when": 1798695797584,
       "tag": "0019_rank_seen",
       "breakpoints": true
-    },
-    {
-      "idx": 20,
-      "version": "6",
-      "when": 1798697214582,
-      "tag": "0020_synergy_stat",
-      "breakpoints": true
     }
   ]
 }
