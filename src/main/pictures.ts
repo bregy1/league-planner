@@ -39,12 +39,15 @@ export function createPictures({ folder, store, dataDragon, clock, changed }: Pa
       const [champion, version] = [await store.champion(id), await store.championVersion()]
       if (!champion || !version) return null
       const picture = await (kind === 'portrait' ? dataDragon.portrait(version, champion.key) : dataDragon.artwork(champion.key))
+      // The app closes, and with it the data.
+      if (stopped) return null
       await store.recordSuccess('dataDragon', clock.now())
       mkdirSync(folder, { recursive: true })
       await writeFile(`${file}.new`, picture)
       await rename(`${file}.new`, file)
       return picture
     } catch (error) {
+      if (stopped) return null
       if (error instanceof SourceError) {
         if (!ONLY_THIS.includes(error.problem)) failures++
         await store.recordError('dataDragon', clock.now(), error.problem)
