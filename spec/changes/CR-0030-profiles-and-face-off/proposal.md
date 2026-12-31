@@ -1,6 +1,6 @@
 # CR-0030 Profiles of players, and one page for comparing
 
-- **Type:** change · **Status:** approved · **Opened:** 2026-12-31
+- **Type:** change · **Status:** verified · **Opened:** 2026-12-31
 - **Intent:** A player of any team opens as a profile like my own, and comparing happens on one page only.
 
 ## Why
@@ -38,3 +38,4 @@ The boss, 2026-12-31: "when I just select a player in the teams section it opens
 ## History
 
 - 2026-12-31 opened; the request of the boss is the approval. The name was left to the team ("can also come up with a name") and can be changed with one text.
+- 2026-12-31 verified

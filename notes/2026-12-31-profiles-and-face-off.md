@@ -1,9 +1,16 @@
-# Profiles of players and a page only for comparing, 2026-12-31
+# Notes of the boss, 2026-12-31: profiles and Face-off
 
-What the boss said while the counters were being tested, in short:
+## Profile of a player
+- "For any player profile, player level is missing!"
+- "I like the League of Graphs overview of 'how many games played' with selectable queues like solo queue or flex."
+- "Profile of player should also have the 'highest rank this season' and also ranks of preseason, like League of Graphs, fill it in smartly."
+- "The Solo overview can be renamed profile, or something like that."
 
-- In the area Team, a click on a player of any team opens the profile of this player: the same page as the Overview in the area Solo, with rank and champions, and with the accounts to switch on and off if there are several. A player with one account is a profile with one account, shown the same way.
-- "Teams" is only an overview of the teams and their players. Nothing is compared there.
-- The page that is called "Overview" in the area Team gets a name that says what it does, such as "comparison" or "team diff"; a direct, engaging or rough name is welcome. Comparing happens only there. Its icon shows two things against each other.
+## Face-off
+- "In texts I like proper player references, so 'player1 gets fed, we lose', then I can click on player 1. Per default it should also have a small lane icon to the name, so we see directly what lane it is. The profile of course opens in a new tab."
+- "The lane win graphics should be different: draw like a very basic league Rift, just the lanes, and show the percentage for both sides in the graphic. So need the info what lane is winning etc. Visual on the map is best."
 
-Told the boss: my pick for the name is "Face-off", "Team diff" is the plain alternative. Not answered yet.
+## What follows
+- Riot gives the rank of today only. The peak of this season and the ranks of earlier seasons need another source, or the app records them from now on and says since when.
+- The level is stored already (CR-0025), for the smurf label.
+- The Rift is an own, simple drawing: no picture of Riot's map.

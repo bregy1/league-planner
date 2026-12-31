@@ -1,6 +1,6 @@
 # CR-0034 Main champions and best champions
 
-- **Type:** change · **Status:** approved · **Opened:** 2026-12-31
+- **Type:** change · **Status:** verified · **Opened:** 2026-12-31
 - **Intent:** The card of a player shows as many main champions as there really are, and the profile also shows with which ones the player wins most.
 
 ## Why
@@ -49,3 +49,4 @@ The ranges overlap (±4), so this is a sensible choice and no proof.
 ## History
 
 - 2026-12-31 opened; the request of the boss is the approval
+- 2026-12-31 verified

@@ -52,7 +52,7 @@ Tested on 4,016 stored matches, learned on one half and checked on the other (`n
 ## Risks
 
 - A new PC has no stored matches, so the lanes say "too few games" until the shared database is there.
-- The numbers belong to a patch. Matches older than 90 days count half.
+- The numbers mix the patches of the season; a champion that was changed a lot follows slowly.
 
 ## Other spec updates
 

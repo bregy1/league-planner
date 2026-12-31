@@ -1,6 +1,6 @@
 # CR-0033 Reality check for the ticked accounts
 
-- **Type:** change · **Status:** approved · **Opened:** 2026-12-31
+- **Type:** change · **Status:** verified · **Opened:** 2026-12-31
 - **Intent:** The reality check is worked out for every account on its own, and the page shows the ticked accounts together and says which they are.
 
 ## Why
@@ -36,3 +36,4 @@ The boss, 2026-12-31: "In the reality check section it is not clear if it is dat
 ## History
 
 - 2026-12-31 opened; the request of the boss is the approval
+- 2026-12-31 verified
