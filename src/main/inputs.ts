@@ -49,13 +49,13 @@ const id = z.string().max(100)
 /** Longer than anything allowed, so that the core can say what is wrong with it. */
 const text = z.string().max(1_000)
 
-/** spec: SCOUT-001 to SCOUT-020 */
 /** spec: ACC-016 */
 export const linkInputs = {
   account: z.tuple([id]),
   openLink: z.tuple([id, z.enum(SITES)]),
 }
 
+/** spec: SCOUT-001 to SCOUT-020 */
 export const teamInputs = {
   saveTeam: z.tuple([
     z.object({

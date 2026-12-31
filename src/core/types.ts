@@ -658,8 +658,9 @@ export interface Api {
   openRiotPage(): Promise<void>
   /** The role is not used: this page does not show it (STAT-007.S5). `of`: the profile of this player instead of the own accounts. */
   getOverview(filters: Filters, recentGames: number, of?: ProfileChoice): Promise<Overview>
-  /** With `championId` only the games on this own champion count. */
+  /** spec: STAT-032 — of the ticked accounts, or of this player. */
   getSeasons(of?: ProfileChoice | null): Promise<Seasons>
+  /** With `championId` only the games on this own champion count. */
   getStatistics(filters: Filters, grouping: Grouping, opponents: OpponentKind, championId: number | null): Promise<Statistics>
   getChampion(filters: Filters, championId: number, opponents: OpponentKind, recentGames: number, of?: ProfileChoice): Promise<ChampionPage>
   /** Null: the player or their team does not exist any more. */
