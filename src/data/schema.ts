@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm'
-import { blob, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import { blob, check, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import type { FixtureLeague, Result, Side } from '../core/fixture'
-import type { Outcome, Role } from '../core/match'
+import type { Outcome, RankQueue, Role } from '../core/match'
 import type { RegionId } from '../core/regions'
 import type { TeamKind } from '../core/team'
 import type { DamageKind, LabelChange } from '../core/traits'
@@ -33,9 +33,6 @@ export const account = sqliteTable('account', {
   position: integer('position').notNull(),
   selected: yesNo('selected'),
   notFound: yesNo('not_found'),
-  tier: text('tier'),
-  division: text('division'),
-  points: integer('points'),
   /** spec: ACC-015 — the level of the account, and the start of the match that says so. */
   level: integer('level'),
   levelAt: integer('level_at'),
@@ -46,10 +43,28 @@ export const account = sqliteTable('account', {
   nameCheckedAt: integer('name_checked_at'),
   /** spec: POOL-009 — when mastery was last asked for. */
   masteryAt: integer('mastery_at'),
+  /** spec: ACC-009.S4 — when the Ranked 5s and tournament games were last listed. */
+  sideListedAt: integer('side_listed_at'),
   removedAt: integer('removed_at'),
   /** spec: SCOUT-010 — false for an account that only a team needs. Such a row is never part of an own page. */
   own: yesNo('own').default(true),
 })
+
+/** spec: ACC-007, STAT-024 — one row for each queue in which the account has a rank. */
+export const accountRank = sqliteTable(
+  'account_rank',
+  {
+    ...base,
+    accountId: text('account_id')
+      .notNull()
+      .references(() => account.id),
+    queue: text('queue').$type<RankQueue>().notNull(),
+    tier: text('tier').notNull(),
+    division: text('division').notNull(),
+    points: integer('points').notNull(),
+  },
+  (table) => [uniqueIndex('account_rank_account_queue').on(table.accountId, table.queue)],
+)
 
 export const match = sqliteTable('match', {
   ...base,
@@ -61,6 +76,8 @@ export const match = sqliteTable('match', {
   outcome: text('outcome').$type<Outcome>().notNull(),
   /** spec: DRAFT-016 — its damage is in `damage_stat`, or there is none to read. */
   damageCounted: yesNo('damage_counted').default(false),
+  /** spec: STAT-002 — played with a tournament code. Empty for a ranked game from before this was asked: it counts anyway. */
+  tournament: integer('tournament', { mode: 'boolean' }),
 })
 
 export const matchPlayer = sqliteTable(
@@ -126,6 +143,8 @@ export const syncJob = sqliteTable(
       .notNull()
       .references(() => account.id),
     tries: integer('tries').notNull(),
+    /** spec: ACC-009.S4 — from the list of tournament games. Such a match is none of the newest of a player. */
+    tournament: yesNo('tournament').default(false),
   },
   (t) => [uniqueIndex('sync_job_match_account').on(t.riotMatchId, t.accountId)],
 )
@@ -135,6 +154,8 @@ export const poolEntry = sqliteTable('pool_entry', {
   ...base,
   championId: integer('champion_id').notNull().unique(),
   status: text('status').$type<PoolStatus>(),
+  /** spec: POOL-011 — chosen when the champion was added by hand. Only then is it listed without a game. */
+  role: text('role').$type<Role>(),
   rating: integer('rating'),
   goal: integer('goal'),
   note: text('note').notNull(),
@@ -364,6 +385,18 @@ export const fixtureGame = sqliteTable(
     riotGame: text('riot_game'),
   },
   (t) => [uniqueIndex('fixture_game_number').on(t.fixtureId, t.number)],
+)
+
+/** spec: MATCH-013 — which match is live. The only id there can be is `live`, so there is one row at most. */
+export const liveMatch = sqliteTable(
+  'live_match',
+  {
+    ...base,
+    fixtureId: text('fixture_id')
+      .notNull()
+      .references(() => fixture.id),
+  },
+  (t) => [check('live_match_one', sql`${t.id} = 'live'`)],
 )
 
 /** spec: DRAFT-016 — the damage to champions of each champion, added up over the stored matches. */

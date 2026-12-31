@@ -1,10 +1,10 @@
 // The only types the screens and the app core share.
 import type { Labelled, NameProblem } from './labels'
-import type { QueueName, Role } from './match'
+import type { QueueName, RankQueue, Role } from './match'
 import type { RegionId } from './regions'
 import type { AnalysisPage, TeamChoices } from './analysis'
 import type { BlindRow } from './blind'
-import type { DraftPage, FixtureGame, FixtureInput, FixturesPage, SaveFixtureResult } from './fixture'
+import type { DraftPage, Fixture, FixtureGame, FixtureInput, FixturesPage, SaveFixtureResult } from './fixture'
 import type { RiotResults } from './results'
 import type { RealityCheck } from './reality'
 import type { SaveTeamResult, TeamInput, TeamsPage } from './team'
@@ -44,6 +44,9 @@ export interface Rank {
   points: number
 }
 
+/** The ranks of an account, by queue. A queue without a rank is left out. */
+export type Ranks = Partial<Record<RankQueue, Rank>>
+
 /** The stored solo games of an account, over all seasons. spec: ACC-015, A-147 */
 export interface SoloRecord {
   games: number
@@ -58,7 +61,12 @@ export interface Account {
   selected: boolean
   /** Riot does not know this Riot ID any more (SET-004). */
   notFound: boolean
+  /** In solo queue. */
   rank: Rank | null
+  /** spec: ACC-007, STAT-024 */
+  ranks: Ranks
+  /** The queues of which a counted game is stored. spec: STAT-002.S4 */
+  queues: QueueName[]
   /** From the newest stored match. Null without one. spec: ACC-015 */
   level: number | null
   solo: SoloRecord
@@ -318,6 +326,8 @@ export interface PoolEntry {
   champion: Champion
   /** Null: the app sorts it by itself. */
   status: PoolStatus | null
+  /** spec: POOL-011 — set when the player added the champion by hand. */
+  role: Role | null
   /** 1 to 5 */
   rating: number | null
   plan: { goal: number; note: string; since: number } | null
@@ -330,20 +340,27 @@ export const FEW = 10
 /** spec: POOL-005, POOL-006 — up to so many points from the average are about the same, or a bit apart. */
 export const RATING_STEPS = { even: 0.7, bit: 2 }
 
+/** spec: POOL-011 — what a champion can be added as. */
+export const ADDED_STATUSES = ['main', 'playing'] as const
+export type AddedStatus = (typeof ADDED_STATUSES)[number]
+
 /** spec: POOL-001, POOL-002 — all rates are in percent and not rounded. */
 export interface PoolRow {
   champion: Champion
-  /** The role it was played in most. */
+  /** The role it was played in most. For an added champion with few games the chosen one (POOL-011.S6). */
   role: Role | null
+  /** 0 for an added champion without a game (POOL-011.S2). */
   games: number
   wins: number
   losses: number
-  winRate: number
+  /** Null without a game, like the next but one and the last play. */
+  winRate: number | null
+  /** Also there without a game, for the counters; the pool does not show it then. */
   estimate: number
   /** The estimate next to the average, in points. */
-  difference: number
+  difference: number | null
   range: [low: number, high: number]
-  lastPlayedAt: number
+  lastPlayedAt: number | null
   mastery: number | null
   rating: number | null
   check: RatingCheck
@@ -390,10 +407,18 @@ export interface PoolNumbers {
   suggestions: Suggestion[]
 }
 
+/** spec: POOL-011 — what the dialog that adds a champion offers. */
+export interface PoolOffer {
+  /** Up to six champions with the most points that are neither Main, Playing nor in the learning plan. */
+  mastered: { champion: Champion; points: number }[]
+  /** The role offered first, by champion: where the player plays it most, else where everybody does. */
+  roles: Partial<Record<number, Role>>
+}
+
 /** The plan is there even without any numbers (POOL-001.S7). */
 export interface ChampionPool {
   plan: Learning[]
-  numbers: Empty | (Scope & PoolNumbers & { kind: 'numbers' })
+  numbers: Empty | (Scope & PoolNumbers & { kind: 'numbers'; offer: PoolOffer })
 }
 
 export type AddResult =
@@ -518,6 +543,58 @@ export interface CounterPick {
   general: { rows: GeneralRow[]; public: PublicState } | null
 }
 
+/** An enemy pick of another lane than mine. spec: CNTR-017.S2 */
+export interface BlindEnemy {
+  role: Role
+  champion: Champion
+}
+
+/** `few`: too few public games. `none`: its numbers are not loaded. spec: CNTR-017.S3, CNTR-017.S7 */
+export type BlindVerdict = 'blind' | 'ok' | 'wait' | 'few' | 'none'
+
+/** A champion of my lane, picked before the lane opponent is known. Win rates in percent, the rest in points. */
+export interface BlindPickRow {
+  champion: Champion
+  /** In my pool for this lane. */
+  pool: boolean
+  /** My games on it in this lane. */
+  record: { games: number; wins: number } | null
+  verdict: BlindVerdict
+  /** 0 to 1: how likely it is countered. */
+  chance: number | null
+  /** Win rate when the lane opponent answers with the best of seven. */
+  blind: number | null
+  /** Into each enemy pick. Null: no public number, which counts 0. */
+  into: (number | null)[]
+  /** All of `into` together. */
+  sum: number
+  /** My own results on it. Null where they do not count. */
+  own: number | null
+  /** blind + own + sum */
+  total: number | null
+  /** Public games behind the numbers. */
+  games: number
+}
+
+export interface BlindPick {
+  kind: 'blind'
+  role: Role
+  /** The role I play most. */
+  mainRole: Role
+  /** The enemy picks that count. */
+  picks: BlindEnemy[]
+  /** Whether my pool has a champion with this main role. */
+  hasPool: boolean
+  /** My pool with my own results, the best blind pick first. */
+  mine: BlindPickRow[]
+  /** Every champion of the lane, without them. */
+  general: BlindPickRow[]
+  average: number
+  /** Of my pool in this lane, the first one whose numbers are not loaded. */
+  ask: number | null
+  public: PublicState
+}
+
 /** spec: CNTR-016.S4, A-152 — with fewer public games against the enemy, a champion is none of the three at the top. */
 export const ENOUGH = 1_000
 /** spec: CNTR-005.S2 — closer together is a tie. */
@@ -526,7 +603,7 @@ export const MATCHUP_NOTE_LENGTH = 500
 
 /** The pages, as the log names them. spec: SET-015 */
 export const SCREENS = [
-  'setup', 'dataProblem', 'overview', 'statistics', 'champion', 'pool', 'counter', 'reality',
+  'setup', 'dataProblem', 'overview', 'statistics', 'champion', 'pool', 'counter', 'blind', 'reality',
   'teams', 'facts', 'matches', 'match', 'player', 'profile', 'labels', 'settings',
 ] as const
 export type Screen = (typeof SCREENS)[number]
@@ -552,10 +629,14 @@ export interface Api {
   rateChampion(championId: number, rating: number | null): Promise<void>
   /** Null: the app sorts it by itself. Either way the champion leaves the learning plan. */
   setPoolStatus(championId: number, status: PoolStatus | null): Promise<void>
+  /** spec: POOL-011 — puts a champion into the pool, also without a game. It leaves the learning plan. */
+  addToPool(championId: number, status: AddedStatus, role: Role): Promise<void>
   /** Adds a champion to the learning plan, or changes goal and note of one that is in it. */
   savePlan(championId: number, goal: number, note: string): Promise<void>
   /** Null: the role played most, and the opponent met most in it. */
   getCounterPick(role: Role | null, enemyId: number | null, results: Results): Promise<Empty | CounterPick>
+  /** `role` null: the one I play most. spec: CNTR-017 */
+  getBlindPick(role: Role | null, picks: { role: Role; champion: number }[]): Promise<Empty | BlindPick>
   /** Loads the numbers of an enemy before all others, if they are due. spec: CNTR-001.S6 */
   loadEnemy(championId: number, role: Role): Promise<void>
   setMark(championId: number, opponentId: number, mark: Mark | null): Promise<void>
@@ -582,6 +663,10 @@ export interface Api {
   getFixtures(): Promise<FixturesPage>
   /** A new one gets its first game. */
   saveFixture(input: FixtureInput): Promise<SaveFixtureResult>
+  /** The match that is set live. spec: MATCH-013 */
+  getLive(): Promise<Fixture | null>
+  /** Takes the place of the one before. Null closes it. */
+  setLive(fixtureId: string | null): Promise<void>
   removeFixture(id: string): Promise<void>
   setFixtureLineup(id: string, playerIds: string[]): Promise<void>
   /** At the end. The other side than in the game before picks first (MATCH-002.S1). */

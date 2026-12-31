@@ -1,9 +1,11 @@
 import { useId, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { RANK_QUEUES, type QueueName } from '../core/match'
+import { shownRank } from '../core/rank'
 import { REGIONS } from '../core/regions'
 import { rankShort } from '../core/rules'
 import { smurfOf } from '../core/smurf'
-import type { Account, AddResult } from '../core/types'
+import type { Account, AddResult, Rank } from '../core/types'
 import { ADD_PROBLEM, type AddProblem } from './AddAccount'
 import { Dialog } from './Dialog'
 import { Menu } from './Menu'
@@ -12,6 +14,8 @@ import { Tip } from './Tip'
 
 interface Props {
   accounts: Account[]
+  /** The queue filter of the page. Without one, the rank is the highest of any queue. spec: ACC-007 */
+  queue: QueueName | null
   /** The account that was just added a second time (ACC-001.S4). */
   highlighted?: string | null
   onSelect(ids: string[]): void
@@ -20,7 +24,7 @@ interface Props {
 }
 
 /** The account boxes in the sidebar. spec: ACC-002 to ACC-007 */
-export function Accounts({ accounts, highlighted, onSelect, onAdd }: Props) {
+export function Accounts({ accounts, queue, highlighted, onSelect, onAdd }: Props) {
   const { t } = useTranslation()
   const [dragged, setDragged] = useState<string | null>(null)
   const [over, setOver] = useState<string | null>(null)
@@ -64,6 +68,7 @@ export function Accounts({ accounts, highlighted, onSelect, onAdd }: Props) {
           >
             <Box
               account={account}
+              queue={queue}
               index={index}
               count={accounts.length}
               onTick={(on) => onSelect(on ? [...ticked, account.id] : ticked.filter((id) => id !== account.id))}
@@ -114,6 +119,7 @@ export function Accounts({ accounts, highlighted, onSelect, onAdd }: Props) {
 
 interface BoxProps {
   account: Account
+  queue: QueueName | null
   index: number
   count: number
   onTick(on: boolean): void
@@ -122,19 +128,25 @@ interface BoxProps {
   onRemove?(): void
 }
 
-function Box({ account, index, count, onTick, onOnly, onRemove }: BoxProps) {
+function Box({ account, queue, index, count, onTick, onOnly, onRemove }: BoxProps) {
   const { t } = useTranslation()
-  const { id, name, tag, rank } = account
+  const { id, name, tag, ranks } = account
   const region = REGIONS.find((each) => each.id === account.region)!.name
+  const rank = shownRank(ranks, queue)?.rank ?? null
   const short = rankShort(rank)
-  const fullRank = rank
-    ? t(short.division ? 'account.rank' : 'account.rank.high', {
-        // Riot may add a tier one day.
-        tier: t(`rank.${rank.tier}`, { defaultValue: rank.tier }),
-        division: short.division,
-        points: rank.points,
-      })
-    : t('account.rank.none')
+  const inFull = (each: Rank, of: QueueName) => {
+    const { division } = rankShort(each)
+    return t(division ? 'account.rank' : 'account.rank.high', {
+      // Riot may add a tier one day.
+      tier: t(`rank.${each.tier}`, { defaultValue: each.tier }),
+      division,
+      points: each.points,
+      queue: t(`queue.${of}`),
+    })
+  }
+  // All of them can be read there. spec: ACC-007.S4
+  const all = RANK_QUEUES.flatMap((each) => (ranks[each] ? [inFull(ranks[each], each)] : []))
+  const fullRank = all.length > 0 ? all.join(' · ') : t('account.rank.none')
   return (
     <>
       <input

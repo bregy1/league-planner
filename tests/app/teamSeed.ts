@@ -14,7 +14,7 @@ import { kits } from '../fakeSources'
 import { connect, dataFile, GOOD_KEY, launch, newFolder, startFakeRiot } from './helpers'
 
 const textsOf = (language: string) =>
-  Object.assign({}, ...['', '.teams', '.comparison', '.draft', '.analysis', '.labels'].map((area) => JSON.parse(readFileSync(`src/ui/i18n/${language}${area}.json`, 'utf8')) as object)) as Record<string, string>
+  Object.assign({}, ...['', '.teams', '.comparison', '.draft', '.analysis', '.labels', '.live'].map((area) => JSON.parse(readFileSync(`src/ui/i18n/${language}${area}.json`, 'utf8')) as object)) as Record<string, string>
 export const TEXTS = { en: textsOf('en'), de: textsOf('de') }
 /** A text of the app as the screen shows it, taken from its text files, so that a better wording breaks no test. */
 export function say(key: string, values: Record<string, string | number> = {}): string {
@@ -164,6 +164,8 @@ export interface SeedTeam {
   together?: { players: [string, string]; champions: [number, number]; games: number; wins: number }[]
 }
 
+const solo = ({ tier, rank, leaguePoints }: NonNullable<FakePlayer['rank']>) => ({ solo: { tier, division: rank, points: leaguePoints } })
+
 /** The lane opponent in every seeded game: a champion that no seeded player plays, so no own result falls into a matchup. */
 const BYSTANDER = 412
 
@@ -212,15 +214,15 @@ export async function seedTeams(folder: string, riot: FakeRiot, teams: SeedTeam[
       const account = accounts[0]!
       if (second) {
         const other = riot.player(second.name, 'EUW', 'euw1', second.rank)
-        const theirs = second.rank ? { tier: second.rank.tier, division: second.rank.rank, points: second.rank.leaguePoints } : {}
-        await store.changeAccount(accounts[1]!.id, { puuid: riot.puuid(other, GOOD_KEY), checkedAt: now, nameCheckedAt: now, masteryAt: now, level: second.level, levelAt: now, ...theirs }, now)
+        await store.changeAccount(accounts[1]!.id, { puuid: riot.puuid(other, GOOD_KEY), checkedAt: now, nameCheckedAt: now, masteryAt: now, level: second.level, levelAt: now }, now)
+        if (second.rank) await store.saveRanks(accounts[1]!.id, solo(second.rank), now)
         for (const { champion, games: count, wins, role = players[i]!.role, daysAgo } of second.games ?? []) {
           for (let n = 0; n < count; n++) await write([{ fake: other, accountId: accounts[1]!.id }], { championId: champion, role, win: isWon(n, count, wins), against: { [role]: BYSTANDER } }, daysAgo)
         }
       }
       const puuid = riot.puuid(fake, GOOD_KEY)
-      const ranked = rank ? { tier: rank.tier, division: rank.rank, points: rank.leaguePoints } : {}
-      await store.changeAccount(account.id, { puuid, checkedAt: now, nameCheckedAt: now, masteryAt: now, ...ranked }, now)
+      await store.changeAccount(account.id, { puuid, checkedAt: now, nameCheckedAt: now, masteryAt: now }, now)
+      if (rank) await store.saveRanks(account.id, solo(rank), now)
       const by = { fake, accountId: account.id, role: players[i]!.role }
       known.set(players[i]!.name, by)
       for (const { champion, games: count, wins, role = by.role, daysAgo, against } of games) {

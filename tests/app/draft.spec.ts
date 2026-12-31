@@ -1596,3 +1596,27 @@ test('@spec DRAFT-019.S1 numbers of an older patch say which patch they are of',
   await expect(listed(page, say('advice.strong'))).toContainText(say('advice.strong.older', { patch: '16.23' }))
   await stop()
 })
+
+test('@spec MATCH-013 DRAFT-020.S1 DRAFT-020.S2 in a live match, with its higher head, the five picks stay in sight', async () => {
+  const second = { first: 'them' as const, log: afterFirstPicks([LUX, JINX, LEBLANC], [WUKONG, THRESH, NUNU]) }
+  const first = { log: afterFirstPicks([LUX, JINX, LEBLANC], [WUKONG, THRESH, NUNU], [...NO_BANS.slice(0, 4).map((entry) => ({ ...entry, side: entry.side === 'us' ? ('them' as const) : ('us' as const) })), ...picks('them', DARIUS)]) }
+  const { app, page, stop } = await seedPhases([second, first])
+  await openMatch(page)
+  await page.locator('main header.bar').getByRole('button', { name: say('live.set'), exact: true }).click()
+  await resize(app, 1366, 768)
+  await expect.poll(() => page.evaluate(() => innerWidth)).toBe(1366)
+  for (const [game, name] of [[1, 'live-ban4'], [2, 'live-pick4']] as const) {
+    await openGame(page, game)
+    await expect(page.locator('.blindRow')).toBeVisible()
+    const hidden = await page.locator('main').evaluate((main) => {
+      main.querySelector('.stage')!.closest('.page')?.scrollTo(0, 0)
+      const end = main.getBoundingClientRect().bottom
+      const below = (selector: string) => [...main.querySelectorAll(selector)].filter((element) => element.getBoundingClientRect().bottom > end).map((element) => element.textContent)
+      return { picks: below('.team .slot'), advice: below('.chooser, .blindRow, .large, .advice .line') }
+    })
+    expect(await cutOff(page), name).toEqual([])
+    if (process.env.LTP_SHOTS) await page.screenshot({ path: `${process.env.LTP_SHOTS}/${name}-1366.png` })
+    expect(hidden.picks, name).toEqual([])
+  }
+  await stop()
+})

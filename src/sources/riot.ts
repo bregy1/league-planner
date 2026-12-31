@@ -1,8 +1,8 @@
 import { z } from 'zod'
-import { ROLES, type Course, type Match } from '../core/match'
+import { ROLES, type Course, type Match, type RankQueue } from '../core/match'
 import type { Ban } from '../core/results'
 import { regionOf, REGIONS, type Cluster, type RegionId } from '../core/regions'
-import type { Rank } from '../core/types'
+import type { Ranks } from '../core/types'
 import { getText, parseJson, SourceError, type Fetch } from './http'
 import { createLimiter, type Clock, type Limiter, type Priority } from './limiter'
 
@@ -25,9 +25,10 @@ const DEFAULT_WAIT = 10
 
 const platform = z.object({ id: z.string() })
 const riotAccount = z.object({ puuid: z.string().min(1), gameName: z.string().min(1), tagLine: z.string().min(1) })
-const entries = z.array(
-  z.object({ queueType: z.string(), tier: z.string(), rank: z.string(), leaguePoints: z.number() }),
-)
+/** Riot's names of the queues with a rank. Entries of other queues are passed over, whatever is in them. */
+const QUEUE_TYPES: Partial<Record<string, RankQueue>> = { RANKED_SOLO_5x5: 'solo', RANKED_FLEX_SR: 'flex', RANKED_PREMADE_5x5: 'fives' }
+const entries = z.array(z.looseObject({ queueType: z.string() }))
+const entry = z.object({ tier: z.string(), rank: z.string(), leaguePoints: z.number() })
 const list = z.array(z.string())
 const masteries = z.array(z.object({ championId: z.number().int(), championPoints: z.number().int().nonnegative() }))
 const amount = z.number().int().nonnegative()
@@ -35,6 +36,8 @@ const matchAnswer = z.object({
   metadata: z.object({ matchId: z.string().min(1) }),
   info: z.object({
     queueId: z.number().int(),
+    // Riot sends an empty one for a game without.
+    tournamentCode: z.string().optional().catch(undefined),
     gameStartTimestamp: z.number().int().positive(),
     gameEndTimestamp: z.number().optional(),
     gameDuration: z.number().nonnegative(),
@@ -89,11 +92,13 @@ const courseAnswer = z.object({
   }),
 })
 
-function check<T>(schema: z.ZodType<T>, text: string): T {
-  const answer = schema.safeParse(parseJson(text))
+function valid<T>(schema: z.ZodType<T>, value: unknown): T {
+  const answer = schema.safeParse(value)
   if (!answer.success) throw new SourceError('unexpected')
   return answer.data
 }
+
+const check = <T>(schema: z.ZodType<T>, text: string): T => valid(schema, parseJson(text))
 
 /** Takes the values the statistics need out of Riot's answer. Everything else stays in the stored answer. */
 export function readMatch(text: string): Match {
@@ -103,6 +108,7 @@ export function readMatch(text: string): Match {
   return {
     id: metadata.matchId,
     queueId: info.queueId,
+    tournament: Boolean(info.tournamentCode),
     startedAt: info.gameStartTimestamp,
     // Riot: without an end time, the length is given in milliseconds.
     seconds: Math.round(info.gameEndTimestamp === undefined ? info.gameDuration / 1_000 : info.gameDuration),
@@ -267,11 +273,17 @@ export function createRiot({ fetch, clock, paused, address = riotAddress }: Part
       ),
     accountOf: (region: RegionId, puuid: string, options?: Options) =>
       account(accountHost(region), `/riot/account/v1/accounts/by-puuid/${encodeURIComponent(puuid)}`, options),
-    /** Rank in solo queue, or null without one. */
-    async rank(region: RegionId, puuid: string, options?: Options): Promise<Rank | null> {
+    /** The ranks of all queues that have one, in one answer. */
+    async ranks(region: RegionId, puuid: string, options?: Options): Promise<Ranks> {
       const answer = check(entries, await ask(region, `/lol/league/v4/entries/by-puuid/${encodeURIComponent(puuid)}`, options))
-      const solo = answer.find((entry) => entry.queueType === 'RANKED_SOLO_5x5')
-      return solo ? { tier: solo.tier, division: solo.rank, points: solo.leaguePoints } : null
+      const ranks: Ranks = {}
+      for (const found of answer) {
+        const queue = QUEUE_TYPES[found.queueType]
+        if (!queue) continue
+        const { tier, rank, leaguePoints } = valid(entry, found)
+        ranks[queue] = { tier, division: rank, points: leaguePoints }
+      }
+      return ranks
     },
     /** spec: POOL-009 — the points of every champion the player has any with, in one answer. */
     async mastery(region: RegionId, puuid: string, options?: Options) {
@@ -285,6 +297,11 @@ export function createRiot({ fetch, clock, paused, address = riotAddress }: Part
       const since = (from === undefined ? '' : `&startTime=${Math.floor(from / 1000)}`) + (to === undefined ? '' : `&endTime=${Math.floor(to / 1000)}`)
       const query = `type=ranked&start=${start}&count=${LIST_SIZE}${since}`
       const path = `/lol/match/v5/matches/by-puuid/${encodeURIComponent(puuid)}/ids?${query}`
+      return check(list, await ask(regionOf(region).cluster, path, options))
+    },
+    /** spec: ACC-009.S4 — one page of the games with a tournament code, newest first. The ranked list does not have them. */
+    async tournamentList(region: RegionId, puuid: string, start: number, options?: Options): Promise<string[]> {
+      const path = `/lol/match/v5/matches/by-puuid/${encodeURIComponent(puuid)}/ids?type=tourney&start=${start}&count=${LIST_SIZE}`
       return check(list, await ask(regionOf(region).cluster, path, options))
     },
     /** spec: MATCH-009 — games with a tournament code that began in this time, in milliseconds. */

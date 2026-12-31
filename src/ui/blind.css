@@ -1,0 +1,318 @@
+/* SCR-blind. spec: CNTR-017 */
+[data-page='blind'] .hero {
+  /* The list of names of a pick reaches below the head. */
+  z-index: 2;
+  gap: 10px;
+  justify-content: flex-start;
+  overflow: visible;
+}
+[data-page='blind'] .hero > .blindSetup {
+  z-index: 2;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 14px;
+  padding: 9px 12px;
+  background: rgb(10 12 18 / 0.9);
+  border-radius: 5px;
+}
+[data-page='blind'] .blindSetup h2 {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #c3cad4;
+}
+[data-page='blind'] .lanes button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+[data-page='blind'] .lanes svg,
+[data-page='blind'] .slot svg {
+  width: 16px;
+  height: 16px;
+}
+[data-page='blind'] .lanes small {
+  font-size: 12px;
+}
+[data-page='blind'] .slots {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+[data-page='blind'] .slot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 4px 0 7px;
+  background: #291811;
+  border: 1px solid #8a3d1c;
+  border-radius: 3px;
+}
+[data-page='blind'] .slot.empty {
+  background: none;
+  border-color: #a5643f;
+  border-style: dashed;
+}
+[data-page='blind'] .slot > svg,
+[data-page='blind'] .slot .roleSymbol {
+  flex: none;
+  color: #ff9d6b;
+}
+[data-page='blind'] .slot .portrait {
+  width: 24px;
+  height: 24px;
+}
+[data-page='blind'] .slot select,
+[data-page='blind'] .slot input {
+  height: 26px;
+}
+[data-page='blind'] .slot select {
+  padding: 0 2px;
+}
+[data-page='blind'] .slot input {
+  width: 128px;
+  padding: 0 7px;
+}
+[data-page='blind'] .slot .search ul {
+  right: auto;
+  width: 200px;
+}
+[data-page='blind'] .slot .out {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+}
+[data-page='blind'] .known {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+
+[data-page='blind'] .lead {
+  align-items: center;
+  gap: 10px 24px;
+}
+[data-page='blind'] .first {
+  display: grid;
+  grid-template-columns: auto minmax(0, auto);
+  align-items: center;
+  gap: 4px 14px;
+  max-width: 560px;
+  padding: 8px 14px 8px 10px;
+  background: rgb(10 12 18 / 0.9);
+  border-radius: 5px;
+}
+[data-page='blind'] .first > .portrait {
+  grid-row: span 2;
+  width: 76px;
+  height: 76px;
+  box-shadow: 0 0 0 2px var(--good);
+}
+[data-page='blind'] .first .who1 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+[data-page='blind'] .first .who1 strong {
+  font-size: 38px;
+  font-weight: 600;
+  line-height: 1;
+}
+[data-page='blind'] .first .verdict {
+  height: 26px;
+  font-size: 14px;
+}
+[data-page='blind'] .lead dl.numbers {
+  margin: 0;
+}
+[data-page='blind'] .lead dl.numbers dd {
+  margin: 0;
+}
+[data-page='blind'] .lead dl.numbers dd small {
+  display: block;
+}
+[data-page='blind'] .numbers > .sum {
+  background: var(--active);
+}
+[data-page='blind'] .next {
+  display: flex;
+  flex-wrap: wrap;
+  flex-basis: 100%;
+  gap: 6px 14px;
+}
+[data-page='blind'] .next p,
+[data-page='blind'] .noBlind p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+[data-page='blind'] .next p,
+[data-page='blind'] .lead > .nobody {
+  padding: 3px 8px;
+  background: rgb(11 13 24 / 0.82);
+  border-radius: 3px;
+}
+[data-page='blind'] .lead > .nobody {
+  flex-basis: 100%;
+  width: fit-content;
+}
+[data-page='blind'] .noBlind {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  max-width: 700px;
+  padding: 10px 14px;
+  background: rgb(10 12 18 / 0.9);
+  border-radius: 5px;
+}
+[data-page='blind'] .noBlind > strong {
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+/* The verdict. */
+[data-page='blind'] .verdict {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 62px;
+  height: 21px;
+  padding: 0 7px;
+  font: 600 12px 'IBM Plex Sans', sans-serif;
+  border: 1px solid transparent;
+  border-radius: 3px;
+}
+[data-page='blind'] .verdict svg {
+  width: 11px;
+  height: 11px;
+}
+[data-page='blind'] .verdict.blind {
+  color: #fff;
+  background: #1f5fa8;
+}
+[data-page='blind'] .verdict.ok {
+  border-color: #6b7686;
+}
+[data-page='blind'] .verdict.wait {
+  color: #ffc9cb;
+  background: #521a20;
+  border-color: #a8434a;
+  border-style: dashed;
+}
+[data-page='blind'] .verdict.few,
+[data-page='blind'] .verdict.none {
+  justify-content: flex-start;
+  min-width: 0;
+  padding: 0;
+  font-weight: 400;
+  color: var(--ink-dim);
+}
+
+[data-page='blind'] .blindList thead th {
+  line-height: 1.1;
+  white-space: normal;
+}
+[data-page='blind'] .blindList thead .number {
+  text-align: end;
+}
+[data-page='blind'] .blindList thead .portrait {
+  width: 18px;
+  height: 18px;
+}
+[data-page='blind'] .blindList .foe {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  vertical-align: middle;
+}
+[data-page='blind'] .blindList .foe svg {
+  width: 14px;
+  height: 14px;
+  color: #ff9d6b;
+}
+[data-page='blind'] .blindList tbody th {
+  white-space: nowrap;
+}
+[data-page='blind'] .blindList tbody th .champion {
+  display: inline-flex;
+  vertical-align: middle;
+}
+[data-page='blind'] .blindList tr.best > * {
+  background: rgb(75 160 255 / 0.13);
+}
+[data-page='blind'] .blindList tr.best > :first-child {
+  box-shadow: inset 3px 0 var(--good);
+}
+[data-page='blind'] .blindList tr.pooled > * {
+  background: rgb(44 192 166 / 0.13);
+}
+[data-page='blind'] .blindList tr.pooled > :first-child {
+  box-shadow: inset 3px 0 var(--accent);
+}
+[data-page='blind'] .inPool {
+  margin-inline-start: 8px;
+  padding: 1px 5px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #8ff0dc;
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+}
+[data-page='blind'] .blindList > .foot {
+  padding: 7px 14px 0;
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+[data-page='blind'] .blindList > .foot:last-child {
+  padding-bottom: 9px;
+}
+
+@media (max-width: 1180px) {
+  [data-page='blind'] .first > .portrait {
+    width: 56px;
+    height: 56px;
+  }
+  [data-page='blind'] .first .who1 strong {
+    font-size: 28px;
+  }
+  [data-page='blind'] .lead dl.numbers dd small {
+    display: none;
+  }
+  [data-page='blind'] .lead dl.numbers > div {
+    min-width: 76px;
+  }
+  [data-page='blind'] .lanes button {
+    padding: 0 8px;
+  }
+  [data-page='blind'] .slot input {
+    width: 108px;
+  }
+  [data-page='blind'] .blindList .games :is(th, td) {
+    padding: 0 4px;
+  }
+  [data-page='blind'] .blindList .games tr > :first-child {
+    padding-inline-start: 10px;
+  }
+  [data-page='blind'] .blindList .verdict {
+    min-width: 56px;
+    padding: 0 5px;
+  }
+}
+@media (max-width: 1100px) {
+  [data-page='blind'] .blindList .wide {
+    display: none;
+  }
+  [data-page='blind'] .inPool {
+    margin-inline-start: 5px;
+    padding: 0 3px;
+  }
+}

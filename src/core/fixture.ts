@@ -126,6 +126,13 @@ export function nextStep({ first, log, riotGame }: FixtureGame, skip = 0): Step 
   return orderOf(first).filter((step) => step.number > entered(step))[skip] ?? null
 }
 
+/** How far the draft of a game is, by what is entered. Null: all ten are picked. spec: MATCH-013.S1 */
+export function draftProgress(game: FixtureGame): { kind: 'ban' | 'pick'; entered: number } | null {
+  if (pickedIn(game).length === 2 * PER_SIDE) return null
+  const kind = nextStep(game)?.kind ?? 'pick'
+  return { kind, entered: game.log.filter((entry) => entry.kind === kind).length }
+}
+
 export const pickedIn = ({ log }: Pick<FixtureGame, 'log'>): number[] => log.flatMap(({ kind, champion }) => (kind === 'pick' && champion !== null ? [champion] : []))
 
 /** Riot does not tell in which order was picked: a game filled from it has all of ours, then all of theirs. spec: DRAFT-009.S9 */

@@ -81,13 +81,13 @@ test('@spec SCOUT-037.S1 SCOUT-037.S2 SCOUT-037.S3 SCOUT-037.S4 SCOUT-037.S6 SCO
   await expect(record(page)).toHaveText('2–8')
   await expect(best).toHaveCount(0)
 
-  await main(page).getByLabel(say('filter.queue')).filter({ visible: true }).selectOption('solo')
+  await main(page).getByLabel(say('filter.queue'), { exact: true }).filter({ visible: true }).selectOption('solo')
   await main(page).getByLabel(say('filter.period')).filter({ visible: true }).selectOption('all')
   const champion = page.getByRole('region', { name: say('stat.mostPlayed') }).getByRole('button', { name: 'Ahri' })
   await champion.click()
   await expect(title(page, 'Ahri')).toBeFocused()
   await expect(main(page)).toContainText('1 account, 10 games')
-  await expect(main(page).getByLabel(say('filter.queue')).filter({ visible: true })).toHaveValue('solo')
+  await expect(main(page).getByLabel(say('filter.queue'), { exact: true }).filter({ visible: true })).toHaveValue('solo')
   await expect(ticks(page)).toHaveCount(2)
   // Nothing calls them "my" numbers.
   await expect(page.getByRole('region', { name: say('stat.numbers') }).filter({ visible: true })).toContainText(say('champion.average_profile'))
@@ -97,7 +97,7 @@ test('@spec SCOUT-037.S1 SCOUT-037.S2 SCOUT-037.S3 SCOUT-037.S4 SCOUT-037.S6 SCO
   await expect(title(page, 'Pfeffer')).toBeVisible()
   await expect(champion).toBeFocused()
   await expect(tick(page, 'Pfeffer')).not.toBeChecked()
-  await expect(main(page).getByLabel(say('filter.queue')).filter({ visible: true })).toHaveValue('solo')
+  await expect(main(page).getByLabel(say('filter.queue'), { exact: true }).filter({ visible: true })).toHaveValue('solo')
 
   await side(page).getByRole('button', { name: say('account.all') }).click()
   await best.getByRole('button', { name: 'Jinx' }).click()
@@ -106,7 +106,7 @@ test('@spec SCOUT-037.S1 SCOUT-037.S2 SCOUT-037.S3 SCOUT-037.S4 SCOUT-037.S6 SCO
 
   // The area Solo keeps its own filters.
   await openSolo(page, 'Profile')
-  await expect(main(page).getByLabel(say('filter.queue')).filter({ visible: true })).toHaveValue('')
+  await expect(main(page).getByLabel(say('filter.queue'), { exact: true }).filter({ visible: true })).toHaveValue('')
   await expect(main(page).getByLabel(say('filter.period'))).toHaveValue('season')
 
   // One account stands there in the same way.
@@ -116,11 +116,11 @@ test('@spec SCOUT-037.S1 SCOUT-037.S2 SCOUT-037.S3 SCOUT-037.S4 SCOUT-037.S6 SCO
   await expect(record(page)).toHaveText('6–6')
   // A profile keeps its filters in its tab, and begins anew once that was closed.
   await openProfile(page, 'Alpenfalken', 'Pfeffer')
-  await expect(main(page).getByLabel(say('filter.queue')).filter({ visible: true })).toHaveValue('solo')
+  await expect(main(page).getByLabel(say('filter.queue'), { exact: true }).filter({ visible: true })).toHaveValue('solo')
   await main(page).getByRole('button', { name: say('player.close'), exact: true }).click()
   await openProfile(page, 'Alpenfalken', 'Pfeffer')
   await expect(record(page)).toHaveText('20–20')
-  await expect(main(page).getByLabel(say('filter.queue')).filter({ visible: true })).toHaveValue('')
+  await expect(main(page).getByLabel(say('filter.queue'), { exact: true }).filter({ visible: true })).toHaveValue('')
   await stop()
 })
 

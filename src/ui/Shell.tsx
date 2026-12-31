@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode, type Ref } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { QueueName } from '../core/match'
 import type { Account, SourceStatus, Status, SyncState } from '../core/types'
 import { Accounts } from './Accounts'
 import { KeyForm } from './KeyForm'
@@ -11,7 +12,7 @@ import { useNow } from './useNow'
 /** spec: SCOUT-021 */
 export const TEAM_PAGES = ['teams', 'facts', 'matches', 'labels'] as const
 export type TeamPage = (typeof TEAM_PAGES)[number]
-export type SoloPage = 'overview' | 'statistics' | 'pool' | 'counter' | 'reality'
+export type SoloPage = 'overview' | 'statistics' | 'pool' | 'counter' | 'blind' | 'reality'
 export type Page = SoloPage | TeamPage | 'settings'
 export type Area = 'solo' | 'team'
 
@@ -19,7 +20,7 @@ export type Area = 'solo' | 'team'
 const GROUPS: Record<Area, { name: string; pages: readonly Page[] }[]> = {
   solo: [
     { name: 'analyse', pages: ['overview', 'statistics'] },
-    { name: 'champions', pages: ['pool', 'counter'] },
+    { name: 'champions', pages: ['pool', 'counter', 'blind'] },
     { name: 'me', pages: ['reality'] },
   ],
   team: [
@@ -30,17 +31,21 @@ const GROUPS: Record<Area, { name: string; pages: readonly Page[] }[]> = {
 
 interface Props {
   page: Page
-  /** A player in a tab has taken its place, so no page is the open one. */
+  /** A player in a tab or the live match has taken its place, so no page is the open one. */
   inTab: boolean
   /** A page was chosen here, and not by a button inside a page. */
   onPage(page: Page): void
   area: Area
   /** Opens the page shown there last. */
   onArea(area: Area): void
+  /** The entry of the live match, above the pages of the area Team. spec: MATCH-013 */
+  live: ReactNode
   status: Status
   sync: SyncState
   locale: string
   accounts: Account[]
+  /** The queue filter of the page. spec: ACC-007 */
+  queue: QueueName | null
   highlighted: string | null
   keyRejected: boolean
   onSelect(ids: string[]): void
@@ -56,7 +61,7 @@ interface Props {
 
 /** SCR-shell. spec: SET-003, SET-005, SET-012, SCOUT-021 */
 export function Shell(props: Props) {
-  const { page, inTab, onPage, area, onArea, status, sync, locale, accounts, highlighted, keyRejected, onSelect, onAdd, notice, main, profileAccounts, children } = props
+  const { page, inTab, onPage, area, onArea, live, status, sync, locale, accounts, queue, highlighted, keyRejected, onSelect, onAdd, notice, main, profileAccounts, children } = props
   const { t } = useTranslation()
   const entry = (target: Page, className?: string) => (
     <button
@@ -81,6 +86,7 @@ export function Shell(props: Props) {
             </button>
           ))}
         </div>
+        {area === 'team' && live}
         {GROUPS[area].map(({ name, pages }) => (
           <Fragment key={name}>
             <h2>{t(`nav.${name}`)}</h2>
@@ -88,7 +94,7 @@ export function Shell(props: Props) {
           </Fragment>
         ))}
         {area === 'solo' ? (
-          <Accounts accounts={accounts} highlighted={highlighted} onSelect={onSelect} onAdd={onAdd} />
+          <Accounts accounts={accounts} queue={queue} highlighted={highlighted} onSelect={onSelect} onAdd={onAdd} />
         ) : (
           // spec: SCOUT-021.S2
           <div ref={profileAccounts} className="profileAccounts" />

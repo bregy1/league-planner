@@ -152,7 +152,7 @@ it('@spec ACC-010.S2 stores a match completely or not at all', async () => {
   await expect(store.saveMatch(broken, text, [{ accountId, number: 1 }], 1)).rejects.toThrow()
   expect(await store.countMatches()).toBe(0)
   expect(await store.rawMatch(match.id)).toBeNull()
-  expect(await store.openMatches([accountId])).toEqual([{ matchId: match.id, accountId, tries: 0 }])
+  expect(await store.openMatches([accountId])).toEqual([{ matchId: match.id, accountId, tries: 0, tournament: false }])
 
   await store.saveMatch(match, text, [{ accountId, number: 1 }], 1)
   expect(await store.countMatches()).toBe(1)
@@ -193,7 +193,7 @@ it('@spec ACC-013.S1 a data file of the version before keeps every account and m
   expect(games.filter(({ win }) => win)).toHaveLength(100)
   expect(games[0]).toMatchObject({ startedAt: 300, champion: { id: 103 }, opponent: { id: 122 }, cs: 200, gold: null })
   expect(await store.rawMatch('EUW1_123')).toBe('answer 123')
-  expect(await store.openMatches(['acc'])).toEqual([{ matchId: 'EUW1_301', accountId: 'acc', tries: 2 }])
+  expect(await store.openMatches(['acc'])).toEqual([{ matchId: 'EUW1_301', accountId: 'acc', tries: 2, tournament: false }])
   // The level is in the newest of them. spec: ACC-015.S6
   expect(await store.fillLevels(2)).toBe(true)
   expect((await store.accounts())[0]).toMatchObject({ level: 87, levelAt: 300 })
@@ -202,7 +202,8 @@ it('@spec ACC-013.S1 a data file of the version before keeps every account and m
   expect((await store.courses(['acc'])).filter(({ state }) => state === 'open')).toHaveLength(300)
   store.close()
   const after = new Database(file, { readonly: true })
-  expect(after.pragma('user_version', { simple: true })).toBe(15)
+  const all = JSON.parse(readFileSync('drizzle/meta/_journal.json', 'utf8')) as { entries: unknown[] }
+  expect(after.pragma('user_version', { simple: true })).toBe(all.entries.length)
   after.close()
 })
 
@@ -265,6 +266,38 @@ it('@spec ACC-013.S1 SCOUT-024 a data file from before the captain keeps every t
   // Not a single value has changed, there is only one more.
   expect(all()).toEqual([old[0]!.map((row) => ({ ...row, captain: null })), old[1]])
   db.close()
+  store.close()
+})
+
+it('@spec ACC-013.S1 STAT-002.S4 a data file from before the other queues keeps every rank, and its games of them count', async () => {
+  const migrations = join(folder, 'drizzle')
+  cpSync('drizzle', migrations, { recursive: true })
+  const journalFile = join(migrations, 'meta/_journal.json')
+  const journal = JSON.parse(readFileSync(journalFile, 'utf8')) as { entries: unknown[] }
+  writeFileSync(journalFile, JSON.stringify({ ...journal, entries: journal.entries.slice(0, 15) }))
+  const before = openStore(file, migrations)
+  if (!before.ok) throw new Error(before.problem)
+  before.store.close()
+
+  const db = new Database(file)
+  expect(db.pragma('user_version', { simple: true })).toBe(15)
+  db.exec(`insert into account (id, updated_at, name, tag, region, position, selected, not_found, tier, division, points)
+    values ('acc', 1, 'Rowan', 'EUW', 'euw1', 0, 1, 0, 'GOLD', 'II', 45), ('new', 1, 'Birke', 'EUW', 'euw1', 1, 1, 0, null, null, null)`)
+  // A ranked game, Ranked 5s, a tournament game, a game of Clash, a normal one and one that cannot be read.
+  const stored = [[420, ''], [710, ''], [3130, 'CODE'], [700, 'CODE'], [400, ''], [0, null]] as const
+  stored.forEach(([queue, code], i) => {
+    db.prepare(`insert into match (id, updated_at, riot_id, queue_id, started_at, seconds, patch, outcome) values (?, 1, ?, ?, ?, 1800, '16.24', 'finished')`).run(`m${i}`, `EUW1_${i}`, queue, i)
+    const body = code === null ? Buffer.from('broken') : gzipSync(JSON.stringify({ info: { tournamentCode: code } }))
+    db.prepare('insert into match_raw (id, updated_at, match_id, body) values (?, 1, ?, ?)').run(`r${i}`, `m${i}`, body)
+    db.prepare(`insert into match_player (id, updated_at, match_id, account_id, number, side, champion_id, champion_name, win, kills, deaths, assists, cs, vision)
+      values (?, 1, ?, 'acc', 1, 100, 103, 'Ahri', 1, 1, 2, 3, 200, 20)`).run(`p${i}`, `m${i}`)
+  })
+  db.close()
+
+  const store = open()
+  expect((await store.accounts()).map(({ ranks }) => ranks)).toEqual([{ solo: { tier: 'GOLD', division: 'II', points: 45 } }, {}])
+  expect((await store.games(['acc'])).map(({ queue }) => queue)).toEqual(['tournament', 'fives', 'solo'])
+  expect((await store.records(['acc'])).get('acc')).toEqual({ solo: { games: 1, wins: 1 }, queues: expect.arrayContaining(['solo', 'fives', 'tournament']) })
   store.close()
 })
 
@@ -429,5 +462,25 @@ it('@spec NFR-PERF-001 games are not read again after a request that changed non
   expect((await store.games([rowan])).map(({ gold }) => gold)).toEqual([expect.any(Number)])
   await save(rowan)
   expect(await store.games([rowan])).toHaveLength(2)
+  store.close()
+})
+
+it('@spec POOL-011.S1 POOL-011.S4 POOL-011.S7 keeps an added champion with its role until it is sorted by itself', async () => {
+  const first = open()
+  await first.savePlan(86, 30, 'mine', 1)
+  await first.setRating(86, 4, 1)
+  await first.addToPool(86, 'main', 'TOP', 2)
+  first.close()
+  const store = open()
+  const only = async () => (await store.poolEntries())[0]
+  // Only status and role change, and the learning plan is left.
+  expect(await only()).toMatchObject({ status: 'main', role: 'TOP', rating: 4, plan: null })
+  await store.addToPool(86, 'playing', 'MIDDLE', 3)
+  expect(await only()).toMatchObject({ status: 'playing', role: 'MIDDLE', rating: 4 })
+  await store.setPoolStatus(86, 'parked', 4)
+  await store.savePlan(86, 20, '', 5)
+  expect(await only()).toMatchObject({ status: 'parked', role: 'MIDDLE' })
+  await store.setPoolStatus(86, null, 6)
+  expect(await only()).toMatchObject({ status: null, role: null, rating: 4 })
   store.close()
 })

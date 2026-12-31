@@ -140,7 +140,7 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 every page works by key
   await page.keyboard.press('Enter')
   await expect(page.getByRole('region', { name: 'Breakdown' })).toBeVisible()
   await page.getByLabel('Period').selectOption('days30')
-  await page.getByLabel('Queue').selectOption('flex')
+  await page.getByLabel('Queue', { exact: true }).selectOption('flex')
   await expect(page.getByRole('heading', { name: 'No game matches the filters' })).toBeVisible()
   await check('nothing matches the filters')
   await page.getByRole('button', { name: 'Show all games' }).focus()
@@ -158,9 +158,9 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 every page works by key
   await rated.getByRole('radio', { name: /^1 of 5/ }).focus()
   await page.keyboard.press('Enter')
   await expect(rated.getByRole('radio', { name: /^1 of 5/ })).toBeChecked()
-  await page.getByRole('button', { name: 'Add champion' }).focus()
+  await page.getByRole('button', { name: 'Add to plan' }).focus()
   await page.keyboard.press('Enter')
-  const dialog = page.getByRole('dialog', { name: 'Add champion' })
+  const dialog = page.getByRole('dialog', { name: 'Add to plan' })
   const search = dialog.getByRole('combobox', { name: 'Champion' })
   await expect(search).toBeFocused()
   await page.keyboard.type('a')
@@ -325,7 +325,7 @@ for (const sizes of [WIDE, NARROW]) test(`the pages fit into the window: ${sizes
         const parked = page.getByRole('button', { name: 'Show', exact: true })
         if (await parked.count()) await parked.click()
         if (first) {
-          await page.getByRole('button', { name: 'Add champion' }).click()
+          await page.getByRole('button', { name: 'Add to plan' }).click()
           await page.getByRole('combobox', { name: 'Champion' }).fill('Nunu')
           await page.keyboard.press('Enter')
           await page.getByLabel('My note').fill('Stay back early and '.repeat(10))
@@ -333,7 +333,7 @@ for (const sizes of [WIDE, NARROW]) test(`the pages fit into the window: ${sizes
         }
         await expect(page.getByRole('region', { name: 'Learning plan' })).toContainText('Stay back early')
       }
-      if (step === 'dialog') await page.getByRole('button', { name: 'Add champion' }).click()
+      if (step === 'dialog') await page.getByRole('button', { name: 'Add to plan' }).click()
       if (step === 'choice') {
         await page.getByRole('button', { name: 'Counter pick', exact: true }).click()
         // It is as it was left at the size before (CNTR-006.S5).
@@ -492,7 +492,7 @@ test('@spec SET-012.S1 SET-012.S2 SET-012.S3 every page says at its top where I 
   }
   const pages = Object.keys(seen)
   expect(pages).toEqual([
-    ...['Solo: Profile', 'Solo: Statistics', 'Solo: Champion pool', 'Solo: Counter pick', 'Solo: Reality check'],
+    ...['Solo: Profile', 'Solo: Statistics', 'Solo: Champion pool', 'Solo: Counter pick', 'Solo: Blind pick', 'Solo: Reality check'],
     ...['Team: Teams', 'Team: Face-off', 'Team: Matches', 'Team: Champion labels', 'Settings: Settings'],
   ])
   // Without any colour: no symbol twice.

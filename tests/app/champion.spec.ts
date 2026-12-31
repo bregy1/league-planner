@@ -22,7 +22,7 @@ const arrived = (page: Page) => expect.poll(() => artwork(page).evaluate((image:
 test('@spec STAT-015.S1 STAT-015.S2 STAT-015.S3 STAT-015.S4 STAT-022.S1 STAT-007.S4 a champion opens in place from every table, also by keyboard', async () => {
   const { page, stop } = await withGames([...many(30, { championId: AHRI, role: 'MIDDLE' }), ...many(10, { championId: JINX, role: 'BOTTOM', queue: 440 })])
   const pages = await side(page).locator('.nav').allTextContents()
-  expect(pages).toEqual(['Profile', 'Statistics', 'Champion pool', 'Counter pick', 'Reality check'])
+  expect(pages).toEqual(['Profile', 'Statistics', 'Champion pool', 'Counter pick', 'Blind pick', 'Reality check'])
   const marked = side(page).locator('[aria-current]')
 
   await region(page, 'Most played').getByRole('button', { name: 'Ahri' }).click()
@@ -245,15 +245,15 @@ test('@spec STAT-020.S1 STAT-020.S2 STAT-021.S1 STAT-021.S2 STAT-021.S3 solo and
     ...many(6, { championId: AHRI, role: 'MIDDLE' }),
     ...many(4, { championId: JINX, role: 'BOTTOM', queue: 440, win: false }),
   ])
-  const rows = region(page, 'Solo, flex and roles').locator('tbody tr')
+  const rows = region(page, 'Queues and roles').locator('tbody tr')
   await expect(rows).toHaveText([/^Solo6100\.0%/, /^Flex40\.0%/, /^Mid6/, /^Bot4/])
   await expect(artwork(page)).toHaveAttribute('src', `/artwork/${AHRI}`)
   await arrived(page)
-  await page.getByLabel('Queue').selectOption('Flex')
+  await page.getByLabel('Queue', { exact: true }).selectOption('Flex')
   await expect(rows).toHaveText([/^Flex4/, /^Bot4/])
   await expect(artwork(page)).toHaveAttribute('src', `/artwork/${JINX}`)
   await arrived(page)
-  await page.getByLabel('Queue').selectOption('All queues')
+  await page.getByLabel('Queue', { exact: true }).selectOption('All queues')
   await arrived(page)
   const large = () => riot.dragonRequests.filter((path) => path.includes('/splash/'))
   expect(large()).toHaveLength(2)
@@ -266,7 +266,7 @@ test('@spec STAT-020.S1 STAT-020.S2 STAT-021.S1 STAT-021.S2 STAT-021.S3 solo and
   await stop({ keepRiot: true })
   const again = await launch(folder, riot.url)
   await arrived(again.page)
-  await again.page.getByLabel('Queue').selectOption('Flex')
+  await again.page.getByLabel('Queue', { exact: true }).selectOption('Flex')
   await expect(rowsOf(again.page)).toHaveCount(2)
   await expect(artwork(again.page)).toHaveCount(0)
   await expect(region(again.page, 'Key numbers')).toContainText('Win rate 0.0%')
@@ -274,4 +274,4 @@ test('@spec STAT-020.S1 STAT-020.S2 STAT-021.S1 STAT-021.S2 STAT-021.S3 solo and
   await again.stop()
   riot.close()
 })
-const rowsOf = (page: Page) => region(page, 'Solo, flex and roles').locator('tbody tr')
+const rowsOf = (page: Page) => region(page, 'Queues and roles').locator('tbody tr')

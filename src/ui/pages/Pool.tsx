@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { GOAL, type Champion, type PoolRow } from '../../core/types'
+import { AddDialog } from '../AddDialog'
 import { LearningPlan } from '../LearningPlan'
 import { MyChampions, type PoolView, type StatusChoice } from '../MyChampions'
 import { NoNumbers } from '../NoNumbers'
@@ -27,6 +28,7 @@ export function Pool({ view, onView, ...page }: Props) {
   const { accounts, sync, status, locale, filters } = page
   const data = useAnswer(() => window.api.getPool(), [accounts, sync])
   const [ahead, setAhead] = useState<ReadonlyMap<number, Ahead>>(new Map())
+  const [adding, setAdding] = useState(false)
   // Numbers that arrive while something is being stored may not know about it yet.
   useEffect(() => setAhead((all) => new Map([...all].filter(([, { open }]) => open > 0))), [data])
   if (!data) return null
@@ -52,7 +54,9 @@ export function Pool({ view, onView, ...page }: Props) {
   function setStatus(row: PoolRow, status: StatusChoice) {
     const { id } = row.champion
     if (status === 'learning') return save(row, null, window.api.savePlan(id, GOAL.standard, ''))
-    save(row, status ? { status, chosen: true } : { chosen: false }, window.api.setPoolStatus(id, status))
+    // spec: POOL-011.S7 — without a game there is nothing to sort by itself, so it leaves the pool.
+    const change = status ? { status, chosen: true } : row.games > 0 ? { chosen: false } : null
+    save(row, change, window.api.setPoolStatus(id, status))
   }
 
   const found = numbers.kind === 'numbers' ? numbers : null
@@ -83,16 +87,18 @@ export function Pool({ view, onView, ...page }: Props) {
           onChampion={openChampion}
           onRate={(row, rating) => save(row, { rating }, window.api.rateChampion(row.champion.id, rating))}
           onStatus={setStatus}
+          onAdd={() => setAdding(true)}
           {...{ view, onView, attempt, locale }}
         />
       )}
+      {adding && found && <AddDialog offer={found.offer} plan={plan} attempt={attempt} locale={locale} onClose={() => setAdding(false)} />}
       {/* Always in the same place, so that an open dialog stays when the first numbers arrive. */}
       <div className={found ? 'pair planned' : undefined}>
         <LearningPlan plan={plan} onChampion={openChampion} {...{ attempt, locale }} />
         {found && (
           <Suggestions
             suggestions={found.suggestions}
-            isPlayed={({ id }) => found.rows.some((row) => row.champion.id === id)}
+            isPlayed={({ id }) => found.rows.some((row) => row.champion.id === id && row.games > 0)}
             onChampion={openChampion}
             {...{ attempt, locale }}
           />

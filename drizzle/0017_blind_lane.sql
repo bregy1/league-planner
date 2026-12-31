@@ -1,0 +1,1 @@
+ALTER TABLE `fixture_game` ADD `blind_lane` text;

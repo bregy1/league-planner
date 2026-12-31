@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { sortBy, type Value } from '../core/sort'
 import { Tip } from './Tip'
 
@@ -30,7 +30,9 @@ export function useSorting<Row, Column extends string>(columns: Record<Column, (
 
 interface Props<Column extends string> extends SortedBy<Column> {
   column: Column
-  text: string
+  text: ReactNode
+  /** The name of the button, where `text` is a picture. */
+  label?: string
   /** What the column says, when its name is not enough. */
   meaning?: string
   /** Starts with the first or the lowest, as words do. Numbers start with the highest. */
@@ -39,7 +41,7 @@ interface Props<Column extends string> extends SortedBy<Column> {
 }
 
 /** A column header that sorts the rows. spec: SET-013, STAT-013, POOL-001.S5 */
-export function SortHeading<Column extends string>({ column, text, meaning, rising = false, className, sorting, onSort, onBack }: Props<Column>) {
+export function SortHeading<Column extends string>({ column, text, label, meaning, rising = false, className, sorting, onSort, onBack }: Props<Column>) {
   const sorted = sorting?.column === column ? sorting : null
   const button = {
     className: 'sort',
@@ -54,7 +56,7 @@ export function SortHeading<Column extends string>({ column, text, meaning, risi
   return (
     <th scope="col" className={className} aria-sort={!sorted ? undefined : sorted.descending ? 'descending' : 'ascending'}>
       {meaning ? (
-        <Tip {...button} text={meaning}>
+        <Tip {...button} text={meaning} label={label}>
           {text}
         </Tip>
       ) : (

@@ -7,7 +7,7 @@ import { QUESTIONS } from '../core/draft'
 import { FIXTURE_LEAGUES, type Fixture, type FixtureGame, type FixtureInput, type Side } from '../core/fixture'
 import { ROLES } from '../core/match'
 import { isDay } from '../core/team'
-import { fixture, fixtureGame, team } from './schema'
+import { fixture, fixtureGame, liveMatch, team } from './schema'
 
 type Db = ReturnType<typeof drizzle>
 type Values = Omit<FixtureInput, 'id'>
@@ -19,6 +19,10 @@ export interface FixtureStore {
   add(values: Values, first: Side, at: number): Promise<string>
   change(id: string, values: Values, at: number): Promise<void>
   remove(id: string): Promise<void>
+  /** The live match, or null. spec: MATCH-013 */
+  live(): Promise<string | null>
+  /** Takes the place of the one before. Null: none is live. */
+  setLive(id: string | null, at: number): Promise<void>
   setLineup(id: string, playerIds: string[], at: number): Promise<void>
   /** At the end. */
   addGame(id: string, first: Side, at: number): Promise<void>
@@ -135,9 +139,23 @@ export function createFixtureStore(db: Db, write: (change: () => void) => void):
       write(() => db.update(fixture).set(change).where(eq(fixture.id, id)).run())
     },
 
+    async live() {
+      return db.select({ id: liveMatch.fixtureId }).from(liveMatch).get()?.id ?? null
+    },
+
+    async setLive(id, at) {
+      write(() => {
+        if (id === null) return void db.delete(liveMatch).run()
+        const values = { fixtureId: id, updatedAt: at }
+        db.insert(liveMatch).values({ id: 'live', ...values }).onConflictDoUpdate({ target: liveMatch.id, set: values }).run()
+      })
+    },
+
     async remove(id) {
       write(() =>
         db.transaction((tx) => {
+          // spec: MATCH-013.S7
+          tx.delete(liveMatch).where(eq(liveMatch.fixtureId, id)).run()
           tx.delete(fixtureGame).where(eq(fixtureGame.fixtureId, id)).run()
           tx.delete(fixture).where(eq(fixture.id, id)).run()
         }),

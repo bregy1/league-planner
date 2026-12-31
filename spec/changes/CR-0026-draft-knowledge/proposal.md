@@ -40,3 +40,4 @@ The boss, 2026-12-31: "There are tons of junglers which can be first and blind p
 - 2026-12-31 written down from the message of the boss
 - 2026-12-31 corrected by the boss: no bans to protect jungle and bot, except where the counter rate is very high
 - 2026-12-31 approved: the boss described it and said "just keep on working, also with next steps" (2026-12-31); they look at it in the running app
+- 2026-12-31 DRAFT-021.S2 counts points in place of picks, after a test with 3,823 matches (`notes/2026-12-31-good-against-several.md`)
