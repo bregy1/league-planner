@@ -12,9 +12,9 @@ export const AHEAD = 2.5
 /** Win rate points from which on a ban stands out (DRAFT-014). */
 export const WORTH_A_BAN = 2
 /** So much win rate in percent makes a champion strong in this patch, and so many are listed (DRAFT-019, A-174). */
-const STRONG = { winRate: 52, most: 5 }
+export const STRONG = { winRate: 52, most: 5 }
 /** So many of our picks need a public number before a champion counts as good into them (DRAFT-021.S2). */
-const INTO_NUMBERS = 3
+export const INTO_NUMBERS = 3
 
 /** One enemy in the sum of a pick. */
 export interface Against {
@@ -205,18 +205,18 @@ export interface DraftAdvice {
 /** The constants of ADR-0009, in one place. */
 export const MATCHUP_PULL = { lane: 1_000, botSupport: 1_600, jungle: 2_600, other: 3_500 } as const
 /** A game counts half after so many days when the next pick is guessed. */
-const HALF_LIFE = 30 * 24 * 60 * 60 * 1000
+export const HALF_LIFE = 30 * 24 * 60 * 60 * 1000
 /** "Something else" counts like so many games. */
-const ELSE = 5
+export const ELSE = 5
 /** The chance of a champion somebody never played, so that every way to give out the roles stays possible. */
 const FLOOR = { usualRole: 0.05, elsewhere: 0.002 }
-const KNOWN = { games: 10, fewGames: 3, mastery: 100_000 }
+export const KNOWN = { games: 10, fewGames: 3, mastery: 100_000 }
 const SURE = 0.7
 /** Two weights that differ by less are the same. */
 const SAME = 1e-9
 const GOOD_INTO = 0.3
 /** From so much on a champion is in the list of bans, and of what they could take from us. */
-const LISTED = { ban: 1, risk: 0.5 }
+export const LISTED = { ban: 1, risk: 0.5 }
 /** So many of the most likely champions are named for an open role in the sum of a pick. */
 const PROBABLY = 3
 /** A champion that is less likely is not worth a word: it could be any other as well. spec: DRAFT-015.S3 */

@@ -8,7 +8,7 @@ import type { Game } from './stats'
 import type { BlindEnemy, BlindPickRow, BlindVerdict, Champion } from './types'
 
 /** So many points behind into their picks together, and it is no good blind pick. */
-const BEHIND = 2
+export const BEHIND = 2
 /** spec: CNTR-017.S3 */
 const ORDER: Record<BlindVerdict, number> = { blind: 0, ok: 1, wait: 2, few: 3, none: 4 }
 

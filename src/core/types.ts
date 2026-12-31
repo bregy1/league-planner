@@ -635,7 +635,7 @@ export const MATCHUP_NOTE_LENGTH = 500
 /** The pages, as the log names them. spec: SET-015 */
 export const SCREENS = [
   'setup', 'dataProblem', 'overview', 'statistics', 'champion', 'pool', 'counter', 'blind', 'reality',
-  'teams', 'facts', 'matches', 'match', 'player', 'profile', 'labels', 'settings',
+  'teams', 'facts', 'matches', 'match', 'player', 'profile', 'labels', 'maths', 'settings',
 ] as const
 export type Screen = (typeof SCREENS)[number]
 

@@ -29,10 +29,12 @@ export interface PoolInput {
 
 const DAY = 24 * 60 * 60 * 1000
 /** spec: POOL-002, POOL-004 */
-const HALF_LIFE = 90 * DAY
+export const HALF_LIFE = 90 * DAY
 const RECENT = 90 * DAY
 /** How many games of the average are added to the ones with the champion. */
-const PULL = 200
+export const PULL = 200
+/** ADR-0005: so many points are missing in the first game on a champion, and half of it is left after so many games. */
+export const NEW_DEDUCTION = { points: 5, half: 5 }
 /** spec: POOL-011.S6 — from so many games on, the games say the role of an added champion. */
 const OWN_ROLE = 5
 /** spec: POOL-011.S8 */
@@ -71,14 +73,18 @@ export function weigh(games: Game[], now: number): { wins: number; games: number
   return sum
 }
 
+/** What is missing while a champion is new to somebody, in points. */
+export const newDeduction = (ever: number) => NEW_DEDUCTION.points * 0.5 ** (ever / NEW_DEDUCTION.half)
+/** The win rate in percent the own games are pulled to. At the edges, neither the deduction nor the strength may lead below no win or above all. */
+export const startOf = (average: number, ever: number, strength = 0) => Math.min(100, Math.max(0, average + strength - newDeduction(ever)))
+
 /**
  * spec: POOL-002 — `wins` and `games` are weighted by age, `ever` is the plain number of games with the champion.
  * `average` is in percent, `strength` the general one in points. ADR-0010: the champions of one player differ less than their
  * results, so these are pulled with the weight of 200 games.
  */
 export function estimateOf(wins: number, games: number, average: number, ever: number, strength = 0) {
-  // At the edges, neither the deduction nor the strength may lead below no win or above all.
-  const share = Math.min(100, Math.max(0, average + strength - 5 * 0.5 ** (ever / 5)))
+  const share = startOf(average, ever, strength)
   const [won, all] = [wins + (share * PULL) / 100, games + PULL]
   return { estimate: (100 * won) / all, range: likelyRange(won, all) }
 }
