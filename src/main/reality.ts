@@ -1,5 +1,5 @@
 // Works out the reality check when the player asks for it. spec: REAL-001
-import { createSums, type RealityCheck } from '../core/reality'
+import { createSums, resultOf, type RealityCheck } from '../core/reality'
 import type { Store } from '../data/store'
 import type { Clock } from '../sources/limiter'
 import { logError } from './log'
@@ -45,8 +45,21 @@ export function createReality({ store, clock, changed, changedOften }: Parts) {
     async getReality(): Promise<RealityCheck> {
       const last = await store.reality.last()
       const { all, fresh } = await store.reality.countGames(last?.result.at ?? 0)
-      // An account may have left the sidebar since, and a game that a team had loaded may be an own one by now.
-      return { games: all, fresh: last ? Math.max(fresh, all - last.found) : 0, result: last?.result ?? null, working, failed }
+      const own = (await store.accounts()).filter(({ removedAt }) => removedAt === null)
+      // spec: REAL-001.S9 — the ticks are looked at with every question, so they need no new click.
+      const ticked = own.filter(({ selected }) => selected)
+      const twice = (name: string) => own.filter((each) => each.name === name).length > 1
+      return {
+        games: all,
+        // An account may have left the sidebar since, and a game that a team had loaded may be an own one by now.
+        fresh: last ? Math.max(fresh, all - last.found) : 0,
+        worked: last !== null,
+        own: own.length,
+        ticked: ticked.map(({ name, tag }) => (twice(name) ? `${name}#${tag}` : name)),
+        result: last && resultOf(last.result, ticked.map(({ id }) => id)),
+        working,
+        failed,
+      }
     },
     /** Returns as soon as it has begun. A second click while it runs changes nothing. */
     async workOutReality(): Promise<void> {

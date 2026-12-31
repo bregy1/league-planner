@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { gunzipSync } from 'node:zlib'
 import { z } from 'zod'
 import { COUNTED_QUEUES } from '../core/match'
-import { REALITY_NAMES, type PlayedGame, type PlayerNumbers, type RealityResult } from '../core/reality'
+import { REALITY_NAMES, type PlayedGame, type PlayerNumbers, type RealitySums } from '../core/reality'
 import { account, match, matchPlayer, matchRaw, reality } from './schema'
 
 type Db = ReturnType<typeof drizzle>
@@ -23,7 +23,7 @@ export interface RealityStore {
 }
 
 export interface KeptResult {
-  result: RealityResult
+  result: RealitySums
   /** How many games there were to read, also those that could not be read. */
   found: number
 }
@@ -73,11 +73,17 @@ function numbersOf(player: Participant): PlayerNumbers {
   }
 }
 
+const total = z.object({ sum: z.number(), most: z.number() })
 const kept = z.object({
   at: z.number(),
-  games: z.number(),
-  since: z.number(),
-  numbers: z.array(z.object({ name: z.enum(REALITY_NAMES), sum: z.number(), most: z.number().nullable(), games: z.number() })),
+  groups: z.array(
+    z.object({
+      games: z.number(),
+      since: z.number(),
+      time: total,
+      players: z.array(z.object({ account: z.string(), numbers: z.array(total.extend({ name: z.enum(REALITY_NAMES), games: z.number() })) })),
+    }),
+  ),
 })
 
 /** `write` tells the other pages that their games are still the same. */
@@ -110,7 +116,7 @@ export function createRealityStore(db: Db, write: (change: () => void) => void):
         .where(inArray(match.id, ids))
         .all()
       const own = db
-        .select({ id: matchPlayer.matchId, number: matchPlayer.number })
+        .select({ id: matchPlayer.matchId, number: matchPlayer.number, account: account.id })
         .from(matchPlayer)
         .innerJoin(account, eq(account.id, matchPlayer.accountId))
         .where(and(inArray(matchPlayer.matchId, ids), shown))
@@ -118,10 +124,10 @@ export function createRealityStore(db: Db, write: (change: () => void) => void):
       return rows.flatMap(({ id, startedAt, seconds, body }) => {
         try {
           const { participants } = answer.parse(JSON.parse(gunzipSync(body).toString('utf8'))).info
-          const players = own.filter((row) => row.id === id).map(({ number }) => {
+          const players = own.filter((row) => row.id === id).map(({ number, account: accountId }) => {
             const player = participants.find(({ participantId }) => participantId === number)
             if (!player) throw new Error('An own player is missing in a stored game')
-            return numbersOf(player)
+            return { account: accountId, ...numbersOf(player) }
           })
           return [{ startedAt, seconds, players }]
         } catch (error) {

@@ -39,3 +39,4 @@
 - **Scenarios:**
   - **S1** Given a result, then this stands beside the time in the game, not only at the end of the page.
   - **S2** Given all own accounts are ticked, then it says "all 4 accounts"; given some of them, then their names, and from the fourth one on how many more.
+  - **S3** Given two own accounts with the same name, then their tags tell them apart.

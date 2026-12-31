@@ -17,8 +17,8 @@ export type PlayerNumbers = Partial<Record<Exclude<RealityName, 'time'>, number>
 export interface PlayedGame {
   startedAt: number
   seconds: number
-  /** The own accounts in it. */
-  players: PlayerNumbers[]
+  /** The own accounts in it, each with its id. */
+  players: (PlayerNumbers & { account: string })[]
 }
 
 export interface RealityNumber {
@@ -28,6 +28,21 @@ export interface RealityNumber {
   most: number | null
   /** In how many games it is known. */
   games: number
+}
+
+/** The games in which the same own accounts played. What a game counts once stands apart from what each account did. */
+export interface RealityGroup {
+  games: number
+  since: number
+  time: { sum: number; most: number }
+  players: { account: string; numbers: (Omit<RealityNumber, 'most'> & { most: number })[] }[]
+}
+
+/** What a click keeps, so that any choice of accounts can be added up later without reading a game again. spec: REAL-001.S9 */
+export interface RealitySums {
+  /** The time of the click. */
+  at: number
+  groups: RealityGroup[]
 }
 
 export interface RealityResult {
@@ -46,6 +61,12 @@ export interface RealityCheck {
   games: number
   /** Those of them that came after the last result. */
   fresh: number
+  /** There is a result of a click. */
+  worked: boolean
+  /** How many own accounts there are, and the names of the ticked ones in their order. spec: REAL-004.S2 */
+  own: number
+  ticked: string[]
+  /** Of the ticked accounts. Null without a click, and when none of them has a game in it. */
   result: RealityResult | null
   /** While it is worked out: how many games are read. */
   working: { done: number; all: number } | null
@@ -53,41 +74,78 @@ export interface RealityCheck {
   failed: boolean
 }
 
+type Sum = { sum: number; most: number; games: number }
+type Sums = Map<RealityName, Sum>
+
+function addTo(numbers: Sums, name: RealityName, { sum, most, games }: Sum): void {
+  const before = numbers.get(name) ?? { sum: 0, most: 0, games: 0 }
+  numbers.set(name, { sum: before.sum + sum, most: Math.max(before.most, most), games: before.games + games })
+}
+
 /** Adds up one game after the other. spec: REAL-002 */
 export function createSums() {
-  const numbers = new Map<RealityName, { sum: number; most: number; games: number }>()
-  let games = 0
-  let since = Infinity
-
-  function add(name: RealityName, values: number[]): void {
-    if (values.length === 0) return
-    const before = numbers.get(name) ?? { sum: 0, most: 0, games: 0 }
-    numbers.set(name, {
-      sum: values.reduce((sum, value) => sum + value, before.sum),
-      most: Math.max(before.most, ...values),
-      games: before.games + 1,
-    })
-  }
+  const groups = new Map<string, { games: number; since: number; time: { sum: number; most: number }; players: Map<string, Sums> }>()
 
   return {
     add({ startedAt, seconds, players }: PlayedGame): void {
-      games++
-      since = Math.min(since, startedAt)
-      // spec: REAL-002.S3 — nobody lives twice, but both accounts died.
-      add('time', [seconds])
-      for (const name of REALITY_NAMES) if (name !== 'time') add(name, players.flatMap((player) => player[name] ?? []))
-    },
-    /** Null without a game. */
-    result(at: number): RealityResult | null {
-      if (games === 0) return null
-      return {
-        ...{ at, games, since },
-        numbers: REALITY_NAMES.flatMap((name) => {
-          const number = numbers.get(name)
-          return number ? { ...number, name, most: WITH_MOST.includes(name) ? number.most : null } : []
-        }),
+      const key = players.map(({ account }) => account).sort().join()
+      const group = groups.get(key) ?? { games: 0, since: Infinity, time: { sum: 0, most: 0 }, players: new Map<string, Sums>() }
+      groups.set(key, group)
+      group.games++
+      group.since = Math.min(group.since, startedAt)
+      group.time = { sum: group.time.sum + seconds, most: Math.max(group.time.most, seconds) }
+      for (const player of players) {
+        const numbers: Sums = group.players.get(player.account) ?? new Map()
+        group.players.set(player.account, numbers)
+        for (const name of REALITY_NAMES) {
+          const value = name === 'time' ? undefined : player[name]
+          if (value !== undefined) addTo(numbers, name, { sum: value, most: value, games: 1 })
+        }
       }
     },
+    /** Null without a game. */
+    result(at: number): RealitySums | null {
+      if (groups.size === 0) return null
+      return {
+        at,
+        groups: [...groups.values()].map(({ players, ...group }) => ({
+          ...group,
+          players: [...players].map(([account, numbers]) => ({ account, numbers: [...numbers].map(([name, number]) => ({ name, ...number })) })),
+        })),
+      }
+    },
+  }
+}
+
+/**
+ * Adds up the chosen accounts: a game of two of them counts its time once and everything else for both.
+ * Null when none of them has a game. spec: REAL-002.S3, REAL-002.S6, REAL-002.S7
+ */
+export function resultOf({ at, groups }: RealitySums, chosen: readonly string[]): RealityResult | null {
+  const numbers: Sums = new Map()
+  let games = 0
+  let since = Infinity
+  for (const group of groups) {
+    const players = group.players.filter(({ account }) => chosen.includes(account))
+    if (players.length === 0) continue
+    games += group.games
+    since = Math.min(since, group.since)
+    addTo(numbers, 'time', { ...group.time, games: group.games })
+    const together: Sums = new Map()
+    for (const number of players.flatMap((player) => player.numbers)) addTo(together, number.name, number)
+    // A game in which two of them have the number is still one game.
+    for (const [name, number] of together) {
+      const known = players.map((player) => player.numbers.find((each) => each.name === name)?.games ?? 0)
+      addTo(numbers, name, { ...number, games: Math.max(...known) })
+    }
+  }
+  if (games === 0) return null
+  return {
+    ...{ at, games, since },
+    numbers: REALITY_NAMES.flatMap((name) => {
+      const number = numbers.get(name)
+      return number ? { ...number, name, most: WITH_MOST.includes(name) ? number.most : null } : []
+    }),
   }
 }
 

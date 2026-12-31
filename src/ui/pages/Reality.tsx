@@ -8,9 +8,9 @@ import { count, date, dateTime, wholeNumber } from '../time'
 import { useAnswer } from '../useAnswer'
 
 /** SCR-reality. spec: REAL-001 to REAL-004 */
-export function Reality({ sync, locale, onAdd }: Pick<PageProps, 'sync' | 'locale' | 'onAdd'>) {
+export function Reality({ accounts, sync, locale, onAdd }: Pick<PageProps, 'accounts' | 'sync' | 'locale' | 'onAdd'>) {
   const { t } = useTranslation()
-  const check = useAnswer(() => window.api.getReality(), [sync])
+  const check = useAnswer(() => window.api.getReality(), [accounts, sync])
   if (!check) return null
   const { games, result } = check
   return (
@@ -45,10 +45,12 @@ export function Reality({ sync, locale, onAdd }: Pick<PageProps, 'sync' | 'local
 
 /** The time in the game, or before the first click what the page does; then the button. */
 function Life({ check, locale }: { check: RealityCheck; locale: string }) {
-  const { t } = useTranslation()
-  const { games, fresh, result, working, failed } = check
+  const { t, i18n } = useTranslation()
+  const { games, fresh, worked, ticked, result, working, failed } = check
   // It is known in every game, so it is always there and the first one.
   const time = result?.numbers[0]
+  // spec: REAL-002.S7
+  const none = worked && !result ? t(ticked.length === 0 ? 'stat.empty.noneTicked' : 'reality.none') : null
   return (
     <section className="life" aria-label={t(time ? 'reality.time' : 'reality.title')}>
       <PageSymbol page="reality" />
@@ -57,24 +59,24 @@ function Life({ check, locale }: { check: RealityCheck; locale: string }) {
           <h2>{t('reality.time')}</h2>
           <p className="total">{show(t, locale, time, time.sum)}</p>
           <p className="joke">{joke(t, locale, time, result!.at)}</p>
-          <p className="hint">{t('reality.only')}</p>
+          <p className="hint">{t('reality.only', { accounts: named(t, i18n.language, locale, check) })}</p>
           <p className="hint">{t('reality.longest', { n: show(t, locale, time, time.most!) })}</p>
         </>
       ) : (
         <>
           <h2 className="question">{t('reality.title')}</h2>
-          <p className="what">{t('reality.what')}</p>
+          <p className="what">{none ?? t('reality.what')}</p>
         </>
       )}
       {/* One button for all states, so that the keyboard stays on it. */}
       <div className="work">
         <button
-          className={result && fresh === 0 ? undefined : 'primary'}
+          className={worked && fresh === 0 ? undefined : 'primary'}
           type="button"
           aria-disabled={working !== null || games === 0}
           onClick={() => !working && games > 0 && void window.api.workOutReality()}
         >
-          {t(result ? 'reality.again' : 'reality.start')}
+          {t(worked ? 'reality.again' : 'reality.start')}
         </button>
         {working && (
           <label>
@@ -91,10 +93,22 @@ function Life({ check, locale }: { check: RealityCheck; locale: string }) {
           ? t('reality.said', { n: 25 * Math.floor((4 * working.done) / working.all) })
           : failed
             ? t('reality.failed')
-            : time && t('reality.done', { time: show(t, locale, time, time.sum) })}
+            : time
+              ? t('reality.done', { time: show(t, locale, time, time.sum) })
+              : none}
       </p>
     </section>
   )
+}
+
+/** So many accounts are named; the others are only counted. */
+const NAMED = 3
+
+/** Whose numbers these are. spec: REAL-004.S2 */
+function named(t: TFunction, language: string, locale: string, { own, ticked }: RealityCheck): string {
+  if (own > 1 && ticked.length === own) return t('reality.accounts.all', { n: wholeNumber(locale, own) })
+  if (ticked.length <= NAMED) return new Intl.ListFormat(language).format(ticked)
+  return t('reality.accounts.more', { names: ticked.slice(0, NAMED).join(', '), ...count(locale, ticked.length - NAMED) })
 }
 
 interface OthersProps {

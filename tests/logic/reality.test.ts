@@ -2,7 +2,7 @@
 import Database from 'better-sqlite3'
 import { gzipSync } from 'node:zlib'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { comparisonsOf, createSums, durationParts, REALITY_NAMES, SCALES, sentenceOf, SENTENCES, sizeOf, type RealityName } from '../../src/core/reality'
+import { comparisonsOf, createSums, durationParts, REALITY_NAMES, resultOf, SCALES, sentenceOf, SENTENCES, sizeOf, type RealityName } from '../../src/core/reality'
 import { createReality } from '../../src/main/reality'
 import de from '../../src/ui/i18n/de.reality.json' with { type: 'json' }
 import en from '../../src/ui/i18n/en.reality.json' with { type: 'json' }
@@ -12,18 +12,26 @@ import { createWorld, HOUR, KEY, MINUTE, type World } from './world'
 const TEXTS: Record<string, Record<string, string>> = { en, de }
 
 describe('the sums', () => {
-  const sumsOf = (...games: Parameters<ReturnType<typeof createSums>['add']>[0][]) => {
+  type Game = Parameters<ReturnType<typeof createSums>['add']>[0]
+  const keptOf = (...games: Game[]) => {
     const sums = createSums()
     games.forEach(sums.add)
-    const { numbers, ...rest } = sums.result(5)!
+    return sums.result(5)!
+  }
+  const chosenOf = (chosen: string[], ...games: Game[]) => {
+    const result = resultOf(keptOf(...games), chosen)
+    if (!result) return null
+    const { numbers, ...rest } = result
     return { ...rest, ...Object.fromEntries(numbers.map(({ name, ...number }) => [name, number])) } as Record<string, unknown>
   }
+  const sumsOf = (...games: Game[]) => chosenOf(['birke', 'buche'], ...games)!
+  const two = [
+    { startedAt: 200, seconds: 30 * 60, players: [{ account: 'birke', deaths: 4 }] },
+    { startedAt: 100, seconds: 45 * 60, players: [{ account: 'birke', deaths: 9 }, { account: 'buche', deaths: 2 }] },
+  ]
 
   it('@spec REAL-002.S1 REAL-002.S3 a game of two own accounts counts its time once and everything else twice', () => {
-    const found = sumsOf(
-      { startedAt: 200, seconds: 30 * 60, players: [{ deaths: 4 }] },
-      { startedAt: 100, seconds: 45 * 60, players: [{ deaths: 9 }, { deaths: 2 }] },
-    )
+    const found = sumsOf(...two)
     expect(found).toEqual({
       ...{ at: 5, games: 2, since: 100 },
       time: { sum: 75 * 60, most: 45 * 60, games: 2 },
@@ -34,12 +42,28 @@ describe('the sums', () => {
 
   it('@spec REAL-002.S4 a number that Riot did not send adds nothing, and one it never sent is not there', () => {
     const found = sumsOf(
-      { startedAt: 1, seconds: 60, players: [{ pings: 7, kills: 0 }] },
-      { startedAt: 2, seconds: 60, players: [{ pings: undefined, kills: 3 }] },
+      { startedAt: 1, seconds: 60, players: [{ account: 'birke', pings: 7, kills: 0 }] },
+      { startedAt: 2, seconds: 60, players: [{ account: 'birke', pings: undefined, kills: 3 }] },
     )
     expect(found.pings).toEqual({ sum: 7, most: 7, games: 1 })
     expect(found.kills).toEqual({ sum: 3, most: 3, games: 2 })
     expect(found).not.toHaveProperty('gold')
+  })
+
+  it('@spec REAL-002.S6 one account alone has its own numbers, also from a game in which both played', () => {
+    expect(chosenOf(['buche'], ...two)).toEqual({ at: 5, games: 1, since: 100, time: { sum: 45 * 60, most: 45 * 60, games: 1 }, deaths: { sum: 2, most: 2, games: 1 } })
+    expect(chosenOf(['birke'], ...two)).toMatchObject({ games: 2, time: { sum: 75 * 60 }, deaths: { sum: 13, most: 9, games: 2 } })
+  })
+
+  it('@spec REAL-002.S7 a chosen account without a game adds nothing, and with none that has one there is no result', () => {
+    expect(chosenOf(['buche', 'ahorn'], ...two)).toEqual(chosenOf(['buche'], ...two))
+    expect(chosenOf(['ahorn'], ...two)).toBeNull()
+    expect(chosenOf([], ...two)).toBeNull()
+  })
+
+  it('@spec REAL-001.S9 games of the same accounts are kept together, whatever their order', () => {
+    const swapped = { ...two[1]!, players: two[1]!.players.toReversed() }
+    expect(keptOf(...two, two[1]!, swapped).groups.map(({ games }) => games)).toEqual([1, 3])
   })
 
   it('without a game there is no result', () => expect(createSums().result(1)).toBeNull())
@@ -212,21 +236,24 @@ describe('working it out', () => {
     ])
   })
 
-  it('@spec REAL-002.S1 REAL-002.S2 REAL-002.S3 all own accounts count, ticked or not, and nothing else', async () => {
+  it('@spec REAL-002.S1 REAL-002.S2 REAL-002.S3 the click reads all own accounts, ticked or not, and nothing else', async () => {
     const stranger = world.riot.player('Stranger')
     play({ minutes: 30 })
     play({ minutes: 45 }, [buche])
     play({ minutes: 60, remake: true })
     play({ minutes: 60, result: 'Abort_Unexpected' })
     play({ minutes: 50 }, [stranger])
-    const [, second] = await world.add('Birke#EUW', 'Buche#EUW')
+    const [first, second] = await world.add('Birke#EUW', 'Buche#EUW')
     await world.service.selectAccounts([])
     // As the loader of the teams does it.
     const id = await world.store.addAccount({ name: 'Stranger', tag: 'EUW', region: 'euw1', puuid: world.riot.puuid(stranger, KEY) }, world.now())
     await world.update()
     await world.store.changeAccount(id, { own: false }, world.now())
     expect(await world.store.storedMatches([id])).toEqual(new Map([[id, 1]]))
-    const found = await workOut()
+    expect(await workOut()).toMatchObject({ games: 2, worked: true, result: null })
+    // Ticked afterwards, both are there without another click.
+    await world.service.selectAccounts([first!, second!])
+    const found = await check.getReality()
     expect([found.games, sum(found, 'time')]).toEqual([2, 75 * 60])
 
     play({ minutes: 20 }, [birke, buche])
@@ -243,7 +270,8 @@ describe('working it out', () => {
     play({ startedAt: world.now() - 50 * HOUR })
     play({ startedAt: world.now() - 90 * HOUR })
     const [, second] = await world.add('Birke#EUW', 'Buche#EUW')
-    expect(await check.getReality()).toEqual({ games: 2, fresh: 0, result: null, working: null, failed: false })
+    const names = { own: 2, ticked: ['Birke', 'Buche'] }
+    expect(await check.getReality()).toEqual({ games: 2, fresh: 0, worked: false, ...names, result: null, working: null, failed: false })
     const oldest = world.now()
     const first = await workOut()
     expect(first).toMatchObject({ games: 2, fresh: 0, result: { at: oldest, games: 2 } })
@@ -257,16 +285,57 @@ describe('working it out', () => {
     expect(await check.getReality()).toEqual({ ...first, games: 5, fresh: 3 })
     // Those of a removed account are not new, and do not hide the one that is.
     await world.service.removeAccount(second!)
-    expect(await check.getReality()).toEqual({ ...first, games: 3, fresh: 1 })
+    const after = { ...first, own: 1, ticked: ['Birke'], games: 3, fresh: 1 }
+    expect(await check.getReality()).toEqual(after)
 
     await check.stop()
     await world.restart()
     check = start()
-    expect(await check.getReality()).toEqual({ ...first, games: 3, fresh: 1 })
+    expect(await check.getReality()).toEqual(after)
     world.pass(MINUTE)
     const next = await workOut()
     expect(next).toMatchObject({ fresh: 0, result: { games: 3 } })
     expect(next.result!.at).toBeGreaterThan(first.result!.at)
+  })
+
+  it('@spec REAL-001.S2 REAL-001.S9 REAL-002.S1 REAL-002.S3 REAL-002.S6 REAL-002.S7 the ticks choose the numbers at once, without a new click', async () => {
+    play({ minutes: 30, startedAt: world.now() - 50 * HOUR })
+    play({ minutes: 45, startedAt: world.now() - 40 * HOUR }, [birke, buche])
+    world.riot.player('Ahorn')
+    const [first, second, third] = await world.add('Birke#EUW', 'Buche#EUW', 'Ahorn#EUW')
+    const all = await workOut()
+    expect(all).toMatchObject({ own: 3, ticked: ['Birke', 'Buche', 'Ahorn'], result: { games: 2 } })
+    expect([sum(all, 'time'), sum(all, 'gold')]).toEqual([75 * 60, 3 * 12_000])
+
+    const choose = async (...ids: string[]) => {
+      await world.service.selectAccounts(ids)
+      return check.getReality()
+    }
+    const one = await choose(second!)
+    expect(one).toMatchObject({ own: 3, ticked: ['Buche'], worked: true, result: { at: all.result!.at, games: 1 } })
+    expect([sum(one, 'time'), sum(one, 'gold')]).toEqual([45 * 60, 12_000])
+    expect(one.result!.since).toBeGreaterThan(all.result!.since)
+    expect(await choose(second!, third!)).toEqual({ ...one, ticked: ['Buche', 'Ahorn'] })
+    expect(await choose(third!)).toEqual({ ...one, ticked: ['Ahorn'], result: null })
+    expect(await choose()).toEqual({ ...one, ticked: [], result: null })
+    expect(await choose(first!, second!, third!)).toEqual(all)
+  })
+
+  it('@spec REAL-004.S3 two accounts with the same name have their tags', async () => {
+    world.riot.player('Birke', 'NA1')
+    await world.add('Birke#EUW', 'Buche#EUW', 'Birke#NA1')
+    expect((await check.getReality()).ticked).toEqual(['Birke#EUW', 'Buche', 'Birke#NA1'])
+  })
+
+  it('a result that was kept before it was split by account is dropped', async () => {
+    play()
+    await world.add('Birke#EUW')
+    await workOut()
+    const db = database()
+    const old = { at: world.now(), games: 1, since: 1, numbers: [{ name: 'time', sum: 1, most: 1, games: 1 }] }
+    db.prepare('update reality set result = ?').run(JSON.stringify(old))
+    db.close()
+    expect(await check.getReality()).toMatchObject({ worked: false, result: null, fresh: 0 })
   })
 
   it('@spec REAL-001.S5 it says how far it is, a second click changes nothing, and closing the data ends it', async () => {
@@ -313,7 +382,7 @@ describe('working it out', () => {
     expect(await workOut()).toEqual({ ...found, failed: true })
     // A result that cannot be read is like none.
     db.prepare(`update reality set result = '{'`).run()
-    expect(await check.getReality()).toMatchObject({ result: null, fresh: 0 })
+    expect(await check.getReality()).toMatchObject({ worked: false, result: null, fresh: 0 })
     db.close()
   })
 

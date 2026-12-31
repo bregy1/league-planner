@@ -174,7 +174,7 @@ export function App() {
           <CounterPick {...forPage} view={counterView} onView={setCounterView} entries={entries} onPool={() => go('pool')} />
         </Activity>
       )}
-      {page === 'reality' && <Reality sync={sync} locale={locale} onAdd={add} />}
+      {page === 'reality' && <Reality accounts={accounts} sync={sync} locale={locale} onAdd={add} />}
       {teamPage && (
         <TeamTabs {...forTeams} page={teamPage}>
           {teamPage === 'teams' && <Teams {...forTeams} />}

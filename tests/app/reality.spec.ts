@@ -43,7 +43,7 @@ test('@spec REAL-001.S1 REAL-001.S2 REAL-001.S3 REAL-001.S4 REAL-002.S1 REAL-003
   await expect(time(page).locator('.total')).toHaveText('1 hour 15 minutes')
   await expect(time(page)).toContainText('Longest game: 45 minutes')
   // Beside the time, and not at the end of the page.
-  await expect(time(page)).toContainText('Only the loaded ranked games of all your accounts count. The real number is higher')
+  await expect(time(page)).toContainText('Only the loaded ranked games of all 2 accounts count. The real number is higher')
   const { locale } = await page.evaluate(() => window.api.getState())
   const since = new Intl.DateTimeFormat(locale, { dateStyle: 'short' }).format(games[0]!.startedAt)
   const hint = page.locator('.bar .hint')
@@ -131,8 +131,93 @@ test('@spec REAL-001.S7 it works without internet and with a key that has ended,
   await open(page)
   await workOut(page)
   await expect(time(page).locator('.total')).toHaveText('1 hour')
+  // With one own account it is just named.
+  await expect(time(page)).toContainText('Only the loaded ranked games of Birke count.')
   expect(riot.requests.length).toBe(asked)
   await stop()
+})
+
+/** Ticks exactly these accounts in the sidebar, one box after the other. */
+async function tick(page: Page, names: string[]) {
+  await page.locator('.people header button').click()
+  for (const name of ACCOUNTS.filter((each) => !names.includes(each))) await page.locator('.who').filter({ hasText: name }).getByRole('checkbox').uncheck()
+}
+const ACCOUNTS = ['Birke', 'Buche', 'Ahorn', 'Erle', 'Linde']
+
+test('@spec REAL-001.S2 REAL-001.S9 REAL-002.S3 REAL-002.S6 REAL-002.S7 REAL-003.S2 REAL-004.S1 REAL-004.S2 the page follows the ticks and says whose numbers it shows', async () => {
+  test.setTimeout(90_000)
+  const riot = await startFakeRiot()
+  const folder = newFolder()
+  const first = await launch(folder, riot.url)
+  await connect(first.page)
+  await first.stop()
+  const players = ACCOUNTS.map((name) => riot.player(name))
+  // One game each, and none for the last account. The first two were in one game together.
+  const ids = [30, 45, 60, 20].map((minutes, i) => riot.play([players[i]!], game({ minutes })))
+  await seed(folder, riot, players, [...ids, riot.play([players[0]!, players[1]!], game({ minutes: 10 }))])
+  const again = await launch(folder, riot.url)
+  await updated(again.page)
+  await open(again.page)
+  await workOut(again.page)
+
+  const main = again.page.getByRole('main')
+  const total = again.page.locator('.life .total')
+  const whose = (names: string) => expect(again.page.locator('.life')).toContainText(`Only the loaded ranked games of ${names} count. The real number is higher`)
+  const from = (n: number) => expect(again.page.locator('.bar .hint')).toContainText(` from ${n} game`)
+  await whose('all 5 accounts')
+  await from(5)
+  await expect(total).toHaveText('2 hours 45 minutes')
+  const all = await jokes(again.page)
+
+  for (const [names, said, time, n, deaths] of [
+    [['Birke', 'Buche', 'Ahorn', 'Erle'], 'Birke, Buche, Ahorn and 1 more', '2 hours 45 minutes', 5, '34'],
+    [['Birke', 'Buche'], 'Birke and Buche', '1 hour 25 minutes', 3, '22'],
+    // The game of both with this one's own 4 deaths, not the 6 of the other.
+    [['Buche'], 'Buche', '55 minutes', 2, '10'],
+  ] as const) {
+    await tick(again.page, [...names])
+    await whose(said)
+    await expect(total).toHaveText(time)
+    await from(n)
+    await expect(line(again.page, 'Deaths').locator('.sum')).toHaveText(deaths)
+  }
+  // Without a game it adds nothing, and alone there is no number.
+  await tick(again.page, ['Buche', 'Linde'])
+  await whose('Buche and Linde')
+  await expect(total).toHaveText('55 minutes')
+  await tick(again.page, ['Linde'])
+  await expect(again.page.locator('.what')).toHaveText('No ticked account has a game in this result.')
+  await expect(again.page.locator('.total, .sum, .joke, .bar .hint')).toHaveCount(0)
+  await expect(button(again.page)).toHaveText('Work it out again')
+  await tick(again.page, [])
+  await expect(again.page.locator('.what')).toHaveText('Tick at least one account in the sidebar to see its numbers.')
+  await expect(again.page.locator('.total, .sum')).toHaveCount(0)
+  // The same ticks, the same sentences.
+  await again.page.locator('.people header button').click()
+  await expect(total).toHaveText('2 hours 45 minutes')
+  expect(await jokes(again.page)).toEqual(all)
+  await expect(main.getByRole('progressbar')).toHaveCount(0)
+
+  for (const language of ['en', 'de']) {
+    if (language === 'de') {
+      await showGerman(again.app, again.page)
+      await again.page.locator('nav button', { hasText: 'Realitätscheck' }).click()
+    }
+    for (const [state, names] of [['one', ['Buche']], ['some', ['Birke', 'Buche', 'Ahorn', 'Erle']], ['all', ACCOUNTS], ['nogame', ['Linde']], ['noneticked', []]] as const) {
+      await tick(again.page, [...names])
+      await expect(again.page.locator('.total')).toHaveCount(state === 'nogame' || state === 'noneticked' ? 0 : 1)
+      if (language === 'de' && state === 'some') await expect(again.page.locator('.life')).toContainText('Ranglistenspiele von Birke, Buche, Ahorn und 1 weiterem.')
+      if (language === 'de' && state === 'all') await expect(again.page.locator('.life')).toContainText('Ranglistenspiele von allen 5 Accounts.')
+      for (const width of [1366, 960]) {
+        await resize(again.app, width, 700)
+        await expect.poll(() => again.page.evaluate(() => innerWidth)).toBe(width)
+        expect(await cutOff(again.page), `${language} ${state} ${width}`).toEqual([])
+        if (shots) await again.page.screenshot({ path: `${shots}/ticks-${language}-${state}-${width}.png` })
+      }
+    }
+  }
+  await again.stop()
+  riot.close()
 })
 
 /** The sums of an invented player with many games, as if they had been worked out before. */
@@ -158,7 +243,10 @@ test('@spec REAL-003.S1 REAL-003.S2 REAL-003.S3 REAL-003.S5 long numbers and the
   const opened = openStore(dataFile(folder), 'drizzle')
   if (!opened.ok) throw new Error(opened.problem)
   const numbers = LONG.map(([name, sum, most]) => ({ name, sum, most, games: name === 'pings' ? 1_180 : 1_286 }))
-  await opened.store.reality.save({ result: { at: AT, games: 1_286, since: Date.UTC(2025, 0, 9), numbers }, found: 0 })
+  const account = (await opened.store.accounts())[0]!.id
+  const known = numbers.filter(({ name }) => name !== 'time').map((number) => ({ ...number, most: number.most ?? 0 }))
+  const group = { games: 1_286, since: Date.UTC(2025, 0, 9), time: { sum: LONG[0]![1], most: LONG[0]![2]! }, players: [{ account, numbers: known }] }
+  await opened.store.reality.save({ result: { at: AT, groups: [group] }, found: 0 })
   opened.store.close()
 
   const { app, page, stop } = await launch(folder, riot.url)
