@@ -179,7 +179,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-facts Face-off
 - **Purpose:** before the draft: how do we win, with which champions, and against what?
 - **Reached from:** the sidebar, area Team; "Face-off" at a team on SCR-teams and at a match on SCR-match
-- **Requirements:** SCOUT-012, SCOUT-013, SCOUT-020, SCOUT-023, SCOUT-025 to SCOUT-030, SCOUT-033 to SCOUT-036, DRAFT-008, MATCH-013, SCOUT-048, STAT-031 (icon beside each name in the part "Players", both teams), ASK-001 to ASK-006
+- **Requirements:** SCOUT-012, SCOUT-013, SCOUT-020, SCOUT-023, SCOUT-025 to SCOUT-030, SCOUT-033 to SCOUT-036, DRAFT-008, MATCH-013, SCOUT-048, STAT-031 (icon beside each name in the part "Players", both teams), ASK-001 to ASK-008
 - **States:**
   - **the second team has a match to come:** "Set live" in the head
   - **the live match is against a team shown:** "Back to the live match" in the head
@@ -192,6 +192,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **nothing stands out, too few games, no own team, no team at all:** a sentence that says which of these it is, with a button to SCR-teams where something is missing
   - **offline:** same as default, with the age of the data
   - **part "AI analysis":** for the own team and one enemy, both shown, else a sentence that says so; nothing stored yet: the questions, the prompt as a document (symbol, length, games behind it, first lines, "Show all", "new" for a moment after a change), "Copy prompt", what is in it and what never is, and the field for the answer; an answer that cannot be read: what is missing, the text stays; an analysis: the symbol "written by an AI" at its head, at every list and at its entry below, its players as links, the stored games beside each champion, how many games came since; below it up to five analyses of the two teams, deleted with "Undo" (ASK-001 to ASK-006)
+  - **an own AI is connected:** "Ask my AI" with the name of the model before "Copy prompt", else a quiet hint that leads to SCR-settings; while it writes: the sign of the AI, the model, the time that has passed and "Cancel"; a failure: which one in plain words, and that copy and paste works all the same; an answer in another form stands in the field for the answer with what is missing; the analysis has the name of the model at its head (ASK-008)
 
 ### SCR-player Details of a player
 - **Purpose:** what does this player play, and how well?
@@ -275,10 +276,12 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 
 ### SCR-settings Settings
 - **Purpose:** change the key and the storage folder, see the sources in detail, read the Riot notice.
-- **Requirements:** SET-002, SET-005, SET-006, SET-009, SET-014, SET-017, SET-021, SET-022
+- **Requirements:** SET-002, SET-005, SET-006, SET-009, SET-014, SET-017, SET-021, SET-022, ASK-007
 - **States:**
-  - **default:** last four characters of the key with "Replace"; where the data is and what a backup is for, with a button that opens the folder; a tick for the page "Statistics"; list of sources with last success, and the last error of those that fail; the buttons to the log file and "Copy for an AI"; notice
-  - **error:** as in SCR-setup
+  - **default:** last four characters of the key with "Replace"; where the data is and what a backup is for, with a button that opens the folder; the own AI; a tick for the page "Statistics"; list of sources with last success, and the last error of those that fail; the buttons to the log file and "Copy for an AI"; notice
+  - **own AI, none connected:** who pays and that nothing is sent without a click; Claude, OpenAI, a program on this PC or "Other", which fills in the address; address, key, "Check and save"; an address without a list of models: a field for the name of the model and "Save without a check"
+  - **own AI connected:** whose it is, address, last four characters of the key, "Replace", "Remove", and the choice of the model, which has no default
+  - **error:** as in SCR-setup; for the own AI in plain words what was refused, and that nothing was stored
 
 ### SCR-storage Change storage folder
 - **Purpose:** see the exact new folder and decide what happens to the data.

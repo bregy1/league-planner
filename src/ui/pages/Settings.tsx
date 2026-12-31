@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { AppState, SourceStatus } from '../../core/types'
 import { DataPlace } from '../DataPlace'
 import { KeyForm } from '../KeyForm'
+import { OwnAiSettings } from '../OwnAi'
 import { PageName } from '../PageName'
 import { Scroll } from '../Scroll'
 import { SortHeading, useSorting } from '../SortHeading'
@@ -22,7 +23,7 @@ interface Props {
   locale: string
 }
 
-/** SCR-settings. spec: SET-002, SET-005, SET-006, SET-009, SET-014, SET-017, SET-021, SET-022 */
+/** SCR-settings. spec: SET-002, SET-005, SET-006, SET-009, SET-014, SET-017, SET-021, SET-022, ASK-007 */
 export function Settings({ keyEnd, keyRejected, sources, storage, statistics, locale }: Props) {
   const { t } = useTranslation()
   const [copied, copy] = useCopied()
@@ -62,6 +63,7 @@ export function Settings({ keyEnd, keyRejected, sources, storage, statistics, lo
         <p className="hint">{t('storage.what')}</p>
         <StorageFolder standard={storage.standard} locale={locale} />
       </section>
+      <OwnAiSettings />
       <section className="panel">
         <h2>{t('settings.pages.title')}</h2>
         <Tick text={t('settings.statistics')} meaning={t('settings.statistics.meaning')} checked={statistics} onChange={(shown) => void window.api.showStatistics(shown)} />

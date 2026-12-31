@@ -1,0 +1,84 @@
+// The own AI of the player: checked, and stored encrypted in a file of its own, never in the data file. spec: ASK-007
+import { rmSync } from 'node:fs'
+import { z } from 'zod'
+import { checkAddress, type OwnAi, type OwnAiInput, type OwnAiResult } from '../core/ownAi'
+import { canBeSent, cleanKey, keyEnd } from '../core/rules'
+import { AiError, type AiAnswer, type AiSource } from '../sources/ownAi'
+import { createKeyStore, type Cipher } from './keyStore'
+import { logWord } from './log'
+
+const stored = z.object({ address: z.string(), key: z.string(), model: z.string().nullable(), models: z.array(z.string()) })
+type Stored = z.infer<typeof stored>
+
+export interface AskedAi {
+  model: string
+  ask(prompt: string, signal: AbortSignal): Promise<AiAnswer>
+}
+
+export function createAiStore(file: string, cipher: Cipher, source: AiSource) {
+  const kept = createKeyStore(file, cipher)
+
+  function load(): Stored | null {
+    const text = kept.load()
+    if (text === null) return null
+    try {
+      return stored.parse(JSON.parse(text))
+    } catch {
+      // Not the error itself: it can repeat a piece of the text, and with it the key.
+      logWord('key', 'unexpected')
+      return null
+    }
+  }
+
+  return {
+    getOwnAi(): OwnAi | null {
+      const found = load()
+      if (!found) return null
+      const { address, key, model, models } = found
+      return { address, keyEnd: key === '' ? null : keyEnd(key), model, models }
+    },
+
+    /** spec: ASK-007.S2, ASK-007.S4, ASK-007.S5 — nothing is stored unless the address took the key, or has no list to ask for. */
+    async saveOwnAi({ address: typed, key: input, model }: OwnAiInput): Promise<OwnAiResult> {
+      const checked = checkAddress(typed)
+      if (!checked.ok) return checked
+      const { address, isHere } = checked
+      const key = cleanKey(input)
+      if (key === '' && !isHere) return { ok: false, reason: 'noKey' }
+      if (key !== '' && !canBeSent(key)) return { ok: false, reason: 'rejected' }
+      let models: string[] | null
+      try {
+        models = await source.models({ address, key })
+      } catch (error) {
+        if (!(error instanceof AiError)) throw error
+        logWord('ask', error.problem)
+        return { ok: false, reason: error.problem, ...(error.said && { said: error.said }) }
+      }
+      const chosen = model?.trim() || null
+      if (!models && !chosen) return { ok: false, reason: 'noList' }
+      const isStored = kept.save(JSON.stringify({ address, key, model: models ? null : chosen, models: models ?? [] } satisfies Stored))
+      return isStored ? { ok: true } : { ok: false, reason: 'notStored' }
+    },
+
+    /** One of the list of the address. */
+    chooseModel(model: string): void {
+      const found = load()
+      if (found?.models.includes(model)) kept.save(JSON.stringify({ ...found, model } satisfies Stored))
+    },
+
+    /** spec: ASK-007.S3 */
+    removeOwnAi(): void {
+      for (const each of [file, `${file}.new`]) rmSync(each, { force: true })
+    },
+
+    /** Null until an address and a model are there. spec: ASK-008.S1 */
+    connected(): AskedAi | null {
+      const found = load()
+      if (!found || found.model === null) return null
+      const { address, key, model } = found
+      return { model, ask: (prompt, signal) => source.ask({ address, key }, model, prompt, signal) }
+    },
+  }
+}
+
+export type AiStore = ReturnType<typeof createAiStore>

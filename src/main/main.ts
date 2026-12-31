@@ -16,13 +16,15 @@ import type { Clock } from '../sources/limiter'
 import { createRiot, riotAddress, RIOT_ORIGINS } from '../sources/riot'
 import { createLolalytics, LOLALYTICS_URL } from '../sources/lolalytics'
 import { createOpgg, OPGG_URL } from '../sources/opgg'
+import { createOwnAi } from '../sources/ownAi'
+import { createAiStore } from './aiStore'
 import { createAsk, type AskService } from './ask'
 import { createComparison, type ComparisonService } from './comparison'
 import { createCounterLoad } from './counterLoad'
 import { createResultLoad, type ResultLoad } from './resultLoad'
 import { createFixtures, type FixtureService } from './fixtures'
-import { askInputs, counterInputs, filters, fixtureInputs, labelInputs, linkInputs, poolInputs, synergyInputs, teamInputs, profileInputs } from './inputs'
-import { createKeyStore } from './keyStore'
+import { askInputs, counterInputs, filters, fixtureInputs, labelInputs, linkInputs, ownAiInputs, poolInputs, synergyInputs, teamInputs, profileInputs } from './inputs'
+import { createKeyStore, type Cipher } from './keyStore'
 import { createKitLoad } from './kitLoad'
 import { createLabels, type LabelService } from './labels'
 import {
@@ -182,11 +184,14 @@ function start() {
     address: riotUrl ? (host) => `${riotUrl}/${host}` : riotAddress,
   })
   // spec: A-45
-  const keys = createKeyStore(join(home, 'riot-key.bin'), {
+  const cipher: Cipher = {
     isAvailable: () => safeStorage.isEncryptionAvailable(),
     encrypt: (text) => safeStorage.encryptString(text),
     decrypt: (data) => safeStorage.decryptString(data),
-  })
+  }
+  const keys = createKeyStore(join(home, 'riot-key.bin'), cipher)
+  // spec: ASK-007 — not one of the known sources: it is asked only at the address the player entered, and only on a click.
+  const ai = createAiStore(join(home, 'own-ai.bin'), cipher, createOwnAi(net.fetch))
 
   let data: OpenData | undefined
   /** Why the data could not be opened at the start, and where it was looked for. */
@@ -250,7 +255,8 @@ function start() {
       teams: (await store.teams.list()).length,
     })
     const labels = createLabels({ store, clock, shipped: KITS })
-    const service = { ...own, ...teams, ...matches, ...reality, ...labels, ...createAsk({ store, labels, clock }), ...createSynergies({ store, counterLoad, teamLoad, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
+    const { stop: stopAsking, ...ask } = createAsk({ store, labels, clock, ai, changed })
+    const service = { ...own, ...teams, ...matches, ...reality, ...labels, ...ask, ...createSynergies({ store, counterLoad, teamLoad, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
     // spec: DRAFT-016 — the damage of the matches that were stored before is counted in small steps, so that nothing waits.
     let counting: NodeJS.Timeout | undefined
     function countDamage(failedBefore = false): void {
@@ -292,7 +298,7 @@ function start() {
         data = undefined
         clearInterval(hourly)
         clearTimeout(counting)
-        await Promise.all([sync.stop(), pictures.stop(), counterLoad.stop(), kitLoad.stop(), teamLoad.stop(), results.stop(), stopReality()])
+        await Promise.all([sync.stop(), pictures.stop(), counterLoad.stop(), kitLoad.stop(), teamLoad.stop(), results.stop(), stopReality(), stopAsking()])
         await Promise.allSettled(running)
         // One of those calls may have started an update or a load.
         await sync.stop()
@@ -312,6 +318,7 @@ function start() {
         void kitLoad.stop()
         void results.stop()
         void stopReality()
+        void stopAsking()
         store.close()
       },
     }
@@ -525,6 +532,13 @@ function start() {
     return text.length
   })
   handleData('readAnswer', askInputs.readAnswer, (service, ...input) => service.readAnswer(...input))
+  handleData('askOwnAi', askInputs.askOwnAi, (service, ...input) => service.askOwnAi(...input))
+  handleData('cancelOwnAi', askInputs.cancelOwnAi, (service, ...input) => service.cancelOwnAi(...input))
+  // spec: ASK-007 — the key comes in here and never goes out again.
+  handle('getOwnAi', nothing, () => ai.getOwnAi())
+  handle('saveOwnAi', ownAiInputs.saveOwnAi, (...input) => ai.saveOwnAi(...input))
+  handle('chooseModel', ownAiInputs.chooseModel, (...input) => ai.chooseModel(...input))
+  handle('removeOwnAi', nothing, () => ai.removeOwnAi())
   handleData('removeAnalysis', askInputs.analysis, (service, ...input) => service.removeAnalysis(...input))
   handleData('restoreAnalysis', askInputs.analysis, (service, ...input) => service.restoreAnalysis(...input))
   handleData('getReality', nothing, (service) => service.getReality())

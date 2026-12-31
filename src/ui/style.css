@@ -1971,6 +1971,28 @@ h3 {
 .keyForm p {
   margin-top: 6px;
 }
+/* spec: ASK-007 */
+.ownAi > .hint,
+.ownAi > .row {
+  margin-bottom: 8px;
+}
+.ownAi code {
+  overflow-wrap: anywhere;
+}
+.ownAi select {
+  max-width: min(420px, 100%);
+}
+.ownAi .choice {
+  flex-wrap: wrap;
+}
+.ownAi .keyForm > label,
+.ownAi .keyForm > .row {
+  margin-top: 10px;
+}
+.ownAi .keyForm > input {
+  display: block;
+  width: min(420px, 100%);
+}
 .hint,
 .notice {
   color: var(--ink-dim);

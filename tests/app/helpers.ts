@@ -71,7 +71,8 @@ export interface Running {
   output: string[]
   /** Every address outside this PC the app tried to reach. */
   contacted: Set<string>
-  stop(): Promise<void>
+  /** `asked`: other addresses that the test itself had the app ask, as that of an own AI. */
+  stop(asked?: string[]): Promise<void>
 }
 
 const KNOWN = ['ddragon.leagueoflegends.com:443', 'raw.communitydragon.org:443', 'euw1.api.riotgames.com:443', 'europe.api.riotgames.com:443']
@@ -112,10 +113,10 @@ export async function launch(folder: string, riotUrl?: string): Promise<Running>
   page.on('pageerror', (error) => output.push(`PAGE ERROR ${error.message}`))
   await page.locator('#root > *').first().waitFor()
   /** spec: NFR-PRIV-001.S1, NFR-SEC-001.S1 — checked after every single test. */
-  async function stop() {
+  async function stop(asked: string[] = []) {
     await app.close().catch(() => {})
     guard.close()
-    expect([...guard.contacted].filter((address) => !KNOWN.includes(address))).toEqual([])
+    expect([...guard.contacted].filter((address) => ![...KNOWN, ...asked].includes(address))).toEqual([])
     expect(output.filter((line) => /PAGE ERROR|Refused to|Uncaught|Unhandled|RGAPI/.test(line))).toEqual([])
   }
   return { app, page, output, contacted: guard.contacted, stop }
@@ -123,7 +124,8 @@ export async function launch(folder: string, riotUrl?: string): Promise<Running>
 
 export async function enterKey(page: Page, key: string) {
   await page.getByLabel('Riot key').fill(key)
-  await page.getByRole('button', { name: 'Check and save' }).click()
+  // On the settings the own AI has a button of the same name. spec: ASK-007
+  await page.locator('form').filter({ has: page.getByLabel('Riot key') }).getByRole('button', { name: 'Check and save' }).click()
 }
 
 /** Enters the key at the first start. The question for the first account follows. */

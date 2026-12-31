@@ -1,4 +1,4 @@
-// The calls behind the part "AI analysis" of SCR-facts. The app sends nothing anywhere. spec: ASK-001 to ASK-005
+// The calls behind the part "AI analysis" of SCR-facts. Nothing is sent but a prompt to the own AI, on a click. spec: ASK-001 to ASK-006, ASK-008
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import {
@@ -9,7 +9,9 @@ import {
   canAsk,
   roleWords,
   wordsOf,
+  type AskAnswer,
   type Asked,
+  type Asking,
   type AskPage,
   type AskSide,
   type KnownName,
@@ -30,18 +32,30 @@ import type { AnalysisRow } from '../data/ask'
 import type { Store } from '../data/store'
 import type { StoredTeam } from '../data/teams'
 import type { Clock } from '../sources/limiter'
+import { AiError } from '../sources/ownAi'
 import DE from '../ui/i18n/de.labels.json'
 import EN from '../ui/i18n/en.labels.json'
+import type { AiStore } from './aiStore'
 import { readAnalysis, storedAnswer } from './askAnswer'
 import type { LabelService } from './labels'
-import { logStep } from './log'
+import { logError, logStep, logWord } from './log'
 import { membersOfTeam, type Member } from './roster'
 
 interface Parts {
   store: Store
   labels: Pick<LabelService, 'getLabels'>
   clock: Clock
+  /** The own AI of the player. */
+  ai: Pick<AiStore, 'connected'>
+  changed(): void
+  /** Milliseconds until the app stops waiting for the own AI. */
+  patience?: number
 }
+
+/** spec: ASK-008.S5 */
+const PATIENCE = 5 * 60 * 1000
+/** So many prompts that were shown are known. Only one of them is ever sent. */
+const KNOWN_PROMPTS = 10
 
 const DAY = 24 * 60 * 60 * 1000
 /** "New" looks at the last 14 days, as on SCR-facts. */
@@ -71,6 +85,13 @@ interface Pair {
   five: Record<AskSide, (Member | undefined)[]>
 }
 
+/** A prompt that was shown, with what it asks and what it was made of. */
+interface Shown {
+  pair: Pair
+  asked: Asked
+  question: string
+}
+
 const inRole = (member: Member | undefined, role: Role) => (member ? member.games.filter((game) => game.role === role) : [])
 const countOf = (pair: Pair, side: AskSide) => ROLES.reduce((sum, role, i) => sum + inRole(pair.five[side][i], role).length, 0)
 const storedOf = (pair: Pair) => [...pair.members.us, ...pair.members.them].reduce((sum, { games }) => sum + games.length, 0)
@@ -83,9 +104,14 @@ function mostPlayed(games: Game[]) {
   return [...found.values()].sort((a, b) => b.length - a.length || latest(b) - latest(a) || a[0]!.champion.name.localeCompare(b[0]!.champion.name))
 }
 
-export function createAsk({ store, labels, clock }: Parts) {
+export function createAsk({ store, labels, clock, ai, changed, patience = PATIENCE }: Parts) {
   /** Deleted while the app runs, so that the page can bring one back. */
   const removed = new Map<string, AnalysisRow>()
+  /** By their text. */
+  const prompts = new Map<string, Shown>()
+  /** What the own AI does, by the two teams. */
+  const asking = new Map<string, { now: Asking; stop: AbortController; done: Promise<void> }>()
+  const keyOf = ({ own, enemy }: Pair) => `${own.id} ${enemy.id}`
 
   /** Null without an own team, or when the other one is no enemy team any more. `lineup`: who takes the place of somebody. */
   async function pairOf(teamId: string, lineup: string[]): Promise<Pair | null> {
@@ -245,9 +271,46 @@ export function createAsk({ store, labels, clock }: Parts) {
     const answer = storedAnswer.safeParse(json(row.answer))
     const asked = storedAsked.safeParse(json(row.asked))
     if (!answer.success || !asked.success) return []
-    const { id, createdAt, gamesUs, gamesThem, question } = row
+    const { id, createdAt, gamesUs, gamesThem, question, model } = row
     const games = { us: gamesUs, them: gamesThem }
-    return [{ id, createdAt, games, fresh: Math.max(0, stored - row.stored), asked: asked.data, question, answer: answer.data }]
+    return [{ id, createdAt, games, fresh: Math.max(0, stored - row.stored), asked: asked.data, question, model, answer: answer.data }]
+  }
+
+  /** `model`: null for an answer that was pasted. */
+  async function keep({ pair, asked, question }: Shown, answer: AskAnswer, model: string | null): Promise<string> {
+    const id = randomUUID()
+    const at = clock.now()
+    await store.ask.keep(
+      {
+        ...{ id, updatedAt: at, createdAt: at, ownTeamId: pair.own.id, teamId: pair.enemy.id },
+        ...{ gamesUs: countOf(pair, 'us'), gamesThem: countOf(pair, 'them'), stored: storedOf(pair) },
+        ...{ asked: JSON.stringify(Object.fromEntries(ASK_QUESTIONS.map((each) => [each, asked[each]]))), question: question.trim() },
+        answer: JSON.stringify(answer),
+        model,
+      },
+      ASK_LIMITS.analyses,
+    )
+    return id
+  }
+
+  /** Waits for the own AI and reads what it wrote. Null: the analysis is stored. spec: ASK-008.S3 to ASK-008.S6 */
+  async function answered(text: string, shown: Shown, { model, ask }: NonNullable<ReturnType<AiStore['connected']>>, stop: AbortSignal): Promise<Asking | null> {
+    const late = AbortSignal.timeout(patience)
+    try {
+      const answer = await ask(text, AbortSignal.any([stop, late]))
+      const read = readAnalysis(answer.text, shown.asked, shown.question)
+      if ('problems' in read) return { kind: 'notRead', text: answer.text, problems: answer.isCut ? [{ kind: 'cutOff' }] : read.problems }
+      logStep('ask', 'read', { length: answer.text.length })
+      // Cancelled, or a team that was deleted meanwhile: there is no place for it any more.
+      if (!stop.aborted && (await pairOf(shown.pair.enemy.id, []))?.own.id === shown.pair.own.id) await keep(shown, read.answer, model)
+      return null
+    } catch (error) {
+      if (stop.aborted) return null
+      if (!late.aborted && !(error instanceof AiError)) logError('ask', error)
+      const { problem, said } = late.aborted ? new AiError('timeout') : error instanceof AiError ? error : new AiError('unexpected')
+      logWord('ask', problem)
+      return { kind: 'failed', model, problem, ...(said && { said }) }
+    }
   }
 
   return {
@@ -272,6 +335,8 @@ export function createAsk({ store, labels, clock }: Parts) {
         champions: await store.champions(),
         players: { us: players('us'), them: players('them') },
         analyses: (await store.ask.analyses(pair.own.id, pair.enemy.id)).flatMap((row) => toAnalysis(row, stored)),
+        model: ai.connected()?.model ?? null,
+        asking: asking.get(keyOf(pair))?.now ?? null,
       }
     },
 
@@ -285,7 +350,51 @@ export function createAsk({ store, labels, clock }: Parts) {
       const pair = await pairOf(teamId, lineup)
       const wish = await wishNow()
       if (!pair || !canAsk(wish)) return null
-      return buildPrompt(await promptData(pair), { ...wish, german }, await knownNames(pair), await keptWords())
+      const text = buildPrompt(await promptData(pair), { ...wish, german }, await knownNames(pair), await keptWords())
+      prompts.delete(text)
+      prompts.set(text, { pair, ...wish })
+      for (const oldest of [...prompts.keys()].slice(0, -KNOWN_PROMPTS)) prompts.delete(oldest)
+      return text
+    },
+
+    /**
+     * Sends a text that `getPrompt` gave, as it is, once. How it goes stands in `getAsk`, so the page can be left
+     * meanwhile. spec: ASK-008.S2, ASK-008.S6
+     */
+    async askOwnAi(text: string): Promise<void> {
+      const shown = prompts.get(text)
+      const own = ai.connected()
+      if (!shown || !own) return
+      const key = keyOf(shown.pair)
+      if (asking.get(key)?.now.kind === 'writing') return
+      const stop = new AbortController()
+      logStep('ask', 'sent', { length: text.length })
+      const done = answered(text, shown, own, stop.signal).then((next) => {
+        if (stop.signal.aborted) return
+        if (next) asking.set(key, { ...mine, now: next })
+        else asking.delete(key)
+        changed()
+      })
+      const mine = { now: { kind: 'writing' as const, model: own.model, since: clock.now() }, stop, done }
+      asking.set(key, mine)
+      changed()
+    },
+
+    /** Stops waiting, or takes the message about a failure away. */
+    async cancelOwnAi(teamId: string): Promise<void> {
+      const pair = await pairOf(teamId, [])
+      if (!pair) return
+      asking.get(keyOf(pair))?.stop.abort()
+      asking.delete(keyOf(pair))
+      changed()
+    },
+
+    /** Before the data file is closed. */
+    async stop(): Promise<void> {
+      const all = [...asking.values()]
+      asking.clear()
+      for (const { stop } of all) stop.abort()
+      await Promise.allSettled(all.map(({ done }) => done))
     },
 
     /** spec: ASK-005.S3 — only that it was copied, and how long it is. */
@@ -297,21 +406,12 @@ export function createAsk({ store, labels, clock }: Parts) {
     async readAnswer(teamId: string, lineup: string[], pasted: string): Promise<ReadResult> {
       const pair = await pairOf(teamId, lineup)
       if (!pair) return { ok: false, problems: [{ kind: 'noTeams' }] }
-      const { asked, question } = await wishNow()
-      const read = readAnalysis(pasted, asked, question)
+      const wish = await wishNow()
+      const read = readAnalysis(pasted, wish.asked, wish.question)
       if ('problems' in read) return { ok: false, problems: read.problems }
-      const id = randomUUID()
-      const at = clock.now()
-      await store.ask.keep(
-        {
-          ...{ id, updatedAt: at, createdAt: at, ownTeamId: pair.own.id, teamId: pair.enemy.id },
-          ...{ gamesUs: countOf(pair, 'us'), gamesThem: countOf(pair, 'them'), stored: storedOf(pair) },
-          ...{ asked: JSON.stringify(Object.fromEntries(ASK_QUESTIONS.map((each) => [each, asked[each]]))), question: question.trim() },
-          answer: JSON.stringify(read.answer),
-          model: null,
-        },
-        ASK_LIMITS.analyses,
-      )
+      const id = await keep({ pair, ...wish }, read.answer, null)
+      // What the own AI left behind is answered by this.
+      if (asking.get(keyOf(pair))?.now.kind !== 'writing') asking.delete(keyOf(pair))
       logStep('ask', 'read', { length: pasted.length })
       return { ok: true, id }
     },
@@ -335,4 +435,4 @@ export function createAsk({ store, labels, clock }: Parts) {
   }
 }
 
-export type AskService = ReturnType<typeof createAsk>
+export type AskService = Omit<ReturnType<typeof createAsk>, 'stop'>

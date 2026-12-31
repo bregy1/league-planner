@@ -28,7 +28,7 @@ export const playing = (teams: AnalysedTeam[], side: AskSide, role: Role) =>
 
 /**
  * One analysis: what the AI wrote, and beside it what the stored games say. Everything of the AI is shown as text
- * only. spec: ASK-003.S3, ASK-003.S5, ASK-004, ASK-006.S4
+ * only. spec: ASK-003.S3, ASK-003.S5, ASK-004, ASK-006.S4, ASK-008.S3
  */
 export function Analysis({ analysis, page, teams, appBans, onOpen, onNew, attempt, locale }: Props) {
   const { t } = useTranslation()
@@ -200,6 +200,7 @@ export function Analysis({ analysis, page, teams, appBans, onOpen, onNew, attemp
       <div className="ask-head" ref={head} tabIndex={-1}>
         <div className="ask-row">
           <AiSign whole />
+          {analysis.model && <span className="ask-model">{analysis.model}</span>}
           <span>{t('ask.from', { day: date(locale, analysis.createdAt), us: wholeNumber(locale, games.us), them: wholeNumber(locale, games.them) })}</span>
           <button type="button" className="end" onClick={onNew}>
             {t('ask.new')}

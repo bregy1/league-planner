@@ -4,6 +4,8 @@ import { z } from 'zod'
 import { QUESTIONS } from '../core/draft'
 import { FIXTURE_LEAGUES, NOTE_LENGTH as GAME_NOTE_LENGTH } from '../core/fixture'
 import { QUEUES, ROLES } from '../core/match'
+import { ASK_LIMITS } from '../core/ask'
+import { AI_LIMITS } from '../core/ownAi'
 import { REGION_IDS } from '../core/regions'
 import { DUO_QUEUES, LANE_IDS, type LaneId } from '../core/synergy'
 import { TEAM_KINDS } from '../core/team'
@@ -81,6 +83,16 @@ export const askInputs = {
   prompt: z.tuple([id, lineup, z.boolean()]),
   readAnswer: z.tuple([id, lineup, z.string().max(20_000_000)]),
   analysis: z.tuple([id]),
+  askOwnAi: z.tuple([z.string().max(ASK_LIMITS.pasted)]),
+  cancelOwnAi: z.tuple([id]),
+}
+
+/** spec: ASK-007 */
+export const ownAiInputs = {
+  saveOwnAi: z.tuple([
+    z.strictObject({ address: z.string().max(AI_LIMITS.address), key: z.string().max(AI_LIMITS.key), model: z.string().max(AI_LIMITS.model).nullable() }),
+  ]),
+  chooseModel: z.tuple([z.string().max(AI_LIMITS.model)]),
 }
 
 /** spec: ACC-016 */

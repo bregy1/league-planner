@@ -200,6 +200,23 @@ test('@spec NFR-PRIV-001.S1 SET-002.S3 the app contacts only Riot and Data Drago
   expect([...started.contacted].sort()).toEqual(['ddragon.leagueoflegends.com:443', 'euw1.api.riotgames.com:443'])
 })
 
+test('@spec NFR-PRIV-001.S1 ASK-007.S1 ASK-007.S2 the address of an own AI is asked only on a click, and only that one', async () => {
+  const started = await launch(folder, riot.url)
+  await connect(started.page)
+  await started.page.getByRole('button', { name: 'Settings' }).click()
+  const own = started.page.getByRole('region', { name: 'Own AI' })
+  await own.getByRole('button', { name: 'Claude', exact: true }).click()
+  await own.getByLabel('API key').fill('invented-for-this-test')
+  await started.page.waitForTimeout(1_000)
+  expect([...started.contacted]).toEqual([])
+  // The guard refuses it, so that nothing ever leaves this PC.
+  await own.getByRole('button', { name: 'Check and save' }).click()
+  await expect(own.getByRole('alert')).toHaveText('Your AI cannot be reached. Nothing was stored.')
+  expect([...started.contacted]).toEqual(['api.anthropic.com:443'])
+  expect(allFiles(folder).some((file) => file.includes('own-ai'))).toBe(false)
+  await started.stop(['api.anthropic.com:443'])
+})
+
 test('@spec NFR-SEC-001.S3 a stand-in for Riot outside this PC is ignored', async () => {
   const started = await launch(folder, 'http://192.0.2.1:8080')
   running.push(started)

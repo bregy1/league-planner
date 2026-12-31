@@ -132,6 +132,46 @@
 .ask textarea {
   width: 100%;
 }
+.ask-mine small {
+  max-width: 24ch;
+  margin-inline-start: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ask-writing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 7px 10px;
+  border: 1px dashed var(--ai);
+  border-radius: 3px;
+}
+.ask-writing svg {
+  animation: ask-writes 1.4s ease-in-out infinite alternate;
+}
+@keyframes ask-writes {
+  from {
+    opacity: 0.25;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ask-writing svg {
+    animation: none;
+  }
+}
+.ask-writing .end {
+  margin-inline-start: auto;
+}
+.ask-model {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.ask-error p {
+  margin: 4px 0 0;
+}
 .ask-error {
   padding: 8px 10px;
   border: 1px solid var(--bad);

@@ -1,0 +1,319 @@
+// An AI of the player's own: connected in the settings, asked on Face-off. The AI is a stand-in on this PC. spec: ASK-007, ASK-008
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import type { ServerResponse } from 'node:http'
+import { allFiles, connect, launch, listen, newFolder, startFakeRiot } from './helpers'
+import { cutOff, openAnalysis, openPart, resize, say, seedTeams, shoot, showGerman, TEXTS, withSeed, type SeedTeam } from './teamSeed'
+
+const KEY = 'invented-key-of-the-tests-7f3a'
+const [AATROX, DARIUS, AHRI] = [266, 122, 103]
+const OURS: SeedTeam = { kind: 'own', name: '', players: [{ name: 'Steinbock', role: 'TOP', games: [{ champion: AATROX, games: 12, wins: 7 }] }] }
+const THEIRS: SeedTeam = { kind: 'enemy', name: 'Alpenfalken', players: [{ name: 'Granitkopf', role: 'TOP', games: [{ champion: DARIUS, games: 20, wins: 13 }] }] }
+const OTHERS: SeedTeam = { kind: 'enemy', name: 'Gletscherwoelfe', players: [{ name: 'Firn', role: 'MIDDLE', games: [{ champion: AHRI, games: 10, wins: 6 }] }] }
+
+const ANSWER = {
+  format: 1,
+  summary: 'Their Top is the carry. Ban it out and play for tempo.',
+  bans: [{ champion: 'Darius', against: 'their Top', why: 'Comfort pick.' }],
+  firstPicks: [{ champion: 'Aatrox', for: 'our Top', why: 'Safe blind.' }],
+  winConditions: [{ title: 'Play top side', how: 'our Top gets prio first.', champions: ['Aatrox'] }],
+  practise: [{ champion: 'Gnar', for: 'our Top', why: 'Range into melee.' }],
+}
+const written = (answer: object = ANSWER) => `Here it is.\n\`\`\`json\n${JSON.stringify(answer)}\n\`\`\``
+
+interface Asked {
+  path: string
+  method: string
+  authorization: string | undefined
+  origin: string | undefined
+  body: string
+}
+
+/** Speaks as OpenAI and Ollama do. An answer waits until the test gives it. */
+async function startFakeAi() {
+  const asked: Asked[] = []
+  const waiting: ServerResponse[] = []
+  const { server, url } = await listen((request, response) => {
+    const parts: Buffer[] = []
+    request.on('data', (part: Buffer) => parts.push(part))
+    request.on('end', () => {
+      const { url: path = '', method = '', headers } = request
+      asked.push({ path, method, authorization: headers.authorization, origin: headers.origin, body: Buffer.concat(parts).toString() })
+      if (path.startsWith('/bare/') && method === 'GET') return response.writeHead(404).end('not here')
+      if (path.startsWith('/v1/') && headers.authorization !== `Bearer ${KEY}`) return response.writeHead(401).end(JSON.stringify({ error: { message: `Wrong key ${KEY}` } }))
+      if (method === 'GET') return response.writeHead(200).end(JSON.stringify({ data: [{ id: 'small-model' }, { id: 'big-model' }] }))
+      waiting.push(response)
+    })
+  })
+  /** Gives the request that has waited longest its answer. */
+  async function answer(status: number, body: object, headers: Record<string, string> = {}) {
+    await expect.poll(() => waiting.length).toBeGreaterThan(0)
+    waiting.shift()!.writeHead(status, headers).end(JSON.stringify(body))
+  }
+  return {
+    asked,
+    url,
+    answer,
+    write: (content: string, finish = 'stop') => answer(200, { choices: [{ message: { content }, finish_reason: finish }] }),
+    /** Requests for an answer, not for the list of models. */
+    prompts: () => asked.filter(({ method }) => method === 'POST'),
+    close: () => {
+      server.closeAllConnections()
+      server.close()
+    },
+  }
+}
+
+let ai: Awaited<ReturnType<typeof startFakeAi>>
+test.beforeEach(async () => {
+  ai = await startFakeAi()
+})
+test.afterEach(() => ai.close())
+
+const settings = (page: Page) => page.getByRole('button', { name: 'Settings' }).click()
+const section = (page: Page) => page.getByRole('region', { name: say('ownAi.title') })
+const press = (page: Page, key: string) => section(page).getByRole('button', { name: say(key), exact: true }).click()
+const mine = (page: Page) => page.getByRole('button', { name: new RegExp(`^${say('ask.ai.ask')}`) })
+const field = (page: Page) => page.getByRole('textbox', { name: say('ask.paste.label') })
+const failure = (page: Page) => page.locator('.ask-error').filter({ hasText: say('ask.ai.instead') })
+
+async function look(app: ElectronApplication, page: Page, name: string) {
+  for (const [width, height] of [[960, 600], [1366, 768], [1920, 1080]] as const) {
+    await resize(app, width, height)
+    await page.waitForTimeout(150)
+    expect.soft(await cutOff(page), `${name} at ${width}`).toEqual([])
+    const folder = process.env.LTP_SHOTS
+    if (folder && width === 1920) await page.screenshot({ path: `${folder}/${name}-1920.png` })
+  }
+  await shoot(app, page, name)
+}
+
+test('@spec ASK-007.S1 ASK-007.S2 ASK-007.S3 ASK-007.S4 ASK-007.S5 ASK-007.S6 an own AI is checked, chosen, replaced and removed', async () => {
+  test.setTimeout(180_000)
+  const riot = await startFakeRiot()
+  const folder = newFolder()
+  const { app, page, output, stop } = await launch(folder, riot.url)
+  await connect(page)
+  await settings(page)
+  const own = section(page)
+  await own.scrollIntoViewIfNeeded()
+  const [address, key] = [own.getByLabel(say('ownAi.address')), own.getByLabel(say('ownAi.key'))]
+  const save = own.getByRole('button', { name: say('setup.key.submit'), exact: true })
+  const files = () => allFiles(folder).filter((file) => file.includes('own-ai'))
+
+  await expect(own).toContainText('You pay its maker for that, and nothing is sent without the click.')
+  for (const [maker, filled] of [['claude', 'https://api.anthropic.com/v1'], ['openai', 'https://api.openai.com/v1'], ['local', 'http://localhost:11434/v1'], ['other', '']] as const) {
+    await press(page, `ownAi.maker.${maker}`)
+    await expect(address).toHaveValue(filled)
+  }
+  // A program on this PC needs no key, everybody else does.
+  await press(page, 'ownAi.maker.local')
+  await expect(save).toBeEnabled()
+  await press(page, 'ownAi.maker.openai')
+  await expect(save).toBeDisabled()
+  await look(app, page, 'own-ai-empty')
+
+  // Only https, but for this PC.
+  await address.fill('http://ai.example.com/v1')
+  await key.fill(KEY)
+  await save.click()
+  await expect(own.getByRole('alert')).toHaveText(say('ownAi.problem.notHttps'))
+  await address.fill('my ai')
+  await save.click()
+  await expect(own.getByRole('alert')).toHaveText(say('ownAi.problem.address'))
+
+  // A key that is refused is not stored, and nothing the address says about it shows the key.
+  await address.fill(`${ai.url}/v1`)
+  await key.fill('invented-wrong-key-0000')
+  await save.click()
+  await expect(own.getByRole('alert')).toHaveText(`${say('ai.problem.rejected')} ${say('ownAi.nothing')}`)
+  expect(files()).toEqual([])
+  await look(app, page, 'own-ai-refused')
+
+  // No list of models: said, and stored on the second click.
+  await address.fill(`${ai.url}/bare`)
+  await save.click()
+  await expect(own.getByRole('alert')).toHaveText(say('ownAi.problem.noList'))
+  expect(files()).toEqual([])
+  await own.getByLabel(say('ownAi.model.typed')).fill('typed-model')
+  await look(app, page, 'own-ai-no-list')
+  await press(page, 'ownAi.submit.anyway')
+  await expect(own).toContainText('typed-model')
+  await expect(own).toContainText('key ends with 0000')
+
+  // Replaced: the list is offered, and no model is chosen for the player.
+  await press(page, 'settings.key.replace')
+  await address.fill(`${ai.url}/v1/`)
+  await key.fill(KEY)
+  await save.click()
+  await expect(own.getByRole('status')).toHaveText(say('ownAi.saved.model'))
+  await expect(own).toContainText(`${ai.url}/v1`)
+  await expect(own).toContainText('key ends with 7f3a')
+  const model = own.getByRole('combobox', { name: say('ownAi.model') })
+  await expect(model).toHaveValue('')
+  await expect(model.getByRole('option')).toHaveText([say('ownAi.model.choose'), 'big-model', 'small-model'])
+  await model.selectOption('big-model')
+  await expect(own.getByRole('status')).toContainText('big-model is ready.')
+  await expect(model.getByRole('option')).toHaveText(['big-model', 'small-model'])
+  await look(app, page, 'own-ai-ready')
+  // A page of the app sends no name of itself along.
+  expect(ai.asked.every(({ origin, method, path }) => origin === undefined && method === 'GET' && path.endsWith('/models'))).toBe(true)
+
+  // The key is nowhere but encrypted in its own file. The rest of the folder is looked at once the app is closed.
+  expect(await page.content()).not.toContain(KEY)
+  expect(files()).toHaveLength(1)
+  expect(readFileSync(files()[0]!).includes(KEY)).toBe(false)
+
+  // Without encryption nothing is stored, and what was there stays.
+  await app.evaluate(({ safeStorage }) => {
+    safeStorage.isEncryptionAvailable = () => false
+  })
+  await press(page, 'settings.key.replace')
+  await address.fill(`${ai.url}/v1`)
+  await key.fill(KEY)
+  await save.click()
+  await expect(own.getByRole('alert')).toHaveText(say('ownAi.problem.notStored'))
+  await app.evaluate(({ safeStorage }) => {
+    safeStorage.isEncryptionAvailable = () => true
+  })
+  await press(page, 'settings.key.cancel')
+
+  await press(page, 'ownAi.remove')
+  await expect(own.getByRole('status')).toHaveText(say('ownAi.removed'))
+  await expect(address).toBeVisible()
+  await expect(own).not.toContainText('7f3a')
+  expect(files()).toEqual([])
+
+  await showGerman(app, page)
+  await page.getByRole('contentinfo').getByRole('button', { name: TEXTS.de['nav.settings'] }).click()
+  await page.getByRole('region', { name: TEXTS.de['ownAi.title'] }).scrollIntoViewIfNeeded()
+  await look(app, page, 'own-ai-de')
+  await stop()
+  for (const file of allFiles(folder)) {
+    const content = readFileSync(file)
+    for (const secret of [KEY, 'invented-wrong-key']) for (const text of [secret, Buffer.from(secret, 'utf16le')]) expect(content.includes(text), file).toBe(false)
+  }
+  expect(output.join()).not.toContain('invented-')
+  riot.close()
+})
+
+test('@spec ASK-008.S1 ASK-008.S2 ASK-008.S3 ASK-008.S4 ASK-008.S5 ASK-008.S6 the own AI is asked with one click', async () => {
+  test.setTimeout(240_000)
+  const { app, page, stop } = await withSeed((folder, riot) => seedTeams(folder, riot, [OURS, THEIRS, OTHERS]))
+  const main = page.getByRole('main')
+
+  // Without one: only "Copy prompt", and a quiet way to the settings.
+  await openAnalysis(page, 'ai', 'Alpenfalken')
+  await expect(page.getByRole('button', { name: say('ask.copy'), exact: true })).toBeEnabled()
+  await expect(mine(page)).toHaveCount(0)
+  await look(app, page, 'ask-hint')
+  await page.getByRole('button', { name: say('ask.ai.settings') }).click()
+  await section(page).getByLabel(say('ownAi.address')).fill(`${ai.url}/v1`)
+  await section(page).getByLabel(say('ownAi.key')).fill(KEY)
+  await press(page, 'setup.key.submit')
+  await section(page).getByRole('combobox', { name: say('ownAi.model') }).selectOption('big-model')
+  await expect(section(page).getByRole('status')).toContainText('big-model is ready.')
+
+  await openAnalysis(page, 'ai', 'Alpenfalken')
+  await expect(mine(page)).toContainText('big-model')
+  const row = main.locator('.ask-row').filter({ has: mine(page) }).getByRole('button')
+  await expect(row).toHaveText([/^Ask my AI big-model$/, say('ask.copy')])
+  await expect(main).toContainText(say('ask.prompt.onClick'))
+  await page.getByRole('button', { name: say('ask.show'), exact: true }).click()
+  const shown = await page.getByLabel(say('ask.text')).innerText()
+  // Nothing was sent by looking at it.
+  await page.waitForTimeout(500)
+  expect(ai.prompts()).toEqual([])
+
+  // Exactly the shown text, once, and the time runs. "Cancel" ends it.
+  await mine(page).click()
+  await expect(main.locator('.ask-writing')).toContainText('big-model is writing.')
+  await expect(mine(page)).toBeDisabled()
+  await expect(main.locator('.ask-writing')).toContainText('0:02')
+  expect(ai.prompts()).toHaveLength(1)
+  expect(ai.prompts()[0]).toMatchObject({ path: '/v1/chat/completions', authorization: `Bearer ${KEY}`, origin: undefined })
+  expect(JSON.parse(ai.prompts()[0]!.body)).toEqual({ model: 'big-model', messages: [{ role: 'user', content: shown }] })
+  await look(app, page, 'ask-writing')
+  await main.getByRole('button', { name: say('ask.ai.cancel'), exact: true }).click()
+  await expect(main.locator('.ask-writing')).toHaveCount(0)
+  await expect(mine(page)).toBeEnabled()
+  await ai.write(written())
+  await page.waitForTimeout(500)
+  await expect(main.locator('.ask-summary')).toHaveCount(0)
+
+  // What can go wrong, in plain words, with copy and paste beside it.
+  const wrong: [string, () => Promise<void>][] = [
+    ['rejected', () => ai.answer(401, { error: { message: `Bad key ${KEY}` } })],
+    ['model', () => ai.answer(404, { error: { code: 'model_not_found', message: 'No such model' } })],
+    ['credit', () => ai.answer(429, { error: { type: 'insufficient_quota', code: 'credit_balance_exhausted' } })],
+    ['limit', () => ai.answer(429, { error: { code: 'rate_limit_exceeded' } })],
+    ['server', () => ai.answer(503, {})],
+    ['moved', () => ai.answer(307, {}, { location: `${ai.url}/elsewhere` })],
+    ['declined', () => ai.write('', 'content_filter')],
+    ['cutOff', () => ai.write('', 'length')],
+  ]
+  for (const [problem, happen] of wrong) {
+    await mine(page).click()
+    await expect(main.locator('.ask-writing')).toBeVisible()
+    await happen()
+    await expect(failure(page), problem).toContainText(say(`ai.problem.${problem}`))
+    await expect(page.getByRole('button', { name: say('ask.copy'), exact: true })).toBeEnabled()
+  }
+  // The key went to no other address, and an answer the app does not know is told without it.
+  expect(ai.asked.some(({ path }) => path.includes('elsewhere'))).toBe(false)
+  await mine(page).click()
+  await ai.answer(400, { error: { message: `The key ${KEY} may not use this.` } })
+  await expect(failure(page)).toContainText('It says: "The key … may not use this."')
+  await look(app, page, 'ask-failed')
+
+  // Another form: it stands in the field with what is missing. Corrected there, it is read.
+  await mine(page).click()
+  await ai.write(written({ ...ANSWER, bans: [] }))
+  await expect(field(page)).toHaveValue(written({ ...ANSWER, bans: [] }))
+  await expect(page.locator('.ask-error')).toContainText(say('ask.ai.kept'))
+  await expect(page.locator('.ask-error')).toContainText(say('ask.question.bans'))
+  await field(page).scrollIntoViewIfNeeded()
+  await look(app, page, 'ask-other-form')
+  await mine(page).click()
+  await expect(field(page)).toHaveValue('')
+  await ai.write(written().slice(0, 120), 'length')
+  await expect(page.locator('.ask-error')).toContainText(say('ask.problem.cutOff'))
+  await expect(field(page)).toHaveValue(written().slice(0, 120))
+
+  // In the asked form: the analysis opens, with the name of the model at its head.
+  await mine(page).click()
+  await ai.write(written())
+  await expect(main.locator('.ask-head')).toContainText('big-model')
+  await expect(main.locator('.ask-summary')).toContainText('Granitkopf is the carry.')
+  await expect(main.getByRole('status').filter({ hasText: say('ask.said.read') })).toHaveCount(1)
+  await look(app, page, 'ask-answered')
+
+  // Asked for another team, then the page is left: the answer is there when it is opened again.
+  await openAnalysis(page, 'ai', 'Gletscherwoelfe')
+  await mine(page).click()
+  await expect(main.locator('.ask-writing')).toBeVisible()
+  await openPart(page, 'players')
+  await settings(page)
+  const before = ai.prompts().length
+  await ai.write(written({ ...ANSWER, summary: 'Written while nobody looked.' }))
+  await page.waitForTimeout(500)
+  await openAnalysis(page, 'ai', 'Gletscherwoelfe')
+  await expect(main.locator('.ask-summary')).toContainText('Written while nobody looked.')
+  await expect(main.locator('.ask-head')).toContainText('big-model')
+  expect(ai.prompts()).toHaveLength(before)
+
+  await showGerman(app, page)
+  const de = TEXTS.de
+  await page.getByRole('group', { name: de['nav.area'] }).getByRole('button', { name: de['nav.team'], exact: true }).click()
+  await page.getByRole('navigation', { name: de['nav.label'] }).getByRole('button', { name: de['nav.facts'], exact: true }).click()
+  await page.locator('#an-second').selectOption({ label: 'Alpenfalken' })
+  await page.getByRole('button', { name: de['ana.part.ai'], exact: true }).click()
+  await page.getByRole('button', { name: de['ask.new'], exact: true }).first().click()
+  await page.getByRole('button', { name: new RegExp(`^${de['ask.ai.ask']}`) }).click()
+  await expect(main.locator('.ask-writing')).toContainText('big-model schreibt.')
+  await look(app, page, 'ask-writing-de')
+  await ai.answer(429, { error: { code: 'rate_limit_exceeded' } })
+  await expect(page.locator('.ask-error')).toContainText(de['ai.problem.limit']!)
+  await look(app, page, 'ask-failed-de')
+  await stop()
+})

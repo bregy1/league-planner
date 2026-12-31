@@ -234,7 +234,7 @@ export function App() {
       {teamPage && (
         <TeamTabs {...forTeams} page={teamPage} sidebar={profileAccounts}>
           {teamPage === 'teams' && <Teams {...forTeams} />}
-          {teamPage === 'facts' && <Facts {...forTeams} />}
+          {teamPage === 'facts' && <Facts {...forTeams} onSettings={() => go('settings')} />}
           {teamPage === 'matches' && <Matches {...forTeams} />}
           {teamPage === 'labels' && <Labels {...forTeams} />}
           {teamPage === 'maths' && <Maths {...forTeams} />}
