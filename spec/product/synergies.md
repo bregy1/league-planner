@@ -9,7 +9,7 @@ Which champions go together, what answers them, and what does our team lack?
 ## How a pair is worked out
 
 1. **Seen:** win rate of the pair minus what both champions win anyway.
-2. **Average of the labels:** the mean of all pairs with the same two labels, itself pulled to 0.
+2. **Average of the labels:** the mean of all pairs with the same two labels, itself pulled to 0. Only labels that say what a champion does in a fight count here: starts fights, front line, protects, long range, pick, dive, late. Broad ones such as "Ranged" or "AP" would pull every pair towards the same number. With several of them it is the mean over every two.
 3. **Together** = average of the labels + weight × (seen − average of the labels), weight = games ÷ (games + 2,000).
 4. **How sure:** the chance that the direction is right. From 90% on "solid", from 75% on "leaning", below "could be luck".
 
@@ -31,20 +31,21 @@ Which champions go together, what answers them, and what does our team lack?
 - **Scenarios:**
   - **S1** Given ten pairs or more with public numbers, then ten rows are there, however few games they have; no pair is hidden for its games.
   - **S2** Given a pair with 60% in 40 games and one with 53% in 8,000, both expected at 50% and with labels that average 0, then the second one stands first.
-  - **S3** Given a row, then it shows both champions, their labels, the points together, the number of games and how sure it is, in words and not only in colour.
+  - **S3** Given a row, then it shows both champions, those of their labels that count for the average, the points together, the number of games and how sure it is, in words and not only in colour.
   - **S4** Given a champion is chosen, then only pairs with it are listed; given "What we can play", then only pairs of champions two of our players know in these roles; given "Worst", then the order is turned round.
   - **S5** Given the pairs lie no further apart than luck alone would make them, then the page says so above the list.
   - **S6** Given a pair is chosen, then the page shows the steps of its number, what answers it, and who of us can play it.
 
 ### SYN-003 Public numbers of pairs
 - **Status:** approved · **Priority:** MVP · **Since:** —
-- **Requirement:** THE SYSTEM SHALL load the public numbers of pairs for the champions of our pool and our team from OP.GG in the background, one request after the other, at most once for each patch.
+- **Requirement:** THE SYSTEM SHALL load the public numbers of pairs for the champions of our pool and our team from OP.GG in the background, one request after the other, once for each patch and once more while its numbers are thin.
 - **Rationale:** ADR-0003 has the source already; its interface offers them. One answer holds the ten most played partners of a champion in one other role (checked 2026-12-31), so a champion takes four requests. ADR-0003 allows only the champions of our pool and our team; for those of the enemy the boss has to decide.
 - **Scenarios:**
   - **S1** Given the team plays a match soon, then the champions its players use most come first; no champion is asked for that none of us plays.
   - **S2** Given the loading is not done, then the page works with what is there and says how many champions are still to come. Given a pair was in the answer for one of its champions only, then it counts all the same.
   - **S3** Given no connection, then the numbers of the last load are used, with their patch.
   - **S4** Given the source refuses, then the page says so, and labels and rules work without it.
+  - **S5** Given an answer just after a patch with less than half of the games of the stored one, then the stored one stays, with its patch, and the question is asked again three days later at the earliest, as for the counters.
 - **Depends on:** CNTR-003
 
 ### SYN-004 Answers to a pair
