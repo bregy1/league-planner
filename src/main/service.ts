@@ -72,6 +72,8 @@ import type { TeamLoad } from './teamLoad'
 
 const DAY = 24 * 60 * 60 * 1000
 /** spec: A-27 — how long the player waits in front of a dialog. */
+/** Three patches. A page that is still in use is loaded again for each of them. spec: CNTR-019.S7 */
+const PAGE_COUNTS_FOR = 42 * DAY
 const PATIENCE = 5_000
 /** The name of the setting. */
 const STATISTICS = 'statistics'
@@ -497,7 +499,8 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
         store.laneLeads.loads(),
         store.sources(),
       ])
-      const { everybody, pages } = againstEnemy(pairs, enemyId)
+      const outdated = new Set(loads.filter(({ loadedAt }) => loadedAt !== null && clock.now() - loadedAt > PAGE_COUNTS_FOR).map(({ championId }) => championId))
+      const { everybody, pages } = againstEnemy(pairs, enemyId, outdated)
       const own = met.map(({ id, champion, gold }) => ({ championId: champion.id, gold, cs: courses.get(id)?.cs ?? null, xp: courses.get(id)?.xp ?? null }))
       const pool = new Set(base.members.filter((member) => member.role === role).map(({ champion }) => champion.id))
       const common = strength.common(role)

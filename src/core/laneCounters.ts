@@ -103,7 +103,7 @@ const turned = (value: number | null) => (value === null ? null : 0 - value)
  * How far everybody is ahead of the enemy, and whose pages say so: first the page of the enemy, then those of the
  * champions that it does not name, or all of them while its page is missing.
  */
-export function againstEnemy(pairs: StoredLead[], enemyId: number): { everybody: Map<number, PublicLead>; pages: Set<number> } {
+export function againstEnemy(pairs: StoredLead[], enemyId: number, outdated: ReadonlySet<number> = new Set()): { everybody: Map<number, PublicLead>; pages: Set<number> } {
   const everybody = new Map<number, PublicLead>()
   const pages = new Set<number>()
   for (const { championId, opponentId, games, gold, cs, xp } of pairs) {
@@ -112,7 +112,7 @@ export function againstEnemy(pairs: StoredLead[], enemyId: number): { everybody:
     pages.add(enemyId)
   }
   for (const { championId, opponentId, games, gold, cs, xp } of pairs) {
-    if (opponentId !== enemyId || championId === enemyId || everybody.has(championId)) continue
+    if (opponentId !== enemyId || championId === enemyId || everybody.has(championId) || outdated.has(championId)) continue
     everybody.set(championId, { games, gold, cs, xp })
     pages.add(championId)
   }

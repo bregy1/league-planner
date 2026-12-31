@@ -279,3 +279,5 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-313 | The installed app is known to Windows as `io.github.bregy1.league-team-planner`, and makes a shortcut on the desktop too | Changing the name later would install a second app | Large after the first release |
 | A-314 | The number that the update library would send to tell PCs apart is replaced by zeros | No tracking (constitution) | Small |
 | A-315 | The app looks for an update 30 seconds after the start and every 6 hours | Soon enough, and it does not slow the start | Small |
+| A-316 | A lane page counts for another enemy for 42 days | That is three patches; a page still in use is loaded again for every patch | Small |
+| A-317 | "Strong this patch" offers an earlier patch only when its ratings were kept, not for its pairs alone | Empty lists would look as if nobody had been strong | Small |

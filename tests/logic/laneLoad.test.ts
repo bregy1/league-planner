@@ -241,6 +241,17 @@ it('@spec SYN-014.S1 the three most played champions of each enemy player come a
   expect(paired().slice(6)).toEqual([`${LEONA} TOP`])
 })
 
+it('@spec SYN-014.S3 the loading starts by itself when a substitute is chosen for the match', async () => {
+  player('Enemytop', 'TOP', [[AATROX, 5]])
+  player('Enemysub', 'TOP', [[LEONA, 9]])
+  const owls = await team('enemy', 'Owls', [member('Enemytop', 'TOP'), member('Enemysub', 'TOP', true)])
+  const id = await match(owls, 3)
+  let started = 0
+  const matches = createFixtures({ store: world.store, teamLoad: { start: () => started++ }, clock: { now: world.now, wait: async () => {} }, changed: world.changed })
+  await matches.setFixtureLineup(id, [(await world.store.teams.list()).find((each) => each.id === owls)!.players.find(({ name }) => name === 'Enemysub')!.id])
+  expect(started).toBe(1)
+})
+
 it('@spec SYN-014.S1 a match of today counts, one of yesterday does not', async () => {
   player('Enemyone', MID, [[SYLAS, 5]])
   player('Enemytwo', MID, [[THRESH, 5]])

@@ -249,6 +249,12 @@ it('@spec SYN-013.S2 the numbers of a patch stay when the next one comes, and ca
   expect((await strong({ patch: '16.24' })).pairs).toEqual(before.pairs)
 })
 
+it('@spec SYN-013.S2 a patch of which only pairs were kept is not offered', async () => {
+  await open()
+  await world.store.savePatchPairs([{ patch: '16.23', championId: JINX, role: 'BOTTOM', partnerId: THRESH, partnerRole: 'UTILITY', games: 4_000, wins: 2_200, together: 2 }], world.now())
+  expect((await strong()).patches).toEqual(['16.24'])
+})
+
 it('@spec SYN-013.S2 of a patch that is over the 30 strongest pairs of each two roles are kept', async () => {
   // Every champion of the lane with ten partners: far more than 30 pairs.
   for (const [i, id] of IDS.entries()) {
