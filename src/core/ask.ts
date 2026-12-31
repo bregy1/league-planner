@@ -127,6 +127,10 @@ function matchLines({ patch, match }: PromptData, gone: string[]): string[] {
     lines.push(`Game ${number}: ${result ? `we ${result}` : 'no result'}. Our picks: ${list(picks.us)}. Their picks: ${list(picks.them)}.`)
     lines.push(`Our bans: ${list(bans.us)}. Their bans: ${list(bans.them)}.`)
   }
+  // Else an AI takes the bans of the first game for bans of the whole match.
+  if (coming && match.games.some(({ bans }) => bans.us.length + bans.them.length > 0)) {
+    lines.push(`Bans counted for their game only: those champions are open again${match.fearless ? ' unless they are gone' : ''}.`)
+  }
   if (gone.length > 0) lines.push(`Gone: ${gone.join(', ')}. Never suggest these.`)
   return lines
 }
