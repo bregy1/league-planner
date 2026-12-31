@@ -1,0 +1,240 @@
+/* SCR-labels. spec: SCOUT-038 to SCOUT-041 */
+[data-page='labels'] {
+  --page: #e07fd3;
+  --page-ground: #4a2045;
+}
+[data-page='labels'] .top .changes {
+  margin-inline-start: auto;
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+/* The list and what is open fill the window, and each scrolls by itself. */
+.labelling {
+  display: grid;
+  grid-template: minmax(0, 1fr) / 260px minmax(0, 1fr);
+  gap: 14px;
+  flex: 1;
+  min-height: 320px;
+}
+.labelling > .panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.labelling .all > .finder {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.labelling input[type='search'] {
+  height: 28px;
+  padding: 0 8px;
+}
+.labelling .all > .finder > input {
+  margin: 8px;
+}
+.labelling [role='listbox'] {
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.labelling [role='option'] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  min-height: 28px;
+  cursor: pointer;
+}
+.labelling [role='option'] small {
+  margin-inline-start: auto;
+  color: var(--ink-mute);
+  font-family: 'IBM Plex Mono', monospace;
+}
+.labelling [role='option']:hover,
+.labelling .finder:focus-within [role='option'][aria-selected='true'] {
+  background: var(--raise);
+}
+.labelling [role='option'][data-open] {
+  font-weight: 600;
+  background: var(--page-ground);
+  box-shadow: inset 3px 0 var(--page);
+}
+.labelling [role='listbox'] h3 {
+  padding: 8px 10px 2px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-mute);
+}
+.labelling .create {
+  flex: none;
+  padding: 8px;
+  border-top: 1px solid var(--line);
+}
+.labelling .create > * + * {
+  margin-top: 6px;
+}
+.labelling .create button {
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.labelling .opened > header .hint {
+  font-size: 12px;
+}
+.labelling .opened > header .actions {
+  display: flex;
+  gap: 6px;
+  margin-inline-start: auto;
+}
+.labelling .opened > header .actions button {
+  margin: 0;
+}
+.labelling .opened > header h2 {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.labelling .body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 14px;
+  scrollbar-width: thin;
+}
+.labelling .body > * {
+  flex: none;
+}
+.labelling .meaning {
+  max-width: 80ch;
+}
+.adder {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.adder .finder > input {
+  width: min(320px, 100%);
+}
+.adder [role='listbox'] {
+  width: min(320px, 100%);
+  max-height: 232px;
+  margin-top: 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+}
+.suggested {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.suggested > .hint {
+  font-size: 12px;
+}
+.labelling .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.labelling .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  background: #2c2560;
+  border: 1px solid #8b7bff;
+  border-radius: 3px;
+}
+.labelling li.chip {
+  padding-inline: 2px;
+}
+.labelling .chip button {
+  min-height: 22px;
+  height: 22px;
+}
+.labelling .chip button.pick {
+  padding: 0 6px;
+  background: none;
+  border-color: transparent;
+}
+.labelling button.chip {
+  padding: 0 8px;
+  background: none;
+  border-style: dashed;
+}
+.labelling button.chip .portrait {
+  width: 20px;
+  height: 20px;
+}
+.labelling button.away {
+  flex: none;
+  width: 24px;
+  padding: 0;
+}
+.labelling .byHand {
+  /* Holds its hidden words, which else would make the whole window longer. */
+  position: relative;
+  color: var(--mine);
+}
+.labelling .body .portrait {
+  flex: none;
+  white-space: nowrap;
+}
+.labelling .taken h3 {
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-mute);
+}
+.labelling .taken .chip {
+  padding-inline: 8px 2px;
+  background: none;
+  border-color: var(--line-strong);
+  color: var(--ink-dim);
+}
+.labelling .champions {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  gap: 4px 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.labelling .champions li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.labelling .champions button.pick {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: auto;
+  min-height: 32px;
+  padding: 2px 4px;
+  text-align: start;
+  white-space: normal;
+  line-height: 1.15;
+  background: none;
+  border-color: transparent;
+}
+dialog .field {
+  display: block;
+}
+dialog .field input {
+  width: 100%;
+  margin-top: 4px;
+}
+/* On a marked ground the number needs the lighter grey. */
+.labelling [role='option']:is([data-open], [aria-selected='true'], :hover) small {
+  color: var(--ink-dim);
+}

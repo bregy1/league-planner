@@ -23,6 +23,8 @@ const byOpggName = (name: unknown) =>
 const bySlug = (slug: string) => ALL_CHAMPIONS.find(({ id, name }) => (id === 'MonkeyKing' ? name : id).toLowerCase() === slug)
 
 /** Damage, durability and crowd control from 0 to 3, melee or ranged, and the tags. */
+/** Those whose damage the stand-in calls magic. The others are physical. */
+const MAGIC = [7, 89, 99, 103, 112, 134, 412, 517]
 const KITS: Record<number, [number, number, number, 'melee' | 'ranged', string, string]> = {
   266: [3, 3, 2, 'melee', 'Sustained Damage', 'Self Healing'],
   103: [3, 1, 2, 'ranged', 'Mobile', 'Burst'],
@@ -85,7 +87,7 @@ export function createFakeSources(now: () => number = Date.now) {
       if (!kit) return { status: 404, body: '', headers: {}, ...fake.kitFault?.(id) }
       const [damage, durability, crowdControl, attackType, championTagPrimary, championTagSecondary] = kit
       const answer = {
-        ...{ id, name: 'A champion', tacticalInfo: { style: 1, difficulty: 1, attackType } },
+        ...{ id, name: 'A champion', tacticalInfo: { style: 1, difficulty: 1, attackType, damageType: MAGIC.includes(id) ? 'kMagic' : 'kPhysical' } },
         ...{ playstyleInfo: { damage, durability, crowdControl, mobility: 1, utility: 1 }, championTagInfo: { championTagPrimary, championTagSecondary } },
       }
       return { status: 200, body: JSON.stringify(answer), headers: { 'content-type': 'application/json' }, ...fake.kitFault?.(id) }

@@ -14,6 +14,7 @@ import './comparison.css'
 import './analysis.css'
 import './draft.css'
 import './reality.css'
+import './labels.css'
 
 // spec: SET-014
 const report = (error: unknown) => {

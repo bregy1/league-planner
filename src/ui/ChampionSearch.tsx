@@ -7,7 +7,7 @@ import { Champion } from './Champion'
 const MOST = 6
 
 /** "kaisa" finds Kai'Sa, and "dr mundo" finds Dr. Mundo. */
-const plain = (name: string) => name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+export const plain = (name: string) => name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
 
 export const championNamed = (champions: Data[], name: string) => champions.find((each) => plain(each.name) === plain(name))
 

@@ -31,7 +31,7 @@ it('asks for every champion once, one request per second, and says which program
   expect(world.sources.kitRequests[0]!.headers).toEqual({ 'user-agent': 'Planner/1.0' })
   expect(await kitOf(THRESH)).toEqual({
     ...{ championId: THRESH, tags: ['Initiator', 'Ally Protection'], damage: 1, durability: 2, crowdControl: 3 },
-    ...{ ranged: true, patch: '16.24' },
+    ...{ ranged: true, damageKind: 'magic', patch: '16.24' },
   })
   expect(await source()).toMatchObject({ state: 'working', version: '16.24' })
 
@@ -231,4 +231,19 @@ it('@spec SCOUT-028.S4 of two answers about a champion the one of the later patc
   const [old, list, late] = [kit('16.9', 1), kit('16.24', 2), kit('17.1', 3)]
   const damageOf = (stored: typeof old[]) => newestKits(stored, [list]).map(({ damage }) => damage)
   expect([damageOf([]), damageOf([old]), damageOf([late]), damageOf([{ ...old, patch: '16.24' }])]).toEqual([[2], [2], [3], [1]])
+})
+
+it('asks once more for a champion whose kind of damage was never asked for, and not again when the source has none', async () => {
+  await load()
+  const before = asked().length
+  // As an earlier version of the app stored it.
+  await world.store.saveKit({ ...(await kitOf(THRESH))!, damageKind: null }, '16.24', world.now())
+  await load()
+  expect(asked().slice(before)).toEqual([THRESH])
+  expect(await kitOf(THRESH)).toMatchObject({ damageKind: 'magic' })
+
+  await world.store.saveKit({ ...(await kitOf(THRESH))!, damageKind: '' }, '16.24', world.now())
+  world.pass(3 * DAY)
+  await load()
+  expect(asked()).toHaveLength(before + 1)
 })

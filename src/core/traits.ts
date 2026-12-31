@@ -7,6 +7,16 @@ export type Brings = (typeof BRINGS)[number]
 export const TRAITS = [...BRINGS, 'late'] as const
 export type Trait = (typeof TRAITS)[number]
 
+/** spec: SCOUT-038 — as the source names it. */
+export type DamageKind = 'physical' | 'magic' | 'mixed'
+
+/** A label that was given ("yes") or taken away ("no") by hand. spec: SCOUT-039 */
+export interface LabelChange {
+  championId: number
+  label: string
+  value: 'yes' | 'no'
+}
+
 /** What the client says about a champion. The ratings go from 0 to 3. */
 export interface Kit {
   championId: number
@@ -15,6 +25,9 @@ export interface Kit {
   durability: number
   crowdControl: number
   ranged: boolean
+  /** Not there in what was stored by an earlier version of the app. */
+  /** '': the source was asked and did not say. Null: stored before it was asked for. */
+  damageKind?: DamageKind | '' | null
 }
 
 /** By champion. One that is missing is one about which nothing is known (SCOUT-028.S2). */
@@ -90,10 +103,21 @@ export function traitsOf(kit: Kit): ReadonlySet<Trait> | null {
   return new Set(found)
 }
 
-export const traitsByChampion = (kits: Kit[]): Traits =>
-  new Map(
+/** A change by hand wins over the source and the corrections. spec: SCOUT-039 */
+export function traitsByChampion(kits: Kit[], changes: LabelChange[] = []): Traits {
+  const found = new Map(
     kits.flatMap((kit) => {
       const traits = traitsOf(kit)
-      return traits ? [[kit.championId, traits] as const] : []
+      return traits ? [[kit.championId, new Set(traits)] as const] : []
     }),
   )
+  for (const { championId, label, value } of changes) {
+    const trait = TRAITS.find((each) => each === label)
+    if (!trait) continue
+    const traits = found.get(championId) ?? new Set<Trait>()
+    found.set(championId, traits)
+    if (value === 'yes') traits.add(trait)
+    else traits.delete(trait)
+  }
+  return found
+}
