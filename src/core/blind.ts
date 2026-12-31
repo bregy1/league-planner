@@ -68,6 +68,12 @@ export function blindWord(chance: number | null): BlindWord {
   return shown === null ? null : shown < LIMITS.blind ? 'blind' : shown >= LIMITS.wait ? 'wait' : null
 }
 
+/** Below these, a ban is not spent on a blind pick in the role. Top and mid matter most. spec: DRAFT-021.S5, DRAFT-014.S4 */
+const PROTECT_FROM: Record<Role, number> = { TOP: 0, MIDDLE: 0, UTILITY: 50, JUNGLE: LIMITS.wait, BOTTOM: LIMITS.wait }
+export function needsProtection(role: Role, chance: number | null): boolean {
+  return PROTECT_FROM[role] === 0 || (chance !== null && Math.round(100 * chance) >= PROTECT_FROM[role])
+}
+
 /** The part of the bell curve below z, right to six digits (Abramowitz and Stegun 7.1.26). */
 function below(z: number): number {
   const x = Math.abs(z) / Math.SQRT2

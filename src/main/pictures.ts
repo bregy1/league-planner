@@ -16,8 +16,10 @@ interface Parts {
   changed(): void
 }
 
-/** The small square one, and the large one behind the key numbers (STAT-021). */
-export type PictureKind = 'portrait' | 'artwork'
+/** Of a champion the small square one and the large one behind the key numbers (STAT-021), and the icon of a player (STAT-031). */
+export type PictureKind = 'portrait' | 'artwork' | 'icon'
+
+const fileName = (kind: PictureKind, id: number) => ({ portrait: `${id}.png`, artwork: `${id}-artwork.jpg`, icon: `icon-${id}.png` })[kind]
 
 /** Answers that say something about this one picture only. The others can still be had. */
 const ONLY_THIS: Problem[] = ['notFound', 'rejected', 'unexpected']
@@ -36,9 +38,15 @@ export function createPictures({ folder, store, dataDragon, clock, changed }: Pa
     // The one before got no answer, so this one would not get one either.
     if (stopped || failures !== before) return null
     try {
-      const [champion, version] = [await store.champion(id), await store.championVersion()]
-      if (!champion || !version) return null
-      const picture = await (kind === 'portrait' ? dataDragon.portrait(version, champion.key) : dataDragon.artwork(champion.key))
+      const version = await store.championVersion()
+      if (!version) return null
+      let picture
+      if (kind === 'icon') picture = await dataDragon.profileIcon(version, id)
+      else {
+        const champion = await store.champion(id)
+        if (!champion) return null
+        picture = await (kind === 'portrait' ? dataDragon.portrait(version, champion.key) : dataDragon.artwork(champion.key))
+      }
       // The app closes, and with it the data.
       if (stopped) return null
       await store.recordSuccess('dataDragon', clock.now())
@@ -50,7 +58,8 @@ export function createPictures({ folder, store, dataDragon, clock, changed }: Pa
       if (stopped) return null
       if (error instanceof SourceError) {
         if (!ONLY_THIS.includes(error.problem)) failures++
-        await store.recordError('dataDragon', clock.now(), error.problem)
+        // A very new icon is missing until the next patch. That is nothing wrong with the source (STAT-031.S2).
+        if (kind !== 'icon' || !ONLY_THIS.includes(error.problem)) await store.recordError('dataDragon', clock.now(), error.problem)
       } else logError('pictures', error)
       return null
     } finally {
@@ -61,7 +70,7 @@ export function createPictures({ folder, store, dataDragon, clock, changed }: Pa
   return {
     /** Null when the picture is neither stored nor available now. */
     async get(kind: PictureKind, id: number): Promise<Uint8Array | null> {
-      const file = join(folder, kind === 'portrait' ? `${id}.png` : `${id}-artwork.jpg`)
+      const file = join(folder, fileName(kind, id))
       if (existsSync(file)) return readFile(file)
       const started = loading.get(file)
       if (started) return started

@@ -8,6 +8,7 @@ import type { Rank } from '../../core/types'
 import { Artwork, Portrait } from '../Champion'
 import { rankName } from '../comparison/chosen'
 import { opensPlayer } from '../comparison/openPlayers'
+import { PlayerIcon } from '../PlayerIcon'
 import { RoleDrawing } from '../RoleSymbol'
 import { SmurfLabel } from '../Smurf'
 import { count, wholeNumber } from '../time'
@@ -106,7 +107,10 @@ export function PlayerCard({ player, onOpen, onRole, onCorrected, attempt, local
       <PlayerRole {...{ player, onRole }} />
       {captain && <small className="captain">{t('teams.captain')}</small>}
       <div className="in">
-        <Name {...{ player, onOpen }} />
+        <div className="teams-head">
+          <PlayerIcon accounts={player.accounts} name={player.name} attempt={attempt} />
+          <Name {...{ player, onOpen }} />
+        </div>
         {/* Before Riot has answered, nobody knows whether there is one. */}
         {(rank || state === 'loaded') && <span>{rankName(t, rank)}</span>}
         <SmurfLabel smurf={smurfPlayer(player.accounts).whole} ofPlayer />

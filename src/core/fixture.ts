@@ -34,6 +34,8 @@ export interface FixtureGame {
   roles: Record<number, Role>
   /** What the team decided, by question (DRAFT-017). */
   notes: Partial<Record<Question, string>>
+  /** The role of ours that the player chose to pick blind (DRAFT-020.S4). Without it the app proposes one. */
+  blind?: Role
   /** The game at Riot it was filled from (MATCH-009). */
   riotGame?: string
 }
@@ -82,6 +84,8 @@ export interface FixturesPage {
 export interface DraftPage {
   fixture: Fixture
   number: number
+  /** The patch of the public numbers behind the strong champions (DRAFT-019). Null: none are stored. */
+  strongPatch: string | null
   /** Also there without teams: then it knows the places, but nothing about players. */
   advice: DraftAdvice
   /** Both teams without the champions that are gone, banned or picked, for the questions. Null: the team was deleted, or there is no own team. */
@@ -209,7 +213,7 @@ export function fixtureProblem({ id, teamId, date }: FixtureInput, { teams, fixt
  * in it already stays allowed, so that a result can still be entered after fearless was switched on.
  */
 export function isSaneGame(game: FixtureGame, gone: Iterable<number>, stored?: FixtureGame): boolean {
-  const { number, first, result, log, roles, notes } = game
+  const { number, first, result, log, roles, notes, blind } = game
   const before = new Set(stored?.log.map(({ champion }) => champion))
   const champions = log.flatMap(({ champion }) => champion ?? [])
   const taken = new Set(gone)
@@ -224,6 +228,7 @@ export function isSaneGame(game: FixtureGame, gone: Iterable<number>, stored?: F
     log.every(isEntry) &&
     SIDES.every((side) => (['ban', 'pick'] as const).every((kind) => log.filter((entry) => entry.side === side && entry.kind === kind).length <= PER_SIDE)) &&
     new Set(champions).size === champions.length &&
+    (blind === undefined || ROLES.includes(blind)) &&
     champions.every((champion) => !taken.has(champion) || before.has(champion)) &&
     Object.entries(roles).every(([champion, role]) => Number.isInteger(Number(champion)) && ROLES.includes(role)) &&
     Object.entries(notes).every(([question, text]) => QUESTIONS.includes(question as Question) && typeof text === 'string' && text.length <= NOTE_LENGTH)

@@ -7,6 +7,8 @@ import { GameList, PAGE } from '../GameList'
 import { HighestRank } from '../HighestRank'
 import { Lead } from '../Lead'
 import { NoNumbers } from '../NoNumbers'
+import { PlayedBox } from '../PlayedBox'
+import { ProfileName } from '../ProfileName'
 import { PageBar, pictureAttempt, type OfProfile, type OpensChampions, type PageProps } from '../PageBar'
 import { BestChampions } from '../BestChampions'
 import { ShortTable } from '../ShortTable'
@@ -41,20 +43,29 @@ export function Overview({ onAllChampions, profile, ...page }: Props) {
   const played = data.kind === 'numbers' ? data.mostPlayed : []
   const best = highestRank(accounts, filters.queue)
   const canExpand = played.length > FIRST
+  const ticked = accounts.filter((account) => account.selected)
+  const box = data.played && (
+    <PlayedBox played={data.played} queue={filters.queue} stored={new Set(accounts.flatMap((account) => account.queues))} locale={locale} />
+  )
   return (
     <>
       <PageBar {...page} page="overview" {...profile?.bar} scope={data} picture={played[0]?.champion}>
-        {(data.kind === 'numbers' || best) && (
+        {(data.kind === 'numbers' || best || ticked.length > 0) && (
           <div className="leads">
+            {ticked.length > 0 && <ProfileName accounts={ticked} name={profile?.other ? profile.bar.inside : undefined} attempt={attempt} />}
             {data.kind === 'numbers' && <Lead {...data} locale={locale} ofOther={profile?.other} />}
             {best && <HighestRank {...{ best, accounts, locale }} chosen={filters.queue} ofOther={profile?.other} />}
           </div>
         )}
       </PageBar>
       {data.kind === 'empty' ? (
-        <NoNumbers {...page} reason={data.reason} ofProfile={profile !== undefined} />
+        <>
+          {box}
+          <NoNumbers {...page} reason={data.reason} ofProfile={profile !== undefined} />
+        </>
       ) : (
         <>
+          {box}
           <div className={all && canExpand ? 'pair champions long' : 'pair champions'}>
             <section className="panel flush champs most" aria-label={t('stat.mostPlayed')}>
               <header>

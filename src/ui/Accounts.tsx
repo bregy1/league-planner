@@ -169,6 +169,10 @@ function Box({ account, queue, index, count, onTick, onOnly, onRemove }: BoxProp
           ]}
         />
       )}
+      {/* spec: STAT-028 */}
+      <span className="level" title={account.level === null ? t('profile.level.unknown') : undefined}>
+        {t('profile.level', { level: account.level ?? t('source.none') })}
+      </span>
       <SmurfLabel smurf={smurfOf(account)} />
       {onRemove && account.notFound && <Reconnect id={id} name={`${name}#${tag}`} />}
     </>

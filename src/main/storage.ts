@@ -13,7 +13,7 @@ const OWN_FOLDER = 'League Team Planner'
 const DATA = 'planner.sqlite'
 const PICTURES = 'pictures'
 /** Only files with such names are ever moved or deleted (SET-010.S5). */
-const PICTURE = /^\d+(\.png|-artwork\.jpg)$/
+const PICTURE = /^(\d+(\.png|-artwork\.jpg)|icon-\d+\.png)$/
 
 export const dataFile = (folder: string) => join(folder, DATA)
 export const picturesFolder = (folder: string) => join(folder, PICTURES)
@@ -185,7 +185,7 @@ async function removeData(folder: string, home: string): Promise<boolean> {
   let complete = await attempt(() => deleteDataFile(folder))
   // spec: A-85 — the data is safe in the new folder.
   if (!(await attempt(() => rm(copyBeforeUpdate(dataFile(folder)), { force: true })))) complete = false
-  const pictures = await picturesIn(folder, /^\d+(\.png|-artwork\.jpg)(\.new)?$/).catch(() => [])
+  const pictures = await picturesIn(folder, /^(\d+(\.png|-artwork\.jpg)|icon-\d+\.png)(\.new)?$/).catch(() => [])
   for (const name of pictures) {
     if (!(await attempt(() => rm(join(picturesFolder(folder), name), { force: true })))) complete = false
   }

@@ -11,6 +11,8 @@ export interface FakePlayer {
   otherRanks?: Record<string, { tier: string; rank: string; leaguePoints: number }>
   /** Of the account. Without one it is an old account. */
   level?: number
+  /** Number of the icon. */
+  icon?: number
   /** Mastery points by champion number. Without them the player has none. */
   mastery?: Record<number, number>
 }
@@ -223,6 +225,7 @@ export function createFakeRiot(now: () => number = Date.now) {
           neutralMinionsKilled: 10,
           visionScore: entry.vision,
           summonerLevel: entry.player?.level ?? 400,
+          profileIcon: entry.player?.icon ?? 29,
           gameEndedInEarlySurrender: match.remake,
           goldEarned: 11_000,
           physicalDamageDealtToChampions: fake.damage.get(entry.championId)?.[0] ?? 10_000,
@@ -307,6 +310,9 @@ export function createFakeRiot(now: () => number = Date.now) {
       if (picture && ALL_CHAMPIONS.some(({ id }) => id === picture[1])) {
         return { status: 200, body: PNG, headers: { 'content-type': 'image/png' } }
       }
+      // Every icon below 6000; a higher one is newer than the patch.
+      const icon = /^\/cdn\/16\.24\.1\/img\/profileicon\/(\d+)\.png$/.exec(path)
+      if (icon && Number(icon[1]) < 6000) return { status: 200, body: PNG, headers: { 'content-type': 'image/png' } }
       const artwork = /^\/cdn\/img\/champion\/splash\/(\w+)_0\.jpg$/.exec(path)
       if (artwork && ALL_CHAMPIONS.some(({ id }) => id === artwork[1])) {
         return { status: 200, body: JPEG, headers: { 'content-type': 'image/jpeg' } }

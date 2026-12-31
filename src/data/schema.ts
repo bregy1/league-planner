@@ -36,6 +36,8 @@ export const account = sqliteTable('account', {
   /** spec: ACC-015 — the level of the account, and the start of the match that says so. */
   level: integer('level'),
   levelAt: integer('level_at'),
+  /** spec: STAT-031 — from the same match as the level. */
+  icon: integer('icon'),
   /** Last complete look for new matches. */
   checkedAt: integer('checked_at'),
   /** spec: SCOUT-022 — of an account that only teams need: every ranked match since then was listed. Empty when only the newest were. */
@@ -379,6 +381,8 @@ export const fixtureGame = sqliteTable(
     log: text('log').notNull(),
     roles: text('roles').notNull(),
     notes: text('notes').notNull(),
+    /** spec: DRAFT-020 — the role the player chose to pick blind. Empty: none chosen. */
+    blindLane: text('blind_lane').$type<Role>(),
     /** The game at Riot it was filled from (MATCH-009). */
     riotGame: text('riot_game'),
   },

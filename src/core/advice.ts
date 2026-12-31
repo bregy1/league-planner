@@ -1,7 +1,7 @@
-// What the draft tool says about picks and bans. spec: DRAFT-009 to DRAFT-016, DRAFT-018, ADR-0009
-import { blindOf, blindWord, type BlindOf } from './blind'
+// What the draft tool says about picks and bans. spec: DRAFT-009 to DRAFT-016, DRAFT-018 to DRAFT-021, ADR-0009
+import { blindOf, blindWord, needsProtection, type BlindOf } from './blind'
 import { NEW_CHAMPION, round, sideOf, type ComparePlayer, type PlayerSide } from './compare'
-import { mergeEdges, type StoredValue, type Strengths } from './counters'
+import { mergeEdges, PULL_PUBLIC, type StoredValue, type Strengths } from './counters'
 import { goneBefore, nextStep, takenIn, type Fixture, type Side } from './fixture'
 import { ROLES, type Role } from './match'
 import { FEW } from './stats'
@@ -11,6 +11,10 @@ import { TIE, type Champion } from './types'
 export const AHEAD = 2.5
 /** Win rate points from which on a ban stands out (DRAFT-014). */
 export const WORTH_A_BAN = 2
+/** So much win rate in percent makes a champion strong in this patch, and so many are listed (DRAFT-019, A-174). */
+const STRONG = { winRate: 52, most: 5 }
+/** So many of our picks need a public number before a champion counts as good into them (DRAFT-021.S2). */
+const INTO_NUMBERS = 3
 
 /** One enemy in the sum of a pick. */
 export interface Against {
@@ -92,6 +96,58 @@ export interface BanAdvice {
   planB: Champion | null
 }
 
+/**
+ * Why a champion is worth one of the bans: it is against one player, strong in this patch, counters our first pick, or is
+ * good into what we picked. In the order of importance. spec: DRAFT-014.S4, DRAFT-021.S2
+ */
+export type BanKind = 'target' | 'op' | 'protect' | 'comp'
+
+/** A champion that wins much over everybody in this patch. spec: DRAFT-019 */
+export interface StrongPick {
+  champion: Champion
+  /** The role it is strongest in. */
+  role: Role
+  /** In percent, pulled to 50 like everything with few games. */
+  winRate: number
+  games: number
+  /** The players that know it, theirs first. spec: DRAFT-019.S2 */
+  knownBy: { side: Side; role: Role; player: { id: string; name: string } }[]
+}
+
+/** A role of ours that can be picked before its opponent, and what a ban can do for it. spec: DRAFT-020, DRAFT-021 */
+export interface BlindLane {
+  role: Role
+  /** As in DRAFT-018: our close champion that is countered least often. */
+  safest: { champion: Champion; chance: number } | null
+  /** Our best champion there without the open opposing lane, which the bans protect. */
+  best: Champion | null
+  /** 0 to 1: how likely `best` is countered. */
+  chance: number | null
+  /** A ban is worth it for this role (DRAFT-021.S5). */
+  protect: boolean
+  /** What their player of the role knows that is 2 points or more ahead of `best`, the furthest first. */
+  bans: { champion: Champion; player: { id: string; name: string }; chance: number; ahead: number }[]
+}
+
+export interface BlindAdvice {
+  /** Our open roles whose opponent is open too, in the order of the roles. */
+  lanes: BlindLane[]
+  /** `only`: there is no choice. `early`: jungle or bot go first. Null: no number says which. */
+  proposed: { role: Role; why: 'only' | 'early' | 'safest' } | null
+  /** Our open roles whose opponent has picked. */
+  answers: { role: Role; champion: Champion }[]
+}
+
+/** A champion of theirs that is good into our picks together. spec: DRAFT-021.S2 */
+export interface CompBan {
+  champion: Champion
+  role: Role
+  player: { id: string; name: string }
+  chance: number
+  /** Our picks it is good against, the best first. */
+  into: { role: Role; champion: Champion }[]
+}
+
 export interface Step {
   kind: 'ban' | 'pick'
   side: Side
@@ -134,8 +190,14 @@ export interface DraftAdvice {
   /** Those to pick early first, then those that can answer, then those that wait. Empty with fewer than two open roles. */
   early: EarlyAdvice[]
   /** What we should ban, and what they could take from us, the highest value first. */
-  ban: BanAdvice[]
+  ban: (BanAdvice & { kinds: BanKind[] })[]
   risk: BanAdvice[]
+  /** Strong in this patch and still left, the strongest first. Empty without public numbers. */
+  strong: StrongPick[]
+  /** Null with fewer than two open roles of ours, or when each of them can answer. */
+  blind: BlindAdvice | null
+  /** The one that adds up to most first. */
+  comp: CompBan[]
   /** Null with fewer than two picks. */
   damage: Record<Side, Damage | null>
 }
@@ -416,15 +478,22 @@ function optionsOf(seat: Seat, foes: Foe[], { matchup, blind, strength, ownResul
     .sort((a, b) => b.value - a.value || b.games - a.games || a.champion.name.localeCompare(b.champion.name))
 }
 
+/** The close champion that is countered least often when it is picked blind. */
+function safestOf({ close }: RoleAdvice): { champion: Champion; chance: number } | null {
+  const [safest] = close
+    .flatMap(({ champion, blind }) => ((blind.foe ?? blind.general) === null ? [] : [{ champion, chance: (blind.foe ?? blind.general)! }]))
+    .toSorted((a, b) => a.chance - b.chance)
+  return safest ?? null
+}
+
 /** spec: DRAFT-018 — for the open roles of ours. */
 function earlyOf(picks: RoleAdvice[], foes: Foe[]): EarlyAdvice[] {
   if (picks.length < 2) return []
-  const found = picks.flatMap(({ role, close }): EarlyAdvice[] => {
+  const found = picks.flatMap((row): EarlyAdvice[] => {
+    const { role } = row
     const { picked } = foes.find((foe) => foe.role === role)!
     if (picked) return [{ role, when: 'answer', champion: picked, chance: null }]
-    const [safest] = close
-      .flatMap(({ champion, blind }) => ((blind.foe ?? blind.general) === null ? [] : [{ champion, chance: (blind.foe ?? blind.general)! }]))
-      .toSorted((a, b) => a.chance - b.chance)
+    const safest = safestOf(row)
     const word = safest ? blindWord(safest.chance) : null
     return word ? [{ role, when: word === 'blind' ? 'early' : 'wait', ...safest! }] : []
   })
@@ -479,6 +548,83 @@ function bansAgainst(open: { seat: Seat; options: Option[] }[], from: number): B
     })
     .filter(({ value }) => atLeast(value, from))
     .sort((a, b) => b.value - a.value || ROLES.indexOf(a.role) - ROLES.indexOf(b.role) || a.champion.name.localeCompare(b.champion.name))
+}
+
+/** spec: DRAFT-019 — of everybody, in the role in which each champion is strongest. */
+function strongOf({ strength }: AdviceInput, taken: ReadonlySet<number>, championOf: (id: number) => Champion, sides: { side: Side; seats: Seat[] }[]): StrongPick[] {
+  const found = ROLES.flatMap((role) =>
+    strength.common(role).flatMap((id) => {
+      const record = taken.has(id) ? null : strength.record(id, role)
+      if (!record) return []
+      const { games, wins } = record
+      const winRate = 50 + (100 * wins / games - 50) * (games / (games + PULL_PUBLIC))
+      return atLeast(winRate, STRONG.winRate) ? [{ id, role, winRate, games }] : []
+    }),
+  ).sort((a, b) => b.winRate - a.winRate || b.games - a.games)
+  return found
+    .filter(({ id }, i) => found.findIndex((each) => each.id === id) === i)
+    .slice(0, STRONG.most)
+    .map(({ id, ...row }) => ({
+      champion: championOf(id),
+      ...row,
+      knownBy: sides.flatMap(({ side, seats }) =>
+        seats.flatMap(({ role, side: player, known }) => (player && known.includes(id) ? [{ side, role, player: { id: player.player.id, name: player.player.name } }] : [])),
+      ),
+    }))
+}
+
+/** spec: DRAFT-021.S1, DRAFT-021.S4, DRAFT-021.S5 — a role of ours that is open on both sides. */
+function blindLane(row: RoleAdvice, theirs: Seat, championOf: (id: number) => Champion, matchup: MatchupOf): BlindLane {
+  const { role } = row
+  // Without what they probably take here: a champion they counter hard would not be best, and its ban not be named.
+  const rank = ({ plays, strong, against }: Option) => (plays ?? 0) + strong + against.reduce((sum, enemy) => sum + (enemy.picked ? (enemy.value ?? 0) : 0), 0)
+  const [best] = row.options.filter((option) => option.known).toSorted((a, b) => rank(b) - rank(a) || b.games - a.games || a.champion.name.localeCompare(b.champion.name))
+  const chance = best ? (best.blind.foe ?? best.blind.general) : null
+  const protect = best !== undefined && needsProtection(role, chance)
+  const bans = !protect
+    ? []
+    : theirs.known
+        .flatMap((id) => {
+          const ahead = id === best.champion.id ? null : matchup(id, role)(best.champion.id, role)
+          if (ahead === null || !atLeast(ahead, WORTH_A_BAN)) return []
+          const { id: player, name } = theirs.side!.player
+          return [{ champion: championOf(id), player: { id: player, name }, chance: theirs.likely.find(({ champion }) => champion.id === id)?.chance ?? 0, ahead }]
+        })
+        .sort((a, b) => b.ahead - a.ahead || b.chance - a.chance)
+  return { role, safest: safestOf(row), best: best?.champion ?? null, chance, protect, bans }
+}
+
+/** spec: DRAFT-020 — the boss: jungle and bot are picked early, unless they are countered far too often. */
+function proposedOf(lanes: BlindLane[]): BlindAdvice['proposed'] {
+  if (lanes.length === 1) return { role: lanes[0]!.role, why: 'only' }
+  const chance = ({ safest }: BlindLane) => safest?.chance ?? Infinity
+  const least = (list: BlindLane[]) => list.toSorted((a, b) => chance(a) - chance(b))[0]!
+  const early = lanes.filter((lane) => (lane.role === 'JUNGLE' || lane.role === 'BOTTOM') && blindWord(lane.safest?.chance ?? null) !== 'wait')
+  // S5: only where top or mid is open beside them.
+  if (early.length > 0 && lanes.some(({ role }) => role === 'TOP' || role === 'MIDDLE')) return { role: least(early).role, why: 'early' }
+  const safest = least(lanes)
+  return safest.safest ? { role: safest.role, why: 'safest' } : null
+}
+
+/** spec: DRAFT-021.S2 — what a player of theirs takes and what, added up, is good into our picks. */
+function compOf(seats: Seat[], ours: { role: Role; champion: Champion }[], matchup: MatchupOf): CompBan[] {
+  const found = seats.flatMap(({ role, side, likely }) =>
+    likely.flatMap(({ champion, chance }) => {
+      if (Math.round(100 * chance) < 100 * LIKELY) return []
+      const against = matchup(champion.id, role)
+      const points = ours.flatMap((pick) => {
+        const value = against(pick.champion.id, pick.role)
+        return value === null ? [] : [{ ...pick, value }]
+      })
+      const sum = points.reduce((all, { value }) => all + value, 0)
+      if (points.length < INTO_NUMBERS || !atLeast(sum, WORTH_A_BAN)) return []
+      const into = points.filter(({ value }) => value >= GOOD_INTO).sort((a, b) => b.value - a.value)
+      const { id, name } = side!.player
+      return [{ sum, champion, role, player: { id, name }, chance, into: into.map(({ role, champion }) => ({ role, champion })) }]
+    }),
+  ).sort((a, b) => b.sum - a.sum || b.chance - a.chance)
+  // One champion is one ban.
+  return found.filter(({ champion }, i) => found.findIndex((each) => each.champion.id === champion.id) === i).map(({ sum: _, ...ban }) => ban)
 }
 
 /** spec: DRAFT-016 — the mean of the shares of the picks. */
@@ -541,6 +687,27 @@ export function adviseDraft(input: AdviceInput): DraftAdvice {
   const [ours, theirs] = [openOf(us, them), openOf(them, us)]
   const theirOpen = them.seats.filter(({ role }) => !them.roles.has(role))
   const picks = ours.map(({ seat, options }) => roleAdvice(seat, options, theirOpen))
+  const strong = strongOf(input, taken, championOf, [them, us])
+  const lanes = picks.flatMap((row) => (them.roles.has(row.role) ? [] : [blindLane(row, them.seats.find(({ role }) => role === row.role)!, championOf, prepared.matchup)]))
+  const answers = picks.flatMap(({ role }) => {
+    const taken = them.roles.get(role)
+    return taken ? [{ role, champion: championOf(taken.champion) }] : []
+  })
+  const blind = picks.length < 2 || lanes.length === 0 ? null : { lanes, proposed: proposedOf(lanes), answers }
+  const comp = compOf(theirOpen, [...us.roles].map(([role, { champion }]) => ({ role, champion: championOf(champion) })), prepared.matchup)
+
+  const ban = bansAgainst(theirs, LISTED.ban).map((row) => {
+    const best = lanes.find(({ role }) => role === row.role)
+    const counters = best?.protect && best.best!.id !== row.champion.id ? prepared.matchup(row.champion.id, row.role)(best.best!.id, row.role) : null
+    const kinds: [BanKind, boolean][] = [
+      ['target', atLeast(row.value, WORTH_A_BAN)],
+      ['op', strong.some(({ champion }) => champion.id === row.champion.id)],
+      ['protect', counters !== null && atLeast(counters, WORTH_A_BAN)],
+      ['comp', comp.some(({ champion }) => champion.id === row.champion.id)],
+    ]
+    return { ...row, kinds: kinds.flatMap(([kind, is]) => (is ? [kind] : [])) }
+  })
+
   const bansOf = (side: 'us' | 'them') => game.log.flatMap((entry) => (entry.kind === 'ban' && entry.side === side ? [entry.champion === null ? null : championOf(entry.champion)] : []))
 
   return {
@@ -551,7 +718,10 @@ export function adviseDraft(input: AdviceInput): DraftAdvice {
     gone: goneBefore(fixture, number).map(championOf),
     picks,
     early: earlyOf(picks, foesOf(them)),
-    ban: bansAgainst(theirs, LISTED.ban),
+    ban,
+    strong,
+    blind,
+    comp,
     risk: bansAgainst(ours, LISTED.risk),
     damage: { us: damageOf(us.picked, input.damage), them: damageOf(them.picked, input.damage) },
   }

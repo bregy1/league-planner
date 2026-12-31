@@ -40,6 +40,8 @@ export function createDataDragon(fetch: Fetch, baseUrl = DATA_DRAGON_URL) {
       if (!answer.success) throw new SourceError('unexpected')
       return Object.values(answer.data.data).map(({ id, key, name }) => ({ id: Number(key), key: id, name }))
     },
+    /** The icon of a player, as in the League client. spec: STAT-031 */
+    profileIcon: (version: string, id: number) => pictureAt(`/cdn/${version}/img/profileicon/${id}.png`, PNG),
     portrait: (version: string, key: string) => pictureAt(`/cdn/${version}/img/champion/${key}.png`, PNG),
     /** The large picture. Its address has no version. */
     artwork: (key: string) => pictureAt(`/cdn/img/champion/splash/${key}_0.jpg`, JPEG),

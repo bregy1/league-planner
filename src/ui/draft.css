@@ -938,6 +938,46 @@
 .matches .likely {
   color: var(--ink);
 }
+/* Which lane is picked blind, in one row. */
+.matches .blindRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.matches .blindRow .filter button,
+.matches .blindRow .only {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  font-size: 12px;
+}
+.matches .blindRow svg {
+  width: 16px;
+  height: 16px;
+}
+.matches .blindRow small {
+  color: var(--ink-head);
+}
+.matches .what small.into {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 10px;
+}
+.matches .into > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.matches .into svg {
+  width: 14px;
+  height: 14px;
+}
+.matches .large .tag {
+  margin-inline-end: 0;
+}
 .matches .tag {
   height: 18px;
   margin-inline-start: 6px;

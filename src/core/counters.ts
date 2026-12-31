@@ -53,6 +53,8 @@ const round = (value: number) => Math.round(value * 10) / 10 + 0
 export interface Strengths {
   /** Points above or below 50%. Null when unknown. */
   of(championId: number, role: Role | null): number | null
+  /** Games and wins over everybody. Null when unknown. */
+  record(championId: number, role: Role): { games: number; wins: number } | null
   /** The role a champion is played in most. */
   usualRole(championId: number): Role | null
   /** The champions with a noticeable share in a role, the most played first. */
@@ -67,6 +69,10 @@ export function strengths(stats: ChampionStat[]): Strengths {
     of(championId, role) {
       const stat = byKey.get(`${role} ${championId}`)
       return stat ? pointsOf(stat.games, stat.wins) : null
+    },
+    record(championId, role) {
+      const stat = byKey.get(`${role} ${championId}`)
+      return stat ? { games: stat.games, wins: stat.wins } : null
     },
     usualRole: (id) => stats.filter(({ championId }) => championId === id).toSorted((a, b) => b.games - a.games)[0]?.role ?? null,
     common: (role) =>

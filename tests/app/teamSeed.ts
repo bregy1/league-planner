@@ -145,6 +145,8 @@ export interface SeedPlayer {
   rank?: FakePlayer['rank']
   /** Of the account. Without one it is an old account. */
   level?: number
+  /** Number of the icon of the account. */
+  icon?: number
   /** Another account of the same player, without games unless some are named. */
   second?: { name: string; level: number; rank?: FakePlayer['rank']; games?: SeedGames[] }
   /** Somebody Riot knows already, with other games than the written ones. */
@@ -206,10 +208,11 @@ export async function seedTeams(folder: string, riot: FakeRiot, teams: SeedTeam[
       await store.fixtures.add({ teamId, date: dayIn(inDays), league: 'alpine', withDraft: true, fearless: true }, 'us', now)
     }
     const stored = (await store.teams.list()).find(({ id }) => id === teamId)!
-    for (const [i, { rank, level, second, games, mastery = {}, me, known: player }] of players.entries()) {
+    for (const [i, { rank, level, icon, second, games, mastery = {}, me, known: player }] of players.entries()) {
       if (me) continue
       const fake = player ?? riot.player(players[i]!.name, 'EUW', 'euw1', rank)
       if (level) fake.level = level
+      if (icon !== undefined) fake.icon = icon
       const accounts = stored.players.find((each) => each.name === players[i]!.name)!.accounts
       const account = accounts[0]!
       if (second) {
@@ -336,7 +339,7 @@ export async function showGerman(app: ElectronApplication, page: Page) {
     protocol.unhandle('app')
     protocol.handle('app', (request) => {
       const path = new URL(request.url).pathname
-      if (/^\/(portrait|artwork)\//.test(path)) return new Response(Buffer.from(pixel, 'base64'), { headers: { 'content-type': 'image/png' } })
+      if (/^\/(portrait|artwork|icon)\//.test(path)) return new Response(Buffer.from(pixel, 'base64'), { headers: { 'content-type': 'image/png' } })
       return new Response(readFileSync(folder + path), { headers: { 'content-type': types[path.split('.').pop()!] ?? 'application/octet-stream' } })
     })
   }, out)

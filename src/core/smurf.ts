@@ -97,5 +97,14 @@ export function smurfPlayer(accounts: (Known & { name: string })[]): PlayerSmurf
   return { whole: null, beside: marked }
 }
 
+/**
+ * The account whose level says how experienced a player is: the main one, which is the one whose level fits its rank
+ * (glossary), and of several or of none the one with the highest level. Null without any level. spec: STAT-028, STAT-031
+ */
+export function mainAccount<Account extends Known>(accounts: Account[]): Account | null {
+  const known = accounts.filter(({ level }) => level !== null).toSorted((a, b) => b.level! - a.level!)
+  return known.find((account) => !byLevel(account)) ?? known[0] ?? null
+}
+
 /** The sign of the quieter label, which stands for all the accounts it names. */
 export const besideSign = (beside: PlayerSmurf['beside']): SmurfSign => surest(beside)?.sign ?? 'likely'

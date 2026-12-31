@@ -131,12 +131,12 @@ function start() {
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, decide) => decide(false))
   protocol.handle('app', async (request) => {
     const path = decodeURIComponent(new URL(request.url).pathname)
-    const [, kind, id] = /^\/(portrait|artwork)\/(\d{1,6})$/.exec(path) ?? []
+    const [, kind, id] = /^\/(portrait|artwork|icon)\/(\d{1,6})$/.exec(path) ?? []
     if (kind) {
       await ready
       const picture = await data?.pictures.get(kind as PictureKind, Number(id))
       if (!picture) return new Response(null, { status: 404 })
-      return new Response(Buffer.from(picture), { headers: { 'content-type': kind === 'portrait' ? 'image/png' : 'image/jpeg' } })
+      return new Response(Buffer.from(picture), { headers: { 'content-type': kind === 'artwork' ? 'image/jpeg' : 'image/png' } })
     }
     const file = resolve(UI_FOLDER, `.${path}`)
     if (!file.startsWith(UI_FOLDER + sep)) return new Response(null, { status: 404 })

@@ -37,6 +37,7 @@ async function fill(folder: string, name = 'Player') {
   mkdirSync(join(folder, 'pictures'), { recursive: true })
   writeFileSync(join(folder, 'pictures', '64.png'), 'small picture')
   writeFileSync(join(folder, 'pictures', '64-artwork.jpg'), 'large picture')
+  writeFileSync(join(folder, 'pictures', 'icon-29.png'), 'icon of a player')
 }
 
 const change = (to: string, action: FolderAction, more: { from?: string | null; copy?: (from: string, to: string) => Promise<void> } = {}) =>
@@ -130,7 +131,7 @@ describe('looking at a chosen folder', () => {
 })
 
 describe('changing the folder', () => {
-  it('@spec SET-010.S1 @spec SET-010.S5 moves the data, and only that', async () => {
+  it('@spec SET-010.S1 @spec SET-010.S5 moves the data with the icons (STAT-031.S3), and only that', async () => {
     await fill(home)
     writeFileSync(join(home, 'pictures', 'mine.png'), 'not from the app')
     // It is not needed any more once the data is in the new folder (A-85).
@@ -138,7 +139,7 @@ describe('changing the folder', () => {
     const to = join(drive, 'League Team Planner')
     expect(await change(to, 'move')).toEqual({ ok: true, leftOver: null })
     expect(await names()).toEqual(['Player'])
-    expect(files(to)!.filter((name) => !/-(wal|shm)$/.test(name))).toEqual(['pictures', 'pictures/64-artwork.jpg', 'pictures/64.png', 'planner.sqlite'])
+    expect(files(to)!.filter((name) => !/-(wal|shm)$/.test(name))).toEqual(['pictures', 'pictures/64-artwork.jpg', 'pictures/64.png', 'pictures/icon-29.png', 'planner.sqlite'])
     expect(files(home)).toEqual(['pictures', 'pictures/mine.png', 'riot-key.bin', 'storage.json'])
     expect(createLocation(home).read()).toBe(to)
 
@@ -181,7 +182,7 @@ describe('changing the folder', () => {
     })
     expect(result).toEqual({ ok: false, reason })
     expect(after).toEqual(before)
-    expect(before).toHaveLength(4)
+    expect(before).toHaveLength(5)
     expect(files(drive)).toEqual([])
     expect(await names()).toEqual(['Player'])
     expect(createLocation(home).read()).toBe(home)

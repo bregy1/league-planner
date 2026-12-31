@@ -1,5 +1,6 @@
 import { QUEUES, ROLES, sameRiotId, type Role } from '../core/match'
 import type { RegionId } from '../core/regions'
+import { playedGames } from '../core/played'
 import { canBeSent, cleanKey, keyEnd, parseRiotId, patchName, withState } from '../core/rules'
 import {
   afterLane,
@@ -280,10 +281,16 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
     async getOverview(filters: Filters, recentGames: number, of?: ProfileChoice | null): Promise<Overview> {
       // spec: STAT-007.S5
       const found = await select({ ...filters, role: null }, of)
-      if (found.kind === 'empty') return found
+      /** spec: STAT-029 — of the period, whatever queue the page shows: the box has its own switch. */
+      const played = async () => {
+        const ids = (await accountsOf(of)).filter((account) => account.selected).map(({ id }) => id)
+        const chosen = { period: filters.period, queue: null, role: null }
+        return playedGames(filterGames(await store.games(ids), chosen, clock.now(), await store.currentSeason()), filters.period, clock.now())
+      }
+      if (found.kind === 'empty') return found.reason === 'filtered' ? { ...found, played: await played() } : found
       const { scope, games, accountIds } = found
       const champions = sortGroups(groupGames(games, 'champion'), 'games', true, ({ champion }) => champion!.name)
-      const played = (grouping: 'queue' | 'role', order: readonly string[]) => {
+      const split = (grouping: 'queue' | 'role', order: readonly string[]) => {
         const groups = groupGames(games, grouping)
         return order.flatMap((name) => groups.find(({ key }) => key === name) ?? [])
       }
@@ -293,8 +300,9 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
         ...keyNumbers(games),
         mostPlayed: champions,
         mastery: Object.fromEntries(await store.mastery(accountIds)),
-        queues: played('queue', QUEUES),
-        roles: played('role', ROLES),
+        queues: split('queue', QUEUES),
+        roles: split('role', ROLES),
+        played: await played(),
         recent: games.slice(0, recentGames).map(toRecentGame),
       }
     },
@@ -628,8 +636,8 @@ export async function wantedCounters(store: Store, strength: Strengths, now: num
   return [...new Map(wanted.map((each) => [`${each.championId} ${each.role}`, each])).values()]
 }
 
-function toAccount({ id, name, tag, region, selected, notFound, ranks, level, solo, queues }: RecordedAccount): Account {
-  return { id, name, tag, region, selected, notFound, rank: ranks.solo ?? null, ranks, level, solo, queues }
+function toAccount({ id, name, tag, region, selected, notFound, ranks, level, icon, solo, queues }: RecordedAccount): Account {
+  return { id, name, tag, region, selected, notFound, rank: ranks.solo ?? null, ranks, level, icon, solo, queues }
 }
 
 function toRecentGame({ seconds, patch: _patch, cs, vision, ...row }: Game): RecentGame {
