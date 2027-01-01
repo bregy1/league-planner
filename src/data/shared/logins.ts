@@ -18,16 +18,25 @@ export async function makeLogin(sql: Sql, { login, password, name, player, accou
   await sql.query('select ltp.make_login($1, $2, $3, $4, $5::text::jsonb)', [login, password, name, player, JSON.stringify(accounts)])
 }
 
-/** How many open connections were ended. Null when the database does not let the owner end them. */
-export async function newPassword(sql: Sql, login: string, password: string): Promise<number | null> {
-  const [row] = await sql.query<{ ended: number | null }>('select ltp.new_password($1, $2) as ended', [login, password])
-  return row!.ended
+/**
+ * Once more, now that the change can be seen by all: until then somebody could still come in with the old password.
+ * False when the database does not let the owner end connections.
+ */
+async function endSessions(sql: Sql, login: string): Promise<boolean> {
+  const [row] = await sql.query<{ ended: number | null }>('select ltp.end_sessions($1) as ended', [login])
+  return row!.ended !== null
 }
 
-/** The same answer as above. Blocked it is in any case. */
-export async function blockLogin(sql: Sql, login: string): Promise<number | null> {
-  const [row] = await sql.query<{ ended: number | null }>('select ltp.block_login($1) as ended', [login])
-  return row!.ended
+/** False when a connection that is open with the old password may go on. */
+export async function newPassword(sql: Sql, login: string, password: string): Promise<boolean> {
+  await sql.query('select ltp.new_password($1, $2)', [login, password])
+  return endSessions(sql, login)
+}
+
+/** Also with false, an open connection can do nothing any more: it is not in the group. */
+export async function blockLogin(sql: Sql, login: string): Promise<boolean> {
+  await sql.query('select ltp.block_login($1)', [login])
+  return endSessions(sql, login)
 }
 
 export async function unblockLogin(sql: Sql, login: string): Promise<void> {

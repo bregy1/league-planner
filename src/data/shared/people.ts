@@ -1,16 +1,20 @@
 // Who has a code, and for whom the one of this app was made. spec: TEAM-001.S1, TEAM-003, TEAM-012.S4
 import { z } from 'zod'
 import { REGION_IDS } from '../../core/regions'
-import type { CodePerson } from '../../core/sharing'
+import { CODE_NAME_LENGTH, type CodePerson } from '../../core/sharing'
 import type { Sql } from './sql'
+
+/** Nobody has more, and anybody can make a database of their own that says so. */
+const ACCOUNTS = 30
 
 /** In milliseconds, as everywhere in the app. */
 const time = (column: string) => `(extract(epoch from ${column}) * 1000)::float8`
 
 const whole = z.number().transform(Math.round)
 const account = z.object({ region: z.enum(REGION_IDS), name: z.string().min(1).max(32), tag: z.string().min(1).max(16) })
-const me = z.object({ name: z.string(), player: z.string().nullable(), accounts: z.array(z.unknown()) })
-const person = z.object({ login: z.string(), name: z.string(), player: z.string().nullable(), lastAt: whole.nullable(), blockedSince: whole.nullable() })
+const called = z.string().min(1).max(CODE_NAME_LENGTH)
+const me = z.object({ name: called, player: z.string().max(64).nullable(), accounts: z.array(z.unknown()) })
+const person = z.object({ login: z.string(), name: called, player: z.string().nullable(), lastAt: whole.nullable(), blockedSince: whole.nullable() })
 
 export type CodeAccount = z.infer<typeof account>
 export interface Me {
@@ -29,8 +33,8 @@ function valid<T>(form: z.ZodType<T>, values: unknown[]): T[] {
 
 /** Null when the login of this connection was not made for a code. */
 export async function whoAmI(sql: Sql): Promise<Me | null> {
-  const [found] = valid(me, await sql.query('select name, player, accounts from ltp.member where login = session_user'))
-  return found ? { ...found, accounts: valid(account, found.accounts) } : null
+  const [found] = valid(me, await sql.query('select name, player, accounts from ltp.member where login = session_user limit 1'))
+  return found ? { ...found, accounts: valid(account, found.accounts.slice(0, ACCOUNTS)) } : null
 }
 
 /** "I was here", with the version of this app. The time is the one of the database. */

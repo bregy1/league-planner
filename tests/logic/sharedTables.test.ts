@@ -206,11 +206,11 @@ describe('what a code can do', () => {
       await expect(db.query(part, params)).rejects.toMatchObject({ code: '23514' })
     }
     for (const column of ['name', 'tag']) {
-      await expect(db.query(`update ltp.account set ${column} = $1`, [huge])).rejects.toMatchObject({ code: '23514' })
+      await expect(db.query(`update ltp.account set looked_at = now(), ${column} = $1`, [huge])).rejects.toMatchObject({ code: '23514' })
     }
     for (const column of ['ranks', 'peaks', 'mastery']) {
-      await expect(db.query(`update ltp.account set ${column} = $1::text::jsonb`, [JSON.stringify({ a: huge })])).rejects.toMatchObject({ code: '23514' })
-      await expect(db.query(`update ltp.account set ${column} = '5'`)).rejects.toMatchObject({ code: '23514' })
+      await expect(db.query(`update ltp.account set looked_at = now(), ${column} = $1::text::jsonb`, [JSON.stringify({ a: huge })])).rejects.toMatchObject({ code: '23514' })
+      await expect(db.query(`update ltp.account set looked_at = now(), ${column} = '5'`)).rejects.toMatchObject({ code: '23514' })
     }
     await expect(db.query('insert into ltp.seen (app) values ($1)', [huge])).rejects.toMatchObject({ code: '23514' })
     await expect(db.query(`insert into ltp.match_account (match_id, account_id, player) values ('EUW1_5', gen_random_uuid(), 1)`)).rejects.toMatchObject({ code: '23503' })
@@ -242,12 +242,12 @@ describe('who, when, and what stays', () => {
       })
     }
     await db.transaction(async (tx) => {
-      await tx.query(`update ltp.account set level = 31`)
+      await tx.query(`update ltp.account set level = 31, looked_at = now()`)
       const [row] = await tx.query<{ same: boolean }>(`select changed = pg_current_xact_id() and written_at = now() as same from ltp.account`)
       expect(row!.same).toBe(true)
     })
     await db.as(BEN)
-    await db.query(`update ltp.account set level = 32`)
+    await db.query(`update ltp.account set level = 32, looked_at = now()`)
     expect((await account()).written_by).toBe(BEN)
     await db.as(ADA)
   })
@@ -258,23 +258,23 @@ describe('who, when, and what stays', () => {
     expect(await account()).toEqual(before)
   })
 
-  it('takes "last looked at" from the database, never from the PC', async () => {
+  it('never takes a look from the future, and counts an earlier one from the clock of the database', async () => {
     await db.query(`update ltp.account set looked_at = '2099-01-01'`)
     const looked = (await account()).looked_at
     expect(Math.abs(looked.getTime() - Date.now())).toBeLessThan(60_000)
-    await db.query(`update ltp.account set looked_at = null, level = 33`)
+    await db.query(`update ltp.account set looked_at = null`)
     expect((await account()).looked_at).toEqual(looked)
-    await db.query(`insert into ltp.account (region, name, tag, looked_at) values ('euw1', 'Early', 'TEST', '2001-01-01')`)
-    expect(await one(`select looked_at > '2020-01-01' as now from ltp.account where name = 'Early'`)).toEqual({ now: true })
+    await db.query(`insert into ltp.account (region, name, tag, looked_at) values ('euw1', 'Early', 'TEST', now() - 3600 * interval '1 second')`)
+    expect(await one(`select now() - looked_at between interval '59 minutes' and interval '61 minutes' as hour from ltp.account where name = 'Early'`)).toEqual({ hour: true })
     await db.query(`insert into ltp.account (region, name, tag) values ('euw1', 'Never', 'TEST')`)
     expect(await one(`select looked_at from ltp.account where name = 'Never'`)).toEqual({ looked_at: null })
   })
 
   it('@spec TEAM-013.S3 keeps the earlier version when a name or a peak is overwritten, and only then', async () => {
-    await db.query(`update ltp.account set level = 40, ranks = '{"solo":"IRON"}', mastery = '{"1":2}' where id = '${ACCOUNT}'`)
+    await db.query(`update ltp.account set looked_at = now(), level = 40, ranks = '{"solo":"IRON"}', mastery = '{"1":2}' where id = '${ACCOUNT}'`)
     expect(await db.query('select 1 from ltp.history')).toEqual([])
     await db.as(BEN)
-    await db.query(`update ltp.account set name = 'Renamed' where id = '${ACCOUNT}'`)
+    await db.query(`update ltp.account set looked_at = now(), name = 'Renamed' where id = '${ACCOUNT}'`)
     await db.query(`update ltp.account set peaks = '{}' where id = '${ACCOUNT}'`)
     const history = await db.query(`select kind, row_key, old ->> 'name' as name, old -> 'peaks' as peaks,
       old ->> 'written_by' as written_by, replaced_by, replaced_at is not null as when_replaced, old ? 'mastery' as mastery
@@ -326,6 +326,36 @@ describe('who, when, and what stays', () => {
     await db.query(`update ltp.request set asked_at = now()`)
     expect(await request()).toEqual({ asked_by: BEN, taken_by: null, ten: null, done: false })
     await db.as(ADA)
+  })
+
+  it('@spec TEAM-006.S3 leaves a request to whoever has it, until they give it back or the ten minutes are over', async () => {
+    const request = () => one(`select taken_by, done_at is not null as done from ltp.request`)
+    await db.query('update ltp.request set taken_until = now()')
+    await db.as(BEN)
+    for (const change of ['taken_until = now()', 'taken_until = null', 'done_at = now()', 'taken_until = now(), done_at = now()']) {
+      await db.query(`update ltp.request set ${change}`)
+      expect(await request(), change).toEqual({ taken_by: ADA, done: false })
+    }
+    await db.as(ADA)
+    await db.query('update ltp.request set taken_until = null')
+    await db.as(BEN)
+    await db.query('update ltp.request set done_at = now()')
+    expect(await request()).toEqual({ taken_by: null, done: false })
+    await db.query('update ltp.request set taken_until = now(), done_at = now()')
+    expect(await request()).toEqual({ taken_by: BEN, done: true })
+    await db.query('update ltp.request set asked_at = now()')
+    await db.as(ADA)
+  })
+
+  it('@spec TEAM-004.S6 changes what a look found only with a newer look, and the peaks at any time', async () => {
+    const now = () => one(`select level, ranks, peaks, name from ltp.account where id = '${ACCOUNT}'`)
+    const before = await now()
+    await db.query(`update ltp.account set level = 77, name = 'Old', ranks = '{}', looked_at = now() - interval '1 day' where id = '${ACCOUNT}'`)
+    await db.query(`update ltp.account set level = 77 where id = '${ACCOUNT}'`)
+    expect(await now()).toEqual(before)
+    await db.query(`update ltp.account set peaks = '{"solo":"MASTER"}' where id = '${ACCOUNT}'`)
+    await db.query(`update ltp.account set level = 78, looked_at = now() where id = '${ACCOUNT}'`)
+    expect(await now()).toEqual({ ...before, level: 78, peaks: { solo: 'MASTER' } })
   })
 
   it('takes a second insert of the same as nothing new: one request, one account', async () => {
@@ -412,7 +442,7 @@ describe('the logins of the codes', () => {
     await db.as(ADA)
     await fill()
     await db.as(OWNER)
-    expect(await blockLogin(db, ADA)).toBe(0)
+    expect(await blockLogin(db, ADA)).toBe(true)
     expect(await rights()).toEqual({ login: false, group: false })
     expect(await one(`select blocked_since is not null as blocked from ltp.member where login = '${ADA}'`)).toEqual({ blocked: true })
 
@@ -421,17 +451,24 @@ describe('the logins of the codes', () => {
     await refused('select * from ltp.account')
     await refused(`insert into ltp.match_account (match_id, account_id, player) values ('EUW1_9', '${ACCOUNT}', 1)`)
     await refused(`update ltp.account set level = 1`)
+    await refused(`set role ltp_code`)
 
     await db.as(BEN)
     expect(await one('select written_by from ltp.account')).toEqual({ written_by: ADA })
-    await expect(db.query('update ltp.account set level = 5')).resolves.toBeDefined()
+    await refused(`set role ltp_code`)
+    await expect(db.query('update ltp.account set level = 5, looked_at = now()')).resolves.toBeDefined()
     await db.as(OWNER)
   })
 
   it('@spec TEAM-012.S4 gives a new password to the same login, and unblocks it', async () => {
     await unblockLogin(db, ADA)
     expect(await rights()).toEqual({ login: true, group: true })
-    expect(await newPassword(db, ADA, `${PASSWORD}-new`)).toBe(0)
+    await db.as(ADA)
+    await db.query(`alter role ${ADA} set statement_timeout = 1`)
+    await db.query(`alter role ${ADA} in database postgres set statement_timeout = 1`)
+    await db.as(OWNER)
+    expect(await newPassword(db, ADA, `${PASSWORD}-new`)).toBe(true)
+    expect(await one(`select count(*)::int as settings from pg_db_role_setting s join pg_roles r on r.oid = s.setrole where r.rolname = '${ADA}'`)).toEqual({ settings: 0 })
     await db.as(ADA)
     await expect(db.query('select * from ltp.account')).resolves.toHaveLength(1)
     await db.as(OWNER)

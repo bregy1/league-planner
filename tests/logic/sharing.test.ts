@@ -370,3 +370,14 @@ it('@spec TEAM-012.S6 TEAM-001.S4 the login of the owner is forgotten, and no se
   for (const text of texts.slice(0, -1)) expect(text.includes(login)).toBe(false)
   closeLog()
 })
+
+it('@spec TEAM-012.S6 keeps no login whose answer comes after "Close"', async () => {
+  let go = () => {}
+  const answered = new Promise<void>((done) => (go = done))
+  neon.asking = () => answered
+  const opening = boss.sharing.openOwner(OWNER_LOGIN)
+  await boss.sharing.closeOwner()
+  go()
+  expect(await opening).toEqual({ ok: false, reason: 'closed' })
+  expect(await boss.sharing.setUpTables()).toEqual({ ok: false, reason: 'closed' })
+})

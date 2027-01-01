@@ -45,6 +45,15 @@ const STAMPS = `
 
 const stamped = (table: string) => before(table, 'z_stamp', 'insert or update', 'stamp')
 
+/**
+ * So many connections a login may have: two for an app, two PCs, and some to spare. Without a limit one code could take all
+ * there are, and nobody could get in to block it.
+ */
+const CONNECTIONS = 6
+
+/** Without SET, a connection that is open while its login is blocked cannot go on as the group. */
+const JOIN = `grant ${GROUP} to %I with inherit true, set false`
+
 /** Blocked or with a new password, an open connection is ended. Null when the database does not let the owner do that. */
 const END_SESSIONS = `create function ltp.end_sessions(p_login text) returns integer language plpgsql ${PATH} as $$
 begin
@@ -79,7 +88,8 @@ begin
   perform ltp.check_password(p_password);
   insert into ltp.member (login, name, player, accounts) values (p_login, p_name, p_player, p_accounts);
   begin
-    execute format('create role %I login password %L in role ${GROUP}', p_login, p_password);
+    execute format('create role %I login connection limit ${CONNECTIONS} password %L', p_login, p_password);
+    execute format('${JOIN}', p_login);
   exception when others then
     raise exception 'the login % could not be made', p_login using errcode = sqlstate;
   end;
@@ -94,6 +104,9 @@ begin
   exception when others then
     raise exception 'the password of % could not be changed', p_login using errcode = sqlstate;
   end;
+  -- A login may change its own settings, and one of them could make every trial of the new code fail.
+  execute format('alter role %I reset all', p_login);
+  execute format('alter role %I in database %I reset all', p_login, current_database());
   return ltp.end_sessions(p_login);
 end $$`
 
@@ -114,7 +127,7 @@ begin
   perform ltp.check_login(p_login);
   update ltp.member set blocked_since = null where login = p_login;
   execute format('alter role %I login', p_login);
-  execute format('grant ${GROUP} to %I', p_login);
+  execute format('${JOIN}', p_login);
 end $$`
 
 // Large objects are a way to store that no table limits. Their functions belong to the database system, so an owner
@@ -125,6 +138,9 @@ begin
 exception when insufficient_privilege then
   null;
 end $$`
+
+/** What one look at an account finds. Its peaks are not among it: the highest of all counts, whoever saw it. */
+const LOOK = ['name', 'tag', 'level', 'icon', 'ranks', 'mastery', 'listed_from', 'not_found', 'looked_at']
 
 const FIRST: string[] = [
   // The default rights of everybody go first.
@@ -171,7 +187,8 @@ const FIRST: string[] = [
     peaks jsonb check (jsonb_typeof(peaks) in ('object', 'array') and octet_length(peaks::text) <= 8000),
     mastery jsonb check (jsonb_typeof(mastery) in ('object', 'array') and octet_length(mastery::text) <= 16000),
     looked_at timestamptz,
-    listed_from timestamptz,${STAMPS}
+    listed_from timestamptz,
+    not_found boolean not null default false,${STAMPS}
   )`,
   // A Riot ID is the same however it is written.
   'create unique index account_riot_id on ltp.account (region, lower(name), lower(tag))',
@@ -230,16 +247,18 @@ const FIRST: string[] = [
   stamped('match_account'),
   stamped('request'),
 
-  // "Last looked at" is the clock of the database. Whatever is written means "now"; nothing keeps what was there.
+  // What a look at Riot found goes together, and only a newer look changes it. The app sends how long ago it was, counted back
+  // from the clock of the database; a look cannot be in the future.
   trigger(
     'looked',
-    `if new.looked_at is not null then
-      new.looked_at := now();
-    elsif tg_op = 'UPDATE' then
-      new.looked_at := old.looked_at;
+    `if new.looked_at > now() then new.looked_at := now(); end if;
+    if tg_op = 'UPDATE' then
+      if new.looked_at is null or new.looked_at <= old.looked_at then
+        ${LOOK.map((column) => `new.${column} := old.${column};`).join(' ')}
+      end if;
     end if;`,
   ),
-  before('account', 'a_looked', 'insert or update of looked_at', 'looked'),
+  before('account', 'a_looked', 'insert or update', 'looked'),
 
   trigger(
     'asked_first',
@@ -264,10 +283,13 @@ const FIRST: string[] = [
     end if;`,
   ),
   before('request', 'b_asked', 'update of asked_at', 'asked_again'),
-  // Any time written here means "mine for ten minutes", null gives it back.
+  // Any time written here means "mine for ten minutes", null gives it back. While somebody has it, nobody else gets it.
   trigger(
     'taken',
-    `if new.taken_until is null then
+    `if old.taken_by <> session_user and old.taken_until > now() then
+      new.taken_until := old.taken_until;
+      new.taken_by := old.taken_by;
+    elsif new.taken_until is null then
       new.taken_by := null;
     else
       new.taken_until := now() + interval '10 minutes';
@@ -275,9 +297,10 @@ const FIRST: string[] = [
     end if;`,
   ),
   before('request', 'c_taken', 'update of taken_until', 'taken'),
+  // Only whoever has it can say that it is done. Taking it and that may be one statement: the trigger above runs first.
   trigger(
     'answered',
-    `if new.done_at is not null then
+    `if new.done_at is not null and new.taken_by = session_user then
       new.done_at := now();
       new.taken_until := null;
     else
@@ -306,8 +329,8 @@ const FIRST: string[] = [
   ...rights('member'),
   ...rights('seen', { add: 'app', change: 'app', own: 'login' }),
   ...rights('account', {
-    add: 'id, region, name, tag, level, icon, ranks, peaks, mastery, looked_at, listed_from',
-    change: 'name, tag, level, icon, ranks, peaks, mastery, looked_at, listed_from',
+    add: `id, region, peaks, ${LOOK.join(', ')}`,
+    change: `peaks, ${LOOK.join(', ')}`,
   }),
   ...rights('match_part', { add: 'match_id, part, copy, form, body' }),
   ...rights('match_account', { add: 'match_id, account_id, player' }),

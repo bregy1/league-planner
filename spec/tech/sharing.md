@@ -8,8 +8,9 @@
 
 - Every code is a login of PostgreSQL of its own, `friend_` and random letters, because all logins can see each other's names. All of them belong to one group that holds the rights.
 - The password is made on the PC of the owner from 32 random bytes. Neon wants it in plain text* and refuses weak ones*. So that it is in no statement that is counted or listed, it is handed to a function of the database as a parameter. Only the owner may run that function.
-- **Blocking** takes the right to log in and the group, and ends open connections. So even a connection that lives on can do nothing.
-- **A new code** is a new password for the same login, so the person keeps name and history.
+- **Blocking** takes the right to log in and the group, and ends open connections, once more after that is valid. Codes are in the group without the right to work as it (`set false`), so even a connection that lives on can do nothing.
+- **A new code** is a new password for the same login, so the person keeps name and history. What the login changed in its own settings is reset.
+- **At most six connections** for each login, so that one code cannot keep the others and the owner out.
 - **Before a code is shown,** the app logs in with it and tries what it may and may not do (TEAM-013). Only then it stands there with "Copy".
 
 ## Tables
@@ -24,14 +25,14 @@
 | `match_account` | match, account | which of the ten players an account was | read, add |
 | `request` | account | asked when and by whom, taken by whom and until when, done when | read, add, change the values but not the key |
 | `history` | counter | earlier versions, with who and when | read |
-| `entry` and more | | comes with part 2 and is designed there: a pool only for its player, what a change was based on, the list of deleted people | |
+| `entry` | kind, key | everything entered by hand, one row for each thing that is changed as a whole: value, when it was made, deleted since; version | read, add, change the values but not the key; a pool only its own player |
 
-- **Who, when and `changed` are set by a trigger,** from `session_user`, the clock of the database and the number of the running transaction. Codes have no right to write these columns. "Last looked at" is also the clock of the database, because a PC with a wrong clock could mark an account as fresh for ever.
+- **Who, when and `changed` are set by a trigger,** from `session_user`, the clock of the database and the number of the running transaction. Codes have no right to write these columns. What a look at Riot finds (Riot ID, level, icon, ranks, mastery, how far back the matches are listed, or that nobody has this name) changes together and only with a newer look. "Last looked at" is sent as an age and counted back from the clock of the database, never later than now and never earlier than what is there, because a PC with a wrong clock could mark an account as fresh for ever.
 - `history` is filled by a second trigger that runs with the rights of the owner. Of an account it keeps a version only when its name or a peak changes; otherwise it would outgrow the matches.
-- Rights to change are given for single columns, never for a whole table: with the whole table a code could also lock it against all others*. The default rights of everybody, among them temporary tables, are taken away first.
+- Rights to change are given for single columns, never for a whole table: with the whole table a code could also lock it against all others*. The default rights of everybody, among them temporary tables, are taken away first. Two things Neon does not let the owner take away: large objects, and connecting to other databases of the same project; the project therefore holds only this one (A-354).
 - Riot's player IDs are never shared: they differ from key to key. Accounts are found by region and Riot ID; an app with a key that learns a new name changes it in the row, and the UUID stays.
-- Of the ten players of a match only those we know have a name. The others are champion, role and values.
-- **A part that cannot be read** counts as missing. An app with a key loads the match again and adds the part with the next copy number; the highest readable copy counts.
+- The body of a part never holds a name, a player ID, a level or an icon: it is Riot's answer with only the fields the app reads. Who of the ten is one of us is in `match_account`. So the app that takes a match works it out with the same code as the one that loaded it.
+- **A part that cannot be read** counts as missing. An app with a key loads the match again and adds the part with the next free copy number. The lowest readable copy counts, so that nobody can replace what is there.
 - **An account that is added later** was perhaps in a match that is there already. Without its row in `match_account` the match counts as missing for this account; it is loaded once more, and only the link is added.
 
 ## The exchange
@@ -45,7 +46,28 @@
 - Steps are small (a few hundred matches), so that the app stays fast and a pause takes effect at once (NFR-PERF-001). Everything read is checked against its form before it is stored (TEAM-013.S4).
 - Every app gives up on a lock after a few seconds and tries again at the next exchange.
 
-**Requests:** taking one is a single conditional change, "mine for ten minutes if nobody has it". Whoever works on it renews that; if the app is closed, it is free again after ten minutes. So two apps never load the same account (TEAM-006.S3).
+**Requests:** taking one is a single change, "mine for ten minutes", which the database refuses while somebody else has it; only whoever has it can say that it is done. Whoever works on it renews that; if the app is closed, it is free again after ten minutes. So two apps never load the same account (TEAM-006.S3).
+
+## What is entered by hand
+
+One row of `entry` for each thing that is changed as a whole. `key` is the ID that the thing has in every app; the value is JSON.
+
+| Kind | Key | Value |
+|---|---|---|
+| `team` | ID of the team | own or enemy, name, when it was entered, captain |
+| `player` | ID of the player | team, name, role, substitute, place, accounts as region and Riot ID |
+| `match` | ID of the match | everything of SCR-match that is entered: team, day, league, line-up, games with drafts and notes |
+| `note` | ID of the enemy team | the notes of the draft preparation |
+| `pool` | ID of the player `/` champion | status, role, rating, goal, in the plan since |
+| `label` | champion `/` label | yes, no, or taken back |
+| `ownLabel`, `rule`, `check` | its ID | as stored |
+
+- **What changed here** is found by comparing: beside each thing the app keeps what it last knew of the shared one. What differs was changed here, at the time its row says; what is gone was deleted here, at the earliest right after the last exchange. So no place in the app that writes has to know about sharing.
+- **The last change counts:** a change is sent with its age, and the database counts back from its own clock. A trigger refuses one that is older than what is there and keeps it in `history`. The app then takes the newer one and tells its player once who overtook them.
+- **Deleted** is a time in the row, and the row stays. Bringing back clears it. After 30 days no app offers it any more.
+- **The own team** is put in first by an app that knows the player its code was made for, so that the code and the team mean the same player. Until then the others wait.
+- **An app that joins** takes before it gives. Its own team becomes the shared one: players with an account in common are the same and get the ID of the shared one. An enemy team with at least three accounts in common is the same team. Everything else stays and is given.
+- **"Me"** is set in every app by its code. The accounts of this player are the own accounts of that app (TEAM-007.S8).
 
 ## What the free plan allows
 
@@ -53,7 +75,7 @@
 
 ## What a code could still do in the wrong hands
 
-It can read everything and add much. At worst it uses up the download or the hours, and the database stands still until the next month, or fills the storage. Without an own server this cannot be prevented. What is there cannot be deleted with it, and every app has its own copy. The repair: block the code, or make a new Neon project and new codes; the apps then send everything again.
+It can read everything and add much. At worst it uses up the download or the hours, and the database stands still until the next month, or fills the storage. Without an own server this cannot be prevented. It can also be the first to add a match with wrong numbers, or say of accounts that they were just looked at. What is there cannot be deleted or replaced with it, and every app has its own copy. The repair: block the code, or make a new Neon project and new codes; the apps then send everything again.
 
 ## What is tried before friends get codes
 

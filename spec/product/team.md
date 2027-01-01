@@ -36,18 +36,20 @@ One online database, which every app reaches by itself. It is a cache: every app
   - **S5** Given the box "Sharing", then it says what all of us see and what never leaves this PC.
 
 ### TEAM-004 Give and take matches
-- **Status:** draft · **Priority:** MVP · **Since:** —
-- **Requirement:** THE SYSTEM SHALL put every match it loads from Riot into the shared database, and take from there those of the accounts it knows.
-- **Rationale:** The same match is loaded from Riot once for all of us.
+- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Requirement:** THE SYSTEM SHALL put every ranked and tournament match it loads from Riot into the shared database, and take from there those of the accounts it knows.
+- **Rationale:** The same match is loaded from Riot once for all of us. Normal, ARAM and Arena games are for the own reality check only and stay on the PC (A-360).
 - **Scenarios:**
   - **S1** Given a match that is there already, then nothing is written a second time.
   - **S2** Given an app with a key, then it asks the shared database first and loads from Riot only what is missing there.
-  - **S3** Given 5,000 matches to give for the first time, then it runs in the background with its share, can be paused, and goes on after a restart.
+  - **S3** Given 5,000 matches to give for the first time, then it runs in small steps while the app can be used, the box "Sharing" says how far it is, and it goes on after a restart.
   - **S4** Given no connection, then the app works with its own copy and gives and takes later.
   - **S5** Given the numbers of a page, then they are the same on two PCs that have taken everything.
+  - **S6** Given the rank, level and mastery of an account, then the newest look counts on every PC, whoever had it, and the highest rank that anybody saw is never lost.
+  - **S7** Given a match in the shared database, then it holds no name and no player ID; only the accounts we know are linked to it.
 
 ### TEAM-005 Ask for an update
-- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Status:** approved · **Priority:** MVP · **Since:** —
 - **Requirement:** WHEN an account is due for a new look and the app has no Riot key that works, THE SYSTEM SHALL leave one update request for it in the shared database.
 - **Rationale:** The boss, 2027-01-01: refreshed when opened, "op.gg style"; the own accounts and the own team every two hours. Due is what CR-0071 says (ACC-008, SCOUT-008, SCOUT-051), the same with and without a key.
 - **Scenarios:**
@@ -58,7 +60,7 @@ One online database, which every app reaches by itself. It is a cache: every app
   - **S5** Given a request that nobody has answered, then the page says since when it waits.
 
 ### TEAM-006 Load for the others
-- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Status:** approved · **Priority:** MVP · **Since:** —
 - **Requirement:** WHILE an app has a Riot key that works and there are open requests, THE SYSTEM SHALL load them after its own accounts.
 - **Rationale:** The boss, 2027-01-01: by itself, and a question only before big loads.
 - **Scenarios:**
@@ -70,17 +72,19 @@ One online database, which every app reaches by itself. It is a cache: every app
   - **S6** Given the question was answered with "Later", then it comes again at the next start at the earliest.
 
 ### TEAM-007 The same teams and matches for all
-- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Status:** approved · **Priority:** MVP · **Since:** —
 - **Requirement:** THE SYSTEM SHALL keep teams, players, matches, drafts, champion pools, labels and label rules the same in all apps.
 - **Rationale:** The boss, 2026-12-31: "Everyone can edit the list and it is just stored in the central db". And on 2027-01-01: "I only create the team once and then it is technically shared across my other members. Same goes with enemy teams", and our own team is "to be automatically loaded".
 - **Scenarios:**
-  - **S1** Given two people change the same thing, then the last change counts, it says who made it and when, and who was overtaken reads it once. One change is one player of a team, one champion of a pool, one label, one rule, or one match.
+  - **S1** Given two people change the same thing, then the last change counts, the page of the team or match says who made it and when, and who was overtaken reads that once. One change is one player of a team, one champion of a pool, one label, one rule, or one match.
   - **S2** Given a change without connection, then it is sent later and does not overwrite a newer one.
   - **S3** Given a champion pool, then only its own player can change it, and everybody can see it.
-  - **S4** Given something is deleted, then it goes at the others as well and can be brought back for 30 days.
+  - **S4** Given something is deleted, then it goes at the others as well; a team or a match can be brought back for 30 days, by anybody.
   - **S5** Given an app that joins and has teams already, then a team with the same accounts is the same team, and no other one is lost.
   - **S6** Given an empty app and a new activation code, then our own team stands under "Teams" after the first exchange, with its name, players and accounts, as the own team; nobody has to join, accept or import anything.
   - **S7** Given somebody adds an enemy team or a match, then it stands in the other apps with the next exchange, with the numbers that are loaded already.
+  - **S8** Given the player a code was made for, then in their app this player is "me", with the own accounts; an account that somebody else adds to this player becomes an own one there, and only they themself take one away.
+  - **S9** Given the draft preparation of an enemy team, then its notes are the same for all; the note on a champion in the own pool stays on the PC.
 
 ### TEAM-008 Watch the draft live
 - **Status:** draft · **Priority:** MVP · **Since:** —
@@ -94,12 +98,12 @@ One online database, which every app reaches by itself. It is a cache: every app
   - **S5** Given the match is closed by somebody who watches, then it is closed for them only; when the one who writes ends it, it ends for all.
 
 ### TEAM-009 How it stands
-- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Status:** approved · **Priority:** MVP · **Since:** —
 - **Requirement:** THE SYSTEM SHALL treat the shared database as one more source: in the status bar when it does not work (SET-005), and in the settings with the time of the last exchange and how full it is.
-- **Rationale:** SET-005, SET-028.
+- **Rationale:** SET-005, SET-028. Nobody's app knows who the owner is, because that login is not kept, so everybody reads it.
 - **Scenarios:**
-  - **S1** Given 80% of the free storage is used, then the owner reads it at the start, once a week.
-  - **S2** Given the free hours of the month are used up, then the page says until when only the own copy is there.
+  - **S1** Given 80% of the free storage is used, then the box "Sharing" says so, and that whoever looks after the database has to make room.
+  - **S2** Given the free hours of the month are used up, then the box says that until the next month only the own copy is there.
 
 ### TEAM-010 Delete a person
 - **Status:** draft · **Priority:** MVP · **Since:** —
@@ -112,7 +116,7 @@ One online database, which every app reaches by itself. It is a cache: every app
   - **S4** Given the account is deleted, then no app loads it again: it stands in a list that holds no name.
 
 ### TEAM-011 When the apps exchange
-- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Status:** approved · **Priority:** MVP · **Since:** —
 - **Requirement:** WHILE the app is in front, THE SYSTEM SHALL exchange with the shared database at the start, after it has loaded something, with "Update", and ten minutes after the last time.
 - **Rationale:** The boss, 2027-01-01. The database sleeps when nobody asks, and the free plan has 400 hours a month at the smallest size.
 - **Scenarios:**
@@ -145,7 +149,7 @@ One online database, which every app reaches by itself. It is a cache: every app
   - **S4** Given something in the database that is not in the expected form, then it is left out, and the rest works.
 
 ### TEAM-014 The hint about the key with an activation code
-- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Status:** approved · **Priority:** MVP · **Since:** —
 - **Requirement:** WHILE an app has an activation code and no Riot key that works, THE SYSTEM SHALL say in the status bar that new matches come from the others.
 - **Rationale:** Without sharing the hint says "only stored data" (SET-003); with it that would be wrong.
 - **Scenarios:**

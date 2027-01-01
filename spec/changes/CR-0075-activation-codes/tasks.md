@@ -10,7 +10,7 @@
   - **Covers:** TEAM-001.S1 to S6, TEAM-003.S1 to S4
 - [x] **T05 The box in the settings, the part for the owner, the second way on the first page** · frontend, after T04
   - **Covers:** TEAM-001.S1 to S7, TEAM-003.S5, TEAM-012
-- [ ] **T06 Security review** · security-auditor
+- [x] **T06 Security review** · security-auditor: nothing critical; nine findings, all fixed or written into `tech/sharing.md`
 - [ ] **T07 Verify, with pictures in both languages** · manager
 
 ## Fix tasks (from /spec-verify)

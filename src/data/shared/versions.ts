@@ -1,14 +1,12 @@
 // Which tables a shared database has, and bringing it up to date with the login of the owner.
 // spec: TEAM-001.S6, TEAM-012.S2
+import { z } from 'zod'
 import type { SharedDb, Sql } from './sql'
 import { STEPS, type Step } from './tables'
 
-export interface Meta {
-  /** A random number of this database: a new one means that everything is taken and sent again. */
-  databaseId: string
-  version: number
-  oldestApp: number
-}
+/** `databaseId`: a random number of this database. A new one means that everything is taken and sent again. */
+const meta = z.object({ databaseId: z.uuid(), version: z.number().int().min(0), oldestApp: z.number().int().min(0) })
+export type Meta = z.infer<typeof meta>
 
 /** Nothing may be read or written then: this app has to be updated. */
 export class NewerDatabase extends Error {
@@ -22,8 +20,8 @@ export class NewerDatabase extends Error {
 export async function readMeta(sql: Sql, lock = ''): Promise<Meta | null> {
   const [found] = await sql.query<{ here: boolean }>(`select to_regclass('ltp.meta') is not null as here`)
   if (!found?.here) return null
-  const [meta] = await sql.query<Meta>(`select database_id as "databaseId", version, oldest_app as "oldestApp" from ltp.meta ${lock}`)
-  return meta ?? null
+  const [row] = await sql.query(`select database_id as "databaseId", version, oldest_app as "oldestApp" from ltp.meta limit 1 ${lock}`)
+  return row ? meta.parse(row) : null
 }
 
 /**

@@ -1,5 +1,5 @@
 // The part for whoever looks after the shared database, in the box "Sharing". spec: TEAM-012
-import { useEffect, useId, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CODE_NAME_LENGTH, codeName, type CodePerson, type MadeCode, type OwnerPage, type OwnerResult } from '../core/sharing'
 import { Choice } from './Choice'
@@ -21,8 +21,12 @@ export function SharingOwner({ locale, hasCode }: { locale: string; hasCode: boo
   const [problem, setProblem] = useState<Problem | null>(null)
   const [working, setWorking] = useState<'page' | 'code' | null>(null)
   const [made, setMade] = useState<Made | null>(null)
+  /** Counts up when the part is closed: an answer that comes afterwards is not shown, and not kept. */
+  const visit = useRef(0)
 
   function forget() {
+    visit.current++
+    setWorking(null)
     setIsOpen(false)
     setPage(null)
     setMade(null)
@@ -42,7 +46,9 @@ export function SharingOwner({ locale, hasCode }: { locale: string; hasCode: boo
     setWorking(kind)
     setProblem(null)
     setMade(null)
+    const mine = visit.current
     const result = await action.catch((): OwnerResult => ({ ok: false, reason: 'unexpected' }))
+    if (mine !== visit.current) return
     setWorking(null)
     if ('page' in result && result.page) setPage(result.page)
     if ('code' in result) setMade({ code: result.code, name: result.name })

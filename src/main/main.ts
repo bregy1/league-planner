@@ -64,6 +64,8 @@ const RIOT_PAGE = 'https://developer.riotgames.com/'
 const SOURCE_PAGES = { opgg: 'https://op.gg/', lolalytics: 'https://lolalytics.com/' }
 const APP_ORIGIN = 'app://planner'
 const HOUR = 60 * 60 * 1000
+/** So long a copied activation code stays in the clipboard, if nothing else was copied. */
+const CODE_COPIED = 10 * 60 * 1000
 /**
  * So many stored matches are read at once for what is counted from them, with a pause after each step. Few, because the app
  * answers nothing in the meantime, and now and then a step also has to move what was written into the data file. spec: NFR-PERF-001
@@ -720,8 +722,14 @@ function start() {
   handleData('makeCodeFor', sharingInputs.whom, (service, ...input) => service.makeCodeFor(...input))
   handleData('newCodeFor', sharingInputs.login, (service, ...input) => service.newCodeFor(...input))
   handleData('blockPerson', sharingInputs.login, (service, ...input) => service.blockPerson(...input))
+  let clearing: NodeJS.Timeout | undefined
   handle('copyCode', sharingInputs.secret, (code) => {
-    if (readCode(code).ok) clipboard.writeText(code)
+    if (!readCode(code).ok) return
+    clipboard.writeText(code)
+    clearTimeout(clearing)
+    clearing = setTimeout(async () => {
+      if ((await clipboard.readText()) === code) clipboard.clear()
+    }, CODE_COPIED)
   })
   handleData('getSeasons', z.tuple([profileInputs.of]), (service, of) => service.getSeasons(of))
   handleData('loadPastRanks', z.tuple([id, z.boolean()]), (service, ...input) => service.loadPastRanks(...input))

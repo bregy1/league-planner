@@ -323,3 +323,7 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-357 | The group "Library" stands in both areas: "Docs" and "About" in Solo too, "Champion labels" only in Team | Somebody who is new begins in Solo, and the boss wants the page "for people who are new to it" | Small: one line in the sidebar |
 | A-358 | The notes of the draft preparation belong to the enemy team and not to one match | The same team is met again in the season, and what was learned about it still holds | Small |
 | A-359 | "New code" for somebody who was blocked lets them in again, and one person has one code at a time | Otherwise a second button would be needed for the same thing | Small |
+| A-360 | Normal, ARAM and Arena games are not shared | They count for nothing but the own reality check, and how much somebody plays is their own business | Small |
+| A-361 | The numbers of OP.GG, Lolalytics and metabot.gg are not shared: every app asks for its own | ADR-0003: few requests each, and nothing of theirs is passed on | Small |
+| A-362 | The pool of a player is shared with status, role, rating, goal and plan, but without the note | A note to oneself is private, like those on matchups | Small |
+| A-363 | In the own app the own accounts are decided by nobody else: the team editor of another app can add one, and not take one away | Otherwise a slip of a friend would empty the own profile | Small |

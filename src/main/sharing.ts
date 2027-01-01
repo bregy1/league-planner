@@ -130,11 +130,17 @@ export function createSharing({ store, codes, connect, clock, version, adopt, ch
 
   /** Only here, never stored, and gone with `closeOwner`. spec: TEAM-012.S6 */
   let owner: { access: Access; db: Connection } | undefined
+  /** Counts up with each opening and closing: a login whose answer comes after "Close" is not kept. */
+  let visit = 0
   /** One after the other, so that no two codes are made for one person. */
   let queue: Promise<unknown> = Promise.resolve()
   function inTurn<T>(work: () => Promise<T>): Promise<T> {
     const next = queue.then(work)
-    queue = next.catch(() => undefined)
+    // Without what came of it, which may be a code.
+    queue = next.then(
+      () => undefined,
+      () => undefined,
+    )
     return next
   }
 
@@ -212,6 +218,7 @@ export function createSharing({ store, codes, connect, clock, version, adopt, ch
     })
 
   async function closeOwner(): Promise<void> {
+    visit++
     const { db } = owner ?? {}
     owner = undefined
     if (!db) return
@@ -269,25 +276,27 @@ export function createSharing({ store, codes, connect, clock, version, adopt, ch
 
     /** spec: TEAM-012.S1, TEAM-012.S7 */
     async openOwner(input: string): Promise<OwnerResult> {
-      await closeOwner()
+      const closing = closeOwner()
+      const mine = visit
+      await closing
       const access = readOwnerLogin(input)
       if (!access) return { ok: false, reason: 'notALogin' }
       const db = connect(access)
       open.add(db)
+      let reason: OwnerProblem
       try {
-        if (await isOwner(db)) {
-          const page = await pageOf(db)
+        const page = (await isOwner(db)) ? await pageOf(db) : null
+        if (page && mine === visit) {
           owner = { access, db }
           return { ok: true, page }
         }
-        await db.close()
-        open.delete(db)
-        return { ok: false, reason: 'notTheOwner' }
+        reason = mine === visit ? 'notTheOwner' : 'closed'
       } catch (error) {
-        open.delete(db)
-        await db.close()
-        return { ok: false, reason: ownerFault(error) }
+        reason = ownerFault(error)
       }
+      open.delete(db)
+      await db.close()
+      return { ok: false, reason }
     },
 
     /** spec: TEAM-012.S6 */
@@ -320,7 +329,7 @@ export function createSharing({ store, codes, connect, clock, version, adopt, ch
         const person = (await people(db)).find((each) => each.login === login)
         if (!person) return { ok: false, reason: 'unexpected', page: await pageOf(db) }
         const password = makePassword()
-        await newPassword(db, login, password)
+        if (!(await newPassword(db, login, password))) logStep('shared', 'gaveUp')
         if (person.blockedSince !== null) await unblockLogin(db, login)
         return giveOut(db, login, person.name, access, password)
       }),
