@@ -90,16 +90,19 @@ One online database, which every app reaches by itself. It is a cache: every app
   - **S10** Given the form of a team, or the notes about an enemy, stands open while somebody else changes the same, then only what was changed here is stored on top of theirs, also in the form of a new team of ours while the shared one arrives; where both wrote at the same place, both texts stay: in the notes one below the other, in an answer one behind the other. A team that somebody deleted meanwhile is there again once its form is stored.
   - **S11** Given a game that the app fills in from Riot, then that never overtakes what somebody entered by hand.
 
-### TEAM-008 Watch the draft live
-- **Status:** draft · **Priority:** MVP · **Since:** —
-- **Requirement:** WHILE a match is live, THE SYSTEM SHALL show every pick, ban and note in all apps that have it open within 3 seconds.
-- **Rationale:** The boss, 2026-12-29: the captain fills in the draft, "and we all can watch it in the tool at live time". All players can add notes.
+### TEAM-008 The draft, live for all
+- **Status:** approved · **Priority:** MVP · **Since:** —
+- **Requirement:** WHILE a match is open in several apps, THE SYSTEM SHALL show what one person enters in it in the others within 3 seconds, without a click.
+- **Rationale:** The boss, 2026-12-29: the captain fills in the draft, "and we all can watch it in the tool at live time". The boss, 2027-01-01: "if a person enters something, and another client has the same draft open it does live update". One writes at a time, and whoever takes over writes (the boss, 2027-01-01).
 - **Scenarios:**
-  - **S1** Given somebody sets a match live, then the entry "Live" appears for all, with who writes.
-  - **S2** Given one person writes the draft, then the others only watch until somebody presses "Write myself"; then it is them, also while the first one is offline. What the first one entered meanwhile is kept as a copy and not mixed in.
-  - **S3** Given a note from anybody, then it stands there with the name.
-  - **S4** Given the connection is gone, then the page says so and keeps what it has.
-  - **S5** Given the match is closed by somebody who watches, then it is closed for them only; when the one who writes ends it, it ends for all.
+  - **S1** Given somebody sets a match live, then the entry "Live" appears for all.
+  - **S2** Given one person enters something in a match, then for the others who have it open the page says who writes, and the draft, the results, the line-up and the games can only be looked at there, until somebody presses "Write myself"; then it is them, also while the one before is offline.
+  - **S3** Given nobody writes, because the one who did left the match or was not reachable for a minute, then whoever enters something first writes, without a click before.
+  - **S4** Given the connection is gone, then the page of somebody who watches says so and keeps what it has; once it is back, it goes on by itself.
+  - **S5** Given the live match is closed by somebody who watches, then it is closed for them only; when the one who set it live or who writes closes it, it is closed for all.
+  - **S6** Given somebody took over while the one before was offline and went on entering, then that does not replace what was entered since; the page of the one before says who took over.
+  - **S7** Given a note of the draft preparation that several have open, then all of them can write at once, and what one types appears at the others while the cursor and the own text stay (TEAM-007.S10).
+  - **S8** Given no code, or nobody else who uses the match, then nothing looks or works differently from before.
 
 ### TEAM-009 How it stands
 - **Status:** approved · **Priority:** MVP · **Since:** —
