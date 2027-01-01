@@ -680,6 +680,14 @@ h1:focus-visible {
   --head: #125a6b;
   --line: #17404a;
 }
+/* In German these are long, and beside a second table they take two lines. */
+.splits th:is([data-column='range'], [scope='row']) {
+  white-space: normal;
+}
+/* So that the numbers of the axis stay apart. */
+.splits .track {
+  min-width: 104px;
+}
 .foes {
   --panel: #291811;
   --head: #8a3d1c;
