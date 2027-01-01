@@ -189,7 +189,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
     const refresh = createRefresh({ store, sync, teamLoad, clock })
     const codes = createCodeStore(join(folder, 'activation.bin'), cipher)
     const sharing = createSharing({ store, codes, connect: (access) => world.connect(access), clock, version: '1.2.3', adopt: service.adoptAccounts, changed })
-    const entries = createShareEntries({ store, clock, adopt: service.adoptAccounts, leftover: () => LEFTOVER, arrived: startLoad })
+    const entries = createShareEntries({ store, clock, adopt: service.adoptAccounts, leftover: () => LEFTOVER, arrived: startLoad, isOn: () => sharing.sharing() !== null, changed })
     const exchange = createExchange({ sharing, parts: [entries], clock, changed })
     return { store, sharing, exchange, refresh, sync, service, strengths, synergies, counterLoad, teamLoad, kitLoad, laneLoad, pastLoad, normalLoad, killLoad, riotClient: client }
   }

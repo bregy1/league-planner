@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ClipboardEven
 import { useTranslation } from 'react-i18next'
 import { REGIONS, type RegionId } from '../../core/regions'
 import { readRiotIds } from '../../core/riotIds'
-import { TEAM_LIMITS, type Team } from '../../core/team'
+import { limitsOf, TEAM_LIMITS, type Team } from '../../core/team'
 import { count } from '../time'
 import {
   inputOf,
@@ -89,7 +89,7 @@ export function TeamForm({ draft, onDraft, stored, opened, onSaved, onCancel, sa
   }
   const current = shown()
   function errorAt(field: string): string {
-    const problem = current && fieldOf(current) === field ? t(`teams.problem.${current.reason}`, TEAM_LIMITS) : ''
+    const problem = current && fieldOf(current) === field ? t(`teams.problem.${current.reason}`, limitsOf(draft.kind)) : ''
     if (field !== typedId || unread.length === 0) return problem
     const named = unread.slice(0, NAMED).join(', ')
     return `${t('teams.form.unreadable', { text: unread.length > NAMED ? `${named} …` : named })} ${problem}`.trim()

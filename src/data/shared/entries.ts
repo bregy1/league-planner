@@ -7,7 +7,7 @@ import { MEANING_LENGTH, NAME_LENGTH } from '../../core/labels'
 import { ROLES } from '../../core/match'
 import { ANSWER_LENGTH, NOTES_LENGTH } from '../../core/preparation'
 import { REGION_IDS } from '../../core/regions'
-import { isDay, TEAM_KINDS, TEAM_LIMITS } from '../../core/team'
+import { isDay, limitsOf, TEAM_KINDS, TEAM_LIMITS } from '../../core/team'
 import { TEAM_CHECKS } from '../../core/teamCheck'
 import { GOAL, POOL_STATUSES } from '../../core/types'
 import type { Sql } from './sql'
@@ -19,8 +19,6 @@ const role = z.enum(ROLES)
 const side = z.enum(['us', 'them'])
 const labels = z.array(id).min(1).max(2)
 const account = z.object({ region: z.enum(REGION_IDS), name: z.string().min(1).max(32), tag: z.string().min(1).max(16) })
-/** More than any player has here. */
-export const MOST_ACCOUNTS = 30
 
 const game = z.object({
   number: z.number().int().min(1).max(100),
@@ -36,7 +34,7 @@ const FORMS: { [Kind in EntryKind]: z.ZodType<EntryValues[Kind]> } = {
   team: z.object({ kind: z.enum(TEAM_KINDS), name: z.string().max(TEAM_LIMITS.name), createdAt: time, captain: id.nullable() }),
   player: z.object({
     ...{ team: id, name: z.string().max(TEAM_LIMITS.name), role: role.nullable(), substitute: z.boolean(), place: z.number().int().min(0).max(10_000) },
-    accounts: z.array(account).max(MOST_ACCOUNTS),
+    accounts: z.array(account).max(limitsOf('own').accounts),
   }),
   note: z.object({ text: z.string().max(NOTES_LENGTH), answers: z.partialRecord(z.enum(QUESTIONS), z.string().max(ANSWER_LENGTH)) }),
   match: z.object({

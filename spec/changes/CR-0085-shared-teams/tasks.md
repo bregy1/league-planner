@@ -6,7 +6,7 @@
   - **Covers:** TEAM-007.S1 to S4, S7 to S9
 - [x] **T03 An app that joins** · backend, after T02
   - **Covers:** TEAM-007.S5, S6, S8
-- [ ] **T04 Who changed it, overtaken, bring back, the pool of the others** · frontend, after T02
+- [x] **T04 Who changed it, overtaken, bring back, the pool of the others** · frontend, after T02
   - **Covers:** TEAM-007.S1, S3, S4
 - [ ] **T05 Verify, with pictures in both languages** · manager
 

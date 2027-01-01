@@ -1,11 +1,13 @@
 import { lineupAccounts, ofOneRegion } from '../../core/links'
 import { useState, type ComponentProps } from 'react'
 import { useTranslation } from 'react-i18next'
+import { BACK_DAYS } from '../../core/entry'
 import { ROLES } from '../../core/match'
 import type { Team, TeamPlayer, TeamsPage } from '../../core/team'
 import { Dialog } from '../Dialog'
 import { matchDay } from '../matches/words'
 import { Menu } from '../Menu'
+import { ChangedBy, Overtaken, useNews } from '../shared/News'
 import { OfTeam } from '../strengths/OfTeam'
 import { count, wholeNumber } from '../time'
 import { useNow } from '../useNow'
@@ -45,6 +47,7 @@ export function OpenTeam({ team, page, opensAs, onCompare, onChange, onRenew, on
   const [deleting, setDeleting] = useState(false)
   const { id, kind, players, match, wholeSeason, hasNotes } = team
   const { locale } = props
+  const { news, read } = useNews('team', id, [page])
   const own = kind === 'own'
   const name = own ? t('teams.own') : team.name
   const captain = players.find((player) => player.captain)
@@ -109,6 +112,7 @@ export function OpenTeam({ team, page, opensAs, onCompare, onChange, onRenew, on
           </div>
         )}
       </div>
+      <Overtaken by={news?.overtakenBy} onRead={read} />
       {strengths && <OfTeam {...{ team, locale }} onPlayer={onStrengthsOf} />}
       <ul className="teams-cards">
         {places(players).map(({ role, player }, i) =>
@@ -131,6 +135,7 @@ export function OpenTeam({ team, page, opensAs, onCompare, onChange, onRenew, on
           </button>
         </div>
       )}
+      <ChangedBy news={news} locale={locale} />
       {deleting && (
         <Dialog title={t('teams.delete.title', { name })} onClose={() => setDeleting(false)}>
           {(close) => (
@@ -138,6 +143,8 @@ export function OpenTeam({ team, page, opensAs, onCompare, onChange, onRenew, on
               <p>{t('teams.delete.text', count(locale, players.length))}</p>
               {/* spec: DRAFT-024.S5 */}
               {hasNotes && <p>{t('teams.delete.notes')}</p>}
+              {/* spec: TEAM-007.S4 */}
+              <p>{news?.isShared ? t('entries.delete', { n: BACK_DAYS }) : t('teams.delete.final')}</p>
               <div className="row">
                 <button
                   className="primary"

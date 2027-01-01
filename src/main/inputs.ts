@@ -2,6 +2,7 @@
 import { SITES } from '../core/links'
 import { z } from 'zod'
 import { QUESTIONS } from '../core/draft'
+import { BACK_KINDS, ENTRY_PAGES, type EntryPage } from '../core/entry'
 import { FIXTURE_LEAGUES } from '../core/fixture'
 import { ANSWER_LENGTH, NOTES_LENGTH } from '../core/preparation'
 import { QUEUES, ROLES } from '../core/match'
@@ -189,6 +190,14 @@ export const preparationInputs = {
 
 const gameNumber = z.number().int().positive().max(100)
 const side = z.enum(['us', 'them'])
+
+/** spec: TEAM-007 */
+export const entryInputs = {
+  entry: z.tuple([z.enum(BACK_KINDS), id]),
+  kind: z.tuple([z.enum(BACK_KINDS)]),
+  page: z.tuple([z.enum(Object.keys(ENTRY_PAGES) as EntryPage[])]),
+  player: z.tuple([id]),
+}
 
 /** spec: MATCH-001 to MATCH-005, DRAFT-009 to DRAFT-017 */
 export const fixtureInputs = {

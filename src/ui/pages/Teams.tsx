@@ -1,5 +1,6 @@
 import { useContext, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { DeletedEntry } from '../../core/entry'
 import type { Role } from '../../core/match'
 import type { ArchivedTeam, Team, TeamPlayer, TeamsPage } from '../../core/team'
 import { isFocusLost } from '../comparison/focus'
@@ -129,6 +130,13 @@ function AllTeams({ status, sync, locale, view, onView, onPage, asked, page }: A
     goOn.current = () => (titleOf(id) ? null : title.current)
     quietly(window.api.removeTeam(id))
   }
+  /** spec: TEAM-007.S4 */
+  function showAgain({ id, name }: DeletedEntry) {
+    say(t('entries.back', { name }))
+    // What is being entered stays in its place.
+    if (!editing) onView({ ...view, open: id, team: id })
+    goOn.current = () => (editing ? title.current : titleOf(id))
+  }
   function renew({ id, kind, name }: Team) {
     say(kind === 'own' ? t('teams.own.renewing') : t('teams.box.renewing', { name }))
     quietly(window.api.renewTeam(id))
@@ -181,6 +189,7 @@ function AllTeams({ status, sync, locale, view, onView, onPage, asked, page }: A
           onNew={enterNew}
           archiveOpen={view.archive}
           onArchive={showArchive}
+          onBack={showAgain}
           locale={locale}
         />
         {/* The form stands in the place of the open team, so that nothing else moves while somebody types. */}

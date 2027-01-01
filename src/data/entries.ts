@@ -1,9 +1,9 @@
 // What is entered by hand, beside what this app and the shared database both knew last. What differs was changed here, so that
 // nothing else in the app has to know about sharing. How it works: spec/tech/sharing.md, "What is entered by hand". spec: TEAM-007
-import { and, asc, eq, inArray, isNull, notInArray, or, sql, type AnyColumn } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNotNull, isNull, notInArray, or, sql, type AnyColumn } from 'drizzle-orm'
 import type { drizzle } from 'drizzle-orm/better-sqlite3'
 import { randomUUID } from 'node:crypto'
-import { accountKey, BACK_DAYS, entryId, isSameEntry, placesOf, samePlayers, sameTeam, teamOf, type DeletedEntry, type Entry, type EntryAccount, type EntryNews, type EntryOf } from '../core/entry'
+import { accountKey, BACK_DAYS, ENTRY_PAGES, entryId, isSameEntry, placesOf, samePlayers, sameTeam, teamOf, type DeletedEntry, type Entry, type EntryAccount, type EntryNews, type EntryOf, type EntryPage } from '../core/entry'
 import { entered, readIds, removeFixture, toGame } from './fixtures'
 import { readAnswers, removeNotesOf } from './preparation'
 import { account, aiAnalysis, answerRule, championLabel, fixture, fixtureGame, ownLabel, poolEntry, sharedEntry, sharedEntryPlace, team, teamAccount, teamCheckState, teamPlayer, teamPreparation } from './schema'
@@ -53,6 +53,9 @@ export interface EntryStore {
   news(kind: 'team' | 'match', id: string, at: number): EntryNews | null
   /** The player has read who overtook them. */
   read(kind: 'team' | 'match', id: string): void
+  /** Who overtook them on a label, or on a rule, until they have read it. */
+  overtakenOn(page: EntryPage): string | null
+  readOn(page: EntryPage): void
   /** The latest first. spec: TEAM-007.S4 */
   deleted(kind: 'team' | 'match', at: number): DeletedEntry[]
   /** An enemy team, or a match. */
@@ -78,15 +81,14 @@ export const isAsSent = (change: Change, answer: News) => change.deleted === ans
 
 // ---- what stands here
 
-/** Of everything, or of one part. */
-function readKept(tx: Reader, part?: Part): Map<string, Kept> {
-  const { kind, key, value } = sharedEntry
-  const which =
-    part?.kind === 'team'
-      ? and(inArray(kind, ['team', 'player', 'note']), or(eq(key, part.id), eq(sql`json_extract(${value}, '$.team')`, part.id)))
-      : part && and(eq(kind, 'match'), eq(key, part.id))
-  return new Map((tx.select().from(sharedEntry).where(which).all() as Kept[]).map((row) => [entryId(row), row]))
+function ofPart({ kind, id }: Part) {
+  const { kind: column, key, value } = sharedEntry
+  return kind === 'team'
+    ? and(inArray(column, ['team', 'player', 'note']), or(eq(key, id), eq(sql`json_extract(${value}, '$.team')`, id)))
+    : and(eq(column, 'match'), eq(key, id))
 }
+/** Of everything, or of one part. */
+const readKept = (tx: Reader, part?: Part) => new Map((tx.select().from(sharedEntry).where(part && ofPart(part)).all() as Kept[]).map((row) => [entryId(row), row]))
 
 function keep(tx: Tx, { kind, key, value, version, deleted, by, at, mine }: News, overtakenBy?: string): void {
   const values = { value, version, deleted, by, at, mine, ...(overtakenBy !== undefined && { overtakenBy }) }
@@ -570,17 +572,15 @@ export function createEntryStore(db: Db, write: (change: () => void) => void, ch
       const before = [...kept.values()]
       const own = [...new Set([...kept.keys(), ...standing.keys()])].flatMap((each) => changeOf(each) ?? [])
       const last = [...own.map((change) => ({ by: null, at: change.at })), ...before.map((each) => ({ by: each.mine ? null : each.by, at: each.at }))].sort((a, b) => b.at - a.at)[0]
-      return last ? { ...last, overtakenBy: before.find(({ overtakenBy }) => overtakenBy !== null)?.overtakenBy ?? null } : null
+      const overtakenBy = before.find(({ overtakenBy }) => overtakenBy !== null)?.overtakenBy ?? null
+      return last ? { ...last, isShared: kept.has(entryId({ kind, key: id })), overtakenBy } : null
     },
 
-    read(kind, id) {
-      const parts = [...readKept(db, { kind, id }).values()].filter(({ overtakenBy }) => overtakenBy !== null)
-      write(() =>
-        db.transaction((tx) => {
-          for (const { kind, key } of parts) tx.update(sharedEntry).set({ overtakenBy: null }).where(and(eq(sharedEntry.kind, kind), eq(sharedEntry.key, key))).run()
-        }),
-      )
-    },
+    read: (kind, id) => write(() => void db.update(sharedEntry).set({ overtakenBy: null }).where(ofPart({ kind, id })).run()),
+
+    overtakenOn: (page) => db.select({ by: sharedEntry.overtakenBy }).from(sharedEntry).where(and(inArray(sharedEntry.kind, ENTRY_PAGES[page]), isNotNull(sharedEntry.overtakenBy))).get()?.by ?? null,
+
+    readOn: (page) => write(() => void db.update(sharedEntry).set({ overtakenBy: null }).where(inArray(sharedEntry.kind, ENTRY_PAGES[page])).run()),
 
     deleted(kind, at) {
       const here = new Set(db.select({ id: kind === 'team' ? team.id : fixture.id }).from(kind === 'team' ? team : fixture).all().map(({ id }) => id))

@@ -1,5 +1,5 @@
 // Gives what was entered by hand here, and takes what was entered elsewhere. spec: TEAM-007
-import { entryId, inSteps, teamOf, type EntryAccount } from '../core/entry'
+import { entryId, inSteps, teamOf, type BackKind, type DeletedEntry, type EntryAccount, type EntryNews, type EntryPage, type SharedPoolRow } from '../core/entry'
 import { isAsSent, type Change, type News } from '../data/entries'
 import { newestPlace, readEntries, sendEntries } from '../data/shared/entries'
 import { codeOf, type Sql } from '../data/shared/sql'
@@ -20,13 +20,16 @@ interface Parts {
   leftover(): string
   /** Teams or matches may be others now. */
   arrived(): void
+  /** A code is there. Without one nobody else changes anything, and the pages say nothing about it. spec: TEAM-001.S3 */
+  isOn(): boolean
+  changed(): void
 }
 
 const PAGE = 500
 /** So many are stored, or given, in one go: the app stays fast meanwhile (NFR-PERF-001). */
 const STEP = 25
 
-export function createShareEntries({ store: { entries, changeAccount }, clock, teamLoad, adopt, leftover, arrived }: Parts) {
+export function createShareEntries({ store: { entries, changeAccount, champions }, clock, teamLoad, adopt, leftover, arrived, isOn, changed }: Parts) {
   const pause = () => new Promise((done) => setImmediate(done))
   const dated = <T extends { age: number }>(entry: T) => ({ ...entry, at: clock.now() - entry.age })
 
@@ -85,7 +88,7 @@ export function createShareEntries({ store: { entries, changeAccount }, clock, t
     return isNew
   }
 
-  return {
+  const part: ExchangePart = {
     async exchange({ db, databaseId, me: { player } }, goOn) {
       const place = await newestPlace(db)
       const from = entries.begin({ databaseId, player, place }, clock.now())
@@ -113,5 +116,36 @@ export function createShareEntries({ store: { entries, changeAccount }, clock, t
       if (isOvertaken) arrived()
       return news.length > 0 || isOvertaken
     },
-  } satisfies ExchangePart
+  }
+  return {
+    ...part,
+
+    /** spec: TEAM-007.S1 */
+    getEntryNews: async (kind: BackKind, id: string): Promise<EntryNews | null> => (isOn() ? entries.news(kind, id, clock.now()) : null),
+    /** The player has read who overtook them. */
+    readEntryNews: async (kind: BackKind, id: string): Promise<void> => entries.read(kind, id),
+    getOvertaken: async (page: EntryPage): Promise<string | null> => (isOn() ? entries.overtakenOn(page) : null),
+    readOvertaken: async (page: EntryPage): Promise<void> => entries.readOn(page),
+    /** spec: TEAM-007.S4 */
+    getDeleted: async (kind: BackKind): Promise<DeletedEntry[]> => (isOn() ? entries.deleted(kind, clock.now()) : []),
+    async bringBackEntry(kind: BackKind, id: string): Promise<void> {
+      entries.bringBack(kind, id, clock.now())
+      arrived()
+      changed()
+    },
+    /** spec: TEAM-007.S3 */
+    async getSharedPool(player: string): Promise<SharedPoolRow[]> {
+      const pool = isOn() ? entries.poolOf(player) : []
+      const named = new Map((pool.length > 0 ? await champions() : []).map((champion) => [champion.id, champion]))
+      return pool.flatMap(({ championId, status, role, rating, goal, plannedAt }) => {
+        const plan = plannedAt === null || goal === null ? null : { goal, since: plannedAt }
+        // Nothing is left of what was once set for it.
+        if (status === null && rating === null && plan === null) return []
+        return { champion: named.get(championId) ?? { id: championId, name: `#${championId}` }, status, role, rating, plan }
+      })
+    },
+  }
 }
+
+/** What the pages ask about it. */
+export type EntryService = Omit<ReturnType<typeof createShareEntries>, 'exchange'>

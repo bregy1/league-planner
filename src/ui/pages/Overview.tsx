@@ -16,6 +16,7 @@ import { panelOf, QueueTabs } from '../profile/QueueTabs'
 import { RanksOfOne, RanksOfSeveral } from '../profile/Ranks'
 import { Record } from '../profile/Record'
 import { Roles } from '../profile/Roles'
+import { SharedPool } from '../shared/SharedPool'
 import { useAnswer } from '../useAnswer'
 
 interface Props extends PageProps, OpensChampions {
@@ -65,6 +66,7 @@ export function Overview({ folder, restored, profile, ...page }: Props) {
   }
   const record = data.kind === 'numbers' && <Record wins={data.wins} losses={data.losses} locale={locale} />
   const mark = <CombinedMark {...{ ticked, locale }} />
+  const pool = profile?.other && <SharedPool player={profile.of.player} changes={[sync, status]} {...{ attempt, locale }} />
   const noNumbers = data.kind === 'empty' && (
     <>
       <NoNumbers {...page} reason={data.reason} ofProfile={profile !== undefined} />
@@ -100,7 +102,10 @@ export function Overview({ folder, restored, profile, ...page }: Props) {
       </PageBar>
       {restored !== undefined && <Restored kept={restored} focus alone />}
       {ticked.length === 0 ? (
-        noNumbers
+        <>
+          {noNumbers}
+          {pool}
+        </>
       ) : all ? (
         <div className="allAccounts" {...panelOf(tabs, queue)}>
           <AllAccounts {...{ accounts, sync, filters, attempt, locale }} of={profile?.of} onOnly={showOnly} onChampion={openChampion} />
@@ -132,6 +137,7 @@ export function Overview({ folder, restored, profile, ...page }: Props) {
             )}
             <PastSeasons {...{ ticked, locale }} past={data.past} onOnly={showOnly} />
             {data.kind === 'numbers' && <Roles roles={data.roles} {...{ ticked, locale }} />}
+            {pool}
           </div>
           <div className="right">
             {data.kind === 'empty' ? noNumbers : <Champions {...data} {...{ ticked, attempt, locale }} onOpen={openChampion} />}

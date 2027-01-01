@@ -34,7 +34,7 @@ import { createExchange } from './exchange'
 import { createFetching, watchGameData } from './fetching'
 import { createFixtures, type FixtureService } from './fixtures'
 import { createPreparation, type PreparationService } from './preparation'
-import { askInputs, counterInputs, filters, fixtureInputs, labelInputs, linkInputs, ownAiInputs, poolInputs, preparationInputs, sharingInputs, strengthInputs, synergyInputs, teamInputs, profileInputs } from './inputs'
+import { askInputs, counterInputs, entryInputs, filters, fixtureInputs, labelInputs, linkInputs, ownAiInputs, poolInputs, preparationInputs, sharingInputs, strengthInputs, synergyInputs, teamInputs, profileInputs } from './inputs'
 import { createCodeStore } from './codeStore'
 import { createKeyStore, type Cipher } from './keyStore'
 import { createKitLoad } from './kitLoad'
@@ -50,7 +50,7 @@ import { createPastLoad } from './pastLoad'
 import { createKillLoad } from './killLoad'
 import { createPictures, type PictureKind } from './pictures'
 import { createReality, type RealityService } from './reality'
-import { createShareEntries } from './shareEntries'
+import { createShareEntries, type EntryService } from './shareEntries'
 import { createSharing, type SharingService } from './sharing'
 import { connectTest } from './testShared'
 import { createStrengths, type StrengthService } from './strengths'
@@ -159,7 +159,7 @@ function createWindow() {
 }
 
 /** What the screens can ask of the core. */
-type Core = Service & SharingService & StrengthService & TeamService & ComparisonService & FixtureService & PreparationService & RealityService & LabelService & SynergyService & AskService & Pick<ResultLoad, 'getResults' | 'lookNow'> & { showing: Refresh['show']; counts(): Promise<Stored>; fetching(): Promise<Fetching | null> }
+type Core = Service & SharingService & EntryService & StrengthService & TeamService & ComparisonService & FixtureService & PreparationService & RealityService & LabelService & SynergyService & AskService & Pick<ResultLoad, 'getResults' | 'lookNow'> & { showing: Refresh['show']; counts(): Promise<Stored>; fetching(): Promise<Fetching | null> }
 
 /** Everything that works with the data in one folder. */
 interface OpenData {
@@ -327,6 +327,8 @@ function start() {
         daysChanged.start()
         counterLoad.start()
       },
+      isOn: () => sharing.sharing() !== null,
+      changed,
     })
     // spec: TEAM-004
     const exchange = createExchange({ sharing, parts: [entries], clock, changed })
@@ -358,7 +360,7 @@ function start() {
       if (result.ok) void exchange.run()
       return result
     }
-    const service = { fetching, ...own, update, ...sharing, check: exchange.run, enterCode, showing, ...strengths, ...teams, ...matches, ...createPreparation({ store, clock }), ...reality, ...labels, ...ask, ...createSynergies({ store, counterLoad, teamLoad, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
+    const service = { fetching, ...own, update, ...sharing, check: exchange.run, enterCode, ...entries, showing, ...strengths, ...teams, ...matches, ...createPreparation({ store, clock }), ...reality, ...labels, ...ask, ...createSynergies({ store, counterLoad, teamLoad, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
     // spec: DRAFT-016 — the damage of the matches that were stored before is counted in small steps, so that nothing waits.
     let counting: NodeJS.Timeout | undefined
     function countDamage(failedBefore = false): void {
@@ -804,6 +806,13 @@ function start() {
   handleData('correctRiotId', teamInputs.correctRiotId, (service, ...input) => service.correctRiotId(...input))
   handleData('getTeamChoices', teamInputs.getTeamChoices, (service) => service.getTeamChoices())
   handleData('getAnalysis', teamInputs.getAnalysis, (service, ...input) => service.getAnalysis(...input))
+  handleData('getEntryNews', entryInputs.entry, (service, ...input) => service.getEntryNews(...input))
+  handleData('readEntryNews', entryInputs.entry, (service, ...input) => service.readEntryNews(...input))
+  handleData('getOvertaken', entryInputs.page, (service, ...input) => service.getOvertaken(...input))
+  handleData('readOvertaken', entryInputs.page, (service, ...input) => service.readOvertaken(...input))
+  handleData('getDeleted', entryInputs.kind, (service, ...input) => service.getDeleted(...input))
+  handleData('bringBackEntry', entryInputs.entry, (service, ...input) => service.bringBackEntry(...input))
+  handleData('getSharedPool', entryInputs.player, (service, ...input) => service.getSharedPool(...input))
   handleData('getFixtures', fixtureInputs.getFixtures, (service) => service.getFixtures())
   handleData('saveFixture', fixtureInputs.saveFixture, (service, ...input) => service.saveFixture(...input))
   handleData('getLive', fixtureInputs.getLive, (service) => service.getLive())

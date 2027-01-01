@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest'
 import type { EntryKind } from '../../src/core/entry'
 import type { FixtureGame } from '../../src/core/fixture'
-import type { PlayerInput, TeamInput } from '../../src/core/team'
+import { teamProblem, type PlayerInput, type TeamInput } from '../../src/core/team'
 import { TEAM_CHECKS } from '../../src/core/teamCheck'
 import { SharedError } from '../../src/data/shared/sql'
 import { createNeon, OWNER_LOGIN, type Neon } from '../sharedNeon'
@@ -370,6 +370,11 @@ it('@spec TEAM-007.S8 an account that somebody else adds to a player becomes an 
   expect(await versions()).toEqual(settled)
 })
 
+it('@spec TEAM-007.S8 the own team can be changed also where a player came with many accounts, which an enemy cannot have', () => {
+  const team = (kind: TeamInput['kind'], accounts: number): TeamInput => ({ id: null, kind, name: 'Lawine', region: 'euw1', players: [member('Ada', { riotIds: Array.from({ length: accounts }, (_, n) => riotId(`Ada${n}`)) })] })
+  expect([teamProblem(team('own', 12)), teamProblem(team('own', 31)), teamProblem(team('enemy', 5)), teamProblem(team('enemy', 6))]).toMatchObject([null, { reason: 'tooMany' }, null, { reason: 'tooMany' }])
+})
+
 it('@spec TEAM-007.S1 labels, own labels, rules and checks are the same for all, and the newest change counts', async () => {
   await together()
   await boss.store.setLabels(LUX, [['engage', 'no']], boss.now())
@@ -389,6 +394,25 @@ it('@spec TEAM-007.S1 labels, own labels, rules and checks are the same for all,
   expect(await boss.store.ownLabels()).toEqual([])
   expect(await boss.store.checksOff()).toEqual([])
   expect(await boss.store.labelChanges()).toMatchObject([{ championId: LUX, label: 'engage', value: 'yes' }])
+})
+
+it('@spec TEAM-007.S1 whoever was overtaken on a label or a rule reads once by whom', async () => {
+  await together()
+  const rule = (we: string) => [{ id: 'own-rule', they: ['engage'], we: [we], deleted: false }]
+  const on = (world: World) => [world.store.entries.overtakenOn('labels'), world.store.entries.overtakenOn('rules')]
+  await friend.store.setLabels(LUX, [['engage', 'yes']], friend.now())
+  await friend.store.saveAnswerRules(rule('poke'), friend.now())
+  pass(MINUTE)
+  await boss.store.setLabels(LUX, [['engage', 'no']], boss.now())
+  await boss.store.saveAnswerRules(rule('peel'), boss.now())
+  await exchange(boss, friend, boss)
+  expect(await friend.store.answerRules()).toEqual(rule('peel'))
+  expect([on(friend), on(boss)]).toEqual([['Lin', 'Lin'], [null, null]])
+  friend.store.entries.readOn('labels')
+  expect(on(friend)).toEqual([null, 'Lin'])
+  friend.store.entries.readOn('rules')
+  await exchange(friend)
+  expect(on(friend)).toEqual([null, null])
 })
 
 it('@spec TEAM-007.S2 a match that is being filled in loses nothing, whatever arrives meanwhile', async () => {

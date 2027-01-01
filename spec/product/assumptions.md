@@ -84,7 +84,7 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-78 | For a team the newest 100 games are loaded by themselves, also those of the last season; the rest of the season after a click (SCOUT-022) | At the start of a season nobody has games. The boss, 2026-12-28: "we have starting data but can still load everything" | Small |
 | A-79 | Games with a tournament code fill the matches (MATCH-009) and count in the numbers of the players, in the facts and in the advice like every other counted game | Approved by the boss with CR-0032: they are the ones that matter most for the match | Small |
 | A-80 | One own team | The boss plays in one | Small |
-| A-81 | A team can have up to 10 players with up to 5 accounts each | More would load for hours | Small |
+| A-81 | A team can have up to 10 players with up to 5 accounts each, in the own team up to 30 | More would load for hours; in the own team each player comes with all accounts of their own app (TEAM-007.S8) | Small |
 | A-82 | The league is one of Alpine League, Prime League or other | The boss named the two | Small |
 | A-83 | The leagues' pages are not read by the app; Riot IDs are pasted | Prime League blocks programs, and one way for both is simpler | Small |
 | A-84 | What is marked as gone is forgotten when the app closes | It belongs to one evening. In a match entered on "Matches" the app works it out from the earlier games (DRAFT-011) | Small |

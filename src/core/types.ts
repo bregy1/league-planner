@@ -14,6 +14,7 @@ import type { Asked, AskPage, ReadResult } from './ask'
 import type { OwnAi, OwnAiInput, OwnAiResult } from './ownAi'
 import type { BlindRow } from './blind'
 import type { LaneCounters } from './laneCounters'
+import type { BackKind, DeletedEntry, EntryNews, EntryPage, SharedPoolRow } from './entry'
 import type { DraftPage, Fixture, FixtureGame, FixtureInput, FixturesPage, SaveFixtureResult } from './fixture'
 import type { RiotResults } from './results'
 import type { RealityCheck } from './reality'
@@ -892,6 +893,18 @@ export interface Api {
   /** As long as the app runs. */
   restoreAnalysis(id: string): Promise<void>
   /** All matches of the team in its leagues. spec: MATCH */
+  /** Who changed it last. Null without sharing. spec: TEAM-007.S1 */
+  getEntryNews(kind: BackKind, id: string): Promise<EntryNews | null>
+  /** Who overtook the player is not said again. */
+  readEntryNews(kind: BackKind, id: string): Promise<void>
+  /** The same for labels and rules, which have no page of their own: who overtook the player on one of them. */
+  getOvertaken(page: EntryPage): Promise<string | null>
+  readOvertaken(page: EntryPage): Promise<void>
+  /** What can be brought back, the latest first. spec: TEAM-007.S4 */
+  getDeleted(kind: BackKind): Promise<DeletedEntry[]>
+  bringBackEntry(kind: BackKind, id: string): Promise<void>
+  /** The champion pool of another player of the own team. spec: TEAM-007.S3 */
+  getSharedPool(player: string): Promise<SharedPoolRow[]>
   getFixtures(): Promise<FixturesPage>
   /** A new one gets its first game. */
   saveFixture(input: FixtureInput): Promise<SaveFixtureResult>

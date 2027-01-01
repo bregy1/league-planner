@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { DeletedEntry } from '../../core/entry'
 import { LISTED_DAYS, type ArchivedTeam, type Team, type TeamMatch, type TeamsPage } from '../../core/team'
 import { matchDay } from '../matches/words'
+import { Deleted } from '../shared/Deleted'
 import type { Side } from '../teams'
 import { count, date, wholeNumber } from '../time'
 import { inDays, inShort } from './progress'
@@ -16,11 +18,13 @@ interface Props {
   onNew(): void
   archiveOpen: boolean
   onArchive(open: boolean): void
+  /** A deleted team is there again. */
+  onBack(team: DeletedEntry): void
   locale: string
 }
 
 /** All teams in short: the own one, those to come, and the archive. spec: SCOUT-031, SCOUT-009.S6 */
-export function TeamList({ page, open, onOpen, onOwn, onNew, archiveOpen, onArchive, locale }: Props) {
+export function TeamList({ page, open, onOpen, onOwn, onNew, archiveOpen, onArchive, onBack, locale }: Props) {
   const { t, i18n } = useTranslation()
   const { own, enemies, archive } = page
   const showArchive = archiveOpen && archive.length > 0
@@ -96,6 +100,7 @@ export function TeamList({ page, open, onOpen, onOwn, onNew, archiveOpen, onArch
             {showArchive ? t('teams.archive.hide') : t('teams.archive.show', { n: wholeNumber(locale, archive.length) })}
           </button>
         )}
+        <Deleted kind="team" changes={[page]} {...{ onBack, locale }} />
       </section>
       {showArchive && (
         <section className="teams-archive" aria-label={t('teams.archive')}>

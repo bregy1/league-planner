@@ -122,17 +122,25 @@ export function samePlayers<T extends Person>(here: Person[], there: T[]): Map<s
 
 // ---- for the pages
 
+export const BACK_KINDS = ['team', 'match'] as const
+export type BackKind = (typeof BACK_KINDS)[number]
 /** So long a team or a match can be brought back. spec: TEAM-007.S4 */
 export const BACK_DAYS = 30
 
 /** Who changed a team or a match last. spec: TEAM-007.S1 */
 export interface EntryNews {
+  /** The others have it already, so that deleting it can be taken back. */
+  isShared: boolean
   /** Null: the player of this app. */
   by: string | null
   at: number
   /** Who overtook a change that was made here, until the player has read it. */
   overtakenBy: string | null
 }
+
+/** Where whoever was overtaken reads it, for what has no page of its own, with what stands there. spec: TEAM-007.S1 */
+export const ENTRY_PAGES = { labels: ['label', 'ownLabel'], rules: ['rule', 'check'] } as const satisfies Record<string, EntryKind[]>
+export type EntryPage = keyof typeof ENTRY_PAGES
 
 /** A team or a match that is gone and can be brought back. spec: TEAM-007.S4 */
 export interface DeletedEntry {

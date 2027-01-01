@@ -8,6 +8,7 @@ import { Finder } from '../labels/Finder'
 import { ChampionView, LabelView, matching, type LabelShown, type Shared } from '../labels/Views'
 import { pictureAttempt } from '../PageBar'
 import { PageName } from '../PageName'
+import { OvertakenOn } from '../shared/News'
 import { stays } from '../stays'
 import type { TeamProps } from '../teams'
 import { Tip } from '../Tip'
@@ -203,6 +204,7 @@ export function Labels({ status, sync }: TeamProps) {
       <span className="said" role="status">
         {said}
       </span>
+      <OvertakenOn page="labels" changes={[data]} />
       {failed && (
         <p className="error" role="alert">
           {t('labels.failed')}
