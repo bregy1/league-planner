@@ -22,7 +22,7 @@ Planned from the start: "English, German ready" (boss, 2026-12-27), MVP in the f
 
 - `product/setup-and-settings.md`: the line "Language choice" leaves "Out of scope".
 - `design/screens.md`: SCR-settings gets "Language" as its first box.
-- `product/assumptions.md`: A-325.
+- `product/assumptions.md`: A-325, A-328, A-329.
 
 ## History
 
