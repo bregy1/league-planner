@@ -1,6 +1,6 @@
 # CR-0068 Choose the language
 
-- **Type:** change · **Status:** approved · **Opened:** 2027-01-01
+- **Type:** change · **Status:** verified · **Opened:** 2027-01-01
 - **Intent:** The player chooses English or German in the settings, and the whole app speaks it at once.
 
 ## Why
@@ -27,3 +27,4 @@ Planned from the start: "English, German ready" (boss, 2026-12-27), MVP in the f
 ## History
 
 - 2027-01-01 opened and approved: part of the plan the boss accepted on 2026-12-27, and "just keep going and do all planned things you can do without questions" (boss, 2027-01-01)
+- 2027-01-01 verified

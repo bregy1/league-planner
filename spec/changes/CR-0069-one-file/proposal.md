@@ -1,6 +1,6 @@
 # CR-0069 Everything in one file
 
-- **Type:** change · **Status:** approved · **Opened:** 2027-01-01
+- **Type:** change · **Status:** verified · **Opened:** 2027-01-01
 - **Intent:** The player saves all data of the app as one file, and brings such a file back.
 
 ## Why
@@ -35,3 +35,4 @@ Planned from the start: "export and import of all own data as one file", MVP in 
 - 2027-01-01 opened and approved: part of the plan the boss accepted on 2026-12-27, and "just keep going and do all planned things you can do without questions" (boss, 2027-01-01)
 - 2027-01-01 SET-027.S6 says what happens when the data of before cannot be put back (found in the review)
 - 2027-01-01 SET-027.S3 and S6 say more: the name when the usual one cannot be taken, and that older data is only used after a click (found in the second review)
+- 2027-01-01 verified
