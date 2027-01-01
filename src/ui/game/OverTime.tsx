@@ -98,8 +98,7 @@ function Curve({ moments, names, label, locale }: Shown) {
   const index = Math.min(at ?? last, last)
   const now = moments[index]!
   const end = moments[last]!.at || 1
-  const lines = scaleOf(moments)
-  const [low, high] = [lines[0]!, lines.at(-1)!]
+  const { low, high, lines } = scaleOf(moments)
   // In percent of the graph.
   const x = ({ at }: Moment) => (100 * at) / end
   const y = (lead: number) => (100 * (high - lead)) / (high - low)

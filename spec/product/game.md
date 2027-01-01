@@ -84,7 +84,7 @@ What happened in this game, for all ten players, without leaving the app.
 - **Requirement:** WHEN "Over time" is chosen on SCR-game, THE SYSTEM SHALL show the lead in gold, experience or CS at every minute of the game as one line around zero.
 - **Rationale:** The boss, 2026-12-30: "game graphs … basically like in the league client". Where a game was won or thrown is the question that ten bars do not answer.
 - **Scenarios:**
-  - **S1** Given the minutes of the game are stored, then the line stands above zero while my team leads and below while the enemy team does, with the colour of the team that leads, and the highest lead of each side is named with its minute.
+  - **S1** Given the minutes of the game are stored, then the line stands above zero while my team leads and below while the enemy team does, with the colour of the team that leads, and the highest lead of each side is named with its minute, unless it is less than a tenth of the other one.
   - **S2** Given "My lane", then it is the lead over my lane opponent; given a game without lanes, then this choice is not offered.
   - **S3** Given a minute is pointed at with the mouse or chosen with the arrow keys, then a line above the graph names the minute, the number of both sides and the lead. Without a choice it is the end of the game.
   - **S4** Given the graph, then a table below it has the numbers of both sides and the lead at 5, 10, 15 minutes and so on, and at the end.

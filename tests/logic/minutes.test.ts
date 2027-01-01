@@ -58,18 +58,23 @@ describe('the lead over the minutes', () => {
     expect(highest(moments)).toEqual({ mine: moments[3], theirs: moments[2] })
     expect(highest(at(0, 5, 9))).toMatchObject({ theirs: null })
     expect(highest(at(0, 0))).toEqual({ mine: null, theirs: null })
+    // Five gold in the first minute are no lead.
+    expect(highest(at(0, -5, 14_266))).toMatchObject({ mine: { lead: 14_266 }, theirs: null })
+    expect(highest(at(0, -900, 80))).toMatchObject({ mine: null, theirs: { lead: -900 } })
   })
 
   it('the lines of the graph are round numbers around everything, with 0 among them', () => {
-    expect(scaleOf(at(0, 4_300, -1_200))).toEqual([-2_000, 0, 2_000, 4_000, 6_000])
-    expect(scaleOf(at(0, 12, 31))).toEqual([0, 10, 20, 30, 40])
-    expect(scaleOf(at(0, -1, -2))).toEqual([-2, -1, 0])
-    expect(scaleOf(at(0, 0))).toEqual([-1, 0, 1])
+    expect(scaleOf(at(0, 4_300, -1_200))).toEqual({ low: -2_000, high: 6_000, lines: [-2_000, 0, 2_000, 4_000, 6_000] })
+    expect(scaleOf(at(0, 12, 31))).toEqual({ low: 0, high: 40, lines: [0, 10, 20, 30, 40] })
+    expect(scaleOf(at(0, -1, -2))).toEqual({ low: -2, high: 0, lines: [-2, -1, 0] })
+    expect(scaleOf(at(0, 0))).toEqual({ low: -1, high: 1, lines: [-1, 0, 1] })
+    // Next to nothing on one side takes no third of the graph.
+    expect(scaleOf(at(0, -5, 14_266))).toEqual({ low: -1_250, high: 15_000, lines: [0, 5_000, 10_000, 15_000] })
     for (const top of [1, 7, 99, 640, 12_345, 88_000]) {
-      const lines = scaleOf(at(-top / 3, top))
+      const { low, high, lines } = scaleOf(at(-top / 3, top))
       expect(lines).toContain(0)
-      expect(lines[0]).toBeLessThanOrEqual(-top / 3)
-      expect(lines.at(-1)).toBeGreaterThanOrEqual(top)
+      expect(low).toBeLessThanOrEqual(-top / 3)
+      expect(high).toBeGreaterThanOrEqual(top)
       expect(lines.length).toBeLessThanOrEqual(7)
     }
   })

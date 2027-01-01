@@ -53,21 +53,28 @@ export function readings(moments: Moment[]): Moment[] {
   return [...fifths, end]
 }
 
-/** The highest lead of my side and of the other one. Null for a side that never led. spec: GAME-005.S1 */
+/** A side that led by less than this share of what the other one reached never really led. */
+const WORTH_A_NAME = 0.1
+/** The highest lead of my side and of the other one. Null for a side that never led, or by next to nothing. spec: GAME-005.S1 */
 export function highest(moments: Moment[]): { mine: Moment | null; theirs: Moment | null } {
   const top = (sign: 1 | -1) => moments.reduce<Moment | null>((best, moment) => (sign * moment.lead > (best ? sign * best.lead : 0) ? moment : best), null)
-  return { mine: top(1), theirs: top(-1) }
+  const [mine, theirs] = [top(1), top(-1)]
+  const [a, b] = [mine?.lead ?? 0, -(theirs?.lead ?? 0)]
+  return { mine: a >= b * WORTH_A_NAME ? mine : null, theirs: b >= a * WORTH_A_NAME ? theirs : null }
 }
 
-/** Round numbers for the lines of the graph, from below the lowest to above the highest, with 0 among them. */
-export function scaleOf(moments: Moment[], lines = 5): number[] {
+/** How high the graph is, and round numbers for its lines, with 0 among them. A side with next to nothing gets a narrow strip only. */
+export function scaleOf(moments: Moment[], most = 5): { low: number; high: number; lines: number[] } {
   const all = moments.map(({ lead }) => lead)
   const [low, high] = [Math.min(0, ...all), Math.max(0, ...all)]
-  const rough = (high - low) / (lines - 1) || 1
+  const rough = (high - low) / (most - 1) || 1
   const power = 10 ** Math.floor(Math.log10(rough))
   const step = Math.max(1, [1, 2, 5, 10].map((each) => each * power).find((each) => each >= rough)!)
-  const [from, to] = [Math.floor(low / step), Math.ceil(high / step)]
-  const found = Array.from({ length: to - from + 1 }, (_, i) => (from + i) * step)
   // A game without any difference still needs a height.
-  return found.length > 1 ? found : [-step, 0, step]
+  if (low === high) return { low: -step, high: step, lines: [-step, 0, step] }
+  /** In steps: whole ones, or a quarter when that is enough. */
+  const reach = (n: number) => (n === 0 ? 0 : n <= step / 4 ? 0.25 : Math.ceil(n / step))
+  const [below, above] = [reach(-low), reach(high)]
+  const [from, to] = [0 - Math.floor(below), Math.floor(above)]
+  return { low: 0 - below * step, high: above * step, lines: Array.from({ length: to - from + 1 }, (_, i) => (from + i) * step) }
 }
