@@ -28,7 +28,8 @@ export function Pool({ view, onView, ...page }: Props) {
   const { t } = useTranslation()
   const { accounts, sync, status, locale, filters } = page
   const data = useAnswer(() => window.api.getPool(), [accounts, sync])
-  const gaps = useAnswer(() => window.api.getGaps(view.lane), [view.lane, accounts, sync])
+  // After the pool, which would otherwise wait for it: a rating shows at once (NFR-PERF-001). Each new answer of the pool asks again.
+  const gaps = useAnswer(async () => data && window.api.getGaps(view.lane), [view.lane, data])
   // spec: POOL-016 — the open opponents of the lane, as long as this page is in front.
   const lane = gaps?.kind === 'gaps' && gaps.role === (view.lane ?? gaps.role) ? gaps.role : null
   useEffect(() => {

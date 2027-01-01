@@ -74,7 +74,7 @@ export function Gaps({ page, lane, onLane, isPlayed, onChampion, sources, patch,
                   {champion.name} <span className="mono">{percent(share)}</span>
                 </li>
               ))}
-              {openOnes.length > CHIPS && <li className="more">{t('pool.gaps.more', { n: number(openOnes.length - CHIPS) })}</li>}
+              {openOnes.length > CHIPS && <li className="rest">{t('pool.gaps.more', { n: number(openOnes.length - CHIPS) })}</li>}
             </ul>
           )}
           {typical.length > 0 && (

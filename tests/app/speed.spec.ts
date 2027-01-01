@@ -479,7 +479,8 @@ test('@spec NFR-PERF-001.S1 SCOUT-037 STAT-039 after a start Strengths, the prof
       await time(() => me().click(), () => shown('.recent'))
       await time(() => shown<HTMLButtonElement>('.profile .champs button.champion')!.click(), () => shown('.situations'))
       await time(() => shown<HTMLButtonElement>('.pageName .back')!.click(), () => shown('.profile .champs'))
-      await time(() => shown<HTMLButtonElement>('.pageName .back')!.click(), () => me()?.checkVisibility())
+      // A tab has no "Back": its own first tab leads to the teams. spec: SET-034
+      await time(() => document.querySelector<HTMLButtonElement>('.tabRow > button')!.click(), () => me()?.checkVisibility())
     }
     return measured
   })
