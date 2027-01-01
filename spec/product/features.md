@@ -269,6 +269,7 @@ A short description of the features and the rules behind them (boss, 2026-12-28)
 
 - **How it is calculated** comes early, because the five want to improve the numbers together: one short page per topic (counters, blind picks, bans, pick advice, champion pool) with the formula, one worked example, the fixed numbers in it and how sure each of them is — after the champion labels
 - The fixed numbers can be changed there, the same ones for everybody with the shared database — later
+- **"About" and "Docs"** (boss, 2027-01-01): what the app is for; then one page with tutorials (Riot key, own AI, storage, backup, shared team) and the maths — CR-0080
 - The use cases come at the very end: a page "How to", where each use case has a button that opens the right page, and the numbers link to their maths — later
 
 ## Champion labels
