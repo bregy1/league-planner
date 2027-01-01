@@ -180,6 +180,8 @@ export interface TeamLoading {
   moves: boolean
   /** Why the loader of the teams waits. */
   waiting: TeamWait | null
+  /** Since when somebody with a Riot key is asked for it. spec: TEAM-005.S5 */
+  waitsSince: number | null
 }
 
 /** SCR-facts, and what SCR-player says about somebody in it. */

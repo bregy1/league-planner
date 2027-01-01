@@ -9,6 +9,7 @@ const api: Api = {
   submitKey: (input) => ipcRenderer.invoke('submitKey', input),
   enterCode: (input) => ipcRenderer.invoke('enterCode', input),
   checkCode: () => ipcRenderer.invoke('checkCode'),
+  answerForOthers: (answer) => ipcRenderer.invoke('answerForOthers', answer),
   removeCode: () => ipcRenderer.invoke('removeCode'),
   openOwner: (login) => ipcRenderer.invoke('openOwner', login),
   closeOwner: () => ipcRenderer.invoke('closeOwner'),

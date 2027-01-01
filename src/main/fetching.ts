@@ -51,7 +51,10 @@ export function createFetching({ store, sync, teamLoad, resultLoad, accountLoads
     const accounts = asked.size > 0 ? (await store.allAccounts()).filter(({ id }) => asked.has(id)) : []
     if (accounts.some(({ own }) => own)) return { kind: 'own' }
     const team = teamLoad.fetching()
-    if (team) return { kind: 'team', name: team.name, progress: await store.progress(team.accountIds) }
+    if (team) {
+      const progress = await store.progress(team.accountIds)
+      return team.isForOthers ? { kind: 'others', progress } : { kind: 'team', name: team.name, progress }
+    }
     const enemy = resultLoad.fetching()
     if (enemy !== null) return { kind: 'team', name: enemy, progress: null }
     if (asked.size > 0) {

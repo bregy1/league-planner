@@ -1,5 +1,6 @@
 // When this app and the shared database give and take. What they exchange is in the parts. spec: TEAM-004, TEAM-011
 import type { Clock } from '../sources/limiter'
+import { logError } from './log'
 import type { SharedSession, SharingService } from './sharing'
 
 /** Something that is exchanged, such as the matches, or what was entered by hand. */
@@ -15,6 +16,8 @@ export interface ExchangePart {
 const MINUTE = 60_000
 /** spec: TEAM-011 */
 const EVERY = 10 * MINUTE
+/** While this app loads something that the others wait for, and says so. */
+const WHILE_HOLDING = 5 * MINUTE
 /** After each fault in a row the next try waits longer. spec: TEAM-011.S4 */
 const AFTER_FAULT = [1, 2, 5, 10].map((minutes) => minutes * MINUTE)
 
@@ -27,6 +30,7 @@ interface Parts {
   isUsed(): boolean
   /** Whether an account is known here of which nothing was taken yet. */
   isAnybodyNew(): Promise<boolean>
+  agreed?: Agreed
   changed(): void
 }
 
@@ -35,6 +39,14 @@ interface Parts {
  * only an account that was added is a reason.
  */
 export type Ready = (onlyNew?: boolean) => Promise<void> | undefined
+
+/** What the apps have agreed on about who loads what. spec: TEAM-005, TEAM-006 */
+interface Agreed {
+  /** Something is wanted here that the shared database does not know of. */
+  isUnsettled(): Promise<boolean>
+  /** This app has said that it loads something. */
+  isHolding(): boolean
+}
 
 /** The same, but it ends with the load that waits. */
 export async function untilReady(ready: Ready | undefined, signal: AbortSignal, onlyNew = false): Promise<void> {
@@ -46,7 +58,7 @@ export async function untilReady(ready: Ready | undefined, signal: AbortSignal, 
   signal.throwIfAborted()
 }
 
-export function createExchange({ sharing, parts, clock, isUsed, isAnybodyNew, changed }: Parts) {
+export function createExchange({ sharing, parts, clock, isUsed, isAnybodyNew, agreed, changed }: Parts) {
   /** When the last one began, whatever came of it. */
   let triedAt: number | null = null
   let faults = 0
@@ -90,7 +102,7 @@ export function createExchange({ sharing, parts, clock, isUsed, isAnybodyNew, ch
     return done
   }
 
-  const pause = () => (faults === 0 ? EVERY : AFTER_FAULT[Math.min(faults, AFTER_FAULT.length) - 1]!)
+  const pause = () => (faults === 0 ? (agreed?.isHolding() ? WHILE_HOLDING : EVERY) : AFTER_FAULT[Math.min(faults, AFTER_FAULT.length) - 1]!)
 
   const isRecent = () => triedAt !== null && clock.now() - triedAt < pause()
 
@@ -112,19 +124,26 @@ export function createExchange({ sharing, parts, clock, isUsed, isAnybodyNew, ch
 
     /** Every minute, and when the app comes to the front. */
     tick(): void {
-      if (!isUsed() || running || isRecent()) return
-      void run()
+      if (held || running || !sharing.isOn()) return
+      if (!isRecent()) {
+        if (isUsed() || agreed?.isHolding()) void run()
+        return
+      }
+      // spec: TEAM-005.S1
+      if (isUsed() && faults === 0) void agreed?.isUnsettled().then((isNew) => isNew && hasNews(), (error: unknown) => logError('shared', error))
     },
 
     /**
      * Before anything is asked of Riot: what the others have already is taken first. Only as long as that takes, and without
-     * waiting when the database did not answer a short while ago. spec: TEAM-004.S2
+     * waiting when the database did not answer a short while ago. `forTeams`: nor is anything of a team loaded before the others
+     * know. spec: TEAM-004.S2, TEAM-006.S3
      */
-    ready(onlyNew = false): Promise<void> | undefined {
+    ready(onlyNew = false, forTeams = false): Promise<void> | undefined {
       if (held || !sharing.isOn()) return undefined
       return (async () => {
         await running?.taken
-        if ((isRecent() || onlyNew) && (faults > 0 || !(await isAnybodyNew()))) return
+        const isNew = async () => (await isAnybodyNew()) || (forTeams && ((await agreed?.isUnsettled()) ?? false))
+        if ((isRecent() || onlyNew) && (faults > 0 || !(await isNew()))) return
         // The running one began before somebody was added.
         await running?.done
         void run()

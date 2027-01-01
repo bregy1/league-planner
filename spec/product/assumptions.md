@@ -327,3 +327,5 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-361 | The numbers of OP.GG, Lolalytics and metabot.gg are not shared: every app asks for its own | ADR-0003: few requests each, and nothing of theirs is passed on | Small |
 | A-362 | The pool of a player is shared with status, role, rating, goal and plan, but without the note | A note to oneself is private, like those on matchups | Small |
 | A-363 | In the own app the own accounts are decided by nobody else: the team editor of another app can add one, and not take one away | Otherwise a slip of a friend would empty the own profile | Small |
+| A-364 | "Stop" both pauses and cancels loading for the others: what is loaded stays, the requests are free for the next app with a key, and a button in the status bar brings the question back | TEAM-006.S4 names both, and one button does both | Small |
+| A-365 | After "Later" the app does not ask again until the next start, also not about new big requests; they join the ones behind the button. Short ones are still loaded by themselves | TEAM-006.S6 | Small |

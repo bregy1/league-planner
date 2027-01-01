@@ -18,7 +18,7 @@ import type { Store } from '../data/store'
 import type { StoredTeam } from '../data/teams'
 import type { Clock } from '../sources/limiter'
 import type { CounterLoad } from './counterLoad'
-import { endOf, enemiesInOrder, expectedOf, isAtWork, membersOfTeam, oftenPlayed, outstanding, playerOfRole, toTeamAccount, type Member } from './roster'
+import { endOf, enemiesInOrder, expectedOf, isAtWork, membersOfTeam, oftenPlayed, outstanding, playerOfRole, toTeamAccount, waitsSince, type Member } from './roster'
 import { publicStateOf } from './service'
 import type { Sync } from './sync'
 import { draftSynergy } from './synergies'
@@ -73,6 +73,7 @@ export function createComparison({ store, sync, teamLoad, counterLoad, clock, sh
       doneAt: await endOf(store, open, load, sync),
       moves: open.some((member) => isAtWork(member, load, sync)),
       waiting: load.waiting,
+      waitsSince: waitsSince(open, load),
     }
   }
 

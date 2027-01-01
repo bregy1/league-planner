@@ -15,6 +15,27 @@ export interface SharingProgress {
   all: number
 }
 
+/** An account that somebody without a Riot key waits for. spec: TEAM-006.S2 */
+export interface AskedAccount {
+  /** In the shared database. */
+  id: string
+  name: string
+  /** How long it takes to load, in milliseconds. */
+  duration: number
+}
+/** What this app could load for the others. spec: TEAM-006 */
+export interface ForOthersPage {
+  /** The player is asked about these. */
+  question: AskedAccount[]
+  /** All of them together take so long. */
+  duration: number
+  /** So many were put off, or stopped. */
+  later: number
+  /** So many are being loaded. */
+  loading: number
+}
+export type ForOthersAnswer = { do: 'load'; ids: string[] } | { do: 'later' | 'ask' | 'stop' }
+
 /** The code of this PC. Of the code itself only its end is ever shown. spec: TEAM-001.S4 */
 export interface Sharing {
   end: string
@@ -30,6 +51,9 @@ export interface Sharing {
   progress: SharingProgress | null
   /** How many bytes the shared database has. Null before the first exchange since the start. spec: TEAM-009 */
   storage: number | null
+  /** Since when an own account waits for somebody with a Riot key. spec: TEAM-005.S5 */
+  waitsSince: number | null
+  forOthers: ForOthersPage
 }
 
 export type CodeProblem = 'notACode' | 'incomplete' | 'refused' | 'noTables' | 'notStored' | Exclude<SharingProblem, 'blocked'>

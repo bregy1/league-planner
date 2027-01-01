@@ -765,6 +765,18 @@ export const sharedAccount = sqliteTable('shared_account', {
   lookAt: integer('look_at'),
 })
 
+/**
+ * An account that this app loads for the others. It stays a while after that, so that the next request brings only what is new.
+ * spec: TEAM-006
+ */
+export const sharedRequest = sqliteTable('shared_request', {
+  accountId: text('account_id').primaryKey(),
+  askedAt: integer('asked_at').notNull(),
+  whole: integer('whole', { mode: 'boolean' }).notNull(),
+  courses: integer('courses', { mode: 'boolean' }).notNull(),
+  doneAt: integer('done_at'),
+})
+
 /** What of a match is known to be there. */
 export const sharedPart = sqliteTable(
   'shared_part',

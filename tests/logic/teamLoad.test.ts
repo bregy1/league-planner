@@ -103,7 +103,7 @@ it('@spec SCOUT-006.S2 looks up everybody, then rank and mastery, then the lists
   const ash = await accountNamed('Ash')
   expect(ash).toMatchObject({ ranks: { solo: { tier: 'GOLD', division: 'II', points: 45 } }, notFound: false })
   expect(await world.store.mastery([ash.id])).toEqual(new Map([[266, 1_000]]))
-  expect(await loadOf('Ash')).toEqual({ open: 0, loaded: 2, notFound: false, looked: true, planned: true, looking: false, doneAt: null })
+  expect(await loadOf('Ash')).toEqual({ open: 0, loaded: 2, notFound: false, looked: true, planned: true, looking: false, doneAt: null, since: null })
   const [team] = await world.store.teams.list()
   expect(team!.lookedAt).not.toBeNull()
   expect(await world.teamLoad.state()).toMatchObject({ running: false, waiting: null })
@@ -205,7 +205,7 @@ it('@spec SCOUT-006.S6 SCOUT-007.S1 goes on after a restart, and says how far it
   }
   await load()
   world.answered = undefined
-  expect(await loadOf('Ash')).toEqual({ open: 60, loaded: 40, notFound: false, looked: true, planned: true, looking: false, doneAt: null })
+  expect(await loadOf('Ash')).toEqual({ open: 60, loaded: 40, notFound: false, looked: true, planned: true, looking: false, doneAt: null, since: null })
   const first = matchRequests()
   await world.restart()
   world.riot.requests.length = 0
@@ -334,7 +334,7 @@ it('@spec SCOUT-005.S1 marks a Riot ID that Riot does not know, loads the others
   person('Birch', 2)
   await enemy(['Ash', member('Birch', 'Birch#OOPS')])
   await load()
-  expect(await loadOf('Birch')).toEqual({ open: 0, loaded: 0, notFound: true, looked: true, planned: true, looking: false, doneAt: null })
+  expect(await loadOf('Birch')).toEqual({ open: 0, loaded: 0, notFound: true, looked: true, planned: true, looking: false, doneAt: null, since: null })
   expect((await loadOf('Ash')).loaded).toBe(2)
   // Not asked for again on the same day.
   world.riot.requests.length = 0

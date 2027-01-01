@@ -12,10 +12,13 @@ import type { Link, Store } from '../data/store'
 import type { Clock } from '../sources/limiter'
 import type { ExchangePart } from './exchange'
 import { logError, logStep } from './log'
+import type { ShareRequests } from './shareRequests'
 
 interface Parts {
   store: Store
   clock: Clock
+  /** Who loads what. spec: TEAM-005, TEAM-006 */
+  requests: Pick<ShareRequests, 'settle' | 'close'>
   /** Something that a page shows was stored. */
   changed(): void
 }
@@ -50,7 +53,7 @@ interface Pair {
 }
 const isLinked = (account: ExchangedAccount): account is Linked => account.sharedId !== null
 
-export function createShareMatches({ store, clock, changed }: Parts) {
+export function createShareMatches({ store, clock, requests, changed }: Parts) {
   const local = store.exchange
   let progress: SharingProgress | null = null
   /** Accounts here that have no row of their own there, so nothing is taken for them. */
@@ -313,9 +316,12 @@ export function createShareMatches({ store, clock, changed }: Parts) {
         if (!(await take(db, accounts, place, goOn))) return false
         // Only now: a look says that all matches up to it are here.
         const some = await takeLooks(pairs)
+        const linked = accounts.map(({ id, sharedId, own }) => ({ id, sharedId, own }))
+        if (goOn()) await requests.settle(db, linked)
         taken()
         await give(db, accounts, goOn)
         await giveLooks(db, pairs, goOn)
+        if (goOn()) await requests.close(db, linked)
         return some
       } finally {
         progress = null

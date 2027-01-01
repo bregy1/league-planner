@@ -4,10 +4,10 @@ import { regionOf, type Cluster } from '../core/regions'
 import { dayOf, matchOf, TEAM_GAMES, type TeamWait } from '../core/team'
 import type { Problem } from '../core/types'
 import type { AccountRow, Link, Store } from '../data/store'
-import type { StoredTeam } from '../data/teams'
+import type { AcceptedRequest, StoredTeam } from '../data/teams'
 import { SourceError } from '../sources/http'
 import type { Clock, Priority } from '../sources/limiter'
-import { LIST_SIZE, readMatch, type Riot } from '../sources/riot'
+import { LIST_SIZE, readCourse, readMatch, type Riot } from '../sources/riot'
 import { untilReady, type Ready } from './exchange'
 import { createLoadLog, logError, logStep } from './log'
 import { enemiesInOrder } from './roster'
@@ -31,6 +31,8 @@ export interface AccountLoad {
   looking: boolean
   /** When everything of this account is expected to be there. Null when nothing is left, or while the loader cannot work. */
   doneAt: number | null
+  /** Since when somebody with a key is asked for it. spec: TEAM-005.S5 */
+  since: number | null
 }
 
 export interface TeamLoadState {
@@ -39,6 +41,25 @@ export interface TeamLoadState {
   waiting: TeamWait | null
   /** By account ID, every account of a team that the own update does not load. */
   accounts: Map<string, AccountLoad>
+}
+
+/** An account of a team that something is wanted from, whoever loads it. spec: TEAM-005, TEAM-006 */
+export interface Wish {
+  accountId: string
+  /** Every match of the season. */
+  whole: boolean
+  /** The player here wants it: the own team, a click, or an open page. */
+  mine: boolean
+}
+
+/** What this app and the others have agreed on. spec: TEAM-006 */
+export interface ForOthers {
+  /** What this app loads for the others now. */
+  jobs(): Promise<(AcceptedRequest & { account: AccountRow })[]>
+  /** False when another app has this account, or when the player was asked about it and has not answered. */
+  mayLoad(accountId: string, mine: boolean): boolean
+  isElsewhere(accountIds: string[]): boolean
+  waitsSince(accountIds: string[]): number | null
 }
 
 interface Parts {
@@ -53,6 +74,8 @@ interface Parts {
   loaded?(): void
   /** Somebody else may have a key, and what they load comes here. spec: TEAM-014 */
   hasOthers?(): boolean
+  /** Asked for late, because both need each other. */
+  forOthers?(): ForOthers
 }
 
 interface Player {
@@ -60,6 +83,8 @@ interface Player {
   accounts: AccountRow[]
   /** Those that the own update does not load. */
   followed: AccountRow[]
+  /** Those of them that are left to another app, or to the answer of the player. spec: TEAM-006 */
+  left: AccountRow[]
 }
 
 /** What a team says about when its accounts are looked at. spec: SCOUT-006, SCOUT-008 */
@@ -77,6 +102,8 @@ interface Look {
 interface Planned extends Look {
   team: StoredTeam
   players: Player[]
+  /** No team, but one account that somebody else waits for. `courses`: with the course of each match. spec: TEAM-006 */
+  others: { courses: boolean } | null
 }
 
 interface Job {
@@ -122,7 +149,7 @@ const KNOWN_IN_A_ROW = 10
 const UNCOUNTED = 10
 
 /** spec: SCOUT-005 to SCOUT-009 — loads the players of the teams, one request at a time, after the own update. */
-export function createTeamLoad({ store, riot, sync, clock, changed, ready, loaded, hasOthers }: Parts) {
+export function createTeamLoad({ store, riot, sync, clock, changed, ready, loaded, hasOthers, forOthers }: Parts) {
   let run: Run | undefined
   let again = false
   let done: Promise<void> = Promise.resolve()
@@ -164,8 +191,12 @@ export function createTeamLoad({ store, riot, sync, clock, changed, ready, loade
     !account.notFound && (isStale(account.checkedAt, account, look) || (look.wholeSeason && account.listedFrom === null && isActive(account, look)))
   /** Rank and mastery are still to be asked for: of a new account, and of one with new matches. */
   const isUnranked = (account: AccountRow) => !account.notFound && account.puuid !== null && account.masteryAt === null
-  const isLooking = ({ account, ...look }: Look & { account: AccountRow }) =>
-    needsLookup(account, look) || isDue(account, look) || isUnranked(account)
+  /** Without a key the last look counts, whoever had it: Riot's player ID is not known then, and not needed. spec: TEAM-005.S2 */
+  const isWished = (account: AccountRow, look: Look) => (account.notFound ? isStale(account.nameCheckedAt, account, look) : isDue(account, look))
+  /** A new look is to be had. */
+  const isToAsk = (account: AccountRow, look: Look) => (riot.canAsk() ? needsLookup(account, look) || isDue(account, look) : isWished(account, look))
+  const isLooking = ({ account, ...look }: Look & { account: AccountRow }) => isToAsk(account, look) || (riot.canAsk() && isUnranked(account))
+  const isMine = (account: AccountRow, { own, renewedAt }: Look) => own || renewedAt !== null || isOpened(account)
 
   /** spec: SCOUT-006.S3, SCOUT-008.S2 — the teams to load, the most urgent first. */
   async function plan(): Promise<{ teams: Planned[]; followed: AccountRow[]; open: Job[] }> {
@@ -187,9 +218,20 @@ export function createTeamLoad({ store, riot, sync, clock, changed, ready, loade
     const planned = (team: StoredTeam): Planned => {
       const current = !isPast(team)
       const renewedAt = pending(team) && (current || clickedSince(team)) ? team.renewedAt : null
-      const players = team.players.map(({ id, accounts }) => ({ id, accounts, followed: accounts.filter((each) => !isOwnShown(each)) }))
-      return { team, current, own: team.kind === 'own', renewedAt, wholeSeason: team.wholeSeason, players }
+      const look = { current, own: team.kind === 'own', renewedAt, wholeSeason: team.wholeSeason }
+      const mayLoad = (account: AccountRow) => forOthers?.().mayLoad(account.id, isMine(account, look)) ?? true
+      const players = team.players.map(({ id, accounts }) => {
+        const all = accounts.filter((each) => !isOwnShown(each))
+        return { id, accounts, followed: all.filter(mayLoad), left: all.filter((each) => !mayLoad(each)) }
+      })
+      return { ...look, team, players, others: null }
     }
+    /** spec: TEAM-006 */
+    const ofOthers = ({ account, askedAt, whole, courses }: AcceptedRequest & { account: AccountRow }): Planned => ({
+      ...{ current: false, own: false, renewedAt: askedAt, wholeSeason: whole, others: { courses } },
+      team: { id: account.id, kind: 'enemy', name: account.name, createdAt: askedAt, matches: [], lookedAt: null, renewedAt: askedAt, wholeSeason: whole, players: [] },
+      players: [{ id: account.id, accounts: [account], followed: [account], left: [] }],
+    })
     /**
      * A past team only when somebody wants it: after a click, while it is open or followed, and then until its matches
      * are there. spec: SCOUT-008.S2, SCOUT-051.S1
@@ -208,14 +250,15 @@ export function createTeamLoad({ store, riot, sync, clock, changed, ready, loade
     const ahead = enemies.filter((team) => !isPast(team))
     const past = enemies.filter((team) => isPast(team) && askedFor(team))
     const own = teams.filter(({ kind }) => kind === 'own')
-    return { teams: [...ahead.slice(0, 1), ...own, ...ahead.slice(1), ...past].map(planned), followed, open }
+    const asked = ((await forOthers?.().jobs()) ?? []).filter(({ account }) => !isOwnShown(account))
+    return { teams: [...[...ahead.slice(0, 1), ...own, ...ahead.slice(1), ...past].map(planned), ...asked.map(ofOthers)], followed, open }
   }
 
-  /** The followed accounts of the planned teams, each once, with everything their teams ask for. */
-  function accountsOf(teams: Planned[]): (Look & { account: AccountRow })[] {
+  /** The followed accounts of the planned teams, each once, with everything their teams ask for. `all`: also those left to others. */
+  function accountsOf(teams: Planned[], all = false): (Look & { account: AccountRow })[] {
     const found = new Map<string, Look & { account: AccountRow }>()
     for (const { current, own, renewedAt, wholeSeason, players } of teams) {
-      for (const account of players.flatMap(({ followed }) => followed)) {
+      for (const account of players.flatMap(({ followed, left }) => (all ? [...followed, ...left] : followed))) {
         const before = found.get(account.id) ?? { current: false, own: false, renewedAt: null, wholeSeason: false }
         const latest = renewedAt === null ? before.renewedAt : Math.max(renewedAt, before.renewedAt ?? 0)
         found.set(account.id, {
@@ -608,6 +651,30 @@ export function createTeamLoad({ store, riot, sync, clock, changed, ready, loade
     return true
   }
 
+  /** spec: TEAM-006 — somebody's own matches are only complete with their course. After the matches, as in the own update (ACC-014). */
+  async function nextCourse(teams: Planned[], current: Run): Promise<{ key: string; matchId: string; account: AccountRow } | null> {
+    const accounts = teams.flatMap(({ others, players }) => (others?.courses ? players.flatMap(({ followed }) => followed) : []))
+    if (accounts.length === 0) return null
+    for (const { matchId, accountId, state } of await store.courses(accounts.map(({ id }) => id))) {
+      const key = `course ${matchId}`
+      if (state === 'open' && !current.skipped.has(key)) return { key, matchId, account: accounts.find(({ id }) => id === accountId)! }
+    }
+    return null
+  }
+
+  async function loadCourse(current: Run, matchId: string, account: AccountRow): Promise<void> {
+    try {
+      const { matchId: id, ...course } = readCourse(await send(current, 'team', (options) => riot.course(regionOfMatch(matchId, account.region), matchId, options)))
+      if (id !== matchId) throw new SourceError('unexpected')
+      await store.saveCourse(matchId, course, clock.now())
+    } catch (error) {
+      // Riot did answer: only this one is wrong, and nothing waits for it.
+      if (!(error instanceof SourceError) || (error.problem !== 'notFound' && error.problem !== 'unexpected')) throw error
+      if (error.problem === 'unexpected') await recordError(error.problem)
+      await store.countCourseTry(matchId, clock.now())
+    }
+  }
+
   /** spec: SCOUT-006.S2 — does the most urgent thing. False when there is nothing left. */
   async function step(current: Run): Promise<boolean> {
     current.opened = false
@@ -615,14 +682,15 @@ export function createTeamLoad({ store, riot, sync, clock, changed, ready, loade
     const { teams } = await plan()
     const accounts = accountsOf(teams)
     // An account in two teams is judged once, by what all of them ask for, like everywhere else.
-    const looks = new Map(accounts.map((each) => [each.account.id, each]))
+    const looks = new Map(accountsOf(teams, true).map((each) => [each.account.id, each]))
     const lookOf = ({ id }: AccountRow) => looks.get(id)!
 
     // spec: SCOUT-008.S6 — a team is as old as the oldest look at one of its players.
     for (const each of teams) {
-      const { team, players, renewedAt } = each
-      const followed = players.flatMap(({ followed }) => followed)
-      if (followed.some((account) => isDue(account, lookOf(account)) || needsLookup(account, lookOf(account)))) continue
+      const { team, players, renewedAt, others } = each
+      if (others) continue
+      const followed = players.flatMap(({ followed, left }) => [...followed, ...left])
+      if (followed.some((account) => isToAsk(account, lookOf(account)))) continue
       const found = followed.filter(({ notFound }) => !notFound)
       if (found.some(({ checkedAt }) => checkedAt === null)) continue
       const at = found.length > 0 ? Math.min(...found.map(({ checkedAt }) => checkedAt!)) : clock.now()
@@ -687,7 +755,14 @@ export function createTeamLoad({ store, riot, sync, clock, changed, ready, loade
     }
 
     const job = await nextJob(teams, current.tried)
-    if (!job) return false
+    if (!job) {
+      const course = await nextCourse(teams, current)
+      if (!course) return false
+      begin(teamOf(course.account.id))
+      await attempt(current, course.key, () => loadCourse(current, course.matchId, course.account))
+      current.skipped.add(course.key)
+      return true
+    }
     const { matchId, wantedBy } = job
     begin(teamOf(wantedBy[0]!.id))
     await attempt(current, `match ${matchId}`, () => loadMatch(current, matchId, wantedBy), { matchId })
@@ -772,7 +847,7 @@ export function createTeamLoad({ store, riot, sync, clock, changed, ready, loade
   }
 
   async function hasWork(teams: Planned[]): Promise<boolean> {
-    return accountsOf(teams).some(isLooking) || (await nextJob(teams, new Set())) !== null
+    return accountsOf(teams, true).some(isLooking) || (await nextJob(teams, new Set())) !== null
   }
 
   async function work(current: Run): Promise<void> {
@@ -843,7 +918,7 @@ export function createTeamLoad({ store, riot, sync, clock, changed, ready, loade
 
   /** Whether somebody who is planned is to be looked at. */
   const anyDue = async (isMeant: (accountId: string) => boolean) =>
-    accountsOf((await plan()).teams).some((each) => isMeant(each.account.id) && (needsLookup(each.account, each) || isDue(each.account, each)))
+    accountsOf((await plan()).teams).some((each) => isMeant(each.account.id) && isToAsk(each.account, each))
 
   return {
     start,
@@ -851,7 +926,7 @@ export function createTeamLoad({ store, riot, sync, clock, changed, ready, loade
     /** The team whose players are being loaded, and the accounts of its players. spec: SET-028 */
     fetching: () =>
       run && inTurn && loadLog.isOpen()
-        ? { name: inTurn.team.name, accountIds: inTurn.players.flatMap(({ followed }) => followed.map(({ id }) => id)) }
+        ? { name: inTurn.team.name, isForOthers: inTurn.others !== null, accountIds: inTurn.players.flatMap(({ followed }) => followed.map(({ id }) => id)) }
         : null,
 
     /**
@@ -873,6 +948,28 @@ export function createTeamLoad({ store, riot, sync, clock, changed, ready, loade
       // has listed, and try again what failed.
       if (run) run.opened = true
       else start()
+    },
+
+    /** There is something more to load. A running load is not disturbed, as in `show`. spec: TEAM-006 */
+    goOn(): void {
+      if (run) run.opened = true
+      else start()
+    },
+
+    /** The accounts of the own teams that something is still to come from, whoever loads it. spec: TEAM-005, TEAM-006 */
+    async wishes(): Promise<Wish[]> {
+      const { teams, open } = await plan()
+      const own = teams.filter(({ others }) => !others)
+      const whole = wholeOf(own)
+      const loading = new Set<string>()
+      for (const player of own.flatMap(({ players }) => players)) {
+        const { first, rest } = await wantedOf({ ...player, followed: [...player.followed, ...player.left] }, open, whole)
+        for (const { accountId } of [...first, ...rest]) loading.add(accountId)
+      }
+      // Without a key what is left on a list does not count: it comes with the next look of somebody else.
+      return accountsOf(own, true).flatMap(({ account, ...look }) =>
+        isLooking({ account, ...look }) || (riot.canAsk() && loading.has(account.id)) ? [{ accountId: account.id, whole: look.wholeSeason, mine: isMine(account, look) }] : [],
+      )
     },
 
     /** spec: SCOUT-008.S3, SCOUT-022 — with `wholeSeason` from now on every match of the season. */
@@ -912,17 +1009,23 @@ export function createTeamLoad({ store, riot, sync, clock, changed, ready, loade
       const stored = await store.storedMatches(followed.map(({ id }) => id))
       for (const { id, notFound, checkedAt } of followed) {
         const looked = notFound || checkedAt !== null
-        accounts.set(id, { open: 0, loaded: stored.get(id)!, notFound, looked, planned: false, looking: false, doneAt: null })
+        accounts.set(id, { open: 0, loaded: stored.get(id)!, notFound, looked, planned: false, looking: false, doneAt: null, since: forOthers?.().waitsSince([id]) ?? null })
       }
-      for (const each of accountsOf(teams)) Object.assign(accounts.get(each.account.id)!, { planned: true, looking: isLooking(each) })
+      for (const each of accountsOf(teams, true)) Object.assign(accounts.get(each.account.id)!, { planned: true, looking: isLooking(each) })
+      const isHere = new Set(accountsOf(teams).map(({ account }) => account.id))
 
       const queues = await queuesOf(teams, open)
       for (const { account, open } of queues.flat().flatMap((player) => player.byAccount)) accounts.get(account.id)!.open = open
 
-      const work = [...accounts.values()].some((each) => each.looking || each.open > 0)
+      const isOpen = (each: AccountLoad) => each.looking || each.open > 0
+      const work = [...accounts.values()].some(isOpen)
+      // spec: TEAM-006.S3
+      const isLeft = [...accounts].every(([id, each]) => !isOpen(each) || !isHere.has(id))
       let waiting: TeamWait | null = null
       if (work) {
-        if (!riot.canAsk()) waiting = hasOthers?.() ? 'others' : 'key'
+        const ofOthers = forOthers?.().isElsewhere([...accounts].flatMap(([id, each]) => (isOpen(each) ? [id] : []))) ? 'elsewhere' : 'others'
+        if (!riot.canAsk()) waiting = hasOthers?.() ? ofOthers : 'key'
+        else if (isLeft) waiting = ofOthers
         else if (sync.isRunning()) waiting = 'ownUpdate'
         else if (riot.waitingUntil() !== null) waiting = 'riot'
         // A run that goes on has not given up yet.

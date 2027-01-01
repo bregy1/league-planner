@@ -87,6 +87,8 @@ export const sharingInputs = {
   secret: z.tuple([z.string().max(4_000)]),
   whom: z.tuple([z.union([z.strictObject({ player: id }), z.strictObject({ name: z.string().max(1_000) })])]),
   login: z.tuple([z.string().max(64)]),
+  /** spec: TEAM-006 */
+  forOthers: z.tuple([z.union([z.strictObject({ do: z.literal('load'), ids: z.array(id).max(500) }), z.strictObject({ do: z.enum(['later', 'ask', 'stop']) })])]),
 }
 /** Longer than anything allowed, so that the core can say what is wrong with it. */
 const text = z.string().max(1_000)

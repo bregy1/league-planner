@@ -104,7 +104,7 @@ function tables(): Record<string, unknown[]> {
   // These have no ID of their own.
   const order: Record<string, string> = {
     ...{ champion_label: 'champion_id, label', match_measure: 'match_id, number' },
-    ...{ shared_account: 'account_id', shared_part: 'riot_match_id, part', shared_seat: 'riot_match_id, account_id' },
+    ...{ shared_account: 'account_id', shared_part: 'riot_match_id, part', shared_seat: 'riot_match_id, account_id', shared_request: 'account_id' },
   }
   const rows = (name: string) =>
     (db.prepare(`select * from "${name}" order by ${order[name] ?? 'id'}`).all() as Record<string, unknown>[]).map((row) =>

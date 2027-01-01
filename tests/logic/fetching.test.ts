@@ -5,7 +5,7 @@ import type { SourceId } from '../../src/core/types'
 import { createFetching } from '../../src/main/fetching'
 
 /** What is on the way. Everything is quiet unless it is named. */
-function fetching(now: { own?: boolean; asked?: string[]; team?: string; enemy?: string; shared?: SharingProgress | true; sources?: SourceId[] } = {}) {
+function fetching(now: { own?: boolean; asked?: string[]; team?: string; isForOthers?: boolean; enemy?: string; shared?: SharingProgress | true; sources?: SourceId[] } = {}) {
   const accounts = [
     { id: 'mine', own: true },
     { id: 'theirs', own: false },
@@ -18,7 +18,7 @@ function fetching(now: { own?: boolean; asked?: string[]; team?: string; enemy?:
   const ask = createFetching({
     store: store as never,
     sync: { isFetching: () => now.own ?? false },
-    teamLoad: { fetching: () => (now.team === undefined ? null : { name: now.team, accountIds: ['theirs'] }) },
+    teamLoad: { fetching: () => (now.team === undefined ? null : { name: now.team, isForOthers: now.isForOthers ?? false, accountIds: ['theirs'] }) },
     resultLoad: { fetching: () => now.enemy ?? null },
     accountLoads: [{ fetching: () => now.asked ?? [] }],
     shared: { isRunning: () => now.shared !== undefined, progress: () => (now.shared === true ? null : (now.shared ?? null)) },

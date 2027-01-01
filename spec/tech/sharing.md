@@ -51,6 +51,15 @@ Before a step that asks Riot, the app takes what the others have, if the last ex
 
 **Requests:** taking one is a single change, "mine for ten minutes", which the database refuses while somebody else has it; only whoever has it can say that it is done. Whoever works on it renews that; if the app is closed, it is free again after ten minutes. So two apps never load the same account (TEAM-006.S3).
 
+- A request says what is wanted beside a new look: **every match of the season**, and **the course of each** (gold at 15 minutes), which is loaded for own accounts only. An open request is never made smaller, and its time stays.
+- It is **answered** by any look at the account from after the request, whoever had it, once that look covers what was asked for. Whether all courses are there only the app that loads them knows, so that one closes it.
+- **Without a key** an app leaves requests in the exchange, after it has taken what is there, for everything that is due by the same rule as with a key (CR-0071). When something becomes due, or is opened, it does not wait for the next ten minutes.
+- **With a key** an app also claims the accounts of its own teams this way before it loads them, because the teams are the same for all. What another app has claimed is left to it and comes with an exchange. Own accounts are not claimed: a request for one only makes the own update look at it.
+- **A request of somebody else** is loaded by itself when all of them together take at most five minutes; otherwise the app asks. This also holds for accounts of a team that came from somebody else. What the player opens or updates here is their own wish and needs no question.
+- **The time** is counted in requests to Riot: four for each account, its matches (5 for one that was looked at, 100 for a new one, 300 for a whole season) and the courses that are missing there.
+- An account that no team here has is kept with its matches until 14 days after the last request, so that the next one brings only what is new. It appears on no page.
+- While an app has something claimed it exchanges every five minutes, also in the background.
+
 ## What is entered by hand
 
 One row of `entry` for each thing that is changed as a whole. `key` is the ID that the thing has in every app; the value is JSON.

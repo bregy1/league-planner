@@ -23,7 +23,7 @@ import type { StoredTeam } from '../data/teams'
 import type { Clock } from '../sources/limiter'
 import type { Riot } from '../sources/riot'
 import type { CounterLoad } from './counterLoad'
-import { endOf, enemiesInOrder, expectedOf, inRole, isAtWork, isOwnShown, membersOfTeam, outstanding, toTeamAccount, type Member } from './roster'
+import { endOf, enemiesInOrder, expectedOf, inRole, isAtWork, isOwnShown, membersOfTeam, outstanding, toTeamAccount, waitsSince, type Member } from './roster'
 import { createLookUp, whileStill } from './service'
 import type { Sync } from './sync'
 import type { TeamLoad, TeamLoadState } from './teamLoad'
@@ -115,6 +115,7 @@ export function createTeamService({ store, riot, sync, teamLoad, counterLoad, cl
       // spec: SCOUT-022.S6
       wholeSeason: team.wholeSeason || members.every(({ accounts }) => accounts.every(isOwnShown)),
       doneAt: await endOf(store, members, load, sync),
+      waitsSince: waitsSince(members, load),
       players,
     }
   }

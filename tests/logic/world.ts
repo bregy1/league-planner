@@ -17,6 +17,7 @@ import { createRefresh } from '../../src/main/refresh'
 import { allPartners, createService, wantedCounters, wantedLanes } from '../../src/main/service'
 import { createExchange } from '../../src/main/exchange'
 import { createShareMatches } from '../../src/main/shareMatches'
+import { createShareRequests } from '../../src/main/shareRequests'
 import { createSharing } from '../../src/main/sharing'
 import { createStrengths } from '../../src/main/strengths'
 import { createSynergies, keepPairs } from '../../src/main/synergies'
@@ -136,9 +137,10 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
     }
     const ready = (onlyNew?: boolean) => world.exchange.ready(onlyNew)
     const loaded = () => world.exchange.hasNews()
+    const readyForTeams = (onlyNew?: boolean) => world.exchange.ready(onlyNew, true)
     const shares = () => world.sharing.isOn()
     const sync = createSync({ store, riot: client, clock, changed, finished: () => finished(), ready, loaded })
-    const teamLoad = createTeamLoad({ store, riot: client, sync, clock, changed, ready, loaded, hasOthers: () => sharing.works() })
+    const teamLoad = createTeamLoad({ store, riot: client, sync, clock, changed, ready: readyForTeams, loaded, hasOthers: () => sharing.works(), forOthers: () => requests })
     const normalLoad = createNormalLoad({ store, riot: client, sync, teamLoad, clock, changed })
     const killLoad = createKillLoad({ store, riot: client, sync, teamLoad, normalLoad, clock, changed, loaded })
     const communityDragon = createCommunityDragon(guarded, 'Planner/1.0')
@@ -191,9 +193,10 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
     const refresh = createRefresh({ store, sync, teamLoad, exchange: { tick: () => world.exchange.tick() }, clock })
     const codes = createCodeStore(join(folder, 'activation.bin'), cipher)
     const sharing = createSharing({ store, codes, connect: (access) => world.connect(access), clock, version: '1.2.3', adopt: service.adoptAccounts, changed })
-    const shareMatches = createShareMatches({ store, clock, changed })
-    const exchange = createExchange({ sharing, parts: [shareMatches], clock, isUsed: () => world.used, isAnybodyNew: shareMatches.isAnybodyNew, changed })
-    return { store, sharing, shareMatches, exchange, refresh, sync, service, strengths, synergies, counterLoad, teamLoad, kitLoad, laneLoad, pastLoad, normalLoad, killLoad, riotClient: client }
+    const requests = createShareRequests({ store, riot: client, sync, teamLoad, clock, isOn: sharing.isOn, changed, hasNews: loaded })
+    const shareMatches = createShareMatches({ store, clock, requests, changed })
+    const exchange = createExchange({ sharing, parts: [shareMatches], clock, isUsed: () => world.used, isAnybodyNew: shareMatches.isAnybodyNew, agreed: requests, changed })
+    return { store, sharing, requests, shareMatches, exchange, refresh, sync, service, strengths, synergies, counterLoad, teamLoad, kitLoad, laneLoad, pastLoad, normalLoad, killLoad, riotClient: client }
   }
 
   const world = {

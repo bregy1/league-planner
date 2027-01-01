@@ -215,6 +215,8 @@ const FIRST: string[] = [
 
   `create table ltp.request (
     account_id uuid primary key references ltp.account (id) on delete cascade,
+    whole boolean not null default false,
+    courses boolean not null default false,
     asked_at timestamptz not null,
     asked_by text not null,
     taken_by text,
@@ -269,11 +271,13 @@ const FIRST: string[] = [
     new.done_at := null;`,
   ),
   before('request', 'a_first', 'insert', 'asked_first'),
-  // Asked again only after it was answered: an open one stays as it is.
+  // Asked again only after it was answered: an open one stays as it is, and only ever wants more.
   trigger(
     'asked_again',
     `if old.done_at is null then
       new.asked_at := old.asked_at;
+      new.whole := old.whole or new.whole;
+      new.courses := old.courses or new.courses;
     else
       new.asked_at := now();
       new.asked_by := session_user;
@@ -282,7 +286,7 @@ const FIRST: string[] = [
       new.done_at := null;
     end if;`,
   ),
-  before('request', 'b_asked', 'update of asked_at', 'asked_again'),
+  before('request', 'b_asked', 'update of asked_at, whole, courses', 'asked_again'),
   // Any time written here means "mine for ten minutes", null gives it back. While somebody has it, nobody else gets it.
   trigger(
     'taken',
@@ -334,7 +338,7 @@ const FIRST: string[] = [
   }),
   ...rights('match_part', { add: 'match_id, part, copy, form, body' }),
   ...rights('match_account', { add: 'match_id, account_id, player' }),
-  ...rights('request', { add: 'account_id', change: 'asked_at, taken_until, done_at' }),
+  ...rights('request', { add: 'account_id, whole, courses', change: 'asked_at, whole, courses, taken_until, done_at' }),
   ...rights('history'),
 
   END_SESSIONS,

@@ -180,8 +180,8 @@ export interface TeamMatch {
 }
 
 /** Why a team does not load at the moment (SCOUT-007.S2). */
-/** `others`: this app has no key, and somebody else with the shared database loads it. */
-export type TeamWait = 'ownUpdate' | 'offline' | 'key' | 'others' | 'riot'
+/** `others`: this app has no key, and somebody else with the shared database is asked for it. `elsewhere`: another app is loading it. */
+export type TeamWait = 'ownUpdate' | 'offline' | 'key' | 'others' | 'elsewhere' | 'riot'
 
 export interface Team {
   id: string
@@ -201,6 +201,8 @@ export interface Team {
   wholeSeason: boolean
   /** Expected end of what this team still has to load, after the teams before it (SCOUT-007). Null when it is loaded, or waits. */
   doneAt: number | null
+  /** Since when somebody with a Riot key is asked for it. spec: TEAM-005.S5 */
+  waitsSince: number | null
   /** In the order they were entered. */
   players: TeamPlayer[]
 }

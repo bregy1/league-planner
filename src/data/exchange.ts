@@ -8,7 +8,8 @@ import type { KnownPeak } from '../core/seen'
 import type { FetchedRanks } from '../core/types'
 import { notAside } from './counted'
 import { addPeaks, peaksOf } from './ranks'
-import { account, accountRank, mastery, match, matchCourse, matchKills, matchPlayer, matchRaw, rankSeen, sharedAccount, sharedPart, sharedSeat, sharedState, teamAccount, type SharedPartName } from './schema'
+import { account, accountRank, mastery, match, matchCourse, matchKills, matchPlayer, matchRaw, rankSeen, sharedAccount, sharedPart, sharedSeat, sharedState, type SharedPartName } from './schema'
+import { NEEDED } from './teams'
 import type { ChampionPoints } from './store'
 
 type Db = ReturnType<typeof drizzle>
@@ -77,8 +78,8 @@ const among = (ids: string[]) => sql`(select value from json_each(${JSON.stringi
 
 /** `write` runs a change that touches no games of Riot. `season`: the current one. */
 export function createExchangeStore(db: Db, write: (change: () => unknown) => void, season: () => number | null): ExchangeStore {
-  const ofTeams = db.select({ id: teamAccount.accountId }).from(teamAccount)
   const isShown = and(eq(account.own, true), isNull(account.removedAt))
+  const isExchanged = or(isShown, sql`${account.id} in ${NEEDED}`)
   const exchanged = db.select({ id: sharedAccount.accountId }).from(sharedAccount)
   const partThere = (part: SharedPartName) =>
     sql`exists (select 1 from ${sharedPart} where ${sharedPart.riotMatchId} = ${match.riotId} and ${sharedPart.part} = ${part} and ${sharedPart.broken} = 0)`
@@ -86,7 +87,7 @@ export function createExchangeStore(db: Db, write: (change: () => unknown) => vo
   return {
     async begin(databaseId) {
       const known = db.select().from(sharedState).get()
-      const wanted = db.select({ id: account.id }).from(account).where(or(isShown, inArray(account.id, ofTeams)))
+      const wanted = db.select({ id: account.id }).from(account).where(isExchanged)
       write(() =>
         db.transaction((tx) => {
           if (known?.databaseId !== databaseId) {
@@ -108,7 +109,7 @@ export function createExchangeStore(db: Db, write: (change: () => unknown) => vo
         })
         .from(account)
         .leftJoin(sharedAccount, eq(sharedAccount.accountId, account.id))
-        .where(or(isShown, inArray(account.id, ofTeams)))
+        .where(isExchanged)
         .orderBy(desc(account.own), account.position)
         .all()
     },

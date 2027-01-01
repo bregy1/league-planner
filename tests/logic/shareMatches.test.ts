@@ -5,7 +5,8 @@ import { numberOf } from '../../src/core/match'
 import { SharedError, USED_UP } from '../../src/data/shared/sql'
 import { asSharedError } from '../../src/sources/neon'
 import type { FakePlayer } from '../fakeRiot'
-import { createNeon, OWNER_LOGIN, type Neon } from '../sharedNeon'
+import { createNeon, type Neon } from '../sharedNeon'
+import { together } from './together'
 import { ALL_GAMES, createWorld, DAY, HOUR, KEY, MINUTE, type World } from './world'
 
 let neon: Neon
@@ -32,41 +33,11 @@ beforeEach(async () => {
   }
 })
 
-let codes: Record<string, string> = {}
-/** Makes the tables and a code for each, as the owner does once. */
-async function setUp(...names: string[]): Promise<void> {
-  codes = {}
-  const opened = await loader.sharing.openOwner(OWNER_LOGIN)
-  if (!opened.ok || !(await loader.sharing.setUpTables()).ok) throw new Error('No tables')
-  for (const name of names) {
-    const made = await loader.sharing.makeCodeFor({ name })
-    if (!made.ok) throw new Error(made.reason)
-    codes[name] = made.code
-  }
-  await loader.sharing.closeOwner()
-}
-/** Enters the code, like the app does. */
-async function join(world: World, name: string): Promise<void> {
-  expect(await world.sharing.enterCode(codes[name]!)).toEqual({ ok: true, name })
-  world.exchange.begin()
-  await world.idle()
-}
-async function exchange(world: World): Promise<void> {
-  await world.exchange.run(true)
-  await world.idle()
-}
-/** Time goes by, also for the shared database, which has a clock of its own. */
-async function pass(ms: number): Promise<void> {
-  loader.pass(ms)
-  await neon.owner('alter table ltp.account disable trigger user')
-  await neon.owner(`update ltp.account set looked_at = looked_at - $1::float8 * interval '1 millisecond'`, [ms])
-  await neon.owner('alter table ltp.account enable trigger user')
-}
+const { codeOf, setUp, join, exchange, pass, count } = together(() => neon, () => loader)
 /** Ranked games with a course, one every hour, the newest an hour ago. */
 function play(players: FakePlayer[], count: number, options: Parameters<World['riot']['play']>[1] = {}): string[] {
   return Array.from({ length: count }, (_, i) => loader.riot.play(players, { startedAt: loader.now() - (count - i) * HOUR, minutes: 30, win: i % 3 > 0, ...options }))
 }
-const count = async (table: string) => Number((await neon.owner<{ n: string }>(`select count(*)::text as n from ltp.${table}`))[0]!.n)
 /** Everything that the pages of the area Solo show about somebody. */
 async function pages(world: World) {
   const overview = await world.overview(50)
@@ -157,7 +128,7 @@ it('@spec TEAM-004.S3 many matches go in small steps, and after a restart it goe
     // The app is closed while the second one is on its way.
     if (++steps === 2) void loader.sharing.stop()
   }
-  await loader.sharing.enterCode(codes.Myself!)
+  await loader.sharing.enterCode(codeOf('Myself'))
   await loader.exchange.run()
   expect(shown).toEqual([{ way: 'giving', done: 0, all: 100 }, { way: 'giving', done: 40, all: 100 }])
   const half = await count('match_part')

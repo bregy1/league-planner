@@ -50,6 +50,7 @@ import { createKillLoad } from './killLoad'
 import { createPictures, type PictureKind } from './pictures'
 import { createReality, type RealityService } from './reality'
 import { createShareMatches } from './shareMatches'
+import { createShareRequests, type ShareRequests } from './shareRequests'
 import { createSharing, type SharingService } from './sharing'
 import { connectTest } from './testShared'
 import { createStrengths, type StrengthService } from './strengths'
@@ -166,7 +167,7 @@ function createWindow() {
 }
 
 /** What the screens can ask of the core. */
-type Core = Service & Omit<SharingService, 'sharing'> & StrengthService & TeamService & ComparisonService & FixtureService & PreparationService & RealityService & LabelService & SynergyService & AskService & Pick<ResultLoad, 'getResults' | 'lookNow'> & { exchangeNow(): Promise<void>; comesToFront(): void; showing: Refresh['show']; counts(): Promise<Stored>; sharing(): Sharing | null; fetching(): Promise<Fetching | null> }
+type Core = Service & Omit<SharingService, 'sharing'> & StrengthService & TeamService & ComparisonService & FixtureService & PreparationService & RealityService & LabelService & SynergyService & AskService & Pick<ResultLoad, 'getResults' | 'lookNow'> & { answerForOthers: ShareRequests['answer']; exchangeNow(): Promise<void>; comesToFront(): void; showing: Refresh['show']; counts(): Promise<Stored>; sharing(): Sharing | null; fetching(): Promise<Fetching | null> }
 
 /** Everything that works with the data in one folder. */
 interface OpenData {
@@ -290,6 +291,7 @@ function start() {
     }
     // spec: TEAM-011
     const ready = (onlyNew?: boolean) => exchange.ready(onlyNew)
+    const readyForTeams = (onlyNew?: boolean) => exchange.ready(onlyNew, true)
     const loaded = () => exchange.hasNews()
     const shares = () => sharing.isOn()
     const sync = createSync({ store, riot, clock, changed: changedOften, finished, ready, loaded })
@@ -304,7 +306,7 @@ function start() {
       normalLoad.start()
       killLoad.start()
     }
-    const teamLoad = createTeamLoad({ store, riot, sync, clock, changed: teamsChanged, ready, loaded, hasOthers: () => sharing.works() })
+    const teamLoad = createTeamLoad({ store, riot, sync, clock, changed: teamsChanged, ready: readyForTeams, loaded, hasOthers: () => sharing.works(), forOthers: () => requests })
     const normalLoad = createNormalLoad({ store, riot, sync, teamLoad, clock, changed: changedOften })
     const killLoad = createKillLoad({ store, riot, sync, teamLoad, normalLoad, clock, changed: changedOften, loaded })
     const pictures = createPictures({ folder: picturesFolder(folder), store, dataDragon, clock, changed: changedOften })
@@ -318,8 +320,9 @@ function start() {
     const reconnect = own.reconnectAccount
     // spec: TEAM-001
     const sharing = createSharing({ store, codes, connect: sharedUrl ? connectTest(sharedUrl, net.fetch) : connectNeon, clock, version: app.getVersion(), adopt: own.adoptAccounts, changed })
-    const shareMatches = createShareMatches({ store, clock, changed: changedOften })
-    const exchange = createExchange({ sharing, parts: [shareMatches], clock, isUsed, isAnybodyNew: shareMatches.isAnybodyNew, changed })
+    const requests = createShareRequests({ store, riot, sync, teamLoad, clock, isOn: () => sharing.isOn(), changed: changedOften, hasNews: loaded })
+    const shareMatches = createShareMatches({ store, clock, requests, changed: changedOften })
+    const exchange = createExchange({ sharing, parts: [shareMatches], clock, isUsed, isAnybodyNew: shareMatches.isAnybodyNew, agreed: requests, changed })
     const teams = createTeamService({ store, riot, sync, teamLoad, counterLoad, clock, shares, changed, reconnect })
     const results = createResultLoad({ store, riot, clock, changed })
     const daysChanged = {
@@ -350,6 +353,7 @@ function start() {
       ],
     })
     const update = async () => {
+      requests.update()
       // First, so that the update waits for it. spec: TEAM-011, TEAM-001.S5
       void exchange.run(true)
       await own.update()
@@ -364,9 +368,9 @@ function start() {
     const exchangeNow = () => exchange.run(true)
     const howSharing = (): Sharing | null => {
       const now = sharing.sharing()
-      return now && { ...now, progress: shareMatches.progress() }
+      return now && { ...now, progress: shareMatches.progress(), waitsSince: requests.ownWaitsSince(), forOthers: requests.page() }
     }
-    const service = { fetching, ...own, update, ...sharing, sharing: howSharing, enterCode, exchangeNow, comesToFront: exchange.tick, showing, ...strengths, ...teams, ...matches, ...createPreparation({ store, clock }), ...reality, ...labels, ...ask, ...createSynergies({ store, counterLoad, teamLoad, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
+    const service = { fetching, ...own, update, ...sharing, sharing: howSharing, answerForOthers: requests.answer, enterCode, exchangeNow, comesToFront: exchange.tick, showing, ...strengths, ...teams, ...matches, ...createPreparation({ store, clock }), ...reality, ...labels, ...ask, ...createSynergies({ store, counterLoad, teamLoad, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
     // spec: DRAFT-016 — the damage of the matches that were stored before is counted in small steps, so that nothing waits.
     let counting: NodeJS.Timeout | undefined
     function countDamage(failedBefore = false): void {
@@ -743,6 +747,7 @@ function start() {
   handleData('submitKey', z.tuple([text]), (service, ...input) => service.submitKey(...input))
   handleData('enterCode', sharingInputs.secret, (service, ...input) => service.enterCode(...input))
   handleData('checkCode', nothing, (service) => service.exchangeNow())
+  handleData('answerForOthers', sharingInputs.forOthers, (service, ...input) => service.answerForOthers(...input))
   handleData('removeCode', nothing, async (service) => service.removeCode())
   handleData('openOwner', sharingInputs.secret, (service, ...input) => service.openOwner(...input))
   handleData('closeOwner', nothing, (service) => service.closeOwner())

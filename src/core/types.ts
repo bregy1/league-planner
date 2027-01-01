@@ -17,7 +17,7 @@ import type { LaneCounters } from './laneCounters'
 import type { DraftPage, Fixture, FixtureGame, FixtureInput, FixturesPage, SaveFixtureResult } from './fixture'
 import type { RiotResults } from './results'
 import type { RealityCheck } from './reality'
-import type { CodeFor, CodeResult, MadeCode, OwnerResult, Sharing, SharingProgress } from './sharing'
+import type { CodeFor, CodeResult, MadeCode, ForOthersAnswer, OwnerResult, Sharing, SharingProgress } from './sharing'
 import type { SaveTeamResult, TeamInput, TeamsPage } from './team'
 
 export const SOURCES = ['riot', 'dataDragon', 'opgg', 'lolalytics', 'communityDragon', 'metabot', 'shared'] as const
@@ -47,6 +47,8 @@ export type Fetching =
   | { kind: 'own' }
   /** `name` is empty for the own team. `progress` is null where nothing counts the matches. */
   | { kind: 'team'; name: string; progress: Progress | null }
+  /** An account that somebody without a Riot key waits for. spec: TEAM-006 */
+  | { kind: 'others'; progress: Progress | null }
   /** Giving and taking with the shared database. spec: TEAM-011.S2 */
   | { kind: 'shared'; progress: SharingProgress | null }
   | { kind: 'public'; sources: SourceId[] }
@@ -780,6 +782,8 @@ export interface Api {
   enterCode(input: string): Promise<CodeResult>
   /** Looks again whether the code works. spec: TEAM-001.S5 */
   checkCode(): Promise<void>
+  /** What to do with the accounts that somebody without a Riot key waits for. spec: TEAM-006 */
+  answerForOthers(answer: ForOthersAnswer): Promise<void>
   /** False: it is still there. */
   removeCode(): Promise<boolean>
   /** The part for the owner of the database, until `closeOwner`. spec: TEAM-012 */

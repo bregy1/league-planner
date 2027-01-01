@@ -143,6 +143,12 @@ export async function endOf(store: Store, members: Member[], load: TeamLoadState
   return ends.length > 0 ? Math.max(...ends) : null
 }
 
+/** Since when somebody with a Riot key is asked for an account of these. spec: TEAM-005.S5 */
+export function waitsSince(members: Member[], load: TeamLoadState): number | null {
+  const since = members.flatMap(({ accounts }) => accounts.flatMap(({ id }) => load.accounts.get(id)?.since ?? []))
+  return since.length > 0 ? Math.min(...since) : null
+}
+
 export function toTeamAccount({ id, name, tag, region, notFound, ranks, level, icon, solo }: RecordedAccount): TeamAccount {
   return { id, name, tag, region, rank: ranks.solo ?? null, level, icon, solo, notFound }
 }

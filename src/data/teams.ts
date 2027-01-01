@@ -1,5 +1,5 @@
 // The teams, and the accounts that only they need. spec: SCOUT-010, ADR-0006
-import { and, asc, eq, inArray, isNotNull } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm'
 import type { drizzle } from 'drizzle-orm/better-sqlite3'
 import { randomUUID } from 'node:crypto'
 import { sameRiotId, type Role } from '../core/match'
@@ -9,7 +9,7 @@ import { isDay, type TeamInput, type TeamKind, type TeamMatch } from '../core/te
 import { removeAnalysesOf } from './ask'
 import { removeNotesOf } from './preparation'
 import { askAnew, movePast, moveSeen, withRanks, type AccountRow } from './ranks'
-import { account, accountRank, fixture, mastery, match, matchCourse, matchKills, matchMeasure, matchPlayer, matchRaw, pastRank, rankSeen, syncJob, team, teamAccount, teamPlayer } from './schema'
+import { account, accountRank, fixture, mastery, match, matchCourse, matchKills, matchMeasure, matchPlayer, matchRaw, pastRank, rankSeen, sharedRequest, syncJob, team, teamAccount, teamPlayer } from './schema'
 
 type Db = ReturnType<typeof drizzle>
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
@@ -41,6 +41,16 @@ export interface StoredTeam {
   players: StoredPlayer[]
 }
 
+/** What somebody else waits for, and this app loads. spec: TEAM-006 */
+export interface AcceptedRequest {
+  /** By the clock of this PC. */
+  askedAt: number
+  /** Every match of the season. */
+  whole: boolean
+  /** And the course of each. */
+  courses: boolean
+}
+
 export interface TeamStore {
   /** Every team, in no particular order, with its players in the order they were entered. */
   list(): Promise<StoredTeam[]>
@@ -48,8 +58,15 @@ export interface TeamStore {
   save(input: TeamInput, at: number): Promise<string>
   /** Deletes a team with everything that nobody else needs. No load for it may be running. */
   remove(teamId: string, at: number): Promise<void>
-  /** The accounts that a team needs and that the own update does not load. */
+  /** The accounts that a team or a request of the others needs, and that the own update does not load. */
   followed(): Promise<AccountRow[]>
+  /** Those that are not done, the oldest first. */
+  requests(): Promise<(AcceptedRequest & { account: AccountRow })[]>
+  /** Finds the account by its Riot ID, or adds it, and returns its ID. It stays as long as the request is known here. */
+  accept(name: { region: RegionId; name: string; tag: string }, request: AcceptedRequest & { seasonFrom: number }, at: number): Promise<string>
+  requestsDone(accountIds: string[], at: number): Promise<void>
+  /** Forgets those that were done before, with what nobody else needs. */
+  dropRequests(before: number, at: number): Promise<void>
   /** Riot says that two rows are one person. The one that goes must not be an own account. */
   replaceAccount(oldId: string, newId: string, at: number): Promise<void>
   /**
@@ -80,6 +97,8 @@ export interface Person {
 type Row = typeof account.$inferSelect
 
 const isShown = (row: Row) => row.own && row.removedAt === null
+/** The accounts that stay although they are no own ones: of a team, or loaded for the others. spec: SCOUT-010, TEAM-006 */
+export const NEEDED = sql`(select ${teamAccount.accountId} from ${teamAccount} union select ${sharedRequest.accountId} from ${sharedRequest})`
 /** Which of several rows with the same name is linked: an own one rather than one of another team. */
 const rank = (row: Row) => (isShown(row) ? 0 : row.own ? 1 : 2)
 
@@ -123,14 +142,12 @@ export function createTeamStore(db: Db, changed: () => void, season: () => numbe
 
   /** Of these accounts, deletes those that are no own ones and that no team needs any more. */
   function cleanUp(tx: Tx, accountIds: string[], at: number): void {
-    const needed = new Set(tx.select({ id: teamAccount.accountId }).from(teamAccount).all().map(({ id }) => id))
     const unused = tx
       .select({ id: account.id })
       .from(account)
-      .where(and(inArray(account.id, accountIds), eq(account.own, false)))
+      .where(and(inArray(account.id, accountIds), eq(account.own, false), sql`${account.id} not in ${NEEDED}`))
       .all()
       .map(({ id }) => id)
-      .filter((id) => !needed.has(id))
     if (unused.length === 0) return
     const played = tx.select({ id: matchPlayer.matchId }).from(matchPlayer).where(inArray(matchPlayer.accountId, unused)).all()
     // And stored ones that were only on their list, because somebody else had played them as well.
@@ -285,8 +302,7 @@ export function createTeamStore(db: Db, changed: () => void, season: () => numbe
     },
 
     async followed() {
-      const needed = db.select({ id: teamAccount.accountId }).from(teamAccount)
-      return withRanks(db, db.select().from(account).where(inArray(account.id, needed)).all().filter((row) => !isShown(row)), season())
+      return withRanks(db, db.select().from(account).where(sql`${account.id} in ${NEEDED}`).all().filter((row) => !isShown(row)), season())
     },
 
     async replaceAccount(oldId, newId, at) {
@@ -308,11 +324,47 @@ export function createTeamStore(db: Db, changed: () => void, season: () => numbe
         moveSeen(tx, oldId, newId)
         movePast(tx, oldId, newId)
         tx.delete(syncJob).where(eq(syncJob.accountId, oldId)).run()
+        // spec: TEAM-006
+        const request = tx.select().from(sharedRequest).where(eq(sharedRequest.accountId, oldId)).get()
+        tx.delete(sharedRequest).where(eq(sharedRequest.accountId, oldId)).run()
+        if (request) tx.insert(sharedRequest).values({ ...request, accountId: newId }).onConflictDoNothing().run()
         // spec: ACC-017
         if (old.normalsWanted > next.normalsWanted) tx.update(account).set({ normalsWanted: old.normalsWanted, normalsEnd: false, updatedAt: at }).where(eq(account.id, newId)).run()
         tx.delete(account).where(eq(account.id, oldId)).run()
         // An own account that got matches this way has to be looked at from the start, or older ones would never come.
         if (next.own && moved.changes > 0) tx.update(account).set({ checkedAt: null, updatedAt: at }).where(eq(account.id, newId)).run()
+      })
+      changed()
+    },
+
+    /** spec: TEAM-006 */
+    async requests() {
+      const rows = db.select().from(sharedRequest).innerJoin(account, eq(account.id, sharedRequest.accountId)).where(isNull(sharedRequest.doneAt)).orderBy(asc(sharedRequest.askedAt)).all()
+      const accounts = withRanks(db, rows.map((row) => row.account), season())
+      return rows.map(({ shared_request: { accountId: _, doneAt: __, ...request } }, i) => ({ ...request, account: accounts[i]! }))
+    },
+    async accept({ region, name, tag }, { seasonFrom, ...request }, at) {
+      return db.transaction((tx) => {
+        const rows = tx.select().from(account).where(eq(account.region, region)).all()
+        const found = rows.filter((row) => sameRiotId(`${row.name}#${row.tag}`, `${name}#${tag}`)).sort((a, b) => rank(a) - rank(b))[0]
+        const row = found ?? newAccount(name, tag, region, at)
+        if (!found) tx.insert(account).values(row).run()
+        const values = { ...request, doneAt: null }
+        tx.insert(sharedRequest).values({ accountId: row.id, ...values }).onConflictDoUpdate({ target: sharedRequest.accountId, set: values }).run()
+        // A list that begins later than wanted is made again from the start.
+        if (request.whole && !isShown(row) && row.listedFrom !== null && row.listedFrom > seasonFrom) tx.update(account).set({ listedFrom: null, updatedAt: at }).where(eq(account.id, row.id)).run()
+        return row.id
+      })
+    },
+    async requestsDone(accountIds, at) {
+      db.update(sharedRequest).set({ doneAt: at }).where(and(inArray(sharedRequest.accountId, accountIds), isNull(sharedRequest.doneAt))).run()
+    },
+    async dropRequests(before, at) {
+      const old = db.select({ id: sharedRequest.accountId }).from(sharedRequest).where(lt(sharedRequest.doneAt, before)).all().map(({ id }) => id)
+      if (old.length === 0) return
+      db.transaction((tx) => {
+        tx.delete(sharedRequest).where(inArray(sharedRequest.accountId, old)).run()
+        cleanUp(tx, old, at)
       })
       changed()
     },

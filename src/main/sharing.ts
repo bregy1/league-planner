@@ -266,7 +266,7 @@ export function createSharing({ store, codes, connect, clock, version, adopt, ch
     works: () => problem === null && codes.load()?.blocked === false,
 
     /** Null without a code. spec: TEAM-001.S4 */
-    sharing(): Omit<Sharing, 'progress'> | null {
+    sharing(): Omit<Sharing, 'progress' | 'waitsSince' | 'forOthers'> | null {
       const kept = codes.load()
       if (kept === null) return null
       const { end, name, since } = kept
