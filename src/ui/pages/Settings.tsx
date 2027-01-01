@@ -36,10 +36,12 @@ export function Settings({ keyEnd, keyRejected, sources, storage, update, aiWrit
     error: ({ lastErrorAt }) => lastErrorAt,
     reason: ({ lastError }) => lastError && t(`problem.${lastError}`),
   })
+  const [unkept, setUnkept] = useState(false)
   /** The texts follow at once; the choice is kept for the next start. spec: SET-025.S2 */
   function choose(language: Language) {
     void i18n.changeLanguage(language)
-    void window.api.setLanguage(language)
+    setUnkept(false)
+    window.api.setLanguage(language).catch(() => setUnkept(true))
   }
   const time = (at: number | null) => (at === null ? t('source.none') : dateTime(locale, at))
   return (
@@ -59,6 +61,11 @@ export function Settings({ keyEnd, keyRejected, sources, storage, update, aiWrit
             </button>
           ))}
         </div>
+        {unkept && (
+          <p className="error" role="alert">
+            {t('settings.language.notKept')}
+          </p>
+        )}
       </section>
       <section className="panel">
         <h2>{t('settings.key.title')}</h2>

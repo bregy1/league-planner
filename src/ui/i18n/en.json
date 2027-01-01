@@ -482,6 +482,7 @@
   "queue.urf": "URF",
   "queue.other": "Other mode",
   "settings.language.title": "Language",
+  "settings.language.notKept": "This choice could not be kept for the next start.",
   "language.en": "English",
   "language.de": "Deutsch",
   "settings.key.title": "Riot key",

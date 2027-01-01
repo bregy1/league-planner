@@ -20,6 +20,7 @@ import { Overview } from './pages/Overview'
 import { Pool } from './pages/Pool'
 import { Reality } from './pages/Reality'
 import { LiveContext, LiveEntry, useLiveMatch } from './matches/live'
+import { WindowsLocale } from './Smurf'
 import { Settings } from './pages/Settings'
 import { Setup } from './pages/Setup'
 import { Synergies } from './pages/Synergies'
@@ -166,10 +167,11 @@ export function App() {
   }
   return (
     <LiveContext value={live}>
+    <WindowsLocale value={locale}>
     <Shell
       page={page}
       inTab={liveOpen || (teamPage !== undefined && teamView.tab !== null)}
-      live={<LiveEntry live={live} current={liveOpen} onOpen={openLive} />}
+      live={<LiveEntry live={live} current={liveOpen} onOpen={openLive} locale={locale} />}
       onPage={choose}
       area={area}
       onArea={(next) => go(last[next])}
@@ -264,6 +266,7 @@ export function App() {
         />
       )}
     </Shell>
+    </WindowsLocale>
     </LiveContext>
   )
 }

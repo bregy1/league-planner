@@ -82,10 +82,11 @@ interface EntryProps {
   /** Its draft is the page that is open. */
   current: boolean
   onOpen(): void
+  locale: string
 }
 
 /** At the top of the sidebar of the area Team. spec: MATCH-013.S1, MATCH-013.S4 */
-export function LiveEntry({ live: { fixture, game, close }, current, onOpen }: EntryProps) {
+export function LiveEntry({ live: { fixture, game, close }, current, onOpen, locale }: EntryProps) {
   const { t, i18n } = useTranslation()
   /** The match that was closed, named when it is shown, so that it follows the language (SET-025.S2). */
   const [closed, setClosed] = useState<{ fixture: Fixture; done: boolean }>()
@@ -102,7 +103,7 @@ export function LiveEntry({ live: { fixture, game, close }, current, onOpen }: E
             <span className="liveTag">{t('live.mark')}</span> <b>{fixture.team.name}</b>
             <small>
               {t('live.progress', {
-                n: wholeNumber(i18n.language, game),
+                n: wholeNumber(locale, game),
                 progress: !fixture.withDraft ? t('live.noDraft') : progress ? t(`live.${progress.kind}`, { n: progress.entered }) : t('live.locked'),
               })}
             </small>

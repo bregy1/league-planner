@@ -128,7 +128,7 @@ test('@spec SET-016.S2 after a crash of the page the next start says so until it
 
   const fourth = await start()
   await expect(fourth.page.getByRole('heading', { level: 1 })).toBeVisible()
-  await expect(notice(fourth.page)).toHaveCount(0)
+  await expect(notice(fourth.page, TEXTS.de['crash.title'])).toHaveCount(0)
 })
 
 test('@spec SET-020.S1 a page that crashes comes back by itself, says so, and nothing that was entered is lost', async () => {

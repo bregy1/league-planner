@@ -1,10 +1,10 @@
 // The choice between English and German. spec: SET-025
 import { expect, test, type Page } from '@playwright/test'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { openStore } from '../../src/data/store'
 import { addAccount, connect, dataFile, launch, newFolder, startFakeRiot, updated } from './helpers'
-import { dayIn, draftField, enterDraft, openSolo, openTeamPage, resize, say, seedTeams, TEXTS, withSeed, type SeedTeam } from './teamSeed'
+import { cardOf, champions, cutOff, dayIn, draftField, enterDraft, openSolo, openTeamPage, playersOf, resize, say, seedTeams, shoot, teamRow, TEXTS, withSeed, type SeedTeam } from './teamSeed'
 
 const { en, de } = TEXTS
 const [AATROX, DARIUS, AHRI, ZED] = [266, 122, 103, 238]
@@ -241,5 +241,95 @@ test('@spec SET-025.S5 names stay as they are, also a label of the player; the l
   await search.fill('Zed')
   await search.press('Enter')
   await expect(page.locator('.opened').getByRole('heading', { level: 2 })).toHaveText('Zed')
+  await stop()
+})
+
+test('@spec SET-025.S2 SET-025.S4 a profile behind the page of a champion is German on the way back; numbers and dates stay', async () => {
+  test.setTimeout(90_000)
+  const master: SeedTeam = {
+    kind: 'enemy',
+    name: 'Alpenfalken',
+    players: [
+      {
+        name: 'Granitkopf',
+        role: 'TOP',
+        rank: { tier: 'MASTER', rank: 'I', leaguePoints: 1234, wins: 40, losses: 30 },
+        games: [
+          { champion: DARIUS, games: 12, wins: 7 },
+          { champion: AATROX, games: 5, wins: 2 },
+          { champion: AHRI, games: 2, wins: 1 },
+        ],
+      },
+    ],
+  }
+  const { app, page, stop } = await withSeed((folder, riot) => seedTeams(folder, riot, [OWN, master]))
+  await openTeamPage(page, 'Teams')
+  await teamRow(page, 'Alpenfalken').click()
+  await cardOf(playersOf(page, 'Alpenfalken'), 'Granitkopf').getByRole('button', { name: 'Granitkopf', exact: true }).click()
+  const main = page.getByRole('main')
+  const points = main.getByText(/^1\D?234 LP$/).filter({ visible: true }).first()
+  const order = () => champions(page).locator('tbody th').allInnerTexts()
+  await expect(points).toBeVisible()
+  const pointsInEnglish = await points.innerText()
+  const inEnglish = await order()
+  expect(inEnglish).toHaveLength(3)
+  await champions(page).getByRole('button', { name: 'Darius' }).click()
+  await expect(main.getByRole('heading', { level: 1, name: 'Darius' })).toBeVisible()
+
+  await settings(page)
+  const success = page.locator('table tbody td.mono')
+  await expect(success.first()).toHaveText(/\d/)
+  const dates = await success.allTextContents()
+  await choice(page, 'Deutsch').click()
+  expect(await success.allTextContents()).toEqual(dates)
+  await area(page, 'nav.team').click()
+  await expect(main).toContainText(de['champion.average_profile']!)
+  await resize(app, 960, 600)
+  expect(await cutOff(page)).toEqual([])
+  await shoot(app, page, 'language-champion-de')
+  await main.getByRole('button', { name: de['nav.back']!, exact: true }).click()
+  const list = page.getByRole('region', { name: de['profile.champions']!, exact: true }).filter({ visible: true })
+  await expect(list.getByRole('columnheader', { name: de['stat.games']! })).toBeVisible()
+  expect(await list.locator('tbody th').allInnerTexts()).toEqual(inEnglish)
+  await expect(points).toHaveText(pointsInEnglish)
+  await shoot(app, page, 'language-profile-de')
+  await stop()
+})
+
+test('@spec SET-025.S2 a choice that cannot be kept still changes the texts, and the box says so', async () => {
+  const folder = newFolder()
+  const riot = await startFakeRiot()
+  // A folder where the note is written first, so that the writing fails.
+  mkdirSync(`${noteOf(folder)}.new`)
+  const first = await launch(folder, riot.url)
+  const faults: Error[] = []
+  first.page.on('pageerror', (fault) => faults.push(fault))
+  await connect(first.page)
+  await settings(first.page)
+  await choice(first.page, 'Deutsch').click()
+  await expect(first.page.getByRole('heading', { level: 1, name: de['nav.settings'], exact: true })).toBeVisible()
+  const said = first.page.getByRole('alert').filter({ hasText: de['settings.language.notKept']! })
+  await expect(said).toBeVisible()
+  await choice(first.page, 'English').click()
+  await expect(first.page.getByRole('alert').filter({ hasText: en['settings.language.notKept']! })).toBeVisible()
+  rmdirSync(`${noteOf(folder)}.new`)
+  await choice(first.page, 'Deutsch').click()
+  await expect(said).toHaveCount(0)
+  expect(faults).toEqual([])
+  await first.stop()
+  riot.close()
+})
+
+test('@spec SET-025.S7 without an answer about the language the window is English, not blank', async () => {
+  const folder = newFolder()
+  german(folder)
+  const { app, page, stop } = await launch(folder)
+  await expect(page.getByRole('heading', { level: 1, name: de['setup.title'], exact: true })).toBeVisible()
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('getLanguage')
+    ipcMain.handle('getLanguage', () => Promise.reject(new Error('no answer')))
+  })
+  await page.reload()
+  await expect(page.getByRole('heading', { level: 1, name: en['setup.title'], exact: true })).toBeVisible()
   await stop()
 })

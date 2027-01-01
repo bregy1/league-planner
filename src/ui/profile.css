@@ -510,11 +510,15 @@
   }
   .recent tr {
     display: grid;
-    grid-template: 'result role champion score cs vision when' 'queue queue opponent kda gold account account' / 54px 27px minmax(0, 1fr) 62px 44px 60px 60px;
+    grid-template: 'result role champion score cs vision when' 'queue queue opponent kda gold account account' / 57px 24px minmax(0, 1fr) 62px 44px 60px 60px;
     align-items: center;
     gap: 1px 4px;
     padding: 0 5px 0 0;
     border-bottom: 1px solid var(--line);
+  }
+  /* The German word for the role is longer than the column. */
+  :lang(de) .recent tr {
+    grid-template-columns: 54px 27px minmax(0, 1fr) 62px 44px 60px 60px;
   }
   .recent tbody tr:last-child {
     border-bottom: 0;
@@ -529,7 +533,11 @@
   .gameList .recent tr > :is([data-column='result'], [data-column='queue']) {
     padding-inline-start: 12px;
   }
-  .gameList .recent thead > tr > [data-column='result']:first-child {
+  .gameList .recent thead > tr > [data-column='result'] {
+    padding-inline-start: 4px;
+  }
+  /* The German headings need the room that the first cell otherwise leaves free. */
+  .gameList .recent thead > tr > [data-column='result']:lang(de) {
     padding-inline-start: 4px;
   }
   .recent .champion {

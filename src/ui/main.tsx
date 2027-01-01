@@ -32,7 +32,8 @@ addEventListener('error', ({ error }) => report(error))
 addEventListener('unhandledrejection', ({ reason }) => report(reason))
 
 // Asked before anything is drawn, so that no text shows in another language first. spec: SET-025.S3
-const i18n = await startI18n(await window.api.getLanguage())
+// Without an answer the app goes on in English, its source language, instead of staying blank.
+const i18n = await startI18n(await window.api.getLanguage().catch(() => 'en' as const))
 /** The title of the window, and the language a screen reader speaks. */
 function named() {
   document.title = i18n.t('app.name')

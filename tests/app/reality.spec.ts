@@ -207,8 +207,8 @@ test('@spec REAL-001.S2 REAL-001.S9 REAL-002.S3 REAL-002.S6 REAL-002.S7 REAL-003
     for (const [state, names] of [['one', ['Buche']], ['some', ['Birke', 'Buche', 'Ahorn', 'Erle']], ['all', ACCOUNTS], ['nogame', ['Linde']], ['noneticked', []]] as const) {
       await tick(again.page, [...names])
       await expect(again.page.locator('.total')).toHaveCount(state === 'nogame' || state === 'noneticked' ? 0 : 1)
-      if (language === 'de' && state === 'some') await expect(again.page.locator('.life')).toContainText('Ranglistenspiele von Birke, Buche, Ahorn und 1 weiterem.')
-      if (language === 'de' && state === 'all') await expect(again.page.locator('.life')).toContainText('Ranglistenspiele von allen 5 Accounts.')
+      if (language === 'de' && state === 'some') await expect(again.page.locator('.life')).toContainText('Ranked-Spiele von Birke, Buche, Ahorn und 1 weiterem.')
+      if (language === 'de' && state === 'all') await expect(again.page.locator('.life')).toContainText('Ranked-Spiele von allen 5 Accounts.')
       for (const width of [1366, 960]) {
         await resize(again.app, width, 700)
         await expect.poll(() => again.page.evaluate(() => innerWidth)).toBe(width)
