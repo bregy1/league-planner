@@ -150,6 +150,7 @@ Each slice is one change request and ends in something usable.
 
 - **Page Matches in place of Draft** (boss, 2026-12-28; mockup `matches.html`): two teams, a date, Alpine or Prime League, with or without a draft, any number of games, kept until deleted — next, see `matches.md`
 - More statistics about the games of the team only — later
+- **Matches and teams from the leagues** (boss, 2027-01-01): the next match appears by itself, with the opponent created from the league's page. Possible for the Alpine League; Prime League only with its permission (`../../notes/2027-01-01-league-import.md`) — later
 
 ## SCOUT — Enemy team and comparison
 
