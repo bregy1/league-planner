@@ -190,7 +190,7 @@ test('@spec SET-032.S1 SET-032.S2 SET-032.S3 SET-032.S7 SET-032.S8 each tutorial
   await entry(page, say('nav.docs')).click()
   await expect(topic(page, say('docs.topic.shared'))).toHaveAttribute('aria-pressed', 'true')
   // Who gives the code, where it goes, and what the others see and change.
-  for (const text of ['Whoever looks after the database gives it to you, and you enter it in the settings.', 'Your own team, the enemy teams and the stored games', 'Teams, players, accounts, enemy teams, matches and labels.'])
+  for (const text of ['Whoever looks after the database gives it to you, and you enter it in the settings.', 'Your own team, the enemy teams and the stored games', 'Teams, players, accounts, enemy teams, matches and labels, and the others see it seconds later.'])
     await expect(page.getByRole('main')).toContainText(text)
 })
 

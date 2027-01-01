@@ -191,6 +191,11 @@ async function soloPages(page: Page) {
     if (name === 'Counter pick') await expect(page.locator('.foot')).toContainText('they are averaged', { timeout: 15_000 })
     // They arrive one after the other.
     await expect(page.getByRole('main')).not.toContainText(/public numbers: \d+ of \d+ loaded/, { timeout: 30_000 })
+    // One number after the other for each opponent without an answer. spec: POOL-014
+    if (name === 'Champion pool') {
+      await expect(page.locator('.gaps')).toContainText('they are averaged', { timeout: 15_000 })
+      await expect(page.locator('.gaps')).not.toContainText(/\d+ of \d+ loaded/, { timeout: 45_000 })
+    }
     shown[name] = (await page.getByRole('main').innerText()).replace(/just now|\d+ (seconds?|minutes?) ago/g, 'recently')
     // So that the next look begins the same way (CNTR-006.S5).
     if (name === 'Counter pick') await page.getByRole('button', { name: 'Clear', exact: true }).click()

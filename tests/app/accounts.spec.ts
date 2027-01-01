@@ -361,7 +361,8 @@ test('@spec SET-005.S2 SET-005.S4 the last error of a source is gone as soon as 
   const update = page.getByRole('button', { name: 'Update' })
   riot.down = true
   await update.click()
-  await expect(footer(page)).toContainText('Riot not working')
+  // The stand-in is also Data Dragon.
+  await expect(footer(page)).toContainText(/Riot.* not working/)
   await expect(riotRow).toContainText('fault at the source')
   riot.down = false
   await expect(update).toBeEnabled()
