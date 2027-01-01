@@ -160,6 +160,9 @@
   - **S3** Given a window of 1366 x 768, then the question, the formula and the example of each topic are seen without scrolling.
   - **S4** Given no account, no team and no internet, then the page is complete all the same.
   - **S5** Given the examples, then their champions are real and their players and numbers are marked as invented.
+  - **S6** Given the topic "Lanes", then the example follows one lane from the stored games of two champions to the call on the map, and one line says what a clearly won lane is worth for the game.
+  - **S7** Given the topic "Synergies", then the example follows one pair from its games to "together", and one line says how a pair against a pair is worked out.
+  - **S8** Given "What it does not know" of the lanes, then it names what was tested and did not hold: champions that often win their lane do not win more matches (49 to 51%), and outscaling is a tendency without proof.
 
 ### SET-013 Tables
 - **Status:** approved · **Priority:** MVP · **Since:** CR-0018
@@ -172,6 +175,15 @@
   - **S4** Given "Show all" at a table, then the rest is reached by scrolling inside it.
   - **S5** Given only the keyboard, then every table can be sorted and scrolled, and the sorted column and its direction can be told without colour.
 - **Not for:** the tables of SCR-teams. Cards take their place (CR-0020). The table "Strengths and weaknesses" on SCR-strengths: its groups and their order are what makes it readable, and "Work on this first" above it already names the largest (A-323).
+
+### NFR-PERF-001 Fast switching
+- **Status:** approved · **Priority:** MVP · **Since:** CR-0002
+- **Requirement:** THE SYSTEM SHALL show the new numbers within 200 ms after a change of accounts or filters, with 5,000 stored matches.
+- **Rationale:** Constitution, quality bars.
+- **Scenarios:**
+  - **S1** Given 5,000 stored matches of three accounts, when an account is unticked on SCR-overview, then all numbers are updated within 200 ms on the boss's PC.
+  - **S2** Given the same matches, when a role, a queue or the period is changed on SCR-strengths, then the page is updated within 200 ms.
+  - **S3** Given the same matches, when the page of the most played champion is opened, then it is shown within 200 ms.
 
 ## REMOVED
 

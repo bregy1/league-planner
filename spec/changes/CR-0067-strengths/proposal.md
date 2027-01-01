@@ -24,9 +24,11 @@ What can be said honestly was measured first on the stored matches: `notes/2026-
 ## Other spec updates
 
 - `design/screens.md`: SCR-statistics becomes SCR-strengths; SCR-teams, SCR-profile, SCR-settings, SCR-maths.
-- `product/nfr.md`, NFR-PERF-001.S2: names SCR-strengths.
+- `product/enemy-team-and-comparison.md`, SCOUT-021.S1: names the page Strengths in place of Statistics.
+- `product/overview-and-graphs.md`: the line of screens at the top and the scenarios that name SCR-statistics name SCR-strengths, or go with the page.
 - Mockup: `design/mockups/statistics.html`, blocks A, B, C, D, F and G.
 
 ## History
 
 - 2026-12-31 opened and approved: the boss chose the blocks after the preview, and that older matches are asked again for the kills
+- 2027-01-01 SET-018 keeps its scenarios S6 to S8 of CR-0055, which an earlier delta had left out by mistake; NFR-PERF-001.S2 names SCR-strengths and is part of the delta now. No change of behaviour
