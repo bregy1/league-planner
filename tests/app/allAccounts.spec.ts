@@ -221,6 +221,13 @@ test('@spec STAT-038.S8 STAT-038.S3 a player of a team: their accounts and their
   await expect(names(page)).toHaveText(['Pfeffer', 'Pfefferminz'])
   await expect(cell(page, say('profile.combined.mark', { n: 2 }), 'games')).toHaveText('34')
   await fits(app, page, 'accounts-player')
+  // A queue without a game: the ranks stay, and it says why there are no numbers.
+  await queueTab(page, 'Flex').click()
+  await expect(cell(page, 'Pfefferminz', 'solo')).toHaveText('Emerald III40 LP')
+  await expect(cell(page, say('profile.combined.mark', { n: 2 }), 'games')).toHaveText('–')
+  await expect(page.getByText(say('stat.empty.filtered.title')).filter({ visible: true })).toBeVisible()
+  await expect(matrix(page)).toHaveCount(0)
+  await queueTab(page, 'All').click()
   await resize(app, 1366, 768)
   await tick(page, 'Pfeffer').uncheck()
   await expect(names(page)).toHaveText(['Pfefferminz', 'Pfeffer'])

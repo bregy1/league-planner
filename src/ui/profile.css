@@ -696,6 +696,17 @@
 .sideBySide tfoot .number {
   font-weight: 500;
 }
+/* In two lines where there is no room for one. */
+.sideBySide tfoot .combined {
+  height: auto;
+  min-height: 20px;
+  line-height: 1.25;
+  text-align: start;
+  white-space: normal;
+}
+.sideBySide .combined svg {
+  flex: none;
+}
 .byAccount {
   container-type: inline-size;
   overflow-x: auto;
@@ -757,6 +768,13 @@
 @container (max-width: 780px) {
   .sideBySide .share > span {
     display: none;
+  }
+  .sideBySide :is(td, th) {
+    padding-inline: 5px;
+  }
+  .sideBySide .portrait {
+    width: 18px;
+    height: 18px;
   }
   .byAccount.many .number small {
     display: block;
