@@ -67,5 +67,7 @@ it('ends in the middle of an answer when it is told to', async () => {
     new Response(new ReadableStream({ start: (controller) => init!.signal!.addEventListener('abort', () => controller.error(init!.signal!.reason)) }))
   const asked = getAny(fetch, 'https://a.example/', { signal: stop.signal })
   setTimeout(() => stop.abort(), 20)
-  await expect(asked).rejects.toBe(stop.signal.reason)
+  const failure: unknown = await asked.catch((error: unknown) => error)
+  expect(failure).toBe(stop.signal.reason)
+  expect(failure).toMatchObject({ name: 'AbortError' })
 })

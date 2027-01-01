@@ -305,8 +305,9 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **default:** last four characters of the key with "Replace"; where the data is and what a backup is for, with a button that opens the folder; the own AI; a tick for the page "Statistics"; list of sources with last success, and the last error of those that fail; the buttons to the log file and "Copy for an AI"; "Updates" with the version, the last check and "Check now" (SET-024); notice
   - **checking, loading a version, check failed:** a line below "Check now"; started from the source: a sentence in place of the check
   - **own AI, none connected:** who pays and that nothing is sent without a click; Claude, OpenAI, a program on this PC or "Other", which fills in the address; address, key, "Check and save"; an address without a list of models: a field for the name of the model and "Save without a check"
-  - **own AI connected:** whose it is, address, last four characters of the key, "Replace", "Remove", and the choice of the model, which has no default
-  - **error:** as in SCR-setup; for the own AI in plain words what was refused, and that nothing was stored
+  - **own AI connected:** whose it is, address, last four characters of the key, "Replace", "Remove", and the choice of the model, which has no default; the form for a new key begins with the stored address
+  - **own AI, other address:** a sentence that some makers show their models without a key, so that the first question tests it
+  - **error:** as in SCR-setup; for the own AI in plain words what was refused, and that nothing was stored; a model that was not stored and a removal that did not work are said as well
 
 ### SCR-storage Change storage folder
 - **Purpose:** see the exact new folder and decide what happens to the data.

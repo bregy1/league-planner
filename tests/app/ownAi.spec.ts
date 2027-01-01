@@ -113,6 +113,13 @@ test('@spec ASK-007.S1 ASK-007.S2 ASK-007.S3 ASK-007.S4 ASK-007.S5 ASK-007.S6 an
   await expect(save).toBeDisabled()
   await look(app, page, 'own-ai-empty')
 
+  // Where the list may be public, it says what tests the key. OpenRouter is tested by the app.
+  await address.fill('https://ai.example.com/v1')
+  await expect(own).toContainText(say('ownAi.key.open'))
+  await look(app, page, 'own-ai-other')
+  await address.fill('https://openrouter.ai/api/v1')
+  await expect(own).not.toContainText(say('ownAi.key.open'))
+
   // Only https, but for this PC.
   await address.fill('http://ai.example.com/v1')
   await key.fill(KEY)
@@ -141,8 +148,17 @@ test('@spec ASK-007.S1 ASK-007.S2 ASK-007.S3 ASK-007.S4 ASK-007.S5 ASK-007.S6 an
   await expect(own).toContainText('typed-model')
   await expect(own).toContainText('key ends with 0000')
 
-  // Replaced: the list is offered, and no model is chosen for the player.
+  // spec: ASK-007.S3 — the form begins with the stored address, so that a new key goes to no other maker.
+  const maker = (name: string) => own.getByRole('button', { name: say(`ownAi.maker.${name}`), exact: true })
   await press(page, 'settings.key.replace')
+  await expect(address).toHaveValue(`${ai.url}/bare`)
+  await expect(maker('local')).toHaveAttribute('aria-pressed', 'true')
+  await expect(key).toHaveValue('')
+  await press(page, 'settings.key.cancel')
+  await press(page, 'ownAi.remove')
+  await expect(own.getByRole('status')).toHaveText(say('ownAi.removed'))
+
+  // The list is offered, and no model is chosen for the player.
   await address.fill(`${ai.url}/v1/`)
   await key.fill(KEY)
   await save.click()
@@ -164,12 +180,28 @@ test('@spec ASK-007.S1 ASK-007.S2 ASK-007.S3 ASK-007.S4 ASK-007.S5 ASK-007.S6 an
   expect(files()).toHaveLength(1)
   expect(readFileSync(files()[0]!).includes(KEY)).toBe(false)
 
+  // Replaced with the address as it stands there: the new key goes to the same place.
+  await press(page, 'settings.key.replace')
+  await expect(address).toHaveValue(`${ai.url}/v1`)
+  await key.fill(KEY)
+  ai.asked.length = 0
+  await save.click()
+  await expect(own.getByRole('status')).toHaveText(say('ownAi.saved.model'))
+  expect(ai.asked).toMatchObject([{ path: '/v1/models', authorization: `Bearer ${KEY}` }])
+  await model.selectOption('big-model')
+  await expect(own.getByRole('status')).toContainText('big-model is ready.')
+
   // Without encryption nothing is stored, and what was there stays.
   await app.evaluate(({ safeStorage }) => {
     safeStorage.isEncryptionAvailable = () => false
   })
+  await model.selectOption('small-model')
+  await expect(own.getByRole('alert')).toHaveText(say('ownAi.problem.notStored'))
+  await expect(own.getByRole('status')).toHaveText('')
+  await expect(model).toHaveValue('big-model')
+  await look(app, page, 'own-ai-not-stored')
   await press(page, 'settings.key.replace')
-  await address.fill(`${ai.url}/v1`)
+  await expect(own.getByRole('alert')).toHaveCount(0)
   await key.fill(KEY)
   await save.click()
   await expect(own.getByRole('alert')).toHaveText(say('ownAi.problem.notStored'))
@@ -178,8 +210,30 @@ test('@spec ASK-007.S1 ASK-007.S2 ASK-007.S3 ASK-007.S4 ASK-007.S5 ASK-007.S6 an
   })
   await press(page, 'settings.key.cancel')
 
+  // Another program holds the file: it is still there, and the page does not claim otherwise.
+  const holdFile = (held: boolean) =>
+    app.evaluate((_electron, held) => {
+      const fs = process.getBuiltinModule('node:fs')
+      const world = globalThis as { remove?: typeof fs.rmSync }
+      const remove = (world.remove ??= fs.rmSync)
+      fs.rmSync = (path, options) => {
+        if (held && String(path).endsWith('own-ai.bin')) throw Object.assign(new Error('A fault made by the test'), { code: 'EPERM' })
+        remove(path, options)
+      }
+      process.getBuiltinModule('node:module').syncBuiltinESMExports()
+    }, held)
+  await holdFile(true)
+  await press(page, 'ownAi.remove')
+  await expect(own.getByRole('alert')).toHaveText(say('ownAi.notRemoved'))
+  await expect(own.getByRole('status')).toHaveText('')
+  await expect(own).toContainText('key ends with 7f3a')
+  expect(files()).toHaveLength(1)
+  await look(app, page, 'own-ai-not-removed')
+  await holdFile(false)
+
   await press(page, 'ownAi.remove')
   await expect(own.getByRole('status')).toHaveText(say('ownAi.removed'))
+  await expect(own.getByRole('alert')).toHaveCount(0)
   await expect(address).toBeVisible()
   await expect(own).not.toContainText('7f3a')
   expect(files()).toEqual([])

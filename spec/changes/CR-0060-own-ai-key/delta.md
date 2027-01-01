@@ -8,10 +8,10 @@
 - **Rationale:** The boss, 2026-12-31: "we never do a shared AI. User has to provide itself."
 - **Scenarios:**
   - **S1** Given the section "Own AI" in the settings, then Claude, OpenAI, a program on this PC (such as Ollama) and "Other" can be chosen; the first three fill in the address, and a sentence says that the player pays the maker of the AI and that nothing is sent without a click.
-  - **S2** Given "Check and save", then the app asks the address for its list of models with this key, and stores everything only when the key is accepted; the models of the answer are offered for the choice. When the address has no such list, it says so and saves on a second click.
-  - **S3** Given a stored key, then only its last four characters are shown, and it can be replaced or removed; removed, everything about the AI is gone from the PC.
+  - **S2** Given "Check and save", then the app asks the address for its list of models with this key, and stores everything only when the key is accepted; the models of the answer are offered for the choice. When the address has no such list, it says so and saves on a second click. OpenRouter shows its list to everybody, so the key is tested there at the address for that; at every other address that is not known, a sentence says that the first question may be what tests the key.
+  - **S3** Given a stored key, then only its last four characters are shown, and it can be replaced or removed; the form for a new one begins with the stored address. Removed, everything about the AI is gone from the PC; when that did not work, the page says so.
   - **S4** Given an address that does not begin with https, then it is refused, except on this PC (localhost, 127.0.0.1); a program on this PC needs no key.
-  - **S5** Given encryption is not available on the PC, then nothing is stored, and the page says so.
+  - **S5** Given encryption is not available on the PC, then nothing is stored, and the page says so, also for the choice of a model.
   - **S6** Given the log, an exported file or the data file, then the key is in none of them.
 - **Depends on:** NFR-SEC-001
 
