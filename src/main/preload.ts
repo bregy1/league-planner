@@ -33,6 +33,7 @@ const api: Api = {
   getSeasons: (of) => ipcRenderer.invoke('getSeasons', of ?? null),
   getProfile: (playerId) => ipcRenderer.invoke('getProfile', playerId),
   getPool: () => ipcRenderer.invoke('getPool'),
+  getGaps: (role) => ipcRenderer.invoke('getGaps', role),
   getChampions: () => ipcRenderer.invoke('getChampions'),
   getPlayedIn: () => ipcRenderer.invoke('getPlayedIn'),
   rateChampion: (championId, rating) => ipcRenderer.invoke('rateChampion', championId, rating),

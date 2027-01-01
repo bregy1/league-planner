@@ -42,6 +42,8 @@ interface Parts {
   clock: Clock
   /** Which champions need numbers now, the most important first. */
   wanted(strength: Strengths): Promise<Wanted[]>
+  /** Whose numbers the box about the opponents of a lane without an answer needs, the most important first. spec: POOL-016 */
+  gaps?(role: Role, strength: Strengths): Promise<Wanted[]>
   /** Whose pairs are loaded after the counters, the most important first. spec: SYN-003.S1 */
   partners?(strength: Strengths): Promise<WantedPartner[]>
   /** Called before the first pairs of a newer patch take the place of those of this one. spec: SYN-013.S2 */
@@ -68,7 +70,7 @@ export async function silentSources(store: Pick<Store, 'sources'>, clock: Clock)
 }
 
 /** spec: CNTR-001, CNTR-002, CNTR-012 — one request at a time, over both sources together. */
-export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, partners = async () => [], patchOver = async () => {}, changed }: Parts) {
+export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, gaps = async () => [], partners = async () => [], patchOver = async () => {}, changed }: Parts) {
   let stop: AbortController | undefined
   /** The counters are what pages and the other loaders wait for; the pairs come after them. */
   let phase: 'counters' | 'pairs' | null = null
@@ -86,7 +88,7 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, part
   let again = false
   /** The enemy somebody is waiting for. spec: CNTR-001.S6 */
   let opened: Wanted | undefined
-  /** What the page in front wants besides, and the champions that were clicked on it. spec: CNTR-018, SYN-012.S6 */
+  /** What the page in front wants besides, and the champions that were clicked on it. spec: CNTR-018, SYN-012.S6, POOL-016 */
   let wish: PageWish | null = null
   let clicked: number[] = []
   /** Whose counters are being asked for. */
@@ -344,13 +346,25 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, part
         return { championId, role }
       }
 
+      let asked: { role: Role; at: number; list: Wanted[] } | undefined
+      /** spec: POOL-016.S1 — after the own ones. Worked out again after every answer, because it may have closed a gap. */
+      async function fromGaps(): Promise<Wanted | undefined> {
+        if (wish?.kind !== 'gaps') return undefined
+        const { role } = wish
+        if (asked?.role !== role || asked.at !== lastSentAt) asked = { role, at: lastSentAt, list: await gaps(role, strength) }
+        const left = asked.list.filter(({ championId }) => listed.has(championId) && !seen.has(`${championId} ${role}`))
+        const next = left.find(({ championId }) => !there.has(`${championId} ${role}`)) ?? left[0]
+        if (next) seen.add(`${next.championId} ${role}`)
+        return next
+      }
+
       const queue = await wanted(strength)
       for (;;) {
         const first = opened
         const open = wish
         const onPage = first ? undefined : fromClick()
         const own = first ?? (onPage ? undefined : queue.shift())
-        const next = own ?? onPage ?? fromLane()
+        const next = own ?? onPage ?? fromLane() ?? (await fromGaps())
         if (!next) break
         // spec: CNTR-018.S2 — what the page wanted is dropped with the page.
         inTurn = next
@@ -425,7 +439,7 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, part
     },
     /**
      * What the page in front wants loaded, until it wants something else or, with null, nothing more. What was not asked
-     * for by then is dropped. spec: CNTR-018.S2, SYN-012.S6
+     * for by then is dropped. spec: CNTR-018.S2, SYN-012.S6, POOL-016.S2
      */
     want(next: PageWish | null): void {
       wish = next

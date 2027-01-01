@@ -5,6 +5,7 @@ import type { StrengthsPage, TeamStrengths } from './strengths'
 import type { StrongPage, StrongQuery } from './strong'
 import type { AnswersPage, AnswersQuery, DuoQueue, DuosPage, LaneId, PairsPage, PairsQuery, RulesPage } from './synergy'
 import type { TeamCheck } from './teamCheck'
+import type { GapsAnswer } from './gaps'
 import type { Labelled, NameProblem } from './labels'
 import type { Mode, QueueName, RankQueue, Role } from './match'
 import type { RegionId } from './regions'
@@ -769,8 +770,8 @@ export const SCREENS = [
 ] as const
 export type Screen = (typeof SCREENS)[number]
 
-/** What the page in front wants loaded until it is left: the most played champions of a role. spec: CNTR-018, SYN-012.S6 */
-export type PageWish = { kind: 'lane'; role: Role } | { kind: 'pairs'; lane: LaneId }
+/** What the page in front wants loaded until it is left: the most played champions of a role, or those without an answer. spec: CNTR-018, SYN-012.S6, POOL-016 */
+export type PageWish = { kind: 'lane'; role: Role } | { kind: 'pairs'; lane: LaneId } | { kind: 'gaps'; role: Role }
 
 export interface Api {
   getState(): Promise<AppState>
@@ -825,6 +826,8 @@ export interface Api {
   getProfile(playerId: string): Promise<Profile | null>
   /** All games of the ticked accounts; the filters of other pages do not count (POOL-001.S4). */
   getPool(): Promise<ChampionPool>
+  /** Null: the lane played most lately. spec: POOL-014, POOL-015 */
+  getGaps(role: Role | null): Promise<GapsAnswer>
   /** Every champion of the game by name, for the learning plan. */
   getChampions(): Promise<Champion[]>
   /** The champions played in each role by everybody, the most played first. Empty while nothing was loaded. */

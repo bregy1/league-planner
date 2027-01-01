@@ -272,6 +272,8 @@ export interface Store {
   publicValues(championIds: number[]): Promise<StoredValue[]>
   /** What the sources say about this champion in this role against its lane opponents, and about them against it. */
   valuesAround(championId: number, role: Role): Promise<StoredValue[]>
+  /** What they say about every pair of this lane. */
+  valuesIn(role: Role): Promise<StoredValue[]>
   championStats(): Promise<ChampionStat[]>
   /** spec: SYN-012, SYN-013 — of every patch that was loaded. */
   championTiers(): Promise<ChampionTier[]>
@@ -1471,6 +1473,7 @@ function createStore(sqlite: Database.Database): Store {
     publicValues: async (championIds) => matchupValues(and(inArray(matchupStat.championId, championIds), inLaneOnly)),
     valuesAround: async (championId, role) =>
       matchupValues(and(eq(matchupStat.role, role), inLaneOnly, or(eq(matchupStat.championId, championId), eq(matchupStat.opponentId, championId)))),
+    valuesIn: async (role) => matchupValues(and(eq(matchupStat.role, role), inLaneOnly)),
     async championStats() {
       const { role, championId, games, wins } = championStat
       return db.select({ role, championId, games, wins }).from(championStat).all()

@@ -21,6 +21,8 @@ export const poolInputs = {
   rateChampion: z.tuple([championId, z.number().int().min(1).max(5).nullable()]),
   setPoolStatus: z.tuple([championId, z.enum(POOL_STATUSES).nullable()]),
   addToPool: z.tuple([championId, z.enum(ADDED_STATUSES), z.enum(ROLES)]),
+  /** spec: POOL-014.S6 */
+  getGaps: z.tuple([z.enum(ROLES).nullable()]),
   savePlan: z.tuple([championId, z.number().int().min(GOAL.least).max(GOAL.most), z.string().max(NOTE_LENGTH)]),
 }
 
@@ -39,10 +41,10 @@ export const counterInputs = {
       .max(ROLES.length)
       .refine((picks) => new Set(picks.map(({ role }) => role)).size === picks.length),
   ]),
-  /** spec: CNTR-018, SYN-012.S6 */
+  /** spec: CNTR-018, SYN-012.S6, POOL-016 */
   wantOnPage: z.tuple([
     z
-      .discriminatedUnion('kind', [z.strictObject({ kind: z.literal('lane'), role: z.enum(ROLES) }), z.strictObject({ kind: z.literal('pairs'), lane: z.enum(LANE_IDS as [LaneId, ...LaneId[]]) })])
+      .discriminatedUnion('kind', [z.strictObject({ kind: z.enum(['lane', 'gaps']), role: z.enum(ROLES) }), z.strictObject({ kind: z.literal('pairs'), lane: z.enum(LANE_IDS as [LaneId, ...LaneId[]]) })])
       .nullable(),
   ]),
   loadChampion: z.tuple([championId]),
