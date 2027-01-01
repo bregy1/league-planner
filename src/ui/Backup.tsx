@@ -110,7 +110,8 @@ export function BringBack({ locale, aiWriting, from, focus = false }: BackProps)
   }
 
   function closed() {
-    void window.api.discardSavedFile()
+    // Named, because the dialog may say so only when the next look has begun.
+    if (found?.ok) void window.api.discardSavedFile(found.token)
     setFound(null)
   }
 

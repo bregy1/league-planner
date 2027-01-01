@@ -546,8 +546,8 @@ export type RestoreResult =
 
 export type AppState =
   /** `standard` as in `storage` below. */
-  /** `kept`: the file with the data of before, when bringing a file back left it under no name of its own (SET-027.S6). */
-  | { kind: 'dataProblem'; problem: DataProblem; file: string; kept?: string; standard: boolean; locale: string }
+  /** `previous`: a complete copy of the previous data, offered beside damaged data (SET-027.S6). */
+  | { kind: 'dataProblem'; problem: DataProblem; file: string; previous?: { file: string; changedAt: number }; standard: boolean; locale: string }
   /** `locale` is the regional format of Windows, for dates and numbers. It is not the language. */
   | {
       kind: 'ready'
@@ -919,7 +919,9 @@ export interface Api {
   /** Puts the data of the file that was chosen last in the place of the present data. */
   bringBack(token: number): Promise<RestoreResult>
   /** The chosen file is not wanted. */
-  discardSavedFile(): Promise<void>
+  discardSavedFile(token: number): Promise<void>
+  /** Only where the page about damaged data offers it. The screens cannot name a file. */
+  usePreviousData(): Promise<void>
   /** Looks for the data again after a problem (SET-011.S2). */
   tryAgain(): Promise<void>
   /** Shows the log file in the file manager (SET-014.S2). */

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, chmodSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { copyFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -442,33 +442,68 @@ describe('moving the data of before a file was brought back (A-334)', () => {
     expect(await names()).toEqual(['Player'])
   })
 
-  const taken: [string, string, string[]][] = [
-    ['such a file', BEFORE, [BEFORE]],
-    ['such a file, and there is only the copy of a power cut', BEFORE, [HELD]],
-    ['the copy of a power cut', HELD, [BEFORE]],
-    ['the log of such a file', `${BEFORE}-wal`, [BEFORE]],
-  ]
-  it.each(taken)('@spec SET-010.S4 leaves both as they are when the new folder already has %s', async (_name, there, here) => {
+  /** The names beside the data in a folder, with the time in them taken out. */
+  const kinds = (folder: string) => others(folder).map((name) => name.replace(/-\d{6,}/g, '-TIME'))
+  const contents = (folder: string) => others(folder).map((name) => read(folder, name)).sort()
+  const ASIDE = 'planner-not-opened-1700000000000.sqlite'
+
+  it('@spec SET-010.S1 takes every earlier state along, each with its logs', async () => {
     await fill(home)
-    mkdirSync(to())
-    put(to(), there, 'of the new folder')
-    for (const name of here) put(home, name, 'of the old folder')
-    expect(await change(to(), 'move')).toEqual({ ok: true, leftOver: home })
-    expect(others(to())).toEqual([there])
-    expect(read(to(), there)).toBe('of the new folder')
-    expect(others(home)).toEqual(here)
-    expect(read(home, here[0]!)).toBe('of the old folder')
-    expect(createLocation(home).read()).toBe(to())
-    expect(await names()).toEqual(['Player'])
+    const own = [BEFORE, `${BEFORE}-wal`, HELD, 'planner-before-restore-1700000000000.sqlite', ASIDE, `${ASIDE}-wal`, `${ASIDE}-journal`]
+    for (const name of own) put(home, name)
+    expect(await change(to(), 'move')).toEqual({ ok: true, leftOver: null })
+    expect(others(to())).toEqual([...own].sort())
+    for (const name of own) expect(read(to(), name)).toBe(name)
+    expect(others(home)).toEqual([])
   })
 
-  it('@spec SET-010.S1 leaves it where it is when a log beside it holds more than the file', async () => {
+  it.each([
+    ['the usual copy', BEFORE, 'planner-before-restore-TIME.sqlite'],
+    ['the copy of a power cut', HELD, BEFORE],
+    ['a file that did not open', ASIDE, 'planner-not-opened-TIME-TIME.sqlite'],
+  ])('@spec SET-010.S4 gives %s a free name when the new folder has one of its name, and writes over nothing', async (_name, name, free) => {
     await fill(home)
+    mkdirSync(to())
+    put(to(), name, 'of the new folder')
+    put(home, name, 'of the old folder')
+    put(home, `${name}-wal`, 'its log')
+    expect(await change(to(), 'move')).toEqual({ ok: true, leftOver: null })
+    expect(read(to(), name)).toBe('of the new folder')
+    expect(kinds(to()).sort()).toEqual([name.replace(/-\d{6,}/g, '-TIME'), free, `${free}-wal`].sort())
+    expect(contents(to())).toEqual(['its log', 'of the new folder', 'of the old folder'])
+    expect(others(home)).toEqual([])
+  })
+
+  it('@spec SET-010.S4 does not give two files the same free name', async () => {
+    await fill(home)
+    mkdirSync(to())
+    put(to(), HELD, 'of the new folder')
+    put(home, BEFORE, 'the usual copy')
+    put(home, HELD, 'the waiting copy')
+    expect(await change(to(), 'move')).toEqual({ ok: true, leftOver: null })
+    expect(contents(to())).toEqual(['of the new folder', 'the usual copy', 'the waiting copy'])
+  })
+
+  it('@spec SET-010.S4 does not give a copy the name beside which a log of another lies', async () => {
+    await fill(home)
+    mkdirSync(to())
+    put(to(), `${BEFORE}-wal`, 'of the new folder')
+    put(home, BEFORE, 'of the old folder')
+    expect(await change(to(), 'move')).toEqual({ ok: true, leftOver: null })
+    expect(kinds(to()).sort()).toEqual(['planner-before-restore-TIME.sqlite', `${BEFORE}-wal`])
+    expect(read(to(), `${BEFORE}-wal`)).toBe('of the new folder')
+  })
+
+  it('@spec SET-010.S1 moves files that are protected against writing', async () => {
+    await fill(home)
+    await close()
     put(home, BEFORE)
-    put(home, `${BEFORE}-wal`, 'not yet in the file')
-    expect(await change(to(), 'move')).toEqual({ ok: true, leftOver: home })
-    expect(others(to())).toEqual([])
-    expect(others(home)).toEqual([BEFORE, `${BEFORE}-wal`])
+    put(home, ASIDE)
+    for (const name of [BEFORE, ASIDE, 'pictures/64.png']) chmodSync(join(home, name), 0o444)
+    expect(await change(to(), 'move')).toEqual({ ok: true, leftOver: null })
+    expect(others(to())).toEqual([BEFORE, ASIDE].sort())
+    expect(others(home)).toEqual([])
+    expect(await names()).toEqual(['Player'])
   })
 
   it('@spec SET-010.S3 leaves it with the old data when the player starts empty', async () => {

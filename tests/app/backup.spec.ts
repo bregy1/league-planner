@@ -157,6 +157,7 @@ test('@spec SET-026.S1 SET-026.S2 SET-026.S5 all data is saved as one file, and 
   await expect(saveButton(page)).toBeFocused()
   await expect(box(page)).not.toContainText('Saved')
   await expect(box(page)).not.toContainText('Saving')
+  await expect(box(page).getByRole('alert')).toHaveCount(0)
   expect(readdirSync(drive)).toEqual([])
   const today = new Date()
   const day = [today.getFullYear(), today.getMonth() + 1, today.getDate()].map((part) => String(part).padStart(2, '0')).join('-')
@@ -435,6 +436,45 @@ test('@spec SET-027.S9 a new PC with a key and no data brings the file back from
   expect(existsSync(join(folder, BEFORE))).toBe(true)
 })
 
+for (const [name, broken] of [
+  ['the window to choose the place does not open', 'dialog'],
+  ['Documents cannot be found', 'path'],
+] as const) {
+  test(`@spec SET-026.S4 says that saving failed when ${name}, and the app can still be closed`, async () => {
+    const { app, page } = await startWithData('Rowan', 2)
+    await settings(page)
+    await app.evaluate(({ app, dialog }, broken) => {
+      const fault = () => {
+        throw new Error('A fault made by the test')
+      }
+      if (broken === 'path') app.getPath = fault
+      else dialog.showSaveDialog = async () => fault()
+    }, broken)
+    await saveButton(page).click()
+    await expect(box(page).getByRole('alert')).toBeVisible()
+    await expect(box(page)).not.toContainText('Saving')
+    // Playwright would wait for ever if the app still held on to a saving.
+    await app.close()
+  })
+}
+
+test('@spec SET-027.S8 a dialog that says late that it was closed does not throw away the next choice', async () => {
+  const file = await savedElsewhere()
+  const { app, page } = await startWithData('Rowan', 2)
+  await settings(page)
+  await willOpen(app, file)
+  await backButton(page).click()
+  await expect(question(page).getByRole('button', { name: 'Bring back', exact: true })).toBeVisible()
+  // Closed and asked for again in one go: the dialog says only afterwards that it was closed.
+  await page.evaluate(() => {
+    document.querySelector('dialog')!.close()
+    const buttons = [...document.querySelectorAll('button')]
+    buttons.find((button) => button.textContent === 'Bring a saved file back')!.click()
+  })
+  await confirm(page)
+  await expect(box(page)).toContainText('The saved file is back.')
+})
+
 test('@spec SET-027.S1 a file that was chosen before and is read late does not take the place of the one shown', async () => {
   const first = await savedElsewhere()
   const other = await startWithData('Quick', 2, newFolder())
@@ -462,7 +502,7 @@ test('@spec SET-027.S1 a file that was chosen before and is read late does not t
   expect(ownFiles(folder)).toEqual([BEFORE, 'planner.sqlite'])
 })
 
-test('@spec SET-027.S6 when the old data cannot be put back, the app uses the file and names the old data', async () => {
+test('@spec SET-027.S6 when the previous data cannot be given a name, the app uses the file and says which one it is', async () => {
   const file = await savedElsewhere()
   const { app, page } = await startWithData('Rowan', 2)
   await settings(page)
@@ -482,7 +522,7 @@ test('@spec SET-027.S6 when the old data cannot be put back, the app uses the fi
   expect(namesIn(join(folder, BEFORE))).toEqual(['Rowan'])
 })
 
-test('@spec SET-027.S6 when neither works, the page names the old data, and "Try again" brings it back', async () => {
+test('@spec SET-027.S6 when neither works, the page offers the previous data, and only that button puts it in use', async () => {
   const file = await savedElsewhere()
   const { app, page } = await startWithData('Rowan', 2)
   await settings(page)
@@ -493,10 +533,14 @@ test('@spec SET-027.S6 when neither works, the page names the old data, and "Try
   await confirm(page)
   const alert = page.getByRole('main').getByRole('alert').first()
   await expect(alert).toContainText('Your data cannot be opened', { timeout: 10_000 })
-  await expect(alert).toContainText('Your previous data is complete in this file.')
+  await expect(alert).toContainText('Your previous data is in this file, last changed')
   await expect(alert).toContainText(join(folder, HELD))
   await renames(app, {})
   await page.getByRole('button', { name: 'Try again' }).click()
+  await page.evaluate(() => window.api.getState())
+  await expect(alert).toContainText(join(folder, HELD))
+  expect(ownFiles(folder)).toEqual([HELD, 'planner.sqlite'])
+  await page.getByRole('button', { name: 'Use the previous data' }).click()
   await expect(page.getByRole('contentinfo')).toContainText('2 matches stored')
   await expect(page.getByRole('navigation')).toContainText('Rowan')
   expect(ownFiles(folder)).toEqual([expect.stringMatching(/^planner-not-opened-\d+\.sqlite$/), 'planner.sqlite'])

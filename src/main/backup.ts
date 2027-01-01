@@ -7,7 +7,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 import type { BackupNumbers, BackupSide, DataProblem, RestoreProblem, RestoreResult, SaveResult } from '../core/types'
 import { examine, openStore, type Store } from '../data/store'
 import { logError, logWord } from './log'
-import { attempt, beforeRestore, flush, hashOf, hasLog, heldFiles, reasonOf, sameFolder, SIDES, STAGED, tryToWrite, whereIs } from './storage'
+import { attempt, beforeRestore, flush, freeName, hashOf, hasLog, heldFiles, reasonOf, sameFolder, SIDES, STAGED, tryToWrite, whereIs } from './storage'
 
 const removeSides = async (file: string) => {
   for (const end of SIDES) await rm(file + end, { force: true })
@@ -183,7 +183,7 @@ export function createLooks() {
       logError('storage', error)
     }
   }
-  function discard(): void {
+  function end(): void {
     newest++
     const old = kept
     kept = null
@@ -191,12 +191,16 @@ export function createLooks() {
   }
   /** The number of a new look. */
   function begin(): number {
-    discard()
+    end()
     return newest
   }
   return {
-    discard,
+    end,
     begin,
+    /** The dialog with this number was closed. It may say so late, when a newer look has begun: then this does nothing. */
+    discard(token: number): void {
+      if (token === newest) end()
+    },
     async look(input: Looking, token = begin()): Promise<(Looked & { token: number }) | null> {
       if (token !== newest) return null
       const result = await lookAtSaved(input)
@@ -217,36 +221,40 @@ export function createLooks() {
   }
 }
 
-/** Gives a complete copy of the data of before its name, or removes it when the data was never replaced. */
+/** Gives a complete copy of the previous data that waits for its name one, never over a file that is there. */
 function keepHeld(data: string): void {
   const { held } = heldFiles(data)
   if (!existsSync(held) || !existsSync(data)) return
-  if (readFileSync(held).equals(readFileSync(data))) return persistNow(() => rmSync(held))
-  persistNow(() => {
-    for (const end of SIDES) rmSync(beforeRestore(data) + end, { force: true })
-    renameSync(held, beforeRestore(data))
-  })
-}
-
-/** Out of the way under a name of its own, never written over and never deleted. spec: SET-008 */
-function setAside(data: string): void {
-  const aside = join(dirname(data), `planner-not-opened-${Date.now()}.sqlite`)
-  // The file before its logs: without it they are not taken for data.
-  for (const end of ['', ...SIDES]) if (existsSync(data + end)) persistNow(() => renameSync(data + end, aside + end))
-}
-
-/** Puts the complete copy of the data of before in the place of the data. False when there is none or it cannot be done. */
-function putBack(data: string): boolean {
-  const { held } = heldFiles(data)
-  if (!existsSync(held)) return false
+  const place = beforeRestore(data)
   try {
-    setAside(data)
-    persistNow(() => renameSync(held, data))
-    return true
-  } catch (error) {
-    logError('storage', error)
-    return false
+    persistNow(() => renameSync(held, freeName(place)))
+  } catch {
+    persistNow(() => renameSync(held, freeName(place, true)))
   }
+}
+
+/** Out of the way under a name of its own with its logs, or not at all. Never written over or deleted. spec: SET-008 */
+function setAside(data: string): void {
+  const aside = freeName(join(dirname(data), 'planner-not-opened.sqlite'), true)
+  const moved: string[] = []
+  try {
+    for (const end of ['', ...SIDES]) {
+      if (!existsSync(data + end)) continue
+      persistNow(() => renameSync(data + end, aside + end))
+      moved.push(end)
+    }
+  } catch (error) {
+    for (const end of moved.reverse()) persistNow(() => renameSync(aside + end, data + end))
+    throw error
+  }
+}
+
+/** spec: SET-027.S6 — only on the player's click, or when there is no data file at all. */
+export function usePrevious(data: string): void {
+  const { held } = heldFiles(data)
+  if (!existsSync(held)) return
+  setAside(data)
+  persistNow(() => renameSync(held, data))
 }
 
 /** At the start, before the data is opened: clears up after a run that was cut off while it brought a file back. */
@@ -260,7 +268,7 @@ export function tidyRestore(data: string): void {
     }
     if (!existsSync(held)) return
     // A drive that does not rename in one step can be cut off with no data file at all.
-    if (!existsSync(data)) putBack(data)
+    if (!existsSync(data)) usePrevious(data)
     // The data was never replaced.
     else if (readFileSync(held).equals(readFileSync(data))) persistNow(() => rmSync(held))
   } catch (error) {
@@ -268,16 +276,12 @@ export function tidyRestore(data: string): void {
   }
 }
 
-/**
- * spec: SET-027.S6 — opens the data at the start and after "Try again". While a copy of before is still waiting for its
- * name: data that opens gives it its name; data that does not open gives way to it, unless it is from a newer version.
- */
+/** spec: SET-027.S6 — opens the data at the start and after "Try again". Data that does not open is left as it is. */
 export function openTidied(data: string, open: () => DataProblem | null): DataProblem | null {
   tidyRestore(data)
   // It could not be put back just now: opening would start with empty data where a missing file may be a first start.
   if (!existsSync(data) && existsSync(heldFiles(data).held)) return 'blocked'
-  let problem = open()
-  if (problem !== null && problem !== 'newer' && putBack(data)) problem = open()
+  const problem = open()
   if (problem === null) {
     try {
       keepHeld(data)
@@ -306,8 +310,7 @@ interface Restoring {
 
 /**
  * spec: SET-027 — safe in this order: the data file is only ever replaced by one rename of a complete, checked file, and
- * only after a complete copy of it is beside it; that copy takes the place of an earlier one last, when the new data is
- * open. So after a failure or a power cut the old or the new data is in use, and the other one is still there.
+ * only after a complete copy of it is beside it; that copy gets its name last, when the new data is open. So after a failure or a power cut the old or the new data is in use, and the other one is still there.
  */
 export async function restoreData({ data, staged, close, open, reopen, copy = copyFile, move = rename, pause = wait }: Restoring): Promise<RestoreResult> {
   const { part, held } = heldFiles(data)
@@ -338,11 +341,27 @@ export async function restoreData({ data, staged, close, open, reopen, copy = co
       logWord('storage', problem)
       return await giveUp(problem)
     }
-    await cleared(() => removeSides(beforeRestore(data)))
-    await renamed(held, beforeRestore(data))
-    return { ok: true, kept: basename(beforeRestore(data)) }
+    return { ok: true, kept: await nameHeld(true) }
   } catch (error) {
     return await giveUp(why(error))
+  }
+
+  /**
+   * Returns the name the copy of the previous data has then. Only after a restore that worked does it take the place of an
+   * earlier one (SET-027.S3), and not when that one has a log that holds something.
+   */
+  async function nameHeld(replace: boolean): Promise<string> {
+    const place = beforeRestore(data)
+    const taken = async () => {
+      await cleared(() => removeSides(place))
+      await renamed(held, place)
+    }
+    if (replace && !hasLog(place) && (await attempt(taken))) return basename(place)
+    for (const timed of [false, true]) {
+      const other = freeName(place, timed)
+      if (await attempt(() => renamed(held, other))) return basename(other)
+    }
+    return basename(held)
   }
 
   /** Puts the data of before back in use, and says what came of it. */
@@ -362,6 +381,6 @@ export async function restoreData({ data, staged, close, open, reopen, copy = co
     if (closed) await attempt(() => (problem = reopen()))
     if (!switched) return { ok: false, reason }
     // The old data could not be put back. With the new data open, the app goes on with it.
-    return problem === null ? { ok: true, kept: basename(held) } : { ok: false, reason: 'stuck' }
+    return problem === null ? { ok: true, kept: await nameHeld(false) } : { ok: false, reason: 'stuck' }
   }
 }

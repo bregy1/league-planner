@@ -1,9 +1,10 @@
 import { useTranslation } from 'react-i18next'
 import type { AppState } from '../../core/types'
 import { StorageFolder } from '../StorageFolder'
+import { dateTime } from '../time'
 
 /** spec: SET-008, SET-011 */
-export function DataProblem({ problem, file, kept, standard, locale }: Extract<AppState, { kind: 'dataProblem' }>) {
+export function DataProblem({ problem, file, previous, standard, locale }: Extract<AppState, { kind: 'dataProblem' }>) {
   const { t } = useTranslation()
   return (
     <main className="alone">
@@ -16,15 +17,22 @@ export function DataProblem({ problem, file, kept, standard, locale }: Extract<A
           </p>
           {problem !== 'missing' && <p className="hint">{t('data.help')}</p>}
           {/* spec: SET-027.S6 */}
-          {kept && (
+          {previous && (
             <p>
-              {t('data.kept')} <code className="path">{kept}</code>
+              {t('data.previous', { when: dateTime(locale, previous.changedAt) })} <code className="path">{previous.file}</code>
             </p>
           )}
         </section>
-        <button className="primary" type="button" onClick={() => void window.api.tryAgain()}>
-          {t('data.tryAgain')}
-        </button>
+        <div className="row">
+          <button className="primary" type="button" onClick={() => void window.api.tryAgain()}>
+            {t('data.tryAgain')}
+          </button>
+          {previous && (
+            <button type="button" onClick={() => void window.api.usePreviousData()}>
+              {t('data.usePrevious')}
+            </button>
+          )}
+        </div>
         <StorageFolder standard={standard} locale={locale} aiWriting={false} />
       </div>
     </main>
