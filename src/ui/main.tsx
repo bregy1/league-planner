@@ -7,6 +7,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { I18nextProvider } from 'react-i18next'
 import { App } from './App'
+import { tellShown } from './useShowing'
 import { startI18n } from './i18n'
 import './style.css'
 import './teams.css'
@@ -46,6 +47,9 @@ function named() {
 }
 named()
 i18n.on('languageChanged', named)
+
+// Before this page was loaded anew, something else may have been open.
+tellShown()
 
 createRoot(document.getElementById('root')!, {
   // Nothing catches it, so React takes the whole page away: the page has crashed. spec: SET-016

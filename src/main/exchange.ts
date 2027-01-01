@@ -1,6 +1,8 @@
-// When this app and the shared database give and take. What they exchange is in the parts. spec: TEAM-004, TEAM-011
+// When this app and the shared database give and take everything. What they exchange is in the parts, and what was entered by hand
+// goes sooner, with the short look (shortLook.ts). spec: TEAM-004, TEAM-011
 import type { Clock } from '../sources/limiter'
 import { logError } from './log'
+import type { ShortLook } from './shortLook'
 import type { SharedSession, SharingService } from './sharing'
 
 /** Something that is exchanged, such as the matches, or what was entered by hand. */
@@ -16,8 +18,6 @@ export interface ExchangePart {
 const MINUTE = 60_000
 /** spec: TEAM-011 */
 const EVERY = 10 * MINUTE
-/** What was entered by hand goes this long after the last change, so that a form or a draft goes as one. */
-const AFTER_ENTERED = 30_000
 /** While this app loads something that the others wait for, and says so. */
 const WHILE_HOLDING = 5 * MINUTE
 /** After each fault in a row the next try waits longer. spec: TEAM-011.S4 */
@@ -33,6 +33,8 @@ interface Parts {
   /** Whether an account is known here of which nothing was taken yet. */
   isAnybodyNew(): Promise<boolean>
   agreed?: Agreed
+  /** The short look, which never runs at the same time. */
+  shortLook: Pick<ShortLook, 'giveWay' | 'begin'>
   changed(): void
 }
 
@@ -60,7 +62,7 @@ export async function untilReady(ready: Ready | undefined, signal: AbortSignal, 
   signal.throwIfAborted()
 }
 
-export function createExchange({ sharing, parts, clock, isUsed, isAnybodyNew, agreed, changed }: Parts) {
+export function createExchange({ sharing, parts, clock, isUsed, isAnybodyNew, agreed, shortLook, changed }: Parts) {
   /** When the last one began, whatever came of it. */
   let triedAt: number | null = null
   let faults = 0
@@ -69,20 +71,19 @@ export function createExchange({ sharing, parts, clock, isUsed, isAnybodyNew, ag
   let again = false
   /** Nothing further is begun. spec: SET-024.S2 */
   let held = false
-  /** When something was entered by hand that the others do not have yet. */
-  let enteredAt: number | null = null
 
   /** One at a time. `asked`: by the player, or because something has changed, so also with a code that was blocked. */
   function run(asked = false): Promise<void> {
     if (held || !sharing.isOn()) return Promise.resolve()
     if (running) return running.done
     triedAt = clock.now()
-    enteredAt = null
+    const way = shortLook.giveWay()
     let isTaken = () => {}
     const taken = new Promise<void>((resolve) => (isTaken = resolve))
     const waiting = new Set(parts)
     const done = (async () => {
       let finished = false
+      const giveBack = await way
       await sharing.check(asked, async (session, isOpen) => {
         const goOn = () => isOpen() && !held
         for (const part of parts) {
@@ -94,8 +95,10 @@ export function createExchange({ sharing, parts, clock, isUsed, isAnybodyNew, ag
           has()
         }
         finished = true
+      }).finally(() => {
+        faults = finished ? 0 : faults + 1
+        giveBack(finished)
       })
-      faults = finished ? 0 : faults + 1
     })().finally(() => {
       running = undefined
       isTaken()
@@ -111,7 +114,7 @@ export function createExchange({ sharing, parts, clock, isUsed, isAnybodyNew, ag
 
   const isRecent = () => triedAt !== null && clock.now() - triedAt < pause()
 
-  /** Something was loaded or entered here that the others do not have yet. After a fault it goes with the next try. spec: TEAM-011.S4 */
+  /** Something was loaded here that the others do not have yet. After a fault it goes with the next try. spec: TEAM-011.S4 */
   function hasNews(): void {
     if (running) again = true
     else if (faults === 0 || !isRecent()) void run()
@@ -121,13 +124,16 @@ export function createExchange({ sharing, parts, clock, isUsed, isAnybodyNew, ag
     run,
     hasNews,
 
-    /** Something was changed by hand. It goes with the next `tick` after a pause. spec: TEAM-011.S5 */
-    entered(): void {
-      enteredAt = clock.now()
-    },
-
     /** Another code was entered. What failed with the one before says nothing about it. spec: TEAM-001.S1 */
     begin(): void {
+      faults = 0
+      shortLook.begin()
+      hasNews()
+    },
+
+    /** The short look came through again, so this does not wait any longer either. */
+    isBack(): void {
+      if (faults === 0) return
       faults = 0
       hasNews()
     },
@@ -140,7 +146,6 @@ export function createExchange({ sharing, parts, clock, isUsed, isAnybodyNew, ag
         return
       }
       if (faults > 0) return
-      if (enteredAt !== null && clock.now() - enteredAt >= AFTER_ENTERED) return hasNews()
       // spec: TEAM-005.S1
       if (isUsed()) void agreed?.isUnsettled().then((isNew) => isNew && hasNews(), (error: unknown) => logError('shared', error))
     },

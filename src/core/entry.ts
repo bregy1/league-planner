@@ -41,13 +41,15 @@ export interface EntryValues {
   label: { value: LabelChange['value'] | 'none' }
   rule: { they: string[]; we: string[]; deleted: boolean }
   check: { off: boolean }
+  /** The match that is live for all. There is one at most, with the key `live`. spec: TEAM-008.S1 */
+  live: { match: string }
 }
 export type EntryKind = keyof EntryValues
 export type Entry = { [Kind in EntryKind]: { kind: Kind; key: string; value: EntryValues[Kind] } }[EntryKind]
 export type EntryOf<Kind extends EntryKind> = Extract<Entry, { kind: Kind }>
 
 /** In the order in which they are stored: what others need comes first. */
-const ORDER: readonly EntryKind[] = ['team', 'player', 'note', 'match', 'pool', 'ownLabel', 'label', 'rule', 'check']
+const ORDER: readonly EntryKind[] = ['team', 'player', 'note', 'match', 'live', 'pool', 'ownLabel', 'label', 'rule', 'check']
 
 export const entryId = ({ kind, key }: Pick<Entry, 'kind' | 'key'>) => `${kind} ${key}`
 
@@ -136,6 +138,19 @@ export interface EntryNews {
   at: number
   /** Who overtook a change that was made here, until the player has read it. */
   overtakenBy: string | null
+}
+
+/** What is open on the page, when several can work on it at the same time. spec: TEAM-011.S3 */
+export type OpenPage = { kind: 'match'; id: string } | { kind: 'notes'; team: string } | null
+
+/** Who writes a match right now. spec: TEAM-008 */
+export interface MatchWriter {
+  /** `other`: here it can only be looked at. Null: nobody does, and whoever enters something first will. */
+  who: 'me' | 'other' | null
+  /** Of somebody else. */
+  name: string | null
+  /** The connection is gone, and what is here is from this time. */
+  cutOffAt: number | null
 }
 
 /** Where whoever was overtaken reads it, for what has no page of its own, with what stands there. spec: TEAM-007.S1 */

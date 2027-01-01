@@ -1,14 +1,19 @@
 // The table of everything that is entered by hand: what a code can do with it, which change counts, and what stays.
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest'
+import type { EntryValues } from '../../src/core/entry'
+import { sendEntries } from '../../src/data/shared/entries'
 import { makeLogin } from '../../src/data/shared/logins'
 import { STEPS } from '../../src/data/shared/tables'
 import { tryCode } from '../../src/data/shared/trial'
 import { migrate, readMeta } from '../../src/data/shared/versions'
+import { askToWrite, lookAround, type Wish } from '../../src/data/shared/writers'
 import { OWNER, testDb, type TestDb } from '../sharedDb'
 
 const ADA = 'friend_adaadaada'
 const PICO = 'friend_picopico'
 const PASSWORD = 'Invented-password-of-a-test-0123456789'
+
+const MATCH: EntryValues['match'] = { team: null, teamName: 'Lawine', date: '2027-01-16', league: 'alpine', withDraft: true, fearless: false, lineup: [], riotGames: [], games: [] }
 
 let db: TestDb
 beforeAll(async () => {
@@ -23,7 +28,7 @@ beforeAll(async () => {
 afterAll(() => db.close())
 beforeEach(async () => {
   await db.as(OWNER)
-  await db.query('truncate ltp.entry')
+  await db.query('truncate ltp.entry, ltp.writer')
   await db.query('truncate ltp.history')
   await db.as(ADA)
 })
@@ -167,4 +172,139 @@ it('@spec TEAM-007.S3 a pool is changed by its own player only, and read by ever
   expect(await row('p-ada/103')).toMatchObject({ value: { rating: 4 }, version: 1, by: ADA })
   await change('p-ada/103', { rating: 5 }, 0, { base: 1 })
   expect(await row('p-ada/103')).toMatchObject({ value: { rating: 5 }, version: 2 })
+})
+
+/** What an app asks about who writes a match, and what the database made of it. */
+const wish = async (kind: Wish, match = 't') => (await askToWrite(db, match, kind)) ?? 'nobody'
+/** So many seconds go by. */
+async function pass(seconds: number, ...tables: [string, string][]): Promise<void> {
+  const [before] = await db.query<{ login: string }>('select session_user as login')
+  await db.as(OWNER)
+  for (const [table, column] of tables) {
+    await db.query(`alter table ltp.${table} disable trigger user`)
+    await db.query(`update ltp.${table} set ${column} = ${column} - ${seconds} * interval '1 second'`)
+    await db.query(`alter table ltp.${table} enable trigger user`)
+  }
+  await db.as(before!.login)
+}
+const ofAda = { match: 't', by: 'Ada', mine: true }
+const ofPico = { match: 't', by: 'Pico', mine: true }
+
+it('@spec TEAM-008.S3 whoever asks first writes a match, until they leave it or are silent for a minute', async () => {
+  expect(await wish('take')).toEqual(ofAda)
+  await db.as(PICO)
+  expect(await wish('take')).toEqual({ ...ofAda, mine: false })
+  // Only whoever writes can say that they are still there, or not any more.
+  expect(await wish('keep')).toEqual({ ...ofAda, mine: false })
+  expect(await wish('leave')).toEqual({ ...ofAda, mine: false })
+  await pass(50, ['writer', 'held_at'])
+  await db.as(ADA)
+  expect(await wish('keep')).toEqual(ofAda)
+  await pass(50, ['writer', 'held_at'])
+  await db.as(PICO)
+  expect(await wish('take')).toEqual({ ...ofAda, mine: false })
+  await pass(11, ['writer', 'held_at'])
+  expect((await lookAround(db)).writers).toEqual([])
+  expect(await wish('take')).toEqual(ofPico)
+  // Another match is another matter.
+  await db.as(ADA)
+  expect(await wish('take', 'u')).toEqual({ ...ofAda, match: 'u' })
+  await db.as(PICO)
+  expect(await wish('leave')).toBe('nobody')
+  await db.as(ADA)
+  expect(await wish('take')).toEqual(ofAda)
+  expect((await lookAround(db)).writers).toEqual(expect.arrayContaining([ofAda, { ...ofAda, match: 'u' }]))
+})
+
+it('@spec TEAM-008.S2 somebody who wants to write gets it at once, and who wrote before hears of it', async () => {
+  await wish('take')
+  await db.as(PICO)
+  expect(await wish('over')).toEqual(ofPico)
+  await db.as(ADA)
+  expect(await wish('keep')).toEqual({ ...ofPico, mine: false })
+  expect(await wish('over')).toEqual(ofAda)
+})
+
+it('@spec TEAM-008.S2 a match is changed or deleted only by whoever writes it, and what somebody else sent is kept', async () => {
+  await add('match', 't', { games: [1] }, 10)
+  await wish('take')
+  await db.as(PICO)
+  await change('t', { games: [2] }, 0, { base: 1 })
+  await change('t', { games: [1] }, 0, { base: 1, gone: true })
+  expect(await row()).toMatchObject({ value: { games: [1] }, version: 1, by: ADA, gone: false })
+  expect(await history()).toMatchObject([{ value: { games: [2] }, by: PICO, replacedBy: ADA }, { value: { games: [1] }, by: PICO, replacedBy: ADA }])
+  await db.as(ADA)
+  await change('t', MATCH, 0, { base: 1 })
+  await db.as(PICO)
+  // The answer says who it is.
+  const sent = { kind: 'match' as const, key: 't', value: { ...MATCH, fearless: true }, deleted: false, base: 2, age: 0 }
+  expect((await sendEntries(db, [sent])).get('match t')).toMatchObject({ value: MATCH, mine: false, writer: 'Ada' })
+  await db.as(ADA)
+  await change('t', { games: [3] }, 0, { base: 2 })
+  expect(await row()).toMatchObject({ value: { games: [3] }, version: 3 })
+  await wish('leave')
+  await db.as(PICO)
+  await change('t', { games: [4] }, 0, { base: 3 })
+  expect(await row()).toMatchObject({ value: { games: [4] }, version: 4, by: PICO })
+})
+
+it('@spec TEAM-008.S6 what somebody entered after they were overtaken does not count, also when nobody writes any more', async () => {
+  await add('match', 't', { games: [1] }, 10)
+  await wish('take')
+  await db.as(PICO)
+  await wish('over')
+  await change('t', { games: [2] }, 5, { base: 1 })
+  await wish('leave')
+  await db.as(ADA)
+  // Later than the change of the other one, and made without knowing it.
+  await change('t', { games: [9] }, 0, { base: 1 })
+  expect(await row()).toMatchObject({ value: { games: [2] }, by: PICO })
+  expect((await history()).at(-1)).toMatchObject({ value: { games: [9] }, by: ADA, replacedBy: PICO })
+  // What the app fills in on top of what is there does count.
+  await change('t', { games: [2], riotGames: ['EUW1_1'] }, 5, { base: 2 })
+  expect(await row()).toMatchObject({ version: 3, by: ADA })
+  // And everything again, once they write.
+  expect(await wish('take')).toEqual(ofAda)
+  await change('t', { games: [5] }, 0)
+  expect(await row()).toMatchObject({ value: { games: [5] } })
+})
+
+it('@spec TEAM-008.S7 a note that was written without knowing the newest one is given back, so that both can be put together', async () => {
+  await add('note', 't', { text: 'They ban Lux.', answers: {} }, 10)
+  await db.as(PICO)
+  await change('t', { text: 'They always ban Lux.', answers: {} }, 5, { base: 1 })
+  await db.as(ADA)
+  await change('t', { text: 'They ban Lux. Foe plays safe.', answers: {} }, 0, { base: 1 })
+  expect(await row()).toMatchObject({ value: { text: 'They always ban Lux.' }, version: 2 })
+  await change('t', { text: 'They always ban Lux. Foe plays safe.', answers: {} }, 0, { base: 2 })
+  expect(await row()).toMatchObject({ value: { text: 'They always ban Lux. Foe plays safe.' }, version: 3 })
+})
+
+it('@spec TEAM-008.S1 one match is live for all, and closing it is for all too', async () => {
+  await add('live', 'live', { match: 't' })
+  await db.as(PICO)
+  await change('live', { match: 'u' }, 0, { base: 1 })
+  await change('live', { match: 'u' }, 0, { base: 2, gone: true })
+  expect(await row('live')).toMatchObject({ value: { match: 'u' }, version: 3, gone: true, by: PICO })
+})
+
+it('@spec TEAM-013.S3 A-376 what one person changes within five minutes is one change for the history', async () => {
+  await add('match', 't', { games: [1] }, 10)
+  await pass(360, ['entry', 'written_at'])
+  for (const [i, base] of [1, 2, 3].entries()) await change('t', { games: [i + 2] }, 0, { base })
+  expect(await history()).toMatchObject([{ value: { games: [1] } }])
+  // Somebody else's change is always kept.
+  await db.as(PICO)
+  await change('t', { games: [7] }, 0, { base: 4 })
+  expect(await history()).toMatchObject([{ value: { games: [1] } }, { value: { games: [4] }, by: ADA, replacedBy: PICO }])
+})
+
+it('@spec TEAM-013.S1 a code says only what it wants about a match, never who writes it or since when', async () => {
+  await wish('take')
+  for (const set of [`held_by = '${PICO}'`, 'held_at = now()', `match_id = 'u'`, `lost_by = '{}'`]) await refused(`update ltp.writer set ${set}`)
+  await refused(`insert into ltp.writer (match_id, wish, held_by) values ('u', 'take', '${PICO}')`)
+  await refused('delete from ltp.writer')
+  await refused('truncate ltp.writer')
+  await refused(`insert into ltp.writer (match_id, wish) values ('u', 'own')`, '23514')
+  await refused(`insert into ltp.writer (match_id, wish) values ('', 'take')`, '23514')
 })

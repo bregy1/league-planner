@@ -32,6 +32,8 @@ interface Parts {
 
 /** Wrong name or password, no right to log in, no such database, or thrown out of the group. */
 const REFUSED = new Set(['28P01', '28000', '3D000', '42501'])
+/** So often a connection that stays open asks again whether app, tables and code fit together. */
+const GREET_AGAIN = 10 * 60_000
 /** A login that was just made may not be known everywhere at once. */
 const TRIES = 5
 const PAUSE = 2_000
@@ -86,6 +88,16 @@ export function createSharing({ store, codes, connect, clock, version, adopt, ch
 
   /** What is open right now, to be closed at the end. */
   const open = new Set<Connection>()
+  /** For the short looks. It stays open while they follow each other. spec: TEAM-011 */
+  let short: { db: Connection; session: SharedSession | null; greetedAt: number; of: number } | undefined
+  async function closeShort(): Promise<void> {
+    const { db } = short ?? {}
+    short = undefined
+    if (!db) return
+    open.delete(db)
+    await db.close()
+  }
+
   async function use<T>(access: Access, work: (db: Connection) => Promise<T>): Promise<T> {
     const db = connect(access)
     open.add(db)
@@ -137,6 +149,7 @@ export function createSharing({ store, codes, connect, clock, version, adopt, ch
       let found: SharingProblem | null
       try {
         const goOn = () => mine === round && !stopped
+        await closeShort()
         const answer = await use(kept.access, async (db) => {
           const answer = await greet(db)
           if (answer.ok && goOn()) {
@@ -159,6 +172,49 @@ export function createSharing({ store, codes, connect, clock, version, adopt, ch
     })
     changed()
     return checking
+  }
+
+  let glancing: Promise<unknown> | undefined
+  /**
+   * Gives and takes over the connection that stays open. The settings say nothing about it, except that a code is blocked. Never at
+   * the same time as `check`: whoever calls it sees to that. `off`: nothing was asked. spec: TEAM-011.S2
+   */
+  function glance(exchange: Exchange): Promise<'done' | 'fault' | 'off'> {
+    const mine = round
+    const goOn = () => mine === round && !stopped
+    const work = async () => {
+      const kept = codes.load()
+      if (kept === null || kept.blocked || stopped || checking) return 'off'
+      try {
+        if (short?.of !== round) {
+          await closeShort()
+          const db = connect(kept.access, true)
+          open.add(db)
+          short = { db, session: null, greetedAt: 0, of: mine }
+        }
+        const now = short!
+        if (now.session === null || clock.now() - now.greetedAt >= GREET_AGAIN) {
+          const answer = await greet(now.db)
+          if (!answer.ok) throw answer.reason === 'refused' ? new SharedError('28000') : new SharedError('P0001')
+          Object.assign(now, { session: answer.session, greetedAt: clock.now() })
+        }
+        if (goOn()) await exchange(now.session!, goOn)
+        return goOn() ? 'done' : 'off'
+      } catch (error) {
+        const fault = faultOf(error)
+        if (!goOn()) return 'off'
+        await closeShort()
+        if (fault === 'refused') {
+          codes.setBlocked(true)
+          await note('blocked')
+          changed()
+        }
+        return 'fault'
+      }
+    }
+    const done = work()
+    glancing = done
+    return done
   }
 
   // ---- the part for the owner
@@ -273,6 +329,7 @@ export function createSharing({ store, codes, connect, clock, version, adopt, ch
 
   return {
     check,
+    glance,
 
     /** A code was entered, whether it still works or not. */
     isOn: () => codes.load() !== null,
@@ -305,6 +362,7 @@ export function createSharing({ store, codes, connect, clock, version, adopt, ch
       if (!isMe && player !== null && (await isSomebodyElse(player, accounts))) return { ok: false, reason: 'notYou', name }
       if (!codes.save(input, name, clock.now())) return no('notStored')
       round++
+      await closeShort()
       await note(null)
       await adopt(accounts)
       changed()
@@ -316,6 +374,7 @@ export function createSharing({ store, codes, connect, clock, version, adopt, ch
       const removed = codes.remove()
       if (removed) {
         round++
+        void closeShort()
         problem = null
         lastAt = null
         storage = null
@@ -392,6 +451,7 @@ export function createSharing({ store, codes, connect, clock, version, adopt, ch
       owner = undefined
       await Promise.all([...open].map((db) => db.close()))
       await checking
+      await glancing
     },
   }
 }

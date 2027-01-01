@@ -8,6 +8,10 @@ const CONNECT_TIMEOUT = 20_000
 const QUERY_TIMEOUT = 30_000
 /** After that the connection is given back, so that the database can fall asleep. */
 const IDLE = 5_000
+/** For the short looks, which come every 15 seconds at the least. The database falls asleep five minutes after the last statement. */
+const IDLE_STAYS = 25_000
+/** Whoever watches a draft has to know soon that it stands still. spec: TEAM-008.S4 */
+const QUERY_TIMEOUT_STAYS = 10_000
 
 /**
  * The words of the database are not passed on: they can hold the address, a name or a password. Only that the free hours or
@@ -26,7 +30,7 @@ const sqlOf = (runner: Pick<PoolClient, 'query'>): Sql => ({
   query: async <Row>(text: string, params?: unknown[]) => (await runner.query(text, params).catch(clean)).rows as Row[],
 })
 
-export const connectNeon: Connect = ({ host, database, login, password }: Access) => {
+export const connectNeon: Connect = ({ host, database, login, password }: Access, stays = false) => {
   // Loaded with the first statement, and never without a code. spec: TEAM-001.S3
   const pool = (() => {
     let made: Promise<import('@neondatabase/serverless').Pool> | undefined
@@ -35,7 +39,7 @@ export const connectNeon: Connect = ({ host, database, login, password }: Access
         (made ??= import('@neondatabase/serverless').then(({ Pool }) => {
           const pool = new Pool({
             ...{ host, database, user: login, password, port: 5432, ssl: true, max: 2 },
-            ...{ connectionTimeoutMillis: CONNECT_TIMEOUT, query_timeout: QUERY_TIMEOUT, idleTimeoutMillis: IDLE },
+            ...{ connectionTimeoutMillis: CONNECT_TIMEOUT, query_timeout: stays ? QUERY_TIMEOUT_STAYS : QUERY_TIMEOUT, idleTimeoutMillis: stays ? IDLE_STAYS : IDLE },
           })
           // A connection that ends while nobody uses it says so here. The next statement gets a new one.
           pool.on('error', () => undefined)

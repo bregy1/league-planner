@@ -18,8 +18,8 @@ export interface Connection extends SharedDb {
   close(): Promise<void>
 }
 
-/** Nothing is asked before the first statement. */
-export type Connect = (access: Access) => Connection
+/** Nothing is asked before the first statement. `stays`: for statements that follow each other within seconds. */
+export type Connect = (access: Access, stays?: boolean) => Connection
 
 /**
  * What a shared database answers instead of rows: PostgreSQL's code, or null when nothing was heard of it. Never its own

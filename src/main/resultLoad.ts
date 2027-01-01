@@ -40,11 +40,13 @@ interface Parts {
   store: Store
   riot: Pick<Riot, 'tournamentGames' | 'match' | 'isRejected'>
   clock: Clock
+  /** Somebody else writes this match right now, so that nothing can be filled in here. It waits until nobody does. spec: TEAM-008, A-379 */
+  isWrittenElsewhere?(match: string): boolean
   changed(): void
 }
 
 /** `start` can be called at any time, and as often as wanted: it only asks when something is due. */
-export function createResultLoad({ store, riot, clock, changed }: Parts) {
+export function createResultLoad({ store, riot, clock, isWrittenElsewhere, changed }: Parts) {
   let run: AbortController | undefined
   let again = false
   let done: Promise<void> = Promise.resolve()
@@ -198,6 +200,10 @@ export function createResultLoad({ store, riot, clock, changed }: Parts) {
         signal.throwIfAborted()
         if (held) return
         const enemy = teams.find(({ id }) => id === fixture.team.id)
+        if (isWrittenElsewhere?.(fixture.id)) {
+          if (wanted.delete(fixture.id)) changed()
+          continue
+        }
         if (!enemy || !isDue(fixture, looks.get(fixture.id)?.at ?? null)) continue
         const isWanted = wanted.delete(fixture.id)
         looking = fixture.id

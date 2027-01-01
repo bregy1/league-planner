@@ -251,6 +251,21 @@ it('@spec MATCH-011.S1 goes on by itself while the app is open, until it is clos
   expect(lists()).toBe(6)
 })
 
+it('@spec TEAM-008.S2 A-379 nothing is filled in while somebody else writes the match, and it is made up for afterwards', async () => {
+  let writes = true
+  results = createResultLoad({ store: world.store, riot: world.riotClient, clock: clock(), isWrittenElsewhere: () => writes, changed: world.changed })
+  const id = await create()
+  play()
+  await look()
+  results.lookNow(id)
+  await look()
+  expect(lists()).toBe(0)
+  expect(await outcome()).toEqual([null])
+  writes = false
+  await look()
+  expect(await outcome()).toEqual(['won'])
+})
+
 it('@spec MATCH-011.S6 a game that comes late still gets its number', async () => {
   await create()
   const late = play({ win: true, startedAt: world.now() - 2 * HOUR })

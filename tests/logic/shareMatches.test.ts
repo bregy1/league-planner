@@ -414,26 +414,6 @@ it('@spec TEAM-011.S1 it exchanges every ten minutes while somebody is there, an
   expect(await tick()).toBe(0)
 })
 
-it('@spec TEAM-011.S5 what was entered goes half a minute after the last change, once', async () => {
-  await setUp('Myself')
-  await join(loader, 'Myself')
-  const tick = async (ms: number) => {
-    const before = neon.connections
-    loader.pass(ms)
-    loader.exchange.tick()
-    await loader.idle()
-    return neon.connections - before
-  }
-  expect(await tick(0)).toBe(0)
-  loader.exchange.entered()
-  expect(await tick(20_000)).toBe(0)
-  // Typed on, so it waits again.
-  loader.exchange.entered()
-  expect(await tick(20_000)).toBe(0)
-  expect(await tick(10_000)).toBe(1)
-  expect(await tick(MINUTE)).toBe(0)
-})
-
 it('@spec TEAM-004.S2 two matches that two of us played together are one, and both are in it', async () => {
   const [rowan, other] = [loader.riot.player('Rowan'), loader.riot.player('Other')]
   const ids = play([rowan, other], 2)

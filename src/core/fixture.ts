@@ -73,6 +73,8 @@ export interface FixturesPage {
   own: { id: string; name: string } | null
   /** Enemy teams to choose from, the archived ones last. */
   teams: { id: string; name: string }[]
+  /** By match, who writes it somewhere else right now, so that it can only be looked at here. spec: TEAM-008.S2 */
+  writtenBy: Record<string, string>
   /** All champions that stand in a draft. */
   champions: Champion[]
   /** spec: MATCH-007 */

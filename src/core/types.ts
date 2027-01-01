@@ -14,7 +14,7 @@ import type { Asked, AskPage, ReadResult } from './ask'
 import type { OwnAi, OwnAiInput, OwnAiResult } from './ownAi'
 import type { BlindRow } from './blind'
 import type { LaneCounters } from './laneCounters'
-import type { BackKind, DeletedEntry, EntryNews, EntryPage, SharedPoolRow } from './entry'
+import type { BackKind, DeletedEntry, EntryNews, EntryPage, MatchWriter, OpenPage, SharedPoolRow } from './entry'
 import type { DraftPage, Fixture, FixtureGame, FixtureInput, FixturesPage, SaveFixtureResult } from './fixture'
 import type { RiotResults } from './results'
 import type { RealityCheck } from './reality'
@@ -864,9 +864,10 @@ export interface Api {
   removeTeam(id: string): Promise<void>
   /**
    * The teams and players whose pages are open now, so that their new games are looked for. Reading their data does not
-   * say this. spec: SCOUT-008, SCOUT-051
+   * say this. `open`: what several can work on at the same time, which is then looked for every two seconds.
+   * spec: SCOUT-008, SCOUT-051, TEAM-011.S3
    */
-  showing(teamIds: string[], playerIds: string[]): Promise<void>
+  showing(teamIds: string[], playerIds: string[], open: OpenPage): Promise<void>
   /** Looks for new games of every player now. */
   renewTeam(id: string): Promise<void>
   /** Loads every game of the season for every player, not only the newest. */
@@ -917,9 +918,13 @@ export interface Api {
   getFixtures(): Promise<FixturesPage>
   /** A new one gets its first game. */
   saveFixture(input: FixtureInput): Promise<SaveFixtureResult>
+  /** Who writes this match right now. Null without a code. spec: TEAM-008 */
+  getWriter(fixtureId: string): Promise<MatchWriter | null>
+  /** "Write myself", also when somebody else does. Resolves once the database has said so, or could not be reached. spec: TEAM-008.S2 */
+  writeMatch(fixtureId: string): Promise<void>
   /** The match that is set live. spec: MATCH-013 */
   getLive(): Promise<Fixture | null>
-  /** Takes the place of the one before. Null closes it. */
+  /** Takes the place of the one before. Null closes it: for all, or only here when somebody else set it live. spec: TEAM-008.S5 */
   setLive(fixtureId: string | null): Promise<void>
   removeFixture(id: string): Promise<void>
   setFixtureLineup(id: string, playerIds: string[]): Promise<void>

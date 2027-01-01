@@ -11,6 +11,7 @@ import { isDay, limitsOf, TEAM_KINDS, TEAM_LIMITS } from '../../core/team'
 import { TEAM_CHECKS } from '../../core/teamCheck'
 import { GOAL, POOL_STATUSES } from '../../core/types'
 import { LATEST, type Sql } from './sql'
+import { otherWriter } from './writers'
 
 const id = z.string().min(1).max(100)
 const time = z.number().int().min(0).max(LATEST)
@@ -53,9 +54,10 @@ const FORMS: { [Kind in EntryKind]: z.ZodType<EntryValues[Kind]> } = {
   label: z.object({ value: z.enum(['yes', 'no', 'none']) }),
   rule: z.object({ they: labels, we: labels, deleted: z.boolean() }),
   check: z.object({ off: z.boolean() }),
+  live: z.object({ match: id }),
 }
 /** The keys that are more than an ID. */
-const KEYS: Partial<Record<EntryKind, RegExp>> = { pool: /^[^/]+\/[1-9]\d{0,6}$/, label: /^[1-9]\d{0,6}\/./, check: new RegExp(`^(${TEAM_CHECKS.join('|')})$`) }
+const KEYS: Partial<Record<EntryKind, RegExp>> = { pool: /^[^/]+\/[1-9]\d{0,6}$/, label: /^[1-9]\d{0,6}\/./, check: new RegExp(`^(${TEAM_CHECKS.join('|')})$`), live: /^live$/ }
 /** As the table wants it. */
 const KEY = /^[A-Za-z0-9][A-Za-z0-9 ._/-]{0,199}$/
 
@@ -74,6 +76,8 @@ export type SharedEntry = Entry & {
   by: string
   age: number
   mine: boolean
+  /** Only after it was sent: somebody else writes this match right now, so that nobody else can change it. spec: TEAM-008 */
+  writer?: string | null | undefined
 }
 /** What was changed here. */
 export type EntryChange = Entry & {
@@ -89,6 +93,7 @@ const COLUMNS = `e.kind, e.key, e.value, e.version, e.deleted_at is not null as 
 const row = z.object({
   ...{ kind: z.string(), key: z.string(), value: z.unknown(), version: z.number().int().positive() },
   ...{ deleted: z.boolean(), by: z.string(), mine: z.boolean(), age: z.number().nonnegative().transform(Math.round) },
+  writer: z.string().nullish(),
 })
 const read = (rows: unknown[]) =>
   rows.flatMap((each): SharedEntry[] => {
@@ -96,12 +101,6 @@ const read = (rows: unknown[]) =>
     const entry = success ? readEntry(data) : null
     return entry ? [{ ...data!, ...entry }] : []
   })
-
-/** Everything before this transaction is finished and can be seen. */
-export async function newestPlace(sql: Sql): Promise<string> {
-  const [found] = await sql.query<{ place: string }>('select pg_snapshot_xmin(pg_current_snapshot())::text as place')
-  return found!.place
-}
 
 interface Position {
   changed: string
@@ -124,7 +123,7 @@ export async function sendEntries(sql: Sql, changes: (EntryChange & { age: numbe
      from jsonb_to_recordset($1::text::jsonb) as c (kind text, key text, value jsonb, base integer, age float8, deleted boolean)
      on conflict (kind, key) do update
        set value = excluded.value, base = excluded.base, made_at = excluded.made_at, deleted_at = excluded.deleted_at
-     returning ${COLUMNS}`,
+     returning ${COLUMNS}, case when e.kind = 'match' then ${otherWriter('e.key')} end as writer`,
     [JSON.stringify(changes)],
   )
   return new Map(read(rows).map((entry) => [entryId(entry), entry]))

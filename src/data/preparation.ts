@@ -4,7 +4,7 @@ import type { drizzle } from 'drizzle-orm/better-sqlite3'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { QUESTIONS } from '../core/draft'
-import { ANSWER_LENGTH, mergeText, NOTES_LENGTH, TOGETHER, type NotesChange, type PreparationNotes } from '../core/preparation'
+import { ANSWER_LENGTH, mergeAnswer, mergeText, NOTES_LENGTH, TOGETHER, type NotesChange, type PreparationNotes } from '../core/preparation'
 import type { Renamed } from './renamed'
 import { team, teamPreparation } from './schema'
 
@@ -70,7 +70,7 @@ export function createPreparationStore(db: Db, write: (change: () => void) => vo
             const question = name as keyof typeof answers
             const was = seen?.answers?.[question]
             // An answer is one line.
-            const answer = was === undefined ? typed.trim() : mergeText(was.trim(), typed.trim(), before.answers[question] ?? '').split('\n').filter(Boolean).join(' / ')
+            const answer = was === undefined ? typed.trim() : mergeAnswer(was, typed, before.answers[question] ?? '')
             if (answer.length > TOGETHER * ANSWER_LENGTH) throw new Error('Too long')
             if (answer === '') delete answers[question]
             else answers[question] = answer

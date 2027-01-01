@@ -148,8 +148,12 @@ export const teamInputs = {
   saveTeam: z.tuple([teamInput, teamInput.optional()]),
   getTeams: z.tuple([id.nullable()]),
   team: z.tuple([id]),
-  /** spec: SCOUT-008 — the teams and players whose pages are open. */
-  showing: z.tuple([z.array(id).max(100), z.array(id).max(100)]),
+  /** spec: SCOUT-008, TEAM-011.S3 — the teams and players whose pages are open, and what several can work on. */
+  showing: z.tuple([
+    z.array(id).max(100),
+    z.array(id).max(100),
+    z.discriminatedUnion('kind', [z.strictObject({ kind: z.literal('match'), id }), z.strictObject({ kind: z.literal('notes'), team: id })]).nullable(),
+  ]),
   setPlayerRole: z.tuple([id, z.enum(ROLES).nullable()]),
   correctRiotId: z.tuple([id, text]),
   getTeamChoices: z.tuple([]),
