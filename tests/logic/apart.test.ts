@@ -8,6 +8,7 @@ import type { PlayerInput, TeamInput } from '../../src/core/team'
 import type { Filters } from '../../src/core/types'
 import { createComparison } from '../../src/main/comparison'
 import { createFixtures } from '../../src/main/fixtures'
+import { createPreparation } from '../../src/main/preparation'
 import type { Service } from '../../src/main/service'
 import { createTeamService } from '../../src/main/teamService'
 import { readMatch } from '../../src/sources/riot'
@@ -370,11 +371,16 @@ it('@spec SCOUT-010.S1 no own page changes with any call of the area "Team"', as
   const match = await matches.saveFixture({ id: null, teamId: saved.id, date: '2027-01-16', league: 'alpine', withDraft: true, fearless: true })
   if (!match.ok) throw new Error(match.reason)
   await loaded()
-  await matches.saveGame(match.id, { number: 1, first: 'us', result: 'won', log: [{ kind: 'pick', side: 'us', champion: 266 }], roles: { 266: 'TOP' }, notes: { ban: 'Darius' } })
+  await matches.saveGame(match.id, { number: 1, first: 'us', result: 'won', log: [{ kind: 'pick', side: 'us', champion: 266 }], roles: { 266: 'TOP' } })
   await matches.addGame(match.id)
   await matches.setFixtureLineup(match.id, [wrong!.id])
   await matches.getFixtures()
   await comparison.getDraft(match.id, 1, true)
+  // spec: DRAFT-023, DRAFT-024 — the preparation against a team and what is written about it.
+  const preparation = createPreparation({ store, clock })
+  await comparison.getPreparation(saved.id, [wrong!.id], true)
+  await preparation.savePreparationNotes(saved.id, { text: 'Darius', answers: { ban: 'Darius' } })
+  await preparation.getPreparationNotes(saved.id)
   await matches.removeGame(match.id, 2)
   await loaded()
   await matches.removeFixture(match.id)

@@ -26,7 +26,7 @@ const entry = (kind: Entry['kind'], side: Side, champion: number | null): Entry 
 const bans = (side: Side, ...ids: (number | null)[]) => ids.map((id) => entry('ban', side, id))
 const picks = (side: Side, ...ids: number[]) => ids.map((id) => entry('pick', side, id))
 const game = (number: number, log: Entry[] = [], result: Result | null = null, change: Partial<FixtureGame> = {}): FixtureGame => ({
-  ...{ number, first: 'us' as const, result, log, roles: {}, notes: {} },
+  ...{ number, first: 'us' as const, result, log, roles: {} },
   ...change,
 })
 const words = (steps: { kind: string; side: string }[]) => steps.map(({ kind, side }) => `${kind} ${side}`)
@@ -151,22 +151,15 @@ describe('input checks', () => {
     expect(sane({ roles: { 1: 'MID' as 'TOP' } })).toBe(false)
   })
 
-  it('@spec DRAFT-017.S1 a note belongs to a question and has at most 500 characters', () => {
-    expect(isSaneGame(game(1, [], null, { notes: { ban: 'x'.repeat(500) } }), [])).toBe(true)
-    expect(isSaneGame(game(1, [], null, { notes: { ban: 'x'.repeat(501) } }), [])).toBe(false)
-    expect(isSaneGame(game(1, [], null, { notes: { other: 'x' } as object }), [])).toBe(false)
-  })
-
   it('@spec MATCH-003.S1 a game that is stored keeps what it has, also if fearless was switched on later', () => {
     const stored = game(2, picks('us', 1))
     expect(isSaneGame({ ...stored, result: 'won' }, [1], stored)).toBe(true)
     expect(isSaneGame(game(2, picks('us', 1, 2)), [1, 2], stored)).toBe(false)
   })
 
-  it('@spec DRAFT-017.S2 drops roles of champions that are not picked any more, and empty notes', () => {
-    const cleaned = cleanGame(game(1, [...picks('us', 1), ...bans('us', 2)], null, { roles: { 1: 'TOP', 2: 'MIDDLE' }, notes: { ban: ' ', pair: 'x' } }))
-    expect(cleaned).toMatchObject({ roles: { 1: 'TOP' }, notes: { pair: 'x' } })
-    expect(cleaned.notes).not.toHaveProperty('ban')
+  it('drops roles of champions that are not picked any more', () => {
+    const cleaned = cleanGame(game(1, [...picks('us', 1), ...bans('us', 2)], null, { roles: { 1: 'TOP', 2: 'MIDDLE' } }))
+    expect(cleaned.roles).toEqual({ 1: 'TOP' })
   })
 
   it('@spec DRAFT-010.S2 a role chosen by hand stays, and who had it takes the other one', () => {

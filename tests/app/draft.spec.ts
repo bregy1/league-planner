@@ -90,7 +90,7 @@ async function seedMatches(folder: string, name: string, matches: SeedMatch[]) {
     const id = await fixtures.add({ teamId, date: dayIn(days), league: 'alpine', withDraft: true, fearless }, 'us', Date.now())
     for (const [i, game] of games.entries()) {
       if (i > 0) await fixtures.addGame(id, 'us', Date.now())
-      await fixtures.saveGame(id, { number: i + 1, first: 'us', result: null, log: [], roles: {}, notes: {}, ...game }, Date.now())
+      await fixtures.saveGame(id, { number: i + 1, first: 'us', result: null, log: [], roles: {}, ...game }, Date.now())
     }
   }
   close()

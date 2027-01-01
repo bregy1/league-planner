@@ -1,14 +1,15 @@
-// The calls behind SCR-facts and the draft of SCR-match. Collects what the maths needs. spec: SCOUT-012 to SCOUT-018, SCOUT-020, SCOUT-025 to SCOUT-030, DRAFT
+// The calls behind SCR-facts, its draft preparation, and the draft of SCR-match. Collects what the maths needs. spec: SCOUT-012 to SCOUT-018, SCOUT-020, SCOUT-025 to SCOUT-030, DRAFT
 import { adviseDraft, type AdviceInput, type Damage } from '../core/advice'
 import { analyse, OWN_TEAM, type AnalysisPage, type TeamChoices, type TeamLoading, type TeamToAnalyse } from '../core/analysis'
 import { compareTeams, type ComparePlayer } from '../core/compare'
 import { strengths } from '../core/counters'
 import { playedTogether, resultsAgainst, withHeld } from '../core/draft'
-import { pickedIn, takenIn, type DraftPage } from '../core/fixture'
+import { pickedIn, takenIn, type DraftPage, type Fixture } from '../core/fixture'
 import { newestKits, type DatedKit } from '../core/kits'
 import { draftLabelsOf, laningOf } from '../core/laning'
 import { ROLES, type Role } from '../core/match'
 import { heldBack } from '../core/pool'
+import { preparedFixture, type PreparationPage } from '../core/preparation'
 import { dayOf, isArchived, type ComparisonPage, type NextMatch } from '../core/team'
 import { plansOfTen } from '../core/tenPicks'
 import { traitsByChampion } from '../core/traits'
@@ -196,6 +197,25 @@ export function createComparison({ store, sync, teamLoad, counterLoad, clock, sh
     return traitsByChampion(kits, changes)
   }
 
+  /** What the advice about one game stands on: of the draft of a match, and of the preparation before one. */
+  async function drafted(fixture: Fixture, number: number, ownResults: boolean) {
+    const game = fixture.games.find((game) => game.number === number)!
+    const { own, enemies } = await teamsNow()
+    const enemy = enemies.find(({ id }) => id === fixture.team.id) ?? null
+    const both = await bothTeams(enemy, own, fixture.lineup, pickedIn(game))
+    // Without the enemy there is no advice, only the places and the steps.
+    const lanes: AdviceInput['lanes'] = enemy ? both.lanes : []
+    const known = { ...both.known, lanes, ownResults }
+    const held = heldBack(await store.poolEntries())
+    const advice = adviseDraft({ fixture, number, held, ...known, damage: await damageShares(), synergy: await draftSynergy(store, shipped, clock.now()) })
+    let comparison: ComparisonPage | null = null
+    if (enemy && own) {
+      const found = await compare(enemy, own, enemies, both, takenIn(fixture, number))
+      comparison = { kind: 'comparison', ...found, lanes: withHeld(found.lanes, held) }
+    }
+    return { own, known, advice, comparison }
+  }
+
   return {
     /** spec: SCOUT-025.S1, SCOUT-025.S2 */
     async getTeamChoices(): Promise<TeamChoices> {
@@ -247,24 +267,22 @@ export function createComparison({ store, sync, teamLoad, counterLoad, clock, sh
       }
     },
 
+    /** Null: without both teams there are no questions. spec: DRAFT-023 */
+    async getPreparation(teamId: string, lineupIds: string[], ownResults: boolean): Promise<PreparationPage | null> {
+      const { own, enemies } = await teamsNow()
+      const enemy = enemies.find(({ id }) => id === teamId)
+      if (!own || !enemy) return null
+      const fixture = preparedFixture(await store.fixtures.list(), enemy, lineupIds, dayOf(clock.now()))
+      const number = fixture.games.length
+      const { advice, comparison } = await drafted(fixture, number, ownResults)
+      return { fixture, number, advice, comparison: comparison! }
+    },
+
     /** spec: MATCH-005.S3, DRAFT-009 to DRAFT-016, DRAFT-018, DRAFT-022, SCOUT-018, SCOUT-020.S3, SCOUT-026, SCOUT-034 */
     async getDraft(fixtureId: string, number: number, ownResults: boolean): Promise<DraftPage | null> {
       const fixture = (await store.fixtures.list()).find(({ id }) => id === fixtureId)
-      const game = fixture?.games.find((game) => game.number === number)
-      if (!fixture || !game) return null
-      const { own, enemies } = await teamsNow()
-      const enemy = enemies.find(({ id }) => id === fixture.team.id) ?? null
-      const both = await bothTeams(enemy, own, fixture.lineup, pickedIn(game))
-      // Without the enemy there is no advice, only the places and the steps.
-      const lanes: AdviceInput['lanes'] = enemy ? both.lanes : []
-      const known = { ...both.known, lanes, ownResults }
-      const held = heldBack(await store.poolEntries())
-      const advice = adviseDraft({ fixture, number, held, ...known, damage: await damageShares(), synergy: await draftSynergy(store, shipped, clock.now()) })
-      let comparison: ComparisonPage | null = null
-      if (enemy && own) {
-        const found = await compare(enemy, own, enemies, both, takenIn(fixture, number))
-        comparison = { kind: 'comparison', ...found, lanes: withHeld(found.lanes, held) }
-      }
+      if (!fixture?.games.some((game) => game.number === number)) return null
+      const { own, known, advice, comparison } = await drafted(fixture, number, ownResults)
       const { kits, changes } = await labelled()
       const traits = traitsByChampion(kits, changes)
       // spec: SCOUT-042 to SCOUT-044 — read anew each time: a few hundred rows, and more matches are counted meanwhile.

@@ -107,6 +107,7 @@ export function createTeamService({ store, riot, sync, teamLoad, counterLoad, cl
       name,
       match: nextOf(team),
       archived: inArchive(team),
+      hasNotes: await store.preparation.has(id),
       loadedAt: lookedAt,
       renewing: lookedAt !== null && looking,
       // spec: SCOUT-022.S6

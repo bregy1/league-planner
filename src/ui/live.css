@@ -56,6 +56,17 @@
 .matches .toOverview span {
   margin-inline-start: 6px;
 }
+/* spec: DRAFT-025 — quieter than "Live": a frame without a fill. */
+.matches .experimental {
+  height: 20px;
+  padding: 0 6px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--ink-dim);
+  background: none;
+  border-color: var(--line-strong);
+  cursor: help;
+}
 /* A ring with a dot: what will be live. */
 .matches .toLive i {
   width: 14px;

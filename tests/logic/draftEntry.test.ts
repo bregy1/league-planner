@@ -10,7 +10,7 @@ import { champions, named, NOW, person, record, strengthOf } from './sides'
 const id = (name: string) => named(name).id
 const pick = (side: Side, name: string): Entry => ({ kind: 'pick', side, champion: id(name) })
 const ban = (side: Side, name: string | null): Entry => ({ kind: 'ban', side, champion: name && id(name) ? id(name) : null })
-const gameWith = (log: Entry[] = [], change: Partial<FixtureGame> = {}): FixtureGame => ({ number: 1, first: 'us', result: null, log, roles: {}, notes: {}, ...change })
+const gameWith = (log: Entry[] = [], change: Partial<FixtureGame> = {}): FixtureGame => ({ number: 1, first: 'us', result: null, log, roles: {}, ...change })
 const matchOf = (...games: FixtureGame[]): Fixture => ({
   ...{ id: 'f', team: { id: 't', name: 'T' }, date: '2027-01-16', league: 'alpine', withDraft: true, fearless: true, lineup: [] },
   games: games.map((game, i) => ({ ...game, number: i + 1 })),

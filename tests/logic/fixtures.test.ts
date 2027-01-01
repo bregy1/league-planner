@@ -102,7 +102,7 @@ it('@spec MATCH-001.S2 creates a match with its first game, in which the draft b
   const id = await create(owls, { league: 'prime', date: inDays(5) })
   expect(await only()).toEqual({
     ...{ id, team: { id: owls, name: 'Owls' }, date: inDays(5), league: 'prime', withDraft: true, fearless: true, lineup: [] },
-    games: [{ number: 1, first: 'us', result: null, log: [], roles: {}, notes: {} }],
+    games: [{ number: 1, first: 'us', result: null, log: [], roles: {} }],
   })
   expect((await draft(id)).advice.next).toEqual({ kind: 'ban', side: 'us', number: 1 })
   expect((await teams().getTeams()).enemies[0]!.match).toEqual({ id, date: inDays(5), league: 'prime', daysLeft: 5 })
@@ -149,12 +149,12 @@ it('@spec MATCH-004.S1 keeps the results of a match without a draft when the dra
   expect(await only()).toMatchObject({ id, withDraft: true, games: [{ result: 'lost' }] })
 })
 
-it('@spec MATCH-005.S1 DRAFT-017.S1 has a draft after a restart as it was entered', async () => {
+it('@spec MATCH-005.S1 has a draft after a restart as it was entered', async () => {
   const id = await create(await team('Owls'))
   const log = [pickOf(AATROX), pickOf(DARIUS, 'them'), pickOf(JINX, 'them'), pickOf(AHRI)]
-  await enter(id, 1, { log, roles: { [AATROX]: 'TOP' }, notes: { ban: 'Zed', pair: '  ' } })
+  await enter(id, 1, { log, roles: { [AATROX]: 'TOP' } })
   await world.restart()
-  expect((await only()).games[0]).toEqual({ number: 1, first: 'us', result: null, log, roles: { [AATROX]: 'TOP' }, notes: { ban: 'Zed' } })
+  expect((await only()).games[0]).toEqual({ number: 1, first: 'us', result: null, log, roles: { [AATROX]: 'TOP' } })
 })
 
 it('refuses a draft that cannot be: a champion twice, or one that is gone from an earlier game', async () => {
@@ -163,7 +163,7 @@ it('refuses a draft that cannot be: a champion twice, or one that is gone from a
   await enter(id, 1, { log: [pickOf(AATROX)] })
   await matches().addGame(id)
   await expect(enter(id, 2, { log: [pickOf(AATROX)] })).rejects.toThrow()
-  await expect(matches().saveGame('gone', { number: 1, first: 'us', result: null, log: [], roles: {}, notes: {} })).rejects.toThrow()
+  await expect(matches().saveGame('gone', { number: 1, first: 'us', result: null, log: [], roles: {} })).rejects.toThrow()
   expect((await only()).games[1]!.log).toEqual([])
 })
 
@@ -289,7 +289,7 @@ it('@spec DRAFT-016 measures the damage of a champion from the stored matches, f
 })
 
 it('refuses inputs the screens must not send', () => {
-  const game = { number: 1, first: 'us', result: null, log: [], roles: {}, notes: {} }
+  const game = { number: 1, first: 'us', result: null, log: [], roles: {} }
   const { getDraft, saveGame, saveFixture } = fixtureInputs
   expect(saveGame.safeParse(['id', game]).success).toBe(true)
   for (const broken of [
@@ -300,8 +300,8 @@ it('refuses inputs the screens must not send', () => {
     { log: [{ kind: 'take', side: 'us', champion: 1 }] },
     { roles: { x: 'TOP' } },
     { roles: { 1: 'MID' } },
-    { notes: { nothing: 'x' } },
-    { notes: { ban: 'x'.repeat(501) } },
+    // Answers are written in the draft preparation now.
+    { notes: { ban: 'x' } },
     { more: 1 },
   ]) {
     expect(saveGame.safeParse(['id', { ...game, ...broken }]).success).toBe(false)
@@ -327,7 +327,7 @@ function tamper(file: string, sql: string, ...values: unknown[]) {
 it('reads a match with broken rows without failing, and leaves out only what is broken', async () => {
   const id = await create(await team('Owls'))
   await matches().addGame(id)
-  await enter(id, 2, { result: 'won', notes: { ban: 'Zed' } })
+  await enter(id, 2, { result: 'won' })
   const file = join(world.keyFile, '..', 'planner.sqlite')
   await world.close()
   tamper(file, `update fixture set lineup = 'oops', league = 'cup'`)
@@ -338,7 +338,7 @@ it('reads a match with broken rows without failing, and leaves out only what is 
     ...{ lineup: [], league: 'alpine' },
     games: [
       { number: 1, first: 'us', log: [], roles: {} },
-      { number: 2, result: null, log: [], notes: { ban: 'Zed' } },
+      { number: 2, result: null, log: [] },
     ],
   })
   expect(await drafts().getDraft(id, 1, true)).not.toBeNull()
@@ -389,8 +389,8 @@ it('@spec A-104 turns every enemy team with a match day into a match, once, and 
   let store = open(file)
   const made = await store.fixtures.list()
   expect(made.map(({ team, date, league, withDraft, fearless, games }) => [team, date, league, withDraft, fearless, games])).toEqual([
-    [{ id: 'a', name: 'Owls' }, '2027-01-16', 'alpine', true, true, [{ number: 1, first: 'us', result: null, log: [], roles: {}, notes: {} }]],
-    [{ id: 'b', name: 'Foxes' }, '2026-12-01', 'prime', true, true, [{ number: 1, first: 'us', result: null, log: [], roles: {}, notes: {} }]],
+    [{ id: 'a', name: 'Owls' }, '2027-01-16', 'alpine', true, true, [{ number: 1, first: 'us', result: null, log: [], roles: {} }]],
+    [{ id: 'b', name: 'Foxes' }, '2026-12-01', 'prime', true, true, [{ number: 1, first: 'us', result: null, log: [], roles: {} }]],
   ])
   const stored = await store.teams.list()
   expect(stored.map(({ id, createdAt, matches }) => [id, createdAt, matches.length])).toEqual([['a', 1, 1], ['b', 2, 1], ['c', 3, 0], ['d', 4, 0]])

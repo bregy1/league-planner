@@ -3,7 +3,6 @@ import { and, asc, eq, gt, max, sql } from 'drizzle-orm'
 import type { drizzle } from 'drizzle-orm/better-sqlite3'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
-import { QUESTIONS } from '../core/draft'
 import { FIXTURE_LEAGUES, type Fixture, type FixtureGame, type FixtureInput, type Side } from '../core/fixture'
 import { ROLES } from '../core/match'
 import { isDay } from '../core/team'
@@ -62,7 +61,6 @@ const champion = z.number().int().positive()
 const side = z.enum(['us', 'them'])
 const readLog = stored(z.array(z.object({ kind: z.enum(['ban', 'pick']), side, champion: champion.nullable() })), [])
 const readRoles = stored<FixtureGame['roles']>(z.record(z.coerce.number<string>().pipe(champion), z.enum(ROLES)), {})
-const readNotes = stored<FixtureGame['notes']>(z.partialRecord(z.enum(QUESTIONS), z.string()), {})
 const readIds = stored(z.array(z.string()), [])
 
 function toGame(row: typeof fixtureGame.$inferSelect): FixtureGame {
@@ -72,16 +70,15 @@ function toGame(row: typeof fixtureGame.$inferSelect): FixtureGame {
     result: z.enum(['won', 'lost']).nullable().catch(null).parse(row.result),
     log: readLog(row.log),
     roles: readRoles(row.roles),
-    notes: readNotes(row.notes),
     ...(z.enum(ROLES).safeParse(row.blindLane).success && { blind: row.blindLane! }),
     ...(row.riotGame !== null && { riotGame: row.riotGame }),
   }
 }
 
-const emptyGame = { result: null, log: '[]', roles: '{}', notes: '{}', blindLane: null, riotGame: null }
+const emptyGame = { result: null, log: '[]', roles: '{}', blindLane: null, riotGame: null }
 /** What the player can enter in a game. */
-const entered = ({ first, result, log, roles, notes, blind }: FixtureGame) => ({
-  ...{ first, result, log: JSON.stringify(log), roles: JSON.stringify(roles), notes: JSON.stringify(notes), blindLane: blind ?? null },
+const entered = ({ first, result, log, roles, blind }: FixtureGame) => ({
+  ...{ first, result, log: JSON.stringify(log), roles: JSON.stringify(roles), blindLane: blind ?? null },
 })
 
 /** `write` runs a change that touches no games of Riot. */
