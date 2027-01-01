@@ -1,6 +1,10 @@
+import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { addAccount, firstKey, launch, listen, newFolder, startFakeRiot, updated, type Running } from './helpers'
 import { cutOff } from './teamSeed'
+
+/** The one that is being built. */
+const { version } = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }
 
 let riot: Awaited<ReturnType<typeof startFakeRiot>>
 let releases: Awaited<ReturnType<typeof startReleases>>
@@ -54,7 +58,7 @@ test('@spec SET-024.S5 started from the source it says so and never looks', asyn
   await page.keyboard.press('Escape')
   await settings(page)
   const box = page.locator('.panel.updates')
-  await expect(box).toContainText('Version 0.1.0')
+  await expect(box).toContainText(`Version ${version}`)
   await expect(box).toContainText('Started from the source')
   await expect(box.getByRole('button')).toHaveCount(0)
 })
@@ -66,7 +70,7 @@ test('@spec SET-024.S4 the settings name the version and the last look, and "Che
   await page.keyboard.press('Escape')
   await settings(page)
   const box = page.locator('.panel.updates')
-  await expect(box).toContainText('Version 0.1.0')
+  await expect(box).toContainText(`Version ${version}`)
   await expect(box).toContainText('Not checked yet')
   const check = box.getByRole('button', { name: 'Check now' })
 

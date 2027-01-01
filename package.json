@@ -1,7 +1,7 @@
 {
   "name": "league-team-planner",
   "productName": "League Team Planner",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Combines all my League of Legends accounts into one picture",
   "author": "League Team Planner",
   "private": true,
