@@ -79,7 +79,7 @@ test('@spec SET-018.S2 SET-019.S1 SET-019.S2 SET-019.S3 the steps show their num
   await topic(page, 'strengths').click()
   await expect(row(say('maths.strengths.s.verdict')).locator('td.number')).toHaveText(say('strengths.verdict.weakness'))
   await expect(row(say('maths.strengths.s.first')).locator('td.number')).toHaveText(say('strengths.cs10'))
-  await expect(number('strRule').getByRole('rowheader')).toHaveText('40 games · 0.15 · 0.10')
+  await expect(number('strRule').getByRole('rowheader')).toHaveText('20 games · 0.15 · 0.10')
 })
 
 test('@spec SET-018 SET-019 nothing is cut off in either size and either language', async () => {

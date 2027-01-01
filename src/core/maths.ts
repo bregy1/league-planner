@@ -11,7 +11,7 @@ import { CALL, ENOUGH as LANE_ENOUGH, laneState, laningOf, PULL as LANE_PULL, SH
 import type { Role } from './match'
 import { estimateOf, HALF_LIFE, NEW_DEDUCTION, newDeduction, PULL, startOf, weigh, type PoolMember } from './pool'
 import { Z, type Game } from './stats'
-import { AGAINST, compareWithOpponents, ENOUGH_ON_CHAMPION, LATELY, MOST_POINTS, opponentsMet, STRENGTH_RULE, STRENGTHS, workOnFirst, type LaneGame, type Measured } from './strengths'
+import { AGAINST, compareWithOpponents, LATELY, MOST_POINTS, opponentsMet, STRENGTH_RULE, STRENGTHS, workOnFirst, type LaneGame, type Measured } from './strengths'
 import { answerTo, DUO_ALONE, FEW_PAIR, LABEL_PAIRS, LABEL_PULL, SURE, sureness, SYNERGY_HALF, workOut, type PairRecord } from './synergy'
 import { FEW_IN_ROLE } from './team'
 import { ENOUGH, FEW, TIE, type Champion } from './types'
@@ -499,7 +499,6 @@ export const FIXED: Record<Topic, Fixed[]> = {
     fix('strMost', 'judgement', { a: int(MOST_POINTS) }),
     fix('strLately', 'judgement', { a: int(LATELY.games), b: num('factor')(LATELY.errors) }),
     fix('strMet', 'judgement', { a: int(AGAINST.games), b: int(AGAINST.pull), c: int(AGAINST.gold) }),
-    fix('strChampion', 'judgement', { a: int(ENOUGH_ON_CHAMPION) }),
   ],
 }
 

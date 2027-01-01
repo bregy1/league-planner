@@ -1,4 +1,4 @@
-import { useId, type CSSProperties, type ReactNode } from 'react'
+import { useId, useState, type CSSProperties, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { acrossChampions, STRENGTH_MEASURES, STRENGTH_RULE, type ComparedChampion, type StrengthMeasure, type StrengthRow, type StrengthsPage } from '../../core/strengths'
 import type { Champion as ChampionData } from '../../core/types'
@@ -32,6 +32,10 @@ export function Compared({ page: { champions, measures, games }, title, words, m
   const heading = useId()
   const total = measures.find((row) => row.measure === measure)!
   const { sorted, by } = useSorting(COLUMNS, { column: 'games', descending: true })
+  /** Also those with too few games for a verdict. spec: STAT-043.S5 */
+  const [every, showEvery] = useState(false)
+  const enough = champions.filter((each) => each.games >= STRENGTH_RULE.games)
+  const shown = every ? champions : enough
   const cells = (rows: StrengthRow[]) => rows.map((row) => <Cell key={row.measure} {...{ row, locale }} on={row.measure === measure} />)
   return (
     <section className="panel flush champs compared" aria-labelledby={heading}>
@@ -39,12 +43,22 @@ export function Compared({ page: { champions, measures, games }, title, words, m
         <h2 id={heading}>{title}</h2>
         {mark}
         <span className="hint">{words.rival}</span>
+        {/* spec: STAT-043.S6, STAT-043.S7 */}
+        {enough.length < champions.length && (
+          <div className="choice" role="group" aria-label={t('strengths.champions.which')}>
+            {[false, true].map((each) => (
+              <button key={String(each)} type="button" aria-pressed={every === each} onClick={() => showEvery(each)}>
+                {t(each ? 'strengths.champions.every' : 'strengths.champions.enough', { n: STRENGTH_RULE.games })}
+              </button>
+            ))}
+          </div>
+        )}
       </header>
       <p className="sums">
         <strong>{words.name(measure)}:</strong> <Across {...{ total, champions }} />
       </p>
       {/* spec: STAT-043.S4 */}
-      <Scroll rows={champions.length} label={title} className="sideways">
+      <Scroll rows={shown.length} label={title} className="sideways">
         <table className="matrix">
           <colgroup>
             <col className="champ" />
@@ -65,7 +79,7 @@ export function Compared({ page: { champions, measures, games }, title, words, m
               <td className="number">{wholeNumber(locale, games)}</td>
               {cells(measures)}
             </tr>
-            {sorted(champions).map((each) => (
+            {sorted(shown).map((each) => (
               <tr key={each.champion.id}>
                 <th scope="row">
                   <Champion champion={each.champion} attempt={attempt} onOpen={onChampion} />

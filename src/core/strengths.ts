@@ -118,11 +118,12 @@ export const STRENGTHS: Record<StrengthMeasure, Definition> = {
 export const STRENGTH_MEASURES = Object.keys(STRENGTHS) as StrengthMeasure[]
 
 /**
- * When something is a strength or a weakness. With these numbers 91% of the statements about one half of the games of a player
- * were confirmed by the other half, and 3.5% had the other sign (`notes/2026-12-31-strengths.md`). spec: STAT-040.S3
+ * When something is a strength or a weakness, in a role and on one champion. Of the statements from 20 games in a role 87% were
+ * confirmed by the other games of the same player, and 5.3% had the other sign; from 40 games it was 88% and 3.4%. On one champion
+ * it was 96% and 2.3% (`notes/2026-12-31-strengths.md`). spec: STAT-040.S3, STAT-043
  */
 export const STRENGTH_RULE = {
-  games: 40,
+  games: 20,
   /** In usual spreads of a single game. */
   distance: 0.15,
   /** So many times as large as its own uncertainty. It is also how far the likely range goes to both sides. */
@@ -362,17 +363,15 @@ export function opponentsMet(games: LaneGame[]): MetOpponents {
 }
 
 /** spec: STAT-043 */
-export const ENOUGH_ON_CHAMPION = 20
 export interface ComparedChampion {
   champion: Champion
   games: number
   /** In the order of those of the role. With fewer games than the rule needs, each of them says "few". spec: STAT-043.S2 */
   measures: StrengthRow[]
 }
-/** The most played first. */
+/** Every champion played in the role, the most played first. */
 export const championsCompared = (games: LaneGame[], role: Role): ComparedChampion[] =>
   groupsOf(games, ({ champion }) => champion.id)
-    .filter(({ length }) => length >= ENOUGH_ON_CHAMPION)
     .sort((a, b) => b.length - a.length)
     .map((some) => ({ champion: some[0]!.champion, games: some.length, measures: compareWithOpponents(some, role) }))
 

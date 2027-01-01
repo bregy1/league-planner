@@ -404,9 +404,9 @@
   "maths.n.synFew.value": "{{a}} games",
   "maths.n.synDuo": "Our players: games each needs without the other before two are compared.",
   "maths.n.synDuo.value": "{{a}} games",
-  "maths.n.strRule": "A strength or weakness: games · distance · distance when wins and losses weigh the same.",
+  "maths.n.strRule": "A strength or weakness, also on one champion in “Your champions compared”: games · distance · distance when wins and losses weigh the same.",
   "maths.n.strRule.value": "{{a}} games · {{b}} · {{c}}",
-  "maths.n.strRule.note": "About 4,000 matches: 91% of these verdicts held in the other half of the games, 3.5% turned.",
+  "maths.n.strRule.note": "About 4,000 matches: 87% of these verdicts held in the other games of the player, 5.3% turned. On one champion 96% and 2.3%.",
   "maths.n.strRange": "So many times its uncertainty the likely range goes to both sides.",
   "maths.n.strRange.value": "× {{a}}",
   "maths.n.strRange.note": "About 4,000 matches, same test.",
@@ -421,7 +421,5 @@
   "maths.n.strLately": "“Last {{a}}” against all games before. Better or worse from so many times the uncertainty on.",
   "maths.n.strLately.value": "{{a}} games · × {{b}}",
   "maths.n.strMet": "Opponents: games until one is listed · average games added · gold at 15 that weighs as much as 1 WR point.",
-  "maths.n.strMet.value": "{{a}} · {{b}} · {{c}} gold",
-  "maths.n.strChampion": "Games until a champion has its own line in “Your champions compared”.",
-  "maths.n.strChampion.value": "{{a}} games"
+  "maths.n.strMet.value": "{{a}} · {{b}} · {{c}} gold"
 }

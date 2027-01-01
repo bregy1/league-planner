@@ -112,7 +112,7 @@ describe('the games that are compared', () => {
     expect(await boxes({ period: 'season' })).toEqual({ games: 43, champions: [['Ahri', 22], ['Viktor', 21]], met: 2 })
     expect(await boxes({ period: [15] })).toEqual({ games: 20, champions: [['Sylas', 20]], met: 1 })
     expect(await boxes({ queue: 'flex' })).toEqual({ games: 21, champions: [['Viktor', 21]], met: 1 })
-    expect(await boxes({ role: 'TOP' })).toEqual({ games: 5, champions: [], met: 1 })
+    expect(await boxes({ role: 'TOP' })).toEqual({ games: 5, champions: [['Aatrox', 5]], met: 1 })
   })
 
   it('@spec STAT-039.S3 several ticked accounts are counted together', async () => {
@@ -301,9 +301,9 @@ it('@spec STAT-041.S4 offers all stored games and another role when this one has
   const player = world.riot.player('Rowan')
   play(player, 12)
   play(player, 30, { patch: '15.20' }, 50 * DAY)
-  play(player, 41, { role: 'TOP' }, 10 * DAY)
+  play(player, 20, { role: 'TOP' }, 10 * DAY)
   await world.add('Rowan#EUW')
-  expect((await page({ period: 'season', role: 'MIDDLE' })).work).toEqual({ kind: 'few', missing: 28, all: 42, role: { role: 'TOP', games: 41 } })
+  expect((await page({ period: 'season', role: 'MIDDLE' })).work).toEqual({ kind: 'few', missing: 8, all: 42, role: { role: 'TOP', games: 20 } })
   expect((await page({ period: 'season', role: 'MIDDLE', queue: 'solo' })).work).toMatchObject({ all: 42 })
   expect((await page({ role: 'MIDDLE' })).work.kind).toBe('none')
 })
@@ -324,10 +324,10 @@ it('@spec SCOUT-050.S1 SCOUT-050.S2 SCOUT-050.S3 SCOUT-050.S6 the five of a team
   const found = (await world.strengths.getTeamStrengths(id, []))!
   expect(found.waiting).toBe(0)
   expect(found.rows.map(({ role, player, games, missing, first }) => [role, player?.name ?? null, games, missing, first])).toEqual([
-    ['TOP', null, 0, 40, null],
-    ['JUNGLE', 'Cleo', 10, 30, null],
+    ['TOP', null, 0, 20, null],
+    ['JUNGLE', 'Cleo', 10, 10, null],
     ['MIDDLE', 'Ann', 40, 0, 'vision'],
-    ['BOTTOM', null, 0, 40, null],
+    ['BOTTOM', null, 0, 20, null],
     ['UTILITY', 'Bob', 42, 0, 'vision'],
   ])
   expect(found.rows[1]!.player!.id).toBe(cleo)
