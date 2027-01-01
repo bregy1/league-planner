@@ -345,6 +345,41 @@ test('@spec STAT-043.S2 STAT-043.S5 STAT-043.S6 STAT-043.S7 the champions with f
   await stop()
 })
 
+test('@spec STAT-043.S8 STAT-040.S3 STAT-040.S5 solo kills are judged from 40 games on', async () => {
+  const behind = { cs10: 55, solo: 1 }
+  const { app, page, stop } = await withGames([
+    ...laneGames(41, { championId: AHRI }, behind),
+    ...laneGames(40, { championId: VIKTOR }, behind),
+    ...laneGames(39, { championId: SYLAS }, behind),
+    ...laneGames(39, { championId: LUX, role: 'BOTTOM' }, { ...behind, solo: 0 }),
+  ])
+  await open(page)
+  const compared = box(page, say('strengths.champions'))
+  const line = compared.locator('.sums')
+  const chosen = (name: string) => compared.getByRole('row').filter({ hasText: name }).locator('td.on')
+  await compared.getByRole('button', { name: say('strengths.cs10.short'), exact: true }).click()
+  await expect(line).toHaveText('CS at 10: on every champion with 20 games: Ahri, Viktor, and Sylas')
+  await expect(chosen('Sylas')).toContainText('▼')
+  await compared.getByRole('button', { name: say('strengths.soloKills.short'), exact: true }).click()
+  await expect(line).toHaveText('Solo kills: on every champion with 40 games: Ahri and Viktor')
+  for (const name of ['Ahri', 'Viktor']) await expect(chosen(name)).toContainText('▼')
+  // The number stands there, without a sign and a colour.
+  await expect(chosen('Sylas')).toHaveText(/^-\d\.\d$/)
+  await expect(chosen('Sylas')).not.toHaveClass(/clear|good|bad/)
+  await expect(chosen('Sylas')).toHaveAttribute('title', new RegExp(`${say('strengths.verdict.few')}$`))
+  await pictures(app, page, 'solo', [960, 1366])
+
+  await role(page, 'Bot').click()
+  await expect(head(page)).toContainText('39 games as Bot')
+  await expect(line).toHaveText('Solo kills: No champion with 40 games yet')
+  await expect(row(page, 'soloKills')).toContainText(say('strengths.verdict.few'))
+  await expect(row(page, 'cs10')).toContainText(say('strengths.verdict.weakness'))
+  await expect(box(page, say('strengths.first'))).not.toContainText(say('strengths.soloKills'))
+  await measures(page).getByText(say('strengths.how'), { exact: true }).click()
+  await expect(measures(page)).toContainText('from 20 games on, solo kills from 40, if')
+  await stop()
+})
+
 /** In each game the player is ganked once and dies alone once, and the opponent is solo killed in the middle of the map. */
 function early(riot: FakeRiot) {
   const kill = (timestamp: number, killerId: number, victimId: number, x: number, y: number, assistingParticipantIds: number[] = []) => ({ type: 'CHAMPION_KILL' as const, timestamp, killerId, victimId, position: { x, y }, assistingParticipantIds })

@@ -106,6 +106,18 @@ describe('strength, weakness or even', () => {
     expect(rowOf([], 'cs10')).toMatchObject({ games: 0, mine: null, theirs: null, gap: null, distance: null, range: null, worth: null, verdict: 'few' })
   })
 
+  it('@spec STAT-040.S3 STAT-040.S5 solo kills are judged from 40 games on, and the others beside them from 20', () => {
+    const behind = (n: number) => games(n, () => ({ ...cs10(-0.5), soloKills: 1 }))
+    for (const n of [20, 39]) {
+      expect(rowOf(behind(n), 'soloKills')).toMatchObject({ games: n, mine: 1, verdict: 'few', worth: null, change: null })
+      expect(rowOf(behind(n), 'cs10').verdict).toBe('weakness')
+    }
+    expect(rowOf(behind(40), 'soloKills')).toMatchObject({ games: 40, verdict: 'weakness', worth: -5.2 })
+    // The number of games in which it is known counts.
+    const known = games(45, (i) => ({ soloKills: i < 39 ? 1 : null }))
+    expect(rowOf(known, 'soloKills')).toMatchObject({ games: 39, verdict: 'few' })
+  })
+
   it('@spec STAT-040.S6 both averages, where the difference lies, its likely range and its worth', () => {
     const row = rowOf(games(100, (i) => cs10(-0.3 + (i % 4 < 2 ? 0.4 : -0.4))), 'cs10')
     // 0.3 of 16.56 are 5.0 minions.
@@ -192,6 +204,14 @@ describe('work on this first', () => {
     expect(first(list)).toEqual({ kind: 'weaknesses', measures: ['vision', 'deaths', 'cs10'] })
   })
 
+  it('@spec STAT-041.S1 STAT-040.S5 solo kills are not among them below 40 games', () => {
+    const behind = (n: number) => games(n, () => ({ ...cs10(-0.25), soloKills: 0 }))
+    expect(first(behind(39))).toEqual({ kind: 'weaknesses', measures: ['cs10'] })
+    expect(first(behind(40))).toEqual({ kind: 'weaknesses', measures: ['soloKills', 'cs10'] })
+    // And the lowest one is one of those with enough games.
+    expect(first(games(39, () => ({ ...cs10(-0.1), soloKills: 0 })))).toEqual({ kind: 'none', lowest: 'cs10' })
+  })
+
   it('@spec STAT-041.S3 without a weakness it names the lowest measure that is within luck', () => {
     const list = games(40, () => ({ ...cs10(-0.1), killShare: 0.51, vision: 60 }))
     expect(first(list)).toEqual({ kind: 'none', lowest: 'cs10' })
@@ -273,6 +293,17 @@ describe('your champions compared', () => {
       ['Lux', 1, 'few'],
     ])
     expect(rows.slice(3).flatMap(({ measures }) => measures).every(({ verdict, worth }) => verdict === 'few' && worth === null)).toBe(true)
+  })
+
+  it('@spec STAT-043.S8 solo kills on a champion only from 40 games on, and the other measures from 20', () => {
+    const on = (champion: LaneGame['champion'], n: number) => games(n, () => ({ ...cs10(-0.4), soloKills: 1 }), () => ({ champion }))
+    const list = [...on(AHRI, 40), ...on(VIKTOR, 39), ...on(SYLAS, 20)]
+    const rows = championsCompared(list, 'MIDDLE')
+    const verdicts = (of: StrengthMeasure) => rows.map(({ measures }) => measures.find(({ measure }) => measure === of)!.verdict)
+    expect(verdicts('soloKills')).toEqual(['weakness', 'few', 'few'])
+    expect(verdicts('cs10')).toEqual(['weakness', 'weakness', 'weakness'])
+    expect(acrossChampions(rowOf(list, 'soloKills'), rows)).toEqual({ kind: 'known', on: [AHRI], notOn: [], open: [] })
+    expect(acrossChampions(rowOf(list, 'soloKills'), rows.slice(1)).kind).toBe('none')
   })
 
   it('@spec STAT-043.S1 whether it is there on each champion, or comes from a few of them', () => {
@@ -371,7 +402,7 @@ describe('ganked and solo killed', () => {
     expect(deathsCompared([], 'TOP')).toEqual({ kinds: [], places: [], placesOf: 0 })
   })
 
-  it('@spec STAT-044.S4 more or fewer than the opponents only from 20 games on and when it holds', () => {
+  it('@spec STAT-044.S4 more or fewer than the opponents only from 40 games on and when it holds', () => {
     /** Ganked in the first `share` of ten games, and the opponent in the first `theirs`. */
     const list = (n: number, share: number, theirs: number) =>
       Array.from({ length: n }, (_, i): DeathGame => {
@@ -379,10 +410,10 @@ describe('ganked and solo killed', () => {
         return { win: i % 2 === 0, side: 100, mine: now < share ? [death('ganked', 5, 0, 0)] : [], theirs: now < theirs ? [death('ganked', 5, 0, 0)] : [] }
       })
     const word = (...input: Parameters<typeof list>) => deathsCompared(list(...input), 'MIDDLE').kinds.map(({ verdict }) => verdict)
-    expect(word(20, 8, 3)).toEqual(['more', 'even'])
-    expect(word(20, 3, 8)).toEqual(['fewer', 'even'])
-    expect(word(20, 5, 4)).toEqual(['even', 'even'])
-    expect(word(19, 8, 3)).toEqual(['few', 'few'])
+    expect(word(40, 8, 3)).toEqual(['more', 'even'])
+    expect(word(40, 3, 8)).toEqual(['fewer', 'even'])
+    expect(word(40, 5, 4)).toEqual(['even', 'even'])
+    expect(word(39, 8, 3)).toEqual(['few', 'few'])
   })
 })
 

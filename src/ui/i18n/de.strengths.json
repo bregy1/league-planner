@@ -116,7 +116,7 @@
   "strengths.key.band": "zu knapp",
   "strengths.key.grey": "grau: ausgeglichen oder zu wenige Spiele",
   "strengths.how": "So wird gerechnet",
-  "strengths.how.text": "Für jedes Spiel der Unterschied zum Gegner, geteilt durch die übliche Schwankung eines Spiels in dieser Rolle. Stärke oder Schwäche ist es ab {{n}} Spielen, wenn der Punkt ausserhalb des Bandes liegt, der Bereich die Mitte nicht berührt und es in Siegen wie in Niederlagen gilt. «Schwach im Late» nach Spiellänge bräuchte etwa 600 Spiele, darum stehen die CS nach 10 dafür.",
+  "strengths.how.text": "Für jedes Spiel der Unterschied zum Gegner, geteilt durch die übliche Schwankung eines Spiels in dieser Rolle. Stärke oder Schwäche ist es ab {{n}} Spielen, bei Solokills ab {{solo}}, wenn der Punkt ausserhalb des Bandes liegt, der Bereich die Mitte nicht berührt und es in Siegen wie in Niederlagen gilt. «Schwach im Late» nach Spiellänge bräuchte etwa 600 Spiele, darum stehen die CS nach 10 dafür.",
   "strengths.against": "Wogegen du dich schwertust",
   "strengths.against_profile": "Wogegen sich {{name}} schwertut",
   "strengths.against.vs": "vs",

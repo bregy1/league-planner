@@ -1,6 +1,6 @@
 import { useId, useState, type CSSProperties, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { acrossChampions, STRENGTH_MEASURES, STRENGTH_RULE, type ComparedChampion, type StrengthMeasure, type StrengthRow, type StrengthsPage } from '../../core/strengths'
+import { acrossChampions, gamesFor, STRENGTH_MEASURES, STRENGTH_RULE, type ComparedChampion, type StrengthMeasure, type StrengthRow, type StrengthsPage } from '../../core/strengths'
 import type { Champion as ChampionData } from '../../core/types'
 import { Champion } from '../Champion'
 import { listed } from '../comparison/chosen'
@@ -170,7 +170,8 @@ export function Cell({ row, on, first = false, locale }: CellProps) {
 function Across({ total, champions }: { total: StrengthRow } & Pick<StrengthsPage & { kind: 'numbers' }, 'champions'>) {
   const { t, i18n } = useTranslation()
   const { kind, on, notOn, open } = acrossChampions(total, champions)
-  const games = STRENGTH_RULE.games
+  // spec: STAT-043.S8
+  const games = gamesFor(total.measure)
   const list = (some: ChampionData[]) => listed(i18n.language, some.map(({ name }) => name))
   if (kind === 'none') return t('strengths.across.none', { n: games })
   if (kind === 'even') return t('strengths.across.even')

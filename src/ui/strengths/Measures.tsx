@@ -1,6 +1,6 @@
 import { useId, type CSSProperties, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { STRENGTH_GROUPS, STRENGTH_MEASURES, STRENGTH_RULE, STRENGTHS, type StrengthMeasure, type StrengthRow, type StrengthsPage } from '../../core/strengths'
+import { gamesFor, STRENGTH_GROUPS, STRENGTH_MEASURES, STRENGTH_RULE, STRENGTHS, type StrengthMeasure, type StrengthRow, type StrengthsPage } from '../../core/strengths'
 import { listed } from '../comparison/chosen'
 import { decimal } from '../time'
 import { Tip } from '../Tip'
@@ -129,7 +129,7 @@ export function Measures({ page: { measures, games }, words, mark, locale, measu
         </p>
         <details>
           <summary>{t('strengths.how')}</summary>
-          <p>{t('strengths.how.text', { n: STRENGTH_RULE.games })}</p>
+          <p>{t('strengths.how.text', { n: STRENGTH_RULE.games, solo: gamesFor('soloKills') })}</p>
         </details>
       </div>
     </section>

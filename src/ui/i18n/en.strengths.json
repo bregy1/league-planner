@@ -116,7 +116,7 @@
   "strengths.key.band": "too close to call",
   "strengths.key.grey": "grey: even or too few games",
   "strengths.how": "How it is worked out",
-  "strengths.how.text": "For each game the difference to the opponent, divided by the usual swing of one game in this role. It is a strength or a weakness from {{n}} games on, if the dot lies outside the band, the range does not touch the middle, and it holds in wins and losses alike. “Struggles late” by the length of the game would need about 600 games, so CS after 10 stands in for it.",
+  "strengths.how.text": "For each game the difference to the opponent, divided by the usual swing of one game in this role. It is a strength or a weakness from {{n}} games on, solo kills from {{solo}}, if the dot lies outside the band, the range does not touch the middle, and it holds in wins and losses alike. “Struggles late” by the length of the game would need about 600 games, so CS after 10 stands in for it.",
   "strengths.against": "What you struggle against",
   "strengths.against_profile": "What {{name}} struggles against",
   "strengths.against.vs": "vs",
