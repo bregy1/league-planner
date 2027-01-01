@@ -108,7 +108,8 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **a player of a team:** the same page in the tab of the player, with "Profile | Strengths" beside the name; it says "the opponents" in place of "your opponents"
   - **small window (960 px):** the roles show only their symbol and their games, and every box takes the whole width
   - **nothing stands out:** a sentence with the lowest measure in place of the call
-  - **fewer than 40 games in the role:** how many are missing, with a button for all stored games and one for another role, each only with 40 games or more there; the numbers stand in the tables, without a verdict
+  - **fewer than 20 games in the role:** how many are missing, with a button for all stored games and one for another role, each only with 20 games or more there; the numbers stand in the tables, without a verdict
+  - **champions compared:** at the head the choice "From 20 games" and "All"; with "All" those with fewer games stand there in grey, without a verdict (STAT-043)
   - **stored games still to go through:** "10 of 25 games as Mid" and how many are left; before the first one only that sentence; the numbers grow by themselves (STAT-040.S10)
   - **kills not loaded:** how many games have them, and a button with the number of games and the time it takes; while it runs "120 of 300", the time that is left and "Stop"; "no answer from Riot" with "Try again" only after a failure, and "other games come first" while it waits; that a valid key is needed; how many stored games are still being counted, and how many have no usable course. "Stop" ends only what this page asked for
   - **several accounts:** the mark "Combined, 3 accounts" on each box

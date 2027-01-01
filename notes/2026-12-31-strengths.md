@@ -50,3 +50,16 @@ Standard deviation of the difference to the lane opponent in one game, over abou
 | kill participation in points | 21.28 | 20.62 | 21.01 | 22.73 | 20.75 |
 
 Solo kills have no opponent to compare with, so they are measured against the usual number of the role: 2.42 top, 1.35 jungle, 2.14 mid, 0.89 bot, 0.29 support.
+
+## Is 20 games enough? (2027-01-01)
+
+Statements from a stretch of games, checked against all other games of the same player in the same role (22 players with a role, 30 of them with one champion, 40 games or more each). "Confirmed": the other games lie at least half as far on the same side.
+
+| From | Statements in | Confirmed | Other sign |
+|---|---|---|---|
+| 20 games in a role | 15% of the cases | 87% of 356 | 5.3% |
+| 40 games in a role | 24% | 88% of 263 | 3.4% |
+| 20 games on one champion | 17% | 96% of 171 | 2.3% |
+| 40 games on one champion | 28% | 94% of 80 | 1.3% |
+
+Solo kills alone: 68% of 31 statements from 20 games, 81% of 16 from 40. Deaths alone: 89% of 27 against 75% of 28.
