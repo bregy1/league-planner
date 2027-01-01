@@ -22,8 +22,10 @@ export interface PoolView {
   parked: boolean
   /** Only champions with this in their name (POOL-013). */
   filter: string
+  /** The lane of the box about opponents without an answer. Null: the one played most lately (POOL-014.S6). */
+  lane: Role | null
 }
-export const FIRST_POOL_VIEW: PoolView = { sorting: { column: 'games', descending: true }, parked: false, filter: '' }
+export const FIRST_POOL_VIEW: PoolView = { sorting: { column: 'games', descending: true }, parked: false, filter: '', lane: null }
 
 /** What the choice in a row can say. Null is the app's own sorting. */
 export type StatusChoice = PoolStatus | 'learning' | null

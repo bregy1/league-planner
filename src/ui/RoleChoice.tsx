@@ -2,10 +2,17 @@ import { useTranslation } from 'react-i18next'
 import { ROLES, type Role } from '../core/match'
 import { Choice } from './Choice'
 
-/** The role of SCR-counter. There is always one. spec: CNTR-005.S4 */
-export function RoleChoice({ role, onChange }: { role: Role; onChange(role: Role): void }) {
+interface Props {
+  role: Role
+  onChange(role: Role): void
+  /** Where the page has another choice called "Role". */
+  label?: string
+}
+
+/** The role of SCR-counter, and of the gaps on SCR-pool. There is always one. spec: CNTR-005.S4, POOL-014.S6 */
+export function RoleChoice({ role, onChange, label }: Props) {
   const { t } = useTranslation()
   return (
-    <Choice label={t('filter.role')} value={role} options={ROLES.map((each) => [each, t(`role.${each}`)])} onChange={onChange} />
+    <Choice label={label ?? t('filter.role')} value={role} options={ROLES.map((each) => [each, t(`role.${each}`)])} onChange={onChange} />
   )
 }

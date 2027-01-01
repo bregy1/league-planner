@@ -1,0 +1,71 @@
+/* The box on SCR-pool about the opponents of a lane without an answer. spec: POOL-014 to POOL-016 */
+.gaps > header > select {
+  flex: none;
+  margin-inline-start: auto;
+}
+.gaps > header h2 {
+  flex: none;
+}
+.gaps > header .hint {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gapLead {
+  display: grid;
+  gap: 8px;
+  padding: 10px 14px;
+}
+.gapFoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gapFoes li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding-inline: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
+.gapFoes .portrait {
+  width: 20px;
+  height: 20px;
+  font-size: 9px;
+}
+.gapFoes .mono {
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+.gapFoes .more {
+  padding-inline: 8px;
+  color: var(--ink-dim);
+}
+.gapLine {
+  padding: 0 14px 10px;
+}
+.gapLine[role='status'] {
+  color: var(--ink-dim);
+}
+.games + .gapLine {
+  padding-top: 10px;
+}
+.gaps .games .wrap {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.gaps .games .todo {
+  text-align: end;
+}
+.gaps .dim {
+  color: var(--ink-dim);
+}
+/* Two notes below each other read as one. */
+.gaps > .foot + .foot {
+  padding-top: 0;
+}

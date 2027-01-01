@@ -895,3 +895,133 @@ test('@spec POOL-012.S1 POOL-012.S4 POOL-012.S5 "Bad at it" is a choice like the
   expect((await cutOff(page)).filter((each) => each.startsWith('table') || each.startsWith('page'))).toEqual([])
   await shoot(app, page, 'pool-bad-de')
 })
+
+const [LEBLANC, SYLAS] = [7, 517]
+const MIDDLE = 'MIDDLE'
+/** All that are played in mid, the most played first. */
+const MID = [ZED, YASUO, VIKTOR, SYLAS, LEBLANC, AHRI, LUX, SYNDRA, LEE, LEONA]
+/** In points, the same at both sources: what is given, and nothing against all others of the lane. */
+const against = (points: Record<number, number>) => Object.fromEntries(MID.map((id) => [id, [points[id] ?? 0, points[id] ?? 0] as [number, number]]))
+const gaps = (page: Page, name = 'Gaps in my pool') => region(page, name)
+const open = (page: Page) => gaps(page).getByRole('list', { name: 'Opponents without an answer' }).getByRole('listitem')
+const everyOpponent = (page: Page) => gaps(page).getByRole('table', { name: 'All opponents of the lane' }).locator('tbody tr')
+const suggested = (page: Page) => gaps(page).locator('table').first().locator('tbody tr')
+
+/** The pool with these public numbers, mostly played in mid: Ahri and Lux count there, and Syndra has three games. */
+async function withGaps(pairs: Parameters<typeof seedPublic>[1]) {
+  const player = riot.player('Birke')
+  const games = [...many(14, 8, { championId: AHRI }), ...many(12, 7, { championId: LUX }), ...many(3, 2, { championId: SYNDRA })].map((game) => ({ ...game, role: MIDDLE }))
+  const own = [...games, ...many(11, 6, { championId: JINX, role: 'BOTTOM' })]
+  await seed(folder, riot, [player], own.map((game, i) => riot.play([player], { startedAt: Date.now() - (i + 1) * HOUR, ...game })))
+  await seedPublic(folder, [...pairs, [JINX, 'BOTTOM', { [LUX]: [0, 0] }]], { games: 90_000, played: { MIDDLE: MID, BOTTOM: [LUX, JINX], JUNGLE: [LEE, DARIUS] } })
+  const started = await start()
+  await enterKey(started.page, GOOD_KEY)
+  await updated(started.page)
+  await openPool(started.page)
+  return started
+}
+/** Besides the two small sizes the large one. The box is at the top of each. */
+async function shootGaps(app: ElectronApplication, page: Page, name: string) {
+  const shots = process.env.LTP_SHOTS
+  if (!shots) return
+  for (const [width, height] of [[960, 600], [1366, 768], [1920, 1080]] as const) {
+    await resize(app, width, height)
+    await page.waitForTimeout(200)
+    await page.locator('.gaps').evaluate((box) => box.scrollIntoView({ block: 'center' }))
+    await page.screenshot({ path: `${shots}/${name}-${width}.png` })
+  }
+}
+const fitsIn = async (page: Page) => expect((await cutOff(page)).filter((each) => each.startsWith('table') || each.startsWith('page'))).toEqual([])
+
+test('@spec POOL-014.S1 POOL-014.S3 POOL-014.S5 POOL-014.S6 POOL-015.S1 POOL-015.S4 POOL-015.S6 POOL-016.S1 the opponents without an answer, who closes the gap, and the way into the plan', async () => {
+  // What the open opponents have against Leona and Viktor is only known once their pages are loaded.
+  for (const [champion, enemy, points] of [[LEONA, YASUO, 3], [LEONA, SYLAS, 3], [LEONA, LEBLANC, 2], [LEONA, LUX, 2], [LEONA, SYNDRA, 2], [VIKTOR, LEE, 3]] as const) {
+    for (const [own, other, value] of [[champion, enemy, points], [enemy, champion, -points]] as const) {
+      riot.sources.pair('lolalytics', own, MIDDLE, other, value, 90_000)
+      riot.sources.pair('opgg', own, MIDDLE, other, 50 + value, 90_000)
+    }
+  }
+  const { app, page } = await withGaps([
+    [AHRI, MIDDLE, against({ [ZED]: 3, [VIKTOR]: 2, [LEBLANC]: -2 })],
+    [LUX, MIDDLE, against({ [AHRI]: 2 })],
+    [SYNDRA, MIDDLE, against({ [YASUO]: 3 })],
+  ])
+  const lane = gaps(page).getByRole('combobox', { name: 'Lane', exact: true })
+  await expect(lane).toHaveValue(MIDDLE)
+  await expect(gaps(page)).toContainText(/Mid: an answer to 3 of 10 opponents\. None to 7, seen in \d\d\.\d% of the games\./)
+  await expect(open(page)).toHaveText([/^(YA|)Yasuo \d+\.\d%$/, /Sylas/, /LeBlanc/, /Lux/, /Syndra/, /Lee Sin/, /Leona/])
+  await expect(gaps(page).getByRole('status')).toHaveText(/^[2-6] of 7 loaded: the most played without an answer$/)
+  // With what is known so far only the champion that was begun.
+  await expect(suggested(page).first()).toContainText('Syndra')
+  await shootGaps(app, page, 'gaps-loading-en')
+  await expect(gaps(page).getByRole('status')).toHaveCount(0, { timeout: 40_000 })
+
+  await expect(suggested(page).locator('th')).toHaveText([/Syndra/, /Leona/, /Viktor/])
+  await expect(suggested(page).nth(0)).toContainText('play more: 3 of 10 games')
+  // Yasuo is the one that Syndra answers.
+  await expect(suggested(page).nth(1).locator('td').first()).toHaveText('Sylas, LeBlanc, Lux, Syndra')
+  await shootGaps(app, page, 'gaps-en')
+  await fitsIn(page)
+
+  // Closed at first. Then those without an answer stand first, and every column sorts.
+  await expect(everyOpponent(page)).toHaveCount(0)
+  await gaps(page).getByRole('button', { name: 'Show all 10 opponents' }).click()
+  await expect(everyOpponent(page).locator('th')).toHaveText([/Yasuo/, /Sylas/, /LeBlanc/, /Lux/, /Syndra/, /Lee Sin/, /Leona/, /Zed/, /Viktor/, /Ahri/])
+  const yasuo = everyOpponent(page).filter({ has: page.locator('th').getByText('Yasuo', { exact: true }) })
+  await expect(yasuo).toContainText('Syndra (3 of 10 games)')
+  await expect(everyOpponent(page).nth(7)).toContainText(/Ahri\+3\.\d/)
+  for (const [heading, first] of [['Opponent', /Ahri/], ['Played', /Zed/], ['Best answer', /Zed|Viktor/], ['Matchup', /Zed/], ['To expect', /Zed/], ['Nearly', /Yasuo/]] as const) {
+    await gaps(page).getByRole('columnheader', { name: heading }).getByRole('button').click()
+    await expect(everyOpponent(page).first()).toContainText(first)
+  }
+  await page.mouse.move(0, 0)
+  await shootGaps(app, page, 'gaps-list-en')
+  await fitsIn(page)
+
+  // A lane without an own champion can be chosen, and it stays while the app is open.
+  await lane.selectOption({ label: 'Jungle' })
+  await expect(gaps(page)).toContainText('Jungle: no champion with 10 games or more here, so no answer to any of the 2 opponents.')
+  await shootGaps(app, page, 'gaps-nobody-en')
+  await page.getByRole('button', { name: 'Counter pick', exact: true }).click()
+  await openPool(page)
+  await expect(lane).toHaveValue('JUNGLE')
+  await lane.selectOption({ label: 'Mid' })
+
+  await gaps(page).getByRole('button', { name: 'Learn Leona' }).click()
+  await expect(plan(page)).toContainText('Leona')
+  // Now it is one to play more of, before all new ones.
+  await expect(suggested(page).filter({ hasText: 'Leona' })).toContainText('in the plan: 0 of 10 games')
+  await expect(suggested(page).first()).toContainText('Leona')
+
+  await showGerman(page)
+  await page.getByRole('button', { name: TEXTS.de['nav.pool']!, exact: true }).click()
+  await expect(gaps(page, TEXTS.de['pool.gaps']!)).toContainText('Mid: eine Antwort auf 3 von 10 Gegnern.')
+  await gaps(page, TEXTS.de['pool.gaps']!).getByRole('button', { name: 'Alle 10 Gegner zeigen' }).click()
+  await shootGaps(app, page, 'gaps-list-de')
+  await fitsIn(page)
+})
+
+test('@spec POOL-015.S7 POOL-016.S3 without a gap a sentence says so, and without a connection the box says that numbers are missing', async () => {
+  riot.sources.fault = () => ({ status: 0 })
+  const all = (points: number, but: number) => against(Object.fromEntries(MID.filter((id) => id !== but).map((id) => [id, points])))
+  const { app, page } = await withGaps([
+    [AHRI, MIDDLE, all(3, AHRI)],
+    [LUX, MIDDLE, against({ [AHRI]: 2 })],
+  ])
+  await expect(gaps(page)).toContainText('Mid: an answer to all 10 opponents.')
+  await expect(open(page)).toHaveCount(0)
+  await expect(suggested(page)).toHaveCount(0)
+  await shootGaps(app, page, 'gaps-closed-en')
+
+  // Jinx is there, and Lux, the other one of the lane, is the gap.
+  await gaps(page).getByRole('combobox', { name: 'Lane', exact: true }).selectOption({ label: 'Bot' })
+  await expect(open(page)).toHaveText([/Lux/, /Jinx/])
+  await expect(gaps(page)).toContainText('Nobody known so far would close a gap here.')
+  await expect(gaps(page).getByRole('status')).toHaveText('No connection to OP.GG and Lolalytics. 1 of 2 loaded: the most played without an answer. Numbers are missing.', { timeout: 30_000 })
+  await shootGaps(app, page, 'gaps-offline-en')
+  await showGerman(page)
+  await page.getByRole('button', { name: TEXTS.de['nav.pool']!, exact: true }).click()
+  await expect(gaps(page, TEXTS.de['pool.gaps']!)).toContainText('Mid: eine Antwort auf alle 10 Gegner.')
+  await shootGaps(app, page, 'gaps-closed-de')
+  await fitsIn(page)
+})

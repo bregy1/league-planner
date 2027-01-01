@@ -256,7 +256,7 @@ test('@spec SCOUT-038.S6 SCOUT-041.S1 SCOUT-041.S2 SCOUT-041.S3 SCOUT-041.S4 SCO
     await create(page, text).click()
     await expect(title(page)).toHaveText(label)
   }
-  await expect(list(page).getByRole('option')).toHaveCount(24)
+  await expect(list(page).getByRole('option')).toHaveCount(25)
 
   // Too long, and empty.
   await search(page).fill('x'.repeat(31))
@@ -266,7 +266,7 @@ test('@spec SCOUT-038.S6 SCOUT-041.S1 SCOUT-041.S2 SCOUT-041.S3 SCOUT-041.S4 SCO
   await create(page, '').click()
   await expect(main(page).getByRole('alert')).toHaveText(say('labels.problem.empty'))
   await search(page).fill('')
-  await expect(list(page).getByRole('option')).toHaveCount(24)
+  await expect(list(page).getByRole('option')).toHaveCount(25)
 
   // Those of the app stay as they are.
   await openLabel(page, name('front'))
