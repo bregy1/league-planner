@@ -57,7 +57,7 @@ export function Settings({ keyEnd, keyRejected, sources, storage, update, aiWrit
       </header>
       <section className="panel">
         <h2>{t('settings.language.title')}</h2>
-        <div className="toggle" role="group" aria-label={t('settings.language.title')}>
+        <div className="choice" role="group" aria-label={t('settings.language.title')}>
           {LANGUAGES.map((language) => (
             // Each one in its own language. spec: SET-025.S6
             <button key={language} type="button" lang={language} aria-pressed={i18n.language === language} onClick={() => choose(language)}>
