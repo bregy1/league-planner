@@ -43,6 +43,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 | SCR-maths | Maths | SET | Sidebar, area Team, group "Library" |
 | SCR-settings | Settings | SET | Right end of the status bar |
 | SCR-storage | Change storage folder (dialog) | SET | SCR-settings, message about missing data |
+| SCR-restore | Bring a saved file back (dialog; CR-0069, not built yet) | SET | SCR-settings, empty profile |
 
 ## States per screen
 
@@ -381,6 +382,15 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **the own AI writes:** a line above the buttons that its answer would be lost; gone once the answer is there (ASK-008)
   - **working:** buttons disabled, "Moving"
   - **done or failed:** the dialog closes, SCR-settings says what happened
+
+### SCR-restore Bring a saved file back (not built yet, CR-0069)
+- **Purpose:** see what a saved file holds before it takes the place of the present data.
+- **Requirements:** SET-027
+- **States:**
+  - **default:** the file and the present data beside each other: last change, accounts, matches, teams; what happens to the present data; "Bring back" and "Cancel" (first choice)
+  - **loading:** both buttons disabled, a line that says what is being done
+  - **error:** damaged, from another program, or from a newer version: only "Close"; failed on the way: that the data of before is still in use, and why
+  - **empty:** no present data: the right half says so
 
 ## Screens that are gone
 
