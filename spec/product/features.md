@@ -214,6 +214,8 @@ Curves over the minutes need one more request to Riot for each match, so they co
 
 ## REVW — Game review with AI
 
+- **AI section** (boss, 2027-01-01, after the release and after GAME): chats with the own AI in a list with dates; "Analyse this match / profile / team with AI" opens it with the prompt and a standard export already filled in; the key in the settings stays (`notes/2027-01-01-ai-section.md`) — later
+
 - Review one finished game from its timeline, with the cost shown first — later
 - Explain a draft suggestion in words; the AI explains the numbers and never makes them up — later
 
