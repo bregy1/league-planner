@@ -305,7 +305,7 @@ export function workOnFirst(rows: StrengthRow[], games: number, { role, all, rol
 }
 
 /** spec: STAT-042 — judgements, as shown in the mockup. */
-const AGAINST = {
+export const AGAINST = {
   /** An opponent counts from so many games on. */
   games: 5,
   /** Each one is pulled to the average of the player as if there were so many average games more. */
@@ -362,7 +362,7 @@ export function opponentsMet(games: LaneGame[]): MetOpponents {
 }
 
 /** spec: STAT-043 */
-const ENOUGH_ON_CHAMPION = 20
+export const ENOUGH_ON_CHAMPION = 20
 export interface ComparedChampion {
   champion: Champion
   games: number

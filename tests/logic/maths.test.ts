@@ -11,6 +11,7 @@ import { estimateOf, HALF_LIFE, NEW_DEDUCTION, PULL, startOf } from '../../src/c
 import { FEW_IN_ROLE } from '../../src/core/team'
 import { ENOUGH, FEW, TIE } from '../../src/core/types'
 import { CAN_CARRY, DRAKES, FIRST_DRAKE, LANES_WON } from '../../src/core/winCondition'
+import { AGAINST, ENOUGH_ON_CHAMPION, LATELY, MOST_POINTS, rounded, STRENGTH_RULE, STRENGTHS } from '../../src/core/strengths'
 import { DUO_ALONE, FEW_PAIR, LABEL_PAIRS, LABEL_PULL, SURE, SYNERGY_HALF } from '../../src/core/synergy'
 import { TEXTS } from '../../src/ui/i18n'
 
@@ -107,6 +108,30 @@ describe('@spec SET-018.S2 every step of an example comes from the functions of 
     expect(out(total)).toBeCloseTo(Number(total.in.answer!.v) + Number(total.in.together!.v), 8)
   })
 
+  it('strengths: one measure from a single game to what it is worth, and one opponent', () => {
+    const found = steps('strengths')
+    const given = (id: string, key: string) => Number(found.get(id)!.in[key]!.v)
+    const swing = STRENGTHS.cs10.spread.MIDDLE!
+    expect(out(found.get('game'))).toBeCloseTo((given('game', 'mine') - given('game', 'theirs')) / swing, 8)
+    const distance = out(found.get('average'))
+    // The averages are shown with one digit.
+    expect(Math.abs(distance * swing - (given('average', 'mine') - given('average', 'theirs')))).toBeLessThan(0.11)
+    expect(given('average', 'games')).toBeGreaterThan(STRENGTH_RULE.games)
+    const [from, to] = [out(found.get('range')), out(found.get('range'), 1)]
+    expect((from + to) / 2).toBeCloseTo(distance, 8)
+    expect(to).toBeLessThan(0)
+    // Behind in won games and in lost ones.
+    expect((out(found.get('level')) + out(found.get('level'), 1)) / 2).toBeLessThanOrEqual(-STRENGTH_RULE.level)
+    expect(found.get('verdict')!.out[0]!.v).toBe('weakness')
+    expect(out(found.get('worth'))).toBe(rounded(distance * STRENGTHS.cs10.points, 1))
+    expect(given('first', 'cs')).toBeLessThan(given('first', 'vision'))
+    expect(given('first', 'vision')).toBeLessThan(0)
+    expect(found.get('first')!.out[0]!.v).toBe('cs10')
+    const [wins, losses] = [given('against', 'wins'), given('against', 'losses')]
+    expect(wins + losses).toBeGreaterThanOrEqual(AGAINST.games)
+    expect(out(found.get('against'))).toBeLessThan(0)
+  })
+
   it('the same every day', () => {
     for (const topic of TOPICS) expect(EXAMPLES[topic]()).toEqual(EXAMPLES[topic]())
   })
@@ -120,7 +145,7 @@ it('@spec SET-018.S8 the lanes say what was tested and did not hold, in both lan
 })
 
 it('@spec SET-018.S5 the champions of the examples are real, the players and numbers are marked as invented in both languages', () => {
-  expect(TOPICS.map((topic) => EXAMPLES[topic]().champion.name)).toEqual(['Ahri', 'Ahri', 'Ahri', 'Yasuo', 'Ahri', 'Darius', 'Jinx'])
+  expect(TOPICS.map((topic) => EXAMPLES[topic]().champion.name)).toEqual(['Ahri', 'Ahri', 'Ahri', 'Yasuo', 'Ahri', 'Darius', 'Jinx', 'Viktor'])
   expect(texts(TEXTS.en)['maths.invented']).toContain('invented')
   expect(texts(TEXTS.de)['maths.invented']).toContain('erfunden')
 })
@@ -179,6 +204,14 @@ it('@spec SET-019.S1 every fixed number is the one the app calculates with', () 
   expect(found('synergies', 'synSure')).toEqual([SURE.solid, SURE.leaning])
   expect(found('synergies', 'synFew')).toEqual([FEW_PAIR])
   expect(found('synergies', 'synDuo')).toEqual([DUO_ALONE])
+  expect(found('strengths', 'strRule')).toEqual([STRENGTH_RULE.games, STRENGTH_RULE.distance, STRENGTH_RULE.level])
+  expect(found('strengths', 'strRange')).toEqual([STRENGTH_RULE.errors])
+  expect(found('strengths', 'strSwing')).toEqual([STRENGTHS.cs10.spread.MIDDLE])
+  expect(found('strengths', 'strPoints')).toEqual([STRENGTHS.cs10.points])
+  expect(found('strengths', 'strMost')).toEqual([MOST_POINTS])
+  expect(found('strengths', 'strLately')).toEqual([LATELY.games, LATELY.errors])
+  expect(found('strengths', 'strMet')).toEqual([AGAINST.games, AGAINST.pull, AGAINST.gold])
+  expect(found('strengths', 'strChampion')).toEqual([ENOUGH_ON_CHAMPION])
 })
 
 it('@spec SET-019.S2 SET-019.S3 a measured number says with how many matches and how sure, and how sure is a word in both languages', () => {
@@ -186,7 +219,7 @@ it('@spec SET-019.S2 SET-019.S3 a measured number says with how many matches and
     const all = texts(files)
     for (const fixed of TOPICS.flatMap((topic) => FIXED[topic])) {
       expect(all[`maths.sure.${fixed.sure}`], fixed.id).toMatch(/\p{L}{4}/u)
-      if (fixed.sure === 'measured') expect(all[`maths.n.${fixed.id}.note`], fixed.id).toMatch(/(3[,’](883|842|823|975)|4[,’]016) [Mm]atches/)
+      if (fixed.sure === 'measured') expect(all[`maths.n.${fixed.id}.note`], fixed.id).toMatch(/(3[,’](883|842|823|975)|4[,’](016|000)) [Mm]atches/)
     }
     // Never the dash that the app does not use, and no ß.
     expect(Object.entries(all).filter(([key, text]) => key.startsWith('maths.') && /ß|—/.test(text))).toEqual([])

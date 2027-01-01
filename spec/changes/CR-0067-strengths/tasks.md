@@ -7,7 +7,7 @@
   - **Covers:** STAT-044
 - [x] **T03 The page, for me and for a player of a team; Statistics and its tick go** · backend-developer
   - **Covers:** STAT-007, STAT-011, STAT-015, STAT-017, STAT-039 to STAT-044
-- [ ] **T04 The whole team, and the topic on SCR-maths** · backend-developer
+- [x] **T04 The whole team, and the topic on SCR-maths** · backend-developer
   - **Covers:** SCOUT-050, SET-018
 - [ ] **T05 Texts, pictures at 960, 1366 and 1920, keyboard, speed** · backend-developer
 - [ ] **T06 Review** · code-reviewer

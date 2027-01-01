@@ -11,21 +11,23 @@ import { CALL, ENOUGH as LANE_ENOUGH, laneState, laningOf, PULL as LANE_PULL, SH
 import type { Role } from './match'
 import { estimateOf, HALF_LIFE, NEW_DEDUCTION, newDeduction, PULL, startOf, weigh, type PoolMember } from './pool'
 import { Z, type Game } from './stats'
+import { AGAINST, compareWithOpponents, ENOUGH_ON_CHAMPION, LATELY, MOST_POINTS, opponentsMet, STRENGTH_RULE, STRENGTHS, workOnFirst, type LaneGame, type Measured } from './strengths'
 import { answerTo, DUO_ALONE, FEW_PAIR, LABEL_PAIRS, LABEL_PULL, SURE, sureness, SYNERGY_HALF, workOut, type PairRecord } from './synergy'
 import { FEW_IN_ROLE } from './team'
 import { ENOUGH, FEW, TIE, type Champion } from './types'
 import { CAN_CARRY, DRAKES, FIRST_DRAKE, LANES_WON } from './winCondition'
 
-export const TOPICS = ['pool', 'counters', 'blind', 'bans', 'pick', 'lanes', 'synergies'] as const
+export const TOPICS = ['pool', 'counters', 'blind', 'bans', 'pick', 'lanes', 'synergies', 'strengths'] as const
 export type Topic = (typeof TOPICS)[number]
 
 /**
  * How a number is shown. int: whole. one, two: so many digits. points, fine: in win rate points with a sign, one or two
  * digits. gold: a lead in gold, with a sign. wr: a win rate in percent. chance: 0 to 1, as percent. name: a champion.
  * verdict: the words of a ban. lane: words of the lane map. factor: as short as it is.
- * label: a champion label. sureness: the word for how sure a pair is.
+ * label: a champion label. sureness: the word for how sure a pair is. measure: what is compared with the lane opponent.
+ * strength: whether that is a strength or a weakness.
  */
-export type As = 'int' | 'one' | 'two' | 'points' | 'fine' | 'gold' | 'wr' | 'chance' | 'name' | 'verdict' | 'source' | 'blindWord' | 'lane' | 'factor' | 'label' | 'sureness'
+export type As = 'int' | 'one' | 'two' | 'points' | 'fine' | 'gold' | 'wr' | 'chance' | 'name' | 'verdict' | 'source' | 'blindWord' | 'lane' | 'factor' | 'label' | 'sureness' | 'measure' | 'strength'
 export interface Num {
   v: number | string
   as: As
@@ -368,7 +370,43 @@ function synergies(): Example {
   }
 }
 
-export const EXAMPLES: Record<Topic, () => Example> = { pool, counters, blind, bans, pick, lanes, synergies }
+/** spec: SET-018 — one measure, from a single game to what it is worth, and one opponent. */
+function ownStrengths(): Example {
+  const nothing: Measured = { laneWon: null, earlyTakedowns: null, cs10: null, soloKills: null, cs: null, vision: null, controlWards: null, wardsCleared: null, deaths: null, killShare: null }
+  // 80 games against eight opponents in turn. Of the first one's ten, two are won, and of the others about half.
+  const opponents = [ZED, AHRI, ORIANNA, SYNDRA, YASUO, SYLAS, LULU, CAITLYN]
+  const swing = (i: number, size: number) => size * [-1, 0.6, -0.3, 0.9, 0, -0.7, 0.5][i % 7]!
+  const played = Array.from({ length: 80 }, (_, i): LaneGame => {
+    const at = i % opponents.length
+    const turn = (i - at) / opponents.length
+    return {
+      ...{ win: at === 0 ? turn < 2 : (turn + at) % 2 === 0, seconds: 1_800, champion: VIKTOR, opponent: opponents[at]!, gold: null },
+      mine: { ...nothing, cs10: Math.round(75 + swing(i, 9)), vision: Math.round(25 + swing(i, 6)) },
+      theirs: { ...nothing, cs10: Math.round(80 + swing(i + 3, 9)), vision: Math.round(28 + swing(i + 2, 6)) },
+    }
+  })
+  const of = (some: LaneGame[], measure = 'cs10') => compareWithOpponents(some, ROLE).find((row) => row.measure === measure)!
+  const rows = compareWithOpponents(played, ROLE)
+  const [cs, vision, single] = [of(played), of(played, 'vision'), of(played.slice(0, 1))]
+  const { points: perSwing, spread } = STRENGTHS.cs10
+  const first = workOnFirst(rows, played.length, { role: ROLE, all: null, roles: [] })
+  const zed = opponentsMet(played).worst.find(({ champion }) => champion.id === ZED.id)!
+  return {
+    champion: VIKTOR,
+    steps: [
+      step('game', { mine: int(single.mine!), theirs: int(single.theirs!), spread: one(spread[ROLE]!) }, fine(single.distance!)),
+      step('average', { games: int(cs.games), mine: one(cs.mine!), theirs: one(cs.theirs!) }, fine(cs.distance!)),
+      step('range', { errors: one(STRENGTH_RULE.errors) }, fine(cs.range![0]), fine(cs.range![1])),
+      step('level', { level: two(STRENGTH_RULE.level) }, ...[true, false].map((win) => fine(of(played.filter((game) => game.win === win)).distance!))),
+      step('verdict', { games: int(STRENGTH_RULE.games), distance: two(STRENGTH_RULE.distance) }, num('strength')(cs.verdict)),
+      step('worth', { distance: fine(cs.distance!), points: one(perSwing) }, points(cs.worth!)),
+      step('first', { cs: points(cs.worth!), vision: points(vision.worth!) }, num('measure')(first.kind === 'weaknesses' ? first.measures[0]! : '')),
+      step('against', { enemy: name(ZED.name), wins: int(zed.wins), losses: int(zed.losses), pull: int(AGAINST.pull) }, int(zed.points)),
+    ],
+  }
+}
+
+export const EXAMPLES: Record<Topic, () => Example> = { pool, counters, blind, bans, pick, lanes, synergies, strengths: ownStrengths }
 
 /** measured: tested with stored matches. study: from a study, ours or another. judgement: chosen. */
 export type Sure = 'measured' | 'study' | 'judgement'
@@ -452,6 +490,16 @@ export const FIXED: Record<Topic, Fixed[]> = {
     fix('synFew', 'judgement', { a: int(FEW_PAIR) }),
     pairs,
     fix('synDuo', 'judgement', { a: int(DUO_ALONE) }),
+  ],
+  strengths: [
+    fix('strRule', 'measured', { a: int(STRENGTH_RULE.games), b: two(STRENGTH_RULE.distance), c: two(STRENGTH_RULE.level) }),
+    fix('strRange', 'measured', { a: num('factor')(STRENGTH_RULE.errors) }),
+    fix('strSwing', 'measured', { a: one(STRENGTHS.cs10.spread[ROLE]!) }),
+    fix('strPoints', 'measured', { a: one(STRENGTHS.cs10.points) }),
+    fix('strMost', 'judgement', { a: int(MOST_POINTS) }),
+    fix('strLately', 'judgement', { a: int(LATELY.games), b: num('factor')(LATELY.errors) }),
+    fix('strMet', 'judgement', { a: int(AGAINST.games), b: int(AGAINST.pull), c: int(AGAINST.gold) }),
+    fix('strChampion', 'judgement', { a: int(ENOUGH_ON_CHAMPION) }),
   ],
 }
 

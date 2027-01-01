@@ -342,7 +342,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 - **Reached from:** the sidebar, area Team, heading "Library"
 - **Requirements:** SET-018, SET-019
 - **States:**
-  - **default:** on the left five topics (champion pool, counters with the tab "Lane", blind picks, bans, pick advice), one at a time; on the right the question as heading, the formula in boxes, one worked example as a table (step, goes in, comes out) with "Does not know" beside it, and below them the fixed numbers with value, effect and how sure (measured, study, judgement, each with a mark). At 960 px "Does not know" stands below the example. The topic chosen last is kept while the app runs
+  - **default:** on the left eight topics (champion pool, counters with the tab "Lane", blind picks, bans, pick advice, lanes, synergies, strengths), one at a time; on the right the question as heading, the formula in boxes, one worked example as a table (step, goes in, comes out) with "Does not know" beside it, and below them the fixed numbers with value, effect and how sure (measured, study, judgement, each with a mark). At 960 px "Does not know" stands below the example. The topic chosen last is kept while the app runs
   - **offline, no account, no team:** same as default
 
 ### SCR-labels Champion labels

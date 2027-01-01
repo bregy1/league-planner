@@ -8,6 +8,7 @@ import { PULL as LANE_PULL } from '../../core/laning'
 import { BY_MATHS, EXAMPLES, FIXED, type Num, type Sure, type Topic as Id } from '../../core/maths'
 import { PULL } from '../../core/pool'
 import { OWN_WEIGHT } from '../../core/laneCounters'
+import { AGAINST, MOST_POINTS, STRENGTH_RULE } from '../../core/strengths'
 import { SYNERGY_HALF } from '../../core/synergy'
 import { Portrait } from '../Champion'
 import { decimal, wholeNumber } from '../time'
@@ -50,9 +51,15 @@ const FORMULAS: Record<Id, string[][]> = {
     ['labels', '+', 'moved', '=', 'together'],
     ['four', '+', 'together', '=', 'total'],
   ],
+  strengths: [
+    ['difference', '÷', 'swing', '=', 'distance'],
+    ['rule', '=', 'verdict'],
+    ['distance', '×', 'points', '=', 'worth'],
+    ['met', '=', 'against'],
+  ],
 }
 /** How many things each topic does not know. */
-export const UNKNOWNS: Record<Id, number> = { pool: 3, counters: 5, blind: 4, bans: 4, pick: 4, lanes: 4, synergies: 4 }
+export const UNKNOWNS: Record<Id, number> = { pool: 3, counters: 5, blind: 4, bans: 4, pick: 4, lanes: 4, synergies: 4, strengths: 4 }
 /** The mark stands beside the word, so that the colour is never alone. spec: SET-019.S3 */
 const MARKS: Record<Sure, string> = { measured: '●', study: '◐', judgement: '◇' }
 
@@ -63,6 +70,8 @@ function written(t: TFunction, locale: string, { v, as }: Num): string {
   if (as === 'lane') return t(`laneMap.${v}`)
   if (as === 'label') return t(`label.${v}`)
   if (as === 'sureness') return t(`syn.sure.${v}`)
+  if (as === 'measure') return t(`strengths.${v}`)
+  if (as === 'strength') return t(`strengths.verdict.${v}`)
   if (typeof v === 'string') return v
   if (as === 'factor') return new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(v)
   if (as === 'int') return wholeNumber(locale, v)
@@ -80,7 +89,7 @@ const values = (t: TFunction, locale: string, all: Record<string, Num>) => Objec
 export function Topic({ topic, locale, attempt }: { topic: Id; locale: string; attempt: string }) {
   const { t } = useTranslation()
   const { champion, steps } = EXAMPLES[topic]()
-  const inFormula = { pull: wholeNumber(locale, PULL), luck: wholeNumber(locale, LUCK), pool: POOL, needed: decimal(locale, AHEAD, 1), strong: STRONG.winRate, public: wholeNumber(locale, PULL_PUBLIC), worth: WORTH_A_BAN, numbers: INTO_NUMBERS, lane: LANE_PULL.won, ownLanes: OWN_WEIGHT, half: wholeNumber(locale, SYNERGY_HALF) }
+  const inFormula = { pull: wholeNumber(locale, PULL), luck: wholeNumber(locale, LUCK), pool: POOL, needed: decimal(locale, AHEAD, 1), strong: STRONG.winRate, public: wholeNumber(locale, PULL_PUBLIC), worth: WORTH_A_BAN, numbers: INTO_NUMBERS, lane: LANE_PULL.won, ownLanes: OWN_WEIGHT, half: wholeNumber(locale, SYNERGY_HALF), enough: STRENGTH_RULE.games, distance: decimal(locale, STRENGTH_RULE.distance, 2), most: MOST_POINTS, met: AGAINST.pull }
   const unknown = Array.from({ length: UNKNOWNS[topic] }, (_, i) => i + 1)
   const byMaths = { points: BY_MATHS.points, luck: wholeNumber(locale, BY_MATHS.luck), highest: decimal(locale, BY_MATHS.highest, 2) }
   const follow = topic === 'counters' ? ['points'] : topic === 'blind' ? ['points', 'luck', 'highest'] : []
@@ -140,7 +149,7 @@ export function Topic({ topic, locale, attempt }: { topic: Id; locale: string; a
           <h3>{t('maths.unknown')}</h3>
           <ul>
             {unknown.map((i) => (
-              <li key={i}>{t(`maths.${topic}.not.${i}`)}</li>
+              <li key={i}>{t(`maths.${topic}.not.${i}`, inFormula)}</li>
             ))}
           </ul>
         </div>

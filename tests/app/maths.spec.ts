@@ -17,7 +17,7 @@ test.afterEach(async () => {
   riot.close()
 })
 
-const TOPICS = ['pool', 'counters', 'blind', 'bans', 'pick', 'lanes', 'synergies'] as const
+const TOPICS = ['pool', 'counters', 'blind', 'bans', 'pick', 'lanes', 'synergies', 'strengths'] as const
 
 /** The app with a key and nothing else, and no internet from then on. */
 async function open(): Promise<{ app: ElectronApplication; page: Page }> {
@@ -76,6 +76,10 @@ test('@spec SET-018.S2 SET-019.S1 SET-019.S2 SET-019.S3 the steps show their num
   await topic(page, 'synergies').click()
   await expect(row(say('maths.synergies.s.sure')).locator('td.number')).toHaveText(say('syn.sure.solid'))
   await expect(number('synHalf').getByRole('rowheader')).toHaveText("2'000 games")
+  await topic(page, 'strengths').click()
+  await expect(row(say('maths.strengths.s.verdict')).locator('td.number')).toHaveText(say('strengths.verdict.weakness'))
+  await expect(row(say('maths.strengths.s.first')).locator('td.number')).toHaveText(say('strengths.cs10'))
+  await expect(number('strRule').getByRole('rowheader')).toHaveText('40 games · 0.15 · 0.10')
 })
 
 test('@spec SET-018 SET-019 nothing is cut off in either size and either language', async () => {
