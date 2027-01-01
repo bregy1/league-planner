@@ -110,7 +110,7 @@ export function createFakeSources(now: () => number = Date.now) {
     /** The questions about past ranks, and what OP.GG says about "Name#TAG". It knows nobody else. */
     profileRequests: [] as { player: string; region: string; input: Record<string, unknown>; text: string; headers: Record<string, string>; at: number }[],
     profiles: new Map<string, string>(),
-    profileFault: undefined as (() => Partial<Answer> | undefined) | undefined,
+    profileFault: undefined as ((player: string) => Partial<Answer> | undefined) | undefined,
     synergy(champion: number, role: string, partner: number, partnerRole: string, winRate: number, games: number) {
       synergies.set(`${role} ${champion} ${partnerRole} ${partner}`, { games, wins: Math.round((games * winRate) / 100) })
     },
@@ -198,7 +198,7 @@ export function createFakeSources(now: () => number = Date.now) {
     const found = fake.profiles.get(player)
     const answer = found ? { result: { content: [{ type: 'text', text: found }] } } : { error: { code: -32600, message: 'Summoner not found' } }
     const body = JSON.stringify({ jsonrpc: '2.0', id: 1, ...answer })
-    return { status: 200, body, headers: { 'content-type': 'application/json' }, ...fake.profileFault?.() }
+    return { status: 200, body, headers: { 'content-type': 'application/json' }, ...fake.profileFault?.(player) }
   }
 
   /** Like the real answer: the fields first, then the values, the most played partners first and ten at most. */

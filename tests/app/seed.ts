@@ -6,7 +6,7 @@ import { ALL_CHAMPIONS, type FakePlayer, type FakeRiot, type GameOptions } from 
 import { connect, dataFile, GOOD_KEY, launch, newFolder, startFakeRiot, updated } from './helpers'
 
 /** Writes accounts and matches straight into the data file, as if they had been loaded before. The app must be closed. */
-export async function seed(folder: string, riot: FakeRiot, players: FakePlayer[], matchIds: string[], withGold = true) {
+export async function seed(folder: string, riot: FakeRiot, players: FakePlayer[], matchIds: string[], withGold = true, isTicked = true) {
   const opened = openStore(dataFile(folder), 'drizzle')
   if (!opened.ok) throw new Error(opened.problem)
   const { store } = opened
@@ -16,7 +16,7 @@ export async function seed(folder: string, riot: FakeRiot, players: FakePlayer[]
     const puuid = riot.puuid(player, GOOD_KEY)
     const { name, tag, server } = player
     const id = await store.addAccount({ name, tag, region: server as RegionId, puuid }, now)
-    await store.changeAccount(id, { checkedAt: now, nameCheckedAt: now }, now)
+    await store.changeAccount(id, { checkedAt: now, nameCheckedAt: now, selected: isTicked }, now)
     accounts.set(puuid, id)
   }
   for (const id of matchIds) {
@@ -36,12 +36,14 @@ const HOUR = 3_600_000
 
 interface Seeding {
   /** What Riot is asked for, before the games are written. */
-  before?(riot: FakeRiot): void
+  before?(riot: Awaited<ReturnType<typeof startFakeRiot>>): void
   /** False: the course of these games was never loaded, so there is no gold and nobody knows who was ganked. */
   withGold?: boolean
+  /** False: no account is ticked, so nothing is shown and nobody is asked yet. */
+  isTicked?: boolean
 }
 /** Starts the app with these games already loaded, each account having one in turn. The newest one is the last. */
-export async function withGames(games: GameOptions[], who: (string | (Partial<FakePlayer> & { name: string }))[] = ['Birke'], { before, withGold }: Seeding = {}) {
+export async function withGames(games: GameOptions[], who: (string | (Partial<FakePlayer> & { name: string }))[] = ['Birke'], { before, withGold, isTicked }: Seeding = {}) {
   const riot = await startFakeRiot()
   before?.(riot)
   const folder = newFolder()
@@ -52,7 +54,7 @@ export async function withGames(games: GameOptions[], who: (string | (Partial<Fa
   const first = await launch(folder, riot.url)
   await connect(first.page)
   await first.stop()
-  await seed(folder, riot, players, ids, withGold)
+  await seed(folder, riot, players, ids, withGold, isTicked)
   const running = await launch(folder, riot.url)
   await updated(running.page)
   const stop = async ({ keepRiot = false } = {}) => {

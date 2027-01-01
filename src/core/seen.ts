@@ -78,6 +78,12 @@ export interface PastState {
   loadedAt: number | null
 }
 
+/** The seasons before of the chosen accounts, the newest first, each with the highest ranks and whose they are. spec: STAT-030.S11 */
+export interface PastSeasons {
+  queue: RankQueue
+  years: { year: number; end: Rank; of: string; peak: PastPeak | null; peakOf: string | null }[]
+}
+
 /** Of one account. */
 export interface RankHistory {
   /** That of the peak. */
@@ -133,5 +139,29 @@ export function rankHistory(
     since: looks.length === 0 || told ? null : Math.min(...looks),
     peak: yearsOf(queue).find(({ year }) => year === thisYear)?.peak ?? null,
     past: past.length > 0 ? { queue, years: past } : { queue: 'solo', years: pastOf('solo') },
+  }
+}
+
+/** Of a single account it is the same as its history. `known`: what OP.GG says, by account. spec: STAT-030.S11, STAT-030.S13 */
+export function highestPast(seen: SeenRank[], ids: string[], chosen: QueueName | null, current: number | null, known: Map<string, PastRank[]>): PastSeasons {
+  // A season that has begun for one of them has ended for all.
+  const newest = Math.max(current ?? 0, ...seen.filter(({ accountId }) => ids.includes(accountId)).map(({ season }) => season))
+  const all = ids.flatMap((id) => {
+    const past = rankHistory(seen, id, chosen, newest, known.get(id))?.past
+    return past && past.years.length > 0 ? [{ id, ...past }] : []
+  })
+  const queues = all.map(({ queue }) => queue)
+  const queue = RANK_QUEUES.find((each) => each === chosen && queues.includes(each)) ?? (queues.includes('solo') ? 'solo' : (queues[0] ?? 'solo'))
+  const ofQueue = all.filter((each) => each.queue === queue)
+  const highest = <T extends { rank: Rank }>(list: T[]) => list.toSorted((a, b) => rankValue(b.rank) - rankValue(a.rank))[0]
+  const years = [...new Set(ofQueue.flatMap(({ years }) => years.map(({ year }) => year)))].sort((a, b) => b - a)
+  return {
+    queue,
+    years: years.map((year) => {
+      const mine = ofQueue.flatMap(({ id, years }) => years.filter((each) => each.year === year).map(({ end, peak }) => ({ id, end, peak })))
+      const end = highest(mine.map(({ id, end }) => ({ id, rank: end })))!
+      const peak = highest(mine.flatMap(({ id, peak }) => (peak ? [{ id, rank: peak }] : [])))
+      return { year, end: end.rank, of: end.id, peak: peak?.rank ?? null, peakOf: peak?.id ?? null }
+    }),
   }
 }

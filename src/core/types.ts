@@ -7,7 +7,7 @@ import type { TeamCheck } from './teamCheck'
 import type { Labelled, NameProblem } from './labels'
 import type { Mode, QueueName, RankQueue, Role } from './match'
 import type { RegionId } from './regions'
-import type { PastPeak, PastState, RankHistory } from './seen'
+import type { PastPeak, PastSeasons, PastState, RankHistory } from './seen'
 import type { AnalysisPage, TeamChoices } from './analysis'
 import type { Asked, AskPage, ReadResult } from './ask'
 import type { OwnAi, OwnAiInput, OwnAiResult } from './ownAi'
@@ -286,8 +286,8 @@ interface OfTicked {
   byQueue: Record<'all' | QueueName, number>
   /** Of the one ticked account. Left out with several of them, and when no rank of it was ever seen. spec: STAT-030, STAT-033.S4 */
   history?: RankHistory
-  /** Of the same account, and only while Riot knows it. spec: STAT-030 */
-  past?: PastState
+  /** Of all ticked accounts. `asked`: how the question to OP.GG went, by account, only while Riot knows it. spec: STAT-030 */
+  past: PastSeasons & { asked: Record<string, PastState> }
   /** The match history. Without a counted game it can still have normals. spec: STAT-034.S6 */
   recent: RecentGame[]
   /** How many games it has. More than are counted with the normals. */

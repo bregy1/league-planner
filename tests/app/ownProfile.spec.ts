@@ -130,7 +130,8 @@ test('@spec STAT-037.S1 STAT-037.S2 STAT-037.S3 STAT-037.S4 STAT-037.S5 STAT-037
   await expect(head.locator('.level')).toHaveCount(0)
   await expect(head.getByRole('img')).toHaveCount(0)
   await expect(page.locator('.peak')).toHaveCount(0)
-  await expect(box(page, 'profile.past')).toHaveCount(0)
+  // The seasons before are asked for, and nobody knows any.
+  await expect(box(page, 'profile.past')).toContainText(say('profile.past.none'), { timeout: 30_000 })
 
   // The highest of each queue, and whose it is.
   await expect(ranks.getByRole('listitem')).toHaveText([/^Diamond IV5 LPSolo, Rowan/, /^Platinum II71 LPFlex, Birke/])

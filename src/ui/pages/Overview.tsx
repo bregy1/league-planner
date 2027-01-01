@@ -105,6 +105,7 @@ export function Overview({ folder, restored, profile, ...page }: Props) {
         <div className="allAccounts" {...panelOf(tabs, queue)}>
           <AllAccounts {...{ accounts, sync, filters, attempt, locale }} of={profile?.of} onOnly={showOnly} onChampion={openChampion} />
           {noNumbers}
+          <PastSeasons {...{ ticked, locale }} past={data.past} onOnly={showOnly} />
         </div>
       ) : (
         <div className="profile" {...panelOf(tabs, queue)}>
@@ -127,9 +128,9 @@ export function Overview({ folder, restored, profile, ...page }: Props) {
                 <RanksOfOne {...{ accounts, locale }} chosen={queue} history={data.history}>
                   {record}
                 </RanksOfOne>
-                <PastSeasons accountId={ticked[0]!.id} history={data.history} past={data.past} locale={locale} />
               </>
             )}
+            <PastSeasons {...{ ticked, locale }} past={data.past} onOnly={showOnly} />
             {data.kind === 'numbers' && <Roles roles={data.roles} {...{ ticked, locale }} />}
           </div>
           <div className="right">

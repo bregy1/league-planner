@@ -25,7 +25,7 @@ import { createCounters, strengths, turnedRound, type Strengths } from '../core/
 import { guideAddress } from '../core/guide'
 import { againstEnemy, laneRows, type LaneCounters, type LaneSource } from '../core/laneCounters'
 import { heldBack, learningPlan, poolMembers, poolNumbers, poolOffer, type PoolMember } from '../core/pool'
-import { rankHistory } from '../core/seen'
+import { highestPast, rankHistory } from '../core/seen'
 import { MOST_PLAYED } from '../core/strong'
 import { dayOf } from '../core/team'
 import { PUBLIC_SOURCES } from '../core/types'
@@ -312,10 +312,14 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
       // spec: STAT-007.S5
       const chosen = { ...filters, role: null }
       const byQueue = countQueues(filterGames(await store.games(ticked), { ...chosen, queue: null }, clock.now(), season))
-      /** Also without a game, as in the first days of a season. spec: STAT-037.S1 — several accounts have no history together. */
+      /** Also without a game, as in the first days of a season. spec: STAT-037.S1 — several accounts have no peak together. */
       const one = accounts.length === 1 ? accounts[0]! : null
-      const history = one && rankHistory(await store.seenRanks(), one.id, filters.queue, season ?? seasonAt(clock.now()), await store.pastRanks(one.id))
-      const past = one && !one.notFound && (await pastLoad.stateOf(one))
+      const seen = await store.seenRanks()
+      const current = season ?? seasonAt(clock.now())
+      const known = new Map(await Promise.all(ticked.map(async (id) => [id, await store.pastRanks(id)] as const)))
+      const history = one && rankHistory(seen, one.id, filters.queue, current, known.get(one.id))
+      const asked = await Promise.all(accounts.filter(({ notFound }) => !notFound).map(async (account) => [account.id, await pastLoad.stateOf(account)] as const))
+      const past = { ...highestPast(seen, ticked, filters.queue, current, known), asked: Object.fromEntries(asked) }
       const found = await select(chosen, of)
       // spec: STAT-034.S2, STAT-034.S4, STAT-034.S6 — next to the games that count, and in no number.
       const normals = withNormals && filters.queue === null
@@ -325,7 +329,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
       const always = {
         byQueue,
         ...(history && { history }),
-        ...(past && { past }),
+        past,
         recent: listed.slice(0, recentGames).map(toRecentGame),
         listed: listed.length,
         ...(normals && { normals: await normalLoad.state(accounts) }),
@@ -422,7 +426,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
 
     getChampions: (): Promise<Champion[]> => store.champions(),
 
-    /** spec: POOL-007.S7 */
+    /** spec: POOL-011.S10 */
     async getPlayedIn(): Promise<Partial<Record<Role, number[]>>> {
       const { common } = strengths(await store.championStats())
       return Object.fromEntries(ROLES.map((role) => [role, common(role)] as const).filter(([, champions]) => champions.length > 0))

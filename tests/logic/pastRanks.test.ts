@@ -1,6 +1,6 @@
 // What OP.GG knows of earlier seasons: its answer, when it is asked, and what is shown. spec: STAT-030
 import { beforeEach, describe, expect, it } from 'vitest'
-import { rankHistory, type PastRank, type SeenRank } from '../../src/core/seen'
+import { highestPast, rankHistory, type PastRank, type SeenRank } from '../../src/core/seen'
 import { PAUSE } from '../../src/main/counterLoad'
 import { readPastRanks } from '../../src/sources/opggRanks'
 import { opggProfile } from '../fakeSources'
@@ -119,6 +119,57 @@ describe('@spec STAT-030.S4 STAT-030.S6 what is shown', () => {
   })
 })
 
+describe('@spec STAT-030.S11 STAT-030.S13 the seasons before of several accounts', () => {
+  const rank = (tier: string, division = 'II', points = 0) => ({ tier, division, points })
+  const seen = (accountId: string, season: number, tier: string, more: Partial<SeenRank> = {}): SeenRank => ({
+    ...{ accountId, queue: 'solo', season, games: 100, since: 1 },
+    ...{ peak: { ...rank(tier, 'I'), at: 5 }, last: { ...rank(tier), at: 9 } },
+    ...more,
+  })
+  const a: PastRank[] = [
+    { year: 2025, end: rank('DIAMOND', 'IV', 3), peak: { ...rank('DIAMOND', 'II'), at: null } },
+    { year: 2023, end: rank('GOLD'), peak: null },
+  ]
+  const b: PastRank[] = [
+    { year: 2025, end: rank('EMERALD'), peak: { ...rank('MASTER', 'I', 12), at: 7 } },
+    { year: 2024, end: rank('PLATINUM'), peak: { ...rank('PLATINUM', 'I'), at: null } },
+  ]
+  const known = new Map([['a', a], ['b', b]])
+
+  it('has the highest end and the highest peak of each year, and whose they are', () => {
+    expect(highestPast([], ['a', 'b', 'c'], null, 16, known)).toEqual({
+      queue: 'solo',
+      years: [
+        { year: 2025, end: rank('DIAMOND', 'IV', 3), of: 'a', peak: { ...rank('MASTER', 'I', 12), at: 7 }, peakOf: 'b' },
+        { year: 2024, end: rank('PLATINUM'), of: 'b', peak: { ...rank('PLATINUM', 'I'), at: null }, peakOf: 'b' },
+        { year: 2023, end: rank('GOLD'), of: 'a', peak: null, peakOf: null },
+      ],
+    })
+    expect(highestPast([], ['b'], null, 16, known).years.map(({ year }) => year)).toEqual([2025, 2024])
+    expect(highestPast([], ['c'], null, 16, known)).toEqual({ queue: 'solo', years: [] })
+  })
+
+  it('takes the first account when two ended the same', () => {
+    const same = new Map([['a', a], ['b', a]])
+    expect(highestPast([], ['b', 'a'], null, 16, same).years[0]).toMatchObject({ of: 'b', peakOf: 'b' })
+  })
+
+  it('counts the season before for all as soon as the new one has begun for one', () => {
+    const rows = [seen('a', 16, 'EMERALD'), seen('a', 17, 'GOLD'), seen('b', 16, 'DIAMOND')]
+    expect(highestPast(rows, ['a', 'b'], null, 16, new Map()).years).toMatchObject([{ year: 2026, of: 'b', end: { tier: 'DIAMOND' } }])
+    // Alone, the other one is still in its season.
+    expect(highestPast(rows, ['b'], null, 16, new Map()).years).toEqual([])
+  })
+
+  it('never mixes the queues', () => {
+    const flex = seen('b', 15, 'MASTER', { queue: 'flex' })
+    expect(highestPast([flex], ['a', 'b'], 'flex', 16, known)).toMatchObject({ queue: 'flex', years: [{ year: 2025, of: 'b', end: { tier: 'MASTER' } }] })
+    expect(highestPast([flex], ['a'], 'flex', 16, known)).toMatchObject({ queue: 'solo', years: [{ year: 2025, of: 'a' }, { year: 2023 }] })
+    expect(highestPast([flex], ['a', 'b'], null, 16, known)).toMatchObject({ queue: 'solo', years: [{ of: 'a' }, { of: 'b' }, { of: 'a' }] })
+    expect(highestPast([flex], ['b'], null, 16, new Map())).toMatchObject({ queue: 'flex', years: [{ year: 2025 }] })
+  })
+})
+
 describe('when OP.GG is asked', () => {
   let world: ReturnType<typeof createWorld>
   beforeEach(async () => {
@@ -139,14 +190,14 @@ describe('when OP.GG is asked', () => {
   it('@spec STAT-030.S2 once in 30 days, with nothing but the Riot ID and the region', async () => {
     world.sources.profiles.set('Birke#EUW', answer)
     const [id] = await world.add('Birke#EUW')
-    expect(await shown(id!)).toMatchObject({ past: { state: 'asking', loadedAt: null } })
+    expect(await shown(id!)).toMatchObject({ past: { asked: { [id!]: { state: 'asking', loadedAt: null } } } })
     await load(id!)
     const [request] = world.sources.profileRequests
     expect(request).toMatchObject({ player: 'Birke#EUW', region: 'EUW' })
     expect(Object.keys(request!.input).sort()).toEqual(['desired_output_fields', 'game_name', 'region', 'tag_line'])
     expect(request!.text).not.toMatch(/puuid|RGAPI/i)
     expect(request!.headers).toMatchObject({ 'user-agent': 'Planner/1.0' })
-    expect(await shown(id!)).toMatchObject({ past: { state: 'known', loadedAt: expect.any(Number) }, history: { peak: { tier: 'DIAMOND' }, past: { years: [{ year: 2025, end: { tier: 'PLATINUM' } }] } } })
+    expect(await shown(id!)).toMatchObject({ past: { asked: { [id!]: { state: 'known', loadedAt: expect.any(Number) } } }, history: { peak: { tier: 'DIAMOND' }, past: { years: [{ year: 2025, end: { tier: 'PLATINUM' } }] } } })
     expect((await world.state()).status.sources.find(({ source }) => source === 'opgg')).toMatchObject({ state: 'working' })
     await load(id!)
     expect(asked()).toHaveLength(1)
@@ -162,10 +213,10 @@ describe('when OP.GG is asked', () => {
     expect(asked()).toHaveLength(3)
   })
 
-  it('@spec STAT-030.S1 STAT-030.S2 only for the one account that is opened, one after the other', async () => {
+  it('@spec STAT-030.S2 only for the accounts that are opened, one after the other', async () => {
     const [birke, rowan] = await world.add('Birke#EUW', 'Rowan#EUW')
     const both = await world.service.getOverview(ALL_GAMES, 20)
-    expect(both).not.toHaveProperty('past')
+    expect(both.past).toMatchObject({ years: [], asked: { [birke!]: { state: 'asking' }, [rowan!]: { state: 'asking' } } })
     expect(both).not.toHaveProperty('history')
     expect(asked()).toEqual([])
     await Promise.all([world.service.loadPastRanks(birke!, false), world.service.loadPastRanks(birke!, false), world.service.loadPastRanks(rowan!, false)])
@@ -176,6 +227,27 @@ describe('when OP.GG is asked', () => {
     expect(world.together).toBe(1)
   })
 
+  it('@spec STAT-030.S1 STAT-030.S11 STAT-030.S12 of two accounts it shows the highest, and how the question went for each', async () => {
+    const [birke, rowan] = await world.add('Birke#EUW', 'Rowan#EUW')
+    const both = () => world.service.selectAccounts([birke!, rowan!]).then(() => world.service.getOverview(ALL_GAMES, 20))
+    world.sources.profiles.set('Birke#EUW', answer)
+    await load(birke!)
+    world.sources.profileFault = () => ({ status: 500 })
+    await load(rowan!)
+    expect((await both()).past).toMatchObject({
+      years: [{ year: 2025, of: birke, end: { tier: 'PLATINUM' } }],
+      asked: { [birke!]: { state: 'known' }, [rowan!]: { state: 'failed', loadedAt: null } },
+    })
+    world.sources.profileFault = undefined
+    world.sources.profiles.set('Rowan#EUW', opggProfile([[31, 'EMERALD', 4, 1]], [], [33, 'GOLD', 1, 2, '2026-05-02T10:00:00+09:00']))
+    await load(rowan!, true)
+    const now = await both()
+    expect(now.past).toMatchObject({ queue: 'solo', years: [{ year: 2025, of: rowan, end: { tier: 'EMERALD' } }], asked: { [rowan!]: { state: 'known' } } })
+    expect(now).not.toHaveProperty('history')
+    // An account that is not chosen counts for nothing.
+    expect((await shown(birke!)).past.years).toMatchObject([{ of: birke, end: { tier: 'PLATINUM' } }])
+  })
+
   it('@spec STAT-030.S3 keeps what is there after a failure, and tries again after a day or when it is asked to', async () => {
     world.sources.profiles.set('Birke#EUW', answer)
     const [id] = await world.add('Birke#EUW')
@@ -184,7 +256,7 @@ describe('when OP.GG is asked', () => {
     world.pass(31 * DAY)
     world.sources.profileFault = () => ({ status: 500 })
     await load(id!)
-    expect(await shown(id!)).toMatchObject({ past: { state: 'failed', loadedAt: before!.loadedAt }, history: { past: { years: [{ year: 2025 }] } } })
+    expect(await shown(id!)).toMatchObject({ past: { asked: { [id!]: { state: 'failed', loadedAt: before.asked[id!]!.loadedAt } } }, history: { past: { years: [{ year: 2025 }] } } })
     expect((await world.state()).status.sources.find(({ source }) => source === 'opgg')).toMatchObject({ state: 'failing' })
     await load(id!)
     expect(asked()).toHaveLength(2)
@@ -194,7 +266,7 @@ describe('when OP.GG is asked', () => {
     world.pass(DAY)
     await load(id!)
     expect(asked()).toHaveLength(4)
-    expect(await shown(id!)).toMatchObject({ past: { state: 'known' } })
+    expect(await shown(id!)).toMatchObject({ past: { asked: { [id!]: { state: 'known' } } } })
   })
 
   it('@spec STAT-030.S3 STAT-030.S8 leaves OP.GG alone for a day when it refuses, for every account', async () => {
@@ -203,8 +275,8 @@ describe('when OP.GG is asked', () => {
     await load(birke!)
     await load(rowan!)
     expect(asked()).toEqual(['Birke#EUW'])
-    expect(await shown(rowan!)).toMatchObject({ past: { state: 'resting', loadedAt: null } })
-    expect(await shown(birke!)).toMatchObject({ past: { state: 'resting', loadedAt: null } })
+    expect(await shown(rowan!)).toMatchObject({ past: { asked: { [rowan!]: { state: 'resting', loadedAt: null } } } })
+    expect(await shown(birke!)).toMatchObject({ past: { asked: { [birke!]: { state: 'resting', loadedAt: null } } } })
     await load(rowan!, true)
     await load(birke!, true)
     expect(asked()).toEqual(['Birke#EUW'])
@@ -217,10 +289,10 @@ describe('when OP.GG is asked', () => {
     const [id] = await world.add('Birke#EUW')
     world.offline = true
     await load(id!)
-    expect(await shown(id!)).toMatchObject({ past: { state: 'failed' } })
+    expect(await shown(id!)).toMatchObject({ past: { asked: { [id!]: { state: 'failed' } } } })
     world.offline = false
     await load(id!)
-    expect(await shown(id!)).toMatchObject({ past: { state: 'known' } })
+    expect(await shown(id!)).toMatchObject({ past: { asked: { [id!]: { state: 'known' } } } })
   })
 
   it('@spec STAT-030.S7 takes nothing from an answer in an unknown form', async () => {
@@ -230,7 +302,7 @@ describe('when OP.GG is asked', () => {
     world.sources.profiles.set('Birke#EUW', answer.replace('"PLATINUM"', '"COPPER"'))
     world.pass(31 * DAY)
     await load(id!)
-    expect(await shown(id!)).toMatchObject({ past: { state: 'unreadable' }, history: { past: { years: [{ year: 2025, end: { tier: 'PLATINUM' } }] } } })
+    expect(await shown(id!)).toMatchObject({ past: { asked: { [id!]: { state: 'unreadable' } } }, history: { past: { years: [{ year: 2025, end: { tier: 'PLATINUM' } }] } } })
   })
 
   it('@spec STAT-030.S9 asks once more when the season before has its end', async () => {
@@ -259,7 +331,7 @@ describe('when OP.GG is asked', () => {
     await load(id!)
     expect(asked()).toHaveLength(1)
     await world.store.changeAccount(id!, { name: 'Ulme', tag: 'EUW' }, world.now())
-    expect(await shown(id!)).toMatchObject({ past: { state: 'known' }, history: { past: { years: [{ year: 2025 }] } } })
+    expect(await shown(id!)).toMatchObject({ past: { asked: { [id!]: { state: 'known' } } }, history: { past: { years: [{ year: 2025 }] } } })
     await load(id!)
     expect(asked()).toEqual(['Birke#EUW', 'Ulme#EUW'])
   })
@@ -267,7 +339,7 @@ describe('when OP.GG is asked', () => {
   it('takes it as an answer that OP.GG does not know the player', async () => {
     const [id] = await world.add('Birke#EUW')
     await load(id!)
-    expect(await shown(id!)).toMatchObject({ past: { state: 'known' } })
+    expect(await shown(id!)).toMatchObject({ past: { asked: { [id!]: { state: 'known' } } } })
     expect((await world.state()).status.sources.find(({ source }) => source === 'opgg')).toMatchObject({ state: 'working' })
   })
 
@@ -276,7 +348,7 @@ describe('when OP.GG is asked', () => {
     await world.store.changeAccount(id!, { notFound: true }, world.now())
     await load(id!, true)
     expect(asked()).toEqual([])
-    expect(await shown(id!)).not.toHaveProperty('past')
+    expect(await shown(id!)).toMatchObject({ past: { years: [], asked: {} } })
   })
 
   it('forgets them when the account is reconnected to another player', async () => {
@@ -286,6 +358,6 @@ describe('when OP.GG is asked', () => {
     await world.service.reconnectAccount(id!, 'Rowan#EUW')
     await world.idle()
     expect(await world.store.pastRanks(id!)).toEqual([])
-    expect(await shown(id!)).toMatchObject({ past: { state: 'asking', loadedAt: null } })
+    expect(await shown(id!)).toMatchObject({ past: { asked: { [id!]: { state: 'asking', loadedAt: null } } } })
   })
 })

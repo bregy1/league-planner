@@ -37,9 +37,9 @@ test('@spec STAT-030.S1 STAT-030.S2 STAT-030.S3 STAT-030.S4 STAT-030.S5 STAT-030
   const { riot, folder, app, page, stop } = await withGames(games, [
     { name: 'Birke', rank: rank('EMERALD', 'I', 42), otherRanks: { RANKED_FLEX_SR: rank('GOLD', 'II', 71) } },
     { name: 'Rowan', rank: rank('GOLD', 'I', 3) },
-  ])
+  ], { isTicked: false })
   const asked = () => riot.sources.profileRequests.map(({ player }) => player)
-  // Two accounts have neither a peak nor past seasons, and nobody is asked.
+  // Without a ticked account there is neither a peak nor a past season, and nobody is asked.
   await expect(peak(page)).toHaveCount(0)
   await expect(past(page)).toHaveCount(0)
   expect(asked()).toEqual([])
@@ -47,7 +47,7 @@ test('@spec STAT-030.S1 STAT-030.S2 STAT-030.S3 STAT-030.S4 STAT-030.S5 STAT-030
   // The page is there while OP.GG is asked. Until then the peak is what the app has seen.
   riot.sources.profiles.set('Birke#EUW', MANY)
   riot.slow = 1_500
-  await ticks(page).nth(1).uncheck()
+  await ticks(page).nth(0).check()
   await expect(past(page)).toContainText(say('profile.past.asking'))
   await expect(peak(page)).toContainText('Solo peak Emerald I, 42 LP')
   await expect(peak(page)).toContainText('Watching since')
@@ -108,7 +108,58 @@ test('@spec STAT-030.S1 STAT-030.S2 STAT-030.S3 STAT-030.S4 STAT-030.S5 STAT-030
   riot.close()
 })
 
-test('@spec STAT-030.S1 STAT-030.S2 a player of a team: only the account that is shown', async () => {
+test('@spec STAT-030.S11 STAT-030.S12 STAT-037.S1 STAT-037.S5 STAT-037.S8 several accounts: the highest of each season, and whose it is', async () => {
+  test.setTimeout(150_000)
+  const games = Array.from({ length: 30 }, (_, i) => ({ queue: 420, win: i % 3 !== 0 }))
+  const { riot, app, page, stop } = await withGames(
+    games,
+    [
+      { name: 'Birke', rank: rank('EMERALD', 'I', 42) },
+      { name: 'Schwarzpappel', rank: rank('GOLD', 'I', 3) },
+      { name: 'Holunder', rank: rank('GOLD', 'IV', 3) },
+    ],
+    { before: (fake) => {
+      fake.sources.profiles.set('Birke#EUW', MANY)
+      fake.sources.profiles.set('Schwarzpappel#EUW', opggProfile([[31, 'DIAMOND', 4, 12], [29, 'GOLD', 1, 3]], [], [33, 'GOLD', 1, 3, '2026-05-02T10:00:00+09:00']))
+      fake.sources.profileFault = (player) => (player === 'Holunder#EUW' ? { status: 500 } : undefined)
+    } },
+  )
+  const rows = past(page).getByRole('listitem')
+  await expect(past(page)).toContainText('Holunder: No answer from OP.GG')
+  await expect(past(page)).toContainText(say('profile.combined.ranks', { n: 3 }))
+  await expect(past(page)).toContainText('Solo, final rank')
+  await expect(rows.nth(0)).toHaveText(/^2025Diamond IVpeak GMSchwarzpappelpeak on Birke$/)
+  await expect(rows.nth(1)).toHaveText(/^2024Emerald IIIpeak D4Birke$/)
+  await expect(peak(page)).toHaveCount(0)
+  await fits(app, page, 'past-together')
+
+  // Only the one without an answer is asked again.
+  const before = riot.sources.profileRequests.length
+  riot.sources.profileFault = undefined
+  riot.sources.profiles.set('Holunder#EUW', opggProfile([[31, 'MASTER', 1, 120]], [], [33, 'GOLD', 4, 3, '2026-05-02T10:00:00+09:00']))
+  await again(page).click()
+  await expect(rows.nth(0)).toHaveText(/^2025Masterpeak GMHolunderpeak on Birke$/)
+  await expect(again(page)).toHaveCount(0)
+  expect(riot.sources.profileRequests.slice(before).map(({ player }) => player)).toEqual(['Holunder#EUW'])
+
+  // The same stands in the view of all accounts.
+  await page.getByRole('button', { name: say('profile.accounts'), exact: true }).click()
+  await expect(rows).toHaveCount(9)
+  await expect(rows.nth(0)).toContainText('Holunder')
+  await past(page).scrollIntoViewIfNeeded()
+  await fits(app, page, 'past-all')
+
+  // A name leads to this account alone.
+  await rows.nth(0).getByRole('button', { name: 'Holunder' }).click()
+  await expect(rows).toHaveText([/^2025Master$/])
+  await ticks(page).nth(0).check()
+  await ticks(page).nth(1).check()
+  await showGerman(page)
+  await fits(app, page, 'past-together-de')
+  await stop()
+})
+
+test('@spec STAT-030.S1 STAT-030.S2 a player of a team: only the accounts that are shown', async () => {
   const enemy: SeedTeam = {
     ...{ kind: 'enemy', name: 'Alpenfalken', inDays: 3 },
     players: [
@@ -127,11 +178,12 @@ test('@spec STAT-030.S1 STAT-030.S2 a player of a team: only the account that is
   await page.getByRole('button', { name: say('nav.back') }).click()
   await cardOf(playersOf(page, 'Alpenfalken'), 'Pfeffer').getByRole('button', { name: 'Pfeffer', exact: true }).click()
   await expect(page.locator('.highestRanks').filter({ visible: true })).toBeVisible()
-  await expect(past(page)).toHaveCount(0)
-  expect(asked()).toEqual(['Lawine#EUW'])
+  // OP.GG knows neither of these two, and is asked with a pause in between.
+  await expect(past(page)).toContainText(say('profile.past.none'), { timeout: 30_000 })
+  expect(asked()).toEqual(['Lawine#EUW', 'Pfeffer#EUW', 'Pfefferminz#EUW'])
   await ticks(page).nth(1).uncheck()
-  // OP.GG does not know this one.
   await expect(past(page)).toContainText(say('profile.past.none'))
-  expect(asked()).toEqual(['Lawine#EUW', 'Pfeffer#EUW'])
+  await expect(past(page)).not.toContainText(say('profile.combined.ranks', { n: 2 }))
+  expect(asked()).toHaveLength(3)
   await stop()
 })

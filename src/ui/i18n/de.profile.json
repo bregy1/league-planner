@@ -13,6 +13,7 @@
   "profile.past": "Frühere Saisons",
   "profile.past.what": "{{queue}}, Rang am Ende",
   "profile.past.peak": "Peak {{rank}}",
+  "profile.past.peak.of": "Peak auf {{name}}",
   "profile.past.peak.day": "{{rank}}, {{n}} LP, {{date}}",
   "profile.past.peak.meaning": "{{rank}}, {{n}} LP",
   "profile.past.source": "Von OP.GG, {{date}}",
