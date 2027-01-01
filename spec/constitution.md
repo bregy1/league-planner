@@ -41,9 +41,9 @@ The non-negotiables for this app. Every spec file, plan and line of code respect
 
 ## Data, privacy and rules of others
 
-- **Local first.** All personal data stays on the player's PC. Only what a player shares with a team leaves it (v2), and that is treated as public _(boss, 2026-12-31, ADR-0014)_. One exception: OP.GG gets the Riot ID of an account whose profile is opened, for its past ranks _(boss, 2026-12-31, ADR-0003)_.
+- **Local first.** All personal data stays on the player's PC. Only what a player shares with a team leaves it (v2), and nothing private is part of it _(boss, 2026-12-31 and 2027-01-01, ADR-0015)_. One exception: OP.GG gets the Riot ID of an account whose profile is opened, for its past ranks _(boss, 2026-12-31, ADR-0003)_.
 - **No tracking, no analytics.**
-- **No secrets in the repository or in a distributed program.** The Riot key is entered by the player and stays on their PC, as does the key for an own AI. One exception, decided by the boss on 2026-12-31: the restricted login to the shared database comes with the program that is handed out, but is not in the repository (ADR-0014).
+- **No secrets in the repository or in a distributed program.** The Riot key is entered by the player and stays on their PC, as do the key for an own AI and the activation code for the shared database _(boss, 2027-01-01, ADR-0015)_.
 - **Riot's policies apply**, also to a private tool. In particular: the tool never calls its estimate a rank or MMR, never tries to identify players who hide their name, always offers several options instead of one order, and shows Riot's non-endorsement notice.
 - **Fetch politely.** Cache for at least 24 hours, one request at a time per site, only for champions the player needs. When a site blocks automated access, we stop and do not work around it.
 - **Every outside source is replaceable** and the app keeps working when one fails.

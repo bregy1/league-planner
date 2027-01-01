@@ -3,7 +3,7 @@
 - **Status:** accepted · **Date:** 2026-12-28
 - **Decided by:** the boss · **Prepared by:** Claude, consulted: architect-reviewer
 - **Affected spec IDs:** TEAM, LOOK, DRAFT, SCOUT-009, NFR-PRIV-001, NFR-SEC-001
-- **Supersedes:** ADR-0004 · **Superseded by:** — · **Changed by:** ADR-0014 (how an app gets in)
+- **Supersedes:** ADR-0004 · **Superseded by:** — · **Changed by:** ADR-0015 (how an app gets in)
 
 ## Context
 
@@ -81,4 +81,4 @@ A, Neon. Chosen by the boss on 2026-12-28, following the recommendation.
 - Neon's web driver (`@neondatabase/serverless`) was approved by the boss on 2026-12-31. It is added when TEAM is built.
 - Enemy teams are archived, not deleted (ADR-0006, revision of 2026-12-28), so the shared copy needs no rule for deleting either, except for a player who asks for it.
 
-**Changed since:** the codes for friends are gone, the login comes with the app (ADR-0014, 2026-12-31). Outdated means two hours instead of 24, and short loads for others need no question (boss, 2027-01-01; TEAM-005, TEAM-006).
+**Changed since:** how a friend gets in is now in ADR-0015 (activation codes, 2027-01-01). Outdated means two hours instead of 24, and short loads for others need no question (boss, 2027-01-01; TEAM-005, TEAM-006).

@@ -85,7 +85,7 @@ Every row has a UUID and `updated_at`, so that sharing in v2 needs no rebuild.
 
 The apps of the team share one online database. It is a cache: every app reads it by itself, keeps a local copy of what it uses, and does all the maths (ADR-0008).
 
-1. The boss has opened the database. A login that can read, add and change, but not delete, comes with the installed app (ADR-0014), so nobody enters anything.
+1. The boss has opened the database. Each person enters an activation code once, which can read, add and change, but not delete (ADR-0015).
 2. An app with a Riot key loads matches from Riot and puts them into the database. The others read them there. More than one app may load; the same match is stored once.
 3. An account that is missing or outdated becomes an update request in the database. An app with a key loads the open requests, and asks its player first only when it takes longer (TEAM-006).
 4. Every app sends what its own player enters: champion pool, own rating, learning goals.
@@ -151,7 +151,7 @@ The status service is used to test a key; confirmed with a real key on 2026-12-2
 | Vitest, Playwright | Tests | 2026-12-27 | ADR-0002 |
 | electron-builder | Installer | 2026-12-27 | ADR-0002, ADR-0013 |
 | electron-updater | Looks for a new version and installs it | 2026-12-31 | ADR-0013 |
-| @neondatabase/serverless | Reaches the shared database over HTTPS; not added yet, comes with TEAM | 2026-12-31 | The boss, 2026-12-31 (ADR-0008, ADR-0014) |
+| @neondatabase/serverless | Reaches the shared database over HTTPS; not added yet, comes with TEAM | 2026-12-31 | The boss, 2026-12-31 (ADR-0008, ADR-0015) |
 | Companions of the above: React plugin for Vite, drizzle-kit, type definitions | Build, migrations, type check | 2026-12-27 | ADR-0002, reported to the boss |
 | IBM Plex Sans and Mono from Fontsource | Fonts, bundled | 2026-12-27 | `design/tokens.md`, reported to the boss |
 

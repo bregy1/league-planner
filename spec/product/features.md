@@ -117,7 +117,7 @@ Each slice is one change request and ends in something usable.
 
 ## TEAM — Teams
 
-- Nobody enters an address or a code: the login comes with the app (boss, 2026-12-31; ADR-0014) — later
+- An activation code for each person, handed out by the boss and entered once in the settings; one person can be blocked (boss, 2027-01-01; ADR-0015) — next
 - **Shared data, no own server** (boss, 2026-12-28): the matches of the team are in one online database, which every app reaches by itself. Whoever has entered a Riot key loads and writes, everybody else reads; one key is enough for the team. The database is Neon (ADR-0008) — later
 - **The database is a cache** (boss, 2026-12-28): apps calculate everything themselves. Every app keeps a local copy of what it uses and of what its player typed in, so the database can be emptied or moved without a loss. Everything in it has a version of its format and the time it was loaded — later
 - **Loaded on demand, no regular job** (boss, 2026-12-28): only accounts somebody looks at are loaded — later

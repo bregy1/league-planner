@@ -20,6 +20,6 @@ electron-builder and electron-updater, without a certificate. New versions are r
 ## Consequences
 
 - Windows warns at the first start, and Smart App Control blocks the app; to check on the PC of each friend.
-- Everybody can load the installer from GitHub, so it holds nothing that must stay secret (see ADR-0014).
+- Everybody can load the installer from GitHub, so it holds nothing that must stay secret (see ADR-0015).
 - Whoever controls the GitHub account can run programs on all five PCs: two-factor login.
 - A release after every conversion of the data, because an older app cannot open newer data.

@@ -2,7 +2,7 @@
 
 How do all five see the same teams, matches and numbers, when only one of us has a Riot key?
 
-- **Journeys:** J-07, J-09 · **Screens:** SCR-settings, SCR-shell, SCR-match, a new one for sharing (planned) · **NFRs:** NFR-PRIV-001, NFR-SEC-001, NFR-OFFL-001, NFR-INTL-001 · **Decisions:** ADR-0008 (Neon, no own server), ADR-0014 (the login comes with the app) · **Depends on:** SCOUT, MATCH, POOL
+- **Journeys:** J-07, J-09 · **Screens:** SCR-settings, SCR-shell, SCR-match, a new one for sharing (planned) · **NFRs:** NFR-PRIV-001, NFR-SEC-001, NFR-OFFL-001, NFR-INTL-001 · **Decisions:** ADR-0008 (Neon, no own server), ADR-0015 (activation codes) · **Depends on:** SCOUT, MATCH, POOL
 
 One online database, which every app reaches by itself. It is a cache: every app works everything out itself and keeps a local copy, so the database can be emptied or moved without a loss. Whoever has a Riot key loads, everybody else reads.
 
@@ -11,26 +11,29 @@ One online database, which every app reaches by itself. It is a cache: every app
 
 ## Requirements
 
-### TEAM-001 The shared database is ready
+### TEAM-001 Enter the activation code
 - **Status:** draft · **Priority:** MVP · **Since:** —
-- **Requirement:** THE SYSTEM SHALL reach the shared database with the login that comes with the installed app, which can read, add and change, but not delete or empty anything.
-- **Rationale:** ADR-0014. The boss, 2026-12-31: friends shall not have to enter anything.
+- **Requirement:** WHEN the player enters an activation code, THE SYSTEM SHALL check it at the shared database and, when it is accepted, keep it on this PC, so that it is never entered again.
+- **Rationale:** ADR-0015. The boss, 2027-01-01: "I give the key or login to my friends manually, it has to be entered in the settings and is stored locally".
 - **Scenarios:**
-  - **S1** Given the installed app, then nobody enters an address, a code or a password.
-  - **S2** Given a database of a newer version of the app, then the page says that this app has to be updated, and nothing is written.
-  - **S3** Given an app built from the public code, then it has no login and works alone, and the page says so.
-  - **S4** Given something in the database that is not in the expected form, then it is left out, and the rest works.
-  - **S5** Given the login is used by somebody else, then nothing can be deleted or emptied with it, a stored match cannot be changed, and an entry that was overwritten can be brought back.
+  - **S1** Given a valid code in SCR-settings, then the box "Sharing" says for whom it was made, and the first exchange begins.
+  - **S2** Given a text that is no code or only part of one, a code that is refused, or no connection, then the box says which of these it is, and nothing is kept.
+  - **S3** Given no code, then the app works alone as before, asks nothing online for sharing, and only the box in the settings mentions it.
+  - **S4** Given a stored code, then it is encrypted by Windows, only its last four characters are shown, and it is in no log, in no saved file and in no text for an AI; it can be replaced and removed.
+  - **S5** Given the code was blocked meanwhile, then the status bar and the box say so, the local copy stays, and nothing is asked any more until another code is entered.
+  - **S6** Given a shared database of a newer version of the app, then the box says that this app has to be updated, and nothing is read or written.
+  - **S7** Given the first start, then SCR-setup takes an activation code as well as a Riot key; with a code no key is needed.
 
-### TEAM-003 Say who I am
+### TEAM-003 The code says who I am
 - **Status:** draft · **Priority:** MVP · **Since:** —
-- **Requirement:** WHEN the app is started for the first time and the shared database has our team, THE SYSTEM SHALL ask which of its players this is.
-- **Rationale:** No account, no login, no Riot key needed.
+- **Requirement:** WHEN a code that was made for a player of our team is accepted, THE SYSTEM SHALL take the accounts of this player as own accounts.
+- **Rationale:** A friend enters one text and sees their profile. No account, no Riot key.
 - **Scenarios:**
-  - **S1** Given the players of our team, then one click chooses, and the page Profile has the accounts of this player; "Not in the list" leads to the usual start with a Riot key.
-  - **S2** Given the choice, then it can be changed in the settings.
-  - **S3** Given "Do not share", then nothing is written or read any more, and the local copy stays.
-  - **S4** Given the question, then it says that everything shared is as good as public, and what is never shared.
+  - **S1** Given an empty app, then the accounts stand in the sidebar, and their numbers appear while the matches are taken.
+  - **S2** Given own accounts are there already, then they stay, and only missing ones are added.
+  - **S3** Given a code for a name without accounts, then accounts are added by hand as always, also without a Riot key: known ones at once, others with a request (TEAM-005).
+  - **S4** Given the code is removed, then nothing is written or read any more, and everything on this PC stays.
+  - **S5** Given the box "Sharing", then it says what all of us see and what never leaves this PC.
 
 ### TEAM-004 Give and take matches
 - **Status:** draft · **Priority:** MVP · **Since:** —
@@ -101,7 +104,7 @@ One online database, which every app reaches by itself. It is a cache: every app
 - **Requirement:** WHEN the owner deletes an account from the shared database, THE SYSTEM SHALL remove everything that names it there and in all apps.
 - **Rationale:** Riot passes on requests of players to delete their data (ADR-0008). The boss, 2027-01-01: done by the owner with the own login.
 - **Scenarios:**
-  - **S1** Given the settings on the PC of the owner, then the login of the owner is typed in for this once, and is neither stored nor written into the log.
+  - **S1** Given the part for the owner (TEAM-012), then an account is chosen there; the login of the owner is needed as for the codes.
   - **S2** Given the confirmation, then it names the account and says that this cannot be undone, and that an app that never starts again keeps its copy.
   - **S3** Given matches with other people we know, then the matches stay, without the name of the deleted one.
   - **S4** Given the account is deleted, then no app loads it again: it stands in a list that holds no name.
@@ -116,28 +119,62 @@ One online database, which every app reaches by itself. It is a cache: every app
   - **S3** Given a live draft is open, then TEAM-008 holds and not the ten minutes.
   - **S4** Given a fault, then the next try waits longer each time, up to ten minutes, and "Update" asks at once.
 
+### TEAM-012 Give out and block codes
+- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Requirement:** WHEN the login of the owner is typed in, THE SYSTEM SHALL let the owner make an activation code for a person, and block it.
+- **Rationale:** ADR-0015. Nobody needs a command or Neon's own pages for it.
+- **Scenarios:**
+  - **S1** Given the box "Sharing", then a quiet entry "I look after the database" opens the part for the owner; it asks for the login that Neon shows under "Connect", and says that it is not kept.
+  - **S2** Given a database without our tables, then they are made once, after a click; given one that has them, then nothing in it is lost.
+  - **S3** Given a player of the own team or a free name, then a code is made and shown once with "Copy", with the hint to send it to this person only.
+  - **S4** Given the list, then it has each person with the day of the last exchange, "New code", which makes the old one useless, and "Block".
+  - **S5** Given somebody is blocked, then their app gets in no more within a minute, all others are untouched, and what they added stays.
+  - **S6** Given the part for the owner is closed, the page is left or the app ends, then the login of the owner is forgotten; it is never written to the disk or the log.
+  - **S7** Given a wrong login, one of a friend, or an address that is not of Neon, then it says so, and nothing is changed.
+
+### TEAM-013 What a code can do
+- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Requirement:** THE SYSTEM SHALL give an activation code only the rights to read, to add and to change what all of us edit.
+- **Rationale:** A lost code must do little harm (ADR-0008, ADR-0015).
+- **Scenarios:**
+  - **S1** Given a code, then deleting, emptying, changing tables and making logins are refused by the database itself.
+  - **S2** Given a stored match, then it cannot be changed with a code.
+  - **S3** Given an entry was overwritten, then its earlier version is kept with who and when, and no code can change or remove that.
+  - **S4** Given something in the database that is not in the expected form, then it is left out, and the rest works.
+
+### TEAM-014 A key that has ended is only a hint
+- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Requirement:** WHILE an app has an activation code and no Riot key that works, THE SYSTEM SHALL say so with one small entry in the status bar instead of the field on every page.
+- **Rationale:** The boss, 2027-01-01: "For me it can always be shown to record it but for other people it is enough to have a hint "data is only from local db" or something and then they can add it in the settings". A development key ends every day, and a friend needs none.
+- **Scenarios:**
+  - **S1** Given a code and no key, or one that has ended, then the status bar says "No Riot key, data from the others", and no page has the field for a key; a click opens SCR-settings at the key.
+  - **S2** Given the choice "Ask for a new key on every page" in SCR-settings is on, then the field is on every page as soon as the key has ended, as today.
+  - **S3** Given no activation code, then it is as today, because without a key nothing new arrives at all.
+  - **S4** Given the connection to the shared database is gone as well, then the entry says "No Riot key, data from this PC only".
+
 ## Decided by the boss on 2027-01-01
 
 Refreshed by use (CR-0071) · exchange by itself, with a quiet sign · the draft is written by whoever takes over · a pool is changed only by its player · loading for others without a question when it is short · a person is deleted by the owner with the own login · the personal Riot key is requested and waited for; until then each friend may use an own development key (ADR-0003).
 
 ## Still needed
 
-1. From the boss: the one step that makes the tables and the login of the app in Neon. A command does it on the PC of the boss, where the login of the owner is typed in; it never goes through the chat, the repository or the log.
+1. From the boss: once the login of the owner, typed into the app (TEAM-012). It never goes through the chat, the repository or the log.
 2. Notes during a match (TEAM-008.S3) have no requirement in `matches.md` yet; they come with the live draft.
 3. How many hours five apps really use is measured with the first version.
 
-The preview `spec/design/mockups/sharing.html` still shows codes; there are none any more (ADR-0014).
+The preview `spec/design/mockups/sharing.html` shows the way before ADR-0015; the boxes of TEAM-001 and TEAM-012 are described in `design/screens.md`. How the tables and the exchange look is in `tech/sharing.md`.
 
 ## Order
 
 | Part | Content | Then … |
 |---|---|---|
-| 1 | The tables and the login, who I am, matches, ranks and requests, how it stands (TEAM-001, 003 to 006, 009, 011) | a friend without a key sees all numbers |
+| 1a | The tables, the codes and who I am, the hint about the key (TEAM-001, 003, 012 to 014) | the boss can hand out codes |
+| 1b | Matches, ranks and requests, how it stands (TEAM-004 to 006, 009, 011) | a friend without a key sees all numbers |
 | 2 | Teams, matches, champion pools, labels and rules (TEAM-007) | all five prepare the same match |
 | 3 | The live draft (TEAM-008) | everybody watches the draft |
 | 4 | Delete a person (TEAM-010) | a request of a player can be met |
 
-The first version for friends is the one with parts 1 and 2. Parts 3 and 4 follow as updates.
+The first version for friends is the one with parts 1a, 1b and 2. Parts 3 and 4 follow as updates.
 
 ## Out of scope
 

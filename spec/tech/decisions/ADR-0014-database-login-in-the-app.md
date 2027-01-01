@@ -1,9 +1,9 @@
 # ADR-0014 The login to the shared database comes with the app
 
-- **Status:** accepted · **Date:** 2026-12-31
+- **Status:** superseded by ADR-0015 · **Date:** 2026-12-31
 - **Decided by:** the boss, against the recommendation · **Prepared by:** Claude
 - **Affected spec IDs:** TEAM-001 to TEAM-003, NFR-SEC-001, the constitution
-- **Supersedes:** the part "How an app gets in" of ADR-0008 · **Superseded by:** —
+- **Supersedes:** the part "How an app gets in" of ADR-0008 · **Superseded by:** ADR-0015
 
 ## Context
 
