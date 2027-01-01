@@ -46,11 +46,12 @@ type Writes =
   | 'loadPastRanks'
   | 'loadNormals'
   | 'stopNormals'
+  | 'loadMinutes'
 const writes: Record<Writes, true> = {
   ...{ setMark: true, saveMatchupNote: true, rateChampion: true, setPoolStatus: true, addToPool: true, savePlan: true, submitKey: true },
   ...{ addAccount: true, reconnectAccount: true, adoptAccounts: true, removeAccount: true, moveAccount: true, selectAccounts: true, update: true, open: true, loadEnemy: true },
   ...{ wantOnPage: true, loadChampion: true, loadLane: true },
-  ...{ loadPastRanks: true, loadNormals: true, stopNormals: true },
+  ...{ loadPastRanks: true, loadNormals: true, stopNormals: true, loadMinutes: true },
 }
 
 /**
@@ -74,6 +75,10 @@ async function pages(): Promise<unknown> {
     getGame: async () => {
       const page = await service.getOverview(ALL_GAMES, 100)
       return each(page.recent, ({ id }) => service.getGame(id))
+    },
+    getMinutes: async () => {
+      const page = await service.getOverview(ALL_GAMES, 100)
+      return each(page.recent, ({ id }) => service.getMinutes(id))
     },
     getPool: () => service.getPool(),
     getChampions: () => service.getChampions(),

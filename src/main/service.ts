@@ -1,5 +1,5 @@
 import { countSeasons } from '../core/seasons'
-import { QUEUES, ROLES, sameRiotId, seasonAt, type Role } from '../core/match'
+import { QUEUES, regionOfMatch, ROLES, sameRiotId, seasonAt, type Role } from '../core/match'
 import type { RegionId } from '../core/regions'
 import { canBeSent, cleanKey, keyEnd, parseRiotId, patchName, withState } from '../core/rules'
 import {
@@ -23,6 +23,7 @@ import { blindOf, blindRates } from '../core/blind'
 import { blindPicks } from '../core/blindPick'
 import { createCounters, strengths, turnedRound, type Strengths } from '../core/counters'
 import { USUAL, usualNumbers, type GameDetail } from '../core/game'
+import type { Minutes } from '../core/minutes'
 import { guideAddress } from '../core/guide'
 import { againstEnemy, laneRows, type LaneCounters, type LaneSource } from '../core/laneCounters'
 import { heldBack, learningPlan, poolMembers, poolNumbers, poolOffer, type PoolMember } from '../core/pool'
@@ -64,7 +65,7 @@ import type { DataDragon } from '../sources/dataDragon'
 import { SourceError } from '../sources/http'
 import type { Clock } from '../sources/limiter'
 import { isLanePage } from '../sources/metabot'
-import type { Riot, RiotAccount } from '../sources/riot'
+import { readCourse, type Riot, type RiotAccount } from '../sources/riot'
 import type { CounterLoad, Wanted, WantedPartner } from './counterLoad'
 import { isFriend } from './friends'
 import type { KeyStore } from './keyStore'
@@ -198,6 +199,36 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
   const tickedOf = async (of?: ProfileChoice | null) => (await accountsOf(of)).filter((account) => account.selected)
 
   const lookUp = createLookUp({ store, riot, clock, shares, changed })
+  async function minutesOf(id: string): Promise<{ riotId: string; minutes: Minutes } | null> {
+    const found = await store.details.minutes(id, (error) => logError('data', error))
+    return found?.minutes.state === 'open' && !riot.canAsk() ? { ...found, minutes: { state: 'noKey' } } : found
+  }
+  /** One request for each match, also when its page was left and opened again meanwhile. */
+  const askedMinutes = new Map<string, Promise<boolean>>()
+  /** False when there was no answer. */
+  async function askMinutes(riotId: string): Promise<boolean> {
+    try {
+      // The server stands in front of the number.
+      const { matchId, ...course } = readCourse(await riot.course(regionOfMatch(riotId, 'euw1'), riotId, { priority: 'now', patience: PATIENCE }))
+      if (matchId !== riotId) throw new SourceError('unexpected')
+      await store.saveCourse(riotId, course, clock.now())
+      await store.recordSuccess('riot', clock.now())
+      changed()
+      return true
+    } catch (error) {
+      if (!(error instanceof SourceError)) throw error
+      const { problem } = error
+      if (problem === 'limit') return false
+      if (problem === 'notFound') {
+        await store.giveUpCourse(riotId, clock.now())
+        return true
+      }
+      if (problem === 'unexpected') await store.countCourseTry(riotId, clock.now())
+      await store.recordError('riot', clock.now(), problem)
+      changed()
+      return false
+    }
+  }
 
   /** What a team stored under a row of its own, for the same person, now belongs to the row that stays. */
   async function merge(rows: AccountRow[], keptId: string): Promise<void> {
@@ -441,6 +472,21 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
         players: players.map(({ championId, championName, win: _win, ...player }) => ({ ...player, champion: { id: championId, name: names.get(championId) ?? championName } })),
         usual: counts ? usualNumbers(await store.details.others(id, accountIds, USUAL.games, failed)) : null,
       }
+    },
+
+    /** Never asks Riot. Null when the game is not there any more. spec: GAME-005, GAME-006.S1 */
+    getMinutes: async (id: string): Promise<Minutes | null> => (await minutesOf(id))?.minutes ?? null,
+
+    /** With one request, when they are not stored. spec: GAME-006 */
+    async loadMinutes(id: string): Promise<Minutes | null> {
+      const found = await minutesOf(id)
+      if (found?.minutes.state !== 'open') return found?.minutes ?? null
+      const { riotId } = found
+      const running = askedMinutes.get(riotId)
+      const asking = running ?? askMinutes(riotId).finally(() => askedMinutes.delete(riotId))
+      askedMinutes.set(riotId, asking)
+      if (await asking) return (await minutesOf(id))?.minutes ?? null
+      return { state: riot.canAsk() ? 'failed' : 'noKey' }
     },
 
     /** spec: POOL-001 to POOL-009 */

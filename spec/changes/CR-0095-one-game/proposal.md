@@ -9,7 +9,7 @@ The boss, 2026-12-30 and 2026-12-31 (see `product/game.md`), and 2027-01-01 afte
 
 ## Scope
 
-GAME-001 to GAME-004. Everything comes from answers of Riot that are stored already.
+GAME-001 to GAME-004, and SET-018: the docs explain the numbers of a game. Everything comes from answers of Riot that are stored already.
 
 ## Other spec updates
 

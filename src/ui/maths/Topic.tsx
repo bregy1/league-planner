@@ -69,10 +69,11 @@ const FORMULAS: Record<Id, string[][]> = {
     ['value', '÷', 'team', '=', 'share'],
     ['part', '÷', 'kills', '=', 'kp'],
     ['games', '=', 'usual'],
+    ['fives', '−', 'theirs', '=', 'lead'],
   ],
 }
 /** How many things each topic does not know. */
-export const UNKNOWNS: Record<Id, number> = { pool: 3, counters: 5, blind: 4, gaps: 4, bans: 4, pick: 4, lanes: 4, synergies: 4, strengths: 4, game: 4 }
+export const UNKNOWNS: Record<Id, number> = { pool: 3, counters: 5, blind: 4, gaps: 4, bans: 4, pick: 4, lanes: 4, synergies: 4, strengths: 4, game: 5 }
 /** The mark stands beside the word, so that the colour is never alone. spec: SET-019.S3 */
 const MARKS: Record<Sure, string> = { measured: '●', study: '◐', judgement: '◇' }
 

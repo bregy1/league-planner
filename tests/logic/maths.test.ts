@@ -161,6 +161,7 @@ describe('@spec SET-018.S2 every step of an example comes from the functions of 
     const found = steps('game')
     const given = (id: string, key: string) => Number(found.get(id)!.in[key]!.v)
     expect(out(found.get('minute'))).toBeCloseTo(given('minute', 'gold') / given('minute', 'minutes'), 8)
+    expect(out(found.get('lead'))).toBe(given('lead', 'ours') - given('lead', 'theirs'))
     expect(out(found.get('share'))).toBeCloseTo(given('share', 'gold') / given('share', 'team'), 8)
     expect(out(found.get('kp'))).toBeCloseTo((given('kp', 'kills') + given('kp', 'assists')) / given('kp', 'team'), 8)
     expect(out(found.get('perGold'))).toBeCloseTo(given('perGold', 'damage') / given('perGold', 'gold'), 8)

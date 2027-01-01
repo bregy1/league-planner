@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { opponentOf, type GameDetail } from '../../core/game'
 import type { Account, ProfileChoice, Status, SyncState } from '../../core/types'
 import { Bars } from '../game/Bars'
+import { OverTime } from '../game/OverTime'
+import { Pick } from '../game/Pick'
 import { GAME_VIEWS, gameView } from '../game/shown'
 import { TeamsTable } from '../game/TeamsTable'
 import { isMissing, Values } from '../game/Values'
@@ -37,7 +39,7 @@ interface Props {
   locale: string
 }
 
-/** SCR-game, in the place of the page it was opened from. spec: GAME-001 to GAME-004 */
+/** SCR-game, in the place of the page it was opened from. spec: GAME-001 to GAME-006 */
 export function GamePage({ open, onOpen, from, name, onBack, of, accounts, status, sync, locale }: Props) {
   const { t } = useTranslation()
   const now = useNow()
@@ -79,7 +81,7 @@ export function GamePage({ open, onOpen, from, name, onBack, of, accounts, statu
         </div>
       </div>
       {game && me ? (
-        <Shown key={answer.id} {...{ game, me, locale }} attempt={pictureAttempt(status, sync)} />
+        <Shown key={answer.id} {...{ id: answer.id, game, me, locale }} attempt={pictureAttempt(status, sync)} />
       ) : (
         <section className="panel">
           <p>{t('game.unreadable')}</p>
@@ -111,25 +113,19 @@ function Line({ game: { queue, outcome, seconds, startedAt }, score: { kills, de
   )
 }
 
-/** One of the two at a time. It stays for the next game. spec: GAME-003.S5 */
+/** One at a time. It stays for the next game. spec: GAME-003.S5 */
 function Views({ game }: { game: GameDetail }) {
   const { t } = useTranslation()
   const kept = gameView.use()
   return (
     <>
-      <div className="gd-choice" role="group" aria-label={t('game.view')}>
-        {GAME_VIEWS.map((view) => (
-          <button key={view} type="button" aria-pressed={view === kept.view} onClick={() => gameView.choose({ ...kept, view })}>
-            {t(`game.view.${view}`)}
-          </button>
-        ))}
-      </div>
-      {isMissing(game, 'taken') && <span className="hint">{t('game.less')}</span>}
+      <Pick label={t('game.view')} options={GAME_VIEWS} now={kept.view} textOf={(view) => t(`game.view.${view}`)} onPick={(view) => gameView.choose({ ...kept, view })} />
+      {kept.view !== 'time' && isMissing(game, 'taken') && <span className="hint">{t('game.less')}</span>}
     </>
   )
 }
 
-function Shown({ game, me, attempt, locale }: { game: GameDetail; me: GameDetail['players'][number]; attempt: string; locale: string }) {
+function Shown({ id, game, me, attempt, locale }: { id: string; game: GameDetail; me: GameDetail['players'][number]; attempt: string; locale: string }) {
   const kept = gameView.use()
   // spec: GAME-003.S6 — the value chosen in another game may not be in this copy.
   const chosen = isMissing(game, kept.value) ? { ...kept, value: 'gold' as const } : kept
@@ -138,6 +134,8 @@ function Shown({ game, me, attempt, locale }: { game: GameDetail; me: GameDetail
     <div className="gd-page">
       {kept.view === 'teams' ? (
         <TeamsTable {...{ game, me, attempt, locale }} />
+      ) : kept.view === 'time' ? (
+        <OverTime {...{ id, game, me, locale }} chosen={kept} onChoose={choose} />
       ) : (
         <div className="gd-body">
           <Values {...{ game, me }} value={chosen.value} onValue={(value) => choose({ value })} />

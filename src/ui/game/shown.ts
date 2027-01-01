@@ -1,10 +1,11 @@
 import type { TFunction } from 'i18next'
 import { GAME_VALUES, type GameForm, type GameValue } from '../../core/game'
+import type { MinuteValue, SidesOfLead } from '../../core/minutes'
 import { createKept } from '../kept'
 import { percent } from '../matches/words'
 import { decimal } from '../time'
 
-export const GAME_VIEWS = ['teams', 'bars'] as const
+export const GAME_VIEWS = ['teams', 'bars', 'time'] as const
 export const GAME_ORDERS = ['size', 'lane'] as const
 
 /** The choices on SCR-game. They stay for the next game. spec: GAME-003.S5 */
@@ -13,8 +14,11 @@ export interface GameView {
   value: GameValue
   form: GameForm
   order: (typeof GAME_ORDERS)[number]
+  /** Of the lead over the minutes. spec: GAME-005.S5 */
+  lead: MinuteValue
+  sides: SidesOfLead
 }
-export const gameView = createKept<GameView>({ view: 'teams', value: 'gold', form: 'total', order: 'size' })
+export const gameView = createKept<GameView>({ view: 'teams', value: 'gold', form: 'total', order: 'size', lead: 'gold', sides: 'teams' })
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.round(seconds) % 60).padStart(2, '0')}`
 

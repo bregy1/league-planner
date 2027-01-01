@@ -79,8 +79,31 @@ What happened in this game, for all ten players, without leaving the app.
   - **S6** Given a lane opponent, then the same line names the difference to them.
 - **Depends on:** GAME-003, STAT-002
 
+### GAME-005 The lead over the minutes
+- **Status:** approved · **Priority:** Later · **Since:** —
+- **Requirement:** WHEN "Over time" is chosen on SCR-game, THE SYSTEM SHALL show the lead in gold, experience or CS at every minute of the game as one line around zero.
+- **Rationale:** The boss, 2026-12-30: "game graphs … basically like in the league client". Where a game was won or thrown is the question that ten bars do not answer.
+- **Scenarios:**
+  - **S1** Given the minutes of the game are stored, then the line stands above zero while my team leads and below while the enemy team does, with the colour of the team that leads, and the highest lead of each side is named with its minute.
+  - **S2** Given "My lane", then it is the lead over my lane opponent; given a game without lanes, then this choice is not offered.
+  - **S3** Given a minute is pointed at with the mouse or chosen with the arrow keys, then a line above the graph names the minute, the number of both sides and the lead. Without a choice it is the end of the game.
+  - **S4** Given the graph, then a table below it has the numbers of both sides and the lead at 5, 10, 15 minutes and so on, and at the end.
+  - **S5** Given another game is opened, then value and side are as they were chosen, until the app is closed.
+- **Depends on:** GAME-001, ACC-014
+
+### GAME-006 Load the minutes of one game
+- **Status:** approved · **Priority:** Later · **Since:** —
+- **Requirement:** WHEN the player asks for the minutes of a game that does not have them stored, THE SYSTEM SHALL fetch them from Riot with one request.
+- **Rationale:** They cost a request of their own for each game, and only those of this season are loaded by themselves (ACC-014). The boss, 2026-12-28: "ideally as few requests as possible".
+- **Scenarios:**
+  - **S1** Given such a game, when "Over time" is chosen, then nothing is asked yet: a line says that it takes one request, with a button.
+  - **S2** Given the button is pressed, then the graph is there as soon as Riot has answered, and the next time without a request.
+  - **S3** Given no Riot key, then there is no button, and the line says that it needs one.
+  - **S4** Given Riot has the minutes of this game no longer, then the line says so and there is no button, also after a restart.
+  - **S5** Given Riot does not answer, then the line says so, and the button is there again.
+
 ## Out of scope
 
 - Arena games, items, runes and summoner spells, pings by kind.
-- Curves over the minutes: they come with the next change, for the games whose course is stored (ACC-014).
+- Curves of single players, and marks for kills, towers and dragons on the graph.
 - "Analyse this match with AI": comes with the AI section.

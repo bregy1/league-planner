@@ -336,6 +336,9 @@
   }
 }
 @media (width < 1100px) {
+  .gd-read .hint {
+    display: none;
+  }
   .gd-body {
     grid-template-columns: 204px minmax(0, 1fr);
   }
@@ -361,4 +364,171 @@
 }
 .gd-open:hover abbr {
   text-decoration: underline;
+}
+
+/* The lead over the minutes. spec: GAME-005 */
+.gd-graph h2:focus {
+  outline: none;
+}
+.gd-none {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 14px 16px;
+  color: var(--ink-dim);
+}
+.gd-time {
+  padding: 10px 16px 6px;
+}
+.gd-read {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 18px;
+  color: var(--ink-dim);
+}
+.gd-read strong {
+  min-width: 52px;
+  color: var(--ink);
+  font-weight: 600;
+}
+.gd-read b {
+  display: inline-block;
+  min-width: 52px;
+  font-size: 15px;
+  font-weight: 500;
+}
+.gd-read .gd-us,
+.gd-numbers td.gd-us {
+  color: var(--us-ink);
+}
+.gd-read .gd-them,
+.gd-numbers td.gd-them {
+  color: var(--them-ink);
+}
+.gd-read .hint {
+  margin-inline-start: auto;
+}
+.gd-plot {
+  display: grid;
+  grid-template: clamp(190px, 38vh, 380px) 20px / 62px minmax(0, 1fr);
+  /* The highest lead can touch the edge, and its name stands beyond it. */
+  padding-block: 22px 4px;
+}
+.gd-scale,
+.gd-axis,
+.gd-field {
+  position: relative;
+}
+.gd-scale span {
+  position: absolute;
+  inset-inline-end: 10px;
+  transform: translateY(-50%);
+  font-size: 12px;
+  color: var(--ink-mute);
+}
+.gd-axis {
+  grid-column: 2;
+}
+.gd-axis span {
+  position: absolute;
+  top: 4px;
+  transform: translateX(-50%);
+  font: 500 12px 'IBM Plex Mono', monospace;
+  color: var(--ink-mute);
+}
+.gd-field {
+  cursor: crosshair;
+}
+.gd-field:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.gd-field > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.gd-grid,
+.gd-zero {
+  position: absolute;
+  inset-inline: 0;
+  height: 1px;
+  background: var(--line);
+}
+.gd-zero {
+  background: var(--ink-mute);
+}
+.gd-area {
+  fill: var(--us-bar);
+  opacity: 0.2;
+}
+.gd-curve {
+  fill: none;
+  stroke: var(--us-bar);
+  stroke-width: 2px;
+  stroke-linejoin: round;
+}
+.gd-them .gd-area {
+  fill: var(--them-bar);
+}
+.gd-them .gd-curve {
+  stroke: var(--them-bar);
+}
+.gd-top {
+  position: absolute;
+  pointer-events: none;
+}
+.gd-top i,
+.gd-cursor i {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  margin: -4px;
+  border-radius: 50%;
+  background: var(--us-bar);
+  box-shadow: 0 0 0 2px var(--panel);
+}
+.gd-top.gd-them i,
+.gd-cursor i.gd-them {
+  background: var(--them-bar);
+}
+.gd-cursor i:not([class*='gd-']) {
+  background: var(--ink);
+}
+.gd-top b {
+  position: absolute;
+  bottom: 7px;
+  transform: translateX(-50%);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--us-ink);
+}
+.gd-top.gd-them b {
+  top: 7px;
+  bottom: auto;
+  color: var(--them-ink);
+}
+.gd-top b.gd-first {
+  transform: translateX(-6px);
+}
+.gd-top b.gd-last {
+  transform: translateX(calc(6px - 100%));
+}
+.gd-cursor {
+  position: absolute;
+  inset-block: 0;
+  width: 1px;
+  background: var(--ink-dim);
+  pointer-events: none;
+}
+.gd-numbers :is(td, thead th:not(:first-child)) {
+  text-align: end;
+}
+.gd-numbers tbody th {
+  font-weight: 500;
+  text-align: start;
 }

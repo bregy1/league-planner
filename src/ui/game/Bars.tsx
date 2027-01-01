@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { formsOf, GAME_VALUES, hasLanes, opponentOf, USUAL, valueOf, type GameDetail, type GameForm, type GamePlayer, type GameValue } from '../../core/game'
+import { formsOf, GAME_VALUES, hasLanes, opponentOf, USUAL, valueOf, type GameDetail, type GamePlayer, type GameValue } from '../../core/game'
 import { ROLES } from '../../core/match'
 import { Portrait } from '../Champion'
 import { RoleDrawing } from '../RoleSymbol'
 import { count } from '../time'
+import { Pick } from './Pick'
 import { colourOf, GAME_ORDERS, showFromUsual, showUsual, showValue, type GameView } from './shown'
 
 interface Props {
@@ -78,23 +79,14 @@ export function Bars({ game, me, chosen, onChoose, attempt, locale }: Props) {
   }
   const bySize = game.players.toSorted((a, b) => Number(isOff(a)) - Number(isOff(b)) || (of(b) ?? -1) - (of(a) ?? -1))
 
-  const choice = <Option extends string>(label: string, options: readonly Option[], now: Option, textOf: (option: Option) => string, onOption: (option: Option) => void) => (
-    <div className="gd-choice" role="group" aria-label={label}>
-      {options.map((each) => (
-        <button key={each} type="button" aria-pressed={each === now} onClick={() => onOption(each)}>
-          {textOf(each)}
-        </button>
-      ))}
-    </div>
-  )
   const difference = (n: number, text: string) => <span className={`mono ${colourOf(value, n)}`}>{text}</span>
   return (
     <section className="panel flush gd-graph" aria-label={t(`game.value.${value}`)}>
       <header>
         <h2>{t(`game.value.${value}`)}</h2>
         <div className="gd-choices">
-          {forms.length > 1 && choice<GameForm>(t('game.form'), forms, form, (each) => t(`game.form.${each}`), (each) => onChoose({ form: each }))}
-          {lanes && choice<GameView['order']>(t('game.order'), GAME_ORDERS, order, (each) => t(`game.order.${each}`), (each) => onChoose({ order: each }))}
+          {forms.length > 1 && <Pick label={t('game.form')} options={forms} now={form} textOf={(each) => t(`game.form.${each}`)} onPick={(each) => onChoose({ form: each })} />}
+          {lanes && <Pick label={t('game.order')} options={GAME_ORDERS} now={order} textOf={(each) => t(`game.order.${each}`)} onPick={(each) => onChoose({ order: each })} />}
         </div>
       </header>
       {GAME_VALUES[value].adds && ours !== null && theirs !== null && (

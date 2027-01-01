@@ -1,12 +1,12 @@
 # Tasks of CR-0095
 
-- [ ] **T01 The numbers of a game, its forms and the usual value** · tests first
+- [x] **T01 The numbers of a game, its forms and the usual value** · tests first
   - **Covers:** GAME-003.S1 to S3, GAME-004.S1 to S5
-- [ ] **T02 Read stored games, also the smaller shared ones** · tests first
+- [x] **T02 Read stored games, also the smaller shared ones** · tests first
   - **Covers:** GAME-001.S6, GAME-002.S3, GAME-002.S4, GAME-004.S4, GAME-004.S5
-- [ ] **T03 Open a game and come back, in both areas** · tests first
+- [x] **T03 Open a game and come back, in both areas** · tests first
   - **Covers:** GAME-001
-- [ ] **T04 Table and bars** · tests first
+- [x] **T04 Table and bars** · tests first
   - **Covers:** GAME-002, GAME-003, GAME-004
 - [ ] **T05 Verify, with pictures in both languages and three sizes** · manager
 

@@ -19,6 +19,7 @@ import type { BackKind, DeletedEntry, EntryNews, EntryPage, MatchWriter, OpenPag
 import type { DraftPage, Fixture, FixtureGame, FixtureInput, FixturesPage, SaveFixtureResult } from './fixture'
 import type { RiotResults } from './results'
 import type { GameDetail } from './game'
+import type { Minutes } from './minutes'
 import type { RealityCheck } from './reality'
 import type { CodeFor, CodeResult, MadeCode, ForOthersAnswer, OwnerResult, Sharing, SharingProgress } from './sharing'
 import type { SaveTeamResult, TeamInput, TeamsPage } from './team'
@@ -955,6 +956,10 @@ export interface Api {
   savePreparationNotes(teamId: string, change: NotesChange, seen?: NotesChange): Promise<void>
   /** `id`: of a game in a list of games. Null when it cannot be read. spec: GAME */
   getGame(id: string, of?: ProfileChoice): Promise<GameDetail | null>
+  /** Of the same game. Null when it is not there any more. spec: GAME-005 */
+  getMinutes(id: string): Promise<Minutes | null>
+  /** Asks Riot when they are not stored. spec: GAME-006 */
+  loadMinutes(id: string): Promise<Minutes | null>
   getReality(): Promise<RealityCheck>
   /** spec: SYN-002, SYN-004, SYN-005, SYN-007, SYN-008 */
   getSynergyPairs(query: PairsQuery): Promise<PairsPage>

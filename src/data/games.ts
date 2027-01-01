@@ -3,10 +3,11 @@ import { and, desc, eq, inArray, ne } from 'drizzle-orm'
 import type { drizzle } from 'drizzle-orm/better-sqlite3'
 import { gunzipSync } from 'node:zlib'
 import { z } from 'zod'
-import { queueName, modeName, type Mode, type Outcome, type QueueName, type Role } from '../core/match'
+import { queueName, modeName, type Course, type Mode, type Outcome, type QueueName, type Role } from '../core/match'
 import type { GameNumber, NumbersOfGame, PlayerOfGame } from '../core/game'
+import type { StoredMinutes } from '../core/minutes'
 import { counted, isAside } from './counted'
-import { match, matchPlayer, matchRaw } from './schema'
+import { match, matchCourse, matchPlayer, matchRaw } from './schema'
 
 type Db = ReturnType<typeof drizzle>
 
@@ -30,6 +31,8 @@ export interface GameStore {
   one(id: string, failed: (error: unknown) => void): Promise<StoredGame | null>
   /** The newest counted games of these accounts on a champion in a role, but not the match of this player. spec: GAME-004 */
   others(id: string, accountIds: string[], most: number, failed: (error: unknown) => void): Promise<{ game: NumbersOfGame; number: number }[]>
+  /** The minutes of the same game, with Riot's name of the match. spec: GAME-005, GAME-006 */
+  minutes(id: string, failed: (error: unknown) => void): Promise<{ riotId: string; minutes: StoredMinutes } | null>
 }
 
 /** Missing or strange counts as not sent. */
@@ -82,7 +85,15 @@ function numbersOf(sent: Participant, score: { kills: number; deaths: number; as
   }
 }
 
-export function createGameStore(db: Db): GameStore {
+/** Each player needs a number for each minute. A course from the shared database can be of another kind. */
+function courseOf(body: Buffer): Course {
+  const course = JSON.parse(gunzipSync(body).toString('utf8')) as Course
+  if (course.players.some(({ gold, cs, xp }) => [gold, cs, xp].some((each) => each.length !== course.times.length))) throw new Error('A stored course has gaps')
+  return course
+}
+
+/** `mostTries`: after so many, Riot is not asked for a course again. */
+export function createGameStore(db: Db, mostTries: number): GameStore {
   const columns = {
     ...{ number: matchPlayer.number, side: matchPlayer.side, role: matchPlayer.role, win: matchPlayer.win },
     ...{ championId: matchPlayer.championId, championName: matchPlayer.championName },
@@ -101,6 +112,26 @@ export function createGameStore(db: Db): GameStore {
   }
 
   return {
+    async minutes(id, failed) {
+      const row = db
+        .select({ riotId: match.riotId, body: matchCourse.body, tries: matchCourse.tries })
+        .from(matchPlayer)
+        .innerJoin(match, eq(match.id, matchPlayer.matchId))
+        .leftJoin(matchCourse, eq(matchCourse.matchId, match.id))
+        .where(eq(matchPlayer.id, id))
+        .get()
+      if (!row) return null
+      const { riotId, body, tries } = row
+      if (!body) return { riotId, minutes: { state: (tries ?? 0) < mostTries ? 'open' : 'gone' } }
+      try {
+        const { times, players } = courseOf(body)
+        return { riotId, minutes: { state: 'stored', course: { times, players } } }
+      } catch (error) {
+        failed(error)
+        return { riotId, minutes: { state: 'open' } }
+      }
+    },
+
     async one(id, failed) {
       const row = db
         .select({

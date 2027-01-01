@@ -11,6 +11,7 @@ import { ANSWER, COUNTS_FROM, DAMAGE_PLAYED, DAMAGE_WORTH, EVEN, findGaps, LOOKE
 import { FEW_LANES, mixedLead, OWN_WEIGHT, type OwnLane } from './laneCounters'
 import { CALL, ENOUGH as LANE_ENOUGH, laneState, laningOf, PULL as LANE_PULL, SHOVES, VOLATILE, type LaneSum } from './laning'
 import type { Role } from './match'
+import { leadOver } from './minutes'
 import { estimateOf, HALF_LIFE, NEW_DEDUCTION, newDeduction, PULL, startOf, weigh, type PoolMember } from './pool'
 import { Z, type Game } from './stats'
 import { AGAINST, compareWithOpponents, gamesFor, LATELY, MOST_POINTS, opponentsMet, STRENGTH_RULE, STRENGTHS, workOnFirst, type LaneGame, type Measured } from './strengths'
@@ -481,6 +482,9 @@ function oneGame(): Example {
   const before = [11_900, 10_400, 12_700, 9_800, 13_500, 11_100, 12_200, 10_800]
   const { gold: usual } = usualNumbers(before.map((gold) => ({ game: played(1_800, { gold }, {}), number: 1 })))
   const average = usual.total!.value!
+  const others = { number: 3, side: 200, role: null, numbers: numbers({}) }
+  const course = { times: [15 * 60_000], players: [5_900, 20_700, 25_400].map((gold, i) => ({ number: i + 1, gold: [gold], xp: [0], cs: [0], level: [0] })) }
+  const at15 = leadOver({ ...game, players: [...game.players, others] }, me, course, 'gold', 'teams')[0]!
   return {
     champion: VIKTOR,
     steps: [
@@ -490,6 +494,7 @@ function oneGame(): Example {
       step('perGold', { damage: int(mine.damage), gold: int(mine.gold) }, two(valueOf(game, me, 'perGold')!)),
       step('usual', { games: int(usual.total!.games), low: int(Math.min(...before)), high: int(Math.max(...before)) }, int(average)),
       step('difference', { gold: int(mine.gold), usual: int(average) }, gold(mine.gold - Math.round(average))),
+      step('lead', { ours: int(at15.mine), theirs: int(at15.theirs) }, gold(at15.lead)),
     ],
   }
 }

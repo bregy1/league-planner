@@ -203,14 +203,14 @@ Boss, 2026-12-31: "We also will have at some point to add the details for matche
 
 - A game in the list of the last games opens: both teams with champions, players, score, gold, damage and the rest of the values — after the release
 
-Its second part are the graphs. Boss, 2026-12-30: "game graphs, like gold earned or whatever … basically like in the league client, a big graph, with selectable sections". Everything needed is in the stored matches; the list of values and the ideas are in `notes/2026-12-30-game-graphs.md`. The mockup is `design/mockups/game.html`. Both parts are specified in `game.md` and built with CR-0095.
+Its second part are the graphs. Boss, 2026-12-30: "game graphs, like gold earned or whatever … basically like in the league client, a big graph, with selectable sections". Everything needed is in the stored matches; the list of values and the ideas are in `notes/2026-12-30-game-graphs.md`. The mockup is `design/mockups/game.html`. Both parts are specified in `game.md` and built with CR-0095, the curves with CR-0096.
 
 - One game opened from a list of games: ten bars for one value, such as gold earned, damage to champions or damage to turrets — later
 - **One value at a time** (boss, 2026-12-30: "very rarely makes sense to select multiple infos"), with a quick switch between the values — later
 - Bars by size or in pairs by lane opponent; total, per minute or share of the team; single players can be left out — later
 - A mark for my own usual value on this champion — later
 
-Curves over the minutes come with the next change: gold, CS and levels by the minute are already stored for the games that were loaded with their course (ACC-014), so these need no new request.
+The lead over the minutes in gold, XP and CS is the third view. Those of this season are stored with their course (ACC-014), so they need no new request; for an older game one request on a click, as long as Riot still has it (one year).
 
 ## REVW — Game review with AI
 

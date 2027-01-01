@@ -84,7 +84,7 @@ import { createRealityStore, type RealityStore } from './reality'
 import { createTeamStore, type TeamStore } from './teams'
 
 /** spec: ACC-012.S2, ACC-014.S6 — after so many failed updates a match or its course is given up. */
-const MAX_TRIES = 3
+export const MAX_TRIES = 3
 
 export type { AccountRow }
 export type AccountChange = Partial<Omit<typeof account.$inferSelect, 'id' | 'updatedAt' | 'position'>>
@@ -223,6 +223,8 @@ export interface Store {
   saveCourse(matchId: string, course: Course, at: number, options?: { fromRiot?: boolean }): Promise<void>
   /** Like `countTry`, for the course of a match. */
   countCourseTry(matchId: string, at: number, pause?: number): Promise<void>
+  /** Riot has the course no longer, so it is never asked for again. spec: GAME-006.S4 */
+  giveUpCourse(matchId: string, at: number): Promise<void>
   /** Null before anything is known about patches. */
   currentSeason(): Promise<number | null>
   /** Counted games of these accounts, newest first. */
@@ -871,7 +873,7 @@ function createStore(sqlite: Database.Database): Store {
     entries: createEntryStore(db, (change) => writeFor([], change), () => (lastCourses = undefined), renamed),
     laneLeads: createLaneStore(db, (change) => writeFor([], change)),
     reality: createRealityStore(db, (change) => writeFor([], change)),
-    details: createGameStore(db),
+    details: createGameStore(db, MAX_TRIES),
     strengths,
     exchange: createExchangeStore(db, (change) => writeFor([], change), seasonNow),
     async countDamage(limit, at, failed) {
@@ -1268,6 +1270,17 @@ function createStore(sqlite: Database.Database): Store {
             set: { tries: sql`${matchCourse.tries} + 1`, updatedAt: at },
             setWhere: lte(matchCourse.updatedAt, at - pause),
           })
+          .run(),
+      )
+      renewCourse(riotMatchId)
+    },
+    async giveUpCourse(riotMatchId, at) {
+      const stored = db.select({ id: match.id }).from(match).where(eq(match.riotId, riotMatchId)).get()
+      if (!stored) return
+      writeFor([], () =>
+        db.insert(matchCourse)
+          .values({ id: randomUUID(), matchId: stored.id, tries: MAX_TRIES, updatedAt: at })
+          .onConflictDoUpdate({ target: matchCourse.matchId, set: { tries: MAX_TRIES, updatedAt: at } })
           .run(),
       )
       renewCourse(riotMatchId)
