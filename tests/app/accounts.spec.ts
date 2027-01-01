@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { addAccount, connect, enterKey, firstKey, GOOD_KEY, launch, newFolder, SECOND_KEY, startFakeRiot, updated, type Running } from './helpers'
+import { addAccount, connect, enterKey, firstKey, GOOD_KEY, launch, newFolder, SECOND_KEY, startFakeRiot, updated, type Running, hoursPass } from './helpers'
 import { seed } from './seed'
 import { TOURNAMENT } from '../fakeRiot'
 import { champions, cutOff, queueTab, record, shoot, showGerman, wonLost } from './teamSeed'
@@ -417,6 +417,7 @@ test('@spec ACC-008.S1 ACC-008.S2 new games appear by themselves after the start
   await expect(footer(page)).toContainText('Updated just now')
   await app.close()
   for (let i = 0; i < 3; i++) riot.play(players)
+  hoursPass(folder, 3)
   const { page: again } = await start()
   await expect(again.getByRole('main')).toContainText('1 account, 5 games')
   await updated(again)
@@ -533,6 +534,7 @@ test('@spec NFR-OFFL-001.S1 NFR-OFFL-001.S2 everything stored works without inte
   const before = await page.locator('.profile').textContent()
   await app.close()
 
+  hoursPass(folder, 3)
   riot.offline = true
   const again = await start()
   await expect(footer(again.page)).toContainText('Riot failing, cannot be reached')

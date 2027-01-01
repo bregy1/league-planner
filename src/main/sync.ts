@@ -1,4 +1,5 @@
 import { findPlayer, nextMatch, oldestMatch, regionOfMatch, serverOf, type Match } from '../core/match'
+import { FRESH_FOR, isLookDue, RETRY_AFTER } from '../core/refresh'
 import { regionOf, type Cluster, type RegionId } from '../core/regions'
 import type { Problem, SyncState } from '../core/types'
 import type { AccountRow, CourseRow, Link, Store } from '../data/store'
@@ -27,10 +28,14 @@ interface Run {
   wake: AbortController
   /** Accounts that need no further look in this update. */
   checked: Set<string>
+  /** Those of them that were not due. The button looks at them all the same. */
+  skipped: Set<string>
   /** Jobs that are not tried again in this update. */
   tried: Set<string>
   /** spec: ACC-009.S4 — the player asked for this update: the tournament games are listed whenever they were listed last. */
   asked: boolean
+  /** Everybody was put on the list of those the player asked for. */
+  noted: boolean
   /** Only courses are left. For the player the update is finished. */
   finished: boolean
   /** Riot did not answer, so the update ended early. */
@@ -80,12 +85,24 @@ export async function loadMatch(store: Store, matchId: string, wantedBy: Account
   return match.startedAt
 }
 
+/** When an account was looked at the last time. One that Riot does not find has only the time of the question. */
+const lookedAt = ({ notFound, checkedAt, nameCheckedAt }: AccountRow) => (notFound ? nameCheckedAt : checkedAt)
+
 /** spec: ACC-008 to ACC-014 — the update queue. One request at a time, so the newest match always comes first. */
 export function createSync({ store, riot, clock, changed, finished }: Parts) {
   let run: Run | undefined
   let failed = false
   /** spec: SET-024.S2 — no further match is begun. */
   let held = false
+  /** Accounts that are to be looked at whatever their age: asked for, added, or a look that did not work. */
+  const owed = new Set<string>()
+  /** Accounts whose look did not work: until when it is not tried again by itself. */
+  const rested = new Map<string, number>()
+  /** spec: ACC-008.S8 — when an update that did not get through is tried again. */
+  let retryAt: number | null = null
+  /** spec: ACC-008, A-342 — an own account without Riot's player ID was never looked at, as after a new key. */
+  const isDue = (account: AccountRow) =>
+    (account.puuid === null && !account.notFound) || isLookDue(lookedAt(account), { regularly: true, followedUntil: null }, clock.now())
   // spec: SET-015
   const matchesLog = createLoadLog('update', 'matches')
   const goldLog = createLoadLog('gold', 'courses')
@@ -112,7 +129,7 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
       found ??= await riot.findAccount(region, name, tag, { signal })
     } catch (error) {
       if (!(error instanceof SourceError) || error.problem !== 'notFound') throw error
-      await store.changeAccount(id, { puuid: null, notFound: true }, clock.now())
+      await store.changeAccount(id, { puuid: null, notFound: true, nameCheckedAt: clock.now() }, clock.now())
       logStep('update', 'notFound', { account: await numberOfAccount(id) })
       return null
     }
@@ -220,7 +237,7 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
      * spec: ACC-012 — false when it makes no sense to go on. What is done `aside` never ends the update: if Riot
      * really is out of reach, the next request shows it (POOL-009.S3).
      */
-    async function attempt(action: () => Promise<unknown>, job?: Job, aside = false): Promise<boolean> {
+    async function attempt(action: () => Promise<unknown>, job?: Job, aside = false, look?: string): Promise<boolean> {
       try {
         // Nothing was asked for, so there is nothing to record.
         if ((await action()) === false) return true
@@ -237,6 +254,8 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
         await recordError(error.problem)
         changed()
         if (aside) return true
+        // spec: ACC-008.S8 — without a connection it is tried again soon.
+        if (error.problem === 'offline' || (look && error.problem !== 'rejected')) retryAt = clock.now() + RETRY_AFTER
         if (error.problem === 'offline' || error.problem === 'rejected') {
           faults = []
           current.gaveUp = true
@@ -244,6 +263,7 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
         }
         faults.push(job)
         current.gaveUp = faults.length >= MAX_FAULTS
+        if (current.gaveUp) retryAt = clock.now() + RETRY_AFTER
         return !current.gaveUp
       }
       // spec: A-24 — Riot works, so the jobs before this one failed by themselves.
@@ -266,13 +286,27 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
       // What is left stays on the list.
       if (held) return countFaults()
       const accounts = await shownAccounts()
+      // Noted before the first one, so that those an update does not get to are looked at next time.
+      if (current.asked && !current.noted) {
+        for (const { id } of accounts) owed.add(id)
+        current.noted = true
+      }
       const account = accounts.find(({ id }) => !checked.has(id))
       if (account) {
-        matchesLog.begin({ accounts: accounts.length })
         checked.add(account.id)
+        // spec: ACC-008.S5, ACC-008.S7 — what was looked at a short while ago is left alone.
+        if (!owed.has(account.id) && !isDue(account)) {
+          current.skipped.add(account.id)
+          continue
+        }
+        owed.add(account.id)
+        matchesLog.begin({ accounts: accounts.length })
         let done = false
-        if (!(await attempt(() => check(account, signal).then(() => void (done = true))))) return countFaults()
+        if (!(await attempt(() => check(account, signal).then(() => void (done = true)), undefined, false, account.id))) return countFaults()
+        if (!done) rested.set(account.id, clock.now() + (retryAt === null ? FRESH_FOR : RETRY_AFTER))
         if (done) {
+          owed.delete(account.id)
+          rested.delete(account.id)
           // Before the matches, so that the newest come first whatever their queue.
           await attempt(() => listTournaments(account.id, current.asked, signal), undefined, true)
           // Before the matches, so that it does not wait for a long load. It uses the limits of another server.
@@ -337,20 +371,40 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
     },
 
     /**
-     * spec: ACC-008.S3, SET-003 — does nothing while the key is rejected. A running update goes on;
-     * it only looks at `accountId` next, which was added or changed. While only courses are left, it looks for
-     * new matches again (ACC-014.S5).
+     * spec: ACC-008.S1, ACC-008.S8 — whether an update is to be started by itself now: an own account was looked at too
+     * long ago, or the last update did not get through.
+     */
+    async wantsRun(): Promise<boolean> {
+      if (held || riot.isRejected() || isRunning()) return false
+      if (retryAt !== null) return clock.now() >= retryAt
+      return (await shownAccounts()).some((account) => isDue(account) && clock.now() >= (rested.get(account.id) ?? 0))
+    },
+
+    /**
+     * spec: ACC-008.S3, SET-003 — does nothing while the key is rejected. Looks at what is due and goes on with what is
+     * left to load; with `asked` it looks at every account. A running update goes on; it only looks at `accountId` next,
+     * which was added or changed, and at those it left alone when the player asks. While only courses are left, it looks
+     * for new matches again (ACC-014.S5).
      */
     start(accountId?: string, { asked = false } = {}): void {
       if (held || riot.isRejected()) return
+      if (accountId !== undefined) owed.add(accountId)
       if (run) {
         if (accountId !== undefined) run.checked.delete(accountId)
-        else if (!run.finished) return
-        else {
+        else if (!run.finished) {
+          if (!asked || run.asked) return
+          run.asked = true
+          run.noted = false
+          for (const id of run.skipped) run.checked.delete(id)
+          run.skipped.clear()
+        } else {
           run.checked.clear()
+          run.skipped.clear()
           run.tried.clear()
           run.asked = asked
+          run.noted = false
         }
+        retryAt = null
         const resumed = run.finished
         run.gaveUp = false
         run.finished = false
@@ -360,12 +414,15 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
         return
       }
       failed = false
+      retryAt = null
       const current: Run = {
         stop: new AbortController(),
         wake: new AbortController(),
         checked: new Set(),
+        skipped: new Set(),
         tried: new Set(),
         asked,
+        noted: false,
         finished: false,
         gaveUp: false,
         done: Promise.resolve(),

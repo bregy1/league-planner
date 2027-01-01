@@ -1,0 +1,354 @@
+// When an account is looked at by itself: the rule, and the app with its clock moved. spec: ACC-008, SCOUT-008, SCOUT-051
+import { afterEach, beforeEach, expect, it } from 'vitest'
+import { FRESH_FOR, isLookDue, openedOn, type Opened } from '../../src/core/refresh'
+import { ROLES } from '../../src/core/match'
+import { addDays, dayOf, type PlayerInput } from '../../src/core/team'
+import type { FakePlayer } from '../fakeRiot'
+import { createWorld, DAY, HOUR, KEY, MINUTE, type World } from './world'
+
+const now = new Date(2026, 11, 27, 18, 0).getTime()
+const day = (days: number) => addDays(dayOf(now), days)
+
+it('@spec ACC-008.S5 ACC-008.S7 keeps an account fresh for two hours, and one never looked at not at all', () => {
+  const kept = { regularly: true, followedUntil: null }
+  expect(isLookDue(now - 30 * MINUTE, kept, now)).toBe(false)
+  expect(isLookDue(now - FRESH_FOR + 1, kept, now)).toBe(false)
+  expect(isLookDue(now - FRESH_FOR, kept, now)).toBe(true)
+  expect(isLookDue(null, kept, now)).toBe(true)
+  expect(isLookDue(null, { regularly: false, followedUntil: null }, now)).toBe(false)
+})
+
+it('@spec SCOUT-051.S1 SCOUT-051.S2 SCOUT-051.S3 follows an account for three days after two days in a row', () => {
+  const never: Opened = { openedOn: null, followedUntil: null }
+  const once = openedOn(never, day(0))
+  expect(once).toEqual({ openedOn: day(0), followedUntil: null })
+  expect(openedOn(once, day(0))).toEqual(once)
+  expect(openedOn(once, day(2))).toEqual({ openedOn: day(2), followedUntil: null })
+  const twice = openedOn(once, day(1))
+  expect(twice).toEqual({ openedOn: day(1), followedUntil: day(4) })
+  expect(openedOn(twice, day(1))).toEqual(twice)
+  // Opened again on one of them: the three days begin again.
+  expect(openedOn(twice, day(3))).toEqual({ openedOn: day(3), followedUntil: day(6) })
+  // After them it begins anew.
+  expect(openedOn(twice, day(6))).toEqual({ openedOn: day(6), followedUntil: day(4) })
+})
+
+it('@spec SCOUT-051.S1 looks at a followed account once a day, and not on the fourth', () => {
+  const followed = { regularly: false, followedUntil: day(3) }
+  const at = (days: number) => now + days * DAY
+  expect(isLookDue(now, followed, at(1))).toBe(true)
+  expect(isLookDue(at(1), followed, at(1) + 3 * HOUR)).toBe(false)
+  expect(isLookDue(at(2), followed, at(3))).toBe(true)
+  expect(isLookDue(at(3), followed, at(4))).toBe(false)
+})
+
+let world: World
+beforeEach(async () => {
+  world = createWorld()
+  await world.service.submitKey(KEY)
+  world.riot.requests.length = 0
+})
+afterEach(async () => {
+  await world.close()
+  expect(world.riot.overLimit).toBe(0)
+})
+
+function play(player: FakePlayer, count: number) {
+  for (let i = count; i > 0; i--) world.riot.play([player], { startedAt: world.now() - i * HOUR, minutes: 14 })
+}
+function person(name: string, games = 0): FakePlayer {
+  const player = world.riot.player(name, 'EUW', 'euw1', { tier: 'GOLD', rank: 'II', leaguePoints: 45 })
+  player.mastery = { 266: 1_000 }
+  play(player, games)
+  return player
+}
+const member = (name: string, ...riotIds: string[]): PlayerInput => ({
+  ...{ id: null, name, me: false, role: null, substitute: false },
+  riotIds: riotIds.length > 0 ? riotIds : [`${name}#EUW`],
+})
+async function enemy(names: string[], days = 5, team = 'Owls'): Promise<string> {
+  const id = await world.store.teams.save({ id: null, kind: 'enemy', name: team, region: 'euw1', players: names.map((name) => member(name)) }, world.now())
+  await world.store.fixtures.add({ teamId: id, date: addDays(dayOf(world.now()), days), league: 'alpine', withDraft: true, fearless: true }, 'us', world.now())
+  return id
+}
+const ownTeam = (players: PlayerInput[]) => world.store.teams.save({ id: null, kind: 'own', name: '', region: 'euw1', players }, world.now())
+
+/** Everything that a tick or an opened page has begun. */
+async function done() {
+  await world.idle()
+}
+async function tick() {
+  await world.refresh.tick()
+  await done()
+}
+async function open(teams: string[], players: string[] = []) {
+  await world.refresh.show(teams, players)
+  await done()
+}
+const leave = () => open([])
+async function load() {
+  world.teamLoad.start()
+  await done()
+}
+async function startApp() {
+  await world.restart()
+  await load()
+}
+
+const listed = () => world.riot.requests.filter(({ path }) => path.includes('type=ranked'))
+const named = (player: FakePlayer) => world.riot.puuid(player, KEY)
+const listsOf = (player: FakePlayer) => listed().filter(({ path }) => path.includes(named(player))).length
+const clear = () => (world.riot.requests.length = 0)
+const accountNamed = async (name: string) => (await world.store.allAccounts()).find((each) => each.name === name)!
+
+it('@spec ACC-008.S5 asks for nothing at a start within two hours, and the button asks at once', async () => {
+  const rowan = person('Rowan', 2)
+  await world.add('Rowan#EUW')
+  world.pass(30 * MINUTE)
+  play(rowan, 1)
+  clear()
+  await world.restart()
+  expect(world.riot.requests).toEqual([])
+  await world.update()
+  expect(listsOf(rowan)).toBe(1)
+  expect((await world.overview()).games).toBe(3)
+})
+
+it('@spec ACC-008.S1 ACC-008.S6 looks again two hours after the last look, while the app is open and after a sleep', async () => {
+  const rowan = person('Rowan', 2)
+  await world.add('Rowan#EUW')
+  clear()
+  world.pass(HOUR)
+  await tick()
+  expect(world.riot.requests).toEqual([])
+  play(rowan, 3)
+  world.pass(HOUR)
+  await tick()
+  expect(listsOf(rowan)).toBe(1)
+  expect((await world.overview()).games).toBe(5)
+  clear()
+  // The PC slept: the clock is far on, and the next tick sees it.
+  world.pass(9 * HOUR)
+  await tick()
+  expect(listsOf(rowan)).toBe(1)
+  clear()
+  await tick()
+  expect(world.riot.requests).toEqual([])
+})
+
+it('@spec ACC-008.S7 goes on with a load that was cut off, without asking for new games', async () => {
+  const rowan = person('Rowan', 5)
+  world.answered = () => {
+    if (world.riot.matchRequests().length === 2) void world.sync.stop()
+  }
+  await world.add('Rowan#EUW')
+  world.answered = undefined
+  clear()
+  await world.restart()
+  expect(listsOf(rowan)).toBe(0)
+  expect(world.riot.matchRequests().length).toBeGreaterThan(0)
+  expect((await world.state()).sync).toMatchObject({ stored: 5, open: 0 })
+})
+
+it('@spec ACC-008.S8 tries again within ten minutes when there was no connection', async () => {
+  const rowan = person('Rowan', 2)
+  await world.add('Rowan#EUW')
+  play(rowan, 1)
+  world.offline = true
+  await world.update()
+  world.offline = false
+  clear()
+  world.pass(MINUTE)
+  await tick()
+  expect(world.riot.requests).toEqual([])
+  world.pass(8 * MINUTE)
+  await tick()
+  expect(listsOf(rowan)).toBe(1)
+  expect((await world.overview()).games).toBe(3)
+})
+
+it('@spec ACC-008.S3 the button asks for new games also while the app is loading by itself', async () => {
+  const rowan = person('Rowan', 5)
+  world.answered = () => {
+    if (world.riot.matchRequests().length === 2) void world.sync.stop()
+  }
+  await world.add('Rowan#EUW')
+  play(rowan, 1)
+  clear()
+  let pressed = false
+  world.answered = () => {
+    if (pressed || world.riot.matchRequests().length === 0) return
+    pressed = true
+    void world.service.update()
+  }
+  await world.restart()
+  expect(listsOf(rowan)).toBe(1)
+  expect((await world.overview()).games).toBe(6)
+})
+
+it('@spec SCOUT-008.S5 looks at the own team every two hours, after the own accounts', async () => {
+  const rowan = person('Rowan', 1)
+  const ash = person('Ash', 1)
+  await world.add('Rowan#EUW')
+  await ownTeam([member('Ash')])
+  await load()
+  clear()
+  world.pass(HOUR)
+  await tick()
+  expect(world.riot.requests).toEqual([])
+  world.pass(HOUR)
+  await tick()
+  expect(listed().map(({ path }) => (path.includes(named(rowan)) ? 'Rowan' : 'Ash'))).toEqual(['Rowan', 'Ash'])
+  expect(ash).toBeDefined()
+})
+
+it('@spec SCOUT-008.S1 SCOUT-008.S6 SCOUT-008.S7 loads the new games of an enemy when the team is opened, and again two hours later while it is open', async () => {
+  const ash = person('Ash', 2)
+  const birch = person('Birch', 2)
+  const id = await enemy(['Ash', 'Birch'], 3)
+  await load()
+  world.pass(DAY)
+  play(ash, 1)
+  clear()
+  // Nobody looks at it: nothing is asked, also over days and at a start.
+  await tick()
+  await startApp()
+  expect(world.riot.requests).toEqual([])
+  await open([id])
+  expect([listsOf(ash), listsOf(birch)]).toEqual([1, 1])
+  expect(world.riot.matchRequests()).toHaveLength(1)
+  clear()
+  world.pass(HOUR)
+  await open([id])
+  await tick()
+  expect(world.riot.requests).toEqual([])
+  world.pass(HOUR)
+  await tick()
+  expect([listsOf(ash), listsOf(birch)]).toEqual([1, 1])
+  expect((await world.store.teams.list())[0]!.lookedAt).toBeGreaterThan(world.now() - MINUTE)
+  await leave()
+  clear()
+  world.pass(3 * HOUR)
+  await tick()
+  expect(world.riot.requests).toEqual([])
+})
+
+it('@spec SCOUT-008.S2 loads a team whose match has passed when it is opened, and not while nobody does', async () => {
+  const ash = person('Ash', 2)
+  const id = await enemy(['Ash'], -20)
+  await load()
+  await tick()
+  expect(world.riot.requests).toEqual([])
+  await open([id])
+  expect(listsOf(ash)).toBe(1)
+  expect(world.riot.matchRequests()).toHaveLength(2)
+})
+
+it('@spec SCOUT-008.S2 goes on after a restart with a past team that was cut off while it was open', async () => {
+  person('Ash', 5)
+  const id = await enemy(['Ash'], -20)
+  world.answered = () => {
+    if (world.riot.matchRequests().length === 2) void world.teamLoad.stop()
+  }
+  await open([id])
+  world.answered = undefined
+  clear()
+  await startApp()
+  expect(listed()).toEqual([])
+  expect((await world.store.games([(await accountNamed('Ash')).id]))).toHaveLength(5)
+})
+
+it('@spec SCOUT-008.S1 counts the players of an opened profile, and nobody else', async () => {
+  const ash = person('Ash', 2)
+  const birch = person('Birch', 2)
+  await enemy(['Ash', 'Birch'])
+  await load()
+  world.pass(DAY)
+  clear()
+  const [team] = await world.store.teams.list()
+  await open([], [team!.players[0]!.id])
+  expect([listsOf(ash), listsOf(birch)]).toEqual([1, 0])
+})
+
+it('@spec SCOUT-008.S1 reading the list of teams opens nobody', async () => {
+  person('Ash', 2)
+  await enemy(['Ash'])
+  await load()
+  await world.teamLoad.state()
+  await world.store.teams.list()
+  expect(await accountNamed('Ash')).toMatchObject({ openedOn: null, followedUntil: null })
+})
+
+it('@spec SCOUT-051.S1 SCOUT-051.S2 refreshes once on each of three days after two days in a row, not on the fourth', async () => {
+  const ash = person('Ash', 1)
+  const id = await enemy(['Ash'], 20)
+  await load()
+  for (let i = 0; i < 2; i++) {
+    world.pass(DAY)
+    await open([id])
+    await leave()
+  }
+  const lists: number[] = []
+  const days = async (count: number) => {
+    for (let i = 0; i < count; i++) {
+      world.pass(DAY)
+      clear()
+      await tick()
+      world.pass(5 * HOUR)
+      await tick()
+      world.pass(-5 * HOUR)
+      lists.push(listsOf(ash))
+    }
+  }
+  await days(2)
+  // Opened again on one of them: three more from then.
+  await open([id])
+  await leave()
+  await days(4)
+  expect(lists).toEqual([1, 1, 1, 1, 1, 0])
+})
+
+it('@spec SCOUT-051.S3 SCOUT-051.S4 leaves an account opened on one day alone, and keeps the own team by two hours', async () => {
+  const ash = person('Ash', 1)
+  const birch = person('Birch', 1)
+  await ownTeam([member('Birch')])
+  const id = await enemy(['Ash'], 20)
+  await load()
+  await open([id])
+  await leave()
+  for (let i = 0; i < 2; i++) {
+    world.pass(DAY)
+    clear()
+    await tick()
+    expect([listsOf(ash), listsOf(birch)]).toEqual([0, 1])
+  }
+  expect(await accountNamed('Birch')).toMatchObject({ followedUntil: null })
+})
+
+/** The count for the report: an evening of five hours with the app open. */
+it('@spec ACC-011.S4 SCOUT-008.S4 asks little in an evening with the app open', async () => {
+  const own = ['Me1', 'Me2', 'Me3', 'Me4']
+  for (const name of [...own, 'T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'E1', 'E2', 'E3', 'E4', 'E5']) person(name, 1)
+  await world.add(...own.map((name) => `${name}#EUW`))
+  const roles = (players: PlayerInput[]) => players.map((player, i) => ({ ...player, role: ROLES[i]! }))
+  await ownTeam(roles([member('a', 'T1#EUW', 'T2#EUW'), member('b', 'T3#EUW', 'T4#EUW'), member('c', 'T5#EUW', 'T6#EUW'), member('d', 'T7#EUW'), member('e', 'T8#EUW')]))
+  const id = await enemy(['E1', 'E2', 'E3', 'E4', 'E5'])
+  await load()
+  // The evening begins a day later, with everything loaded before.
+  world.pass(DAY)
+  clear()
+  await startApp()
+  for (let minute = 1; minute <= 5 * 60; minute++) {
+    world.pass(MINUTE)
+    if (minute === 30 || minute === 4 * 60) await open([id])
+    if (minute === 60 || minute === 4 * 60 + 30) await leave()
+    await tick()
+  }
+  const kinds: Record<string, number> = {}
+  for (const { path } of world.riot.requests) {
+    const kind = path.startsWith('/riot/') ? 'name' : path.startsWith('/lol/league/') ? 'rank' : path.startsWith('/lol/champion-mastery/') ? 'mastery' : path.includes('type=ranked') ? 'list' : path.includes('type=tourney') ? 'tournaments' : path
+    kinds[kind] = (kinds[kind] ?? 0) + 1
+  }
+  console.log('requests of an evening', world.riot.requests.length, kinds)
+  expect(kinds).toEqual({ list: 3 * 4 + 3 * 8 + 2 * 5, rank: 3 * 4, mastery: 3 * 4, tournaments: 4 + 8 + 5, name: 4 })
+}, 60_000)

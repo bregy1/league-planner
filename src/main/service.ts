@@ -378,7 +378,9 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
       const player = await playerOf(playerId)
       if (!player) return null
       const accounts = await withSolo(store, await accountsOf({ player: playerId, off: [] }))
-      return { name: player.name, me: player.me, accounts: accounts.map(toAccount) }
+      const looked = accounts.flatMap(({ notFound, checkedAt }) => (notFound ? [] : [checkedAt]))
+      const lookedAt = looked.length > 0 && looked.every((at) => at !== null) ? Math.min(...looked) : null
+      return { name: player.name, me: player.me, accounts: accounts.map(toAccount), lookedAt }
     },
 
     /** spec: STAT-016 to STAT-019, STAT-022 */

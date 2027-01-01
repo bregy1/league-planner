@@ -41,6 +41,7 @@ const api: Api = {
   getTeams: (archived) => ipcRenderer.invoke('getTeams', archived),
   saveTeam: (team) => ipcRenderer.invoke('saveTeam', team),
   removeTeam: (id) => ipcRenderer.invoke('removeTeam', id),
+  showing: (teamIds, playerIds) => ipcRenderer.invoke('showing', teamIds, playerIds),
   renewTeam: (id) => ipcRenderer.invoke('renewTeam', id),
   loadSeason: (teamId) => ipcRenderer.invoke('loadSeason', teamId),
   setPlayerRole: (playerId, role) => ipcRenderer.invoke('setPlayerRole', playerId, role),

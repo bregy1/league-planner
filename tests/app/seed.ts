@@ -16,7 +16,8 @@ export async function seed(folder: string, riot: FakeRiot, players: FakePlayer[]
     const puuid = riot.puuid(player, GOOD_KEY)
     const { name, tag, server } = player
     const id = await store.addAccount({ name, tag, region: server as RegionId, puuid }, now)
-    await store.changeAccount(id, { checkedAt: now, nameCheckedAt: now }, now)
+    // Long enough ago that the app looks for new games by itself when it starts. spec: ACC-008
+    await store.changeAccount(id, { checkedAt: now - 3 * HOUR, nameCheckedAt: now }, now)
     accounts.set(puuid, id)
   }
   for (const id of matchIds) {

@@ -1,4 +1,5 @@
 import { findPlayer, numberOf, regionOfMatch, sameRiotId, seasonAt, seasonOf, seasonStart } from '../core/match'
+import { FRESH_FOR, isFollowed, isLookDue, RETRY_AFTER } from '../core/refresh'
 import { regionOf, type Cluster } from '../core/regions'
 import { dayOf, matchOf, TEAM_GAMES, type TeamWait } from '../core/team'
 import type { Problem } from '../core/types'
@@ -54,10 +55,12 @@ interface Player {
   followed: AccountRow[]
 }
 
-/** When to look again. */
+/** What a team says about when its accounts are looked at. spec: SCOUT-006, SCOUT-008 */
 interface Look {
-  /** Once a day, unless its last match has passed. */
-  daily: boolean
+  /** Its match has not passed, or it has none: a new account of it is loaded by itself. */
+  current: boolean
+  /** The own team: kept fresh like the own accounts. */
+  own: boolean
   /** When a new look was asked for that has not been completed. Otherwise null. */
   renewedAt: number | null
   /** spec: SCOUT-022 — every match of the season, not only the newest. */
@@ -114,6 +117,12 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
   let done: Promise<void> = Promise.resolve()
   /** spec: SET-024.S2 — no further step is begun. */
   let held = false
+  /** Accounts whose page is open. spec: SCOUT-008.S7 */
+  let shown = new Set<string>()
+  /** Accounts whose look did not work: until when it is not tried again by itself. */
+  const rested = new Map<string, number>()
+  /** spec: ACC-008.S8 — when a load that did not get through is tried again. */
+  let retryAt: number | null = null
   /** Why the last run could not finish. */
   let stopped: TeamWait | null = null
   // spec: SET-015
@@ -121,15 +130,22 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
   const numberOfAccount = (id: string) => store.numberOf('account', id)
 
   const today = () => dayOf(clock.now())
-  /** spec: SCOUT-008 — from before a click, or from another day. After the match day only the click counts. */
-  const isStale = (at: number | null, { daily, renewedAt }: Look) =>
-    (daily && (at === null || dayOf(at) < today())) || (renewedAt !== null && (at === null || at < renewedAt))
+  const isOpened = ({ id, followedUntil }: AccountRow) => shown.has(id) || isFollowed(followedUntil, clock.now())
+  /** Something is wanted from this account: by a team, by a click, or because somebody looks at it. */
+  const isActive = (account: AccountRow, { current, renewedAt }: Look) => current || renewedAt !== null || isOpened(account)
+  /**
+   * spec: SCOUT-006, SCOUT-008, SCOUT-051 — a new account of a team, a look from before a click, or one that is too old
+   * for what the account is to somebody.
+   */
+  const isStale = (at: number | null, { id, followedUntil }: AccountRow, { current, own, renewedAt }: Look) =>
+    (current && at === null) ||
+    (renewedAt !== null && (at === null || at < renewedAt)) ||
+    isLookDue(at, { regularly: own || shown.has(id), followedUntil }, clock.now())
   const needsLookup = (account: AccountRow, look: Look) =>
-    account.notFound ? isStale(account.nameCheckedAt, look) : account.puuid === null && (look.daily || look.renewedAt !== null)
+    account.notFound ? isStale(account.nameCheckedAt, account, look) : account.puuid === null && isActive(account, look)
   /** spec: SCOUT-022.S4 — also when the whole season is wanted and only the newest matches were listed. */
   const isDue = (account: AccountRow, look: Look) =>
-    !account.notFound &&
-    (isStale(account.checkedAt, look) || (look.wholeSeason && account.listedFrom === null && (look.daily || look.renewedAt !== null)))
+    !account.notFound && (isStale(account.checkedAt, account, look) || (look.wholeSeason && account.listedFrom === null && isActive(account, look)))
   /** Rank and mastery are still to be asked for: of a new account, and of one with new matches. */
   const isUnranked = (account: AccountRow) => !account.notFound && account.puuid !== null && account.masteryAt === null
   const isLooking = ({ account, ...look }: Look & { account: AccountRow }) =>
@@ -153,15 +169,24 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
     const clickedSince = (team: StoredTeam) =>
       team.renewedAt !== null && (team.wholeSeason || dayOf(team.renewedAt) > passed(team)!)
     const planned = (team: StoredTeam): Planned => {
-      const daily = !isPast(team)
-      const renewedAt = pending(team) && (daily || clickedSince(team)) ? team.renewedAt : null
+      const current = !isPast(team)
+      const renewedAt = pending(team) && (current || clickedSince(team)) ? team.renewedAt : null
       const players = team.players.map(({ id, accounts }) => ({ id, accounts, followed: accounts.filter((each) => !isOwnShown(each)) }))
-      return { team, daily, renewedAt, wholeSeason: team.wholeSeason, players }
+      return { team, current, own: team.kind === 'own', renewedAt, wholeSeason: team.wholeSeason, players }
     }
-    /** A past team only after a click, and then until its matches are there. */
-    const askedFor = (team: StoredTeam) =>
-      clickedSince(team) &&
-      (pending(team) || team.players.some(({ accounts }) => accounts.some(({ id }) => open.some((job) => job.accountId === id))))
+    /**
+     * A past team only when somebody wants it: after a click, while it is open or followed, and then until its matches
+     * are there. spec: SCOUT-008.S2, SCOUT-051.S1
+     */
+    const askedFor = (team: StoredTeam) => {
+      const accounts = team.players.flatMap(({ accounts }) => accounts)
+      const loading = accounts.filter(({ id }) => open.some((job) => job.accountId === id))
+      return (
+        accounts.some(isOpened) ||
+        loading.some(({ openedOn }) => openedOn !== null && openedOn > passed(team)!) ||
+        (clickedSince(team) && (pending(team) || loading.length > 0))
+      )
+    }
 
     const enemies = enemiesInOrder(teams, day)
     const ahead = enemies.filter((team) => !isPast(team))
@@ -173,11 +198,17 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
   /** The followed accounts of the planned teams, each once, with everything their teams ask for. */
   function accountsOf(teams: Planned[]): (Look & { account: AccountRow })[] {
     const found = new Map<string, Look & { account: AccountRow }>()
-    for (const { daily, renewedAt, wholeSeason, players } of teams) {
+    for (const { current, own, renewedAt, wholeSeason, players } of teams) {
       for (const account of players.flatMap(({ followed }) => followed)) {
-        const before = found.get(account.id) ?? { daily: false, renewedAt: null, wholeSeason: false }
+        const before = found.get(account.id) ?? { current: false, own: false, renewedAt: null, wholeSeason: false }
         const latest = renewedAt === null ? before.renewedAt : Math.max(renewedAt, before.renewedAt ?? 0)
-        found.set(account.id, { account, daily: daily || before.daily, renewedAt: latest, wholeSeason: wholeSeason || before.wholeSeason })
+        found.set(account.id, {
+          account,
+          current: current || before.current,
+          own: own || before.own,
+          renewedAt: latest,
+          wholeSeason: wholeSeason || before.wholeSeason,
+        })
       }
     }
     return [...found.values()]
@@ -310,6 +341,11 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
       const { problem } = error
       loadLog.fail()
       current.skipped.add(key)
+      // spec: ACC-008.S8 — a look that did not work is not tried again at once by itself.
+      const isLook = key.startsWith('list ') || key.startsWith('lookup ')
+      const lost = problem === 'offline' || (isLook && (problem === 'server' || problem === 'timeout'))
+      if (lost) retryAt = clock.now() + RETRY_AFTER
+      if (isLook) rested.set(key.slice(key.indexOf(' ') + 1), clock.now() + (lost ? RETRY_AFTER : FRESH_FOR))
       // Riot did answer: only this one thing is wrong.
       if (problem === 'notFound' || problem === 'unexpected') {
         if (problem === 'unexpected') await recordError(problem)
@@ -326,7 +362,10 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
       if (problem === 'rejected') throw new Halt('key')
       stopped = 'riot'
       if (matchId) current.doubted.push(matchId)
-      if (++current.faults >= MAX_FAULTS) throw new Halt('riot')
+      if (++current.faults >= MAX_FAULTS) {
+        retryAt = clock.now() + RETRY_AFTER
+        throw new Halt('riot')
+      }
     } finally {
       changed()
     }
@@ -554,11 +593,17 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
     const { teams } = await plan()
     const accounts = accountsOf(teams)
 
+    // spec: SCOUT-008.S6 — a team is as old as the oldest look at one of its players.
     for (const each of teams) {
-      const { team, players } = each
-      const open = players.flatMap(({ followed }) => followed).some((account) => isDue(account, each) || needsLookup(account, each))
-      if (!open && isStale(team.lookedAt, each)) {
-        await store.teams.looked(team.id, clock.now())
+      const { team, players, renewedAt } = each
+      const followed = players.flatMap(({ followed }) => followed)
+      if (followed.some((account) => isDue(account, each) || needsLookup(account, each))) continue
+      const found = followed.filter(({ notFound }) => !notFound)
+      if (found.some(({ checkedAt }) => checkedAt === null)) continue
+      const at = found.length > 0 ? Math.min(...found.map(({ checkedAt }) => checkedAt!)) : clock.now()
+      const isClicked = renewedAt !== null && renewedAt > (team.lookedAt ?? 0)
+      if (team.lookedAt === null || isClicked || (found.length > 0 && at > team.lookedAt)) {
+        await store.teams.looked(team.id, at)
         changed()
       }
     }
@@ -702,6 +747,7 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
     do {
       again = false
       stopped = null
+      retryAt = null
       Object.assign(current, { skipped: new Set(), tried: new Set(), lists: new Map(), faults: 0 })
       try {
         for (let more = true; more && !held; ) {
@@ -753,8 +799,29 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
       })
   }
 
+  /** Whether somebody who is planned is to be looked at. */
+  const anyDue = async (isMeant: (accountId: string) => boolean) =>
+    accountsOf((await plan()).teams).some((each) => isMeant(each.account.id) && (needsLookup(each.account, each) || isDue(each.account, each)))
+
   return {
     start,
+
+    /**
+     * spec: SCOUT-008.S5, SCOUT-051, ACC-008.S8 — whether a load is to be started by itself now: somebody is due, or the
+     * last one did not get through.
+     */
+    async wantsRun(): Promise<boolean> {
+      if (held || run !== undefined || riot.isRejected()) return false
+      if (retryAt !== null) return clock.now() >= retryAt
+      return anyDue((id) => clock.now() >= (rested.get(id) ?? 0))
+    },
+
+    /** The accounts whose page is open now, until the next call. spec: SCOUT-008.S1, SCOUT-008.S7 */
+    async show(accountIds: string[]): Promise<void> {
+      shown = new Set(accountIds)
+      // Only when one of them is due, so that opening a page again and again does not try failed matches again.
+      if (shown.size > 0 && (await anyDue((id) => shown.has(id)))) start()
+    },
 
     /** spec: SCOUT-008.S3, SCOUT-022 — with `wholeSeason` from now on every match of the season. */
     async renew(teamId: string, wholeSeason = false): Promise<void> {
