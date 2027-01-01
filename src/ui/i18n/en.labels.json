@@ -98,5 +98,7 @@
   "label.stealth": "Stealth",
   "label.stealth.meaning": "Invisible or camouflaged from its own kit.",
   "label.snowball": "Snowball",
-  "label.snowball.meaning": "Runs away with the lane once ahead. Two of them make it volatile."
+  "label.snowball.meaning": "Runs away with the lane once ahead. Two of them make it volatile.",
+  "label.antidive": "Anti-dive",
+  "label.antidive.meaning": "Stops divers that jump on them or their carry: knock-up, instant hard CC or a save."
 }

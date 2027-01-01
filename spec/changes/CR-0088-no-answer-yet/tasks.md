@@ -2,7 +2,7 @@
 
 - [x] **T01 The maths: answers, gaps, typical labels, suggestions** · backend, tests first
   - **Covers:** POOL-014.S1 to S4, POOL-015.S1 to S5, S7
-- [ ] **T02 Labels** · backend
+- [x] **T02 Labels** · backend
   - **Covers:** SCOUT-053
 - [ ] **T03 Service and loading** · backend, after T01
   - **Covers:** POOL-014.S6, POOL-016

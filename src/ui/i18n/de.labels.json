@@ -98,5 +98,7 @@
   "label.stealth": "Stealth",
   "label.stealth.meaning": "Unsichtbar oder getarnt durch das eigene Kit.",
   "label.snowball": "Snowball",
-  "label.snowball.meaning": "Snowballt die Lane, sobald er vorne ist. Zwei davon machen sie volatile."
+  "label.snowball.meaning": "Snowballt die Lane, sobald er vorne ist. Zwei davon machen sie volatile.",
+  "label.antidive": "Anti-Dive",
+  "label.antidive.meaning": "Stoppt Diver, die auf ihn oder den Carry gehen: Knock-up, sofortiger Hard CC oder ein Save."
 }
