@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { checkedFile, createUpdates, githubUpdater, UpdateGone, type Updater } from '../../src/main/update'
+import { checkedFile, createUpdates, githubUpdater, UpdateGone, UpdateUnfinished, type Updater } from '../../src/main/update'
 
 /** Stands in for the library itself, for what the app tells it and asks of it. */
 const library = vi.hoisted(() => {
@@ -48,6 +48,8 @@ function standIn() {
     /** The newer version that is published. */
     newer: null as string | null,
     offline: false,
+    /** A version is published without its files. */
+    unfinished: false,
     looks: 0,
     installed: 0,
     installFails: false,
@@ -63,6 +65,7 @@ function standIn() {
     async check() {
       world.looks++
       if (world.offline) throw new Error('offline')
+      if (world.unfinished) throw new UpdateUnfinished(null)
       if (world.newer === null) return null
       const loaded = new Promise<void>((resolve, reject) => {
         world.arrive = resolve
@@ -226,7 +229,7 @@ describe('a newer version', () => {
 describe('nothing to say', () => {
   it('@spec SET-024.S4 without a newer version only the time of the look is noted', async () => {
     const { updates } = start()
-    expect(updates.state()).toEqual({ version: '0.1.0', looks: true, checkedAt: null, busy: null, loading: null, ready: null, gone: false, newest: false, failed: false })
+    expect(updates.state()).toEqual({ version: '0.1.0', looks: true, checkedAt: null, busy: null, loading: null, ready: null, gone: false, newest: false, failed: false, unfinished: false })
     await pass(30 * SECOND)
     expect(updates.state()).toMatchObject({ checkedAt: Date.now(), newest: true, ready: null, failed: false })
   })
@@ -247,6 +250,21 @@ describe('nothing to say', () => {
     world.offline = false
     await updates.check()
     expect(updates.state()).toMatchObject({ failed: false, newest: true, checkedAt: Date.now() })
+  })
+
+  it('@spec SET-024.S8 a version without its files is told only to who asked, until they are there', async () => {
+    const { world, updates } = start()
+    world.unfinished = true
+    await pass(30 * SECOND)
+    expect(updates.state()).toMatchObject({ failed: false, unfinished: false, busy: null })
+    await updates.check()
+    expect(updates.state()).toMatchObject({ failed: true, unfinished: true, checkedAt: null })
+    Object.assign(world, { unfinished: false, offline: true })
+    await updates.check()
+    expect(updates.state()).toMatchObject({ failed: true, unfinished: false })
+    world.offline = false
+    await updates.check()
+    expect(updates.state()).toMatchObject({ failed: false, unfinished: false, newest: true })
   })
 
   it('@spec SET-024.S4 a click while it looks by itself is one look, and its failure is told', async () => {
@@ -383,6 +401,20 @@ describe('what the library is told', () => {
     await load(updater, '1.2.0')
     updater.install()
     expect(autoUpdater.installs).toBe(1)
+  })
+
+  it('@spec SET-024.S8 a missing list of files, or a missing setup file, is a version that is not finished', async () => {
+    const updater = await githubUpdater()
+    const fault = (more: object) => Object.assign(new Error('404'), more)
+    const look = vi.spyOn(autoUpdater, 'checkForUpdates')
+    look.mockRejectedValueOnce(fault({ code: 'ERR_UPDATER_CHANNEL_FILE_NOT_FOUND' }))
+    await expect(updater.check()).rejects.toThrow(UpdateUnfinished)
+    const download = (error: Error) => ({ isUpdateAvailable: true, updateInfo: { version: '1.2.0' }, downloadPromise: Promise.reject(error) }) as never
+    look.mockResolvedValueOnce(download(fault({ statusCode: 404 })))
+    await expect((await updater.check())!.loaded).rejects.toThrow(UpdateUnfinished)
+    look.mockResolvedValueOnce(download(fault({ statusCode: 503 })))
+    await expect((await updater.check())!.loaded).rejects.not.toThrow(UpdateUnfinished)
+    look.mockRestore()
   })
 
   it('@spec SET-024.S7 a release that was taken back is not installed on closing either', async () => {

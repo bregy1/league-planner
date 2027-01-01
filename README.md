@@ -57,6 +57,9 @@ For whoever maintains the app. The commands are for PowerShell. Replace `0.2.0` 
      - `League-Team-Planner-Setup-0.2.0.exe.blockmap`
      - `latest.yml`
    - Leave "Set as a pre-release" off, keep "Set as the latest release" on, and press "Publish release".
+   - Look at the published release: under "Assets" there have to be five entries, the three files and two with the source code. With only the two, no app can update. Then press the pencil, add the files, wait until all are uploaded, and press "Update release".
+
+A published version stays as it is. Every change gets a new number and a new release.
 
 The installed apps look 30 seconds after they start and every 6 hours.
 

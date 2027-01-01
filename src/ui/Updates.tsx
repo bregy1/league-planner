@@ -42,7 +42,7 @@ export function UpdateReady({ update, aiWriting }: { update: UpdateState; aiWrit
 export function UpdateSettings({ update }: { update: UpdateState }) {
   const { t } = useTranslation()
   const now = useNow()
-  const { version, looks, checkedAt, busy, loading, newest, failed } = update
+  const { version, looks, checkedAt, busy, loading, newest, failed, unfinished } = update
   return (
     <section className="panel updates">
       <h2>{t('update.title')}</h2>
@@ -64,7 +64,7 @@ export function UpdateSettings({ update }: { update: UpdateState }) {
           </p>
           {failed && (
             <p className="error" role="alert">
-              {t('update.failed')}
+              {t(unfinished ? 'update.unfinished' : 'update.failed')}
             </p>
           )}
         </>

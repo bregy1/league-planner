@@ -35,6 +35,9 @@ The code of 0.2.1 is on GitHub already. So only this is left:
    - `League-Team-Planner-Setup-0.2.1.exe.blockmap`
    - `latest.yml`
 4. Leave "Set as a pre-release" off, keep "Set as the latest release" on, and press "Publish release".
+5. Look at it: under "Assets" there have to be five entries, the three files and two with the source code. With only the two, the app says "The update did not work". Then press the pencil, add the files, wait until all three are uploaded, and press "Update release".
+
+The release 0.2.1 was published on 1 January 2027 at 22:51, at first without the files. Its tag is `0.2.1` without the "v", which works just as well.
 
 ## 3. Bring in the friends, one first
 

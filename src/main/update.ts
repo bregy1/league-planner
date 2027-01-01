@@ -24,6 +24,13 @@ export class UpdateGone extends Error {
   }
 }
 
+/** A newer version is published, but its files are not there yet. spec: SET-024.S8 */
+export class UpdateUnfinished extends Error {
+  constructor(cause: unknown) {
+    super('The files of the published version are not there yet', { cause })
+  }
+}
+
 /** When the last look was, kept from one run to the next. spec: SET-024.S4 */
 interface Checked {
   read(): number | null
@@ -67,7 +74,7 @@ interface Parts {
 }
 
 export function createUpdates({ version, load, hold, changed, failed, loaded, now, checked }: Parts) {
-  const state: UpdateState = { version, looks: load !== null, checkedAt: load === null ? null : checked.read(), busy: null, loading: null, ready: null, gone: false, newest: false, failed: false }
+  const state: UpdateState = { version, looks: load !== null, checkedAt: load === null ? null : checked.read(), busy: null, loading: null, ready: null, gone: false, newest: false, failed: false, unfinished: false }
   let updater: Promise<Updater> | undefined
   /** The look that runs. */
   let running: Promise<void> | undefined
@@ -80,7 +87,7 @@ export function createUpdates({ version, load, hold, changed, failed, loaded, no
   }
 
   async function look(): Promise<void> {
-    set({ busy: 'checking', failed: false })
+    set({ busy: 'checking', failed: false, unfinished: false })
     try {
       updater ??= load!()
       const found = await (await updater).check()
@@ -98,7 +105,7 @@ export function createUpdates({ version, load, hold, changed, failed, loaded, no
       set({ ready: found.version, gone: false })
     } catch (error) {
       failed(error)
-      set({ failed: asked })
+      set({ failed: asked, unfinished: asked && error instanceof UpdateUnfinished })
     } finally {
       asked = false
       set({ busy: null, loading: null })
@@ -127,7 +134,7 @@ export function createUpdates({ version, load, hold, changed, failed, loaded, no
     /** spec: SET-024.S1, SET-024.S2 — only ever called by a click. */
     async restart(): Promise<void> {
       if (state.ready === null || state.busy !== null) return
-      set({ busy: 'restarting', failed: false })
+      set({ busy: 'restarting', failed: false, unfinished: false })
       let release: (() => void) | undefined
       try {
         release = await hold()
@@ -180,13 +187,19 @@ export async function githubUpdater(): Promise<Updater> {
         if (version !== loaded?.version) forget()
         return {
           version,
-          loaded: found.downloadPromise!.then((files) => (loaded = { version, file: files[0]! })),
+          loaded: found.downloadPromise!.then(
+            (files) => (loaded = { version, file: files[0]! }),
+            (error: unknown) => {
+              // `latest.yml` was there before the setup file.
+              throw (error as { statusCode?: number }).statusCode === 404 ? new UpdateUnfinished(error) : error
+            },
+          ),
         }
       } catch (error) {
         // Nothing has been published yet.
         const { code } = error as { code?: string }
         if (code === 'ERR_UPDATER_NO_PUBLISHED_VERSIONS' || code === 'ERR_XML_MISSED_ELEMENT') return none()
-        throw error
+        throw code === 'ERR_UPDATER_CHANNEL_FILE_NOT_FOUND' ? new UpdateUnfinished(error) : error
       }
     },
     install() {
@@ -208,9 +221,10 @@ export function testUpdater(ask: () => Promise<Response>): Updater {
   let gone = false
   return {
     async check() {
-      const answer = (await (await ask()).json()) as { version: string | null; slow?: number; gone?: boolean }
+      const answer = (await (await ask()).json()) as { version: string | null; slow?: number; gone?: boolean; unfinished?: boolean }
       const { version, slow = 0 } = answer
       gone = answer.gone === true
+      if (answer.unfinished) throw new UpdateUnfinished(null)
       return version === null ? null : { version, loaded: new Promise((resolve) => setTimeout(resolve, slow)) }
     },
     install() {

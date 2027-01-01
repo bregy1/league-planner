@@ -13,10 +13,10 @@ let running: Running[]
 
 /** Stands in for the releases on GitHub. */
 async function startReleases() {
-  const state = { version: null as string | null, broken: false, gone: false }
+  const state = { version: null as string | null, broken: false, gone: false, unfinished: false }
   const { server, url } = await listen((_request, response) => {
     if (state.broken) return response.writeHead(503).end('no')
-    response.writeHead(200).end(JSON.stringify({ version: state.version, gone: state.gone }))
+    response.writeHead(200).end(JSON.stringify({ version: state.version, gone: state.gone, unfinished: state.unfinished }))
   })
   return Object.assign(state, { url, close: () => server.close() })
 }
@@ -63,7 +63,7 @@ test('@spec SET-024.S5 started from the source it says so and never looks', asyn
   await expect(box.getByRole('button')).toHaveCount(0)
 })
 
-test('@spec SET-024.S4 the settings name the version and the last look, and "Check now" looks', async () => {
+test('@spec SET-024.S4 SET-024.S8 the settings name the version and the last look, and "Check now" looks', async () => {
   const started = await start()
   const { page } = started
   await firstKey(page)
@@ -80,7 +80,12 @@ test('@spec SET-024.S4 the settings name the version and the last look, and "Che
   await expect(box.getByRole('alert')).toContainText('The update did not work')
   await expect(box).toContainText('Not checked yet')
 
-  releases.broken = false
+  Object.assign(releases, { broken: false, unfinished: true })
+  await check.click()
+  await expect(box.getByRole('alert')).toHaveText('A new version is on its way, but its files are not on GitHub yet. Try again in a few minutes.')
+  await fits(started, 'unfinished')
+
+  releases.unfinished = false
   await check.click()
   await expect(box).toContainText('Last checked just now')
   await expect(box).toContainText('This is the newest version.')

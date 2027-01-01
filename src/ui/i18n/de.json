@@ -679,6 +679,7 @@
   "update.again": "Erneut herunterladen",
   "update.newest": "Du hast die neuste Version.",
   "update.failed": "Das Update hat nicht geklappt. Prüfe deine Verbindung und versuche es noch einmal.",
+  "update.unfinished": "Eine neue Version ist unterwegs, aber ihre Dateien sind noch nicht auf GitHub. Versuche es in ein paar Minuten noch einmal.",
   "update.source": "Aus dem Quellcode gestartet, darum wird nicht nach Updates gesucht.",
   "settings.notice.title": "Riot Games",
   "settings.notice.text": "League Team Planner isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.",

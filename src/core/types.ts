@@ -611,6 +611,8 @@ export interface UpdateState {
   newest: boolean
   /** The look the player asked for, or their restart, did not work. */
   failed: boolean
+  /** It did not work because the files of the published version are not there yet. */
+  unfinished: boolean
 }
 
 export type KeyResult = { ok: true } | { ok: false; reason: 'rejected' | 'notChecked' | 'notStored' }
