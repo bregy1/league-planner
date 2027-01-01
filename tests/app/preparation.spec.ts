@@ -318,7 +318,7 @@ test('@spec DRAFT-024.S1 DRAFT-024.S2 DRAFT-017.S1 DRAFT-017.S2 notes and answer
 })
 
 test('@spec DRAFT-024.S3 what cannot be stored stays, and is stored with the next try', async () => {
-  const { app, page, stop } = await seedMatch([ENEMY, OWN])
+  const { riot, folder, app, page, stop } = await seedMatch([ENEMY, OWN])
   await openPreparation(page)
   await expect(notes(page)).toBeEnabled()
   await setStoring(app, false)
@@ -352,6 +352,19 @@ test('@spec DRAFT-024.S3 what cannot be stored stays, and is stored with the nex
   await notes(page).pressSequentially('!')
   await expect(notSaved(page)).toHaveCount(0)
   expect((await stored(page)).text).toBe('Second!')
+
+  // The page was left, and then the app is closed: that is one more try.
+  await setStoring(app, false)
+  await notes(page).fill('Third')
+  await expect(notSaved(page)).toBeVisible()
+  await toMatches(page)
+  await setStoring(app, true)
+  await app.close()
+  const second = await launch(folder, riot.url)
+  await openMatch(second.page)
+  await second.page.getByRole('button', { name: say('match.prepare'), exact: true }).click()
+  await expect(notes(second.page)).toHaveValue('Third')
+  await second.app.close()
   await stop()
 })
 

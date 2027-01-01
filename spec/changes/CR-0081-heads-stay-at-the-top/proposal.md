@@ -1,6 +1,6 @@
 # CR-0081 What steers a page stays at the top
 
-- **Type:** change · **Status:** approved · **Opened:** 2027-01-01
+- **Type:** change · **Status:** verified · **Opened:** 2027-01-01
 - **Intent:** On every page the tabs, filters and column headings stay in view while only the content scrolls.
 
 ## Why
@@ -38,3 +38,4 @@ New `src/ui/stays.ts`; `PageBar.tsx`, `Parts.tsx`, the heads of the pages, `Pool
 ## History
 
 - 2027-01-01 opened and approved: the wish of the boss
+- 2027-01-01 verified

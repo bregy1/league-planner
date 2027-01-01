@@ -1,6 +1,6 @@
 # CR-0073 A Riot key that has ended is only a hint
 
-- **Type:** change · **Status:** approved · **Opened:** 2027-01-01
+- **Type:** change · **Status:** verified · **Opened:** 2027-01-01
 - **Intent:** When the Riot key has ended, the status bar says so in a few words; the field on every page comes only for whoever switches it on.
 
 ## Why
@@ -27,3 +27,4 @@ A development key ends every 24 hours, so a friend would see the field every day
 ## History
 
 - 2027-01-01 opened and approved: the wish of the boss
+- 2027-01-01 verified

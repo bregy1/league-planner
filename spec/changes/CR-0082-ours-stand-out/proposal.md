@@ -1,6 +1,6 @@
 # CR-0082 Our champions stand out in "Strong this patch"
 
-- **Type:** change · **Status:** approved · **Opened:** 2027-01-01
+- **Type:** change · **Status:** verified · **Opened:** 2027-01-01
 - **Intent:** In the lists of all strong champions one look shows which of them we play.
 
 ## Why
@@ -18,3 +18,4 @@ The boss, 2027-01-01: "There is a checkbox for what we can play, which is good! 
 ## History
 
 - 2027-01-01 opened and approved: the wish of the boss
+- 2027-01-01 verified

@@ -42,7 +42,12 @@ export function TeamTabs({ page, sidebar, onCounter, children, ...props }: Props
   const row = useRef<HTMLElement>(null)
   const attach = useCallback((nav: HTMLElement | null) => {
     row.current = nav
-    return stays(nav)
+    const end = stays(nav)
+    // With something to undo, React does not say that the row is gone.
+    return () => {
+      row.current = null
+      end?.()
+    }
   }, [])
   const own = useRef<HTMLDivElement>(null)
   const isOwn = open === undefined

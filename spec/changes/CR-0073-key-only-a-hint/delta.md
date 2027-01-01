@@ -10,7 +10,7 @@
   - **S1** Given nothing was chosen, or the choice cannot be read, then it is off.
   - **S2** Given it is on, when the key has ended, then the notice `key.expired` with the field is above every page, the status bar has no entry for it, and SCR-settings has no second field.
   - **S3** Given the key has ended already, when it is switched on or off, then the notice comes or goes at once.
-  - **S4** Given it was chosen, when the app starts again or the data is in another folder, then it still holds; it is kept in the Windows profile, because the key is there as well.
+  - **S4** Given it was chosen, when the app starts again or the data is in another folder, then it still holds; it is kept in the Windows profile, because the key is there as well. An ended key is known again at once, also when nothing is due.
   - **S5** Given the choice cannot be kept, then a line below it says so.
 
 ## MODIFIED

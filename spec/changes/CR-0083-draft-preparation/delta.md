@@ -29,7 +29,7 @@
 - **Requirement:** THE SYSTEM SHALL mark the page with the draft of a match as experimental.
 - **Rationale:** The boss, 2027-01-01: "mark the drafter as experimental, we probably will enhance it a bit more at some point".
 - **Scenarios:**
-  - **S1** Given a match with a draft, then "Experimental" stands beside its name, and says with the pointer or the focus on it that the page works and will be extended.
+  - **S1** Given a match with a draft, then "Experimental" stands beside its name, or below it where there is no room, and says with the pointer or the focus on it that the page works and will be extended.
   - **S2** Given a match with results only, then the mark is not there.
 
 ## MODIFIED
@@ -42,7 +42,7 @@
   - **S1** Given both teams loaded, then the questions are: what do we ban (SCOUT-015), what do we draft as a pair (DRAFT-002), how do we counter a champion (SCOUT-016, DRAFT-003), what do we pick first (DRAFT-004), where are they thin (DRAFT-005), what could they ban from us (DRAFT-006), what is left (DRAFT-007).
   - **S2** Given the first visit, then no question is open; the one opened last stays open while the app is open.
   - **S3** Given a substitute, then all short answers follow.
-  - **S4** Given no own team or no enemy team, or games that are still to come, then the short answer says what is missing.
+  - **S4** Given no own team or no enemy team, or games that are still to come, then one sentence says what is missing, in place of the questions.
   - **S5** Given the question how to counter a champion, then it is about the one they take most likely; another one can be chosen.
   - **S6** Given no public number for the matchup, or two answers that are equal as they are shown, then the short answer says so and names no single champion or pair.
 

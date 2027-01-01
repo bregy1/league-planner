@@ -1,6 +1,6 @@
 # CR-0079 The tabs of the area Team stay at the top
 
-- **Type:** baseline · **Status:** approved · **Opened:** 2027-01-01
+- **Type:** baseline · **Status:** verified · **Opened:** 2027-01-01
 - **Intent:** Somebody who has scrolled down can change the player or the part of a page without scrolling back.
 
 ## Why
@@ -24,3 +24,4 @@ The boss, 2027-01-01: "In the team sections, the tabs, please make sure the tabs
 ## History
 
 - 2027-01-01 opened and approved: the wish of the boss
+- 2027-01-01 verified

@@ -746,7 +746,9 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
     /** Called once when the app starts. */
     async open(): Promise<void> {
       riot.setKey(keys.load())
-      await update()
+      // An ended key is known again at once, and not only when something is due. spec: SET-030.S4
+      const wasRejected = (await store.sources()).some(({ source, lastError }) => source === 'riot' && lastError === 'rejected')
+      await update(wasRejected)
     },
   }
 

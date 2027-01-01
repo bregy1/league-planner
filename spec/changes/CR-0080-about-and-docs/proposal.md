@@ -1,6 +1,6 @@
 # CR-0080 "About" and "Docs" in the library
 
-- **Type:** change · **Status:** approved · **Opened:** 2027-01-01
+- **Type:** change · **Status:** verified · **Opened:** 2027-01-01
 - **Intent:** Somebody who is new to the app reads what it is for, and finds one place that explains how to set it up and how it calculates.
 
 ## Why
@@ -32,9 +32,9 @@ Intro, in the words of the boss, smoothed: "League Team Planner is made to go al
 | Solo | What the hours add up to, all accounts together | Reality check |
 | Team | Two teams against each other, lane by lane, with a plan for how to win | Face-off |
 | Team | A draft helper that knows the champions of these ten players, and says nothing when nothing is clear | Matches |
-| Team | Scouting of every opponent: champions, habits, smurf accounts, and hints while the match is live | Teams |
+| Team | Scouting of every opponent: champions, habits, smurf accounts, and draft advice while a match is live | Teams |
 | Team | What goes together in our own pools, with our own results | Synergies |
-| Team | A history of our tournament matches with drafts, notes and results | Matches |
+| Team | A history of our tournament matches with drafts and results | Matches |
 
 Last line: where the numbers come from (the sources by name), and that Riot Games does not endorse the app (SET-006).
 
@@ -59,3 +59,4 @@ Each begins with the why, in one or two sentences, then at most five steps or fa
 ## History
 
 - 2027-01-01 opened and approved: the wish of the boss
+- 2027-01-01 verified

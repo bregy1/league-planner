@@ -1,6 +1,6 @@
 # CR-0076 Past seasons of several accounts
 
-- **Type:** change · **Status:** approved · **Opened:** 2027-01-01
+- **Type:** change · **Status:** verified · **Opened:** 2027-01-01
 - **Intent:** With several accounts chosen, the profile shows the highest rank of each earlier season.
 
 ## Why
@@ -24,3 +24,4 @@ The boss, 2027-01-01: "The 'last season ranks' can also be shown with 'all accou
 ## History
 
 - 2027-01-01 opened and approved: the wish of the boss
+- 2027-01-01 verified

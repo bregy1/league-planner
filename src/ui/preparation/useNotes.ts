@@ -65,6 +65,12 @@ function type(team: string, change: NotesChange) {
   tell()
 }
 
+/** One more try for all that waits, also for what could not be stored when its page was left. spec: DRAFT-024.S3 */
+const storeAll = () => [...waiting.keys()].forEach(store)
+// Tests read the pages without a window.
+globalThis.addEventListener?.('pagehide', storeAll)
+globalThis.document?.addEventListener('visibilitychange', () => document.hidden && storeAll())
+
 const statusOf = (team: string): Kept => {
   const entry = waiting.get(team)
   return entry ? (entry.failed ? 'failed' : 'saving') : 'saved'
@@ -80,15 +86,9 @@ export function useNotes(team: string) {
     void window.api.getPreparationNotes(team).then((stored) => {
       if (isThere) setNotes({ team, notes: merged(stored, waiting.get(team)?.change ?? {}) })
     })
-    const leave = () => store(team)
-    const hidden = () => document.hidden && leave()
-    addEventListener('pagehide', leave)
-    document.addEventListener('visibilitychange', hidden)
     return () => {
       isThere = false
-      removeEventListener('pagehide', leave)
-      document.removeEventListener('visibilitychange', hidden)
-      leave()
+      store(team)
     }
   }, [team])
   return {

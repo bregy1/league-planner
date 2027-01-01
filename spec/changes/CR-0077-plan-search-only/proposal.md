@@ -1,6 +1,6 @@
 # CR-0077 The learning plan only searches by name
 
-- **Type:** change · **Status:** approved · **Opened:** 2027-01-01
+- **Type:** change · **Status:** verified · **Opened:** 2027-01-01
 - **Intent:** The dialog of the learning plan has one search field for the champion and no lanes.
 
 ## Why
@@ -23,3 +23,4 @@ The boss, 2027-01-01: "In learning plan, it is not needed for champion selection
 ## History
 
 - 2027-01-01 opened and approved: the wish of the boss
+- 2027-01-01 verified

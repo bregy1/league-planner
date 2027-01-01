@@ -1,6 +1,6 @@
 # CR-0070 A quiet status bar
 
-- **Type:** change · **Status:** approved · **Opened:** 2027-01-01
+- **Type:** change · **Status:** verified · **Opened:** 2027-01-01
 - **Intent:** The status bar says only which sources do not work, and quietly what is being fetched; the details are one click away in the settings.
 
 ## Why
@@ -28,3 +28,4 @@ With six sources and two of them failing the bar is two or three lines high toda
 ## History
 
 - 2027-01-01 opened and approved: the wording is the one of the boss
+- 2027-01-01 verified
