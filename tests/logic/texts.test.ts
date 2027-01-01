@@ -265,7 +265,6 @@ it('@spec NFR-INTL-001 every text key that is put together while running exists'
     ...['ahead', 'behind', 'mixed', 'even'].map((side) => `strengths.side.${side}`),
     ...['better', 'worse', 'none'].map((word) => `strengths.change.${word}`),
     ...['against', 'champions'].flatMap((title) => [`strengths.${title}`, `strengths.${title}_profile`]),
-    ...['profile', 'strengths'].map((view) => `strengths.view.${view}`),
     ...DEATH_KINDS.map((kind) => `strengths.killed.${kind}`),
     ...['more', 'fewer', 'even', 'few'].map((verdict) => `strengths.killed.verdict.${verdict}`),
     ...Object.values(COUNTED_QUEUES).map((queue) => `queue.${queue}`),

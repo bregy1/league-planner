@@ -172,6 +172,9 @@ test('@spec CNTR-017.S2 their picks count with a column each, my lane is not off
   await expect(page.getByRole('heading', { level: 1, name: 'Counter pick' })).toBeVisible()
   await expect(page.getByLabel('Role', { exact: true })).toHaveValue(MIDDLE)
   await expect(page.getByRole('heading', { name: 'Which champion did they pick?' })).toBeVisible()
+  // spec: SET-034.S3
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Blind pick' })).toBeVisible()
 })
 
 test('@spec CNTR-017.S5 with nothing safe it says so, advises to pick late and names the one that loses least', async () => {

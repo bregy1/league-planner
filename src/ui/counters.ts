@@ -22,6 +22,8 @@ export const FIRST_COUNTER_VIEW: CounterView = { tab: 'mine', onlyPool: false, r
 export interface CounterProps extends PageProps {
   view: CounterView
   onView(view: CounterView): void
+  /** To the page it was opened from. spec: SET-034.S3 */
+  onBack?(): void
   entries: Entries
   onPool(): void
 }

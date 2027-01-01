@@ -1,5 +1,5 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { cardOf, chooseInMenu, cutOff, enemyList, namesIn, openAnalysis, openPart, openTeamPage, playersOf, resize, say, seedKits, seedTeams, shoot, teamRow, withSeed, type SeedPlayer, type SeedTeam } from './teamSeed'
+import { cardOf, chooseInMenu, cutOff, enemyList, namesIn, openAnalysis, openPart, openTeamPage, playersOf, resize, say, seedKits, seedTeams, shoot, teamRow, withSeed, type SeedPlayer, type SeedTeam, closesTab } from './teamSeed'
 
 const [AATROX, DARIUS, YASUO, LEE, WUKONG, JARVAN, AHRI, ZED, LUX, JINX, THRESH, LEONA] = [266, 122, 157, 64, 62, 59, 103, 238, 99, 222, 412, 89]
 const rank = (tier: string, division = 'II') => ({ tier, rank: division, leaguePoints: 40 })
@@ -140,7 +140,7 @@ test('@spec SCOUT-032.S1 SCOUT-032.S2 SCOUT-032.S3 SCOUT-032.S5 SCOUT-032.S6 SCO
   await murmel.locator('.face').click()
   await expect(title(page, 'Murmel')).toBeVisible()
   await shoot(app, page, 'cards-profile')
-  await back(page).click()
+  await closesTab(page).click()
   await expect(title(page, 'Teams')).toBeVisible()
   await expect(murmel.getByRole('button', { name: 'Murmel', exact: true })).toBeFocused()
 
@@ -151,7 +151,7 @@ test('@spec SCOUT-032.S1 SCOUT-032.S2 SCOUT-032.S3 SCOUT-032.S5 SCOUT-032.S6 SCO
   await expect(cardOf(substitutes, 'Extra').getByRole('listitem')).toHaveText([/Lux: 24 games/, /Ahri: 15 games/])
   await cardOf(substitutes, 'Extra').getByRole('button', { name: 'Extra' }).press('Enter')
   await expect(title(page, 'Extra')).toBeFocused()
-  await back(page).click()
+  await closesTab(page).click()
 
   // An enemy, and with Ctrl in a tab.
   await teamRow(page, 'Bergwoelfe').click()
@@ -160,7 +160,7 @@ test('@spec SCOUT-032.S1 SCOUT-032.S2 SCOUT-032.S3 SCOUT-032.S5 SCOUT-032.S6 SCO
   await expect(title(page, 'Teams')).toBeVisible()
   await page.getByRole('navigation', { name: say('tabs.label') }).getByRole('button', { name: say('profile.tab', { name: 'Quarz' }), exact: true }).click()
   await expect(title(page, 'Quarz')).toBeVisible()
-  await page.getByRole('main').getByRole('button', { name: say('player.close'), exact: true }).click()
+  await closesTab(page).click()
   await expect(title(page, 'Teams')).toBeVisible()
 
   // A page that is chosen in the sidebar shows itself and not the player.

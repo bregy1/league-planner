@@ -2,7 +2,7 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import type { FakePlayer, GameOptions } from '../fakeRiot'
 import { withGames } from './seed'
-import { cardOf, choosePeriod, cutOff, openSolo, openTeamPage, playersOf, queueTab, record, resize, say, seedTeams, shoot, showGerman, teamRow, TEXTS, withSeed, wonLost, type SeedTeam } from './teamSeed'
+import { cardOf, choosePeriod, cutOff, openSolo, openTeamPage, playersOf, queueTab, record, resize, say, seedTeams, shoot, showGerman, teamRow, TEXTS, withSeed, wonLost, type SeedTeam, leaveTab } from './teamSeed'
 
 const [SOLO, FLEX] = [420, 440]
 const rank = (tier: string, division: string, leaguePoints: number) => ({ tier, rank: division, leaguePoints, wins: 30, losses: 20 })
@@ -232,7 +232,7 @@ test('@spec STAT-038.S8 STAT-038.S3 a player of a team: their accounts and their
   await tick(page, 'Pfeffer').uncheck()
   await expect(names(page)).toHaveText(['Pfefferminz', 'Pfeffer'])
   // The one beside it has a single account.
-  await page.getByRole('button', { name: say('nav.back') }).filter({ visible: true }).click()
+  await leaveTab(page)
   await cardOf(playersOf(page, 'Alpenfalken'), 'Lawine').getByRole('button', { name: 'Lawine', exact: true }).click()
   await expect(head(page)).toContainText('Lawine')
   await expect(page.getByRole('button', { name: say('profile.accounts'), exact: true })).toHaveCount(0)

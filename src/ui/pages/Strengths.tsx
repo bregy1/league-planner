@@ -6,6 +6,7 @@ import type { Champion, Filters } from '../../core/types'
 import { NoNumbers } from '../NoNumbers'
 import { PageBar, pictureAttempt, type OfProfile, type OpensChampions, type PageProps } from '../PageBar'
 import { CombinedMark } from '../profile/Combined'
+import { ProfileName, toTitle } from '../profile/ProfileName'
 import { panelOf, QueueTabs } from '../profile/QueueTabs'
 import { RoleDrawing } from '../RoleSymbol'
 import { stays } from '../stays'
@@ -88,6 +89,19 @@ export function Strengths({ profile, onCounter, ...page }: Props) {
           )
         }
       >
+        {/* In the same place as on the profile. spec: STAT-039.S4 */}
+        {profile && (
+          <ProfileName
+            {...{ accounts, attempt, locale }}
+            name={profile.bar.name}
+            onOnly={(id) => {
+              page.onSelectOnly(id)
+              toTitle()
+            }}
+            player={profile.of.player}
+            strengths={profile.strengths}
+          />
+        )}
         {numbers && words && (numbers.games > 0 || numbers.waiting === 0) && (
           <First
             page={numbers}
@@ -113,13 +127,13 @@ export function Strengths({ profile, onCounter, ...page }: Props) {
           <div className="two">
             <Against
               against={numbers.against}
-              title={words.title('against', profile?.bar.inside ?? '')}
+              title={words.title('against', profile?.bar.name ?? '')}
               {...{ words, mark, attempt, locale }}
               onEnemy={(enemy) => onCounter(numbers.role, enemy.id)}
             />
             <Compared
               page={numbers}
-              title={words.title('champions', profile?.bar.inside ?? '')}
+              title={words.title('champions', profile?.bar.name ?? '')}
               {...{ words, mark, attempt, locale, measure }}
               every={everyChampion}
               onEvery={showEveryChampion}

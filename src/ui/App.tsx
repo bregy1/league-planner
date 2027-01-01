@@ -65,6 +65,9 @@ export function App() {
   const entries = useEntries()
   const [opened, setOpened] = useState<Opened | null>(null)
   const wayBack = useWayBack(opened !== null)
+  /** The page with the button that opened the counter pick. It stays behind it. spec: SET-034.S3 */
+  const [counterFrom, setCounterFrom] = useState<Page | null>(null)
+  const counterBack = useWayBack(counterFrom !== null)
   const [adding, setAdding] = useState(false)
   /** What the settings are to show when an entry of the status bar opened them. spec: SET-003.S2, SET-005.S5 */
   const [settingsAt, setSettingsAt] = useState<SettingsPlace | null>(null)
@@ -94,6 +97,7 @@ export function App() {
   /** Opens a page as it was left there: by a button inside another page, or by the switch of the areas. */
   function go(next: Page, of = areaOf(next, area)) {
     openPage(next)
+    setCounterFrom(null)
     if (next !== page) setRestored(null)
     // The settings belong to both areas.
     if (next === 'settings') return
@@ -103,6 +107,7 @@ export function App() {
   /** A page that was chosen in the sidebar shows itself, and nothing that was opened inside it. spec: STAT-015.S3 */
   function choose(next: Page) {
     if (next !== opened?.from) wayBack.forget()
+    counterBack.forget()
     setOpened(null)
     setWhyKey(false)
     if (next !== 'settings' && areaOf(next, area) === 'team') setTeamView((now) => ({ ...now, tab: null, fixture: null }))
@@ -161,7 +166,7 @@ export function App() {
   const docs = <Docs status={status} sync={sync} locale={locale} folder={storage.folder} onOpen={openPlace} />
   /** A page that opens champions. It stays behind the open one. */
   const withChampions = (own: SoloPage, content: (onChampion: OpensChampions['onChampion']) => ReactNode) =>
-    (page === own || opened?.from === own) && (
+    (page === own || opened?.from === own || counterFrom === own) && (
       <Activity mode={page === own && !opened ? 'visible' : 'hidden'}>
         {content((champion, first = filters) => {
           wayBack.leave()
@@ -174,7 +179,13 @@ export function App() {
   /** spec: STAT-042.S3, SYN-012.S5 — `tab`: with the own champions, or with what the public numbers say. */
   function openCounter(tab: 'mine' | 'general', role: Role, enemy: number) {
     setCounterView({ ...FIRST_COUNTER_VIEW, tab, role, enemy })
+    toCounter()
+  }
+  function toCounter() {
+    counterBack.main.current = wayBack.main.current
+    counterBack.leave()
     go('counter')
+    setCounterFrom(page)
   }
   const liveOpen = page === 'matches' && teamView.tab === null && live.fixture !== null && teamView.fixture?.id === live.fixture.id
   /** spec: MATCH-013.S3 */
@@ -183,6 +194,8 @@ export function App() {
     setTeamView((now) => ({ ...now, tab: null, fixture: { id: live.fixture!.id, game: live.game } }))
     go('matches')
   }
+  /** Of the area Team, or behind the counter pick that was opened there. */
+  const shownTeam = teamPage ?? TEAM_PAGES.find((each) => each === counterFrom)
   return (
     <LiveContext value={live}>
     <WindowsLocale value={locale}>
@@ -254,37 +267,41 @@ export function App() {
       {/* spec: CNTR-006.S5 — with an enemy it stays behind the other pages. Without one it begins anew, with the keyboard in the search. */}
       {(page === 'counter' || counterView.enemy !== null) && (
         <Activity mode={page === 'counter' ? 'visible' : 'hidden'}>
-          <CounterPick {...forPage} view={counterView} onView={setCounterView} entries={entries} onPool={() => go('pool')} />
+          <CounterPick {...forPage} view={counterView} onView={setCounterView} onBack={counterFrom ? () => go(counterFrom) : undefined} entries={entries} onPool={() => go('pool')} />
         </Activity>
       )}
-      {page === 'blind' && (
-        <BlindPick
-          {...forPage}
-          view={blindView}
-          onView={setBlindView}
-          // spec: CNTR-017.S2 — a known lane opponent is a counter pick.
-          onCounter={(role) => {
-            setCounterView({ ...FIRST_COUNTER_VIEW, role })
-            go('counter')
-          }}
-        />
+      {(page === 'blind' || counterFrom === 'blind') && (
+        <Activity mode={page === 'blind' ? 'visible' : 'hidden'}>
+          <BlindPick
+            {...forPage}
+            view={blindView}
+            onView={setBlindView}
+            // spec: CNTR-017.S2 — a known lane opponent is a counter pick.
+            onCounter={(role) => {
+              setCounterView({ ...FIRST_COUNTER_VIEW, role })
+              toCounter()
+            }}
+          />
+        </Activity>
       )}
       {page === 'reality' && <Reality accounts={accounts} sync={sync} locale={locale} onAdd={add} />}
-      {teamPage && (
-        <TeamTabs {...forTeams} page={teamPage} sidebar={profileAccounts} onCounter={(role, enemy) => openCounter('general', role, enemy)}>
-          {teamPage === 'teams' && <Teams {...forTeams} />}
-          {teamPage === 'facts' && <Facts {...forTeams} onSettings={() => go('settings')} />}
-          {teamPage === 'matches' && <Matches {...forTeams} />}
-          {teamPage === 'labels' && <Labels {...forTeams} />}
-          {teamPage === 'docs' && docs}
-          {teamPage === 'about' && <About onOpen={choose} />}
-          {teamPage === 'synergies' && (
-            <Synergies
-              {...forTeams}
-              onCounter={(role, enemy) => openCounter('general', role, enemy)}
-            />
-          )}
-        </TeamTabs>
+      {shownTeam && (
+        <Activity mode={teamPage ? 'visible' : 'hidden'}>
+          <TeamTabs {...forTeams} page={shownTeam} sidebar={profileAccounts} onCounter={(role, enemy) => openCounter('general', role, enemy)}>
+            {shownTeam === 'teams' && <Teams {...forTeams} />}
+            {shownTeam === 'facts' && <Facts {...forTeams} onSettings={() => go('settings')} />}
+            {shownTeam === 'matches' && <Matches {...forTeams} />}
+            {shownTeam === 'labels' && <Labels {...forTeams} />}
+            {shownTeam === 'docs' && docs}
+            {shownTeam === 'about' && <About onOpen={choose} />}
+            {shownTeam === 'synergies' && (
+              <Synergies
+                {...forTeams}
+                onCounter={(role, enemy) => openCounter('general', role, enemy)}
+              />
+            )}
+          </TeamTabs>
+        </Activity>
       )}
       {!teamPage && page === 'docs' && docs}
       {!teamPage && page === 'about' && <About onOpen={choose} />}

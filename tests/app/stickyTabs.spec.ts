@@ -159,7 +159,7 @@ test('@spec SCOUT-052.S1 SCOUT-052.S3 profiles below the row of players', async 
   await tab('Lawine').click()
   await expect(title(page, 'Lawine')).toBeInViewport()
 
-  await main(page).getByRole('group', { name: say('strengths.pages') }).getByRole('button', { name: say('strengths.view.strengths') }).click()
+  await main(page).getByRole('group', { name: say('profile.view') }).getByRole('button', { name: say('nav.strengths') }).click()
   await scrollDown(page)
   await atTop(page, '.tabRow', '.strengthsBar')
   await shot(page, 'sticky-strengths-1366')

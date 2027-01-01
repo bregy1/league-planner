@@ -110,7 +110,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 - **Mockup:** `mockups/statistics.html`, blocks A, B, C, D, F and G; block E and the line about the kind of champion were not chosen
 - **States:**
   - **default:** the period at the top; on the picture of the most played champion "Work on this first", one large and up to two smaller, each of which leads to its row below; directly below, the tabs for the queues and at the right the roles with their games, both of which stay at the top while the page scrolls; "Strengths and weaknesses" over the whole width, one row for each measure, and below it the key and "How it is worked out"; then "What you struggle against" with the three best below, which opens SCR-counter, beside "Your champions compared", which opens SCR-champion; "Ganked and solo killed" with the minutes, the half and a map. The measure that was pressed is marked in both tables, and a line says on which champions it holds
-  - **a player of a team:** the same page in the tab of the player, with "Profile | Strengths" beside the name; it says "the opponents" in place of "your opponents"
+  - **a player of a team:** the same page in the tab of the player; the name and the switch "Profile | All accounts | Strengths" of SCR-profile stand over the picture, above the call; it says "the opponents" in place of "your opponents"
   - **small window (960 px):** the roles show only their symbol and their games, and every box takes the whole width
   - **nothing stands out:** a sentence with the lowest measure in place of the call
   - **fewer than 20 games in the role:** how many are missing, with a button for all stored games and one for another role, each only with 20 games or more there; the numbers stand in the tables, without a verdict
@@ -288,7 +288,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 - **Reached from:** a name on SCR-facts and SCR-match, a champion or a fact on SCR-facts; a tab
 - **Requirements:** SCOUT-012.S12, SCOUT-013 to SCOUT-017, SCOUT-023, POOL-012
 - **States:**
-  - **default:** in a tab; "Back", which keeps the tab; a head in the colour of the team with the symbol of the role, the name in large letters, the team in a word, and an X, which closes the tab; accounts; the chosen champion with its picture; the table of all champions, at its end those with much mastery and no ranked games; beside it the answers
+  - **default:** in a tab; a head in the colour of the team with the symbol of the role, the name in large letters, the team in a word; accounts; the chosen champion with its picture; the table of all champions, at its end those with much mastery and no ranked games; beside it the answers
   - **bad at it:** among our answers such a champion of the player of the app stands last with that word as a label, and "best" is the first one without it; in the table of all champions it has the label at its place, also without a ranked game
   - **no games yet:** champions by mastery, and a sentence that games follow
 
@@ -297,7 +297,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 - **Reached from:** a card or a substitute on SCR-teams; a tab
 - **Requirements:** SCOUT-037, STAT-001, STAT-002, STAT-005 to STAT-008, STAT-011, STAT-021, STAT-024, STAT-028, STAT-030, STAT-034 to STAT-038, ACC-017, TEAM-007
 - **States:**
-  - **default:** in a tab, with "Profile | Strengths" beside the name, which leads to SCR-strengths and back; as SCR-overview, with "Back", which keeps the tab, an X, which closes it, the name of the player as the title, also with several accounts, which are then called "Combined accounts" below it, and their accounts in the sidebar below the pages of the area Team, each with rank and tick
+  - **default:** in a tab; "Strengths" is the last entry of the switch over the picture and leads to SCR-strengths; as SCR-overview, with the name of the player as the title, also with several accounts, which are then called "Combined accounts" below it, and their accounts in the sidebar below the pages of the area Team, each with rank and tick
   - **a champion:** SCR-champion with the numbers of this player, "Back" leads to the profile
   - **a player of our team who shares their pool:** at the end of the left column "Champion pool" with status, goal and the own rating of this player, only to read
   - **no games yet, all accounts unticked, nothing in these filters:** a sentence that says which of these it is, and what to do

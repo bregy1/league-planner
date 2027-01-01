@@ -60,7 +60,7 @@ async function expectBox(table: Locator) {
   expect(sizes.shown).toBeLessThan(18 * sizes.row)
 }
 
-test('@spec SET-013.S1 SET-013.S2 every table is sorted by its headings, with what is missing last', async () => {
+test('@spec SET-013.S1 SET-013.S2 SET-013.S6 every table is sorted by its headings, with what is missing last', async () => {
   const { page, stop } = await longTables()
 
   // A table that stands by one of its columns.
@@ -73,7 +73,14 @@ test('@spec SET-013.S1 SET-013.S2 every table is sorted by its headings, with wh
   expect(await column(most, 1)).toEqual(first.toSorted((a, b) => b.localeCompare(a)))
   await expect(heading(most, 'Champion')).toHaveAttribute('aria-sort', 'descending')
   await expect(heading(most, 'Games')).not.toHaveAttribute('aria-sort')
-  await heading(most, 'Games').getByRole('button').click()
+  await heading(most, 'Champion').getByRole('button').click()
+  expect(await column(most, 1)).toEqual(first)
+  await expect(heading(most, 'Champion')).not.toHaveAttribute('aria-sort')
+  // The heading the table stands by: the other way round, and back.
+  for (const order of ['ascending', 'descending', 'ascending', 'descending']) {
+    await heading(most, 'Games').getByRole('button').click()
+    await expect(heading(most, 'Games')).toHaveAttribute('aria-sort', order)
+  }
   expect(await column(most, 1)).toEqual(first)
 
   // Few games have no gold.

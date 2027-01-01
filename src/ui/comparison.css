@@ -632,38 +632,59 @@
 .page:has(> .tabRow) {
   --tabs: 33px;
 }
-.tabRow > span {
-  display: flex;
-  min-width: 0;
+.tabRow > :is(button, span) {
+  color: var(--ink-dim);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 4px 4px 0 0;
 }
 .tabRow > button {
   flex: none;
+  height: 26px;
 }
-.tabRow span > :first-child {
+/* The name and the X are one tab. spec: SET-034.S4 */
+.tabRow > span {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: 26px;
+}
+.tabRow > span > button {
+  height: 25px;
+  color: inherit;
+  background: none;
+  border: 0;
+}
+.tabRow > span > :first-child {
+  min-width: 0;
+  padding-inline-end: 2px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.tabRow span > :last-child {
+.tabRow > span > :last-child {
   flex: none;
-}
-.tabRow button {
-  height: 26px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  padding: 0;
+  font-size: 13px;
   color: var(--ink-dim);
-  background: var(--panel);
-  border-color: var(--line);
-  border-bottom: 0;
-  border-radius: 3px 3px 0 0;
 }
-.tabRow span > :first-child {
-  border-start-end-radius: 0;
+.tabRow > span > :last-child > span {
+  width: 16px;
+  line-height: 16px;
+  text-align: center;
+  border-radius: 3px;
 }
-.tabRow span > :last-child {
-  margin-inline-start: -1px;
-  padding: 0 8px;
-  border-start-start-radius: 0;
+.tabRow > span > :last-child:hover {
+  color: var(--ink);
 }
-.tabRow [aria-current],
-.tabRow [aria-current] + button {
+.tabRow > span > :last-child:hover > span {
+  background: rgb(255 255 255 / 0.18);
+}
+.tabRow > button[aria-current],
+.tabRow > span:has([aria-current]) {
   color: var(--ink);
   background: var(--active);
   border-color: var(--accent);

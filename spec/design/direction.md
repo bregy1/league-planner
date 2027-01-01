@@ -8,7 +8,7 @@ It looks and works like an engineering tool (a log viewer, a monitoring console)
 
 1. **Tables first.** Data is shown in compact tables with fixed columns, right-aligned numbers and a unit or meaning in the header. A click on a header sorts. Rows are about 29 px high.
 2. **Solo and Team are two separate areas.** A switch at the top of the sidebar changes between them; each has its own pages and accent colour. Going back opens the page last used there.
-3. **All navigation is in the left sidebar.** No tabs above the content, except in the area Team, where players open in tabs, at most five with the page itself (SCOUT-023). The queues of a profile are tabs too, because they filter this one page and lead nowhere (STAT-036; boss, 2026-12-31).
+3. **All navigation is in the left sidebar.** No tabs above the content, except in the area Team, where players open in tabs, at most five with the page itself (SCOUT-023). The queues of a profile are tabs too, because they filter this one page and lead nowhere (STAT-036; boss, 2026-12-31). What opens, opens in a tab or in the same place with "Back", never both: a person in a tab, a detail with "Back" (SET-034; boss, 2027-01-01).
 
    | Area | Group | Pages |
    |---|---|---|

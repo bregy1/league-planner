@@ -120,11 +120,13 @@ export function Signs() {
 /** The name of a measure above its column. It sorts by it, and looks at it. spec: SET-013 */
 function Heading({ measure, on, by, onMeasure }: { measure: StrengthMeasure; on: boolean; by: SortedBy<Column>; onMeasure(measure: StrengthMeasure): void }) {
   const { t } = useTranslation()
-  const onSort: typeof by.onSort = (sorting) => {
-    onMeasure(measure)
-    by.onSort(sorting)
-  }
-  return <SortHeading {...by} onSort={onSort} column={measure} text={t(`strengths.${measure}.short`)} meaning={t(`strengths.${measure}.meaning`)} className={on ? 'on' : undefined} />
+  const look =
+    <Given extends unknown[]>(sort: (...given: Given) => void) =>
+    (...given: Given) => {
+      onMeasure(measure)
+      sort(...given)
+    }
+  return <SortHeading {...by} onSort={look(by.onSort)} onBack={by.onBack && look(by.onBack)} column={measure} text={t(`strengths.${measure}.short`)} meaning={t(`strengths.${measure}.meaning`)} className={on ? 'on' : undefined} />
 }
 
 interface CellProps {

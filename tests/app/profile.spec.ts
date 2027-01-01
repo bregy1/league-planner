@@ -1,7 +1,7 @@
 // The profile of a player of a team (SCR-profile), and the name and symbol of Face-off.
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { addAccount, updated } from './helpers'
-import { cardOf, champions, chosenQueue, cutOff, deleteTeam, enterEnemy, openAnalysis, openSolo, openTeamPage, playersOf, queueTab, record, resize, say, seedTeams, shoot, teamRow, withSeed, wonLost, type SeedPlayer, type SeedTeam, choosePeriod, periodButton } from './teamSeed'
+import { cardOf, champions, chosenQueue, cutOff, deleteTeam, enterEnemy, openAnalysis, openSolo, openTeamPage, playersOf, queueTab, record, resize, say, seedTeams, shoot, teamRow, withSeed, wonLost, type SeedPlayer, type SeedTeam, choosePeriod, periodButton, closesTab, leaveTab } from './teamSeed'
 
 const [AATROX, DARIUS, YASUO, LEE, AHRI, LUX, JINX] = [266, 122, 157, 64, 103, 99, 222]
 const rank = (tier: string, division = 'II') => ({ tier, rank: division, leaguePoints: 40 })
@@ -124,7 +124,7 @@ test('@spec SCOUT-037.S1 SCOUT-037.S2 SCOUT-037.S3 SCOUT-037.S4 SCOUT-037.S6 SCO
   // A profile keeps its filters in its tab, and begins anew once that was closed.
   await openProfile(page, 'Alpenfalken', 'Pfeffer')
   await expect(chosenQueue(page)).toHaveText('Solo 40')
-  await main(page).getByRole('button', { name: say('player.close'), exact: true }).click()
+  await closesTab(page).click()
   await openProfile(page, 'Alpenfalken', 'Pfeffer')
   await expect(record(page)).toHaveText(wonLost(20, 20))
   await expect(chosenQueue(page)).toHaveText('All 40')
@@ -136,7 +136,7 @@ test('@spec SCOUT-037.S8 SCOUT-023.S3 SCOUT-023.S8 SCOUT-025.S8 SCOUT-031.S4 bac
   const { app, page, stop } = await withSeed((folder, riot) => seedTeams(folder, riot, [OWN, ENEMY]))
   await openProfile(page, 'Alpenfalken', 'Pfeffer')
   const name = cardOf(playersOf(page, 'Alpenfalken'), 'Pfeffer').getByRole('button', { name: 'Pfeffer', exact: true })
-  await back(page).click()
+  await closesTab(page).click()
   await expect(title(page, 'Teams')).toBeVisible()
   await expect(name).toBeFocused()
   await expect(ticks(page)).toHaveCount(0)
@@ -168,7 +168,7 @@ test('@spec SCOUT-037.S8 SCOUT-023.S3 SCOUT-023.S8 SCOUT-025.S8 SCOUT-031.S4 bac
   await expect(title(page, 'Ahri')).toBeVisible()
   await back(page).click()
   await expect(title(page, 'Pfeffer')).toBeVisible()
-  await main(page).getByRole('button', { name: say('player.close'), exact: true }).click()
+  await closesTab(page).click()
   await expect(title(page, 'Teams')).toBeVisible()
   await expect(tabs(page).getByRole('button', { name: /^(?!Close)/ })).toHaveText(['Teams', second])
 
@@ -353,7 +353,7 @@ test('@spec SCOUT-023.S9 SCOUT-023.S2 ten players are opened, and there are neve
     for (const name of players) {
       await main(page).getByRole('button', { name, exact: true }).click()
       await expect(title(page, name)).toBeVisible()
-      await back(page).click()
+      await leaveTab(page)
       await expect(title(page, 'Teams')).toBeVisible()
       expect(await names.count()).toBeLessThanOrEqual(5)
     }
@@ -367,17 +367,17 @@ test('@spec SCOUT-023.S9 SCOUT-023.S2 ten players are opened, and there are neve
   await fits(app, page, 'five tabs')
   await tab(page, tabOf('Halm')).click()
   await expect(page.locator('.tabGone')).toHaveText('')
-  await back(page).press('Enter')
-  await expect(main(page).getByRole('button', { name: 'Lawine', exact: true })).toBeFocused()
-  // Whoever came through the row has clicked nothing on the page: the keyboard is on its title, not lost.
+  await tab(page, 'Teams').press('Enter')
+  await expect(title(page, 'Teams')).toBeVisible()
+  // Whoever came through the row has clicked nothing on the page: the keyboard is on the tab of the page, not lost.
   await tab(page, tabOf('Halm')).press('Enter')
-  await back(page).press('Enter')
-  await expect(title(page, 'Teams')).toBeFocused()
-  // Beside another page, the head names that one, and "Back" leads there.
+  await closesTab(page).press('Enter')
+  await expect(tab(page, 'Teams')).toBeFocused()
+  // Beside another page the head says the same: the player.
   await openTeamPage(page, 'Face-off')
-  await tab(page, tabOf('Halm')).click()
-  await expect(page.locator('main .pageName').filter({ visible: true })).toHaveText(/Face-off›Halm$/)
-  await back(page).click()
+  await tab(page, tabOf('Zimtstern')).click()
+  await expect(page.locator('main .pageName').filter({ visible: true })).toHaveText('Zimtstern')
+  await leaveTab(page)
   await expect(title(page, 'Face-off')).toBeVisible()
   await stop()
 })

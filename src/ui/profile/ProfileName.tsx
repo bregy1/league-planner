@@ -1,10 +1,11 @@
-import { Fragment, type ReactNode } from 'react'
+import { Fragment } from 'react'
 import { useTranslation } from 'react-i18next'
 import { regionOf } from '../../core/regions'
 import { shownName } from '../../core/rules'
 import type { Account } from '../../core/types'
 import { PlayerIcon } from '../PlayerIcon'
 import { wholeNumber } from '../time'
+import { ViewSwitch, type StrengthsView } from './AllAccounts'
 import { ManySymbol, OnlyAccount } from './Combined'
 
 interface Props {
@@ -16,14 +17,24 @@ interface Props {
   onOnly(id: string): void
   /** All accounts stand side by side below. */
   all?: boolean
-  /** At the end of the line. */
-  children?: ReactNode
+  /** The player of a team whose profile this is. */
+  player?: string
+  strengths?: StrengthsView
 }
 
-/** Who a profile is about: one account with its level, or several of them together. At least one is ticked. spec: STAT-028, STAT-037.S1, STAT-037.S6, STAT-038 */
-export function ProfileName({ accounts, name, attempt, locale, onOnly, all = false, children }: Props) {
+/** The name that was clicked goes, so the keyboard goes on from the title. */
+export function toTitle() {
+  document.querySelector('.page')?.scrollTo({ top: 0 })
+  const titles = [...document.querySelectorAll<HTMLElement>('.page h1')]
+  titles.find((title) => title.checkVisibility())?.focus({ preventScroll: true })
+}
+
+/** Who a profile is about: one account with its level, or several of them together, and what there is about them. spec: STAT-028, STAT-037.S1, STAT-037.S6, STAT-038 */
+export function ProfileName({ accounts, name, attempt, locale, onOnly, all = false, player, strengths }: Props) {
   const { t } = useTranslation()
   const ticked = accounts.filter(({ selected }) => selected)
+  const views = <ViewSwitch several={accounts.length > 1} {...{ player, strengths }} />
+  if (ticked.length === 0) return <div className="profileName">{views}</div>
   const many = (
     <span className="playerIcon many" aria-hidden="true">
       <ManySymbol />
@@ -37,7 +48,7 @@ export function ProfileName({ accounts, name, attempt, locale, onOnly, all = fal
           <strong>{name ?? t('profile.accounts.mine')}</strong>
           <small>{t('profile.accounts.ticked', { n: wholeNumber(locale, ticked.length), all: wholeNumber(locale, accounts.length) })}</small>
         </div>
-        {children}
+        {views}
       </div>
     )
   }
@@ -58,7 +69,7 @@ export function ProfileName({ accounts, name, attempt, locale, onOnly, all = fal
             ))}
           </small>
         </div>
-        {children}
+        {views}
       </div>
     )
   }
@@ -75,7 +86,7 @@ export function ProfileName({ accounts, name, attempt, locale, onOnly, all = fal
         </span>
         <small>{[...(own === title ? [] : [own]), regionOf(account.region).name].join(' · ')}</small>
       </div>
-      {children}
+      {views}
     </div>
   )
 }

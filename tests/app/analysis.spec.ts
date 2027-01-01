@@ -6,7 +6,7 @@ import type { PoolFilter } from '../../src/ui/teams'
 import { ALL_CHAMPIONS, type FakePlayer } from '../fakeRiot'
 import { dataFile, GOOD_KEY } from './helpers'
 import { seed, seedPublic, type PublicPairs } from './seed'
-import { cutOff, deleteTeam, openAnalysis, openPart, openSolo, openTeamPage, resize, say, seedKits, seedTeams, shoot, showGerman, teamRow, TEXTS, withSeed, type SeedTeam } from './teamSeed'
+import { cutOff, deleteTeam, openAnalysis, openPart, openSolo, openTeamPage, resize, say, seedKits, seedTeams, shoot, showGerman, teamRow, TEXTS, withSeed, type SeedTeam, closesTab } from './teamSeed'
 
 const [AATROX, AHRI, DARIUS, WUKONG, JARVAN, LEBLANC, NUNU, JINX, LEE, LEONA] = [266, 103, 122, 62, 59, 7, 20, 222, 64, 89] as const
 const [SYNDRA, LUX, SYLAS, VIKTOR, YASUO, ZED, THRESH] = [134, 99, 517, 112, 157, 238, 412] as const
@@ -231,7 +231,7 @@ test('@spec SCOUT-027.S1 SCOUT-027.S2 SCOUT-027.S3 SCOUT-028.S1 SCOUT-028.S3 SCO
   const halm = lanes.nth(2).getByRole('button', { name: 'Halm' })
   await halm.click()
   await expect(title(page, 'Halm (Mid)')).toBeVisible()
-  await page.getByRole('button', { name: say('nav.back') }).click()
+  await closesTab(page).click()
   await expect(halm).toBeFocused()
 
   // A team of whom only one player is known: no lane is guessed.
@@ -651,7 +651,7 @@ test('@spec SCOUT-012.S12 SCOUT-012.S13 SCOUT-012.S14 SCOUT-023.S2 SCOUT-023.S5 
   await expect(head).toContainText(/Granitkopf\s*Alpenfalken\s*Top/)
   const enemy = await looks()
   expect(enemy.size).toBeGreaterThanOrEqual(28)
-  await head.getByRole('button', { name: say('player.close') }).click()
+  await closesTab(page).click()
   await expect(page.getByRole('button', { name: /^Granitkopf / })).toBeFocused()
   await page.getByRole('button', { name: /^Steinbock / }).click()
   await expect(head).toContainText(/Steinbock\s*Our team\s*Top\s*against Alpenfalken/)

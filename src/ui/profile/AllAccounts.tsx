@@ -31,17 +31,38 @@ export function useAllAccounts(player = '') {
   return [open.includes(player), (all: boolean) => opened.choose([...open.filter((each) => each !== player), ...(all ? [player] : [])])] as const
 }
 
-/** "Profile | All accounts". spec: STAT-038.S1 */
-export function ViewSwitch({ all, onAll }: { all: boolean; onAll(all: boolean): void }) {
+/** The strengths of a player stand in their profile. The own ones have an entry in the sidebar. */
+export interface StrengthsView {
+  shown: boolean
+  show(shown: boolean): void
+}
+
+/** "Profile | All accounts | Strengths": what there is about one player, in one place. spec: STAT-038.S1, STAT-039.S4 */
+export function ViewSwitch({ player, several, strengths }: { player?: string; several: boolean; strengths?: StrengthsView }) {
   const { t } = useTranslation()
+  const [wantsAll, showAll] = useAllAccounts(player)
+  if (!several && !strengths) return null
+  const all = wantsAll && several
+  const inStrengths = strengths?.shown ?? false
+  function show(next: boolean) {
+    showAll(next)
+    strengths?.show(false)
+  }
   return (
     <span className="toggle views" role="group" aria-label={t('profile.view')}>
-      <button type="button" aria-pressed={!all} onClick={() => onAll(false)}>
+      <button type="button" aria-pressed={!inStrengths && !all} onClick={() => show(false)}>
         {t('profile.view.profile')}
       </button>
-      <button type="button" aria-pressed={all} onClick={() => onAll(true)}>
-        {t('profile.accounts')}
-      </button>
+      {several && (
+        <button type="button" aria-pressed={!inStrengths && all} onClick={() => show(true)}>
+          {t('profile.accounts')}
+        </button>
+      )}
+      {strengths && (
+        <button type="button" aria-pressed={inStrengths} onClick={() => strengths.show(true)}>
+          {t('nav.strengths')}
+        </button>
+      )}
     </span>
   )
 }

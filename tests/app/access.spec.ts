@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { QUESTIONS } from '../../src/core/draft'
 import { addAccount, firstKey, GOOD_KEY, launch, newFolder, startFakeRiot, updated } from './helpers'
 import { withGames } from './seed'
-import { ask, cardOf, champions, newTeam, openPart, openTeamPage, playersOf, record, say, seedKits, seedTeams, teamRow, withSeed, choosePeriod, queueTab } from './teamSeed'
+import { ask, cardOf, champions, newTeam, openPart, openTeamPage, playersOf, record, say, seedKits, seedTeams, teamRow, withSeed, choosePeriod, queueTab, closesTab } from './teamSeed'
 
 /** Every text whose contrast with its background is below 4.5 : 1. */
 function lowContrast(page: Page) {
@@ -616,7 +616,7 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 the pages Teams, Face-o
   await expect(heading).toHaveText('Granitkopf (Top)')
   await expect(heading).toBeFocused()
   await check('a player')
-  await page.getByRole('button', { name: 'Back', exact: true }).focus()
+  await closesTab(page).focus()
   await page.keyboard.press('Enter')
   await expect(aatrox).toBeFocused()
 

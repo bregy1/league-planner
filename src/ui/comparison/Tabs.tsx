@@ -52,8 +52,6 @@ export function TeamTabs({ page, sidebar, onCounter, children, ...props }: Props
   const own = useRef<HTMLDivElement>(null)
   const isOwn = open === undefined
   const left = useRef<Left>({ clicked: null, top: 0 })
-  /** The page is shown again because of "Back". */
-  const isBack = useRef(false)
   useLayoutEffect(() => {
     left.current = { clicked: null, top: 0 }
     setGone(undefined)
@@ -61,14 +59,12 @@ export function TeamTabs({ page, sidebar, onCounter, children, ...props }: Props
   useLayoutEffect(() => {
     if (!isOwn) return
     const { clicked, top } = left.current
-    const wasBack = isBack.current
-    isBack.current = false
     if (top > 0) frame()?.scrollTo({ top })
     // Whoever chose something in the sidebar stays there. New numbers can have replaced what was clicked.
-    if ((!clicked && !wasBack) || !isFocusLost()) return
+    if (!clicked || !isFocusLost()) return
     // Whoever came through the row of tabs has clicked nothing on the page.
-    const other = clicked?.id ? document.getElementById(clicked.id) : null
-    const target = clicked?.isConnected ? clicked : (other ?? own.current?.querySelector('h1') ?? row.current?.querySelector('[aria-current]'))
+    const other = clicked.id ? document.getElementById(clicked.id) : null
+    const target = clicked.isConnected ? clicked : (other ?? own.current?.querySelector('h1') ?? row.current?.querySelector('[aria-current]'))
     if (target instanceof HTMLElement) target.focus({ preventScroll: true })
   }, [isOwn])
 
@@ -102,11 +98,7 @@ export function TeamTabs({ page, sidebar, onCounter, children, ...props }: Props
   /** spec: SCOUT-023.S8 */
   const nameOf = (each: OpenPage) => (isProfile(each) ? t('profile.tab', { name: each.name }) : called(t, each))
   const change = (next: OpenPage) => onView({ ...view, tabs: tabs.map((each) => (each === open ? next : each)) })
-  function goBack() {
-    isBack.current = true
-    show(null)
-  }
-  const ways = { onBack: goBack, onClose: () => close(tab!) }
+  const onClose = () => close(tab!)
   return (
     <OpensPlayers value={openPlayer}>
       {tabs.length > 0 && (
@@ -114,13 +106,14 @@ export function TeamTabs({ page, sidebar, onCounter, children, ...props }: Props
           <button {...current(open === undefined)} title={t(`nav.${page}`)} onClick={() => show(null)}>
             {t(`nav.${page}`)}
           </button>
+          {/* spec: SET-034.S4 */}
           {tabs.map((each, i) => (
             <span key={keyOf(each)}>
               <button {...current(each === open)} title={nameOf(each)} onClick={() => show(i)}>
                 {nameOf(each)}
               </button>
               <button type="button" aria-label={t('tabs.close', { name: nameOf(each) })} onClick={() => close(i)}>
-                ×
+                <span aria-hidden="true">×</span>
               </button>
             </span>
           ))}
@@ -150,9 +143,9 @@ export function TeamTabs({ page, sidebar, onCounter, children, ...props }: Props
       </div>
       {open &&
         (isProfile(open) ? (
-          <Profile key={keyOf(open)} {...props} {...ways} page={page} open={open} onChange={change} sidebar={sidebar} onCounter={onCounter} />
+          <Profile key={keyOf(open)} {...props} onClose={onClose} page={page} open={open} onChange={change} sidebar={sidebar} onCounter={onCounter} />
         ) : (
-          <Player key={keyOf(open)} {...props} {...ways} page={page} open={open} onOpen={change} />
+          <Player key={keyOf(open)} {...props} onClose={onClose} page={page} open={open} onOpen={change} />
         ))}
     </OpensPlayers>
   )

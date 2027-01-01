@@ -50,7 +50,7 @@
   "docs.ai.4.lead": "Without a key",
   "docs.ai.4.text": "Press \"Copy prompt\", paste it into any AI chat, and paste its answer back into the app.",
   "docs.ai.5.lead": "With your own key",
-  "docs.ai.5.text": "Enter it in the settings, then \"Ask my AI\" does it in one click. You pay the maker of the AI, and nothing is sent without your click.",
+  "docs.ai.5.text": "Claude: platform.claude.com. OpenAI: platform.openai.com. Sign in there, add credits and create one under \"API keys\". Enter it in the settings, then \"Ask my AI\" does it in one click. You pay the maker of the AI, and nothing is sent without your click.",
   "docs.data.why": "Your data is on this PC, so it is yours to look after. With an activation code a part of it is in the database of your team as well. Riot and OP.GG only get the Riot IDs of the accounts you look at, to answer with their numbers.",
   "docs.data.folder": "Your folder",
   "docs.data.1.lead": "What is in it",

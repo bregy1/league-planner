@@ -15,8 +15,11 @@ function place(page: HTMLElement) {
     const height = heights.get(row)!
     // The picture begins behind this one. spec: SET-033.S5
     if (height > 0 && row.classList.contains('over')) page.style.setProperty('--behind', `${height}px`)
-    // Some scroll away, as the head of a page that has tabs.
-    if (getComputedStyle(row).position !== 'sticky') continue
+    // Some scroll away, as the head of a page that has tabs. One that stayed before would keep its distance.
+    if (getComputedStyle(row).position !== 'sticky') {
+      row.style.removeProperty('--top')
+      continue
+    }
     row.style.setProperty('--top', `${top}px`)
     top += height
   }

@@ -252,6 +252,10 @@ test('@spec SYN-012.S1 SYN-012.S2 SYN-012.S3 SYN-012.S4 SYN-012.S5 SYN-012.S6 SY
   await expect(page.getByRole('button', { name: say('counter.tab.general'), exact: true })).toHaveAttribute('aria-pressed', 'true', { timeout: 20_000 })
   await expect(page.getByRole('main')).toContainText('Jinx')
   await picture(app, page, 'en-strong-counters', [[1366, 768]])
+  // spec: SET-034.S3
+  await page.getByRole('button', { name: say('nav.back') }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Synergies' })).toBeVisible()
+  await expect(open).toBeFocused()
   await stop()
 })
 

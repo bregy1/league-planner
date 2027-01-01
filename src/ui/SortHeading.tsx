@@ -12,18 +12,25 @@ export interface SortedBy<Column extends string> {
   /** Null: the order of the page, which no column stands for. */
   sorting: Sorting<Column> | null
   onSort(sorting: Sorting<Column>): void
-  /** Back to the order of the page, once a column was sorted in both directions. */
+  /** Back to the order of the page. Only there while another one is chosen. */
   onBack?(): void
 }
 
-/**
- * How a table is sorted, while its page is open. `start` is the column by which it stands at first: a click on its heading
- * brings that order back. Without it the table begins with a ranking of its own, which comes back with the third click.
- * spec: SET-013.S1
- */
+/** What was chosen, or else the order of the page, if a column stands for it. spec: SET-013.S1, SET-013.S6 */
+export function sortedBy<Column extends string>(chosen: Sorting<Column> | null, choose: (sorting: Sorting<Column> | null) => void, start: Sorting<Column> | null = null): SortedBy<Column> {
+  return {
+    sorting: chosen ?? start,
+    // The order of the page is never chosen a second time: a click would change nothing.
+    onSort: (next) => choose(next.column === start?.column && next.descending === start.descending ? null : next),
+    onBack: chosen ? () => choose(null) : undefined,
+  }
+}
+
+/** How a table is sorted, while its page is open. `start`: the column by which it stands at first. Without it the table begins with a ranking of its own. */
 export function useSorting<Row, Column extends string>(columns: Record<Column, (row: Row) => Value>, start?: Sorting<NoInfer<Column>>) {
-  const [sorting, onSort] = useState<Sorting<Column> | null>(start ?? null)
-  const by: SortedBy<Column> = { sorting, onSort, onBack: start ? undefined : () => onSort(null) }
+  const [chosen, choose] = useState<Sorting<Column> | null>(null)
+  const by = sortedBy<Column>(chosen, choose, start)
+  const { sorting } = by
   const sorted = (rows: Row[]): Row[] => (sorting ? sortBy(rows, columns[sorting.column], sorting.descending) : rows)
   return { sorted, by }
 }
@@ -41,7 +48,7 @@ interface Props<Column extends string> extends SortedBy<Column> {
   colSpan?: number
 }
 
-/** A column header that sorts the rows. spec: SET-013, POOL-001.S5 */
+/** A column header that sorts the rows: one way, the other way, and back. spec: SET-013, POOL-001.S5 */
 export function SortHeading<Column extends string>({ column, text, label, meaning, rising = false, className, colSpan, sorting, onSort, onBack }: Props<Column>) {
   const sorted = sorting?.column === column ? sorting : null
   const button = {

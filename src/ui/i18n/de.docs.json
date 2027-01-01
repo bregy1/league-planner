@@ -50,7 +50,7 @@
   "docs.ai.4.lead": "Ohne Schlüssel",
   "docs.ai.4.text": "Drücke \"Prompt kopieren\", füge ihn in irgendeinem KI-Chat ein und füge die Antwort wieder in der App ein.",
   "docs.ai.5.lead": "Mit eigenem Schlüssel",
-  "docs.ai.5.text": "Trag ihn in den Einstellungen ein, dann erledigt \"Meine KI fragen\" das mit einem Klick. Du bezahlst den Anbieter der KI, und ohne deinen Klick wird nichts gesendet.",
+  "docs.ai.5.text": "Claude: platform.claude.com. OpenAI: platform.openai.com. Melde dich dort an, lade Guthaben auf und erstelle einen unter \"API keys\". Trag ihn in den Einstellungen ein, dann erledigt \"Meine KI fragen\" das mit einem Klick. Du bezahlst den Anbieter der KI, und ohne deinen Klick wird nichts gesendet.",
   "docs.data.why": "Deine Daten liegen auf diesem PC, also passt du selbst auf sie auf. Mit einem Aktivierungscode ist ein Teil davon auch in der Datenbank deines Teams. Riot und OP.GG bekommen nur die Riot-IDs der Accounts, die du anschaust, damit sie mit ihren Zahlen antworten.",
   "docs.data.folder": "Dein Ordner",
   "docs.data.1.lead": "Was drin ist",

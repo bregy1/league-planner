@@ -4,7 +4,7 @@ import { openStore } from '../../src/data/store'
 import { ALL_CHAMPIONS } from '../fakeRiot'
 import { connect, dataFile, launch, newFolder, startFakeRiot } from './helpers'
 import { seedPublic, type PublicPairs } from './seed'
-import { cutOff, deleteTeam, enterEnemy, openAnalysis, openPart, openTeamPage, resize, say, seedTeams, shoot, showGerman, teamLoaded, teamRow, TEXTS, withSeed, type SeedTeam } from './teamSeed'
+import { cutOff, deleteTeam, enterEnemy, openAnalysis, openPart, openTeamPage, resize, say, seedTeams, shoot, showGerman, teamLoaded, teamRow, TEXTS, withSeed, type SeedTeam, closesTab, leaveTab } from './teamSeed'
 
 const [AATROX, AHRI, DARIUS, WUKONG, JARVAN, LEBLANC, NUNU, JINX, LEE, LEONA] = [266, 103, 122, 62, 59, 7, 20, 222, 64, 89] as const
 const [SYNDRA, LUX, SYLAS, VIKTOR, YASUO, ZED, THRESH] = [134, 99, 517, 112, 157, 238, 412] as const
@@ -262,7 +262,7 @@ test('@spec SCOUT-012.S11 SCOUT-012.S15 SCOUT-012.S16 SCOUT-012.S17 NFR-ACC-001.
   // Back from the details to the same line, and the role stays chosen.
   await buttons('Granitkopf').last().click()
   await expect(chosen(page)).toContainText('Leona')
-  await back(page).click()
+  await closesTab(page).click()
   await expect(role(page, 'Top')).toHaveAttribute('aria-pressed', 'true')
   await expect(champion(page, 'Granitkopf', 'Leona')).toBeFocused()
   await expect(champion(page, 'Granitkopf', 'Leona')).toBeInViewport()
@@ -309,15 +309,19 @@ test('@spec SCOUT-014.S5 SCOUT-015.S1 SCOUT-016.S1 SCOUT-016.S2 SCOUT-016.S3 SCO
   await choose(page, 'Granitkopf', 'Yasuo')
   await expect(chosen(page)).toContainText('Yasuo')
   await expect(part(page, say('comparison.takes'))).toContainText(say('comparison.tooFew'))
-  // Every column sorts, in both directions.
+  // Every column sorts, in both directions, and the third click brings the first order back. spec: SET-013.S1
+  const order = await rows(page, 'Granitkopf').allTextContents()
   const won = table(page, 'Granitkopf').getByRole('columnheader', { name: 'Won' })
   await won.getByRole('button').click()
   await expect(won).toHaveAttribute('aria-sort', 'descending')
   await won.getByRole('button').click()
   await expect(rows(page, 'Granitkopf').first()).toContainText('Yasuo')
+  await won.getByRole('button').click()
+  await expect(won).not.toHaveAttribute('aria-sort')
+  await expect(rows(page, 'Granitkopf')).toHaveText(order)
 
   // Back to what was clicked, with everything as it was left.
-  await back(page).click()
+  await closesTab(page).click()
   await expect(title(page, 'Face-off')).toBeVisible()
   await expect(champion(page, 'Granitkopf', 'Darius')).toBeFocused()
 
@@ -375,10 +379,9 @@ test('@spec SCOUT-023.S3 players stay open in tabs until they are closed by hand
   await expect(names.last()).toHaveAttribute('aria-current', 'page')
   await expect(chosen(page)).toContainText('Sylas')
   await shoot(app, page, 'player-tab')
-  // "Back" leads to the page, and the tab keeps what was chosen in it.
-  await back(page).click()
+  // The first tab is the page, and the tab keeps what was chosen in it.
+  await leaveTab(page)
   await expect(title(page, 'Face-off')).toBeVisible()
-  await expect(head(page, 'Steinbock')).toBeFocused()
   await names.last().click()
   await expect(chosen(page)).toContainText('Sylas')
 
@@ -391,11 +394,11 @@ test('@spec SCOUT-023.S3 players stay open in tabs until they are closed by hand
   await openTeamPage(page, 'Face-off')
   await expect(names).toHaveCount(4)
 
-  // Closed by the button in the row, or by the one of the page.
+  // Closed by the X in the tab.
   await tabRow(page).getByRole('button', { name: say('tabs.close', { name: 'Lawine (Jungle)' }) }).click()
   await expect(names).toHaveText(['Face-off', 'Granitkopf (Top)', 'Steinbock (Top)'])
   await names.last().click()
-  await page.getByRole('main').getByRole('button', { name: say('player.close'), exact: true }).click()
+  await closesTab(page).click()
   await expect(title(page, 'Face-off')).toBeVisible()
   await tabRow(page).getByRole('button', { name: say('tabs.close', { name: 'Granitkopf (Top)' }) }).click()
   await expect(tabRow(page)).toHaveCount(0)
@@ -456,14 +459,14 @@ test('@spec SCOUT-020.S1 SCOUT-020.S2 SCOUT-014 DRAFT-008.S3 playing with a subs
   await note(page, 'If Lawine (Jungle) plays instead of Murmel (Jungle), expect').locator('.ov-open').click()
   await expect(title(page, 'Lawine (Jungle)')).toBeVisible()
   await expect(chosen(page)).toContainText('Wukong')
-  await back(page).click()
+  await closesTab(page).click()
   await openPart(page, 'players')
   await expect(head(page, 'Murmel')).toBeVisible()
   await champion(page, 'Murmel', 'Nunu & Willump').click()
   await expect(part(page, say('comparison.takes'))).toContainText(say('comparison.probably'))
   await expect(term(page, 'Ban value: share')).toHaveText('+3')
   await expect(term(page, 'Likely between')).toHaveText(/^[-−]3 and \+8$/)
-  await back(page).click()
+  await closesTab(page).click()
 
   // Our substitute: Syndra answers, with the same total against all, so Darius is only as much worth as they are better on it.
   await play('Top', 'Kiesel')
@@ -473,7 +476,7 @@ test('@spec SCOUT-020.S1 SCOUT-020.S2 SCOUT-014 DRAFT-008.S3 playing with a subs
   await expect(answerRows(page, answers('Kiesel'))).toHaveText([/^Syndra\s*30 games, best/])
   await expect(term(page, 'Harder for Kiesel')).toHaveText(/^0[.,]0$/)
   await expect(term(page, 'Ban value: share')).toHaveText('+1')
-  await back(page).click()
+  await closesTab(page).click()
 
   // The first line-up again.
   await play('Top', 'Steinbock')
@@ -522,7 +525,7 @@ test('@spec SCOUT-006.S2 SCOUT-013.S1 SCOUT-013.S2 DRAFT-008.S2 DRAFT-008.S4 mas
   await expect(part(page, say('comparison.takes')).locator('dl')).toHaveCount(0)
   await choose(page, 'Quarz', 'Darius')
   await expect(term(page, 'Share of their games')).toHaveText('100%')
-  await back(page).click()
+  await closesTab(page).click()
   await expect(champion(page, 'Quarz', 'Darius')).toHaveAccessibleName(/^Darius, one-trick, 25 games, .*mastery 700k$/)
   // The role is the one the app has found.
   await openPart(page, 'facts')
@@ -629,12 +632,12 @@ test('@spec SCOUT-047.S1 SCOUT-047.S2 DRAFT-008.S1 DRAFT-008.S2 DRAFT-008.S3 DRA
   await expect(title(page, 'Quarz (Mid)')).toBeVisible()
   await expect(chosen(page)).toContainText('Viktor')
   await expect(part(page, say('draft.help'))).toContainText(/Lux\s*Zimtstern, Jungle\s*8 of 10 won/)
-  await back(page).click()
+  await closesTab(page).click()
   await expect(note(page, viktor).locator('.ov-open')).toBeFocused()
   await note(page, depends).locator('.ov-open').click()
   await expect(title(page, 'Zimtstern (Jungle)')).toBeVisible()
   await expect(chosen(page)).toContainText('Lux')
-  await back(page).click()
+  await closesTab(page).click()
 
   // A name in the sentence has the symbol of its lane, and leads to that player. spec: SCOUT-047.S1, SCOUT-047.S2
   const named = note(page, noAnswer).locator('button.inText.them')
@@ -642,7 +645,7 @@ test('@spec SCOUT-047.S1 SCOUT-047.S2 DRAFT-008.S1 DRAFT-008.S2 DRAFT-008.S3 DRA
   await expect(named.getByRole('img')).toHaveAccessibleName(say('role.TOP'))
   await named.click()
   await expect(title(page, 'Granitkopf (Top)')).toBeVisible()
-  await back(page).click()
+  await closesTab(page).click()
   await expect(named).toBeFocused()
 
   // Another player in the role changes what there is to say, and so does another enemy team.
@@ -687,7 +690,7 @@ test('@spec DRAFT-008.S4 SCOUT-025.S5 without games of theirs, without an own te
   await head(page, 'Fossil').click()
   await expect(main).toContainText(say('comparison.answers.noOwn'))
   await shoot(app, page, 'overview-no-own')
-  await back(page).click()
+  await closesTab(page).click()
   await main.getByRole('button', { name: say('comparison.toTeams') }).first().click()
   await expect(title(page, 'Teams')).toBeVisible()
 

@@ -1,8 +1,5 @@
 {
   "strengths.title": "Stärken und Schwächen",
-  "strengths.pages": "Seite",
-  "strengths.view.profile": "Profil",
-  "strengths.view.strengths": "Stärken",
   "strengths.gamesAs_one": "{{n}} Spiel als {{role}}",
   "strengths.gamesAs_other": "{{n}} Spiele als {{role}}",
   "strengths.gamesSoFar_one": "{{done}} von {{n}} Spiel als {{role}}",

@@ -15,7 +15,7 @@ import { PageName } from '../PageName'
 import { RoleSymbol } from '../RoleSymbol'
 import { Scroll } from '../Scroll'
 import type { TeamPage } from '../Shell'
-import { SortHeading, type Sorting } from '../SortHeading'
+import { sortedBy, SortHeading, type Sorting } from '../SortHeading'
 import { stays } from '../stays'
 import type { OpenPlayer, TeamProps } from '../teams'
 import { ownName } from '../teams/ownName'
@@ -31,14 +31,12 @@ interface Props extends TeamProps {
   open: OpenPlayer
   /** Another champion of the player was chosen. */
   onOpen(open: OpenPlayer): void
-  /** To the page; the tab stays. */
-  onBack(): void
   /** The tab goes. */
   onClose(): void
 }
 
 /** SCR-player: everything one player plays, and what we have against it. spec: SCOUT-013 to SCOUT-017, SCOUT-023 */
-export function Player({ page, open, onOpen, onBack, onClose, ...props }: Props) {
+export function Player({ page, open, onOpen, onClose, ...props }: Props) {
   const { t } = useTranslation()
   const { status, sync, locale, onPage } = props
   const found = usePlayer(props, open)
@@ -72,7 +70,7 @@ export function Player({ page, open, onOpen, onBack, onClose, ...props }: Props)
     <div className="comparison">
       <header ref={stays} className="bar">
         <div className="top">
-          <PageName {...{ page, heading, onBack }} inside={name} />
+          <PageName {...{ page, name, heading }} />
         </div>
       </header>
       <p className="said" role="status">
@@ -101,9 +99,6 @@ export function Player({ page, open, onOpen, onBack, onClose, ...props }: Props)
               {now.lookedAt !== null && <span>{t('teams.box.checked', { ago: ago(t, now.lookedAt, clock) })}</span>}
             </p>
           </div>
-          <button type="button" className="pl-close" aria-label={t('player.close')} title={t('player.close')} onClick={onClose}>
-            <span aria-hidden="true">×</span>
-          </button>
         </header>
       )}
       {found && now && (
@@ -272,10 +267,10 @@ interface ChampionsProps extends Omit<UseProps, 'use'> {
 function Champions({ rows, chosen, player, byMastery, onChoose, attempt, locale }: ChampionsProps) {
   const { t } = useTranslation()
   const now = useNow()
-  const [chosenSorting, onSort] = useState<Sorting<UseColumn> | null>(null)
-  const sorting = chosenSorting ?? { column: byMastery ? ('mastery' as const) : ('games' as const), descending: true }
+  const [chosenSorting, sort] = useState<Sorting<UseColumn> | null>(null)
+  const by = sortedBy(chosenSorting, sort, { column: byMastery ? 'mastery' : 'games', descending: true })
   const heading = (column: UseColumn, className: string) => (
-    <SortHeading key={column} rising={column === 'name'} {...{ column, className, sorting, onSort }} text={t(`player.${column}`)} meaning={t(`player.${column}.meaning`)} />
+    <SortHeading key={column} rising={column === 'name'} {...by} {...{ column, className }} text={t(`player.${column}`)} meaning={t(`player.${column}.meaning`)} />
   )
   const none = t('source.none')
   return (
@@ -288,7 +283,7 @@ function Champions({ rows, chosen, player, byMastery, onChoose, attempt, locale 
           </tr>
         </thead>
         <tbody>
-          {sortUses(rows, sorting).map((row) => {
+          {sortUses(rows, by.sorting!).map((row) => {
             const { champion, mastery } = row
             const isChosen = row === chosen
             const name = (

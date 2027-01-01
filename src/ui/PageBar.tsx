@@ -6,6 +6,7 @@ import { Artwork } from './Champion'
 import { Choice } from './Choice'
 import { PageName } from './PageName'
 import { PeriodChoice, SeasonOffer } from './Period'
+import type { StrengthsView } from './profile/AllAccounts'
 import type { Page } from './Shell'
 import { progress } from './SyncStatus'
 import { stays } from './stays'
@@ -45,12 +46,14 @@ export interface OfProfile {
   bar: BarOfProfile
   /** Somebody else than the one using the app, so the texts do not say "my" or "your". */
   other: boolean
+  /** Profile or strengths. spec: STAT-039.S4 */
+  strengths: StrengthsView
   /** The numbers stand on the page, at first or again after it was hidden. */
   onShown?(): void
 }
 
 /** What a profile changes at the head of a page. */
-export type BarOfProfile = Pick<Props, 'page' | 'name' | 'inside' | 'onBack' | 'hints' | 'ownFilter' | 'ownProgress' | 'takesFocus' | 'of' | 'beside'>
+export type BarOfProfile = Pick<Props, 'page' | 'name' | 'inside' | 'onBack' | 'hints' | 'ownFilter' | 'ownProgress' | 'takesFocus' | 'of'>
 
 interface Props extends Pick<PageProps, 'accounts' | 'sync' | 'status' | 'locale' | 'filters' | 'onFilters'> {
   page: Page
@@ -60,7 +63,7 @@ interface Props extends Pick<PageProps, 'accounts' | 'sync' | 'status' | 'locale
   name?: string
   /** Not on a profile of somebody else: the progress is that of the own accounts. */
   ownProgress?: boolean
-  /** What is open inside this page, and the way back from it (STAT-015.S3). */
+  /** What is open inside this page, and the way back to where it was opened (STAT-015.S3, SET-034). */
   inside?: string
   onBack?(): void
   scope?: Empty | (Scope & { kind: 'numbers' })
@@ -68,8 +71,6 @@ interface Props extends Pick<PageProps, 'accounts' | 'sync' | 'status' | 'locale
   hints?: string[]
   /** The filters this page uses. */
   filterBy?: readonly (keyof Filters)[]
-  /** Right of the name: what else there is about the same player. */
-  beside?: ReactNode
   /** Another filter that only this page has. */
   ownFilter?: ReactNode
   /** Which games count, on a page where the filters do not decide it. */
@@ -87,7 +88,7 @@ interface Props extends Pick<PageProps, 'accounts' | 'sync' | 'status' | 'locale
 /** Name, whose games, and the filters this page uses. spec: STAT-001.S3, STAT-007, STAT-021 */
 export function PageBar(props: Props) {
   const { page, name, ownProgress = true, inside, onBack, scope, hints = [], counted, sync, status, locale, filters, onFilters, picture, takesFocus = false, children, tabs } = props
-  const { filterBy = ['period', 'queue'], beside, ownFilter, accounts, of } = props
+  const { filterBy = ['period', 'queue'], ownFilter, accounts, of } = props
   const dated = filterBy.includes('period')
   /** spec: STAT-032 */
   const seasons =
@@ -109,7 +110,6 @@ export function PageBar(props: Props) {
       <header ref={stays} className={children ? 'bar over' : 'bar'}>
         <div className="top">
           <PageName {...{ page, name, inside, onBack, heading }} />
-          {beside}
           {scope?.kind === 'numbers' && (
             <p className="hint">
               {t('stat.accounts', { count: scope.accounts })},{' '}

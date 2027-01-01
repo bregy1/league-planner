@@ -6,12 +6,12 @@ import { DataPlace } from '../DataPlace'
 import { GameList, PAGE } from '../GameList'
 import { NoNumbers } from '../NoNumbers'
 import { PageBar, pictureAttempt, type OfProfile, type OpensChampions, type PageProps } from '../PageBar'
-import { AllAccounts, useAllAccounts, ViewSwitch } from '../profile/AllAccounts'
+import { AllAccounts, useAllAccounts } from '../profile/AllAccounts'
 import { Champions } from '../profile/Champions'
 import { CombinedMark } from '../profile/Combined'
 import { Normals, NormalsSwitch, showNormals } from '../profile/Normals'
 import { PastSeasons } from '../profile/PastSeasons'
-import { ProfileName } from '../profile/ProfileName'
+import { ProfileName, toTitle } from '../profile/ProfileName'
 import { panelOf, QueueTabs } from '../profile/QueueTabs'
 import { RanksOfOne, RanksOfSeveral } from '../profile/Ranks'
 import { Record } from '../profile/Record'
@@ -59,10 +59,7 @@ export function Overview({ folder, restored, profile, ...page }: Props) {
   function showOnly(id: string) {
     page.onSelectOnly(id)
     showAll(false)
-    document.querySelector('.page')?.scrollTo({ top: 0 })
-    // The name that was clicked goes, so the keyboard goes on from the title.
-    const titles = [...document.querySelectorAll<HTMLElement>('.page h1')]
-    titles.find((title) => title.checkVisibility())?.focus({ preventScroll: true })
+    toTitle()
   }
   const record = data.kind === 'numbers' && <Record wins={data.wins} losses={data.losses} locale={locale} />
   const mark = <CombinedMark {...{ ticked, locale }} />
@@ -94,10 +91,8 @@ export function Overview({ folder, restored, profile, ...page }: Props) {
         filterBy={['period']}
         tabs={ticked.length > 0 && <QueueTabs id={tabs} games={data.byQueue} {...{ queue, locale }} onQueue={(next) => onFilters({ ...filters, queue: next })} />}
       >
-        {ticked.length > 0 && (
-          <ProfileName {...{ accounts, attempt, locale }} name={profile?.bar.inside} onOnly={showOnly} all={all}>
-            {accounts.length > 1 && <ViewSwitch all={all} onAll={showAll} />}
-          </ProfileName>
+        {(ticked.length > 0 || profile) && (
+          <ProfileName {...{ accounts, attempt, locale }} name={profile?.bar.name} onOnly={showOnly} all={all} player={profile?.of.player} strengths={profile?.strengths} />
         )}
       </PageBar>
       {restored !== undefined && <Restored kept={restored} focus alone />}

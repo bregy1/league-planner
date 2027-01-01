@@ -51,6 +51,11 @@ export async function openTeamPage(page: Page, name: 'Teams' | 'Face-off' | 'Syn
   await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible()
 }
 
+/** From a player in a tab to the page beside it. The tab stays. */
+export const leaveTab = (page: Page) => page.locator('.tabRow > button').click()
+/** The X inside the tab that is shown. spec: SET-034.S4 */
+export const closesTab = (page: Page) => page.locator('.tabRow > span:has([aria-current]) > button').last()
+
 /** A question on the page of a match, with its short answer. */
 /** Face-off with these teams, in the part with this name. One name: the own team against this one. */
 export async function openAnalysis(page: Page, part: Part, ...teams: [] | [string] | [string, string]) {

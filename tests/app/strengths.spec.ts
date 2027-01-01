@@ -5,7 +5,7 @@ import { ALL_CHAMPIONS, type FakeRiot } from '../fakeRiot'
 import { dataFile, launch } from './helpers'
 import { laneGames, lanes } from './laneSeed'
 import { withGames } from './seed'
-import { champions, choosePeriod, chosenQueue, cutOff, openSolo, openTeamPage, periodButton, queueTab, resize, say, seedTeams, showGerman, TEXTS, withSeed } from './teamSeed'
+import { champions, choosePeriod, chosenQueue, cutOff, openSolo, openTeamPage, periodButton, queueTab, resize, say, seedTeams, showGerman, TEXTS, withSeed, leaveTab } from './teamSeed'
 
 const DAY = 24 * 3_600_000
 const [AHRI, VIKTOR, SYLAS, NUNU, ZED, YASUO, LUX, SYNDRA, DARIUS] = [103, 112, 517, 20, 238, 157, 99, 134, 122]
@@ -190,7 +190,7 @@ test('@spec STAT-041.S4 STAT-040.S5 STAT-042.S4 too few games, and where there a
   await stop()
 })
 
-test('@spec STAT-042.S1 STAT-042.S2 STAT-042.S3 who the player struggles against, and the way to the counter pick', async () => {
+test('@spec STAT-042.S1 STAT-042.S2 STAT-042.S3 SET-034.S3 who the player struggles against, and the way to the counter pick', async () => {
   const { page, stop } = await withGames(CLEAR)
   await open(page)
   const against = box(page, say('strengths.against'))
@@ -216,6 +216,17 @@ test('@spec STAT-042.S1 STAT-042.S2 STAT-042.S3 who the player struggles against
   await expect(page.getByRole('heading', { level: 1, name: say('nav.counter') })).toBeVisible()
   await expect(main(page)).toContainText('Syndra')
   await expect(main(page).getByLabel(say('filter.role'), { exact: true }).locator('option:checked')).toHaveText('Mid')
+
+  // "Back" to the line that was clicked. By the sidebar there is none.
+  const back = page.getByRole('button', { name: say('nav.back') })
+  await back.click()
+  await expect(page.getByRole('heading', { level: 1, name: say('nav.strengths') })).toBeVisible()
+  await expect(syndra.getByRole('button', { name: 'Syndra' })).toBeFocused()
+  await syndra.getByRole('button', { name: 'Syndra' }).click()
+  await expect(back).toBeVisible()
+  for (const key of ['nav.pool', 'nav.counter']) await page.getByRole('navigation', { name: say('nav.label') }).getByRole('button', { name: say(key), exact: true }).click()
+  await expect(main(page)).toContainText('Syndra')
+  await expect(back).toHaveCount(0)
   await stop()
 })
 
@@ -244,7 +255,7 @@ test('@spec STAT-015.S2 STAT-015.S3 STAT-015.S4 STAT-043.S2 STAT-043.S3 STAT-043
   await expect(compared.getByRole('row').nth(1)).toContainText('All')
   await compared.getByRole('button', { name: say('strengths.cs10.short'), exact: true }).click()
   await expect(names.last()).toHaveText('Sylas')
-  await compared.getByRole('button', { name: say('stat.games'), exact: true }).click()
+  await compared.getByRole('button', { name: say('strengths.cs10.short'), exact: true }).click()
   await expect(names).toHaveText(before)
 
   // In a narrow place the table moves sideways below the names.
@@ -570,16 +581,22 @@ test('@spec STAT-039.S4 STAT-015.S3 a player of a team has the same page beside 
   )
   await openTeamPage(page, 'Teams')
   await main(page).locator('.teams-who', { hasText: /^Sturmwolkenahorn$/ }).first().click()
-  const views = main(page).getByRole('group', { name: say('strengths.pages') }).getByRole('button')
-  await expect(views).toHaveText(['Profile', 'Strengths'])
-  await views.nth(1).click()
+  const views = main(page).getByRole('group', { name: say('profile.view') }).getByRole('button')
+  await expect(views).toHaveText(['Profile', 'All accounts', 'Strengths'])
+  await views.nth(2).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Sturmwolkenahorn', exact: true })).toBeVisible()
-  await expect(views.nth(1)).toHaveAttribute('aria-pressed', 'true')
+  await expect(views.nth(2)).toHaveAttribute('aria-pressed', 'true')
   await expect(head(page)).toContainText(/2 accounts, 47 games as Mid/)
   await expect(box(page, say('strengths.first'))).toContainText(/Deaths: \d\.\d more a game than the opponents/)
   await expect(box(page, 'What Sturmwolkenahorn struggles against')).toBeVisible()
   await expect(measures(page)).toContainText(say('strengths.rival_profile'))
   await pictures(app, page, 'player')
+  // The counter pick, and back to this tab. spec: SET-034.S3
+  await box(page, 'What Sturmwolkenahorn struggles against').locator('tbody button').first().click()
+  await expect(page.getByRole('heading', { level: 1, name: say('nav.counter') })).toBeVisible()
+  await page.getByRole('button', { name: say('nav.back') }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Sturmwolkenahorn', exact: true })).toBeVisible()
+  await expect(views.nth(2)).toHaveAttribute('aria-pressed', 'true')
 
   // With ticks, a queue and a role of its own.
   await page.getByRole('navigation').getByRole('checkbox', { name: /Rowansmurf/ }).uncheck()
@@ -592,7 +609,7 @@ test('@spec STAT-039.S4 STAT-015.S3 a player of a team has the same page beside 
   await compared.getByRole('button', { name: 'Ahri' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Ahri' })).toBeVisible()
   await page.getByRole('button', { name: say('nav.back') }).click()
-  await expect(views.nth(1)).toHaveAttribute('aria-pressed', 'true')
+  await expect(views.nth(2)).toHaveAttribute('aria-pressed', 'true')
   await expect(head(page)).toContainText('44 games as Mid')
   await views.nth(0).click()
   await expect(champions(page)).toContainText('Ahri')
@@ -728,13 +745,13 @@ test('@spec SCOUT-050.S1 SCOUT-050.S2 SCOUT-050.S3 SCOUT-050.S4 SCOUT-050.S5 SCO
   await table.getByRole('button', { name: 'Granitkopf', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Granitkopf', exact: true })).toBeVisible()
   await expect(head(page)).toContainText('1 account, 42 games as Top')
-  await main(page).getByRole('group', { name: say('strengths.pages') }).getByRole('button', { name: say('strengths.view.profile') }).click()
+  await main(page).getByRole('group', { name: say('profile.view') }).getByRole('button', { name: say('profile.view.profile') }).click()
   await expect(champions(page)).toBeVisible()
-  await page.getByRole('button', { name: say('nav.back') }).click()
+  await leaveTab(page)
   await expect(opens).toHaveAttribute('aria-expanded', 'true')
   await table.getByRole('button', { name: 'Granitkopf', exact: true }).click()
   await expect(head(page)).toContainText('1 account, 42 games as Top')
-  await page.getByRole('button', { name: say('nav.back') }).click()
+  await leaveTab(page)
   await opens.click()
   await expect(table).toHaveCount(0)
 

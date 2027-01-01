@@ -141,7 +141,7 @@ test('@spec POOL-001.S3 POOL-001.S4 POOL-001.S5 POOL-001.S6 POOL-002.S4 POOL-003
   await expect(listed(page)).toHaveText(['Main, 3', 'Ahri', 'Darius', 'Jinx', 'Playing, 2', 'Thresh', 'Lee Sin', 'Parked, 2Show'])
   await mine(page).getByRole('button', { name: 'Win rate', exact: true }).click()
   await expect(listed(page)).toHaveText(['Main, 3', 'Jinx', 'Darius', 'Ahri', 'Playing, 2', 'Lee Sin', 'Thresh', 'Parked, 2Show'])
-  await mine(page).getByRole('button', { name: 'Games', exact: true }).click()
+  await mine(page).getByRole('button', { name: 'Win rate', exact: true }).click()
   await expect(listed(page)).toHaveText(START)
 
   await showParked(page)

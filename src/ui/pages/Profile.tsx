@@ -17,16 +17,12 @@ import { ChampionPage } from './ChampionPage'
 import { Overview } from './Overview'
 import { Strengths } from './Strengths'
 
-const VIEWS = ['profile', 'strengths'] as const
-
 interface Props extends TeamProps {
   /** The page the tab stands beside. */
   page: TeamPage
   open: OpenProfile
   /** Something that the profile keeps has changed. */
   onChange(open: OpenProfile): void
-  /** To the page; the tab stays. */
-  onBack(): void
   /** The tab goes. */
   onClose(): void
   /** Where the accounts stand in the sidebar. */
@@ -36,8 +32,8 @@ interface Props extends TeamProps {
 }
 
 /** SCR-profile: a player of a team, in the form of SCR-overview or of SCR-strengths. spec: SCOUT-037, STAT-039.S4 */
-export function Profile(props: Props) {
-  const { open, onClose, status, sync } = props
+export function Profile({ onClose, ...props }: Props) {
+  const { open, status, sync } = props
   const { t } = useTranslation()
   const found = useAnswer(() => window.api.getProfile(open.player), [status, sync])
   // spec: SCOUT-008.S1
@@ -60,7 +56,7 @@ export function Profile(props: Props) {
   return <Shown {...props} found={found} />
 }
 
-function Shown({ found, page, open, onChange, onBack, onClose, sidebar, onCounter, status, sync, locale }: Props & { found: PlayerProfile }) {
+function Shown({ found, page, open, onChange, sidebar, onCounter, status, sync, locale }: Omit<Props, 'onClose'> & { found: PlayerProfile }) {
   const { t } = useTranslation()
   const now = useNow()
   const { off, filters, champion } = open
@@ -91,26 +87,14 @@ function Shown({ found, page, open, onChange, onBack, onClose, sidebar, onCounte
   const of = { player: open.player, off }
   const other = !found.me
   const bar: BarOfProfile = { page, name: found.name, ownProgress: found.me, of }
-  /** spec: SCOUT-037.S8, SCOUT-023.S2 */
+  /** In a tab, so without a way back. spec: SCOUT-037.S8, SET-034.S1 */
   const top: BarOfProfile = {
-    ...{ ...bar, takesFocus: true, name: undefined, inside: found.name, onBack },
+    ...{ ...bar, takesFocus: true },
     // spec: SCOUT-008.S6 — how old what is shown is.
     hints: found.lookedAt === null ? [] : [t('teams.box.checked', { ago: ago(t, found.lookedAt, now) })],
-    beside: (
-      <span className="toggle" role="group" aria-label={t('strengths.pages')}>
-        {VIEWS.map((view) => (
-          <button key={view} type="button" aria-pressed={view === open.view} onClick={() => onChange({ ...open, view })}>
-            {t(`strengths.view.${view}`)}
-          </button>
-        ))}
-      </span>
-    ),
-    ownFilter: (
-      <button type="button" aria-label={t('player.close')} title={t('player.close')} onClick={onClose}>
-        <span aria-hidden="true">×</span>
-      </button>
-    ),
   }
+  const strengths = { shown: open.view === 'strengths', show: (shown: boolean) => onChange({ ...open, view: shown ? 'strengths' : 'profile' }) }
+  const shown = { of, bar: top, other, strengths, onShown: restore }
   /** spec: SCOUT-037.S3 */
   function openChampion(next: Champion, first = filters) {
     wayBack.main.current = document.querySelector('.page')
@@ -131,15 +115,15 @@ function Shown({ found, page, open, onChange, onBack, onClose, sidebar, onCounte
           onFilters={(next) => onChange({ ...open, champion: { ...champion, filters: next } })}
           opponents={open.opponents}
           onOpponents={(opponents) => onChange({ ...open, opponents })}
-          profile={{ of, bar, other }}
+          profile={{ of, bar, other, strengths }}
         />
       )}
       {/* It stays behind the page of a champion, so that it is as it was left afterwards. */}
       <Activity mode={champion ? 'hidden' : 'visible'}>
-        {open.view === 'strengths' ? (
-          <Strengths {...forPage} onChampion={openChampion} onCounter={onCounter} profile={{ of, bar: top, other, onShown: restore }} />
+        {strengths.shown ? (
+          <Strengths {...forPage} onChampion={openChampion} onCounter={onCounter} profile={shown} />
         ) : (
-          <Overview {...forPage} onChampion={openChampion} profile={{ of, bar: top, other, onShown: restore }} />
+          <Overview {...forPage} onChampion={openChampion} profile={shown} />
         )}
       </Activity>
     </>

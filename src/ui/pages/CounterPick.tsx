@@ -27,7 +27,7 @@ const BEST = 3
 const TABS = ['mine', 'general', 'lane'] as const
 
 /** SCR-counter. spec: CNTR-005, CNTR-006, CNTR-008 to CNTR-010, CNTR-012 to CNTR-016, CNTR-019 */
-export function CounterPick({ view, onView, entries, onPool, ...page }: CounterProps) {
+export function CounterPick({ view, onView, entries, onBack, onPool, ...page }: CounterProps) {
   const { t } = useTranslation()
   const { accounts, sync, status, locale } = page
   // spec: CNTR-001.S6 — the numbers of the enemy are asked for only once its general counters are seen.
@@ -62,7 +62,7 @@ export function CounterPick({ view, onView, entries, onPool, ...page }: CounterP
   if (data.kind === 'empty') {
     return (
       <>
-        <PageBar {...page} page="counter" filterBy={[]} />
+        <PageBar {...page} page="counter" onBack={onBack} filterBy={[]} />
         <NoNumbers {...page} reason={data.reason} />
       </>
     )
@@ -73,7 +73,7 @@ export function CounterPick({ view, onView, entries, onPool, ...page }: CounterP
   if (!enemy || enemy.id !== view.enemy) {
     return (
       <>
-        <PageBar key="choice" {...page} page="counter" filterBy={[]} />
+        <PageBar key="choice" {...page} page="counter" onBack={onBack} filterBy={[]} />
         <Choose
           role={view.role ?? role}
           onRole={setRole}
@@ -100,6 +100,7 @@ export function CounterPick({ view, onView, entries, onPool, ...page }: CounterP
         key="answers"
         {...page}
         page="counter"
+        onBack={onBack}
         hints={isLane ? [t('counter.lane.about')] : isGeneral ? [t('counter.everybody.about')] : [t('counter.about'), ...(hasPool && results !== 'mine' ? publicHints(t, state, locale) : [])]}
         filterBy={[]}
         // spec: CNTR-016.S6

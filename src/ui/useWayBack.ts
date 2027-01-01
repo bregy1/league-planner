@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from 'react'
+import { isFocusLost } from './comparison/focus'
 
 /** A page opens in the place of another one, which is later shown again as it was left. spec: STAT-015.S3 */
 export function useWayBack(isOpen: boolean) {
@@ -17,7 +18,7 @@ export function useWayBack(isOpen: boolean) {
     left.current = null
     main.current.scrollTop = top
     // Whoever chose something in the sidebar stays there.
-    if (document.activeElement !== document.body) return
+    if (!isFocusLost()) return
     // New numbers can have taken the row away.
     const next = clicked?.isConnected ? clicked : main.current.querySelector('h1')
     if (next instanceof HTMLElement) next.focus({ preventScroll: true })

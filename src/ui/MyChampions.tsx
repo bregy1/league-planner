@@ -8,7 +8,7 @@ import { plain } from './ChampionSearch'
 import { Choice } from './Choice'
 import { Rating } from './Rating'
 import { Scroll } from './Scroll'
-import { SortHeading, type Sorting } from './SortHeading'
+import { sortedBy, SortHeading, type Sorting } from './SortHeading'
 import { day, wholeNumber } from './time'
 import { Tip } from './Tip'
 import { useNow } from './useNow'
@@ -17,13 +17,16 @@ import { WinRate } from './WinRate'
 
 /** What the player has chosen here. It stays while the app is open. */
 export interface PoolView {
-  sorting: Sorting<PoolColumn>
+  /** Null: the order of the page. */
+  sorting: Sorting<PoolColumn> | null
   /** The parked champions are listed (POOL-001.S3). */
   parked: boolean
   /** Only champions with this in their name (POOL-013). */
   filter: string
 }
-export const FIRST_POOL_VIEW: PoolView = { sorting: { column: 'games', descending: true }, parked: false, filter: '' }
+export const FIRST_POOL_VIEW: PoolView = { sorting: null, parked: false, filter: '' }
+/** The most played first. */
+const FIRST_SORTING: Sorting<PoolColumn> = { column: 'games', descending: true }
 
 /** What the choice in a row can say. Null is the app's own sorting. */
 export type StatusChoice = PoolStatus | 'learning' | null
@@ -48,7 +51,9 @@ interface Props extends Pick<PoolNumbers, 'rows' | 'average'> {
 export function MyChampions({ rows, average, role, view, onView, onChampion, onRate, onStatus, onAdd, attempt, locale }: Props) {
   const { t } = useTranslation()
   const now = useNow()
-  const { sorting, filter } = view
+  const { filter } = view
+  const by = sortedBy(view.sorting, (sorting) => onView({ ...view, sorting }), FIRST_SORTING)
+  const sorting = by.sorting!
   const wanted = plain(filter)
   // spec: POOL-013.S2
   const parked = view.parked || wanted !== ''
@@ -57,7 +62,7 @@ export function MyChampions({ rows, average, role, view, onView, onChampion, onR
   const shown = sortPool(listed, sorting.column, sorting.descending)
 
   const heading = (column: PoolColumn, text: string, meaning?: string, className = 'number') => (
-    <SortHeading rising={column === 'name' || column === 'role'} {...{ column, text, meaning, className, sorting }} onSort={(next) => onView({ ...view, sorting: next })} />
+    <SortHeading rising={column === 'name' || column === 'role'} {...by} {...{ column, text, meaning, className }} />
   )
   const line = (row: PoolRow) => (
     <tr key={row.champion.id}>

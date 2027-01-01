@@ -8,6 +8,9 @@
   padding-block: calc(var(--behind) + 8px) 10px;
   container-type: inline-size;
 }
+.hero:has(> .profileName) > .workFirst {
+  margin-top: 4px;
+}
 .workFirst {
   max-width: 1640px;
 }
