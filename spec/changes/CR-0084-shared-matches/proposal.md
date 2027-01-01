@@ -1,6 +1,6 @@
 # CR-0084 Matches and ranks for all
 
-- **Type:** baseline · **Status:** approved · **Opened:** 2027-01-01
+- **Type:** baseline · **Status:** in-progress · **Opened:** 2027-01-01
 - **Intent:** A match that one of us has loaded from Riot is there for everybody.
 
 ## Why

@@ -37,13 +37,16 @@
 
 ## The exchange
 
-1. Send what is new here: matches, links, accounts, requests.
-2. Take what was added or changed there since the last time, page by page.
+1. Take the matches that were added there since the last time, page by page, and then the looks at the accounts: a look says that all matches up to it are here.
+2. Give the matches that are new here, and then the looks.
+
+Before a step that asks Riot, the app takes what the others have, if the last exchange is ten minutes old or somebody was added. So nothing is loaded twice (TEAM-004.S2).
 
 **The place** up to which an app has everything is the oldest transaction that was still running when the exchange began (`pg_snapshot_xmin`): everything before it is finished and can be seen*. The next exchange asks for all rows whose `changed` is at this place or after it, sorted by `changed` and key. What is there already in the same version is skipped. So a slow writer is never missed, and a changed row comes again.
 
 - The place is noted only after the rows are stored here, together with the random number of the database. If that differs, or the place lies ahead of the database, the app starts from zero and keeps what it has.
 - Steps are small (a few hundred matches), so that the app stays fast and a pause takes effect at once (NFR-PERF-001). Everything read is checked against its form before it is stored (TEAM-013.S4).
+- A copy that cannot be read is noted, and the next app that has the match gives a second one. The first copy that can be read counts.
 - Every app gives up on a lock after a few seconds and tries again at the next exchange.
 
 **Requests:** taking one is a single change, "mine for ten minutes", which the database refuses while somebody else has it; only whoever has it can say that it is done. Whoever works on it renews that; if the app is closed, it is free again after ten minutes. So two apps never load the same account (TEAM-006.S3).
