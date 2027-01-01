@@ -737,3 +737,41 @@ export const aiAsk = sqliteTable('ai_ask', {
   asked: text('asked').notNull(),
   question: text('question').notNull(),
 })
+
+/**
+ * spec: TEAM-004 — how far this app and the shared database are. One row at most, with the ID `shared`. This table and the
+ * three below are emptied when the database is another one: then everything is given and taken again.
+ */
+export const sharedState = sqliteTable('shared_state', {
+  ...base,
+  /** The random number of the database. */
+  databaseId: text('database_id').notNull(),
+  exchangedAt: integer('exchanged_at'),
+})
+
+/**
+ * An account here and its row there. Without a reference, like the next two: an account that nobody needs any more is deleted
+ * without asking here, and the next exchange tidies up.
+ */
+export const sharedAccount = sqliteTable('shared_account', {
+  accountId: text('account_id').primaryKey(),
+  sharedId: text('shared_id').notNull().unique(),
+  /** The number of the transaction there from which on its matches were not taken yet. */
+  place: text('place').notNull().default('0'),
+  /** `checkedAt` of the newest look that both know. */
+  lookAt: integer('look_at'),
+})
+
+/** What of a match is known to be there. */
+export const sharedPart = sqliteTable(
+  'shared_part',
+  { riotMatchId: text('riot_match_id').notNull(), part: text('part').$type<'match' | 'course' | 'kills'>().notNull() },
+  (t) => [primaryKey({ columns: [t.riotMatchId, t.part] })],
+)
+
+/** Of which accounts it is known there that they were in a match. */
+export const sharedSeat = sqliteTable(
+  'shared_seat',
+  { riotMatchId: text('riot_match_id').notNull(), accountId: text('account_id').notNull() },
+  (t) => [primaryKey({ columns: [t.riotMatchId, t.accountId] })],
+)

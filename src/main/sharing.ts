@@ -5,7 +5,7 @@ import { makeCode, readCode, readOwnerLogin, type Access } from '../core/activat
 import { codeName, type CodeFor, type CodeProblem, type CodeResult, type MadeCode, type OwnerPage, type OwnerProblem, type OwnerResult, type Sharing, type SharingProblem } from '../core/sharing'
 import type { Problem } from '../core/types'
 import { blockLogin, makeLogin, newPassword, unblockLogin } from '../data/shared/logins'
-import { isOwner, noteSeen, people, whoAmI, type CodeAccount } from '../data/shared/people'
+import { isOwner, noteSeen, people, whoAmI, type CodeAccount, type Me } from '../data/shared/people'
 import { codeOf, type Connect, type Connection } from '../data/shared/sql'
 import { STEPS } from '../data/shared/tables'
 import { tryCode } from '../data/shared/trial'
@@ -55,6 +55,17 @@ function faultOf(error: unknown): Fault {
 /** The words that the sources already have. */
 const AS_SOURCE: Record<SharingProblem, Problem> = { blocked: 'rejected', offline: 'offline', newerDatabase: 'unexpected', olderDatabase: 'unexpected', unexpected: 'unexpected' }
 
+/** A connection with a code that was accepted, by an app that fits the tables. */
+export interface SharedSession {
+  db: Connection
+  /** A new one means that nothing of what was given and taken before counts any more. */
+  databaseId: string
+  /** For whom the code of this app was made. */
+  me: Me
+}
+/** Gives and takes. `goOn` is false when the app is about to close or another code was entered: then it ends between two steps. */
+export type Exchange = (session: SharedSession, goOn: () => boolean) => Promise<void>
+
 export function createSharing({ store, codes, connect, clock, version, adopt, changed }: Parts) {
   let problem: SharingProblem | null = null
   let lastAt: number | null = null
@@ -85,7 +96,7 @@ export function createSharing({ store, codes, connect, clock, version, adopt, ch
     const me = await whoAmI(db)
     if (me === null) return { ok: false, reason: 'refused' } as const
     await noteSeen(db, version)
-    return { ok: true, me } as const
+    return { ok: true, session: { db, databaseId: meta.databaseId, me } } as const
   }
 
   async function note(next: SharingProblem | null): Promise<void> {
@@ -96,8 +107,11 @@ export function createSharing({ store, codes, connect, clock, version, adopt, ch
     } else await store.recordError('shared', clock.now(), AS_SOURCE[next])
   }
 
-  /** Does nothing without a code, and with one that was blocked. spec: TEAM-001.S3, TEAM-001.S5 */
-  function check(again = false): Promise<void> {
+  /**
+   * Looks whether the code still works, and then gives and takes. Does nothing without a code, and with one that was blocked.
+   * One at a time: whoever asks meanwhile waits for the one that is running. spec: TEAM-001.S3, TEAM-001.S5
+   */
+  function check(again = false, exchange?: Exchange): Promise<void> {
     const kept = codes.load()
     if (kept === null || stopped) return Promise.resolve()
     if (kept.blocked && !again) {
@@ -109,7 +123,12 @@ export function createSharing({ store, codes, connect, clock, version, adopt, ch
     checking = (async () => {
       let found: SharingProblem | null
       try {
-        const answer = await use(kept.access, greet)
+        const goOn = () => mine === round && !stopped
+        const answer = await use(kept.access, async (db) => {
+          const answer = await greet(db)
+          if (answer.ok && goOn()) await exchange?.(answer.session, goOn)
+          return answer
+        })
         found = answer.ok ? null : answer.reason === 'refused' ? 'blocked' : answer.reason === 'noTables' ? 'unexpected' : answer.reason
       } catch (error) {
         const fault = faultOf(error)
@@ -253,7 +272,7 @@ export function createSharing({ store, codes, connect, clock, version, adopt, ch
         return no(fault)
       }
       if (!answer.ok) return no(answer.reason)
-      const { name, accounts } = answer.me
+      const { name, accounts } = answer.session.me
       if (!codes.save(input, name, clock.now())) return no('notStored')
       round++
       await note(null)
