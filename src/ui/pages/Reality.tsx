@@ -4,6 +4,7 @@ import { comparisonsOf, durationParts, isDuration, sentenceOf, type RealityCheck
 import type { PageProps } from '../PageBar'
 import { PageName } from '../PageName'
 import { PageSymbol } from '../PageSymbol'
+import { stays } from '../stays'
 import { count, date, dateTime, wholeNumber } from '../time'
 import { useAnswer } from '../useAnswer'
 
@@ -15,7 +16,7 @@ export function Reality({ accounts, sync, locale, onAdd }: Pick<PageProps, 'acco
   const { games, result } = check
   return (
     <div className="reality">
-      <header className="bar">
+      <header ref={stays} className="bar">
         <div className="top">
           <PageName page="reality" />
           {result && (

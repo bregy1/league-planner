@@ -9,7 +9,7 @@
   white-space: nowrap;
 }
 .teams-box {
-  scroll-margin-top: 57px;
+  scroll-margin-top: 10px;
 }
 /* The headings may take two lines when it gets narrow. */
 .panel.flush.teams-box > header {

@@ -8,6 +8,7 @@ import { PageName } from './PageName'
 import { PeriodChoice, SeasonOffer } from './Period'
 import type { Page } from './Shell'
 import { progress } from './SyncStatus'
+import { stays } from './stays'
 import { count, date } from './time'
 import { useAnswer } from './useAnswer'
 
@@ -104,8 +105,8 @@ export function PageBar(props: Props) {
   }, [])
   return (
     <>
-      <header className={children ? 'hero' : 'bar'}>
-        {children && picture && <Artwork key={picture.id} champion={picture} attempt={pictureAttempt(status, sync)} />}
+      {/* Beside the picture and not in it, so that it stays when the picture is gone. spec: SET-033.S5 */}
+      <header ref={stays} className={children ? 'bar over' : 'bar'}>
         <div className="top">
           <PageName {...{ page, name, inside, onBack, heading }} />
           {beside}
@@ -142,8 +143,13 @@ export function PageBar(props: Props) {
             {ownFilter}
           </div>
         </div>
-        {children}
       </header>
+      {children && (
+        <div className="hero">
+          {picture && <Artwork key={picture.id} champion={picture} attempt={pictureAttempt(status, sync)} />}
+          {children}
+        </div>
+      )}
       {tabs}
       {dated && <SeasonOffer {...period} player={of?.player ?? ''} />}
     </>

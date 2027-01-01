@@ -266,7 +266,7 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 every page works by key
   await page.keyboard.press('Enter')
   await page.getByRole('button', { name: 'Replace' }).focus()
   await page.keyboard.press('Enter')
-  await expect(page.getByLabel('Riot key')).toBeFocused()
+  await expect(page.getByLabel('Riot key', { exact: true })).toBeFocused()
   riot.down = true
   await page.keyboard.type(GOOD_KEY)
   await page.keyboard.press('Enter')
@@ -386,7 +386,7 @@ for (const sizes of [WIDE, NARROW]) test(`the pages fit into the window: ${sizes
 async function contrastOnPicture(page: Page) {
   const texts = await page.evaluate(() => {
     const found: { text: string; color: string; x: number; y: number; width: number; height: number }[] = []
-    for (const element of document.querySelectorAll<HTMLElement>('.hero *')) {
+    for (const element of document.querySelectorAll<HTMLElement>('.bar.over *, .hero *')) {
       const nodes = [...element.childNodes].filter((child) => child.nodeType === 3 && child.textContent!.trim())
       if (nodes.length === 0 || element.closest('select') || !element.checkVisibility()) continue
       const range = document.createRange()
@@ -397,7 +397,7 @@ async function contrastOnPicture(page: Page) {
       // Above and below the letters there is room, into which the frame of a label can reach.
       found.push({ text: element.textContent!, color: getComputedStyle(element).color, x, y: y + 1, width, height: height - 2 })
     }
-    for (const element of document.querySelectorAll<HTMLElement>('.hero *')) element.style.color = 'transparent'
+    for (const element of document.querySelectorAll<HTMLElement>('.bar.over *, .hero *')) element.style.color = 'transparent'
     return found
   })
   const picture = (await page.screenshot({ scale: 'css' })).toString('base64')
@@ -420,7 +420,7 @@ async function contrastOnPicture(page: Page) {
       })
       // Beside the texts the picture itself must be there, or this test would prove nothing.
       const right = canvas.getImageData(image.width - 60, 70, 1, 1).data
-      for (const element of document.querySelectorAll<HTMLElement>('.hero *')) element.style.color = ''
+      for (const element of document.querySelectorAll<HTMLElement>('.bar.over *, .hero *')) element.style.color = ''
       return { result, picture: light([right[0]!, right[1]!, right[2]!]) }
     },
     [picture, texts] as const,

@@ -10,6 +10,7 @@ import { OwnAiSettings } from '../OwnAi'
 import { PageName } from '../PageName'
 import { Scroll } from '../Scroll'
 import { SortHeading, useSorting } from '../SortHeading'
+import { stays } from '../stays'
 import { StorageFolder } from '../StorageFolder'
 import { dateTime } from '../time'
 import { UpdateSettings } from '../Updates'
@@ -71,7 +72,7 @@ export function Settings({ keyEnd, keyRejected, alwaysAskKey, at, onArrived, sou
   const time = (at: number | null) => (at === null ? t('source.none') : dateTime(locale, at))
   return (
     <>
-      <header className="bar">
+      <header ref={stays} className="bar">
         <div className="top">
           <PageName page="settings" />
         </div>

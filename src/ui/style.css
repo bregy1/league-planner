@@ -396,6 +396,10 @@ dialog h2 {
   position: relative;
   grid-area: page;
   overflow: auto;
+  /* What gets the focus is not hidden behind what stays. spec: SCOUT-052.S5 */
+  scroll-padding-top: var(--stays, 0px);
+  /* How much of a picture is behind the head. */
+  --behind: 48px;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -404,23 +408,38 @@ dialog h2 {
 .bar {
   position: sticky;
   /* Below the players that were opened. spec: SCOUT-052 */
-  top: var(--tabs, 0px);
+  top: var(--top, 0px);
   z-index: 1;
   margin: 0 -14px;
 }
+/* The tabs of a page stay instead. spec: SET-033.S1 */
+.bar:has(~ :is(.an-bar, .queueTabs, .strengthsBar)) {
+  position: relative;
+}
+/* Its lists open over the picture and over the tabs. */
+.bar.over {
+  z-index: 4;
+}
 /* Where am I? spec: SET-012 */
-.bar,
-.hero > .top {
+.bar {
   padding: 4px 14px;
   background: linear-gradient(90deg, var(--page-ground), transparent 62%) var(--ground);
   border-bottom: 2px solid var(--page);
   box-shadow: inset 4px 0 var(--page);
 }
-/* Over the picture. */
-.hero > .top {
-  margin: 0 -14px;
+/* Over the picture, and no longer see-through once the picture has gone. spec: SET-033.S5 */
+.bar.over {
+  --ground: #0b0d18;
   min-height: 48px;
   background-color: transparent;
+  animation: covered linear both;
+  animation-timeline: scroll(nearest);
+  animation-range: 0 120px;
+}
+@keyframes covered {
+  to {
+    background-color: var(--ground);
+  }
 }
 .pageName {
   display: flex;
@@ -476,8 +495,9 @@ h1:focus-visible {
   justify-content: space-between;
   gap: 24px;
   min-height: 206px;
-  margin: 0 -14px;
-  padding: 0 14px 16px;
+  /* It begins behind the head. */
+  margin: calc(-14px - var(--behind, 48px)) -14px 0;
+  padding: calc(var(--behind, 48px) + 24px) 14px 16px;
   overflow: hidden;
   background: var(--ground);
 }
@@ -496,11 +516,13 @@ h1:focus-visible {
   mask-composite: intersect;
 }
 /* Invisible on the ground, and on a bright picture it keeps the text readable. */
+.bar.over .hint,
 .hero .hint,
 .big > * {
   background: rgb(11 13 24 / 0.72);
   box-shadow: 0 0 8px 4px rgb(11 13 24 / 0.72);
 }
+.bar.over .hint,
 .hero .hint {
   /* So that the edge of the text is covered as well. */
   margin: -2px -4px;
@@ -639,7 +661,7 @@ h1:focus-visible {
 }
 /* Clear of the title bar, which stays at the top. spec: SET-005.S5 */
 .toView {
-  scroll-margin-top: 60px;
+  scroll-margin-top: 12px;
 }
 /* A long name of a team ends in dots; the whole one is read out. */
 .fetching .what {
@@ -1709,7 +1731,7 @@ h3 {
 /* Stays beside a long list. */
 .aside {
   position: sticky;
-  top: calc(14px + var(--tabs, 0px));
+  top: calc(14px + var(--stays, 0px));
   min-width: 0;
 }
 .choosable {
@@ -2151,7 +2173,7 @@ tbody tr:last-child > * {
     box-shadow: 0 -8px 14px var(--ground);
   }
   .choosable button {
-    scroll-margin-block: 60px 300px;
+    scroll-margin-block: 10px 300px;
   }
 }
 @media (max-width: 1100px) {

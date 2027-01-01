@@ -4,6 +4,7 @@
   z-index: 2;
   gap: 10px;
   justify-content: flex-start;
+  padding-top: calc(var(--behind) + 10px);
   overflow: visible;
 }
 [data-page='blind'] .hero > .blindSetup {

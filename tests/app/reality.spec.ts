@@ -126,7 +126,7 @@ test('@spec REAL-001.S7 it works without internet and with a key that has ended,
   const { riot, page, stop } = await withGames([game(), game()])
   riot.keys.clear()
   await page.getByRole('button', { name: 'Update' }).click()
-  await expect(page.getByText('Your Riot key has ended')).toBeVisible()
+  await expect(page.getByText('No valid Riot key, only stored data')).toBeVisible()
   riot.offline = true
   const asked = riot.requests.length
   await open(page)
@@ -187,11 +187,11 @@ test('@spec REAL-001.S2 REAL-001.S9 REAL-002.S3 REAL-002.S6 REAL-002.S7 REAL-003
   await whose('Buche and Linde')
   await expect(total).toHaveText('55 minutes')
   await tick(again.page, ['Linde'])
-  await expect(again.page.locator('.what')).toHaveText('No ticked account has a game in this result.')
+  await expect(again.page.getByRole('main').locator('.what')).toHaveText('No ticked account has a game in this result.')
   await expect(again.page.locator('.total, .sum, .joke, .bar .hint')).toHaveCount(0)
   await expect(button(again.page)).toHaveText('Work it out again')
   await tick(again.page, [])
-  await expect(again.page.locator('.what')).toHaveText('Tick at least one account in the sidebar to see its numbers.')
+  await expect(again.page.getByRole('main').locator('.what')).toHaveText('Tick at least one account in the sidebar to see its numbers.')
   await expect(again.page.locator('.total, .sum')).toHaveCount(0)
   // The same ticks, the same sentences.
   await again.page.locator('.people header button').click()

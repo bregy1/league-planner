@@ -16,6 +16,7 @@ import { RoleSymbol } from '../RoleSymbol'
 import { Scroll } from '../Scroll'
 import type { TeamPage } from '../Shell'
 import { SortHeading, type Sorting } from '../SortHeading'
+import { stays } from '../stays'
 import type { OpenPlayer, TeamProps } from '../teams'
 import { count, day, wholeNumber } from '../time'
 import { useNow } from '../useNow'
@@ -63,7 +64,7 @@ export function Player({ page, open, onOpen, onBack, onClose, ...props }: Props)
   }, [title, role])
   return (
     <div className="comparison">
-      <header className="bar">
+      <header ref={stays} className="bar">
         <div className="top">
           <PageName {...{ page, heading, onBack }} inside={name} />
         </div>

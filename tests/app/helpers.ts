@@ -1,5 +1,5 @@
 import { _electron, expect, type ElectronApplication, type Page } from '@playwright/test'
-import { mkdtempSync, readdirSync } from 'node:fs'
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -97,6 +97,18 @@ async function startGuard() {
   return { contacted, url, close: () => server.close() }
 }
 
+/** What Chromium builds anew at the next start. Left until the end of the run, it filled a disk with 16 GB. */
+const CACHES = ['Cache', 'Code Cache', 'GPUCache', 'GrShaderCache', 'ShaderCache', 'GraphiteDawnCache', 'DawnGraphiteCache', 'DawnWebGPUCache', 'GPUPersistentCache']
+function emptyCaches(folder: string) {
+  for (const name of CACHES) {
+    try {
+      rmSync(join(folder, name), { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+    } catch {
+      // Still held by the app that has just ended: it goes with the whole folder at the end of the run.
+    }
+  }
+}
+
 /** Without `riotUrl` the app uses the real addresses, which the guard refuses. `switches`: for Chromium. */
 export async function launch(folder: string, riotUrl?: string, more: Record<string, string> = {}, switches: string[] = []): Promise<Running> {
   const guard = await startGuard()
@@ -123,6 +135,7 @@ export async function launch(folder: string, riotUrl?: string, more: Record<stri
   async function stop(asked: string[] = []) {
     await app.close().catch(() => {})
     guard.close()
+    emptyCaches(folder)
     expect([...guard.contacted].filter((address) => ![...KNOWN, ...asked].includes(address))).toEqual([])
     expect(output.filter((line) => /PAGE ERROR|Refused to|Uncaught|Unhandled|RGAPI/.test(line))).toEqual([])
   }

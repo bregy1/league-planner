@@ -165,7 +165,7 @@ test('@spec STAT-033.S2 STAT-033.S3 STAT-033.S4 STAT-033.S5 STAT-033.S6 STAT-030
   // The one who has not played yet counts with the old one.
   await tick(page, 'Birke').check()
   await expect(highest(page)).toContainText('Diamond IV · 2026')
-  await expect(past(page)).toHaveCount(0)
+  await expect(past(page).getByRole('listitem')).toHaveText([/^2026Diamond II/])
   await tick(page, 'Birke').uncheck()
   await toPage(page, 'Team', 'Teams')
   await teamRow(page, 'Alpenfalken').click()

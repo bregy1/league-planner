@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { scoreOf, type Fixture } from '../../core/fixture'
 import { PageName } from '../PageName'
 import { PageSymbol } from '../PageSymbol'
+import { stays } from '../stays'
 import { count, wholeNumber } from '../time'
 import { AskOnce } from './AskOnce'
 import { RemoveGame } from './RemoveGame'
@@ -37,7 +38,7 @@ export function Head({ fixture, number, title, onList, onGame, canMove, onAdd, o
   const name = matchName(t, i18n.language, fixture)
   const { won, lost } = scoreOf(fixture)
   return (
-    <header className="bar">
+    <header ref={stays} className="bar">
       <div className="top">
         <PageName page="matches" inside={t('match.title', { name: team.name })} onBack={onList} heading={title} />
         {isLive && <span className="liveTag">{t('live.mark')}</span>}

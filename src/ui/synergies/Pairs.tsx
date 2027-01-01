@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { PAGE, type ChosenPair } from '../../core/synergy'
 import { Choice } from '../Choice'
 import { HeldMark } from '../HeldMark'
+import { stays } from '../stays'
 import { decimal, wholeNumber } from '../time'
 import { useAnswer } from '../useAnswer'
 import { WinRate } from '../WinRate'
@@ -20,7 +21,7 @@ export function Pairs(props: Shared) {
   const laneName = lane.split('+').map((role) => t(`role.${role}`)).join(' + ')
   return (
     <>
-      <div className="synFilters">
+      <div ref={stays} className="synFilters stays">
         <Filters view={view} onView={onView} />
         <Choice
           label={t('syn.with')}

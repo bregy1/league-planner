@@ -4,6 +4,7 @@ import { TOPICS, type Topic as Id } from '../../core/maths'
 import { Topic } from '../maths/Topic'
 import { pictureAttempt } from '../PageBar'
 import { PageName } from '../PageName'
+import { stays } from '../stays'
 import type { TeamProps } from '../teams'
 
 /** The topic chosen last stays so while the app runs. spec: SET-018.S1 */
@@ -15,7 +16,7 @@ export function Maths({ status, sync, locale }: TeamProps) {
   const [topic, setTopic] = useState(lastChosen)
   return (
     <>
-      <header className="bar">
+      <header ref={stays} className="bar">
         <div className="top">
           <PageName page="maths" />
           <p className="hint">{t('maths.about')}</p>

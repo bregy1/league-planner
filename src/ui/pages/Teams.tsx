@@ -8,6 +8,7 @@ import { Dialog } from '../Dialog'
 import { gameToOpen } from '../matches/MatchList'
 import { pictureAttempt } from '../PageBar'
 import { PageName } from '../PageName'
+import { stays } from '../stays'
 import { comparedWith, profileOf, strengthsOf, type TeamProps } from '../teams'
 import { draftOf, editingOf, isChanged, newDraft, useEditing, type Draft } from '../teams/draft'
 import { OpenTeam } from '../teams/OpenTeam'
@@ -154,7 +155,7 @@ function AllTeams({ status, sync, locale, view, onView, onPage, asked, page }: A
   }
   return (
     <>
-      <header className="bar">
+      <header ref={stays} className="bar">
         <div className="top">
           <PageName page="teams" heading={title} />
           <p className="hint">{t('teams.about')}</p>

@@ -5,6 +5,7 @@ import { dayOf } from '../../core/team'
 import { isFocusLost } from '../comparison/focus'
 import { pictureAttempt } from '../PageBar'
 import { PageName } from '../PageName'
+import { stays } from '../stays'
 import type { TeamProps } from '../teams'
 import { useAnswer } from '../useAnswer'
 import { useNow } from '../useNow'
@@ -81,7 +82,7 @@ export function MatchList({ status, sync, locale, view, onView, onPage }: TeamPr
   const fixtures = page.fixtures.filter(({ id }) => !deleted.includes(id))
   return (
     <>
-      <header className="bar">
+      <header ref={stays} className="bar">
         <div className="top">
           <PageName page="matches" heading={title} />
           <p className="hint">{t('matches.about')}</p>

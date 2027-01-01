@@ -8,6 +8,7 @@ import { PageBar, pictureAttempt, type OfProfile, type OpensChampions, type Page
 import { CombinedMark } from '../profile/Combined'
 import { panelOf, QueueTabs } from '../profile/QueueTabs'
 import { RoleDrawing } from '../RoleSymbol'
+import { stays } from '../stays'
 import { Against } from '../strengths/Against'
 import { Compared } from '../strengths/Compared'
 import { First } from '../strengths/First'
@@ -80,7 +81,7 @@ export function Strengths({ profile, onCounter, ...page }: Props) {
         filterBy={['period']}
         tabs={
           ticked.length > 0 && (
-            <div className="strengthsBar">
+            <div ref={stays} className="strengthsBar">
               <QueueTabs id={tabs} games={data.byQueue} {...{ queue: filters.queue, locale }} onQueue={(queue: QueueName | null) => filter({ ...filters, queue })} />
               <Roles roles={data.roles} chosen={role} locale={locale} onRole={(next) => onFilters({ ...filters, role: next })} />
             </div>

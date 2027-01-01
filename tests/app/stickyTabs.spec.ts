@@ -26,6 +26,12 @@ const start = () =>
       { kind: 'enemy', name: 'Alpenfalken', inDays: 3, players: five(THEM) },
     ]),
   )
+/** The places of the heads of the lists in the part "Champions", below the filters. */
+const heads = (page: Page) =>
+  page.evaluate(() => {
+    const line = document.querySelector('.an-tools')!.getBoundingClientRect().bottom
+    return [...document.querySelectorAll('.an-pool > section > header')].map((head) => Math.round(head.getBoundingClientRect().top - line))
+  })
 async function shot(page: Page, name: string) {
   if (process.env.LTP_SHOTS) await page.screenshot({ path: `${process.env.LTP_SHOTS}/${name}.png` })
 }
@@ -93,6 +99,44 @@ test('@spec SCOUT-052.S1 SCOUT-052.S2 SCOUT-052.S4 SCOUT-052.S5 SCOUT-052.S6 pla
   await scrollDown(page)
   await atTop(page, '.tabRow')
   await expect(parts(page)).not.toBeInViewport()
+  await stop()
+})
+
+test('@spec SET-033.S1 SET-033.S2 SET-033.S4 SET-033.S6 what steers a page stays at the top, whatever it is', async () => {
+  test.setTimeout(90_000)
+  const { app, page, stop } = await start()
+  await resize(app, 1366, 620)
+  await openAnalysis(page, 'pool', 'Alpenfalken')
+  for (const width of [1366, 960, 800]) {
+    await resize(app, width, 620)
+    // Into the lists, however many lines stand above them.
+    await page.locator('.page').evaluate((frame) => {
+      frame.scrollTo({ top: 0 })
+      frame.scrollTo({ top: document.querySelector('.an-pool > section')!.getBoundingClientRect().top })
+    })
+    await atTop(page, '.an-bar', '.an-tools')
+    // Whose list each of them is, as far as the list is still there.
+    expect((await heads(page))[0], `at ${width}`).toBe(0)
+    expect(await cutOff(page), `at ${width}`).toEqual([])
+    await shot(page, `sticky-champions-${width}`)
+  }
+  // The side is changed from down there.
+  const side = page.getByRole('group', { name: say('can.side') })
+  await side.getByRole('button').nth(1).click()
+  await expect(side.getByRole('button').nth(1)).toHaveAttribute('aria-pressed', 'true')
+
+  // With a large zoom the filters scroll away.
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.setZoomFactor(1.5))
+  await expect.poll(() => page.evaluate(() => innerHeight)).toBeLessThan(480)
+  await scrollDown(page)
+  await expect(side).not.toBeInViewport()
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.setZoomFactor(1))
+
+  // A page without tabs keeps its head.
+  await resize(app, 960, 620)
+  await openTeamPage(page, 'Maths')
+  await scrollDown(page)
+  await atTop(page, '.bar')
   await stop()
 })
 

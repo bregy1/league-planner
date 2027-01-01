@@ -8,6 +8,7 @@ import { HeldMark } from '../HeldMark'
 import { counteredShare, points, record } from '../matches/words'
 import { RoleSymbol } from '../RoleSymbol'
 import { PlayerSmurfLabel } from '../Smurf'
+import { stays } from '../stays'
 import { POOL_FILTERS, type PoolFilter } from '../teams'
 import { count } from '../time'
 import { Points } from '../values'
@@ -39,7 +40,7 @@ export function Pool({ page, team: chosen, onTeam, filter, onFilter, onOpen, att
   const order = !foe ? t('can.order.alone') : foe.own ? t('can.order.us') : t('can.order', { name: foe.name })
   return (
     <>
-      <div className="an-tools">
+      <div ref={stays} className="an-tools stays">
         {!isAlone && (
           <div className="choice" role="group" aria-label={t('can.side')}>
             {([0, 1] as const).map((i) => (

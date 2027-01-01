@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { ALL_CHAMPIONS, type FakePlayer, type GameOptions } from '../fakeRiot'
 import { addAccount, enterKey, firstKey, GOOD_KEY, launch, newFolder, startFakeRiot, updated, type Running } from './helpers'
 import { seed, seedPublic } from './seed'
-import { cutOff, resize, say, shoot, showGerman, TEXTS, choosePeriod, periodButton, queueTab } from './teamSeed'
+import { atTop, cutOff, resize, say, scrollDown, shoot, showGerman, TEXTS, choosePeriod, periodButton, queueTab } from './teamSeed'
 
 const [AHRI, DARIUS, LEE, THRESH, JINX, YASUO, ZED, LUX, LEONA, SYNDRA, VIKTOR] = [103, 122, 64, 412, 222, 157, 238, 99, 89, 134, 112]
 const HOUR = 3_600_000
@@ -817,7 +817,7 @@ test('@spec POOL-011.S1 POOL-011.S2 POOL-011.S4 POOL-011.S5 POOL-011.S7 POOL-011
   await shoot(app, page, 'pool-add-de')
 })
 
-test('@spec POOL-013.S1 POOL-013.S2 POOL-013.S3 POOL-013.S4 POOL-013.S5 POOL-013.S6 my champions are filtered by name, and can be changed meanwhile', async () => {
+test('@spec POOL-013.S1 POOL-013.S2 POOL-013.S3 POOL-013.S4 POOL-013.S5 POOL-013.S6 SET-033.S1 SET-033.S5 my champions are filtered by name, and can be changed meanwhile', async () => {
   const { players, games } = mixed()
   const { app, page } = await withStored(players, games)
   const names = mine(page).locator('tbody tr:not(.divider) th')
@@ -846,6 +846,18 @@ test('@spec POOL-013.S1 POOL-013.S2 POOL-013.S3 POOL-013.S4 POOL-013.S5 POOL-013
   await expect(filter).toHaveValue('')
   await expect(names).toHaveText(all.filter((name) => name !== 'Ahri'))
   await expect(mine(page).getByRole('button', { name: 'Show', exact: true })).toBeVisible()
+
+  // spec: SET-033 — the head with the choice of the role stays. Over the picture it lets it through, further down nothing.
+  await resize(app, 960, 620)
+  const ground = () => page.locator('.bar.over').evaluate((head) => getComputedStyle(head).backgroundColor)
+  await page.locator('.page').evaluate((frame) => frame.scrollTo({ top: 0 }))
+  await expect.poll(ground).toMatch(/, 0\)$/)
+  const picture = await page.evaluate(() => document.querySelector('.hero')!.getBoundingClientRect().top - document.querySelector('.bar.over')!.getBoundingClientRect().top)
+  expect(Math.round(picture)).toBe(0)
+  await scrollDown(page)
+  await atTop(page, '.bar.over')
+  await expect.poll(ground).toBe('rgb(11, 13, 24)')
+  await expect(page.getByRole('combobox', { name: 'Role', exact: true })).toBeInViewport()
 })
 
 test('@spec POOL-012.S1 POOL-012.S4 POOL-012.S5 "Bad at it" is a choice like the others, with a group of its own after Playing', async () => {

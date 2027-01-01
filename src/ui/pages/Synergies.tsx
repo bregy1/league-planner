@@ -5,6 +5,7 @@ import type { LabelsPage } from '../../core/types'
 import { pictureAttempt } from '../PageBar'
 import { PageName } from '../PageName'
 import { Parts } from '../Parts'
+import { stays } from '../stays'
 import { Answers } from '../synergies/Answers'
 import { Pairs } from '../synergies/Pairs'
 import { Players } from '../synergies/Players'
@@ -22,7 +23,7 @@ export function Synergies({ status, sync, locale, onPage, onCounter }: TeamProps
   const shared = labels && { view, onView, locale, labels, attempt: pictureAttempt(status, sync), changes: status }
   return (
     <>
-      <header className="bar">
+      <header ref={stays} className="bar">
         <div className="top">
           <PageName page="synergies" />
           <p className="hint">{t('syn.about')}</p>

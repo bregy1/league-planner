@@ -24,6 +24,7 @@ import { PlayerResults } from '../OwnResults'
 import { pictureAttempt } from '../PageBar'
 import { PageName } from '../PageName'
 import { Parts } from '../Parts'
+import { stays } from '../stays'
 import { PARTS, type Marked, type Order, type Part, type Side, type TeamProps } from '../teams'
 import { ago, count } from '../time'
 import { Tip } from '../Tip'
@@ -131,7 +132,7 @@ function Overview({ status, sync, locale, view, onView, onPage, onSettings, choi
   const props = { onOpen: open, attempt, locale }
   return (
     <div className="comparison" onFocus={({ target }) => (held.current = target.id || null)} onBlur={() => (held.current = null)}>
-      <header className="bar">
+      <header ref={stays} className="bar">
         <div className="top">
           <PageName page="facts" heading={heading} />
           <span className="hint">{t('ana.before')}</span>
