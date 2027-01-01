@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { createReadStream, existsSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { copyFile, mkdir, open, readdir, rename, rm, rmdir, writeFile } from 'node:fs/promises'
-import { basename, isAbsolute, join, relative } from 'node:path'
+import { basename, dirname, isAbsolute, join, relative } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { z } from 'zod'
 import type { DataProblem, FolderAction, FolderChoice, FolderResult } from '../core/types'
@@ -16,6 +16,16 @@ const PICTURES = 'pictures'
 const PICTURE = /^(\d+(\.png|-artwork\.jpg)|icon-\d+\.png)$/
 
 export const dataFile = (folder: string) => join(folder, DATA)
+
+export const SIDES = ['-wal', '-shm', '-journal']
+/** spec: SET-027.S3 */
+export const beforeRestore = (data: string) => join(dirname(data), 'planner-before-restore.sqlite')
+/** The data of before while it is not under its name yet: `part` may be half written, `held` is complete. */
+export const heldFiles = (data: string) => ({ part: `${beforeRestore(data)}.part`, held: `${beforeRestore(data)}.held` })
+/** The chosen file while it is looked at and converted, in the folder of the data. */
+export const STAGED = /^planner-restore-[0-9a-f-]{36}\.part(-wal|-shm|-journal)?$/
+/** A log with content holds what is not in its file yet. */
+export const hasLog = (file: string) => ['-wal', '-journal'].some((end) => (statSync(file + end, { throwIfNoEntry: false })?.size ?? 0) > 0)
 export const picturesFolder = (folder: string) => join(folder, PICTURES)
 
 /** On Windows this ignores upper and lower case. */
@@ -154,12 +164,26 @@ export const flush = (file: string) => open(file, 'r+').then((handle) => handle.
 
 type Copy = (from: string, to: string) => Promise<void>
 
-/** Copies everything and compares it. When something fails, it takes its copies away again. Returns the way back. */
-async function copyData(from: string, to: string, copy: Copy): Promise<() => Promise<void>> {
+/**
+ * What goes along of the data of before a file was brought back (SET-027.S3), and what stays. None of it takes the place of,
+ * or comes to stand beside, one that the other folder has already. spec: SET-010, A-334
+ */
+function earlier(from: string, to: string): { along: string[]; stays: boolean } {
+  const names = (folder: string) => [beforeRestore(dataFile(folder)), heldFiles(dataFile(folder)).held]
+  const here = names(from).filter((file) => existsSync(file))
+  const taken = names(to).some((file) => ['', ...SIDES].some((end) => existsSync(file + end)))
+  // With a log of its own, the file alone is not complete.
+  const along = taken ? [] : here.filter((file) => !hasLog(file))
+  return { along: along.map((file) => basename(file)), stays: along.length < here.length }
+}
+
+/** Copies everything and compares it. When something fails, it takes its copies away again. */
+async function copyData(from: string, to: string, copy: Copy) {
   // After closing, SQLite has put its log into the data file. If not, the copy would lack the newest matches.
   if (statSync(`${dataFile(from)}-wal`, { throwIfNoEntry: false })?.size) throw new StorageError('failed')
+  const before = earlier(from, to)
   // The data file last: without it, a folder does not count as holding data.
-  const files = [...(await picturesIn(from)).map((name) => join(PICTURES, name)), DATA].filter((file) => !existsSync(join(to, file)))
+  const files = [...(await picturesIn(from)).map((name) => join(PICTURES, name)), ...before.along, DATA].filter((file) => !existsSync(join(to, file)))
   // A name of its own, because a copy from a move that was cut off must not be overwritten.
   const suffix = `.${randomUUID()}.new`
   const copies: string[] = []
@@ -168,7 +192,7 @@ async function copyData(from: string, to: string, copy: Copy): Promise<() => Pro
     await removeEmpty(picturesFolder(to))
   }
   try {
-    if (files.length > 1) await mkdir(picturesFolder(to), { recursive: true })
+    if (files.some((file) => file.startsWith(PICTURES))) await mkdir(picturesFolder(to), { recursive: true })
     for (const file of files) {
       const target = join(to, file) + suffix
       copies.push(target)
@@ -182,20 +206,30 @@ async function copyData(from: string, to: string, copy: Copy): Promise<() => Pro
     }
     // Opening the data creates these.
     copies.push(`${dataFile(to)}-wal`, `${dataFile(to)}-shm`)
-    // Really on the disk under its name, not only in the memory of Windows, before the original is deleted.
-    await flush(dataFile(to))
-    return undo
+    // Really on the disk under their names, not only in the memory of Windows, before the originals are deleted.
+    for (const file of [...before.along, DATA]) await flush(join(to, file))
+    return { ...before, undo }
   } catch (error) {
     await undo()
     throw error
   }
 }
 
-/** Deletes the data of the app in a folder and nothing else. False when something could not be deleted. */
-async function removeData(folder: string, home: string): Promise<boolean> {
+/**
+ * Deletes the data of the app in a folder and nothing else; of the data of before only what went `along`. False when
+ * something could not be deleted.
+ */
+async function removeData(folder: string, home: string, along: string[]): Promise<boolean> {
   let complete = await attempt(() => deleteDataFile(folder))
   // spec: A-85 — the data is safe in the new folder.
   if (!(await attempt(() => rm(copyBeforeUpdate(dataFile(folder)), { force: true })))) complete = false
+  // Unfinished copies that a run left behind, with the data of others in them.
+  const part = basename(heldFiles(dataFile(folder)).part)
+  const unfinished = (await readdir(folder).catch(() => [])).filter((name) => name === part || STAGED.test(name))
+  const moved = along.flatMap((name) => ['', ...SIDES].map((end) => name + end))
+  for (const name of [...unfinished, ...moved]) {
+    if (!(await attempt(() => rm(join(folder, name), { force: true })))) complete = false
+  }
   const pictures = await picturesIn(folder, /^(\d+(\.png|-artwork\.jpg)|icon-\d+\.png)(\.new)?$/).catch(() => [])
   for (const name of pictures) {
     if (!(await attempt(() => rm(join(picturesFolder(folder), name), { force: true })))) complete = false
@@ -229,6 +263,8 @@ export async function changeFolder({ location, from, to, action, close, open, re
   /** What takes the new files away when a later step fails, the last one first. */
   const undo: (() => Promise<void>)[] = []
   let closed = false
+  /** What of the data of before went along with a move, and whether some of it stayed. */
+  let before = { along: [] as string[], stays: false }
   try {
     if (action !== 'use' && holdsData(to)) throw new StorageError('failed')
     if (action === 'move' && from === null) throw new StorageError('failed')
@@ -237,7 +273,11 @@ export async function changeFolder({ location, from, to, action, close, open, re
     await tryToWrite(to)
     closed = true
     await close()
-    if (action === 'move') undo.push(await copyData(from!, to, copy))
+    if (action === 'move') {
+      const copied = await copyData(from!, to, copy)
+      undo.push(copied.undo)
+      before = copied
+    }
     if (action === 'empty') undo.push(() => deleteDataFile(to))
     const problem = open(to, action === 'empty')
     if (problem !== null) throw new StorageError(problem)
@@ -248,6 +288,6 @@ export async function changeFolder({ location, from, to, action, close, open, re
     if (closed && from !== null) await attempt(reopen)
     return { ok: false, reason: reasonOf(error) }
   }
-  const complete = action !== 'move' || (await removeData(from!, location.home))
-  return { ok: true, leftOver: complete ? null : from }
+  const complete = action !== 'move' || (await removeData(from!, location.home, before.along))
+  return { ok: true, leftOver: complete && !before.stays ? null : from }
 }

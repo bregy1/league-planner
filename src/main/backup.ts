@@ -6,19 +6,7 @@ import { basename, dirname, join } from 'node:path'
 import type { BackupNumbers, BackupSide, DataProblem, RestoreProblem, RestoreResult, SaveResult } from '../core/types'
 import { examine, openStore, type Store } from '../data/store'
 import { logError, logWord } from './log'
-import { attempt, flush, hashOf, reasonOf, sameFolder, tryToWrite, whereIs } from './storage'
-
-const SIDES = ['-wal', '-shm', '-journal']
-/** The chosen file while it is looked at and converted, in the folder of the data. */
-const STAGED = /^planner-restore-[0-9a-f-]{36}\.part(-wal|-shm|-journal)?$/
-
-/** spec: SET-027.S3 */
-export const beforeRestore = (data: string) => join(dirname(data), 'planner-before-restore.sqlite')
-/** The data of before while it is not under its name yet: `part` may be half written, `held` is complete. */
-const heldFiles = (data: string) => ({ part: `${beforeRestore(data)}.part`, held: `${beforeRestore(data)}.held` })
-
-/** A log with content holds what is not in its file yet. */
-const hasLog = (file: string) => ['-wal', '-journal'].some((end) => (statSync(file + end, { throwIfNoEntry: false })?.size ?? 0) > 0)
+import { attempt, beforeRestore, flush, hashOf, hasLog, heldFiles, reasonOf, sameFolder, SIDES, STAGED, tryToWrite, whereIs } from './storage'
 
 const removeSides = async (file: string) => {
   for (const end of SIDES) await rm(file + end, { force: true })
