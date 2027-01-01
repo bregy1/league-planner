@@ -441,6 +441,8 @@ export interface ChosenPair extends PairRow {
   share: number
   chance: number
   answers: AnswerRow[]
+  /** For the answers: ours were asked for, and each has a champion the player of the app is bad at. So none is shown. spec: POOL-012.S7 */
+  onlyBad: boolean
   /** For each of the two: those of us in its role and what they did with it. */
   players: [PairPlayer[], PairPlayer[]]
 }
@@ -457,6 +459,8 @@ export interface PairsQuery {
 export interface PairsPage {
   rows: PairRow[]
   total: number
+  /** Ours were asked for, and each has a champion the player of the app is bad at. So none is shown. spec: POOL-012.S7 */
+  onlyBad: boolean
   /** Every champion that stands in a pair of these roles, by name. */
   champions: Champion[]
   luck: LuckCheck | null
@@ -478,6 +482,8 @@ export interface AnswersPage {
   choices: [Champion[], Champion[]]
   rows: AnswerRow[]
   total: number
+  /** Ours were asked for, and each has a champion the player of the app is bad at. So none is shown. spec: POOL-012.S7 */
+  onlyBad: boolean
   numbers: SynergyNumbers
 }
 

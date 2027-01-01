@@ -12,7 +12,7 @@ import { points, show } from '../values'
 import { HIGH, isHigh, isMany } from './marks'
 
 /** One row of a player: a champion that was played, or one that is known by its mastery only. */
-export type Row = { champion: ChampionUse['champion']; mastery: number | null; use: (ChampionUse & { held?: Held }) | null }
+export type Row = { champion: ChampionUse['champion']; mastery: number | null; use: ChampionUse | null; held?: Held }
 
 interface Props {
   row: Row
@@ -31,14 +31,14 @@ interface Props {
 }
 
 /** One champion of a player. spec: SCOUT-012.S1, SCOUT-012.S4, SCOUT-012.S9, SCOUT-012.S12, SCOUT-012.S14 */
-export function Use({ row: { champion, mastery, use }, byMastery, faded, twin, full, button, now, attempt, locale }: Props) {
+export function Use({ row: { champion, mastery, use, held }, byMastery, faded, twin, full, button, now, attempt, locale }: Props) {
   const { t } = useTranslation()
   const played = byMastery ? null : use
   const winRate = played && show(t, locale, 'winRate', played.winRate, 0)
   const games = played && t('stat.games', count(locale, played.games))
   const spoken = [
     champion.name,
-    use?.held && t(`pool.status.${use.held}`),
+    held && t(`pool.status.${held}`),
     use?.oneTrick && t('over.otp.spoken'),
     games,
     winRate && t('comparison.use.won', { share: winRate }),
@@ -59,7 +59,7 @@ export function Use({ row: { champion, mastery, use }, byMastery, faded, twin, f
         {use?.isNew && <b className="ov-tag">{t('comparison.mark.new')}</b>}
         {use?.both && <span className="ov-both">⇄</span>}
         {/* spec: POOL-012.S6 */}
-        <HeldMark held={use?.held} />
+        <HeldMark held={held} />
       </span>
       {full === undefined ? (
         <span className="ov-about">

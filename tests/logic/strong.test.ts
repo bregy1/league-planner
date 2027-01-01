@@ -168,6 +168,31 @@ it('@spec POOL-012.S6 a strong champion I am bad at is not named as one we play,
   expect((await strong({ ours: true })).pairs[0]).toMatchObject({ a: { id: JINX }, players: [['Carry'], ['Support']] })
 })
 
+it('@spec POOL-012.S7 a list that only my mark empties says so, and one that nobody of us plays does not', async () => {
+  for (const id of [JINX, DARIUS]) world.sources.rating(id, 'BOTTOM', { tier: 1, rank: id === JINX ? 1 : 2 })
+  world.sources.rating(ZED, 'MIDDLE', { tier: 1, rank: 1 })
+  world.sources.synergy(JINX, 'BOTTOM', THRESH, 'UTILITY', 53, 4_000)
+  play(world.riot.player('Rowan'), 'BOTTOM', JINX, 20)
+  await world.add('Rowan#EUW')
+  play(world.riot.player('Support'), 'UTILITY', THRESH, 12)
+  await teams().saveTeam({
+    ...{ id: null, kind: 'own', name: '', region: 'euw1', matches: [] },
+    players: [{ ...member('Rowan', 'BOTTOM'), me: true, riotIds: [] }, member('Support', 'UTILITY')],
+  })
+  await world.idle()
+  world.counterLoad.start()
+  await world.idle()
+  const shown = async (ours: boolean) => {
+    const { roles, pairs, onlyBadPairs } = await strong({ ours })
+    const at = (role: Role) => (({ champions, onlyBad }) => [champions.length, onlyBad])(roles.find((each) => each.role === role)!)
+    return { bot: at('BOTTOM'), mid: at('MIDDLE'), pairs: [pairs.length, onlyBadPairs] }
+  }
+  expect(await shown(true)).toEqual({ bot: [1, false], mid: [0, false], pairs: [1, false] })
+  await world.service.setPoolStatus(JINX, 'bad')
+  expect(await shown(true)).toEqual({ bot: [0, true], mid: [0, false], pairs: [0, true] })
+  expect(await shown(false)).toMatchObject({ bot: [expect.any(Number), false], pairs: [1, false] })
+})
+
 it('@spec SYN-012.S6 opening the part asks for the 15 most played of the first role with the second one, and says how far it is', async () => {
   IDS.forEach((id, i) => world.sources.strength(id, 'BOTTOM', 50, 30_000 - i * 1_000))
   const seen = new Set<string>()

@@ -1,9 +1,10 @@
 // The team analysis before the draft (SCR-facts): one team or two, the lanes and the champions of every player.
 import { expect, test, type Page } from '@playwright/test'
 import { openStore } from '../../src/data/store'
+import { readMatch } from '../../src/sources/riot'
 import type { PoolFilter } from '../../src/ui/teams'
-import { ALL_CHAMPIONS } from '../fakeRiot'
-import { dataFile } from './helpers'
+import { ALL_CHAMPIONS, type FakePlayer } from '../fakeRiot'
+import { dataFile, GOOD_KEY } from './helpers'
 import { seed, seedPublic, type PublicPairs } from './seed'
 import { cutOff, deleteTeam, openAnalysis, openPart, openSolo, openTeamPage, resize, say, seedKits, seedTeams, shoot, showGerman, teamRow, TEXTS, withSeed, type SeedTeam } from './teamSeed'
 
@@ -409,7 +410,8 @@ test('@spec POOL-012.S6 a champion I am bad at stays in the lists with its label
   await expect(last.locator('.an-pick')).toHaveCount(0)
   expect(await last.locator('.value').innerText()).toBe(value)
   await last.getByRole('button').click()
-  await expect(last.locator('.why')).not.toContainText(/Good into/)
+  await expect(last.locator('.why li:not(.care)')).toHaveCount(0)
+  await expect(last.locator('.why')).toContainText('24 games')
   await expect(blind.locator('tbody tr').last()).toContainText('Aatrox')
   await expect(blind.locator('tbody tr').last().locator('.held')).toHaveText('Bad at it')
   await shoot(app, page, 'faceoff-bad-pool-en')
@@ -471,6 +473,100 @@ test('@spec POOL-012.S6 a champion I am bad at stays in the lists with its label
   await parts.first().click()
   await page.getByRole('group', { name: de['over.roles']!, exact: true }).getByRole('button', { name: de['role.TOP']!, exact: true }).click()
   await shoot(app, page, 'faceoff-bad-role-de')
+  await resize(app, 960, 700)
+  expect(await cutOff(page)).toEqual([])
+  await stop()
+})
+
+test('@spec POOL-012.S6 POOL-012.S7 where only what I am bad at would fit the sentence says so, and mastery alone has the label as well', async () => {
+  test.setTimeout(120_000)
+  const own = (mate: FakePlayer): SeedTeam => ({
+    ...OURS,
+    players: OURS.players.map((player) => (player.role === 'TOP' ? { ...player, me: true, games: [] } : player.role === 'JUNGLE' ? { ...player, known: mate } : player)),
+    together: [],
+  })
+  const { app, page, stop } = await withSeed(async (folder, riot) => {
+    const [me, mate] = [riot.player('Steinbock'), riot.player('Zimtstern')]
+    me.mastery = { [WUKONG]: 210_000, [LEE]: 120_000 }
+    await seedTeams(folder, riot, [THEIRS, own(mate)])
+    await seedKits(folder)
+    await seedPublic(folder, PUBLIC)
+    const at = (n: number) => ({ win: n % 3 > 0, startedAt: Date.now() - (n + 1) * 3_600_000 })
+    await seed(folder, riot, [me], Array.from({ length: 12 }, (_, n) => riot.play([me], { championId: AATROX, role: 'TOP', against: { TOP: THRESH }, ...at(n) })))
+    const opened = openStore(dataFile(folder), 'drizzle')
+    if (!opened.ok) throw new Error(opened.problem)
+    const { store } = opened
+    const mine = (await store.accounts())[0]!.id
+    const theirs = (await store.teams.list()).find(({ kind }) => kind === 'own')!.players.find(({ name }) => name === 'Zimtstern')!.accounts[0]!.id
+    // Twelve more with the jungler of the team.
+    for (let n = 12; n < 24; n++) {
+      const text = riot.matchText(riot.play([me, mate], { champions: [AATROX, LUX], roles: ['TOP', 'JUNGLE'], against: { TOP: THRESH, JUNGLE: THRESH }, ...at(n) }), GOOD_KEY)
+      const match = readMatch(text)
+      const links = match.players.flatMap(({ puuid, number }) => (puuid === riot.puuid(me, GOOD_KEY) ? [{ accountId: mine, number }] : puuid === riot.puuid(mate, GOOD_KEY) ? [{ accountId: theirs, number }] : []))
+      await store.saveMatch(match, text, links, Date.now())
+    }
+    await store.setPoolStatus(WUKONG, 'bad', Date.now())
+    store.close()
+  })
+  const pairs = box(page, 'pairs.title')
+  const empty = main(page).locator('section[data-role=TOP] .an-none')
+  const lane = page.locator('.an-lane[data-role=TOP]')
+  const filter = (name: PoolFilter) => page.getByRole('button', { name: say(`can.filter.${name}`), exact: true }).click()
+  await openAnalysis(page, 'pool', 'Alpenfalken')
+  await expect(pairs).toContainText('Aatrox + Lux')
+  await openSolo(page, 'Champion pool')
+  await page.getByLabel('Status of Aatrox', { exact: true }).selectOption({ label: 'Bad at it' })
+  await expect(page.getByLabel('Status of Aatrox', { exact: true })).toHaveValue('bad')
+
+  await openTeamPage(page, 'Face-off')
+  await expect(pairs.locator('.an-none')).toHaveText(say('pairs.onlyBad'))
+  // The frame says which one to pick first, and that is none of mine now.
+  const frame = (player: string) => listed(page, player).locator('> li').first().locator('.portrait').evaluate((each) => getComputedStyle(each).outlineStyle)
+  expect([await frame('Steinbock'), await frame('Halm')]).toEqual(['none', 'solid'])
+  await shoot(app, page, 'faceoff-onlybad-pairs-en')
+  for (const name of ['blind', 'answer'] as const) {
+    await filter(name)
+    await expect(empty).toHaveText(say('can.none.onlyBad'))
+  }
+  await shoot(app, page, 'faceoff-onlybad-filter-en')
+  await filter('all')
+  await openPart(page, 'lanes')
+  await expect(lane.locator('.word')).toContainText(say('lanes.unknown.onlyBad'))
+  await shoot(app, page, 'faceoff-onlybad-lane-en')
+
+  // No ranked game and much mastery: the label is there as well, in the list and on the page of the player.
+  await openPart(page, 'players')
+  const wukong = page.getByRole('list', { name: say('comparison.list.us', { name: 'Steinbock' }) }).getByRole('listitem').filter({ hasText: 'Wukong' })
+  await expect(wukong.locator('.held')).toHaveText('Bad at it')
+  await expect(wukong.getByRole('button', { name: /^Wukong, Bad at it, / })).toBeVisible()
+  await shoot(app, page, 'faceoff-onlybad-players-en')
+  await wukong.getByRole('button').click()
+  await expect(page.locator('.pl-shot .held')).toHaveText('Bad at it')
+  const only = page.getByRole('table', { name: say('player.champions', { name: 'Steinbock' }) }).locator('tr[data-only]')
+  await expect(only.filter({ hasText: 'Wukong' }).locator('.held')).toHaveText('Bad at it')
+  await expect(only.filter({ hasText: 'Lee Sin' }).locator('.held')).toHaveCount(0)
+  await shoot(app, page, 'player-onlybad-mastery-en')
+  for (const [width, height] of [[960, 700], [1366, 768]] as const) {
+    await resize(app, width, height)
+    expect(await cutOff(page), String(width)).toEqual([])
+  }
+
+  const de = TEXTS.de
+  await showGerman(app, page)
+  await page.getByRole('button', { name: de['nav.team']!, exact: true }).click()
+  await page.getByRole('navigation').first().getByRole('button', { name: de['nav.facts']!, exact: true }).click()
+  await page.locator('#an-second').selectOption({ label: 'Alpenfalken' })
+  const parts = page.getByRole('group', { name: de['ana.parts']! }).getByRole('button')
+  await parts.nth(1).click()
+  await expect(lane.locator('.word')).toContainText(de['lanes.unknown.onlyBad']!)
+  await shoot(app, page, 'faceoff-onlybad-lane-de')
+  await resize(app, 960, 700)
+  expect(await cutOff(page)).toEqual([])
+  await parts.nth(2).click()
+  await expect(page.getByRole('region', { name: de['pairs.title']! }).locator('.an-none')).toHaveText(de['pairs.onlyBad']!)
+  await page.getByRole('button', { name: de['can.filter.blind']!, exact: true }).click()
+  await expect(empty).toHaveText(de['can.none.onlyBad']!)
+  await shoot(app, page, 'faceoff-onlybad-pool-de')
   await resize(app, 960, 700)
   expect(await cutOff(page)).toEqual([])
   await stop()

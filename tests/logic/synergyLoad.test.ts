@@ -175,7 +175,7 @@ it('@spec SYN-004.S6 beside a chosen pair the answers follow "What we can play"'
   expect(await beside(true)).toEqual([])
 })
 
-it('@spec POOL-012.S6 "What we can play" is without what I am bad at, and who plays a pair says so', async () => {
+it('@spec POOL-012.S6 @spec POOL-012.S7 "What we can play" is without what I am bad at, and who plays a pair says so', async () => {
   world.sources.synergy(JINX, 'BOTTOM', THRESH, 'UTILITY', 55, 8_000)
   world.sources.synergy(LUX, 'BOTTOM', THRESH, 'UTILITY', 54, 8_000)
   const mine = world.riot.player('Rowan')
@@ -203,6 +203,21 @@ it('@spec POOL-012.S6 "What we can play" is without what I am bad at, and who pl
   const { rows, chosen } = await pairs({ chosen: [JINX, THRESH] })
   expect(rows.map(({ a }) => a.id)).toContain(JINX)
   expect(chosen!.players).toEqual([[{ name: 'Rowan', games: 20, wins: 10, held: 'bad' }], [{ name: 'Mate', games: 12, wins: 6 }]])
+  // spec: POOL-012.S7 — the sentence in place of an empty list knows why it is empty.
+  const why = async (theirs: [number, number] = [DARIUS, AHRI]) => {
+    const page = await pairs({ ours: true })
+    const answers = await world.synergies.getSynergyAnswers({ lane: 'BOTTOM+UTILITY', theirs, ours: true, count: 10 })
+    return [page.rows.length, page.onlyBad, answers.rows.length, answers.onlyBad]
+  }
+  expect(await why()).toEqual([1, false, 1, false])
+  await world.service.setPoolStatus(LUX, 'bad')
+  expect(await why()).toEqual([0, true, 0, true])
+  // With Thresh on their side no answer of ours is left, whatever I am bad at.
+  expect((await why([DARIUS, THRESH])).slice(2)).toEqual([0, false])
+  expect(await pairs({ ours: true, champion: DARIUS })).toMatchObject({ rows: [], onlyBad: false })
+  expect(await pairs({ chosen: [JINX, THRESH] })).toMatchObject({ onlyBad: false, chosen: { onlyBad: false } })
+  await world.service.setPoolStatus(LUX, null)
+  // Beside a pair of ours stands what answers it: here only Lux could, with Thresh, who is taken.
   // The marks of my pool are none of a team mate.
   await world.service.setPoolStatus(THRESH, 'bad')
   expect(await shown()).toMatchObject({ pairs: [[LUX, THRESH]] })

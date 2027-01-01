@@ -305,6 +305,54 @@ test('@spec POOL-012.S6 what I am bad at is no pair of ours, and says so where i
   await stop()
 })
 
+test('@spec POOL-012.S7 where all of ours have a champion I am bad at the sentence says so, in both languages', async () => {
+  test.setTimeout(120_000)
+  const own: SeedTeam = { ...TEAM, players: TEAM.players.map((player) => (player.name === 'Delta' ? { ...player, me: true, games: [] } : player)), together: [] }
+  const { app, page, stop } = await withSeed(async (folder, riot) => {
+    await seedTeams(folder, riot, [own])
+    await seedPairs(folder)
+    const me = riot.player('Delta')
+    await seed(folder, riot, [me], Array.from({ length: 26 }, (_, n) => riot.play([me], { championId: JINX, role: 'BOTTOM', win: n % 2 === 0, against: { BOTTOM: YASUO }, startedAt: Date.now() - (n + 1) * 3_600_000 })))
+  })
+  await openSolo(page, 'Champion pool')
+  await page.getByLabel('Status of Jinx', { exact: true }).selectOption({ label: 'Bad at it' })
+  await expect(page.getByLabel('Status of Jinx', { exact: true })).toHaveValue('bad')
+  await openTeamPage(page, 'Synergies')
+
+  /** Every sentence in place of a list, with the texts of a language. */
+  async function look(language: 'en' | 'de') {
+    const text = (key: string) => TEXTS[language][key]!
+    const open = (id: 'strong' | 'pairs' | 'answers') => page.getByRole('group', { name: text('syn.parts') }).getByRole('button', { name: text(`syn.part.${id}`), exact: true }).click()
+    const notes = page.locator('main .note')
+    await open('pairs')
+    await page.getByRole('group', { name: text('syn.lanes') }).getByRole('button', { name: /^Bot \+/ }).click()
+    await page.getByRole('group', { name: text('syn.whose') }).getByRole('button', { name: text('syn.whose.ours'), exact: true }).click()
+    await expect(notes).toHaveText(text('syn.empty.onlyBad'))
+    await shoot(app, page, `synergies-onlybad-pairs-${language}`)
+    await fits(app, page)
+    await open('answers')
+    // Their first pair is Jinx and Thresh themselves, and then ours are taken.
+    await page.getByLabel(text('syn.theirs.role').replace('{{role}}', 'Bot'), { exact: true }).selectOption({ label: 'Yasuo' })
+    await expect(notes).toHaveText(text('syn.empty.onlyBad'))
+    await shoot(app, page, `synergies-onlybad-answers-${language}`)
+    await fits(app, page)
+    await open('strong')
+    await page.getByRole('checkbox', { name: text('syn.strong.ours') }).check()
+    const bot = page.getByRole('region', { name: text('syn.strong.role').replace('{{role}}', 'Bot'), exact: true })
+    await expect(bot.locator('.note')).toHaveText(text('syn.strong.role.onlyBad'))
+    await expect(page.locator('.strongPairs .note')).toHaveText(text('syn.empty.onlyBad'))
+    await shoot(app, page, `synergies-onlybad-strong-${language}`)
+    await fits(app, page)
+  }
+  await look('en')
+  const de = TEXTS.de
+  await showGerman(app, page)
+  await page.getByRole('button', { name: de['nav.team']!, exact: true }).click()
+  await page.getByRole('navigation').first().getByRole('button', { name: de['nav.synergies']!, exact: true }).click()
+  await look('de')
+  await stop()
+})
+
 test('@spec SYN-012.S7 SYN-013.S2 SYN-013.S3 an earlier patch can be chosen, and everything in German', async () => {
   const { app, page, stop } = await seeded(true)
   await resize(app, 1366, 1100)

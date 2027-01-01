@@ -29,7 +29,7 @@ export function Lanes({ page, edges, onOpen, attempt, locale }: Props) {
       </header>
       <div className="an-lanes">
         {edges.map((edge) => {
-          const { role, points: ahead, advice, best } = edge
+          const { role, points: ahead, advice, best, onlyBad } = edge
           return (
             <section key={role} className="an-lane" data-role={role} data-advice={advice ?? undefined}>
               <h3>
@@ -37,7 +37,7 @@ export function Lanes({ page, edges, onOpen, attempt, locale }: Props) {
                 {advice && <b> · {t(`lanes.${advice}`)}</b>}
               </h3>
               <p className="word">
-                {wordOf(edge)} <small>{ahead === null ? t('lanes.unknown.text') : t('lanes.points', { n: decimal(locale, Math.abs(ahead), 1) })}</small>
+                {wordOf(edge)} <small>{ahead === null ? t(onlyBad ? 'lanes.unknown.onlyBad' : 'lanes.unknown.text') : t('lanes.points', { n: decimal(locale, Math.abs(ahead), 1) })}</small>
               </p>
               <div className="scale" aria-hidden="true">
                 {/* Its side and its colour are those of the team that is ahead. */}

@@ -15,7 +15,7 @@ export function Answers({ view, onView, locale, attempt, labels, changes }: Shar
   const query = { lane, theirs, ours, count: answerCount }
   const page = useAnswer(() => window.api.getSynergyAnswers(query), [JSON.stringify(query), changes])
   if (!page) return null
-  const { rows, total, numbers, choices } = page
+  const { rows, total, onlyBad, numbers, choices } = page
   const them = page.theirs
   const roles = lane.split('+')
 
@@ -66,7 +66,7 @@ export function Answers({ view, onView, locale, attempt, labels, changes }: Shar
           <span className="hint">{t('syn.against.half')}</span>
         </header>
         {rows.length === 0 ? (
-          <p className="note">{t(emptyReason(numbers, ours), { count: numbers.toCome })}</p>
+          <p className="note">{t(emptyReason(numbers, ours, onlyBad), { count: numbers.toCome })}</p>
         ) : (
           <>
             <table className="synTable">
