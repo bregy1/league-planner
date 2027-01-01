@@ -12,7 +12,7 @@ One online database, which every app reaches by itself. It is a cache: every app
 ## Requirements
 
 ### TEAM-001 Enter the activation code
-- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Status:** approved · **Priority:** MVP · **Since:** —
 - **Requirement:** WHEN the player enters an activation code, THE SYSTEM SHALL check it at the shared database and, when it is accepted, keep it on this PC, so that it is never entered again.
 - **Rationale:** ADR-0015. The boss, 2027-01-01: "I give the key or login to my friends manually, it has to be entered in the settings and is stored locally".
 - **Scenarios:**
@@ -25,7 +25,7 @@ One online database, which every app reaches by itself. It is a cache: every app
   - **S7** Given the first start, then SCR-setup takes an activation code as well as a Riot key; with a code no key is needed.
 
 ### TEAM-003 The code says who I am
-- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Status:** approved · **Priority:** MVP · **Since:** —
 - **Requirement:** WHEN a code that was made for a player of our team is accepted, THE SYSTEM SHALL take the accounts of this player as own accounts.
 - **Rationale:** A friend enters one text and sees their profile. No account, no Riot key.
 - **Scenarios:**
@@ -120,7 +120,7 @@ One online database, which every app reaches by itself. It is a cache: every app
   - **S4** Given a fault, then the next try waits longer each time, up to ten minutes, and "Update" asks at once.
 
 ### TEAM-012 Give out and block codes
-- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Status:** approved · **Priority:** MVP · **Since:** —
 - **Requirement:** WHEN the login of the owner is typed in, THE SYSTEM SHALL let the owner make an activation code for a person, and block it.
 - **Rationale:** ADR-0015. Nobody needs a command or Neon's own pages for it.
 - **Scenarios:**
@@ -133,7 +133,7 @@ One online database, which every app reaches by itself. It is a cache: every app
   - **S7** Given a wrong login, one of a friend, or an address that is not of Neon, then it says so, and nothing is changed.
 
 ### TEAM-013 What a code can do
-- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Status:** approved · **Priority:** MVP · **Since:** —
 - **Requirement:** THE SYSTEM SHALL give an activation code only the rights to read, to add and to change what all of us edit.
 - **Rationale:** A lost code must do little harm (ADR-0008, ADR-0015).
 - **Scenarios:**
@@ -168,8 +168,8 @@ The preview `spec/design/mockups/sharing.html` shows the way before ADR-0015; th
 
 | Part | Content | Then … |
 |---|---|---|
-| 1a | The tables, the codes and who I am, the hint about the key (TEAM-001, 003, 012 to 014) | the boss can hand out codes |
-| 1b | Matches, ranks and requests, how it stands (TEAM-004 to 006, 009, 011) | a friend without a key sees all numbers |
+| 1a | The tables, the codes and who I am (TEAM-001, 003, 012, 013; CR-0075) | the boss can hand out codes |
+| 1b | Matches, ranks and requests, how it stands, the hint about the key (TEAM-004 to 006, 009, 011, 014) | a friend without a key sees all numbers |
 | 2 | Teams, matches, champion pools, labels and rules (TEAM-007) | all five prepare the same match |
 | 3 | The live draft (TEAM-008) | everybody watches the draft |
 | 4 | Delete a person (TEAM-010) | a request of a player can be met |
