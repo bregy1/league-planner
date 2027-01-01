@@ -51,12 +51,12 @@ export function OfTeam({ team, locale, onPlayer }: Props) {
         {/* spec: STAT-040.S10 */}
         {waiting > 0 && <span className="hint">{t('strengths.waiting', count(locale, waiting))}</span>}
       </header>
-      {/* spec: SCOUT-050.S2 */}
+      {/* spec: SCOUT-050.S2, SCOUT-050.S3 */}
       <p className="sums">
         {shared.length === 0
           ? t(waiting > 0 ? 'strengths.team.shared.waiting' : 'strengths.team.shared.none')
           : [
-              t('strengths.team.shared'),
+              t(waiting > 0 ? 'strengths.team.shared.soFar' : 'strengths.team.shared'),
               shared.map(({ measure, players }) => t('strengths.team.shared.each', { name: t(`strengths.${measure}`), players: list(players) })).join(' · '),
             ].join(' ')}
       </p>

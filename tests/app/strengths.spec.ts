@@ -509,9 +509,16 @@ test('@spec SCOUT-050.S3 games that are still to go through are not called missi
   await expect(table.locator('.sums')).toHaveText(say('strengths.team.shared.waiting'))
   await expect(table.locator('td.last')).toHaveText(Array(5).fill(say('strengths.team.waiting')))
   await expect(table).not.toContainText('missing')
-  change(data, 'drop trigger held_match; drop trigger held_measure')
-  await expect(table.locator('.sums')).toContainText('Deaths (Granitkopf', { timeout: 30_000 })
-  await expect(table.locator('td.last').nth(3)).toHaveText('28 games missing', { timeout: 30_000 })
+  // Everybody but the support, whose games are the last in the row: what is found by then is not the whole answer.
+  const last = "in (select match_id from match_player where account_id is not null and role = 'UTILITY') begin select raise(ignore); end;"
+  change(data, `create trigger held_last before insert on match_measure when new.match_id ${last} create trigger held_last_match before update of measured on match when new.id ${last} drop trigger held_match; drop trigger held_measure;`)
+  await expect(table).toContainText('45 stored games still to go through', { timeout: 30_000 })
+  await expect(table.locator('.sums')).toHaveText(/^Still counting\. So far behind in more than one role: Deaths \(Granitkopf/)
+  await expect(table.locator('td.last').nth(3)).toHaveText('28 games missing')
+  await expect(table.locator('td.last').nth(4)).toHaveText(say('strengths.team.waiting'))
+  change(data, 'drop trigger held_last; drop trigger held_last_match')
+  await expect(table.locator('.sums')).toHaveText(/^Behind in more than one role: Deaths \(Granitkopf/, { timeout: 30_000 })
+  await expect(table.locator('td.last').nth(4)).toHaveText(say('strengths.team.nothing'), { timeout: 30_000 })
   await expect(table).not.toContainText('still')
   await stop()
 })
@@ -557,11 +564,23 @@ test('@spec SCOUT-050.S1 SCOUT-050.S2 SCOUT-050.S3 SCOUT-050.S4 SCOUT-050.S5 SCO
   expect(await names()).toEqual(['Firn', 'Flechte', 'Granitkopf', 'Sturmwolkenahorn', 'Gemse'])
   await sorts('Games').click()
   expect(await names()).toEqual(roles)
+  // It is not measured for a support, who stays at the end in both directions.
   await sorts('CS at 10').click()
-  expect((await names()).at(-1)).toBe('Gemse')
+  expect(await names()).toEqual(['Flechte', 'Firn', 'Sturmwolkenahorn', 'Granitkopf', 'Gemse'])
   await sorts('CS at 10').click()
-  expect((await names()).at(-1)).toBe('Gemse')
+  expect(await names()).toEqual(['Granitkopf', 'Sturmwolkenahorn', 'Firn', 'Flechte', 'Gemse'])
   await sorts('CS at 10').click()
+  expect(await names()).toEqual(roles)
+  await sorts('Player').click()
+  expect(await names()).toEqual(['Firn', 'Flechte', 'Gemse', 'Granitkopf', 'Sturmwolkenahorn'])
+  // Whoever has nothing to work on stands at the end.
+  await resize(app, 1366, 768)
+  await sorts('Weak spot').click()
+  expect((await names()).slice(3)).toEqual(['Firn', 'Gemse'])
+  await sorts('Weak spot').click()
+  expect((await names()).slice(3)).toEqual(['Firn', 'Gemse'])
+  await sorts('Weak spot').click()
+  expect(await names()).toEqual(roles)
   await resize(app, 1366, 768)
   // The last column, and in a small window the same words below the name.
   await expect(table.getByRole('columnheader').last()).toHaveText('Weak spot')
@@ -578,6 +597,12 @@ test('@spec SCOUT-050.S1 SCOUT-050.S2 SCOUT-050.S3 SCOUT-050.S4 SCOUT-050.S5 SCO
   await expect(table.getByRole('columnheader').last()).toHaveText('Work on first')
   await expect(table.getByRole('rowheader')).toHaveText([/Top.*Ann/, /Nobody plays Jungle/, /Nobody plays Mid/, /Nobody plays Bot/, /Nobody plays Support/])
   await expect(table.locator('.sums')).toHaveText('No measure is behind in more than one role.')
+  // A role that nobody plays stands at the end in both directions.
+  for (let click = 0; click < 2; click++) {
+    await sorts('Games').click()
+    await expect(table.getByRole('rowheader').first()).toContainText('Ann')
+  }
+  await sorts('Games').click()
   await pictures(app, page, 'team-own', [1366])
 
   // A name opens the strengths of this player in the role, also when the tab was there before.
