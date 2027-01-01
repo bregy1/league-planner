@@ -108,6 +108,7 @@ const api: Api = {
   discardSavedFile: (token) => ipcRenderer.invoke('discardSavedFile', token),
   usePreviousData: () => ipcRenderer.invoke('usePreviousData'),
   tryAgain: () => ipcRenderer.invoke('tryAgain'),
+  isFriend: () => ipcRenderer.invoke('isFriend'),
   openLog: () => ipcRenderer.invoke('openLog'),
   openData: () => ipcRenderer.invoke('openData'),
   copyLog: () => ipcRenderer.invoke('copyLog'),

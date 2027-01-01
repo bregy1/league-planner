@@ -65,6 +65,7 @@ async function pages(): Promise<unknown> {
   const each = <T, R>(values: readonly T[], read: (value: T) => Promise<R>) => Promise.all(values.map(read))
   const reads: Record<Exclude<keyof Service, Writes>, () => Promise<unknown>> = {
     getState: () => service.getState(),
+    isFriend: () => service.isFriend(),
     getOverview: () => each(filters, (filter) => service.getOverview(filter, 100)),
     getSideBySide: () => each(filters, (filter) => service.getSideBySide(filter)),
     getChampion: () => each(champions, ({ id }) => service.getChampion(ALL_GAMES, id, 'lane', 100)),

@@ -5,6 +5,7 @@ import { LANGUAGES, type AppState, type Language, type SourceStatus, type Update
 import { Backup } from '../Backup'
 import { DataPlace } from '../DataPlace'
 import { KeyForm } from '../KeyForm'
+import { Maker } from '../Maker'
 import { OwnAiSettings } from '../OwnAi'
 import { PageName } from '../PageName'
 import { Scroll } from '../Scroll'
@@ -28,7 +29,7 @@ interface Props {
   restored: string | null
 }
 
-/** SCR-settings. spec: SET-002, SET-005, SET-006, SET-009, SET-014, SET-017, SET-022, SET-024, SET-025, SET-026, SET-027, ASK-007 */
+/** SCR-settings. spec: SET-002, SET-005, SET-006, SET-009, SET-014, SET-017, SET-022, SET-024, SET-025, SET-026, SET-027, SET-029, ASK-007 */
 export function Settings({ keyEnd, keyRejected, sources, storage, update, aiWriting, locale, backup, restored }: Props) {
   const { t, i18n } = useTranslation()
   const [copied, copy] = useCopied()
@@ -144,6 +145,7 @@ export function Settings({ keyEnd, keyRejected, sources, storage, update, aiWrit
         <h2>{t('settings.notice.title')}</h2>
         <p className="notice">{t('settings.notice.text')}</p>
       </section>
+      <Maker />
     </>
   )
 }

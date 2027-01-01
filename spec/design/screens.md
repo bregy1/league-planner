@@ -362,9 +362,9 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 
 ### SCR-settings Settings
 - **Purpose:** choose the language, change the key and the storage folder, save everything as one file and bring it back, see the sources in detail, read the Riot notice.
-- **Requirements:** SET-002, SET-005, SET-006, SET-009, SET-014, SET-017, SET-022, SET-024, SET-025, SET-026, SET-027, ASK-007
+- **Requirements:** SET-002, SET-005, SET-006, SET-009, SET-014, SET-017, SET-022, SET-024, SET-025, SET-026, SET-027, SET-029, ASK-007
 - **States:**
-  - **default:** "Language" as the first box, "English" and "Deutsch"; last four characters of the key with "Replace"; where the data is, with a button that opens the folder, what a saved file holds, "Save as a file" and "Bring a saved file back"; the own AI; list of sources with last success, and the last error of those that fail; the buttons to the log file and "Copy for an AI"; "Updates" with the version, the last check and "Check now" (SET-024); notice
+  - **default:** "Language" as the first box, "English" and "Deutsch"; last four characters of the key with "Replace"; where the data is, with a button that opens the folder, what a saved file holds, "Save as a file" and "Bring a saved file back"; the own AI; list of sources with last success, and the last error of those that fail; the buttons to the log file and "Copy for an AI"; "Updates" with the version, the last check and "Check now" (SET-024); notice; below everything one small line that says who made the app (SET-029)
   - **checking, loading a version, check failed:** a line below "Check now"; started from the source: a sentence in place of the check
   - **saving as a file:** "Saving" until it is done, then when, how large and where, or why it did not work; it stays when the page is left
   - **the language could not be kept:** a line below the choice (A-328)

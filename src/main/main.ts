@@ -71,6 +71,8 @@ function testUrl(name: string): string | undefined {
 
 // Tests run while the player uses the PC, so their windows stay invisible.
 const hidden = !app.isPackaged && process.env.LTP_HIDDEN === '1'
+// Tests have invented friends.
+const testFriends = app.isPackaged ? undefined : process.env.LTP_FRIENDS?.split(',')
 
 let window: BrowserWindow | undefined
 
@@ -741,6 +743,7 @@ function start() {
   handleData('askOwnAi', askInputs.askOwnAi, (service, ...input) => service.askOwnAi(...input))
   handleData('cancelOwnAi', askInputs.cancelOwnAi, (service, ...input) => service.cancelOwnAi(...input))
   // spec: ASK-007 — the key comes in here and never goes out again.
+  handleData('isFriend', nothing, (service) => service.isFriend(testFriends))
   handle('getOwnAi', nothing, () => ai.getOwnAi())
   handle('saveOwnAi', ownAiInputs.saveOwnAi, (...input) => ai.saveOwnAi(...input))
   handle('chooseModel', ownAiInputs.chooseModel, (...input) => ai.chooseModel(...input))

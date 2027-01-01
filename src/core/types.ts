@@ -932,6 +932,8 @@ export interface Api {
   /** Looks for the data again after a problem (SET-011.S2). */
   tryAgain(): Promise<void>
   /** Shows the log file in the file manager (SET-014.S2). */
+  /** spec: SET-029 */
+  isFriend(): Promise<boolean>
   openLog(): Promise<void>
   /** Shows the data file in the file manager (SET-022.S1). */
   openData(): Promise<void>

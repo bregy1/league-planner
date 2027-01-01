@@ -65,6 +65,7 @@ import type { Clock } from '../sources/limiter'
 import { isLanePage } from '../sources/metabot'
 import type { Riot, RiotAccount } from '../sources/riot'
 import type { CounterLoad, Wanted, WantedPartner } from './counterLoad'
+import { isFriend } from './friends'
 import type { KeyStore } from './keyStore'
 import type { LaneLoad } from './laneLoad'
 import type { NormalLoad } from './normalLoad'
@@ -284,6 +285,9 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
   return {
     /** For the pages about the same games that have a service of their own. */
     select,
+
+    /** spec: SET-029.S2 */
+    isFriend: async (friends?: string[]) => isFriend(await shownAccounts(), friends),
 
     async getState(): Promise<Omit<Extract<AppState, { kind: 'ready' }>, 'storage' | 'crashed' | 'update' | 'aiWriting' | 'backup'>> {
       const key = keys.load()

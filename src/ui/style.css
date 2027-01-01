@@ -1931,6 +1931,26 @@ h3 {
 .notice {
   max-width: 90ch;
 }
+/* spec: SET-029 */
+.maker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-height: 26px;
+  padding: 0 2px;
+  color: var(--ink-mute);
+  font-size: 12px;
+}
+.maker button {
+  padding: 1px 7px;
+  color: inherit;
+  font-size: inherit;
+}
+.maker button:hover,
+.maker button:focus-visible {
+  color: var(--ink);
+}
 .error {
   color: var(--bad);
 }

@@ -1,4 +1,4 @@
-// Draws build/icon.svg in all sizes that Windows asks for and puts them into build/icon.ico.
+// Draws build/icon.svg, and below 48 pixels build/icon-small.svg without the name, in all sizes that Windows asks for and puts them into build/icon.ico.
 // Run after a change of the drawing: npx electron build/make-icon.cjs
 const { app, BrowserWindow } = require('electron')
 const { readFileSync, writeFileSync } = require('node:fs')
@@ -12,15 +12,20 @@ app.setPath('userData', join(tmpdir(), 'ltp-icon'))
 app.whenReady().then(async () => {
   const window = new BrowserWindow({ show: false, webPreferences: { offscreen: true } })
   await window.loadURL('about:blank')
-  const svg = readFileSync(join(__dirname, 'icon.svg'), 'base64')
+  const drawing = (name) => readFileSync(join(__dirname, name), 'base64')
   const pictures = await window.webContents.executeJavaScript(`(async () => {
-    const image = new Image()
-    image.src = 'data:image/svg+xml;base64,${svg}'
-    await image.decode()
+    const load = async (svg) => {
+      const image = new Image()
+      image.src = 'data:image/svg+xml;base64,' + svg
+      await image.decode()
+      return image
+    }
+    const large = await load('${drawing('icon.svg')}')
+    const small = await load('${drawing('icon-small.svg')}')
     return ${JSON.stringify(SIZES)}.map((size) => {
       const canvas = document.createElement('canvas')
       canvas.width = canvas.height = size
-      canvas.getContext('2d').drawImage(image, 0, 0, size, size)
+      canvas.getContext('2d').drawImage(size < 48 ? small : large, 0, 0, size, size)
       return canvas.toDataURL('image/png').split(',')[1]
     })
   })()`)
