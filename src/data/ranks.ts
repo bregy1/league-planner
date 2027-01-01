@@ -1,13 +1,14 @@
 // The ranks of the accounts, one row for each queue: what Riot says today, and what was seen in every season.
-// Beside them what OP.GG knows of earlier years. spec: ACC-007, STAT-024, STAT-030, STAT-033
-import { and, desc, eq } from 'drizzle-orm'
+// Beside them what OP.GG knows of earlier years. spec: ACC-007, ACC-019, STAT-024, STAT-030, STAT-033
+import { and, asc, desc, eq, inArray } from 'drizzle-orm'
 import type { drizzle } from 'drizzle-orm/better-sqlite3'
 import { randomUUID } from 'node:crypto'
+import type { RankLook } from '../core/lp'
 import { RANK_QUEUES, sameRiotId, seasonAt } from '../core/match'
 import { rankValue } from '../core/rank'
 import { countingRank, seasonOfRank, type KnownPeak, type PastRank, type Seen, type SeenRank } from '../core/seen'
 import type { FetchedRanks, Rank, Ranks } from '../core/types'
-import { account, accountRank, pastRank, rankSeen } from './schema'
+import { account, accountRank, pastRank, rankLook, rankSeen } from './schema'
 
 type Db = ReturnType<typeof drizzle>
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
@@ -48,25 +49,66 @@ export function withRanks(db: Db, rows: (typeof account.$inferSelect)[], season:
 
 /**
  * In place of those stored before as today's, and into what was seen of the season. A queue without a rank changes
- * nothing there. Nothing for an account that was deleted in the meantime.
+ * nothing there. Nothing for an account that was deleted in the meantime. True when a look was kept that says something
+ * new about the games before it.
  */
-export function replaceRanks(db: Db, accountId: string, ranks: FetchedRanks, at: number, season: number | null): void {
-  db.transaction((tx) => {
-    if (!tx.select({ id: account.id }).from(account).where(eq(account.id, accountId)).get()) return
+export function replaceRanks(db: Db, accountId: string, ranks: FetchedRanks, at: number, season: number | null): boolean {
+  return db.transaction((tx) => {
+    let isNew = false
+    if (!tx.select({ id: account.id }).from(account).where(eq(account.id, accountId)).get()) return isNew
     tx.delete(accountRank).where(eq(accountRank.accountId, accountId)).run()
     for (const queue of RANK_QUEUES) {
       const fetched = ranks[queue]
       if (!fetched) continue
       const { tier, division, points, games = null } = fetched
       tx.insert(accountRank).values({ id: randomUUID(), accountId, queue, tier, division, points, updatedAt: at }).run()
-      see(tx, { accountId, queue, rank: { tier, division, points, at }, games }, season ?? seasonAt(at))
+      const of = see(tx, { accountId, queue, rank: { tier, division, points, at }, games }, season ?? seasonAt(at))
+      if (games !== null && keepLook(tx, accountId, queue, { tier, division, points, at, games, season: of })) isNew = true
     }
+    return isNew
   })
+}
+
+/** False when it says the same as the last one, or is older. spec: ACC-019.S3, ACC-019.S5 */
+function keepLook(tx: Tx, accountId: string, queue: SeenRank['queue'], look: RankLook): boolean {
+  const last = tx
+    .select()
+    .from(rankLook)
+    .where(and(eq(rankLook.accountId, accountId), eq(rankLook.queue, queue)))
+    .orderBy(desc(rankLook.at))
+    .limit(1)
+    .get()
+  const isSame = last && (['tier', 'division', 'points', 'games', 'season'] as const).every((part) => last[part] === look[part])
+  if (last && (isSame || last.at >= look.at)) return false
+  tx.insert(rankLook).values({ id: randomUUID(), accountId, queue, ...look, updatedAt: look.at }).run()
+  return true
+}
+
+/** The oldest first. spec: STAT-045 */
+export const rankLooks = (db: Db, accountIds: string[]): StoredLook[] =>
+  db
+    .select()
+    .from(rankLook)
+    .where(inArray(rankLook.accountId, accountIds))
+    .orderBy(asc(rankLook.at))
+    .all()
+    .map(({ id: _id, updatedAt: _updatedAt, ...look }) => look)
+
+export type StoredLook = RankLook & Pick<SeenRank, 'accountId' | 'queue'>
+
+/** Two rows were the same person. Of two looks at the same moment one is enough. spec: ACC-019.S6 */
+export function moveLooks(tx: Tx, fromId: string, toId: string): void {
+  for (const { id, queue, at } of tx.select().from(rankLook).where(eq(rankLook.accountId, fromId)).all()) {
+    const same = and(eq(rankLook.accountId, toId), eq(rankLook.queue, queue), eq(rankLook.at, at))
+    if (tx.select({ id: rankLook.id }).from(rankLook).where(same).get()) tx.delete(rankLook).where(eq(rankLook.id, id)).run()
+    else tx.update(rankLook).set({ accountId: toId }).where(eq(rankLook.id, id)).run()
+  }
 }
 
 type Look = Pick<SeenRank, 'accountId' | 'queue' | 'games'> & { rank: Seen }
 
-function see(tx: Tx, { accountId, queue, rank, games }: Look, current: number): void {
+/** Returns the season it belongs to. */
+function see(tx: Tx, { accountId, queue, rank, games }: Look, current: number): number {
   const last = tx
     .select()
     .from(rankSeen)
@@ -78,10 +120,11 @@ function see(tx: Tx, { accountId, queue, rank, games }: Look, current: number): 
   const values = { ...lastOf(rank), games, updatedAt: rank.at }
   if (!last || last.season !== season) {
     tx.insert(rankSeen).values({ id: randomUUID(), accountId, queue, season, firstAt: rank.at, ...peakOf(rank), ...values }).run()
-    return
+    return season
   }
   const higher = rankValue(rank) > rankValue(toSeen(last).peak)
   tx.update(rankSeen).set({ ...values, ...(higher && peakOf(rank)) }).where(eq(rankSeen.id, last.id)).run()
+  return season
 }
 
 /** What this app has seen of an account, in the form that is exchanged. `season`: the current one. */

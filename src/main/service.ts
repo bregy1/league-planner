@@ -1,5 +1,6 @@
 import { countSeasons } from '../core/seasons'
-import { QUEUES, regionOfMatch, ROLES, sameRiotId, seasonAt, type Role } from '../core/match'
+import { lpOfGames, type LpOfGame } from '../core/lp'
+import { QUEUES, RANK_QUEUES, regionOfMatch, ROLES, sameRiotId, seasonAt, type Role } from '../core/match'
 import type { RegionId } from '../core/regions'
 import { canBeSent, cleanKey, keyEnd, parseRiotId, patchName, withState } from '../core/rules'
 import {
@@ -201,6 +202,21 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
   const tickedOf = async (of?: ProfileChoice | null) => (await accountsOf(of)).filter((account) => account.selected)
 
   const lookUp = createLookUp({ store, riot, clock, shares, changed })
+  /** What the games of these accounts brought, by the looks at the ranks that this PC has. spec: STAT-045 */
+  async function lpOf(accountIds: string[]): Promise<Map<string, LpOfGame>> {
+    const looks = await store.rankLooks(accountIds)
+    const games = await store.games(accountIds)
+    const found = new Map<string, LpOfGame>()
+    for (const accountId of accountIds) {
+      for (const queue of RANK_QUEUES) {
+        const isMine = (each: { accountId: string; queue: string }) => each.accountId === accountId && each.queue === queue
+        const ended = games.filter(isMine).map(({ id, startedAt, seconds }) => ({ id, endedAt: startedAt + seconds * 1_000 }))
+        for (const [id, lp] of lpOfGames(looks.filter(isMine), ended)) found.set(id, lp)
+      }
+    }
+    return found
+  }
+
   async function minutesOf(id: string): Promise<{ riotId: string; minutes: Minutes } | null> {
     const found = await store.details.minutes(id, (error) => logError('data', error))
     return found?.minutes.state === 'open' && !riot.canAsk() ? { ...found, minutes: { state: 'noKey' } } : found
@@ -371,11 +387,12 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
       const counted = found.kind === 'empty' ? [] : found.games
       const aside = normals ? filterGames(await store.otherGames(ticked), chosen, clock.now(), season) : []
       const listed = aside.length > 0 ? [...counted, ...aside].sort((a, b) => b.startedAt - a.startedAt) : counted
+      const lp = await lpOf(ticked)
       const always = {
         byQueue,
         ...(history && { history }),
         past,
-        recent: listed.slice(0, recentGames).map(toRecentGame),
+        recent: listed.slice(0, recentGames).map((game) => toRecentGame(game, lp.get(game.id))),
         listed: listed.length,
         ...(normals && { normals: await normalLoad.state(accounts) }),
       }
@@ -452,7 +469,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
         matchups: await matchupsOf(games, found.accountIds, opponents, championId),
         lane: afterLane(games),
         length: byLength(games),
-        recent: games.slice(0, recentGames).map(toRecentGame),
+        recent: games.slice(0, recentGames).map((game) => toRecentGame(game)),
       }
     },
 
@@ -948,11 +965,12 @@ function toAccount({ id, name, tag, region, selected, notFound, ranks, level, ic
   return { id, name, tag, region, selected, notFound, rank: ranks.solo ?? null, ranks, level, icon, solo, queues }
 }
 
-function toRecentGame({ seconds, patch: _patch, cs, vision, ...row }: Game | OtherGame): RecentGame {
+function toRecentGame({ seconds, patch: _patch, cs, vision, ...row }: Game | OtherGame, lp: LpOfGame | null = null): RecentGame {
   const arena = row.queue === 'arena'
   return {
     ...row,
     kda: kda(row.kills, row.deaths, row.assists),
+    lp,
     place: 'place' in row ? row.place : null,
     // spec: STAT-034.S3 — Arena has no lanes and no minions, and only Summoner's Rift has wards.
     ...(arena && { role: null, opponent: null }),

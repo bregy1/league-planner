@@ -9,8 +9,8 @@ import { isDay, mergeTeam, type TeamInput, type TeamKind, type TeamMatch } from 
 import { removeAnalysesOf } from './ask'
 import { removeNotesOf } from './preparation'
 import type { Renamed } from './renamed'
-import { askAnew, movePast, moveSeen, withRanks, type AccountRow } from './ranks'
-import { account, accountRank, fixture, mastery, match, matchCourse, matchKills, matchMeasure, matchPlayer, matchRaw, pastRank, rankSeen, sharedEntry, sharedRequest, syncJob, team, teamAccount, teamPlayer } from './schema'
+import { askAnew, moveLooks, movePast, moveSeen, withRanks, type AccountRow } from './ranks'
+import { account, accountRank, fixture, mastery, match, matchCourse, matchKills, matchMeasure, matchPlayer, matchRaw, pastRank, rankLook, rankSeen, sharedEntry, sharedRequest, syncJob, team, teamAccount, teamPlayer } from './schema'
 
 type Db = ReturnType<typeof drizzle>
 export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
@@ -158,6 +158,7 @@ export function cleanUp(tx: Tx, accountIds: string[], at: number): void {
   tx.delete(mastery).where(inArray(mastery.accountId, unused)).run()
   tx.delete(accountRank).where(inArray(accountRank.accountId, unused)).run()
   tx.delete(rankSeen).where(inArray(rankSeen.accountId, unused)).run()
+  tx.delete(rankLook).where(inArray(rankLook.accountId, unused)).run()
   tx.delete(pastRank).where(inArray(pastRank.accountId, unused)).run()
   tx.delete(syncJob).where(inArray(syncJob.accountId, unused)).run()
   tx.delete(account).where(inArray(account.id, unused)).run()
@@ -385,6 +386,7 @@ export function createTeamStore(db: Db, changed: () => void, season: () => numbe
         tx.delete(accountRank).where(eq(accountRank.accountId, oldId)).run()
         // spec: STAT-033 — the same person: what was seen stays.
         moveSeen(tx, oldId, newId)
+        moveLooks(tx, oldId, newId)
         movePast(tx, oldId, newId)
         tx.delete(syncJob).where(eq(syncJob.accountId, oldId)).run()
         // spec: TEAM-006

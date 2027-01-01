@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { QUEUES, ROLES } from '../core/match'
+import { QUEUES, RANK_QUEUES, ROLES } from '../core/match'
 import { shownName } from '../core/rules'
 import type { Account, Champion as ChampionData, RecentGame } from '../core/types'
 import { Champion } from './Champion'
@@ -9,9 +9,9 @@ import { OnlyAccount } from './profile/Combined'
 import { RoleSymbol } from './RoleSymbol'
 import { Scroll } from './Scroll'
 import { SortHeading, useSorting } from './SortHeading'
-import { day } from './time'
+import { day, decimal } from './time'
 import { useNow } from './useNow'
-import { Gold, ScoreLine, show } from './values'
+import { colourOf, Gold, ScoreLine, show } from './values'
 
 /** Games shown at first, and more with every click. */
 export const PAGE = 20
@@ -27,7 +27,10 @@ interface Props {
   /** How many there are altogether. */
   all: number
   onMore(): void
-  /** Opens the page of the own champion. Without it, all games are with the same one and it is not listed (STAT-022). */
+  /**
+   * Opens the page of the own champion. Without it, all games are with the same one and it is not listed, and the vision
+   * stands in place of the LP (STAT-022).
+   */
   onChampion?(champion: ChampionData): void
   /** The account of each game, whose name leads to it. False: all games are of the same one, and it is not named. */
   account?: false | ((id: string) => void)
@@ -44,7 +47,7 @@ const isAside = ({ queue }: RecentGame) => !(QUEUES as readonly string[]).includ
 /** Arena has no two teams. spec: GAME-001.S5 */
 const canOpen = ({ place }: RecentGame) => place === null
 
-/** spec: STAT-005, STAT-022, STAT-034, GAME-001 */
+/** spec: STAT-005, STAT-022, STAT-034, STAT-045, GAME-001 */
 export function GameList({ title, mark, tools, note, games, all, onMore, onChampion, onGame, account, accounts, attempt, locale }: Props) {
   const { t } = useTranslation()
   const now = useNow()
@@ -61,6 +64,8 @@ export function GameList({ title, mark, tools, note, games, all, onMore, onChamp
       kda: ({ kda }) => kda,
       cs: ({ cs }) => cs,
       gold: ({ gold }) => gold,
+      // spec: STAT-045.S9
+      lp: ({ lp }) => lp && lp.points / lp.games,
       vision: ({ vision }) => vision,
       queue: ({ queue }) => t(`queue.${queue}`),
       account: ({ accountId }) => shownName(accountId, accounts),
@@ -90,7 +95,7 @@ export function GameList({ title, mark, tools, note, games, all, onMore, onChamp
                   <SortHeading {...by} column="kda" text={t('stat.kda')} className="number" />
                   <SortHeading {...by} column="cs" text={t('stat.cs')} className="number" />
                   <SortHeading {...by} column="gold" text={t('stat.gold')} className="number" />
-                  <SortHeading {...by} column="vision" text={t('stat.vision')} className="number" />
+                  {onChampion ? <SortHeading {...by} column="lp" text={t('stat.lp')} className="number" /> : <SortHeading {...by} column="vision" text={t('stat.vision')} className="number" />}
                   <SortHeading {...by} column="queue" text={t('stat.recent.queue')} rising />
                   {account !== false && <SortHeading {...by} column="account" text={t('stat.recent.account')} rising />}
                   <SortHeading {...by} column="when" text={t('stat.recent.when')} className="number" />
@@ -132,7 +137,13 @@ export function GameList({ title, mark, tools, note, games, all, onMore, onChamp
                     <td data-column="gold" className="number">
                       <Gold value={game.gold} t={t} locale={locale} />
                     </td>
-                    <td data-column="vision" className="number">{show(t, locale, 'vision', game.vision)}</td>
+                    {onChampion ? (
+                      <td data-column="lp" className="number">
+                        <Lp game={game} locale={locale} />
+                      </td>
+                    ) : (
+                      <td data-column="vision" className="number">{show(t, locale, 'vision', game.vision)}</td>
+                    )}
                     <td data-column="queue">
                       {isAside(game) ? (
                         <abbr className="mode" title={t('profile.normals.not.this')}>
@@ -161,6 +172,19 @@ export function GameList({ title, mark, tools, note, games, all, onMore, onChamp
         </button>
       )}
     </>
+  )
+}
+
+/** spec: STAT-045.S3, STAT-045.S4, STAT-045.S8 */
+function Lp({ game: { lp, queue }, locale }: { game: RecentGame; locale: string }) {
+  const { t } = useTranslation()
+  if (!lp) return (RANK_QUEUES as readonly string[]).includes(queue) ? <abbr title={t('stat.lp.unknown')}>{t('source.none')}</abbr> : t('source.none')
+  const n = decimal(locale, lp.points, 0, true)
+  if (lp.games === 1) return <span className={colourOf(lp.points)}>{n}</span>
+  return (
+    <abbr className={colourOf(lp.points)} title={t('stat.lp.shared.meaning', { n, games: lp.games })}>
+      {t('stat.lp.shared', { n, games: lp.games })}
+    </abbr>
   )
 }
 

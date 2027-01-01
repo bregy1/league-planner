@@ -7,6 +7,7 @@ import type { AnswersPage, AnswersQuery, DuoQueue, DuosPage, LaneId, PairsPage, 
 import type { TeamCheck } from './teamCheck'
 import type { GapsAnswer } from './gaps'
 import type { Labelled, NameProblem } from './labels'
+import type { LpOfGame } from './lp'
 import type { Mode, QueueName, RankQueue, Role } from './match'
 import type { RegionId } from './regions'
 import type { PastPeak, PastSeasons, PastState, RankHistory } from './seen'
@@ -199,6 +200,8 @@ export interface RecentGame {
   vision: number | null
   /** Difference to the lane opponent at 15 minutes. */
   gold: number | null
+  /** Null when it is not known, and on the page of a champion, which does not list it. spec: STAT-045 */
+  lp: LpOfGame | null
   /** One of the modes only when they were asked for. They do not count. spec: STAT-034 */
   queue: QueueName | Mode
   /** In an Arena game, in place of a win or a loss. */

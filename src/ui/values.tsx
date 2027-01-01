@@ -15,7 +15,7 @@ export function ScoreLine({ score: { kills, deaths, assists }, digits = 0, local
   return <span className="kda">{[kills, deaths, assists].map((value) => decimal(locale, value, digits)).join(' / ')}</span>
 }
 
-const colourOf = (value: number | null) => (value === null || value === 0 ? '' : value > 0 ? 'good' : 'bad')
+export const colourOf = (value: number | null) => (value === null || value === 0 ? '' : value > 0 ? 'good' : 'bad')
 
 /** A difference: the colour repeats the sign. */
 export function Difference({ value, digits, locale }: { value: number; digits: number; locale: string }) {

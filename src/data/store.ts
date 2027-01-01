@@ -70,7 +70,7 @@ import {
   teamPlayer,
 } from './schema'
 import { counted, hasTournamentCode, isAside, listedAside, notAside } from './counted'
-import { askAnew, pastRanks, replacePast, replaceRanks, seenRanks, withRanks, type AccountRow } from './ranks'
+import { askAnew, pastRanks, rankLooks, replacePast, replaceRanks, seenRanks, withRanks, type AccountRow, type StoredLook } from './ranks'
 import { bringTeamBack, createEntryStore, type EntryStore } from './entries'
 import { createFixtureStore, type FixtureStore } from './fixtures'
 import { createStrengthStore, type StrengthStore } from './strengths'
@@ -200,8 +200,10 @@ export interface Store {
   progress(accountIds: string[]): Promise<Progress>
   /** The record of each of these accounts. None is left out. */
   records(accountIds: string[]): Promise<Map<string, AccountRecord>>
-  /** All ranks of an account, in place of those stored before. */
-  saveRanks(accountId: string, ranks: FetchedRanks, at: number): Promise<void>
+  /** All ranks of an account, in place of those stored before. True when the LP of a game can follow from it. spec: ACC-019 */
+  saveRanks(accountId: string, ranks: FetchedRanks, at: number): Promise<boolean>
+  /** Every look at a rank of these accounts that said something new, the oldest first. spec: STAT-045 */
+  rankLooks(accountIds: string[]): Promise<StoredLook[]>
   /** What was seen of every account, by queue and season. spec: STAT-033 */
   seenRanks(): Promise<SeenRank[]>
   /** What OP.GG said about an account, the newest year first. spec: STAT-030 */
@@ -1130,7 +1132,12 @@ function createStore(sqlite: Database.Database): Store {
     },
     async saveRanks(accountId, ranks, at) {
       const season = seasonNow()
-      writeFor([], () => replaceRanks(db, accountId, ranks, at, season))
+      let isNew = false
+      writeFor([], () => void (isNew = replaceRanks(db, accountId, ranks, at, season)))
+      return isNew
+    },
+    async rankLooks(accountIds) {
+      return rankLooks(db, accountIds)
     },
     async seenRanks() {
       return seenRanks(db)

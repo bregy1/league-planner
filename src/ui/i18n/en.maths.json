@@ -351,6 +351,7 @@
   "maths.game.not.3": "Long and short games: totals grow with the length. “Per minute” is the fairer comparison.",
   "maths.game.not.4": "What your job was: damage taken and blocked belong to the frontline, so they are neither good nor bad here.",
   "maths.game.not.5": "What a lead is worth: 3'000 gold at 10 minutes weigh more than at 35, and a scaling comp can be behind on purpose.",
+  "maths.game.not.6": "LP: Riot only names the rank of now. So it is the rank after a game minus the one before, and games between two looks share one number.",
   "maths.n.pull": "Your games are pulled to the start value as if it had this many.",
   "maths.n.pull.value": "{{a}} games",
   "maths.n.pull.note": "3,883 matches: best fit about 500, range 117 to no limit; this is the careful step.",

@@ -351,6 +351,7 @@
   "maths.game.not.3": "Lange und kurze Spiele: Summen wachsen mit der Länge. «Pro Minute» vergleicht fairer.",
   "maths.game.not.4": "Was deine Aufgabe war: Erlittener und geblockter Schaden gehören zur Frontline, darum sind sie hier weder gut noch schlecht.",
   "maths.game.not.5": "Was ein Vorsprung wert ist: 3'000 Gold bei 10 Minuten wiegen mehr als bei 35, und eine Scaling-Comp darf hinten liegen.",
+  "maths.game.not.6": "LP: Riot nennt nur den Rang von jetzt. Darum ist es der Rang nach einem Spiel minus der davor, und Spiele zwischen zwei Blicken teilen sich eine Zahl.",
   "maths.n.pull": "Deine Spiele werden zum Startwert gezogen, als hätte er so viele.",
   "maths.n.pull.value": "{{a}} Spiele",
   "maths.n.pull.note": "3’883 Matches: Bestwert etwa 500, Bereich 117 bis unbegrenzt; das ist der vorsichtige Schritt.",

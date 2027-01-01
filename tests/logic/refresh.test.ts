@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { CLOCK_SLACK, FRESH_FOR, isLookDue, openedOn, type Opened } from '../../src/core/refresh'
 import { ROLES } from '../../src/core/match'
+import { RANK_EVERY } from '../../src/main/rankLook'
 import { addDays, dayOf, type PlayerInput } from '../../src/core/team'
 import type { FakePlayer } from '../fakeRiot'
 import { createWorld, DAY, HOUR, KEY, MINUTE, type World } from './world'
@@ -96,6 +97,8 @@ async function startApp() {
 }
 
 const listed = () => world.riot.requests.filter(({ path }) => path.includes('type=ranked'))
+/** Everything but the looks at the ranks between the updates, which have a test of their own. spec: ACC-019 */
+const asksForGames = () => world.riot.requests.filter(({ path }) => !path.startsWith('/lol/league/'))
 const named = (player: FakePlayer) => world.riot.puuid(player, KEY)
 const listsOf = (player: FakePlayer) => listed().filter(({ path }) => path.includes(named(player))).length
 const clear = () => (world.riot.requests.length = 0)
@@ -120,7 +123,7 @@ it('@spec ACC-008.S1 ACC-008.S6 looks again two hours after the last look, while
   clear()
   world.pass(HOUR)
   await tick()
-  expect(world.riot.requests).toEqual([])
+  expect(asksForGames()).toEqual([])
   play(rowan, 3)
   world.pass(HOUR)
   await tick()
@@ -195,7 +198,7 @@ it('@spec SCOUT-008.S5 looks at the own team every two hours, after the own acco
   clear()
   world.pass(HOUR)
   await tick()
-  expect(world.riot.requests).toEqual([])
+  expect(asksForGames()).toEqual([])
   world.pass(HOUR)
   await tick()
   expect(listed().map(({ path }) => (path.includes(named(rowan)) ? 'Rowan' : 'Ash'))).toEqual(['Rowan', 'Ash'])
@@ -583,7 +586,7 @@ it('@spec SET-028.S1 shows no sign for a tick and a start with nothing due', asy
   world.sync.start()
   await done()
   watch()
-  expect(world.riot.requests).toEqual([])
+  expect(asksForGames()).toEqual([])
   expect(signs).toEqual([])
   expect((await world.state()).sync).toMatchObject({ running: false, open: 0 })
   world.changed.mockReset()
@@ -614,5 +617,7 @@ it('@spec ACC-011.S4 SCOUT-008.S4 asks little in an evening with the app open', 
     kinds[kind] = (kinds[kind] ?? 0) + 1
   }
   console.log('requests of an evening', world.riot.requests.length, kinds)
-  expect(kinds).toEqual({ list: 3 * 4 + 3 * 8 + 2 * 5, rank: 3 * 4, mastery: 3 * 4, tournaments: 4 + 8 + 5, name: 4 })
+  // Every 15 minutes one question for each own account that plays, and the three updates among them. spec: ACC-019
+  const rounds = (5 * 60) / (RANK_EVERY / MINUTE) + 1
+  expect(kinds).toEqual({ list: 3 * 4 + 3 * 8 + 2 * 5, rank: rounds * 4, mastery: 3 * 4, tournaments: 4 + 8 + 5, name: 4 })
 }, 60_000)

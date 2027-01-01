@@ -109,6 +109,26 @@ export const rankSeen = sqliteTable(
   (table) => [uniqueIndex('rank_seen_account_queue_season').on(table.accountId, table.queue, table.season)],
 )
 
+/** spec: STAT-045, ACC-019 — every look at a rank that said something else than the one before. */
+export const rankLook = sqliteTable(
+  'rank_look',
+  {
+    ...base,
+    accountId: text('account_id')
+      .notNull()
+      .references(() => account.id),
+    queue: text('queue').$type<RankQueue>().notNull(),
+    at: integer('at').notNull(),
+    tier: text('tier').notNull(),
+    division: text('division').notNull(),
+    points: integer('points').notNull(),
+    /** Won and lost games of the season. */
+    games: integer('games').notNull(),
+    season: integer('season').notNull(),
+  },
+  (table) => [uniqueIndex('rank_look_account_queue_at').on(table.accountId, table.queue, table.at)],
+)
+
 /** spec: STAT-030 — solo ranks of earlier seasons and the peak of this one, as OP.GG tells them. One row for each year. */
 export const pastRank = sqliteTable(
   'past_rank',

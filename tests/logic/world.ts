@@ -17,6 +17,7 @@ import { createLaneLoad } from '../../src/main/laneLoad'
 import { AWAY, createShortLook } from '../../src/main/shortLook'
 import { createNormalLoad } from '../../src/main/normalLoad'
 import { createPastLoad } from '../../src/main/pastLoad'
+import { createRankLook } from '../../src/main/rankLook'
 import { createRefresh } from '../../src/main/refresh'
 import { allPartners, createService, wantedCounters, wantedLanes } from '../../src/main/service'
 import { createShareEntries } from '../../src/main/shareEntries'
@@ -199,7 +200,8 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
     })
     const strengths = createStrengths({ store, riot: client, killLoad, select: service.select, clock })
     const gaps = createGaps({ store, counterLoad, select: service.select, clock, shipped })
-    const refresh = createRefresh({ store, sync, teamLoad, exchange: { tick: () => world.exchange.tick() }, clock })
+    const rankLook = createRankLook({ store, riot: client, sync, clock, changed })
+    const refresh = createRefresh({ store, sync, teamLoad, exchange: { tick: () => world.exchange.tick() }, rankLook, clock })
     const codes = createCodeStore(join(folder, 'activation.bin'), cipher)
     const sharing = createSharing({ store, codes, connect: (access) => world.connect(access), clock, version: '1.2.3', adopt: service.adoptAccounts, changed })
     const writers = createWriters({ clock, isOn: sharing.isOn })
@@ -212,7 +214,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
     const requests = createShareRequests({ store, riot: client, sync, teamLoad, clock, isOn: sharing.isOn, changed, hasNews: loaded })
     const shareMatches = createShareMatches({ store, clock, requests, changed })
     const exchange = createExchange({ sharing, parts: [shareMatches.names, entries, shareMatches], clock, isUsed: () => (idle() ?? Infinity) < AWAY, isAnybodyNew: shareMatches.isAnybodyNew, agreed: requests, shortLook, changed })
-    return { store, sharing, requests, entries, writers, shortLook, fixtures, startLoad, shareMatches, exchange, refresh, sync, service, strengths, gaps, synergies, counterLoad, teamLoad, kitLoad, laneLoad, pastLoad, normalLoad, killLoad, riotClient: client }
+    return { store, sharing, requests, entries, writers, shortLook, fixtures, startLoad, shareMatches, exchange, refresh, rankLook, sync, service, strengths, gaps, synergies, counterLoad, teamLoad, kitLoad, laneLoad, pastLoad, normalLoad, killLoad, riotClient: client }
   }
 
   const world = {
@@ -265,7 +267,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
     async idle(withGold = true) {
       for (;;) {
         const { running, gold } = await world.sync.state()
-        if (!running && !(withGold && gold) && !world.counterLoad.isRunning() && !world.counterLoad.isLoadingPairs() && !world.teamLoad.isRunning() && !world.normalLoad.isRunning() && !(withGold && world.killLoad.isRunning()) && !world.kitLoad.isRunning() && !world.laneLoad.isRunning() && !world.exchange.isRunning() && !world.shortLook.isLooking()) return
+        if (!running && !(withGold && gold) && !world.counterLoad.isRunning() && !world.counterLoad.isLoadingPairs() && !world.teamLoad.isRunning() && !world.normalLoad.isRunning() && !(withGold && world.killLoad.isRunning()) && !world.kitLoad.isRunning() && !world.laneLoad.isRunning() && !world.exchange.isRunning() && !world.shortLook.isLooking() && !world.rankLook.isRunning()) return
         await new Promise((done) => setTimeout(done, 1))
       }
     },
@@ -285,7 +287,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
     },
     /** Like closing the app and opening it again. */
     async restart(withGold = true) {
-      await Promise.all([world.sync.stop(), world.counterLoad.stop(), world.teamLoad.stop(), world.normalLoad.stop(), world.killLoad.stop(), world.kitLoad.stop(), world.laneLoad.stop(), world.sharing.stop()])
+      await Promise.all([world.rankLook.stop(), world.sync.stop(), world.counterLoad.stop(), world.teamLoad.stop(), world.normalLoad.stop(), world.killLoad.stop(), world.kitLoad.stop(), world.laneLoad.stop(), world.sharing.stop()])
       world.store.close()
       Object.assign(world, start())
       await world.service.open()
@@ -293,7 +295,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
       await world.idle(withGold)
     },
     async close() {
-      await Promise.all([world.sync.stop(), world.counterLoad.stop(), world.teamLoad.stop(), world.normalLoad.stop(), world.killLoad.stop(), world.kitLoad.stop(), world.laneLoad.stop(), world.sharing.stop()])
+      await Promise.all([world.rankLook.stop(), world.sync.stop(), world.counterLoad.stop(), world.teamLoad.stop(), world.normalLoad.stop(), world.killLoad.stop(), world.kitLoad.stop(), world.laneLoad.stop(), world.sharing.stop()])
       world.store.close()
     },
   }

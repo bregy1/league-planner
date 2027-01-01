@@ -29,6 +29,7 @@ import { createLooks, numbersOf, openTidied, restoreData, saveData, savedName, u
 import { createAsk, type AskService } from './ask'
 import { createComparison, type ComparisonService } from './comparison'
 import { createCounterLoad, PAUSE } from './counterLoad'
+import { createRankLook } from './rankLook'
 import { createRefresh, type Refresh } from './refresh'
 import { createResultLoad, type ResultLoad } from './resultLoad'
 import { createExchange } from './exchange'
@@ -376,7 +377,8 @@ function start() {
     const labels = createLabels({ store, clock, shipped: KITS })
     const { stop: stopAsking, isWriting, ...ask } = createAsk({ store, labels, clock, ai, changed })
     const strengths = createStrengths({ store, riot, killLoad, select: own.select, clock })
-    const refresh = createRefresh({ store, sync, teamLoad, exchange, clock })
+    const rankLook = createRankLook({ store, riot, sync, clock, changed })
+    const refresh = createRefresh({ store, sync, teamLoad, exchange, rankLook, clock })
     const showing: Core['showing'] = (teamIds, playerIds, open) => {
       shortLook.opens(open)
       return refresh.show(teamIds, playerIds)
@@ -470,6 +472,7 @@ function start() {
         clearTimeout(counting)
         shortLook.stop()
         await refresh.stop()
+        await rankLook.stop()
         await sharing.stop()
         await Promise.all([sync.stop(), pictures.stop(), counterLoad.stop(), kitLoad.stop(), laneLoad.stop(), teamLoad.stop(), normalLoad.stop(), killLoad.stop(), pastLoad.stop(), results.stop(), stopReality(), stopAsking()])
         await Promise.allSettled(running)
@@ -489,6 +492,7 @@ function start() {
         clearTimeout(counting)
         shortLook.stop()
         void refresh.stop()
+        void rankLook.stop()
         void sharing.stop()
         void pictures.stop()
         void sync.stop()
