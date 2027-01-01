@@ -3,6 +3,7 @@ import { openedOn } from '../core/refresh'
 import { dayOf } from '../core/team'
 import type { Store } from '../data/store'
 import type { Clock } from '../sources/limiter'
+import type { SharedExchange } from './exchange'
 import { logError } from './log'
 import { isOwnShown } from './roster'
 import type { Sync } from './sync'
@@ -15,10 +16,12 @@ interface Parts {
   store: Store
   sync: Pick<Sync, 'wantsRun' | 'start'>
   teamLoad: Pick<TeamLoad, 'wantsRun' | 'start' | 'show'>
+  /** spec: TEAM-011 */
+  exchange?: Pick<SharedExchange, 'tick'>
   clock: Clock
 }
 
-export function createRefresh({ store, sync, teamLoad, clock }: Parts) {
+export function createRefresh({ store, sync, teamLoad, exchange, clock }: Parts) {
   let timer: NodeJS.Timeout | undefined
   let ticking: Promise<void> = Promise.resolve()
   /** How often the pages said what they show. Only the latest counts. */
@@ -55,6 +58,7 @@ export function createRefresh({ store, sync, teamLoad, clock }: Parts) {
     const { teamIds, playerIds, day } = last
     // spec: SCOUT-051.S1 — a page that stays open over midnight is opened on the new day as well.
     if (day !== dayOf(clock.now()) && teamIds.length + playerIds.length > 0) await noteOpened(teamIds, playerIds)
+    exchange?.tick()
     if (await sync.wantsRun()) sync.start()
     if (await teamLoad.wantsRun()) teamLoad.start()
   }

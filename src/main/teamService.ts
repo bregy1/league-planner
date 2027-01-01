@@ -37,12 +37,14 @@ interface Parts {
   counterLoad: Pick<CounterLoad, 'start'>
   clock: Clock
   changed(): void
+  /** spec: TEAM-003.S3 */
+  shares?(): boolean
   /** An own account gets its new Riot ID the same way as from the sidebar. */
   reconnect(accountId: string, riotId: string): Promise<AddResult>
 }
 
-export function createTeamService({ store, riot, sync, teamLoad, counterLoad, clock, changed, reconnect }: Parts) {
-  const lookUp = createLookUp({ store, riot, clock, changed })
+export function createTeamService({ store, riot, sync, teamLoad, counterLoad, clock, shares, changed, reconnect }: Parts) {
+  const lookUp = createLookUp({ store, riot, clock, shares, changed })
 
   const nextOf = ({ matches }: StoredTeam) => matchOf(matches, dayOf(clock.now()))
   /** spec: SCOUT-009.S1 */

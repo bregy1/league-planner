@@ -17,7 +17,7 @@ import type { LaneCounters } from './laneCounters'
 import type { DraftPage, Fixture, FixtureGame, FixtureInput, FixturesPage, SaveFixtureResult } from './fixture'
 import type { RiotResults } from './results'
 import type { RealityCheck } from './reality'
-import type { CodeFor, CodeResult, MadeCode, OwnerResult, Sharing } from './sharing'
+import type { CodeFor, CodeResult, MadeCode, OwnerResult, Sharing, SharingProgress } from './sharing'
 import type { SaveTeamResult, TeamInput, TeamsPage } from './team'
 
 export const SOURCES = ['riot', 'dataDragon', 'opgg', 'lolalytics', 'communityDragon', 'metabot', 'shared'] as const
@@ -42,11 +42,13 @@ export interface SourceStatus extends SourceRecord {
   state: 'never' | 'working' | 'failing'
 }
 
-/** What is being fetched right now, one thing at a time: own accounts, then a team, then public numbers. spec: SET-028 */
+/** What is being fetched right now, one thing at a time: own accounts, then a team, then the shared database, then public numbers. spec: SET-028 */
 export type Fetching =
   | { kind: 'own' }
   /** `name` is empty for the own team. `progress` is null where nothing counts the matches. */
   | { kind: 'team'; name: string; progress: Progress | null }
+  /** Giving and taking with the shared database. spec: TEAM-011.S2 */
+  | { kind: 'shared'; progress: SharingProgress | null }
   | { kind: 'public'; sources: SourceId[] }
 
 export interface Status {

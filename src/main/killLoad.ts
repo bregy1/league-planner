@@ -22,6 +22,8 @@ interface Parts {
   normalLoad: Pick<NormalLoad, 'isRunning' | 'idle'>
   clock: Clock
   changed(): void
+  /** Something came from Riot that the others do not have. spec: TEAM-011 */
+  loaded?(): void
 }
 
 interface Run {
@@ -31,10 +33,11 @@ interface Run {
   /** Matches that are not asked for again in this run. */
   tried: Set<string>
   faults: number
+  answered: boolean
 }
 
 /** spec: STAT-044.S6 — the kills of older matches, only those the player asked for, after everything else that Riot is asked for. */
-export function createKillLoad({ store, riot, sync, teamLoad, normalLoad, clock, changed }: Parts) {
+export function createKillLoad({ store, riot, sync, teamLoad, normalLoad, clock, changed, loaded }: Parts) {
   let run: Run | undefined
   let done: Promise<void> = Promise.resolve()
   /** An account with the match that is being asked for. spec: SET-028 */
@@ -64,6 +67,7 @@ export function createKillLoad({ store, riot, sync, teamLoad, normalLoad, clock,
       await action()
       loadLog.count()
       current.faults = 0
+      current.answered = true
       await store.recordSuccess('riot', clock.now())
       return true
     } catch (error) {
@@ -131,7 +135,7 @@ export function createKillLoad({ store, riot, sync, teamLoad, normalLoad, clock,
       run.wake.abort()
       return
     }
-    const current: Run = { stop: new AbortController(), wake: new AbortController(), tried: new Set(), faults: 0 }
+    const current: Run = { stop: new AbortController(), wake: new AbortController(), tried: new Set(), faults: 0, answered: false }
     run = current
     failed = false
     done = work(current)
@@ -144,7 +148,9 @@ export function createKillLoad({ store, riot, sync, teamLoad, normalLoad, clock,
         loadLog.end(how)
         run = undefined
         failed = how === 'gaveUp'
-        if (how !== 'stopped') changed()
+        if (how === 'stopped') return
+        changed()
+        if (current.answered) loaded?.()
       })
   }
 

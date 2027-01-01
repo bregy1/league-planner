@@ -1,4 +1,5 @@
 // What the status bar says is being fetched. spec: SET-028
+import type { SharingProgress } from '../core/sharing'
 import type { Fetching, SourceId } from '../core/types'
 import type { Store } from '../data/store'
 import type { DataDragon } from '../sources/dataDragon'
@@ -13,6 +14,8 @@ interface Parts {
   resultLoad: Pick<ResultLoad, 'fetching'>
   /** Loads that a player asked for, of own accounts or of those of a team: normals and kills. */
   accountLoads: { fetching(): string[] }[]
+  /** Giving and taking with the shared database. */
+  shared: { isRunning(): boolean; progress(): SharingProgress | null }
   /** The public sources that are being asked. */
   publicSources(): SourceId[]
 }
@@ -38,10 +41,10 @@ export function watchGameData(dataDragon: DataDragon, begins: () => void) {
 }
 
 /**
- * One thing at a time: own accounts first, then teams, then public numbers (SET-028.S4). It is asked for with every
+ * One thing at a time: own accounts first, then teams, then the others, then public numbers (SET-028.S4). It is asked for with every
  * renewal of the screens, so it reads the data only while something of a team or of a single account is on its way.
  */
-export function createFetching({ store, sync, teamLoad, resultLoad, accountLoads, publicSources }: Parts) {
+export function createFetching({ store, sync, teamLoad, resultLoad, accountLoads, shared, publicSources }: Parts) {
   return async (): Promise<Fetching | null> => {
     if (sync.isFetching()) return { kind: 'own' }
     const asked = new Set(accountLoads.flatMap((load) => load.fetching()))
@@ -55,6 +58,7 @@ export function createFetching({ store, sync, teamLoad, resultLoad, accountLoads
       const of = (await store.teams.list()).find(({ players }) => players.some((player) => player.accounts.some(({ id }) => asked.has(id))))
       if (of) return { kind: 'team', name: of.name, progress: null }
     }
+    if (shared.isRunning()) return { kind: 'shared', progress: shared.progress() }
     const sources = [...new Set(publicSources())]
     return sources.length > 0 ? { kind: 'public', sources } : null
   }

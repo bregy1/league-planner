@@ -8,6 +8,7 @@ import type { StoredTeam } from '../data/teams'
 import { SourceError } from '../sources/http'
 import type { Clock, Priority } from '../sources/limiter'
 import { LIST_SIZE, readMatch, type Riot } from '../sources/riot'
+import { untilReady, type Ready } from './exchange'
 import { createLoadLog, logError, logStep } from './log'
 import { enemiesInOrder } from './roster'
 import type { Sync } from './sync'
@@ -46,6 +47,12 @@ interface Parts {
   sync: Pick<Sync, 'isRunning' | 'idle' | 'onStart'>
   clock: Clock
   changed(): void
+  /** Before Riot is asked: what the others have already is taken first. spec: TEAM-004.S2 */
+  ready?: Ready
+  /** Something came from Riot that the others do not have. spec: TEAM-011 */
+  loaded?(): void
+  /** Somebody else may have a key, and what they load comes here. spec: TEAM-014 */
+  hasOthers?(): boolean
 }
 
 interface Player {
@@ -95,6 +102,8 @@ interface Run {
   doubted: string[]
   faults: number
   delivered: boolean
+  /** Riot has answered something. */
+  answered: boolean
 }
 
 /** A wait was ended early: everything is looked at again. */
@@ -113,7 +122,7 @@ const KNOWN_IN_A_ROW = 10
 const UNCOUNTED = 10
 
 /** spec: SCOUT-005 to SCOUT-009 — loads the players of the teams, one request at a time, after the own update. */
-export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
+export function createTeamLoad({ store, riot, sync, clock, changed, ready, loaded, hasOthers }: Parts) {
   let run: Run | undefined
   let again = false
   let done: Promise<void> = Promise.resolve()
@@ -340,6 +349,7 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
     try {
       // Nothing was asked for.
       if ((await action()) === false) return
+      current.answered = true
       current.faults = 0
       retried.delete(key)
       retried.delete('riot')
@@ -601,6 +611,7 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
   /** spec: SCOUT-006.S2 — does the most urgent thing. False when there is nothing left. */
   async function step(current: Run): Promise<boolean> {
     current.opened = false
+    await untilReady(ready, current.stop.signal, !riot.canAsk())
     const { teams } = await plan()
     const accounts = accountsOf(teams)
     // An account in two teams is judged once, by what all of them ask for, like everywhere else.
@@ -805,6 +816,7 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
       doubted: [],
       faults: 0,
       delivered: false,
+      answered: false,
     }
     run = current
     // So that a wait ends and the screen says what the team waits for.
@@ -823,6 +835,7 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
         inTurn = undefined
         if (current.stop.signal.aborted) return
         changed()
+        if (current.answered) loaded?.()
         // A page that was opened when this run had nearly ended.
         if (current.opened && retryAt === null) start()
       })
@@ -909,7 +922,7 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
       const work = [...accounts.values()].some((each) => each.looking || each.open > 0)
       let waiting: TeamWait | null = null
       if (work) {
-        if (!riot.canAsk()) waiting = 'key'
+        if (!riot.canAsk()) waiting = hasOthers?.() ? 'others' : 'key'
         else if (sync.isRunning()) waiting = 'ownUpdate'
         else if (riot.waitingUntil() !== null) waiting = 'riot'
         // A run that goes on has not given up yet.

@@ -6,6 +6,7 @@ import type { AccountRow, CourseRow, Link, Store } from '../data/store'
 import { SourceError } from '../sources/http'
 import type { Clock } from '../sources/limiter'
 import { LIST_SIZE, readCourse, readMatch, type Riot } from '../sources/riot'
+import { untilReady, type Ready } from './exchange'
 import { createLoadLog, logError, logStep } from './log'
 
 const HOUR = 60 * 60 * 1000
@@ -45,6 +46,8 @@ interface Run {
   finished: boolean
   /** Riot did not answer, so the update ended early. */
   gaveUp: boolean
+  /** Riot has answered something that nobody was told of yet. */
+  answered: boolean
   done: Promise<void>
 }
 
@@ -55,6 +58,10 @@ interface Parts {
   changed(): void
   /** Called when all matches are loaded, or as far as it is possible now. */
   finished?(): void
+  /** Before Riot is asked: what the others have already is taken first. spec: TEAM-004.S2 */
+  ready?: Ready
+  /** Something came from Riot that the others do not have. spec: TEAM-011 */
+  loaded?(): void
 }
 
 function linksTo(match: Match, accounts: AccountRow[]): Link[] {
@@ -94,7 +101,7 @@ export async function loadMatch(store: Store, matchId: string, wantedBy: Account
 const lookedAt = ({ notFound, checkedAt, nameCheckedAt }: AccountRow) => (notFound ? nameCheckedAt : checkedAt)
 
 /** spec: ACC-008 to ACC-014 — the update queue. One request at a time, so the newest match always comes first. */
-export function createSync({ store, riot, clock, changed, finished }: Parts) {
+export function createSync({ store, riot, clock, changed, finished, ready, loaded }: Parts) {
   let run: Run | undefined
   let failed = false
   /** spec: SET-024.S2 — no further match is begun. */
@@ -169,10 +176,12 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
       for (const id of page) if (!known.has(id)) fresh.add(id)
       // The list is stored in one step, so everything older than a listed match is known as well. A match further up
       // may be known only because another own account played in it.
-      if (page.length < LIST_SIZE || (account.checkedAt !== null && known.has(page.at(-1)!))) break
+      // What came from the others may begin later, and then the list goes on to its end.
+      const isComplete = account.checkedAt !== null && account.listedFrom === null
+      if (page.length < LIST_SIZE || (isComplete && known.has(page.at(-1)!))) break
     }
     await store.addJobs(account.id, [...fresh], clock.now())
-    await store.changeAccount(account.id, { checkedAt: clock.now() }, clock.now())
+    await store.changeAccount(account.id, { checkedAt: clock.now(), listedFrom: null }, clock.now())
     logStep('update', 'listed', { account: await numberOfAccount(account.id), new: fresh.size })
     changed()
 
@@ -232,6 +241,12 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
     return open(courses.filter(({ state }) => state === 'open'), 'course')
   }
 
+  function tell(current: Run): void {
+    if (!current.answered) return
+    current.answered = false
+    loaded?.()
+  }
+
   async function work(current: Run): Promise<void> {
     const { checked, tried } = current
     const { signal } = current.stop
@@ -278,6 +293,7 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
         if (current.gaveUp) retryAt = pauseFor(clock.now(), isFirstTry('riot') ? RETRY_AFTER : FRESH_FOR)
         return !current.gaveUp
       }
+      current.answered = true
       // spec: A-24 — Riot works, so the jobs before this one failed by themselves.
       retried.delete('riot')
       if (look) retried.delete(look)
@@ -299,6 +315,7 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
       signal.throwIfAborted()
       // What is left stays on the list.
       if (held) return countFaults()
+      await untilReady(ready, signal)
       const accounts = await shownAccounts()
       // Noted before the first one, so that those an update does not get to are looked at next time.
       if (current.asked && !current.noted) {
@@ -338,6 +355,7 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
         if (current.finished) {
           matchesLog.end()
           nowIdle()
+          tell(current)
           finished?.()
         }
       }
@@ -445,6 +463,7 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
         together: accountId === undefined && !asked ? undefined : false,
         finished: false,
         gaveUp: false,
+        answered: false,
         done: Promise.resolve(),
       }
       run = current
@@ -465,6 +484,7 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
           nowIdle()
           if (current.stop.signal.aborted) return
           changed()
+          tell(current)
           if (!current.finished && !held) finished?.()
         })
       changed()

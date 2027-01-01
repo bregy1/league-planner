@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, net, protocol, safeStorage, session, shell } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, net, powerMonitor, protocol, safeStorage, session, shell } from 'electron'
 import { existsSync } from 'node:fs'
 import { release } from 'node:os'
 import { dirname, join, resolve, sep } from 'node:path'
@@ -9,6 +9,7 @@ import { readCode } from '../core/activation'
 import { KITS } from '../core/kits'
 import { QUEUES, ROLES } from '../core/match'
 import { REGION_IDS } from '../core/regions'
+import type { Sharing } from '../core/sharing'
 import { FOLDER_ACTIONS, LANGUAGES, OPPONENTS, SCREENS, type Api, type AppState, type DataProblem, type FolderChoice, type Fetching, type FolderResult, type RestoreResult, type SavedFile, type SaveResult } from '../core/types'
 import { openStore } from '../data/store'
 import { COMMUNITY_DRAGON_URL, createCommunityDragon } from '../sources/communityDragon'
@@ -28,6 +29,7 @@ import { createComparison, type ComparisonService } from './comparison'
 import { createCounterLoad, PAUSE } from './counterLoad'
 import { createRefresh, type Refresh } from './refresh'
 import { createResultLoad, type ResultLoad } from './resultLoad'
+import { createExchange } from './exchange'
 import { createFetching, watchGameData } from './fetching'
 import { createFixtures, type FixtureService } from './fixtures'
 import { createPreparation, type PreparationService } from './preparation'
@@ -47,6 +49,7 @@ import { createPastLoad } from './pastLoad'
 import { createKillLoad } from './killLoad'
 import { createPictures, type PictureKind } from './pictures'
 import { createReality, type RealityService } from './reality'
+import { createShareMatches } from './shareMatches'
 import { createSharing, type SharingService } from './sharing'
 import { connectTest } from './testShared'
 import { createStrengths, type StrengthService } from './strengths'
@@ -86,6 +89,13 @@ const hidden = !app.isPackaged && process.env.LTP_HIDDEN === '1'
 const testFriends = app.isPackaged ? undefined : process.env.LTP_FRIENDS?.split(',')
 
 let window: BrowserWindow | undefined
+/** What is done when the window comes to the front. */
+let inFront = () => {}
+
+/** Longer without mouse and keyboard means that nobody is there, in seconds. spec: TEAM-011.S1 */
+const AWAY = 15 * 60
+/** A hidden window is never in front. */
+const isUsed = () => hidden || (window?.isFocused() === true && powerMonitor.getSystemIdleTime() < AWAY)
 
 const clock: Clock = {
   now: Date.now,
@@ -138,6 +148,7 @@ function createWindow() {
     },
   })
   window.on('closed', () => (window = undefined))
+  window.on('focus', () => inFront())
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   // Only the own page may load itself anew, which it does after a file was brought back. spec: SET-027.S2
   window.webContents.on('will-navigate', (event) => {
@@ -155,7 +166,7 @@ function createWindow() {
 }
 
 /** What the screens can ask of the core. */
-type Core = Service & SharingService & StrengthService & TeamService & ComparisonService & FixtureService & PreparationService & RealityService & LabelService & SynergyService & AskService & Pick<ResultLoad, 'getResults' | 'lookNow'> & { showing: Refresh['show']; counts(): Promise<Stored>; fetching(): Promise<Fetching | null> }
+type Core = Service & Omit<SharingService, 'sharing'> & StrengthService & TeamService & ComparisonService & FixtureService & PreparationService & RealityService & LabelService & SynergyService & AskService & Pick<ResultLoad, 'getResults' | 'lookNow'> & { exchangeNow(): Promise<void>; comesToFront(): void; showing: Refresh['show']; counts(): Promise<Stored>; sharing(): Sharing | null; fetching(): Promise<Fetching | null> }
 
 /** Everything that works with the data in one folder. */
 interface OpenData {
@@ -277,7 +288,11 @@ function start() {
       // And the last one of all. spec: STAT-044.S6
       killLoad.start()
     }
-    const sync = createSync({ store, riot, clock, changed: changedOften, finished })
+    // spec: TEAM-011
+    const ready = (onlyNew?: boolean) => exchange.ready(onlyNew)
+    const loaded = () => exchange.hasNews()
+    const shares = () => sharing.isOn()
+    const sync = createSync({ store, riot, clock, changed: changedOften, finished, ready, loaded })
     const kitLoad = createKitLoad({ store, communityDragon, sync, counterLoad, clock, shipped: KITS, changed: changedOften })
     // spec: CNTR-019.S4
     const laneLoad = createLaneLoad({ store, metabot, sync, counterLoad, clock, wanted: () => wantedLanes(store, clock.now()), changed: changedOften })
@@ -289,9 +304,9 @@ function start() {
       normalLoad.start()
       killLoad.start()
     }
-    const teamLoad = createTeamLoad({ store, riot, sync, clock, changed: teamsChanged })
+    const teamLoad = createTeamLoad({ store, riot, sync, clock, changed: teamsChanged, ready, loaded, hasOthers: () => sharing.works() })
     const normalLoad = createNormalLoad({ store, riot, sync, teamLoad, clock, changed: changedOften })
-    const killLoad = createKillLoad({ store, riot, sync, teamLoad, normalLoad, clock, changed: changedOften })
+    const killLoad = createKillLoad({ store, riot, sync, teamLoad, normalLoad, clock, changed: changedOften, loaded })
     const pictures = createPictures({ folder: picturesFolder(folder), store, dataDragon, clock, changed: changedOften })
     const pastLoad = createPastLoad({ store, opgg, clock, changed })
     const gameData = watchGameData(dataDragon, changedOften)
@@ -299,11 +314,13 @@ function start() {
     const withoutKey = () => {
       if (!riot.canAsk()) finished()
     }
-    const own = createService({ store, keys, riot, sync, dataDragon: gameData, counterLoad, laneLoad, teamLoad, pastLoad, normalLoad, clock, locale: () => app.getSystemLocale(), changed })
+    const own = createService({ store, keys, riot, sync, dataDragon: gameData, counterLoad, laneLoad, teamLoad, pastLoad, normalLoad, clock, shares, locale: () => app.getSystemLocale(), changed })
     const reconnect = own.reconnectAccount
     // spec: TEAM-001
     const sharing = createSharing({ store, codes, connect: sharedUrl ? connectTest(sharedUrl, net.fetch) : connectNeon, clock, version: app.getVersion(), adopt: own.adoptAccounts, changed })
-    const teams = createTeamService({ store, riot, sync, teamLoad, counterLoad, clock, changed, reconnect })
+    const shareMatches = createShareMatches({ store, clock, changed: changedOften })
+    const exchange = createExchange({ sharing, parts: [shareMatches], clock, isUsed, isAnybodyNew: shareMatches.isAnybodyNew, changed })
+    const teams = createTeamService({ store, riot, sync, teamLoad, counterLoad, clock, shares, changed, reconnect })
     const results = createResultLoad({ store, riot, clock, changed })
     const daysChanged = {
       start() {
@@ -318,11 +335,12 @@ function start() {
     const labels = createLabels({ store, clock, shipped: KITS })
     const { stop: stopAsking, isWriting, ...ask } = createAsk({ store, labels, clock, ai, changed })
     const strengths = createStrengths({ store, riot, killLoad, select: own.select, clock })
-    const refresh = createRefresh({ store, sync, teamLoad, clock })
+    const refresh = createRefresh({ store, sync, teamLoad, exchange, clock })
     const showing = refresh.show
     // spec: SET-028
     const fetching = createFetching({
       ...{ store, sync, teamLoad, resultLoad: results, accountLoads: [normalLoad, killLoad] },
+      shared: { isRunning: exchange.isRunning, progress: shareMatches.progress },
       publicSources: () => [
         ...counterLoad.fetching(),
         ...(pastLoad.isRunning() ? (['opgg'] as const) : []),
@@ -332,12 +350,23 @@ function start() {
       ],
     })
     const update = async () => {
+      // First, so that the update waits for it. spec: TEAM-011, TEAM-001.S5
+      void exchange.run(true)
       await own.update()
       withoutKey()
-      // spec: TEAM-001.S5
-      void sharing.check()
     }
-    const service = { fetching, ...own, update, ...sharing, showing, ...strengths, ...teams, ...matches, ...createPreparation({ store, clock }), ...reality, ...labels, ...ask, ...createSynergies({ store, counterLoad, teamLoad, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
+    // spec: TEAM-001.S1
+    const enterCode: typeof sharing.enterCode = async (code) => {
+      const result = await sharing.enterCode(code)
+      if (result.ok) exchange.begin()
+      return result
+    }
+    const exchangeNow = () => exchange.run(true)
+    const howSharing = (): Sharing | null => {
+      const now = sharing.sharing()
+      return now && { ...now, progress: shareMatches.progress() }
+    }
+    const service = { fetching, ...own, update, ...sharing, sharing: howSharing, enterCode, exchangeNow, comesToFront: exchange.tick, showing, ...strengths, ...teams, ...matches, ...createPreparation({ store, clock }), ...reality, ...labels, ...ask, ...createSynergies({ store, counterLoad, teamLoad, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
     // spec: DRAFT-016 — the damage of the matches that were stored before is counted in small steps, so that nothing waits.
     let counting: NodeJS.Timeout | undefined
     function countDamage(failedBefore = false): void {
@@ -377,8 +406,9 @@ function start() {
       pictures,
       isWriting,
       saveCopy: (file) => store.saveCopy(file),
-      finish: () => Promise.all([sync.finish(), teamLoad.finish(), results.finish(), killLoad.finish()]),
+      finish: () => Promise.all([exchange.finish(), sync.finish(), teamLoad.finish(), results.finish(), killLoad.finish()]),
       resume() {
+        exchange.resume()
         sync.resume()
         teamLoad.resume()
         results.resume()
@@ -435,7 +465,7 @@ function start() {
     teamLoad.start()
     results.watch()
     refresh.watch()
-    void sharing.check()
+    void exchange.run()
     return null
   }
   /** Remembers the problem for the message about it. */
@@ -485,6 +515,7 @@ function start() {
     now: Date.now,
     checked: checkedFile(join(home, 'update.json'), (error) => logError('updater', error)),
   })
+  inFront = () => data?.service.comesToFront()
   app.on('will-quit', () => {
     closeLog()
     data?.quit()
@@ -711,7 +742,7 @@ function start() {
   const opponents = z.enum(OPPONENTS)
   handleData('submitKey', z.tuple([text]), (service, ...input) => service.submitKey(...input))
   handleData('enterCode', sharingInputs.secret, (service, ...input) => service.enterCode(...input))
-  handleData('checkCode', nothing, (service) => service.check(true))
+  handleData('checkCode', nothing, (service) => service.exchangeNow())
   handleData('removeCode', nothing, async (service) => service.removeCode())
   handleData('openOwner', sharingInputs.secret, (service, ...input) => service.openOwner(...input))
   handleData('closeOwner', nothing, (service) => service.closeOwner())

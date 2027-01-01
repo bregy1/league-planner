@@ -7,25 +7,143 @@ export interface ExchangePart {
   /**
    * Gives what is new here and takes what is new there, in small steps, so that the app can be used meanwhile. Ends between two
    * steps when `goOn` is false. Throws what the database answers; the next exchange goes on where this one ended.
-   * True when something changed here.
+   * True when something changed here. Calls `taken` as soon as all that is there was taken.
    */
-  exchange(session: SharedSession, goOn: () => boolean): Promise<boolean>
+  exchange(session: SharedSession, goOn: () => boolean, taken: () => void): Promise<boolean>
 }
 
+const MINUTE = 60_000
+/** spec: TEAM-011 */
+const EVERY = 10 * MINUTE
+/** After each fault in a row the next try waits longer. spec: TEAM-011.S4 */
+const AFTER_FAULT = [1, 2, 5, 10].map((minutes) => minutes * MINUTE)
+
 interface Parts {
-  sharing: Pick<SharingService, 'check'>
+  sharing: Pick<SharingService, 'check' | 'isOn'>
   /** In this order: who is in the teams comes before the matches of these players. */
   parts: ExchangePart[]
   clock: Clock
+  /** The app is in front, and somebody is there. spec: TEAM-011.S1 */
+  isUsed(): boolean
+  /** Whether an account is known here of which nothing was taken yet. */
+  isAnybodyNew(): Promise<boolean>
   changed(): void
 }
 
-export function createExchange({ sharing, parts, changed }: Parts) {
+/**
+ * Waits until what the others have is here. Undefined: there is nothing to wait for. `onlyNew`: Riot is not asked afterwards, so
+ * only an account that was added is a reason.
+ */
+export type Ready = (onlyNew?: boolean) => Promise<void> | undefined
+
+/** The same, but it ends with the load that waits. */
+export async function untilReady(ready: Ready | undefined, signal: AbortSignal, onlyNew = false): Promise<void> {
+  const wait = ready?.(onlyNew)
+  if (!wait) return
+  const over = new AbortController()
+  const stopped = new Promise<void>((resolve) => signal.addEventListener('abort', () => resolve(), { once: true, signal: over.signal }))
+  await Promise.race([wait, stopped]).finally(() => over.abort())
+  signal.throwIfAborted()
+}
+
+export function createExchange({ sharing, parts, clock, isUsed, isAnybodyNew, changed }: Parts) {
+  /** When the last one began, whatever came of it. */
+  let triedAt: number | null = null
+  let faults = 0
+  let running: { done: Promise<void>; taken: Promise<void> } | undefined
+  /** Something came up while one was running. */
+  let again = false
+  /** Nothing further is begun. spec: SET-024.S2 */
+  let held = false
+
+  /** One at a time. `asked`: by the player, or because something has changed, so also with a code that was blocked. */
+  function run(asked = false): Promise<void> {
+    if (held || !sharing.isOn()) return Promise.resolve()
+    if (running) return running.done
+    triedAt = clock.now()
+    let isTaken = () => {}
+    const taken = new Promise<void>((resolve) => (isTaken = resolve))
+    const waiting = new Set(parts)
+    const done = (async () => {
+      let finished = false
+      await sharing.check(asked, async (session, isOpen) => {
+        const goOn = () => isOpen() && !held
+        for (const part of parts) {
+          const has = () => {
+            waiting.delete(part)
+            if (waiting.size === 0) isTaken()
+          }
+          if (goOn() && (await part.exchange(session, goOn, has))) changed()
+          has()
+        }
+        finished = true
+      })
+      faults = finished ? 0 : faults + 1
+    })().finally(() => {
+      running = undefined
+      isTaken()
+      if (!again) return
+      again = false
+      hasNews()
+    })
+    running = { done, taken }
+    return done
+  }
+
+  const pause = () => (faults === 0 ? EVERY : AFTER_FAULT[Math.min(faults, AFTER_FAULT.length) - 1]!)
+
+  const isRecent = () => triedAt !== null && clock.now() - triedAt < pause()
+
+  /** Something was loaded or entered here that the others do not have yet. After a fault it goes with the next try. spec: TEAM-011.S4 */
+  function hasNews(): void {
+    if (running) again = true
+    else if (faults === 0 || !isRecent()) void run()
+  }
+
   return {
-    run: (again = false): Promise<void> =>
-      sharing.check(again, async (session, goOn) => {
-        for (const part of parts) if (goOn() && (await part.exchange(session, goOn))) changed()
-      }),
+    run,
+    hasNews,
+
+    /** Another code was entered. What failed with the one before says nothing about it. spec: TEAM-001.S1 */
+    begin(): void {
+      faults = 0
+      hasNews()
+    },
+
+    /** Every minute, and when the app comes to the front. */
+    tick(): void {
+      if (!isUsed() || running || isRecent()) return
+      void run()
+    },
+
+    /**
+     * Before anything is asked of Riot: what the others have already is taken first. Only as long as that takes, and without
+     * waiting when the database did not answer a short while ago. spec: TEAM-004.S2
+     */
+    ready(onlyNew = false): Promise<void> | undefined {
+      if (held || !sharing.isOn()) return undefined
+      return (async () => {
+        await running?.taken
+        if ((isRecent() || onlyNew) && (faults > 0 || !(await isAnybodyNew()))) return
+        // The running one began before somebody was added.
+        await running?.done
+        void run()
+        await running?.taken
+      })()
+    },
+
+    /** spec: SET-024.S2 — resolves between two steps. Nothing starts until `resume`. */
+    async finish(): Promise<void> {
+      held = true
+      await running?.done
+    },
+
+    resume(): void {
+      held = false
+    },
+
+    /** Of the running one. */
+    isRunning: () => running !== undefined,
   }
 }
 

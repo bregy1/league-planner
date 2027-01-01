@@ -6,7 +6,8 @@ import { codeName, type CodeFor, type CodeProblem, type CodeResult, type MadeCod
 import type { Problem } from '../core/types'
 import { blockLogin, makeLogin, newPassword, unblockLogin } from '../data/shared/logins'
 import { isOwner, noteSeen, people, whoAmI, type CodeAccount, type Me } from '../data/shared/people'
-import { codeOf, type Connect, type Connection } from '../data/shared/sql'
+import { sizeOf } from '../data/shared/accounts'
+import { codeOf, USED_UP, type Connect, type Connection } from '../data/shared/sql'
 import { STEPS } from '../data/shared/tables'
 import { tryCode } from '../data/shared/trial'
 import { migrate, NewerDatabase, readMeta } from '../data/shared/versions'
@@ -45,15 +46,17 @@ function makePassword(): string {
   }
 }
 
-type Fault = 'refused' | 'offline' | 'unexpected' | 'newerDatabase'
+type Fault = 'refused' | 'offline' | 'usedUp' | 'full' | 'unexpected' | 'newerDatabase'
+/** PostgreSQL's code for a full disk. At Neon it says that the free storage is used. */
+const FULL = '53100'
 function faultOf(error: unknown): Fault {
   if (error instanceof NewerDatabase) return 'newerDatabase'
   const code = codeOf(error)
-  return code === null ? 'offline' : REFUSED.has(code) ? 'refused' : 'unexpected'
+  return code === null ? 'offline' : REFUSED.has(code) ? 'refused' : code === USED_UP ? 'usedUp' : code === FULL ? 'full' : 'unexpected'
 }
 
 /** The words that the sources already have. */
-const AS_SOURCE: Record<SharingProblem, Problem> = { blocked: 'rejected', offline: 'offline', newerDatabase: 'unexpected', olderDatabase: 'unexpected', unexpected: 'unexpected' }
+const AS_SOURCE: Record<SharingProblem, Problem> = { blocked: 'rejected', offline: 'offline', newerDatabase: 'unexpected', olderDatabase: 'unexpected', usedUp: 'server', full: 'server', unexpected: 'unexpected' }
 
 /** A connection with a code that was accepted, by an app that fits the tables. */
 export interface SharedSession {
@@ -69,6 +72,7 @@ export type Exchange = (session: SharedSession, goOn: () => boolean) => Promise<
 export function createSharing({ store, codes, connect, clock, version, adopt, changed }: Parts) {
   let problem: SharingProblem | null = null
   let lastAt: number | null = null
+  let storage: number | null = null
   let checking: Promise<void> | undefined
   /** Counts up with each code, so that an answer for the one before is not taken for this one. */
   let round = 0
@@ -95,7 +99,10 @@ export function createSharing({ store, codes, connect, clock, version, adopt, ch
     if (meta.version < STEPS.length) return { ok: false, reason: 'olderDatabase' } as const
     const me = await whoAmI(db)
     if (me === null) return { ok: false, reason: 'refused' } as const
-    await noteSeen(db, version)
+    // A full database can still be read.
+    await noteSeen(db, version).catch((error: unknown) => {
+      if (codeOf(error) !== FULL) throw error
+    })
     return { ok: true, session: { db, databaseId: meta.databaseId, me } } as const
   }
 
@@ -126,7 +133,10 @@ export function createSharing({ store, codes, connect, clock, version, adopt, ch
         const goOn = () => mine === round && !stopped
         const answer = await use(kept.access, async (db) => {
           const answer = await greet(db)
-          if (answer.ok && goOn()) await exchange?.(answer.session, goOn)
+          if (answer.ok && goOn()) {
+            storage = await sizeOf(db)
+            await exchange?.(answer.session, goOn)
+          }
           return answer
         })
         found = answer.ok ? null : answer.reason === 'refused' ? 'blocked' : answer.reason === 'noTables' ? 'unexpected' : answer.reason
@@ -250,12 +260,17 @@ export function createSharing({ store, codes, connect, clock, version, adopt, ch
   return {
     check,
 
+    /** A code was entered, whether it still works or not. */
+    isOn: () => codes.load() !== null,
+    /** As far as is known: new matches come from the others. spec: TEAM-014 */
+    works: () => problem === null && codes.load()?.blocked === false,
+
     /** Null without a code. spec: TEAM-001.S4 */
-    sharing(): Sharing | null {
+    sharing(): Omit<Sharing, 'progress'> | null {
       const kept = codes.load()
       if (kept === null) return null
       const { end, name, since } = kept
-      return { end, name, since, lastAt, problem: kept.blocked && !checking ? 'blocked' : problem, checking: checking !== undefined }
+      return { end, name, since, lastAt, problem: kept.blocked && !checking ? 'blocked' : problem, checking: checking !== undefined, storage }
     },
 
     /** spec: TEAM-001.S1, TEAM-001.S2, TEAM-003 — nothing is kept of a code that does not work. */
@@ -288,6 +303,7 @@ export function createSharing({ store, codes, connect, clock, version, adopt, ch
         round++
         problem = null
         lastAt = null
+        storage = null
       }
       changed()
       return removed

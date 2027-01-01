@@ -1,7 +1,7 @@
 // The way to the shared database at Neon: its own driver, over a web socket. spec: ADR-0008, TEAM-001
 import type { PoolClient } from '@neondatabase/serverless'
 import type { Access } from '../core/activation'
-import { codeOf, SharedError, type Connect, type Sql } from '../data/shared/sql'
+import { codeOf, SharedError, USED_UP, type Connect, type Sql } from '../data/shared/sql'
 
 /** The database sleeps when nobody asks, and takes a moment to wake up. */
 const CONNECT_TIMEOUT = 20_000
@@ -9,9 +9,17 @@ const QUERY_TIMEOUT = 30_000
 /** After that the connection is given back, so that the database can fall asleep. */
 const IDLE = 5_000
 
-/** The words of the database are not passed on: they can hold the address, a name or a password. */
+/**
+ * The words of the database are not passed on: they can hold the address, a name or a password. Only that the free hours or
+ * the download of the month are used up can be read from nothing else. spec: TEAM-009.S2
+ */
+export function asSharedError(error: unknown): SharedError {
+  if (error instanceof SharedError) return error
+  const isUsedUp = error instanceof Error && /\bexceeded\b.{0,60}\bquota\b/i.test(error.message)
+  return new SharedError(isUsedUp ? USED_UP : codeOf(error))
+}
 const clean = (error: unknown): never => {
-  throw error instanceof SharedError ? error : new SharedError(codeOf(error))
+  throw asSharedError(error)
 }
 
 const sqlOf = (runner: Pick<PoolClient, 'query'>): Sql => ({

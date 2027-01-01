@@ -15,6 +15,8 @@ import { createNormalLoad } from '../../src/main/normalLoad'
 import { createPastLoad } from '../../src/main/pastLoad'
 import { createRefresh } from '../../src/main/refresh'
 import { allPartners, createService, wantedCounters, wantedLanes } from '../../src/main/service'
+import { createExchange } from '../../src/main/exchange'
+import { createShareMatches } from '../../src/main/shareMatches'
 import { createSharing } from '../../src/main/sharing'
 import { createStrengths } from '../../src/main/strengths'
 import { createSynergies, keepPairs } from '../../src/main/synergies'
@@ -29,7 +31,7 @@ import { createMetabot, METABOT_URL } from '../../src/sources/metabot'
 import { createOpgg, OPGG_URL } from '../../src/sources/opgg'
 import { createRiot, RIOT_ORIGINS } from '../../src/sources/riot'
 import type { Filters, OpponentKind } from '../../src/core/types'
-import { createFakeRiot, type Answer } from '../fakeRiot'
+import { createFakeRiot, type Answer, type FakeRiot } from '../fakeRiot'
 import { createFakeSources } from '../fakeSources'
 
 export const KEY = 'RGAPI-good-1111'
@@ -44,14 +46,14 @@ export const ALL_GAMES: Filters = { period: 'all', queue: null, role: null }
  * Only `withSources` also asks the stand-ins for OP.GG and Lolalytics. Only `withTeams` starts the loader of the teams
  * by itself, like the app does after an own update and after a restart. Only `withKits` asks what the champions can do,
  * and only `withLanes` asks metabot.gg.
- * `shipped`: the list of it that comes with the app.
+ * `shipped`: the list of it that comes with the app. `sameAs`: another app at the same time, which asks the same Riot.
  */
-export function createWorld({ withSources = false, withTeams = false, withKits = false, withLanes = false, shipped = [] as DatedKit[] } = {}) {
+export function createWorld({ withSources = false, withTeams = false, withKits = false, withLanes = false, shipped = [] as DatedKit[], sameAs = undefined as { riot: FakeRiot; time: { now: number } } | undefined } = {}) {
   const folder = mkdtempSync(join(tmpdir(), 'ltp-world-'))
-  let time = new Date(2026, 11, 27, 18, 0).getTime()
-  const riot = createFakeRiot(() => time)
+  const time = sameAs?.time ?? { now: new Date(2026, 11, 27, 18, 0).getTime() }
+  const riot = sameAs?.riot ?? createFakeRiot(() => time.now)
   riot.keys.add(KEY).add(OTHER_KEY)
-  const sources = createFakeSources(() => time)
+  const sources = createFakeSources(() => time.now)
   let open = 0
   const changed = vi.fn()
 
@@ -65,7 +67,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
 
   const fetch = vi.fn<Fetch>(async (url, init) => {
     await null
-    time += 100
+    time.now += 100
     if (world.offline) throw new TypeError('net::ERR_INTERNET_DISCONNECTED')
     const { host, pathname, search } = new URL(url)
     if (`https://${host}` === COMMUNITY_DRAGON_URL) {
@@ -108,13 +110,13 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
     if (!opened.ok) throw new Error(opened.problem)
     const { store } = opened
     const clock = {
-      now: () => time,
+      now: () => time.now,
       async wait(ms: number, signal?: AbortSignal) {
         signal?.throwIfAborted()
-        world.waits.push({ from: time, ms })
+        world.waits.push({ from: time.now, ms })
         await world.waiting?.(ms)
         signal?.throwIfAborted()
-        time += ms
+        time.now += ms
       },
     }
     const guarded = onlyKnownSources(fetch, [...RIOT_ORIGINS, DATA_DRAGON_URL, OPGG_URL, LOLALYTICS_URL, COMMUNITY_DRAGON_URL, METABOT_URL])
@@ -132,10 +134,13 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
     const startLoad = () => {
       if (withSources) counterLoad.start()
     }
-    const sync = createSync({ store, riot: client, clock, changed, finished: () => finished() })
-    const teamLoad = createTeamLoad({ store, riot: client, sync, clock, changed })
+    const ready = (onlyNew?: boolean) => world.exchange.ready(onlyNew)
+    const loaded = () => world.exchange.hasNews()
+    const shares = () => world.sharing.isOn()
+    const sync = createSync({ store, riot: client, clock, changed, finished: () => finished(), ready, loaded })
+    const teamLoad = createTeamLoad({ store, riot: client, sync, clock, changed, ready, loaded, hasOthers: () => sharing.works() })
     const normalLoad = createNormalLoad({ store, riot: client, sync, teamLoad, clock, changed })
-    const killLoad = createKillLoad({ store, riot: client, sync, teamLoad, normalLoad, clock, changed })
+    const killLoad = createKillLoad({ store, riot: client, sync, teamLoad, normalLoad, clock, changed, loaded })
     const communityDragon = createCommunityDragon(guarded, 'Planner/1.0')
     const kitLoad = createKitLoad({ store, communityDragon, sync, counterLoad, clock, shipped, changed })
     const laneLoad = createLaneLoad({ store, metabot: createMetabot(guarded, 'Planner/1.0'), sync, counterLoad, clock, wanted: () => wantedLanes(store, clock.now()), changed })
@@ -173,19 +178,22 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
         },
         isAsking: laneLoad.isAsking,
       },
-      // Only asked what is still to come, as on a profile.
-      teamLoad: { start: () => {}, stop: async () => {}, state: teamLoad.state },
+      // Without the teams only asked what is still to come, as on a profile.
+      teamLoad: withTeams ? teamLoad : { start: () => {}, stop: async () => {}, state: teamLoad.state },
       pastLoad,
       normalLoad,
       clock,
+      shares,
       locale: () => 'de-CH',
       changed,
     })
     const strengths = createStrengths({ store, riot: client, killLoad, select: service.select, clock })
-    const refresh = createRefresh({ store, sync, teamLoad, clock })
+    const refresh = createRefresh({ store, sync, teamLoad, exchange: { tick: () => world.exchange.tick() }, clock })
     const codes = createCodeStore(join(folder, 'activation.bin'), cipher)
     const sharing = createSharing({ store, codes, connect: (access) => world.connect(access), clock, version: '1.2.3', adopt: service.adoptAccounts, changed })
-    return { store, sharing, refresh, sync, service, strengths, synergies, counterLoad, teamLoad, kitLoad, laneLoad, pastLoad, normalLoad, killLoad, riotClient: client }
+    const shareMatches = createShareMatches({ store, clock, changed })
+    const exchange = createExchange({ sharing, parts: [shareMatches], clock, isUsed: () => world.used, isAnybodyNew: shareMatches.isAnybodyNew, changed })
+    return { store, sharing, shareMatches, exchange, refresh, sync, service, strengths, synergies, counterLoad, teamLoad, kitLoad, laneLoad, pastLoad, normalLoad, killLoad, riotClient: client }
   }
 
   const world = {
@@ -202,12 +210,15 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
       throw new Error('There is no shared database in this test')
     }) as Connect,
     offline: false,
+    /** The app is in front, and somebody is there. */
+    used: true,
     waits: [] as { from: number; ms: number }[],
     /** Called after every answer, and before every wait. */
     answered: undefined as (() => void) | undefined,
     waiting: undefined as ((ms: number) => void | Promise<void>) | undefined,
-    now: () => time,
-    pass: (ms: number) => (time += ms),
+    time,
+    now: () => time.now,
+    pass: (ms: number) => (time.now += ms),
     ...({} as ReturnType<typeof start>),
 
     async state() {
@@ -229,7 +240,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
     async idle(withGold = true) {
       for (;;) {
         const { running, gold } = await world.sync.state()
-        if (!running && !(withGold && gold) && !world.counterLoad.isRunning() && !world.counterLoad.isLoadingPairs() && !world.teamLoad.isRunning() && !world.normalLoad.isRunning() && !(withGold && world.killLoad.isRunning()) && !world.kitLoad.isRunning() && !world.laneLoad.isRunning()) return
+        if (!running && !(withGold && gold) && !world.counterLoad.isRunning() && !world.counterLoad.isLoadingPairs() && !world.teamLoad.isRunning() && !world.normalLoad.isRunning() && !(withGold && world.killLoad.isRunning()) && !world.kitLoad.isRunning() && !world.laneLoad.isRunning() && !world.exchange.isRunning()) return
         await new Promise((done) => setTimeout(done, 1))
       }
     },

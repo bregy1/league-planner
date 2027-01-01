@@ -1,10 +1,11 @@
 // Which one thing the status bar names. spec: SET-028
 import { describe, expect, it, vi } from 'vitest'
+import type { SharingProgress } from '../../src/core/sharing'
 import type { SourceId } from '../../src/core/types'
 import { createFetching } from '../../src/main/fetching'
 
 /** What is on the way. Everything is quiet unless it is named. */
-function fetching(now: { own?: boolean; asked?: string[]; team?: string; enemy?: string; sources?: SourceId[] } = {}) {
+function fetching(now: { own?: boolean; asked?: string[]; team?: string; enemy?: string; shared?: SharingProgress | true; sources?: SourceId[] } = {}) {
   const accounts = [
     { id: 'mine', own: true },
     { id: 'theirs', own: false },
@@ -20,6 +21,7 @@ function fetching(now: { own?: boolean; asked?: string[]; team?: string; enemy?:
     teamLoad: { fetching: () => (now.team === undefined ? null : { name: now.team, accountIds: ['theirs'] }) },
     resultLoad: { fetching: () => now.enemy ?? null },
     accountLoads: [{ fetching: () => now.asked ?? [] }],
+    shared: { isRunning: () => now.shared !== undefined, progress: () => (now.shared === true ? null : (now.shared ?? null)) },
     publicSources: () => now.sources ?? [],
   })
   return { ask, store }
@@ -46,6 +48,13 @@ describe('what is being fetched', () => {
     // The games of a match, and those that were asked for of one player of a team.
     expect(await fetching({ enemy: 'Nordlicht' }).ask()).toEqual({ kind: 'team', name: 'Nordlicht', progress: null })
     expect(await fetching({ asked: ['theirs'] }).ask()).toEqual({ kind: 'team', name: 'Nordlicht', progress: null })
+  })
+
+  it('@spec TEAM-011.S2 SET-028.S4 SET-028.S7 an exchange with the others comes after the teams and before public numbers', async () => {
+    const progress = { way: 'giving' as const, done: 40, all: 5_000 }
+    expect(await fetching({ shared: progress, sources: ['opgg'] }).ask()).toEqual({ kind: 'shared', progress })
+    expect(await fetching({ shared: true }).ask()).toEqual({ kind: 'shared', progress: null })
+    expect(await fetching({ shared: progress, team: 'Nordlicht' }).ask()).toMatchObject({ kind: 'team' })
   })
 
   it('@spec SET-028.S3 each public source is named once', async () => {

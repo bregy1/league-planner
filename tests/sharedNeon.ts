@@ -30,6 +30,8 @@ export async function createNeon() {
     offline: false,
     /** Every statement that was asked, with its login. */
     asked: [] as { login: string; text: string }[],
+    /** What the database says about its size, when that is to be something else. */
+    size: null as number | null,
     /** Called before each statement. */
     asking: undefined as ((login: string, text: string) => void | Promise<void>) | undefined,
 
@@ -49,7 +51,7 @@ export async function createNeon() {
         }
         neon.asked.push({ login, text })
         await neon.asking?.(login, text)
-        const rows = await db.query(text, params)
+        const rows = neon.size !== null && text.includes('pg_database_size') ? [{ size: neon.size }] : await db.query(text, params)
         // Like a real one, which knows a password only when it is set.
         if (/ltp\.(make_login|new_password)\(/.test(text)) passwords.set(params[0] as string, params[1] as string)
         if (text === 'begin') {
@@ -137,7 +139,7 @@ export async function createNeon() {
         await db.query(`drop role ${rolname}`)
         passwords.delete(rolname)
       }
-      Object.assign(neon, { offline: false, asked: [], asking: undefined, connections: 0, closed: 0 })
+      Object.assign(neon, { offline: false, asked: [], asking: undefined, size: null, connections: 0, closed: 0 })
     },
 
     close: () => db.close(),

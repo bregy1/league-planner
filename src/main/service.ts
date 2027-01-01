@@ -89,11 +89,17 @@ interface Selection {
   games: Game[]
 }
 
+/** Without a player ID it is what was typed: nobody has asked Riot yet whether there is such a player. */
+export type FoundAccount = Omit<RiotAccount, 'puuid'> & { puuid: string | null }
+
 /** Asks Riot for an account while the player is waiting. */
-export function createLookUp({ store, riot, clock, changed }: Pick<Parts, 'store' | 'riot' | 'clock' | 'changed'>) {
-  return async (region: RegionId, input: string): Promise<RiotAccount | Extract<AddResult, { ok: false }>> => {
+export function createLookUp({ store, riot, clock, shares, changed }: Pick<Parts, 'store' | 'riot' | 'clock' | 'shares' | 'changed'>) {
+  return async (region: RegionId, input: string): Promise<FoundAccount | Extract<AddResult, { ok: false }>> => {
     const riotId = parseRiotId(input)
     if (!riotId) return { ok: false, reason: 'format' }
+    // The others know it, or one of them looks it up. spec: TEAM-003.S3
+    const unasked = { ...riotId, puuid: null }
+    if (!riot.canAsk() && shares?.()) return unasked
     try {
       return await riot.findAccount(region, riotId.name, riotId.tag, { patience: PATIENCE })
     } catch (error) {
@@ -103,6 +109,7 @@ export function createLookUp({ store, riot, clock, changed }: Pick<Parts, 'store
       if (problem === 'limit') return { ok: false, reason: 'wait', seconds: error.waitSeconds }
       await store.recordError('riot', clock.now(), problem)
       changed()
+      if (problem === 'rejected' && shares?.()) return unasked
       if (problem === 'offline' || problem === 'rejected') return { ok: false, reason: problem }
       return { ok: false, reason: 'fault' }
     }
@@ -110,8 +117,8 @@ export function createLookUp({ store, riot, clock, changed }: Pick<Parts, 'store
 }
 
 /** Whether a stored account is the one Riot described. Without a player ID only the name can tell. */
-const isSame = (row: AccountRow, region: RegionId, found: RiotAccount) =>
-  row.puuid === null
+const isSame = (row: AccountRow, region: RegionId, found: FoundAccount) =>
+  row.puuid === null || found.puuid === null
     ? row.region === region && sameRiotId(`${row.name}#${row.tag}`, `${found.name}#${found.tag}`)
     : row.puuid === found.puuid
 
@@ -162,12 +169,14 @@ interface Parts {
   pastLoad: Pick<PastLoad, 'open' | 'stateOf'>
   normalLoad: Pick<NormalLoad, 'load' | 'cancel' | 'state'>
   clock: Clock
+  /** There is an activation code, so the others can look for what this app cannot ask Riot for. spec: TEAM-003.S3 */
+  shares?(): boolean
   locale(): string
   /** Called when something changed that the screens show. */
   changed(): void
 }
 
-export function createService({ store, keys, riot, sync, dataDragon, counterLoad, laneLoad, teamLoad, pastLoad, normalLoad, clock, locale, changed }: Parts) {
+export function createService({ store, keys, riot, sync, dataDragon, counterLoad, laneLoad, teamLoad, pastLoad, normalLoad, clock, shares, locale, changed }: Parts) {
   const shownAccounts = async () => (await store.accounts()).filter(isOwnShown)
 
   const playerOf = async (id: string) => (await store.teams.list()).flatMap(({ players }) => players).find((player) => player.id === id)
@@ -186,7 +195,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
 
   const tickedOf = async (of?: ProfileChoice | null) => (await accountsOf(of)).filter((account) => account.selected)
 
-  const lookUp = createLookUp({ store, riot, clock, changed })
+  const lookUp = createLookUp({ store, riot, clock, shares, changed })
 
   /** What a team stored under a row of its own, for the same person, now belongs to the row that stays. */
   async function merge(rows: AccountRow[], keptId: string): Promise<void> {
@@ -636,12 +645,14 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
         if (same) await merge(rows, same.id)
         if (same?.own && same.removedAt === null) return { ok: true, id: same.id, existed: true }
         const id = same?.id ?? (await store.addAccount({ ...found, region }, now))
+        /** Nothing is known that Riot did not say. */
+        const checked = found.puuid === null ? { name: found.name, tag: found.tag } : { ...found, nameCheckedAt: now }
         if (same) {
           // Another region means other matches and another rank.
           const moved = same.region === region ? {} : { region }
           // A team may have loaded only its newest matches, so all of them are listed again (ACC-009).
-          const back = { own: true, nameCheckedAt: now, notFound: false, removedAt: null, selected: true, checkedAt: null, sideListedAt: null }
-          await store.changeAccount(id, { ...found, ...moved, ...back }, now)
+          const back = { own: true, notFound: false, removedAt: null, selected: true, checkedAt: null, sideListedAt: null }
+          await store.changeAccount(id, { ...checked, ...moved, ...back }, now)
           if (same.region !== region) {
             await store.saveRanks(id, {}, now)
             await store.forgetPlayer(id, now)
@@ -689,7 +700,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
         return { ok: false, reason: 'existed' }
       }
       return whileStill(teamLoad, async (): Promise<AddResult> => {
-        await store.changeAccount(id, { ...found, nameCheckedAt: clock.now(), notFound: false }, clock.now())
+        await store.changeAccount(id, { ...found, nameCheckedAt: found.puuid === null ? null : clock.now(), notFound: false }, clock.now())
         // It may be another player now.
         await store.forgetPlayer(id, clock.now())
         await merge((await store.allAccounts()).filter((row) => isSame(row, account.region, found)), id)

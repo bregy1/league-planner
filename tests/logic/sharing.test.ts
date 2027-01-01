@@ -152,6 +152,8 @@ it('@spec TEAM-003.S2 TEAM-003.S4 own accounts stay, only missing ones are added
   await friend.sharing.enterCode(code)
   expect(await ownNames(friend)).toHaveLength(3)
 
+  // What is being exchanged at this moment ends with the step it is in.
+  await friend.idle()
   expect(friend.sharing.removeCode()).toBe(true)
   neon.asked.length = 0
   await friend.sharing.check()

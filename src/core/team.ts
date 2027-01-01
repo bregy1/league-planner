@@ -180,7 +180,8 @@ export interface TeamMatch {
 }
 
 /** Why a team does not load at the moment (SCOUT-007.S2). */
-export type TeamWait = 'ownUpdate' | 'offline' | 'key' | 'riot'
+/** `others`: this app has no key, and somebody else with the shared database loads it. */
+export type TeamWait = 'ownUpdate' | 'offline' | 'key' | 'others' | 'riot'
 
 export interface Team {
   id: string

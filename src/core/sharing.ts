@@ -1,7 +1,19 @@
 // What the screens and the app core share about the shared database. spec: TEAM-001, TEAM-003, TEAM-012
 
 /** Why the shared database is not used although there is a code. spec: TEAM-001.S5, TEAM-001.S6 */
-export type SharingProblem = 'blocked' | 'offline' | 'newerDatabase' | 'olderDatabase' | 'unexpected'
+export type SharingProblem = 'blocked' | 'offline' | 'newerDatabase' | 'olderDatabase' | 'usedUp' | 'full' | 'unexpected'
+
+/** What the free plan of the shared database holds. spec: TEAM-009.S1 */
+export const FREE_STORAGE = 1024 ** 3
+/** From this share on somebody has to make room. */
+export const NEARLY_FULL = 0.8
+
+/** How far an exchange is. spec: TEAM-004.S3 */
+export interface SharingProgress {
+  way: 'giving' | 'taking'
+  done: number
+  all: number
+}
 
 /** The code of this PC. Of the code itself only its end is ever shown. spec: TEAM-001.S4 */
 export interface Sharing {
@@ -9,13 +21,18 @@ export interface Sharing {
   /** For whom it was made. */
   name: string
   since: number
+  /** When the last exchange was finished. */
   lastAt: number | null
   problem: SharingProblem | null
-  /** It is being looked whether the code still works. */
+  /** An exchange is running. */
   checking: boolean
+  /** Null while nothing is given or taken. */
+  progress: SharingProgress | null
+  /** How many bytes the shared database has. Null before the first exchange since the start. spec: TEAM-009 */
+  storage: number | null
 }
 
-export type CodeProblem = 'notACode' | 'incomplete' | 'refused' | 'offline' | 'noTables' | 'newerDatabase' | 'olderDatabase' | 'notStored' | 'unexpected'
+export type CodeProblem = 'notACode' | 'incomplete' | 'refused' | 'noTables' | 'notStored' | Exclude<SharingProblem, 'blocked'>
 /** spec: TEAM-001.S1, TEAM-001.S2 */
 export type CodeResult = { ok: true; name: string } | { ok: false; reason: CodeProblem }
 
@@ -38,7 +55,7 @@ export interface OwnerPage {
   players: { id: string; name: string }[]
 }
 
-export type OwnerProblem = 'notALogin' | 'refused' | 'notTheOwner' | 'offline' | 'newerDatabase' | 'closed' | 'unexpected'
+export type OwnerProblem = 'notALogin' | 'refused' | 'notTheOwner' | 'closed' | Exclude<SharingProblem, 'blocked' | 'olderDatabase'>
 export type OwnerResult = { ok: true; page: OwnerPage } | { ok: false; reason: OwnerProblem }
 
 /** For a player of the own team, or for a free name. */
