@@ -86,7 +86,7 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-80 | One own team | The boss plays in one | Small |
 | A-81 | A team can have up to 10 players with up to 5 accounts each, in the own team up to 30 | More would load for hours; in the own team each player comes with all accounts of their own app (TEAM-007.S8) | Small |
 | A-82 | The league is one of Alpine League, Prime League or other | The boss named the two | Small |
-| A-83 | The leagues' pages are not read by the app; Riot IDs are pasted | Prime League blocks programs, and one way for both is simpler | Small |
+| A-83 | Until the import is built (`from-the-leagues.md`), no page of a league is read; Riot IDs are typed or pasted | The boss allowed it on 2027-01-02 (ADR-0016), to be built after the other features | Small |
 | A-84 | What is marked as gone is forgotten when the app closes | It belongs to one evening. In a match entered on "Matches" the app works it out from the earlier games (DRAFT-011) | Small |
 | A-85 | Before a new version of the app changes the data file, it keeps one copy named `planner-before-update.sqlite` beside it. It is deleted when the data moves to another folder | The file holds matches that Riot may no longer offer, and is small | Small |
 | A-86 | An own account that was removed from the sidebar and is then entered in a team stays an own one: its new games raise the number of stored matches and can make a new season begin on the own pages | Two rows for one person would load the same matches twice | Small |
@@ -365,3 +365,8 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-389 | A table that begins sorted by a column, such as "Games", needs only two clicks on that heading to be back at its first order | One of the three steps is its first order already; a click that changes nothing would look broken | Small |
 | A-388 | A button that only leads to another page of the sidebar, such as "Face-off" on Teams, gives no "Back" there | The sidebar says where I am and is one click away; "Back" is for what was opened about something | Small |
 | A-387 | The settings show no accounts either | They change nothing there. Adding an account is one click further away from that page | Small: one word in a list |
+| A-402 | A team from a page is the team in the app that has at least three of the same accounts | Rosters change, and two of five can be new; two same accounts can also be friends in another team | Small: one number |
+| A-403 | Players who are not on the page of their team any more stay in the app, with a remark | Their games may still be wanted, and the page can be wrong for a day | Small |
+| A-404 | A new match of the Alpine League appears by itself instead of being offered | The boss: "the teams are automatically created"; one that is not wanted can be deleted and does not come back | Small |
+| A-405 | The pages of the Alpine League are looked at once a day, two or three of them | A league moves a match a few times in a season | Small: one number |
+| A-406 | The results and picks of a league match come from Riot and not from the page of the league | It works already (MATCH-009), and for both leagues | Small |

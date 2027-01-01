@@ -18,6 +18,7 @@
 | GAME | One game in detail | Everything about one finished game, opened from the last games: both teams, and one value at a time for all ten players | after the release | low | approved |
 | REVW | Game review with AI | Explain a finished game, explain draft suggestions | v3 | later | not started |
 | REAL | Reality check | How much of my life went into this game, with a wink | v2 | squeezed in | approved |
+| IMP | From the leagues | Matches and teams from the Alpine League by themselves, from the Prime League by a pasted page | after the release | later | draft |
 | MODE | Normals, ARAM and Arena | How do I do outside of ranked, and how much time goes there | after the release | low | draft |
 
 "Implemented" covers the requirements written so far. Of slice 7, the language (CR-0068), the saved file (CR-0069) and the installer (CR-0065) are built; the first release is open.
@@ -150,7 +151,7 @@ Each slice is one change request and ends in something usable.
 
 - **Page Matches in place of Draft** (boss, 2026-12-28; mockup `matches.html`): two teams, a date, Alpine or Prime League, with or without a draft, any number of games, kept until deleted — next, see `matches.md`
 - More statistics about the games of the team only — later
-- **Matches and teams from the leagues** (boss, 2027-01-01): the next match appears by itself, with the opponent created from the league's page. Possible for the Alpine League; Prime League only with its permission (`../../notes/2027-01-01-league-import.md`) — later
+- **Matches and teams from the leagues:** see IMP
 
 ## SCOUT — Enemy team and comparison
 
@@ -175,6 +176,15 @@ For the matches in the Alpine League and the Prime League (boss, 2026-12-28). A 
 **Needs no shared data:** both teams can be loaded by their Riot IDs. With the shared database (TEAM), the own ratings of the team mates are added.
 
 **Requests:** the champion mastery of a player is one request and shows the whole pool at once; 100 games of each of seven players are about 700 requests, some 16 minutes. So mastery comes first and the games follow in the background.
+
+## IMP — From the leagues
+
+Specified on 2027-01-02, to be built after the other features (boss): `from-the-leagues.md`, decision ADR-0016.
+
+- **Alpine League:** our next match and the enemy team appear by themselves (boss, 2027-01-01) — later
+- **Prime League:** the copied page of a team gives its name and all members, the copied page of a match gives date, time and the five who play (boss, 2027-01-02) — later
+- Choose the five who play by hand, for teams with more than five players (boss, 2027-01-02) — later
+- Bans and picks of earlier matches from the pages of the Prime League — idea
 
 ## ASK — AI analysis
 

@@ -3,7 +3,7 @@
 - **Status:** accepted · **Date:** 2026-12-28 · **Revised:** 2026-12-28, see the end
 - **Decided by:** the boss, with "Build it" on the mockup · **Prepared by:** Claude, with an architecture and a research agent
 - **Affected spec IDs:** SCOUT, LOOK, ACC-013, CNTR-001
-- **Supersedes:** — · **Superseded by:** —
+- **Supersedes:** — · **Superseded by:** — (the two rows about the pages of the leagues: ADR-0016)
 
 ## Context
 
