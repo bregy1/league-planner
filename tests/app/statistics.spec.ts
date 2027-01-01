@@ -215,7 +215,7 @@ test('@spec SET-021.S1 SET-021.S2 SET-021.S3 the page Statistics is hidden until
   const settings = (page: Page) => page.getByRole('contentinfo').getByRole('button', { name: 'Settings' }).click()
   const tick = (page: Page) => page.getByRole('checkbox', { name: 'Show the page Statistics' })
   const link = page.getByRole('button', { name: 'Open statistics' })
-  await expect(page.getByRole('region', { name: 'Most played' })).toContainText('Ahri')
+  await expect(champions(page)).toContainText('Ahri')
   await expect(entry(page)).toHaveCount(0)
   await expect(link).toHaveCount(0)
 

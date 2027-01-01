@@ -1,6 +1,7 @@
 // The own profile (SCR-overview): one account, and several of them together.
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import type { FakePlayer, GameOptions } from '../fakeRiot'
+import { showStatistics } from './helpers'
 import { withGames } from './seed'
 import { champions, choosePeriod, chosenQueue, cutOff, openSolo, queueTab, record, resize, say, shoot, showGerman, TEXTS, wonLost } from './teamSeed'
 
@@ -96,6 +97,7 @@ test('@spec STAT-035.S1 STAT-035.S2 STAT-035.S3 STAT-035.S4 STAT-036.S1 STAT-036
   // The other pages of the own accounts go along, and this one with them.
   await listed(page).first().click()
   await expect(main(page).getByLabel(say('filter.queue'), { exact: true }).filter({ visible: true })).toHaveValue('solo')
+  await showStatistics(page)
   await openSolo(page, 'Statistics')
   await expect(main(page).getByLabel(say('filter.queue'), { exact: true }).filter({ visible: true })).toHaveValue('solo')
   await main(page).getByLabel(say('filter.queue'), { exact: true }).filter({ visible: true }).selectOption('flex')
@@ -226,7 +228,7 @@ test('@spec STAT-011.S1 STAT-011.S3 STAT-011.S4 STAT-011.S5 STAT-011.S6 STAT-011
   await expect(champions(page).getByRole('button', { name: /^All / })).toHaveCount(0)
   await queueTab(page, 'All').click()
   // It stays while the app is open.
-  await openSolo(page, 'Statistics')
+  await openSolo(page, 'Champion pool')
   await openSolo(page, 'Profile')
   await expect(inBox(say('stat.mastery'))).toHaveAttribute('aria-pressed', 'true')
   await expect(listed(page).first()).toHaveText('Lee Sin')

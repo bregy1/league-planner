@@ -19,6 +19,7 @@
   "profile.past.asking": "OP.GG wird gefragt …",
   "profile.past.none": "OP.GG kennt keine frühere Saison",
   "profile.past.failed": "Keine Antwort von OP.GG",
+  "profile.past.resting": "OP.GG lehnt Anfragen gerade ab, morgen wird wieder gefragt",
   "profile.past.unreadable": "Frühere Saisons sind gerade nicht verfügbar",
   "profile.past.age": "Stand {{date}}",
   "profile.roles": "Rollen",

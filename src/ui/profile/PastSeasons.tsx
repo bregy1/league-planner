@@ -33,7 +33,7 @@ export function PastSeasons({ accountId, history, past, locale }: Props) {
   }, [state])
   const { queue, years } = history?.past ?? { queue: 'solo', years: [] }
   if (!past && years.length === 0) return null
-  const failed = state === 'failed' || state === 'unreadable'
+  const failed = state === 'failed' || state === 'resting' || state === 'unreadable'
   return (
     <section className="panel flush" aria-label={t('profile.past')}>
       <header>
@@ -67,7 +67,7 @@ export function PastSeasons({ accountId, history, past, locale }: Props) {
         {state === 'known' && years.length === 0 && <span>{t('profile.past.none')}</span>}
         {failed && (
           <span>
-            {t(state === 'failed' ? 'profile.past.failed' : 'profile.past.unreadable')}
+            {t(`profile.past.${state}`)}
             {loadedAt !== null && `, ${t('profile.past.age', { date: date(locale, loadedAt) })}`}
           </span>
         )}

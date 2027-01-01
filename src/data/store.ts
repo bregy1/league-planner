@@ -71,7 +71,7 @@ import {
   teamPlayer,
 } from './schema'
 import { counted, hasTournamentCode, isAside, listedAside, notAside } from './counted'
-import { pastRanks, replacePast, replaceRanks, seenRanks, withRanks, type AccountRow } from './ranks'
+import { askAnew, pastRanks, replacePast, replaceRanks, seenRanks, withRanks, type AccountRow } from './ranks'
 import { createFixtureStore, type FixtureStore } from './fixtures'
 import { createAskStore, type AskStore } from './ask'
 import { createLaneStore, type LaneStore } from './laneCounters'
@@ -920,7 +920,7 @@ function createStore(sqlite: Database.Database): Store {
             tx.update(syncJob).set({ tries: 0, updatedAt: at }).where(eq(syncJob.accountId, id)).run()
           }
         }
-        tx.update(account).set({ ...change, updatedAt: at }).where(eq(account.id, id)).run()
+        tx.update(account).set({ ...change, ...askAnew(tx, id, change), updatedAt: at }).where(eq(account.id, id)).run()
       })
       // Whose account it is decides which matches are own ones.
       if ('own' in change || 'removedAt' in change) write()

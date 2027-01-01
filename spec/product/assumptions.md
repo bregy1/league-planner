@@ -280,3 +280,4 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-314 | The number that the update library would send to tell PCs apart is replaced by zeros | No tracking (constitution) | Small |
 | A-315 | The app looks for an update 30 seconds after the start and every 6 hours | Soon enough, and it does not slow the start | Small |
 | A-318 | On a small screen the status bar shows sources without a problem by mark and name; the rest is on hover and in the settings | Six sources with their times need two lines, and take the room from the draft | Small |
+| A-319 | OP.GG is asked once more for past ranks from 15 January on, even if the last answer is younger than 30 days | The season that just ended has no final rank before, and would be missing for weeks | Low: one more question for each opened account a year |

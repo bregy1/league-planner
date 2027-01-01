@@ -1,6 +1,6 @@
 // The profile of a player of a team (SCR-profile), and the name and symbol of Face-off.
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { addAccount, updated } from './helpers'
+import { addAccount, showStatistics, updated } from './helpers'
 import { cardOf, champions, chosenQueue, cutOff, deleteTeam, enterEnemy, openAnalysis, openSolo, openTeamPage, playersOf, queueTab, record, resize, say, seedTeams, shoot, teamRow, withSeed, wonLost, type SeedPlayer, type SeedTeam, choosePeriod, periodButton } from './teamSeed'
 
 const [AATROX, DARIUS, YASUO, LEE, AHRI, LUX, JINX] = [266, 122, 157, 64, 103, 99, 222]
@@ -114,6 +114,7 @@ test('@spec SCOUT-037.S1 SCOUT-037.S2 SCOUT-037.S3 SCOUT-037.S4 SCOUT-037.S6 SCO
   await back(page).click()
 
   // The area Solo keeps its own filters. spec: STAT-036.S4
+  await showStatistics(page)
   await openSolo(page, 'Statistics')
   await expect(main(page).getByLabel(say('filter.queue'), { exact: true }).filter({ visible: true })).toHaveValue('')
   await expect(periodButton(main(page))).toHaveText(say('filter.period.season'))
