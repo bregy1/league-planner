@@ -30,6 +30,8 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 | SCR-counter | Counter pick | CNTR | Sidebar, group "Champions" |
 | SCR-blind | Blind pick | CNTR | Sidebar, group "Champions", below "Counter pick" |
 | SCR-live | Live game (LIVE, draft, not built yet) | LIVE | Sidebar, area Solo |
+| SCR-guests | Guests (LOOK, draft, not built yet) | LOOK | Sidebar, area Solo, below "Profile" |
+| SCR-modes | Other modes (MODE, draft, not built yet) | MODE | Sidebar, area Solo, above "Reality check" |
 | SCR-reality | Reality check | REAL | Sidebar, area Solo, last entry |
 | SCR-teams | Teams | SCOUT | Sidebar, area Team, group "Prepare" |
 | SCR-facts | Face-off | SCOUT, DRAFT | Sidebar, area Team, group "Prepare" |
@@ -134,6 +136,24 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 - **Dialog "Add champion" of "My champions":** champion (search, with a choice of the role, and up to six with the most mastery), role, Main or Playing
 - **Dialog "Add to the plan" / "Change plan":** champion (search, with a choice of the role once the general list is loaded), goal in games, note
 
+### SCR-modes Other modes
+- **Purpose:** how do I do in normals, ARAM and Arena, and how much time goes there? Draft, not built yet
+- **Reached from:** the sidebar, area Solo, above "Reality check"; the line in the reality check
+- **Requirements:** MODE-001 to MODE-006
+- **Mockup:** `mockups/other-modes.html`
+- **States:**
+  - **All:** large the time in these modes on the picture of the champion played most, its share of all time, and the time in ranked; below it a table with one row for each mode and a pale one for ranked; then the five champions played most of each mode
+  - **Normals:** large the record; champions with role, games, win rate, KDA, CS/min, "In ranked" and last game; at the right the roles and, with several accounts ticked, one row for each
+  - **ARAM:** the same without role, CS/min and ranked; at the right by label
+  - **Arena:** large the average place; champions with average place, top 4, first places; at the right how often each place was reached, and the partner champions
+  - **Arena, a champion is chosen:** its row is marked, and the right side counts only its games and says so
+  - **nothing loaded:** "Load normals" with the number of games and minutes, and why it takes that long
+  - **loading:** how many are there, a bar, the time left and "Stop"; the numbers grow by themselves
+  - **a mode without games:** a sentence, and "Load 100 more" if Riot has more
+  - **no key:** what is stored stays; the button says that a key is needed
+  - **no account ticked:** a sentence
+  - **small window:** last game, KDA, CS/min and role go first; in the right column the first places and the share in ranked
+
 ### SCR-reality Reality check
 - **Purpose:** how much of my life went into this game?
 - **Reached from:** the sidebar, area Solo, last entry
@@ -197,6 +217,23 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **nothing found:** the reason, "Look again" and the page of Porofessor
   - **over:** the overview stays, with "Update"
   - **offline, no key:** as everywhere
+
+### SCR-guests Guests
+- **Purpose:** what does a friend play, and how is it going? Draft, not built yet
+- **Reached from:** the sidebar, area Solo, below "Profile"
+- **Requirements:** LOOK-001 to LOOK-006
+- **Mockup:** `mockups/guest-accounts.html`
+- **States:**
+  - **default:** on top the field for a Riot ID with its region, "Delete by itself" or "Keep", and how long the loading takes; below it one row for each guest: name, rank in Solo and Flex, main role, the three champions played most, games, win rate, last game, "Kept" or the day until which it stays, and the menu with the links, "Keep", "Add account" and "Delete now"; in the sidebar no accounts, because mine filter nothing here
+  - **a guest is open:** SCR-profile with "Back" and the way, "Guests › Kiesel"; below the picture a line in the colour of the page with "Guest", "Not in your numbers", the day it goes or "Kept", and the button that changes it; the accounts of the guest at the left bottom
+  - **games are loading:** "66 of 100 games loaded" with a bar and the time left; rank, past seasons and mastery are there already
+  - **GD@15 not loaded:** "–" in its column, and "Load GD@15" with the time at the last games
+  - **looking up, not found, offline, no key:** as on SCR-add-account
+  - **own account:** a sentence, and the way to my own profile
+  - **one was deleted by itself:** a line with its name and "Look up again", until it is closed
+  - **deleting:** asks once what will be gone
+  - **nobody yet:** a sentence below the field
+  - **small window:** the columns go in this order: opened; Flex; main role; games and last game
 
 ### SCR-teams Teams
 - **Purpose:** who is our team, who is the next opponent, and is their data there?

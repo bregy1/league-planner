@@ -29,7 +29,7 @@ Dark theme. Source: Claude's mockup, approved by the boss on 2026-12-27; ground 
 
 | Pages | `page` / `page-ground` | |
 |---|---|---|
-| Overview, Statistics | `#2cc0a6` / `#0f3b36` | Teal, as the accent of Solo |
+| Profile, Strengths | `#2cc0a6` / `#0f3b36` | Teal, as the accent of Solo |
 | Champion pool | `#a78bfa` / `#2f2558` | Violet, close to the tables of own champions |
 | Counter pick | `#f0914d` / `#472a12` | Orange, close to the matchups |
 | Reality check | `#a9d15e` / `#2d3b13` | Lime, because it is not about champions |
