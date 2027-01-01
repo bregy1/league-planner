@@ -270,7 +270,8 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 every page works by key
   riot.down = true
   await page.keyboard.type(GOOD_KEY)
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('contentinfo')).toContainText('Riot not working')
+  // The stand-in answers for the other sources as well, and one of them may have been asked by now.
+  await expect(page.getByRole('contentinfo')).toContainText(/Riot.* not working|not working, .*\(Riot/)
   await check('settings')
 
   riot.down = false
@@ -485,7 +486,7 @@ test('@spec SET-012.S1 SET-012.S2 SET-012.S3 every page says at its top where I 
   }
   const pages = Object.keys(seen)
   expect(pages).toEqual([
-    ...['Solo: Profile', 'Solo: Strengths', 'Solo: Champion pool', 'Solo: Counter pick', 'Solo: Blind pick', 'Solo: Reality check', 'Solo: Docs', 'Solo: About'],
+    ...['Solo: Profile', 'Solo: Strengths', 'Solo: Reality check', 'Solo: Champion pool', 'Solo: Counter pick', 'Solo: Blind pick', 'Solo: Docs', 'Solo: About'],
     ...['Team: Teams', 'Team: Face-off', 'Team: Synergies', 'Team: Matches', 'Team: Champion labels', 'Team: Docs', 'Team: About', 'Settings: Settings'],
   ])
   // Without any colour: no symbol twice.

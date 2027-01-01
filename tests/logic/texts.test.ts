@@ -172,7 +172,7 @@ it('@spec NFR-INTL-001 every text key that is put together while running exists'
     lose: ['planB', 'none'],
   }
   const keys = [
-    ...['solo', 'team', 'teams', 'facts', 'matches', 'me', 'reality'].map((page) => `nav.${page}`),
+    ...['solo', 'team', 'teams', 'facts', 'matches', 'reality'].map((page) => `nav.${page}`),
     'nav.library',
     ...['hard-winning', 'winning', 'even', 'losing', 'hard-losing'].map((call) => `laneMap.call.${call}`),
     ...['open', 'waiting', 'few'].map((state) => `laneMap.${state}`),

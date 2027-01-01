@@ -4,7 +4,7 @@ import { openStore } from '../../src/data/store'
 import { readMatch } from '../../src/sources/riot'
 import type { FakeRiot } from '../fakeRiot'
 import { dataFile, GOOD_KEY, launch } from './helpers'
-import { cutOff, openAnalysis, openPart, resize, say, seedTeams, shoot, showGerman, TEXTS, withSeed, type SeedTeam } from './teamSeed'
+import { cutOff, openAnalysis, openPart, resize, say, seedTeams, shoot, showGerman, TEXTS, withSeed, type SeedTeam, closesTab } from './teamSeed'
 
 const [AATROX, DARIUS, LEE, AHRI, YASUO, JINX, ZED] = [266, 122, 64, 103, 157, 222, 238]
 const g = (champion: number, games: number, wins: number) => ({ champion, games, wins })
@@ -185,7 +185,7 @@ test('@spec ASK-002.S4 ASK-001.S6 ASK-002.S1 ASK-002.S2 ASK-002.S3 ASK-003.S2 AS
   await openPart(page, 'ai')
   await main(page).locator('.ask-summary').getByRole('button', { name: say('ask.player', { name: 'Granitkopf', role: 'Top' }) }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Granitkopf (Top)', exact: true })).toBeVisible()
-  await page.getByRole('button', { name: say('nav.back'), exact: true }).click()
+  await closesTab(page).click()
 
   // Another one stands first, and the older one stays. Deleted, it can be brought back.
   await page.getByRole('button', { name: say('ask.new'), exact: true }).click()

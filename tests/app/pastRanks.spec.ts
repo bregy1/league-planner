@@ -3,7 +3,7 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import { opggProfile } from '../fakeSources'
 import { launch } from './helpers'
 import { withGames } from './seed'
-import { cardOf, cutOff, openTeamPage, playersOf, queueTab, resize, say, seedTeams, showGerman, teamRow, withSeed, type SeedTeam } from './teamSeed'
+import { cardOf, cutOff, openTeamPage, playersOf, queueTab, resize, say, seedTeams, showGerman, teamRow, withSeed, type SeedTeam, leaveTab } from './teamSeed'
 
 const rank = (tier: string, division: string, leaguePoints: number) => ({ tier, rank: division, leaguePoints, wins: 30, losses: 20 })
 const past = (page: Page) => page.getByRole('region', { name: say('profile.past'), exact: true }).filter({ visible: true })
@@ -175,7 +175,7 @@ test('@spec STAT-030.S1 STAT-030.S2 a player of a team: only the accounts that a
   await cardOf(playersOf(page, 'Alpenfalken'), 'Lawine').getByRole('button', { name: 'Lawine', exact: true }).click()
   await expect(past(page).getByRole('listitem')).toHaveCount(9)
   expect(asked()).toEqual(['Lawine#EUW'])
-  await page.getByRole('button', { name: say('nav.back') }).click()
+  await leaveTab(page)
   await cardOf(playersOf(page, 'Alpenfalken'), 'Pfeffer').getByRole('button', { name: 'Pfeffer', exact: true }).click()
   await expect(page.locator('.highestRanks').filter({ visible: true })).toBeVisible()
   // OP.GG knows neither of these two, and is asked with a pause in between.

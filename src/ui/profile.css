@@ -624,6 +624,10 @@
   }
 }
 
+/* The switch stays in its place, also when one of the pages is so short that nothing scrolls. spec: STAT-038.S1, STAT-039.S4 */
+.page:has(.profileName .views) {
+  scrollbar-gutter: stable;
+}
 /* All accounts side by side. spec: STAT-038 */
 .profileName .views {
   flex: none;

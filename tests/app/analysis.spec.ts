@@ -659,14 +659,14 @@ test('@spec SCOUT-012.S12 SCOUT-012.S13 SCOUT-012.S14 SCOUT-023.S2 SCOUT-023.S5 
   await stop()
 })
 
-test('@spec SCOUT-023.S1 SCOUT-023.S2 SCOUT-023.S3 a name in a match opens the player, and back leads to the match', async () => {
+test('@spec SCOUT-023.S1 SCOUT-023.S2 SCOUT-023.S3 a name in a match opens the player, and closing the tab leads to the match', async () => {
   const { page, stop } = await start()
   await openTeamPage(page, 'Matches')
   await page.getByRole('button', { name: /^(?!Set live).*: match against Alpenfalken$/ }).click()
   const name = main(page).getByRole('button', { name: /^Granitkopf/ }).first()
   await name.click()
   await expect(title(page, 'Granitkopf (Top)')).toBeVisible()
-  await page.locator('.pl-close').click()
+  await closesTab(page).click()
   await expect(title(page, say('match.title', { us: say('teams.own'), name: 'Alpenfalken' }))).toBeVisible()
   await expect(name).toBeFocused()
   await name.click({ modifiers: ['Control'] })

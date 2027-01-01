@@ -338,8 +338,7 @@ test('@spec SCOUT-014.S5 SCOUT-015.S1 SCOUT-016.S1 SCOUT-016.S2 SCOUT-016.S3 SCO
   await expect(part(page, say('comparison.takes'))).toContainText(say('comparison.probably'))
   await expect(term(page, 'Ban value: share')).toHaveText('+2')
   await expect(answerRows(page, answers('Zimtstern'))).toHaveText([/^Lux\s*30 games, best.*62[.,]2$/, /^Ahri\s*5 games, few.*64[.,]1$/])
-  // The name of the page leads back as well.
-  await page.getByRole('main').locator('.pageName').getByRole('button', { name: 'Face-off', exact: true }).click()
+  await closesTab(page).click()
   await expect(head(page, 'Lawine')).toBeFocused()
   await expect(mark(page, 'both')).toHaveAttribute('aria-pressed', 'true')
   await expect(list(page, 'Quarz').getByRole('button')).toHaveCount(7)

@@ -70,6 +70,9 @@ test('@spec STAT-038.S1 STAT-039.S4 one switch over the picture, in the same pla
     await expect(views(page).locator('[aria-pressed=true]')).toHaveCount(1)
     await expect(page.getByRole('main').getByRole('region', { name: say('profile.accounts'), exact: true })).toHaveCount(key === 'profile.accounts' ? 1 : 0)
     await expect.poll(place).toBe(first)
+  }
+  for (const key of ['profile.view.profile', 'profile.accounts', 'nav.strengths']) {
+    await views(page).getByRole('button', { name: say(key), exact: true }).click()
     await shoot(app, page, `views-${key}`)
   }
   // Without a ticked account there is still a way to the other two.

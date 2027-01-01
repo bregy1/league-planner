@@ -217,8 +217,9 @@ test('@spec TEAM-001.S5 TEAM-012.S5 TEAM-003.S4 a blocked code is named in the s
   await press(page, 'ownAi.remove')
   await expect(box(page).getByText(say('sharing.removed'))).toBeVisible()
   await expect(secret(page, 'sharing.code')).toBeVisible()
-  await expect(page.getByRole('navigation').getByText('Murmel').first()).toBeVisible()
   await expect(page.getByRole('row', { name: new RegExp(`^${say('source.shared')}`) })).toHaveCount(0)
+  await page.getByRole('navigation').getByRole('button', { name: say('nav.overview'), exact: true }).click()
+  await expect(page.getByRole('navigation').getByText('Murmel').first()).toBeVisible()
 })
 
 test('@spec TEAM-004.S3 TEAM-009 TEAM-011.S2 TEAM-014.S1 TEAM-014.S2 TEAM-014.S3 one app loads from Riot, and a friend without a key has the same games', async () => {
@@ -235,6 +236,10 @@ test('@spec TEAM-004.S3 TEAM-009 TEAM-011.S2 TEAM-014.S1 TEAM-014.S2 TEAM-014.S3
   let goOn = () => {}
   neon.asking = (_login, text) => (/insert into ltp\.match_part/i.test(text) ? new Promise<void>((resolve) => (goOn = resolve)) : undefined)
   await settings(boss.page)
+  // The login of the owner is not kept when the page is left.
+  await press(boss.page, 'sharing.owner.open')
+  await openOwner(boss.page)
+  await expect(box(boss.page).getByRole('row', { name: /^Steinbock/ })).toContainText(say('sharing.owner.never'))
   await enterCode(boss.page, mine)
   // The accounts here are not those of the code. spec: TEAM-003.S6
   await press(boss.page, 'sharing.you.yes')

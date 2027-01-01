@@ -26,7 +26,7 @@ test('@spec STAT-015.S1 STAT-015.S2 STAT-015.S3 STAT-015.S4 STAT-022.S1 STAT-007
   const { page, stop } = await withGames([...many(30, { championId: AHRI, role: 'MIDDLE' }), ...many(10, { championId: JINX, role: 'BOTTOM', queue: 440 })])
   await expect(side(page).locator('.nav')).toHaveCount(8)
   const pages = await side(page).locator('.nav').allTextContents()
-  expect(pages).toEqual(['Profile', 'Strengths', 'Champion pool', 'Counter pick', 'Blind pick', 'Reality check', 'Docs', 'About'])
+  expect(pages).toEqual(['Profile', 'Strengths', 'Reality check', 'Champion pool', 'Counter pick', 'Blind pick', 'Docs', 'About'])
   const marked = side(page).locator('[aria-current]')
 
   await region(page, 'Champions').getByRole('button', { name: 'Ahri' }).click()

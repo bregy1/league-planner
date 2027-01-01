@@ -2,7 +2,7 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import type { FakePlayer, FakeRiot, GameOptions } from '../fakeRiot'
 import { withGames } from './seed'
-import { cardOf, champions, cutOff, openSolo, openTeamPage, playersOf, queueTab, record, resize, say, seedTeams, showGerman, teamRow, TEXTS, withSeed, wonLost, type SeedTeam } from './teamSeed'
+import { cardOf, champions, cutOff, openSolo, openTeamPage, playersOf, queueTab, record, resize, say, seedTeams, showGerman, teamRow, TEXTS, withSeed, wonLost, type SeedTeam, leaveTab } from './teamSeed'
 
 const MINUTE = 60_000
 const games = (page: Page) => page.getByRole('region', { name: say('stat.recent'), exact: true }).filter({ visible: true })
@@ -160,7 +160,7 @@ test('@spec STAT-034.S5 ACC-017.S1 the switch stays as it was set, also for a pl
   await expect(aside(page)).toHaveCount(5)
   expect(riot.matchRequests().length - asked).toBe(5)
   await expect(record(page)).toHaveText(wonLost(3, 3))
-  await page.getByRole('button', { name: say('nav.back') }).click()
+  await leaveTab(page)
   await openSolo(page, 'Profile')
   await openTeamPage(page, 'Teams')
   await cardOf(playersOf(page, 'Alpenfalken'), 'Lawine').getByRole('button', { name: 'Lawine', exact: true }).click()

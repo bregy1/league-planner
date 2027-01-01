@@ -569,7 +569,8 @@ test('@spec STAT-039.S4 STAT-015.S3 a player of a team has the same page beside 
           {
             ...{ name: 'Sturmwolkenahorn', role: 'MIDDLE' as const },
             games: [
-              { champion: AHRI, games: 44, wins: 20, more: (n) => lanes(n, { cs10: 58, deaths: 7 }) },
+              { champion: AHRI, games: 30, wins: 10, against: { MIDDLE: ZED }, more: (n) => lanes(n, { cs10: 58, deaths: 7 }) },
+              { champion: AHRI, games: 14, wins: 10, more: (n) => lanes(n, { cs10: 58, deaths: 7 }) },
               { champion: DARIUS, games: 6, wins: 3, role: 'TOP' as const },
             ],
             second: { name: 'Rowansmurf', level: 40, games: [{ champion: VIKTOR, games: 3, wins: 1 }] },

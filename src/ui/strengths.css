@@ -5,7 +5,8 @@
   justify-content: flex-start;
   gap: 8px;
   min-height: 0;
-  padding-block: calc(var(--behind) + 8px) 10px;
+  /* As on the profile, so that the switch stays in its place. spec: STAT-039.S4 */
+  padding-block: calc(var(--behind) + 10px) 10px;
   container-type: inline-size;
 }
 .hero:has(> .profileName) > .workFirst {

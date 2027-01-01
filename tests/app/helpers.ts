@@ -178,7 +178,13 @@ export function allFiles(folder: string): string[] {
 
 export async function addAccount(page: Page, riotId: string) {
   const dialog = page.getByRole('dialog', { name: 'Add account' })
-  if (!(await dialog.isVisible())) await page.getByRole('navigation').getByRole('button', { name: 'Add account' }).click()
+  if (!(await dialog.isVisible())) {
+    const sidebar = page.getByRole('navigation')
+    const add = sidebar.getByRole('button', { name: 'Add account' })
+    // The accounts are not beside the settings and the docs. spec: SCOUT-021
+    if (!(await add.isVisible())) await sidebar.getByRole('button', { name: 'Profile', exact: true }).click()
+    await add.click()
+  }
   await dialog.getByLabel('Riot ID').fill(riotId)
   await dialog.getByRole('button', { name: 'Add', exact: true }).click()
 }
