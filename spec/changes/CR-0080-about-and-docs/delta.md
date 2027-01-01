@@ -11,7 +11,7 @@
   - **S2** Given a point, when it is clicked, then the page it is about opens, also in the other area.
   - **S3** Given no account, no team and no internet, then the page is complete all the same.
   - **S4** Given the area Solo or Team, then "About" is the last entry of the group "Library" in the sidebar.
-  - **S5** Given the first start, before a key is entered, then a quiet link leads to the same text and back.
+  - **S5** Given the first start, before a key is entered, then a quiet link leads to the same text and back; its points lead nowhere yet.
   - **S6** Given the last line, then it names the sources and says that Riot Games does not endorse the app.
 
 ### SET-032 Tutorials

@@ -40,7 +40,9 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 | SCR-matches | Matches | MATCH | Sidebar, area Team, group "Prepare" |
 | SCR-match | One match with its drafts | MATCH, DRAFT, SCOUT | SCR-matches; "Open the match" on SCR-facts |
 | SCR-synergies | Synergies | SYN | Sidebar, area Team, group "Prepare" |
-| SCR-maths | Maths | SET | Sidebar, area Team, group "Library" |
+| SCR-docs | Docs | SET | Sidebar, both areas, group "Library"; "Why a key?" at a field for the key |
+| SCR-maths | Maths, the second section of SCR-docs | SET | SCR-docs |
+| SCR-about | About | SET | Sidebar, both areas, last entry of the group "Library"; SCR-setup |
 | SCR-settings | Settings | SET | Right end of the status bar |
 | SCR-storage | Change storage folder (dialog) | SET | SCR-settings, message about missing data |
 | SCR-restore | Bring a saved file back (dialog) | SET | SCR-settings, empty profile |
@@ -338,6 +340,26 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **nothing stands out:** a sentence above the list; the ten pairs are there all the same
   - **no own team:** "Our players" says what is missing, with a button to SCR-teams
   - **offline:** same as default, with the patch of the numbers
+
+### SCR-docs Docs
+- **Purpose:** how do I set it up, and how does it calculate?
+- **Reached from:** the sidebar, both areas, heading "Library"; "Why a key?" at a field for the key
+- **Requirements:** SET-018, SET-019, SET-032
+- **States:**
+  - **default:** on the left the topics under two headings, "Tutorials" (Riot key, my own AI, where my data is, backup, shared team) and "Maths" (the eight of SCR-maths), one at a time; on the right the topic. A tutorial: the why as its first sentences, then at most five steps or facts, then a button to the place in the app
+  - **not in the app yet:** the topic says so at its head, in words
+  - **opened from a field for the key:** the tutorial "Riot key" with "Back"
+  - **offline, no account, no team:** same as default
+
+### SCR-about About
+- **Purpose:** what is this app for?
+- **Reached from:** the sidebar, both areas, last entry of the heading "Library"; a quiet link on SCR-setup
+- **Requirements:** SET-031
+- **States:**
+  - **default:** two or three sentences, below them Solo and Team beside each other, each point with the symbol and the name of its page and one line; a click opens the page. The last line names the sources and the notice about Riot Games
+  - **small window (960 px):** the two lists stand one below the other
+  - **first start:** the same text with "Back", the points lead nowhere yet
+  - **offline, no account, no team:** same as default
 
 ### SCR-maths Maths
 - **Purpose:** where does this number come from, and how sure is it?
