@@ -1,6 +1,6 @@
 # CR-0072 Made by bregy
 
-- **Type:** change · **Status:** approved · **Opened:** 2027-01-01
+- **Type:** change · **Status:** verified · **Opened:** 2027-01-01
 - **Intent:** The app says who made it, with a small joke that only the friends of its maker see.
 
 ## Why
@@ -24,3 +24,4 @@ The boss, 2027-01-01: "somewhere in the app to be seeable that "bregy" created t
 ## History
 
 - 2027-01-01 opened and approved: the wish of the boss, with an answer worded by Claude
+- 2027-01-01 verified

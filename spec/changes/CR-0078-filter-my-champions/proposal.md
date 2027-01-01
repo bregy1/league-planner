@@ -1,6 +1,6 @@
 # CR-0078 My champions can be filtered by name
 
-- **Type:** baseline · **Status:** approved · **Opened:** 2027-01-01
+- **Type:** baseline · **Status:** verified · **Opened:** 2027-01-01
 - **Intent:** A small field above the list "My champions" narrows it by name.
 
 ## Why
@@ -23,3 +23,4 @@ The boss, 2027-01-01: "It is still a lot of champs and I need to do active edits
 ## History
 
 - 2027-01-01 opened and approved: the wish of the boss
+- 2027-01-01 verified

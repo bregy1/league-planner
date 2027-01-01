@@ -1,6 +1,6 @@
 # CR-0080 "About" and "Docs" in the library
 
-- **Type:** change · **Status:** approved · **Opened:** 2027-01-01
+- **Type:** change · **Status:** verified · **Opened:** 2027-01-01
 - **Intent:** Somebody who is new to the app reads what it is for, and finds one place that explains how to set it up and how it calculates.
 
 ## Why
@@ -59,3 +59,4 @@ Each begins with the why, in one or two sentences, then at most five steps or fa
 ## History
 
 - 2027-01-01 opened and approved: the wish of the boss
+- 2027-01-01 verified

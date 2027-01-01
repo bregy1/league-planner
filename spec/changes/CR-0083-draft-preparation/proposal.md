@@ -1,6 +1,6 @@
 # CR-0083 Draft preparation in Face-off
 
-- **Type:** change · **Status:** approved · **Opened:** 2027-01-01
+- **Type:** change · **Status:** verified · **Opened:** 2027-01-01
 - **Intent:** The questions of the draft move out of the draft page into an own part of Face-off, with room for notes.
 
 ## Why
@@ -36,3 +36,4 @@ Stored answers of the boss in games: none (looked at on 2027-01-01, read only). 
 ## History
 
 - 2027-01-01 opened and approved: the wish of the boss
+- 2027-01-01 verified

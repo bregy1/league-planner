@@ -1,6 +1,6 @@
 # CR-0074 Strengths from 20 games on, and every champion on request
 
-- **Type:** change · **Status:** approved · **Opened:** 2027-01-01
+- **Type:** change · **Status:** verified · **Opened:** 2027-01-01
 - **Intent:** The page "Strengths" judges from 20 games on, solo kills from 40, and its table of champions can show those with fewer games too.
 
 ## Why
@@ -27,3 +27,4 @@ Checked before on the stored matches: see STAT-040 in the delta. For solo kills 
 ## History
 
 - 2027-01-01 opened and approved: the wish of the boss
+- 2027-01-01 verified

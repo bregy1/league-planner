@@ -1,6 +1,6 @@
 # CR-0071 Refresh what is looked at
 
-- **Type:** change · **Status:** approved · **Opened:** 2027-01-01
+- **Type:** change · **Status:** verified · **Opened:** 2027-01-01
 - **Intent:** The own accounts and the own team are refreshed by themselves every two hours, every other account when somebody opens it, and for a few days longer when it is looked at often.
 
 ## Why
@@ -29,3 +29,4 @@ Until now the own accounts were refreshed at the start and by "Update" only, and
 ## History
 
 - 2027-01-01 opened and approved: the rule is the one of the boss
+- 2027-01-01 verified
