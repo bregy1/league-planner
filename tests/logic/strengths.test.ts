@@ -333,10 +333,11 @@ describe('ganked and solo killed', () => {
 
   it('@spec STAT-044.S3 only the newest 100 games are on the map', () => {
     const list = Array.from({ length: 120 }, (): DeathGame => ({ win: true, side: 100, mine: [death('solo', 3, 0, 0)], theirs: [] }))
-    const { kinds, places } = deathsCompared(list, 'TOP')
+    const { kinds, places, placesOf } = deathsCompared(list, 'TOP')
     expect(places).toHaveLength(100)
+    expect(placesOf).toBe(100)
     expect(kinds[1]!.deaths).toBe(120)
-    expect(deathsCompared([], 'TOP')).toEqual({ kinds: [], places: [] })
+    expect(deathsCompared([], 'TOP')).toEqual({ kinds: [], places: [], placesOf: 0 })
   })
 
   it('@spec STAT-044.S4 more or fewer than the opponents only from 40 games on and when it holds', () => {

@@ -328,6 +328,8 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
     isLoadingGold: () => run !== undefined && run.finished,
     /** Resolves when no own matches are being loaded, at once if that is so now. */
     idle: (): Promise<void> => (isRunning() ? new Promise((resolve) => waitingForIdle.push(resolve)) : Promise.resolve()),
+    /** Resolves when nothing at all is being loaded here, the gold included. */
+    settled: (): Promise<void> => run?.done ?? Promise.resolve(),
     /** Calls the listener whenever an own update starts to load, before its first request. Returns how to stop that. */
     onStart(listener: () => void): () => void {
       startListeners.add(listener)

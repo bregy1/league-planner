@@ -157,6 +157,12 @@ export const profileInputs = {
   getProfile: z.tuple([id]),
 }
 
+/** spec: STAT-039 to STAT-044, SCOUT-050 */
+export const strengthInputs = {
+  ofPage: z.tuple([filters, profileInputs.of]),
+  getTeamStrengths: z.tuple([id, lineup]),
+}
+
 const gameNumber = z.number().int().positive().max(100)
 const side = z.enum(['us', 'them'])
 

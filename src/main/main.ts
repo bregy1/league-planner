@@ -24,7 +24,7 @@ import { createComparison, type ComparisonService } from './comparison'
 import { createCounterLoad, PAUSE } from './counterLoad'
 import { createResultLoad, type ResultLoad } from './resultLoad'
 import { createFixtures, type FixtureService } from './fixtures'
-import { askInputs, counterInputs, filters, fixtureInputs, labelInputs, linkInputs, ownAiInputs, poolInputs, synergyInputs, teamInputs, profileInputs } from './inputs'
+import { askInputs, counterInputs, filters, fixtureInputs, labelInputs, linkInputs, ownAiInputs, poolInputs, strengthInputs, synergyInputs, teamInputs, profileInputs } from './inputs'
 import { createKeyStore, type Cipher } from './keyStore'
 import { createKitLoad } from './kitLoad'
 import { createLaneLoad } from './laneLoad'
@@ -34,8 +34,10 @@ import {
   logWord, openLog, reportText, withLog, type Stored,
 } from './log'
 import { createPastLoad } from './pastLoad'
+import { createKillLoad } from './killLoad'
 import { createPictures, type PictureKind } from './pictures'
 import { createReality, type RealityService } from './reality'
+import { createStrengths, type StrengthService } from './strengths'
 import { createSynergies, keepPairs, type SynergyService } from './synergies'
 import { allPartners, createService, wantedCounters, wantedLanes, type Service } from './service'
 import { changeFolder, createLocation, dataFile, lookAt, picturesFolder, sameFolder } from './storage'
@@ -131,7 +133,7 @@ function createWindow() {
 }
 
 /** What the screens can ask of the core. */
-type Core = Service & TeamService & ComparisonService & FixtureService & RealityService & LabelService & SynergyService & AskService & Pick<ResultLoad, 'getResults' | 'lookNow'> & { counts(): Promise<Stored> }
+type Core = Service & StrengthService & TeamService & ComparisonService & FixtureService & RealityService & LabelService & SynergyService & AskService & Pick<ResultLoad, 'getResults' | 'lookNow'> & { counts(): Promise<Stored> }
 
 /** Everything that works with the data in one folder. */
 interface OpenData {
@@ -240,6 +242,8 @@ function start() {
       daysChanged.start()
       // After the teams, which it waits for. spec: ACC-017.S3
       normalLoad.start()
+      // And the last one of all. spec: STAT-044.S6
+      killLoad.start()
     }
     const sync = createSync({ store, riot, clock, changed: changedOften, finished })
     const kitLoad = createKitLoad({ store, communityDragon, sync, counterLoad, clock, shipped: KITS, changed: changedOften })
@@ -251,9 +255,11 @@ function start() {
       if (teamLoad.isRunning()) return
       counterLoad.start()
       normalLoad.start()
+      killLoad.start()
     }
     const teamLoad = createTeamLoad({ store, riot, sync, clock, changed: teamsChanged })
     const normalLoad = createNormalLoad({ store, riot, sync, teamLoad, clock, changed: changedOften })
+    const killLoad = createKillLoad({ store, riot, sync, teamLoad, normalLoad, clock, changed: changedOften })
     const pictures = createPictures({ folder: picturesFolder(folder), store, dataDragon, clock, changed: changedOften })
     const pastLoad = createPastLoad({ store, opgg, clock, changed })
     const own = createService({ store, keys, riot, sync, dataDragon, counterLoad, laneLoad, teamLoad, pastLoad, normalLoad, clock, locale: () => app.getSystemLocale(), changed })
@@ -276,7 +282,8 @@ function start() {
     })
     const labels = createLabels({ store, clock, shipped: KITS })
     const { stop: stopAsking, ...ask } = createAsk({ store, labels, clock, ai, changed })
-    const service = { ...own, ...teams, ...matches, ...reality, ...labels, ...ask, ...createSynergies({ store, counterLoad, teamLoad, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
+    const strengths = createStrengths({ store, riot, killLoad, select: own.select, clock })
+    const service = { ...own, ...strengths, ...teams, ...matches, ...reality, ...labels, ...ask, ...createSynergies({ store, counterLoad, teamLoad, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
     // spec: DRAFT-016 — the damage of the matches that were stored before is counted in small steps, so that nothing waits.
     let counting: NodeJS.Timeout | undefined
     function countDamage(failedBefore = false): void {
@@ -314,22 +321,24 @@ function start() {
       folder,
       service,
       pictures,
-      finish: () => Promise.all([sync.finish(), teamLoad.finish(), results.finish()]),
+      finish: () => Promise.all([sync.finish(), teamLoad.finish(), results.finish(), killLoad.finish()]),
       resume() {
         sync.resume()
         teamLoad.resume()
         results.resume()
+        killLoad.resume()
       },
       async close() {
         data = undefined
         clearInterval(hourly)
         clearTimeout(counting)
-        await Promise.all([sync.stop(), pictures.stop(), counterLoad.stop(), kitLoad.stop(), laneLoad.stop(), teamLoad.stop(), normalLoad.stop(), pastLoad.stop(), results.stop(), stopReality(), stopAsking()])
+        await Promise.all([sync.stop(), pictures.stop(), counterLoad.stop(), kitLoad.stop(), laneLoad.stop(), teamLoad.stop(), normalLoad.stop(), killLoad.stop(), pastLoad.stop(), results.stop(), stopReality(), stopAsking()])
         await Promise.allSettled(running)
         // One of those calls may have started an update or a load.
         await sync.stop()
         await teamLoad.stop()
         await normalLoad.stop()
+        await killLoad.stop()
         await counterLoad.stop()
         await kitLoad.stop()
         await laneLoad.stop()
@@ -343,6 +352,7 @@ function start() {
         void sync.stop()
         void teamLoad.stop()
         void normalLoad.stop()
+        void killLoad.stop()
         void pastLoad.stop()
         void counterLoad.stop()
         void kitLoad.stop()
@@ -518,6 +528,10 @@ function start() {
   handleData('getOverview', z.tuple([filters, positive, profileInputs.of, z.boolean()]), (service, ...input) => service.getOverview(...input))
   handleData('loadNormals', z.tuple([profileInputs.of]), (service, of) => service.loadNormals(of))
   handleData('stopNormals', z.tuple([profileInputs.of]), (service, of) => service.stopNormals(of))
+  handleData('getStrengths', strengthInputs.ofPage, (service, ...input) => service.getStrengths(...input))
+  handleData('loadKills', strengthInputs.ofPage, (service, ...input) => service.loadKills(...input))
+  handleData('stopKills', nothing, (service) => service.stopKills())
+  handleData('getTeamStrengths', strengthInputs.getTeamStrengths, (service, ...input) => service.getTeamStrengths(...input))
   handleData('getStatistics', z.tuple([filters, z.enum(GROUPINGS), opponents, positive.nullable()]), (service, ...input) => service.getStatistics(...input))
   handleData('getChampion', z.tuple([filters, positive, opponents, positive, profileInputs.of]), (service, ...input) => service.getChampion(...input))
   handleData('getProfile', profileInputs.getProfile, (service, ...input) => service.getProfile(...input))

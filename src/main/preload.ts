@@ -9,6 +9,10 @@ const api: Api = {
   loadNormals: (of) => ipcRenderer.invoke('loadNormals', of ?? null),
   stopNormals: (of) => ipcRenderer.invoke('stopNormals', of ?? null),
   loadPastRanks: (...input) => ipcRenderer.invoke('loadPastRanks', ...input),
+  getStrengths: (filters, of) => ipcRenderer.invoke('getStrengths', filters, of ?? null),
+  loadKills: (filters, of) => ipcRenderer.invoke('loadKills', filters, of ?? null),
+  stopKills: () => ipcRenderer.invoke('stopKills'),
+  getTeamStrengths: (...input) => ipcRenderer.invoke('getTeamStrengths', ...input),
   getStatistics: (...input) => ipcRenderer.invoke('getStatistics', ...input),
   getChampion: (filters, championId, opponents, recentGames, of) =>
     ipcRenderer.invoke('getChampion', filters, championId, opponents, recentGames, of ?? null),

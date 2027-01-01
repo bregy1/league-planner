@@ -270,6 +270,8 @@ export function createNormalLoad({ store, riot, sync, teamLoad, clock, changed }
     },
 
     isRunning: () => run !== undefined,
+    /** Resolves when none are being loaded. */
+    idle: () => done,
     async stop(): Promise<void> {
       run?.stop.abort()
       await done

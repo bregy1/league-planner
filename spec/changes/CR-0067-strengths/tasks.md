@@ -1,9 +1,9 @@
 # Tasks of CR-0067
 
-- [ ] **T01 The measures** · backend-developer
+- [x] **T01 The measures** · backend-developer
   - A table with the ten measures of both lane opponents for each counted game, filled once from the stored answers in the background and with each new match (as `lane_stat`); the maths of STAT-040, STAT-041 and STAT-044 in `src/core`, tests first.
   - **Covers:** STAT-039, STAT-040, STAT-041, STAT-042, STAT-043
-- [ ] **T02 Kills of older matches** · backend-developer
+- [x] **T02 Kills of older matches** · backend-developer
   - **Covers:** STAT-044
 - [ ] **T03 The page, for me and for a player of a team; Statistics and its tick go** · backend-developer
   - **Covers:** STAT-007, STAT-011, STAT-015, STAT-017, STAT-039 to STAT-044

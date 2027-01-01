@@ -457,9 +457,18 @@ function placeOf({ x, y }: EarlyDeath, side: number): { x: number; y: number } {
 /** A jungler is not ganked. spec: STAT-044.S2 */
 const kindsOf = (role: Role) => DEATH_KINDS.filter((kind) => kind !== 'ganked' || role !== 'JUNGLE')
 
+/** spec: STAT-044.S3 */
+export interface DeathsCompared {
+  /** Empty without a game. */
+  kinds: DeathRow[]
+  /** Of the newest games, and how many these are. */
+  places: DeathPlace[]
+  placesOf: number
+}
+
 /** The newest first. spec: STAT-044.S3, STAT-044.S4 */
-export function deathsCompared(games: DeathGame[], role: Role): { kinds: DeathRow[]; places: DeathPlace[] } {
-  if (games.length === 0) return { kinds: [], places: [] }
+export function deathsCompared(games: DeathGame[], role: Role): DeathsCompared {
+  if (games.length === 0) return { kinds: [], places: [], placesOf: 0 }
   const kinds = kindsOf(role).map((kind): DeathRow => {
     const of = (deaths: EarlyDeath[]) => deaths.filter((death) => death.kind === kind)
     const mine = games.flatMap(({ mine, side }) => of(mine).map((death) => ({ ...death, side })))
@@ -480,8 +489,9 @@ export function deathsCompared(games: DeathGame[], role: Role): { kinds: DeathRo
       enemyHalf: mine.length > 0 ? rounded((100 * far.length) / mine.length, 0) : null,
     }
   })
-  const places = games.slice(0, ON_MAP).flatMap(({ mine, side }) => mine.map((death) => ({ kind: death.kind, ...placeOf(death, side) })))
-  return { kinds, places }
+  const shown = games.slice(0, ON_MAP)
+  const places = shown.flatMap(({ mine, side }) => mine.map((death) => ({ kind: death.kind, ...placeOf(death, side) })))
+  return { kinds, places, placesOf: shown.length }
 }
 
 /** Nobody has measured how far these usually spread, so it is measured with the own games. spec: STAT-044.S4 */
@@ -529,14 +539,10 @@ export function sharedWeaknesses(rows: TeamStrengthRow[]): { measure: StrengthMe
 }
 
 /** spec: STAT-044.S5, STAT-044.S6 */
-export interface KillsState {
+export interface KillsState extends DeathsCompared {
   /** Of how many games the kills are known, and how many there are. */
   games: number
   of: number
-  kinds: DeathRow[]
-  places: DeathPlace[]
-  /** The games of the newest ones that are on the map. */
-  placesOf: number
   /** What Riot can still be asked for: how many games, and how long that takes, in milliseconds. */
   offer: { games: number; ms: number } | null
   /** What was asked for and is not there yet, of these games. */

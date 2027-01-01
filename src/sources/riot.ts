@@ -356,9 +356,9 @@ export function createRiot({ fetch, clock, paused, address = riotAddress }: Part
     /** Riot's complete answer for a match. */
     match: (region: RegionId, id: string, options?: Options) =>
       ask(regionOf(region).cluster, `/lol/match/v5/matches/${encodeURIComponent(id)}`, { priority: 'match', ...options }),
-    /** What happened in a match, minute by minute. */
+    /** What happened in a match, minute by minute. Asked for its kills alone it comes after everything else. spec: STAT-044.S6 */
     course: (region: RegionId, id: string, options?: Options) =>
-      ask(regionOf(region).cluster, `/lol/match/v5/matches/${encodeURIComponent(id)}/timeline`, { ...options, priority: 'course' }),
+      ask(regionOf(region).cluster, `/lol/match/v5/matches/${encodeURIComponent(id)}/timeline`, { priority: 'course', ...options }),
   }
 }
 

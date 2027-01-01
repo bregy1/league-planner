@@ -52,8 +52,11 @@ const writes: Record<Writes, true> = {
   ...{ loadPastRanks: true, loadNormals: true, stopNormals: true },
 }
 
-/** The times of the last update move with every update, whatever is in the teams. */
-const TIMES = new Set(['lastAt', 'lastSuccessAt', 'lastErrorAt', 'versionAt'])
+/**
+ * The times of the last update move with every update, whatever is in the teams. `ms`: how long a load would take, which
+ * depends on what Riot was asked just before.
+ */
+const TIMES = new Set(['lastAt', 'lastSuccessAt', 'lastErrorAt', 'versionAt', 'ms'])
 
 /** What every page of the area "Solo" shows, for all sorts of choices on it. */
 async function pages(): Promise<unknown> {
@@ -78,12 +81,15 @@ async function pages(): Promise<unknown> {
     guideOf: () => each(champions, ({ id }) => service.guideOf(id, 'TOP')),
     getProfile: () => service.getProfile('nobody'),
     getSeasons: () => service.getSeasons(),
+    select: () => each(filters, (filter) => service.select(filter)),
     linkAccount: async () => each((await service.getState()).accounts, async ({ id }) => allLinks(await service.linkAccount(id))),
   }
   // A new call of the service belongs into one of the two lists.
   expect(Object.keys(service).sort()).toEqual([...Object.keys(reads), ...Object.keys(writes)].sort())
   const answers: Record<string, unknown> = {}
   for (const [name, read] of Object.entries(reads)) answers[name] = await read()
+  // spec: STAT-039 — a service of its own, for the same accounts.
+  answers.strengths = await each(filters, (filter) => world.strengths.getStrengths(filter, null))
   // Older games weigh less, and the clock of the test goes on, so the last digits move.
   const steady = (key: string, value: unknown) =>
     TIMES.has(key) ? undefined : typeof value === 'number' && !Number.isInteger(value) ? Number(value.toFixed(3)) : value

@@ -1,0 +1,161 @@
+// The page Strengths: the games of a player against those of the lane opponents. spec: STAT-039 to STAT-044, SCOUT-050
+import { OWN_TEAM } from '../core/analysis'
+import { ROLES, type Role } from '../core/match'
+import type { Game } from '../core/stats'
+import {
+  championsCompared,
+  compareWithOpponents,
+  deathsCompared,
+  opponentsMet,
+  sharedWeaknesses,
+  STRENGTH_RULE,
+  teamRowOf,
+  workOnFirst,
+  type DeathGame,
+  type KillsState,
+  type LaneGame,
+  type RoleGames,
+  type StrengthsPage,
+  type TeamStrengths,
+} from '../core/strengths'
+import type { Filters, ProfileChoice } from '../core/types'
+import type { Store } from '../data/store'
+import type { MeasuredPair } from '../data/strengths'
+import type { Clock } from '../sources/limiter'
+import type { Riot } from '../sources/riot'
+import { KILLS_KEPT, type KillLoad } from './killLoad'
+import { inRole, membersOfTeam, playerOfRole } from './roster'
+import type { Service } from './service'
+
+interface Parts {
+  store: Store
+  riot: Pick<Riot, 'canAsk'>
+  killLoad: Pick<KillLoad, 'load' | 'cancel' | 'timeFor' | 'state'>
+  /** The games of a page, or why there are none. */
+  select: Service['select']
+  clock: Clock
+}
+
+/** A game that counts here. Without a pair it is still to be gone through. */
+type Placed = Game & { role: Role; pair: MeasuredPair | undefined }
+type Compared = LaneGame & Pick<MeasuredPair, 'number' | 'opponentNumber' | 'side'> & Pick<Game, 'matchId' | 'startedAt'>
+
+const isReady = (game: Placed): game is Placed & { pair: MeasuredPair } => game.pair !== undefined
+const toCompared = ({ win, seconds, champion, opponent, gold, matchId, startedAt, pair }: Placed & { pair: MeasuredPair }): Compared => ({
+  ...{ win, seconds, champion, gold, matchId, startedAt },
+  opponent: opponent!,
+  ...pair,
+})
+const rolesOf = (games: Placed[]): RoleGames[] =>
+  ROLES.map((role) => ({ role, games: games.filter((game) => game.role === role).length })).filter(({ games }) => games > 0)
+
+export function createStrengths({ store, riot, killLoad, select, clock }: Parts) {
+  /** Those with a role and a lane opponent, as both were before. spec: STAT-039.S5 */
+  async function placed(games: Game[]): Promise<Placed[]> {
+    const withRole = games.filter((game): game is Game & { role: Role } => game.role !== null && game.opponent !== null)
+    const measured = await store.strengths.measured(withRole.map(({ id }) => id))
+    return withRole.flatMap((game) => {
+      const pair = measured.get(game.id)
+      return pair === null ? [] : [{ ...game, pair }]
+    })
+  }
+
+  /** The games of the page in its role: the chosen one, or the one with the most games. spec: STAT-039.S1, STAT-039.S2 */
+  async function chosen(filters: Filters, of: ProfileChoice | null) {
+    const found = await select({ ...filters, role: null }, of)
+    if (found.kind === 'empty') return { ...found, roles: [] }
+    const games = await placed(found.games)
+    const roles = rolesOf(games)
+    const role = filters.role ?? roles.toSorted((a, b) => b.games - a.games)[0]?.role
+    const own = games.filter((game) => game.role === role)
+    if (role === undefined || own.length === 0) return { kind: 'empty' as const, reason: 'filtered' as const, roles }
+    return { kind: 'games' as const, accounts: found.scope.accounts, role, roles, games: own, ready: own.filter(isReady).map(toCompared) }
+  }
+
+  /** Games of the last year whose kills Riot may still have. spec: STAT-044.S6, STAT-044.S7 */
+  async function killsOf(games: Compared[]) {
+    const kills = await store.strengths.kills(games.map(({ matchId }) => matchId))
+    const since = clock.now() - KILLS_KEPT
+    const open = games.flatMap(({ matchId, startedAt }) => {
+      const found = kills.get(matchId)
+      return found?.state === 'open' && startedAt >= since ? [{ matchId, riotId: found.riotId }] : []
+    })
+    return { kills, open }
+  }
+
+  /** spec: STAT-044 */
+  async function killsState(games: Compared[], role: Role): Promise<KillsState> {
+    const { kills, open } = await killsOf(games)
+    const known = games.flatMap(({ matchId, win, side, number, opponentNumber }): DeathGame[] => {
+      const found = kills.get(matchId)
+      if (found?.state !== 'known') return []
+      const of = (player: number) => found.early.filter((death) => death.number === player)
+      return [{ win, side, mine: of(number), theirs: of(opponentNumber) }]
+    })
+    const left = games.filter(({ matchId }) => kills.get(matchId)?.state === 'wanted').length
+    return {
+      games: known.length,
+      of: games.length,
+      ...deathsCompared(known, role),
+      offer: open.length > 0 ? { games: open.length, ms: killLoad.timeFor(open.map(({ riotId }) => riotId)) } : null,
+      loading: left > 0 ? { left, ...(await killLoad.state()) } : null,
+      hasKey: riot.canAsk(),
+    }
+  }
+
+  return {
+    /** spec: STAT-039 to STAT-044 — without a role in the filters it is the one with the most games. */
+    async getStrengths(filters: Filters, of: ProfileChoice | null): Promise<StrengthsPage> {
+      const found = await chosen(filters, of)
+      if (found.kind === 'empty') return found
+      const { accounts, role, roles, games, ready } = found
+      const measures = compareWithOpponents(ready, role)
+      /** spec: STAT-041.S4 — only asked for when it is shown. */
+      const allOfRole = async () => {
+        if (filters.period === 'all' || ready.length >= STRENGTH_RULE.games) return null
+        const every = await chosen({ ...filters, period: 'all', role }, of)
+        return every.kind === 'games' ? every.games.length : null
+      }
+      return {
+        kind: 'numbers',
+        ...{ accounts, role, roles, measures },
+        games: ready.length,
+        waiting: games.length - ready.length,
+        since: ready.at(-1)?.startedAt ?? null,
+        work: workOnFirst(measures, ready.length, { role, all: await allOfRole(), roles }),
+        against: opponentsMet(ready),
+        champions: championsCompared(ready, role),
+        kills: await killsState(ready, role),
+      }
+    },
+
+    /** Asks Riot for the kills of the games that the page shows, as far as it may still have them. spec: STAT-044.S6 */
+    async loadKills(filters: Filters, of: ProfileChoice | null): Promise<void> {
+      const found = await chosen(filters, of)
+      const { open } = await killsOf(found.kind === 'games' ? found.ready : [])
+      await killLoad.load(open.map(({ matchId }) => matchId))
+    },
+
+    /** spec: STAT-044.S6 */
+    stopKills: () => killLoad.cancel(),
+
+    /** spec: SCOUT-050 — of the games that count on the pages of the teams. `lineup`: as for the analysis. */
+    async getTeamStrengths(teamId: string, lineup: string[]): Promise<TeamStrengths | null> {
+      const team = (await store.teams.list()).find(({ id, kind }) => id === teamId || (teamId === OWN_TEAM && kind === 'own'))
+      if (!team) return null
+      const members = await membersOfTeam(store, team)
+      let waiting = 0
+      const rows: TeamStrengths['rows'] = []
+      for (const role of ROLES) {
+        const member = playerOfRole(members, role, new Set(lineup))
+        const games = member ? await placed(inRole(member, role)) : []
+        const ready = games.filter(isReady).map(toCompared)
+        waiting += games.length - ready.length
+        rows.push(teamRowOf(role, member ? { id: member.player.id, name: member.player.name } : null, ready))
+      }
+      return { rows, shared: sharedWeaknesses(rows), waiting }
+    },
+  }
+}
+
+export type StrengthService = ReturnType<typeof createStrengths>
