@@ -4,6 +4,7 @@ import type { AnalysisPage, Playable, PlayerPool } from '../../core/analysis'
 import { CARE, type EarlyReason } from '../../core/reasons'
 import { BlindTable } from '../BlindTable'
 import { Portrait } from '../Champion'
+import { HeldMark } from '../HeldMark'
 import { counteredShare, points, record } from '../matches/words'
 import { RoleSymbol } from '../RoleSymbol'
 import { PlayerSmurfLabel } from '../Smurf'
@@ -142,7 +143,7 @@ interface OneProps extends Pick<Props, 'filter' | 'attempt' | 'locale'> {
 }
 /** One champion, and why. spec: SCOUT-029.S2 to SCOUT-029.S4, SCOUT-029.S8, SCOUT-029.S9 */
 function One({ champion: each, player, foe, filter, attempt, locale }: OneProps) {
-  const { champion, games, wins, value, word, blind, answers, reasons } = each
+  const { champion, games, wins, value, word, blind, answers, reasons, held } = each
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const id = useId()
@@ -165,6 +166,8 @@ function One({ champion: each, player, foe, filter, attempt, locale }: OneProps)
           <span className="played">
             <small>{t(value === null ? 'can.few' : 'stat.games', count(locale, games))}</small>
             {!isAnswer && word && <span className={`an-pick ${word}`}>{t(`can.${word}`)}</span>}
+            {/* spec: POOL-012.S6 */}
+            <HeldMark held={held} />
           </span>
           {isAnswer && (
             <small>

@@ -4,8 +4,8 @@ import { openStore } from '../../src/data/store'
 import type { PoolFilter } from '../../src/ui/teams'
 import { ALL_CHAMPIONS } from '../fakeRiot'
 import { dataFile } from './helpers'
-import { seedPublic, type PublicPairs } from './seed'
-import { deleteTeam, openAnalysis, openPart, openTeamPage, resize, say, seedKits, seedTeams, teamRow, withSeed, type SeedTeam } from './teamSeed'
+import { seed, seedPublic, type PublicPairs } from './seed'
+import { cutOff, deleteTeam, openAnalysis, openPart, openSolo, openTeamPage, resize, say, seedKits, seedTeams, shoot, showGerman, teamRow, TEXTS, withSeed, type SeedTeam } from './teamSeed'
 
 const [AATROX, AHRI, DARIUS, WUKONG, JARVAN, LEBLANC, NUNU, JINX, LEE, LEONA] = [266, 103, 122, 62, 59, 7, 20, 222, 64, 89] as const
 const [SYNDRA, LUX, SYLAS, VIKTOR, YASUO, ZED, THRESH] = [134, 99, 517, 112, 157, 238, 412] as const
@@ -365,6 +365,114 @@ test('@spec SCOUT-029.S1 SCOUT-029.S2 SCOUT-029.S3 SCOUT-029.S4 SCOUT-029.S5 SCO
   await expect(one('Steinbock', 'Leona').locator('.why p')).toHaveText(/^Blind, it gets countered under 5% of the time in general\. From 144\D?000 public games\.$/)
   await filter('answer').click()
   await expect(page.locator('.an-none').first()).toHaveText(say('can.none.wait', { name: 'Steinbock' }))
+  await stop()
+})
+
+test('@spec POOL-012.S6 a champion I am bad at stays in the lists with its label, and nothing on Face-off names it as mine to take', async () => {
+  test.setTimeout(120_000)
+  const mine = [g(AATROX, 24, 15), g(SYLAS, 20, 11), g(LEONA, 10, 3)]
+  const own: SeedTeam = { ...OURS, players: OURS.players.map((player) => (player.role === 'TOP' ? { ...player, me: true, games: [] } : player)) }
+  const { app, page, stop } = await withSeed(async (folder, riot) => {
+    await seedTeams(folder, riot, [THEIRS, own])
+    await seedKits(folder)
+    await seedPublic(folder, PUBLIC)
+    // The games of the player of the app are those of the own account.
+    const me = riot.player('Steinbock')
+    let age = 0
+    const ids = mine.flatMap(({ champion, games: count, wins }) =>
+      Array.from({ length: count }, (_, n) => riot.play([me], { championId: champion, role: 'TOP', win: n < wins, against: { TOP: THRESH }, startedAt: Date.now() - ++age * 3_600_000 })),
+    )
+    await seed(folder, riot, [me], ids)
+  })
+  const lane = page.locator('.an-lane[data-role=TOP] .an-of.us')
+  const blind = page.getByRole('region', { name: say('blind.title'), exact: true })
+  /** What the facts say with one of our champions in it. */
+  const facts = () => page.locator('.an-facts li').allInnerTexts()
+  await openAnalysis(page, 'lanes', 'Alpenfalken')
+  await expect(lane).toContainText('Aatrox')
+  await openPart(page, 'facts')
+  const before = (await facts()).filter((text) => text.includes('Aatrox'))
+  expect(before.length).toBeGreaterThan(0)
+  await openPart(page, 'pool')
+  await expect(shownIn(page, 'Steinbock')).toHaveText(['Aatrox', 'Sylas', 'Leona'])
+  const value = await listed(page, 'Steinbock').locator('> li').first().locator('.value').innerText()
+  await expect(page.locator('main .held')).toHaveCount(0)
+
+  await openSolo(page, 'Champion pool')
+  await page.getByLabel('Status of Aatrox', { exact: true }).selectOption({ label: 'Bad at it' })
+  await expect(page.getByLabel('Status of Aatrox', { exact: true })).toHaveValue('bad')
+  await openTeamPage(page, 'Face-off')
+  // The list of what I can play: last, with the label and the same numbers.
+  await expect(shownIn(page, 'Steinbock')).toHaveText(['Sylas', 'Leona', 'Aatrox'])
+  const last = listed(page, 'Steinbock').locator('> li').last()
+  await expect(last.locator('.held')).toHaveText('Bad at it')
+  await expect(last.locator('.an-pick')).toHaveCount(0)
+  expect(await last.locator('.value').innerText()).toBe(value)
+  await last.getByRole('button').click()
+  await expect(last.locator('.why')).not.toContainText(/Good into/)
+  await expect(blind.locator('tbody tr').last()).toContainText('Aatrox')
+  await expect(blind.locator('tbody tr').last().locator('.held')).toHaveText('Bad at it')
+  await shoot(app, page, 'faceoff-bad-pool-en')
+  for (const filter of ['blind', 'answer'] as const) {
+    await page.getByRole('button', { name: say(`can.filter.${filter}`), exact: true }).click()
+    await expect(shownIn(page, 'Steinbock').filter({ hasText: 'Aatrox' })).toHaveCount(0)
+  }
+  await page.getByRole('button', { name: say('can.filter.all'), exact: true }).click()
+
+  await openPart(page, 'lanes')
+  await expect(lane).toContainText('Sylas')
+  await shoot(app, page, 'faceoff-bad-lanes-en')
+  await openPart(page, 'facts')
+  // What is left about it is about their player alone.
+  for (const text of await facts()) expect(text).not.toMatch(/(Steinbock|answer|Both teams|safe early).*Aatrox/s)
+  await shoot(app, page, 'faceoff-bad-facts-en')
+
+  // The lists of all champions of a player keep it where its games put it.
+  await openPart(page, 'players')
+  const lists = page.getByRole('list', { name: say('comparison.list.us', { name: 'Steinbock' }) })
+  await expect(lists.getByRole('listitem').first()).toContainText('Aatrox')
+  await expect(lists.getByRole('listitem').first().locator('.held')).toHaveText('Bad at it')
+  await expect(lists.getByRole('button', { name: /^Aatrox, Bad at it, / })).toBeVisible()
+  await expect(page.locator('main .held')).toHaveCount(1)
+  await shoot(app, page, 'faceoff-bad-players-en')
+  const roles = page.getByRole('group', { name: say('over.roles'), exact: true })
+  await roles.getByRole('button', { name: 'Top', exact: true }).click()
+  await expect(lists.getByRole('listitem').first().locator('.held')).toHaveText('Bad at it')
+  await shoot(app, page, 'faceoff-bad-role-en')
+  for (const [width, height] of [[960, 700], [1366, 768]] as const) {
+    await resize(app, width, height)
+    expect(await cutOff(page), String(width)).toEqual([])
+  }
+
+  // Their player: our answers, where the best one is another one.
+  await page.getByRole('button', { name: /^Darius, / }).first().click()
+  const answers = page.getByRole('table').filter({ hasText: say('comparison.answers.ours') }).locator('tbody tr')
+  await expect(answers.last()).toContainText('Aatrox')
+  await expect(answers.last().locator('.held')).toHaveText('Bad at it')
+  await expect(answers.first()).toContainText('best')
+  await expect(answers.last()).not.toContainText('best')
+  await shoot(app, page, 'player-bad-answers-en')
+
+  const de = TEXTS.de
+  await showGerman(app, page)
+  await page.getByRole('button', { name: de['nav.team']!, exact: true }).click()
+  await page.getByRole('navigation').first().getByRole('button', { name: de['nav.facts']!, exact: true }).click()
+  await page.locator('#an-second').selectOption({ label: 'Alpenfalken' })
+  const parts = page.getByRole('group', { name: de['ana.parts']! }).getByRole('button')
+  for (const [i, name] of [[0, 'players'], [2, 'pool']] as const) {
+    await parts.nth(i).click()
+    await expect(page.locator('main .held').first()).toHaveText('Liegt mir nicht')
+    await shoot(app, page, `faceoff-bad-${name}-de`)
+    for (const [width, height] of [[960, 700], [1366, 768]] as const) {
+      await resize(app, width, height)
+      expect(await cutOff(page), `${name} ${width}`).toEqual([])
+    }
+  }
+  await parts.first().click()
+  await page.getByRole('group', { name: de['over.roles']!, exact: true }).getByRole('button', { name: de['role.TOP']!, exact: true }).click()
+  await shoot(app, page, 'faceoff-bad-role-de')
+  await resize(app, 960, 700)
+  expect(await cutOff(page)).toEqual([])
   await stop()
 })
 

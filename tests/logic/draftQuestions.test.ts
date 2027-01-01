@@ -178,18 +178,17 @@ describe('champions the player of the app does not want', () => {
     for (const held of ['bad', 'parked'] as const) expect(answered({ Gnar: held }), held).toBe(0.25)
     // Not "unknown": it is known that nothing else is good.
     expect(answered({ Gnar: 'bad', Ornn: 'bad', Jax: 'bad' })).toBe(0)
-    // spec: DRAFT-022.S4
-    expect(answered({ Gnar: 'bad' }, [pick('us', 'Gnar')])).toBe(1)
+    // Once it is picked, it answers nobody any more, wanted or not. spec: DRAFT-022.S4
+    const log = [pick('us', 'Gnar')]
+    expect(answered({ Gnar: 'bad' }, log)).toBe(answered(undefined, log))
   })
 
-  it('@spec DRAFT-022.S1 the best answer and those close to it are among the others', () => {
-    const close: Setting = { ...setting, matchups: [['TOP', 'Gnar', 'Darius', 5], ['TOP', 'Ornn', 'Darius', 4], ['TOP', 'Jax', 'Darius', 10]] }
+  it('@spec DRAFT-022.S1 which answers are close to the best one is counted without it', () => {
+    const close: Setting = { ...setting, matchups: [['TOP', 'Gnar', 'Darius', 5], ['TOP', 'Ornn', 'Darius', 3.6], ['TOP', 'Jax', 'Darius', 10]] }
     const answers = (held?: Setting['held']) =>
-      draftOf({ ...close, held }).page.lanes[0]!.theirs.find(({ champion }) => champion.name === 'Darius')!.answers.map(({ champion, tie, held }) => [champion.name, tie, held])
-    const [first, second, third] = answers().map(([name]) => name as string)
-    // The one behind the first is close to it, the last one only to the second.
-    expect([answers()[1]![1], answers()[2]![1]]).toEqual([true, false])
-    expect(answers({ [first!]: 'bad' })).toEqual([[first, false, 'bad'], [second, false, undefined], [third, expect.any(Boolean), undefined]])
+      draftOf({ ...close, held }).page.lanes[0]!.theirs.find(({ champion }) => champion.name === 'Darius')!.answers.map(({ champion, total, tie, held }) => [champion.name, total, tie, held])
+    expect(answers()).toEqual([['Jax', 68, false, undefined], ['Gnar', 67.6, true, undefined], ['Ornn', 65.8, false, undefined]])
+    expect(answers({ Jax: 'bad' })).toEqual([['Jax', 68, false, 'bad'], ['Gnar', 67.6, false, undefined], ['Ornn', 65.8, true, undefined]])
   })
 
   it('@spec DRAFT-022.S1 DRAFT-022.S3 a pair with it stands at the end, one with the same champion of another player does not', () => {

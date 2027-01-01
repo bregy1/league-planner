@@ -297,6 +297,10 @@
   overflow-wrap: anywhere;
   white-space: normal;
 }
+/* The label goes below the name where both have no room beside each other. spec: POOL-012.S6 */
+.ov-name:has(> .held) {
+  flex-wrap: wrap;
+}
 .ov-about {
   grid-area: about;
   display: flex;
@@ -381,6 +385,9 @@
 .ov-use.line {
   min-height: 0;
   padding-block: 0;
+}
+.ov-use.line:has(.held) {
+  grid-template-rows: minmax(var(--row), auto);
 }
 /* The bar has the room when there is only one player. */
 .ov-half:only-child :is(.ov-use.line, .ov-heads) {

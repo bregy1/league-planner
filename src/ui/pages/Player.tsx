@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ChampionUse, LanePlayer, OnlyMastery, OurChampion, TheirChampion } from '../../core/team'
+import type { Held } from '../../core/types'
 import { Artwork, Portrait } from '../Champion'
 import { called, isOpen, usesOf } from '../comparison/chosen'
 import { Accounts, Against, Answers, Good, Help, Takes } from '../comparison/Details'
@@ -8,6 +9,7 @@ import { isFocusLost } from '../comparison/focus'
 import { sortUses, USE_COLUMNS, type UseColumn } from '../comparison/sortUses'
 import { useAbout } from '../comparison/Ten'
 import { usePlayer, type PlayerPage } from '../comparison/useAnalysis'
+import { HeldMark } from '../HeldMark'
 import { pictureAttempt } from '../PageBar'
 import { PageName } from '../PageName'
 import { RoleSymbol } from '../RoleSymbol'
@@ -231,10 +233,12 @@ function Large({ use, player, byMastery, attempt, locale }: UseProps) {
   )
 }
 
-function Marks({ use: { oneTrick, isNew, both } }: Pick<UseProps, 'use'>) {
+function Marks({ use: { oneTrick, isNew, both, held } }: { use: ChampionUse & { held?: Held } }) {
   const { t } = useTranslation()
   return (
     <>
+      {/* spec: POOL-012.S6 */}
+      <HeldMark held={held} />
       {oneTrick && <span className="ov-tag solid">{t('over.otp')}</span>}
       {isNew && <span className="ov-tag">{t('comparison.mark.new')}</span>}
       {both && (

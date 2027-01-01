@@ -2,8 +2,9 @@ import type { TFunction } from 'i18next'
 import type { ButtonHTMLAttributes } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ChampionUse } from '../../core/team'
-import { FEW } from '../../core/types'
+import { FEW, type Held } from '../../core/types'
 import { Portrait } from '../Champion'
+import { HeldMark } from '../HeldMark'
 import { count, day, wholeNumber } from '../time'
 import { Tip } from '../Tip'
 import { useNow } from '../useNow'
@@ -11,7 +12,7 @@ import { points, show } from '../values'
 import { HIGH, isHigh, isMany } from './marks'
 
 /** One row of a player: a champion that was played, or one that is known by its mastery only. */
-export type Row = { champion: ChampionUse['champion']; mastery: number | null; use: ChampionUse | null }
+export type Row = { champion: ChampionUse['champion']; mastery: number | null; use: (ChampionUse & { held?: Held }) | null }
 
 interface Props {
   row: Row
@@ -37,6 +38,7 @@ export function Use({ row: { champion, mastery, use }, byMastery, faded, twin, f
   const games = played && t('stat.games', count(locale, played.games))
   const spoken = [
     champion.name,
+    use?.held && t(`pool.status.${use.held}`),
     use?.oneTrick && t('over.otp.spoken'),
     games,
     winRate && t('comparison.use.won', { share: winRate }),
@@ -56,6 +58,8 @@ export function Use({ row: { champion, mastery, use }, byMastery, faded, twin, f
         {use?.oneTrick && <b className="ov-tag">{t('over.otp')}</b>}
         {use?.isNew && <b className="ov-tag">{t('comparison.mark.new')}</b>}
         {use?.both && <span className="ov-both">⇄</span>}
+        {/* spec: POOL-012.S6 */}
+        <HeldMark held={use?.held} />
       </span>
       {full === undefined ? (
         <span className="ov-about">

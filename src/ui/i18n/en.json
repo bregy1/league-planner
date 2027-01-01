@@ -434,7 +434,7 @@
   "counter.noEnemy": "You have not met a lane opponent in this role yet. Type the champion they picked in the field above.",
   "counter.taken": "{{name}} is your only champion for this role, and they picked it.",
   "counter.nobody.title": "Nobody for this role: {{role}}",
-  "counter.nobody": "Only champions with the status Main, Playing or Learning count here, each in its main role. You choose the status in the champion pool.",
+  "counter.nobody": "Only champions with the status Main, Playing, Learning or \"Bad at it\" stand here, each in its main role. You choose the status in the champion pool.",
   "counter.nobody.open": "Open champion pool",
   "counter.best.first": "highest",
   "counter.best.tie": "a tie with {{name}}",
