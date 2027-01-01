@@ -62,12 +62,13 @@ One row of `entry` for each thing that is changed as a whole. `key` is the ID th
 | `label` | champion `/` label | yes, no, or taken back |
 | `ownLabel`, `rule`, `check` | its ID | as stored |
 
-- **What changed here** is found by comparing: beside each thing the app keeps what it last knew of the shared one. What differs was changed here, at the time its row says; what is gone was deleted here, at the earliest right after the last exchange. So no place in the app that writes has to know about sharing.
-- **The last change counts:** a change is sent with its age, and the database counts back from its own clock. A trigger refuses one that is older than what is there and keeps it in `history`. The app then takes the newer one and tells its player once who overtook them.
-- **Deleted** is a time in the row, and the row stays. Bringing back clears it. After 30 days no app offers it any more.
+- **What changed here** is found by comparing: beside each thing the app keeps what it last knew of the shared one. What differs was changed here, at the time its row says; what is gone was deleted here, at the earliest right after the last exchange. So no place in the app that writes has to know about sharing. What both knew is forgotten, and everything compared anew, when the database or the player of the code is another one.
+- **The last change counts:** a change is sent with its age, and the database counts back from its own clock. A trigger refuses one that is older than what is there and keeps it in `history`. The app then takes the newer one and tells its player once who overtook them. With a change goes the version it was made on: on the newest one it is always accepted, so that a clock that jumps loses nothing.
+- **Take before give:** what came is stored, except where something was changed here as well. That is given next, and the database says which of both is newer. How far the app has read is noted only when nothing of it is left over.
+- **Deleted** is a time in the row, and the row stays. Bringing back clears it. The 30 days begin when the database hears of it; after them no app offers it any more. What goes with a team (players, notes, whose match it was) is not deleted with it and comes back with it. What was written here about a team that somebody else deleted meanwhile is given before the team goes here. The own team cannot be deleted.
 - **The own team** is put in first by an app that knows the player its code was made for, so that the code and the team mean the same player. Until then the others wait.
-- **An app that joins** takes before it gives. Its own team becomes the shared one: players with an account in common are the same and get the ID of the shared one. An enemy team with at least three accounts in common is the same team. Everything else stays and is given.
-- **"Me"** is set in every app by its code. The accounts of this player are the own accounts of that app (TEAM-007.S8).
+- **An app that joins** takes before it gives. Its own team becomes the shared one: players with an account in common are the same and get the ID of the shared one. An enemy team with at least three accounts in common is the same team. Everything else stays and is given. Who was in the own team and is nobody in the shared one stands in a team of their own, among the enemy teams. Two apps that had entered the same match before have it twice.
+- **"Me"** is set in every app by its code. The accounts of this player are the own accounts of that app (TEAM-007.S8), without those that another player of the team has.
 
 ## What the free plan allows
 

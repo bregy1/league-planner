@@ -1,5 +1,5 @@
 // Gives what was entered by hand here, and takes what was entered elsewhere. spec: TEAM-007
-import { entryId, inSteps, type EntryAccount } from '../core/entry'
+import { entryId, inSteps, teamOf, type EntryAccount } from '../core/entry'
 import { isAsSent, type Change, type News } from '../data/entries'
 import { newestPlace, readEntries, sendEntries } from '../data/shared/entries'
 import { codeOf, type Sql } from '../data/shared/sql'
@@ -70,10 +70,9 @@ export function createShareEntries({ store: { entries, changeAccount }, clock, t
   }
 
   /** True when somebody else was newer. */
-  async function give(db: Sql, player: string | null, goOn: () => boolean): Promise<boolean> {
-    const at = clock.now()
+  async function give(db: Sql, changes: Change[], player: string | null, goOn: () => boolean): Promise<boolean> {
     let isNew = false
-    for (const step of inSteps(entries.changes(player, at), STEP)) {
+    for (const step of inSteps(changes, STEP)) {
       if (!goOn()) return isNew
       const answers = await send(db, step)
       const store = async () => entries.given(step, answers, player, clock.now())
@@ -83,7 +82,6 @@ export function createShareEntries({ store: { entries, changeAccount }, clock, t
       })
       if (isOvertaken ? await whileStill(teamLoad, store) : await store()) isNew = true
     }
-    entries.done(at)
     return isNew
   }
 
@@ -93,14 +91,25 @@ export function createShareEntries({ store: { entries, changeAccount }, clock, t
       const from = entries.begin({ databaseId, player, place }, clock.now())
       const news = await readNews(db, from, goOn)
       if (!goOn()) return false
+      // What was written here about a team that is deleted goes first, or nobody could bring it back.
+      const gone = new Set(news.flatMap((each) => (each.kind === 'team' && each.deleted ? each.key : [])))
+      const ofGone = gone.size > 0 ? entries.changes(player, clock.now()).filter((change) => change.kind !== 'team' && gone.has(teamOf(change) ?? '')) : []
+      await give(db, ofGone, player, goOn)
       if (news.length > 0) {
         await whileStill(teamLoad, () => take(news, player, goOn))
         arrived()
       }
-      if (!goOn()) return true
-      entries.taken(place, clock.now())
       // Only now: what came may be newer than what was changed here.
-      const isOvertaken = await give(db, player, goOn)
+      const at = clock.now()
+      const isOvertaken = await give(db, entries.changes(player, at), player, goOn)
+      // What had been changed here as well, and is as it was again.
+      const left = entries.unknown(news)
+      if (left.length > 0) await whileStill(teamLoad, () => take(left, player, goOn))
+      if (goOn()) {
+        // Otherwise it is read once more the next time.
+        if (entries.unknown(news).length === 0) entries.taken(place, clock.now())
+        entries.done(at)
+      }
       if (isOvertaken) arrived()
       return news.length > 0 || isOvertaken
     },

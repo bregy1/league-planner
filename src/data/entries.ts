@@ -55,7 +55,8 @@ export interface EntryStore {
   read(kind: 'team' | 'match', id: string): void
   /** The latest first. spec: TEAM-007.S4 */
   deleted(kind: 'team' | 'match', at: number): DeletedEntry[]
-  bringBack(kind: 'team' | 'match', id: string, player: string | null, at: number): void
+  /** An enemy team, or a match. */
+  bringBack(kind: 'team' | 'match', id: string, at: number): void
   /** spec: TEAM-007.S3 */
   poolOf(player: string): (EntryOf<'pool'>['value'] & { championId: number })[]
 }
@@ -93,7 +94,8 @@ function keep(tx: Tx, { kind, key, value, version, deleted, by, at, mine }: News
 }
 
 const ownAccounts = (tx: Reader) => tx.select().from(account).where(eq(account.own, true)).orderBy(asc(account.position)).all().filter(isShown)
-const toAccount = ({ region, name, tag }: EntryAccount): EntryAccount => ({ region, name, tag })
+/** In the form in which they are given, each once: two rows can be the same one until Riot was asked. */
+const toAccounts = (rows: EntryAccount[]): EntryAccount[] => [...new Map(rows.map(({ region, name, tag }) => [accountKey({ region, name, tag }), { region, name, tag }])).values()]
 
 /** Everything that is entered here, or one part of it, in the form in which the others get it. */
 function readStanding(tx: Reader, kept: Map<string, Kept>, player: string | null, part?: Part): Map<string, Standing> {
@@ -119,7 +121,7 @@ function readStanding(tx: Reader, kept: Map<string, Kept>, player: string | null
       .all(),
     ({ playerId }) => playerId,
   )
-  const own = ownAccounts(tx).map(toAccount)
+  const own = toAccounts(ownAccounts(tx))
   const players = tx.select().from(teamPlayer).where(ofTeam(teamPlayer.teamId)).orderBy(asc(teamPlayer.position), asc(teamPlayer.id)).all()
   for (const rows of groupBy(players, ({ teamId }) => teamId).values()) {
     const places = placesOf(rows.map(({ id }) => last('player', id)?.value.place))
@@ -127,7 +129,7 @@ function readStanding(tx: Reader, kept: Map<string, Kept>, player: string | null
       const known = last('player', id)?.value
       const theirs = links.get(id) ?? []
       const value = { team: teamId, name, role, substitute, place: places[i]! }
-      if (!me) add({ kind: 'player', key: id, value: { ...value, accounts: theirs.map(toAccount) } }, Math.max(updatedAt, ...theirs.map(({ at }) => at)))
+      if (!me) add({ kind: 'player', key: id, value: { ...value, accounts: toAccounts(theirs) } }, Math.max(updatedAt, ...theirs.map(({ at }) => at)))
       else {
         // In the order that the others know, because each PC of this player may have its own one.
         const keys = (known?.accounts ?? []).map(accountKey)
@@ -387,15 +389,14 @@ function rename(tx: Tx, ids: Map<string, string>): void {
  * that only this app knew, by player, or null when it is a new team.
  */
 function join(tx: Tx, incoming: EntryOf<'team'>, people: EntryOf<'player'>[], standing: Map<string, Standing>, kept: Map<string, Kept>, player: string | null, leftover: string, at: number): Map<string, EntryAccount[]> | null {
-  const isKept = (id: string) => kept.has(entryId({ kind: 'team', key: id }))
   const members = [...standing.values()].filter((each) => each.kind === 'player')
   const teams = tx
     .select()
     .from(team)
     .where(eq(team.kind, incoming.value.kind))
     .all()
-    // Of two own teams that are both shared, every app takes the same one.
-    .filter(({ id }) => !isKept(id) || (incoming.value.kind === 'own' && incoming.key < id))
+    // One that is shared already is another team.
+    .filter(({ id }) => !kept.has(entryId({ kind: 'team', key: id })))
     .map(({ id }) => ({ id, players: members.filter(({ value }) => value.team === id).map(({ key, value }) => ({ id: key, accounts: value.accounts })) }))
   const there = people.map(({ key, value }) => ({ id: key, accounts: value.accounts }))
   const found = incoming.value.kind === 'own' ? teams[0] : sameTeam(teams, there)
@@ -473,7 +474,7 @@ export function createEntryStore(db: Db, write: (change: () => void) => void, ch
 
     unknown(news) {
       const versions = new Map(db.select({ kind: sharedEntry.kind, key: sharedEntry.key, version: sharedEntry.version }).from(sharedEntry).all().map((row) => [entryId(row), row.version]))
-      return news.filter((each) => versions.get(entryId(each)) !== each.version)
+      return news.filter((each) => (versions.get(entryId(each)) ?? 0) < each.version)
     },
 
     accountsOfMe(news, player) {
@@ -497,6 +498,8 @@ export function createEntryStore(db: Db, write: (change: () => void) => void, ch
         const extra = new Map<string, EntryAccount[]>()
         for (const each of news) {
           const id = entryId(each)
+          // Given meanwhile.
+          if ((now.kept.get(id)?.version ?? 0) >= each.version) continue
           if (each.kind === 'team' && !each.deleted && !now.standing.has(id)) {
             const people = news.filter((other) => other.kind === 'player' && !other.deleted && other.value.team === each.key) as (News & EntryOf<'player'>)[]
             const found = join(tx, each, people, now.standing, now.kept, player, leftover, at)
@@ -516,6 +519,8 @@ export function createEntryStore(db: Db, write: (change: () => void) => void, ch
             if (!isAsSent(change, each)) continue
           } else settle(tx, each, player)
           keep(tx, each)
+          // Its players and notes went with it.
+          if (each.kind === 'team' && each.deleted && standing) now = compare(tx, player, at)
           const more = each.kind === 'player' && !each.deleted ? (extra.get(each.key) ?? []) : []
           if (more.length > 0 && each.kind === 'player') setAccounts(tx, each.key, [...each.value.accounts, ...more], at)
         }
@@ -590,9 +595,9 @@ export function createEntryStore(db: Db, write: (change: () => void) => void, ch
       return found.sort((a, b) => (b.at ?? at) - (a.at ?? at))
     },
 
-    bringBack(kind, id, player, at) {
+    bringBack(kind, id, at) {
       const last = readKept(db).get(entryId({ kind, key: id }))
-      if (last) inStep([last], (tx) => put(tx, last, at, player))
+      if (last) inStep([last], (tx) => put(tx, last, at, null))
     },
 
     poolOf(player) {

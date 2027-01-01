@@ -6,7 +6,7 @@ import type { PlayerInput, TeamInput } from '../../src/core/team'
 import { TEAM_CHECKS } from '../../src/core/teamCheck'
 import { SharedError } from '../../src/data/shared/sql'
 import { createNeon, OWNER_LOGIN, type Neon } from '../sharedNeon'
-import { createWorld, DAY, HOUR, MINUTE, type World } from './world'
+import { createWorld, DAY, HOUR, LEFTOVER, MINUTE, type World } from './world'
 
 const [AATROX, AHRI, DARIUS, LUX] = [266, 103, 122, 99]
 
@@ -239,7 +239,7 @@ it('@spec TEAM-007.S4 a deleted team goes everywhere, and anybody brings it back
   expect((await rows('player')).filter(({ deleted }) => deleted)).toEqual([])
 
   pass(29 * DAY)
-  friend.store.entries.bringBack('team', id, null, friend.now())
+  friend.store.entries.bringBack('team', id, friend.now())
   expect(friend.store.entries.deleted('team', friend.now())).toEqual([])
   await exchange(friend, boss, third)
   for (const world of [boss, friend, third]) {
@@ -266,10 +266,40 @@ it('@spec TEAM-007.S4 a deleted match can be brought back for 30 days, and no lo
   expect(await matches(friend)).toEqual([])
   expect(friend.store.entries.deleted('match', friend.now())).toMatchObject([{ id: match, name: 'Lawine', date: '2027-01-16', by: 'Lin' }])
   expect(friend.store.entries.deleted('match', friend.now() + 30 * DAY + MINUTE)).toEqual([])
-  friend.store.entries.bringBack('match', match, null, friend.now())
+  friend.store.entries.bringBack('match', match, friend.now())
   await exchange(friend, boss)
   expect(await matches(boss)).toEqual(before)
   expect(await matches(friend)).toEqual(before)
+})
+
+it('@spec TEAM-007.S4 what was written about a team that somebody else deleted meanwhile comes back with it', async () => {
+  await together()
+  const { id } = await enterLawine(boss)
+  await boss.store.preparation.save(id, { text: 'Old' }, boss.now())
+  await exchange(boss, friend)
+  await boss.store.teams.remove(id, boss.now())
+  await exchange(boss)
+  pass(MINUTE)
+  await friend.store.preparation.save(id, { text: 'Written for an hour' }, friend.now())
+  await exchange(friend)
+  expect(await teamCalled(friend, 'Lawine')).toBeUndefined()
+  boss.store.entries.bringBack('team', id, boss.now())
+  await exchange(boss, friend, boss)
+  for (const world of [boss, friend]) expect(await world.store.preparation.notes(id)).toEqual({ text: 'Written for an hour', answers: {} })
+})
+
+it('@spec TEAM-007.S4 a player who was taken out of a team is gone as well where its order had been changed meanwhile', async () => {
+  await together()
+  const { id } = await enterLawine(boss)
+  await exchange(boss, friend)
+  const order = async (world: World, names: string[]) => {
+    const players = await inputOf(world, 'Lawine')
+    await enter(world, 'enemy', 'Lawine', names.map((name) => players.find((each) => each.name === name)!), id)
+  }
+  await order(friend, ['Fog', 'Foe', 'Fox'])
+  await order(boss, ['Fox', 'Fog'])
+  await exchange(boss, friend, boss)
+  for (const world of [boss, friend]) expect((await teamCalled(world, 'Lawine'))!.players.map(({ name }) => name).sort()).toEqual(['Fog', 'Fox'])
 })
 
 it('@spec TEAM-007.S4 something that somebody changed after it was deleted elsewhere without connection stays', async () => {
@@ -472,3 +502,202 @@ it('@spec TEAM-004.S1 with a new database everything is given again', async () =
   expect((await teams(friend)).map(({ name }) => name)).toEqual(['Alpenfalken', 'Lawine'])
   expect(friend.store.entries.deleted('team', friend.now())).toEqual([])
 })
+
+// ---- an app that joins
+
+/** The app of Ada had its own teams before the code: nobody in them has an ID that the others know. */
+async function adaBefore() {
+  await friend.store.addAccount({ name: 'Ada', tag: 'EUW', region: 'euw1', puuid: null }, friend.now())
+  const own = await enter(friend, 'own', 'Mine', [
+    member('Zoe', { captain: true }),
+    member('Me', { me: true, riotIds: [], role: 'MIDDLE' }),
+    member('Linus', { riotIds: ['lin#euw', riotId('LinSmurf')] }),
+    member('Nova', { riotIds: [riotId('OtherNova')] }),
+  ])
+  return { own, players: new Map((await ownTeam(friend))!.players.map(({ id, name }) => [name, id])) }
+}
+
+it('@spec TEAM-007.S5 TEAM-007.S6 an app that has an own team already gets the shared one, and nobody is lost', async () => {
+  const { own, players } = await adaBefore()
+  const foe = await enter(friend, 'enemy', 'Murmel', [member('Mole')])
+  const match = await friend.store.fixtures.add({ teamId: foe, date: '2027-01-16', league: 'alpine', withDraft: true, fearless: false }, 'us', friend.now())
+  await friend.store.fixtures.setLineup(match, [players.get('Linus')!, players.get('Zoe')!], friend.now())
+  await friend.store.ask.keep({ id: 'analysis', ownTeamId: own, teamId: foe, createdAt: 1, gamesUs: 1, gamesThem: 1, stored: 1, asked: '[]', question: '', answer: '{}', model: null, updatedAt: 1 }, 5)
+  await together()
+
+  const shared = (await ownTeam(boss))!
+  const mine = (await ownTeam(friend))!
+  expect(shared.id).not.toBe(own)
+  expect(mine).toMatchObject({ id: shared.id, name: 'Alpenfalken' })
+  expect(mine.players.map(({ id, name, me, role, captain }) => ({ id, name, me, role, captain }))).toEqual(
+    shared.players.map(({ id, name, role, captain }) => ({ id, name, me: name === 'Ada', role, captain })),
+  )
+  // Linus is Lin, however the account was typed, and all know both accounts now.
+  await exchange(boss, friend, third)
+  expect(lineOf((await ownTeam(third))!.players)).toEqual(['Lin: lin#euw, LinSmurf#EUW', 'Ada: Ada#EUW, AdaTwo#EUW', 'Nova: '])
+  expect(await ownAccounts(boss)).toEqual(['Lin', 'LinSmurf'])
+
+  // Those who are nobody in the shared team stand in one of their own.
+  for (const world of [friend, boss]) expect(lineOf((await teamCalled(world, LEFTOVER))!.players)).toEqual(['Zoe: Zoe#EUW', 'Nova: OtherNova#EUW'])
+  expect((await teamCalled(friend, LEFTOVER))!.kind).toBe('enemy')
+  // Everything that named one of the old IDs names the shared one.
+  const lin = shared.players[0]!.id
+  for (const world of [friend, boss]) expect((await matches(world))[0]).toMatchObject({ id: match, team: { name: 'Murmel' }, lineup: [lin, players.get('Zoe')] })
+  expect(await friend.store.ask.analyses(shared.id, foe)).toMatchObject([{ id: 'analysis' }])
+  expect((await teams(friend)).map(({ name }) => name)).toEqual((await teams(boss)).map(({ name }) => name))
+})
+
+it('@spec TEAM-007.S5 an own team with nobody but the player of the app leaves nothing behind', async () => {
+  await enter(friend, 'own', '', [member('Myself', { me: true, riotIds: [] })])
+  await together()
+  expect((await teams(friend)).map(({ name }) => name)).toEqual(['Alpenfalken'])
+  expect((await ownTeam(friend))!.players.map(({ name, me }) => [name, me])).toEqual([['Lin', false], ['Ada', true], ['Nova', false]])
+})
+
+it('@spec TEAM-007.S5 an enemy team with three accounts in common is the same one, and any other one is given', async () => {
+  const theirs = await enter(friend, 'enemy', 'Lawine (old)', [member('Fuchs', { riotIds: [riotId('FOX'), riotId('FoxTwo')] }), member('Foe'), member('Fog'), member('Fern')])
+  const near = await enter(friend, 'enemy', 'Almost', [member('Foe'), member('Fog'), member('Fips')])
+  const match = await friend.store.fixtures.add({ teamId: theirs, date: '2027-01-23', league: 'alpine', withDraft: true, fearless: false }, 'them', friend.now())
+  await friend.store.preparation.save(theirs, { text: 'Seen in spring', answers: {} }, friend.now())
+  const lawine = await enterLawine(boss)
+  await together()
+  await exchange(boss, friend, boss)
+
+  for (const world of [friend, boss]) {
+    expect((await teams(world)).map(({ name }) => name)).toEqual(['Almost', 'Alpenfalken', 'Lawine'])
+    const team = (await teamCalled(world, 'Lawine'))!
+    expect(team.id).toBe(lawine.id)
+    expect(lineOf(team.players).map((line) => line.toLowerCase())).toEqual(['foe: foe#euw', 'fog: fog#euw', 'fox: fox#euw, foxtwo#euw', 'fern: fern#euw'])
+    expect(team.matches.map(({ id }) => id).sort()).toEqual([lawine.match, match].sort())
+    expect(await world.store.preparation.notes(lawine.id)).toEqual({ text: 'Seen in spring', answers: {} })
+    expect((await teamCalled(world, 'Almost'))!.id).toBe(near)
+  }
+  const settled = await versions()
+  await exchange(friend, boss, third, friend)
+  expect(await versions()).toEqual(settled)
+})
+
+it('@spec TEAM-007.S6 an app whose code is for nobody of its own team waits with it, and gives everything else', async () => {
+  await boss.store.addAccount({ name: 'Lin', tag: 'EUW', region: 'euw1', puuid: null }, boss.now())
+  await enter(boss, 'own', 'Alpenfalken', [member('Lin', { me: true, riotIds: [] }), member('Ada')])
+  await adaBefore()
+  await enterLawine(friend)
+  // The friend is there first, before the owner gave anything.
+  await join(friend, 'Ada')
+  await exchange(friend)
+  expect((await rows('team')).map(({ value }) => value.name)).toEqual(['Lawine'])
+  expect(await ownTeam(friend)).toMatchObject({ name: 'Mine' })
+  await join(boss, 'Lin')
+  await exchange(boss, friend)
+  expect(await ownTeam(friend)).toMatchObject({ id: (await ownTeam(boss))!.id, name: 'Alpenfalken' })
+  expect((await rows('team')).filter(({ value }) => value.kind === 'own')).toHaveLength(1)
+})
+
+it('@spec TEAM-007.S6 somebody who is no player gets the own team as well, and gives no pool', async () => {
+  await together()
+  await third.sharing.removeCode()
+  const guest = createWorld()
+  guest.connect = neon.connect
+  await guest.store.addAccount({ name: 'Coach', tag: 'EUW', region: 'euw1', puuid: null }, guest.now())
+  await enter(guest, 'own', 'Mine', [member('Myself', { me: true, riotIds: [] }), member('Ada')])
+  await join(guest, 'Coach', true)
+  await guest.store.addToPool(LUX, 'main', 'MIDDLE', guest.now())
+  await exchange(guest)
+  const team = (await ownTeam(guest))!
+  expect(lineOf(team.players)).toEqual(['Lin: Lin#EUW', 'Ada: Ada#EUW, AdaTwo#EUW', 'Nova: Nova#EUW'])
+  expect(team.players.some(({ me }) => me)).toBe(false)
+  expect(await rows('pool')).toEqual([])
+  expect(lineOf((await teamCalled(guest, LEFTOVER))!.players)).toEqual(['Myself: Coach#EUW'])
+  expect(await ownAccounts(guest)).toEqual(['Coach'])
+  await guest.close()
+})
+
+it('@spec TEAM-007.S5 of a label that two apps had before, the newest change counts', async () => {
+  await boss.store.setLabels(LUX, [['engage', 'no']], boss.now())
+  await boss.store.setLabels(AHRI, [['engage', 'no']], boss.now() + HOUR)
+  pass(2 * HOUR)
+  await friend.store.setLabels(LUX, [['engage', 'yes']], friend.now() - HOUR / 2)
+  await friend.store.setLabels(AHRI, [['engage', 'yes']], friend.now() - 3 * HOUR)
+  await together()
+  await exchange(boss, friend)
+  for (const world of [boss, friend]) {
+    const changes = new Map((await world.store.labelChanges()).map(({ championId, value }) => [championId, value]))
+    expect(Object.fromEntries(changes)).toEqual({ [LUX]: 'yes', [AHRI]: 'no' })
+  }
+})
+
+it('@spec TEAM-007.S1 TEAM-007.S2 TEAM-007.S4 whatever three people do one after the other, in the end all have the same, and it stays so', async () => {
+  await together()
+  const apps = [boss, friend, third]
+  let seed = 7
+  const random = (n: number) => (seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648) % n
+  const one = <T,>(list: T[]) => list[random(list.length)]
+  const steps: ((world: World) => Promise<unknown>)[] = [
+    (world) => enter(world, 'enemy', `Team ${random(1000)}`, [member('Foe', { riotIds: [riotId(`Foe${random(9)}`)] }), member('Fog', { riotIds: [riotId(`Fog${random(9)}`)] })]),
+    async (world) => {
+      const team = one((await teams(world)).filter(({ players }) => players.length < 9))
+      if (team) await enter(world, team.kind, team.name, [...(await inputOf(world, team.name)), member(`New ${random(1000)}`, { riotIds: [riotId(`New${random(1000)}`)] })], team.id)
+    },
+    async (world) => {
+      const team = one((await teams(world)).filter(({ kind, players }) => kind === 'enemy' && players.length > 1))
+      if (!team) return
+      const players = await inputOf(world, team.name)
+      players.splice(random(players.length), 1)
+      await enter(world, 'enemy', team.name, players.reverse(), team.id)
+    },
+    async (world) => {
+      const team = one((await teams(world)).filter(({ kind }) => kind === 'enemy'))
+      if (team) await world.store.fixtures.add({ teamId: team.id, date: `2027-01-${10 + random(20)}`, league: 'alpine', withDraft: true, fearless: false }, 'us', world.now())
+    },
+    async (world) => {
+      const match = one(await matches(world))
+      if (match) await world.store.fixtures.saveGame(match.id, { ...match.games[0]!, log: [{ kind: 'ban', side: 'us', champion: 1 + random(100) }] }, world.now())
+    },
+    async (world) => {
+      const match = one(await matches(world))
+      if (match && match.games.length > 1) await world.store.fixtures.removeGame(match.id, 1, world.now())
+      else if (match) await world.store.fixtures.addGame(match.id, 'them', world.now())
+    },
+    async (world) => {
+      const team = one((await teams(world)).filter(({ kind }) => kind === 'enemy'))
+      if (team) await world.store.preparation.save(team.id, { text: `Note ${random(1000)}` }, world.now())
+    },
+    async (world) => {
+      const team = one((await teams(world)).filter(({ kind }) => kind === 'enemy'))
+      if (team) await world.store.teams.remove(team.id, world.now())
+    },
+    async (world) => {
+      const match = one(await matches(world))
+      if (match) await world.store.fixtures.remove(match.id)
+    },
+    async (world) => {
+      const kind = one(['team', 'match'] as const)!
+      const gone = one(world.store.entries.deleted(kind, world.now()))
+      if (gone) world.store.entries.bringBack(kind, gone.id, world.now())
+    },
+    (world) => world.store.setLabels(one([LUX, AHRI, DARIUS])!, [['engage', one(['yes', 'no', null] as const)!]], world.now()),
+    (world) => exchange(world),
+    (world) => exchange(world),
+  ]
+  for (let i = 0; i < 400; i++) {
+    await one(steps)!(one(apps)!)
+    pass(random(5) * MINUTE)
+  }
+  await exchange(...apps, ...apps)
+
+  const seen = async (world: World) => ({
+    teams: (await teams(world)).map(({ id, kind, name, players, matches }) => ({ ...{ id, kind, name }, players: players.map(({ id, name, role }) => ({ id, name, role })), matches: matches.map(({ id }) => id).sort() })).sort((a, b) => a.id.localeCompare(b.id)),
+    accounts: (await teams(world)).filter(({ kind }) => kind === 'enemy').map(({ id, players }) => [id, ...lineOf(players)]).sort(),
+    matches: (await matches(world)).sort((a, b) => a.id.localeCompare(b.id)),
+    notes: await Promise.all((await teams(world)).map(async ({ id }) => [id, (await world.store.preparation.notes(id)).text])).then((notes) => notes.sort()),
+    labels: (await world.store.labelChanges()).sort((a, b) => a.championId - b.championId),
+    deleted: world.store.entries.deleted('team', world.now()).map(({ id }) => id).sort(),
+  })
+  const first = await seen(boss)
+  expect(first.teams.length).toBeGreaterThan(5)
+  expect(first.deleted.length).toBeGreaterThan(0)
+  for (const world of [friend, third]) expect(await seen(world)).toEqual(first)
+  const settled = await versions()
+  await exchange(...apps)
+  expect(await versions()).toEqual(settled)
+}, 60_000)
