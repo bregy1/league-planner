@@ -31,6 +31,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 | SCR-counter | Counter pick | CNTR | Sidebar, group "Champions" |
 | SCR-blind | Blind pick | CNTR | Sidebar, group "Champions", below "Counter pick" |
 | SCR-live | Live game (LIVE, draft, not built yet) | LIVE | Sidebar, area Solo |
+| SCR-guests | Guests (LOOK, draft, not built yet) | LOOK | Sidebar, area Solo, below "Profile" |
 | SCR-reality | Reality check | REAL | Sidebar, area Solo, last entry |
 | SCR-teams | Teams | SCOUT | Sidebar, area Team, group "Prepare" |
 | SCR-facts | Face-off | SCOUT, DRAFT | Sidebar, area Team, group "Prepare" |
@@ -202,6 +203,23 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **nothing found:** the reason, "Look again" and the page of Porofessor
   - **over:** the overview stays, with "Update"
   - **offline, no key:** as everywhere
+
+### SCR-guests Guests
+- **Purpose:** what does a friend play, and how is it going? Draft, not built yet
+- **Reached from:** the sidebar, area Solo, below "Profile"
+- **Requirements:** LOOK-001 to LOOK-006
+- **Mockup:** `mockups/guest-accounts.html`
+- **States:**
+  - **default:** on top the field for a Riot ID with its region, "Delete by itself" or "Keep", and how long the loading takes; below it one row for each guest: name, rank in Solo and Flex, main role, the three champions played most, games, win rate, last game, "Kept" or the day until which it stays, and the menu with the links, "Keep", "Add account" and "Delete now"; in the sidebar no accounts, because mine filter nothing here
+  - **a guest is open:** SCR-profile with "Back" and the way, "Guests › Kiesel"; below the picture a line in the colour of the page with "Guest", "Not in your numbers", the day it goes or "Kept", and the button that changes it; the accounts of the guest at the left bottom
+  - **games are loading:** "66 of 100 games loaded" with a bar and the time left; rank, past seasons and mastery are there already
+  - **GD@15 not loaded:** "–" in its column, and "Load GD@15" with the time at the last games
+  - **looking up, not found, offline, no key:** as on SCR-add-account
+  - **own account:** a sentence, and the way to my own profile
+  - **one was deleted by itself:** a line with its name and "Look up again", until it is closed
+  - **deleting:** asks once what will be gone
+  - **nobody yet:** a sentence below the field
+  - **small window:** the columns go in this order: opened; Flex; main role; games and last game
 
 ### SCR-teams Teams
 - **Purpose:** who is our team, who is the next opponent, and is their data there?

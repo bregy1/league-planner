@@ -14,7 +14,7 @@
 | SCOUT | Enemy team and comparison | Compare the own team with the next opponent before match day | v2 | MVP | implemented |
 | SYN | Synergies | Which champions go together, what answers them, and what a team lacks | v2 | MVP | approved |
 | ASK | AI analysis | A prompt with both teams for any AI, and its answer beside our numbers | v2 | MVP | approved |
-| LOOK | Account lookup | Look at other people's accounts, keep friends, let the rest go | v2 | later | not started |
+| LOOK | Account lookup | Look at other people's accounts, keep friends, let the rest go | v2 | later | draft |
 | GAME | One game in detail | Everything about one finished game, opened from the last games: both teams, and one value at a time for all ten players | after the release | low | not started |
 | REVW | Game review with AI | Explain a finished game, explain draft suggestions | v3 | later | not started |
 | REAL | Reality check | How much of my life went into this game, with a wink | v2 | squeezed in | approved |
@@ -194,7 +194,7 @@ Other people's accounts next to the own ones (boss, 2026-12-28). It can come ver
 
 **Shares its base with SCOUT:** the enemy team also needs accounts of other people that are loaded in the background. Built there first, the lookup is then mostly one more page.
 
-**To decide when it is specified:** after how many days a guest is deleted (proposal: 14), and how many games are loaded for one (proposal: the last 100, one request each).
+**Specified as a draft** in `guest-accounts.md`, with the preview `design/mockups/guest-accounts.html`. To decide: after how many days a guest is deleted (proposal: 14 after it was last opened), how many games are loaded for one (proposal: the newest 100), and GD@15 (proposal: on a click).
 
 ## GAME — One game in detail
 
