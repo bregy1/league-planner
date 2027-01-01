@@ -4,10 +4,11 @@ import { and, asc, eq, inArray, isNotNull, isNull, notInArray, or, sql, type Any
 import type { drizzle } from 'drizzle-orm/better-sqlite3'
 import { randomUUID } from 'node:crypto'
 import { accountKey, BACK_DAYS, ENTRY_PAGES, entryId, isSameEntry, placesOf, samePlayers, sameTeam, teamOf, type DeletedEntry, type Entry, type EntryAccount, type EntryNews, type EntryOf, type EntryPage } from '../core/entry'
+import { mergeNotes } from '../core/preparation'
 import { entered, readIds, removeFixture, toGame } from './fixtures'
 import { readAnswers, removeNotesOf } from './preparation'
 import type { Renamed } from './renamed'
-import { account, aiAnalysis, answerRule, championLabel, fixture, fixtureGame, ownLabel, poolEntry, sharedEntry, sharedEntryPlace, team, teamAccount, teamCheckState, teamPlayer, teamPreparation } from './schema'
+import { account, aiAnalysis, answerRule, championLabel, fixture, fixtureGame, ownLabel, liveMatch, poolEntry, sharedEntry, sharedEntryPlace, team, teamAccount, teamCheckState, teamPlayer, teamPreparation } from './schema'
 import type { EntryChange, SharedEntry } from './shared/entries'
 import { cleanUp, findAccounts, isShown, removeTeam, type Tx } from './teams'
 
@@ -47,8 +48,11 @@ export interface EntryStore {
   taken(place: string, at: number): void
   /** What was changed here since. */
   changes(player: string | null, at: number): Change[]
-  /** What the database has after these changes were given. True when somebody else was newer, which is now stored here. */
-  given(sent: Change[], answers: Map<string, News>, player: string | null, at: number): boolean
+  /**
+   * What the database has after these changes were given. `overtaken`: somebody else was newer, which is now stored here. `left`: two
+   * people wrote the same notes, and both together are still to be given.
+   */
+  given(sent: Change[], answers: Map<string, News>, player: string | null, at: number): { overtaken: boolean; left: boolean }
   /** Everything that had changed here at this time was given. */
   done(at: number): void
 
@@ -63,6 +67,10 @@ export interface EntryStore {
   deleted(kind: 'team' | 'match', at: number): DeletedEntry[]
   /** An enemy team, or a match. */
   bringBack(kind: 'team' | 'match', id: string, at: number): void
+  /** Before they are taken: whether these can mean that something is to be loaded. What is entered in a draft does not. */
+  movesLoads(news: News[]): boolean
+  /** The live match was set live here. Otherwise somebody else did that. spec: TEAM-008.S5 */
+  isLiveMine(): boolean
   /** spec: TEAM-007.S3 */
   poolOf(player: string): (EntryOf<'pool'>['value'] & { championId: number })[]
 }
@@ -175,6 +183,7 @@ function readStanding(tx: Reader, kept: Map<string, Kept>, player: string | null
   for (const { championId, label, value, updatedAt } of tx.select().from(championLabel).all()) add({ kind: 'label', key: `${championId}/${label}`, value: { value } }, updatedAt)
   for (const { id, they, we, deleted, updatedAt } of tx.select().from(answerRule).all()) add({ kind: 'rule', key: id, value: { they, we, deleted } }, updatedAt)
   for (const { id, off, updatedAt } of tx.select().from(teamCheckState).all()) add({ kind: 'check', key: id, value: { off } }, updatedAt)
+  for (const { id, fixtureId, updatedAt } of tx.select().from(liveMatch).all()) add({ kind: 'live', key: id, value: { match: fixtureId } }, updatedAt)
   return found
 }
 
@@ -212,8 +221,11 @@ function changeOf(last: Kept | undefined, standing: Standing | undefined, isHere
       : // What goes with its team comes back with it.
         last.kind === 'player' || last.kind === 'note'
         ? isHere(teamOf(last)!)
-        : // The rows of all others stay. A pool that is not here is the one of somebody else.
-          last.kind === 'match'
+        : last.kind === 'live'
+          ? // Otherwise it was closed here alone, or its match is not here. spec: TEAM-008.S5
+            last.removedAt !== null
+          : // The rows of all others stay. A pool that is not here is the one of somebody else.
+            last.kind === 'match'
   const { kind, key, value, version, removedAt } = last
   return isDeleted ? ({ kind, key, value, deleted: true, base: version, at: removedAt ?? comparedAt ?? at } as Change) : null
 }
@@ -348,6 +360,14 @@ function put(tx: Tx, entry: Entry, at: number, player: string | null): void {
     case 'check': {
       const values = { ...entry.value, updatedAt: at }
       tx.insert(teamCheckState).values({ id: key, ...values }).onConflictDoUpdate({ target: teamCheckState.id, set: values }).run()
+      return
+    }
+    case 'live': {
+      const { match } = entry.value
+      // Whatever was live before is not any more, also when this one was deleted here.
+      if (!tx.select({ id: fixture.id }).from(fixture).where(eq(fixture.id, match)).get()) return void tx.delete(liveMatch).run()
+      const values = { fixtureId: match, updatedAt: at }
+      tx.insert(liveMatch).values({ id: key, ...values }).onConflictDoUpdate({ target: liveMatch.id, set: values }).run()
     }
   }
 }
@@ -356,12 +376,24 @@ function put(tx: Tx, entry: Entry, at: number, player: string | null): void {
 function takeAway(tx: Tx, { kind, key }: Entry, at: number): void {
   if (kind === 'match') removeFixture(tx, key, at)
   if (kind === 'note') removeNotesOf(tx, key)
+  if (kind === 'live') tx.delete(liveMatch).run()
   // spec: TEAM-007.S4, SCOUT-009 — the own team stays, whatever somebody else did to it.
   if (kind === 'team' && ownTeam(tx)?.id !== key) cleanUp(tx, removeTeam(tx, key, at), at)
   if (kind === 'player') {
     setAccounts(tx, key, [], at)
     tx.delete(teamPlayer).where(eq(teamPlayer.id, key)).run()
   }
+}
+
+/**
+ * Two people wrote the same notes: both stay, and count as changed here on top of what is there. What both would be too long for
+ * stays as it is here, and the history keeps what was there. False when it is not known what both began with. spec: TEAM-008.S7
+ */
+function mergeHere(tx: Tx, last: Kept | undefined, here: Standing | undefined, there: News, at: number): boolean {
+  if (there.kind !== 'note' || there.deleted || here?.kind !== 'note' || last?.kind !== 'note' || last.deleted) return false
+  put(tx, { ...there, value: mergeNotes(last.value, here.value, there.value) ?? here.value }, at, null)
+  keep(tx, there)
+  return true
 }
 
 const settle = (tx: Tx, news: News, player: string | null) => (news.deleted ? takeAway(tx, news, news.at) : put(tx, news, news.at, player))
@@ -559,7 +591,10 @@ export function createEntryStore(db: Db, write: (change: () => void) => void, ch
           const last = (now.kept.get(id) ?? each) as Entry
           const onlyAccounts = each.key === player && standing?.kind === 'player' && last.kind === 'player' && isSameButAccounts(standing, last)
           if (change && !onlyAccounts) {
-            if (!isAsSent(change, each)) continue
+            if (!isAsSent(change, each)) {
+              mergeHere(tx, now.kept.get(id), standing, each, at)
+              continue
+            }
           } else settle(tx, (open.has(id) && withNewer(each, standing)) || each, player)
           keep(tx, each)
           // Its players and notes went with it.
@@ -588,22 +623,29 @@ export function createEntryStore(db: Db, write: (change: () => void) => void, ch
         const answer = answers.get(entryId(change))
         return answer ? { change, answer, isMine: isAsSent(change, answer) } : []
       })
-      let overtaken = false
+      let [overtaken, left] = [false, false]
       inStep(pairs.filter(({ isMine }) => !isMine).map(({ change }) => change), (tx) => {
         const now = pairs.every(({ isMine }) => isMine) ? null : compare(tx, player, at)
         for (const { change, answer, isMine } of pairs) {
           if (isMine) keep(tx, answer)
           else {
             const standing = now!.standing.get(entryId(change))
+            const last = now!.kept.get(entryId(change))
+            if (mergeHere(tx, last, standing, answer, at)) {
+              left = true
+              continue
+            }
             // Changed once more meanwhile: that is given the next time.
             if (change.deleted ? standing : !standing || !isSameEntry(standing, change)) continue
             settle(tx, answer, player)
-            keep(tx, answer, answer.mine ? undefined : answer.by)
+            // What only came from Riot is no change of this player. It is looked for once more. spec: TEAM-007.S11
+            const isByHand = change.kind !== 'match' || !last || change.at > last.at
+            keep(tx, answer, isByHand ? (answer.writer ?? (answer.mine ? undefined : answer.by)) : undefined)
             overtaken = true
           }
         }
       })
-      return overtaken
+      return { overtaken, left }
     },
 
     done: (at) => note({ comparedAt: at, updatedAt: at }),
@@ -639,6 +681,24 @@ export function createEntryStore(db: Db, write: (change: () => void) => void, ch
     bringBack(kind, id, at) {
       const last = readKept(db).get(entryId({ kind, key: id }))
       if (last) inStep([last], (tx) => put(tx, last, at, null))
+    },
+
+    movesLoads(news) {
+      if (news.some(({ kind }) => kind !== 'match' && kind !== 'note' && kind !== 'live')) return true
+      return news.some((each) => {
+        if (each.kind !== 'match') return false
+        const last = readKept(db, { kind: 'match', id: each.key }).get(entryId(each)) as (Kept & EntryOf<'match'>) | undefined
+        if (!last || last.deleted || each.deleted) return true
+        const of = ({ team, date, lineup, riotGames }: EntryOf<'match'>['value']) => JSON.stringify([team, date, lineup, riotGames])
+        return of(last.value) !== of(each.value)
+      })
+    },
+
+    isLiveMine() {
+      const last = db.select().from(sharedEntry).where(eq(sharedEntry.kind, 'live')).get() as (Kept & EntryOf<'live'>) | undefined
+      const here = db.select({ match: liveMatch.fixtureId }).from(liveMatch).get()
+      // Another one than the others know of was set live here just now.
+      return !last || last.deleted || last.mine || last.value.match !== here?.match
     },
 
     poolOf(player) {

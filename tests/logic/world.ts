@@ -8,11 +8,13 @@ import { openStore } from '../../src/data/store'
 import { createCounterLoad, PAUSE } from '../../src/main/counterLoad'
 import { createCodeStore } from '../../src/main/codeStore'
 import { createExchange } from '../../src/main/exchange'
+import { createFixtures } from '../../src/main/fixtures'
 import { createGaps, wantedGaps } from '../../src/main/gaps'
 import { createKeyStore, type Cipher } from '../../src/main/keyStore'
 import { createKillLoad } from '../../src/main/killLoad'
 import { createKitLoad } from '../../src/main/kitLoad'
 import { createLaneLoad } from '../../src/main/laneLoad'
+import { AWAY, createShortLook } from '../../src/main/shortLook'
 import { createNormalLoad } from '../../src/main/normalLoad'
 import { createPastLoad } from '../../src/main/pastLoad'
 import { createRefresh } from '../../src/main/refresh'
@@ -25,6 +27,7 @@ import { createStrengths } from '../../src/main/strengths'
 import { createSynergies, keepPairs } from '../../src/main/synergies'
 import { createSync } from '../../src/main/sync'
 import { createTeamLoad } from '../../src/main/teamLoad'
+import { createWriters } from '../../src/main/writers'
 import { COMMUNITY_DRAGON_URL, createCommunityDragon } from '../../src/sources/communityDragon'
 import { createDataDragon, DATA_DRAGON_URL } from '../../src/sources/dataDragon'
 import { onlyKnownSources, type Fetch } from '../../src/sources/http'
@@ -199,11 +202,16 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
     const refresh = createRefresh({ store, sync, teamLoad, exchange: { tick: () => world.exchange.tick() }, clock })
     const codes = createCodeStore(join(folder, 'activation.bin'), cipher)
     const sharing = createSharing({ store, codes, connect: (access) => world.connect(access), clock, version: '1.2.3', adopt: service.adoptAccounts, changed })
-    const entries = createShareEntries({ store, clock, adopt: service.adoptAccounts, leftover: () => LEFTOVER, arrived: startLoad, isOn: () => sharing.sharing() !== null, changed })
+    const writers = createWriters({ clock, isOn: sharing.isOn })
+    const entries = createShareEntries({ store, clock, adopt: service.adoptAccounts, leftover: () => LEFTOVER, arrived: () => world.arrived(), isOn: () => sharing.sharing() !== null, writers, cutOffAt: () => shortLook.cutOffAt(), changed })
+    const idle = () => (world.used ? world.idleFor : null)
+    // Its clock is the one of the test, so each test says itself when it looks.
+    const shortLook = createShortLook({ sharing, part: entries, writers, clock, idle, isLive: async (match) => (await store.fixtures.live()) === match, isBack: () => exchange.isBack(), changed })
+    const fixtures = createFixtures({ store, teamLoad: { start: () => {} }, writers, clock, changed })
     const requests = createShareRequests({ store, riot: client, sync, teamLoad, clock, isOn: sharing.isOn, changed, hasNews: loaded })
     const shareMatches = createShareMatches({ store, clock, requests, changed })
-    const exchange = createExchange({ sharing, parts: [shareMatches.names, entries, shareMatches], clock, isUsed: () => world.used, isAnybodyNew: shareMatches.isAnybodyNew, agreed: requests, changed })
-    return { store, sharing, requests, entries, shareMatches, exchange, refresh, sync, service, strengths, gaps, synergies, counterLoad, teamLoad, kitLoad, laneLoad, pastLoad, normalLoad, killLoad, riotClient: client }
+    const exchange = createExchange({ sharing, parts: [shareMatches.names, entries, shareMatches], clock, isUsed: () => (idle() ?? Infinity) < AWAY, isAnybodyNew: shareMatches.isAnybodyNew, agreed: requests, shortLook, changed })
+    return { store, sharing, requests, entries, writers, shortLook, fixtures, startLoad, shareMatches, exchange, refresh, sync, service, strengths, gaps, synergies, counterLoad, teamLoad, kitLoad, laneLoad, pastLoad, normalLoad, killLoad, riotClient: client }
   }
 
   const world = {
@@ -220,8 +228,12 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
       throw new Error('There is no shared database in this test')
     }) as Connect,
     offline: false,
-    /** The app is in front, and somebody is there. */
+    /** The app is in front. */
     used: true,
+    /** So long ago somebody used mouse or keyboard, in milliseconds. */
+    idleFor: 0,
+    /** Other people or other days came from the others. */
+    arrived: (): void => world.startLoad(),
     waits: [] as { from: number; ms: number }[],
     /** Called after every answer, and before every wait. */
     answered: undefined as (() => void) | undefined,
@@ -250,7 +262,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
     async idle(withGold = true) {
       for (;;) {
         const { running, gold } = await world.sync.state()
-        if (!running && !(withGold && gold) && !world.counterLoad.isRunning() && !world.counterLoad.isLoadingPairs() && !world.teamLoad.isRunning() && !world.normalLoad.isRunning() && !(withGold && world.killLoad.isRunning()) && !world.kitLoad.isRunning() && !world.laneLoad.isRunning() && !world.exchange.isRunning()) return
+        if (!running && !(withGold && gold) && !world.counterLoad.isRunning() && !world.counterLoad.isLoadingPairs() && !world.teamLoad.isRunning() && !world.normalLoad.isRunning() && !(withGold && world.killLoad.isRunning()) && !world.kitLoad.isRunning() && !world.laneLoad.isRunning() && !world.exchange.isRunning() && !world.shortLook.isLooking()) return
         await new Promise((done) => setTimeout(done, 1))
       }
     },

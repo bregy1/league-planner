@@ -333,10 +333,16 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-367 | A match that two of us had entered before they shared stands there twice, and one of us deletes one | Two matches against the same team on one day do happen, so the app cannot know | Small |
 | A-368 | A code that is not for a player of our team gets the teams and gives no champion pool | It is for a coach or a friend who watches | Small |
 | A-369 | An account that a player removes from their app goes in all apps, also on their second PC | One player has one list of accounts | Small |
-| A-370 | What is typed goes to the others half a minute after the last change | Sooner would send half sentences, and ten minutes is too long on a match day (TEAM-011.S5) | Small: one number |
+| A-370 | Replaced by TEAM-011.S5 (CR-0087): what is typed goes 5 seconds after the last change, 1 second while a match or a preparation is open | It was half a minute, which is too long while somebody watches | Small: one number |
 | A-371 | When two write at the same place of a note at the same time, both lines stay, one below the other | Better one line too many than one lost | Small |
 | A-372 | Champions without status, rating and goal are left out of the shared pool | They say nothing about the player | Small |
 | A-373 | Somebody deletes an enemy team while its form stands open at somebody else: "Save" there brings the team back for all, with its notes and matches | Who stores it still needs it, and deleting it again is one click. Lost typing is worse | Small |
+| A-374 | Somebody who writes a match and is not reachable for a minute does not write it any more | Otherwise a crash would lock the draft for all (TEAM-008.S3) | Small: one number |
+| A-375 | While one writes, the whole match is locked for the others: draft, results, line-up and games | Two who write at once would overwrite each other, and "Write myself" is one click | Small |
+| A-376 | Of several changes by one person within five minutes the history keeps only how it was before the first | With live sending every second would be kept, and the free storage is 1 GB | Small: one number |
+| A-377 | What was entered offline after somebody else took over is not shown to anybody; only the owner finds it in the history of the database | It is rare, and mixing both would make a wrong draft | Small |
+| A-378 | Without a connection "Write myself" opens the match on this PC only. Once the connection is back, and somebody else still writes, their version counts | On a match day the app has to stay usable without internet, and nobody can be overtaken who does not hear of it | Small |
+| A-379 | While somebody else writes a match, this app does not look for its results at Riot. It makes up for that once nobody does | What it found could not be stored for all, and the app of whoever writes looks as well | Small |
 | A-380 | An "answer" is a matchup of +1.0 or more, half of what makes a champion count as countered (−2, A-104 ff., CNTR-014) | With +2.0 more than half of the lane was open in the trial, which helps nobody; with +1.0 five of 42 | Small: one number |
 | A-381 | Ten games in the lane make a champion count | Below that the app itself takes points off for being new (POOL-002) | Small: one number |
 | A-382 | Missing AD or AP counts as much as an opponent played in 3% of the games | The team needs both, and it is not proven how much it is worth; the page calls it our opinion | Small: one number |

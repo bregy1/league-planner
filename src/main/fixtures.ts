@@ -20,16 +20,19 @@ import type { Clock } from '../sources/limiter'
 import { logStep } from './log'
 import { enemiesInOrder } from './roster'
 import type { TeamLoad } from './teamLoad'
+import type { Writers } from './writers'
 
 interface Parts {
   store: Store
   /** Another day of a match can mean that a team is to be loaded again. */
   teamLoad: Pick<TeamLoad, 'start'>
+  /** Who writes which match, when several could. spec: TEAM-008 */
+  writers?: Pick<Writers, 'enters' | 'isMine' | 'others'>
   clock: Clock
   changed(): void
 }
 
-export function createFixtures({ store, teamLoad, clock, changed }: Parts) {
+export function createFixtures({ store, teamLoad, writers, clock, changed }: Parts) {
   async function find(id: string): Promise<Fixture> {
     const found = (await store.fixtures.list()).find((each) => each.id === id)
     if (!found) throw new Error('Unknown match')
@@ -60,6 +63,7 @@ export function createFixtures({ store, teamLoad, clock, changed }: Parts) {
         own: own ? { id: own.id, name: own.name } : null,
         teams: enemies.toSorted((a, b) => archived(a) - archived(b)).map(({ id, name }) => ({ id, name })),
         champions: [...drafted].map(named).sort((a, b) => a.name.localeCompare(b.name)),
+        writtenBy: writers?.others() ?? {},
         together: { ...together, picked: together.picked.map((each) => ({ ...each, champion: named(each.champion) })) },
       }
     },
@@ -73,6 +77,7 @@ export function createFixtures({ store, teamLoad, clock, changed }: Parts) {
       const { id: known, teamId, date, league, withDraft, fearless } = input
       const values = { teamId, date, league, withDraft, fearless }
       let id = known
+      if (id !== null) writers?.enters(id)
       if (id === null) id = await store.fixtures.add(values, 'us', clock.now())
       else await store.fixtures.change(id, values, clock.now())
       matchDaysChanged()
@@ -85,22 +90,29 @@ export function createFixtures({ store, teamLoad, clock, changed }: Parts) {
       return id === null ? null : ((await store.fixtures.list()).find((each) => each.id === id) ?? null)
     },
 
-    /** spec: MATCH-013.S2, MATCH-013.S4 — null closes it. One that was deleted in the meantime changes nothing. */
+    /**
+     * Null closes it: for all when it was set live here or is written here, and otherwise only here. One that was deleted in the
+     * meantime changes nothing. spec: MATCH-013.S2, MATCH-013.S4, TEAM-008.S5
+     */
     async setLive(id: string | null): Promise<void> {
       if (id !== null && !(await store.fixtures.list()).some((each) => each.id === id)) return
-      await store.fixtures.setLive(id, clock.now())
+      const live = id === null ? await store.fixtures.live() : null
+      if (live !== null && !store.entries.isLiveMine() && !writers?.isMine(live)) await store.fixtures.hideLive()
+      else await store.fixtures.setLive(id, clock.now())
       logStep('live', id === null ? 'closed' : 'set')
       changed()
     },
 
     /** spec: MATCH-005.S2 */
     async removeFixture(id: string): Promise<void> {
+      writers?.enters(id)
       if ((await store.fixtures.live()) === id) logStep('live', 'closed')
       await store.fixtures.remove(id, clock.now())
       matchDaysChanged()
     },
 
     async setFixtureLineup(id: string, playerIds: string[]): Promise<void> {
+      writers?.enters(id)
       await store.fixtures.setLineup(id, [...new Set(playerIds)], clock.now())
       // Who plays decides whose champions are asked for. spec: SYN-014.S3
       matchDaysChanged()
@@ -109,6 +121,7 @@ export function createFixtures({ store, teamLoad, clock, changed }: Parts) {
     /** spec: MATCH-002.S1 */
     async addGame(fixtureId: string): Promise<void> {
       const { games } = await find(fixtureId)
+      writers?.enters(fixtureId)
       await store.fixtures.addGame(fixtureId, withGame(games).at(-1)!.first, clock.now())
       changed()
     },
@@ -117,6 +130,7 @@ export function createFixtures({ store, teamLoad, clock, changed }: Parts) {
     async removeGame(fixtureId: string, number: number): Promise<void> {
       const { games } = await find(fixtureId)
       if (games.length < 2 || !games.some((game) => game.number === number)) return
+      writers?.enters(fixtureId)
       await store.fixtures.removeGame(fixtureId, number, clock.now())
       changed()
     },
@@ -127,6 +141,7 @@ export function createFixtures({ store, teamLoad, clock, changed }: Parts) {
       const stored = fixture.games.find(({ number }) => number === game.number)
       if (!stored) throw new Error('Unknown game')
       if (!isSaneGame(game, goneBefore(fixture, game.number), stored)) throw new Error('Impossible game')
+      writers?.enters(fixtureId)
       await store.fixtures.saveGame(fixtureId, cleanGame(withFilled(game, stored)), clock.now())
       changed()
     },

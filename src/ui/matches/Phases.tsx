@@ -1,5 +1,4 @@
 // What the phases of a draft add to the advice: which lane is blind, and what each ban is for. spec: DRAFT-014.S4, DRAFT-019 to DRAFT-021
-import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { LIKELY, type BanKind, type BlindAdvice, type BlindLane, type DraftAdvice } from '../../core/advice'
 import type { Role } from '../../core/match'
@@ -11,6 +10,7 @@ import { Tip } from '../Tip'
 import { show } from '../values'
 import { List, Whose } from './Advice'
 import { counteredShare, percent, points } from './words'
+import { Entering } from './writer'
 
 /** So many are listed for one ban. */
 const MOST = 5
@@ -29,7 +29,6 @@ interface LaneProps {
 /** One row: which of our open roles is picked before its opponent. spec: DRAFT-020 */
 export function BlindRow({ blind, chosen, onBlind, locale }: LaneProps) {
   const { t } = useTranslation()
-  const id = useId()
   const lane = blindOfGame(blind, chosen)
   const { lanes, proposed, answers } = blind
   /** In a few words, why it is this one. */
@@ -45,21 +44,21 @@ export function BlindRow({ blind, chosen, onBlind, locale }: LaneProps) {
   }
   return (
     <div className="blindRow">
-      <b id={id}>{t('advice.blind')}</b>
+      <b>{t('advice.blind')}</b>
       {lanes.length === 1 ? (
         <span className="only">
           <RoleDrawing role={lanes[0]!.role} />
           {t(`role.${lanes[0]!.role}`)}
         </span>
       ) : (
-        <span className="filter" role="group" aria-labelledby={id}>
+        <Entering className="filter" label={t('advice.blind')}>
           {lanes.map(({ role }) => (
             <button key={role} type="button" aria-pressed={role === lane?.role} onClick={() => onBlind(role)}>
               <RoleDrawing role={role} />
               {t(`role.${role}`)}
             </button>
           ))}
-        </span>
+        </Entering>
       )}
       <small>{why()}</small>
     </div>

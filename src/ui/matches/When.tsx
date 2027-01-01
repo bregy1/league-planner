@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FIXTURE_LEAGUES, type Fixture, type FixtureLeague } from '../../core/fixture'
 import { isWholeDate, matchDay } from './words'
+import { useCanEnter } from './writer'
 
 interface Props {
   fixture: Fixture
@@ -17,7 +18,8 @@ export function When({ fixture: { team, date, league }, onSave }: Props) {
   const button = useRef<HTMLButtonElement>(null)
   const first = useRef<HTMLSelectElement>(null)
   const byClick = useRef(false)
-  const isOpen = open !== null
+  const canEnter = useCanEnter()
+  const isOpen = open !== null && canEnter
   useEffect(() => {
     if (byClick.current) (isOpen ? first : button).current?.focus({ preventScroll: true })
   }, [isOpen])
@@ -26,13 +28,13 @@ export function When({ fixture: { team, date, league }, onSave }: Props) {
     setProblem(false)
     setOpen(on ? { date, league } : null)
   }
-  if (!open) {
+  if (!open || !canEnter) {
     return (
       <span className="when">
         <span className="dim">
           {t(`match.league.${league}`)} · {matchDay(i18n.language, date)}
         </span>
-        {team.id !== null && (
+        {team.id !== null && canEnter && (
           <button ref={button} type="button" className="quiet" aria-label={t('match.when')} title={t('match.when')} onClick={() => turn(true)}>
             <span aria-hidden="true">✎</span>
           </button>

@@ -38,7 +38,7 @@ const banned = (page: Page, champion: string) => page.getByRole('group', { name:
 const gone = (page: Page) => page.locator('main .liveGone')
 const goneText = (name: string) => new RegExp(say('live.gone', { name: `${name} on \\w{3} \\d+ \\w{3}( \\d{4})?` }).replace(/\.$/, '\\.'))
 
-test('@spec MATCH-013.S1 MATCH-013.S2 set live at the list, at a match and on Face-off; the newest takes the place', async () => {
+test('@spec MATCH-013.S1 MATCH-013.S2 TEAM-008.S8 set live at the list, at a match and on Face-off; the newest takes the place', async () => {
   const { page, stop } = await seeded()
   await openTeamPage(page, 'Matches')
   await expect(entry(page)).toHaveCount(0)
@@ -57,6 +57,8 @@ test('@spec MATCH-013.S1 MATCH-013.S2 set live at the list, at a match and on Fa
 
   // It follows the draft.
   await enterDraft(page, ['Aatrox', 'Ahri', 'Zed'])
+  // spec: TEAM-008.S8 — nobody else is there.
+  await expect(page.locator('.writes, .youWrite')).toHaveCount(0)
   await expect(entry(page)).toContainText(shows(1, 'live.ban', 3))
   await enterDraft(page, ['Lux', 'Jinx', 'Lee Sin', 'Sylas'])
   await expect(entry(page)).toContainText(shows(1, 'live.pick', 1))

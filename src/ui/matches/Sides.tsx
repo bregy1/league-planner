@@ -14,6 +14,7 @@ import { Tip } from '../Tip'
 import { inOrder, type Slot } from './entry'
 import { Face } from './Face'
 import { chances, damageShares, who } from './words'
+import { Entering, useCanEnter } from './writer'
 
 /** So many champions of an open role are named. */
 const SHOWN = 3
@@ -44,7 +45,7 @@ export function Bans({ side, turn, slot, game, championOf, onSlot, onRemove, att
   const entered = game.log.flatMap((entry, at) => (entry.kind === 'ban' && entry.side === side ? [at] : []))
   const places = inOrder(entered, now)
   return (
-    <div className={`bans ${side}`} role="group" aria-label={t(`match.bans.${side}`)}>
+    <Entering className={`bans ${side}`} label={t(`match.bans.${side}`)}>
       {places.map((at, i) => {
         if (at === null) {
           return (
@@ -69,7 +70,7 @@ export function Bans({ side, turn, slot, game, championOf, onSlot, onRemove, att
           </button>
         )
       })}
-    </div>
+    </Entering>
   )
 }
 
@@ -92,6 +93,7 @@ export function Five({ side, advice, ordered, lanes, turn, slot, onSlot, onRemov
   const picked = advice.places[side].filter(({ champion }) => champion).toSorted((a, b) => (ordered ? a.pick! - b.pick! : 0))
   const places = inOrder(picked, now)
   const damage = advice.damage[side]
+  const canEnter = useCanEnter()
   return (
     <div className="team" role="group" aria-label={t(`match.picks.${side}`)}>
       {places.map((place, i) => {
@@ -104,7 +106,7 @@ export function Five({ side, advice, ordered, lanes, turn, slot, onSlot, onRemov
               className="slot"
               aria-current={i === now - 1 ? 'step' : undefined}
               title={t('match.pick.enter')}
-              disabled={i !== places.indexOf(null)}
+              disabled={i !== places.indexOf(null) || !canEnter}
               onClick={() => onSlot(now && slot ? slot : { kind: 'pick', side })}
             >
               <span className="caption">
@@ -125,7 +127,7 @@ export function Five({ side, advice, ordered, lanes, turn, slot, onSlot, onRemov
                 {ordered && ` · ${t('match.pick.number', { n: wholeNumber(locale, i + 1) })}`}
               </small>
             </span>
-            <span className="tools">
+            <Entering className="tools">
               {unsure && (
                 <Tip className="unsure" text={t('match.role.unsure.meaning')} label={t('match.role.unsure.label', { champion: champion.name, role: t(`role.${role}`) })} onClick={() => onRole(champion, role)}>
                   {t('match.role.unsure')}
@@ -141,7 +143,7 @@ export function Five({ side, advice, ordered, lanes, turn, slot, onSlot, onRemov
                 onChange={(next) => onRole(champion, next)}
                 opensFirst
               />
-            </span>
+            </Entering>
           </div>
         )
       })}
@@ -246,7 +248,7 @@ export function Substitutes({ side, lanes, lineup, onPlayer }: SubstitutesProps)
   const several = lanes.filter(({ choice }) => choice[side].length > 1)
   if (several.length === 0) return null
   return (
-    <div className="substitutes">
+    <Entering className="substitutes">
       <h2>{t('match.who.plays')}</h2>
       {several.map(({ role, choice }) => {
         const players = choice[side]
@@ -263,6 +265,6 @@ export function Substitutes({ side, lanes, lineup, onPlayer }: SubstitutesProps)
           </label>
         )
       })}
-    </div>
+    </Entering>
   )
 }

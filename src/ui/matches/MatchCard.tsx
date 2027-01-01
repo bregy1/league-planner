@@ -20,6 +20,8 @@ interface Props {
   onDelete(): void
   isLive: boolean
   onLive(): void
+  /** Somebody else writes it right now: their name. spec: TEAM-008.S2 */
+  writer: string | undefined
   /** Games can be removed at the moment. */
   canMove: boolean
   onRemove(game: number): void
@@ -28,7 +30,7 @@ interface Props {
 }
 
 /** One match with its games. spec: MATCH-006 */
-export function MatchCard({ fixture, today, older, championOf, onOpen, onDelete, isLive, onLive, canMove, onRemove, attempt, locale }: Props) {
+export function MatchCard({ fixture, today, older, championOf, onOpen, onDelete, isLive, onLive, writer, canMove, onRemove, attempt, locale }: Props) {
   const { t, i18n } = useTranslation()
   const id = useId()
   const [unfolded, setUnfolded] = useState(false)
@@ -67,6 +69,7 @@ export function MatchCard({ fixture, today, older, championOf, onOpen, onDelete,
           )}
         </h3>
         <span className="end">
+          {writer && <span className="writesTag">{t('entries.writes.list', { name: writer })}</span>}
           <span className="state">{t(`match.state.${state}`)}</span>
           <b className="mono">{t('match.score', { won: wholeNumber(locale, won), lost: wholeNumber(locale, lost) })}</b>
           {/* spec: MATCH-013.S1 */}
@@ -88,6 +91,7 @@ export function MatchCard({ fixture, today, older, championOf, onOpen, onDelete,
             text={t('match.delete')}
             label={t('match.delete.label', { name })}
             question={t('match.delete.ask', { ...count(locale, games.length), name })}
+            disabled={writer !== undefined}
             onYes={onDelete}
           />
         </span>

@@ -58,6 +58,22 @@ export function mergeText(before: string, mine: string, theirs: string): string 
   return before.slice(0, from) + lines.join('\n') + before.slice(to)
 }
 
+/** The same for an answer, which is one line. */
+export const mergeAnswer = (before: string, mine: string, theirs: string): string =>
+  mergeText(before.trim(), mine.trim(), theirs).split('\n').filter(Boolean).join(' / ')
+
+/** The same for all that is written about an enemy. Null when it becomes longer than the others would take. spec: TEAM-008.S7 */
+export function mergeNotes(before: PreparationNotes, mine: PreparationNotes, theirs: PreparationNotes): PreparationNotes | null {
+  const text = mergeText(before.text, mine.text, theirs.text)
+  const questions = Object.keys({ ...mine.answers, ...theirs.answers }) as Question[]
+  const answers = questions.map((question) => {
+    const [was, here, there] = [before, mine, theirs].map((notes) => notes.answers[question] ?? '')
+    return [question, mergeAnswer(was!, here!, there!)] as const
+  })
+  if (text.length > TOGETHER * NOTES_LENGTH || answers.some(([, answer]) => answer.length > TOGETHER * ANSWER_LENGTH)) return null
+  return { text, answers: Object.fromEntries(answers.filter(([, answer]) => answer !== '')) }
+}
+
 /** Where the caret stands once `after` has taken the place of `before`. */
 export function movedTo(before: string, after: string, caret: number): number {
   const { from, to, text } = changeOf(before, after)

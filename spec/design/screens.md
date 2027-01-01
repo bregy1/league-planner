@@ -312,18 +312,19 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-matches Matches
 - **Purpose:** which matches do we have, how did they go, and how do I start a new one?
 - **Reached from:** the sidebar, area Team
-- **Requirements:** MATCH-001, MATCH-005 to MATCH-007, MATCH-013, TEAM-007
+- **Requirements:** MATCH-001, MATCH-005 to MATCH-007, MATCH-013, TEAM-007, TEAM-008
 - **States:**
   - **set live:** "Set live" at every match that is shown with its games; the live one says "Live" in its place
   - **default:** the form for a new match, our games together, all matches with the picks of every game; a click anywhere opens the match, or the game that was clicked; every game can be removed
   - **no match yet:** a sentence and the form
   - **shared with others:** below the matches "Show deleted (n)" when there are any, as on SCR-teams
+  - **somebody else writes a match:** a label with their name at that match ("Ada writes"); it can be opened and set live, but neither be deleted nor lose a game
   - **no enemy team or no own team:** what is missing, with a button to SCR-teams
 
 ### SCR-match Match with its draft
 - **Purpose:** what do we ban and pick now, against exactly this team?
 - **Reached from:** a match on SCR-matches; "Open the match" on SCR-facts (without a match it is "New match" and leads to SCR-matches)
-- **Requirements:** MATCH-002 to MATCH-004, MATCH-008 to MATCH-013, DRAFT-009 to DRAFT-016, DRAFT-018 to DRAFT-023, DRAFT-025, SCOUT-018, SCOUT-020, SYN-010, SYN-011, TEAM-007
+- **Requirements:** MATCH-002 to MATCH-004, MATCH-008 to MATCH-013, DRAFT-009 to DRAFT-016, DRAFT-018 to DRAFT-023, DRAFT-025, SCOUT-018, SCOUT-020, SYN-010, SYN-011, TEAM-007, TEAM-008
 - **States:**
   - **live or not:** "Set live" in the head, in a window narrower than 1600 only as a ring with a dot (named on hover and for screen readers), so that the head stays one line high; in the live match "Live", "Close live match" and "Face-off" with its word. When another match was live until now, one line says which one is no longer live
   - **default:** as in the champion select: our team on the left, theirs on the right, bans above, the picks in the order in which they were made; in the middle whose turn it is in the colour of that team with "Undo", the field for the next champion, and the advice, whose rows say which role can pick early and which should wait; below it the button "Draft preparation", which leads to that part of SCR-facts with both teams
@@ -338,6 +339,10 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **without a draft:** only the results, with a button to add the draft
   - **from the match day on:** one line below the head says how many games came from Riot, when it looked, and what holds it up, with "Look now"
   - **shared with others:** at the end of the page who changed the match last and when; below the head once, for whoever was overtaken, by whom, with "OK"
+  - **somebody else writes:** one line above the draft, "Ada writes. You see it live.", with the button "Write myself". The draft, the results, the line-up, the games, the day and "Delete" are locked and stay readable, and the field for the next champion is gone; the advice, its reasons and the ways to other pages work as before
+  - **I write:** "You write." in small letters beside the buttons for the result. Nothing when nobody writes, and nothing of all this without a code
+  - **no connection to the others:** the line says since when, and for those who watch that this is what the writer had entered by then
+  - **I was too late:** once, below the head, whose version counts, with "OK"
   - **games or public numbers still loading:** the draft can be entered; the advice says what is missing
   - **offline:** same as default, with the age of the data
 

@@ -34,7 +34,7 @@ export function together(neon: () => Neon, owner: () => World) {
     /** Time goes by, also for the shared database, which has a clock of its own. */
     async pass(ms: number): Promise<void> {
       owner().pass(ms)
-      const columns = { account: ['looked_at', 'named_at'], request: ['asked_at', 'taken_until', 'done_at'], entry: ['made_at', 'deleted_at'] }
+      const columns = { account: ['looked_at', 'named_at'], request: ['asked_at', 'taken_until', 'done_at'], entry: ['made_at', 'deleted_at', 'written_at'], writer: ['held_at'] }
       for (const [table, times] of Object.entries(columns)) {
         await neon().owner(`alter table ltp.${table} disable trigger user`)
         await neon().owner(`update ltp.${table} set ${times.map((time) => `${time} = ${time} - $1::float8 * interval '1 millisecond'`).join()}`, [ms])

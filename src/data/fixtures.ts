@@ -22,8 +22,10 @@ export interface FixtureStore {
   remove(id: string, at: number): Promise<void>
   /** The live match, or null. spec: MATCH-013 */
   live(): Promise<string | null>
-  /** Takes the place of the one before. Null: none is live. */
+  /** Takes the place of the one before. Null: none is live, for nobody. */
   setLive(id: string | null, at: number): Promise<void>
+  /** Closes it here, while it stays live for the others. spec: TEAM-008.S5 */
+  hideLive(): Promise<void>
   setLineup(id: string, playerIds: string[], at: number): Promise<void>
   /** At the end. */
   addGame(id: string, first: Side, at: number): Promise<void>
@@ -83,10 +85,13 @@ export const entered = ({ first, result, log, roles, blind }: FixtureGame) => ({
   ...{ first, result, log: JSON.stringify(log), roles: JSON.stringify(roles), blindLane: blind ?? null },
 })
 
+/** Without this only the row here would be gone, which means that it was closed here alone. spec: TEAM-008.S5 */
+const closeForAll = (tx: Pick<Tx, 'update'>, at: number) => void tx.update(sharedEntry).set({ removedAt: at }).where(eq(sharedEntry.kind, 'live')).run()
+
 /** With its games. spec: MATCH-005.S2 */
 export function removeFixture(tx: Tx, id: string, at: number): void {
   // spec: MATCH-013.S7
-  tx.delete(liveMatch).where(eq(liveMatch.fixtureId, id)).run()
+  if (tx.delete(liveMatch).where(eq(liveMatch.fixtureId, id)).run().changes > 0) closeForAll(tx, at)
   tx.delete(fixtureGame).where(eq(fixtureGame.fixtureId, id)).run()
   tx.delete(fixture).where(eq(fixture.id, id)).run()
   // spec: TEAM-007.S4
@@ -160,10 +165,17 @@ export function createFixtureStore(db: Db, write: (change: () => void) => void, 
 
     async setLive(id, at) {
       write(() => {
-        if (id === null) return void db.delete(liveMatch).run()
+        if (id === null) {
+          db.delete(liveMatch).run()
+          return closeForAll(db, at)
+        }
         const values = { fixtureId: id, updatedAt: at }
         db.insert(liveMatch).values({ id: 'live', ...values }).onConflictDoUpdate({ target: liveMatch.id, set: values }).run()
       })
+    },
+
+    async hideLive() {
+      write(() => void db.delete(liveMatch).run())
     },
 
     async remove(id, at) {

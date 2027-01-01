@@ -32,6 +32,8 @@ import { createCounterLoad, PAUSE } from './counterLoad'
 import { createRefresh, type Refresh } from './refresh'
 import { createResultLoad, type ResultLoad } from './resultLoad'
 import { createExchange } from './exchange'
+import { AWAY, createShortLook, type ShortLook } from './shortLook'
+import { createWriters } from './writers'
 import { createFetching, watchGameData } from './fetching'
 import { createFixtures, type FixtureService } from './fixtures'
 import { createPreparation, type PreparationService } from './preparation'
@@ -97,10 +99,8 @@ let window: BrowserWindow | undefined
 /** What is done when the window comes to the front. */
 let inFront = () => {}
 
-/** Longer without mouse and keyboard means that nobody is there, in seconds. spec: TEAM-011.S1 */
-const AWAY = 15 * 60
-/** A hidden window is never in front. */
-const isUsed = () => hidden || (window?.isFocused() === true && powerMonitor.getSystemIdleTime() < AWAY)
+/** How long ago somebody used mouse or keyboard. Null: the app is not in front, where a hidden window never is. spec: TEAM-011.S1 */
+const idle = () => (hidden ? 0 : window?.isFocused() ? powerMonitor.getSystemIdleTime() * 1_000 : null)
 
 const clock: Clock = {
   now: Date.now,
@@ -173,13 +173,13 @@ function createWindow() {
 /** What changes something that is the same for all. spec: TEAM-007, TEAM-011.S5 */
 const ENTERS = new Set<keyof Api>([
   ...(['saveTeam', 'removeTeam', 'setPlayerRole', 'correctRiotId', 'bringBackEntry', 'addAccount', 'reconnectAccount', 'removeAccount'] as const),
-  ...(['saveFixture', 'removeFixture', 'setFixtureLineup', 'addGame', 'removeGame', 'saveGame', 'savePreparationNotes'] as const),
+  ...(['saveFixture', 'removeFixture', 'setFixtureLineup', 'addGame', 'removeGame', 'saveGame', 'setLive', 'savePreparationNotes'] as const),
   ...(['rateChampion', 'setPoolStatus', 'addToPool', 'savePlan'] as const),
   ...(['saveRule', 'removeRule', 'restoreRules', 'setCheck', 'setLabel', 'resetLabels', 'saveOwnLabel', 'deleteOwnLabel'] as const),
 ])
 
 /** What the screens can ask of the core. */
-type Core = Service & Omit<SharingService, 'sharing'> & EntryService & StrengthService & GapService & TeamService & ComparisonService & FixtureService & PreparationService & RealityService & LabelService & SynergyService & AskService & Pick<ResultLoad, 'getResults' | 'lookNow'> & { answerForOthers: ShareRequests['answer']; exchangeNow(): Promise<void>; entered(): void; comesToFront(): void; showing: Refresh['show']; counts(): Promise<Stored>; sharing(): Sharing | null; fetching(): Promise<Fetching | null> }
+type Core = Service & Omit<SharingService, 'sharing' | 'glance'> & EntryService & StrengthService & GapService & TeamService & ComparisonService & FixtureService & PreparationService & RealityService & LabelService & SynergyService & AskService & Pick<ResultLoad, 'getResults' | 'lookNow'> & { answerForOthers: ShareRequests['answer']; exchangeNow(): Promise<void>; entered(): void; comesToFront(): void; showing(...page: Parameters<Api['showing']>): Promise<void>; writeMatch: ShortLook['write']; counts(): Promise<Stored>; sharing(): Sharing | null; fetching(): Promise<Fetching | null> }
 
 /** Everything that works with the data in one folder. */
 interface OpenData {
@@ -334,14 +334,16 @@ function start() {
     // spec: TEAM-001
     const sharing = createSharing({ store, codes, connect: sharedUrl ? connectTest(sharedUrl, net.fetch) : connectNeon, clock, version: app.getVersion(), adopt: own.adoptAccounts, changed })
     const teams = createTeamService({ store, riot, sync, teamLoad, counterLoad, clock, shares, changed, reconnect })
-    const results = createResultLoad({ store, riot, clock, changed })
+    // spec: TEAM-008
+    const writers = createWriters({ clock, isOn: () => sharing.isOn() })
+    const results = createResultLoad({ store, riot, clock, isWrittenElsewhere: (match) => writers.otherOn(match) !== null, changed })
     const daysChanged = {
       start() {
         teamLoad.start()
         results.start()
       },
     }
-    const matches = createFixtures({ store, teamLoad: daysChanged, clock, changed })
+    const matches = createFixtures({ store, teamLoad: daysChanged, writers, clock, changed })
     const { getResults, lookNow } = results
     const { stop: stopReality, ...reality } = createReality({ store, clock, changed, changedOften })
     const counts = (): Promise<Stored> => numbersOf(store)
@@ -354,19 +356,30 @@ function start() {
         counterLoad.start()
       },
       isOn: () => sharing.sharing() !== null,
-      changed,
+      ...{ writers, changed },
+      cutOffAt: () => shortLook.cutOffAt(),
     })
+    // spec: TEAM-011
+    const shortLook = createShortLook({ sharing, part: entries, writers, clock, idle, isLive: async (match) => (await store.fixtures.live()) === match, isBack: () => exchange.isBack(), changed })
+    const isUsed = () => (idle() ?? Infinity) < AWAY
     // spec: TEAM-005, TEAM-006
     const requests = createShareRequests({ store, riot, sync, teamLoad, clock, isOn: () => sharing.isOn(), changed: changedOften, hasNews: loaded })
     // spec: TEAM-004
     const shareMatches = createShareMatches({ store, clock, requests, changed: changedOften })
     // The teams first: they say whose matches are wanted.
-    const exchange = createExchange({ sharing, parts: [shareMatches.names, entries, shareMatches], clock, isUsed, isAnybodyNew: shareMatches.isAnybodyNew, agreed: requests, changed })
+    const exchange = createExchange({ sharing, parts: [shareMatches.names, entries, shareMatches], clock, isUsed, isAnybodyNew: shareMatches.isAnybodyNew, agreed: requests, shortLook, changed })
     const labels = createLabels({ store, clock, shipped: KITS })
     const { stop: stopAsking, isWriting, ...ask } = createAsk({ store, labels, clock, ai, changed })
     const strengths = createStrengths({ store, riot, killLoad, select: own.select, clock })
     const refresh = createRefresh({ store, sync, teamLoad, exchange, clock })
-    const showing = refresh.show
+    const showing: Core['showing'] = (teamIds, playerIds, open) => {
+      shortLook.opens(open)
+      return refresh.show(teamIds, playerIds)
+    }
+    const comesToFront = () => {
+      exchange.tick()
+      shortLook.comesToFront()
+    }
     // spec: SET-028
     const fetching = createFetching({
       ...{ store, sync, teamLoad, resultLoad: results, accountLoads: [normalLoad, killLoad] },
@@ -397,7 +410,7 @@ function start() {
       const now = sharing.sharing()
       return now && { ...now, progress: shareMatches.progress(), waitsSince: requests.ownWaitsSince(), forOthers: requests.page() }
     }
-    const service = { fetching, ...own, update, ...sharing, sharing: howSharing, answerForOthers: requests.answer, enterCode, exchangeNow, ...entries, entered: exchange.entered, comesToFront: exchange.tick, showing, ...strengths, ...createGaps({ store, counterLoad, select: own.select, clock, shipped: KITS }), ...teams, ...matches, ...createPreparation({ store, clock }), ...reality, ...labels, ...ask, ...createSynergies({ store, counterLoad, teamLoad, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
+    const service = { fetching, ...own, update, ...sharing, sharing: howSharing, answerForOthers: requests.answer, enterCode, exchangeNow, ...entries, entered: shortLook.entered, comesToFront, showing, writeMatch: shortLook.write, ...strengths, ...createGaps({ store, counterLoad, select: own.select, clock, shipped: KITS }), ...teams, ...matches, ...createPreparation({ store, clock }), ...reality, ...labels, ...ask, ...createSynergies({ store, counterLoad, teamLoad, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
     // spec: DRAFT-016 — the damage of the matches that were stored before is counted in small steps, so that nothing waits.
     let counting: NodeJS.Timeout | undefined
     function countDamage(failedBefore = false): void {
@@ -437,9 +450,10 @@ function start() {
       pictures,
       isWriting,
       saveCopy: (file) => store.saveCopy(file),
-      finish: () => Promise.all([exchange.finish(), sync.finish(), teamLoad.finish(), results.finish(), killLoad.finish()]),
+      finish: () => Promise.all([exchange.finish(), shortLook.finish(), sync.finish(), teamLoad.finish(), results.finish(), killLoad.finish()]),
       resume() {
         exchange.resume()
+        shortLook.resume()
         sync.resume()
         teamLoad.resume()
         results.resume()
@@ -449,6 +463,7 @@ function start() {
         data = undefined
         clearInterval(hourly)
         clearTimeout(counting)
+        shortLook.stop()
         await refresh.stop()
         await sharing.stop()
         await Promise.all([sync.stop(), pictures.stop(), counterLoad.stop(), kitLoad.stop(), laneLoad.stop(), teamLoad.stop(), normalLoad.stop(), killLoad.stop(), pastLoad.stop(), results.stop(), stopReality(), stopAsking()])
@@ -467,6 +482,7 @@ function start() {
       quit() {
         clearInterval(hourly)
         clearTimeout(counting)
+        shortLook.stop()
         void refresh.stop()
         void sharing.stop()
         void pictures.stop()
@@ -496,6 +512,7 @@ function start() {
     teamLoad.start()
     results.watch()
     refresh.watch()
+    shortLook.watch()
     void exchange.run()
     return null
   }
@@ -860,6 +877,8 @@ function start() {
   handleData('getSharedPool', entryInputs.player, (service, ...input) => service.getSharedPool(...input))
   handleData('getFixtures', fixtureInputs.getFixtures, (service) => service.getFixtures())
   handleData('saveFixture', fixtureInputs.saveFixture, (service, ...input) => service.saveFixture(...input))
+  handleData('getWriter', fixtureInputs.fixture, (service, ...input) => service.getWriter(...input))
+  handleData('writeMatch', fixtureInputs.fixture, (service, ...input) => service.writeMatch(...input))
   handleData('getLive', fixtureInputs.getLive, (service) => service.getLive())
   handleData('setLive', fixtureInputs.setLive, (service, ...input) => service.setLive(...input))
   handleData('removeFixture', fixtureInputs.fixture, (service, ...input) => service.removeFixture(...input))
