@@ -6,6 +6,7 @@ const api: Api = {
   submitKey: (input) => ipcRenderer.invoke('submitKey', input),
   openRiotPage: () => ipcRenderer.invoke('openRiotPage'),
   getOverview: (filters, recentGames, of, normals) => ipcRenderer.invoke('getOverview', filters, recentGames, of ?? null, normals ?? false),
+  getSideBySide: (filters, of) => ipcRenderer.invoke('getSideBySide', filters, of ?? null),
   loadNormals: (of) => ipcRenderer.invoke('loadNormals', of ?? null),
   stopNormals: (of) => ipcRenderer.invoke('stopNormals', of ?? null),
   loadPastRanks: (...input) => ipcRenderer.invoke('loadPastRanks', ...input),

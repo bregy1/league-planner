@@ -107,6 +107,19 @@ it('@spec STAT-034.S1 follows the chosen period', async () => {
   expect([await inPeriod('days30'), await inPeriod('days60')]).toEqual([3, 4])
 })
 
+it('@spec STAT-034.S6 lists and loads them also without a counted game', async () => {
+  const player = world.riot.player('Birke')
+  play(player, 3, aram)
+  await world.add('Birke#EUW')
+  const empty = () => world.service.getOverview(ALL_GAMES, 2, undefined, true)
+  expect(await empty()).toMatchObject({ kind: 'empty', reason: 'noGames', recent: [], listed: 0, normals: { state: 'offer' } })
+  await load()
+  expect(await empty()).toMatchObject({ kind: 'empty', reason: 'noGames', recent: [{ queue: 'aram' }, { queue: 'aram' }], listed: 3, byQueue: { all: 0 } })
+  const without = await world.service.getOverview(ALL_GAMES, 2)
+  expect(without).toMatchObject({ kind: 'empty', recent: [], listed: 0 })
+  expect(without).not.toHaveProperty('normals')
+})
+
 it('@spec STAT-034.S4 knows nothing of them while one queue is chosen', async () => {
   const player = world.riot.player('Rowan')
   play(player, 2)

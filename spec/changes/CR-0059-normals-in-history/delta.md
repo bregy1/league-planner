@@ -12,6 +12,7 @@
   - **S3** Given an Arena game, then it shows the place in stead of won or lost, and no lane, opponent or gold difference.
   - **S4** Given a queue tab other than "All", then the switch is not there.
   - **S5** Given the switch, then it stays as it was set while the app is open, for every profile.
+  - **S6** Given a profile without a counted game, as at the begin of a season or with somebody who only plays ARAM, then the page says why it has no numbers, and the switch and the list are there all the same.
 - **Depends on:** STAT-002, STAT-005
 
 ### ACC-017 Load normals when asked for

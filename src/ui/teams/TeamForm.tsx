@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ClipboardEvent, type FormEvent } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ClipboardEvent, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { REGIONS, type RegionId } from '../../core/regions'
 import { readRiotIds } from '../../core/riotIds'
@@ -74,7 +74,8 @@ export function TeamForm({ draft, onDraft, stored, opened, onSaved, onCancel, sa
     section.current?.scrollIntoView({ block: 'start' })
     section.current?.querySelector<HTMLElement>('input, textarea')?.focus({ preventScroll: true })
   }, [])
-  useEffect(() => {
+  // Not `useEffect`: it could run after the next click, and take the wish of that click for a field that is not there yet.
+  useLayoutEffect(() => {
     if (goTo.current === null) return
     document.getElementById(goTo.current)?.focus()
     goTo.current = null

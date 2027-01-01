@@ -33,6 +33,7 @@ For whoever maintains the app. The commands are for PowerShell. Replace `0.2.0` 
    npm version 0.2.0 --no-git-tag-version
    npm run typecheck
    npm test
+   npm run test:app
    ```
 
 3. Build the installer:
@@ -63,4 +64,4 @@ The installed apps look 30 seconds after they start and every 6 hours.
 
 **When to publish:** after every change that converts the stored data. An installed older version cannot open data that a newer version has converted.
 
-**When a version is broken:** publish the fix with a higher number. Removing a release does not take the version back from those who have it.
+**When a version is broken:** publish the fix with a higher number. Removing the release helps only those who have not installed it: their app forgets the loaded version at its next look (every 6 hours, and after a start). Until that look, "Restart" or closing the app still installs it. Who has installed it keeps it until a higher number arrives. Never remove the only release there is: then no app is told that it was taken back.

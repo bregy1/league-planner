@@ -279,4 +279,10 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-313 | The installed app is known to Windows as `io.github.bregy1.league-team-planner`, and makes a shortcut on the desktop too | Changing the name later would install a second app | Large after the first release |
 | A-314 | The number that the update library would send to tell PCs apart is replaced by zeros | No tracking (constitution) | Small |
 | A-315 | The app looks for an update 30 seconds after the start and every 6 hours | Soon enough, and it does not slow the start | Small |
+| A-316 | A lane page counts for another enemy for 42 days | That is three patches; a page still in use is loaded again for every patch | Small |
+| A-317 | "Strong this patch" offers an earlier patch only when its ratings were kept, not for its pairs alone | Empty lists would look as if nobody had been strong | Small |
 | A-318 | On a small screen the status bar shows sources without a problem by mark and name; the rest is on hover and in the settings | Six sources with their times need two lines, and take the room from the draft | Small |
+| A-319 | OP.GG is asked once more for past ranks from 15 January on, even if the last answer is younger than 30 days | The season that just ended has no final rank before, and would be missing for weeks | Low: one more question for each opened account a year |
+| A-320 | Strengths: "won and lost count the same" needs at least 5 won and 5 lost games, CS after minute 10 only counts in games of 15 minutes or more, and "better" or "worse" needs twice the uncertainty | With less, one single game decides | Small |
+| A-321 | What you struggle against: every opponent is pulled to the own average by 10 average games, and 60 gold at 15 minutes weigh as much as one win rate point; up to six hard and three good ones are listed | Otherwise whoever was met five times stands on top | Small |
+| A-322 | Loading the kills of older games takes at most 60 of the 100 questions Riot allows in 2 minutes, and waits for everything else | New games and the teams stay quick | Small: it takes longer |

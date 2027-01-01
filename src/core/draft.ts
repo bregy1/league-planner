@@ -64,17 +64,31 @@ export interface Fact {
 
 type Lanes = Pick<ComparisonPage, 'lanes'>
 
-/** Marks what the player of the app does not want, in the role they play. No number changes. spec: DRAFT-022 */
+/**
+ * Marks what the player of the app does not want, in the role they play: their champions, also those known by mastery
+ * alone, and the same ones as answers to those of the opponent. No number changes, only which answer is the best and
+ * which are close to it.
+ * spec: DRAFT-022, POOL-012.S6
+ */
 export const withHeld = (lanes: Lane[], held: ReadonlyMap<number, Held>): Lane[] =>
-  lanes.map((lane) => (lane.us?.me ? { ...lane, ours: lane.ours.map((use) => ({ ...use, held: held.get(use.champion.id) })) } : lane))
+  lanes.map((lane) => {
+    if (!lane.us?.me) return lane
+    const marked = <Use extends { champion: Champion }>(uses: Use[]) => uses.map((use) => ({ ...use, held: held.get(use.champion.id) }))
+    const theirs = lane.theirs.map((use) => {
+      const answers = marked(use.answers)
+      const best = answers.find((answer) => !answer.held)
+      return { ...use, answers: answers.map((answer) => ({ ...answer, tie: answer !== best && !answer.few && !answer.held && round(best!.total - answer.total) < TIE })) }
+    })
+    return { ...lane, us: { ...lane.us, onlyMastery: marked(lane.us.onlyMastery) }, ours: marked(lane.ours), theirs }
+  })
 
 /** Champions of ours that are left and played enough to be judged. */
 export const knownOurs = ({ us, ours }: Lane): (OurChampion & { estimate: number })[] =>
   us?.stage === 'games' ? ours.flatMap((use) => (use.gone || use.few || use.estimate === null ? [] : [{ ...use, estimate: use.estimate }])) : []
 /** What they have left, the most played first. Empty until their games are there. */
 export const leftOfThem = ({ them, theirs }: Lane): TheirChampion[] => (them?.stage === 'games' ? theirs.filter(({ gone }) => !gone) : [])
-/** The answers of the lane that are no guess, the best first. */
-const sureAnswers = ({ answers }: TheirChampion) => answers.filter(({ few }) => !few)
+/** The answers of the lane that are no guess and that we want, the best first. spec: DRAFT-022.S1, POOL-012.S6 */
+const sureAnswers = ({ answers }: TheirChampion) => answers.filter(({ few, held }) => !few && !held)
 export const bestAnswer = (use: TheirChampion): Answer | undefined => sureAnswers(use)[0]
 /** The best first. The one with the highest total can be another one, because it also counts how well it is played. */
 export const goodAnswers = (use: TheirChampion) => sureAnswers(use).filter(({ known, matchup }) => known && matchup! >= GOOD_ANSWER)
@@ -311,7 +325,7 @@ export function thinOf({ lanes }: Lanes): Thin[] {
       const { them } = lane
       if (!them || them.stage === 'mastery') return []
       const uses = leftOfThem(lane)
-      const isKnown = uses.some((use) => sureAnswers(use).some(({ known }) => known))
+      const isKnown = uses.some(({ answers }) => answers.some(({ few, known }) => !few && known))
       return [
         {
           ...{ role: lane.role, player: them.name, top: uses[0] ?? null, gamesInRole: them.gamesInRole, few: them.few },

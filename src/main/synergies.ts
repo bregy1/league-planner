@@ -5,6 +5,7 @@ import { strengths } from '../core/counters'
 import type { DatedKit } from '../core/kits'
 import { BUILT_IN } from '../core/labels'
 import { ROLES, type Role } from '../core/match'
+import { heldBack } from '../core/pool'
 import { patchName } from '../core/rules'
 import {
   KEPT_PAIRS,
@@ -52,7 +53,7 @@ import {
   type Worked,
 } from '../core/synergy'
 import { TEAM_CHECKS, type TeamCheck } from '../core/teamCheck'
-import type { Champion } from '../core/types'
+import type { Champion, Held } from '../core/types'
 import type { Store } from '../data/store'
 import type { Clock } from '../sources/limiter'
 import type { CounterLoad } from './counterLoad'
@@ -121,6 +122,9 @@ export async function draftSynergy(store: Store, shipped: DatedKit[], now: numbe
   }
 }
 
+/** Champions of ours for the two roles of a lane. */
+type Ours = [Set<number>, Set<number>]
+
 const byName = (a: Champion, b: Champion) => a.name.localeCompare(b.name)
 
 /** The stored numbers of pairs that still count. */
@@ -133,6 +137,18 @@ export function createSynergies({ store, counterLoad, teamLoad, clock, shipped }
   }
 
   const rules = () => rulesOf(store)
+
+  /** What the player of the app is bad at, and nobody else of the team. spec: POOL-012.S6 */
+  async function heldOf(): Promise<(member: Member, championId: number) => Held | undefined> {
+    const held = heldBack(await store.poolEntries(), ['bad'])
+    return ({ player }, championId) => (player.me ? held.get(championId) : undefined)
+  }
+
+  /** The champions a player of ours knows in their role. `isBad`: and would not take. */
+  async function championsOf(member: Member, held: Awaited<ReturnType<typeof heldOf>>) {
+    const known = knownChampions(member, await store.mastery(member.accounts.map(({ id }) => id)))
+    return known.map((each) => ({ ...each, isBad: held(member, each.championId) !== undefined }))
+  }
 
   /** spec: SYN-003.S2 to SYN-003.S4 — what is still to come, and where the shown numbers are from. */
   async function numbersOf(patches: string[], members: Member[] | null): Promise<SynergyNumbers> {
@@ -171,11 +187,17 @@ export function createSynergies({ store, counterLoad, teamLoad, clock, shipped }
     const champion = (id: number): Champion => names.get(id) ?? { id, name: `#${id}` }
     const found = await ownMembers()
     const members = found ?? []
+    const held = await heldOf()
     const known: Set<number>[] = [new Set(), new Set()]
+    /** Also what the player of the app is bad at. */
+    const all: Set<number>[] = [new Set(), new Set()]
     for (const member of members) {
       const at = lane.indexOf(member.place.role as never)
       if (at < 0) continue
-      for (const { championId } of knownChampions(member, await store.mastery(member.accounts.map(({ id }) => id)))) known[at]!.add(championId)
+      for (const { championId, isBad } of await championsOf(member, held)) {
+        all[at]!.add(championId)
+        if (!isBad) known[at]!.add(championId)
+      }
     }
     const row = ({ a, b, together, games, chance }: Worked): PairRow => ({
       a: champion(a),
@@ -185,16 +207,20 @@ export function createSynergies({ store, counterLoad, teamLoad, clock, shipped }
       games,
       sure: sureness(chance, games),
     })
-    return { lane, list, byLabels, strength, labels, champion, members, team: found, known: known as [Set<number>, Set<number>], row, patches: list.map(({ patch }) => patch) }
+    return { lane, list, byLabels, strength, labels, champion, members, held, team: found, known: known as Ours, all: all as Ours, row, patches: list.map(({ patch }) => patch) }
   }
   type Prepared = Awaited<ReturnType<typeof prepare>>
+
+  /** Every pair of two champions of ours that they leave us. */
+  const pairsOf = (ours: Ours, theirs: readonly number[]) =>
+    [...ours[0]].flatMap((a) => [...ours[1]].map((b): [number, number] => [a, b])).filter(([a, b]) => a !== b && !theirs.includes(a) && !theirs.includes(b))
+  /** Without what the player of the app is bad at no answer of ours is left. spec: POOL-012.S7 */
+  const isOnlyBad = ({ known, all }: Prepared, theirs: readonly number[], ours: boolean) => ours && pairsOf(known, theirs).length === 0 && pairsOf(all, theirs).length > 0
 
   /** spec: SYN-004 — `ours`: every pair of champions two of us know; else every pair with public numbers. */
   async function answers({ lane, list, byLabels, labels, champion, known }: Prepared, theirs: readonly [number, number], ours: boolean): Promise<AnswerRow[]> {
     const worked = new Map(list.map((each) => [`${each.a} ${each.b}`, each]))
-    const candidates = (ours ? [...known[0]].flatMap((a) => [...known[1]].map((b): [number, number] => [a, b])) : list.map((each): [number, number] => [each.a, each.b])).filter(
-      ([a, b]) => a !== b && !theirs.includes(a) && !theirs.includes(b),
-    )
+    const candidates = ours ? pairsOf(known, theirs) : list.map(({ a, b }): [number, number] => [a, b]).filter((pair) => !pair.some((id) => theirs.includes(id)))
     const matchup = matchupsOf(await store.matchupValues([...new Set([...candidates.flat(), ...theirs])]))
     const all = await rules()
     const theirLabels = theirs.map(labels)
@@ -221,14 +247,14 @@ export function createSynergies({ store, counterLoad, teamLoad, clock, shipped }
 
   /** spec: SYN-002.S6 — the steps of the number, what answers the pair, and who of us can play it. */
   async function chosenOf(prepared: Prepared, pair: Worked, ours: boolean): Promise<ChosenPair> {
-    const { lane, members, row } = prepared
+    const { lane, members, held, row } = prepared
     const one = (value: number) => Math.round(10 * value) / 10 + 0
     const playersOf = (role: Role, championId: number): PairPlayer[] =>
       members
         .filter((member) => member.place.role === role)
         .map((member) => {
           const games = member.games.filter((game) => game.role === role && game.champion.id === championId)
-          return { name: member.player.name, games: games.length, wins: games.filter(({ win }) => win).length }
+          return { name: member.player.name, games: games.length, wins: games.filter(({ win }) => win).length, held: held(member, championId) }
         })
     return {
       ...row(pair),
@@ -239,20 +265,27 @@ export function createSynergies({ store, counterLoad, teamLoad, clock, shipped }
       share: Math.round(100 * pair.share),
       chance: Math.round(100 * pair.chance),
       answers: (await answers(prepared, [pair.a, pair.b], ours)).slice(0, BESIDE),
+      onlyBad: isOnlyBad(prepared, [pair.a, pair.b], ours),
       players: [playersOf(lane[0], pair.a), playersOf(lane[1], pair.b)],
     }
   }
 
-  /** The names of our players by role and champion, for the champions they know. spec: SYN-012.S4 */
-  async function whoPlays(members: Member[]) {
+  /** The names of our players by role and champion, for the champions they know and would take. spec: SYN-012.S4 */
+  async function whoPlays(members: Member[], held: Awaited<ReturnType<typeof heldOf>>) {
     const names = new Map<string, string[]>()
+    const bad = new Set<string>()
     for (const member of members) {
-      for (const { championId, role } of knownChampions(member, await store.mastery(member.accounts.map(({ id }) => id)))) {
+      for (const { championId, role, isBad } of await championsOf(member, held)) {
         const key = `${championId} ${role}`
-        names.set(key, [...(names.get(key) ?? []), member.player.name])
+        if (isBad) bad.add(key)
+        else names.set(key, [...(names.get(key) ?? []), member.player.name])
       }
     }
-    return (championId: number, role: Role) => names.get(`${championId} ${role}`) ?? []
+    return {
+      players: (championId: number, role: Role) => names.get(`${championId} ${role}`) ?? [],
+      /** Somebody of us knows it, whether they would take it or not. */
+      isOurs: (championId: number, role: Role) => names.has(`${championId} ${role}`) || bad.has(`${championId} ${role}`),
+    }
   }
 
   return {
@@ -262,15 +295,16 @@ export function createSynergies({ store, counterLoad, teamLoad, clock, shipped }
       const tiers = await store.championTiers()
       const list = (await store.publicLoads()).find(({ source, championId }) => source === 'opgg' && championId === 0)
       const newest = patchesOf(tiers)[0] ?? null
-      const patches = patchesOf([...tiers, ...(await store.patchPairs())])
+      // Pairs of a patch may be there without its ratings. Then it would look as if nobody had been strong.
+      const patches = patchesOf(tiers)
       const patch = query.patch !== null && patches.includes(query.patch) ? query.patch : newest
       const isOver = patch !== newest
       const sources = await store.sources()
       const version = sources.find(({ source }) => source === 'dataDragon')?.version
       const now = version ? patchName(version) : null
 
-      const { team, champion, list: live, strength } = await prepare(lane)
-      const players = await whoPlays(team ?? [])
+      const { team, held, champion, list: live, strength } = await prepare(lane)
+      const { players, isOurs } = await whoPlays(team ?? [], held)
       const percent = (share: number) => Math.round(1000 * share) / 10
       const roles = ROLES.map((role) => {
         const found = strongest(tiers.filter((tier) => tier.patch === patch && tier.role === role))
@@ -283,7 +317,8 @@ export function createSynergies({ store, counterLoad, teamLoad, clock, shipped }
             players: players(championId, role),
           }),
         )
-        return { role, champions: query.ours ? champions.filter((each) => each.players.length > 0) : champions }
+        const shown = query.ours ? champions.filter((each) => each.players.length > 0) : champions
+        return { role, champions: shown, onlyBad: shown.length === 0 && champions.some((each) => isOurs(each.champion.id, role)) }
       })
 
       // spec: SYN-012.S3 — for the newest patch the same numbers as in the part "Champion pairs".
@@ -317,6 +352,7 @@ export function createSynergies({ store, counterLoad, teamLoad, clock, shipped }
         waits: now !== null && newest !== null && newest !== now ? { patch: now, few: list?.newerSince != null } : null,
         roles,
         pairs: pairs.map(({ patch: _patch, ...pair }) => pair),
+        onlyBadPairs: pairs.length === 0 && worked.some(({ a, b }) => isOurs(a, lane[0]) && isOurs(b, lane[1])),
         pairPatches: from.length > 0 ? [from.at(-1)!, from[0]!] : null,
         progress: isOver ? null : { loaded: most.filter((id) => answered.has(id)).length, wanted: most.length, loading: counterLoad.isRunning() || counterLoad.isLoadingPairs() },
         team: team !== null,
@@ -328,14 +364,16 @@ export function createSynergies({ store, counterLoad, teamLoad, clock, shipped }
     async getSynergyPairs(query: PairsQuery): Promise<PairsPage> {
       const prepared = await prepare(laneOf(query.lane))
       const { list, known, champion, row, patches } = prepared
-      const all = list.filter(
-        ({ a, b }) => (query.champion === null || a === query.champion || b === query.champion) && (!query.ours || (known[0].has(a) && known[1].has(b))),
-      )
+      const offered = list.filter(({ a, b }) => query.champion === null || a === query.champion || b === query.champion)
+      const among = (ours: Ours) => offered.filter(({ a, b }) => ours[0].has(a) && ours[1].has(b))
+      const all = query.ours ? among(known) : offered
+      const onlyBad = query.ours && all.length === 0 && among(prepared.all).length > 0
       if (query.worst) all.reverse()
       const chosen = all.find(({ a, b }) => query.chosen?.[0] === a && query.chosen[1] === b) ?? all[0]
       return {
         rows: all.slice(0, query.count).map(row),
         total: all.length,
+        onlyBad,
         champions: [...new Set(list.flatMap(({ a, b }) => [a, b]))].map(champion).sort(byName),
         luck: againstLuck(list),
         chosen: chosen ? await chosenOf(prepared, chosen, query.ours) : null,
@@ -357,7 +395,7 @@ export function createSynergies({ store, counterLoad, teamLoad, clock, shipped }
       const numbers = await numbersOf(patches, prepared.team)
       const [a, b] = asked
       const sourcesFor = (shown: { champion: Champion; role: Role }[]) => publicStateOf(store, counterLoad.isRunning(), [], shown)
-      if (a === undefined || b === undefined) return { theirs: null, choices, rows: [], total: 0, numbers, public: await sourcesFor([]) }
+      if (a === undefined || b === undefined) return { theirs: null, choices, rows: [], total: 0, onlyBad: false, numbers, public: await sourcesFor([]) }
       const found = await answers(prepared, [a, b], query.ours)
       const shown = found.slice(0, query.count).flatMap((row) => [{ champion: row.a, role: lane[0] }, { champion: row.b, role: lane[1] }])
       shown.push({ champion: champion(a), role: lane[0] }, { champion: champion(b), role: lane[1] })
@@ -367,6 +405,7 @@ export function createSynergies({ store, counterLoad, teamLoad, clock, shipped }
         choices,
         rows: found.slice(0, query.count),
         total: found.length,
+        onlyBad: isOnlyBad(prepared, [a, b], query.ours),
         numbers,
         public: await sourcesFor(shown),
       }

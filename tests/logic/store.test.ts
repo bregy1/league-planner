@@ -461,6 +461,10 @@ it('@spec NFR-PERF-001 games are not read again after a request that changed non
   await store.saveMastery(rowan, [{ championId: 103, points: 5 }], 3)
   await save(other)
   expect(await store.games([rowan])).toBe(games)
+  // Another tick chooses among the accounts, and changes the games of none.
+  await store.selectAccounts([other], 3)
+  expect((await store.accounts()).map(({ selected }) => selected)).toEqual([false, true])
+  expect(await store.games([rowan])).toBe(games)
   // Gold changes its own game and no other one.
   await store.saveCourse(id, readCourse(riot.courseText(id, 'key')), 3)
   expect((await store.games([rowan])).map(({ gold }) => gold)).toEqual([expect.any(Number)])

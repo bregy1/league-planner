@@ -1,10 +1,10 @@
 # Synergies (`SYN`)
 
-Which champions go together, what answers them, and what does our team lack?
+Which champions go together, what answers them, what does our team lack, and who is strong this patch?
 
 - **Journeys:** J-09 · **Screens:** SCR-synergies, SCR-match, SCR-labels · **NFRs:** NFR-PERF-001, NFR-OFFL-001, NFR-ACC-001, NFR-INTL-001 · **Mockup:** `../design/mockups/synergies.html` · **Notes:** `../../notes/2026-12-31-synergies-tested.md`
 
-**Pair:** two champions in two roles of one team. **Labels:** as in SCOUT-038. **Together:** points of win rate a pair wins more than both champions win anyway. All of it is small: real pairs lie about 1 point apart, so nothing here outweighs who plays what (ADR-0009, ADR-0010).
+**Pair:** two champions in two roles of one team. **Labels:** as in SCOUT-038. **Together:** points of win rate a pair wins more than both champions win anyway. All of it is small: real pairs lie about 1 point apart, so nothing here outweighs who plays what (ADR-0009, ADR-0010). **Strong and OP:** the two best ratings OP.GG gives a champion in a role in ranked games of that patch, not a judgement of the app and not from professional games (SYN-013, A-292).
 
 ## How a pair is worked out
 

@@ -26,6 +26,7 @@ import {
 import { pickedIn, type Fixture, type FixtureGame, type Side } from '../core/fixture'
 import { BUILT_IN, labelsOf } from '../core/labels'
 import { ROLES, seasonOf, type Role } from '../core/match'
+import { heldBack } from '../core/pool'
 import type { Game } from '../core/stats'
 import { dayOf, daysBetween, matchOf } from '../core/team'
 import type { AnalysisRow } from '../data/ask'
@@ -234,6 +235,10 @@ export function createAsk({ store, labels, clock, ai, changed, patience = PATIEN
       return [...found.values()].filter(({ games }) => games >= INTO_GAMES).sort((a, b) => b.games - a.games)
     })
 
+    // spec: POOL-012.S6 — it stays among the most played ones, and is never to be suggested.
+    const mine = pair.five.us.findIndex((member) => member?.player.me)
+    const bad = mine < 0 ? [] : named([...heldBack(await store.poolEntries(), ['bad']).keys()]).sort((a, b) => a.localeCompare(b))
+
     // spec: ASK-001.S3
     const found = await matchAt(pair.enemy)
     const fixture = found?.fixture
@@ -257,6 +262,7 @@ export function createAsk({ store, labels, clock, ai, changed, patience = PATIEN
       match: fixture ? { daysLeft, past: daysLeft < 0 && !found.isLive, fearless: fixture.fearless, games } : null,
       teams: { us: lanes('us'), them: lanes('them') },
       into,
+      unwanted: bad.length > 0 ? { role: ROLES[mine]!, champions: bad } : null,
     }
   }
 
@@ -389,6 +395,9 @@ export function createAsk({ store, labels, clock, ai, changed, patience = PATIEN
       changed()
     },
 
+    /** Whether an answer would be lost if the data was closed now. spec: ASK-008.S7 */
+    isWriting: (): boolean => [...asking.values()].some(({ now }) => now.kind === 'writing'),
+
     /** Before the data file is closed. */
     async stop(): Promise<void> {
       const all = [...asking.values()]
@@ -435,4 +444,4 @@ export function createAsk({ store, labels, clock, ai, changed, patience = PATIEN
   }
 }
 
-export type AskService = Omit<ReturnType<typeof createAsk>, 'stop'>
+export type AskService = Omit<ReturnType<typeof createAsk>, 'stop' | 'isWriting'>

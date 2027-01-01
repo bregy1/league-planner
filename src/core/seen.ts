@@ -1,5 +1,5 @@
 // The ranks the app has seen, by season, and which one counts. spec: STAT-033
-import { RANK_QUEUES, seasonStart, yearOf, type QueueName, type RankQueue } from './match'
+import { RANK_QUEUES, seasonAt, seasonStart, yearOf, type QueueName, type RankQueue } from './match'
 import { rankValue } from './rank'
 import type { Rank } from './types'
 
@@ -23,6 +23,8 @@ export interface SeenRank {
 
 /** So long after the first day of its year the numbers of a new patch say nothing about the ranks yet (STAT-033.S3). */
 const BEFORE_RESET = 14 * 24 * 60 * 60 * 1000
+/** From this moment on the ranks of the year before have their end. spec: STAT-030.S9 */
+export const settledAt = (time: number) => seasonStart(seasonAt(time)) + BEFORE_RESET
 
 /**
  * The season a rank belongs to that is fetched now. `current` is that of the app, by patch; `last` is what was seen
@@ -66,9 +68,12 @@ export interface PastRank {
   peak: PastPeak | null
 }
 
-/** How the question to OP.GG went. `unreadable`: it answers in a form the app does not know. spec: STAT-030.S3, STAT-030.S7 */
+/**
+ * How the question to OP.GG went. `resting`: it refuses, so nobody asks. `unreadable`: it answers in a form the app does
+ * not know. spec: STAT-030.S3, STAT-030.S7, STAT-030.S8
+ */
 export interface PastState {
-  state: 'asking' | 'known' | 'failed' | 'unreadable'
+  state: 'asking' | 'known' | 'failed' | 'resting' | 'unreadable'
   /** The age of what is there. */
   loadedAt: number | null
 }
@@ -120,10 +125,12 @@ export function rankHistory(
     yearsOf(wanted).flatMap(({ year, peak, end }) => (year < thisYear && end ? [{ year, peak, end }] : []))
 
   const past = pastOf(queue)
+  // spec: STAT-030.S4 — only a source that knows this season knows its peak better than the app.
+  const told = queue === 'solo' && known.some(({ year, peak }) => year === thisYear && peak)
   const looks = mine.filter((row) => row.queue === queue).map(({ since }) => since)
   return {
     queue,
-    since: looks.length === 0 || (queue === 'solo' && known.length > 0) ? null : Math.min(...looks),
+    since: looks.length === 0 || told ? null : Math.min(...looks),
     peak: yearsOf(queue).find(({ year }) => year === thisYear)?.peak ?? null,
     past: past.length > 0 ? { queue, years: past } : { queue: 'solo', years: pastOf('solo') },
   }

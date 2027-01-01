@@ -8,10 +8,12 @@ One canonical term per concept. The spec, code identifiers and UI text use these
 | Guest account | Account of somebody else, added in the lookup; kept, or deleted by itself after some days | Guest account | *Gast-Account* | friend, foreign account |
 | Answer | An own champion against one of the enemy, with the win rate to expect | Answer | *Antwort* | counter (for the own champion) |
 | Ban value | What a ban takes away from an enemy, in win rate points (ADR-0007) | Ban value | *Bann-Wert* | ban score, ban priority |
+| Bad at it | The player's own word for a champion they have games on and still do not want to be given (POOL-012) | Bad at it | *Liegt mir nicht* | weak, banned |
 | Blind pick | A champion picked before the opponent in the role has picked | Blind pick | *Blind Pick* | first pick (that one is about the turn) |
 | Breakdown | The counted games in groups, such as one row per champion or role | Breakdown | *Aufschlüsselung* | — |
 | Champion label | A word for what a champion is or brings, such as "Engage" or "Heavy CC"; from the source, corrected by hand, or an own one | Champion label | *Champion-Label* | tag, class, category |
 | Champion pool | All champions the player plays, learns or wants to learn | Champion pool | *Champion-Pool* | roster |
+| Combined | Numbers of several ticked accounts together, which the page always says (STAT-037) | Combined | *Zusammen* | shared, merged (that one is about sources) |
 | Counted game | A finished ranked game, solo or flex, that is part of the statistics (STAT-002) | Counted game | *Gewertetes Spiel* | valid game |
 | Counter pick | A champion picked after the opponent in the role, because it is good against theirs | Counter pick | *Konter-Pick* | — |
 | Draft | Picking and banning before a game | Draft | *Draft* | champ select (as a feature name) |

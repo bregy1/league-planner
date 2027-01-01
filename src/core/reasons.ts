@@ -57,13 +57,16 @@ export function reasonsOf({ plays, strong, against }: Pick<Option, 'plays' | 'st
   return care.length > 0 ? care : [{ kind: 'even' }]
 }
 
-/** `foes`: what the opponent of the role probably takes, with the matchup of the champion in points. spec: SCOUT-029.S4 */
-export function reasonsBefore({ plays, strong, known }: Pick<Option, 'plays' | 'strong' | 'known'>, foes: { champion: Champion; points: number }[]): EarlyReason[] {
+/**
+ * `foes`: what the opponent of the role probably takes, with the matchup of the champion in points. Nothing speaks for a
+ * champion with `held`, so only the warnings are left of it. spec: SCOUT-029.S4, POOL-012.S6
+ */
+export function reasonsBefore({ plays, strong, known, held }: Pick<Option, 'plays' | 'strong' | 'known' | 'held'>, foes: { champion: Champion; points: number }[]): EarlyReason[] {
   const sorted = foes.toSorted((a, b) => b.points - a.points)
   const worst = sorted.at(-1)
   // It has to be said, however much speaks for the champion.
   const loses: EarlyReason[] = worst && round(worst.points) <= -CLEAR_LANE ? [{ kind: 'loses', enemies: [worst.champion] }] : []
-  if (!known) return [{ kind: 'few' }, ...loses]
+  if (!known) return held ? loses : [{ kind: 'few' }, ...loses]
   const good = sorted.filter(({ points }) => points >= COUNTS).slice(0, 2)
   const played = plays ?? 0
   const forIt = bySize<EarlyReason>([
@@ -77,6 +80,7 @@ export function reasonsBefore({ plays, strong, known }: Pick<Option, 'plays' | '
     { size: worst && loses.length === 0 ? -worst.points : 0, reason: { kind: 'hard', enemies: worst ? [worst.champion] : [] } },
   ])
   const care = [...against.slice(0, 1), ...loses]
+  if (held) return care
   const found = [...forIt.slice(0, MOST - care.length), ...care]
   return found.length > 0 ? found : [{ kind: 'plain' }]
 }

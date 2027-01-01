@@ -1,6 +1,6 @@
 import { useId, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ADDRESSES, checkAddress, makerOf, MAKERS, type OwnAi, type OwnAiResult } from '../core/ownAi'
+import { ADDRESSES, checkAddress, isOpenRouter, makerOf, MAKERS, type OwnAi, type OwnAiResult } from '../core/ownAi'
 import { Choice } from './Choice'
 import { useAnswer } from './useAnswer'
 
@@ -15,12 +15,19 @@ export function OwnAiSettings() {
   const [version, setVersion] = useState(0)
   const stored = useAnswer(() => window.api.getOwnAi(), [version])
   const [isReplacing, setIsReplacing] = useState(false)
-  const [said, say] = useState('')
+  const [said, setSaid] = useState('')
+  const [problem, setProblem] = useState('')
   const reload = () => setVersion((now) => now + 1)
 
-  async function change(action: Promise<void>, text: string) {
-    await action
-    say(text)
+  function say(text: string, failed = '') {
+    setSaid(text)
+    setProblem(failed)
+  }
+
+  /** Ready or removed is only said when it is true. spec: ASK-007.S3, ASK-007.S5 */
+  async function change(action: Promise<boolean>, done: string, failed: string) {
+    if (await action.catch(() => false)) say(done)
+    else say('', failed)
     reload()
   }
 
@@ -32,19 +39,20 @@ export function OwnAiSettings() {
         <Connected
           ai={stored}
           isReplacing={isReplacing}
-          onModel={(model) => void change(window.api.chooseModel(model), t('ownAi.ready', { model }))}
+          onModel={(model) => void change(window.api.chooseModel(model), t('ownAi.ready', { model }), t('ownAi.problem.notStored'))}
           onReplace={() => {
             say('')
             setIsReplacing(true)
           }}
           onRemove={() => {
             setIsReplacing(false)
-            void change(window.api.removeOwnAi(), t('ownAi.removed'))
+            void change(window.api.removeOwnAi(), t('ownAi.removed'), t('ownAi.notRemoved'))
           }}
         />
       )}
       {(stored === null || isReplacing) && (
         <AiForm
+          start={stored?.address ?? ADDRESSES.claude}
           onSaved={(needsModel) => {
             setIsReplacing(false)
             say(t(needsModel ? 'ownAi.saved.model' : 'ownAi.saved'))
@@ -54,6 +62,11 @@ export function OwnAiSettings() {
         />
       )}
       <p role="status">{said}</p>
+      {problem && (
+        <p className="error" role="alert">
+          {problem}
+        </p>
+      )}
     </section>
   )
 }
@@ -103,22 +116,26 @@ function Connected({ ai: { address, keyEnd, model, models }, isReplacing, onMode
 }
 
 interface FormProps {
+  /** A new key belongs to the address of the old one, until the player says otherwise. */
+  start: string
   /** `needsModel`: one of the list is still to be chosen. */
   onSaved(needsModel: boolean): void
   onCancel: (() => void) | null
 }
 
 /** spec: ASK-007.S1, ASK-007.S2, ASK-007.S4 */
-function AiForm({ onSaved, onCancel }: FormProps) {
+function AiForm({ start, onSaved, onCancel }: FormProps) {
   const { t } = useTranslation()
   const id = useId()
-  const [address, setAddress] = useState(ADDRESSES.claude)
+  const [address, setAddress] = useState(start)
   const [key, setKey] = useState('')
   const [model, setModel] = useState('')
   const [isChecking, setIsChecking] = useState(false)
   const [refused, setRefused] = useState<Refused | null>(null)
   const checked = checkAddress(address)
   const needsKey = !(checked.ok && checked.isHere)
+  /** Its list may be open to everybody, so that a wrong key would not show. */
+  const isUntested = checked.ok && makerOf(checked.address) === 'other' && !isOpenRouter(checked.address)
   /** The address has no list of models: the next click stores what was typed. */
   const isTyped = refused?.reason === 'noList'
   const isReady = address.trim() !== '' && (!needsKey || key.trim() !== '') && (!isTyped || model.trim() !== '')
@@ -153,6 +170,7 @@ function AiForm({ onSaved, onCancel }: FormProps) {
       <input id={`${id}-key`} type="password" autoComplete="off" maxLength={1_000} value={key} onChange={(event) => setKey(event.target.value)} aria-describedby={refused ? `${id}-hint ${id}-error` : `${id}-hint`} />
       <p className="hint" id={`${id}-hint`}>
         {t('ownAi.key.hint')}
+        {isUntested && ` ${t('ownAi.key.open')}`}
       </p>
       {isTyped && (
         <>

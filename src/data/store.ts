@@ -71,7 +71,7 @@ import {
   teamPlayer,
 } from './schema'
 import { counted, hasTournamentCode, isAside, listedAside, notAside } from './counted'
-import { pastRanks, replacePast, replaceRanks, seenRanks, withRanks, type AccountRow } from './ranks'
+import { askAnew, pastRanks, replacePast, replaceRanks, seenRanks, withRanks, type AccountRow } from './ranks'
 import { createFixtureStore, type FixtureStore } from './fixtures'
 import { createStrengthStore, type StrengthStore } from './strengths'
 import { createAskStore, type AskStore } from './ask'
@@ -925,7 +925,7 @@ function createStore(sqlite: Database.Database): Store {
             tx.update(syncJob).set({ tries: 0, updatedAt: at }).where(eq(syncJob.accountId, id)).run()
           }
         }
-        tx.update(account).set({ ...change, updatedAt: at }).where(eq(account.id, id)).run()
+        tx.update(account).set({ ...change, ...askAnew(tx, id, change), updatedAt: at }).where(eq(account.id, id)).run()
       })
       // Whose account it is decides which matches are own ones.
       if ('own' in change || 'removedAt' in change) write()
@@ -945,7 +945,7 @@ function createStore(sqlite: Database.Database): Store {
       })
     },
     async selectAccounts(ids, at) {
-      db.update(account).set({ selected: sql`${inArray(account.id, ids)}`, updatedAt: at }).where(eq(account.own, true)).run()
+      writeFor([], () => db.update(account).set({ selected: sql`${inArray(account.id, ids)}`, updatedAt: at }).where(eq(account.own, true)).run())
     },
     async forgetPlayerIds(at) {
       db.update(account).set({ puuid: null, updatedAt: at }).run()

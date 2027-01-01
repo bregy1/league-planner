@@ -3,7 +3,7 @@
 import { and, desc, eq } from 'drizzle-orm'
 import type { drizzle } from 'drizzle-orm/better-sqlite3'
 import { randomUUID } from 'node:crypto'
-import { RANK_QUEUES, seasonAt } from '../core/match'
+import { RANK_QUEUES, sameRiotId, seasonAt } from '../core/match'
 import { rankValue } from '../core/rank'
 import { countingRank, seasonOfRank, type PastRank, type Seen, type SeenRank } from '../core/seen'
 import type { FetchedRanks, Rank, Ranks } from '../core/types'
@@ -104,6 +104,14 @@ export function moveSeen(tx: Tx, fromId: string, toId: string): void {
       .run()
     tx.delete(rankSeen).where(eq(rankSeen.id, row.id)).run()
   }
+}
+
+/** An account that gets another name is asked for again: under the old one OP.GG may know nobody, or somebody else. spec: STAT-030.S10 */
+export function askAnew(tx: Tx, accountId: string, change: { name?: string; tag?: string }): { pastAskedAt?: null } {
+  if (change.name === undefined && change.tag === undefined) return {}
+  const row = tx.select({ name: account.name, tag: account.tag }).from(account).where(eq(account.id, accountId)).get()
+  if (!row || sameRiotId(`${row.name}#${row.tag}`, `${change.name ?? row.name}#${change.tag ?? row.tag}`)) return {}
+  return { pastAskedAt: null }
 }
 
 /** What OP.GG said about this account, the newest year first. spec: STAT-030 */

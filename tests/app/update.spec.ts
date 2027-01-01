@@ -9,10 +9,10 @@ let running: Running[]
 
 /** Stands in for the releases on GitHub. */
 async function startReleases() {
-  const state = { version: null as string | null, broken: false }
+  const state = { version: null as string | null, broken: false, gone: false }
   const { server, url } = await listen((_request, response) => {
     if (state.broken) return response.writeHead(503).end('no')
-    response.writeHead(200).end(JSON.stringify({ version: state.version }))
+    response.writeHead(200).end(JSON.stringify({ version: state.version, gone: state.gone }))
   })
   return Object.assign(state, { url, close: () => server.close() })
 }
@@ -123,4 +123,46 @@ test('@spec SET-024.S1 SET-024.S2 the status bar offers the restart, which waits
   const again = await start()
   await updated(again.page)
   await expect(again.page.getByRole('contentinfo')).toContainText('8 matches stored')
+})
+
+test('@spec SET-024.S6 with the loaded file gone, "Restart" keeps the app open and offers the download again', async () => {
+  releases.version = '9.9.9'
+  releases.gone = true
+  const started = await start()
+  const { app, page } = started
+  await firstKey(page)
+  await page.keyboard.press('Escape')
+  await settings(page)
+  const box = page.locator('.panel.updates')
+  await box.getByRole('button', { name: 'Check now' }).click()
+  const bar = page.getByRole('contentinfo')
+  await bar.getByRole('button', { name: 'Restart' }).click()
+  await expect(bar.getByRole('alert')).toHaveText('The loaded version is gone')
+  expect(await app.evaluate(() => (globalThis as { installed?: number }).installed ?? 0)).toBe(0)
+  await fits(started, 'gone')
+
+  releases.gone = false
+  await bar.getByRole('button', { name: 'Download again' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(bar).toContainText('Version 9.9.9 is ready')
+
+  // The release is taken back: nothing is offered any more.
+  releases.version = null
+  await box.getByRole('button', { name: 'Check now' }).click()
+  await expect(box).toContainText('newest version')
+  await expect(bar.getByRole('button', { name: 'Restart' })).toHaveCount(0)
+})
+
+test('@spec SET-024.S4 the last look is still known after the next start', async () => {
+  const first = await start()
+  await firstKey(first.page)
+  await first.page.keyboard.press('Escape')
+  await settings(first.page)
+  await first.page.locator('.panel.updates').getByRole('button', { name: 'Check now' }).click()
+  await expect(first.page.locator('.panel.updates')).toContainText('Last checked')
+  await running.pop()!.stop()
+
+  const { page } = await start()
+  await settings(page)
+  await expect(page.locator('.panel.updates')).toContainText('Last checked')
 })

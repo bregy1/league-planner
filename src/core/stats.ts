@@ -3,6 +3,7 @@ import { sortBy } from './sort'
 import {
   LANES,
   LENGTHS,
+  type AccountNumbers,
   type Champion,
   type ComparedNumber,
   type Enemy,
@@ -12,6 +13,7 @@ import {
   type Matchup,
   type Measure,
   type Score,
+  type SideBySide,
   type OpponentKind,
   type Situation,
   type SortColumn,
@@ -177,6 +179,41 @@ export function sortGroups(groups: Group[], column: SortColumn, descending: bool
   if (column === 'name') return sortBy(groups, nameOf, descending)
   const usual = sortBy(sortBy(groups, nameOf, false), ({ games }) => games, true)
   return sortBy(usual, (group) => (column === 'last' ? group.last.filter(Boolean).length : group[column]), descending)
+}
+
+/** The most played first, and of two with as many games the first by name. */
+const byGames = (games: Game[]) => sortGroups(groupGames(games, 'champion'), 'games', true, ({ champion }) => champion!.name)
+
+/** A row of "All accounts". Null without a game. `games` is sorted, newest first. spec: STAT-038.S2, STAT-038.S4 */
+export function accountNumbers(games: Game[]): AccountNumbers | null {
+  const newest = games[0]
+  if (!newest) return null
+  const { wins } = add(games)
+  const role = sortGroups(groupGames(games, 'role').filter(({ key }) => key !== ''), 'games', true, ({ key }) => String(ROLES.indexOf(key as Role)))[0]
+  // spec: REAL-002.S3
+  const lengths = new Map(games.map(({ matchId, seconds }) => [matchId, seconds]))
+  return {
+    games: games.length,
+    wins,
+    losses: games.length - wins,
+    winRate: valueOf(games, 'winRate')!,
+    kda: valueOf(games, 'kda')!,
+    role: role ? { role: role.key as Role, share: (100 * role.games) / games.length } : null,
+    champions: byGames(games).slice(0, 3).map(({ champion, games: played }) => ({ champion: champion!, games: played })),
+    seconds: [...lengths.values()].reduce((sum, seconds) => sum + seconds, 0),
+    lastAt: newest.startedAt,
+  }
+}
+
+/** spec: STAT-038.S5 */
+const CHAMPIONS_BY_ACCOUNT = 10
+
+/** The champions played most over all of these games, and what each account did on them. spec: STAT-038.S5 */
+export function championsByAccount(games: Game[]): SideBySide['champions'] {
+  return byGames(games).slice(0, CHAMPIONS_BY_ACCOUNT).map(({ champion, games: played, winRate }) => {
+    const accounts = groupGames(games.filter((game) => game.champion.id === champion!.id), 'account')
+    return { champion: champion!, all: { games: played, winRate }, by: Object.fromEntries(accounts.map((each) => [each.key, { games: each.games, winRate: each.winRate }])) }
+  })
 }
 
 /** spec: STAT-014 */

@@ -54,7 +54,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 
 ### SCR-shell Frame
 - **Purpose:** navigation, whose data, how fresh.
-- **Requirements:** SET-003, SET-005, SET-012, ACC-002 to ACC-011, ACC-014, SCOUT-021, MATCH-013
+- **Requirements:** SET-003, SET-005, SET-012, ACC-002 to ACC-011, ACC-014, SCOUT-021, MATCH-013, ASK-008
 - **States:**
   - **default:** switch between Solo and Team; in Solo account boxes with checkbox, name, rank; every account box has a menu "⋮" with "OP.GG", "League of Graphs", "Live game (Porofessor)" and "Copy links" (ACC-016), on own accounts also to move and remove; status bar with patch, stored matches, sources, last update
   - **a live match:** in Team, above all groups, an entry with "Live", the other team, the number of the game and how far its draft is, and an X that closes it; it opens the draft as it was left and is marked as the current page while that draft is open
@@ -65,7 +65,8 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **waiting for Riot:** remaining waiting time in the status bar
   - **key expired:** notice with key field above every page
   - **offline:** the status bar says so; everything else stays usable
-  - **a newer version has arrived:** the status bar says `update.ready` "Version x is ready" with "Restart"; "Restarting" while the match that is being loaded is stored (SET-024)
+  - **a newer version has arrived:** the status bar says `update.ready` "Version x is ready" with "Restart"; "Restarting" while the match that is being loaded is stored; a version whose release was taken back is not offered any more; when the loaded file is gone, `update.gone` "The loaded version is gone" with "Download again" stands there and the app stays open (SET-024)
+  - **"Restart" while the own AI writes:** a small dialog: its answer would be lost; "Wait" (first choice) or "Restart anyway"; it closes by itself once the answer is there (ASK-008)
   - **many accounts:** from the point where they no longer fit, only the list of accounts scrolls
 - **Notes for design:** moving and removing an account sit in a small menu on the box, so both work by keyboard. The window cannot be narrower than 960, because the table of recent games needs that.
 
@@ -79,11 +80,12 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 
 ### SCR-overview Profile (own)
 - **Purpose:** how am I doing, over all accounts?
-- **Requirements:** STAT-001, STAT-002, STAT-005 to STAT-008, STAT-011, STAT-021, STAT-024, STAT-025, STAT-028, STAT-030, STAT-031, STAT-033 to STAT-037, ACC-009, ACC-015, ACC-017
+- **Requirements:** STAT-001, STAT-002, STAT-005 to STAT-008, STAT-011, STAT-021, STAT-024, STAT-025, STAT-028, STAT-030, STAT-031, STAT-033 to STAT-038, ACC-009, ACC-015, ACC-017
 - **States:**
   - **default, one account:** the period at the top (as on SCR-statistics); on the picture of the most played champion the icon, the name, the level and the region; directly below, the tabs "All", "Solo", "Flex" and, where there are such games, "Ranked 5s" and "Tournament", each with its number of games, which stay at the top while the page scrolls; at the left the best rank with its crest, the other ranks in one line each, wins and losses as the largest number of the page with the win rate beside them, the peak of this season with its day, or with the day since when the app has been watching, "Past seasons" with the last rank of each year and its peak, and the roles; at the right "Champions" (by games or by mastery, eight or all) and the last games. An old rank that counts shows its year, dimmed, here, on the account boxes and on the cards of Teams and Face-off (STAT-033)
   - **default, several accounts:** the same page, slimmer: a symbol in place of the icon, "Combined accounts", "3 of 4 accounts" and their names; no level, no peak and no seasons before; at the left "Ranks" with the highest of each queue and whose it is, "Record" and "Roles"; every box has the yellow mark "Combined, 3 accounts" in its head, which names them; every one of the last games names its account; a name leads to this account alone (STAT-037)
   - **past seasons (STAT-030):** "Asking OP.GG …" while the page is already there; the list; "OP.GG knows no earlier season"; "No answer from OP.GG" with the day of what is there and "Try again"; "Past seasons are not available right now" after an answer the app cannot read
+  - **all accounts (STAT-038):** with more than one account, "Profile | All accounts" stands at the right over the picture. The second one shows "My accounts" with "4 accounts, 3 ticked", and below the tabs a table with one row for each account, those that are not ticked dimmed and below the others, and the yellow row "Combined, 3 accounts" at the end; then "Champions by account", the yellow column "Combined" first. With one account ticked there is no combined row and column. In a queue or period without a game the ranks stay, and the sentence stands below the table. In a small window the columns go in this order: level, KDA and last game; peak in Solo; Flex and main role; most played and time. With more than four accounts ticked a cell of the second table takes two lines there
   - **normals (STAT-034, ACC-017):** the switch "Show normals" in the head of the last games, only in the tab "All"; below it one line: that they count in no statistic, and "Load normals" with the number of games, the minutes and why; "37 of 100 loaded" with a bar and "Stop"; "ranked games come first" while something that counts is loaded; "100 loaded" with "Load 100 more"; "no answer from Riot" with "Try again"; that a valid key is needed. The rows are paler, without the green or red bar, with the mode in a dashed frame; Arena shows the place, "#2"
   - **small window (960 px):** the left column stays, and a game takes two lines, so that none of its numbers is missing
   - **no game in the period:** the ranks stay at the left, the sentence stands at the right
@@ -205,12 +207,13 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-facts Face-off
 - **Purpose:** before the draft: how do we win, with which champions, and against what?
 - **Reached from:** the sidebar, area Team; "Face-off" at a team on SCR-teams and at a match on SCR-match
-- **Requirements:** SCOUT-012, SCOUT-013, SCOUT-020, SCOUT-023, SCOUT-025 to SCOUT-030, SCOUT-033 to SCOUT-036, DRAFT-008, MATCH-013, SCOUT-048, STAT-031 (icon beside each name in the part "Players", both teams), ASK-001 to ASK-008
+- **Requirements:** SCOUT-012, SCOUT-013, SCOUT-020, SCOUT-023, SCOUT-025 to SCOUT-030, SCOUT-033 to SCOUT-036, DRAFT-008, MATCH-013, SCOUT-048, STAT-031 (icon beside each name in the part "Players", both teams), ASK-001 to ASK-008, POOL-012
 - **States:**
   - **the second team has a match to come:** "Set live" in the head
   - **the live match is against a team shown:** "Back to the live match" in the head
   - **default, one team:** on top the own team and a field for a second one, with the team of the next match as a button; below five parts, one at a time: "Players", "What we bring", "Champions", "Facts", "AI analysis"
   - **two teams:** both on top in their colours, the second one with the next match and an X, always in the same size; the second part is "How we win" with a plan for each team, the five lanes, and what each team brings; "Champions" has the win rates of blind picks; "Include our results" at the top
+  - **bad at it:** a champion the player of the app has set to "Bad at it" is named nowhere as theirs to pick, to blind pick, to answer with or to bring in a pair. "Players" keeps it at its place with that word as a label, "Champions" has it at the end of their list with the same numbers, the label in place of "blind pick" or "don't blind", and of the reasons only those that ask for care; the prompt for the AI lists it as not wanted. Where only such a champion would fit ("Pairs that work", a filter of "Champions", a lane), the sentence there says so
   - **one team hidden:** the other one alone over the whole width, with a button that brings the hidden one back
   - **two enemy teams:** as above, with the names of both in place of "we"
   - **abilities not known:** a sentence in place of the plan and of what a team brings, the rest works
@@ -223,15 +226,16 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-player Details of a player
 - **Purpose:** what does this player play, and how well?
 - **Reached from:** a name on SCR-facts and SCR-match, a champion or a fact on SCR-facts; a tab
-- **Requirements:** SCOUT-012.S12, SCOUT-013 to SCOUT-017, SCOUT-023
+- **Requirements:** SCOUT-012.S12, SCOUT-013 to SCOUT-017, SCOUT-023, POOL-012
 - **States:**
   - **default:** in a tab; "Back", which keeps the tab; a head in the colour of the team with the symbol of the role, the name in large letters, the team in a word, and an X, which closes the tab; accounts; the chosen champion with its picture; the table of all champions, at its end those with much mastery and no ranked games; beside it the answers
+  - **bad at it:** among our answers such a champion of the player of the app stands last with that word as a label, and "best" is the first one without it; in the table of all champions it has the label at its place, also without a ranked game
   - **no games yet:** champions by mastery, and a sentence that games follow
 
 ### SCR-profile Profile of a player
 - **Purpose:** who is this player, and what do they play?
 - **Reached from:** a card or a substitute on SCR-teams; a tab
-- **Requirements:** SCOUT-037, STAT-001, STAT-002, STAT-005 to STAT-008, STAT-011, STAT-021, STAT-024, STAT-028, STAT-030, STAT-034 to STAT-037, ACC-017
+- **Requirements:** SCOUT-037, STAT-001, STAT-002, STAT-005 to STAT-008, STAT-011, STAT-021, STAT-024, STAT-028, STAT-030, STAT-034 to STAT-038, ACC-017
 - **States:**
   - **default:** in a tab; as SCR-overview, with "Back", which keeps the tab, an X, which closes it, the name of the player as the title, also with several accounts, which are then called "Combined accounts" below it, and their accounts in the sidebar below the pages of the area Team, each with rank and tick
   - **a champion:** SCR-champion with the numbers of this player, "Back" leads to the profile
@@ -270,11 +274,12 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-synergies Synergies
 - **Purpose:** what goes together, and what answers it?
 - **Reached from:** the sidebar, area Team
-- **Requirements:** SYN-001 to SYN-009, SYN-012, SYN-013
+- **Requirements:** SYN-001 to SYN-009, SYN-012, SYN-013, POOL-012
 - **Mockup:** `mockups/synergies.html`, page "Synergies"
 - **States:**
   - **default:** five parts: strong this patch, champion pairs with the steps of the chosen one beside them, answers to a pair, label rules with what a team should have, our players. The page opens with champion pairs
   - **strong this patch:** five narrow lists side by side, one for each role (three beside each other at 960 px), under "OP" and "Strong", each row with WR, pick and ban, the places won or lost since the patch before, and the name of who of us plays it; a list with more than 15 rows scrolls inside. Below them the ten strongest pairs of two roles. At the top the tick "Only what we play", and the choice of the patch once two are stored; an earlier patch has a label beside the choice
+  - **bad at it:** a champion the player of the app has set to "Bad at it" makes no pair and no answer under "What we can play", and their name does not stand beside it in "Strong this patch"; among all pairs it stays, and "Who of us plays it" has their games with the label. When that leaves a list of ours empty, its sentence says that all of ours have such a champion
   - **strong this patch, new patch with too few games:** a sentence at the top, and the last patch until then
   - **loading:** what is there already, with the number of champions still to come; on "Strong this patch" "6 of 15 loaded" above the pairs
   - **nothing stands out:** a sentence above the list; the ten pairs are there all the same
@@ -310,17 +315,19 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **default:** last four characters of the key with "Replace"; where the data is and what a backup is for, with a button that opens the folder; the own AI; a tick for the page "Statistics"; list of sources with last success, and the last error of those that fail; the buttons to the log file and "Copy for an AI"; "Updates" with the version, the last check and "Check now" (SET-024); notice
   - **checking, loading a version, check failed:** a line below "Check now"; started from the source: a sentence in place of the check
   - **own AI, none connected:** who pays and that nothing is sent without a click; Claude, OpenAI, a program on this PC or "Other", which fills in the address; address, key, "Check and save"; an address without a list of models: a field for the name of the model and "Save without a check"
-  - **own AI connected:** whose it is, address, last four characters of the key, "Replace", "Remove", and the choice of the model, which has no default
-  - **error:** as in SCR-setup; for the own AI in plain words what was refused, and that nothing was stored
+  - **own AI connected:** whose it is, address, last four characters of the key, "Replace", "Remove", and the choice of the model, which has no default; the form for a new key begins with the stored address
+  - **own AI, other address:** a sentence that some makers show their models without a key, so that the first question tests it
+  - **error:** as in SCR-setup; for the own AI in plain words what was refused, and that nothing was stored; a model that was not stored and a removal that did not work are said as well
 
 ### SCR-storage Change storage folder
 - **Purpose:** see the exact new folder and decide what happens to the data.
-- **Requirements:** SET-009, SET-010, SET-011
+- **Requirements:** SET-009, SET-010, SET-011, ASK-008
 - **Reached from:** "Choose another folder" and "Use standard folder", in SCR-settings and next to "Try again" on the message about data that cannot be opened
 - **States:**
   - **free folder:** full path; "Move my data" (first choice), "Start empty there", "Cancel"; hint about cloud folders
   - **folder with data of this app:** full path and when it was last changed; "Use this data", "Cancel"
   - **no data to move** (SET-011): without "Move my data"
+  - **the own AI writes:** a line above the buttons that its answer would be lost; gone once the answer is there (ASK-008)
   - **working:** buttons disabled, "Moving"
   - **done or failed:** the dialog closes, SCR-settings says what happened
 

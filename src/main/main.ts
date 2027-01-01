@@ -46,7 +46,7 @@ import { createSync } from './sync'
 import { createTeamLoad } from './teamLoad'
 import { allLinks, linkOf } from '../core/links'
 import { createTeamService, type TeamService } from './teamService'
-import { createUpdates, githubUpdater, testUpdater } from './update'
+import { checkedFile, createUpdates, githubUpdater, testUpdater } from './update'
 
 const RIOT_PAGE = 'https://developer.riotgames.com/'
 const SOURCE_PAGES = { opgg: 'https://op.gg/', lolalytics: 'https://lolalytics.com/' }
@@ -140,6 +140,8 @@ interface OpenData {
   folder: string
   service: Core
   pictures: ReturnType<typeof createPictures>
+  /** spec: ASK-008.S7 */
+  isWriting(): boolean
   /** spec: SET-024.S2 — finishes the match that is being loaded and begins no further one, until `resume`. */
   finish(): Promise<unknown>
   resume(): void
@@ -281,7 +283,7 @@ function start() {
       teams: (await store.teams.list()).length,
     })
     const labels = createLabels({ store, clock, shipped: KITS })
-    const { stop: stopAsking, ...ask } = createAsk({ store, labels, clock, ai, changed })
+    const { stop: stopAsking, isWriting, ...ask } = createAsk({ store, labels, clock, ai, changed })
     const strengths = createStrengths({ store, riot, killLoad, select: own.select, clock })
     const service = { ...own, ...strengths, ...teams, ...matches, ...reality, ...labels, ...ask, ...createSynergies({ store, counterLoad, teamLoad, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
     // spec: DRAFT-016 — the damage of the matches that were stored before is counted in small steps, so that nothing waits.
@@ -321,6 +323,7 @@ function start() {
       folder,
       service,
       pictures,
+      isWriting,
       finish: () => Promise.all([sync.finish(), teamLoad.finish(), results.finish(), killLoad.finish()]),
       resume() {
         sync.resume()
@@ -405,6 +408,7 @@ function start() {
     failed: (error) => logError('updater', error),
     loaded: () => logStep('updater', 'done'),
     now: Date.now,
+    checked: checkedFile(join(home, 'update.json'), (error) => logError('updater', error)),
   })
   app.on('will-quit', () => {
     closeLog()
@@ -433,8 +437,8 @@ function start() {
   handle('getState', nothing, async (): Promise<AppState> => {
     await ready
     if (!data) return { kind: 'dataProblem', ...failure, standard: location.read() === home, locale: app.getSystemLocale() }
-    const { folder, service } = data
-    return { ...(await track(service.getState())), storage: { folder, standard: sameFolder(folder, home) }, crashed: crashToTell(), update: updates.state() }
+    const { folder, service, isWriting } = data
+    return { ...(await track(service.getState())), storage: { folder, standard: sameFolder(folder, home) }, crashed: crashToTell(), update: updates.state(), aiWriting: isWriting() }
   })
   // Not waited for, so that the call does not last as long as the download. spec: SET-024.S4
   handle('checkForUpdate', nothing, () => void updates.check())
@@ -526,6 +530,7 @@ function start() {
   handleData('getSeasons', z.tuple([profileInputs.of]), (service, of) => service.getSeasons(of))
   handleData('loadPastRanks', z.tuple([id, z.boolean()]), (service, ...input) => service.loadPastRanks(...input))
   handleData('getOverview', z.tuple([filters, positive, profileInputs.of, z.boolean()]), (service, ...input) => service.getOverview(...input))
+  handleData('getSideBySide', z.tuple([filters, profileInputs.of]), (service, ...input) => service.getSideBySide(...input))
   handleData('loadNormals', z.tuple([profileInputs.of]), (service, of) => service.loadNormals(of))
   handleData('stopNormals', z.tuple([profileInputs.of]), (service, of) => service.stopNormals(of))
   handleData('getStrengths', strengthInputs.ofPage, (service, ...input) => service.getStrengths(...input))

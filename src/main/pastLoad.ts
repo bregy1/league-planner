@@ -1,4 +1,4 @@
-import type { PastState } from '../core/seen'
+import { settledAt, type PastState } from '../core/seen'
 import type { Problem } from '../core/types'
 import type { AccountRow, Store } from '../data/store'
 import { SourceError } from '../sources/http'
@@ -32,18 +32,25 @@ export function createPastLoad({ store, opgg, clock, changed }: Parts) {
 
   const accountOf = async (id: string) => (await store.allAccounts()).find((account) => account.id === id)
 
-  /** After a failure not before the next day, and never while OP.GG refuses. */
-  async function isDue(account: AccountRow): Promise<boolean> {
-    if ((await silentSources(store, clock)).has('opgg')) return false
+  /** spec: STAT-030.S8 */
+  const isResting = async () => (await silentSources(store, clock)).has('opgg')
+
+  /** After a failure not before the next day, and never while OP.GG refuses, whoever asks. */
+  async function isDue(account: AccountRow, again = false): Promise<boolean> {
+    if (await isResting()) return false
     const { pastAskedAt } = account
-    return pastAskedAt === null || clock.now() - pastAskedAt >= (hasFailed(account) ? DAY : OLD)
+    if (again || pastAskedAt === null) return true
+    const now = clock.now()
+    // spec: STAT-030.S9
+    if (pastAskedAt < settledAt(now) && now >= settledAt(now)) return true
+    return now - pastAskedAt >= (hasFailed(account) ? DAY : OLD)
   }
 
   async function ask({ id, again }: { id: string; again: boolean }): Promise<void> {
     const account = await accountOf(id)
     // Riot does not know this name any more, so it may be that of somebody else.
     if (!account || account.notFound) return
-    if (!again && !(await isDue(account))) return
+    if (!(await isDue(account, again))) return
     const askedAt = clock.now()
     // Counts from now on, even if the app is closed before the answer is there.
     await store.changeAccount(id, { pastAskedAt: askedAt }, askedAt)
@@ -89,7 +96,7 @@ export function createPastLoad({ store, opgg, clock, changed }: Parts) {
     async open(id: string, again: boolean): Promise<void> {
       const account = await accountOf(id)
       if (!account || account.notFound || stop.signal.aborted || waiting.some((each) => each.id === id)) return
-      if (!again && !(await isDue(account))) return
+      if (!(await isDue(account, again))) return
       // Somebody may have asked for the same one during these looks.
       if (waiting.some((each) => each.id === id)) return
       waiting.push({ id, again })
@@ -105,7 +112,9 @@ export function createPastLoad({ store, opgg, clock, changed }: Parts) {
         return problems.has(id) || hasFailed(account) ? 'failed' : 'known'
       }
       const now = state()
-      // Never asked: the page is just about to do it, unless OP.GG refused somebody else a short time ago.
+      const isOpen = now === 'failed' || (now === 'known' && loadedAt === null)
+      if (isOpen && (await isResting())) return { state: 'resting', loadedAt }
+      // Never asked: the page is just about to do it.
       if (now === 'known' && loadedAt === null) return { state: (await isDue(account)) ? 'asking' : 'failed', loadedAt }
       return { state: now, loadedAt }
     },

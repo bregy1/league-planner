@@ -1,6 +1,7 @@
 // The own profile (SCR-overview): one account, and several of them together.
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import type { FakePlayer, GameOptions } from '../fakeRiot'
+import { showStatistics } from './helpers'
 import { withGames } from './seed'
 import { champions, choosePeriod, chosenQueue, cutOff, openSolo, queueTab, record, resize, say, shoot, showGerman, TEXTS, wonLost } from './teamSeed'
 
@@ -21,8 +22,7 @@ async function fits(app: ElectronApplication, page: Page, name: string) {
   for (const [width, height] of [[960, 700], [1366, 768], [1920, 1080]] as const) {
     await resize(app, width, height)
     await page.waitForTimeout(150)
-    // A long champion name in a table is shortened on purpose.
-    expect.soft((await cutOff(page)).filter((each) => each !== 'cut: Nunu & Willump'), `${name} at ${width}`).toEqual([])
+    expect.soft(await cutOff(page), `${name} at ${width}`).toEqual([])
     if (process.env.LTP_SHOTS) await page.screenshot({ path: `${process.env.LTP_SHOTS}/${name}-${width}.png` })
   }
   await shoot(app, page, name)
@@ -96,6 +96,7 @@ test('@spec STAT-035.S1 STAT-035.S2 STAT-035.S3 STAT-035.S4 STAT-036.S1 STAT-036
   // The other pages of the own accounts go along, and this one with them.
   await listed(page).first().click()
   await expect(main(page).getByLabel(say('filter.queue'), { exact: true }).filter({ visible: true })).toHaveValue('solo')
+  await showStatistics(page)
   await openSolo(page, 'Statistics')
   await expect(main(page).getByLabel(say('filter.queue'), { exact: true }).filter({ visible: true })).toHaveValue('solo')
   await main(page).getByLabel(say('filter.queue'), { exact: true }).filter({ visible: true }).selectOption('flex')
@@ -126,7 +127,7 @@ test('@spec STAT-037.S1 STAT-037.S2 STAT-037.S3 STAT-037.S4 STAT-037.S5 STAT-037
   const mark = say('profile.combined.mark', { n: 3 })
   await expect(head).toContainText(say('profile.combined'))
   await expect(head).toContainText(say('profile.combined.of', { n: 3, all: 3 }))
-  await expect(head.getByRole('button')).toHaveText(['Birke', 'Rowan', 'Holunder'])
+  await expect(head.locator('.onlyAccount')).toHaveText(['Birke', 'Rowan', 'Holunder'])
   // Nothing that only one account has.
   await expect(head.locator('.level')).toHaveCount(0)
   await expect(head.getByRole('img')).toHaveCount(0)
@@ -164,7 +165,7 @@ test('@spec STAT-037.S1 STAT-037.S2 STAT-037.S3 STAT-037.S4 STAT-037.S5 STAT-037
   // With two of three.
   await ticks(page).nth(2).uncheck()
   await expect(head).toContainText(say('profile.combined.of', { n: 2, all: 3 }))
-  await expect(head.getByRole('button')).toHaveText(['Birke', 'Rowan'])
+  await expect(head.locator('.onlyAccount')).toHaveText(['Birke', 'Rowan'])
   await expect(box(page, 'stat.record').getByRole('button')).toHaveText(say('profile.combined.mark', { n: 2 }))
 
   // A name leads to this account alone, and "All" back.
@@ -226,7 +227,7 @@ test('@spec STAT-011.S1 STAT-011.S3 STAT-011.S4 STAT-011.S5 STAT-011.S6 STAT-011
   await expect(champions(page).getByRole('button', { name: /^All / })).toHaveCount(0)
   await queueTab(page, 'All').click()
   // It stays while the app is open.
-  await openSolo(page, 'Statistics')
+  await openSolo(page, 'Champion pool')
   await openSolo(page, 'Profile')
   await expect(inBox(say('stat.mastery'))).toHaveAttribute('aria-pressed', 'true')
   await expect(listed(page).first()).toHaveText('Lee Sin')
@@ -245,5 +246,18 @@ test('@spec STAT-035.S5 STAT-037.S2 without a rank the page says so, and a perio
   await expect(main(page)).toContainText(say('stat.empty.filtered'))
   await expect(box(page, 'profile.ranks')).toContainText('Gold III')
   await expect(record(page)).toHaveCount(0)
+  await stop()
+})
+
+test('@spec STAT-005.S1 STAT-011.S1 the longest champion name and the longest numbers have room at every width', async () => {
+  const longest: GameOptions = { role: 'MIDDLE', championId: 20, against: { MIDDLE: 20 }, kills: 12, deaths: 11, assists: 14, gold: -1234 }
+  const { app, page, stop } = await withGames(Array.from({ length: 26 }, (_, i) => ({ ...longest, queue: i % 2 ? FLEX : SOLO })), ['Birke', 'Zwerg'])
+  const name = games(page).locator('tbody tr').first().locator('[data-column="champion"]')
+  await expect(name).toContainText('Nunu & Willump')
+  for (const width of [960, 1024, 1100, 1200, 1280, 1366, 1500, 1600, 1920]) {
+    await resize(app, width, 768)
+    await page.waitForTimeout(100)
+    expect.soft(await cutOff(page), `at ${width}`).toEqual([])
+  }
   await stop()
 })

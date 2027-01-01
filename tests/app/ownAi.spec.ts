@@ -2,7 +2,7 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import type { ServerResponse } from 'node:http'
-import { allFiles, connect, launch, listen, newFolder, startFakeRiot } from './helpers'
+import { allFiles, connect, launch, listen, newFolder, startFakeRiot, type Running } from './helpers'
 import { cutOff, openAnalysis, openPart, resize, say, seedTeams, shoot, showGerman, TEXTS, withSeed, type SeedTeam } from './teamSeed'
 
 const KEY = 'invented-key-of-the-tests-7f3a'
@@ -113,6 +113,13 @@ test('@spec ASK-007.S1 ASK-007.S2 ASK-007.S3 ASK-007.S4 ASK-007.S5 ASK-007.S6 an
   await expect(save).toBeDisabled()
   await look(app, page, 'own-ai-empty')
 
+  // Where the list may be public, it says what tests the key. OpenRouter is tested by the app.
+  await address.fill('https://ai.example.com/v1')
+  await expect(own).toContainText(say('ownAi.key.open'))
+  await look(app, page, 'own-ai-other')
+  await address.fill('https://openrouter.ai/api/v1')
+  await expect(own).not.toContainText(say('ownAi.key.open'))
+
   // Only https, but for this PC.
   await address.fill('http://ai.example.com/v1')
   await key.fill(KEY)
@@ -141,8 +148,17 @@ test('@spec ASK-007.S1 ASK-007.S2 ASK-007.S3 ASK-007.S4 ASK-007.S5 ASK-007.S6 an
   await expect(own).toContainText('typed-model')
   await expect(own).toContainText('key ends with 0000')
 
-  // Replaced: the list is offered, and no model is chosen for the player.
+  // spec: ASK-007.S3 — the form begins with the stored address, so that a new key goes to no other maker.
+  const maker = (name: string) => own.getByRole('button', { name: say(`ownAi.maker.${name}`), exact: true })
   await press(page, 'settings.key.replace')
+  await expect(address).toHaveValue(`${ai.url}/bare`)
+  await expect(maker('local')).toHaveAttribute('aria-pressed', 'true')
+  await expect(key).toHaveValue('')
+  await press(page, 'settings.key.cancel')
+  await press(page, 'ownAi.remove')
+  await expect(own.getByRole('status')).toHaveText(say('ownAi.removed'))
+
+  // The list is offered, and no model is chosen for the player.
   await address.fill(`${ai.url}/v1/`)
   await key.fill(KEY)
   await save.click()
@@ -164,12 +180,28 @@ test('@spec ASK-007.S1 ASK-007.S2 ASK-007.S3 ASK-007.S4 ASK-007.S5 ASK-007.S6 an
   expect(files()).toHaveLength(1)
   expect(readFileSync(files()[0]!).includes(KEY)).toBe(false)
 
+  // Replaced with the address as it stands there: the new key goes to the same place.
+  await press(page, 'settings.key.replace')
+  await expect(address).toHaveValue(`${ai.url}/v1`)
+  await key.fill(KEY)
+  ai.asked.length = 0
+  await save.click()
+  await expect(own.getByRole('status')).toHaveText(say('ownAi.saved.model'))
+  expect(ai.asked).toMatchObject([{ path: '/v1/models', authorization: `Bearer ${KEY}` }])
+  await model.selectOption('big-model')
+  await expect(own.getByRole('status')).toContainText('big-model is ready.')
+
   // Without encryption nothing is stored, and what was there stays.
   await app.evaluate(({ safeStorage }) => {
     safeStorage.isEncryptionAvailable = () => false
   })
+  await model.selectOption('small-model')
+  await expect(own.getByRole('alert')).toHaveText(say('ownAi.problem.notStored'))
+  await expect(own.getByRole('status')).toHaveText('')
+  await expect(model).toHaveValue('big-model')
+  await look(app, page, 'own-ai-not-stored')
   await press(page, 'settings.key.replace')
-  await address.fill(`${ai.url}/v1`)
+  await expect(own.getByRole('alert')).toHaveCount(0)
   await key.fill(KEY)
   await save.click()
   await expect(own.getByRole('alert')).toHaveText(say('ownAi.problem.notStored'))
@@ -178,8 +210,30 @@ test('@spec ASK-007.S1 ASK-007.S2 ASK-007.S3 ASK-007.S4 ASK-007.S5 ASK-007.S6 an
   })
   await press(page, 'settings.key.cancel')
 
+  // Another program holds the file: it is still there, and the page does not claim otherwise.
+  const holdFile = (held: boolean) =>
+    app.evaluate((_electron, held) => {
+      const fs = process.getBuiltinModule('node:fs')
+      const world = globalThis as { remove?: typeof fs.rmSync }
+      const remove = (world.remove ??= fs.rmSync)
+      fs.rmSync = (path, options) => {
+        if (held && String(path).endsWith('own-ai.bin')) throw Object.assign(new Error('A fault made by the test'), { code: 'EPERM' })
+        remove(path, options)
+      }
+      process.getBuiltinModule('node:module').syncBuiltinESMExports()
+    }, held)
+  await holdFile(true)
+  await press(page, 'ownAi.remove')
+  await expect(own.getByRole('alert')).toHaveText(say('ownAi.notRemoved'))
+  await expect(own.getByRole('status')).toHaveText('')
+  await expect(own).toContainText('key ends with 7f3a')
+  expect(files()).toHaveLength(1)
+  await look(app, page, 'own-ai-not-removed')
+  await holdFile(false)
+
   await press(page, 'ownAi.remove')
   await expect(own.getByRole('status')).toHaveText(say('ownAi.removed'))
+  await expect(own.getByRole('alert')).toHaveCount(0)
   await expect(address).toBeVisible()
   await expect(own).not.toContainText('7f3a')
   expect(files()).toEqual([])
@@ -316,4 +370,87 @@ test('@spec ASK-008.S1 ASK-008.S2 ASK-008.S3 ASK-008.S4 ASK-008.S5 ASK-008.S6 th
   await expect(page.locator('.ask-error')).toContainText(de['ai.problem.limit']!)
   await look(app, page, 'ask-failed-de')
   await stop()
+})
+
+test('@spec ASK-008.S7 a change of the folder and a restart say first that the answer would be lost', async () => {
+  test.setTimeout(240_000)
+  const releases = await listen((_request, response) => response.writeHead(200).end(JSON.stringify({ version: '1.2.0' })))
+  const first = await withSeed((folder, riot) => seedTeams(folder, riot, [OURS, THEIRS]))
+  await first.app.close()
+  const { app, page, stop }: Running = await launch(first.folder, first.riot.url, { LTP_UPDATE_URL: releases.url })
+  const main = page.getByRole('main')
+  const bar = page.getByRole('contentinfo')
+  const [restart, storage] = [page.getByRole('dialog', { name: /^Restart/ }), page.getByRole('dialog', { name: say('storage.title') })]
+  const installed = () => app.evaluate(() => (globalThis as { installed?: number }).installed ?? 0)
+  const target = newFolder()
+  await app.evaluate(({ dialog }, path) => {
+    dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [path] })) as typeof dialog.showOpenDialog
+  }, target)
+
+  await settings(page)
+  await section(page).getByLabel(say('ownAi.address')).fill(`${ai.url}/v1`)
+  await section(page).getByLabel(say('ownAi.key')).fill(KEY)
+  await press(page, 'setup.key.submit')
+  await section(page).getByRole('combobox', { name: say('ownAi.model') }).selectOption('big-model')
+  await page.locator('.panel.updates').getByRole('button', { name: say('update.check') }).click()
+  await expect(bar).toContainText('Version 1.2.0 is ready')
+  // Nothing is written: nothing is asked about the folder.
+  await page.getByRole('button', { name: say('storage.choose') }).click()
+  await expect(storage).toBeVisible()
+  await expect(storage).not.toContainText(say('ai.stillWriting'))
+  await storage.getByRole('button', { name: say('storage.cancel') }).click()
+
+  // "Restart": the player waits, and the answer is stored.
+  await openAnalysis(page, 'ai', 'Alpenfalken')
+  await mine(page).click()
+  await expect(main.locator('.ask-writing')).toBeVisible()
+  const button = bar.getByRole('button', { name: say('update.restart'), exact: true })
+  await button.focus()
+  await page.keyboard.press('Enter')
+  await expect(restart).toContainText(say('ai.stillWriting'))
+  await look(app, page, 'restart-writing')
+  // The key that opened it does not go on by itself.
+  await page.keyboard.press('Enter')
+  await expect(restart).toHaveCount(0)
+  await expect(button).toBeFocused()
+  await expect(main.locator('.ask-writing')).toBeVisible()
+  // The question closes when there is nothing to lose any more.
+  await button.click()
+  await expect(restart).toBeVisible()
+  await ai.write(written())
+  await expect(restart).toHaveCount(0)
+  await expect(main.locator('.ask-summary')).toContainText('Granitkopf is the carry.')
+  expect(await installed()).toBe(0)
+
+  // The folder: the same is said, and goes when the AI is done.
+  await page.getByRole('button', { name: say('ask.new'), exact: true }).click()
+  await mine(page).click()
+  await expect(main.locator('.ask-writing')).toBeVisible()
+  await settings(page)
+  await page.getByRole('button', { name: say('storage.choose') }).click()
+  await expect(storage).toContainText(say('ai.stillWriting'))
+  await look(app, page, 'folder-writing')
+  await ai.write(written({ ...ANSWER, summary: 'The second one.' }))
+  await expect(storage).not.toContainText(say('ai.stillWriting'))
+  await storage.getByRole('button', { name: say('storage.move') }).click()
+  await expect(page.getByText(say('storage.done.move'))).toBeVisible()
+  await openAnalysis(page, 'ai', 'Alpenfalken')
+  await expect(main.locator('.ask-summary')).toContainText('The second one.')
+
+  // Who goes on loses only this answer.
+  await page.getByRole('button', { name: say('ask.new'), exact: true }).click()
+  await mine(page).click()
+  await expect(main.locator('.ask-writing')).toBeVisible()
+  await showGerman(app, page)
+  const de = TEXTS.de
+  await bar.getByRole('button', { name: de['update.restart'], exact: true }).click()
+  const german = page.getByRole('dialog', { name: /^Neustart/ })
+  await expect(german).toContainText(de['ai.stillWriting']!)
+  await look(app, page, 'restart-writing-de')
+  expect(await installed()).toBe(0)
+  await german.getByRole('button', { name: de['update.restart.now'] }).click()
+  await expect.poll(installed).toBe(1)
+  await stop()
+  first.riot.close()
+  releases.server.close()
 })

@@ -141,10 +141,12 @@ export function Answers({ lane: { them, us }, own, open, their: { champion: enem
       </>
     )
   }
+  // spec: POOL-012.S6
+  const best = answers.find(({ held }) => !held)
   function about(answer: Answer) {
     const games = t('stat.games', count(locale, answer.games))
     if (answer.few) return t('comparison.games.few', { games })
-    if (answer === answers[0]) return t('comparison.answers.best', { games })
+    if (answer === best) return t('comparison.answers.best', { games })
     return answer.tie ? t('comparison.answers.tie', { games }) : games
   }
   return (
@@ -160,11 +162,12 @@ export function Answers({ lane: { them, us }, own, open, their: { champion: enem
           { ...heading(t, 'matchup'), value: ({ matchup }) => matchup },
           { ...heading(t, 'total'), value: ({ total }) => total },
         ]}
+        order={heldLast}
         row={(answer) => (
           <tr key={answer.champion.id}>
             <th scope="row">
               <Named champions={[answer.champion]} attempt={attempt}>
-                {about(answer)}
+                {about(answer)} <HeldMark held={answer.held} />
               </Named>
             </th>
             <td>{decimal(locale, answer.own, 1)}</td>
@@ -230,9 +233,8 @@ export function HelpTable({ rows, who, attempt, locale }: HelpTableProps) {
         <tr key={`${row.role} ${row.champion.id}`}>
           <th scope="row">
             <Named champions={[row.champion]} attempt={attempt}>
-              {who(row)}
+              {who(row)} <HeldMark held={row.held} />
             </Named>
-            <HeldMark held={row.held} />
           </th>
           <td>{t('draft.help.won', { won: wholeNumber(locale, row.wins), n: wholeNumber(locale, row.games) })}</td>
         </tr>

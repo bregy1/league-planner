@@ -4,7 +4,7 @@ import { winRateAt } from './counters'
 import type { Role } from './match'
 import type { Game } from './stats'
 import type { TeamCheck } from './teamCheck'
-import type { PublicState, Champion } from './types'
+import type { PublicState, Champion, Held } from './types'
 
 /** With so many games the own result of a pair counts half. */
 export const SYNERGY_HALF = 2_000
@@ -429,6 +429,8 @@ export interface PairPlayer {
   name: string
   games: number
   wins: number
+  /** The player of the app is bad at it. spec: POOL-012.S6 */
+  held?: Held
 }
 export interface ChosenPair extends PairRow {
   expected: number
@@ -439,6 +441,8 @@ export interface ChosenPair extends PairRow {
   share: number
   chance: number
   answers: AnswerRow[]
+  /** For the answers: ours were asked for, and each has a champion the player of the app is bad at. So none is shown. spec: POOL-012.S7 */
+  onlyBad: boolean
   /** For each of the two: those of us in its role and what they did with it. */
   players: [PairPlayer[], PairPlayer[]]
 }
@@ -455,6 +459,8 @@ export interface PairsQuery {
 export interface PairsPage {
   rows: PairRow[]
   total: number
+  /** Ours were asked for, and each has a champion the player of the app is bad at. So none is shown. spec: POOL-012.S7 */
+  onlyBad: boolean
   /** Every champion that stands in a pair of these roles, by name. */
   champions: Champion[]
   luck: LuckCheck | null
@@ -476,6 +482,8 @@ export interface AnswersPage {
   choices: [Champion[], Champion[]]
   rows: AnswerRow[]
   total: number
+  /** Ours were asked for, and each has a champion the player of the app is bad at. So none is shown. spec: POOL-012.S7 */
+  onlyBad: boolean
   numbers: SynergyNumbers
 }
 

@@ -7,7 +7,7 @@ import type { RegionId } from '../core/regions'
 import { parseRiotId } from '../core/rules'
 import { isDay, type TeamInput, type TeamKind, type TeamMatch } from '../core/team'
 import { removeAnalysesOf } from './ask'
-import { movePast, moveSeen, withRanks, type AccountRow } from './ranks'
+import { askAnew, movePast, moveSeen, withRanks, type AccountRow } from './ranks'
 import { account, accountRank, fixture, mastery, match, matchCourse, matchKills, matchMeasure, matchPlayer, matchRaw, pastRank, rankSeen, syncJob, team, teamAccount, teamPlayer } from './schema'
 
 type Db = ReturnType<typeof drizzle>
@@ -325,7 +325,7 @@ export function createTeamStore(db: Db, changed: () => void, season: () => numbe
         if (!same) tx.insert(account).values(next).run()
         // The sidebar's own update looks after an account that is shown there.
         else if (!isShown(same)) {
-          tx.update(account).set({ ...found, notFound: false, nameCheckedAt: at, updatedAt: at }).where(eq(account.id, same.id)).run()
+          tx.update(account).set({ ...found, ...askAnew(tx, same.id, found), notFound: false, nameCheckedAt: at, updatedAt: at }).where(eq(account.id, same.id)).run()
         }
         if (next.id !== old.id) {
           tx.update(teamAccount).set({ accountId: next.id, updatedAt: at }).where(eq(teamAccount.accountId, old.id)).run()

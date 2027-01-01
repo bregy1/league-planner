@@ -1,10 +1,10 @@
 # AI analysis (`ASK`)
 
-What does an AI make of both teams, without the app having an AI in it?
+What does an AI make of both teams, without the app bringing an AI of its own?
 
 - **Journeys:** J-09 · **Screens:** SCR-facts · **NFRs:** NFR-PRIV-001, NFR-SEC-001, NFR-OFFL-001, NFR-ACC-001, NFR-INTL-001 · **Mockup:** `../design/mockups/ai-analysis.html` · **Notes:** `../../notes/2026-12-29-feedback-matches.md` (section "AI analysis")
 
-The app writes a prompt, the player gives it to any AI they like and pastes the answer. The app itself sends nothing anywhere.
+The app writes a prompt, the player gives it to any AI they like and pastes the answer. Who has an own key for an AI can enter it in the settings and ask from the app with one click (ASK-007, ASK-008); without one, copy and paste stays as it is. There is never an AI for everybody (boss, 2026-12-31).
 
 **What goes into the prompt:** results from Riot's matches that this PC has stored, and the champion labels. **What never does:** names of players, accounts and teams, and any number from OP.GG or Lolalytics or worked out with one, because their terms do not cover handing their numbers to an AI (ADR-0003). The AI reads "their Top", the app puts the name back in.
 
@@ -76,6 +76,6 @@ The app writes a prompt, the player gives it to any AI they like and pastes the 
 
 ## Out of scope
 
-- An AI inside the app, a key for one, or sending by itself (ADR-0005: from v3 on)
+- An AI that comes with the app or is shared, and sending anything without a click (boss, 2026-12-31)
 - Analysis of a finished game (REVW)
 - Whether a pasted text really comes from an AI: the app cannot know

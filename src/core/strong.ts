@@ -98,8 +98,11 @@ export interface StrongPage {
   patch: string | null
   /** The patch of the game, when its ratings are not there yet. `few`: it has too few games for a verdict. spec: SYN-012.S7 */
   waits: { patch: string; few: boolean } | null
-  roles: { role: Role; champions: StrongChampion[] }[]
+  /** `onlyBad`: none is left of ours, because the player of the app is bad at what we play of them. spec: POOL-012.S7 */
+  roles: { role: Role; champions: StrongChampion[]; onlyBad: boolean }[]
   pairs: StrongPair[]
+  /** The same for the pairs. */
+  onlyBadPairs: boolean
   /** The patches the pairs are from, the oldest and the newest. Null without a pair. */
   pairPatches: [string, string] | null
   /** Of the most played champions of the first role: how many have their pairs with the second one. Null for a patch that is over. */

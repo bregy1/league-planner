@@ -5,7 +5,7 @@ import { checkAddress, type OwnAi, type OwnAiInput, type OwnAiResult } from '../
 import { canBeSent, cleanKey, keyEnd } from '../core/rules'
 import { AiError, type AiAnswer, type AiSource } from '../sources/ownAi'
 import { createKeyStore, type Cipher } from './keyStore'
-import { logWord } from './log'
+import { logError, logWord } from './log'
 
 const stored = z.object({ address: z.string(), key: z.string(), model: z.string().nullable(), models: z.array(z.string()) })
 type Stored = z.infer<typeof stored>
@@ -60,15 +60,21 @@ export function createAiStore(file: string, cipher: Cipher, source: AiSource) {
       return isStored ? { ok: true } : { ok: false, reason: 'notStored' }
     },
 
-    /** One of the list of the address. */
-    chooseModel(model: string): void {
+    /** One of the list of the address. False when it was not stored. spec: ASK-007.S5 */
+    chooseModel(model: string): boolean {
       const found = load()
-      if (found?.models.includes(model)) kept.save(JSON.stringify({ ...found, model } satisfies Stored))
+      return found !== null && found.models.includes(model) && kept.save(JSON.stringify({ ...found, model } satisfies Stored))
     },
 
-    /** spec: ASK-007.S3 */
-    removeOwnAi(): void {
-      for (const each of [file, `${file}.new`]) rmSync(each, { force: true })
+    /** False when something of it is still there. spec: ASK-007.S3 */
+    removeOwnAi(): boolean {
+      try {
+        for (const each of [`${file}.new`, file]) rmSync(each, { force: true })
+        return true
+      } catch (error) {
+        logError('key', error)
+        return false
+      }
     },
 
     /** Null until an address and a model are there. spec: ASK-008.S1 */

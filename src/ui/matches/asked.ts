@@ -106,8 +106,7 @@ export function countersOf(page: ComparisonPage, advice: DraftAdvice, { role, ch
   const use = leftOfThem(lane).find((each) => each.champion.id === champion.id)
   if (use) {
     const sure = use.answers.filter(({ few }) => !few)
-    const heldOf = (id: number) => lane.ours.find((each) => each.champion.id === id)?.held
-    return heldLast(sure.map(({ champion, games, own, matchup, known, total }) => ({ champion, games, own, matchup: known ? matchup : null, total, held: heldOf(champion.id) })))
+    return heldLast(sure.map(({ champion, games, own, matchup, known, total, held }) => ({ champion, games, own, matchup: known ? matchup : null, total, held })))
   }
   const options = advice.picks.find((row) => row.role === role)?.options ?? []
   const found = knownOurs(lane)

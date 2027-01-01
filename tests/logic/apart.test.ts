@@ -68,6 +68,7 @@ async function pages(): Promise<unknown> {
   const reads: Record<Exclude<keyof Service, Writes>, () => Promise<unknown>> = {
     getState: () => service.getState(),
     getOverview: () => each(filters, (filter) => service.getOverview(filter, 100)),
+    getSideBySide: () => each(filters, (filter) => service.getSideBySide(filter)),
     getStatistics: () => each(filters, (filter) => each(groupings, (grouping) => service.getStatistics(filter, grouping, 'any', null))),
     getChampion: () => each(champions, ({ id }) => service.getChampion(ALL_GAMES, id, 'lane', 100)),
     getPool: () => service.getPool(),

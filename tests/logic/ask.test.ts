@@ -15,7 +15,7 @@ import { readMatch } from '../../src/sources/riot'
 import { createFakeRiot, type FakePlayer } from '../fakeRiot'
 
 const NONE: Asked = { bans: false, firstPicks: false, winConditions: false, practise: false }
-const EMPTY: PromptData = { patch: '16.24', match: null, teams: { us: [null, null, null, null, null], them: [null, null, null, null, null] }, into: [] }
+const EMPTY: PromptData = { patch: '16.24', match: null, teams: { us: [null, null, null, null, null], them: [null, null, null, null, null] }, into: [], unwanted: null }
 const prompt = (data: Partial<PromptData> = {}, asked = ALL_ASKED, question = '', german = false) => buildPrompt({ ...EMPTY, ...data }, { asked, question, german }, [])
 
 describe('the text of the prompt', () => {
@@ -230,6 +230,32 @@ it('@spec ASK-001.S2 names our results into a champion they play, from 5 games o
   expect(written).not.toContain('into Zed')
 })
 
+it('@spec POOL-012.S6 says which champions our player does not want, and that they are not to be suggested', async () => {
+  const before = await text()
+  expect(before).not.toMatch(/does not want|NOT WANTED/)
+  // Nobody of the team is the player of the app yet, so the marks of the pool are nobody's.
+  for (const id of [YASUO, AHRI]) await store.setPoolStatus(id, 'bad', NOW)
+  expect(await text()).toBe(before)
+  // The player of the app takes the bot lane, with an own account.
+  accounts.set('Murmel', { fake: riot.player('Murmel'), id: await store.addAccount({ name: 'Murmel', tag: 'EUW', region: 'euw1', puuid: 'p-murmel' }, NOW) })
+  await play('Murmel', YASUO, 'BOTTOM', 10, 7)
+  await play('Murmel', JINX, 'BOTTOM', 5, 2)
+  const team = (await store.teams.list()).find(({ id }) => id === own)!
+  const players = team.players.map(({ id, name, role, substitute, accounts }) => ({ id, name, me: false, role, substitute, riotIds: accounts.map(({ name, tag }) => `${name}#${tag}`) }))
+  await store.teams.save({ id: own, kind: 'own', name: '', region: 'euw1', players: [...players, { id: null, name: 'Murmel', me: true, role: 'BOTTOM', substitute: false, riotIds: [] }] }, NOW)
+  const after = await text()
+  // It stays in the data, where it says what was played. Ahri is not even played, and could be suggested all the same.
+  expect(after).toContain('Bot (15 games stored)\n  Yasuo: 10 g, 70%, 10 recent | NOT WANTED\n  Jinx: 5 g, 40%, 5 recent\n')
+  expect(after).toContain('- Never suggest these for our Bot, neither to pick nor to practise: Ahri, Yasuo. The player does not want them.')
+  // The same champions of the others are theirs.
+  expect(after).toMatch(/Ahri: 4 g, 50%, 4 recent\n/)
+  expect(after).toMatch(/Yasuo: 3 g, 33%, 0 recent\n/)
+  expect(after).not.toMatch(/murmel/i)
+  // Parked is no sign of being bad at it.
+  for (const id of [YASUO, AHRI]) await store.setPoolStatus(id, 'parked', NOW)
+  expect(await text()).not.toMatch(/NOT WANTED|does not want/)
+})
+
 it('@spec ASK-001.S3 has the picks, bans and results of the games played, and what is gone', async () => {
   const fixtureId = await store.fixtures.add({ teamId: enemy, date: '2027-01-03', league: 'alpine', withDraft: true, fearless: true }, 'us', NOW)
   expect(await text()).toContain('fearless: a champion picked in an earlier game is gone for both teams. Match in 3 days.\nNo game played yet. No champion is gone.')
@@ -421,10 +447,13 @@ describe('the own AI', () => {
     await ask.askOwnAi(shown)
     expect(sent).toEqual([shown])
     expect((await page()).asking).toEqual({ kind: 'writing', model: 'my-model', since: NOW })
+    // spec: ASK-008.S7
+    expect(ask.isWriting()).toBe(true)
     // What is ticked meanwhile is for the next prompt.
     await ask.setAsk({ ...NONE, bans: true }, 'And Fiora?')
     reply(whole(`Sure.\n${JSON.stringify(good)}`))
     await expect.poll(async () => (await page()).asking).toBeNull()
+    expect(ask.isWriting()).toBe(false)
     expect((await page()).analyses).toMatchObject([{ model: 'my-model', asked: ALL_ASKED, question: '', games: { us: 12, them: 21 }, answer: { summary: good.summary } }])
     // A pasted one has no name of a model.
     await ask.setAsk(ALL_ASKED, '')
@@ -448,6 +477,7 @@ describe('the own AI', () => {
 
   it('@spec ASK-008.S5 says what went wrong, and that nothing came in time', async () => {
     expect((await asked(new AiError('credit'))).asking).toEqual({ kind: 'failed', model: 'my-model', problem: 'credit' })
+    expect(ask.isWriting()).toBe(false)
     expect((await asked(new AiError('unexpected', 'Too odd.'))).asking).toEqual({ kind: 'failed', model: 'my-model', problem: 'unexpected', said: 'Too odd.' })
     await ask.askOwnAi(await text())
     expect((await page()).asking).toMatchObject({ kind: 'writing' })

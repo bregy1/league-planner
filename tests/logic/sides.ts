@@ -2,7 +2,7 @@
 import { adviseDraft } from '../../src/core/advice'
 import { compareTeams, type CompareInput, type ComparePlayer } from '../../src/core/compare'
 import type { StoredValue } from '../../src/core/counters'
-import { playedTogether } from '../../src/core/draft'
+import { playedTogether, withHeld } from '../../src/core/draft'
 import { ROLES, type Role } from '../../src/core/match'
 import type { Game } from '../../src/core/stats'
 import type { Champion } from '../../src/core/types'
@@ -63,9 +63,13 @@ export interface TwoTeams {
   matchups?: [role: Role, own: string, enemy: string, points: number][]
   /** How strong champions are in general, in points. */
   general?: Record<string, number>
+  /** What the player of the app is bad at. */
+  bad?: string[]
 }
+/** Marked as bad at it. */
+export const badAt = (names: string[]) => new Map(names.map((name) => [named(name).id, 'bad' as const]))
 /** Both teams the way the page gets them, together with what the facts need. */
-export function twoTeams({ them = {}, us = {}, gone = [], matchups = [], general = {} }: TwoTeams) {
+export function twoTeams({ them = {}, us = {}, gone = [], matchups = [], general = {}, bad = [] }: TwoTeams) {
   const playing = ROLES.map((role) => ({ role, them: them[role] ?? null, us: us[role] ?? null }))
   const known = {
     values: matchups.map(([role, own, enemy, points]) => value(own, enemy, points, 0, role)),
@@ -82,8 +86,8 @@ export function twoTeams({ them = {}, us = {}, gone = [], matchups = [], general
     ...{ id: 'f', team: { id: 't', name: 'T' }, date: '2027-01-16', league: 'alpine' as const, withDraft: true, fearless: true, lineup: [] },
     games: [{ ...game, number: 1, log: picked }, { ...game, number: 2, log: [] }],
   }
-  const advice = adviseDraft({ ...known, fixture, number: 2, lanes: playing, damage: new Map(), ownResults: true })
-  return { ...found, advice, playing, pairs: playedTogether(playing) }
+  const advice = adviseDraft({ ...known, fixture, number: 2, lanes: playing, damage: new Map(), ownResults: true, held: badAt(bad) })
+  return { ...found, lanes: withHeld(found.lanes, badAt(bad)), advice, playing, pairs: playedTogether(playing) }
 }
 
 /** The same games for a second player of the same side, on another champion. */

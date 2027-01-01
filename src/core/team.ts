@@ -274,6 +274,8 @@ export interface Answer {
   total: number
   /** Less than 2 points behind the best one. */
   tie: boolean
+  /** The player of the app does not want it, so it answers nothing. spec: POOL-012.S6, DRAFT-022.S1 */
+  held?: Held
 }
 
 export interface TheirChampion extends ChampionUse {
@@ -320,6 +322,8 @@ export interface LanePlayer {
 export interface OnlyMastery {
   champion: Champion
   mastery: number
+  /** The player of the app does not want it. spec: POOL-012.S6 */
+  held?: Held
 }
 
 type LaneChoice = Pick<LanePlayer, 'id' | 'name' | 'captain'>

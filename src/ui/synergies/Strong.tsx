@@ -69,13 +69,13 @@ export function Strong({ view, onView, locale, attempt, changes, onCounter }: Pr
       ) : (
         <>
           <div className="strongRoles">
-            {roles.map(({ role, champions }) => (
+            {roles.map(({ role, champions, onlyBad }) => (
               <section key={role} className="panel flush" aria-label={t('syn.strong.role', { role: t(`role.${role}`) })}>
                 <header>
                   <h2>{t(`role.${role}`)}</h2>
                 </header>
                 {champions.length === 0 ? (
-                  <p className="note">{t(strongOurs ? 'syn.strong.role.ours' : 'syn.strong.role.none')}</p>
+                  <p className="note">{t(onlyBad ? 'syn.strong.role.onlyBad' : strongOurs ? 'syn.strong.role.ours' : 'syn.strong.role.none')}</p>
                 ) : (
                   <Champions champions={champions} label={t('syn.strong.role', { role: t(`role.${role}`) })} locale={locale} attempt={attempt} onOpen={(championId) => onCounter(role, championId)} />
                 )}
@@ -176,11 +176,11 @@ function PlayedBy({ names }: { names: string }) {
 /** spec: SYN-012.S3 */
 function StrongPairs({ page, view, onView, locale, attempt }: Pick<Props, 'view' | 'onView' | 'locale' | 'attempt'> & { page: StrongPage }) {
   const { t } = useTranslation()
-  const { pairs, pairPatches, progress } = page
+  const { pairs, onlyBadPairs, pairPatches, progress } = page
   const [first, second] = view.lane.split('+').map((role) => t(`role.${role}`))
   const title = t('syn.strong.pairs', { lane: `${first} + ${second}` })
   const toCome = progress !== null && progress.loaded < progress.wanted
-  const empty = view.strongOurs ? 'syn.strong.pairs.ours' : toCome ? 'syn.strong.pairs.toCome' : progress === null ? 'syn.strong.pairs.notKept' : 'syn.empty.none'
+  const empty = onlyBadPairs ? 'syn.empty.onlyBad' : view.strongOurs ? 'syn.strong.pairs.ours' : toCome ? 'syn.strong.pairs.toCome' : progress === null ? 'syn.strong.pairs.notKept' : 'syn.empty.none'
   return (
     <section className="panel flush strongPairs" aria-label={title}>
       <header>

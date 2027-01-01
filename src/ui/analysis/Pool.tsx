@@ -4,6 +4,7 @@ import type { AnalysisPage, Playable, PlayerPool } from '../../core/analysis'
 import { CARE, type EarlyReason } from '../../core/reasons'
 import { BlindTable } from '../BlindTable'
 import { Portrait } from '../Champion'
+import { HeldMark } from '../HeldMark'
 import { counteredShare, points, record } from '../matches/words'
 import { RoleSymbol } from '../RoleSymbol'
 import { PlayerSmurfLabel } from '../Smurf'
@@ -33,7 +34,7 @@ export function Pool({ page, team: chosen, onTeam, filter, onFilter, onOpen, att
   const words = useTeamWords(page.teams)
   const isAlone = page.teams.length === 1
   const team = isAlone ? 0 : chosen
-  const { pool, pairs, blind } = page.teams[team]!
+  const { pool, pairs, onlyBadPairs, blind } = page.teams[team]!
   const foe = page.teams[1 - team]
   const order = !foe ? t('can.order.alone') : foe.own ? t('can.order.us') : t('can.order', { name: foe.name })
   return (
@@ -70,7 +71,7 @@ export function Pool({ page, team: chosen, onTeam, filter, onFilter, onOpen, att
           <small>{t('pairs.about')}</small>
         </header>
         {pairs.length === 0 ? (
-          <p className="an-none">{t('pairs.none')}</p>
+          <p className="an-none">{t(onlyBadPairs ? 'pairs.onlyBad' : 'pairs.none')}</p>
         ) : (
           <ul className="an-pairs">
             {pairs.map(({ champions, players, games, wins }) => (
@@ -105,13 +106,15 @@ function Champions({ each: { role, player, smurf, champions }, team, foe, filter
   const { t } = useTranslation()
   const isShown = {
     all: () => true,
-    blind: ({ word }: Playable) => word === 'blind',
+    blind: ({ word }: Pick<Playable, 'word'>) => word === 'blind',
     // spec: SCOUT-029.S8
-    answer: ({ word, answers }: Playable) => (foe ? answers.length > 0 : word === 'wait'),
+    answer: ({ word, answers }: Pick<Playable, 'word' | 'answers'>) => (foe ? answers.length > 0 : word === 'wait'),
   }[filter]
   const shown = champions.filter(isShown)
   const isKnown = champions.some((each) => each.value !== null && chanceOf(each) !== null)
-  const none = champions.length === 0 ? t('can.none') : filter === 'answer' ? t(foe ? 'can.none.answer' : 'can.none.wait', { name: foe }) : t(isKnown ? 'can.none.blind' : 'can.none.unknown')
+  // spec: POOL-012.S7
+  const onlyBad = champions.some(({ unheld }) => unheld && isShown(unheld))
+  const none = champions.length === 0 ? t('can.none') : onlyBad ? t('can.none.onlyBad') : filter === 'answer' ? t(foe ? 'can.none.answer' : 'can.none.wait', { name: foe }) : t(isKnown ? 'can.none.blind' : 'can.none.unknown')
   return (
     <section data-role={role}>
       <header>
@@ -142,7 +145,7 @@ interface OneProps extends Pick<Props, 'filter' | 'attempt' | 'locale'> {
 }
 /** One champion, and why. spec: SCOUT-029.S2 to SCOUT-029.S4, SCOUT-029.S8, SCOUT-029.S9 */
 function One({ champion: each, player, foe, filter, attempt, locale }: OneProps) {
-  const { champion, games, wins, value, word, blind, answers, reasons } = each
+  const { champion, games, wins, value, word, blind, answers, reasons, held } = each
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const id = useId()
@@ -165,6 +168,8 @@ function One({ champion: each, player, foe, filter, attempt, locale }: OneProps)
           <span className="played">
             <small>{t(value === null ? 'can.few' : 'stat.games', count(locale, games))}</small>
             {!isAnswer && word && <span className={`an-pick ${word}`}>{t(`can.${word}`)}</span>}
+            {/* spec: POOL-012.S6 */}
+            <HeldMark held={held} />
           </span>
           {isAnswer && (
             <small>
@@ -188,13 +193,18 @@ function One({ champion: each, player, foe, filter, attempt, locale }: OneProps)
       </button>
       {open && (
         <div id={id} className="why">
-          <ul>
-            {reasons.map((reason) => (
-              <li key={reason.kind} className={CARE.includes(reason.kind) ? 'care' : undefined}>
-                {text(reason)}
-              </li>
-            ))}
-          </ul>
+          {reasons.length > 0 ? (
+            <ul>
+              {reasons.map((reason) => (
+                <li key={reason.kind} className={CARE.includes(reason.kind) ? 'care' : undefined}>
+                  {text(reason)}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            // Nothing is said for what the player does not want. spec: POOL-012.S6
+            <p>{record(t, locale, { games, wins })}</p>
+          )}
           {value !== null && chance !== null && <p>{t(blind.foe === null ? 'can.blind.general' : blind.general === null ? 'can.blind.foe' : 'can.blind.both', shares)} {t('can.blind.games', count(locale, blind.games))}</p>}
         </div>
       )}
