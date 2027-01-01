@@ -6,7 +6,7 @@ import type { TeamCheck } from './teamCheck'
 import type { Labelled, NameProblem } from './labels'
 import type { Mode, QueueName, RankQueue, Role } from './match'
 import type { RegionId } from './regions'
-import type { PastState, RankHistory } from './seen'
+import type { PastPeak, PastState, RankHistory } from './seen'
 import type { AnalysisPage, TeamChoices } from './analysis'
 import type { Asked, AskPage, ReadResult } from './ask'
 import type { OwnAi, OwnAiInput, OwnAiResult } from './ownAi'
@@ -296,6 +296,12 @@ interface OfTicked {
   history?: RankHistory
   /** Of the same account, and only while Riot knows it. spec: STAT-030 */
   past?: PastState
+  /** The match history. Without a counted game it can still have normals. spec: STAT-034.S6 */
+  recent: RecentGame[]
+  /** How many games it has. More than are counted with the normals. */
+  listed: number
+  /** How far the normals are, when they were asked for. spec: ACC-017 */
+  normals?: NormalsState
 }
 
 export type Overview = OfTicked &
@@ -313,11 +319,6 @@ export type Overview = OfTicked &
         unplayed: Champion[]
         /** Only what was played, the most played first. spec: STAT-035.S4 */
         roles: Group[]
-        recent: RecentGame[]
-        /** How many games the match history has. More than `games` with the normals. */
-        listed: number
-        /** How far the normals are, when they were asked for. spec: ACC-017 */
-        normals?: NormalsState
       })
   )
 
@@ -338,6 +339,39 @@ export interface NormalsState {
   doneAt: number | null
   /** What can be loaded next: how many games at most, and how long that takes, in milliseconds. Null when Riot has no more. */
   next: { games: number; ms: number } | null
+}
+
+/** What the games of an account add up to, or those of several together. spec: STAT-038.S2, STAT-038.S4 */
+export interface AccountNumbers {
+  games: number
+  wins: number
+  losses: number
+  winRate: number
+  kda: number
+  /** The one played most, and its share of the games in percent. Null when no game has one. */
+  role: { role: Role; share: number } | null
+  /** The three played most. */
+  champions: { champion: Champion; games: number }[]
+  /** In the game. One that several of these accounts played counts once. spec: REAL-002.S3 */
+  seconds: number
+  lastAt: number
+}
+
+/** All accounts of a player, one below the other. spec: STAT-038 */
+export interface SideBySide {
+  /** In the order of the sidebar, also those that are not ticked. */
+  rows: {
+    id: string
+    /** Of this season in Solo, and since when the app has been watching if nothing else is known. */
+    peak: PastPeak | null
+    since: number | null
+    /** Null without a game. */
+    numbers: AccountNumbers | null
+  }[]
+  /** The ticked ones together. */
+  combined: AccountNumbers | null
+  /** The ten that the ticked ones played most, and by the ID of an account what it did on them. spec: STAT-038.S5 */
+  champions: { champion: Champion; all: Pick<Group, 'games' | 'winRate'>; by: Record<string, Pick<Group, 'games' | 'winRate'>> }[]
 }
 
 export type Statistics =
@@ -704,6 +738,8 @@ export interface Api {
   /** The role is not used: this page does not show it (STAT-007.S5). `of`: the profile of this player instead of the own accounts. */
   /** `normals`: the match history lists them as well. spec: STAT-034 */
   getOverview(filters: Filters, recentGames: number, of?: ProfileChoice, normals?: boolean): Promise<Overview>
+  /** Like `getOverview`, also for the accounts that are not ticked. spec: STAT-038 */
+  getSideBySide(filters: Filters, of?: ProfileChoice): Promise<SideBySide>
   /** The newest of each ticked account, or more of them. spec: ACC-017 */
   loadNormals(of?: ProfileChoice): Promise<void>
   /** What is loaded stays. spec: ACC-017.S2 */

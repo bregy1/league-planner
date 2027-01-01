@@ -128,7 +128,7 @@ test('@spec STAT-037.S1 STAT-037.S2 STAT-037.S3 STAT-037.S4 STAT-037.S5 STAT-037
   const mark = say('profile.combined.mark', { n: 3 })
   await expect(head).toContainText(say('profile.combined'))
   await expect(head).toContainText(say('profile.combined.of', { n: 3, all: 3 }))
-  await expect(head.getByRole('button')).toHaveText(['Birke', 'Rowan', 'Holunder'])
+  await expect(head.locator('.onlyAccount')).toHaveText(['Birke', 'Rowan', 'Holunder'])
   // Nothing that only one account has.
   await expect(head.locator('.level')).toHaveCount(0)
   await expect(head.getByRole('img')).toHaveCount(0)
@@ -166,7 +166,7 @@ test('@spec STAT-037.S1 STAT-037.S2 STAT-037.S3 STAT-037.S4 STAT-037.S5 STAT-037
   // With two of three.
   await ticks(page).nth(2).uncheck()
   await expect(head).toContainText(say('profile.combined.of', { n: 2, all: 3 }))
-  await expect(head.getByRole('button')).toHaveText(['Birke', 'Rowan'])
+  await expect(head.locator('.onlyAccount')).toHaveText(['Birke', 'Rowan'])
   await expect(box(page, 'stat.record').getByRole('button')).toHaveText(say('profile.combined.mark', { n: 2 }))
 
   // A name leads to this account alone, and "All" back.

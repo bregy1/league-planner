@@ -3,8 +3,10 @@ import { ROLES, sameRiotId, seasonAt, type Role } from '../core/match'
 import type { RegionId } from '../core/regions'
 import { canBeSent, cleanKey, keyEnd, parseRiotId, patchName, withState } from '../core/rules'
 import {
+  accountNumbers,
   afterLane,
   byLength,
+  championsByAccount,
   compareNumbers,
   filterGames,
   groupGames,
@@ -49,6 +51,7 @@ import type {
   AddedStatus,
   Profile,
   Seasons,
+  SideBySide,
   ProfileChoice,
   PublicState,
   RecentGame,
@@ -317,18 +320,26 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
       const one = accounts.length === 1 ? accounts[0]! : null
       const history = one && rankHistory(await store.seenRanks(), one.id, filters.queue, season ?? seasonAt(clock.now()), await store.pastRanks(one.id))
       const past = one && !one.notFound && (await pastLoad.stateOf(one))
-      const always = { byQueue, ...(history && { history }), ...(past && { past }) }
       const found = await select(chosen, of)
+      // spec: STAT-034.S2, STAT-034.S4, STAT-034.S6 — next to the games that count, and in no number.
+      const normals = withNormals && filters.queue === null
+      const counted = found.kind === 'empty' ? [] : found.games
+      const aside = normals ? filterGames(await store.otherGames(ticked), chosen, clock.now(), season) : []
+      const listed = aside.length > 0 ? [...counted, ...aside].sort((a, b) => b.startedAt - a.startedAt) : counted
+      const always = {
+        byQueue,
+        ...(history && { history }),
+        ...(past && { past }),
+        recent: listed.slice(0, recentGames).map(toRecentGame),
+        listed: listed.length,
+        ...(normals && { normals: await normalLoad.state(accounts) }),
+      }
       if (found.kind === 'empty') return { ...found, ...always }
       const { scope, games, accountIds } = found
       const mostPlayed = sortGroups(groupGames(games, 'champion'), 'games', true, ({ champion }) => champion!.name)
       const mastery = await store.mastery(accountIds)
       const played = new Set(mostPlayed.map(({ champion }) => champion!.id))
       const wins = games.filter(({ win }) => win).length
-      // spec: STAT-034.S2, STAT-034.S4 — next to the games that count, and in no number.
-      const normals = withNormals && filters.queue === null
-      const aside = normals ? filterGames(await store.otherGames(accountIds), chosen, clock.now(), season) : []
-      const listed = aside.length > 0 ? [...games, ...aside].sort((a, b) => b.startedAt - a.startedAt) : games
       return {
         kind: 'numbers',
         ...scope,
@@ -339,10 +350,22 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
         mastery: Object.fromEntries(mastery),
         unplayed: filters.queue ? [] : (await store.champions()).filter(({ id }) => mastery.get(id) && !played.has(id)),
         roles: sortGroups(groupGames(games, 'role').filter(({ key }) => key !== ''), 'games', true, ({ key }) => String(ROLES.indexOf(key as Role))),
-        recent: listed.slice(0, recentGames).map(toRecentGame),
-        listed: listed.length,
-        ...(normals && { normals: await normalLoad.state(accounts) }),
       }
+    },
+
+    /** spec: STAT-038 */
+    async getSideBySide(filters: Filters, of?: ProfileChoice | null): Promise<SideBySide> {
+      const accounts = await accountsOf(of)
+      const season = await store.currentSeason()
+      const games = filterGames(await store.games(accounts.map(({ id }) => id)), { ...filters, role: null }, clock.now(), season)
+      const ticked = new Set(accounts.filter(({ selected }) => selected).map(({ id }) => id))
+      const counted = games.filter(({ accountId }) => ticked.has(accountId))
+      const seen = await store.seenRanks()
+      const rows = accounts.map(async ({ id }) => {
+        const history = rankHistory(seen, id, 'solo', season ?? seasonAt(clock.now()), await store.pastRanks(id))
+        return { id, peak: history?.peak ?? null, since: history?.since ?? null, numbers: accountNumbers(games.filter(({ accountId }) => accountId === id)) }
+      })
+      return { rows: await Promise.all(rows), combined: accountNumbers(counted), champions: championsByAccount(counted) }
     },
 
     /** spec: ACC-017 */

@@ -1,4 +1,4 @@
-import { Fragment } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { regionOf } from '../../core/regions'
 import { shownName } from '../../core/rules'
@@ -14,18 +14,37 @@ interface Props {
   attempt: string
   locale: string
   onOnly(id: string): void
+  /** All accounts stand side by side below. */
+  all?: boolean
+  /** At the end of the line. */
+  children?: ReactNode
 }
 
-/** Who a profile is about: one account with its level, or several of them together. At least one is ticked. spec: STAT-028, STAT-037.S1, STAT-037.S6 */
-export function ProfileName({ accounts, name, attempt, locale, onOnly }: Props) {
+/** Who a profile is about: one account with its level, or several of them together. At least one is ticked. spec: STAT-028, STAT-037.S1, STAT-037.S6, STAT-038 */
+export function ProfileName({ accounts, name, attempt, locale, onOnly, all = false, children }: Props) {
   const { t } = useTranslation()
   const ticked = accounts.filter(({ selected }) => selected)
+  const many = (
+    <span className="playerIcon many" aria-hidden="true">
+      <ManySymbol />
+    </span>
+  )
+  if (all) {
+    return (
+      <div className="profileName">
+        {many}
+        <div>
+          <strong>{name ?? t('profile.accounts.mine')}</strong>
+          <small>{t('profile.accounts.ticked', { n: wholeNumber(locale, ticked.length), all: wholeNumber(locale, accounts.length) })}</small>
+        </div>
+        {children}
+      </div>
+    )
+  }
   if (ticked.length > 1) {
     return (
       <div className="profileName">
-        <span className="playerIcon many" aria-hidden="true">
-          <ManySymbol />
-        </span>
+        {many}
         <div>
           <strong>{name ?? t('profile.combined')}</strong>
           <span className="combined">{t('profile.combined.of', { n: wholeNumber(locale, ticked.length), all: wholeNumber(locale, accounts.length) })}</span>
@@ -39,6 +58,7 @@ export function ProfileName({ accounts, name, attempt, locale, onOnly }: Props) 
             ))}
           </small>
         </div>
+        {children}
       </div>
     )
   }
@@ -55,6 +75,7 @@ export function ProfileName({ accounts, name, attempt, locale, onOnly }: Props) 
         </span>
         <small>{[...(own === title ? [] : [own]), regionOf(account.region).name].join(' · ')}</small>
       </div>
+      {children}
     </div>
   )
 }

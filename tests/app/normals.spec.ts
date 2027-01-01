@@ -168,3 +168,17 @@ test('@spec STAT-034.S5 ACC-017.S1 the switch stays as it was set, also for a pl
   await expect(aside(page)).toHaveCount(5)
   await stop()
 })
+
+test('@spec STAT-034.S6 somebody who only plays ARAM has the list as well', async () => {
+  const { riot, app, page, players, stop } = await withGames([])
+  await expect(page.getByText(say('stat.empty.noGames.title'))).toBeVisible()
+  await expect(page.getByRole('region', { name: say('stat.recent') }).getByRole('table')).toHaveCount(0)
+  for (let i = 0; i < 3; i++) riot.play([players[0]!], { startedAt: Date.now() - (i + 1) * 60 * MINUTE, minutes: 20, queue: 450, role: '', win: i === 0, championId: 222 })
+  await show(page).check()
+  await button(page, 'profile.normals.load').click()
+  await expect(rows(page)).toHaveCount(3)
+  await expect(page.getByText(say('stat.empty.noGames.title'))).toBeVisible()
+  await expect(record(page)).toHaveCount(0)
+  await fits(app, page, 'normals-only')
+  await stop()
+})

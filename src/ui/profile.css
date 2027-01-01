@@ -588,3 +588,206 @@
     background: var(--panel);
   }
 }
+
+/* All accounts side by side. spec: STAT-038 */
+.profileName .views {
+  flex: none;
+  align-self: flex-end;
+  margin: 0 0 2px auto;
+}
+.allAccounts {
+  flex: none;
+  display: grid;
+  gap: 12px;
+  max-width: 1640px;
+}
+.allAccounts > * {
+  min-width: 0;
+}
+.allAccounts small {
+  font: 400 12px 'IBM Plex Sans', sans-serif;
+  color: var(--ink-dim);
+}
+.sideBySide {
+  --row: 41px;
+  container-type: inline-size;
+}
+.sideBySide :is(tbody, tfoot) :is(th, td) {
+  height: var(--row);
+}
+.sideBySide :is([data-column='name'], [data-column='peak']) {
+  line-height: 1.25;
+}
+.sideBySide .which {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.sideBySide [data-column='peak'] small,
+.rankCell small {
+  display: block;
+  line-height: 1.2;
+}
+.rankCell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 1.2;
+}
+.rankCell .crest {
+  flex: none;
+  width: 26px;
+  height: 22px;
+}
+.sideBySide .share {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+}
+.sideBySide .share > span {
+  width: 44px;
+  height: 5px;
+  background: rgb(255 255 255 / 0.1);
+  border-radius: 2px;
+}
+.sideBySide .share i {
+  display: block;
+  height: 100%;
+  background: var(--page);
+  border-radius: 2px;
+}
+.sideBySide .wins {
+  color: #6fe39a;
+}
+.sideBySide .losses {
+  color: #ff9497;
+}
+.faces {
+  display: flex;
+  gap: 8px;
+}
+.faces > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font: 400 12px 'IBM Plex Mono', monospace;
+}
+/* spec: STAT-038.S3 */
+.sideBySide .off :is(th, td, small, .wins, .losses, .onlyAccount) {
+  color: var(--ink-mute);
+}
+.sideBySide .off :is(.crest, .portrait, .roleName svg) {
+  opacity: 0.55;
+}
+.sideBySide .off .rate {
+  color: inherit;
+  background: none;
+}
+/* The yellow of what is combined. */
+.sideBySide tfoot > tr > * {
+  position: sticky;
+  bottom: 0;
+  font-weight: 600;
+  background: #2b2610;
+  border-top: 1px solid #b8962e;
+  border-bottom: 0;
+}
+.sideBySide tfoot .number {
+  font-weight: 500;
+}
+/* In two lines where there is no room for one. */
+.sideBySide tfoot .combined {
+  height: auto;
+  min-height: 20px;
+  line-height: 1.25;
+  text-align: start;
+  white-space: normal;
+}
+.sideBySide .combined svg {
+  flex: none;
+}
+.byAccount {
+  container-type: inline-size;
+  overflow-x: auto;
+}
+.byAccount thead .sort {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.byAccount .together {
+  background: rgb(61 51 16 / 0.4);
+}
+.byAccount .together .sort {
+  color: #ffe9a8;
+}
+.byAccount .together svg {
+  width: 14px;
+  height: 14px;
+  margin-inline-end: 5px;
+  vertical-align: -2px;
+}
+.byAccount .number small {
+  display: inline-block;
+  min-width: 3ch;
+}
+/* The least important columns go first. spec: STAT-038.S9 */
+@container (max-width: 1240px) {
+  .sideBySide :is(td, th) {
+    padding-inline: 6px;
+  }
+  .sideBySide .share > span {
+    width: 28px;
+  }
+  .sideBySide .rankCell {
+    gap: 4px;
+  }
+  .sideBySide .rankCell .crest {
+    width: 22px;
+  }
+  .sideBySide .faces {
+    gap: 5px;
+  }
+  .sideBySide :is([data-column='level'], [data-column='last'], [data-column='kda']) {
+    display: none;
+  }
+  .sideBySide [data-column='time'] {
+    padding-inline-end: 14px;
+  }
+}
+@container (max-width: 1020px) {
+  .sideBySide [data-column='peak'] {
+    display: none;
+  }
+}
+@container (max-width: 900px) {
+  .sideBySide :is([data-column='flex'], [data-column='role']) {
+    display: none;
+  }
+}
+@container (max-width: 780px) {
+  .sideBySide .share > span {
+    display: none;
+  }
+  .sideBySide :is(td, th) {
+    padding-inline: 5px;
+  }
+  .sideBySide .portrait {
+    width: 18px;
+    height: 18px;
+  }
+  .byAccount.many .number small {
+    display: block;
+  }
+  .byAccount.many :is(td, th) {
+    padding-inline: 5px;
+  }
+}
+@container (max-width: 700px) {
+  .sideBySide :is([data-column='champions'], [data-column='time']) {
+    display: none;
+  }
+  .sideBySide [data-column='winRate'] {
+    padding-inline-end: 14px;
+  }
+}
