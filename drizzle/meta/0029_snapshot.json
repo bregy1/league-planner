@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "1efc6646-7e55-484b-a0e3-8c320745188b",
+  "id": "f0c9a2e1-6908-4c45-8594-d506fea9c6f1",
   "prevId": "6b9ab92c-81a3-43e0-aabc-1a3383f5f62d",
   "tables": {
     "account": {
@@ -3048,6 +3048,13 @@
         },
         "player": {
           "name": "player",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "last_player": {
+          "name": "last_player",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

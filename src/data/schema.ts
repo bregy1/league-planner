@@ -829,6 +829,8 @@ export const sharedEntryPlace = sqliteTable('shared_entry_place', {
   databaseId: text('database_id').notNull(),
   /** Whom the code was made for. Null: for nobody of the own team. */
   player: text('player'),
+  /** The last one that a code was made for, also when one for nobody came after it. spec: TEAM-003.S6 */
+  lastPlayer: text('last_player'),
   /** The number of the transaction there from which on nothing was taken yet. */
   place: text('place').notNull(),
   /** When it was last looked what changed here. What is gone since was deleted after it. */

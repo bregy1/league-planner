@@ -1,6 +1,9 @@
 // All that is needed of a PostgreSQL driver, so that Neon's and the one of the tests both fit behind it.
 import type { Access } from '../../core/activation'
 
+/** No time there is later, in milliseconds. One far beyond any calendar could not be shown. */
+export const LATEST = Date.UTC(2100, 0, 1)
+
 export interface Sql {
   /** One statement, with $1, $2 … for the parameters. */
   query<Row = Record<string, unknown>>(text: string, params?: unknown[]): Promise<Row[]>

@@ -5,15 +5,15 @@ import { entryId, type Entry, type EntryKind, type EntryValues } from '../../cor
 import { FIXTURE_LEAGUES } from '../../core/fixture'
 import { MEANING_LENGTH, NAME_LENGTH } from '../../core/labels'
 import { ROLES } from '../../core/match'
-import { ANSWER_LENGTH, NOTES_LENGTH } from '../../core/preparation'
+import { ANSWER_LENGTH, NOTES_LENGTH, TOGETHER } from '../../core/preparation'
 import { REGION_IDS } from '../../core/regions'
 import { isDay, limitsOf, TEAM_KINDS, TEAM_LIMITS } from '../../core/team'
 import { TEAM_CHECKS } from '../../core/teamCheck'
 import { GOAL, POOL_STATUSES } from '../../core/types'
-import type { Sql } from './sql'
+import { LATEST, type Sql } from './sql'
 
 const id = z.string().min(1).max(100)
-const time = z.number().int().nonnegative()
+const time = z.number().int().min(0).max(LATEST)
 const champion = z.number().int().positive()
 const role = z.enum(ROLES)
 const side = z.enum(['us', 'them'])
@@ -36,7 +36,7 @@ const FORMS: { [Kind in EntryKind]: z.ZodType<EntryValues[Kind]> } = {
     ...{ team: id, name: z.string().max(TEAM_LIMITS.name), role: role.nullable(), substitute: z.boolean(), place: z.number().int().min(0).max(10_000) },
     accounts: z.array(account).max(limitsOf('own').accounts),
   }),
-  note: z.object({ text: z.string().max(NOTES_LENGTH), answers: z.partialRecord(z.enum(QUESTIONS), z.string().max(ANSWER_LENGTH)) }),
+  note: z.object({ text: z.string().max(TOGETHER * NOTES_LENGTH), answers: z.partialRecord(z.enum(QUESTIONS), z.string().max(TOGETHER * ANSWER_LENGTH)) }),
   match: z.object({
     ...{ team: id.nullable(), teamName: z.string().max(TEAM_LIMITS.name), date: z.string().refine(isDay), league: z.enum(FIXTURE_LEAGUES) },
     ...{ withDraft: z.boolean(), fearless: z.boolean(), lineup: z.array(id).max(50), riotGames: z.array(z.string().max(100)).max(500) },

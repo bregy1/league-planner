@@ -8,6 +8,7 @@ import type { Clock } from '../sources/limiter'
 import type { ExchangePart } from './exchange'
 import { logError } from './log'
 import { whileStill } from './service'
+import { isOfContent } from './shareMatches'
 import type { TeamLoad } from './teamLoad'
 
 interface Parts {
@@ -25,7 +26,8 @@ interface Parts {
   changed(): void
 }
 
-const PAGE = 500
+/** One entry has up to 200 KB, and a page must also come through a slow line. */
+const PAGE = 100
 /** So many are stored, or given, in one go: the app stays fast meanwhile (NFR-PERF-001). */
 const STEP = 25
 
@@ -53,10 +55,21 @@ export function createShareEntries({ store: { entries, changeAccount, champions 
     })
   }
 
+  /** One that cannot be stored holds up no other one. spec: TEAM-013.S4 */
+  function takeStep(step: News[], player: string | null): void {
+    try {
+      entries.take(step, player, leftover(), clock.now())
+    } catch (error) {
+      if (!isOfContent(error)) throw error
+      if (step.length > 1) for (const each of step) takeStep([each], player)
+      else logError('shared', error)
+    }
+  }
+
   async function store(news: News[], player: string | null, goOn: () => boolean): Promise<void> {
     for (const step of inSteps(news, STEP)) {
       if (!goOn()) return
-      entries.take(step, player, leftover(), clock.now())
+      takeStep(step, player)
       await pause()
     }
   }

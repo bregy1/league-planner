@@ -19,11 +19,13 @@ export function entryTable(): string[] {
       value jsonb not null check (jsonb_typeof(value) = 'object' and octet_length(value::text) <= 200000),
       version integer not null,
       base integer,
-      made_at timestamptz not null,
+      made_at timestamptz not null check (isfinite(made_at)),
       deleted_at timestamptz,${STAMPS},
       primary key (kind, key)
     )`,
     'create index entry_changed on ltp.entry (changed, kind, key)',
+    // There is one team of ours. An app that joins would take a second one for it.
+    `create unique index entry_own_team on ltp.entry (kind) where kind = 'team' and value ->> 'kind' = 'own'`,
 
     // The last change counts. One that was made on the version that is there comes after it, whatever the clocks say.
     trigger(

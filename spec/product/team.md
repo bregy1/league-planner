@@ -71,6 +71,7 @@ One online database, which every app reaches by itself. It is a cache: every app
   - **S4** Given it is running, then it can be paused and cancelled, and goes on where it stopped after a restart.
   - **S5** Given an expired key, then the requests stay for the next app with a key, and the app asks for a new key as always.
   - **S6** Given the question was answered with "Later", then it comes again at the next start at the earliest.
+  - **S7** Given a player of our team wants more of their own account than the team needs, such as every match of the season, then what the team needs is loaded as always, and only the rest waits for the answer.
 
 ### TEAM-007 The same teams and matches for all
 - **Status:** approved · **Priority:** MVP · **Since:** —
@@ -86,7 +87,7 @@ One online database, which every app reaches by itself. It is a cache: every app
   - **S7** Given somebody adds an enemy team or a match, then it stands in the other apps with the next exchange, with the numbers that are loaded already.
   - **S8** Given the player a code was made for, then in their app this player is "me", with the own accounts; an account that somebody else adds to this player becomes an own one there, and only they themself take one away.
   - **S9** Given the draft preparation of an enemy team, then its notes are the same for all; the note on a champion in the own pool stays on the PC.
-  - **S10** Given the form of a team, or the notes about an enemy, stands open while somebody else changes the same, then only what was changed here is stored on top of theirs; where both wrote at the same place in the notes, both texts stay, one below the other.
+  - **S10** Given the form of a team, or the notes about an enemy, stands open while somebody else changes the same, then only what was changed here is stored on top of theirs, also in the form of a new team of ours while the shared one arrives; where both wrote at the same place, both texts stay: in the notes one below the other, in an answer one behind the other. A team that somebody deleted meanwhile is there again once its form is stored.
   - **S11** Given a game that the app fills in from Riot, then that never overtakes what somebody entered by hand.
 
 ### TEAM-008 Watch the draft live

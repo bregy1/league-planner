@@ -1,6 +1,7 @@
 // Who loads what: apps without a Riot key ask, and those with one answer. spec: TEAM-005, TEAM-006
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest'
 import type { PlayerInput } from '../../src/core/team'
+import { SharedError } from '../../src/data/shared/sql'
 import type { FakePlayer } from '../fakeRiot'
 import { createNeon, type Neon } from '../sharedNeon'
 import { together } from './together'
@@ -160,6 +161,38 @@ it('@spec TEAM-004.S6 TEAM-007.S7 somebody in a team who has another name since 
   expect(await count('account')).toBe(1)
 })
 
+it('@spec TEAM-004.S6 TEAM-007.S7 a new name arrives before the team that says it, also when the exchange breaks off in between', async () => {
+  const player = loader.riot.player('Rowan')
+  play([player], 3)
+  await join(loader, 'Myself')
+  await loader.add('Rowan#EUW')
+  await join(friend, 'Pico')
+  await enemy(friend, 'Rowan')
+  await exchange(friend)
+  await exchange(loader)
+  await exchange(friend)
+  const [before] = await friend.store.allAccounts()
+
+  player.name = 'Wanderer'
+  await pass(26 * HOUR)
+  play([player], 1)
+  // Nothing of the newest look gets through, but what was entered does.
+  neon.asking = (_login, text) => {
+    if (/update ltp\.account set level|insert into ltp\.match_part/i.test(text)) throw new SharedError(null)
+  }
+  await loader.update()
+  await exchange(loader)
+  expect(loader.sharing.sharing()).toMatchObject({ problem: 'offline' })
+  expect(JSON.stringify(await neon.owner(`select value from ltp.entry where kind = 'player'`))).toContain('Wanderer')
+  await exchange(friend)
+  expect((await friend.store.allAccounts()).map(({ id, name }) => ({ id, name }))).toEqual([{ id: before!.id, name: 'Wanderer' }])
+  neon.asking = undefined
+  await exchange(loader)
+  await exchange(friend)
+  expect(await gamesOf(friend, 'Wanderer')).toBe(4)
+  expect(await count('account')).toBe(1)
+})
+
 it('@spec TEAM-005.S4 "Update" without a key takes what is there, and asks for the rest', async () => {
   const player = await friendWithoutKey()
   await exchange(friend)
@@ -184,8 +217,8 @@ it('@spec TEAM-005.S4 "Update" without a key takes what is there, and asks for t
 })
 
 /** Of somebody without a key whom nobody has loaded yet: the whole season, and the course of every match. */
-async function newFriend(games = 30): Promise<string[]> {
-  const played = play([loader.riot.player('Rowan')], games)
+async function newFriend(games = 30, player = loader.riot.player('Rowan')): Promise<string[]> {
+  const played = play([player], games)
   await join(friend, 'Pico')
   await friend.service.addAccount('Rowan#EUW', 'euw1')
   await exchange(friend)
@@ -228,6 +261,39 @@ it('@spec TEAM-006.S2 TEAM-006.S6 before a big load the app asks, and after "Lat
   expect(await openOnes()).toEqual([])
   await exchange(friend)
   expect(await gamesOf(friend, 'Rowan')).toBe(30)
+})
+
+it('@spec TEAM-006.S2 TEAM-006.S7 of a player of our team comes what the team needs, and before every match of the season the app asks', async () => {
+  const player = loader.riot.player('Rowan')
+  const played = await newFriend(30, player)
+  await loader.store.teams.save({ id: null, kind: 'own', name: 'Alpenfalken', region: 'euw1', players: [{ ...member('Me'), me: true, riotIds: [] }, member('Rowan')] }, loader.now())
+  await join(loader, 'Myself')
+  await exchange(loader)
+  expect(loader.riot.matchRequests().sort()).toEqual([...played].sort())
+  expect(loader.riot.courseRequests()).toEqual([])
+  const { question } = loader.requests.page()
+  expect(question).toMatchObject([{ name: 'Rowan#EUW' }])
+  await exchange(friend)
+  expect(await gamesOf(friend, 'Rowan')).toBe(30)
+  expect(await openOnes()).toEqual(['Rowan'])
+
+  // The question stays, also after a restart, and the team is kept up to date meanwhile.
+  await loader.requests.answer({ do: 'later' })
+  await loader.restart()
+  await pass(3 * HOUR)
+  const fresh = play([player], 1)
+  await exchange(loader)
+  await exchange(loader)
+  expect(loader.riot.matchRequests()).toEqual(expect.arrayContaining(fresh))
+  expect(loader.riot.courseRequests()).toEqual([])
+  expect(loader.requests.page().question).toMatchObject([{ name: 'Rowan#EUW' }])
+  await pass(5 * MINUTE)
+  await loader.requests.answer({ do: 'load', ids: [question[0]!.id] })
+  await loader.idle()
+  await exchange(loader)
+  expect(loader.riot.courseRequests()).toHaveLength(31)
+  expect(loader.riot.matchRequests()).toHaveLength(31)
+  expect(await openOnes()).toEqual([])
 })
 
 it('@spec TEAM-006.S2 a selection is loaded, and the rest waits', async () => {

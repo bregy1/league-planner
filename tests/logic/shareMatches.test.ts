@@ -1,5 +1,5 @@
 // Two and three whole apps and one shared database: one loads from Riot, the others take it from there. spec: TEAM-004
-import { gunzipSync } from 'node:zlib'
+import { gunzipSync, gzipSync } from 'node:zlib'
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest'
 import { numberOf } from '../../src/core/match'
 import { SharedError, USED_UP } from '../../src/data/shared/sql'
@@ -232,6 +232,85 @@ it('@spec TEAM-004.S7 a shared match names nobody', async () => {
   // Neither is the player ID, which only works with the key it came with.
   const columns = await neon.owner<{ column_name: string }>(`select column_name from information_schema.columns where table_schema = 'ltp'`)
   expect(columns.map(({ column_name }) => column_name)).not.toContain('puuid')
+})
+
+/** What somebody could put in with a code: like this match, with another ID and with something else in it. */
+async function craft(from: string, id: string, change: (info: Record<string, unknown> & { participants: Record<string, unknown>[] }) => unknown): Promise<void> {
+  const [row] = await neon.owner<{ body: string }>(`select encode(body, 'base64') as body from ltp.match_part where match_id = $1 and part = 'match'`, [from])
+  const match = JSON.parse(gunzipSync(Buffer.from(row!.body, 'base64')).toString())
+  match.metadata.matchId = id
+  change(match.info)
+  await neon.owner(`insert into ltp.match_part (match_id, part, copy, form, body) values ($1, 'match', 1, 1, decode($2, 'base64'))`, [id, gzipSync(JSON.stringify(match)).toString('base64')])
+  await neon.owner('insert into ltp.match_account (match_id, account_id, player) select $1, account_id, player from ltp.match_account where match_id = $2', [id, from])
+}
+
+it('@spec TEAM-013.S4 a match that cannot be is left out, and stops neither the exchange nor a page', async () => {
+  const player = loader.riot.player('Rowan')
+  const [first] = play([player], 3)
+  await setUp('Myself', 'Pico')
+  await join(loader, 'Myself')
+  await loader.add('Rowan#EUW')
+  await craft(first!, 'EUW1_901', ({ participants }) => (participants[1]!.participantId = participants[0]!.participantId))
+  await craft(first!, 'EUW1_902', (info) => (info.gameStartTimestamp = loader.now() + 400 * DAY))
+  await craft(first!, 'EUW1_903', (info) => (info.gameStartTimestamp = 8.64e15 + 1))
+  await craft(first!, 'EUW1_904', (info) => (info.gameVersion = '99.1.555'))
+  await craft(first!, 'EUW1_905', () => {})
+  await craft(first!, 'EUW1_906', () => {})
+  // One that looks right and cannot be stored all the same.
+  const save = friend.store.saveMatch
+  friend.store.saveMatch = async (record, ...rest) => {
+    if (record.id === 'EUW1_905') throw new TypeError('Invented')
+    return save(record, ...rest)
+  }
+  await join(friend, 'Pico')
+  await friend.service.addAccount('Rowan#EUW', 'euw1')
+  await friend.idle()
+  expect(friend.sharing.sharing()).toMatchObject({ problem: null })
+  // The three that were played, and the one that only has another number.
+  expect((await friend.overview()).games).toBe(4)
+  expect((await pages(friend)).champions.length).toBeGreaterThan(0)
+  play([player], 1)
+  await loader.update()
+  await exchange(friend)
+  expect((await friend.overview()).games).toBe(5)
+})
+
+it('@spec TEAM-013.S2 nobody who is in a match gives up their place for what the others say', async () => {
+  const [rowan, ash] = [loader.riot.player('Rowan'), loader.riot.player('Ash')]
+  const [first] = play([rowan], 3)
+  play([ash], 2)
+  await setUp('Myself', 'Pico')
+  await join(loader, 'Myself')
+  await loader.add('Rowan#EUW')
+  await loader.add('Ash#EUW')
+  const gamesOf = async (world: World) => {
+    const rows = await world.store.allAccounts()
+    const games = await world.store.storedMatches(rows.map(({ id }) => id))
+    return Object.fromEntries(rows.map(({ id, name }) => [name, games.get(id)]))
+  }
+  await join(friend, 'Pico')
+  await friend.service.addAccount('Rowan#EUW', 'euw1')
+  await friend.idle()
+  // Ash in the place of Rowan, and once more in a match that Ash has played.
+  await neon.owner(`insert into ltp.match_account (match_id, account_id, player) select match_id, (select id from ltp.account where name = 'Ash'), player from ltp.match_account where match_id = $1`, [first])
+  await friend.service.addAccount('Ash#EUW', 'euw1')
+  await friend.idle()
+  await exchange(loader)
+  for (const world of [loader, friend]) expect(await gamesOf(world)).toEqual({ Rowan: 3, Ash: 2 })
+})
+
+it('what is wrong in the app itself is not taken for a missing connection', async () => {
+  await setUp('Myself')
+  await join(loader, 'Myself')
+  const begin = loader.store.exchange.begin
+  loader.store.exchange.begin = async () => {
+    throw new TypeError('Invented')
+  }
+  await exchange(loader)
+  expect(loader.sharing.sharing()).toMatchObject({ problem: 'unexpected' })
+  loader.store.exchange.begin = begin
+  await exchange(loader)
+  expect(loader.sharing.sharing()).toMatchObject({ problem: null })
 })
 
 it('@spec TEAM-013.S4 a part that cannot be read is left out, and the right one comes as a second copy', async () => {

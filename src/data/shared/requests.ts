@@ -28,8 +28,8 @@ export interface OpenRequest extends Wanted, RiotName {
   courseless: number
 }
 
-/** More than five people can want. */
-const MOST = 500
+/** So many of each person at a time, so that nobody fills the list for all. */
+const MOST_OF_ONE = 500
 
 const row = z.object({
   ...{ accountId: z.uuid(), region: z.enum(REGION_IDS), name: z.string().min(1), tag: z.string().min(1) },
@@ -45,11 +45,12 @@ export async function openRequests(sql: Sql): Promise<OpenRequest[]> {
        (extract(epoch from now() - r.asked_at) * 1000)::float8 as age,
        case when r.taken_until > now() then r.taken_by = session_user end as ours,
        a.looked_at is not null as looked, (extract(epoch from a.listed_from) * 1000)::float8 as "listedFrom", m.matches, m.courseless
-     from ltp.request r join ltp.account a on a.id = r.account_id cross join lateral (
+     from (select *, row_number() over (partition by asked_by order by asked_at, account_id) as place from ltp.request where done_at is null) r
+     join ltp.account a on a.id = r.account_id cross join lateral (
        select count(*)::float8 as matches,
          count(*) filter (where not exists (select 1 from ltp.match_part p where p.match_id = s.match_id and p.part = 'course'))::float8 as courseless
        from ltp.match_account s where s.account_id = r.account_id) m
-     where r.done_at is null order by r.asked_at, r.account_id limit ${MOST}`,
+     where r.place <= ${MOST_OF_ONE} order by r.asked_at, r.account_id`,
   )
   return rows.flatMap((each) => {
     const read = row.safeParse(each)

@@ -171,7 +171,7 @@ function createWindow() {
 
 /** What changes something that is the same for all. spec: TEAM-007, TEAM-011.S5 */
 const ENTERS = new Set<keyof Api>([
-  ...(['saveTeam', 'removeTeam', 'setPlayerRole', 'correctRiotId', 'bringBackEntry', 'addAccount', 'removeAccount'] as const),
+  ...(['saveTeam', 'removeTeam', 'setPlayerRole', 'correctRiotId', 'bringBackEntry', 'addAccount', 'reconnectAccount', 'removeAccount'] as const),
   ...(['saveFixture', 'removeFixture', 'setFixtureLineup', 'addGame', 'removeGame', 'saveGame', 'savePreparationNotes'] as const),
   ...(['rateChampion', 'setPoolStatus', 'addToPool', 'savePlan'] as const),
   ...(['saveRule', 'removeRule', 'restoreRules', 'setCheck', 'setLabel', 'resetLabels', 'saveOwnLabel', 'deleteOwnLabel'] as const),

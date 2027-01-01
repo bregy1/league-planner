@@ -12,8 +12,12 @@ export type Kept = 'saved' | 'saving' | 'failed'
 interface Waiting {
   /** Typed and not yet stored. */
   change: NotesChange
-  /** The text that this one stands on. */
-  seen: string
+  /** What stood in the same fields before. */
+  seen: NotesChange
+  /** On its way to the app core. */
+  sent?: NotesChange
+  /** To be sent once the answer to that is here. */
+  isDue?: boolean
   failed: boolean
   timer?: ReturnType<typeof setTimeout>
 }
@@ -38,50 +42,61 @@ function asShown(stored: PreparationNotes, shown: PreparationNotes | undefined):
   return { ...stored, answers: { ...stored.answers, ...Object.fromEntries(typed) } }
 }
 
+/** Of these notes the fields that `change` names. */
+const under = (notes: NotesChange, change: NotesChange): NotesChange => ({
+  ...(change.text !== undefined && { text: notes.text ?? '' }),
+  ...(change.answers && { answers: Object.fromEntries(Object.keys(change.answers).map((question) => [question, notes.answers?.[question as keyof typeof change.answers] ?? ''])) }),
+})
+
 /** What is left of `change` when `stored` is stored. What was typed since then stays. */
 function without({ text, answers = {} }: NotesChange, stored: NotesChange): NotesChange {
   const left = Object.entries(answers).filter(([question, answer]) => answer !== stored.answers?.[question as keyof typeof answers])
   return { ...(text !== undefined && text !== stored.text && { text }), ...(left.length > 0 && { answers: Object.fromEntries(left) }) }
 }
 
-/** Each call carries all that waits, and the app core takes them in their order, so that an older one never wins. */
-function store(team: string) {
+/**
+ * One after the other, because only the answer says on what the next one stands. `isLast`: the window closes, and no answer can be
+ * waited for.
+ */
+function store(team: string, isLast = false) {
   const entry = waiting.get(team)
   if (!entry) return
   clearTimeout(entry.timer)
-  const { change: sent, seen } = entry
-  // What is typed from now on stands on what was sent.
-  if (sent.text !== undefined) entry.seen = sent.text
+  if (entry.sent && !isLast) {
+    entry.isDue = true
+    return
+  }
+  const seen = merged(entry.seen, entry.sent ?? {})
+  const sent = entry.change
+  entry.sent = sent
+  const answered = (isStored: boolean) => {
+    const { isDue } = entry
+    Object.assign(entry, { sent: undefined, isDue: false, failed: !isStored })
+    if (isStored) Object.assign(entry, { change: without(entry.change, sent), seen: merged(entry.seen, sent) })
+    if (Object.keys(entry.change).length === 0) waiting.delete(team)
+    else if (isDue) store(team)
+    tell()
+  }
   void window.api.savePreparationNotes(team, sent, seen).then(
-    () => {
-      const now = waiting.get(team)
-      if (!now) return
-      now.change = without(now.change, sent)
-      now.failed = false
-      if (Object.keys(now.change).length === 0) waiting.delete(team)
-      tell()
-    },
-    () => {
-      const now = waiting.get(team)
-      if (now) Object.assign(now, { failed: true, seen })
-      tell()
-    },
+    () => answered(true),
+    () => answered(false),
   )
 }
 
-/** `shown`: the text before this letter. */
-function type(team: string, change: NotesChange, shown: string) {
-  const before = waiting.get(team)
-  clearTimeout(before?.timer)
-  const seen = before?.change.text === undefined ? shown : before.seen
-  waiting.set(team, { change: merged(before?.change ?? {}, change), seen, failed: before?.failed ?? false, timer: setTimeout(() => store(team), PAUSE) })
+/** `shown`: what stood there before this letter. */
+function type(team: string, change: NotesChange, shown: NotesChange) {
+  const entry = waiting.get(team) ?? { change: {}, seen: {}, failed: false }
+  clearTimeout(entry.timer)
+  // What waits already stands on what was there before it.
+  const seen = merged(under(shown, change), under(entry.seen, entry.change))
+  waiting.set(team, Object.assign(entry, { change: merged(entry.change, change), seen, timer: setTimeout(() => store(team), PAUSE) }))
   tell()
 }
 
 /** One more try for all that waits, also for what could not be stored when its page was left. spec: DRAFT-024.S3 */
-const storeAll = () => [...waiting.keys()].forEach(store)
+const storeAll = (isLast = false) => [...waiting.keys()].forEach((team) => store(team, isLast))
 // Tests read the pages without a window.
-globalThis.addEventListener?.('pagehide', storeAll)
+globalThis.addEventListener?.('pagehide', () => storeAll(true))
 globalThis.document?.addEventListener('visibilitychange', () => document.hidden && storeAll())
 
 const statusOf = (team: string): Kept => {
@@ -119,7 +134,7 @@ export function useNotes(team: string) {
     type(change: NotesChange) {
       if (notes?.team !== team) return
       setNotes((now) => now && { team, notes: merged(now.notes, change) })
-      type(team, change, notes.notes.text)
+      type(team, change, notes.notes)
     },
     store: () => store(team),
   }

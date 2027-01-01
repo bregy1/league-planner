@@ -71,11 +71,12 @@ import {
 } from './schema'
 import { counted, hasTournamentCode, isAside, listedAside, notAside } from './counted'
 import { askAnew, pastRanks, replacePast, replaceRanks, seenRanks, withRanks, type AccountRow } from './ranks'
-import { createEntryStore, type EntryStore } from './entries'
+import { bringTeamBack, createEntryStore, type EntryStore } from './entries'
 import { createFixtureStore, type FixtureStore } from './fixtures'
 import { createStrengthStore, type StrengthStore } from './strengths'
 import { createAskStore, type AskStore } from './ask'
 import { createPreparationStore, type PreparationStore } from './preparation'
+import { createRenamed } from './renamed'
 import { createLaneStore, type LaneStore } from './laneCounters'
 import { createExchangeStore, type ExchangeStore } from './exchange'
 import { createRealityStore, type RealityStore } from './reality'
@@ -208,8 +209,9 @@ export interface Store {
   /** Riot's answer for a stored match. */
   rawMatch(matchId: string): Promise<string | null>
   /** Stores a match completely or not at all, and takes it off the list of the linked accounts. */
-  saveMatch(record: Match, raw: string, links: Link[], at: number): Promise<void>
-  linkMatch(matchId: string, links: Link[], at: number): Promise<void>
+  /** `from`: nobody who is in a match already gives up their place for what the others say. spec: TEAM-013.S2 */
+  saveMatch(record: Match, raw: string, links: Link[], at: number, from?: 'others'): Promise<void>
+  linkMatch(matchId: string, links: Link[], at: number, from?: 'others'): Promise<void>
   /** Counts a failed try for these accounts, but not when the last one was less than `pause` ago. */
   countTry(matchId: string, accountIds: string[], at: number, pause?: number): Promise<void>
   /** Matches of these accounts whose gold at 15 minutes is needed, newest first (ACC-014). */
@@ -679,21 +681,23 @@ function createStore(sqlite: Database.Database): Store {
     return (lastSeason = seasonOf(newest?.patch, source?.version))
   }
 
-  function link(tx: Tx, matchId: string, riotMatchId: string, links: Link[], at: number) {
+  function link(tx: Tx, matchId: string, riotMatchId: string, links: Link[], at: number, from?: 'others') {
     lastCourses = undefined
     for (const { accountId, number } of links) {
       const row = tx.select({ own: account.own, removedAt: account.removedAt }).from(account).where(eq(account.id, accountId)).get()
       // Deleted in the meantime.
       if (!row) continue
+      const isIn = () => tx.select({ id: matchPlayer.id }).from(matchPlayer).where(and(eq(matchPlayer.matchId, matchId), eq(matchPlayer.accountId, accountId))).get()
+      if (from === 'others' && isIn()) continue
       // spec: SCOUT-010 — a shown account may take any place. A removed one only a free one or one of a team, and an
       // account of a team only a free one, so that no game disappears from the own pages.
       const ofTeams = tx.select({ id: account.id }).from(account).where(eq(account.own, false))
       const free = or(
         isNull(matchPlayer.accountId),
         eq(matchPlayer.accountId, accountId),
-        row.own ? inArray(matchPlayer.accountId, ofTeams) : undefined,
+        row.own && !from ? inArray(matchPlayer.accountId, ofTeams) : undefined,
       )
-      const shown = row.own && row.removedAt === null
+      const shown = row.own && row.removedAt === null && !from
       tx.update(matchPlayer)
         .set({ accountId, updatedAt: at })
         .where(and(eq(matchPlayer.matchId, matchId), eq(matchPlayer.number, number), shown ? undefined : free))
@@ -853,12 +857,13 @@ function createStore(sqlite: Database.Database): Store {
     for (const row of lastCourses.rows) if (row.matchId === riotMatchId) Object.assign(row, { tries, state })
   }
 
+  const renamed = createRenamed()
   return {
-    teams: createTeamStore(db, () => (lastCourses = undefined), () => seasonNow()),
-    fixtures: createFixtureStore(db, (change) => writeFor([], change)),
+    teams: createTeamStore(db, () => (lastCourses = undefined), () => seasonNow(), renamed, bringTeamBack),
+    fixtures: createFixtureStore(db, (change) => writeFor([], change), renamed),
     ask: createAskStore(db, (change) => writeFor([], change)),
-    preparation: createPreparationStore(db, (change) => writeFor([], change)),
-    entries: createEntryStore(db, (change) => writeFor([], change), () => (lastCourses = undefined)),
+    preparation: createPreparationStore(db, (change) => writeFor([], change), renamed),
+    entries: createEntryStore(db, (change) => writeFor([], change), () => (lastCourses = undefined), renamed),
     laneLeads: createLaneStore(db, (change) => writeFor([], change)),
     reality: createRealityStore(db, (change) => writeFor([], change)),
     strengths,
@@ -1167,7 +1172,7 @@ function createStore(sqlite: Database.Database): Store {
         .get()
       return row ? gunzipSync(row.body).toString('utf8') : null
     },
-    async saveMatch(record, raw, links, at) {
+    async saveMatch(record, raw, links, at, from) {
       const body = gzipSync(raw)
       const counts = !isAside(record)
       writeFor(counts ? [...accountsIn(record.id), ...links.map(({ accountId }) => accountId)] : [], () =>
@@ -1190,18 +1195,18 @@ function createStore(sqlite: Database.Database): Store {
               .run()
             if (counts && values.outcome === 'finished') addUp(tx, matchId, raw, { damage: true, lanes: true, measures: true }, at)
           }
-          link(tx, matchId, riotId, links, at)
+          link(tx, matchId, riotId, links, at, from)
           if (counts) noteLevels(tx, record.startedAt, links, () => players, at)
         }),
         { matches: counts },
       )
     },
-    async linkMatch(riotMatchId, links, at) {
+    async linkMatch(riotMatchId, links, at, from) {
       writeFor([...accountsIn(riotMatchId), ...links.map(({ accountId }) => accountId)], () =>
         db.transaction((tx) => {
           const stored = tx.select({ id: match.id, startedAt: match.startedAt, queueId: match.queueId, tournament: match.tournament }).from(match).where(eq(match.riotId, riotMatchId)).get()
           if (!stored) return
-          link(tx, stored.id, riotMatchId, links, at)
+          link(tx, stored.id, riotMatchId, links, at, from)
           if (!isAside(stored)) noteLevels(tx, stored.startedAt, links, () => levelsOf(tx, stored.id), at)
         }),
         { matches: true },

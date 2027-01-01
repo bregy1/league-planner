@@ -17,6 +17,7 @@ CREATE TABLE `shared_entry_place` (
 	`updated_at` integer NOT NULL,
 	`database_id` text NOT NULL,
 	`player` text,
+	`last_player` text,
 	`place` text NOT NULL,
 	`compared_at` integer
 );

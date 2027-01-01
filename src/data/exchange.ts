@@ -52,6 +52,8 @@ export interface ExchangeStore {
   accounts(): Promise<ExchangedAccount[]>
   /** With another ID than before, nothing of it was given or taken yet. */
   isThere(accountId: string, sharedId: string): Promise<void>
+  /** It is looked for by its name again. */
+  unlink(accountId: string): Promise<void>
   /** The matches of which something is not known to be there, the newest first. */
   ungiven(): Promise<string[]>
   toGive(matchIds: string[]): Promise<ToGive[]>
@@ -120,6 +122,14 @@ export function createExchangeStore(db: Db, write: (change: () => unknown) => vo
           tx.delete(sharedAccount).where(or(eq(sharedAccount.accountId, accountId), eq(sharedAccount.sharedId, sharedId))).run()
           tx.delete(sharedSeat).where(eq(sharedSeat.accountId, accountId)).run()
           tx.insert(sharedAccount).values({ accountId, sharedId }).run()
+        }),
+      )
+    },
+    async unlink(accountId) {
+      write(() =>
+        db.transaction((tx) => {
+          tx.delete(sharedAccount).where(eq(sharedAccount.accountId, accountId)).run()
+          tx.delete(sharedSeat).where(eq(sharedSeat.accountId, accountId)).run()
         }),
       )
     },

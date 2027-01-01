@@ -3,10 +3,10 @@
 import { numberOf, sameRiotId, seasonAt } from '../core/match'
 import { mergePeaks } from '../core/seen'
 import type { SharingProgress } from '../core/sharing'
-import { addAccounts, findAccounts, giveLook, givePeaks, type SharedAccount } from '../data/shared/accounts'
+import { addAccounts, findAccounts, giveLook, giveName, givePeaks, type SharedAccount } from '../data/shared/accounts'
 import { FORM, pack, READ, reduced } from '../data/shared/forms'
 import { giveMatches, LARGEST_PART, partsOf, partsSince, partsThere, placeNow, seatsSince, type SharedPart, type SharedSeat } from '../data/shared/matches'
-import type { Connection } from '../data/shared/sql'
+import { SharedError, type Connection } from '../data/shared/sql'
 import type { ExchangedAccount } from '../data/exchange'
 import type { Link, Store } from '../data/store'
 import type { Clock } from '../sources/limiter'
@@ -36,6 +36,14 @@ const SAME_LOOK = 60_000
 /** So long after the last look here the newest matches of a look there still go back to it, whoever plays. */
 const NO_GAP = 7 * 24 * 60 * 60 * 1000
 
+const PARTS = ['match', 'course', 'kills'] as const
+
+/** What is wrong is what was to be stored, and not the disk or the file. */
+export function isOfContent(error: unknown): boolean {
+  const code = (error as { code?: unknown } | null)?.code
+  return !(error instanceof SharedError) && (typeof code !== 'string' || code.startsWith('SQLITE_CONSTRAINT'))
+}
+
 const chunks = <T>(list: T[], size: number): T[][] => Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size))
 const breathe = () => new Promise<void>((resolve) => setImmediate(resolve))
 const newestFirst = (a: string, b: string) => numberOf(b) - numberOf(a)
@@ -61,6 +69,9 @@ export function createShareMatches({ store, clock, requests, changed }: Parts) {
   /** Accounts here that have no row of their own there, so nothing is taken for them. */
   const alone = new Set<string>()
 
+  /** How long ago Riot said here that an account is called so. Null: it never did. */
+  const saidAge = ({ notFound, nameCheckedAt }: ExchangedAccount) => (notFound || nameCheckedAt === null ? null : Math.max(0, clock.now() - nameCheckedAt))
+
   /** Finds every account there, or adds it. Returns them with what is known there. */
   async function meet(db: Connection): Promise<Pair[]> {
     const accounts = (await local.accounts()).filter(canBeThere)
@@ -69,7 +80,7 @@ export function createShareMatches({ store, clock, requests, changed }: Parts) {
     let found = await look()
     const missing = accounts.filter((account) => !of(found, account))
     if (missing.length > 0) {
-      await addAccounts(db, missing.map(({ region, name, tag }) => ({ region, name, tag })))
+      await addAccounts(db, missing.map((account) => ({ region: account.region, name: account.name, tag: account.tag, namedAge: saidAge(account) })))
       found = await look()
     }
     const readAt = clock.now()
@@ -119,7 +130,7 @@ export function createShareMatches({ store, clock, requests, changed }: Parts) {
         } catch (error) {
           // An answer that cannot be read is not given, and does not hold up the others.
           logError('shared', error)
-          given.push(...(['match', 'course', 'kills'] as const).map((part) => ({ matchId: match.matchId, part })))
+          given.push(...PARTS.map((part) => ({ matchId: match.matchId, part })))
           continue
         }
         if (match.course) add('course', match.course.toString('base64'))
@@ -157,39 +168,51 @@ export function createShareMatches({ store, clock, requests, changed }: Parts) {
     const wanted = (await partsThere(db, ids)).filter(isMissing)
     const parts = wanted.length > 0 ? await partsOf(db, wanted) : []
     const broken: { matchId: string; part: SharedPart['part']; broken: number }[] = []
-    let some = false
-    for (const [n, id] of ids.entries()) {
-      const copies = (name: SharedPart['part']) => parts.filter(({ matchId, part }) => matchId === id && part === name)
-      const take = <T>(name: SharedPart['part'], as: (body: string) => T): T | null => {
-        const found = copies(name)
-        if (found.length === 0) return null
-        const answer = read(found, as)
-        if (answer.value === null && !answer.newer) broken.push({ matchId: id, part: name, broken: found.at(-1)!.copy })
-        return answer.value
-      }
+    const copies = (id: string, name: SharedPart['part']) => parts.filter(({ matchId, part }) => matchId === id && part === name)
+    function takePart<T>(id: string, name: SharedPart['part'], as: (body: string) => T): T | null {
+      const found = copies(id, name)
+      if (found.length === 0) return null
+      const answer = read(found, as)
+      if (answer.value === null && !answer.newer) broken.push({ matchId: id, part: name, broken: found.at(-1)!.copy })
+      return answer.value
+    }
+    /** True when something was stored. */
+    async function storeOne(id: string): Promise<boolean> {
       const stored = here.get(id)
       const mine = links.get(id) ?? []
+      let some = false
       if (!stored) {
-        const taken = take('match', (body) => {
-          const answer = READ.match(body)
+        const taken = takePart(id, 'match', (body) => {
+          const answer = READ.match(body, clock.now())
           if (answer.match.id !== id) throw new Error('Another match')
           return answer
         })
         // Without the match itself the rest is of no use.
-        if (!taken) continue
-        await store.saveMatch(taken.match, taken.raw, mine, clock.now())
+        if (!taken) return false
+        await store.saveMatch(taken.match, taken.raw, mine, clock.now(), 'others')
         await local.noteParts([{ matchId: id, part: 'match' }])
         some = true
       } else if (mine.some(({ accountId }) => !stored.accountIds.has(accountId))) {
-        await store.linkMatch(id, mine, clock.now())
+        await store.linkMatch(id, mine, clock.now(), 'others')
         some = true
       }
-      const course = take('course', READ.course)
+      const course = takePart(id, 'course', READ.course)
       if (course) await store.saveCourse(id, course, clock.now(), { fromRiot: false })
-      const kills = take('kills', READ.kills)
+      const kills = takePart(id, 'kills', READ.kills)
       if (kills) await store.strengths.saveKills(id, kills, clock.now())
       await local.noteParts([...(course ? [{ matchId: id, part: 'course' as const }] : []), ...(kills ? [{ matchId: id, part: 'kills' as const }] : [])])
-      some ||= Boolean(course || kills)
+      return some || Boolean(course || kills)
+    }
+    let some = false
+    for (const [n, id] of ids.entries()) {
+      try {
+        if (await storeOne(id)) some = true
+      } catch (error) {
+        if (!isOfContent(error)) throw error
+        // It has the right form and cannot be stored all the same. It holds up no other one. spec: TEAM-013.S4
+        logError('shared', error)
+        for (const part of PARTS) if (copies(id, part).length > 0) broken.push({ matchId: id, part, broken: copies(id, part).at(-1)!.copy })
+      }
       if (n % IN_A_ROW === 0) await breathe()
     }
     await local.noteParts(broken)
@@ -224,10 +247,29 @@ export function createShareMatches({ store, clock, requests, changed }: Parts) {
     return true
   }
 
+  /** Also when only the way of writing differs: a name that Riot said is written as Riot writes it. True when it is another one. */
+  async function takeName({ id, ...here }: Linked, { region, name, tag, namedAge }: SharedAccount, readAt: number, all: ExchangedAccount[]): Promise<boolean> {
+    if ((name === here.name && tag === here.tag) || namedAge === null || readAt - namedAge <= (here.nameCheckedAt ?? 0) + SAME_LOOK) return false
+    if (all.some((each) => each.id !== id && isSame(each, { region, name, tag }))) return false
+    await store.changeAccount(id, { name, tag }, clock.now())
+    return true
+  }
+
+  /** What Riot said here later than there. */
+  async function giveNewName(db: Connection, account: Linked, there: SharedAccount, readAt: number): Promise<void> {
+    const age = saidAge(account)
+    if ((account.name === there.name && account.tag === there.tag) || age === null) return
+    if (there.namedAge !== null && clock.now() - age <= readAt - there.namedAge) return
+    if (await giveName(db, there.id, account, age)) return
+    // Another row there has this name by now: then that one is this account.
+    const [other] = await findAccounts(db, [], [account])
+    if (other) await local.isThere(account.id, other.id)
+  }
+
   /** spec: TEAM-004.S6 — true when something changed here. */
-  async function takeLook(account: Linked, { look, name, tag }: SharedAccount, readAt: number, all: ExchangedAccount[]): Promise<boolean> {
+  async function takeLook(account: Linked, { look }: SharedAccount, readAt: number): Promise<boolean> {
     if (!look) return false
-    const { id, own, region } = account
+    const { id, own } = account
     const at = readAt - look.age
     if (at <= latestHere(account) + SAME_LOOK) return false
     const now = clock.now()
@@ -237,9 +279,6 @@ export function createShareMatches({ store, clock, requests, changed }: Parts) {
       await local.noteLook(id, at)
       return account.puuid === null
     }
-    // Also when only the way of writing differs: there it is as Riot writes it.
-    const isNew = name !== account.name || tag !== account.tag
-    const isFree = !all.some((each) => each.id !== id && isSame(each, { region, name, tag }))
     const complete = account.checkedAt !== null && at - account.checkedAt < NO_GAP
     // An own account lists everything Riot has, unless this says since when. One of a team says it the other way round.
     const knownFrom = account.checkedAt === null ? null : own ? (account.listedFrom ?? 0) : account.listedFrom
@@ -247,7 +286,6 @@ export function createShareMatches({ store, clock, requests, changed }: Parts) {
     await store.changeAccount(
       id,
       {
-        ...(isNew && isFree && { name, tag }),
         ...(look.level !== null && { level: look.level, icon: look.icon ?? account.icon, levelAt: at }),
         ...{ notFound: false, checkedAt: at, masteryAt: at, listedFrom: own ? (from === 0 ? null : (from ?? at)) : from },
       },
@@ -277,7 +315,8 @@ export function createShareMatches({ store, clock, requests, changed }: Parts) {
     for (const { account: before, there, readAt } of pairs) {
       const account = all.find(({ id }) => id === before.id)
       if (!account || !isLinked(account)) continue
-      if (await takeLook(account, there, readAt, all)) some = true
+      if (await takeName(account, there, readAt, all)) some = true
+      if (await takeLook(account, there, readAt)) some = true
       // After the ranks, which begin a season.
       const peaks = there.peaks.filter(({ season }) => season <= latest)
       if (await local.addPeaks(account.id, peaks, clock.now())) some = true
@@ -286,29 +325,26 @@ export function createShareMatches({ store, clock, requests, changed }: Parts) {
   }
 
   async function giveLooks(db: Connection, pairs: Pair[], goOn: () => boolean): Promise<void> {
-    for (const { account: before, there } of pairs) {
+    for (const { account: before, there, readAt } of pairs) {
       if (!goOn()) return
       // It may have been looked at while the matches were on their way.
       const account = (await local.accounts()).find(({ id }) => id === before.id)
       if (!account || !isLinked(account)) continue
       const look = await lookOf(account)
       if (look) {
-        if (await giveLook(db, account.sharedId, account, { ...look, age: clock.now() - look.at })) await local.noteLook(account.id, look.at)
-        else {
-          // Another row there has this name by now: then that one is this account, from the next exchange on.
-          const [other] = await findAccounts(db, [], [account])
-          if (other) await local.isThere(account.id, other.id)
-          continue
-        }
+        await giveLook(db, account.sharedId, { ...look, age: clock.now() - look.at })
+        await local.noteLook(account.id, look.at)
       }
       const peaks = mergePeaks(await local.peaks(account.id), there.peaks)
       if (JSON.stringify(peaks) !== JSON.stringify(there.peaks)) await givePeaks(db, account.sharedId, peaks)
+      // One that was found in this exchange. Last, because it may turn out to be another row there.
+      await giveNewName(db, account, there, readAt)
     }
   }
 
   /**
-   * Before the teams, which name their accounts by Riot ID: who has another name since. The rest of the look comes after the
-   * matches.
+   * Before the teams, which name their accounts by Riot ID: who has another name since, there or here. An app that got the team
+   * first would take the new name for somebody it does not know. The rest of the look comes after the matches.
    */
   const names: ExchangePart = {
     async exchange({ db, databaseId }) {
@@ -321,11 +357,9 @@ export function createShareMatches({ store, clock, requests, changed }: Parts) {
       let some = false
       for (const account of linked) {
         const there = found.find(({ id }) => id === account.sharedId)
-        if (!there?.look || there.look.notFound || isSame(there, account) || readAt - there.look.age <= latestHere(account) + SAME_LOOK) continue
-        const { name, tag } = there
-        if (all.some((each) => each.id !== account.id && isSame(each, there))) continue
-        await store.changeAccount(account.id, { name, tag }, clock.now())
-        some = true
+        if (!there) continue
+        if (await takeName(account, there, readAt, all)) some = true
+        else await giveNewName(db, account, there, readAt)
       }
       return some
     },

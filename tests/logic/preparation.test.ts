@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Entry, Fixture, FixtureGame } from '../../src/core/fixture'
-import { preparedFixture } from '../../src/core/preparation'
+import { ANSWER_LENGTH, NOTES_LENGTH, preparedFixture } from '../../src/core/preparation'
 import { addDays, dayOf } from '../../src/core/team'
 import { openStore, type Store } from '../../src/data/store'
 import { createComparison } from '../../src/main/comparison'
@@ -149,10 +149,12 @@ describe('what is written about an enemy', () => {
 
   it('@spec DRAFT-024.S4 takes no more than 10,000 characters, and an answer no more than 500', () => {
     const ok = (change: unknown) => preparationInputs.savePreparationNotes.safeParse(['id', change]).success
-    expect(ok({ text: 'x'.repeat(10_000) })).toBe(true)
-    expect(ok({ text: 'x'.repeat(10_001) })).toBe(false)
-    expect(ok({ answers: { ban: 'x'.repeat(500) } })).toBe(true)
-    expect(ok({ answers: { ban: 'x'.repeat(501) } })).toBe(false)
+    // The field ends there. Two who wrote at the same time may have twice as much together, and one of them shortens it. spec: TEAM-007.S10
+    expect([NOTES_LENGTH, ANSWER_LENGTH]).toEqual([10_000, 500])
+    expect(ok({ text: 'x'.repeat(20_000) })).toBe(true)
+    expect(ok({ text: 'x'.repeat(20_001) })).toBe(false)
+    expect(ok({ answers: { ban: 'x'.repeat(1_000) } })).toBe(true)
+    expect(ok({ answers: { ban: 'x'.repeat(1_001) } })).toBe(false)
     expect(ok({ answers: { other: 'x' } })).toBe(false)
     expect(ok({ more: 1 })).toBe(false)
     expect(preparationInputs.getPreparation.safeParse(['id', [], true]).success).toBe(true)

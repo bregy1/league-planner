@@ -203,9 +203,12 @@ export function createShareRequests({ store, riot, sync, teamLoad, clock, isOn, 
         if (account) elsewhere.set(account.id, clock.now() + HELD_FOR)
         continue
       }
-      const isWanted = account !== undefined && (wishOf.get(account.id)?.mine === true || accepted.has(account.id))
-      const isMine = request.held === 'here' || request.mine || isWanted || chosen.has(request.accountId)
-      if (isMine) mine.push(request)
+      const wish = account && wishOf.get(account.id)
+      // Every match of a season or every course, which somebody wants of their own account. A team here needs less, and gets that
+      // without the rest.
+      const isMore = request.courses || (request.whole && !wish?.whole)
+      const isWanted = !isMore && (request.held === 'here' || request.mine || wish?.mine === true)
+      if (isWanted || chosen.has(request.accountId) || (account && accepted.has(account.id))) mine.push(request)
       else rest.push(request)
     }
 
@@ -228,9 +231,9 @@ export function createShareRequests({ store, riot, sync, teamLoad, clock, isOn, 
     const requests = new Map(open.map((request) => [request.accountId, request]))
     const claims: Wanted[] = []
     const localOf = new Map<string, string>()
-    for (const { accountId, whole } of all) {
+    for (const { accountId, whole, mine: isOurs } of all) {
       const sharedId = sharedOf.get(accountId)
-      if (sharedId === undefined || elsewhere.has(accountId) || waits.has(accountId)) continue
+      if (sharedId === undefined || elsewhere.has(accountId) || (waits.has(accountId) && !isOurs)) continue
       localOf.set(sharedId, accountId)
       const before = requests.get(sharedId)
       if (!before || (whole && !before.whole)) claims.push({ accountId: sharedId, whole, courses: false })

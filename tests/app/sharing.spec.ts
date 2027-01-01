@@ -64,8 +64,10 @@ async function owner() {
   await expect(box(started.page).getByText(say('sharing.owner.nobody'))).toBeVisible()
   return started
 }
-async function makeCode(page: Page, name: string) {
-  await box(page).getByRole('combobox', { name: say('sharing.owner.for') }).selectOption({ label: name })
+/** `guest`: for somebody who is in no team. */
+async function makeCode(page: Page, name: string, guest = false) {
+  await box(page).getByRole('combobox', { name: say('sharing.owner.for') }).selectOption({ label: guest ? say('sharing.owner.other') : name })
+  if (guest) await page.getByLabel(say('sharing.owner.name'), { exact: true }).fill(name)
   await press(page, 'sharing.owner.make')
   await expect(box(page).getByText(say('sharing.made.title', { name }))).toBeVisible()
   const code = await shownCode(page)
@@ -130,7 +132,7 @@ test('@spec TEAM-012.S1 TEAM-012.S2 TEAM-012.S3 TEAM-012.S4 the owner sets the d
   await look(app, page, 'sharing-owner')
 })
 
-test('@spec TEAM-001.S1 TEAM-001.S7 TEAM-003.S1 a friend enters a code at the first start, needs no key and has their accounts', async () => {
+test('@spec TEAM-001.S1 TEAM-001.S7 TEAM-003.S1 TEAM-003.S5 a friend enters a code at the first start, needs no key and has their accounts', async () => {
   const boss = await owner()
   const code = await makeCode(boss.page, 'Murmel')
   const { app, page, folder } = await start()
@@ -148,6 +150,7 @@ test('@spec TEAM-001.S1 TEAM-001.S7 TEAM-003.S1 a friend enters a code at the fi
   await expect(box(page)).toContainText(`${say('sharing.as')}`)
   await expect(box(page).locator('b')).toHaveText('Murmel')
   await expect(box(page)).toContainText(say('settings.key.ends', { end: code.slice(-4) }))
+  await expect(box(page).getByText(say('sharing.all'))).toBeVisible()
   await expect(box(page).getByText(say('sharing.never'))).toBeVisible()
   await expect(page.getByText(say('settings.key.none'), { exact: true })).toBeVisible()
   await expect(page.getByRole('row', { name: new RegExp(`^${say('source.shared')}`) })).toContainText(say('source.working'))
@@ -233,6 +236,8 @@ test('@spec TEAM-004.S3 TEAM-009 TEAM-011.S2 TEAM-014.S1 TEAM-014.S2 TEAM-014.S3
   neon.asking = (_login, text) => (/insert into ltp\.match_part/i.test(text) ? new Promise<void>((resolve) => (goOn = resolve)) : undefined)
   await settings(boss.page)
   await enterCode(boss.page, mine)
+  // The accounts here are not those of the code. spec: TEAM-003.S6
+  await press(boss.page, 'sharing.you.yes')
   await expect(box(boss.page)).toContainText(say('sharing.giving', { n: '0', all: '50' }))
   await expect(status(boss.page).locator('.fetching')).toContainText(say('status.fetching.shared'))
   await shoot(boss.app, boss.page, 'sharing-giving')
@@ -241,6 +246,9 @@ test('@spec TEAM-004.S3 TEAM-009 TEAM-011.S2 TEAM-014.S1 TEAM-014.S2 TEAM-014.S3
   await expect(box(boss.page)).toContainText('last exchange:')
   await expect(box(boss.page)).toContainText('of the free storage is used.')
   await expect(box(boss.page)).not.toContainText(say('sharing.storage.room'))
+  // The list was read before this exchange. spec: TEAM-012.S4
+  await expect(box(boss.page).getByRole('row', { name: /^Steinbock/ })).not.toContainText(say('sharing.owner.never'))
+  await expect(box(boss.page).getByRole('row', { name: /^Murmel/ })).toContainText(say('sharing.owner.never'))
   await expect(status(boss.page)).not.toContainText(say('status.fetching.shared'))
 
   const { app, page } = await start()
@@ -267,7 +275,8 @@ test('@spec TEAM-004.S3 TEAM-009 TEAM-011.S2 TEAM-014.S1 TEAM-014.S2 TEAM-014.S3
 
 test('@spec TEAM-005.S5 TEAM-006.S2 TEAM-006.S4 before a big load for a friend without a key the app asks, and it can be stopped', async () => {
   const boss = await owner()
-  const [mine, theirs] = [await makeCode(boss.page, 'Steinbock'), await makeCode(boss.page, 'Murmel')]
+  // Of somebody in our team the newest games would come without a question. spec: TEAM-006.S7
+  const [mine, theirs] = [await makeCode(boss.page, 'Steinbock'), await makeCode(boss.page, 'Wren', true)]
   await enterCode(boss.page, mine)
   const status = (page: Page) => page.getByRole('contentinfo')
   const update = async (page: Page) => {
@@ -329,7 +338,8 @@ test('@spec TEAM-005.S5 TEAM-006.S2 TEAM-006.S4 before a big load for a friend w
 
 test('@spec NFR-INTL-001.S1 TEAM-006.S2 the question in German', async () => {
   const boss = await owner()
-  const [mine, theirs] = [await makeCode(boss.page, 'Steinbock'), await makeCode(boss.page, 'Murmel')]
+  // Of somebody in our team the newest games would come without a question. spec: TEAM-006.S7
+  const [mine, theirs] = [await makeCode(boss.page, 'Steinbock'), await makeCode(boss.page, 'Wren', true)]
   await enterCode(boss.page, mine)
   await expect(box(boss.page)).toContainText('last exchange:')
   for (const name of ['Rowan', 'Ash']) riot.play([riot.player(name)], { startedAt: Date.now() - 3_600_000, minutes: 20 })
@@ -382,21 +392,25 @@ test('@spec TEAM-012.S6 leaving the page closes the part for the owner', async (
 
 test('@spec NFR-INTL-001.S1 the box in German', async () => {
   const boss = await owner()
+  const mine = await makeCode(boss.page, 'Steinbock')
   await makeCode(boss.page, 'Murmel')
+  await enterCode(boss.page, mine)
+  await expect(box(boss.page)).toContainText('last exchange:')
   await showGerman(boss.page)
   // A page that is loaded anew has left the part for the owner as well.
   await expect.poll(() => boss.page.evaluate(() => window.api.setUpTables())).toEqual({ ok: false, reason: 'closed' })
   const german = (key: string) => TEXTS.de[key]!
   await boss.page.getByRole('button', { name: 'Einstellungen' }).click()
-  const box = boss.page.getByRole('region', { name: german('sharing.title') })
-  await box.getByRole('button', { name: german('sharing.owner.open') }).click()
+  const part = boss.page.getByRole('region', { name: german('sharing.title') })
+  await part.getByRole('button', { name: german('sharing.owner.open') }).click()
   await boss.page.getByLabel(german('sharing.owner.login'), { exact: true }).fill(OWNER_LOGIN)
-  await box.getByRole('button', { name: german('sharing.owner.submit'), exact: true }).click()
-  await expect(box.getByRole('row', { name: /^Murmel/ })).toContainText(german('sharing.owner.active'))
+  await part.getByRole('button', { name: german('sharing.owner.submit'), exact: true }).click()
+  await expect(part.getByRole('row', { name: /^Murmel/ })).toContainText(german('sharing.owner.active'))
+  await expect(part.getByRole('row', { name: /^Steinbock/ })).not.toContainText(german('sharing.owner.never'))
   const folder = process.env.LTP_SHOTS
   if (!folder) return
   for (const [width, height] of [[960, 600], [1366, 768]] as const) {
     await resize(boss.app, width, height)
-    await box.screenshot({ path: `${folder}/sharing-de-${width}.png` })
+    await part.screenshot({ path: `${folder}/sharing-de-${width}.png` })
   }
 })

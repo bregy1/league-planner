@@ -10,7 +10,7 @@ export function createPreparation({ store, clock }: { store: Store; clock: Clock
     },
 
     /** spec: DRAFT-017, DRAFT-024.S2 — no page is asked again for it, so that typing starts no work. */
-    async savePreparationNotes(teamId: string, change: NotesChange, seen?: string): Promise<void> {
+    async savePreparationNotes(teamId: string, change: NotesChange, seen?: NotesChange): Promise<void> {
       await store.preparation.save(teamId, change, clock.now(), seen)
     },
   }

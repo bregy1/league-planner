@@ -184,7 +184,7 @@ export function SharingSettings({ sharing, locale }: { sharing: Sharing | null; 
         <li>{t('sharing.all')}</li>
         <li>{t('sharing.never')}</li>
       </ul>
-      <SharingOwner locale={locale} hasCode={sharing !== null} />
+      <SharingOwner locale={locale} sharing={sharing} />
     </section>
   )
 }

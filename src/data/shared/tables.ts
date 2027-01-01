@@ -53,6 +53,9 @@ export const stamped = (table: string) => before(table, 'z_stamp', 'insert or up
  */
 const CONNECTIONS = 6
 
+/** No app waits long for a row that somebody else holds. */
+const GIVE_UP = `execute format('alter role %I set lock_timeout = ''5s''', p_login);`
+
 /** Without SET, a connection that is open while its login is blocked cannot go on as the group. */
 const JOIN = `grant ${GROUP} to %I with inherit true, set false`
 
@@ -92,6 +95,7 @@ begin
   begin
     execute format('create role %I login connection limit ${CONNECTIONS} password %L', p_login, p_password);
     execute format('${JOIN}', p_login);
+    ${GIVE_UP}
   exception when others then
     raise exception 'the login % could not be made', p_login using errcode = sqlstate;
   end;
@@ -109,6 +113,7 @@ begin
   -- A login may change its own settings, and one of them could make every trial of the new code fail.
   execute format('alter role %I reset all', p_login);
   execute format('alter role %I in database %I reset all', p_login, current_database());
+  ${GIVE_UP}
   return ltp.end_sessions(p_login);
 end $$`
 
@@ -141,8 +146,10 @@ exception when insufficient_privilege then
   null;
 end $$`
 
+/** What Riot calls an account, and when it said so. Of its own, because a new name must be known before the next whole look. */
+const NAME = ['name', 'tag', 'named_at']
 /** What one look at an account finds. Its peaks are not among it: the highest of all counts, whoever saw it. */
-const LOOK = ['name', 'tag', 'level', 'icon', 'ranks', 'mastery', 'listed_from', 'not_found', 'looked_at']
+const LOOK = ['level', 'icon', 'ranks', 'mastery', 'listed_from', 'not_found', 'looked_at']
 
 const FIRST: string[] = [
   // The default rights of everybody go first.
@@ -188,8 +195,10 @@ const FIRST: string[] = [
     ranks jsonb check (jsonb_typeof(ranks) = 'object' and octet_length(ranks::text) <= 2000),
     peaks jsonb check (jsonb_typeof(peaks) in ('object', 'array') and octet_length(peaks::text) <= 8000),
     mastery jsonb check (jsonb_typeof(mastery) in ('object', 'array') and octet_length(mastery::text) <= 16000),
-    looked_at timestamptz,
-    listed_from timestamptz,
+    named_at timestamptz check (isfinite(named_at)),
+    looked_at timestamptz check (isfinite(looked_at)),
+    -- An app that cannot read it would pass over the account.
+    listed_from timestamptz check (extract(epoch from listed_from) between 0 and 4102444800),
     not_found boolean not null default false,${STAMPS}
   )`,
   // A Riot ID is the same however it is written.
@@ -256,7 +265,11 @@ const FIRST: string[] = [
   trigger(
     'looked',
     `if new.looked_at > now() then new.looked_at := now(); end if;
+    if new.named_at > now() then new.named_at := now(); end if;
     if tg_op = 'UPDATE' then
+      if new.named_at is null or new.named_at <= old.named_at then
+        ${NAME.map((column) => `new.${column} := old.${column};`).join(' ')}
+      end if;
       if new.looked_at is null or new.looked_at <= old.looked_at then
         ${LOOK.map((column) => `new.${column} := old.${column};`).join(' ')}
       end if;
@@ -335,8 +348,8 @@ const FIRST: string[] = [
   ...rights('member'),
   ...rights('seen', { add: 'app', change: 'app', own: 'login' }),
   ...rights('account', {
-    add: `id, region, peaks, ${LOOK.join(', ')}`,
-    change: `peaks, ${LOOK.join(', ')}`,
+    add: ['id', 'region', 'peaks', ...NAME, ...LOOK].join(', '),
+    change: ['peaks', ...NAME, ...LOOK].join(', '),
   }),
   ...rights('match_part', { add: 'match_id, part, copy, form, body' }),
   ...rights('match_account', { add: 'match_id, account_id, player' }),

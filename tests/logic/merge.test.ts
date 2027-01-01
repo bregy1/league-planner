@@ -56,6 +56,10 @@ it('@spec TEAM-007.S10 the own team keeps "me" as it is here', () => {
   const me = member('Ada', { me: true, riotIds: [] })
   const now = own([me, { ...fog, riotIds: ['Fog#EUW', 'FogTwo#EUW'] }])
   expect(mergeTeam(own([me, fog]), own([{ ...me, role: 'TOP' }, fog]), now)).toEqual(own([{ ...me, role: 'TOP' }, { ...fog, riotIds: ['Fog#EUW', 'FogTwo#EUW'] }]))
+  // The form of a new team, in which nobody has an ID yet, while the shared one comes.
+  const [blank, fir] = [member('Me', { id: null, me: true, riotIds: [] }), member('Fir', { id: null })]
+  expect(mergeTeam(own([blank]), own([{ ...blank, role: 'TOP' }, fir]), now)).toEqual(own([{ ...me, role: 'TOP' }, fir, now.players[1]!]))
+  expect(mergeTeam(own([blank]), own([{ ...blank, name: 'Adi' }]), now).players[0]).toEqual({ ...me, name: 'Adi' })
 })
 
 it('@spec TEAM-007.S10 of two texts both changes stay, and at the same place both lines', () => {

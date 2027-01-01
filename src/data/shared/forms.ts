@@ -2,7 +2,7 @@
 // So the app that takes it works everything out with the same code as the one that loaded it. spec: TEAM-004.S5, TEAM-004.S7
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { z } from 'zod'
-import type { Course, Kill, Match } from '../../core/match'
+import { seasonAt, type Course, type Kill, type Match } from '../../core/match'
 import { readMatch } from '../../sources/riot'
 
 /** Goes up when the form changes. A part of a form that an app does not know counts as missing. */
@@ -59,10 +59,13 @@ export function reduced(raw: string): string {
 export const pack = (text: string): string => gzipSync(text).toString('base64')
 const unpack = (body: string): string => gunzipSync(Buffer.from(body, 'base64'), { maxOutputLength: LARGEST }).toString('utf8')
 
+/** Longer than any match. */
+const DAY = 24 * 60 * 60 * 1000
+const place = z.number().min(-100_000).max(100_000)
 const minutes = z.array(z.number().nonnegative()).max(300)
 const number = z.number().int().min(1).max(32)
 const kills: z.ZodType<Kill[]> = z.array(
-  z.object({ at: z.number(), x: z.number(), y: z.number(), killer: number.nullable(), victim: number, helpers: z.array(number).max(32) }),
+  z.object({ at: z.number().min(0).max(DAY), x: place, y: place, killer: number.nullable(), victim: number, helpers: z.array(number).max(32) }),
 ).max(1_000)
 const course: z.ZodType<Course> = z.object({
   times: minutes,
@@ -70,11 +73,22 @@ const course: z.ZodType<Course> = z.object({
   kills: kills.optional(),
 })
 
+/**
+ * What Riot would never say: two in one place, a start that is still to come, or a patch of no season. The newest match decides
+ * which season it is, and a date beyond the calendar cannot be shown.
+ */
+function isPossible({ players, startedAt, patch }: Match, now: number): boolean {
+  const season = /^(\d{1,2})\.\d{1,2}$/.exec(patch)?.[1]
+  return new Set(players.map(({ number }) => number)).size === players.length && startedAt <= now + DAY && season !== undefined && Number(season) <= seasonAt(now + DAY)
+}
+
 /** What a part says. Each throws when it is not of the form, and then the part counts as missing. spec: TEAM-013.S4 */
 export const READ = {
-  match(body: string): { match: Match; raw: string } {
+  match(body: string, now: number): { match: Match; raw: string } {
     const raw = reduced(unpack(body))
-    return { raw, match: readMatch(raw) }
+    const match = readMatch(raw)
+    if (!isPossible(match, now)) throw new Error('No match')
+    return { raw, match }
   },
   course: (body: string): Course => course.parse(JSON.parse(unpack(body))),
   kills: (body: string): Kill[] => kills.parse(JSON.parse(unpack(body))),

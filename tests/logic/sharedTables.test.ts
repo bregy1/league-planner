@@ -1,6 +1,7 @@
 // The tables of the shared database: what a code can do, who wrote what, and what stays.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { blockLogin, makeLogin, newPassword, unblockLogin } from '../../src/data/shared/logins'
+import { openRequests } from '../../src/data/shared/requests'
 import { STEPS } from '../../src/data/shared/tables'
 import { migrate, NewerDatabase, readMeta } from '../../src/data/shared/versions'
 import { OWNER, testDb, type TestDb } from '../sharedDb'
@@ -206,8 +207,13 @@ describe('what a code can do', () => {
       await expect(db.query(part, params)).rejects.toMatchObject({ code: '23514' })
     }
     for (const column of ['name', 'tag']) {
-      await expect(db.query(`update ltp.account set looked_at = now(), ${column} = $1`, [huge])).rejects.toMatchObject({ code: '23514' })
+      await expect(db.query(`update ltp.account set named_at = now(), ${column} = $1`, [huge])).rejects.toMatchObject({ code: '23514' })
     }
+    // No app could read such a time, and the account would be lost for all.
+    for (const time of ['infinity', '-infinity', '9999-01-01', '1900-01-01']) {
+      await expect(db.query(`update ltp.account set looked_at = now(), listed_from = '${time}'`)).rejects.toMatchObject({ code: '23514' })
+    }
+    await expect(db.query(`insert into ltp.account (region, name, tag, looked_at) values ('euw1', 'Endless', 'TEST', '-infinity')`)).rejects.toMatchObject({ code: '23514' })
     for (const column of ['ranks', 'peaks', 'mastery']) {
       await expect(db.query(`update ltp.account set looked_at = now(), ${column} = $1::text::jsonb`, [JSON.stringify({ a: huge })])).rejects.toMatchObject({ code: '23514' })
       await expect(db.query(`update ltp.account set looked_at = now(), ${column} = '5'`)).rejects.toMatchObject({ code: '23514' })
@@ -274,7 +280,7 @@ describe('who, when, and what stays', () => {
     await db.query(`update ltp.account set looked_at = now(), level = 40, ranks = '{"solo":"IRON"}', mastery = '{"1":2}' where id = '${ACCOUNT}'`)
     expect(await db.query('select 1 from ltp.history')).toEqual([])
     await db.as(BEN)
-    await db.query(`update ltp.account set looked_at = now(), name = 'Renamed' where id = '${ACCOUNT}'`)
+    await db.query(`update ltp.account set named_at = now(), name = 'Renamed' where id = '${ACCOUNT}'`)
     await db.query(`update ltp.account set peaks = '{}' where id = '${ACCOUNT}'`)
     const history = await db.query(`select kind, row_key, old ->> 'name' as name, old -> 'peaks' as peaks,
       old ->> 'written_by' as written_by, replaced_by, replaced_at is not null as when_replaced, old ? 'mastery' as mastery
@@ -356,6 +362,11 @@ describe('who, when, and what stays', () => {
     await db.query(`update ltp.account set peaks = '{"solo":"MASTER"}' where id = '${ACCOUNT}'`)
     await db.query(`update ltp.account set level = 78, looked_at = now() where id = '${ACCOUNT}'`)
     expect(await now()).toEqual({ ...before, level: 78, peaks: { solo: 'MASTER' } })
+    // A name has a time of its own: what Riot said last counts, whoever looked at the rest.
+    await db.query(`update ltp.account set name = 'Newer', named_at = now() where id = '${ACCOUNT}'`)
+    await db.query(`update ltp.account set name = 'Older', named_at = now() - interval '1 day' where id = '${ACCOUNT}'`)
+    await db.query(`update ltp.account set name = 'Typed', level = 79, looked_at = now() where id = '${ACCOUNT}'`)
+    expect(await now()).toMatchObject({ name: 'Newer', level: 79 })
   })
 
   it('takes a second insert of the same as nothing new: one request, one account', async () => {
@@ -370,6 +381,28 @@ describe('who, when, and what stays', () => {
       on conflict (id) do update set looked_at = excluded.looked_at`)
     expect(await account()).toEqual(looked)
     await db.as(ADA)
+  })
+
+  it('has one own team only, whoever adds it, because an app that joins would take the wrong one', async () => {
+    const add = (kind: string) => db.query(`insert into ltp.entry (kind, key, value, made_at) values ('team', gen_random_uuid()::text, $1::text::jsonb, now())`, [JSON.stringify({ kind, name: 'Invented' })])
+    await add('own')
+    await db.as(BEN)
+    await expect(add('own')).rejects.toMatchObject({ code: '23505' })
+    await add('enemy')
+    await add('enemy')
+    await db.as(ADA)
+  })
+
+  it('reads the requests of everybody, however many one person adds', async () => {
+    await db.as(BEN)
+    await db.query(`insert into ltp.account (region, name, tag) select 'euw1', 'Many' || n, 'TEST' from generate_series(1, 600) as n`)
+    await db.query(`insert into ltp.request (account_id) select id from ltp.account where name like 'Many%'`)
+    await db.as(ADA)
+    await db.query(`insert into ltp.account (region, name, tag) values ('euw1', 'Mine', 'TEST')`)
+    await db.query(`insert into ltp.request (account_id) select id from ltp.account where name = 'Mine'`)
+    const open = await openRequests(db)
+    expect(open.filter(({ mine }) => mine).map(({ name }) => name)).toContain('Mine')
+    expect(open.length).toBeLessThan(600)
   })
 
   it('does not miss a slow writer: the next exchange asks from the oldest transaction that was still running', async () => {
@@ -468,7 +501,9 @@ describe('the logins of the codes', () => {
     await db.query(`alter role ${ADA} in database postgres set statement_timeout = 1`)
     await db.as(OWNER)
     expect(await newPassword(db, ADA, `${PASSWORD}-new`)).toBe(true)
-    expect(await one(`select count(*)::int as settings from pg_db_role_setting s join pg_roles r on r.oid = s.setrole where r.rolname = '${ADA}'`)).toEqual({ settings: 0 })
+    expect(await one(`select count(*)::int as settings from pg_db_role_setting s join pg_roles r on r.oid = s.setrole where r.rolname = '${ADA}'`)).toEqual({ settings: 1 })
+    // The one that every code has.
+    expect(await one(`select rolconfig as settings from pg_roles where rolname = '${ADA}'`)).toEqual({ settings: ['lock_timeout=5s'] })
     await db.as(ADA)
     await expect(db.query('select * from ltp.account')).resolves.toHaveLength(1)
     await db.as(OWNER)

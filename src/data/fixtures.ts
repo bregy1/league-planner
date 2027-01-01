@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { FIXTURE_LEAGUES, type Fixture, type FixtureGame, type FixtureInput, type Side } from '../core/fixture'
 import { ROLES } from '../core/match'
 import { isDay } from '../core/team'
+import type { Renamed } from './renamed'
 import { fixture, fixtureGame, liveMatch, sharedEntry, team } from './schema'
 
 type Db = ReturnType<typeof drizzle>
@@ -93,13 +94,18 @@ export function removeFixture(tx: Tx, id: string, at: number): void {
 }
 
 /** `write` runs a change that touches no games of Riot. */
-export function createFixtureStore(db: Db, write: (change: () => void) => void): FixtureStore {
+export function createFixtureStore(db: Db, write: (change: () => void) => void, renamed: Renamed): FixtureStore {
   const gameOf = (id: string, number: number) => and(eq(fixtureGame.fixtureId, id), eq(fixtureGame.number, number))
   const newGame = (fixtureId: string, number: number, first: Side, at: number) => ({
     ...{ id: randomUUID(), fixtureId, number, first, updatedAt: at },
     ...emptyGame,
   })
-  const nameOf = (teamId: string) => db.select({ name: team.name }).from(team).where(eq(team.id, teamId)).get()!.name
+  const teamOf = (teamId: string) => db.select({ name: team.name }).from(team).where(eq(team.id, teamId)).get()
+  /** Also for a form that was opened before the team got the ID it has for all. */
+  function withTeam<T extends { teamId: string }>(values: T): T & { teamName: string } {
+    const teamId = renamed.current(values.teamId, (id) => teamOf(id) !== undefined)
+    return { ...values, teamId, teamName: teamOf(teamId)!.name }
+  }
 
   return {
     async list() {
@@ -132,18 +138,19 @@ export function createFixtureStore(db: Db, write: (change: () => void) => void):
       const id = randomUUID()
       write(() =>
         db.transaction((tx) => {
-          tx.insert(fixture).values({ ...values, id, teamName: nameOf(values.teamId), lineup: '[]', updatedAt: at }).run()
+          tx.insert(fixture).values({ ...withTeam(values), id, lineup: '[]', updatedAt: at }).run()
           tx.insert(fixtureGame).values(newGame(id, 1, first, at)).run()
         }),
       )
       return id
     },
 
-    async change(id, values, at) {
+    async change(id, typed, at) {
+      const values = withTeam(typed)
       // spec: MATCH-011.S4
       const same = and(eq(fixture.id, id), eq(fixture.date, values.date), eq(fixture.teamId, values.teamId))
       const isSame = db.select({ id: fixture.id }).from(fixture).where(same).get() !== undefined
-      const change = { ...values, teamName: nameOf(values.teamId), updatedAt: at, ...(!isSame && { lookedAt: null }) }
+      const change = { ...values, updatedAt: at, ...(!isSame && { lookedAt: null }) }
       write(() => db.update(fixture).set(change).where(eq(fixture.id, id)).run())
     },
 

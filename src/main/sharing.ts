@@ -8,14 +8,14 @@ import type { Problem } from '../core/types'
 import { blockLogin, makeLogin, newPassword, unblockLogin } from '../data/shared/logins'
 import { isOwner, noteSeen, people, whoAmI, type CodeAccount, type Me } from '../data/shared/people'
 import { sizeOf } from '../data/shared/accounts'
-import { codeOf, USED_UP, type Connect, type Connection } from '../data/shared/sql'
+import { codeOf, SharedError, USED_UP, type Connect, type Connection } from '../data/shared/sql'
 import { STEPS } from '../data/shared/tables'
 import { tryCode } from '../data/shared/trial'
 import { migrate, NewerDatabase, readMeta } from '../data/shared/versions'
 import type { Store } from '../data/store'
 import type { Clock } from '../sources/limiter'
 import type { CodeStore } from './codeStore'
-import { logStep, logWord } from './log'
+import { logError, logStep, logWord } from './log'
 import { isOwnShown } from './roster'
 
 interface Parts {
@@ -52,6 +52,11 @@ type Fault = 'refused' | 'offline' | 'usedUp' | 'full' | 'unexpected' | 'newerDa
 const FULL = '53100'
 function faultOf(error: unknown): Fault {
   if (error instanceof NewerDatabase) return 'newerDatabase'
+  // Not of the database, so its own words say nothing secret.
+  if (!(error instanceof SharedError)) {
+    logError('shared', error)
+    return 'unexpected'
+  }
   const code = codeOf(error)
   return code === null ? 'offline' : REFUSED.has(code) ? 'refused' : code === USED_UP ? 'usedUp' : code === FULL ? 'full' : 'unexpected'
 }

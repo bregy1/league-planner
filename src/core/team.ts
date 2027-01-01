@@ -80,9 +80,9 @@ export function teamProblem({ kind, name, players }: TeamInput): Extract<SaveTea
 
 /**
  * What was changed in the form, on top of how the team is now: what nobody touched there stays as somebody else left it
- * meanwhile. `before`: as it was when the form was opened. spec: TEAM-007.S10
+ * meanwhile. `opened`: as it was when the form was opened. spec: TEAM-007.S10
  */
-export function mergeTeam(before: TeamInput, typed: TeamInput, now: TeamInput): TeamInput {
+export function mergeTeam(opened: TeamInput, entered: TeamInput, now: TeamInput): TeamInput {
   const pick = <T>(was: T, is: T, other: T) => (is === was ? other : is)
   const keyOf = (riotId: string) => riotId.toLowerCase()
   const has = (riotIds: string[]) => {
@@ -90,6 +90,10 @@ export function mergeTeam(before: TeamInput, typed: TeamInput, now: TeamInput): 
     return (riotId: string) => keys.has(keyOf(riotId))
   }
   const find = ({ players }: TeamInput, id: string | null) => (id === null ? undefined : players.find((each) => each.id === id))
+  // There is one "me". A form that was opened before the shared team came knows nothing yet of who that is there.
+  const me = now.players.find((each) => each.me)
+  const asThere = (team: TeamInput) => (me ? { ...team, players: team.players.map((each) => (each.me && !find(now, each.id) ? { ...each, id: me.id } : each)) } : team)
+  const [before, typed] = [asThere(opened), asThere(entered)]
   function accounts(was: string[], is: string[], other: string[]): string[] {
     if (was.join('\n') === is.join('\n')) return other
     const [before, here, there] = [has(was), has(is), has(other)]

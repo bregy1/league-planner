@@ -274,14 +274,104 @@ it('@spec TEAM-007.S10 notes that stand open keep what somebody else wrote meanw
   await exchange(boss, friend)
   const { text: seen } = await boss.store.preparation.notes(id)
   pass(MINUTE)
-  await friend.store.preparation.save(id, { text: 'They always ban Lux.\nFoe plays safe.' }, friend.now(), seen)
+  await friend.store.preparation.save(id, { text: 'They always ban Lux.\nFoe plays safe.' }, friend.now(), { text: seen })
   await exchange(friend, boss)
-  await boss.store.preparation.save(id, { text: 'They ban Lux.\nFoe plays very safe.' }, boss.now(), seen)
+  await boss.store.preparation.save(id, { text: 'They ban Lux.\nFoe plays very safe.' }, boss.now(), { text: seen })
   await exchange(boss, friend)
   for (const world of [boss, friend]) expect((await world.store.preparation.notes(id)).text).toBe('They always ban Lux.\nFoe plays very safe.')
-  // More than anybody may send is cut, so that the exchange never stops for it.
-  await boss.store.preparation.save(id, { text: 'x'.repeat(NOTES_LENGTH) }, boss.now(), '')
-  expect((await boss.store.preparation.notes(id)).text).toHaveLength(NOTES_LENGTH)
+})
+
+it('@spec TEAM-007.S10 two long notes are kept whole, and what the others would not take is not stored', async () => {
+  await together()
+  const { id } = await enterLawine(boss)
+  await exchange(boss, friend)
+  const [mine, theirs] = ['m', 't'].map((letter) => letter.repeat(NOTES_LENGTH - 1))
+  await friend.store.preparation.save(id, { text: theirs! }, friend.now(), { text: '' })
+  await exchange(friend, boss)
+  await boss.store.preparation.save(id, { text: mine! }, boss.now(), { text: '' })
+  await exchange(boss, friend)
+  for (const world of [boss, friend]) expect((await world.store.preparation.notes(id)).text).toBe(`${theirs}\n${mine}`)
+  await expect(friend.store.preparation.save(id, { text: 'One more' }, friend.now(), { text: '' })).rejects.toThrow('Too long')
+  expect((await friend.store.preparation.notes(id)).text).toHaveLength(2 * NOTES_LENGTH - 1)
+})
+
+it('@spec TEAM-007.S10 two answers to the same question stand in one line', async () => {
+  await together()
+  const { id } = await enterLawine(boss)
+  await boss.store.preparation.save(id, { answers: { ban: 'Lux', pair: 'Lee Sin' } }, boss.now())
+  await exchange(boss, friend)
+  const { answers } = await boss.store.preparation.notes(id)
+  await friend.store.preparation.save(id, { answers: { ban: 'Lux and Ahri' } }, friend.now(), { answers })
+  await exchange(friend, boss)
+  await boss.store.preparation.save(id, { answers: { ban: 'Lux or Darius ' } }, boss.now(), { answers })
+  await exchange(boss, friend)
+  for (const world of [boss, friend]) expect((await world.store.preparation.notes(id)).answers).toEqual({ ban: 'Lux and Ahri / Lux or Darius', pair: 'Lee Sin' })
+  // Taken away on purpose, by somebody who saw it.
+  const seen = await friend.store.preparation.notes(id)
+  await friend.store.preparation.save(id, { answers: { ban: '' } }, friend.now(), seen)
+  expect((await friend.store.preparation.notes(id)).answers).toEqual({ pair: 'Lee Sin' })
+})
+
+it('@spec TEAM-007.S10 the form of a new own team that stands open while the shared one comes takes nobody away', async () => {
+  await boss.store.addAccount({ name: 'Lin', tag: 'EUW', region: 'euw1', puuid: null }, boss.now())
+  await enter(boss, 'own', 'Alpenfalken', [member('Lin', { me: true, riotIds: [] }), member('Ada', { riotIds: [riotId('Ada'), riotId('AdaTwo')] })])
+  await join(boss, 'Lin')
+  await exchange(boss)
+  await join(friend, 'Ada')
+  const blank: TeamInput = { id: null, kind: 'own', name: 'Our team', region: 'euw1', players: [member('Me', { me: true, riotIds: [] })] }
+  await exchange(friend)
+  await friend.store.teams.save({ ...blank, players: [{ ...blank.players[0]!, role: 'TOP' }, member('Fir')] }, friend.now(), blank)
+  await exchange(friend, boss)
+  expect(lineOf((await ownTeam(boss))!.players).sort()).toEqual(['Ada: Ada#EUW, AdaTwo#EUW', 'Fir: Fir#EUW', 'Lin: '])
+  expect((await ownTeam(boss))!.name).toBe('Alpenfalken')
+  expect((await ownTeam(friend))!.players.find(({ me }) => me)).toMatchObject({ name: 'Ada', role: 'TOP' })
+  expect(await ownAccounts(friend)).toEqual(['Ada', 'AdaTwo'])
+})
+
+it('@spec TEAM-007.S10 a form and notes that were opened before the team got its shared ID are stored in that team', async () => {
+  await together()
+  await enterLawine(boss)
+  const { id: former } = await enterLawine(friend)
+  const save = await openForm(friend, 'Lawine')
+  await exchange(boss, friend)
+  const { id } = (await teamCalled(friend, 'Lawine'))!
+  expect(id).not.toBe(former)
+  await save((players) => players.map((each) => (each.name === 'Foe' ? { ...each, role: 'JUNGLE' } : each)))
+  await friend.store.preparation.save(former, { text: 'Bans first' }, friend.now(), { text: '' })
+  await friend.store.fixtures.add({ teamId: former, date: '2027-01-20', league: 'alpine', withDraft: true, fearless: true }, 'us', friend.now())
+  await exchange(friend, boss)
+  for (const world of [boss, friend]) {
+    expect((await teams(world)).map(({ name }) => name)).toEqual(['Alpenfalken', 'Lawine'])
+    const team = (await teamCalled(world, 'Lawine'))!
+    expect(lineOf(team.players)).toEqual(['Foe: Foe#EUW', 'Fog: Fog#EUW', 'Fox: Fox#EUW'])
+    expect(team.players[0]!.role).toBe('JUNGLE')
+    expect(team.matches.map(({ date }) => date)).toContain('2027-01-20')
+    expect((await world.store.preparation.notes(id)).text).toBe('Bans first')
+  }
+})
+
+it('@spec TEAM-007.S10 storing the form of a team that somebody else deleted meanwhile brings it back', async () => {
+  await together()
+  const { id } = await enterLawine(boss)
+  await boss.store.preparation.save(id, { text: 'Bans first' }, boss.now())
+  await exchange(boss, friend)
+  const save = await openForm(boss, 'Lawine')
+  await friend.store.teams.remove(id, friend.now())
+  await exchange(friend, boss)
+  expect(await teamCalled(boss, 'Lawine')).toBeUndefined()
+  pass(MINUTE)
+  await save((players) => players.map((each) => (each.name === 'Foe' ? { ...each, role: 'JUNGLE' } : each)))
+  await exchange(boss, friend)
+  for (const world of [boss, friend]) {
+    const team = (await teamCalled(world, 'Lawine'))!
+    expect(team).toMatchObject({ id, matches: [{ date: '2027-01-16' }] })
+    expect(lineOf(team.players)).toEqual(['Foe: Foe#EUW', 'Fog: Fog#EUW', 'Fox: Fox#EUW'])
+    expect(team.players[0]!.role).toBe('JUNGLE')
+    expect((await world.store.preparation.notes(id)).text).toBe('Bans first')
+  }
+  // Without a form that stood open it is a mistake, as before.
+  await boss.store.teams.remove(id, boss.now())
+  await expect(enter(boss, 'enemy', 'Lawine', [member('Foe')], id)).rejects.toThrow('Unknown team')
 })
 
 it('@spec TEAM-007.S11 what the app fills in from Riot does not overtake what somebody entered by hand', async () => {
@@ -363,6 +453,18 @@ it('@spec TEAM-003.S6 the pool that came for one player does not become that of 
   expect(await pool(third)).not.toContain(DARIUS)
   expect(await pool(friend)).toContain(AHRI)
   expect(await pool(friend)).not.toContain(DARIUS)
+})
+
+it('@spec TEAM-003.S6 a code for nobody in between hides no player who used the app before', async () => {
+  const code = await together()
+  await third.store.addToPool(DARIUS, 'main', 'TOP', third.now())
+  await exchange(third)
+  await join(third, 'Coach', true)
+  await exchange(third)
+  expect(await third.sharing.enterCode(code)).toEqual({ ok: false, reason: 'notYou', name: 'Ada' })
+  expect(await third.sharing.enterCode(code, true)).toEqual({ ok: true, name: 'Ada' })
+  await exchange(third, friend)
+  expect((await friend.store.poolEntries()).map(({ champion }) => champion.id)).not.toContain(DARIUS)
 })
 
 it('@spec TEAM-007.S8 a code that is entered again brings the accounts of today', async () => {

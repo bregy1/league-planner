@@ -7,6 +7,8 @@ import type { ComparisonPage } from './team'
 
 export const ANSWER_LENGTH = 500
 export const NOTES_LENGTH = 10_000
+/** What two wrote at the same time may be so much longer together. */
+export const TOGETHER = 2
 
 export interface PreparationNotes {
   /** As it was written. */

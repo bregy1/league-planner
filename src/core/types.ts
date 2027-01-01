@@ -939,7 +939,7 @@ export interface Api {
   getPreparationNotes(teamId: string): Promise<PreparationNotes>
   /** spec: DRAFT-024 */
   /** `seen`: the text that stood there when the typing began. */
-  savePreparationNotes(teamId: string, change: NotesChange, seen?: string): Promise<void>
+  savePreparationNotes(teamId: string, change: NotesChange, seen?: NotesChange): Promise<void>
   getReality(): Promise<RealityCheck>
   /** spec: SYN-002, SYN-004, SYN-005, SYN-007, SYN-008 */
   getSynergyPairs(query: PairsQuery): Promise<PairsPage>

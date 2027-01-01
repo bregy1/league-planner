@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto'
 import { accountKey, BACK_DAYS, ENTRY_PAGES, entryId, isSameEntry, placesOf, samePlayers, sameTeam, teamOf, type DeletedEntry, type Entry, type EntryAccount, type EntryNews, type EntryOf, type EntryPage } from '../core/entry'
 import { entered, readIds, removeFixture, toGame } from './fixtures'
 import { readAnswers, removeNotesOf } from './preparation'
+import type { Renamed } from './renamed'
 import { account, aiAnalysis, answerRule, championLabel, fixture, fixtureGame, ownLabel, poolEntry, sharedEntry, sharedEntryPlace, team, teamAccount, teamCheckState, teamPlayer, teamPreparation } from './schema'
 import type { EntryChange, SharedEntry } from './shared/entries'
 import { cleanUp, findAccounts, isShown, removeTeam, type Tx } from './teams'
@@ -32,7 +33,7 @@ export interface EntryStore {
    * player, or a database that was set back.
    */
   begin(where: { databaseId: string; player: string | null; place: string }, at: number): string
-  /** Whom the code that was used last was made for. */
+  /** The last player that a code was used for here, also when one for nobody came after it. spec: TEAM-003.S6 */
   player(): string | null
   /** Those that this app does not know yet. */
   unknown(news: News[]): News[]
@@ -403,9 +404,9 @@ function rename(tx: Tx, ids: Map<string, string>): void {
 /**
  * Whether the team that came is here already under another ID. Then it gets the shared one, like those of its players who have an
  * account in common. Everybody else stays: in the team, or in one of their own when it is the own team. Returns the accounts
- * that only this app knew, by player, or null when it is a new team.
+ * that only this app knew, by player, and the new IDs, or null when it is a new team.
  */
-function join(tx: Tx, incoming: EntryOf<'team'>, people: EntryOf<'player'>[], standing: Map<string, Standing>, kept: Map<string, Kept>, player: string | null, leftover: string, at: number): Map<string, EntryAccount[]> | null {
+function join(tx: Tx, incoming: EntryOf<'team'>, people: EntryOf<'player'>[], standing: Map<string, Standing>, kept: Map<string, Kept>, player: string | null, leftover: string, at: number): { extra: Map<string, EntryAccount[]>; ids: Map<string, string> } | null {
   const members = [...standing.values()].filter((each) => each.kind === 'player')
   const teams = tx
     .select()
@@ -445,13 +446,19 @@ function join(tx: Tx, incoming: EntryOf<'team'>, people: EntryOf<'player'>[], st
     tx.update(teamPlayer).set({ teamId: id, me: false, updatedAt: at }).where(inArray(teamPlayer.id, others)).run()
   }
   rename(tx, ids)
-  return extra
+  return { extra, ids }
 }
 
 // ----
 
+/** As it was last. Nothing for one that was never shared. */
+export function bringTeamBack(tx: Tx, teamId: string, at: number): void {
+  const last = readKept(tx, { kind: 'team', id: teamId }).get(entryId({ kind: 'team', key: teamId }))
+  if (last) put(tx, last, at, null)
+}
+
 /** `write` runs a change that touches no games of Riot. `changed` is called when matches of accounts may have changed. */
-export function createEntryStore(db: Db, write: (change: () => void) => void, changed: () => void): EntryStore {
+export function createEntryStore(db: Db, write: (change: () => void) => void, changed: () => void, renamed: Renamed): EntryStore {
   const state = () => db.select().from(sharedEntryPlace).get()
   const note = (values: Partial<typeof sharedEntryPlace.$inferInsert>) => write(() => void db.update(sharedEntryPlace).set(values).run())
   /** In one step. Teams and players bring accounts, or take them away with their games. */
@@ -480,14 +487,15 @@ export function createEntryStore(db: Db, write: (change: () => void) => void, ch
     begin({ databaseId, player, place }, at) {
       const known = state()
       if (known?.databaseId === databaseId && known.player === player && BigInt(known.place) <= BigInt(place)) return known.place
-      const values = { databaseId, player, place: '0', comparedAt: null, updatedAt: at }
+      const before = known?.lastPlayer ?? null
+      const values = { databaseId, player, lastPlayer: player ?? before, place: '0', comparedAt: null, updatedAt: at }
       inStep([{ kind: 'team' } as Entry], (tx) => {
         // What was only taken for the player before is not the pool of this one. spec: TEAM-003.S6
-        if (known?.player && player !== null && known.player !== player) {
+        if (before !== null && player !== null && before !== player) {
           const kept = readKept(tx)
-          const standing = readStanding(tx, kept, known.player)
+          const standing = readStanding(tx, kept, before)
           for (const { id, championId, note } of tx.select().from(poolEntry).all()) {
-            const [last, here] = [kept, standing].map((all) => all.get(entryId({ kind: 'pool', key: `${known.player}/${championId}` })))
+            const [last, here] = [kept, standing].map((all) => all.get(entryId({ kind: 'pool', key: `${before}/${championId}` })))
             if (note === '' && last && here && isSameEntry(last, here)) tx.delete(poolEntry).where(eq(poolEntry.id, id)).run()
           }
         }
@@ -498,7 +506,7 @@ export function createEntryStore(db: Db, write: (change: () => void) => void, ch
       return '0'
     },
 
-    player: () => state()?.player ?? null,
+    player: () => state()?.lastPlayer ?? null,
 
     unknown(news) {
       const versions = new Map(db.select({ kind: sharedEntry.kind, key: sharedEntry.key, version: sharedEntry.version }).from(sharedEntry).all().map((row) => [entryId(row), row.version]))
@@ -539,7 +547,8 @@ export function createEntryStore(db: Db, write: (change: () => void) => void, ch
               // The own team is joined once, and then it is the shared one.
               if (!isJoining && each.value.kind === 'enemy') for (const part of [each, ...people]) open.add(entryId(part))
               joined.add(id)
-              for (const [key, accounts] of found) extra.set(key, accounts)
+              renamed.note(found.ids)
+              for (const [key, accounts] of found.extra) extra.set(key, accounts)
               for (const person of people) joined.add(entryId(person))
               now = compare(tx, player, at)
             }

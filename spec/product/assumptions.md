@@ -336,3 +336,4 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-370 | What is typed goes to the others half a minute after the last change | Sooner would send half sentences, and ten minutes is too long on a match day (TEAM-011.S5) | Small: one number |
 | A-371 | When two write at the same place of a note at the same time, both lines stay, one below the other | Better one line too many than one lost | Small |
 | A-372 | Champions without status, rating and goal are left out of the shared pool | They say nothing about the player | Small |
+| A-373 | Somebody deletes an enemy team while its form stands open at somebody else: "Save" there brings the team back for all, with its notes and matches | Who stores it still needs it, and deleting it again is one click. Lost typing is worse | Small |

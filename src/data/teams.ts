@@ -8,6 +8,7 @@ import { parseRiotId } from '../core/rules'
 import { isDay, mergeTeam, type TeamInput, type TeamKind, type TeamMatch } from '../core/team'
 import { removeAnalysesOf } from './ask'
 import { removeNotesOf } from './preparation'
+import type { Renamed } from './renamed'
 import { askAnew, movePast, moveSeen, withRanks, type AccountRow } from './ranks'
 import { account, accountRank, fixture, mastery, match, matchCourse, matchKills, matchMeasure, matchPlayer, matchRaw, pastRank, rankSeen, sharedEntry, sharedRequest, syncJob, team, teamAccount, teamPlayer } from './schema'
 
@@ -205,8 +206,8 @@ export function removeTeam(tx: Tx, teamId: string, at: number): string[] {
   return accounts.map(({ id }) => id)
 }
 
-/** `changed` is called when matches of accounts may have changed. */
-export function createTeamStore(db: Db, changed: () => void, season: () => number | null): TeamStore {
+/** `changed` is called when matches of accounts may have changed. `bringBack`: a team that somebody else deleted. */
+export function createTeamStore(db: Db, changed: () => void, season: () => number | null, renamed: Renamed, bringBack: (tx: Tx, teamId: string, at: number) => void): TeamStore {
   const playersOf = (tx: Tx, teamId: string) =>
     tx.select().from(teamPlayer).where(eq(teamPlayer.teamId, teamId)).orderBy(asc(teamPlayer.position), asc(teamPlayer.id)).all()
   const linksOf = (tx: Tx, playerIds: string[]) =>
@@ -223,6 +224,17 @@ export function createTeamStore(db: Db, changed: () => void, season: () => numbe
         ...{ id, name, me, role, substitute, captain: id === captain },
         riotIds: me ? [] : links.filter(({ playerId }) => playerId === id).map(({ accountId }) => rows.get(accountId)!),
       })),
+    }
+  }
+
+  /** With the IDs that the team and its players have by now. */
+  function asNow(tx: Tx, input: TeamInput): TeamInput {
+    const isTeam = (id: string) => tx.select({ id: team.id }).from(team).where(eq(team.id, id)).get() !== undefined
+    const isPlayer = (id: string) => tx.select({ id: teamPlayer.id }).from(teamPlayer).where(eq(teamPlayer.id, id)).get() !== undefined
+    return {
+      ...input,
+      id: input.id && renamed.current(input.id, isTeam),
+      players: input.players.map((player) => ({ ...player, id: player.id && renamed.current(player.id, isPlayer) })),
     }
   }
 
@@ -280,35 +292,42 @@ export function createTeamStore(db: Db, changed: () => void, season: () => numbe
     },
 
     /** spec: SCOUT-001, SCOUT-003, SCOUT-004 */
-    async save(typed, at, before) {
+    async save(input, at, opened) {
       const teamId = db.transaction((tx) => {
+        const [typed, before] = [asNow(tx, input), opened && asNow(tx, opened)]
         // spec: SCOUT-003 — there is only one own team.
         const wanted = typed.kind === 'own' ? eq(team.kind, 'own') : and(eq(team.id, typed.id ?? ''), eq(team.kind, 'enemy'))
-        const old = tx.select().from(team).where(wanted).get()
-        if (!old && typed.kind === 'enemy' && typed.id !== null) throw new Error('Unknown team')
-        const input = old && before ? mergeTeam(before, typed, asInput(tx, old, typed.region)) : typed
+        const find = () => tx.select().from(team).where(wanted).get()
+        let old = find()
+        if (!old && typed.kind === 'enemy' && typed.id !== null) {
+          // Somebody else deleted it while the form stood open. Who stores it still needs it. spec: A-373
+          if (before) bringBack(tx, typed.id, at)
+          old = find()
+          if (!old) throw new Error('Unknown team')
+        }
+        const next = old && before ? mergeTeam(before, typed, asInput(tx, old, typed.region)) : typed
         const id = old?.id ?? randomUUID()
-        const values = { name: input.name.trim(), updatedAt: at }
+        const values = { name: next.name.trim(), updatedAt: at }
         if (old) tx.update(team).set(values).where(eq(team.id, id)).run()
-        else tx.insert(team).values({ id, kind: input.kind, kept: false, createdAt: at, ...values }).run()
+        else tx.insert(team).values({ id, kind: next.kind, kept: false, createdAt: at, ...values }).run()
 
         const players = playersOf(tx, id)
         const links = linksOf(tx, players.map((player) => player.id))
         const linked = new Set(links.map((link) => link.accountId))
-        const accountOf = accountsFor(tx, input, linked, at)
+        const accountOf = accountsFor(tx, next, linked, at)
         const taken = new Set<string>()
         const staying = new Set<string>()
         const stayingLinks = new Set<string>()
         let me = false
         let captain: string | null = null
-        for (const [position, player] of input.players.entries()) {
+        for (const [position, player] of next.players.entries()) {
           const known = players.find((each) => each.id === player.id && !staying.has(each.id))
           const playerId = known?.id ?? randomUUID()
           staying.add(playerId)
-          const isMe: boolean = input.kind === 'own' && player.me && !me
+          const isMe: boolean = next.kind === 'own' && player.me && !me
           me ||= isMe
           // spec: SCOUT-024
-          if (input.kind === 'own' && player.captain) captain ??= playerId
+          if (next.kind === 'own' && player.captain) captain ??= playerId
           const row = { name: player.name.trim(), role: player.role, substitute: player.substitute, position, me: isMe, updatedAt: at }
           if (known) tx.update(teamPlayer).set(row).where(eq(teamPlayer.id, playerId)).run()
           else tx.insert(teamPlayer).values({ id: playerId, teamId: id, ...row }).run()

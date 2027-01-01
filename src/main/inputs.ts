@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { QUESTIONS } from '../core/draft'
 import { BACK_KINDS, ENTRY_PAGES, type EntryPage } from '../core/entry'
 import { FIXTURE_LEAGUES } from '../core/fixture'
-import { ANSWER_LENGTH, NOTES_LENGTH } from '../core/preparation'
+import { ANSWER_LENGTH, NOTES_LENGTH, TOGETHER } from '../core/preparation'
 import { QUEUES, ROLES } from '../core/match'
 import { ASK_LIMITS } from '../core/ask'
 import { AI_LIMITS } from '../core/ownAi'
@@ -176,18 +176,17 @@ export const strengthInputs = {
   getTeamStrengths: z.tuple([id, lineup]),
 }
 
+/** What two wrote together may be longer than what one can type. spec: TEAM-007.S10 */
+const notes = z.strictObject({
+  text: z.string().max(TOGETHER * NOTES_LENGTH).optional(),
+  answers: z.partialRecord(z.enum(QUESTIONS), z.string().max(TOGETHER * ANSWER_LENGTH)).optional(),
+})
+
 /** spec: DRAFT-023, DRAFT-024 */
 export const preparationInputs = {
   getPreparation: z.tuple([id, lineup, z.boolean()]),
   getPreparationNotes: z.tuple([id]),
-  savePreparationNotes: z.tuple([
-    id,
-    z.strictObject({
-      text: z.string().max(NOTES_LENGTH).optional(),
-      answers: z.partialRecord(z.enum(QUESTIONS), z.string().max(ANSWER_LENGTH)).optional(),
-    }),
-    z.string().max(NOTES_LENGTH).optional(),
-  ]),
+  savePreparationNotes: z.tuple([id, notes, notes.optional()]),
 }
 
 const gameNumber = z.number().int().positive().max(100)

@@ -4,7 +4,8 @@ import type { drizzle } from 'drizzle-orm/better-sqlite3'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { QUESTIONS } from '../core/draft'
-import { mergeText, NOTES_LENGTH, type NotesChange, type PreparationNotes } from '../core/preparation'
+import { ANSWER_LENGTH, mergeText, NOTES_LENGTH, TOGETHER, type NotesChange, type PreparationNotes } from '../core/preparation'
+import type { Renamed } from './renamed'
 import { team, teamPreparation } from './schema'
 
 type Db = ReturnType<typeof drizzle>
@@ -15,9 +16,10 @@ export interface PreparationStore {
   notes(teamId: string): Promise<PreparationNotes>
   /**
    * Only what is named changes. An empty answer is taken away (DRAFT-017.S2). Nothing happens for a team that is no enemy.
-   * `seen`: the text that stood there when the typing began. What somebody else wrote since then stays (TEAM-007.S10).
+   * `seen`: what stood there when the typing began. What somebody else wrote since then stays (TEAM-007.S10). Throws when that
+   * becomes longer than the others would take.
    */
-  save(teamId: string, change: NotesChange, at: number, seen?: string): Promise<void>
+  save(teamId: string, change: NotesChange, at: number, seen?: NotesChange): Promise<void>
   /** Something is written about this team. */
   has(teamId: string): Promise<boolean>
 }
@@ -38,7 +40,7 @@ export function removeNotesOf(tx: Tx, teamId: string): void {
 }
 
 /** `write` runs a change that touches no games of Riot. */
-export function createPreparationStore(db: Db, write: (change: () => void) => void): PreparationStore {
+export function createPreparationStore(db: Db, write: (change: () => void) => void, renamed: Renamed): PreparationStore {
   const rowOf = (teamId: string) => db.select().from(teamPreparation).where(eq(teamPreparation.teamId, teamId)).get()
   const notesOf = (teamId: string): PreparationNotes => {
     const row = rowOf(teamId)
@@ -55,18 +57,27 @@ export function createPreparationStore(db: Db, write: (change: () => void) => vo
       return text.trim() !== '' || Object.keys(answers).length > 0
     },
 
-    async save(teamId, change, at, seen) {
+    async save(openTeam, change, at, seen) {
       write(() =>
         db.transaction((tx) => {
-          const found = tx.select({ kind: team.kind }).from(team).where(eq(team.id, teamId)).get()
+          const kindOf = (id: string) => tx.select({ kind: team.kind }).from(team).where(eq(team.id, id)).get()
+          const teamId = renamed.current(openTeam, (id) => kindOf(id) !== undefined)
+          const found = kindOf(teamId)
           if (found?.kind !== 'enemy') return
           const before = notesOf(teamId)
-          const answers = Object.fromEntries(
-            Object.entries({ ...before.answers, ...change.answers }).flatMap(([question, text]) => (text.trim() === '' ? [] : [[question, text.trim()]])),
-          )
-          const text = change.text === undefined ? before.text : seen === undefined ? change.text : mergeText(seen, change.text, before.text)
-          // Longer than that the others would not take it.
-          const values = { text: text.slice(0, NOTES_LENGTH), answers: JSON.stringify(answers), updatedAt: at }
+          const answers = { ...before.answers }
+          for (const [name, typed] of Object.entries(change.answers ?? {})) {
+            const question = name as keyof typeof answers
+            const was = seen?.answers?.[question]
+            // An answer is one line.
+            const answer = was === undefined ? typed.trim() : mergeText(was.trim(), typed.trim(), before.answers[question] ?? '').split('\n').filter(Boolean).join(' / ')
+            if (answer.length > TOGETHER * ANSWER_LENGTH) throw new Error('Too long')
+            if (answer === '') delete answers[question]
+            else answers[question] = answer
+          }
+          const text = change.text === undefined ? before.text : seen?.text === undefined ? change.text : mergeText(seen.text, change.text, before.text)
+          if (text.length > TOGETHER * NOTES_LENGTH) throw new Error('Too long')
+          const values = { text, answers: JSON.stringify(answers), updatedAt: at }
           tx.insert(teamPreparation)
             .values({ id: randomUUID(), teamId, createdAt: at, ...values })
             .onConflictDoUpdate({ target: teamPreparation.teamId, set: values })

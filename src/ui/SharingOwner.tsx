@@ -1,20 +1,23 @@
 // The part for whoever looks after the shared database, in the box "Sharing". spec: TEAM-012
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CODE_NAME_LENGTH, codeName, type CodePerson, type MadeCode, type OwnerPage, type OwnerResult } from '../core/sharing'
+import { CODE_NAME_LENGTH, codeName, type CodePerson, type MadeCode, type OwnerPage, type OwnerResult, type Sharing } from '../core/sharing'
 import { Choice } from './Choice'
 import { Dialog } from './Dialog'
 import { date, dateTime } from './time'
 
 type Problem = Extract<MadeCode, { ok: false }>['reason']
+/** The list is as old as the last action here, and this app has exchanged since. */
+const latest = (there: number | null, here: number | null) => (there === null || here === null ? (there ?? here) : Math.max(there, here))
+
 /** A code as it was just made. It is nowhere else. */
 interface Made {
   code: string
   name: string
 }
 
-/** `hasCode`: this app is connected with one. */
-export function SharingOwner({ locale, hasCode }: { locale: string; hasCode: boolean }) {
+/** `sharing`: this app is connected with a code. */
+export function SharingOwner({ locale, sharing }: { locale: string; sharing: Sharing | null }) {
   const { t } = useTranslation()
   const [isOpen, setIsOpen] = useState(false)
   const [page, setPage] = useState<OwnerPage | null>(null)
@@ -91,7 +94,7 @@ export function SharingOwner({ locale, hasCode }: { locale: string; hasCode: boo
       {page?.tables === 'ready' && (
         <>
           <NewCode key={page.people.length} players={page.players} isBusy={working !== null} onMake={(whom) => void act(window.api.makeCodeFor(whom), 'code')} />
-          {!hasCode && made === null && <p className="hint">{t('sharing.owner.yours')}</p>}
+          {sharing === null && made === null && <p className="hint">{t('sharing.owner.yours')}</p>}
         </>
       )}
       <p role="status">{working === 'code' && t('sharing.owner.trying')}</p>
@@ -103,7 +106,7 @@ export function SharingOwner({ locale, hasCode }: { locale: string; hasCode: boo
       {made && <ShownOnce {...made} onDone={() => setMade(null)} />}
       {page?.tables === 'ready' && (
         <People
-          people={page.people}
+          people={page.people.map((person) => (person.name === sharing?.name ? { ...person, lastAt: latest(person.lastAt, sharing.lastAt) } : person))}
           locale={locale}
           isBusy={working !== null}
           onNew={(login) => void act(window.api.newCodeFor(login), 'code')}

@@ -703,6 +703,8 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
         await store.changeAccount(id, { ...found, nameCheckedAt: found.puuid === null ? null : clock.now(), notFound: false }, clock.now())
         // It may be another player now.
         await store.forgetPlayer(id, clock.now())
+        // Without Riot nobody has said that the account there is called so now. spec: TEAM-004.S6
+        if (found.puuid === null) await store.exchange.unlink(id)
         await merge((await store.allAccounts()).filter((row) => isSame(row, account.region, found)), id)
         await store.fillLevels(clock.now())
         sync.start(id)
