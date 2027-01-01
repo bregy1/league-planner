@@ -1,4 +1,4 @@
-// spec: SET-024 — looks for a newer version, has it loaded in the background and installs it when the player says so.
+// spec: SET-024 — looks for a newer version, has it loaded in the background and installs it only when the player says so.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import type { UpdateState } from '../core/types'
 
@@ -8,8 +8,8 @@ const EVERY = 6 * 60 * 60_000
 
 /** What looks, loads and installs. The installed app has the releases on GitHub, tests have a stand-in. */
 export interface Updater {
-  /** Null when there is nothing newer. Otherwise its loading has begun, and `loaded` ends with it. */
-  check(): Promise<{ version: string; loaded: Promise<unknown> } | null>
+  /** Null when there is nothing newer. Otherwise its loading has begun, `arrived` is told the percents, and `loaded` ends with it. */
+  check(arrived: (percent: number) => void): Promise<{ version: string; loaded: Promise<unknown> } | null>
   /**
    * Ends the app, installs the loaded version and starts it again. Throws when the installer cannot be started, and
    * `UpdateGone` when the loaded file is not there any more: then the app stays open.
@@ -66,6 +66,8 @@ interface Parts {
   /** Resolves when the match that is being loaded is stored and no further one is begun. Returns how to go on. */
   hold(): Promise<() => void>
   changed(): void
+  /** More of the download is there. Comes often. */
+  arrived(): void
   failed(error: unknown): void
   /** A newer version has arrived. */
   loaded(): void
@@ -73,8 +75,8 @@ interface Parts {
   checked: Checked
 }
 
-export function createUpdates({ version, load, hold, changed, failed, loaded, now, checked }: Parts) {
-  const state: UpdateState = { version, looks: load !== null, checkedAt: load === null ? null : checked.read(), busy: null, loading: null, ready: null, gone: false, newest: false, failed: false, unfinished: false }
+export function createUpdates({ version, load, hold, changed, arrived, failed, loaded, now, checked }: Parts) {
+  const state: UpdateState = { version, looks: load !== null, checkedAt: load === null ? null : checked.read(), busy: null, loading: null, progress: null, ready: null, gone: false, newest: false, failed: false, unfinished: false }
   let updater: Promise<Updater> | undefined
   /** The look that runs. */
   let running: Promise<void> | undefined
@@ -86,11 +88,19 @@ export function createUpdates({ version, load, hold, changed, failed, loaded, no
     changed()
   }
 
+  /** spec: SET-024.S9 */
+  function progress(percent: number): void {
+    const whole = Math.min(100, Math.floor(percent))
+    if (state.busy !== 'loading' || whole === state.progress) return
+    state.progress = whole
+    arrived()
+  }
+
   async function look(): Promise<void> {
     set({ busy: 'checking', failed: false, unfinished: false })
     try {
       updater ??= load!()
-      const found = await (await updater).check()
+      const found = await (await updater).check(progress)
       const at = now()
       checked.write(at)
       set({ checkedAt: at, newest: found === null })
@@ -108,7 +118,7 @@ export function createUpdates({ version, load, hold, changed, failed, loaded, no
       set({ failed: asked, unfinished: asked && error instanceof UpdateUnfinished })
     } finally {
       asked = false
-      set({ busy: null, loading: null })
+      set({ busy: null, loading: null, progress: null })
     }
   }
 
@@ -158,33 +168,30 @@ export async function githubUpdater(): Promise<Updater> {
   const { autoUpdater } = library
   autoUpdater.logger = null
   autoUpdater.disableWebInstaller = true
-  // spec: SET-024.S3 — installed when the app is closed, if the player did not restart before. The library reads this
-  // when a download ends (only then does it look out for the closing) and again at the closing itself.
-  autoUpdater.autoInstallOnAppQuit = true
-  autoUpdater.on('update-downloaded', () => (autoUpdater.autoInstallOnAppQuit = true))
+  // spec: SET-024.S3 — only "Install" installs. At the closing it would happen without a window, and end an app that was
+  // opened again in the meantime.
+  autoUpdater.autoInstallOnAppQuit = false
   // The library would send a number of its own for each installation. spec: NFR-PRIV-001
   autoUpdater.requestHeaders = { 'x-user-staging-id': '00000000-0000-0000-0000-000000000000' }
   /** The library tells its faults here as well. Without a listener one of them would end the app. */
   let fault: Error | undefined
   autoUpdater.on('error', (error) => (fault = error))
+  let told = (_percent: number) => {}
+  autoUpdater.on('download-progress', ({ percent }) => told(percent))
   /** The version that was loaded last, and where its setup file is. */
   let loaded: { version: string; file: string } | undefined
-  /** Neither "Restart" nor the closing of the app installs what was loaded. */
-  function forget(): void {
-    loaded = undefined
-    autoUpdater.autoInstallOnAppQuit = false
-  }
   function none(): null {
-    forget()
+    loaded = undefined
     return null
   }
   return {
-    async check() {
+    async check(arrived) {
+      told = arrived
       try {
         const found = await autoUpdater.checkForUpdates()
         if (!found?.isUpdateAvailable) return none()
         const { version } = found.updateInfo
-        if (version !== loaded?.version) forget()
+        if (version !== loaded?.version) loaded = undefined
         return {
           version,
           loaded: found.downloadPromise!.then(
@@ -205,12 +212,12 @@ export async function githubUpdater(): Promise<Updater> {
     install() {
       // The library starts the setup file only after it has decided to close the app: a missing one would be noticed too late.
       if (!loaded || !existsSync(loaded.file)) {
-        forget()
+        loaded = undefined
         throw new UpdateGone()
       }
       fault = undefined
-      // Without questions, and the app is started again.
-      autoUpdater.quitAndInstall(true, true)
+      // With the small window of the setup file, which asks nothing and starts the app again. spec: SET-024.S10
+      autoUpdater.quitAndInstall(false)
       if (fault) throw fault
     },
   }
@@ -219,13 +226,20 @@ export async function githubUpdater(): Promise<Updater> {
 /** Tests put a stand-in on this PC here, like for Riot. It installs nothing. */
 export function testUpdater(ask: () => Promise<Response>): Updater {
   let gone = false
+  const look = async () => (await (await ask()).json()) as { version: string | null; loading?: number | null; gone?: boolean; unfinished?: boolean }
   return {
-    async check() {
-      const answer = (await (await ask()).json()) as { version: string | null; slow?: number; gone?: boolean; unfinished?: boolean }
-      const { version, slow = 0 } = answer
+    async check(arrived) {
+      const answer = await look()
       gone = answer.gone === true
       if (answer.unfinished) throw new UpdateUnfinished(null)
-      return version === null ? null : { version, loaded: new Promise((resolve) => setTimeout(resolve, slow)) }
+      /** As long as the stand-in names percents, the version is still on its way. */
+      const load = async () => {
+        for (let { loading } = answer; typeof loading === 'number'; { loading } = await look()) {
+          arrived(loading)
+          await new Promise((resolve) => setTimeout(resolve, 100))
+        }
+      }
+      return answer.version === null ? null : { version: answer.version, loaded: load() }
     },
     install() {
       if (gone) throw new UpdateGone()

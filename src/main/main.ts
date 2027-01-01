@@ -563,6 +563,7 @@ function start() {
     load: app.isPackaged ? githubUpdater : updateUrl ? async () => testUpdater(() => net.fetch(updateUrl)) : null,
     hold: holdLoads,
     changed,
+    arrived: changedOften,
     failed: (error) => logError('updater', error),
     loaded: () => logStep('updater', 'done'),
     now: Date.now,

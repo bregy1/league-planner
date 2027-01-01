@@ -9,18 +9,18 @@ interface Props {
   onClose(): void
 }
 
-/** A restart would lose the answer that is being written. spec: ASK-008.S7 */
+/** Installing would lose the answer that is being written. spec: ASK-008.S7 */
 export function RestartWhileWriting({ version, isWriting, onClose }: Props) {
   const { t } = useTranslation()
   return (
-    <Dialog title={t('update.restart.title', { version })} onClose={onClose}>
+    <Dialog title={t('update.install.title', { version })} onClose={onClose}>
       {(close) => (
         <>
           {!isWriting && <Done close={close} />}
           <p>{t('ai.stillWriting')}</p>
           <div className="row">
             <button className="primary" type="button" onClick={close}>
-              {t('update.restart.wait')}
+              {t('update.install.wait')}
             </button>
             <button
               type="button"
@@ -29,7 +29,7 @@ export function RestartWhileWriting({ version, isWriting, onClose }: Props) {
                 void window.api.restartForUpdate()
               }}
             >
-              {t('update.restart.now')}
+              {t('update.install.now')}
             </button>
           </div>
         </>

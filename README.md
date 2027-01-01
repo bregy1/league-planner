@@ -67,4 +67,4 @@ The installed apps look 30 seconds after they start and every 6 hours.
 
 **When to publish:** after every change that converts the stored data. An installed older version cannot open data that a newer version has converted.
 
-**When a version is broken:** publish the fix with a higher number. Removing the release helps only those who have not installed it: their app forgets the loaded version at its next look (every 6 hours, and after a start). Until that look, "Restart" or closing the app still installs it. Who has installed it keeps it until a higher number arrives. Never remove the only release there is: then no app is told that it was taken back.
+**When a version is broken:** publish the fix with a higher number. Removing the release helps only those who have not installed it: their app forgets the loaded version at its next look (every 6 hours, and after a start). Until that look, "Install" still installs it. Closing the app never does, from the version after 0.2.1 on. Who has installed it keeps it until a higher number arrives. Never remove the only release there is: then no app is told that it was taken back.

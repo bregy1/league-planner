@@ -380,7 +380,7 @@ test('@spec ASK-008.S7 a change of the folder and a restart say first that the a
   const { app, page, stop }: Running = await launch(first.folder, first.riot.url, { LTP_UPDATE_URL: releases.url })
   const main = page.getByRole('main')
   const bar = page.getByRole('contentinfo')
-  const [restart, storage] = [page.getByRole('dialog', { name: /^Restart/ }), page.getByRole('dialog', { name: say('storage.title') })]
+  const [restart, storage] = [page.getByRole('dialog', { name: /^Install/ }), page.getByRole('dialog', { name: say('storage.title') })]
   const installed = () => app.evaluate(() => (globalThis as { installed?: number }).installed ?? 0)
   const target = newFolder()
   await app.evaluate(({ dialog }, path) => {
@@ -393,18 +393,18 @@ test('@spec ASK-008.S7 a change of the folder and a restart say first that the a
   await press(page, 'setup.key.submit')
   await section(page).getByRole('combobox', { name: say('ownAi.model') }).selectOption('big-model')
   await page.locator('.panel.updates').getByRole('button', { name: say('update.check') }).click()
-  await expect(bar).toContainText('Version 1.2.0 is ready')
+  await expect(bar).toContainText('Version 1.2.0 is downloaded')
   // Nothing is written: nothing is asked about the folder.
   await page.getByRole('button', { name: say('storage.choose') }).click()
   await expect(storage).toBeVisible()
   await expect(storage).not.toContainText(say('ai.stillWriting'))
   await storage.getByRole('button', { name: say('storage.cancel') }).click()
 
-  // "Restart": the player waits, and the answer is stored.
+  // "Install": the player waits, and the answer is stored.
   await openAnalysis(page, 'ai', 'Alpenfalken')
   await mine(page).click()
   await expect(main.locator('.ask-writing')).toBeVisible()
-  const button = bar.getByRole('button', { name: say('update.restart'), exact: true })
+  const button = bar.getByRole('button', { name: say('update.install'), exact: true })
   await button.focus()
   await page.keyboard.press('Enter')
   await expect(restart).toContainText(say('ai.stillWriting'))
@@ -443,12 +443,12 @@ test('@spec ASK-008.S7 a change of the folder and a restart say first that the a
   await expect(main.locator('.ask-writing')).toBeVisible()
   await showGerman(page)
   const de = TEXTS.de
-  await bar.getByRole('button', { name: de['update.restart'], exact: true }).click()
-  const german = page.getByRole('dialog', { name: /^Neustart/ })
+  await bar.getByRole('button', { name: de['update.install'], exact: true }).click()
+  const german = page.getByRole('dialog', { name: /^Version 1.2.0 installieren/ })
   await expect(german).toContainText(de['ai.stillWriting']!)
   await look(app, page, 'restart-writing-de')
   expect(await installed()).toBe(0)
-  await german.getByRole('button', { name: de['update.restart.now'] }).click()
+  await german.getByRole('button', { name: de['update.install.now'] }).click()
   await expect.poll(installed).toBe(1)
   await stop()
   first.riot.close()

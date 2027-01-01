@@ -154,7 +154,7 @@ export function Shell(props: Props) {
           <SourcesEntry sources={status.sources} withoutRiot={keyRejected} onOpen={onSources} />
           <SyncStatus sync={sync} locale={locale} sign={shown && <FetchingSign shown={shown} locale={locale} />} waitsSince={sharing?.waitsSince ?? null} />
           <ForOthersLater forOthers={sharing?.forOthers} locale={locale} />
-          <UpdateReady update={update} aiWriting={aiWriting} />
+          <UpdateReady update={update} aiWriting={aiWriting} locale={locale} />
         </div>
         <span className="statusLinks">
           <button type="button" disabled={sync.running} onClick={() => void window.api.update()}>

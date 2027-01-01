@@ -757,6 +757,37 @@ h1:focus-visible {
   font-size: 12px;
   border-color: var(--accent);
 }
+/* How much of a new version has arrived. spec: SET-024.S9 */
+.updateLoad {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.updateLoad progress {
+  appearance: none;
+  width: 96px;
+  height: 6px;
+}
+.updates .updateLoad {
+  flex-wrap: wrap;
+}
+.updates .updateLoad progress {
+  flex: 0 1 320px;
+  height: 8px;
+}
+.updateLoad ::-webkit-progress-bar {
+  background: #1f4a44;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.updateLoad ::-webkit-progress-value {
+  background: var(--accent);
+  border-radius: 3px;
+}
+.updates .install {
+  border-color: var(--accent);
+}
 .statusLinks button {
   display: flex;
   align-items: center;

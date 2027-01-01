@@ -20,20 +20,25 @@ const library = vi.hoisted(() => {
     arrive: () => {},
     /** Whether the closing of the app was to be watched when the download ended: only then the library does it. */
     watched: false,
-    listeners: {} as Record<string, () => void>,
+    /** What it was told about its window. */
+    silent: undefined as boolean | undefined,
+    listeners: {} as Record<string, (more?: unknown) => void>,
     on: (event: string, listener: () => void) => void (autoUpdater.listeners[event] = listener),
     async checkForUpdates() {
       const { newer, file } = autoUpdater
       if (newer === null) return { isUpdateAvailable: false }
       return { isUpdateAvailable: true, updateInfo: { version: newer }, downloadPromise: new Promise<string[]>((resolve) => {
         autoUpdater.arrive = () => {
-          autoUpdater.listeners['update-downloaded']!()
+          autoUpdater.listeners['update-downloaded']?.()
           autoUpdater.watched = autoUpdater.autoInstallOnAppQuit
           resolve([file])
         }
       }) }
     },
-    quitAndInstall: () => void autoUpdater.installs++,
+    quitAndInstall(silent = false) {
+      autoUpdater.silent = silent
+      autoUpdater.installs++
+    },
   }
   return { autoUpdater }
 })
@@ -59,11 +64,14 @@ function standIn() {
     checkedAt: null as number | null,
     /** Ends the download that runs. */
     arrive: () => {},
+    /** So many percents of it are there. */
+    percent: (() => {}) as (percent: number) => void,
     break: (() => {}) as (error: Error) => void,
   }
   const updater: Updater = {
-    async check() {
+    async check(arrived) {
       world.looks++
+      world.percent = arrived
       if (world.offline) throw new Error('offline')
       if (world.unfinished) throw new UpdateUnfinished(null)
       if (world.newer === null) return null
@@ -111,6 +119,7 @@ function start({ running = false, installed = true, checkedAt = null as number |
     load: installed ? load : null,
     hold,
     changed: () => {},
+    arrived: () => steps.push('arrived'),
     failed: (error) => errors.push(error),
     loaded: () => steps.push('loaded'),
     now: Date.now,
@@ -171,6 +180,32 @@ describe('a newer version', () => {
     expect(steps).not.toContain('hold')
   })
 
+  it('@spec SET-024.S9 says in whole percents how much has arrived, and only while it is on its way', async () => {
+    const { world, updates } = start()
+    world.newer = '1.2.0'
+    await pass(30 * SECOND)
+    // It may have been loaded before: then there is no download to show.
+    expect(updates.state()).toMatchObject({ busy: 'loading', progress: null })
+    for (const percent of [0, 0.4, 12.3, 12.9, 99.99]) world.percent(percent)
+    expect(updates.state().progress).toBe(99)
+    expect(steps).toEqual(['arrived', 'arrived', 'arrived'])
+    world.arrive()
+    await pass(0)
+    expect(updates.state()).toMatchObject({ busy: null, progress: null, ready: '1.2.0' })
+    world.percent(50)
+    expect(updates.state().progress).toBeNull()
+  })
+
+  it('@spec SET-024.S9 a download that broke off leaves no bar', async () => {
+    const { world, updates } = start()
+    world.newer = '1.2.0'
+    await pass(30 * SECOND)
+    world.percent(40)
+    world.break(new Error('offline'))
+    await pass(0)
+    expect(updates.state()).toMatchObject({ busy: null, progress: null, ready: null })
+  })
+
   it('@spec SET-024.S1 the same version found again stays ready', async () => {
     const { world, updates } = start()
     world.newer = '1.2.0'
@@ -229,7 +264,7 @@ describe('a newer version', () => {
 describe('nothing to say', () => {
   it('@spec SET-024.S4 without a newer version only the time of the look is noted', async () => {
     const { updates } = start()
-    expect(updates.state()).toEqual({ version: '0.1.0', looks: true, checkedAt: null, busy: null, loading: null, ready: null, gone: false, newest: false, failed: false, unfinished: false })
+    expect(updates.state()).toEqual({ version: '0.1.0', looks: true, checkedAt: null, busy: null, loading: null, progress: null, ready: null, gone: false, newest: false, failed: false, unfinished: false })
     await pass(30 * SECOND)
     expect(updates.state()).toMatchObject({ checkedAt: Date.now(), newest: true, ready: null, failed: false })
   })
@@ -377,17 +412,19 @@ describe('what the library is told', () => {
 
   beforeEach(() => {
     folder = mkdtempSync(join(tmpdir(), 'ltp-setup-'))
-    Object.assign(autoUpdater, { autoInstallOnAppQuit: true, newer: null, installs: 0, file: join(folder, 'setup.exe') })
+    Object.assign(autoUpdater, { autoInstallOnAppQuit: true, silent: undefined, newer: null, installs: 0, file: join(folder, 'setup.exe') })
     writeFileSync(autoUpdater.file, 'setup')
   })
   afterEach(() => rmSync(folder, { recursive: true, force: true }))
 
+  const nobody = () => {}
   async function load(updater: Updater, version: string) {
     autoUpdater.newer = version
-    const found = await updater.check()
+    const found = await updater.check(nobody)
     autoUpdater.arrive()
     await found!.loaded
-    expect(autoUpdater.watched).toBe(true)
+    // spec: SET-024.S3 — the library does not look out for the closing of the app.
+    expect(autoUpdater).toMatchObject({ watched: false, autoInstallOnAppQuit: false })
   }
 
   it('@spec SET-024.S6 the setup file is started only while it is there', async () => {
@@ -403,39 +440,56 @@ describe('what the library is told', () => {
     expect(autoUpdater.installs).toBe(1)
   })
 
+  it('@spec SET-024.S10 the setup file shows its window', async () => {
+    const updater = await githubUpdater()
+    await load(updater, '1.2.0')
+    updater.install()
+    expect(autoUpdater.silent).toBe(false)
+  })
+
+  it('@spec SET-024.S9 the percents of the library go to the look that runs', async () => {
+    const updater = await githubUpdater()
+    const told: number[] = []
+    autoUpdater.newer = '1.2.0'
+    await updater.check((percent) => told.push(percent))
+    autoUpdater.listeners['download-progress']!({ percent: 41.5 })
+    expect(told).toEqual([41.5])
+  })
+
   it('@spec SET-024.S8 a missing list of files, or a missing setup file, is a version that is not finished', async () => {
     const updater = await githubUpdater()
     const fault = (more: object) => Object.assign(new Error('404'), more)
     const look = vi.spyOn(autoUpdater, 'checkForUpdates')
     look.mockRejectedValueOnce(fault({ code: 'ERR_UPDATER_CHANNEL_FILE_NOT_FOUND' }))
-    await expect(updater.check()).rejects.toThrow(UpdateUnfinished)
+    await expect(updater.check(nobody)).rejects.toThrow(UpdateUnfinished)
     const download = (error: Error) => ({ isUpdateAvailable: true, updateInfo: { version: '1.2.0' }, downloadPromise: Promise.reject(error) }) as never
     look.mockResolvedValueOnce(download(fault({ statusCode: 404 })))
-    await expect((await updater.check())!.loaded).rejects.toThrow(UpdateUnfinished)
+    await expect((await updater.check(nobody))!.loaded).rejects.toThrow(UpdateUnfinished)
     look.mockResolvedValueOnce(download(fault({ statusCode: 503 })))
-    await expect((await updater.check())!.loaded).rejects.not.toThrow(UpdateUnfinished)
+    await expect((await updater.check(nobody))!.loaded).rejects.not.toThrow(UpdateUnfinished)
     look.mockRestore()
   })
 
-  it('@spec SET-024.S7 a release that was taken back is not installed on closing either', async () => {
+  it('@spec SET-024.S7 a release that was taken back is not installed any more', async () => {
     const updater = await githubUpdater()
     await load(updater, '1.2.0')
     autoUpdater.newer = null
-    await updater.check()
-    expect(autoUpdater.autoInstallOnAppQuit).toBe(false)
+    await updater.check(nobody)
     expect(() => updater.install()).toThrow(UpdateGone)
     await load(updater, '1.2.1')
-    expect(autoUpdater.autoInstallOnAppQuit).toBe(true)
+    updater.install()
+    expect(autoUpdater.installs).toBe(1)
   })
 
-  it('@spec SET-024.S3 while another version is loaded, the one before it is not installed on closing', async () => {
+  it('@spec SET-024.S1 while another version is loaded, the one before it is not installed', async () => {
     const updater = await githubUpdater()
     await load(updater, '1.2.0')
     autoUpdater.newer = '1.3.0'
-    const found = await updater.check()
-    expect(autoUpdater.autoInstallOnAppQuit).toBe(false)
+    const found = await updater.check(nobody)
+    expect(() => updater.install()).toThrow(UpdateGone)
     autoUpdater.arrive()
     await found!.loaded
-    expect(autoUpdater.autoInstallOnAppQuit).toBe(true)
+    updater.install()
+    expect(autoUpdater.installs).toBe(1)
   })
 })

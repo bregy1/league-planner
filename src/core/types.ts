@@ -603,6 +603,8 @@ export interface UpdateState {
   busy: 'checking' | 'loading' | 'restarting' | null
   /** The version that is being loaded. */
   loading: string | null
+  /** How much of it has arrived, in whole percents. Null until the first part is there: a version that was loaded before needs no download. */
+  progress: number | null
   /** The version that has arrived and waits to be installed. */
   ready: string | null
   /** The loaded file was taken away, so "Restart" did not close the app. */

@@ -215,7 +215,7 @@ export function Settings({ keyEnd, keyRejected, alwaysAskKey, sharing, at, onArr
           </div>
           <p role="status">{copied && t('settings.log.copied')}</p>
         </section>
-        <UpdateSettings update={update} />
+        <UpdateSettings update={update} aiWriting={aiWriting} locale={locale} />
         <section className="panel">
           <h2>{t('settings.notice.title')}</h2>
           <p className="notice">{t('settings.notice.text')}</p>
