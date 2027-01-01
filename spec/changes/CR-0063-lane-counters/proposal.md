@@ -1,6 +1,6 @@
 # CR-0063 Who wins the lane
 
-- **Type:** change · **Status:** approved · **Opened:** 2026-12-31
+- **Type:** change · **Status:** verified · **Opened:** 2026-12-31
 - **Intent:** SCR-counter says who is ahead in the lane at 15 minutes, apart from who wins the game.
 
 ## Why
@@ -30,3 +30,4 @@ New: `src/sources/metabot.ts`, `src/core/laneCounters.ts`, `src/ui/counter/Lane.
 ## History
 
 - 2026-12-31 opened and approved: the source was approved by the boss on 2026-12-31 (ADR-0011)
+- 2027-01-01 verified

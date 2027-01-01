@@ -1,6 +1,6 @@
 # CR-0060 Ask an own AI directly
 
-- **Type:** change · **Status:** approved · **Opened:** 2026-12-31
+- **Type:** change · **Status:** verified · **Opened:** 2026-12-31
 - **Intent:** Who has an own key for an AI gets the analysis with one click; for everybody else copy and paste stays.
 
 ## Why
@@ -31,3 +31,4 @@ New: `src/sources/ownAi.ts`, `src/main/aiStore.ts`, `src/ui/OwnAi.tsx`. Changed:
 ## History
 
 - 2026-12-31 opened and approved: asked for by the boss in the feedback after trying the app
+- 2027-01-01 verified

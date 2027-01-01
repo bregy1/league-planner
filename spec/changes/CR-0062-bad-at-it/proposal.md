@@ -1,6 +1,6 @@
 # CR-0062 Champions I do not want
 
-- **Type:** change · **Status:** approved · **Opened:** 2026-12-31
+- **Type:** change · **Status:** verified · **Opened:** 2026-12-31
 - **Intent:** A champion the player has marked as bad for them or parked is never recommended to them.
 
 ## Why
@@ -24,3 +24,4 @@ The boss, 2026-12-31: "I like a player to be able to add 'I suck at'. So for exa
 ## History
 
 - 2026-12-31 opened and approved: asked for by the boss in the feedback after trying the app
+- 2027-01-01 verified

@@ -1,6 +1,6 @@
 # CR-0065 Installer and updates
 
-- **Type:** change · **Status:** approved · **Opened:** 2026-12-31
+- **Type:** change · **Status:** in-progress · **Opened:** 2026-12-31
 - **Intent:** A friend installs the app with one file, and gets every later version by itself.
 
 ## Why
@@ -31,3 +31,4 @@ The boss, 2026-12-31: "Installer sure, but where does it get updates from? So I 
 ## History
 
 - 2026-12-31 opened and approved: asked for by the boss in the feedback after trying the app
+- 2027-01-01 built and tested; the real installation is still to be tried by the boss

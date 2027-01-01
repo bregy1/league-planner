@@ -1,6 +1,6 @@
 # CR-0061 Strong in this patch
 
-- **Type:** change · **Status:** approved · **Opened:** 2026-12-31
+- **Type:** change · **Status:** verified · **Opened:** 2026-12-31
 - **Intent:** The page Synergies says which champions and pairs are strong right now.
 
 ## Why
@@ -29,3 +29,4 @@ The boss, 2026-12-31: "I like to have the infos of 'this is OP in this patch'. S
 ## History
 
 - 2026-12-31 opened and approved: asked for by the boss in the feedback after trying the app
+- 2027-01-01 verified

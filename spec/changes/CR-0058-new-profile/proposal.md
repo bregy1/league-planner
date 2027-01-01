@@ -1,6 +1,6 @@
 # CR-0058 The new Profile
 
-- **Type:** change · **Status:** approved · **Opened:** 2026-12-31
+- **Type:** change · **Status:** verified · **Opened:** 2026-12-31
 - **Intent:** A profile says at one look who this is: ranks, record, champions, games, for all queues or one.
 
 ## Why
@@ -30,3 +30,4 @@ Later the same day, after the preview: several ticked accounts get a slimmer pag
 - 2026-12-31 opened and approved: asked for by the boss in the feedback after trying the app
 - 2026-12-31 STAT-037 added, STAT-028 and STAT-035 changed: asked for by the boss after the preview
 - 2026-12-31 STAT-038 added: drawn as an idea in `design/mockups/profile.html`, and the boss said yes
+- 2027-01-01 verified

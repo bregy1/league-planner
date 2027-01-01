@@ -120,3 +120,6 @@
 
 - **STAT-027** Best champions: the boss, 2026-12-31: "The best champions box can go too!"
 - **STAT-029** Games played: the boss, 2026-12-31: "the graphic is verbose and not needed".
+- **STAT-004** Compare with the last 20 games: it stood in the four boxes with numbers; the boss, 2026-12-31: "Profile is kinda bloated, i dont need the boxes … Basically remove those 4".
+- **STAT-020** Solo, flex and roles: the tabs of the queues (STAT-036) and the roles beside the ranks (STAT-035.S4) take its place.
+- **STAT-009.S4**, only this scenario: it goes with STAT-004. **STAT-033.S4**, only this scenario: past seasons are shown as STAT-030.S1 and STAT-037 say.
