@@ -4,7 +4,7 @@ import { appendFileSync, existsSync, readdirSync, readFileSync, renameSync, rmSy
 import { constants } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { AiProblem } from '../core/ownAi'
-import type { Api, DataProblem, FolderResult, Problem, Screen, SourceId } from '../core/types'
+import type { Api, DataProblem, FolderResult, RestoreProblem, Problem, Screen, SourceId } from '../core/types'
 import type { Store } from '../data/store'
 import { SourceError } from '../sources/http'
 
@@ -24,7 +24,7 @@ const CRASH_NAME = /^crash-\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d-\d{3}\.log$/
 /** What is loaded. */
 type Loading = 'update' | 'gold' | 'teams' | 'normals' | 'kills' | 'counters' | 'kits' | 'lanes' | 'results' | 'reality'
 type Place = SourceId | Loading | 'pastRanks' | 'live' | 'ask' | 'app' | 'page' | 'data' | 'storage' | 'key' | 'pictures' | 'updater' | `call ${keyof Api}`
-type Word = Problem | AiProblem | DataProblem | Extract<FolderResult, { ok: false }>['reason']
+type Word = Problem | AiProblem | DataProblem | Extract<FolderResult, { ok: false }>['reason'] | RestoreProblem
 type Step = 'start' | 'end' | 'notEnded' | 'begin' | 'progress' | 'done' | 'stopped' | 'gaveUp' | 'listed' | 'notFound' | 'answering' | 'slow' | 'set' | 'closed' | 'opened' | 'copied' | 'sent' | 'read'
 /** Accounts, players and teams are named by their number only. spec: SET-015.S3 */
 type Field =

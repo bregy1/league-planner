@@ -22,7 +22,7 @@ export const picturesFolder = (folder: string) => join(folder, PICTURES)
 export const sameFolder = (a: string, b: string) => relative(a, b) === ''
 
 /** Where a folder really is, because a junction or a drive letter can lead to the same place. */
-function whereIs(folder: string): string {
+export function whereIs(folder: string): string {
   try {
     return realpathSync.native(folder)
   } catch {
@@ -65,6 +65,9 @@ export function createLocation(home: string) {
 }
 export type Location = ReturnType<typeof createLocation>
 
+/** When the data was last changed: also what is still in the log counts. */
+export const changedAtOf = (file: string) => Math.max(...['', '-wal'].map((end) => statSync(file + end, { throwIfNoEntry: false })?.mtimeMs ?? 0))
+
 /** What the app would do with a folder the player chose. Changes nothing. spec: SET-009, SET-010.S4 */
 export function lookAt(chosen: string, home: string, current: string | null, where = whereIs, program: string | null = null): FolderChoice {
   // spec: A-47 — asked first, because a network that does not answer would keep the player waiting.
@@ -82,8 +85,7 @@ export function lookAt(chosen: string, home: string, current: string | null, whe
     if (!asItIs && inProgram(join(where(chosen), OWN_FOLDER))) return { kind: 'inProgram' }
     if (current !== null && sameFolder(where(folder), where(current))) return { kind: 'same' }
     if (!holdsData(folder)) return { kind: 'free', folder, canMove: current !== null }
-    const times = ['', '-wal'].map((end) => statSync(dataFile(folder) + end, { throwIfNoEntry: false })?.mtimeMs ?? 0)
-    return { kind: 'used', folder, changedAt: Math.max(...times) }
+    return { kind: 'used', folder, changedAt: changedAtOf(dataFile(folder)) }
   } catch {
     return { kind: 'notWritable' }
   }
@@ -97,19 +99,20 @@ class StorageError extends Error {
   }
 }
 
-function reasonOf(error: unknown): Reason {
+export function reasonOf(error: unknown): Reason {
   if (error instanceof StorageError) {
     logWord('storage', error.reason)
     return error.reason
   }
   logError('storage', error)
   const { code = '' } = error as { code?: string }
-  if (code === 'ENOSPC') return 'full'
-  if (['EACCES', 'EPERM', 'EROFS'].includes(code)) return 'notWritable'
+  // The last ones are those of SQLite, when it writes a file.
+  if (['ENOSPC', 'SQLITE_FULL'].includes(code)) return 'full'
+  if (['EACCES', 'EPERM', 'EROFS', 'SQLITE_CANTOPEN', 'SQLITE_READONLY', 'SQLITE_PERM'].includes(code)) return 'notWritable'
   return 'failed'
 }
 
-async function hashOf(file: string): Promise<string> {
+export async function hashOf(file: string): Promise<string> {
   const hash = createHash('sha256')
   await pipeline(createReadStream(file), hash)
   return hash.digest('hex')
@@ -121,7 +124,7 @@ async function picturesIn(folder: string, name = PICTURE): Promise<string[]> {
 }
 
 /** False when a step failed. The next ones are to be done all the same. */
-async function attempt(step: () => unknown): Promise<boolean> {
+export async function attempt(step: () => unknown): Promise<boolean> {
   try {
     await step()
     return true
@@ -140,11 +143,14 @@ async function deleteDataFile(folder: string): Promise<void> {
 }
 
 /** Windows only tells by trying whether a folder can be written. spec: SET-009.S5 */
-async function tryToWrite(folder: string): Promise<void> {
+export async function tryToWrite(folder: string): Promise<void> {
   const file = join(folder, `write-test-${randomUUID()}.tmp`)
   await writeFile(file, '', { flag: 'wx' })
   await rm(file, { force: true })
 }
+
+/** Really on the disk, not only in the memory of Windows. */
+export const flush = (file: string) => open(file, 'r+').then((handle) => handle.sync().finally(() => handle.close()))
 
 type Copy = (from: string, to: string) => Promise<void>
 
@@ -177,7 +183,7 @@ async function copyData(from: string, to: string, copy: Copy): Promise<() => Pro
     // Opening the data creates these.
     copies.push(`${dataFile(to)}-wal`, `${dataFile(to)}-shm`)
     // Really on the disk under its name, not only in the memory of Windows, before the original is deleted.
-    await open(dataFile(to), 'r+').then((handle) => handle.sync().finally(() => handle.close()))
+    await flush(dataFile(to))
     return undo
   } catch (error) {
     await undo()

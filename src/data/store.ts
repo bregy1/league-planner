@@ -5,7 +5,7 @@ import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import { readMigrationFiles } from 'drizzle-orm/migrator'
 import { alias } from 'drizzle-orm/sqlite-core'
 import { randomUUID } from 'node:crypto'
-import { existsSync, renameSync, rmSync, statSync } from 'node:fs'
+import { closeSync, existsSync, openSync, readSync, renameSync, rmSync, statSync } from 'node:fs'
 import { basename, dirname, extname, join } from 'node:path'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { z } from 'zod'
@@ -284,6 +284,8 @@ export interface Store {
   sources(): Promise<SourceRecord[]>
   recordSuccess(source: SourceId, at: number, version?: string): Promise<void>
   recordError(source: SourceId, at: number, problem: Problem): Promise<void>
+  /** Writes everything into a new file, while the app goes on. spec: SET-026 */
+  saveCopy(file: string): Promise<void>
   close(): void
 }
 
@@ -373,6 +375,45 @@ function inspect(file: string, knownVersion: number, mayCreate: boolean): DataPr
   }
 }
 
+/** False when the beginning of a file says that it is longer than the file, or is no whole number of pages. */
+function isWhole(header: Buffer, size: number): boolean {
+  if (header.length < 100) return false
+  const page = header.readUInt16BE(16) === 1 ? 65_536 : header.readUInt16BE(16)
+  if (page < 512 || size % page !== 0) return false
+  // The number of pages holds only while these two counters agree.
+  return header.readUInt32BE(24) !== header.readUInt32BE(92) || size >= page * header.readUInt32BE(28)
+}
+
+/**
+ * What stands against bringing a file back. It is to be a copy, because SQLite may write beside what it opens. spec: SET-027.S4
+ */
+export function examine(file: string, migrationsFolder: string): 'damaged' | 'foreign' | 'newer' | null {
+  const size = statSync(file).size
+  if (size === 0) return 'damaged'
+  const header = Buffer.alloc(100)
+  const handle = openSync(file, 'r')
+  const read = readSync(handle, header)
+  closeSync(handle)
+  if (header.toString('latin1', 0, 16) !== 'SQLite format 3\0') return 'foreign'
+  if (!isWhole(header.subarray(0, read), size)) return 'damaged'
+  const migrations = readMigrationFiles({ migrationsFolder })
+  let db: Database.Database | undefined
+  try {
+    db = new Database(file, { fileMustExist: true })
+    if (db.pragma('integrity_check', { simple: true }) !== 'ok') return 'damaged'
+    // Each file of this app names the first migration by its time, whatever version wrote it.
+    const table = db.prepare("select 1 from sqlite_master where type = 'table' and name = '__drizzle_migrations'").get()
+    const first = table && db.prepare('select min(created_at) from __drizzle_migrations').pluck().get()
+    if (first !== migrations[0]!.folderMillis) return 'foreign'
+    return Number(db.pragma('user_version', { simple: true })) > migrations.length ? 'newer' : null
+  } catch (error) {
+    if (problemOf(error) === 'unreadable') return 'damaged'
+    throw error
+  } finally {
+    db?.close()
+  }
+}
+
 /** spec: ACC-013.S4, A-85 */
 export const copyBeforeUpdate = (file: string) => join(dirname(file), `${basename(file, extname(file))}-before-update${extname(file)}`)
 
@@ -385,8 +426,11 @@ function keepCopy(sqlite: Database.Database, file: string): void {
   renameSync(`${copy}.new`, copy)
 }
 
-/** Without `mayCreate`, a missing file is a problem and not a first start (SET-011). */
-export function openStore(file: string, migrationsFolder: string, mayCreate = true): OpenResult {
+/**
+ * Without `mayCreate`, a missing file is a problem and not a first start (SET-011). Without `copyFirst`, a file of an older
+ * version is converted without a copy of it beside it: for a file that is a copy already. `failed` hears what went wrong.
+ */
+export function openStore(file: string, migrationsFolder: string, mayCreate = true, copyFirst = true, failed?: (error: unknown) => void): OpenResult {
   const version = readMigrationFiles({ migrationsFolder }).length
   const problem = inspect(file, version, mayCreate)
   if (problem) return { ok: false, problem }
@@ -400,13 +444,14 @@ export function openStore(file: string, migrationsFolder: string, mayCreate = tr
     sqlite.pragma('cache_size = -32000')
     const before = Number(sqlite.pragma('user_version', { simple: true }))
     // 0 is a file that was just created.
-    if (before > 0 && before < version) keepCopy(sqlite, file)
+    if (copyFirst && before > 0 && before < version) keepCopy(sqlite, file)
     sqlite.function('has_tournament_code', hasTournamentCode)
     migrate(drizzle(sqlite), { migrationsFolder })
     sqlite.pragma(`user_version = ${version}`)
     return { ok: true, store: createStore(sqlite) }
   } catch (error) {
     sqlite?.close()
+    failed?.(error)
     return { ok: false, problem: problemOf(error) }
   }
 }
@@ -1494,6 +1539,18 @@ function createStore(sqlite: Database.Database): Store {
           }
         }),
       )
+    },
+    // spec: SET-026.S3 — SQLite copies in small steps between which the app goes on, and what it stores meanwhile goes into
+    // the copy as well, so the file holds one moment.
+    async saveCopy(file) {
+      await sqlite.backup(file)
+      // A single file, which gets no log beside it when somebody looks at it.
+      const copy = new Database(file, { fileMustExist: true })
+      try {
+        copy.pragma('journal_mode = DELETE')
+      } finally {
+        copy.close()
+      }
     },
     close: () => sqlite.close(),
   }

@@ -514,6 +514,31 @@ export type FolderResult =
   | { ok: true; leftOver: string | null }
   | { ok: false; reason: 'full' | 'notWritable' | 'different' | 'failed' | DataProblem }
 
+/** What a saved file or the present data holds. spec: SET-027.S1 */
+export interface BackupNumbers {
+  accounts: number
+  matches: number
+  teams: number
+}
+export type BackupSide = BackupNumbers & { changedAt: number }
+
+export type SaveResult =
+  | { ok: true; file: string; size: number; savedAt: number }
+  /** `inUse`: the data file of the app, or a file that a program has open. */
+  | { ok: false; reason: 'full' | 'notWritable' | 'inUse' | 'failed' }
+
+export type RestoreProblem = 'damaged' | 'foreign' | 'newer' | 'inUse' | 'full' | 'notWritable' | 'failed'
+
+/** What the chosen file holds, beside what is there now. Nothing has changed yet. */
+export type SavedFile =
+  | { ok: true; file: string; saved: BackupSide; present: BackupSide }
+  | { ok: false; file: string; reason: RestoreProblem }
+
+export type RestoreResult =
+  | { ok: true }
+  /** `stuck`: the data of before could not be put back at once. The next start keeps it beside the data file. */
+  | { ok: false; reason: 'full' | 'notWritable' | 'failed' | 'stuck' | DataProblem }
+
 export type AppState =
   /** `standard` as in `storage` below. */
   | { kind: 'dataProblem'; problem: DataProblem; file: string; standard: boolean; locale: string }
@@ -879,6 +904,14 @@ export interface Api {
   chooseFolder(standard: boolean): Promise<FolderChoice | null>
   /** Goes on with the folder that was chosen last. */
   changeFolder(action: FolderAction): Promise<FolderResult>
+  /** Lets the player choose a place and saves all data there. Null when they cancel. spec: SET-026 */
+  saveData(): Promise<SaveResult | null>
+  /** Lets the player choose a saved file and looks at it. Null when they cancel. Changes nothing yet. spec: SET-027 */
+  chooseSavedFile(): Promise<SavedFile | null>
+  /** Puts the data of the file that was chosen last in the place of the present data. */
+  bringBack(): Promise<RestoreResult>
+  /** The chosen file is not wanted. */
+  discardSavedFile(): Promise<void>
   /** Looks for the data again after a problem (SET-011.S2). */
   tryAgain(): Promise<void>
   /** Shows the log file in the file manager (SET-014.S2). */
