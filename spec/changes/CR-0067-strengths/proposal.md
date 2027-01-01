@@ -1,6 +1,6 @@
 # CR-0067 Strengths instead of Statistics
 
-- **Type:** change · **Status:** approved · **Opened:** 2026-12-31
+- **Type:** change · **Status:** verified · **Opened:** 2026-12-31
 - **Intent:** The page Statistics becomes "Strengths": what a player does better and worse than the direct lane opponents, and what to work on first.
 
 ## Why
@@ -32,3 +32,4 @@ What can be said honestly was measured first on the stored matches: `notes/2026-
 
 - 2026-12-31 opened and approved: the boss chose the blocks after the preview, and that older matches are asked again for the kills
 - 2027-01-01 SET-018 keeps its scenarios S6 to S8 of CR-0055, which an earlier delta had left out by mistake; NFR-PERF-001.S2 names SCR-strengths and is part of the delta now. No change of behaviour
+- 2027-01-01 verified
