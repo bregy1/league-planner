@@ -7,7 +7,7 @@ How do all five see the same teams, matches and numbers, when only one of us has
 One online database, which every app reaches by itself. It is a cache: every app works everything out itself and keeps a local copy, so the database can be emptied or moved without a loss. Whoever has a Riot key loads, everybody else reads.
 
 **Shared:** matches as the app uses them, ranks, the teams with their players, matches with drafts, notes on them, champion pools with own rating and learning goals, labels and label rules.
-**Never shared:** the Riot key, Riot's complete answers, matchup notes marked as private, settings, the AI analysis, public numbers of OP.GG and Lolalytics (every app loads its own; whether friends may do so is asked at OP.GG first).
+**Never shared:** the Riot key, Riot's complete answers, matchup notes marked as private, settings, the AI analysis, public numbers of OP.GG and Lolalytics (every app loads its own, and OP.GG does not prohibit that, ADR-0003).
 
 ## Requirements
 
@@ -123,9 +123,8 @@ Refreshed by use (CR-0071) · exchange by itself, with a quiet sign · the draft
 ## Still needed
 
 1. From the boss: the one step that makes the tables and the login of the app in Neon. A command does it on the PC of the boss, where the login of the owner is typed in; it never goes through the chat, the repository or the log.
-2. OP.GG's answer whether friends may use the interface. Until then the numbers of OP.GG are the only part that is open for friends.
-3. Notes during a match (TEAM-008.S3) have no requirement in `matches.md` yet; they come with the live draft.
-4. How many hours five apps really use is measured with the first version.
+2. Notes during a match (TEAM-008.S3) have no requirement in `matches.md` yet; they come with the live draft.
+3. How many hours five apps really use is measured with the first version.
 
 The preview `spec/design/mockups/sharing.html` still shows codes; there are none any more (ADR-0014).
 
