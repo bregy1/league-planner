@@ -71,6 +71,8 @@ test('@spec STAT-030.S1 STAT-030.S2 STAT-030.S3 STAT-030.S4 STAT-030.S5 STAT-030
   await queueTab(page, 'All').click()
   await showGerman(page)
   await fits(app, page, 'past-de')
+  // The rest is read in English again, after the restarts as well.
+  await page.evaluate(() => window.api.setLanguage('en'))
 
   // Nobody is asked twice.
   await stop({ keepRiot: true })
