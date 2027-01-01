@@ -43,10 +43,12 @@ export interface OpenProfile {
   /** Whose page has taken the place of the profile, with filters of its own (STAT-015.S3). */
   champion: { champion: Champion; filters: Filters; top: number } | null
   opponents: OpponentKind
+  /** Which of the two pages of the player is shown. spec: STAT-039.S4 */
+  view: 'profile' | 'strengths'
 }
 
 /** spec: A-154 — as it begins each time. */
-export const profileOf = (player: string, name: string): OpenProfile => ({ player, name, off: [], filters: FIRST_FILTERS, champion: null, opponents: 'lane' })
+export const profileOf = (player: string, name: string): OpenProfile => ({ player, name, off: [], filters: FIRST_FILTERS, champion: null, opponents: 'lane', view: 'profile' })
 
 /** What stands in a tab above the pages of the area Team. */
 export type OpenPage = OpenPlayer | OpenProfile

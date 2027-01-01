@@ -3,7 +3,7 @@ import Database from 'better-sqlite3'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { openStore } from '../../src/data/store'
 import type { FakePlayer } from '../fakeRiot'
-import { addAccount, connect, dataFile, launch, newFolder, showStatistics, startFakeRiot, updated } from './helpers'
+import { addAccount, connect, dataFile, launch, newFolder, startFakeRiot, updated } from './helpers'
 import { cardOf, cutOff, openTeamPage, playersOf, resize, say, seedTeams, shoot, showGerman, teamRow, TEXTS, type SeedTeam } from './teamSeed'
 
 const [AATROX, DARIUS, LEE, AHRI, JINX] = [266, 122, 64, 103, 222]
@@ -39,8 +39,7 @@ async function fits(app: ElectronApplication, page: Page, name: string) {
 
 /** Every page of both areas, with a picture of each. */
 async function tour(app: ElectronApplication, page: Page, stage: string) {
-  await showStatistics(page)
-  for (const name of ['Profile', 'Statistics', 'Champion pool', 'Counter pick', 'Reality check']) {
+  for (const name of ['Profile', 'Strengths', 'Champion pool', 'Counter pick', 'Reality check']) {
     await toPage(page, 'Solo', name)
     await look(app, page, `${stage}-${name.replaceAll(' ', '-')}`)
   }

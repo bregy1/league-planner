@@ -34,9 +34,16 @@ export async function seed(folder: string, riot: FakeRiot, players: FakePlayer[]
 
 const HOUR = 3_600_000
 
+interface Seeding {
+  /** What Riot is asked for, before the games are written. */
+  before?(riot: FakeRiot): void
+  /** False: the course of these games was never loaded, so there is no gold and nobody knows who was ganked. */
+  withGold?: boolean
+}
 /** Starts the app with these games already loaded, each account having one in turn. The newest one is the last. */
-export async function withGames(games: GameOptions[], who: (string | (Partial<FakePlayer> & { name: string }))[] = ['Birke']) {
+export async function withGames(games: GameOptions[], who: (string | (Partial<FakePlayer> & { name: string }))[] = ['Birke'], { before, withGold }: Seeding = {}) {
   const riot = await startFakeRiot()
+  before?.(riot)
   const folder = newFolder()
   const players = who.map((each) => (typeof each === 'string' ? riot.player(each) : Object.assign(riot.player(each.name), each)))
   const ids = games.map((game, i) =>
@@ -45,7 +52,7 @@ export async function withGames(games: GameOptions[], who: (string | (Partial<Fa
   const first = await launch(folder, riot.url)
   await connect(first.page)
   await first.stop()
-  await seed(folder, riot, players, ids)
+  await seed(folder, riot, players, ids, withGold)
   const running = await launch(folder, riot.url)
   await updated(running.page)
   const stop = async ({ keepRiot = false } = {}) => {

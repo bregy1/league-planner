@@ -49,7 +49,7 @@ export interface OfProfile {
 }
 
 /** What a profile changes at the head of a page. */
-export type BarOfProfile = Pick<Props, 'page' | 'name' | 'inside' | 'onBack' | 'hints' | 'ownFilter' | 'ownProgress' | 'takesFocus' | 'of'>
+export type BarOfProfile = Pick<Props, 'page' | 'name' | 'inside' | 'onBack' | 'hints' | 'ownFilter' | 'ownProgress' | 'takesFocus' | 'of' | 'beside'>
 
 interface Props extends Pick<PageProps, 'accounts' | 'sync' | 'status' | 'locale' | 'filters' | 'onFilters'> {
   page: Page
@@ -67,6 +67,8 @@ interface Props extends Pick<PageProps, 'accounts' | 'sync' | 'status' | 'locale
   hints?: string[]
   /** The filters this page uses. */
   filterBy?: readonly (keyof Filters)[]
+  /** Right of the name: what else there is about the same player. */
+  beside?: ReactNode
   /** Another filter that only this page has. */
   ownFilter?: ReactNode
   /** Which games count, on a page where the filters do not decide it. */
@@ -84,7 +86,7 @@ interface Props extends Pick<PageProps, 'accounts' | 'sync' | 'status' | 'locale
 /** Name, whose games, and the filters this page uses. spec: STAT-001.S3, STAT-007, STAT-021 */
 export function PageBar(props: Props) {
   const { page, name, ownProgress = true, inside, onBack, scope, hints = [], counted, sync, status, locale, filters, onFilters, picture, takesFocus = false, children, tabs } = props
-  const { filterBy = ['period', 'queue'], ownFilter, accounts, of } = props
+  const { filterBy = ['period', 'queue'], beside, ownFilter, accounts, of } = props
   const dated = filterBy.includes('period')
   /** spec: STAT-032 */
   const seasons =
@@ -106,6 +108,7 @@ export function PageBar(props: Props) {
         {children && picture && <Artwork key={picture.id} champion={picture} attempt={pictureAttempt(status, sync)} />}
         <div className="top">
           <PageName {...{ page, name, inside, onBack, heading }} />
+          {beside}
           {scope?.kind === 'numbers' && (
             <p className="hint">
               {t('stat.accounts', { count: scope.accounts })},{' '}

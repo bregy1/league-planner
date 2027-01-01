@@ -9,7 +9,6 @@ import { PageName } from '../PageName'
 import { Scroll } from '../Scroll'
 import { SortHeading, useSorting } from '../SortHeading'
 import { StorageFolder } from '../StorageFolder'
-import { Tick } from '../Tick'
 import { dateTime } from '../time'
 import { UpdateSettings } from '../Updates'
 
@@ -19,16 +18,14 @@ interface Props {
   keyRejected: boolean
   sources: SourceStatus[]
   storage: Extract<AppState, { kind: 'ready' }>['storage']
-  /** The page Statistics is in the sidebar. */
-  statistics: boolean
   update: UpdateState
   /** The own AI is answering. */
   aiWriting: boolean
   locale: string
 }
 
-/** SCR-settings. spec: SET-002, SET-005, SET-006, SET-009, SET-014, SET-017, SET-021, SET-022, SET-024, ASK-007 */
-export function Settings({ keyEnd, keyRejected, sources, storage, statistics, update, aiWriting, locale }: Props) {
+/** SCR-settings. spec: SET-002, SET-005, SET-006, SET-009, SET-014, SET-017, SET-022, SET-024, ASK-007 */
+export function Settings({ keyEnd, keyRejected, sources, storage, update, aiWriting, locale }: Props) {
   const { t } = useTranslation()
   const [copied, copy] = useCopied()
   const [mode, setMode] = useState<'view' | 'replace' | 'saved'>('view')
@@ -68,10 +65,6 @@ export function Settings({ keyEnd, keyRejected, sources, storage, statistics, up
         <StorageFolder standard={storage.standard} locale={locale} aiWriting={aiWriting} />
       </section>
       <OwnAiSettings />
-      <section className="panel">
-        <h2>{t('settings.pages.title')}</h2>
-        <Tick text={t('settings.statistics')} meaning={t('settings.statistics.meaning')} checked={statistics} onChange={(shown) => void window.api.showStatistics(shown)} />
-      </section>
       <section className="panel flush">
         <header>
           <h2>{t('settings.sources.title')}</h2>

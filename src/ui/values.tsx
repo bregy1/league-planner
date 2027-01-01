@@ -1,8 +1,7 @@
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { MEASURES } from '../core/stats'
-import type { Account, Group, Grouping, Measure, Score } from '../core/types'
-import { shownName } from '../core/rules'
+import type { Measure, Score } from '../core/types'
 import { decimal, wholeNumber } from './time'
 
 /** A value as the player reads it. Gold always has a sign, because it is a difference. */
@@ -44,12 +43,4 @@ export function points(t: TFunction, locale: string, value: number | null): stri
   // Above this, the rounded number would be "1,000k".
   if (value < 999_500) return t('pool.mastery.thousands', { n: decimal(locale, value / 1_000, 0) })
   return t('pool.mastery.millions', { n: decimal(locale, value / 1_000_000, 1) })
-}
-
-/** The name of a row of the breakdown. spec: STAT-012.S3 */
-export function groupName(t: TFunction, accounts: Account[], grouping: Grouping, { key, champion }: Group): string {
-  if (grouping === 'account') return shownName(key, accounts)
-  if (grouping === 'queue') return t(`queue.${key}`)
-  if (grouping === 'role') return key ? t(`role.${key}`) : t('stat.noRole')
-  return champion?.name ?? t('stat.noOpponent')
 }

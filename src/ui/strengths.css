@@ -1,0 +1,770 @@
+/* SCR-strengths, and the table of the whole team on SCR-teams. spec: STAT-039 to STAT-044, SCOUT-050 */
+
+/* What to work on, over the picture. The first weakness is the one large number of the page. */
+.hero:has(> .workFirst) {
+  justify-content: flex-start;
+  gap: 8px;
+  min-height: 0;
+  padding-bottom: 10px;
+  container-type: inline-size;
+}
+.workFirst {
+  max-width: 1640px;
+}
+.workFirst > header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.workFirst h2 {
+  padding: 1px 8px;
+  font-size: 13.5px;
+  background: rgb(11 13 24 / 0.86);
+  border-radius: 3px;
+}
+.firstRow {
+  display: grid;
+  grid-template-columns: minmax(0, 760px);
+  gap: 10px;
+  margin-top: 4px;
+}
+.firstRow:has(> .next) {
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+}
+@container (max-width: 900px) {
+  .firstRow:has(> .next) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.firstRow > .largest,
+.firstRow > .next > li {
+  background: rgb(11 13 24 / 0.86);
+  border-inline-start: 3px solid var(--bad);
+  border-radius: 4px;
+}
+.firstRow > .largest {
+  display: flex;
+  align-items: center;
+  gap: 4px 16px;
+  padding: 8px 14px;
+}
+.firstRow > .calm {
+  border-color: var(--line-strong);
+}
+.firstRow > .largest > div {
+  flex: 1;
+  min-width: 0;
+}
+.firstRow > .next {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.firstRow > .next > li {
+  display: grid;
+  align-content: center;
+  padding: 6px 12px;
+}
+.bigNumber {
+  flex: none;
+  max-width: 190px;
+  font: 500 46px/1 'IBM Plex Mono', monospace;
+  letter-spacing: -0.04em;
+  text-align: end;
+}
+.bigNumber small {
+  display: block;
+  margin-top: 4px;
+  font: 400 12px/1.2 'IBM Plex Sans', sans-serif;
+  letter-spacing: 0;
+  color: #c3cad4;
+}
+.workFirst .call {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.workFirst .largest .call {
+  font-size: 18px;
+}
+.workFirst .call button {
+  height: auto;
+  padding: 0;
+  font: inherit;
+  text-align: start;
+  white-space: normal;
+  background: none;
+  border: 0;
+}
+.workFirst .call button:hover {
+  text-decoration: underline;
+}
+.workFirst .facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: #c3cad4;
+}
+.workFirst .facts b {
+  font: 500 12.5px 'IBM Plex Mono', monospace;
+  color: var(--ink);
+}
+.workFirst .facts b.bad {
+  color: var(--bad);
+}
+.workFirst .facts em {
+  font-style: normal;
+}
+.workFirst progress {
+  display: block;
+  width: 220px;
+  height: 8px;
+  margin-top: 6px;
+  accent-color: var(--accent);
+}
+.workFirst .ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+/* Queue and role of the whole page. */
+.strengthsBar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 14px;
+  margin: 0 -14px;
+  padding: 0 14px;
+  background: var(--frame);
+  border-bottom: 1px solid var(--line);
+  container-type: inline-size;
+}
+.hero + .strengthsBar {
+  margin-top: -14px;
+}
+.strengthsBar > .queueTabs {
+  position: static;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.strengthsBar > .roles {
+  margin: 0;
+}
+.strengthsBar > .roles button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px;
+  color: var(--ink-dim);
+}
+.strengthsBar > .roles button + button {
+  border-radius: 0;
+}
+.strengthsBar > .roles button:last-child {
+  border-radius: 0 3px 3px 0;
+}
+.strengthsBar > .roles button:only-child {
+  border-radius: 3px;
+}
+.strengthsBar > .roles [aria-pressed='true'] {
+  z-index: 1;
+  color: #14120a;
+}
+.strengthsBar > .roles svg {
+  width: 18px;
+  height: 18px;
+}
+@container (max-width: 900px) {
+  .strengthsBar > .roles button > span:not(.mono) {
+    display: none;
+  }
+}
+
+.strengths {
+  flex: none;
+  display: grid;
+  gap: 12px;
+  max-width: 1640px;
+  container-type: inline-size;
+}
+.strengths > .two {
+  display: grid;
+  gap: 12px;
+  align-items: start;
+}
+@container (min-width: 1080px) {
+  .strengths > .two {
+    grid-template-columns: minmax(0, 0.62fr) minmax(0, 1fr);
+  }
+}
+.strengths .panel,
+.squad {
+  min-width: 0;
+  container-type: inline-size;
+}
+.strengths .panel.flush > header,
+.squad.panel.flush > header {
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  height: auto;
+  min-height: 36px;
+  padding: 4px 12px;
+}
+.strengths em,
+.squad em {
+  font-style: normal;
+}
+.sums {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 20px;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.compared > .sums {
+  gap: 2px 6px;
+}
+.measures > .sums > span {
+  font-weight: 600;
+}
+.measures > .sums em {
+  font-weight: 400;
+}
+.strengths .foot,
+.squad .foot {
+  padding: 6px 12px;
+  border-top: 1px solid var(--line);
+}
+.strengths .foot summary {
+  width: fit-content;
+  cursor: pointer;
+}
+.strengths .foot summary:hover {
+  color: var(--ink);
+}
+.strengths .foot details p {
+  max-width: 92ch;
+  margin-top: 4px;
+}
+.foot.key,
+.foot > .key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 14px;
+}
+.key > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.strengths table,
+.squad table {
+  table-layout: fixed;
+}
+.strengths :is(th, td),
+.squad :is(th, td) {
+  height: 28px;
+  padding: 0 5px;
+}
+.strengths tr > :first-child,
+.squad tr > :first-child {
+  padding-inline-start: 12px;
+}
+.strengths tr > :last-child,
+.squad tr > :last-child {
+  padding-inline-end: 12px;
+}
+.strengths .number,
+.squad .number {
+  text-align: end;
+}
+.strengths td.number,
+.squad td.number {
+  font: 400 12px 'IBM Plex Mono', monospace;
+}
+.strengths .number .term {
+  width: 100%;
+  text-align: end;
+}
+.strengths .pick,
+.squad .pick {
+  height: 24px;
+  padding: 0;
+  text-align: start;
+  background: none;
+  border: 0;
+}
+
+/* The measures: one scale for all of them, and the line of the middle runs through every row. */
+.measures col.group {
+  width: 84px;
+}
+.measures col.measure {
+  width: 146px;
+}
+.measures col.value {
+  width: 54px;
+}
+.measures col.worth {
+  width: 62px;
+}
+.measures col.verdict {
+  width: 84px;
+}
+.measures tbody tr:last-child > *,
+.measures tbody > tr > .group {
+  border-bottom: 1px solid var(--line-strong);
+}
+.measures tbody:last-child > tr:last-child > *,
+.measures tbody:last-child > tr > .group {
+  border-bottom: 0;
+}
+.measures .group {
+  padding-top: 5px;
+  font-size: 12px;
+  white-space: normal;
+  vertical-align: top;
+  color: var(--ink-dim);
+}
+.measures tr[data-measure] {
+  cursor: pointer;
+}
+.measures tr[data-measure]:hover > :not(.group) {
+  background-color: #1c222c;
+}
+.measures tr.on > :not(.group) {
+  background-color: var(--raise);
+}
+.measures th.measure {
+  padding-inline-start: 10px;
+}
+.measures tr.on > .measure {
+  box-shadow: inset 3px 0 var(--page);
+}
+.measures tr.on .pick {
+  font-weight: 600;
+}
+.measures th.measure small {
+  display: block;
+  margin-top: -4px;
+  padding-bottom: 4px;
+  font-size: 12px;
+  line-height: 1.1;
+  white-space: normal;
+  color: var(--ink-dim);
+}
+.measures .ends {
+  position: relative;
+}
+.measures .ends > * {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  left: 50%;
+}
+.measures .ends > :first-child {
+  left: 5px;
+  transform: translateY(-50%);
+}
+.measures .ends > :last-child {
+  left: auto;
+  right: 5px;
+  transform: translateY(-50%);
+}
+.measures td.line {
+  padding: 0;
+  background: linear-gradient(#8791a0, #8791a0) center / 1px 100% no-repeat, linear-gradient(#ffffff0d, #ffffff0d) center / calc(2 * var(--band)) 100% no-repeat;
+}
+.line > div {
+  position: relative;
+  height: 28px;
+  overflow: hidden;
+}
+.line i {
+  position: absolute;
+  top: 50%;
+}
+i.likely {
+  height: 4px;
+  margin-top: -2px;
+  background: #6b7687;
+  border-radius: 2px;
+}
+i.dot {
+  width: 11px;
+  height: 11px;
+  background: #a9b2bf;
+  border-radius: 50%;
+}
+.line i.dot {
+  margin: -5.5px 0 0 -5.5px;
+  box-shadow: 0 0 0 2px var(--panel);
+}
+.line.good .likely {
+  background: color-mix(in srgb, var(--good) 55%, transparent);
+}
+.line.good .dot {
+  background: var(--good);
+}
+.line.bad .likely {
+  background: color-mix(in srgb, var(--bad) 55%, transparent);
+}
+.line.bad .dot {
+  background: var(--bad);
+}
+.measures td.verdict {
+  font-size: 12px;
+}
+.measures td.verdict:not(.good, .bad) {
+  color: var(--ink-dim);
+}
+.key i.likely {
+  width: 26px;
+  margin: 0;
+}
+.key i.close {
+  width: 14px;
+  height: 12px;
+  background: #ffffff26;
+}
+@container (min-width: 900px) {
+  .measures col.group {
+    width: 104px;
+  }
+  .measures col.measure {
+    width: 290px;
+  }
+  .measures th.measure small {
+    display: inline;
+    margin-inline-start: 8px;
+  }
+  .measures col:is(.value, .worth, .verdict) {
+    width: 92px;
+  }
+}
+
+/* The opponents. */
+.against col.champ {
+  width: 138px;
+}
+.against col.won {
+  width: 64px;
+}
+.against col.points {
+  width: 46px;
+}
+.against col.gold {
+  width: 68px;
+}
+.against tbody tr:not(.sub):hover > * {
+  background: #3d241a;
+}
+.against .sub th {
+  height: 24px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-dim);
+}
+.against .middle {
+  text-align: center;
+}
+.against td.diverge {
+  position: relative;
+  padding: 0;
+  background: linear-gradient(#b0a59f, #b0a59f) center / 1px 100% no-repeat;
+}
+.diverge i {
+  position: absolute;
+  top: calc(50% - 4px);
+  height: 8px;
+}
+.diverge i.good {
+  left: 50%;
+  background: var(--good);
+  border-radius: 0 3px 3px 0;
+}
+.diverge i.bad {
+  right: 50%;
+  background: var(--bad);
+  border-radius: 3px 0 0 3px;
+}
+
+/* The measures by champion, and by player. */
+.sideways {
+  overflow-x: auto;
+}
+.sideways > table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.compared .matrix {
+  min-width: 672px;
+}
+.matrix col.champ {
+  width: 138px;
+}
+.matrix col.games {
+  width: 58px;
+}
+.strengths .matrix :is(th, td),
+.squad .matrix :is(th, td) {
+  padding: 0 3px;
+}
+.strengths .matrix tr > :first-child,
+.squad .matrix tr > :first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  padding-inline-start: 12px;
+  background: var(--panel);
+}
+.strengths .matrix td,
+.squad .matrix td {
+  text-align: center;
+  font: 400 12px 'IBM Plex Mono', monospace;
+  color: var(--ink-mute);
+  border-inline-start: 1px solid var(--line);
+}
+.strengths .matrix td.number,
+.squad .matrix td.number {
+  padding-inline-end: 8px;
+  text-align: end;
+  color: var(--ink);
+  border-inline-start: 0;
+}
+.strengths .matrix thead th,
+.squad .matrix thead th {
+  height: 38px;
+  padding: 0 1px;
+  text-align: center;
+  white-space: normal;
+  border-inline-start: 1px solid var(--line);
+}
+.strengths .matrix thead th:nth-child(-n + 2),
+.squad .matrix thead th:nth-child(-n + 2) {
+  text-align: start;
+  border-inline-start: 0;
+}
+.strengths .matrix thead th:nth-child(-n + 2) .sort {
+  text-align: inherit;
+}
+.strengths .matrix thead th:first-child,
+.squad .matrix thead th:first-child {
+  padding-inline-start: 12px;
+}
+.strengths .matrix thead th.number,
+.squad .matrix thead th.number {
+  padding-inline-end: 8px;
+  text-align: end;
+}
+.strengths .matrix .sort,
+.squad .matrix .pick {
+  width: 100%;
+  height: 100%;
+  font-size: 12px;
+  line-height: 1.15;
+  text-align: center;
+  white-space: normal;
+  color: var(--ink-dim);
+}
+.strengths .matrix .on .sort,
+.squad .matrix .on .pick {
+  font-weight: 600;
+  color: var(--ink);
+}
+.matrix .on {
+  box-shadow: inset 1px 0 var(--page), inset -1px 0 var(--page);
+}
+.matrix thead .on {
+  box-shadow: inset 1px 0 var(--page), inset -1px 0 var(--page), inset 0 2px var(--page);
+}
+.matrix :is(.pick, .sort):focus-visible {
+  outline-offset: -2px;
+}
+.matrix tr.all > * {
+  font-weight: 500;
+  border-bottom-color: var(--line-strong);
+}
+.strengths .matrix td.clear,
+.squad .matrix td.clear {
+  font-weight: 500;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--tone) var(--strength), transparent);
+}
+.matrix .good {
+  --tone: var(--good);
+}
+.matrix .bad {
+  --tone: var(--bad);
+}
+.matrix td.workOn {
+  outline: 2px solid var(--ink);
+  outline-offset: -3px;
+}
+.key .cell {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 14px;
+  font: 400 12px/1 'IBM Plex Mono', monospace;
+  color: var(--ink);
+  background: color-mix(in srgb, currentColor 0%, var(--bad) 45%);
+  border-radius: 2px;
+}
+.key .cell.good {
+  background: color-mix(in srgb, var(--good) 45%, transparent);
+}
+.key .cell.bad {
+  background: color-mix(in srgb, var(--bad) 45%, transparent);
+}
+
+/* Early deaths. */
+.killed .offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 10px 12px;
+}
+.killed .offer:not(:last-child) {
+  border-bottom: 1px solid var(--line);
+}
+.killed .offer progress {
+  width: 160px;
+  height: 8px;
+  accent-color: var(--accent);
+}
+.killed .kills {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 190px;
+}
+.killed .death {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1fr) minmax(0, 0.6fr);
+  align-items: center;
+  gap: 4px 16px;
+  padding: 8px 12px;
+}
+.killed .death + .death {
+  border-top: 1px solid var(--line);
+}
+.killed .ganked {
+  --mark: #f0a860;
+}
+.killed .solo {
+  --mark: #c4b2ff;
+}
+.killed .call {
+  font-weight: 600;
+}
+.killed small {
+  display: block;
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+.killed .shape {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-inline-end: 6px;
+  background: var(--mark);
+  border-radius: 50%;
+}
+.killed .shape.solo {
+  border-radius: 0;
+  transform: rotate(45deg) scale(0.85);
+}
+.killed .minutes {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 52px;
+}
+.killed .minutes > span {
+  flex: 1;
+  display: grid;
+  grid-template-rows: 1fr 14px;
+  justify-items: center;
+  align-items: end;
+  height: 100%;
+  font: 400 12px/14px 'IBM Plex Mono', monospace;
+  color: var(--ink-dim);
+}
+.killed .minutes i {
+  grid-row: 1;
+  width: 100%;
+  max-width: 22px;
+  background: var(--mark);
+  border-radius: 3px 3px 0 0;
+}
+.killed .halves {
+  display: flex;
+  gap: 2px;
+  height: 9px;
+  margin-bottom: 4px;
+}
+.killed .halves i {
+  background: var(--mark);
+}
+.killed .halves i + i {
+  opacity: 0.45;
+}
+.killed figure {
+  margin: 0;
+  padding: 10px 12px 8px;
+}
+.killed figure svg {
+  display: block;
+  width: 166px;
+  height: 166px;
+}
+.killed figure svg rect {
+  fill: #0a1c22;
+  stroke: #2b5a67;
+}
+.killed figure svg .river {
+  stroke: #2b6f80;
+  stroke-width: 9;
+  opacity: 0.55;
+}
+.killed figure svg .lanes {
+  fill: none;
+  stroke: #3b5a63;
+  stroke-width: 2;
+}
+.killed figure svg text {
+  font: 400 12px 'IBM Plex Sans', sans-serif;
+  fill: var(--ink);
+  paint-order: stroke;
+  stroke: #0a1c22;
+  stroke-width: 4px;
+}
+.killed figure svg :is(.ganked, .solo) {
+  fill: var(--mark);
+  opacity: 0.8;
+}
+.killed figcaption {
+  margin-top: 4px;
+  font-size: 12px;
+  text-align: center;
+  color: var(--ink-dim);
+}
+@container (max-width: 620px) {
+  .killed .kills {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

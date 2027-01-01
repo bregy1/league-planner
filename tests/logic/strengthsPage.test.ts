@@ -128,6 +128,23 @@ describe('the games that are compared', () => {
     expect(rowOf(alone, 'earlyTakedowns').mine).toBe(8)
   })
 
+  it('@spec STAT-039.S1 STAT-039.S2 each role and each queue says how many games it would have', async () => {
+    const player = world.riot.player('Rowan')
+    play(player, 4, { championId: 103 })
+    play(player, 1, { championId: 112 })
+    play(player, 2, { queue: 440, championId: 112 })
+    play(player, 3, { queue: 440, role: 'TOP', championId: 266 })
+    await world.add('Rowan#EUW')
+    const mid = { all: 7, solo: 5, flex: 2, fives: 0, tournament: 0 }
+    expect(await page()).toMatchObject({ role: 'MIDDLE', games: 7, byQueue: mid, mostPlayed: { id: 103 } })
+    // In the flex games another role has the most, until one is chosen.
+    expect(await page({ queue: 'flex' })).toMatchObject({ role: 'TOP', games: 3, byQueue: { all: 3, solo: 0, flex: 3 }, mostPlayed: { id: 266 } })
+    expect(await page({ queue: 'flex', role: 'MIDDLE' })).toMatchObject({ role: 'MIDDLE', games: 2, byQueue: mid, roles: [{ role: 'TOP', games: 3 }, { role: 'MIDDLE', games: 2 }] })
+    // Nothing in this queue: the tabs still say where there is something.
+    const none = await world.strengths.getStrengths({ ...ALL_GAMES, queue: 'tournament' }, null)
+    expect(none).toMatchObject({ kind: 'empty', reason: 'filtered', roles: [], byQueue: mid })
+  })
+
   it('@spec STAT-039.S4 a player of a team with their own ticks', async () => {
     play(world.riot.player('Mine'), 4)
     await world.add('Mine#EUW')
@@ -216,7 +233,7 @@ describe('the measures of a match', () => {
     expect(read('select id from match where not measured')).toEqual([])
   })
 
-  it('of the matches that were stored before come in small steps, and only once', async () => {
+  it('@spec STAT-040.S10 of the matches that were stored before come in small steps, and only once', async () => {
     play(world.riot.player('Rowan'), 25, { more: both({ takedownsFirstXMinutes: 8 }) })
     await world.add('Rowan#EUW')
     const before = await page()

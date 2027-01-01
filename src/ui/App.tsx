@@ -1,5 +1,6 @@
-import { Activity, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { FIRST_FILTERS, type AppState, type Champion, type Filters, type Screen } from '../core/types'
+import { Activity, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { Role } from '../core/match'
+import { FIRST_FILTERS, type AppState, type Champion, type Filters, type OpponentKind, type Screen } from '../core/types'
 import { AddAccount } from './AddAccount'
 import { FIRST_BLIND_VIEW } from './blind'
 import { TeamTabs } from './comparison/Tabs'
@@ -23,7 +24,7 @@ import { Settings } from './pages/Settings'
 import { Setup } from './pages/Setup'
 import { Synergies } from './pages/Synergies'
 import { Teams } from './pages/Teams'
-import { FIRST_VIEW, Statistics } from './pages/Statistics'
+import { Strengths } from './pages/Strengths'
 import { Shell, TEAM_PAGES, type Area, type Page, type SoloPage } from './Shell'
 import { Unsaved } from './Unsaved'
 import { FIRST_TEAM_VIEW, isProfile } from './teams'
@@ -45,7 +46,11 @@ export function App() {
   /** spec: SCOUT-021.S1 — the page shown last in each area. */
   const [last, setLast] = useState<Record<Area, Page>>({ solo: 'overview', team: 'teams' })
   const [filters, setFilters] = useState(FIRST_FILTERS)
-  const [view, setView] = useState(FIRST_VIEW)
+  /** Of its own, because that page always shows one role, and the others show all of them. spec: STAT-039.S1, STAT-007.S5 */
+  const [strengthsRole, setStrengthsRole] = useState<Role | null>(null)
+  const strengthsFilters = useMemo(() => ({ ...filters, role: strengthsRole }), [filters, strengthsRole])
+  /** On every page of a champion. spec: STAT-017.S8 */
+  const [opponents, setOpponents] = useState<OpponentKind>('lane')
   const [poolView, setPoolView] = useState(FIRST_POOL_VIEW)
   const [counterView, setCounterView] = useState(FIRST_COUNTER_VIEW)
   const [blindView, setBlindView] = useState(FIRST_BLIND_VIEW)
@@ -105,19 +110,10 @@ export function App() {
     if (screen) void window.api.openedScreen(screen)
   }, [screen])
 
-  // spec: SET-021.S3 — also when another folder is opened, where it is not switched on.
-  const noStatistics = state?.kind === 'ready' && !state.statistics
-  useEffect(() => {
-    if (!noStatistics) return
-    openPage((now) => (now === 'statistics' ? 'overview' : now))
-    setLast((now) => (now.solo === 'statistics' ? { ...now, solo: 'overview' } : now))
-    setOpened((now) => (now?.from === 'statistics' ? null : now))
-  }, [noStatistics])
-
   if (!state) return null
   if (state.kind === 'dataProblem') return <DataProblem {...state} />
   const ready = state
-  const { keyEnd, keyRejected, locale, status, accounts, sync, storage, statistics, update, aiWriting } = ready
+  const { keyEnd, keyRejected, locale, status, accounts, sync, storage, update, aiWriting } = ready
   if (keyEnd === null) return <Setup folder={storage.folder} onSaved={() => setAdding(accounts.length === 0)} />
 
   function select(ids: string[]) {
@@ -155,10 +151,11 @@ export function App() {
       </Activity>
     )
   /** The queue filter of the page that is shown, and none on a page without that filter. spec: ACC-007 */
-  const queue = opened?.from === page ? opened.filters.queue : page === 'overview' || page === 'statistics' ? filters.queue : null
-  function showChampions() {
-    setView({ ...view, grouping: 'champion', champion: null })
-    go('statistics')
+  const queue = opened?.from === page ? opened.filters.queue : page === 'overview' || page === 'strengths' ? filters.queue : null
+  /** spec: STAT-042.S3, SYN-012.S5 — `tab`: with the own champions, or with what the public numbers say. */
+  function openCounter(tab: 'mine' | 'general', role: Role, enemy: number) {
+    setCounterView({ ...FIRST_COUNTER_VIEW, tab, role, enemy })
+    go('counter')
   }
   const liveOpen = page === 'matches' && teamView.tab === null && live.fixture !== null && teamView.fixture?.id === live.fixture.id
   /** spec: MATCH-013.S3 */
@@ -171,7 +168,6 @@ export function App() {
     <LiveContext value={live}>
     <Shell
       page={page}
-      hidden={statistics ? [] : ['statistics']}
       inTab={liveOpen || (teamPage !== undefined && teamView.tab !== null)}
       live={<LiveEntry live={live} current={liveOpen} onOpen={openLive} />}
       onPage={choose}
@@ -202,15 +198,24 @@ export function App() {
           onBack={() => setOpened(null)}
           filters={opened.filters}
           onFilters={(next) => setOpened({ ...opened, filters: next })}
-          opponents={view.opponents}
-          onOpponents={(opponents) => setView({ ...view, opponents })}
+          opponents={opponents}
+          onOpponents={setOpponents}
         />
       )}
       {withChampions('overview', (onChampion) => (
-        <Overview {...forPage} folder={storage.folder} onChampion={onChampion} onAllChampions={statistics ? showChampions : undefined} />
+        <Overview {...forPage} folder={storage.folder} onChampion={onChampion} />
       ))}
-      {withChampions('statistics', (onChampion) => (
-        <Statistics {...forPage} onChampion={onChampion} view={view} onView={setView} />
+      {withChampions('strengths', (onChampion) => (
+        <Strengths
+          {...forPage}
+          filters={strengthsFilters}
+          onFilters={({ role, ...next }) => {
+            setStrengthsRole(role)
+            setFilters({ ...next, role: filters.role })
+          }}
+          onChampion={onChampion}
+          onCounter={(role, enemy) => openCounter('mine', role, enemy)}
+        />
       ))}
       {withChampions('pool', (onChampion) => (
         <Pool {...forPage} onChampion={onChampion} view={poolView} onView={setPoolView} />
@@ -235,7 +240,7 @@ export function App() {
       )}
       {page === 'reality' && <Reality accounts={accounts} sync={sync} locale={locale} onAdd={add} />}
       {teamPage && (
-        <TeamTabs {...forTeams} page={teamPage} sidebar={profileAccounts}>
+        <TeamTabs {...forTeams} page={teamPage} sidebar={profileAccounts} onCounter={(role, enemy) => openCounter('general', role, enemy)}>
           {teamPage === 'teams' && <Teams {...forTeams} />}
           {teamPage === 'facts' && <Facts {...forTeams} onSettings={() => go('settings')} />}
           {teamPage === 'matches' && <Matches {...forTeams} />}
@@ -244,17 +249,13 @@ export function App() {
           {teamPage === 'synergies' && (
             <Synergies
               {...forTeams}
-              // spec: SYN-012.S5
-              onCounter={(role, enemy) => {
-                setCounterView({ ...FIRST_COUNTER_VIEW, tab: 'general', role, enemy })
-                go('counter')
-              }}
+              onCounter={(role, enemy) => openCounter('general', role, enemy)}
             />
           )}
         </TeamTabs>
       )}
       {page === 'settings' && (
-        <Settings {...{ keyEnd, keyRejected, storage, statistics, update, aiWriting, locale }} sources={status.sources} />
+        <Settings {...{ keyEnd, keyRejected, storage, update, aiWriting, locale }} sources={status.sources} />
       )}
       {adding && (
         <AddAccount

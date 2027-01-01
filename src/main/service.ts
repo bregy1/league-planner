@@ -7,13 +7,14 @@ import {
   afterLane,
   byLength,
   championsByAccount,
+  championsPlayed,
   compareNumbers,
+  countQueues,
   filterGames,
-  groupGames,
   kda,
   matchups,
   perMinute,
-  sortGroups,
+  rolesPlayed,
   type Game,
   type OtherGame,
 } from '../core/stats'
@@ -40,7 +41,6 @@ import type {
   Empty,
   EmptyReason,
   Filters,
-  Grouping,
   KeyResult,
   Mark,
   Matchup,
@@ -57,7 +57,6 @@ import type {
   RecentGame,
   Results,
   Scope,
-  Statistics,
 } from '../core/types'
 import type { AccountRow, Store } from '../data/store'
 import type { DataDragon } from '../sources/dataDragon'
@@ -80,7 +79,6 @@ const DAY = 24 * 60 * 60 * 1000
 const PAGE_COUNTS_FOR = 42 * DAY
 const PATIENCE = 5_000
 /** The name of the setting. */
-const STATISTICS = 'statistics'
 
 /** The games of a page. */
 interface Selection {
@@ -299,14 +297,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
         status: { patch: version ? patchName(version) : null, storedMatches: await store.countMatches(), sources },
         accounts: (await withSolo(store, await shownAccounts())).map(toAccount),
         sync: await sync.state(),
-        statistics: (await store.setting(STATISTICS)) === true,
       }
-    },
-
-    /** spec: SET-021 */
-    async showStatistics(shown: boolean): Promise<void> {
-      await store.saveSetting(STATISTICS, shown, clock.now())
-      changed()
     },
 
     /** spec: STAT-001, STAT-002, STAT-005 to STAT-008, STAT-011, STAT-035, STAT-036 */
@@ -316,11 +307,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
       const season = await store.currentSeason()
       // spec: STAT-007.S5
       const chosen = { ...filters, role: null }
-      const byQueue = { all: 0, solo: 0, flex: 0, fives: 0, tournament: 0 }
-      for (const { queue } of filterGames(await store.games(ticked), { ...chosen, queue: null }, clock.now(), season)) {
-        byQueue.all++
-        byQueue[queue]++
-      }
+      const byQueue = countQueues(filterGames(await store.games(ticked), { ...chosen, queue: null }, clock.now(), season))
       /** Also without a game, as in the first days of a season. spec: STAT-037.S1 — several accounts have no history together. */
       const one = accounts.length === 1 ? accounts[0]! : null
       const history = one && rankHistory(await store.seenRanks(), one.id, filters.queue, season ?? seasonAt(clock.now()), await store.pastRanks(one.id))
@@ -341,7 +328,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
       }
       if (found.kind === 'empty') return { ...found, ...always }
       const { scope, games, accountIds } = found
-      const mostPlayed = sortGroups(groupGames(games, 'champion'), 'games', true, ({ champion }) => champion!.name)
+      const mostPlayed = championsPlayed(games)
       const mastery = await store.mastery(accountIds)
       const played = new Set(mostPlayed.map(({ champion }) => champion!.id))
       const wins = games.filter(({ win }) => win).length
@@ -354,7 +341,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
         mostPlayed,
         mastery: Object.fromEntries(mastery),
         unplayed: filters.queue ? [] : (await store.champions()).filter(({ id }) => mastery.get(id) && !played.has(id)),
-        roles: sortGroups(groupGames(games, 'role').filter(({ key }) => key !== ''), 'games', true, ({ key }) => String(ROLES.indexOf(key as Role))),
+        roles: rolesPlayed(games),
       }
     },
 
@@ -392,25 +379,6 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
       if (!player) return null
       const accounts = await withSolo(store, await accountsOf({ player: playerId, off: [] }))
       return { name: player.name, me: player.me, accounts: accounts.map(toAccount) }
-    },
-
-    /** spec: STAT-007 to STAT-009, STAT-012 to STAT-014, STAT-017, STAT-023 */
-    async getStatistics(filters: Filters, grouping: Grouping, opponents: OpponentKind, championId: number | null): Promise<Statistics> {
-      const found = await select(filters)
-      if (found.kind === 'empty') return found
-      const games = championId === null ? found.games : found.games.filter(({ champion }) => champion.id === championId)
-      const oldest = games.at(-1)
-      if (!oldest) return { kind: 'empty', reason: 'filtered' }
-      const byChampion = sortGroups(groupGames(found.games, 'champion'), 'games', true, ({ champion }) => champion!.name)
-      return {
-        kind: 'numbers',
-        accounts: found.scope.accounts,
-        games: games.length,
-        since: oldest.startedAt,
-        played: byChampion.map(({ champion, games }) => ({ champion: champion!, games })),
-        matchups: await matchupsOf(games, found.accountIds, opponents, championId ?? undefined),
-        groups: groupGames(games, grouping),
-      }
     },
 
     /** spec: STAT-016 to STAT-019, STAT-022 */

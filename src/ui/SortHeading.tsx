@@ -40,7 +40,7 @@ interface Props<Column extends string> extends SortedBy<Column> {
   className?: string
 }
 
-/** A column header that sorts the rows. spec: SET-013, STAT-013, POOL-001.S5 */
+/** A column header that sorts the rows. spec: SET-013, POOL-001.S5 */
 export function SortHeading<Column extends string>({ column, text, label, meaning, rising = false, className, sorting, onSort, onBack }: Props<Column>) {
   const sorted = sorting?.column === column ? sorting : null
   const button = {

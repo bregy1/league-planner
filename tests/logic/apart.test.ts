@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 import { beforeEach, expect, it } from 'vitest'
 import { findPlayer, QUEUES, ROLES } from '../../src/core/match'
 import type { PlayerInput, TeamInput } from '../../src/core/team'
-import type { Filters, Grouping } from '../../src/core/types'
+import type { Filters } from '../../src/core/types'
 import { createComparison } from '../../src/main/comparison'
 import { createFixtures } from '../../src/main/fixtures'
 import type { Service } from '../../src/main/service'
@@ -37,7 +37,6 @@ type Writes =
   | 'selectAccounts'
   | 'update'
   | 'loadEnemy'
-  | 'showStatistics'
   | 'wantOnPage'
   | 'loadChampion'
   | 'loadLane'
@@ -47,7 +46,7 @@ type Writes =
   | 'stopNormals'
 const writes: Record<Writes, true> = {
   ...{ setMark: true, saveMatchupNote: true, rateChampion: true, setPoolStatus: true, addToPool: true, savePlan: true, submitKey: true },
-  ...{ addAccount: true, reconnectAccount: true, removeAccount: true, moveAccount: true, selectAccounts: true, update: true, open: true, loadEnemy: true, showStatistics: true },
+  ...{ addAccount: true, reconnectAccount: true, removeAccount: true, moveAccount: true, selectAccounts: true, update: true, open: true, loadEnemy: true },
   ...{ wantOnPage: true, loadChampion: true, loadLane: true },
   ...{ loadPastRanks: true, loadNormals: true, stopNormals: true },
 }
@@ -62,14 +61,12 @@ const TIMES = new Set(['lastAt', 'lastSuccessAt', 'lastErrorAt', 'versionAt', 'm
 async function pages(): Promise<unknown> {
   const { service } = world
   const filters: Filters[] = [ALL_GAMES, { ...ALL_GAMES, period: 'season' }, { ...ALL_GAMES, queue: QUEUES[0] }]
-  const groupings: Grouping[] = ['champion', 'role', 'queue']
   const champions = await service.getChampions()
   const each = <T, R>(values: readonly T[], read: (value: T) => Promise<R>) => Promise.all(values.map(read))
   const reads: Record<Exclude<keyof Service, Writes>, () => Promise<unknown>> = {
     getState: () => service.getState(),
     getOverview: () => each(filters, (filter) => service.getOverview(filter, 100)),
     getSideBySide: () => each(filters, (filter) => service.getSideBySide(filter)),
-    getStatistics: () => each(filters, (filter) => each(groupings, (grouping) => service.getStatistics(filter, grouping, 'any', null))),
     getChampion: () => each(champions, ({ id }) => service.getChampion(ALL_GAMES, id, 'lane', 100)),
     getPool: () => service.getPool(),
     getChampions: () => service.getChampions(),

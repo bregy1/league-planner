@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { ROLES, type Kill, type Role } from '../../src/core/match'
 import {
+  acrossChampions,
+  busiest,
   championsCompared,
   compareWithOpponents,
   deathsCompared,
@@ -132,7 +134,7 @@ describe('strength, weakness or even', () => {
     expect(rowOf(list, 'csLater')).toMatchObject({ games: 30, mine: 9, theirs: 6, gap: 3 })
   })
 
-  it('solo kills are measured against what is usual in the role', () => {
+  it('@spec STAT-040.S9 solo kills are measured against what is usual in the role', () => {
     const list = games(40, () => ({ soloKills: 1 }), () => ({ theirs: { ...LEVEL, soloKills: 0 } }))
     expect(rowOf(list, 'soloKills')).toMatchObject({ mine: 1, theirs: 2.1, gap: -1.1, against: 'usual', verdict: 'weakness' })
     expect(rowOf(list, 'soloKills', 'BOTTOM')).toMatchObject({ mine: 1, theirs: 0.9, gap: 0.1, against: 'usual', verdict: 'even' })
@@ -269,6 +271,22 @@ describe('your champions compared', () => {
     ])
     expect(rows[3]!.measures.every(({ verdict, worth }) => verdict === 'few' && worth === null)).toBe(true)
   })
+
+  it('@spec STAT-043.S1 whether it is there on each champion, or comes from a few of them', () => {
+    const across = (...of: [LaneGame['champion'], number, number][]) => {
+      const list = of.flatMap(([champion, n, distance]) => games(n, () => cs10(distance), () => ({ champion })))
+      const { kind, ...found } = acrossChampions(rowOf(list, 'cs10'), championsCompared(list, 'MIDDLE'))
+      return [kind, ...[found.on, found.notOn, found.open].map((champions) => champions.map(({ name }) => name).join())]
+    }
+    expect(across([AHRI, 60, -0.4], [VIKTOR, 45, -0.3], [SYLAS, 41, 0.05], [ZED, 39, -0.9])).toEqual(['known', 'Ahri,Viktor', 'Sylas', ''])
+    expect(across([AHRI, 60, 0.4], [SYLAS, 41, 0.05])).toEqual(['known', 'Ahri', 'Sylas', ''])
+    expect(across([AHRI, 60, 0.1], [SYLAS, 41, 0.05])).toEqual(['even', '', '', ''])
+    expect(across([ZED, 39, -0.9], [SYLAS, 21, -0.9])).toEqual(['none', '', '', ''])
+    // Far enough away on this champion, but not yet for sure.
+    const swinging = games(40, (i) => cs10(i % 4 < 2 ? -2.4 : 2), () => ({ champion: SYLAS }))
+    const list = [...games(200, () => cs10(-0.4)), ...swinging]
+    expect(acrossChampions(rowOf(list, 'cs10'), championsCompared(list, 'MIDDLE'))).toMatchObject({ on: [AHRI], notOn: [], open: [SYLAS] })
+  })
 })
 
 describe('ganked and solo killed', () => {
@@ -329,6 +347,13 @@ describe('ganked and solo killed', () => {
       { kind: 'solo', x: 0.202, y: 0.2 },
       { kind: 'ganked', x: 0.2, y: 0.9 },
     ])
+  })
+
+  it('@spec STAT-044.S3 the three minutes with the most deaths', () => {
+    const minutes = (of: Record<number, number>) => Array.from({ length: 14 }, (_, i) => of[i + 1] ?? 0)
+    expect(busiest(minutes({ 3: 2, 6: 3, 8: 3, 12: 5 }))).toEqual([6, 8])
+    expect(busiest(minutes({ 14: 1 }))).toEqual([12, 14])
+    expect(busiest(minutes({}))).toBeNull()
   })
 
   it('@spec STAT-044.S3 only the newest 100 games are on the map', () => {

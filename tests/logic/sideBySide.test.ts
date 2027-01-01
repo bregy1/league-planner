@@ -41,9 +41,9 @@ it('@spec STAT-038.S2 a row has what the games of its account add up to', async 
       lastAt: overview.recent[0]!.startedAt,
     },
   })
-  // The same number as on the page of the account.
-  const all = (await world.statistics('account')).groups[0]!
-  expect(rows[0]!.numbers!.kda).toBe(all.kda)
+  // The same number as the average on the page of a champion.
+  const { numbers } = await world.champion(AHRI)
+  expect(rows[0]!.numbers!.kda).toBe(numbers.find(({ measure }) => measure === 'kda')!.average)
   // What the app has seen by itself, since when.
   expect(rows[0]!.peak).toMatchObject({ tier: 'GOLD', division: 'II', points: 45 })
   expect(rows[0]!.since).not.toBeNull()

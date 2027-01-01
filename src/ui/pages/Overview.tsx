@@ -18,8 +18,6 @@ import { Roles } from '../profile/Roles'
 import { useAnswer } from '../useAnswer'
 
 interface Props extends PageProps, OpensChampions {
-  /** Opens the statistics by champion (STAT-011.S2). Only the own ones have them, while the page is shown (SET-021). */
-  onAllChampions?(): void
   /** Where the own data is. spec: SET-022 */
   folder?: string
   /** The profile of a player, with the head of the page that goes with it. Without it, the own accounts. */
@@ -30,7 +28,7 @@ interface Props extends PageProps, OpensChampions {
  * SCR-overview, and SCR-profile: one account, several of them together, or all of them side by side.
  * spec: STAT-001 to STAT-008, STAT-011, STAT-021, STAT-024, STAT-030, STAT-034 to STAT-038, ACC-009.S1, ACC-017, SCOUT-037
  */
-export function Overview({ onAllChampions, folder, profile, ...page }: Props) {
+export function Overview({ folder, profile, ...page }: Props) {
   const { t } = useTranslation()
   const { accounts, sync, status, locale, filters, onFilters, onChampion } = page
   const tabs = useId()
@@ -127,7 +125,7 @@ export function Overview({ onAllChampions, folder, profile, ...page }: Props) {
             {data.kind === 'numbers' && <Roles roles={data.roles} {...{ ticked, locale }} />}
           </div>
           <div className="right">
-            {data.kind === 'empty' ? noNumbers : <Champions {...data} {...{ ticked, attempt, locale }} onOpen={openChampion} onAll={onAllChampions} />}
+            {data.kind === 'empty' ? noNumbers : <Champions {...data} {...{ ticked, attempt, locale }} onOpen={openChampion} />}
             {/* spec: STAT-034.S6 */}
             {(data.kind === 'numbers' || canShowNormals) && (
               <GameList

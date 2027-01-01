@@ -1,5 +1,5 @@
 // How a player compares with the direct lane opponents of the same games. spec: STAT-039 to STAT-044, SCOUT-050
-import { MINUTE_15, type Kill, type Role } from './match'
+import { MINUTE_15, type Kill, type QueueName, type Role } from './match'
 import type { Champion, Empty } from './types'
 
 export const STRENGTH_GROUPS = ['lane', 'later', 'vision', 'fights'] as const
@@ -376,6 +376,32 @@ export const championsCompared = (games: LaneGame[], role: Role): ComparedChampi
     .sort((a, b) => b.length - a.length)
     .map((some) => ({ champion: some[0]!.champion, games: some.length, measures: compareWithOpponents(some, role) }))
 
+/** Whether a strength or a weakness is there on each champion, or comes from a few of them. Only of those with enough games. */
+export interface AcrossChampions {
+  /** `none`: no champion has enough games. `even`: there is nothing to look for. */
+  kind: 'none' | 'even' | 'known'
+  /** Clear on these, gone on those, and nobody can say for the others. */
+  on: Champion[]
+  notOn: Champion[]
+  open: Champion[]
+}
+
+/** `total`: the measure over all champions. spec: STAT-043 */
+export function acrossChampions(total: StrengthRow, champions: ComparedChampion[]): AcrossChampions {
+  const found: AcrossChampions = { kind: 'known', on: [], notOn: [], open: [] }
+  const rows = champions.flatMap(({ champion, measures }) => {
+    const row = measures.find(({ measure }) => measure === total.measure)
+    return row && row.verdict !== 'few' ? [{ champion, row }] : []
+  })
+  if (rows.length === 0) return { ...found, kind: 'none' }
+  if (total.verdict !== 'strength' && total.verdict !== 'weakness') return { ...found, kind: 'even' }
+  for (const { champion, row } of rows) {
+    const same = row.distance! * Math.sign(total.distance!)
+    found[row.verdict === total.verdict ? 'on' : same < STRENGTH_RULE.distance ? 'notOn' : 'open'].push(champion)
+  }
+  return found
+}
+
 export const DEATH_KINDS = ['ganked', 'solo'] as const
 export type DeathKind = (typeof DEATH_KINDS)[number]
 
@@ -494,6 +520,16 @@ export function deathsCompared(games: DeathGame[], role: Role): DeathsCompared {
   return { kinds, places, placesOf: shown.length }
 }
 
+/** So many minutes in a row are named. */
+const STRETCH = 3
+/** The minutes in which most of these deaths are, both of them included. Null without a death. spec: STAT-044.S3 */
+export function busiest(minutes: number[]): [from: number, to: number] | null {
+  const sums = minutes.slice(0, minutes.length - STRETCH + 1).map((_, i) => minutes.slice(i, i + STRETCH).reduce((sum, each) => sum + each, 0))
+  const most = Math.max(...sums)
+  const from = sums.indexOf(most) + 1
+  return most > 0 ? [from, from + STRETCH - 1] : null
+}
+
 /** Nobody has measured how far these usually spread, so it is measured with the own games. spec: STAT-044.S4 */
 function wordFor(differences: Distance[]): DeathRow['verdict'] {
   const spread = judge(differences).spread || 1
@@ -556,16 +592,24 @@ export interface KillsState extends DeathsCompared {
   hasKey: boolean
 }
 
+/** What can be chosen on the page, with the games it would have. spec: STAT-036, STAT-039.S1 */
+interface Choices {
+  /** Every role with a game that counts here in the chosen queue, in the order of the lanes. */
+  roles: RoleGames[]
+  /** The games in the shown role, whatever queue is chosen. */
+  byQueue: Record<'all' | QueueName, number>
+}
+
 /** What the page Strengths shows. spec: STAT-039 */
 export type StrengthsPage =
-  | (Empty & { roles: RoleGames[] })
-  | {
+  | (Empty & Pick<Choices, 'roles' | 'byQueue'>)
+  | (Choices & {
       kind: 'numbers'
       /** How many ticked accounts are counted together. */
       accounts: number
       role: Role
-      /** Every role with a game that counts here, in the order of the lanes. */
-      roles: RoleGames[]
+      /** The champion played most in these games. */
+      mostPlayed: Champion
       /** Those in this role that were gone through. All numbers are of exactly these. */
       games: number
       /** So many more are still to be gone through, in the background. */
@@ -577,7 +621,7 @@ export type StrengthsPage =
       against: MetOpponents
       champions: ComparedChampion[]
       kills: KillsState
-    }
+    })
 
 /** spec: SCOUT-050 — null: the team does not exist any more. */
 export interface TeamStrengths {

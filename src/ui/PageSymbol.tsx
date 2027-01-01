@@ -19,7 +19,7 @@ const DRAWN: Record<Page, ReactNode> = {
     </>
   ),
   // Bars.
-  statistics: <path d="M4 16.5v-5M8 16.5V7M12 16.5v-7M16 16.5v-13" strokeWidth="2.4" />,
+  strengths: <path d="M4 16.5v-5M8 16.5V7M12 16.5v-7M16 16.5v-13" strokeWidth="2.4" />,
   // A few of many.
   pool: (
     <>

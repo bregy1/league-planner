@@ -15,7 +15,7 @@ import { kits } from '../fakeSources'
 import { connect, dataFile, GOOD_KEY, launch, newFolder, startFakeRiot } from './helpers'
 
 const textsOf = (language: string) =>
-  Object.assign({}, ...['', '.teams', '.comparison', '.draft', '.analysis', '.labels', '.live', '.lanes', '.maths', '.ask', '.synergies', '.profile'].map((area) => JSON.parse(readFileSync(`src/ui/i18n/${language}${area}.json`, 'utf8')) as object)) as Record<string, string>
+  Object.assign({}, ...['', '.teams', '.comparison', '.draft', '.analysis', '.labels', '.live', '.lanes', '.maths', '.ask', '.synergies', '.profile', '.strengths'].map((area) => JSON.parse(readFileSync(`src/ui/i18n/${language}${area}.json`, 'utf8')) as object)) as Record<string, string>
 export const TEXTS = { en: textsOf('en'), de: textsOf('de') }
 /** A text of the app as the screen shows it, taken from its text files, so that a better wording breaks no test. */
 export function say(key: string, values: Record<string, string | number> = {}): string {
@@ -153,6 +153,8 @@ export interface SeedGames {
   patch?: string
   /** Champions on the other side, by role. */
   against?: Partial<Record<Role, number>>
+  /** What Riot says besides of the first and of the lane opponent, as in `GameOptions`. By the number of the game. */
+  more?(n: number): Record<string, unknown>[]
 }
 
 export interface SeedPlayer {
@@ -247,8 +249,8 @@ export async function seedTeams(folder: string, riot: FakeRiot, teams: SeedTeam[
       if (rank) await store.saveRanks(account.id, solo(rank), now)
       const by = { fake, accountId: account.id, role: players[i]!.role }
       known.set(players[i]!.name, by)
-      for (const { champion, games: count, wins, role = by.role, daysAgo, against, patch } of games) {
-        for (let n = 0; n < count; n++) await write([by], { championId: champion, role, patch, win: isWon(n, count, wins), against: { [role]: BYSTANDER, ...against } }, daysAgo)
+      for (const { champion, games: count, wins, role = by.role, daysAgo, against, patch, more } of games) {
+        for (let n = 0; n < count; n++) await write([by], { championId: champion, role, patch, more: more?.(n), win: isWon(n, count, wins), against: { [role]: BYSTANDER, ...against } }, daysAgo)
       }
       await store.saveMastery(account.id, Object.entries(mastery).map(([id, points]) => ({ championId: Number(id), points, lastPlayedAt: null })), now)
     }

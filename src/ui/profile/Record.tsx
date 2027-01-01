@@ -29,7 +29,7 @@ export function Record({ wins, losses, locale }: Props) {
       </span>
       <span className="share" title={t('stat.record.meaning')}>
         <WinRate value={(100 * wins) / games} games={games} locale={locale} />
-        {/* spec: STAT-014 — few games are called few. */}
+        {/* Few games are called few. */}
         <small>{games < FEW ? t('profile.few', count(locale, games)) : t('profile.winRate')}</small>
       </span>
     </div>

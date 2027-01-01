@@ -22,6 +22,7 @@ import './maths.css'
 import './ask/ask.css'
 import './synergies.css'
 import './profile.css'
+import './strengths.css'
 
 // spec: SET-014
 const report = (error: unknown, fatal = false) => {

@@ -418,7 +418,7 @@ export const lanePairLoad = sqliteTable(
   (t) => [uniqueIndex('lane_pair_load_what').on(t.championId, t.role)],
 )
 
-/** What the player has chosen in the settings: the ID is its name, such as "statistics". spec: SET-021 */
+/** What the player has chosen in the settings: the ID is its name. Nothing uses it at the moment. */
 export const setting = sqliteTable('setting', {
   ...base,
   /** JSON */

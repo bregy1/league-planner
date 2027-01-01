@@ -1,6 +1,6 @@
 import { beforeEach, expect, it } from 'vitest'
-import { groupGames, sortGroups, type Game } from '../../src/core/stats'
-import type { Filters, Group } from '../../src/core/types'
+import { groupGames, type Game } from '../../src/core/stats'
+import type { Filters } from '../../src/core/types'
 import type { FakePlayer, GameOptions } from '../fakeRiot'
 import { ALL_GAMES, createWorld, DAY, HOUR, KEY, type World } from './world'
 
@@ -20,11 +20,9 @@ function play(games: GameOptions[], player = a) {
 const many = (count: number, game: GameOptions = {}) => Array<GameOptions>(count).fill(game)
 const results = (wins: number, count: number) => Array.from({ length: count }, (_, i) => ({ win: i < wins }))
 const count = async (filters: Partial<Filters>) => {
-  const answer = await world.service.getStatistics({ ...ALL_GAMES, ...filters }, 'champion', 'lane', null)
+  const answer = await world.service.getOverview({ ...ALL_GAMES, ...filters }, 20)
   return answer.kind === 'numbers' ? answer.games : answer.reason
 }
-const row = async (grouping: Parameters<World['statistics']>[0], key: string | number) =>
-  (await world.statistics(grouping)).groups.find((group) => group.key === String(key))!
 
 it('@spec STAT-007.S2 STAT-007.S5 STAT-001.S3 every number follows the filters', async () => {
   const first = world.now() - 50 * HOUR
@@ -40,12 +38,7 @@ it('@spec STAT-007.S2 STAT-007.S5 STAT-001.S3 every number follows the filters',
   // The overview does not show the role, so it does not use it either.
   expect(await world.overview(20, { role: 'MIDDLE' })).toMatchObject({ games: 10 })
 
-  const mid = await world.statistics('role', { role: 'MIDDLE' })
-  expect(mid.games).toBe(5)
-  expect(mid.matchups.reduce((sum, { games }) => sum + games, 0)).toBe(5)
-  expect(mid.groups).toMatchObject([{ key: 'MIDDLE', games: 5 }])
   expect(await count({ queue: 'flex' })).toBe(4)
-  expect(await count({ queue: 'solo', role: 'TOP' })).toBe(1)
 })
 
 it('@spec STAT-007.S3 STAT-007.S6 filters by period, and says when nothing matches', async () => {
@@ -102,7 +95,7 @@ it('@spec STAT-009.S2 STAT-009.S3 averages the gold of the games in which it is 
   const [idB] = await world.add('B#EUW')
   await world.service.selectAccounts([idB!])
   expect(await gold()).toMatchObject({ games: 0, value: null })
-  expect((await world.statistics('role')).groups.every(({ gold }) => gold === null)).toBe(true)
+  expect((await world.overview()).mostPlayed).toMatchObject([{ games: 2, gold: null }])
 })
 
 /** Newest first, like the app keeps them. */
@@ -133,7 +126,7 @@ it('rounds a minus like a plus', () => {
   expect([gold(5), gold(-5), gold(-0.4)]).toEqual([3, -3, 0])
 })
 
-it('@spec STAT-012.S1 STAT-012.S2 STAT-011.S1 groups by champion, calculated from the sums', async () => {
+it('@spec STAT-011.S1 the champions by games, calculated from the sums', async () => {
   play([
     { championId: 62, win: true, kills: 6, deaths: 1, assists: 7, cs: 200, minutes: 25, vision: 30, gold: 500 },
     { championId: 62, win: false, kills: 0, deaths: 5, assists: 3, cs: 100, minutes: 20, vision: 6, gold: -100 },
@@ -141,21 +134,16 @@ it('@spec STAT-012.S1 STAT-012.S2 STAT-011.S1 groups by champion, calculated fro
   ])
   await world.add('A#EUW')
   await world.update()
-  expect(await row('champion', 62)).toEqual({
+  const { mostPlayed } = await world.overview()
+  expect(mostPlayed.at(-1)).toEqual({
     key: '62',
     champion: { id: 62, name: 'Wukong' },
     games: 2,
-    wins: 1,
-    losses: 1,
     winRate: 50,
     kda: 2.67,
     score: { kills: 3, deaths: 3, assists: 5 },
-    cs: 6.7,
     gold: 200,
-    vision: 0.8,
-    last: [true, false],
   })
-  const { mostPlayed } = await world.overview()
   expect(mostPlayed.map(({ champion, games }) => [champion!.id, games])).toEqual([
     [103, 9],
     [122, 8],
@@ -168,30 +156,10 @@ it('@spec STAT-012.S1 STAT-012.S2 STAT-011.S1 groups by champion, calculated fro
     [412, 2],
     [62, 2],
   ])
-  for (const grouping of ['champion', 'role', 'opponent', 'account', 'queue'] as const) {
-    const { games, groups } = await world.statistics(grouping)
-    expect(games).toBe(46)
-    expect(groups.reduce((sum, group) => sum + group.games, 0), grouping).toBe(46)
-  }
 })
 
-it('@spec STAT-012.S2 STAT-012.S3 groups by role, opponent, account and queue', async () => {
-  const b = world.riot.player('B')
-  play([{ role: 'MIDDLE', queue: 440 }, { role: 'MIDDLE' }, { role: '' }, { role: '' }, { role: '' }])
-  play([{ role: 'TOP' }], b)
-  const [idA, idB] = await world.add('A#EUW', 'B#EUW')
-  const keys = async (grouping: Parameters<World['statistics']>[0]) =>
-    Object.fromEntries((await world.statistics(grouping)).groups.map(({ key, games }) => [key, games]))
-  expect(await keys('role')).toEqual({ MIDDLE: 2, TOP: 1, '': 3 })
-  expect(await keys('account')).toEqual({ [idA!]: 5, [idB!]: 1 })
-  expect(await keys('queue')).toEqual({ solo: 5, flex: 1 })
-  const { groups } = await world.statistics('opponent')
-  expect(groups.find(({ key }) => key === '')).toMatchObject({ champion: null, games: 3 })
-  for (const { key, champion } of groups) if (key) expect(String(champion!.id)).toBe(key)
-})
-
-it('@spec STAT-012.S2 a game counts once, even if Riot gave two opponents the same role', async () => {
-  play([{ role: 'TOP' }, { role: 'TOP' }])
+it('a game counts once, even if Riot gave two opponents the same role', async () => {
+  play([{ role: 'TOP', championId: 103 }, { role: 'TOP', championId: 103 }])
   world.riot.fault = (_host, path) => {
     const id = /(\w+_\d+)$/.exec(path)?.[1]
     if (!id) return
@@ -203,27 +171,6 @@ it('@spec STAT-012.S2 a game counts once, even if Riot gave two opponents the sa
   const { games, recent } = await world.overview()
   expect(games).toBe(2)
   expect(recent).toHaveLength(2)
-  expect((await world.statistics('opponent')).groups.reduce((sum, group) => sum + group.games, 0)).toBe(2)
-})
-
-it('shows the last ten results of a group, the newest at the end', () => {
-  const [group] = groupGames(games(30, (index) => ({ win: index < 3 })), 'champion')
-  expect(group!.last).toEqual([...Array(7).fill(false), true, true, true])
-  expect(groupGames(games(4), 'champion')[0]!.last).toEqual([false, true, false, true])
-})
-
-it('@spec STAT-013.S1 STAT-013.S2 STAT-013.S3 sorts by every column in both directions', () => {
-  const group = (key: string, games: number, winRate: number, gold: number | null, last: boolean[] = []): Group => ({
-    ...{ key, champion: null, games, wins: 0, losses: 0, winRate, kda: 1, score: { kills: 0, deaths: 0, assists: 0 }, cs: 1, gold, vision: 1, last },
-  })
-  const groups = [group('Ahri', 5, 50, null, [true]), group('Zed', 9, 40, -200), group('Jinx', 5, 60, 300, [true, true]), group('Vi', 2, 50, null)]
-  const order = (...by: [Parameters<typeof sortGroups>[1], boolean]) => sortGroups(groups, ...by, ({ key }) => key).map(({ key }) => key)
-  expect(order('games', true)).toEqual(['Zed', 'Ahri', 'Jinx', 'Vi'])
-  expect(order('games', false)).toEqual(['Vi', 'Ahri', 'Jinx', 'Zed'])
-  expect(order('winRate', true)).toEqual(['Jinx', 'Ahri', 'Vi', 'Zed'])
-  expect(order('name', false)).toEqual(['Ahri', 'Jinx', 'Vi', 'Zed'])
-  expect(order('name', true)).toEqual(['Zed', 'Vi', 'Jinx', 'Ahri'])
-  expect(order('gold', true)).toEqual(['Jinx', 'Zed', 'Ahri', 'Vi'])
-  expect(order('gold', false)).toEqual(['Zed', 'Jinx', 'Ahri', 'Vi'])
-  expect(order('last', true)).toEqual(['Jinx', 'Ahri', 'Zed', 'Vi'])
+  const { wins, losses } = await world.champion(103)
+  expect(wins + losses).toBe(2)
 })

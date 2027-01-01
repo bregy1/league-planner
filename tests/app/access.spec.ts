@@ -1,8 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { QUESTIONS } from '../../src/core/draft'
-import { addAccount, firstKey, GOOD_KEY, launch, newFolder, showStatistics, startFakeRiot, updated } from './helpers'
+import { addAccount, firstKey, GOOD_KEY, launch, newFolder, startFakeRiot, updated } from './helpers'
 import { withGames } from './seed'
-import { ask, cardOf, champions, newTeam, openPart, openTeamPage, playersOf, record, say, seedKits, seedTeams, teamRow, withSeed, choosePeriod } from './teamSeed'
+import { ask, cardOf, champions, newTeam, openPart, openTeamPage, playersOf, record, say, seedKits, seedTeams, teamRow, withSeed, choosePeriod, queueTab } from './teamSeed'
 
 /** Every text whose contrast with its background is below 4.5 : 1. */
 function lowContrast(page: Page) {
@@ -52,7 +52,7 @@ async function reachedByTab(page: Page) {
     ;(document.activeElement as HTMLElement | null)?.blur()
     // While a dialog is open, only its own controls count.
     const place = document.querySelector('dialog[open]') ?? document
-    const controls = [...place.querySelectorAll('button:enabled, input:enabled, select:enabled, textarea:enabled, a[href], [tabindex="0"]')]
+    const controls = [...place.querySelectorAll('button:enabled, input:enabled, select:enabled, textarea:enabled, a[href], summary, [tabindex="0"]')]
     // Each rating is one stop for the Tab key: its other boxes are reached with the arrow keys.
     return controls.filter((control) => control.checkVisibility() && !control.matches('[tabindex="-1"]')).length
   })
@@ -126,12 +126,13 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 every page works by key
   for (const mark of await page.locator('.result').allTextContents()) expect(mark).toMatch(/^[WL]$/)
   for (const element of await page.locator('.difference.good, .difference.bad').allTextContents()) expect(element).toMatch(/^[+-]/)
 
-  await showStatistics(page)
-  await page.getByRole('button', { name: 'Statistics', exact: true }).focus()
+  await page.getByRole('button', { name: 'Strengths', exact: true }).focus()
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('region', { name: 'Breakdown' })).toBeVisible()
-  await check('statistics')
-  await page.getByRole('region', { name: 'Breakdown' }).getByRole('button', { name: 'Ahri' }).focus()
+  await expect(page.getByRole('region', { name: 'Strengths and weaknesses' })).toBeVisible()
+  await check('strengths')
+  await page.getByRole('button', { name: 'Profile', exact: true }).focus()
+  await page.keyboard.press('Enter')
+  await champions(page).getByRole('button', { name: 'Ahri' }).focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('region', { name: 'Game length' })).toBeVisible()
   await check('champion')
@@ -143,14 +144,16 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 every page works by key
   await expect(page.getByRole('region', { name: 'Game length' })).toContainText(/\d+–\d+%/)
   await page.getByRole('button', { name: 'Back', exact: true }).focus()
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('region', { name: 'Breakdown' })).toBeVisible()
+  await expect(champions(page)).toBeVisible()
+  await page.getByRole('button', { name: 'Strengths', exact: true }).focus()
+  await page.keyboard.press('Enter')
   await choosePeriod(page, 'days30')
-  await page.getByLabel('Queue', { exact: true }).selectOption('flex')
+  await queueTab(page, 'Flex').click()
   await expect(page.getByRole('heading', { name: 'No game matches the filters' })).toBeVisible()
   await check('nothing matches the filters')
   await page.getByRole('button', { name: 'Show all games' }).focus()
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('region', { name: 'Breakdown' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Strengths and weaknesses' })).toBeVisible()
   await page.getByRole('button', { name: 'Champion pool', exact: true }).focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('region', { name: 'Worth learning' })).toBeVisible()
@@ -302,14 +305,13 @@ for (const sizes of [WIDE, NARROW]) test(`the pages fit into the window: ${sizes
       if (width) window.setContentSize(width, height)
       else window.setSize(...(window.getMinimumSize() as [number, number]))
     }, [width, height] as const)
-    for (const step of ['setup', 'overview', 'champion', 'duo', 'any', 'statistics', 'pool', 'dialog', 'choice', 'counter', 'general', 'reality', 'settings', 'labels']) {
+    for (const step of ['setup', 'overview', 'champion', 'duo', 'any', 'strengths', 'pool', 'dialog', 'choice', 'counter', 'general', 'reality', 'settings', 'labels']) {
       const first = name === sizes[0]![0]
       if (step === 'setup' && !first) continue
       if (step === 'overview' && first) {
         await firstKey(page)
         await addAccount(page, 'A name of 16 let#EUW')
         await updated(page)
-        await showStatistics(page)
       }
       if (step === 'overview') {
         await page.getByRole('group', { name: 'Area' }).getByRole('button', { name: 'Solo', exact: true }).click()
@@ -318,7 +320,7 @@ for (const sizes of [WIDE, NARROW]) test(`the pages fit into the window: ${sizes
       if (step === 'champion') await champions(page).locator('button.champion').first().click()
       if (step === 'duo') await page.getByLabel('Kind of opponent').selectOption('Duo')
       if (step === 'any') await page.getByLabel('Kind of opponent').selectOption('Any enemy')
-      if (step === 'statistics') await page.getByRole('button', { name: 'Statistics', exact: true }).click()
+      if (step === 'strengths') await page.getByRole('button', { name: 'Strengths', exact: true }).click()
       if (step === 'settings') await page.getByRole('button', { name: 'Settings' }).click()
       if (step === 'pool') {
         // As long as it gets: every row, and a plan with a long name and a full note.
@@ -450,7 +452,6 @@ test('@spec SET-012.S1 SET-012.S2 SET-012.S3 every page says at its top where I 
   const { page, stop } = await withGames(Array.from({ length: 12 }, () => ({ championId: 103, role: 'MIDDLE' })))
   const main = page.getByRole('main')
   const side = page.getByRole('navigation')
-  await showStatistics(page)
   await expect(side.locator('.nav')).toHaveCount(6)
   const marked = page.locator('[aria-current=page]')
   /** What is drawn, and in which colours. */
@@ -484,7 +485,7 @@ test('@spec SET-012.S1 SET-012.S2 SET-012.S3 every page says at its top where I 
   }
   const pages = Object.keys(seen)
   expect(pages).toEqual([
-    ...['Solo: Profile', 'Solo: Statistics', 'Solo: Champion pool', 'Solo: Counter pick', 'Solo: Blind pick', 'Solo: Reality check'],
+    ...['Solo: Profile', 'Solo: Strengths', 'Solo: Champion pool', 'Solo: Counter pick', 'Solo: Blind pick', 'Solo: Reality check'],
     ...['Team: Teams', 'Team: Face-off', 'Team: Synergies', 'Team: Matches', 'Team: Champion labels', 'Team: Maths', 'Settings: Settings'],
   ])
   // Without any colour: no symbol twice.

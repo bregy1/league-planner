@@ -14,7 +14,6 @@ const api: Api = {
   loadKills: (filters, of) => ipcRenderer.invoke('loadKills', filters, of ?? null),
   stopKills: () => ipcRenderer.invoke('stopKills'),
   getTeamStrengths: (...input) => ipcRenderer.invoke('getTeamStrengths', ...input),
-  getStatistics: (...input) => ipcRenderer.invoke('getStatistics', ...input),
   getChampion: (filters, championId, opponents, recentGames, of) =>
     ipcRenderer.invoke('getChampion', filters, championId, opponents, recentGames, of ?? null),
   getSeasons: (of) => ipcRenderer.invoke('getSeasons', of ?? null),
@@ -104,7 +103,6 @@ const api: Api = {
   tryAgain: () => ipcRenderer.invoke('tryAgain'),
   openLog: () => ipcRenderer.invoke('openLog'),
   openData: () => ipcRenderer.invoke('openData'),
-  showStatistics: (shown) => ipcRenderer.invoke('showStatistics', shown),
   copyLog: () => ipcRenderer.invoke('copyLog'),
   dismissCrash: () => ipcRenderer.invoke('dismissCrash'),
   openedScreen: (screen) => ipcRenderer.invoke('openedScreen', screen),

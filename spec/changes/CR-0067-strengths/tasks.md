@@ -5,7 +5,7 @@
   - **Covers:** STAT-039, STAT-040, STAT-041, STAT-042, STAT-043
 - [x] **T02 Kills of older matches** · backend-developer
   - **Covers:** STAT-044
-- [ ] **T03 The page, for me and for a player of a team; Statistics and its tick go** · backend-developer
+- [x] **T03 The page, for me and for a player of a team; Statistics and its tick go** · backend-developer
   - **Covers:** STAT-007, STAT-011, STAT-015, STAT-017, STAT-039 to STAT-044
 - [ ] **T04 The whole team, and the topic on SCR-maths** · backend-developer
   - **Covers:** SCOUT-050, SET-018

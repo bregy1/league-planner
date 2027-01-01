@@ -30,19 +30,16 @@ interface Props extends Pick<Extract<Overview, { kind: 'numbers' }>, 'mostPlayed
   attempt: string
   locale: string
   onOpen(champion: ChampionData): void
-  /** Opens the statistics by champion. Only the own ones have them. spec: STAT-011.S2 */
-  onAll?(): void
 }
 
 /** The champions of a profile, by games or by mastery. spec: STAT-011 */
-export function Champions({ mostPlayed, mastery, unplayed, ticked, attempt, locale, onOpen, onAll }: Props) {
+export function Champions({ mostPlayed, mastery, unplayed, ticked, attempt, locale, onOpen }: Props) {
   const { t } = useTranslation()
   const order = chosenOrder.use()
   const [all, setAll] = useState(false)
   const played = mostPlayed.map((group): Row => ({ champion: group.champion!, group }))
   // spec: STAT-011.S6
   const rows = order === 'mastery' ? sortBy([...played, ...unplayed.map((champion): Row => ({ champion, group: null }))], ({ champion }) => mastery[champion.id] || null, true) : played
-  const canExpand = rows.length > FIRST
   return (
     <section className="panel flush champs" aria-label={t('profile.champions')}>
       <header>
@@ -55,18 +52,11 @@ export function Champions({ mostPlayed, mastery, unplayed, ticked, attempt, loca
             </button>
           ))}
         </span>
-        {(canExpand || onAll) && (
+        {rows.length > FIRST && (
           <span className="end">
-            {canExpand && (
-              <button className="quiet" type="button" aria-expanded={all} onClick={() => setAll(!all)}>
-                {all ? t('stat.mostPlayed.fewer') : t('stat.mostPlayed.all', { n: wholeNumber(locale, rows.length) })}
-              </button>
-            )}
-            {onAll && (
-              <button className="quiet" type="button" onClick={onAll}>
-                {t('stat.mostPlayed.open')}
-              </button>
-            )}
+            <button className="quiet" type="button" aria-expanded={all} onClick={() => setAll(!all)}>
+              {all ? t('stat.mostPlayed.fewer') : t('stat.mostPlayed.all', { n: wholeNumber(locale, rows.length) })}
+            </button>
           </span>
         )}
       </header>

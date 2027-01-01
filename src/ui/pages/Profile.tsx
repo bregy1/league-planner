@@ -1,6 +1,7 @@
 import { Activity, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
+import type { Role } from '../../core/match'
 import type { Champion, Profile as PlayerProfile } from '../../core/types'
 import { Accounts } from '../Accounts'
 import type { BarOfProfile, PageProps } from '../PageBar'
@@ -11,6 +12,9 @@ import { useAnswer } from '../useAnswer'
 import { useWayBack } from '../useWayBack'
 import { ChampionPage } from './ChampionPage'
 import { Overview } from './Overview'
+import { Strengths } from './Strengths'
+
+const VIEWS = ['profile', 'strengths'] as const
 
 interface Props extends TeamProps {
   /** The page the tab stands beside. */
@@ -24,9 +28,11 @@ interface Props extends TeamProps {
   onClose(): void
   /** Where the accounts stand in the sidebar. */
   sidebar: HTMLElement | null
+  /** Opens the counter pick against this champion. spec: STAT-042.S3 */
+  onCounter(role: Role, enemy: number): void
 }
 
-/** SCR-profile: a player of a team, in the form of SCR-overview. spec: SCOUT-037 */
+/** SCR-profile: a player of a team, in the form of SCR-overview or of SCR-strengths. spec: SCOUT-037, STAT-039.S4 */
 export function Profile(props: Props) {
   const { open, onClose, status, sync } = props
   const { t } = useTranslation()
@@ -49,7 +55,7 @@ export function Profile(props: Props) {
   return <Shown {...props} found={found} />
 }
 
-function Shown({ found, page, open, onChange, onBack, onClose, sidebar, status, sync, locale }: Props & { found: PlayerProfile }) {
+function Shown({ found, page, open, onChange, onBack, onClose, sidebar, onCounter, status, sync, locale }: Props & { found: PlayerProfile }) {
   const { t } = useTranslation()
   const { off, filters, champion } = open
   // The same list as long as nothing changes, because the pages ask anew for another one.
@@ -82,6 +88,15 @@ function Shown({ found, page, open, onChange, onBack, onClose, sidebar, status, 
   /** spec: SCOUT-037.S8, SCOUT-023.S2 */
   const top: BarOfProfile = {
     ...{ ...bar, takesFocus: true, name: undefined, inside: found.name, onBack },
+    beside: (
+      <span className="toggle" role="group" aria-label={t('strengths.pages')}>
+        {VIEWS.map((view) => (
+          <button key={view} type="button" aria-pressed={view === open.view} onClick={() => onChange({ ...open, view })}>
+            {t(`strengths.view.${view}`)}
+          </button>
+        ))}
+      </span>
+    ),
     ownFilter: (
       <button type="button" aria-label={t('player.close')} title={t('player.close')} onClick={onClose}>
         <span aria-hidden="true">×</span>
@@ -113,7 +128,11 @@ function Shown({ found, page, open, onChange, onBack, onClose, sidebar, status, 
       )}
       {/* It stays behind the page of a champion, so that it is as it was left afterwards. */}
       <Activity mode={champion ? 'hidden' : 'visible'}>
-        <Overview {...forPage} onChampion={openChampion} profile={{ of, bar: top, other, onShown: restore }} />
+        {open.view === 'strengths' ? (
+          <Strengths {...forPage} onChampion={openChampion} onCounter={onCounter} profile={{ of, bar: top, other, onShown: restore }} />
+        ) : (
+          <Overview {...forPage} onChampion={openChampion} profile={{ of, bar: top, other, onShown: restore }} />
+        )}
       </Activity>
     </>
   )

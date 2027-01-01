@@ -83,9 +83,7 @@ it('@spec STAT-017.S1 STAT-017.S2 STAT-017.S3 STAT-017.S7 STAT-017.S10 puts oppo
   const { matchups: list } = await world.champion(AHRI)
   expect(names(list, 'hardest')).toEqual(['Ahri 1–5', 'Yasuo 2–5', 'Sylas 0–3', 'Zed 0–1', 'Jinx 3–3', 'Lux 1–0', 'Viktor 4–0', 'Syndra 5–1'])
   expect(names(list, 'best')).toEqual(['Syndra 5–1', 'Viktor 4–0', 'Lux 1–0', 'Jinx 3–3', 'Zed 0–1', 'Sylas 0–3', 'Yasuo 2–5', 'Ahri 1–5'])
-  const all = (await world.statistics()).matchups
-  expect(all.find(({ key }) => key === String(YASUO))).toMatchObject({ games: 10, wins: 5, losses: 5, winRate: 50 })
-  await expect(world.statistics('champion', { role: 'TOP' })).rejects.toThrow('filtered')
+  expect((await world.champion(JINX)).matchups).toMatchObject([{ key: String(YASUO), games: 3, wins: 3, losses: 0 }])
 })
 
 it('@spec STAT-017.S1 2 of 6 and 4 of 12 are the same win rate, and names decide last', () => {
@@ -133,9 +131,9 @@ it('@spec STAT-017.S5 the duo depends on the own role', async () => {
   expect(await duo('BOTTOM')).toEqual(['Lux + Leona'])
   expect(await duo('UTILITY')).toEqual(['Lux + Leona'])
   // Mid and jungle met the same pair.
-  const { matchups: all } = await world.statistics('champion', {}, 'duo')
+  const { matchups: all } = await world.champion(AHRI, {}, 'duo')
   expect(all.map(({ games }) => games).sort()).toEqual([1, 2, 2])
-  const { matchups: junglers } = await world.statistics('champion', {}, 'jungler')
+  const { matchups: junglers } = await world.champion(AHRI, {}, 'jungler')
   expect(junglers).toMatchObject([{ key: String(LEE_SIN), games: 5 }])
 })
 
@@ -206,35 +204,4 @@ it('@spec STAT-022.S1 lists only the games with this champion, newest first', as
   // The first ones are the newest, not just any 20.
   expect(recent.map(({ id }) => id)).toEqual(all.slice(0, 20).map(({ id }) => id))
   expect(Math.max(...all.slice(20).map(({ startedAt }) => startedAt))).toBeLessThan(recent.at(-1)!.startedAt)
-})
-
-it('@spec STAT-023.S1 STAT-023.S2 STAT-023.S4 the statistics count only the games on the chosen champion', async () => {
-  play([
-    ...record(4, 1, mid(ZED)),
-    ...record(2, 0, mid(LUX)),
-    ...record(0, 3, { ...mid(ZED), championId: JINX }),
-    ...record(1, 0, { ...mid(LUX), championId: SYNDRA, queue: 440 }),
-  ])
-  await world.add('A#EUW')
-  const zed = async (championId: number | null) => {
-    const { games, groups, matchups } = await world.statistics('opponent', {}, 'lane', championId)
-    const row = groups.find(({ key }) => key === String(ZED))
-    const met = matchups.find(({ key }) => key === String(ZED))
-    return { all: games, table: row && [row.games, row.winRate], matchups: met && [met.games, met.winRate] }
-  }
-  expect(await zed(null)).toEqual({ all: 11, table: [8, 50], matchups: [8, 50] })
-  expect(await zed(AHRI)).toEqual({ all: 7, table: [5, 80], matchups: [5, 80] })
-  expect(await zed(JINX)).toEqual({ all: 3, table: [3, 0], matchups: [3, 0] })
-  expect(await zed(SYNDRA)).toEqual({ all: 1, table: undefined, matchups: undefined })
-  // Every kind of opponent and every grouping.
-  expect((await world.statistics('role', {}, 'any', JINX)).matchups.reduce((sum, { games }) => sum + games, 0)).toBe(15)
-  expect((await world.statistics('champion', {}, 'lane', AHRI)).groups.map(({ key }) => key)).toEqual([String(AHRI)])
-
-  const offered = async (championId: number | null, queue: 'solo' | null = null) =>
-    (await world.statistics('champion', { queue }, 'lane', championId)).played.map(({ champion, games }) => `${champion.name} ${games}`)
-  expect(await offered(null)).toEqual(['Ahri 7', 'Jinx 3', 'Syndra 1'])
-  // The choice itself takes nothing away, another filter does.
-  expect(await offered(JINX)).toEqual(['Ahri 7', 'Jinx 3', 'Syndra 1'])
-  expect(await offered(null, 'solo')).toEqual(['Ahri 7', 'Jinx 3'])
-  await expect(world.statistics('champion', { queue: 'solo' }, 'lane', SYNDRA)).rejects.toThrow('filtered')
 })

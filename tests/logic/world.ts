@@ -24,7 +24,7 @@ import { createLolalytics, LOLALYTICS_URL } from '../../src/sources/lolalytics'
 import { createMetabot, METABOT_URL } from '../../src/sources/metabot'
 import { createOpgg, OPGG_URL } from '../../src/sources/opgg'
 import { createRiot, RIOT_ORIGINS } from '../../src/sources/riot'
-import type { Filters, Grouping, OpponentKind } from '../../src/core/types'
+import type { Filters, OpponentKind } from '../../src/core/types'
 import { createFakeRiot, type Answer } from '../fakeRiot'
 import { createFakeSources } from '../fakeSources'
 
@@ -208,11 +208,6 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
       const overview = await world.service.getOverview({ ...ALL_GAMES, ...filters }, recent)
       if (overview.kind !== 'numbers') throw new Error(overview.reason)
       return overview
-    },
-    async statistics(grouping: Grouping = 'champion', filters: Partial<Filters> = {}, opponents: OpponentKind = 'lane', championId: number | null = null) {
-      const statistics = await world.service.getStatistics({ ...ALL_GAMES, ...filters }, grouping, opponents, championId)
-      if (statistics.kind !== 'numbers') throw new Error(statistics.reason)
-      return statistics
     },
     async champion(id: number, filters: Partial<Filters> = {}, opponents: OpponentKind = 'lane', recent = 20) {
       const page = await world.service.getChampion({ ...ALL_GAMES, ...filters }, id, opponents, recent)

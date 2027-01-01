@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { openStore } from '../../src/data/store'
 import type { Role } from '../../src/core/match'
-import { connect, dataFile, launch, newFolder, showStatistics, startFakeRiot } from './helpers'
+import { connect, dataFile, launch, newFolder, startFakeRiot } from './helpers'
 import { seed, seedPublic } from './seed'
 import { champions, openTeamPage, seedKits, seedTeams, type SeedTeam } from './teamSeed'
 
@@ -23,38 +23,44 @@ async function seedPairNumbers(folder: string) {
   opened.store.close()
 }
 
-/** From each change of a control until the page with the answer is drawn. */
-function measure(page: Page, control: string, values: string[]) {
-  return page.evaluate(
-    async ([control, values]) => {
-      const main = document.querySelector('main')!
-      const measured: number[] = []
-      for (const value of values) {
-        await new Promise((done) => setTimeout(done, 200))
-        const select = document.querySelector<HTMLSelectElement>(`select[aria-label="${control}"]`)!
-        // The period is a panel, its single choices in the order of `PERIODS`.
-        const single = control === 'Period' ? ['days30', 'days60', 'season', 'all'].indexOf(value) : null
-        const panel = [...document.querySelectorAll('.periodButton')].find((each) => each.checkVisibility())?.nextElementSibling
-        // The chosen value itself changes at once, so only what is calculated counts.
-        const shown = () => main.querySelector('.sides')!.textContent! + main.querySelector('.breakdown')!.textContent!
-        const before = shown()
-        const start = performance.now()
-        if (single !== null) panel!.querySelectorAll<HTMLInputElement>('input[type="radio"]')[single]!.click()
-        else {
-          select.value = value
-          select.dispatchEvent(new Event('change', { bubbles: true }))
-        }
-        while (shown() === before) {
-          if (performance.now() - start > 5_000) throw new Error(`${control} ${value} changed nothing`)
-          await new Promise(requestAnimationFrame)
-        }
-        await new Promise((done) => requestAnimationFrame(() => setTimeout(done)))
-        measured.push(performance.now() - start)
+/** spec: STAT-039 — the page Strengths: from the click until all its boxes are drawn. Opened, then other roles, queues and periods. */
+function measureStrengths(page: Page) {
+  return page.evaluate(async () => {
+    const main = document.querySelector('main')!
+    const measured: Record<string, number[]> = {}
+    const shown = <T extends Element>(what: string) => [...main.querySelectorAll<T>(what)].filter((each) => each.checkVisibility())
+    // The chosen value itself changes at once, so only what is calculated counts.
+    const numbers = () => shown('.measures tbody').map((each) => each.textContent).join()
+    async function time(name: string, click: () => void, done: () => unknown) {
+      await new Promise((end) => setTimeout(end, 200))
+      const start = performance.now()
+      click()
+      while (!done()) {
+        if (performance.now() - start > 5_000) throw new Error(`${name} changed nothing`)
+        await new Promise(requestAnimationFrame)
       }
-      return measured
-    },
-    [control, values] as const,
-  )
+      await new Promise((end) => requestAnimationFrame(() => setTimeout(end)))
+      ;(measured[name] ??= []).push(performance.now() - start)
+    }
+    async function changes(name: string, click: () => void) {
+      const before = numbers()
+      await time(name, click, () => numbers() && numbers() !== before)
+    }
+    const nav = (text: string) => [...document.querySelectorAll<HTMLButtonElement>('nav button')].find((each) => each.textContent === text)!
+    await time('strengths opened', () => nav('Strengths').click(), numbers)
+    for (let i = 0; i < 2; i++) {
+      await time('profile again', () => nav('Profile').click(), () => shown('.record').length > 0)
+      await time('strengths again', () => nav('Strengths').click(), numbers)
+    }
+    const role = (index: number) => shown<HTMLButtonElement>('.roles button')[index]!
+    for (const index of [1, 2, 0]) await changes('role', () => role(index).click())
+    const queue = (index: number) => shown<HTMLButtonElement>('[role="tab"]')[index]!
+    for (const index of [1, 2, 0]) await changes('queue', () => queue(index).click())
+    // The period is a panel, its single choices in the order of `PERIODS`: 30 days, 60 days, the season, everything.
+    const period = (index: number) => shown('.periodButton')[0]!.nextElementSibling!.querySelectorAll<HTMLInputElement>('input[type="radio"]')[index]!
+    for (const index of [1, 3, 0, 3]) await changes('period', () => period(index).click())
+    return measured
+  })
 }
 
 const ROLES = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'] as const
@@ -249,28 +255,14 @@ test('@spec NFR-PERF-001.S1 NFR-PERF-001.S2 NFR-PERF-001.S3 POOL-001 POOL-005 wi
   console.log(`queues, all accounts, ms: ${views.map(Math.round).join(' ')}`)
   expect.soft(Math.max(...views)).toBeLessThan(200)
 
-  await showStatistics(page)
-  await page.getByRole('button', { name: 'Statistics', exact: true }).click()
-  await expect(page.locator('.breakdown')).toBeVisible()
-  const own = page.getByLabel('Champion', { exact: true }).locator('option')
-  const mostPlayed = await own.evaluateAll((options) => [1, 2, 0].map((index) => (options[index] as HTMLOptionElement).value))
-  for (const [control, values] of [
-    ['Period', ['days60', 'all', 'days30', 'all']],
-    ['Queue', ['flex', 'solo', '']],
-    ['Role', ['MIDDLE', 'TOP', '']],
-    ['Group by', ['opponent', 'role', 'account', 'champion']],
-    ['Kind of opponent', ['jungler', 'any', 'duo', 'lane']],
-    ['Champion', mostPlayed],
-  ] as const) {
-    const times = await measure(page, control, [...values])
-    console.log(`${control}, ms: ${times.map(Math.round).join(' ')}`)
-    expect.soft(Math.max(...times), control).toBeLessThan(200)
+  for (const [name, times] of Object.entries(await measureStrengths(page))) {
+    console.log(`${name}, ms: ${times.map(Math.round).join(' ')}`)
+    expect.soft(Math.max(...times), name).toBeLessThan(200)
   }
 
   /** From the click on the most played champion until its page is drawn, each kind of opponent in turn. */
   const opened: number[] = []
-  for (const kind of ['lane', 'any', 'duo']) {
-    await page.getByLabel('Kind of opponent').selectOption(kind)
+  for (const next of ['any', 'duo', 'lane']) {
     await page.getByRole('navigation').getByRole('button', { name: 'Profile' }).click()
     await expect(champions(page)).toBeVisible()
     await page.waitForTimeout(200)
@@ -282,9 +274,25 @@ test('@spec NFR-PERF-001.S1 NFR-PERF-001.S2 NFR-PERF-001.S3 POOL-001 POOL-005 wi
         await new Promise((done) => requestAnimationFrame(() => setTimeout(done)))
         return performance.now() - start
       }),
+      // The kind stays, so the next time the page opens with it.
+      await page.evaluate(async (next) => {
+        await new Promise((done) => setTimeout(done, 200))
+        const select = document.querySelector<HTMLSelectElement>('select[aria-label="Kind of opponent"]')!
+        const rows = () => document.querySelector('.sides')!.textContent
+        const before = rows()
+        const start = performance.now()
+        select.value = next
+        select.dispatchEvent(new Event('change', { bubbles: true }))
+        while (rows() === before) {
+          if (performance.now() - start > 5_000) throw new Error(`${next} changed nothing`)
+          await new Promise(requestAnimationFrame)
+        }
+        await new Promise((done) => requestAnimationFrame(() => setTimeout(done)))
+        return performance.now() - start
+      }, next),
     )
   }
-  console.log(`champion, ms: ${opened.map(Math.round).join(' ')}`)
+  console.log(`champion, and another kind of opponent, ms: ${opened.map(Math.round).join(' ')}`)
   expect(Math.max(...opened)).toBeLessThan(200)
 
   /** From the click in the sidebar until the champions of the pool are drawn. */

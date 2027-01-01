@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { KITS } from '../core/kits'
 import { QUEUES, ROLES } from '../core/match'
 import { REGION_IDS } from '../core/regions'
-import { FOLDER_ACTIONS, GROUPINGS, OPPONENTS, SCREENS, type Api, type AppState, type DataProblem, type FolderChoice, type FolderResult } from '../core/types'
+import { FOLDER_ACTIONS, OPPONENTS, SCREENS, type Api, type AppState, type DataProblem, type FolderChoice, type FolderResult } from '../core/types'
 import { openStore } from '../data/store'
 import { COMMUNITY_DRAGON_URL, createCommunityDragon } from '../sources/communityDragon'
 import { createDataDragon, DATA_DRAGON_URL } from '../sources/dataDragon'
@@ -537,7 +537,6 @@ function start() {
   handleData('loadKills', strengthInputs.ofPage, (service, ...input) => service.loadKills(...input))
   handleData('stopKills', nothing, (service) => service.stopKills())
   handleData('getTeamStrengths', strengthInputs.getTeamStrengths, (service, ...input) => service.getTeamStrengths(...input))
-  handleData('getStatistics', z.tuple([filters, z.enum(GROUPINGS), opponents, positive.nullable()]), (service, ...input) => service.getStatistics(...input))
   handleData('getChampion', z.tuple([filters, positive, opponents, positive, profileInputs.of]), (service, ...input) => service.getChampion(...input))
   handleData('getProfile', profileInputs.getProfile, (service, ...input) => service.getProfile(...input))
   handleData('getPool', nothing, (service) => service.getPool())
@@ -634,7 +633,6 @@ function start() {
   handleData('moveAccount', z.tuple([id, z.number().int().nonnegative()]), (service, ...input) => service.moveAccount(...input))
   handleData('selectAccounts', z.tuple([z.array(id)]), (service, ...input) => service.selectAccounts(...input))
   handleData('update', nothing, (service) => service.update())
-  handleData('showStatistics', z.tuple([z.boolean()]), (service, ...input) => service.showStatistics(...input))
 
   openKnown()
   createWindow()

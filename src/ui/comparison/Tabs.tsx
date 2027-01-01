@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Player } from '../pages/Player'
 import { Profile } from '../pages/Profile'
+import type { Role } from '../../core/match'
 import type { TeamPage } from '../Shell'
 import { isProfile, type OpenPage, type TeamProps } from '../teams'
 import { called } from './chosen'
@@ -17,11 +18,19 @@ interface Left {
   top: number
 }
 
+interface Props extends TeamProps {
+  page: TeamPage
+  sidebar: HTMLElement | null
+  /** Opens the counter pick against this champion. spec: STAT-042.S3 */
+  onCounter(role: Role, enemy: number): void
+  children: ReactNode
+}
+
 /**
  * A page of the area Team, which is the first tab, and the players that were opened, in tabs beside it.
  * spec: SCOUT-023.S2, SCOUT-023.S3, SCOUT-023.S9
  */
-export function TeamTabs({ page, sidebar, children, ...props }: TeamProps & { page: TeamPage; sidebar: HTMLElement | null; children: ReactNode }) {
+export function TeamTabs({ page, sidebar, onCounter, children, ...props }: Props) {
   const { t } = useTranslation()
   const { view, onView } = props
   const { tabs, tab } = view
@@ -127,7 +136,7 @@ export function TeamTabs({ page, sidebar, children, ...props }: TeamProps & { pa
       </div>
       {open &&
         (isProfile(open) ? (
-          <Profile key={keyOf(open)} {...props} {...ways} page={page} open={open} onChange={change} sidebar={sidebar} />
+          <Profile key={keyOf(open)} {...props} {...ways} page={page} open={open} onChange={change} sidebar={sidebar} onCounter={onCounter} />
         ) : (
           <Player key={keyOf(open)} {...props} {...ways} page={page} open={open} onOpen={change} />
         ))}

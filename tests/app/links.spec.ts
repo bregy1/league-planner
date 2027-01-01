@@ -1,7 +1,6 @@
 // The links of an account to other sites (ACC-016). Nothing is ever opened: the call that would do it is replaced.
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { cardOf, cutOff, openSolo, openTeamPage, playersOf, say, seedTeams, shoot, showGerman, teamRow, withSeed, type SeedPlayer, type SeedTeam } from './teamSeed'
-import { showStatistics } from './helpers'
 import { withGames } from './seed'
 
 const [DARIUS, LEE, AHRI, JINX] = [122, 64, 103, 222]
@@ -89,8 +88,7 @@ test('@spec ACC-016.S1 ACC-016.S2 ACC-016.S7 an own account: copy its links, in 
   test.setTimeout(90_000)
   const { app, page, stop } = await withGames([{ championId: DARIUS, role: 'TOP', win: true }], ['Birke'])
   const used = await watch(app)
-  await showStatistics(page)
-  await openSolo(page, say('nav.statistics'))
+  await openSolo(page, say('nav.strengths'))
   const menu = say('account.menu', { name: 'Birke' })
   await page.getByRole('button', { name: menu, exact: true }).click()
   await shoot(app, page, 'sidebar-menu')

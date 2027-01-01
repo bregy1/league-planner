@@ -3,9 +3,9 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ALL_CHAMPIONS, type FakePlayer, type GameOptions } from '../fakeRiot'
-import { addAccount, enterKey, firstKey, GOOD_KEY, launch, newFolder, showStatistics, startFakeRiot, updated, type Running } from './helpers'
+import { addAccount, enterKey, firstKey, GOOD_KEY, launch, newFolder, startFakeRiot, updated, type Running } from './helpers'
 import { seed, seedPublic } from './seed'
-import { cutOff, resize, say, shoot, showGerman, TEXTS, choosePeriod, periodButton } from './teamSeed'
+import { cutOff, resize, say, shoot, showGerman, TEXTS, choosePeriod, periodButton, queueTab } from './teamSeed'
 
 const [AHRI, DARIUS, LEE, THRESH, JINX, YASUO, ZED, LUX, LEONA, SYNDRA, VIKTOR] = [103, 122, 64, 412, 222, 157, 238, 99, 89, 134, 112]
 const HOUR = 3_600_000
@@ -150,10 +150,9 @@ test('@spec POOL-001.S3 POOL-001.S4 POOL-001.S5 POOL-001.S6 POOL-002.S4 POOL-003
   await expect(listed(page)).toHaveText(START)
 
   // What is chosen on another page does not count here.
-  await showStatistics(page)
-  await page.getByRole('button', { name: 'Statistics', exact: true }).click()
+  await page.getByRole('button', { name: 'Strengths', exact: true }).click()
   await choosePeriod(page, 'days30')
-  await page.getByLabel('Queue', { exact: true }).selectOption('flex')
+  await queueTab(page, 'Flex').click()
   await openPool(page)
   await expect(listed(page)).toHaveText(START)
   await expect(cell(page, 'Darius', 'games')).toHaveText('12')
@@ -641,11 +640,7 @@ test('@spec STAT-011.S5 STAT-011.S6 STAT-025.S1 STAT-025.S2 STAT-025.S3 STAT-026
   await expect(highest).toContainText('Diamond IV')
   await highest.locator('.smurf').focus()
   await expect(page.getByRole('tooltip')).toHaveText(`${say('smurf.level.likely', { level: 140, rank: 'Diamond IV' })} ${say('smurf.likely.meaning')}`)
-  await showStatistics(page)
-  await page.getByRole('navigation').getByRole('button', { name: 'Statistics', exact: true }).click()
-  await choosePeriod(page, 'all')
-  await expect(page.locator('.breakdown tbody tr').filter({ hasText: 'Zed' })).toContainText('7.0 / 2.0 / 4.0')
-  await shoot(app, page, 'statistics-score')
+  await expect(row('Zed')).toContainText('7.0 / 2.0 / 4.0')
 })
 
 test('@spec POOL-011.S1 POOL-011.S2 POOL-011.S4 POOL-011.S5 POOL-011.S7 POOL-011.S8 POOL-011.S9 POOL-001.S6 POOL-009.S5 a champion is added by hand, and mastery shows in the smallest window', async () => {

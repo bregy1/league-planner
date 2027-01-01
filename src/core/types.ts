@@ -238,28 +238,19 @@ export interface Situation<Key extends string = string> {
 export const LANES = ['ahead', 'even', 'behind'] as const
 export const LENGTHS = ['under25', 'from25', 'from30', 'from35'] as const
 
-export const GROUPINGS = ['champion', 'role', 'opponent', 'account', 'queue'] as const
-export type Grouping = (typeof GROUPINGS)[number]
+export type Grouping = 'champion' | 'role' | 'account'
 
-/** A row of the breakdown (STAT-012). */
+/** What the games with one champion, in one role or of one account add up to. spec: STAT-011, STAT-035.S4, STAT-038 */
 export interface Group {
-  /** Number of the champion, role, queue or account. Empty when there is no role or opponent. */
+  /** Number of the champion, role or account. Empty when there is no role. */
   key: string
   champion: Champion | null
   games: number
-  wins: number
-  losses: number
   winRate: number
   kda: number
   score: Score
-  cs: number
   gold: number | null
-  vision: number
-  /** The last results, the newest at the end. */
-  last: boolean[]
 }
-
-export type SortColumn = 'name' | Exclude<keyof Group, 'key' | 'champion' | 'score'>
 
 /** `filtered`: there are games, but none matches the filters. `champion`: none with this champion does. */
 export type EmptyReason = 'noAccount' | 'noneTicked' | 'loading' | 'noGames' | 'notLoaded' | 'filtered' | 'champion'
@@ -374,16 +365,6 @@ export interface SideBySide {
   /** The ten that the ticked ones played most, and by the ID of an account what it did on them. spec: STAT-038.S5 */
   champions: { champion: Champion; all: Pick<Group, 'games' | 'winRate'>; by: Record<string, Pick<Group, 'games' | 'winRate'>> }[]
 }
-
-export type Statistics =
-  | Empty
-  | (Scope & {
-      kind: 'numbers'
-      /** What can be chosen: the own champions in the games that match the other filters, the most played first (STAT-023). */
-      played: { champion: Champion; games: number }[]
-      matchups: Matchup[]
-      groups: Group[]
-    })
 
 export type ChampionPage =
   | Empty
@@ -548,8 +529,6 @@ export type AppState =
       status: Status
       accounts: Account[]
       sync: SyncState
-      /** The page Statistics is in the sidebar. spec: SET-021 */
-      statistics: boolean
       /** The folder with the data. `standard` is the one in the Windows profile (SET-009). */
       storage: { folder: string; standard: boolean }
       update: UpdateState
@@ -726,7 +705,7 @@ export const MATCHUP_NOTE_LENGTH = 500
 
 /** The pages, as the log names them. spec: SET-015 */
 export const SCREENS = [
-  'setup', 'dataProblem', 'overview', 'statistics', 'champion', 'pool', 'counter', 'blind', 'reality',
+  'setup', 'dataProblem', 'overview', 'strengths', 'champion', 'pool', 'counter', 'blind', 'reality',
   'teams', 'facts', 'matches', 'match', 'player', 'profile', 'labels', 'maths', 'synergies', 'settings',
 ] as const
 export type Screen = (typeof SCREENS)[number]
@@ -759,8 +738,6 @@ export interface Api {
   getTeamStrengths(teamId: string, lineup: string[]): Promise<TeamStrengths | null>
   /** spec: STAT-032 — of the ticked accounts, or of this player. */
   getSeasons(of?: ProfileChoice | null): Promise<Seasons>
-  /** With `championId` only the games on this own champion count. */
-  getStatistics(filters: Filters, grouping: Grouping, opponents: OpponentKind, championId: number | null): Promise<Statistics>
   getChampion(filters: Filters, championId: number, opponents: OpponentKind, recentGames: number, of?: ProfileChoice): Promise<ChampionPage>
   /** Null: the player or their team does not exist any more. */
   getProfile(playerId: string): Promise<Profile | null>
@@ -908,8 +885,6 @@ export interface Api {
   openLog(): Promise<void>
   /** Shows the data file in the file manager (SET-022.S1). */
   openData(): Promise<void>
-  /** Whether the page Statistics is in the sidebar (SET-021). */
-  showStatistics(shown: boolean): Promise<void>
   /** Puts the report for an AI into the clipboard (SET-017). */
   copyLog(): Promise<void>
   /** The message about a crash is not shown any more (SET-016.S2). */

@@ -1,7 +1,7 @@
 // Every table can be sorted, and a long one scrolls inside.
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { ALL_CHAMPIONS, type GameOptions } from '../fakeRiot'
-import { enterKey, GOOD_KEY, launch, newFolder, showStatistics, startFakeRiot, updated } from './helpers'
+import { enterKey, GOOD_KEY, launch, newFolder, startFakeRiot, updated } from './helpers'
 import { seed, seedPublic } from './seed'
 import { answerBox, ask, cutOff, openAnalysis, openTeamPage, resize, say, seedTeams, withSeed } from './teamSeed'
 
@@ -100,8 +100,7 @@ test('@spec SET-013.S1 SET-013.S2 every table is sorted by its headings, with wh
 
   // No page has a heading that sorts nothing.
   expect(await still(page), 'Ahri').toEqual([])
-  await showStatistics(page)
-  for (const name of ['Profile', 'Statistics', 'Champion pool', 'Counter pick', 'Settings']) {
+  for (const name of ['Profile', 'Champion pool', 'Counter pick', 'Settings']) {
     if (name === 'Settings') await page.getByRole('button', { name }).click()
     else await go(page, name)
     if (name === 'Counter pick') await page.locator('.often').getByRole('button', { name: 'Zed' }).click()
@@ -129,28 +128,24 @@ test('@spec SET-013.S3 SET-013.S4 a long table scrolls inside, under its heading
   expect(await scrolled(box(most))).toBeGreaterThan(20)
   await expect(most.locator('tbody tr').last()).toBeInViewport({ ratio: 0.9 })
 
-  await showStatistics(page)
-  await go(page, 'Statistics')
-  const breakdown = region(page, 'Breakdown').getByRole('table')
-  await expect(breakdown.locator('tbody tr:not(.divider)')).toHaveCount(17)
-  await expectBox(breakdown)
-  await box(breakdown).hover()
+  await box(most).evaluate((element) => element.scrollTo(0, 0))
+  await box(most).hover()
   await page.mouse.wheel(0, 2_000)
-  await expect(breakdown.locator('tbody tr').last()).toBeInViewport({ ratio: 0.9 })
-  await expect(heading(breakdown, 'Champion')).toBeInViewport({ ratio: 0.9 })
+  await expect(most.locator('tbody tr').last()).toBeInViewport({ ratio: 0.9 })
+  await expect(heading(most, 'Champion')).toBeInViewport({ ratio: 0.9 })
   // The headings stay at the top of the box, on a ground through which no row can be seen.
-  expect(await scrolled(box(breakdown))).toBeGreaterThan(20)
-  expect((await heading(breakdown, 'Champion').boundingBox())!.y).toBeCloseTo((await box(breakdown).boundingBox())!.y, 0)
-  expect(await heading(breakdown, 'Champion').evaluate((element) => getComputedStyle(element).backgroundColor)).toMatch(/^rgb\(/)
+  expect(await scrolled(box(most))).toBeGreaterThan(20)
+  expect((await heading(most, 'Champion').boundingBox())!.y).toBeCloseTo((await box(most).boundingBox())!.y, 0)
+  expect(await heading(most, 'Champion').evaluate((element) => getComputedStyle(element).backgroundColor)).toMatch(/^rgb\(/)
   // What was asked for is at the top again.
-  await heading(breakdown, 'KDA').getByRole('button').click()
-  expect(await scrolled(box(breakdown))).toBe(0)
+  await heading(most, 'KDA').getByRole('button').click()
+  expect(await scrolled(box(most))).toBe(0)
 
   // At the smallest window the headings of the last box are not under the bar of the page.
   await resize(app, 960, 600)
   await main.evaluate((element) => element.scrollTo(0, element.scrollHeight))
   const bar = (await page.getByRole('main').locator('header').first().boundingBox())!
-  expect((await heading(breakdown, 'Champion').boundingBox())!.y).toBeGreaterThanOrEqual(bar.y + bar.height)
+  expect((await heading(most, 'Champion').boundingBox())!.y).toBeGreaterThanOrEqual(bar.y + bar.height)
 
   // What stands below a box can still be reached.
   await go(page, 'Profile')
@@ -167,36 +162,35 @@ test('@spec SET-013.S3 SET-013.S4 a long table scrolls inside, under its heading
 
 test('@spec SET-013.S5 every table can be sorted and scrolled with the keyboard alone', async () => {
   const { page, stop } = await longTables()
-  await showStatistics(page)
-  await go(page, 'Statistics')
-  const breakdown = region(page, 'Breakdown').getByRole('table')
-  await expect(breakdown.locator('tbody tr:not(.divider)')).toHaveCount(17)
-  await page.getByLabel('Role', { exact: true }).focus()
-  const group = page.getByRole('group', { name: 'Breakdown' })
+  await region(page, 'Champions').getByRole('button', { name: 'All 17' }).focus()
+  await page.keyboard.press('Enter')
+  const most = region(page, 'Champions').getByRole('table')
+  await expect(most.locator('tbody tr')).toHaveCount(17)
+  const group = page.getByRole('group', { name: 'Champions', exact: true })
   for (let i = 0; i < 20 && !(await group.evaluate((element) => element === document.activeElement)); i++) await page.keyboard.press('Tab')
   await expect(group).toBeFocused()
   expect(await group.evaluate((element) => getComputedStyle(element).outlineStyle)).not.toBe('none')
   await page.keyboard.press('End')
-  await expect(breakdown.locator('tbody tr').last()).toBeInViewport({ ratio: 0.9 })
+  await expect(most.locator('tbody tr').last()).toBeInViewport({ ratio: 0.9 })
   await page.keyboard.press('Home')
   await expect.poll(() => scrolled(group)).toBe(0)
 
   // The next stop is the first heading.
   await page.keyboard.press('Tab')
-  await expect(heading(breakdown, 'Champion').getByRole('button')).toBeFocused()
+  await expect(heading(most, 'Champion').getByRole('button')).toBeFocused()
   /** The arrow that stands behind the name of the column. */
-  const arrow = () => heading(breakdown, 'Champion').getByRole('button').evaluate((button) => getComputedStyle(button, '::after').content)
+  const arrow = () => heading(most, 'Champion').getByRole('button').evaluate((button) => getComputedStyle(button, '::after').content)
   const none = await arrow()
   await page.keyboard.press('Enter')
-  await expect(heading(breakdown, 'Champion')).toHaveAttribute('aria-sort', 'ascending')
+  await expect(heading(most, 'Champion')).toHaveAttribute('aria-sort', 'ascending')
   const rising = await arrow()
   await page.keyboard.press('Space')
-  await expect(heading(breakdown, 'Champion')).toHaveAttribute('aria-sort', 'descending')
+  await expect(heading(most, 'Champion')).toHaveAttribute('aria-sort', 'descending')
   expect(new Set([none, rising, await arrow()]).size).toBe(3)
   // Back from the end, a row that gets the focus is not covered by the headings.
-  await breakdown.locator('button.champion').last().focus()
+  await most.locator('button.champion').last().focus()
   for (let i = 0; i < 12; i++) await page.keyboard.press('Shift+Tab')
-  const [row, head] = [await page.locator(':focus').boundingBox(), await heading(breakdown, 'Champion').boundingBox()]
+  const [row, head] = [await page.locator(':focus').boundingBox(), await heading(most, 'Champion').boundingBox()]
   await expect(page.locator(':focus')).toHaveClass(/champion/)
   expect(row!.y).toBeGreaterThanOrEqual(head!.y + head!.height - 2)
   await stop()
@@ -205,11 +199,10 @@ test('@spec SET-013.S5 every table can be sorted and scrolled with the keyboard 
 test('@spec SET-013.S3 long tables fit into the window, and only one bar is seen at rest', async () => {
   test.setTimeout(60_000)
   const { app, page, stop } = await longTables()
-  await showStatistics(page)
   const shots = process.env.LTP_SHOTS
   for (const [width, height] of [[1280, 800], [1241, 800], [1101, 800], [960, 600]] as const) {
     await resize(app, width, height)
-    for (const name of ['Profile', 'Ahri', 'Statistics', 'Champion pool', 'Counter pick']) {
+    for (const name of ['Profile', 'Ahri', 'Champion pool', 'Counter pick']) {
       if (name === 'Ahri') await region(page, 'Champions').getByRole('button', { name }).click()
       else await go(page, name)
       // It stays as it was left, so the enemy is chosen once. spec: CNTR-006.S5

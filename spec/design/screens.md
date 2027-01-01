@@ -24,9 +24,8 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 | SCR-shell | Frame: sidebar and status bar | SET, ACC | Always visible |
 | SCR-add-account | Add account (dialog) | ACC | Sidebar, SCR-setup, empty overview |
 | SCR-overview | Profile | STAT | App start, sidebar |
-| SCR-statistics | Statistics | STAT | Sidebar, "Open statistics" on SCR-overview; both only when it is switched on in SCR-settings (SET-021) |
-| SCR-strengths | Strengths (CR-0067, not built yet; takes the place of SCR-statistics) | STAT, SCOUT | Sidebar, area Solo; beside "Profile" on SCR-profile; for a whole team beside "Face-off" on SCR-teams |
-| SCR-champion | Champion | STAT | An own champion on SCR-overview, SCR-statistics or SCR-pool |
+| SCR-strengths | Strengths | STAT, SCOUT | Sidebar, area Solo; beside "Profile" on SCR-profile; for a whole team beside "Face-off" on SCR-teams |
+| SCR-champion | Champion | STAT | An own champion on SCR-overview, SCR-strengths or SCR-pool |
 | SCR-pool | Champion pool | POOL | Sidebar, group "Champions" |
 | SCR-counter | Counter pick | CNTR | Sidebar, group "Champions" |
 | SCR-blind | Blind pick | CNTR | Sidebar, group "Champions", below "Counter pick" |
@@ -83,7 +82,8 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 - **Purpose:** how am I doing, over all accounts?
 - **Requirements:** STAT-001, STAT-002, STAT-005 to STAT-008, STAT-011, STAT-021, STAT-024, STAT-025, STAT-028, STAT-030, STAT-031, STAT-033 to STAT-038, ACC-009, ACC-015, ACC-017
 - **States:**
-  - **default, one account:** the period at the top (as on SCR-statistics); on the picture of the most played champion the icon, the name, the level and the region; directly below, the tabs "All", "Solo", "Flex" and, where there are such games, "Ranked 5s" and "Tournament", each with its number of games, which stay at the top while the page scrolls; at the left the best rank with its crest, the other ranks in one line each, wins and losses as the largest number of the page with the win rate beside them, the peak of this season with its day, or with the day since when the app has been watching, "Past seasons" with the last rank of each year and its peak, and the roles; at the right "Champions" (by games or by mastery, eight or all) and the last games. An old rank that counts shows its year, dimmed, here, on the account boxes and on the cards of Teams and Face-off (STAT-033)
+  - **period:** on every page with numbers it is one control that opens a small panel: 30 days, 60 days, this season, all games as single choices, below them one tick per stored season with its number of games; the control says what is chosen ("Season", "2026 + 2025"). While the current season has fewer than 20 games and the one before more, one line under the bar offers to take both (STAT-032)
+  - **default, one account:** the period at the top; on the picture of the most played champion the icon, the name, the level and the region; directly below, the tabs "All", "Solo", "Flex" and, where there are such games, "Ranked 5s" and "Tournament", each with its number of games, which stay at the top while the page scrolls; at the left the best rank with its crest, the other ranks in one line each, wins and losses as the largest number of the page with the win rate beside them, the peak of this season with its day, or with the day since when the app has been watching, "Past seasons" with the last rank of each year and its peak, and the roles; at the right "Champions" (by games or by mastery, eight or all) and the last games. An old rank that counts shows its year, dimmed, here, on the account boxes and on the cards of Teams and Face-off (STAT-033)
   - **default, several accounts:** the same page, slimmer: a symbol in place of the icon, "Combined accounts", "3 of 4 accounts" and their names; no level, no peak and no seasons before; at the left "Ranks" with the highest of each queue and whose it is, "Record" and "Roles"; every box has the yellow mark "Combined, 3 accounts" in its head, which names them; every one of the last games names its account; a name leads to this account alone (STAT-037)
   - **past seasons (STAT-030):** "Asking OP.GG …" while the page is already there; the list; "OP.GG knows no earlier season"; "No answer from OP.GG" with the day of what is there and "Try again"; "Past seasons are not available right now" after an answer the app cannot read
   - **all accounts (STAT-038):** with more than one account, "Profile | All accounts" stands at the right over the picture. The second one shows "My accounts" with "4 accounts, 3 ticked", and below the tabs a table with one row for each account, those that are not ticked dimmed and below the others, and the yellow row "Combined, 3 accounts" at the end; then "Champions by account", the yellow column "Combined" first. With one account ticked there is no combined row and column. In a queue or period without a game the ranks stay, and the sentence stands below the table. In a small window the columns go in this order: level, KDA and last game; peak in Solo; Flex and main role; most played and time. With more than four accounts ticked a cell of the second table takes two lines there
@@ -95,31 +95,26 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **loading:** numbers of what is already there, with "100 of 1,000 loaded"
   - **offline:** same as default
 
-### SCR-statistics Statistics
-- **Purpose:** where do my numbers come from, and against whom? Hidden until it is switched on in SCR-settings (SET-021)
-- **Requirements:** STAT-001, STAT-007 to STAT-009, STAT-012 to STAT-014, STAT-017, STAT-023
-- **States:**
-  - **default:** filters for period, queue, role and own champion at the top. The period is one control that opens a small panel: 30 days, 60 days, this season, all games as single choices, below them one tick per stored season with its number of games; the control says what is chosen ("Season", "2026 + 2025"). While the current season has fewer than 20 games and the one before more, one line under the bar offers to take both (STAT-032), on SCR-overview, SCR-champion and SCR-profile too; hardest and best matchups with a choice of the kind of opponent; breakdown with a choice of the grouping
-  - **empty:** as on SCR-overview; when nothing matches the filters, a button to show all games
-  - **loading, offline:** as on SCR-overview
-
 ### SCR-strengths Strengths
-- **Purpose:** what do I do better and worse than my lane opponents, and what do I work on first? Not built yet (CR-0067); it takes the place of SCR-statistics
+- **Purpose:** what do I do better and worse than my lane opponents, and what do I work on first?
 - **Reached from:** the sidebar, area Solo; beside "Profile" on SCR-profile; for a whole team beside "Face-off" on SCR-teams
 - **Requirements:** STAT-007, STAT-039 to STAT-044, SCOUT-050
-- **Mockup:** `mockups/statistics.html`, blocks A, B, C, D, F and G
+- **Mockup:** `mockups/statistics.html`, blocks A, B, C, D, F and G; block E and the line about the kind of champion were not chosen
 - **States:**
-  - **default:** tabs for the queues and the choice of the role; on top "Work on this first", one large and up to two smaller; "Strengths and weaknesses" with one row for each measure; "What you struggle against" with the three best below; "Your champions compared"; "Ganked and solo killed" with the times and a map
+  - **default:** the period at the top; on the picture of the most played champion "Work on this first", one large and up to two smaller, each of which leads to its row below; directly below, the tabs for the queues and at the right the roles with their games, both of which stay at the top while the page scrolls; "Strengths and weaknesses" over the whole width, one row for each measure, and below it the key and "How it is worked out"; then "What you struggle against" with the three best below, which opens SCR-counter, beside "Your champions compared", which opens SCR-champion; "Ganked and solo killed" with the minutes, the half and a map. The measure that was pressed is marked in both tables, and a line says on which champions it holds
+  - **a player of a team:** the same page in the tab of the player, with "Profile | Strengths" beside the name; it says "the opponents" in place of "your opponents"
+  - **small window (960 px):** the roles show only their symbol and their games, and every box takes the whole width
   - **nothing stands out:** a sentence with the lowest measure in place of the call
-  - **fewer than 40 games in the role:** how many are missing, with a button for the longer period or the role with more games
-  - **kills not loaded:** how many games have them, and a button with the number of games and the time it takes; while it runs "120 of 300" and "Stop"
+  - **fewer than 40 games in the role:** how many are missing, with a button for all stored games and one for another role, each only with 40 games or more there; the numbers stand in the tables, without a verdict
+  - **stored games still to go through:** "10 of 25 games as Mid" and how many are left; before the first one only that sentence; the numbers grow by themselves (STAT-040.S10)
+  - **kills not loaded:** how many games have them, and a button with the number of games and the time it takes; while it runs "120 of 300", the time that is left and "Stop"; "no answer from Riot" with "Try again"; that a valid key is needed; of how many games Riot no longer has the course
   - **several accounts:** the mark "Combined, 3 accounts" on each box
   - **a team:** one table with a row for each role, a column for each measure and "Work on first" ("Weak spot" for an enemy team)
   - **empty, loading, offline:** as on SCR-overview
 
 ### SCR-champion Champion
 - **Purpose:** how do I do on this champion, and against whom?
-- **Reached from:** an own champion on SCR-overview, SCR-statistics or SCR-pool; "Back" leads there (STAT-015)
+- **Reached from:** an own champion on SCR-overview, SCR-strengths or SCR-pool; "Back" leads there (STAT-015)
 - **Requirements:** STAT-007, STAT-015 to STAT-019, STAT-021, STAT-022
 - **States:**
   - **default:** "Back" and the way, such as "Champion pool › Ahri"; picture, win rate against the own average and key numbers at the top; hardest and best matchups with a choice of the kind of opponent; after laning; game length; games with this champion
@@ -255,7 +250,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 - **Reached from:** a card or a substitute on SCR-teams; a tab
 - **Requirements:** SCOUT-037, STAT-001, STAT-002, STAT-005 to STAT-008, STAT-011, STAT-021, STAT-024, STAT-028, STAT-030, STAT-034 to STAT-038, ACC-017
 - **States:**
-  - **default:** in a tab; as SCR-overview, with "Back", which keeps the tab, an X, which closes it, the name of the player as the title, also with several accounts, which are then called "Combined accounts" below it, and their accounts in the sidebar below the pages of the area Team, each with rank and tick
+  - **default:** in a tab, with "Profile | Strengths" beside the name, which leads to SCR-strengths and back; as SCR-overview, with "Back", which keeps the tab, an X, which closes it, the name of the player as the title, also with several accounts, which are then called "Combined accounts" below it, and their accounts in the sidebar below the pages of the area Team, each with rank and tick
   - **a champion:** SCR-champion with the numbers of this player, "Back" leads to the profile
   - **no games yet, all accounts unticked, nothing in these filters:** a sentence that says which of these it is, and what to do
   - **player or team deleted:** a sentence and the way back
@@ -328,9 +323,9 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 
 ### SCR-settings Settings
 - **Purpose:** change the key and the storage folder, see the sources in detail, read the Riot notice.
-- **Requirements:** SET-002, SET-005, SET-006, SET-009, SET-014, SET-017, SET-021, SET-022, ASK-007
+- **Requirements:** SET-002, SET-005, SET-006, SET-009, SET-014, SET-017, SET-022, ASK-007
 - **States:**
-  - **default:** last four characters of the key with "Replace"; where the data is and what a backup is for, with a button that opens the folder; the own AI; a tick for the page "Statistics"; list of sources with last success, and the last error of those that fail; the buttons to the log file and "Copy for an AI"; "Updates" with the version, the last check and "Check now" (SET-024); notice
+  - **default:** last four characters of the key with "Replace"; where the data is and what a backup is for, with a button that opens the folder; the own AI; list of sources with last success, and the last error of those that fail; the buttons to the log file and "Copy for an AI"; "Updates" with the version, the last check and "Check now" (SET-024); notice
   - **checking, loading a version, check failed:** a line below "Check now"; started from the source: a sentence in place of the check
   - **own AI, none connected:** who pays and that nothing is sent without a click; Claude, OpenAI, a program on this PC or "Other", which fills in the address; address, key, "Check and save"; an address without a list of models: a field for the name of the model and "Save without a check"
   - **own AI connected:** whose it is, address, last four characters of the key, "Replace", "Remove", and the choice of the model, which has no default; the form for a new key begins with the stored address
@@ -355,3 +350,4 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 |---|---|---|
 | SCR-matchups | Matchups of one own champion | CR-0016 |
 | SCR-comparison | Draft with questions, both teams side by side | CR-0015, now SCR-facts, SCR-player and SCR-match |
+| SCR-statistics | Statistics: every number by champion and lane opponent, hidden until switched on | CR-0067, now SCR-strengths |

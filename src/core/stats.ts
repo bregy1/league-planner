@@ -16,7 +16,6 @@ import {
   type SideBySide,
   type OpponentKind,
   type Situation,
-  type SortColumn,
 } from './types'
 
 /** A counted game from the view of one own account. */
@@ -52,7 +51,6 @@ export interface OtherGame extends Omit<Game, 'queue'> {
 
 const DAY = 24 * 60 * 60 * 1000
 /** Results shown per group. */
-const RESULTS = 10
 type Sum = ReturnType<typeof add>
 
 export const MEASURES: Record<Measure, { digits: number; of(sum: Sum): number }> = {
@@ -124,6 +122,13 @@ export function filterGames<T extends Game | OtherGame>(games: T[], { period, qu
   )
 }
 
+/** How many there are in each queue, whatever queue is chosen. spec: STAT-036 */
+export function countQueues(games: Pick<Game, 'queue'>[]): Record<'all' | QueueName, number> {
+  const found = { all: games.length, solo: 0, flex: 0, fives: 0, tournament: 0 }
+  for (const { queue } of games) found[queue]++
+  return found
+}
+
 /** spec: STAT-016 — `own` are the games with the champion, `all` the ones with any. */
 export function compareNumbers(own: Game[], all: Game[]): { wins: number; losses: number; numbers: ComparedNumber[] } {
   const numbers = (Object.keys(MEASURES) as Measure[]).map((measure): ComparedNumber => {
@@ -140,13 +145,11 @@ export function compareNumbers(own: Game[], all: Game[]): { wins: number; losses
 
 const GROUP_OF: Record<Grouping, (game: Game) => { key: string; champion?: Champion | null }> = {
   champion: ({ champion }) => ({ key: String(champion.id), champion }),
-  opponent: ({ opponent }) => ({ key: String(opponent?.id ?? ''), champion: opponent }),
   role: ({ role }) => ({ key: role ?? '' }),
   account: ({ accountId }) => ({ key: accountId }),
-  queue: ({ queue }) => ({ key: queue }),
 }
 
-/** spec: STAT-012 — `games` is sorted, newest first. */
+/** spec: STAT-011, STAT-035.S4, STAT-038 */
 export function groupGames(games: Game[], grouping: Grouping): Group[] {
   const groups = new Map<string, { champion: Champion | null; games: Game[] }>()
   for (const game of games) {
@@ -155,41 +158,31 @@ export function groupGames(games: Game[], grouping: Grouping): Group[] {
     if (group) group.games.push(game)
     else groups.set(key, { champion, games: [game] })
   }
-  return [...groups].map(([key, { champion, games }]): Group => {
-    const { wins } = add(games)
-    return {
+  return [...groups].map(
+    ([key, { champion, games }]): Group => ({
       key,
       champion,
       games: games.length,
-      wins,
-      losses: games.length - wins,
       winRate: valueOf(games, 'winRate')!,
       kda: valueOf(games, 'kda')!,
       score: scoreOf(games),
-      cs: valueOf(games, 'cs')!,
       gold: valueOf(known(games, 'gold'), 'gold'),
-      vision: valueOf(games, 'vision')!,
-      last: games.slice(0, RESULTS).map(({ win }) => win).reverse(),
-    }
-  })
+    }),
+  )
 }
 
-/** spec: STAT-013 — equal rows: more games first, then by name. A missing value is last in both directions. */
-export function sortGroups(groups: Group[], column: SortColumn, descending: boolean, nameOf: (group: Group) => string): Group[] {
-  if (column === 'name') return sortBy(groups, nameOf, descending)
-  const usual = sortBy(sortBy(groups, nameOf, false), ({ games }) => games, true)
-  return sortBy(usual, (group) => (column === 'last' ? group.last.filter(Boolean).length : group[column]), descending)
-}
-
-/** The most played first, and of two with as many games the first by name. */
-const byGames = (games: Game[]) => sortGroups(groupGames(games, 'champion'), 'games', true, ({ champion }) => champion!.name)
+/** The one with the most games first, and of two with as many the first by name. */
+const byGames = (groups: Group[], nameOf: (group: Group) => string) => sortBy(sortBy(groups, nameOf, false), ({ games }) => games, true)
+/** The most played first. spec: STAT-011.S1, STAT-035.S4 */
+export const championsPlayed = (games: Game[]) => byGames(groupGames(games, 'champion'), ({ champion }) => champion!.name)
+export const rolesPlayed = (games: Game[]) => byGames(groupGames(games, 'role').filter(({ key }) => key !== ''), ({ key }) => String(ROLES.indexOf(key as Role)))
 
 /** A row of "All accounts". Null without a game. `games` is sorted, newest first. spec: STAT-038.S2, STAT-038.S4 */
 export function accountNumbers(games: Game[]): AccountNumbers | null {
   const newest = games[0]
   if (!newest) return null
   const { wins } = add(games)
-  const role = sortGroups(groupGames(games, 'role').filter(({ key }) => key !== ''), 'games', true, ({ key }) => String(ROLES.indexOf(key as Role)))[0]
+  const role = rolesPlayed(games)[0]
   // spec: REAL-002.S3
   const lengths = new Map(games.map(({ matchId, seconds }) => [matchId, seconds]))
   return {
@@ -199,7 +192,7 @@ export function accountNumbers(games: Game[]): AccountNumbers | null {
     winRate: valueOf(games, 'winRate')!,
     kda: valueOf(games, 'kda')!,
     role: role ? { role: role.key as Role, share: (100 * role.games) / games.length } : null,
-    champions: byGames(games).slice(0, 3).map(({ champion, games: played }) => ({ champion: champion!, games: played })),
+    champions: championsPlayed(games).slice(0, 3).map(({ champion, games: played }) => ({ champion: champion!, games: played })),
     seconds: [...lengths.values()].reduce((sum, seconds) => sum + seconds, 0),
     lastAt: newest.startedAt,
   }
@@ -210,13 +203,13 @@ const CHAMPIONS_BY_ACCOUNT = 10
 
 /** The champions played most over all of these games, and what each account did on them. spec: STAT-038.S5 */
 export function championsByAccount(games: Game[]): SideBySide['champions'] {
-  return byGames(games).slice(0, CHAMPIONS_BY_ACCOUNT).map(({ champion, games: played, winRate }) => {
+  return championsPlayed(games).slice(0, CHAMPIONS_BY_ACCOUNT).map(({ champion, games: played, winRate }) => {
     const accounts = groupGames(games.filter((game) => game.champion.id === champion!.id), 'account')
     return { champion: champion!, all: { games: played, winRate }, by: Object.fromEntries(accounts.map((each) => [each.key, { games: each.games, winRate: each.winRate }])) }
   })
 }
 
-/** spec: STAT-014 */
+/** Below so many games a number says little. */
 export const FEW = 10
 
 /** spec: A-36 — the two enemies who matter for a role. The same pair is the same for both sides of it. */

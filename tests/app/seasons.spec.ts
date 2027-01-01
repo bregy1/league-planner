@@ -1,7 +1,6 @@
 // One season or several together as the period of a page (STAT-032).
 import { expect, test, type Page } from '@playwright/test'
 import type { GameOptions } from '../fakeRiot'
-import { showStatistics } from './helpers'
 import { withGames } from './seed'
 import { cardOf, choosePeriod, cutOff, openTeamPage, periodButton, playersOf, say, seedTeams, shoot, showGerman, teamRow, TEXTS, withSeed } from './teamSeed'
 
@@ -71,8 +70,7 @@ test('@spec STAT-032.S1 STAT-032.S2 STAT-032.S3 STAT-032.S4 ticking seasons, wit
   await expect(periodButton(page)).toBeFocused()
 
   // The ticked seasons count on the other pages too.
-  await showStatistics(page)
-  await page.getByRole('navigation').getByRole('button', { name: say('nav.statistics'), exact: true }).click()
+  await page.getByRole('navigation').getByRole('button', { name: say('nav.strengths'), exact: true }).click()
   await expect(periodButton(page).filter({ visible: true })).toHaveText('2026 + 2024')
   await expect(header(page)).toContainText('25 games')
   await showGerman(app, page)
@@ -97,8 +95,7 @@ test('@spec STAT-032.S6 a short current season offers the one before', async () 
   // Closed, it stays away on every page.
   await offer(page).getByRole('button', { name: say('filter.period.offer.close') }).click()
   await expect(offer(page)).toHaveCount(0)
-  await showStatistics(page)
-  await page.getByRole('navigation').getByRole('button', { name: say('nav.statistics'), exact: true }).click()
+  await page.getByRole('navigation').getByRole('button', { name: say('nav.strengths'), exact: true }).click()
   await expect(header(page)).toContainText('8 games')
   await expect(offer(page)).toHaveCount(0)
   // The page is built again, so nothing is closed any more.

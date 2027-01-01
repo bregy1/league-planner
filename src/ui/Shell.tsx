@@ -13,14 +13,14 @@ import { useNow } from './useNow'
 /** spec: SCOUT-021 */
 export const TEAM_PAGES = ['teams', 'facts', 'synergies', 'matches', 'labels', 'maths'] as const
 export type TeamPage = (typeof TEAM_PAGES)[number]
-export type SoloPage = 'overview' | 'statistics' | 'pool' | 'counter' | 'blind' | 'reality'
+export type SoloPage = 'overview' | 'strengths' | 'pool' | 'counter' | 'blind' | 'reality'
 export type Page = SoloPage | TeamPage | 'settings'
 export type Area = 'solo' | 'team'
 
 /** The sidebar: the pages of each area, by group. */
 const GROUPS: Record<Area, { name: string; pages: readonly Page[] }[]> = {
   solo: [
-    { name: 'analyse', pages: ['overview', 'statistics'] },
+    { name: 'analyse', pages: ['overview', 'strengths'] },
     { name: 'champions', pages: ['pool', 'counter', 'blind'] },
     { name: 'me', pages: ['reality'] },
   ],
@@ -32,8 +32,6 @@ const GROUPS: Record<Area, { name: string; pages: readonly Page[] }[]> = {
 
 interface Props {
   page: Page
-  /** Pages that are switched off in the settings. spec: SET-021 */
-  hidden: readonly Page[]
   /** A player in a tab or the live match has taken its place, so no page is the open one. */
   inTab: boolean
   /** A page was chosen here, and not by a button inside a page. */
@@ -65,9 +63,9 @@ interface Props {
   children: ReactNode
 }
 
-/** SCR-shell. spec: SET-003, SET-005, SET-012, SET-021, SCOUT-021, ASK-008 */
+/** SCR-shell. spec: SET-003, SET-005, SET-012, SCOUT-021, ASK-008 */
 export function Shell(props: Props) {
-  const { page, hidden, inTab, onPage, area, onArea, live, status, sync, update, aiWriting, locale, accounts, queue, highlighted, keyRejected, onSelect, onAdd, notice, main, profileAccounts, children } = props
+  const { page, inTab, onPage, area, onArea, live, status, sync, update, aiWriting, locale, accounts, queue, highlighted, keyRejected, onSelect, onAdd, notice, main, profileAccounts, children } = props
   const { t } = useTranslation()
   const entry = (target: Page, className?: string) => (
     <button
@@ -96,7 +94,7 @@ export function Shell(props: Props) {
         {GROUPS[area].map(({ name, pages }) => (
           <Fragment key={name}>
             <h2>{t(`nav.${name}`)}</h2>
-            {pages.filter((each) => !hidden.includes(each)).map((each) => entry(each, 'nav'))}
+            {pages.map((each) => entry(each, 'nav'))}
           </Fragment>
         ))}
         {area === 'solo' ? (

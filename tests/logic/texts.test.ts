@@ -14,9 +14,9 @@ import { BUILT_IN_RULES, DUO_QUEUES } from '../../src/core/synergy'
 import { TEAM_CHECKS } from '../../src/core/teamCheck'
 import { PARTS as SYNERGY_PARTS } from '../../src/ui/synergies/view'
 import { EXAMPLES, FIXED, TOPICS } from '../../src/core/maths'
+import { DEATH_KINDS, STRENGTH_GROUPS, STRENGTH_MEASURES } from '../../src/core/strengths'
 import { UNKNOWNS } from '../../src/ui/maths/Topic'
 import {
-  GROUPINGS,
   MEASURE_NAMES,
   PERIODS,
   POOL_STATUSES,
@@ -28,7 +28,6 @@ import {
   type Suggestion,
 } from '../../src/core/types'
 import { ADD_PROBLEM } from '../../src/ui/AddAccount'
-import { COLUMNS } from '../../src/ui/Breakdown'
 import { OWN_TEXTS } from '../../src/ui/OwnAi'
 import { FOLDER_DONE, FOLDER_PROBLEM } from '../../src/ui/StorageFolder'
 import { type BanValue, type TeamPlayer, type TeamProblem, type TeamWait } from '../../src/core/team'
@@ -233,9 +232,8 @@ it('@spec NFR-INTL-001 every text key that is put together while running exists'
     ...Object.values(FOLDER_PROBLEM),
     ...Object.values(FOLDER_DONE),
     ...dataProblems.map((problem) => `data.${problem}`),
-    ...['record', ...COLUMNS].flatMap((term) => [`stat.${term}`, `stat.${term}.meaning`]),
+    ...['record', ...MEASURE_NAMES].flatMap((term) => [`stat.${term}`, `stat.${term}.meaning`]),
     ...MEASURE_NAMES.map((measure) => `stat.value.${measure}`),
-    ...GROUPINGS.map((grouping) => `stat.by.${grouping}`),
     ...PERIODS.map((period) => `filter.period.${period}`),
     ...reasons.flatMap((reason) => [`stat.empty.${reason}`, `stat.empty.${reason}.title`]),
     ...problems.map((problem) => `problem.${problem}`),
@@ -243,6 +241,16 @@ it('@spec NFR-INTL-001 every text key that is put together while running exists'
     ...OWN_TEXTS.map((problem) => `ownAi.problem.${problem}`),
     ...aiProblems.map((problem) => `ai.problem.${problem}`),
     ...ROLES.map((role) => `role.${role}`),
+    ...STRENGTH_MEASURES.flatMap((measure) => ['', '.short', '.meaning'].map((part) => `strengths.${measure}${part}`)),
+    ...STRENGTH_MEASURES.map((measure) => `strengths.call.${measure}`),
+    ...STRENGTH_GROUPS.map((group) => `strengths.group.${group}`),
+    ...['strength', 'weakness', 'even', 'few'].map((verdict) => `strengths.verdict.${verdict}`),
+    ...['ahead', 'behind', 'mixed', 'even'].map((side) => `strengths.side.${side}`),
+    ...['better', 'worse', 'none'].map((word) => `strengths.change.${word}`),
+    ...['against', 'champions'].flatMap((title) => [`strengths.${title}`, `strengths.${title}_profile`]),
+    ...['profile', 'strengths'].map((view) => `strengths.view.${view}`),
+    ...DEATH_KINDS.map((kind) => `strengths.killed.${kind}`),
+    ...['more', 'fewer', 'even', 'few'].map((verdict) => `strengths.killed.verdict.${verdict}`),
     ...Object.values(COUNTED_QUEUES).map((queue) => `queue.${queue}`),
     ...tiers.map((tier) => `rank.${tier}`),
     ...(['worth', 'probably', 'little'] satisfies BanValue['verdict'][]).map((verdict) => `comparison.${verdict}`),

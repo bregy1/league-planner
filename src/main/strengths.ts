@@ -1,7 +1,7 @@
 // The page Strengths: the games of a player against those of the lane opponents. spec: STAT-039 to STAT-044, SCOUT-050
 import { OWN_TEAM } from '../core/analysis'
 import { ROLES, type Role } from '../core/match'
-import type { Game } from '../core/stats'
+import { championsPlayed, countQueues, type Game } from '../core/stats'
 import {
   championsCompared,
   compareWithOpponents,
@@ -62,14 +62,17 @@ export function createStrengths({ store, riot, killLoad, select, clock }: Parts)
 
   /** The games of the page in its role: the chosen one, or the one with the most games. spec: STAT-039.S1, STAT-039.S2 */
   async function chosen(filters: Filters, of: ProfileChoice | null) {
-    const found = await select({ ...filters, role: null }, of)
-    if (found.kind === 'empty') return { ...found, roles: [] }
-    const games = await placed(found.games)
-    const roles = rolesOf(games)
-    const role = filters.role ?? roles.toSorted((a, b) => b.games - a.games)[0]?.role
-    const own = games.filter((game) => game.role === role)
-    if (role === undefined || own.length === 0) return { kind: 'empty' as const, reason: 'filtered' as const, roles }
-    return { kind: 'games' as const, accounts: found.scope.accounts, role, roles, games: own, ready: own.filter(isReady).map(toCompared) }
+    const found = await select({ ...filters, role: null, queue: null }, of)
+    if (found.kind === 'empty') return { ...found, roles: [], byQueue: countQueues([]) }
+    const all = await placed(found.games)
+    const inQueue = filters.queue === null ? all : all.filter(({ queue }) => queue === filters.queue)
+    const roles = rolesOf(inQueue)
+    const mostOf = (some: RoleGames[]) => some.toSorted((a, b) => b.games - a.games)[0]?.role
+    const role = filters.role ?? mostOf(roles) ?? mostOf(rolesOf(all))
+    const own = inQueue.filter((game) => game.role === role)
+    const choices = { roles, byQueue: countQueues(all.filter((game) => game.role === role)) }
+    if (role === undefined || own.length === 0) return { kind: 'empty' as const, reason: 'filtered' as const, ...choices }
+    return { kind: 'games' as const, accounts: found.scope.accounts, role, ...choices, games: own, ready: own.filter(isReady).map(toCompared) }
   }
 
   /** Games of the last year whose kills Riot may still have. spec: STAT-044.S6, STAT-044.S7 */
@@ -108,7 +111,7 @@ export function createStrengths({ store, riot, killLoad, select, clock }: Parts)
     async getStrengths(filters: Filters, of: ProfileChoice | null): Promise<StrengthsPage> {
       const found = await chosen(filters, of)
       if (found.kind === 'empty') return found
-      const { accounts, role, roles, games, ready } = found
+      const { accounts, role, roles, byQueue, games, ready } = found
       const measures = compareWithOpponents(ready, role)
       /** spec: STAT-041.S4 — only asked for when it is shown. */
       const allOfRole = async () => {
@@ -118,7 +121,8 @@ export function createStrengths({ store, riot, killLoad, select, clock }: Parts)
       }
       return {
         kind: 'numbers',
-        ...{ accounts, role, roles, measures },
+        ...{ accounts, role, roles, byQueue, measures },
+        mostPlayed: championsPlayed(games)[0]!.champion!,
         games: ready.length,
         waiting: games.length - ready.length,
         since: ready.at(-1)?.startedAt ?? null,

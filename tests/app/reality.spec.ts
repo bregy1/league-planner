@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import type { RealityNumber } from '../../src/core/reality'
 import { openStore } from '../../src/data/store'
 import type { GameOptions } from '../fakeRiot'
-import { addAccount, connect, dataFile, launch, newFolder, showStatistics, startFakeRiot, updated } from './helpers'
+import { addAccount, connect, dataFile, launch, newFolder, startFakeRiot, updated } from './helpers'
 import { seed, withGames } from './seed'
 import { cutOff, resize, showGerman } from './teamSeed'
 
@@ -90,9 +90,8 @@ test('@spec REAL-001.S5 it says how far it is, and the other pages can be used m
   await expect(button(page)).toBeFocused()
   await expect(button(page)).toHaveAttribute('aria-disabled', 'true')
   await page.keyboard.press('Enter')
-  await showStatistics(page)
-  await page.getByRole('navigation').getByRole('button', { name: 'Statistics' }).click()
-  await expect(page.getByRole('region', { name: 'Breakdown' })).toBeVisible()
+  await page.getByRole('navigation').getByRole('button', { name: 'Strengths' }).click()
+  await expect(page.getByRole('region', { name: 'Strengths and weaknesses' })).toBeVisible()
   await open(page)
   await expect(page.getByRole('progressbar')).toBeVisible()
   await expect(time(page).locator('.total')).toHaveText('10 days 10 hours', { timeout: 30_000 })

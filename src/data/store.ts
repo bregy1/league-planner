@@ -61,7 +61,6 @@ import {
   patchPair,
   poolEntry,
   publicLoad,
-  setting,
   sourceState,
   syncJob,
   synergyLoad,
@@ -282,9 +281,6 @@ export interface Store {
    * patch of the load and take the place of what was there for this patch.
    */
   savePublic(load: PublicLoad, answer: { values?: PublicValue[]; stats?: ChampionStat[]; tiers?: ChampionTier[] }, at: number): Promise<void>
-  /** What the player has chosen in the settings under this name. Null: nothing yet. spec: SET-021 */
-  setting(name: string): Promise<unknown>
-  saveSetting(name: string, value: unknown, at: number): Promise<void>
   sources(): Promise<SourceRecord[]>
   recordSuccess(source: SourceId, at: number, version?: string): Promise<void>
   recordError(source: SourceId, at: number, problem: Problem): Promise<void>
@@ -1468,14 +1464,6 @@ function createStore(sqlite: Database.Database): Store {
     async setCheck(check, on, at) {
       const set = { off: !on, updatedAt: at }
       writeFor([], () => db.insert(teamCheckState).values({ id: check, ...set }).onConflictDoUpdate({ target: teamCheckState.id, set }).run())
-    },
-    async setting(name) {
-      const row = db.select({ value: setting.value }).from(setting).where(eq(setting.id, name)).get()
-      return row ? (JSON.parse(row.value) as unknown) : null
-    },
-    async saveSetting(name, value, at) {
-      const set = { value: JSON.stringify(value), updatedAt: at }
-      writeFor([], () => db.insert(setting).values({ id: name, ...set }).onConflictDoUpdate({ target: setting.id, set }).run())
     },
     async publicLoads() {
       const { source, championId, role, askedAt, loadedAt, patch, games, missing, newerSince } = publicLoad
