@@ -303,6 +303,8 @@ export interface LanePlayer {
   captain?: boolean
   /** The highest first. */
   accounts: TeamAccount[]
+  /** When this player was looked at the last time, the oldest of their accounts. Null before that. spec: SCOUT-008.S6 */
+  lookedAt: number | null
   /** All loaded ranked games, and those in this role. */
   games: number
   gamesInRole: number

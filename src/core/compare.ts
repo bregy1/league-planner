@@ -314,6 +314,7 @@ function lanePlayer(side: PlayerSide, champions: CompareInput['champions']): Lan
     substitute,
     captain,
     accounts: player.accounts.toSorted((a, b) => height(b.rank) - height(a.rank)),
+    lookedAt: player.lookedAt,
     games: player.games.length,
     gamesInRole,
     few: stage !== 'mastery' && gamesInRole < FEW_IN_ROLE,

@@ -23,9 +23,38 @@ export function createRefresh({ store, sync, teamLoad, clock }: Parts) {
   let ticking: Promise<void> = Promise.resolve()
   /** How often the pages said what they show. Only the latest counts. */
   let shows = 0
+  /** What the pages show now, and the day for which it was noted as opened. */
+  let last = { teamIds: [] as string[], playerIds: [] as string[], day: '' }
+
+  /** Notes the accounts of these pages as opened today, and returns them. */
+  async function noteOpened(teamIds: string[], playerIds: string[]): Promise<string[]> {
+    const day = dayOf(clock.now())
+    last = { teamIds, playerIds, day }
+    const teams = await store.teams.list()
+    const players = teams.flatMap((team) =>
+      team.players.filter(({ id }) => teamIds.includes(team.id) || playerIds.includes(id)),
+    )
+    const accounts = new Map(
+      players.flatMap(({ me, accounts }) => (me ? [] : accounts.filter((each) => !isOwnShown(each)))).map((each) => [each.id, each]),
+    )
+    // spec: SCOUT-051.S4 — the own team is kept fresh anyway.
+    const own = new Set(
+      teams.filter(({ kind }) => kind === 'own').flatMap(({ players }) => players.flatMap(({ accounts }) => accounts.map(({ id }) => id))),
+    )
+    for (const account of accounts.values()) {
+      if (own.has(account.id)) continue
+      const next = openedOn(account, day)
+      if (next.openedOn === account.openedOn && next.followedUntil === account.followedUntil) continue
+      await store.noteOpened(account.id, next)
+    }
+    return [...accounts.keys()]
+  }
 
   /** Own accounts come first: the teams wait while they are looked at. spec: SCOUT-008.S5 */
   async function tick(): Promise<void> {
+    const { teamIds, playerIds, day } = last
+    // spec: SCOUT-051.S1 — a page that stays open over midnight is opened on the new day as well.
+    if (day !== dayOf(clock.now()) && teamIds.length + playerIds.length > 0) await noteOpened(teamIds, playerIds)
     if (await sync.wantsRun()) sync.start()
     if (await teamLoad.wantsRun()) teamLoad.start()
   }
@@ -51,25 +80,8 @@ export function createRefresh({ store, sync, teamLoad, clock }: Parts) {
      */
     async show(teamIds: string[], playerIds: string[]): Promise<void> {
       const request = ++shows
-      const teams = await store.teams.list()
-      const players = teams.flatMap((team) =>
-        team.players.filter(({ id }) => teamIds.includes(team.id) || playerIds.includes(id)),
-      )
-      const accounts = new Map(
-        players.flatMap(({ me, accounts }) => (me ? [] : accounts.filter((each) => !isOwnShown(each)))).map((each) => [each.id, each]),
-      )
-      // spec: SCOUT-051.S4 — the own team is kept fresh anyway.
-      const own = new Set(
-        teams.filter(({ kind }) => kind === 'own').flatMap(({ players }) => players.flatMap(({ accounts }) => accounts.map(({ id }) => id))),
-      )
-      const today = dayOf(clock.now())
-      for (const account of accounts.values()) {
-        if (own.has(account.id)) continue
-        const next = openedOn(account, today)
-        if (next.openedOn === account.openedOn && next.followedUntil === account.followedUntil) continue
-        await store.changeAccount(account.id, next, clock.now())
-      }
-      if (request === shows) await teamLoad.show([...accounts.keys()])
+      const accountIds = await noteOpened(teamIds, playerIds)
+      if (request === shows) await teamLoad.show(accountIds)
     },
   }
 }

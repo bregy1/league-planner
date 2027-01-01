@@ -163,6 +163,11 @@ export interface Store {
   allAccounts(): Promise<AccountRow[]>
   addAccount(values: { name: string; tag: string; region: RegionId; puuid: string }, at: number): Promise<string>
   changeAccount(id: string, change: AccountChange, at: number): Promise<void>
+  /**
+   * spec: SCOUT-051 — which days a page with this account was open. Leaves `updatedAt` as it is: that says when what is
+   * exchanged between PCs changed, and this is only about this one.
+   */
+  noteOpened(id: string, opened: { openedOn: string | null; followedUntil: string | null }): Promise<void>
   /** Puts an account at a position among those that are not removed. */
   moveAccount(id: string, position: number, at: number): Promise<void>
   selectAccounts(ids: string[], at: number): Promise<void>
@@ -958,6 +963,9 @@ function createStore(sqlite: Database.Database): Store {
         .values({ id, ...values, position: last + 1, selected: true, notFound: false, nameCheckedAt: at, updatedAt: at })
         .run()
       return id
+    },
+    async noteOpened(id, { openedOn, followedUntil }) {
+      writeFor([], () => db.update(account).set({ openedOn, followedUntil }).where(eq(account.id, id)).run())
     },
     async changeAccount(id, change, at) {
       const write = () => db.transaction((tx) => {

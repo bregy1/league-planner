@@ -76,7 +76,8 @@ export function createComparison({ store, sync, teamLoad, counterLoad, clock, sh
   }
 
   async function toCompare({ player, accounts, games, place, more }: Candidate): Promise<ComparePlayer> {
-    const looked = accounts.flatMap(({ checkedAt }) => checkedAt ?? [])
+    // One that Riot does not find has no games to be old. spec: SCOUT-008.S6
+    const looked = accounts.flatMap(({ notFound, checkedAt }) => (notFound ? [] : [checkedAt]))
     return {
       id: player.id,
       name: player.name,
@@ -87,7 +88,7 @@ export function createComparison({ store, sync, teamLoad, counterLoad, clock, sh
       games,
       mastery: await store.mastery(accounts.map(({ id }) => id)),
       loading: more,
-      lookedAt: looked.length > 0 && looked.length === accounts.length ? Math.min(...looked) : null,
+      lookedAt: looked.length > 0 && looked.every((at) => at !== null) ? Math.min(...looked) : null,
     }
   }
 

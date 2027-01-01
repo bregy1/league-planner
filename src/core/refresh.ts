@@ -6,6 +6,22 @@ const MINUTE = 60_000
 export const FRESH_FOR = 2 * 60 * MINUTE
 /** A look that failed for lack of a connection is tried again after this. spec: ACC-008.S8 */
 export const RETRY_AFTER = 5 * MINUTE
+/** A server error is tried again after `RETRY_AFTER` once; what fails for another reason of the app waits this long. */
+export const ERROR_PAUSE = 30 * MINUTE
+/** An automatic update takes the own accounts along that were looked at longer ago than this. spec: ACC-008.S2 */
+export const WITH_THE_OTHERS = 60 * MINUTE
+/** A time this far ahead is not a small difference of clocks: the clock was set back. */
+export const CLOCK_SLACK = 5 * MINUTE
+
+/** Something that waits: until when, and how long that was when it began. */
+export interface Pause {
+  until: number
+  span: number
+}
+export const pauseFor = (now: number, span: number): Pause => ({ until: now + span, span })
+/** Over as well when it ends further ahead than it was long, because then the clock was set back. */
+export const isPaused = (pause: Pause | null | undefined, now: number) => !!pause && now < pause.until && pause.until - now <= pause.span
+
 /** So many days an account is looked at by itself after it was opened on two days in a row. spec: A-343 */
 export const FOLLOWED_DAYS = 3
 
@@ -21,7 +37,8 @@ export const isFollowed = (followedUntil: string | null, now: number) => followe
 /** Whether an account is to be looked at by itself. `lookedAt` null: it never was. */
 export function isLookDue(lookedAt: number | null, { regularly, followedUntil }: Interest, now: number): boolean {
   if (!regularly && !isFollowed(followedUntil, now)) return false
-  if (lookedAt === null) return true
+  // A look from the future would otherwise hold back every further one.
+  if (lookedAt === null || lookedAt - now > CLOCK_SLACK) return true
   // spec: SCOUT-051.S4 — what is kept fresh anyway does not go by the days.
   return regularly ? now - lookedAt >= FRESH_FOR : dayOf(lookedAt) < dayOf(now)
 }
