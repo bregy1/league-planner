@@ -35,28 +35,31 @@ function placeSoon(page: HTMLElement | null) {
   due.add(page)
 }
 
-const sizes = new ResizeObserver((entries) => {
-  const pages = new Set<HTMLElement>()
-  for (const { target, borderBoxSize } of entries) {
-    const element = target as HTMLElement
-    if (heights.has(element)) heights.set(element, borderBoxSize[0]!.blockSize)
-    const page = pageOf(element)
-    if (page) pages.add(page)
-  }
-  pages.forEach(place)
-})
+let sizes: ResizeObserver | undefined
+/** Made with the first row, because tests read the pages without a window. */
+const observed = () =>
+  (sizes ??= new ResizeObserver((entries) => {
+    const pages = new Set<HTMLElement>()
+    for (const { target, borderBoxSize } of entries) {
+      const element = target as HTMLElement
+      if (heights.has(element)) heights.set(element, borderBoxSize[0]!.blockSize)
+      const page = pageOf(element)
+      if (page) pages.add(page)
+    }
+    pages.forEach(place)
+  }))
 
 /** The `ref` of a row that stays. Its place is in `--top`, and where the content begins in `--stays` of the page. */
 export function stays(row: HTMLElement | null) {
   if (!row) return
   const page = pageOf(row)
   heights.set(row, 0)
-  sizes.observe(row)
+  observed().observe(row)
   // In a low window fewer rows stay. spec: SET-033.S6
-  if (page) sizes.observe(page)
+  if (page) observed().observe(page)
   return () => {
     heights.delete(row)
-    sizes.unobserve(row)
+    observed().unobserve(row)
     placeSoon(page)
   }
 }

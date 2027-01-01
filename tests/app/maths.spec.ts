@@ -1,4 +1,4 @@
-// How the app works its numbers out (SCR-maths).
+// How the app works its numbers out (SCR-maths, the second section of SCR-docs).
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { PULL } from '../../src/core/pool'
 import { AHEAD } from '../../src/core/advice'
@@ -24,10 +24,11 @@ async function open(): Promise<{ app: ElectronApplication; page: Page }> {
   running = await launch(newFolder(), riot.url)
   await connect(running.page)
   riot.offline = true
-  await openTeamPage(running.page, 'Maths')
+  await openTeamPage(running.page, 'Docs')
+  await topic(running.page, 'pool').click()
   return running
 }
-const topic = (page: Page, id: (typeof TOPICS)[number]) => page.getByRole('group', { name: say('maths.topics') }).getByRole('button', { name: say(`maths.topic.${id}`), exact: true })
+const topic = (page: Page, id: (typeof TOPICS)[number]) => page.getByRole('group', { name: say('docs.topics') }).getByRole('button', { name: say(`maths.topic.${id}`), exact: true })
 const question = (page: Page, id: (typeof TOPICS)[number]) => page.getByRole('heading', { level: 2, name: say(`maths.question.${id}`), exact: true })
 
 test('@spec SET-018.S1 SET-018.S3 SET-018.S4 SET-018.S5 one topic at a time, chosen again, and each seen without scrolling', async () => {
@@ -36,7 +37,7 @@ test('@spec SET-018.S1 SET-018.S3 SET-018.S4 SET-018.S5 one topic at a time, cho
   for (const id of TOPICS) {
     await topic(page, id).click()
     await expect(question(page, id)).toBeVisible()
-    await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveCount(1)
+    await expect(page.locator('.topic').getByRole('heading', { level: 2 })).toHaveCount(1)
     await expect(page.locator('.steps tbody tr').first()).toBeVisible()
     // The question, the formula and the whole example are in the window.
     for (const part of [question(page, id), page.locator('.formulas'), page.locator('.steps tbody tr').last(), page.locator('.unknowns')]) {
@@ -49,7 +50,7 @@ test('@spec SET-018.S1 SET-018.S3 SET-018.S4 SET-018.S5 one topic at a time, cho
   }
   await topic(page, 'blind').click()
   await page.getByRole('navigation').getByRole('button', { name: 'Champion labels', exact: true }).click()
-  await page.getByRole('navigation').getByRole('button', { name: 'Maths', exact: true }).click()
+  await page.getByRole('navigation').getByRole('button', { name: 'Docs', exact: true }).click()
   await expect(question(page, 'blind')).toBeVisible()
   await expect(topic(page, 'blind')).toHaveAttribute('aria-pressed', 'true')
 })
@@ -91,10 +92,10 @@ test('@spec SET-018 SET-019 nothing is cut off in either size and either languag
     if (language === 'de') {
       await showGerman(page)
       await page.getByRole('group', { name: TEXTS.de['nav.area']! }).getByRole('button', { name: 'Team', exact: true }).click()
-      await page.getByRole('navigation').getByRole('button', { name: TEXTS.de['nav.maths']!, exact: true }).click()
+      await page.getByRole('navigation').getByRole('button', { name: TEXTS.de['nav.docs']!, exact: true }).click()
     }
     for (const id of TOPICS) {
-      await page.getByRole('group', { name: TEXTS[language]['maths.topics'] }).getByRole('button', { name: TEXTS[language][`maths.topic.${id}`], exact: true }).click()
+      await page.getByRole('group', { name: TEXTS[language]['docs.topics'] }).getByRole('button', { name: TEXTS[language][`maths.topic.${id}`], exact: true }).click()
       for (const [width, height] of [[960, 600], [1366, 768]] as const) {
         await resize(app, width, height)
         await expect.poll(() => cutOff(page), `${language} ${id} ${width}`).toEqual([])

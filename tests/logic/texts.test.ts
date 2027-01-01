@@ -16,6 +16,8 @@ import { PARTS as SYNERGY_PARTS } from '../../src/ui/synergies/view'
 import { EXAMPLES, FIXED, TOPICS } from '../../src/core/maths'
 import { DEATH_KINDS, STRENGTH_GROUPS, STRENGTH_MEASURES } from '../../src/core/strengths'
 import { UNKNOWNS } from '../../src/ui/maths/Topic'
+import { ITEMS, TUTORIALS } from '../../src/ui/docs/Tutorial'
+import { POINTS } from '../../src/ui/pages/About'
 import {
   MEASURE_NAMES,
   PERIODS,
@@ -176,7 +178,12 @@ it('@spec NFR-INTL-001 every text key that is put together while running exists'
     ...['losing', 'enemy-setup', 'their-prio', 'volatile', 'cc', 'carry'].map((why) => `jungle.why.${why}`),
     ...['our-best', 'our-losing', 'lanes'].map((what) => `win.unknown.${what}`),
     'nav.labels',
-    'nav.maths',
+    'nav.docs',
+    'nav.about',
+    ...Object.values(POINTS).flatMap((points) => points.map(({ id }) => `about.point.${id}`)),
+    ...TUTORIALS.flatMap((id) => [`docs.topic.${id}`, `docs.${id}.why`, ...ITEMS.flatMap((item) => [`docs.${id}.${item}.lead`, `docs.${id}.${item}.text`])]),
+    ...['key', 'ai', 'data', 'backup', 'teams'].map((place) => `docs.to.${place}`),
+    ...['tutorials', 'maths'].map((section) => `docs.${section}`),
     'nav.synergies',
     ...SYNERGY_PARTS.map((part) => `syn.part.${part}`),
     ...DUO_QUEUES.map((queue) => `syn.queue.${queue}`),
@@ -282,6 +289,11 @@ it('@spec DRAFT-008.S1 every fact has one part to stand out, in both languages',
 it('in German the percent sign has a space that never breaks, so it stays with its number', () => {
   const apart = Object.entries(de).filter(([, text]) => !text.startsWith('https://') && /[^\u00a0]%/.test(text))
   expect(apart).toEqual([])
+})
+
+it('@spec SET-032 no text has a long dash, and the German ones no sharp s', () => {
+  const docs = [en, de].flatMap((texts) => Object.entries(texts).filter(([key]) => /^(docs|about)\./.test(key)))
+  expect(docs.filter(([, text]) => /[\u2014\u00df]/.test(text))).toEqual([])
 })
 
 it('in German the decimals have a point, like the numbers in the tables', () => {

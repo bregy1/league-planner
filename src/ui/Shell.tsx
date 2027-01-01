@@ -12,11 +12,15 @@ import { wholeNumber } from './time'
 import { UpdateReady } from './Updates'
 
 /** spec: SCOUT-021 */
-export const TEAM_PAGES = ['teams', 'facts', 'synergies', 'matches', 'labels', 'maths'] as const
+export const TEAM_PAGES = ['teams', 'facts', 'synergies', 'matches', 'labels', 'docs', 'about'] as const
 export type TeamPage = (typeof TEAM_PAGES)[number]
 export type SoloPage = 'overview' | 'strengths' | 'pool' | 'counter' | 'blind' | 'reality'
 export type Page = SoloPage | TeamPage | 'settings'
 export type Area = 'solo' | 'team'
+/** These stand in the sidebar of both areas, and opening one leaves the area as it is. spec: SET-031.S4 */
+const LIBRARY: readonly Page[] = ['docs', 'about']
+/** The area that is in front once `page` is opened from `now`. The settings belong to both. */
+export const areaOf = (page: Page, now: Area): Area => (page === 'settings' || LIBRARY.includes(page) ? now : TEAM_PAGES.some((each) => each === page) ? 'team' : 'solo')
 
 /** The sidebar: the pages of each area, by group. */
 const GROUPS: Record<Area, { name: string; pages: readonly Page[] }[]> = {
@@ -24,10 +28,11 @@ const GROUPS: Record<Area, { name: string; pages: readonly Page[] }[]> = {
     { name: 'analyse', pages: ['overview', 'strengths'] },
     { name: 'champions', pages: ['pool', 'counter', 'blind'] },
     { name: 'me', pages: ['reality'] },
+    { name: 'library', pages: LIBRARY },
   ],
   team: [
     { name: 'prepare', pages: ['teams', 'facts', 'synergies', 'matches'] },
-    { name: 'library', pages: ['labels', 'maths'] },
+    { name: 'library', pages: ['labels', ...LIBRARY] },
   ],
 }
 

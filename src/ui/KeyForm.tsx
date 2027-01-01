@@ -9,10 +9,12 @@ interface Props {
   focus?: boolean
   onSaved?(): void
   onCancel?(): void
+  /** "Why a key?", which leads to the tutorial and back. spec: SET-032.S6 */
+  onWhy?(): void
 }
 
 /** spec: SET-002 */
-export function KeyForm({ focus = true, onSaved, onCancel }: Props) {
+export function KeyForm({ focus = true, onSaved, onCancel, onWhy }: Props) {
   const { t } = useTranslation()
   const id = useId()
   const [input, setInput] = useState('')
@@ -56,6 +58,11 @@ export function KeyForm({ focus = true, onSaved, onCancel }: Props) {
       <p className="hint" id={`${id}-hint`}>
         {t('setup.key.privacy')}
       </p>
+      {onWhy && (
+        <button type="button" className="textLink" onClick={onWhy}>
+          {t('docs.why')}
+        </button>
+      )}
       <p className="error" id={`${id}-error`} role="alert">
         {reason && t(`setup.key.${reason}`)}
       </p>

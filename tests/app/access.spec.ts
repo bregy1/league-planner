@@ -92,7 +92,7 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 every page works by key
     expect(reached.length, `${name}: ${reached}`).toBe(total)
     expect(reached.join(), name).not.toContain('NO FOCUS RING')
     for (const text of await page.locator('[data-state]').allTextContents()) {
-      expect(text, name).toMatch(/working|failing|not asked yet|^Sources okay$/)
+      expect(text, name).toMatch(/working|failing|not asked yet|^(All other s|S)ources okay$|^No valid Riot key, only stored data$/)
     }
   }
 
@@ -452,7 +452,7 @@ test('@spec SET-012.S1 SET-012.S2 SET-012.S3 every page says at its top where I 
   const { page, stop } = await withGames(Array.from({ length: 12 }, () => ({ championId: 103, role: 'MIDDLE' })))
   const main = page.getByRole('main')
   const side = page.getByRole('navigation')
-  await expect(side.locator('.nav')).toHaveCount(6)
+  await expect(side.locator('.nav')).toHaveCount(8)
   const marked = page.locator('[aria-current=page]')
   /** What is drawn, and in which colours. */
   const drawn = (place: Locator) =>
@@ -485,11 +485,13 @@ test('@spec SET-012.S1 SET-012.S2 SET-012.S3 every page says at its top where I 
   }
   const pages = Object.keys(seen)
   expect(pages).toEqual([
-    ...['Solo: Profile', 'Solo: Strengths', 'Solo: Champion pool', 'Solo: Counter pick', 'Solo: Blind pick', 'Solo: Reality check'],
-    ...['Team: Teams', 'Team: Face-off', 'Team: Synergies', 'Team: Matches', 'Team: Champion labels', 'Team: Maths', 'Settings: Settings'],
+    ...['Solo: Profile', 'Solo: Strengths', 'Solo: Champion pool', 'Solo: Counter pick', 'Solo: Blind pick', 'Solo: Reality check', 'Solo: Docs', 'Solo: About'],
+    ...['Team: Teams', 'Team: Face-off', 'Team: Synergies', 'Team: Matches', 'Team: Champion labels', 'Team: Docs', 'Team: About', 'Settings: Settings'],
   ])
   // Without any colour: no symbol twice.
-  expect(new Set(Object.values(seen).map(({ lines }) => lines)).size).toBe(pages.length)
+  // The library is in both areas, with the same symbol.
+  expect(new Set(Object.values(seen).map(({ lines }) => lines)).size).toBe(pages.length - 2)
+  expect(seen['Team: Docs']).toEqual(seen['Solo: Docs'])
   expect(seen['Solo: Champion pool']!.colour).not.toBe(seen['Solo: Counter pick']!.colour)
   expect(seen['Solo: Profile']!.colour).not.toBe(seen['Team: Face-off']!.colour)
 
