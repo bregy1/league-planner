@@ -8,7 +8,7 @@ import { parseRiotId } from '../core/rules'
 import { isDay, type TeamInput, type TeamKind, type TeamMatch } from '../core/team'
 import { removeAnalysesOf } from './ask'
 import { movePast, moveSeen, withRanks, type AccountRow } from './ranks'
-import { account, accountRank, fixture, mastery, match, matchCourse, matchPlayer, matchRaw, pastRank, rankSeen, syncJob, team, teamAccount, teamPlayer } from './schema'
+import { account, accountRank, fixture, mastery, match, matchCourse, matchKills, matchMeasure, matchPlayer, matchRaw, pastRank, rankSeen, syncJob, team, teamAccount, teamPlayer } from './schema'
 
 type Db = ReturnType<typeof drizzle>
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
@@ -111,7 +111,9 @@ export function createTeamStore(db: Db, changed: () => void, season: () => numbe
         .get()
       if (linked || listed) continue
       tx.delete(matchCourse).where(eq(matchCourse.matchId, matchId)).run()
+      tx.delete(matchKills).where(eq(matchKills.matchId, matchId)).run()
       tx.delete(matchRaw).where(eq(matchRaw.matchId, matchId)).run()
+      tx.delete(matchMeasure).where(inArray(matchMeasure.id, tx.select({ id: matchPlayer.id }).from(matchPlayer).where(eq(matchPlayer.matchId, matchId)))).run()
       tx.delete(matchPlayer).where(eq(matchPlayer.matchId, matchId)).run()
       tx.delete(match).where(eq(match.id, matchId)).run()
     }

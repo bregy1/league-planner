@@ -169,6 +169,13 @@
       "when": 1798713096587,
       "tag": "0023_feedback_round",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1798792408987,
+      "tag": "0024_strengths",
+      "breakpoints": true
     }
   ]
 }

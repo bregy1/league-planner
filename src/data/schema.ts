@@ -3,6 +3,7 @@ import { blob, check, index, integer, primaryKey, real, sqliteTable, text, uniqu
 import type { FixtureLeague, Result, Side } from '../core/fixture'
 import type { Outcome, RankQueue, Role } from '../core/match'
 import type { RegionId } from '../core/regions'
+import type { EarlyDeath } from '../core/strengths'
 import type { TeamKind } from '../core/team'
 import type { DamageKind, LabelChange } from '../core/traits'
 import type { Mark, PoolStatus, PublicSource } from '../core/types'
@@ -134,6 +135,8 @@ export const match = sqliteTable('match', {
   damageCounted: yesNo('damage_counted').default(false),
   /** spec: SCOUT-042 — the same for its lanes in `lane_stat`. */
   laneCounted: yesNo('lane_counted').default(false),
+  /** spec: STAT-039 — the same for both lane opponents of each role in `match_measure`. */
+  measured: yesNo('measured').default(false),
   /** spec: STAT-002 — played with a tournament code. Empty for a ranked game from before this was asked: it counts anyway. */
   tournament: integer('tournament', { mode: 'boolean' }),
 })
@@ -623,6 +626,49 @@ export const laneStat = sqliteTable(
   },
   (t) => [uniqueIndex('lane_stat_champion').on(t.championId, t.role)],
 )
+
+/**
+ * spec: STAT-039, STAT-040 — what Riot's answer says of the players who had a lane opponent in a counted game. The ID is the
+ * one of the player in `match_player`. A number that Riot did not send is empty, and never 0.
+ */
+export const matchMeasure = sqliteTable('match_measure', {
+  id: text('id')
+    .primaryKey()
+    .references(() => matchPlayer.id),
+  updatedAt: integer('updated_at').notNull(),
+  /** In the same table. */
+  opponentId: text('opponent_id').notNull(),
+  /** 1 or 0, Riot's own mark. */
+  laneWon: real('lane_won'),
+  earlyTakedowns: real('early_takedowns'),
+  cs10: real('cs_10'),
+  soloKills: real('solo_kills'),
+  cs: real('cs'),
+  vision: real('vision'),
+  controlWards: real('control_wards'),
+  wardsCleared: real('wards_cleared'),
+  deaths: real('deaths'),
+  killShare: real('kill_share'),
+})
+
+/** spec: STAT-044 — what is known of the early deaths of a match. Without a row nobody has looked yet. */
+export const matchKills = sqliteTable('match_kills', {
+  ...base,
+  matchId: text('match_id')
+    .notNull()
+    .unique()
+    .references(() => match.id),
+  /**
+   * `open`: the stored course has no kills. `wanted`: the player asked for them, and they are still to come. `gone`: Riot has
+   * none any more, or none that say who ganked.
+   */
+  state: text('state').$type<'open' | 'wanted' | 'known' | 'gone'>().notNull(),
+  tries: integer('tries').notNull().default(0),
+  /** Of all ten players. Only when they are known. */
+  early: text('early', { mode: 'json' }).$type<EarlyDeath[]>(),
+  /** All kills, compressed, when they came by themselves and the stored course has none (STAT-044.S6). */
+  body: blob('body', { mode: 'buffer' }),
+})
 
 /** spec: REAL-001 — the last result of the reality check. There is one row at most. */
 export const reality = sqliteTable('reality', {

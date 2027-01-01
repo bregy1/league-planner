@@ -73,6 +73,7 @@ import {
 import { counted, hasTournamentCode, isAside, listedAside, notAside } from './counted'
 import { pastRanks, replacePast, replaceRanks, seenRanks, withRanks, type AccountRow } from './ranks'
 import { createFixtureStore, type FixtureStore } from './fixtures'
+import { createStrengthStore, type StrengthStore } from './strengths'
 import { createAskStore, type AskStore } from './ask'
 import { createLaneStore, type LaneStore } from './laneCounters'
 import { createRealityStore, type RealityStore } from './reality'
@@ -135,9 +136,10 @@ export interface Store {
   ask: AskStore
   laneLeads: LaneStore
   reality: RealityStore
+  strengths: StrengthStore
   /**
-   * spec: DRAFT-016, SCOUT-042 — adds the damage and the lanes of so many stored matches that are not counted yet.
-   * Returns how many it went through.
+   * spec: DRAFT-016, SCOUT-042, STAT-039 — adds the damage, the lanes and the measures of so many stored matches that are not
+   * counted yet, and then looks for kills in so many stored courses. Returns how many it went through.
    */
   countDamage(limit: number, at: number, failed?: (error: unknown) => void): Promise<number>
   /** spec: ACC-015.S6, STAT-031.S4 — the level and the icon of every account that has matches from before the app kept them. */
@@ -682,7 +684,7 @@ function createStore(sqlite: Database.Database): Store {
   }
 
   /** A stored answer is read once, for all that is added up from it. */
-  function addUp(tx: Tx, raw: string, what: { damage: boolean; lanes: boolean }, at: number): void {
+  function addUp(tx: Tx, matchId: string, raw: string, what: { damage: boolean; lanes: boolean; measures: boolean }, at: number): void {
     let answer: unknown
     try {
       answer = JSON.parse(raw)
@@ -691,6 +693,7 @@ function createStore(sqlite: Database.Database): Store {
     }
     if (what.damage) addDamage(tx, answer, at)
     if (what.lanes) addLanes(tx, answer, at)
+    if (what.measures) strengths.measure(tx, matchId, answer, at)
   }
 
   /** spec: SCOUT-042 */
@@ -747,6 +750,7 @@ function createStore(sqlite: Database.Database): Store {
    */
   const lastValues = new Map<number, StoredValue[]>()
   let givenUp = false
+  const strengths = createStrengthStore(db, (change) => writeFor([], change), () => givenUp)
 
   function matchupValues(wanted: SQL | undefined): StoredValue[] {
     const { source, championId, role, opponentId, opponentRole, games, edge } = matchupStat
@@ -799,25 +803,26 @@ function createStore(sqlite: Database.Database): Store {
     ask: createAskStore(db, (change) => writeFor([], change)),
     laneLeads: createLaneStore(db, (change) => writeFor([], change)),
     reality: createRealityStore(db, (change) => writeFor([], change)),
+    strengths,
     async countDamage(limit, at, failed) {
       const waiting = db
-        .select({ id: match.id, outcome: match.outcome, body: matchRaw.body, damage: match.damageCounted, lanes: match.laneCounted })
+        .select({ id: match.id, outcome: match.outcome, body: matchRaw.body, damage: match.damageCounted, lanes: match.laneCounted, measured: match.measured })
         .from(match)
         .leftJoin(matchRaw, eq(matchRaw.matchId, match.id))
-        .where(or(eq(match.damageCounted, false), eq(match.laneCounted, false)))
+        .where(or(eq(match.damageCounted, false), eq(match.laneCounted, false), eq(match.measured, false)))
         .limit(limit)
         .all()
-      if (waiting.length === 0) return 0
+      if (waiting.length === 0) return strengths.readCourses(limit, at)
       writeFor([], () =>
         db.transaction((tx) => {
-          for (const { id, outcome, body, damage, lanes } of waiting) {
+          for (const { id, outcome, body, damage, lanes, measured } of waiting) {
             // A stored answer that cannot be unpacked is passed over, so that it never holds up the others.
             try {
-              if (outcome === 'finished' && body) addUp(tx, gunzipSync(body).toString('utf8'), { damage: !damage, lanes: !lanes }, at)
+              if (outcome === 'finished' && body) addUp(tx, id, gunzipSync(body).toString('utf8'), { damage: !damage, lanes: !lanes, measures: !measured }, at)
             } catch (error) {
               failed?.(error)
             }
-            tx.update(match).set({ damageCounted: true, laneCounted: true }).where(eq(match.id, id)).run()
+            tx.update(match).set({ damageCounted: true, laneCounted: true, measured: true }).where(eq(match.id, id)).run()
           }
         }),
       )
@@ -1108,8 +1113,7 @@ function createStore(sqlite: Database.Database): Store {
           const stored = tx.select({ id: match.id }).from(match).where(eq(match.riotId, riotId)).get()
           const matchId = stored?.id ?? randomUUID()
           if (!stored) {
-            tx.insert(match).values({ ...values, id: matchId, riotId, damageCounted: true, laneCounted: true, updatedAt: at }).run()
-            if (counts && values.outcome === 'finished') addUp(tx, raw, { damage: true, lanes: true }, at)
+            tx.insert(match).values({ ...values, id: matchId, riotId, damageCounted: true, laneCounted: true, measured: true, updatedAt: at }).run()
             tx.insert(matchRaw).values({ id: randomUUID(), matchId, body, updatedAt: at }).run()
             tx.insert(matchPlayer)
               .values(
@@ -1121,6 +1125,7 @@ function createStore(sqlite: Database.Database): Store {
                 })),
               )
               .run()
+            if (counts && values.outcome === 'finished') addUp(tx, matchId, raw, { damage: true, lanes: true, measures: true }, at)
           }
           link(tx, matchId, riotId, links, at)
           if (counts) noteLevels(tx, record.startedAt, links, () => players, at)
@@ -1172,6 +1177,7 @@ function createStore(sqlite: Database.Database): Store {
               .where(and(eq(matchPlayer.matchId, matchId), eq(matchPlayer.number, number)))
               .run()
           }
+          strengths.noteCourse(tx, matchId, course.kills, at)
         }),
       )
       renewGame(accountsIn(riotMatchId), riotMatchId)
