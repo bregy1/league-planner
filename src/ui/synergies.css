@@ -246,7 +246,7 @@
 .synergies .rules > li,
 .synergies .ruleForm,
 .synergies .checks > li,
-.synergies .foot {
+.synergies .panel .foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -271,7 +271,7 @@
 .synergies .checks li {
   justify-content: space-between;
 }
-.synergies .foot {
+.synergies .panel .foot {
   justify-content: space-between;
   border-bottom: 0;
 }

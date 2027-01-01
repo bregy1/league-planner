@@ -399,6 +399,8 @@ test('@spec SYN-004.S1 SYN-004.S2 SYN-004.S7 SYN-005.S1 SYN-005.S2 SYN-005.S4 SY
   // spec: SYN-004.S7
   await expect(page.getByText(say('syn.strength'))).toBeVisible()
   await expect(page.locator('.synergies').getByRole('button', { name: 'OP.GG', exact: true })).toBeVisible()
+  // One running text, not its pieces spread over the page.
+  await expect(page.locator('.synergies > .foot')).toHaveCSS('display', 'block')
   await shoot(app, page, 'en-answers')
   await fits(app, page)
 
