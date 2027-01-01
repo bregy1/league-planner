@@ -1,11 +1,11 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import Database from 'better-sqlite3'
 import { spawn } from 'node:child_process'
 import { chmodSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { openStore } from '../../src/data/store'
 import { addAccount, allFiles, connect, dataFile, enterKey, GOOD_KEY, launch, listen, newFolder, SECOND_KEY, startFakeRiot, updated, type Running } from './helpers'
-import { resize, shoot } from './teamSeed'
+import { shoot } from './teamSeed'
 
 let riot: Awaited<ReturnType<typeof startFakeRiot>>
 let folder: string
@@ -81,6 +81,11 @@ test('@spec SET-022.S1 SET-022.S4 an empty app says that the data is only on thi
   await expect(main).toContainText('stored only on this PC, not online')
 })
 
+/** A source in the list of the settings, and its cell "Last success". */
+const source = (page: Page, name: string) => page.getByRole('row', { name: new RegExp(`^${name} `) })
+const lastSuccess = (page: Page, name: string) => source(page, name).getByRole('cell').nth(1)
+const settings = (page: Page) => page.getByRole('contentinfo').getByRole('button', { name: 'Settings' }).click()
+
 test('@spec SET-002.S1 SET-001.S3 SET-005.S1 a good key leads to the overview, also after a restart', async () => {
   const first = await start()
   await enterKey(first.page, GOOD_KEY)
@@ -88,21 +93,27 @@ test('@spec SET-002.S1 SET-001.S3 SET-005.S1 a good key leads to the overview, a
   const status = first.page.getByRole('contentinfo')
   await expect(status).toContainText('Patch 16.24')
   await expect(status).toContainText('0 matches stored')
-  await expect(status).toContainText('Riot working, just now')
-  await expect(status).toContainText('Data Dragon working, just now')
+  await expect(status).toContainText('Sources okay')
+  // Past the question for the first account.
+  await first.page.keyboard.press('Escape')
+  await settings(first.page)
+  await expect(source(first.page, 'Riot')).toContainText(/working.*\d:\d\d/)
+  await expect(source(first.page, 'Data Dragon')).toContainText(/working.*\d:\d\d/)
   await first.app.close()
 
   const opened = openStore(dataFile(folder), 'drizzle')
   if (!opened.ok) throw new Error(opened.problem)
-  await opened.store.recordSuccess('riot', Date.now() - 5 * 60_000 - 5_000)
+  const before = Date.now() - 5 * 60_000 - 5_000
+  await opened.store.recordSuccess('riot', before)
   opened.store.close()
 
   const second = await start()
   await expect(second.page.getByRole('heading', { name: 'Profile' })).toBeVisible()
-  await expect(second.page.getByRole('contentinfo')).toContainText('Riot working, 5 min ago')
+  await expect(second.page.getByRole('contentinfo')).toContainText('Sources okay')
   await expect(second.page.getByRole('dialog')).toHaveCount(0)
   await second.page.getByRole('button', { name: 'Settings' }).click()
-  await expect(second.page.getByRole('contentinfo')).toContainText('Riot working, 5 min ago')
+  // The stored time, not one of this start: the app had nothing to ask Riot for.
+  await expect(lastSuccess(second.page, 'Riot')).toContainText(`:${String(new Date(before).getMinutes()).padStart(2, '0')}`)
 })
 
 test('@spec SET-002.S2 a rejected key is explained and the input stays', async () => {
@@ -122,7 +133,7 @@ test('@spec SET-002.S3 SET-005.S2 SET-005.S3 a fault at Riot stores nothing and 
   await expect(page.getByLabel('Riot key')).toHaveValue(GOOD_KEY)
   riot.down = false
   await page.getByRole('button', { name: 'Check and save' }).click()
-  await expect(page.getByRole('contentinfo')).toContainText('Riot working, just now')
+  await expect(page.getByRole('contentinfo')).toContainText('Sources okay')
   await expect(page.getByRole('dialog', { name: 'Add account' })).toBeVisible()
   await page.keyboard.press('Escape')
 
@@ -130,7 +141,7 @@ test('@spec SET-002.S3 SET-005.S2 SET-005.S3 a fault at Riot stores nothing and 
   riot.down = true
   await page.getByRole('button', { name: 'Replace' }).click()
   await enterKey(page, SECOND_KEY)
-  await expect(page.getByRole('contentinfo')).toContainText('Riot failing, fault at the source, just now, last success just now')
+  await expect(page.getByRole('contentinfo')).toContainText('Riot not working, all others okay')
   await expect(page.getByRole('row', { name: /^Riot/ })).toContainText(/failing.*\d:\d\d.*\d:\d\d.*fault at the source/)
   await expect(page.getByText('ends with 1111')).toBeVisible()
 })
@@ -143,24 +154,11 @@ test('@spec SET-005.S3 a source that was never asked says so', async () => {
   // The key survives, but the data file is new: nothing is known about Riot any more.
   for (const file of allFiles(folder)) if (file.includes('planner.sqlite')) rmSync(file)
   const second = await start()
-  await expect(second.page.getByRole('contentinfo')).toContainText('Riot not asked yet')
-})
-
-test('@spec SET-005.S4 on a small screen all sources fit into one line, and a wide one spells them out', async () => {
-  const { app, page } = await start()
-  await enterKey(page, GOOD_KEY)
-  await expect(page.getByRole('contentinfo')).toContainText('Riot working, just now')
-  await page.keyboard.press('Escape')
-  const how = page.locator('.source .how').first()
-  const width = async () => (await how.boundingBox())!.width
-  for (const [wide, seen] of [[1366, false], [1900, true]] as const) {
-    await resize(app, wide, 768)
-    await expect.poll(() => page.evaluate(() => innerWidth)).toBe(wide)
-    await expect(page.locator('.source')).toHaveCount(6)
-    expect(await width() > 20, String(wide)).toBe(seen)
-    expect((await page.getByRole('contentinfo').boundingBox())!.height, String(wide)).toBeLessThan(34)
-  }
-  await expect(page.locator('.source').first()).toHaveAttribute('title', 'Riot working, just now')
+  // Riot is not mentioned in the bar, and the settings say why there is nothing about it.
+  await expect(second.page.getByRole('contentinfo')).toContainText('Sources okay')
+  await expect(second.page.getByRole('contentinfo')).not.toContainText('Riot')
+  await second.page.getByRole('button', { name: 'Settings' }).click()
+  await expect(source(second.page, 'Riot')).toContainText('not asked yet')
 })
 
 test('@spec SET-002.S1 NFR-SEC-001.S2 SET-006.S1 the key can be replaced in the settings', async () => {

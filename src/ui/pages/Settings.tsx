@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useCopied } from '../useCopied'
 import { useTranslation } from 'react-i18next'
 import { LANGUAGES, type AppState, type Language, type SourceStatus, type UpdateState } from '../../core/types'
@@ -26,10 +26,13 @@ interface Props {
   backup: Extract<AppState, { kind: 'ready' }>['backup']
   /** A saved file was brought back from this page just now: the name of the file with the data of before. */
   restored: string | null
+  /** Opened by the entry of the sources in the status bar: their list is to be in view. spec: SET-005.S5 */
+  toSources: boolean
+  onAtSources(): void
 }
 
 /** SCR-settings. spec: SET-002, SET-005, SET-006, SET-009, SET-014, SET-017, SET-022, SET-024, SET-025, SET-026, SET-027, ASK-007 */
-export function Settings({ keyEnd, keyRejected, sources, storage, update, aiWriting, locale, backup, restored }: Props) {
+export function Settings({ keyEnd, keyRejected, sources, storage, update, aiWriting, locale, backup, restored, toSources, onAtSources }: Props) {
   const { t, i18n } = useTranslation()
   const [copied, copy] = useCopied()
   const [mode, setMode] = useState<'view' | 'replace' | 'saved'>('view')
@@ -47,6 +50,13 @@ export function Settings({ keyEnd, keyRejected, sources, storage, update, aiWrit
     setUnkept(false)
     window.api.setLanguage(language).catch(() => setUnkept(true))
   }
+  const sourcesHeading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    if (!toSources) return
+    sourcesHeading.current!.scrollIntoView({ block: 'start' })
+    sourcesHeading.current!.focus({ preventScroll: true })
+    onAtSources()
+  }, [toSources, onAtSources])
   const time = (at: number | null) => (at === null ? t('source.none') : dateTime(locale, at))
   return (
     <>
@@ -95,7 +105,9 @@ export function Settings({ keyEnd, keyRejected, sources, storage, update, aiWrit
       <OwnAiSettings />
       <section className="panel flush">
         <header>
-          <h2>{t('settings.sources.title')}</h2>
+          <h2 ref={sourcesHeading} tabIndex={-1} className="toView">
+            {t('settings.sources.title')}
+          </h2>
         </header>
         <Scroll rows={sources.length} label={t('settings.sources.title')}>
           <table>

@@ -1,14 +1,15 @@
 import { Fragment, type ReactNode, type Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { QueueName } from '../core/match'
-import type { Account, SourceStatus, Status, SyncState, UpdateState } from '../core/types'
+import type { Account, Fetching, Status, SyncState, UpdateState } from '../core/types'
 import { Accounts } from './Accounts'
+import { FetchingSign, useSteady } from './FetchingSign'
 import { KeyForm } from './KeyForm'
 import { PageSymbol } from './PageSymbol'
+import { SourcesEntry } from './SourcesEntry'
 import { SyncStatus } from './SyncStatus'
-import { ago, wholeNumber } from './time'
+import { wholeNumber } from './time'
 import { UpdateReady } from './Updates'
-import { useNow } from './useNow'
 
 /** spec: SCOUT-021 */
 export const TEAM_PAGES = ['teams', 'facts', 'synergies', 'matches', 'labels', 'maths'] as const
@@ -42,6 +43,10 @@ interface Props {
   /** The entry of the live match, above the pages of the area Team. spec: MATCH-013 */
   live: ReactNode
   status: Status
+  /** spec: SET-028 */
+  fetching: Fetching | null
+  /** The entry of the sources was clicked. spec: SET-005.S5 */
+  onSources(): void
   sync: SyncState
   update: UpdateState
   /** The own AI is answering. */
@@ -63,10 +68,12 @@ interface Props {
   children: ReactNode
 }
 
-/** SCR-shell. spec: SET-003, SET-005, SET-012, SCOUT-021, ASK-008 */
+/** SCR-shell. spec: SET-003, SET-005, SET-012, SET-028, SCOUT-021, ASK-008 */
 export function Shell(props: Props) {
-  const { page, inTab, onPage, area, onArea, live, status, sync, update, aiWriting, locale, accounts, queue, highlighted, keyRejected, onSelect, onAdd, notice, main, profileAccounts, children } = props
+  const { page, inTab, onPage, area, onArea, live, status, fetching, onSources, sync, update, aiWriting, locale, accounts, queue, highlighted, keyRejected, onSelect, onAdd, notice, main, profileAccounts, children } = props
   const { t } = useTranslation()
+  // Held here, because the sign changes its place with the progress it stands beside.
+  const shown = useSteady(fetching)
   const entry = (target: Page, className?: string) => (
     <button
       key={target}
@@ -115,13 +122,14 @@ export function Shell(props: Props) {
       </main>
       {notice}
       <footer className="status" aria-label={t('status.label')}>
-        <span>{status.patch ? t('status.patch', { patch: status.patch }) : t('status.patch.unknown')}</span>
-        <span>{t('status.matches', { count: status.storedMatches, n: wholeNumber(locale, status.storedMatches) })}</span>
-        {status.sources.map((source) => (
-          <SourceLine key={source.source} source={source} />
-        ))}
-        <SyncStatus sync={sync} locale={locale} />
-        <UpdateReady update={update} aiWriting={aiWriting} />
+        {/* Beside the buttons, not around them: they stay where they are when this takes two lines. spec: SET-028.S5 */}
+        <div className="statusFacts">
+          <span>{status.patch ? t('status.patch', { patch: status.patch }) : t('status.patch.unknown')}</span>
+          <span>{t('status.matches', { count: status.storedMatches, n: wholeNumber(locale, status.storedMatches) })}</span>
+          <SourcesEntry sources={status.sources} onOpen={onSources} />
+          <SyncStatus sync={sync} locale={locale} sign={shown && <FetchingSign shown={shown} locale={locale} />} />
+          <UpdateReady update={update} aiWriting={aiWriting} />
+        </div>
         <span className="statusLinks">
           <button type="button" disabled={sync.running} onClick={() => void window.api.update()}>
             {t('sync.start')}
@@ -130,26 +138,5 @@ export function Shell(props: Props) {
         </span>
       </footer>
     </div>
-  )
-}
-
-function SourceLine({ source }: { source: SourceStatus }) {
-  const { t } = useTranslation()
-  const now = useNow()
-  const at = source.state === 'failing' ? source.lastErrorAt : source.lastSuccessAt
-  const name = t(`source.${source.source}`)
-  const line = t(`source.line.${source.state}`, { reason: t(`problem.${source.lastError}`), ago: at === null ? '' : ago(t, at, now) })
-  // spec: SET-005.S4 — in a narrow window only the name of a source without a problem is seen.
-  return (
-    <span className="source" data-state={source.state} title={`${name} ${line}`}>
-      {name}
-      <span className="how">
-        {' '}
-        {line}
-        {source.state === 'failing' &&
-          source.lastSuccessAt !== null &&
-          t('source.line.lastSuccess', { ago: ago(t, source.lastSuccessAt, now) })}
-      </span>
-    </span>
   )
 }

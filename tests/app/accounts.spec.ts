@@ -40,7 +40,7 @@ async function startWith(names: string[], gamesEach = 0) {
   )
   const first = await start()
   await connect(first.page)
-  await expect(footer(first.page)).toContainText('Data Dragon working')
+  await expect(footer(first.page)).toContainText('Patch 16.24')
   await first.app.close()
   await seed(folder, riot, players, ids)
   const { app, page, output } = await start()
@@ -334,13 +334,13 @@ test('@spec SET-005.S2 SET-005.S4 the last error of a source is gone as soon as 
   const update = page.getByRole('button', { name: 'Update' })
   riot.down = true
   await update.click()
-  await expect(footer(page)).toContainText('Riot failing')
+  await expect(footer(page)).toContainText('Riot not working')
   await expect(riotRow).toContainText('fault at the source')
   riot.down = false
   await expect(update).toBeEnabled()
   await update.click()
-  await expect(footer(page)).toContainText('Riot working')
-  await expect(footer(page)).not.toContainText('failing')
+  await expect(footer(page)).toContainText('Sources okay')
+  await expect(footer(page)).not.toContainText('not working')
   await expect(riotRow.getByRole('cell').nth(2)).toHaveText('–')
   await expect(riotRow.getByRole('cell').nth(3)).toHaveText('–')
 })
@@ -535,11 +535,12 @@ test('@spec NFR-OFFL-001.S1 NFR-OFFL-001.S2 everything stored works without inte
 
   riot.offline = true
   const again = await start()
-  await expect(footer(again.page)).toContainText('Riot failing, cannot be reached')
+  await expect(footer(again.page)).toContainText('Riot not working')
   expect(await again.page.locator('.profile').textContent()).toBe(before)
   await expect(again.page.locator('span.portrait')).toHaveCount(0)
   await again.page.getByRole('button', { name: 'Settings' }).click()
   await expect(again.page.getByRole('heading', { name: 'Sources' })).toBeVisible()
+  await expect(again.page.getByRole('row', { name: /^Riot / })).toContainText('cannot be reached')
   await again.app.close()
 
   rmSync(join(folder, 'pictures'), { recursive: true })

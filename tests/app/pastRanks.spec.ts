@@ -59,7 +59,7 @@ test('@spec STAT-030.S1 STAT-030.S2 STAT-030.S3 STAT-030.S4 STAT-030.S5 STAT-030
   await expect(peak(page)).toContainText('Solo peak Diamond II, 61 LP')
   await expect(peak(page)).not.toContainText('Watching since')
   await expect(again(page)).toHaveCount(0)
-  await expect(footer(page)).toContainText('OP.GG working')
+  await expect(footer(page)).toContainText('Sources okay')
   expect(asked()).toEqual(['Birke#EUW'])
   await fits(app, page, 'past')
 
@@ -87,7 +87,7 @@ test('@spec STAT-030.S1 STAT-030.S2 STAT-030.S3 STAT-030.S4 STAT-030.S5 STAT-030
   await ticks(running.page).nth(1).check()
   await expect(past(running.page)).toContainText(say('profile.past.failed'))
   await expect(peak(running.page)).toContainText('Gold I, 3 LP')
-  await expect(footer(running.page)).toContainText('OP.GG failing')
+  await expect(footer(running.page)).toContainText('OP.GG not working')
   await fits(running.app, running.page, 'past-failed')
   riot.sources.profiles.set('Rowan#EUW', MANY.replace('"GRANDMASTER"', '"COPPER"'))
   riot.sources.profileFault = undefined

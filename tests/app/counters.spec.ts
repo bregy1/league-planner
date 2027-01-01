@@ -556,7 +556,8 @@ test('@spec CNTR-001.S1 CNTR-001.S4 CNTR-012.S1 the numbers arrive by themselves
   await expect(top).toContainText('public numbers: OP.GG only', { timeout: 15_000 })
   await expect(detail(page)).toContainText('OP.GG only')
   await expect(page.locator('.foot')).toContainText('Lolalytics, nothing loaded yet, failing right now')
-  await expect(page.getByRole('contentinfo')).toContainText(/OP\.GG working.*Lolalytics failing/)
+  // OP.GG works, so it is not named.
+  await expect(page.getByRole('contentinfo').locator('.sources')).toHaveText('Lolalytics not working, all others okay')
   // The list, and each of the three champions at both sources.
   await expect.poll(() => riot.sources.requests.length).toBe(7)
   for (const { text, headers } of riot.sources.requests) {
@@ -571,7 +572,7 @@ test('@spec CNTR-012 a page that moved stops no other one', async () => {
   riot.sources.fault = ({ site, champion }) => (site === 'lolalytics' && champion === AHRI ? { status: 302, headers: { location: '/lol/zed/build/?lane=middle' } } : undefined)
   const { page } = await open({ pairs: null })
   await expect.poll(() => riot.sources.asked('lolalytics').length, { timeout: 15_000 }).toBe(3)
-  await expect(page.getByRole('contentinfo')).toContainText('Lolalytics working')
+  await expect(page.getByRole('contentinfo')).toContainText('Sources okay')
   for (const [name, one] of [['Ahri', true], ['LeBlanc', false], ['Syndra', false]] as const) {
     await row(page, name).click()
     await expect(detail(page)).toContainText(`${name} into Zed`)
