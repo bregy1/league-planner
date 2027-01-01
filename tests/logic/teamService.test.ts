@@ -419,6 +419,7 @@ function sidebar() {
     pastLoad: world.pastLoad,
     normalLoad: world.normalLoad,
     locale: () => 'de-CH',
+    loaded: () => {},
   })
   return { service, calls, asked: () => latestVersion.mock.calls.length }
 }

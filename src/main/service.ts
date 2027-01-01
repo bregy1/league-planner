@@ -175,11 +175,13 @@ interface Parts {
   /** There is an activation code, so the others can look for what this app cannot ask Riot for. spec: TEAM-003.S3 */
   shares?(): boolean
   locale(): string
+  /** Something was loaded that the others may not have. spec: TEAM-011.S4 */
+  loaded(): void
   /** Called when something changed that the screens show. */
   changed(): void
 }
 
-export function createService({ store, keys, riot, sync, dataDragon, counterLoad, laneLoad, teamLoad, pastLoad, normalLoad, clock, shares, locale, changed }: Parts) {
+export function createService({ store, keys, riot, sync, dataDragon, counterLoad, laneLoad, teamLoad, pastLoad, normalLoad, clock, shares, locale, loaded, changed }: Parts) {
   const shownAccounts = async () => (await store.accounts()).filter(isOwnShown)
 
   const playerOf = async (id: string) => (await store.teams.list()).flatMap(({ players }) => players).find((player) => player.id === id)
@@ -213,6 +215,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
       if (matchId !== riotId) throw new SourceError('unexpected')
       await store.saveCourse(riotId, course, clock.now())
       await store.recordSuccess('riot', clock.now())
+      loaded()
       changed()
       return true
     } catch (error) {

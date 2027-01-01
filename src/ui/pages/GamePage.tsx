@@ -81,7 +81,7 @@ export function GamePage({ open, onOpen, from, name, onBack, of, accounts, statu
         </div>
       </div>
       {game && me ? (
-        <Shown key={answer.id} {...{ id: answer.id, game, me, locale }} attempt={pictureAttempt(status, sync)} />
+        <Shown key={answer.id} {...{ id: answer.id, game, me, accounts, locale }} attempt={pictureAttempt(status, sync)} />
       ) : (
         <section className="panel">
           <p>{t('game.unreadable')}</p>
@@ -125,7 +125,16 @@ function Views({ game }: { game: GameDetail }) {
   )
 }
 
-function Shown({ id, game, me, attempt, locale }: { id: string; game: GameDetail; me: GameDetail['players'][number]; attempt: string; locale: string }) {
+interface ShownProps {
+  id: string
+  game: GameDetail
+  me: GameDetail['players'][number]
+  accounts: Account[]
+  attempt: string
+  locale: string
+}
+
+function Shown({ id, game, me, accounts, attempt, locale }: ShownProps) {
   const kept = gameView.use()
   // spec: GAME-003.S6 — the value chosen in another game may not be in this copy.
   const chosen = isMissing(game, kept.value) ? { ...kept, value: 'gold' as const } : kept
@@ -135,7 +144,7 @@ function Shown({ id, game, me, attempt, locale }: { id: string; game: GameDetail
       {kept.view === 'teams' ? (
         <TeamsTable {...{ game, me, attempt, locale }} />
       ) : kept.view === 'time' ? (
-        <OverTime {...{ id, game, me, locale }} chosen={kept} onChoose={choose} />
+        <OverTime {...{ id, game, me, accounts, locale }} chosen={kept} onChoose={choose} />
       ) : (
         <div className="gd-body">
           <Values {...{ game, me }} value={chosen.value} onValue={(value) => choose({ value })} />

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { hasLanes, opponentOf, type GameDetail, type GamePlayer } from '../../core/game'
+import type { Account } from '../../core/types'
 import { highest, leadOver, minuteOf, MINUTE_VALUES, readings, scaleOf, SIDES_OF_LEAD, type Minutes, type Moment } from '../../core/minutes'
 import { decimal, wholeNumber } from '../time'
 import { useAnswer } from '../useAnswer'
@@ -12,19 +13,22 @@ interface Props {
   id: string
   game: GameDetail
   me: GamePlayer
+  /** They are new whenever something was loaded. */
+  accounts: Account[]
   chosen: GameView
   onChoose(change: Partial<GameView>): void
   locale: string
 }
 
 /** How the lead moved, minute by minute. Make it anew for another game. spec: GAME-005, GAME-006 */
-export function OverTime({ id, game, me, chosen, onChoose, locale }: Props) {
+export function OverTime({ id, game, me, accounts, chosen, onChoose, locale }: Props) {
   const { t } = useTranslation()
   const heading = useRef<HTMLHeadingElement>(null)
   const [asked, setAsked] = useState<Minutes | null>()
   const [asking, setAsking] = useState(false)
-  const stored = useAnswer(() => window.api.getMinutes(id), [id])
-  const minutes = asked === undefined ? stored : asked
+  // Also when the page was left and opened again before Riot answered. spec: GAME-006.S2
+  const stored = useAnswer(() => window.api.getMinutes(id), [id, accounts])
+  const minutes = asked === undefined || stored?.state === 'stored' ? stored : asked
   const pressed = useRef(false)
   useEffect(() => {
     // The button that had the keyboard is gone.
@@ -35,7 +39,8 @@ export function OverTime({ id, game, me, chosen, onChoose, locale }: Props) {
 
   async function ask() {
     setAsking(true)
-    const answer = await window.api.loadMinutes(id)
+    // The app core has written down what went wrong.
+    const answer = await window.api.loadMinutes(id).catch((): Minutes => ({ state: 'failed' }))
     pressed.current = true
     setAsked(answer)
     setAsking(false)

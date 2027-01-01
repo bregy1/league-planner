@@ -203,7 +203,7 @@ test('@spec GAME-003.S1 GAME-003.S2 GAME-003.S3 GAME-003.S4 GAME-003.S5 GAME-004
   await stop()
 })
 
-test('@spec GAME-001.S5 GAME-003.S3 GAME-003.S6 GAME-004.S2 GAME-004.S4 too few games, a mode without lanes, a copy with fewer numbers, and Arena', async () => {
+test('@spec GAME-001.S5 GAME-003.S3 GAME-003.S6 GAME-004.S2 GAME-004.S4 GAME-005.S2 too few games, a mode without lanes, a copy with fewer numbers, and Arena', async () => {
   test.setTimeout(100_000)
   const less = ten(12_000).map(({ totalDamageTaken: _taken, damageSelfMitigated: _blocked, timeCCingOthers: _control, ...rest }) => ({ ...rest, riotIdGameName: '' }))
   const { page, stop } = await withGames([
@@ -226,6 +226,13 @@ test('@spec GAME-001.S5 GAME-003.S3 GAME-003.S6 GAME-004.S2 GAME-004.S4 too few 
   await expect(button(page, 'game.order.lane')).toHaveCount(0)
   await expect(page.locator('.gd-usual')).toHaveCount(0)
   await expect(about(page)).toHaveText(say('game.click'))
+  // Nor is there a lane to compare over the minutes.
+  await button(page, 'game.view.time').click()
+  await expect(field(page)).toBeVisible()
+  await expect(page.getByRole('group', { name: say('game.lead.value'), exact: true })).toBeVisible()
+  await expect(page.getByRole('group', { name: say('game.lead.sides'), exact: true })).toHaveCount(0)
+  await expect(reading(page)).toContainText(say('game.own'))
+  await button(page, 'game.view.bars').click()
   await value(page, 'game.value.taken').click()
 
   // The next one has no such value.
@@ -334,6 +341,21 @@ test('@spec GAME-005.S1 GAME-005.S2 GAME-005.S3 GAME-005.S4 GAME-005.S5 the lead
   await expect(reading(page)).toContainText("+3'300")
   await expect(graph(page).locator('.gd-top.gd-us')).toHaveText("+4'400 at 24 min")
   await expect(graph(page).locator('.gd-top.gd-them')).toHaveText("-1'300 at 8 min")
+  // Our lead above zero, theirs below, each in its colour.
+  const middle = async (what: string) => {
+    const { y, height } = (await graph(page).locator(what).boundingBox())!
+    return y + height / 2
+  }
+  const zero = await middle('.gd-zero')
+  expect(await middle('.gd-top.gd-us > i')).toBeLessThan(zero - 50)
+  expect(await middle('.gd-top.gd-them > i')).toBeGreaterThan(zero + 10)
+  const { y: top, height } = (await field(page).boundingBox())!
+  const line = (100 * (zero - top)) / height
+  const parts = await graph(page).locator('.gd-field svg svg').evaluateAll((all) => all.map((part) => ({ side: part.getAttribute('class'), from: Number(part.getAttribute('y')), height: Number(part.getAttribute('height')) })))
+  expect(parts).toEqual([
+    { side: 'gd-us', from: 0, height: expect.closeTo(line, 0) },
+    { side: 'gd-them', from: expect.closeTo(line, 0), height: expect.closeTo(100 - line, 0) },
+  ])
   const table = graph(page).getByRole('table')
   await expect(table.getByRole('columnheader')).toHaveText([say('game.lead.minute'), '5', '10', '15', '20', '25', say('game.lead.end', { n: 30 })])
   const leads = table.getByRole('row').last().getByRole('cell')
@@ -412,5 +434,37 @@ test('@spec GAME-006.S1 GAME-006.S2 GAME-006.S4 GAME-006.S5 the minutes of an ol
   // The first one is still there.
   await button(page, 'game.newer').click()
   await expect(field(page)).toBeVisible()
+  await stop()
+})
+
+test('@spec GAME-006.S2 GAME-006.S5 the page is left before Riot answers, and a fault in the app itself', async () => {
+  const day = 24 * 3_600_000
+  const older = (days: number) => mid(12_000, { patch: '15.20', startedAt: Date.now() - days * day })
+  const { riot, app, page, stop } = await withGames([older(102), older(100), mid(13_000, { minutes: 14 })], undefined, { withGold: false })
+  await choosePeriod(page, 'all')
+  await expect(rows(page)).toHaveCount(3)
+  await rows(page).nth(1).locator('[data-column="score"]').click()
+  await pick(page, 'game.view', 'game.view.time')
+  riot.slow = 2_500
+  await button(page, 'game.minutes.load').click()
+  await expect(button(page, 'game.minutes.asking')).toBeDisabled()
+  await pick(page, 'game.view', 'game.view.teams')
+  await pick(page, 'game.view', 'game.view.time')
+  // It comes by itself, without another click.
+  await expect(button(page, 'game.minutes.load')).toBeVisible()
+  await expect(field(page)).toBeVisible({ timeout: 15_000 })
+  expect(riot.courseRequests()).toHaveLength(1)
+
+  riot.slow = 0
+  await button(page, 'game.older').click()
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('loadMinutes')
+    ipcMain.handle('loadMinutes', () => {
+      throw new Error('A fault made by the test')
+    })
+  })
+  await button(page, 'game.minutes.load').click()
+  await expect(page.getByText(say('game.minutes.failed'))).toBeVisible()
+  await expect(button(page, 'data.tryAgain')).toBeEnabled()
   await stop()
 })

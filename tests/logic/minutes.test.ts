@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { GAME_NUMBERS, type GameNumber, type NumbersOfGame } from '../../src/core/game'
 import { ROLES } from '../../src/core/match'
 import { highest, leadOver, minuteOf, readings, scaleOf, type Minutes, type Moment } from '../../src/core/minutes'
@@ -122,10 +122,13 @@ describe('the minutes of a stored game', () => {
     const { id, match } = await old()
     expect(await world.service.getMinutes(id)).toEqual({ state: 'open' })
     expect(world.riot.courseRequests()).toEqual([])
+    const news = vi.spyOn(world.exchange, 'hasNews')
     // Pressed twice, as after going to another game and back.
     const [first, second] = await Promise.all([world.service.loadMinutes(id), world.service.loadMinutes(id)])
     expect(first).toMatchObject({ state: 'stored' })
     expect(second).toEqual(first)
+    // The others get them with the next exchange.
+    expect(news).toHaveBeenCalledTimes(1)
     expect(await world.service.getMinutes(id)).toEqual(first)
     await world.service.loadMinutes(id)
     expect(world.riot.courseRequests()).toEqual([match])

@@ -334,7 +334,7 @@ function start() {
     const withoutKey = () => {
       if (!riot.canAsk()) finished()
     }
-    const own = createService({ store, keys, riot, sync, dataDragon: gameData, counterLoad, laneLoad, teamLoad, pastLoad, normalLoad, clock, shares, locale: () => app.getSystemLocale(), changed })
+    const own = createService({ store, keys, riot, sync, dataDragon: gameData, counterLoad, laneLoad, teamLoad, pastLoad, normalLoad, clock, shares, locale: () => app.getSystemLocale(), loaded, changed })
     const reconnect = own.reconnectAccount
     // spec: TEAM-001
     const sharing = createSharing({ store, codes, connect: sharedUrl ? connectTest(sharedUrl, net.fetch) : connectNeon, clock, version: app.getVersion(), adopt: own.adoptAccounts, changed })

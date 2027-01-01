@@ -195,7 +195,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
       clock,
       shares,
       locale: () => 'de-CH',
-      changed,
+      ...{ loaded, changed },
     })
     const strengths = createStrengths({ store, riot: client, killLoad, select: service.select, clock })
     const gaps = createGaps({ store, counterLoad, select: service.select, clock, shipped })
