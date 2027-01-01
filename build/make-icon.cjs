@@ -1,4 +1,4 @@
-// Draws build/icon.svg, and below 48 pixels build/icon-small.svg without the name, in all sizes that Windows asks for and puts them into build/icon.ico.
+// Draws build/icon.svg, and below 64 pixels build/icon-small.svg without the name, in all sizes that Windows asks for and puts them into build/icon.ico.
 // Run after a change of the drawing: npx electron build/make-icon.cjs
 const { app, BrowserWindow } = require('electron')
 const { readFileSync, writeFileSync } = require('node:fs')
@@ -25,7 +25,7 @@ app.whenReady().then(async () => {
     return ${JSON.stringify(SIZES)}.map((size) => {
       const canvas = document.createElement('canvas')
       canvas.width = canvas.height = size
-      canvas.getContext('2d').drawImage(size < 48 ? small : large, 0, 0, size, size)
+      canvas.getContext('2d').drawImage(size < 64 ? small : large, 0, 0, size, size)
       return canvas.toDataURL('image/png').split(',')[1]
     })
   })()`)
