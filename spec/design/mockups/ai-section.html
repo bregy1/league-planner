@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI section, mockup</title>
+<style>
+@font-face{font-family:'IBM Plex Sans';font-weight:400;src:url('../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2')}
+@font-face{font-family:'IBM Plex Sans';font-weight:500;src:url('../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-500-normal.woff2')}
+@font-face{font-family:'IBM Plex Sans';font-weight:600;src:url('../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2')}
+@font-face{font-family:'IBM Plex Mono';font-weight:500;src:url('../../../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2')}
+/* Shell and values as in the app (spec/design/tokens.md). No text under 12 px. All games, numbers and answers are invented. */
+:root {
+  --ground: #08090d; --frame: #0f1217; --panel: #14181f; --head: #262d39; --raise: #262c36; --line: #232a35; --line-strong: #4b5566;
+  --ink: #e9ebee; --ink-dim: #a9b2bf; --ink-mute: #8791a0; --accent: #2cc4a5; --active: #0f3f38; --ai: #e0b45c;
+  color-scheme: dark; font: 400 13px/1.5 'IBM Plex Sans', sans-serif; color: var(--ink); background: var(--ground);
+}
+* { box-sizing: border-box; }
+body, h1, h2, h3, p, ul, ol, pre { margin: 0; } ul, ol { padding: 0; list-style: none; }
+button { font: inherit; color: var(--ink); background: var(--raise); border: 1px solid var(--line-strong); border-radius: 3px; min-height: 28px; padding: 0 10px; cursor: pointer; }
+button:hover { border-color: #8791a0; } button:disabled { opacity: .45; cursor: default; }
+button.main { background: #14725f; border-color: #2cc4a5; font-weight: 600; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+small, .dim { font-size: 12px; color: var(--ink-dim); }
+.num { font: 500 12px/1.4 'IBM Plex Mono', monospace; }
+[hidden] { display: none !important; }
+
+.shell { display: grid; grid-template: 'side page' minmax(0, 1fr) 'status status' auto / 204px minmax(0, 1fr); height: 100vh; }
+.side { grid-area: side; display: flex; flex-direction: column; gap: 8px; padding: 8px 6px; background: var(--ground); border-right: 1px solid var(--line); }
+.box { padding: 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--frame); } .box.area { border-color: #1f7f6d; } .box.lib { margin-top: auto; }
+.box h2 { padding: 2px 8px; font-size: 12px; font-weight: 500; color: var(--ink-mute); }
+.areas { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 4px; } .areas button { color: var(--ink-dim); background: none; border-color: transparent; } .areas .on { background: #14514a; color: var(--ink); font-weight: 600; }
+.nav { display: block; width: 100%; text-align: start; background: none; border-color: transparent; color: var(--ink-dim); }
+.nav.on { background: var(--active); color: var(--ink); font-weight: 600; box-shadow: inset 3px 0 var(--accent); }
+.nav.sep { border-top: 1px solid var(--line); border-radius: 0; margin-top: 4px; }
+.status { grid-area: status; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 5px 14px; font-size: 12px; color: var(--ink-dim); background: var(--frame); border-top: 1px solid var(--line); }
+.status button { min-height: 24px; font-size: 12px; } .status [aria-pressed=true] { background: #3b4556; font-weight: 600; }
+
+.page { grid-area: page; display: grid; grid-template-rows: auto minmax(0, 1fr); min-width: 0; }
+.top { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 14px; background: linear-gradient(90deg, #0e3d37, #0b0a0f 55%); border-bottom: 2px solid var(--accent); }
+.top h1 { font-size: 20px; font-weight: 600; white-space: nowrap; } .top .end { margin-inline-start: auto; display: flex; gap: 6px; align-items: center; }
+
+/* Left the chats by day, right the chat that is open. */
+.ai { display: grid; grid-template-columns: 218px minmax(0, 1fr); min-height: 0; }
+.chats { display: flex; flex-direction: column; gap: 2px; padding: 10px 8px; overflow: auto; border-right: 1px solid var(--line); background: var(--frame); }
+.chats h2 { padding: 12px 8px 3px; font-size: 12px; font-weight: 500; color: var(--ink-mute); }
+.chats .chat { display: grid; width: 100%; min-height: 42px; padding: 4px 8px; text-align: start; background: none; border-color: transparent; line-height: 1.3; }
+.chats .chat:hover { background: #1a1f28; } .chats .chat span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chats .chat[aria-current] { background: var(--active); box-shadow: inset 3px 0 var(--accent); font-weight: 600; } .chats .chat small { font-weight: 400; }
+
+.talk { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-width: 0; min-height: 0; }
+.words { overflow: auto; padding: 16px 20px; } .words > * { max-width: 780px; margin-inline: auto; } .words > * + * { margin-top: 14px; }
+.mine { padding: 9px 14px; border-radius: 5px; background: #1f2734; }
+.theirs { padding: 4px 0 4px 14px; border-inline-start: 2px dashed var(--ai); } .theirs > * + * { margin-top: 8px; } .theirs ul { padding-inline-start: 16px; list-style: disc; } .theirs li + li { margin-top: 3px; }
+.by { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--ink-dim); } .by b { padding: 0 6px; border: 1px dashed var(--ai); border-radius: 3px; color: var(--ai); font-weight: 600; }
+.data { margin-top: 8px; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--panel); } .data summary { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: center; padding: 5px 10px; cursor: pointer; list-style: none; }
+.data summary::before { content: '▸'; color: var(--ink-mute); } .data[open] summary::before { content: '▾'; } .data summary .num { margin-inline-start: auto; color: var(--ink-dim); }
+.data pre { max-height: 230px; overflow: auto; padding: 8px 12px; border-top: 1px solid var(--line); font: 500 12px/1.5 'IBM Plex Mono', monospace; color: var(--ink-dim); white-space: pre-wrap; }
+.look { border-style: dashed; } .words .look { margin-top: 10px; }
+
+.ask { padding: 10px 20px 12px; border-top: 1px solid var(--line); background: var(--frame); } .ask > * { max-width: 780px; margin-inline: auto; }
+.ask textarea { display: block; width: 100%; height: 64px; resize: none; padding: 8px 10px; font: inherit; color: var(--ink); background: var(--ground); border: 1px solid var(--line-strong); border-radius: 4px; }
+.ask .foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding-top: 8px; } .ask .foot .end { margin-inline-start: auto; display: flex; gap: 6px; }
+.about { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .about button { background: #1a1f28; color: var(--ink-dim); } .about [aria-pressed=true] { background: #3b4556; color: var(--ink); font-weight: 600; }
+.start h2 { font-size: 15px; font-weight: 600; } .start .ideas { display: grid; gap: 4px; justify-items: start; margin-top: 8px; } .start .ideas button { min-height: 30px; text-align: start; background: #1a1f28; }
+.none { padding: 12px 14px; border-radius: 5px; background: var(--panel); } .none p + p { margin-top: 6px; } .none .row { display: flex; gap: 8px; margin-top: 10px; }
+
+/* The page of a game, only to show where the button stands. */
+.game { padding: 12px 14px; overflow: auto; } .tools { display: flex; gap: 6px; align-items: center; } .tools .end { margin-inline-start: auto; display: flex; gap: 6px; }
+.fake { margin-top: 12px; padding: 60px 20px; text-align: center; color: var(--ink-mute); border: 1px dashed var(--line-strong); border-radius: 5px; }
+.spark { color: var(--ai); }
+@media (max-width: 1100px) { .ai { grid-template-columns: 184px minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<div class="shell">
+<nav class="side" aria-label="Pages">
+  <div class="box area">
+    <div class="areas"><button class="on">Solo</button><button>Team</button></div>
+    <button class="nav" id="nav-profile">Profile</button><button class="nav">Strengths</button><button class="nav">Reality check</button>
+    <button class="nav sep">Champion pool</button><button class="nav">Counter pick</button><button class="nav">Blind pick</button>
+    <button class="nav sep" id="nav-ai"><span class="spark">✦</span> Ask AI</button>
+  </div>
+  <div class="box lib"><h2>Library</h2><button class="nav">Docs</button><button class="nav">About</button></div>
+</nav>
+
+<main class="page" id="page-game" hidden>
+  <header class="top"><button>← Back</button><h1><span style="color:#2cc4a5">Profile</span> › Ahri against Zed</h1><small>Loss · 4 / 7 / 6 · Solo · Mid · 27 min · today</small></header>
+  <div class="game">
+    <div class="tools"><button>Both teams</button><button>One value</button><button>Over time</button><span class="end"><button id="from-game"><span class="spark">✦</span> Ask AI</button><button>‹ Older</button><button disabled>Newer ›</button></span></div>
+    <p class="fake">The page of the game as it is today. New is only the button "Ask AI" at the top right.<br>The same button stands on the profile, on a team, on a match and on Face-off.</p>
+  </div>
+</main>
+
+<main class="page" id="page-ai">
+  <header class="top"><h1 id="title"></h1><span class="end"><small id="model">Claude Opus 5.6 · your key</small><button id="delete">Delete chat</button></span></header>
+  <div class="ai">
+    <nav class="chats" aria-label="Chats"><button class="main" id="new">New chat</button><div id="list"></div></nav>
+    <section class="talk"><div class="words" id="words"></div><form class="ask" id="ask"></form></section>
+  </div>
+</main>
+
+<footer class="status">Mockup, everything invented. Look at: <span id="states"></span></footer>
+</div>
+<script>
+const $ = (s) => document.querySelector(s)
+const DATA = {
+  game: { name: 'This game: Ahri against Zed, loss, 27 min', size: "2'900", text: `# One game, solo queue, patch 16.24, 27 minutes, lost
+Me: our Mid, Ahri, 4/7/6, 187 CS, 11'200 gold
+Lane opponent: their Mid, Zed, 11/3/5, 214 CS, 14'100 gold
+
+## Lead of our team in gold, by minute
+5: +300   10: +1'300   15: +2'100   18: +2'600   20: -400   25: -5'900   end: -8'300
+
+## My lane in gold
+5: +100   10: +400   15: -200   20: -1'900   end: -2'900
+
+## All ten (role, champion, score, gold, damage, vision)
+our Top    Ornn     2/5/7    9'800   13'200   18
+our Jungle Vi       5/8/8   10'400   11'900   24
+…
+## What is usual for me on Ahri Mid (20 games)
+gold per minute 428, deaths 4.1, vision 21` },
+  profile: { name: 'My profile: season, 3 accounts, 412 games', size: "4'100", text: `# Player, solo and flex queue, season 16
+412 games, 53% won, mostly Mid (71%) and Top (18%)
+
+## Champions (games, won, KDA, gold at 15)
+Ahri     84   57%   3.4   +210
+Syndra   61   51%   2.9   +340
+…
+## Strengths against the lane opponent
+ahead in: CS at 10, gold at 15
+behind in: deaths, vision` },
+  team: { name: 'Team: our five', size: "5'200", text: '# Our five\nour Top: Ornn 38 games 55% …' },
+  match: { name: 'Match on 16 January, best of 3', size: "9'300", text: '# Two teams before a match\n…' },
+}
+const IDEAS = {
+  game: ['Where did this game turn, and what was my part in it?', 'We were 2\'600 ahead at 18 minutes. What should we have done with it?', 'What was unusual for me in this game?'],
+  profile: ['What are the two things that cost me the most games?', 'Which champion should I drop, and why?', 'Make me a plan for the next 30 games.'],
+  team: ['How do we win with these five?', 'Who should get the counter pick?'],
+  match: ['How do they want to win, and how do we stop it?', 'Plan our first three picks as blue side.'],
+  nothing: ['What is a good answer to a lane bully as a scaling mid?'],
+}
+const KINDS = { nothing: 'Nothing', profile: 'My profile', game: 'A game', team: 'A team', match: 'A match' }
+const CHATS = [
+  ['Today', [['game', 'Ahri against Zed, loss', '21:40 · 2 questions']]],
+  ['Yesterday', [['profile', 'My plan for 30 games', '22:10 · 4 questions'], ['match', 'Match on 16 January', '19:05 · 6 questions']]],
+  ['28 December', [['team', 'Who gets the counter pick?', '20:31 · 1 question']]],
+]
+const data = (kind, open = false) => `<details class="data"${open ? ' open' : ''}><summary><span>${DATA[kind].name}</span><small>no names, nothing of OP.GG</small><span class="num">${DATA[kind].size} characters</span></summary><pre>${DATA[kind].text}</pre></details>`
+let state = 'chat', about = 'game', typed = ''
+
+const answers = `
+  <div class="mine">${IDEAS.game[0]}${data('game')}</div>
+  <div class="theirs">
+    <p class="by"><b>AI</b> Claude Opus 5.6 · 21:41</p>
+    <p>The game turned between 18 and 20 minutes: a lead of 2'600 became 400 behind in two minutes. One lost fight does not explain that much gold, so it was probably a fight and the Baron or two towers after it.</p>
+    <ul><li><strong>Your lane was even until 15</strong> and then fell 1'700 behind by 20. Zed got his kills in the side lane or in that fight, not in lane.</li>
+    <li><strong>Seven deaths against your usual 4.1.</strong> That is the one number of yours that is far off; gold per minute is close to normal.</li></ul>
+    <p>I do not see who was caught at 18 minutes. Do you remember whether you were in the side lane?</p>
+  </div>
+  <div class="mine">Yes, I was caught bot. Does that happen to me often on Ahri?</div>
+  <div class="theirs">
+    <details class="data look"><summary><span>The AI looked up: your last 20 games on Ahri</span><small>answered by this app</small><span class="num">1'150 characters</span></summary><pre>Ahri Mid, 20 games: deaths by minute\n0-10: 0.6   10-20: 1.9   20-30: 1.2   later: 0.4\nsolo deaths: 1.4 of 4.1</pre></details>
+    <p class="by"><b>AI</b> Claude Opus 5.6 · 21:44</p>
+    <p>Nearly half of your deaths on Ahri come between 10 and 20 minutes, and a third of all are alone. So yes, it is a pattern: after lane you stay for the next wave without vision. Push, then show on the map only when two of them are seen elsewhere.</p>
+  </div>`
+
+function draw() {
+  const isGame = state === 'game'
+  $('#page-game').hidden = !isGame; $('#page-ai').hidden = isGame
+  $('#nav-profile').classList.toggle('on', isGame); $('#nav-ai').classList.toggle('on', !isGame)
+  const isNew = state === 'new' || state === 'filled'
+  $('#title').textContent = state === 'chat' ? 'Ahri against Zed, loss' : 'New chat'
+  $('#delete').hidden = state !== 'chat'; $('#model').hidden = state === 'none'
+  $('#list').innerHTML = CHATS.map(([day, chats]) => `<h2>${day}</h2>${chats.map(([kind, name, when], i) => `<button class="chat"${state === 'chat' && day === 'Today' && i === 0 ? ' aria-current="true"' : ''} data-open><span>${name}</span><small>${KINDS[kind].replace('My p', 'P').replace('A ', '').replace(/^./, (c) => c.toUpperCase())} · ${when}</small></button>`).join('')}`).join('')
+  const pick = `<div class="about" role="group" aria-label="What is it about?">${Object.entries(KINDS).map(([kind, name]) => `<button type="button" data-about="${kind}" aria-pressed="${kind === about}">${name}</button>`).join('')}</div>`
+  const none = `<div class="none"><p><strong>No AI of your own is connected.</strong></p><p class="dim">With a key of Claude, OpenAI or a program on this PC you chat here. You pay the maker for it, the app costs nothing. Without one, copy the text and paste it into any AI.</p><div class="row"><button type="button" class="main">Connect in the settings</button><button type="button">How do I get a key?</button></div></div>`
+  $('#words').innerHTML = state === 'chat' ? answers : `<div class="start">${state === 'none' ? none + '<br>' : ''}<h2>What is it about?</h2><p class="dim">The app writes what it knows about it into the first question.</p><br>${pick}${about === 'nothing' ? '' : data(about, state === 'filled')}<br><h2>Questions</h2><div class="ideas">${IDEAS[about].map((idea) => `<button type="button" data-idea="${idea}">${idea}</button>`).join('')}</div></div>`
+  $('#ask').innerHTML = `<textarea aria-label="Your question" placeholder="${state === 'chat' ? 'Ask on …' : 'Your question, or take one from above'}">${typed}</textarea>
+    <div class="foot"><small>${state === 'chat' ? 'This chat so far: <span class="num">9\'800</span> tokens sent, <span class="num">620</span> received' : 'Nothing is sent before you press "Send".'}</small>
+    <span class="end"><button type="button">Copy text</button><button type="button" class="main"${state === 'none' ? ' disabled' : ''}>Send</button></span></div>`
+  $('#states').innerHTML = [['game', 'a game with the button'], ['filled', 'after the click'], ['chat', 'a chat'], ['new', 'a new chat'], ['none', 'without an own AI']].map(([key, name]) => `<button data-state="${key}" aria-pressed="${key === state}">${name}</button>`).join(' ')
+}
+function to(next, kind = about, text = '') { state = next; about = kind; typed = text; draw() }
+document.addEventListener('click', ({ target }) => {
+  const at = target.closest('button'); if (!at) return
+  if (at.dataset.state) return to(at.dataset.state, at.dataset.state === 'new' || at.dataset.state === 'none' ? 'profile' : 'game', at.dataset.state === 'filled' ? IDEAS.game[0] : '')
+  if (at.dataset.about) return to(state === 'none' ? 'none' : 'new', at.dataset.about)
+  if (at.dataset.idea) { typed = at.dataset.idea; draw(); return $('#ask textarea').focus() }
+  if (at.id === 'from-game') return to('filled', 'game', IDEAS.game[0])
+  if (at.id === 'new') return to('new', 'profile')
+  if (at.id === 'nav-ai' || 'open' in at.dataset) return to('chat', 'game')
+})
+draw()
+</script>
+</body>
+</html>
