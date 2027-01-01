@@ -9,13 +9,13 @@ None.
 ### STAT-040 Strength, weakness or even
 - **Status:** approved · **Priority:** MVP · **Since:** CR-0067
 - **Requirement:** THE SYSTEM SHALL call a measure a strength or a weakness only when its distance to the lane opponents is large enough and holds, and else say "even" or "few games".
-- **Rationale:** Tested on about 20,000 pairs of lane opponents: of the statements from 20 games in one role 87% were confirmed by the other games of the same player, from 40 games 88% (`notes/2026-12-31-strengths.md`). The distance has to be larger with fewer games, so there are fewer statements, not worse ones. The boss, 2027-01-01: "make the threshold 20 games".
+- **Rationale:** Tested on about 20,000 pairs of lane opponents: of the statements from 20 games in one role 87% were confirmed by the other games of the same player, from 40 games 88% (`notes/2026-12-31-strengths.md`). The distance has to be larger with fewer games, so there are fewer statements, not worse ones. Solo kills alone were confirmed in 68% from 20 games and in 81% from 40. The boss, 2027-01-01: "make the threshold 20 games", and then: "stick 40 with solo kills".
 - **Scenarios:**
   - **S1** Given the measures, then they are: lane clearly won, early takedowns, CS at 10, solo kills · CS per minute after 10 · vision score per minute, control wards, wards cleared · deaths, kill participation; in the groups Lane, Mid to late, Vision and Fights.
   - **S2** Given a role in which a measure says nothing, then it is not in the list: CS for support, solo kills for jungle and support.
-  - **S3** Given 20 games or more, when the average difference in one game is at least 0.15 of the usual spread of this role, is at least 2.5 times as large as its own uncertainty, and has the same sign with at least 0.10 when won and lost games count the same, then it is a strength or a weakness.
-  - **S4** Given 20 games or more and one of these is not met, then the measure is "even".
-  - **S5** Given fewer than 20 games with this measure, then it says "few games", with no verdict and no worth.
+  - **S3** Given 20 games or more, for solo kills 40, when the average difference in one game is at least 0.15 of the usual spread of this role, is at least 2.5 times as large as its own uncertainty, and has the same sign with at least 0.10 when won and lost games count the same, then it is a strength or a weakness.
+  - **S4** Given that many games and one of these is not met, then the measure is "even".
+  - **S5** Given fewer than 20 games with this measure, for solo kills fewer than 40, then it says "few games", with no verdict and no worth.
   - **S6** Given a measure, then its row has my average, theirs, where the difference lies with its likely range, what it is worth in win rate points, and the verdict as a word, not only as a colour.
   - **S7** Given fewer deaths than the opponents, then this is ahead, as everywhere a higher place is better.
   - **S8** Given the last 30 games and at least 30 before them, then a weakness says "better", "worse" or "no clear change" against the games before.
@@ -46,24 +46,8 @@ None.
   - **S5** Given the choice "From 20 games" or "All" at the head of the box, then it starts with the first one; "All" adds every champion played in this role, and the choice stays until the page is left.
   - **S6** Given no champion has 20 games, then the line above the table says so, and the choice is there all the same.
   - **S7** Given every champion has 20 games or more, then there is no choice, because it would change nothing.
+  - **S8** Given solo kills on a champion with 20 to 39 games, then its number stands there in grey without a verdict, and the line above the table speaks of champions with 40 games when solo kills are chosen.
 - **Depends on:** STAT-040
-
-### STAT-044 Ganked and solo killed
-- **Status:** approved · **Priority:** MVP · **Since:** CR-0067
-- **Requirement:** THE SYSTEM SHALL show on SCR-strengths how often the player dies before minute 15 to a kill with the enemy jungler and to one enemy alone, when, and in which half of the map, compared with the lane opponents.
-- **Rationale:** The boss, 2026-12-31: "you get ganked a lot", "you get solokilled a lot".
-- **Scenarios:**
-  - **S1** Given a death before 15:00, when the enemy jungler is the killer or helped, then it counts as ganked; when one enemy who is not the jungler killed without help, as solo killed; every other death counts as neither.
-  - **S2** Given a jungler as the player, then only "solo killed" is there, by anyone, and "ganked" is not.
-  - **S3** Given games with stored kills, then both have deaths per game, those of the lane opponents beside it, deaths per minute from 1 to 14, the share in the own and the enemy half, and the places of the newest 100 games on a map.
-  - **S4** Given 20 games or more with stored kills, then "more than the opponents", "fewer" or "even" follows the rule of STAT-040.S3, with the spread of the own games, because nobody has measured the usual one; it is never part of "Work on this first", because its worth is not known.
-  - **S5** Given games without stored kills, then the box says from how many of the games it is, and offers to load the others with their number and the time it takes.
-  - **S6** Given the button, then the kills of these games are asked from Riot, one request each, newest first, only games of the last year, with the lowest rank among all loading; it can be stopped, goes on after a restart, and nothing else of these games changes.
-  - **S7** Given Riot has no course of a game any more, then it is not asked for again, and the box does not offer it any longer; it says how many these are, together with those older than a year, and nothing else counts among them.
-  - **S8** Given the account is removed from the app, then its games that are still to come are not asked for any more, unless another account or a player of a team has them too.
-  - **S9** Given stored courses that the app has not gone through yet, then the box says that it is still counting, and neither offers them nor calls them gone.
-  - **S10** Given games that were asked for, when other loading goes first, also right after a start, then the box says that it is waiting, and never that it failed.
-- **Depends on:** ACC-012, ACC-014, ACC-018, STAT-039
 
 ### SCOUT-050 Strengths of the whole team
 - **Status:** approved · **Priority:** MVP · **Since:** CR-0067

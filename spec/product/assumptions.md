@@ -318,3 +318,4 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-352 | "Always ask me for the Riot key" belongs to the PC, not to the data, and is not part of a saved file | The key stays on the PC as well; the boss switches it on once | Small |
 | A-353 | Blocking a person keeps what they added to the shared database | It is mostly matches, which are the same whoever loaded them | Small: a second button |
 | A-354 | A lost activation code may at worst stop the shared database until the next month | No own server and no costs are wanted; every app keeps its own copy (ADR-0015) | Small: new project, new codes |
+| A-355 | "All" in the table of champions shows the numbers of few games in grey, without a verdict, also for solo kills | A word such as "weakness" from three games would be luck | Small |
