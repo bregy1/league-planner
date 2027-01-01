@@ -1,6 +1,6 @@
 # Tasks of CR-0085
 
-- [ ] **T01 The table `entry` with its rights and triggers** · postgres
+- [x] **T01 The table `entry` with its rights and triggers** · postgres
   - **Covers:** TEAM-007.S1 to S4, TEAM-013.S3
 - [ ] **T02 What changed here, sending it, taking what changed there** · backend, after T01
   - **Covers:** TEAM-007.S1 to S4, S7 to S9

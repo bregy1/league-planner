@@ -2,6 +2,7 @@
 // A step that has reached a real database is never changed; what comes later is a new step at the end.
 // To undo the first one: `drop schema ltp cascade`, then drop the logins and the group.
 // spec: TEAM-012, TEAM-013
+import { entryTable } from './entryTables'
 
 /** The group that holds all rights of the activation codes. */
 export const GROUP = 'ltp_code'
@@ -15,19 +16,20 @@ export interface Step {
 /** Every function has this, so that no path of a login decides what a name means. */
 const PATH = 'set search_path = pg_catalog, pg_temp'
 
-const trigger = (name: string, body: string, options = '') =>
+export const trigger = (name: string, body: string, options = '') =>
   `create function ltp.${name}() returns trigger language plpgsql ${options} ${PATH} as $$ begin ${body} return new; end $$`
 
-const before = (table: string, name: string, when: string, run: string) =>
+export const before = (table: string, name: string, when: string, run: string) =>
   `create trigger ${name} before ${when} on ltp.${table} for each row execute function ltp.${run}()`
 
 /**
  * Codes get rights only here. Deleting has none and no rule. Columns are named one by one: a right on a whole table
- * would also allow to lock it against all others.
+ * would also allow to lock it against all others. `own`: the column with the login whose rows they are. `only`: any other rule
+ * about what may be added and changed.
  */
-function rights(table: string, { add, change, own }: { add?: string; change?: string; own?: string } = {}): string[] {
+export function rights(table: string, { add, change, own, only }: { add?: string; change?: string; own?: string; only?: string } = {}): string[] {
   const rule = (operation: string, clause: string) => `create policy code_${operation} on ltp.${table} for ${operation} to ${GROUP} ${clause}`
-  const mine = own ? `${own} = session_user` : 'true'
+  const mine = own ? `${own} = session_user` : (only ?? 'true')
   return [
     `alter table ltp.${table} enable row level security`,
     `grant select on ltp.${table} to ${GROUP}`,
@@ -38,12 +40,12 @@ function rights(table: string, { add, change, own }: { add?: string; change?: st
 }
 
 /** Written by the triggers only. `changed` is the transaction, which the exchange asks by. */
-const STAMPS = `
+export const STAMPS = `
   written_by text not null,
   written_at timestamptz not null,
   changed xid8 not null`
 
-const stamped = (table: string) => before(table, 'z_stamp', 'insert or update', 'stamp')
+export const stamped = (table: string) => before(table, 'z_stamp', 'insert or update', 'stamp')
 
 /**
  * So many connections a login may have: two for an app, two PCs, and some to spare. Without a limit one code could take all
@@ -346,4 +348,8 @@ const FIRST: string[] = [
   UNBLOCK,
 ]
 
-export const STEPS: Step[] = [{ oldestApp: 1, statements: FIRST }]
+export const STEPS: Step[] = [
+  { oldestApp: 1, statements: FIRST },
+  // An app that only knows the matches can still give and take those.
+  { oldestApp: 1, statements: entryTable() },
+]
