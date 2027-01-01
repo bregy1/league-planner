@@ -416,7 +416,7 @@
   "counter.noEnemy": "In dieser Rolle hast du noch keinen Gegner auf der Lane getroffen. Gib oben den Champion ein, den der Gegner nimmt.",
   "counter.taken": "{{name}} ist dein einziger Champion für diese Rolle, und der Gegner hat ihn genommen.",
   "counter.nobody.title": "Niemand für diese Rolle: {{role}}",
-  "counter.nobody": "Hier zählen nur Champions mit dem Status Main, Gespielt oder Lernen, jeder in seiner Hauptrolle. Den Status wählst du im Champion-Pool.",
+  "counter.nobody": "Hier stehen nur Champions mit dem Status Main, Gespielt, Lernen oder «Liegt mir nicht», jeder in seiner Hauptrolle. Den Status wählst du im Champion-Pool.",
   "counter.nobody.open": "Champion-Pool öffnen",
   "counter.best.first": "am höchsten",
   "counter.best.tie": "gleichauf mit {{name}}",

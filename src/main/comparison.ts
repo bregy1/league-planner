@@ -209,7 +209,7 @@ export function createComparison({ store, sync, teamLoad, counterLoad, clock, sh
       }
     },
 
-    /** spec: SCOUT-025, SCOUT-027 to SCOUT-030, SCOUT-033, SCOUT-034, DRAFT-008 */
+    /** spec: SCOUT-025, SCOUT-027 to SCOUT-030, SCOUT-033, SCOUT-034, DRAFT-008, POOL-012 */
     async getAnalysis(teamIds: string[], lineupIds: string[], ownResults: boolean): Promise<AnalysisPage | null> {
       const { own, enemies } = await teamsNow()
       const wanted = new Set(teamIds)
@@ -222,7 +222,9 @@ export function createComparison({ store, sync, teamLoad, counterLoad, clock, sh
       for (const team of shown) teams.push(await seated(team, load, new Set(lineupIds)))
 
       const players = teams.flatMap(({ playing }) => playing.map(({ player }) => player))
-      const analysis = analyse({ teams, traits: await abilities(), ownResults, ...(await knownAbout(players)) })
+      // spec: POOL-012.S6 — as on Counter pick, what is parked still counts.
+      const held = heldBack(await store.poolEntries(), ['bad'])
+      const analysis = analyse({ teams, traits: await abilities(), ownResults, held, ...(await knownAbout(players)) })
       const { lanes } = analysis
       const [us, them] = (['us', 'them'] as const).map((side) => teams.find((_, i) => analysis.teams[i]!.side === side))
       const theirs = new Set(lanes.flatMap((lane) => lane.theirs.map(({ champion }) => champion.id)))

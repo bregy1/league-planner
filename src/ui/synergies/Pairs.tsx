@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { PAGE, type ChosenPair } from '../../core/synergy'
 import { Choice } from '../Choice'
+import { HeldMark } from '../HeldMark'
 import { decimal, wholeNumber } from '../time'
 import { useAnswer } from '../useAnswer'
 import { WinRate } from '../WinRate'
@@ -151,9 +152,11 @@ function Chosen({ pair, view, onView, locale, attempt }: Shared & { pair: Chosen
                     <span className="hint">{t('syn.who.nobody')}</span>
                   </li>,
                 ]
-              : pair.players[place]!.map(({ name, games, wins }) => (
+              : pair.players[place]!.map(({ name, games, wins, held }) => (
                   <li key={`${champion.id} ${name}`}>
-                    <span>{t('syn.who.one', { name, champion: champion.name })}</span>
+                    <span>
+                      {t('syn.who.one', { name, champion: champion.name })} <HeldMark held={held} />
+                    </span>
                     {games === 0 ? (
                       <span className="hint">{t('syn.who.not')}</span>
                     ) : (

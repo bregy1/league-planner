@@ -5,7 +5,7 @@ import { round, type ComparePlayer } from '../../src/core/compare'
 import { ROLES, type Role } from '../../src/core/match'
 import type { Game } from '../../src/core/stats'
 import type { Trait } from '../../src/core/traits'
-import { beside, champions, named, NOW, person, record, strengthOf, value } from './sides'
+import { badAt, beside, champions, named, NOW, person, record, strengthOf, value } from './sides'
 
 type Team = Partial<Record<Role, ComparePlayer>>
 interface Setting {
@@ -21,6 +21,8 @@ interface Setting {
   /** Known, and good at nothing. */
   plain?: string[]
   ownResults?: boolean
+  /** What the player of the app is bad at. */
+  bad?: string[]
 }
 
 const teamOf = (own: boolean, team: Team, bench: ComparePlayer[] = []): TeamToAnalyse => ({
@@ -45,6 +47,7 @@ const run = (setting: Setting): Analysis =>
     teams: [teamOf(!setting.enemies, setting.first), ...(setting.second ? [teamOf(false, setting.second, setting.bench)] : [])],
     traits: traitsBy(setting.can ?? {}, setting.plain ?? []),
     ownResults: setting.ownResults ?? true,
+    held: badAt(setting.bad ?? []),
   })
 
 const names = (list: { name: string }[]) => list.map(({ name }) => name)
@@ -283,6 +286,71 @@ describe('pairs that work', () => {
   it('@spec SCOUT-030.S2 no pair with ten games', () => {
     const [a, b] = together('Jinx', 'Lulu', 9, 9)
     expect(run({ first: { BOTTOM: person('A', a), UTILITY: person('B', b) } }).teams[0]!.pairs).toEqual([])
+  })
+})
+
+describe('a champion the player of the app is bad at', () => {
+  const first = { TOP: person('A', [...record('Jax', 40, 28), ...record('Ornn', 20, 11), ...record('Shen', 20, 9), ...record('Kled', 6, 3)], { me: true }) }
+  const second = { TOP: person('X', [...half('Fiora', 40), ...half('Gnar', 30)]) }
+  const matchups: Setting['matchups'] = [['TOP', 'Jax', 'Fiora', 5], ['TOP', 'Jax', 'Gnar', 4], ['TOP', 'Ornn', 'Fiora', 3], ['TOP', 'Ornn', 'Gnar', 1], ['TOP', 'Shen', 'Gnar', 2.5]]
+  const setting: Setting = { first, second, matchups }
+
+  it('@spec POOL-012.S6 it stays in the list of the player, last and with its status, and nothing there recommends it', () => {
+    const [before, after] = [run(setting), run({ ...setting, bad: ['Jax'] })]
+    expect(names(poolIn(before, 0).champions.map(({ champion }) => champion))).toEqual(['Jax', 'Ornn', 'Shen', 'Kled'])
+    expect(playable(before, 'Jax')).toMatchObject({ word: 'blind', answers: [{ name: 'Fiora' }, { name: 'Gnar' }] })
+    expect(playable(before, 'Jax').reasons.map(({ kind }) => kind)).toContain('good')
+    expect(poolIn(after, 0).champions.map(({ champion, held }) => [champion.name, held])).toEqual([['Ornn', undefined], ['Shen', undefined], ['Kled', undefined], ['Jax', 'bad']])
+    // The numbers stay, the words that say to take it go.
+    const { value, blind, games } = playable(before, 'Jax')
+    expect(playable(after, 'Jax')).toMatchObject({ value, blind, games, word: null, answers: [] })
+    expect(playable(after, 'Jax').reasons.map(({ kind }) => kind)).not.toContain('good')
+    for (const name of ['Ornn', 'Shen', 'Kled']) expect(playable(after, name), name).toEqual(playable(before, name))
+    expect(after.teams[0]!.blind.map(({ champion, held }) => [champion.name, held]).toSorted()).toEqual([['Jax', 'bad'], ['Ornn', undefined], ['Shen', undefined]])
+  })
+
+  it('@spec POOL-012.S6 their champions are not measured by what I could answer with it', () => {
+    const theirs: Setting = { ...setting, matchups: [['TOP', 'Fiora', 'Jax', -5], ['TOP', 'Fiora', 'Ornn', -3], ['TOP', 'Gnar', 'Jax', 4], ['TOP', 'Gnar', 'Shen', 3]] }
+    const said = (bad: string[]) => poolIn(run({ ...theirs, bad }), 1).champions.map(({ champion, answers, reasons }) => [champion.name, names(answers), reasons.flatMap((reason) => ('enemies' in reason ? names(reason.enemies) : []))])
+    expect(said([])).toEqual(expect.arrayContaining([['Gnar', ['Jax', 'Shen'], ['Jax', 'Shen']], ['Fiora', [], ['Jax']]]))
+    expect(said(['Jax'])).toEqual(expect.arrayContaining([['Gnar', ['Shen'], ['Shen']], ['Fiora', [], ['Ornn']]]))
+  })
+
+  it('@spec POOL-012.S6 the lane is about the best of the others', () => {
+    const [before, after] = [edge(run(setting), 'TOP'), edge(run({ ...setting, bad: ['Jax'] }), 'TOP')]
+    expect(before.best[0]!.name).toBe('Jax')
+    expect(after.best).toMatchObject([{ name: 'Ornn' }, { name: before.best[1]!.name }])
+    expect(after.points).toBeLessThan(before.points!)
+    expect(edge(run({ ...setting, bad: ['Jax', 'Ornn', 'Shen'] }), 'TOP')).toMatchObject({ points: null, best: [null, expect.any(Object)] })
+  })
+
+  it('@spec POOL-012.S6 no pair of the team is shown with it, but one with the same champion of somebody else', () => {
+    const [often, seldom] = [record('Jinx', 30, 20, 'BOTTOM'), record('Ashe', 20, 12, 'BOTTOM')]
+    const two = { BOTTOM: person('A', [...often, ...seldom], { me: true }), UTILITY: person('B', [...beside(often, 'Lulu', 'UTILITY'), ...beside(seldom, 'Lulu', 'UTILITY')]) }
+    const pairs = (...bad: string[]) => run({ first: two, bad }).teams[0]!.pairs.map(({ champions }) => names(champions).join(' '))
+    expect(pairs()).toEqual(['Jinx Lulu', 'Ashe Lulu'])
+    expect(pairs('Jinx', 'Lulu')).toEqual(['Ashe Lulu'])
+  })
+
+  it('@spec POOL-012.S6 the facts and the lists behind them know it, also for the own team alone', () => {
+    const found = run({ ...setting, bad: ['Jax'] })
+    expect(found.lanes[0]!.ours.flatMap(({ champion, held }) => (held ? [[champion.name, held]] : []))).toEqual([['Jax', 'bad']])
+    expect(found.lanes[0]!.theirs.every(({ answers }) => answers.every(({ champion, held }) => (champion.name === 'Jax') === (held === 'bad')))).toBe(true)
+    const said = (page: Analysis) => page.facts.flatMap(({ facts }) => facts.flatMap(({ ours, champions, about }) => names([...ours, ...(about === 'us' ? champions : [])])))
+    expect(said(run(setting))).toContain('Jax')
+    expect(said(found)).not.toContain('Jax')
+    expect(said(run({ first }))).toContain('Jax')
+    expect(said(run({ first, bad: ['Jax'] }))).not.toContain('Jax')
+  })
+
+  it('@spec POOL-012.S6 @spec POOL-012.S5 the marks count for nobody else, and taken back everything is as before', () => {
+    const other = { ...setting, first: { TOP: { ...first.TOP, me: false } } }
+    expect(run({ ...other, bad: ['Jax'] })).toEqual(run(other))
+    expect(run({ ...setting, bad: ['Fiora', 'Gnar'] }).teams[1]).toEqual(run(setting).teams[1])
+    // Two enemies: nobody there is the player of the app.
+    const enemies: Setting = { ...setting, first: { TOP: { ...first.TOP, me: false } }, enemies: true }
+    expect(run({ ...enemies, bad: ['Jax'] })).toEqual(run(enemies))
+    expect(run({ ...setting, bad: [] })).toEqual(run(setting))
   })
 })
 

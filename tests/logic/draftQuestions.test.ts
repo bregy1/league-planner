@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { I18nextProvider } from 'react-i18next'
 import { adviseDraft } from '../../src/core/advice'
 import { compareTeams, type ComparePlayer } from '../../src/core/compare'
-import { firstPicks, helpAgainst, leftOf, pairsOf, playedTogether, QUESTIONS, withHeld, type Question } from '../../src/core/draft'
+import { firstPicks, helpAgainst, leftOf, pairsOf, playedTogether, QUESTIONS, thinOf, withHeld, type Question } from '../../src/core/draft'
 import type { Entry, Fixture, FixtureGame, Side } from '../../src/core/fixture'
 import { laningOf } from '../../src/core/laning'
 import { ROLES, type Role } from '../../src/core/match'
@@ -166,6 +166,29 @@ describe('champions the player of the app does not want', () => {
     expect(top.champions.map(({ name }) => name)).toEqual(['Ornn', 'Jax'])
     expect(listed(top.held!)).toEqual(['Gnar bad'])
     expect(short('left')).toBe(t('draft.short.left', { name: 'Ana', n: '2' }))
+  })
+
+  it('@spec DRAFT-022.S1 it answers nothing of theirs, so what only it is good against is a gap', () => {
+    const answered = (held?: Setting['held'], log?: Entry[]) => {
+      const { page, advice } = draftOf({ ...setting, matchups: [['TOP', 'Gnar', 'Darius', 5], ['TOP', 'Ornn', 'Darius', -1], ['TOP', 'Ornn', 'Garen', 3]], held, log })
+      return thinOf(withPicks(page, advice)).find(({ role }) => role === 'TOP')!.answered
+    }
+    // Darius is three quarters of their games, Garen the rest.
+    expect(answered()).toBe(1)
+    for (const held of ['bad', 'parked'] as const) expect(answered({ Gnar: held }), held).toBe(0.25)
+    // Not "unknown": it is known that nothing else is good.
+    expect(answered({ Gnar: 'bad', Ornn: 'bad', Jax: 'bad' })).toBe(0)
+    // Once it is picked, it answers nobody any more, wanted or not. spec: DRAFT-022.S4
+    const log = [pick('us', 'Gnar')]
+    expect(answered({ Gnar: 'bad' }, log)).toBe(answered(undefined, log))
+  })
+
+  it('@spec DRAFT-022.S1 which answers are close to the best one is counted without it', () => {
+    const close: Setting = { ...setting, matchups: [['TOP', 'Gnar', 'Darius', 5], ['TOP', 'Ornn', 'Darius', 3.6], ['TOP', 'Jax', 'Darius', 10]] }
+    const answers = (held?: Setting['held']) =>
+      draftOf({ ...close, held }).page.lanes[0]!.theirs.find(({ champion }) => champion.name === 'Darius')!.answers.map(({ champion, total, tie, held }) => [champion.name, total, tie, held])
+    expect(answers()).toEqual([['Jax', 68, false, undefined], ['Gnar', 67.6, true, undefined], ['Ornn', 65.8, false, undefined]])
+    expect(answers({ Jax: 'bad' })).toEqual([['Jax', 68, false, 'bad'], ['Gnar', 67.6, false, undefined], ['Ornn', 65.8, true, undefined]])
   })
 
   it('@spec DRAFT-022.S1 DRAFT-022.S3 a pair with it stands at the end, one with the same champion of another player does not', () => {

@@ -215,6 +215,63 @@ describe('about us and both', () => {
   })
 })
 
+describe('champions the player of the app is bad at', () => {
+  const mine = (...games: ReturnType<typeof record>[]) => person('A', games.flat(), { me: true })
+  const all = (setting: TwoTeams) => facts(setting).flatMap(({ champions, ours, face, about }) => [...ours, ...(about === 'us' ? [...champions, ...(face ? [face] : [])] : [])].map(({ name }) => name))
+
+  it('@spec POOL-012.S6 none of them answers a champion of theirs, whichever sentence says it', () => {
+    const answered: TwoTeams = {
+      ...enemy([...record('Gnar', 20, 8), ...plain(10, 2)]),
+      us: { TOP: mine(record('Jax', 20, 12), record('Ornn', 20, 9), record('Zac', 20, 8)) },
+      matchups: [['TOP', 'Jax', 'Gnar', 6], ['TOP', 'Ornn', 'Gnar', 4], ['TOP', 'Zac', 'Gnar', 3]],
+    }
+    expect(only('one', answered)[0]).toMatchObject({ means: 'answer', ours: [{ name: 'Jax' }, { name: 'Ornn' }] })
+    expect(only('one', { ...answered, bad: ['Jax'] })[0]).toMatchObject({ means: 'answer', ours: [{ name: 'Ornn' }, { name: 'Zac' }] })
+    expect(only('one', { ...answered, bad: ['Jax', 'Ornn', 'Zac'] })[0]).toMatchObject({ means: 'none', ours: [] })
+    // The marks are those of the player of the app: somebody else can play it well.
+    const other = { ...answered, us: { TOP: { ...answered.us!.TOP!, me: false } } }
+    expect(facts({ ...other, bad: ['Jax'] })).toEqual(facts(other))
+  })
+
+  it('@spec POOL-012.S6 what only such a champion answers is a gap, and "even" names one of the others', () => {
+    const gap: TwoTeams = {
+      ...enemy([...record('Gnar', 15, 7), ...plain(10, 3)]),
+      us: { TOP: mine(record('Jax', 20, 12), record('Ornn', 20, 9)) },
+      matchups: [['TOP', 'Jax', 'Gnar', 5], ['TOP', 'Ornn', 'Gnar', -3]],
+    }
+    expect(only('noAnswer', gap)).toEqual([])
+    expect(only('noAnswer', { ...gap, bad: ['Jax'] })[0]).toMatchObject({ champions: [{ name: 'Gnar' }], ours: [{ name: 'Ornn' }], who: { champion: id('Ornn') } })
+    // Nothing is known about anything else they play.
+    expect(only('noAnswer', { ...gap, matchups: [['TOP', 'Jax', 'Gnar', -5]], bad: ['Jax'] })).toEqual([])
+  })
+
+  it('@spec POOL-012.S6 it is no safe early pick, none to depend on, no plan B, and not what both teams play', () => {
+    const pool = ['Gnar', 'Olaf', 'Shen']
+    const setting: TwoTeams = {
+      them: { TOP: person('X', [...pool, 'Jax'].flatMap((name) => record(name, 10, 5))) },
+      us: { TOP: mine(record('Jax', 60, 36), record('Ornn', 30, 17), record('Zac', 30, 15)) },
+      matchups: pool.flatMap((name) => (['Jax', 'Ornn'] as const).map((own): [Role, string, string, number] => ['TOP', own, name, own === 'Jax' ? 5 : 3])),
+    }
+    const named = (bad: string[]) => Object.fromEntries((['safe', 'lose', 'shared'] as const).map((kind) => [kind, only(kind, { ...setting, bad }).map(({ champions, ours }) => [...champions, ...ours].map(({ name }) => name))]))
+    expect(named([])).toEqual({ safe: [['Jax']], lose: [['Jax', 'Ornn']], shared: [['Jax']] })
+    expect(named(['Jax'])).toMatchObject({ safe: [['Ornn']], shared: [] })
+    expect(named(['Ornn'])).toMatchObject({ lose: [['Jax', 'Zac']] })
+    for (const bad of ['Jax', 'Ornn']) expect(all({ ...setting, bad: [bad] }), bad).not.toContain(bad)
+    // Taken back, everything is as before.
+    expect(facts({ ...setting, bad: [] })).toEqual(facts(setting))
+  })
+
+  it('@spec POOL-012.S6 it is part of no practised pair, but the same champion of somebody else is', () => {
+    const [often, seldom] = [record('Jinx', 40, 28, 'BOTTOM'), record('Ashe', 20, 12, 'BOTTOM')]
+    const us = { BOTTOM: mine(often, seldom), UTILITY: person('T', [...beside(often, 'Lulu', 'UTILITY'), ...beside(seldom, 'Lulu', 'UTILITY')]) }
+    const pair = (...bad: string[]) => only('practised', { us, bad }).map(({ champions }) => champions.map(({ name }) => name))
+    expect(pair()).toEqual([['Jinx', 'Lulu']])
+    expect(pair('Jinx')).toEqual([['Ashe', 'Lulu']])
+    expect(pair('Lulu')).toEqual([['Jinx', 'Lulu']])
+    expect(pair('Jinx', 'Ashe')).toEqual([])
+  })
+})
+
 it('@spec DRAFT-008.S3 a fact leads to the player it is about, with its champion', () => {
   const [one] = only('one', enemy([...record('Gnar', 20, 8), ...plain(10, 2)]))
   expect(one!.who).toEqual({ side: 'them', role: 'TOP', player: person('X', []).id, champion: id('Gnar') })

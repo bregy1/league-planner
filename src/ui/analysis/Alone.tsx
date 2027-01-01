@@ -22,8 +22,8 @@ export function Alone({ page, alone, onOpen, attempt, locale }: Props) {
   const [gap, ...gaps] = nobody ?? []
   const missing = gap ? t(`alone.nobody.${gap}`) : thin.length > 0 ? t('alone.thin.title', { count: thin.length, n: wholeNumber(locale, thin.length) }) : nobody && t('alone.nobody.none')
   /** The best known champion of the one it is about, or else of the first one. */
-  const bestOf = (role: string | undefined) => pool.find((each) => each.role === role)?.champions[0]?.champion
-  const face = bestOf(best?.who[0]?.role) ?? pool.flatMap(({ champions }) => champions[0]?.champion ?? [])[0] ?? null
+  const bestOf = (role: string | undefined) => pool.find((each) => each.role === role)?.champions.find(({ held }) => !held)?.champion
+  const face = bestOf(best?.who[0]?.role) ?? pool.flatMap(({ role }) => bestOf(role) ?? [])[0] ?? null
   return (
     <div className="an-plans">
       {most === null ? (

@@ -207,12 +207,13 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-facts Face-off
 - **Purpose:** before the draft: how do we win, with which champions, and against what?
 - **Reached from:** the sidebar, area Team; "Face-off" at a team on SCR-teams and at a match on SCR-match
-- **Requirements:** SCOUT-012, SCOUT-013, SCOUT-020, SCOUT-023, SCOUT-025 to SCOUT-030, SCOUT-033 to SCOUT-036, DRAFT-008, MATCH-013, SCOUT-048, STAT-031 (icon beside each name in the part "Players", both teams), ASK-001 to ASK-008
+- **Requirements:** SCOUT-012, SCOUT-013, SCOUT-020, SCOUT-023, SCOUT-025 to SCOUT-030, SCOUT-033 to SCOUT-036, DRAFT-008, MATCH-013, SCOUT-048, STAT-031 (icon beside each name in the part "Players", both teams), ASK-001 to ASK-008, POOL-012
 - **States:**
   - **the second team has a match to come:** "Set live" in the head
   - **the live match is against a team shown:** "Back to the live match" in the head
   - **default, one team:** on top the own team and a field for a second one, with the team of the next match as a button; below five parts, one at a time: "Players", "What we bring", "Champions", "Facts", "AI analysis"
   - **two teams:** both on top in their colours, the second one with the next match and an X, always in the same size; the second part is "How we win" with a plan for each team, the five lanes, and what each team brings; "Champions" has the win rates of blind picks; "Include our results" at the top
+  - **bad at it:** a champion the player of the app has set to "Bad at it" is named nowhere as theirs to pick, to blind pick, to answer with or to bring in a pair. "Players" keeps it at its place with that word as a label, "Champions" has it at the end of their list with the same numbers, the label in place of "blind pick" or "don't blind"; the prompt for the AI lists it as not wanted
   - **one team hidden:** the other one alone over the whole width, with a button that brings the hidden one back
   - **two enemy teams:** as above, with the names of both in place of "we"
   - **abilities not known:** a sentence in place of the plan and of what a team brings, the rest works
@@ -225,9 +226,10 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-player Details of a player
 - **Purpose:** what does this player play, and how well?
 - **Reached from:** a name on SCR-facts and SCR-match, a champion or a fact on SCR-facts; a tab
-- **Requirements:** SCOUT-012.S12, SCOUT-013 to SCOUT-017, SCOUT-023
+- **Requirements:** SCOUT-012.S12, SCOUT-013 to SCOUT-017, SCOUT-023, POOL-012
 - **States:**
   - **default:** in a tab; "Back", which keeps the tab; a head in the colour of the team with the symbol of the role, the name in large letters, the team in a word, and an X, which closes the tab; accounts; the chosen champion with its picture; the table of all champions, at its end those with much mastery and no ranked games; beside it the answers
+  - **bad at it:** among our answers such a champion of the player of the app stands last with that word as a label, and "best" is the first one without it
   - **no games yet:** champions by mastery, and a sentence that games follow
 
 ### SCR-profile Profile of a player
@@ -272,11 +274,12 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-synergies Synergies
 - **Purpose:** what goes together, and what answers it?
 - **Reached from:** the sidebar, area Team
-- **Requirements:** SYN-001 to SYN-009, SYN-012, SYN-013
+- **Requirements:** SYN-001 to SYN-009, SYN-012, SYN-013, POOL-012
 - **Mockup:** `mockups/synergies.html`, page "Synergies"
 - **States:**
   - **default:** five parts: strong this patch, champion pairs with the steps of the chosen one beside them, answers to a pair, label rules with what a team should have, our players. The page opens with champion pairs
   - **strong this patch:** five narrow lists side by side, one for each role (three beside each other at 960 px), under "OP" and "Strong", each row with WR, pick and ban, the places won or lost since the patch before, and the name of who of us plays it; a list with more than 15 rows scrolls inside. Below them the ten strongest pairs of two roles. At the top the tick "Only what we play", and the choice of the patch once two are stored; an earlier patch has a label beside the choice
+  - **bad at it:** a champion the player of the app has set to "Bad at it" makes no pair and no answer under "What we can play", and their name does not stand beside it in "Strong this patch"; among all pairs it stays, and "Who of us plays it" has their games with the label
   - **strong this patch, new patch with too few games:** a sentence at the top, and the last patch until then
   - **loading:** what is there already, with the number of champions still to come; on "Strong this patch" "6 of 15 loaded" above the pairs
   - **nothing stands out:** a sentence above the list; the ten pairs are there all the same

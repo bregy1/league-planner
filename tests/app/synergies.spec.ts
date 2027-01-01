@@ -3,8 +3,8 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import { ROLES, type Role } from '../../src/core/match'
 import { openStore } from '../../src/data/store'
 import { addAccount, connect, dataFile, launch, newFolder, startFakeRiot, type Running } from './helpers'
-import { seedPublic, type FakeRated } from './seed'
-import { cutOff, openTeamPage, resize, say, seedTeams, shoot, showGerman, TEXTS, withSeed, type SeedTeam } from './teamSeed'
+import { seed, seedPublic, type FakeRated } from './seed'
+import { cutOff, openSolo, openTeamPage, resize, say, seedTeams, shoot, showGerman, TEXTS, withSeed, type SeedTeam } from './teamSeed'
 
 const [AATROX, WUKONG, LEESIN, AHRI, LUX, JINX, THRESH, LEONA, ZED, YASUO, LEBLANC, DARIUS, NUNU, JARVAN, SYLAS, VIKTOR, SYNDRA] = [266, 62, 64, 103, 99, 222, 412, 89, 238, 157, 7, 122, 20, 59, 517, 112, 134]
 
@@ -240,6 +240,68 @@ test('@spec SYN-012.S1 SYN-012.S2 SYN-012.S3 SYN-012.S4 SYN-012.S5 SYN-012.S6 SY
   await expect(page.getByRole('button', { name: say('counter.tab.general'), exact: true })).toHaveAttribute('aria-pressed', 'true', { timeout: 20_000 })
   await expect(page.getByRole('main')).toContainText('Jinx')
   await picture(app, page, 'en-strong-counters', [[1366, 768]])
+  await stop()
+})
+
+test('@spec POOL-012.S6 what I am bad at is no pair of ours, and says so where it is listed who plays it', async () => {
+  test.setTimeout(120_000)
+  const own: SeedTeam = { ...TEAM, players: TEAM.players.map((player) => (player.name === 'Delta' ? { ...player, me: true, games: [] } : player)), together: [] }
+  const { app, page, stop } = await withSeed(async (folder, riot) => {
+    await seedTeams(folder, riot, [own])
+    await seedPairs(folder)
+    // The games of the player of the app are those of the own account.
+    const me = riot.player('Delta')
+    const ids = [...Array.from({ length: 26 }, () => JINX), ...Array.from({ length: 11 }, () => LUX)].map((championId, n) =>
+      riot.play([me], { championId, role: 'BOTTOM', win: n % 2 === 0, against: { BOTTOM: YASUO }, startedAt: Date.now() - (n + 1) * 3_600_000 }),
+    )
+    await seed(folder, riot, [me], ids)
+  })
+  const ours = () => choose(page, say('syn.whose'), say('syn.whose.ours'))
+  const rows = page.locator('.pairsGrid .synTable tbody tr')
+  const jinx = page.getByRole('region', { name: say('syn.strong.role', { role: 'Bot' }) }).getByRole('row', { name: /Jinx/ })
+  await openTeamPage(page, 'Synergies')
+  await part(page, 'strong').click()
+  await expect(jinx.locator('.ours')).toContainText('Delta')
+  await part(page, 'pairs').click()
+  await choose(page, say('syn.lanes'), 'Bot + Support')
+  await ours()
+  await expect(rows.first()).toContainText('Jinx + Thresh')
+
+  await openSolo(page, 'Champion pool')
+  await page.getByLabel('Status of Jinx', { exact: true }).selectOption({ label: 'Bad at it' })
+  await expect(page.getByLabel('Status of Jinx', { exact: true })).toHaveValue('bad')
+  await openTeamPage(page, 'Synergies')
+  await expect(rows.first()).toContainText('Lux')
+  await expect(rows.filter({ hasText: 'Jinx' })).toHaveCount(0)
+  await shoot(app, page, 'synergies-bad-ours-en')
+  // Among all pairs it stays, and who plays it is told with the label.
+  await choose(page, say('syn.whose'), say('syn.whose.all'))
+  await page.getByRole('button', { name: 'Jinx + Thresh', exact: true }).click()
+  const who = page.locator('.chosen li').filter({ hasText: 'Delta, Jinx' })
+  await expect(who.locator('.held')).toHaveText('Bad at it')
+  await expect(who).toContainText('26 games')
+  await shoot(app, page, 'synergies-bad-who-en')
+  await fits(app, page)
+  await part(page, 'answers').click()
+  await ours()
+  const answers = page.getByRole('region', { name: say('syn.against') }).locator('tbody tr')
+  await expect(answers.filter({ hasText: 'Lux + ' }).first()).toBeVisible()
+  await expect(answers.locator('th', { hasText: 'Jinx' })).toHaveCount(0)
+  await part(page, 'strong').click()
+  await expect(jinx).toBeVisible()
+  await expect(jinx.locator('.ours')).toHaveCount(0)
+  await shoot(app, page, 'synergies-bad-strong-en')
+
+  const de = TEXTS.de
+  await showGerman(app, page)
+  await page.getByRole('button', { name: de['nav.team']!, exact: true }).click()
+  await page.getByRole('navigation').first().getByRole('button', { name: de['nav.synergies']!, exact: true }).click()
+  await page.getByRole('group', { name: de['syn.parts']! }).getByRole('button', { name: de['syn.part.pairs']!, exact: true }).click()
+  await page.getByRole('group', { name: de['syn.lanes']! }).getByRole('button', { name: /^Bot \+/ }).click()
+  await page.getByRole('button', { name: 'Jinx + Thresh', exact: true }).click()
+  await expect(page.locator('.chosen .held')).toHaveText('Liegt mir nicht')
+  await shoot(app, page, 'synergies-bad-who-de')
+  await fits(app, page)
   await stop()
 })
 

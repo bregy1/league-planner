@@ -1682,7 +1682,8 @@ h3 {
   border: 1px dashed var(--ink-mute);
   border-radius: 3px;
 }
-.held:first-child {
+:is(.held:first-child, .ov-name > .held, .played > .held, .ours .held) {
+  flex: none;
   margin-inline-start: 0;
 }
 /* What a lead is made of, below it. spec: CNTR-019.S2 */
