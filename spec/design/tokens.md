@@ -16,7 +16,7 @@ Dark theme. Source: Claude's mockup, approved by the boss on 2026-12-27; ground 
 | `ink` / `ink-dim` / `ink-mute` | `#e9ebee` / `#a9b2bf` / `#8791a0` | Text / secondary text / column headers |
 | `good` | `#4ba0ff` | Win, positive difference |
 | `bad` | `#fc6165` | Loss, negative difference |
-| `won` | `#12331f`, head `#1d5a35`, line `#3ecf74`, word `#6fe39a` | Row, head and word of a match or game that was won (MATCH-006) |
+| `won` | `#12331f`, head `#1d5a35`, line `#3ecf74`, word `#6fe39a` | Row, head and word of a match or game that was won (MATCH-006), and its row in a list of games (STAT-005) |
 | `lost` | `#3a1519`, head `#6b2329`, line `#ff5a5f`, word `#ff9497` | The same for a lost one |
 | `rate-high` | ground `#1b7a3d`, text `#dcffe5` | Strong end of the colour of a win rate from 65% on; between it and 50% both fade into the ground and the normal text (STAT-026) |
 | `rate-low` | ground `#a8262c`, text `#ffe4e3` | The same from 35% down |

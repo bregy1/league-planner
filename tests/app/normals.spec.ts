@@ -36,7 +36,7 @@ function playOthers(riot: FakeRiot, player: FakePlayer) {
   return others.length
 }
 
-test('@spec STAT-034.S1 STAT-034.S2 STAT-034.S3 STAT-034.S4 ACC-017.S1 ACC-017.S2 normals are offered, loaded, and listed paler among the others, and no number moves', async () => {
+test('@spec STAT-005.S5 STAT-034.S1 STAT-034.S2 STAT-034.S3 STAT-034.S4 ACC-017.S1 ACC-017.S2 normals are offered, loaded, and listed paler among the others, and no number moves', async () => {
   test.setTimeout(150_000)
   const { riot, app, page, players, stop } = await withGames(RANKED)
   const count = playOthers(riot, players[0]!)
@@ -70,6 +70,9 @@ test('@spec STAT-034.S1 STAT-034.S2 STAT-034.S3 STAT-034.S4 ACC-017.S1 ACC-017.S
   // By time among the others, each with its mode.
   await expect(rows(page)).toHaveCount(20)
   await expect(aside(page)).toHaveCount(13)
+  // Only what counts has the ground of won and lost.
+  const grounds = await rows(page).evaluateAll((all) => all.map((row) => [row.classList.contains('uncounted'), getComputedStyle(row).backgroundColor === 'rgba(0, 0, 0, 0)']))
+  expect(grounds.every(([isAside, isPlain]) => isAside === isPlain)).toBe(true)
   await expect(cell(page, 0, 'queue')).toHaveText('Arena')
   await expect(cell(page, 1, 'queue')).toHaveText('Normal')
   await expect(cell(page, 2, 'queue')).toHaveText('Other mode')

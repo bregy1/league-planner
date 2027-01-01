@@ -351,8 +351,16 @@
 .games.recent tr.gd-opens {
   cursor: pointer;
 }
-.games.recent tr.gd-opens:hover td {
+.games.recent tr.uncounted.gd-opens:hover td {
   background: #1f2734;
+}
+/* A lighter ground would take the contrast from the red numbers. */
+.games.recent tr.gd-opens:is(.won, .lost):hover {
+  outline: 1px solid #3ecf74;
+  outline-offset: -1px;
+}
+.games.recent tr.gd-opens.lost:hover {
+  outline-color: #ff5a5f;
 }
 .gd-open {
   height: auto;

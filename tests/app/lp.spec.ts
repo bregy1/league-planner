@@ -20,7 +20,7 @@ async function fits(app: ElectronApplication, page: Page, name: string) {
   await shoot(app, page, name)
 }
 
-test('@spec STAT-045.S1 STAT-045.S3 STAT-045.S4 STAT-045.S8 STAT-045.S9 STAT-005 STAT-022 each game says what it brought, games without a look between share their sum, and the rest say why not', async () => {
+test('@spec STAT-045.S1 STAT-045.S3 STAT-045.S4 STAT-045.S8 STAT-045.S9 STAT-005.S4 STAT-022 each game says what it brought, games without a look between share their sum, and the rest say why not', async () => {
   const riot = await startFakeRiot()
   const { app, page } = await launch(newFolder(), riot.url)
   const birke = riot.player('Birke', 'EUW', 'euw1', rank(30, 100))
@@ -55,6 +55,10 @@ test('@spec STAT-045.S1 STAT-045.S3 STAT-045.S4 STAT-045.S8 STAT-045.S9 STAT-005
   const colour = (text: string) => column(page).getByText(text, { exact: true }).first().evaluate((element) => getComputedStyle(element).color)
   expect(await colour('+22')).not.toBe(await colour('-18'))
   expect(await colour('+22')).toBe(await colour('+41 in 3'))
+
+  // The row says how the game went, and the letter says the same.
+  const grounds = await list(page).locator('tbody tr').evaluateAll((rows) => rows.map((row) => [row.querySelector('.result')!.textContent, getComputedStyle(row).backgroundColor]))
+  expect(grounds).toEqual([true, false, true, false, true, true].map((win) => (win ? [say('stat.win.short'), 'rgb(18, 51, 31)'] : [say('stat.loss.short'), 'rgb(58, 21, 25)'])))
 
   // A share of 13.7 stands between 22 and -18, and what is not known comes last.
   await heading(page, 'LP').getByRole('button').click()

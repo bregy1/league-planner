@@ -486,6 +486,19 @@
   border: 1px dashed var(--line-strong);
   border-radius: 3px;
 }
+/* The ground of a row says how the game went, as on the page Matches. spec: STAT-005.S4 */
+.recent .won {
+  background: #12331f;
+}
+.recent .lost {
+  background: #3a1519;
+}
+.recent .won > * {
+  border-color: #1f5232;
+}
+.recent .lost > * {
+  border-color: #5c2328;
+}
 .recent .won > :first-child {
   box-shadow: inset 3px 0 #6fe39a;
 }
@@ -592,9 +605,11 @@
   }
   /* The bar at the start is as high as both lines. */
   .recent .won {
+    border-color: #1f5232;
     box-shadow: inset 3px 0 #6fe39a;
   }
   .recent .lost {
+    border-color: #5c2328;
     box-shadow: inset 3px 0 #ff9497;
   }
   .recent [data-column='result'] {
