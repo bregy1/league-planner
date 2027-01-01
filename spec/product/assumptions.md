@@ -303,3 +303,9 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-339 | What came of the last saving stays on the settings page until the next one, a restore or the end of the app | It is shown also when the page was left while saving | Small |
 | A-328 | The language changes on the screen first and is kept afterwards. If it cannot be kept, the page says so, and the next start is in the old language | The player sees what was chosen, and is not surprised later | Small |
 | A-329 | In German the app says "Spiele", not "Games", "Gegner" for the enemy team, and keeps the jargon that German players use: "Long Range", "Early TD", "CS/min" | One word for one thing; "Sie" reads like a formal address | Small |
+| A-340 | A source that was never asked is not mentioned in the status bar. From three sources on that do not work, it says how many | Nobody misses what was never used; the bar stays one line high | Small |
+| A-341 | The sign for fetching names one thing at a time: own accounts, then teams, then public numbers | "A very subtle info" (boss, 2027-01-01) | Small |
+| A-342 | The two hours count from the last look, also over a restart. Right after a game the button "Update" brings it | The boss named a limit of two hours; it saves requests when the app is started often | Small: one number |
+| A-343 | "Some days in a row" are two, "some more days" are three | In the week before a match an enemy team is looked at on two evenings and then again on the match day | Small: two numbers |
+| A-344 | Opening a team, a match or Face-off opens all players of both teams | All of them are shown there | Small |
+| A-345 | For every account that is opened the limit is two hours as well | The boss named one hour first and then two hours for the own ones; one number for all is easier to understand | Small: one number |
