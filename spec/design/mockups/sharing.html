@@ -41,7 +41,7 @@ body { display: grid; grid-template-rows: auto auto minmax(520px, 1fr); min-heig
 .preview button { min-height: 24px; padding: 0 7px; font-size: 12px; background: #fff; color: #14181f; border: 1px solid #6a7484; }
 .preview button[aria-pressed=true] { background: #14181f; color: #fff; font-weight: 600; text-decoration: underline; }
 .preview :focus-visible, .decide :focus-visible { outline-color: #7a1f6d; }
-.decide { border-top: 1px solid #6a7484; border-bottom: 3px double #14181f; }
+.decide { color-scheme: light; border-top: 1px solid #6a7484; border-bottom: 3px double #14181f; }
 .decide summary { cursor: pointer; font-weight: 600; }
 .decide form { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 4px 14px; padding: 4px 0 2px; }
 .decide fieldset { margin: 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; gap: 0 12px; align-content: start; }
@@ -117,7 +117,7 @@ img, .noimg { display: inline-block; width: 22px; height: 22px; border-radius: 2
       <label><input type="radio" name="stale" value="3"> after 3 hours</label>
       <label><input type="radio" name="stale" value="24"> no difference (24 hours)</label></fieldset>
     <fieldset><legend>How often do the apps exchange?</legend>
-      <label><input type="radio" name="often" value="yes" checked> start, after loading, "Update", every 10 min while open <em>(recommended)</em></label>
+      <label><input type="radio" name="often" value="yes" checked> start, after loading, "Update", every 10 min while in front <em>(recommended)</em></label>
       <label><input type="radio" name="often" value="no"> only at the start and on "Update"</label></fieldset>
     <fieldset><legend>Who may write in a live draft?</legend>
       <label><input type="radio" name="writer" value="any" checked> whoever presses "Write myself" <em>(recommended)</em></label>
@@ -205,7 +205,7 @@ function sharing() {
   return wrap(`<section class="box"><header><h2>Sharing</h2><label><input type="checkbox" data-k="toggle" id="toggle" ${on ? 'checked' : ''}> On</label><span class="end">${mark(...state)}</span></header>
     <div class="in">${note}${on ? `<dl class="facts"><dt><label for="who">I am</label></dt><dd><select id="who" data-k="who">${ROLES.map((r) => `<option value="${r}" ${r === me ? 'selected' : ''}>${US[r]} (${RN[r]})</option>`).join('')}</select></dd>
       <dt>Last exchange</dt><dd class="row"><span role="status">${S.said || last}</span>${b(s === 'offline' ? 'Try again' : 'Exchange now', 'exchange', '', ['newer', 'hours'].includes(s) ? 'disabled' : '')}</dd>
-      <dt>Exchanges</dt><dd>${DECIDE.often === 'yes' ? 'At the start, after loading, on "Update", every 10 min while open' : 'At the start and on "Update"'} ${q('During a live draft every 2 seconds.')}</dd>
+      <dt>Exchanges</dt><dd>${DECIDE.often === 'yes' ? 'At the start, after loading, on "Update", every 10 min while in front' : 'At the start and on "Update"'} ${q('During a live draft every 2 seconds.')}</dd>
       <dt>Database</dt><dd class="row">${bar(full, `${full}% full`)}<span>${full}% full, ${full === 82 ? '820' : '31'} MB of 1 GB</span></dd></dl>` : '<p>Nothing is written or read. The copy on this PC stays.</p>'}</div>
     ${on ? `<table><thead><tr><th>Our team</th><th>State</th><th>Last exchange</th></tr></thead><tbody>${members.map(([r, seen]) => { const mine = r === me; return `<tr><th scope="row">${player(r)}</th><td>${seen || mine ? mark('works', '✓', mine ? 'in, you' : 'in') : mark('', '○', 'not yet')}</td><td>${mine ? (S.said || last) : seen || '<span class="dim">never</span>'}</td></tr>` }).join('')}</tbody></table>` : ''}</section>`)
 }
@@ -232,7 +232,7 @@ function load() {
 /* ---------- 4 An outdated account ---------- */
 function old() {
   const s = S.state, none = s === 'none', matchDay = s === 'match', outdated = !matchDay || DECIDE.stale === '1'
-  const who = 'Zimtstern has a Riot key: his app asks him at its next start.'
+  const who = 'Zimtstern has a Riot key: that app asks at its next start.'
   const age = matchDay ? 'Checked 2 h ago.' : none ? 'Nothing stored yet.' : 'Checked 2 days ago.'
   const text = { old: 'Outdated.', none: '', match: `Match today: ${outdated ? 'outdated.' : 'fresh enough.'}`, asked: `${mark('works', '✓', 'Update requested.')} ${who}`, loading: "Zimtstern's app is loading it now. New games appear by themselves." }[s]
   const button = (s === 'old' || none || (matchDay && outdated)) ? b('Update', 'state asked', 'main') : ''
