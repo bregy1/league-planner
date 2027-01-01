@@ -6,6 +6,7 @@ import { BEHIND, blindPicks } from './blindPick'
 import { compareTeams, mean, MUCH, NEW_CHAMPION, ONE_TRICK, POINTS_PER_GAME, QUARTER, RANGE, sideOf, withoutStrength, WORTH, type CompareInput, type ComparePlayer } from './compare'
 import { createCounters, edgeOf, mergeEdges, ownBase, POINTS, PULL_OWN, PULL_PUBLIC, SHARE, strengths, type ChampionStat, type StoredValue } from './counters'
 import type { Fixture } from './fixture'
+import { ANSWER, COUNTS_FROM, DAMAGE_PLAYED, DAMAGE_WORTH, EVEN, findGaps, LOOKED_UP, TYPICAL, WEAK, type GapSuggestion } from './gaps'
 import { FEW_LANES, mixedLead, OWN_WEIGHT, type OwnLane } from './laneCounters'
 import { CALL, ENOUGH as LANE_ENOUGH, laneState, laningOf, PULL as LANE_PULL, SHOVES, VOLATILE, type LaneSum } from './laning'
 import type { Role } from './match'
@@ -17,7 +18,7 @@ import { FEW_IN_ROLE } from './team'
 import { ENOUGH, FEW, TIE, type Champion } from './types'
 import { CAN_CARRY, DRAKES, FIRST_DRAKE, LANES_WON } from './winCondition'
 
-export const TOPICS = ['pool', 'counters', 'blind', 'bans', 'pick', 'lanes', 'synergies', 'strengths'] as const
+export const TOPICS = ['pool', 'counters', 'blind', 'gaps', 'bans', 'pick', 'lanes', 'synergies', 'strengths'] as const
 export type Topic = (typeof TOPICS)[number]
 
 /**
@@ -82,6 +83,10 @@ const DARIUS = champion(122, 'Darius')
 const KAYLE = champion(10, 'Kayle')
 const LULU = champion(117, 'Lulu')
 const LEONA = champion(89, 'Leona')
+const TRISTANA = champion(18, 'Tristana')
+const PANTHEON = champion(80, 'Pantheon')
+const VEX = champion(711, 'Vex')
+const LISSANDRA = champion(127, 'Lissandra')
 const CHAMPIONS = new Map([AHRI, ORIANNA, SYNDRA, YASUO, VIKTOR, ZED, SYLAS, LEESIN, JINX, CAITLYN].map((each) => [each.id, each]))
 
 /** So many games on a champion, the wins first. All are invented. */
@@ -157,6 +162,61 @@ function counters(): Example {
       step('own', { wins: int(row!.wins), games: int(own.length), base: wr(ownBase(estimate, theirs, merged)), share: int(share) }, points(parts.own!)),
       step('total', { average: wr(parts.average), champion: points(parts.champion!), opponent: points(parts.opponent!), matchup: points(parts.matchup!), own: points(parts.own!) }, wr(total!)),
       step('lane', { all: gold(lane.gold), games: int(lane.games), mine: gold(400), own: int(mine.length), weight: int(OWN_WEIGHT) }, gold(mixedLead(lane, mine, 'gold')!)),
+    ],
+  }
+}
+
+/** The labels that matter in the example, as the app has them. */
+export const GAP_LABELS: Record<string, readonly string[]> = {
+  Ahri: ['damage-magic', 'ranged', 'mobile', 'burst'],
+  Syndra: ['damage-magic', 'ranged', 'burst', 'afar', 'antidive'],
+  Zed: ['damage-physical', 'melee', 'mobile', 'burst', 'snowball'],
+  Yasuo: ['damage-physical', 'melee', 'mobile'],
+  Viktor: ['damage-magic', 'ranged', 'area'],
+  Sylas: ['damage-magic', 'melee'],
+  Orianna: ['damage-magic', 'ranged', 'area'],
+  Tristana: ['damage-physical', 'ranged', 'snowball'],
+  Pantheon: ['damage-physical', 'melee', 'snowball'],
+  Vex: ['damage-magic', 'ranged', 'burst', 'antidive'],
+  Lissandra: ['damage-magic', 'ranged', 'control-strong', 'antidive'],
+}
+
+/** spec: POOL-014, POOL-015 — a pool of Ahri alone, with the estimate of the pool example, and a lane of ten. */
+function gaps(): Example {
+  const { estimate, average } = pool()
+  const shares: [Champion, number][] = [[ZED, 9], [SYNDRA, 9], [YASUO, 8], [VIKTOR, 7], [SYLAS, 6], [ORIANNA, 6], [TRISTANA, 5], [VEX, 4], [PANTHEON, 3], [LISSANDRA, 3]]
+  const lane = shares.map(([champion, share]) => ({ champion, share, winRate: 50 }))
+  const edges: [Champion, Champion, number][] = [
+    ...([[SYNDRA, 0.8], [VIKTOR, 1.6], [ORIANNA, 1.3], [TRISTANA, 2], [VEX, 1.2], [PANTHEON, 1.1], [LISSANDRA, 1.4], [ZED, -1.5], [YASUO, -0.8], [SYLAS, -1.1]] as const).map(([enemy, edge]): [Champion, Champion, number] => [AHRI, enemy, edge]),
+    ...[[PANTHEON, ZED, 2.1], [PANTHEON, SYLAS, 1.4], [VEX, ZED, 1.2], [VEX, YASUO, 2.3], [LISSANDRA, YASUO, 1.5]] as [Champion, Champion, number][],
+  ]
+  // So many games are behind them that they count in full.
+  const values = edges.map(([of, against, edge]) => value(of, against, 1e9, edge))
+  const own = games(AHRI, 10, 6, { against: SYNDRA })
+  const { into } = createCounters({ games: own, average, values, strength, notes: [], champions: CHAMPIONS, now: NOW, results: 'with' })
+  const ahri = { champion: AHRI, role: ROLE, games: 30, estimate }
+  const labels = new Map([AHRI, ...lane.map(({ champion }) => champion)].map(({ id, name }) => [id, new Set(GAP_LABELS[name])]))
+  const labelsOf = (id: number) => labels.get(id)!
+  const found = findGaps({ role: ROLE, lane, own: [{ ...ahri, standing: 'counts' }], into, labels: labelsOf })
+  const { parts } = into([ahri], SYNDRA)[0]!
+  const { best } = found.opponents.find(({ champion }) => champion.id === SYNDRA.id)!
+  const [first, next] = found.suggestions as [GapSuggestion, GapSuggestion]
+  const [typical] = found.typical
+  const open = found.opponents.filter(({ state }) => state === 'open')
+  // Each open opponent with each champion of the lane that is good into it.
+  const beating = open.flatMap(({ champion }) => into(lane.map((each) => ({ ...ahri, champion: each.champion })), champion).filter(({ parts }) => (parts.matchup ?? 0) >= ANSWER))
+  const often = (ids: number[]) => ids.filter((id) => labelsOf(id).has(typical!)).length / ids.length
+  const ad = lane.filter(({ champion }) => labelsOf(champion.id).has('damage-physical')).reduce((all, { share }) => all + share, 0)
+  return {
+    champion: AHRI,
+    steps: [
+      step('answer', { enemy: name(SYNDRA.name), matchup: points(parts.matchup!), own: points(parts.own!) }, points(best!.edge)),
+      step('expect', { even: wr(EVEN) }, wr(best!.total)),
+      step('open', { a: name(open[0]!.champion.name), b: name(open[1]!.champion.name), c: name(open[2]!.champion.name) }, wr(found.openShare)),
+      step('typical', { pairs: int(beating.length), share: chance(often(beating.map(({ champion }) => champion.id))), lane: chance(often(lane.map(({ champion }) => champion.id))) }, num('label')(typical!)),
+      step('damage', { share: wr(ad), limit: int(DAMAGE_PLAYED) }, int(DAMAGE_WORTH)),
+      step('first', { who: name(first.champion.name), a: name(first.answers[0]!.champion.name), b: name(first.answers[1]!.champion.name), share: one(first.share), damage: int(DAMAGE_WORTH), labels: one(TYPICAL.worth * first.labels.length) }, one(first.points)),
+      step('next', { who: name(next.champion.name), a: name(next.answers[0]!.champion.name), share: one(next.share), labels: one(TYPICAL.worth * next.labels.length) }, one(next.points)),
     ],
   }
 }
@@ -406,7 +466,7 @@ function ownStrengths(): Example {
   }
 }
 
-export const EXAMPLES: Record<Topic, () => Example> = { pool, counters, blind, bans, pick, lanes, synergies, strengths: ownStrengths }
+export const EXAMPLES: Record<Topic, () => Example> = { pool, counters, blind, gaps, bans, pick, lanes, synergies, strengths: ownStrengths }
 
 /** measured: tested with stored matches. study: from a study, ours or another. judgement: chosen. */
 export type Sure = 'measured' | 'study' | 'judgement'
@@ -422,6 +482,7 @@ const whole = (values: readonly number[]) => values.map((v) => int(v))
 const pull = fix('pull', 'measured', { a: int(PULL) })
 const age = fix('age', 'judgement', { a: int(HALF_LIFE / DAY) })
 const fresh = fix('new', 'study', { a: int(NEW_DEDUCTION.points), b: int(NEW_DEDUCTION.half) })
+const listed = fix('listed', 'judgement', { a: two(100 * SHARE) })
 const tie = fix('tie', 'judgement', { a: int(TIE) })
 const pairs = fix('pairs', 'judgement', { a: int(PAIR_PART) })
 const [share1, share2] = whole(ONE_TRICK.share.map((each) => 100 * each))
@@ -435,7 +496,7 @@ export const FIXED: Record<Topic, Fixed[]> = {
     fix('public', 'judgement', { a: int(PULL_PUBLIC) }),
     fix('own', 'judgement', { a: int(PULL_OWN) }),
     pull,
-    fix('listed', 'judgement', { a: two(100 * SHARE) }),
+    listed,
     fix('top', 'judgement', { a: int(ENOUGH) }),
     fix('laneOwn', 'judgement', { a: int(OWN_WEIGHT) }),
     fix('laneThin', 'judgement', { a: int(FEW_LANES) }),
@@ -448,6 +509,16 @@ export const FIXED: Record<Topic, Fixed[]> = {
     fix('usual', 'judgement', { a: int(USUAL) }),
     fix('words', 'judgement', { a: int(LIMITS.blind), b: int(LIMITS.wait) }),
     fix('behind', 'judgement', { a: int(BEHIND) }),
+  ],
+  gaps: [
+    fix('gapAnswer', 'judgement', { a: points(ANSWER), b: int(EVEN) }),
+    fix('gapCounts', 'judgement', { a: int(COUNTS_FROM) }),
+    fix('gapPoints', 'judgement', { a: int(DAMAGE_WORTH), b: one(TYPICAL.worth) }),
+    fix('gapDamage', 'judgement', { a: int(DAMAGE_PLAYED) }),
+    fix('gapTypical', 'judgement', { a: int(TYPICAL.share), b: one(TYPICAL.times), c: int(TYPICAL.pairs), d: int(TYPICAL.most) }),
+    fix('gapWeak', 'judgement', { a: int(WEAK) }),
+    fix('gapLoaded', 'judgement', { a: int(LOOKED_UP) }),
+    listed,
   ],
   bans: [
     fix('trick', 'judgement', { a: int(ONE_TRICK.loses) }),

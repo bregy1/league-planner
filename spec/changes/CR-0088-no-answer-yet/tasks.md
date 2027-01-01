@@ -6,9 +6,9 @@
   - **Covers:** SCOUT-053
 - [x] **T03 Service and loading** · backend, after T01
   - **Covers:** POOL-014.S6, POOL-016
-- [ ] **T04 The box on SCR-pool** · frontend, after T03
+- [x] **T04 The box on SCR-pool** · frontend, after T03
   - **Covers:** POOL-014.S1, S5, S6, POOL-015.S6, S7, POOL-016.S1, S3
-- [ ] **T05 Maths and Docs** · after T04
+- [x] **T05 Maths and Docs** · after T04
 - [ ] **T06 Verify, with pictures in both languages** · manager
 
 ## Fix tasks (from /spec-verify)

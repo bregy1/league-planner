@@ -135,9 +135,15 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-pool Champion pool
 - **Purpose:** what can I really play, and what do I learn next?
 - **Reached from:** the sidebar, group "Champions"
-- **Requirements:** POOL-001 to POOL-013, STAT-021
+- **Requirements:** POOL-001 to POOL-016, STAT-021
 - **States:**
-  - **default:** number of champions to rely on with a box per role and a picture; my champions in groups (Main, Playing, "Bad at it", Parked), each with its status as a list to choose from, and a small field "Filter" in the head of the box (POOL-013); below it the learning plan and "worth learning" side by side
+  - **default:** number of champions to rely on with a box per role and a picture; my champions in groups (Main, Playing, "Bad at it", Parked), each with its status as a list to choose from, and a small field "Filter" in the head of the box (POOL-013); below it the box "Gaps in my pool"; then the learning plan and "worth learning" side by side
+  - **"Gaps in my pool":** the choice of the lane in its head; one sentence with how many opponents have an answer, how many have none and in how many percent of the games these are played; the open ones as small names with picture and share, at most 12 and then "n more"; "What beats them" with up to four labels; a table of up to three champions that close the gap, with whom each answers, why, and "Learn" or how many games it has; "Show all opponents" opens a sortable table that scrolls in itself, closed at first
+  - **the gaps, loading:** "2 of 5 loaded" below the sentence; the box fills in by itself
+  - **the gaps, offline:** what is there, and a line that there is no connection and numbers are missing
+  - **no gap, or nobody would close it:** a sentence
+  - **a lane without an own champion that counts:** a sentence says so; all opponents are open, and the suggestions are there as soon as their numbers are
+  - **a lane without public numbers:** a sentence in place of the numbers
   - **empty:** as on SCR-overview; the learning plan stays usable
   - **empty plan, nothing to suggest:** a sentence in the box
   - **loading, offline:** as on SCR-overview; mastery is the last stored one
@@ -355,7 +361,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 - **Reached from:** the sidebar, both areas, heading "Library"; "Why a key?" at a field for the key
 - **Requirements:** SET-018, SET-019, SET-032
 - **States:**
-  - **default:** on the left the topics under two headings, "Tutorials" (Riot key, my own AI, where my data is, backup, shared team) and "Maths" (the eight of SCR-maths), one at a time; on the right the topic. A tutorial: the why as its first sentences, then at most five steps or facts, then a button to the place in the app
+  - **default:** on the left the topics under two headings, "Tutorials" (Riot key, my own AI, where my data is, backup, shared team) and "Maths" (the nine of SCR-maths), one at a time; on the right the topic. A tutorial: the why as its first sentences, then at most five steps or facts, then a button to the place in the app
   - **not in the app yet:** the topic says so at its head, in words
   - **opened from a field for the key:** the tutorial "Riot key" with "Back"
   - **offline, no account, no team:** same as default
@@ -375,7 +381,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 - **Reached from:** the sidebar, area Team, heading "Library"
 - **Requirements:** SET-018, SET-019
 - **States:**
-  - **default:** on the left eight topics (champion pool, counters with the tab "Lane", blind picks, bans, pick advice, lanes, synergies, strengths), one at a time; on the right the question as heading, the formula in boxes, one worked example as a table (step, goes in, comes out) with "Does not know" beside it, and below them the fixed numbers with value, effect and how sure (measured, study, judgement, each with a mark). At 960 px "Does not know" stands below the example. The topic chosen last is kept while the app runs
+  - **default:** on the left nine topics (champion pool, counters with the tab "Lane", blind picks, gaps in the pool, bans, pick advice, lanes, synergies, strengths), one at a time; on the right the question as heading, the formula in boxes, one worked example as a table (step, goes in, comes out) with "Does not know" beside it, and below them the fixed numbers with value, effect and how sure (measured, study, judgement, each with a mark). At 960 px "Does not know" stands below the example. The topic chosen last is kept while the app runs
   - **offline, no account, no team:** same as default
 
 ### SCR-labels Champion labels
