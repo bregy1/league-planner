@@ -403,6 +403,12 @@
   .profile .champs .withScore {
     line-height: 14px;
   }
+  .profile .champs .games tr > :first-child {
+    padding-inline-start: 10px;
+  }
+  .profile .champs .games tr > :last-child {
+    padding-inline-end: 8px;
+  }
 }
 
 /* The last games. Green and red as in the record. */
@@ -491,13 +497,8 @@
     max-width: 100px;
   }
 }
-@container (max-width: 829px) {
-  .recent .champion {
-    max-width: 88px;
-  }
-}
 /* Beside the left column of a small window a game takes two lines, so that none of its numbers is missing. spec: STAT-005, STAT-037.S4 */
-@container (max-width: 739px) {
+@container (max-width: 829px) {
   .recent {
     display: block;
   }
@@ -509,10 +510,10 @@
   }
   .recent tr {
     display: grid;
-    grid-template: 'result role champion score cs vision when' 'queue queue opponent kda gold account account' / 60px 26px minmax(0, 1fr) 62px 44px 60px 60px;
+    grid-template: 'result role champion score cs vision when' 'queue queue opponent kda gold account account' / 57px 24px minmax(0, 1fr) 62px 44px 60px 60px;
     align-items: center;
-    gap: 1px 6px;
-    padding: 0 12px 0 0;
+    gap: 1px 4px;
+    padding: 0 5px 0 0;
     border-bottom: 1px solid var(--line);
   }
   .recent tbody tr:last-child {
@@ -533,6 +534,9 @@
   }
   .recent .champion {
     max-width: 100%;
+  }
+  .recent .score {
+    word-spacing: -6px;
   }
   .recent tr > [data-column='account'] {
     max-width: none;
