@@ -49,9 +49,9 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 
 ### SCR-setup First start
 - **Purpose:** connect the app to Riot once.
-- **Requirements:** SET-001, SET-002, SET-022
+- **Requirements:** SET-001, SET-002, SET-022, TEAM-001
 - **States:**
-  - **default:** short explanation, link to Riot's developer page, key field, button; below them where the data is: only on this PC, the folder, what a backup is for, and a button that opens the folder
+  - **default:** short explanation, link to Riot's developer page, key field, button; below them where the data is: only on this PC, the folder, what a backup is for, and a button that opens the folder; beside the key a second way, "I have an activation code", with one field and the same button (TEAM-001.S7)
   - **loading:** button disabled, "Checking"
   - **error:** `setup.key.rejected` or `setup.key.notChecked` below the field; the input stays
 
@@ -363,9 +363,14 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 
 ### SCR-settings Settings
 - **Purpose:** choose the language, change the key and the storage folder, save everything as one file and bring it back, see the sources in detail, read the Riot notice.
-- **Requirements:** SET-002, SET-005, SET-006, SET-009, SET-014, SET-017, SET-022, SET-024, SET-025, SET-026, SET-027, SET-029, SET-030, ASK-007
+- **Requirements:** SET-002, SET-005, SET-006, SET-009, SET-014, SET-017, SET-022, SET-024, SET-025, SET-026, SET-027, SET-029, SET-030, ASK-007, TEAM-001, TEAM-003, TEAM-012
 - **States:**
   - **default:** "Language" as the first box, "English" and "Deutsch"; last four characters of the key with "Replace", or, when it has ended, a sentence and the field; "Always ask me for the Riot key", off at first; where the data is, with a button that opens the folder, what a saved file holds, "Save as a file" and "Bring a saved file back"; the own AI; list of sources with last success, and the last error of those that fail; the buttons to the log file and "Copy for an AI"; "Updates" with the version, the last check and "Check now" (SET-024); notice; below everything one small line that says who made the app (SET-029)
+  - **sharing, no code:** the box "Sharing" below the Riot key: what it is for in one sentence, one field "Activation code", "Check and save"; what all of us would see and what never leaves this PC; at the end the quiet entry "I look after the database"
+  - **sharing, with a code:** "Connected as" and the name, the last four characters, since when, the last exchange, "Replace" and "Remove"
+  - **sharing, something is wrong:** in plain words which of these: no code, only a part of it, refused, blocked, no connection, this app has to be updated; the code stays in the field
+  - **sharing, for the owner:** opened by the quiet entry: one field for the login that Neon shows under "Connect", with the sentence that it is not kept; then "Set up the database" when it has no tables; then a table of the people with the day of the last exchange, "New code" and "Block", and above it "New code for" with the players of the own team and a free name
+  - **sharing, a new code:** the code once in full with "Copy", the sentence to send it to this person only, and "Done"; before it the line "Trying the code"
   - **checking, loading a version, check failed:** a line below "Check now"; started from the source: a sentence in place of the check
   - **saving as a file:** "Saving" until it is done, then when, how large and where, or why it did not work; it stays when the page is left
   - **the language could not be kept:** a line below the choice (A-328)

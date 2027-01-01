@@ -32,4 +32,5 @@ An activation code that the boss hands out and the friend enters once in the set
 - With an own code somebody can change the password of this one code. That locks out nobody else, and the boss makes a new one.
 - What is shared still holds nothing private: no matchup notes marked as private, no key, no settings, no AI analysis. All five see all of it.
 - The constitution loses its exception for a login in the program.
+- **Known risk:** whoever has a code can use up the free download or the hours of a month, and the shared database then stands still until the next one. Nobody loses data: every app has its own copy. Without an own server this cannot be prevented (`tech/sharing.md`).
 - **Not verified:** a login made with plain SQL reaches the database through Neon's web driver. To be tried before friends get codes.

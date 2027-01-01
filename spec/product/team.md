@@ -12,7 +12,7 @@ One online database, which every app reaches by itself. It is a cache: every app
 ## Requirements
 
 ### TEAM-001 Enter the activation code
-- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Status:** approved · **Priority:** MVP · **Since:** —
 - **Requirement:** WHEN the player enters an activation code, THE SYSTEM SHALL check it at the shared database and, when it is accepted, keep it on this PC, so that it is never entered again.
 - **Rationale:** ADR-0015. The boss, 2027-01-01: "I give the key or login to my friends manually, it has to be entered in the settings and is stored locally".
 - **Scenarios:**
@@ -25,7 +25,7 @@ One online database, which every app reaches by itself. It is a cache: every app
   - **S7** Given the first start, then SCR-setup takes an activation code as well as a Riot key; with a code no key is needed.
 
 ### TEAM-003 The code says who I am
-- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Status:** approved · **Priority:** MVP · **Since:** —
 - **Requirement:** WHEN a code that was made for a player of our team is accepted, THE SYSTEM SHALL take the accounts of this player as own accounts.
 - **Rationale:** A friend enters one text and sees their profile. No account, no Riot key.
 - **Scenarios:**
@@ -114,32 +114,32 @@ One online database, which every app reaches by itself. It is a cache: every app
 - **Requirement:** WHILE the app is in front, THE SYSTEM SHALL exchange with the shared database at the start, after it has loaded something, with "Update", and ten minutes after the last time.
 - **Rationale:** The boss, 2027-01-01. The database sleeps when nobody asks, and the free plan has 400 hours a month at the smallest size.
 - **Scenarios:**
-  - **S1** Given the app is in the background or minimised, then it does not ask; back in front it asks when ten minutes have passed.
+  - **S1** Given the app is in the background or minimised, or mouse and keyboard were not used for 15 minutes, then it does not ask; back in front it asks when ten minutes have passed.
   - **S2** Given an exchange is running, then the quiet sign of SET-028 says so.
   - **S3** Given a live draft is open, then TEAM-008 holds and not the ten minutes.
   - **S4** Given a fault, then the next try waits longer each time, up to ten minutes, and "Update" asks at once.
 
 ### TEAM-012 Give out and block codes
-- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Status:** approved · **Priority:** MVP · **Since:** —
 - **Requirement:** WHEN the login of the owner is typed in, THE SYSTEM SHALL let the owner make an activation code for a person, and block it.
 - **Rationale:** ADR-0015. Nobody needs a command or Neon's own pages for it.
 - **Scenarios:**
   - **S1** Given the box "Sharing", then a quiet entry "I look after the database" opens the part for the owner; it asks for the login that Neon shows under "Connect", and says that it is not kept.
   - **S2** Given a database without our tables, then they are made once, after a click; given one that has them, then nothing in it is lost.
-  - **S3** Given a player of the own team or a free name, then a code is made and shown once with "Copy", with the hint to send it to this person only.
+  - **S3** Given a player of the own team or a free name, then a code is made, tried once against what it may and may not do, and shown once with "Copy", with the hint to send it to this person only; if the trial fails, the code is blocked and the box says what was wrong.
   - **S4** Given the list, then it has each person with the day of the last exchange, "New code", which makes the old one useless, and "Block".
   - **S5** Given somebody is blocked, then their app gets in no more within a minute, all others are untouched, and what they added stays.
   - **S6** Given the part for the owner is closed, the page is left or the app ends, then the login of the owner is forgotten; it is never written to the disk or the log.
   - **S7** Given a wrong login, one of a friend, or an address that is not of Neon, then it says so, and nothing is changed.
 
 ### TEAM-013 What a code can do
-- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Status:** approved · **Priority:** MVP · **Since:** —
 - **Requirement:** THE SYSTEM SHALL give an activation code only the rights to read, to add and to change what all of us edit.
 - **Rationale:** A lost code must do little harm (ADR-0008, ADR-0015).
 - **Scenarios:**
-  - **S1** Given a code, then deleting, emptying, changing tables and making logins are refused by the database itself.
+  - **S1** Given a code, then deleting, emptying, locking and changing tables and making logins are refused by the database itself.
   - **S2** Given a stored match, then it cannot be changed with a code.
-  - **S3** Given an entry was overwritten, then its earlier version is kept with who and when, and no code can change or remove that.
+  - **S3** Given the name or a peak of an account, or anything entered by hand, was overwritten, then its earlier version is kept with who and when, and no code can change or remove that.
   - **S4** Given something in the database that is not in the expected form, then it is left out, and the rest works.
 
 ### TEAM-014 The hint about the key with an activation code
@@ -160,6 +160,7 @@ Refreshed by use (CR-0071) · exchange by itself, with a quiet sign · the draft
 1. From the boss: once the login of the owner, typed into the app (TEAM-012). It never goes through the chat, the repository or the log.
 2. Notes during a match (TEAM-008.S3) have no requirement in `matches.md` yet; they come with the live draft.
 3. How many hours five apps really use is measured with the first version.
+4. Blocking a person keeps what they added (A-353). Whether that can be removed as well is asked when it is needed.
 
 The preview `spec/design/mockups/sharing.html` shows the way before ADR-0015; the boxes of TEAM-001 and TEAM-012 are described in `design/screens.md`. How the tables and the exchange look is in `tech/sharing.md`.
 
@@ -167,8 +168,8 @@ The preview `spec/design/mockups/sharing.html` shows the way before ADR-0015; th
 
 | Part | Content | Then … |
 |---|---|---|
-| 1a | The tables, the codes and who I am, the hint about the key (TEAM-001, 003, 012 to 014) | the boss can hand out codes |
-| 1b | Matches, ranks and requests, how it stands (TEAM-004 to 006, 009, 011) | a friend without a key sees all numbers |
+| 1a | The tables, the codes and who I am (TEAM-001, 003, 012, 013; CR-0075) | the boss can hand out codes |
+| 1b | Matches, ranks and requests, how it stands, the hint about the key (TEAM-004 to 006, 009, 011, 014) | a friend without a key sees all numbers |
 | 2 | Teams, matches, champion pools, labels and rules (TEAM-007) | all five prepare the same match |
 | 3 | The live draft (TEAM-008) | everybody watches the draft |
 | 4 | Delete a person (TEAM-010) | a request of a player can be met |
