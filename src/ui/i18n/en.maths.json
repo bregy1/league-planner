@@ -109,7 +109,7 @@
   "maths.strengths.f.difference": "you − lane opponent, per game",
   "maths.strengths.f.swing": "usual swing of one game in the role",
   "maths.strengths.f.distance": "distance",
-  "maths.strengths.f.rule": "from {{enough}} games and {{distance}} on, range without 0, in wins as in losses",
+  "maths.strengths.f.rule": "from {{enough}} games (solo kills {{solo}}) and {{distance}} on, range without 0, in wins as in losses",
   "maths.strengths.f.verdict": "strength or weakness",
   "maths.strengths.f.points": "WR points per swing, at most {{most}}",
   "maths.strengths.f.worth": "worth",

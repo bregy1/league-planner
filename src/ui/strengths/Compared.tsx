@@ -1,4 +1,4 @@
-import { useId, useState, type CSSProperties, type ReactNode } from 'react'
+import { useId, type CSSProperties, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { acrossChampions, gamesFor, STRENGTH_MEASURES, STRENGTH_RULE, type ComparedChampion, type StrengthMeasure, type StrengthRow, type StrengthsPage } from '../../core/strengths'
 import type { Champion as ChampionData } from '../../core/types'
@@ -17,6 +17,9 @@ interface Props {
   attempt: string
   locale: string
   measure: StrengthMeasure
+  /** Also the champions with too few games for a verdict. spec: STAT-043.S5 */
+  every: boolean
+  onEvery(every: boolean): void
   onMeasure(measure: StrengthMeasure): void
   onChampion(champion: ChampionData): void
 }
@@ -27,13 +30,11 @@ const byMeasure = Object.fromEntries(STRENGTH_MEASURES.map((measure) => [measure
 const COLUMNS: Record<Column, (row: ComparedChampion) => number | string | null> = { name: ({ champion }) => champion.name, games: ({ games }) => games, ...byMeasure }
 
 /** The measures by champion: a habit is there on each of them. spec: STAT-043 */
-export function Compared({ page: { champions, measures, games }, title, words, mark, attempt, locale, measure, onMeasure, onChampion }: Props) {
+export function Compared({ page: { champions, measures, games }, title, words, mark, attempt, locale, measure, every, onEvery, onMeasure, onChampion }: Props) {
   const { t } = useTranslation()
   const heading = useId()
   const total = measures.find((row) => row.measure === measure)!
   const { sorted, by } = useSorting(COLUMNS, { column: 'games', descending: true })
-  /** Also those with too few games for a verdict. spec: STAT-043.S5 */
-  const [every, showEvery] = useState(false)
   const enough = champions.filter((each) => each.games >= STRENGTH_RULE.games)
   const shown = every ? champions : enough
   const cells = (rows: StrengthRow[]) => rows.map((row) => <Cell key={row.measure} {...{ row, locale }} on={row.measure === measure} />)
@@ -47,7 +48,7 @@ export function Compared({ page: { champions, measures, games }, title, words, m
         {enough.length < champions.length && (
           <div className="choice" role="group" aria-label={t('strengths.champions.which')}>
             {[false, true].map((each) => (
-              <button key={String(each)} type="button" aria-pressed={every === each} onClick={() => showEvery(each)}>
+              <button key={String(each)} type="button" aria-pressed={every === each} onClick={() => onEvery(each)}>
                 {t(each ? 'strengths.champions.every' : 'strengths.champions.enough', { n: STRENGTH_RULE.games })}
               </button>
             ))}

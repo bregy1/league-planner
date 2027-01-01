@@ -30,6 +30,8 @@ export function Strengths({ profile, onCounter, ...page }: Props) {
   const { accounts, sync, status, locale, filters, onFilters, onChampion } = page
   const tabs = useId()
   const [chosen, choose] = useState<StrengthMeasure | null>(null)
+  /** Here and not in the box, which is away while a queue or a period has no games. spec: STAT-043.S5 */
+  const [everyChampion, showEveryChampion] = useState(false)
   const measures = useRef<HTMLDivElement>(null)
   const data = useAnswer(() => window.api.getStrengths(filters, profile?.of), [filters, accounts, sync])
   const shown = data !== undefined
@@ -118,6 +120,8 @@ export function Strengths({ profile, onCounter, ...page }: Props) {
               page={numbers}
               title={words.title('champions', profile?.bar.inside ?? '')}
               {...{ words, mark, attempt, locale, measure }}
+              every={everyChampion}
+              onEvery={showEveryChampion}
               onMeasure={choose}
               onChampion={(champion) => onChampion(champion, ofPage)}
             />

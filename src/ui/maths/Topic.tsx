@@ -8,7 +8,7 @@ import { PULL as LANE_PULL } from '../../core/laning'
 import { BY_MATHS, EXAMPLES, FIXED, type Num, type Sure, type Topic as Id } from '../../core/maths'
 import { PULL } from '../../core/pool'
 import { OWN_WEIGHT } from '../../core/laneCounters'
-import { AGAINST, MOST_POINTS, STRENGTH_RULE } from '../../core/strengths'
+import { AGAINST, gamesFor, MOST_POINTS, STRENGTH_RULE } from '../../core/strengths'
 import { SYNERGY_HALF } from '../../core/synergy'
 import { Portrait } from '../Champion'
 import { decimal, wholeNumber } from '../time'
@@ -89,7 +89,7 @@ const values = (t: TFunction, locale: string, all: Record<string, Num>) => Objec
 export function Topic({ topic, locale, attempt }: { topic: Id; locale: string; attempt: string }) {
   const { t } = useTranslation()
   const { champion, steps } = EXAMPLES[topic]()
-  const inFormula = { pull: wholeNumber(locale, PULL), luck: wholeNumber(locale, LUCK), pool: POOL, needed: decimal(locale, AHEAD, 1), strong: STRONG.winRate, public: wholeNumber(locale, PULL_PUBLIC), worth: WORTH_A_BAN, numbers: INTO_NUMBERS, lane: LANE_PULL.won, ownLanes: OWN_WEIGHT, half: wholeNumber(locale, SYNERGY_HALF), enough: STRENGTH_RULE.games, distance: decimal(locale, STRENGTH_RULE.distance, 2), most: MOST_POINTS, met: AGAINST.pull }
+  const inFormula = { pull: wholeNumber(locale, PULL), luck: wholeNumber(locale, LUCK), pool: POOL, needed: decimal(locale, AHEAD, 1), strong: STRONG.winRate, public: wholeNumber(locale, PULL_PUBLIC), worth: WORTH_A_BAN, numbers: INTO_NUMBERS, lane: LANE_PULL.won, ownLanes: OWN_WEIGHT, half: wholeNumber(locale, SYNERGY_HALF), enough: STRENGTH_RULE.games, solo: gamesFor('soloKills'), distance: decimal(locale, STRENGTH_RULE.distance, 2), most: MOST_POINTS, met: AGAINST.pull }
   const unknown = Array.from({ length: UNKNOWNS[topic] }, (_, i) => i + 1)
   const byMaths = { points: BY_MATHS.points, luck: wholeNumber(locale, BY_MATHS.luck), highest: decimal(locale, BY_MATHS.highest, 2) }
   const follow = topic === 'counters' ? ['points'] : topic === 'blind' ? ['points', 'luck', 'highest'] : []

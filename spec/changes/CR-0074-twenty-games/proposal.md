@@ -17,7 +17,7 @@ Checked before on the stored matches: see STAT-040 in the delta. For solo kills 
 
 ## Impact
 
-`src/core/strengths.ts` (the two limits become one), `src/ui/strengths/Compared.tsx`, the texts of this page in both languages, the page "Maths". No migration.
+`src/core/strengths.ts` (one limit of 20 games for a role and for a champion; solo kills and "Ganked and solo killed" keep 40 of their own), `src/ui/strengths/Compared.tsx` and `Measures.tsx`, `src/ui/pages/Strengths.tsx` (the choice), the texts of this page in both languages, the page "Maths". No migration.
 
 ## Other spec updates
 

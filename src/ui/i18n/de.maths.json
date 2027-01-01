@@ -109,7 +109,7 @@
   "maths.strengths.f.difference": "du − Lane-Gegner, pro Spiel",
   "maths.strengths.f.swing": "übliche Schwankung eines Spiels in der Rolle",
   "maths.strengths.f.distance": "Abstand",
-  "maths.strengths.f.rule": "ab {{enough}} Spielen und {{distance}}, Bereich ohne 0, in Siegen wie in Niederlagen",
+  "maths.strengths.f.rule": "ab {{enough}} Spielen (Solokills {{solo}}) und {{distance}}, Bereich ohne 0, in Siegen wie in Niederlagen",
   "maths.strengths.f.verdict": "Stärke oder Schwäche",
   "maths.strengths.f.points": "WR-Punkte pro Schwankung, höchstens {{most}}",
   "maths.strengths.f.worth": "Wert",

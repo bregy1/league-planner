@@ -328,9 +328,15 @@ test('@spec STAT-043.S2 STAT-043.S5 STAT-043.S6 STAT-043.S7 the champions with f
   await expect(names).toHaveText(['Darius'])
   await expect(choice).toHaveCount(0)
 
-  // It stays until the page is left.
+  // It stays until the page is left, also over a queue without games, which has no box.
   await role(page, 'Mid').click()
   await every.click()
+  await queueTab(page, 'Flex').click()
+  await expect(main(page).getByRole('heading', { name: say('stat.empty.filtered.title') })).toBeVisible()
+  await expect(compared).toHaveCount(0)
+  await queueTab(page, 'All').click()
+  await expect(every).toHaveAttribute('aria-pressed', 'true')
+  await expect(names).toHaveText(['Ahri', 'Viktor', 'Syndra'])
   await openSolo(page, say('nav.overview'))
   await open(page)
   await expect(enough).toHaveAttribute('aria-pressed', 'true')
