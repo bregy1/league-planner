@@ -76,6 +76,9 @@ This is only the part **once the game runs**. Champion select inside the app is 
 - **Status:** draft · **Priority:** MVP · **Since:** —
 - **Requirement:** IF Riot gives no identity for a player, THEN THE SYSTEM SHALL show "Hidden" with the champion, without rank, mastery, label or link, and not try to find out who it is.
 - **Rationale:** Riot's rules, and fair.
+- **Scenarios:**
+  - **S1** Given a player without an identity who has the champion and the lane of a player known from a team, then it says "Hidden" all the same, and nothing hints at it.
+  - **S2** Given all nine others are hidden, then champions, lanes and "My lane" are there, and one line says why the rest is missing.
 
 ### LIVE-008 Nothing is kept
 - **Status:** draft · **Priority:** MVP · **Since:** —
