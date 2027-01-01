@@ -502,6 +502,47 @@ test('@spec SCOUT-006.S2 SCOUT-006.S3 SCOUT-006.S5 SCOUT-006.S6 SCOUT-007.S1 clo
   riot.close()
 })
 
+test('@spec SCOUT-021.S3 SCOUT-021.S4 a box for the area and one for the library, and the accounts only where they count', async () => {
+  const { page, stop } = await withGames([{ championId: 103 }], ['Eigener'])
+  const nav = page.getByRole('navigation')
+  const press = (name: string) => nav.getByRole('button', { name, exact: true }).click()
+  const pages = nav.locator('.ofArea .nav')
+  const library = nav.locator('.library')
+  const accounts = nav.getByRole('region', { name: say('account.list') })
+  await expect(pages).toHaveText(['Profile', 'Strengths', 'Reality check', 'Champion pool', 'Counter pick', 'Blind pick'])
+  for (const name of await pages.allInnerTexts()) {
+    await press(name)
+    await expect(nav.locator('[aria-current]')).toHaveText(name)
+    await expect(accounts).toBeVisible()
+  }
+  await accounts.getByRole('checkbox').uncheck()
+  const bottom = async () => {
+    const { y, height } = (await library.boundingBox())!
+    return Math.round(y + height)
+  }
+  const at = await bottom()
+  for (const name of ['Docs', 'About']) {
+    await press(name)
+    await expect(nav.locator('[aria-current]')).toHaveText(name)
+    await expect(accounts).toHaveCount(0)
+    expect(await bottom()).toBe(at)
+  }
+  await page.getByRole('contentinfo').getByRole('button', { name: say('nav.settings') }).click()
+  await expect(accounts).toHaveCount(0)
+
+  await press('Team')
+  await expect(pages).toHaveText(['Teams', 'Face-off', 'Synergies', 'Matches'])
+  await expect(library.locator('.nav')).toHaveText(['Champion labels', 'Docs', 'About'])
+  await expect(accounts).toHaveCount(0)
+  expect(await bottom()).toBe(at)
+
+  await press('Solo')
+  await press('Profile')
+  await expect(accounts.getByRole('checkbox')).not.toBeChecked()
+  await accounts.getByRole('checkbox').check()
+  await stop()
+})
+
 test('@spec SCOUT-021.S1 SCOUT-021.S2 each area remembers its page', async () => {
   const { page, stop } = await withGames([{ championId: 103 }], ['Eigener'])
   const nav = page.getByRole('navigation')

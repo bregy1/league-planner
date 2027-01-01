@@ -172,14 +172,43 @@ input[type='checkbox'] {
   grid-area: side;
   display: flex;
   flex-direction: column;
+  gap: 8px;
   min-height: 0;
-  padding: 10px 8px;
+  padding: 8px 6px;
   background: var(--frame);
   border-right: 1px solid var(--line);
 }
-.side > h2,
+/* spec: SCOUT-021.S3 */
+.sideBox,
+.people {
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  background: #171c24;
+  border: 1px solid #2d3644;
+  border-radius: 5px;
+}
+.sideBox {
+  flex: none;
+}
+.sideBox.ofArea {
+  border-color: color-mix(in srgb, var(--accent) 45%, #2d3644);
+}
+/* In the same place in both areas. */
+.sideBox.library {
+  margin-top: auto;
+}
+.navGroup {
+  display: grid;
+}
+.navGroup + .navGroup {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid #2d3644;
+}
+.sideBox > h2,
 .people > header > h2 {
-  padding: 4px 8px;
+  padding: 2px 8px;
   font-size: 12px;
   font-weight: 500;
   color: var(--ink-mute);
@@ -192,25 +221,24 @@ input[type='checkbox'] {
   display: grid;
   flex: none;
   grid-template-columns: 1fr 1fr;
-  margin-bottom: 6px;
+  /* The head of its box, from edge to edge. */
+  margin: -4px -4px 4px;
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 45%, #2d3644);
 }
 .areas button {
   color: var(--ink-dim);
-  background: none;
-  border-radius: 3px 0 0 3px;
+  background: var(--frame);
+  border-color: transparent;
+  border-radius: 4px 0 0 0;
 }
 .areas button + button {
-  margin-inline-start: -1px;
-  border-radius: 0 3px 3px 0;
+  border-radius: 0 4px 0 0;
 }
 .areas button[aria-pressed='true'] {
-  position: relative;
+  font-weight: 600;
   color: var(--ink);
   background: var(--active);
-  border-color: var(--accent);
-}
-.nav + h2 {
-  margin-top: 8px;
+  box-shadow: inset 0 2px var(--accent);
 }
 .nav {
   flex: none;
@@ -247,11 +275,8 @@ input[type='checkbox'] {
   display: contents;
 }
 .people {
-  display: flex;
-  flex-direction: column;
   gap: 4px;
   min-height: 0;
-  margin-top: auto;
 }
 .people header {
   display: flex;

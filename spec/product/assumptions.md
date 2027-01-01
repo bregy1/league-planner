@@ -337,3 +337,5 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-371 | When two write at the same place of a note at the same time, both lines stay, one below the other | Better one line too many than one lost | Small |
 | A-372 | Champions without status, rating and goal are left out of the shared pool | They say nothing about the player | Small |
 | A-373 | Somebody deletes an enemy team while its form stands open at somebody else: "Save" there brings the team back for all, with its notes and matches | Who stores it still needs it, and deleting it again is one click. Lost typing is worse | Small |
+| A-386 | The pages in the sidebar have no headings any more, only a thin line between "Profile, Strengths, Reality check" and the three pages about champions; the library stands at the bottom | The names say it already, and one heading stood over a single entry; at the bottom it stays where it is when the area changes | Small: a few lines in the sidebar |
+| A-387 | The settings show no accounts either | They change nothing there. Adding an account is one click further away from that page | Small: one word in a list |

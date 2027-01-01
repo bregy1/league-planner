@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode, type Ref } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { QueueName } from '../core/match'
 import type { Sharing } from '../core/sharing'
@@ -24,19 +24,16 @@ const LIBRARY: readonly Page[] = ['docs', 'about']
 /** The area that is in front once `page` is opened from `now`. The settings belong to both. */
 export const areaOf = (page: Page, now: Area): Area => (page === 'settings' || LIBRARY.includes(page) ? now : TEAM_PAGES.some((each) => each === page) ? 'team' : 'solo')
 
-/** The sidebar: the pages of each area, by group. */
-const GROUPS: Record<Area, { name: string; pages: readonly Page[] }[]> = {
+/** The pages of each area, with a thin line between two groups. */
+const GROUPS: Record<Area, readonly (readonly Page[])[]> = {
   solo: [
-    { name: 'analyse', pages: ['overview', 'strengths'] },
-    { name: 'champions', pages: ['pool', 'counter', 'blind'] },
-    { name: 'me', pages: ['reality'] },
-    { name: 'library', pages: LIBRARY },
+    ['overview', 'strengths', 'reality'],
+    ['pool', 'counter', 'blind'],
   ],
-  team: [
-    { name: 'prepare', pages: ['teams', 'facts', 'synergies', 'matches'] },
-    { name: 'library', pages: ['labels', ...LIBRARY] },
-  ],
+  team: [['teams', 'facts', 'synergies', 'matches']],
 }
+/** Their numbers change with the ticked accounts. spec: SCOUT-021.S4 */
+const COUNT_ACCOUNTS: readonly Page[] = ['overview', 'strengths', 'pool', 'counter', 'blind', 'reality'] satisfies SoloPage[]
 
 interface Props {
   page: Page
@@ -102,26 +99,32 @@ export function Shell(props: Props) {
   return (
     <div className="shell" data-area={area}>
       <nav className="side" aria-label={t('nav.label')}>
-        <div className="areas" role="group" aria-label={t('nav.area')}>
-          {(['solo', 'team'] as const).map((each) => (
-            <button key={each} type="button" aria-pressed={area === each} onClick={() => onArea(each)}>
-              {t(`nav.${each}`)}
-            </button>
+        {/* spec: SCOUT-021.S3 */}
+        <div className="sideBox ofArea">
+          <div className="areas" role="group" aria-label={t('nav.area')}>
+            {(['solo', 'team'] as const).map((each) => (
+              <button key={each} type="button" aria-pressed={area === each} onClick={() => onArea(each)}>
+                {t(`nav.${each}`)}
+              </button>
+            ))}
+          </div>
+          {area === 'team' && live}
+          {GROUPS[area].map((pages) => (
+            <div key={pages[0]} className="navGroup">
+              {pages.map((each) => entry(each, 'nav'))}
+            </div>
           ))}
         </div>
-        {area === 'team' && live}
-        {GROUPS[area].map(({ name, pages }) => (
-          <Fragment key={name}>
-            <h2>{t(`nav.${name}`)}</h2>
-            {pages.map((each) => entry(each, 'nav'))}
-          </Fragment>
-        ))}
-        {area === 'solo' ? (
-          <Accounts accounts={accounts} queue={queue} highlighted={highlighted} onSelect={onSelect} onAdd={onAdd} />
-        ) : (
+        {area === 'team' ? (
           // spec: SCOUT-021.S2
           <div ref={profileAccounts} className="profileAccounts" />
+        ) : (
+          COUNT_ACCOUNTS.includes(page) && <Accounts accounts={accounts} queue={queue} highlighted={highlighted} onSelect={onSelect} onAdd={onAdd} />
         )}
+        <div className="sideBox library">
+          <h2>{t('nav.library')}</h2>
+          {(area === 'team' ? (['labels', ...LIBRARY] as const) : LIBRARY).map((each) => entry(each, 'nav'))}
+        </div>
       </nav>
       <main ref={main} className="page" data-page={page}>
         {keyRejected && alwaysAskKey && (

@@ -11,7 +11,7 @@ Screens are added here when their area gets requirements. This is the state for 
   - key stored → SCR-overview
   - stored data not readable → message with the file location (SET-008)
 - SCR-shell (around every page except SCR-setup)
-  - Sidebar: switch between Solo and Team, pages; in Solo the account boxes and "Add account" → SCR-add-account
+  - Sidebar, each in a box: the switch between Solo and Team with the pages of the area; on pages that count them the accounts and "Add account" → SCR-add-account; the library
   - Status bar: sources, update, settings → SCR-settings
 
 A page appears in the sidebar once it is built; there are no dead entries. Each of the two areas opens with the page shown there last (SCOUT-021).
@@ -26,23 +26,23 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 | SCR-overview | Profile | STAT | App start, sidebar |
 | SCR-strengths | Strengths | STAT, SCOUT | Sidebar, area Solo; beside "Profile" on SCR-profile; for a whole team beside "Face-off" on SCR-teams |
 | SCR-champion | Champion | STAT | An own champion on SCR-overview, SCR-strengths or SCR-pool |
-| SCR-pool | Champion pool | POOL | Sidebar, group "Champions" |
-| SCR-counter | Counter pick | CNTR | Sidebar, group "Champions" |
-| SCR-blind | Blind pick | CNTR | Sidebar, group "Champions", below "Counter pick" |
+| SCR-pool | Champion pool | POOL | Sidebar, area Solo |
+| SCR-counter | Counter pick | CNTR | Sidebar, area Solo |
+| SCR-blind | Blind pick | CNTR | Sidebar, area Solo, below "Counter pick" |
 | SCR-live | Live game (LIVE, draft, not built yet) | LIVE | Sidebar, area Solo |
 | SCR-guests | Guests (LOOK, draft, not built yet) | LOOK | Sidebar, area Solo, below "Profile" |
 | SCR-modes | Other modes (MODE, draft, not built yet) | MODE | Sidebar, area Solo, above "Reality check" |
-| SCR-reality | Reality check | REAL | Sidebar, area Solo, last entry |
-| SCR-teams | Teams | SCOUT | Sidebar, area Team, group "Prepare" |
-| SCR-facts | Face-off | SCOUT, DRAFT | Sidebar, area Team, group "Prepare" |
+| SCR-reality | Reality check | REAL | Sidebar, area Solo, below "Strengths" |
+| SCR-teams | Teams | SCOUT | Sidebar, area Team |
+| SCR-facts | Face-off | SCOUT, DRAFT | Sidebar, area Team |
 | SCR-player | Details of a player | SCOUT | A player, a champion or a fact on SCR-facts, a name on SCR-match; a tab |
 | SCR-profile | Profile of a player | SCOUT, STAT | A player on SCR-teams; a tab |
-| SCR-matches | Matches | MATCH | Sidebar, area Team, group "Prepare" |
+| SCR-matches | Matches | MATCH | Sidebar, area Team |
 | SCR-match | One match with its drafts | MATCH, DRAFT, SCOUT | SCR-matches; "Open the match" on SCR-facts |
-| SCR-synergies | Synergies | SYN | Sidebar, area Team, group "Prepare" |
-| SCR-docs | Docs | SET | Sidebar, both areas, group "Library"; "Why a key?" at a field for the key |
+| SCR-synergies | Synergies | SYN | Sidebar, area Team |
+| SCR-docs | Docs | SET | Sidebar, both areas, box "Library"; "Why a key?" at a field for the key |
 | SCR-maths | Maths, the second section of SCR-docs | SET | SCR-docs |
-| SCR-about | About | SET | Sidebar, both areas, last entry of the group "Library"; SCR-setup |
+| SCR-about | About | SET | Sidebar, both areas, last entry of the box "Library"; SCR-setup |
 | SCR-settings | Settings | SET | Right end of the status bar |
 | SCR-storage | Change storage folder (dialog) | SET | SCR-settings, message about missing data |
 | SCR-restore | Bring a saved file back (dialog) | SET | SCR-settings, empty profile |
@@ -61,8 +61,8 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 - **Purpose:** navigation, whose data, how fresh.
 - **Requirements:** SET-003, SET-005, SET-012, SET-030, ACC-002 to ACC-011, ACC-014, SCOUT-021, MATCH-013, ASK-008, TEAM-005, TEAM-006
 - **States:**
-  - **default:** switch between Solo and Team; in Solo account boxes with checkbox, name, rank; every account box has a menu "⋮" with "OP.GG", "League of Graphs", "Live game (Porofessor)" and "Copy links" (ACC-016), on own accounts also to move and remove; status bar with patch, stored matches, sources, last update
-  - **a live match:** in Team, above all groups, an entry with "Live", the other team, the number of the game and how far its draft is, and an X that closes it; it opens the draft as it was left and is marked as the current page while that draft is open
+  - **default:** three boxes: the switch between Solo and Team with the pages of the area, the chosen side filled in its colour; on pages that count them the accounts with checkbox, name, rank; the library at the bottom; every account box has a menu "⋮" with "OP.GG", "League of Graphs", "Live game (Porofessor)" and "Copy links" (ACC-016), on own accounts also to move and remove; status bar with patch, stored matches, sources, last update
+  - **a live match:** in Team, above the pages, an entry with "Live", the other team, the number of the game and how far its draft is, and an X that closes it; it opens the draft as it was left and is marked as the current page while that draft is open
   - **account not found:** field for the current Riot ID in its box (SET-004)
   - **matches missing:** the status bar says how many will be tried again and how many are not available
   - **empty:** no account: only "Add account"
@@ -134,7 +134,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 
 ### SCR-pool Champion pool
 - **Purpose:** what can I really play, and what do I learn next?
-- **Reached from:** the sidebar, group "Champions"
+- **Reached from:** the sidebar, area Solo
 - **Requirements:** POOL-001 to POOL-013, STAT-021
 - **States:**
   - **default:** number of champions to rely on with a box per role and a picture; my champions in groups (Main, Playing, "Bad at it", Parked), each with its status as a list to choose from, and a small field "Filter" in the head of the box (POOL-013); below it the learning plan and "worth learning" side by side
@@ -175,7 +175,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 
 ### SCR-counter Counter pick
 - **Purpose:** they picked this, what do I play?
-- **Reached from:** the sidebar, group "Champions"
+- **Reached from:** the sidebar, area Solo
 - **Requirements:** CNTR-005, CNTR-006, CNTR-008 to CNTR-010, CNTR-012 to CNTR-016, CNTR-019, POOL-012
 - **States:**
   - **no enemy chosen:** the page opens like this the first time, and after "Clear": role, search and the nine met most as pictures, and below them my champions of the role as blind picks; without a game only the search
@@ -195,7 +195,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 
 ### SCR-blind Blind pick
 - **Purpose:** I pick before my lane opponent, what do I take?
-- **Reached from:** the sidebar, group "Champions", below "Counter pick"
+- **Reached from:** the sidebar, area Solo, below "Counter pick"
 - **Requirements:** CNTR-017, CNTR-018, POOL-012
 - **States:**
   - **default:** at the top my lane, "Enemy picks" (up to four, none for my lane, the jungler offered first) and a line that leads to the counter pick; the recommendation large, with every part of its number and up to two more good ones, never one I am bad at (those stand at the end of the tables with the label, and with nothing else a sentence says so); below it the tabs "From my pool" and "In general" with a table: verdict (blind, ok, wait), chance to be countered, picked blind, one column per enemy pick, my results, total

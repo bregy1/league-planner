@@ -43,7 +43,7 @@ test('@spec MATCH-013.S1 MATCH-013.S2 set live at the list, at a match and on Fa
   await openTeamPage(page, 'Matches')
   await expect(entry(page)).toHaveCount(0)
 
-  // From the list: it opens and stands in the sidebar, above all groups.
+  // From the list: it opens and stands in the sidebar, above the pages.
   await setLiveAt(page, 'Alpenfalken').press('Enter')
   await expect(title(page, 'Alpenfalken')).toBeVisible()
   await expect(entry(page)).toContainText('Alpenfalken')
@@ -51,7 +51,7 @@ test('@spec MATCH-013.S1 MATCH-013.S2 set live at the list, at a match and on Fa
   await expect(entry(page)).toContainText(shows(1, 'live.ban', 0))
   await expect(entry(page)).toHaveAttribute('aria-current', 'page')
   await expect(sidebar(page).locator('[aria-current]')).toHaveCount(1)
-  expect((await live(page).boundingBox())!.y).toBeLessThan((await sidebar(page).getByRole('heading', { name: say('nav.prepare') }).boundingBox())!.y)
+  expect((await live(page).boundingBox())!.y).toBeLessThan((await sidebar(page).getByRole('button', { name: say('nav.teams'), exact: true }).boundingBox())!.y)
   await expect(headButton(page, 'live.close')).toBeVisible()
   await expect(gone(page)).toBeEmpty()
 
