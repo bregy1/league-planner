@@ -72,13 +72,15 @@ One online database, which every app reaches by itself. It is a cache: every app
 ### TEAM-007 The same teams and matches for all
 - **Status:** draft · **Priority:** MVP · **Since:** —
 - **Requirement:** THE SYSTEM SHALL keep teams, players, matches, drafts, champion pools, labels and label rules the same in all apps.
-- **Rationale:** The boss, 2026-12-31: "Everyone can edit the list and it is just stored in the central db".
+- **Rationale:** The boss, 2026-12-31: "Everyone can edit the list and it is just stored in the central db". And on 2027-01-01: "I only create the team once and then it is technically shared across my other members. Same goes with enemy teams", and our own team is "to be automatically loaded".
 - **Scenarios:**
   - **S1** Given two people change the same thing, then the last change counts, it says who made it and when, and who was overtaken reads it once. One change is one player of a team, one champion of a pool, one label, one rule, or one match.
   - **S2** Given a change without connection, then it is sent later and does not overwrite a newer one.
   - **S3** Given a champion pool, then only its own player can change it, and everybody can see it.
   - **S4** Given something is deleted, then it goes at the others as well and can be brought back for 30 days.
   - **S5** Given an app that joins and has teams already, then a team with the same accounts is the same team, and no other one is lost.
+  - **S6** Given an empty app and a new activation code, then our own team stands under "Teams" after the first exchange, with its name, players and accounts, as the own team; nobody has to join, accept or import anything.
+  - **S7** Given somebody adds an enemy team or a match, then it stands in the other apps with the next exchange, with the numbers that are loaded already.
 
 ### TEAM-008 Watch the draft live
 - **Status:** draft · **Priority:** MVP · **Since:** —
