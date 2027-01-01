@@ -29,6 +29,9 @@ export class SharedError extends Error {
   }
 }
 
+/** The hours or the download of the month are used up, which PostgreSQL has no code of its own for. spec: TEAM-009.S2 */
+export const USED_UP = '53400'
+
 /** PostgreSQL's code of an error, which has five letters and digits. */
 export function codeOf(error: unknown): string | null {
   const code = (error as { code?: unknown } | null)?.code

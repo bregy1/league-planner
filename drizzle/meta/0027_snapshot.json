@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "d1f5a612-9ade-471b-b461-4bbb8bb31fc7",
+  "id": "5307dd76-e6f0-4c6a-a526-9a126663ad84",
   "prevId": "6959d474-dac4-4b67-b036-5ad6f328466e",
   "tables": {
     "account": {
@@ -2950,6 +2950,14 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
+        },
+        "broken": {
+          "name": "broken",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
         }
       },
       "indexes": {},

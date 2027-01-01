@@ -5,7 +5,7 @@ import type { drizzle } from 'drizzle-orm/better-sqlite3'
 import { randomUUID } from 'node:crypto'
 import { RANK_QUEUES, sameRiotId, seasonAt } from '../core/match'
 import { rankValue } from '../core/rank'
-import { countingRank, seasonOfRank, type PastRank, type Seen, type SeenRank } from '../core/seen'
+import { countingRank, seasonOfRank, type KnownPeak, type PastRank, type Seen, type SeenRank } from '../core/seen'
 import type { FetchedRanks, Rank, Ranks } from '../core/types'
 import { account, accountRank, pastRank, rankSeen } from './schema'
 
@@ -82,6 +82,41 @@ function see(tx: Tx, { accountId, queue, rank, games }: Look, current: number): 
   }
   const higher = rankValue(rank) > rankValue(toSeen(last).peak)
   tx.update(rankSeen).set({ ...values, ...(higher && peakOf(rank)) }).where(eq(rankSeen.id, last.id)).run()
+}
+
+/** What this app has seen of an account, in the form that is exchanged. `season`: the current one. */
+export const peaksOf = (db: Db, accountId: string, season: number | null): KnownPeak[] =>
+  db
+    .select()
+    .from(rankSeen)
+    .where(eq(rankSeen.accountId, accountId))
+    .orderBy(rankSeen.queue, rankSeen.season)
+    .all()
+    .map(toSeen)
+    .map(({ queue, season: of, peak, last }) => ({ queue, season: of, peak, ...(season !== null && of < season && { last }) }))
+
+/** Adds what somebody else has seen. What is as good here stays. False when nothing was new. spec: TEAM-004.S6 */
+export function addPeaks(db: Db, accountId: string, peaks: KnownPeak[], at: number): boolean {
+  let some = false
+  db.transaction((tx) => {
+    if (!tx.select({ id: account.id }).from(account).where(eq(account.id, accountId)).get()) return
+    for (const { queue, season, peak, last } of peaks) {
+      const row = tx.select().from(rankSeen).where(and(eq(rankSeen.accountId, accountId), eq(rankSeen.queue, queue), eq(rankSeen.season, season))).get()
+      if (!row) {
+        const values = { ...peakOf(peak), ...lastOf(last ?? peak), firstAt: peak.at, games: null, updatedAt: at }
+        tx.insert(rankSeen).values({ id: randomUUID(), accountId, queue, season, ...values }).run()
+        some = true
+        continue
+      }
+      const ours = toSeen(row)
+      const better = rankValue(peak) > rankValue(ours.peak)
+      const later = last !== undefined && last.at > ours.last.at
+      if (!better && !later) continue
+      tx.update(rankSeen).set({ ...(better && peakOf(peak)), ...(later && { ...lastOf(last), games: null }), updatedAt: at }).where(eq(rankSeen.id, row.id)).run()
+      some = true
+    }
+  })
+  return some
 }
 
 /** Two rows were the same person: what was seen of the one that goes belongs to the one that stays. */

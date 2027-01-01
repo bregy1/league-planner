@@ -165,3 +165,27 @@ export function highestPast(seen: SeenRank[], ids: string[], chosen: QueueName |
     }),
   }
 }
+
+/** What is exchanged of a season in a queue: the highest rank, and of one that is over also the last. spec: TEAM-004.S6 */
+export interface KnownPeak {
+  queue: RankQueue
+  season: number
+  peak: Seen
+  last?: Seen
+}
+
+/** The highest that either has seen, and the latest end. Where both are as good, `theirs` stays. */
+export function mergePeaks(ours: KnownPeak[], theirs: KnownPeak[]): KnownPeak[] {
+  const merged = new Map(theirs.map((each) => [`${each.queue} ${each.season}`, each]))
+  for (const our of ours) {
+    const key = `${our.queue} ${our.season}`
+    const their = merged.get(key)
+    if (!their) {
+      merged.set(key, our)
+      continue
+    }
+    const last = our.last && (!their.last || our.last.at > their.last.at) ? our.last : their.last
+    merged.set(key, { ...their, peak: rankValue(our.peak) > rankValue(their.peak) ? our.peak : their.peak, ...(last && { last }) })
+  }
+  return [...merged.values()]
+}

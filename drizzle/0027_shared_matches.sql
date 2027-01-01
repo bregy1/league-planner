@@ -9,6 +9,7 @@ CREATE UNIQUE INDEX `shared_account_shared_id_unique` ON `shared_account` (`shar
 CREATE TABLE `shared_part` (
 	`riot_match_id` text NOT NULL,
 	`part` text NOT NULL,
+	`broken` integer DEFAULT 0 NOT NULL,
 	PRIMARY KEY(`riot_match_id`, `part`)
 );
 --> statement-breakpoint

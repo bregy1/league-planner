@@ -71,7 +71,8 @@ export interface TeamStore {
 
 /** Somebody as Riot describes them. */
 export interface Person {
-  puuid: string
+  /** Null for somebody Riot was not asked about yet. */
+  puuid: string | null
   name: string
   tag: string
 }
@@ -84,7 +85,7 @@ const rank = (row: Row) => (isShown(row) ? 0 : row.own ? 1 : 2)
 
 /** Without a player ID only the name can tell, like when an account is added. */
 const isPerson = (row: Row, found: Person, region: RegionId) =>
-  row.puuid === null ? row.region === region && sameRiotId(`${row.name}#${row.tag}`, `${found.name}#${found.tag}`) : row.puuid === found.puuid
+  row.puuid === null || found.puuid === null ? row.region === region && sameRiotId(`${row.name}#${row.tag}`, `${found.name}#${found.tag}`) : row.puuid === found.puuid
 
 /** `changed` is called when matches of accounts may have changed. */
 export function createTeamStore(db: Db, changed: () => void, season: () => number | null): TeamStore {
@@ -323,11 +324,11 @@ export function createTeamStore(db: Db, changed: () => void, season: () => numbe
         const old = rows.find((row) => row.id === accountId)
         if (!old) throw new Error('Unknown account')
         const same = rows.filter((row) => isPerson(row, found, region)).sort((a, b) => rank(a) - rank(b) || Number(b.id === old.id) - Number(a.id === old.id))[0]
-        const next = same ?? { ...newAccount(found.name, found.tag, region, at), puuid: found.puuid, nameCheckedAt: at }
+        const next = same ?? { ...newAccount(found.name, found.tag, region, at), puuid: found.puuid, nameCheckedAt: found.puuid === null ? null : at }
         if (!same) tx.insert(account).values(next).run()
         // The sidebar's own update looks after an account that is shown there.
         else if (!isShown(same)) {
-          tx.update(account).set({ ...found, ...askAnew(tx, same.id, found), notFound: false, nameCheckedAt: at, updatedAt: at }).where(eq(account.id, same.id)).run()
+          tx.update(account).set({ ...found, ...askAnew(tx, same.id, found), notFound: false, nameCheckedAt: found.puuid === null ? null : at, updatedAt: at }).where(eq(account.id, same.id)).run()
         }
         if (next.id !== old.id) {
           tx.update(teamAccount).set({ accountId: next.id, updatedAt: at }).where(eq(teamAccount.accountId, old.id)).run()

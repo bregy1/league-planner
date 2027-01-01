@@ -76,6 +76,7 @@ import { createStrengthStore, type StrengthStore } from './strengths'
 import { createAskStore, type AskStore } from './ask'
 import { createPreparationStore, type PreparationStore } from './preparation'
 import { createLaneStore, type LaneStore } from './laneCounters'
+import { createExchangeStore, type ExchangeStore } from './exchange'
 import { createRealityStore, type RealityStore } from './reality'
 import { createTeamStore, type TeamStore } from './teams'
 
@@ -132,6 +133,7 @@ export interface SynergyLoad {
 export interface Store {
   /** Teams and the accounts only they need. */
   teams: TeamStore
+  exchange: ExchangeStore
   fixtures: FixtureStore
   ask: AskStore
   preparation: PreparationStore
@@ -210,7 +212,8 @@ export interface Store {
   countTry(matchId: string, accountIds: string[], at: number, pause?: number): Promise<void>
   /** Matches of these accounts whose gold at 15 minutes is needed, newest first (ACC-014). */
   courses(accountIds: string[]): Promise<CourseRow[]>
-  saveCourse(matchId: string, course: Course, at: number): Promise<void>
+  /** `fromRiot`: kills that it does not have are gone. Somebody else's may be from before they were kept. */
+  saveCourse(matchId: string, course: Course, at: number, options?: { fromRiot?: boolean }): Promise<void>
   /** Like `countTry`, for the course of a match. */
   countCourseTry(matchId: string, at: number, pause?: number): Promise<void>
   /** Null before anything is known about patches. */
@@ -856,6 +859,7 @@ function createStore(sqlite: Database.Database): Store {
     laneLeads: createLaneStore(db, (change) => writeFor([], change)),
     reality: createRealityStore(db, (change) => writeFor([], change)),
     strengths,
+    exchange: createExchangeStore(db, (change) => writeFor([], change), seasonNow),
     async countDamage(limit, at, failed) {
       const waiting = db
         .select({ id: match.id, outcome: match.outcome, body: matchRaw.body, damage: match.damageCounted, lanes: match.laneCounted, measured: match.measured })
@@ -1216,7 +1220,7 @@ function createStore(sqlite: Database.Database): Store {
       if (lastCourses?.key !== key) lastCourses = { key, accountIds, season, rows: readCourses(season, accountIds) }
       return lastCourses.rows
     },
-    async saveCourse(riotMatchId, course, at) {
+    async saveCourse(riotMatchId, course, at, { fromRiot = true } = {}) {
       const body = gzipSync(JSON.stringify(course))
       writeFor([], () =>
         db.transaction((tx) => {
@@ -1233,7 +1237,7 @@ function createStore(sqlite: Database.Database): Store {
               .where(and(eq(matchPlayer.matchId, matchId), eq(matchPlayer.number, number)))
               .run()
           }
-          strengths.noteCourse(tx, matchId, course.kills, at)
+          if (course.kills || fromRiot) strengths.noteCourse(tx, matchId, course.kills, at)
         }),
       )
       renewGame(accountsIn(riotMatchId), riotMatchId)

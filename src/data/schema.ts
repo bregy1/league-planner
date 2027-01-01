@@ -8,6 +8,9 @@ import type { TeamKind } from '../core/team'
 import type { DamageKind, LabelChange } from '../core/traits'
 import type { Mark, PoolStatus, PublicSource } from '../core/types'
 
+/** The parts of a match in the shared database. */
+export type SharedPartName = 'match' | 'course' | 'kills'
+
 const base = {
   id: text('id').primaryKey(),
   updatedAt: integer('updated_at').notNull(),
@@ -765,7 +768,12 @@ export const sharedAccount = sqliteTable('shared_account', {
 /** What of a match is known to be there. */
 export const sharedPart = sqliteTable(
   'shared_part',
-  { riotMatchId: text('riot_match_id').notNull(), part: text('part').$type<'match' | 'course' | 'kills'>().notNull() },
+  {
+    riotMatchId: text('riot_match_id').notNull(),
+    part: text('part').$type<SharedPartName>().notNull(),
+    /** So many copies there cannot be read, and there is no other one: whoever has the part adds it once more. */
+    broken: integer('broken').notNull().default(0),
+  },
   (t) => [primaryKey({ columns: [t.riotMatchId, t.part] })],
 )
 
