@@ -41,14 +41,21 @@ export function Head({ fixture, number, title, onList, onGame, canMove, onAdd, o
   return (
     <header ref={stays} className="bar">
       <div className="top">
-        <PageName page="matches" inside={t('match.title', { name: team.name })} onBack={onList} heading={title} />
+        <PageName
+          page="matches"
+          inside={t('match.title', { name: team.name })}
+          onBack={onList}
+          heading={title}
+          // spec: DRAFT-025
+          mark={
+            withDraft && (
+              <Tip className="experimental" text={t('match.experimental.meaning')}>
+                {t('match.experimental')}
+              </Tip>
+            )
+          }
+        />
         {isLive && <span className="liveTag">{t('live.mark')}</span>}
-        {/* spec: DRAFT-025 */}
-        {withDraft && (
-          <Tip className="experimental" text={t('match.experimental.meaning')}>
-            {t('match.experimental')}
-          </Tip>
-        )}
         <When fixture={fixture} onSave={onWhen} />
         <b className="mono">{t('match.score', { won: wholeNumber(locale, won), lost: wholeNumber(locale, lost) })}</b>
         <span className="filter" role="group" aria-label={t('match.games')}>

@@ -584,6 +584,17 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 the pages Teams, Face-o
     await openPart(page, part)
     await check(`overview, ${part}`)
   }
+  // spec: DRAFT-023 — the questions and the notes.
+  await openPart(page, 'prep')
+  for (const question of QUESTIONS) {
+    await ask(page, question).focus()
+    await page.keyboard.press('Enter')
+    await expect(ask(page, question)).toHaveAttribute('aria-expanded', 'true')
+    await expect(page.getByRole('group', { name: /^Answer: / })).toHaveCount(1)
+    expect((await lowContrast(page)).low, question).toEqual([])
+    expect(await unnamed(page), question).toEqual([])
+  }
+  await check('draft preparation with an answer')
   await openPart(page, 'players')
   const board = page.getByRole('region', { name: say('comparison.board') })
   await expect(board).toBeVisible()
@@ -632,15 +643,6 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 the pages Teams, Face-o
   await expect(field).toHaveValue('')
   await expect(field).toBeFocused()
   await check('draft')
-  for (const question of QUESTIONS) {
-    await ask(page, question).focus()
-    await page.keyboard.press('Enter')
-    await expect(ask(page, question)).toHaveAttribute('aria-expanded', 'true')
-    await expect(page.getByRole('group', { name: /^Answer: / })).toHaveCount(1)
-    expect((await lowContrast(page)).low, question).toEqual([])
-    expect(await unnamed(page), question).toEqual([])
-  }
-  await check('draft with an answer')
   // Won is said in a word, not only by colour.
   await page.getByRole('button', { name: say('match.result.won') }).focus()
   await page.keyboard.press('Enter')
