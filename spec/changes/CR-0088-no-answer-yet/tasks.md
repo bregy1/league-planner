@@ -1,6 +1,6 @@
 # Tasks of CR-0088
 
-- [ ] **T01 The maths: answers, gaps, typical labels, suggestions** · backend, tests first
+- [x] **T01 The maths: answers, gaps, typical labels, suggestions** · backend, tests first
   - **Covers:** POOL-014.S1 to S4, POOL-015.S1 to S5, S7
 - [ ] **T02 Labels** · backend
   - **Covers:** SCOUT-053

@@ -52,6 +52,7 @@ export const strengthOf = (general: Record<string, number>): CompareInput['stren
   record: () => null,
   usualRole: () => null,
   common: () => [],
+  share: () => 0,
 })
 
 type Team = Partial<Record<Role, ComparePlayer>>
