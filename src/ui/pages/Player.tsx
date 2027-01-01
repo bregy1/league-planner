@@ -198,13 +198,15 @@ interface UseProps {
 }
 
 /** A champion without a ranked game: only its points are known. spec: SCOUT-012.S14, SCOUT-023.S6 */
-function LargeByMastery({ only: { champion, mastery }, attempt, locale }: { only: OnlyMastery; attempt: string; locale: string }) {
+function LargeByMastery({ only: { champion, mastery, held }, attempt, locale }: { only: OnlyMastery; attempt: string; locale: string }) {
   const { t } = useTranslation()
   return (
     <div className="pl-shot">
       <Artwork key={champion.id} champion={champion} attempt={attempt} />
       <div>
-        <h2>{champion.name}</h2>
+        <h2>
+          {champion.name} <HeldMark held={held} />
+        </h2>
         <p>{[t('only.none'), t('comparison.use.mastery', { n: points(t, locale, mastery) })].join(' · ')}</p>
         <p className="pl-about">{t('only.meaning')}</p>
       </div>
@@ -289,7 +291,10 @@ function Champions({ rows, chosen, player, byMastery, onChoose, attempt, locale 
             if (!('games' in row)) {
               return (
                 <tr key={champion.id} data-chosen={isChosen || undefined} data-few data-only>
-                  <th scope="row">{name}</th>
+                  <th scope="row">
+                    {name}
+                    <HeldMark held={row.held} />
+                  </th>
                   <td colSpan={USE_COLUMNS.indexOf('mastery')}>{t('only.none')}</td>
                   <td className="number">{points(t, locale, mastery)}</td>
                   <td colSpan={USE_COLUMNS.length - USE_COLUMNS.indexOf('mastery') - 1} />

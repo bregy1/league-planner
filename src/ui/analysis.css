@@ -625,7 +625,8 @@
   width: 38px;
   height: 38px;
 }
-.an-pool > section > ul > li:first-child .portrait {
+/* The one to pick first, unless the player does not want it. spec: POOL-012.S6 */
+.an-pool > section > ul > li:first-child:not(:has(.held)) .portrait {
   outline: 2px solid var(--accent);
 }
 /* Beside each other where there is room, else below each other in a row of the same height. */

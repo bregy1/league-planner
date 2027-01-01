@@ -15,7 +15,7 @@ export function Pairs(props: Shared) {
   const query = { lane, champion, ours, worst, count, chosen }
   const page = useAnswer(() => window.api.getSynergyPairs(query), [JSON.stringify(query), changes])
   if (!page) return null
-  const { rows, total, luck, numbers, champions } = page
+  const { rows, total, onlyBad, luck, numbers, champions } = page
   const open = page.chosen
   const laneName = lane.split('+').map((role) => t(`role.${role}`)).join(' + ')
   return (
@@ -49,7 +49,7 @@ export function Pairs(props: Shared) {
             <h2>{t(worst ? 'syn.pairs.worst' : 'syn.pairs.best', { lane: laneName })}</h2>
           </header>
           {rows.length === 0 ? (
-            <p className="note">{t(emptyReason(numbers, ours), { count: numbers.toCome })}</p>
+            <p className="note">{t(emptyReason(numbers, ours, onlyBad), { count: numbers.toCome })}</p>
           ) : (
             <>
               <table className="synTable">
@@ -126,7 +126,7 @@ function Chosen({ pair, view, onView, locale, attempt }: Shared & { pair: Chosen
         </dl>
         <h3>{t('syn.answering')}</h3>
         {pair.answers.length === 0 ? (
-          <p className="hint">{t('syn.answering.none')}</p>
+          <p className="hint">{t(pair.onlyBad ? 'syn.empty.onlyBad' : 'syn.answering.none')}</p>
         ) : (
           <ul className="plainList">
             {pair.answers.map((answer) => (

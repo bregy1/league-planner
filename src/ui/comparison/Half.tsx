@@ -62,8 +62,8 @@ export interface HalfProps extends SideProps {
 }
 
 /** All champions in the order that was chosen. spec: SCOUT-012.S2, SCOUT-012.S12, SCOUT-012.S13 */
-function rowsOf(uses: ChampionUse[], only: OnlyMastery[], order: Order): Row[] {
-  const rows = [...uses.map((use): Row => ({ champion: use.champion, mastery: use.mastery, use })), ...only.map((each): Row => ({ ...each, use: null }))]
+function rowsOf(uses: (ChampionUse & Pick<Row, 'held'>)[], only: OnlyMastery[], order: Order): Row[] {
+  const rows = [...uses.map((use): Row => ({ champion: use.champion, mastery: use.mastery, use, held: use.held })), ...only.map((each): Row => ({ ...each, use: null }))]
   return order === 'games' ? rows : rows.sort((a, b) => (b.mastery ?? 0) - (a.mastery ?? 0))
 }
 

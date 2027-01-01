@@ -136,8 +136,10 @@ export function Numbers({ numbers }: { numbers: SynergyNumbers }) {
   )
 }
 
-/** Why a list has no row. */
-export function emptyReason(numbers: SynergyNumbers, ours: boolean): string {
+/** Why a list has no row. `onlyBad`: there would be some without what the player of the app is bad at. */
+export function emptyReason(numbers: SynergyNumbers, ours: boolean, onlyBad: boolean): string {
+  // spec: POOL-012.S7
+  if (onlyBad) return 'syn.empty.onlyBad'
   // spec: SYN-001.S4
   if (!numbers.entered) return 'syn.empty.nobody'
   if (ours && !numbers.team) return 'syn.empty.noTeam'

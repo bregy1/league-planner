@@ -65,8 +65,8 @@ export interface Fact {
 type Lanes = Pick<ComparisonPage, 'lanes'>
 
 /**
- * Marks what the player of the app does not want, in the role they play: their champions, and the same ones as answers
- * to those of the opponent. No number changes, only which answer is the best and which are close to it.
+ * Marks what the player of the app does not want, in the role they play: their champions, also
+ * those known by mastery alone, and the same ones as answers to those of the opponent. No number changes, only which answer is the best and which are close to it.
  * spec: DRAFT-022, POOL-012.S6
  */
 export const withHeld = (lanes: Lane[], held: ReadonlyMap<number, Held>): Lane[] =>
@@ -78,7 +78,7 @@ export const withHeld = (lanes: Lane[], held: ReadonlyMap<number, Held>): Lane[]
       const best = answers.find((answer) => !answer.held)
       return { ...use, answers: answers.map((answer) => ({ ...answer, tie: answer !== best && !answer.few && !answer.held && round(best!.total - answer.total) < TIE })) }
     })
-    return { ...lane, ours: marked(lane.ours), theirs }
+    return { ...lane, us: { ...lane.us, onlyMastery: marked(lane.us.onlyMastery) }, ours: marked(lane.ours), theirs }
   })
 
 /** Champions of ours that are left and played enough to be judged. */
