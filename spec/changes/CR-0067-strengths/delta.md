@@ -12,7 +12,7 @@
   - **S3** Given several ticked accounts, then their games are counted together, and the head of each box carries the mark of STAT-037.S8.
   - **S4** Given the profile of a player of a team, then "Strengths" stands beside "Profile" there, and shows the same page for them with their own ticks, queue and season.
   - **S5** Given a game that Riot names no role or no lane opponent for, then it does not count here.
-  - **S6** Given no counted game, then the page says so as STAT-006 does.
+  - **S6** Given no counted game, then the page says so as STAT-006 does; given games match the filters but none of them has a lane opponent, then it says that, without a button that changes nothing.
 - **Depends on:** STAT-001, STAT-002, STAT-032, STAT-036, STAT-037, SCOUT-037
 
 ### STAT-040 Strength, weakness or even
@@ -52,6 +52,7 @@
   - **S2** Given a row, then it has won and lost games, the distance to the own win rate and the gold difference at 15 minutes.
   - **S3** Given a champion in the list is activated, then SCR-counter opens with it as the enemy, in this role.
   - **S4** Given no opponent was met five times, then a sentence says so.
+  - **S5** Given opponents met five times or more, of whom none is worse or better in record and gold together, then a sentence says just that, and not that they are close to the average.
 - **Depends on:** STAT-009, STAT-039, CNTR-005
 
 ### STAT-043 Your champions compared
@@ -76,8 +77,10 @@
   - **S4** Given 40 games or more with stored kills, then "more than the opponents", "fewer" or "even" follows the rule of STAT-040.S3, with the spread of the own games, because nobody has measured the usual one; it is never part of "Work on this first", because its worth is not known.
   - **S5** Given games without stored kills, then the box says from how many of the games it is, and offers to load the others with their number and the time it takes.
   - **S6** Given the button, then the kills of these games are asked from Riot, one request each, newest first, only games of the last year, with the lowest rank among all loading; it can be stopped, goes on after a restart, and nothing else of these games changes.
-  - **S7** Given Riot has no course of a game any more, then it is not asked for again, and the box does not offer it any longer.
+  - **S7** Given Riot has no course of a game any more, then it is not asked for again, and the box does not offer it any longer; it says how many these are, together with those older than a year, and nothing else counts among them.
   - **S8** Given the account is removed from the app, then its games that are still to come are not asked for any more, unless another account or a player of a team has them too.
+  - **S9** Given stored courses that the app has not gone through yet, then the box says that it is still counting, and neither offers them nor calls them gone.
+  - **S10** Given games that were asked for, when other loading goes first, also right after a start, then the box says that it is waiting, and never that it failed.
 - **Depends on:** ACC-012, ACC-014, ACC-018, STAT-039
 
 ### SCOUT-050 Strengths of the whole team
@@ -157,6 +160,18 @@
   - **S3** Given a window of 1366 x 768, then the question, the formula and the example of each topic are seen without scrolling.
   - **S4** Given no account, no team and no internet, then the page is complete all the same.
   - **S5** Given the examples, then their champions are real and their players and numbers are marked as invented.
+
+### SET-013 Tables
+- **Status:** approved · **Priority:** MVP · **Since:** CR-0018
+- **Requirement:** THE SYSTEM SHALL let every table be sorted by each of its columns, and keep a long table at a fixed height in which it scrolls under its headings.
+- **Rationale:** The boss, 2026-12-29: "when expanding tables, they should scroll and not expand all the way … all tables should be sortable, like each column".
+- **Scenarios:**
+  - **S1** Given any table, when a heading is chosen, then the table is sorted by it; chosen again, the other way round. Before that it stands in the order that its page describes.
+  - **S2** Given a value that is missing, then its row stands last in both directions.
+  - **S3** Given a table with more than about 15 rows, then the table scrolls inside, its headings stay visible, and what stands below it on the page can still be reached.
+  - **S4** Given "Show all" at a table, then the rest is reached by scrolling inside it.
+  - **S5** Given only the keyboard, then every table can be sorted and scrolled, and the sorted column and its direction can be told without colour.
+- **Not for:** the tables of SCR-teams. Cards take their place (CR-0020). The table "Strengths and weaknesses" on SCR-strengths: its groups and their order are what makes it readable, and "Work on this first" above it already names the largest (A-323).
 
 ## REMOVED
 
