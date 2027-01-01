@@ -196,7 +196,8 @@ test('@spec NFR-PERF-001.S1 NFR-PERF-001.S2 NFR-PERF-001.S3 POOL-001 POOL-005 wi
   /** From the click until the new numbers are drawn. */
   const times = await page.evaluate(async () => {
     const pause = (ms: number) => new Promise((done) => setTimeout(done, ms))
-    const strip = () => document.querySelector('.record')!.textContent! + document.querySelector('main header')!.textContent!
+    // Not the head, which follows the tick at once: only what is calculated counts.
+    const strip = () => document.querySelector('.record')!.textContent!
     const measured: number[] = []
     for (const box of [...document.querySelectorAll<HTMLInputElement>('.who input')]) {
       // Off and on again.
@@ -213,7 +214,40 @@ test('@spec NFR-PERF-001.S1 NFR-PERF-001.S2 NFR-PERF-001.S3 POOL-001 POOL-005 wi
     return measured
   })
   console.log(`accounts, ms: ${times.map(Math.round).join(' ')}`)
-  expect(Math.max(...times)).toBeLessThan(200)
+  // Soft, so that the pages behind this one are measured as well.
+  expect.soft(Math.max(...times)).toBeLessThan(200)
+
+  /** spec: STAT-034, STAT-038 — another queue. Then the accounts side by side: opened, an account ticked off and on, another queue, and back. */
+  const views = await page.evaluate(async () => {
+    const measured: number[] = []
+    // The games and the record of all ticked accounts, because the names follow a tick at once.
+    const rows = () => [...document.querySelectorAll('main .record, main .sideBySide tfoot :is([data-column="games"], [data-column="record"])')].map((each) => each.textContent).join()
+    const queue = (index: number) => document.querySelectorAll<HTMLButtonElement>('main [role="tab"]')[index]!
+    const view = (index: number) => document.querySelectorAll<HTMLButtonElement>('main .profileName [role="group"] button')[index]!
+    async function time(click: () => void, done: () => unknown) {
+      await new Promise((end) => setTimeout(end, 200))
+      const start = performance.now()
+      click()
+      while (!done()) {
+        if (performance.now() - start > 5_000) throw new Error('the click changed nothing')
+        await new Promise(requestAnimationFrame)
+      }
+      await new Promise((end) => requestAnimationFrame(() => setTimeout(end)))
+      measured.push(performance.now() - start)
+    }
+    async function changes(click: () => void) {
+      const before = rows()
+      await time(click, () => rows() && rows() !== before)
+    }
+    for (const index of [1, 2, 0]) await changes(() => queue(index).click())
+    await changes(() => view(1).click())
+    for (let i = 0; i < 2; i++) await changes(() => document.querySelector<HTMLInputElement>('.who input')!.click())
+    for (const index of [1, 2, 0]) await changes(() => queue(index).click())
+    await time(() => view(0).click(), () => document.querySelector('main .record')?.checkVisibility())
+    return measured
+  })
+  console.log(`queues, all accounts, ms: ${views.map(Math.round).join(' ')}`)
+  expect.soft(Math.max(...views)).toBeLessThan(200)
 
   await showStatistics(page)
   await page.getByRole('button', { name: 'Statistics', exact: true }).click()
@@ -230,7 +264,6 @@ test('@spec NFR-PERF-001.S1 NFR-PERF-001.S2 NFR-PERF-001.S3 POOL-001 POOL-005 wi
   ] as const) {
     const times = await measure(page, control, [...values])
     console.log(`${control}, ms: ${times.map(Math.round).join(' ')}`)
-    // Soft, so that the pages behind this one are measured as well.
     expect.soft(Math.max(...times), control).toBeLessThan(200)
   }
 
@@ -381,6 +414,8 @@ test('@spec NFR-PERF-001.S1 SCOUT-037 the profile of a player with 5,000 matches
   const times = await page.evaluate(async () => {
     const main = () => document.querySelector('main')!
     const measured: number[] = []
+    // A page that is kept in the background does not count.
+    const shown = <T extends Element>(what: string) => [...main().querySelectorAll<T>(what)].find((each) => each.checkVisibility())
     async function time(click: () => void, done: () => unknown) {
       await new Promise((end) => setTimeout(end, 200))
       const start = performance.now()
@@ -395,10 +430,10 @@ test('@spec NFR-PERF-001.S1 SCOUT-037 the profile of a player with 5,000 matches
     // "Me" stands for the own accounts with all their matches.
     const me = () => [...main().querySelectorAll<HTMLButtonElement>('button.teams-who')].find((each) => each.textContent === 'Ich')!
     for (let i = 0; i < 3; i++) {
-      await time(() => me().click(), () => main().querySelector('.recent'))
-      await time(() => main().querySelector<HTMLButtonElement>('.profile .champs button.champion')!.click(), () => main().querySelector('.foes')?.checkVisibility())
-      await time(() => main().querySelector<HTMLButtonElement>('.pageName .back')!.click(), () => main().querySelector('.most')?.checkVisibility())
-      await time(() => main().querySelector<HTMLButtonElement>('.pageName .back')!.click(), () => me()?.checkVisibility())
+      await time(() => me().click(), () => shown('.recent'))
+      await time(() => shown<HTMLButtonElement>('.profile .champs button.champion')!.click(), () => shown('.situations'))
+      await time(() => shown<HTMLButtonElement>('.pageName .back')!.click(), () => shown('.profile .champs'))
+      await time(() => shown<HTMLButtonElement>('.pageName .back')!.click(), () => me()?.checkVisibility())
     }
     return measured
   })

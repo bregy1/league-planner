@@ -940,7 +940,7 @@ function createStore(sqlite: Database.Database): Store {
       })
     },
     async selectAccounts(ids, at) {
-      db.update(account).set({ selected: sql`${inArray(account.id, ids)}`, updatedAt: at }).where(eq(account.own, true)).run()
+      writeFor([], () => db.update(account).set({ selected: sql`${inArray(account.id, ids)}`, updatedAt: at }).where(eq(account.own, true)).run())
     },
     async forgetPlayerIds(at) {
       db.update(account).set({ puuid: null, updatedAt: at }).run()
