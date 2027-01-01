@@ -131,6 +131,32 @@ it('@spec TEAM-011.S1 TEAM-011.S3 without mouse and keyboard it ends after 15 mi
   expect(await looks(() => pass(20))).toBe(0)
 })
 
+it('@spec TEAM-011.S3 a live match goes on beside another program, and whoever writes it still does', async () => {
+  open(ada)
+  open(pico)
+  await enter(ada, AHRI)
+  await go(3)
+  expect(await writer(pico)).toBe('Ada')
+  // The League client is in front, and the match is not live.
+  ada.used = false
+  ada.besideFor = MINUTE
+  expect(await looks(() => pass(20))).toBe(0)
+  await ada.fixtures.setLive(match)
+  expect(await looks(() => pass(2))).toBe(1)
+  await go(70)
+  expect(await writer(pico)).toBe('Ada')
+  // Minimised, for too long, or another page.
+  ada.besideFor = null
+  expect(await looks(() => pass(20))).toBe(0)
+  ada.besideFor = 3 * HOUR
+  expect(await looks(() => pass(20))).toBe(0)
+  ada.besideFor = MINUTE
+  open(ada, null)
+  // Once, to say that somebody else may write now.
+  await pass(2)
+  expect(await looks(() => pass(30))).toBe(0)
+})
+
 it('@spec TEAM-011.S2 a short look shows nothing of itself, asks two small things and keeps its connection', async () => {
   const shown = ada.sharing.sharing()
   await pass(15)

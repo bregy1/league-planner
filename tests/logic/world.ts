@@ -205,8 +205,9 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
     const writers = createWriters({ clock, isOn: sharing.isOn })
     const entries = createShareEntries({ store, clock, adopt: service.adoptAccounts, leftover: () => LEFTOVER, arrived: () => world.arrived(), isOn: () => sharing.sharing() !== null, writers, cutOffAt: () => shortLook.cutOffAt(), changed })
     const idle = () => (world.used ? world.idleFor : null)
+    const beside = () => (world.used ? null : world.besideFor)
     // Its clock is the one of the test, so each test says itself when it looks.
-    const shortLook = createShortLook({ sharing, part: entries, writers, clock, idle, isLive: async (match) => (await store.fixtures.live()) === match, isBack: () => exchange.isBack(), changed })
+    const shortLook = createShortLook({ sharing, part: entries, writers, clock, idle, beside, isLive: async (match) => (await store.fixtures.live()) === match, isBack: () => exchange.isBack(), changed })
     const fixtures = createFixtures({ store, teamLoad: { start: () => {} }, writers, clock, changed })
     const requests = createShareRequests({ store, riot: client, sync, teamLoad, clock, isOn: sharing.isOn, changed, hasNews: loaded })
     const shareMatches = createShareMatches({ store, clock, requests, changed })
@@ -232,6 +233,8 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
     used: true,
     /** So long ago somebody used mouse or keyboard, in milliseconds. */
     idleFor: 0,
+    /** Another program has been in front for so long, and the window stands beside it. Null: it is minimised. */
+    besideFor: null as number | null,
     /** Other people or other days came from the others. */
     arrived: (): void => world.startLoad(),
     waits: [] as { from: number; ms: number }[],

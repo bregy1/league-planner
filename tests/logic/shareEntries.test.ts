@@ -930,6 +930,21 @@ it('@spec TEAM-007.S5 of a label that two apps had before, the newest change cou
   }
 })
 
+it('@spec TEAM-007.S1 players that one puts in between stand there for the others too, also after these took some away', async () => {
+  await enter(boss, 'enemy', 'Lawine', ['Foe', 'Fog', 'Fox', 'Fern', 'Fips'].map((name) => member(name)))
+  await together()
+  await exchange(boss, friend)
+  const of = async (world: World) => (await teamCalled(world, 'Lawine'))!
+  await enter(friend, 'enemy', 'Lawine', (await inputOf(friend, 'Lawine')).filter(({ name }) => name !== 'Fog' && name !== 'Fox'), (await of(friend)).id)
+  pass(MINUTE)
+  await exchange(friend, boss)
+  const [first, ...rest] = await inputOf(boss, 'Lawine')
+  await enter(boss, 'enemy', 'Lawine', [first!, member('Nord'), member('Nova'), ...rest], (await of(boss)).id)
+  pass(MINUTE)
+  await exchange(boss, friend, boss)
+  for (const world of [boss, friend]) expect((await of(world)).players.map(({ name }) => name)).toEqual(['Foe', 'Nord', 'Nova', 'Fern', 'Fips'])
+})
+
 it('@spec TEAM-007.S1 TEAM-007.S2 TEAM-007.S4 whatever three people do one after the other, in the end all have the same, and it stays so', async () => {
   await together()
   const apps = [boss, friend, third]

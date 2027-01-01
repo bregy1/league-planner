@@ -59,7 +59,7 @@ Before a step that asks Riot, the app takes what the others have, if the last ex
 
 It takes and gives only what is entered by hand, with the live match and who writes which match (TEAM-008, TEAM-011).
 
-- **When:** every 15 seconds while the app is in front and was used in the last 15 minutes, every 2 seconds while a match or a draft preparation is open in front. For the live match that goes on without mouse and keyboard, for at most 3 hours. In the background it asks nothing.
+- **When:** every 15 seconds while the app is in front and was used in the last 15 minutes, every 2 seconds while a match or a draft preparation is open in front. For the live match that goes on without mouse and keyboard, and beside another program as long as the window is not minimised, for at most 3 hours. In the background it asks nothing.
 - **What was entered here** goes with a look 5 seconds after the last change, 1 second after it while a match or a preparation is open, and at the latest 10 seconds after the first, also when the app is in the background by then. Only such a look compares everything that stands here.
 - **A look that finds nothing is two small statements:** the place together with everybody who writes, and the rows of `entry` from the last place on. Nothing is stored then.
 - **One connection stays open** while looks follow each other, and closes 25 seconds after the last one. Whether app, tables and code fit together is asked when it opens, and again after ten minutes.
@@ -132,7 +132,7 @@ One row of `writer` for each match. The app only says what it wants, and a trigg
 **What the short look costs:**
 
 - **Hours:** the database falls asleep five minutes after the last statement*. With a look every 15 seconds it is awake as long as anybody has the app in front and uses it. With an exchange every ten minutes, one app alone let it sleep half of that time. 400 hours a month are 13 a day, with the hours of several people at the same time counted once. Five people who use the app two hours a day each, one after the other, need 300.
-- **A live match** without mouse and keyboard adds at most 3 hours.
+- **A live match** without mouse and keyboard, or beside another program, adds at most 3 hours.
 - **Download:** a look that finds nothing brings less than 1 kB (estimated, not measured). Every 2 seconds that is under 2 MB an hour for each app, every 15 seconds under 0.25 MB. Five apps with a match open for five hours need about 45 MB; 30 such evenings would be 1.4 of the 5 GB.
 - **A change in a draft** brings the whole match once to everybody who watches: a few kB, and about 30 kB for the longest. A draft of 20 entries with four who watch is about 0.5 MB.
 

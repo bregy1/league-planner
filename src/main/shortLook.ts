@@ -39,6 +39,8 @@ interface Parts {
   clock: Clock
   /** How long ago somebody used mouse or keyboard, in milliseconds. Null: the app is not in front. */
   idle(): number | null
+  /** How long ago it was in front, while its window stands beside another program. Null: it does not. spec: TEAM-011.S3 */
+  beside(): number | null
   /** This match is the live one. */
   isLive(match: string): Promise<boolean>
   /** The others are heard of again after they were not. */
@@ -46,7 +48,7 @@ interface Parts {
   changed(): void
 }
 
-export function createShortLook({ sharing, part, writers, clock, idle, isLive, isBack, changed }: Parts) {
+export function createShortLook({ sharing, part, writers, clock, idle, beside, isLive, isBack, changed }: Parts) {
   let timer: NodeJS.Timeout | undefined
   let looking: Promise<void> | undefined
   /** As long as a whole exchange runs. */
@@ -113,14 +115,16 @@ export function createShortLook({ sharing, part, writers, clock, idle, isLive, i
     const since = idle()
     const isDue = unsent !== null && now >= Math.min(unsent.last + (page ? AFTER_CHANGE_OPEN : AFTER_CHANGE), unsent.first + AT_THE_LATEST)
     const waiting = writers.waiting()
-    const isUsed = since !== null && since < (page?.kind === 'match' ? AWAY_WHILE_LIVE : AWAY)
-    if (!isDue && waiting === null && !(isUsed && now - lookedAt >= (page ? WHILE_OPEN : EVERY))) return
+    const isThere = since !== null && since < AWAY
+    // spec: TEAM-011.S3
+    const mayBeLive = page?.kind === 'match' && (since ?? beside() ?? Infinity) < AWAY_WHILE_LIVE
+    if (!isDue && waiting === null && !((isThere || mayBeLive) && now - lookedAt >= (page ? WHILE_OPEN : EVERY))) return
     if (!sharing.isOn()) return
     // What was entered without a connection goes before this app asks to write, and what was entered here before it says that it
     // does not write any more. spec: TEAM-008.S6
     const give = isDue || waiting === 'leave' || faults > 0 || reachedAt === null
-    if (isDue || waiting !== null || since! < AWAY) return void look(give)
-    // Nobody used the app for long, so only a live match goes on. Asked once for each look.
+    if (isDue || waiting !== null || isThere) return void look(give)
+    // Nobody used the app for long, or another program is in front, so only a live match goes on. Asked once for each look.
     lookedAt = now
     if (page?.kind !== 'match') return
     void isLive(page.id).then((isWatched) => {

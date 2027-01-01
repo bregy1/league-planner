@@ -101,6 +101,10 @@ let inFront = () => {}
 
 /** How long ago somebody used mouse or keyboard. Null: the app is not in front, where a hidden window never is. spec: TEAM-011.S1 */
 const idle = () => (hidden ? 0 : window?.isFocused() ? powerMonitor.getSystemIdleTime() * 1_000 : null)
+/** When another program came to the front. */
+let leftAt: number | null = null
+/** How long ago that was, as long as the window still stands there, such as on a second screen. spec: TEAM-011.S3 */
+const beside = () => (leftAt !== null && window?.isVisible() && !window.isMinimized() && !window.isFocused() ? Date.now() - leftAt : null)
 
 const clock: Clock = {
   now: Date.now,
@@ -154,6 +158,7 @@ function createWindow() {
   })
   window.on('closed', () => (window = undefined))
   window.on('focus', () => inFront())
+  window.on('blur', () => (leftAt = Date.now()))
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   // Only the own page may load itself anew, which it does after a file was brought back. spec: SET-027.S2
   window.webContents.on('will-navigate', (event) => {
@@ -360,7 +365,7 @@ function start() {
       cutOffAt: () => shortLook.cutOffAt(),
     })
     // spec: TEAM-011
-    const shortLook = createShortLook({ sharing, part: entries, writers, clock, idle, isLive: async (match) => (await store.fixtures.live()) === match, isBack: () => exchange.isBack(), changed })
+    const shortLook = createShortLook({ sharing, part: entries, writers, clock, idle, beside, isLive: async (match) => (await store.fixtures.live()) === match, isBack: () => exchange.isBack(), changed })
     const isUsed = () => (idle() ?? Infinity) < AWAY
     // spec: TEAM-005, TEAM-006
     const requests = createShareRequests({ store, riot, sync, teamLoad, clock, isOn: () => sharing.isOn(), changed: changedOften, hasNews: loaded })

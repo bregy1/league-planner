@@ -1,6 +1,6 @@
 // What is entered by hand, beside what this app and the shared database both knew last. What differs was changed here, so that
 // nothing else in the app has to know about sharing. How it works: spec/tech/sharing.md, "What is entered by hand". spec: TEAM-007
-import { and, asc, eq, inArray, isNotNull, isNull, notInArray, or, sql, type AnyColumn } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNotNull, isNull, ne, notInArray, or, sql, type AnyColumn } from 'drizzle-orm'
 import type { drizzle } from 'drizzle-orm/better-sqlite3'
 import { randomUUID } from 'node:crypto'
 import { accountKey, BACK_DAYS, ENTRY_PAGES, entryId, isSameEntry, placesOf, samePlayers, sameTeam, teamOf, type DeletedEntry, type Entry, type EntryAccount, type EntryNews, type EntryOf, type EntryPage } from '../core/entry'
@@ -396,6 +396,20 @@ function mergeHere(tx: Tx, last: Kept | undefined, here: Standing | undefined, t
   return true
 }
 
+/**
+ * Gives the players of these teams the places that the others know, in the order in which they stand here. A form only counts
+ * them, and between such numbers a place that comes from elsewhere would stand for another one. Before anything is taken, because
+ * afterwards the places are of both. spec: TEAM-007.S1
+ */
+function align(tx: Tx, standing: Map<string, Standing>, news: Entry[]): void {
+  const teams = new Set(news.flatMap((each) => (each.kind === 'player' ? each.value.team : [])))
+  for (const each of standing.values()) {
+    if (each.kind !== 'player' || !teams.has(each.value.team)) continue
+    const { place } = each.value
+    tx.update(teamPlayer).set({ position: place }).where(and(eq(teamPlayer.id, each.key), ne(teamPlayer.position, place))).run()
+  }
+}
+
 const settle = (tx: Tx, news: News, player: string | null) => (news.deleted ? takeAway(tx, news, news.at) : put(tx, news, news.at, player))
 
 /** As it is there, with what was changed here later. The accounts of both are put together elsewhere. Null: here is nothing newer. */
@@ -563,6 +577,7 @@ export function createEntryStore(db: Db, write: (change: () => void) => void, ch
       const isJoining = state()?.place === '0'
       inStep(news, (tx) => {
         let now = compare(tx, player, at)
+        align(tx, now.standing, news)
         /** Those of a team that is here under another ID. */
         const joined = new Set<string>()
         /** Those of them that may have been changed here later than there. */
@@ -626,6 +641,7 @@ export function createEntryStore(db: Db, write: (change: () => void) => void, ch
       let [overtaken, left] = [false, false]
       inStep(pairs.filter(({ isMine }) => !isMine).map(({ change }) => change), (tx) => {
         const now = pairs.every(({ isMine }) => isMine) ? null : compare(tx, player, at)
+        if (now) align(tx, now.standing, pairs.filter(({ isMine }) => !isMine).map(({ answer }) => answer))
         for (const { change, answer, isMine } of pairs) {
           if (isMine) keep(tx, answer)
           else {

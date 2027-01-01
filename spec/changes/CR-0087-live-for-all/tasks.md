@@ -11,6 +11,7 @@
 
 ## Fix tasks (from /spec-verify)
 
-None yet.
+- [x] **F01 A live match beside another program** · the League client is in front while the draft runs, so the app went silent (TEAM-011.S3, A-390)
+- [x] **F02 The order of the players** · was there before this change: after an app had taken players away, one that somebody else put in between could stand in another place there (TEAM-007.S1). The random test failed in 4 of 36 runs, and in none of 60 afterwards
 
 ## Verify log
