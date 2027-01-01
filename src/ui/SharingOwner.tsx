@@ -171,7 +171,7 @@ function ShownOnce({ code, name, onDone }: Made & { onDone(): void }) {
   const { t } = useTranslation()
   const [isCopied, setIsCopied] = useState(false)
   return (
-    <div className="made" role="group" aria-label={t('sharing.made.title', { name })}>
+    <div className="newCode" role="group" aria-label={t('sharing.made.title', { name })}>
       <b>{t('sharing.made.title', { name })}</b>
       <p>{t('sharing.made.once', { name })}</p>
       <code>{code}</code>

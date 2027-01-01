@@ -12,34 +12,34 @@
 .backup [role='status']:empty {
   margin: 0;
 }
-.sides {
+.fileAndNow {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
-.sides section {
+.fileAndNow section {
   padding: 8px 10px;
   border: 1px solid var(--line-strong);
   border-radius: 4px;
 }
-.sides h3 {
+.fileAndNow h3 {
   padding: 0 0 4px;
 }
-.sides dl,
-.sides dl > div {
+.fileAndNow dl,
+.fileAndNow dl > div {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 2px 8px;
   margin: 0;
 }
-.sides dl > div {
+.fileAndNow dl > div {
   grid-column: 1 / -1;
 }
-.sides dd {
+.fileAndNow dd {
   margin: 0;
   text-align: end;
 }
 /* So that a date and its name fit into half of it. */
-dialog:has(.sides) {
+dialog:has(.fileAndNow) {
   width: min(520px, calc(100vw - 28px));
 }

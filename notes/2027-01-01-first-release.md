@@ -1,31 +1,38 @@
 # The first release, step by step (for the boss)
 
-Version 0.2.0. Claude has raised the version, run the tests and built the setup file. What only you can do is here, in this order.
+Version 0.2.1. Claude has raised the version, run the tests and built the setup file. What only you can do is here, in this order.
+
+0.2.0 was never published. It had boxes in the table "Lane" of the counter pick that did not belong there.
 
 ## Done on 1 January 2027
 
 - Two-factor login on GitHub is on.
 - The database at Neon is set up, and your own code works. 4,202 games, both teams, the pool and the matches have arrived there. Normals and Arena games stay on your PC on purpose.
+- The setup file 0.2.0 was installed on your PC, and the app starts from there.
 - No certificate, because it costs money (your decision). So Windows warns each friend once.
 
 ## 1. Try the setup file yourself
 
 1. In the app: Settings, save everything in one file. This is the way back.
 2. Close the app.
-3. Open the folder `dist` in the folder of the project and start `League-Team-Planner-Setup-0.2.0.exe`.
+3. Open the folder `dist` in the folder of the project (`explorer dist`; it is not on GitHub, built files never go there) and start `League-Team-Planner-Setup-0.2.1.exe`.
 4. Does the app open by itself? Are your accounts and teams there? Does "Update" work? Does the box "Sharing" in the settings say when the last exchange was?
+
+If you have 0.2.0 installed, you can leave it and publish first: it then offers 0.2.1 by itself after the next start. That is the first real trial of an update.
+
+To build the setup file yourself: `npm run dist` in the folder of the project. It takes about half a minute. The three files for GitHub must come from the same build.
 
 The installed app uses the same data as `npm start`. Never run both at the same time.
 
 ## 2. Publish
 
-The code of 0.2.0 is on GitHub already. So only this is left:
+The code of 0.2.1 is on GitHub already. So only this is left:
 
 1. In the browser, open the project on GitHub, then "Releases" and "Draft a new release".
-2. Tag: `v0.2.0` ("Create new tag"), target `master`. Title: `0.2.0`.
+2. Tag: `v0.2.1` ("Create new tag"), target `master`. Title: `0.2.1`.
 3. Drag these three files from the folder `dist` into the box for files:
-   - `League-Team-Planner-Setup-0.2.0.exe`
-   - `League-Team-Planner-Setup-0.2.0.exe.blockmap`
+   - `League-Team-Planner-Setup-0.2.1.exe`
+   - `League-Team-Planner-Setup-0.2.1.exe.blockmap`
    - `latest.yml`
 4. Leave "Set as a pre-release" off, keep "Set as the latest release" on, and press "Publish release".
 

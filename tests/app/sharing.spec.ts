@@ -49,7 +49,7 @@ async function openOwner(page: Page, login = OWNER_LOGIN) {
   await secret(page, 'sharing.owner.login').fill(login)
   await press(page, 'sharing.owner.submit')
 }
-const shownCode = (page: Page) => box(page).locator('.made code').innerText()
+const shownCode = (page: Page) => box(page).locator('.newCode code').innerText()
 
 /** The app of the owner, with the own team, and the database set up. */
 async function owner() {
@@ -208,7 +208,7 @@ test('@spec TEAM-001.S5 TEAM-012.S5 TEAM-003.S4 a blocked code is named in the s
   await look(app, page, 'sharing-blocked')
 
   await boss.page.getByRole('button', { name: say('sharing.owner.new.for', { name: 'Murmel' }) }).click()
-  await expect(box(boss.page).locator('.made')).toBeVisible()
+  await expect(box(boss.page).locator('.newCode')).toBeVisible()
   await press(page, 'settings.key.replace')
   await enterCode(page, await shownCode(boss.page))
   await expect(box(page).getByText(say('sharing.connected', { name: 'Murmel' }))).toBeVisible()

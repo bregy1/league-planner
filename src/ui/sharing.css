@@ -36,14 +36,14 @@
 .owner input[type='text'] {
   width: 220px;
 }
-.made {
+.newCode {
   padding: 10px 12px;
   border: 1px solid var(--line-strong);
 }
-.made > * + * {
+.newCode > * + * {
   margin-top: 8px;
 }
-.made > code {
+.newCode > code {
   display: block;
   overflow-wrap: anywhere;
   user-select: all;

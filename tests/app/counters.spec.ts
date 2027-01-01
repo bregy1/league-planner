@@ -824,6 +824,10 @@ test('@spec CNTR-019.S1 CNTR-019.S2 CNTR-019.S3 CNTR-019.S4 CNTR-019.S6 who is a
   // 58 × 60 and 8 × 200, by 66. Both averages stand below.
   await expect(cells('Ahri').first().locator('.difference')).toHaveText('+77')
   await expect(cells('Ahri').first().locator('small')).toHaveText('all +60me +200')
+  // One line of plain text below the lead, not a box.
+  const made = await cells('Ahri').first().locator('small').evaluate((line) => ({ height: line.getBoundingClientRect().height, border: getComputedStyle(line).borderTopWidth }))
+  expect(made.border).toBe('0px')
+  expect(made.height).toBeLessThan(20)
   await expect(cells('Ahri').nth(4)).toHaveText('8')
   // 150 of 200 games: three quarters of the lead.
   await expect(cells('Syndra').first().locator('.difference')).toHaveText('+360')

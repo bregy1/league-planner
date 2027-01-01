@@ -148,7 +148,7 @@ export function BringBack({ locale, aiWriting, from, focus = false }: BackProps)
                 </>
               ) : (
                 <>
-                  <div className="sides">
+                  <div className="fileAndNow">
                     <Side name={t('restore.inFile')} side={found.saved} locale={locale} />
                     <Side name={t('restore.now')} side={found.present} locale={locale} />
                   </div>
