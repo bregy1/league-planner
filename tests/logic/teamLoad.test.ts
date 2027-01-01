@@ -65,6 +65,11 @@ async function load() {
   world.teamLoad.start()
   await settled()
 }
+/** The page of these teams is open, and what that begins has ended. spec: SCOUT-008 */
+async function opened(...teamIds: string[]) {
+  await world.refresh.show(teamIds, [])
+  await settled()
+}
 
 type Kind = 'lookup' | 'rank' | 'mastery' | 'list' | 'match'
 function kindOf(path: string): Kind {
@@ -104,7 +109,7 @@ it('@spec SCOUT-006.S2 looks up everybody, then rank and mastery, then the lists
   expect(await world.teamLoad.state()).toMatchObject({ running: false, waiting: null })
 })
 
-it('asks for nothing at all when the team was loaded today', async () => {
+it('@spec SCOUT-008.S7 asks for nothing at all when the team was loaded an hour ago', async () => {
   person('Ash', 5)
   await enemy(['Ash'])
   await load()
@@ -240,7 +245,7 @@ it('@spec SCOUT-006.S1 SCOUT-007.S2 sends nothing for a team while the own updat
   world.answered = () => {
     if (ownFrom < 0 && matchRequests().length === 3 + 10) {
       ownFrom = world.riot.requests.length
-      world.sync.start()
+      world.sync.start(undefined, { asked: true })
     } else if (ownFrom >= 0 && world.sync.isRunning()) {
       asked.push(world.teamLoad.state().then(({ waiting }) => waiting))
     }
@@ -412,23 +417,28 @@ it('waits as long as Riot asks, and says so', async () => {
   expect((await loadOf('Ash')).loaded).toBe(3)
 })
 
-it('@spec SCOUT-008.S1 SCOUT-008.S2 looks for new games once a day until the match day, and not afterwards', async () => {
+it('@spec SCOUT-008.S1 SCOUT-008.S2 looks for new games of a team that is opened, before and after its match, and of no other', async () => {
   const ash = person('Ash', 2)
-  await enemy(['Ash'], 1)
+  const id = await enemy(['Ash'], 1)
   await load()
   world.pass(DAY)
   play([ash], 2)
   world.riot.requests.length = 0
   await world.restart()
   await load()
+  expect(world.riot.requests).toEqual([])
   // The match day itself.
+  await opened(id)
   expect(kinds()).toEqual(['list', 'rank', 'mastery', 'match', 'match'])
-  world.pass(DAY)
+  await opened()
+  world.pass(3 * DAY)
   play([ash], 1)
   world.riot.requests.length = 0
   await load()
   expect(world.riot.requests).toEqual([])
   expect(await world.teamLoad.state()).toMatchObject({ running: false, waiting: null })
+  await opened(id)
+  expect(kinds()).toEqual(['list', 'rank', 'mastery', 'match'])
 })
 
 it('@spec SCOUT-008.S3 looks at every player again when asked, also after an hour', async () => {
@@ -483,6 +493,7 @@ it('@spec SCOUT-009.S8 loads only the new games of an archived team that gets a 
   world.riot.requests.length = 0
   await matchIn(id, 2)
   await load()
+  await opened(id)
   expect(matchRequests()).toHaveLength(1)
   expect(await world.store.games((await world.store.allAccounts()).map(({ id }) => id))).toHaveLength(3)
 })
@@ -584,10 +595,11 @@ it('@spec SCOUT-010.S1 SCOUT-010.S2 loading a team changes nothing on the own pa
 it('@spec SCOUT-008.S4 asks only for the list of a player without new games, and counts the requests', async () => {
   const names = ['Ash', 'Birch', 'Cedar', 'Dove', 'Elm', 'Fir', 'Gum']
   const players = names.map((name) => person(name, 3))
-  await enemy(names, 9)
+  const id = await enemy(names, 9)
   const count = async () => {
     world.riot.requests.length = 0
     await load()
+    await opened(id)
     const found: Partial<Record<Kind, number>> = {}
     for (const kind of kinds()) found[kind] = (found[kind] ?? 0) + 1
     return found
@@ -608,12 +620,12 @@ it('@spec SCOUT-008.S4 asks only for the list of a player without new games, and
 
 it('@spec SCOUT-008.S4 does not ask for ever for a mastery that Riot refuses', async () => {
   person('Ash', 1)
-  await enemy(['Ash'])
+  const id = await enemy(['Ash'])
   world.riot.fault = (_host, path) => (kindOf(path) === 'mastery' ? { status: 403 } : undefined)
   await load()
   world.pass(DAY)
   world.riot.requests.length = 0
-  await load()
+  await opened(id)
   expect(kinds()).toEqual(['list'])
 })
 
@@ -745,7 +757,7 @@ it('@spec SCOUT-007.S2 says what a new look waits for, also when every player is
   world.answered = () => {
     if (!during && world.sync.isRunning()) during = look()
   }
-  world.sync.start()
+  world.sync.start(undefined, { asked: true })
   await load()
   expect(await during).toEqual(pending('ownUpdate'))
   await world.idle()
@@ -753,7 +765,8 @@ it('@spec SCOUT-007.S2 says what a new look waits for, also when every player is
 
   world.riot.keys.delete(KEY)
   world.pass(DAY)
-  await load()
+  await world.teamLoad.renew(id)
+  await settled()
   expect(await look()).toEqual(pending('key'))
 })
 
@@ -820,10 +833,10 @@ it('@spec SCOUT-022.S3 loads the last season as well as long as a player has few
   expect((await loadOf('Birch')).loaded).toBe(115)
   expect(matchRequests()).toEqual(expect.arrayContaining(wanted.slice(0, 25)))
   expect(unwanted.some((each) => matchRequests().includes(each))).toBe(false)
-  // Both look the same way on the next day: one request each.
+  // Both look the same way when the team is opened on the next day: one request each.
   world.pass(DAY)
   world.riot.requests.length = 0
-  await load()
+  await opened(id)
   expect(kinds()).toEqual(['list', 'list'])
 }, 60_000)
 
@@ -834,7 +847,7 @@ it('@spec SCOUT-022.S4 stays complete with more than 100 new games, and a new pl
   await loadAll(id)
   world.pass(6 * DAY)
   play([ash], 120)
-  await load()
+  await opened(id)
   expect((await loadOf('Ash')).loaded).toBe(230)
 
   const [stored] = await world.store.teams.list()
@@ -933,7 +946,7 @@ it('@spec ACC-009.S4 asks for the tournament games of a player of a team once a 
 
   world.riot.requests.length = 0
   world.pass(DAY)
-  await load()
+  await opened(id)
   expect(tournamentLists()).toBe(1)
 })
 

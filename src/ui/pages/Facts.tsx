@@ -24,10 +24,12 @@ import { PlayerResults } from '../OwnResults'
 import { pictureAttempt } from '../PageBar'
 import { PageName } from '../PageName'
 import { Parts } from '../Parts'
+import { stays } from '../stays'
 import { PARTS, type Marked, type Order, type Part, type Side, type TeamProps } from '../teams'
 import { ago, count } from '../time'
 import { Tip } from '../Tip'
 import { useNow } from '../useNow'
+import { useShowing } from '../useShowing'
 
 interface FactsProps extends TeamProps {
   /** To connect an own AI. spec: ASK-008.S1 */
@@ -45,6 +47,8 @@ function Overview({ status, sync, locale, view, onView, onPage, onSettings, choi
   const [said, say] = useState('')
   const attempt = pictureAttempt(status, sync)
   const words = useTeamWords(page?.teams ?? [])
+  // spec: SCOUT-008.S1, A-344 — Face-off opens all players of both teams.
+  useShowing(page?.teams.map(({ id }) => id) ?? [])
   const onTeams = () => onPage('teams')
 
   const heading = useRef<HTMLHeadingElement>(null)
@@ -131,7 +135,7 @@ function Overview({ status, sync, locale, view, onView, onPage, onSettings, choi
   const props = { onOpen: open, attempt, locale }
   return (
     <div className="comparison" onFocus={({ target }) => (held.current = target.id || null)} onBlur={() => (held.current = null)}>
-      <header className="bar">
+      <header ref={stays} className="bar">
         <div className="top">
           <PageName page="facts" heading={heading} />
           <span className="hint">{t('ana.before')}</span>

@@ -278,6 +278,8 @@ export interface Profile {
   /** The person using the app, who has all own accounts. */
   me: boolean
   accounts: Account[]
+  /** When the account that is longest ago was looked at. Null: not every one yet. spec: SCOUT-008.S6 */
+  lookedAt: number | null
 }
 
 /** Where the numbers of a page come from (STAT-001.S3). */
@@ -831,6 +833,11 @@ export interface Api {
   /** Stores a new team or changes one, and loads what is missing. */
   saveTeam(team: TeamInput): Promise<SaveTeamResult>
   removeTeam(id: string): Promise<void>
+  /**
+   * The teams and players whose pages are open now, so that their new games are looked for. Reading their data does not
+   * say this. spec: SCOUT-008, SCOUT-051
+   */
+  showing(teamIds: string[], playerIds: string[]): Promise<void>
   /** Looks for new games of every player now. */
   renewTeam(id: string): Promise<void>
   /** Loads every game of the season for every player, not only the newest. */

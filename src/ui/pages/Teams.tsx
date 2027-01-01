@@ -8,6 +8,7 @@ import { Dialog } from '../Dialog'
 import { gameToOpen } from '../matches/MatchList'
 import { pictureAttempt } from '../PageBar'
 import { PageName } from '../PageName'
+import { stays } from '../stays'
 import { comparedWith, profileOf, strengthsOf, type TeamProps } from '../teams'
 import { draftOf, editingOf, isChanged, newDraft, useEditing, type Draft } from '../teams/draft'
 import { OpenTeam } from '../teams/OpenTeam'
@@ -15,6 +16,7 @@ import { loadedPlayers, waitOf } from '../teams/progress'
 import { TeamForm } from '../teams/TeamForm'
 import { TeamList } from '../teams/TeamList'
 import { useAnswer } from '../useAnswer'
+import { useShowing } from '../useShowing'
 
 /** SCR-teams. spec: SCOUT-001 to SCOUT-009, SCOUT-011, SCOUT-031, SCOUT-032, SCOUT-050 */
 export function Teams(props: TeamProps) {
@@ -56,6 +58,8 @@ function AllTeams({ status, sync, locale, view, onView, onPage, asked, page }: A
   // A new one, or one of the archive, comes with the next answer. Until then no other team stands in its place. spec: SCOUT-031.S1
   const chosen = teams.find(({ id }) => id === view.open) ?? (view.open === asked ? (own ?? enemies[0]) : null) ?? null
   const nameOf = ({ kind, name }: Team) => (kind === 'own' ? t('teams.own') : name)
+  // spec: SCOUT-008.S1 — the team that is open, not those of the list.
+  useShowing(chosen ? [chosen.id] : [])
   // Only what a listener wants to know: not every game, but every player, and why nothing happens.
   const wait = chosen && waitOf(chosen, page)
   const state = chosen && [chosen.renewing && t('teams.box.newGames'), wait && t(`teams.wait.${wait}`)].filter(Boolean)
@@ -154,7 +158,7 @@ function AllTeams({ status, sync, locale, view, onView, onPage, asked, page }: A
   }
   return (
     <>
-      <header className="bar">
+      <header ref={stays} className="bar">
         <div className="top">
           <PageName page="teams" heading={title} />
           <p className="hint">{t('teams.about')}</p>

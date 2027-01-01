@@ -16,6 +16,7 @@ import { ResultsChoice } from '../OwnResults'
 import { PageBar, pictureAttempt } from '../PageBar'
 import { publicHints, PublicSources } from '../PublicNumbers'
 import { RoleChoice } from '../RoleChoice'
+import { stays } from '../stays'
 import { decimal, wholeNumber } from '../time'
 import { useAnswer } from '../useAnswer'
 import { show } from '../values'
@@ -142,7 +143,7 @@ export function CounterPick({ view, onView, entries, onPool, ...page }: CounterP
           )}
         </section>
       </PageBar>
-      <div className="an-bar">
+      <div ref={stays} className="an-bar">
         <div className="an-parts" role="group" aria-label={t('counter.tabs')}>
           {TABS.map((tab) => (
             <button key={tab} type="button" aria-pressed={view.tab === tab} onClick={() => onView({ ...view, tab })}>

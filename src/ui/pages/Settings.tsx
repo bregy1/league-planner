@@ -11,6 +11,7 @@ import { OwnAiSettings } from '../OwnAi'
 import { PageName } from '../PageName'
 import { Scroll } from '../Scroll'
 import { SortHeading, useSorting } from '../SortHeading'
+import { stays } from '../stays'
 import { StorageFolder } from '../StorageFolder'
 import { dateTime } from '../time'
 import { UpdateSettings } from '../Updates'
@@ -93,7 +94,7 @@ export function Settings({ keyEnd, keyRejected, alwaysAskKey, at, onArrived, why
       {why && <WhyKey page="settings" onBack={() => onWhy(false)} />}
       {/* It stays there behind the tutorial, with what was typed. */}
       <Activity mode={why ? 'hidden' : 'visible'}>
-        <header className="bar">
+        <header ref={stays} className="bar">
           <div className="top">
             <PageName page="settings" />
           </div>

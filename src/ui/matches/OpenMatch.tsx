@@ -7,6 +7,7 @@ import { EnemyOfMatch } from '../comparison/PlayerName'
 import { pictureAttempt } from '../PageBar'
 import { comparedWith, type TeamProps } from '../teams'
 import { useAnswer } from '../useAnswer'
+import { useShowing } from '../useShowing'
 import { Draft } from './Draft'
 import { FromRiot } from './FromRiot'
 import { Head } from './Head'
@@ -42,6 +43,8 @@ export function OpenMatch(props: Props) {
   /** A game could not be added or removed, or the match not deleted. */
   const [problem, setProblem] = useState(false)
   const live = useContext(LiveContext)
+  // spec: SCOUT-008.S1, A-344 — a match opens the players of both teams; the own ones are kept fresh anyway.
+  useShowing(fixture?.team.id ? [fixture.team.id] : [])
   /** spec: MATCH-013.S2 — set after the line is there, so that a screen reader reads it. */
   const [gone, setGone] = useState('')
   useEffect(() => {

@@ -217,7 +217,7 @@
 /* Stays at the top, and the head of the page scrolls away. spec: SCOUT-052.S2 */
 .an-bar {
   position: sticky;
-  top: var(--tabs, 0px);
+  top: var(--top, 0px);
   z-index: 3;
   flex: none;
   display: flex;
@@ -229,15 +229,6 @@
   padding: 0 14px;
   background: var(--ground);
   border-bottom: 1px solid var(--line-strong);
-}
-.bar:has(~ .an-bar) {
-  position: static;
-}
-/* spec: SCOUT-052.S6 */
-@media (max-height: 480px) {
-  .an-bar {
-    position: static;
-  }
 }
 .an-parts {
   display: flex;
@@ -569,6 +560,22 @@
   align-items: center;
   gap: 8px 16px;
 }
+/* The filters of a part, below the parts. spec: SET-033.S2, SET-033.S3 */
+.stays {
+  position: sticky;
+  top: var(--top, 0px);
+  z-index: 2;
+  margin: 0 -14px;
+  padding: 6px 14px;
+  background: var(--ground);
+}
+/* Only a zoomed window is as low as this: what stays at the top would take half of it. spec: SCOUT-052.S6, SET-033.S6 */
+@media (max-height: 480px) {
+  .an-bar,
+  .stays {
+    position: static;
+  }
+}
 .an-pool {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -577,11 +584,15 @@
 }
 .an-pool > section {
   min-width: 0;
-  overflow: hidden;
+  overflow: clip;
   background: var(--panel);
   border-radius: 4px;
 }
 .an-pool header {
+  /* Whose list it is stays as well. spec: SET-033.S2 */
+  position: sticky;
+  top: var(--stays, 0px);
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: 8px;

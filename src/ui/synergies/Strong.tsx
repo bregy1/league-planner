@@ -5,6 +5,7 @@ import { RATINGS, type StrongChampion, type StrongPage } from '../../core/strong
 import { Portrait } from '../Champion'
 import { Choice } from '../Choice'
 import { Scroll } from '../Scroll'
+import { stays } from '../stays'
 import { Tick } from '../Tick'
 import { decimal, wholeNumber } from '../time'
 import { useAnswer } from '../useAnswer'
@@ -33,7 +34,7 @@ export function Strong({ view, onView, locale, attempt, changes, onCounter }: Pr
   const { patch, patches, waits, roles, team, failing } = page
   return (
     <>
-      <div className="synFilters">
+      <div ref={stays} className="synFilters stays">
         {/* spec: SYN-013.S1 */}
         {patches.length > 1 && (
           <Choice
@@ -77,7 +78,7 @@ export function Strong({ view, onView, locale, attempt, changes, onCounter }: Pr
                 {champions.length === 0 ? (
                   <p className="note">{t(onlyBad ? 'syn.strong.role.onlyBad' : strongOurs ? 'syn.strong.role.ours' : 'syn.strong.role.none')}</p>
                 ) : (
-                  <Champions champions={champions} label={t('syn.strong.role', { role: t(`role.${role}`) })} locale={locale} attempt={attempt} onOpen={(championId) => onCounter(role, championId)} />
+                  <Champions champions={champions} marks={!strongOurs} label={t('syn.strong.role', { role: t(`role.${role}`) })} locale={locale} attempt={attempt} onOpen={(championId) => onCounter(role, championId)} />
                 )}
               </section>
             ))}
@@ -93,7 +94,7 @@ export function Strong({ view, onView, locale, attempt, changes, onCounter }: Pr
 const newestOf = ({ patches }: StrongPage) => patches[0]
 
 /** The champions of a role under what they are rated, the best first. spec: SYN-012.S1 */
-function Champions({ champions, label, locale, attempt, onOpen }: { champions: StrongChampion[]; label: string; locale: string; attempt: string; onOpen(championId: number): void }) {
+function Champions({ champions, marks, label, locale, attempt, onOpen }: { champions: StrongChampion[]; /** Ours stand out among the others. */ marks: boolean; label: string; locale: string; attempt: string; onOpen(championId: number): void }) {
   const { t } = useTranslation()
   // Without the sign, which the line above the lists has for all of them: five lists have to fit side by side.
   const rate = (value: number) => (value === 0 ? t('syn.strong.under') : decimal(locale, value, 0))
@@ -119,7 +120,7 @@ function Champions({ champions, label, locale, attempt, onOpen }: { champions: S
                   </th>
                 </tr>
                 {rated.map(({ champion, moved, winRate, games, pickRate, banRate, players }) => (
-                  <tr key={champion.id}>
+                  <tr key={champion.id} className={marks && players.length > 0 ? 'played' : undefined}>
                     <th scope="row">
                       <button type="button" className="quiet pick" title={t('syn.strong.open', { name: champion.name })} onClick={() => onOpen(champion.id)}>
                         <Portrait champion={champion} attempt={attempt} lazy />
@@ -213,7 +214,7 @@ function StrongPairs({ page, view, onView, locale, attempt }: Pick<Props, 'view'
           </thead>
           <tbody>
             {pairs.map(({ a, b, winRate, games, together, sure, players }) => (
-              <tr key={`${a.id} ${b.id}`}>
+              <tr key={`${a.id} ${b.id}`} className={players && !view.strongOurs ? 'played' : undefined}>
                 <th scope="row">
                   <Two a={a} b={b} attempt={attempt} />
                 </th>

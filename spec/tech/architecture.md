@@ -152,6 +152,7 @@ The status service is used to test a key; confirmed with a real key on 2026-12-2
 | electron-builder | Installer | 2026-12-27 | ADR-0002, ADR-0013 |
 | electron-updater | Looks for a new version and installs it | 2026-12-31 | ADR-0013 |
 | @neondatabase/serverless | Reaches the shared database over HTTPS; not added yet, comes with TEAM | 2026-12-31 | The boss, 2026-12-31 (ADR-0008, ADR-0015) |
+| @electric-sql/pglite | PostgreSQL inside a test, so that tables, rights and triggers of the shared database are tested without internet; only for tests, never in the app | 2027-01-01 | The boss, 2027-01-01: "sure use pglite" |
 | Companions of the above: React plugin for Vite, drizzle-kit, type definitions | Build, migrations, type check | 2026-12-27 | ADR-0002, reported to the boss |
 | IBM Plex Sans and Mono from Fontsource | Fonts, bundled | 2026-12-27 | `design/tokens.md`, reported to the boss |
 

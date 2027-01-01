@@ -6,6 +6,7 @@ import { TUTORIALS, TutorialText, type Place, type Tutorial } from '../docs/Tuto
 import { Topic } from '../maths/Topic'
 import { pictureAttempt } from '../PageBar'
 import { PageName } from '../PageName'
+import { stays } from '../stays'
 
 type Id = Tutorial | MathsTopic
 
@@ -32,7 +33,7 @@ export function Docs({ status, sync, locale, folder, onOpen }: Props) {
   const [topic, setTopic] = useState(lastChosen)
   return (
     <>
-      <header className="bar">
+      <header ref={stays} className="bar">
         <div className="top">
           <PageName page="docs" />
           <p className="hint">{t(isTutorial(topic) ? 'docs.hint' : 'maths.about')}</p>

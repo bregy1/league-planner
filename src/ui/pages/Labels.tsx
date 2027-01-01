@@ -8,6 +8,7 @@ import { Finder } from '../labels/Finder'
 import { ChampionView, LabelView, matching, type LabelShown, type Shared } from '../labels/Views'
 import { pictureAttempt } from '../PageBar'
 import { PageName } from '../PageName'
+import { stays } from '../stays'
 import type { TeamProps } from '../teams'
 import { Tip } from '../Tip'
 
@@ -80,7 +81,7 @@ export function Labels({ status, sync }: TeamProps) {
   if (!data)
     return notRead ? (
       <>
-        <header className="bar">
+        <header ref={stays} className="bar">
           <div className="top">
             <PageName page="labels" />
           </div>
@@ -184,7 +185,7 @@ export function Labels({ status, sync }: TeamProps) {
   }
   return (
     <>
-      <header className="bar">
+      <header ref={stays} className="bar">
         <div className="top">
           <PageName page="labels" />
           <Tip className="help" label={t('labels.help')} text={t('labels.help.text', { facts: t('nav.facts'), matches: t('nav.matches'), synergies: t('nav.synergies') })}>

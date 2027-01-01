@@ -2,6 +2,7 @@ import type { KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { QUEUES, type QueueName } from '../../core/match'
 import { wholeNumber } from '../time'
+import { stays } from '../stays'
 
 interface Props {
   /** Of the tabs, and of the panel that belongs to them. */
@@ -33,7 +34,7 @@ export function QueueTabs({ id, games, queue, locale, onQueue }: Props) {
     document.getElementById(tabId(id, offered[next]!))?.focus()
   }
   return (
-    <div className="queueTabs" role="tablist" aria-label={t('filter.queue')} onKeyDown={move}>
+    <div ref={stays} className="queueTabs" role="tablist" aria-label={t('filter.queue')} onKeyDown={move}>
       {offered.map((each) => (
         <button
           key={each}

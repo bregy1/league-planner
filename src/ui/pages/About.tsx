@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { PageName } from '../PageName'
 import { PageSymbol } from '../PageSymbol'
 import type { Page } from '../Shell'
+import { stays } from '../stays'
 
 /** What the app offers, by area: one line each, with the pages it is about. spec: SET-031.S1 */
 export const POINTS: Record<'solo' | 'team', { id: string; pages: Page[] }[]> = {
@@ -38,7 +39,7 @@ export function About({ onOpen, onBack }: Props) {
   )
   return (
     <>
-      <header className="bar">
+      <header ref={stays} className="bar">
         <div className="top">
           {onBack && (
             <button type="button" className="aside-back" autoFocus onClick={onBack}>

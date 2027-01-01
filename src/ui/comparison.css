@@ -7,8 +7,6 @@
   --us-ground: #1b1735;
   --us-bar: #9a89f7;
   --chosen: #e07fd31a;
-  /* How high the row of parts is. */
-  --parts: 35px;
   flex: none;
   display: flex;
   flex-direction: column;
@@ -75,18 +73,13 @@
   --row: 28px;
   --use: 37px;
 }
-.ov-tools {
+.ov-ten > .ov-tools {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 16px;
-  margin: 0 -14px 4px;
-  padding: 4px 14px;
+  margin-bottom: 4px;
+  padding-block: 4px;
   font-size: 12px;
-  /* Below the parts. spec: SCOUT-052.S2 */
-  position: sticky;
-  top: calc(var(--tabs, 0px) + var(--parts));
-  z-index: 2;
-  background: var(--ground);
 }
 .ov-tools > div {
   display: flex;
@@ -264,7 +257,7 @@
   background: none;
   border: 0;
   border-radius: 0;
-  scroll-margin: 76px 0 10px;
+  scroll-margin: 10px 0;
 }
 .ov-use:hover {
   background: rgb(255 255 255 / 0.06);
@@ -625,7 +618,7 @@
 .tabRow {
   position: sticky;
   top: 0;
-  z-index: 4;
+  z-index: 5;
   flex: none;
   display: flex;
   gap: 3px;
@@ -638,7 +631,6 @@
 /* Always one line: what stays below it has to know how high it is. spec: SCOUT-052.S1 */
 .page:has(> .tabRow) {
   --tabs: 33px;
-  scroll-padding-top: var(--tabs);
 }
 .tabRow > span {
   display: flex;
@@ -858,14 +850,5 @@
   }
   .comparison .ov-one .ov-list {
     max-height: max(8 * var(--row) + 6px, 100vh - 400px);
-  }
-}
-/* Only a zoomed window is as low as this: what stays at the top would take half of it. spec: SCOUT-052.S6 */
-@media (max-height: 480px) {
-  .ov-tools {
-    position: static;
-  }
-  .ov-use {
-    scroll-margin-top: 10px;
   }
 }

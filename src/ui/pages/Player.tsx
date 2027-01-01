@@ -16,9 +16,11 @@ import { RoleSymbol } from '../RoleSymbol'
 import { Scroll } from '../Scroll'
 import type { TeamPage } from '../Shell'
 import { SortHeading, type Sorting } from '../SortHeading'
+import { stays } from '../stays'
 import type { OpenPlayer, TeamProps } from '../teams'
-import { count, day, wholeNumber } from '../time'
+import { ago, count, day, wholeNumber } from '../time'
 import { useNow } from '../useNow'
+import { useShowing } from '../useShowing'
 import { points, Points, show } from '../values'
 import { WinRate } from '../WinRate'
 
@@ -39,6 +41,10 @@ export function Player({ page, open, onOpen, onBack, onClose, ...props }: Props)
   const { t } = useTranslation()
   const { status, sync, locale, onPage } = props
   const found = usePlayer(props, open)
+  // spec: SCOUT-008.S1
+  useShowing([], [open.player])
+  const clock = useNow()
+  const loadedAt = found?.page.teams.find(({ own }) => own === (open.side === 'us'))?.loadedAt
   const [said, say] = useState('')
   const attempt = pictureAttempt(status, sync)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -63,7 +69,7 @@ export function Player({ page, open, onOpen, onBack, onClose, ...props }: Props)
   }, [title, role])
   return (
     <div className="comparison">
-      <header className="bar">
+      <header ref={stays} className="bar">
         <div className="top">
           <PageName {...{ page, heading, onBack }} inside={name} />
         </div>
@@ -90,6 +96,8 @@ export function Player({ page, open, onOpen, onBack, onClose, ...props }: Props)
               <b className="pl-team">{team}</b>
               <b>{t(`role.${role}`)}</b>
               {isOurs && enemy && <span>{t('player.against', { name: enemy })}</span>}
+              {/* spec: SCOUT-008.S6 */}
+              {loadedAt != null && <span>{t('teams.box.checked', { ago: ago(t, loadedAt, clock) })}</span>}
             </p>
           </div>
           <button type="button" className="pl-close" aria-label={t('player.close')} title={t('player.close')} onClick={onClose}>

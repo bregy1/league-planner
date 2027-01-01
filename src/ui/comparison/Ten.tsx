@@ -6,6 +6,7 @@ import { ROLES, type Role } from '../../core/match'
 import type { Lane } from '../../core/team'
 import { FEW } from '../../core/types'
 import { lookOf } from '../analysis/words'
+import { stays } from '../stays'
 import { MARKED, ORDERS, type Marked, type Order } from '../teams'
 import { Tip } from '../Tip'
 import { points } from '../values'
@@ -37,7 +38,7 @@ export function Ten({ marked: chosen, onMarked, lane, onLane, onOrder, ...props 
   const one = page.lanes.find(({ role }) => role === lane)
   return (
     <section className="ov-ten" aria-label={t(isAlone ? 'comparison.board.alone' : 'comparison.board')}>
-      <div className="ov-tools">
+      <div ref={stays} className="ov-tools stays">
         <div role="group" aria-label={t('over.roles')}>
           {[null, ...ROLES].map((role) => (
             <button key={role} type="button" id={roleButton(role)} aria-pressed={lane === role} onClick={() => onLane(role)}>

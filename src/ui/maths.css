@@ -7,7 +7,7 @@
 }
 [data-page='docs'] .topics {
   position: sticky;
-  top: calc(52px + var(--tabs, 0px));
+  top: calc(var(--stays, 52px) + 4px);
   display: flex;
   flex-direction: column;
 }

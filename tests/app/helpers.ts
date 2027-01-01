@@ -1,5 +1,6 @@
 import { _electron, expect, type ElectronApplication, type Page } from '@playwright/test'
-import { mkdtempSync, readdirSync } from 'node:fs'
+import Database from 'better-sqlite3'
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -12,6 +13,15 @@ export const SECOND_KEY = 'RGAPI-good-key-for-tests-2222'
 
 export const newFolder = () => mkdtempSync(join(tmpdir(), 'ltp-app-'))
 export const dataFile = (folder: string) => join(folder, 'planner.sqlite')
+
+/** As if the app had looked for new games so many hours earlier than it did. The app must be closed. spec: ACC-008 */
+export function hoursPass(folder: string, hours: number) {
+  const ms = hours * 3_600_000
+  const db = new Database(dataFile(folder))
+  db.prepare('update account set checked_at = checked_at - ?, side_listed_at = side_listed_at - ?').run(ms, ms)
+  db.prepare('update team set looked_at = looked_at - ?').run(ms)
+  db.close()
+}
 
 export async function listen(handler: (request: IncomingMessage, response: ServerResponse) => void) {
   const server = createServer(handler)
@@ -97,6 +107,18 @@ async function startGuard() {
   return { contacted, url, close: () => server.close() }
 }
 
+/** What Chromium builds anew at the next start. Left until the end of the run, it filled a disk with 16 GB. */
+const CACHES = ['Cache', 'Code Cache', 'GPUCache', 'GrShaderCache', 'ShaderCache', 'GraphiteDawnCache', 'DawnGraphiteCache', 'DawnWebGPUCache', 'GPUPersistentCache']
+function emptyCaches(folder: string) {
+  for (const name of CACHES) {
+    try {
+      rmSync(join(folder, name), { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+    } catch {
+      // Still held by the app that has just ended: it goes with the whole folder at the end of the run.
+    }
+  }
+}
+
 /** Without `riotUrl` the app uses the real addresses, which the guard refuses. `switches`: for Chromium. */
 export async function launch(folder: string, riotUrl?: string, more: Record<string, string> = {}, switches: string[] = []): Promise<Running> {
   const guard = await startGuard()
@@ -123,6 +145,7 @@ export async function launch(folder: string, riotUrl?: string, more: Record<stri
   async function stop(asked: string[] = []) {
     await app.close().catch(() => {})
     guard.close()
+    emptyCaches(folder)
     expect([...guard.contacted].filter((address) => ![...KNOWN, ...asked].includes(address))).toEqual([])
     expect(output.filter((line) => /PAGE ERROR|Refused to|Uncaught|Unhandled|RGAPI/.test(line))).toEqual([])
   }

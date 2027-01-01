@@ -1,9 +1,10 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Player } from '../pages/Player'
 import { Profile } from '../pages/Profile'
 import type { Role } from '../../core/match'
 import type { TeamPage } from '../Shell'
+import { stays } from '../stays'
 import { isProfile, type OpenPage, type TeamProps } from '../teams'
 import { called } from './chosen'
 import { isFocusLost } from './focus'
@@ -39,6 +40,10 @@ export function TeamTabs({ page, sidebar, onCounter, children, ...props }: Props
   /** Whose tab had to go. */
   const [gone, setGone] = useState<string>()
   const row = useRef<HTMLElement>(null)
+  const attach = useCallback((nav: HTMLElement | null) => {
+    row.current = nav
+    return stays(nav)
+  }, [])
   const own = useRef<HTMLDivElement>(null)
   const isOwn = open === undefined
   const left = useRef<Left>({ clicked: null, top: 0 })
@@ -100,7 +105,7 @@ export function TeamTabs({ page, sidebar, onCounter, children, ...props }: Props
   return (
     <OpensPlayers value={openPlayer}>
       {tabs.length > 0 && (
-        <nav ref={row} className="tabRow" aria-label={t('tabs.label')}>
+        <nav ref={attach} className="tabRow" aria-label={t('tabs.label')}>
           <button {...current(open === undefined)} title={t(`nav.${page}`)} onClick={() => show(null)}>
             {t(`nav.${page}`)}
           </button>

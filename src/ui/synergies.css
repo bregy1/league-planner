@@ -73,6 +73,19 @@
 .synergies .synTable tr > :first-child {
   padding-inline-start: 14px;
 }
+/* The headings stay below the filters. "hidden" would make the box the one that scrolls. spec: SET-033.S3 */
+.synergies .panel.flush {
+  overflow: clip;
+}
+.synergies .synTable:not(.matrix, .scroll *) > thead > tr > * {
+  position: sticky;
+  top: var(--stays, 0px);
+  z-index: 1;
+  background: var(--panel);
+  /* A border would scroll away. */
+  border-bottom: 0;
+  box-shadow: inset 0 -1px var(--line);
+}
 .synergies .synTable .number {
   text-align: end;
   white-space: nowrap;
@@ -331,6 +344,11 @@
   align-items: start;
   gap: 10px 8px;
 }
+.synergies .strongRoles > section > header {
+  position: sticky;
+  top: var(--stays, 0px);
+  z-index: 2;
+}
 .synergies .strongTable th,
 .synergies .strongTable td {
   padding: 0 1px;
@@ -380,6 +398,17 @@
 }
 .synergies .ours {
   color: var(--mine);
+}
+/* What we play, among everything that is strong. spec: SYN-012.S4 */
+.synergies .synTable tr.played > * {
+  background: rgb(234 197 74 / 0.13);
+}
+.synergies .synTable tr.played > :first-child {
+  box-shadow: inset 3px 0 var(--mine);
+}
+.synergies .synTable tr.played :is(.named > span:first-child, .two) {
+  font-weight: 600;
+  color: var(--ink);
 }
 .synergies small.ours {
   font-size: 12px;

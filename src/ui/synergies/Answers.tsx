@@ -4,6 +4,7 @@ import type { Champion } from '../../core/types'
 import { Portrait } from '../Champion'
 import { Choice } from '../Choice'
 import { PublicSources } from '../PublicNumbers'
+import { stays } from '../stays'
 import { useAnswer } from '../useAnswer'
 import { Chip, emptyReason, Filters, Labels, More, Numbers, Signed, TogetherHead, Two, useLabelName, type Shared } from './common'
 
@@ -36,7 +37,7 @@ export function Answers({ view, onView, locale, attempt, labels, changes }: Shar
   )
   return (
     <>
-      <div className="synFilters">
+      <div ref={stays} className="synFilters stays">
         <Filters view={view} onView={onView} />
       </div>
       <Numbers numbers={numbers} />

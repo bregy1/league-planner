@@ -8,6 +8,7 @@ import { PageBar, pictureAttempt, type OfProfile, type OpensChampions, type Page
 import { CombinedMark } from '../profile/Combined'
 import { panelOf, QueueTabs } from '../profile/QueueTabs'
 import { RoleDrawing } from '../RoleSymbol'
+import { stays } from '../stays'
 import { Against } from '../strengths/Against'
 import { Compared } from '../strengths/Compared'
 import { First } from '../strengths/First'
@@ -75,12 +76,12 @@ export function Strengths({ profile, onCounter, ...page }: Props) {
         scope={numbers ? { kind: 'numbers', accounts: numbers.accounts, games: numbers.games, since: numbers.since ?? 0 } : undefined}
         counted={counted ? [counted, numbers.since !== null && t('stat.since', { date: date(locale, numbers.since) })].filter(Boolean).join(' ') : undefined}
         // spec: STAT-040.S10
-        hints={numbers && numbers.waiting > 0 ? [t('strengths.waiting', count(locale, numbers.waiting))] : []}
+        hints={[...(profile?.bar.hints ?? []), ...(numbers && numbers.waiting > 0 ? [t('strengths.waiting', count(locale, numbers.waiting))] : [])]}
         picture={numbers?.mostPlayed}
         filterBy={['period']}
         tabs={
           ticked.length > 0 && (
-            <div className="strengthsBar">
+            <div ref={stays} className="strengthsBar">
               <QueueTabs id={tabs} games={data.byQueue} {...{ queue: filters.queue, locale }} onQueue={(queue: QueueName | null) => filter({ ...filters, queue })} />
               <Roles roles={data.roles} chosen={role} locale={locale} onRole={(next) => onFilters({ ...filters, role: next })} />
             </div>

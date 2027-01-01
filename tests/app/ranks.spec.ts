@@ -65,7 +65,8 @@ function aDayLater(folder: string) {
   const db = new Database(dataFile(folder))
   db.exec('update source_state set version_at = 0; update team set looked_at = 0, renewed_at = null')
   // The rank of an account of a team is asked again when it has played. As if each of them had.
-  db.exec('update account set mastery_at = null, checked_at = 0 where own = 0')
+  db.exec('update account set mastery_at = null where own = 0')
+  db.exec('update account set checked_at = 0 where checked_at is not null')
   db.close()
 }
 
@@ -165,7 +166,7 @@ test('@spec STAT-033.S2 STAT-033.S3 STAT-033.S4 STAT-033.S5 STAT-033.S6 STAT-030
   // The one who has not played yet counts with the old one.
   await tick(page, 'Birke').check()
   await expect(highest(page)).toContainText('Diamond IV · 2026')
-  await expect(past(page)).toHaveCount(0)
+  await expect(past(page).getByRole('listitem')).toHaveText([/^2026Diamond II/])
   await tick(page, 'Birke').uncheck()
   await toPage(page, 'Team', 'Teams')
   await teamRow(page, 'Alpenfalken').click()

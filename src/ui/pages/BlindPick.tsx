@@ -17,6 +17,7 @@ import { publicHints, PublicSources } from '../PublicNumbers'
 import { RoleDrawing, RoleSymbol } from '../RoleSymbol'
 import { Scroll } from '../Scroll'
 import { SortHeading, useSorting } from '../SortHeading'
+import { stays } from '../stays'
 import { count, decimal, wholeNumber } from '../time'
 import { Tip } from '../Tip'
 import { useAnswer } from '../useAnswer'
@@ -88,7 +89,7 @@ export function BlindPick({ view, onView, onCounter, ...page }: Props) {
       <p className="said" role="status">
         {said}
       </p>
-      <div className="an-bar">
+      <div ref={stays} className="an-bar">
         <div className="an-parts" role="group" aria-label={t('blindPick.tabs')}>
           {/* spec: CNTR-017.S8 — grey, but the keyboard still gets there to hear why. */}
           {!data.hasPool && (

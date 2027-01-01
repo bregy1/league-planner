@@ -1,5 +1,5 @@
 // What goes together (SCR-synergies).
-import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { ROLES, type Role } from '../../src/core/match'
 import { openStore } from '../../src/data/store'
 import { addAccount, connect, dataFile, launch, newFolder, startFakeRiot, type Running } from './helpers'
@@ -173,7 +173,7 @@ async function picture(app: ElectronApplication, page: Page, name: string, sizes
 }
 const strongIn = (page: Page, role: string) => region(page, say('syn.strong.role', { role }))
 
-test('@spec SYN-012.S1 SYN-012.S2 SYN-012.S3 SYN-012.S4 SYN-012.S5 SYN-012.S6 SYN-013.S1 SCOUT-052.S2 what is strong in this patch', async () => {
+test('@spec SYN-012.S1 SYN-012.S2 SYN-012.S3 SYN-012.S4 SYN-012.S5 SYN-012.S6 SYN-013.S1 SCOUT-052.S2 SET-033.S3 what is strong in this patch', async () => {
   const { app, page, riot, stop } = await seeded()
   await resize(app, 1366, 768)
   await openTeamPage(page, 'Synergies')
@@ -211,18 +211,28 @@ test('@spec SYN-012.S1 SYN-012.S2 SYN-012.S3 SYN-012.S4 SYN-012.S5 SYN-012.S6 SY
   await picture(app, page, 'en-strong', [[960, 700], [1366, 1100], [1920, 1080]])
   await fits(app, page)
   await resize(app, 1366, 768)
+  // spec: SYN-012.S4 — ours stand out as whole rows, in the lists and among the pairs.
+  const played = page.locator('tr.played')
+  await expect(bot.locator('tr.played')).toHaveText([/^Jinx/, /^Lux/])
+  await expect(best.locator('tr.played').first()).toContainText('Jinx + Thresh')
+  const ground = (row: Locator) => row.evaluate((each) => getComputedStyle(each.lastElementChild!).backgroundColor)
+  expect(await ground(bot.getByRole('row', { name: /Jinx/ }))).not.toBe(await ground(bot.getByRole('row', { name: /Yasuo/ })))
   await scrollDown(page)
-  await atTop(page, '.an-bar')
+  await atTop(page, '.an-bar', '.synFilters')
 
-  // Only what our team plays.
+  // Only what our team plays. Nothing has to stand out then.
   await page.getByRole('checkbox', { name: say('syn.strong.ours') }).check()
   await expect(bot.locator('tbody tr')).toHaveText([/^OP$/, /^Jinx/, /^Strong$/, /^Lux/])
   await expect(best.locator('tbody tr')).toHaveCount(4)
+  await expect(played).toHaveCount(0)
   await picture(app, page, 'en-strong-ours', [[1366, 768]])
 
   // The other parts do not follow, and nothing is asked once the part is left.
   await part(page, 'pairs').click()
   await expect(rows(page)).toHaveCount(10)
+  // spec: SET-033.S3 — the headings of a table stay below its filters.
+  await page.locator('.page').evaluate((frame) => frame.scrollTo({ top: 260 }))
+  await atTop(page, '.an-bar', '.synFilters', '.synTable thead th')
   const asked = riot.sources.pairRequests.length
   await page.waitForTimeout(3_500)
   expect(riot.sources.pairRequests.length).toBeLessThanOrEqual(asked + 1)

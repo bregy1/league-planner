@@ -5,7 +5,7 @@
   justify-content: flex-start;
   gap: 8px;
   min-height: 0;
-  padding-bottom: 10px;
+  padding-block: calc(var(--behind) + 8px) 10px;
   container-type: inline-size;
 }
 .workFirst {
@@ -136,7 +136,7 @@
 /* Queue and role of the whole page. */
 .strengthsBar {
   position: sticky;
-  top: var(--tabs, 0px);
+  top: var(--top, 0px);
   z-index: 3;
   flex: none;
   display: flex;

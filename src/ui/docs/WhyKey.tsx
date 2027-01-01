@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { PageName } from '../PageName'
+import { stays } from '../stays'
 import type { Page } from '../Shell'
 import { TutorialText } from './Tutorial'
 
@@ -14,7 +15,7 @@ export function WhyKey({ page, onBack }: { page?: Page; onBack(): void }) {
   useEffect(() => heading.current!.focus({ preventScroll: true }), [])
   return (
     <>
-      <header className="bar">
+      <header ref={stays} className="bar">
         <div className="top">
           <PageName page={page ?? 'docs'} inside={t('docs.why')} onBack={onBack} heading={heading} />
         </div>

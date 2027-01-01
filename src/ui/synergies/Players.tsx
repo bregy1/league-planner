@@ -4,6 +4,7 @@ import { wholeNumber } from '../time'
 import { useAnswer } from '../useAnswer'
 import { WinRate } from '../WinRate'
 import { Percent, type Shared } from './common'
+import { stays } from '../stays'
 
 /** spec: SYN-008 */
 export function Players(props: Shared & { onTeams(): void }) {
@@ -23,7 +24,7 @@ export function Players(props: Shared & { onTeams(): void }) {
   }
   return (
     <>
-      <div className="synFilters">
+      <div ref={stays} className="synFilters stays">
         <div className="choice" role="group" aria-label={t('syn.queue')}>
           {DUO_QUEUES.map((queue) => (
             <button key={queue} type="button" aria-pressed={view.queue === queue} onClick={() => onView({ queue })}>
