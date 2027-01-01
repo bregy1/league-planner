@@ -103,12 +103,16 @@ export function createLoadLog(place: Loading, counted: 'matches' | 'courses' | '
   let done = 0
   let failed = 0
   return {
-    begin(numbers?: Numbers): void {
-      if (since !== undefined) return
+    /** True when this call began it. */
+    begin(numbers?: Numbers): boolean {
+      if (since !== undefined) return false
       since = Date.now()
       done = failed = 0
       logStep(place, 'begin', numbers)
+      return true
     },
+    /** Something was begun to be asked for, and it has not ended. spec: SET-028 */
+    isOpen: () => since !== undefined,
     count(pieces = 1): void {
       const before = done
       done += pieces

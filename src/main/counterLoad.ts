@@ -177,7 +177,7 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, part
         store.saveSynergy({ ...last, askedAt: lastSentAt, ...change }, stats, clock.now())
       // Counts from now on, even if the app is closed before the answer is there.
       await keep({})
-      loadLog.begin()
+      if (loadLog.begin()) changed()
       loadLog.count()
       try {
         const { records, impossible } = await opgg.synergies(champion, role, partnerRole, { signal })
@@ -224,7 +224,7 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, part
       const keep = (change: Partial<PublicLoad>) => store.savePublic({ ...last, askedAt: lastSentAt, ...change }, {}, clock.now())
       // Counts from now on, even if the app is closed before the answer is there.
       await keep({})
-      loadLog.begin()
+      if (loadLog.begin()) changed()
       loadLog.count()
       try {
         const { patch, games, ...answer } = await ask()
@@ -447,6 +447,8 @@ export function createCounterLoad({ store, opgg, lolalytics, clock, wanted, part
     /** Whether counters are being loaded. */
     isRunning: () => phase === 'counters',
     isLoadingPairs: () => phase === 'pairs',
+    /** The sources that are being asked: both for the counters, one for the pairs. spec: SET-028.S3 */
+    fetching: (): PublicSource[] => (!loadLog.isOpen() ? [] : phase === 'pairs' ? ['opgg'] : [...PUBLIC_SOURCES]),
     /** Resolves when no counters are being loaded, at once if that is so now. */
     idle: () => counted,
     /** Resolves when nothing at all is being loaded. */

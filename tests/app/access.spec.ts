@@ -92,7 +92,7 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 every page works by key
     expect(reached.length, `${name}: ${reached}`).toBe(total)
     expect(reached.join(), name).not.toContain('NO FOCUS RING')
     for (const text of await page.locator('[data-state]').allTextContents()) {
-      expect(text, name).toMatch(/working|failing|not asked yet/)
+      expect(text, name).toMatch(/working|failing|not asked yet|^Sources okay$/)
     }
   }
 
@@ -270,7 +270,7 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 every page works by key
   riot.down = true
   await page.keyboard.type(GOOD_KEY)
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('contentinfo')).toContainText('Riot failing')
+  await expect(page.getByRole('contentinfo')).toContainText('Riot not working')
   await check('settings')
 
   riot.down = false

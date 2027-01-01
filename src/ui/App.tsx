@@ -22,7 +22,7 @@ import { Pool } from './pages/Pool'
 import { Reality } from './pages/Reality'
 import { LiveContext, LiveEntry, useLiveMatch } from './matches/live'
 import { WindowsLocale } from './Smurf'
-import { Settings } from './pages/Settings'
+import { Settings, type SettingsPlace } from './pages/Settings'
 import { Setup } from './pages/Setup'
 import { Synergies } from './pages/Synergies'
 import { Teams } from './pages/Teams'
@@ -64,9 +64,9 @@ export function App() {
   const [opened, setOpened] = useState<Opened | null>(null)
   const wayBack = useWayBack(opened !== null)
   const [adding, setAdding] = useState(false)
-  /** The settings were opened by the entry about the ended key. spec: SET-003.S2 */
-  const [toKey, setToKey] = useState(false)
-  const onAtKey = useCallback(() => setToKey(false), [])
+  /** What the settings are to show when an entry of the status bar opened them. spec: SET-003.S2, SET-005.S5 */
+  const [settingsAt, setSettingsAt] = useState<SettingsPlace | null>(null)
+  const onArrived = useCallback(() => setSettingsAt(null), [])
   /** The place in the sidebar for the accounts of an open profile (SCOUT-037.S1). */
   const [profileAccounts, setProfileAccounts] = useState<HTMLDivElement | null>(null)
   const [highlighted, setHighlighted] = useState<string | null>(null)
@@ -121,7 +121,7 @@ export function App() {
   if (!state) return null
   if (state.kind === 'dataProblem') return <DataProblem {...state} />
   const ready = state
-  const { keyEnd, keyRejected, alwaysAskKey, locale, status, accounts, sync, storage, update, aiWriting } = ready
+  const { keyEnd, keyRejected, alwaysAskKey, locale, status, fetching, accounts, sync, storage, update, aiWriting } = ready
   if (keyEnd === null) return <Setup folder={storage.folder} onSaved={() => setAdding(accounts.length === 0)} />
 
   function select(ids: string[]) {
@@ -183,6 +183,11 @@ export function App() {
       area={area}
       onArea={(next) => go(last[next])}
       status={status}
+      fetching={fetching}
+      onSources={() => {
+        choose('settings')
+        setSettingsAt('sources')
+      }}
       sync={sync}
       update={update}
       aiWriting={aiWriting}
@@ -194,7 +199,7 @@ export function App() {
       alwaysAskKey={alwaysAskKey}
       onKey={() => {
         choose('settings')
-        setToKey(true)
+        setSettingsAt('key')
       }}
       onSelect={select}
       onAdd={add}
@@ -269,7 +274,13 @@ export function App() {
         </TeamTabs>
       )}
       {page === 'settings' && (
-        <Settings {...{ keyEnd, keyRejected, alwaysAskKey, toKey, onAtKey, storage, update, aiWriting, locale }} sources={status.sources} restored={restored?.from === 'settings' ? restored.kept : null} backup={ready.backup} />
+        <Settings
+          {...{ keyEnd, keyRejected, alwaysAskKey, storage, update, aiWriting, locale, onArrived }}
+          at={settingsAt}
+          sources={status.sources}
+          restored={restored?.from === 'settings' ? restored.kept : null}
+          backup={ready.backup}
+        />
       )}
       {adding && (
         <AddAccount

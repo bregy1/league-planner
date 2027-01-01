@@ -49,7 +49,7 @@ export interface StrengthStore {
   /** What is still to come is not wanted any more: of matches that began earlier, or of these. */
   dropKills(at: number, which: { before: number } | { matchIds: string[] }): Promise<void>
   /** What the player asked for and is not there yet, the newest first. `region`: of one of the accounts in it. */
-  wantedKills(): Promise<{ riotId: string; region: RegionId }[]>
+  wantedKills(): Promise<{ riotId: string; region: RegionId; accountId: string }[]>
   /** Null: Riot has none for this match, and it is never asked again. spec: STAT-044.S7 */
   saveKills(riotId: string, kills: Kill[] | null, at: number): Promise<void>
   countKillsTry(riotId: string, at: number): Promise<void>
@@ -245,15 +245,17 @@ export function createStrengthStore(db: Db, write: (change: () => void) => void,
     },
     async wantedKills() {
       const owner = db.select({ region: account.region }).from(matchPlayer).innerJoin(account, eq(account.id, matchPlayer.accountId)).where(eq(matchPlayer.matchId, match.id)).limit(1)
+      // An own account before one of a team. spec: SET-028.S4
+      const holder = db.select({ id: account.id }).from(matchPlayer).innerJoin(account, eq(account.id, matchPlayer.accountId)).where(eq(matchPlayer.matchId, match.id)).orderBy(desc(account.own)).limit(1)
       const rows = db
-        .select({ riotId: match.riotId, region: sql<RegionId | null>`${owner}` })
+        .select({ riotId: match.riotId, region: sql<RegionId | null>`${owner}`, accountId: sql<string>`${holder}` })
         .from(matchKills)
         .innerJoin(match, eq(match.id, matchKills.matchId))
         .where(eq(matchKills.state, 'wanted'))
         .orderBy(desc(match.startedAt), desc(match.riotId))
         .all()
       // Without an account there is nobody left who could look at it.
-      return rows.flatMap(({ riotId, region }) => (region === null ? [] : [{ riotId, region }]))
+      return rows.flatMap(({ riotId, region, accountId }) => (region === null ? [] : [{ riotId, region, accountId }]))
     },
     async saveKills(riotId, kills, at) {
       const body = kills && gzipSync(JSON.stringify(kills))

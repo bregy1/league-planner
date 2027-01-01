@@ -40,6 +40,13 @@ export interface SourceStatus extends SourceRecord {
   state: 'never' | 'working' | 'failing'
 }
 
+/** What is being fetched right now, one thing at a time: own accounts, then a team, then public numbers. spec: SET-028 */
+export type Fetching =
+  | { kind: 'own' }
+  /** `name` is empty for the own team. `progress` is null where nothing counts the matches. */
+  | { kind: 'team'; name: string; progress: Progress | null }
+  | { kind: 'public'; sources: SourceId[] }
+
 export interface Status {
   patch: string | null
   storedMatches: number
@@ -560,6 +567,7 @@ export type AppState =
       alwaysAskKey: boolean
       locale: string
       status: Status
+      fetching: Fetching | null
       accounts: Account[]
       sync: SyncState
       /** The folder with the data. `standard` is the one in the Windows profile (SET-009). */

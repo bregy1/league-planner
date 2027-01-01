@@ -70,7 +70,7 @@ export function createKitLoad({ store, communityDragon, sync, counterLoad, clock
     const due = listed.filter(({ id }) => isDue(id)).toSorted((a, b) => Number(doubtful.has(a.id)) - Number(doubtful.has(b.id)))
     // Nothing was asked for as long as the list of the app is enough.
     if (listed.length === 0 || (due.length === 0 && (complete === patch || !answered.some((kit) => kit.patch === patch)))) return
-    if (due.length > 0) loadLog.begin({ champions: due.length })
+    if (due.length > 0 && loadLog.begin({ champions: due.length })) changed()
     const failed: number[] = []
     let isAnswering = false
     // Only doubtful ones are left: whether the source answers at all shows one that is known. An answer from before says nothing about now.
@@ -129,6 +129,8 @@ export function createKitLoad({ store, communityDragon, sync, counterLoad, clock
         })
     },
     isRunning: () => stop !== undefined,
+    /** spec: SET-028.S3 */
+    isFetching: () => loadLog.isOpen(),
     async stop(): Promise<void> {
       stop?.abort()
       await done

@@ -14,14 +14,16 @@ import { StorageFolder } from '../StorageFolder'
 import { dateTime } from '../time'
 import { UpdateSettings } from '../Updates'
 
+/** Where an entry of the status bar leads: the field for the key, ready to type, or the list of the sources. spec: SET-003.S2, SET-005.S5 */
+export type SettingsPlace = 'key' | 'sources'
+
 interface Props {
   keyEnd: string
   /** Then every page already shows a field for a new key. */
   keyRejected: boolean
   alwaysAskKey: boolean
-  /** Opened by the entry about the ended key: the field is to be ready to type. spec: SET-003.S2 */
-  toKey: boolean
-  onAtKey(): void
+  at: SettingsPlace | null
+  onArrived(): void
   sources: SourceStatus[]
   storage: Extract<AppState, { kind: 'ready' }>['storage']
   update: UpdateState
@@ -33,8 +35,8 @@ interface Props {
   restored: string | null
 }
 
-/** SCR-settings. spec: SET-002, SET-003, SET-030, SET-005, SET-006, SET-009, SET-014, SET-017, SET-022, SET-024, SET-025, SET-026, SET-027, SET-029, ASK-007 */
-export function Settings({ keyEnd, keyRejected, alwaysAskKey, toKey, onAtKey, sources, storage, update, aiWriting, locale, backup, restored }: Props) {
+/** SCR-settings. spec: SET-002, SET-003, SET-005, SET-006, SET-009, SET-014, SET-017, SET-022, SET-024, SET-025, SET-026, SET-027, SET-029, SET-030, ASK-007 */
+export function Settings({ keyEnd, keyRejected, alwaysAskKey, at, onArrived, sources, storage, update, aiWriting, locale, backup, restored }: Props) {
   const { t, i18n } = useTranslation()
   const [copied, copy] = useCopied()
   const [mode, setMode] = useState<'view' | 'replace' | 'saved'>('view')
@@ -53,12 +55,18 @@ export function Settings({ keyEnd, keyRejected, alwaysAskKey, toKey, onAtKey, so
     window.api.setLanguage(language).catch(() => setUnkept(true))
   }
   const keyPanel = useRef<HTMLElement>(null)
+  const sourcesHeading = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
-    if (!toKey) return
-    keyPanel.current!.scrollIntoView({ block: 'nearest' })
-    keyPanel.current!.querySelector('input')!.focus()
-    onAtKey()
-  }, [toKey, onAtKey])
+    if (!at) return
+    if (at === 'key') {
+      keyPanel.current!.scrollIntoView({ block: 'nearest' })
+      keyPanel.current!.querySelector('input')!.focus()
+    } else {
+      sourcesHeading.current!.scrollIntoView({ block: 'start' })
+      sourcesHeading.current!.focus({ preventScroll: true })
+    }
+    onArrived()
+  }, [at, onArrived])
   const [askUnkept, setAskUnkept] = useState(false)
   const time = (at: number | null) => (at === null ? t('source.none') : dateTime(locale, at))
   return (
@@ -131,7 +139,9 @@ export function Settings({ keyEnd, keyRejected, alwaysAskKey, toKey, onAtKey, so
       <OwnAiSettings />
       <section className="panel flush">
         <header>
-          <h2>{t('settings.sources.title')}</h2>
+          <h2 ref={sourcesHeading} tabIndex={-1} className="toView">
+            {t('settings.sources.title')}
+          </h2>
         </header>
         <Scroll rows={sources.length} label={t('settings.sources.title')}>
           <table>

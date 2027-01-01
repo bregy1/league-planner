@@ -114,6 +114,8 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
   let done: Promise<void> = Promise.resolve()
   /** spec: SET-024.S2 — no further step is begun. */
   let held = false
+  /** The team that was asked for last. spec: SET-028 */
+  let inTurn: Planned | undefined
   /** Why the last run could not finish. */
   let stopped: TeamWait | null = null
   // spec: SET-015
@@ -569,12 +571,19 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
     }
 
     /** Before the first thing that is asked for. */
-    const begin = () =>
+    const begin = (team: Planned) => {
+      const isOther = inTurn?.team.id !== team.team.id
+      inTurn = team
       loadLog.begin({ teams: teams.length, players: teams.reduce((sum, { players }) => sum + players.length, 0), accounts: accounts.length })
+      // Before the first request, so that the status bar does not wait for its answer. spec: SET-028.S2
+      if (isOther) changed()
+    }
+    /** The first team, by urgency, that the account belongs to. */
+    const teamOf = (accountId: string) => teams.find(({ players }) => players.some(({ followed }) => followed.some(({ id }) => id === accountId)))!
     const waiting = accounts.filter((each) => needsLookup(each.account, each) && !current.skipped.has(`lookup ${each.account.id}`))
     const lookup = waiting.find(({ account }) => account.nameCheckedAt === null) ?? waiting[0]
     if (lookup) {
-      begin()
+      begin(teamOf(lookup.account.id))
       await attempt(current, `lookup ${lookup.account.id}`, () => lookUp(current, lookup.account))
       // Once in a run, whatever came of it.
       current.skipped.add(`lookup ${lookup.account.id}`)
@@ -588,7 +597,7 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
         !current.skipped.has(`mastery ${account.id}`),
     )
     if (ranked) {
-      begin()
+      begin(teamOf(ranked.account.id))
       const { account } = ranked
       await attempt(current, `rank ${account.id}`, () => loadRank(current, account))
       if (!current.skipped.has(`rank ${account.id}`)) {
@@ -603,7 +612,7 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
           (each) => each.puuid !== null && isDue(each, team) && !current.skipped.has(`list ${each.id}`),
         )
         if (due.length === 0) continue
-        begin()
+        begin(team)
         await list(current, team.team.id, player, due, team)
         return true
       }
@@ -612,7 +621,7 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
     const job = await nextJob(teams, current.tried)
     if (!job) return false
     const { matchId, wantedBy } = job
-    begin()
+    begin(teamOf(wantedBy[0]!.id))
     await attempt(current, `match ${matchId}`, () => loadMatch(current, matchId, wantedBy), { matchId })
     // Only now, so that a wait that was ended early does not count.
     current.tried.add(matchId)
@@ -749,12 +758,19 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
         loadLog.end(current.stop.signal.aborted ? 'stopped' : stopped ? 'gaveUp' : 'done')
         stopListening()
         run = undefined
+        inTurn = undefined
         if (!current.stop.signal.aborted) changed()
       })
   }
 
   return {
     start,
+
+    /** The team whose players are being loaded, and the accounts of its players. spec: SET-028 */
+    fetching: () =>
+      run && inTurn && loadLog.isOpen()
+        ? { name: inTurn.team.name, accountIds: inTurn.players.flatMap(({ followed }) => followed.map(({ id }) => id)) }
+        : null,
 
     /** spec: SCOUT-008.S3, SCOUT-022 — with `wholeSeason` from now on every match of the season. */
     async renew(teamId: string, wholeSeason = false): Promise<void> {

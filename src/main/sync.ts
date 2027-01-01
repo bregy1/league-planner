@@ -268,7 +268,7 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
       const accounts = await shownAccounts()
       const account = accounts.find(({ id }) => !checked.has(id))
       if (account) {
-        matchesLog.begin({ accounts: accounts.length })
+        if (matchesLog.begin({ accounts: accounts.length })) changed()
         checked.add(account.id)
         let done = false
         if (!(await attempt(() => check(account, signal).then(() => void (done = true))))) return countFaults()
@@ -324,6 +324,8 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
   return {
     /** spec: SCOUT-006.S1 */
     isRunning,
+    /** Riot is being asked for matches or for their gold. spec: SET-028 */
+    isFetching: () => matchesLog.isOpen() || goldLog.isOpen(),
     /** Only the gold of matches that are stored is left. */
     isLoadingGold: () => run !== undefined && run.finished,
     /** Resolves when no own matches are being loaded, at once if that is so now. */

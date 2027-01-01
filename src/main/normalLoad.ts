@@ -44,6 +44,8 @@ const hasMore = ({ normalsWanted, normalsEnd }: AccountRow) => normalsWanted ===
 export function createNormalLoad({ store, riot, sync, teamLoad, clock, changed }: Parts) {
   let run: Run | undefined
   let done: Promise<void> = Promise.resolve()
+  /** The accounts that are being asked for. spec: SET-028 */
+  let inTurn: string[] = []
   /** The last run left something out. */
   let failed = false
   /** When the list of an account was read since the app was opened. */
@@ -153,7 +155,8 @@ export function createNormalLoad({ store, riot, sync, teamLoad, clock, changed }
       const isDue = (account: AccountRow) => (account.checkedAt ?? 0) > (listedAt.get(account.id) ?? 0) || isShort(account, amounts.get(account.id)!)
       const account = accounts.find(isDue)
       if (account) {
-        loadLog.begin({ accounts: accounts.length })
+        inTurn = [account.id]
+        if (loadLog.begin({ accounts: accounts.length })) changed()
         if (!(await attempt(current, account.id, () => list(account, signal)))) return
         continue
       }
@@ -170,7 +173,8 @@ export function createNormalLoad({ store, riot, sync, teamLoad, clock, changed }
         signal.throwIfAborted()
         continue
       }
-      loadLog.begin({ accounts: accounts.length })
+      inTurn = wantedBy.map(({ id }) => id)
+      if (loadLog.begin({ accounts: accounts.length })) changed()
       const job = { matchId, accountIds: wantedBy.map(({ id }) => id) }
       const goOn = await attempt(
         current,
@@ -270,6 +274,8 @@ export function createNormalLoad({ store, riot, sync, teamLoad, clock, changed }
     },
 
     isRunning: () => run !== undefined,
+    /** Whose games are being loaded. None while it waits for what counts. spec: SET-028 */
+    fetching: () => (loadLog.isOpen() && !isWaiting() ? inTurn : []),
     /** Resolves when none are being loaded. */
     idle: () => done,
     async stop(): Promise<void> {

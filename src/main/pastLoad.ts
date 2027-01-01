@@ -101,7 +101,8 @@ export function createPastLoad({ store, opgg, clock, changed }: Parts) {
       if (waiting.some((each) => each.id === id)) return
       waiting.push({ id, again })
       if (waiting.length === 1) done = work()
-      if (again) changed()
+      // So that the status bar says it at once. spec: SET-028.S3
+      if (again || waiting.length === 1) changed()
     },
 
     async stateOf(account: AccountRow): Promise<PastState> {

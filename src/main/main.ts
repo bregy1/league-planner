@@ -8,7 +8,7 @@ import { z } from 'zod'
 import { KITS } from '../core/kits'
 import { QUEUES, ROLES } from '../core/match'
 import { REGION_IDS } from '../core/regions'
-import { FOLDER_ACTIONS, LANGUAGES, OPPONENTS, SCREENS, type Api, type AppState, type DataProblem, type FolderChoice, type FolderResult, type RestoreResult, type SavedFile, type SaveResult } from '../core/types'
+import { FOLDER_ACTIONS, LANGUAGES, OPPONENTS, SCREENS, type Api, type AppState, type DataProblem, type FolderChoice, type Fetching, type FolderResult, type RestoreResult, type SavedFile, type SaveResult } from '../core/types'
 import { openStore } from '../data/store'
 import { COMMUNITY_DRAGON_URL, createCommunityDragon } from '../sources/communityDragon'
 import { createDataDragon, DATA_DRAGON_URL } from '../sources/dataDragon'
@@ -25,6 +25,7 @@ import { createAsk, type AskService } from './ask'
 import { createComparison, type ComparisonService } from './comparison'
 import { createCounterLoad, PAUSE } from './counterLoad'
 import { createResultLoad, type ResultLoad } from './resultLoad'
+import { createFetching, watchGameData } from './fetching'
 import { createFixtures, type FixtureService } from './fixtures'
 import { askInputs, counterInputs, filters, fixtureInputs, labelInputs, linkInputs, ownAiInputs, poolInputs, strengthInputs, synergyInputs, teamInputs, profileInputs } from './inputs'
 import { createKeyStore, type Cipher } from './keyStore'
@@ -145,7 +146,7 @@ function createWindow() {
 }
 
 /** What the screens can ask of the core. */
-type Core = Service & StrengthService & TeamService & ComparisonService & FixtureService & RealityService & LabelService & SynergyService & AskService & Pick<ResultLoad, 'getResults' | 'lookNow'> & { counts(): Promise<Stored> }
+type Core = Service & StrengthService & TeamService & ComparisonService & FixtureService & RealityService & LabelService & SynergyService & AskService & Pick<ResultLoad, 'getResults' | 'lookNow'> & { counts(): Promise<Stored>; fetching(): Promise<Fetching | null> }
 
 /** Everything that works with the data in one folder. */
 interface OpenData {
@@ -281,7 +282,8 @@ function start() {
     const killLoad = createKillLoad({ store, riot, sync, teamLoad, normalLoad, clock, changed: changedOften })
     const pictures = createPictures({ folder: picturesFolder(folder), store, dataDragon, clock, changed: changedOften })
     const pastLoad = createPastLoad({ store, opgg, clock, changed })
-    const own = createService({ store, keys, riot, sync, dataDragon, counterLoad, laneLoad, teamLoad, pastLoad, normalLoad, clock, locale: () => app.getSystemLocale(), changed })
+    const gameData = watchGameData(dataDragon, changedOften)
+    const own = createService({ store, keys, riot, sync, dataDragon: gameData, counterLoad, laneLoad, teamLoad, pastLoad, normalLoad, clock, locale: () => app.getSystemLocale(), changed })
     const reconnect = own.reconnectAccount
     const teams = createTeamService({ store, riot, sync, teamLoad, counterLoad, clock, changed, reconnect })
     const results = createResultLoad({ store, riot, clock, changed })
@@ -298,7 +300,18 @@ function start() {
     const labels = createLabels({ store, clock, shipped: KITS })
     const { stop: stopAsking, isWriting, ...ask } = createAsk({ store, labels, clock, ai, changed })
     const strengths = createStrengths({ store, riot, killLoad, select: own.select, clock })
-    const service = { ...own, ...strengths, ...teams, ...matches, ...reality, ...labels, ...ask, ...createSynergies({ store, counterLoad, teamLoad, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
+    // spec: SET-028
+    const fetching = createFetching({
+      ...{ store, sync, teamLoad, resultLoad: results, accountLoads: [normalLoad, killLoad] },
+      publicSources: () => [
+        ...counterLoad.fetching(),
+        ...(pastLoad.isRunning() ? (['opgg'] as const) : []),
+        ...(laneLoad.isFetching() ? (['metabot'] as const) : []),
+        ...(kitLoad.isFetching() ? (['communityDragon'] as const) : []),
+        ...(gameData.isFetching() ? (['dataDragon'] as const) : []),
+      ],
+    })
+    const service = { fetching, ...own, ...strengths, ...teams, ...matches, ...reality, ...labels, ...ask, ...createSynergies({ store, counterLoad, teamLoad, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
     // spec: DRAFT-016 — the damage of the matches that were stored before is counted in small steps, so that nothing waits.
     let counting: NodeJS.Timeout | undefined
     function countDamage(failedBefore = false): void {
@@ -466,7 +479,7 @@ function start() {
     if (!data) return { kind: 'dataProblem', ...failure, standard: location.read() === home, locale: app.getSystemLocale() }
     const { folder, service, isWriting } = data
     const backup = { saving: saving !== undefined, saved }
-    return { ...(await track(service.getState())), storage: { folder, standard: sameFolder(folder, home) }, crashed: crashToTell(), update: updates.state(), aiWriting: isWriting(), backup, alwaysAskKey: keyPrompt.read() }
+    return { ...(await track(service.getState())), fetching: await track(service.fetching()), storage: { folder, standard: sameFolder(folder, home) }, crashed: crashToTell(), update: updates.state(), aiWriting: isWriting(), backup, alwaysAskKey: keyPrompt.read() }
   })
   handle('setAlwaysAskKey', z.tuple([z.boolean()]), (always) => {
     keyPrompt.write(always)
