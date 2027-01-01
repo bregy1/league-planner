@@ -28,6 +28,8 @@
   - **S6** Given a measure, then its row has my average, theirs, where the difference lies with its likely range, what it is worth in win rate points, and the verdict as a word, not only as a colour.
   - **S7** Given fewer deaths than the opponents, then this is ahead, as everywhere a higher place is better.
   - **S8** Given the last 30 games and at least 30 before them, then a weakness says "better", "worse" or "no clear change" against the games before.
+  - **S9** Given solo kills, then the number beside mine is what is usual in this role, and the row says "usual in this role" and not "opponents", because the solo kills of the one opponent say nothing about the lane.
+  - **S10** Given stored games that are still to be gone through after an update of the app, then the page says how many are left, and its numbers grow by themselves.
 - **Depends on:** STAT-039
 
 ### STAT-041 Work on this first
@@ -71,7 +73,7 @@
   - **S1** Given a death before 15:00, when the enemy jungler is the killer or helped, then it counts as ganked; when one enemy who is not the jungler killed without help, as solo killed; every other death counts as neither.
   - **S2** Given a jungler as the player, then only "solo killed" is there, by anyone, and "ganked" is not.
   - **S3** Given games with stored kills, then both have deaths per game, those of the lane opponents beside it, deaths per minute from 1 to 14, the share in the own and the enemy half, and the places of the newest 100 games on a map.
-  - **S4** Given 40 games or more with stored kills, then "more than the opponents", "fewer" or "even" follows the rule of STAT-040.S3; it is never part of "Work on this first", because its worth is not known.
+  - **S4** Given 40 games or more with stored kills, then "more than the opponents", "fewer" or "even" follows the rule of STAT-040.S3, with the spread of the own games, because nobody has measured the usual one; it is never part of "Work on this first", because its worth is not known.
   - **S5** Given games without stored kills, then the box says from how many of the games it is, and offers to load the others with their number and the time it takes.
   - **S6** Given the button, then the kills of these games are asked from Riot, one request each, newest first, only games of the last year, with the lowest rank among all loading; it can be stopped, goes on after a restart, and nothing else of these games changes.
   - **S7** Given Riot has no course of a game any more, then it is not asked for again, and the box does not offer it any longer.
