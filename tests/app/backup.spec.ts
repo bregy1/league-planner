@@ -1,0 +1,404 @@
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import Database from 'better-sqlite3'
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { addAccount, connect, dataFile, firstKey, launch, newFolder, startFakeRiot, updated, type Running } from './helpers'
+
+let riot: Awaited<ReturnType<typeof startFakeRiot>>
+let folder: string
+let drive: string
+let running: Running[]
+
+test.beforeEach(async () => {
+  riot = await startFakeRiot()
+  folder = newFolder()
+  drive = mkdtempSync(join(tmpdir(), 'ltp-drive-'))
+  running = []
+})
+test.afterEach(async () => {
+  for (const { stop } of running) await stop()
+  riot.close()
+  expect(riot.overLimit).toBe(0)
+})
+
+async function start(at = folder) {
+  const started = await launch(at, riot.url)
+  running.push(started)
+  return started
+}
+
+function play(name: string, games: number) {
+  const player = riot.player(name)
+  for (let i = 0; i < games; i++) riot.play([player], { startedAt: Date.now() - (i + 1) * 3_600_000, win: i % 3 > 0 })
+}
+
+/** Also the gold at 15 minutes, which comes last, so that no number changes any more. */
+async function loaded(page: Page) {
+  await updated(page)
+  await expect(page.getByRole('contentinfo')).not.toContainText('Gold at 15 min')
+}
+
+/** An app with one account and its matches. */
+async function startWithData(name = 'Rowan', games = 6, at = folder) {
+  play(name, games)
+  const started = await start(at)
+  await firstKey(started.page)
+  await addAccount(started.page, `${name}#EUW`)
+  await loaded(started.page)
+  return started
+}
+
+/** Stand in for the windows of Windows. Null means that the player cancels. */
+const willSaveAs = (app: ElectronApplication, path: string | null) =>
+  app.evaluate(({ dialog }, path) => {
+    dialog.showSaveDialog = (async (_window: unknown, options: { defaultPath?: string }) => {
+      ;(globalThis as { offered?: string }).offered = options.defaultPath
+      return { canceled: path === null, filePath: path ?? '' }
+    }) as typeof dialog.showSaveDialog
+  }, path)
+const willOpen = (app: ElectronApplication, path: string | null) =>
+  app.evaluate(({ dialog }, path) => {
+    dialog.showOpenDialog = (async () => ({ canceled: path === null, filePaths: path === null ? [] : [path] })) as typeof dialog.showOpenDialog
+  }, path)
+
+const settings = (page: Page) => page.getByRole('contentinfo').getByRole('button', { name: 'Settings' }).click()
+const box = (page: Page) => page.locator('.panel', { has: page.getByRole('heading', { name: 'Storage folder' }) }).last()
+const saveButton = (page: Page) => page.getByRole('button', { name: 'Save as a file' })
+const backButton = (page: Page) => page.getByRole('button', { name: 'Bring a saved file back' })
+const question = (page: Page) => page.getByRole('dialog', { name: 'Bring a saved file back' })
+const confirm = (page: Page) => question(page).getByRole('button', { name: 'Bring back', exact: true }).click()
+const side = (page: Page, name: string) => question(page).getByRole('region', { name })
+const numbers = async (page: Page) => {
+  await page.getByRole('button', { name: 'Profile' }).click()
+  return page.locator('.profile').textContent()
+}
+const ownFiles = (path: string) => readdirSync(path).filter((name) => /\.sqlite/.test(name) && !/-(wal|shm)$/.test(name)).sort()
+const BEFORE = 'planner-before-restore.sqlite'
+
+/** The names of the accounts in a file that no app has open. */
+function namesIn(file: string) {
+  const db = new Database(file)
+  try {
+    return (db.prepare('select name from account where removed_at is null order by name').all() as { name: string }[]).map(({ name }) => name)
+  } finally {
+    db.close()
+  }
+}
+
+/** Saves the data of an app as `drive/File.sqlite`. */
+async function save({ app, page }: Running, file = join(drive, 'File.sqlite')) {
+  await settings(page)
+  await willSaveAs(app, file)
+  await saveButton(page).click()
+  await expect(box(page).getByRole('status').filter({ hasText: 'Saved' })).toBeVisible()
+  return file
+}
+
+/** A file with the account Then and 4 matches, saved by an app of its own. */
+async function savedElsewhere() {
+  const other = await startWithData('Then', 4, newFolder())
+  const file = await save(other)
+  await other.app.close()
+  return file
+}
+
+/** From now on, copying a file does this instead. */
+const copies = (app: ElectronApplication, how: { fails?: string; slow?: number }) =>
+  app.evaluate((_electron, { fails, slow }) => {
+    const { promises } = process.getBuiltinModule('node:fs')
+    const real = ((globalThis as { realCopy?: typeof promises.copyFile }).realCopy ??= promises.copyFile)
+    promises.copyFile = async (from, to, mode) => {
+      if (fails) throw Object.assign(new Error('A fault made by the test'), { code: fails })
+      await new Promise((done) => setTimeout(done, slow))
+      return real(from, to, mode)
+    }
+    process.getBuiltinModule('node:module').syncBuiltinESMExports()
+  }, how)
+
+test('@spec SET-026.S1 SET-026.S2 SET-026.S5 all data is saved as one file, and the page says what is in it', async () => {
+  const running = await startWithData()
+  const { app, page } = running
+  await settings(page)
+  await expect(box(page)).toContainText('the Riot IDs of other players')
+  await expect(box(page)).toContainText('Neither the Riot key nor the key of your own AI is in it.')
+
+  await willSaveAs(app, null)
+  await saveButton(page).focus()
+  await page.keyboard.press('Enter')
+  await expect(saveButton(page)).toBeFocused()
+  await expect(box(page)).not.toContainText('Saved')
+  expect(readdirSync(drive)).toEqual([])
+  const today = new Date()
+  const day = [today.getFullYear(), today.getMonth() + 1, today.getDate()].map((part) => String(part).padStart(2, '0')).join('-')
+  expect(await app.evaluate(() => (globalThis as { offered?: string }).offered)).toMatch(new RegExp(`League Team Planner ${day}\\.sqlite$`))
+
+  const file = join(drive, 'File.sqlite')
+  await willSaveAs(app, file)
+  await page.keyboard.press('Enter')
+  await expect(box(page)).toContainText(file)
+  await expect(box(page)).toContainText(/Saved .*\d{2}:\d{2}, \d+[.,]\d MB/)
+  await expect(saveButton(page)).toBeFocused()
+  expect(readdirSync(drive)).toEqual(['File.sqlite'])
+  const bytes = readFileSync(file)
+  expect(bytes.includes('RGAPI')).toBe(false)
+  expect(namesIn(file)).toEqual(['Rowan'])
+})
+
+test('@spec SET-026.S3 saving while matches are loaded gives a complete file, and loading goes on', async () => {
+  play('Rowan', 40)
+  const { app, page } = await start()
+  await firstKey(page)
+  await addAccount(page, 'Rowan#EUW')
+  await expect(page.getByRole('contentinfo')).toContainText('of 40 loaded')
+  riot.slow = 150
+  await save({ app, page } as Running)
+  await expect(page.getByRole('contentinfo')).toContainText('of 40 loaded')
+  riot.slow = 0
+  await expect(page.getByRole('contentinfo')).toContainText('40 matches stored', { timeout: 20_000 })
+  const db = new Database(join(drive, 'File.sqlite'), { readonly: true })
+  expect(db.pragma('integrity_check', { simple: true })).toBe('ok')
+  db.close()
+})
+
+test('@spec SET-026.S4 SET-026.S6 a file that cannot be written, and the file in use, are explained', async () => {
+  const { app, page } = await startWithData()
+  await settings(page)
+  const alert = box(page).getByRole('alert')
+  writeFileSync(join(drive, 'File.sqlite'), 'saved last week')
+  // Everyone (S-1-1-0) may not create files or folders here.
+  execFileSync('icacls', [drive, '/deny', '*S-1-1-0:(WD,AD)'])
+  await willSaveAs(app, join(drive, 'File.sqlite'))
+  await saveButton(page).click()
+  await expect(alert).toContainText('The file was not saved. The app may not write there.')
+  execFileSync('icacls', [drive, '/remove:d', '*S-1-1-0'])
+  expect(readdirSync(drive)).toEqual(['File.sqlite'])
+  expect(readFileSync(join(drive, 'File.sqlite'), 'utf8')).toBe('saved last week')
+
+  await willSaveAs(app, dataFile(folder).toUpperCase())
+  await saveButton(page).click()
+  await expect(alert).toContainText('The file was not saved. This file is in use.')
+  await expect(page.getByRole('contentinfo')).toContainText('6 matches stored')
+})
+
+test('@spec SET-027.S1 SET-027.S2 SET-027.S3 SET-027.S8 a saved file is shown beside the present data, and takes its place', async () => {
+  const file = await savedElsewhere()
+  const saved = readFileSync(file)
+  const { app, page } = await startWithData('Rowan', 6)
+  play('Quinn', 2)
+  await addAccount(page, 'Quinn#EUW')
+  await loaded(page)
+  await settings(page)
+  const before = readFileSync(dataFile(folder))
+
+  await willOpen(app, null)
+  await backButton(page).click()
+  await expect(question(page)).toHaveCount(0)
+  await willOpen(app, file)
+  await backButton(page).focus()
+  await page.keyboard.press('Enter')
+  await expect(question(page)).toBeVisible()
+  await expect(question(page)).toContainText(file)
+  await expect(side(page, 'In the file')).toContainText(/Last change.*Accounts\s*1.*Matches\s*4.*Teams\s*0/s)
+  await expect(side(page, 'Now')).toContainText(/Accounts\s*2.*Matches\s*8.*Teams\s*0/s)
+  await expect(question(page)).toContainText(BEFORE)
+  await expect(question(page).getByRole('button', { name: 'Cancel' })).toBeFocused()
+  expect(ownFiles(folder).filter((name) => !name.endsWith('.part'))).toEqual(['planner.sqlite'])
+  // Enter takes the first choice.
+  await page.keyboard.press('Enter')
+  await expect(question(page)).toHaveCount(0)
+  await expect(backButton(page)).toBeFocused()
+  await expect.poll(() => ownFiles(folder)).toEqual(['planner.sqlite'])
+  await page.keyboard.press('Enter')
+  await expect(question(page)).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(question(page)).toHaveCount(0)
+  await expect(backButton(page)).toBeFocused()
+  await expect.poll(() => ownFiles(folder)).toEqual(['planner.sqlite'])
+  await expect(page.getByRole('contentinfo')).toContainText('8 matches stored')
+
+  await page.keyboard.press('Enter')
+  await expect(question(page)).toBeVisible()
+  await page.keyboard.press('Tab')
+  await expect(question(page).getByRole('button', { name: 'Bring back', exact: true })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(box(page)).toContainText(`The saved file is back. Your data of before is in the same folder, as ${BEFORE}.`)
+  await expect(backButton(page)).toBeFocused()
+  await expect(page.getByRole('contentinfo')).toContainText('4 matches stored')
+  await expect(page.getByRole('navigation')).toContainText('Then')
+  await expect(page.getByRole('navigation')).not.toContainText('Rowan')
+  expect(ownFiles(folder)).toEqual([BEFORE, 'planner.sqlite'])
+  expect(namesIn(join(folder, BEFORE))).toEqual(['Quinn', 'Rowan'])
+  expect(readFileSync(file).equals(saved)).toBe(true)
+  expect(before.equals(readFileSync(dataFile(folder)))).toBe(false)
+  // The message goes with the page, and the numbers are those of the file.
+  await numbers(page)
+  await settings(page)
+  await expect(box(page)).not.toContainText('The saved file is back')
+  await app.close()
+  expect(namesIn(dataFile(folder))).toEqual(['Then'])
+})
+
+test('@spec SET-027.S4 a file that cannot be brought back is explained, and nothing can be confirmed', async () => {
+  const good = await savedElsewhere()
+  const damaged = join(drive, 'damaged.sqlite')
+  writeFileSync(damaged, readFileSync(good).fill(0xff, 4096, 4096 + 3000))
+  const foreign = join(drive, 'letter.sqlite')
+  writeFileSync(foreign, 'Dear Rowan, '.repeat(500))
+  const newer = join(drive, 'newer.sqlite')
+  writeFileSync(newer, readFileSync(good))
+  const db = new Database(newer)
+  db.pragma('user_version = 999')
+  db.close()
+  const { app, page } = await startWithData('Rowan', 2)
+  await settings(page)
+  for (const [file, says] of [
+    [damaged, 'This file is damaged or not complete.'],
+    [foreign, 'This file was not saved by this app.'],
+    [newer, 'This file comes from a newer version of this app.'],
+    [dataFile(folder), 'The app is working with this file.'],
+  ] as const) {
+    await willOpen(app, file)
+    await backButton(page).click()
+    await expect(question(page).getByRole('alert')).toContainText(says)
+    await expect(question(page).getByRole('button')).toHaveText(['Close'])
+    await expect(question(page).getByRole('button')).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(question(page)).toHaveCount(0)
+    await expect(backButton(page)).toBeFocused()
+  }
+  expect(ownFiles(folder)).toEqual(['planner.sqlite'])
+  await expect(page.getByRole('contentinfo')).toContainText('2 matches stored')
+})
+
+test('@spec SET-027.S6 when copying fails, the app goes on with the data of before and says why', async () => {
+  const file = await savedElsewhere()
+  const { app, page } = await startWithData('Rowan', 2)
+  await settings(page)
+  await willOpen(app, file)
+  await copies(app, { fails: 'ENOSPC' })
+  await backButton(page).click()
+  await expect(question(page).getByRole('alert')).toContainText('There is not enough space.')
+  await expect(question(page)).toContainText('Your data of before is still in use.')
+  await question(page).getByRole('button', { name: 'Close' }).click()
+
+  await copies(app, {})
+  await backButton(page).click()
+  await expect(question(page).getByRole('button', { name: 'Bring back', exact: true })).toBeVisible()
+  await copies(app, { fails: 'EIO' })
+  await confirm(page)
+  await expect(question(page).getByRole('alert')).toContainText('Reading or copying the file did not work.')
+  await expect(question(page)).toContainText('Your data of before is still in use.')
+  await question(page).getByRole('button', { name: 'Close' }).click()
+  await expect(backButton(page)).toBeFocused()
+  await expect(page.getByRole('contentinfo')).toContainText('2 matches stored')
+  await expect(page.getByRole('navigation')).toContainText('Rowan')
+  expect(ownFiles(folder)).toEqual(['planner.sqlite'])
+})
+
+test('@spec SET-027.S7 loading stops for it and goes on with the accounts of the file', async () => {
+  play('Then', 30)
+  const other = await start(newFolder())
+  await firstKey(other.page)
+  await addAccount(other.page, 'Then#EUW')
+  await expect(other.page.getByRole('contentinfo')).toContainText('of 30 loaded')
+  // Saved in the middle of loading, so the file has matches still to be fetched.
+  riot.slow = 300
+  const file = await save(other)
+  await other.app.close()
+  riot.slow = 0
+
+  play('Rowan', 40)
+  const { app, page } = await start()
+  await firstKey(page)
+  await addAccount(page, 'Rowan#EUW')
+  await expect(page.getByRole('contentinfo')).toContainText('of 40 loaded')
+  riot.slow = 200
+  await settings(page)
+  await willOpen(app, file)
+  await backButton(page).click()
+  await confirm(page)
+  await expect(box(page)).toContainText('The saved file is back.')
+  riot.slow = 0
+  await expect(page.getByRole('navigation')).toContainText('Then')
+  await expect(page.getByRole('contentinfo')).toContainText('30 matches stored', { timeout: 20_000 })
+})
+
+test('@spec SET-027.S7 closing the app in the middle ends it only once the file is back', async () => {
+  const file = await savedElsewhere()
+  const { app, page } = await startWithData('Rowan', 2)
+  await settings(page)
+  await willOpen(app, file)
+  await backButton(page).click()
+  await expect(question(page).getByRole('button', { name: 'Bring back', exact: true })).toBeVisible()
+  await copies(app, { slow: 2_000 })
+  await confirm(page)
+  await expect(question(page)).toContainText('Bringing the file back')
+  await expect(question(page).getByRole('button', { name: 'Cancel' })).toBeDisabled()
+  // Escape must not hide what is going on.
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await expect(question(page)).toBeVisible()
+  await app.close()
+  expect(ownFiles(folder)).toEqual([BEFORE, 'planner.sqlite'])
+  expect(namesIn(dataFile(folder))).toEqual(['Then'])
+  expect(namesIn(join(folder, BEFORE))).toEqual(['Rowan'])
+  const again = await start()
+  await expect(again.page.getByRole('contentinfo')).toContainText('4 matches stored')
+})
+
+test('@spec SET-027.S9 a new PC with a key and no data brings the file back from the empty profile', async () => {
+  const file = await savedElsewhere()
+  const { app, page } = await start()
+  await connect(page)
+  await expect(backButton(page)).toBeVisible()
+  await willOpen(app, file)
+  await backButton(page).focus()
+  await page.keyboard.press('Enter')
+  await expect(side(page, 'Now')).toContainText('No data yet')
+  await page.keyboard.press('Escape')
+  await expect(backButton(page)).toBeFocused()
+  await page.keyboard.press('Enter')
+  await confirm(page)
+  const done = page.getByRole('status').filter({ hasText: 'The saved file is back.' })
+  await expect(done).toContainText(BEFORE)
+  await expect(done).toBeFocused()
+  await expect(page.getByRole('contentinfo')).toContainText('4 matches stored')
+  await expect(page.locator('.profile')).toBeVisible()
+  expect(existsSync(join(folder, BEFORE))).toBe(true)
+})
+
+// For the pictures of the report; it proves nothing that the other tests do not.
+test('@spec SET-027.S1 pictures', async () => {
+  const shots = process.env.LTP_SHOTS
+  test.skip(!shots, 'only with LTP_SHOTS')
+  const file = await savedElsewhere()
+  const { app, page } = await startWithData('Rowan', 6)
+  const resize = (width: number, height: number) =>
+    app.evaluate(({ BrowserWindow }, [width, height]) => BrowserWindow.getAllWindows()[0]!.setContentSize(width, height), [width, height] as const)
+  const sizes = [[960, 700], [1366, 768], [1920, 1080]] as const
+  const take = async (name: string, language: string) => {
+    for (const [width, height] of sizes) {
+      await resize(width, height)
+      await page.waitForTimeout(200)
+      await page.screenshot({ path: `${shots}/${name}-${language}-${width}.png` })
+    }
+  }
+  const empty = await start(newFolder())
+  await connect(empty.page)
+  await empty.page.screenshot({ path: `${shots}/empty-en-default.png` })
+
+  await settings(page)
+  await willSaveAs(app, join(drive, 'League Team Planner 2027-01-01.sqlite'))
+  await saveButton(page).click()
+  await expect(box(page)).toContainText('Saved')
+  await take('settings', 'en')
+  await willOpen(app, file)
+  await backButton(page).click()
+  await expect(question(page)).toBeVisible()
+  await take('dialog', 'en')
+  await confirm(page)
+  await expect(box(page)).toContainText('The saved file is back.')
+  await take('done', 'en')
+})

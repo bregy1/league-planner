@@ -29,6 +29,7 @@ import {
 } from '../../src/core/types'
 import { ADD_PROBLEM } from '../../src/ui/AddAccount'
 import { OWN_TEXTS } from '../../src/ui/OwnAi'
+import { RESTORE_PROBLEM, SAVE_PROBLEM } from '../../src/ui/Backup'
 import { FOLDER_DONE, FOLDER_PROBLEM } from '../../src/ui/StorageFolder'
 import { type BanValue, type TeamPlayer, type TeamProblem, type TeamWait } from '../../src/core/team'
 import { FIXTURE_LEAGUES } from '../../src/core/fixture'
@@ -231,6 +232,8 @@ it('@spec NFR-INTL-001 every text key that is put together while running exists'
     ...Object.values(ADD_PROBLEM),
     ...Object.values(FOLDER_PROBLEM),
     ...Object.values(FOLDER_DONE),
+    ...Object.values(SAVE_PROBLEM),
+    ...Object.values(RESTORE_PROBLEM),
     ...dataProblems.map((problem) => `data.${problem}`),
     ...['record', ...MEASURE_NAMES].flatMap((term) => [`stat.${term}`, `stat.${term}.meaning`]),
     ...MEASURE_NAMES.map((measure) => `stat.value.${measure}`),

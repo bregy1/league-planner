@@ -125,7 +125,10 @@ function createWindow() {
   })
   window.on('closed', () => (window = undefined))
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
-  window.webContents.on('will-navigate', (event) => event.preventDefault())
+  // Only the own page may load itself anew, which it does after a file was brought back. spec: SET-027.S2
+  window.webContents.on('will-navigate', (event) => {
+    if (event.url !== `${APP_ORIGIN}/index.html`) event.preventDefault()
+  })
   // spec: SET-016
   window.webContents.on('render-process-gone', (_event, { reason, exitCode }) => {
     if (reason === 'clean-exit') return
