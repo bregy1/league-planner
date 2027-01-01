@@ -67,6 +67,8 @@ export function createExchange({ sharing, parts, clock, isUsed, isAnybodyNew, ag
   let running: { done: Promise<void>; taken: Promise<void> } | undefined
   /** Something came up while one was running. */
   let again = false
+  /** The one that the player asked for while another was running. */
+  let next: Promise<void> | undefined
   /** Nothing further is begun. spec: SET-024.S2 */
   let held = false
   /** When something was entered by hand that the others do not have yet. */
@@ -75,6 +77,13 @@ export function createExchange({ sharing, parts, clock, isUsed, isAnybodyNew, ag
   /** One at a time. `asked`: by the player, or because something has changed, so also with a code that was blocked. */
   function run(asked = false): Promise<void> {
     if (held || !sharing.isOn()) return Promise.resolve()
+    // The running one may have sent already what there was. spec: TEAM-011.S4
+    if (running && asked) {
+      return (next ??= running.done.then(() => {
+        next = undefined
+        return run(true)
+      }))
+    }
     if (running) return running.done
     triedAt = clock.now()
     enteredAt = null
@@ -99,9 +108,9 @@ export function createExchange({ sharing, parts, clock, isUsed, isAnybodyNew, ag
     })().finally(() => {
       running = undefined
       isTaken()
-      if (!again) return
+      const isDue = again && !next
       again = false
-      hasNews()
+      if (isDue) hasNews()
     })
     running = { done, taken }
     return done

@@ -434,6 +434,19 @@ it('@spec TEAM-011.S5 what was entered goes half a minute after the last change,
   expect(await tick(MINUTE)).toBe(0)
 })
 
+it('@spec TEAM-011.S4 "Update" while one is running is followed by one more, because that one may have sent everything already', async () => {
+  await setUp('Myself')
+  await join(loader, 'Myself')
+  const before = neon.connections
+  const running = loader.exchange.run()
+  const asked = [loader.exchange.run(true), loader.exchange.run(true)]
+  await running
+  expect(loader.exchange.isRunning()).toBe(true)
+  await Promise.all(asked)
+  expect(loader.exchange.isRunning()).toBe(false)
+  expect(neon.connections - before).toBe(2)
+})
+
 it('@spec TEAM-004.S2 two matches that two of us played together are one, and both are in it', async () => {
   const [rowan, other] = [loader.riot.player('Rowan'), loader.riot.player('Other')]
   const ids = play([rowan, other], 2)

@@ -53,6 +53,12 @@ async function start(folder = newFolder()) {
 const exchange = async (...pages: Page[]) => {
   for (const page of pages) await page.evaluate(() => window.api.checkCode())
 }
+/** Nothing goes between the apps meanwhile, also not by itself. */
+async function cutOffFromEachOther(work: () => Promise<void>) {
+  neon.offline = true
+  await work()
+  neon.offline = false
+}
 const enterCode = async (page: Page, code: string) => expect(await page.evaluate((code) => window.api.enterCode(code), code)).toMatchObject({ ok: true })
 
 /** The app of Pico, who has all teams and looks after the database, and the one of Ada, which has nothing but a key and a code. */
@@ -201,10 +207,12 @@ test('@spec TEAM-007.S1 TEAM-007.S2 whoever was overtaken reads once by whom, on
       const { id, games } = (await window.api.getFixtures()).fixtures[0]!
       await window.api.saveGame(id, { ...games[0]!, log: [{ kind: 'ban', side: 'us', champion }] })
     }, champion)
-  await rename(page, 'Fog', 'Fogg')
-  await ban(page, 64)
-  await rename(boss.page, 'Fog', 'Nebel')
-  await ban(boss.page, 266)
+  await cutOffFromEachOther(async () => {
+    await rename(page, 'Fog', 'Fogg')
+    await ban(page, 64)
+    await rename(boss.page, 'Fog', 'Nebel')
+    await ban(boss.page, 266)
+  })
   await exchange(boss.page, page)
   await expect(team.locator('.teams-who')).toHaveText(['Foe', 'Nebel', 'Fox', 'Fir', 'Fen'])
   await expect(line).toContainText(says)
@@ -253,8 +261,10 @@ test('@spec TEAM-007.S1 TEAM-007.S2 whoever was overtaken reads once by whom, on
       },
       { ...made, name, we },
     )
-  await change(page, 'Long range', 'fight')
-  await change(boss.page, 'Siege', 'control-strong')
+  await cutOffFromEachOther(async () => {
+    await change(page, 'Long range', 'fight')
+    await change(boss.page, 'Siege', 'control-strong')
+  })
   await exchange(boss.page, page)
   const nav = page.getByRole('navigation')
   const openLabels = () => nav.getByRole('button', { name: /^Champion[ -][Ll]abels$/ }).click()

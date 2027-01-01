@@ -778,7 +778,8 @@ function start() {
   handleData('answerForOthers', sharingInputs.forOthers, (service, ...input) => service.answerForOthers(...input))
   handleData('removeCode', nothing, async (service) => service.removeCode())
   handleData('openOwner', sharingInputs.secret, (service, ...input) => service.openOwner(...input))
-  handleData('closeOwner', nothing, (service) => service.closeOwner())
+  // Without readable data there is no login to forget, and the page is left all the same.
+  handle('closeOwner', nothing, () => data?.service.closeOwner())
   // A page that crashed or is loaded anew cannot say that it was left. spec: TEAM-012.S6
   const forgetOwner = () => void data?.service.closeOwner()
   app.on('web-contents-created', (_event, contents) => contents.on('render-process-gone', forgetOwner).on('did-start-loading', forgetOwner))
