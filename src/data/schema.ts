@@ -46,6 +46,9 @@ export const account = sqliteTable('account', {
   nameCheckedAt: integer('name_checked_at'),
   /** spec: POOL-009 — when mastery was last asked for. */
   masteryAt: integer('mastery_at'),
+  /** spec: SCOUT-051 — of an account of another team: the day it was opened last, and until which day it is looked at by itself. */
+  openedOn: text('opened_on'),
+  followedUntil: text('followed_until'),
   /** spec: ACC-009.S4 — when the Ranked 5s and tournament games were last listed. */
   sideListedAt: integer('side_listed_at'),
   removedAt: integer('removed_at'),

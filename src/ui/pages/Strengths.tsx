@@ -76,7 +76,7 @@ export function Strengths({ profile, onCounter, ...page }: Props) {
         scope={numbers ? { kind: 'numbers', accounts: numbers.accounts, games: numbers.games, since: numbers.since ?? 0 } : undefined}
         counted={counted ? [counted, numbers.since !== null && t('stat.since', { date: date(locale, numbers.since) })].filter(Boolean).join(' ') : undefined}
         // spec: STAT-040.S10
-        hints={numbers && numbers.waiting > 0 ? [t('strengths.waiting', count(locale, numbers.waiting))] : []}
+        hints={[...(profile?.bar.hints ?? []), ...(numbers && numbers.waiting > 0 ? [t('strengths.waiting', count(locale, numbers.waiting))] : [])]}
         picture={numbers?.mostPlayed}
         filterBy={['period']}
         tabs={

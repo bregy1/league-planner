@@ -24,6 +24,7 @@ import { createLooks, numbersOf, openTidied, restoreData, saveData, savedName, u
 import { createAsk, type AskService } from './ask'
 import { createComparison, type ComparisonService } from './comparison'
 import { createCounterLoad, PAUSE } from './counterLoad'
+import { createRefresh, type Refresh } from './refresh'
 import { createResultLoad, type ResultLoad } from './resultLoad'
 import { createFetching, watchGameData } from './fetching'
 import { createFixtures, type FixtureService } from './fixtures'
@@ -146,7 +147,7 @@ function createWindow() {
 }
 
 /** What the screens can ask of the core. */
-type Core = Service & StrengthService & TeamService & ComparisonService & FixtureService & RealityService & LabelService & SynergyService & AskService & Pick<ResultLoad, 'getResults' | 'lookNow'> & { counts(): Promise<Stored>; fetching(): Promise<Fetching | null> }
+type Core = Service & StrengthService & TeamService & ComparisonService & FixtureService & RealityService & LabelService & SynergyService & AskService & Pick<ResultLoad, 'getResults' | 'lookNow'> & { showing: Refresh['show']; counts(): Promise<Stored>; fetching(): Promise<Fetching | null> }
 
 /** Everything that works with the data in one folder. */
 interface OpenData {
@@ -300,6 +301,8 @@ function start() {
     const labels = createLabels({ store, clock, shipped: KITS })
     const { stop: stopAsking, isWriting, ...ask } = createAsk({ store, labels, clock, ai, changed })
     const strengths = createStrengths({ store, riot, killLoad, select: own.select, clock })
+    const refresh = createRefresh({ store, sync, teamLoad, clock })
+    const showing = refresh.show
     // spec: SET-028
     const fetching = createFetching({
       ...{ store, sync, teamLoad, resultLoad: results, accountLoads: [normalLoad, killLoad] },
@@ -311,7 +314,7 @@ function start() {
         ...(gameData.isFetching() ? (['dataDragon'] as const) : []),
       ],
     })
-    const service = { fetching, ...own, ...strengths, ...teams, ...matches, ...reality, ...labels, ...ask, ...createSynergies({ store, counterLoad, teamLoad, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
+    const service = { fetching, ...own, showing, ...strengths, ...teams, ...matches, ...reality, ...labels, ...ask, ...createSynergies({ store, counterLoad, teamLoad, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
     // spec: DRAFT-016 — the damage of the matches that were stored before is counted in small steps, so that nothing waits.
     let counting: NodeJS.Timeout | undefined
     function countDamage(failedBefore = false): void {
@@ -340,7 +343,7 @@ function start() {
       .fillLevels(clock.now())
       .then((filled) => filled && changed())
       .catch((error: unknown) => logError('data', error))
-    // So that the daily look comes also while the app stays open over midnight (SCOUT-008.S1).
+    // What a fault has left over is tried again, also while the app stays open for long.
     const hourly = setInterval(() => {
       teamLoad.start()
       kitLoad.start()
@@ -362,6 +365,7 @@ function start() {
         data = undefined
         clearInterval(hourly)
         clearTimeout(counting)
+        await refresh.stop()
         await Promise.all([sync.stop(), pictures.stop(), counterLoad.stop(), kitLoad.stop(), laneLoad.stop(), teamLoad.stop(), normalLoad.stop(), killLoad.stop(), pastLoad.stop(), results.stop(), stopReality(), stopAsking()])
         await Promise.allSettled(running)
         // One of those calls may have started an update or a load.
@@ -378,6 +382,7 @@ function start() {
       quit() {
         clearInterval(hourly)
         clearTimeout(counting)
+        void refresh.stop()
         void pictures.stop()
         void sync.stop()
         void teamLoad.stop()
@@ -400,6 +405,7 @@ function start() {
       .catch((error: unknown) => logError('app', error))
     teamLoad.start()
     results.watch()
+    refresh.watch()
     return null
   }
   /** Remembers the problem for the message about it. */
@@ -715,6 +721,7 @@ function start() {
   handleData('getTeams', teamInputs.getTeams, (service, ...input) => service.getTeams(...input))
   handleData('saveTeam', teamInputs.saveTeam, (service, ...input) => service.saveTeam(...input))
   handleData('removeTeam', teamInputs.team, (service, ...input) => service.removeTeam(...input))
+  handleData('showing', teamInputs.showing, (service, ...input) => service.showing(...input))
   handleData('renewTeam', teamInputs.team, (service, ...input) => service.renewTeam(...input))
   handleData('loadSeason', teamInputs.team, (service, ...input) => service.loadSeason(...input))
   handleData('setPlayerRole', teamInputs.setPlayerRole, (service, ...input) => service.setPlayerRole(...input))

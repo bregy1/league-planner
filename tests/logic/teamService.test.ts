@@ -461,7 +461,8 @@ it('@spec SCOUT-009.S8 brings a team back with its games when it gets a new matc
   play(ann, 1)
   const before = world.riot.matchRequests().length
   await matchIn(id, 3)
-  world.teamLoad.start()
+  // The page of the match is opened. spec: SCOUT-008.S1
+  await world.refresh.show([id], [])
   await loaded()
   expect(await page()).toMatchObject({ enemies: [{ id, match: { daysLeft: 3 }, players: [{ games: 3 }] }], archive: [] })
   expect(world.riot.matchRequests().length - before).toBe(1)
@@ -473,7 +474,7 @@ it('@spec SCOUT-009.S9 keeps a team that never had a match in the list, and load
   await loaded()
   world.pass(300 * DAY)
   play(ann, 1)
-  world.teamLoad.start()
+  await world.refresh.show([id], [])
   await loaded()
   expect(await page()).toMatchObject({ enemies: [{ id, match: null, archived: false, players: [{ games: 3 }] }], archive: [] })
 })

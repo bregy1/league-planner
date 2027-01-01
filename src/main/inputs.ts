@@ -137,6 +137,8 @@ export const teamInputs = {
   ]),
   getTeams: z.tuple([id.nullable()]),
   team: z.tuple([id]),
+  /** spec: SCOUT-008 — the teams and players whose pages are open. */
+  showing: z.tuple([z.array(id).max(100), z.array(id).max(100)]),
   setPlayerRole: z.tuple([id, z.enum(ROLES).nullable()]),
   correctRiotId: z.tuple([id, text]),
   getTeamChoices: z.tuple([]),

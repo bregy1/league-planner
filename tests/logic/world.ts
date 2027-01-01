@@ -11,6 +11,7 @@ import { createKitLoad } from '../../src/main/kitLoad'
 import { createLaneLoad } from '../../src/main/laneLoad'
 import { createNormalLoad } from '../../src/main/normalLoad'
 import { createPastLoad } from '../../src/main/pastLoad'
+import { createRefresh } from '../../src/main/refresh'
 import { allPartners, createService, wantedCounters, wantedLanes } from '../../src/main/service'
 import { createStrengths } from '../../src/main/strengths'
 import { createSynergies, keepPairs } from '../../src/main/synergies'
@@ -178,7 +179,8 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
       changed,
     })
     const strengths = createStrengths({ store, riot: client, killLoad, select: service.select, clock })
-    return { store, sync, service, strengths, synergies, counterLoad, teamLoad, kitLoad, laneLoad, pastLoad, normalLoad, killLoad, riotClient: client }
+    const refresh = createRefresh({ store, sync, teamLoad, clock })
+    return { store, refresh, sync, service, strengths, synergies, counterLoad, teamLoad, kitLoad, laneLoad, pastLoad, normalLoad, killLoad, riotClient: client }
   }
 
   const world = {

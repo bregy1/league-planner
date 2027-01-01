@@ -1,4 +1,5 @@
 import { beforeEach, expect, it } from 'vitest'
+import { FRESH_FOR } from '../../src/core/refresh'
 import { createLimiter } from '../../src/sources/limiter'
 import { TOURNAMENT, type FakePlayer } from '../fakeRiot'
 import { ALL_GAMES, createWorld, DAY, HOUR, KEY, MINUTE, OTHER_KEY, type World } from './world'
@@ -143,8 +144,11 @@ it('@spec ACC-008.S1 ACC-008.S2 ACC-011.S4 an update asks for as little as possi
 
   for (let i = 3; i > 0; i--) world.riot.play([player], { startedAt: world.now() - i * MINUTE, minutes: 14 })
   world.riot.requests.length = 0
+  // At the next start, two hours later.
+  world.pass(FRESH_FOR)
   await world.restart()
-  expect(world.riot.requests).toHaveLength(2 + 3)
+  // The list, the rank, the mastery, which is older than an hour by then (POOL-009), and the three new matches.
+  expect(world.riot.requests).toHaveLength(3 + 3)
   expect((await world.state()).status.storedMatches).toBe(253)
 }, 30_000)
 
@@ -422,8 +426,8 @@ it('@spec SET-003.S1 SET-003.S2 SET-003.S3 pauses when the key has ended and goe
   state = await world.state()
   expect(state.keyRejected).toBe(false)
   expect(state.sync).toMatchObject({ stored: 20, open: 0 })
-  // Five were stored; the sixth was refused.
-  expect(world.riot.matchRequests()).toHaveLength(21)
+  // Five were stored. The sixth was refused, and once more after the restart, which goes on with what is left.
+  expect(world.riot.matchRequests()).toHaveLength(22)
 })
 
 it('@spec SET-004.S1 a new key keeps accounts and matches', async () => {
@@ -524,6 +528,8 @@ it('@spec NFR-OFFL-001.S1 shows the same numbers without internet', async () => 
   await world.add('Rowan#EUW')
   const before = await world.overview()
   world.offline = true
+  // Long enough for the app to look for new games by itself.
+  world.pass(FRESH_FOR)
   await world.restart()
   expect(await world.overview()).toEqual(before)
   expect((await world.state()).status.sources[0]).toMatchObject({ state: 'failing', lastError: 'offline' })
@@ -602,9 +608,10 @@ it('@spec SCOUT-006.S1 a load for a team leaves a part of the limit to everythin
 })
 
 const lists = () => paths().filter((path) => path.includes('/ids?')).map((path) => new URLSearchParams(path.split('?')[1]).get('type'))
-/** An update that starts by itself, as when the app is opened. */
+/** An update that starts by itself, two hours after the last one. spec: ACC-008 */
 async function byItself() {
-  world.sync.start()
+  world.pass(FRESH_FOR)
+  await world.refresh.tick()
   await world.idle()
 }
 

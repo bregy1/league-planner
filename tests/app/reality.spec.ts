@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import type { RealityNumber } from '../../src/core/reality'
 import { openStore } from '../../src/data/store'
 import type { GameOptions } from '../fakeRiot'
-import { addAccount, connect, dataFile, launch, newFolder, startFakeRiot, updated } from './helpers'
+import { addAccount, connect, dataFile, launch, newFolder, startFakeRiot, updated, hoursPass } from './helpers'
 import { seed, withGames } from './seed'
 import { cutOff, resize, showGerman } from './teamSeed'
 
@@ -58,6 +58,7 @@ test('@spec REAL-001.S1 REAL-001.S2 REAL-001.S3 REAL-001.S4 REAL-002.S1 REAL-003
 
   // Two more games are loaded, and nothing is worked out by itself.
   for (let i = 0; i < 2; i++) riot.play([players[0]!], game({ minutes: 20 }))
+  hoursPass(folder, 3)
   const again = await launch(folder, riot.url)
   await expect(again.page.getByRole('contentinfo')).toContainText('4 matches stored', { timeout: 20_000 })
   await open(again.page)

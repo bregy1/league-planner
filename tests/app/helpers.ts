@@ -1,4 +1,5 @@
 import { _electron, expect, type ElectronApplication, type Page } from '@playwright/test'
+import Database from 'better-sqlite3'
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -12,6 +13,15 @@ export const SECOND_KEY = 'RGAPI-good-key-for-tests-2222'
 
 export const newFolder = () => mkdtempSync(join(tmpdir(), 'ltp-app-'))
 export const dataFile = (folder: string) => join(folder, 'planner.sqlite')
+
+/** As if the app had looked for new games so many hours earlier than it did. The app must be closed. spec: ACC-008 */
+export function hoursPass(folder: string, hours: number) {
+  const ms = hours * 3_600_000
+  const db = new Database(dataFile(folder))
+  db.prepare('update account set checked_at = checked_at - ?, side_listed_at = side_listed_at - ?').run(ms, ms)
+  db.prepare('update team set looked_at = looked_at - ?').run(ms)
+  db.close()
+}
 
 export async function listen(handler: (request: IncomingMessage, response: ServerResponse) => void) {
   const server = createServer(handler)
