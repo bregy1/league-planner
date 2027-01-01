@@ -53,7 +53,7 @@
   "profile.accounts.time.minutes": "{{n}} min",
   "profile.accounts.last": "Letztes Spiel",
   "profile.accounts.champions": "Champions nach Account",
-  "profile.accounts.champions.what": "Winrate und Spiele, sortiert nach Spielen",
+  "profile.accounts.champions.what": "Die zehn meistgespielten, mit Winrate und Spielen",
   "profile.normals": "Normals zeigen",
   "profile.normals.not": "Normals, ARAM und Arena zählen in keiner Statistik.",
   "profile.normals.not.this": "Zählt in keiner Statistik",

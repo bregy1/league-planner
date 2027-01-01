@@ -31,6 +31,10 @@ export function PastSeasons({ accountId, history, past, locale }: Props) {
     setAgain(false)
     if (state === 'known' && document.activeElement === document.body) heading.current?.focus({ preventScroll: true })
   }, [state])
+  // It says that it asks, so it does: also when OP.GG can be asked again while this is open.
+  useEffect(() => {
+    if (state === 'asking') void window.api.loadPastRanks(accountId, false)
+  }, [accountId, state])
   const { queue, years } = history?.past ?? { queue: 'solo', years: [] }
   if (!past && years.length === 0) return null
   const failed = state === 'failed' || state === 'resting' || state === 'unreadable'

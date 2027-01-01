@@ -53,7 +53,7 @@
   "profile.accounts.time.minutes": "{{n}} min",
   "profile.accounts.last": "Last game",
   "profile.accounts.champions": "Champions by account",
-  "profile.accounts.champions.what": "Win rate and games, sorted by games",
+  "profile.accounts.champions.what": "The ten played most, with win rate and games",
   "profile.normals": "Show normals",
   "profile.normals.not": "Normals, ARAM and Arena count in no statistic.",
   "profile.normals.not.this": "Counts in no statistic",
