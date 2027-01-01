@@ -4,6 +4,7 @@ import { sortPool } from '../core/pool'
 import { POOL_STATUSES, RATING_STEPS, type Champion as ChampionData, type PoolColumn, type PoolNumbers, type PoolRow, type PoolStatus } from '../core/types'
 import { Box } from './Box'
 import { Champion } from './Champion'
+import { plain } from './ChampionSearch'
 import { Choice } from './Choice'
 import { Rating } from './Rating'
 import { Scroll } from './Scroll'
@@ -19,8 +20,10 @@ export interface PoolView {
   sorting: Sorting<PoolColumn>
   /** The parked champions are listed (POOL-001.S3). */
   parked: boolean
+  /** Only champions with this in their name (POOL-013). */
+  filter: string
 }
-export const FIRST_POOL_VIEW: PoolView = { sorting: { column: 'games', descending: true }, parked: false }
+export const FIRST_POOL_VIEW: PoolView = { sorting: { column: 'games', descending: true }, parked: false, filter: '' }
 
 /** What the choice in a row can say. Null is the app's own sorting. */
 export type StatusChoice = PoolStatus | 'learning' | null
@@ -41,13 +44,17 @@ interface Props extends Pick<PoolNumbers, 'rows' | 'average'> {
   locale: string
 }
 
-/** spec: POOL-001, POOL-002, POOL-004 to POOL-006, POOL-009, POOL-011, POOL-012.S1 */
+/** spec: POOL-001, POOL-002, POOL-004 to POOL-006, POOL-009, POOL-011, POOL-012.S1, POOL-013 */
 export function MyChampions({ rows, average, role, view, onView, onChampion, onRate, onStatus, onAdd, attempt, locale }: Props) {
   const { t } = useTranslation()
   const now = useNow()
-  const { sorting, parked } = view
+  const { sorting, filter } = view
+  const wanted = plain(filter)
+  // spec: POOL-013.S2
+  const parked = view.parked || wanted !== ''
   const axis = axisOf(rows, average)
-  const shown = sortPool(role ? rows.filter((row) => row.role === role) : rows, sorting.column, sorting.descending)
+  const listed = rows.filter((row) => (!role || row.role === role) && plain(row.champion.name).includes(wanted))
+  const shown = sortPool(listed, sorting.column, sorting.descending)
 
   const heading = (column: PoolColumn, text: string, meaning?: string, className = 'number') => (
     <SortHeading rising={column === 'name' || column === 'role'} {...{ column, text, meaning, className, sorting }} onSort={(next) => onView({ ...view, sorting: next })} />
@@ -101,13 +108,26 @@ export function MyChampions({ rows, average, role, view, onView, onChampion, onR
       title={t('pool.mine')}
       hint={t('pool.mine.hint')}
       button={
-        <button className="quiet" type="button" onClick={onAdd}>
-          {t('pool.add')}
-        </button>
+        <>
+          {rows.length > 0 && (
+            <input
+              type="search"
+              autoComplete="off"
+              aria-label={t('pool.mine.filter')}
+              placeholder={t('pool.mine.filter')}
+              value={filter}
+              onChange={(event) => onView({ ...view, filter: event.target.value })}
+              onKeyDown={(event) => event.key === 'Escape' && onView({ ...view, filter: '' })}
+            />
+          )}
+          <button className="quiet" type="button" onClick={onAdd}>
+            {t('pool.add')}
+          </button>
+        </>
       }
     >
       {shown.length === 0 ? (
-        <p className="note">{t(rows.length > 0 ? 'pool.mine.noneInRole' : 'pool.mine.none')}</p>
+        <p className="note">{t(rows.length === 0 ? 'pool.mine.none' : wanted ? 'pool.mine.noneNamed' : 'pool.mine.noneInRole')}</p>
       ) : (
         <>
           {/* spec: POOL-005.S4 */}
@@ -150,7 +170,7 @@ export function MyChampions({ rows, average, role, view, onView, onChampion, onR
                     <tr key={status} className="divider">
                       <th colSpan={COLUMNS} scope="rowgroup">
                         {t('pool.group', { status: t(`pool.status.${status}`), n: wholeNumber(locale, group.length) })}
-                        {status === 'parked' && (
+                        {status === 'parked' && !wanted && (
                           <button className="quiet" type="button" onClick={() => onView({ ...view, parked: !parked })}>
                             {t(parked ? 'pool.parked.hide' : 'pool.parked.show')}
                           </button>

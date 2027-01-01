@@ -13,20 +13,19 @@ interface Props {
   onChange(value: string): void
   invalid: boolean
   describedBy: string
-  taken?: ReadonlySet<number>
   attempt: string
   locale: string
 }
 
-/** The field of a dialog that chooses a champion, with the tabs of the roles. spec: POOL-007.S1, POOL-007.S7, POOL-007.S8, POOL-011 */
-export function ChampionField({ id, champions, value, onChange, invalid, describedBy, taken, attempt, locale }: Props) {
+/** The field of the dialog "Add champion", with the tabs of the roles. spec: POOL-011.S10, POOL-011.S11 */
+export function ChampionField({ id, champions, value, onChange, invalid, describedBy, attempt, locale }: Props) {
   const { t } = useTranslation()
   const box = useRef<HTMLDivElement>(null)
   const playedIn = useAnswer(() => window.api.getPlayedIn(), []) ?? {}
   const [role, setRole] = useState<Role | null>(null)
   const inRole = (role && playedIn[role])?.flatMap((id) => champions.find((each) => each.id === id) ?? [])
 
-  /** spec: POOL-007.S7 */
+  /** spec: POOL-011.S10 */
   function chooseRole(next: Role | null) {
     setRole(next)
     onChange('')
@@ -38,7 +37,7 @@ export function ChampionField({ id, champions, value, onChange, invalid, describ
   return (
     <div ref={box}>
       <label htmlFor={id}>{t('pool.dialog.champion')}</label>
-      {/* spec: POOL-007.S8 */}
+      {/* spec: POOL-011.S11 */}
       {Object.keys(playedIn).length > 0 && (
         <div className="roleTabs" role="group" aria-label={t('pool.dialog.role')}>
           {[null, ...ROLES].map((each) => (
@@ -55,7 +54,7 @@ export function ChampionField({ id, champions, value, onChange, invalid, describ
         onChoose={(chosen) => onChange(chosen.name)}
         champions={inRole ?? champions}
         all={inRole !== undefined}
-        {...{ id, value, onChange, invalid, describedBy, taken, attempt }}
+        {...{ id, value, onChange, invalid, describedBy, attempt }}
       />
     </div>
   )

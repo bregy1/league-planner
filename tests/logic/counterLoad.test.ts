@@ -257,7 +257,7 @@ it('@spec CNTR-013.S1 CNTR-013.S3 CNTR-013.S5 the numbers of everybody alone, th
   expect(mine.row.sources.map(({ source, games }) => [source, games])).toEqual([['opgg', 1_000], ['lolalytics', 500]])
 })
 
-it('@spec POOL-007.S7 POOL-007.S8 the champions of each role are known as soon as the public list is loaded', async () => {
+it('@spec POOL-011.S10 POOL-011.S11 the champions of each role are known as soon as the public list is loaded', async () => {
   expect(await world.service.getPlayedIn()).toEqual({})
   play(AHRI, 6)
   await join()

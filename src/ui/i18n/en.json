@@ -223,6 +223,8 @@
   "pool.mine": "My champions",
   "pool.mine.hint": "Estimate: the win rate to expect. Few games are pulled towards my average",
   "pool.mine.none": "All champions you have played are in the learning plan below.",
+  "pool.mine.filter": "Filter",
+  "pool.mine.noneNamed": "No champion here has this in its name.",
   "pool.mine.noneInRole": "No champion here has this main role.",
   "pool.group": "{{status}}, {{n}}",
   "pool.parked.show": "Show",

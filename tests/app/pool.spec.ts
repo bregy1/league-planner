@@ -376,25 +376,26 @@ test('@spec POOL-003.S2 POOL-003.S4 POOL-007.S6 POOL-008.S1 POOL-008.S2 POOL-008
   await expect(plan(page).locator('tbody th')).toHaveText(['Syndra', 'Viktor', 'Leona'])
 })
 
-test('@spec POOL-007.S7 POOL-007.S8 the dialog lists the champions of a role, the most played first', async () => {
+test('@spec POOL-007.S1 POOL-011.S10 POOL-011.S11 the dialog of the pool lists the champions of a role, the most played first, and the plan only searches', async () => {
   const birke = riot.player('Birke')
   const games = many(8, 4, { championId: JINX, role: 'BOTTOM' })
   // Nothing was loaded yet, so there is nothing to choose from.
   riot.sources.fault = () => ({ status: 503 })
   const first = await withStored([birke], games)
-  await plan(first.page).getByRole('button', { name: 'Add to plan' }).click()
-  await expect(goalDialog(first.page, 'Add to plan').getByRole('combobox', { name: 'Champion' })).toBeFocused()
+  await mine(first.page).getByRole('button', { name: 'Add champion' }).click()
+  await expect(goalDialog(first.page, 'Add champion').getByRole('combobox', { name: 'Champion' })).toBeFocused()
   await expect(first.page.getByRole('group', { name: 'Played as' })).toHaveCount(0)
   await running.pop()!.stop()
 
   await seedPublic(folder, [], { played: { TOP: [DARIUS, YASUO, JINX, AHRI], MIDDLE: ALL_CHAMPIONS.map(({ key }) => Number(key)) } })
   const { page } = await start()
   await openPool(page)
-  await plan(page).getByRole('button', { name: 'Add to plan' }).click()
-  const dialog = goalDialog(page, 'Add to plan')
+  await mine(page).getByRole('button', { name: 'Add champion' }).click()
+  const dialog = goalDialog(page, 'Add champion')
   const roles = dialog.getByRole('group', { name: 'Played as' })
   const search = dialog.getByRole('combobox', { name: 'Champion' })
-  const offered = dialog.getByRole('option')
+  // Not those of the role below.
+  const offered = dialog.getByRole('listbox').getByRole('option')
   await expect(roles.getByRole('button')).toHaveText(['All roles', 'Top', 'Jungle', 'Mid', 'Bot', 'Support'])
   await expect(roles.getByRole('button', { name: 'All roles' })).toHaveAttribute('aria-pressed', 'true')
   await expect(offered).toHaveCount(0)
@@ -426,13 +427,27 @@ test('@spec POOL-007.S7 POOL-007.S8 the dialog lists the champions of a role, th
   expect(await dialog.getByRole('listbox').evaluate((list) => list.scrollHeight - list.clientHeight)).toBeGreaterThan(0)
   expect(await scrolled()).toBe(0)
 
+  // The open list ends within the dialog. Else closing it would move the button away from the mouse.
+  expect(await dialog.evaluate((box) => box.scrollHeight - box.clientHeight)).toBe(0)
   await roles.getByRole('button', { name: 'All roles' }).click()
   await expect(search).toHaveValue('')
   await expect(offered).toHaveCount(0)
   await page.keyboard.type('thre')
   await expect(offered).toHaveText(['Thresh'])
   await page.keyboard.press('Enter')
-  await dialog.getByRole('button', { name: 'Add', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+
+  // The learning plan asks for the name only, also when the lanes are known.
+  await plan(page).getByRole('button', { name: 'Add to plan' }).click()
+  const learn = goalDialog(page, 'Add to plan')
+  await expect(learn.getByRole('combobox', { name: 'Champion' })).toBeFocused()
+  await expect(learn.getByRole('group')).toHaveCount(0)
+  await expect(learn.getByRole('option')).toHaveCount(0)
+  await page.keyboard.type('thre')
+  await expect(learn.getByRole('option')).toHaveText(['Thresh'])
+  await page.keyboard.press('Enter')
+  if (process.env.LTP_SHOTS) await page.screenshot({ path: `${process.env.LTP_SHOTS}/plan-dialog.png` })
+  await learn.getByRole('button', { name: 'Add', exact: true }).click()
   await expect(rowIn(plan(page), 'Thresh')).toContainText('0 of 20')
 })
 
@@ -800,6 +815,37 @@ test('@spec POOL-011.S1 POOL-011.S2 POOL-011.S4 POOL-011.S5 POOL-011.S7 POOL-011
   await page.getByRole('dialog').getByRole('combobox', { name: german['pool.dialog.champion']!, exact: true }).fill('Syndra')
   await page.keyboard.press('Enter')
   await shoot(app, page, 'pool-add-de')
+})
+
+test('@spec POOL-013.S1 POOL-013.S2 POOL-013.S3 POOL-013.S4 POOL-013.S5 POOL-013.S6 my champions are filtered by name, and can be changed meanwhile', async () => {
+  const { players, games } = mixed()
+  const { app, page } = await withStored(players, games)
+  const names = mine(page).locator('tbody tr:not(.divider) th')
+  const filter = mine(page).getByRole('searchbox', { name: 'Filter' })
+  const all = await names.allInnerTexts()
+  expect(all.length).toBeGreaterThan(2)
+  await expect(mine(page).getByRole('button', { name: 'Show', exact: true })).toBeVisible()
+  await filter.fill('A h')
+  await expect(names).toHaveText(['Ahri'])
+  await shoot(app, page, 'pool-filter')
+  await status(page, 'Ahri').selectOption('parked')
+  await expect(status(page, 'Ahri')).toHaveValue('parked')
+  // Parked, and still in sight while the text stands there.
+  await expect(names).toHaveText(['Ahri'])
+  await expect(filter).toHaveValue('A h')
+  await expect(mine(page).getByRole('button', { name: 'Show', exact: true })).toHaveCount(0)
+
+  await mine(page).getByRole('button', { name: 'Ahri', exact: true }).click()
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(filter).toHaveValue('A h')
+  await expect(names).toHaveText(['Ahri'])
+
+  await filter.fill('zzz')
+  await expect(mine(page)).toContainText('No champion here has this in its name.')
+  await filter.press('Escape')
+  await expect(filter).toHaveValue('')
+  await expect(names).toHaveText(all.filter((name) => name !== 'Ahri'))
+  await expect(mine(page).getByRole('button', { name: 'Show', exact: true })).toBeVisible()
 })
 
 test('@spec POOL-012.S1 POOL-012.S4 POOL-012.S5 "Bad at it" is a choice like the others, with a group of its own after Playing', async () => {

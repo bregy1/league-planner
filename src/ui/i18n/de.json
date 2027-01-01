@@ -223,6 +223,8 @@
   "pool.mine": "Meine Champions",
   "pool.mine.hint": "Schätzung: die Winrate, die zu erwarten ist. Wenige Spiele werden zu meinem Schnitt gezogen",
   "pool.mine.none": "Alle Champions, die du gespielt hast, sind unten im Lernplan.",
+  "pool.mine.filter": "Filtern",
+  "pool.mine.noneNamed": "Kein Champion hier hat das im Namen.",
   "pool.mine.noneInRole": "Kein Champion hier hat diese Hauptrolle.",
   "pool.group": "{{status}}, {{n}}",
   "pool.parked.show": "Einblenden",

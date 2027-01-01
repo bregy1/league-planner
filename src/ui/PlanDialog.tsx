@@ -2,8 +2,7 @@ import { useId, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { GOAL, NOTE_LENGTH, type Learning } from '../core/types'
 import { Champion } from './Champion'
-import { ChampionField } from './ChampionField'
-import { championNamed } from './ChampionSearch'
+import { championNamed, ChampionSearch } from './ChampionSearch'
 import { Dialog } from './Dialog'
 import { wholeNumber } from './time'
 import { useAnswer } from './useAnswer'
@@ -17,7 +16,7 @@ interface Props {
   onClose(): void
 }
 
-/** The dialog of SCR-pool. spec: POOL-007.S1, POOL-007.S4, POOL-007.S5, POOL-007.S7 */
+/** The dialog of SCR-pool. spec: POOL-007.S1, POOL-007.S4, POOL-007.S5 */
 export function PlanDialog({ entry, plan, attempt, locale, onClose }: Props) {
   const { t } = useTranslation()
   const id = useId()
@@ -73,13 +72,17 @@ export function PlanDialog({ entry, plan, attempt, locale, onClose }: Props) {
             <Champion champion={entry.champion} attempt={attempt} />
           ) : (
             <div>
-              <ChampionField
+              <label htmlFor={`${id}-champion`}>{t('pool.dialog.champion')}</label>
+              <ChampionSearch
                 id={`${id}-champion`}
+                autoFocus
+                placeholder={t('pool.dialog.search')}
                 value={name}
                 onChange={setName}
+                onChoose={(chosen) => setName(chosen.name)}
                 invalid={tried && problems.champion !== ''}
                 describedBy={`${id}-champion-error`}
-                {...{ champions, taken, attempt, locale }}
+                {...{ champions, taken, attempt }}
               />
               {error('champion')}
             </div>

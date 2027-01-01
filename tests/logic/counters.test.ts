@@ -194,7 +194,7 @@ it('@spec POOL-002.S5 POOL-002.S6 the general strength of a champion is a part o
   expect(estimate().toFixed(1)).toBe('47.0')
 })
 
-it('@spec POOL-007.S7 the champions of a role, the most played first', () => {
+it('@spec POOL-011.S10 the champions of a role, the most played first', () => {
   const stats = [stat(LUX, 50, 900), stat(ZED, 50, 2_000), stat(AHRI, 50, 3), stat(YASUO, 50, 1_500), stat(VIKTOR, 50, 9_000, 'TOP')]
   expect([strengths(stats).common('MIDDLE'), strengths(stats).common('TOP'), strengths(stats).common('JUNGLE')]).toEqual([[ZED.id, YASUO.id, LUX.id], [VIKTOR.id], []])
 })
