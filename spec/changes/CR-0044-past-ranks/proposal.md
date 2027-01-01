@@ -1,6 +1,6 @@
 # CR-0044 Peak and past ranks on every profile
 
-- **Type:** change · **Status:** approved · **Opened:** 2026-12-31
+- **Type:** change · **Status:** verified · **Opened:** 2026-12-31
 - **Intent:** A profile says how high a player was: the peak of this season and the ranks of earlier ones.
 
 ## Why
@@ -40,3 +40,4 @@ Riot gives no past ranks. OP.GG's official interface has them (tried once with a
 - 2026-12-31 split off from CR-0041, waits for the decision on OP.GG
 - 2026-12-31 the ranks the app sees itself are kept by CR-0050; what is left here is what OP.GG knows from before
 - 2026-12-31 approved: the boss said yes to OP.GG for every opened profile
+- 2027-01-01 verified

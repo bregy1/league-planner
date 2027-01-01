@@ -1,6 +1,6 @@
 # CR-0057 Small things after trying the app
 
-- **Type:** change · **Status:** approved · **Opened:** 2026-12-31
+- **Type:** change · **Status:** verified · **Opened:** 2026-12-31
 - **Intent:** Names, order and hints say at once what a page shows, and the player knows where the data is.
 
 ## Why
@@ -24,3 +24,4 @@ The boss went through the app on 2026-12-31. Notes: `notes/2026-12-31-feedback-a
 ## History
 
 - 2026-12-31 opened and approved: asked for by the boss in the feedback after trying the app
+- 2027-01-01 verified

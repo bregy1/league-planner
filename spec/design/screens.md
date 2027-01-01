@@ -30,6 +30,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 | SCR-pool | Champion pool | POOL | Sidebar, group "Champions" |
 | SCR-counter | Counter pick | CNTR | Sidebar, group "Champions" |
 | SCR-blind | Blind pick | CNTR | Sidebar, group "Champions", below "Counter pick" |
+| SCR-live | Live game (LIVE, draft, not built yet) | LIVE | Sidebar, area Solo |
 | SCR-reality | Reality check | REAL | Sidebar, area Solo, last entry |
 | SCR-teams | Teams | SCOUT | Sidebar, area Team, group "Prepare" |
 | SCR-facts | Face-off | SCOUT, DRAFT | Sidebar, area Team, group "Prepare" |
@@ -184,6 +185,23 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **numbers not loaded:** "not loaded", at the end; below the table how many there are; in general a click on it loads this champion, and it says "loading" meanwhile
   - **empty:** without a stored game as on SCR-counter
   - **loading, offline:** as on SCR-counter; in general the line above the table says that there is no connection, and how many are loaded
+
+
+### SCR-live Live game
+- **Purpose:** who am I playing with and against, in the seconds before the minions spawn? Draft, not built yet
+- **Reached from:** the sidebar, area Solo
+- **Requirements:** LIVE-001 to LIVE-009
+- **Mockup:** `mockups/live-game.html`
+- **States:**
+  - **searching:** which accounts are asked, and when the next look is
+  - **default:** my lane on top; below it ten players in five rows by lane, my team left, the enemy right
+  - **filling in:** the champions at once, rank and mastery one player after the other, my lane opponent first
+  - **lanes not clear:** "?" at the two lanes, which can be swapped
+  - **hidden player:** "Hidden" with the champion, nothing else
+  - **other mode:** two lists without lanes
+  - **nothing found:** the reason, "Look again" and the page of Porofessor
+  - **over:** the overview stays, with "Update"
+  - **offline, no key:** as everywhere
 
 ### SCR-teams Teams
 - **Purpose:** who is our team, who is the next opponent, and is their data there?

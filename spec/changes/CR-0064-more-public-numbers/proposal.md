@@ -1,6 +1,6 @@
 # CR-0064 Numbers for champions nobody of us plays
 
-- **Type:** change · **Status:** approved · **Opened:** 2026-12-31
+- **Type:** change · **Status:** verified · **Opened:** 2026-12-31
 - **Intent:** "In general" and the synergies of the enemy have numbers also for champions outside the pool.
 
 ## Why
@@ -24,3 +24,4 @@ The boss said yes on 2026-12-31 to: load the 15 most played champions of a lane 
 ## History
 
 - 2026-12-31 opened and approved: asked for by the boss in the feedback after trying the app
+- 2027-01-01 verified

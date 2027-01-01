@@ -1,6 +1,6 @@
 # CR-0059 Normals, ARAM and Arena in the match history
 
-- **Type:** change · **Status:** approved · **Opened:** 2026-12-31
+- **Type:** change · **Status:** verified · **Opened:** 2026-12-31
 - **Intent:** The match history of a profile can also show the games that count for nothing.
 
 ## Why
@@ -29,3 +29,4 @@ The boss, 2026-12-31: "In the match history I like the option to 'show normals' 
 ## History
 
 - 2026-12-31 opened and approved: asked for by the boss in the feedback after trying the app
+- 2027-01-01 verified

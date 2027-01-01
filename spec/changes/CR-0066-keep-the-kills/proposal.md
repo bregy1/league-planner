@@ -1,6 +1,6 @@
 # CR-0066 Keep the kills of a match
 
-- **Type:** change · **Status:** approved · **Opened:** 2026-12-31
+- **Type:** change · **Status:** verified · **Opened:** 2026-12-31
 - **Intent:** The app keeps who killed whom, where and when, from every course of a match it loads anyway.
 
 ## Why
@@ -23,3 +23,4 @@ The boss, 2026-12-31: "you get ganked a lot", "you get solokilled a lot" as thin
 ## History
 
 - 2026-12-31 opened and approved: part of the feedback of the boss; nothing is asked from Riot in addition
+- 2027-01-01 verified
