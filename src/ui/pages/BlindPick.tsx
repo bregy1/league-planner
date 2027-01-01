@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { isGoodBlind, losesLeast } from '../../core/blindPick'
 import { ROLES, type Role } from '../../core/match'
@@ -151,7 +151,8 @@ function Setup({ lane, mainRole, champions, view, onView, onCounter, attempt }: 
   const box = useRef<HTMLElement>(null)
   /** Where the keyboard goes once what had it is gone. */
   const next = useRef<string | null>(null)
-  useEffect(() => {
+  // Not `useEffect`: it could run after the next click, and take the wish of that click for a field that is not there yet.
+  useLayoutEffect(() => {
     if (next.current) box.current!.querySelector<HTMLElement>(next.current)?.focus({ preventScroll: true })
     next.current = null
   })

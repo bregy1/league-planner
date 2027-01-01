@@ -20,7 +20,11 @@ export function UpdateReady({ update, aiWriting }: { update: UpdateState; aiWrit
       </span>
     )
   }
-  if (update.ready === null) return null
+  if (update.ready === null) {
+    // Another version is being loaded, or this one was taken back: the question about it is over.
+    if (isAsked) setIsAsked(false)
+    return null
+  }
   return (
     <>
       <span className="updateReady">
