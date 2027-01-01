@@ -416,7 +416,7 @@ test('@spec SCOUT-038.S2 SCOUT-038.S3 fits with every champion in one label and 
   for (const language of ['en', 'de'] as const) {
     const texts = TEXTS[language]
     if (language === 'de') {
-      await showGerman(app, page)
+      await showGerman(page)
       await page.locator('[role=group] button', { hasText: /^Team$/ }).first().click()
       await page.locator('nav button', { hasText: texts['nav.labels']! }).click()
       await expect(page.locator('nav h2').filter({ hasText: texts['nav.library']! })).toBeVisible()

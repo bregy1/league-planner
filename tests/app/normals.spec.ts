@@ -102,7 +102,7 @@ test('@spec STAT-034.S1 STAT-034.S2 STAT-034.S3 STAT-034.S4 ACC-017.S1 ACC-017.S
   await expect(aside(page)).toHaveCount(0)
   await expect(rows(page)).toHaveCount(20)
   await show(page).check()
-  await showGerman(app, page)
+  await showGerman(page)
   await page.getByRole('checkbox', { name: TEXTS.de['profile.normals']!, exact: true }).filter({ visible: true }).check()
   await expect(page.getByText(TEXTS.de['profile.normals.not']!).filter({ visible: true })).toBeVisible()
   await fits(app, page, 'normals-de')

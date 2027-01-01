@@ -516,6 +516,10 @@
     padding: 0 5px 0 0;
     border-bottom: 1px solid var(--line);
   }
+  /* The German word for the role is longer than the column. */
+  :lang(de) .recent tr {
+    grid-template-columns: 54px 27px minmax(0, 1fr) 62px 44px 60px 60px;
+  }
   .recent tbody tr:last-child {
     border-bottom: 0;
   }
@@ -530,6 +534,10 @@
     padding-inline-start: 12px;
   }
   .gameList .recent thead > tr > [data-column='result'] {
+    padding-inline-start: 4px;
+  }
+  /* The German headings need the room that the first cell otherwise leaves free. */
+  .gameList .recent thead > tr > [data-column='result']:lang(de) {
     padding-inline-start: 4px;
   }
   .recent .champion {

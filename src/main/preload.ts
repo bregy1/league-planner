@@ -3,6 +3,8 @@ import type { Api } from '../core/types'
 
 const api: Api = {
   getState: () => ipcRenderer.invoke('getState'),
+  getLanguage: () => ipcRenderer.invoke('getLanguage'),
+  setLanguage: (language) => ipcRenderer.invoke('setLanguage', language),
   submitKey: (input) => ipcRenderer.invoke('submitKey', input),
   openRiotPage: () => ipcRenderer.invoke('openRiotPage'),
   getOverview: (filters, recentGames, of, normals) => ipcRenderer.invoke('getOverview', filters, recentGames, of ?? null, normals ?? false),

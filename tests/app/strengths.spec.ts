@@ -361,7 +361,7 @@ test('@spec STAT-039.S3 STAT-037.S8 several accounts carry the mark in every box
   const boxes = [say('strengths.first'), say('strengths.title'), say('strengths.against'), say('strengths.champions'), say('strengths.killed')]
   for (const title of boxes) await expect(box(page, title)).toContainText('Combined, 3 accounts')
   await pictures(app, page, 'three', [960, 1366, 1920])
-  await showGerman(app, page)
+  await showGerman(page)
   await page.getByRole('navigation').getByRole('button', { name: 'Stärken', exact: true }).click()
   await expect(main(page)).toContainText('Daran zuerst arbeiten')
   await pictures(app, page, 'three-de')
@@ -620,7 +620,7 @@ test('@spec SCOUT-050.S1 SCOUT-050.S2 SCOUT-050.S3 SCOUT-050.S4 SCOUT-050.S5 SCO
   await opens.click()
   await expect(table).toHaveCount(0)
 
-  await showGerman(app, page)
+  await showGerman(page)
   await page.getByRole('group', { name: TEXTS.de['nav.area']! }).getByRole('button', { name: 'Team', exact: true }).click()
   await page.getByRole('navigation').getByRole('button', { name: 'Teams', exact: true }).click()
   await team('Owls').click()

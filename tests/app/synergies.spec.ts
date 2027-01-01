@@ -293,7 +293,7 @@ test('@spec POOL-012.S6 what I am bad at is no pair of ours, and says so where i
   await shoot(app, page, 'synergies-bad-strong-en')
 
   const de = TEXTS.de
-  await showGerman(app, page)
+  await showGerman(page)
   await page.getByRole('button', { name: de['nav.team']!, exact: true }).click()
   await page.getByRole('navigation').first().getByRole('button', { name: de['nav.synergies']!, exact: true }).click()
   await page.getByRole('group', { name: de['syn.parts']! }).getByRole('button', { name: de['syn.part.pairs']!, exact: true }).click()
@@ -346,7 +346,7 @@ test('@spec POOL-012.S7 where all of ours have a champion I am bad at the senten
   }
   await look('en')
   const de = TEXTS.de
-  await showGerman(app, page)
+  await showGerman(page)
   await page.getByRole('button', { name: de['nav.team']!, exact: true }).click()
   await page.getByRole('navigation').first().getByRole('button', { name: de['nav.synergies']!, exact: true }).click()
   await look('de')
@@ -377,7 +377,7 @@ test('@spec SYN-012.S7 SYN-013.S2 SYN-013.S3 an earlier patch can be chosen, and
   await expect(bestPairs(page).locator('tbody tr').first()).toContainText('Jinx + Thresh')
   await expect(page.getByText(say('syn.patch', { patch: '16.24' }))).toBeVisible()
 
-  await showGerman(app, page)
+  await showGerman(page)
   await page.getByRole('group', { name: TEXTS.de['nav.area'] }).getByRole('button', { name: TEXTS.de['nav.team'], exact: true }).click()
   await page.getByRole('navigation', { name: TEXTS.de['nav.label'] }).getByRole('button', { name: TEXTS.de['nav.synergies'], exact: true }).click()
   await page.getByRole('group', { name: TEXTS.de['syn.parts'] }).getByRole('button', { name: TEXTS.de['syn.part.strong'], exact: true }).click()
@@ -452,7 +452,7 @@ test('@spec SYN-008.S1 SYN-008.S2 SYN-008.S4 SYN-008.S5 SYN-008.S6 SYN-008.S7 ou
   await choose(page, say('syn.queue'), say('syn.queue.flex'))
   await expect(duo).toContainText(TEXTS.en['syn.duo.none']!)
 
-  await showGerman(app, page)
+  await showGerman(page)
   // The app begins anew with the German texts.
   await page.getByRole('group', { name: TEXTS.de['nav.area'] }).getByRole('button', { name: TEXTS.de['nav.team'], exact: true }).click()
   await page.getByRole('navigation', { name: TEXTS.de['nav.label'] }).getByRole('button', { name: TEXTS.de['nav.synergies'], exact: true }).click()

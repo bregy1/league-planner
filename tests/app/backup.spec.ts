@@ -5,6 +5,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } fro
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { addAccount, connect, dataFile, firstKey, launch, listen, newFolder, startFakeRiot, updated, type Running } from './helpers'
+import { TEXTS } from './teamSeed'
 
 let riot: Awaited<ReturnType<typeof startFakeRiot>>
 let folder: string
@@ -564,36 +565,15 @@ test('@spec SET-027.S6 when neither works, the page offers the previous data, an
   expect(ownFiles(folder)).toEqual([expect.stringMatching(/^planner-not-opened-\d+\.sqlite$/), 'planner.sqlite'])
 })
 
-// For the pictures of the report; it proves nothing that the other tests do not.
-test('@spec SET-027.S1 pictures', async () => {
-  const shots = process.env.LTP_SHOTS
-  test.skip(!shots, 'only with LTP_SHOTS')
+test('@spec SET-025.S2 SET-027.S2 a file comes back in German as well, and the language stays', async () => {
   const file = await savedElsewhere()
-  const { app, page } = await startWithData('Rowan', 6)
-  const resize = (width: number, height: number) =>
-    app.evaluate(({ BrowserWindow }, [width, height]) => BrowserWindow.getAllWindows()[0]!.setContentSize(width, height), [width, height] as const)
-  const sizes = [[960, 700], [1366, 768], [1920, 1080]] as const
-  const take = async (name: string, language: string) => {
-    for (const [width, height] of sizes) {
-      await resize(width, height)
-      await page.waitForTimeout(200)
-      await page.screenshot({ path: `${shots}/${name}-${language}-${width}.png` })
-    }
-  }
-  const empty = await start(newFolder())
-  await connect(empty.page)
-  await empty.page.screenshot({ path: `${shots}/empty-en-default.png` })
-
+  const { app, page } = await startWithData('Rowan', 2)
   await settings(page)
-  await willSaveAs(app, join(drive, 'League Team Planner 2027-01-01.sqlite'))
-  await saveButton(page).click()
-  await expect(box(page)).toContainText('Saved')
-  await take('settings', 'en')
+  await page.getByRole('button', { name: 'Deutsch' }).click()
   await willOpen(app, file)
-  await backButton(page).click()
-  await expect(question(page)).toBeVisible()
-  await take('dialog', 'en')
-  await confirm(page)
-  await expect(box(page)).toContainText('The saved file is back.')
-  await take('done', 'en')
+  await page.getByRole('button', { name: TEXTS.de['backup.restore'] }).click()
+  await page.getByRole('dialog', { name: TEXTS.de['restore.title'] }).getByRole('button', { name: TEXTS.de['restore.confirm'], exact: true }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Die gespeicherte Datei ist zurück.' })).toContainText(BEFORE)
+  await expect(page.getByRole('button', { name: 'Deutsch' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('navigation')).toContainText('Then')
 })

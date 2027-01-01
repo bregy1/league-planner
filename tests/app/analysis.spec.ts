@@ -456,7 +456,7 @@ test('@spec POOL-012.S6 a champion I am bad at stays in the lists with its label
   await shoot(app, page, 'player-bad-answers-en')
 
   const de = TEXTS.de
-  await showGerman(app, page)
+  await showGerman(page)
   await page.getByRole('button', { name: de['nav.team']!, exact: true }).click()
   await page.getByRole('navigation').first().getByRole('button', { name: de['nav.facts']!, exact: true }).click()
   await page.locator('#an-second').selectOption({ label: 'Alpenfalken' })
@@ -552,7 +552,7 @@ test('@spec POOL-012.S6 POOL-012.S7 where only what I am bad at would fit the se
   }
 
   const de = TEXTS.de
-  await showGerman(app, page)
+  await showGerman(page)
   await page.getByRole('button', { name: de['nav.team']!, exact: true }).click()
   await page.getByRole('navigation').first().getByRole('button', { name: de['nav.facts']!, exact: true }).click()
   await page.locator('#an-second').selectOption({ label: 'Alpenfalken' })

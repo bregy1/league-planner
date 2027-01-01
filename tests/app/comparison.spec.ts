@@ -723,7 +723,7 @@ test('@spec NFR-INTL-001 SCOUT-012 SCOUT-021 SCOUT-023 DRAFT-008 in German no te
   test.setTimeout(90_000)
   const { app, page, stop } = await seedMatch([FULL, LATER, FULL_OWN], FULL_PUBLIC)
   const de = TEXTS.de
-  await showGerman(app, page)
+  await showGerman(page)
   await resize(app, 960, 600)
   await page.getByRole('button', { name: de['nav.team']!, exact: true }).click()
 

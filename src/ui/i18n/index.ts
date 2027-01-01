@@ -1,5 +1,6 @@
 import i18next from 'i18next'
 import { initReactI18next } from 'react-i18next'
+import type { Language } from '../../core/types'
 import de from './de.json'
 import deAnalysis from './de.analysis.json'
 import deAsk from './de.ask.json'
@@ -36,8 +37,8 @@ export const TEXTS = {
 }
 const together = (files: Record<string, string>[]): Record<string, string> => Object.assign({}, ...files)
 
-/** spec: NFR-INTL-001 — English is the source, German is prepared (A-21). */
-export async function startI18n(language = 'en') {
+/** spec: NFR-INTL-001, SET-025 — English is the source. */
+export async function startI18n(language: Language = 'en') {
   const i18n = i18next.createInstance()
   await i18n.use(initReactI18next).init({
     lng: language,

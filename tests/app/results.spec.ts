@@ -120,7 +120,7 @@ test('@spec MATCH-011.S3 MATCH-012.S3 nothing before the day; with a rejected ke
   await expect(gameButtons(page)).toHaveText([/won/, /\+/])
   await shoot(app, page, 'riot-key')
   expect(await cutOff(page)).toEqual([])
-  await showGerman(app, page)
+  await showGerman(page)
   await page.locator('[role=group] button', { hasText: /^Team$/ }).first().click()
   await page.locator('nav button', { hasText: TEXTS.de['nav.matches']! }).click()
   await page.locator('.match .end button').first().click()

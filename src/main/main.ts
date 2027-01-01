@@ -8,7 +8,7 @@ import { z } from 'zod'
 import { KITS } from '../core/kits'
 import { QUEUES, ROLES } from '../core/match'
 import { REGION_IDS } from '../core/regions'
-import { FOLDER_ACTIONS, OPPONENTS, SCREENS, type Api, type AppState, type DataProblem, type FolderChoice, type FolderResult, type RestoreResult, type SavedFile, type SaveResult } from '../core/types'
+import { FOLDER_ACTIONS, LANGUAGES, OPPONENTS, SCREENS, type Api, type AppState, type DataProblem, type FolderChoice, type FolderResult, type RestoreResult, type SavedFile, type SaveResult } from '../core/types'
 import { openStore } from '../data/store'
 import { COMMUNITY_DRAGON_URL, createCommunityDragon } from '../sources/communityDragon'
 import { createDataDragon, DATA_DRAGON_URL } from '../sources/dataDragon'
@@ -30,6 +30,7 @@ import { askInputs, counterInputs, filters, fixtureInputs, labelInputs, linkInpu
 import { createKeyStore, type Cipher } from './keyStore'
 import { createKitLoad } from './kitLoad'
 import { createLaneLoad } from './laneLoad'
+import { createLanguageNote } from './language'
 import { createLabels, type LabelService } from './labels'
 import {
   closeLog, crashToTell, dismissCrash, forgetCrash, logCall, logCrash, logError, logFile, logGone, logPageError, logScreen, logStep,
@@ -463,6 +464,10 @@ function start() {
     const backup = { saving: saving !== undefined, saved }
     return { ...(await track(service.getState())), storage: { folder, standard: sameFolder(folder, home) }, crashed: crashToTell(), update: updates.state(), aiWriting: isWriting(), backup }
   })
+  // spec: SET-025 — asked before the first picture, so it does not wait for the data.
+  const language = createLanguageNote(home)
+  handle('getLanguage', nothing, () => language.read())
+  handle('setLanguage', z.tuple([z.enum(LANGUAGES)]), (chosen) => language.write(chosen))
   // Not waited for, so that the call does not last as long as the download. spec: SET-024.S4
   handle('checkForUpdate', nothing, () => void updates.check())
   handle('restartForUpdate', nothing, () => void updates.restart())

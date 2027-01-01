@@ -182,7 +182,7 @@ test('@spec ACC-007.S4 STAT-024.S4 STAT-024.S5 STAT-024.S6 STAT-002.S4 the rank 
   await expect(highest).toHaveText(['Gold II45 LPSolo, Rowan', 'Platinum IV10 LPFlex, Rowan', 'Silver I7 LPRanked 5s, Birke'])
   await shoot(app, page, 'queues-overview-en')
   expect(await cutOff(page)).toEqual([])
-  await showGerman(app, page)
+  await showGerman(page)
   await expect(highest.nth(1)).toHaveText('Platin IV10 LPFlex, Rowan')
   await expect(queues).toHaveText(['Alle 4', 'Solo 1', 'Flex 1', 'Ranked 5s 1', 'Turnier 1'])
   await shoot(app, page, 'queues-overview-de')

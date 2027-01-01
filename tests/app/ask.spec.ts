@@ -84,7 +84,7 @@ async function look(app: ElectronApplication, page: Page, name: string) {
   await shoot(app, page, name)
 }
 
-test('@spec ASK-001.S6 ASK-002.S1 ASK-002.S2 ASK-002.S3 ASK-003.S2 ASK-003.S3 ASK-003.S5 ASK-003.S6 ASK-003.S7 ASK-004.S1 ASK-004.S2 ASK-004.S3 ASK-004.S4 ASK-004.S5 ASK-004.S6 ASK-004.S7 ASK-004.S8 ASK-005.S1 ASK-006.S1 ASK-006.S2 ASK-006.S3 ASK-006.S4 a prompt, a wrong answer, a good one and what stands beside it', async () => {
+test('@spec ASK-002.S4 ASK-001.S6 ASK-002.S1 ASK-002.S2 ASK-002.S3 ASK-003.S2 ASK-003.S3 ASK-003.S5 ASK-003.S6 ASK-003.S7 ASK-004.S1 ASK-004.S2 ASK-004.S3 ASK-004.S4 ASK-004.S5 ASK-004.S6 ASK-004.S7 ASK-004.S8 ASK-005.S1 ASK-006.S1 ASK-006.S2 ASK-006.S3 ASK-006.S4 a prompt, a wrong answer, a good one and what stands beside it', async () => {
   test.setTimeout(240_000)
   const { app, page, folder, riot } = await withSeed((folder, riot) => seedTeams(folder, riot, [OURS, THEIRS]))
   await holdClipboard(app)
@@ -213,7 +213,7 @@ test('@spec ASK-001.S6 ASK-002.S1 ASK-002.S2 ASK-002.S3 ASK-003.S2 ASK-003.S3 AS
   await again.page.getByRole('button', { name: say('ask.fresh.new'), exact: true }).click()
   await expect(again.page.getByRole('textbox', { name: say('ask.own') })).toHaveValue('How do we play into Granitkopf?')
 
-  await showGerman(again.app, again.page)
+  await showGerman(again.page)
   const de = TEXTS.de
   await again.page.getByRole('group', { name: de['nav.area'] }).getByRole('button', { name: de['nav.team'], exact: true }).click()
   await again.page.getByRole('navigation', { name: de['nav.label'] }).getByRole('button', { name: de['nav.facts'], exact: true }).click()
@@ -229,8 +229,8 @@ test('@spec ASK-001.S6 ASK-002.S1 ASK-002.S2 ASK-002.S3 ASK-003.S2 ASK-003.S3 AS
   await again.page.getByRole('button', { name: de['ask.new'], exact: true }).first().click()
   await look(again.app, again.page, 'de-before')
   await again.page.getByRole('button', { name: de['ask.show'], exact: true }).click()
-  // The app has no switch for its language yet, so the prompt still asks for English (ASK-002.S4 is in the logic tests).
   await expect(again.page.getByLabel(de['ask.text']!)).toContainText('MATCH')
+  await expect(again.page.getByLabel(de['ask.text']!)).toContainText('Write the texts in German.')
   await look(again.app, again.page, 'de-prompt')
   await again.page.getByRole('textbox', { name: de['ask.paste.label'] }).fill('no analysis here')
   await again.page.getByRole('button', { name: de['ask.read'], exact: true }).click()

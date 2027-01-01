@@ -779,7 +779,7 @@ test('@spec POOL-011.S1 POOL-011.S2 POOL-011.S4 POOL-011.S5 POOL-011.S7 POOL-011
   await expect(row(page, 'Leona')).toHaveCount(0)
 
   // The same in German.
-  await showGerman(app, page)
+  await showGerman(page)
   const german = TEXTS.de
   await page.getByRole('button', { name: german['nav.pool']!, exact: true }).click()
   const pool = page.getByRole('region', { name: german['pool.mine']!, exact: true })
@@ -828,7 +828,7 @@ test('@spec POOL-012.S1 POOL-012.S4 POOL-012.S5 "Bad at it" is a choice like the
   await expect(reliable).toHaveText(/\s1$/)
 
   await status(page, 'Ahri').selectOption('bad')
-  await showGerman(app, page)
+  await showGerman(page)
   await page.getByRole('button', { name: TEXTS.de['nav.pool']!, exact: true }).click()
   const pool = page.getByRole('region', { name: TEXTS.de['pool.mine']!, exact: true })
   await expect(pool.locator('tbody th').filter({ hasText: 'Liegt mir nicht, 1' })).toBeVisible()
