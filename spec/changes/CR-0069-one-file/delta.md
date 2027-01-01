@@ -25,7 +25,7 @@
   - **S3** Given it is confirmed, then the data of before stays in the same folder as "planner-before-restore.sqlite", in the place of an older one, and the page names it.
   - **S4** Given a file that is damaged, comes from another program, or was written by a newer version, then the dialog says which of them it is, and nothing can be confirmed.
   - **S5** Given a file of an older version, then it is converted, and the saved file itself stays unchanged.
-  - **S6** Given copying or converting fails on the way, then the app goes on with the data of before and says why.
+  - **S6** Given copying or converting fails on the way, then the app goes on with the data of before and says why. Only when that data cannot be put back either does it go on with the data of the file, and names the file that holds the data of before.
   - **S7** Given matches are being loaded, or the player closes the app in the middle, then loading stops for it and goes on afterwards, and the app ends only once it is complete.
   - **S8** Given it is cancelled, then nothing has changed.
   - **S9** Given a new PC with a key and no data yet, then the empty profile leads to this as well.

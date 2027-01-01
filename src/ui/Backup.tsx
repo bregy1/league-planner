@@ -59,7 +59,7 @@ export function Restored({ kept, focus = false, alone = false }: { kept: string;
   }, [])
   return (
     <p ref={text} role="status" tabIndex={-1} className={alone ? 'panel restored' : 'restored'}>
-      {t(kept.endsWith('.held') ? 'restore.doneHeld' : 'restore.done', { name: kept })}
+      {t('restore.done', { name: kept })}
     </p>
   )
 }

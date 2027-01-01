@@ -33,3 +33,4 @@ Planned from the start: "export and import of all own data as one file", MVP in 
 ## History
 
 - 2027-01-01 opened and approved: part of the plan the boss accepted on 2026-12-27, and "just keep going and do all planned things you can do without questions" (boss, 2027-01-01)
+- 2027-01-01 SET-027.S6 says what happens when the data of before cannot be put back (found in the review)

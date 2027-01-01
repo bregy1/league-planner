@@ -389,7 +389,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 - **States:**
   - **default:** the file and the present data beside each other: last change, accounts, matches, teams; what happens to the present data; "Bring back" and "Cancel" (first choice)
   - **loading:** both buttons disabled, a line that says what is being done
-  - **error:** damaged, from another program, or from a newer version: only "Close"; failed on the way: that the data of before is still in use, and why
+  - **error:** damaged, from another program, or from a newer version: only "Close"; failed on the way: that the previous data is still in use, and why
   - **empty:** no present data: the right half says so
 
 ## Screens that are gone
