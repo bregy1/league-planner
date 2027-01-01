@@ -58,6 +58,7 @@ test('@spec SET-022.S1 SET-022.S4 an empty app says that the data is only on thi
     await expect(main.getByRole('heading', { name: 'Your data is on this PC' })).toBeVisible()
     const text = await main.getByText(/stored only on this PC, not online/).innerText()
     expect(text.match(/\./g)!.length).toBeLessThanOrEqual(3)
+    expect(text).toContain('For a backup, use "Save as a file" in the settings.')
     await expect(main.locator('code')).toHaveText(folder)
     const before = (await shown()).length
     await main.getByRole('button', { name: 'Open folder' }).click()

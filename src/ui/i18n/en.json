@@ -532,7 +532,7 @@
   "ai.stillWriting": "Your AI is still writing. If you go on now, its answer is lost.",
   "ai.said": "It says: \"{{said}}\"",
   "place.title": "Your data is on this PC",
-  "place.text": "Everything is stored only on this PC, not online. For a backup, copy this folder while the app is closed. Matches of the last two years can be loaded again from Riot; teams, drafts, notes, ratings, labels and the ranks of past seasons cannot.",
+  "place.text": "Everything is stored only on this PC, not online. For a backup, use \"Save as a file\" in the settings. Matches of the last two years can be loaded again from Riot; teams, drafts, notes, ratings, labels and the ranks of past seasons cannot.",
   "place.open": "Open folder",
   "storage.title": "Storage folder",
   "storage.what": "Your accounts, matches and the champion pictures are here. The Riot key and the key of your own AI always stay in your Windows profile.",

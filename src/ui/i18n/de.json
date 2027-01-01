@@ -532,7 +532,7 @@
   "ai.stillWriting": "Deine KI schreibt noch. Machst du jetzt weiter, geht ihre Antwort verloren.",
   "ai.said": "Sie sagt: \"{{said}}\"",
   "place.title": "Deine Daten sind auf diesem PC",
-  "place.text": "Alles ist nur auf diesem PC gespeichert, nicht online. Für ein Backup kopierst du diesen Ordner, während die App geschlossen ist. Spiele der letzten zwei Jahre lassen sich bei Riot nochmals laden; Teams, Drafts, Notizen, Bewertungen, Labels und die Ränge vergangener Saisons nicht.",
+  "place.text": "Alles ist nur auf diesem PC gespeichert, nicht online. Für ein Backup nimmst du in den Einstellungen \"Als Datei speichern\". Spiele der letzten zwei Jahre lassen sich bei Riot nochmals laden; Teams, Drafts, Notizen, Bewertungen, Labels und die Ränge vergangener Saisons nicht.",
   "place.open": "Ordner öffnen",
   "storage.title": "Speicherordner",
   "storage.what": "Hier sind deine Accounts, Spiele und die Bilder der Champions. Der Riot-Schlüssel und der Schlüssel deiner eigenen KI bleiben immer in deinem Windows-Profil.",
