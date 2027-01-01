@@ -60,6 +60,8 @@ export function createResultLoad({ store, riot, clock, changed }: Parts) {
   /** What held up the last look for a match, by `keyOf`. */
   const failed = new Map<string, Failure>()
   let looking: string | null = null
+  /** The enemy of the match that is being looked for. spec: SET-028 */
+  let enemyName = ''
   // spec: SET-015
   const loadLog = createLoadLog('results', 'matches')
 
@@ -202,7 +204,9 @@ export function createResultLoad({ store, riot, clock, changed }: Parts) {
         const counted = triesNow(fixture)
         let end: End = { problem: 'offline', asked: false }
         // Not for the tries every minute that cannot ask anything.
-        if (isWanted || failed.get(keyOf(fixture))?.next !== 0) loadLog.begin({ team: await store.numberOf('team', enemy.id) })
+        enemyName = enemy.name
+        const isBegun = (isWanted || failed.get(keyOf(fixture))?.next !== 0) && loadLog.begin({ team: await store.numberOf('team', enemy.id) })
+        if (isBegun) changed()
         try {
           // Without a connection one try is enough for all of them.
           if (!isOffline) end = await look(fixture, own, enemy, counted.tries >= TRIES, signal)
@@ -221,7 +225,7 @@ export function createResultLoad({ store, riot, clock, changed }: Parts) {
         if (end.problem === null) failed.delete(keyOf(fixture))
         else if (end.asked) failed.set(keyOf(fixture), failureOf(fixture, counted, end.problem))
         else failed.set(keyOf(fixture), { ...triesBefore(fixture), problem: end.problem, next: 0 })
-        if (isNews || end.asked) changed()
+        if (isNews || end.asked || isBegun) changed()
       }
     } while (again && !held)
   }
@@ -279,6 +283,8 @@ export function createResultLoad({ store, riot, clock, changed }: Parts) {
     },
 
     isRunning: () => run !== undefined,
+    /** The enemy whose games are being looked for at Riot. spec: SET-028 */
+    fetching: () => (loadLog.isOpen() ? enemyName : null),
 
     /** spec: MATCH-012 — null before the match day, and for a match of which nothing can be looked for. */
     async getResults(fixtureId: string): Promise<RiotResults | null> {

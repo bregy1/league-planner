@@ -75,7 +75,7 @@ export function createLaneLoad({ store, metabot, sync, counterLoad, clock, wante
       const last: Load = { loadedAt: null, patch: null, elo: null, page: null, missing: false, role, ...before, championId, askedAt: lastSentAt }
       // Counts from now on, even if the app is closed before the answer is there.
       await store.laneLeads.save(last, null, clock.now())
-      loadLog.begin()
+      if (loadLog.begin()) changed()
       loadLog.count()
       try {
         const answer = await metabot.lanes(champion.key, { signal })
@@ -181,6 +181,8 @@ export function createLaneLoad({ store, metabot, sync, counterLoad, clock, wante
     },
     isAsking: (championId: number) => opened?.championId === championId,
     isRunning: () => stop !== undefined,
+    /** spec: SET-028.S3 */
+    isFetching: () => loadLog.isOpen(),
     async stop(): Promise<void> {
       stop?.abort()
       await done

@@ -37,6 +37,8 @@ interface Run {
 export function createKillLoad({ store, riot, sync, teamLoad, normalLoad, clock, changed }: Parts) {
   let run: Run | undefined
   let done: Promise<void> = Promise.resolve()
+  /** An account with the match that is being asked for. spec: SET-028 */
+  let inTurn: string[] = []
   /** The last run ended although something was left. */
   let failed = false
   /** spec: SET-024.S2 — no further match is begun. */
@@ -111,7 +113,8 @@ export function createKillLoad({ store, riot, sync, teamLoad, normalLoad, clock,
         await clock.wait(wait, AbortSignal.any([signal, current.wake.signal])).catch(() => {})
         continue
       }
-      loadLog.begin({ courses: wanted.length })
+      inTurn = [next.accountId]
+      if (loadLog.begin({ courses: wanted.length })) changed()
       const goOn = await attempt(current, next.riotId, async () => {
         const { matchId, kills } = readCourse(await riot.course(region, next.riotId, { priority: 'kills', patience: 0, signal }))
         if (matchId !== next.riotId) throw new SourceError('unexpected')
@@ -191,6 +194,8 @@ export function createKillLoad({ store, riot, sync, teamLoad, normalLoad, clock,
     },
 
     isRunning: () => run !== undefined,
+    /** Whose kills are being loaded. None while it waits for everything else. spec: SET-028 */
+    fetching: () => (loadLog.isOpen() && !isWaiting() ? inTurn : []),
     stop,
     /** spec: SET-024.S2 — what is asked for at this moment is asked for again after `resume`. */
     finish(): Promise<void> {
