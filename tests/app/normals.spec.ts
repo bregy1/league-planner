@@ -78,7 +78,7 @@ test('@spec STAT-034.S1 STAT-034.S2 STAT-034.S3 STAT-034.S4 ACC-017.S1 ACC-017.S
   // A place in stead of a win, no lane, no opponent and no gold.
   await expect(cell(page, 0, 'result')).toHaveText('#2')
   await expect(cell(page, 0, 'result').locator('abbr')).toHaveAttribute('title', 'Place 2')
-  for (const column of ['role', 'opponent', 'gold', 'cs', 'vision']) await expect(cell(page, 0, column), column).toHaveText('–')
+  for (const column of ['role', 'opponent', 'gold', 'cs', 'lp']) await expect(cell(page, 0, column), column).toHaveText('–')
   await expect(cell(page, 1, 'result')).toHaveText('W')
   await expect(cell(page, 1, 'opponent').locator('.champion')).toBeVisible()
   const colour = (row: number) => cell(page, row, 'score').locator('.kda').evaluate((element) => getComputedStyle(element).color)

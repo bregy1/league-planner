@@ -120,3 +120,16 @@ it('@spec SCOUT-037 takes nothing from the screens but a player and the accounts
     expect(profileInputs.of.safeParse(bad).success).toBe(false)
   }
 })
+
+it('@spec STAT-045.S10 the games of somebody else show their LP in the same way', async () => {
+  const ash = person('Ash', 1)
+  const counted = (points: number, games: number) => ({ tier: 'GOLD', rank: 'II', leaguePoints: points, wins: games, losses: 0 })
+  ash.rank = counted(45, 80)
+  const [player] = await team([member('Ash')])
+  world.pass(3 * HOUR)
+  world.riot.play([ash], { startedAt: world.now() - HOUR, minutes: 30 })
+  ash.rank = counted(64, 81)
+  await world.refresh.show([], [player!.id])
+  await world.idle()
+  expect((await overview(player!.id)).recent.map(({ lp }) => lp)).toEqual([{ points: 19, games: 1 }, null])
+})

@@ -51,7 +51,7 @@ test('@spec ACC-019.S1 ACC-019.S2 only the accounts that are played are asked ab
   expect(listed()).toBe(lists)
 })
 
-test('@spec STAT-045.S1 STAT-045.S10 ACC-019.S3 each game gets its LP once it is loaded, and an unchanged rank is kept once', async () => {
+test('@spec STAT-045.S1 ACC-019.S3 each game gets its LP once it is loaded, and an unchanged rank is kept once', async () => {
   const birke = world.riot.player('Birke', 'EUW', 'euw1', rank(30, 100))
   played(birke, 90)
   const [id] = await world.add('Birke#EUW')

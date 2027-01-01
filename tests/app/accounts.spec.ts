@@ -519,10 +519,10 @@ test('@spec STAT-005.S1 STAT-005.S2 STAT-005.S3 recent games, 20 at a time', asy
   const rows = recent(page).getByRole('row')
   await expect(rows).toHaveCount(1 + 20)
   expect(await rows.nth(0).getByRole('columnheader').allTextContents()).toEqual(
-    ['Result', 'Champion', 'Opponent', 'Role', 'K / D / A', 'KDA', 'CS/min', 'GD@15', 'Vision/min', 'Queue', 'When'],
+    ['Result', 'Champion', 'Opponent', 'Role', 'K / D / A', 'KDA', 'CS/min', 'GD@15', 'LP', 'Queue', 'When'],
   )
   const cells = await rows.nth(1).getByRole('cell').allTextContents()
-  expect([cells[0], ...cells.slice(2)]).toEqual(['L', '–', '–', '3 / 0 / 4', '7.00', '7.0', '–', '1.50', 'Flex', 'today'])
+  expect([cells[0], ...cells.slice(2)]).toEqual(['L', '–', '–', '3 / 0 / 4', '7.00', '7.0', '–', '–', 'Flex', 'today'])
   const more = page.getByRole('button', { name: 'Show 20 more' })
   await more.click()
   await expect(rows).toHaveCount(1 + 40)
