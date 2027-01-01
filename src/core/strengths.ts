@@ -45,6 +45,8 @@ interface Definition {
   lower?: true
   /** What is usual in the role, for a number that the one of the opponent says nothing about. */
   usual?: ByRole
+  /** From so many games on it is judged, if the number of all the others is not enough. spec: STAT-040.S3 */
+  games?: number
 }
 
 const scaled = (value: number | null, by: number) => (value === null ? null : value * by)
@@ -77,6 +79,8 @@ export const STRENGTHS: Record<StrengthMeasure, Definition> = {
   },
   soloKills: {
     ...{ group: 'lane', points: 10, digits: 1 },
+    // From 20 games only 68% of the statements were confirmed, from 40 it was 81%.
+    games: 40,
     spread: byRole(2.32, null, 2.18, 1.27, null),
     compared: ({ soloKills }) => soloKills,
     usual: byRole(2.42, 1.35, 2.14, 0.89, 0.29),
@@ -118,11 +122,13 @@ export const STRENGTHS: Record<StrengthMeasure, Definition> = {
 export const STRENGTH_MEASURES = Object.keys(STRENGTHS) as StrengthMeasure[]
 
 /**
- * When something is a strength or a weakness. With these numbers 91% of the statements about one half of the games of a player
- * were confirmed by the other half, and 3.5% had the other sign (`notes/2026-12-31-strengths.md`). spec: STAT-040.S3
+ * When something is a strength or a weakness, in a role and on one champion. Of the statements from 20 games in a role 87% were
+ * confirmed by the other games of the same player, and 5.3% had the other sign; from 40 games it was 88% and 3.4%. On one champion
+ * it was 96% and 2.3% (`notes/2026-12-31-strengths.md`). spec: STAT-040.S3, STAT-043
  */
 export const STRENGTH_RULE = {
-  games: 40,
+  /** Of a role, of a champion, and of every measure without a number of its own: see `gamesFor`. */
+  games: 20,
   /** In usual spreads of a single game. */
   distance: 0.15,
   /** So many times as large as its own uncertainty. It is also how far the likely range goes to both sides. */
@@ -132,6 +138,8 @@ export const STRENGTH_RULE = {
   /** Won games and lost games, so that there is something to weigh against each other. As in the test. */
   each: 5,
 }
+/** From so many games on a measure is judged. spec: STAT-040.S3, STAT-040.S5 */
+export const gamesFor = (measure: StrengthMeasure) => STRENGTHS[measure].games ?? STRENGTH_RULE.games
 /** A loser also dies more and farms less, so of the points of a measure at most so many count. A judgement. spec: STAT-041.S1 */
 export const MOST_POINTS = 15
 /** spec: STAT-041 */
@@ -206,8 +214,8 @@ interface Distance {
   win: boolean
 }
 
-/** spec: STAT-040.S3 to STAT-040.S5 */
-function judge(games: Distance[]) {
+/** `enough`: with fewer games there is no verdict. spec: STAT-040.S3 to STAT-040.S5 */
+function judge(games: Distance[], enough: number) {
   const distances = games.map(({ distance }) => distance)
   const distance = average(distances)
   /** Of a single game. With one game nobody knows it. */
@@ -221,7 +229,7 @@ function judge(games: Distance[]) {
     reaches(Math.abs(distance), STRENGTH_RULE.distance) &&
     reaches(Math.abs(distance), STRENGTH_RULE.errors * error) &&
     reaches(level * side, STRENGTH_RULE.level)
-  const verdict: StrengthVerdict = games.length < STRENGTH_RULE.games ? 'few' : !holds ? 'even' : side > 0 ? 'strength' : 'weakness'
+  const verdict: StrengthVerdict = games.length < enough ? 'few' : !holds ? 'even' : side > 0 ? 'strength' : 'weakness'
   return { distance, spread, error, verdict }
 }
 
@@ -247,7 +255,7 @@ function rowOf(measure: StrengthMeasure, role: Role, games: LaneGame[]): Strengt
     // From the rounded values, so that it matches what the player can calculate from the screen.
     return { mine, theirs, gap: rounded(better * (mine - theirs), digits) }
   }
-  const { distance, spread: own, error, verdict } = judge(known)
+  const { distance, spread: own, error, verdict } = judge(known, gamesFor(measure))
   const likely = error === null ? null : STRENGTH_RULE.errors * error
 
   /** spec: STAT-040.S8 */
@@ -362,17 +370,15 @@ export function opponentsMet(games: LaneGame[]): MetOpponents {
 }
 
 /** spec: STAT-043 */
-export const ENOUGH_ON_CHAMPION = 20
 export interface ComparedChampion {
   champion: Champion
   games: number
-  /** In the order of those of the role. With fewer games than the rule needs, each of them says "few". spec: STAT-043.S2 */
+  /** In the order of those of the role. With fewer games than a measure needs, it says "few". spec: STAT-043.S2 */
   measures: StrengthRow[]
 }
-/** The most played first. */
+/** Every champion played in the role, the most played first. */
 export const championsCompared = (games: LaneGame[], role: Role): ComparedChampion[] =>
   groupsOf(games, ({ champion }) => champion.id)
-    .filter(({ length }) => length >= ENOUGH_ON_CHAMPION)
     .sort((a, b) => b.length - a.length)
     .map((some) => ({ champion: some[0]!.champion, games: some.length, measures: compareWithOpponents(some, role) }))
 
@@ -535,10 +541,12 @@ export function busiest(minutes: number[]): [from: number, to: number] | null {
   return [best + 1, best + STRETCH]
 }
 
-/** Nobody has measured how far these usually spread, so it is measured with the own games. spec: STAT-044.S4 */
+/** Nobody has measured how sure a word about these deaths is with fewer games. spec: STAT-044.S4 */
+const ENOUGH_FOR_DEATHS = 40
+/** Nobody has measured how far these usually spread either, so it is measured with the own games. spec: STAT-044.S4 */
 function wordFor(differences: Distance[]): DeathRow['verdict'] {
-  const spread = judge(differences).spread || 1
-  const { verdict } = judge(differences.map(({ distance, win }) => ({ distance: distance / spread, win })))
+  const spread = judge(differences, ENOUGH_FOR_DEATHS).spread || 1
+  const { verdict } = judge(differences.map(({ distance, win }) => ({ distance: distance / spread, win })), ENOUGH_FOR_DEATHS)
   return verdict === 'weakness' ? 'more' : verdict === 'strength' ? 'fewer' : verdict
 }
 

@@ -1,6 +1,6 @@
 import { useId, type CSSProperties, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { acrossChampions, STRENGTH_MEASURES, STRENGTH_RULE, type ComparedChampion, type StrengthMeasure, type StrengthRow, type StrengthsPage } from '../../core/strengths'
+import { acrossChampions, gamesFor, STRENGTH_MEASURES, STRENGTH_RULE, type ComparedChampion, type StrengthMeasure, type StrengthRow, type StrengthsPage } from '../../core/strengths'
 import type { Champion as ChampionData } from '../../core/types'
 import { Champion } from '../Champion'
 import { listed } from '../comparison/chosen'
@@ -17,6 +17,9 @@ interface Props {
   attempt: string
   locale: string
   measure: StrengthMeasure
+  /** Also the champions with too few games for a verdict. spec: STAT-043.S5 */
+  every: boolean
+  onEvery(every: boolean): void
   onMeasure(measure: StrengthMeasure): void
   onChampion(champion: ChampionData): void
 }
@@ -27,11 +30,13 @@ const byMeasure = Object.fromEntries(STRENGTH_MEASURES.map((measure) => [measure
 const COLUMNS: Record<Column, (row: ComparedChampion) => number | string | null> = { name: ({ champion }) => champion.name, games: ({ games }) => games, ...byMeasure }
 
 /** The measures by champion: a habit is there on each of them. spec: STAT-043 */
-export function Compared({ page: { champions, measures, games }, title, words, mark, attempt, locale, measure, onMeasure, onChampion }: Props) {
+export function Compared({ page: { champions, measures, games }, title, words, mark, attempt, locale, measure, every, onEvery, onMeasure, onChampion }: Props) {
   const { t } = useTranslation()
   const heading = useId()
   const total = measures.find((row) => row.measure === measure)!
   const { sorted, by } = useSorting(COLUMNS, { column: 'games', descending: true })
+  const enough = champions.filter((each) => each.games >= STRENGTH_RULE.games)
+  const shown = every ? champions : enough
   const cells = (rows: StrengthRow[]) => rows.map((row) => <Cell key={row.measure} {...{ row, locale }} on={row.measure === measure} />)
   return (
     <section className="panel flush champs compared" aria-labelledby={heading}>
@@ -39,12 +44,22 @@ export function Compared({ page: { champions, measures, games }, title, words, m
         <h2 id={heading}>{title}</h2>
         {mark}
         <span className="hint">{words.rival}</span>
+        {/* spec: STAT-043.S6, STAT-043.S7 */}
+        {enough.length < champions.length && (
+          <div className="choice" role="group" aria-label={t('strengths.champions.which')}>
+            {[false, true].map((each) => (
+              <button key={String(each)} type="button" aria-pressed={every === each} onClick={() => onEvery(each)}>
+                {t(each ? 'strengths.champions.every' : 'strengths.champions.enough', { n: STRENGTH_RULE.games })}
+              </button>
+            ))}
+          </div>
+        )}
       </header>
       <p className="sums">
         <strong>{words.name(measure)}:</strong> <Across {...{ total, champions }} />
       </p>
       {/* spec: STAT-043.S4 */}
-      <Scroll rows={champions.length} label={title} className="sideways">
+      <Scroll rows={shown.length} label={title} className="sideways">
         <table className="matrix">
           <colgroup>
             <col className="champ" />
@@ -65,7 +80,7 @@ export function Compared({ page: { champions, measures, games }, title, words, m
               <td className="number">{wholeNumber(locale, games)}</td>
               {cells(measures)}
             </tr>
-            {sorted(champions).map((each) => (
+            {sorted(shown).map((each) => (
               <tr key={each.champion.id}>
                 <th scope="row">
                   <Champion champion={each.champion} attempt={attempt} onOpen={onChampion} />
@@ -156,7 +171,8 @@ export function Cell({ row, on, first = false, locale }: CellProps) {
 function Across({ total, champions }: { total: StrengthRow } & Pick<StrengthsPage & { kind: 'numbers' }, 'champions'>) {
   const { t, i18n } = useTranslation()
   const { kind, on, notOn, open } = acrossChampions(total, champions)
-  const games = STRENGTH_RULE.games
+  // spec: STAT-043.S8
+  const games = gamesFor(total.measure)
   const list = (some: ChampionData[]) => listed(i18n.language, some.map(({ name }) => name))
   if (kind === 'none') return t('strengths.across.none', { n: games })
   if (kind === 'even') return t('strengths.across.even')

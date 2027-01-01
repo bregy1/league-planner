@@ -48,7 +48,7 @@ const CLEAR = [
   ...laneGames(45, { championId: AHRI, against: { MIDDLE: ZED }, gold: -350 }, { cs10: 60, cs: 185, deaths: 6, vision: 30, solo: 1 }),
   ...laneGames(42, { championId: VIKTOR, against: { MIDDLE: YASUO }, gold: 120 }, { cs10: 62, cs: 188, deaths: 6, vision: 30, solo: 1 }),
   ...laneGames(41, { championId: SYLAS, against: { MIDDLE: LUX }, gold: 40 }, { cs10: 70, deaths: 6, vision: 30, solo: 1 }),
-  ...laneGames(24, { championId: NUNU, against: { MIDDLE: SYNDRA }, gold: -2_400, win: false }, { cs10: 58, deaths: 7, vision: 30, solo: 1 }),
+  ...laneGames(14, { championId: NUNU, against: { MIDDLE: SYNDRA }, gold: -2_400, win: false }, { cs10: 58, deaths: 7, vision: 30, solo: 1 }),
 ]
 
 test('@spec STAT-039.S1 STAT-039.S2 STAT-007.S1 STAT-007.S4 STAT-007.S5 STAT-007.S6 one role at a time, and the filters stay while the app is open', async () => {
@@ -133,7 +133,7 @@ test('@spec STAT-040.S6 STAT-040.S7 STAT-040.S9 STAT-041.S1 STAT-041.S2 STAT-043
 
   // The large one has its number of games, and what changed: of deaths, more of them is a plus there as well.
   const size = (call: Locator) => call.evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize))
-  await expect(first.locator('.largest')).toContainText('152 games')
+  await expect(first.locator('.largest')).toContainText('142 games')
   for (const i of [1, 2]) expect(await size(calls.nth(i))).toBeLessThan(await size(calls.first()))
   await expect(first.getByRole('listitem').filter({ has: page.getByRole('button', { name: /^Deaths: / }) })).toContainText(/Last 30 \+\d\.\d, before \+\d\.\d: no clear change/)
 
@@ -145,7 +145,7 @@ test('@spec STAT-040.S6 STAT-040.S7 STAT-040.S9 STAT-041.S1 STAT-041.S2 STAT-043
   await expect(name).toHaveAttribute('aria-pressed', 'true')
   await expect(name).toBeInViewport()
   const compared = box(page, say('strengths.champions'))
-  await expect(compared).toContainText('Deaths: on every champion with 40 games: Ahri, Viktor, and Sylas')
+  await expect(compared).toContainText('Deaths: on every champion with 20 games: Ahri, Viktor, and Sylas')
   await row(page, 'cs10').getByRole('button').click()
   await expect(compared).toContainText('CS at 10: clear on Ahri and Viktor, not on Sylas')
   await pictures(app, page, 'clear')
@@ -167,21 +167,21 @@ test('@spec STAT-041.S3 nothing stands out', async () => {
 test('@spec STAT-041.S4 STAT-040.S5 STAT-042.S4 too few games, and where there are enough', async () => {
   const { app, page, stop } = await withGames([
     ...laneGames(40, { role: 'BOTTOM', patch: '15.20', startedAt: Date.now() - 300 * DAY }),
-    ...laneGames(41, { role: 'TOP', championId: DARIUS }),
+    ...laneGames(20, { role: 'TOP', championId: DARIUS }),
     ...[ZED, YASUO, LUX].flatMap((enemy) => laneGames(4, { role: 'BOTTOM', against: { BOTTOM: enemy } }, { deaths: 9 })),
   ])
   await open(page)
   await role(page, 'Bot').click()
   const first = box(page, say('strengths.first.few'))
-  await expect(first).toContainText(/28\s*games missing/)
-  await expect(first).toContainText('12 of 40 games as Bot')
+  await expect(first).toContainText(/8\s*games missing/)
+  await expect(first).toContainText('12 of 20 games as Bot')
   await expect(row(page, 'deaths')).toContainText(say('strengths.verdict.few'))
   await expect(row(page, 'deaths')).toContainText('–')
   await expect(box(page, say('strengths.against'))).toContainText(say('strengths.against.none'))
   await pictures(app, page, 'few', [960, 1366])
 
-  await first.getByRole('button', { name: 'Top: 41 games' }).click()
-  await expect(head(page)).toContainText('41 games as Top')
+  await first.getByRole('button', { name: 'Top: 20 games' }).click()
+  await expect(head(page)).toContainText('20 games as Top')
   await role(page, 'Bot').click()
   await first.getByRole('button', { name: 'All stored games: 52' }).click()
   await expect(head(page)).toContainText('52 games as Bot')
@@ -195,7 +195,7 @@ test('@spec STAT-042.S1 STAT-042.S2 STAT-042.S3 who the player struggles against
   await open(page)
   const against = box(page, say('strengths.against'))
   const syndra = against.getByRole('row').filter({ hasText: 'Syndra' })
-  await expect(syndra).toContainText(/0–24-30-1'820/)
+  await expect(syndra).toContainText(/0–14-27-1'5[23]0/)
   await expect(against).toContainText(say('strengths.against.best'))
 
   // Each of the two lists is sorted by what was pressed, and the third click brings the order of the page back. spec: SET-013.S1
@@ -224,13 +224,15 @@ test('@spec STAT-015.S2 STAT-015.S3 STAT-015.S4 STAT-043.S2 STAT-043.S3 STAT-043
   await open(page)
   const compared = box(page, say('strengths.champions'))
   const nunu = compared.getByRole('row').filter({ hasText: 'Nunu & Willump' })
+  await expect(nunu).toHaveCount(0)
+  await compared.getByRole('button', { name: say('strengths.champions.every'), exact: true }).click()
   // Too few games for a verdict, so there is no sign and no colour.
-  await expect(nunu).toContainText('24')
+  await expect(nunu.getByRole('cell').first()).toHaveText('14')
   await expect(nunu).not.toContainText(/▲|▼/)
   const ahri = compared.getByRole('row').filter({ hasText: 'Ahri' })
   await expect(ahri.getByText(say('strengths.verdict.weakness'), { exact: true }).first()).toBeAttached()
   await expect(ahri).toContainText('▼')
-  await expect(compared.getByRole('row').nth(1)).toContainText(/All\s*152/)
+  await expect(compared.getByRole('row').nth(1)).toContainText(/All\s*142/)
 
   // Sorted by what was pressed, with all games first. spec: SET-013.S1
   const names = compared.locator('tbody tr:not(.all) th')
@@ -265,6 +267,122 @@ test('@spec STAT-015.S2 STAT-015.S3 STAT-015.S4 STAT-043.S2 STAT-043.S3 STAT-043
   await expect(page.getByRole('navigation', { name: say('nav.label') }).locator('[aria-current]')).toHaveText(say('nav.strengths'))
   await page.getByRole('button', { name: say('nav.back') }).click()
   await expect(ahri.getByRole('button', { name: 'Ahri' })).toBeFocused()
+  await stop()
+})
+
+test('@spec STAT-043.S2 STAT-043.S5 STAT-043.S6 STAT-043.S7 the champions with few games are shown on request', async () => {
+  const { app, page, stop } = await withGames([
+    ...laneGames(20, { championId: AHRI }, { cs10: 55, deaths: 7 }),
+    ...laneGames(19, { championId: VIKTOR }, { cs10: 55, deaths: 7 }),
+    ...laneGames(1, { championId: SYNDRA }),
+    ...laneGames(8, { championId: LUX, role: 'BOTTOM' }),
+    ...laneGames(5, { championId: YASUO, role: 'BOTTOM' }),
+    ...laneGames(20, { championId: DARIUS, role: 'TOP' }),
+  ])
+  await open(page)
+  const compared = box(page, say('strengths.champions'))
+  const choice = compared.getByRole('group', { name: say('strengths.champions.which'), exact: true })
+  const [enough, every] = [choice.getByRole('button').nth(0), choice.getByRole('button').nth(1)]
+  const names = compared.locator('tbody tr:not(.all) th')
+  const row = (name: string) => compared.getByRole('row').filter({ has: page.getByRole('rowheader', { name, exact: true }) })
+
+  await expect(choice.getByRole('button')).toHaveText(['From 20 games', 'All'])
+  await expect(enough).toHaveAttribute('aria-pressed', 'true')
+  await expect(every).toHaveAttribute('aria-pressed', 'false')
+  await expect(names).toHaveText(['Ahri'])
+  await pictures(app, page, 'champions-enough', [960, 1366])
+
+  // By keyboard, and the line above stays: those with few games say nothing.
+  const line = await compared.locator('.sums').innerText()
+  await every.focus()
+  await page.keyboard.press('Enter')
+  await expect(every).toHaveAttribute('aria-pressed', 'true')
+  await expect(enough).toHaveAttribute('aria-pressed', 'false')
+  await expect(names).toHaveText(['Ahri', 'Viktor', 'Syndra'])
+  await expect(compared.locator('.sums')).toHaveText(line)
+  // The same numbers, with a verdict from 20 games on and without one from 19.
+  await expect(row('Ahri').getByRole('cell').first()).toHaveText('20')
+  await expect(row('Ahri').locator('.clear').first()).toContainText('▼')
+  for (const [name, games] of [['Viktor', '19'], ['Syndra', '1']] as const) {
+    await expect(row(name).getByRole('cell').first()).toHaveText(games)
+    await expect(row(name).locator('.clear')).toHaveCount(0)
+    await expect(row(name)).not.toContainText(/▲|▼/)
+    await expect(row(name).getByRole('cell').nth(1)).toHaveAttribute('title', new RegExp(`${say('strengths.verdict.few')}$`))
+  }
+  await pictures(app, page, 'champions-every', [960, 1366])
+
+  // No champion has enough games: the line says so, and the choice is the one from before.
+  await role(page, 'Bot').click()
+  await expect(head(page)).toContainText('13 games as Bot')
+  await expect(compared.locator('.sums')).toContainText('No champion with 20 games yet')
+  await expect(every).toHaveAttribute('aria-pressed', 'true')
+  await expect(names).toHaveText(['Lux', 'Yasuo'])
+  await enough.click()
+  await expect(names).toHaveCount(0)
+  await expect(compared.locator('tbody tr')).toHaveCount(1)
+  await expect(choice).toBeVisible()
+
+  // Every champion has enough, so the choice would change nothing.
+  await role(page, 'Top').click()
+  await expect(head(page)).toContainText('20 games as Top')
+  await expect(names).toHaveText(['Darius'])
+  await expect(choice).toHaveCount(0)
+
+  // It stays until the page is left, also over a queue without games, which has no box.
+  await role(page, 'Mid').click()
+  await every.click()
+  await queueTab(page, 'Flex').click()
+  await expect(main(page).getByRole('heading', { name: say('stat.empty.filtered.title') })).toBeVisible()
+  await expect(compared).toHaveCount(0)
+  await queueTab(page, 'All').click()
+  await expect(every).toHaveAttribute('aria-pressed', 'true')
+  await expect(names).toHaveText(['Ahri', 'Viktor', 'Syndra'])
+  await openSolo(page, say('nav.overview'))
+  await open(page)
+  await expect(enough).toHaveAttribute('aria-pressed', 'true')
+  await expect(names).toHaveText(['Ahri'])
+
+  await showGerman(page)
+  await page.getByRole('navigation').getByRole('button', { name: 'Stärken', exact: true }).click()
+  const german = main(page).getByRole('group', { name: 'Welche Champions', exact: true }).getByRole('button')
+  await expect(german).toHaveText(['Ab 20 Spielen', 'Alle'])
+  await german.nth(1).click()
+  await pictures(app, page, 'champions-every-de', [960, 1366])
+  await stop()
+})
+
+test('@spec STAT-043.S8 STAT-040.S3 STAT-040.S5 solo kills are judged from 40 games on', async () => {
+  const behind = { cs10: 55, solo: 1 }
+  const { app, page, stop } = await withGames([
+    ...laneGames(41, { championId: AHRI }, behind),
+    ...laneGames(40, { championId: VIKTOR }, behind),
+    ...laneGames(39, { championId: SYLAS }, behind),
+    ...laneGames(39, { championId: LUX, role: 'BOTTOM' }, { ...behind, solo: 0 }),
+  ])
+  await open(page)
+  const compared = box(page, say('strengths.champions'))
+  const line = compared.locator('.sums')
+  const chosen = (name: string) => compared.getByRole('row').filter({ hasText: name }).locator('td.on')
+  await compared.getByRole('button', { name: say('strengths.cs10.short'), exact: true }).click()
+  await expect(line).toHaveText('CS at 10: on every champion with 20 games: Ahri, Viktor, and Sylas')
+  await expect(chosen('Sylas')).toContainText('▼')
+  await compared.getByRole('button', { name: say('strengths.soloKills.short'), exact: true }).click()
+  await expect(line).toHaveText('Solo kills: on every champion with 40 games: Ahri and Viktor')
+  for (const name of ['Ahri', 'Viktor']) await expect(chosen(name)).toContainText('▼')
+  // The number stands there, without a sign and a colour.
+  await expect(chosen('Sylas')).toHaveText(/^-\d\.\d$/)
+  await expect(chosen('Sylas')).not.toHaveClass(/clear|good|bad/)
+  await expect(chosen('Sylas')).toHaveAttribute('title', new RegExp(`${say('strengths.verdict.few')}$`))
+  await pictures(app, page, 'solo', [960, 1366])
+
+  await role(page, 'Bot').click()
+  await expect(head(page)).toContainText('39 games as Bot')
+  await expect(line).toHaveText('Solo kills: No champion with 40 games yet')
+  await expect(row(page, 'soloKills')).toContainText(say('strengths.verdict.few'))
+  await expect(row(page, 'cs10')).toContainText(say('strengths.verdict.weakness'))
+  await expect(box(page, say('strengths.first'))).not.toContainText(say('strengths.soloKills'))
+  await measures(page).getByText(say('strengths.how'), { exact: true }).click()
+  await expect(measures(page)).toContainText('from 20 games on, solo kills from 40, if')
   await stop()
 })
 
@@ -357,7 +475,7 @@ test('@spec STAT-044.S2 a jungler is only solo killed', async () => {
 test('@spec STAT-039.S3 STAT-037.S8 several accounts carry the mark in every box', async () => {
   const { app, page, stop } = await withGames(CLEAR, ['Sturmwolkenahorn', 'Birke', 'Rowan'], { before: early })
   await open(page)
-  await expect(head(page)).toContainText(/3 accounts, 152 games as Mid since/)
+  await expect(head(page)).toContainText(/3 accounts, 142 games as Mid since/)
   const boxes = [say('strengths.first'), say('strengths.title'), say('strengths.against'), say('strengths.champions'), say('strengths.killed')]
   for (const title of boxes) await expect(box(page, title)).toContainText('Combined, 3 accounts')
   await pictures(app, page, 'three', [960, 1366, 1920])
@@ -514,7 +632,7 @@ test('@spec SCOUT-050.S3 games that are still to go through are not called missi
   change(data, `create trigger held_last before insert on match_measure when new.match_id ${last} create trigger held_last_match before update of measured on match when new.id ${last} drop trigger held_match; drop trigger held_measure;`)
   await expect(table).toContainText('45 stored games still to go through', { timeout: 30_000 })
   await expect(table.locator('.sums')).toHaveText(/^Still counting\. So far behind in more than one role: Deaths \(Granitkopf/)
-  await expect(table.locator('td.last').nth(3)).toHaveText('28 games missing')
+  await expect(table.locator('td.last').nth(3)).toHaveText('8 games missing')
   await expect(table.locator('td.last').nth(4)).toHaveText(say('strengths.team.waiting'))
   change(data, 'drop trigger held_last; drop trigger held_last_match')
   await expect(table.locator('.sums')).toHaveText(/^Behind in more than one role: Deaths \(Granitkopf/, { timeout: 30_000 })
@@ -550,7 +668,7 @@ test('@spec SCOUT-050.S1 SCOUT-050.S2 SCOUT-050.S3 SCOUT-050.S4 SCOUT-050.S5 SCO
   expect(line.slice(1).toSorted()).toEqual([`CS at 10 ${two}`, `CS/min after 10 ${two}`, 'Kill participation (Granitkopf and Flechte)'])
   // Too few games: no verdict, and how many are missing.
   await expect(of('Firn').locator('.clear')).toHaveCount(0)
-  await expect(of('Firn')).toContainText('28 games missing')
+  await expect(of('Firn')).toContainText('8 games missing')
   await expect(of('Gemse')).toContainText(say('strengths.team.nothing'))
   await expect(of('Gemse').locator('td', { hasText: '·' }).first()).toHaveAttribute('title', 'Not measured as Support')
   await expect(table.locator('.foot')).toContainText('not measured in this role')

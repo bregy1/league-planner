@@ -109,7 +109,7 @@
   "maths.strengths.f.difference": "du − Lane-Gegner, pro Spiel",
   "maths.strengths.f.swing": "übliche Schwankung eines Spiels in der Rolle",
   "maths.strengths.f.distance": "Abstand",
-  "maths.strengths.f.rule": "ab {{enough}} Spielen und {{distance}}, Bereich ohne 0, in Siegen wie in Niederlagen",
+  "maths.strengths.f.rule": "ab {{enough}} Spielen (Solokills {{solo}}) und {{distance}}, Bereich ohne 0, in Siegen wie in Niederlagen",
   "maths.strengths.f.verdict": "Stärke oder Schwäche",
   "maths.strengths.f.points": "WR-Punkte pro Schwankung, höchstens {{most}}",
   "maths.strengths.f.worth": "Wert",
@@ -404,9 +404,12 @@
   "maths.n.synFew.value": "{{a}} Spiele",
   "maths.n.synDuo": "Unsere Spieler: So viele Spiele braucht jeder ohne den anderen, bevor zwei verglichen werden.",
   "maths.n.synDuo.value": "{{a}} Spiele",
-  "maths.n.strRule": "Stärke oder Schwäche: Spiele · Abstand · Abstand, wenn Siege und Niederlagen gleich viel zählen.",
+  "maths.n.strRule": "Stärke oder Schwäche, auch auf einem Champion in „Deine Champions im Vergleich“: Spiele · Abstand · Abstand, wenn Siege und Niederlagen gleich viel zählen.",
   "maths.n.strRule.value": "{{a}} Spiele · {{b}} · {{c}}",
-  "maths.n.strRule.note": "Rund 4’000 Matches: 91 % dieser Urteile hielten in der anderen Hälfte der Spiele, 3.5 % kehrten sich um.",
+  "maths.n.strRule.note": "Rund 4’000 Matches: 87 % dieser Urteile hielten in den anderen Spielen des Spielers, 5.3 % kehrten sich um. Auf einem Champion 96 % und 2.3 %.",
+  "maths.n.strSolo": "Solokills brauchen mehr Spiele, bis sie eine Stärke oder Schwäche sind.",
+  "maths.n.strSolo.value": "{{a}} Spiele",
+  "maths.n.strSolo.note": "Rund 4’000 Matches: 81 % dieser Urteile hielten, mit der Grenze der anderen nur 68 %.",
   "maths.n.strRange": "So viele Mal die Unsicherheit geht der wahrscheinliche Bereich auf beide Seiten.",
   "maths.n.strRange.value": "× {{a}}",
   "maths.n.strRange.note": "Rund 4’000 Matches, gleicher Test.",
@@ -421,7 +424,5 @@
   "maths.n.strLately": "„Letzte {{a}}“ gegen alle Spiele davor. Besser oder schlechter ab so viel Mal der Unsicherheit.",
   "maths.n.strLately.value": "{{a}} Spiele · × {{b}}",
   "maths.n.strMet": "Gegner: Spiele, bis einer aufgeführt wird · Durchschnittsspiele dazu · Gold bei 15, das so viel wiegt wie 1 WR-Punkt.",
-  "maths.n.strMet.value": "{{a}} · {{b}} · {{c}} Gold",
-  "maths.n.strChampion": "Spiele, bis ein Champion eine eigene Zeile in „Deine Champions im Vergleich“ hat.",
-  "maths.n.strChampion.value": "{{a}} Spiele"
+  "maths.n.strMet.value": "{{a}} · {{b}} · {{c}} Gold"
 }

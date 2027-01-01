@@ -109,7 +109,7 @@
   "maths.strengths.f.difference": "you − lane opponent, per game",
   "maths.strengths.f.swing": "usual swing of one game in the role",
   "maths.strengths.f.distance": "distance",
-  "maths.strengths.f.rule": "from {{enough}} games and {{distance}} on, range without 0, in wins as in losses",
+  "maths.strengths.f.rule": "from {{enough}} games (solo kills {{solo}}) and {{distance}} on, range without 0, in wins as in losses",
   "maths.strengths.f.verdict": "strength or weakness",
   "maths.strengths.f.points": "WR points per swing, at most {{most}}",
   "maths.strengths.f.worth": "worth",
@@ -404,9 +404,12 @@
   "maths.n.synFew.value": "{{a}} games",
   "maths.n.synDuo": "Our players: games each needs without the other before two are compared.",
   "maths.n.synDuo.value": "{{a}} games",
-  "maths.n.strRule": "A strength or weakness: games · distance · distance when wins and losses weigh the same.",
+  "maths.n.strRule": "A strength or weakness, also on one champion in “Your champions compared”: games · distance · distance when wins and losses weigh the same.",
   "maths.n.strRule.value": "{{a}} games · {{b}} · {{c}}",
-  "maths.n.strRule.note": "About 4,000 matches: 91% of these verdicts held in the other half of the games, 3.5% turned.",
+  "maths.n.strRule.note": "About 4,000 matches: 87% of these verdicts held in the other games of the player, 5.3% turned. On one champion 96% and 2.3%.",
+  "maths.n.strSolo": "Solo kills need more games before they are a strength or weakness.",
+  "maths.n.strSolo.value": "{{a}} games",
+  "maths.n.strSolo.note": "About 4,000 matches: 81% of these verdicts held, with the limit of the others only 68%.",
   "maths.n.strRange": "So many times its uncertainty the likely range goes to both sides.",
   "maths.n.strRange.value": "× {{a}}",
   "maths.n.strRange.note": "About 4,000 matches, same test.",
@@ -421,7 +424,5 @@
   "maths.n.strLately": "“Last {{a}}” against all games before. Better or worse from so many times the uncertainty on.",
   "maths.n.strLately.value": "{{a}} games · × {{b}}",
   "maths.n.strMet": "Opponents: games until one is listed · average games added · gold at 15 that weighs as much as 1 WR point.",
-  "maths.n.strMet.value": "{{a}} · {{b}} · {{c}} gold",
-  "maths.n.strChampion": "Games until a champion has its own line in “Your champions compared”.",
-  "maths.n.strChampion.value": "{{a}} games"
+  "maths.n.strMet.value": "{{a}} · {{b}} · {{c}} gold"
 }

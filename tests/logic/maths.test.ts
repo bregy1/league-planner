@@ -11,7 +11,7 @@ import { estimateOf, HALF_LIFE, NEW_DEDUCTION, PULL, startOf } from '../../src/c
 import { FEW_IN_ROLE } from '../../src/core/team'
 import { ENOUGH, FEW, TIE } from '../../src/core/types'
 import { CAN_CARRY, DRAKES, FIRST_DRAKE, LANES_WON } from '../../src/core/winCondition'
-import { AGAINST, ENOUGH_ON_CHAMPION, LATELY, MOST_POINTS, rounded, STRENGTH_RULE, STRENGTHS } from '../../src/core/strengths'
+import { AGAINST, gamesFor, LATELY, MOST_POINTS, rounded, STRENGTH_RULE, STRENGTHS } from '../../src/core/strengths'
 import { DUO_ALONE, FEW_PAIR, LABEL_PAIRS, LABEL_PULL, SURE, SYNERGY_HALF } from '../../src/core/synergy'
 import { TEXTS } from '../../src/ui/i18n'
 
@@ -205,13 +205,13 @@ it('@spec SET-019.S1 every fixed number is the one the app calculates with', () 
   expect(found('synergies', 'synFew')).toEqual([FEW_PAIR])
   expect(found('synergies', 'synDuo')).toEqual([DUO_ALONE])
   expect(found('strengths', 'strRule')).toEqual([STRENGTH_RULE.games, STRENGTH_RULE.distance, STRENGTH_RULE.level])
+  expect(found('strengths', 'strSolo')).toEqual([gamesFor('soloKills')])
   expect(found('strengths', 'strRange')).toEqual([STRENGTH_RULE.errors])
   expect(found('strengths', 'strSwing')).toEqual([STRENGTHS.cs10.spread.MIDDLE])
   expect(found('strengths', 'strPoints')).toEqual([STRENGTHS.cs10.points])
   expect(found('strengths', 'strMost')).toEqual([MOST_POINTS])
   expect(found('strengths', 'strLately')).toEqual([LATELY.games, LATELY.errors])
   expect(found('strengths', 'strMet')).toEqual([AGAINST.games, AGAINST.pull, AGAINST.gold])
-  expect(found('strengths', 'strChampion')).toEqual([ENOUGH_ON_CHAMPION])
 })
 
 it('@spec SET-019.S2 SET-019.S3 a measured number says with how many matches and how sure, and how sure is a word in both languages', () => {

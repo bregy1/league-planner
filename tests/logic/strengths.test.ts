@@ -75,34 +75,47 @@ describe('the measures of a role', () => {
 
 describe('strength, weakness or even', () => {
   it('@spec STAT-040.S3 from 0.15 of the usual spread on', () => {
-    expect(rowOf(games(40, () => cs10(0.15)), 'cs10').verdict).toBe('strength')
-    expect(rowOf(games(40, () => cs10(-0.15)), 'cs10').verdict).toBe('weakness')
-    expect(rowOf(games(40, () => cs10(-0.149)), 'cs10').verdict).toBe('even')
+    expect(rowOf(games(20, () => cs10(0.15)), 'cs10').verdict).toBe('strength')
+    expect(rowOf(games(20, () => cs10(-0.15)), 'cs10').verdict).toBe('weakness')
+    expect(rowOf(games(20, () => cs10(-0.149)), 'cs10').verdict).toBe('even')
   })
 
   it('@spec STAT-040.S3 STAT-040.S4 only when it is 2.5 times as large as its uncertainty', () => {
-    // 40 games that are 0.49 or 0.5 away from their average: the uncertainty is 0.078 or 0.0801.
-    const swinging = (by: number) => games(40, (i) => cs10(-0.2 + (i % 4 < 2 ? by : -by)))
-    expect(rowOf(swinging(0.49), 'cs10').verdict).toBe('weakness')
-    expect(rowOf(swinging(0.5), 'cs10').verdict).toBe('even')
+    // 20 games that are 0.34 or 0.35 away from their average: the uncertainty is 0.078 or 0.0803.
+    const swinging = (by: number) => games(20, (i) => cs10(-0.2 + (i % 4 < 2 ? by : -by)))
+    expect(rowOf(swinging(0.34), 'cs10').verdict).toBe('weakness')
+    expect(rowOf(swinging(0.35), 'cs10').verdict).toBe('even')
   })
 
   it('@spec STAT-040.S3 STAT-040.S4 only when it holds in won and lost games alike', () => {
-    // Far ahead in 30 won games, and behind in 10 lost ones.
-    const won = (lost: number) => games(40, (i) => cs10(i < 30 ? 0.4 : lost), (i) => ({ win: i < 30 }))
+    // Far ahead in 15 won games, and behind in 5 lost ones.
+    const won = (lost: number) => games(20, (i) => cs10(i < 15 ? 0.4 : lost), (i) => ({ win: i < 15 }))
     expect(rowOf(won(-0.15), 'cs10').verdict).toBe('strength')
     expect(rowOf(won(-0.25), 'cs10').verdict).toBe('even')
     // With four lost games nobody knows how it is in lost ones.
-    const four = games(44, () => cs10(0.4), (i) => ({ win: i >= 4 }))
+    const four = games(24, () => cs10(0.4), (i) => ({ win: i >= 4 }))
     expect(rowOf(four, 'cs10').verdict).toBe('even')
-    expect(rowOf(games(44, () => cs10(0.4), (i) => ({ win: i >= 5 })), 'cs10').verdict).toBe('strength')
+    expect(rowOf(games(24, () => cs10(0.4), (i) => ({ win: i >= 5 })), 'cs10').verdict).toBe('strength')
   })
 
-  it('@spec STAT-040.S5 fewer than 40 games with the measure: no verdict and no worth', () => {
-    const list = games(45, (i) => ({ ...cs10(-0.5), ...(i >= 39 && { cs10: null }) }))
-    expect(rowOf(list, 'cs10')).toMatchObject({ games: 39, verdict: 'few', worth: null, change: null })
-    expect(rowOf(list, 'deaths')).toMatchObject({ games: 45, verdict: 'even' })
+  it('@spec STAT-040.S5 fewer than 20 games with the measure: no verdict and no worth', () => {
+    const known = (n: number) => games(25, (i) => ({ ...cs10(-0.5), ...(i >= n && { cs10: null }) }))
+    expect(rowOf(known(19), 'cs10')).toMatchObject({ games: 19, verdict: 'few', worth: null, change: null })
+    expect(rowOf(known(20), 'cs10')).toMatchObject({ games: 20, verdict: 'weakness', worth: -6.1 })
+    expect(rowOf(known(19), 'deaths')).toMatchObject({ games: 25, verdict: 'even' })
     expect(rowOf([], 'cs10')).toMatchObject({ games: 0, mine: null, theirs: null, gap: null, distance: null, range: null, worth: null, verdict: 'few' })
+  })
+
+  it('@spec STAT-040.S3 STAT-040.S5 solo kills are judged from 40 games on, and the others beside them from 20', () => {
+    const behind = (n: number) => games(n, () => ({ ...cs10(-0.5), soloKills: 1 }))
+    for (const n of [20, 39]) {
+      expect(rowOf(behind(n), 'soloKills')).toMatchObject({ games: n, mine: 1, verdict: 'few', worth: null, change: null })
+      expect(rowOf(behind(n), 'cs10').verdict).toBe('weakness')
+    }
+    expect(rowOf(behind(40), 'soloKills')).toMatchObject({ games: 40, verdict: 'weakness', worth: -5.2 })
+    // The number of games in which it is known counts.
+    const known = games(45, (i) => ({ soloKills: i < 39 ? 1 : null }))
+    expect(rowOf(known, 'soloKills')).toMatchObject({ games: 39, verdict: 'few' })
   })
 
   it('@spec STAT-040.S6 both averages, where the difference lies, its likely range and its worth', () => {
@@ -191,6 +204,14 @@ describe('work on this first', () => {
     expect(first(list)).toEqual({ kind: 'weaknesses', measures: ['vision', 'deaths', 'cs10'] })
   })
 
+  it('@spec STAT-041.S1 STAT-040.S5 solo kills are not among them below 40 games', () => {
+    const behind = (n: number) => games(n, () => ({ ...cs10(-0.25), soloKills: 0 }))
+    expect(first(behind(39))).toEqual({ kind: 'weaknesses', measures: ['cs10'] })
+    expect(first(behind(40))).toEqual({ kind: 'weaknesses', measures: ['soloKills', 'cs10'] })
+    // And the lowest one is one of those with enough games.
+    expect(first(games(39, () => ({ ...cs10(-0.1), soloKills: 0 })))).toEqual({ kind: 'none', lowest: 'cs10' })
+  })
+
   it('@spec STAT-041.S3 without a weakness it names the lowest measure that is within luck', () => {
     const list = games(40, () => ({ ...cs10(-0.1), killShare: 0.51, vision: 60 }))
     expect(first(list)).toEqual({ kind: 'none', lowest: 'cs10' })
@@ -198,15 +219,16 @@ describe('work on this first', () => {
 
   it('@spec STAT-041.S4 too few games: how many are missing, and what has enough', () => {
     const roles = [
-      { role: 'TOP' as const, games: 44 },
+      { role: 'TOP' as const, games: 24 },
       { role: 'JUNGLE' as const, games: 60 },
-      { role: 'MIDDLE' as const, games: 31 },
-      { role: 'UTILITY' as const, games: 39 },
+      { role: 'MIDDLE' as const, games: 11 },
+      { role: 'UTILITY' as const, games: 19 },
     ]
-    expect(first(games(31, () => cs10(-1)), { all: 212, roles })).toEqual({ kind: 'few', missing: 9, all: 212, role: { role: 'JUNGLE', games: 60 } })
-    expect(first(games(31), { all: 39, roles: roles.slice(2) })).toEqual({ kind: 'few', missing: 9, all: null, role: null })
-    expect(first(games(39))).toMatchObject({ kind: 'few', missing: 1 })
-    expect(first(games(40)).kind).toBe('none')
+    expect(first(games(11, () => cs10(-1)), { all: 212, roles })).toEqual({ kind: 'few', missing: 9, all: 212, role: { role: 'JUNGLE', games: 60 } })
+    expect(first(games(11), { all: 19, roles: roles.slice(2) })).toEqual({ kind: 'few', missing: 9, all: null, role: null })
+    expect(first(games(11), { all: 20, roles: [{ role: 'TOP', games: 20 }] })).toMatchObject({ all: 20, role: { role: 'TOP', games: 20 } })
+    expect(first(games(19))).toMatchObject({ kind: 'few', missing: 1 })
+    expect(first(games(20)).kind).toBe('none')
   })
 })
 
@@ -260,16 +282,28 @@ describe('what you struggle against', () => {
 })
 
 describe('your champions compared', () => {
-  it('@spec STAT-043.S1 STAT-043.S2 each champion with its own verdict, from 20 games on', () => {
+  it('@spec STAT-043.S1 STAT-043.S2 every champion of the role, with its own verdict from 20 games on', () => {
     const on = (champion: LaneGame['champion'], n: number, distance: number) => games(n, () => cs10(distance), () => ({ champion }))
-    const rows = championsCompared([...on(SYLAS, 41, 0.05), ...on(AHRI, 60, -0.4), ...on(VIKTOR, 45, -0.3), ...on(ZED, 39, -0.9), ...on({ id: 99, name: 'Lux' }, 19, -0.9)], 'MIDDLE')
+    const rows = championsCompared([...on(SYLAS, 21, 0.05), ...on({ id: 99, name: 'Lux' }, 1, -0.9), ...on(AHRI, 60, -0.4), ...on(ZED, 19, -0.9), ...on(VIKTOR, 20, -0.3)], 'MIDDLE')
     expect(rows.map(({ champion, games, measures }) => [champion.name, games, measures.find(({ measure }) => measure === 'cs10')!.verdict])).toEqual([
       ['Ahri', 60, 'weakness'],
-      ['Viktor', 45, 'weakness'],
-      ['Sylas', 41, 'even'],
-      ['Zed', 39, 'few'],
+      ['Sylas', 21, 'even'],
+      ['Viktor', 20, 'weakness'],
+      ['Zed', 19, 'few'],
+      ['Lux', 1, 'few'],
     ])
-    expect(rows[3]!.measures.every(({ verdict, worth }) => verdict === 'few' && worth === null)).toBe(true)
+    expect(rows.slice(3).flatMap(({ measures }) => measures).every(({ verdict, worth }) => verdict === 'few' && worth === null)).toBe(true)
+  })
+
+  it('@spec STAT-043.S8 solo kills on a champion only from 40 games on, and the other measures from 20', () => {
+    const on = (champion: LaneGame['champion'], n: number) => games(n, () => ({ ...cs10(-0.4), soloKills: 1 }), () => ({ champion }))
+    const list = [...on(AHRI, 40), ...on(VIKTOR, 39), ...on(SYLAS, 20)]
+    const rows = championsCompared(list, 'MIDDLE')
+    const verdicts = (of: StrengthMeasure) => rows.map(({ measures }) => measures.find(({ measure }) => measure === of)!.verdict)
+    expect(verdicts('soloKills')).toEqual(['weakness', 'few', 'few'])
+    expect(verdicts('cs10')).toEqual(['weakness', 'weakness', 'weakness'])
+    expect(acrossChampions(rowOf(list, 'soloKills'), rows)).toEqual({ kind: 'known', on: [AHRI], notOn: [], open: [] })
+    expect(acrossChampions(rowOf(list, 'soloKills'), rows.slice(1)).kind).toBe('none')
   })
 
   it('@spec STAT-043.S1 whether it is there on each champion, or comes from a few of them', () => {
@@ -278,10 +312,10 @@ describe('your champions compared', () => {
       const { kind, ...found } = acrossChampions(rowOf(list, 'cs10'), championsCompared(list, 'MIDDLE'))
       return [kind, ...[found.on, found.notOn, found.open].map((champions) => champions.map(({ name }) => name).join())]
     }
-    expect(across([AHRI, 60, -0.4], [VIKTOR, 45, -0.3], [SYLAS, 41, 0.05], [ZED, 39, -0.9])).toEqual(['known', 'Ahri,Viktor', 'Sylas', ''])
-    expect(across([AHRI, 60, 0.4], [SYLAS, 41, 0.05])).toEqual(['known', 'Ahri', 'Sylas', ''])
-    expect(across([AHRI, 60, 0.1], [SYLAS, 41, 0.05])).toEqual(['even', '', '', ''])
-    expect(across([ZED, 39, -0.9], [SYLAS, 21, -0.9])).toEqual(['none', '', '', ''])
+    expect(across([AHRI, 60, -0.4], [VIKTOR, 20, -0.3], [SYLAS, 21, 0.05], [ZED, 19, -0.9])).toEqual(['known', 'Ahri,Viktor', 'Sylas', ''])
+    expect(across([AHRI, 60, 0.4], [SYLAS, 21, 0.05])).toEqual(['known', 'Ahri', 'Sylas', ''])
+    expect(across([AHRI, 60, 0.1], [SYLAS, 21, 0.05])).toEqual(['even', '', '', ''])
+    expect(across([ZED, 19, -0.9], [SYLAS, 11, -0.9])).toEqual(['none', '', '', ''])
     // Far enough away on this champion, but not yet for sure.
     const swinging = games(40, (i) => cs10(i % 4 < 2 ? -2.4 : 2), () => ({ champion: SYLAS }))
     const list = [...games(200, () => cs10(-0.4)), ...swinging]
@@ -393,19 +427,19 @@ describe('the whole team', () => {
     expect(support.measures).toHaveLength(10)
     expect(STRENGTH_MEASURES.filter((_, i) => support.measures[i] === null)).toEqual(['cs10', 'soloKills', 'csLater'])
 
-    const few = row('BOTTOM', 'Quillon', games(28, blind))
-    expect(few).toMatchObject({ games: 28, missing: 12, first: null })
+    const few = row('BOTTOM', 'Quillon', games(8, blind))
+    expect(few).toMatchObject({ games: 8, missing: 12, first: null })
     expect(few.measures.every((each) => each!.verdict === 'few')).toBe(true)
-    expect(teamRowOf('TOP', null, [])).toMatchObject({ player: null, games: 0, missing: 40, waiting: 0, first: null })
+    expect(teamRowOf('TOP', null, [])).toMatchObject({ player: null, games: 0, missing: 20, waiting: 0, first: null })
   })
 
   it('@spec SCOUT-050.S2 what more than one of them is behind in', () => {
     const rows = [
       row('TOP', 'Nightjar', games(40, () => ({ ...blind(), killShare: 0.2, deaths: 9 }))),
       row('JUNGLE', 'Pico', games(40, () => ({ killShare: 0.2, controlWards: 0 }))),
-      row('MIDDLE', 'Halfmoon', games(40, blind)),
+      row('MIDDLE', 'Halfmoon', games(20, blind)),
       // Too few games say nothing.
-      row('BOTTOM', 'Quillon', games(20, blind)),
+      row('BOTTOM', 'Quillon', games(19, blind)),
       row('UTILITY', 'Tuck', games(40, () => ({ vision: 3 }))),
     ]
     expect(sharedWeaknesses(rows)).toEqual([
