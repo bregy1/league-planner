@@ -6,391 +6,344 @@
 <title>Sharing with friends, mockup</title>
 <style>
 @font-face{font-family:'IBM Plex Sans';font-weight:400;src:url('../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2')}
-@font-face{font-family:'IBM Plex Sans';font-weight:500;src:url('../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-500-normal.woff2')}
 @font-face{font-family:'IBM Plex Sans';font-weight:600;src:url('../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2')}
 @font-face{font-family:'IBM Plex Mono';font-weight:500;src:url('../../../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2')}
-/* Shell and values as in the app (spec/design/tokens.md). No text under 12 px. spec: TEAM-001 to TEAM-010 */
+/* Shell and values as in the app (src/ui/style.css). No text under 12 px. spec: TEAM-001 to TEAM-010 */
 :root {
   --ground: #08090d; --frame: #0f1217; --panel: #14181f; --head: #262d39; --raise: #262c36;
   --line: #232a35; --line-strong: #4b5566; --ink: #e9ebee; --ink-dim: #a9b2bf; --ink-mute: #8791a0;
-  --bad: #fc6165; --works: #2cc0a6; --active: #5a2354; --accent: #e07fd3;
-  --us: #1b1735; --us-head: #43348c; --us-ink: #a99bff; --them: #291811; --them-head: #8a3a17; --them-ink: #ff9d6b;
+  --bad: #fc6165; --active: #5a2354; --accent: #e07fd3; --us-ink: #a99bff; --them-ink: #ff9d6b;
   color-scheme: dark; font: 400 13px/1.45 'IBM Plex Sans', sans-serif; color: var(--ink); background: var(--ground);
 }
 * { box-sizing: border-box; }
-body, h1, h2, h3, p, ul, ol { margin: 0; }
-ul, ol { padding: 0; list-style: none; }
-button, input { font: inherit; color: var(--ink); background: var(--raise); border: 1px solid var(--line-strong); border-radius: 3px; min-height: 28px; padding: 0 10px; }
+body, h1, h2, p, ul { margin: 0; }
+ul { padding: 0; list-style: none; }
+button, input, select { font: inherit; color: var(--ink); background: var(--raise); border: 1px solid var(--line-strong); border-radius: 3px; min-height: 28px; padding: 0 10px; }
 button { cursor: pointer; white-space: nowrap; }
 button:hover:enabled { border-color: var(--ink-mute); }
-button:disabled { cursor: default; color: var(--ink-dim); }
+button:disabled { cursor: default; color: var(--ink-dim); border-style: dashed; }
 button.main { background: var(--active); border-color: var(--accent); font-weight: 600; }
-button.main:disabled { background: none; border: 1px dashed var(--line-strong); font-weight: 400; }
+button.main:disabled { background: none; border-color: var(--line-strong); font-weight: 400; }
 button.quiet { background: none; border-color: transparent; color: var(--ink-dim); }
-button.quiet:hover { color: var(--ink); border-color: var(--line-strong); }
+button.quiet:hover { color: var(--ink); }
 button.danger { background: #6b2329; border-color: var(--bad); font-weight: 600; }
-input::placeholder { color: var(--ink-mute); }
-input[type=checkbox] { width: 15px; height: 15px; min-height: 0; margin: 0; accent-color: var(--accent); display: block; }
+input[type=checkbox], input[type=radio] { width: 15px; height: 15px; min-height: 0; margin: 0; accent-color: var(--accent); vertical-align: -2px; }
+input::placeholder { color: var(--ink-dim); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 small, .dim { font-size: 12px; color: var(--ink-dim); }
-code, .mono { font-family: 'IBM Plex Mono', monospace; font-weight: 500; font-size: 12px; }
-b { font-weight: 600; }
+.mono, td.n { font-family: 'IBM Plex Mono', monospace; font-weight: 500; font-size: 12px; }
 
-/* The preview bar and the notes "as today" are light: they are not part of the app. */
-body { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100vh; }
-.preview { padding: 5px 10px 6px; background: #dfe3ea; color: #14181f; border-bottom: 3px double #14181f; font-size: 12px; }
-.preview > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; } .preview > div + div { margin-top: 5px; }
+/* Preview bar and "Please decide" are light: they are not part of the app. */
+body { display: grid; grid-template-rows: auto auto minmax(520px, 1fr); min-height: 100vh; height: 100vh; }
+.preview, .decide { background: #dfe3ea; color: #14181f; font-size: 12px; padding: 4px 10px; }
+.preview > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 2px 0; }
 .preview b { margin-inline-end: 4px; } .preview .pc { margin-inline-start: auto; }
-.preview button { min-height: 24px; padding: 0 7px; font-size: 12px; background: #fff; color: #14181f; border-color: #7a8494; }
-.preview button[aria-pressed=true] { background: #14181f; color: #fff; border-color: #14181f; }
-.preview :focus-visible { outline-color: #7a1f6d; }
-.asis { padding: 7px 10px; border: 1px dashed #dfe3ea; border-radius: 3px; font-size: 12px; color: #dfe3ea; }
-.asis span { display: inline-block; margin-inline-end: 7px; padding: 0 6px; border-radius: 2px; background: #dfe3ea; color: #14181f; font-weight: 600; }
+.preview button { min-height: 24px; padding: 0 7px; font-size: 12px; background: #fff; color: #14181f; border: 1px solid #6a7484; }
+.preview button[aria-pressed=true] { background: #14181f; color: #fff; font-weight: 600; text-decoration: underline; }
+.preview :focus-visible, .decide :focus-visible { outline-color: #7a1f6d; }
+.decide { border-top: 1px solid #6a7484; border-bottom: 3px double #14181f; }
+.decide summary { cursor: pointer; font-weight: 600; }
+.decide form { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 4px 14px; padding: 4px 0 2px; }
+.decide fieldset { margin: 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; gap: 0 12px; align-content: start; }
+.decide legend { padding: 0; font-weight: 600; } .decide input { accent-color: #7a1f6d; }
+.decide em { font-style: normal; font-weight: 600; color: #6c1a61; }
 
 /* The app */
 .app { position: relative; min-height: 0; }
 .app.solo { --active: #14514a; --accent: #2cc0a6; }
 .shell { display: grid; grid-template: 'side page' minmax(0, 1fr) 'status status' auto / 204px minmax(0, 1fr); height: 100%; }
-.side { grid-area: side; display: flex; flex-direction: column; min-height: 0; overflow: auto; padding: 10px 8px; background: var(--frame); border-right: 1px solid var(--line); }
-.side h2 { padding: 8px 8px 3px; font-size: 12px; font-weight: 500; color: var(--ink-mute); }
-.areas { display: grid; flex: none; grid-template-columns: 1fr 1fr; } .areas button { color: var(--ink-dim); background: none; } .areas .on { background: var(--active); border-color: var(--accent); color: var(--ink); }
-.nav { flex: none; display: flex; align-items: center; gap: 8px; min-height: 29px; padding: 0 8px; text-align: start; background: none; border-color: transparent; color: var(--ink-dim); }
-.symbol { flex: none; width: 20px; height: 20px; padding: 1px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; color: var(--page); }
-.nav[aria-current] { font-weight: 600; color: var(--ink); background: var(--page-ground); box-shadow: inset 3px 0 var(--page); }
-.nav[aria-current] .symbol, .top .symbol { color: #0b0d12; background: var(--page); border-radius: 3px; }
-[data-page] { --page: #e07fd3; --page-ground: #4a2045; } [data-page=overview], [data-page=statistics] { --page: #2cc0a6; --page-ground: #0f3b36; } [data-page=settings] { --page: #a9b2bf; --page-ground: #2b323d; }
-[data-page=pool] { --page: #a78bfa; } [data-page=counter] { --page: #f0914d; } [data-page=blind] { --page: #5fcbe0; } [data-page=reality] { --page: #a9d15e; } [data-page=maths] { --page: #d9c58f; }
-.live { flex: none; display: grid; gap: 0 8px; grid-template-columns: 10px minmax(0, 1fr); margin-top: 8px; padding: 6px 8px; border: 1px solid var(--accent); border-radius: 3px; background: var(--active); font-weight: 600; box-shadow: inset 3px 0 var(--accent); } .live::before { content: ''; width: 9px; height: 9px; margin-top: 5px; border-radius: 50%; background: #35d07f; } .live.gone::before { background: var(--bad); border-radius: 0; } .live small { grid-column: 2; font-weight: 400; color: var(--ink); }
-.people { display: grid; gap: 4px; margin-top: auto; padding-top: 8px; } .who { display: grid; grid-template-columns: 15px minmax(0, 1fr); align-items: center; gap: 0 8px; padding: 4px 8px; background: var(--head); border-radius: 3px; } .who small { grid-column: 2; line-height: 1.3; }
+.side { grid-area: side; min-height: 0; overflow: auto; padding: 10px 8px; background: var(--frame); border-right: 1px solid var(--line); }
+.side h2 { padding: 10px 8px 3px; font-size: 12px; font-weight: 400; color: var(--ink-mute); }
+.side li { padding: 4px 8px; color: var(--ink-dim); border-radius: 3px; } .side li[aria-current] { color: var(--ink); font-weight: 600; background: var(--head); box-shadow: inset 3px 0 var(--accent); }
+.page { grid-area: page; overflow: auto; }
 .status { grid-area: status; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 18px; padding: 4px 14px; font-size: 12px; color: var(--ink-dim); background: var(--frame); border-top: 1px solid var(--line); }
-.status button { min-height: 22px; padding: 0 8px; font-size: 12px; } .status .end { display: flex; gap: 8px; margin-inline-start: auto; } .status .symbol { width: 16px; height: 16px; } .status .end button { display: flex; align-items: center; gap: 5px; }
-.status .shared { color: var(--ink); }
-.source::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-inline-end: 6px; border-radius: 50%; border: 1px solid var(--ink-mute); }
-.source.works::before { background: var(--works); border-color: var(--works); } .source.fails::before { background: var(--bad); border-color: var(--bad); border-radius: 0; } .source.rests::before { width: 8px; border-radius: 0; border-width: 0 3px; border-color: #ffc861; }
-.page { grid-area: page; overflow: hidden auto; }
-.top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 44px; padding: 6px 14px; background: linear-gradient(90deg, var(--page-ground), transparent 62%); border-bottom: 2px solid var(--page); }
-.top h1 { font-size: 20px; font-weight: 600; line-height: 1.2; color: var(--page); } .top .symbol { width: 28px; height: 28px; padding: 4px; } .top .end { display: flex; gap: 8px; }
-.body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 12px 14px 20px; }
-.box { background: var(--panel); border-radius: 4px; overflow: hidden; }
-.box > header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 36px; padding: 5px 12px; background: var(--head); } .box > header small { color: #c8ced8; }
+.status button { min-height: 22px; font-size: 12px; }
+.mark::before { content: attr(data-mark); display: inline-block; width: 15px; font-weight: 600; }
+.works::before { color: #2cc0a6; } .fails::before { color: var(--bad); } .rests::before { color: #ffc861; }
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 44px; padding: 6px 14px; border-bottom: 2px solid var(--page); }
+.top h1 { font-size: 20px; color: var(--page); } .settings { --page: #a9b2bf; } .solo-page { --page: #2cc0a6; } .team-page { --page: #e07fd3; }
+.body { display: grid; grid-template-columns: minmax(0, 940px); gap: 10px; padding: 12px 14px 20px; align-content: start; }
+.box { background: var(--panel); border-radius: 4px; }
+.box > header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 36px; padding: 4px 12px; background: var(--head); border-radius: 4px 4px 0 0; }
 h2 { font-size: 14px; font-weight: 600; } .end { margin-inline-start: auto; }
-.in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 11px 12px 13px; } .in > p { max-width: 82ch; }
-.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.steps { counter-reset: n; display: grid; gap: 6px; } .steps li { display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: center; min-height: 28px; } .steps li::before { counter-increment: n; content: counter(n); font: 500 13px 'IBM Plex Mono', monospace; color: var(--accent); }
-.field { display: grid; gap: 4px; } .field label { font-weight: 500; } .field .row > input { flex: 1 1 260px; max-width: 560px; height: 32px; } .field .row > button { min-height: 32px; } input[aria-invalid=true] { border-color: var(--bad); }
-.error { padding: 7px 11px; border: 1px solid var(--bad); border-left-width: 4px; border-radius: 3px; background: #3a1519; }
-.warn { padding: 7px 11px; border: 1px solid #b98a2c; border-left-width: 4px; border-radius: 3px; background: #2f2410; }
-.ok { font-weight: 600; } .ok::before { content: '✓'; margin-inline-end: 7px; color: #6fe39a; }
-.bar { height: 8px; background: var(--raise); border-radius: 2px; overflow: hidden; } .bar i { display: block; height: 100%; background: var(--accent); } .bar.high i { background: #ffc861; }
-.facts { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: center; gap: 7px 12px; } .facts dt { color: var(--ink-dim); } .facts dd { margin: 0; min-height: 20px; } .facts .bar { width: 180px; }
-table { width: 100%; border-collapse: collapse; } th { font-weight: 500; text-align: start; } thead th { font-size: 12px; color: var(--ink-dim); }
-td, th { height: 32px; padding: 2px 8px; border-top: 1px solid var(--line); } td:first-child, th:first-child { padding-inline-start: 12px; } td:last-child, th:last-child { padding-inline-end: 12px; } thead th { border-top: 0; height: 28px; }
-td.n, th.n { text-align: end; } td.n { font-family: 'IBM Plex Mono', monospace; font-weight: 500; } td.act { text-align: end; white-space: nowrap; }
-.role { display: inline-flex; vertical-align: middle; align-items: center; gap: 8px; white-space: nowrap; font-weight: 600; } .role svg { width: 18px; height: 18px; color: var(--us-ink); } .role.them svg { color: var(--them-ink); } .role small { font-weight: 400; }
-.state { white-space: nowrap; } .state i { display: inline-block; width: 17px; font-style: normal; font-weight: 600; } .state.yes i { color: #6fe39a; } .state.no { color: #ff9497; } .state.none { color: var(--ink-dim); }
-.champ { display: inline-flex; vertical-align: middle; align-items: center; gap: 8px; } .champ :is(img, .noimg) { width: 22px; height: 22px; border-radius: 2px; display: block; } img { background: var(--raise); }
-.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
-.word { font-weight: 600; } .word.won { color: #6fe39a; } .word.lost { color: #ff9497; }
-.said:empty { display: none; }
+.in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; padding: 10px 12px 12px; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.error, .warn { padding: 6px 11px; border: 1px solid var(--bad); border-left-width: 4px; border-radius: 3px; background: #3a1519; }
+.warn { border-color: #b98a2c; background: #2f2410; }
+.bar { width: 160px; height: 8px; background: var(--raise); border: 1px solid var(--line-strong); border-radius: 2px; overflow: hidden; } .bar i { display: block; height: 100%; background: var(--accent); }
+.facts { display: grid; grid-template-columns: 116px minmax(0, 1fr); align-items: center; gap: 6px 12px; margin: 0; } .facts dt { color: var(--ink-dim); } .facts dd { margin: 0; }
+table { width: 100%; border-collapse: collapse; } th { font-weight: 600; text-align: start; } thead th { font-size: 12px; font-weight: 400; color: var(--ink-dim); }
+td, th { height: 29px; padding: 2px 8px; border-top: 1px solid var(--line); } td:first-child, th:first-child { padding-inline-start: 12px; } td.n, th.n { text-align: end; } td.act { text-align: end; }
+.role { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; font-weight: 600; vertical-align: middle; } .role svg { flex: none; width: 17px; height: 17px; color: var(--us-ink); } .role.them svg { color: var(--them-ink); } .role small { font-weight: 400; }
+img, .noimg { display: inline-block; width: 22px; height: 22px; border-radius: 2px; background: var(--raise); vertical-align: middle; } .noimg { font-size: 12px; line-height: 22px; text-align: center; color: var(--ink-dim); }
+.champ { display: inline-flex; align-items: center; gap: 7px; }
 
-/* A window over the app */
-.layer { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 12px; background: #04050899; overflow: auto; }
-.window { width: min(480px, 100%); background: var(--panel); border: 1px solid var(--line-strong); border-radius: 5px; box-shadow: 0 12px 40px #000; } .window h2 { padding: 9px 14px; background: var(--head); font-size: 15px; } .window .in { padding: 12px 14px 14px; }
-.code { padding: 10px 12px; border: 1px dashed var(--accent); border-radius: 3px; background: var(--ground); font: 500 20px 'IBM Plex Mono', monospace; user-select: all; }
-.plain li { position: relative; padding: 1px 0 1px 16px; } .plain li::before { content: '•'; position: absolute; left: 3px; color: var(--ink-dim); }
+/* "?" with a short text, on hover and on keyboard focus */
+.q { position: relative; display: inline-grid; place-items: center; width: 17px; height: 17px; border: 1px solid var(--line-strong); border-radius: 50%; font-size: 12px; font-weight: 600; cursor: help; vertical-align: middle; }
+.q:hover::after, .q:focus::after { content: attr(data-tip); position: absolute; z-index: 9; top: 21px; left: -8px; width: max-content; max-width: 270px; padding: 6px 9px; background: #000; border: 1px solid var(--ink-mute); border-radius: 3px; font-weight: 400; color: var(--ink); text-align: start; }
 
 /* First start: no sidebar yet */
-.alone { height: 100%; overflow: auto; display: grid; align-content: center; justify-content: center; grid-template-columns: minmax(0, 900px); gap: 12px; padding: 14px; } .alone h1 { font-size: 21px; font-weight: 600; } .alone .two { align-items: stretch; gap: 14px; } .alone .in { align-content: start; }
+.alone { height: 100%; overflow: auto; display: grid; grid-template-columns: minmax(0, 640px); justify-content: center; align-content: center; gap: 10px; padding: 14px; }
+.alone h1 { font-size: 20px; }
+.players { display: grid; gap: 4px; }
+.players button { display: grid; grid-template-columns: 190px minmax(0, 1fr); align-items: center; gap: 10px; min-height: 36px; text-align: start; white-space: normal; }
 
-/* Outdated, and what others are loading */
-.fresh { padding: 8px 14px; background: #1c222d; border-bottom: 1px solid var(--line-strong); } .fresh svg { width: 15px; height: 15px; margin-inline-end: 7px; vertical-align: -2px; color: #ffc861; }
-.ask { margin: 10px 14px 0; border: 1px solid var(--accent); } .ask.ended { border-color: var(--bad); } .ask .scroll { max-height: 276px; overflow: auto; border-top: 1px solid var(--line); } .ask thead th { position: sticky; top: 0; background: var(--panel); box-shadow: inset 0 -1px var(--line); } .ask td { height: 28px; }
+/* Live draft: two apps next to each other */
+.pair { height: 100%; overflow: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 700px)); justify-content: center; align-content: start; gap: 12px; padding: 12px; }
+.pc-app { border: 1px solid var(--line-strong); border-radius: 5px; background: var(--ground); min-width: 0; }
+.pc-app > header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 10px; background: var(--frame); border-bottom: 1px solid var(--line); border-radius: 5px 5px 0 0; }
+.livetag { padding: 0 7px; border: 1px solid #6fe39a; border-radius: 3px; background: #17573a; font-size: 12px; font-weight: 600; }
+.writer { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 42px; padding: 5px 10px; border: 1px solid #2f7d4b; border-radius: 4px; background: #10231a; } .writer.me { border-color: var(--accent); background: #2b1a30; } .writer.gone { border-color: var(--bad); background: #3a1519; }
+.draft th, .draft td { width: 44%; } .draft td:nth-child(2), .draft th:nth-child(2) { width: 12%; text-align: center; color: var(--ink-dim); } .draft th:last-child, .draft td:last-child { text-align: end; padding-inline-end: 12px; } .draft thead th:first-child { color: var(--us-ink); } .draft thead th:last-child { color: var(--them-ink); }
+.draft td svg { width: 16px; height: 16px; vertical-align: -3px; }
+.notes li { display: grid; grid-template-columns: 70px 40px minmax(0, 1fr); gap: 0 8px; padding: 4px 10px; border-top: 1px solid var(--line); }
+.notes form, .pickform { display: flex; flex-wrap: wrap; gap: 6px; padding: 7px 10px; border-top: 1px solid var(--line); } .notes input { flex: 1; min-width: 0; }
+.was { padding: 0 10px; min-height: 42px; display: flex; align-items: center; }
 
-/* The draft, as in live-match.html */
-.livetag { padding: 0 7px; border-radius: 3px; background: #17573a; color: #d5ffe6; font-size: 12px; font-weight: 600; }
-.writer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-height: 40px; padding: 5px 12px; border: 1px solid #2f7d4b; border-radius: 4px; background: #10231a; } .writer svg { width: 16px; height: 16px; margin-inline-end: 6px; vertical-align: -3px; } .writer b { font-size: 14px; } .writer.me { border-color: var(--accent); background: #2b1a30; } .writer.gone { border-color: var(--bad); background: #3a1519; }
-.draft { display: grid; grid-template-columns: 196px minmax(0, 1fr) 196px; gap: 12px; align-items: start; } .us { --i: var(--us-ink); --b: var(--us); } .them { --i: var(--them-ink); --b: var(--them); }
-.five { display: grid; gap: 5px; } .bans { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; } .bans :is(img, .noimg) { width: 100%; aspect-ratio: 1; border: 1px solid var(--line-strong); border-radius: 3px; filter: grayscale(.7); display: block; }
-.pick { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 0 9px; align-items: center; height: 50px; padding: 5px; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--b); } .pick :is(img, .noimg) { width: 38px; height: 38px; border-radius: 3px; grid-row: span 2; } .pick b { align-self: end; line-height: 1.2; } .pick span:not(.noimg) { align-self: start; font-size: 12px; color: var(--i); white-space: nowrap; } .pick svg { width: 13px; height: 13px; margin-inline-end: 4px; vertical-align: -2px; } .pick.empty { display: flex; } .pick.empty span { align-self: center; } .pick.next { border: 2px solid var(--i); }
-.turn { display: flex; align-items: center; justify-content: center; gap: 14px; min-height: 42px; border: 1px solid var(--i); border-radius: 4px; background: var(--b); } .turn b { font-size: 17px; }
-.mid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
-.notes li { display: grid; grid-template-columns: 74px 44px minmax(0, 1fr); gap: 0 8px; align-items: baseline; padding: 5px 12px; border-top: 1px solid var(--line); } .notes li:first-child { border-top: 0; } .notes form { display: flex; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--line); } .notes input { flex: 1; min-width: 0; }
+/* A window over the app */
+.layer { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 12px; background: #040508b0; }
+.window { width: min(470px, 100%); background: var(--panel); border: 1px solid var(--line-strong); border-radius: 5px; } .window h2 { padding: 9px 14px; background: var(--head); }
 
-.app .noimg { display: grid; place-items: center; border: 1px dashed var(--line-strong); font-size: 12px; line-height: 1; color: var(--ink-dim); background: var(--raise); }
-
-/* Teams */
-.split { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 14px; align-items: start; } .list h2 { margin: 0 0 5px; font-size: 12px; font-weight: 500; color: var(--ink-mute); } .list h2 ~ h2 { margin-top: 12px; }
-.team { padding: 7px 11px; margin-bottom: 4px; border-left: 4px solid var(--c); border-radius: 3px; background: var(--frame); } .team b { display: block; font-size: 14px; } .team.on { background: var(--c); } .team.on small { color: #fff; }
-.team.us, .box.us { --c: var(--us-head); } .team.them, .box.them { --c: var(--them-head); } .box.us > header, .box.them > header { background: var(--c); } .box.them > header h2 { font-size: 18px; } .box.them > header small { color: #fff; }
-.new { box-shadow: inset 3px 0 var(--ink); background: var(--raise); }
-@media (max-width: 1180px) { .draft { grid-template-columns: 146px minmax(0, 1fr) 146px; gap: 8px; } .split { grid-template-columns: 186px minmax(0, 1fr); gap: 10px; } .hide { display: none; } .notes li { grid-template-columns: 64px 40px minmax(0, 1fr); } }
+@media (max-width: 1100px) { .shell { grid-template-columns: 168px minmax(0, 1fr); } .players button { grid-template-columns: 170px minmax(0, 1fr); } .pair { gap: 8px; padding: 8px; } .wide { display: none; } }
 </style>
 </head>
 <body>
-<section class="preview" id="preview" aria-label="Preview, not part of the app"></section>
+<nav class="preview" id="preview" aria-label="Preview, not part of the app"></nav>
+<details class="decide" open>
+  <summary>Please decide (4) <span style="font-weight:400">The drawing follows your choice.</span></summary>
+  <form id="decide">
+    <fieldset><legend>Match day: when is an account outdated?</legend>
+      <label><input type="radio" name="stale" value="1" checked> after 1 hour <em>(recommended)</em></label>
+      <label><input type="radio" name="stale" value="3"> after 3 hours</label>
+      <label><input type="radio" name="stale" value="24"> no difference (24 hours)</label></fieldset>
+    <fieldset><legend>How often do the apps exchange?</legend>
+      <label><input type="radio" name="often" value="yes" checked> start, after loading, "Update", every 10 min while open <em>(recommended)</em></label>
+      <label><input type="radio" name="often" value="no"> only at the start and on "Update"</label></fieldset>
+    <fieldset><legend>Who may write in a live draft?</legend>
+      <label><input type="radio" name="writer" value="any" checked> whoever presses "Write myself" <em>(recommended)</em></label>
+      <label><input type="radio" name="writer" value="captain"> only the captain</label></fieldset>
+    <fieldset><legend>Who may change another player's champion pool?</legend>
+      <label><input type="radio" name="pool" value="own" checked> only the player <em>(recommended)</em></label>
+      <label><input type="radio" name="pool" value="all"> everybody</label></fieldset>
+  </form>
+</details>
 <div class="app" id="app"></div>
 <script>
 'use strict'
 const RN = { TOP: 'Top', JUNGLE: 'Jungle', MIDDLE: 'Mid', BOTTOM: 'Bot', UTILITY: 'Support' }, ROLES = Object.keys(RN)
-const FILES = { LeBlanc: 'Leblanc', 'Lee Sin': 'LeeSin' }, file = (c) => FILES[c] ?? c
-const from = (patch, c) => `https://ddragon.leagueoflegends.com/cdn/${patch}/img/champion/${file(c)}.png`
-const img = (c, alt = '') => `<img alt="${alt}" data-c="${c}" src="${from('16.24.1', c)}" onerror="noPicture(this)">`
-/* First the picture of an older patch, then two letters. */
-function noPicture(e) { if (!e.dataset.again) { e.dataset.again = 1; e.src = from('15.24.1', e.dataset.c) } else e.outerHTML = `<span class="noimg" ${e.alt ? `role="img" aria-label="${e.alt}"` : 'aria-hidden="true"'}>${e.dataset.c.slice(0, 2)}</span>` }
 const svg = (inside) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">${inside}</svg>`, dimmed = 'stroke-opacity=".32"'
 const ICON = {
   TOP: svg(`<path ${dimmed} d="M21 8v13H8"/><path stroke-width="4" d="M3 20V3h17"/>`), MIDDLE: svg(`<path ${dimmed} d="M3 14V3h11M21 10v11H10"/><path stroke-width="4" d="M4 20 20 4"/>`),
   BOTTOM: svg(`<path ${dimmed} d="M3 16V3h13"/><path stroke-width="4" d="M4 21h17V4"/>`), JUNGLE: svg('<path fill="currentColor" stroke="none" transform="scale(.706)" d="M25,3c-2.128,3.3-5.147,6.851-6.966,11.469A42.373,42.373,0,0,1,20,20a27.7,27.7,0,0,1,1-3C21,12.023,22.856,8.277,25,3ZM13,20c-1.488-4.487-4.76-6.966-9-9,3.868,3.136,4.422,7.52,5,12l3.743,3.312C14.215,27.917,16.527,30.451,17,31c4.555-9.445-3.366-20.8-8-28C11.67,9.573,13.717,13.342,13,20Zm8,5a15.271,15.271,0,0,1,0,2l4-4c0.578-4.48,1.132-8.864,5-12C24.712,13.537,22.134,18.854,21,25Z"/>'), UTILITY: svg('<path fill="currentColor" stroke="none" d="M12 2l3 3-3 4-3-4zM1 7h7l3 4-2 3-3-1 1-2zM23 7h-7l-3 4 2 3 3-1-1-2zM12 11l3 9-3 3-3-3z"/>'),
 }
-const PEN = svg('<path d="M4 20l1-5L16 4l4 4L9 19z"/>'), CLOCK = svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/>')
-/* Name and symbol of each page, as in src/ui/PageSymbol.tsx. */
-const PAGES = {
-  overview: ['Profile', '<path d="M3 15a7.5 7.5 0 1 1 14 0M10 13l3.2-4.4"/><circle cx="10" cy="13.4" r="1.5" fill="currentColor"/>'], statistics: ['Statistics', '<path d="M4 16.5v-5M8 16.5V7M12 16.5v-7M16 16.5v-13" stroke-width="2.4"/>'],
-  pool: ['Champion pool', '<rect x="3" y="3" width="6" height="6" rx="1" fill="currentColor"/><rect x="11.5" y="3" width="5.5" height="6" rx="1"/><rect x="3" y="11.5" width="6" height="5.5" rx="1"/><rect x="11.5" y="11.5" width="5.5" height="5.5" rx="1" fill="currentColor"/>'],
-  counter: ['Counter pick', '<path d="M3.5 3.5l10 10M16.5 3.5l-10 10M10.8 15.8l5-5M4.2 10.8l5 5M14 14l2.8 2.8M6 14l-2.8 2.8"/>'], blind: ['Blind pick', '<path d="M2.5 8c2 3 4.6 4.3 7.5 4.3s5.5-1.3 7.5-4.3M4.7 11 3 13.3M8 12.3l-.7 2.9M12 12.3l.7 2.9M15.3 11l1.7 2.3"/>'],
-  reality: ['Reality check', '<path d="M4.5 2.5h11M4.5 17.5h11M6 2.5c0 4 1.5 5.5 4 7.5 2.5-2 4-3.5 4-7.5M6 17.5c0-4 1.5-5.5 4-7.5 2.5 2 4 3.5 4 7.5"/>'],
-  teams: ['Teams', '<circle cx="7.5" cy="6.5" r="3" fill="currentColor"/><path d="M2 16.5c0-3.4 2.3-5.2 5.5-5.2s5.5 1.8 5.5 5.2M13 3.8a3 3 0 0 1 0 5.4M15 11.9c1.9.8 3 2.4 3 4.6"/>'], facts: ['Face-off', '<path d="M2 5l5.5 5L2 15z" fill="currentColor"/><path d="M18 5l-5.5 5 5.5 5zM10 2.5v15"/>'],
-  synergies: ['Synergies', '<circle cx="7.5" cy="10" r="5"/><circle cx="12.5" cy="10" r="5"/>'], matches: ['Matches', '<path d="M6 3h8v5a4 4 0 0 1-8 0z" fill="currentColor"/><path d="M6 4.5H3c0 3 1 4.8 3.4 5M14 4.5h3c0 3-1 4.8-3.4 5M10 12v4M6.5 17h7"/>'],
-  labels: ['Champion labels', '<path d="M2.5 3.5v6l7.8 7.8a1 1 0 0 0 1.4 0l5.6-5.6a1 1 0 0 0 0-1.4L9.5 2.5h-6a1 1 0 0 0-1 1z"/><circle cx="6.5" cy="6.5" r="1.5" fill="currentColor"/>'], maths: ['How it is calculated', '<path d="M15.5 6V3.5h-11L11 10l-6.5 6.5h11V14" stroke-width="2"/>'],
-  settings: ['Settings', '<path d="M3 5h14M3 10h14M3 15h14"/><circle cx="13" cy="5" r="2" fill="currentColor"/><circle cx="6.5" cy="10" r="2" fill="currentColor"/><circle cx="11.5" cy="15" r="2" fill="currentColor"/>'],
-}
-const GROUPS = { solo: [['Analyse', ['overview', 'statistics']], ['Champions', ['pool', 'counter', 'blind']], ['Me', ['reality']]], team: [['Prepare', ['teams', 'facts', 'synergies', 'matches']], ['Library', ['labels', 'maths']]] }
+const FILES = { 'Lee Sin': 'LeeSin' }
+const img = (c) => `<img alt="" data-c="${c}" src="https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/${FILES[c] ?? c}.png" onerror="this.outerHTML='<span class=noimg aria-hidden=true>'+this.dataset.c.slice(0,2)+'</span>'">`
+const champ = (c) => (c ? `<span class="champ">${img(c)}${c}</span>` : '<span class="dim">open</span>')
 
-/* Invented people. */
+/* Invented people. Arve is the captain, Zimtstern is the owner and has a Riot key, Moos has none. */
 const US = { TOP: 'Steinbock', JUNGLE: 'Zimtstern', MIDDLE: 'Halm', BOTTOM: 'Arve', UTILITY: 'Moos' }, THEM = { TOP: 'Granitkopf', JUNGLE: 'Lawine', MIDDLE: 'Quarz', BOTTOM: 'Firn', UTILITY: 'Nebelhorn' }
-const CODE = 'ALP-7K2M-…', OWNER = 'Zimtstern: owner, has a Riot key', FRIEND = 'Moos: a friend with a code, no Riot key'
+const ACCOUNTS = { TOP: ['Steinbock', 'Steinbock 2'], JUNGLE: ['Zimtstern'], MIDDLE: ['Halm'], BOTTOM: ['Arve', 'Arve 2'], UTILITY: ['Moos', 'Moos 2'] }
+const OWNER = "Zimtstern's PC: owner, has a Riot key", FRIEND = "Moos's PC: no Riot key"
 const VIEWS = [
-  ['setup', 'Set up', OWNER, [['empty', 'empty'], ['checking', 'checking'], ['wrong', 'wrong address'], ['offline', 'not reachable'], ['newer', 'newer version'], ['done', 'done'], ['again', 'done, was set up before']]],
-  ['people', 'Running', OWNER, [['run', 'running'], ['code', 'make a code'], ['delete', 'delete a person'], ['confirm', 'confirm it'], ['full', '82% full'], ['friend', 'what a friend sees', FRIEND]]],
-  ['start', 'First start', 'Moos: a friend, app just installed', [['empty', 'empty'], ['wrong', 'wrong code'], ['used', 'used up'], ['blocked', 'blocked'], ['offline', 'not reachable'], ['joined', 'joined']]],
-  ['old', 'Outdated account', FRIEND, [['asked', 'asked just now'], ['before', 'asked before'], ['loading', 'being loaded'], ['none', 'nothing stored yet']]],
-  ['load', 'Load for others', OWNER, [['ask', 'question'], ['choose', 'choose'], ['run', 'running'], ['paused', 'paused'], ['cancelled', 'cancelled'], ['later', 'later'], ['key', 'key ended']]],
-  ['live', 'Live draft', FRIEND, [['watch', 'Arve writes'], ['me', 'I write'], ['gone', 'connection gone']]],
-  ['changes', 'Changes by others', FRIEND, [['team', 'at a team'], ['deleted', 'deleted'], ['nothing', 'nothing deleted']]],
-  ['bar', 'Status bar', FRIEND, [['works', 'working'], ['fails', 'not reachable'], ['hours', 'free hours used up']], 'Look at the bottom line of the app.'],
+  ['start', 'First start', "Moos's PC: app just installed", [['ask', 'Which player?'], ['done', 'chosen'], ['other', 'not in the list'], ['no', 'do not share'], ['offline', 'not reachable']]],
+  ['sharing', 'Settings: Sharing', FRIEND, [['run', 'running'], ['off', 'off'], ['offline', 'not reachable'], ['newer', 'database newer'], ['public', 'public build'], ['full', '82% full', OWNER], ['hours', 'free hours used up']]],
+  ['load', 'Load for others', OWNER, [['ask', 'question'], ['choose', 'choose'], ['run', 'running'], ['paused', 'paused'], ['cancelled', 'cancelled'], ['later', 'later'], ['key', 'key expired']]],
+  ['old', 'Outdated account', FRIEND, [['old', 'outdated'], ['match', 'match today'], ['asked', 'requested'], ['loading', 'being loaded'], ['none', 'nothing stored']]],
+  ['live', 'Live draft', 'Two PCs: Arve (captain) and Moos', [['watch', 'Arve writes'], ['taken', 'Moos took over'], ['gone', 'Moos lost connection']]],
+  ['changes', 'Changes', OWNER, [['list', 'owner'], ['friend', 'friend', FRIEND], ['nothing', 'nothing deleted'], ['confirm', 'delete a person']]],
 ]
-const PEOPLE = () => ({ TOP: ['blocked', '29 Dec', '27 Dec'], JUNGLE: ['owner', '', 'now'], MIDDLE: ['joined', '21 Dec', '5 min ago'], BOTTOM: ['invited', '28 Dec', ''], UTILITY: ['none', '', ''] })
-const WAITING = [['Granitkopf', 'TOP', 'them', 'Halm', '2 h ago', '6 days ago'], ['Granitkopf 2', 'TOP', 'them', 'Halm', '2 h ago', 'never'], ['Lawine', 'JUNGLE', 'them', 'Halm', '2 h ago', '6 days ago'], ['Quarz', 'MIDDLE', 'them', 'Halm', '2 h ago', '6 days ago'], ['Quarz 2', 'MIDDLE', 'them', 'Arve', 'yesterday', '9 days ago'], ['Firn', 'BOTTOM', 'them', 'Arve', 'yesterday', '6 days ago'], ['Firn 2', 'BOTTOM', 'them', 'Arve', 'yesterday', 'never'],
-  ['Steinbock', 'TOP', 'us', 'Steinbock', '3 h ago', '2 days ago'], ['Steinbock 2', 'TOP', 'us', 'Steinbock', '3 h ago', '2 days ago'], ['Halm', 'MIDDLE', 'us', 'Arve', 'yesterday', '3 days ago'], ['Arve', 'BOTTOM', 'us', 'Arve', 'yesterday', '2 days ago'], ['Arve 2', 'BOTTOM', 'us', 'Arve', 'yesterday', '4 days ago'], ['Moos', 'UTILITY', 'us', 'Moos', '1 h ago', '2 days ago'], ['Moos 2', 'UTILITY', 'us', 'Moos', '1 h ago', '2 days ago']]
-const DELETED = () => [['Team Kieselgrau, 5 players', 'Halm', '24 Dec', '23 Jan'], ['Match against Nordlicht, 12 Dec', 'Arve', '30 Dec', '29 Jan'], ['Label rule "Engage into poke"', 'Steinbock', '9 Dec', '8 Jan']]
-const NOTES = () => [['Halm', '20:06', 'Quarz spams Azir, he outscales. Tempo comp or ban.'], ['Steinbock', '20:09', 'Granitkopf blinds Fiora. Poppy is ready.'], ['Arve', '20:12', "Firn on Draven: don't 2v2 before 6."]]
+const WAITING = [['Granitkopf', 'TOP', 'them', 'Halm', 'never'], ['Granitkopf 2', 'TOP', 'them', 'Halm', '6 days'], ['Lawine', 'JUNGLE', 'them', 'Halm', '6 days'], ['Quarz', 'MIDDLE', 'them', 'Halm', '6 days'], ['Quarz 2', 'MIDDLE', 'them', 'Arve', '9 days'], ['Firn', 'BOTTOM', 'them', 'Arve', '6 days'], ['Firn 2', 'BOTTOM', 'them', 'Arve', 'never'],
+  ['Steinbock', 'TOP', 'us', 'Steinbock', '2 days'], ['Steinbock 2', 'TOP', 'us', 'Steinbock', '2 days'], ['Halm', 'MIDDLE', 'us', 'Arve', '3 days'], ['Arve', 'BOTTOM', 'us', 'Arve', '2 days'], ['Arve 2', 'BOTTOM', 'us', 'Arve', '4 days'], ['Moos', 'UTILITY', 'us', 'Moos', '2 days'], ['Moos 2', 'UTILITY', 'us', 'Moos', '2 days']]
+const DECIDE = { stale: '1', often: 'yes', writer: 'any', pool: 'own' }
 const S = {}
 function go(view, state) {
   const v = VIEWS.find(([k]) => k === view) ?? VIEWS[0], s = v[3].find(([k]) => k === state) ?? v[3][0]
-  Object.assign(S, { view: v[0], state: s[0], people: PEOPLE(), deleted: v[0] === 'changes' && s[0] === 'nothing' ? [] : DELETED(), notes: NOTES(), done: new Set(s[0] === 'cancelled' ? [0, 1, 2, 3, 4] : []), sel: new Set(WAITING.keys()), total: WAITING.length, said: '', copied: '', window: null, from: null, paused: false, entry: '', hasCode: false, left: false })
-  if (S.state === 'code') S.window = { kind: 'code', role: 'UTILITY' }
-  if (S.state === 'delete' || S.state === 'confirm') S.window = { kind: S.state, id: 'Nebelhorn#XXXXX' }
-  if (['wrong', 'offline', 'newer', 'checking', 'used', 'blocked'].includes(S.state)) S.entry = S.view === 'start' ? CODE : 'postgresql://…'
+  Object.assign(S, { view: v[0], state: s[0], me: 'UTILITY', sel: new Set(WAITING.keys()), total: WAITING.length, done: s[0] === 'cancelled' ? 5 : 0, dialog: s[0] === 'confirm', said: '', pick: '',
+    notes: [['Halm', '20:06', 'Quarz spams Azir. Tempo comp or ban.'], ['Steinbock', '20:09', 'Granitkopf blinds Fiora. Poppy ready.'], ['Arve', '20:12', "Don't 2v2 Draven before 6."]],
+    deleted: s[0] === 'nothing' ? [] : [['Team Kieselgrau, 5 players', 'Halm', '24 Dec', '23 Jan'], ['Match vs Nordlicht, 12 Dec', 'Arve', '30 Dec', '29 Jan'], ['Label rule "Engage into poke"', 'Steinbock', '9 Dec', '8 Jan']] })
   history.replaceState(null, '', `#${S.view}/${S.state}`)
 }
 
 /* ---------- Small parts ---------- */
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
-const b = (text, data, kind = '', more = '') => `<button type="button" class="${kind}" data-do="${data}" data-k="${data}" ${more}>${text}</button>`
-const sym = (p) => `<svg class="symbol" viewBox="0 0 20 20" aria-hidden="true">${PAGES[p][1]}</svg>`
-const head = (p, more = '') => `<header class="top">${sym(p)}<h1>${PAGES[p][0]}</h1>${more}</header>`
-const player = (r, side = 'us', name = (side === 'us' ? US : THEM)[r]) => `<span class="role ${side}">${ICON[r]}<span>${name} <small>${RN[r]}</small></span></span>`
-const asis = (text) => `<p class="asis"><span>Preview</span>${text}</p>`
-const bar = (percent, text, kind = '') => `<div class="bar ${kind}" role="img" aria-label="${text}"><i style="width:${percent}%"></i></div>`
-const problem = (text) => (text ? `<p class="error" id="problem" role="alert">${text}</p>` : '')
+const b = (text, act, kind = '', more = '') => `<button type="button" class="${kind}" data-do="${act}" data-k="${act}" ${more}>${text}</button>`
+const q = (tip) => `<span class="q" tabindex="0" role="note" data-k="q ${esc(tip.slice(0, 20))}" aria-label="${esc(tip)}" data-tip="${esc(tip)}">?</span>`
+const player = (r, side = 'us', name = (side === 'us' ? US : THEM)[r]) => `<span class="role ${side === 'us' ? '' : 'them'}">${ICON[r]}<span>${name} <small>${RN[r]}</small></span></span>`
+const bar = (percent, text) => `<div class="bar" role="img" aria-label="${text}"><i style="width:${percent}%"></i></div>`
+const mark = (kind, sign, text) => `<span class="mark ${kind}" data-mark="${sign}">${text}</span>`
+const head = (title, kind, more = '') => `<header class="top ${kind}"><h1>${title}</h1>${more}</header>`
+const PRIVATE = `Also never shared: Riot's complete answers, and the public numbers of OP.GG and Lolalytics (every app loads its own).`
+const PUBLIC = `<p><b>Everything shared is as good as public.</b> Never leaves this PC: Riot key, settings, AI analysis, private notes. ${q(PRIVATE)}</p>`
 
-/* ---------- 1 and 2: Settings, Sharing ---------- */
-const settings = (inside, rest = 'Riot key, data folder, sources, log file and the Riot notice follow here, as today.') => `${head('settings')}<div class="body">${inside}${asis(rest)}</div>`
-const PROBLEMS = {
-  wrong: 'Neon does not accept this address. Check that it is complete, or copy it again. Nothing was saved.',
-  offline: 'The database cannot be reached. Check your internet connection and try again. Nothing was saved.',
-  newer: 'This database was set up by a newer version of the app. Update the app on this PC, then try again. Nothing was saved.',
-}
-function addressForm() {
-  const busy = S.state === 'checking', bad = PROBLEMS[S.state]
-  return `<form class="field" data-form="address"><label for="address">Address of the database</label><div class="row"><input id="address" data-k="address" type="password" autocomplete="off" placeholder="postgresql://…" value="${esc(S.entry)}" ${busy ? 'disabled' : ''} aria-describedby="address-hint problem" aria-invalid="${S.state === 'wrong'}"><button class="main" data-k="check" ${busy || !S.entry ? 'disabled' : ''}>${busy ? 'Checking…' : 'Check and set up'}</button></div>${problem(bad)}
-    <p class="dim" id="address-hint">Stays encrypted on this PC and is never shown again. Whoever has it can change and delete everything, so never send it to anybody. Friends get a code.</p></form>`
-}
-function codeForm(button = 'Join') {
-  const bad = { wrong: 'This code is not complete or has a mistake in it. Copy it again from the message you got.', used: 'This code no longer works: it was used already, or there is a newer one. Ask the person who sent it for a new code.', blocked: 'Your access is blocked. Only the person who invited you can open it again.', offline: 'The shared database cannot be reached. Check your internet connection and try again. Your code stays valid.' }[S.state]
-  return `<form class="field" data-form="code"><label for="code">Your code</label><div class="row"><input id="code" class="mono" data-k="code" autocomplete="off" spellcheck="false" placeholder="ALP-…" value="${esc(S.entry)}" aria-describedby="problem" aria-invalid="${Boolean(bad) && S.state !== 'offline'}"><button class="main" data-k="join" ${S.entry ? '' : 'disabled'}>${button}</button></div>${problem(bad)}</form>`
-}
-function setup() {
-  if (S.state === 'done' || S.state === 'again') return settings(`<section class="box"><header><h2>Sharing</h2><small class="end">working</small></header><div class="in">
-    <p class="ok" role="status">${S.state === 'done' ? 'The shared database is ready.' : 'This database was set up before. Nothing in it was changed, and you are its owner.'}</p>
-    <div><div class="row"><span>Uploading your matches: <b class="mono">1,180</b> of <b class="mono">5,012</b>, ${S.paused ? 'paused' : 'about 3 min left'}</span>${b(S.paused ? 'Go on' : 'Pause', 'pause')}</div><div style="max-width:420px;margin:7px 0 4px">${bar(24, '24% uploaded')}</div><small>Runs in the background and goes on after a restart.</small></div>
-    <div class="row">${b('Invite your team', 'go people run', 'main')}</div></div></section>`)
-  if (S.hasCode) return settings(`<section class="box"><header><h2>Sharing</h2><span class="end">${b('Back', 'hascode', 'quiet')}</span></header><div class="in"><p>Somebody set up the shared database already and sent you a code.</p>${codeForm()}</div></section>`)
-  return settings(`<section class="box"><header><h2>Sharing</h2><small>off</small><span class="end">${b('I have a code', 'hascode')}</span></header><div class="in">
-    <p>All five of you see the same teams, drafts and numbers. These are kept in one shared database on the internet, which belongs to you and costs nothing. Your Riot key and your private notes stay on this PC.</p>
-    <ol class="steps"><li><span class="row"><span>Open a free account at Neon, the company that keeps the database. No credit card.</span>${b("Open Neon's page", 'neon')}</span></li><li><span>There, press "Connect" and copy the address. It starts with <code>postgresql://</code></span></li><li><span>Paste it here.</span></li></ol>
-    ${addressForm()}<p class="said" role="status">${S.said}</p></div></section>`)
-}
-const STATES = { none: () => ['none', '–', 'not invited'], owner: () => ['yes', '★', 'owner, you'], invited: (d) => ['', '…', `invited since ${d}`], joined: (d) => ['yes', '✓', `joined on ${d}`], blocked: (d) => ['no', '×', `blocked since ${d}`] }
-function people() {
-  if (S.state === 'friend') return settings(S.left
-    ? `<section class="box"><header><h2>Sharing</h2><small>off</small></header><div class="in"><p role="status">You left. What is stored on this PC stays. To come back you need a new code.</p>${codeForm()}</div></section>`
-    : `<section class="box"><header><h2>Sharing</h2><small class="end">working</small></header><div class="in"><dl class="facts" style="margin:0"><dt>You are</dt><dd>${player('UTILITY')}, joined on 30 Dec</dd><dt>Last exchange</dt><dd>2 min ago</dd></dl><div class="row">${b('Leave', 'leave')}</div></div></section>${deletedBox()}`)
-  const full = S.state === 'full', rows = ROLES.map((r) => {
-    const [state, day, seen] = S.people[r], [kind, mark, text] = STATES[state](day)
-    const act = { none: b('Make a code', `code ${r}`), invited: b('New code', `code ${r}`), joined: `${b('New code', `renew ${r}`, 'quiet')} ${b('Block', `block ${r}`)}`, blocked: b('Unblock', `unblock ${r}`), owner: '' }[state]
-    return `<tr><th scope="row">${player(r)}</th><td><span class="state ${kind}"><i aria-hidden="true">${mark}</i>${text}</span></td><td>${seen || '<span class="dim">never</span>'}</td><td class="act">${act}</td></tr>`
-  }).join('')
-  return settings(`${full ? '<p class="warn" role="alert"><b>The shared database is 82% full.</b> There is room for about 80,000 more matches. After that, new matches stay on the PC that loaded them.</p>' : ''}
-  <section class="box"><header><h2>Sharing</h2><small class="end">working</small></header><div class="in"><dl class="facts" style="margin:0"><dt>Storage</dt><dd class="row">${full ? bar(82, '82% full', 'high') : bar(3, '3% full')}<span><b>${full ? '82%' : '3%'}</b> full, ${full ? '820' : '31'} MB of 1 GB, ${full ? '356,000' : '13,400'} matches</span></dd><dt>Last exchange</dt><dd>2 min ago</dd><dt>Address</dt><dd class="row"><span>saved, not shown</span>${b('Replace', 'replace')}</dd></dl></div></section>
-  <section class="box us"><header><h2>Our team</h2></header><table><thead><tr><th>Player</th><th>State</th><th>Last seen</th><th></th></tr></thead><tbody>${rows}</tbody></table></section>
-  <p class="said" role="status">${S.said}</p>
-  <section class="box"><header><h2>Delete a person's data</h2></header><div class="in row" style="display:flex"><span>If somebody does not want to be stored here. Works for players of any team.</span>${b('Choose the account', 'delete')}</div></section>`, 'The list of what was deleted (see 7), Riot key, data folder, sources, log file and the Riot notice follow here.')
-}
-function deletedBox() {
-  return `<section class="box"><header><h2>Deleted in the last 30 days</h2><small>by anybody of us</small></header>${S.deleted.length ? `<table><thead><tr><th>What</th><th>Deleted by</th><th>Gone for good on</th><th></th></tr></thead><tbody>${S.deleted.map(([what, by, day, until], i) => `<tr><th scope="row">${esc(what)}</th><td>${by}, ${day}</td><td>${until}</td><td class="act">${b('Bring back', `back ${i}`)}</td></tr>`).join('')}</tbody></table>` : '<div class="in">Nothing was deleted.</div>'}</section>${S.said ? `<p class="ok" role="status">${S.said}</p>` : ''}`
-}
-
-/* ---------- 3: First start ---------- */
+/* ---------- 1 First start ---------- */
 function start() {
-  if (S.state === 'joined') return `<main class="alone"><section class="box"><header><h2>Welcome, you are in</h2></header><div class="in"><p>You are ${player('UTILITY')}. These are your accounts:</p></div>
-    <table><thead><tr><th>Account</th><th>Rank</th><th class="n">Matches</th></tr></thead><tbody><tr><th scope="row">Moos#XXXXX</th><td>Diamond II</td><td class="n">1,204</td></tr><tr><th scope="row">Moos 2#XXXXX</th><td>Emerald I</td><td class="n">311</td></tr></tbody></table>
-    <div class="in"><div><p>Your matches and those of the teams are coming: <b class="mono">2,150</b> of <b class="mono">13,400</b>, about 2 min left</p><div style="margin:7px 0 4px">${bar(16, '16% arrived')}</div><small>You can start already, the rest comes in the background.</small></div><div class="row">${b('Open my profile', 'go old asked', 'main')}</div></div></section></main>`
-  return `<main class="alone"><h1>How do you want to start?</h1><div class="two">
-    <section class="box"><header><h2>I have a code</h2></header><div class="in"><p>Somebody of your team sent you a code. You need no account and no Riot key.</p>${codeForm()}</div></section>
-    <section class="box"><header><h2>I have a Riot key</h2></header><div class="in"><p>The app then reads your matches directly from Riot.</p><ol class="steps"><li><span>Open Riot's developer page and sign in.</span></li><li><span>Copy the key shown there and paste it below.</span></li></ol><div>${b("Open Riot's developer page", 'riot')}</div>
-      <div class="field"><label for="key">Riot key</label><div class="row"><input id="key" data-k="key" type="password" autocomplete="off" style="flex-basis:180px"><button class="main" disabled>Check and save</button></div><small>Stored encrypted on this PC and sent only to Riot.</small></div></div></section></div></main>`
-}
-
-/* ---------- 4: An outdated account ---------- */
-function old() {
-  const wait = 'waits for somebody with a key.', none = S.state === 'none'
-  const line = { asked: `<b>Checked 2 days ago.</b> Update asked for, ${wait}`, before: `<b>Checked 2 days ago.</b> Arve asked for an update 3 h ago, it ${wait}`, loading: '<b>Checked 2 days ago.</b> Zimtstern loads the update now. New games appear here by themselves.', none: `<b>Nothing stored yet.</b> Update asked for, ${wait}` }[S.state]
-  const played = [['Nautilus', 55, 56], ['Thresh', 47, 49], ['Lulu', 25, 56], ['Rell', 19, 53], ['Nami', 14, 50]], games = [['Nautilus', 1, '2 / 4 / 17'], ['Thresh', 0, '1 / 7 / 9'], ['Nautilus', 1, '3 / 2 / 21'], ['Lulu', 1, '0 / 3 / 16'], ['Rell', 0, '1 / 6 / 8']]
-  return `${head('overview', none ? '' : '<span>Moos <span class="dim">Diamond II, 41 LP</span></span>')}<p class="fresh" role="status">${CLOCK}${line}</p><div class="body">${none ? '<section class="box"><div class="in">Your games show up here as soon as they are loaded.</div></section>' : `<div class="two"><section class="box"><header><h2>Most played</h2></header><table><thead><tr><th>Champion</th><th class="n">Games</th><th class="n">WR</th></tr></thead><tbody>${played.map(([c, g, w]) => `<tr><th scope="row"><span class="champ">${img(c)}${c}</span></th><td class="n">${g}</td><td class="n">${w}%</td></tr>`).join('')}</tbody></table></section>
-  <section class="box"><header><h2>Recent games</h2></header><table><thead><tr><th>Result</th><th>Champion</th><th class="n">K / D / A</th><th class="n">When</th></tr></thead><tbody>${games.map(([c, won, kda]) => `<tr><td><span class="word ${won ? 'won">Win' : 'lost">Loss'}</span></td><td><span class="champ">${img(c)}${c}</span></td><td class="n">${kda}</td><td class="n">2 days</td></tr>`).join('')}</tbody></table></section></div>`}${none ? '' : asis('The rest of the profile, as today.')}</div>`
-}
-
-/* ---------- 5: Load for the others ---------- */
-const waiting = () => [...WAITING.keys()].filter((i) => !S.done.has(i)), minutes = (n) => Math.max(1, Math.round((n * 25) / 60)), accounts = (n) => `${n} account${n === 1 ? '' : 's'}`
-function load() {
-  const n = S.sel.size, all = waiting().length
-  const box = {
-    ask: () => `<section class="box ask"><div class="in"><h2>${accounts(all)} wait for an update, about ${minutes(all)} minutes</h2><p>Your friends asked for them. Your own accounts come first, and you can go on working meanwhile.</p><div class="row">${b('Load all', 'load all', 'main')}${b('Choose', 'state choose')}${b('Later', 'state later', 'quiet')}</div></div></section>`,
-    choose: () => `<section class="box ask"><header><h2>Which accounts?</h2><span class="end row">${b('Back', 'state ask', 'quiet')}${b(n ? `Load ${n}, about ${minutes(n)} min` : 'Load', 'load some', 'main', n ? '' : 'disabled')}</span></header><div class="scroll"><table><thead><tr><th style="width:32px"><input type="checkbox" data-pick="all" data-k="pick all" aria-label="All accounts" ${n === all ? 'checked' : ''}></th><th>Account</th><th>Team</th><th>Asked by</th><th>Last checked</th></tr></thead><tbody>
-      ${waiting().map((i) => [...WAITING[i], i]).map(([name, r, side, by, when, age, i]) => `<tr><td><input type="checkbox" id="w${i}" data-pick="${i}" data-k="pick ${i}" ${S.sel.has(i) ? 'checked' : ''}></td><th scope="row"><label for="w${i}">${player(r, side, name)}</label></th><td>${side === 'us' ? 'Our team' : 'Alpenfalken'}</td><td>${by}, ${when}</td><td>${age}</td></tr>`).join('')}<tr><td></td><th scope="row">${player('UTILITY', 'them')}</th><td>Alpenfalken</td><td colspan="2">Halm loads it right now</td></tr></tbody></table></div></section>`,
-    run: () => running(S.total > 5 ? `about ${minutes(S.total - 5)} min left` : 'less than 1 min left', b('Pause', 'state paused') + b('Cancel', 'state cancelled', 'quiet')),
-    paused: () => running('paused', b('Go on', 'state run', 'main') + b('Cancel', 'state cancelled', 'quiet')),
-    cancelled: () => `<section class="box ask"><div class="in row" style="display:flex"><span role="status">Cancelled. ${S.done.size} accounts are updated, ${all} still wait.</span><span class="end row">${b('OK', 'state later')}</span></div></section>`,
-    later: () => '',
-    key: () => `<section class="box ask ended"><div class="in"><h2 role="alert">Your Riot key has ended</h2><p>${accounts(all)} wait for an update. Enter a new key first, then you can load them.</p><form class="field" data-form="key"><label for="newkey">Riot key</label><div class="row"><input id="newkey" data-k="newkey" type="password" autocomplete="off"><button class="main" disabled>Check and save</button>${b("Open Riot's developer page", 'riot')}</div></form></div></section>`,
+  const keyForm = (why) => `<h1>Start with a Riot key</h1><p>${why}</p><section class="box"><div class="in"><label for="key">Riot key</label><div class="row"><input id="key" type="password" autocomplete="off" style="flex:1"><button type="button" class="main" disabled>Check and save</button></div><div class="row">${b('Back to the players', 'go start ask', 'quiet')}</div></div></section>`
+  const inside = {
+    ask: () => `<h1>Which player are you?</h1><p class="dim">Our team is in the shared database.</p><ul class="players" aria-label="Players of our team">${ROLES.map((r) => `<li>${b(`${player(r)}<span class="dim">${ACCOUNTS[r].map((a) => `${a}#XXXXX`).join(', ')}</span>`, `choose ${r}`, '', 'style="width:100%"')}</li>`).join('')}</ul>
+      <div class="row">${b('Not in the list', 'go start other')}${b('Do not share', 'go start no', 'quiet')}</div>${PUBLIC}`,
+    done: () => `<h1>${US[S.me]}, your profile is there</h1><section class="box"><header>${player(S.me)}</header><table><thead><tr><th>Account</th><th class="n">Matches</th></tr></thead><tbody>${ACCOUNTS[S.me].map((a, i) => `<tr><th scope="row">${a}#XXXXX</th><td class="n">${i ? 311 : '1,204'}</td></tr>`).join('')}</tbody></table>
+      <div class="in"><div class="row">${bar(16, '16% arrived')}<span>Matches arriving: <span class="mono">2,150 / 13,400</span>, about 2 min</span></div><div class="row">${b('Open my profile', 'go old old', 'main')}<small>Wrong player? Change it in Settings, Sharing.</small></div></div></section>`,
+    other: () => keyForm('You are not one of the five. The app starts as usual.'),
+    no: () => keyForm('<b>Sharing is off:</b> nothing is written or read. Switch it on in Settings, Sharing.'),
+    offline: () => `<h1>Shared database not reachable</h1><p class="error" role="alert">The players of our team cannot be read. Check the internet connection.</p><div class="row">${b('Try again', 'go start ask', 'main')}${b('Start with a Riot key', 'go start other')}</div>${PUBLIC}`,
   }[S.state]()
-  return box + (box ? '<div style="height:10px"></div>' : '') + teams(false)
+  return `<main class="alone">${inside}</main>`
 }
-const running = (left, buttons) => { const all = S.total; return `<section class="box ask"><div class="in"><div class="row"><h2>Loading for your friends: ${Math.min(5, all - 1)} of ${accounts(all)}</h2><span>${left}</span><span class="end row">${buttons}</span></div>${bar((Math.min(5, all - 1) / all) * 100, 'loaded so far')}</div></section>` }
 
-/* ---------- 6: Live draft ---------- */
-const PICKS = { us: { JUNGLE: 'Sejuani', MIDDLE: 'Ahri', BOTTOM: 'Jinx' }, them: { TOP: 'Fiora', JUNGLE: 'Lee Sin', BOTTOM: 'Draven' } }, BANS = { us: ['Camille', 'Nidalee', 'Kalista', 'LeBlanc', 'Caitlyn'], them: ['Orianna', 'Viego', 'Thresh', 'Aatrox', 'Ezreal'] }
+/* ---------- 2 Settings, Sharing ---------- */
+function sharing() {
+  const s = S.state, owner = s === 'full', me = owner ? 'JUNGLE' : S.me
+  const rest = '<p class="dim">Riot key, data folder, sources and log file follow here, as today.</p>'
+  const wrap = (box) => `${head('Settings', 'settings')}<div class="body">${box}${rest}</div>`
+  if (s === 'public') return wrap(`<section class="box"><header><h2>Sharing</h2><span class="end">${mark('', '○', 'not in this app')}</span></header><div class="in"><p>Built from the public code: no login inside, so this app works alone.</p></div></section>`)
+  const on = s !== 'off'
+  const note = { offline: '<p class="error" role="alert"><b>Not reachable since 11:20.</b> You work with the copy on this PC. Changes are sent later.</p>', newer: '<p class="error" role="alert"><b>Update the app first.</b> The database is from a newer version. Nothing is written.</p>', full: '<p class="warn" role="alert"><b>82% full.</b> Room for about 80,000 more matches. After that new matches stay on the PC that loaded them.</p>', hours: '<p class="warn" role="alert"><b>Free hours of December used up.</b> Until 1 Jan every app works alone, with no live draft. Nothing is lost.</p>' }[s] ?? ''
+  const state = { run: ['works', '✓', 'running'], full: ['works', '✓', 'running'], off: ['', '○', 'off'], offline: ['fails', '×', 'not reachable'], newer: ['fails', '!', 'update needed'], hours: ['rests', '‖', 'paused until 1 Jan'] }[s]
+  const last = { run: '2 min ago', full: '2 min ago', offline: '31 Dec, 11:20', newer: '29 Dec', hours: '31 Dec, 11:20' }[s]
+  const members = [['TOP', '3 h ago'], ['JUNGLE', '1 h ago'], ['MIDDLE', '5 min ago'], ['BOTTOM', ''], ['UTILITY', '2 min ago']]
+  const full = s === 'full' ? 82 : 3
+  return wrap(`<section class="box"><header><h2>Sharing</h2><label><input type="checkbox" data-k="toggle" id="toggle" ${on ? 'checked' : ''}> On</label><span class="end">${mark(...state)}</span></header>
+    <div class="in">${note}${on ? `<dl class="facts"><dt><label for="who">I am</label></dt><dd><select id="who" data-k="who">${ROLES.map((r) => `<option value="${r}" ${r === me ? 'selected' : ''}>${US[r]} (${RN[r]})</option>`).join('')}</select></dd>
+      <dt>Last exchange</dt><dd class="row"><span role="status">${S.said || last}</span>${b(s === 'offline' ? 'Try again' : 'Exchange now', 'exchange', '', ['newer', 'hours'].includes(s) ? 'disabled' : '')}</dd>
+      <dt>Exchanges</dt><dd>${DECIDE.often === 'yes' ? 'At the start, after loading, on "Update", every 10 min while open' : 'At the start and on "Update"'} ${q('During a live draft every 2 seconds.')}</dd>
+      <dt>Database</dt><dd class="row">${bar(full, `${full}% full`)}<span>${full}% full, ${full === 82 ? '820' : '31'} MB of 1 GB</span></dd></dl>` : '<p>Nothing is written or read. The copy on this PC stays.</p>'}</div>
+    ${on ? `<table><thead><tr><th>Our team</th><th>State</th><th>Last exchange</th></tr></thead><tbody>${members.map(([r, seen]) => { const mine = r === me; return `<tr><th scope="row">${player(r)}</th><td>${seen || mine ? mark('works', '✓', mine ? 'in, you' : 'in') : mark('', '○', 'not yet')}</td><td>${mine ? (S.said || last) : seen || '<span class="dim">never</span>'}</td></tr>` }).join('')}</tbody></table>` : ''}</section>`)
+}
+
+/* ---------- 3 Load for the others ---------- */
+const waiting = () => [...WAITING.keys()].slice(S.done), minutes = (n) => Math.max(1, Math.round((n * 25) / 60)), accounts = (n) => `${n} account${n === 1 ? '' : 's'}`
+function load() {
+  const all = waiting(), n = [...S.sel].filter((i) => all.includes(i)).length
+  const forWhom = [['them', 'Alpenfalken'], ['us', 'our team']].map(([side, name]) => { const list = all.filter((i) => WAITING[i][2] === side); return list.length ? `${list.length} of ${name} (asked by ${[...new Set(list.map((i) => WAITING[i][3]))].join(', ')})` : '' }).filter(Boolean).join(', ')
+  const got = Math.min(5, S.total - 1)
+  const running = (left, buttons) => `<div class="in"><div class="row"><h2>Loading: ${got} of ${accounts(S.total)}</h2><span role="status">${left}</span><span class="end row">${buttons}</span></div>${bar((got / S.total) * 100, 'loaded so far')}<small>Goes on where it stopped after a restart.</small></div>`
+  const box = {
+    ask: () => `<div class="in"><h2>${accounts(all.length)} wait for an update, about ${minutes(all.length)} min</h2><p>${forWhom}. Your own accounts come first.</p><div class="row">${b('Load all', 'load all', 'main')}${b('Choose', 'state choose')}${b('Later', 'state later', 'quiet')}</div></div>`,
+    choose: () => `<header><h2>Which accounts?</h2><span class="end row">${b('Back', 'state ask', 'quiet')}${b(n ? `Load ${n}, about ${minutes(n)} min` : 'Load', 'load some', 'main', n ? '' : 'disabled')}</span></header><table><thead><tr><th><input type="checkbox" data-pick="all" data-k="pick all" aria-label="All accounts" ${n === all.length ? 'checked' : ''}> Account</th><th>Team</th><th>Asked by</th><th>Last checked</th></tr></thead><tbody>${all.map((i) => { const [name, r, side, by, age] = WAITING[i]; return `<tr><td><label class="row"><input type="checkbox" data-pick="${i}" data-k="pick ${i}" ${S.sel.has(i) ? 'checked' : ''}>${player(r, side, name)}</label></td><td>${side === 'us' ? 'Our team' : 'Alpenfalken'}</td><td>${by}</td><td>${age === 'never' ? 'never' : `${age} ago`}</td></tr>` }).join('')}</tbody></table>`,
+    run: () => running(`about ${minutes(S.total - got)} min left`, b('Pause', 'state paused') + b('Cancel', 'state cancelled', 'quiet')),
+    paused: () => running('Paused', b('Go on', 'state run', 'main') + b('Cancel', 'state cancelled', 'quiet')),
+    cancelled: () => `<div class="in"><div class="row"><span role="status">Cancelled. 5 accounts are updated, ${all.length} still wait.</span><span class="end">${b('OK', 'state later')}</span></div></div>`,
+    later: () => '',
+    key: () => `<div class="in"><h2 role="alert">Your Riot key has expired</h2><p>${accounts(all.length)} wait. Enter a new key, then load them.</p><div class="row"><label for="newkey">Riot key</label><input id="newkey" type="password" autocomplete="off"><button type="button" class="main" disabled>Check and save</button><button type="button" disabled>Open Riot's developer page</button></div></div>`,
+  }[S.state]()
+  return `${head('Teams', 'team-page')}<div class="body">${box ? `<section class="box" aria-label="Update requests">${box}</section>` : ''}<p class="dim">${S.state === 'later' ? 'Nothing is asked now. The button in the status bar brings the question back.' : 'The page you were on stays usable below.'}</p></div>`
+}
+
+/* ---------- 4 An outdated account ---------- */
+function old() {
+  const s = S.state, none = s === 'none', matchDay = s === 'match', outdated = !matchDay || DECIDE.stale === '1'
+  const who = 'Zimtstern has a Riot key: his app asks him at its next start.'
+  const age = matchDay ? 'Checked 2 h ago.' : none ? 'Nothing stored yet.' : 'Checked 2 days ago.'
+  const text = { old: 'Outdated.', none: '', match: `Match today: ${outdated ? 'outdated.' : 'fresh enough.'}`, asked: `${mark('works', '✓', 'Update requested.')} ${who}`, loading: "Zimtstern's app is loading it now. New games appear by themselves." }[s]
+  const button = (s === 'old' || none || (matchDay && outdated)) ? b('Update', 'state asked', 'main') : ''
+  const games = [['Nautilus', 'Win', '2 / 4 / 17'], ['Thresh', 'Loss', '1 / 7 / 9'], ['Nautilus', 'Win', '3 / 2 / 21'], ['Lulu', 'Win', '0 / 3 / 16']]
+  return `${head('Profile', 'solo-page', `<span>${US[S.me]}#XXXXX</span>`)}<div class="body"><div class="${outdated ? 'warn' : 'writer'} row" role="status"><span><b>${age}</b> ${text}</span>${q('Outdated after 24 hours, on a match day as chosen above. One request for each account, whoever asks.')}<span class="end">${button}</span></div>
+    ${none ? '<p class="dim">Your games appear here as soon as they are loaded.</p>' : `<section class="box"><header><h2>Recent games</h2></header><table><thead><tr><th>Result</th><th>Champion</th><th class="n">K / D / A</th></tr></thead><tbody>${games.map(([c, w, kda]) => `<tr><td>${mark(w === 'Win' ? 'works' : 'fails', w === 'Win' ? '✓' : '×', w)}</td><td>${champ(c)}</td><td class="n">${kda}</td></tr>`).join('')}</tbody></table></section>`}</div>`
+}
+
+/* ---------- 5 Live draft ---------- */
 function live() {
-  const me = S.state === 'me', gone = S.state === 'gone'
-  const five = (side) => `<div class="five ${side}"><div class="bans">${BANS[side].map((c) => img(c, `${c} banned`)).join('')}</div>${ROLES.map((r) => { const c = PICKS[side][r], who = `<span>${ICON[r]}${(side === 'us' ? US : THEM)[r]}</span>`; return c ? `<div class="pick">${img(c)}<b>${c}</b>${who}</div>` : `<div class="pick empty ${side === 'them' ? 'next' : ''}">${who}</div>` }).join('')}</div>`
-  const writer = gone ? `<div class="writer gone" role="alert"><b>No connection since 20:14</b><span>This is the draft as it was then. It goes on by itself.</span></div>`
-    : me ? `<div class="writer me" role="status"><b>${PEN}You write</b><span>Arve and the others watch.</span></div>`
-      : `<div class="writer" role="status"><b>${PEN}Arve writes</b><span>You watch. Every pick and ban appears here by itself.</span><span class="end">${b('Write myself', 'state me')}</span></div>`
-  return `<header class="top"><span class="livetag">LIVE</span><h1>Our team vs Alpenfalken</h1><span class="dim hide">Alpine League · Game 1</span><span class="end"><button disabled>Face-off</button><button disabled>Close live match</button></span></header><div class="body">${writer}
-  <div class="draft">${five('us')}<div class="mid"><div class="turn them"><b>They pick 4 of 5</b>${me ? '<button disabled>Undo</button>' : ''}</div>
-    <section class="box notes"><header><h2>Notes</h2><small>everybody sees them</small></header><ul>${S.notes.map(([who, at, text, waits]) => `<li><b>${who}</b><small class="mono">${at}</small><span>${esc(text)}${waits ? ' <small>(sent when the connection is back)</small>' : ''}</span></li>`).join('')}</ul><form data-form="note"><input id="note" data-k="note" autocomplete="off" aria-label="Your note" placeholder="Your note" maxlength="200"><button data-k="add">Add</button></form></section>
-    ${asis(me ? 'The field for the next champion, the advice and the map, as today.' : 'The advice and the map, as today. The field for the next champion is there only for the one who writes.')}</div>${five('them')}</div></div>`
+  const taken = S.state === 'taken' && DECIDE.writer === 'any', gone = S.state === 'gone'
+  const THEIRS = { TOP: 'Fiora', JUNGLE: 'Lee Sin', BOTTOM: 'Draven' }
+  const one = (who) => {
+    const writes = who === 'Moos' ? taken : !taken, offline = gone && who === 'Moos'
+    const ours = { JUNGLE: 'Sejuani', MIDDLE: 'Ahri', BOTTOM: 'Jinx', TOP: offline ? '' : S.pick }
+    const strip = offline ? '<div class="writer gone" role="alert"><b>× No connection since 20:14</b><span>The draft as it was then. It goes on by itself.</span></div>'
+      : writes ? `<div class="writer me" role="status"><b>You write</b><span>The others watch.</span></div>`
+        : `<div class="writer" role="status"><b>${taken ? 'Moos' : 'Arve'} writes</b><span>You watch.</span><span class="end">${DECIDE.writer === 'any' || who === 'Arve' ? b('Write myself', `write ${who}`) : '<small>Only the captain writes.</small>'}</span></div>`
+    const notes = S.notes.filter(([by], i) => !gone || i < 3 || by === who) /* without connection, new notes stay where they were typed */
+    return `<section class="pc-app" aria-label="App of ${who}"><header><b>${who}'s app</b><span class="livetag">LIVE</span><span>vs Alpenfalken, Game 1</span><small class="end">${taken ? 'Moos' : 'Arve'} writes</small></header><div class="in" style="padding:8px">${strip}
+      <div class="box"><table class="draft"><thead><tr><th>Our team</th><th><span class="dim">Lane</span></th><th>Alpenfalken</th></tr></thead><tbody>${ROLES.map((r) => `<tr><td>${champ(ours[r])}</td><td title="${RN[r]}" role="img" aria-label="${RN[r]}">${ICON[r]}</td><td>${champ(THEIRS[r])}</td></tr>`).join('')}</tbody></table>
+      ${writes && !offline ? `<div class="pickform"><span>Our Top:</span>${S.pick ? `<span>${S.pick} is set.</span>${b('Undo', `unpick ${who}`)}` : b('Pick Aatrox', `pick ${who}`, 'main')}</div>` : `<div class="was"><small>Only the writer enters picks and bans.</small></div>`}</div>
+      <div class="box notes"><header><h2>Notes</h2><small>for all of us</small></header><ul>${notes.map(([by, at, text, waits]) => `<li><b>${by}</b><small class="mono">${at}</small><span>${esc(text)}${waits ? ' <small>(not sent yet)</small>' : ''}</span></li>`).join('')}</ul><form data-note="${who}"><input data-k="note ${who}" autocomplete="off" aria-label="Note of ${who}" placeholder="Your note" maxlength="200"><button data-k="add ${who}">Add</button></form></div></div></section>`
+  }
+  return `<main class="pair">${one('Arve')}${one('Moos')}</main>`
 }
 
-/* ---------- 7: Changes by others ---------- */
-function teams(changes = true) {
-  const rows = ROLES.map((r) => { const hit = r === 'UTILITY'; return `<tr class="${hit && changes ? 'new' : ''}"><th scope="row">${player(r, 'them')}</th><td class="n">${[2, 1, 2, 2, 1][ROLES.indexOf(r)]}</td><td>${['Master', 'Diamond I', 'Diamond II', 'Master', 'Diamond IV'][ROLES.indexOf(r)]}</td>${changes ? `<td>${hit ? 'Halm, 5 min ago' : r === 'MIDDLE' ? 'Arve, 30 Dec' : 'Halm, 27 Dec'}</td>` : ''}</tr>` }).join('')
-  return `${head('teams')}<div class="body"><div class="split"><div class="list"><h2>Ours</h2><div class="team us"><b>Our team</b><small>5 players</small></div><h2>Enemy teams</h2><div class="team them on"><b>Alpenfalken</b><small>Sun 3 Jan, in 3 days</small></div><div class="team them"><b>Nordlicht</b><small>Sat 16 Jan, in 16 days</small></div>${changes ? b('Recently deleted (3)', 'go changes deleted', 'quiet') : ''}</div>
-  <section class="box them"><header><h2>Alpenfalken</h2>${changes ? '<small>changed by Halm, 5 min ago</small>' : '<small>Alpine League</small>'}</header><table><thead><tr><th>Player</th><th class="n">Accounts</th><th>Rank</th>${changes ? '<th>Last change</th>' : ''}</tr></thead><tbody>${rows}</tbody></table></section></div>${asis('This page is drawn in short. Everything else stays as today.')}</div>`
+/* ---------- 6 Changes ---------- */
+function changes() {
+  const owner = S.state !== 'friend'
+  const pool = DECIDE.pool === 'own' ? ['Moos', "Moos's champion pool: Rell added"] : ['Halm', "Moos's champion pool: Rell added"]
+  const list = [['5 min ago', 'Halm', 'Team Alpenfalken: second account of Nebelhorn added'], ['1 h ago', pool[0], pool[1]], ['30 Dec', 'Arve', 'Label of Poppy: "Peel" added']]
+  return `${head('Settings', 'settings', '<span class="dim">Sharing, changes</span>')}<div class="body">
+    <section class="box"><header><h2>Changes</h2>${q('The last change counts. Without connection, an older change does not overwrite a newer one.')}</header><table><thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead><tbody>${list.map(([at, who, what]) => `<tr><td>${at}</td><th scope="row">${who}</th><td>${what}</td></tr>`).join('')}</tbody></table></section>
+    <section class="box"><header><h2>Deleted</h2><small style="color:var(--ink)">can be brought back for 30 days</small></header>${S.deleted.length ? `<table><thead><tr><th>What</th><th>Deleted by</th><th class="wide">Until</th><th></th></tr></thead><tbody>${S.deleted.map(([what, by, day, until], i) => `<tr><th scope="row">${esc(what)}</th><td>${by}, ${day}</td><td class="wide">${until}</td><td class="act">${b('Bring back', `back ${i}`)}</td></tr>`).join('')}</tbody></table>` : '<div class="in">Nothing was deleted.</div>'}</section>
+    <p role="status">${S.said}</p>
+    ${owner ? `<section class="box"><header><h2>Delete a person for good</h2><small style="color:var(--ink)">owner only</small></header><div class="in"><div class="row"><label for="riotid">Riot ID</label><input id="riotid" value="Nebelhorn#XXXXX" readonly>${b('Delete…', 'dialog', 'danger')}</div></div></section>` : ''}</div>`
 }
-const changes = () => (S.state === 'team' ? teams() : settings(deletedBox(), 'This box stands in the settings below "Sharing", for all of us.'))
-
-/* ---------- 8: Status bar ---------- */
-const SHARED = { works: ['works', 'working', '2 min ago'], fails: ['fails', 'failing, cannot be reached', 'last success 3 h ago, own copy in use'], hours: ['rests', 'paused until 1 Jan', 'free hours used up, own copy in use'] }
-function sources() {
-  const [kind, text] = SHARED[S.state], ok = S.state === 'works'
-  const row = (name, state, word, last, error = '–', why = '–') => `<tr><th scope="row">${name}</th><td><span class="source ${state}">${word}</span></td><td class="mono">${last}</td><td class="mono hide">${error}</td><td>${why}</td></tr>`
-  const means = { fails: '<b>You work with the copy on this PC, as of 11:20.</b> New games and changes are exchanged as soon as the shared database can be reached again. Nothing is lost.', hours: '<b>The free hours of December are used up.</b> Until 1 Jan every app works with the copy on its own PC, and nobody can watch a draft live. Then it goes on by itself. Nothing is lost.' }[S.state]
-  return settings(`${means ? `<p class="${S.state === 'fails' ? 'error' : 'warn'}">${means}</p>` : ''}<section class="box"><header><h2>Sources</h2></header><table><thead><tr><th>Source</th><th>State</th><th>Last success</th><th class="hide">Last error</th><th>Reason</th></tr></thead><tbody>
-    ${row('Shared database', kind, ok ? 'working' : S.state === 'fails' ? 'failing' : text, ok ? '31 Dec, 14:18' : '31 Dec, 11:20', ok ? '–' : '31 Dec, 14:19', ok ? '–' : S.state === 'fails' ? 'cannot be reached' : 'free hours used up')}${row('Riot', '', 'not used, no key', '–')}${row('Data Dragon', 'works', 'working', '31 Dec, 14:02')}${row('OP.GG', 'works', 'working', '31 Dec, 14:03')}${row('Lolalytics', 'works', 'working', '30 Dec, 21:47')}</tbody></table></section>`, 'The other parts of the settings, as today.')
-}
-
-/* ---------- Windows over the app ---------- */
-function windowOver() {
-  const w = S.window
-  if (!w) return ''
-  const name = US[w.role], box = (title, inside) => `<div class="layer"><section class="window" role="dialog" aria-modal="true" aria-labelledby="wt"><h2 id="wt">${title}</h2><div class="in">${inside}</div></section></div>`
-  if (w.kind === 'code') return box(`Code for ${name}`, `${w.old ? `<p>The code from ${w.old} no longer works.</p>` : ''}<p>Send it to ${name} alone, in a private message. It works once.</p><p class="code">${CODE}</p><div class="row">${b(S.copied ? '✓ Copied' : 'Copy', 'copy', 'main', 'data-first')}${b('Close', 'close')}<span role="status" hidden>${S.copied}</span></div><small>You see it only now. If it gets lost, make a new one.</small>`)
-  if (w.kind === 'renew') return box(`New code for ${name}?`, `<p>For a new PC, for example. The app ${name} uses now stops sharing at once and needs the new code.</p><div class="row">${b('Make a new code', `renewed ${w.role}`, 'main', 'data-first')}${b('Cancel', 'close')}</div>`)
-  if (w.kind === 'leave') return box('Leave the shared database?', `<p>Your code is deleted from this PC and nothing is shared any more. What is stored here stays. To come back you need a new code.</p><div class="row">${b('Leave', 'left', 'danger')}${b('Cancel', 'close', '', 'data-first')}</div>`)
-  if (w.kind === 'replace') return box('Replace the address?', `<p>For example, when you move to another database. All apps give it their data again, and every friend needs a new code.</p><div class="row">${b('Enter a new address', 'go setup empty', 'main')}${b('Cancel', 'close', '', 'data-first')}</div>`)
-  if (w.kind === 'delete') return box("Delete a person's data", `<form class="field" data-form="find"><label for="find">Riot ID of the account</label><div class="row"><input id="find" data-k="find" data-first autocomplete="off" placeholder="Name#TAG" value="${esc(w.id)}" style="flex-basis:200px"><button class="main" data-k="findit" ${w.id ? '' : 'disabled'}>Next</button>${b('Cancel', 'close')}</div></form><small>You are asked once more before anything is deleted.</small>`)
-  return box(`Delete ${esc(w.id)}?`, `<ul class="plain"><li><b>Goes:</b> the account with its name, rank and numbers, in the shared database and in all our apps.</li><li><b>Stays:</b> 23 matches with other people we know, without this name.</li></ul><p><b>This cannot be undone.</b></p><div class="row">${b('Delete for good', 'gone', 'danger')}${b('Cancel', 'close', '', 'data-first')}</div>`)
-}
+const dialog = () => `<div class="layer"><section class="window" role="dialog" aria-modal="true" aria-labelledby="dt" aria-describedby="dd"><h2 id="dt">Delete Nebelhorn#XXXXX for good?</h2><div class="in" id="dd"><p><b>Goes:</b> the account with name, rank and numbers, in the shared database and in all our apps.</p><p><b>Stays:</b> 23 matches with other people we know, without this name.</p><p><b>This cannot be undone.</b></p><div class="row">${b('Delete for good', 'gone', 'danger')}${b('Cancel', 'close', '', 'data-first')}</div></div></section></div>`
 
 /* ---------- Shell ---------- */
-const PAGE = { setup: 'settings', people: 'settings', old: 'overview', load: 'teams', live: '', bar: 'settings' }, DRAW = { setup, people, old, load, live, changes, bar: sources }
-const pageNow = () => (S.view === 'changes' ? (S.state === 'team' ? 'teams' : 'settings') : PAGE[S.view])
+const DRAW = { sharing, load, old, changes }
 function status() {
-  const owner = ['setup', 'people', 'load'].includes(S.view) && S.state !== 'friend', off = (S.view === 'setup' && !['done', 'again'].includes(S.state)) || S.left
-  const [kind, word, more] = S.view === 'bar' ? SHARED[S.state] : S.view === 'setup' ? ['works', 'working', 'just now'] : S.state === 'gone' ? ['fails', 'failing, cannot be reached', 'last success 20:14, own copy in use'] : SHARED.works
-  const src = (name, state, text) => `<span class="source ${state}">${name} ${text}</span>`
-  return `<footer class="status" aria-label="Status"><span>Patch 16.24</span><span>${S.view === 'setup' ? '5,012' : '13,400'} matches stored</span>${off ? '' : `<span class="source shared ${kind}">Shared database ${word}, ${more}</span>`}${owner ? (S.view === 'load' && S.state === 'key' ? src('Riot', 'fails', 'failing, key ended') : src('Riot', 'works', 'working, 5 min ago')) : src('Riot', '', 'not used, no key')}${src('OP.GG', 'works', 'working, 1 h ago')}${src('Lolalytics', 'works', 'working, 1 day ago')}
-    ${S.view === 'load' && S.state === 'later' ? b(`${accounts(waiting().length)} wait for an update`, 'state ask') : ''}<span class="end"><button disabled>Update</button><button data-do="go people run" data-page="settings">${sym('settings')}Settings</button></span></footer>`
+  const s = S.view === 'sharing' ? S.state : ''
+  const shared = { off: ['', '○', 'off'], offline: ['fails', '×', 'not reachable, last 11:20'], newer: ['fails', '!', 'needs an app update'], public: null, hours: ['rests', '‖', 'paused until 1 Jan'] }
+  const now = s in shared ? shared[s] : ['works', '✓', 'working, 2 min ago']
+  const key = S.view === 'load' || s === 'full' || (S.view === 'changes' && S.state !== 'friend')
+  const riot = !key ? 'Riot not used, no key' : S.view === 'load' && S.state === 'key' ? mark('fails', '×', 'Riot key expired') : mark('works', '✓', 'Riot working')
+  return `<footer class="status" aria-label="Status"><span>Patch 16.24</span><span>13,400 matches stored</span>${now ? mark(now[0], now[1], `Shared database ${now[2]}`) : ''}<span>${riot}</span>
+    ${S.view === 'load' && S.state === 'later' ? b(`${accounts(waiting().length)} wait for an update`, 'state ask') : ''}<span class="end">${b('Sharing settings', 'go sharing run')}</span></footer>`
 }
 function shell() {
-  const page = pageNow(), solo = S.view === 'old', go = { teams: 'changes team', overview: 'old asked' }
-  const nav = GROUPS[solo ? 'solo' : 'team'].map(([name, list]) => `<h2>${name}</h2>${list.map((p) => `<button class="nav" data-page="${p}" ${page === p ? 'aria-current="page"' : ''} ${go[p] ? `data-do="go ${go[p]}" data-k="nav ${p}"` : 'disabled'}>${sym(p)}${PAGES[p][0]}</button>`).join('')}`).join('')
-  const writes = { watch: 'Arve writes', me: 'you write', gone: 'no connection' }[S.state]
-  const side = `<nav class="side" aria-label="Pages"><div class="areas"><button class="${solo ? 'on' : ''}" disabled>Solo</button><button class="${solo ? '' : 'on'}" disabled>Team</button></div>${S.view === 'live' ? `<div class="live ${S.state === 'gone' ? 'gone' : ''}" aria-current="page">Live<small>vs Alpenfalken, pick 7 of 10</small><small>${writes}</small></div>` : ''}${nav}
-    ${solo ? `<div class="people"><h2>Accounts</h2>${['Moos', 'Moos 2'].map((n, i) => `<label class="who"><input type="checkbox" checked disabled><span>${n}</span><small>${S.state === 'none' ? 'nothing stored yet' : i ? 'Emerald I' : 'Diamond II'}</small></label>`).join('')}</div>` : ''}</nav>`
-  return `<div class="shell" ${S.window ? 'inert' : ''}>${side}<main class="page" id="page" data-page="${page || 'matches'}">${DRAW[S.view]()}</main>${status()}</div>${windowOver()}`
+  const solo = S.view === 'old', here = { sharing: 'Settings', changes: 'Settings', load: 'Teams', old: 'Profile' }[S.view]
+  const groups = solo ? [['Analyse', ['Profile']], ['Champions', ['Champion pool', 'Counter pick', 'Blind pick']], ['Me', ['Reality check']]] : [['Prepare', ['Teams', 'Face-off', 'Synergies', 'Matches']], ['Library', ['Champion labels', 'Maths']]]
+  const side = `<div class="side" aria-hidden="true"><b>${solo ? 'Solo' : 'Team'}</b>${groups.map(([g, list]) => `<h2>${g}</h2><ul>${list.map((p) => `<li ${p === here ? 'aria-current="page"' : ''}>${p}</li>`).join('')}</ul>`).join('')}</div>`
+  return `<div class="shell" ${S.dialog ? 'inert' : ''}>${side}<main class="page" id="page">${DRAW[S.view]()}</main>${status()}</div>${S.dialog ? dialog() : ''}`
 }
 function draw() {
-  const key = document.activeElement?.dataset?.k, top = document.getElementById('page')?.scrollTop ?? 0, list = document.querySelector('.scroll')?.scrollTop ?? 0
-  const [, , pc, states, hint] = VIEWS.find(([k]) => k === S.view), app = document.getElementById('app')
-  document.getElementById('preview').innerHTML = `<div><b>Preview, show:</b>${VIEWS.map(([k, t], i) => `<button data-show="${k}" data-k="show ${k}" aria-pressed="${S.view === k}">${i + 1} ${t}</button>`).join('')}</div><div><b>State:</b>${states.map(([k, t]) => `<button data-show="${S.view} ${k}" data-k="show ${S.view} ${k}" aria-pressed="${S.state === k}">${t}</button>`).join('')}${hint ? `<b>&nbsp;${hint}</b>` : ''}<span class="pc">PC of ${states.find(([k]) => k === S.state)[2] ?? pc}</span></div>`
-  app.className = `app ${S.view === 'old' ? 'solo' : ''}`
-  app.innerHTML = S.view === 'start' ? start() : shell()
-  const page = document.getElementById('page'), first = S.window && app.querySelector('[data-first]')
+  const key = document.activeElement?.dataset?.k, top = document.getElementById('page')?.scrollTop ?? 0
+  const [, , pc, states] = VIEWS.find(([k]) => k === S.view), app = document.getElementById('app')
+  document.getElementById('preview').innerHTML = `<div><b>Preview, show:</b>${VIEWS.map(([k, t], i) => `<button type="button" data-show="${k}" data-k="show ${k}" aria-pressed="${S.view === k}">${i + 1} ${t}</button>`).join('')}</div><div><b>State:</b>${states.map(([k, t]) => `<button type="button" data-show="${S.view} ${k}" data-k="show ${S.view} ${k}" aria-pressed="${S.state === k}">${t}</button>`).join('')}<span class="pc">${states.find(([k]) => k === S.state)[2] ?? pc}</span></div>`
+  app.className = `app ${S.view === 'old' || (S.view === 'start' && S.state === 'done') ? 'solo' : ''}`
+  app.innerHTML = S.view === 'start' ? start() : S.view === 'live' ? live() : shell()
+  const page = document.getElementById('page')
   if (page) page.scrollTop = top
-  if (document.querySelector('.scroll')) document.querySelector('.scroll').scrollTop = list
   const again = key && document.querySelector(`[data-k="${CSS.escape(key)}"]`)
-  if (first && !(again && again.closest('.layer, .preview'))) first.focus()
+  if (S.dialog && !again?.closest('.layer, .preview')) app.querySelector('[data-first]').focus()
   else again?.focus({ preventScroll: true })
 }
 
-/* ---------- Clicks ---------- */
-const open = (w) => { S.from = document.activeElement?.dataset?.k; S.window = w; S.copied = S.said = '' }
-function close() { S.window = null; draw(); if (S.from) document.querySelector(`[data-k="${CSS.escape(S.from)}"]`)?.focus() }
-let timer
-/* Only after a click: the answer "comes" by itself. */
-const soon = (view, state) => { clearTimeout(timer); timer = setTimeout(() => { go(view, state); draw() }, 1100) }
+/* ---------- Actions ---------- */
+const closeDialog = () => { S.dialog = false; draw(); document.querySelector('[data-k="dialog"]')?.focus() }
 const DO = {
-  go: (view, state) => { go(view, state); toTop() }, state: (state) => { const { total, sel, done } = S; go(S.view, state); Object.assign(S, { total, sel, done }); if (state === 'cancelled') S.done = new Set([...sel].slice(0, 5)); if (state === 'cancelled' || state === 'ask') S.sel = new Set(waiting()); toTop() },
-  neon: () => { S.said = "In the app: Neon's page opens in the browser." }, riot: () => {}, hascode: () => { S.hasCode = !S.hasCode; S.entry = '' }, pause: () => { S.paused = !S.paused },
-  code: (r) => { const [was, day] = S.people[r]; open({ kind: 'code', role: r, old: was === 'invited' ? day : '' }); S.people[r] = ['invited', '31 Dec', S.people[r][2]]; S.said = '' }, renew: (r) => open({ kind: 'renew', role: r }), renewed: (r) => { S.people[r] = ['invited', '31 Dec', S.people[r][2]]; S.window = { kind: 'code', role: r } },
-  block: (r) => { S.before = { ...S.before, [r]: S.people[r] }; S.people[r] = ['blocked', '31 Dec', S.people[r][2]]; S.said = `${US[r]} is blocked. Their app can no longer read or write.` }, unblock: (r) => { S.people[r] = S.before?.[r] ?? ['joined', '20 Dec', S.people[r][2]]; S.said = `${US[r]} can read and write again. No new code is needed.` },
-  replace: () => open({ kind: 'replace' }), leave: () => open({ kind: 'leave' }), left: () => { S.window = null; S.left = true }, delete: () => open({ kind: 'delete', id: '' }),
-  gone: () => { S.said = `${esc(S.window.id)} is deleted. Apps that are off follow at their next start.`; close() }, close: () => close(),
-  copy: () => { navigator.clipboard?.writeText(CODE).catch(() => {}); S.copied = 'Copied' }, back: (i) => { const [x] = S.deleted.splice(+i, 1); S.said = `${esc(x[0].split(',')[0])} is back, for all of us.` },
-  load: (which) => { const sel = which === 'all' ? new Set(waiting()) : S.sel, { done } = S; go('load', 'run'); Object.assign(S, { sel, done, total: sel.size }); toTop() },
+  go: (view, state) => { const { me } = S; go(view, state); S.me = me },
+  choose: (r) => { go('start', 'done'); S.me = r },
+  state: (state) => { const { total, sel, done } = S; go(S.view, state); Object.assign(S, { total, sel }); if (done) S.done = done },
+  load: (which) => { const { done } = S, sel = new Set([...(which === 'all' ? WAITING.keys() : S.sel)].filter((i) => i >= done)); go('load', 'run'); Object.assign(S, { sel, done, total: sel.size }) },
+  exchange: () => { if (S.state === 'offline') go('sharing', 'run'); S.said = 'just now' },
+  write: (who) => { const { notes, pick } = S; go('live', who === 'Moos' ? 'taken' : 'watch'); Object.assign(S, { notes, pick }) },
+  pick: () => { S.pick = 'Aatrox' }, unpick: () => { S.pick = '' },
+  back: (i) => { const [x] = S.deleted.splice(+i, 1); S.said = `${esc(x[0].split(',')[0])} is back, for all of us.` },
+  dialog: () => { S.dialog = true }, close: () => { S.dialog = false },
+  gone: () => { S.dialog = false; S.said = 'Nebelhorn#XXXXX is deleted. Apps that are off follow at their next start.' },
 }
-const toTop = () => { const page = document.getElementById('page'); if (page) page.scrollTop = 0 }
 document.addEventListener('click', ({ target }) => {
-  const button = target.closest('button'), d = button?.dataset
-  if (d?.show) { clearTimeout(timer); toTop(); go(...d.show.split(' ')) } else if (d?.do) { const [name, ...rest] = d.do.split(' '); DO[name](...rest) } else return
+  const d = target.closest('button')?.dataset
+  if (d?.show) go(...d.show.split(' ')); else if (d?.do === 'close') return closeDialog(); else if (d?.do) { const [name, ...rest] = d.do.split(' '); DO[name](...rest) } else return
   draw()
 })
-document.addEventListener('change', ({ target }) => { const p = target.dataset.pick; if (!p) return; if (p === 'all') S.sel = new Set(target.checked ? waiting() : []); else if (target.checked) S.sel.add(+p); else S.sel.delete(+p); draw() })
-/* Typing does not redraw the page, or the cursor would jump. */
-document.addEventListener('input', ({ target }) => { if (!['address', 'code', 'find'].includes(target.id)) return; if (target.id === 'find') S.window.id = target.value.trim(); else S.entry = target.value.trim(); target.form.querySelector('.main').disabled = !target.value.trim() })
+document.addEventListener('change', ({ target }) => {
+  const p = target.dataset.pick
+  if (target.closest('#decide')) DECIDE[target.name] = target.value
+  else if (p === 'all') S.sel = new Set(target.checked ? waiting() : [])
+  else if (p) target.checked ? S.sel.add(+p) : S.sel.delete(+p)
+  else if (target.id === 'toggle') go('sharing', target.checked ? 'run' : 'off')
+  else if (target.id === 'who') S.me = target.value
+  else return
+  draw()
+})
 document.addEventListener('submit', (event) => {
   event.preventDefault()
-  const kind = event.target.dataset.form
-  if (kind === 'address') { go('setup', 'checking'); soon('setup', 'done') } else if (kind === 'code') go('start', 'joined')
-  else if (kind === 'find') S.window = { kind: 'confirm', id: S.window.id }
-  else if (kind === 'note') { const text = document.getElementById('note').value.trim(); if (!text) return; S.notes.push(['Moos', '20:15', text, S.state === 'gone']) }
+  const who = event.target.dataset.note, input = event.target.querySelector?.('input')
+  if (!who || !input.value.trim()) return
+  S.notes.push([who, '20:15', input.value.trim(), S.state === 'gone' && who === 'Moos'])
+  input.value = ''
   draw()
+  document.querySelector(`[data-k="note ${who}"]`).focus()
 })
-document.addEventListener('keydown', ({ key }) => { if (key === 'Escape' && S.window) close() })
+document.addEventListener('keydown', ({ key }) => { if (key === 'Escape' && S.dialog) closeDialog() })
 window.addEventListener('hashchange', () => { go(...location.hash.slice(1).split('/')); draw() })
+for (const input of document.querySelectorAll('#decide input:checked')) DECIDE[input.name] = input.value
 go(...location.hash.slice(1).split('/')); draw()
 </script>
 </body>
