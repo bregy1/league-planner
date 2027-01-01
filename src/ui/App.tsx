@@ -4,7 +4,7 @@ import { FIRST_FILTERS, type AppState, type Champion, type Filters, type Opponen
 import { AddAccount } from './AddAccount'
 import { restoredNote } from './Backup'
 import { FIRST_BLIND_VIEW } from './blind'
-import { TeamTabs } from './comparison/Tabs'
+import { PageTabs, TeamTabs } from './comparison/Tabs'
 import { FIRST_COUNTER_VIEW } from './counters'
 import { CrashNotice } from './CrashNotice'
 import type { Place } from './docs/Tutorial'
@@ -12,7 +12,6 @@ import { FIRST_POOL_VIEW } from './MyChampions'
 import type { OpensChampions } from './PageBar'
 import { BlindPick } from './pages/BlindPick'
 import { ChampionPage } from './pages/ChampionPage'
-import { GamePage, type OpenGame } from './pages/GamePage'
 import { CounterPick } from './pages/CounterPick'
 import { DataProblem } from './pages/DataProblem'
 import { Facts } from './pages/Facts'
@@ -32,7 +31,7 @@ import { Teams } from './pages/Teams'
 import { Strengths } from './pages/Strengths'
 import { areaOf, Shell, TEAM_PAGES, type Area, type Page, type SoloPage } from './Shell'
 import { Unsaved } from './Unsaved'
-import { FIRST_TEAM_VIEW, isProfile } from './teams'
+import { FIRST_TEAM_VIEW, isGame, isProfile, type TabView } from './teams'
 import { useEntries } from './useEntries'
 import { useWayBack } from './useWayBack'
 
@@ -69,9 +68,8 @@ export function App() {
   /** The page with the button that opened the counter pick. It stays behind it. spec: SET-034.S3 */
   const [counterFrom, setCounterFrom] = useState<Page | null>(null)
   const counterBack = useWayBack(counterFrom !== null)
-  /** A game of the list on a page, or on the page of a champion that is open there. spec: GAME-001 */
-  const [openGame, setOpenGame] = useState<(OpenGame & { from: Page }) | null>(null)
-  const gameBack = useWayBack(openGame !== null)
+  /** The games that are open in the area Solo. spec: GAME-001 */
+  const [soloView, setSoloView] = useState<TabView>({ tabs: [], tab: null })
   const [adding, setAdding] = useState(false)
   /** What the settings are to show when an entry of the status bar opened them. spec: SET-003.S2, SET-005.S5 */
   const [settingsAt, setSettingsAt] = useState<SettingsPlace | null>(null)
@@ -112,23 +110,25 @@ export function App() {
   function choose(next: Page) {
     if (next !== opened?.from) wayBack.forget()
     counterBack.forget()
-    gameBack.forget()
     setOpened(null)
-    setOpenGame(null)
     setWhyKey(false)
-    if (next !== 'settings' && areaOf(next, area) === 'team') setTeamView((now) => ({ ...now, tab: null, fixture: null }))
+    if (next !== 'settings') {
+      if (areaOf(next, area) === 'team') setTeamView((now) => ({ ...now, tab: null, fixture: null }))
+      else setSoloView((now) => ({ ...now, tab: null }))
+    }
     go(next)
   }
 
   // spec: SET-015 — what is in front of the player.
   const teamPage = area === 'team' ? TEAM_PAGES.find((each) => each === page) : undefined
+  const isSolo = !teamPage && page !== 'settings'
   let screen: Screen | undefined
   if (state?.kind === 'dataProblem') screen = 'dataProblem'
   else if (state?.keyEnd === null && !state.sharing) screen = 'setup'
   else if (state && teamPage) {
     const inFront = teamView.tab === null ? undefined : teamView.tabs[teamView.tab]
-    screen = inFront ? (isProfile(inFront) ? 'profile' : 'player') : teamPage === 'matches' && teamView.fixture ? 'match' : teamPage
-  } else if (state) screen = page === openGame?.from ? 'game' : opened && page === opened.from ? 'champion' : page
+    screen = inFront ? (isGame(inFront) ? 'game' : isProfile(inFront) ? 'profile' : 'player') : teamPage === 'matches' && teamView.fixture ? 'match' : teamPage
+  } else if (state) screen = isSolo && soloView.tab !== null ? 'game' : opened && page === opened.from ? 'champion' : page
   useEffect(() => {
     if (screen) void window.api.openedScreen(screen)
   }, [screen])
@@ -172,8 +172,8 @@ export function App() {
   const docs = <Docs status={status} sync={sync} locale={locale} folder={storage.folder} onOpen={openPlace} />
   /** A page that opens champions. It stays behind the open one. */
   const withChampions = (own: SoloPage, content: (onChampion: OpensChampions['onChampion']) => ReactNode) =>
-    (page === own || opened?.from === own || openGame?.from === own || counterFrom === own) && (
-      <Activity mode={page === own && !opened && !inGame ? 'visible' : 'hidden'}>
+    (page === own || opened?.from === own || counterFrom === own) && (
+      <Activity mode={page === own && !opened ? 'visible' : 'hidden'}>
         {content((champion, first = filters) => {
           wayBack.leave()
           setOpened({ champion, from: own, filters: first })
@@ -190,23 +190,15 @@ export function App() {
   function toCounter() {
     counterBack.main.current = wayBack.main.current
     counterBack.leave()
+    setSoloView((now) => ({ ...now, tab: null }))
     go('counter')
     setCounterFrom(page)
   }
-  /** spec: GAME-001.S2 */
-  function showGame(game: OpenGame) {
-    gameBack.main.current = wayBack.main.current
-    gameBack.leave()
-    setOpenGame({ ...game, from: page })
-  }
-  const inGame = page === openGame?.from
   const liveOpen = page === 'matches' && teamView.tab === null && live.fixture !== null && teamView.fixture?.id === live.fixture.id
   /** spec: MATCH-013.S3 */
   function openLive() {
     wayBack.forget()
-    gameBack.forget()
     setOpened(null)
-    setOpenGame(null)
     setTeamView((now) => ({ ...now, tab: null, fixture: { id: live.fixture!.id, game: live.game } }))
     go('matches')
   }
@@ -217,7 +209,7 @@ export function App() {
     <WindowsLocale value={locale}>
     <Shell
       page={page}
-      inTab={liveOpen || (teamPage !== undefined && teamView.tab !== null)}
+      inTab={liveOpen || (teamPage !== undefined && teamView.tab !== null) || (isSolo && soloView.tab !== null)}
       live={<LiveEntry live={live} current={liveOpen} onOpen={openLive} locale={locale} />}
       onPage={choose}
       area={area}
@@ -249,18 +241,8 @@ export function App() {
       profileAccounts={setProfileAccounts}
     >
       {ready.crashed && <CrashNotice />}
-      {openGame && inGame && (
-        <GamePage
-          {...{ accounts, status, sync, locale }}
-          open={openGame}
-          onOpen={(next) => setOpenGame({ ...next, from: page })}
-          from={page}
-          name={opened?.champion.name}
-          onBack={() => setOpenGame(null)}
-        />
-      )}
-      {opened && page === opened.from && (
-        <Activity mode={inGame ? 'hidden' : 'visible'}>
+      <PageTabs {...{ accounts, status, sync, locale }} page={isSolo ? page : last.solo} view={soloView} onView={setSoloView} shown={isSolo}>
+        {opened && page === opened.from && (
           <ChampionPage
             key={opened.champion.id}
             {...forPage}
@@ -271,52 +253,53 @@ export function App() {
             onFilters={(next) => setOpened({ ...opened, filters: next })}
             opponents={opponents}
             onOpponents={setOpponents}
-            onGame={showGame}
           />
-        </Activity>
-      )}
-      {withChampions('overview', (onChampion) => (
-        <Overview {...forPage} folder={storage.folder} restored={restored?.from === 'overview' ? restored.kept : undefined} onChampion={onChampion} onGame={showGame} />
-      ))}
-      {withChampions('strengths', (onChampion) => (
-        <Strengths
-          {...forPage}
-          filters={strengthsFilters}
-          onFilters={({ role, ...next }) => {
-            setStrengthsRole(role)
-            setFilters({ ...next, role: filters.role })
-          }}
-          onChampion={onChampion}
-          onCounter={(role, enemy) => openCounter('mine', role, enemy)}
-        />
-      ))}
-      {withChampions('pool', (onChampion) => (
-        <Pool {...forPage} onChampion={onChampion} view={poolView} onView={setPoolView} />
-      ))}
-      {/* spec: CNTR-006.S5 — with an enemy it stays behind the other pages. Without one it begins anew, with the keyboard in the search. */}
-      {(page === 'counter' || counterView.enemy !== null) && (
-        <Activity mode={page === 'counter' ? 'visible' : 'hidden'}>
-          <CounterPick {...forPage} view={counterView} onView={setCounterView} onBack={counterFrom ? () => go(counterFrom) : undefined} entries={entries} onPool={() => go('pool')} />
-        </Activity>
-      )}
-      {(page === 'blind' || counterFrom === 'blind') && (
-        <Activity mode={page === 'blind' ? 'visible' : 'hidden'}>
-          <BlindPick
+        )}
+        {withChampions('overview', (onChampion) => (
+          <Overview {...forPage} folder={storage.folder} restored={restored?.from === 'overview' ? restored.kept : undefined} onChampion={onChampion} />
+        ))}
+        {withChampions('strengths', (onChampion) => (
+          <Strengths
             {...forPage}
-            view={blindView}
-            onView={setBlindView}
-            // spec: CNTR-017.S2 — a known lane opponent is a counter pick.
-            onCounter={(role) => {
-              setCounterView({ ...FIRST_COUNTER_VIEW, role })
-              toCounter()
+            filters={strengthsFilters}
+            onFilters={({ role, ...next }) => {
+              setStrengthsRole(role)
+              setFilters({ ...next, role: filters.role })
             }}
+            onChampion={onChampion}
+            onCounter={(role, enemy) => openCounter('mine', role, enemy)}
           />
-        </Activity>
-      )}
-      {page === 'reality' && <Reality accounts={accounts} sync={sync} locale={locale} onAdd={add} />}
+        ))}
+        {withChampions('pool', (onChampion) => (
+          <Pool {...forPage} onChampion={onChampion} view={poolView} onView={setPoolView} />
+        ))}
+        {/* spec: CNTR-006.S5 — with an enemy it stays behind the other pages. Without one it begins anew, with the keyboard in the search. */}
+        {(page === 'counter' || counterView.enemy !== null) && (
+          <Activity mode={page === 'counter' ? 'visible' : 'hidden'}>
+            <CounterPick {...forPage} view={counterView} onView={setCounterView} onBack={counterFrom ? () => go(counterFrom) : undefined} entries={entries} onPool={() => go('pool')} />
+          </Activity>
+        )}
+        {(page === 'blind' || counterFrom === 'blind') && (
+          <Activity mode={page === 'blind' ? 'visible' : 'hidden'}>
+            <BlindPick
+              {...forPage}
+              view={blindView}
+              onView={setBlindView}
+              // spec: CNTR-017.S2 — a known lane opponent is a counter pick.
+              onCounter={(role) => {
+                setCounterView({ ...FIRST_COUNTER_VIEW, role })
+                toCounter()
+              }}
+            />
+          </Activity>
+        )}
+        {page === 'reality' && <Reality accounts={accounts} sync={sync} locale={locale} onAdd={add} />}
+        {isSolo && page === 'docs' && docs}
+        {isSolo && page === 'about' && <About onOpen={choose} />}
+      </PageTabs>
       {shownTeam && (
         <Activity mode={teamPage ? 'visible' : 'hidden'}>
-          <TeamTabs {...forTeams} page={shownTeam} sidebar={profileAccounts} onCounter={(role, enemy) => openCounter('general', role, enemy)}>
+          <TeamTabs {...forTeams} page={shownTeam} accounts={accounts} sidebar={profileAccounts} onCounter={(role, enemy) => openCounter('general', role, enemy)}>
             {shownTeam === 'teams' && <Teams {...forTeams} />}
             {shownTeam === 'facts' && <Facts {...forTeams} onSettings={() => go('settings')} />}
             {shownTeam === 'matches' && <Matches {...forTeams} />}
@@ -332,8 +315,6 @@ export function App() {
           </TeamTabs>
         </Activity>
       )}
-      {!teamPage && page === 'docs' && docs}
-      {!teamPage && page === 'about' && <About onOpen={choose} />}
       {page === 'settings' && (
         <Settings
           {...{ keyEnd, keyRejected, alwaysAskKey, sharing, storage, update, aiWriting, locale, onArrived }}

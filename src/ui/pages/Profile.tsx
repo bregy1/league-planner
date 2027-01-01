@@ -14,7 +14,6 @@ import { useNow } from '../useNow'
 import { useShowing } from '../useShowing'
 import { useWayBack } from '../useWayBack'
 import { ChampionPage } from './ChampionPage'
-import { GamePage, type OpenGame } from './GamePage'
 import { Overview } from './Overview'
 import { Strengths } from './Strengths'
 
@@ -22,6 +21,8 @@ interface Props extends TeamProps {
   /** The page the tab stands beside. */
   page: TeamPage
   open: OpenProfile
+  /** It waits, as it was left, while a game that was opened from it is shown. spec: GAME-001.S2 */
+  behind: boolean
   /** Something that the profile keeps has changed. */
   onChange(open: OpenProfile): void
   /** The tab goes. */
@@ -34,17 +35,17 @@ interface Props extends TeamProps {
 
 /** SCR-profile: a player of a team, in the form of SCR-overview or of SCR-strengths. spec: SCOUT-037, STAT-039.S4 */
 export function Profile({ onClose, ...props }: Props) {
-  const { open, status, sync } = props
+  const { open, behind, status, sync } = props
   const { t } = useTranslation()
   const found = useAnswer(() => window.api.getProfile(open.player), [status, sync])
   // spec: SCOUT-008.S1
   useShowing([], [open.player])
   useLayoutEffect(() => {
-    document.querySelector('.page')?.scrollTo({ top: 0 })
+    if (!behind) document.querySelector('.page')?.scrollTo({ top: 0 })
   }, [])
   if (found === undefined) return null
   if (found === null) {
-    return (
+    return behind ? null : (
       <section className="panel">
         <h2>{t('player.gone.title')}</h2>
         <p>{t('profile.gone')}</p>
@@ -57,18 +58,17 @@ export function Profile({ onClose, ...props }: Props) {
   return <Shown {...props} found={found} />
 }
 
-function Shown({ found, page, open, onChange, sidebar, onCounter, status, sync, locale }: Omit<Props, 'onClose'> & { found: PlayerProfile }) {
+function Shown({ found, page, open, behind, onChange, sidebar, onCounter, status, sync, locale }: Omit<Props, 'onClose'> & { found: PlayerProfile }) {
   const { t } = useTranslation()
   const now = useNow()
-  const { off, filters, champion, game } = open
+  const { off, filters, champion } = open
   // The same list as long as nothing changes, because the pages ask anew for another one.
   const accounts = useMemo(() => found.accounts.map((account) => ({ ...account, selected: !off.includes(account.id) })), [found, off])
   const wayBack = useWayBack(champion !== null)
-  const gameBack = useWayBack(game !== null)
-  /** Set when the profile begins with a champion or a game open, after another tab: then nothing else remembers where it was. */
-  const scrollTo = useRef((champion ?? game)?.top)
-  /** The same for the page of the champion, when a game is open over it. */
-  const championTo = useRef(champion && game ? game.top : undefined)
+  /** After another tab nothing else remembers how far it was scrolled. spec: GAME-001.S2 */
+  const scrollTo = useRef((champion ?? open).top || undefined)
+  /** The same for the page of the champion. */
+  const championTo = useRef((champion && open.top) || undefined)
   function restore(to: { current: number | undefined }) {
     if (to.current === undefined) return
     document.querySelector('.page')!.scrollTop = to.current
@@ -105,27 +105,11 @@ function Shown({ found, page, open, onChange, sidebar, onCounter, status, sync, 
     wayBack.leave()
     onChange({ ...open, champion: { champion: next, filters: first, top: wayBack.main.current!.scrollTop } })
   }
-  /** spec: GAME-001.S2 */
-  function openGame(next: OpenGame) {
-    gameBack.main.current = document.querySelector('.page')
-    gameBack.leave()
-    onChange({ ...open, game: { ...next, top: gameBack.main.current!.scrollTop } })
-  }
   return (
     <>
-      {sidebar && createPortal(<Accounts accounts={accounts} queue={(champion ?? open).filters.queue} onSelect={select} />, sidebar)}
-      {game && (
-        <GamePage
-          {...{ of, accounts, status, sync, locale }}
-          open={game}
-          onOpen={(next) => onChange({ ...open, game: { ...game, ...next } })}
-          from={page}
-          name={champion?.champion.name ?? found.name}
-          onBack={() => onChange({ ...open, game: null })}
-        />
-      )}
+      {sidebar && !behind && createPortal(<Accounts accounts={accounts} queue={(champion ?? open).filters.queue} onSelect={select} />, sidebar)}
       {champion && (
-        <Activity mode={game ? 'hidden' : 'visible'}>
+        <Activity mode={behind ? 'hidden' : 'visible'}>
           <ChampionPage
             key={champion.champion.id}
             {...forPage}
@@ -137,16 +121,15 @@ function Shown({ found, page, open, onChange, sidebar, onCounter, status, sync, 
             opponents={open.opponents}
             onOpponents={(opponents) => onChange({ ...open, opponents })}
             profile={{ of, bar, other, strengths, onShown: () => restore(championTo) }}
-            onGame={openGame}
           />
         </Activity>
       )}
       {/* It stays behind the page of a champion, so that it is as it was left afterwards. */}
-      <Activity mode={champion || game ? 'hidden' : 'visible'}>
+      <Activity mode={champion || behind ? 'hidden' : 'visible'}>
         {strengths.shown ? (
           <Strengths {...forPage} onChampion={openChampion} onCounter={onCounter} profile={shown} />
         ) : (
-          <Overview {...forPage} onChampion={openChampion} onGame={openGame} profile={shown} />
+          <Overview {...forPage} onChampion={openChampion} profile={shown} />
         )}
       </Activity>
     </>

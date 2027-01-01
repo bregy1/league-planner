@@ -1,13 +1,15 @@
 import { expect, it } from 'vitest'
 import type { ChampionUse } from '../../src/core/team'
 import { isMarked } from '../../src/ui/comparison/marks'
-import { makesRoom, opened, opensPlayer, withoutTab, withTab } from '../../src/ui/comparison/openPlayers'
+import { keyOf, makesRoom, opened, opensPlayer, withoutTab, withTab } from '../../src/ui/comparison/openPlayers'
 import { sortUses } from '../../src/ui/comparison/sortUses'
-import { FIRST_TEAM_VIEW, MARKED, profileOf, strengthsOf, type OpenPlayer, type TeamView } from '../../src/ui/teams'
+import { FIRST_TEAM_VIEW, isGame, MARKED, profileOf, strengthsOf, type OpenGame, type OpenPage, type OpenPlayer, type TabView, type TeamView } from '../../src/ui/teams'
 
 const player = (name: string, champion: number | null = null, team = 'owls'): OpenPlayer => ({ team, player: name, name, role: 'TOP', side: 'them', champion })
 const [first, second, third] = ['Granitkopf', 'Lawine', 'Quarz'].map((name) => player(name)) as [OpenPlayer, OpenPlayer, OpenPlayer]
-const names = ({ tabs }: TeamView) => tabs.map(({ name }) => name)
+const nameOf = (open: OpenPage) => (isGame(open) ? open.id : open.name)
+const names = ({ tabs }: TabView) => tabs.map(nameOf)
+const game = (id: string, more: Partial<OpenGame> = {}): OpenGame => ({ id, list: [], of: null, from: null, nr: Number(id), ...more })
 
 it('@spec SCOUT-023.S1 SCOUT-023.S3 a click opens the player in a tab and shows it, or the tab they have already', () => {
   expect(opened(FIRST_TEAM_VIEW, first)).toMatchObject({ tabs: [first], tab: 0 })
@@ -44,6 +46,31 @@ it('@spec SCOUT-023.S9 the page and four players: one more takes the place of th
   expect(names(after)).toEqual(['One', 'Two', 'Three', 'Ten'])
   expect(after.tab).toBe(3)
   expect(names(withTab(after, player('Four')))).toEqual(['One', 'Two', 'Three', 'Four'])
+})
+
+it('@spec GAME-001.S9 a game has one tab for each player it is looked at for, also after "Older"', () => {
+  const view = opened(opened<TabView>({ tabs: [], tab: null }, game('1')), game('2'))
+  expect(view).toMatchObject({ tab: 1, tabs: [{ nr: 1 }, { nr: 2 }] })
+  expect(opened(view, game('1', { nr: 9 }))).toMatchObject({ tab: 0, tabs: [{ nr: 1 }, { nr: 2 }] })
+  expect(opened(view, game('1', { nr: 9, of: { player: '7', name: 'Lawine', off: [] } })).tabs).toHaveLength(3)
+  // Both tabs have come to the same game.
+  const both: TabView = { tabs: [game('1'), game('1', { nr: 2 })], tab: 0 }
+  expect(withoutTab(both, 1)).toMatchObject({ tabs: [{ nr: 1 }], tab: 0 })
+})
+
+it('@spec GAME-001.S2 SCOUT-023.S9 a game never takes the place of the profile it was clicked on, and leads back there', () => {
+  const profile = profileOf('7', 'Lawine')
+  const view: TabView = { tabs: [first, second, third, profile], tab: 3 }
+  const from = keyOf(profile)
+  expect(makesRoom(view, game('1', { from }))).toBe(third)
+  const next = opened(view, game('1', { from }))
+  expect(names(next)).toEqual(['Granitkopf', 'Lawine', 'Lawine', '1'])
+  expect(next.tab).toBe(3)
+  expect(withoutTab(next, 3)).toMatchObject({ tab: 2, tabs: [first, second, profile] })
+  // Behind the page the profile stays in front, one place further to the left.
+  expect(withTab(view, game('1', { from })).tab).toBe(2)
+  // The profile was closed before.
+  expect(withoutTab(withoutTab(next, 2), 2).tab).toBeNull()
 })
 
 it('@spec SCOUT-023.S3 a closed tab leaves the others open, and the page itself takes its place', () => {

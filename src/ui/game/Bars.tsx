@@ -20,10 +20,13 @@ interface Props {
 /** The longest bar leaves room for its number. */
 const LONGEST = 82
 
-/** One bar for each player. Make it anew for another game: it remembers who is left out. spec: GAME-003, GAME-004 */
+/** One line for each player, and a bar for those who are shown. Make it anew for another game: it remembers who that is. spec: GAME-003, GAME-004 */
 export function Bars({ game, me, chosen, onChoose, attempt, locale }: Props) {
   const { t } = useTranslation()
-  const [off, setOff] = useState<number[]>([])
+  const enemy = opponentOf(game, me)
+  /** Without lanes nobody is the opponent, and all ten are shown. spec: GAME-003.S7 */
+  const others = enemy ? game.players.filter((player) => player !== me && player !== enemy).map(({ number }) => number) : []
+  const [off, setOff] = useState(others)
   const { value } = chosen
   const forms = formsOf(value)
   const form = forms.includes(chosen.form) ? chosen.form : 'total'
@@ -38,11 +41,10 @@ export function Bars({ game, me, chosen, onChoose, attempt, locale }: Props) {
   const mark = isOff(me) ? null : (usual?.value ?? null)
   const most = Math.max(...shown.map((player) => of(player) ?? 0), mark ?? 0) || 1
   const width = (n: number) => `${(LONGEST * Math.max(0, n)) / most}%`
-  const enemy = opponentOf(game, me)
 
-  /** Of those who are shown. */
+  /** Of the whole teams, whoever is shown. spec: GAME-003.S2 */
   const sums = [me.side, ...new Set(game.players.map(({ side }) => side).filter((side) => side !== me.side))].map((side) => {
-    const numbers = shown.filter((player) => player.side === side).map((player) => valueOf(game, player, value, form === 'share' ? 'total' : form))
+    const numbers = game.players.filter((player) => player.side === side).map((player) => valueOf(game, player, value, form === 'share' ? 'total' : form))
     return numbers.includes(null) ? null : numbers.reduce<number>((sum, each) => sum + each!, 0)
   })
   const [ours = null, theirs = null] = sums
@@ -71,13 +73,18 @@ export function Bars({ game, me, chosen, onChoose, attempt, locale }: Props) {
         <span className="said">{t(player.side === me.side ? 'game.own' : 'game.enemy')}</span>
         <span className="gd-track">
           {!left && n !== null && <i style={{ width: width(n) }} />}
-          {left ? <small>{t('game.left')}</small> : <span className="mono" style={{ marginInlineStart: behind }}>{show(n)}</span>}
+          {!left && (
+            <span className="mono" style={{ marginInlineStart: behind }}>
+              {show(n)}
+            </span>
+          )}
           {isMe && mark !== null && <i className="gd-usual" style={{ insetInlineStart: width(mark) }} />}
         </span>
       </button>
     )
   }
-  const bySize = game.players.toSorted((a, b) => Number(isOff(a)) - Number(isOff(b)) || (of(b) ?? -1) - (of(a) ?? -1))
+  /** Of all ten, so that nobody jumps when a bar comes or goes. spec: GAME-003.S8 */
+  const bySize = game.players.toSorted((a, b) => (of(b) ?? -1) - (of(a) ?? -1))
 
   const difference = (n: number, text: string) => <span className={`mono ${colourOf(value, n)}`}>{text}</span>
   return (
@@ -141,13 +148,12 @@ export function Bars({ game, me, chosen, onChoose, attempt, locale }: Props) {
             {t('game.against', { name: enemy.champion.name })} {difference(of(me)! - of(enemy)!, show(of(me)! - of(enemy)!, true))}
           </span>
         )}
-        {off.length > 0 ? (
-          <button type="button" onClick={() => setOff([])}>
-            {t('game.all')}
+        {(off.length > 0 || others.length > 0) && (
+          <button type="button" onClick={() => setOff(off.length > 0 ? [] : others)}>
+            {t(off.length > 0 ? 'game.all' : 'game.lane')}
           </button>
-        ) : (
-          <span className="hint">{t('game.click')}</span>
         )}
+        <span className="hint">{t('game.click')}</span>
       </p>
     </section>
   )

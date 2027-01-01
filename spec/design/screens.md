@@ -135,18 +135,18 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 
 ### SCR-game Game
 - **Purpose:** what happened in this game, and was it usual for me?
-- **Reached from:** a game in the list of the last games on SCR-overview, SCR-champion or SCR-profile, with a click anywhere on its row; "Back" leads there (GAME-001)
+- **Reached from:** a game in the list of the last games on SCR-overview, SCR-champion or SCR-profile, with a click anywhere on its row, in a tab of its own; closing the tab leads there (GAME-001)
 - **Requirements:** GAME-001 to GAME-006
 - **States:**
-  - **default:** the head has "Back", the way and the two champions of the lane, such as "Profile › Ahri against Zed", then won or lost, my score, queue, role, length and day. Below it the switch "Both teams", "One value" and "Over time", and at the right "Older" and "Newer"
-  - **Both teams:** one table, my team first, each team with its colour and its name, my own line lighter
-  - **One value:** at the left the values in five groups, each with my place among the ten; at the right the sums of both teams and ten bars, a white line on mine for my usual value, and one line below that says it in words
+  - **default:** the head has the two champions of the lane, such as "Ahri against Zed", then won or lost, my score, queue, role, length and day. Below it the switch "Both teams", "One value" and "Over time", and at the right "Older" and "Newer"
+  - **Both teams:** one table, my team first, each team with its colour and its name, my own line lighter, the highest number of each column on a grey ground
+  - **One value:** at the left the values in five groups, each with my place among the ten; at the right the sums of both teams and ten lines, at first with a bar only for me and my lane opponent, a white line on mine for my usual value, and one line below that says it in words
   - **by lane:** the two opponents of a lane stand together with the difference at the right
-  - **a player left out:** paler, without a bar, at the end; "Show all" brings everybody back
+  - **a player not shown:** paler and without a bar, in the same place; "Show all" brings everybody, "Only my lane" the two of the beginning
   - **Over time:** the lead as one line around zero in the colour of the side that leads, the highest lead of each side named at its point, above it a line that says the minute pointed at, below it a table of every fifth minute. At the right of the head: gold, XP or CS, and both teams or my lane
   - **no minutes stored:** one sentence and "Load the minutes"; without a key, or when Riot has them no longer, only the sentence
   - **fewer numbers:** a copy from the shared database: a line beside the switch says so, values nobody has cannot be chosen, names are missing
-  - **cannot be read:** one sentence; "Back", "Older" and "Newer" work
+  - **cannot be read:** one sentence; "Older" and "Newer" work, and the tab can be closed
   - **offline:** no difference, because Riot is asked only for the minutes of an older game, with a button
 
 ### SCR-pool Champion pool

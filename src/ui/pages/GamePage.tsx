@@ -1,7 +1,7 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { opponentOf, type GameDetail } from '../../core/game'
-import type { Account, ProfileChoice, Status, SyncState } from '../../core/types'
+import type { Account, Status, SyncState } from '../../core/types'
 import { Bars } from '../game/Bars'
 import { OverTime } from '../game/OverTime'
 import { Pick } from '../game/Pick'
@@ -10,42 +10,32 @@ import { TeamsTable } from '../game/TeamsTable'
 import { isMissing, Values } from '../game/Values'
 import { PageName } from '../PageName'
 import { pictureAttempt } from '../PageBar'
-import type { Page } from '../Shell'
 import { stays } from '../stays'
+import type { OpenGame } from '../teams'
 import { day } from '../time'
 import { useAnswer } from '../useAnswer'
 import { useNow } from '../useNow'
 import { ScoreLine } from '../values'
 
-/** A game in the list it was opened from. */
-export interface OpenGame {
-  id: string
-  /** All of the list that can be opened, the newest first. spec: GAME-001.S3 */
-  ids: string[]
-}
-
 interface Props {
   open: OpenGame
   onOpen(open: OpenGame): void
-  /** The page it was opened from, what is open there, and the way back. */
-  from: Page
-  name?: string
-  onBack(): void
-  /** Of a player of a team. Without it, the own accounts. */
-  of?: ProfileChoice
   accounts: Account[]
   status: Status
   sync: SyncState
   locale: string
 }
 
-/** SCR-game, in the place of the page it was opened from. spec: GAME-001 to GAME-006 */
-export function GamePage({ open, onOpen, from, name, onBack, of, accounts, status, sync, locale }: Props) {
+/** SCR-game, in a tab. spec: GAME-001 to GAME-006 */
+export function GamePage({ open, onOpen, accounts, status, sync, locale }: Props) {
   const { t } = useTranslation()
   const now = useNow()
   const heading = useRef<HTMLHeadingElement>(null)
-  const { id, ids } = open
-  const answer = useAnswer(async () => ({ id, game: await window.api.getGame(id, of) }), [id, accounts])
+  const { id, list, of } = open
+  const answer = useAnswer(async () => ({ id, game: await window.api.getGame(id, of ? { player: of.player, off: of.off } : undefined) }), [id, accounts])
+  useLayoutEffect(() => {
+    document.querySelector('.page')?.scrollTo({ top: 0 })
+  }, [])
   const there = answer !== undefined
   useEffect(() => {
     if (!there) return
@@ -57,10 +47,10 @@ export function GamePage({ open, onOpen, from, name, onBack, of, accounts, statu
   const { game } = answer
   const me = game?.players.find(({ number }) => number === game.me)
   const enemy = game && me ? opponentOf(game, me) : null
-  const at = ids.indexOf(id)
-  const step = (to: string | undefined, text: string) => (
+  const at = list.findIndex((each) => each.id === id)
+  const step = (to: { id: string } | undefined, text: string) => (
     // It keeps the keyboard at the end of the list.
-    <button type="button" aria-disabled={to === undefined} onClick={() => to !== undefined && onOpen({ id: to, ids })}>
+    <button type="button" aria-disabled={to === undefined} onClick={() => to !== undefined && onOpen({ ...open, id: to.id })}>
       {text}
     </button>
   )
@@ -69,15 +59,15 @@ export function GamePage({ open, onOpen, from, name, onBack, of, accounts, statu
     <>
       <header ref={stays} className="bar">
         <div className="top">
-          <PageName page={from} name={name} inside={title} onBack={onBack} heading={heading} />
-          {game && me && <Line {...{ game, locale, now }} score={me.numbers} won={game.won === me.side} role={me.role} />}
+          <PageName page="overview" name={title} heading={heading} />
+          {game && me && <Line {...{ game, locale, now }} who={of?.name} score={me.numbers} won={game.won === me.side} role={me.role} />}
         </div>
       </header>
       <div className="gd-tools">
         {game && me && <Views game={game} />}
         <div className="gd-steps">
-          {step(ids[at + 1], t('game.older'))}
-          {step(at > 0 ? ids[at - 1] : undefined, t('game.newer'))}
+          {step(list[at + 1], t('game.older'))}
+          {step(list[at - 1], t('game.newer'))}
         </div>
       </div>
       {game && me ? (
@@ -93,6 +83,8 @@ export function GamePage({ open, onOpen, from, name, onBack, of, accounts, statu
 
 interface LineProps {
   game: GameDetail
+  /** The player of a team whose game it is. */
+  who?: string
   score: { kills: number | null; deaths: number | null; assists: number | null }
   won: boolean
   role: GameDetail['players'][number]['role']
@@ -101,9 +93,9 @@ interface LineProps {
 }
 
 /** How it ended, and which game it was. spec: GAME-001.S1 */
-function Line({ game: { queue, outcome, seconds, startedAt }, score: { kills, deaths, assists }, won, role, now, locale }: LineProps) {
+function Line({ game: { queue, outcome, seconds, startedAt }, score: { kills, deaths, assists }, who, won, role, now, locale }: LineProps) {
   const { t } = useTranslation()
-  const facts = [t(`queue.${queue}`), role && t(`role.${role}`), t('game.minutes', { n: Math.floor(seconds / 60) }), day(t, locale, startedAt, now)]
+  const facts = [who, t(`queue.${queue}`), role && t(`role.${role}`), t('game.minutes', { n: Math.floor(seconds / 60) }), day(t, locale, startedAt, now)]
   return (
     <p className="gd-line">
       {outcome === 'finished' ? <strong className={won ? 'gd-won' : 'gd-lost'}>{t(won ? 'stat.win' : 'stat.loss')}</strong> : <strong>{t(`game.${outcome}`)}</strong>}

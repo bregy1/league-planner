@@ -1,10 +1,12 @@
-import type { ReactNode } from 'react'
+import { useContext, type MouseEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { QUEUES, RANK_QUEUES, ROLES } from '../core/match'
 import { shownName } from '../core/rules'
 import type { Account, Champion as ChampionData, RecentGame } from '../core/types'
 import { Champion } from './Champion'
-import type { OpenGame } from './pages/GamePage'
+import { opensPlayer } from './comparison/openPlayers'
+import { OpensTabs } from './comparison/PlayerName'
+import type { OfProfile } from './PageBar'
 import { OnlyAccount } from './profile/Combined'
 import { RoleSymbol } from './RoleSymbol'
 import { Scroll } from './Scroll'
@@ -34,8 +36,8 @@ interface Props {
   onChampion?(champion: ChampionData): void
   /** The account of each game, whose name leads to it. False: all games are of the same one, and it is not named. */
   account?: false | ((id: string) => void)
-  /** Opens a game in detail. spec: GAME-001 */
-  onGame(game: OpenGame): void
+  /** The player of a team whose games they are. Without it, those of the own accounts. */
+  profile?: OfProfile
   accounts: Account[]
   attempt: string
   locale: string
@@ -48,11 +50,22 @@ const isAside = ({ queue }: RecentGame) => !(QUEUES as readonly string[]).includ
 const canOpen = ({ place }: RecentGame) => place === null
 
 /** spec: STAT-005, STAT-022, STAT-034, STAT-045, GAME-001 */
-export function GameList({ title, mark, tools, note, games, all, onMore, onChampion, onGame, account, accounts, attempt, locale }: Props) {
+export function GameList({ title, mark, tools, note, games, all, onMore, onChampion, profile, account, accounts, attempt, locale }: Props) {
   const { t } = useTranslation()
   const now = useNow()
   const none = t('source.none')
-  const ids = games.filter(canOpen).map(({ id }) => id)
+  const openTab = useContext(OpensTabs)
+  const list = games.filter(canOpen).map(({ id, champion, opponent, kills, deaths, assists }) => ({ id, champion: champion.name, enemy: opponent?.name ?? null, score: { kills, deaths, assists } }))
+  /** spec: GAME-001.S1, GAME-001.S9 */
+  const opens = (id: string) => opensPlayer((behind) => openTab({ id, list, of: profile ? { ...profile.of, name: profile.bar.name! } : null, from: null, nr: 0 }, behind))
+  /** Anywhere on the row. What else can be clicked in it does its own. */
+  const opensRow = (id: string) => {
+    const { onClick, onAuxClick, onMouseDown } = opens(id)
+    const only = (handler: (event: MouseEvent) => void) => (event: MouseEvent) => {
+      if (!(event.target as Element).closest('button')) handler(event)
+    }
+    return { 'data-opens': true, onClick: only(onClick), onAuxClick: only(onAuxClick), onMouseDown: only(onMouseDown) }
+  }
   const { sorted, by } = useSorting(
     {
       // The first place is like a win.
@@ -106,16 +119,12 @@ export function GameList({ title, mark, tools, note, games, all, onMore, onChamp
                   <tr
                     key={game.id}
                     className={`${isAside(game) ? 'uncounted' : game.win ? 'won' : 'lost'}${canOpen(game) ? ' gd-opens' : ''}`}
-                    // The button in it is for the keyboard. What else can be clicked in the row does its own.
-                    onClick={({ target, currentTarget }) => {
-                      if (!canOpen(game) || (target as Element).closest('button')) return
-                      currentTarget.querySelector<HTMLElement>('.gd-open')!.focus({ preventScroll: true })
-                      onGame({ id: game.id, ids })
-                    }}
+                    // The button in it is for the keyboard.
+                    {...(canOpen(game) && opensRow(game.id))}
                   >
                     <td data-column="result">
                       {canOpen(game) ? (
-                        <button type="button" className="gd-open" title={t('game.open')} aria-label={`${t(game.win ? 'stat.win' : 'stat.loss')}: ${t('game.open')}`} onClick={() => onGame({ id: game.id, ids })}>
+                        <button type="button" className="gd-open" title={t('game.open.hint')} aria-label={`${t(game.win ? 'stat.win' : 'stat.loss')}: ${t('game.open')}`} {...opens(game.id)}>
                           <Result game={game} />
                         </button>
                       ) : (
@@ -139,7 +148,7 @@ export function GameList({ title, mark, tools, note, games, all, onMore, onChamp
                     </td>
                     {onChampion ? (
                       <td data-column="lp" className="number">
-                        <Lp game={game} locale={locale} />
+                        <Lp game={game} locale={locale} other={profile?.other} />
                       </td>
                     ) : (
                       <td data-column="vision" className="number">{show(t, locale, 'vision', game.vision)}</td>
@@ -176,9 +185,9 @@ export function GameList({ title, mark, tools, note, games, all, onMore, onChamp
 }
 
 /** Most older games have none, so these are not underlined. spec: STAT-045.S3, STAT-045.S4, STAT-045.S8 */
-function Lp({ game: { lp, queue }, locale }: { game: RecentGame; locale: string }) {
+function Lp({ game: { lp, queue }, other, locale }: { game: RecentGame; other?: boolean; locale: string }) {
   const { t } = useTranslation()
-  if (!lp) return (RANK_QUEUES as readonly string[]).includes(queue) ? <span title={t('stat.lp.unknown')}>{t('source.none')}</span> : t('source.none')
+  if (!lp) return (RANK_QUEUES as readonly string[]).includes(queue) ? <span title={t('stat.lp.unknown', { context: other ? 'profile' : undefined })}>{t('source.none')}</span> : t('source.none')
   const n = decimal(locale, lp.points, 0, true)
   if (lp.games === 1) return <span className={colourOf(lp.points)}>{n}</span>
   return (

@@ -4,11 +4,13 @@ import { ROLES } from '../../core/match'
 import { Champion } from '../Champion'
 import { RoleSymbol } from '../RoleSymbol'
 import { SortHeading, useSorting } from '../SortHeading'
-import { ScoreLine } from '../values'
+import { decimal } from '../time'
 import { showValue } from './shown'
 
 /** In the order of the table. Score, role and name have columns of their own. spec: GAME-002 */
 const COLUMNS = ['kp', 'gold', 'cs', 'damage', 'perGold', 'turrets', 'taken', 'vision'] as const satisfies GameValue[]
+/** In the score it is the kills. spec: GAME-002.S5 */
+const MARKED = ['kills', ...COLUMNS] as const
 
 interface Props {
   game: GameDetail
@@ -35,6 +37,24 @@ export function TeamsTable({ game, me, attempt, locale }: Props) {
   const [ours, theirs] = [true, false].map((own) => game.players.filter((player) => isOurs(player) === own).toSorted((a, b) => lane(a) - lane(b))) as [GamePlayer[], GamePlayer[]]
   const hasNames = game.players.some(({ name }) => name !== null)
   const columns = COLUMNS.length + (hasNames ? 4 : 3)
+  const text = (value: (typeof MARKED)[number], n: number | null) => showValue(t, locale, value, 'total', n)
+  /** The highest number of all ten as it is shown, so that two that look the same are both marked. spec: GAME-002.S5, GAME-002.S6 */
+  const highest = Object.fromEntries(
+    MARKED.map((value) => {
+      const most = Math.max(...game.players.map((player) => valueOf(game, player, value) ?? 0))
+      return [value, most > 0 ? text(value, most) : null]
+    }),
+  )
+  const number = (player: GamePlayer, value: (typeof MARKED)[number]) => {
+    const shown = text(value, valueOf(game, player, value))
+    return shown === highest[value] ? (
+      <mark className="gd-most" title={t('game.most')}>
+        {shown}
+      </mark>
+    ) : (
+      shown
+    )
+  }
 
   const row = (player: GamePlayer, withTeam: boolean) => (
     <tr key={player.number} className={`${isOurs(player) ? 'gd-us' : 'gd-them'}${player === me ? ' gd-me' : ''}`}>
@@ -49,11 +69,14 @@ export function TeamsTable({ game, me, attempt, locale }: Props) {
         </td>
       )}
       <td data-column="score" className="number score">
-        <ScoreLine score={{ kills: player.numbers.kills ?? 0, deaths: player.numbers.deaths ?? 0, assists: player.numbers.assists ?? 0 }} locale={locale} />
+        <span className="kda">
+          {number(player, 'kills')}
+          {[player.numbers.deaths, player.numbers.assists].map((n) => ` / ${decimal(locale, n ?? 0, 0)}`)}
+        </span>
       </td>
       {COLUMNS.map((column) => (
         <td key={column} data-column={column} className="number">
-          {showValue(t, locale, column, 'total', valueOf(game, player, column))}
+          {number(player, column)}
         </td>
       ))}
     </tr>

@@ -126,6 +126,7 @@
   "stat.lp.shared": "{{n}} in {{games}}",
   "stat.lp.shared.meaning": "{{n}} LP über {{games}} Spiele. Dazwischen hat niemand auf den Rang geschaut, darum ist nur die Summe bekannt.",
   "stat.lp.unknown": "Nicht bekannt. Die App braucht den Rang kurz vor und nach einem Spiel und alle Spiele dazwischen. Bei deinen eigenen Accounts schaut sie alle 15 Minuten, solange sie offen ist.",
+  "stat.lp.unknown_profile": "Nicht bekannt. Die App braucht den Rang kurz vor und nach einem Spiel und alle Spiele dazwischen. Bei Spielern ohne diese App schaut sie nur, wenn ihre Spiele geladen werden.",
   "stat.value.winRate": "{{n}} %",
   "stat.value.kda": "{{n}}",
   "stat.value.cs": "{{n}}",

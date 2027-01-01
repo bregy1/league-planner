@@ -1,8 +1,7 @@
 import { OWN_TEAM } from '../core/analysis'
 import type { PairId, Question } from '../core/draft'
 import type { Role } from '../core/match'
-import { FIRST_FILTERS, type Champion, type Filters, type OpponentKind, type Status, type SyncState } from '../core/types'
-import type { OpenGame } from './pages/GamePage'
+import { FIRST_FILTERS, type Champion, type Filters, type OpponentKind, type ProfileChoice, type Score, type Status, type SyncState } from '../core/types'
 import type { TeamPage } from './Shell'
 
 export type Side = 'them' | 'us'
@@ -43,25 +42,54 @@ export interface OpenProfile {
   filters: Filters
   /** Whose page has taken the place of the profile, with filters of its own (STAT-015.S3). */
   champion: { champion: Champion; filters: Filters; top: number } | null
-  /** A game that has taken the place of the profile, or of the page of the champion. spec: GAME-001.S2 */
-  game: (OpenGame & { top: number }) | null
+  /** How far it was scrolled when another tab was shown. spec: GAME-001.S2 */
+  top: number
   opponents: OpponentKind
   /** Which of the two pages of the player is shown. spec: STAT-039.S4 */
   view: 'profile' | 'strengths'
 }
 
 /** spec: A-154 — as it begins each time. */
-export const profileOf = (player: string, name: string): OpenProfile => ({ player, name, off: [], filters: FIRST_FILTERS, champion: null, game: null, opponents: 'lane', view: 'profile' })
+export const profileOf = (player: string, name: string): OpenProfile => ({ player, name, off: [], filters: FIRST_FILTERS, champion: null, top: 0, opponents: 'lane', view: 'profile' })
 
 /** The same player with the page Strengths in front, in the role of the team. spec: SCOUT-050.S5 */
 export const strengthsOf = (player: string, name: string, role: Role): OpenProfile => ({ ...profileOf(player, name), filters: { ...FIRST_FILTERS, role }, view: 'strengths' })
 
-/** What stands in a tab above the pages of the area Team. */
-export type OpenPage = OpenPlayer | OpenProfile
+/** A game as the list says it that it was opened from. */
+export interface ListedGame {
+  id: string
+  champion: string
+  enemy: string | null
+  score: Score
+}
+/** A game that is open (GAME-001). */
+export interface OpenGame {
+  id: string
+  /** All of the list that can be opened, the newest first. spec: GAME-001.S3 */
+  list: ListedGame[]
+  /** Of a player of a team. Null: of the own accounts. */
+  of: (ProfileChoice & { name: string }) | null
+  /** The tab that was shown when it was opened, and is again when it closes. Null: the page. spec: GAME-001.S2 */
+  from: string | null
+  /** Tells its tab apart, whichever game is in it by now. */
+  nr: number
+}
+
+/** What stands in a tab above the pages. */
+export type OpenPage = OpenPlayer | OpenProfile | OpenGame
 export const isProfile = (open: OpenPage): open is OpenProfile => 'off' in open
+export const isGame = (open: OpenPage): open is OpenGame => 'list' in open
+
+/** The tabs of an area. */
+export interface TabView {
+  /** In the order in which they were opened. */
+  tabs: OpenPage[]
+  /** The one that is open, by its place in `tabs`. Null: the page itself. */
+  tab: number | null
+}
 
 /** What the pages of the area Team keep while the app is open. */
-export interface TeamView {
+export interface TeamView extends TabView {
   /** The enemy team that was chosen on SCR-teams. Null: the one with the next match. */
   team: string | null
   /** The team that is open on SCR-teams, the own one as well. Null: the own one, or the one with the next match (SCOUT-031.S1). */
@@ -86,10 +114,6 @@ export interface TeamView {
   /** By team: players who take the place of the first line-up on SCR-facts (SCOUT-020). */
   lineups: Record<string, string[]>
   marked: Marked
-  /** SCR-player and SCR-profile in tabs of their own, in the order in which they were opened. */
-  tabs: OpenPage[]
-  /** The tab that is open, by its place in `tabs`. Null: the page itself. */
-  tab: number | null
   /** The match that is open on SCR-matches, and its game. Null: the list. */
   fixture: { id: string; game: number } | null
   /** The open question of the draft preparation (DRAFT-001.S2). */

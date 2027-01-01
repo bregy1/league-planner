@@ -380,3 +380,5 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-414 | In the column with the score the kills are marked, not deaths or assists | The column is sorted by kills as well, and the most deaths are nothing to look for | Small |
 | A-415 | The sums of both teams count all ten, also when only two have a bar | They are called "my team" and "enemy team", and two of ten would be something else | Small |
 | A-416 | Who is shown starts anew with each game, and a game without lanes starts with all ten | Other players are in the next game, and without lanes nobody is my opponent | Small |
+| A-417 | Each area has its own row of at most five tabs, the page included; in Team players and games share it | Five was set by the boss on 2026-12-31, and four games beside each other still have readable names at 960 px | Small: one number |
+| A-418 | The tab of a game has the two champions and my score, such as "Ahri vs Zed 9/2/8"; in a narrow tab the champions are cut and never the score | The same matchup is played often, and the score tells two of them apart | Small |

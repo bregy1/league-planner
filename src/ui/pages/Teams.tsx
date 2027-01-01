@@ -4,7 +4,7 @@ import type { DeletedEntry } from '../../core/entry'
 import type { Role } from '../../core/match'
 import type { ArchivedTeam, Team, TeamPlayer, TeamsPage } from '../../core/team'
 import { isFocusLost } from '../comparison/focus'
-import { OpensPlayers } from '../comparison/PlayerName'
+import { OpensTabs } from '../comparison/PlayerName'
 import { Dialog } from '../Dialog'
 import { gameToOpen } from '../matches/MatchList'
 import { pictureAttempt } from '../PageBar'
@@ -36,7 +36,7 @@ interface AllProps extends TeamProps {
 
 function AllTeams({ status, sync, locale, view, onView, onPage, asked, page }: AllProps) {
   const { t } = useTranslation()
-  const openPlayer = useContext(OpensPlayers)
+  const openPlayer = useContext(OpensTabs)
   const [editing, setEditing] = useEditing()
   /** The form was opened by a click on this page. When only the page is opened again, the focus stays where it is. */
   const byClick = useRef(false)

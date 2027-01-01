@@ -662,6 +662,15 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.gameTab {
+  display: flex;
+  gap: 5px;
+}
+.gameTab > :first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .tabRow > span > :last-child {
   flex: none;
   display: grid;

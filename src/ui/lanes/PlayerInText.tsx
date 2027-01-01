@@ -3,7 +3,7 @@ import { useContext } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Side } from '../../core/fixture'
 import type { Role } from '../../core/match'
-import { EnemyOfMatch, OpensPlayers } from '../comparison/PlayerName'
+import { EnemyOfMatch, OpensTabs } from '../comparison/PlayerName'
 import type { Look } from '../analysis/words'
 import { opensPlayer } from '../comparison/openPlayers'
 import { RoleDrawing } from '../RoleSymbol'
@@ -28,7 +28,7 @@ export interface PlayerInTextProps {
 
 export function PlayerInText({ player, role, side, champion = null, named = true, open: own, look = side, id }: PlayerInTextProps) {
   const { t } = useTranslation()
-  const open = useContext(OpensPlayers)
+  const open = useContext(OpensTabs)
   const team = useContext(EnemyOfMatch)
   const shown = player?.name ?? champion?.name ?? ''
   const openIt =

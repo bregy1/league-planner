@@ -274,9 +274,9 @@ test('@spec SCOUT-037.S7 without a game the profile says why, and shows rank and
 /** Everything the page says: what stands on it, its hints for the pointer and for screen readers, open or not. */
 const said = (page: Page) =>
   main(page).evaluate((element) => {
-    // Without the page Teams, which waits behind the profile.
+    // Without the pages that wait behind the profile.
     const page = element.cloneNode(true) as HTMLElement
-    page.querySelector('.tabbed')?.remove()
+    for (const each of page.querySelectorAll('.tabbed')) each.remove()
     const named = [...page.querySelectorAll('[title], [aria-label]')].flatMap((each) => [each.getAttribute('title'), each.getAttribute('aria-label')])
     return [page.textContent, ...named].join(' ')
   })

@@ -104,6 +104,18 @@
 .gd-teams tr.gd-me .champion {
   font-weight: 600;
 }
+/* The highest number of its column. White, because blue, red and yellow mean something else. */
+.gd-most {
+  margin-inline-end: -5px;
+  padding: 2px 5px;
+  color: #fff;
+  font-weight: 600;
+  background: #465264;
+  border-radius: 3px;
+}
+.kda .gd-most {
+  margin-inline: -5px 0;
+}
 .gd-name {
   max-width: 150px;
   overflow: hidden;
@@ -293,8 +305,15 @@
   background: #fff;
   box-shadow: 0 0 0 1.5px var(--panel);
 }
+/* Without a bar. The name can still be read, because a click brings the bar. */
 .gd-row[aria-pressed='false'] {
-  opacity: 0.5;
+  color: var(--ink-mute);
+}
+.gd-row[aria-pressed='false'] :is(small, svg) {
+  color: inherit;
+}
+.gd-row[aria-pressed='false'] .portrait {
+  opacity: 0.45;
 }
 .gd-lane {
   display: grid;

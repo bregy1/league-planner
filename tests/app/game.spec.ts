@@ -4,7 +4,7 @@ import Database from 'better-sqlite3'
 import type { FakeRiot, GameOptions } from '../fakeRiot'
 import { dataFile } from './helpers'
 import { withGames } from './seed'
-import { cardOf, choosePeriod, closesTab, cutOff, openSolo, openTeamPage, playersOf, resize, say, scrollDown, seedTeams, showGerman, teamRow, withSeed, type SeedTeam } from './teamSeed'
+import { cardOf, choosePeriod, closesTab, cutOff, leaveTab, openSolo, openTeamPage, playersOf, resize, say, scrollDown, seedTeams, showGerman, teamRow, withSeed, type SeedTeam } from './teamSeed'
 
 const [AHRI, ZED, DARIUS] = [103, 238, 122]
 
@@ -28,6 +28,8 @@ const list = (page: Page) => page.locator('section:has(.games.recent)').filter({
 const rows = (page: Page) => list(page).locator('tbody tr')
 const button = (page: Page, key: string, values = {}) => main(page).getByRole('button', { name: say(key, values), exact: true })
 const back = (page: Page) => button(page, 'nav.back')
+const tabs = (page: Page) => page.locator('.tabRow > span')
+const against = (score: string) => `${say('game.tab', { name: 'Ahri', enemy: 'Zed' })} ${score}`
 const teams = (page: Page) => page.getByRole('region', { name: say('game.view.teams'), exact: true })
 const names = (page: Page) => teams(page).locator('tbody [data-column="champion"] .champion').allTextContents()
 const graph = (page: Page) => page.locator('.gd-graph')
@@ -72,7 +74,10 @@ test('@spec GAME-001.S1 GAME-001.S2 GAME-001.S3 GAME-001.S4 GAME-001.S7 a game o
   await expect(button(page, 'game.older')).toHaveAttribute('aria-disabled', 'true')
   await button(page, 'game.newer').click()
   await expect(line).toContainText(say('queue.solo'))
-  await back(page).click()
+  // In its tab, without a way back.
+  await expect(tabs(page)).toHaveCount(1)
+  await expect(back(page)).toHaveCount(0)
+  await closesTab(page).click()
   await expect(rows(page)).toHaveCount(13)
   expect(await scrolled(page)).toBe(before)
 
@@ -84,7 +89,7 @@ test('@spec GAME-001.S1 GAME-001.S2 GAME-001.S3 GAME-001.S4 GAME-001.S7 a game o
   const onChampion = await scrolled(page)
   await page.keyboard.press('Enter')
   await expect(heading(page)).toHaveText(say('game.title.against', { name: 'Ahri', enemy: 'Zed' }))
-  await back(page).click()
+  await closesTab(page).click()
   await expect(heading(page)).toHaveText('Ahri')
   expect(await scrolled(page)).toBe(onChampion)
   await expect(first).toBeFocused()
@@ -101,22 +106,23 @@ test('@spec GAME-001.S1 GAME-001.S2 GAME-001.S3 GAME-001.S4 GAME-001.S7 a game o
   await area('Team')
   await area('Solo')
   await expect(page.locator('.gd-line')).toBeVisible()
-  await back(page).click()
+  await closesTab(page).click()
   await expect(rows(page)).toHaveCount(13)
   expect(await rows(page).first().innerText()).toBe(sorted)
   expect(await scrolled(page)).toBe(onProfile)
 
-  // The sidebar leads away from it for good.
+  // The sidebar leads to its page, and the tab stays.
   await rows(page).first().locator('[data-column="score"]').click()
   await openSolo(page, say('nav.strengths'))
   await openSolo(page, say('nav.overview'))
   await expect(rows(page)).toHaveCount(13)
+  await expect(tabs(page)).toHaveText([/Ahri/])
   expect(riot.requests.length).toBe(asked)
   await stop()
 })
 
-test('@spec GAME-002.S1 GAME-002.S2 both teams in a table, and sorted as one list', async () => {
-  const { app, page, stop } = await withGames([mid(13_000)])
+test('@spec GAME-002.S1 GAME-002.S2 GAME-002.S5 GAME-002.S6 both teams in a table, and sorted as one list', async () => {
+  const { app, page, stop } = await withGames([mid(13_000, { more: ten(13_000, 0) })])
   await rows(page).first().click()
   const team = teams(page).locator('.gd-team')
   await expect(team).toHaveText([`${say('game.own')} · ${say('stat.win')}`, `${say('game.enemy')} · ${say('stat.loss')}`])
@@ -126,6 +132,16 @@ test('@spec GAME-002.S1 GAME-002.S2 both teams in a table, and sorted as one lis
   for (const [column, text] of Object.entries({ champion: 'Ahri', name: 'Birke', score: '9 / 2 / 8', gold: "13'000", cs: '231', damage: "24'000", vision: '24' })) {
     await expect(own.locator(`[data-column="${column}"]`)).toContainText(text)
   }
+  // The highest number of each column, in the score the kills.
+  const marks = (column: string) => teams(page).locator(`[data-column="${column}"] mark`)
+  for (const column of ['score', 'kp', 'gold', 'cs', 'damage', 'perGold', 'taken', 'vision']) {
+    const all = await teams(page).locator(`tbody [data-column="${column}"]`).allTextContents()
+    const number = (text: string) => parseFloat(text.replaceAll("'", ''))
+    const most = Math.max(...all.map(number))
+    expect((await marks(column).allTextContents()).map(number), column).toEqual(all.map(number).filter((each) => each === most))
+  }
+  // Nobody has touched a turret.
+  await expect(marks('turrets')).toHaveCount(0)
   await fits(app, page, 'game-teams')
   const inLanes = await names(page)
   const gold = teams(page).getByRole('button', { name: say('game.short.gold'), exact: true })
@@ -133,6 +149,7 @@ test('@spec GAME-002.S1 GAME-002.S2 both teams in a table, and sorted as one lis
   await expect(team).toHaveCount(0)
   const sums = (await teams(page).locator('tbody [data-column="gold"]').allTextContents()).map((each) => Number(each.replace(/\D/g, '')))
   expect(sums).toEqual(sums.toSorted((a, b) => b - a))
+  await expect(teams(page).locator('tbody tr').first().locator('[data-column="gold"] mark')).toHaveCount(1)
   await gold.click()
   await gold.click()
   await expect(team).toHaveCount(2)
@@ -143,7 +160,7 @@ test('@spec GAME-002.S1 GAME-002.S2 both teams in a table, and sorted as one lis
   await stop()
 })
 
-test('@spec GAME-003.S1 GAME-003.S2 GAME-003.S3 GAME-003.S4 GAME-003.S5 GAME-004.S1 GAME-004.S6 one value as bars, with what is usual for me', async () => {
+test('@spec GAME-003.S1 GAME-003.S2 GAME-003.S3 GAME-003.S4 GAME-003.S5 GAME-003.S7 GAME-003.S8 GAME-004.S1 GAME-004.S6 one value as bars, with what is usual for me', async () => {
   test.setTimeout(100_000)
   const { app, page, stop } = await withGames([...Array.from({ length: 6 }, () => mid(10_000)), mid(13_000)])
   await rows(page).first().click()
@@ -156,7 +173,15 @@ test('@spec GAME-003.S1 GAME-003.S2 GAME-003.S3 GAME-003.S4 GAME-003.S5 GAME-004
   await expect(mine(page).locator('.gd-usual')).toHaveCount(1)
   await expect(about(page)).toContainText("10'000, this game +3'000")
   await expect(about(page)).toContainText(say('game.against', { name: 'Zed' }))
+  // At first only my lane, everybody in the place their number has among all ten.
+  const on = graph(page).locator('.gd-row[aria-pressed="true"]')
+  await expect(on.locator('.gd-who > span')).toHaveText(['Ahri', 'Zed'])
+  await expect(graph(page).locator('.gd-track > i:not(.gd-usual)')).toHaveCount(2)
+  const lines = () =>
+    bars(page).evaluateAll((all) => all.map((each) => [each.querySelector('.gd-who')!.textContent, Math.round(each.getBoundingClientRect().top - all[0]!.getBoundingClientRect().top)]))
+  const places = await lines()
   await fits(app, page, 'game-bars')
+  await resize(app, 1366, 768)
 
   // In another form.
   await button(page, 'game.form.minute').click()
@@ -166,14 +191,26 @@ test('@spec GAME-003.S1 GAME-003.S2 GAME-003.S3 GAME-003.S4 GAME-003.S5 GAME-004
   await expect(mine(page)).toContainText('%')
   await button(page, 'game.form.total').click()
 
-  // Left out of the bars and of the sums.
+  // A bar comes and goes, and nobody changes the place. The sums are those of the whole teams.
+  await resize(app, 960, 640)
+  const atFirst = await lines()
+  expect(atFirst.map(([name]) => name)).toEqual(places.map(([name]) => name))
   const sum = graph(page).locator('.gd-sum')
   const all = await sum.innerText()
-  await bars(page).filter({ hasText: 'Stranger' }).first().click()
-  await expect(graph(page).getByText(say('game.left'))).toHaveCount(1)
-  expect(await sum.innerText()).not.toBe(all)
+  await graph(page).locator('.gd-row[aria-pressed="false"]').first().click()
+  await expect(on).toHaveCount(3)
+  expect(await lines()).toEqual(atFirst)
+  await mine(page).click()
+  await expect(on).toHaveCount(2)
+  await expect(mine(page).locator('.gd-usual')).toHaveCount(0)
+  expect(await lines()).toEqual(atFirst)
   await button(page, 'game.all').click()
+  await expect(on).toHaveCount(10)
+  expect(await lines()).toEqual(atFirst)
   expect(await sum.innerText()).toBe(all)
+  await fits(app, page, 'game-all')
+  await button(page, 'game.lane').click()
+  await expect(on.locator('.gd-who > span')).toHaveText(['Ahri', 'Zed'])
 
   // Lane by lane.
   await button(page, 'game.order.lane').click()
@@ -223,6 +260,7 @@ test('@spec GAME-001.S5 GAME-003.S3 GAME-003.S6 GAME-004.S2 GAME-004.S4 GAME-005
   await expect(heading(page)).toHaveText('Darius')
   await button(page, 'game.view.bars').click()
   await expect(bars(page)).toHaveCount(10)
+  await expect(graph(page).locator('.gd-row[aria-pressed="true"]')).toHaveCount(10)
   await expect(button(page, 'game.order.lane')).toHaveCount(0)
   await expect(page.locator('.gd-usual')).toHaveCount(0)
   await expect(about(page)).toHaveText(say('game.click'))
@@ -258,7 +296,7 @@ test('@spec GAME-001.S6 a stored game that cannot be read says so, and the way b
   await button(page, 'game.older').click()
   await expect(teams(page)).toBeVisible()
   await button(page, 'game.newer').click()
-  await back(page).click()
+  await closesTab(page).click()
   await expect(rows(page)).toHaveCount(2)
   await stop()
 })
@@ -272,21 +310,27 @@ test('@spec GAME-001.S2 from the profile of a player in a tab, also after anothe
   await teamRow(page, 'Alpenfalken').click()
   await cardOf(playersOf(page, 'Alpenfalken'), 'Pfeffer').getByRole('button', { name: 'Pfeffer', exact: true }).click()
   await expect(heading(page)).toHaveText('Pfeffer')
-  await rows(page).nth(3).scrollIntoViewIfNeeded()
+  await rows(page).nth(9).scrollIntoViewIfNeeded()
   const before = await scrolled(page)
-  await rows(page).nth(3).locator('[data-column="score"]').click()
+  expect(before).toBeGreaterThan(0)
+  await rows(page).nth(9).locator('[data-column="score"]').click()
   await expect(heading(page)).toContainText('Ahri')
   await expect(teams(page).locator('tr.gd-me')).toContainText('Pfeffer')
-  await back(page).click()
+  await expect(page.locator('.gd-line')).toContainText('Pfeffer')
+  await expect(tabs(page)).toHaveCount(2)
+  await fits(app, page, 'game-of-player')
+  await resize(app, 960, 600)
+  // Back to the tab it was opened from.
+  await closesTab(page).click()
   await expect(heading(page)).toHaveText('Pfeffer')
-  expect(await scrolled(page)).toBe(before)
+  await expect.poll(() => scrolled(page)).toBe(before)
 
   // The tab keeps the open game while another page is shown.
   await rows(page).nth(3).locator('[data-column="score"]').click()
   await openTeamPage(page, 'Teams')
-  await page.getByRole('navigation', { name: say('tabs.label') }).getByRole('button', { name: say('profile.tab', { name: 'Pfeffer' }), exact: true }).click()
+  await tabs(page).nth(1).getByRole('button').first().click()
   await expect(teams(page)).toBeVisible()
-  await back(page).click()
+  await closesTab(page).click()
   await expect(rows(page).first()).toBeVisible()
 
   // The same with the page of a champion between them.
@@ -298,12 +342,52 @@ test('@spec GAME-001.S2 from the profile of a player in a tab, also after anothe
   await rows(page).nth(5).locator('[data-column="score"]').click()
   await expect(teams(page)).toBeVisible()
   await openTeamPage(page, 'Teams')
-  await page.getByRole('navigation', { name: say('tabs.label') }).getByRole('button', { name: say('profile.tab', { name: 'Pfeffer' }), exact: true }).click()
-  await back(page).click()
+  await tabs(page).first().getByRole('button').first().click()
   await expect(heading(page)).toHaveText('Ahri')
   await expect.poll(() => scrolled(page)).toBe(onChampion)
   await closesTab(page).click()
-  await expect(teams(page)).toHaveCount(0)
+  await expect(heading(page)).toHaveText('Teams')
+  await expect(tabs(page)).toHaveCount(1)
+  await stop()
+})
+
+test('@spec GAME-001.S3 GAME-001.S8 GAME-001.S9 SET-034.S5 SCOUT-023.S9 several games in tabs, each as it was left', async () => {
+  test.setTimeout(100_000)
+  const { app, page, stop } = await withGames(Array.from({ length: 6 }, (_, i) => mid(10_000, { kills: i })))
+  // Behind the page, with Ctrl and with the middle button, and never twice.
+  await rows(page).nth(0).locator('[data-column="score"]').click({ modifiers: ['Control'] })
+  await rows(page).nth(1).getByRole('button').first().click({ button: 'middle' })
+  await rows(page).nth(1).locator('[data-column="score"]').click({ button: 'middle' })
+  await expect(tabs(page)).toHaveText([`${against('5/2/8')}×`, `${against('4/2/8')}×`])
+  await expect(list(page)).toBeVisible()
+
+  // One more bar in the first game, and the second one knows nothing of it.
+  const open = (i: number) => tabs(page).nth(i).getByRole('button').first().click()
+  await open(0)
+  await button(page, 'game.view.bars').click()
+  const shown = graph(page).filter({ visible: true }).locator('.gd-row[aria-pressed="true"]')
+  await expect(shown).toHaveCount(2)
+  await graph(page).filter({ visible: true }).locator('.gd-row[aria-pressed="false"]').first().click()
+  await expect(shown).toHaveCount(3)
+  await open(1)
+  await expect(shown).toHaveCount(2)
+  await open(0)
+  await expect(shown).toHaveCount(3)
+
+  // The tab has the name of the game that is in it.
+  await button(page, 'game.older').click()
+  await button(page, 'game.older').click()
+  await expect(tabs(page).first()).toContainText(against('3/2/8'))
+
+  // Five tabs with the page: the sixth takes the place of the last one.
+  await leaveTab(page)
+  for (const i of [3, 4]) await rows(page).nth(i).locator('[data-column="score"]').click({ modifiers: ['Control'] })
+  await expect(tabs(page)).toHaveCount(4)
+  await rows(page).nth(5).locator('[data-column="score"]').click()
+  await expect(tabs(page)).toHaveCount(4)
+  await expect(tabs(page).last()).toContainText(against('0/2/8'))
+  await expect(page.locator('.tabGone')).toHaveText(say('tabs.room', { name: against('1/2/8') }))
+  await fits(app, page, 'game-tabs')
   await stop()
 })
 

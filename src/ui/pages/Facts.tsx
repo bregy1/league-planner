@@ -14,7 +14,7 @@ import { useTeamWords, type OpenWho } from '../analysis/words'
 import { isFocusLost } from '../comparison/focus'
 import { isMarked } from '../comparison/marks'
 import { NoOwn } from '../comparison/Missing'
-import { OpensPlayers } from '../comparison/PlayerName'
+import { OpensTabs } from '../comparison/PlayerName'
 import { Ten } from '../comparison/Ten'
 import { Unplaced } from '../comparison/Unplaced'
 import { useAnalysis, type Analysed } from '../comparison/useAnalysis'
@@ -77,7 +77,7 @@ function Overview({ status, sync, locale, view, onView, onPage, onSettings, choi
   }
   const hide = (hidden: string | null) => onView({ ...view, hidden, poolOf: 0 })
 
-  const openPlayer = useContext(OpensPlayers)
+  const openPlayer = useContext(OpensTabs)
   const open: OpenWho = ({ id: player, name, role }, i, champion, _, tab) => {
     const team = page!.teams[i]!
     // The details of an enemy name our answers, those of one of us how they stand against the enemy. spec: SCOUT-023.S4

@@ -1,46 +1,60 @@
-// Which players are open in tabs. spec: SCOUT-023, SCOUT-037
+// What is open in tabs: players of the teams, and games. spec: SCOUT-023, SCOUT-037, GAME-001
 import type { MouseEvent } from 'react'
-import { isProfile, type OpenPage, type TeamView } from '../teams'
+import { isGame, isProfile, type OpenPage, type TabView } from '../teams'
 
 /** One of us is the same one against every enemy. A profile is not the page of the same person. spec: SCOUT-023.S8 */
 export const keyOf = (open: OpenPage) => {
+  if (isGame(open)) return `game ${open.nr}`
   if (isProfile(open)) return `profile ${open.player}`
   return open.side === 'us' ? open.player : `${open.team} ${open.player}`
 }
-const samePlayer = (a: OpenPage, b: OpenPage) => keyOf(a) === keyOf(b)
+/** The same game of two players is two pages, because each has its own "me". */
+const isSame = (a: OpenPage, b: OpenPage) => (isGame(a) && isGame(b) ? a.id === b.id && a.of?.player === b.of?.player : keyOf(a) === keyOf(b))
 
 /** Five tabs with the one of the page itself. */
 const MOST = 4
 
-/** Whose tab has to go when this one is opened: the last one. spec: SCOUT-023.S9 */
-export const makesRoom = ({ tabs }: TeamView, open: OpenPage): OpenPage | undefined => (tabs.some((each) => samePlayer(each, open)) ? undefined : tabs[MOST - 1])
+/** Which tab has to go when this one is opened: the last one, but not the profile on which a game was clicked. Otherwise -1. spec: SCOUT-023.S9 */
+function leaves({ tabs, tab }: TabView, open: OpenPage): number {
+  if (tabs.length < MOST || tabs.some((each) => isSame(each, open))) return -1
+  return isGame(open) && tab === MOST - 1 ? MOST - 2 : MOST - 1
+}
+export const makesRoom = (view: TabView, open: OpenPage): OpenPage | undefined => view.tabs[leaves(view, open)]
 
-/** With Ctrl or the middle button: behind what is shown. Nobody is opened twice. spec: SCOUT-023.S3 */
-export function withTab(view: TeamView, open: OpenPage): TeamView {
-  const there = view.tabs.some((each) => samePlayer(each, open))
+/** With Ctrl or the middle button: behind what is shown. Nothing is opened twice. spec: SCOUT-023.S3 */
+export function withTab<View extends TabView>(view: View, open: OpenPage): View {
   const next = (each: OpenPage): OpenPage => {
-    if (!samePlayer(each, open)) return each
+    if (!isSame(each, open)) return each
+    // The newest list has the newest games.
+    if (isGame(open) && isGame(each)) return { ...each, list: open.list }
     if (!isProfile(open) || !isProfile(each)) return open
     // A profile that has a tab keeps its ticks and filters there (SCOUT-037.S8).
     return open.view === 'strengths' ? { ...each, view: open.view, filters: { ...each.filters, role: open.filters.role }, champion: null } : each
   }
-  return { ...view, tabs: there ? view.tabs.map(next) : [...view.tabs.slice(0, MOST - 1), open] }
+  if (view.tabs.some((each) => isSame(each, open))) return { ...view, tabs: view.tabs.map(next) }
+  const left = leaves(view, open)
+  // What is shown can stand one place further to the left afterwards.
+  const tab = view.tab !== null && left !== -1 && left < view.tab ? view.tab - 1 : view.tab
+  return { ...view, tab, tabs: [...view.tabs.filter((_, i) => i !== left), open] }
 }
 
 /** With a click. spec: SCOUT-023.S1 */
-export function opened(view: TeamView, open: OpenPage): TeamView {
+export function opened<View extends TabView>(view: View, open: OpenPage): View {
   const next = withTab(view, open)
-  return { ...next, tab: next.tabs.findIndex((each) => samePlayer(each, open)) }
+  return { ...next, tab: next.tabs.findIndex((each) => isSame(each, open)) }
 }
 
-/** The page itself takes the place of a tab that was open. */
-export function withoutTab(view: TeamView, closed: number): TeamView {
-  const { tab, tabs } = view
-  const left = tab === null || tab === closed ? null : tab > closed ? tab - 1 : tab
-  return { ...view, tabs: tabs.filter((_, i) => i !== closed), tab: left }
+/** The page itself takes the place of a tab that was open, or the tab from which a game was opened. spec: GAME-001.S2 */
+export function withoutTab<View extends TabView>(view: View, closed: number): View {
+  const { tab } = view
+  const gone = view.tabs[closed]!
+  const tabs = view.tabs.filter((_, i) => i !== closed)
+  const from = isGame(gone) ? tabs.findIndex((each) => keyOf(each) === gone.from) : -1
+  const left = tab === closed ? (from === -1 ? null : from) : tab !== null && tab > closed ? tab - 1 : tab
+  return { ...view, tabs, tab: left }
 }
 
-/** For a button that opens a player: shown with a click, and behind the page with Ctrl or the middle button. */
+/** For a button that opens a tab: shown with a click, and behind the page with Ctrl or the middle button. */
 export const opensPlayer = (open: (behind: boolean) => void) => ({
   onClick: ({ ctrlKey, metaKey }: MouseEvent) => open(ctrlKey || metaKey),
   onAuxClick: ({ button }: MouseEvent) => {
