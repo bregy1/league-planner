@@ -450,6 +450,26 @@ describe('the kills', () => {
     expect(asked()).toHaveLength(21)
   })
 
+  it('@spec SET-024.S2 begins no further one before the app restarts for an update, and goes on when that came to nothing', async () => {
+    older(world.riot.player('Rowan'), 20)
+    await world.add('Rowan#EUW')
+    let held: Promise<void> | undefined
+    world.answered = () => {
+      if (asked().length >= 8) held ??= world.killLoad.finish()
+    }
+    await world.strengths.loadKills(ALL_GAMES, null)
+    while (!held) await new Promise((done) => setTimeout(done, 1))
+    await held
+    world.answered = undefined
+    world.killLoad.start()
+    await world.idle()
+    expect(asked()).toHaveLength(8)
+    expect((await page()).kills).toMatchObject({ games: 7, loading: { left: 13, state: 'failed' } })
+    world.killLoad.resume()
+    await world.idle()
+    expect((await page()).kills).toMatchObject({ games: 20, loading: null })
+  })
+
   it('@spec STAT-044.S6 waits for everything else that Riot is asked for, and the gold brings the kills along', async () => {
     const player = world.riot.player('Rowan')
     const old = older(player, 10)
