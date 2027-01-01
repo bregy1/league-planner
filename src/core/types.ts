@@ -556,6 +556,8 @@ export type AppState =
       keyEnd: string | null
       /** Riot no longer accepts the stored key (SET-003). */
       keyRejected: boolean
+      /** An ended key is asked for on every page. spec: SET-030 */
+      alwaysAskKey: boolean
       locale: string
       status: Status
       accounts: Account[]
@@ -755,6 +757,8 @@ export interface Api {
   /** The language of all texts, which is known before any data is open. spec: SET-025 */
   getLanguage(): Promise<Language>
   setLanguage(language: Language): Promise<void>
+  /** spec: SET-030 */
+  setAlwaysAskKey(always: boolean): Promise<void>
   submitKey(input: string): Promise<KeyResult>
   openRiotPage(): Promise<void>
   /** The role is not used: this page does not show it (STAT-007.S5). `of`: the profile of this player instead of the own accounts. */

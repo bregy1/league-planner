@@ -315,4 +315,4 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-349 | The icon of the app: two rising bars and an uppercase B, with "bregy" below from 48 pixels on | The boss wished for statistics, an uppercase B and a small hint of "bregy" (2027-01-01); smaller than that the word cannot be read | Small: one drawing |
 | A-350 | Everybody gets an own activation code, not one for all | One lost code can be blocked alone, and the code says whose accounts these are (ADR-0015) | Small |
 | A-351 | "One time" means entered once on each PC, not usable only once | The same person may use two PCs, and a new PC needs it again | Small |
-| A-352 | Who keeps the field for the Riot key on every page is a choice in the settings, off for whoever has an activation code | The boss wants it for the own app only; a choice needs no name in the code, and anybody else who loads for the others can switch it on | Small |
+| A-352 | "Always ask me for the Riot key" belongs to the PC, not to the data, and is not part of a saved file | The key stays on the PC as well; the boss switches it on once | Small |

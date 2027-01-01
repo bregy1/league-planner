@@ -289,7 +289,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
     /** spec: SET-029.S2 */
     isFriend: async (friends?: string[]) => isFriend(await shownAccounts(), friends),
 
-    async getState(): Promise<Omit<Extract<AppState, { kind: 'ready' }>, 'storage' | 'crashed' | 'update' | 'aiWriting' | 'backup'>> {
+    async getState(): Promise<Omit<Extract<AppState, { kind: 'ready' }>, 'storage' | 'crashed' | 'update' | 'aiWriting' | 'backup' | 'alwaysAskKey'>> {
       const key = keys.load()
       const sources = (await store.sources()).map(withState)
       const version = sources.find((s) => s.source === 'dataDragon')?.version

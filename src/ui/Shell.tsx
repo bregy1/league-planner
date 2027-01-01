@@ -52,6 +52,9 @@ interface Props {
   queue: QueueName | null
   highlighted: string | null
   keyRejected: boolean
+  alwaysAskKey: boolean
+  /** The entry about the ended key was clicked. spec: SET-003.S2 */
+  onKey(): void
   onSelect(ids: string[]): void
   onAdd(): void
   /** Lies over the bottom of any page. */
@@ -63,10 +66,12 @@ interface Props {
   children: ReactNode
 }
 
-/** SCR-shell. spec: SET-003, SET-005, SET-012, SCOUT-021, ASK-008 */
+/** SCR-shell. spec: SET-003, SET-005, SET-012, SET-030, SCOUT-021, ASK-008 */
 export function Shell(props: Props) {
-  const { page, inTab, onPage, area, onArea, live, status, sync, update, aiWriting, locale, accounts, queue, highlighted, keyRejected, onSelect, onAdd, notice, main, profileAccounts, children } = props
+  const { page, inTab, onPage, area, onArea, live, status, sync, update, aiWriting, locale, accounts, queue, highlighted, keyRejected, alwaysAskKey, onKey, onSelect, onAdd, notice, main, profileAccounts, children } = props
   const { t } = useTranslation()
+  // Said once: by the notice, or by the entry about the key. spec: SET-003.S1
+  const sources = keyRejected ? status.sources.filter(({ source }) => source !== 'riot') : status.sources
   const entry = (target: Page, className?: string) => (
     <button
       key={target}
@@ -105,7 +110,7 @@ export function Shell(props: Props) {
         )}
       </nav>
       <main ref={main} className="page" data-page={page}>
-        {keyRejected && (
+        {keyRejected && alwaysAskKey && (
           <section className="panel ended">
             <h2 role="alert">{t('key.expired')}</h2>
             <KeyForm focus={false} />
@@ -117,7 +122,12 @@ export function Shell(props: Props) {
       <footer className="status" aria-label={t('status.label')}>
         <span>{status.patch ? t('status.patch', { patch: status.patch }) : t('status.patch.unknown')}</span>
         <span>{t('status.matches', { count: status.storedMatches, n: wholeNumber(locale, status.storedMatches) })}</span>
-        {status.sources.map((source) => (
+        {keyRejected && !alwaysAskKey && (
+          <button type="button" className="source keyHint" data-state="failing" onClick={onKey}>
+            {t('key.hint')}
+          </button>
+        )}
+        {sources.map((source) => (
           <SourceLine key={source.source} source={source} />
         ))}
         <SyncStatus sync={sync} locale={locale} />

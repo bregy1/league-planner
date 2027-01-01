@@ -142,15 +142,14 @@ One online database, which every app reaches by itself. It is a cache: every app
   - **S3** Given an entry was overwritten, then its earlier version is kept with who and when, and no code can change or remove that.
   - **S4** Given something in the database that is not in the expected form, then it is left out, and the rest works.
 
-### TEAM-014 A key that has ended is only a hint
+### TEAM-014 The hint about the key with an activation code
 - **Status:** draft · **Priority:** MVP · **Since:** —
-- **Requirement:** WHILE an app has an activation code and no Riot key that works, THE SYSTEM SHALL say so with one small entry in the status bar instead of the field on every page.
-- **Rationale:** The boss, 2027-01-01: "For me it can always be shown to record it but for other people it is enough to have a hint "data is only from local db" or something and then they can add it in the settings". A development key ends every day, and a friend needs none.
+- **Requirement:** WHILE an app has an activation code and no Riot key that works, THE SYSTEM SHALL say in the status bar that new matches come from the others.
+- **Rationale:** Without sharing the hint says "only stored data" (SET-003); with it that would be wrong.
 - **Scenarios:**
-  - **S1** Given a code and no key, or one that has ended, then the status bar says "No Riot key, data from the others", and no page has the field for a key; a click opens SCR-settings at the key.
-  - **S2** Given the choice "Ask for a new key on every page" in SCR-settings is on, then the field is on every page as soon as the key has ended, as today.
-  - **S3** Given no activation code, then it is as today, because without a key nothing new arrives at all.
-  - **S4** Given the connection to the shared database is gone as well, then the entry says "No Riot key, data from this PC only".
+  - **S1** Given a code and no key at all, then there is no hint, because a friend needs none.
+  - **S2** Given a code and a key that has ended, then the status bar says "No valid Riot key, new matches from the others".
+  - **S3** Given the shared database cannot be reached either, then it says "No valid Riot key, only stored data".
 
 ## Decided by the boss on 2027-01-01
 

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useCopied } from '../useCopied'
 import { useTranslation } from 'react-i18next'
 import { LANGUAGES, type AppState, type Language, type SourceStatus, type UpdateState } from '../../core/types'
@@ -18,6 +18,10 @@ interface Props {
   keyEnd: string
   /** Then every page already shows a field for a new key. */
   keyRejected: boolean
+  alwaysAskKey: boolean
+  /** Opened by the entry about the ended key: the field is to be ready to type. spec: SET-003.S2 */
+  toKey: boolean
+  onAtKey(): void
   sources: SourceStatus[]
   storage: Extract<AppState, { kind: 'ready' }>['storage']
   update: UpdateState
@@ -29,8 +33,8 @@ interface Props {
   restored: string | null
 }
 
-/** SCR-settings. spec: SET-002, SET-005, SET-006, SET-009, SET-014, SET-017, SET-022, SET-024, SET-025, SET-026, SET-027, SET-029, ASK-007 */
-export function Settings({ keyEnd, keyRejected, sources, storage, update, aiWriting, locale, backup, restored }: Props) {
+/** SCR-settings. spec: SET-002, SET-003, SET-030, SET-005, SET-006, SET-009, SET-014, SET-017, SET-022, SET-024, SET-025, SET-026, SET-027, SET-029, ASK-007 */
+export function Settings({ keyEnd, keyRejected, alwaysAskKey, toKey, onAtKey, sources, storage, update, aiWriting, locale, backup, restored }: Props) {
   const { t, i18n } = useTranslation()
   const [copied, copy] = useCopied()
   const [mode, setMode] = useState<'view' | 'replace' | 'saved'>('view')
@@ -48,6 +52,14 @@ export function Settings({ keyEnd, keyRejected, sources, storage, update, aiWrit
     setUnkept(false)
     window.api.setLanguage(language).catch(() => setUnkept(true))
   }
+  const keyPanel = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!toKey) return
+    keyPanel.current!.scrollIntoView({ block: 'nearest' })
+    keyPanel.current!.querySelector('input')!.focus()
+    onAtKey()
+  }, [toKey, onAtKey])
+  const [askUnkept, setAskUnkept] = useState(false)
   const time = (at: number | null) => (at === null ? t('source.none') : dateTime(locale, at))
   return (
     <>
@@ -72,7 +84,7 @@ export function Settings({ keyEnd, keyRejected, sources, storage, update, aiWrit
           </p>
         )}
       </section>
-      <section className="panel">
+      <section ref={keyPanel} className="panel">
         <h2>{t('settings.key.title')}</h2>
         <div className="row">
           <span>{t('settings.key.current')}</span>
@@ -84,7 +96,30 @@ export function Settings({ keyEnd, keyRejected, sources, storage, update, aiWrit
           )}
         </div>
         {mode === 'replace' && !keyRejected && <KeyForm onSaved={() => setMode('saved')} onCancel={() => setMode('view')} />}
-        <p role="status">{mode === 'saved' && t('settings.key.saved')}</p>
+        {keyRejected && !alwaysAskKey && (
+          <>
+            <p className="error">{t('key.expired')}</p>
+            <KeyForm focus={false} onSaved={() => setMode('saved')} />
+          </>
+        )}
+        <p role="status">{mode === 'saved' && !keyRejected && t('settings.key.saved')}</p>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={alwaysAskKey}
+            onChange={({ target }) => {
+              setAskUnkept(false)
+              window.api.setAlwaysAskKey(target.checked).catch(() => setAskUnkept(true))
+            }}
+          />
+          {t('settings.key.always')}
+        </label>
+        <p className="hint">{t('settings.key.always.what')}</p>
+        {askUnkept && (
+          <p className="error" role="alert">
+            {t('settings.key.always.notKept')}
+          </p>
+        )}
       </section>
       <section className="panel storage">
         <h2>{t('storage.title')}</h2>

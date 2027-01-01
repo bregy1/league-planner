@@ -785,6 +785,22 @@ h1:focus-visible {
 .panel.flush > * + * {
   margin-top: 0;
 }
+.panel > .check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* Reads like the other entries of the status bar, and is a button. */
+.keyHint {
+  height: 22px;
+  padding: 0 4px;
+  font: inherit;
+  background: none;
+  border-color: transparent;
+}
+.keyHint:hover {
+  border-color: var(--line-strong);
+}
 .ended {
   margin-top: 10px;
   border-color: var(--bad);

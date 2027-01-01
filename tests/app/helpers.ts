@@ -130,9 +130,9 @@ export async function launch(folder: string, riotUrl?: string, more: Record<stri
 }
 
 export async function enterKey(page: Page, key: string) {
-  await page.getByLabel('Riot key').fill(key)
+  await page.getByLabel('Riot key', { exact: true }).fill(key)
   // On the settings the own AI has a button of the same name. spec: ASK-007
-  await page.locator('form').filter({ has: page.getByLabel('Riot key') }).getByRole('button', { name: 'Check and save' }).click()
+  await page.locator('form').filter({ has: page.getByLabel('Riot key', { exact: true }) }).getByRole('button', { name: 'Check and save' }).click()
 }
 
 /** Enters the key at the first start. The question for the first account follows. */

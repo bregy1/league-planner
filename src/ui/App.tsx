@@ -64,6 +64,9 @@ export function App() {
   const [opened, setOpened] = useState<Opened | null>(null)
   const wayBack = useWayBack(opened !== null)
   const [adding, setAdding] = useState(false)
+  /** The settings were opened by the entry about the ended key. spec: SET-003.S2 */
+  const [toKey, setToKey] = useState(false)
+  const onAtKey = useCallback(() => setToKey(false), [])
   /** The place in the sidebar for the accounts of an open profile (SCOUT-037.S1). */
   const [profileAccounts, setProfileAccounts] = useState<HTMLDivElement | null>(null)
   const [highlighted, setHighlighted] = useState<string | null>(null)
@@ -118,7 +121,7 @@ export function App() {
   if (!state) return null
   if (state.kind === 'dataProblem') return <DataProblem {...state} />
   const ready = state
-  const { keyEnd, keyRejected, locale, status, accounts, sync, storage, update, aiWriting } = ready
+  const { keyEnd, keyRejected, alwaysAskKey, locale, status, accounts, sync, storage, update, aiWriting } = ready
   if (keyEnd === null) return <Setup folder={storage.folder} onSaved={() => setAdding(accounts.length === 0)} />
 
   function select(ids: string[]) {
@@ -188,6 +191,11 @@ export function App() {
       queue={queue}
       highlighted={highlighted}
       keyRejected={keyRejected}
+      alwaysAskKey={alwaysAskKey}
+      onKey={() => {
+        choose('settings')
+        setToKey(true)
+      }}
       onSelect={select}
       onAdd={add}
       notice={<Unsaved entries={entries} />}
@@ -261,7 +269,7 @@ export function App() {
         </TeamTabs>
       )}
       {page === 'settings' && (
-        <Settings {...{ keyEnd, keyRejected, storage, update, aiWriting, locale }} sources={status.sources} restored={restored?.from === 'settings' ? restored.kept : null} backup={ready.backup} />
+        <Settings {...{ keyEnd, keyRejected, alwaysAskKey, toKey, onAtKey, storage, update, aiWriting, locale }} sources={status.sources} restored={restored?.from === 'settings' ? restored.kept : null} backup={ready.backup} />
       )}
       {adding && (
         <AddAccount

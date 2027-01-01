@@ -30,6 +30,7 @@ import { askInputs, counterInputs, filters, fixtureInputs, labelInputs, linkInpu
 import { createKeyStore, type Cipher } from './keyStore'
 import { createKitLoad } from './kitLoad'
 import { createLaneLoad } from './laneLoad'
+import { createKeyPrompt } from './keyPrompt'
 import { createLanguageNote } from './language'
 import { createLabels, type LabelService } from './labels'
 import {
@@ -459,12 +460,17 @@ function start() {
   const nothing = z.tuple([])
   const id = z.string().max(100)
   const text = z.string().max(1_000)
+  const keyPrompt = createKeyPrompt(home)
   handle('getState', nothing, async (): Promise<AppState> => {
     await ready
     if (!data) return { kind: 'dataProblem', ...failure, standard: location.read() === home, locale: app.getSystemLocale() }
     const { folder, service, isWriting } = data
     const backup = { saving: saving !== undefined, saved }
-    return { ...(await track(service.getState())), storage: { folder, standard: sameFolder(folder, home) }, crashed: crashToTell(), update: updates.state(), aiWriting: isWriting(), backup }
+    return { ...(await track(service.getState())), storage: { folder, standard: sameFolder(folder, home) }, crashed: crashToTell(), update: updates.state(), aiWriting: isWriting(), backup, alwaysAskKey: keyPrompt.read() }
+  })
+  handle('setAlwaysAskKey', z.tuple([z.boolean()]), (always) => {
+    keyPrompt.write(always)
+    changed()
   })
   // spec: SET-025 — asked before the first picture, so it does not wait for the data.
   const language = createLanguageNote(home)
