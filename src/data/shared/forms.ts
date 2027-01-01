@@ -18,11 +18,14 @@ const PLAYER = [
   ...['physicalDamageDealtToChampions', 'magicDamageDealtToChampions', 'trueDamageDealtToChampions', 'totalDamageDealtToChampions'],
   ...['gameEndedInSurrender', 'totalTimeSpentDead', 'doubleKills', 'tripleKills', 'quadraKills', 'pentaKills', 'turretKills'],
   ...['goldEarned', 'wardsPlaced', 'visionWardsBoughtInGame', 'objectivesStolen', 'enemyMissingPings'],
+  // For one game in detail. spec: GAME-003
+  ...['damageDealtToTurrets', 'damageDealtToObjectives', 'totalDamageTaken', 'damageSelfMitigated', 'timeCCingOthers', 'wardsKilled'],
+  ...['totalHealsOnTeammates', 'totalDamageShieldedOnTeammates'],
 ]
-/** For the comparison with the lane opponent. */
+/** For the comparison with the lane opponent, and for one game in detail. */
 const CHALLENGES = [
   ...['laningPhaseGoldExpAdvantage', 'takedownsFirstXMinutes', 'laneMinionsFirst10Minutes', 'jungleCsBefore10Minutes'],
-  ...['soloKills', 'controlWardsPlaced', 'wardTakedowns', 'killParticipation'],
+  ...['soloKills', 'controlWardsPlaced', 'wardTakedowns', 'killParticipation', 'maxCsAdvantageOnLaneOpponent'],
 ]
 
 const some = z.record(z.string(), z.unknown())

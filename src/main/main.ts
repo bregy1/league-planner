@@ -934,6 +934,7 @@ function start() {
   handle('removeOwnAi', nothing, () => ai.removeOwnAi())
   handleData('removeAnalysis', askInputs.analysis, (service, ...input) => service.removeAnalysis(...input))
   handleData('restoreAnalysis', askInputs.analysis, (service, ...input) => service.restoreAnalysis(...input))
+  handleData('getGame', z.tuple([z.string().min(1).max(60), profileInputs.of]), (service, ...input) => service.getGame(...input))
   handleData('getReality', nothing, (service) => service.getReality())
   handleData('workOutReality', nothing, (service) => service.workOutReality())
   handleData('addAccount', z.tuple([text, z.enum(REGION_IDS)]), (service, ...input) => service.addAccount(...input))

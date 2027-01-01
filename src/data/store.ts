@@ -79,6 +79,7 @@ import { createPreparationStore, type PreparationStore } from './preparation'
 import { createRenamed } from './renamed'
 import { createLaneStore, type LaneStore } from './laneCounters'
 import { createExchangeStore, type ExchangeStore } from './exchange'
+import { createGameStore, type GameStore } from './games'
 import { createRealityStore, type RealityStore } from './reality'
 import { createTeamStore, type TeamStore } from './teams'
 
@@ -142,6 +143,8 @@ export interface Store {
   entries: EntryStore
   laneLeads: LaneStore
   reality: RealityStore
+  /** One game in detail. spec: GAME */
+  details: GameStore
   strengths: StrengthStore
   /**
    * spec: DRAFT-016, SCOUT-042, STAT-039 — adds the damage, the lanes and the measures of so many stored matches that are not
@@ -868,6 +871,7 @@ function createStore(sqlite: Database.Database): Store {
     entries: createEntryStore(db, (change) => writeFor([], change), () => (lastCourses = undefined), renamed),
     laneLeads: createLaneStore(db, (change) => writeFor([], change)),
     reality: createRealityStore(db, (change) => writeFor([], change)),
+    details: createGameStore(db),
     strengths,
     exchange: createExchangeStore(db, (change) => writeFor([], change), seasonNow),
     async countDamage(limit, at, failed) {

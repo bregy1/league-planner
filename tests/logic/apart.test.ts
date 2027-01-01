@@ -71,6 +71,10 @@ async function pages(): Promise<unknown> {
     getOverview: () => each(filters, (filter) => service.getOverview(filter, 100)),
     getSideBySide: () => each(filters, (filter) => service.getSideBySide(filter)),
     getChampion: () => each(champions, ({ id }) => service.getChampion(ALL_GAMES, id, 'lane', 100)),
+    getGame: async () => {
+      const page = await service.getOverview(ALL_GAMES, 100)
+      return each(page.recent, ({ id }) => service.getGame(id))
+    },
     getPool: () => service.getPool(),
     getChampions: () => service.getChampions(),
     getPlayedIn: () => service.getPlayedIn(),

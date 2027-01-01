@@ -18,6 +18,7 @@ import type { LaneCounters } from './laneCounters'
 import type { BackKind, DeletedEntry, EntryNews, EntryPage, MatchWriter, OpenPage, SharedPoolRow } from './entry'
 import type { DraftPage, Fixture, FixtureGame, FixtureInput, FixturesPage, SaveFixtureResult } from './fixture'
 import type { RiotResults } from './results'
+import type { GameDetail } from './game'
 import type { RealityCheck } from './reality'
 import type { CodeFor, CodeResult, MadeCode, ForOthersAnswer, OwnerResult, Sharing, SharingProgress } from './sharing'
 import type { SaveTeamResult, TeamInput, TeamsPage } from './team'
@@ -769,7 +770,7 @@ export type Language = (typeof LANGUAGES)[number]
 
 /** The pages, as the log names them. spec: SET-015 */
 export const SCREENS = [
-  'setup', 'dataProblem', 'overview', 'strengths', 'champion', 'pool', 'counter', 'blind', 'reality',
+  'setup', 'dataProblem', 'overview', 'strengths', 'champion', 'game', 'pool', 'counter', 'blind', 'reality',
   'teams', 'facts', 'matches', 'match', 'player', 'profile', 'labels', 'docs', 'about', 'synergies', 'settings',
 ] as const
 export type Screen = (typeof SCREENS)[number]
@@ -952,6 +953,8 @@ export interface Api {
   /** spec: DRAFT-024 */
   /** `seen`: the text that stood there when the typing began. */
   savePreparationNotes(teamId: string, change: NotesChange, seen?: NotesChange): Promise<void>
+  /** `id`: of a game in a list of games. Null when it cannot be read. spec: GAME */
+  getGame(id: string, of?: ProfileChoice): Promise<GameDetail | null>
   getReality(): Promise<RealityCheck>
   /** spec: SYN-002, SYN-004, SYN-005, SYN-007, SYN-008 */
   getSynergyPairs(query: PairsQuery): Promise<PairsPage>

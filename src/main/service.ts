@@ -1,5 +1,5 @@
 import { countSeasons } from '../core/seasons'
-import { ROLES, sameRiotId, seasonAt, type Role } from '../core/match'
+import { QUEUES, ROLES, sameRiotId, seasonAt, type Role } from '../core/match'
 import type { RegionId } from '../core/regions'
 import { canBeSent, cleanKey, keyEnd, parseRiotId, patchName, withState } from '../core/rules'
 import {
@@ -22,6 +22,7 @@ import { matchupsOf as pairsOf } from '../core/advice'
 import { blindOf, blindRates } from '../core/blind'
 import { blindPicks } from '../core/blindPick'
 import { createCounters, strengths, turnedRound, type Strengths } from '../core/counters'
+import { USUAL, usualNumbers, type GameDetail } from '../core/game'
 import { guideAddress } from '../core/guide'
 import { againstEnemy, laneRows, type LaneCounters, type LaneSource } from '../core/laneCounters'
 import { heldBack, learningPlan, poolMembers, poolNumbers, poolOffer, type PoolMember } from '../core/pool'
@@ -67,6 +68,7 @@ import type { Riot, RiotAccount } from '../sources/riot'
 import type { CounterLoad, Wanted, WantedPartner } from './counterLoad'
 import { isFriend } from './friends'
 import type { KeyStore } from './keyStore'
+import { logError } from './log'
 import type { LaneLoad } from './laneLoad'
 import type { NormalLoad } from './normalLoad'
 import type { PastLoad } from './pastLoad'
@@ -417,6 +419,25 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
         lane: afterLane(games),
         length: byLength(games),
         recent: games.slice(0, recentGames).map(toRecentGame),
+      }
+    },
+
+    /** `id`: of a game in a list of games. Null when it cannot be read. spec: GAME-001, GAME-002, GAME-004 */
+    async getGame(id: string, of?: ProfileChoice | null): Promise<GameDetail | null> {
+      const failed = (error: unknown) => logError('data', error)
+      const game = await store.details.one(id, failed)
+      if (!game) return null
+      const { number, accountId, players, ...rest } = game
+      const counts = game.outcome === 'finished' && (QUEUES as readonly string[]).includes(game.queue)
+      // spec: GAME-004.S5
+      const accountIds = [...new Set([...(accountId ? [accountId] : []), ...(await tickedOf(of)).map((account) => account.id)])]
+      const names = new Map((await store.champions()).map((champion) => [champion.id, champion.name]))
+      return {
+        ...rest,
+        me: number,
+        won: players.find(({ win }) => win)?.side ?? null,
+        players: players.map(({ championId, championName, win: _win, ...player }) => ({ ...player, champion: { id: championId, name: names.get(championId) ?? championName } })),
+        usual: counts ? usualNumbers(await store.details.others(id, accountIds, USUAL.games, failed)) : null,
       }
     },
 

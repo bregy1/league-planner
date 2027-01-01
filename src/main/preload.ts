@@ -112,6 +112,7 @@ const api: Api = {
   removeOwnAi: () => ipcRenderer.invoke('removeOwnAi'),
   removeAnalysis: (id) => ipcRenderer.invoke('removeAnalysis', id),
   restoreAnalysis: (id) => ipcRenderer.invoke('restoreAnalysis', id),
+  getGame: (id, of) => ipcRenderer.invoke('getGame', id, of ?? null),
   getReality: () => ipcRenderer.invoke('getReality'),
   workOutReality: () => ipcRenderer.invoke('workOutReality'),
   openSource: (...input) => ipcRenderer.invoke('openSource', ...input),

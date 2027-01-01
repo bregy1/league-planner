@@ -1,0 +1,5 @@
+# Delta of CR-0095
+
+## IN SCOPE
+
+GAME-001 to GAME-004
