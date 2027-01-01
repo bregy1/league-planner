@@ -18,6 +18,7 @@
 | GAME | One game in detail | Everything about one finished game, opened from the last games: both teams, and one value at a time for all ten players | after the release | low | not started |
 | REVW | Game review with AI | Explain a finished game, explain draft suggestions | v3 | later | not started |
 | REAL | Reality check | How much of my life went into this game, with a wink | v2 | squeezed in | approved |
+| MODE | Normals, ARAM and Arena | How do I do outside of ranked, and how much time goes there | after the release | low | draft |
 
 "Implemented" covers the requirements written so far. SET gets more of them in slice 7 (see Build order).
 
@@ -235,9 +236,9 @@ At the end of the list (boss, 2026-12-30): "I want to add, at the end, normal an
 - An overview of the own games in normals, ARAM and Arena — later
 - **They never count in the statistics by default** (boss, 2026-12-30): win rates, champion values, matchups and the advice for the draft go on with ranked games only — later
 
-What is known today: the app loads ranked games only, so these games have to be asked for in addition, one request for each. Arena has no lanes and more than two teams, so it needs its own numbers, such as the place.
+What is known today: the app loads ranked games only, so these games have to be asked for in addition, one request for each; since CR-0059 "Load normals" does it. Arena has no lanes and more than two teams, so it needs its own numbers, such as the place.
 
-**To decide then:** a page of its own with numbers for each mode, or only a part of the reality check (proposal: a page, and its hours also count in the reality check).
+**Specified as a draft** in `other-modes.md`, with the preview `design/mockups/other-modes.html`. Everything it shows is stored already with "Load normals" (ACC-017). To decide: where it stands (proposal: a page of its own), whether its hours stand in the reality check (proposal: as a line of their own), and how many games are loaded (proposal: the newest 100, then 100 more of one mode).
 
 ## Documentation
 
