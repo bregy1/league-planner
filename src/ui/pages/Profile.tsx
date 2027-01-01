@@ -8,7 +8,10 @@ import type { BarOfProfile, PageProps } from '../PageBar'
 import { PageName } from '../PageName'
 import type { TeamPage } from '../Shell'
 import type { OpenProfile, TeamProps } from '../teams'
+import { ago } from '../time'
 import { useAnswer } from '../useAnswer'
+import { useNow } from '../useNow'
+import { useShowing } from '../useShowing'
 import { useWayBack } from '../useWayBack'
 import { ChampionPage } from './ChampionPage'
 import { Overview } from './Overview'
@@ -37,6 +40,8 @@ export function Profile(props: Props) {
   const { open, onClose, status, sync } = props
   const { t } = useTranslation()
   const found = useAnswer(() => window.api.getProfile(open.player), [status, sync])
+  // spec: SCOUT-008.S1
+  useShowing([], [open.player])
   useLayoutEffect(() => {
     document.querySelector('.page')?.scrollTo({ top: 0 })
   }, [])
@@ -57,6 +62,7 @@ export function Profile(props: Props) {
 
 function Shown({ found, page, open, onChange, onBack, onClose, sidebar, onCounter, status, sync, locale }: Props & { found: PlayerProfile }) {
   const { t } = useTranslation()
+  const now = useNow()
   const { off, filters, champion } = open
   // The same list as long as nothing changes, because the pages ask anew for another one.
   const accounts = useMemo(() => found.accounts.map((account) => ({ ...account, selected: !off.includes(account.id) })), [found, off])
@@ -88,6 +94,8 @@ function Shown({ found, page, open, onChange, onBack, onClose, sidebar, onCounte
   /** spec: SCOUT-037.S8, SCOUT-023.S2 */
   const top: BarOfProfile = {
     ...{ ...bar, takesFocus: true, name: undefined, inside: found.name, onBack },
+    // spec: SCOUT-008.S6 — how old what is shown is.
+    hints: found.lookedAt === null ? [] : [t('teams.box.checked', { ago: ago(t, found.lookedAt, now) })],
     beside: (
       <span className="toggle" role="group" aria-label={t('strengths.pages')}>
         {VIEWS.map((view) => (

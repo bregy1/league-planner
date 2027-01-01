@@ -27,6 +27,7 @@ import { PARTS, type Marked, type Order, type Part, type Side, type TeamProps } 
 import { ago, count } from '../time'
 import { Tip } from '../Tip'
 import { useNow } from '../useNow'
+import { useShowing } from '../useShowing'
 
 interface FactsProps extends TeamProps {
   /** To connect an own AI. spec: ASK-008.S1 */
@@ -44,6 +45,8 @@ function Overview({ status, sync, locale, view, onView, onPage, onSettings, choi
   const [said, say] = useState('')
   const attempt = pictureAttempt(status, sync)
   const words = useTeamWords(page?.teams ?? [])
+  // spec: SCOUT-008.S1, A-344 — Face-off opens all players of both teams.
+  useShowing(page?.teams.map(({ id }) => id) ?? [])
   const onTeams = () => onPage('teams')
 
   const heading = useRef<HTMLHeadingElement>(null)
