@@ -15,7 +15,9 @@ import { Head } from './Head'
 import { forget, inTurn } from './keeper'
 import { LiveContext } from './live'
 import { Results } from './Results'
+import { gameToOpen } from './MatchList'
 import { useMatch } from './useMatch'
+import { CanEnter, useWriter, WriterLine, YouWrite } from './writer'
 import { matchDay, matchName } from './words'
 
 interface Props extends TeamProps {
@@ -37,6 +39,8 @@ export function OpenMatch(props: Props) {
   const match = useMatch(id, number, view.ownResults, [sync, status])
   const { page, fixture, failed, moving, change, changeGame, moveGames } = match
   const { news, read } = useNews('match', id, [page])
+  // spec: TEAM-008
+  const { isLocked, write, ...writing } = useWriter(id, [sync, status, page])
   const listed = useAnswer(() => window.api.getChampions(), [status])
   const title = useRef<HTMLHeadingElement>(null)
   /** `times`: the same sentence twice is read out twice. */
@@ -46,7 +50,7 @@ export function OpenMatch(props: Props) {
   const [problem, setProblem] = useState(false)
   const live = useContext(LiveContext)
   // spec: SCOUT-008.S1, A-344 — a match opens the players of both teams; the own ones are kept fresh anyway.
-  useShowing(fixture?.team.id ? [fixture.team.id] : [])
+  useShowing(fixture?.team.id ? [fixture.team.id] : [], [], { kind: 'match', id })
   /** spec: MATCH-013.S2 — set after the line is there, so that a screen reader reads it. */
   const [gone, setGone] = useState('')
   useEffect(() => {
@@ -60,11 +64,16 @@ export function OpenMatch(props: Props) {
     if (isFocusLost()) title.current?.focus({ preventScroll: true })
   }, [isThere])
   const toList = () => onView({ ...view, fixture: null })
-  // It was deleted in the meantime.
+  const open = (game: number) => onView({ ...view, fixture: { id, game } })
+  // It was deleted in the meantime, or only this game of it by somebody else.
   useEffect(() => {
     if (page !== null) return
-    forget(id)
-    toList()
+    void window.api.getFixtures().then(({ fixtures }) => {
+      const still = fixtures.find((each) => each.id === id)
+      if (still) return open(gameToOpen(still))
+      forget(id)
+      toList()
+    })
   }, [page === null])
 
   /** Also those of the stored games, which can be missing in the list of the current patch. */
@@ -80,7 +89,6 @@ export function OpenMatch(props: Props) {
   const game = fixture?.games.find((each) => each.number === number)
   if (!fixture || !game) return null
   const attempt = pictureAttempt(status, sync)
-  const open = (game: number) => onView({ ...view, fixture: { id, game } })
   const gameName = (number: number) => t('match.game', { n: number })
 
   async function addGame() {
@@ -125,82 +133,90 @@ export function OpenMatch(props: Props) {
     setProblem(!(isLive ? await live.close() : await live.set(id)))
   }
 
-  const results = <Results result={game.result} onResult={setResult} />
+  const results = (
+    <>
+      <YouWrite writer={writing.writer} />
+      <Results result={game.result} onResult={setResult} />
+    </>
+  )
   return (
     <EnemyOfMatch value={fixture.team.id}>
-      <Head
-        {...{ fixture, number, title, locale }}
-        own={page?.own?.name}
-        onList={toList}
-        onGame={open}
-        canMove={!failed && !moving}
-        onAdd={() => void addGame()}
-        onRemove={(which) => void removeGame(which)}
-        onWhen={(changed) => {
-          settings(changed)
-          say(t('match.when.said', { league: t(`match.league.${changed.league}`), date: matchDay(i18n.language, changed.date) }))
-        }}
-        onFearless={(fearless) => settings({ fearless })}
-        onDelete={remove}
-        isLive={isLive}
-        onLive={() => void toggleLive()}
-        onOverview={() => {
-          onView(comparedWith(view, fixture.team.id))
-          onPage('facts')
-        }}
-      />
-      <p className="hint liveGone" role="status">
-        {gone}
-      </p>
-      <Overtaken by={news?.overtakenBy} onRead={read} />
-      <FromRiot id={id} changes={[sync, status, fixture.date]} locale={locale} />
-      <p className="said" role="status">
-        <span key={said.times}>{said.text}</span>
-      </p>
-      {problem && (
-        <p className="error" role="alert">
-          {t('matches.problem.failed')}
+      <CanEnter value={!isLocked}>
+        <Head
+          {...{ fixture, number, title, locale }}
+          own={page?.own?.name}
+          onList={toList}
+          onGame={open}
+          canMove={!failed && !moving && !isLocked}
+          onAdd={() => void addGame()}
+          onRemove={(which) => void removeGame(which)}
+          onWhen={(changed) => {
+            settings(changed)
+            say(t('match.when.said', { league: t(`match.league.${changed.league}`), date: matchDay(i18n.language, changed.date) }))
+          }}
+          onFearless={(fearless) => settings({ fearless })}
+          onDelete={remove}
+          isLive={isLive}
+          onLive={() => void toggleLive()}
+          onOverview={() => {
+            onView(comparedWith(view, fixture.team.id))
+            onPage('facts')
+          }}
+        />
+        <p className="hint liveGone" role="status">
+          {gone}
         </p>
-      )}
-      {failed && (
-        <p className="error" role="alert">
-          {t('match.unsaved')}{' '}
-          <button type="button" onClick={match.again}>
-            {t('match.unsaved.again')}
-          </button>
+        <Overtaken by={news?.overtakenBy} what="match" onRead={read} />
+        <FromRiot id={id} changes={[sync, status, fixture.date]} locale={locale} />
+        <p className="said" role="status">
+          <span key={said.times}>{said.text}</span>
         </p>
-      )}
-      {/* The numbers of the games are about to change, so nothing is entered meanwhile. */}
-      <div className="entries" inert={moving}>
-        {!fixture.withDraft ? (
-          <section className="without">
-            <h2>{t('match.without', { n: number })}</h2>
-            <div>
-              {results}
-              {game.log.length === 0 && <span className="dim">{t('match.without.text')}</span>}
-              {fixture.team.id !== null && (
-                <button type="button" onClick={() => settings({ withDraft: true })}>
-                  {t('match.without.add')}
-                </button>
-              )}
-            </div>
-          </section>
-        ) : (
-          page && (
-            <Draft
-              // The same number after a game was removed is another game. One that Riot adds changes nothing (MATCH-010.S7).
-              key={`${number} ${match.moves}`}
-              {...{ match, page, fixture, number, champions, results, attempt, status, locale, view, onView, onPage }}
-              say={say}
-              onPrepare={() => {
-                onView({ ...comparedWith(view, fixture.team.id), part: 'prep' })
-                onPage('facts')
-              }}
-            />
-          )
+        {problem && (
+          <p className="error" role="alert">
+            {t('matches.problem.failed')}
+          </p>
         )}
-      </div>
-      <ChangedBy news={news} locale={locale} />
+        {failed && (
+          <p className="error" role="alert">
+            {t('match.unsaved')}{' '}
+            <button type="button" onClick={match.again}>
+              {t('match.unsaved.again')}
+            </button>
+          </p>
+        )}
+        <WriterLine {...writing} onWrite={() => void write()} locale={locale} />
+        {/* The numbers of the games are about to change, so nothing is entered meanwhile. */}
+        <div className="entries" inert={moving}>
+          {!fixture.withDraft ? (
+            <section className="without">
+              <h2>{t('match.without', { n: number })}</h2>
+              <div>
+                {results}
+                {game.log.length === 0 && <span className="dim">{t('match.without.text')}</span>}
+                {fixture.team.id !== null && (
+                  <button type="button" disabled={isLocked} onClick={() => settings({ withDraft: true })}>
+                    {t('match.without.add')}
+                  </button>
+                )}
+              </div>
+            </section>
+          ) : (
+            page && (
+              <Draft
+                // The same number after a game was removed is another game. One that Riot adds changes nothing (MATCH-010.S7).
+                key={`${number} ${match.moves}`}
+                {...{ match, page, fixture, number, champions, results, attempt, status, locale, view, onView, onPage }}
+                say={say}
+                onPrepare={() => {
+                  onView({ ...comparedWith(view, fixture.team.id), part: 'prep' })
+                  onPage('facts')
+                }}
+              />
+            )
+          )}
+        </div>
+        <ChangedBy news={news} locale={locale} />
+      </CanEnter>
     </EnemyOfMatch>
   )
 }

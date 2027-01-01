@@ -7,6 +7,7 @@ import type { Role } from '../../core/match'
 import type { Champion, Status } from '../../core/types'
 import { JunglePlan, WinBoxes } from '../lanes/GamePlan'
 import { LaneMap } from '../lanes/LaneMap'
+import { isFocusLost } from '../comparison/focus'
 import { PlayerResults } from '../OwnResults'
 import type { TeamProps } from '../teams'
 import { wholeNumber } from '../time'
@@ -18,6 +19,7 @@ import { Face } from './Face'
 import { TeamLacks } from './Fits'
 import { Bans, Five, Substitutes } from './Sides'
 import type { OpenMatch } from './useMatch'
+import { Entering, useCanEnter } from './writer'
 
 interface Props extends Pick<TeamProps, 'view' | 'onView' | 'onPage'> {
   match: OpenMatch
@@ -47,6 +49,7 @@ export function Draft(props: Props) {
   const lastAt = useRef<number | null>(null)
   const field = useRef<HTMLInputElement>(null)
   const phase = useRef<HTMLElement>(null)
+  const canEnter = useCanEnter()
   /** The field gets the focus when the page opens and after every entry, so that the next name can be typed. */
   const toField = useRef(game.result === null)
   const championOf = (id: number): Champion => champions.get(id) ?? { id, name: `#${id}` }
@@ -63,6 +66,14 @@ export function Draft(props: Props) {
     toField.current = false
     ;(field.current ?? phase.current)?.focus({ preventScroll: true })
   })
+
+  // The field goes when somebody else writes, and is there again with "Write myself". spec: TEAM-008.S2
+  const couldEnter = useRef(canEnter)
+  useLayoutEffect(() => {
+    if (couldEnter.current === canEnter) return
+    couldEnter.current = canEnter
+    if (canEnter || isFocusLost()) (field.current ?? phase.current)?.focus({ preventScroll: true })
+  }, [canEnter])
 
   const change = (update: (game: FixtureGame) => FixtureGame) => match.changeGame(number, update)
   const words = ({ kind, side, number }: Step) => t(`match.turn.${kind}.${side}`, { n: wholeNumber(locale, number) })
@@ -157,13 +168,13 @@ export function Draft(props: Props) {
   return (
     <>
       <div className="tools">
-        <span className="filter" role="group" aria-label={t('match.first')}>
+        <Entering className="filter" label={t('match.first')}>
           {(['us', 'them'] as const).map((each) => (
             <button key={each} type="button" aria-pressed={game.first === each} onClick={() => change((now) => ({ ...now, first: each }))}>
               {t(`match.first.${each}`)}
             </button>
           ))}
-        </span>
+        </Entering>
         {page.comparison && <PlayerResults view={view} onView={onView} />}
         <span className="end">{results}</span>
       </div>
@@ -182,7 +193,7 @@ export function Draft(props: Props) {
             </strong>
             <span>{turn ? then : game.result === null && t('match.complete.text')}</span>
           </div>
-          <button type="button" disabled={game.log.length === 0} onClick={undo}>
+          <button type="button" disabled={game.log.length === 0 || !canEnter} onClick={undo}>
             <span aria-hidden="true">↶</span> {t('match.undo')}
           </button>
         </div>
@@ -191,14 +202,16 @@ export function Draft(props: Props) {
             <div className="withMap">
               {/* Beside the field and the first advice where there is room, else below the advice. */}
               {map}
-              <Chooser
-                {...{ field, text, turn, taken, champions, attempt }}
-                lanes={page.comparison?.lanes ?? []}
-                places={advice.places}
-                onText={setText}
-                onEnter={enter}
-                onEscape={() => (text ? setText('') : setSlot(null))}
-              />
+              {canEnter && (
+                <Chooser
+                  {...{ field, text, turn, taken, champions, attempt }}
+                  lanes={page.comparison?.lanes ?? []}
+                  places={advice.places}
+                  onText={setText}
+                  onEnter={enter}
+                  onEscape={() => (text ? setText('') : setSlot(null))}
+                />
+              )}
               <Advice {...{ advice, page, fixture, turn, game, attempt, locale, onPage }} patch={status.patch} onBlind={setBlind} laning={laning} picks={picks} />
             </div>
           ) : (

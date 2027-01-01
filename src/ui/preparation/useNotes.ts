@@ -3,6 +3,7 @@
 // DRAFT-024.S2, DRAFT-024.S3, TEAM-007.S10
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { NotesChange, PreparationNotes } from '../../core/preparation'
+import { useShowing } from '../useShowing'
 
 /** Stores by itself, this long after the last letter. */
 const PAUSE = 600
@@ -108,6 +109,8 @@ export function useNotes(team: string) {
   const [notes, setNotes] = useState<{ team: string; notes: PreparationNotes }>()
   const status = useSyncExternalStore(subscribe, () => statusOf(team))
   const isStored = status === 'saved'
+  // spec: TEAM-008.S7, TEAM-011.S3
+  useShowing([], [], { kind: 'notes', team })
   useEffect(() => {
     // Asked only after what is left was sent, so the answer knows it.
     store(team)

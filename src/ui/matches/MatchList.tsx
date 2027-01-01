@@ -129,8 +129,9 @@ export function MatchList({ status, sync, locale, view, onView, onPage }: TeamPr
               onDelete={() => void remove(fixture)}
               isLive={live.fixture?.id === fixture.id}
               onLive={() => void setLive(fixture.id)}
+              writer={page.writtenBy[fixture.id]}
               // Until the list is new, a number can mean another game. While an entry waits, no number may change.
-              canMove={!moving && page.times === times && !open.includes(fixture.id)}
+              canMove={!moving && page.times === times && !open.includes(fixture.id) && !(fixture.id in page.writtenBy)}
               onRemove={(game) => void removeGame(fixture, game)}
             />
           ))}

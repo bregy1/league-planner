@@ -2,7 +2,7 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { createNeon, OWNER_LOGIN, type Neon } from '../sharedNeon'
 import { addAccount, connect, launch, newFolder, startFakeRiot, updated, type Running } from './helpers'
-import { cardOf, chooseInMenu, cutOff, dayIn, enemyList, namesIn, openAnalysis, openTeamPage, playersOf, resize, say, seedTeams, shoot, showGerman, teamRow, TEXTS, type SeedTeam } from './teamSeed'
+import { cardOf, chooseInMenu, cutOff, dayIn, draftField, enemyList, enterDraft, namesIn, openAnalysis, openTeamPage, playersOf, resize, say, seedTeams, shoot, showGerman, teamRow, TEXTS, type SeedTeam } from './teamSeed'
 
 const OURS: SeedTeam = {
   ...{ kind: 'own', name: '' },
@@ -223,7 +223,7 @@ test('@spec TEAM-007.S1 TEAM-007.S2 whoever was overtaken reads once by whom, on
     await page.locator('.history').getByRole('button', { name: /Lawine/ }).first().click()
   }
   await openMatch()
-  await expect(line).toContainText(says)
+  await expect(line).toContainText(say('entries.overtaken.match', { name: 'Pico' }))
   await expect(page.locator('.changedBy')).toContainText(say('entries.changed.by', { name: 'Pico', at: '' }))
   await look(app, page, 'shared-match', async () => {
     await openMatch()
@@ -398,4 +398,147 @@ test('@spec TEAM-007.S4 what somebody deleted goes at the others, and anybody br
   await expect(page.locator('.deleted')).toHaveCount(0)
   expect((await page.evaluate(() => window.api.getFixtures())).fixtures.map(({ date }) => date)).toEqual([dayIn(7)])
   expect(await cutOff(page)).toEqual([])
+})
+
+const openMatch = async (page: Page) => {
+  await open(page, 'Matches')
+  // Not the button before it, which would set it live.
+  await page.locator('.history .toGame').first().click()
+  await page.locator('.stage').waitFor()
+}
+const writes = (page: Page) => page.locator('.writes')
+const youWrite = (page: Page) => page.locator('.youWrite')
+const bans = (page: Page) => page.getByRole('group', { name: say('match.bans.us'), exact: true })
+const banOf = (page: Page, champion: string) => bans(page).getByRole('button', { name: say('match.ban.set', { champion }), exact: true })
+/** Without "Update" or a click. The logic tests measure how long it takes at the most. */
+const BY_ITSELF = { timeout: 15_000 }
+
+test('@spec TEAM-008.S1 TEAM-008.S2 TEAM-008.S3 TEAM-008.S5 what one of us enters in a live draft stands at the other, who can take over', async () => {
+  const { boss, friend, join } = await two()
+  await join()
+  const { app, page } = friend
+  const live = (page: Page) => page.locator('.live .liveOpen')
+  await openMatch(boss.page)
+  await boss.page.getByRole('button', { name: say('live.set'), exact: true }).click()
+  await openMatch(page)
+  await expect(live(page)).toContainText('Lawine', BY_ITSELF)
+  // Opening it takes nothing.
+  for (const each of [boss.page, page]) await expect(writes(each)).toHaveText('')
+  await expect(draftField(page)).toBeFocused()
+  await page.keyboard.type('Lu')
+
+  await enterDraft(boss.page, ['Ahri'])
+  await expect(youWrite(boss.page)).toHaveText(say('entries.writes.me'), BY_ITSELF)
+  await expect(writes(page)).toContainText(say('entries.writes.other', { name: 'Pico' }), BY_ITSELF)
+  await expect(banOf(page, 'Ahri')).toBeVisible(BY_ITSELF)
+  // Everything that enters something is locked, and nothing else.
+  await expect(draftField(page)).toHaveCount(0)
+  await expect(banOf(page, 'Ahri')).toBeDisabled()
+  for (const name of [say('match.result.won'), say('match.game.add'), say('match.undo'), say('match.first.us')]) await expect(page.getByRole('button', { name })).toBeDisabled()
+  await expect(page.getByRole('button', { name: /^Delete the match against Lawine/ })).toBeDisabled()
+  await expect(page.getByRole('checkbox', { name: say('match.fearless') })).toBeDisabled()
+  await expect(page.getByRole('button', { name: say('match.when'), exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: say('match.prepare'), exact: true })).toBeEnabled()
+  // No button takes what was meant for the field.
+  await expect(page.locator('.phase strong')).toBeFocused()
+  expect(await cutOff(page)).toEqual([])
+  await look(app, page, 'live-watching', () => openMatch(page))
+  await open(page, 'Matches')
+  const card = page.getByRole('article').filter({ hasText: 'Lawine' })
+  await expect(card).toContainText(say('entries.writes.list', { name: 'Pico' }))
+  await expect(card.getByRole('button', { name: /^Delete the match/ })).toBeDisabled()
+  await look(app, page, 'live-list', () => open(page, 'Matches'))
+
+  await openMatch(page)
+  await page.getByRole('button', { name: say('entries.writes.take'), exact: true }).click()
+  await expect(youWrite(page)).toHaveText(say('entries.writes.me'), BY_ITSELF)
+  await expect(draftField(page)).toBeFocused()
+  await enterDraft(page, ['Zed'])
+  await expect(writes(boss.page)).toContainText(say('entries.writes.other', { name: 'Ada' }), BY_ITSELF)
+  await expect(boss.page.getByRole('group', { name: say('match.bans.them'), exact: true }).getByRole('button', { name: say('match.ban.set', { champion: 'Zed' }), exact: true })).toBeVisible(BY_ITSELF)
+  await look(app, page, 'live-writing', async () => {
+    await openMatch(page)
+    // The page was loaded anew, so nobody writes until something is entered.
+    await page.locator('.tools [data-result=won]').click()
+    await expect(youWrite(page)).not.toHaveText('', BY_ITSELF)
+  })
+
+  // Whoever leaves the match gives it up, and a click of the other is enough.
+  await open(page, 'Teams')
+  await expect(writes(boss.page)).toHaveText('', BY_ITSELF)
+  await expect(draftField(boss.page)).toBeVisible()
+  await enterDraft(boss.page, ['Lux'])
+  await expect(youWrite(boss.page)).toHaveText(say('entries.writes.me'), BY_ITSELF)
+
+  // Somebody who only watches closes it for themselves, and who writes for all.
+  await page.getByRole('button', { name: say('live.close'), exact: true }).click()
+  await expect(live(page)).toHaveCount(0)
+  await page.waitForTimeout(7_000)
+  await expect(live(boss.page)).toHaveCount(1)
+})
+
+test('@spec TEAM-008.S4 TEAM-008.S6 without a connection the page says since when it stands still, and who was too late reads whose version counts', async () => {
+  const { boss, friend, join } = await two()
+  await join()
+  const { app, page } = friend
+  await openMatch(boss.page)
+  await openMatch(page)
+  await enterDraft(boss.page, ['Ahri'])
+  await expect(banOf(page, 'Ahri')).toBeVisible(BY_ITSELF)
+  neon.offline = true
+  await expect(writes(page)).toContainText(/^No connection since \d.* This is what Pico had entered by then\./, BY_ITSELF)
+  await expect(writes(boss.page)).toContainText(/^You write\. No connection since/, BY_ITSELF)
+  await expect(banOf(page, 'Ahri')).toBeVisible()
+  await look(app, page, 'live-cut', async () => {
+    await openMatch(page)
+    await page.locator('.writes button').waitFor()
+  })
+  await shoot(boss.app, boss.page, 'live-cut-writing-en')
+  await page.getByRole('button', { name: say('entries.writes.take'), exact: true }).click().catch(() => undefined)
+  await enterDraft(page, ['Lux'])
+  await enterDraft(boss.page, ['Zed'])
+  neon.offline = false
+  await expect(writes(page)).toContainText(say('entries.writes.other', { name: 'Pico' }), { timeout: 70_000 })
+  await expect(page.locator('.overtaken')).toContainText(say('entries.overtaken.match', { name: 'Pico' }), BY_ITSELF)
+  await expect(banOf(page, 'Ahri')).toBeVisible()
+  await expect(page.getByRole('button', { name: say('match.ban.set', { champion: 'Zed' }), exact: true })).toBeVisible(BY_ITSELF)
+  await expect(page.getByRole('button', { name: say('match.ban.set', { champion: 'Lux' }), exact: true })).toHaveCount(0)
+  await shoot(app, page, 'live-overtaken-en')
+})
+
+test('@spec TEAM-011.S6 what arrives stands on the open page without a click, and what is being typed stays', async () => {
+  const { boss, friend, join } = await two()
+  await join()
+  const { page } = friend
+  const nav = page.getByRole('navigation')
+
+  await openTeamPage(page, 'Teams')
+  await teamRow(page, 'Lawine').click()
+  await playersOf(page, 'Lawine').getByRole('button', { name: say('teams.change'), exact: true }).click()
+  const name = page.locator('.teams-form').getByLabel(say('teams.form.name'), { exact: true })
+  await name.fill('Lawinen')
+  await boss.page.evaluate(() => window.api.saveTeam({ id: null, kind: 'enemy', name: 'Murmeltiere', region: 'euw1', players: [{ id: null, name: 'Kauz', me: false, role: null, substitute: false, riotIds: ['Kauz#EUW'] }] }))
+  await expect(teamRow(page, 'Murmeltiere')).toBeVisible({ timeout: 40_000 })
+  await expect(name).toHaveValue('Lawinen')
+  await expect(name).toBeFocused()
+  await page.locator('.teams-form').getByRole('button', { name: say('account.cancel'), exact: true }).click()
+  await page.getByRole('button', { name: say('teams.leave.yes'), exact: true }).click()
+
+  await nav.getByRole('button', { name: say('nav.labels'), exact: true }).click()
+  await boss.page.evaluate(() => window.api.saveOwnLabel(null, 'Siege', 'Hits from far away'))
+  await expect(page.getByRole('main')).toContainText('Siege', { timeout: 40_000 })
+
+  await nav.getByRole('button', { name: say('nav.synergies'), exact: true }).click()
+  await page.getByRole('group', { name: say('syn.parts') }).getByRole('button', { name: say('syn.part.rules'), exact: true }).click()
+  const rules = page.getByRole('main').getByRole('listitem')
+  await expect(rules.first()).toBeVisible()
+  const before = await rules.count()
+  await boss.page.evaluate(() => window.api.saveRule(null, ['front'], ['afar']))
+  await expect.poll(() => rules.count(), { timeout: 40_000 }).toBeGreaterThan(before)
+
+  await openTeamPage(page, 'Teams')
+  await page.locator('.teams-list [data-side=us]').click()
+  await page.locator('button.teams-who', { hasText: 'Pico' }).click()
+  await boss.page.evaluate(() => window.api.addToPool(266, 'main', 'TOP'))
+  await expect(page.locator('.sharedPool')).toContainText('Aatrox', { timeout: 40_000 })
 })

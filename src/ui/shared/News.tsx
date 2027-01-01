@@ -23,7 +23,7 @@ interface OvertakenProps {
   /** Who was newer. */
   by: string | null | undefined
   /** What it is about. */
-  what?: 'this' | EntryPage
+  what?: 'this' | 'match' | EntryPage
   onRead(): void
 }
 

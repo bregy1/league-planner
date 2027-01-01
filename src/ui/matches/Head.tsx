@@ -9,6 +9,7 @@ import { count, wholeNumber } from '../time'
 import { AskOnce } from './AskOnce'
 import { RemoveGame } from './RemoveGame'
 import { When } from './When'
+import { useCanEnter } from './writer'
 import { ownName } from '../teams/ownName'
 import { matchName } from './words'
 
@@ -41,6 +42,7 @@ export function Head({ fixture, own, number, title, onList, onGame, canMove, onA
   const { team, withDraft, fearless, games } = fixture
   const name = matchName(t, i18n.language, fixture)
   const { won, lost } = scoreOf(fixture)
+  const canEnter = useCanEnter()
   return (
     <header ref={stays} className="bar">
       <div className="top">
@@ -84,7 +86,7 @@ export function Head({ fixture, own, number, title, onList, onGame, canMove, onA
           {/* Without the team the app core stores no change of the match itself. */}
           {withDraft && team.id !== null && (
             <label className="check">
-              <input type="checkbox" checked={fearless} onChange={({ target }) => onFearless(target.checked)} />
+              <input type="checkbox" checked={fearless} disabled={!canEnter} onChange={({ target }) => onFearless(target.checked)} />
               {t('match.fearless')}
             </label>
           )}
@@ -105,6 +107,7 @@ export function Head({ fixture, own, number, title, onList, onGame, canMove, onA
             text={t('match.delete')}
             label={t('match.delete.label', { name })}
             question={t('match.delete.ask', { ...count(locale, games.length), name })}
+            disabled={!canEnter}
             onYes={onDelete}
           />
         </span>

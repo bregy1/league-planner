@@ -80,7 +80,7 @@
   "docs.shared.2.lead": "Your team is there",
   "docs.shared.2.text": "Your own team, the enemy teams and the stored games show up by themselves. You do not join or import anything.",
   "docs.shared.3.lead": "Everybody can change",
-  "docs.shared.3.text": "Teams, players, accounts, enemy teams, matches and labels. A champion pool can only be changed by its own player.",
+  "docs.shared.3.text": "Teams, players, accounts, enemy teams, matches and labels, and the others see it seconds later. A champion pool can only be changed by its own player. In a match one writes and the others watch live, until somebody presses \"Write myself\".",
   "docs.shared.4.lead": "Nothing goes unnoticed",
   "docs.shared.4.text": "The app says who changed what. Something deleted can be brought back for 30 days.",
   "docs.shared.5.lead": "Loading for each other",
