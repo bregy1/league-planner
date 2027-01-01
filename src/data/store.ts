@@ -58,6 +58,7 @@ import {
   matchupNote,
   matchupStat,
   pastRank,
+  rankLook,
   patchPair,
   poolEntry,
   publicLoad,
@@ -244,7 +245,7 @@ export interface Store {
   champions(): Promise<Champion[]>
   /** Replaces all points of the account. */
   saveMastery(accountId: string, points: ChampionPoints[], at: number): Promise<void>
-  /** Of an account that now is another player: mastery, level, icon and what OP.GG said. */
+  /** Of an account that now is another player: mastery, level, icon, the looks at the rank and what OP.GG said. */
   forgetPlayer(accountId: string, at: number): Promise<void>
   /** The points of these accounts added up, by champion. */
   mastery(accountIds: string[]): Promise<Map<number, number>>
@@ -1391,6 +1392,7 @@ function createStore(sqlite: Database.Database): Store {
         db.transaction((tx) => {
           tx.delete(mastery).where(eq(mastery.accountId, accountId)).run()
           tx.delete(pastRank).where(eq(pastRank.accountId, accountId)).run()
+          tx.delete(rankLook).where(eq(rankLook.accountId, accountId)).run()
           tx.update(account).set({ masteryAt: null, pastAskedAt: null, pastLoadedAt: null, level: null, levelAt: null, icon: null, updatedAt: at }).where(eq(account.id, accountId)).run()
         }),
       )

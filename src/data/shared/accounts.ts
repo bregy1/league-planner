@@ -12,13 +12,18 @@ export interface RiotName {
   name: string
   tag: string
 }
+/**
+ * `later`: how long after the look its rank was read, in milliseconds. A rank is asked for more often than the games are
+ * (ACC-019), and the LP of a game need the right moment. Older versions leave it out.
+ */
+export type LaterRanks = { [Queue in keyof FetchedRanks]: FetchedRanks[Queue] & { later?: number } }
 /** What one look at Riot found. */
 export interface SharedLook {
   /** How long ago, in milliseconds: every PC has its own clock. */
   age: number
   level: number | null
   icon: number | null
-  ranks: FetchedRanks
+  ranks: LaterRanks
   mastery: ChampionPoints[]
   /** Every ranked match since then is known. 0: all that Riot has. Null: only the newest. */
   listedFrom: number | null
@@ -36,7 +41,7 @@ export interface SharedAccount extends RiotName {
 const rank = z.object({ tier: z.string().regex(/^[A-Z]{1,20}$/), division: z.string().max(5), points: z.number().int().min(0).max(100_000) })
 const seen = rank.extend({ at: z.number().int().min(0).max(LATEST) })
 const queue = z.enum(RANK_QUEUES)
-const ranks = z.partialRecord(queue, rank.extend({ games: z.number().int().nonnegative().optional() })).nullable().catch(null)
+const ranks = z.partialRecord(queue, rank.extend({ games: z.number().int().nonnegative().optional(), later: z.number().int().min(0).max(LATEST).optional() })).nullable().catch(null)
 const mastery = z.array(z.tuple([z.number().int().positive(), z.number().int().nonnegative()])).nullable().catch(null)
 const peaks = z.array(z.object({ queue, season: z.number().int().min(1).max(200), peak: seen, last: seen.optional() })).nullable().catch(null)
 const time = z.number().nonnegative().max(LATEST).nullable().catch(null)

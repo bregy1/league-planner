@@ -1,6 +1,7 @@
 // The matches, and what the newest look at each account found: given to the shared database, and taken from there.
 // How it works: spec/tech/sharing.md. spec: TEAM-004
 import { numberOf, sameRiotId, seasonAt } from '../core/match'
+import { CLOCK_SLACK } from '../core/refresh'
 import { mergePeaks } from '../core/seen'
 import type { SharingProgress } from '../core/sharing'
 import { addAccounts, findAccounts, giveLook, giveName, givePeaks, type SharedAccount } from '../data/shared/accounts'
@@ -291,7 +292,10 @@ export function createShareMatches({ store, clock, requests, changed }: Parts) {
       },
       now,
     )
-    await store.saveRanks(id, look.ranks, at)
+    const rankAt = at + Math.max(0, ...Object.values(look.ranks).map(({ later = 0 }) => later))
+    const rankHere = await local.rankedAt(id)
+    // This app may have asked for the rank since then. A time from the future is of a clock that was wrong. spec: ACC-019.S5
+    if (rankHere === null || rankHere <= rankAt || rankHere > now + CLOCK_SLACK) await store.saveRanks(id, look.ranks, rankAt)
     await store.saveMastery(id, look.mastery, at)
     await local.noteLook(id, at)
     return true
@@ -304,7 +308,7 @@ export function createShareMatches({ store, clock, requests, changed }: Parts) {
     if (at === null || at <= (account.lookAt ?? 0)) return null
     if (notFound) return { at, level: null, icon: null, ranks: {}, mastery: [], listedFrom: null, notFound }
     if (masteryAt === null || (await store.openMatches([id])).length > 0) return null
-    return { at, level, icon, ranks: await local.ranks(id), mastery: await local.mastery(id), listedFrom: own ? (listedFrom ?? 0) : listedFrom, notFound }
+    return { at, level, icon, ranks: await local.ranks(id, at), mastery: await local.mastery(id), listedFrom: own ? (listedFrom ?? 0) : listedFrom, notFound }
   }
 
   /** What the others have found. True when something changed here. */

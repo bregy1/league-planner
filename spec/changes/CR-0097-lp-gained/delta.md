@@ -25,11 +25,11 @@
 - **Rationale:** STAT-045. A game takes longer than 15 minutes, so most games get a number of their own. One small question for each account.
 - **Scenarios:**
   - **S1** Given 16 accounts of which three played this week, then three questions are asked every 15 minutes, and no list of games.
-  - **S2** Given an own update is running or looked at an account within these 15 minutes, then that look counts.
+  - **S2** Given an own update began or looked at an account within these 15 minutes, then that look counts; given an update that loads matches for longer, then the ranks are asked for meanwhile.
   - **S3** Given an unchanged rank, then nothing new is stored.
-  - **S4** Given no key, a rejected key, no connection or a fault at Riot, then it is tried again with the next round, and nobody is told: the update says it (ACC-008).
-  - **S5** Given any look at a rank, by an update, for a team or out of the shared database, then it is kept in the same way.
-  - **S6** Given an account is deleted, then its looks go with it.
+  - **S4** Given no key, a rejected key, no connection or a fault at Riot, then it is tried again with the next round, and nobody is told: the update says it (ACC-008); given one account whose answer cannot be read, then the others are asked all the same.
+  - **S5** Given any look at a rank, by an update, for a team or out of the shared database, then it is kept in the same way, with the time at which the rank was read, and an older one does not take the place of a newer one.
+  - **S6** Given an account is deleted or is another player by now, then its looks go with it.
 - **Depends on:** ACC-007, ACC-008
 
 ## MODIFIED

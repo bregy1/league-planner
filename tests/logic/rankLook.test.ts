@@ -1,8 +1,8 @@
 // The looks at the ranks: what is kept of them, and when Riot is asked between the updates. spec: ACC-019, STAT-045
-import { afterEach, beforeEach, expect, test } from 'vitest'
-import { PLAYED_WITHIN, RANK_EVERY } from '../../src/main/rankLook'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { createRankLook, PLAYED_WITHIN, RANK_EVERY } from '../../src/main/rankLook'
 import { TOURNAMENT, type FakePlayer } from '../fakeRiot'
-import { createWorld, DAY, HOUR, KEY, MINUTE } from './world'
+import { createWorld, HOUR, KEY, MINUTE } from './world'
 
 let world: ReturnType<typeof createWorld>
 beforeEach(async () => {
@@ -109,17 +109,17 @@ test('@spec ACC-019.S4 a fault ends the round, and the next one tries again', as
   expect(asked()).toBe(ranks + 2)
 })
 
-test('@spec ACC-019.S4 a refused key costs one question a round and nobody is told, and without a key there is none', async () => {
-  const players = ['Birke', 'Erle'].map((name) => world.riot.player(name, 'EUW', 'euw1', rank(30, 100)))
+test('@spec ACC-019.S4 a refused key costs two questions a round and nobody is told, and without a key there is none', async () => {
+  const players = ['Birke', 'Erle', 'Linde'].map((name) => world.riot.player(name, 'EUW', 'euw1', rank(30, 100)))
   for (const player of players) played(player, 90)
-  await world.add('Birke#EUW', 'Erle#EUW')
+  await world.add('Birke#EUW', 'Erle#EUW', 'Linde#EUW')
   world.riot.keys.delete(KEY)
   const before = world.fetch.mock.calls.length
   world.changed.mockClear()
   for (let round = 1; round <= 2; round++) {
     world.pass(RANK_EVERY)
     await tick()
-    expect(world.fetch.mock.calls.length).toBe(before + round)
+    expect(world.fetch.mock.calls.length).toBe(before + 2 * round)
   }
   expect(world.changed).not.toHaveBeenCalled()
   expect((await world.state()).keyRejected).toBe(false)
@@ -127,17 +127,59 @@ test('@spec ACC-019.S4 a refused key costs one question a round and nobody is to
   world.riotClient.setKey(null)
   world.pass(RANK_EVERY)
   await tick()
-  expect(world.fetch.mock.calls.length).toBe(before + 2)
+  expect(world.fetch.mock.calls.length).toBe(before + 4)
 })
 
-test('@spec ACC-019.S5 a look from before the last one, or without the number of games, is not kept', async () => {
+test('@spec ACC-019.S4 one account with an answer that cannot be read does not hold back the others', async () => {
+  const players = ['Birke', 'Erle', 'Linde'].map((name) => world.riot.player(name, 'EUW', 'euw1', rank(30, 100)))
+  for (const player of players) played(player, 90)
+  const ids = await world.add('Birke#EUW', 'Erle#EUW', 'Linde#EUW')
+  world.riot.fault = (_host, path) => (path.endsWith(world.riot.puuid(players[0]!, KEY)) && path.startsWith('/lol/league/') ? { status: 200, body: '{}' } : undefined)
+  for (const player of players) player.rank = rank(52, 101)
+  world.pass(RANK_EVERY)
+  await tick()
+  const last = await Promise.all(ids.map(async (id) => (await looksOf(id)).at(-1)))
+  expect(last).toEqual([[30, 100], [52, 101], [52, 101]])
+})
+
+test('@spec ACC-019.S2 an update that runs asks for the ranks itself, and a long one does not keep the looks away', async () => {
+  const birke = world.riot.player('Birke', 'EUW', 'euw1', rank(30, 100))
+  played(birke, 90)
+  await world.add('Birke#EUW')
+  let running = true
+  const look = createRankLook({ store: world.store, riot: world.riotClient, sync: { isRunning: () => running }, clock: { now: world.now, wait: async () => {} }, changed: () => {} })
+  const ticks = async () => {
+    look.tick()
+    await vi.waitFor(() => expect(look.isRunning()).toBe(false))
+  }
+  world.pass(3 * HOUR)
+  const before = asked()
+  await ticks()
+  world.pass(RANK_EVERY - MINUTE)
+  await ticks()
+  expect(asked()).toBe(before)
+  world.pass(MINUTE)
+  await ticks()
+  expect(asked()).toBe(before + 1)
+  // The next one is a new update.
+  running = false
+  await ticks()
+  running = true
+  world.pass(RANK_EVERY)
+  await ticks()
+  expect(asked()).toBe(before + 1)
+  await look.stop()
+})
+
+test('@spec ACC-019.S5 a look without the number of games is not kept, and one that came from a wrong clock goes', async () => {
   world.riot.player('Birke', 'EUW', 'euw1', rank(30, 100))
   const [id] = await world.add('Birke#EUW')
   const solo = (points: number, games?: number) => ({ solo: { tier: 'DIAMOND', division: 'II', points, ...(games !== undefined && { games }) } })
-  expect(await world.store.saveRanks(id!, solo(60, 101), world.now() - DAY)).toBe(false)
   expect(await world.store.saveRanks(id!, solo(60), world.now() + HOUR)).toBe(false)
   expect(await world.store.saveRanks(id!, solo(60, 101), world.now() + 2 * HOUR)).toBe(true)
   expect(await looksOf(id!)).toEqual([[30, 100], [60, 101]])
+  expect(await world.store.saveRanks(id!, solo(80, 102), world.now() + HOUR)).toBe(true)
+  expect(await looksOf(id!)).toEqual([[30, 100], [80, 102]])
 })
 
 test('@spec ACC-019.S6 the looks go with the account, and stay with the same person under another entry', async () => {
@@ -150,6 +192,11 @@ test('@spec ACC-019.S6 the looks go with the account, and stay with the same per
   await world.store.saveRanks(erle!, gold(20, 6), world.now() + MINUTE)
   await world.store.teams.replaceAccount(birke!, erle!, world.now())
   expect(await looksOf(erle!)).toEqual([[10, 5], [20, 6]])
+  await world.store.saveRanks(erle!, gold(20, 6), world.now() + MINUTE)
+  // Somebody else has this name by now.
+  await world.store.forgetPlayer(erle!, world.now())
+  expect(await looksOf(erle!)).toEqual([])
+  await world.store.saveRanks(erle!, gold(30, 7), world.now() + HOUR)
   await world.store.teams.remove(teamId, world.now())
   expect(await world.store.rankLooks([birke!, erle!])).toEqual([])
 })

@@ -125,7 +125,7 @@
   "stat.lp": "LP",
   "stat.lp.shared": "{{n}} in {{games}}",
   "stat.lp.shared.meaning": "{{n}} LP over {{games}} games. Nobody looked at the rank between them, so only the sum is known.",
-  "stat.lp.unknown": "Not known. The app needs the rank right before and after a game, and every game between. It looks every 15 minutes while it is open.",
+  "stat.lp.unknown": "Not known. The app needs the rank right before and after a game, and every game between. At your own accounts it looks every 15 minutes while it is open.",
   "stat.value.winRate": "{{n}}%",
   "stat.value.kda": "{{n}}",
   "stat.value.cs": "{{n}}",

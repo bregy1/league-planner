@@ -213,6 +213,45 @@ it('@spec TEAM-004.S6 the newest look counts for everybody, and the highest rank
   expect((await friend.state()).accounts[0]).toMatchObject({ level: 101, rank: { division: 'I', points: 80 } })
 })
 
+it('@spec ACC-019.S5 a shared rank keeps the time at which it was read, and does not take the place of a newer one', async () => {
+  const counted = (points: number, games: number) => ({ tier: 'GOLD', rank: 'II', leaguePoints: points, wins: games, losses: 0 })
+  const player = loader.riot.player('Rowan', 'EUW', 'euw1', counted(30, 100))
+  play([player], 2)
+  await setUp('Myself', 'Pico')
+  await join(loader, 'Myself')
+  const [id] = await loader.add('Rowan#EUW')
+  await join(friend, 'Pico')
+  await friend.service.addAccount('Rowan#EUW', 'euw1')
+  await friend.idle()
+  const there = (await friend.store.allAccounts())[0]!.id
+  const looks = async (world: World, of: string) => (await world.store.rankLooks([of])).map(({ at, games }) => [Math.round((at - loader.now()) / MINUTE), games])
+
+  // An update, and 40 minutes later only a look at the rank. Both go to the others together.
+  await pass(3 * HOUR)
+  neon.offline = true
+  await loader.update()
+  await pass(40 * MINUTE)
+  player.rank = counted(52, 101)
+  loader.rankLook.tick()
+  await loader.idle()
+  neon.offline = false
+  await pass(10 * MINUTE)
+  await exchange(loader)
+  await exchange(friend)
+  expect(await looks(loader, id!)).toEqual([[-230, 100], [-10, 101]])
+  expect(await looks(friend, there)).toEqual([[-230, 100], [-10, 101]])
+
+  // Here the rank was read after the look that comes from there.
+  await pass(3 * HOUR)
+  await loader.update()
+  await pass(10 * MINUTE)
+  const solo = { tier: 'GOLD', division: 'II', points: 75, games: 102 }
+  await friend.store.saveRanks(there, { solo }, friend.now())
+  await exchange(loader)
+  await exchange(friend)
+  expect((await friend.state()).accounts[0]).toMatchObject({ rank: { points: 75 } })
+})
+
 it('@spec TEAM-004.S7 a shared match names nobody', async () => {
   const [rowan, other] = [loader.riot.player('Rowan'), loader.riot.player('Somebody Else')]
   play([rowan, other], 3)

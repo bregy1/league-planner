@@ -374,4 +374,5 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-408 | More than ten games between two looks get no LP | A sum over that many says nothing about a single game | Small: one number |
 | A-409 | Vision per minute stays on the page of a champion and on the page of a game | The boss named the profile only | Small |
 | A-410 | The history of LP that OP.GG has is not used | It has about one value a day for one or two weeks, so it fits no single game | Small |
-| A-411 | Each PC works the LP out from its own looks; they are not in the shared database | The shared tables would have to change for it. Who has no Riot key sees sums more often | Medium: a change of the shared tables |
+| A-411 | Each PC works the LP out from the looks it has: its own, and the newest one of the others each time it takes one. The looks in between are not in the shared database | The shared tables would have to change for it. Who has no Riot key sees sums more often | Medium: a change of the shared tables |
+| A-412 | The clock of the PC is right within a few minutes, as Windows keeps it by itself. With a clock that is off by a whole game a game could get the LP of the next one | Riot says when a game ended, the PC says when it looked | Small: read the time out of Riot's answer |

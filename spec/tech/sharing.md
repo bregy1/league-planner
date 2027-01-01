@@ -20,7 +20,7 @@
 | `meta` | one row | random number of this database, version of the tables, the oldest app that may write | read |
 | `member` | login | name, the player and accounts the code was made for, blocked since | read |
 | `seen` | login | last exchange, version of the app | read, add and change the own row |
-| `account` | UUID; region and Riot ID once only | Riot ID and when Riot said so, level, icon, ranks, peaks, mastery, when it was last looked at and how far back | read, add, change the values but not the key |
+| `account` | UUID; region and Riot ID once only | Riot ID and when Riot said so, level, icon, ranks, peaks, mastery, when it was last looked at and how far back. A rank that was read after that look says how much later (`later`, CR-0097) | read, add, change the values but not the key |
 | `match_part` | Riot's match ID, part, copy | one part of a match as the app uses it, compressed: the players and values, the course, the kills; version of its form | read, add |
 | `match_account` | match, account | which of the ten players an account was | read, add |
 | `request` | account | asked when and by whom, taken by whom and until when, done when | read, add, change the values but not the key |

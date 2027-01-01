@@ -1,6 +1,6 @@
 // The ranks of the accounts, one row for each queue: what Riot says today, and what was seen in every season.
 // Beside them what OP.GG knows of earlier years. spec: ACC-007, ACC-019, STAT-024, STAT-030, STAT-033
-import { and, asc, desc, eq, inArray } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, inArray } from 'drizzle-orm'
 import type { drizzle } from 'drizzle-orm/better-sqlite3'
 import { randomUUID } from 'node:crypto'
 import type { RankLook } from '../core/lp'
@@ -69,8 +69,10 @@ export function replaceRanks(db: Db, accountId: string, ranks: FetchedRanks, at:
   })
 }
 
-/** False when it says the same as the last one, or is older. spec: ACC-019.S3, ACC-019.S5 */
+/** False when it says the same as the last one. spec: ACC-019.S3, ACC-019.S5 */
 function keepLook(tx: Tx, accountId: string, queue: SeenRank['queue'], look: RankLook): boolean {
+  // Later ones can only come from a clock that was wrong.
+  tx.delete(rankLook).where(and(eq(rankLook.accountId, accountId), eq(rankLook.queue, queue), gte(rankLook.at, look.at))).run()
   const last = tx
     .select()
     .from(rankLook)
@@ -78,8 +80,7 @@ function keepLook(tx: Tx, accountId: string, queue: SeenRank['queue'], look: Ran
     .orderBy(desc(rankLook.at))
     .limit(1)
     .get()
-  const isSame = last && (['tier', 'division', 'points', 'games', 'season'] as const).every((part) => last[part] === look[part])
-  if (last && (isSame || last.at >= look.at)) return false
+  if (last && (['tier', 'division', 'points', 'games', 'season'] as const).every((part) => last[part] === look[part])) return false
   tx.insert(rankLook).values({ id: randomUUID(), accountId, queue, ...look, updatedAt: look.at }).run()
   return true
 }

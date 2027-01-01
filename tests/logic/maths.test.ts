@@ -11,6 +11,7 @@ import { KITS, KIT_NAMES } from '../../src/core/kits'
 import { sourceLabels } from '../../src/core/labels'
 import { FEW_LANES, OWN_WEIGHT } from '../../src/core/laneCounters'
 import { EXAMPLES, FIXED, GAP_LABELS, TOPICS, type Step, type Topic } from '../../src/core/maths'
+import { UNKNOWNS } from '../../src/ui/maths/Topic'
 import { estimateOf, HALF_LIFE, NEW_DEDUCTION, PULL, startOf } from '../../src/core/pool'
 import { FEW_IN_ROLE } from '../../src/core/team'
 import { ENOUGH, FEW, TIE } from '../../src/core/types'
@@ -180,6 +181,15 @@ it('@spec SET-018.S8 the lanes say what was tested and did not hold, in both lan
   for (const files of [TEXTS.en, TEXTS.de]) {
     expect(texts(files)['maths.lanes.not.3']).toMatch(/49 (to|bis) 51/)
     expect(texts(files)['maths.lanes.not.4']).toMatch(/proof|Beleg/)
+  }
+})
+
+it('@spec SET-018.S10 one line of the topic "One game" says how the LP are worked out and when games share a number, in both languages', () => {
+  for (const files of [TEXTS.en, TEXTS.de]) {
+    const lines = Object.entries(texts(files)).filter(([key, text]) => key.startsWith('maths.game.not.') && /\bLP\b/.test(text))
+    expect(lines).toHaveLength(1)
+    expect(Number(lines[0]![0].split('.').at(-1))).toBeLessThanOrEqual(UNKNOWNS.game)
+    expect(lines[0]![1]).toMatch(/minus .*(two looks|zwei Blicken)/)
   }
 })
 

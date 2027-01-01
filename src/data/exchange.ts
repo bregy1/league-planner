@@ -1,13 +1,13 @@
 // What this app remembers of the shared database: what is known to be there already, and up to where it has taken everything.
 // How it works: spec/tech/sharing.md. spec: TEAM-004
-import { and, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNotNull, isNull, max, or, sql } from 'drizzle-orm'
 import type { drizzle } from 'drizzle-orm/better-sqlite3'
 import { gunzipSync } from 'node:zlib'
 import { RANK_QUEUES } from '../core/match'
 import type { KnownPeak } from '../core/seen'
-import type { FetchedRanks } from '../core/types'
 import { notAside } from './counted'
 import { addPeaks, peaksOf } from './ranks'
+import type { LaterRanks } from './shared/accounts'
 import { account, accountRank, mastery, match, matchCourse, matchKills, matchPlayer, matchRaw, rankSeen, sharedAccount, sharedPart, sharedSeat, sharedState, type SharedPartName } from './schema'
 import { NEEDED } from './teams'
 import type { ChampionPoints } from './store'
@@ -66,7 +66,10 @@ export interface ExchangeStore {
   stored(matchIds: string[]): Promise<Map<string, Stored>>
   /** Everything of these accounts from before this place is stored here. */
   notePlace(accountIds: string[], place: string): Promise<void>
-  ranks(accountId: string): Promise<FetchedRanks>
+  /** As they are given to the others, with the look at this time. */
+  ranks(accountId: string, at: number): Promise<LaterRanks>
+  /** When the ranks that are stored were read. Null without one. */
+  rankedAt(accountId: string): Promise<number | null>
   mastery(accountId: string): Promise<ChampionPoints[]>
   /** Both know this look, or a newer one. */
   noteLook(accountId: string, at: number): Promise<void>
@@ -235,17 +238,20 @@ export function createExchangeStore(db: Db, write: (change: () => unknown) => vo
     async notePlace(accountIds, place) {
       write(() => db.update(sharedAccount).set({ place }).where(inArray(sharedAccount.accountId, accountIds)).run())
     },
-    async ranks(accountId) {
+    async ranks(accountId, at) {
       const rows = db.select().from(accountRank).where(eq(accountRank.accountId, accountId)).all()
       const seen = db.select().from(rankSeen).where(eq(rankSeen.accountId, accountId)).orderBy(desc(rankSeen.season)).all()
-      const ranks: FetchedRanks = {}
+      const ranks: LaterRanks = {}
       for (const queue of RANK_QUEUES) {
         const row = rows.find((each) => each.queue === queue)
         if (!row) continue
         const games = seen.find((each) => each.queue === queue)?.games
-        ranks[queue] = { tier: row.tier, division: row.division, points: row.points, ...(games != null && { games }) }
+        ranks[queue] = { tier: row.tier, division: row.division, points: row.points, ...(games != null && { games }), ...(row.updatedAt > at && { later: row.updatedAt - at }) }
       }
       return ranks
+    },
+    async rankedAt(accountId) {
+      return db.select({ at: max(accountRank.updatedAt) }).from(accountRank).where(eq(accountRank.accountId, accountId)).get()?.at ?? null
     },
     async mastery(accountId) {
       return db.select({ championId: mastery.championId, points: mastery.points }).from(mastery).where(eq(mastery.accountId, accountId)).orderBy(mastery.championId).all()

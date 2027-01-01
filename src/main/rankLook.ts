@@ -19,7 +19,7 @@ export const PLAYED_WITHIN = 7 * 24 * 60 * MINUTE
 interface Parts {
   store: Store
   riot: Pick<Riot, 'canAsk' | 'ranks'>
-  sync: Pick<Sync, 'state'>
+  sync: Pick<Sync, 'isRunning'>
   clock: Clock
   changed(): void
 }
@@ -30,14 +30,18 @@ export function createRankLook({ store, riot, sync, clock, changed }: Parts) {
   const stop = new AbortController()
   /** When an account had its turn, whatever came of it. */
   const turns = new Map<string, number>()
+  /** Since when an own update is running, as far as the rounds saw it. */
+  let updating: number | null = null
   let round: Promise<void> | undefined
 
   /** A time from the future would otherwise hold back every further look. */
   const isRecent = (at: number | null | undefined) => at != null && clock.now() - at < RANK_EVERY && at - clock.now() <= CLOCK_SLACK
 
   async function look(): Promise<void> {
-    // An update asks for the ranks itself. spec: ACC-019.S2
-    if (!riot.canAsk() || (await sync.state()).running) return
+    if (!sync.isRunning()) updating = null
+    else updating ??= clock.now()
+    // An update asks for the ranks itself, at its start. A long one loads matches for hours after that. spec: ACC-019.S2
+    if (!riot.canAsk() || isRecent(updating)) return
     const due = (await store.allAccounts()).filter(
       (account) => isOwnShown(account) && !account.notFound && !isRecent(account.checkedAt) && !isRecent(turns.get(account.id)),
     )
@@ -48,16 +52,18 @@ export function createRankLook({ store, riot, sync, clock, changed }: Parts) {
       (await store.games(due.map(({ id }) => id))).filter(({ queue, startedAt }) => hasRank(queue) && now - startedAt < PLAYED_WITHIN).map(({ accountId }) => accountId),
     )
     let isNew = false
+    let failed = 0
     for (const { id, region, puuid } of due) {
       if (!puuid || !played.has(id)) continue
       try {
-        const ranks = await riot.ranks(region, puuid, { priority: 'team', once: true, signal: stop.signal })
+        const ranks = await riot.ranks(region, puuid, { priority: 'now', once: true, signal: stop.signal })
+        failed = 0
         if (await store.saveRanks(id, ranks, clock.now())) isNew = true
       } catch (error) {
         if (!(error instanceof SourceError)) throw error
-        // Only this account. Everything else would be the same for the next one: a refused key is "unexpected" here, and
-        // the update is what says so. spec: ACC-019.S4
-        if (error.problem !== 'notFound') break
+        if (error.problem === 'notFound') continue
+        // It may be only this account. Twice in a row it is the key, which the update tells about. spec: ACC-019.S4
+        if (error.problem !== 'unexpected' || ++failed === 2) break
       }
     }
     if (isNew) changed()
