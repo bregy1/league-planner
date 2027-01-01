@@ -175,10 +175,10 @@ export function GameList({ title, mark, tools, note, games, all, onMore, onChamp
   )
 }
 
-/** spec: STAT-045.S3, STAT-045.S4, STAT-045.S8 */
+/** Most older games have none, so these are not underlined. spec: STAT-045.S3, STAT-045.S4, STAT-045.S8 */
 function Lp({ game: { lp, queue }, locale }: { game: RecentGame; locale: string }) {
   const { t } = useTranslation()
-  if (!lp) return (RANK_QUEUES as readonly string[]).includes(queue) ? <abbr title={t('stat.lp.unknown')}>{t('source.none')}</abbr> : t('source.none')
+  if (!lp) return (RANK_QUEUES as readonly string[]).includes(queue) ? <span title={t('stat.lp.unknown')}>{t('source.none')}</span> : t('source.none')
   const n = decimal(locale, lp.points, 0, true)
   if (lp.games === 1) return <span className={colourOf(lp.points)}>{n}</span>
   return (

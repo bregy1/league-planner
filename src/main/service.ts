@@ -202,6 +202,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
   const tickedOf = async (of?: ProfileChoice | null) => (await accountsOf(of)).filter((account) => account.selected)
 
   const lookUp = createLookUp({ store, riot, clock, shares, changed })
+
   /** What the games of these accounts brought, by the looks at the ranks that this PC has. spec: STAT-045 */
   async function lpOf(accountIds: string[]): Promise<Map<string, LpOfGame>> {
     const looks = await store.rankLooks(accountIds)
@@ -210,8 +211,11 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
     for (const accountId of accountIds) {
       for (const queue of RANK_QUEUES) {
         const isMine = (each: { accountId: string; queue: string }) => each.accountId === accountId && each.queue === queue
+        const seen = looks.filter(isMine)
+        // One look alone says nothing, and most accounts have no more.
+        if (seen.length < 2) continue
         const ended = games.filter(isMine).map(({ id, startedAt, seconds }) => ({ id, endedAt: startedAt + seconds * 1_000 }))
-        for (const [id, lp] of lpOfGames(looks.filter(isMine), ended)) found.set(id, lp)
+        for (const [id, lp] of lpOfGames(seen, ended)) found.set(id, lp)
       }
     }
     return found

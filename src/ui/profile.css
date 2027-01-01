@@ -501,6 +501,14 @@
 .recent .account {
   max-width: 130px;
 }
+/* Otherwise a number touches the word after it. */
+.recent [data-column='queue'] {
+  padding-inline-start: 16px;
+}
+/* "+41 in 3" */
+.recent [data-column='lp'] abbr {
+  word-spacing: -3px;
+}
 @container (max-width: 1010px) {
   .recent thead th {
     line-height: 1.2;
@@ -508,6 +516,9 @@
   }
   .recent :is(td, th) {
     padding: 0 3px;
+  }
+  .recent tr > [data-column='queue'] {
+    padding-inline-start: 8px;
   }
   /* Closer together: 7/1/13 */
   .recent .score {
@@ -539,7 +550,7 @@
   }
   .recent tr {
     display: grid;
-    grid-template: 'result role champion score cs vision when' 'queue queue opponent kda gold account account' / 57px 24px minmax(0, 1fr) 62px 44px 60px 60px;
+    grid-template: 'result role champion score cs vision when' 'queue queue opponent kda gold account account' / 57px 24px minmax(0, 1fr) 62px 44px 66px 60px;
     align-items: center;
     gap: 1px 4px;
     padding: 0 5px 0 0;
@@ -547,7 +558,7 @@
   }
   /* The German word for the role is longer than the column. */
   :lang(de) .recent tr {
-    grid-template-columns: 54px 27px minmax(0, 1fr) 62px 44px 60px 60px;
+    grid-template-columns: 54px 27px minmax(0, 1fr) 62px 44px 66px 60px;
   }
   .recent tbody tr:last-child {
     border-bottom: 0;
@@ -610,7 +621,7 @@
   .recent [data-column='gold'] {
     grid-area: gold;
   }
-  .recent [data-column='vision'] {
+  .recent :is([data-column='vision'], [data-column='lp']) {
     grid-area: vision;
   }
   .recent [data-column='queue'] {
