@@ -190,6 +190,8 @@ export interface Team {
   match: TeamMatch | null
   /** spec: SCOUT-009 */
   archived: boolean
+  /** Something is written down about it in the draft preparation, which goes with it. spec: DRAFT-024.S5 */
+  hasNotes: boolean
   /** When every player was looked at the last time. Null before that. Their matches may still be loading. */
   loadedAt: number | null
   /** Somebody looks for new games of its players, or would if nothing held it up (SCOUT-007.S2). False while a new team loads for the first time. */

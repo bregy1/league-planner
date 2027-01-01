@@ -1,4 +1,5 @@
 // The only types the screens and the app core share.
+import type { NotesChange, PreparationNotes, PreparationPage } from './preparation'
 import type { Site } from './links'
 import type { StrengthsPage, TeamStrengths } from './strengths'
 import type { StrongPage, StrongQuery } from './strong'
@@ -893,6 +894,11 @@ export interface Api {
   lookNow(fixtureId: string): Promise<void>
   /** Null: this match or game does not exist any more. */
   getDraft(fixtureId: string, number: number, ownResults: boolean): Promise<DraftPage | null>
+  /** The questions about an enemy before the draft. Null: there is no own team, or no such enemy. spec: DRAFT-023 */
+  getPreparation(teamId: string, lineupIds: string[], ownResults: boolean): Promise<PreparationPage | null>
+  getPreparationNotes(teamId: string): Promise<PreparationNotes>
+  /** spec: DRAFT-024 */
+  savePreparationNotes(teamId: string, change: NotesChange): Promise<void>
   getReality(): Promise<RealityCheck>
   /** spec: SYN-002, SYN-004, SYN-005, SYN-007, SYN-008 */
   getSynergyPairs(query: PairsQuery): Promise<PairsPage>

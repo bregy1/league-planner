@@ -31,6 +31,7 @@
   "ana.part.pool": "Champions",
   "ana.part.facts": "Fakten",
   "ana.part.players": "Spieler",
+  "ana.part.prep": "Draft-Vorbereitung",
   "ana.ownResults": "Resultate der Spieler einbeziehen",
   "ana.ownResults.meaning": "Mit Häkchen zählt im Wert eines Champions auch, wie gut der Spieler mit ihm ist. Ohne Häkchen zählen nur, wie stark der Champion allgemein ist, und seine Matchups. Welche Champions sie können, kommt weiterhin aus ihren Spielen.",
   "loading.title": "Spiele werden geladen",

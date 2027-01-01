@@ -49,7 +49,7 @@ function synergyOf({ labels = {}, pairs = {}, synergy = {} }: Setting): DraftSyn
 
 function advise(setting: Setting): DraftAdvice {
   const { us = {}, them = {}, matchups = [], log = [], roles = {} } = setting
-  const game: FixtureGame = { number: 1, first: 'us', result: null, log, roles: Object.fromEntries(Object.entries(roles).map(([name, role]) => [id(name), role])), notes: {} }
+  const game: FixtureGame = { number: 1, first: 'us', result: null, log, roles: Object.fromEntries(Object.entries(roles).map(([name, role]) => [id(name), role])) }
   const input: AdviceInput = {
     fixture: { id: 'f', team: { id: 't', name: 'T' }, date: '2027-01-16', league: 'alpine', withDraft: true, fearless: true, lineup: [], games: [game] },
     number: 1,

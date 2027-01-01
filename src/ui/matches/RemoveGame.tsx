@@ -13,9 +13,9 @@ interface Props {
 }
 
 /** Removes one game, after it has named the game and what is lost with it. spec: MATCH-002.S2 */
-export function RemoveGame({ game: { number, log, notes, result }, match, small, disabled, onRemove }: Props) {
+export function RemoveGame({ game: { number, log, result }, match, small, disabled, onRemove }: Props) {
   const { t } = useTranslation()
-  const lost = log.length > 0 || Object.keys(notes).length > 0 ? 'draft' : result ? 'result' : 'nothing'
+  const lost = log.length > 0 ? 'draft' : result ? 'result' : 'nothing'
   return (
     <AskOnce
       text={t('match.game.remove')}

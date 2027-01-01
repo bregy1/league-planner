@@ -56,6 +56,32 @@
 .matches .toOverview span {
   margin-inline-start: 6px;
 }
+/* spec: DRAFT-025 — quieter than "Live": a frame without a fill. */
+.matches .experimental {
+  height: 20px;
+  padding: 0 6px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--ink-dim);
+  background: none;
+  border-color: var(--line-strong);
+  cursor: help;
+}
+/* Where room is short it stands under the name, so that the head stays one line high. */
+@media (max-width: 1599px) {
+  .matches .pageName .named:has(.experimental) {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    margin-block: -5px;
+  }
+  .matches .pageName .named .experimental {
+    height: 15px;
+    padding: 0 4px;
+    font-size: 11px;
+    line-height: 13px;
+  }
+}
 /* A ring with a dot: what will be live. */
 .matches .toLive i {
   width: 14px;

@@ -101,7 +101,7 @@ it('@spec MATCH-013.S1 takes only an ID or nothing from the screens', () => {
 
 it('@spec MATCH-013.S1 says how far the draft is', () => {
   const entries = (kind: Entry['kind'], side: Entry['side'], ...champions: number[]): Entry[] => champions.map((champion) => ({ kind, side, champion }))
-  const game = (log: Entry[], change: Partial<FixtureGame> = {}): FixtureGame => ({ number: 1, first: 'us', result: null, log, roles: {}, notes: {}, ...change })
+  const game = (log: Entry[], change: Partial<FixtureGame> = {}): FixtureGame => ({ number: 1, first: 'us', result: null, log, roles: {}, ...change })
   const firstBans = [...entries('ban', 'us', 1, 2, 3), ...entries('ban', 'them', 4, 5, 6)]
   const sixPicks = [...entries('pick', 'us', 11, 12, 13), ...entries('pick', 'them', 14, 15, 16)]
   const lastBans = [...entries('ban', 'us', 7, 8), ...entries('ban', 'them', 9, 10)]

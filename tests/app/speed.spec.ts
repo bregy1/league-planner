@@ -168,6 +168,9 @@ function measureTeam(page: Page) {
       ;(measured['entry'] ??= []).push(changes[0]! - start)
       ;(measured['advice'] ??= []).push(changes.at(-1)! - start)
     }
+    // spec: DRAFT-023 — the questions, in the draft preparation of Face-off.
+    await time('Face-off', () => button('Face-off').click(), () => main().querySelector('.an-parts'))
+    await time('preparation', () => part(4).click(), () => main().querySelector('[data-ask] .shortly'))
     for (const question of ['pair', 'counter', 'first', 'thin', 'lose', 'left', 'ban']) {
       const one = () => main().querySelector<HTMLButtonElement>(`[data-ask=${question}]`)!
       await time('question', () => one().click(), () => one().getAttribute('aria-expanded') === 'true')

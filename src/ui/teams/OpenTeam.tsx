@@ -43,7 +43,7 @@ export function OpenTeam({ team, page, opensAs, onCompare, onChange, onRenew, on
   const { t, i18n } = useTranslation()
   const now = useNow()
   const [deleting, setDeleting] = useState(false)
-  const { id, kind, players, match, wholeSeason } = team
+  const { id, kind, players, match, wholeSeason, hasNotes } = team
   const { locale } = props
   const own = kind === 'own'
   const name = own ? t('teams.own') : team.name
@@ -136,6 +136,8 @@ export function OpenTeam({ team, page, opensAs, onCompare, onChange, onRenew, on
           {(close) => (
             <>
               <p>{t('teams.delete.text', count(locale, players.length))}</p>
+              {/* spec: DRAFT-024.S5 */}
+              {hasNotes && <p>{t('teams.delete.notes')}</p>}
               <div className="row">
                 <button
                   className="primary"

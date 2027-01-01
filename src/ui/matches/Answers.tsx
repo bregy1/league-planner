@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { firstPicks, helpAgainst, leftOf, PAIR_IDS, pairsOf, thinOf, type Left, type PairId, type Question } from '../../core/draft'
 import { ROLES, type Role } from '../../core/match'
 import { heldLast } from '../../core/pool'
-import { HELD, TIE, type Champion } from '../../core/types'
+import { HELD, TIE } from '../../core/types'
 import { Choice } from '../Choice'
 import { HelpTable } from '../comparison/Details'
 import { Named, Short } from '../comparison/Panel'
@@ -11,7 +11,7 @@ import { SortHeading, useSorting } from '../SortHeading'
 import { count, decimal, wholeNumber } from '../time'
 import { Points } from '../values'
 import { WeWantIt, wantedByUs } from './Advice'
-import { countersOf, foeKey, hasFive, missingIn, missingPair, placeOf, type Foe, type Missing } from './asked'
+import { countersOf, foeKey, missingIn, missingPair, placeOf, type Foe, type Missing } from './asked'
 import { Face } from './Face'
 import type { Subject } from './short'
 import { percent, who } from './words'
@@ -21,7 +21,6 @@ interface Props {
   subject: Subject
   /** The champions of theirs one can ask about. */
   choice: Foe[]
-  fearless: boolean
   onPair(pair: PairId): void
   onFoes(role: Role, champion: number): void
   /** `foe`: role and champion, as `foeKey` writes them. */
@@ -60,7 +59,6 @@ function Nothing({ reason }: { reason: Missing }) {
 function Bans({ subject: { page, advice }, attempt, locale }: Props) {
   const { t } = useTranslation()
   const isKnown = page.lanes.some(({ them }) => them?.stage === 'games')
-  if (hasFive(advice, 'them')) return <p>{t('draft.thin.allPicked')}</p>
   if (advice.ban.length === 0) return isKnown ? <p>{t('advice.ban.none.text')}</p> : <Nothing reason={missingIn(page, ['them'])} />
   return (
     <>
@@ -97,9 +95,9 @@ function Bans({ subject: { page, advice }, attempt, locale }: Props) {
 }
 
 /** spec: DRAFT-002 */
-function Pair({ subject: { picked, pair, foes }, onPair, onFoes, attempt, locale }: Props) {
+function Pair({ subject: { page, pair, foes }, onPair, onFoes, attempt, locale }: Props) {
   const { t } = useTranslation()
-  const { roles, against, rows } = pairsOf(picked, pair, foes)
+  const { roles, against, rows } = pairsOf(page, pair, foes)
   const one = (value: number) => decimal(locale, value, 1)
   const column = (name: 'own' | 'lane' | 'together' | 'total') => ({ text: t(`draft.pair.${name}`), meaning: t(`draft.pair.${name}.meaning`) })
   return (
@@ -130,7 +128,7 @@ function Pair({ subject: { picked, pair, foes }, onPair, onFoes, attempt, locale
         })}
       </div>
       {rows.length === 0 ? (
-        <Nothing reason={missingPair(picked, pair)} />
+        <Nothing reason={missingPair(page, pair)} />
       ) : (
         <>
           <Short
@@ -182,10 +180,7 @@ function Counter({ subject: { page, advice, foe }, choice, onFoe, attempt, local
   const counters = countersOf(page, advice, foe)
   const help = helpAgainst(page, foe.role, foe.champion.id)
   const column = (name: 'own' | 'matchup' | 'total') => ({ text: t(`draft.counter.${name}`), meaning: t(`draft.counter.${name}.meaning`) })
-  const option = (each: Foe) => {
-    const name = `${each.champion.name}, ${who(t, placeOf(advice, 'them', each.role))}`
-    return [foeKey(each), each.chance === null ? t('draft.counter.picked', { name }) : name] as const
-  }
+  const option = (each: Foe) => [foeKey(each), `${each.champion.name}, ${who(t, placeOf(advice, 'them', each.role))}`] as const
   return (
     <>
       <div className="asking">
@@ -193,9 +188,7 @@ function Counter({ subject: { page, advice, foe }, choice, onFoe, attempt, local
           {t('draft.counter.choose')} <Choice label={t('draft.counter.choose')} value={foeKey(foe)} options={choice.map(option)} onChange={onFoe} />
         </label>
       </div>
-      {ours.champion ? (
-        <p>{t('draft.counter.done', { name: who(t, ours), champion: ours.champion.name })}</p>
-      ) : counters.length === 0 ? (
+      {counters.length === 0 ? (
         <Nothing reason={missingIn(page, ['us'], [foe.role])} />
       ) : (
         <Short
@@ -242,12 +235,11 @@ function Counter({ subject: { page, advice, foe }, choice, onFoe, attempt, local
 }
 
 /** spec: DRAFT-004 */
-function First({ subject: { page, open, advice }, attempt, locale }: Props) {
+function First({ subject: { page, advice }, attempt, locale }: Props) {
   const { t } = useTranslation()
   const rows = firstPicks(advice, page)
   const column = (name: 'own' | 'matchups' | 'ahead' | 'worst') => ({ text: t(`draft.first.${name}`), meaning: t(`draft.first.${name}.meaning`) })
-  if (hasFive(advice, 'us')) return <p>{t('draft.first.allPicked')}</p>
-  if (rows.length === 0) return <Nothing reason={missingIn(open, ['us', 'them'])} />
+  if (rows.length === 0) return <Nothing reason={missingIn(page, ['us', 'them'])} />
   return (
     <>
       <Short
@@ -300,11 +292,10 @@ function First({ subject: { page, open, advice }, attempt, locale }: Props) {
 }
 
 /** spec: DRAFT-005 */
-function Thin({ subject: { open, advice }, locale }: Props) {
+function Thin({ subject: { page }, locale }: Props) {
   const { t } = useTranslation()
-  const rows = thinOf(open)
-  if (hasFive(advice, 'them')) return <p>{t('draft.thin.allPicked')}</p>
-  if (rows.every(({ gamesInRole }) => gamesInRole === 0)) return <Nothing reason={missingIn(open, ['them'])} />
+  const rows = thinOf(page)
+  if (rows.every(({ gamesInRole }) => gamesInRole === 0)) return <Nothing reason={missingIn(page, ['them'])} />
   return (
     <>
       <h3>{t('draft.thin.head')}</h3>
@@ -333,7 +324,6 @@ function Thin({ subject: { open, advice }, locale }: Props) {
 function Losses({ subject: { page, advice }, attempt, locale }: Props) {
   const { t } = useTranslation()
   const isKnown = page.lanes.some(({ us }) => us?.stage === 'games')
-  if (hasFive(advice, 'us')) return <p>{t('draft.first.allPicked')}</p>
   if (advice.risk.length === 0) return isKnown ? <p>{t('advice.risk.none')}</p> : <Nothing reason={missingIn(page, ['us'])} />
   return (
     <>
@@ -370,20 +360,17 @@ function Losses({ subject: { page, advice }, attempt, locale }: Props) {
 }
 
 /** spec: DRAFT-007 */
-function WhatIsLeft({ subject: { page, next, gone, advice }, fearless, attempt }: Props) {
+function WhatIsLeft({ subject: { page, advice }, attempt }: Props) {
   const { t } = useTranslation()
   const { sorted, by } = useSorting({
     role: ({ role }: Left) => ROLES.indexOf(role),
     ours: ({ us }) => us && us.champions.length,
     theirs: ({ them }) => them && them.champions.length,
   })
-  const names = new Map<number, Champion>()
-  for (const { champion } of [...advice.places.us, ...advice.places.them]) if (champion) names.set(champion.id, champion)
-  for (const champion of [...advice.gone, ...page.lanes.flatMap(({ ours, theirs }) => [...ours, ...theirs]).map((use) => use.champion)]) names.set(champion.id, champion)
-  const isGone = gone.flatMap((id) => names.get(id)?.name ?? [])
+  const isGone = advice.gone.map(({ name }) => name)
   return (
     <>
-      <p>{fearless ? (isGone.length > 0 ? t('draft.left.gone', { names: isGone.join(', ') }) : t('draft.left.nothing')) : t('draft.left.free')}</p>
+      <p>{isGone.length > 0 ? t('draft.left.gone', { names: isGone.join(', ') }) : t('draft.left.nothing')}</p>
       <table className="answers left">
         <thead>
           <tr>
@@ -393,7 +380,7 @@ function WhatIsLeft({ subject: { page, next, gone, advice }, fearless, attempt }
           </tr>
         </thead>
         <tbody>
-          {sorted(leftOf(next)).map(({ role, us, them }) => (
+          {sorted(leftOf(page)).map(({ role, us, them }) => (
             <tr key={role}>
               <th scope="row">{t(`role.${role}`)}</th>
               <Faces side={us} held={us?.held} attempt={attempt} />

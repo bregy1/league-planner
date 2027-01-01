@@ -4,21 +4,18 @@ import type { Step } from '../../core/advice'
 import { knowsPickOrder, takenIn, withRole, type DraftPage, type Fixture, type FixtureGame, type Side } from '../../core/fixture'
 import { laningOf, type Picks } from '../../core/laning'
 import type { Role } from '../../core/match'
-import type { ComparisonPage } from '../../core/team'
 import type { Champion, Status } from '../../core/types'
 import { JunglePlan, WinBoxes } from '../lanes/GamePlan'
 import { LaneMap } from '../lanes/LaneMap'
 import { PlayerResults } from '../OwnResults'
-import { publicHints, PublicSources } from '../PublicNumbers'
 import type { TeamProps } from '../teams'
-import { ago, wholeNumber } from '../time'
-import { useNow } from '../useNow'
+import { wholeNumber } from '../time'
 import { Advice } from './Advice'
 import { Chooser } from './Chooser'
+import { DataAge } from './DataAge'
 import { turnOf, withEntered, withEntry, withoutEntry, type Slot } from './entry'
 import { Face } from './Face'
 import { TeamLacks } from './Fits'
-import { Questions } from './Questions'
 import { Bans, Five, Substitutes } from './Sides'
 import type { OpenMatch } from './useMatch'
 
@@ -31,6 +28,8 @@ interface Props extends Pick<TeamProps, 'view' | 'onView' | 'onPage'> {
   champions: ReadonlyMap<number, Champion>
   /** The buttons for the result. */
   results: ReactNode
+  /** To the draft preparation against this team. */
+  onPrepare(): void
   say(text: string): void
   status: Status
   attempt: string
@@ -39,7 +38,7 @@ interface Props extends Pick<TeamProps, 'view' | 'onView' | 'onPage'> {
 
 /** The draft of one game with its advice, and with ten picks how to win. spec: DRAFT-009 to DRAFT-016, DRAFT-018, SCOUT-018, SCOUT-020.S3, SCOUT-026 */
 export function Draft(props: Props) {
-  const { match, page, fixture, number, champions, results, say, status, view, onView, onPage, attempt, locale } = props
+  const { match, page, fixture, number, champions, results, onPrepare, say, status, view, onView, onPage, attempt, locale } = props
   const { t } = useTranslation()
   const game = fixture.games.find((each) => each.number === number)!
   const [slot, setSlot] = useState<Slot | null>(null)
@@ -238,29 +237,13 @@ export function Draft(props: Props) {
         </div>
         {team('them')}
       </div>
-      <Questions
-        {...{ advice, page, fixture, number, view, onView, attempt, locale }}
-        onNote={(ask, note) => change((now) => ({ ...now, notes: { ...now.notes, [ask]: note } }))}
-      />
+      {/* spec: DRAFT-023.S4 — where the questions were, because the head has no room for it. */}
+      {fixture.team.id !== null && (
+        <button type="button" className="toPreparation" onClick={onPrepare}>
+          {t('match.prepare')}
+        </button>
+      )}
       {page.comparison && <DataAge page={page.comparison} status={status} locale={locale} />}
     </>
-  )
-}
-
-/** How old everything is that the advice stands on, and what is still to come. */
-function DataAge({ page, status, locale }: { page: ComparisonPage; status: Status; locale: string }) {
-  const { t } = useTranslation()
-  const now = useNow()
-  const { loading, loadedAt } = page
-  const said = [
-    loading && t('match.data.loading'),
-    loadedAt !== null && t('match.data.asOf', { ago: ago(t, loadedAt, now) }),
-    ...publicHints(t, page.public, locale),
-  ].filter((text) => text !== false)
-  return (
-    <div className="age">
-      {said.length > 0 && <p>{said.join(' · ')}</p>}
-      <PublicSources state={page.public} patch={status.patch} />
-    </div>
   )
 }

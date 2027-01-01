@@ -755,7 +755,7 @@ test('@spec NFR-INTL-001 SCOUT-012 SCOUT-021 SCOUT-023 DRAFT-008 in German no te
 
   await nav.getByRole('button', { name: de['nav.facts']!, exact: true }).click()
   const parts = page.getByRole('group', { name: de['ana.parts']! }).getByRole('button')
-  await expect(parts).toHaveCount(5)
+  await expect(parts).toHaveCount(6)
   await check('alone')
   await page.locator('#an-second').selectOption({ label: 'Alpenfalken' })
   await expect(page.getByLabel(de['ana.second']!)).toBeVisible()

@@ -4,8 +4,6 @@
   --them-bar: #ee7d3f;
   --us-ground: #1b1735;
   --us-bar: #9a89f7;
-  --questions: #121d33;
-  --questions-line: #213357;
   /* Holds what is only for screen readers, which would else make the window scroll. */
   position: relative;
   flex: none;
@@ -41,8 +39,8 @@
   display: grid;
 }
 /* On a picture and in boxes that hide their overflow, a ring outside would be cut. */
-.matches :is(.slot, .ban, .mini, .question, .fold):focus-visible,
-.matches :is(.advice, .questions, .match, .large) :focus-visible {
+.matches :is(.slot, .ban, .mini, .fold):focus-visible,
+.matches :is(.advice, .match, .large) :focus-visible {
   outline-offset: -2px;
 }
 
@@ -69,7 +67,8 @@
   height: 18px;
   color: var(--page);
 }
-.matches .top .pageName .outer ~ h1 {
+.matches .top .pageName .outer ~ h1,
+.matches .top .pageName .outer ~ .named h1 {
   font-size: 16px;
 }
 .matches .end {
@@ -413,6 +412,11 @@
 .matches .five .portrait {
   width: 30px;
   height: 30px;
+}
+
+/* spec: DRAFT-023.S4 */
+.matches .toPreparation {
+  align-self: flex-start;
 }
 
 /* A game without a draft */
@@ -1100,187 +1104,6 @@
   margin-top: 6px;
 }
 
-/* The questions, in order */
-.matches .questions {
-  overflow: hidden;
-  background: var(--questions);
-  border-radius: 4px;
-}
-.matches .questions > h2 {
-  padding: 6px 12px;
-  font-size: 14px;
-  background: var(--questions-line);
-}
-.matches .questions > ol > li + li {
-  border-top: 1px solid var(--questions-line);
-}
-.matches .question {
-  display: grid;
-  grid-template-columns: 30px 330px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0 10px;
-  width: 100%;
-  height: auto;
-  min-height: 44px;
-  padding: 4px 12px;
-  font-size: 14.5px;
-  line-height: 1.35;
-  text-align: start;
-  white-space: normal;
-  background: none;
-  border-color: transparent;
-  border-radius: 0;
-}
-.matches .question:hover {
-  background: var(--questions-line);
-}
-.matches .mark {
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  font: 600 17px/1 'IBM Plex Sans', sans-serif;
-  color: #08121f;
-  background: #4ba0ff;
-  border-radius: 50%;
-}
-.matches .mark[data-done] {
-  font-size: 14px;
-  color: #4ba0ff;
-  background: none;
-  border: 2px solid #4ba0ff;
-}
-.matches .asked {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.matches .asked b {
-  font-weight: 600;
-}
-.matches .asked small {
-  display: block;
-  font-size: 12.5px;
-  color: var(--ink-dim);
-}
-.matches .turn {
-  color: var(--ink-dim);
-}
-.matches .body {
-  --panel: var(--questions);
-  --row: 38px;
-  display: grid;
-  gap: 6px;
-  max-width: 786px;
-  padding: 2px 14px 12px 52px;
-}
-.matches .body > * {
-  min-width: 0;
-}
-.matches .asking {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-}
-.matches .asking select {
-  max-width: 260px;
-}
-.matches .small {
-  justify-self: start;
-  height: 24px;
-  font-size: 12px;
-}
-.matches .answers :is(th, td) {
-  height: 38px;
-  padding: 2px 6px;
-  border-color: var(--questions-line);
-}
-.matches .answers thead :is(th, td) {
-  height: 24px;
-}
-.matches .answers thead th {
-  color: var(--ink-dim);
-}
-.matches .answers :is(th, td):first-child {
-  padding-inline-start: 0;
-}
-.matches .answers thead th:not(:first-child),
-.matches .answers td {
-  text-align: end;
-}
-.matches .answers td {
-  font-family: 'IBM Plex Mono', monospace;
-}
-.matches .answers small {
-  display: block;
-  font-family: 'IBM Plex Sans', sans-serif;
-  line-height: 1.25;
-  color: var(--ink-dim);
-}
-.matches .answers td.text,
-.matches .left thead th:not(:first-child) {
-  font-family: inherit;
-  text-align: start;
-  white-space: normal;
-}
-.matches .left :is(th, td):not(:first-child) {
-  width: 45%;
-}
-.matches .ours {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  line-height: 1.25;
-  white-space: normal;
-}
-.matches .faces {
-  flex: none;
-  display: flex;
-  gap: 2px;
-}
-.matches .body .portrait {
-  width: 28px;
-  height: 28px;
-}
-.matches .bars {
-  display: grid;
-  gap: 8px;
-}
-.matches .bars li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 2px 8px;
-}
-.matches .bars .length {
-  grid-column: 1 / -1;
-  height: 10px;
-  overflow: hidden;
-  background: rgb(255 255 255 / 0.08);
-  border-radius: 2px;
-}
-.matches .bars i {
-  display: block;
-  height: 100%;
-  background: #ee7d3f;
-}
-.matches .bars small {
-  grid-column: 1 / -1;
-  color: var(--ink-dim);
-}
-.matches .decided {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 0 8px;
-  margin-top: 4px;
-}
-.matches .decided label {
-  color: var(--mine);
-}
-.matches .decided small {
-  grid-column: 2;
-  color: var(--ink-dim);
-}
 .matches .age {
   font-size: 12px;
   color: var(--ink-dim);
@@ -1328,9 +1151,6 @@
   }
   .matches .quietLine {
     grid-template-columns: 84px minmax(0, 1fr);
-  }
-  .matches .question {
-    grid-template-columns: 30px 250px minmax(0, 1fr) auto;
   }
 }
 
