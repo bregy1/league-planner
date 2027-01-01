@@ -209,6 +209,30 @@ it('@spec ACC-013.S1 a data file of the version before keeps every account and m
   after.close()
 })
 
+it('@spec ACC-013.S1 SCOUT-051.S3 a data file from before the days of opening keeps every account, and none is followed', async () => {
+  const migrations = join(folder, 'drizzle')
+  cpSync('drizzle', migrations, { recursive: true })
+  const journalFile = join(migrations, 'meta/_journal.json')
+  const journal = JSON.parse(readFileSync(journalFile, 'utf8')) as { entries: unknown[] }
+  writeFileSync(journalFile, JSON.stringify({ ...journal, entries: journal.entries.slice(0, 25) }))
+  const before = openStore(file, migrations)
+  if (!before.ok) throw new Error(before.problem)
+  before.store.close()
+
+  const db = new Database(file)
+  expect(db.pragma('user_version', { simple: true })).toBe(25)
+  db.exec(`insert into account (id, updated_at, name, tag, region, position, selected, not_found, puuid, checked_at, level)
+    values ('acc', 1, 'Rowan', 'EUW', 'euw1', 0, 1, 0, 'p', 5, 87), ('other', 2, 'Birke', 'EUW', 'euw1', 1, 0, 1, null, null, null)`)
+  const all = () => db.prepare('select * from account order by id').all() as object[]
+  const old = all()
+
+  const store = open()
+  // Not a single value has changed, there are only two more, and both are empty.
+  expect(all()).toEqual(old.map((row) => ({ ...row, opened_on: null, followed_until: null })))
+  db.close()
+  store.close()
+})
+
 it('@spec ACC-013.S1 MATCH-005.S1 a data file from before the results of Riot keeps every match with its games', async () => {
   const migrations = join(folder, 'drizzle')
   cpSync('drizzle', migrations, { recursive: true })

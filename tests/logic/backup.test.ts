@@ -69,8 +69,13 @@ const account = (name: string) => ({ name, tag: 'EUW', region: 'euw1' as const, 
 /** A data file with one account of this name and one team, at `file`. */
 async function make(file: string, name: string, migrations = 'drizzle') {
   expect(open(file, migrations)).toBe(null)
-  await store!.addAccount(account(name), 1)
+  if (migrations === 'drizzle') await store!.addAccount(account(name), 1)
   await close()
+  if (migrations === 'drizzle') return
+  // By hand, because the app of today cannot write into the tables of an earlier version.
+  const db = new Database(file)
+  db.prepare(`insert into account (id, updated_at, name, tag, region, puuid, position, selected, not_found) values (?, 1, ?, 'EUW', 'euw1', ?, 0, 1, 0)`).run(name, name, `id of ${name}`)
+  db.close()
 }
 
 /** Saves the data that is open, or that of another file, as `File.sqlite` on the drive. */
