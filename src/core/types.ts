@@ -533,6 +533,8 @@ export interface UpdateState {
   loading: string | null
   /** The version that has arrived and waits to be installed. */
   ready: string | null
+  /** The loaded file was taken away, so "Restart" did not close the app. */
+  gone: boolean
   /** The last answer named nothing newer. */
   newest: boolean
   /** The look the player asked for, or their restart, did not work. */

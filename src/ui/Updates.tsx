@@ -6,6 +6,17 @@ import { useNow } from './useNow'
 /** In the status bar, only when a newer version has arrived. spec: SET-024.S1, SET-024.S4 */
 export function UpdateReady({ update }: { update: UpdateState }) {
   const { t } = useTranslation()
+  // The loaded file was taken away: say so where "Restart" was, and load it again.
+  if (update.gone) {
+    return (
+      <span className="updateReady">
+        <span role="alert">{t('update.gone')}</span>
+        <button type="button" disabled={update.busy !== null} onClick={() => void window.api.checkForUpdate()}>
+          {t('update.again')}
+        </button>
+      </span>
+    )
+  }
   if (update.ready === null) return null
   return (
     <span className="updateReady">

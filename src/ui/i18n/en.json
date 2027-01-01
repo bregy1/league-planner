@@ -600,6 +600,8 @@
   "update.ready": "Version {{version}} is ready",
   "update.restart": "Restart",
   "update.restarting": "Restarting",
+  "update.gone": "The loaded version is gone",
+  "update.again": "Download again",
   "update.newest": "This is the newest version.",
   "update.failed": "The update did not work. Check your connection and try again.",
   "update.source": "Started from the source, so it does not look for updates.",

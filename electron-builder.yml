@@ -35,6 +35,8 @@ nsis:
   # One click, for this Windows user only, no admin rights.
   oneClick: true
   perMachine: false
+  # Without the helper that would ask for admin rights when the start of a setup file fails. spec: SET-023
+  packElevateHelper: false
   # The data of the player stay when the app is removed.
   deleteAppDataOnUninstall: false
   # Without spaces, so that the name of the file in the release is the one that latest.yml names.

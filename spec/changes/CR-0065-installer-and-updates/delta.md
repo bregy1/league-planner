@@ -22,6 +22,8 @@
   - **S3** Given the player goes on working, then the update is installed the next time the app is closed.
   - **S4** Given no connection or no newer version, then nothing is said; the settings name the version and when it was last checked, with "Check now".
   - **S5** Given the app was started with `npm start`, then it never looks for updates.
+  - **S6** Given the loaded file is gone when "Restart" is chosen, then the app stays open, says so and offers to download it again.
+  - **S7** Given a release was taken back, then from the next look on it is neither offered nor installed.
 - **Depends on:** SET-023
 
 ## MODIFIED
