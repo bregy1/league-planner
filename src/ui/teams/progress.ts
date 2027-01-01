@@ -48,10 +48,12 @@ export const waitOf = (team: Team, { waiting }: TeamsPage) => (isBusy(team) ? wa
 /** What happens with the open team: how far it is, what it waits for, how long it still takes, or when somebody looked for new games the last time. */
 export function whatNow(t: TFunction, locale: string, team: Team, page: TeamsPage, now: number): string[] {
   const { renewing, doneAt, loadedAt } = team
-  if (!isBusy(team)) return loadedAt === null ? [] : [t('teams.box.checked', { ago: ago(t, loadedAt, now) })]
+  const checked = loadedAt === null ? null : t('teams.box.checked', { ago: ago(t, loadedAt, now) })
+  if (!isBusy(team)) return checked === null ? [] : [checked]
   const wait = waitOf(team, page)
   const until = wait ? t(`teams.wait.${wait}`) : doneAt !== null && timeLeft(t, doneAt, now)
-  return [loadingOf(t, locale, team), renewing && t('teams.box.newGames'), until].filter((part) => part !== null && part !== false)
+  // spec: SCOUT-008.S6 — what is on the screen is as old as the last look, also while the next one runs.
+  return [loadingOf(t, locale, team), renewing && t('teams.box.newGames'), until, renewing && checked].filter((part) => part !== null && part !== false)
 }
 
 export function timeLeft(t: TFunction, doneAt: number, now: number): string {

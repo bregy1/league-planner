@@ -44,7 +44,6 @@ export function Player({ page, open, onOpen, onBack, onClose, ...props }: Props)
   // spec: SCOUT-008.S1
   useShowing([], [open.player])
   const clock = useNow()
-  const loadedAt = found?.page.teams.find(({ own }) => own === (open.side === 'us'))?.loadedAt
   const [said, say] = useState('')
   const attempt = pictureAttempt(status, sync)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -97,7 +96,7 @@ export function Player({ page, open, onOpen, onBack, onClose, ...props }: Props)
               <b>{t(`role.${role}`)}</b>
               {isOurs && enemy && <span>{t('player.against', { name: enemy })}</span>}
               {/* spec: SCOUT-008.S6 */}
-              {loadedAt != null && <span>{t('teams.box.checked', { ago: ago(t, loadedAt, clock) })}</span>}
+              {now.lookedAt !== null && <span>{t('teams.box.checked', { ago: ago(t, now.lookedAt, clock) })}</span>}
             </p>
           </div>
           <button type="button" className="pl-close" aria-label={t('player.close')} title={t('player.close')} onClick={onClose}>

@@ -1,6 +1,6 @@
 // When an account is looked at by itself: the rule, and the app with its clock moved. spec: ACC-008, SCOUT-008, SCOUT-051
-import { afterEach, beforeEach, expect, it } from 'vitest'
-import { FRESH_FOR, isLookDue, openedOn, type Opened } from '../../src/core/refresh'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { CLOCK_SLACK, FRESH_FOR, isLookDue, openedOn, type Opened } from '../../src/core/refresh'
 import { ROLES } from '../../src/core/match'
 import { addDays, dayOf, type PlayerInput } from '../../src/core/team'
 import type { FakePlayer } from '../fakeRiot'
@@ -323,6 +323,270 @@ it('@spec SCOUT-051.S3 SCOUT-051.S4 leaves an account opened on one day alone, a
     expect([listsOf(ash), listsOf(birch)]).toEqual([0, 1])
   }
   expect(await accountNamed('Birch')).toMatchObject({ followedUntil: null })
+})
+
+it('@spec SCOUT-051.S1 counts the three days by the calendar, also while the app is closed', async () => {
+  const ash = person('Ash', 1)
+  const id = await enemy(['Ash'], 20)
+  await load()
+  for (let i = 0; i < 2; i++) {
+    world.pass(DAY)
+    await open([id])
+    await leave()
+  }
+  // Closed on the first two of the three days.
+  world.pass(3 * DAY)
+  clear()
+  await startApp()
+  await tick()
+  expect(listsOf(ash)).toBe(1)
+  world.pass(DAY)
+  clear()
+  await startApp()
+  await tick()
+  expect(listsOf(ash)).toBe(0)
+})
+
+it('@spec ACC-008.S6 takes a look from the future as due, and one a few minutes ahead not', () => {
+  const kept = { regularly: true, followedUntil: null }
+  expect(isLookDue(now + CLOCK_SLACK, kept, now)).toBe(false)
+  expect(isLookDue(now + CLOCK_SLACK + 1, kept, now)).toBe(true)
+  expect(isLookDue(now + DAY, { regularly: false, followedUntil: day(3) }, now)).toBe(true)
+  expect(isLookDue(now + DAY, { regularly: false, followedUntil: null }, now)).toBe(false)
+})
+
+it('@spec ACC-008.S6 SCOUT-008.S5 goes on refreshing after the clock was set back', async () => {
+  const rowan = person('Rowan', 1)
+  const ash = person('Ash', 1)
+  await world.add('Rowan#EUW')
+  await ownTeam([member('Ash')])
+  await load()
+  clear()
+  world.pass(-9 * HOUR)
+  await tick()
+  expect([listsOf(rowan), listsOf(ash)]).toEqual([1, 1])
+})
+
+it.each([
+  ['own account', false],
+  ['team', true],
+])('@spec ACC-008.S8 forgets a pause that lies too far ahead after the clock was set back (%s)', async (_, isTeam) => {
+  const rowan = person('Rowan', 1)
+  if (isTeam) await ownTeam([member('Rowan')])
+  else await world.add('Rowan#EUW')
+  await load()
+  world.pass(3 * HOUR)
+  world.offline = true
+  await tick()
+  world.offline = false
+  clear()
+  world.pass(-9 * HOUR)
+  await tick()
+  expect(listsOf(rowan)).toBe(1)
+})
+
+it('@spec ACC-008.S2 takes the other own accounts along that were looked at more than an hour ago', async () => {
+  const rowan = person('Rowan', 1)
+  const ash = person('Ash', 1)
+  const birch = person('Birch', 1)
+  await world.add('Rowan#EUW')
+  world.pass(30 * MINUTE)
+  await world.add('Ash#EUW')
+  world.pass(40 * MINUTE)
+  await world.add('Birch#EUW')
+  clear()
+  // Rowan is two hours old, Ash 90 minutes, Birch 50 minutes.
+  world.pass(50 * MINUTE)
+  await tick()
+  expect([listsOf(rowan), listsOf(ash), listsOf(birch)]).toEqual([1, 1, 0])
+})
+
+it('@spec ACC-008.S3 ACC-008.S5 the button during an update does not make the next one look again', async () => {
+  const rowan = person('Rowan', 3)
+  person('Ash', 3)
+  await world.add('Rowan#EUW', 'Ash#EUW')
+  play(rowan, 1)
+  world.pass(2 * HOUR)
+  let pressed = false
+  world.answered = () => {
+    if (pressed || world.riot.matchRequests().length === 0 || listed().length < 2) return
+    pressed = true
+    void world.service.update()
+  }
+  clear()
+  world.sync.start()
+  await done()
+  world.answered = undefined
+  expect(pressed).toBe(true)
+  clear()
+  world.sync.start()
+  await done()
+  expect(listed()).toEqual([])
+})
+
+const fails = (status: number) => () => (world.riot.fault = (host, path) => (path.includes('/lol/match/v5/matches/by-puuid') ? { status } : undefined))
+
+it.each([
+  ['own account', false],
+  ['team', true],
+])('@spec ACC-008.S8 tries a server error again once after five minutes, then after two hours (%s)', async (_, isTeam) => {
+  person('Rowan', 1)
+  if (isTeam) await ownTeam([member('Rowan')])
+  else await world.add('Rowan#EUW')
+  await load()
+  world.pass(3 * HOUR)
+  fails(500)()
+  clear()
+  await tick()
+  const once = listed().length
+  expect(once).toBeGreaterThan(0)
+  world.pass(6 * MINUTE)
+  await tick()
+  expect(listed().length).toBe(2 * once)
+  world.pass(6 * MINUTE)
+  await tick()
+  world.pass(HOUR)
+  await tick()
+  expect(listed().length).toBe(2 * once)
+  world.pass(HOUR)
+  await tick()
+  expect(listed().length).toBe(3 * once)
+  world.pass(6 * MINUTE)
+  await tick()
+  expect(listed().length).toBe(3 * once)
+})
+
+it('@spec ACC-008.S8 waits two hours after a second server error also with more accounts than one run asks', async () => {
+  const names = ['Me1', 'Me2', 'Me3', 'Me4', 'Me5', 'Me6']
+  for (const name of names) person(name, 1)
+  await world.add(...names.map((name) => `${name}#EUW`))
+  world.pass(3 * HOUR)
+  fails(500)()
+  clear()
+  await tick()
+  world.pass(6 * MINUTE)
+  await tick()
+  const both = listed().length
+  for (let i = 0; i < 30; i++) {
+    world.pass(MINUTE)
+    await tick()
+  }
+  expect(listed().length).toBe(both)
+})
+
+it.each([
+  ['own account', false],
+  ['team', true],
+])('@spec ACC-008.S8 pauses half an hour after an error that is not from Riot (%s)', async (_, isTeam) => {
+  const rowan = person('Rowan', 1)
+  if (isTeam) await ownTeam([member('Rowan')])
+  else await world.add('Rowan#EUW')
+  await load()
+  world.pass(3 * HOUR)
+  play(rowan, 1)
+  const full = vi.spyOn(world.store, 'addJobs').mockRejectedValue(new Error('database or disk is full'))
+  const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+  clear()
+  await tick()
+  expect(listsOf(rowan)).toBe(1)
+  for (let i = 0; i < 25; i++) {
+    world.pass(MINUTE)
+    await tick()
+  }
+  expect(listsOf(rowan)).toBe(1)
+  full.mockRestore()
+  world.pass(6 * MINUTE)
+  await tick()
+  expect(listsOf(rowan)).toBe(2)
+  logged.mockRestore()
+})
+
+it('@spec SCOUT-008.S1 opening a page does not stop a running load, and the page gets its turn', async () => {
+  const ash = person('Ash', 1)
+  person('Birch', 5)
+  const cedar = person('Cedar', 1)
+  await enemy(['Cedar'], -20, 'Hawks')
+  await enemy(['Ash', 'Birch'])
+  const hawks = (await world.store.teams.list()).find(({ name }) => name === 'Hawks')!.id
+  world.riot.fault = (_, path) => (path.includes(named(ash)) && path.includes('type=ranked') ? { status: 500 } : undefined)
+  let opened: Promise<void> | undefined
+  world.answered = () => {
+    if (world.riot.matchRequests().length === 1) opened ??= world.refresh.show([hawks], [])
+  }
+  await load()
+  await opened
+  await done()
+  world.answered = undefined
+  expect([listsOf(ash), listsOf(cedar)]).toEqual([1, 1])
+})
+
+it('@spec SCOUT-008.S5 a run does not start again and again for an account that is in two teams', async () => {
+  const ash = person('Ash', 1)
+  person('Birch', 1)
+  await enemy(['Birch'], -20, 'Hawks')
+  await enemy(['Ash'])
+  const hawks = (await world.store.teams.list()).find(({ name }) => name === 'Hawks')!
+  await load()
+  // The whole season was asked for a past team that still has matches to load, and Ash is in it as well.
+  await world.store.teams.renew(hawks.id, world.now(), true)
+  await world.store.teams.looked(hawks.id, world.now())
+  await world.store.addJobs((await accountNamed('Birch')).id, ['EUW1_9999999'], world.now())
+  await world.store.teams.save(
+    { id: hawks.id, kind: 'enemy', name: 'Hawks', region: 'euw1', players: [{ ...member('Birch'), id: hawks.players[0]!.id }, member('Ash')] },
+    world.now(),
+  )
+  expect(await world.teamLoad.wantsRun()).toBe(true)
+  clear()
+  await load()
+  expect(listsOf(ash)).toBeGreaterThan(0)
+  expect(await world.teamLoad.wantsRun()).toBe(false)
+})
+
+it('@spec SCOUT-008.S1 opening a page leaves the time an account was changed as it was', async () => {
+  person('Ash', 1)
+  const id = await enemy(['Ash'])
+  await load()
+  const before = await accountNamed('Ash')
+  world.pass(HOUR)
+  await open([id])
+  const after = await accountNamed('Ash')
+  expect(after.openedOn).toBe(day(0))
+  expect(after.updatedAt).toBe(before.updatedAt)
+})
+
+it('@spec SCOUT-051.S1 counts a page that stays open over midnight for the new day too', async () => {
+  person('Ash', 1)
+  const id = await enemy(['Ash'], 20)
+  await load()
+  world.pass(5.5 * HOUR)
+  await open([id])
+  world.pass(HOUR)
+  await tick()
+  expect(await accountNamed('Ash')).toMatchObject({ openedOn: day(1), followedUntil: day(4) })
+})
+
+it('@spec SET-028.S1 shows no sign for a tick and a start with nothing due', async () => {
+  person('Rowan', 2)
+  person('Ash', 2)
+  await world.add('Rowan#EUW')
+  await ownTeam([member('Ash')])
+  await load()
+  world.pass(HOUR)
+  const signs: unknown[] = []
+  const watch = () => {
+    if (world.sync.isFetching() || world.sync.isLoadingGold() || world.teamLoad.fetching()) signs.push(true)
+  }
+  world.changed.mockImplementation(watch)
+  clear()
+  await tick()
+  await startApp()
+  world.sync.start()
+  await done()
+  watch()
+  expect(world.riot.requests).toEqual([])
+  expect(signs).toEqual([])
+  expect((await world.state()).sync).toMatchObject({ running: false, open: 0 })
+  world.changed.mockReset()
 })
 
 /** The count for the report: an evening of five hours with the app open. */

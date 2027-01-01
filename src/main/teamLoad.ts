@@ -1,5 +1,5 @@
 import { findPlayer, numberOf, regionOfMatch, sameRiotId, seasonAt, seasonOf, seasonStart } from '../core/match'
-import { FRESH_FOR, isFollowed, isLookDue, RETRY_AFTER } from '../core/refresh'
+import { ERROR_PAUSE, FRESH_FOR, isFollowed, isLookDue, isPaused, pauseFor, RETRY_AFTER, type Pause } from '../core/refresh'
 import { regionOf, type Cluster } from '../core/regions'
 import { dayOf, matchOf, TEAM_GAMES, type TeamWait } from '../core/team'
 import type { Problem } from '../core/types'
@@ -89,6 +89,8 @@ interface Run {
   tried: Set<string>
   /** By account: the matches that were listed and are no jobs yet, and since when they are complete. Null: only the newest. */
   lists: Map<string, { ids: string[]; from: number | null }>
+  /** A page was opened and no step has looked since. */
+  opened: boolean
   /** Matches that failed while it was not clear whether it was Riot's fault. */
   doubted: string[]
   faults: number
@@ -121,10 +123,13 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
   let inTurn: Planned | undefined
   /** Accounts whose page is open. spec: SCOUT-008.S7 */
   let shown = new Set<string>()
-  /** Accounts whose look did not work: until when it is not tried again by itself. */
-  const rested = new Map<string, number>()
+  /** Accounts whose look did not work: how long it is not tried again by itself. */
+  const rested = new Map<string, Pause>()
   /** spec: ACC-008.S8 — when a load that did not get through is tried again. */
-  let retryAt: number | null = null
+  let retryAt: Pause | null = null
+  /** What was already tried again soon after a server error, until it works. */
+  const retried = new Set<string>()
+  const isFirstTry = (key: string) => !retried.has(key) && !!retried.add(key)
   /** Why the last run could not finish. */
   let stopped: TeamWait | null = null
   // spec: SET-015
@@ -336,6 +341,8 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
       // Nothing was asked for.
       if ((await action()) === false) return
       current.faults = 0
+      retried.delete(key)
+      retried.delete('riot')
       await countDoubted(current)
       await store.recordSuccess('riot', clock.now())
     } catch (error) {
@@ -345,9 +352,10 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
       current.skipped.add(key)
       // spec: ACC-008.S8 — a look that did not work is not tried again at once by itself.
       const isLook = key.startsWith('list ') || key.startsWith('lookup ')
-      const lost = problem === 'offline' || (isLook && (problem === 'server' || problem === 'timeout'))
-      if (lost) retryAt = clock.now() + RETRY_AFTER
-      if (isLook) rested.set(key.slice(key.indexOf(' ') + 1), clock.now() + (lost ? RETRY_AFTER : FRESH_FOR))
+      const passing = problem === 'server' || problem === 'timeout'
+      const soon = problem === 'offline' || (isLook && passing && isFirstTry(key))
+      if (soon) retryAt = pauseFor(clock.now(), RETRY_AFTER)
+      if (isLook) rested.set(key.slice(key.indexOf(' ') + 1), pauseFor(clock.now(), soon ? RETRY_AFTER : FRESH_FOR))
       // Riot did answer: only this one thing is wrong.
       if (problem === 'notFound' || problem === 'unexpected') {
         if (problem === 'unexpected') await recordError(problem)
@@ -365,7 +373,7 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
       stopped = 'riot'
       if (matchId) current.doubted.push(matchId)
       if (++current.faults >= MAX_FAULTS) {
-        retryAt = clock.now() + RETRY_AFTER
+        retryAt = pauseFor(clock.now(), isFirstTry('riot') ? RETRY_AFTER : FRESH_FOR)
         throw new Halt('riot')
       }
     } finally {
@@ -492,8 +500,8 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
    * Puts the matches of a player on the list of jobs: the newest of all accounts together, or every one of the season, and of
    * the last season when there are few in this one. spec: SCOUT-006.S4, SCOUT-022
    */
-  async function list(current: Run, teamId: string, player: Player, due: AccountRow[], look: Look): Promise<void> {
-    const { wholeSeason } = look
+  async function list(current: Run, teamId: string, player: Player, due: AccountRow[], lookOf: (account: AccountRow) => Look): Promise<void> {
+    const wholeSeason = due.some((account) => lookOf(account).wholeSeason)
     const season = (await store.currentSeason()) ?? seasonAt(clock.now())
     const from = seasonStart(season)
     const before = seasonStart(season - 1)
@@ -503,13 +511,13 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
       if (current.lists.has(account.id)) continue
       const { id, listedFrom } = account
       if (!current.skipped.has(`tournaments ${id}`)) {
-        await attempt(current, `tournaments ${id}`, () => listTournaments(current, account, look, known.get(id)!), { aside: true })
+        await attempt(current, `tournaments ${id}`, () => listTournaments(current, account, lookOf(account), known.get(id)!), { aside: true })
       }
       await attempt(current, `list ${id}`, async () => {
         // Once complete, a list stays complete, whichever team looks at it.
         if (listedFrom !== null) {
           current.lists.set(id, { ids: await listed(current, account, { from: listedFrom }, known.get(id)), from: listedFrom })
-        } else if (wholeSeason) current.lists.set(id, { ids: await listed(current, account, { from }), from })
+        } else if (lookOf(account).wholeSeason) current.lists.set(id, { ids: await listed(current, account, { from }), from })
         else current.lists.set(id, { ids: await page(current, account, 0), from: null })
       })
     }
@@ -592,14 +600,18 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
 
   /** spec: SCOUT-006.S2 — does the most urgent thing. False when there is nothing left. */
   async function step(current: Run): Promise<boolean> {
+    current.opened = false
     const { teams } = await plan()
     const accounts = accountsOf(teams)
+    // An account in two teams is judged once, by what all of them ask for, like everywhere else.
+    const looks = new Map(accounts.map((each) => [each.account.id, each]))
+    const lookOf = ({ id }: AccountRow) => looks.get(id)!
 
     // spec: SCOUT-008.S6 — a team is as old as the oldest look at one of its players.
     for (const each of teams) {
       const { team, players, renewedAt } = each
       const followed = players.flatMap(({ followed }) => followed)
-      if (followed.some((account) => isDue(account, each) || needsLookup(account, each))) continue
+      if (followed.some((account) => isDue(account, lookOf(account)) || needsLookup(account, lookOf(account)))) continue
       const found = followed.filter(({ notFound }) => !notFound)
       if (found.some(({ checkedAt }) => checkedAt === null)) continue
       const at = found.length > 0 ? Math.min(...found.map(({ checkedAt }) => checkedAt!)) : clock.now()
@@ -654,11 +666,11 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
     for (const team of teams) {
       for (const player of team.players) {
         const due = player.followed.filter(
-          (each) => each.puuid !== null && isDue(each, team) && !current.skipped.has(`list ${each.id}`),
+          (each) => each.puuid !== null && isDue(each, lookOf(each)) && !current.skipped.has(`list ${each.id}`),
         )
         if (due.length === 0) continue
         begin(team)
-        await list(current, team.team.id, player, due, team)
+        await list(current, team.team.id, player, due, lookOf)
         return true
       }
     }
@@ -715,14 +727,14 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
     }
     const places = new Map<string, number>()
     const left: { loaded: number; first: Next[]; rest: Next[] }[][] = []
-    for (const [index, players] of queues.entries()) {
+    for (const players of queues) {
       const inTeam = []
       for (const { player, first, rest } of players) {
         const next = ({ matchId, accountId }: Job): Next => ({ account: player.followed.find(({ id }) => id === accountId)!, matchId })
         const loaded = await loadedOf(player)
         const queue = { loaded, first: first.map(next), rest: rest.map(next) }
         // How many matches a new account brings is not known before its list, which comes within seconds.
-        const fresh = player.followed.filter((each) => each.checkedAt === null && isDue(each, teams[index]!))
+        const fresh = player.followed.filter((each) => each.checkedAt === null && accounts.some(({ account, ...look }) => account.id === each.id && isDue(each, look)))
         for (let i = 0; fresh.length > 0 && i < TEAM_GAMES - loaded - first.length; i++) {
           queue.first.push({ account: fresh[i % fresh.length]!, matchId: null })
         }
@@ -789,6 +801,7 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
       skipped: new Set(),
       tried: new Set(),
       lists: new Map(),
+      opened: false,
       doubted: [],
       faults: 0,
       delivered: false,
@@ -798,14 +811,20 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
     const stopListening = sync.onStart(() => current.wake.abort())
     done = work(current)
       .catch((error: unknown) => {
-        if (!current.stop.signal.aborted) logError('teams', error)
+        if (current.stop.signal.aborted) return
+        // A full disk, say: asking again every minute would repeat the same requests for nothing.
+        retryAt = pauseFor(clock.now(), ERROR_PAUSE)
+        logError('teams', error)
       })
       .finally(() => {
         loadLog.end(current.stop.signal.aborted ? 'stopped' : stopped ? 'gaveUp' : 'done')
         stopListening()
         run = undefined
         inTurn = undefined
-        if (!current.stop.signal.aborted) changed()
+        if (current.stop.signal.aborted) return
+        changed()
+        // A page that was opened when this run had nearly ended.
+        if (current.opened && retryAt === null) start()
       })
   }
 
@@ -828,15 +847,19 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
      */
     async wantsRun(): Promise<boolean> {
       if (held || run !== undefined || !riot.canAsk()) return false
-      if (retryAt !== null) return clock.now() >= retryAt
-      return anyDue((id) => clock.now() >= (rested.get(id) ?? 0))
+      if (retryAt !== null) return !isPaused(retryAt, clock.now())
+      return anyDue((id) => !isPaused(rested.get(id), clock.now()))
     },
 
     /** The accounts whose page is open now, until the next call. spec: SCOUT-008.S1, SCOUT-008.S7 */
     async show(accountIds: string[]): Promise<void> {
       shown = new Set(accountIds)
       // Only when one of them is due, so that opening a page again and again does not try failed matches again.
-      if (shown.size > 0 && (await anyDue((id) => shown.has(id)))) start()
+      if (shown.size === 0 || !(await anyDue((id) => shown.has(id)))) return
+      // A running load is not disturbed: it looks at who is shown before each step. `start` would throw away what it
+      // has listed, and try again what failed.
+      if (run) run.opened = true
+      else start()
     },
 
     /** spec: SCOUT-008.S3, SCOUT-022 — with `wholeSeason` from now on every match of the season. */
