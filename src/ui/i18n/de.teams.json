@@ -57,6 +57,7 @@
   "teams.wait.ownUpdate": "wartet, bis deine eigenen Accounts aktualisiert sind",
   "teams.wait.offline": "wartet auf die Internetverbindung",
   "teams.wait.key": "wartet auf einen neuen Riot-Schlüssel",
+  "teams.wait.others": "wartet auf jemanden mit Riot-Schlüssel",
   "teams.wait.riot": "wartet auf Riot",
   "teams.player": "Spieler",
   "teams.substitutes": "Ersatz",

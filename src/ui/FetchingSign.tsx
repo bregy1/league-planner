@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Fetching } from '../core/types'
+import { sharingProgress } from './Sharing'
 import { wholeNumber } from './time'
 
 /** A load that is over sooner is not mentioned, so that the sign does not blink. spec: SET-028.S5 */
@@ -40,6 +41,10 @@ export function FetchingSign({ shown, locale }: { shown: Fetching; locale: strin
         ? t('sync.checking')
         : t('sync.progress', { n: wholeNumber(locale, progress.stored), all: wholeNumber(locale, progress.stored + progress.open) })
     }
+  } else if (shown.kind === 'shared') {
+    // spec: TEAM-011.S2
+    text = t('status.fetching.shared')
+    if (shown.progress) more = sharingProgress(t, shown.progress, locale)
   } else {
     text = t('status.fetching.public')
     more = shown.sources.map((source) => t(`source.${source}`)).join(', ')

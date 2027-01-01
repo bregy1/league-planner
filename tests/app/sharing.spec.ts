@@ -3,7 +3,8 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { createNeon, OWNER_LOGIN, OWNER_PASSWORD, type Neon } from '../sharedNeon'
-import { allFiles, connect, enterKey, GOOD_KEY, launch, newFolder, startFakeRiot, type Running } from './helpers'
+import { SharedError, USED_UP } from '../../src/data/shared/sql'
+import { addAccount, allFiles, connect, enterKey, GOOD_KEY, launch, newFolder, startFakeRiot, updated, type Running } from './helpers'
 import { resize, say, seedTeams, shoot, showGerman, TEXTS, type SeedTeam } from './teamSeed'
 
 const OURS: SeedTeam = { kind: 'own', name: '', players: [{ name: 'Steinbock', role: 'TOP', games: [] }, { name: 'Murmel', role: 'JUNGLE', games: [] }] }
@@ -215,6 +216,72 @@ test('@spec TEAM-001.S5 TEAM-012.S5 TEAM-003.S4 a blocked code is named in the s
   await expect(secret(page, 'sharing.code')).toBeVisible()
   await expect(page.getByRole('navigation').getByText('Murmel').first()).toBeVisible()
   await expect(page.getByRole('row', { name: new RegExp(`^${say('source.shared')}`) })).toHaveCount(0)
+})
+
+test('@spec TEAM-004.S3 TEAM-009 TEAM-011.S2 TEAM-014.S1 TEAM-014.S2 TEAM-014.S3 one app loads from Riot, and a friend without a key has the same games', async () => {
+  const boss = await owner()
+  const [mine, theirs] = [await makeCode(boss.page, 'Steinbock'), await makeCode(boss.page, 'Murmel')]
+  const player = riot.player('Rowan')
+  for (let i = 50; i > 0; i--) riot.play([player], { startedAt: Date.now() - i * 3_600_000, minutes: 14 })
+  await addAccount(boss.page, 'Rowan#EUW')
+  const status = (page: Page) => page.getByRole('contentinfo')
+  await expect(status(boss.page)).toContainText('50 matches stored', { timeout: 30_000 })
+  await updated(boss.page)
+
+  // What is given comes in steps, and the box says how far it is.
+  let goOn = () => {}
+  neon.asking = (_login, text) => (/insert into ltp\.match_part/i.test(text) ? new Promise<void>((resolve) => (goOn = resolve)) : undefined)
+  await settings(boss.page)
+  await enterCode(boss.page, mine)
+  await expect(box(boss.page)).toContainText(say('sharing.giving', { n: '0', all: '50' }))
+  await expect(status(boss.page).locator('.fetching')).toContainText(say('status.fetching.shared'))
+  await shoot(boss.app, boss.page, 'sharing-giving')
+  neon.asking = undefined
+  goOn()
+  await expect(box(boss.page)).toContainText('last exchange:')
+  await expect(box(boss.page)).toContainText('of the free storage is used.')
+  await expect(box(boss.page)).not.toContainText(say('sharing.storage.room'))
+  await expect(status(boss.page)).not.toContainText(say('status.fetching.shared'))
+
+  const { app, page } = await start()
+  await page.getByRole('button', { name: say('sharing.code.have') }).click()
+  await enterCode(page, theirs)
+  await addAccount(page, 'rowan#euw')
+  await expect(page.getByRole('navigation').getByText('Rowan').first()).toBeVisible()
+  await expect(status(page)).toContainText('50 matches stored', { timeout: 30_000 })
+  // A friend needs no key, so nothing is said about one.
+  await expect(status(page).locator('.keyHint')).toHaveCount(0)
+  await shoot(app, page, 'sharing-friend')
+
+  // A key that has ended.
+  riot.keys.delete(GOOD_KEY)
+  await status(boss.page).getByRole('button', { name: 'Update' }).click()
+  const hint = status(boss.page).locator('.keyHint')
+  await expect(hint).toHaveText(say('key.hint.shared'))
+  neon.offline = true
+  await status(boss.page).getByRole('button', { name: 'Update' }).click()
+  await expect(hint).toHaveText(say('key.hint'))
+  await expect(box(boss.page).getByRole('alert').first()).toContainText(say('sharing.problem.offline'))
+  neon.offline = false
+})
+
+test('@spec TEAM-009.S1 TEAM-009.S2 what the free plan allows is used up', async () => {
+  const boss = await owner()
+  const code = await makeCode(boss.page, 'Steinbock')
+  await enterCode(boss.page, code)
+  await expect(box(boss.page)).toContainText('last exchange:')
+  const again = () => boss.page.getByRole('contentinfo').getByRole('button', { name: 'Update' }).click()
+  neon.size = 0.83 * 1024 ** 3
+  await again()
+  await expect(box(boss.page)).toContainText('83')
+  await expect(box(boss.page)).toContainText(say('sharing.storage.room'))
+  await look(boss.app, boss.page, 'sharing-nearly-full')
+  neon.asking = () => {
+    throw new SharedError(USED_UP)
+  }
+  await again()
+  await expect(box(boss.page).getByRole('alert').first()).toContainText(say('sharing.problem.usedUp'))
+  await look(boss.app, boss.page, 'sharing-used-up')
 })
 
 test('@spec TEAM-012.S6 leaving the page closes the part for the owner', async () => {

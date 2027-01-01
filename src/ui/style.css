@@ -663,7 +663,8 @@ h1:focus-visible {
   min-width: 0;
 }
 /* For a screen reader only. */
-.status .unseen {
+.status .unseen,
+.sharing .unseen {
   position: absolute;
   clip-path: inset(50%);
   width: 1px;

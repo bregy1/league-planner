@@ -1,9 +1,15 @@
 // The activation code: the form for it, and the box "Sharing" on SCR-settings. spec: TEAM-001, TEAM-003
 import { useId, useState, type FormEvent } from 'react'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
-import type { CodeProblem, CodeResult, Sharing } from '../core/sharing'
+import { FREE_STORAGE, NEARLY_FULL, type CodeProblem, type CodeResult, type Sharing, type SharingProgress } from '../core/sharing'
 import { SharingOwner } from './SharingOwner'
-import { date, dateTime } from './time'
+import { percent } from './matches/words'
+import { date, dateTime, wholeNumber } from './time'
+
+/** "Giving matches: 40 of 5,000" */
+export const sharingProgress = (t: TFunction, { way, done, all }: SharingProgress, locale: string): string =>
+  t(`sharing.${way}`, { n: wholeNumber(locale, done), all: wholeNumber(locale, all) })
 
 interface FormProps {
   focus: boolean
@@ -99,7 +105,7 @@ export function SharingSettings({ sharing, locale }: { sharing: Sharing | null; 
             <b>{sharing.name}</b>
             <code>{t('settings.key.ends', { end: sharing.end })}</code>
             <span>{t('sharing.since', { date: date(locale, sharing.since) })}</span>
-            {sharing.checking ? <span>{t('sharing.checking')}</span> : sharing.lastAt !== null && <span>{t('sharing.last', { at: dateTime(locale, sharing.lastAt) })}</span>}
+            {sharing.checking ? <span>{sharing.progress ? sharingProgress(t, sharing.progress, locale) : t('sharing.checking')}</span> : sharing.lastAt !== null && <span>{t('sharing.last', { at: dateTime(locale, sharing.lastAt) })}</span>}
             {!isReplacing && (
               <button
                 type="button"
@@ -115,7 +121,14 @@ export function SharingSettings({ sharing, locale }: { sharing: Sharing | null; 
               {t('ownAi.remove')}
             </button>
           </div>
-          {/* spec: TEAM-001.S5, TEAM-001.S6 */}
+          {/* spec: TEAM-009.S1 */}
+          {sharing.storage !== null && (
+            <p className={sharing.storage >= FREE_STORAGE * NEARLY_FULL ? 'error' : 'hint'}>
+              {t('sharing.storage', { share: percent(t, locale, sharing.storage / FREE_STORAGE) })}
+              {sharing.storage >= FREE_STORAGE * NEARLY_FULL && ` ${t('sharing.storage.room')}`}
+            </p>
+          )}
+          {/* spec: TEAM-001.S5, TEAM-001.S6, TEAM-009.S2 */}
           {sharing.problem && (
             <div className="row" role="alert">
               <p className="error">{t(`sharing.problem.${sharing.problem}`)}</p>
@@ -127,7 +140,8 @@ export function SharingSettings({ sharing, locale }: { sharing: Sharing | null; 
         </>
       )}
       {(sharing === null || isReplacing) && <CodeForm focus={isReplacing} onSaved={saved} onCancel={isReplacing ? () => setIsReplacing(false) : undefined} />}
-      <p role="status">{said && !sharing?.problem && t(said.text, said.text === 'sharing.connected' ? { name: said.name } : {})}</p>
+      {/* The line above says it as well, once it is there. */}
+      <p role="status" className={sharing && said?.text === 'sharing.connected' ? 'unseen' : undefined}>{said && !sharing?.problem && t(said.text, said.text === 'sharing.connected' ? { name: said.name } : {})}</p>
       {isStuck && (
         <p className="error" role="alert">
           {t('sharing.notRemoved')}

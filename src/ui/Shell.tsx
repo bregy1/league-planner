@@ -63,6 +63,8 @@ interface Props {
   highlighted: string | null
   keyRejected: boolean
   alwaysAskKey: boolean
+  /** The shared database works, so new matches come without a key. spec: TEAM-014 */
+  comesFromOthers: boolean
   /** The entry about the ended key was clicked. spec: SET-003.S2 */
   onKey(): void
   onSelect(ids: string[]): void
@@ -78,7 +80,7 @@ interface Props {
 
 /** SCR-shell. spec: SET-003, SET-005, SET-012, SET-028, SET-030, SCOUT-021, ASK-008 */
 export function Shell(props: Props) {
-  const { page, inTab, onPage, area, onArea, live, status, fetching, onSources, sync, update, aiWriting, locale, accounts, queue, highlighted, keyRejected, alwaysAskKey, onKey, onSelect, onAdd, notice, main, profileAccounts, children } = props
+  const { page, inTab, onPage, area, onArea, live, status, fetching, onSources, sync, update, aiWriting, locale, accounts, queue, highlighted, keyRejected, alwaysAskKey, comesFromOthers, onKey, onSelect, onAdd, notice, main, profileAccounts, children } = props
   const { t } = useTranslation()
   // Held here, because the sign changes its place with the progress it stands beside.
   const shown = useSteady(fetching)
@@ -136,7 +138,7 @@ export function Shell(props: Props) {
           <span>{t('status.matches', { count: status.storedMatches, n: wholeNumber(locale, status.storedMatches) })}</span>
           {keyRejected && !alwaysAskKey && (
             <button type="button" className="source keyHint" data-state="failing" onClick={onKey}>
-              {t('key.hint')}
+              {t(comesFromOthers ? 'key.hint.shared' : 'key.hint')}
             </button>
           )}
           {/* Said once: by the notice, or by the entry about the key. spec: SET-003.S1 */}
