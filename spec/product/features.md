@@ -20,7 +20,7 @@
 | REAL | Reality check | How much of my life went into this game, with a wink | v2 | squeezed in | approved |
 | MODE | Normals, ARAM and Arena | How do I do outside of ranked, and how much time goes there | after the release | low | draft |
 
-"Implemented" covers the requirements written so far. SET gets more of them in slice 7 (see Build order).
+"Implemented" covers the requirements written so far. Of slice 7, the language (CR-0068), the saved file (CR-0069) and the installer (CR-0065) are built; the first release is open.
 
 ## Date to keep
 
@@ -56,7 +56,7 @@ Each slice is one change request and ends in something usable.
 ## SET — Setup and settings
 
 - Enter and check the Riot key; clear message when it has expired — MVP
-- Language, folder of the database, export and import of all own data as one file — MVP
+- Language (CR-0068), folder of the database, export and import of all own data as one file (CR-0069) — MVP
 - State of every outside source (last success, last error) — MVP
 
 ## ACC — Accounts and update
@@ -280,7 +280,7 @@ What each champion can do (crowd control, engage, front line, poke, enchanter, l
 
 ## Synergies
 
-Notes: `notes/2026-12-31-synergies.md`, and what holds in the numbers in `notes/2026-12-31-synergies-tested.md`. The clickable preview is `design/mockups/synergies.html`; sent to the boss on 2026-12-31, no answer yet. Requirements: `synergies.md`, draft. Decided on 2026-12-31: a section of its own beside Teams and Matches, not a tab of the comparison
+Notes: `notes/2026-12-31-synergies.md`, and what holds in the numbers in `notes/2026-12-31-synergies-tested.md`. The clickable preview is `design/mockups/synergies.html`; sent to the boss on 2026-12-31 ("Synergies are fine for now"). Requirements: `synergies.md`, draft. Decided on 2026-12-31: a section of its own beside Teams and Matches, not a tab of the comparison
 
 - Champions that go well together, and pairs that answer other pairs: always a minimum number of them, with a mark how sure each is
 - Labels that go together and labels that answer other labels, also one that needs two
