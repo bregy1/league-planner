@@ -1,6 +1,6 @@
 # Tasks of CR-0075
 
-- [ ] **T01 The code: make, read, keep encrypted, never show** · backend
+- [x] **T01 The code: make, read, keep encrypted, never show** · backend
   - **Covers:** TEAM-001.S2, S4 · **Touches:** `src/core/activation.ts`, `src/main/keyStore.ts`, `src/main/log.ts`
 - [ ] **T02 Tables, rights, triggers, the function for logins, versions of the tables** · postgres
   - **Covers:** TEAM-012.S2, TEAM-013.S1 to S3 · **Touches:** `src/data/shared/`

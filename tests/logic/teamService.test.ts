@@ -412,7 +412,7 @@ function sidebar() {
   }
   const service = createService({
     ...{ store: world.store, riot: world.riotClient, sync: world.sync, teamLoad, clock: clock(), changed: world.changed },
-    keys: { load: () => KEY, save: () => true },
+    keys: { load: () => KEY, save: () => true, remove: () => true },
     dataDragon: { latestVersion, champions: async () => [], picture: async () => new Uint8Array() } as never,
     counterLoad: { ...{ start: () => {}, isRunning: () => false, open: () => {}, isAsking: () => false }, ...{ want: () => {}, click: () => {}, onTheWay: () => [] } },
     laneLoad: { open: () => {}, isAsking: () => false },
