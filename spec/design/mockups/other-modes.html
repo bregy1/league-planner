@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Normals, ARAM and Arena, mockup</title>
+<style>
+/* The second address is for a working copy under .claude/worktrees, which has no node_modules of its own. */
+@font-face{font-family:'IBM Plex Sans';font-weight:400;src:url('../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2'),url('../../../../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2')}
+@font-face{font-family:'IBM Plex Sans';font-weight:500;src:url('../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-500-normal.woff2'),url('../../../../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-500-normal.woff2')}
+@font-face{font-family:'IBM Plex Sans';font-weight:600;src:url('../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2'),url('../../../../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2')}
+@font-face{font-family:'IBM Plex Mono';font-weight:400;src:url('../../../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2'),url('../../../../../../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2')}
+@font-face{font-family:'IBM Plex Mono';font-weight:500;src:url('../../../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2'),url('../../../../../../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2')}
+/* Shell and values as in the app (spec/design/tokens.md, src/ui/style.css). No text under 12 px. */
+:root {
+  --ground: #08090d; --frame: #0f1217; --panel: #14181f; --head: #262d39; --raise: #262c36;
+  --line: #232a35; --line-strong: #4b5566; --ink: #e9ebee; --ink-dim: #a9b2bf; --ink-head: #dfe3ea; --ink-mute: #8791a0;
+  --good: #4ba0ff; --bad: #fc6165; --won: #6fe39a; --lost: #ff9497; --active: #14514a; --accent: #2cc0a6;
+  color-scheme: dark; font: 400 13px/1.45 'IBM Plex Sans', sans-serif; color: var(--ink); background: var(--ground);
+}
+* { box-sizing: border-box; }
+body, h1, h2, h3, p, ul, ol, dl, dd { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+h1 { font-size: 20px; font-weight: 600; line-height: 1.2; } h2 { font-size: 13.5px; font-weight: 600; }
+button, select, input { font: inherit; color: var(--ink); background: var(--raise); border: 1px solid var(--line-strong); border-radius: 3px; height: 28px; padding: 0 10px; }
+button { cursor: pointer; white-space: nowrap; } button:hover:enabled { border-color: #8791a0; } button:disabled { cursor: default; color: var(--ink-dim); }
+button.quiet { background: none; border-color: transparent; color: var(--ink-dim); } button.quiet:hover { color: var(--ink); border-color: var(--line-strong); }
+select { padding: 0 6px; }
+input[type=checkbox] { width: 14px; height: 14px; margin: 0; accent-color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+small { font-size: 12px; } .dim { color: var(--ink-dim); } .good { color: var(--good); } .bad { color: var(--bad); }
+.said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+[data-page] { --page: #2cc0a6; --page-ground: #0f3b36; }
+[data-page=pool] { --page: #a78bfa; --page-ground: #2f2558; } [data-page=counter] { --page: #f0914d; --page-ground: #472a12; }
+[data-page=blind] { --page: #5fcbe0; --page-ground: #123c47; } [data-page=reality] { --page: #a9d15e; --page-ground: #2d3b13; }
+[data-page=team], [data-area=team] [data-page] { --page: #e07fd3; --page-ground: #4a2045; }
+.symbol { flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+.shell { flex: 1; min-height: 0; display: grid; grid-template: 'side page' minmax(0, 1fr) 'status status' auto / 204px minmax(0, 1fr); }
+.side { grid-area: side; display: flex; flex-direction: column; min-height: 0; padding: 10px 8px; background: var(--frame); border-right: 1px solid var(--line); overflow: hidden; }
+.side h2 { padding: 4px 8px; font-size: 12px; font-weight: 500; color: var(--ink-mute); } .nav + h2 { margin-top: 8px; }
+.areas { display: grid; flex: none; grid-template-columns: 1fr 1fr; margin-bottom: 6px; } .areas button { color: var(--ink-dim); background: none; border-radius: 3px 0 0 3px; } .areas button + button { margin-inline-start: -1px; border-radius: 0 3px 3px 0; }
+.areas [aria-pressed=true] { position: relative; color: var(--ink); background: var(--active); border-color: var(--accent); }
+.nav { flex: none; display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border-radius: 3px; text-decoration: none; color: var(--ink-dim); }
+a.nav:hover { color: var(--ink); } .nav .symbol { width: 20px; height: 20px; padding: 1px; color: var(--page); }
+.nav[aria-current] { font-weight: 600; color: var(--ink); background: var(--page-ground); box-shadow: inset 3px 0 var(--page); }
+.nav[aria-current] .symbol, .pageName .symbol { color: #0b0d12; background: var(--page); border-radius: 3px; }
+.people { display: flex; flex-direction: column; gap: 4px; flex: 0 1 auto; min-height: 90px; margin-top: auto; padding-top: 6px; } .people header { display: flex; align-items: center; justify-content: space-between; } .people .quiet { flex: none; height: 24px; padding: 0 8px; text-align: start; }
+.people ul { display: grid; gap: 4px; min-height: 0; padding: 3px; overflow-y: auto; scrollbar-width: thin; }
+.who { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto 18px; align-items: center; gap: 0 8px; padding: 3px 4px 3px 8px; background: var(--head); border: 1px solid var(--line); border-radius: 3px; }
+.who.off { background: none; } .who .name { height: 22px; padding: 0; overflow: hidden; text-align: start; text-overflow: ellipsis; background: none; border: 0; } .who .name:hover { text-decoration: underline; }
+.who.off .name { color: var(--ink-mute); } .who .dots { width: 18px; height: 22px; padding: 0; background: none; border: 0; color: var(--ink-dim); }
+.who .more { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 0 8px; font-size: 12px; color: var(--ink-dim); }
+.smurf { display: inline-block; padding: 0 5px; line-height: 17px; font-size: 12px; font-weight: 500; white-space: nowrap; color: #ffd9a0; background: #5b3a0c; border-radius: 3px; }
+.status { grid-area: status; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 18px; padding: 3px 14px; font-size: 12px; color: var(--ink-dim); background: var(--frame); border-top: 1px solid var(--line); }
+.status .end { margin-inline-start: auto; display: flex; gap: 8px; } .status button { height: 22px; font-size: 12px; }
+.source::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-inline-end: 6px; border-radius: 50%; border: 1px solid var(--ink-mute); } .source.works::before { background: #2cc0a6; border-color: #2cc0a6; }
+
+.page { grid-area: page; min-width: 0; overflow: hidden auto; scrollbar-width: thin; display: flex; flex-direction: column; gap: 12px; padding: 0 14px 14px; }
+.page > * { flex: none; }
+.hero { position: relative; margin: 0 -14px; padding: 0 14px 10px; overflow: hidden; background: #0b0d18; }
+.hero > :not(.artwork) { position: relative; }
+.artwork { position: absolute; top: 0; right: 0; width: min(900px, 68%); height: 100%; object-fit: cover; object-position: 50% 22%; mask-image: linear-gradient(90deg, transparent, #000 55%); }
+.top { display: flex; align-items: center; gap: 4px 12px; min-height: 46px; margin: 0 -14px; padding: 4px 14px; background: linear-gradient(90deg, var(--page-ground), transparent 62%); border-bottom: 2px solid var(--page); box-shadow: inset 4px 0 var(--page); }
+.pageName { display: flex; align-items: center; gap: 10px; min-width: 0; } .pageName .symbol { width: 28px; height: 28px; padding: 4px; } .pageName h1 { color: var(--page); white-space: nowrap; }
+.pageName .outer { font-size: 15px; font-weight: 600; color: var(--page); } .pageName h1.in { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
+.pageName .back { border-color: var(--page); }
+.hint { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 2px 6px; color: #c3cad4; background: rgb(11 13 24 / 0.82); border-radius: 3px; }
+.filters { flex: none; display: flex; gap: 6px; margin-inline-start: auto; }
+table { width: 100%; border-collapse: collapse; } th, td { height: 29px; padding: 0 5px; text-align: start; font-weight: 400; border-bottom: 1px solid var(--line); white-space: nowrap; }
+tr > :first-child { padding-inline-start: 12px; } tr > :last-child { padding-inline-end: 12px; } tbody tr:last-child > * { border-bottom: 0; }
+thead th { height: 27px; font-size: 12px; line-height: 1.1; color: var(--ink-dim); } .number { text-align: end; } td.number { font-family: 'IBM Plex Mono', monospace; font-size: 12px; }
+.champion { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; } .portrait { flex: none; width: 22px; height: 22px; border-radius: 2px; background: var(--raise); }
+.rate { display: inline-block; padding: 0 4px; margin-inline: -4px; line-height: 19px; border-radius: 2px; color: color-mix(in srgb, var(--rate-ink) var(--strength), currentcolor); background: color-mix(in srgb, var(--rate) var(--strength), transparent); }
+.rate.high { --rate: #1b7a3d; --rate-ink: #dcffe5; } .rate.low { --rate: #a8262c; --rate-ink: #ffe4e3; }
+.role { display: inline-grid; } .role svg { width: 18px; height: 18px; }
+.sort { height: auto; min-height: 24px; padding: 0; font-size: 12px; color: var(--ink-dim); background: none; border: 0; } .sort:hover { color: var(--ink); }
+[aria-sort] .sort { color: var(--ink); } [aria-sort] .sort::after { content: '▼' / ''; margin-inline-start: 3px; font-size: 9px; } [aria-sort=ascending] .sort::after { content: '▲' / ''; }
+.pickone { display: inline-flex; } .pickone button { position: relative; border-radius: 0; color: var(--ink-dim); } .pickone button + button { margin-inline-start: -1px; } .pickone :first-child { border-radius: 3px 0 0 3px; } .pickone :last-child { border-radius: 0 3px 3px 0; }
+.pickone [aria-pressed=true] { z-index: 1; color: var(--ink); background: var(--active); border-color: var(--accent); } .panel > header .pickone [aria-pressed=true] { color: #14120a; background: #eac54a; border-color: #eac54a; }
+.panel { background: var(--panel); border-radius: 4px; overflow: hidden; }
+.panel > header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 36px; padding: 4px 12px; background: var(--head); } .panel > header button { height: 26px; padding: 0 9px; }
+.panel > header small { color: var(--ink-head); } .panel > header .end { margin-inline-start: auto; }
+.queues { position: sticky; top: 0; z-index: 5; display: flex; gap: 2px; margin: -12px -14px 0; padding: 0 14px; background: var(--frame); border-bottom: 1px solid var(--line); }
+.queues button { height: 34px; padding: 0 14px; color: var(--ink-dim); background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; }
+.queues button:hover { color: var(--ink); } .queues button[aria-pressed=true] { color: var(--ink); font-weight: 600; border-bottom-color: var(--page); background: var(--page-ground); }
+.queues button span { margin-inline-start: 6px; font: 400 12px 'IBM Plex Mono', monospace; color: var(--ink-dim); }
+.queues button:focus-visible { outline-offset: -2px; }
+.load { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 12px; font-size: 12px; color: var(--ink-dim); background: var(--raise); } .load button { height: 26px; font-size: 12px; }
+.load progress { flex: 1; min-width: 120px; max-width: 280px; height: 6px; accent-color: var(--accent); }
+.note { padding: 14px; color: var(--ink-dim); }
+/* Several accounts together: the same mark in every box, in a colour used for nothing else. */
+.sumOf { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 7px; font-size: 12px; font-weight: 500; color: #ffe9a8; background: #3d3310; border: 1px solid #b8962e; border-radius: 3px; white-space: nowrap; cursor: help; }
+.sumOf svg { width: 14px; height: 14px; }
+.id .sumOf { height: 24px; font-size: 13px; }
+.icon.many { color: #ffe9a8; background: #3d3310; border-color: #b8962e; } .icon.many svg { width: 32px; height: 32px; }
+.link { height: auto; padding: 0; color: inherit; background: none; border: 0; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 2px; } .link:hover { color: var(--ink); text-decoration-color: currentColor; }
+.share { display: block; width: 88px; height: 5px; margin-top: 3px; margin-inline-start: auto; background: #ffffff14; border-radius: 2px; } .share i { display: block; height: 100%; background: var(--page); border-radius: 2px; }
+.wl b { font-weight: 500; } .wl .w { color: var(--won); } .wl .l { color: var(--lost); }
+.faces { display: inline-flex; gap: 8px; } .faces span { display: inline-flex; align-items: center; gap: 3px; font: 400 12px 'IBM Plex Mono', monospace; color: var(--ink-dim); }
+/* Preview bar and "Please decide" are light: they are not part of the app. */
+body { display: flex; flex-direction: column; height: 100vh; }
+.shell { flex: 1 0 auto; height: 0; min-height: 510px; }
+.preview, .decide { flex: none; background: #dfe3ea; color: #14181f; font-size: 12px; padding: 4px 10px; }
+.preview { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.preview b { margin-inline-end: 4px; } .preview b + button ~ b { margin-inline-start: 8px; } .preview .pc { margin-inline-start: auto; }
+.preview button { height: 24px; padding: 0 7px; font-size: 12px; background: #fff; color: #14181f; border: 1px solid #6a7484; }
+.preview button[aria-pressed=true] { background: #14181f; color: #fff; font-weight: 600; text-decoration: underline; }
+.preview :focus-visible, .decide :focus-visible { outline-color: #7a1f6d; }
+.decide { color-scheme: light; border-top: 1px solid #6a7484; border-bottom: 3px double #14181f; }
+.decide summary { cursor: pointer; font-weight: 600; } .decide summary span { font-weight: 400; }
+.decide form { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 4px 14px; padding: 4px 0 2px; }
+.decide fieldset { margin: 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; gap: 0 12px; align-content: start; }
+.decide legend { padding: 0; font-weight: 600; } .decide label { display: inline-flex; align-items: center; gap: 5px; } .decide input { width: 14px; height: 14px; margin: 0; accent-color: #7a1f6d; }
+.decide em { font-style: normal; font-weight: 600; color: #6c1a61; }
+/* The page shares the colour of the reality check: neither of them counts anywhere. */
+[data-page=modes] { --page: #a9d15e; --page-ground: #2d3b13; }
+.sum { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; width: fit-content; max-width: 100%; margin-top: 10px; padding: 4px 12px 6px; background: rgb(11 13 24 / 0.84); border-radius: 4px; }
+.sum .big { font: 500 42px/1.05 'IBM Plex Mono', monospace; letter-spacing: -0.04em; } .sum .big small { font: 400 13px 'IBM Plex Sans', sans-serif; letter-spacing: 0; color: #c3cad4; } .sum .w { color: var(--won); } .sum .l { color: var(--lost); } .sum .dash { color: var(--ink-mute); }
+.sum dl { display: flex; flex-wrap: wrap; gap: 4px 20px; } .sum dt { font-size: 12px; color: #c3cad4; } .sum dd { font: 500 15px 'IBM Plex Mono', monospace; }
+.queues button.not span { border-bottom: 1px dashed var(--ink-mute); } .queues i { width: 1px; margin: 7px 8px; background: var(--line-strong); }
+.load.strip { margin: -12px -14px 0; padding-inline: 14px; }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) clamp(270px, 32%, 430px); gap: 12px; align-items: start; max-width: 1640px; } .two > div { display: grid; gap: 12px; min-width: 0; } .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; max-width: 1640px; }
+.panel { container-type: inline-size; } .champs th, .champs td { height: 32px; } .champs thead th, .kinds thead th { height: 28px; }
+.kinds { --head: #3b4d1c; max-width: 1640px; } .kinds th, .kinds td { height: 40px; padding: 0 8px; } .kinds tr.ref > * { color: var(--ink-dim); border-top: 1px solid var(--line-strong); } .kinds tbody button.mode { height: 26px; padding: 0; font-size: 13px; font-weight: 600; background: none; border: 0; } .kinds button.mode:hover { text-decoration: underline; } .kinds small { color: var(--ink-dim); }
+.partners { --panel: #0c262e; --head: #125a6b; --line: #17404c; } .opp { --panel: #0f241a; --head: #1e6540; --line: #1c3d2b; }
+.last { display: inline-flex; gap: 3px; } .last i { display: grid; place-items: center; width: 17px; height: 18px; font: 500 12px 'IBM Plex Mono', monospace; border-radius: 2px; } .last .w { color: #b9f5cf; background: #17402a; } .last .l { color: #ffc4c6; background: #4a1c21; }
+.sum .big.time { width: auto; height: auto; margin: 0; font-family: "IBM Plex Sans", sans-serif; font-weight: 600; letter-spacing: -0.02em; background: none; }
+.kinds .time { display: block; width: 92px; height: 5px; margin-top: 3px; margin-inline-start: auto; background: #ffffff14; border-radius: 2px; } .kinds .time i { display: block; height: 100%; background: var(--page); border-radius: 2px; }
+.rate.none { color: var(--ink); background: none; }
+tr.fold td { height: 30px; background: #ffffff08; } tr.fold button { height: 24px; padding: 0; font-size: 12px; color: var(--ink-dim); background: none; border: 0; } tr.fold button:hover { color: var(--ink); text-decoration: underline; }
+tr.pick { cursor: pointer; } tr.pick:hover > * { background: #ffffff0a; } tr.pick .name { height: 26px; padding: 0; background: none; border: 0; } tr.pick.on > * { background: #4a3d86; } tr.pick.on > :first-child { box-shadow: inset 3px 0 #c9bbff; }
+.places { display: grid; gap: 3px; padding: 9px 12px 10px; } .places li { display: grid; grid-template-columns: 26px minmax(0, 1fr) 26px; align-items: center; gap: 8px; height: 19px; font: 400 12px 'IBM Plex Mono', monospace; } .places li span:last-child { text-align: end; } .places .bar { height: 9px; background: #ffffff10; border-radius: 2px; } .places .bar i { display: block; height: 100%; border-radius: 2px; background: #3ecf74; } .places .low .bar i { background: #ff5a5f; }
+.places .half { display: flex; justify-content: space-between; height: auto; padding-bottom: 1px; font: 400 12px 'IBM Plex Sans', sans-serif; color: var(--ink-dim); } .places .half b { font-weight: 600; color: var(--ink); } .places .half + li.half, .places li + .half { margin-top: 5px; padding-top: 6px; border-top: 1px solid var(--line); }
+.small { height: 26px; font-size: 12px; } .panel > header button.small { height: 26px; } .never { color: var(--ink-dim); } .of { margin-inline-start: 5px; color: var(--ink-dim); }
+@container (max-width: 320px) { .c3 { display: none; } .two .panel th, .two .panel td { padding-inline: 5px; } .two .panel th:first-child { padding-inline-start: 12px; } .two .panel tr > :nth-last-child(1 of :not(.c3)) { padding-inline-end: 12px; } }
+@container (max-width: 660px) { .c1 { display: none; } .two tr > :nth-last-child(1 of :not(.c1)) { padding-inline-end: 12px; } } @container (max-width: 560px) { .c2 { display: none; } .two tr > :nth-last-child(1 of :not(.c1, .c2)) { padding-inline-end: 12px; } } @container (max-width: 900px) { .k1 { display: none; } } @container (max-width: 800px) { .k2 { display: none; } }
+.life { position: relative; display: grid; align-content: center; justify-items: start; gap: 4px; min-height: 220px; margin: 0 -14px; padding: 16px 14px; overflow: hidden; background: #0b0d18; } .life > .symbol { position: absolute; top: 50%; right: 40px; width: 210px; height: 210px; color: var(--page-ground); stroke-width: 1; transform: translateY(-50%) rotate(14deg); } .life > :not(.symbol) { position: relative; }
+.life .total { font: 600 54px/1.05 'IBM Plex Sans', sans-serif; letter-spacing: -0.02em; } .life h2 { font-size: 16px; font-weight: 500; color: #d4dae2; } .life .joke { margin: 2px 0 4px; font-size: 15px; color: var(--page); } .life .and { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 4px 0; padding: 5px 10px; font-size: 15px; background: var(--page-ground); border-inline-start: 3px solid var(--page); } .life .and button { height: 24px; font-size: 12px; } .life .dim { max-width: 78ch; color: #c3cad4; }
+.facts { --head: #3b4d1c; max-width: 900px; } .facts td { white-space: normal; }
+@media (max-width: 1100px) { .shell { grid-template-columns: 180px minmax(0, 1fr); } .sum .big { font-size: 36px; } .sum { gap: 4px 16px; } .sum dl { gap: 4px 14px; } .status { gap: 2px 12px; } .life .total { font-size: 44px; } .life > .symbol { right: 14px; width: 130px; height: 130px; } }
+</style>
+</head>
+<body>
+<nav class="preview" id="preview" aria-label="Preview, not part of the app"></nav>
+<details class="decide" id="box">
+  <summary>Please decide (3) <span>The drawing follows your choice.</span></summary>
+  <form id="decide">
+    <fieldset><legend>Where does it stand?</legend>
+      <label><input type="radio" name="where" value="page" checked> a page of its own, "Other modes" <em>(recommended)</em></label>
+      <label><input type="radio" name="where" value="tabs"> as tabs on the Profile</label>
+      <label><input type="radio" name="where" value="reality"> only a table in the reality check</label></fieldset>
+    <fieldset><legend>Do these hours count in the reality check?</legend>
+      <label><input type="radio" name="hours" value="line" checked> yes, as a line of their own <em>(recommended)</em></label>
+      <label><input type="radio" name="hours" value="no"> no, ranked only as now</label></fieldset>
+    <fieldset><legend>How many games are loaded for each account?</legend>
+      <label><input type="radio" name="load" value="together" checked> the newest 100, then 100 more by mode, 2 min each <em>(recommended)</em></label>
+      <label><input type="radio" name="load" value="each"> 100 of each mode at once, 8 min</label></fieldset>
+  </form>
+</details>
+<div class="shell" id="shell">
+  <nav class="side" aria-label="Pages"><div id="pages" style="display:contents"></div><section class="people" id="people"></section></nav>
+  <main class="page" id="page" data-page="modes"></main>
+  <footer class="status" id="status"></footer>
+</div>
+<p class="said" role="status" id="say"></p>
+<script>
+'use strict'
+const RN = { TOP: 'Top', JUNGLE: 'Jungle', MIDDLE: 'Mid', BOTTOM: 'Bot', UTILITY: 'Support' }
+/* Names and pictures come from Data Dragon. */
+const FILES = { 'Jarvan IV': 'JarvanIV', "Bel'Veth": 'Belveth', "Kai'Sa": 'Kaisa', "Kha'Zix": 'Khazix', LeBlanc: 'Leblanc', Wukong: 'MonkeyKing', 'Renata Glasc': 'Renata' }
+const file = (c) => FILES[c] ?? c.replace(/[ '.]/g, '')
+const img = (c) => `<img class="portrait" alt="" src="https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/${file(c)}.png">`
+const splash = (c) => `<img class="artwork" alt="" src="https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${file(c)}_0.jpg">`
+const pic = (c) => `<span class="champion">${img(c)}<span>${c}</span></span>`
+const svg = (inside) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">${inside}</svg>`, faint = 'stroke-opacity=".32"'
+const ICON = {
+  TOP: svg(`<path ${faint} d="M21 8v13H8"/><path stroke-width="4" d="M3 20V3h17"/>`), JUNGLE: svg('<path fill="currentColor" stroke="none" transform="scale(.706)" d="M25,3c-2.128,3.3-5.147,6.851-6.966,11.469A42.373,42.373,0,0,1,20,20a27.7,27.7,0,0,1,1-3C21,12.023,22.856,8.277,25,3ZM13,20c-1.488-4.487-4.76-6.966-9-9,3.868,3.136,4.422,7.52,5,12l3.743,3.312C14.215,27.917,16.527,30.451,17,31c4.555-9.445-3.366-20.8-8-28C11.67,9.573,13.717,13.342,13,20Zm8,5a15.271,15.271,0,0,1,0,2l4-4c0.578-4.48,1.132-8.864,5-12C24.712,13.537,22.134,18.854,21,25Z"/>'),
+  MIDDLE: svg(`<path ${faint} d="M3 14V3h11M21 10v11H10"/><path stroke-width="4" d="M4 20 20 4"/>`), BOTTOM: svg(`<path ${faint} d="M3 16V3h13"/><path stroke-width="4" d="M4 21h17V4"/>`),
+  UTILITY: svg('<path fill="currentColor" stroke="none" d="M12 2l3 3-3 4-3-4zM1 7h7l3 4-2 3-3-1 1-2zM23 7h-7l-3 4 2 3 3-1-1-2zM12 11l3 9-3 3-3-3z"/>'),
+}
+const roleIcon = (r) => `<span class="role" title="${RN[r]}">${ICON[r]}</span>`
+const sym = (d) => `<svg class="symbol" viewBox="0 0 20 20" aria-hidden="true">${d}</svg>`
+const D = {
+  overview: '<path d="M3 15a7.5 7.5 0 1 1 14 0"/><path d="M10 13l3.2-4.4"/><circle cx="10" cy="13.4" r="1.5" fill="currentColor"/>',
+  statistics: '<path d="M4 16.5v-5M8 16.5V7M12 16.5v-7M16 16.5v-13" stroke-width="2.4"/>',
+  pool: '<rect x="3" y="3" width="6" height="6" rx="1" fill="currentColor"/><rect x="11.5" y="3" width="5.5" height="6" rx="1"/><rect x="3" y="11.5" width="6" height="5.5" rx="1"/><rect x="11.5" y="11.5" width="5.5" height="5.5" rx="1" fill="currentColor"/>',
+  counter: '<path d="M3.5 3.5l10 10M16.5 3.5l-10 10M10.8 15.8l5-5M4.2 10.8l5 5M14 14l2.8 2.8M6 14l-2.8 2.8"/>',
+  blind: '<path d="M2.5 8c2 3 4.6 4.3 7.5 4.3s5.5-1.3 7.5-4.3"/><path d="M4.7 11l-1.7 2.3M8 12.3l-.7 2.9M12 12.3l.7 2.9M15.3 11l1.7 2.3"/>',
+  reality: '<path d="M4.5 2.5h11M4.5 17.5h11M6 2.5c0 4 1.5 5.5 4 7.5 2.5-2 4-3.5 4-7.5M6 17.5c0-4 1.5-5.5 4-7.5 2.5 2 4 3.5 4 7.5"/>',
+  teams: '<circle cx="7.5" cy="7" r="2.7"/><path d="M2.5 16c0-3 2.2-4.8 5-4.8s5 1.8 5 4.8M13 4.6a2.7 2.7 0 0 1 0 5M14.5 11.6c1.9.6 3 2.2 3 4.4"/>',
+  faceoff: '<path d="M10 3v14M3 5l5 5-5 5zM17 5l-5 5 5 5z"/>', synergies: '<circle cx="7.5" cy="10" r="4.5"/><circle cx="12.5" cy="10" r="4.5"/>',
+  matches: '<path d="M6 3h8v4a4 4 0 0 1-8 0zM6 4H3.5c0 2.5 1 3.8 3 4M14 4h2.5c0 2.5-1 3.8-3 4M10 11v3.5M6.5 17h7"/>',
+  labels: '<path d="M3 3h6.5l7.5 7.5-6.5 6.5L3 9.5z"/><circle cx="7" cy="7" r="1"/>', calc: '<path d="M15 5V3H5l5 7-5 7h10v-2"/>',
+}
+const rate = (w, n, d = 1) => { const v = 100 * w / n; return `<span class="rate ${v >= 50 ? 'high' : 'low'}" style="--strength:${Math.round(100 * Math.min(1, Math.abs(v - 50) / 15) * n / (n + 10))}%">${v.toFixed(d)}%</span>` }
+const plus = (x) => { const v = Math.round(x); return `<span class="${v > 0 ? 'good' : v < 0 ? 'bad' : ''}">${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)}</span>` }
+const points = (n) => (!n ? '–' : n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n))
+/* The crest is the own drawing of the app (src/ui/Crest.tsx), not the one of the game. */
+const TIERS = { IRON: ['Iron', '#8d827a', 0], BRONZE: ['Bronze', '#c0794a', 0], SILVER: ['Silver', '#a9b8c6', 1], GOLD: ['Gold', '#e6b13d', 1], PLATINUM: ['Platinum', '#45bdb0', 2], EMERALD: ['Emerald', '#22c07a', 2], DIAMOND: ['Diamond', '#7f9dff', 3], MASTER: ['Master', '#b96ee6', 3, 1] }
+const crest = (tier, small) => { const [, colour, feathers, crown] = TIERS[tier], wing = ['M27 27L3 12l5 15 16 9z', 'M25 38L7 29l6 13 13 6z', 'M27 50l-14-7 7 11 10 4z'].slice(0, feathers).map((d, i) => `<path d="${d}" opacity="${0.85 - 0.18 * i}"/>`).join(''); return `<svg class="crest ${small ? 's' : ''}" viewBox="0 0 96 80" style="color:${colour}" fill="currentColor" aria-hidden="true">${wing}<g transform="matrix(-1 0 0 1 96 0)">${wing}</g>${crown ? '<path d="M34 12l3-10 6 6 5-8 5 8 6-6 3 10z"/>' : ''}<path d="M48 13l21 8v24L48 77 27 45V21z"/><path d="M48 13l21 8v24L48 77z" fill="#000" opacity=".32"/><path d="M48 19l16 6v18L48 68 32 43V25z" fill="#0b0d18"/><path d="M48 26l10 9-10 24-10-24z"/><path d="M48 26l-10 9 10 4z" fill="#fff" opacity=".55"/></svg>` }
+const noCrest = (small) => `<svg class="crest ${small ? 's' : ''}" viewBox="0 0 96 80" fill="none" stroke="#7b8798" stroke-width="5" stroke-dasharray="9 7" aria-hidden="true"><path d="M48 13l21 8v24L48 77 27 45V21z"/></svg>`
+const DIV = ['', 'I', 'II', 'III', 'IV'], LETTER = Object.fromEntries(Object.keys(TIERS).map((k) => [k[0], k]))
+/* 'D2 47' is Diamond II with 47 LP. */
+const rank = (text) => { if (!text) return null; const [short, lp] = text.split(' '), tier = LETTER[short[0]], d = +short.slice(1) || 0; return { short, tier, name: `${TIERS[tier][0]} ${DIV[d]}`.trim(), lp: lp === undefined ? null : +lp, value: Object.keys(TIERS).indexOf(tier) * 1000 + (d ? (4 - d) * 100 : 0) + (+lp || 0) / 1000 } }
+D.modes = '<rect x="2.6" y="3" width="6" height="6" rx="1"/><circle cx="14.4" cy="6" r="3.1"/><path d="M10 11l4.2 6.4H5.8z"/>'
+const MANY = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M10 3l7 3.6-7 3.6-7-3.6z"/><path d="M3 10.2l7 3.6 7-3.6M3 13.6l7 3.6 7-3.6"/></svg>'
+
+/* ---- Invented data ---- */
+const DAY = 864e5, NOW = Date.UTC(2027, 0, 1), SEASON = Date.UTC(2026, 0, 8)
+/* mix: how often which mode. ranked: games this season. */
+const ACCOUNTS = [
+  { name: 'Halfmoon', level: 412, rank: 'D2 47', mix: [0.36, 0.42, 0.22], other: 300, pace: 0.9, ranked: 592 },
+  { name: 'Brindle', level: 231, rank: 'E1 68', mix: [0.4, 0.3, 0.3], other: 340, pace: 1.0, ranked: 231 },
+  { name: 'Wick', level: 64, rank: 'D3 21', mix: [0.9, 0.1, 0], other: 41, pace: 1.6, ranked: 129, smurf: true },
+]
+const MODE = { normal: 'Normals', aram: 'ARAM', arena: 'Arena' }
+/* champion: [weight in normals, share of wins], by role */
+const PRACTISED = { MIDDLE: { Hwei: [26, 0.56], Aurora: [21, 0.47], Azir: [14, 0.52], Yone: [9, 0.44], Taliyah: [5, 0.5], Zoe: [3, 0.5] }, TOP: { Ambessa: [15, 0.58], Gwen: [7, 0.5], "K'Sante": [6, 0.4] }, JUNGLE: { Viego: [6, 0.5], Lillia: [4, 0.5] }, BOTTOM: { Smolder: [7, 0.45], "Kai'Sa": [5, 0.55] }, UTILITY: { Rell: [5, 0.5], Pyke: [4, 0.5] } }
+const IN_RANKED = { MIDDLE: { Ahri: 160, Orianna: 92, Viktor: 71, Sylas: 58, Syndra: 44, Azir: 31, Hwei: 9, Yone: 6, Taliyah: 11 }, TOP: { Gwen: 74, Fiora: 66, Irelia: 38, "K'Sante": 12 }, JUNGLE: { Viego: 14, Vi: 12 }, BOTTOM: { "Kai'Sa": 52, Ezreal: 31 }, UTILITY: { Nautilus: 34, Pyke: 21, Rakan: 12 } }
+/* Labels as in the champion library. */
+const LABELS = { 'Long range': ['Ziggs', 'Lux', 'Xerath', 'Varus', 'Ezreal', 'Jhin', 'Hwei', 'Caitlyn', 'Karma', 'Seraphine', "Vel'Koz"], Engage: ['Leona', 'Amumu', 'Malphite', 'Nautilus', 'Ornn', 'Rell', 'Sejuani', 'Wukong'], Frontline: ['Malphite', 'Ornn', 'Sion', 'Nautilus', 'Sejuani', 'Maokai', 'Leona', 'Amumu'], Peel: ['Lulu', 'Milio', 'Karma', 'Seraphine', 'Janna', 'Sona'], Burst: ['Katarina', 'Fizz', 'Annie', 'Akali', 'Lux', 'Syndra', 'Zed', "Vel'Koz"], 'Sustained DPS': ['Jinx', "Kog'Maw", 'Smolder', 'Cassiopeia', 'Kayle', 'Ashe'] }
+const LABEL_WINS = { 'Long range': 0.6, Engage: 0.56, Frontline: 0.52, Peel: 0.55, Burst: 0.39, 'Sustained DPS': 0.47 }
+const ARENA = { Vi: [14, 0.5], Ambessa: [12, 0.25], Warwick: [9, -0.1], Lillia: [8, 0.35], Gwen: [7, 0.1], Sylas: [6, -0.3], Swain: [5, 0.2], Trundle: [4, 0.3], "Kai'Sa": [4, -0.5], Shaco: [3, -0.2], Alistar: [3, 0.1] }
+const PARTNERS = { Swain: [9, 0.3], Lulu: [8, 0.35], Taric: [6, 0.3], Jax: [6, -0.1], Alistar: [6, 0.15], Cassiopeia: [5, 0.2], Zed: [5, -0.45], Poppy: [4, 0], Jhin: [4, -0.4], Brand: [4, 0.05], Volibear: [3, 0.1] }
+FILES["Vel'Koz"] = 'Velkoz'; FILES["Kog'Maw"] = 'KogMaw'; FILES["K'Sante"] = 'KSante'
+const pad = (n) => String(n).padStart(2, '0'), dm = (t) => { const d = new Date(t); return `${pad(d.getUTCDate())}.${pad(d.getUTCMonth() + 1)}.` }, dmy = (t) => `${dm(t)}${new Date(t).getUTCFullYear()}`
+const seeded = (start) => { let seed = start; return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } }
+const random = seeded(269), by = (low, high) => low + random() * (high - low)
+const pickOf = (list) => { let x = random() * list.reduce((s, [, w]) => s + w, 0); return (list.find(([, w]) => (x -= w) <= 0) ?? list[0])[0] }
+const flat = (pool) => Object.entries(pool).flatMap(([role, all]) => Object.entries(all).map(([champion, w]) => [{ role, champion, wins: w[1] ?? 0.53 }, w[0] ?? w]))
+const ARAM_ALL = [...new Set(Object.values(LABELS).flat())]
+const score = (win, more = 1) => ({ k: Math.round(by(win ? 3 : 2, win ? 12 : 9) * more), d: Math.round(by(win ? 2 : 4, win ? 7 : 10) * more), a: Math.round(by(win ? 5 : 3, win ? 13 : 9) * more) })
+for (const a of ACCOUNTS) {
+  a.games = Array.from({ length: a.other }, (_, i) => {
+    const mode = pickOf(Object.keys(MODE).map((m, j) => [m, a.mix[j]])), at = NOW + 13 * 36e5 - (i + random()) * a.pace * DAY, base = { at, account: a.name, mode }
+    if (mode === 'normal') { const c = pickOf(flat(PRACTISED)), win = random() < c.wins; return { ...base, champion: c.champion, role: c.role, win, ...score(win), cs: c.role === 'UTILITY' ? by(0.9, 1.8) : c.role === 'JUNGLE' ? by(5.2, 7.2) : by(6.2, 9), seconds: by(1380, 2280) } }
+    if (mode === 'aram') { const champion = ARAM_ALL[Math.floor(random() * ARAM_ALL.length)], own = Object.keys(LABELS).filter((l) => LABELS[l].includes(champion)), win = random() < own.reduce((s, l) => s + LABEL_WINS[l], 0) / own.length; return { ...base, champion, win, ...score(win, 1.5), seconds: by(840, 1440) } }
+    const champion = pickOf(Object.entries(ARENA).map(([c, [w]]) => [c, w])), partner = pickOf(Object.entries(PARTNERS).filter(([c]) => c !== champion).map(([c, [w]]) => [c, w])), place = Math.min(8, Math.ceil(8 * random() ** (1 + ARENA[champion][1] + PARTNERS[partner][1]))) || 1
+    return { ...base, champion, partner, place, win: place <= 4, ...score(place <= 4, 0.9), seconds: by(1080, 1740) }
+  })
+  a.solo = Array.from({ length: a.ranked }, () => { const c = pickOf(flat(IN_RANKED)); return { at: SEASON + random() * (NOW - SEASON), account: a.name, mode: 'ranked', champion: c.champion, role: c.role, win: random() < 0.53, ...score(random() < 0.53), seconds: by(1380, 2340) } })
+}
+
+const DECIDE = { where: 'page', hours: 'line', load: 'together' }
+const S = { tab: 'all', view: 'page', load: 'done', done: 37, off: [], sort: {}, open: {}, champion: null, period: 'season' }
+const FEW = 10, PERIODS = { days30: ['30 days', NOW - 29 * DAY], days60: ['60 days', NOW - 59 * DAY], season: ['Season', SEASON], all: ['All games', 0] }
+/* The newest 100 of an account over all modes, or 100 of each. */
+const whole = (a) => (DECIDE.load === 'each' ? Object.keys(MODE).flatMap((m) => a.games.filter((g) => g.mode === m).slice(0, 100)) : a.games.slice(0, 100))
+/* While it loads: the same share of each account, the newest first. */
+const total = () => sum(ACCOUNTS, (a) => whole(a).length), loadedOf = (a) => (S.load === 'none' ? [] : S.load === 'loading' ? [...whole(a)].sort((x, y) => y.at - x.at).slice(0, Math.max(1, Math.round(whole(a).length * S.done / total()))) : whole(a))
+const ticked = () => ACCOUNTS.filter(({ name }) => !S.off.includes(name)), many = () => ticked().length > 1
+const since = () => PERIODS[S.period][1]
+const games = (mode) => ticked().flatMap(loadedOf).filter((g) => (!mode || g.mode === mode) && g.at >= since()).sort((a, b) => b.at - a.at)
+/* Ranked of each account since its oldest loaded game here, so both cover the same days. */
+const sameDays = () => ticked().flatMap((a) => { const from = Math.max(since(), Math.min(...loadedOf(a).map((g) => g.at))); return a.solo.filter((g) => g.at >= from) })
+const ranked = () => ticked().flatMap((a) => a.solo).filter((g) => g.at >= since())
+const sum = (list, of) => list.reduce((s, x) => s + of(x), 0), mean = (list, of) => sum(list, of) / list.length, wins = (list) => list.filter((g) => g.win).length
+const kda = (list) => (sum(list, (g) => g.k + g.a) / Math.max(1, sum(list, (g) => g.d))), place = (list) => mean(list, (g) => g.place), firsts = (list) => list.filter((g) => g.place === 1).length
+const group = (list, key) => Object.entries(Object.groupBy(list, (g) => g[key])).sort((a, b) => b[1].length - a[1].length)
+const hours = (list) => Math.round(sum(list, (g) => g.seconds) / 3600)
+/* The two largest of days, hours and minutes, as in the reality check. */
+const parts = (list) => { const m = Math.round(sum(list, (g) => g.seconds) / 60); return [[Math.floor(m / 1440), 'day', 'd'], [Math.floor(m / 60) % 24, 'hour', 'h'], [m % 60, 'minute', 'min']].filter(([n]) => n).slice(0, 2) }
+const span = (list) => parts(list).map(([n, word]) => `${n} ${word}${n === 1 ? '' : 's'}`).join(' '), short = (list) => parts(list).map(([n, , unit]) => `${n} ${unit}`).join(' ')
+const time = (questions) => `about ${Math.max(1, Math.floor((questions - 1) / 70)) * 2} min`
+const when = (t) => (t >= NOW ? 'today' : dm(t))
+/* Even is place 4.5 with eight teams. Blue and red are kept for the lane; results are green and red. */
+const placeRate = (list) => { const v = place(list), n = list.length; return `<span class="rate ${v <= 4.5 ? 'high' : 'low'}" title="4.5 is even" style="--strength:${Math.round(100 * Math.min(1, Math.abs(v - 4.5) / 1.5) * n / (n + 10))}%">${v.toFixed(1)}</span>` }
+const share = (n, all) => `${Math.round(100 * n / all)}%`
+const mark = () => (many() ? `<span class="sumOf" tabindex="0" title="${ticked().map((a) => a.name).join(', ')}">${MANY}Combined, ${ticked().length} accounts</span>` : '')
+
+/* ---- Tables ---- */
+/* columns: [key, title, value, cell, class, meaning] */
+function table(id, rows, columns, { fold = false, top = 0, row = () => '' } = {}) {
+  const sort = S.sort[id] ?? { key: 'games', up: false }, of = columns.find(([k]) => k === sort.key)?.[2] ?? ((r) => r.list.length)
+  const few = (r) => fold && r.list.length < FEW
+  const sorted = [...rows].sort((a, b) => few(a) - few(b) || (of(a) < of(b) ? -1 : of(a) > of(b) ? 1 : 0) * (sort.up ? 1 : -1) || b.list.length - a.list.length)
+  const enough = sorted.filter((r) => !few(r)), rest = sorted.filter(few), first = enough.length < 3 ? 8 - enough.length : 0
+  const open = S.open[id], shown = fold ? [...enough, ...(open ? rest : rest.slice(0, first))] : top && !open ? sorted.slice(0, top) : sorted, left = sorted.length - shown.length
+  const line = (r) => `<tr ${row(r)}>${columns.map(([, , , cell, cls], i) => (i ? `<td class="${cls}">${cell(r)}</td>` : `<th scope="row">${cell(r)}</th>`)).join('')}</tr>`
+  const button = fold ? (rest.length ? (open ? 'Show less' : left ? `${enough.length < 3 ? 'With fewer games' : `Fewer than ${FEW} games`}, ${left} more ${left === 1 ? 'champion' : 'champions'}` : '') : '') : open ? 'Show less' : left ? `${left} more` : ''
+  return `<table><thead><tr>${columns.map(([key, title, value, , cls, meaning = '']) => `<th class="${cls}" title="${meaning}" ${sort.key === key ? `aria-sort="${sort.up ? 'ascending' : 'descending'}"` : ''}>${value ? `<button class="sort" data-k="${id} ${key}" data-sort="${id} ${key}">${title}</button>` : title}</th>`).join('')}</tr></thead><tbody>${shown.map(line).join('')}${button ? `<tr class="fold"><td colspan="${columns.length}"><button data-k="fold ${id}" data-fold="${id}">${button}</button></td></tr>` : ''}</tbody></table>`
+}
+const byChampion = (list, key = 'champion') => group(list, key).map(([champion, x]) => ({ champion, list: x }))
+const COUNT = ['games', 'Games', (r) => r.list.length, (r) => r.list.length, 'number'], WR = ['wr', 'WR', (r) => wins(r.list) / r.list.length, (r) => rate(wins(r.list), r.list.length, 0), 'number']
+const KDA = ['kda', 'KDA', (r) => kda(r.list), (r) => kda(r.list).toFixed(2), 'number c2'], LAST = ['last', 'Last game', (r) => r.list[0].at, (r) => when(r.list[0].at), 'number c1']
+const PLACE = ['place', 'Avg place', (r) => -place(r.list), (r) => placeRate(r.list), 'number', 'Average place. 4.5 is even with eight teams'], TOP4 = ['top4', 'Top 4', (r) => wins(r.list) / r.list.length, (r) => share(wins(r.list), r.list.length), 'number'], FIRST = ['first', '1st', (r) => firsts(r.list), (r) => firsts(r.list) || '–', 'number']
+const NAME = ['name', 'Champion', null, (r) => pic(r.champion), '']
+const last10 = (list) => `<span class="last">${list.slice(0, 10).map((g) => `<i class="${g.win ? 'w' : 'l'}" title="${g.place ? `Place ${g.place}` : g.win ? 'Win' : 'Loss'}, ${g.champion}, ${when(g.at)}">${g.place ?? (g.win ? 'W' : 'L')}</i>`).join('')}</span>`
+/* 100 more for each account that has more, after everything that counts. */
+const more = (mode) => { const left = ticked().filter((a) => a.games.filter((g) => !mode || g.mode === mode).length > loadedOf(a).filter((g) => !mode || g.mode === mode).length).length; return S.load !== 'done' || !left || (DECIDE.load === 'each' && !mode) ? '' : `<button class="small end" data-k="more" data-more title="For each account, after everything that counts">Load 100 more${mode ? ` ${{ normal: 'normals', aram: 'ARAM', arena: 'Arena' }[mode]}` : ''}, ${time(103 * left)}</button>` }
+const accounts = (list) => (many() ? `<section class="panel" aria-label="By account"><header><h2>By account</h2></header>${table('account', group(list, 'account').map(([name, x]) => ({ name, list: x })), [['name', 'Account', null, (r) => r.name, ''], COUNT, list[0].place ? PLACE : WR, ['time', 'Time', (r) => hours(r.list), (r) => short(r.list), 'number']])}</section>` : '')
+
+function modesTable() {
+  const lists = Object.keys(MODE).map((m) => [m, games(m)]), all = games(), other = sameDays(), total = sum([...all, ...other], (g) => g.seconds)
+  const bar = (list) => { const part = 100 * sum(list, (g) => g.seconds) / total; return `${Math.round(part)}%<span class="time"><i style="width:${part}%"></i></span>` }
+  const wl = (list) => `<span class="wl"><b class="w">${wins(list)}</b> – <b class="l">${list.length - wins(list)}</b></span>`
+  const row = ([m, list]) => (list.length ? `<tr><th scope="row"><button class="mode" data-k="to ${m}" data-tab="${m}">${MODE[m]}</button></th><td class="number">${list.length}</td><td class="number">${m === 'arena' ? `<b class="w" style="color:var(--won);font-weight:500">${wins(list)}</b> top 4` : wl(list)}</td><td class="number">${m === 'arena' ? `<small>place</small> ${placeRate(list)}` : rate(wins(list), list.length)}</td><td class="number k1">${kda(list).toFixed(2)}</td><td class="number">${short(list)}</td><td class="number">${bar(list)}</td><td class="k2">${last10(list)}</td><td class="number k1">${when(list[0].at)}</td></tr>` : `<tr><th scope="row"><b style="font-weight:600">${MODE[m]}</b></th><td class="number">0</td><td colspan="7" class="dim">No game loaded</td></tr>`)
+  return `<section class="panel kinds" aria-label="By mode"><header><h2>By mode</h2>${mark()}${more()}</header><table><thead><tr><th>Mode</th><th class="number">Games</th><th class="number">Record</th><th class="number">Result</th><th class="number k1">KDA</th><th class="number">Time</th><th class="number" title="Of the time in game since the same day, ranked included">Of my time</th><th class="k2">Last 10</th><th class="number k1">Last game</th></tr></thead><tbody>${lists.map(row).join('')}<tr class="ref"><th scope="row">Ranked, same days</th><td class="number">${other.length}</td><td class="number">${wl(other)}</td><td class="number">${(100 * wins(other) / other.length).toFixed(1)}%</td><td class="number k1">${kda(other).toFixed(2)}</td><td class="number">${short(other)}</td><td class="number">${bar(other)}</td><td class="k2"></td><td class="number k1"></td></tr></tbody></table></section>`
+}
+function allTab() {
+  const top = (m) => { const list = games(m); return `<section class="panel champs" aria-label="${MODE[m]}"><header><h2>${MODE[m]}</h2><button class="quiet end" data-k="all ${m}" data-tab="${m}" style="color:var(--ink-head)">All ${group(list, 'champion').length}</button></header>${list.length ? `<table><thead><tr><th>Most played</th><th class="number">Games</th><th class="number">${m === 'arena' ? 'Place' : 'WR'}</th></tr></thead><tbody>${byChampion(list).slice(0, 5).map((r) => `<tr><th scope="row">${pic(r.champion)}</th><td class="number">${r.list.length}</td><td class="number">${m === 'arena' ? placeRate(r.list) : rate(wins(r.list), r.list.length, 0)}</td></tr>`).join('')}</tbody></table>` : '<p class="note">No game loaded.</p>'}</section>` }
+  return `${modesTable()}<div class="three">${Object.keys(MODE).map(top).join('')}</div>`
+}
+function normalTab(list) {
+  const counted = Object.groupBy(ranked(), (g) => g.champion), roleOf = (r) => group(r.list, 'role')[0][0], inRanked = Object.groupBy(ranked(), (g) => g.role), all = ranked().length
+  return `<div class="two"><div><section class="panel champs" aria-label="Champions in normals"><header><h2>Champions</h2>${mark()}${more('normal')}</header>${table('normal', byChampion(list), [NAME, ['role', 'Role', null, (r) => roleIcon(roleOf(r)), 'c2'], COUNT, WR, KDA, ['cs', 'CS/min', (r) => mean(r.list, (g) => g.cs), (r) => mean(r.list, (g) => g.cs).toFixed(1), 'number c1'], ['ranked', 'In ranked', (r) => counted[r.champion]?.length ?? 0, (r) => { const c = counted[r.champion]; return c ? `${rate(wins(c), c.length, 0)}<span class="of">${c.length}</span>` : '<span class="never">never</span>' }, 'number', 'Win rate and games in ranked, same period'], LAST], { fold: true })}</section></div>
+  <div><section class="panel" aria-label="Roles"><header><h2>Roles</h2></header>${table('role', group(list, 'role').map(([role, x]) => ({ role, list: x })), [['name', 'Role', null, (r) => `<span class="champion">${roleIcon(r.role)}<span>${RN[r.role]}</span></span>`, ''], COUNT, WR, ['share', 'Share', (r) => r.list.length, (r) => share(r.list.length, list.length), 'number'], ['ranked', 'In ranked', (r) => inRanked[r.role]?.length ?? 0, (r) => share(inRanked[r.role]?.length ?? 0, all), 'number c3', 'Share of the ranked games']])}</section>${accounts(list)}</div></div>`
+}
+function aramTab(list) {
+  const labels = Object.entries(LABELS).map(([label, all]) => ({ label, list: list.filter((g) => all.includes(g.champion)) })).filter((r) => r.list.length)
+  return `<div class="two"><div><section class="panel champs" aria-label="Champions in ARAM"><header><h2>Champions</h2>${mark()}${more('aram')}</header>${table('aram', byChampion(list), [NAME, COUNT, WR, KDA, LAST], { fold: true })}</section></div>
+  <div><section class="panel opp" aria-label="By label"><header><h2>By label</h2><small>too few games per champion</small></header>${table('label', labels, [['name', 'Label', null, (r) => r.label, ''], COUNT, WR])}</section>${accounts(list)}</div></div>`
+}
+function arenaTab(list) {
+  const chosen = S.champion && list.some((g) => g.champion === S.champion) ? S.champion : null, mine = chosen ? list.filter((g) => g.champion === chosen) : list, n = mine.length, most = Math.max(...Array.from({ length: 8 }, (_, i) => mine.filter((g) => g.place === i + 1).length))
+  const bar = (p) => { const x = mine.filter((g) => g.place === p).length; return `<li class="${p > 4 ? 'low' : ''}" title="Place ${p}: ${x} of ${n} games"><span>${p}.</span><span class="bar"><i style="width:${100 * x / most}%"></i></span><span>${x}</span></li>` }
+  const head = (text) => `<header><h2>${text}</h2>${chosen ? `<small>with ${chosen}</small><button class="quiet end" data-k="none" data-pick="" style="color:var(--ink-head)">All</button>` : ''}</header>`
+  const name = ['name', 'Champion', null, (r) => `<button class="name" data-k="pick ${r.champion}" data-pick="${r.champion}" aria-pressed="${r.champion === chosen}">${pic(r.champion)}</button>`, '']
+  return `<div class="two"><div><section class="panel champs" aria-label="Champions in Arena"><header><h2>Champions</h2>${mark()}${more('arena')}</header>${table('arena', byChampion(list), [name, COUNT, PLACE, TOP4, FIRST, KDA, LAST], { fold: true, row: (r) => `class="pick ${r.champion === chosen ? 'on' : ''}" data-pick="${r.champion}"` })}</section>${accounts(list)}</div>
+  <div><section class="panel" aria-label="Places">${head('Places')}<ul class="places"><li class="half"><span>Top 4</span><b>${wins(mine)} of ${n}, ${share(wins(mine), n)}</b></li>${[1, 2, 3, 4].map(bar).join('')}<li class="half"><span>5th to 8th</span><b>${n - wins(mine)} of ${n}, ${share(n - wins(mine), n)}</b></li>${[5, 6, 7, 8].map(bar).join('')}</ul></section>
+  <section class="panel partners" aria-label="Partner champions">${head('Partner champions')}${table('partner', byChampion(mine, 'partner'), [NAME, COUNT, ['place', 'Place', ...PLACE.slice(2)], TOP4, [...FIRST.slice(0, 4), 'number c3']], { top: 8 })}</section></div></div>`
+}
+/* The large number of the tab. */
+function sumBox(tab, list) {
+  const dl = (rows) => `<dl>${rows.map(([t, d]) => `<div><dt>${t}</dt><dd>${d}</dd></div>`).join('')}</dl>`
+  if (!list.length) return ''
+  if (tab === 'all') { const other = sameDays(); return `<div class="sum"><span class="big time">${span(list)}</span>${dl([['Games', list.length], ['Of my time in game', share(hours(list), hours(list) + hours(other))], ['Ranked, same days', span(other)]])}</div>` }
+  if (tab === 'arena') return `<div class="sum"><span class="big">${place(list).toFixed(1)} <small>average place, 4.5 is even</small></span>${dl([['Top 4', share(wins(list), list.length)], ['1st', firsts(list)], ['Games', list.length], ['Time', short(list)]])}</div>`
+  const w = wins(list)
+  return `<div class="sum"><span class="big" role="group" aria-label="${w} wins, ${list.length - w} losses"><span class="w">${w}</span><span class="dash">–</span><span class="l">${list.length - w}</span> <small>wins, losses</small></span>${dl([['WR', rate(w, list.length)], ['KDA', kda(list).toFixed(2)], ['Time', short(list)], ['Per game', `${Math.round(mean(list, (g) => g.seconds) / 60)} min`]])}</div>`
+}
+function offer() {
+  const n = ticked().length, games = DECIDE.load === 'each' ? 300 : 100, minutes = time((games + (games === 300 ? 9 : 3)) * n)
+  return `<section class="panel kinds"><header><h2>Nothing loaded yet</h2></header><div class="load" style="background:none"><button data-k="load" data-load>Load normals</button><span>${DECIDE.load === 'each' ? `100 normals, 100 ARAM and 100 Arena games of ${n} accounts take ${minutes}` : `The newest ${games * n} normal, ARAM and Arena games of ${n} accounts take ${minutes}`}, because Riot allows only so many requests. Ranked games come first.</span></div></section>`
+}
+function modesPage() {
+  const where = DECIDE.where, tab = where === 'tabs' && S.tab === 'all' ? 'normal' : where === 'reality' ? 'all' : S.tab, none = S.load === 'none', list = games(tab === 'all' ? '' : tab), all = games()
+  const top = group(list, 'champion')[0]?.[0], solo = ranked().length, title = where === 'tabs' ? [D.overview, 'Profile'] : [D.modes, 'Other modes']
+  const tabs = [['all', 'All'], ...Object.entries(MODE)].map(([k, t]) => (where === 'tabs' && k === 'all' ? `<button disabled>All<span>${solo}</span></button><button disabled>Solo<span>${Math.round(solo * 0.72)}</span></button><button disabled>Flex<span>${solo - Math.round(solo * 0.72)}</span></button><i></i>` : `<button class="${where === 'tabs' ? 'not' : ''}" data-k="tab ${k}" data-tab="${k}" aria-pressed="${k === tab}">${t}<span>${games(k === 'all' ? '' : k).length}</span></button>`)).join('')
+  const loading = S.load === 'loading' ? `<div class="load strip"><span>${S.done} of ${total()} games loaded</span><progress max="${total()}" value="${S.done}" aria-label="Loading games"></progress><span>${time(total() - S.done)} left, Riot allows only so many requests</span><button data-k="stop" data-stop>Stop</button></div>` : ''
+  const body = !ticked().length ? '<section class="panel"><p class="note">No account ticked. Tick at least one in the sidebar.</p></section>' : none ? offer() : tab === 'all' ? allTab() : list.length ? { normal: normalTab, aram: aramTab, arena: arenaTab }[tab](games(tab)) : `<section class="panel"><p class="note">No ${tab === 'arena' ? 'Arena' : MODE[tab]} game among the loaded ones. ${more(tab).replace(' end', '') || 'Riot has no more of this account.'}</p></section>`
+  return `<header class="hero">${top ? splash(top) : ''}<div class="top"><div class="pageName">${sym(title[0])}<h1>${title[1]}</h1></div><span class="hint">${ticked().length} ${ticked().length === 1 ? 'account' : 'accounts'}${all.length ? `, ${all.length} games since ${dmy(all.at(-1).at)}` : ''}. They count in no statistic.</span><div class="filters"><select data-k="period" data-period aria-label="Period">${Object.entries(PERIODS).map(([v, [t]]) => `<option value="${v}" ${v === S.period ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>${ticked().length ? sumBox(tab, list) : ''}</header>${loading}<nav class="queues" aria-label="Mode">${tabs}</nav>${body}`
+}
+function realityPage() {
+  const all = ranked(), other = games(), only = DECIDE.where === 'reality', deaths = sum(all, (g) => g.d), kills = sum(all, (g) => g.k)
+  return `<header class="top" style="margin-bottom:-12px"><div class="pageName">${sym(D.reality)}<h1>Reality check</h1></div><span class="hint">Worked out today from ${all.length} games since ${dmy(SEASON)}</span><div class="filters"><button>Work it out again</button></div></header>
+  <section class="life">${sym(D.reality)}<h2>Time in the game, ranked</h2><p class="total">${span(all)}</p><p class="joke">That is ${Math.round(hours(all) / 8)} working days of eight hours. Overtime is paid in LP, and sometimes taken back.</p>
+  ${DECIDE.hours === 'line' ? `<p class="and"><span>+ <b>${span(other)}</b> in normals, ARAM and Arena, ${other.length} loaded games</span>${only ? '' : '<button data-k="to" data-show="all">Other modes</button>'}</p>` : ''}
+  <p class="dim">Only the loaded ${DECIDE.hours === 'line' ? '' : 'ranked '}games of all ${ticked().length} accounts count. The real number is higher, and you know it.</p></section>
+  ${only ? modesTable() : ''}
+  <section class="panel facts"><header><h2>And what happened in it</h2><small>ranked only</small></header><table><tbody>${[['Deaths', deaths], ['Kills', kills], ['Assists', sum(all, (g) => g.a)]].map(([t, v]) => `<tr><th scope="row">${t}</th><td class="number">${v.toLocaleString('en')}</td></tr>`).join('')}</tbody></table></section>`
+}
+
+/* ---- Frame ---- */
+function nav(active) {
+  const list = [['Analyse', [['overview', 'Profile']]], ['Champions', [['pool', 'Champion pool'], ['counter', 'Counter pick'], ['blind', 'Blind pick']]], ['Me', [...(DECIDE.where === 'page' ? [['modes', 'Other modes']] : []), ['reality', 'Reality check']]]]
+  return `<div class="areas" role="group" aria-label="Area"><button aria-pressed="true">Solo</button><button aria-pressed="false">Team</button></div>${list.map(([title, all]) => `<h2>${title}</h2>${all.map(([k, name]) => { const inner = `${sym(D[k])}<span>${name}</span>`, to = { modes: 'all', reality: 'reality' }[k]; return to || k === active ? `<a class="nav" data-page="${k}" href="#" data-show="${to ?? 'normal'}" ${k === active ? 'aria-current="page"' : ''}>${inner}</a>` : `<span class="nav" data-page="${k}">${inner}</span>` }).join('')}`).join('')}`
+}
+const people = () => `<header><h2>Accounts</h2><button class="quiet" data-k="everyone" data-everyone>All</button></header><ul>${ACCOUNTS.map((a) => { const on = !S.off.includes(a.name), r = rank(a.rank); return `<li class="who ${on ? '' : 'off'}"><input type="checkbox" data-k="tick ${a.name}" data-tick="${a.name}" ${on ? 'checked' : ''} aria-label="Count ${a.name}"><button class="name" data-k="just ${a.name}" data-just="${a.name}" title="Only ${a.name}">${a.name}</button><span style="font:400 12px 'IBM Plex Mono',monospace" title="${r.name}, ${r.lp} LP, solo">${r.short}</span><button class="dots" aria-label="Menu for ${a.name}">⋮</button><span class="more"><span>Level ${a.level}</span>${a.smurf ? '<span class="smurf">smurf account</span>' : ''}</span></li>` }).join('')}</ul><button class="quiet">Add account</button>`
+const FRESH = { view: 'page', load: 'done', off: [], champion: null, period: 'season' }
+const VIEWS = [['all', 'All', { tab: 'all' }], ['normal', 'Normals', { tab: 'normal' }], ['aram', 'ARAM', { tab: 'aram' }], ['arena', 'Arena', { tab: 'arena' }], ['vi', 'Arena, one champion', { tab: 'arena', champion: 'Vi' }], ['one', 'One account', { tab: 'all', off: ['Brindle', 'Wick'] }], ['without', 'No Arena', { tab: 'arena', off: ['Halfmoon', 'Brindle'] }], ['none', 'Nothing loaded', { tab: 'all', load: 'none' }], ['loading', 'Loading', { tab: 'all', load: 'loading' }], ['reality', 'Reality check', { view: 'reality' }]]
+let state = 'all', timer = null
+const page = document.getElementById('page')
+function show(key) { const found = VIEWS.find(([k]) => k === key); if (!found) return; clearInterval(timer); state = key; Object.assign(S, FRESH, { off: [], sort: {}, open: {}, done: 84 }, found[2]); page.scrollTop = 0 }
+function draw() {
+  const y = page.scrollTop, k = document.activeElement?.dataset?.k, reality = S.view === 'reality' || DECIDE.where === 'reality', active = reality ? 'reality' : DECIDE.where === 'tabs' ? 'overview' : 'modes'
+  document.getElementById('preview').innerHTML = `<b>Preview, show:</b>${VIEWS.map(([key, text]) => `<button data-show="${key}" data-k="show ${key}" aria-pressed="${state === key}">${text}</button>`).join('')}<span class="pc">All players and numbers are invented</span>`
+  document.getElementById('pages').innerHTML = nav(active)
+  document.getElementById('people').innerHTML = people()
+  page.dataset.page = active
+  page.innerHTML = reality ? realityPage() : modesPage()
+  document.getElementById('status').innerHTML = `<span>Patch 16.24</span><span>${ACCOUNTS.reduce((s, a) => s + a.ranked, 0)} matches stored</span><span class="source works">Riot working, just now</span><span class="source works">Data Dragon working, just now</span><span class="end"><button>Update</button><button>Settings</button></span>`
+  page.scrollTop = y
+  if (k) document.querySelector(`[data-k="${CSS.escape(k)}"]`)?.focus({ preventScroll: true })
+}
+const say = (text) => { document.getElementById('say').textContent = text }
+function load() {
+  show('loading'); S.done = 12; say('Loading games')
+  timer = setInterval(() => { S.done += Math.round(total() / 15); if (S.done >= total()) { clearInterval(timer); show('all'); say('Loaded') } draw() }, 400)
+}
+document.addEventListener('change', (e) => {
+  const d = e.target.dataset
+  if (e.target.closest('#decide')) { DECIDE[e.target.name] = e.target.value; if (e.target.name === 'hours') show('reality'); else if (e.target.name === 'where' && S.view === 'reality') show('all') }
+  else if (d.tick) S.off = e.target.checked ? S.off.filter((x) => x !== d.tick) : [...S.off, d.tick]
+  else if ('period' in d) S.period = e.target.value
+  else return
+  draw()
+})
+document.addEventListener('click', (e) => {
+  const target = e.target.closest('button, a, tr[data-pick]'), d = target?.dataset
+  if (!d) return
+  if (target.matches('a')) e.preventDefault()
+  if (d.show) show(d.show)
+  else if (d.tab) { S.tab = d.tab; S.view = 'page'; state = d.tab; page.scrollTop = 0 }
+  else if ('pick' in d) { S.champion = d.pick && d.pick !== S.champion ? d.pick : null; say(S.champion ? `Places and partners with ${S.champion}` : 'Places and partners of all champions') }
+  else if (d.sort) { const [id, key] = d.sort.split(' '), before = S.sort[id] ?? { key: 'games', up: false }; S.sort[id] = { key, up: before.key === key ? !before.up : false } }
+  else if (d.fold) S.open[d.fold] = !S.open[d.fold]
+  else if (d.just) S.off = ACCOUNTS.map((a) => a.name).filter((x) => x !== d.just)
+  else if ('everyone' in d) S.off = []
+  else if ('load' in d || 'more' in d) { load() }
+  else if ('stop' in d) show('all')
+  else return
+  draw()
+})
+/* "#arena" opens a state, "#arena,open" with the box, "#arena,where=tabs" with a choice. */
+const [start, ...flags] = location.hash.slice(1).split(',')
+document.getElementById('box').open = flags.includes('open') || (!flags.includes('closed') && innerHeight > 800)
+for (const flag of flags) { const [name, value] = flag.split('='); if (value) { const input = document.querySelector(`#decide [name="${name}"][value="${value}"]`); if (input) input.checked = true } }
+for (const input of document.querySelectorAll('#decide input:checked')) DECIDE[input.name] = input.value
+show(start || 'all')
+draw()
+</script>
+</body>
+</html>
