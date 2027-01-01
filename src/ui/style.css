@@ -597,12 +597,15 @@ h1:focus-visible {
   font: 500 13px 'IBM Plex Mono', monospace;
   color: var(--ink);
 }
-.unsaved {
+/* Over the bottom of any page, one above the other. */
+.notices {
   grid-area: page;
   align-self: end;
   justify-self: center;
   z-index: 2;
-  margin: 0 14px 14px;
+  display: grid;
+  justify-items: center;
+  margin: 0 14px;
 }
 .unsaved:not(:empty) {
   display: grid;
@@ -612,6 +615,30 @@ h1:focus-visible {
   border: 1px solid var(--bad);
   border-radius: 4px;
   box-shadow: 0 4px 16px rgb(0 0 0 / 0.6);
+  margin-bottom: 14px;
+}
+/* spec: TEAM-006.S2 */
+.unsaved.forOthers {
+  border-color: var(--line);
+}
+.forOthers fieldset {
+  display: grid;
+  gap: 4px;
+  max-height: 30vh;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  border: 0;
+}
+.forOthers label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.forOthers small {
+  margin-left: auto;
+  padding-left: 24px;
+  color: var(--ink-dim);
 }
 .status {
   grid-area: status;
@@ -659,11 +686,13 @@ h1:focus-visible {
 }
 .fetching {
   display: inline-flex;
+  align-items: center;
   gap: 4px;
   min-width: 0;
 }
 /* For a screen reader only. */
 .status .unseen,
+.forOthers .unseen,
 .sharing .unseen {
   position: absolute;
   clip-path: inset(50%);

@@ -265,6 +265,94 @@ test('@spec TEAM-004.S3 TEAM-009 TEAM-011.S2 TEAM-014.S1 TEAM-014.S2 TEAM-014.S3
   neon.offline = false
 })
 
+test('@spec TEAM-005.S5 TEAM-006.S2 TEAM-006.S4 before a big load for a friend without a key the app asks, and it can be stopped', async () => {
+  const boss = await owner()
+  const [mine, theirs] = [await makeCode(boss.page, 'Steinbock'), await makeCode(boss.page, 'Murmel')]
+  await enterCode(boss.page, mine)
+  const status = (page: Page) => page.getByRole('contentinfo')
+  const update = async (page: Page) => {
+    await status(page).getByRole('button', { name: 'Update' }).click()
+    await expect(status(page)).not.toContainText(say('status.fetching.shared'))
+  }
+  for (const name of ['Rowan', 'Ash']) {
+    const player = riot.player(name)
+    for (let i = 12; i > 0; i--) riot.play([player], { startedAt: Date.now() - i * 3_600_000, minutes: 20 })
+  }
+  const { app, page } = await start()
+  await page.getByRole('button', { name: say('sharing.code.have') }).click()
+  await enterCode(page, theirs)
+  for (const name of ['Rowan', 'Ash']) await addAccount(page, `${name}#EUW`)
+  const waits = say('sync.waits', { at: '' }).trim()
+  await expect(status(page)).toContainText(waits, { timeout: 20_000 })
+  await expect(page.getByRole('main')).toContainText('They come by themselves from the shared database.')
+  await shoot(app, page, 'others-waits')
+
+  await boss.page.getByRole('navigation').getByRole('button', { name: say('nav.overview') }).click()
+  await update(boss.page)
+  const question = boss.page.locator('.forOthers')
+  await expect(question).toContainText(say('others.question_other', { n: '2' }))
+  expect(riot.matchRequests()).toEqual([])
+  await shoot(boss.app, boss.page, 'others-question')
+  const press = (key: string, values = {}) => question.getByRole('button', { name: say(key, values), exact: true }).click()
+  await press('others.choose')
+  await question.getByRole('checkbox', { name: /Ash#EUW/ }).uncheck()
+  await shoot(boss.app, boss.page, 'others-choose')
+
+  riot.slow = 300
+  await press('others.load.some', { n: '1' })
+  await expect(question).toBeEmpty()
+  await expect(status(boss.page).getByRole('button', { name: say('others.waiting', { n: '1' }) })).toBeVisible()
+  const sign = status(boss.page).locator('.fetching')
+  await expect(sign).toContainText(say('status.fetching.others'), { timeout: 20_000 })
+  await shoot(boss.app, boss.page, 'others-loading')
+  await sign.getByRole('button', { name: say('others.stop.what') }).click()
+  const back = status(boss.page).getByRole('button', { name: say('others.waiting', { n: '2' }) })
+  await expect(back).toBeVisible()
+  await expect(sign).not.toContainText(say('status.fetching.others'))
+  riot.slow = 0
+
+  await back.click()
+  await expect(question).toContainText(say('others.question_other', { n: '2' }))
+  await press('others.later')
+  await expect(question).toBeEmpty()
+  await back.click()
+  await press('others.load')
+  await expect.poll(() => new Set(riot.courseRequests()).size, { timeout: 30_000 }).toBe(24)
+  await expect(sign).not.toContainText(say('status.fetching.others'), { timeout: 20_000 })
+  // Nothing of it is on a page of this app.
+  await expect(boss.page.getByRole('navigation')).not.toContainText('Rowan')
+  await expect(question).toBeEmpty()
+  await update(page)
+  await expect(status(page)).toContainText('24 matches stored', { timeout: 20_000 })
+  await expect(status(page)).not.toContainText(waits)
+})
+
+test('@spec NFR-INTL-001.S1 TEAM-006.S2 the question in German', async () => {
+  const boss = await owner()
+  const [mine, theirs] = [await makeCode(boss.page, 'Steinbock'), await makeCode(boss.page, 'Murmel')]
+  await enterCode(boss.page, mine)
+  await expect(box(boss.page)).toContainText('last exchange:')
+  for (const name of ['Rowan', 'Ash']) riot.play([riot.player(name)], { startedAt: Date.now() - 3_600_000, minutes: 20 })
+  const { app, page } = await start()
+  await page.getByRole('button', { name: say('sharing.code.have') }).click()
+  await enterCode(page, theirs)
+  for (const name of ['Rowan', 'Ash']) await addAccount(page, `${name}#EUW`)
+  await expect(page.getByRole('contentinfo')).toContainText(say('sync.waits', { at: '' }).trim(), { timeout: 20_000 })
+  await boss.page.getByRole('contentinfo').getByRole('button', { name: 'Update' }).click()
+  await expect(boss.page.locator('.forOthers')).not.toBeEmpty()
+  await boss.page.getByRole('navigation').getByRole('button', { name: say('nav.overview') }).click()
+  for (const each of [boss.page, page]) await showGerman(each)
+  const question = boss.page.locator('.forOthers')
+  await question.getByRole('button', { name: TEXTS.de['others.choose']! }).click()
+  await expect(question.getByRole('checkbox')).toHaveCount(2)
+  await shoot(boss.app, boss.page, 'others-de-choose')
+  await question.getByRole('button', { name: TEXTS.de['others.later']! }).click()
+  await expect(boss.page.getByRole('contentinfo')).toContainText('Für die anderen laden (2)')
+  await expect(page.getByRole('contentinfo')).toContainText('wartet auf jemanden mit Riot-Schlüssel')
+  await shoot(boss.app, boss.page, 'others-de-later')
+  await shoot(app, page, 'others-de-waits')
+})
+
 test('@spec TEAM-009.S1 TEAM-009.S2 what the free plan allows is used up', async () => {
   const boss = await owner()
   const code = await makeCode(boss.page, 'Steinbock')

@@ -17,6 +17,12 @@ export function dateTime(locale: string, at: number): string {
   return new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' }).format(at)
 }
 
+/** The time of today, and with the day when it was another one. */
+export function sinceWhen(locale: string, at: number, now: number): string {
+  const isToday = new Date(at).toDateString() === new Date(now).toDateString()
+  return isToday ? new Intl.DateTimeFormat(locale, { timeStyle: 'short' }).format(at) : dateTime(locale, at)
+}
+
 export function wholeNumber(locale: string, value: number): string {
   return new Intl.NumberFormat(locale).format(value)
 }

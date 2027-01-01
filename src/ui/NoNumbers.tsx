@@ -23,6 +23,7 @@ export function NoNumbers({ reason, champion, ofProfile = false, sync, locale, f
     noAccount: ofProfile ? [] : ['account.add', onAdd],
     noneTicked: ['stat.empty.tickAll', onSelectAll],
     notLoaded: ['sync.start', () => void window.api.update()],
+    waits: ['sync.start', () => void window.api.update()],
     filtered: showAll,
     // The champion may also have been played by accounts that are not ticked.
     champion: filtered ? showAll : [],

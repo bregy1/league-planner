@@ -1,9 +1,11 @@
 import { Fragment, type ReactNode, type Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { QueueName } from '../core/match'
+import type { Sharing } from '../core/sharing'
 import type { Account, Fetching, Status, SyncState, UpdateState } from '../core/types'
 import { Accounts } from './Accounts'
 import { FetchingSign, useSteady } from './FetchingSign'
+import { ForOthersLater, ForOthersQuestion } from './ForOthers'
 import { KeyForm } from './KeyForm'
 import { PageSymbol } from './PageSymbol'
 import { SourcesEntry } from './SourcesEntry'
@@ -63,8 +65,8 @@ interface Props {
   highlighted: string | null
   keyRejected: boolean
   alwaysAskKey: boolean
-  /** The shared database works, so new matches come without a key. spec: TEAM-014 */
-  comesFromOthers: boolean
+  /** Null without a code. */
+  sharing: Sharing | null
   /** The entry about the ended key was clicked. spec: SET-003.S2 */
   onKey(): void
   onSelect(ids: string[]): void
@@ -80,7 +82,7 @@ interface Props {
 
 /** SCR-shell. spec: SET-003, SET-005, SET-012, SET-028, SET-030, SCOUT-021, ASK-008 */
 export function Shell(props: Props) {
-  const { page, inTab, onPage, area, onArea, live, status, fetching, onSources, sync, update, aiWriting, locale, accounts, queue, highlighted, keyRejected, alwaysAskKey, comesFromOthers, onKey, onSelect, onAdd, notice, main, profileAccounts, children } = props
+  const { page, inTab, onPage, area, onArea, live, status, fetching, onSources, sync, update, aiWriting, locale, accounts, queue, highlighted, keyRejected, alwaysAskKey, sharing, onKey, onSelect, onAdd, notice, main, profileAccounts, children } = props
   const { t } = useTranslation()
   // Held here, because the sign changes its place with the progress it stands beside.
   const shown = useSteady(fetching)
@@ -130,7 +132,10 @@ export function Shell(props: Props) {
         )}
         {children}
       </main>
-      {notice}
+      <div className="notices">
+        {notice}
+        <ForOthersQuestion forOthers={sharing?.forOthers} locale={locale} />
+      </div>
       <footer className="status" aria-label={t('status.label')}>
         {/* Beside the buttons, not around them: they stay where they are when this takes two lines. spec: SET-028.S5 */}
         <div className="statusFacts">
@@ -138,12 +143,14 @@ export function Shell(props: Props) {
           <span>{t('status.matches', { count: status.storedMatches, n: wholeNumber(locale, status.storedMatches) })}</span>
           {keyRejected && !alwaysAskKey && (
             <button type="button" className="source keyHint" data-state="failing" onClick={onKey}>
-              {t(comesFromOthers ? 'key.hint.shared' : 'key.hint')}
+              {/* spec: TEAM-014 */}
+              {t(sharing !== null && sharing.problem === null ? 'key.hint.shared' : 'key.hint')}
             </button>
           )}
           {/* Said once: by the notice, or by the entry about the key. spec: SET-003.S1 */}
           <SourcesEntry sources={status.sources} withoutRiot={keyRejected} onOpen={onSources} />
-          <SyncStatus sync={sync} locale={locale} sign={shown && <FetchingSign shown={shown} locale={locale} />} />
+          <SyncStatus sync={sync} locale={locale} sign={shown && <FetchingSign shown={shown} locale={locale} />} waitsSince={sharing?.waitsSince ?? null} />
+          <ForOthersLater forOthers={sharing?.forOthers} locale={locale} />
           <UpdateReady update={update} aiWriting={aiWriting} />
         </div>
         <span className="statusLinks">

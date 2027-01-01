@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { SyncState } from '../core/types'
-import { ago, wholeNumber } from './time'
+import { ago, sinceWhen, wholeNumber } from './time'
 import { useNow } from './useNow'
 
 interface Props {
@@ -10,10 +10,12 @@ interface Props {
   locale: string
   /** What is being fetched, if anything is. spec: SET-028 */
   sign: ReactNode
+  /** Since when an own account waits for somebody with a Riot key. spec: TEAM-005.S5 */
+  waitsSince: number | null
 }
 
 /** What the update is doing, in the status bar. spec: ACC-008, ACC-009.S2, ACC-011.S2, ACC-012, ACC-014.S5 */
-export function SyncStatus({ sync, locale, sign }: Props) {
+export function SyncStatus({ sync, locale, sign, waitsSince }: Props) {
   const { t } = useTranslation()
   const now = useNow(sync.waitingUntil === null ? 30_000 : 1_000)
   const count = (key: 'sync.missing' | 'sync.unavailable', n: number) =>
@@ -39,6 +41,7 @@ export function SyncStatus({ sync, locale, sign }: Props) {
             : t('sync.loading', { progress: progress(t, sync, locale), left: timeLeft(t, sync, now) }),
         )}
       {!sync.running && sync.lastAt !== null && <span>{t('sync.done', { ago: ago(t, sync.lastAt, now) })}</span>}
+      {waitsSince !== null && <span>{t('sync.waits', { at: sinceWhen(locale, waitsSince, now) })}</span>}
       {gold && (sync.running ? <span>{gold}</span> : beside(gold))}
       {!sync.running && count('sync.missing', sync.open)}
       {count('sync.unavailable', sync.unavailable)}

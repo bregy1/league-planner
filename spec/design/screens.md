@@ -59,7 +59,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 
 ### SCR-shell Frame
 - **Purpose:** navigation, whose data, how fresh.
-- **Requirements:** SET-003, SET-005, SET-012, SET-030, ACC-002 to ACC-011, ACC-014, SCOUT-021, MATCH-013, ASK-008
+- **Requirements:** SET-003, SET-005, SET-012, SET-030, ACC-002 to ACC-011, ACC-014, SCOUT-021, MATCH-013, ASK-008, TEAM-005, TEAM-006
 - **States:**
   - **default:** switch between Solo and Team; in Solo account boxes with checkbox, name, rank; every account box has a menu "⋮" with "OP.GG", "League of Graphs", "Live game (Porofessor)" and "Copy links" (ACC-016), on own accounts also to move and remove; status bar with patch, stored matches, sources, last update
   - **a live match:** in Team, above all groups, an entry with "Live", the other team, the number of the game and how far its draft is, and an X that closes it; it opens the draft as it was left and is marked as the current page while that draft is open
@@ -70,6 +70,9 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **waiting for Riot:** remaining waiting time in the status bar
   - **key expired:** one entry in the status bar, "No valid Riot key, only stored data", which opens SCR-settings at the field; with "Always ask me for the Riot key" switched on a notice with the field above every page instead (SET-003, SET-030)
   - **offline:** the status bar says so; everything else stays usable
+  - **no key, and an own account is due:** the status bar says `sync.waits` "waits for somebody with a Riot key, since 14:20"; an empty page says that the games come from the shared database (TEAM-005)
+  - **others wait for a big load:** a strip over the bottom of any page, which takes no focus: how many accounts, about how long, "Load", "Choose" (a list with a tick and the time of each) and "Later"; after "Later", "Stop" or a selection the status bar has "Load for the others (2)", which brings the strip back (TEAM-006)
+  - **loading for the others:** the sign in the status bar says "Fetching for the others", with "Stop" beside it (TEAM-006.S4)
   - **a newer version has arrived:** the status bar says `update.ready` "Version x is ready" with "Restart"; "Restarting" while the match that is being loaded is stored; a version whose release was taken back is not offered any more; when the loaded file is gone, `update.gone` "The loaded version is gone" with "Download again" stands there and the app stays open (SET-024)
   - **"Restart" while the own AI writes:** a small dialog: its answer would be lost; "Wait" (first choice) or "Restart anyway"; it closes by itself once the answer is there (ASK-008)
   - **many accounts:** from the point where they no longer fit, only the list of accounts scrolls

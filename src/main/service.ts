@@ -763,7 +763,8 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
     const { open, unavailable } = await store.progress(ticked.map(({ id }) => id))
     const unchecked = ticked.some((account) => account.checkedAt === null)
     if (open + unavailable === 0 && !unchecked) return 'noGames'
-    return (await sync.state()).running ? 'loading' : 'notLoaded'
+    if ((await sync.state()).running) return 'loading'
+    return !riot.canAsk() && shares?.() ? 'waits' : 'notLoaded'
   }
 }
 

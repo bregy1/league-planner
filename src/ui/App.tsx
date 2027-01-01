@@ -208,7 +208,7 @@ export function App() {
       queue={queue}
       highlighted={highlighted}
       keyRejected={keyRejected}
-      comesFromOthers={sharing !== null && sharing.problem === null}
+      sharing={sharing}
       alwaysAskKey={alwaysAskKey}
       onKey={() => {
         choose('settings')

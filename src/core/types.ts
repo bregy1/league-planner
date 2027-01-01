@@ -266,7 +266,8 @@ export interface Group {
 }
 
 /** `filtered`: there are games, but none matches the filters. `champion`: none with this champion does. */
-export type EmptyReason = 'noAccount' | 'noneTicked' | 'loading' | 'noGames' | 'notLoaded' | 'filtered' | 'champion'
+/** `waits`: this app has no Riot key, so the games come from the others. spec: TEAM-005 */
+export type EmptyReason = 'noAccount' | 'noneTicked' | 'loading' | 'noGames' | 'notLoaded' | 'waits' | 'filtered' | 'champion'
 export interface Empty {
   kind: 'empty'
   reason: EmptyReason

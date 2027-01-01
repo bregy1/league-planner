@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import type { AnalysedTeam } from '../../core/analysis'
-import { timeLeft } from '../teams/progress'
+import { timeLeft, waitText } from '../teams/progress'
 import { count, wholeNumber } from '../time'
 import { useNow } from '../useNow'
 import { useTeamWords } from './words'
@@ -16,9 +16,9 @@ export function Loading({ teams, locale }: { teams: AnalysedTeam[]; locale: stri
     <section className="an-loading" aria-label={t('loading.title')}>
       <span className="turning" data-still={open.some(({ moves }) => moves) ? undefined : ''} aria-hidden="true" />
       <div>
-        {open.map(({ id, own, name, games, expected, doneAt, moves, waiting }) => {
+        {open.map(({ id, own, name, games, expected, doneAt, moves, waiting, waitsSince }) => {
           const title = own ? t('loading.own') : t('loading.team', { name })
-          const until = !moves ? t(waiting ? `teams.wait.${waiting}` : 'loading.wait') : doneAt !== null && timeLeft(t, doneAt, now)
+          const until = !moves ? (waiting ? waitText(t, locale, waiting, waitsSince, now) : t('loading.wait')) : doneAt !== null && timeLeft(t, doneAt, now)
           return (
             <p key={id}>
               <b>{title}</b>

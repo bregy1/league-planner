@@ -58,6 +58,8 @@
   "teams.wait.offline": "waits for the internet connection",
   "teams.wait.key": "waits for a new Riot key",
   "teams.wait.others": "waits for somebody with a Riot key",
+  "teams.wait.since": "waits for somebody with a Riot key, since {{at}}",
+  "teams.wait.elsewhere": "another app of our team is loading it",
   "teams.wait.riot": "waits for Riot",
   "teams.player": "Player",
   "teams.substitutes": "Substitutes",

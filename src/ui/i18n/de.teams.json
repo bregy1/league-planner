@@ -58,6 +58,8 @@
   "teams.wait.offline": "wartet auf die Internetverbindung",
   "teams.wait.key": "wartet auf einen neuen Riot-Schlüssel",
   "teams.wait.others": "wartet auf jemanden mit Riot-Schlüssel",
+  "teams.wait.since": "wartet auf jemanden mit Riot-Schlüssel, seit {{at}}",
+  "teams.wait.elsewhere": "eine andere App unseres Teams lädt es gerade",
   "teams.wait.riot": "wartet auf Riot",
   "teams.player": "Spieler",
   "teams.substitutes": "Ersatz",

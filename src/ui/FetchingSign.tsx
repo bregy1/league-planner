@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Fetching } from '../core/types'
+import { StopForOthers } from './ForOthers'
 import { sharingProgress } from './Sharing'
 import { wholeNumber } from './time'
 
@@ -56,6 +57,7 @@ export function FetchingSign({ shown, locale }: { shown: Fetching; locale: strin
       <span aria-hidden="true">↓ </span>
       <span className="what">{text}</span>
       {more && <span className="unseen"> ({more})</span>}
+      {shown.kind === 'others' && <StopForOthers />}
     </span>
   )
 }

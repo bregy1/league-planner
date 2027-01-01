@@ -1,7 +1,7 @@
 // How far the games of a team are loaded, in words. spec: SCOUT-007
 import type { TFunction } from 'i18next'
-import { FEW_IN_ROLE, type Team, type TeamPlayer, type TeamsPage } from '../../core/team'
-import { ago, count, date, wholeNumber } from '../time'
+import { FEW_IN_ROLE, type Team, type TeamPlayer, type TeamsPage, type TeamWait } from '../../core/team'
+import { ago, count, date, sinceWhen, wholeNumber } from '../time'
 import { show } from '../values'
 
 const MINUTE = 60_000
@@ -35,7 +35,7 @@ export function inShort(t: TFunction, locale: string, team: Team, page: TeamsPag
   const wait = waitOf(team, page)
   return {
     wrong: team.players.some((player) => missingOf(player).length > 0) ? t('teams.notFound') : null,
-    doing: wait ? t(`teams.wait.${wait}`) : (loadingOf(t, locale, team) ?? (team.renewing ? t('teams.box.newGames') : null)),
+    doing: wait ? waitText(t, locale, wait, team.waitsSince) : (loadingOf(t, locale, team) ?? (team.renewing ? t('teams.box.newGames') : null)),
   }
 }
 
@@ -45,13 +45,17 @@ export const isBusy = ({ players, renewing }: Team) => renewing || players.some(
 /** Why the team does not load at the moment, or null. spec: SCOUT-007.S2 */
 export const waitOf = (team: Team, { waiting }: TeamsPage) => (isBusy(team) ? waiting : null)
 
+/** With `others` also since when. spec: SCOUT-007.S2, TEAM-005.S5 */
+export const waitText = (t: TFunction, locale: string, wait: TeamWait, since: number | null, now = Date.now()) =>
+  wait === 'others' && since !== null ? t('teams.wait.since', { at: sinceWhen(locale, since, now) }) : t(`teams.wait.${wait}`)
+
 /** What happens with the open team: how far it is, what it waits for, how long it still takes, or when somebody looked for new games the last time. */
 export function whatNow(t: TFunction, locale: string, team: Team, page: TeamsPage, now: number): string[] {
   const { renewing, doneAt, loadedAt } = team
   const checked = loadedAt === null ? null : t('teams.box.checked', { ago: ago(t, loadedAt, now) })
   if (!isBusy(team)) return checked === null ? [] : [checked]
   const wait = waitOf(team, page)
-  const until = wait ? t(`teams.wait.${wait}`) : doneAt !== null && timeLeft(t, doneAt, now)
+  const until = wait ? waitText(t, locale, wait, team.waitsSince, now) : doneAt !== null && timeLeft(t, doneAt, now)
   // spec: SCOUT-008.S6 — what is on the screen is as old as the last look, also while the next one runs.
   return [loadingOf(t, locale, team), renewing && t('teams.box.newGames'), until, renewing && checked].filter((part) => part !== null && part !== false)
 }
