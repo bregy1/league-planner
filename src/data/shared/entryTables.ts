@@ -31,6 +31,7 @@ export function entryTable(): string[] {
       `if new.made_at > now() then new.made_at := now(); end if;
       if tg_op = 'INSERT' then
         new.version := 1;
+        if new.deleted_at is not null then new.deleted_at := now(); end if;
       elsif new.value = old.value and (new.deleted_at is null) = (old.deleted_at is null) then
         new := old;
       elsif new.base is distinct from old.version and new.made_at <= old.made_at then
@@ -41,8 +42,8 @@ export function entryTable(): string[] {
         new.version := old.version + 1;
         new.made_at := greatest(new.made_at, old.made_at);
         new.base := null;
-      end if;
-      if new.deleted_at is not null then new.deleted_at := new.made_at; end if;`,
+        if new.deleted_at is not null then new.deleted_at := now(); end if;
+      end if;`,
       // Runs with the rights of the owner, because no code may write into the history.
       'security definer',
     ),

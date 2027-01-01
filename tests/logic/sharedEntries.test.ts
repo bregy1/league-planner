@@ -135,7 +135,8 @@ it('@spec TEAM-007.S4 deleting is a time in the row, which can be taken back', a
   await add('team', 't', { name: 'Lawine' }, 10)
   await change('t', { name: 'Lawine' }, 5, { base: 1, gone: true })
   expect(await row()).toMatchObject({ value: { name: 'Lawine' }, version: 2, gone: true })
-  expect(await db.query('select deleted_at = made_at as same from ltp.entry')).toEqual([{ same: true }])
+  // The 30 days begin when the others hear of it.
+  expect(await db.query(`select now() - deleted_at < interval '1 minute' as now, now() - made_at > interval '4 minutes' as before from ltp.entry`)).toEqual([{ now: true, before: true }])
   await db.as(PICO)
   await change('t', { name: 'Lawine' }, 0, { base: 2 })
   expect(await row()).toMatchObject({ version: 3, gone: false, by: PICO })

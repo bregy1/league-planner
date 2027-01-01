@@ -1,0 +1,108 @@
+// Gives what was entered by hand here, and takes what was entered elsewhere. spec: TEAM-007
+import { entryId, inSteps, type EntryAccount } from '../core/entry'
+import { isAsSent, type Change, type News } from '../data/entries'
+import { newestPlace, readEntries, sendEntries } from '../data/shared/entries'
+import { codeOf, type Sql } from '../data/shared/sql'
+import type { Store } from '../data/store'
+import type { Clock } from '../sources/limiter'
+import type { ExchangePart } from './exchange'
+import { logError } from './log'
+import { whileStill } from './service'
+import type { TeamLoad } from './teamLoad'
+
+interface Parts {
+  store: Store
+  clock: Clock
+  teamLoad?: Pick<TeamLoad, 'start' | 'stop'>
+  /** Takes accounts as own ones. */
+  adopt(accounts: EntryAccount[]): Promise<void>
+  /** The name of a team for those who are not in the shared own team. */
+  leftover(): string
+  /** Teams or matches may be others now. */
+  arrived(): void
+}
+
+const PAGE = 500
+/** So many are stored, or given, in one go: the app stays fast meanwhile (NFR-PERF-001). */
+const STEP = 25
+
+export function createShareEntries({ store: { entries, changeAccount }, clock, teamLoad, adopt, leftover, arrived }: Parts) {
+  const pause = () => new Promise((done) => setImmediate(done))
+  const dated = <T extends { age: number }>(entry: T) => ({ ...entry, at: clock.now() - entry.age })
+
+  async function readNews(db: Sql, place: string, goOn: () => boolean): Promise<News[]> {
+    const news: News[] = []
+    for (let from: Parameters<typeof readEntries>[1] | null = place; from !== null && goOn(); ) {
+      const page = await readEntries(db, from, PAGE)
+      news.push(...entries.unknown(page.entries.map(dated)))
+      from = page.next
+    }
+    return news
+  }
+
+  async function take(news: News[], player: string | null, goOn: () => boolean): Promise<void> {
+    // First, so that the accounts are own ones when the player becomes "me". spec: TEAM-007.S8
+    const { added, gone } = entries.accountsOfMe(news, player)
+    if (added.length > 0) await adopt(added)
+    for (const id of gone) await changeAccount(id, { removedAt: clock.now() }, clock.now())
+    for (const step of inSteps(news, STEP)) {
+      if (!goOn()) return
+      entries.take(step, player, leftover(), clock.now())
+      await pause()
+    }
+  }
+
+  /** One that the database does not accept holds up no other one. */
+  async function send(db: Sql, changes: Change[]): Promise<Map<string, News>> {
+    try {
+      const answers = await sendEntries(db, changes.map((change) => ({ ...change, age: clock.now() - change.at })))
+      return new Map([...answers].map(([id, entry]) => [id, dated(entry)]))
+    } catch (error) {
+      if (!/^2[23]/.test(codeOf(error) ?? '')) throw error
+      if (changes.length > 1) {
+        const answers = new Map<string, News>()
+        for (const change of changes) for (const [id, entry] of await send(db, [change])) answers.set(id, entry)
+        return answers
+      }
+      logError('shared', error)
+      return new Map()
+    }
+  }
+
+  /** True when somebody else was newer. */
+  async function give(db: Sql, player: string | null, goOn: () => boolean): Promise<boolean> {
+    const at = clock.now()
+    let isNew = false
+    for (const step of inSteps(entries.changes(player, at), STEP)) {
+      if (!goOn()) return isNew
+      const answers = await send(db, step)
+      const store = async () => entries.given(step, answers, player, clock.now())
+      const isOvertaken = step.some((change) => {
+        const answer = answers.get(entryId(change))
+        return answer !== undefined && !isAsSent(change, answer)
+      })
+      if (isOvertaken ? await whileStill(teamLoad, store) : await store()) isNew = true
+    }
+    entries.done(at)
+    return isNew
+  }
+
+  return {
+    async exchange({ db, databaseId, me: { player } }, goOn) {
+      const place = await newestPlace(db)
+      const from = entries.begin({ databaseId, player, place }, clock.now())
+      const news = await readNews(db, from, goOn)
+      if (!goOn()) return false
+      if (news.length > 0) {
+        await whileStill(teamLoad, () => take(news, player, goOn))
+        arrived()
+      }
+      if (!goOn()) return true
+      entries.taken(place, clock.now())
+      // Only now: what came may be newer than what was changed here.
+      const isOvertaken = await give(db, player, goOn)
+      if (isOvertaken) arrived()
+      return news.length > 0 || isOvertaken
+    },
+  } satisfies ExchangePart
+}

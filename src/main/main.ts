@@ -21,6 +21,8 @@ import { createMetabot, METABOT_URL } from '../sources/metabot'
 import { connectNeon } from '../sources/neon'
 import { createOpgg, OPGG_URL } from '../sources/opgg'
 import { createOwnAi } from '../sources/ownAi'
+import DE from '../ui/i18n/de.entries.json'
+import EN from '../ui/i18n/en.entries.json'
 import { createAiStore } from './aiStore'
 import { createLooks, numbersOf, openTidied, restoreData, saveData, savedName, usePrevious } from './backup'
 import { createAsk, type AskService } from './ask'
@@ -28,6 +30,7 @@ import { createComparison, type ComparisonService } from './comparison'
 import { createCounterLoad, PAUSE } from './counterLoad'
 import { createRefresh, type Refresh } from './refresh'
 import { createResultLoad, type ResultLoad } from './resultLoad'
+import { createExchange } from './exchange'
 import { createFetching, watchGameData } from './fetching'
 import { createFixtures, type FixtureService } from './fixtures'
 import { createPreparation, type PreparationService } from './preparation'
@@ -47,6 +50,7 @@ import { createPastLoad } from './pastLoad'
 import { createKillLoad } from './killLoad'
 import { createPictures, type PictureKind } from './pictures'
 import { createReality, type RealityService } from './reality'
+import { createShareEntries } from './shareEntries'
 import { createSharing, type SharingService } from './sharing'
 import { connectTest } from './testShared'
 import { createStrengths, type StrengthService } from './strengths'
@@ -315,6 +319,17 @@ function start() {
     const { getResults, lookNow } = results
     const { stop: stopReality, ...reality } = createReality({ store, clock, changed, changedOften })
     const counts = (): Promise<Stored> => numbersOf(store)
+    // spec: TEAM-007
+    const entries = createShareEntries({
+      ...{ store, clock, teamLoad, adopt: own.adoptAccounts },
+      leftover: () => (language.read() === 'de' ? DE : EN)['entries.leftover'],
+      arrived() {
+        daysChanged.start()
+        counterLoad.start()
+      },
+    })
+    // spec: TEAM-004
+    const exchange = createExchange({ sharing, parts: [entries], clock, changed })
     const labels = createLabels({ store, clock, shipped: KITS })
     const { stop: stopAsking, isWriting, ...ask } = createAsk({ store, labels, clock, ai, changed })
     const strengths = createStrengths({ store, riot, killLoad, select: own.select, clock })
@@ -335,9 +350,15 @@ function start() {
       await own.update()
       withoutKey()
       // spec: TEAM-001.S5
-      void sharing.check()
+      void exchange.run()
     }
-    const service = { fetching, ...own, update, ...sharing, showing, ...strengths, ...teams, ...matches, ...createPreparation({ store, clock }), ...reality, ...labels, ...ask, ...createSynergies({ store, counterLoad, teamLoad, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
+    /** What the others have is there right after the code. spec: TEAM-007.S6 */
+    const enterCode: typeof sharing.enterCode = async (input) => {
+      const result = await sharing.enterCode(input)
+      if (result.ok) void exchange.run()
+      return result
+    }
+    const service = { fetching, ...own, update, ...sharing, check: exchange.run, enterCode, showing, ...strengths, ...teams, ...matches, ...createPreparation({ store, clock }), ...reality, ...labels, ...ask, ...createSynergies({ store, counterLoad, teamLoad, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
     // spec: DRAFT-016 — the damage of the matches that were stored before is counted in small steps, so that nothing waits.
     let counting: NodeJS.Timeout | undefined
     function countDamage(failedBefore = false): void {
@@ -435,7 +456,7 @@ function start() {
     teamLoad.start()
     results.watch()
     refresh.watch()
-    void sharing.check()
+    void exchange.run()
     return null
   }
   /** Remembers the problem for the message about it. */

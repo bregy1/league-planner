@@ -102,7 +102,10 @@ function tables(): Record<string, unknown[]> {
   const db = new Database(join(dirname(world.keyFile), 'planner.sqlite'), { readonly: true })
   const names = db.prepare("select name from sqlite_master where type = 'table' and name not like 'team%' and name not like 'sqlite%'").pluck().all()
   // Two tables have no ID of their own.
-  const order: Record<string, string> = { champion_label: 'champion_id, label', match_measure: 'match_id, number' }
+  const order: Record<string, string> = {
+    ...{ champion_label: 'champion_id, label', match_measure: 'match_id, number', shared_entry: 'kind, key' },
+    ...{ shared_account: 'account_id', shared_part: 'riot_match_id, part', shared_seat: 'riot_match_id, account_id' },
+  }
   const rows = (name: string) =>
     (db.prepare(`select * from "${name}" order by ${order[name] ?? 'id'}`).all() as Record<string, unknown>[]).map((row) =>
       // Whose place in a shared match it was may be written again.

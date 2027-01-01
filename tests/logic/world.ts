@@ -7,6 +7,7 @@ import type { Connect } from '../../src/data/shared/sql'
 import { openStore } from '../../src/data/store'
 import { createCounterLoad, PAUSE } from '../../src/main/counterLoad'
 import { createCodeStore } from '../../src/main/codeStore'
+import { createExchange } from '../../src/main/exchange'
 import { createKeyStore, type Cipher } from '../../src/main/keyStore'
 import { createKillLoad } from '../../src/main/killLoad'
 import { createKitLoad } from '../../src/main/kitLoad'
@@ -15,6 +16,7 @@ import { createNormalLoad } from '../../src/main/normalLoad'
 import { createPastLoad } from '../../src/main/pastLoad'
 import { createRefresh } from '../../src/main/refresh'
 import { allPartners, createService, wantedCounters, wantedLanes } from '../../src/main/service'
+import { createShareEntries } from '../../src/main/shareEntries'
 import { createSharing } from '../../src/main/sharing'
 import { createStrengths } from '../../src/main/strengths'
 import { createSynergies, keepPairs } from '../../src/main/synergies'
@@ -37,6 +39,8 @@ export const OTHER_KEY = 'RGAPI-good-2222'
 export const MINUTE = 60_000
 export const HOUR = 60 * MINUTE
 export const DAY = 24 * HOUR
+/** The team of those who were not in the shared own team. */
+export const LEFTOVER = 'Former own team'
 export const ALL_GAMES: Filters = { period: 'all', queue: null, role: null }
 
 /**
@@ -185,7 +189,9 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
     const refresh = createRefresh({ store, sync, teamLoad, clock })
     const codes = createCodeStore(join(folder, 'activation.bin'), cipher)
     const sharing = createSharing({ store, codes, connect: (access) => world.connect(access), clock, version: '1.2.3', adopt: service.adoptAccounts, changed })
-    return { store, sharing, refresh, sync, service, strengths, synergies, counterLoad, teamLoad, kitLoad, laneLoad, pastLoad, normalLoad, killLoad, riotClient: client }
+    const entries = createShareEntries({ store, clock, adopt: service.adoptAccounts, leftover: () => LEFTOVER, arrived: startLoad })
+    const exchange = createExchange({ sharing, parts: [entries], clock, changed })
+    return { store, sharing, exchange, refresh, sync, service, strengths, synergies, counterLoad, teamLoad, kitLoad, laneLoad, pastLoad, normalLoad, killLoad, riotClient: client }
   }
 
   const world = {

@@ -12,7 +12,7 @@ import { askAnew, movePast, moveSeen, withRanks, type AccountRow } from './ranks
 import { account, accountRank, fixture, mastery, match, matchCourse, matchKills, matchMeasure, matchPlayer, matchRaw, pastRank, rankSeen, syncJob, team, teamAccount, teamPlayer } from './schema'
 
 type Db = ReturnType<typeof drizzle>
-type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
+export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
 export interface StoredPlayer {
   id: string
@@ -78,76 +78,112 @@ export interface Person {
 
 type Row = typeof account.$inferSelect
 
-const isShown = (row: Row) => row.own && row.removedAt === null
+export const isShown = (row: Pick<Row, 'own' | 'removedAt'>) => row.own && row.removedAt === null
 /** Which of several rows with the same name is linked: an own one rather than one of another team. */
-const rank = (row: Row) => (isShown(row) ? 0 : row.own ? 1 : 2)
+const rank = (row: Pick<Row, 'own' | 'removedAt'>) => (isShown(row) ? 0 : row.own ? 1 : 2)
 
 /** Without a player ID only the name can tell, like when an account is added. */
 const isPerson = (row: Row, found: Person, region: RegionId) =>
   row.puuid === null ? row.region === region && sameRiotId(`${row.name}#${row.tag}`, `${found.name}#${found.tag}`) : row.puuid === found.puuid
 
+/** spec: SCOUT-009.S3 — a match stays as long as somebody else played it. */
+function deleteUnused(tx: Tx, matchIds: string[]): void {
+  for (const matchId of new Set(matchIds)) {
+    const linked = tx
+      .select({ id: matchPlayer.id })
+      .from(matchPlayer)
+      .where(and(eq(matchPlayer.matchId, matchId), isNotNull(matchPlayer.accountId)))
+      .limit(1)
+      .get()
+    // Somebody who still has it on their list played it too.
+    const listed = tx
+      .select({ id: syncJob.id })
+      .from(syncJob)
+      .innerJoin(match, eq(match.riotId, syncJob.riotMatchId))
+      .where(eq(match.id, matchId))
+      .limit(1)
+      .get()
+    if (linked || listed) continue
+    tx.delete(matchCourse).where(eq(matchCourse.matchId, matchId)).run()
+    tx.delete(matchKills).where(eq(matchKills.matchId, matchId)).run()
+    tx.delete(matchRaw).where(eq(matchRaw.matchId, matchId)).run()
+    tx.delete(matchMeasure).where(eq(matchMeasure.matchId, matchId)).run()
+    tx.delete(matchPlayer).where(eq(matchPlayer.matchId, matchId)).run()
+    tx.delete(match).where(eq(match.id, matchId)).run()
+  }
+}
+
+/** Of these accounts, deletes those that are no own ones and that no team needs any more. */
+export function cleanUp(tx: Tx, accountIds: string[], at: number): void {
+  const needed = new Set(tx.select({ id: teamAccount.accountId }).from(teamAccount).all().map(({ id }) => id))
+  const unused = tx
+    .select({ id: account.id })
+    .from(account)
+    .where(and(inArray(account.id, accountIds), eq(account.own, false)))
+    .all()
+    .map(({ id }) => id)
+    .filter((id) => !needed.has(id))
+  if (unused.length === 0) return
+  const played = tx.select({ id: matchPlayer.matchId }).from(matchPlayer).where(inArray(matchPlayer.accountId, unused)).all()
+  // And stored ones that were only on their list, because somebody else had played them as well.
+  const listed = tx
+    .select({ id: match.id })
+    .from(syncJob)
+    .innerJoin(match, eq(match.riotId, syncJob.riotMatchId))
+    .where(inArray(syncJob.accountId, unused))
+    .all()
+  tx.update(matchPlayer).set({ accountId: null, updatedAt: at }).where(inArray(matchPlayer.accountId, unused)).run()
+  tx.delete(mastery).where(inArray(mastery.accountId, unused)).run()
+  tx.delete(accountRank).where(inArray(accountRank.accountId, unused)).run()
+  tx.delete(rankSeen).where(inArray(rankSeen.accountId, unused)).run()
+  tx.delete(pastRank).where(inArray(pastRank.accountId, unused)).run()
+  tx.delete(syncJob).where(inArray(syncJob.accountId, unused)).run()
+  tx.delete(account).where(inArray(account.id, unused)).run()
+  deleteUnused(tx, [...played, ...listed].map(({ id }) => id))
+}
+
+const newAccount = (name: string, tag: string, region: RegionId, at: number): Row => ({
+  ...{ id: randomUUID(), updatedAt: at, name, tag, region, position: 0, own: false, selected: false, notFound: false },
+  ...{ puuid: null, checkedAt: null, listedFrom: null, nameCheckedAt: null, masteryAt: null, sideListedAt: null, openedOn: null, followedUntil: null, level: null, levelAt: null, icon: null, removedAt: null },
+  ...{ normalsWanted: 0, normalsEnd: false, pastAskedAt: null, pastLoadedAt: null },
+})
+
+/** Finds accounts by their Riot IDs, or adds those that only a team needs. spec: SCOUT-004 */
+export function findAccounts(tx: Tx, at: number): (wanted: Pick<Row, 'region' | 'name' | 'tag'>) => string {
+  const { id, region, name, tag, own, removedAt } = account
+  const rows = tx.select({ id, region, name, tag, own, removedAt }).from(account).all()
+  return ({ region, name, tag }) => {
+    const named = rows.filter((row) => row.region === region && sameRiotId(`${row.name}#${row.tag}`, `${name}#${tag}`))
+    const found = named.sort((a, b) => rank(a) - rank(b))[0]
+    if (found) return found.id
+    const row = newAccount(name, tag, region, at)
+    tx.insert(account).values(row).run()
+    rows.push(row)
+    return row.id
+  }
+}
+
+/** Deletes a team with its players and everything that is only about it, and says which accounts they had. spec: SCOUT-009 */
+export function removeTeam(tx: Tx, teamId: string, at: number): string[] {
+  const players = tx.select({ id: teamPlayer.id }).from(teamPlayer).where(eq(teamPlayer.teamId, teamId)).all().map(({ id }) => id)
+  const accounts = tx.select({ id: teamAccount.accountId }).from(teamAccount).where(inArray(teamAccount.playerId, players)).all()
+  tx.delete(teamAccount).where(inArray(teamAccount.playerId, players)).run()
+  tx.delete(teamPlayer).where(eq(teamPlayer.teamId, teamId)).run()
+  // spec: MATCH-005.S3 — its matches stay, with its name.
+  removeAnalysesOf(tx, teamId)
+  removeNotesOf(tx, teamId)
+  const name = tx.select({ name: team.name }).from(team).where(eq(team.id, teamId)).get()?.name
+  if (name !== undefined) tx.update(fixture).set({ teamId: null, teamName: name, updatedAt: at }).where(eq(fixture.teamId, teamId)).run()
+  tx.delete(team).where(eq(team.id, teamId)).run()
+  return accounts.map(({ id }) => id)
+}
+
 /** `changed` is called when matches of accounts may have changed. */
 export function createTeamStore(db: Db, changed: () => void, season: () => number | null): TeamStore {
   const playersOf = (tx: Tx, teamId: string) =>
-    tx.select().from(teamPlayer).where(eq(teamPlayer.teamId, teamId)).orderBy(asc(teamPlayer.position)).all()
+    tx.select().from(teamPlayer).where(eq(teamPlayer.teamId, teamId)).orderBy(asc(teamPlayer.position), asc(teamPlayer.id)).all()
   const linksOf = (tx: Tx, playerIds: string[]) =>
     tx.select().from(teamAccount).where(inArray(teamAccount.playerId, playerIds)).orderBy(asc(teamAccount.position)).all()
-
-  /** spec: SCOUT-009.S3 — a match stays as long as somebody else played it. */
-  function deleteUnused(tx: Tx, matchIds: string[]): void {
-    for (const matchId of new Set(matchIds)) {
-      const linked = tx
-        .select({ id: matchPlayer.id })
-        .from(matchPlayer)
-        .where(and(eq(matchPlayer.matchId, matchId), isNotNull(matchPlayer.accountId)))
-        .limit(1)
-        .get()
-      // Somebody who still has it on their list played it too.
-      const listed = tx
-        .select({ id: syncJob.id })
-        .from(syncJob)
-        .innerJoin(match, eq(match.riotId, syncJob.riotMatchId))
-        .where(eq(match.id, matchId))
-        .limit(1)
-        .get()
-      if (linked || listed) continue
-      tx.delete(matchCourse).where(eq(matchCourse.matchId, matchId)).run()
-      tx.delete(matchKills).where(eq(matchKills.matchId, matchId)).run()
-      tx.delete(matchRaw).where(eq(matchRaw.matchId, matchId)).run()
-      tx.delete(matchMeasure).where(eq(matchMeasure.matchId, matchId)).run()
-      tx.delete(matchPlayer).where(eq(matchPlayer.matchId, matchId)).run()
-      tx.delete(match).where(eq(match.id, matchId)).run()
-    }
-  }
-
-  /** Of these accounts, deletes those that are no own ones and that no team needs any more. */
-  function cleanUp(tx: Tx, accountIds: string[], at: number): void {
-    const needed = new Set(tx.select({ id: teamAccount.accountId }).from(teamAccount).all().map(({ id }) => id))
-    const unused = tx
-      .select({ id: account.id })
-      .from(account)
-      .where(and(inArray(account.id, accountIds), eq(account.own, false)))
-      .all()
-      .map(({ id }) => id)
-      .filter((id) => !needed.has(id))
-    if (unused.length === 0) return
-    const played = tx.select({ id: matchPlayer.matchId }).from(matchPlayer).where(inArray(matchPlayer.accountId, unused)).all()
-    // And stored ones that were only on their list, because somebody else had played them as well.
-    const listed = tx
-      .select({ id: match.id })
-      .from(syncJob)
-      .innerJoin(match, eq(match.riotId, syncJob.riotMatchId))
-      .where(inArray(syncJob.accountId, unused))
-      .all()
-    tx.update(matchPlayer).set({ accountId: null, updatedAt: at }).where(inArray(matchPlayer.accountId, unused)).run()
-    tx.delete(mastery).where(inArray(mastery.accountId, unused)).run()
-    tx.delete(accountRank).where(inArray(accountRank.accountId, unused)).run()
-    tx.delete(rankSeen).where(inArray(rankSeen.accountId, unused)).run()
-    tx.delete(pastRank).where(inArray(pastRank.accountId, unused)).run()
-    tx.delete(syncJob).where(inArray(syncJob.accountId, unused)).run()
-    tx.delete(account).where(inArray(account.id, unused)).run()
-    deleteUnused(tx, [...played, ...listed].map(({ id }) => id))
-  }
 
   /** spec: SCOUT-004 — the rows of the accounts of a team, with those that exist already, so that nothing is loaded again. */
   function accountsFor(tx: Tx, input: TeamInput, current: Set<string>, at: number): (riotId: string) => string {
@@ -168,19 +204,14 @@ export function createTeamStore(db: Db, changed: () => void, season: () => numbe
     }
   }
 
-  const newAccount = (name: string, tag: string, region: RegionId, at: number): Row => ({
-    ...{ id: randomUUID(), updatedAt: at, name, tag, region, position: 0, own: false, selected: false, notFound: false },
-    ...{ puuid: null, checkedAt: null, listedFrom: null, nameCheckedAt: null, masteryAt: null, sideListedAt: null, openedOn: null, followedUntil: null, level: null, levelAt: null, icon: null, removedAt: null },
-    ...{ normalsWanted: 0, normalsEnd: false, pastAskedAt: null, pastLoadedAt: null },
-  })
-
-  const set = (teamId: string, values: Partial<typeof team.$inferInsert>, at: number) =>
-    void db.update(team).set({ ...values, updatedAt: at }).where(eq(team.id, teamId)).run()
+  // `updatedAt` says when the team was changed by hand, so it stays. spec: TEAM-007.S2
+  const set = (teamId: string, values: Partial<typeof team.$inferInsert>) => void db.update(team).set(values).where(eq(team.id, teamId)).run()
 
   return {
     async list() {
       const teams = db.select().from(team).all()
-      const players = db.select().from(teamPlayer).orderBy(asc(teamPlayer.position)).all()
+      // Two people may have added one at the same time. spec: TEAM-007.S1
+      const players = db.select().from(teamPlayer).orderBy(asc(teamPlayer.position), asc(teamPlayer.id)).all()
       const links = db
         .select({ playerId: teamAccount.playerId, account })
         .from(teamAccount)
@@ -267,19 +298,7 @@ export function createTeamStore(db: Db, changed: () => void, season: () => numbe
 
     /** spec: SCOUT-009 */
     async remove(teamId, at) {
-      db.transaction((tx) => {
-        const players = playersOf(tx, teamId).map((player) => player.id)
-        const accounts = linksOf(tx, players).map((link) => link.accountId)
-        tx.delete(teamAccount).where(inArray(teamAccount.playerId, players)).run()
-        tx.delete(teamPlayer).where(eq(teamPlayer.teamId, teamId)).run()
-        // spec: MATCH-005.S3 — its matches stay, with its name.
-        removeAnalysesOf(tx, teamId)
-        removeNotesOf(tx, teamId)
-        const name = tx.select({ name: team.name }).from(team).where(eq(team.id, teamId)).get()?.name
-        if (name !== undefined) tx.update(fixture).set({ teamId: null, teamName: name, updatedAt: at }).where(eq(fixture.teamId, teamId)).run()
-        tx.delete(team).where(eq(team.id, teamId)).run()
-        cleanUp(tx, accounts, at)
-      })
+      db.transaction((tx) => cleanUp(tx, removeTeam(tx, teamId, at), at))
       changed()
     },
 
@@ -364,7 +383,7 @@ export function createTeamStore(db: Db, changed: () => void, season: () => numbe
     async setRole(playerId, role, at) {
       db.update(teamPlayer).set({ role, updatedAt: at }).where(eq(teamPlayer.id, playerId)).run()
     },
-    looked: async (teamId, at) => set(teamId, { lookedAt: at }, at),
-    renew: async (teamId, at, wholeSeason) => set(teamId, { renewedAt: at, ...(wholeSeason && { wholeSeason }) }, at),
+    looked: async (teamId, at) => set(teamId, { lookedAt: at }),
+    renew: async (teamId, at, wholeSeason) => set(teamId, { renewedAt: at, ...(wholeSeason && { wholeSeason }) }),
   }
 }
