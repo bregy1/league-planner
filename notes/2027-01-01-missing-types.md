@@ -2,7 +2,7 @@
 
 The boss: "is there any rules or math we can do, to decide what is missing in the champion pool … I don't have any AD mid and it technically should recommend me that. The idea is to have all archetypes of champions of a lane. Mid: poke, anti-dive or anti-melee, AD, AP, fighter. Are there any official sources?"
 
-**State:** a proposal, nothing built. It waits for the boss.
+**State:** decided on 2027-01-01, built as CR-0088. The boss wants it by counters: test every champion of the lane against the pool, and find the types from what beats the open ones. The table of types below was not built.
 
 ## Sources
 
@@ -43,3 +43,11 @@ The examples are what the rules give. Who plays which lane was typed by hand for
 1. Public win rates may choose the suggestion. POOL-008 only allows own games today. Recommended: yes.
 2. A shaky type gets "play more of X" and no new champion. Recommended: yes.
 3. New label "Anti-dive", and the two corrections. Recommended: yes, the boss looks over the list.
+
+## Tried
+
+With a copy of real data, mid, 2027-01-01. An answer is a matchup (public, with own games) of +1.0 or more.
+
+- 42 opponents; 37 have an answer, 5 have none. With +2.0 there are 24 without one.
+- 19 pairs of an open opponent and somebody good into it. Labels among them against the lane: melee 84%, 2.4 times as often; mobile 84%, 2.2 times; snowball 53%, 2.8 times; AD 47%, 2.5 times; ranged 0.3 times.
+- One champion alone closes 8 of the 11 percent.

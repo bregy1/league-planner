@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { GOAL, type Champion, type PoolRow } from '../../core/types'
 import { AddDialog } from '../AddDialog'
+import { Gaps } from '../Gaps'
 import { LearningPlan } from '../LearningPlan'
 import { MyChampions, type PoolView, type StatusChoice } from '../MyChampions'
 import { NoNumbers } from '../NoNumbers'
@@ -22,11 +23,19 @@ interface Props extends PageProps, OpensChampions {
   onView(view: PoolView): void
 }
 
-/** SCR-pool. spec: POOL-001 to POOL-009, STAT-021 */
+/** SCR-pool. spec: POOL-001 to POOL-009, POOL-014 to POOL-016, STAT-021 */
 export function Pool({ view, onView, ...page }: Props) {
   const { t } = useTranslation()
   const { accounts, sync, status, locale, filters } = page
   const data = useAnswer(() => window.api.getPool(), [accounts, sync])
+  const gaps = useAnswer(() => window.api.getGaps(view.lane), [view.lane, accounts, sync])
+  // spec: POOL-016 — the open opponents of the lane, as long as this page is in front.
+  const lane = gaps?.kind === 'gaps' && gaps.role === (view.lane ?? gaps.role) ? gaps.role : null
+  useEffect(() => {
+    if (lane === null) return
+    void window.api.wantOnPage({ kind: 'gaps', role: lane })
+    return () => void window.api.wantOnPage(null)
+  }, [lane])
   const [ahead, setAhead] = useState<ReadonlyMap<number, Ahead>>(new Map())
   const [adding, setAdding] = useState(false)
   // Numbers that arrive while something is being stored may not know about it yet.
@@ -65,6 +74,7 @@ export function Pool({ view, onView, ...page }: Props) {
     if (!next) return [row]
     return next.change ? [{ ...row, ...next.change }] : []
   })
+  const isPlayed = ({ id }: Champion) => (found?.rows ?? []).some((row) => row.champion.id === id && row.games > 0)
   return (
     <>
       <PageBar
@@ -92,15 +102,24 @@ export function Pool({ view, onView, ...page }: Props) {
         />
       )}
       {adding && found && <AddDialog offer={found.offer} plan={plan} attempt={attempt} locale={locale} onClose={() => setAdding(false)} />}
+      {found && gaps?.kind === 'gaps' && (
+        <Gaps
+          page={gaps}
+          lane={view.lane ?? gaps.role}
+          onLane={(lane) => onView({ ...view, lane })}
+          onChampion={openChampion}
+          {...{ isPlayed, attempt, locale }}
+          {...{ sources: status.sources, patch: status.patch }}
+        />
+      )}
       {/* Always in the same place, so that an open dialog stays when the first numbers arrive. */}
       <div className={found ? 'pair planned' : undefined}>
         <LearningPlan plan={plan} onChampion={openChampion} {...{ attempt, locale }} />
         {found && (
           <Suggestions
             suggestions={found.suggestions}
-            isPlayed={({ id }) => found.rows.some((row) => row.champion.id === id && row.games > 0)}
             onChampion={openChampion}
-            {...{ attempt, locale }}
+            {...{ isPlayed, attempt, locale }}
           />
         )}
       </div>

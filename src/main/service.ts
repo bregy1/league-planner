@@ -771,7 +771,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
 }
 
 /** Unknown counts as 0 (POOL-002.S6). */
-const generalStrength = (strength: Strengths) => (championId: number, role: Role | null) => strength.of(championId, role) ?? 0
+export const generalStrength = (strength: Strengths) => (championId: number, role: Role | null) => strength.of(championId, role) ?? 0
 
 /** With `general`, how strong a champion is for everybody counts in its estimate (POOL-002). `held`: what the player is bad at (POOL-012). */
 async function membersOf(store: Store, games: Game[], strength: Strengths, now: number, general = true) {
@@ -781,13 +781,18 @@ async function membersOf(store: Store, games: Game[], strength: Strengths, now: 
   return { average: numbers.average, members: poolMembers(input, numbers, strength.usualRole), held: heldBack(entries, ['bad']) }
 }
 
+/** All counted games of the ticked accounts, for what is loaded. */
+export async function tickedGames(store: Store): Promise<Game[]> {
+  const ticked = (await store.accounts()).filter(({ removedAt, selected }) => removedAt === null && selected)
+  return store.games(ticked.map(({ id }) => id))
+}
+
 /**
  * spec: CNTR-001, A-77 — the pool of the ticked accounts, each champion in its main role, and then what the own team
  * plays often. Champions of an enemy are never asked for.
  */
 export async function wantedCounters(store: Store, strength: Strengths, now: number): Promise<Wanted[]> {
-  const ticked = (await store.accounts()).filter(({ removedAt, selected }) => removedAt === null && selected)
-  const games = await store.games(ticked.map(({ id }) => id))
+  const games = await tickedGames(store)
   const pool = games.length === 0 ? [] : (await membersOf(store, games, strength, now)).members
   const wanted: Wanted[] = pool.map(({ champion, role }) => ({ championId: champion.id, role }))
 
@@ -798,8 +803,7 @@ export async function wantedCounters(store: Store, strength: Strengths, now: num
 
 /** spec: ADR-0011 — the pool of the ticked accounts alone. */
 export async function wantedLanes(store: Store, now: number): Promise<Wanted[]> {
-  const ticked = (await store.accounts()).filter(({ removedAt, selected }) => removedAt === null && selected)
-  const games = await store.games(ticked.map(({ id }) => id))
+  const games = await tickedGames(store)
   if (games.length === 0) return []
   const { members } = await membersOf(store, games, strengths(await store.championStats()), now)
   return members.map(({ champion, role }) => ({ championId: champion.id, role }))
@@ -818,8 +822,7 @@ const PARTNERS_OF_POOL = 15
  * champion that nobody of us plays.
  */
 export async function wantedPartners(store: Store, strength: Strengths, now: number, members?: Member[] | null): Promise<WantedPartner[]> {
-  const ticked = (await store.accounts()).filter(({ removedAt, selected }) => removedAt === null && selected)
-  const games = await store.games(ticked.map(({ id }) => id))
+  const games = await tickedGames(store)
   const pool = games.length === 0 ? [] : (await membersOf(store, games, strength, now)).members
   const most = <T extends { games: number }>(list: T[], count: number) => list.toSorted((a, b) => b.games - a.games).slice(0, count)
   const found = most(

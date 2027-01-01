@@ -2,7 +2,7 @@ import Database from 'better-sqlite3'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { KIT_NAMES, KITS, newestKits } from '../../src/core/kits'
-import { BUILT_IN, changedBy, isTakeable, labelsOf, nameProblem, ONE_OF, sourceLabels, suggestChampions, suggestLabels, type Candidate } from '../../src/core/labels'
+import { ANTI_DIVE, BUILT_IN, changedBy, isTakeable, labelsOf, nameProblem, ONE_OF, sourceLabels, suggestChampions, suggestLabels, type Candidate } from '../../src/core/labels'
 import { BRINGS, traitsByChampion, type Kit } from '../../src/core/traits'
 import { labelInputs } from '../../src/main/inputs'
 import { createLabels } from '../../src/main/labels'
@@ -57,6 +57,37 @@ describe('the labels of the champions', () => {
     await labels().setLabel(NEWCOMER.id, 'control-some', true)
     expect(await has(NEWCOMER.id)).toEqual(['control-some', 'front'])
     expect([...(await traits()).get(NEWCOMER.id)!]).toEqual(['front'])
+  })
+
+  it('@spec SCOUT-053.S1 27 champions have "Anti-dive" at the start, and it is given and taken like every other label', async () => {
+    const names = [
+      ...['Alistar', 'Anivia', 'Azir', 'Braum', 'Cassiopeia', 'Galio', 'Gragas', 'Janna', 'Lissandra', 'Lulu', 'Malzahar', 'Maokai', 'Milio', 'Morgana'],
+      ...['Poppy', 'Renata Glasc', 'Shen', 'Syndra', 'Tahm Kench', 'Taliyah', 'Taric', 'Thresh', 'Vayne', 'Veigar', 'Vex', 'Xayah', 'Zilean'],
+    ]
+    expect([...ANTI_DIVE].map((id) => KIT_NAMES.get(id)).sort()).toEqual(names)
+    const { champions } = await labels().getLabels()
+    expect(champions.filter((champion) => labelsOf(champion).has('antidive')).map(({ name }) => name).sort()).toEqual(names)
+    const [VEX] = ANTI_DIVE
+    await labels().setLabel(VEX!, 'antidive', false)
+    await labels().setLabel(AHRI, 'antidive', true)
+    expect([await has(VEX!), await has(AHRI)].map((each) => each.includes('antidive'))).toEqual([false, true])
+  })
+
+  it('@spec SCOUT-053.S2 Naafiri has "Burst" and Zyra has "AoE", and what was changed by hand for them stays', async () => {
+    const [NAAFIRI, ZYRA] = [950, 143]
+    expect(await has(NAAFIRI)).toEqual(['burst', 'control-little', 'damage-physical', 'melee', 'mobile'])
+    expect(await has(ZYRA)).toContain('area')
+    // An update of the source, whose words still leave it out, and then one that says it itself.
+    for (const [patch, tags] of [['17.1', ['Mobile']], ['17.2', ['Mobile', 'Burst']]] as const) {
+      await world.store.saveKit({ championId: NAAFIRI, tags: [...tags], damage: 3, durability: 1, crowdControl: 1, ranged: false, damageKind: 'physical' }, patch, world.now())
+      expect((await rowOf(NAAFIRI)).source!.filter((label) => label === 'burst'), patch).toEqual(['burst'])
+    }
+    await labels().setLabel(NAAFIRI, 'burst', false)
+    await labels().setLabel(ZYRA, 'heal', true)
+    expect(await has(NAAFIRI)).not.toContain('burst')
+    expect(await has(ZYRA)).toEqual(expect.arrayContaining(['area', 'heal']))
+    // Given by hand before the app knew it: it is there once, and can still be taken away.
+    expect([...labelsOf({ source: (await rowOf(ZYRA)).source, added: ['area'], removed: [] })].filter((label) => label === 'area')).toEqual(['area'])
   })
 
   it('reads the kind of damage from the source, and takes it from the list of the app for what was stored without it', async () => {

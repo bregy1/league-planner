@@ -59,6 +59,8 @@ export interface Strengths {
   usualRole(championId: number): Role | null
   /** The champions with a noticeable share in a role, the most played first. */
   common(role: Role): number[]
+  /** In percent: of the games in a role, those with this champion. */
+  share(championId: number, role: Role): number
 }
 
 export function strengths(stats: ChampionStat[]): Strengths {
@@ -80,6 +82,7 @@ export function strengths(stats: ChampionStat[]): Strengths {
         .filter(({ role: played, games }) => played === role && games >= SHARE * total.get(role)!)
         .toSorted((a, b) => b.games - a.games)
         .map(({ championId }) => championId),
+    share: (championId, role) => (100 * (byKey.get(`${role} ${championId}`)?.games ?? 0)) / (total.get(role) || 1),
   }
 }
 

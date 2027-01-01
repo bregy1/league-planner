@@ -32,7 +32,7 @@ export interface PoolInput {
 const DAY = 24 * 60 * 60 * 1000
 /** spec: POOL-002, POOL-004 */
 export const HALF_LIFE = 90 * DAY
-const RECENT = 90 * DAY
+export const RECENT = 90 * DAY
 /** How many games of the average are added to the ones with the champion. */
 export const PULL = 200
 /** ADR-0005: so many points are missing in the first game on a champion, and half of it is left after so many games. */
@@ -105,7 +105,7 @@ function automatic(all: Played[], now: number): Map<number, PoolStatus> {
 }
 
 /** spec: POOL-001.S2 — of equally played roles, the one played last. */
-function mainRole(games: Game[]): Role | null {
+export function mainRole(games: Game[]): Role | null {
   const counts = new Map<Role, number>()
   for (const { role } of games) if (role) counts.set(role, (counts.get(role) ?? 0) + 1)
   return [...counts].toSorted((a, b) => b[1] - a[1])[0]?.[0] ?? null

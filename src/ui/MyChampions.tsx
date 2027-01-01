@@ -23,8 +23,10 @@ export interface PoolView {
   parked: boolean
   /** Only champions with this in their name (POOL-013). */
   filter: string
+  /** The lane of the box about opponents without an answer. Null: the one played most lately (POOL-014.S6). */
+  lane: Role | null
 }
-export const FIRST_POOL_VIEW: PoolView = { sorting: null, parked: false, filter: '' }
+export const FIRST_POOL_VIEW: PoolView = { sorting: null, parked: false, filter: '', lane: null }
 /** The most played first. */
 const FIRST_SORTING: Sorting<PoolColumn> = { column: 'games', descending: true }
 

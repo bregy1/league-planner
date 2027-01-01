@@ -17,7 +17,7 @@ test.afterEach(async () => {
   riot.close()
 })
 
-const TOPICS = ['pool', 'counters', 'blind', 'bans', 'pick', 'lanes', 'synergies', 'strengths'] as const
+const TOPICS = ['pool', 'counters', 'blind', 'gaps', 'bans', 'pick', 'lanes', 'synergies', 'strengths'] as const
 
 /** The app with a key and nothing else, and no internet from then on. */
 async function open(): Promise<{ app: ElectronApplication; page: Page }> {
@@ -67,6 +67,10 @@ test('@spec SET-018.S2 SET-019.S1 SET-019.S2 SET-019.S3 the steps show their num
   await expect(number('pull')).toContainText('measured')
   await expect(number('pull')).toContainText('3,883 matches')
   await expect(number('age')).toContainText('judgement')
+  await topic(page, 'gaps').click()
+  await expect(row(say('maths.gaps.s.answer')).locator('td.number')).toHaveText('+1.2')
+  await expect(row(say('maths.gaps.s.first')).locator('td.number')).toHaveText('18')
+  await expect(number('gapCounts').getByRole('rowheader')).toHaveText('10 games')
   await topic(page, 'pick').click()
   await expect(number('ahead').getByRole('rowheader')).toHaveText(`${AHEAD} points`)
   await expect(number('matchups')).toContainText('study')

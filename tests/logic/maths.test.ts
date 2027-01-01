@@ -5,8 +5,11 @@ import { BEHIND } from '../../src/core/blindPick'
 import { MUCH, NEW_CHAMPION, ONE_TRICK, POINTS_PER_GAME, QUARTER, RANGE, WORTH } from '../../src/core/compare'
 import { edgeOf, mergeEdges, PULL_OWN, PULL_PUBLIC, SHARE } from '../../src/core/counters'
 import { CALL, chancesOf, ENOUGH as LANE_ENOUGH, PULL as LANE_PULL, SHOVES, VOLATILE } from '../../src/core/laning'
+import { ANSWER, COUNTS_FROM, DAMAGE_PLAYED, DAMAGE_WORTH, EVEN, LOOKED_UP, TYPICAL, WEAK } from '../../src/core/gaps'
+import { KITS, KIT_NAMES } from '../../src/core/kits'
+import { sourceLabels } from '../../src/core/labels'
 import { FEW_LANES, OWN_WEIGHT } from '../../src/core/laneCounters'
-import { EXAMPLES, FIXED, TOPICS, type Step, type Topic } from '../../src/core/maths'
+import { EXAMPLES, FIXED, GAP_LABELS, TOPICS, type Step, type Topic } from '../../src/core/maths'
 import { estimateOf, HALF_LIFE, NEW_DEDUCTION, PULL, startOf } from '../../src/core/pool'
 import { FEW_IN_ROLE } from '../../src/core/team'
 import { ENOUGH, FEW, TIE } from '../../src/core/types'
@@ -56,6 +59,27 @@ describe('@spec SET-018.S2 every step of an example comes from the functions of 
     expect(out(found.get('pool'))).toBeCloseTo(1 - (1 - out(found.get('single'))) ** POOL, 8)
     const total = found.get('total')!
     expect(out(total)).toBeCloseTo(Object.values(total.in).reduce((all, { v }) => all + Number(v), 0), 6)
+  })
+
+  it('@spec SET-018.S2 POOL-014.S2 POOL-015.S1 gaps: from one answer to the points of two suggestions', () => {
+    const found = steps('gaps')
+    const given = (id: string, key: string) => Number(found.get(id)!.in[key]!.v)
+    // Only together they are enough.
+    expect(given('answer', 'matchup')).toBeLessThan(ANSWER)
+    expect(out(found.get('answer'))).toBeCloseTo(given('answer', 'matchup') + given('answer', 'own'), 8)
+    expect(out(found.get('answer'))).toBeGreaterThanOrEqual(ANSWER)
+    expect(out(found.get('expect'))).toBeGreaterThanOrEqual(EVEN)
+    expect(given('typical', 'pairs')).toBe(TYPICAL.pairs)
+    expect(given('typical', 'share') / given('typical', 'lane')).toBeGreaterThanOrEqual(TYPICAL.times)
+    expect(given('damage', 'share')).toBeGreaterThanOrEqual(DAMAGE_PLAYED)
+    expect(out(found.get('first'))).toBeCloseTo(given('first', 'share') + given('first', 'damage') + given('first', 'labels'), 8)
+    expect(out(found.get('next'))).toBeCloseTo(given('next', 'share') + given('next', 'labels'), 8)
+    expect(out(found.get('open'))).toBeCloseTo(given('first', 'share') + given('next', 'share'), 8)
+    // The labels of the example are those of the app.
+    for (const [name, labels] of Object.entries(GAP_LABELS)) {
+      const kit = KITS.find(({ championId }) => KIT_NAMES.get(championId) === name)
+      expect(sourceLabels(kit), name).toEqual(expect.arrayContaining([...labels]))
+    }
   })
 
   it('bans: the value is the share times both parts, and in the draft the chance times the lead', () => {
@@ -145,7 +169,7 @@ it('@spec SET-018.S8 the lanes say what was tested and did not hold, in both lan
 })
 
 it('@spec SET-018.S5 the champions of the examples are real, the players and numbers are marked as invented in both languages', () => {
-  expect(TOPICS.map((topic) => EXAMPLES[topic]().champion.name)).toEqual(['Ahri', 'Ahri', 'Ahri', 'Yasuo', 'Ahri', 'Darius', 'Jinx', 'Viktor'])
+  expect(TOPICS.map((topic) => EXAMPLES[topic]().champion.name)).toEqual(['Ahri', 'Ahri', 'Ahri', 'Ahri', 'Yasuo', 'Ahri', 'Darius', 'Jinx', 'Viktor'])
   expect(texts(TEXTS.en)['maths.invented']).toContain('invented')
   expect(texts(TEXTS.de)['maths.invented']).toContain('erfunden')
 })
@@ -174,6 +198,14 @@ it('@spec SET-019.S1 every fixed number is the one the app calculates with', () 
   expect(found('blind', 'usual')).toEqual([USUAL])
   expect(found('blind', 'words')).toEqual([LIMITS.blind, LIMITS.wait])
   expect(found('blind', 'behind')).toEqual([BEHIND])
+  expect(found('gaps', 'gapAnswer')).toEqual([ANSWER, EVEN])
+  expect(found('gaps', 'gapCounts')).toEqual([COUNTS_FROM])
+  expect(found('gaps', 'gapPoints')).toEqual([DAMAGE_WORTH, TYPICAL.worth])
+  expect(found('gaps', 'gapDamage')).toEqual([DAMAGE_PLAYED])
+  expect(found('gaps', 'gapTypical')).toEqual([TYPICAL.share, TYPICAL.times, TYPICAL.pairs, TYPICAL.most])
+  expect(found('gaps', 'gapWeak')).toEqual([WEAK])
+  expect(found('gaps', 'gapLoaded')).toEqual([LOOKED_UP])
+  expect(found('gaps', 'listed')).toEqual([100 * SHARE])
   expect(found('bans', 'trick')).toEqual([ONE_TRICK.loses])
   expect(found('bans', 'ramps')).toEqual([...ONE_TRICK.share.map((each) => 100 * each), ...ONE_TRICK.gamesInRole, ...ONE_TRICK.otherGames])
   expect(found('bans', 'mastery')).toEqual([POINTS_PER_GAME])

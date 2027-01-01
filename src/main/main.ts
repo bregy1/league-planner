@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url'
 import { z } from 'zod'
 import { readCode } from '../core/activation'
 import { KITS } from '../core/kits'
-import { QUEUES, ROLES } from '../core/match'
+import { QUEUES, ROLES, type Role } from '../core/match'
 import { REGION_IDS } from '../core/regions'
 import type { Sharing } from '../core/sharing'
 import { FOLDER_ACTIONS, LANGUAGES, OPPONENTS, SCREENS, type Api, type AppState, type DataProblem, type FolderChoice, type Fetching, type FolderResult, type RestoreResult, type SavedFile, type SaveResult } from '../core/types'
@@ -42,6 +42,7 @@ import { createKitLoad } from './kitLoad'
 import { createLaneLoad } from './laneLoad'
 import { createKeyPrompt } from './keyPrompt'
 import { createLanguageNote } from './language'
+import { createGaps, wantedGaps, type GapService } from './gaps'
 import { createLabels, type LabelService } from './labels'
 import {
   closeLog, crashToTell, dismissCrash, forgetCrash, logCall, logCrash, logError, logFile, logGone, logPageError, logScreen, logStep,
@@ -178,7 +179,7 @@ const ENTERS = new Set<keyof Api>([
 ])
 
 /** What the screens can ask of the core. */
-type Core = Service & Omit<SharingService, 'sharing'> & EntryService & StrengthService & TeamService & ComparisonService & FixtureService & PreparationService & RealityService & LabelService & SynergyService & AskService & Pick<ResultLoad, 'getResults' | 'lookNow'> & { answerForOthers: ShareRequests['answer']; exchangeNow(): Promise<void>; entered(): void; comesToFront(): void; showing: Refresh['show']; counts(): Promise<Stored>; sharing(): Sharing | null; fetching(): Promise<Fetching | null> }
+type Core = Service & Omit<SharingService, 'sharing'> & EntryService & StrengthService & GapService & TeamService & ComparisonService & FixtureService & PreparationService & RealityService & LabelService & SynergyService & AskService & Pick<ResultLoad, 'getResults' | 'lookNow'> & { answerForOthers: ShareRequests['answer']; exchangeNow(): Promise<void>; entered(): void; comesToFront(): void; showing: Refresh['show']; counts(): Promise<Stored>; sharing(): Sharing | null; fetching(): Promise<Fetching | null> }
 
 /** Everything that works with the data in one folder. */
 interface OpenData {
@@ -287,8 +288,9 @@ function start() {
     const store = withLog(opened.store)
     const wanted = (strength: Parameters<typeof wantedCounters>[1]) => wantedCounters(store, strength, clock.now())
     const partners = (strength: Parameters<typeof allPartners>[1]) => allPartners(store, strength, clock.now())
+    const gaps = (role: Role, strength: Parameters<typeof wantedCounters>[1]) => wantedGaps(store, KITS, role, strength, clock.now())
     const patchOver = (patch: string) => keepPairs(store, KITS, patch, clock.now())
-    const counterLoad = createCounterLoad({ store, opgg, lolalytics, clock, wanted, partners, patchOver, changed: changedOften })
+    const counterLoad = createCounterLoad({ store, opgg, lolalytics, clock, wanted, gaps, partners, patchOver, changed: changedOften })
     // Started after each own update, and it waits while one runs. spec: SCOUT-006
     const finished = () => {
       counterLoad.start()
@@ -395,7 +397,7 @@ function start() {
       const now = sharing.sharing()
       return now && { ...now, progress: shareMatches.progress(), waitsSince: requests.ownWaitsSince(), forOthers: requests.page() }
     }
-    const service = { fetching, ...own, update, ...sharing, sharing: howSharing, answerForOthers: requests.answer, enterCode, exchangeNow, ...entries, entered: exchange.entered, comesToFront: exchange.tick, showing, ...strengths, ...teams, ...matches, ...createPreparation({ store, clock }), ...reality, ...labels, ...ask, ...createSynergies({ store, counterLoad, teamLoad, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
+    const service = { fetching, ...own, update, ...sharing, sharing: howSharing, answerForOthers: requests.answer, enterCode, exchangeNow, ...entries, entered: exchange.entered, comesToFront: exchange.tick, showing, ...strengths, ...createGaps({ store, counterLoad, select: own.select, clock, shipped: KITS }), ...teams, ...matches, ...createPreparation({ store, clock }), ...reality, ...labels, ...ask, ...createSynergies({ store, counterLoad, teamLoad, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
     // spec: DRAFT-016 — the damage of the matches that were stored before is counted in small steps, so that nothing waits.
     let counting: NodeJS.Timeout | undefined
     function countDamage(failedBefore = false): void {
@@ -809,6 +811,7 @@ function start() {
   handleData('getChampion', z.tuple([filters, positive, opponents, positive, profileInputs.of]), (service, ...input) => service.getChampion(...input))
   handleData('getProfile', profileInputs.getProfile, (service, ...input) => service.getProfile(...input))
   handleData('getPool', nothing, (service) => service.getPool())
+  handleData('getGaps', poolInputs.getGaps, (service, role) => service.getGaps(role))
   handleData('getChampions', nothing, (service) => service.getChampions())
   handleData('getPlayedIn', nothing, (service) => service.getPlayedIn())
   handleData('rateChampion', poolInputs.rateChampion, (service, ...input) => service.rateChampion(...input))

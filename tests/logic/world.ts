@@ -8,6 +8,7 @@ import { openStore } from '../../src/data/store'
 import { createCounterLoad, PAUSE } from '../../src/main/counterLoad'
 import { createCodeStore } from '../../src/main/codeStore'
 import { createExchange } from '../../src/main/exchange'
+import { createGaps, wantedGaps } from '../../src/main/gaps'
 import { createKeyStore, type Cipher } from '../../src/main/keyStore'
 import { createKillLoad } from '../../src/main/killLoad'
 import { createKitLoad } from '../../src/main/kitLoad'
@@ -131,6 +132,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
       ...{ store, clock, changed, opgg },
       lolalytics: createLolalytics(guarded, 'Planner/1.0'),
       wanted: (strength) => wantedCounters(store, strength, clock.now()),
+      gaps: (role, strength) => wantedGaps(store, shipped, role, strength, clock.now()),
       partners: (strength) => allPartners(store, strength, clock.now()),
       patchOver: (patch) => keepPairs(store, shipped, patch, clock.now()),
     })
@@ -193,6 +195,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
       changed,
     })
     const strengths = createStrengths({ store, riot: client, killLoad, select: service.select, clock })
+    const gaps = createGaps({ store, counterLoad, select: service.select, clock, shipped })
     const refresh = createRefresh({ store, sync, teamLoad, exchange: { tick: () => world.exchange.tick() }, clock })
     const codes = createCodeStore(join(folder, 'activation.bin'), cipher)
     const sharing = createSharing({ store, codes, connect: (access) => world.connect(access), clock, version: '1.2.3', adopt: service.adoptAccounts, changed })
@@ -200,7 +203,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
     const requests = createShareRequests({ store, riot: client, sync, teamLoad, clock, isOn: sharing.isOn, changed, hasNews: loaded })
     const shareMatches = createShareMatches({ store, clock, requests, changed })
     const exchange = createExchange({ sharing, parts: [shareMatches.names, entries, shareMatches], clock, isUsed: () => world.used, isAnybodyNew: shareMatches.isAnybodyNew, agreed: requests, changed })
-    return { store, sharing, requests, entries, shareMatches, exchange, refresh, sync, service, strengths, synergies, counterLoad, teamLoad, kitLoad, laneLoad, pastLoad, normalLoad, killLoad, riotClient: client }
+    return { store, sharing, requests, entries, shareMatches, exchange, refresh, sync, service, strengths, gaps, synergies, counterLoad, teamLoad, kitLoad, laneLoad, pastLoad, normalLoad, killLoad, riotClient: client }
   }
 
   const world = {

@@ -91,6 +91,8 @@ async function pages(): Promise<unknown> {
   for (const [name, read] of Object.entries(reads)) answers[name] = await read()
   // spec: STAT-039 — a service of its own, for the same accounts.
   answers.strengths = await each(filters, (filter) => world.strengths.getStrengths(filter, null))
+  // spec: POOL-014 — and so is this one.
+  answers.gaps = await each(ROLES, (role) => world.gaps.getGaps(role))
   // Older games weigh less, and the clock of the test goes on, so the last digits move.
   const steady = (key: string, value: unknown) =>
     TIMES.has(key) ? undefined : typeof value === 'number' && !Number.isInteger(value) ? Number(value.toFixed(3)) : value

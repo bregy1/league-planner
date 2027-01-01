@@ -30,13 +30,30 @@ export const SNOWBALL: ReadonlySet<number> = new Set([
   895, 555, 11, 23, 120, 28, 203, 105, // Nilah, Pyke, Master Yi, Tryndamere, Hecarim, Evelynn, Kindred, Fizz
 ])
 
+/**
+ * Champions that stop somebody who jumps at them or their carry, by champion. Riot's words say nothing about it, so the app
+ * proposes these, by what their kits do. spec: SCOUT-053.S1
+ */
+export const ANTI_DIVE: ReadonlySet<number> = new Set([
+  711, 127, 90, 34, 134, 163, 268, 45, // Vex, Lissandra, Malzahar, Anivia, Syndra, Taliyah, Azir, Veigar
+  69, 3, 78, 79, 98, 57, 498, 67, // Cassiopeia, Galio, Poppy, Gragas, Shen, Maokai, Xayah, Vayne
+  40, 117, 902, 412, 12, 201, 44, 888, // Janna, Lulu, Milio, Thresh, Alistar, Braum, Taric, Renata Glasc
+  223, 26, 25, // Tahm Kench, Zilean, Morgana
+])
+
+/** What Riot's words leave out. It stands beside them, so that an update of the source does not take it away. spec: SCOUT-053.S2 */
+const LEFT_OUT: Record<number, string[]> = {
+  950: ['burst'], // Naafiri
+  143: ['area'], // Zyra
+}
+
 /** The labels that come with the app. Each has a name and a meaning in the texts. */
-export const BUILT_IN: readonly string[] = [...ONE_OF.flat(), ...TRAITS, ...Object.keys(TAGS), 'snowball']
+export const BUILT_IN: readonly string[] = [...ONE_OF.flat(), ...TRAITS, ...Object.keys(TAGS), 'snowball', 'antidive']
 
 /** What the source says, with the corrections of the traits. Null: nothing. spec: SCOUT-038.S1, SCOUT-038.S5 */
 export function sourceLabels(kit: Kit | undefined, championId = kit?.championId): string[] | null {
   // The proposals of the app stand there also before the source said anything.
-  const proposed = championId !== undefined && SNOWBALL.has(championId) ? ['snowball'] : []
+  const proposed = championId === undefined ? [] : [...(SNOWBALL.has(championId) ? ['snowball'] : []), ...(ANTI_DIVE.has(championId) ? ['antidive'] : [])]
   if (!kit) return proposed.length > 0 ? proposed : null
   return [
     ...proposed,
@@ -44,7 +61,7 @@ export function sourceLabels(kit: Kit | undefined, championId = kit?.championId)
     ...(kit.damageKind ? [`damage-${kit.damageKind}`] : []),
     kit.ranged ? 'ranged' : 'melee',
     ...(traitsOf(kit) ?? []),
-    ...Object.entries(TAGS).flatMap(([label, words]) => (words.some((word) => kit.tags.includes(word)) ? [label] : [])),
+    ...Object.entries(TAGS).flatMap(([label, words]) => (words.some((word) => kit.tags.includes(word)) || LEFT_OUT[kit.championId]?.includes(label) ? [label] : [])),
   ]
 }
 
