@@ -50,6 +50,8 @@ export function Bars({ game, me, chosen, onChoose, attempt, locale }: Props) {
     const n = of(player)
     const left = isOff(player)
     const isMe = player === me
+    // The number stands behind the mark when that is further out.
+    const behind = isMe && mark !== null && n !== null && mark > n ? `${(LONGEST * (mark - Math.max(0, n))) / most}%` : undefined
     return (
       <button
         key={player.number}
@@ -68,7 +70,7 @@ export function Bars({ game, me, chosen, onChoose, attempt, locale }: Props) {
         <span className="said">{t(player.side === me.side ? 'game.own' : 'game.enemy')}</span>
         <span className="gd-track">
           {!left && n !== null && <i style={{ width: width(n) }} />}
-          {left ? <small>{t('game.left')}</small> : <span className="mono">{show(n)}</span>}
+          {left ? <small>{t('game.left')}</small> : <span className="mono" style={{ marginInlineStart: behind }}>{show(n)}</span>}
           {isMe && mark !== null && <i className="gd-usual" style={{ insetInlineStart: width(mark) }} />}
         </span>
       </button>

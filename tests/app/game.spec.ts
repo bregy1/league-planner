@@ -168,6 +168,14 @@ test('@spec GAME-003.S1 GAME-003.S2 GAME-003.S3 GAME-003.S4 GAME-003.S5 GAME-004
   await expect(button(page, 'game.form.minute')).toHaveCount(0)
   await button(page, 'game.older').click()
   await expect(graph(page).getByRole('heading')).toHaveText(say('game.value.kp'))
+  // The newest one is among the others of this game, so here it is less than usual: the mark stands before the number.
+  await value(page, 'game.value.gold').click()
+  // The bar slides to its length.
+  await expect(async () => {
+    const [line, number] = await Promise.all([mine(page).locator('.gd-usual').boundingBox(), mine(page).locator('.gd-track .mono').boundingBox()])
+    expect(number!.x).toBeGreaterThan(line!.x + line!.width)
+  }).toPass({ timeout: 3_000 })
+  await value(page, 'game.value.kp').click()
   await expect(graph(page).locator('.gd-lane')).toHaveCount(5)
   await showGerman(page)
   await page.locator('.games.recent tbody tr').first().click()
