@@ -26,6 +26,7 @@
 | `request` | account | asked when and by whom, taken by whom and until when, done when | read, add, change the values but not the key |
 | `history` | counter | earlier versions, with who and when | read |
 | `entry` | kind, key | everything entered by hand, one row for each thing that is changed as a whole: value, when it was made, deleted since; version | read, add, change the values but not the key; a pool only its own player |
+| `writer` | ID of the match | who writes it, since when they were last heard of, and who was overtaken since | read, and say what it wants: take, take over, still here, leave |
 
 - **Who, when and `changed` are set by a trigger,** from `session_user`, the clock of the database and the number of the running transaction. Codes have no right to write these columns. What a look at Riot finds (level, icon, ranks, mastery, how far back the matches are listed, or that nobody has this name) changes together and only with a newer look. The Riot ID has a time of its own, so that a new name is known to all before the next whole look; one that somebody typed never takes the place of one that Riot said. "Last looked at" is sent as an age and counted back from the clock of the database, never later than now and never earlier than what is there, because a PC with a wrong clock could mark an account as fresh for ever.
 - `history` is filled by a second trigger that runs with the rights of the owner. Of an account it keeps a version only when its name or a peak changes; otherwise it would outgrow the matches.
@@ -52,6 +53,20 @@ Before a step that asks Riot, the app takes what the others have, if the last ex
 - A copy that cannot be read is noted, and the next app that has the match gives a second one. The first copy that can be read counts.
 - Every login gives up on a lock after five seconds, and the app tries again at the next exchange.
 
+**The whole exchange** comes at the start, after a load, with "Update" and every ten minutes while somebody uses the app. What was entered by hand does not wait for it:
+
+### The short look
+
+It takes and gives only what is entered by hand, with the live match and who writes which match (TEAM-008, TEAM-011).
+
+- **When:** every 15 seconds while the app is in front and was used in the last 15 minutes, every 2 seconds while a match or a draft preparation is open in front. For the live match that goes on without mouse and keyboard, for at most 3 hours. In the background it asks nothing.
+- **What was entered here** goes with a look 5 seconds after the last change, 1 second after it while a match or a preparation is open, and at the latest 10 seconds after the first, also when the app is in the background by then. Only such a look compares everything that stands here.
+- **A look that finds nothing is two small statements:** the place together with everybody who writes, and the rows of `entry` from the last place on. Nothing is stored then.
+- **One connection stays open** while looks follow each other, and closes 25 seconds after the last one. Whether app, tables and code fit together is asked when it opens, and again after ten minutes.
+- **A look and a whole exchange never run at the same time.** The exchange waits for the look, closes its connection, and does what it would have done. While a long one runs, such as the first of an app with many matches, nobody sees the draft of the others move.
+- **After a fault** the next look comes after 5 and 15 seconds, then 1, 2, 5 and 10 minutes. "Update" and "Write myself" ask at once. When a look comes through again, a whole exchange that had failed follows at once.
+- It shows no sign, and "last exchange" in the settings stays the one of the whole exchange.
+
 **Requests:** taking one is a single change, "mine for ten minutes", which the database refuses while somebody else has it; only whoever has it can say that it is done. Whoever works on it renews that; if the app is closed, it is free again after ten minutes. So two apps never load the same account (TEAM-006.S3).
 
 - A request says what is wanted beside a new look: **every match of the season**, and **the course of each** (gold at 15 minutes), which is loaded for own accounts only. An open request is never made smaller, and its time stays. An app reads the oldest 500 open ones of each person, so that nobody fills the list for all.
@@ -76,10 +91,14 @@ One row of `entry` for each thing that is changed as a whole. `key` is the ID th
 | `pool` | ID of the player `/` champion | status, role, rating, goal, in the plan since |
 | `label` | champion `/` label | yes, no, or taken back |
 | `ownLabel`, `rule`, `check` | its ID | as stored |
+| `live` | always `live` | ID of the match that is live. Deleted: none is |
 
 - **What changed here** is found by comparing: beside each thing the app keeps what it last knew of the shared one. What differs was changed here, at the time its row says; what is gone was deleted here, at the time noted beside it when it was deleted. What the app fills into a match from Riot is no change by hand and keeps the time of the last one (TEAM-007.S11). So no place in the app that writes has to know about sharing. What both knew is forgotten, and everything compared anew, when the database or the player of the code is another one.
 - **The last change counts:** a change is sent with its age, and the database counts back from its own clock. A trigger refuses one that is older than what is there and keeps it in `history`. The app then takes the newer one and tells its player once who overtook them. With a change goes the version it was made on: on the newest one it is always accepted, so that a clock that jumps loses nothing.
 - **Take before give:** what came is stored, except where something was changed here as well. That is given next, and the database says which of both is newer. How far the app has read is noted only when nothing of it is left over.
+- **The history** keeps the version before when somebody else wrote it, or when it is older than five minutes. So what one person enters one after the other is one change (A-376), and a draft that is sent with every champion does not fill the storage.
+- **A note** that was written without knowing the newest one is given back. The app puts both together by their place in the text, as for a form that stands open, and sends that (TEAM-008.S7).
+- **The live match** is closed for all by whoever set it live or writes it. Somebody else closes it only on their own PC: the app then knows that it is still live for the others, and says nothing to them (TEAM-008.S5).
 - **Deleted** is a time in the row, and the row stays. Bringing back clears it. The 30 days begin when the database hears of it; after them no app offers it any more. What goes with a team (players, notes, whose match it was) is not deleted with it and comes back with it. What was written here about a team that somebody else deleted meanwhile is given before the team goes here. The own team cannot be deleted.
 - **A form or a note that stands open** is stored together with what stood there when it was opened. Only what differs from that was changed here and goes on top of what is stored now: in a team field by field and account by account, in a note by place in the text (TEAM-007.S10). Both texts together may be twice as long as one alone; what would be longer still is not stored, and the page says so. The app remembers until it closes which ID a team or a player had before they got the shared one, because what stands open still says that.
 - **There is one own team,** and the database refuses a second one.
@@ -88,9 +107,34 @@ One row of `entry` for each thing that is changed as a whole. `key` is the ID th
 - **The code of somebody else:** when an app was used for another player before (a code for nobody in between changes nothing), or has accounts and none of them is one of this player, it asks first (TEAM-003.S6). With "Yes" the champions that are in its pool only because the player before shared them are taken out.
 - **"Me"** is set in every app by its code, with the accounts that the player has in the shared team today. The accounts of this player are the own accounts of that app (TEAM-007.S8), without those that another player of the team has.
 
+## Who writes a match
+
+One row of `writer` for each match. The app only says what it wants, and a trigger makes of it who writes, with the clock of the database:
+
+| Wish | When | What happens |
+|---|---|---|
+| take | the first thing is entered by hand | it writes when nobody does, or when whoever did was not heard of for 60 seconds |
+| take over | "Write myself" | it writes, whoever did before |
+| still here | every 10 seconds while the match is open there | the time is renewed, if it still writes |
+| leave | the match is left | nobody writes |
+
+- **Opening a match takes nothing,** and neither does a change in the list of the matches or what comes from Riot.
+- **A match is changed only by whoever writes it.** The trigger of `entry` refuses a change of anybody else, keeps it in `history`, and says who writes. The app then takes what is there and tells its player once (A-377). While nobody writes, the last change counts as for everything else.
+- **Somebody who was overtaken** is remembered in the row until they write again. Without knowing the newest version they cannot change the match, also when nobody writes it any more. So what was entered offline never replaces what came after the takeover (TEAM-008.S6).
+- **Before an app that was cut off asks to write,** it gives what was entered meanwhile. So that is judged as what it is: entered without knowing what the others did.
+- **Without a connection** "Write myself" opens the match only on the own PC. Once the connection is back, the app asks to take it, not to take it over (A-378).
+- **What the app finds at Riot** for a match that somebody else writes is filled in by the app of whoever writes, or here once nobody does (A-379).
+
 ## What the free plan allows
 
-1 GB, 100 compute hours (400 at the smallest size) and 5 GB download a month*. About 75 MB for 15,000 matches, by what ADR-0008 measured and an estimate for the kills. An evening of five hours costs about five hours, however many apps are open, because the database never falls asleep between them; every ten minutes or every two makes no difference, and neither does an exchange soon after something was entered by hand (TEAM-011.S5). The danger is one app that stays in front day and night, so 15 minutes without mouse and keyboard count as being in the background (TEAM-011).
+1 GB, 100 compute hours (400 at the smallest size) and 5 GB download a month*. About 75 MB for 15,000 matches, by what ADR-0008 measured and an estimate for the kills. An evening of five hours costs about five hours, however many apps are open, because the database never falls asleep between them; how often they ask makes no difference then. The danger is one app that stays in front day and night, so 15 minutes without mouse and keyboard count as being in the background (TEAM-011).
+
+**What the short look costs:**
+
+- **Hours:** the database falls asleep five minutes after the last statement*. With a look every 15 seconds it is awake as long as anybody has the app in front and uses it. With an exchange every ten minutes, one app alone let it sleep half of that time. 400 hours a month are 13 a day, with the hours of several people at the same time counted once. Five people who use the app two hours a day each, one after the other, need 300.
+- **A live match** without mouse and keyboard adds at most 3 hours.
+- **Download:** a look that finds nothing brings less than 1 kB (estimated, not measured). Every 2 seconds that is under 2 MB an hour for each app, every 15 seconds under 0.25 MB. Five apps with a match open for five hours need about 45 MB; 30 such evenings would be 1.4 of the 5 GB.
+- **A change in a draft** brings the whole match once to everybody who watches: a few kB, and about 30 kB for the longest. A draft of 20 entries with four who watch is about 0.5 MB.
 
 ## What a code could still do in the wrong hands
 
@@ -105,4 +149,5 @@ The repair: block the code, and bring back what it deleted. If that is not enoug
 1. A code made by the function gets through Neon's web driver.
 2. Each refusal of TEAM-013, with a real code, among them locking a table and large objects.
 3. Blocking: an open connection can do nothing within a minute.
-4. Hours of the database on an evening with five apps, simulated.
+4. Hours and download of the database on an evening with five apps and a match open, simulated. The numbers of the short look above are estimates until then.
+5. The short look over Neon's web driver: one connection that stays, also after the PC was asleep.
