@@ -535,7 +535,7 @@ function start() {
   handleData('stopNormals', z.tuple([profileInputs.of]), (service, of) => service.stopNormals(of))
   handleData('getStrengths', strengthInputs.ofPage, (service, ...input) => service.getStrengths(...input))
   handleData('loadKills', strengthInputs.ofPage, (service, ...input) => service.loadKills(...input))
-  handleData('stopKills', nothing, (service) => service.stopKills())
+  handleData('stopKills', strengthInputs.ofPage, (service, ...input) => service.stopKills(...input))
   handleData('getTeamStrengths', strengthInputs.getTeamStrengths, (service, ...input) => service.getTeamStrengths(...input))
   handleData('getChampion', z.tuple([filters, positive, opponents, positive, profileInputs.of]), (service, ...input) => service.getChampion(...input))
   handleData('getProfile', profileInputs.getProfile, (service, ...input) => service.getProfile(...input))

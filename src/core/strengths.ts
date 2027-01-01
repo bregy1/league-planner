@@ -584,12 +584,16 @@ export interface KillsState extends DeathsCompared {
   /** Of how many games the kills are known, and how many there are. */
   games: number
   of: number
+  /** The stored courses that are still to be looked through. spec: STAT-044.S9 */
+  unread: number
+  /** Without a course that says anything, now and later: Riot has none, or they are older than a year. spec: STAT-044.S7 */
+  gone: number
   /** What Riot can still be asked for: how many games, and how long that takes, in milliseconds. */
   offer: { games: number; ms: number } | null
   /** What was asked for and is not there yet, of these games. */
   loading: {
     left: number
-    /** `waiting`: something more important is loaded first. `failed`: Riot did not answer, and a click tries it again. */
+    /** `waiting`: something more important is loaded first, or it has not begun yet. `failed`: Riot did not answer, and a click tries it again. */
     state: 'loading' | 'waiting' | 'failed'
     doneAt: number | null
   } | null
@@ -607,7 +611,8 @@ interface Choices {
 
 /** What the page Strengths shows. spec: STAT-039 */
 export type StrengthsPage =
-  | (Empty & Pick<Choices, 'roles' | 'byQueue'>)
+  /** `noOpponent`: games match the filters, but there is nobody to compare them with. spec: STAT-039.S6 */
+  | ({ kind: 'empty'; reason: Empty['reason'] | 'noOpponent' } & Pick<Choices, 'roles' | 'byQueue'>)
   | (Choices & {
       kind: 'numbers'
       /** How many ticked accounts are counted together. */

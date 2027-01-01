@@ -170,6 +170,8 @@
   "stat.empty.notLoaded": "The last update could not load any game. The status bar below says why. {{progress}}",
   "stat.empty.filtered.title": "No game matches the filters",
   "stat.empty.filtered": "The ticked accounts have games, but none that matches the filters above. A new season starts without games.",
+  "stat.empty.noOpponent.title": "Nobody to compare with",
+  "stat.empty.noOpponent": "There are games with these filters, but none that can be compared with a lane opponent.",
   "stat.empty.showAll": "Show all games",
   "champion.average": "my average",
   "champion.average_profile": "average",

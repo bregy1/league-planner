@@ -109,9 +109,10 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **nothing stands out:** a sentence with the lowest measure in place of the call
   - **fewer than 40 games in the role:** how many are missing, with a button for all stored games and one for another role, each only with 40 games or more there; the numbers stand in the tables, without a verdict
   - **stored games still to go through:** "10 of 25 games as Mid" and how many are left; before the first one only that sentence; the numbers grow by themselves (STAT-040.S10)
-  - **kills not loaded:** how many games have them, and a button with the number of games and the time it takes; while it runs "120 of 300", the time that is left and "Stop"; "no answer from Riot" with "Try again"; that a valid key is needed; of how many games Riot no longer has the course
+  - **kills not loaded:** how many games have them, and a button with the number of games and the time it takes; while it runs "120 of 300", the time that is left and "Stop"; "no answer from Riot" with "Try again" only after a failure, and "other games come first" while it waits; that a valid key is needed; how many stored games are still being counted, and how many have no usable course. "Stop" ends only what this page asked for
   - **several accounts:** the mark "Combined, 3 accounts" on each box
   - **a team:** on SCR-teams, between the head of the open team and the cards: a line with what more than one player is behind in, and one table with a row for each role, a column for each measure and "Work on first" ("Weak spot" for an enemy team), which stands below the name when there is no room for it. A name opens the strengths of this player. "Strengths" opens and closes it, and it stays open for the next team
+  - **nobody to compare with:** there are games with these filters, but none with a lane opponent; no button, because showing all games changes nothing
   - **empty, loading, offline:** as on SCR-overview
 
 ### SCR-champion Champion

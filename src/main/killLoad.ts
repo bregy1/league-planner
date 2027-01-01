@@ -37,6 +37,8 @@ interface Run {
 export function createKillLoad({ store, riot, sync, teamLoad, normalLoad, clock, changed }: Parts) {
   let run: Run | undefined
   let done: Promise<void> = Promise.resolve()
+  /** The last run ended although something was left. */
+  let failed = false
   /** spec: SET-024.S2 — no further match is begun. */
   let held = false
   // spec: SET-015
@@ -90,7 +92,7 @@ export function createKillLoad({ store, riot, sync, teamLoad, normalLoad, clock,
 
   async function work(current: Run): Promise<'done' | 'gaveUp'> {
     const { signal } = current.stop
-    await store.strengths.dropKills(clock.now(), clock.now() - KILLS_KEPT)
+    await store.strengths.dropKills(clock.now(), { before: clock.now() - KILLS_KEPT })
     for (;;) {
       signal.throwIfAborted()
       const wanted = await store.strengths.wantedKills()
@@ -128,6 +130,7 @@ export function createKillLoad({ store, riot, sync, teamLoad, normalLoad, clock,
     }
     const current: Run = { stop: new AbortController(), wake: new AbortController(), tried: new Set(), faults: 0 }
     run = current
+    failed = false
     done = work(current)
       .catch((error: unknown) => {
         if (current.stop.signal.aborted) return 'stopped' as const
@@ -137,6 +140,7 @@ export function createKillLoad({ store, riot, sync, teamLoad, normalLoad, clock,
       .then((how) => {
         loadLog.end(how)
         run = undefined
+        failed = how === 'gaveUp'
         if (how !== 'stopped') changed()
       })
   }
@@ -167,9 +171,9 @@ export function createKillLoad({ store, riot, sync, teamLoad, normalLoad, clock,
       changed()
     },
 
-    /** What is loaded stays, and the rest can be asked for again. spec: STAT-044.S6 */
-    async cancel(): Promise<void> {
-      await store.strengths.dropKills(clock.now())
+    /** What is loaded stays, and the rest of these can be asked for again. spec: STAT-044.S6 */
+    async cancel(matchIds: string[]): Promise<void> {
+      await store.strengths.dropKills(clock.now(), { matchIds })
       run?.wake.abort()
       changed()
     },
@@ -178,9 +182,10 @@ export function createKillLoad({ store, riot, sync, teamLoad, normalLoad, clock,
 
     /** How it goes for everything that was asked for. */
     async state(): Promise<{ state: 'loading' | 'waiting' | 'failed'; doneAt: number | null }> {
-      if (!run || !riot.canAsk()) return { state: 'failed', doneAt: null }
-      // Nobody knows when the others are finished.
+      if (!riot.canAsk()) return { state: 'failed', doneAt: null }
+      // Nobody knows when the others are finished. After a start it begins only when they are. spec: STAT-044.S10
       if (isWaiting()) return { state: 'waiting', doneAt: null }
+      if (!run) return { state: failed ? 'failed' : 'waiting', doneAt: null }
       const wanted = await store.strengths.wantedKills()
       return { state: 'loading', doneAt: clock.now() + timeFor(wanted.map(({ riotId }) => riotId)) }
     },

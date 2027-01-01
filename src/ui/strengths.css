@@ -479,9 +479,6 @@ i.dot {
   font-weight: 600;
   color: var(--ink-dim);
 }
-.against .middle {
-  text-align: center;
-}
 .against td.diverge {
   position: relative;
   padding: 0;
@@ -513,6 +510,10 @@ i.dot {
 }
 .compared .matrix {
   min-width: 672px;
+}
+/* Where the names and the headings meet, both stay. */
+.strengths .scroll thead > tr > :first-child {
+  z-index: 2;
 }
 .matrix col.champ {
   width: 138px;

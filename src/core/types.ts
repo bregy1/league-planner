@@ -733,7 +733,7 @@ export interface Api {
   /** Asks Riot for the kills of the games of that page, as far as it may still have them. Goes on where it stopped. spec: STAT-044 */
   loadKills(filters: Filters, of?: ProfileChoice): Promise<void>
   /** What is loaded stays. spec: STAT-044.S6 */
-  stopKills(): Promise<void>
+  stopKills(filters: Filters, of?: ProfileChoice): Promise<void>
   /** `OWN_TEAM` stands for the ID of the own team. `lineup`: as in `getAnalysis`. Null: the team does not exist any more. spec: SCOUT-050 */
   getTeamStrengths(teamId: string, lineup: string[]): Promise<TeamStrengths | null>
   /** spec: STAT-032 — of the ticked accounts, or of this player. */

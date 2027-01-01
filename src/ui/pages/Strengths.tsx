@@ -127,7 +127,7 @@ export function Strengths({ profile, onCounter, ...page }: Props) {
             jungle={numbers.role === 'JUNGLE'}
             {...{ mark, locale }}
             onLoad={() => void window.api.loadKills(ofPage, profile?.of)}
-            onStop={() => void window.api.stopKills()}
+            onStop={() => void window.api.stopKills(ofPage, profile?.of)}
           />
         </div>
       )}

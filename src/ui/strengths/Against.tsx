@@ -56,10 +56,8 @@ export function Against({ against: { winRate, met, worst, best }, title, words, 
             <tr>
               <SortHeading {...by} column="name" text={t('strengths.against.vs')} rising />
               <SortHeading {...by} column="record" text={t('strengths.against.record')} className="number" />
-              <th scope="col" className="middle">
-                {winRate !== null && words.average(t('stat.value.winRate', { n: decimal(locale, winRate, 0) }))}
-              </th>
-              <SortHeading {...by} column="points" text={t('strengths.against.points')} className="number" />
+              {/* Of the bars and of their numbers. */}
+              <SortHeading {...by} column="points" text={words.average(t('stat.value.winRate', { n: decimal(locale, winRate!, 0) }))} className="number" colSpan={2} />
               <SortHeading {...by} column="gold" text={t('strengths.against.gold')} meaning={t('strengths.against.gold.meaning')} className="number" />
             </tr>
           </thead>

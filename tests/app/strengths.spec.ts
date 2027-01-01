@@ -1,7 +1,7 @@
 // The page Strengths: for me, and for a player of a team. spec: STAT-039 to STAT-044
 import Database from 'better-sqlite3'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
-import type { FakeRiot } from '../fakeRiot'
+import { ALL_CHAMPIONS, type FakeRiot } from '../fakeRiot'
 import { dataFile, launch } from './helpers'
 import { laneGames, lanes } from './laneSeed'
 import { withGames } from './seed'
@@ -131,6 +131,12 @@ test('@spec STAT-040.S6 STAT-040.S7 STAT-040.S9 STAT-041.S1 STAT-041.S2 STAT-043
   const solo = first.getByRole('listitem').filter({ hasText: 'Solo kills' })
   if (await solo.count()) await expect(solo).toContainText(say('strengths.usual'))
 
+  // The large one has its number of games, and what changed: of deaths, more of them is a plus there as well.
+  const size = (call: Locator) => call.evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize))
+  await expect(first.locator('.largest')).toContainText('152 games')
+  for (const i of [1, 2]) expect(await size(calls.nth(i))).toBeLessThan(await size(calls.first()))
+  await expect(first.getByRole('listitem').filter({ has: page.getByRole('button', { name: /^Deaths: / }) })).toContainText(/Last 30 \+\d\.\d, before \+\d\.\d: no clear change/)
+
   // From the call to its row, by keyboard.
   await deaths.focus()
   await page.keyboard.press('Enter')
@@ -191,6 +197,20 @@ test('@spec STAT-042.S1 STAT-042.S2 STAT-042.S3 who the player struggles against
   const syndra = against.getByRole('row').filter({ hasText: 'Syndra' })
   await expect(syndra).toContainText(/0–24-30-1'820/)
   await expect(against).toContainText(say('strengths.against.best'))
+
+  // Each of the two lists is sorted by what was pressed, and the third click brings the order of the page back. spec: SET-013.S1
+  const best = against.locator('tbody').nth(1).getByRole('button')
+  const order = await best.allTextContents()
+  expect(order.length).toBeGreaterThan(1)
+  const byName = order.toSorted((a, b) => a.localeCompare(b))
+  const vs = against.getByRole('button', { name: say('strengths.against.vs'), exact: true })
+  await vs.click()
+  await expect(best).toHaveText(byName)
+  await vs.click()
+  await expect(best).toHaveText(byName.toReversed())
+  await expect(against.locator('tbody').first()).toContainText('Syndra')
+  await vs.click()
+  await expect(best).toHaveText(order)
   await syndra.getByRole('button', { name: 'Syndra' }).focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { level: 1, name: say('nav.counter') })).toBeVisible()
@@ -211,6 +231,19 @@ test('@spec STAT-015.S2 STAT-015.S3 STAT-015.S4 STAT-043.S2 STAT-043.S3 STAT-043
   await expect(ahri.getByText(say('strengths.verdict.weakness'), { exact: true }).first()).toBeAttached()
   await expect(ahri).toContainText('▼')
   await expect(compared.getByRole('row').nth(1)).toContainText(/All\s*152/)
+
+  // Sorted by what was pressed, with all games first. spec: SET-013.S1
+  const names = compared.locator('tbody tr:not(.all) th')
+  const before = await names.allTextContents()
+  expect(before).toEqual(['Ahri', 'Viktor', 'Sylas', 'Nunu & Willump'])
+  await compared.getByRole('button', { name: say('strengths.cs10.short'), exact: true }).click()
+  await expect(names.first()).toHaveText('Sylas')
+  await expect(compared.locator('.sums')).toContainText('CS at 10')
+  await expect(compared.getByRole('row').nth(1)).toContainText('All')
+  await compared.getByRole('button', { name: say('strengths.cs10.short'), exact: true }).click()
+  await expect(names.last()).toHaveText('Sylas')
+  await compared.getByRole('button', { name: say('stat.games'), exact: true }).click()
+  await expect(names).toHaveText(before)
 
   // In a narrow place the table moves sideways below the names.
   const moved = await compared.evaluate((section) => {
@@ -269,7 +302,7 @@ test('@spec STAT-044.S5 STAT-044.S6 STAT-044.S7 the kills of older games are loa
   const ask = killed.getByRole('button')
   await expect(ask).toHaveText('Ask Riot for 12 games')
   await expect(killed).toContainText(/About 1 min, once/)
-  await expect(killed).toContainText('Riot no longer has the course of 3 games.')
+  await expect(killed).toContainText('3 games have no usable course.')
 
   // Riot does not answer.
   riot.fault = (_host, path) => (path.endsWith('/timeline') ? { status: 503 } : undefined)
@@ -335,20 +368,65 @@ test('@spec STAT-039.S3 STAT-037.S8 several accounts carry the mark in every box
   await stop()
 })
 
-test('@spec STAT-040.S10 stored games that are still to be gone through are counted, and the numbers grow by themselves', async () => {
-  const first = await withGames([...laneGames(260, { minutes: 20 }), ...laneGames(1)])
-  await first.stop({ keepRiot: true })
-  // As a data file from before the page was there.
-  const db = new Database(dataFile(first.folder))
-  db.exec('delete from match_measure; update match set measured = 0')
+/** In the data file of a running app. */
+function change(folder: string, sql: string) {
+  const db = new Database(dataFile(folder))
+  db.exec(sql)
   db.close()
+}
+
+test('@spec STAT-040.S10 STAT-044.S9 stored games that are still to be gone through are counted, and the numbers grow by themselves', async () => {
+  const first = await withGames(laneGames(25, { more: undefined }), ['Birke'], { before: early })
+  await first.stop({ keepRiot: true })
+  // As a data file from before the page was there, in which the app gets nowhere until the test lets it.
+  const held = ['create trigger held_match before update of measured on match', 'create trigger held_measure before insert on match_measure']
+  change(first.folder, `delete from match_measure; delete from match_kills; update match set measured = 0; ${held.map((trigger) => `${trigger} begin select raise(ignore); end;`).join(' ')}`)
   const { page, stop } = await launch(first.folder, first.riot.url)
   await open(page)
-  await expect(main(page)).toContainText(/\d+ stored games? still to go through|are still to go through/)
-  await expect(head(page)).toContainText('261 games as Mid', { timeout: 60_000 })
+  await expect(head(page)).toContainText('0 of 25 games as Mid')
+  await expect(main(page)).toContainText('25 stored games are still to go through')
+  await expect(box(page, say('strengths.first'))).toHaveCount(0)
+  // The measures are there, and the stored courses not yet: nothing is offered or called gone.
+  change(first.folder, "create trigger held_kills before insert on match_kills begin select raise(ignore); end; drop trigger held_match; drop trigger held_measure;")
+  await expect(head(page)).toContainText('25 games as Mid', { timeout: 30_000 })
+  const killed = box(page, say('strengths.killed'))
+  await expect(killed).toContainText('Still counting 25 stored games.')
+  await expect(killed).not.toContainText('usable')
+  await expect(killed.getByRole('button')).toHaveCount(0)
+  change(first.folder, 'drop trigger held_kills')
+  await expect(killed).toContainText('25 of 25 games', { timeout: 30_000 })
+  await expect(killed).not.toContainText('Still counting')
   await expect(main(page)).not.toContainText('still to go through')
   await stop()
   first.riot.close()
+})
+
+test('@spec STAT-039.S6 STAT-042.S5 nobody to compare with, and nobody who is worse or better in record and gold', async () => {
+  const nobody = lanes(0).map((side, i) => (i === 5 ? { ...side, teamPosition: '' } : side))
+  const { page, stop } = await withGames([...laneGames(10, { against: { MIDDLE: ZED } }), ...laneGames(2, { queue: FLEX, more: nobody })])
+  await open(page)
+  await expect(box(page, say('strengths.against'))).toContainText(say('strengths.against.nobody'))
+  await queueTab(page, 'Flex').click()
+  await expect(main(page).getByRole('heading', { name: say('stat.empty.noOpponent.title') })).toBeVisible()
+  // It would change nothing.
+  await expect(main(page).getByRole('button', { name: say('stat.empty.showAll') })).toHaveCount(0)
+  await stop()
+})
+
+test('@spec SET-013.S3 SET-013.S5 more than 15 champions scroll inside, and the names and headings stay', async () => {
+  const many = ALL_CHAMPIONS.slice(0, 16).flatMap(({ key }) => laneGames(20, { championId: Number(key), minutes: 14 }))
+  const { app, page, stop } = await withGames(many)
+  await open(page)
+  const table = page.getByRole('group', { name: say('strengths.champions'), exact: true })
+  await expect(table.locator('tbody tr')).toHaveCount(17)
+  await table.focus()
+  await page.keyboard.press('End')
+  await expect(table.locator('tbody tr').last()).toBeInViewport({ ratio: 0.9 })
+  await expect(table.getByRole('button', { name: say('stat.by.champion'), exact: true })).toBeInViewport({ ratio: 0.9 })
+  const { shown, whole } = await table.evaluate((element) => ({ shown: element.clientHeight, whole: element.scrollHeight }))
+  expect(shown).toBeLessThan(whole)
+  await pictures(app, page, 'many', [960, 1366])
+  await stop()
 })
 
 test('@spec STAT-039.S4 STAT-015.S3 a player of a team has the same page beside the profile', async () => {

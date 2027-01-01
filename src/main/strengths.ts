@@ -20,7 +20,7 @@ import {
 } from '../core/strengths'
 import type { Filters, ProfileChoice } from '../core/types'
 import type { Store } from '../data/store'
-import type { MeasuredPair } from '../data/strengths'
+import type { KillsOfMatch, MeasuredPair } from '../data/strengths'
 import type { Clock } from '../sources/limiter'
 import type { Riot } from '../sources/riot'
 import { KILLS_KEPT, type KillLoad } from './killLoad'
@@ -71,35 +71,43 @@ export function createStrengths({ store, riot, killLoad, select, clock }: Parts)
     const role = filters.role ?? mostOf(roles) ?? mostOf(rolesOf(all))
     const own = inQueue.filter((game) => game.role === role)
     const choices = { roles, byQueue: countQueues(all.filter((game) => game.role === role)) }
-    if (role === undefined || own.length === 0) return { kind: 'empty' as const, reason: 'filtered' as const, ...choices }
+    if (role === undefined || own.length === 0) {
+      const matches = found.games.some((game) => (filters.queue === null || game.queue === filters.queue) && (filters.role === null || game.role === filters.role))
+      return { kind: 'empty' as const, reason: matches ? ('noOpponent' as const) : ('filtered' as const), ...choices }
+    }
     return { kind: 'games' as const, accounts: found.scope.accounts, role, ...choices, games: own, ready: own.filter(isReady).map(toCompared) }
   }
 
-  /** Games of the last year whose kills Riot may still have. spec: STAT-044.S6, STAT-044.S7 */
+  /** `open`: games of the last year whose kills Riot may still have. spec: STAT-044.S6, STAT-044.S7 */
   async function killsOf(games: Compared[]) {
     const kills = await store.strengths.kills(games.map(({ matchId }) => matchId))
     const since = clock.now() - KILLS_KEPT
-    const open = games.flatMap(({ matchId, startedAt }) => {
+    const open: { matchId: string; riotId: string }[] = []
+    let gone = 0
+    for (const { matchId, startedAt } of games) {
       const found = kills.get(matchId)
-      return found?.state === 'open' && startedAt >= since ? [{ matchId, riotId: found.riotId }] : []
-    })
-    return { kills, open }
+      if (found?.state === 'open' && startedAt >= since) open.push({ matchId, riotId: found.riotId })
+      else if (found?.state === 'open' || found?.state === 'gone') gone++
+    }
+    return { kills, open, gone }
   }
 
   /** spec: STAT-044 */
   async function killsState(games: Compared[], role: Role): Promise<KillsState> {
-    const { kills, open } = await killsOf(games)
+    const { kills, open, gone } = await killsOf(games)
     const known = games.flatMap(({ matchId, win, side, number, opponentNumber }): DeathGame[] => {
       const found = kills.get(matchId)
       if (found?.state !== 'known') return []
       const of = (player: number) => found.early.filter((death) => death.number === player)
       return [{ win, side, mine: of(number), theirs: of(opponentNumber) }]
     })
-    const left = games.filter(({ matchId }) => kills.get(matchId)?.state === 'wanted').length
+    const count = (state: KillsOfMatch['state']) => games.filter(({ matchId }) => kills.get(matchId)?.state === state).length
+    const left = count('wanted')
     return {
       games: known.length,
       of: games.length,
       ...deathsCompared(known, role),
+      ...{ unread: count('unread'), gone },
       offer: open.length > 0 ? { games: open.length, ms: killLoad.timeFor(open.map(({ riotId }) => riotId)) } : null,
       loading: left > 0 ? { left, ...(await killLoad.state()) } : null,
       hasKey: riot.canAsk(),
@@ -140,8 +148,11 @@ export function createStrengths({ store, riot, killLoad, select, clock }: Parts)
       await killLoad.load(open.map(({ matchId }) => matchId))
     },
 
-    /** spec: STAT-044.S6 */
-    stopKills: () => killLoad.cancel(),
+    /** Only for the games of this page. spec: STAT-044.S6 */
+    async stopKills(filters: Filters, of: ProfileChoice | null): Promise<void> {
+      const found = await chosen(filters, of)
+      await killLoad.cancel(found.kind === 'games' ? found.ready.map(({ matchId }) => matchId) : [])
+    },
 
     /** spec: SCOUT-050 — of the games that count on the pages of the teams. `lineup`: as for the analysis. */
     async getTeamStrengths(teamId: string, lineup: string[]): Promise<TeamStrengths | null> {

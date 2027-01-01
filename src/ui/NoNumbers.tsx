@@ -4,7 +4,8 @@ import type { PageProps } from './PageBar'
 import { progress } from './SyncStatus'
 
 interface Props extends Pick<PageProps, 'sync' | 'locale' | 'filters' | 'onAdd' | 'onSelectAll' | 'onFilters'> {
-  reason: EmptyReason
+  /** `noOpponent`: there are games, but on SCR-strengths nobody to compare them with. spec: STAT-039.S6 */
+  reason: EmptyReason | 'noOpponent'
   /** Whose page is empty. */
   champion?: Champion
   /** Of a player of a team, for whom nothing is added or checked here (SCOUT-037.S7). */
@@ -27,6 +28,7 @@ export function NoNumbers({ reason, champion, ofProfile = false, sync, locale, f
     champion: filtered ? showAll : [],
     loading: [],
     noGames: [],
+    noOpponent: [],
   }[reason] as [string, () => void] | []
   return (
     <section className="panel">

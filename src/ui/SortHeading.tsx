@@ -38,10 +38,11 @@ interface Props<Column extends string> extends SortedBy<Column> {
   /** Starts with the first or the lowest, as words do. Numbers start with the highest. */
   rising?: boolean
   className?: string
+  colSpan?: number
 }
 
 /** A column header that sorts the rows. spec: SET-013, POOL-001.S5 */
-export function SortHeading<Column extends string>({ column, text, label, meaning, rising = false, className, sorting, onSort, onBack }: Props<Column>) {
+export function SortHeading<Column extends string>({ column, text, label, meaning, rising = false, className, colSpan, sorting, onSort, onBack }: Props<Column>) {
   const sorted = sorting?.column === column ? sorting : null
   const button = {
     className: 'sort',
@@ -54,7 +55,7 @@ export function SortHeading<Column extends string>({ column, text, label, meanin
     },
   }
   return (
-    <th scope="col" data-column={column} className={className} aria-sort={!sorted ? undefined : sorted.descending ? 'descending' : 'ascending'}>
+    <th scope="col" data-column={column} className={className} colSpan={colSpan} aria-sort={!sorted ? undefined : sorted.descending ? 'descending' : 'ascending'}>
       {meaning ? (
         <Tip {...button} text={meaning} label={label}>
           {text}

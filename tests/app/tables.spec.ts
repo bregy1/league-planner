@@ -43,9 +43,12 @@ const numbers = (texts: string[]) => texts.map((text) => (text.trim() === '–' 
 /** From the highest to the lowest, with what is missing at the end. */
 const down = (values: (number | null)[]) => values.toSorted((a, b) => (b ?? -Infinity) - (a ?? -Infinity))
 const up = (values: (number | null)[]) => values.toSorted((a, b) => (a ?? Infinity) - (b ?? Infinity))
-/** The headings of all tables on the page that sort nothing, without scales such as "0%50%100%". */
+/**
+ * The headings of all tables on the page that sort nothing, without scales such as "0%50%100%", and without the table
+ * "Strengths and weaknesses", which is read in its groups.
+ */
 const still = async (page: Page) =>
-  (await page.locator('main table thead > tr > :not(:has(button.sort))').allTextContents()).filter((text) => text.replaceAll(/\d+%/g, '') !== '')
+  (await page.locator('main table:not(.measures *) thead > tr > :not(:has(button.sort))').allTextContents()).filter((text) => text.replaceAll(/\d+%/g, '') !== '')
 /** The box a table scrolls in. */
 const box = (table: Locator) => table.locator('xpath=..')
 const scrolled = (element: Locator) => element.evaluate(({ scrollTop }) => Math.round(scrollTop))
@@ -100,7 +103,7 @@ test('@spec SET-013.S1 SET-013.S2 every table is sorted by its headings, with wh
 
   // No page has a heading that sorts nothing.
   expect(await still(page), 'Ahri').toEqual([])
-  for (const name of ['Profile', 'Champion pool', 'Counter pick', 'Settings']) {
+  for (const name of ['Profile', 'Strengths', 'Champion pool', 'Counter pick', 'Settings']) {
     if (name === 'Settings') await page.getByRole('button', { name }).click()
     else await go(page, name)
     if (name === 'Counter pick') await page.locator('.often').getByRole('button', { name: 'Zed' }).click()

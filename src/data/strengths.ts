@@ -31,7 +31,7 @@ export type KillsOfMatch =
   | { state: 'known'; early: EarlyDeath[] }
   /** Riot can be asked for them, or was asked already. */
   | { state: 'open' | 'wanted'; riotId: string }
-  /** `unread`: they may be in the stored course, which is still to be looked at. */
+  /** `gone`: nobody has any that say something. `unread`: they may be in the stored course, which is still to be looked at. */
   | { state: 'gone' | 'unread' }
 
 export interface StrengthStore {
@@ -44,8 +44,8 @@ export interface StrengthStore {
   kills(matchIds: string[]): Promise<Map<string, KillsOfMatch>>
   /** spec: STAT-044.S6 — the player asks for the kills of these matches. */
   wantKills(matchIds: string[], at: number): Promise<void>
-  /** What is still to come is not wanted any more. With `before` only matches that began earlier. */
-  dropKills(at: number, before?: number): Promise<void>
+  /** What is still to come is not wanted any more: of matches that began earlier, or of these. */
+  dropKills(at: number, which: { before: number } | { matchIds: string[] }): Promise<void>
   /** What the player asked for and is not there yet, the newest first. `region`: of one of the accounts in it. */
   wantedKills(): Promise<{ riotId: string; region: RegionId }[]>
   /** Null: Riot has none for this match, and it is never asked again. spec: STAT-044.S7 */
@@ -184,7 +184,8 @@ export function createStrengthStore(db: Db, write: (change: () => void) => void,
         const { id, riotId, state, early, course, tries } = row
         if (state === 'known') knownKills.set(id, { state, early: early ?? [] })
         else if (state === 'wanted' || state === 'open') found.set(id, { state, riotId })
-        else if (state === null && course) found.set(id, { state: 'unread' })
+        // When the app gave up on the stored ones, Riot can still be asked.
+        else if (state === null && course) found.set(id, givenUp() ? { state: 'open', riotId } : { state: 'unread' })
         // spec: STAT-044.S7 — Riot was asked for its course often enough.
         else found.set(id, state === 'gone' || (tries ?? 0) >= MAX_TRIES ? { state: 'gone' } : { state: 'open', riotId })
       }
@@ -204,13 +205,13 @@ export function createStrengthStore(db: Db, write: (change: () => void) => void,
         }),
       )
     },
-    async dropKills(at, before) {
-      const older = before === undefined ? undefined : inArray(matchKills.matchId, db.select({ id: match.id }).from(match).where(lt(match.startedAt, before)))
+    async dropKills(at, which) {
+      const these = 'matchIds' in which ? among(which.matchIds) : db.select({ id: match.id }).from(match).where(lt(match.startedAt, which.before))
       write(() =>
         db
           .update(matchKills)
           .set({ state: 'open', updatedAt: at })
-          .where(and(eq(matchKills.state, 'wanted'), older))
+          .where(and(eq(matchKills.state, 'wanted'), inArray(matchKills.matchId, these)))
           .run(),
       )
     },

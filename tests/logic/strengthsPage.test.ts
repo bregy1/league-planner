@@ -189,6 +189,20 @@ describe('the games that are compared', () => {
     await world.service.selectAccounts([id!])
     expect(await reason()).toBe('numbers')
   })
+
+  it('@spec STAT-039.S6 games that match the filters, none of them with a lane opponent', async () => {
+    const player = world.riot.player('Rowan')
+    play(player, 2, { role: '' })
+    play(player, 1, { queue: 440, more: both().map((more, i) => (i === 5 ? { ...more, teamPosition: '' } : more)) })
+    play(player, 1, { role: 'TOP' })
+    await world.add('Rowan#EUW')
+    const reason = async (filters: Partial<Filters>) => ((found) => (found.kind === 'empty' ? found.reason : found.kind))(await world.strengths.getStrengths({ ...ALL_GAMES, ...filters }, null))
+    expect(await reason({ queue: 'flex' })).toBe('noOpponent')
+    expect(await reason({ role: 'MIDDLE' })).toBe('noOpponent')
+    expect(await reason({ role: 'BOTTOM' })).toBe('filtered')
+    expect(await reason({ role: 'MIDDLE', queue: 'solo' })).toBe('filtered')
+    expect(await reason({})).toBe('numbers')
+  })
 })
 
 describe('the measures of a match', () => {
@@ -271,7 +285,7 @@ describe('the measures of a match', () => {
     change('delete from match_measure; update match set measured = 0')
     expect(await page()).toMatchObject({ waiting: 2 })
     world.store.lanesGivenUp()
-    expect(await world.strengths.getStrengths(ALL_GAMES, null)).toMatchObject({ kind: 'empty', reason: 'filtered' })
+    expect(await world.strengths.getStrengths(ALL_GAMES, null)).toMatchObject({ kind: 'empty', reason: 'noOpponent' })
   })
 
   it('go together with the matches of a team', async () => {
@@ -354,21 +368,33 @@ describe('the kills', () => {
     expect(kills.places).toHaveLength(6)
   })
 
-  it('@spec STAT-044.S1 are found in the courses that were stored before', async () => {
+  it('@spec STAT-044.S1 STAT-044.S9 are found in the courses that were stored before', async () => {
     play(world.riot.player('Rowan'), 12, { minutes: 30 })
     await world.add('Rowan#EUW')
     const before = (await page()).kills
     await world.restart()
     change('delete from match_kills')
-    // Nothing is offered before it is known what the stored courses have.
-    expect((await page()).kills).toMatchObject({ games: 0, of: 12, offer: null })
+    // Nothing is offered or called gone before it is known what the stored courses have.
+    expect((await page()).kills).toMatchObject({ games: 0, of: 12, unread: 12, gone: 0, offer: null })
     expect(await world.store.countDamage(10, 1)).toBe(10)
+    expect((await page()).kills).toMatchObject({ games: 10, unread: 2, gone: 0, offer: null })
     expect(await world.store.countDamage(10, 1)).toBe(2)
     expect(await world.store.countDamage(10, 1)).toBe(0)
     expect((await page()).kills).toEqual(before)
   })
 
-  it('@spec STAT-044.S5 says from how many games it is, and offers those of the last year', async () => {
+  it('of stored courses that the app gave up on can be had from Riot again', async () => {
+    play(world.riot.player('Rowan'), 3, { minutes: 30 })
+    await world.add('Rowan#EUW')
+    await world.restart()
+    change('delete from match_kills')
+    world.store.lanesGivenUp()
+    expect((await page()).kills).toMatchObject({ games: 0, unread: 0, gone: 0, offer: { games: 3 } })
+    await load()
+    expect((await page()).kills).toMatchObject({ games: 3, offer: null })
+  })
+
+  it('@spec STAT-044.S5 STAT-044.S7 says from how many games it is, and offers those of the last year', async () => {
     const player = world.riot.player('Rowan')
     play(player, 2, { minutes: 30 })
     older(player, 100)
@@ -378,7 +404,7 @@ describe('the kills', () => {
     await world.add('Rowan#EUW')
     expect(asked()).toHaveLength(2)
     const { kills } = await page()
-    expect(kills).toMatchObject({ games: 2, of: 107, offer: { games: 102 }, loading: null })
+    expect(kills).toMatchObject({ games: 2, of: 107, offer: { games: 102 }, loading: null, gone: 3, unread: 0 })
     // 60 of the 100 requests that Riot allows in two minutes.
     expect(kills.offer!.ms).toBeGreaterThan(1.5 * MINUTE)
     expect(kills.offer!.ms).toBeLessThan(5 * MINUTE)
@@ -428,7 +454,7 @@ describe('the kills', () => {
       const { kills } = await page()
       if (!kills.loading) return
       seen.push(kills)
-      if (asked().length >= 30) await world.strengths.stopKills()
+      if (asked().length >= 30) await world.strengths.stopKills(ALL_GAMES, null)
     }
     await load()
     world.waiting = undefined
@@ -447,6 +473,24 @@ describe('the kills', () => {
     await load()
     expect(new Set(asked()).size).toBe(90)
     expect(asked()).toHaveLength(90)
+  })
+
+  it('@spec STAT-044.S6 stopped on one page, those of another one go on', async () => {
+    const player = world.riot.player('Rowan')
+    older(player, 80, { role: 'TOP' })
+    older(player, 80)
+    await world.add('Rowan#EUW')
+    world.waiting = async () => {
+      if (asked().length < 30) return
+      world.waiting = undefined
+      await world.strengths.stopKills({ ...ALL_GAMES, role: 'TOP' }, null)
+    }
+    await world.strengths.loadKills({ ...ALL_GAMES, role: 'TOP' }, null)
+    await load({ role: 'MIDDLE' })
+    expect((await page({ role: 'MIDDLE' })).kills).toMatchObject({ games: 80, offer: null, loading: null })
+    const { kills } = await page({ role: 'TOP' })
+    expect(kills.games).toBeLessThan(80)
+    expect(kills).toMatchObject({ offer: { games: 80 - kills.games }, loading: null })
   })
 
   it('@spec STAT-044.S8 of an account that is removed are not asked for any more, unless another account or a player of a team has the game', async () => {
@@ -475,7 +519,7 @@ describe('the kills', () => {
     expect((await page()).kills).toMatchObject({ offer: { games: 90 - own.length }, loading: null })
   })
 
-  it('@spec STAT-044.S6 goes on after a restart', async () => {
+  it('@spec STAT-044.S6 STAT-044.S10 goes on after a restart, and nothing has failed before', async () => {
     older(world.riot.player('Rowan'), 20)
     await world.add('Rowan#EUW')
     let closing: Promise<void> | undefined
@@ -486,7 +530,8 @@ describe('the kills', () => {
     while (!closing) await new Promise((done) => setTimeout(done, 1))
     await closing
     world.answered = undefined
-    expect((await page()).kills).toMatchObject({ games: 7, loading: { left: 13 } })
+    // Nothing has started it yet, as right after a start.
+    expect((await page()).kills).toMatchObject({ games: 7, loading: { left: 13, state: 'waiting', doneAt: null } })
     await world.restart()
     expect((await page()).kills).toMatchObject({ games: 20, loading: null })
     // The one that was cut off is asked for again.
@@ -507,13 +552,13 @@ describe('the kills', () => {
     world.killLoad.start()
     await world.idle()
     expect(asked()).toHaveLength(8)
-    expect((await page()).kills).toMatchObject({ games: 7, loading: { left: 13, state: 'failed' } })
+    expect((await page()).kills).toMatchObject({ games: 7, loading: { left: 13, state: 'waiting' } })
     world.killLoad.resume()
     await world.idle()
     expect((await page()).kills).toMatchObject({ games: 20, loading: null })
   })
 
-  it('@spec STAT-044.S6 waits for everything else that Riot is asked for, and the gold brings the kills along', async () => {
+  it('@spec STAT-044.S6 STAT-044.S10 waits for everything else that Riot is asked for, and the gold brings the kills along', async () => {
     const player = world.riot.player('Rowan')
     const old = older(player, 10)
     await world.add('Rowan#EUW')
@@ -539,7 +584,7 @@ describe('the kills', () => {
     world.riot.forget(gone!)
     await load()
     expect(asked()).toHaveLength(3)
-    expect((await page()).kills).toMatchObject({ games: 2, of: 3, offer: null, loading: null })
+    expect((await page()).kills).toMatchObject({ games: 2, of: 3, gone: 1, offer: null, loading: null })
     await load()
     await world.restart()
     expect(asked()).toHaveLength(3)
@@ -559,7 +604,7 @@ describe('the kills', () => {
     expect((await page()).kills).toMatchObject({ games: 1, offer: null, loading: { left: 1, state: 'failed' } })
     await load()
     await load()
-    expect((await page()).kills).toMatchObject({ games: 1, offer: null, loading: null })
+    expect((await page()).kills).toMatchObject({ games: 1, gone: 2, offer: null, loading: null })
     expect(asked().filter((id) => id === strange)).toHaveLength(3)
     expect(asked().filter((id) => id === without)).toHaveLength(1)
   })

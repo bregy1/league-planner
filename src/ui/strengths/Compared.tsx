@@ -4,6 +4,7 @@ import { acrossChampions, STRENGTH_MEASURES, STRENGTH_RULE, type ComparedChampio
 import type { Champion as ChampionData } from '../../core/types'
 import { Champion } from '../Champion'
 import { listed } from '../comparison/chosen'
+import { Scroll } from '../Scroll'
 import { SortHeading, useSorting, type SortedBy } from '../SortHeading'
 import { wholeNumber } from '../time'
 import { agrees, toneOf, valueOf, type Words } from './words'
@@ -43,7 +44,7 @@ export function Compared({ page: { champions, measures, games }, title, words, m
         <strong>{words.name(measure)}:</strong> <Across {...{ total, champions }} />
       </p>
       {/* spec: STAT-043.S4 */}
-      <div className="sideways">
+      <Scroll rows={champions.length} label={title} className="sideways">
         <table className="matrix">
           <colgroup>
             <col className="champ" />
@@ -75,7 +76,7 @@ export function Compared({ page: { champions, measures, games }, title, words, m
             ))}
           </tbody>
         </table>
-      </div>
+      </Scroll>
       <p className="foot key">
         <Signs />
       </p>

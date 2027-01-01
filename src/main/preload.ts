@@ -12,7 +12,7 @@ const api: Api = {
   loadPastRanks: (...input) => ipcRenderer.invoke('loadPastRanks', ...input),
   getStrengths: (filters, of) => ipcRenderer.invoke('getStrengths', filters, of ?? null),
   loadKills: (filters, of) => ipcRenderer.invoke('loadKills', filters, of ?? null),
-  stopKills: () => ipcRenderer.invoke('stopKills'),
+  stopKills: (filters, of) => ipcRenderer.invoke('stopKills', filters, of ?? null),
   getTeamStrengths: (...input) => ipcRenderer.invoke('getTeamStrengths', ...input),
   getChampion: (filters, championId, opponents, recentGames, of) =>
     ipcRenderer.invoke('getChampion', filters, championId, opponents, recentGames, of ?? null),

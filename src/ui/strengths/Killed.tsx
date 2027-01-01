@@ -49,11 +49,11 @@ export function Killed({ kills, jungle, mark, locale, onLoad, onStop }: Props) {
   )
 }
 
-/** What is missing, and how to get it. Nothing when everything is there. spec: STAT-044.S5 to STAT-044.S7 */
+/** What is missing, and how to get it. Nothing when everything is there. spec: STAT-044.S5 to STAT-044.S7, STAT-044.S9, STAT-044.S10 */
 function Loading({ kills, locale, onLoad, onStop, onGone }: Pick<Props, 'kills' | 'locale' | 'onLoad' | 'onStop'> & { onGone(): void }) {
   const { t } = useTranslation()
   const now = useNow()
-  const { games, of, offer, loading, hasKey } = kills
+  const { games, offer, loading, hasKey, unread, gone: never } = kills
   const n = (value: number) => wholeNumber(locale, value)
   const busy = loading !== null && loading.state !== 'failed'
   const button = busy ? { text: t('profile.normals.stop'), act: onStop } : !hasKey ? null : loading ? { text: t('data.tryAgain'), act: onLoad } : offer && { text: t('strengths.killed.ask', count(locale, offer.games)), act: onLoad }
@@ -68,13 +68,11 @@ function Loading({ kills, locale, onLoad, onStop, onGone }: Pick<Props, 'kills' 
 
   const all = games + (loading?.left ?? 0)
   const progress = t('sync.progress', { n: n(games), all: n(all) })
-  /** Too old, or Riot has nothing of them any more. */
-  const never = of - games - (loading?.left ?? 0) - (offer?.games ?? 0)
   const line = loading
     ? [progress, loading.state === 'failed' ? hasKey && t('profile.normals.failed') : loading.state === 'waiting' ? t('strengths.killed.waiting') : loading.doneAt !== null && timeLeft(t, loading.doneAt, now)].filter(Boolean).join(', ')
     : offer && hasKey && t('strengths.killed.offer', { minutes: Math.max(1, Math.round(offer.ms / 60_000)) })
   const needsKey = !hasKey && (loading !== null || offer !== null)
-  if (!button && !line && !needsKey && never === 0) return null
+  if (!button && !line && !needsKey && unread + never === 0) return null
   return (
     <div className="offer">
       {button && (
@@ -92,6 +90,8 @@ function Loading({ kills, locale, onLoad, onStop, onGone }: Pick<Props, 'kills' 
       {busy && <progress value={games} max={Math.max(all, 1)} aria-label={t('strengths.killed')} />}
       {line && <span role={busy ? undefined : 'status'}>{line}</span>}
       {needsKey && <span role="status">{t('profile.normals.key')}</span>}
+      {/* spec: STAT-044.S9 */}
+      {unread > 0 && <span role="status">{t('strengths.killed.unread', count(locale, unread))}</span>}
       {never > 0 && <span>{t('strengths.killed.never', count(locale, never))}</span>}
     </div>
   )
