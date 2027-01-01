@@ -17,6 +17,7 @@ import { createTurn, type Clock } from '../sources/limiter'
 import { createRiot, riotAddress, RIOT_ORIGINS } from '../sources/riot'
 import { createLolalytics, LOLALYTICS_URL } from '../sources/lolalytics'
 import { createMetabot, METABOT_URL } from '../sources/metabot'
+import { connectNeon } from '../sources/neon'
 import { createOpgg, OPGG_URL } from '../sources/opgg'
 import { createOwnAi } from '../sources/ownAi'
 import { createAiStore } from './aiStore'
@@ -28,7 +29,8 @@ import { createRefresh, type Refresh } from './refresh'
 import { createResultLoad, type ResultLoad } from './resultLoad'
 import { createFetching, watchGameData } from './fetching'
 import { createFixtures, type FixtureService } from './fixtures'
-import { askInputs, counterInputs, filters, fixtureInputs, labelInputs, linkInputs, ownAiInputs, poolInputs, strengthInputs, synergyInputs, teamInputs, profileInputs } from './inputs'
+import { askInputs, counterInputs, filters, fixtureInputs, labelInputs, linkInputs, ownAiInputs, poolInputs, sharingInputs, strengthInputs, synergyInputs, teamInputs, profileInputs } from './inputs'
+import { createCodeStore } from './codeStore'
 import { createKeyStore, type Cipher } from './keyStore'
 import { createKitLoad } from './kitLoad'
 import { createLaneLoad } from './laneLoad'
@@ -43,6 +45,8 @@ import { createPastLoad } from './pastLoad'
 import { createKillLoad } from './killLoad'
 import { createPictures, type PictureKind } from './pictures'
 import { createReality, type RealityService } from './reality'
+import { createSharing, type SharingService } from './sharing'
+import { connectTest } from './testShared'
 import { createStrengths, type StrengthService } from './strengths'
 import { createSynergies, keepPairs, type SynergyService } from './synergies'
 import { allPartners, createService, wantedCounters, wantedLanes, type Service } from './service'
@@ -147,7 +151,7 @@ function createWindow() {
 }
 
 /** What the screens can ask of the core. */
-type Core = Service & StrengthService & TeamService & ComparisonService & FixtureService & RealityService & LabelService & SynergyService & AskService & Pick<ResultLoad, 'getResults' | 'lookNow'> & { showing: Refresh['show']; counts(): Promise<Stored>; fetching(): Promise<Fetching | null> }
+type Core = Service & SharingService & StrengthService & TeamService & ComparisonService & FixtureService & RealityService & LabelService & SynergyService & AskService & Pick<ResultLoad, 'getResults' | 'lookNow'> & { showing: Refresh['show']; counts(): Promise<Stored>; fetching(): Promise<Fetching | null> }
 
 /** Everything that works with the data in one folder. */
 interface OpenData {
@@ -220,6 +224,9 @@ function start() {
     decrypt: (data) => safeStorage.decryptString(data),
   }
   const keys = createKeyStore(join(home, 'riot-key.bin'), cipher)
+  // spec: TEAM-001.S4 — beside the key and never in the data folder.
+  const codes = createCodeStore(join(home, 'activation.bin'), cipher)
+  const sharedUrl = testUrl('LTP_SHARED_URL')
   // spec: ASK-007 — not one of the known sources: it is asked only at the address the player entered, and only on a click.
   const ai = createAiStore(join(home, 'own-ai.bin'), cipher, createOwnAi(net.fetch))
 
@@ -284,8 +291,14 @@ function start() {
     const pictures = createPictures({ folder: picturesFolder(folder), store, dataDragon, clock, changed: changedOften })
     const pastLoad = createPastLoad({ store, opgg, clock, changed })
     const gameData = watchGameData(dataDragon, changedOften)
+    // Without a key no own update runs, at whose end the others would start. spec: TEAM-001.S7
+    const withoutKey = () => {
+      if (!riot.canAsk()) finished()
+    }
     const own = createService({ store, keys, riot, sync, dataDragon: gameData, counterLoad, laneLoad, teamLoad, pastLoad, normalLoad, clock, locale: () => app.getSystemLocale(), changed })
     const reconnect = own.reconnectAccount
+    // spec: TEAM-001
+    const sharing = createSharing({ store, codes, connect: sharedUrl ? connectTest(sharedUrl, net.fetch) : connectNeon, clock, version: app.getVersion(), adopt: own.adoptAccounts, changed })
     const teams = createTeamService({ store, riot, sync, teamLoad, counterLoad, clock, changed, reconnect })
     const results = createResultLoad({ store, riot, clock, changed })
     const daysChanged = {
@@ -314,7 +327,13 @@ function start() {
         ...(gameData.isFetching() ? (['dataDragon'] as const) : []),
       ],
     })
-    const service = { fetching, ...own, showing, ...strengths, ...teams, ...matches, ...reality, ...labels, ...ask, ...createSynergies({ store, counterLoad, teamLoad, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
+    const update = async () => {
+      await own.update()
+      withoutKey()
+      // spec: TEAM-001.S5
+      void sharing.check()
+    }
+    const service = { fetching, ...own, update, ...sharing, showing, ...strengths, ...teams, ...matches, ...reality, ...labels, ...ask, ...createSynergies({ store, counterLoad, teamLoad, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
     // spec: DRAFT-016 — the damage of the matches that were stored before is counted in small steps, so that nothing waits.
     let counting: NodeJS.Timeout | undefined
     function countDamage(failedBefore = false): void {
@@ -366,6 +385,7 @@ function start() {
         clearInterval(hourly)
         clearTimeout(counting)
         await refresh.stop()
+        await sharing.stop()
         await Promise.all([sync.stop(), pictures.stop(), counterLoad.stop(), kitLoad.stop(), laneLoad.stop(), teamLoad.stop(), normalLoad.stop(), killLoad.stop(), pastLoad.stop(), results.stop(), stopReality(), stopAsking()])
         await Promise.allSettled(running)
         // One of those calls may have started an update or a load.
@@ -383,6 +403,7 @@ function start() {
         clearInterval(hourly)
         clearTimeout(counting)
         void refresh.stop()
+        void sharing.stop()
         void pictures.stop()
         void sync.stop()
         void teamLoad.stop()
@@ -401,11 +422,16 @@ function start() {
     // By now `open` has set the key and started the own update, which the loader of the teams waits for.
     track(service.open())
       // By then the champions of the patch are known. Without an account no own update runs that would start this.
-      .then(() => data?.service === service && kitLoad.start())
+      .then(() => {
+        if (data?.service !== service) return
+        kitLoad.start()
+        withoutKey()
+      })
       .catch((error: unknown) => logError('app', error))
     teamLoad.start()
     results.watch()
     refresh.watch()
+    void sharing.check()
     return null
   }
   /** Remembers the problem for the message about it. */
@@ -485,7 +511,11 @@ function start() {
     if (!data) return { kind: 'dataProblem', ...failure, standard: location.read() === home, locale: app.getSystemLocale() }
     const { folder, service, isWriting } = data
     const backup = { saving: saving !== undefined, saved }
-    return { ...(await track(service.getState())), fetching: await track(service.fetching()), storage: { folder, standard: sameFolder(folder, home) }, crashed: crashToTell(), update: updates.state(), aiWriting: isWriting(), backup, alwaysAskKey: keyPrompt.read() }
+    const sharing = service.sharing()
+    const state = await track(service.getState())
+    // Without a code nothing is asked there, and nothing is said about it. spec: TEAM-001.S3
+    const sources = state.status.sources.filter(({ source }) => source !== 'shared' || sharing !== null)
+    return { ...state, status: { ...state.status, sources }, sharing, fetching: await track(service.fetching()), storage: { folder, standard: sameFolder(folder, home) }, crashed: crashToTell(), update: updates.state(), aiWriting: isWriting(), backup, alwaysAskKey: keyPrompt.read() }
   })
   handle('setAlwaysAskKey', z.tuple([z.boolean()]), (always) => {
     keyPrompt.write(always)
@@ -676,6 +706,15 @@ function start() {
   const positive = z.number().int().positive()
   const opponents = z.enum(OPPONENTS)
   handleData('submitKey', z.tuple([text]), (service, ...input) => service.submitKey(...input))
+  handleData('enterCode', sharingInputs.secret, (service, ...input) => service.enterCode(...input))
+  handleData('checkCode', nothing, (service) => service.check(true))
+  handleData('removeCode', nothing, async (service) => service.removeCode())
+  handleData('openOwner', sharingInputs.secret, (service, ...input) => service.openOwner(...input))
+  handleData('closeOwner', nothing, (service) => service.closeOwner())
+  handleData('setUpTables', nothing, (service) => service.setUpTables())
+  handleData('makeCodeFor', sharingInputs.whom, (service, ...input) => service.makeCodeFor(...input))
+  handleData('newCodeFor', sharingInputs.login, (service, ...input) => service.newCodeFor(...input))
+  handleData('blockPerson', sharingInputs.login, (service, ...input) => service.blockPerson(...input))
   handleData('getSeasons', z.tuple([profileInputs.of]), (service, of) => service.getSeasons(of))
   handleData('loadPastRanks', z.tuple([id, z.boolean()]), (service, ...input) => service.loadPastRanks(...input))
   handleData('getOverview', z.tuple([filters, positive, profileInputs.of, z.boolean()]), (service, ...input) => service.getOverview(...input))

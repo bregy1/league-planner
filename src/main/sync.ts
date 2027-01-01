@@ -377,7 +377,7 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
      * long ago, or the last update did not get through.
      */
     async wantsRun(): Promise<boolean> {
-      if (held || riot.isRejected() || isRunning()) return false
+      if (held || !riot.canAsk() || isRunning()) return false
       if (retryAt !== null) return clock.now() >= retryAt
       return (await shownAccounts()).some((account) => isDue(account) && clock.now() >= (rested.get(account.id) ?? 0))
     },
@@ -389,7 +389,7 @@ export function createSync({ store, riot, clock, changed, finished }: Parts) {
      * for new matches again (ACC-014.S5).
      */
     start(accountId?: string, { asked = false } = {}): void {
-      if (held || riot.isRejected()) return
+      if (held || !riot.canAsk()) return
       if (accountId !== undefined) owed.add(accountId)
       if (run) {
         if (accountId !== undefined) run.checked.delete(accountId)

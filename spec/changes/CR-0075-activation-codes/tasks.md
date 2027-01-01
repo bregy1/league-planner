@@ -2,11 +2,11 @@
 
 - [x] **T01 The code: make, read, keep encrypted, never show** · backend
   - **Covers:** TEAM-001.S2, S4 · **Touches:** `src/core/activation.ts`, `src/main/keyStore.ts`, `src/main/log.ts`
-- [ ] **T02 Tables, rights, triggers, the function for logins, versions of the tables** · postgres
+- [x] **T02 Tables, rights, triggers, the function for logins, versions of the tables** · postgres
   - **Covers:** TEAM-012.S2, TEAM-013.S1 to S3 · **Touches:** `src/data/shared/`
-- [ ] **T03 Setting up, making, trying and blocking codes** · backend, after T01 and T02
+- [x] **T03 Setting up, making, trying and blocking codes** · backend, after T01 and T02
   - **Covers:** TEAM-012.S1 to S7 · **Touches:** `src/main/sharing.ts`, `main.ts`, `preload.ts`
-- [ ] **T04 Entering a code, who I am, blocked and outdated** · backend, after T03
+- [x] **T04 Entering a code, who I am, blocked and outdated** · backend, after T03
   - **Covers:** TEAM-001.S1 to S6, TEAM-003.S1 to S4
 - [ ] **T05 The box in the settings, the part for the owner, the second way on the first page** · frontend, after T04
   - **Covers:** TEAM-001.S1 to S7, TEAM-003.S5, TEAM-012

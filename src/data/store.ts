@@ -161,7 +161,8 @@ export interface Store {
   accounts(): Promise<AccountRow[]>
   /** Own accounts and those of teams, for who played a match. Never for an own page. */
   allAccounts(): Promise<AccountRow[]>
-  addAccount(values: { name: string; tag: string; region: RegionId; puuid: string }, at: number): Promise<string>
+  /** `puuid`: null when Riot was not asked yet. */
+  addAccount(values: { name: string; tag: string; region: RegionId; puuid: string | null }, at: number): Promise<string>
   changeAccount(id: string, change: AccountChange, at: number): Promise<void>
   /** Puts an account at a position among those that are not removed. */
   moveAccount(id: string, position: number, at: number): Promise<void>
@@ -955,7 +956,7 @@ function createStore(sqlite: Database.Database): Store {
       const own = db.select({ position: max(account.position) }).from(account).where(eq(account.own, true))
       const last = own.get()?.position ?? -1
       db.insert(account)
-        .values({ id, ...values, position: last + 1, selected: true, notFound: false, nameCheckedAt: at, updatedAt: at })
+        .values({ id, ...values, position: last + 1, selected: true, notFound: false, nameCheckedAt: values.puuid === null ? null : at, updatedAt: at })
         .run()
       return id
     },

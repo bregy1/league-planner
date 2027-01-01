@@ -3,8 +3,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { vi } from 'vitest'
 import type { DatedKit } from '../../src/core/kits'
+import type { Connect } from '../../src/data/shared/sql'
 import { openStore } from '../../src/data/store'
 import { createCounterLoad, PAUSE } from '../../src/main/counterLoad'
+import { createCodeStore } from '../../src/main/codeStore'
 import { createKeyStore, type Cipher } from '../../src/main/keyStore'
 import { createKillLoad } from '../../src/main/killLoad'
 import { createKitLoad } from '../../src/main/kitLoad'
@@ -13,6 +15,7 @@ import { createNormalLoad } from '../../src/main/normalLoad'
 import { createPastLoad } from '../../src/main/pastLoad'
 import { createRefresh } from '../../src/main/refresh'
 import { allPartners, createService, wantedCounters, wantedLanes } from '../../src/main/service'
+import { createSharing } from '../../src/main/sharing'
 import { createStrengths } from '../../src/main/strengths'
 import { createSynergies, keepPairs } from '../../src/main/synergies'
 import { createSync } from '../../src/main/sync'
@@ -180,7 +183,9 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
     })
     const strengths = createStrengths({ store, riot: client, killLoad, select: service.select, clock })
     const refresh = createRefresh({ store, sync, teamLoad, clock })
-    return { store, refresh, sync, service, strengths, synergies, counterLoad, teamLoad, kitLoad, laneLoad, pastLoad, normalLoad, killLoad, riotClient: client }
+    const codes = createCodeStore(join(folder, 'activation.bin'), cipher)
+    const sharing = createSharing({ store, codes, connect: (access) => world.connect(access), clock, version: '1.2.3', adopt: service.adoptAccounts, changed })
+    return { store, sharing, refresh, sync, service, strengths, synergies, counterLoad, teamLoad, kitLoad, laneLoad, pastLoad, normalLoad, killLoad, riotClient: client }
   }
 
   const world = {
@@ -192,6 +197,10 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
     changed,
     keyFile: join(folder, 'riot-key.bin'),
     encryption: true,
+    /** To the shared database. Only asked with a code. */
+    connect: ((): never => {
+      throw new Error('There is no shared database in this test')
+    }) as Connect,
     offline: false,
     waits: [] as { from: number; ms: number }[],
     /** Called after every answer, and before every wait. */
@@ -240,7 +249,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
     },
     /** Like closing the app and opening it again. */
     async restart(withGold = true) {
-      await Promise.all([world.sync.stop(), world.counterLoad.stop(), world.teamLoad.stop(), world.normalLoad.stop(), world.killLoad.stop(), world.kitLoad.stop(), world.laneLoad.stop()])
+      await Promise.all([world.sync.stop(), world.counterLoad.stop(), world.teamLoad.stop(), world.normalLoad.stop(), world.killLoad.stop(), world.kitLoad.stop(), world.laneLoad.stop(), world.sharing.stop()])
       world.store.close()
       Object.assign(world, start())
       await world.service.open()
@@ -248,7 +257,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
       await world.idle(withGold)
     },
     async close() {
-      await Promise.all([world.sync.stop(), world.counterLoad.stop(), world.teamLoad.stop(), world.normalLoad.stop(), world.killLoad.stop(), world.kitLoad.stop(), world.laneLoad.stop()])
+      await Promise.all([world.sync.stop(), world.counterLoad.stop(), world.teamLoad.stop(), world.normalLoad.stop(), world.killLoad.stop(), world.kitLoad.stop(), world.laneLoad.stop(), world.sharing.stop()])
       world.store.close()
     },
   }

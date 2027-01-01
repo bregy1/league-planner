@@ -25,9 +25,10 @@
     "electron-updater": "^6.8.11"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.4.6",
+    "@electric-sql/pglite": "^0.5.17",
     "@fontsource/ibm-plex-mono": "^6.0.0",
     "@fontsource/ibm-plex-sans": "^6.0.0",
+    "@neondatabase/serverless": "^1.2.2",
     "@playwright/test": "^1.66.1",
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^26.6.12",

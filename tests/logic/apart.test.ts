@@ -32,6 +32,7 @@ type Writes =
   | 'submitKey'
   | 'addAccount'
   | 'reconnectAccount'
+  | 'adoptAccounts'
   | 'removeAccount'
   | 'moveAccount'
   | 'selectAccounts'
@@ -46,7 +47,7 @@ type Writes =
   | 'stopNormals'
 const writes: Record<Writes, true> = {
   ...{ setMark: true, saveMatchupNote: true, rateChampion: true, setPoolStatus: true, addToPool: true, savePlan: true, submitKey: true },
-  ...{ addAccount: true, reconnectAccount: true, removeAccount: true, moveAccount: true, selectAccounts: true, update: true, open: true, loadEnemy: true },
+  ...{ addAccount: true, reconnectAccount: true, adoptAccounts: true, removeAccount: true, moveAccount: true, selectAccounts: true, update: true, open: true, loadEnemy: true },
   ...{ wantOnPage: true, loadChampion: true, loadLane: true },
   ...{ loadPastRanks: true, loadNormals: true, stopNormals: true },
 }

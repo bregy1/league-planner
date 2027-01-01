@@ -289,7 +289,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
     /** spec: SET-029.S2 */
     isFriend: async (friends?: string[]) => isFriend(await shownAccounts(), friends),
 
-    async getState(): Promise<Omit<Extract<AppState, { kind: 'ready' }>, 'storage' | 'crashed' | 'update' | 'aiWriting' | 'backup' | 'alwaysAskKey' | 'fetching'>> {
+    async getState(): Promise<Omit<Extract<AppState, { kind: 'ready' }>, 'storage' | 'crashed' | 'update' | 'aiWriting' | 'backup' | 'alwaysAskKey' | 'fetching' | 'sharing'>> {
       const key = keys.load()
       const sources = (await store.sources()).map(withState)
       const version = sources.find((s) => s.source === 'dataDragon')?.version
@@ -652,6 +652,30 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
         changed()
         return { ok: true, id, existed: false }
       })
+    },
+
+    /**
+     * The accounts of the player an activation code was made for become own accounts. Riot is not asked for them here,
+     * because such an app may have no key. spec: TEAM-003.S1, TEAM-003.S2
+     */
+    async adoptAccounts(wanted: { region: RegionId; name: string; tag: string }[]): Promise<void> {
+      await whileStill(teamLoad, async () => {
+        for (const { region, name, tag } of wanted) {
+          const now = clock.now()
+          const rows = (await store.allAccounts()).filter((row) => row.region === region && sameRiotId(`${row.name}#${row.tag}`, `${name}#${tag}`))
+          if (rows.some(isOwnShown)) continue
+          const same = rows.find(({ own }) => own) ?? rows[0]
+          if (!same) await store.addAccount({ name, tag, region, puuid: null }, now)
+          else {
+            await merge(rows, same.id)
+            // A team may have loaded only its newest matches, so all of them are listed again (ACC-009).
+            await store.changeAccount(same.id, { own: true, notFound: false, removedAt: null, selected: true, checkedAt: null, sideListedAt: null }, now)
+            await store.moveAccount(same.id, (await shownAccounts()).length - 1, now)
+          }
+        }
+      })
+      sync.start()
+      changed()
     },
 
     /** spec: SET-004.S2 */

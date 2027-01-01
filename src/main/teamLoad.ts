@@ -610,7 +610,7 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
       }
     }
 
-    if (riot.isRejected()) {
+    if (!riot.canAsk()) {
       if (await hasWork(teams)) stopped = 'key'
       return false
     }
@@ -827,7 +827,7 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
      * last one did not get through.
      */
     async wantsRun(): Promise<boolean> {
-      if (held || run !== undefined || riot.isRejected()) return false
+      if (held || run !== undefined || !riot.canAsk()) return false
       if (retryAt !== null) return clock.now() >= retryAt
       return anyDue((id) => clock.now() >= (rested.get(id) ?? 0))
     },
@@ -886,7 +886,7 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
       const work = [...accounts.values()].some((each) => each.looking || each.open > 0)
       let waiting: TeamWait | null = null
       if (work) {
-        if (riot.isRejected()) waiting = 'key'
+        if (!riot.canAsk()) waiting = 'key'
         else if (sync.isRunning()) waiting = 'ownUpdate'
         else if (riot.waitingUntil() !== null) waiting = 'riot'
         // A run that goes on has not given up yet.
@@ -894,7 +894,7 @@ export function createTeamLoad({ store, riot, sync, clock, changed }: Parts) {
       }
       const running = work && run !== undefined
       // A pause that Riot asked for has an end, so the estimate goes on through it.
-      if (running && !riot.isRejected() && !sync.isRunning()) {
+      if (running && riot.canAsk() && !sync.isRunning()) {
         for (const [accountId, time] of await estimate(teams, queues)) accounts.get(accountId)!.doneAt = time
       }
       return { running, waiting, accounts }

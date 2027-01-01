@@ -79,6 +79,14 @@ export const synergyInputs = {
 }
 
 const id = z.string().max(100)
+
+/** spec: TEAM-001, TEAM-012 */
+export const sharingInputs = {
+  /** Longer than any code or login, so that the core can say what is wrong with it. */
+  secret: z.tuple([z.string().max(4_000)]),
+  whom: z.tuple([z.union([z.strictObject({ player: id }), z.strictObject({ name: z.string().max(1_000) })])]),
+  login: z.tuple([z.string().max(64)]),
+}
 /** Longer than anything allowed, so that the core can say what is wrong with it. */
 const text = z.string().max(1_000)
 

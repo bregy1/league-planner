@@ -16,9 +16,10 @@ import type { LaneCounters } from './laneCounters'
 import type { DraftPage, Fixture, FixtureGame, FixtureInput, FixturesPage, SaveFixtureResult } from './fixture'
 import type { RiotResults } from './results'
 import type { RealityCheck } from './reality'
+import type { CodeFor, CodeResult, MadeCode, OwnerResult, Sharing } from './sharing'
 import type { SaveTeamResult, TeamInput, TeamsPage } from './team'
 
-export const SOURCES = ['riot', 'dataDragon', 'opgg', 'lolalytics', 'communityDragon', 'metabot'] as const
+export const SOURCES = ['riot', 'dataDragon', 'opgg', 'lolalytics', 'communityDragon', 'metabot', 'shared'] as const
 /** Where the numbers over everybody come from (ADR-0003). */
 export const PUBLIC_SOURCES = ['opgg', 'lolalytics'] as const
 export type PublicSource = (typeof PUBLIC_SOURCES)[number]
@@ -570,6 +571,8 @@ export type AppState =
       locale: string
       status: Status
       fetching: Fetching | null
+      /** The activation code of this PC. spec: TEAM-001 */
+      sharing: Sharing | null
       accounts: Account[]
       sync: SyncState
       /** The folder with the data. `standard` is the one in the Windows profile (SET-009). */
@@ -770,6 +773,19 @@ export interface Api {
   /** spec: SET-030 */
   setAlwaysAskKey(always: boolean): Promise<void>
   submitKey(input: string): Promise<KeyResult>
+  /** The code comes in here and never goes out again. spec: TEAM-001 */
+  enterCode(input: string): Promise<CodeResult>
+  /** Looks again whether the code works. spec: TEAM-001.S5 */
+  checkCode(): Promise<void>
+  /** False: it is still there. */
+  removeCode(): Promise<boolean>
+  /** The part for the owner of the database, until `closeOwner`. spec: TEAM-012 */
+  openOwner(login: string): Promise<OwnerResult>
+  closeOwner(): Promise<void>
+  setUpTables(): Promise<OwnerResult>
+  makeCodeFor(whom: CodeFor): Promise<MadeCode>
+  newCodeFor(login: string): Promise<MadeCode>
+  blockPerson(login: string): Promise<OwnerResult>
   openRiotPage(): Promise<void>
   /** The role is not used: this page does not show it (STAT-007.S5). `of`: the profile of this player instead of the own accounts. */
   /** `normals`: the match history lists them as well. spec: STAT-034 */
