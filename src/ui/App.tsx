@@ -12,6 +12,7 @@ import { FIRST_POOL_VIEW } from './MyChampions'
 import type { OpensChampions } from './PageBar'
 import { BlindPick } from './pages/BlindPick'
 import { ChampionPage } from './pages/ChampionPage'
+import { GamePage, type OpenGame } from './pages/GamePage'
 import { CounterPick } from './pages/CounterPick'
 import { DataProblem } from './pages/DataProblem'
 import { Facts } from './pages/Facts'
@@ -68,6 +69,9 @@ export function App() {
   /** The page with the button that opened the counter pick. It stays behind it. spec: SET-034.S3 */
   const [counterFrom, setCounterFrom] = useState<Page | null>(null)
   const counterBack = useWayBack(counterFrom !== null)
+  /** A game of the list on a page, or on the page of a champion that is open there. spec: GAME-001 */
+  const [openGame, setOpenGame] = useState<(OpenGame & { from: Page }) | null>(null)
+  const gameBack = useWayBack(openGame !== null)
   const [adding, setAdding] = useState(false)
   /** What the settings are to show when an entry of the status bar opened them. spec: SET-003.S2, SET-005.S5 */
   const [settingsAt, setSettingsAt] = useState<SettingsPlace | null>(null)
@@ -108,7 +112,9 @@ export function App() {
   function choose(next: Page) {
     if (next !== opened?.from) wayBack.forget()
     counterBack.forget()
+    gameBack.forget()
     setOpened(null)
+    setOpenGame(null)
     setWhyKey(false)
     if (next !== 'settings' && areaOf(next, area) === 'team') setTeamView((now) => ({ ...now, tab: null, fixture: null }))
     go(next)
@@ -122,7 +128,7 @@ export function App() {
   else if (state && teamPage) {
     const inFront = teamView.tab === null ? undefined : teamView.tabs[teamView.tab]
     screen = inFront ? (isProfile(inFront) ? 'profile' : 'player') : teamPage === 'matches' && teamView.fixture ? 'match' : teamPage
-  } else if (state) screen = opened && page === opened.from ? 'champion' : page
+  } else if (state) screen = page === openGame?.from ? 'game' : opened && page === opened.from ? 'champion' : page
   useEffect(() => {
     if (screen) void window.api.openedScreen(screen)
   }, [screen])
@@ -167,7 +173,7 @@ export function App() {
   /** A page that opens champions. It stays behind the open one. */
   const withChampions = (own: SoloPage, content: (onChampion: OpensChampions['onChampion']) => ReactNode) =>
     (page === own || opened?.from === own || counterFrom === own) && (
-      <Activity mode={page === own && !opened ? 'visible' : 'hidden'}>
+      <Activity mode={page === own && !opened && !inGame ? 'visible' : 'hidden'}>
         {content((champion, first = filters) => {
           wayBack.leave()
           setOpened({ champion, from: own, filters: first })
@@ -187,10 +193,18 @@ export function App() {
     go('counter')
     setCounterFrom(page)
   }
+  /** spec: GAME-001.S2 */
+  function showGame(game: OpenGame) {
+    gameBack.main.current = wayBack.main.current
+    gameBack.leave()
+    setOpenGame({ ...game, from: page })
+  }
+  const inGame = page === openGame?.from
   const liveOpen = page === 'matches' && teamView.tab === null && live.fixture !== null && teamView.fixture?.id === live.fixture.id
   /** spec: MATCH-013.S3 */
   function openLive() {
     setOpened(null)
+    setOpenGame(null)
     setTeamView((now) => ({ ...now, tab: null, fixture: { id: live.fixture!.id, game: live.game } }))
     go('matches')
   }
@@ -233,21 +247,34 @@ export function App() {
       profileAccounts={setProfileAccounts}
     >
       {ready.crashed && <CrashNotice />}
-      {opened && page === opened.from && (
-        <ChampionPage
-          key={opened.champion.id}
-          {...forPage}
-          champion={opened.champion}
-          from={opened.from}
-          onBack={() => setOpened(null)}
-          filters={opened.filters}
-          onFilters={(next) => setOpened({ ...opened, filters: next })}
-          opponents={opponents}
-          onOpponents={setOpponents}
+      {openGame && inGame && (
+        <GamePage
+          {...{ accounts, status, sync, locale }}
+          open={openGame}
+          onOpen={(next) => setOpenGame({ ...next, from: page })}
+          from={page}
+          name={opened?.champion.name}
+          onBack={() => setOpenGame(null)}
         />
       )}
+      {opened && page === opened.from && (
+        <Activity mode={inGame ? 'hidden' : 'visible'}>
+          <ChampionPage
+            key={opened.champion.id}
+            {...forPage}
+            champion={opened.champion}
+            from={opened.from}
+            onBack={() => setOpened(null)}
+            filters={opened.filters}
+            onFilters={(next) => setOpened({ ...opened, filters: next })}
+            opponents={opponents}
+            onOpponents={setOpponents}
+            onGame={showGame}
+          />
+        </Activity>
+      )}
       {withChampions('overview', (onChampion) => (
-        <Overview {...forPage} folder={storage.folder} restored={restored?.from === 'overview' ? restored.kept : undefined} onChampion={onChampion} />
+        <Overview {...forPage} folder={storage.folder} restored={restored?.from === 'overview' ? restored.kept : undefined} onChampion={onChampion} onGame={showGame} />
       ))}
       {withChampions('strengths', (onChampion) => (
         <Strengths

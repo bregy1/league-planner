@@ -18,8 +18,10 @@ import { Record } from '../profile/Record'
 import { Roles } from '../profile/Roles'
 import { SharedPool } from '../shared/SharedPool'
 import { useAnswer } from '../useAnswer'
+import type { OpenGame } from './GamePage'
 
 interface Props extends PageProps, OpensChampions {
+  onGame(game: OpenGame): void
   /** Where the own data is. spec: SET-022 */
   folder?: string
   /** A saved file was brought back from the empty profile just now: the name of the file with the data of before. spec: SET-027.S3 */
@@ -32,7 +34,7 @@ interface Props extends PageProps, OpensChampions {
  * SCR-overview, and SCR-profile: one account, several of them together, or all of them side by side.
  * spec: STAT-001 to STAT-008, STAT-011, STAT-021, STAT-024, STAT-030, STAT-034 to STAT-038, ACC-009.S1, ACC-017, SCOUT-037
  */
-export function Overview({ folder, restored, profile, ...page }: Props) {
+export function Overview({ folder, restored, profile, onGame, ...page }: Props) {
   const { t } = useTranslation()
   const { accounts, sync, status, locale, filters, onFilters, onChampion } = page
   const tabs = useId()
@@ -157,6 +159,7 @@ export function Overview({ folder, restored, profile, ...page }: Props) {
                 all={data.listed}
                 onMore={() => setRecent(recent + PAGE)}
                 onChampion={openChampion}
+                onGame={onGame}
                 // spec: STAT-037.S4, STAT-037.S7
                 account={together ? showOnly : false}
                 {...{ accounts, attempt, locale }}

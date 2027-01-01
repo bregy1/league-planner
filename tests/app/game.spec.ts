@@ -1,0 +1,244 @@
+// One game in detail (SCR-game), opened from a list of games. spec: GAME
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import type { GameOptions } from '../fakeRiot'
+import { withGames } from './seed'
+import { cardOf, closesTab, cutOff, openSolo, openTeamPage, playersOf, resize, say, scrollDown, seedTeams, showGerman, teamRow, withSeed, type SeedTeam } from './teamSeed'
+
+const [AHRI, ZED, DARIUS] = [103, 238, 122]
+
+/** Numbers of all ten, the first player being the own one. */
+const ten = (gold: number, kind = 1): Record<string, unknown>[] =>
+  Array.from({ length: 10 }, (_, i) => ({
+    ...{ goldEarned: i === 0 ? gold : 8_000 + i * 600, totalDamageDealtToChampions: i === 0 ? 24_000 : 9_000 + i * 2_100, damageDealtToTurrets: i * 900 * kind },
+    ...{ damageDealtToObjectives: i * 2_000 + 900, totalDamageTaken: 14_000 + i * 1_700, damageSelfMitigated: 9_000 + i * 2_000, timeCCingOthers: 8 + i * 3 },
+    ...{ wardsPlaced: 9 + i, wardsKilled: i % 4, visionWardsBoughtInGame: i % 3, totalTimeSpentDead: 60 + i * 17, totalHealsOnTeammates: i * 400, totalDamageShieldedOnTeammates: i * 100 },
+    challenges: { soloKills: i % 3, maxCsAdvantageOnLaneOpponent: 5 + i * 4 },
+  }))
+const mid = (gold: number, more: GameOptions = {}): GameOptions => ({
+  ...{ championId: AHRI, role: 'MIDDLE', against: { MIDDLE: ZED }, minutes: 30, win: true, kills: 9, deaths: 2, assists: 8, cs: 231, vision: 24, more: ten(gold) },
+  ...more,
+})
+
+const main = (page: Page) => page.getByRole('main')
+const heading = (page: Page) => main(page).getByRole('heading', { level: 1 })
+/** It has another title on the page of a champion. */
+const list = (page: Page) => page.locator('section:has(.games.recent)').filter({ visible: true })
+const rows = (page: Page) => list(page).locator('tbody tr')
+const button = (page: Page, key: string, values = {}) => main(page).getByRole('button', { name: say(key, values), exact: true })
+const back = (page: Page) => button(page, 'nav.back')
+const teams = (page: Page) => page.getByRole('region', { name: say('game.view.teams'), exact: true })
+const names = (page: Page) => teams(page).locator('tbody [data-column="champion"] .champion').allTextContents()
+const graph = (page: Page) => page.locator('.gd-graph')
+const bars = (page: Page) => graph(page).locator('.gd-row')
+const mine = (page: Page) => graph(page).locator('.gd-me')
+const about = (page: Page) => graph(page).locator('.gd-about')
+const value = (page: Page, key: string) => page.locator('.gd-values label').filter({ has: page.getByText(say(key), { exact: true }) })
+const scrolled = (page: Page) => main(page).evaluate((frame) => Math.round(frame.scrollTop))
+
+async function fits(app: ElectronApplication, page: Page, name: string) {
+  for (const [width, height] of [[960, 640], [1366, 768], [1920, 1080]] as const) {
+    await resize(app, width, height)
+    await page.waitForTimeout(150)
+    expect.soft(await cutOff(page), `${name} at ${width}`).toEqual([])
+    if (process.env.LTP_SHOTS) await page.screenshot({ path: `${process.env.LTP_SHOTS}/${name}-${width}.png` })
+  }
+}
+
+test('@spec GAME-001.S1 GAME-001.S2 GAME-001.S3 GAME-001.S4 GAME-001.S7 a game opens from the last games and from a champion, and everything is there again afterwards', async () => {
+  test.setTimeout(100_000)
+  const { riot, app, page, stop } = await withGames([mid(10_000, { win: false, queue: 440 }), ...Array.from({ length: 11 }, () => mid(10_000)), mid(13_000)])
+  await resize(app, 960, 600)
+  const asked = riot.requests.length
+  await scrollDown(page)
+  await rows(page).first().scrollIntoViewIfNeeded()
+  const before = await scrolled(page)
+  expect(before).toBeGreaterThan(0)
+
+  // Anywhere on the row.
+  await rows(page).first().locator('[data-column="score"]').click()
+  await expect(heading(page)).toHaveText(say('game.title.against', { name: 'Ahri', enemy: 'Zed' }))
+  const line = page.locator('.gd-line')
+  for (const text of [say('stat.win'), '9 / 2 / 8', say('queue.solo'), say('role.MIDDLE'), say('game.minutes', { n: 30 })]) await expect(line).toContainText(text)
+  await expect(heading(page)).toBeFocused()
+  expect(await scrolled(page)).toBe(0)
+
+  // Through the same list, to its end.
+  await expect(button(page, 'game.newer')).toHaveAttribute('aria-disabled', 'true')
+  for (let i = 0; i < 12; i++) await button(page, 'game.older').click()
+  await expect(line).toContainText(say('queue.flex'))
+  await expect(line).toContainText(say('stat.loss'))
+  await expect(button(page, 'game.older')).toHaveAttribute('aria-disabled', 'true')
+  await button(page, 'game.newer').click()
+  await expect(line).toContainText(say('queue.solo'))
+  await back(page).click()
+  await expect(rows(page)).toHaveCount(13)
+  expect(await scrolled(page)).toBe(before)
+
+  // By keyboard, from the page of a champion: back to it, and from there to the profile.
+  await page.getByRole('region', { name: 'Champions', exact: true }).getByRole('button', { name: 'Ahri' }).click()
+  await expect(heading(page)).toHaveText('Ahri')
+  const first = rows(page).first().getByRole('button', { name: `${say('stat.win')}: ${say('game.open')}`, exact: true })
+  await first.focus()
+  const onChampion = await scrolled(page)
+  await page.keyboard.press('Enter')
+  await expect(heading(page)).toHaveText(say('game.title.against', { name: 'Ahri', enemy: 'Zed' }))
+  await back(page).click()
+  await expect(heading(page)).toHaveText('Ahri')
+  expect(await scrolled(page)).toBe(onChampion)
+  await expect(first).toBeFocused()
+
+  // The sidebar leads away from it for good.
+  await page.keyboard.press('Enter')
+  await openSolo(page, say('nav.strengths'))
+  await openSolo(page, say('nav.overview'))
+  await expect(rows(page)).toHaveCount(13)
+  expect(riot.requests.length).toBe(asked)
+  await stop()
+})
+
+test('@spec GAME-002.S1 GAME-002.S2 both teams in a table, and sorted as one list', async () => {
+  const { app, page, stop } = await withGames([mid(13_000)])
+  await rows(page).first().click()
+  const team = teams(page).locator('.gd-team')
+  await expect(team).toHaveText([`${say('game.own')} · ${say('stat.win')}`, `${say('game.enemy')} · ${say('stat.loss')}`])
+  await expect(teams(page).locator('tbody tr:not(.gd-team)')).toHaveCount(10)
+  const own = teams(page).locator('tr.gd-me')
+  await expect(own).toHaveCount(1)
+  for (const [column, text] of Object.entries({ champion: 'Ahri', name: 'Birke', score: '9 / 2 / 8', gold: "13'000", cs: '231', damage: "24'000", vision: '24' })) {
+    await expect(own.locator(`[data-column="${column}"]`)).toContainText(text)
+  }
+  await fits(app, page, 'game-teams')
+  const inLanes = await names(page)
+  const gold = teams(page).getByRole('button', { name: say('game.short.gold'), exact: true })
+  await gold.click()
+  await expect(team).toHaveCount(0)
+  const sums = (await teams(page).locator('tbody [data-column="gold"]').allTextContents()).map((each) => Number(each.replace(/\D/g, '')))
+  expect(sums).toEqual(sums.toSorted((a, b) => b - a))
+  await gold.click()
+  await gold.click()
+  await expect(team).toHaveCount(2)
+  expect(await names(page)).toEqual(inLanes)
+  await showGerman(page)
+  await page.locator('.games.recent tbody tr').first().click()
+  await fits(app, page, 'game-teams-de')
+  await stop()
+})
+
+test('@spec GAME-003.S1 GAME-003.S2 GAME-003.S3 GAME-003.S4 GAME-003.S5 GAME-004.S1 GAME-004.S6 one value as bars, with what is usual for me', async () => {
+  test.setTimeout(100_000)
+  const { app, page, stop } = await withGames([...Array.from({ length: 6 }, () => mid(10_000)), mid(13_000)])
+  await rows(page).first().click()
+  await button(page, 'game.view.bars').click()
+  await expect(graph(page).getByRole('heading')).toHaveText(say('game.value.gold'))
+  await expect(bars(page)).toHaveCount(10)
+  await expect(mine(page)).toContainText("13'000")
+  // One has more: the last one, with 13'400.
+  await expect(value(page, 'game.value.gold').locator('.gd-place')).toHaveText('2')
+  await expect(mine(page).locator('.gd-usual')).toHaveCount(1)
+  await expect(about(page)).toContainText("10'000, this game +3'000")
+  await expect(about(page)).toContainText(say('game.against', { name: 'Zed' }))
+  await fits(app, page, 'game-bars')
+
+  // In another form.
+  await button(page, 'game.form.minute').click()
+  await expect(mine(page)).toContainText('433')
+  await expect(about(page)).toContainText('333, this game +100')
+  await button(page, 'game.form.share').click()
+  await expect(mine(page)).toContainText('%')
+  await button(page, 'game.form.total').click()
+
+  // Left out of the bars and of the sums.
+  const sum = graph(page).locator('.gd-sum')
+  const all = await sum.innerText()
+  await bars(page).filter({ hasText: 'Stranger' }).first().click()
+  await expect(graph(page).getByText(say('game.left'))).toHaveCount(1)
+  expect(await sum.innerText()).not.toBe(all)
+  await button(page, 'game.all').click()
+  expect(await sum.innerText()).toBe(all)
+
+  // Lane by lane.
+  await button(page, 'game.order.lane').click()
+  await expect(graph(page).locator('.gd-lane')).toHaveCount(5)
+  await expect(graph(page).getByRole('group', { name: say('role.MIDDLE') }).locator('.gd-row')).toHaveCount(2)
+  await fits(app, page, 'game-lanes')
+
+  // No sum of something that cannot be added up. The choice stays for the next game.
+  await value(page, 'game.value.kp').click()
+  await expect(sum).toHaveCount(0)
+  await expect(button(page, 'game.form.minute')).toHaveCount(0)
+  await button(page, 'game.older').click()
+  await expect(graph(page).getByRole('heading')).toHaveText(say('game.value.kp'))
+  await expect(graph(page).locator('.gd-lane')).toHaveCount(5)
+  await showGerman(page)
+  await page.locator('.games.recent tbody tr').first().click()
+  await main(page).getByRole('button', { name: 'Ein Wert' }).click()
+  await fits(app, page, 'game-bars-de')
+  await stop()
+})
+
+test('@spec GAME-001.S5 GAME-003.S3 GAME-003.S6 GAME-004.S2 GAME-004.S4 too few games, a mode without lanes, a copy with fewer numbers, and Arena', async () => {
+  test.setTimeout(100_000)
+  const less = ten(12_000).map(({ totalDamageTaken: _taken, damageSelfMitigated: _blocked, timeCCingOthers: _control, ...rest }) => ({ ...rest, riotIdGameName: '' }))
+  const { page, stop } = await withGames([
+    mid(13_000),
+    mid(12_000, { more: less }),
+    { queue: 450, role: '', championId: DARIUS, more: ten(9_000) },
+    { queue: 1700, role: '', championId: DARIUS, more: [{ placement: 2 }] },
+  ])
+  await page.getByRole('checkbox', { name: say('profile.normals'), exact: true }).check()
+  await expect(rows(page)).toHaveCount(4)
+  await expect(rows(page).first().locator('.gd-open')).toHaveCount(0)
+  await expect(rows(page).nth(1).locator('.gd-open')).toHaveCount(1)
+  await rows(page).first().locator('[data-column="score"]').click()
+  await expect(list(page)).toBeVisible()
+
+  await rows(page).nth(1).locator('[data-column="score"]').click()
+  await expect(heading(page)).toHaveText('Darius')
+  await button(page, 'game.view.bars').click()
+  await expect(bars(page)).toHaveCount(10)
+  await expect(button(page, 'game.order.lane')).toHaveCount(0)
+  await expect(page.locator('.gd-usual')).toHaveCount(0)
+  await expect(about(page)).toHaveText(say('game.click'))
+  await value(page, 'game.value.taken').click()
+
+  // The next one has no such value.
+  await button(page, 'game.older').click()
+  await expect(page.getByText(say('game.less'))).toBeVisible()
+  await expect(value(page, 'game.value.taken').getByRole('radio')).toBeDisabled()
+  await expect(graph(page).getByRole('heading')).toHaveText(say('game.value.gold'))
+  await expect(about(page)).toContainText('No usual value yet: 1 other game on Ahri Mid, 5 are needed.')
+  await button(page, 'game.view.teams').click()
+  await expect(teams(page).getByText('Stranger')).toHaveCount(0)
+  await expect(teams(page).locator('tr.gd-me [data-column="taken"]')).toHaveText(say('source.none'))
+  await stop()
+})
+
+test('@spec GAME-001.S2 GAME-001.S6 from the profile of a player in a tab, also after another tab', async () => {
+  test.setTimeout(100_000)
+  const OWN: SeedTeam = { kind: 'own', name: '', players: [{ name: 'Steinbock', role: 'TOP', games: [{ champion: DARIUS, games: 24, wins: 13 }] }] }
+  const { app, page, stop } = await withSeed((folder, riot) => seedTeams(folder, riot, [OWN, { kind: 'enemy', name: 'Alpenfalken', inDays: 3, players: [{ name: 'Pfeffer', role: 'MIDDLE', games: [{ champion: AHRI, games: 24, wins: 13 }] }] }]))
+  await resize(app, 960, 600)
+  await openTeamPage(page, 'Teams')
+  await teamRow(page, 'Alpenfalken').click()
+  await cardOf(playersOf(page, 'Alpenfalken'), 'Pfeffer').getByRole('button', { name: 'Pfeffer', exact: true }).click()
+  await expect(heading(page)).toHaveText('Pfeffer')
+  await rows(page).nth(3).scrollIntoViewIfNeeded()
+  const before = await scrolled(page)
+  await rows(page).nth(3).locator('[data-column="score"]').click()
+  await expect(heading(page)).toContainText('Ahri')
+  await expect(teams(page).locator('tr.gd-me')).toContainText('Pfeffer')
+  await back(page).click()
+  await expect(heading(page)).toHaveText('Pfeffer')
+  expect(await scrolled(page)).toBe(before)
+
+  // The tab keeps the open game while another page is shown.
+  await rows(page).nth(3).locator('[data-column="score"]').click()
+  await openTeamPage(page, 'Teams')
+  await page.getByRole('navigation', { name: say('tabs.label') }).getByRole('button', { name: say('profile.tab', { name: 'Pfeffer' }), exact: true }).click()
+  await expect(teams(page)).toBeVisible()
+  await back(page).click()
+  await expect(rows(page).first()).toBeVisible()
+  await closesTab(page).click()
+  await expect(teams(page)).toHaveCount(0)
+  await stop()
+})

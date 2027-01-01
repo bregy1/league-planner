@@ -139,7 +139,7 @@ test('@spec SET-032.S1 SET-032.S2 SET-032.S3 SET-032.S7 SET-032.S8 each tutorial
   await openSolo(page, say('nav.docs'))
   await expect(topic(page, say('docs.topic.key'))).toHaveAttribute('aria-pressed', 'true')
   await expect(topics(page).getByRole('heading')).toHaveText([say('docs.tutorials'), say('docs.maths')])
-  await expect(topics(page).getByRole('button')).toHaveCount(14)
+  await expect(topics(page).getByRole('button')).toHaveCount(15)
   for (const id of TUTORIALS) {
     await topic(page, say(`docs.topic.${id}`)).click()
     await expect(tutorial(page).getByRole('heading', { level: 2 })).toHaveText(say(`docs.topic.${id}`))

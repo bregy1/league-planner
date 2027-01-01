@@ -6,6 +6,7 @@ import { BEHIND, blindPicks } from './blindPick'
 import { compareTeams, mean, MUCH, NEW_CHAMPION, ONE_TRICK, POINTS_PER_GAME, QUARTER, RANGE, sideOf, withoutStrength, WORTH, type CompareInput, type ComparePlayer } from './compare'
 import { createCounters, edgeOf, mergeEdges, ownBase, POINTS, PULL_OWN, PULL_PUBLIC, SHARE, strengths, type ChampionStat, type StoredValue } from './counters'
 import type { Fixture } from './fixture'
+import { USUAL as GAME_USUAL, usualNumbers, valueOf, type GameNumber, type NumbersOfGame } from './game'
 import { ANSWER, COUNTS_FROM, DAMAGE_PLAYED, DAMAGE_WORTH, EVEN, findGaps, LOOKED_UP, TYPICAL, WEAK, type GapSuggestion } from './gaps'
 import { FEW_LANES, mixedLead, OWN_WEIGHT, type OwnLane } from './laneCounters'
 import { CALL, ENOUGH as LANE_ENOUGH, laneState, laningOf, PULL as LANE_PULL, SHOVES, VOLATILE, type LaneSum } from './laning'
@@ -18,7 +19,7 @@ import { FEW_IN_ROLE } from './team'
 import { ENOUGH, FEW, TIE, type Champion } from './types'
 import { CAN_CARRY, DRAKES, FIRST_DRAKE, LANES_WON } from './winCondition'
 
-export const TOPICS = ['pool', 'counters', 'blind', 'gaps', 'bans', 'pick', 'lanes', 'synergies', 'strengths'] as const
+export const TOPICS = ['pool', 'counters', 'blind', 'gaps', 'bans', 'pick', 'lanes', 'synergies', 'strengths', 'game'] as const
 export type Topic = (typeof TOPICS)[number]
 
 /**
@@ -466,7 +467,34 @@ function ownStrengths(): Example {
   }
 }
 
-export const EXAMPLES: Record<Topic, () => Example> = { pool, counters, blind, gaps, bans, pick, lanes, synergies, strengths: ownStrengths }
+/** spec: SET-018.S9 — the numbers of one game, and what is usual. */
+function oneGame(): Example {
+  const numbers = (some: Partial<Record<GameNumber, number>>) =>
+    ({ gold: 0, cs: 0, csLead: 0, damage: 0, kills: 0, deaths: 0, assists: 0, soloKills: 0, dead: 0, turrets: 0, epics: 0, taken: 0, blocked: 0, control: 0, vision: 0, wards: 0, cleared: 0, controlWards: 0, help: 0, ...some })
+  const played = (seconds: number, mine: Partial<Record<GameNumber, number>>, rest: Partial<Record<GameNumber, number>>): NumbersOfGame => ({
+    seconds,
+    players: [{ number: 1, side: 100, role: ROLE, numbers: numbers(mine) }, { number: 2, side: 100, role: null, numbers: numbers(rest) }],
+  })
+  const [mine, rest] = [{ gold: 13_200, damage: 25_700, kills: 9, assists: 8 }, { gold: 41_800, kills: 16 }]
+  const game = played(1_860, mine, rest)
+  const me = game.players[0]!
+  const before = [11_900, 10_400, 12_700, 9_800, 13_500, 11_100, 12_200, 10_800]
+  const { gold: usual } = usualNumbers(before.map((gold) => ({ game: played(1_800, { gold }, {}), number: 1 })))
+  const average = usual.total!.value!
+  return {
+    champion: VIKTOR,
+    steps: [
+      step('minute', { gold: int(mine.gold), minutes: int(game.seconds / 60) }, int(valueOf(game, me, 'gold', 'minute')!)),
+      step('share', { gold: int(mine.gold), team: int(mine.gold + rest.gold) }, chance(valueOf(game, me, 'gold', 'share')! / 100)),
+      step('kp', { kills: int(mine.kills), assists: int(mine.assists), team: int(mine.kills + rest.kills) }, chance(valueOf(game, me, 'kp')! / 100)),
+      step('perGold', { damage: int(mine.damage), gold: int(mine.gold) }, two(valueOf(game, me, 'perGold')!)),
+      step('usual', { games: int(usual.total!.games), low: int(Math.min(...before)), high: int(Math.max(...before)) }, int(average)),
+      step('difference', { gold: int(mine.gold), usual: int(average) }, gold(mine.gold - Math.round(average))),
+    ],
+  }
+}
+
+export const EXAMPLES: Record<Topic, () => Example> = { pool, counters, blind, gaps, bans, pick, lanes, synergies, strengths: ownStrengths, game: oneGame }
 
 /** measured: tested with stored matches. study: from a study, ours or another. judgement: chosen. */
 export type Sure = 'measured' | 'study' | 'judgement'
@@ -572,6 +600,7 @@ export const FIXED: Record<Topic, Fixed[]> = {
     fix('strLately', 'judgement', { a: int(LATELY.games), b: num('factor')(LATELY.errors) }),
     fix('strMet', 'judgement', { a: int(AGAINST.games), b: int(AGAINST.pull), c: int(AGAINST.gold) }),
   ],
+  game: [fix('gameUsual', 'judgement', { a: int(GAME_USUAL.games), b: int(GAME_USUAL.from) })],
 }
 
 /** The numbers that follow from the maths itself and are no choice. */

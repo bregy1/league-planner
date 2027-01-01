@@ -30,6 +30,7 @@ import './backup.css'
 import './sharing.css'
 import './shared/shared.css'
 import './gaps.css'
+import './game/game.css'
 
 // spec: SET-014
 const report = (error: unknown, fatal = false) => {

@@ -2,6 +2,7 @@ import { OWN_TEAM } from '../core/analysis'
 import type { PairId, Question } from '../core/draft'
 import type { Role } from '../core/match'
 import { FIRST_FILTERS, type Champion, type Filters, type OpponentKind, type Status, type SyncState } from '../core/types'
+import type { OpenGame } from './pages/GamePage'
 import type { TeamPage } from './Shell'
 
 export type Side = 'them' | 'us'
@@ -42,13 +43,15 @@ export interface OpenProfile {
   filters: Filters
   /** Whose page has taken the place of the profile, with filters of its own (STAT-015.S3). */
   champion: { champion: Champion; filters: Filters; top: number } | null
+  /** A game that has taken the place of the profile, or of the page of the champion. spec: GAME-001.S2 */
+  game: (OpenGame & { top: number }) | null
   opponents: OpponentKind
   /** Which of the two pages of the player is shown. spec: STAT-039.S4 */
   view: 'profile' | 'strengths'
 }
 
 /** spec: A-154 — as it begins each time. */
-export const profileOf = (player: string, name: string): OpenProfile => ({ player, name, off: [], filters: FIRST_FILTERS, champion: null, opponents: 'lane', view: 'profile' })
+export const profileOf = (player: string, name: string): OpenProfile => ({ player, name, off: [], filters: FIRST_FILTERS, champion: null, game: null, opponents: 'lane', view: 'profile' })
 
 /** The same player with the page Strengths in front, in the role of the team. spec: SCOUT-050.S5 */
 export const strengthsOf = (player: string, name: string, role: Role): OpenProfile => ({ ...profileOf(player, name), filters: { ...FIRST_FILTERS, role }, view: 'strengths' })

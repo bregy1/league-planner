@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { USUAL as GAME_USUAL } from '../../src/core/game'
 import { AHEAD, ELSE, HALF_LIFE as GUESS_HALF_LIFE, INTO_NUMBERS, KNOWN, LIKELY, LISTED, MATCHUP_PULL, PAIR_PART, STRONG, WORTH_A_BAN } from '../../src/core/advice'
 import { COUNTERED, ENOUGH as BLIND_ENOUGH, LIMITS, POOL, PROTECT_FROM, USUAL } from '../../src/core/blind'
 import { BEHIND } from '../../src/core/blindPick'
@@ -156,6 +157,19 @@ describe('@spec SET-018.S2 every step of an example comes from the functions of 
     expect(out(found.get('against'))).toBeLessThan(0)
   })
 
+  it('@spec SET-018.S9 one game: its forms, and what is usual', () => {
+    const found = steps('game')
+    const given = (id: string, key: string) => Number(found.get(id)!.in[key]!.v)
+    expect(out(found.get('minute'))).toBeCloseTo(given('minute', 'gold') / given('minute', 'minutes'), 8)
+    expect(out(found.get('share'))).toBeCloseTo(given('share', 'gold') / given('share', 'team'), 8)
+    expect(out(found.get('kp'))).toBeCloseTo((given('kp', 'kills') + given('kp', 'assists')) / given('kp', 'team'), 8)
+    expect(out(found.get('perGold'))).toBeCloseTo(given('perGold', 'damage') / given('perGold', 'gold'), 8)
+    expect(given('usual', 'games')).toBeGreaterThanOrEqual(GAME_USUAL.from)
+    expect(out(found.get('usual'))).toBeGreaterThan(given('usual', 'low'))
+    expect(out(found.get('usual'))).toBeLessThan(given('usual', 'high'))
+    expect(out(found.get('difference'))).toBe(given('difference', 'gold') - Math.round(out(found.get('usual'))))
+  })
+
   it('the same every day', () => {
     for (const topic of TOPICS) expect(EXAMPLES[topic]()).toEqual(EXAMPLES[topic]())
   })
@@ -169,7 +183,7 @@ it('@spec SET-018.S8 the lanes say what was tested and did not hold, in both lan
 })
 
 it('@spec SET-018.S5 the champions of the examples are real, the players and numbers are marked as invented in both languages', () => {
-  expect(TOPICS.map((topic) => EXAMPLES[topic]().champion.name)).toEqual(['Ahri', 'Ahri', 'Ahri', 'Ahri', 'Yasuo', 'Ahri', 'Darius', 'Jinx', 'Viktor'])
+  expect(TOPICS.map((topic) => EXAMPLES[topic]().champion.name)).toEqual(['Ahri', 'Ahri', 'Ahri', 'Ahri', 'Yasuo', 'Ahri', 'Darius', 'Jinx', 'Viktor', 'Viktor'])
   expect(texts(TEXTS.en)['maths.invented']).toContain('invented')
   expect(texts(TEXTS.de)['maths.invented']).toContain('erfunden')
 })
@@ -244,6 +258,7 @@ it('@spec SET-019.S1 every fixed number is the one the app calculates with', () 
   expect(found('strengths', 'strMost')).toEqual([MOST_POINTS])
   expect(found('strengths', 'strLately')).toEqual([LATELY.games, LATELY.errors])
   expect(found('strengths', 'strMet')).toEqual([AGAINST.games, AGAINST.pull, AGAINST.gold])
+  expect(found('game', 'gameUsual')).toEqual([GAME_USUAL.games, GAME_USUAL.from])
 })
 
 it('@spec SET-019.S2 SET-019.S3 a measured number says with how many matches and how sure, and how sure is a word in both languages', () => {

@@ -11,6 +11,7 @@ import type { Page } from '../Shell'
 import { Situations } from '../Situations'
 import { count, wholeNumber } from '../time'
 import { useAnswer } from '../useAnswer'
+import type { OpenGame } from './GamePage'
 
 interface Props extends PageProps {
   champion: Champion
@@ -19,12 +20,13 @@ interface Props extends PageProps {
   onBack(): void
   opponents: OpponentKind
   onOpponents(kind: OpponentKind): void
+  onGame(game: OpenGame): void
   /** As on the profile it was opened from. */
   profile?: OfProfile
 }
 
 /** SCR-champion, in the place of the page it was opened from. spec: STAT-007, STAT-015 to STAT-019, STAT-021, STAT-022 */
-export function ChampionPage({ champion, from, onBack, opponents, onOpponents, profile, ...page }: Props) {
+export function ChampionPage({ champion, from, onBack, opponents, onOpponents, onGame, profile, ...page }: Props) {
   const { t } = useTranslation()
   const { accounts, sync, status, locale, filters } = page
   const [recent, setRecent] = useState(PAGE)
@@ -75,6 +77,7 @@ export function ChampionPage({ champion, from, onBack, opponents, onOpponents, p
             games={data.recent}
             all={data.games}
             onMore={() => setRecent(recent + PAGE)}
+            onGame={onGame}
             {...{ accounts, attempt, locale }}
           />
         </>

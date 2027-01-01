@@ -26,6 +26,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 | SCR-overview | Profile | STAT | App start, sidebar |
 | SCR-strengths | Strengths | STAT, SCOUT | Sidebar, area Solo; beside "Profile" on SCR-profile; for a whole team beside "Face-off" on SCR-teams |
 | SCR-champion | Champion | STAT | An own champion on SCR-overview, SCR-strengths or SCR-pool |
+| SCR-game | Game | GAME | A game in the list of the last games on SCR-overview, SCR-champion or SCR-profile |
 | SCR-pool | Champion pool | POOL | Sidebar, area Solo |
 | SCR-counter | Counter pick | CNTR | Sidebar, area Solo |
 | SCR-blind | Blind pick | CNTR | Sidebar, area Solo, below "Counter pick" |
@@ -74,7 +75,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **others wait for a big load:** a strip over the bottom of any page, which takes no focus: how many accounts, about how long, "Load", "Choose" (a list with a tick and the time of each) and "Later"; after "Later", "Stop" or a selection the status bar has "Load for the others (2)", which brings the strip back (TEAM-006)
   - **loading for the others:** the sign in the status bar says "Fetching for the others", with "Stop" beside it (TEAM-006.S4)
   - **a newer version has arrived:** the status bar shows a bar with the percents while it is downloaded, then `update.ready` "Version x is downloaded" with "Install", also in the box "Updates" of the settings; "Installing" while the match that is being loaded is stored; a version whose release was taken back is not offered any more; when the loaded file is gone, `update.gone` "The downloaded version is gone" with "Download again" stands there and the app stays open (SET-024)
-  - **"Restart" while the own AI writes:** a small dialog: its answer would be lost; "Wait" (first choice) or "Restart anyway"; it closes by itself once the answer is there (ASK-008)
+  - **"Install" while the own AI writes:** a small dialog: its answer would be lost; "Wait" (first choice) or "Install anyway"; it closes by itself once the answer is there (ASK-008)
   - **many accounts:** from the point where they no longer fit, only the list of accounts scrolls
 - **Notes for design:** moving and removing an account sit in a small menu on the box, so both work by keyboard. The window cannot be narrower than 960, because the table of recent games needs that.
 
@@ -131,6 +132,20 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **no gold difference known:** a sentence in place of the table "After laning"
   - **empty:** `champion.empty` when no game with this champion matches the filters, with a button to show all games; else as on SCR-overview
   - **loading, offline:** as on SCR-overview; without a stored picture the numbers stand on the plain ground
+
+### SCR-game Game
+- **Purpose:** what happened in this game, and was it usual for me?
+- **Reached from:** a game in the list of the last games on SCR-overview, SCR-champion or SCR-profile, with a click anywhere on its row; "Back" leads there (GAME-001)
+- **Requirements:** GAME-001 to GAME-004
+- **States:**
+  - **default:** the head has "Back", the way and the two champions of the lane, such as "Profile › Ahri against Zed", then won or lost, my score, queue, role, length and day. Below it the switch "Both teams" and "One value", and at the right "Older" and "Newer"
+  - **Both teams:** one table, my team first, each team with its colour and its name, my own line lighter
+  - **One value:** at the left the values in five groups, each with my place among the ten; at the right the sums of both teams and ten bars, a white line on mine for my usual value, and one line below that says it in words
+  - **by lane:** the two opponents of a lane stand together with the difference at the right
+  - **a player left out:** paler, without a bar, at the end; "Show all" brings everybody back
+  - **fewer numbers:** a copy from the shared database: a line beside the switch says so, values nobody has cannot be chosen, names are missing
+  - **cannot be read:** one sentence; "Back", "Older" and "Newer" work
+  - **offline:** no difference, because Riot is never asked
 
 ### SCR-pool Champion pool
 - **Purpose:** what can I really play, and what do I learn next?

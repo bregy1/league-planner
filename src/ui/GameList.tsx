@@ -4,6 +4,7 @@ import { QUEUES, ROLES } from '../core/match'
 import { shownName } from '../core/rules'
 import type { Account, Champion as ChampionData, RecentGame } from '../core/types'
 import { Champion } from './Champion'
+import type { OpenGame } from './pages/GamePage'
 import { OnlyAccount } from './profile/Combined'
 import { RoleSymbol } from './RoleSymbol'
 import { Scroll } from './Scroll'
@@ -30,6 +31,8 @@ interface Props {
   onChampion?(champion: ChampionData): void
   /** The account of each game, whose name leads to it. False: all games are of the same one, and it is not named. */
   account?: false | ((id: string) => void)
+  /** Opens a game in detail. spec: GAME-001 */
+  onGame(game: OpenGame): void
   accounts: Account[]
   attempt: string
   locale: string
@@ -38,11 +41,15 @@ interface Props {
 /** A normal, ARAM or Arena game. */
 const isAside = ({ queue }: RecentGame) => !(QUEUES as readonly string[]).includes(queue)
 
-/** spec: STAT-005, STAT-022, STAT-034 */
-export function GameList({ title, mark, tools, note, games, all, onMore, onChampion, account, accounts, attempt, locale }: Props) {
+/** Arena has no two teams. spec: GAME-001.S5 */
+const canOpen = ({ place }: RecentGame) => place === null
+
+/** spec: STAT-005, STAT-022, STAT-034, GAME-001 */
+export function GameList({ title, mark, tools, note, games, all, onMore, onChampion, onGame, account, accounts, attempt, locale }: Props) {
   const { t } = useTranslation()
   const now = useNow()
   const none = t('source.none')
+  const ids = games.filter(canOpen).map(({ id }) => id)
   const { sorted, by } = useSorting(
     {
       // The first place is like a win.
@@ -91,9 +98,24 @@ export function GameList({ title, mark, tools, note, games, all, onMore, onChamp
               </thead>
               <tbody>
                 {sorted(games).map((game) => (
-                  <tr key={game.id} className={isAside(game) ? 'uncounted' : game.win ? 'won' : 'lost'}>
+                  <tr
+                    key={game.id}
+                    className={`${isAside(game) ? 'uncounted' : game.win ? 'won' : 'lost'}${canOpen(game) ? ' gd-opens' : ''}`}
+                    // The button in it is for the keyboard. What else can be clicked in the row does its own.
+                    onClick={({ target, currentTarget }) => {
+                      if (!canOpen(game) || (target as Element).closest('button')) return
+                      currentTarget.querySelector<HTMLElement>('.gd-open')!.focus({ preventScroll: true })
+                      onGame({ id: game.id, ids })
+                    }}
+                  >
                     <td data-column="result">
-                      <Result game={game} />
+                      {canOpen(game) ? (
+                        <button type="button" className="gd-open" title={t('game.open')} aria-label={`${t(game.win ? 'stat.win' : 'stat.loss')}: ${t('game.open')}`} onClick={() => onGame({ id: game.id, ids })}>
+                          <Result game={game} />
+                        </button>
+                      ) : (
+                        <Result game={game} />
+                      )}
                     </td>
                     {onChampion && (
                       <td data-column="champion">

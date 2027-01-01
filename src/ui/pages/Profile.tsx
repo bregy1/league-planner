@@ -14,6 +14,7 @@ import { useNow } from '../useNow'
 import { useShowing } from '../useShowing'
 import { useWayBack } from '../useWayBack'
 import { ChampionPage } from './ChampionPage'
+import { GamePage, type OpenGame } from './GamePage'
 import { Overview } from './Overview'
 import { Strengths } from './Strengths'
 
@@ -59,12 +60,13 @@ export function Profile({ onClose, ...props }: Props) {
 function Shown({ found, page, open, onChange, sidebar, onCounter, status, sync, locale }: Omit<Props, 'onClose'> & { found: PlayerProfile }) {
   const { t } = useTranslation()
   const now = useNow()
-  const { off, filters, champion } = open
+  const { off, filters, champion, game } = open
   // The same list as long as nothing changes, because the pages ask anew for another one.
   const accounts = useMemo(() => found.accounts.map((account) => ({ ...account, selected: !off.includes(account.id) })), [found, off])
   const wayBack = useWayBack(champion !== null)
-  /** Set when the profile begins with a champion open, after another tab: then nothing else remembers where it was. */
-  const scrollTo = useRef(champion?.top)
+  const gameBack = useWayBack(game !== null)
+  /** Set when the profile begins with a champion or a game open, after another tab: then nothing else remembers where it was. */
+  const scrollTo = useRef((champion ?? game)?.top)
   function restore() {
     if (scrollTo.current === undefined) return
     document.querySelector('.page')!.scrollTop = scrollTo.current
@@ -101,29 +103,48 @@ function Shown({ found, page, open, onChange, sidebar, onCounter, status, sync, 
     wayBack.leave()
     onChange({ ...open, champion: { champion: next, filters: first, top: wayBack.main.current!.scrollTop } })
   }
+  /** spec: GAME-001.S2 */
+  function openGame(next: OpenGame) {
+    gameBack.main.current = document.querySelector('.page')
+    gameBack.leave()
+    onChange({ ...open, game: { ...next, top: gameBack.main.current!.scrollTop } })
+  }
   return (
     <>
       {sidebar && createPortal(<Accounts accounts={accounts} queue={(champion ?? open).filters.queue} onSelect={select} />, sidebar)}
-      {champion && (
-        <ChampionPage
-          key={champion.champion.id}
-          {...forPage}
-          champion={champion.champion}
+      {game && (
+        <GamePage
+          {...{ of, accounts, status, sync, locale }}
+          open={game}
+          onOpen={(next) => onChange({ ...open, game: { ...game, ...next } })}
           from={page}
-          onBack={() => onChange({ ...open, champion: null })}
-          filters={champion.filters}
-          onFilters={(next) => onChange({ ...open, champion: { ...champion, filters: next } })}
-          opponents={open.opponents}
-          onOpponents={(opponents) => onChange({ ...open, opponents })}
-          profile={{ of, bar, other, strengths }}
+          name={champion?.champion.name ?? found.name}
+          onBack={() => onChange({ ...open, game: null })}
         />
       )}
+      {champion && (
+        <Activity mode={game ? 'hidden' : 'visible'}>
+          <ChampionPage
+            key={champion.champion.id}
+            {...forPage}
+            champion={champion.champion}
+            from={page}
+            onBack={() => onChange({ ...open, champion: null })}
+            filters={champion.filters}
+            onFilters={(next) => onChange({ ...open, champion: { ...champion, filters: next } })}
+            opponents={open.opponents}
+            onOpponents={(opponents) => onChange({ ...open, opponents })}
+            profile={{ of, bar, other, strengths }}
+            onGame={openGame}
+          />
+        </Activity>
+      )}
       {/* It stays behind the page of a champion, so that it is as it was left afterwards. */}
-      <Activity mode={champion ? 'hidden' : 'visible'}>
+      <Activity mode={champion || game ? 'hidden' : 'visible'}>
         {strengths.shown ? (
           <Strengths {...forPage} onChampion={openChampion} onCounter={onCounter} profile={shown} />
         ) : (
-          <Overview {...forPage} onChampion={openChampion} profile={shown} />
+          <Overview {...forPage} onChampion={openChampion} onGame={openGame} profile={shown} />
         )}
       </Activity>
     </>

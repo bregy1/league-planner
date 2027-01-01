@@ -15,7 +15,7 @@
 | SYN | Synergies | Which champions go together, what answers them, and what a team lacks | v2 | MVP | approved |
 | ASK | AI analysis | A prompt with both teams for any AI, and its answer beside our numbers | v2 | MVP | approved |
 | LOOK | Account lookup | Look at other people's accounts, keep friends, let the rest go | v2 | later | draft |
-| GAME | One game in detail | Everything about one finished game, opened from the last games: both teams, and one value at a time for all ten players | after the release | low | not started |
+| GAME | One game in detail | Everything about one finished game, opened from the last games: both teams, and one value at a time for all ten players | after the release | low | approved |
 | REVW | Game review with AI | Explain a finished game, explain draft suggestions | v3 | later | not started |
 | REAL | Reality check | How much of my life went into this game, with a wink | v2 | squeezed in | approved |
 | MODE | Normals, ARAM and Arena | How do I do outside of ranked, and how much time goes there | after the release | low | draft |
@@ -203,14 +203,14 @@ Boss, 2026-12-31: "We also will have at some point to add the details for matche
 
 - A game in the list of the last games opens: both teams with champions, players, score, gold, damage and the rest of the values — after the release
 
-Its second part are the graphs. Boss, 2026-12-30: "game graphs, like gold earned or whatever … basically like in the league client, a big graph, with selectable sections". Everything needed is in the stored matches; the list of values and the ideas are in `notes/2026-12-30-game-graphs.md`. The mockup is `design/mockups/game.html`; the boss has not seen it yet.
+Its second part are the graphs. Boss, 2026-12-30: "game graphs, like gold earned or whatever … basically like in the league client, a big graph, with selectable sections". Everything needed is in the stored matches; the list of values and the ideas are in `notes/2026-12-30-game-graphs.md`. The mockup is `design/mockups/game.html`. Both parts are specified in `game.md` and built with CR-0095.
 
 - One game opened from a list of games: ten bars for one value, such as gold earned, damage to champions or damage to turrets — later
 - **One value at a time** (boss, 2026-12-30: "very rarely makes sense to select multiple infos"), with a quick switch between the values — later
 - Bars by size or in pairs by lane opponent; total, per minute or share of the team; single players can be left out — later
 - A mark for my own usual value on this champion — later
 
-Curves over the minutes need one more request to Riot for each match, so they come last, if at all.
+Curves over the minutes come with the next change: gold, CS and levels by the minute are already stored for the games that were loaded with their course (ACC-014), so these need no new request.
 
 ## REVW — Game review with AI
 
