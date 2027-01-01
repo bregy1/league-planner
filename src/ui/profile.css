@@ -200,6 +200,10 @@
   gap: 10px;
   padding: 10px 12px 8px;
 }
+/* Each emblem has its own shape. */
+.crest {
+  object-fit: contain;
+}
 .bestRank .crest {
   flex: none;
   width: 58px;

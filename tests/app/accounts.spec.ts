@@ -112,21 +112,20 @@ test('@spec STAT-024.S1 STAT-024.S2 STAT-035.S5 the highest rank of the ticked a
   await expect(highest).toHaveText('Gold II45 LPSolo, Rowan')
   await addAccount(page, 'Pinewood#EUW')
   await expect(highest).toHaveText('Emerald IV34 LPSolo, Pinewood')
-  // Drawn by the app itself, in the colour of the tier.
-  const crest = highest.locator('svg')
-  await expect(crest).toHaveAttribute('aria-hidden', 'true')
-  await expect(highest.locator('img')).toHaveCount(0)
-  const color = () => crest.evaluate((drawing) => getComputedStyle(drawing).color)
-  const green = await color()
+  // The emblem of Riot, and it comes from the app itself.
+  const crest = highest.locator('img')
+  await expect(crest).toHaveAttribute('src', /^\/?[^:]*emerald[^:]*\.webp$/)
+  await expect(crest).toHaveAttribute('alt', '')
+  await expect.poll(() => crest.evaluate((emblem: HTMLImageElement) => emblem.naturalWidth)).toBe(128)
   // The same division, but more points.
   await addAccount(page, 'Larch#EUW')
   await expect(highest).toHaveText('Emerald IV71 LPSolo, Larch')
-  expect(await color()).toBe(green)
+  await expect(crest).toHaveAttribute('src', /emerald/)
 
   // Only ticked accounts count.
   await only('Rowan')
   await expect(highest).toContainText('SoloGold II45 LP')
-  expect(await color()).not.toBe(green)
+  await expect(crest).toHaveAttribute('src', /gold/)
   await only('Thistle')
   await expect(record(page)).toHaveText(wonLost(1, 0))
   await expect(highest).toHaveCount(0)

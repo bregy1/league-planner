@@ -38,10 +38,10 @@ Dark theme. Source: Claude's mockup, approved by the boss on 2026-12-27; ground 
 | All pages of Team | `#e07fd3` / `#4a2045` | Pink, as the accent of Team |
 | Settings | `#a9b2bf` / `#2b323d` | Grey |
 
-**Tiers** (STAT-024): the crest is an own drawing, not the one of the game. Iron `#8d827a`, Bronze `#c0794a`, Silver `#a9b8c6`, Gold `#e6b13d`, Platinum `#45bdb0`, Emerald `#22c07a`, Diamond `#7f9dff`, Master `#b96ee6`, Grandmaster `#ea5257`, Challenger `#f4d77c`. The wings grow with the tier, and from Master on it has a crown, so it can be told without the colour; the name stands beside it.
+**Tiers** (STAT-024): the ranked emblems of Riot of October 2023, from Iron to Challenger (`src/ui/ranks`), cut to what is drawn and at most 128 × 112 px, WebP. They come from `ranked-emblems-latest.zip` on Riot's page for developers. The name of the tier always stands beside them.
 
 - **Type:** IBM Plex Sans (text) and IBM Plex Mono (numbers), both under the SIL Open Font License. Sizes 12, 12.5, 13, 15, 21 px, and one large number per page.
 - **Symbols:** one per page, own line drawings on a ground of 20 × 20, lines 1.6; 16 to 20 px in the sidebar and at the top of the page. Screen readers skip them, because the name stands beside.
-- **Roles:** five drawings on a ground of 24 × 24 (`src/ui/RoleSymbol.tsx`): Top, Mid and Bot show the map as a thin square with their lane drawn thick, Support two wings, all four drawn for the app. Jungle is the symbol of the League client (the boss, 2026-12-31); a question mark while the role is not known. They take the colour of the side. A broken frame around the symbol means that the role is only suggested. Pointer and screen readers get the word (SCOUT-032).
+- **Roles:** the five icons of the League client, drawn as shapes on its ground of 34 × 34 (`src/ui/RoleSymbol.tsx`), so that they are sharp in every size; the lanes that are not meant at half strength, as there. A question mark while the role is not known. They take the colour of the place where they stand. A broken frame around the symbol means that the role is only suggested. Pointer and screen readers get the word (SCOUT-032).
 - **Spacing:** 4, 6, 8, 10, 14 px. **Radii:** 2 (marks, portraits), 3 (controls), 4 (panels) px.
 - **Charts:** bars 8 to 9 px thick, lines 1.75 px, heat cells tinted at most 50%.
