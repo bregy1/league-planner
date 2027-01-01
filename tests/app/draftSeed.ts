@@ -83,7 +83,7 @@ export async function seedMatches(folder: string, name: string, matches: SeedMat
   const opened = openStore(dataFile(folder), 'drizzle')
   if (!opened.ok) throw new Error(opened.problem)
   const { teams, fixtures, close } = opened.store
-  for (const { id, team } of await fixtures.list()) if (team.name === name) await fixtures.remove(id)
+  for (const { id, team } of await fixtures.list()) if (team.name === name) await fixtures.remove(id, Date.now())
   const teamId = (await teams.list()).find((team) => team.name === name)!.id
   for (const { days, games, fearless = true } of matches) {
     const id = await fixtures.add({ teamId, date: dayIn(days), league: 'alpine', withDraft: true, fearless }, 'us', Date.now())

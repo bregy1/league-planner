@@ -199,7 +199,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
     const entries = createShareEntries({ store, clock, adopt: service.adoptAccounts, leftover: () => LEFTOVER, arrived: startLoad, isOn: () => sharing.sharing() !== null, changed })
     const requests = createShareRequests({ store, riot: client, sync, teamLoad, clock, isOn: sharing.isOn, changed, hasNews: loaded })
     const shareMatches = createShareMatches({ store, clock, requests, changed })
-    const exchange = createExchange({ sharing, parts: [entries, shareMatches], clock, isUsed: () => world.used, isAnybodyNew: shareMatches.isAnybodyNew, agreed: requests, changed })
+    const exchange = createExchange({ sharing, parts: [shareMatches.names, entries, shareMatches], clock, isUsed: () => world.used, isAnybodyNew: shareMatches.isAnybodyNew, agreed: requests, changed })
     return { store, sharing, requests, entries, shareMatches, exchange, refresh, sync, service, strengths, synergies, counterLoad, teamLoad, kitLoad, laneLoad, pastLoad, normalLoad, killLoad, riotClient: client }
   }
 

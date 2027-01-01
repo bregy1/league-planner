@@ -1,5 +1,6 @@
 // What is written about one enemy: it shows at once, is stored shortly after typing stops, and what could not be stored is
-// kept while the app is open and goes with the next try. spec: DRAFT-017, DRAFT-024.S2, DRAFT-024.S3
+// kept while the app is open and goes with the next try. What somebody else writes meanwhile comes in beside it. spec: DRAFT-017,
+// DRAFT-024.S2, DRAFT-024.S3, TEAM-007.S10
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { NotesChange, PreparationNotes } from '../../core/preparation'
 
@@ -11,6 +12,8 @@ export type Kept = 'saved' | 'saving' | 'failed'
 interface Waiting {
   /** Typed and not yet stored. */
   change: NotesChange
+  /** The text that this one stands on. */
+  seen: string
   failed: boolean
   timer?: ReturnType<typeof setTimeout>
 }
@@ -29,6 +32,12 @@ const merged = <T extends NotesChange>(notes: T, change: NotesChange): T => ({
   ...((notes.answers || change.answers) && { answers: { ...notes.answers, ...change.answers } }),
 })
 
+/** What is stored, as the page shows it: spaces at the end of an answer are not stored, and stay while somebody types. */
+function asShown(stored: PreparationNotes, shown: PreparationNotes | undefined): PreparationNotes {
+  const typed = Object.entries(shown?.answers ?? {}).filter(([question, answer]) => answer.trim() === (stored.answers[question as keyof typeof stored.answers] ?? ''))
+  return { ...stored, answers: { ...stored.answers, ...Object.fromEntries(typed) } }
+}
+
 /** What is left of `change` when `stored` is stored. What was typed since then stays. */
 function without({ text, answers = {} }: NotesChange, stored: NotesChange): NotesChange {
   const left = Object.entries(answers).filter(([question, answer]) => answer !== stored.answers?.[question as keyof typeof answers])
@@ -40,8 +49,10 @@ function store(team: string) {
   const entry = waiting.get(team)
   if (!entry) return
   clearTimeout(entry.timer)
-  const sent = entry.change
-  void window.api.savePreparationNotes(team, sent).then(
+  const { change: sent, seen } = entry
+  // What is typed from now on stands on what was sent.
+  if (sent.text !== undefined) entry.seen = sent.text
+  void window.api.savePreparationNotes(team, sent, seen).then(
     () => {
       const now = waiting.get(team)
       if (!now) return
@@ -52,16 +63,18 @@ function store(team: string) {
     },
     () => {
       const now = waiting.get(team)
-      if (now) now.failed = true
+      if (now) Object.assign(now, { failed: true, seen })
       tell()
     },
   )
 }
 
-function type(team: string, change: NotesChange) {
+/** `shown`: the text before this letter. */
+function type(team: string, change: NotesChange, shown: string) {
   const before = waiting.get(team)
   clearTimeout(before?.timer)
-  waiting.set(team, { change: merged(before?.change ?? {}, change), failed: before?.failed ?? false, timer: setTimeout(() => store(team), PAUSE) })
+  const seen = before?.change.text === undefined ? shown : before.seen
+  waiting.set(team, { change: merged(before?.change ?? {}, change), seen, failed: before?.failed ?? false, timer: setTimeout(() => store(team), PAUSE) })
   tell()
 }
 
@@ -79,25 +92,34 @@ const statusOf = (team: string): Kept => {
 export function useNotes(team: string) {
   const [notes, setNotes] = useState<{ team: string; notes: PreparationNotes }>()
   const status = useSyncExternalStore(subscribe, () => statusOf(team))
+  const isStored = status === 'saved'
   useEffect(() => {
-    let isThere = true
     // Asked only after what is left was sent, so the answer knows it.
     store(team)
-    void window.api.getPreparationNotes(team).then((stored) => {
-      if (isThere) setNotes({ team, notes: merged(stored, waiting.get(team)?.change ?? {}) })
-    })
+    return () => store(team)
+  }, [team])
+  // Again once something was stored, and when something came from the others.
+  useEffect(() => {
+    let isThere = true
+    const ask = () =>
+      void window.api.getPreparationNotes(team).then((stored) => {
+        if (isThere) setNotes((now) => ({ team, notes: merged(asShown(stored, now?.team === team ? now.notes : undefined), waiting.get(team)?.change ?? {}) }))
+      })
+    ask()
+    const stop = window.api.onChange(ask)
     return () => {
       isThere = false
-      store(team)
+      stop()
     }
-  }, [team])
+  }, [team, isStored])
   return {
-    /** Undefined until the first answer. From then on only typing changes it, never an answer of the app core. */
+    /** Undefined until the first answer. What is typed and not stored yet always stands over an answer of the app core. */
     notes: notes?.team === team ? notes.notes : undefined,
     status,
     type(change: NotesChange) {
+      if (notes?.team !== team) return
       setNotes((now) => now && { team, notes: merged(now.notes, change) })
-      type(team, change)
+      type(team, change, notes.notes.text)
     },
     store: () => store(team),
   }

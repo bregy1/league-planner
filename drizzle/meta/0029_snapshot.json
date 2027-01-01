@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "5bcd3dd3-820e-4c04-ba0e-8d9d152cb41f",
+  "id": "1efc6646-7e55-484b-a0e3-8c320745188b",
   "prevId": "6b9ab92c-81a3-43e0-aabc-1a3383f5f62d",
   "tables": {
     "account": {
@@ -2996,6 +2996,13 @@
         "overtaken_by": {
           "name": "overtaken_by",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "removed_at": {
+          "name": "removed_at",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false

@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { FIXTURE_LEAGUES, type Fixture, type FixtureGame, type FixtureInput, type Side } from '../core/fixture'
 import { ROLES } from '../core/match'
 import { isDay } from '../core/team'
-import { fixture, fixtureGame, liveMatch, team } from './schema'
+import { fixture, fixtureGame, liveMatch, sharedEntry, team } from './schema'
 
 type Db = ReturnType<typeof drizzle>
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
@@ -18,7 +18,7 @@ export interface FixtureStore {
   /** With a first game, in which `first` picks first. Returns the ID. */
   add(values: Values, first: Side, at: number): Promise<string>
   change(id: string, values: Values, at: number): Promise<void>
-  remove(id: string): Promise<void>
+  remove(id: string, at: number): Promise<void>
   /** The live match, or null. spec: MATCH-013 */
   live(): Promise<string | null>
   /** Takes the place of the one before. Null: none is live. */
@@ -83,11 +83,13 @@ export const entered = ({ first, result, log, roles, blind }: FixtureGame) => ({
 })
 
 /** With its games. spec: MATCH-005.S2 */
-export function removeFixture(tx: Tx, id: string): void {
+export function removeFixture(tx: Tx, id: string, at: number): void {
   // spec: MATCH-013.S7
   tx.delete(liveMatch).where(eq(liveMatch.fixtureId, id)).run()
   tx.delete(fixtureGame).where(eq(fixtureGame.fixtureId, id)).run()
   tx.delete(fixture).where(eq(fixture.id, id)).run()
+  // spec: TEAM-007.S4
+  tx.update(sharedEntry).set({ removedAt: at }).where(and(eq(sharedEntry.kind, 'match'), eq(sharedEntry.key, id))).run()
 }
 
 /** `write` runs a change that touches no games of Riot. */
@@ -157,8 +159,8 @@ export function createFixtureStore(db: Db, write: (change: () => void) => void):
       })
     },
 
-    async remove(id) {
-      write(() => db.transaction((tx) => removeFixture(tx, id)))
+    async remove(id, at) {
+      write(() => db.transaction((tx) => removeFixture(tx, id, at)))
     },
 
     async setLineup(id, playerIds, at) {
@@ -211,20 +213,22 @@ export function createFixtureStore(db: Db, write: (change: () => void) => void):
       write(() =>
         db.transaction((tx) => {
           const same = and(eq(fixture.id, id), eq(fixture.date, date), eq(fixture.teamId, teamId ?? ''))
-          const row = tx.select({ taken: fixture.riotGames }).from(fixture).where(same).get()
+          const row = tx.select({ taken: fixture.riotGames, updatedAt: fixture.updatedAt }).from(fixture).where(same).get()
           if (!row) return
-          const before = tx.select().from(fixtureGame).where(eq(fixtureGame.fixtureId, id)).orderBy(asc(fixtureGame.number)).all().map(toGame)
+          const games = tx.select().from(fixtureGame).where(eq(fixtureGame.fixtureId, id)).orderBy(asc(fixtureGame.number)).all()
+          const before = games.map(toGame)
+          // What comes from Riot is no change by hand, so the match stays as old as the last one of those. spec: TEAM-007.S11
+          const updatedAt = Math.max(row.updatedAt, ...games.map((game) => game.updatedAt))
           for (const game of fill(before)) {
             if (before.includes(game)) continue
-            const values = { ...entered(game), riotGame: game.riotGame ?? null, updatedAt: at }
+            const values = { ...entered(game), riotGame: game.riotGame ?? null, updatedAt }
             const target = [fixtureGame.fixtureId, fixtureGame.number]
             tx.insert(fixtureGame).values({ id: randomUUID(), fixtureId: id, number: game.number, ...values }).onConflictDoUpdate({ target, set: values }).run()
           }
           const taken = readIds(row.taken)
           const news = [...new Set(found)].filter((game) => !taken.includes(game))
-          // A look that found nothing changed nothing of the match. spec: TEAM-007.S2
           tx.update(fixture)
-            .set({ riotGames: JSON.stringify([...taken, ...news]), ...(isWhole && { lookedAt: at }), ...(news.length > 0 && { updatedAt: at }) })
+            .set({ riotGames: JSON.stringify([...taken, ...news]), ...(isWhole && { lookedAt: at }) })
             .where(eq(fixture.id, id))
             .run()
         }),

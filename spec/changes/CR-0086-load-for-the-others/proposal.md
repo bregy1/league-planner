@@ -1,6 +1,6 @@
 # CR-0086 Load for the others
 
-- **Type:** baseline · **Status:** approved · **Opened:** 2027-01-01
+- **Type:** baseline · **Status:** in-progress · **Opened:** 2027-01-01
 - **Intent:** An app with a Riot key loads what an app without one asks for.
 
 ## Why
@@ -27,3 +27,4 @@ Changed: `exchange.ts`, `teamLoad.ts`, `sync.ts`, the status bar; a question bef
 ## History
 
 - 2027-01-01 opened and approved: the boss wants team sharing in the first version
+- 2027-01-01 in progress: built, not verified yet

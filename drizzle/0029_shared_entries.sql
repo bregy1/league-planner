@@ -8,6 +8,7 @@ CREATE TABLE `shared_entry` (
 	`changed_at` integer NOT NULL,
 	`mine` integer NOT NULL,
 	`overtaken_by` text,
+	`removed_at` integer,
 	PRIMARY KEY(`kind`, `key`)
 );
 --> statement-breakpoint

@@ -4,7 +4,7 @@ import type { drizzle } from 'drizzle-orm/better-sqlite3'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { QUESTIONS } from '../core/draft'
-import type { NotesChange, PreparationNotes } from '../core/preparation'
+import { mergeText, NOTES_LENGTH, type NotesChange, type PreparationNotes } from '../core/preparation'
 import { team, teamPreparation } from './schema'
 
 type Db = ReturnType<typeof drizzle>
@@ -13,8 +13,11 @@ type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 export interface PreparationStore {
   /** Empty when nothing was written. */
   notes(teamId: string): Promise<PreparationNotes>
-  /** Only what is named changes. An empty answer is taken away (DRAFT-017.S2). Nothing happens for a team that is no enemy. */
-  save(teamId: string, change: NotesChange, at: number): Promise<void>
+  /**
+   * Only what is named changes. An empty answer is taken away (DRAFT-017.S2). Nothing happens for a team that is no enemy.
+   * `seen`: the text that stood there when the typing began. What somebody else wrote since then stays (TEAM-007.S10).
+   */
+  save(teamId: string, change: NotesChange, at: number, seen?: string): Promise<void>
   /** Something is written about this team. */
   has(teamId: string): Promise<boolean>
 }
@@ -52,7 +55,7 @@ export function createPreparationStore(db: Db, write: (change: () => void) => vo
       return text.trim() !== '' || Object.keys(answers).length > 0
     },
 
-    async save(teamId, change, at) {
+    async save(teamId, change, at, seen) {
       write(() =>
         db.transaction((tx) => {
           const found = tx.select({ kind: team.kind }).from(team).where(eq(team.id, teamId)).get()
@@ -61,7 +64,9 @@ export function createPreparationStore(db: Db, write: (change: () => void) => vo
           const answers = Object.fromEntries(
             Object.entries({ ...before.answers, ...change.answers }).flatMap(([question, text]) => (text.trim() === '' ? [] : [[question, text.trim()]])),
           )
-          const values = { text: change.text ?? before.text, answers: JSON.stringify(answers), updatedAt: at }
+          const text = change.text === undefined ? before.text : seen === undefined ? change.text : mergeText(seen, change.text, before.text)
+          // Longer than that the others would not take it.
+          const values = { text: text.slice(0, NOTES_LENGTH), answers: JSON.stringify(answers), updatedAt: at }
           tx.insert(teamPreparation)
             .values({ id: randomUUID(), teamId, createdAt: at, ...values })
             .onConflictDoUpdate({ target: teamPreparation.teamId, set: values })

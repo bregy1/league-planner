@@ -816,6 +816,8 @@ export const sharedEntry = sqliteTable(
     mine: yesNo('mine'),
     /** Who overtook a change that was made here, until the player has read it. */
     overtakenBy: text('overtaken_by'),
+    /** When it was deleted here. */
+    removedAt: integer('removed_at'),
   },
   (t) => [primaryKey({ columns: [t.kind, t.key] })],
 )

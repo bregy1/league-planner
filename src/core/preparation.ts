@@ -20,6 +20,48 @@ export interface NotesChange {
   answers?: Partial<Record<Question, string>>
 }
 
+/** The one place where `after` differs from `before`: `text` stands there instead of what was between `from` and `to`. */
+function changeOf(before: string, after: string) {
+  const most = Math.min(before.length, after.length)
+  let from = 0
+  while (from < most && before[from] === after[from]) from++
+  let end = 0
+  while (end < most - from && before[before.length - 1 - end] === after[after.length - 1 - end]) end++
+  return { from, to: before.length - end, text: after.slice(from, after.length - end) }
+}
+
+/**
+ * Two people changed one text. At different places both changes count. At the same place the lines of both stay, `theirs` first,
+ * so that nothing is lost. spec: TEAM-007.S10
+ */
+export function mergeText(before: string, mine: string, theirs: string): string {
+  if (mine === before || mine === theirs) return theirs
+  if (theirs === before) return mine
+  const [here, there] = [changeOf(before, mine), changeOf(before, theirs)]
+  const [first, second] = here.from < there.from ? [here, there] : [there, here]
+  const isApart = first.to < second.from || (first.to === second.from && first.from < first.to && second.from < second.to)
+  if (isApart) return before.slice(0, first.from) + first.text + before.slice(first.to, second.from) + second.text + before.slice(second.to)
+  const from = before.lastIndexOf('\n', first.from - 1) + 1
+  const next = before.indexOf('\n', Math.max(first.to, second.to))
+  const to = next < 0 ? before.length : next
+  const linesOf = ({ from: at, to: until, text }: typeof here) => (before.slice(from, at) + text + before.slice(until, to)).split('\n')
+  const [ours, others] = [linesOf(here), linesOf(there)]
+  // Lines that both left alone stand there once.
+  const most = Math.min(ours.length, others.length)
+  let start = 0
+  while (start < most && ours[start] === others[start]) start++
+  let end = 0
+  while (end < most - start && ours[ours.length - 1 - end] === others[others.length - 1 - end]) end++
+  const lines = [...others.slice(0, others.length - end), ...ours.slice(start, ours.length - end), ...others.slice(others.length - end)]
+  return before.slice(0, from) + lines.join('\n') + before.slice(to)
+}
+
+/** Where the caret stands once `after` has taken the place of `before`. */
+export function movedTo(before: string, after: string, caret: number): number {
+  const { from, to, text } = changeOf(before, after)
+  return caret <= from ? caret : caret >= to ? caret + text.length - (to - from) : from + text.length
+}
+
 export interface PreparationPage {
   /** Made up, or a fearless match with its played games. The last game is the empty one the questions are about. */
   fixture: Fixture

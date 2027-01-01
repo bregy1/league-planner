@@ -34,6 +34,7 @@ One online database, which every app reaches by itself. It is a cache: every app
   - **S3** Given a code for a name without accounts, then accounts are added by hand as always, also without a Riot key: known ones at once, others with a request (TEAM-005).
   - **S4** Given the code is removed, then nothing is written or read any more, and everything on this PC stays.
   - **S5** Given the box "Sharing", then it says what all of us see and what never leaves this PC.
+  - **S6** Given a code for a player while the accounts of this app are those of somebody else, or the code of another player was used here before, then the app asks whether this is that player before anything is stored; with "No" nothing happens.
 
 ### TEAM-004 Give and take matches
 - **Status:** approved · **Priority:** MVP · **Since:** —
@@ -79,12 +80,14 @@ One online database, which every app reaches by itself. It is a cache: every app
   - **S1** Given two people change the same thing, then the last change counts, the page of the team or match says who made it and when, and who was overtaken reads that once. One change is one player of a team, one champion of a pool, one label, one rule, or one match.
   - **S2** Given a change without connection, then it is sent later and does not overwrite a newer one.
   - **S3** Given a champion pool, then only its own player can change it, and everybody can see it.
-  - **S4** Given something is deleted, then it goes at the others as well; a team or a match can be brought back for 30 days, by anybody.
+  - **S4** Given something is deleted, then it goes at the others as well, and counts from the moment it was deleted; a team or a match can be brought back for 30 days, by anybody.
   - **S5** Given an app that joins and has teams already, then a team with the same accounts is the same team, and no other one is lost.
   - **S6** Given an empty app and a new activation code, then our own team stands under "Teams" after the first exchange, with its name, players and accounts, as the own team; nobody has to join, accept or import anything.
   - **S7** Given somebody adds an enemy team or a match, then it stands in the other apps with the next exchange, with the numbers that are loaded already.
   - **S8** Given the player a code was made for, then in their app this player is "me", with the own accounts; an account that somebody else adds to this player becomes an own one there, and only they themself take one away.
   - **S9** Given the draft preparation of an enemy team, then its notes are the same for all; the note on a champion in the own pool stays on the PC.
+  - **S10** Given the form of a team, or the notes about an enemy, stands open while somebody else changes the same, then only what was changed here is stored on top of theirs; where both wrote at the same place in the notes, both texts stay, one below the other.
+  - **S11** Given a game that the app fills in from Riot, then that never overtakes what somebody entered by hand.
 
 ### TEAM-008 Watch the draft live
 - **Status:** draft · **Priority:** MVP · **Since:** —

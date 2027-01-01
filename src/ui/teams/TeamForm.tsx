@@ -25,6 +25,8 @@ const NAMED = 3
 
 interface Props {
   draft: Draft
+  /** As it was when the form was opened. */
+  first: Draft
   onDraft(draft: Draft): void
   /** The team as it is stored at the moment. Not there for a new one. */
   stored: Team | undefined
@@ -43,7 +45,7 @@ interface Problem {
 const RIGHT_AWAY: DraftProblem[] = ['format', 'existed', 'accounts']
 
 /** For a new team and for changing one, the own team as well. spec: SCOUT-001 to SCOUT-004 */
-export function TeamForm({ draft, onDraft, stored, opened, onSaved, onCancel, say, locale }: Props) {
+export function TeamForm({ draft, first, onDraft, stored, opened, onSaved, onCancel, say, locale }: Props) {
   const { t } = useTranslation()
   const id = useId()
   const section = useRef<HTMLElement>(null)
@@ -184,7 +186,7 @@ export function TeamForm({ draft, onDraft, stored, opened, onSaved, onCancel, sa
     if (found) return wrong(found)
     setBusy(true)
     setFailed(false)
-    const result = await window.api.saveTeam(inputOf(next)).catch(() => null)
+    const result = await window.api.saveTeam(inputOf(next), inputOf(first)).catch(() => null)
     setBusy(false)
     if (result?.ok) onSaved(result.id)
     else setFailed(true)

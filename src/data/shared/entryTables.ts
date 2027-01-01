@@ -34,6 +34,9 @@ export function entryTable(): string[] {
         if new.deleted_at is not null then new.deleted_at := now(); end if;
       elsif new.value = old.value and (new.deleted_at is null) = (old.deleted_at is null) then
         new := old;
+      elsif new.kind = 'team' and new.value ->> 'kind' is distinct from old.value ->> 'kind' then
+        -- No app makes our team an enemy, or the other way round.
+        new := old;
       elsif new.base is distinct from old.version and new.made_at <= old.made_at then
         ${keep('new', 'old.written_by')}
         new := old;

@@ -197,6 +197,7 @@ function AllTeams({ status, sync, locale, view, onView, onPage, asked, page }: A
           <TeamForm
             key={editing.key}
             draft={editing.now}
+            first={editing.first}
             onDraft={(now) => setEditing({ ...editing, now })}
             stored={teams.find(({ id }) => id === editing.now.id)}
             opened={byClick.current}

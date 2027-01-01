@@ -78,6 +78,58 @@ export function teamProblem({ kind, name, players }: TeamInput): Extract<SaveTea
   return null
 }
 
+/**
+ * What was changed in the form, on top of how the team is now: what nobody touched there stays as somebody else left it
+ * meanwhile. `before`: as it was when the form was opened. spec: TEAM-007.S10
+ */
+export function mergeTeam(before: TeamInput, typed: TeamInput, now: TeamInput): TeamInput {
+  const pick = <T>(was: T, is: T, other: T) => (is === was ? other : is)
+  const keyOf = (riotId: string) => riotId.toLowerCase()
+  const has = (riotIds: string[]) => {
+    const keys = new Set(riotIds.map(keyOf))
+    return (riotId: string) => keys.has(keyOf(riotId))
+  }
+  const find = ({ players }: TeamInput, id: string | null) => (id === null ? undefined : players.find((each) => each.id === id))
+  function accounts(was: string[], is: string[], other: string[]): string[] {
+    if (was.join('\n') === is.join('\n')) return other
+    const [before, here, there] = [has(was), has(is), has(other)]
+    return [...is.filter((each) => there(each) || !before(each)), ...other.filter((each) => !before(each) && !here(each))]
+  }
+  const isUntouched = (was: PlayerInput, is: PlayerInput) =>
+    was.name === is.name && was.role === is.role && was.substitute === is.substitute && was.riotIds.join('\n') === is.riotIds.join('\n')
+
+  /** Those whom somebody else added. */
+  let added = now.players.filter(({ id }) => !find(before, id) && !find(typed, id))
+  const players = typed.players.flatMap((player): PlayerInput[] => {
+    const was = find(before, player.id)
+    if (!was) {
+      // Both added the same person.
+      const twin = added.find(({ riotIds }) => player.riotIds.some(has(riotIds)))
+      if (!twin) return [player]
+      added = added.filter((each) => each !== twin)
+      return [{ ...player, id: twin.id, me: twin.me, riotIds: twin.me ? [] : [...player.riotIds, ...twin.riotIds.filter((each) => !has(player.riotIds)(each))] }]
+    }
+    const is = find(now, player.id)
+    // Taken out by somebody else, unless something about them was changed here.
+    if (!is) return isUntouched(was, player) ? [] : [player]
+    const { name, role, substitute, riotIds } = player
+    return [
+      {
+        ...is,
+        ...{ name: pick(was.name, name, is.name), role: pick(was.role, role, is.role), substitute: pick(was.substitute, substitute, is.substitute) },
+        riotIds: accounts(was.riotIds, riotIds, is.riotIds),
+      },
+    ]
+  })
+  const all = [...players, ...added]
+  // There is only one captain, so it is one choice and not one of each player.
+  const captainOf = (team: TeamInput) => team.players.findIndex(({ captain }) => captain)
+  const [was, is] = [before, typed].map((team) => team.players[captainOf(team)])
+  const isChosen = was?.id !== is?.id || (is !== undefined && is.id === null)
+  const captain = isChosen ? is && (is.id === null ? all.find(({ name, riotIds }) => name === is.name && riotIds.join() === is.riotIds.join()) : find({ ...now, players: all }, is.id)) : find({ ...now, players: all }, now.players[captainOf(now)]?.id ?? null)
+  return { ...typed, name: pick(before.name, typed.name, now.name), players: all.map((player) => ({ ...player, captain: player === captain })) }
+}
+
 /** Whether it is a day of the calendar, written like "2027-01-16". */
 export function isDay(text: string | null): text is string {
   if (!text || !/^\d{4}-\d{2}-\d{2}$/.test(text)) return false

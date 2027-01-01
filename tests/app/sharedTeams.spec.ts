@@ -2,7 +2,7 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { createNeon, OWNER_LOGIN, type Neon } from '../sharedNeon'
 import { addAccount, connect, launch, newFolder, startFakeRiot, updated, type Running } from './helpers'
-import { cardOf, chooseInMenu, cutOff, dayIn, enemyList, namesIn, openTeamPage, playersOf, resize, say, seedTeams, shoot, showGerman, teamRow, TEXTS, type SeedTeam } from './teamSeed'
+import { cardOf, chooseInMenu, cutOff, dayIn, enemyList, namesIn, openAnalysis, openTeamPage, playersOf, resize, say, seedTeams, shoot, showGerman, teamRow, TEXTS, type SeedTeam } from './teamSeed'
 
 const OURS: SeedTeam = {
   ...{ kind: 'own', name: '' },
@@ -84,7 +84,7 @@ async function two() {
     await enterCode(friend.page, codes.Ada!)
     await exchange(friend.page)
   }
-  return { boss, friend, join }
+  return { boss, friend, join, codes }
 }
 /** As if it was typed in the form. */
 const rename = (page: Page, from: string, to: string) =>
@@ -251,6 +251,76 @@ test('@spec TEAM-007.S1 TEAM-007.S2 whoever was overtaken reads once by whom, on
   await teamRow(boss.page, 'Lawine').click()
   await expect(boss.page.locator('.changedBy')).toContainText(say('entries.changed.me', { at: '' }))
   await expect(boss.page.locator('.overtaken')).toHaveText('')
+})
+
+test('@spec TEAM-007.S10 a form and notes that stand open keep what somebody else changed meanwhile', async () => {
+  const { boss, friend, join } = await two()
+  await join()
+  await openTeamPage(boss.page, 'Teams')
+  await teamRow(boss.page, 'Lawine').click()
+  await playersOf(boss.page, 'Lawine').getByRole('button', { name: say('teams.change'), exact: true }).click()
+  const field = (n: number) => boss.page.getByLabel(say('teams.form.playerName', { n }), { exact: true })
+  await expect(field(2)).toHaveValue('Fog')
+  await rename(friend.page, 'Fog', 'Nebel')
+  await exchange(friend.page, boss.page)
+  // What stands in the form is left alone while somebody types there.
+  await field(1).fill('Foehn')
+  await expect(field(2)).toHaveValue('Fog')
+  await boss.page.getByRole('button', { name: say('teams.form.save'), exact: true }).click()
+  await expect(playersOf(boss.page, 'Lawine').locator('.teams-who')).toHaveText(['Foehn', 'Nebel', 'Fox', 'Fir', 'Fen'])
+
+  const open = async (page: Page) => {
+    await openAnalysis(page, 'prep', 'Lawine')
+    return page.getByRole('textbox', { name: say('prep.notes', { name: 'Lawine' }) })
+  }
+  const isSaved = (page: Page) => expect(page.locator('.notes header [role=status]')).toHaveText(say('prep.saved'))
+  const [ours, theirs] = [await open(boss.page), await open(friend.page)]
+  await ours.fill('They ban Lux. Foe plays safe.')
+  await isSaved(boss.page)
+  await exchange(boss.page, friend.page)
+  await expect(theirs).toHaveValue('They ban Lux. Foe plays safe.')
+  // The words of the other come in while this one is still there, and the caret stays behind "safe".
+  await ours.press('ArrowLeft')
+  await theirs.fill('They always ban Lux. Foe plays safe.')
+  await isSaved(friend.page)
+  await exchange(friend.page, boss.page)
+  await expect(ours).toHaveValue('They always ban Lux. Foe plays safe.')
+  await expect(ours).toBeFocused()
+  await boss.page.keyboard.type(' at six')
+  await expect(ours).toHaveValue('They always ban Lux. Foe plays safe at six.')
+  await isSaved(boss.page)
+  await exchange(boss.page, friend.page)
+  await expect(theirs).toHaveValue('They always ban Lux. Foe plays safe at six.')
+})
+
+test('@spec TEAM-003.S6 the code of somebody else is only used after a question', async () => {
+  const { boss, codes } = await two()
+  const { app, page } = boss
+  const open = async () => {
+    await page.getByRole('button', { name: /^(Settings|Einstellungen)$/ }).click()
+    await page.locator('input[type=password][id]').first().waitFor()
+  }
+  await open()
+  const input = page.getByLabel(say('sharing.code'), { exact: true })
+  const submit = page.locator('form').filter({ has: input }).getByRole('button', { name: say('setup.key.submit') })
+  await input.fill(codes.Ada!)
+  await submit.click()
+  const dialog = page.getByRole('dialog', { name: say('sharing.you', { name: 'Ada' }) })
+  await expect(dialog).toBeVisible()
+  await look(app, page, 'shared-you', async () => {
+    await open()
+    await page.locator('form input[type=password][maxlength="4000"]').first().fill(codes.Ada!)
+    await page.locator('form input[type=password][maxlength="4000"]').first().press('Enter')
+    await page.getByRole('dialog').waitFor()
+  })
+  if (process.env.LTP_SHOTS) return
+  await dialog.getByRole('button', { name: say('sharing.you.no'), exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+  const player = () => page.evaluate(async () => ((await window.api.getState()) as { sharing?: { name: string } | null }).sharing?.name ?? null)
+  expect(await player()).toBeNull()
+  await submit.click()
+  await dialog.getByRole('button', { name: say('sharing.you.yes'), exact: true }).click()
+  await expect.poll(player).toBe('Ada')
 })
 
 test('@spec TEAM-007.S4 what somebody deleted goes at the others, and anybody brings it back', async () => {

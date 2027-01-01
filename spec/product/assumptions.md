@@ -329,3 +329,10 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-363 | In the own app the own accounts are decided by nobody else: the team editor of another app can add one, and not take one away | Otherwise a slip of a friend would empty the own profile | Small |
 | A-364 | "Stop" both pauses and cancels loading for the others: what is loaded stays, the requests are free for the next app with a key, and a button in the status bar brings the question back | TEAM-006.S4 names both, and one button does both | Small |
 | A-365 | After "Later" the app does not ask again until the next start, also not about new big requests; they join the ones behind the button. Short ones are still loaded by themselves | TEAM-006.S6 | Small |
+| A-366 | The own team cannot be deleted by sharing. Somebody who was in the own team of an app and is not in the shared one moves into an enemy team "My team from before" | Nothing that was entered by hand may be lost when an app joins | Small |
+| A-367 | A match that two of us had entered before they shared stands there twice, and one of us deletes one | Two matches against the same team on one day do happen, so the app cannot know | Small |
+| A-368 | A code that is not for a player of our team gets the teams and gives no champion pool | It is for a coach or a friend who watches | Small |
+| A-369 | An account that a player removes from their app goes in all apps, also on their second PC | One player has one list of accounts | Small |
+| A-370 | What is typed goes to the others half a minute after the last change | Sooner would send half sentences, and ten minutes is too long on a match day (TEAM-011.S5) | Small: one number |
+| A-371 | When two write at the same place of a note at the same time, both lines stay, one below the other | Better one line too many than one lost | Small |
+| A-372 | Champions without status, rating and goal are left out of the shared pool | They say nothing about the player | Small |

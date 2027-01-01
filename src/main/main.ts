@@ -359,7 +359,7 @@ function start() {
     // spec: TEAM-004
     const shareMatches = createShareMatches({ store, clock, requests, changed: changedOften })
     // The teams first: they say whose matches are wanted.
-    const exchange = createExchange({ sharing, parts: [entries, shareMatches], clock, isUsed, isAnybodyNew: shareMatches.isAnybodyNew, agreed: requests, changed })
+    const exchange = createExchange({ sharing, parts: [shareMatches.names, entries, shareMatches], clock, isUsed, isAnybodyNew: shareMatches.isAnybodyNew, agreed: requests, changed })
     const labels = createLabels({ store, clock, shipped: KITS })
     const { stop: stopAsking, isWriting, ...ask } = createAsk({ store, labels, clock, ai, changed })
     const strengths = createStrengths({ store, riot, killLoad, select: own.select, clock })
@@ -385,8 +385,8 @@ function start() {
       withoutKey()
     }
     // spec: TEAM-001.S1
-    const enterCode: typeof sharing.enterCode = async (code) => {
-      const result = await sharing.enterCode(code)
+    const enterCode: typeof sharing.enterCode = async (...input) => {
+      const result = await sharing.enterCode(...input)
       if (result.ok) exchange.begin()
       return result
     }
@@ -773,7 +773,7 @@ function start() {
   const positive = z.number().int().positive()
   const opponents = z.enum(OPPONENTS)
   handleData('submitKey', z.tuple([text]), (service, ...input) => service.submitKey(...input))
-  handleData('enterCode', sharingInputs.secret, (service, ...input) => service.enterCode(...input))
+  handleData('enterCode', sharingInputs.code, (service, ...input) => service.enterCode(...input))
   handleData('checkCode', nothing, (service) => service.exchangeNow())
   handleData('answerForOthers', sharingInputs.forOthers, (service, ...input) => service.answerForOthers(...input))
   handleData('removeCode', nothing, async (service) => service.removeCode())

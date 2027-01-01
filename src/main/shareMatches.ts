@@ -51,6 +51,8 @@ interface Pair {
   there: SharedAccount
   readAt: number
 }
+/** When it was last looked at, here or by somebody whose look was taken. */
+const latestHere = ({ notFound, nameCheckedAt, checkedAt, lookAt }: ExchangedAccount) => Math.max((notFound ? nameCheckedAt : checkedAt) ?? 0, lookAt ?? 0)
 const isLinked = (account: ExchangedAccount): account is Linked => account.sharedId !== null
 
 export function createShareMatches({ store, clock, requests, changed }: Parts) {
@@ -227,8 +229,7 @@ export function createShareMatches({ store, clock, requests, changed }: Parts) {
     if (!look) return false
     const { id, own, region } = account
     const at = readAt - look.age
-    const ours = Math.max((account.notFound ? account.nameCheckedAt : account.checkedAt) ?? 0, account.lookAt ?? 0)
-    if (at <= ours + SAME_LOOK) return false
+    if (at <= latestHere(account) + SAME_LOOK) return false
     const now = clock.now()
     if (look.notFound) {
       // Under another key Riot may still know the player ID of somebody who has another name by now.
@@ -305,6 +306,31 @@ export function createShareMatches({ store, clock, requests, changed }: Parts) {
     }
   }
 
+  /**
+   * Before the teams, which name their accounts by Riot ID: who has another name since. The rest of the look comes after the
+   * matches.
+   */
+  const names: ExchangePart = {
+    async exchange({ db, databaseId }) {
+      await local.begin(databaseId)
+      const all = await local.accounts()
+      const linked = all.filter(isLinked)
+      if (linked.length === 0) return false
+      const found = await findAccounts(db, linked.map(({ sharedId }) => sharedId), [])
+      const readAt = clock.now()
+      let some = false
+      for (const account of linked) {
+        const there = found.find(({ id }) => id === account.sharedId)
+        if (!there?.look || there.look.notFound || isSame(there, account) || readAt - there.look.age <= latestHere(account) + SAME_LOOK) continue
+        const { name, tag } = there
+        if (all.some((each) => each.id !== account.id && isSame(each, there))) continue
+        await store.changeAccount(account.id, { name, tag }, clock.now())
+        some = true
+      }
+      return some
+    },
+  }
+
   const part: ExchangePart = {
     async exchange({ db, databaseId }, goOn, taken) {
       try {
@@ -330,6 +356,7 @@ export function createShareMatches({ store, clock, requests, changed }: Parts) {
   }
   return {
     ...part,
+    names,
     progress: () => progress,
     /** Somebody was added of whom the shared database may know something already. */
     isAnybodyNew: async () => (await local.accounts()).some((account) => canBeThere(account) && account.place === '0' && !alone.has(account.id)),

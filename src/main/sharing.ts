@@ -2,6 +2,7 @@
 // How it works: spec/tech/sharing.md. spec: TEAM-001, TEAM-003, TEAM-012
 import { randomBytes, randomInt } from 'node:crypto'
 import { makeCode, readCode, readOwnerLogin, type Access } from '../core/activation'
+import { accountKey } from '../core/entry'
 import { codeName, type CodeFor, type CodeProblem, type CodeResult, type MadeCode, type OwnerPage, type OwnerProblem, type OwnerResult, type Sharing, type SharingProblem } from '../core/sharing'
 import type { Problem } from '../core/types'
 import { blockLogin, makeLogin, newPassword, unblockLogin } from '../data/shared/logins'
@@ -257,6 +258,14 @@ export function createSharing({ store, codes, connect, clock, version, adopt, ch
     await db.close()
   }
 
+  /** Whether this app looks like the one of somebody else than this player. spec: TEAM-003.S6 */
+  async function isSomebodyElse(player: string, accounts: CodeAccount[]): Promise<boolean> {
+    const before = store.entries.player()
+    if (before !== null) return before !== player
+    const own = (await store.accounts()).map(accountKey)
+    return own.length > 0 && accounts.length > 0 && !accounts.some((each) => own.includes(accountKey(each)))
+  }
+
   return {
     check,
 
@@ -274,7 +283,7 @@ export function createSharing({ store, codes, connect, clock, version, adopt, ch
     },
 
     /** spec: TEAM-001.S1, TEAM-001.S2, TEAM-003 — nothing is kept of a code that does not work. */
-    async enterCode(input: string): Promise<CodeResult> {
+    async enterCode(input: string, isMe = false): Promise<CodeResult> {
       const read = readCode(input)
       if (!read.ok) return read
       const no = (reason: CodeProblem): CodeResult => ({ ok: false, reason })
@@ -287,7 +296,8 @@ export function createSharing({ store, codes, connect, clock, version, adopt, ch
         return no(fault)
       }
       if (!answer.ok) return no(answer.reason)
-      const { name, accounts } = answer.session.me
+      const { name, player, accounts } = answer.session.me
+      if (!isMe && player !== null && (await isSomebodyElse(player, accounts))) return { ok: false, reason: 'notYou', name }
       if (!codes.save(input, name, clock.now())) return no('notStored')
       round++
       await note(null)

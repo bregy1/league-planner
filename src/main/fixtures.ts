@@ -96,7 +96,7 @@ export function createFixtures({ store, teamLoad, clock, changed }: Parts) {
     /** spec: MATCH-005.S2 */
     async removeFixture(id: string): Promise<void> {
       if ((await store.fixtures.live()) === id) logStep('live', 'closed')
-      await store.fixtures.remove(id)
+      await store.fixtures.remove(id, clock.now())
       matchDaysChanged()
     },
 

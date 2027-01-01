@@ -3,6 +3,7 @@ import { useId, useState, type FormEvent } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { FREE_STORAGE, NEARLY_FULL, type CodeProblem, type CodeResult, type Sharing, type SharingProgress } from '../core/sharing'
+import { Dialog } from './Dialog'
 import { SharingOwner } from './SharingOwner'
 import { percent } from './matches/words'
 import { date, dateTime, wholeNumber } from './time'
@@ -17,27 +18,35 @@ interface FormProps {
   onCancel?(): void
 }
 
-/** spec: TEAM-001.S1, TEAM-001.S2 */
+/** spec: TEAM-001.S1, TEAM-001.S2, TEAM-003.S6 */
 export function CodeForm({ focus, onSaved, onCancel }: FormProps) {
   const { t } = useTranslation()
   const id = useId()
   const [input, setInput] = useState('')
   const [isChecking, setIsChecking] = useState(false)
   const [reason, setReason] = useState<CodeProblem>()
+  /** The player of the code, while the accounts here are those of somebody else. */
+  const [asked, setAsked] = useState<string | null>(null)
 
-  async function submit(event: FormEvent) {
-    event.preventDefault()
+  async function enter(isMe = false) {
     if (isChecking || !input.trim()) return
     setIsChecking(true)
     setReason(undefined)
-    const result = await window.api.enterCode(input).catch((): CodeResult => ({ ok: false, reason: 'unexpected' }))
+    const result = await window.api.enterCode(input, isMe).catch((): CodeResult => ({ ok: false, reason: 'unexpected' }))
     setIsChecking(false)
     if (result.ok) onSaved?.(result.name)
+    else if (result.reason === 'notYou') setAsked(result.name)
     else setReason(result.reason)
   }
 
   return (
-    <form className="keyForm" onSubmit={submit}>
+    <form
+      className="keyForm"
+      onSubmit={(event: FormEvent) => {
+        event.preventDefault()
+        void enter()
+      }}
+    >
       <label htmlFor={id}>{t('sharing.code')}</label>
       <div className="row">
         <input
@@ -66,6 +75,29 @@ export function CodeForm({ focus, onSaved, onCancel }: FormProps) {
       <p className="error" id={`${id}-error`} role="alert">
         {reason && `${t(`sharing.refused.${reason}`)} ${t('sharing.nothing')}`}
       </p>
+      {asked !== null && (
+        <Dialog title={t('sharing.you', { name: asked })} onClose={() => setAsked(null)}>
+          {(end) => (
+            <>
+              <p>{t('sharing.you.text', { name: asked })}</p>
+              <div className="row">
+                <button type="button" onClick={end}>
+                  {t('sharing.you.no')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    end()
+                    void enter(true)
+                  }}
+                >
+                  {t('sharing.you.yes')}
+                </button>
+              </div>
+            </>
+          )}
+        </Dialog>
+      )}
     </form>
   )
 }

@@ -85,6 +85,7 @@ const id = z.string().max(100)
 /** spec: TEAM-001, TEAM-012 */
 export const sharingInputs = {
   /** Longer than any code or login, so that the core can say what is wrong with it. */
+  code: z.tuple([z.string().max(4_000), z.boolean().optional()]),
   secret: z.tuple([z.string().max(4_000)]),
   whom: z.tuple([z.union([z.strictObject({ player: id }), z.strictObject({ name: z.string().max(1_000) })])]),
   login: z.tuple([z.string().max(64)]),
@@ -123,30 +124,28 @@ export const linkInputs = {
   openLink: z.tuple([id, z.enum(SITES)]),
 }
 
+const teamInput = z.object({
+  id: id.nullable(),
+  kind: z.enum(TEAM_KINDS),
+  name: text,
+  region: z.enum(REGION_IDS),
+  players: z
+    .array(
+      z.object({
+        id: id.nullable(),
+        name: text,
+        me: z.boolean(),
+        role: z.enum(ROLES).nullable(),
+        substitute: z.boolean(),
+        captain: z.boolean().optional(),
+        riotIds: z.array(text).max(100),
+      }),
+    )
+    .max(100),
+})
 /** spec: SCOUT-001 to SCOUT-020 */
 export const teamInputs = {
-  saveTeam: z.tuple([
-    z.object({
-      id: id.nullable(),
-      kind: z.enum(TEAM_KINDS),
-      name: text,
-
-      region: z.enum(REGION_IDS),
-      players: z
-        .array(
-          z.object({
-            id: id.nullable(),
-            name: text,
-            me: z.boolean(),
-            role: z.enum(ROLES).nullable(),
-            substitute: z.boolean(),
-            captain: z.boolean().optional(),
-            riotIds: z.array(text).max(100),
-          }),
-        )
-        .max(100),
-    }),
-  ]),
+  saveTeam: z.tuple([teamInput, teamInput.optional()]),
   getTeams: z.tuple([id.nullable()]),
   team: z.tuple([id]),
   /** spec: SCOUT-008 — the teams and players whose pages are open. */
@@ -187,6 +186,7 @@ export const preparationInputs = {
       text: z.string().max(NOTES_LENGTH).optional(),
       answers: z.partialRecord(z.enum(QUESTIONS), z.string().max(ANSWER_LENGTH)).optional(),
     }),
+    z.string().max(NOTES_LENGTH).optional(),
   ]),
 }
 

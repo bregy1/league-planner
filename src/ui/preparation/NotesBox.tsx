@@ -1,6 +1,6 @@
-import { useId } from 'react'
+import { useId, useLayoutEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { NOTES_LENGTH } from '../../core/preparation'
+import { movedTo, NOTES_LENGTH } from '../../core/preparation'
 import { wholeNumber } from '../time'
 import type { Notes } from './useNotes'
 
@@ -10,6 +10,19 @@ export function NotesBox({ name, team: { notes, status, type, store }, locale }:
   const id = useId()
   const text = notes?.text ?? ''
   const isLong = text.length > 0.9 * NOTES_LENGTH
+  const box = useRef<HTMLTextAreaElement>(null)
+  /** Where the caret stood, and in which text. */
+  const caret = useRef({ text, from: 0, to: 0 })
+  const remember = () => {
+    if (box.current) caret.current = { text: box.current.value, from: box.current.selectionStart, to: box.current.selectionEnd }
+  }
+  // Words of somebody else came in: whoever types goes on where they are. spec: TEAM-007.S10
+  useLayoutEffect(() => {
+    const { text: before, from, to } = caret.current
+    if (!box.current || before === text || document.activeElement !== box.current) return
+    box.current.setSelectionRange(movedTo(before, text, from), movedTo(before, text, to))
+    caret.current = { text, from: box.current.selectionStart, to: box.current.selectionEnd }
+  }, [text])
   return (
     <section className="notes" aria-labelledby={id}>
       <header>
@@ -19,6 +32,8 @@ export function NotesBox({ name, team: { notes, status, type, store }, locale }:
       </header>
       <p id={`${id}-about`}>{t('prep.notes.about')}</p>
       <textarea
+        ref={box}
+        onSelect={remember}
         aria-labelledby={id}
         aria-describedby={`${id}-about ${id}-length`}
         value={text}
@@ -26,7 +41,10 @@ export function NotesBox({ name, team: { notes, status, type, store }, locale }:
         maxLength={NOTES_LENGTH}
         // Nothing can be typed before it is known what stands there.
         disabled={!notes}
-        onChange={({ target }) => type({ text: target.value })}
+        onChange={({ target }) => {
+          remember()
+          type({ text: target.value })
+        }}
         onBlur={store}
       />
       {/* spec: DRAFT-024.S4 */}

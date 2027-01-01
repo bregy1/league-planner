@@ -122,6 +122,16 @@ it('@spec TEAM-007.S2 a change is never from the future', async () => {
   expect(await row()).toMatchObject({ value: { name: 'Alpenfalken' }, minutes: 0 })
 })
 
+it('@spec TEAM-013.S1 our team never becomes an enemy, and an enemy never ours', async () => {
+  await add('team', 't', { kind: 'own', name: 'Falken' }, 10)
+  await db.as(PICO)
+  await change('t', { kind: 'enemy', name: 'Falken' }, 0, { base: 1 })
+  await change('t', { name: 'Falken' }, 0, { base: 1 })
+  expect(await row()).toMatchObject({ value: { kind: 'own', name: 'Falken' }, version: 1 })
+  await change('t', { kind: 'own', name: 'Falken Bern' }, 0, { base: 1 })
+  expect(await row()).toMatchObject({ value: { kind: 'own', name: 'Falken Bern' }, version: 2 })
+})
+
 it('leaves who and when when nothing changes', async () => {
   await add('team', 't', { name: 'Lawine' }, 10)
   const before = await db.query('select * from ltp.entry')

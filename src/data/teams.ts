@@ -5,11 +5,11 @@ import { randomUUID } from 'node:crypto'
 import { sameRiotId, type Role } from '../core/match'
 import type { RegionId } from '../core/regions'
 import { parseRiotId } from '../core/rules'
-import { isDay, type TeamInput, type TeamKind, type TeamMatch } from '../core/team'
+import { isDay, mergeTeam, type TeamInput, type TeamKind, type TeamMatch } from '../core/team'
 import { removeAnalysesOf } from './ask'
 import { removeNotesOf } from './preparation'
 import { askAnew, movePast, moveSeen, withRanks, type AccountRow } from './ranks'
-import { account, accountRank, fixture, mastery, match, matchCourse, matchKills, matchMeasure, matchPlayer, matchRaw, pastRank, rankSeen, sharedRequest, syncJob, team, teamAccount, teamPlayer } from './schema'
+import { account, accountRank, fixture, mastery, match, matchCourse, matchKills, matchMeasure, matchPlayer, matchRaw, pastRank, rankSeen, sharedEntry, sharedRequest, syncJob, team, teamAccount, teamPlayer } from './schema'
 
 type Db = ReturnType<typeof drizzle>
 export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
@@ -54,8 +54,11 @@ export interface AcceptedRequest {
 export interface TeamStore {
   /** Every team, in no particular order, with its players in the order they were entered. */
   list(): Promise<StoredTeam[]>
-  /** Adds or changes a team, and returns its ID. It needs no connection. */
-  save(input: TeamInput, at: number): Promise<string>
+  /**
+   * Adds or changes a team, and returns its ID. It needs no connection. `before`: as it was when the form was opened; what
+   * somebody else changed since then stays. spec: TEAM-007.S10
+   */
+  save(input: TeamInput, at: number, before?: TeamInput): Promise<string>
   /** Deletes a team with everything that nobody else needs. No load for it may be running. */
   remove(teamId: string, at: number): Promise<void>
   /** The accounts that a team or a request of the others needs, and that the own update does not load. */
@@ -181,6 +184,11 @@ export function findAccounts(tx: Tx, at: number): (wanted: Pick<Row, 'region' | 
   }
 }
 
+/** When something that the others know as well was deleted here. Without that the last exchange counts. spec: TEAM-007.S4 */
+export function noteRemoved(tx: Tx, kind: 'team' | 'player' | 'match', key: string, at: number): void {
+  tx.update(sharedEntry).set({ removedAt: at }).where(and(eq(sharedEntry.kind, kind), eq(sharedEntry.key, key))).run()
+}
+
 /** Deletes a team with its players and everything that is only about it, and says which accounts they had. spec: SCOUT-009 */
 export function removeTeam(tx: Tx, teamId: string, at: number): string[] {
   const players = tx.select({ id: teamPlayer.id }).from(teamPlayer).where(eq(teamPlayer.teamId, teamId)).all().map(({ id }) => id)
@@ -193,6 +201,7 @@ export function removeTeam(tx: Tx, teamId: string, at: number): string[] {
   const name = tx.select({ name: team.name }).from(team).where(eq(team.id, teamId)).get()?.name
   if (name !== undefined) tx.update(fixture).set({ teamId: null, teamName: name, updatedAt: at }).where(eq(fixture.teamId, teamId)).run()
   tx.delete(team).where(eq(team.id, teamId)).run()
+  noteRemoved(tx, 'team', teamId, at)
   return accounts.map(({ id }) => id)
 }
 
@@ -202,6 +211,20 @@ export function createTeamStore(db: Db, changed: () => void, season: () => numbe
     tx.select().from(teamPlayer).where(eq(teamPlayer.teamId, teamId)).orderBy(asc(teamPlayer.position), asc(teamPlayer.id)).all()
   const linksOf = (tx: Tx, playerIds: string[]) =>
     tx.select().from(teamAccount).where(inArray(teamAccount.playerId, playerIds)).orderBy(asc(teamAccount.position)).all()
+
+  /** As the form would show it now. */
+  function asInput(tx: Tx, { id, kind, name, captain }: typeof team.$inferSelect, region: RegionId): TeamInput {
+    const players = playersOf(tx, id)
+    const links = linksOf(tx, players.map((player) => player.id))
+    const rows = new Map(tx.select().from(account).where(inArray(account.id, links.map(({ accountId }) => accountId))).all().map((row) => [row.id, `${row.name}#${row.tag}`]))
+    return {
+      ...{ id, kind, name, region },
+      players: players.map(({ id, name, me, role, substitute }) => ({
+        ...{ id, name, me, role, substitute, captain: id === captain },
+        riotIds: me ? [] : links.filter(({ playerId }) => playerId === id).map(({ accountId }) => rows.get(accountId)!),
+      })),
+    }
+  }
 
   /** spec: SCOUT-004 — the rows of the accounts of a team, with those that exist already, so that nothing is loaded again. */
   function accountsFor(tx: Tx, input: TeamInput, current: Set<string>, at: number): (riotId: string) => string {
@@ -257,12 +280,13 @@ export function createTeamStore(db: Db, changed: () => void, season: () => numbe
     },
 
     /** spec: SCOUT-001, SCOUT-003, SCOUT-004 */
-    async save(input, at) {
+    async save(typed, at, before) {
       const teamId = db.transaction((tx) => {
         // spec: SCOUT-003 — there is only one own team.
-        const wanted = input.kind === 'own' ? eq(team.kind, 'own') : and(eq(team.id, input.id ?? ''), eq(team.kind, 'enemy'))
+        const wanted = typed.kind === 'own' ? eq(team.kind, 'own') : and(eq(team.id, typed.id ?? ''), eq(team.kind, 'enemy'))
         const old = tx.select().from(team).where(wanted).get()
-        if (!old && input.kind === 'enemy' && input.id !== null) throw new Error('Unknown team')
+        if (!old && typed.kind === 'enemy' && typed.id !== null) throw new Error('Unknown team')
+        const input = old && before ? mergeTeam(before, typed, asInput(tx, old, typed.region)) : typed
         const id = old?.id ?? randomUUID()
         const values = { name: input.name.trim(), updatedAt: at }
         if (old) tx.update(team).set(values).where(eq(team.id, id)).run()
@@ -270,8 +294,8 @@ export function createTeamStore(db: Db, changed: () => void, season: () => numbe
 
         const players = playersOf(tx, id)
         const links = linksOf(tx, players.map((player) => player.id))
-        const before = new Set(links.map((link) => link.accountId))
-        const accountOf = accountsFor(tx, input, before, at)
+        const linked = new Set(links.map((link) => link.accountId))
+        const accountOf = accountsFor(tx, input, linked, at)
         const taken = new Set<string>()
         const staying = new Set<string>()
         const stayingLinks = new Set<string>()
@@ -307,7 +331,8 @@ export function createTeamStore(db: Db, changed: () => void, season: () => numbe
         const gonePlayers = players.filter((player) => !staying.has(player.id)).map((player) => player.id)
         tx.delete(teamAccount).where(inArray(teamAccount.id, goneLinks)).run()
         tx.delete(teamPlayer).where(inArray(teamPlayer.id, gonePlayers)).run()
-        cleanUp(tx, [...before], at)
+        for (const player of gonePlayers) noteRemoved(tx, 'player', player, at)
+        cleanUp(tx, [...linked], at)
         return id
       })
       changed()

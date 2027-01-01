@@ -33,7 +33,13 @@ function valid<T>(form: z.ZodType<T>, values: unknown[]): T[] {
 
 /** Null when the login of this connection was not made for a code. */
 export async function whoAmI(sql: Sql): Promise<Me | null> {
-  const [found] = valid(me, await sql.query('select name, player, accounts from ltp.member where login = session_user limit 1'))
+  // The accounts of the player as they are today, and until the own team is shared those of the day the code was made.
+  const rows = await sql.query(
+    `select m.name, m.player, coalesce(e.value -> 'accounts', m.accounts) as accounts from ltp.member m
+     left join ltp.entry e on e.kind = 'player' and e.key = m.player and e.deleted_at is null and jsonb_typeof(e.value -> 'accounts') = 'array'
+     where m.login = session_user limit 1`,
+  )
+  const [found] = valid(me, rows)
   return found ? { ...found, accounts: valid(account, found.accounts.slice(0, ACCOUNTS)) } : null
 }
 

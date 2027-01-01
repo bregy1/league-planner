@@ -781,7 +781,8 @@ export interface Api {
   setAlwaysAskKey(always: boolean): Promise<void>
   submitKey(input: string): Promise<KeyResult>
   /** The code comes in here and never goes out again. spec: TEAM-001 */
-  enterCode(input: string): Promise<CodeResult>
+  /** `isMe`: the player has said that they are the one the code was made for. */
+  enterCode(input: string, isMe?: boolean): Promise<CodeResult>
   /** Looks again whether the code works. spec: TEAM-001.S5 */
   checkCode(): Promise<void>
   /** What to do with the accounts that somebody without a Riot key waits for. spec: TEAM-006 */
@@ -858,7 +859,8 @@ export interface Api {
   /** `archived`: the team of the archive that is open, if one is. */
   getTeams(archived: string | null): Promise<TeamsPage>
   /** Stores a new team or changes one, and loads what is missing. */
-  saveTeam(team: TeamInput): Promise<SaveTeamResult>
+  /** `before`: as it was when the form was opened. */
+  saveTeam(team: TeamInput, before?: TeamInput): Promise<SaveTeamResult>
   removeTeam(id: string): Promise<void>
   /**
    * The teams and players whose pages are open now, so that their new games are looked for. Reading their data does not
@@ -936,7 +938,8 @@ export interface Api {
   getPreparation(teamId: string, lineupIds: string[], ownResults: boolean): Promise<PreparationPage | null>
   getPreparationNotes(teamId: string): Promise<PreparationNotes>
   /** spec: DRAFT-024 */
-  savePreparationNotes(teamId: string, change: NotesChange): Promise<void>
+  /** `seen`: the text that stood there when the typing began. */
+  savePreparationNotes(teamId: string, change: NotesChange, seen?: string): Promise<void>
   getReality(): Promise<RealityCheck>
   /** spec: SYN-002, SYN-004, SYN-005, SYN-007, SYN-008 */
   getSynergyPairs(query: PairsQuery): Promise<PairsPage>

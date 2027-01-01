@@ -127,6 +127,39 @@ it('@spec TEAM-005.S3 whoever asks, there is one request', async () => {
   expect(third.now() - third.requests.ownWaitsSince()!).toBeGreaterThanOrEqual(30 * MINUTE)
 })
 
+it('@spec TEAM-004.S6 TEAM-007.S7 somebody in a team who has another name since is still one account for everybody', async () => {
+  const player = loader.riot.player('Rowan')
+  play([player], 3)
+  await join(loader, 'Myself')
+  await loader.add('Rowan#EUW')
+  await join(friend, 'Pico')
+  await enemy(friend, 'Rowan')
+  await exchange(friend)
+  await exchange(loader)
+  await exchange(friend)
+  const [before] = await friend.store.allAccounts()
+  const accounts = async (world: World) => (await world.store.teams.list())[0]!.players.map(({ accounts }) => accounts.map(({ name }) => name))
+  expect(await accounts(friend)).toEqual([['Rowan']])
+
+  player.name = 'Wanderer'
+  await pass(26 * HOUR)
+  play([player], 1)
+  // Only an own account is asked for its name again.
+  await loader.update()
+  expect(await accounts(loader)).toEqual([['Wanderer']])
+  await exchange(loader)
+  await exchange(friend)
+  await exchange(loader)
+  for (const world of [loader, friend]) {
+    expect(await accounts(world)).toEqual([['Wanderer']])
+    expect((await world.store.allAccounts()).map(({ name }) => name)).toEqual(['Wanderer'])
+  }
+  // The same row, so nothing was loaded again.
+  expect((await friend.store.allAccounts())[0]!.id).toBe(before!.id)
+  expect(await gamesOf(friend, 'Wanderer')).toBe(4)
+  expect(await count('account')).toBe(1)
+})
+
 it('@spec TEAM-005.S4 "Update" without a key takes what is there, and asks for the rest', async () => {
   const player = await friendWithoutKey()
   await exchange(friend)

@@ -154,10 +154,10 @@ export function createTeamService({ store, riot, sync, teamLoad, counterLoad, cl
     },
 
     /** spec: SCOUT-001, SCOUT-003, SCOUT-004 — stored at once, also without a connection. */
-    async saveTeam(input: TeamInput): Promise<SaveTeamResult> {
+    async saveTeam(input: TeamInput, before?: TeamInput): Promise<SaveTeamResult> {
       const problem = teamProblem(input)
       if (problem) return problem
-      const id = await whileStill(teamLoad, () => store.teams.save(input, clock.now()))
+      const id = await whileStill(teamLoad, () => store.teams.save(input, clock.now(), before))
       ownTeamMayHaveChanged()
       return { ok: true, id }
     },

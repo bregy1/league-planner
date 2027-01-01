@@ -58,7 +58,11 @@ export interface Sharing {
 
 export type CodeProblem = 'notACode' | 'incomplete' | 'refused' | 'noTables' | 'notStored' | Exclude<SharingProblem, 'blocked'>
 /** spec: TEAM-001.S1, TEAM-001.S2 */
-export type CodeResult = { ok: true; name: string } | { ok: false; reason: CodeProblem }
+export type CodeResult =
+  | { ok: true; name: string }
+  | { ok: false; reason: CodeProblem }
+  /** To be asked first: the accounts here are those of somebody else. spec: TEAM-003.S6 */
+  | { ok: false; reason: 'notYou'; name: string }
 
 /** Somebody who has a code. */
 export interface CodePerson {

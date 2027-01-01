@@ -44,10 +44,16 @@ export function createShareEntries({ store: { entries, changeAccount, champions 
   }
 
   async function take(news: News[], player: string | null, goOn: () => boolean): Promise<void> {
-    // First, so that the accounts are own ones when the player becomes "me". spec: TEAM-007.S8
+    // First, so that the accounts are own ones when the player becomes "me". It stops the loader by itself. spec: TEAM-007.S8
     const { added, gone } = entries.accountsOfMe(news, player)
     if (added.length > 0) await adopt(added)
-    for (const id of gone) await changeAccount(id, { removedAt: clock.now() }, clock.now())
+    await whileStill(teamLoad, async () => {
+      for (const id of gone) await changeAccount(id, { removedAt: clock.now() }, clock.now())
+      await store(news, player, goOn)
+    })
+  }
+
+  async function store(news: News[], player: string | null, goOn: () => boolean): Promise<void> {
     for (const step of inSteps(news, STEP)) {
       if (!goOn()) return
       entries.take(step, player, leftover(), clock.now())
@@ -99,7 +105,7 @@ export function createShareEntries({ store: { entries, changeAccount, champions 
       const ofGone = gone.size > 0 ? entries.changes(player, clock.now()).filter((change) => change.kind !== 'team' && gone.has(teamOf(change) ?? '')) : []
       await give(db, ofGone, player, goOn)
       if (news.length > 0) {
-        await whileStill(teamLoad, () => take(news, player, goOn))
+        await take(news, player, goOn)
         arrived()
       }
       // Only now: what came may be newer than what was changed here.
@@ -107,7 +113,7 @@ export function createShareEntries({ store: { entries, changeAccount, champions 
       const isOvertaken = await give(db, entries.changes(player, at), player, goOn)
       // What had been changed here as well, and is as it was again.
       const left = entries.unknown(news)
-      if (left.length > 0) await whileStill(teamLoad, () => take(left, player, goOn))
+      if (left.length > 0) await take(left, player, goOn)
       if (goOn()) {
         // Otherwise it is read once more the next time.
         if (entries.unknown(news).length === 0) entries.taken(place, clock.now())
