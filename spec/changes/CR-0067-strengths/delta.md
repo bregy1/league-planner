@@ -40,7 +40,7 @@
   - **S1** Given weaknesses, then their order is the distance times the win rate points of the measure, of which at most 15 count, because a loser also dies more and farms less.
   - **S2** Given the first one, then it is large, with my number, theirs, its worth, the number of games and how it changed; the others are smaller.
   - **S3** Given no weakness, then the box says "Nothing stands out", names the lowest measure and says that it is within luck.
-  - **S4** Given fewer than 40 games in the role, then it says how many are missing, and offers the period with more games and the role with more games, if there is one.
+  - **S4** Given fewer than 40 games in the role, then it says how many are missing, and offers all stored games and another role, each only if it has 40 games or more there.
 - **Depends on:** STAT-040
 
 ### STAT-042 What you struggle against
@@ -77,6 +77,7 @@
   - **S5** Given games without stored kills, then the box says from how many of the games it is, and offers to load the others with their number and the time it takes.
   - **S6** Given the button, then the kills of these games are asked from Riot, one request each, newest first, only games of the last year, with the lowest rank among all loading; it can be stopped, goes on after a restart, and nothing else of these games changes.
   - **S7** Given Riot has no course of a game any more, then it is not asked for again, and the box does not offer it any longer.
+  - **S8** Given the account is removed from the app, then its games that are still to come are not asked for any more, unless another account or a player of a team has them too.
 - **Depends on:** ACC-012, ACC-014, ACC-018, STAT-039
 
 ### SCOUT-050 Strengths of the whole team
