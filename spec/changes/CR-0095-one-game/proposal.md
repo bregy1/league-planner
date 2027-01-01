@@ -1,6 +1,6 @@
 # CR-0095 One game in detail
 
-- **Type:** baseline · **Status:** approved · **Opened:** 2027-01-01
+- **Type:** baseline · **Status:** verified · **Opened:** 2027-01-01
 - **Intent:** A game in a list of games opens and shows all ten players, as a table and as bars for one value.
 
 ## Why
@@ -31,3 +31,4 @@ GAME-001 to GAME-004, and SET-018: the docs explain the numbers of a game. Every
 ## History
 
 - 2027-01-01 opened and approved: on the roadmap after the release, and the boss said to go on with it
+- 2027-01-02 verified

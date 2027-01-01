@@ -1,6 +1,6 @@
 # CR-0096 The lead over the minutes
 
-- **Type:** baseline · **Status:** approved · **Opened:** 2027-01-01
+- **Type:** baseline · **Status:** verified · **Opened:** 2027-01-01
 - **Intent:** An opened game shows how the lead in gold, experience or CS moved over its minutes.
 
 ## Why
@@ -29,3 +29,4 @@ GAME-005 and GAME-006, and SET-018: the docs explain the lead. The minutes of th
 ## History
 
 - 2027-01-01 opened and approved: second part of the game graphs on the roadmap, and the boss said to go on with the next features
+- 2027-01-02 verified

@@ -8,10 +8,12 @@
   - **Covers:** GAME-001
 - [x] **T04 Table and bars** · tests first
   - **Covers:** GAME-002, GAME-003, GAME-004
-- [ ] **T05 Verify, with pictures in both languages and three sizes** · manager
+- [x] **T05 Verify, with pictures in both languages and three sizes** · manager
 
 ## Fix tasks (from /spec-verify)
 
 None yet.
 
 ## Verify log
+
+- 2027-01-02 00:19 · converged · missing 0 · partial 0 · contradicts 0 · unrequested 0 · lint 0 · tests 1846/1846 logic, 402/402 app (two of comparison.spec failed because the run went over midnight, and passed when repeated), 3/3 speed · HEAD e12f1ee clean
