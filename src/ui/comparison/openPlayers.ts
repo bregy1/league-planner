@@ -18,8 +18,12 @@ export const makesRoom = ({ tabs }: TeamView, open: OpenPage): OpenPage | undefi
 /** With Ctrl or the middle button: behind what is shown. Nobody is opened twice. spec: SCOUT-023.S3 */
 export function withTab(view: TeamView, open: OpenPage): TeamView {
   const there = view.tabs.some((each) => samePlayer(each, open))
-  // A profile that has a tab keeps its ticks and filters there (SCOUT-037.S8).
-  const next = (each: OpenPage) => (samePlayer(each, open) && !isProfile(open) ? open : each)
+  const next = (each: OpenPage): OpenPage => {
+    if (!samePlayer(each, open)) return each
+    if (!isProfile(open) || !isProfile(each)) return open
+    // A profile that has a tab keeps its ticks and filters there (SCOUT-037.S8).
+    return open.view === 'strengths' ? { ...each, view: open.view, filters: { ...each.filters, role: open.filters.role }, champion: null } : each
+  }
   return { ...view, tabs: there ? view.tabs.map(next) : [...view.tabs.slice(0, MOST - 1), open] }
 }
 

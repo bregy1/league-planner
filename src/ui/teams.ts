@@ -50,6 +50,9 @@ export interface OpenProfile {
 /** spec: A-154 — as it begins each time. */
 export const profileOf = (player: string, name: string): OpenProfile => ({ player, name, off: [], filters: FIRST_FILTERS, champion: null, opponents: 'lane', view: 'profile' })
 
+/** The same player with the page Strengths in front, in the role of the team. spec: SCOUT-050.S5 */
+export const strengthsOf = (player: string, name: string, role: Role): OpenProfile => ({ ...profileOf(player, name), filters: { ...FIRST_FILTERS, role }, view: 'strengths' })
+
 /** What stands in a tab above the pages of the area Team. */
 export type OpenPage = OpenPlayer | OpenProfile
 export const isProfile = (open: OpenPage): open is OpenProfile => 'off' in open
@@ -75,6 +78,8 @@ export interface TeamView {
   lane: Role | null
   /** The archive on SCR-teams is open (SCOUT-009.S6). */
   archive: boolean
+  /** The table of the strengths is open on SCR-teams, for every team (SCOUT-050.S1). */
+  strengths: boolean
   /** By team: players who take the place of the first line-up on SCR-facts (SCOUT-020). */
   lineups: Record<string, string[]>
   marked: Marked
@@ -90,7 +95,7 @@ export interface TeamView {
   pair: PairId
 }
 export const FIRST_TEAM_VIEW: TeamView = {
-  ...{ team: null, open: null, archive: false, lineups: {}, marked: 'all' as const },
+  ...{ team: null, open: null, archive: false, strengths: false, lineups: {}, marked: 'all' as const },
   ...{ analysed: [OWN_TEAM], hidden: null, part: PARTS[0] as Part, poolOf: 0 as const, poolFilter: 'all' as const, ownResults: true, order: 'games' as const, lane: null },
   ...{ tabs: [], tab: null, fixture: null, ask: null, pair: 'bot' as const },
 }

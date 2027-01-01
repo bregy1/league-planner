@@ -109,7 +109,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **stored games still to go through:** "10 of 25 games as Mid" and how many are left; before the first one only that sentence; the numbers grow by themselves (STAT-040.S10)
   - **kills not loaded:** how many games have them, and a button with the number of games and the time it takes; while it runs "120 of 300", the time that is left and "Stop"; "no answer from Riot" with "Try again"; that a valid key is needed; of how many games Riot no longer has the course
   - **several accounts:** the mark "Combined, 3 accounts" on each box
-  - **a team:** one table with a row for each role, a column for each measure and "Work on first" ("Weak spot" for an enemy team)
+  - **a team:** on SCR-teams, between the head of the open team and the cards: a line with what more than one player is behind in, and one table with a row for each role, a column for each measure and "Work on first" ("Weak spot" for an enemy team), which stands below the name when there is no room for it. A name opens the strengths of this player. "Strengths" opens and closes it, and it stays open for the next team
   - **empty, loading, offline:** as on SCR-overview
 
 ### SCR-champion Champion
@@ -201,10 +201,10 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-teams Teams
 - **Purpose:** who is our team, who is the next opponent, and is their data there?
 - **Reached from:** the sidebar, area Team
-- **Requirements:** SCOUT-001 to SCOUT-009, SCOUT-011, SCOUT-022, SCOUT-024, SCOUT-031, SCOUT-032, SCOUT-036, STAT-031 (icon beside the name on each card)
+- **Requirements:** SCOUT-001 to SCOUT-009, SCOUT-011, SCOUT-022, SCOUT-024, SCOUT-031, SCOUT-032, SCOUT-036, SCOUT-050, STAT-031 (icon beside the name on each card)
 - **Mockup:** `mockups/teams.html`
 - **States:**
-  - **default:** the list of teams, ours first, then the enemy teams with league and day of the next match, below them the closed archive with its number; beside it the open team with its name, "Face-off", "Change players", "All at OP.GG (n)" (ACC-016) and a menu, a card for each of the five roles, the substitutes in one row, and the next match
+  - **default:** the list of teams, ours first, then the enemy teams with league and day of the next match, below them the closed archive with its number; beside it the open team with its name, "Face-off", "Strengths" (the table of SCR-strengths for the whole team), "Change players", "All at OP.GG (n)" (ACC-016) and a menu, a card for each of the five roles, the substitutes in one row, and the next match
   - **card of a player:** picture of the champion they play most, symbol of the role, name, best rank, games in the role, three champions, Riot IDs small and in italics; "smurf account" at the name, or at the account when another one looks like the main account (on SCR-facts the name then says "+ smurf account"). In the top corner a menu "⋮" with the links of the account with the most games. A click opens SCR-profile; a click on the symbol chooses another role
   - **narrow window (under 1240 px):** the list stands above the open team, so that the five cards stay in one row
   - **no own team:** the list says what it is for, with a button to enter it; the enemy team with the next match is open

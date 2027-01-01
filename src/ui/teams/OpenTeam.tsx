@@ -1,11 +1,12 @@
 import { lineupAccounts, ofOneRegion } from '../../core/links'
-import { useState } from 'react'
+import { useState, type ComponentProps } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ROLES } from '../../core/match'
 import type { Team, TeamPlayer, TeamsPage } from '../../core/team'
 import { Dialog } from '../Dialog'
 import { matchDay } from '../matches/words'
 import { Menu } from '../Menu'
+import { OfTeam } from '../strengths/OfTeam'
 import { count, wholeNumber } from '../time'
 import { useNow } from '../useNow'
 import { EmptyCard, PlayerCard, Substitutes, type CardProps } from './PlayerCard'
@@ -22,6 +23,10 @@ interface Props extends Omit<CardProps, 'player' | 'onOpen'> {
   onAll(): void
   onDelete(): void
   onMatch(): void
+  /** The table of the strengths is open. */
+  strengths: boolean
+  onStrengths(open: boolean): void
+  onStrengthsOf: ComponentProps<typeof OfTeam>['onPlayer']
 }
 
 /** From top to support. Somebody whose role is not known yet stands in a place that is free. spec: SCOUT-011.S5, SCOUT-032.S6 */
@@ -34,7 +39,7 @@ function places(players: TeamPlayer[]) {
 }
 
 /** The team that was chosen in the list. spec: SCOUT-031, SCOUT-032, SCOUT-007, SCOUT-008.S3, SCOUT-022, SCOUT-024 */
-export function OpenTeam({ team, page, opensAs, onCompare, onChange, onRenew, onAll, onDelete, onMatch, ...props }: Props) {
+export function OpenTeam({ team, page, opensAs, onCompare, onChange, onRenew, onAll, onDelete, onMatch, strengths, onStrengths, onStrengthsOf, ...props }: Props) {
   const { t, i18n } = useTranslation()
   const now = useNow()
   const [deleting, setDeleting] = useState(false)
@@ -63,6 +68,10 @@ export function OpenTeam({ team, page, opensAs, onCompare, onChange, onRenew, on
         <div className="end">
           <button className="main" type="button" onClick={onCompare}>
             {t('nav.facts')}
+          </button>
+          {/* spec: SCOUT-050.S1 */}
+          <button type="button" aria-expanded={strengths} onClick={() => onStrengths(!strengths)}>
+            {t('nav.strengths')}
           </button>
           <button type="button" onClick={onChange}>
             {t('teams.change')}
@@ -100,6 +109,7 @@ export function OpenTeam({ team, page, opensAs, onCompare, onChange, onRenew, on
           </div>
         )}
       </div>
+      {strengths && <OfTeam {...{ team, locale }} onPlayer={onStrengthsOf} />}
       <ul className="teams-cards">
         {places(players).map(({ role, player }, i) =>
           player ? (

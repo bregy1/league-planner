@@ -172,5 +172,18 @@
   "strengths.killed.offer": "About {{minutes}} min, once. Riot keeps the course of a game for a year.",
   "strengths.killed.waiting": "other games come first",
   "strengths.killed.never_one": "Riot no longer has the course of {{n}} game.",
+  "strengths.team": "Strengths of the team",
+  "strengths.team.rival": "Everyone against their own lane opponents, this season",
+  "strengths.team.player": "Player",
+  "strengths.team.first": "Work on first",
+  "strengths.team.weakSpot": "Weak spot",
+  "strengths.team.shared": "Behind in more than one role:",
+  "strengths.team.shared.each": "{{name}} ({{players}})",
+  "strengths.team.shared.none": "No measure is behind in more than one role.",
+  "strengths.team.missing_one": "{{n}} game missing",
+  "strengths.team.missing_other": "{{n}} games missing",
+  "strengths.team.nothing": "nothing stands out",
+  "strengths.team.notMeasured": "Not measured as {{role}}",
+  "strengths.team.key": "· not measured in this role",
   "strengths.killed.never_other": "Riot no longer has the course of {{n}} games."
 }

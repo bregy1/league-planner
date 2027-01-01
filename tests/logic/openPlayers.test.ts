@@ -3,7 +3,7 @@ import type { ChampionUse } from '../../src/core/team'
 import { isMarked } from '../../src/ui/comparison/marks'
 import { makesRoom, opened, opensPlayer, withoutTab, withTab } from '../../src/ui/comparison/openPlayers'
 import { sortUses } from '../../src/ui/comparison/sortUses'
-import { FIRST_TEAM_VIEW, MARKED, profileOf, type OpenPlayer, type TeamView } from '../../src/ui/teams'
+import { FIRST_TEAM_VIEW, MARKED, profileOf, strengthsOf, type OpenPlayer, type TeamView } from '../../src/ui/teams'
 
 const player = (name: string, champion: number | null = null, team = 'owls'): OpenPlayer => ({ team, player: name, name, role: 'TOP', side: 'them', champion })
 const [first, second, third] = ['Granitkopf', 'Lawine', 'Quarz'].map((name) => player(name)) as [OpenPlayer, OpenPlayer, OpenPlayer]
@@ -21,6 +21,15 @@ it('@spec SCOUT-023.S3 with Ctrl a tab opens behind the page, never twice', () =
   const view = withTab(withTab(FIRST_TEAM_VIEW, first), player('Granitkopf', 122))
   expect(names(view)).toEqual(['Granitkopf'])
   expect(view).toMatchObject({ tab: null, tabs: [{ champion: 122 }] })
+})
+
+it('@spec SCOUT-050.S5 SCOUT-037.S8 the strengths of a player who has a tab open in it, in the role of the team, with the ticks that are there', () => {
+  const there = { ...profileOf('7', 'Lawine'), off: ['b'], filters: { period: 'days30' as const, queue: 'solo' as const, role: null }, champion: { champion: { id: 62, name: 'Wukong' }, filters: { period: 'all' as const, queue: null, role: null }, top: 0 } }
+  const view: TeamView = { ...FIRST_TEAM_VIEW, tabs: [first, there] }
+  expect(opened(view, strengthsOf('7', 'Lawine', 'TOP'))).toMatchObject({ tab: 1, tabs: [first, { off: ['b'], view: 'strengths', champion: null, filters: { period: 'days30', queue: 'solo', role: 'TOP' } }] })
+  // The card of the player only shows the tab as it is.
+  expect(opened(view, profileOf('7', 'Lawine')).tabs[1]).toBe(there)
+  expect(opened(FIRST_TEAM_VIEW, strengthsOf('7', 'Lawine', 'TOP')).tabs).toMatchObject([{ view: 'strengths', filters: { period: 'season', queue: null, role: 'TOP' } }])
 })
 
 it('@spec SCOUT-023.S9 the page and four players: one more takes the place of the one opened last', () => {

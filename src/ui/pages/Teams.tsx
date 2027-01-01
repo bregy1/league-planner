@@ -8,7 +8,7 @@ import { Dialog } from '../Dialog'
 import { gameToOpen } from '../matches/MatchList'
 import { pictureAttempt } from '../PageBar'
 import { PageName } from '../PageName'
-import { comparedWith, profileOf, type TeamProps } from '../teams'
+import { comparedWith, profileOf, strengthsOf, type TeamProps } from '../teams'
 import { draftOf, editingOf, isChanged, newDraft, useEditing, type Draft } from '../teams/draft'
 import { OpenTeam } from '../teams/OpenTeam'
 import { loadedPlayers, waitOf } from '../teams/progress'
@@ -16,7 +16,7 @@ import { TeamForm } from '../teams/TeamForm'
 import { TeamList } from '../teams/TeamList'
 import { useAnswer } from '../useAnswer'
 
-/** SCR-teams. spec: SCOUT-001 to SCOUT-009, SCOUT-011, SCOUT-031, SCOUT-032 */
+/** SCR-teams. spec: SCOUT-001 to SCOUT-009, SCOUT-011, SCOUT-031, SCOUT-032, SCOUT-050 */
 export function Teams(props: TeamProps) {
   const { status, sync, view } = props
   const asked = view.open
@@ -204,6 +204,9 @@ function AllTeams({ status, sync, locale, view, onView, onPage, asked, page }: A
               onAll={() => loadAll(chosen)}
               onDelete={() => remove(chosen)}
               onMatch={() => void openMatch(chosen)}
+              strengths={view.strengths}
+              onStrengths={(strengths) => onView({ ...view, strengths })}
+              onStrengthsOf={({ id, name }, role, behind) => openPlayer(strengthsOf(id, name, role), behind)}
               onRole={setRole}
               onCorrected={(riotId) => say(t('teams.notFound.corrected', { riotId }))}
               attempt={pictureAttempt(status, sync)}

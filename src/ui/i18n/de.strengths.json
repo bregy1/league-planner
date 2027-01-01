@@ -172,5 +172,18 @@
   "strengths.killed.offer": "Etwa {{minutes}} min, einmalig. Riot behält den Verlauf eines Spiels ein Jahr lang.",
   "strengths.killed.waiting": "andere Spiele kommen zuerst",
   "strengths.killed.never_one": "Den Verlauf von {{n}} Spiel hat Riot nicht mehr.",
+  "strengths.team": "Stärken des Teams",
+  "strengths.team.rival": "Alle gegen ihre eigenen Lane-Gegner, diese Saison",
+  "strengths.team.player": "Spieler",
+  "strengths.team.first": "Zuerst arbeiten an",
+  "strengths.team.weakSpot": "Schwachstelle",
+  "strengths.team.shared": "In mehreren Rollen hinten:",
+  "strengths.team.shared.each": "{{name}} ({{players}})",
+  "strengths.team.shared.none": "Kein Wert ist in mehreren Rollen hinten.",
+  "strengths.team.missing_one": "{{n}} Spiel fehlt",
+  "strengths.team.missing_other": "{{n}} Spiele fehlen",
+  "strengths.team.nothing": "nichts sticht heraus",
+  "strengths.team.notMeasured": "Als {{role}} nicht gemessen",
+  "strengths.team.key": "· in dieser Rolle nicht gemessen",
   "strengths.killed.never_other": "Den Verlauf von {{n}} Spielen hat Riot nicht mehr."
 }

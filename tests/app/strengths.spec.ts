@@ -5,7 +5,7 @@ import type { FakeRiot } from '../fakeRiot'
 import { dataFile, launch } from './helpers'
 import { laneGames, lanes } from './laneSeed'
 import { withGames } from './seed'
-import { champions, choosePeriod, chosenQueue, cutOff, openSolo, openTeamPage, periodButton, queueTab, resize, say, seedTeams, showGerman, withSeed } from './teamSeed'
+import { champions, choosePeriod, chosenQueue, cutOff, openSolo, openTeamPage, periodButton, queueTab, resize, say, seedTeams, showGerman, TEXTS, withSeed } from './teamSeed'
 
 const DAY = 24 * 3_600_000
 const [AHRI, VIKTOR, SYLAS, NUNU, ZED, YASUO, LUX, SYNDRA, DARIUS] = [103, 112, 517, 20, 238, 157, 99, 134, 122]
@@ -139,7 +139,7 @@ test('@spec STAT-040.S6 STAT-040.S7 STAT-040.S9 STAT-041.S1 STAT-041.S2 STAT-043
   await expect(name).toHaveAttribute('aria-pressed', 'true')
   await expect(name).toBeInViewport()
   const compared = box(page, say('strengths.champions'))
-  await expect(compared).toContainText('Deaths: on every champion with 40 games: Ahri, Viktor and Sylas')
+  await expect(compared).toContainText('Deaths: on every champion with 40 games: Ahri, Viktor, and Sylas')
   await row(page, 'cs10').getByRole('button').click()
   await expect(compared).toContainText('CS at 10: clear on Ahri and Viktor, not on Sylas')
   await pictures(app, page, 'clear')
@@ -399,5 +399,87 @@ test('@spec STAT-039.S4 STAT-015.S3 a player of a team has the same page beside 
   await views.nth(0).click()
   await expect(champions(page)).toContainText('Ahri')
   await expect(views.nth(0)).toHaveAttribute('aria-pressed', 'true')
+  await stop()
+})
+
+/** Three are behind with deaths and two with the CS, one has few games, and with one nothing stands out. */
+const five = (kind: 'own' | 'enemy', name: string): Parameters<typeof seedTeams>[2][number] => ({
+  ...{ kind, name },
+  players: [
+    { name: 'Granitkopf', role: 'TOP', games: [{ champion: DARIUS, games: 42, wins: 21, more: (n) => lanes(n, { cs10: 58, deaths: 7 }) }] },
+    { name: 'Flechte', role: 'JUNGLE', games: [{ champion: AHRI, games: 41, wins: 20, more: (n) => lanes(n, { deaths: 7, vision: 30 }) }] },
+    { name: 'Sturmwolkenahorn', role: 'MIDDLE', games: [{ champion: NUNU, games: 44, wins: 22, more: (n) => lanes(n, { cs10: 58, deaths: 7 }) }] },
+    { name: 'Firn', role: 'BOTTOM', games: [{ champion: LUX, games: 12, wins: 6, more: (n) => lanes(n, { deaths: 9 }) }] },
+    { name: 'Gemse', role: 'UTILITY', games: [{ champion: LUX, games: 45, wins: 22, more: (n) => lanes(n) }] },
+  ],
+})
+
+test('@spec SCOUT-050.S1 SCOUT-050.S2 SCOUT-050.S3 SCOUT-050.S4 SCOUT-050.S5 SCOUT-050.S6 the five of a team side by side', async () => {
+  test.setTimeout(120_000)
+  const { app, page, stop } = await withSeed((folder, riot) =>
+    seedTeams(folder, riot, [
+      five('enemy', 'Owls'),
+      { kind: 'own', name: '', players: [{ name: 'Ann', role: 'TOP', games: [{ champion: DARIUS, games: 3, wins: 1 }] }] },
+    ]),
+  )
+  await openTeamPage(page, 'Teams')
+  const team = (name: string) => main(page).locator('.teams-list').getByRole('button', { name: new RegExp(name) })
+  await team('Owls').click()
+  const opens = main(page).locator('.teams-open > header').getByRole('button', { name: say('nav.strengths'), exact: true })
+  await expect(opens).toHaveAttribute('aria-expanded', 'false')
+  await opens.focus()
+  await page.keyboard.press('Enter')
+  await expect(opens).toHaveAttribute('aria-expanded', 'true')
+  const table = box(page, say('strengths.team'))
+  const of = (name: string) => table.getByRole('row').filter({ has: page.getByRole('rowheader', { name: new RegExp(name) }) })
+  await expect(table.getByRole('rowheader')).toHaveText([/Top.*Granitkopf/, /Jungle.*Flechte/, /Mid.*Sturmwolkenahorn/, /Bot.*Firn/, /Support.*Gemse/])
+  await expect(of('Granitkopf').getByRole('cell').first()).toHaveText('42')
+  await expect(table.locator('.sums')).toHaveText(/^Behind in more than one role: Deaths \(Granitkopf, Flechte, and Sturmwolkenahorn\) · CS at 10 \(Granitkopf and Sturmwolkenahorn\)$/)
+  // Too few games: no verdict, and how many are missing.
+  await expect(of('Firn').locator('.clear')).toHaveCount(0)
+  await expect(of('Firn')).toContainText('28 games missing')
+  await expect(of('Gemse')).toContainText(say('strengths.team.nothing'))
+  await expect(of('Gemse').locator('td', { hasText: '·' }).first()).toHaveAttribute('title', 'Not measured as Support')
+  await expect(table.locator('.foot')).toContainText('not measured in this role')
+  await resize(app, 1366, 768)
+  // The last column, and in a small window the same words below the name.
+  await expect(table.getByRole('columnheader').last()).toHaveText('Weak spot')
+  await expect(of('Granitkopf').locator('.workOn')).toHaveCount(1)
+  await expect(of('Granitkopf').getByRole('cell').last()).toContainText('CS at 10')
+  await resize(app, 960, 700)
+  await expect(table.getByRole('columnheader', { name: 'Weak spot' })).toBeHidden()
+  await expect(of('Granitkopf').getByRole('rowheader')).toContainText('Weak spot: CS at 10')
+  await pictures(app, page, 'team')
+
+  // It stays open for the next team, and the own one has something to work on.
+  await resize(app, 1366, 768)
+  await team(say('teams.own')).click()
+  await expect(table.getByRole('columnheader').last()).toHaveText('Work on first')
+  await expect(table.getByRole('rowheader')).toHaveText([/Top.*Ann/, /Nobody plays Jungle/, /Nobody plays Mid/, /Nobody plays Bot/, /Nobody plays Support/])
+  await expect(table.locator('.sums')).toHaveText('No measure is behind in more than one role.')
+  await pictures(app, page, 'team-own', [1366])
+
+  // A name opens the strengths of this player in the role, also when the tab was there before.
+  await team('Owls').click()
+  await table.getByRole('button', { name: 'Granitkopf', exact: true }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Granitkopf', exact: true })).toBeVisible()
+  await expect(head(page)).toContainText('1 account, 42 games as Top')
+  await main(page).getByRole('group', { name: say('strengths.pages') }).getByRole('button', { name: say('strengths.view.profile') }).click()
+  await expect(champions(page)).toBeVisible()
+  await page.getByRole('button', { name: say('nav.back') }).click()
+  await expect(opens).toHaveAttribute('aria-expanded', 'true')
+  await table.getByRole('button', { name: 'Granitkopf', exact: true }).click()
+  await expect(head(page)).toContainText('1 account, 42 games as Top')
+  await page.getByRole('button', { name: say('nav.back') }).click()
+  await opens.click()
+  await expect(table).toHaveCount(0)
+
+  await showGerman(app, page)
+  await page.getByRole('group', { name: TEXTS.de['nav.area']! }).getByRole('button', { name: 'Team', exact: true }).click()
+  await page.getByRole('navigation').getByRole('button', { name: 'Teams', exact: true }).click()
+  await team('Owls').click()
+  await main(page).locator('.teams-open > header').getByRole('button', { name: 'Stärken', exact: true }).click()
+  await expect(main(page)).toContainText('Schwachstelle: CS bei 10')
+  await pictures(app, page, 'team-de')
   await stop()
 })

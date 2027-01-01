@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { acrossChampions, STRENGTH_MEASURES, STRENGTH_RULE, type ComparedChampion, type StrengthMeasure, type StrengthRow, type StrengthsPage } from '../../core/strengths'
 import type { Champion as ChampionData } from '../../core/types'
 import { Champion } from '../Champion'
+import { listed } from '../comparison/chosen'
 import { SortHeading, useSorting, type SortedBy } from '../SortHeading'
 import { wholeNumber } from '../time'
 import { agrees, toneOf, valueOf, type Words } from './words'
@@ -39,7 +40,7 @@ export function Compared({ page: { champions, measures, games }, title, words, m
         <span className="hint">{words.rival}</span>
       </header>
       <p className="sums">
-        <strong>{words.name(measure)}:</strong> <Across {...{ total, champions, locale }} />
+        <strong>{words.name(measure)}:</strong> <Across {...{ total, champions }} />
       </p>
       {/* spec: STAT-043.S4 */}
       <div className="sideways">
@@ -151,11 +152,11 @@ export function Cell({ row, on, first = false, locale }: CellProps) {
 }
 
 /** The chosen measure in one line: a habit, or a problem with some champions. */
-function Across({ total, champions, locale }: { total: StrengthRow } & Pick<StrengthsPage & { kind: 'numbers' }, 'champions'> & { locale: string }) {
-  const { t } = useTranslation()
+function Across({ total, champions }: { total: StrengthRow } & Pick<StrengthsPage & { kind: 'numbers' }, 'champions'>) {
+  const { t, i18n } = useTranslation()
   const { kind, on, notOn, open } = acrossChampions(total, champions)
   const games = STRENGTH_RULE.games
-  const list = (some: ChampionData[]) => new Intl.ListFormat(locale).format(some.map(({ name }) => name))
+  const list = (some: ChampionData[]) => listed(i18n.language, some.map(({ name }) => name))
   if (kind === 'none') return t('strengths.across.none', { n: games })
   if (kind === 'even') return t('strengths.across.even')
   if (on.length === 0) return t('strengths.across.nowhere')

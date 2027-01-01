@@ -1,6 +1,7 @@
 import { useId, type CSSProperties, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { STRENGTH_GROUPS, STRENGTH_MEASURES, STRENGTH_RULE, STRENGTHS, type StrengthMeasure, type StrengthRow, type StrengthsPage } from '../../core/strengths'
+import { listed } from '../comparison/chosen'
 import { decimal } from '../time'
 import { Tip } from '../Tip'
 import { toneOf, type Words } from './words'
@@ -24,7 +25,7 @@ interface Props {
 
 /** Every measure on one scale, with what it is worth. spec: STAT-040 */
 export function Measures({ page: { measures, games }, words, mark, locale, measure, onMeasure, counted }: Props) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const title = useId()
   const reach = reachOf(games)
   const at = (distance: number) => 50 + 50 * Math.max(-EDGE, Math.min(EDGE, distance / reach))
@@ -111,7 +112,7 @@ export function Measures({ page: { measures, games }, words, mark, locale, measu
         ))}
       </table>
       <div className="foot">
-        {missing.length > 0 && <p>{t('strengths.notMeasured', { role: words.role, measures: new Intl.ListFormat(locale, { type: 'unit' }).format(missing) })}</p>}
+        {missing.length > 0 && <p>{t('strengths.notMeasured', { role: words.role, measures: listed(i18n.language, missing, 'unit') })}</p>}
         <p className="key">
           <span>
             <i className="dot" />
