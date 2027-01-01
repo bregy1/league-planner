@@ -6,6 +6,16 @@ TEAM-007.
 
 ## MODIFIED
 
+### SCOUT-003 The own team
+- **Status:** approved · **Priority:** MVP · **Since:** CR-0011
+- **Requirement:** THE SYSTEM SHALL keep one own team, in which one player can be "me" and then stands for all accounts in the sidebar.
+- **Rationale:** The team is the same for every comparison, and a new own account belongs to it by itself. The boss, 2027-01-01: "our own team which should be named".
+- **Scenarios:**
+  - **S1** Given the own team with "me" as mid, when an account is added in the sidebar, then its games count for the mid player without any further input.
+  - **S2** Given no own team yet, then SCR-teams and SCR-match lead to entering it, and the enemy team can already be looked at.
+  - **S3** Given an account without a tick in the sidebar, then it counts for the team all the same.
+  - **S4** Given a name for the own team, then it stands in the list of teams, over the open team, in Face-off and over a match; without one it is "Our team" there. In a sentence the app always says "we".
+
 ### SET-022 The data is on this PC (was: "The data is only on this PC")
 - **Status:** approved · **Priority:** MVP · **Since:** CR-0057
 - **Requirement:** THE SYSTEM SHALL say on the first page of an empty app and in the settings that everything is stored on this PC and that only an activation code gives a part of it to the team, in which folder it is, and what a backup of it saves.

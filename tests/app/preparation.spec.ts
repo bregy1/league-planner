@@ -17,7 +17,7 @@ const toMatches = (page: Page) => openTeamPage(page, 'Matches')
 async function openMatch(page: Page, name = ENEMY.name) {
   await toMatches(page)
   await page.getByRole('button', { name: say('matches.open.label', { text: say('matches.continue'), name }), exact: true }).click()
-  await expect(page.getByRole('heading', { level: 1, name: say('match.title', { name }) })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: say('match.title', { us: say('teams.own'), name }) })).toBeVisible()
 }
 const stored = (page: Page, name = ENEMY.name) =>
   page.evaluate(async (name) => {
@@ -430,7 +430,7 @@ test('@spec DRAFT-025.S1 DRAFT-025.S2 a match with a draft says that the page is
   await form.getByRole('combobox', { name: say('matches.foe'), exact: true }).selectOption({ label: ENEMY.name })
   await form.getByLabel(say('matches.withDraft')).uncheck()
   await form.getByRole('button', { name: say('matches.new'), exact: true }).click()
-  await expect(page.getByRole('heading', { level: 1, name: say('match.title', { name: ENEMY.name }) })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: say('match.title', { us: say('teams.own'), name: ENEMY.name }) })).toBeVisible()
   await expect(mark).toHaveCount(0)
   await stop()
 })

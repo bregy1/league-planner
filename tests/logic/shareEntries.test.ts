@@ -645,6 +645,11 @@ it('@spec TEAM-007.S8 an account that somebody else adds to a player becomes an 
   expect(await versions()).toEqual(settled)
 })
 
+it('@spec SCOUT-003.S4 the own team needs no name, and one of up to 40 characters is fine', () => {
+  const named = (kind: TeamInput['kind'], name: string): TeamInput => ({ id: null, kind, name, region: 'euw1', players: [member('Ada', { riotIds: ['Ada#EUW'] })] })
+  expect([named('own', ''), named('own', ' Alpenfalken '), named('own', 'x'.repeat(41)), named('enemy', ' ')].map(teamProblem)).toEqual([null, null, { ok: false, reason: 'name' }, { ok: false, reason: 'name' }])
+})
+
 it('@spec TEAM-007.S8 the own team can be changed also where a player came with many accounts, which an enemy cannot have', () => {
   const team = (kind: TeamInput['kind'], accounts: number): TeamInput => ({ id: null, kind, name: 'Lawine', region: 'euw1', players: [member('Ada', { riotIds: Array.from({ length: accounts }, (_, n) => riotId(`Ada${n}`)) })] })
   expect([teamProblem(team('own', 12)), teamProblem(team('own', 31)), teamProblem(team('enemy', 5)), teamProblem(team('enemy', 6))]).toMatchObject([null, { reason: 'tooMany' }, null, { reason: 'tooMany' }])

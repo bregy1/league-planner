@@ -130,6 +130,7 @@ export function OpenMatch(props: Props) {
     <EnemyOfMatch value={fixture.team.id}>
       <Head
         {...{ fixture, number, title, locale }}
+        own={page?.own?.name}
         onList={toList}
         onGame={open}
         canMove={!failed && !moving}

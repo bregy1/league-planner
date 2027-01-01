@@ -67,7 +67,8 @@ export type SaveTeamResult = { ok: true; id: string } | { ok: false; reason: Tea
 /** spec: SCOUT-001.S2 — the first thing that keeps a team from being saved, or null. For the form and for the core. */
 export function teamProblem({ kind, name, players }: TeamInput): Extract<SaveTeamResult, { ok: false }> | null {
   const text = (value: string) => value.trim() !== '' && value.trim().length <= TEAM_LIMITS.name
-  if (kind === 'enemy' && !text(name)) return { ok: false, reason: 'name' }
+  // The own team is "our team" without one. spec: SCOUT-003.S4
+  if (kind === 'enemy' ? !text(name) : name.trim().length > TEAM_LIMITS.name) return { ok: false, reason: 'name' }
   if (players.length === 0) return { ok: false, reason: 'players' }
   if (players.length > TEAM_LIMITS.players) return { ok: false, reason: 'tooMany' }
   for (const [player, { name, me, riotIds }] of players.entries()) {

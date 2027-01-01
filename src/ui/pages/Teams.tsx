@@ -13,6 +13,7 @@ import { stays } from '../stays'
 import { comparedWith, profileOf, strengthsOf, type TeamProps } from '../teams'
 import { draftOf, editingOf, isChanged, newDraft, useEditing, type Draft } from '../teams/draft'
 import { OpenTeam } from '../teams/OpenTeam'
+import { ownName } from '../teams/ownName'
 import { loadedPlayers, waitOf } from '../teams/progress'
 import { TeamForm } from '../teams/TeamForm'
 import { TeamList } from '../teams/TeamList'
@@ -58,7 +59,7 @@ function AllTeams({ status, sync, locale, view, onView, onPage, asked, page }: A
   const teams = [own, ...enemies, page.opened].filter((team) => team !== null)
   // A new one, or one of the archive, comes with the next answer. Until then no other team stands in its place. spec: SCOUT-031.S1
   const chosen = teams.find(({ id }) => id === view.open) ?? (view.open === asked ? (own ?? enemies[0]) : null) ?? null
-  const nameOf = ({ kind, name }: Team) => (kind === 'own' ? t('teams.own') : name)
+  const nameOf = ({ kind, name }: Team) => (kind === 'own' ? ownName(t, name) : name)
   // spec: SCOUT-008.S1 — the team that is open, not those of the list.
   useShowing(chosen ? [chosen.id] : [])
   // Only what a listener wants to know: not every game, but every player, and why nothing happens.

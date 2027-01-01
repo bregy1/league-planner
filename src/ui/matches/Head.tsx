@@ -9,6 +9,7 @@ import { count, wholeNumber } from '../time'
 import { AskOnce } from './AskOnce'
 import { RemoveGame } from './RemoveGame'
 import { When } from './When'
+import { ownName } from '../teams/ownName'
 import { matchName } from './words'
 
 interface Props {
@@ -27,13 +28,15 @@ interface Props {
   isLive: boolean
   /** Sets it live, or closes it when it is. */
   onLive(): void
+  /** The name of the own team, if it has one. */
+  own: string | undefined
   /** To both teams before the draft. */
   onOverview(): void
   locale: string
 }
 
 /** spec: MATCH-002, MATCH-003, MATCH-008, DRAFT-011 */
-export function Head({ fixture, number, title, onList, onGame, canMove, onAdd, onRemove, onWhen, onFearless, onDelete, isLive, onLive, onOverview, locale }: Props) {
+export function Head({ fixture, own, number, title, onList, onGame, canMove, onAdd, onRemove, onWhen, onFearless, onDelete, isLive, onLive, onOverview, locale }: Props) {
   const { t, i18n } = useTranslation()
   const { team, withDraft, fearless, games } = fixture
   const name = matchName(t, i18n.language, fixture)
@@ -43,7 +46,7 @@ export function Head({ fixture, number, title, onList, onGame, canMove, onAdd, o
       <div className="top">
         <PageName
           page="matches"
-          inside={t('match.title', { name: team.name })}
+          inside={t('match.title', { us: ownName(t, own), name: team.name })}
           onBack={onList}
           heading={title}
           // spec: DRAFT-025

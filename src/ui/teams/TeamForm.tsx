@@ -18,6 +18,7 @@ import {
   type DraftProblem,
   type PlayerDraft,
 } from './draft'
+import { ownName } from './ownName'
 import { PlayerTable } from './PlayerTable'
 
 /** So many parts that are no Riot ID are named. All of them stand in the field. */
@@ -192,7 +193,7 @@ export function TeamForm({ draft, first, onDraft, stored, opened, onSaved, onCan
     else setFailed(true)
   }
 
-  const title = enemy ? (draft.id === null ? t('teams.new') : t('teams.form.change', { name })) : t('teams.own')
+  const title = enemy ? (draft.id === null ? t('teams.new') : t('teams.form.change', { name })) : ownName(t, name)
   return (
     <section ref={section} className={`panel flush teams-box teams-form${enemy ? '' : ' champs'}`} aria-label={title}>
       <header>
@@ -201,19 +202,19 @@ export function TeamForm({ draft, first, onDraft, stored, opened, onSaved, onCan
       </header>
       <form noValidate autoComplete="off" onSubmit={(event) => void submit(event)}>
         <div className="teams-fields">
-          {enemy && (
-            <div>
-              <label htmlFor={`${id}-name`}>{t('teams.form.name')}</label>
-              <input
-                {...field(`${id}-name`)}
-                className="mine"
-                maxLength={TEAM_LIMITS.name}
-                value={name}
-                onChange={(event) => onDraft({ ...draft, name: event.target.value })}
-              />
-              {error(`${id}-name`)}
-            </div>
-          )}
+          <div>
+            <label htmlFor={`${id}-name`}>{t('teams.form.name')}</label>
+            <input
+              {...field(`${id}-name`)}
+              className="mine"
+              maxLength={TEAM_LIMITS.name}
+              // Without a name it is called like this. spec: SCOUT-003.S4
+              placeholder={enemy ? undefined : t('teams.own')}
+              value={name}
+              onChange={(event) => onDraft({ ...draft, name: event.target.value })}
+            />
+            {error(`${id}-name`)}
+          </div>
           <div>
             <label htmlFor={`${id}-region`}>{t('teams.form.region')}</label>
             <select

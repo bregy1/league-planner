@@ -114,6 +114,34 @@ async function look(app: ElectronApplication, page: Page, name: string, back: ()
   await back()
 }
 
+test('@spec SCOUT-003.S4 TEAM-007.S6 the name of our own team stands everywhere, also in the app of the other', async () => {
+  const { boss, friend, join } = await two()
+  await openTeamPage(boss.page, 'Teams')
+  await teamRow(boss.page, say('teams.own')).click()
+  await boss.page.getByRole('region', { name: say('teams.own'), exact: true }).getByRole('button', { name: say('teams.change'), exact: true }).click()
+  const form = boss.page.locator('.teams-form')
+  const name = form.getByLabel(say('teams.form.name'), { exact: true })
+  await expect(name).toHaveAttribute('placeholder', say('teams.own'))
+  await name.fill('Alpenfalken')
+  await shoot(boss.app, boss.page, 'own-name-form')
+  await form.getByRole('button', { name: say('teams.form.save'), exact: true }).click()
+  await join()
+
+  const { app, page } = friend
+  await openTeamPage(page, 'Teams')
+  await teamRow(page, 'Alpenfalken').click()
+  await expect(page.getByRole('region', { name: 'Alpenfalken', exact: true }).getByRole('heading', { level: 2 })).toHaveText('Alpenfalken')
+  await expect(teamRow(page, say('teams.own'))).toHaveCount(0)
+  await shoot(app, page, 'own-name-teams')
+  await openAnalysis(page, 'players', 'Lawine')
+  await expect(page.getByLabel(say('ana.first'), { exact: true }).locator('option:checked')).toHaveText('Alpenfalken')
+  await shoot(app, page, 'own-name-faceoff')
+  await openTeamPage(page, 'Matches')
+  await page.locator('.history').getByRole('button', { name: /Lawine/ }).first().click()
+  await expect(page.getByRole('heading', { level: 1, name: say('match.title', { us: 'Alpenfalken', name: 'Lawine' }) })).toBeVisible()
+  await shoot(app, page, 'own-name-match')
+})
+
 test('@spec TEAM-007.S3 TEAM-007.S6 TEAM-007.S7 TEAM-007.S8 what one of us entered stands in the app of the other, with the champion pool', async () => {
   const { boss, friend, join } = await two()
   // Without a code nothing says who changed something, and deleting is for good.

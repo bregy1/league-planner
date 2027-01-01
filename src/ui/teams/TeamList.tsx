@@ -6,6 +6,7 @@ import { matchDay } from '../matches/words'
 import { Deleted } from '../shared/Deleted'
 import type { Side } from '../teams'
 import { count, date, wholeNumber } from '../time'
+import { ownName } from './ownName'
 import { inDays, inShort } from './progress'
 
 interface Props {
@@ -34,7 +35,7 @@ export function TeamList({ page, open, onOpen, onOwn, onNew, archiveOpen, onArch
     return (
       <li key={id}>
         <button className="teams-row" type="button" data-side={side} data-row={id} aria-current={id === open || undefined} onClick={() => onOpen(team)}>
-          <b>{side === 'us' ? t('teams.own') : name}</b>
+          <b>{side === 'us' ? ownName(t, name) : name}</b>
           {match && <Day {...{ match, locale }} language={i18n.language} />}
           <small>{about}</small>
           {more}

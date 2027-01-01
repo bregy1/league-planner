@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { AnalysisPage, Who } from '../../core/analysis'
 import { opensPlayer } from '../comparison/openPlayers'
 import { PlayerInText } from '../lanes/PlayerInText'
+import { ownName } from '../teams/ownName'
 
 type Teams = Pick<AnalysisPage, 'teams'>['teams']
 
@@ -12,12 +13,12 @@ export interface TeamWords {
   start: string
   /** After a preposition: "of us", "of Alpenfalken" */
   object: string
-  /** In a heading: "Our team", "Alpenfalken" */
+  /** In a heading: the name of the own team, or "Our team", "Alpenfalken" */
   name: string
 }
 export function useTeamWords(teams: Teams): TeamWords[] {
   const { t } = useTranslation()
-  return teams.map(({ own, name }) => (own ? { start: t('ana.we'), object: t('ana.us'), name: t('ana.own') } : { start: name, object: name, name }))
+  return teams.map(({ own, name }) => (own ? { start: t('ana.we'), object: t('ana.us'), name: ownName(t, name) } : { start: name, object: name, name }))
 }
 
 /** The colour of a team. Of two enemies the first one is neither ours nor the orange one. spec: SCOUT-023.S5 */

@@ -146,7 +146,7 @@ export interface Analysis extends Pick<ComparisonPage, 'lanes' | 'bans' | 'answe
 /** A team that can be chosen on SCR-facts. spec: SCOUT-025 */
 export interface TeamChoice {
   id: string
-  /** Empty for the own team. */
+  /** Can be empty for the own team. */
   name: string
   own: boolean
   /** The next match against it, or the last one. */

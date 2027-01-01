@@ -18,6 +18,7 @@ import type { TeamPage } from '../Shell'
 import { SortHeading, type Sorting } from '../SortHeading'
 import { stays } from '../stays'
 import type { OpenPlayer, TeamProps } from '../teams'
+import { ownName } from '../teams/ownName'
 import { ago, count, day, wholeNumber } from '../time'
 import { useNow } from '../useNow'
 import { useShowing } from '../useShowing'
@@ -60,8 +61,9 @@ export function Player({ page, open, onOpen, onBack, onClose, ...props }: Props)
   const { name: title, role } = found && now ? { name: now.name, role: found.lane.role } : open
   const name = called(t, { name: title, role })
   const isOurs = open.side === 'us'
-  const enemy = found?.page.teams.find(({ own }) => !own)?.name
-  const team = isOurs ? t('ana.own') : enemy
+  const nameOf = (ours: boolean) => found?.page.teams.find(({ own }) => own === ours)?.name
+  const enemy = nameOf(false)
+  const team = isOurs ? ownName(t, nameOf(true)) : enemy
   // The tab says the same.
   useEffect(() => {
     if (title !== open.name || role !== open.role) onOpen({ ...open, name: title, role })

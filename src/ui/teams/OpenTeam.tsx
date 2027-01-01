@@ -11,6 +11,7 @@ import { ChangedBy, Overtaken, useNews } from '../shared/News'
 import { OfTeam } from '../strengths/OfTeam'
 import { count, wholeNumber } from '../time'
 import { useNow } from '../useNow'
+import { ownName } from './ownName'
 import { EmptyCard, PlayerCard, Substitutes, type CardProps } from './PlayerCard'
 import { gamesOfAll, inDays, isOpen, whatNow } from './progress'
 
@@ -49,7 +50,7 @@ export function OpenTeam({ team, page, opensAs, onCompare, onChange, onRenew, on
   const { locale } = props
   const { news, read } = useNews('team', id, [page])
   const own = kind === 'own'
-  const name = own ? t('teams.own') : team.name
+  const name = own ? ownName(t, team.name) : team.name
   const captain = players.find((player) => player.captain)
   const substitutes = players.filter(({ substitute }) => substitute)
   const next = match && match.daysLeft >= 0 ? match : null

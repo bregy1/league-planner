@@ -13,7 +13,7 @@ const openButton = (place: Page | Locator, text: 'open' | 'continue', name: stri
 async function openMatch(page: Page, name = ENEMY.name) {
   await openTeamPage(page, 'Matches')
   await openButton(page, 'continue', name).click()
-  await expect(page.getByRole('heading', { level: 1, name: say('match.title', { name }) })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: say('match.title', { us: say('teams.own'), name }) })).toBeVisible()
 }
 const toList = async (page: Page) => {
   await page.getByRole('button', { name: 'Back', exact: true }).click()
@@ -98,7 +98,7 @@ test('@spec MATCH-001.S1 MATCH-001.S2 MATCH-001.S3 MATCH-006.S3 DRAFT-011.S1 the
   await create.click()
 
   // Its draft opens, ready for the first name. It can be entered without an own team as well.
-  await expect(page.getByRole('heading', { level: 1, name: say('match.title', { name: LATER.name }) })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: say('match.title', { us: say('teams.own'), name: LATER.name }) })).toBeVisible()
   await expect(page.locator('main header.bar')).toContainText(say('match.league.prime'))
   await expect(page.locator('main header.bar').getByLabel(say('match.fearless'))).toBeChecked()
   await expect(games(page).getByRole('button', { name: 'Game 1', exact: true })).toHaveAttribute('aria-pressed', 'true')
@@ -157,7 +157,7 @@ test('@spec MATCH-002.S1 MATCH-002.S2 MATCH-003.S1 MATCH-003.S2 MATCH-006.S2 gam
 
   // The match stays open, at the game before.
   await expect(games(page).getByRole('button').first()).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByRole('heading', { level: 1, name: say('match.title', { name: LATER.name }) })).toBeFocused()
+  await expect(page.getByRole('heading', { level: 1, name: say('match.title', { us: say('teams.own'), name: LATER.name }) })).toBeFocused()
 
   // The same button again takes a wrong result back.
   await expect(result(page, 'won')).toHaveAttribute('aria-pressed', 'true')

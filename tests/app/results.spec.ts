@@ -42,7 +42,7 @@ const card = (page: Page) => page.getByRole('article', { name: new RegExp(`again
 async function open(page: Page) {
   await openTeamPage(page, 'Matches')
   await card(page).getByRole('button', { name: /^(Open|Continue)/ }).click()
-  await expect(page.getByRole('heading', { level: 1, name: say('match.title', { name: FOE }) })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: say('match.title', { us: say('teams.own'), name: FOE }) })).toBeVisible()
 }
 const line = (page: Page) => page.locator('.riot')
 const look = (page: Page) => page.getByRole('button', { name: say('match.riot.look'), exact: true })

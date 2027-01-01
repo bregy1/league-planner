@@ -39,7 +39,7 @@
   "lacks.damage.magic": "{{count}} Picks machen magischen Schaden: {{names}}.",
   "lacks.canStill": "Noch offen, um es zu bringen: {{roles}}.",
   "lacks.noPoints": "Hinweise, keine Punkte.",
-  "match.title": "Unser Team gegen {{name}}",
+  "match.title": "{{us}} gegen {{name}}",
   "match.named": "{{name}} vom {{date}}",
   "match.when": "Datum und Liga ändern",
   "match.when.save": "Speichern",

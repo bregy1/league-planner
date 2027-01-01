@@ -89,12 +89,12 @@ test('@spec SCOUT-031.S1 SCOUT-031.S2 SCOUT-031.S3 SCOUT-031.S4 SCOUT-031.S5 SCO
   await teamRow(page, 'Bergwoelfe').click()
   await expect(playersOf(page, 'Bergwoelfe').getByRole('button', { name: say('teams.match.open') })).toHaveCount(0)
   await playersOf(page, 'Bergwoelfe').getByRole('button', { name: say('nav.facts') }).click()
-  await expect(page.getByRole('group', { name: say('ana.teams') }).locator('select option:checked')).toHaveText([say('ana.own'), 'Bergwoelfe'])
+  await expect(page.getByRole('group', { name: say('ana.teams') }).locator('select option:checked')).toHaveText([say('teams.own'), 'Bergwoelfe'])
   // From the own team it is about us alone.
   await openTeamPage(page, 'Teams')
   await teamRow(page, say('teams.own')).click()
   await ownTeam(page).getByRole('button', { name: say('nav.facts'), exact: true }).click()
-  await expect(page.getByRole('group', { name: say('ana.teams') }).locator('select option:checked')).toHaveText([say('ana.own'), say('ana.compare')])
+  await expect(page.getByRole('group', { name: say('ana.teams') }).locator('select option:checked')).toHaveText([say('teams.own'), say('ana.compare')])
 
   await openTeamPage(page, 'Teams')
   await teamRow(page, 'Alpenfalken').click()

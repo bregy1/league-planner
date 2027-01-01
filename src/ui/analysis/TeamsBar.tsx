@@ -3,6 +3,7 @@ import { OWN_TEAM, type AnalysisPage, type TeamChoice, type TeamChoices } from '
 import type { TeamMatch } from '../../core/team'
 import { Choice } from '../Choice'
 import { matchDay } from '../matches/words'
+import { ownName } from '../teams/ownName'
 import { inDays, shownDay } from '../teams/progress'
 import type { Look } from './words'
 
@@ -28,7 +29,7 @@ const idOf = ({ id, own }: Pick<TeamChoice, 'id' | 'own'>) => (own ? OWN_TEAM : 
 /** Which teams the page is about: the own one always first. spec: SCOUT-025 */
 export function TeamsBar({ choices, analysed, hidden, page, onChoose, onHide, onMatch, locale }: Props) {
   const { t, i18n } = useTranslation()
-  const nameOf = ({ name, own, archived }: TeamChoice) => (own ? t('ana.own') : archived ? t('ana.archived', { name }) : name)
+  const nameOf = ({ name, own, archived }: TeamChoice) => (own ? ownName(t, name) : archived ? t('ana.archived', { name }) : name)
   const chosen = analysed.flatMap((id) => choices.teams.find((team) => idOf(team) === id) ?? [])
   const left = choices.teams.filter((team) => !chosen.includes(team))
   const next = left.find(({ id, own }) => (chosen.some((team) => team.own) ? id === choices.next : own))

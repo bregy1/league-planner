@@ -11,6 +11,8 @@ Part 2 of sharing. The boss, 2027-01-01: "The goal is that i only create the tea
 
 TEAM-007. How it works inside is in `tech/sharing.md`, "What is entered by hand". Not in it: watching the draft live (TEAM-008).
 
+SCOUT-003 is changed with it: our own team gets a name, which the others see as well.
+
 ## Regression guards
 
 - SCOUT-001, MATCH-001, POOL-010, SCOUT-039, SYN-005: without a code teams, matches, pools, labels and rules SHALL CONTINUE TO work as before.
