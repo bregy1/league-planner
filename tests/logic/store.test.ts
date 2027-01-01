@@ -257,8 +257,8 @@ it('@spec ACC-013.S1 MATCH-005.S1 a data file from before the results of Riot ke
     {
       ...{ id: 'f', team: { id: null, name: 'Owls' }, date: '2026-12-20', league: 'prime', withDraft: true, fearless: false, lineup: ['p'] },
       games: [
-        { number: 1, first: 'them', result: 'won', log, roles: { 103: 'MIDDLE' }, notes: { ban: 'Zed' } },
-        { number: 2, first: 'us', result: null, log: [], roles: {}, notes: {} },
+        { number: 1, first: 'them', result: 'won', log, roles: { 103: 'MIDDLE' } },
+        { number: 2, first: 'us', result: null, log: [], roles: {} },
       ],
     },
   ])

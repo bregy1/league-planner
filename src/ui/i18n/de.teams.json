@@ -36,6 +36,7 @@
   "teams.delete.title": "{{name}} löschen?",
   "teams.delete.text_one": "Das Team und alles, was für seinen {{n}} Spieler geladen wurde, ist dann weg: Riot-IDs, Ränge, Mastery und Spiele. Spiele, in denen du oder ein Spieler eines anderen Teams dabei war, bleiben. Das lässt sich nicht rückgängig machen.",
   "teams.delete.text_other": "Das Team und alles, was für seine {{n}} Spieler geladen wurde, ist dann weg: Riot-IDs, Ränge, Mastery und Spiele. Spiele, in denen du oder ein Spieler eines anderen Teams dabei war, bleiben. Das lässt sich nicht rückgängig machen.",
+  "teams.delete.notes": "Deine Notizen und Antworten in der Draft-Vorbereitung sind dann auch weg.",
   "teams.delete.yes": "Löschen",
   "teams.delete.done": "{{name}} gelöscht",
   "teams.box": "Spieler von {{name}}",

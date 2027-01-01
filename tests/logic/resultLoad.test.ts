@@ -166,10 +166,10 @@ it('@spec MATCH-009.S6 two matches on one day get their own games', async () => 
 it('@spec MATCH-010.S1 MATCH-010.S2 what was entered stays', async () => {
   const id = await create()
   const log = [{ kind: 'pick' as const, side: 'them' as const, champion: 20 }]
-  await matches().saveGame(id, { number: 1, first: 'them', result: 'lost', log, roles: { 20: 'JUNGLE' }, notes: { ban: 'Ahri' } })
+  await matches().saveGame(id, { number: 1, first: 'them', result: 'lost', log, roles: { 20: 'JUNGLE' } })
   play({ win: true })
   await look()
-  expect((await only()).games).toEqual([{ number: 1, first: 'them', result: 'lost', log, roles: { 20: 'JUNGLE' }, notes: { ban: 'Ahri' }, riotGame: expect.any(String) }])
+  expect((await only()).games).toEqual([{ number: 1, first: 'them', result: 'lost', log, roles: { 20: 'JUNGLE' }, riotGame: expect.any(String) }])
 })
 
 it('@spec MATCH-010.S1 an entry made before the page knew of the look does not empty the game', async () => {
@@ -177,9 +177,9 @@ it('@spec MATCH-010.S1 an entry made before the page knew of the look does not e
   const [before] = (await only()).games
   play({ win: true })
   await look()
-  await matches().saveGame(id, { ...before!, notes: { ban: 'Ahri' } })
+  await matches().saveGame(id, { ...before!, roles: { 266: 'TOP' } })
   const [game] = (await only()).games
-  expect(game).toMatchObject({ result: 'won', notes: { ban: 'Ahri' }, roles: { 266: 'TOP' } })
+  expect(game).toMatchObject({ result: 'won', roles: { 266: 'TOP' } })
   expect(game!.log).toHaveLength(10)
 })
 

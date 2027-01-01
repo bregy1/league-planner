@@ -1,5 +1,5 @@
 // The questions of a draft: what they are asked about, their short answers and the words of the page.
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { i18n as I18n, TFunction } from 'i18next'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -14,9 +14,9 @@ import type { ComparisonPage } from '../../src/core/team'
 import type { Held } from '../../src/core/types'
 import { startI18n, TEXTS } from '../../src/ui/i18n'
 import { Advice } from '../../src/ui/matches/Advice'
-import { countersOf, foeKey, foesOf, foeToCounter, forNextGame, missingIn, openLanes, withPicks } from '../../src/ui/matches/asked'
+import { countersOf, foeKey, foesOf, foeToCounter, missingIn } from '../../src/ui/matches/asked'
 import { gameToOpen } from '../../src/ui/matches/MatchList'
-import { shortAnswer, subjectOf, titleOf } from '../../src/ui/matches/short'
+import { shortAnswer, titleOf, type Subject } from '../../src/ui/matches/short'
 import { chances, isWholeDate, matchDay, percents } from '../../src/ui/matches/words'
 import { champions, named, NOW, person, record, strengthOf, value } from './sides'
 
@@ -26,6 +26,9 @@ beforeAll(async () => {
   i18n = await startI18n('en')
   t = i18n.t
 })
+
+// The list of matches brings the rows that stay at the top with it, and they watch their height in the browser.
+vi.hoisted(() => vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} }))
 
 const id = (name: string) => named(name).id
 const pick = (side: Side, name: string): Entry => ({ kind: 'pick', side, champion: id(name) })
@@ -41,22 +44,23 @@ interface Setting {
   held?: Record<string, Held>
 }
 
-/** The second game of a match, as the app core answers it. */
+/** The second game of a match, as the app core answers it. The questions are asked with an empty `log` (DRAFT-023). */
 function draftOf({ us = {}, them = {}, log = [], before = [], fearless = true, matchups = [], held: unwanted = {} }: Setting) {
   const held = new Map(Object.entries(unwanted).map(([name, each]) => [id(name), each]))
   const playing = ROLES.map((role) => ({ role, them: them[role] ?? null, us: us[role] ?? null }))
   const known = { values: matchups.map(([role, own, enemy, points]) => value(own, enemy, points, 0, role)), strength: strengthOf({}), champions, now: NOW }
-  const game: FixtureGame = { number: 1, first: 'us', result: null, log: before, roles: {}, notes: {} }
+  const game: FixtureGame = { number: 1, first: 'us', result: null, log: before, roles: {} }
   const fixture: Fixture = {
     ...{ id: 'f', team: { id: 't', name: 'T' }, date: '2027-01-16', league: 'alpine', withDraft: true, lineup: [] },
     ...{ fearless, games: [game, { ...game, number: 2, log }] },
   }
   const advice = adviseDraft({ ...known, fixture, number: 2, lanes: playing, damage: new Map(), ownResults: true, held })
-  const gone = new Set([...(fearless ? before : []), ...log].flatMap(({ champion }) => champion ?? []))
+  // As the app core has it: the picks of the games before, and everything of this one.
+  const gone = new Set([...(fearless ? before.filter(({ kind }) => kind === 'pick') : []), ...log].flatMap(({ champion }) => champion ?? []))
   const found = compareTeams({ ...known, lanes: playing.map((lane) => ({ ...lane, choice: { them: [], us: [] } })), gone })
   const page = { ...found, lanes: withHeld(found.lanes, held), pairs: playedTogether(playing), met: [] } as unknown as ComparisonPage
   const foe = foesOf(advice)[0] ?? null
-  const subject = subjectOf(page, advice, fixture, 2, { pair: 'bot', foes: {}, foe })
+  const subject: Subject = { page, advice, pair: 'bot', foes: {}, foe }
   return { fixture, advice, page, foe, subject, short: (ask: Question) => shortAnswer(t, 'en-GB', ask, subject) }
 }
 
@@ -65,28 +69,18 @@ const them: Team = { TOP: person('Xeno', [...record('Darius', 30, 15), ...record
 const matchups: Setting['matchups'] = [['TOP', 'Gnar', 'Darius', 3], ['TOP', 'Ornn', 'Darius', -1], ['TOP', 'Jax', 'Darius', -2], ['TOP', 'Gnar', 'Garen', 3]]
 
 describe('the short answers', () => {
-  it('@spec DRAFT-001.S5 the counter is about what they take most likely, and then about their last pick', () => {
-    const open = draftOf({ us, them, matchups })
-    expect(open.foe).toMatchObject({ champion: { name: 'Darius' }, role: 'TOP' })
-    expect(titleOf(t, 'counter', 'bot', open.foe)).toEqual({ title: 'How do we counter Darius?', about: t('draft.about.counter') })
-    expect(open.short('counter')).toBe('Gnar, Ana (Top)')
-    const picked = draftOf({ us, them, matchups, log: [pick('them', 'Yone'), pick('them', 'Garen')] })
-    expect(picked.foe).toEqual({ role: 'TOP', champion: named('Garen'), chance: null })
-    expect(titleOf(t, 'counter', 'bot', picked.foe).about).toBe(t('draft.about.counter.picked'))
-    expect(foesOf(picked.advice).map(({ champion }) => champion.name).slice(0, 2)).toEqual(['Garen', 'Yone'])
-    expect(picked.short('counter')).toBe('Gnar, Ana (Top)')
+  it('@spec DRAFT-001.S5 the counter is about what they take most likely', () => {
+    const { foe, short } = draftOf({ us, them, matchups })
+    expect(foe).toEqual({ role: 'TOP', champion: named('Darius') })
+    expect(titleOf(t, 'counter', 'bot', foe)).toEqual({ title: 'How do we counter Darius?', about: t('draft.about.counter') })
+    expect(short('counter')).toBe('Gnar, Ana (Top)')
   })
 
-  it('@spec DRAFT-001.S3 a pick changes all of them, and none names what the advice does not', () => {
-    const before = draftOf({ us, them, matchups })
-    expect(before.short('first')).toBe('Gnar, Ana (Top)')
-    expect(before.advice.picks[0]!.best!.champion.name).toBe('Gnar')
-    const after = draftOf({ us, them, matchups, log: [pick('us', 'Gnar')] })
-    for (const ask of ['first', 'lose'] as const) expect(after.short(ask), ask).not.toContain('Gnar')
-    expect(after.short('counter')).toBe(t('draft.short.picked', { champion: 'Gnar' }))
+  it('@spec DRAFT-023.S2 what fearless took is named by no short answer', () => {
     const gone = draftOf({ us, them, matchups, before: [pick('them', 'Gnar')] })
     expect(gone.short('first')).toBe(t('draft.short.close'))
     expect(gone.advice.picks[0]!.best).toBeNull()
+    expect(gone.advice.gone.map(({ name }) => name)).toEqual(['Gnar'])
   })
 
   it('@spec DRAFT-001.S3 bans below 2 points are not called an answer', () => {
@@ -109,28 +103,10 @@ describe('the short answers', () => {
     for (const setting of [{}, { us }, { them }, { us, them }]) for (const ask of QUESTIONS) expect(draftOf(setting).short(ask), ask).not.toBe('')
   })
 
-  it('a role they have picked is not thin any more', () => {
-    const { page, advice, short } = draftOf({ us, them, log: [pick('them', 'Darius')] })
-    expect(openLanes(page, advice).lanes.map(({ role }) => role)).not.toContain('TOP')
-    expect(short('thin')).not.toContain('Xeno')
-  })
-
-  it('a pair stands against what they have picked', () => {
-    const { page, advice } = draftOf({ us, them, log: [pick('them', 'Garen'), pick('us', 'Ornn')] })
-    const top = withPicks(page, advice).lanes.find(({ role }) => role === 'TOP')!
-    expect(top.theirs.map(({ champion, gone }) => [champion.name, gone])).toEqual([['Garen', false]])
-    expect(top.ours.map(({ champion, gone }) => [champion.name, gone])).toEqual([['Ornn', false]])
-    // Also somebody nobody has seen them play.
-    const surprise = draftOf({ us, them, log: [pick('them', 'Teemo')] })
-    const lane = withPicks(surprise.page, surprise.advice).lanes.find(({ role }) => role === surprise.foe!.role)!
-    expect(lane.theirs.map(({ champion }) => champion.name)).toEqual(['Teemo'])
-  })
-
-  it('@spec DRAFT-007.S1 the next game loses the picks of this one and not its bans, and nothing without fearless', () => {
-    const log: Entry[] = [pick('them', 'Darius'), { kind: 'ban', side: 'us', champion: id('Garen') }]
+  it('@spec DRAFT-007.S1 what is left is without the picks of the games before, and not without their bans, and nothing without fearless', () => {
+    const before: Entry[] = [pick('us', 'Ornn'), pick('them', 'Darius'), { kind: 'ban', side: 'us', champion: id('Garen') }]
     const left = (fearless: boolean) => {
-      const { page, fixture } = draftOf({ us, them, log, before: [pick('us', 'Ornn')], fearless })
-      const { ours, theirs } = forNextGame(page, fixture, 2).lanes.find(({ role }) => role === 'TOP')!
+      const { ours, theirs } = draftOf({ us, them, before, fearless }).page.lanes.find(({ role }) => role === 'TOP')!
       return [...ours, ...theirs].filter(({ gone }) => !gone).map(({ champion }) => champion.name).toSorted()
     }
     expect(left(true)).toEqual(['Garen', 'Gnar', 'Jax'])
@@ -154,10 +130,6 @@ describe('champions the player of the app does not want', () => {
     for (const ask of QUESTIONS) expect(after.short(ask), ask).not.toContain('Gnar')
     expect(listed(countersOf(after.page, after.advice, after.foe!))).toEqual(['Ornn', 'Jax', 'Gnar bad'])
     expect(listed(firstPicks(after.advice, after.page))).toEqual(['Ornn', 'Jax', 'Gnar bad'])
-    // Also against somebody who has picked, whose numbers come from the advice.
-    const picked = draftOf({ ...setting, held: { Gnar: 'parked' }, log: [pick('them', 'Darius')] })
-    expect(listed(countersOf(picked.page, picked.advice, picked.foe!))).toEqual(['Ornn', 'Jax', 'Gnar parked'])
-    expect(picked.short('counter')).toBe('Ornn, Ana (Top)')
   })
 
   it('@spec DRAFT-022.S1 what is left counts without it, and shows it apart', () => {
@@ -169,18 +141,15 @@ describe('champions the player of the app does not want', () => {
   })
 
   it('@spec DRAFT-022.S1 it answers nothing of theirs, so what only it is good against is a gap', () => {
-    const answered = (held?: Setting['held'], log?: Entry[]) => {
-      const { page, advice } = draftOf({ ...setting, matchups: [['TOP', 'Gnar', 'Darius', 5], ['TOP', 'Ornn', 'Darius', -1], ['TOP', 'Ornn', 'Garen', 3]], held, log })
-      return thinOf(withPicks(page, advice)).find(({ role }) => role === 'TOP')!.answered
+    const answered = (held?: Setting['held']) => {
+      const { page } = draftOf({ ...setting, matchups: [['TOP', 'Gnar', 'Darius', 5], ['TOP', 'Ornn', 'Darius', -1], ['TOP', 'Ornn', 'Garen', 3]], held })
+      return thinOf(page).find(({ role }) => role === 'TOP')!.answered
     }
     // Darius is three quarters of their games, Garen the rest.
     expect(answered()).toBe(1)
     for (const held of ['bad', 'parked'] as const) expect(answered({ Gnar: held }), held).toBe(0.25)
     // Not "unknown": it is known that nothing else is good.
     expect(answered({ Gnar: 'bad', Ornn: 'bad', Jax: 'bad' })).toBe(0)
-    // Once it is picked, it answers nobody any more, wanted or not. spec: DRAFT-022.S4
-    const log = [pick('us', 'Gnar')]
-    expect(answered({ Gnar: 'bad' }, log)).toBe(answered(undefined, log))
   })
 
   it('@spec DRAFT-022.S1 which answers are close to the best one is counted without it', () => {
@@ -220,27 +189,17 @@ describe('champions the player of the app does not want', () => {
     expect(countersOf(only.page, only.advice, only.foe!)).toHaveLength(3)
   })
 
-  it('@spec DRAFT-022.S4 once it is picked, it is one like any other', () => {
-    const log = [pick('us', 'Gnar'), pick('them', 'Darius')]
-    const [before, after] = [draftOf({ ...setting, log }), draftOf({ ...setting, log, held: { Gnar: 'bad' } })]
-    const top = withPicks(after.page, after.advice).lanes.find(({ role }) => role === 'TOP')!
-    expect(listed(top.ours)).toEqual(['Gnar'])
-    for (const ask of QUESTIONS) expect(after.short(ask), ask).toBe(before.short(ask))
-  })
 })
 
 describe('what is chosen and what is certain', () => {
-  it('@spec DRAFT-001.S5 a champion chosen to counter counts until their next pick', () => {
-    const open = foesOf(draftOf({ us, them, matchups, log: [pick('them', 'Yone')] }).advice)
-    const garen = open.find(({ champion }) => champion.name === 'Garen')!
-    const chosen = { key: foeKey(garen), picked: [id('Yone')] }
-    expect(foeToCounter(open, null)!.champion.name).toBe('Yone')
-    expect(foeToCounter(open, chosen)!.champion.name).toBe('Garen')
-    // Our own entries and a pick that is taken back leave it.
-    expect(foeToCounter(foesOf(draftOf({ us, them, matchups }).advice), chosen)!.champion.name).toBe('Garen')
-    const next = foesOf(draftOf({ us, them, matchups, log: [pick('them', 'Yone'), pick('them', 'Teemo')] }).advice)
-    expect(foeToCounter(next, chosen)!.champion.name).toBe('Teemo')
-    expect(foeToCounter([], chosen)).toBeNull()
+  it('@spec DRAFT-001.S5 a champion chosen to counter counts while they can still take it', () => {
+    const open = foesOf(draftOf({ us, them, matchups }).advice)
+    expect(open.map(({ champion }) => champion.name)).toEqual(['Darius', 'Garen'])
+    const garen = open[1]!
+    expect(foeToCounter(open, null)!.champion.name).toBe('Darius')
+    expect(foeToCounter(open, foeKey(garen))!.champion.name).toBe('Garen')
+    expect(foeToCounter(open, 'TOP 0')!.champion.name).toBe('Darius')
+    expect(foeToCounter([], foeKey(garen))).toBeNull()
   })
 
   it('@spec DRAFT-001.S6 the counter names nobody without a public number, or when two are equal as they are shown', () => {
@@ -358,7 +317,7 @@ describe('the words of the page', () => {
   })
 
   it('@spec MATCH-006.S2 a match opens at the first game without a result, or the last one', () => {
-    const games = (...results: FixtureGame['result'][]) => ({ games: results.map((result, i) => ({ number: i + 1, first: 'us' as const, result, log: [], roles: {}, notes: {} })) })
+    const games = (...results: FixtureGame['result'][]) => ({ games: results.map((result, i) => ({ number: i + 1, first: 'us' as const, result, log: [], roles: {} })) })
     expect(gameToOpen(games('won', null, null))).toBe(2)
     expect(gameToOpen(games('won', 'lost', 'won'))).toBe(3)
     expect(gameToOpen(games(null))).toBe(1)
@@ -366,7 +325,7 @@ describe('the words of the page', () => {
 
   it('@spec NFR-INTL-001 every text key of the matches that is put together while running exists', () => {
     const sides = ['us', 'them']
-    const reasons = ['noOwn', 'noTeam', 'wait', 'them', 'few', 'pair']
+    const reasons = ['wait', 'them', 'few', 'pair']
     const both = (...keys: string[]) => keys.flatMap((key) => [key, `${key}.meaning`])
     const keys = [
       ...['team', 'date', 'gone', 'failed'].map((problem) => `matches.problem.${problem}`),
@@ -377,6 +336,8 @@ describe('the words of the page', () => {
       ...['physical', 'magic'].map((kind) => `match.damage.${kind}`),
       ...QUESTIONS.flatMap((ask) => (ask === 'pair' ? ['bot', 'mid', 'top'].map((id) => `pair.${id}`) : [ask])).flatMap((ask) => [`draft.ask.${ask}`, `draft.about.${ask}`]),
       ...reasons.flatMap((reason) => [`draft.missing.${reason}`, `draft.missing.${reason}.text`]),
+      'draft.missing.noOwn.text',
+      ...['enemy', 'noEnemy', 'us', 'hidden', 'two'].map((why) => `prep.need.${why}`),
       ...both(...['own', 'lane', 'together', 'total'].map((column) => `draft.pair.${column}`), ...['own', 'matchup', 'total'].map((column) => `draft.counter.${column}`)),
       ...['bot', 'mid', 'top'].map((id) => `draft.pair.${id}`),
     ]

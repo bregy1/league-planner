@@ -259,7 +259,7 @@ it('@spec POOL-012.S6 says which champions our player does not want, and that th
 it('@spec ASK-001.S3 has the picks, bans and results of the games played, and what is gone', async () => {
   const fixtureId = await store.fixtures.add({ teamId: enemy, date: '2027-01-03', league: 'alpine', withDraft: true, fearless: true }, 'us', NOW)
   expect(await text()).toContain('fearless: a champion picked in an earlier game is gone for both teams. Match in 3 days.\nNo game played yet. No champion is gone.')
-  await store.fixtures.saveGame(fixtureId, { number: 1, first: 'us', result: 'lost', roles: {}, notes: {}, log: [{ kind: 'ban', side: 'us', champion: ZED }, { kind: 'ban', side: 'them', champion: YASUO }, { kind: 'pick', side: 'us', champion: AHRI }, { kind: 'pick', side: 'them', champion: DARIUS }] }, NOW)
+  await store.fixtures.saveGame(fixtureId, { number: 1, first: 'us', result: 'lost', roles: {}, log: [{ kind: 'ban', side: 'us', champion: ZED }, { kind: 'ban', side: 'them', champion: YASUO }, { kind: 'pick', side: 'us', champion: AHRI }, { kind: 'pick', side: 'them', champion: DARIUS }] }, NOW)
   const written = await text()
   expect(written).toContain('Game 1: we lost. Our picks: Ahri. Their picks: Darius.\nOur bans: Zed. Their bans: Yasuo.\nBans counted for their game only: those champions are open again unless they are gone.\nGone: Ahri, Darius. Never suggest these.')
   expect(written).toContain('  Darius: 12 g, 75%, 12 recent | Some CC, AD, Frontline, their Jungle likes it | GONE')
@@ -268,7 +268,7 @@ it('@spec ASK-001.S3 has the picks, bans and results of the games played, and wh
 it('@spec ASK-001.S3 ASK-001.S5 says of a match that is over what was played, and that nothing is gone, unless it is live', async () => {
   const fixtureId = await store.fixtures.add({ teamId: enemy, date: '2026-12-20', league: 'alpine', withDraft: true, fearless: true }, 'us', NOW)
   expect(await text()).toContain('Patch 16.24. Tournament draft.\n\nDATA')
-  await store.fixtures.saveGame(fixtureId, { number: 1, first: 'us', result: 'won', roles: {}, notes: {}, log: [{ kind: 'ban', side: 'us', champion: ZED }, { kind: 'pick', side: 'them', champion: DARIUS }] }, NOW)
+  await store.fixtures.saveGame(fixtureId, { number: 1, first: 'us', result: 'won', roles: {}, log: [{ kind: 'ban', side: 'us', champion: ZED }, { kind: 'pick', side: 'them', champion: DARIUS }] }, NOW)
   const written = await text()
   expect(written).toContain('Patch 16.24. Tournament draft.\nEarlier match against them:\nGame 1: we won. Our picks: none. Their picks: Darius.\nOur bans: Zed. Their bans: none.\n\nDATA')
   expect(written).not.toMatch(/gone|fearless|open again/i)

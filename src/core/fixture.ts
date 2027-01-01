@@ -1,7 +1,6 @@
 // A match of the team in a league, with its games and drafts. In code it is a "fixture", because a "match" is one game from Riot.
 // spec: MATCH, DRAFT-009, DRAFT-011
 import type { DraftAdvice, Place, Step } from './advice'
-import { QUESTIONS, type Question } from './draft'
 import { ROLES, type Role } from './match'
 import type { ComparisonPage } from './team'
 import type { PlansOfTen } from './tenPicks'
@@ -34,8 +33,6 @@ export interface FixtureGame {
   log: Entry[]
   /** Roles set by hand, by champion (DRAFT-010.S2). */
   roles: Record<number, Role>
-  /** What the team decided, by question (DRAFT-017). */
-  notes: Partial<Record<Question, string>>
   /** The role of ours that the player chose to pick blind (DRAFT-020.S4). Without it the app proposes one. */
   blind?: Role
   /** The game at Riot it was filled from (MATCH-009). */
@@ -103,7 +100,6 @@ export interface DraftPage {
   own: { id: string; name: string } | null
 }
 
-export const NOTE_LENGTH = 500
 /** Bans, and picks, of one side in a game. */
 const PER_SIDE = 5
 
@@ -179,7 +175,7 @@ export const resultAfter = (current: Result | null, pressed: Result): Result | n
 /** spec: MATCH-002 — the games with one more at the end, in which the other side picks first. */
 export function withGame(games: FixtureGame[]): FixtureGame[] {
   const last = games.at(-1)
-  const next: FixtureGame = { number: games.length + 1, first: last ? otherSide(last.first) : 'us', result: null, log: [], roles: {}, notes: {} }
+  const next: FixtureGame = { number: games.length + 1, first: last ? otherSide(last.first) : 'us', result: null, log: [], roles: {} }
   return [...games, next]
 }
 
@@ -221,7 +217,7 @@ export function fixtureProblem({ id, teamId, date }: FixtureInput, { teams, fixt
  * in it already stays allowed, so that a result can still be entered after fearless was switched on.
  */
 export function isSaneGame(game: FixtureGame, gone: Iterable<number>, stored?: FixtureGame): boolean {
-  const { number, first, result, log, roles, notes, blind } = game
+  const { number, first, result, log, roles, blind } = game
   const before = new Set(stored?.log.map(({ champion }) => champion))
   const champions = log.flatMap(({ champion }) => champion ?? [])
   const taken = new Set(gone)
@@ -238,8 +234,7 @@ export function isSaneGame(game: FixtureGame, gone: Iterable<number>, stored?: F
     new Set(champions).size === champions.length &&
     (blind === undefined || ROLES.includes(blind)) &&
     champions.every((champion) => !taken.has(champion) || before.has(champion)) &&
-    Object.entries(roles).every(([champion, role]) => Number.isInteger(Number(champion)) && ROLES.includes(role)) &&
-    Object.entries(notes).every(([question, text]) => QUESTIONS.includes(question as Question) && typeof text === 'string' && text.length <= NOTE_LENGTH)
+    Object.entries(roles).every(([champion, role]) => Number.isInteger(Number(champion)) && ROLES.includes(role))
   )
 }
 
@@ -257,13 +252,12 @@ export function withFilled(game: FixtureGame, stored: FixtureGame): FixtureGame 
   return { ...game, result: game.result ?? stored.result, log, roles }
 }
 
-/** Without roles of champions that are not picked any more, and without empty notes (DRAFT-017.S2). */
+/** Without roles of champions that are not picked any more. */
 export function cleanGame(game: FixtureGame): FixtureGame {
   const picked = new Set(pickedIn(game))
   return {
     ...game,
     roles: Object.fromEntries(Object.entries(game.roles).filter(([champion]) => picked.has(Number(champion)))),
-    notes: Object.fromEntries(Object.entries(game.notes).filter(([, text]) => text.trim() !== '')),
   }
 }
 

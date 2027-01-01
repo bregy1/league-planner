@@ -30,7 +30,8 @@ import { createRefresh, type Refresh } from './refresh'
 import { createResultLoad, type ResultLoad } from './resultLoad'
 import { createFetching, watchGameData } from './fetching'
 import { createFixtures, type FixtureService } from './fixtures'
-import { askInputs, counterInputs, filters, fixtureInputs, labelInputs, linkInputs, ownAiInputs, poolInputs, sharingInputs, strengthInputs, synergyInputs, teamInputs, profileInputs } from './inputs'
+import { createPreparation, type PreparationService } from './preparation'
+import { askInputs, counterInputs, filters, fixtureInputs, labelInputs, linkInputs, ownAiInputs, poolInputs, preparationInputs, sharingInputs, strengthInputs, synergyInputs, teamInputs, profileInputs } from './inputs'
 import { createCodeStore } from './codeStore'
 import { createKeyStore, type Cipher } from './keyStore'
 import { createKitLoad } from './kitLoad'
@@ -152,7 +153,7 @@ function createWindow() {
 }
 
 /** What the screens can ask of the core. */
-type Core = Service & SharingService & StrengthService & TeamService & ComparisonService & FixtureService & RealityService & LabelService & SynergyService & AskService & Pick<ResultLoad, 'getResults' | 'lookNow'> & { showing: Refresh['show']; counts(): Promise<Stored>; fetching(): Promise<Fetching | null> }
+type Core = Service & SharingService & StrengthService & TeamService & ComparisonService & FixtureService & PreparationService & RealityService & LabelService & SynergyService & AskService & Pick<ResultLoad, 'getResults' | 'lookNow'> & { showing: Refresh['show']; counts(): Promise<Stored>; fetching(): Promise<Fetching | null> }
 
 /** Everything that works with the data in one folder. */
 interface OpenData {
@@ -334,7 +335,7 @@ function start() {
       // spec: TEAM-001.S5
       void sharing.check()
     }
-    const service = { fetching, ...own, update, ...sharing, showing, ...strengths, ...teams, ...matches, ...reality, ...labels, ...ask, ...createSynergies({ store, counterLoad, teamLoad, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
+    const service = { fetching, ...own, update, ...sharing, showing, ...strengths, ...teams, ...matches, ...createPreparation({ store, clock }), ...reality, ...labels, ...ask, ...createSynergies({ store, counterLoad, teamLoad, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
     // spec: DRAFT-016 — the damage of the matches that were stored before is counted in small steps, so that nothing waits.
     let counting: NodeJS.Timeout | undefined
     function countDamage(failedBefore = false): void {
@@ -786,6 +787,9 @@ function start() {
   handleData('getResults', fixtureInputs.fixture, (service, ...input) => service.getResults(...input))
   handleData('lookNow', fixtureInputs.fixture, (service, ...input) => service.lookNow(...input))
   handleData('getDraft', fixtureInputs.getDraft, (service, ...input) => service.getDraft(...input))
+  handleData('getPreparation', preparationInputs.getPreparation, (service, ...input) => service.getPreparation(...input))
+  handleData('getPreparationNotes', preparationInputs.getPreparationNotes, (service, ...input) => service.getPreparationNotes(...input))
+  handleData('savePreparationNotes', preparationInputs.savePreparationNotes, (service, ...input) => service.savePreparationNotes(...input))
   handleData('getSynergyPairs', synergyInputs.getSynergyPairs, (service, ...input) => service.getSynergyPairs(...input))
   handleData('getStrong', synergyInputs.getStrong, (service, query) => service.getStrong(query))
   handleData('getSynergyAnswers', synergyInputs.getSynergyAnswers, (service, ...input) => service.getSynergyAnswers(...input))

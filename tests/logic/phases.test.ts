@@ -32,8 +32,8 @@ const statOf = ([name, role, games, rate]: [string, Role, number, number]): Cham
 
 function advise({ us = {}, them = {}, matchups = [], stats = [], log = [], gone = [], first = 'us', roles = { Jinx: 'BOTTOM', Leona: 'UTILITY' } }: Setting): DraftAdvice {
   const byId = Object.fromEntries(Object.entries(roles).map(([name, role]) => [id(name), role]))
-  const game: FixtureGame = { number: 2, first, result: null, log, roles: byId, notes: {} }
-  const before: FixtureGame = { number: 1, first: 'us', result: null, log: pick('them', ...gone), roles: {}, notes: {} }
+  const game: FixtureGame = { number: 2, first, result: null, log, roles: byId }
+  const before: FixtureGame = { number: 1, first: 'us', result: null, log: pick('them', ...gone), roles: {} }
   const input: AdviceInput = {
     fixture: { id: 'f', team: { id: 't', name: 'T' }, date: '2027-01-16', league: 'alpine', withDraft: true, fearless: true, lineup: [], games: [before, game] },
     number: 2,
@@ -136,7 +136,7 @@ describe('which lane is picked blind', () => {
   })
 
   it('@spec DRAFT-020.S4 the choice is part of the game, and no other role can stand there', () => {
-    const game: FixtureGame = { number: 1, first: 'us', result: null, log: [], roles: {}, notes: {} }
+    const game: FixtureGame = { number: 1, first: 'us', result: null, log: [], roles: {} }
     expect(isSaneGame({ ...game, blind: 'TOP' }, [])).toBe(true)
     expect(isSaneGame({ ...game, blind: 'CARRY' as Role }, [])).toBe(false)
   })

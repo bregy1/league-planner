@@ -23,6 +23,7 @@ import { gameToOpen } from '../matches/MatchList'
 import { PlayerResults } from '../OwnResults'
 import { pictureAttempt } from '../PageBar'
 import { PageName } from '../PageName'
+import { preparedFor, Preparation } from '../preparation/Preparation'
 import { Parts } from '../Parts'
 import { stays } from '../stays'
 import { PARTS, type Marked, type Order, type Part, type Side, type TeamProps } from '../teams'
@@ -131,7 +132,8 @@ function Overview({ status, sync, locale, view, onView, onPage, onSettings, choi
   const isAlone = page?.teams.length === 1
   const nameOf = (part: Part) => t(part === 'lanes' && isAlone ? 'ana.part.lanes.alone' : `ana.part.${part}`)
   // Only there stand values of champions. spec: SCOUT-034.S3
-  const hasValues = view.part === 'pool' || (view.part === 'lanes' && !isAlone)
+  const isAsked = view.part === 'prep' && preparedFor(choices, view.analysed, view.hidden).lack === null
+  const hasValues = view.part === 'pool' || (view.part === 'lanes' && !isAlone) || isAsked
   const props = { onOpen: open, attempt, locale }
   return (
     <div className="comparison" onFocus={({ target }) => (held.current = target.id || null)} onBlur={() => (held.current = null)}>
@@ -191,6 +193,7 @@ function Overview({ status, sync, locale, view, onView, onPage, onSettings, choi
             />
           )}
           {view.part === 'facts' && <Questions {...props} {...{ page, onTeams }} />}
+          {view.part === 'prep' && <Preparation {...{ choices, view, onView, status, sync, locale, attempt, onTeams }} />}
           {view.part === 'players' && <Ten {...props} page={page} lane={view.lane} onLane={(lane) => onView({ ...view, lane })} marked={view.marked} onMarked={mark} order={view.order} onOrder={sort} onPlay={play} />}
           {view.part === 'ai' && (
             <Ask

@@ -31,6 +31,7 @@
   "ana.part.pool": "Champions",
   "ana.part.facts": "Facts",
   "ana.part.players": "Players",
+  "ana.part.prep": "Draft preparation",
   "ana.ownResults": "Include the players' results",
   "ana.ownResults.meaning": "With a tick, how well each player does on a champion counts in its value. Without it, only how strong the champion is in general and its matchups count. Which champions they know still comes from their games.",
   "loading.title": "Games are being loaded",

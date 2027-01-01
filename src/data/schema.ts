@@ -578,10 +578,9 @@ export const fixtureGame = sqliteTable(
     number: integer('number').notNull(),
     first: text('first').$type<Side>().notNull(),
     result: text('result').$type<Result>(),
-    /** JSON, like the next two: the bans and picks, roles set by hand, and what was decided. */
+    /** JSON, like the next one: the bans and picks, and roles set by hand. */
     log: text('log').notNull(),
     roles: text('roles').notNull(),
-    notes: text('notes').notNull(),
     /** spec: DRAFT-020 — the role the player chose to pick blind. Empty: none chosen. */
     blindLane: text('blind_lane').$type<Role>(),
     /** The game at Riot it was filled from (MATCH-009). */
@@ -589,6 +588,20 @@ export const fixtureGame = sqliteTable(
   },
   (t) => [uniqueIndex('fixture_game_number').on(t.fixtureId, t.number)],
 )
+
+/** spec: DRAFT-017, DRAFT-024 — what the team wrote down about one enemy. One row for each, which goes with the team. */
+export const teamPreparation = sqliteTable('team_preparation', {
+  ...base,
+  teamId: text('team_id')
+    .notNull()
+    .unique()
+    .references(() => team.id),
+  /** The notes, as they were written. */
+  text: text('text').notNull(),
+  /** JSON: the answers, by question. */
+  answers: text('answers').notNull(),
+  createdAt: integer('created_at').notNull(),
+})
 
 /** spec: MATCH-013 — which match is live. The only id there can be is `live`, so there is one row at most. */
 export const liveMatch = sqliteTable(

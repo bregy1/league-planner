@@ -321,4 +321,5 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-355 | "All" in the table of champions shows the numbers of few games in grey, without a verdict, also for solo kills | A word such as "weakness" from three games would be luck | Small |
 | A-356 | "Highest" of an earlier season is the highest final rank of the chosen accounts; the highest peak stands beside it | The box says "final rank", and a peak is not known of every account and year | Small |
 | A-357 | The group "Library" stands in both areas: "Docs" and "About" in Solo too, "Champion labels" only in Team | Somebody who is new begins in Solo, and the boss wants the page "for people who are new to it" | Small: one line in the sidebar |
+| A-358 | The notes of the draft preparation belong to the enemy team and not to one match | The same team is met again in the season, and what was learned about it still holds | Small |
 | A-359 | "New code" for somebody who was blocked lets them in again, and one person has one code at a time | Otherwise a second button would be needed for the same thing | Small |

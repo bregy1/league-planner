@@ -225,7 +225,7 @@ function bans(): Example {
   const [others, otherAnswers] = [mean(rest, (each) => each.estimate), mean(rest, (each) => each.answer)]
   const fixture: Fixture = {
     ...{ id: '', team: { id: null, name: '' }, date: '2026-12-31', league: 'alpine', withDraft: true, fearless: false, lineup: [] },
-    games: [{ number: 1, first: 'us', result: null, log: [], roles: {}, notes: {} }],
+    games: [{ number: 1, first: 'us', result: null, log: [], roles: {} }],
   }
   const draft = adviseDraft({ ...input, ...advised(fixture), lanes: [{ role: ROLE, us, them }] }).ban.find(({ champion }) => champion.id === YASUO.id)!
   return {
@@ -262,7 +262,7 @@ function pick(): Example {
     ...{ id: '', team: { id: null, name: '' }, date: '2026-12-31', league: 'alpine', withDraft: true, fearless: false, lineup: [] },
     games: [
       {
-        ...{ number: 1, first: 'them', result: null, notes: {} },
+        ...{ number: 1, first: 'them', result: null },
         // Two picks of theirs, and one of ours that the candidates go more or less well with.
         log: [
           ...[YASUO, LEESIN].map(({ id }) => ({ kind: 'pick' as const, side: 'them' as const, champion: id })),

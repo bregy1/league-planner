@@ -899,7 +899,7 @@ export function bestForThem(listed: { champion: Champion; fit?: Fit }[], theyPic
 
 /** The advice before anything is entered, for what is about the match and not about one game (DRAFT-008.S5). */
 export function adviseBeforeDraft(input: Omit<AdviceInput, 'fixture' | 'number'>): DraftAdvice {
-  const game = { number: 1, first: 'us' as const, result: null, log: [], roles: {}, notes: {} }
+  const game = { number: 1, first: 'us' as const, result: null, log: [], roles: {} }
   const fixture: Fixture = { id: '', team: { id: null, name: '' }, date: '', league: 'alpine', withDraft: true, fearless: true, lineup: [], games: [game] }
   return adviseDraft({ ...input, fixture, number: 1 })
 }

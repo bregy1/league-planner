@@ -74,6 +74,7 @@ import { askAnew, pastRanks, replacePast, replaceRanks, seenRanks, withRanks, ty
 import { createFixtureStore, type FixtureStore } from './fixtures'
 import { createStrengthStore, type StrengthStore } from './strengths'
 import { createAskStore, type AskStore } from './ask'
+import { createPreparationStore, type PreparationStore } from './preparation'
 import { createLaneStore, type LaneStore } from './laneCounters'
 import { createRealityStore, type RealityStore } from './reality'
 import { createTeamStore, type TeamStore } from './teams'
@@ -133,6 +134,7 @@ export interface Store {
   teams: TeamStore
   fixtures: FixtureStore
   ask: AskStore
+  preparation: PreparationStore
   laneLeads: LaneStore
   reality: RealityStore
   strengths: StrengthStore
@@ -850,6 +852,7 @@ function createStore(sqlite: Database.Database): Store {
     teams: createTeamStore(db, () => (lastCourses = undefined), () => seasonNow()),
     fixtures: createFixtureStore(db, (change) => writeFor([], change)),
     ask: createAskStore(db, (change) => writeFor([], change)),
+    preparation: createPreparationStore(db, (change) => writeFor([], change)),
     laneLeads: createLaneStore(db, (change) => writeFor([], change)),
     reality: createRealityStore(db, (change) => writeFor([], change)),
     strengths,

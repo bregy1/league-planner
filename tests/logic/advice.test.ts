@@ -33,8 +33,8 @@ const ban = (side: Side, ...names: string[]): Entry[] => names.map((name) => ({ 
 const matchupValue = ([own, role, enemy, opponentRole, points]: Matchup): StoredValue => ({ ...value(own, enemy, points, 0, role), opponentRole })
 
 function inputOf({ us = {}, them = {}, matchups = [], general = {}, usual = {}, log = [], gone = [], roles = {}, damage = {}, held }: Setting): AdviceInput {
-  const game: FixtureGame = { number: 2, first: 'us', result: null, log, roles: Object.fromEntries(Object.entries(roles).map(([name, role]) => [id(name), role])), notes: {} }
-  const before: FixtureGame = { number: 1, first: 'us', result: null, log: pick('them', ...gone), roles: {}, notes: {} }
+  const game: FixtureGame = { number: 2, first: 'us', result: null, log, roles: Object.fromEntries(Object.entries(roles).map(([name, role]) => [id(name), role])) }
+  const before: FixtureGame = { number: 1, first: 'us', result: null, log: pick('them', ...gone), roles: {} }
   return {
     fixture: { id: 'f', team: { id: 't', name: 'T' }, date: '2027-01-16', league: 'alpine', withDraft: true, fearless: true, lineup: [], games: [before, game] },
     number: 2,

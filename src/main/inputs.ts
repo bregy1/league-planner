@@ -2,7 +2,8 @@
 import { SITES } from '../core/links'
 import { z } from 'zod'
 import { QUESTIONS } from '../core/draft'
-import { FIXTURE_LEAGUES, NOTE_LENGTH as GAME_NOTE_LENGTH } from '../core/fixture'
+import { FIXTURE_LEAGUES } from '../core/fixture'
+import { ANSWER_LENGTH, NOTES_LENGTH } from '../core/preparation'
 import { QUEUES, ROLES } from '../core/match'
 import { ASK_LIMITS } from '../core/ask'
 import { AI_LIMITS } from '../core/ownAi'
@@ -173,6 +174,19 @@ export const strengthInputs = {
   getTeamStrengths: z.tuple([id, lineup]),
 }
 
+/** spec: DRAFT-023, DRAFT-024 */
+export const preparationInputs = {
+  getPreparation: z.tuple([id, lineup, z.boolean()]),
+  getPreparationNotes: z.tuple([id]),
+  savePreparationNotes: z.tuple([
+    id,
+    z.strictObject({
+      text: z.string().max(NOTES_LENGTH).optional(),
+      answers: z.partialRecord(z.enum(QUESTIONS), z.string().max(ANSWER_LENGTH)).optional(),
+    }),
+  ]),
+}
+
 const gameNumber = z.number().int().positive().max(100)
 const side = z.enum(['us', 'them'])
 
@@ -204,7 +218,6 @@ export const fixtureInputs = {
       result: z.enum(['won', 'lost']).nullable(),
       log: z.array(z.strictObject({ kind: z.enum(['ban', 'pick']), side, champion: championId.nullable() })).max(20),
       roles: z.record(z.string().regex(/^[1-9]\d{0,6}$/), z.enum(ROLES)),
-      notes: z.partialRecord(z.enum(QUESTIONS), z.string().max(GAME_NOTE_LENGTH)),
       blind: z.enum(ROLES).optional(),
       riotGame: id.optional(),
     }),

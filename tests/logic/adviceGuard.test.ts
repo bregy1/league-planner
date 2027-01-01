@@ -23,7 +23,7 @@ function input(): AdviceInput {
   ]
   const log = [entry('ban', 'us', 'Orianna'), entry('pick', 'us', 'Gnar'), entry('pick', 'them', 'Fiora'), entry('pick', 'them', 'Elise')]
   return {
-    fixture: { id: 'f', team: { id: 't', name: 'T' }, date: '2027-01-16', league: 'alpine', withDraft: true, fearless: true, lineup: [], games: [{ number: 1, first: 'us', result: null, log, roles: {}, notes: {} }] },
+    fixture: { id: 'f', team: { id: 't', name: 'T' }, date: '2027-01-16', league: 'alpine', withDraft: true, fearless: true, lineup: [], games: [{ number: 1, first: 'us', result: null, log, roles: {} }] },
     number: 1,
     lanes: ROLES.map((role) => ({ role, us: us[role]!, them: them[role]! })),
     values: matchups.map(([own, role, enemy, opponentRole, points]) => ({ ...value(own, enemy, points, 0, role), opponentRole })),

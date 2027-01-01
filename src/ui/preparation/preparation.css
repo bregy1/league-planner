@@ -1,0 +1,354 @@
+/* The part "Draft preparation" of SCR-facts: the questions with their answers, and the notes beside them. spec: DRAFT-023, DRAFT-024 */
+.comparison .prep {
+  --questions: #121d33;
+  --questions-line: #213357;
+  container: prep / inline-size;
+  display: grid;
+  gap: 10px;
+}
+.comparison .prep > *,
+.comparison .prep-grid > * {
+  min-width: 0;
+}
+.comparison .prep ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.comparison .prep h2,
+.comparison .prep h3 {
+  margin: 0;
+  padding: 0;
+}
+.comparison .prep h3 {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.comparison .prep small {
+  font-size: 12px;
+}
+.comparison .prep .portrait {
+  display: block;
+}
+.comparison .prep span.portrait {
+  display: grid;
+}
+/* Boxes that hide their overflow would cut a ring that stands outside. */
+.comparison .prep .question:focus-visible,
+.comparison .prep .questions :focus-visible {
+  outline-offset: -2px;
+}
+
+.comparison .prep-grid {
+  display: grid;
+  gap: 10px 14px;
+  align-items: start;
+}
+.comparison .prep-questions {
+  display: grid;
+  gap: 8px;
+}
+/* Beside the questions where there is room, and in sight while a long answer scrolls. */
+@container prep (min-width: 1100px) {
+  .comparison .prep-grid {
+    grid-template-columns: minmax(0, 1fr) 380px;
+  }
+  .comparison .prep-notes {
+    position: sticky;
+    top: calc(var(--stays, 0px) + 10px);
+  }
+}
+/* Without questions the notes about one enemy, or about two side by side. */
+.comparison .prep-alone {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 10px 14px;
+  align-items: start;
+}
+.comparison .prep-gone {
+  margin: 0;
+}
+
+.comparison .prep .notes {
+  display: grid;
+  gap: 6px;
+  padding: 8px 12px 10px;
+  background: var(--panel);
+  border-radius: 4px;
+}
+.comparison .prep .notes header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 10px;
+}
+.comparison .prep .notes h2 {
+  min-width: 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.comparison .prep .notes header span {
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+.comparison .prep .notes p {
+  margin: 0;
+  color: var(--ink-dim);
+}
+.comparison .prep .notes .error {
+  color: var(--bad);
+}
+.comparison .prep .notes textarea {
+  width: 100%;
+  min-height: calc(14lh + 14px);
+  max-height: max(calc(14lh + 14px), 60vh);
+  field-sizing: content;
+  resize: vertical;
+  line-height: 1.5;
+}
+.comparison .prep .notes small {
+  color: var(--ink-dim);
+}
+.comparison .prep .notes small:empty {
+  display: none;
+}
+
+.comparison .prep .filter {
+  display: inline-flex;
+  flex-wrap: wrap;
+}
+.comparison .prep .filter button {
+  border-radius: 0;
+}
+.comparison .prep .filter button + button {
+  margin-inline-start: -1px;
+}
+.comparison .prep .filter button:first-child {
+  border-start-start-radius: 3px;
+  border-end-start-radius: 3px;
+}
+.comparison .prep .filter button:last-child {
+  border-start-end-radius: 3px;
+  border-end-end-radius: 3px;
+}
+.comparison .prep .filter button[aria-pressed='true'] {
+  position: relative;
+  background: var(--active);
+  border-color: var(--accent);
+}
+.comparison .prep .hits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.comparison .prep .tag {
+  height: 18px;
+  margin-inline-start: 6px;
+  padding: 0 4px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-head);
+  background: none;
+  border-color: var(--ink-mute);
+}
+.comparison .prep .age {
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+.comparison .prep .age .foot {
+  padding: 0;
+}
+
+/* The questions, in order */
+.comparison .prep .questions {
+  overflow: hidden;
+  background: var(--questions);
+  border-radius: 4px;
+}
+.comparison .prep .questions > h2 {
+  padding: 6px 12px;
+  font-size: 14px;
+  background: var(--questions-line);
+}
+.comparison .prep .questions > ol > li + li {
+  border-top: 1px solid var(--questions-line);
+}
+.comparison .prep .question {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 330px) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 10px;
+  width: 100%;
+  height: auto;
+  min-height: 44px;
+  padding: 4px 12px;
+  font-size: 14.5px;
+  line-height: 1.35;
+  text-align: start;
+  white-space: normal;
+  background: none;
+  border-color: transparent;
+  border-radius: 0;
+}
+.comparison .prep .question:hover {
+  background: var(--questions-line);
+}
+.comparison .prep .mark {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  font: 600 17px/1 'IBM Plex Sans', sans-serif;
+  color: #08121f;
+  background: #4ba0ff;
+  border-radius: 50%;
+}
+.comparison .prep .mark[data-done] {
+  font-size: 14px;
+  color: #4ba0ff;
+  background: none;
+  border: 2px solid #4ba0ff;
+}
+.comparison .prep .asked {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.comparison .prep .asked b {
+  font-weight: 600;
+}
+.comparison .prep .asked small {
+  display: block;
+  font-size: 12.5px;
+  color: var(--ink-dim);
+}
+.comparison .prep .turn {
+  color: var(--ink-dim);
+}
+.comparison .prep .body {
+  --panel: var(--questions);
+  --row: 38px;
+  display: grid;
+  gap: 6px;
+  max-width: 786px;
+  padding: 2px 14px 12px 52px;
+}
+.comparison .prep .body > * {
+  min-width: 0;
+}
+.comparison .prep .asking {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.comparison .prep .asking select {
+  max-width: 260px;
+}
+.comparison .prep .small {
+  justify-self: start;
+  height: 24px;
+  font-size: 12px;
+}
+.comparison .prep .answers :is(th, td) {
+  height: 38px;
+  padding: 2px 6px;
+  border-color: var(--questions-line);
+}
+.comparison .prep .answers thead :is(th, td) {
+  height: 24px;
+}
+.comparison .prep .answers thead th {
+  color: var(--ink-dim);
+}
+.comparison .prep .answers :is(th, td):first-child {
+  padding-inline-start: 0;
+}
+.comparison .prep .answers thead th:not(:first-child),
+.comparison .prep .answers td {
+  text-align: end;
+}
+.comparison .prep .answers td {
+  font-family: 'IBM Plex Mono', monospace;
+}
+.comparison .prep .answers small {
+  display: block;
+  font-family: 'IBM Plex Sans', sans-serif;
+  line-height: 1.25;
+  color: var(--ink-dim);
+}
+.comparison .prep .answers td.text,
+.comparison .prep .left thead th:not(:first-child) {
+  font-family: inherit;
+  text-align: start;
+  white-space: normal;
+}
+.comparison .prep .left :is(th, td):not(:first-child) {
+  width: 45%;
+}
+.comparison .prep .ours {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.25;
+  white-space: normal;
+}
+.comparison .prep .faces {
+  flex: none;
+  display: flex;
+  gap: 2px;
+}
+.comparison .prep .body .portrait {
+  width: 28px;
+  height: 28px;
+}
+.comparison .prep .bars {
+  display: grid;
+  gap: 8px;
+}
+.comparison .prep .bars li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+}
+.comparison .prep .bars .length {
+  grid-column: 1 / -1;
+  height: 10px;
+  overflow: hidden;
+  background: rgb(255 255 255 / 0.08);
+  border-radius: 2px;
+}
+.comparison .prep .bars i {
+  display: block;
+  height: 100%;
+  background: #ee7d3f;
+}
+.comparison .prep .bars small {
+  grid-column: 1 / -1;
+  color: var(--ink-dim);
+}
+.comparison .prep .decided {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0 8px;
+  margin-top: 4px;
+}
+.comparison .prep .decided label {
+  color: var(--mine);
+}
+.comparison .prep .decided small {
+  grid-column: 2;
+  color: var(--ink-dim);
+}
+/* The tables of SCR-player are narrower and smaller; these are read in full width. */
+.comparison .prep .answers td {
+  font-size: 13px;
+}
+.comparison .prep .answers tbody th {
+  width: auto;
+  max-width: none;
+}
+.comparison .prep .answers .ours > :last-child {
+  overflow: visible;
+}

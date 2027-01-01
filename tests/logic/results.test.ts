@@ -130,7 +130,7 @@ it('@spec MATCH-009.S7 the draft of a game without bans is complete, one that wa
 
 it('@spec MATCH-010.S1 a draft that was entered gets only the result', () => {
   const log = [...pick('them', 6, 7), ...pick('us', 3, 1)]
-  const before = game(1, { log, roles: { 3: 'TOP' }, notes: { ban: 'Ahri' } })
+  const before = game(1, { log, roles: { 3: 'TOP' } })
   expect(withPlayed([before], [played(101)])).toEqual([{ ...before, result: 'won', riotGame: 'EUW1_101' }])
 })
 

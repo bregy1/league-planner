@@ -188,6 +188,10 @@ export function OpenMatch(props: Props) {
               key={`${number} ${match.moves}`}
               {...{ match, page, fixture, number, champions, results, attempt, status, locale, view, onView, onPage }}
               say={say}
+              onPrepare={() => {
+                onView({ ...comparedWith(view, fixture.team.id), part: 'prep' })
+                onPage('facts')
+              }}
             />
           )
         )}
