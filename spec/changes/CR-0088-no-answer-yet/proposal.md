@@ -1,6 +1,6 @@
 # CR-0088 Whom can I not answer?
 
-- **Type:** change · **Status:** in-progress · **Opened:** 2027-01-01
+- **Type:** change · **Status:** verified · **Opened:** 2027-01-01
 - **Intent:** The champion pool says for each lane which opponents none of my champions is good into, and who would close the gap.
 
 ## Why
@@ -29,3 +29,4 @@ New: `src/core/gaps.ts`, `src/ui/Gaps.tsx`. Changed: `service.ts`, `counterLoad.
 ## History
 
 - 2027-01-01 opened and approved: asked for by the boss, who answered yes to public win rates, "play more of it", and the labels
+- 2027-01-01 verified

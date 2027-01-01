@@ -1,6 +1,6 @@
 # CR-0089 The sidebar in boxes
 
-- **Type:** change · **Status:** in-progress · **Opened:** 2027-01-01
+- **Type:** change · **Status:** verified · **Opened:** 2027-01-01
 - **Intent:** One look at the sidebar says what belongs to Solo or Team, what is the library, and whose numbers count.
 
 ## Why
@@ -25,3 +25,4 @@ SCOUT-021 changed. The four headings over the pages go, one of which stood over 
 ## History
 
 - 2027-01-01 opened and approved: asked for by the boss
+- 2027-01-01 verified

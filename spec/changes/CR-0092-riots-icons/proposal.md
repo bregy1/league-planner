@@ -1,6 +1,6 @@
 # CR-0092 The icons of Riot
 
-- **Type:** change · **Status:** in-progress · **Opened:** 2027-01-01
+- **Type:** change · **Status:** verified · **Opened:** 2027-01-01
 - **Intent:** Lanes and ranks carry the icons of the game instead of our own drawings.
 
 ## Why
@@ -28,3 +28,4 @@ Riot lists the emblems and the lane icons for download on its page for developer
 ## History
 
 - 2027-01-01 opened and approved: asked for by the boss, and the download as well
+- 2027-01-01 verified

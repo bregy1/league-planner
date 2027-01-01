@@ -1,6 +1,6 @@
 # CR-0087 Live for all
 
-- **Type:** baseline · **Status:** in-progress · **Opened:** 2027-01-01
+- **Type:** baseline · **Status:** verified · **Opened:** 2027-01-01
 - **Intent:** What one of us enters is seen by the others at once.
 
 ## Why
@@ -31,3 +31,4 @@ Shared tables: who writes a match, and the live match; the trigger of `entry` re
 ## History
 
 - 2027-01-01 opened and approved: asked for by the boss, in progress
+- 2027-01-01 verified

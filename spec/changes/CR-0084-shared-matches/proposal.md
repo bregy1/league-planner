@@ -1,6 +1,6 @@
 # CR-0084 Matches and ranks for all
 
-- **Type:** baseline · **Status:** in-progress · **Opened:** 2027-01-01
+- **Type:** baseline · **Status:** verified · **Opened:** 2027-01-01
 - **Intent:** A match that one of us has loaded from Riot is there for everybody.
 
 ## Why
@@ -29,3 +29,4 @@ New: `src/data/shared/matches.ts`, `accounts.ts`, `forms.ts`, `src/data/exchange
 ## History
 
 - 2027-01-01 opened and approved: the boss wants team sharing in the first version
+- 2027-01-01 verified

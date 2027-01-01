@@ -1,6 +1,6 @@
 # CR-0091 Three clicks at a heading
 
-- **Type:** change · **Status:** in-progress · **Opened:** 2027-01-01
+- **Type:** change · **Status:** verified · **Opened:** 2027-01-01
 - **Intent:** Every sortable table sorts one way, then the other way, and with the third click not at all.
 
 ## Why
@@ -24,3 +24,4 @@ Found with a search for `useSorting` and `SortHeading`: 21 files use them, three
 ## History
 
 - 2027-01-01 opened and approved: asked for by the boss
+- 2027-01-01 verified

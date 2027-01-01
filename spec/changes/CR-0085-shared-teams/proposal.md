@@ -1,6 +1,6 @@
 # CR-0085 The same teams for all
 
-- **Type:** baseline · **Status:** in-progress · **Opened:** 2027-01-01
+- **Type:** baseline · **Status:** verified · **Opened:** 2027-01-01
 - **Intent:** A team, a match or a label that one of us enters is there for everybody.
 
 ## Why
@@ -31,3 +31,4 @@ New: `src/data/shared/entries.ts`, `src/data/entries.ts`, `src/main/shareEntries
 
 - 2027-01-01 opened and approved: the boss wants team sharing in the first version
 - 2027-01-01 in progress: built, reviewed by somebody who had not built it, and what the review found is fixed
+- 2027-01-01 verified

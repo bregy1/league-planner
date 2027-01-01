@@ -1,6 +1,6 @@
 # CR-0075 The shared database and its activation codes
 
-- **Type:** baseline · **Status:** approved · **Opened:** 2027-01-01
+- **Type:** baseline · **Status:** verified · **Opened:** 2027-01-01
 - **Intent:** The boss sets up the shared database in the app and gives each friend an own activation code, which their app keeps.
 
 ## Why
@@ -31,3 +31,4 @@ New: `src/core/activation.ts`, `src/data/shared/` (tables and all SQL for them),
 ## History
 
 - 2027-01-01 opened and approved: the wish of the boss, after an independent review of the design
+- 2027-01-01 verified

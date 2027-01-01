@@ -11,7 +11,7 @@
 - [x] **T05 The box in the settings, the part for the owner, the second way on the first page** · frontend, after T04
   - **Covers:** TEAM-001.S1 to S7, TEAM-003.S5, TEAM-012
 - [x] **T06 Security review** · security-auditor: nothing critical; nine findings, all fixed or written into `tech/sharing.md`
-- [ ] **T07 Verify, with pictures in both languages** · manager
+- [x] **T07 Verify, with pictures in both languages** · manager
 
 ## Fix tasks (from /spec-verify)
 
@@ -19,3 +19,4 @@ None yet.
 
 ## Verify log
 
+- 2027-01-01 22:17 · converged · missing 0 · partial 0 · contradicts 0 · unrequested 0 · lint 0 · tests 2211/2211 (the whole sets on 92f2869, three outdated steps and what changed after it again on 7bfff9d) · HEAD 7bfff9d clean

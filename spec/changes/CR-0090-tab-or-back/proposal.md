@@ -1,6 +1,6 @@
 # CR-0090 Tab or "Back", and fewer buttons at the head
 
-- **Type:** change · **Status:** in-progress · **Opened:** 2027-01-01
+- **Type:** change · **Status:** verified · **Opened:** 2027-01-01
 - **Intent:** What opens, opens either in a tab or in the same place with "Back", and never both, and what there is about a player is chosen in one place.
 
 ## Why
@@ -39,3 +39,4 @@ A bug, no change of a rule: without a ticked account the head of a profile stays
 ## History
 
 - 2027-01-01 opened and approved: asked for by the boss
+- 2027-01-01 verified
