@@ -75,7 +75,7 @@
   "strengths.few.role_one": "{{role}}: {{n}} Spiel",
   "strengths.few.role_other": "{{role}}: {{n}} Spiele",
   "strengths.usual": "üblich in dieser Rolle",
-  "strengths.worth": "Kostet",
+  "strengths.worth": "Wert",
   "strengths.points": "WR-Pkt.",
   "strengths.points.meaning": "Winrate-Punkte: der Abstand mal das, was eine übliche Schwankung wert ist, wenn die anderen Lanes ausgeglichen sind. Pro Schwankung zählen höchstens 15. Sie überlappen, also nicht zusammenzählen.",
   "strengths.last": "Letzte {{n}}",

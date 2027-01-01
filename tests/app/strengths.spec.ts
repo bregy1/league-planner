@@ -249,7 +249,7 @@ test('@spec STAT-044.S3 STAT-044.S4 STAT-044.S5 how often, when and where the pl
   await expect(killed).toContainText('Ganked: 1.00 a game, opponents 0.00')
   await expect(killed).toContainText(/more than the opponents.*44 deaths/)
   await expect(killed).toContainText('Solo killed: 1.00 a game, opponents 1.00')
-  await expect(killed).toContainText('most at 5 to 7 min')
+  await expect(killed).toContainText('most at 6 to 8 min')
   await expect(killed).toContainText('100% in the enemy half, 0% in the own')
   await expect(killed.getByRole('img', { name: 'Map with the early deaths, newest 44 games' })).toBeVisible()
   await expect(killed.getByRole('button')).toHaveCount(0)

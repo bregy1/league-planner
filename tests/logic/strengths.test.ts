@@ -353,6 +353,9 @@ describe('ganked and solo killed', () => {
     const minutes = (of: Record<number, number>) => Array.from({ length: 14 }, (_, i) => of[i + 1] ?? 0)
     expect(busiest(minutes({ 3: 2, 6: 3, 8: 3, 12: 5 }))).toEqual([6, 8])
     expect(busiest(minutes({ 14: 1 }))).toEqual([12, 14])
+    // Of several with equally many, the one around the minute with the most deaths.
+    expect(busiest(minutes({ 7: 4 }))).toEqual([6, 8])
+    expect(busiest(minutes({ 5: 2, 6: 2, 7: 1, 11: 1, 12: 3, 13: 1 }))).toEqual([11, 13])
     expect(busiest(minutes({}))).toBeNull()
   })
 

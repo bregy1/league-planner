@@ -522,12 +522,17 @@ export function deathsCompared(games: DeathGame[], role: Role): DeathsCompared {
 
 /** So many minutes in a row are named. */
 const STRETCH = 3
-/** The minutes in which most of these deaths are, both of them included. Null without a death. spec: STAT-044.S3 */
+/**
+ * The minutes in which most of these deaths are, both of them included: of several with equally many the ones around the
+ * minute with the most. Null without a death. spec: STAT-044.S3
+ */
 export function busiest(minutes: number[]): [from: number, to: number] | null {
   const sums = minutes.slice(0, minutes.length - STRETCH + 1).map((_, i) => minutes.slice(i, i + STRETCH).reduce((sum, each) => sum + each, 0))
   const most = Math.max(...sums)
-  const from = sums.indexOf(most) + 1
-  return most > 0 ? [from, from + STRETCH - 1] : null
+  if (most <= 0) return null
+  const middle = (i: number) => minutes[i + (STRETCH - 1) / 2]!
+  const best = sums.reduce((found, sum, i) => (sum === most && (found === -1 || middle(i) > middle(found)) ? i : found), -1)
+  return [best + 1, best + STRETCH]
 }
 
 /** Nobody has measured how far these usually spread, so it is measured with the own games. spec: STAT-044.S4 */
