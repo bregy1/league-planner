@@ -214,13 +214,30 @@
 }
 
 /* The parts of the page */
+/* Stays at the top, and the head of the page scrolls away. spec: SCOUT-052.S2 */
 .an-bar {
+  position: sticky;
+  top: var(--tabs, 0px);
+  z-index: 3;
+  flex: none;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 4px 16px;
+  margin: 0 -14px;
+  padding: 0 14px;
+  background: var(--ground);
   border-bottom: 1px solid var(--line-strong);
+}
+.bar:has(~ .an-bar) {
+  position: static;
+}
+/* spec: SCOUT-052.S6 */
+@media (max-height: 480px) {
+  .an-bar {
+    position: static;
+  }
 }
 .an-parts {
   display: flex;

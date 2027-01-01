@@ -7,6 +7,8 @@
   --us-ground: #1b1735;
   --us-bar: #9a89f7;
   --chosen: #e07fd31a;
+  /* How high the row of parts is. */
+  --parts: 35px;
   flex: none;
   display: flex;
   flex-direction: column;
@@ -28,7 +30,7 @@
 
 /* The bar */
 .comparison > .bar {
-  z-index: 2;
+  position: static;
   padding-block: 6px;
 }
 .comparison .top {
@@ -77,8 +79,14 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px 16px;
-  margin-bottom: 8px;
+  margin: 0 -14px 4px;
+  padding: 4px 14px;
   font-size: 12px;
+  /* Below the parts. spec: SCOUT-052.S2 */
+  position: sticky;
+  top: calc(var(--tabs, 0px) + var(--parts));
+  z-index: 2;
+  background: var(--ground);
 }
 .ov-tools > div {
   display: flex;
@@ -256,7 +264,7 @@
   background: none;
   border: 0;
   border-radius: 0;
-  scroll-margin: 60px 0 10px;
+  scroll-margin: 76px 0 10px;
 }
 .ov-use:hover {
   background: rgb(255 255 255 / 0.06);
@@ -615,17 +623,36 @@
 
 /* The tabs above a page of the area Team */
 .tabRow {
+  position: sticky;
+  top: 0;
+  z-index: 4;
   flex: none;
   display: flex;
-  flex-wrap: wrap;
   gap: 3px;
+  height: var(--tabs);
   margin: 0 -14px -14px;
   padding: 6px 14px 0;
   background: var(--frame);
   border-bottom: 1px solid var(--line-strong);
 }
+/* Always one line: what stays below it has to know how high it is. spec: SCOUT-052.S1 */
+.page:has(> .tabRow) {
+  --tabs: 33px;
+  scroll-padding-top: var(--tabs);
+}
 .tabRow > span {
   display: flex;
+  min-width: 0;
+}
+.tabRow > button {
+  flex: none;
+}
+.tabRow span > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tabRow span > :last-child {
+  flex: none;
 }
 .tabRow button {
   height: 26px;
@@ -649,11 +676,12 @@
   background: var(--active);
   border-color: var(--accent);
 }
-.tabRow em {
-  align-self: center;
-  margin-inline-start: 8px;
+.tabGone {
+  margin: 14px 0 -14px;
   font-size: 12px;
-  font-style: normal;
+}
+.tabGone:empty {
+  position: absolute;
 }
 .tabbed {
   display: contents;
@@ -832,9 +860,9 @@
     max-height: max(8 * var(--row) + 6px, 100vh - 400px);
   }
 }
-/* Only a zoomed window is as low as this: a bar that scrolls away. */
+/* Only a zoomed window is as low as this: what stays at the top would take half of it. spec: SCOUT-052.S6 */
 @media (max-height: 480px) {
-  .comparison > .bar {
+  .ov-tools {
     position: static;
   }
   .ov-use {

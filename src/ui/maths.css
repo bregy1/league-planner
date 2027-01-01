@@ -7,7 +7,7 @@
 }
 [data-page='maths'] .topics {
   position: sticky;
-  top: 52px;
+  top: calc(52px + var(--tabs, 0px));
   display: flex;
   flex-direction: column;
 }

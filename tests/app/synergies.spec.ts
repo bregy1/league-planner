@@ -4,7 +4,7 @@ import { ROLES, type Role } from '../../src/core/match'
 import { openStore } from '../../src/data/store'
 import { addAccount, connect, dataFile, launch, newFolder, startFakeRiot, type Running } from './helpers'
 import { seed, seedPublic, type FakeRated } from './seed'
-import { cutOff, openSolo, openTeamPage, resize, say, seedTeams, shoot, showGerman, TEXTS, withSeed, type SeedTeam } from './teamSeed'
+import { atTop, cutOff, openSolo, openTeamPage, resize, say, scrollDown, seedTeams, shoot, showGerman, TEXTS, withSeed, type SeedTeam } from './teamSeed'
 
 const [AATROX, WUKONG, LEESIN, AHRI, LUX, JINX, THRESH, LEONA, ZED, YASUO, LEBLANC, DARIUS, NUNU, JARVAN, SYLAS, VIKTOR, SYNDRA] = [266, 62, 64, 103, 99, 222, 412, 89, 238, 157, 7, 122, 20, 59, 517, 112, 134]
 
@@ -173,7 +173,7 @@ async function picture(app: ElectronApplication, page: Page, name: string, sizes
 }
 const strongIn = (page: Page, role: string) => region(page, say('syn.strong.role', { role }))
 
-test('@spec SYN-012.S1 SYN-012.S2 SYN-012.S3 SYN-012.S4 SYN-012.S5 SYN-012.S6 SYN-013.S1 what is strong in this patch', async () => {
+test('@spec SYN-012.S1 SYN-012.S2 SYN-012.S3 SYN-012.S4 SYN-012.S5 SYN-012.S6 SYN-013.S1 SCOUT-052.S2 what is strong in this patch', async () => {
   const { app, page, riot, stop } = await seeded()
   await resize(app, 1366, 768)
   await openTeamPage(page, 'Synergies')
@@ -211,6 +211,8 @@ test('@spec SYN-012.S1 SYN-012.S2 SYN-012.S3 SYN-012.S4 SYN-012.S5 SYN-012.S6 SY
   await picture(app, page, 'en-strong', [[960, 700], [1366, 1100], [1920, 1080]])
   await fits(app, page)
   await resize(app, 1366, 768)
+  await scrollDown(page)
+  await atTop(page, '.an-bar')
 
   // Only what our team plays.
   await page.getByRole('checkbox', { name: say('syn.strong.ours') }).check()

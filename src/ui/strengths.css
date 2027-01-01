@@ -136,7 +136,7 @@
 /* Queue and role of the whole page. */
 .strengthsBar {
   position: sticky;
-  top: 0;
+  top: var(--tabs, 0px);
   z-index: 3;
   flex: none;
   display: flex;

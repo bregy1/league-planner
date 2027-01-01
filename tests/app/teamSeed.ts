@@ -339,6 +339,30 @@ export async function resize(app: ElectronApplication, width: number, height: nu
   await app.evaluate(({ BrowserWindow }, [width, height]) => BrowserWindow.getAllWindows()[0]!.setContentSize(width, height), [width, height] as const)
 }
 
+const scrolled = (page: Page) => page.locator('.page').evaluate((frame) => Math.round(frame.scrollTop))
+export async function scrollDown(page: Page) {
+  await page.locator('.page').evaluate((frame) => frame.scrollTo({ top: frame.scrollHeight }))
+  await expect.poll(() => scrolled(page)).toBeGreaterThan(60)
+}
+/** That these rows are at the top of the page, one below the other without a gap, and that nothing lies over them. */
+export async function atTop(page: Page, ...rows: string[]) {
+  const places = await page.evaluate((rows) => {
+    const frame = document.querySelector('.page')!.getBoundingClientRect()
+    return rows.map((row) => {
+      const box = [...document.querySelectorAll(row)].find((each) => each.getClientRects().length)!
+      const { top, bottom, left } = box.getBoundingClientRect()
+      const over = document.elementFromPoint(left + 20, (top + bottom) / 2)
+      return { row, top: top - frame.top, bottom: bottom - frame.top, free: box.contains(over) }
+    })
+  }, rows)
+  let end = 0
+  for (const { row, top, bottom, free } of places) {
+    expect(Math.abs(top - end), `${row} begins at ${top}, not at ${end}`).toBeLessThanOrEqual(1)
+    expect(free, `${row} is covered`).toBe(true)
+    end = bottom
+  }
+}
+
 /** What is wider than its place in the page: the page itself, a table in its box, or text that is cut off. */
 export function cutOff(page: Page) {
   return page.evaluate(() => {

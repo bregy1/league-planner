@@ -4,6 +4,7 @@ import type { Role } from '../../core/match'
 import type { LabelsPage } from '../../core/types'
 import { pictureAttempt } from '../PageBar'
 import { PageName } from '../PageName'
+import { Parts } from '../Parts'
 import { Answers } from '../synergies/Answers'
 import { Pairs } from '../synergies/Pairs'
 import { Players } from '../synergies/Players'
@@ -27,15 +28,7 @@ export function Synergies({ status, sync, locale, onPage, onCounter }: TeamProps
           <p className="hint">{t('syn.about')}</p>
         </div>
       </header>
-      <div className="an-bar">
-        <div className="an-parts" role="group" aria-label={t('syn.parts')}>
-          {PARTS.map((part) => (
-            <button key={part} type="button" aria-pressed={view.part === part} onClick={() => onView({ part })}>
-              {t(`syn.part.${part}`)}
-            </button>
-          ))}
-        </div>
-      </div>
+      <Parts label={t('syn.parts')} parts={PARTS} part={view.part} nameOf={(part) => t(`syn.part.${part}`)} onPart={(part) => onView({ part })} />
       <div className="synergies">
         {shared && view.part === 'strong' && <Strong {...shared} onCounter={onCounter} />}
         {shared && view.part === 'pairs' && <Pairs {...shared} />}

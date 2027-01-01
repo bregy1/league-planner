@@ -361,12 +361,12 @@ test('@spec SCOUT-023.S9 SCOUT-023.S2 ten players are opened, and there are neve
   await expect(names).toHaveText(['Teams', ...['Steinbock', 'Zimtstern', 'Halm', 'Wetterleuchten'].map(tabOf)])
   // One more: the row says whose tab went, and it is read out.
   await main(page).getByRole('button', { name: 'Lawine', exact: true }).click()
-  await expect(tabs(page).getByRole('status')).toHaveText(say('tabs.room', { name: tabOf('Wetterleuchten') }))
+  await expect(page.locator('.tabGone')).toHaveText(say('tabs.room', { name: tabOf('Wetterleuchten') }))
   await expect(names).toHaveText(['Teams', ...['Steinbock', 'Zimtstern', 'Halm', 'Lawine'].map(tabOf)])
   await shoot(app, page, 'five-tabs')
   await fits(app, page, 'five tabs')
   await tab(page, tabOf('Halm')).click()
-  await expect(tabs(page).getByRole('status')).toHaveText('')
+  await expect(page.locator('.tabGone')).toHaveText('')
   await back(page).press('Enter')
   await expect(main(page).getByRole('button', { name: 'Lawine', exact: true })).toBeFocused()
   // Whoever came through the row has clicked nothing on the page: the keyboard is on its title, not lost.

@@ -101,12 +101,12 @@ export function TeamTabs({ page, sidebar, onCounter, children, ...props }: Props
     <OpensPlayers value={openPlayer}>
       {tabs.length > 0 && (
         <nav ref={row} className="tabRow" aria-label={t('tabs.label')}>
-          <button {...current(open === undefined)} onClick={() => show(null)}>
+          <button {...current(open === undefined)} title={t(`nav.${page}`)} onClick={() => show(null)}>
             {t(`nav.${page}`)}
           </button>
           {tabs.map((each, i) => (
             <span key={keyOf(each)}>
-              <button {...current(each === open)} onClick={() => show(i)}>
+              <button {...current(each === open)} title={nameOf(each)} onClick={() => show(i)}>
                 {nameOf(each)}
               </button>
               <button type="button" aria-label={t('tabs.close', { name: nameOf(each) })} onClick={() => close(i)}>
@@ -114,9 +114,13 @@ export function TeamTabs({ page, sidebar, onCounter, children, ...props }: Props
               </button>
             </span>
           ))}
-          {/* Always there, because a screen reader reads out only what changes inside it. */}
-          <em role="status">{gone}</em>
         </nav>
+      )}
+      {/* Always there, because a screen reader reads out only what changes inside it. */}
+      {tabs.length > 0 && (
+        <p className="tabGone" role="status">
+          {gone}
+        </p>
       )}
       <span className="said" role="status">
         {said}

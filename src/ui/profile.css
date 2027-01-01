@@ -108,7 +108,7 @@
 
 .queueTabs {
   position: sticky;
-  top: 0;
+  top: var(--tabs, 0px);
   z-index: 2;
   flex: none;
   display: flex;

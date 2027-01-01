@@ -23,6 +23,7 @@ import { gameToOpen } from '../matches/MatchList'
 import { PlayerResults } from '../OwnResults'
 import { pictureAttempt } from '../PageBar'
 import { PageName } from '../PageName'
+import { Parts } from '../Parts'
 import { PARTS, type Marked, type Order, type Part, type Side, type TeamProps } from '../teams'
 import { ago, count } from '../time'
 import { Tip } from '../Tip'
@@ -165,16 +166,9 @@ function Overview({ status, sync, locale, view, onView, onPage, onSettings, choi
       {page && (
         <>
           <Loading teams={page.teams} locale={locale} />
-          <div className="an-bar">
-            <div className="an-parts" role="group" aria-label={t('ana.parts')}>
-              {PARTS.map((part) => (
-                <button key={part} type="button" aria-pressed={view.part === part} onClick={() => onView({ ...view, part })}>
-                  {nameOf(part)}
-                </button>
-              ))}
-            </div>
+          <Parts label={t('ana.parts')} parts={PARTS} part={view.part} nameOf={nameOf} onPart={(part) => onView({ ...view, part })}>
             {hasValues && <PlayerResults view={view} onView={onView} />}
-          </div>
+          </Parts>
           <Unplaced names={page.unplaced} teams={page.teams} />
           {view.part === 'lanes' && (
             <>

@@ -403,7 +403,8 @@ dialog h2 {
 }
 .bar {
   position: sticky;
-  top: 0;
+  /* Below the players that were opened. spec: SCOUT-052 */
+  top: var(--tabs, 0px);
   z-index: 1;
   margin: 0 -14px;
 }
@@ -1661,7 +1662,7 @@ h3 {
 /* Stays beside a long list. */
 .aside {
   position: sticky;
-  top: 14px;
+  top: calc(14px + var(--tabs, 0px));
   min-width: 0;
 }
 .choosable {
