@@ -54,7 +54,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 
 ### SCR-shell Frame
 - **Purpose:** navigation, whose data, how fresh.
-- **Requirements:** SET-003, SET-005, SET-012, ACC-002 to ACC-011, ACC-014, SCOUT-021, MATCH-013
+- **Requirements:** SET-003, SET-005, SET-012, ACC-002 to ACC-011, ACC-014, SCOUT-021, MATCH-013, ASK-008
 - **States:**
   - **default:** switch between Solo and Team; in Solo account boxes with checkbox, name, rank; every account box has a menu "⋮" with "OP.GG", "League of Graphs", "Live game (Porofessor)" and "Copy links" (ACC-016), on own accounts also to move and remove; status bar with patch, stored matches, sources, last update
   - **a live match:** in Team, above all groups, an entry with "Live", the other team, the number of the game and how far its draft is, and an X that closes it; it opens the draft as it was left and is marked as the current page while that draft is open
@@ -66,6 +66,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **key expired:** notice with key field above every page
   - **offline:** the status bar says so; everything else stays usable
   - **a newer version has arrived:** the status bar says `update.ready` "Version x is ready" with "Restart"; "Restarting" while the match that is being loaded is stored (SET-024)
+  - **"Restart" while the own AI writes:** a small dialog: its answer would be lost; "Wait" (first choice) or "Restart anyway"; it closes by itself once the answer is there (ASK-008)
   - **many accounts:** from the point where they no longer fit, only the list of accounts scrolls
 - **Notes for design:** moving and removing an account sit in a small menu on the box, so both work by keyboard. The window cannot be narrower than 960, because the table of recent games needs that.
 
@@ -311,12 +312,13 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 
 ### SCR-storage Change storage folder
 - **Purpose:** see the exact new folder and decide what happens to the data.
-- **Requirements:** SET-009, SET-010, SET-011
+- **Requirements:** SET-009, SET-010, SET-011, ASK-008
 - **Reached from:** "Choose another folder" and "Use standard folder", in SCR-settings and next to "Try again" on the message about data that cannot be opened
 - **States:**
   - **free folder:** full path; "Move my data" (first choice), "Start empty there", "Cancel"; hint about cloud folders
   - **folder with data of this app:** full path and when it was last changed; "Use this data", "Cancel"
   - **no data to move** (SET-011): without "Move my data"
+  - **the own AI writes:** a line above the buttons that its answer would be lost; gone once the answer is there (ASK-008)
   - **working:** buttons disabled, "Moving"
   - **done or failed:** the dialog closes, SCR-settings says what happened
 

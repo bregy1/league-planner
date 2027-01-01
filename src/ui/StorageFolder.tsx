@@ -35,10 +35,12 @@ interface Props {
   /** The standard folder is in use, so it is not offered. */
   standard: boolean
   locale: string
+  /** The own AI is answering, and a change of the folder would lose that. */
+  aiWriting: boolean
 }
 
-/** The buttons to change the storage folder, SCR-storage and what came of it. spec: SET-009, SET-010, SET-011 */
-export function StorageFolder({ standard, locale }: Props) {
+/** The buttons to change the storage folder, SCR-storage and what came of it. spec: SET-009, SET-010, SET-011, ASK-008.S7 */
+export function StorageFolder({ standard, locale, aiWriting }: Props) {
   const { t } = useTranslation()
   const [found, setFound] = useState<Found | null>(null)
   const [working, setWorking] = useState<FolderAction | null>(null)
@@ -93,6 +95,7 @@ export function StorageFolder({ standard, locale }: Props) {
               {found.kind === 'used' && <p>{t('storage.used', { when: dateTime(locale, found.changedAt) })}</p>}
               {actions.includes('move') && <p className="hint">{t('storage.moveOrEmpty')}</p>}
               <p className="hint">{t('storage.cloud')}</p>
+              {aiWriting && working === null && <p role="status">{t('ai.stillWriting')}</p>}
               <div className="row">
                 {actions.map((action, i) => (
                   <button

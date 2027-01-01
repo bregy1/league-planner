@@ -26,6 +26,7 @@
   - **S4** Given an answer in another form, then it stands in the field for the answer with what is missing, so that nothing that was paid for is lost.
   - **S5** Given the key is refused, the model is not known, there is no credit left, the limit is reached, the AI declines, the answer was cut off, or nothing comes for five minutes, then the page says which of these it was in plain words, and copy and paste is offered.
   - **S6** Given the page is left meanwhile, then the answer is stored all the same, and the part shows it when it is opened again.
+  - **S7** Given the AI is writing, when the player changes the storage folder or presses "Restart" for an update, then the app first says that the AI is still writing and that its answer would be lost; the player goes on or waits. Closing the app asks nothing.
 - **Depends on:** ASK-001, ASK-003, ASK-007
 
 ## MODIFIED

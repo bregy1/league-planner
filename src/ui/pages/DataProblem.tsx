@@ -19,7 +19,7 @@ export function DataProblem({ problem, file, standard, locale }: Extract<AppStat
         <button className="primary" type="button" onClick={() => void window.api.tryAgain()}>
           {t('data.tryAgain')}
         </button>
-        <StorageFolder standard={standard} locale={locale} />
+        <StorageFolder standard={standard} locale={locale} aiWriting={false} />
       </div>
     </main>
   )
