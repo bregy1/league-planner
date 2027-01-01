@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { EVEN } from '../../core/stats'
 import type { Champion, OpponentKind } from '../../core/types'
@@ -34,6 +34,10 @@ export function ChampionPage({ champion, from, onBack, opponents, onOpponents, o
     // What a row says depends on the kind of opponent, so both change together.
     return { ...(await window.api.getChampion(filters, champion.id, opponents, recent, profile?.of)), opponents }
   }, [filters, opponents, recent, accounts, sync])
+  const shown = data !== undefined
+  useLayoutEffect(() => {
+    if (shown) profile?.onShown?.()
+  }, [shown])
   if (!data) return null
   const attempt = pictureAttempt(status, sync)
   return (

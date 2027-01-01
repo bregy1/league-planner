@@ -67,10 +67,12 @@ function Shown({ found, page, open, onChange, sidebar, onCounter, status, sync, 
   const gameBack = useWayBack(game !== null)
   /** Set when the profile begins with a champion or a game open, after another tab: then nothing else remembers where it was. */
   const scrollTo = useRef((champion ?? game)?.top)
-  function restore() {
-    if (scrollTo.current === undefined) return
-    document.querySelector('.page')!.scrollTop = scrollTo.current
-    scrollTo.current = undefined
+  /** The same for the page of the champion, when a game is open over it. */
+  const championTo = useRef(champion && game ? game.top : undefined)
+  function restore(to: { current: number | undefined }) {
+    if (to.current === undefined) return
+    document.querySelector('.page')!.scrollTop = to.current
+    to.current = undefined
   }
   // The tab says the same.
   useEffect(() => {
@@ -96,7 +98,7 @@ function Shown({ found, page, open, onChange, sidebar, onCounter, status, sync, 
     hints: found.lookedAt === null ? [] : [t('teams.box.checked', { ago: ago(t, found.lookedAt, now) })],
   }
   const strengths = { shown: open.view === 'strengths', show: (shown: boolean) => onChange({ ...open, view: shown ? 'strengths' : 'profile' }) }
-  const shown = { of, bar: top, other, strengths, onShown: restore }
+  const shown = { of, bar: top, other, strengths, onShown: () => restore(scrollTo) }
   /** spec: SCOUT-037.S3 */
   function openChampion(next: Champion, first = filters) {
     wayBack.main.current = document.querySelector('.page')
@@ -134,7 +136,7 @@ function Shown({ found, page, open, onChange, sidebar, onCounter, status, sync, 
             onFilters={(next) => onChange({ ...open, champion: { ...champion, filters: next } })}
             opponents={open.opponents}
             onOpponents={(opponents) => onChange({ ...open, opponents })}
-            profile={{ of, bar, other, strengths }}
+            profile={{ of, bar, other, strengths, onShown: () => restore(championTo) }}
             onGame={openGame}
           />
         </Activity>

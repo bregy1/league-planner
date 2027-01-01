@@ -428,7 +428,9 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
       const game = await store.details.one(id, failed)
       if (!game) return null
       const { number, accountId, players, ...rest } = game
-      const counts = game.outcome === 'finished' && (QUEUES as readonly string[]).includes(game.queue)
+      // Without a role there are no games like it.
+      const hasRole = Boolean(players.find((player) => player.number === number)?.role)
+      const counts = hasRole && game.outcome === 'finished' && (QUEUES as readonly string[]).includes(game.queue)
       // spec: GAME-004.S5
       const accountIds = [...new Set([...(accountId ? [accountId] : []), ...(await tickedOf(of)).map((account) => account.id)])]
       const names = new Map((await store.champions()).map((champion) => [champion.id, champion.name]))

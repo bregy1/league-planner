@@ -172,7 +172,7 @@ export function App() {
   const docs = <Docs status={status} sync={sync} locale={locale} folder={storage.folder} onOpen={openPlace} />
   /** A page that opens champions. It stays behind the open one. */
   const withChampions = (own: SoloPage, content: (onChampion: OpensChampions['onChampion']) => ReactNode) =>
-    (page === own || opened?.from === own || counterFrom === own) && (
+    (page === own || opened?.from === own || openGame?.from === own || counterFrom === own) && (
       <Activity mode={page === own && !opened && !inGame ? 'visible' : 'hidden'}>
         {content((champion, first = filters) => {
           wayBack.leave()
@@ -203,6 +203,8 @@ export function App() {
   const liveOpen = page === 'matches' && teamView.tab === null && live.fixture !== null && teamView.fixture?.id === live.fixture.id
   /** spec: MATCH-013.S3 */
   function openLive() {
+    wayBack.forget()
+    gameBack.forget()
     setOpened(null)
     setOpenGame(null)
     setTeamView((now) => ({ ...now, tab: null, fixture: { id: live.fixture!.id, game: live.game } }))

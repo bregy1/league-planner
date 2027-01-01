@@ -1,6 +1,8 @@
 // One game in detail (SCR-game), opened from a list of games. spec: GAME
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import Database from 'better-sqlite3'
 import type { GameOptions } from '../fakeRiot'
+import { dataFile } from './helpers'
 import { withGames } from './seed'
 import { cardOf, closesTab, cutOff, openSolo, openTeamPage, playersOf, resize, say, scrollDown, seedTeams, showGerman, teamRow, withSeed, type SeedTeam } from './teamSeed'
 
@@ -87,8 +89,25 @@ test('@spec GAME-001.S1 GAME-001.S2 GAME-001.S3 GAME-001.S4 GAME-001.S7 a game o
   expect(await scrolled(page)).toBe(onChampion)
   await expect(first).toBeFocused()
 
+  // The other area in between takes nothing away: neither the order of the list nor the place.
+  await back(page).click()
+  const byScore = list(page).getByRole('button', { name: say('stat.recent.result') })
+  await byScore.click()
+  const sorted = await rows(page).first().innerText()
+  await rows(page).nth(1).scrollIntoViewIfNeeded()
+  const onProfile = await scrolled(page)
+  await rows(page).nth(1).locator('[data-column="score"]').click()
+  const area = (name: string) => page.getByRole('group', { name: 'Area' }).getByRole('button', { name, exact: true }).click()
+  await area('Team')
+  await area('Solo')
+  await expect(page.locator('.gd-line')).toBeVisible()
+  await back(page).click()
+  await expect(rows(page)).toHaveCount(13)
+  expect(await rows(page).first().innerText()).toBe(sorted)
+  expect(await scrolled(page)).toBe(onProfile)
+
   // The sidebar leads away from it for good.
-  await page.keyboard.press('Enter')
+  await rows(page).first().locator('[data-column="score"]').click()
   await openSolo(page, say('nav.strengths'))
   await openSolo(page, say('nav.overview'))
   await expect(rows(page)).toHaveCount(13)
@@ -221,7 +240,23 @@ test('@spec GAME-001.S5 GAME-003.S3 GAME-003.S6 GAME-004.S2 GAME-004.S4 too few 
   await stop()
 })
 
-test('@spec GAME-001.S2 GAME-001.S6 from the profile of a player in a tab, also after another tab', async () => {
+test('@spec GAME-001.S6 a stored game that cannot be read says so, and the way back works', async () => {
+  const { folder, page, stop } = await withGames([mid(12_000), mid(13_000)])
+  const db = new Database(dataFile(folder))
+  db.prepare('update match_raw set body = ? where match_id = (select id from match order by started_at desc limit 1)').run(Buffer.from('broken'))
+  db.close()
+  await rows(page).first().locator('[data-column="score"]').click()
+  await expect(page.getByText(say('game.unreadable'))).toBeVisible()
+  await expect(heading(page)).toHaveText(say('game.title'))
+  await button(page, 'game.older').click()
+  await expect(teams(page)).toBeVisible()
+  await button(page, 'game.newer').click()
+  await back(page).click()
+  await expect(rows(page)).toHaveCount(2)
+  await stop()
+})
+
+test('@spec GAME-001.S2 from the profile of a player in a tab, also after another tab', async () => {
   test.setTimeout(100_000)
   const OWN: SeedTeam = { kind: 'own', name: '', players: [{ name: 'Steinbock', role: 'TOP', games: [{ champion: DARIUS, games: 24, wins: 13 }] }] }
   const { app, page, stop } = await withSeed((folder, riot) => seedTeams(folder, riot, [OWN, { kind: 'enemy', name: 'Alpenfalken', inDays: 3, players: [{ name: 'Pfeffer', role: 'MIDDLE', games: [{ champion: AHRI, games: 24, wins: 13 }] }] }]))
@@ -246,6 +281,20 @@ test('@spec GAME-001.S2 GAME-001.S6 from the profile of a player in a tab, also 
   await expect(teams(page)).toBeVisible()
   await back(page).click()
   await expect(rows(page).first()).toBeVisible()
+
+  // The same with the page of a champion between them.
+  await page.getByRole('region', { name: 'Champions', exact: true }).filter({ visible: true }).getByRole('button', { name: 'Ahri' }).click()
+  await expect(heading(page)).toHaveText('Ahri')
+  await rows(page).nth(5).scrollIntoViewIfNeeded()
+  const onChampion = await scrolled(page)
+  expect(onChampion).toBeGreaterThan(0)
+  await rows(page).nth(5).locator('[data-column="score"]').click()
+  await expect(teams(page)).toBeVisible()
+  await openTeamPage(page, 'Teams')
+  await page.getByRole('navigation', { name: say('tabs.label') }).getByRole('button', { name: say('profile.tab', { name: 'Pfeffer' }), exact: true }).click()
+  await back(page).click()
+  await expect(heading(page)).toHaveText('Ahri')
+  await expect.poll(() => scrolled(page)).toBe(onChampion)
   await closesTab(page).click()
   await expect(teams(page)).toHaveCount(0)
   await stop()

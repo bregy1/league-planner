@@ -145,6 +145,14 @@ describe('a stored game', () => {
     expect((await newest()).usual!.gold.total).toEqual({ games: 3, value: null })
   })
 
+  it('@spec GAME-004.S4 a game without my role is compared with none', async () => {
+    hours = 0
+    play({ role: '' })
+    for (let i = 0; i < 6; i++) play()
+    await world.add('A#EUW')
+    expect((await newest()).usual).toBeNull()
+  })
+
   it('@spec GAME-002.S3 GAME-002.S4 a shared copy keeps the numbers, and no name', () => {
     const id = play()
     const text = world.riot.matchText(id, KEY)
