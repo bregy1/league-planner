@@ -1,5 +1,5 @@
 // The AI of the player: where it can be, what is sent to it, and where its key lies. spec: ASK-007, ASK-008
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -84,13 +84,13 @@ describe('checking and storing', () => {
     expect(ai.getOwnAi()).toEqual({ address: ELSEWHERE, keyEnd: '9876', model: null, models: ['a-model', 'b-model'] })
     // Without a model nothing can be asked. One that the address does not offer is not taken.
     expect(ai.connected()).toBeNull()
-    ai.chooseModel('c-model')
+    expect(ai.chooseModel('c-model')).toBe(false)
     expect(ai.connected()).toBeNull()
-    ai.chooseModel('b-model')
+    expect(ai.chooseModel('b-model')).toBe(true)
     expect(store().connected()?.model).toBe('b-model')
     expect(sent).toHaveLength(1)
 
-    ai.removeOwnAi()
+    expect(ai.removeOwnAi()).toBe(true)
     expect(ai.getOwnAi()).toBeNull()
     expect(readdirSync(folder).filter((name) => name.startsWith('own-ai'))).toEqual([])
   })
@@ -140,6 +140,41 @@ describe('checking and storing', () => {
     expect(existsSync(file)).toBe(false)
   })
 
+  it('@spec ASK-007.S5 says that a model was not stored, and keeps the one before', async () => {
+    const ai = store()
+    await ai.saveOwnAi({ address: ELSEWHERE, key: AI_KEY, model: null })
+    ai.chooseModel('a-model')
+    canEncrypt = false
+    expect(ai.chooseModel('b-model')).toBe(false)
+    expect(ai.connected()?.model).toBe('a-model')
+  })
+
+  it('@spec ASK-007.S3 says that something is left when it cannot be removed', async () => {
+    // A folder in its place stands for a file that Windows does not let go.
+    mkdirSync(join(file, 'inside'), { recursive: true })
+    expect(store().removeOwnAi()).toBe(false)
+    rmSync(file, { recursive: true })
+    expect(store().removeOwnAi()).toBe(true)
+  })
+
+  it('@spec ASK-007.S2 tests the key at OpenRouter in a place of its own, because its list of models is public', async () => {
+    const ai = store()
+    const input = { address: 'https://openrouter.ai/api/v1', key: AI_KEY, model: null }
+    let status = 401
+    answer = (url) => (url.endsWith('/key') ? json({ error: { code: status, message: 'x' } }, status) : models('a/model'))
+    expect(await ai.saveOwnAi(input)).toEqual({ ok: false, reason: 'rejected' })
+    expect(existsSync(file)).toBe(false)
+    expect(sent.map(({ url }) => url)).toEqual(['https://openrouter.ai/api/v1/models', 'https://openrouter.ai/api/v1/key'])
+    expect(sent[1]!.init).toMatchObject({ headers: { authorization: `Bearer ${AI_KEY}` }, redirect: 'error', credentials: 'omit' })
+    status = 200
+    expect(await ai.saveOwnAi(input)).toEqual({ ok: true })
+    expect(ai.getOwnAi()).toMatchObject({ models: ['a/model'] })
+    // Nobody else is asked for it.
+    sent = []
+    await ai.saveOwnAi({ ...input, address: ELSEWHERE })
+    expect(sent).toHaveLength(1)
+  })
+
   it('@spec ASK-007.S6 the key lies nowhere as it is, whatever the maker answers', async () => {
     const ai = store()
     answer = () => json({ error: { message: `What is "${AI_KEY}"? And ${AI_KEY.slice(0, 10)}***?`, type: 'odd' } }, 418)
@@ -185,6 +220,11 @@ describe('asking', () => {
     ['credit', 402, { error: { type: 'billing_error' } }],
     ['credit', 429, { error: { type: 'rate_limit_error', details: { error_code: 'enforced_spend_limit_reached' } } }],
     ['credit', 429, { error: { type: 'insufficient_quota', code: 'credit_balance_exhausted' } }],
+    // platform.claude.com/docs/en/api/rate-limits: a limit the player has set there comes as a bad request.
+    ['credit', 400, { error: { type: 'invalid_request_error', message: 'You have reached your specified API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.' } }],
+    ['credit', 400, { error: { type: 'invalid_request_error', message: 'You have reached your specified workspace API usage limits.' } }],
+    ['credit', 400, { error: { type: 'invalid_request_error', message: 'Your credit balance is too low to access the Anthropic API.' } }],
+    ['unexpected', 400, { error: { type: 'invalid_request_error', message: 'max_tokens: You have reached your specified end.' } }],
     ['limit', 429, { error: { type: 'rate_limit_error' } }],
     ['server', 529, { error: { type: 'overloaded_error' } }],
   ])('@spec ASK-008.S5 says "%s" for %i', async (problem, status, body) => {

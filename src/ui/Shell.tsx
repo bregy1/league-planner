@@ -46,6 +46,8 @@ interface Props {
   status: Status
   sync: SyncState
   update: UpdateState
+  /** The own AI is answering. */
+  aiWriting: boolean
   locale: string
   accounts: Account[]
   /** The queue filter of the page. spec: ACC-007 */
@@ -63,9 +65,9 @@ interface Props {
   children: ReactNode
 }
 
-/** SCR-shell. spec: SET-003, SET-005, SET-012, SET-021, SCOUT-021 */
+/** SCR-shell. spec: SET-003, SET-005, SET-012, SET-021, SCOUT-021, ASK-008 */
 export function Shell(props: Props) {
-  const { page, hidden, inTab, onPage, area, onArea, live, status, sync, update, locale, accounts, queue, highlighted, keyRejected, onSelect, onAdd, notice, main, profileAccounts, children } = props
+  const { page, hidden, inTab, onPage, area, onArea, live, status, sync, update, aiWriting, locale, accounts, queue, highlighted, keyRejected, onSelect, onAdd, notice, main, profileAccounts, children } = props
   const { t } = useTranslation()
   const entry = (target: Page, className?: string) => (
     <button
@@ -121,7 +123,7 @@ export function Shell(props: Props) {
           <SourceLine key={source.source} source={source} />
         ))}
         <SyncStatus sync={sync} locale={locale} />
-        <UpdateReady update={update} />
+        <UpdateReady update={update} aiWriting={aiWriting} />
         <span className="statusLinks">
           <button type="button" disabled={sync.running} onClick={() => void window.api.update()}>
             {t('sync.start')}

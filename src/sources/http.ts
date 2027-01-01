@@ -35,8 +35,33 @@ export interface Request {
   moved?: Problem
 }
 
-/** No real answer comes near this. Anything longer would only keep the app busy. */
+/** In bytes. No real answer comes near this. Anything longer would only keep the app busy and fill the memory. */
 const LONGEST = 10_000_000
+
+/** Taken piece by piece, so that an answer that is too long is left as soon as it is. */
+async function bytesOf({ body }: Response): Promise<Uint8Array> {
+  const pieces: Uint8Array[] = []
+  let length = 0
+  const reader = body?.getReader()
+  for (let next = await reader?.read(); next && !next.done; next = await reader!.read()) {
+    length += next.value.byteLength
+    if (length > LONGEST) {
+      // Not waited for: the source may not answer to that either.
+      reader!.cancel().catch(() => {})
+      throw new SourceError('unexpected')
+    }
+    pieces.push(next.value)
+  }
+  const whole = new Uint8Array(length)
+  let at = 0
+  for (const piece of pieces) {
+    whole.set(piece, at)
+    at += piece.byteLength
+  }
+  return whole
+}
+
+const textOf = async (response: Response) => new TextDecoder().decode(await bytesOf(response))
 
 /** What Chromium calls it when there is no way to the internet, other than a server that hangs up. */
 const NO_NETWORK = /ERR_(INTERNET_DISCONNECTED|NETWORK_|NAME_|DNS_|ADDRESS_|PROXY_)/
@@ -73,24 +98,18 @@ async function get<T>(fetch: Fetch, url: string, { headers = {}, signal, moved, 
 export async function getAny(fetch: Fetch, url: string, { moved, ...request }: Request & { signal: AbortSignal }): Promise<{ status: number; text: string }> {
   try {
     const response = await fetch(url, request)
-    const text = await response.text()
-    if (text.length > LONGEST) throw new SourceError('unexpected')
-    return { status: response.status, text }
+    return { status: response.status, text: await textOf(response) }
   } catch (error) {
     throw broken(error, { signal: request.signal, ...(moved && { moved }) })
   }
 }
 
 export function getText(fetch: Fetch, url: string, request: Request = {}) {
-  return get(fetch, url, request, async (response) => {
-    const text = await response.text()
-    if (text.length > LONGEST) throw new SourceError('unexpected')
-    return text
-  })
+  return get(fetch, url, request, textOf)
 }
 
 export function getBytes(fetch: Fetch, url: string) {
-  return get(fetch, url, {}, async (response) => new Uint8Array(await response.arrayBuffer()))
+  return get(fetch, url, {}, bytesOf)
 }
 
 export function parseJson(text: string): unknown {

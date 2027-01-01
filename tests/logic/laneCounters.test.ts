@@ -227,6 +227,21 @@ describe('the loading', () => {
     expect(after.rows).toHaveLength(3)
   })
 
+  it('@spec CNTR-019.S7 an old page of a champion that nobody asks for any more does not count for another enemy', async () => {
+    world.sources.lanes(AHRI, MID, { [ZED]: [2_000, 130, 3, 40] })
+    play(AHRI, 5)
+    await join()
+    await world.idle()
+    const gold = async () => (await lane()).rows.find(({ champion }) => champion.id === AHRI)?.public?.gold ?? null
+    expect(await gold()).toBe(-130)
+    world.pass(41 * DAY)
+    expect(await gold()).toBe(-130)
+    world.pass(2 * DAY)
+    expect(await gold()).toBeNull()
+    // Its own page says from which patch it is, so it stays.
+    expect((await lane(AHRI)).state).toBe('ready')
+  })
+
   it('@spec CNTR-019.S5 a source that says no is left alone for a day, and one that fails three times until the next look', async () => {
     for (const id of [AHRI, LUX, YASUO, LEBLANC, SYNDRA]) play(id, 5)
     world.sources.laneFault = () => ({ status: 500 })

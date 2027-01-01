@@ -22,11 +22,13 @@ interface Props {
   /** The page Statistics is in the sidebar. */
   statistics: boolean
   update: UpdateState
+  /** The own AI is answering. */
+  aiWriting: boolean
   locale: string
 }
 
 /** SCR-settings. spec: SET-002, SET-005, SET-006, SET-009, SET-014, SET-017, SET-021, SET-022, SET-024, ASK-007 */
-export function Settings({ keyEnd, keyRejected, sources, storage, statistics, update, locale }: Props) {
+export function Settings({ keyEnd, keyRejected, sources, storage, statistics, update, aiWriting, locale }: Props) {
   const { t } = useTranslation()
   const [copied, copy] = useCopied()
   const [mode, setMode] = useState<'view' | 'replace' | 'saved'>('view')
@@ -63,7 +65,7 @@ export function Settings({ keyEnd, keyRejected, sources, storage, statistics, up
         <h2>{t('storage.title')}</h2>
         <DataPlace folder={storage.folder} />
         <p className="hint">{t('storage.what')}</p>
-        <StorageFolder standard={storage.standard} locale={locale} />
+        <StorageFolder standard={storage.standard} locale={locale} aiWriting={aiWriting} />
       </section>
       <OwnAiSettings />
       <section className="panel">

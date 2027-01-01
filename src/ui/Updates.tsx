@@ -1,11 +1,14 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { UpdateState } from '../core/types'
+import { RestartWhileWriting } from './RestartWhileWriting'
 import { ago } from './time'
 import { useNow } from './useNow'
 
-/** In the status bar, only when a newer version has arrived. spec: SET-024.S1, SET-024.S4 */
-export function UpdateReady({ update }: { update: UpdateState }) {
+/** In the status bar, only when a newer version has arrived. spec: SET-024.S1, SET-024.S4, ASK-008.S7 */
+export function UpdateReady({ update, aiWriting }: { update: UpdateState; aiWriting: boolean }) {
   const { t } = useTranslation()
+  const [isAsked, setIsAsked] = useState(false)
   // The loaded file was taken away: say so where "Restart" was, and load it again.
   if (update.gone) {
     return (
@@ -19,12 +22,15 @@ export function UpdateReady({ update }: { update: UpdateState }) {
   }
   if (update.ready === null) return null
   return (
-    <span className="updateReady">
-      <span role="status">{t('update.ready', { version: update.ready })}</span>
-      <button type="button" disabled={update.busy !== null} onClick={() => void window.api.restartForUpdate()}>
-        {t(update.busy === 'restarting' ? 'update.restarting' : 'update.restart')}
-      </button>
-    </span>
+    <>
+      <span className="updateReady">
+        <span role="status">{t('update.ready', { version: update.ready })}</span>
+        <button type="button" disabled={update.busy !== null} onClick={() => (aiWriting ? setIsAsked(true) : void window.api.restartForUpdate())}>
+          {t(update.busy === 'restarting' ? 'update.restarting' : 'update.restart')}
+        </button>
+      </span>
+      {isAsked && <RestartWhileWriting version={update.ready} isWriting={aiWriting} onClose={() => setIsAsked(false)} />}
+    </>
   )
 }
 

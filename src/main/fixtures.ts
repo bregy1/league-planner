@@ -102,7 +102,8 @@ export function createFixtures({ store, teamLoad, clock, changed }: Parts) {
 
     async setFixtureLineup(id: string, playerIds: string[]): Promise<void> {
       await store.fixtures.setLineup(id, [...new Set(playerIds)], clock.now())
-      changed()
+      // Who plays decides whose champions are asked for. spec: SYN-014.S3
+      matchDaysChanged()
     },
 
     /** spec: MATCH-002.S1 */

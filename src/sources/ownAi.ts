@@ -1,6 +1,6 @@
 // The AI of the player: one text in, one text out, by two plain forms of request. spec: ASK-007, ASK-008, ADR-0012
 import { z } from 'zod'
-import { AI_LIMITS, isClaude, type AiProblem } from '../core/ownAi'
+import { AI_LIMITS, isClaude, isOpenRouter, type AiProblem } from '../core/ownAi'
 import { getAny, onlyKnownSources, SourceError, type Fetch } from './http'
 
 /** Where it is and what opens it. An empty key: none is needed. */
@@ -54,6 +54,8 @@ const NO_CREDIT = [
   ...['billing_error', 'enforced_spend_limit_reached', 'contract_spend_limit_reached'],
   ...['insufficient_quota', 'credit_balance_exhausted', 'organization_spend_limit_exceeded', 'project_spend_limit_exceeded', 'api_key_spend_limit_exceeded', 'organization_usage_limit_exceeded'],
 ]
+/** Claude tells these two only in words: a limit the player has set there, and a balance that is used up. */
+const NO_CREDIT_SAID = /^(You have reached your specified |Your credit balance is too low)/
 const CUT = ['max_tokens', 'model_context_window_exceeded', 'length']
 const DECLINED = ['refusal', 'content_filter']
 
@@ -80,7 +82,7 @@ function refused(status: number, text: string, key: string): AiError {
   const error = parsed(refusal, text)?.error
   const codes = [error?.code, error?.type, error?.details?.error_code]
   const has = (known: string[]) => codes.some((code) => code != null && known.includes(code))
-  if (status === 402 || has(NO_CREDIT)) return new AiError('credit')
+  if (status === 402 || has(NO_CREDIT) || NO_CREDIT_SAID.test(error?.message ?? '')) return new AiError('credit')
   if (status === 401 || status === 403) return new AiError('rejected')
   if (status === 404 || has(['model_not_found'])) return new AiError('model')
   if (status === 429) return new AiError('limit')
@@ -117,11 +119,18 @@ export function createOwnAi(fetch: Fetch) {
     async models(access: AiAccess): Promise<string[] | null> {
       const isOfClaude = isClaude(access.address)
       const signal = AbortSignal.timeout(LIST_TIME)
-      const { status, text } = await request(access, isOfClaude ? '/models?limit=1000' : '/models', signal).catch((error: unknown) => {
-        throw signal.aborted ? new AiError('timeout') : error
-      })
+      const look = (path: string) =>
+        request(access, path, signal).catch((error: unknown) => {
+          throw signal.aborted ? new AiError('timeout') : error
+        })
+      const { status, text } = await look(isOfClaude ? '/models?limit=1000' : '/models')
       if ([404, 405, 501].includes(status)) return null
       if (status !== 200) throw refused(status, text, access.key)
+      if (isOpenRouter(access.address)) {
+        // openrouter.ai/docs: what a key may do. It costs nothing and is refused without a right key.
+        const about = await look('/key')
+        if (about.status !== 200) throw refused(about.status, about.text, access.key)
+      }
       const models = parsed(listed, text)?.data.map(({ id }) => id).slice(0, AI_LIMITS.models)
       // Claude's come with the newest first; the others in no order at all.
       return models ? (isOfClaude ? models : models.sort((a, b) => a.localeCompare(b))) : null

@@ -13,6 +13,7 @@
   - **S4** Given the numbers of the enemy are not there yet, when the tab is opened, then they are loaded by the rules of ADR-0003, and the page says so meanwhile.
   - **S5** Given the source does not answer, or its page has another form, then the tab says so and shows own games alone.
   - **S6** Given the page, then the source is named with a link to the exact page, with elo and patch.
+  - **S7** Given the enemy's page does not name a champion, then the champion's own page counts, but only when it was loaded in the last 42 days.
 - **Depends on:** CNTR-005, CNTR-012, CNTR-016
 
 ## MODIFIED

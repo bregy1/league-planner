@@ -138,6 +138,8 @@ interface OpenData {
   folder: string
   service: Core
   pictures: ReturnType<typeof createPictures>
+  /** spec: ASK-008.S7 */
+  isWriting(): boolean
   /** spec: SET-024.S2 — finishes the match that is being loaded and begins no further one, until `resume`. */
   finish(): Promise<unknown>
   resume(): void
@@ -275,7 +277,7 @@ function start() {
       teams: (await store.teams.list()).length,
     })
     const labels = createLabels({ store, clock, shipped: KITS })
-    const { stop: stopAsking, ...ask } = createAsk({ store, labels, clock, ai, changed })
+    const { stop: stopAsking, isWriting, ...ask } = createAsk({ store, labels, clock, ai, changed })
     const service = { ...own, ...teams, ...matches, ...reality, ...labels, ...ask, ...createSynergies({ store, counterLoad, teamLoad, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
     // spec: DRAFT-016 — the damage of the matches that were stored before is counted in small steps, so that nothing waits.
     let counting: NodeJS.Timeout | undefined
@@ -314,6 +316,7 @@ function start() {
       folder,
       service,
       pictures,
+      isWriting,
       finish: () => Promise.all([sync.finish(), teamLoad.finish(), results.finish()]),
       resume() {
         sync.resume()
@@ -424,8 +427,8 @@ function start() {
   handle('getState', nothing, async (): Promise<AppState> => {
     await ready
     if (!data) return { kind: 'dataProblem', ...failure, standard: location.read() === home, locale: app.getSystemLocale() }
-    const { folder, service } = data
-    return { ...(await track(service.getState())), storage: { folder, standard: sameFolder(folder, home) }, crashed: crashToTell(), update: updates.state() }
+    const { folder, service, isWriting } = data
+    return { ...(await track(service.getState())), storage: { folder, standard: sameFolder(folder, home) }, crashed: crashToTell(), update: updates.state(), aiWriting: isWriting() }
   })
   // Not waited for, so that the call does not last as long as the download. spec: SET-024.S4
   handle('checkForUpdate', nothing, () => void updates.check())

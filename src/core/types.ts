@@ -552,6 +552,8 @@ export type AppState =
       /** The folder with the data. `standard` is the one in the Windows profile (SET-009). */
       storage: { folder: string; standard: boolean }
       update: UpdateState
+      /** The own AI is writing. Its answer is lost when the folder changes or the app restarts now. spec: ASK-008.S7 */
+      aiWriting: boolean
     }
 
 /** spec: SET-024 */
@@ -818,8 +820,10 @@ export interface Api {
   getOwnAi(): Promise<OwnAi | null>
   /** Asks the address with this key, and stores both only when it takes the key. */
   saveOwnAi(input: OwnAiInput): Promise<OwnAiResult>
-  chooseModel(model: string): Promise<void>
-  removeOwnAi(): Promise<void>
+  /** False: it was not stored. */
+  chooseModel(model: string): Promise<boolean>
+  /** False: something of it is still there. */
+  removeOwnAi(): Promise<boolean>
   removeAnalysis(id: string): Promise<void>
   /** As long as the app runs. */
   restoreAnalysis(id: string): Promise<void>

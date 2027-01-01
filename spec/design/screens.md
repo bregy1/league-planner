@@ -54,7 +54,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 
 ### SCR-shell Frame
 - **Purpose:** navigation, whose data, how fresh.
-- **Requirements:** SET-003, SET-005, SET-012, ACC-002 to ACC-011, ACC-014, SCOUT-021, MATCH-013
+- **Requirements:** SET-003, SET-005, SET-012, ACC-002 to ACC-011, ACC-014, SCOUT-021, MATCH-013, ASK-008
 - **States:**
   - **default:** switch between Solo and Team; in Solo account boxes with checkbox, name, rank; every account box has a menu "⋮" with "OP.GG", "League of Graphs", "Live game (Porofessor)" and "Copy links" (ACC-016), on own accounts also to move and remove; status bar with patch, stored matches, sources, last update
   - **a live match:** in Team, above all groups, an entry with "Live", the other team, the number of the game and how far its draft is, and an X that closes it; it opens the draft as it was left and is marked as the current page while that draft is open
@@ -66,6 +66,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **key expired:** notice with key field above every page
   - **offline:** the status bar says so; everything else stays usable
   - **a newer version has arrived:** the status bar says `update.ready` "Version x is ready" with "Restart"; "Restarting" while the match that is being loaded is stored; a version whose release was taken back is not offered any more; when the loaded file is gone, `update.gone` "The loaded version is gone" with "Download again" stands there and the app stays open (SET-024)
+  - **"Restart" while the own AI writes:** a small dialog: its answer would be lost; "Wait" (first choice) or "Restart anyway"; it closes by itself once the answer is there (ASK-008)
   - **many accounts:** from the point where they no longer fit, only the list of accounts scrolls
 - **Notes for design:** moving and removing an account sit in a small menu on the box, so both work by keyboard. The window cannot be narrower than 960, because the table of recent games needs that.
 
@@ -311,17 +312,19 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **default:** last four characters of the key with "Replace"; where the data is and what a backup is for, with a button that opens the folder; the own AI; a tick for the page "Statistics"; list of sources with last success, and the last error of those that fail; the buttons to the log file and "Copy for an AI"; "Updates" with the version, the last check and "Check now" (SET-024); notice
   - **checking, loading a version, check failed:** a line below "Check now"; started from the source: a sentence in place of the check
   - **own AI, none connected:** who pays and that nothing is sent without a click; Claude, OpenAI, a program on this PC or "Other", which fills in the address; address, key, "Check and save"; an address without a list of models: a field for the name of the model and "Save without a check"
-  - **own AI connected:** whose it is, address, last four characters of the key, "Replace", "Remove", and the choice of the model, which has no default
-  - **error:** as in SCR-setup; for the own AI in plain words what was refused, and that nothing was stored
+  - **own AI connected:** whose it is, address, last four characters of the key, "Replace", "Remove", and the choice of the model, which has no default; the form for a new key begins with the stored address
+  - **own AI, other address:** a sentence that some makers show their models without a key, so that the first question tests it
+  - **error:** as in SCR-setup; for the own AI in plain words what was refused, and that nothing was stored; a model that was not stored and a removal that did not work are said as well
 
 ### SCR-storage Change storage folder
 - **Purpose:** see the exact new folder and decide what happens to the data.
-- **Requirements:** SET-009, SET-010, SET-011
+- **Requirements:** SET-009, SET-010, SET-011, ASK-008
 - **Reached from:** "Choose another folder" and "Use standard folder", in SCR-settings and next to "Try again" on the message about data that cannot be opened
 - **States:**
   - **free folder:** full path; "Move my data" (first choice), "Start empty there", "Cancel"; hint about cloud folders
   - **folder with data of this app:** full path and when it was last changed; "Use this data", "Cancel"
   - **no data to move** (SET-011): without "Move my data"
+  - **the own AI writes:** a line above the buttons that its answer would be lost; gone once the answer is there (ASK-008)
   - **working:** buttons disabled, "Moving"
   - **done or failed:** the dialog closes, SCR-settings says what happened
 

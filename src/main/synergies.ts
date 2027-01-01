@@ -262,7 +262,8 @@ export function createSynergies({ store, counterLoad, teamLoad, clock, shipped }
       const tiers = await store.championTiers()
       const list = (await store.publicLoads()).find(({ source, championId }) => source === 'opgg' && championId === 0)
       const newest = patchesOf(tiers)[0] ?? null
-      const patches = patchesOf([...tiers, ...(await store.patchPairs())])
+      // Pairs of a patch may be there without its ratings. Then it would look as if nobody had been strong.
+      const patches = patchesOf(tiers)
       const patch = query.patch !== null && patches.includes(query.patch) ? query.patch : newest
       const isOver = patch !== newest
       const sources = await store.sources()

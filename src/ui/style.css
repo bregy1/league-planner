@@ -591,6 +591,10 @@ h1:focus-visible {
   background: var(--frame);
   border-top: 1px solid var(--line);
 }
+/* A question asked from here looks like every other one. */
+.status dialog {
+  font-size: 13px;
+}
 .statusLinks {
   display: flex;
   gap: 8px;
