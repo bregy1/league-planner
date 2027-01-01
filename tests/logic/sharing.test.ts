@@ -64,9 +64,9 @@ const ownNames = async (world: World) => (await world.state()).accounts.map(({ n
 const sharedSource = async (world: World) => (await world.state()).status.sources.find(({ source }) => source === 'shared')!
 
 it('@spec TEAM-012.S1 TEAM-012.S2 the owner gets in with the login of Neon, makes the tables once and finds them again', async () => {
-  expect(await boss.sharing.openOwner(OWNER_LOGIN)).toEqual({ ok: true, page: { tables: 'none', people: [], players: [], me: null } })
+  expect(await boss.sharing.openOwner(OWNER_LOGIN)).toEqual({ ok: true, page: { tables: 'none', people: [], players: [] } })
   expect(await neon.owner(`select to_regclass('ltp.meta') is null as none`)).toEqual([{ none: true }])
-  expect(await boss.sharing.setUpTables()).toEqual({ ok: true, page: { tables: 'ready', people: [], players: [], me: null } })
+  expect(await boss.sharing.setUpTables()).toEqual({ ok: true, page: { tables: 'ready', people: [], players: [] } })
   await codeFor('Pico')
   await boss.sharing.closeOwner()
 
@@ -101,7 +101,6 @@ it('@spec TEAM-012.S3 TEAM-003.S1 a code for a player brings the friend in with 
   const players = await enterTeam('Pico', 'Nova')
   const page = await openOwner()
   expect(page.players.map(({ name }) => name)).toEqual(['Myself', 'Pico', 'Nova'])
-  expect(page.me).toBe(players.get('Myself'))
   const made = await boss.sharing.makeCodeFor({ player: players.get('Pico')! })
   expect(made).toMatchObject({ ok: true, name: 'Pico', page: { people: [{ name: 'Pico', player: players.get('Pico'), lastAt: null, blockedSince: null }] } })
   expect(made.page!.players.map(({ name }) => name)).toEqual(['Myself', 'Nova'])

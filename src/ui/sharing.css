@@ -1,0 +1,58 @@
+/* The box "Sharing" on SCR-settings. spec: TEAM-001, TEAM-012 */
+.sharing > * + * {
+  margin-top: 8px;
+}
+.sharing > p:empty,
+.owner > p:empty {
+  display: none;
+}
+.sharing ul {
+  padding-inline-start: 18px;
+}
+.owner {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-strong);
+}
+.owner > * + * {
+  margin-top: 10px;
+}
+.owner > .row:first-child {
+  justify-content: space-between;
+}
+.owner h3 {
+  margin: 0;
+}
+.owner table {
+  width: auto;
+}
+.owner :is(th, td) {
+  padding-block: 5px;
+}
+.owner :is(th, td):first-child {
+  padding-inline-start: 0;
+}
+.owner input[type='text'] {
+  width: 220px;
+}
+.made {
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+}
+.made > * + * {
+  margin-top: 8px;
+}
+.made > code {
+  display: block;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+/* The second way on the first page. spec: TEAM-001.S7 */
+.alone .instead {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-strong);
+}
+.instead > * + * {
+  margin-top: 10px;
+}

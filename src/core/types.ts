@@ -786,6 +786,8 @@ export interface Api {
   makeCodeFor(whom: CodeFor): Promise<MadeCode>
   newCodeFor(login: string): Promise<MadeCode>
   blockPerson(login: string): Promise<OwnerResult>
+  /** Puts a code that was just made into the clipboard. */
+  copyCode(code: string): Promise<void>
   openRiotPage(): Promise<void>
   /** The role is not used: this page does not show it (STAT-007.S5). `of`: the profile of this player instead of the own accounts. */
   /** `normals`: the match history lists them as well. spec: STAT-034 */

@@ -491,6 +491,8 @@
   "settings.key.title": "Riot key",
   "settings.key.current": "Key in use",
   "settings.key.ends": "ends with {{end}}",
+  "settings.key.none": "none",
+  "settings.key.enter": "Enter a key",
   "settings.key.replace": "Replace",
   "settings.key.cancel": "Cancel",
   "settings.key.saved": "The new key works and is saved.",

@@ -1,6 +1,6 @@
 // Teams for the tests in the running app: entered by hand on the page, or written into the data file as if they had been loaded.
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Question } from '../../src/core/draft'
 import type { RegionId } from '../../src/core/regions'
@@ -13,8 +13,10 @@ import type { FakePlayer, FakeRiot } from '../fakeRiot'
 import { kits } from '../fakeSources'
 import { connect, dataFile, GOOD_KEY, launch, newFolder, startFakeRiot } from './helpers'
 
-const textsOf = (language: string) =>
-  Object.assign({}, ...['', '.teams', '.comparison', '.draft', '.analysis', '.reality', '.labels', '.live', '.lanes', '.maths', '.ask', '.synergies', '.profile', '.strengths', '.docs'].map((area) => JSON.parse(readFileSync(`src/ui/i18n/${language}${area}.json`, 'utf8')) as object)) as Record<string, string>
+const textsOf = (language: string): Record<string, string> => {
+  const files = readdirSync('src/ui/i18n').filter((name) => name.startsWith(`${language}.`) && name.endsWith('.json'))
+  return Object.assign({}, ...files.map((name) => JSON.parse(readFileSync(`src/ui/i18n/${name}`, 'utf8')) as object))
+}
 export const TEXTS = { en: textsOf('en'), de: textsOf('de') }
 /** A text of the app as the screen shows it, taken from its text files, so that a better wording breaks no test. */
 export function say(key: string, values: Record<string, string | number> = {}): string {

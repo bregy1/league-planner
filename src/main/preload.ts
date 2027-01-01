@@ -16,6 +16,7 @@ const api: Api = {
   makeCodeFor: (whom) => ipcRenderer.invoke('makeCodeFor', whom),
   newCodeFor: (login) => ipcRenderer.invoke('newCodeFor', login),
   blockPerson: (login) => ipcRenderer.invoke('blockPerson', login),
+  copyCode: (code) => ipcRenderer.invoke('copyCode', code),
   openRiotPage: () => ipcRenderer.invoke('openRiotPage'),
   getOverview: (filters, recentGames, of, normals) => ipcRenderer.invoke('getOverview', filters, recentGames, of ?? null, normals ?? false),
   getSideBySide: (filters, of) => ipcRenderer.invoke('getSideBySide', filters, of ?? null),

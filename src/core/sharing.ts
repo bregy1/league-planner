@@ -36,8 +36,6 @@ export interface OwnerPage {
   people: CodePerson[]
   /** The players of the own team who have no code yet. */
   players: { id: string; name: string }[]
-  /** The player of the own team who is the owner: their code belongs on this PC. */
-  me: string | null
 }
 
 export type OwnerProblem = 'notALogin' | 'refused' | 'notTheOwner' | 'offline' | 'newerDatabase' | 'closed' | 'unexpected'

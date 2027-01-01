@@ -113,7 +113,7 @@ export function App() {
   const teamPage = area === 'team' ? TEAM_PAGES.find((each) => each === page) : undefined
   let screen: Screen | undefined
   if (state?.kind === 'dataProblem') screen = 'dataProblem'
-  else if (state?.keyEnd === null) screen = 'setup'
+  else if (state?.keyEnd === null && !state.sharing) screen = 'setup'
   else if (state && teamPage) {
     const inFront = teamView.tab === null ? undefined : teamView.tabs[teamView.tab]
     screen = inFront ? (isProfile(inFront) ? 'profile' : 'player') : teamPage === 'matches' && teamView.fixture ? 'match' : teamPage
@@ -125,8 +125,9 @@ export function App() {
   if (!state) return null
   if (state.kind === 'dataProblem') return <DataProblem {...state} />
   const ready = state
-  const { keyEnd, keyRejected, alwaysAskKey, locale, status, fetching, accounts, sync, storage, update, aiWriting } = ready
-  if (keyEnd === null) return <Setup folder={storage.folder} onSaved={() => setAdding(accounts.length === 0)} />
+  const { keyEnd, keyRejected, alwaysAskKey, sharing, locale, status, fetching, accounts, sync, storage, update, aiWriting } = ready
+  // spec: TEAM-001.S7 — with a code no key is needed.
+  if (keyEnd === null && !sharing) return <Setup folder={storage.folder} onSaved={() => setAdding(accounts.length === 0)} />
 
   function select(ids: string[]) {
     void window.api.selectAccounts(ids)
@@ -289,7 +290,7 @@ export function App() {
       {!teamPage && page === 'about' && <About onOpen={choose} />}
       {page === 'settings' && (
         <Settings
-          {...{ keyEnd, keyRejected, alwaysAskKey, storage, update, aiWriting, locale, onArrived }}
+          {...{ keyEnd, keyRejected, alwaysAskKey, sharing, storage, update, aiWriting, locale, onArrived }}
           at={settingsAt}
           why={whyKey}
           onWhy={setWhyKey}

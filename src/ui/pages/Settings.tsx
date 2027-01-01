@@ -10,6 +10,7 @@ import { Maker } from '../Maker'
 import { OwnAiSettings } from '../OwnAi'
 import { PageName } from '../PageName'
 import { Scroll } from '../Scroll'
+import { SharingSettings } from '../Sharing'
 import { SortHeading, useSorting } from '../SortHeading'
 import { stays } from '../stays'
 import { StorageFolder } from '../StorageFolder'
@@ -21,10 +22,12 @@ import { useWayBack } from '../useWayBack'
 export type SettingsPlace = 'key' | 'sources' | 'ai' | 'data' | 'backup'
 
 interface Props {
-  keyEnd: string
+  /** Null with an activation code and no key. spec: TEAM-001.S7 */
+  keyEnd: string | null
   /** Then every page already shows a field for a new key. */
   keyRejected: boolean
   alwaysAskKey: boolean
+  sharing: Extract<AppState, { kind: 'ready' }>['sharing']
   at: SettingsPlace | null
   onArrived(): void
   /** "Why a key?" was pressed, and its tutorial is shown. spec: SET-032.S6 */
@@ -41,8 +44,8 @@ interface Props {
   restored: string | null
 }
 
-/** SCR-settings. spec: SET-002, SET-003, SET-005, SET-006, SET-009, SET-014, SET-017, SET-022, SET-024, SET-025, SET-026, SET-027, SET-029, SET-030, ASK-007, SET-032.S6 */
-export function Settings({ keyEnd, keyRejected, alwaysAskKey, at, onArrived, why, onWhy, sources, storage, update, aiWriting, locale, backup, restored }: Props) {
+/** SCR-settings. spec: SET-002, SET-003, SET-005, SET-006, SET-009, SET-014, SET-017, SET-022, SET-024, SET-025, SET-026, SET-027, SET-029, SET-030, ASK-007, SET-032.S6, TEAM-001 */
+export function Settings({ keyEnd, keyRejected, alwaysAskKey, sharing, at, onArrived, why, onWhy, sources, storage, update, aiWriting, locale, backup, restored }: Props) {
   const { t, i18n } = useTranslation()
   const [copied, copy] = useCopied()
   const [mode, setMode] = useState<'view' | 'replace' | 'saved'>('view')
@@ -119,10 +122,10 @@ export function Settings({ keyEnd, keyRejected, alwaysAskKey, at, onArrived, why
           <h2>{t('settings.key.title')}</h2>
           <div className="row">
             <span>{t('settings.key.current')}</span>
-            <code>{t('settings.key.ends', { end: keyEnd })}</code>
+            {keyEnd === null ? <span>{t('settings.key.none')}</span> : <code>{t('settings.key.ends', { end: keyEnd })}</code>}
             {mode !== 'replace' && !keyRejected && (
               <button type="button" onClick={() => setMode('replace')}>
-                {t('settings.key.replace')}
+                {t(keyEnd === null ? 'settings.key.enter' : 'settings.key.replace')}
               </button>
             )}
           </div>
@@ -152,6 +155,7 @@ export function Settings({ keyEnd, keyRejected, alwaysAskKey, at, onArrived, why
             </p>
           )}
         </section>
+        <SharingSettings sharing={sharing} locale={locale} />
         <section ref={storagePanel} className="panel storage">
           <h2 tabIndex={-1} className="toView">
             {t('storage.title')}

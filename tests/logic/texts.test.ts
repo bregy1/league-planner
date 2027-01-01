@@ -78,7 +78,11 @@ it('only the main program can reach the internet', () => {
   for (const file of readdirSync('src', { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f))) {
     const code = readFileSync(join('src', file), 'utf8')
     expect(code, file).not.toMatch(other)
-    if (/\bfetch\(/.test(code)) expect(['main.ts', 'http.ts'], file).toContain(file.split(/[\\/]/).pop())
+    const name = file.split(/[\\/]/).pop()
+    // The last one is the way to the stand-in for the shared database, which only a test has.
+    if (/\bfetch\(/.test(code)) expect(['main.ts', 'http.ts', 'testShared.ts'], file).toContain(name)
+    // The driver of the shared database opens its own connections, to the address in an activation code.
+    if (code.includes('@neondatabase/serverless')) expect(name).toBe('neon.ts')
   }
 })
 

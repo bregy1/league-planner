@@ -5,6 +5,7 @@ import { dirname, join, resolve, sep } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
 import { z } from 'zod'
+import { readCode } from '../core/activation'
 import { KITS } from '../core/kits'
 import { QUEUES, ROLES } from '../core/match'
 import { REGION_IDS } from '../core/regions'
@@ -711,10 +712,16 @@ function start() {
   handleData('removeCode', nothing, async (service) => service.removeCode())
   handleData('openOwner', sharingInputs.secret, (service, ...input) => service.openOwner(...input))
   handleData('closeOwner', nothing, (service) => service.closeOwner())
+  // A page that crashed or is loaded anew cannot say that it was left. spec: TEAM-012.S6
+  const forgetOwner = () => void data?.service.closeOwner()
+  app.on('web-contents-created', (_event, contents) => contents.on('render-process-gone', forgetOwner).on('did-start-loading', forgetOwner))
   handleData('setUpTables', nothing, (service) => service.setUpTables())
   handleData('makeCodeFor', sharingInputs.whom, (service, ...input) => service.makeCodeFor(...input))
   handleData('newCodeFor', sharingInputs.login, (service, ...input) => service.newCodeFor(...input))
   handleData('blockPerson', sharingInputs.login, (service, ...input) => service.blockPerson(...input))
+  handle('copyCode', sharingInputs.secret, (code) => {
+    if (readCode(code).ok) clipboard.writeText(code)
+  })
   handleData('getSeasons', z.tuple([profileInputs.of]), (service, of) => service.getSeasons(of))
   handleData('loadPastRanks', z.tuple([id, z.boolean()]), (service, ...input) => service.loadPastRanks(...input))
   handleData('getOverview', z.tuple([filters, positive, profileInputs.of, z.boolean()]), (service, ...input) => service.getOverview(...input))

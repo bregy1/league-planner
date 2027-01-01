@@ -3,12 +3,14 @@ import { useTranslation } from 'react-i18next'
 import { DataPlace } from '../DataPlace'
 import { WhyKey } from '../docs/WhyKey'
 import { KeyForm } from '../KeyForm'
+import { CodeForm } from '../Sharing'
 import { useWayBack } from '../useWayBack'
 import { About } from './About'
 
-/** SCR-setup. `folder`: where the data will be. spec: SET-001, SET-022, SET-031.S5, SET-032.S6 */
+/** SCR-setup. `folder`: where the data will be. spec: SET-001, SET-022, SET-031.S5, SET-032.S6, TEAM-001.S7 */
 export function Setup({ folder, onSaved }: { folder: string; onSaved(): void }) {
   const { t } = useTranslation()
+  const [hasCode, setHasCode] = useState(false)
   const [aside, setAside] = useState<'why' | 'about' | null>(null)
   const wayBack = useWayBack(aside !== null)
   /** What is read in between takes the place of the first start, which is later shown again as it was left. */
@@ -44,6 +46,16 @@ export function Setup({ folder, onSaved }: { folder: string; onSaved(): void }) 
             </button>
             <KeyForm onSaved={onSaved} onWhy={() => read('why')} />
             <p className="hint">{t('setup.hint')}</p>
+            <div className="instead">
+              <p>{t('sharing.code.instead')}</p>
+              {hasCode ? (
+                <CodeForm focus />
+              ) : (
+                <button type="button" onClick={() => setHasCode(true)}>
+                  {t('sharing.code.have')}
+                </button>
+              )}
+            </div>
             <h2 className="place">{t('place.title')}</h2>
             <DataPlace folder={folder} />
           </section>

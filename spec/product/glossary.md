@@ -5,6 +5,7 @@ One canonical term per concept. The spec, code identifiers and UI text use these
 | Concept | Meaning | en | de | Avoid |
 |---|---|---|---|---|
 | Account | One League account of the player, identified by its Riot ID | Account | *Account* | profile, summoner |
+| Activation code | One text that lets an app into the shared database, made for one person | Activation code | *Aktivierungscode* | licence key, password, login |
 | Guest account | Account of somebody else, added in the lookup; kept, or deleted by itself after some days | Guest account | *Gast-Account* | friend, foreign account |
 | Answer | An own champion against one of the enemy, with the win rate to expect | Answer | *Antwort* | counter (for the own champion) |
 | Ban value | What a ban takes away from an enemy, in win rate points (ADR-0007) | Ban value | *Bann-Wert* | ban score, ban priority |
@@ -28,6 +29,7 @@ One canonical term per concept. The spec, code identifiers and UI text use these
 | Likely range | Where the true value lies with 80% certainty | Likely range | *Wahrscheinlicher Bereich* | confidence interval (in the UI) |
 | Main account | The account of a player whose level fits its rank; without one, the player is marked as a smurf | Main account | *Hauptaccount* | — |
 | Mark | The player's own call on a matchup: hard or easy | Mark | *Markierung* | custom counter |
+| Shared database | The one online database through which the apps of the team exchange matches and teams | Shared database | *Gemeinsame Datenbank* | cloud, server |
 | Win rate to expect | The estimate for the own champion together with the matchup against one opponent | To expect | *Zu erwarten* | win chance, prediction |
 | Hardest and best matchups | The enemies the player wins least and most often against (STAT-017) | Matchups | *Matchups* | counters (for own games) |
 | Matchup | One own champion against an enemy, in the same role unless the page says otherwise | Matchup | *Matchup* | counter (for the pair) |

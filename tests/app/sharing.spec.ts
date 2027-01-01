@@ -1,0 +1,247 @@
+// Activation codes: made and blocked by the owner of the database, entered by a friend. The database is a stand-in on
+// this PC. spec: TEAM-001, TEAM-003, TEAM-012
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import { createNeon, OWNER_LOGIN, OWNER_PASSWORD, type Neon } from '../sharedNeon'
+import { allFiles, connect, enterKey, GOOD_KEY, launch, newFolder, startFakeRiot, type Running } from './helpers'
+import { resize, say, seedTeams, shoot, showGerman, TEXTS, type SeedTeam } from './teamSeed'
+
+const OURS: SeedTeam = { kind: 'own', name: '', players: [{ name: 'Steinbock', role: 'TOP', games: [] }, { name: 'Murmel', role: 'JUNGLE', games: [] }] }
+
+let riot: Awaited<ReturnType<typeof startFakeRiot>>
+let neon: Neon
+let server: Awaited<ReturnType<Neon['listen']>>
+let running: Running[]
+test.beforeAll(async () => {
+  neon = await createNeon()
+  server = await neon.listen()
+})
+test.afterAll(async () => {
+  await server.stop()
+  await neon.close()
+})
+test.beforeEach(async () => {
+  await neon.reset()
+  riot = await startFakeRiot()
+  running = []
+})
+test.afterEach(async () => {
+  for (const { stop } of running) await stop()
+  riot.close()
+})
+
+async function start(folder = newFolder()) {
+  const started = await launch(folder, riot.url, { LTP_SHARED_URL: server.url })
+  running.push(started)
+  return { ...started, folder }
+}
+const settings = (page: Page) => page.getByRole('button', { name: 'Settings' }).click()
+const box = (page: Page) => page.getByRole('region', { name: say('sharing.title') })
+const press = (page: Page, key: string, values = {}) => box(page).getByRole('button', { name: say(key, values), exact: true }).click()
+const secret = (page: Page, key: string) => page.getByLabel(say(key), { exact: true })
+
+async function enterCode(page: Page, code: string) {
+  await secret(page, 'sharing.code').fill(code)
+  await page.locator('form').filter({ has: secret(page, 'sharing.code') }).getByRole('button', { name: say('setup.key.submit') }).click()
+}
+async function openOwner(page: Page, login = OWNER_LOGIN) {
+  await secret(page, 'sharing.owner.login').fill(login)
+  await press(page, 'sharing.owner.submit')
+}
+const shownCode = (page: Page) => box(page).locator('.made code').innerText()
+
+/** The app of the owner, with the own team, and the database set up. */
+async function owner() {
+  const folder = newFolder()
+  await seedTeams(folder, riot, [OURS])
+  const started = await start(folder)
+  await connect(started.page)
+  await settings(started.page)
+  await press(started.page, 'sharing.owner.open')
+  await openOwner(started.page)
+  await press(started.page, 'sharing.owner.setUp')
+  await expect(box(started.page).getByText(say('sharing.owner.nobody'))).toBeVisible()
+  return started
+}
+async function makeCode(page: Page, name: string) {
+  await box(page).getByRole('combobox', { name: say('sharing.owner.for') }).selectOption({ label: name })
+  await press(page, 'sharing.owner.make')
+  await expect(box(page).getByText(say('sharing.made.title', { name }))).toBeVisible()
+  const code = await shownCode(page)
+  await press(page, 'sharing.made.done')
+  return code
+}
+
+async function look(app: ElectronApplication, page: Page, name: string) {
+  await box(page).scrollIntoViewIfNeeded()
+  const folder = process.env.LTP_SHOTS
+  if (!folder) return
+  for (const [width, height] of [[960, 600], [1366, 768]] as const) {
+    await resize(app, width, height)
+    await page.waitForTimeout(200)
+    await box(page).screenshot({ path: `${folder}/${name}-${width}.png` })
+  }
+}
+
+test('@spec TEAM-012.S1 TEAM-012.S2 TEAM-012.S3 TEAM-012.S4 the owner sets the database up, makes codes and sees who has one', async () => {
+  const folder = newFolder()
+  await seedTeams(folder, riot, [OURS])
+  const { app, page } = await start(folder)
+  await connect(page)
+  await settings(page)
+  await look(app, page, 'sharing-none')
+  await press(page, 'sharing.owner.open')
+  await expect(secret(page, 'sharing.owner.login')).toBeFocused()
+  await expect(box(page).getByText(say('sharing.owner.hint'))).toBeVisible()
+  // spec: TEAM-012.S7
+  await openOwner(page, 'https://example.com')
+  await expect(box(page).getByRole('alert').filter({ hasText: say('sharing.owner.problem.notALogin') })).toBeVisible()
+  await openOwner(page, OWNER_LOGIN.replace(OWNER_PASSWORD, 'wrong-word'))
+  await expect(box(page).getByText(say('sharing.owner.problem.refused'))).toBeVisible()
+  await openOwner(page)
+  await expect(box(page).getByText(say('sharing.owner.none'))).toBeVisible()
+  await press(page, 'sharing.owner.setUp')
+  await expect(box(page).getByText(say('sharing.owner.yours'))).toBeVisible()
+  await expect(box(page).getByRole('combobox', { name: say('sharing.owner.for') }).getByRole('option')).toHaveText(['Steinbock', 'Murmel', say('sharing.owner.other')])
+
+  await press(page, 'sharing.owner.make')
+  await expect(box(page).getByText(say('sharing.made.once', { name: 'Steinbock' }))).toBeVisible()
+  const code = await shownCode(page)
+  expect(code).toMatch(/^LTP1/)
+  await press(page, 'sharing.made.copy')
+  await expect(box(page).getByText(say('sharing.made.copied'))).toBeVisible()
+  await look(app, page, 'sharing-made')
+  await press(page, 'sharing.made.done')
+  await expect(page.getByText(code)).toHaveCount(0)
+
+  // Another person is a free name, and has one code at a time.
+  const name = box(page).getByRole('textbox', { name: say('sharing.owner.name'), exact: true })
+  await box(page).getByRole('combobox', { name: say('sharing.owner.for') }).selectOption({ label: say('sharing.owner.other') })
+  await expect(box(page).getByRole('button', { name: say('sharing.owner.make') })).toBeDisabled()
+  await name.fill('Gams')
+  await name.press('Enter')
+  await expect(box(page).getByText(say('sharing.made.title', { name: 'Gams' }))).toBeVisible()
+  await expect(box(page).getByRole('rowheader')).toHaveText(['Gams', 'Steinbock'])
+  await box(page).getByRole('combobox', { name: say('sharing.owner.for') }).selectOption({ label: say('sharing.owner.other') })
+  await name.fill('gams')
+  await press(page, 'sharing.owner.make')
+  await expect(box(page).getByText(say('sharing.owner.problem.taken'))).toBeVisible()
+  await look(app, page, 'sharing-owner')
+})
+
+test('@spec TEAM-001.S1 TEAM-001.S7 TEAM-003.S1 a friend enters a code at the first start, needs no key and has their accounts', async () => {
+  const boss = await owner()
+  const code = await makeCode(boss.page, 'Murmel')
+  const { app, page, folder } = await start()
+  await expect(page.getByRole('heading', { name: say('setup.title') })).toBeVisible()
+  await shoot(app, page, 'setup')
+  await page.getByRole('button', { name: say('sharing.code.have') }).click()
+  await expect(secret(page, 'sharing.code')).toBeFocused()
+  await enterCode(page, code.slice(0, -5))
+  await expect(page.getByText(`${say('sharing.refused.incomplete')} ${say('sharing.nothing')}`)).toBeVisible()
+  await shoot(app, page, 'setup-code')
+  await enterCode(page, code)
+  await expect(page.getByRole('navigation').getByText('Murmel').first()).toBeVisible()
+
+  await settings(page)
+  await expect(box(page)).toContainText(`${say('sharing.as')}`)
+  await expect(box(page).locator('b')).toHaveText('Murmel')
+  await expect(box(page)).toContainText(say('settings.key.ends', { end: code.slice(-4) }))
+  await expect(box(page).getByText(say('sharing.never'))).toBeVisible()
+  await expect(page.getByText(say('settings.key.none'), { exact: true })).toBeVisible()
+  await expect(page.getByRole('row', { name: new RegExp(`^${say('source.shared')}`) })).toContainText(say('source.working'))
+  await look(app, page, 'sharing-connected')
+
+  // After a restart nothing is asked for again.
+  await app.close()
+  const again = await start(folder)
+  await expect(again.page.getByRole('navigation').getByText('Murmel').first()).toBeVisible()
+  // A key can be entered all the same.
+  await settings(again.page)
+  await again.page.getByRole('button', { name: say('settings.key.enter') }).click()
+  await enterKey(again.page, GOOD_KEY)
+  await expect(again.page.getByText(say('settings.key.saved'))).toBeVisible()
+
+  // spec: TEAM-012.S4 — the owner sees them in the list after opening it again.
+  await press(boss.page, 'sharing.owner.close')
+  await press(boss.page, 'sharing.owner.open')
+  await openOwner(boss.page)
+  await expect(boss.page.getByRole('row', { name: /^Murmel/ })).not.toContainText(say('sharing.owner.never'))
+
+  // spec: TEAM-001.S4, TEAM-012.S6 — neither is on the disk of these apps.
+  const secrets = [OWNER_PASSWORD, code, code.slice(20, 70)]
+  for (const file of [...allFiles(folder), ...allFiles(boss.folder)]) {
+    let text = ''
+    try {
+      text = readFileSync(file, 'latin1')
+    } catch {
+      // Held by the running app: a lock of Chromium.
+      continue
+    }
+    for (const each of secrets) expect(text.includes(each), file).toBe(false)
+  }
+})
+
+test('@spec TEAM-001.S5 TEAM-012.S5 TEAM-003.S4 a blocked code is named in the status bar and the box, and a new one lets in again', async () => {
+  const boss = await owner()
+  const code = await makeCode(boss.page, 'Murmel')
+  const { app, page } = await start()
+  await connect(page)
+  await settings(page)
+  await enterCode(page, code)
+  await expect(box(page).getByText(say('sharing.connected', { name: 'Murmel' }))).toBeVisible()
+
+  await boss.page.getByRole('button', { name: say('sharing.owner.block.for', { name: 'Murmel' }) }).click()
+  const dialog = boss.page.getByRole('dialog', { name: say('sharing.owner.block.for', { name: 'Murmel' }) })
+  await expect(dialog).toContainText(say('sharing.owner.block.text', { name: 'Murmel' }))
+  await dialog.getByRole('button', { name: say('sharing.owner.block'), exact: true }).click()
+  await expect(boss.page.getByRole('row', { name: /^Murmel/ })).toContainText('blocked since')
+  await look(boss.app, boss.page, 'sharing-blocked-owner')
+
+  await page.getByRole('contentinfo').getByRole('button', { name: 'Update' }).click()
+  await expect(page.getByRole('contentinfo')).toContainText(say('status.sources.failing', { names: say('source.shared') }))
+  await expect(box(page).getByRole('alert').first()).toContainText(say('sharing.problem.blocked'))
+  await look(app, page, 'sharing-blocked')
+
+  await boss.page.getByRole('button', { name: say('sharing.owner.new.for', { name: 'Murmel' }) }).click()
+  await expect(box(boss.page).locator('.made')).toBeVisible()
+  await press(page, 'settings.key.replace')
+  await enterCode(page, await shownCode(boss.page))
+  await expect(box(page).getByText(say('sharing.connected', { name: 'Murmel' }))).toBeVisible()
+  await expect(page.getByRole('contentinfo')).not.toContainText(say('source.shared'))
+
+  await press(page, 'ownAi.remove')
+  await expect(box(page).getByText(say('sharing.removed'))).toBeVisible()
+  await expect(secret(page, 'sharing.code')).toBeVisible()
+  await expect(page.getByRole('navigation').getByText('Murmel').first()).toBeVisible()
+  await expect(page.getByRole('row', { name: new RegExp(`^${say('source.shared')}`) })).toHaveCount(0)
+})
+
+test('@spec TEAM-012.S6 leaving the page closes the part for the owner', async () => {
+  const { page } = await owner()
+  await page.getByRole('navigation').getByRole('button', { name: say('nav.about') }).click()
+  await settings(page)
+  await expect(box(page).getByRole('button', { name: say('sharing.owner.open') })).toBeVisible()
+  expect(await page.evaluate(() => window.api.setUpTables())).toEqual({ ok: false, reason: 'closed' })
+})
+
+test('@spec NFR-INTL-001.S1 the box in German', async () => {
+  const boss = await owner()
+  await makeCode(boss.page, 'Murmel')
+  await showGerman(boss.page)
+  // A page that is loaded anew has left the part for the owner as well.
+  await expect.poll(() => boss.page.evaluate(() => window.api.setUpTables())).toEqual({ ok: false, reason: 'closed' })
+  const german = (key: string) => TEXTS.de[key]!
+  await boss.page.getByRole('button', { name: 'Einstellungen' }).click()
+  const box = boss.page.getByRole('region', { name: german('sharing.title') })
+  await box.getByRole('button', { name: german('sharing.owner.open') }).click()
+  await boss.page.getByLabel(german('sharing.owner.login'), { exact: true }).fill(OWNER_LOGIN)
+  await box.getByRole('button', { name: german('sharing.owner.submit'), exact: true }).click()
+  await expect(box.getByRole('row', { name: /^Murmel/ })).toContainText(german('sharing.owner.active'))
+  const folder = process.env.LTP_SHOTS
+  if (!folder) return
+  for (const [width, height] of [[960, 600], [1366, 768]] as const) {
+    await resize(boss.app, width, height)
+    await box.screenshot({ path: `${folder}/sharing-de-${width}.png` })
+  }
+})

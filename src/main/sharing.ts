@@ -145,13 +145,12 @@ export function createSharing({ store, codes, connect, clock, version, adopt, ch
 
   async function pageOf(db: Connection): Promise<OwnerPage> {
     const meta = await readMeta(db)
-    if (meta === null) return { tables: 'none', people: [], players: [], me: null }
+    if (meta === null) return { tables: 'none', people: [], players: [] }
     if (meta.version > STEPS.length) throw new NewerDatabase(meta.version)
-    if (meta.version < STEPS.length) return { tables: 'old', people: [], players: [], me: null }
+    if (meta.version < STEPS.length) return { tables: 'old', people: [], players: [] }
     const known = await people(db)
-    const ours = await ownPlayers()
-    const players = ours.filter(({ id }) => !known.some(({ player }) => player === id)).map(({ id, name }) => ({ id, name }))
-    return { tables: 'ready', people: known, players, me: ours.find(({ me }) => me)?.id ?? null }
+    const players = (await ownPlayers()).filter(({ id }) => !known.some(({ player }) => player === id)).map(({ id, name }) => ({ id, name }))
+    return { tables: 'ready', people: known, players }
   }
 
   const ownerFault = (error: unknown): OwnerProblem => {

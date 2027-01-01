@@ -491,6 +491,8 @@
   "settings.key.title": "Riot-Schlüssel",
   "settings.key.current": "Verwendeter Schlüssel",
   "settings.key.ends": "endet auf {{end}}",
+  "settings.key.none": "keiner",
+  "settings.key.enter": "Schlüssel eingeben",
   "settings.key.replace": "Ersetzen",
   "settings.key.cancel": "Abbrechen",
   "settings.key.saved": "Der neue Schlüssel funktioniert und ist gespeichert.",
