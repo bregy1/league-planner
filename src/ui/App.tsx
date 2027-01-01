@@ -7,6 +7,7 @@ import { FIRST_BLIND_VIEW } from './blind'
 import { TeamTabs } from './comparison/Tabs'
 import { FIRST_COUNTER_VIEW } from './counters'
 import { CrashNotice } from './CrashNotice'
+import type { Place } from './docs/Tutorial'
 import { FIRST_POOL_VIEW } from './MyChampions'
 import type { OpensChampions } from './PageBar'
 import { BlindPick } from './pages/BlindPick'
@@ -15,7 +16,8 @@ import { CounterPick } from './pages/CounterPick'
 import { DataProblem } from './pages/DataProblem'
 import { Facts } from './pages/Facts'
 import { Labels } from './pages/Labels'
-import { Maths } from './pages/Maths'
+import { About } from './pages/About'
+import { Docs } from './pages/Docs'
 import { Matches } from './pages/Matches'
 import { Overview } from './pages/Overview'
 import { Pool } from './pages/Pool'
@@ -27,7 +29,7 @@ import { Setup } from './pages/Setup'
 import { Synergies } from './pages/Synergies'
 import { Teams } from './pages/Teams'
 import { Strengths } from './pages/Strengths'
-import { Shell, TEAM_PAGES, type Area, type Page, type SoloPage } from './Shell'
+import { areaOf, Shell, TEAM_PAGES, type Area, type Page, type SoloPage } from './Shell'
 import { Unsaved } from './Unsaved'
 import { FIRST_TEAM_VIEW, isProfile } from './teams'
 import { useEntries } from './useEntries'
@@ -67,6 +69,8 @@ export function App() {
   /** What the settings are to show when an entry of the status bar opened them. spec: SET-003.S2, SET-005.S5 */
   const [settingsAt, setSettingsAt] = useState<SettingsPlace | null>(null)
   const onArrived = useCallback(() => setSettingsAt(null), [])
+  /** The tutorial about the key is in the place of the settings. spec: SET-032.S6 */
+  const [whyKey, setWhyKey] = useState(false)
   /** The place in the sidebar for the accounts of an open profile (SCOUT-037.S1). */
   const [profileAccounts, setProfileAccounts] = useState<HTMLDivElement | null>(null)
   const [highlighted, setHighlighted] = useState<string | null>(null)
@@ -88,12 +92,11 @@ export function App() {
   }, [highlighted])
 
   /** Opens a page as it was left there: by a button inside another page, or by the switch of the areas. */
-  function go(next: Page) {
+  function go(next: Page, of = areaOf(next, area)) {
     openPage(next)
     if (next !== page) setRestored(null)
     // The settings belong to both areas.
     if (next === 'settings') return
-    const of = TEAM_PAGES.some((each) => each === next) ? 'team' : 'solo'
     setArea(of)
     setLast((before) => ({ ...before, [of]: next }))
   }
@@ -101,12 +104,13 @@ export function App() {
   function choose(next: Page) {
     if (next !== opened?.from) wayBack.forget()
     setOpened(null)
-    if (TEAM_PAGES.some((each) => each === next)) setTeamView((now) => ({ ...now, tab: null, fixture: null }))
+    setWhyKey(false)
+    if (next !== 'settings' && areaOf(next, area) === 'team') setTeamView((now) => ({ ...now, tab: null, fixture: null }))
     go(next)
   }
 
   // spec: SET-015 — what is in front of the player.
-  const teamPage = TEAM_PAGES.find((each) => each === page)
+  const teamPage = area === 'team' ? TEAM_PAGES.find((each) => each === page) : undefined
   let screen: Screen | undefined
   if (state?.kind === 'dataProblem') screen = 'dataProblem'
   else if (state?.keyEnd === null) screen = 'setup'
@@ -148,6 +152,13 @@ export function App() {
       go(next)
     },
   }
+  /** spec: SET-032.S2 — from a tutorial to what it is about. */
+  function openPlace(place: Place) {
+    if (place === 'teams') return choose('teams')
+    choose('settings')
+    setSettingsAt(place)
+  }
+  const docs = <Docs status={status} sync={sync} locale={locale} folder={storage.folder} onOpen={openPlace} />
   /** A page that opens champions. It stays behind the open one. */
   const withChampions = (own: SoloPage, content: (onChampion: OpensChampions['onChampion']) => ReactNode) =>
     (page === own || opened?.from === own) && (
@@ -181,7 +192,7 @@ export function App() {
       live={<LiveEntry live={live} current={liveOpen} onOpen={openLive} locale={locale} />}
       onPage={choose}
       area={area}
-      onArea={(next) => go(last[next])}
+      onArea={(next) => go(last[next], next)}
       status={status}
       fetching={fetching}
       onSources={() => {
@@ -264,7 +275,8 @@ export function App() {
           {teamPage === 'facts' && <Facts {...forTeams} onSettings={() => go('settings')} />}
           {teamPage === 'matches' && <Matches {...forTeams} />}
           {teamPage === 'labels' && <Labels {...forTeams} />}
-          {teamPage === 'maths' && <Maths {...forTeams} />}
+          {teamPage === 'docs' && docs}
+          {teamPage === 'about' && <About onOpen={choose} />}
           {teamPage === 'synergies' && (
             <Synergies
               {...forTeams}
@@ -273,10 +285,14 @@ export function App() {
           )}
         </TeamTabs>
       )}
+      {!teamPage && page === 'docs' && docs}
+      {!teamPage && page === 'about' && <About onOpen={choose} />}
       {page === 'settings' && (
         <Settings
           {...{ keyEnd, keyRejected, alwaysAskKey, storage, update, aiWriting, locale, onArrived }}
           at={settingsAt}
+          why={whyKey}
+          onWhy={setWhyKey}
           sources={status.sources}
           restored={restored?.from === 'settings' ? restored.kept : null}
           backup={ready.backup}

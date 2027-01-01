@@ -120,7 +120,8 @@ test('@spec SCOUT-052.S1 SCOUT-052.S3 profiles below the row of players', async 
   await shot(page, 'sticky-strengths-1366')
 
   // The pages that have a head only keep it below the row.
-  await openTeamPage(page, 'Maths')
+  await openTeamPage(page, 'Docs')
+  await page.getByRole('group', { name: say('docs.topics') }).getByRole('button', { name: say('maths.topic.pool'), exact: true }).click()
   await scrollDown(page)
   await atTop(page, '.tabRow', '.bar')
   await stop()

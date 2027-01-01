@@ -33,6 +33,8 @@ Dark theme. Source: Claude's mockup, approved by the boss on 2026-12-27; ground 
 | Champion pool | `#a78bfa` / `#2f2558` | Violet, close to the tables of own champions |
 | Counter pick | `#f0914d` / `#472a12` | Orange, close to the matchups |
 | Reality check | `#a9d15e` / `#2d3b13` | Lime, because it is not about champions |
+| Docs | `#d9c58f` / `#423719` | Sand, the colour the maths had; symbol: an open book |
+| About | `#9fd0b5` / `#1d3a2d` | Sage; symbol: an "i" in a circle |
 | All pages of Team | `#e07fd3` / `#4a2045` | Pink, as the accent of Team |
 | Settings | `#a9b2bf` / `#2b323d` | Grey |
 

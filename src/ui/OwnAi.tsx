@@ -37,7 +37,9 @@ export function OwnAiSettings() {
 
   return (
     <section className="panel ownAi" aria-label={t('ownAi.title')}>
-      <h2>{t('ownAi.title')}</h2>
+      <h2 tabIndex={-1} className="toView">
+        {t('ownAi.title')}
+      </h2>
       <p className="hint">{t('ownAi.what')}</p>
       {stored && (
         <Connected

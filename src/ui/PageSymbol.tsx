@@ -70,8 +70,16 @@ const DRAWN: Record<Page, ReactNode> = {
       <circle cx="6.5" cy="6.5" r="1.5" fill="currentColor" />
     </>
   ),
-  // A sum sign.
-  maths: <path d="M15.5 6V3.5h-11L11 10l-6.5 6.5h11V14" strokeWidth="2" />,
+  // An open book.
+  docs: <path d="M10 5.2C8.5 3.9 6 3.4 2.5 3.8v11.4c3.5-.4 6 0 7.5 1.4 1.5-1.4 4-1.8 7.5-1.4V3.8c-3.5-.4-6 .1-7.5 1.4zM10 5.2v11.4" />,
+  // An "i" in a circle.
+  about: (
+    <>
+      <circle cx="10" cy="10" r="7.5" />
+      <path d="M10 9.5V14" strokeWidth="2.2" />
+      <circle cx="10" cy="6.3" r="1.2" fill="currentColor" stroke="none" />
+    </>
+  ),
   // Three sliders.
   settings: (
     <>
