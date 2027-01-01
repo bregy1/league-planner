@@ -218,7 +218,7 @@ test('@spec NFR-PRIV-001.S1 SET-002.S3 the app contacts only Riot and Data Drago
   expect([...started.contacted].sort()).toEqual(['ddragon.leagueoflegends.com:443', 'euw1.api.riotgames.com:443'])
 })
 
-test('@spec NFR-PRIV-001.S1 ASK-007.S1 ASK-007.S2 the address of an own AI is asked only on a click, and only that one', async () => {
+test('@spec NFR-PRIV-001.S1 NFR-PRIV-001.S2 ASK-007.S1 ASK-007.S2 the address of an own AI is asked only on a click, and only that one', async () => {
   const started = await launch(folder, riot.url)
   await connect(started.page)
   await started.page.getByRole('button', { name: 'Settings' }).click()

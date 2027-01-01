@@ -35,6 +35,8 @@ By the boss on 2026-12-27: OP.GG and, scraped, other sites. After the test this 
 | Who is strong this patch (added on 2026-12-31 with CR-0061) | OP.GG's own rating of each champion in each role, once per patch; earlier patches are those the app has stored | The part says that it is missing |
 | Live game | Riot live service; players who hide their name stay hidden | The game's own local interface, without ranks (later) |
 | Peak and past ranks (added on 2026-12-31 with CR-0044) | OP.GG, asked with the Riot ID when a profile is opened, at most once in 30 days | What the app has seen itself (STAT-033) |
+| New versions of the app (added on 2026-12-31 with CR-0065) | The releases of the public repository on GitHub, only in the installed app | The app goes on with the version it has |
+| An AI, only with a key of the player (added on 2026-12-31 with CR-0060) | The address the player enters, only on a click | Copy and paste |
 | Lead at 15 minutes in the lane (added on 2026-12-31 with ADR-0011) | metabot.gg, read from its pages | The lane part says that it is missing |
 | Names, pictures | Riot Data Dragon | Stored copy |
 | What a champion can do (added on 2026-12-29 with CR-0019, A-121) | Community Dragon, a public copy of the files of Riot's client: no key, one champion per second, once for each patch that is newer than the list that comes with the app (A-138) | Last stored values; without any, no plan and no "what a team brings", and the page says so |

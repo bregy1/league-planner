@@ -26,7 +26,13 @@
 
 ## MODIFIED
 
-None.
+### NFR-PRIV-001 Only known sources are contacted
+- **Status:** approved · **Priority:** MVP · **Since:** CR-0001
+- **Requirement:** THE SYSTEM SHALL contact only the outside sources listed in ADR-0003.
+- **Rationale:** Constitution: local first, no tracking, no analytics. Two addresses were added on 2026-12-31: GitHub for new versions (SET-024), and the AI the player has entered themself (ASK-007).
+- **Scenarios:**
+  - **S1** Given a full run of all automated tests of the app, when its internet requests are listed, then every address belongs to a source in ADR-0003.
+  - **S2** Given an own AI is entered, when the app is used without choosing "Check and save" or "Ask my AI", then its address is never contacted.
 
 ## REMOVED
 
