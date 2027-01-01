@@ -36,27 +36,30 @@ interface Parts {
   clock: Clock
 }
 
-/** A game that counts here. Without a pair it is still to be gone through. */
-type Placed = Game & { role: Role; pair: MeasuredPair | undefined }
+/** A game that counts here. One that is not ready is still to be gone through. */
+interface Placed {
+  game: Game & { role: Role }
+  ready: boolean
+}
 type Compared = LaneGame & Pick<MeasuredPair, 'number' | 'opponentNumber' | 'side'> & Pick<Game, 'matchId' | 'startedAt'>
 
-const isReady = (game: Placed): game is Placed & { pair: MeasuredPair } => game.pair !== undefined
-const toCompared = ({ win, seconds, champion, opponent, gold, matchId, startedAt, pair }: Placed & { pair: MeasuredPair }): Compared => ({
-  ...{ win, seconds, champion, gold, matchId, startedAt },
-  opponent: opponent!,
-  ...pair,
-})
 const rolesOf = (games: Placed[]): RoleGames[] =>
-  ROLES.map((role) => ({ role, games: games.filter((game) => game.role === role).length })).filter(({ games }) => games > 0)
+  ROLES.map((role) => ({ role, games: games.filter(({ game }) => game.role === role).length })).filter(({ games }) => games > 0)
 
 export function createStrengths({ store, riot, killLoad, select, clock }: Parts) {
   /** Those with a role and a lane opponent, as both were before. spec: STAT-039.S5 */
   async function placed(games: Game[]): Promise<Placed[]> {
     const withRole = games.filter((game): game is Game & { role: Role } => game.role !== null && game.opponent !== null)
-    const measured = await store.strengths.measured(withRole.map(({ id }) => id))
-    return withRole.flatMap((game) => {
-      const pair = measured.get(game.id)
-      return pair === null ? [] : [{ ...game, pair }]
+    const comparable = await store.strengths.comparable(withRole.map(({ id }) => id))
+    return withRole.flatMap((game) => (comparable.get(game.id) === false ? [] : [{ game, ready: comparable.has(game.id) }]))
+  }
+  /** Those of which the numbers are there. Only asked for the games that are shown, because there are many numbers. */
+  async function comparedOf(games: Placed[]): Promise<Compared[]> {
+    const ready = games.filter(({ ready }) => ready).map(({ game }) => game)
+    const pairs = await store.strengths.pairs(ready.map(({ id }) => id))
+    return ready.flatMap(({ id, win, seconds, champion, opponent, gold, matchId, startedAt }) => {
+      const pair = pairs.get(id)
+      return pair ? [{ win, seconds, champion, opponent: opponent!, gold, matchId, startedAt, ...pair }] : []
     })
   }
 
@@ -65,17 +68,17 @@ export function createStrengths({ store, riot, killLoad, select, clock }: Parts)
     const found = await select({ ...filters, role: null, queue: null }, of)
     if (found.kind === 'empty') return { ...found, roles: [], byQueue: countQueues([]) }
     const all = await placed(found.games)
-    const inQueue = filters.queue === null ? all : all.filter(({ queue }) => queue === filters.queue)
+    const inQueue = filters.queue === null ? all : all.filter(({ game }) => game.queue === filters.queue)
     const roles = rolesOf(inQueue)
     const mostOf = (some: RoleGames[]) => some.toSorted((a, b) => b.games - a.games)[0]?.role
     const role = filters.role ?? mostOf(roles) ?? mostOf(rolesOf(all))
-    const own = inQueue.filter((game) => game.role === role)
-    const choices = { roles, byQueue: countQueues(all.filter((game) => game.role === role)) }
+    const own = inQueue.filter(({ game }) => game.role === role)
+    const choices = { roles, byQueue: countQueues(all.flatMap(({ game }) => (game.role === role ? [game] : []))) }
     if (role === undefined || own.length === 0) {
       const matches = found.games.some((game) => (filters.queue === null || game.queue === filters.queue) && (filters.role === null || game.role === filters.role))
       return { kind: 'empty' as const, reason: matches ? ('noOpponent' as const) : ('filtered' as const), ...choices }
     }
-    return { kind: 'games' as const, accounts: found.scope.accounts, role, ...choices, games: own, ready: own.filter(isReady).map(toCompared) }
+    return { kind: 'games' as const, accounts: found.scope.accounts, role, ...choices, games: own.map(({ game }) => game), ready: await comparedOf(own) }
   }
 
   /** `open`: games of the last year whose kills Riot may still have. spec: STAT-044.S6, STAT-044.S7 */
@@ -164,7 +167,7 @@ export function createStrengths({ store, riot, killLoad, select, clock }: Parts)
       for (const role of ROLES) {
         const member = playerOfRole(members, role, new Set(lineup))
         const games = member ? await placed(inRole(member, role)) : []
-        const ready = games.filter(isReady).map(toCompared)
+        const ready = await comparedOf(games)
         waiting += games.length - ready.length
         rows.push(teamRowOf(role, member ? { id: member.player.id, name: member.player.name } : null, ready))
       }

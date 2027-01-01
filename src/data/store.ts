@@ -396,6 +396,8 @@ export function openStore(file: string, migrationsFolder: string, mayCreate = tr
     sqlite = new Database(file)
     sqlite.pragma('journal_mode = WAL')
     sqlite.pragma('foreign_keys = ON')
+    // In KB. With the 2 MB of SQLite the players of 5,000 matches are read from the disk again for every page. spec: NFR-PERF-001
+    sqlite.pragma('cache_size = -32000')
     const before = Number(sqlite.pragma('user_version', { simple: true }))
     // 0 is a file that was just created.
     if (before > 0 && before < version) keepCopy(sqlite, file)

@@ -52,9 +52,12 @@ const RIOT_PAGE = 'https://developer.riotgames.com/'
 const SOURCE_PAGES = { opgg: 'https://op.gg/', lolalytics: 'https://lolalytics.com/' }
 const APP_ORIGIN = 'app://planner'
 const HOUR = 60 * 60 * 1000
-/** So many stored matches are read at once for their damage, with a pause after each step. */
-const DAMAGE_STEP = 10
-const DAMAGE_PAUSE = 100
+/**
+ * So many stored matches are read at once for what is counted from them, with a pause after each step. Few, because the app
+ * answers nothing in the meantime, and now and then a step also has to move what was written into the data file. spec: NFR-PERF-001
+ */
+const DAMAGE_STEP = 5
+const DAMAGE_PAUSE = 50
 const UI_FOLDER = join(app.getAppPath(), 'out', 'ui')
 
 // Tests put a stand-in for Riot here. Only this PC is allowed, so the key can never be led elsewhere.

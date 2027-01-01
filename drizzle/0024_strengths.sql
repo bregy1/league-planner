@@ -11,9 +11,10 @@ CREATE TABLE `match_kills` (
 --> statement-breakpoint
 CREATE UNIQUE INDEX `match_kills_match_id_unique` ON `match_kills` (`match_id`);--> statement-breakpoint
 CREATE TABLE `match_measure` (
-	`id` text PRIMARY KEY NOT NULL,
+	`match_id` text NOT NULL,
+	`number` integer NOT NULL,
 	`updated_at` integer NOT NULL,
-	`opponent_id` text NOT NULL,
+	`opponent_number` integer NOT NULL,
 	`lane_won` real,
 	`early_takedowns` real,
 	`cs_10` real,
@@ -24,7 +25,8 @@ CREATE TABLE `match_measure` (
 	`wards_cleared` real,
 	`deaths` real,
 	`kill_share` real,
-	FOREIGN KEY (`id`) REFERENCES `match_player`(`id`) ON UPDATE no action ON DELETE no action
+	PRIMARY KEY(`match_id`, `number`),
+	FOREIGN KEY (`match_id`) REFERENCES `match`(`id`) ON UPDATE no action ON DELETE no action
 );
 --> statement-breakpoint
 ALTER TABLE `match` ADD `measured` integer DEFAULT false NOT NULL;

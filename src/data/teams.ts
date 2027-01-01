@@ -113,7 +113,7 @@ export function createTeamStore(db: Db, changed: () => void, season: () => numbe
       tx.delete(matchCourse).where(eq(matchCourse.matchId, matchId)).run()
       tx.delete(matchKills).where(eq(matchKills.matchId, matchId)).run()
       tx.delete(matchRaw).where(eq(matchRaw.matchId, matchId)).run()
-      tx.delete(matchMeasure).where(inArray(matchMeasure.id, tx.select({ id: matchPlayer.id }).from(matchPlayer).where(eq(matchPlayer.matchId, matchId)))).run()
+      tx.delete(matchMeasure).where(eq(matchMeasure.matchId, matchId)).run()
       tx.delete(matchPlayer).where(eq(matchPlayer.matchId, matchId)).run()
       tx.delete(match).where(eq(match.id, matchId)).run()
     }

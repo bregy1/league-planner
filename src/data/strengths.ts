@@ -36,10 +36,12 @@ export type KillsOfMatch =
 
 export interface StrengthStore {
   /**
-   * By the ID of the game. Null: it does not count here, because Riot names no lane opponent. A game that is missing is still
-   * to be gone through.
+   * By the ID of the game, whether it can be compared. False: it does not count here, because Riot names no lane opponent. A
+   * game that is missing is still to be gone through.
    */
-  measured(gameIds: string[]): Promise<Map<string, MeasuredPair | null>>
+  comparable(gameIds: string[]): Promise<Map<string, boolean>>
+  /** The numbers of those that can be compared. */
+  pairs(gameIds: string[]): Promise<Map<string, MeasuredPair>>
   /** By the ID of the match in this database. None is left out. */
   kills(matchIds: string[]): Promise<Map<string, KillsOfMatch>>
   /** spec: STAT-044.S6 — the player asks for the kills of these matches. */
@@ -109,15 +111,18 @@ const among = (ids: string[]) => sql`(select value from json_each(${JSON.stringi
 /** `write` runs a change that touches no games of Riot. `givenUp`: what is not measured by now will not be. */
 export function createStrengthStore(db: Db, write: (change: () => void) => void, givenUp: () => boolean): StrengthStore & StrengthWriter {
   /** A game never changes once it is measured, so it is read once. */
-  const measuredGames = new Map<string, MeasuredPair | null>()
+  const knownComparable = new Map<string, boolean>()
+  const knownPairs = new Map<string, MeasuredPair>()
   /** By the ID of the match. What is known never changes either. */
   const knownKills = new Map<string, KillsOfMatch>()
   const theirs = alias(matchMeasure, 'theirs')
-  const opponent = alias(matchPlayer, 'opponent')
-  // The ID comes first: Drizzle takes a joined row whose first column is empty for no row at all.
-  const { updatedAt: _updatedAt, opponentId: _opponentId, ...numbers } = getTableColumns(matchMeasure)
-  const { updatedAt: _theirUpdatedAt, opponentId: _theirOpponentId, ...theirNumbers } = getTableColumns(theirs)
-  const withoutId = ({ id: _, ...measured }: Measured & { id: string }): Measured => measured
+  const numbersIn = (table: typeof matchMeasure | typeof theirs) => {
+    const { matchId: _matchId, number: _number, updatedAt: _updatedAt, opponentNumber: _opponentNumber, ...numbers } = getTableColumns(table)
+    return numbers
+  }
+  const NUMBERS = Object.keys(numbersIn(matchMeasure)) as (keyof Measured)[]
+  const measuredFrom = (row: (number | null)[], from: number) => Object.fromEntries(NUMBERS.map((name, i) => [name, row[from + i]!])) as unknown as Measured
+  const ofPlayer = and(eq(matchMeasure.matchId, matchPlayer.matchId), eq(matchMeasure.number, matchPlayer.number))
 
   const idOf = (tx: Tx | Db, riotId: string) => tx.select({ id: match.id }).from(match).where(eq(match.riotId, riotId)).get()?.id
 
@@ -137,57 +142,80 @@ export function createStrengthStore(db: Db, write: (change: () => void) => void,
   function killRows(matchIds: string[]) {
     if (matchIds.length === 0) return []
     return db
-      .select({
-        ...{ id: match.id, riotId: match.riotId, state: matchKills.state, early: matchKills.early },
-        course: sql<number>`${matchCourse.body} is not null`,
-        tries: matchCourse.tries,
-      })
+      .select({ id: match.id, riotId: match.riotId, state: matchKills.state, early: matchKills.early })
       .from(match)
       .leftJoin(matchKills, eq(matchKills.matchId, match.id))
-      .leftJoin(matchCourse, eq(matchCourse.matchId, match.id))
       .where(inArray(match.id, among(matchIds)))
       .all()
+  }
+  /** Courses are large and lie all over the data file, so only those that say something are looked at. */
+  function courseRows(matchIds: string[]) {
+    if (matchIds.length === 0) return new Map<string, { stored: number; tries: number }>()
+    const rows = db
+      .select({ id: matchCourse.matchId, stored: sql<number>`${matchCourse.body} is not null`, tries: matchCourse.tries })
+      .from(matchCourse)
+      .where(inArray(matchCourse.matchId, among(matchIds)))
+      .all()
+    return new Map(rows.map((row) => [row.id, row]))
   }
   const noteCourse: StrengthWriter['noteCourse'] = (tx, matchId, kills, at) => keep(tx, matchId, kills ? earlyOf(tx, matchId, kills) : null, null, at)
 
   return {
-    async measured(gameIds) {
-      const missing = gameIds.filter((id) => !measuredGames.has(id))
+    async comparable(gameIds) {
+      const missing = gameIds.filter((id) => !knownComparable.has(id))
       if (missing.length > 0) {
-        const rows = db
-          .select({
-            ...{ id: matchPlayer.id, number: matchPlayer.number, side: matchPlayer.side, opponentNumber: opponent.number },
-            mine: numbers,
-            theirs: theirNumbers,
-          })
+        const rows = db.select({ id: matchPlayer.id }).from(matchPlayer).innerJoin(matchMeasure, ofPlayer).where(inArray(matchPlayer.id, among(missing))).all()
+        for (const { id } of rows) knownComparable.set(id, true)
+        // Of nearly all games the numbers are there, so only the others are asked whether anybody has looked at them.
+        const without = missing.filter((id) => !knownComparable.has(id))
+        const looked = db
+          .select({ id: matchPlayer.id })
           .from(matchPlayer)
           .innerJoin(match, eq(match.id, matchPlayer.matchId))
-          .leftJoin(matchMeasure, eq(matchMeasure.id, matchPlayer.id))
-          .leftJoin(theirs, eq(theirs.id, matchMeasure.opponentId))
-          .leftJoin(opponent, eq(opponent.id, matchMeasure.opponentId))
-          .where(and(inArray(matchPlayer.id, among(missing)), eq(match.measured, true)))
+          .where(and(inArray(matchPlayer.id, among(without)), eq(match.measured, true)))
           .all()
-        for (const { id, mine, theirs, opponentNumber, ...row } of rows) {
-          measuredGames.set(id, mine && theirs && opponentNumber !== null ? { ...row, opponentNumber, mine: withoutId(mine), theirs: withoutId(theirs) } : null)
-        }
+        for (const { id } of looked) knownComparable.set(id, false)
       }
       return new Map(
         gameIds.flatMap((id) => {
-          const pair = measuredGames.get(id)
-          return pair !== undefined ? [[id, pair] as const] : givenUp() ? [[id, null] as const] : []
+          const known = knownComparable.get(id)
+          return known !== undefined ? [[id, known] as const] : givenUp() ? [[id, false] as const] : []
         }),
       )
     },
+    async pairs(gameIds) {
+      const missing = gameIds.filter((id) => !knownPairs.has(id))
+      if (missing.length > 0) {
+        // Without the mapping of Drizzle, which takes as long as the reading with so many numbers.
+        const rows = db
+          .select({
+            ...{ id: matchPlayer.id, number: matchPlayer.number, side: matchPlayer.side, opponentNumber: matchMeasure.opponentNumber },
+            mine: numbersIn(matchMeasure),
+            theirs: numbersIn(theirs),
+          })
+          .from(matchPlayer)
+          .innerJoin(matchMeasure, ofPlayer)
+          .innerJoin(theirs, and(eq(theirs.matchId, matchMeasure.matchId), eq(theirs.number, matchMeasure.opponentNumber)))
+          .where(inArray(matchPlayer.id, among(missing)))
+          .values() as [id: string, number: number, side: number, opponentNumber: number, ...numbers: (number | null)[]][]
+        for (const [id, number, side, opponentNumber, ...numbers] of rows) {
+          knownPairs.set(id, { number, side, opponentNumber, mine: measuredFrom(numbers, 0), theirs: measuredFrom(numbers, NUMBERS.length) })
+        }
+      }
+      return new Map(gameIds.flatMap((id) => (knownPairs.has(id) ? [[id, knownPairs.get(id)!] as const] : [])))
+    },
     async kills(matchIds) {
       const found = new Map<string, KillsOfMatch>()
-      for (const row of killRows(matchIds.filter((id) => !knownKills.has(id)))) {
-        const { id, riotId, state, early, course, tries } = row
+      const rows = killRows(matchIds.filter((id) => !knownKills.has(id)))
+      const courses = courseRows(rows.flatMap(({ id, state }) => (state === null ? [id] : [])))
+      for (const { id, riotId, state, early } of rows) {
+        const course = courses.get(id)
         if (state === 'known') knownKills.set(id, { state, early: early ?? [] })
         else if (state === 'wanted' || state === 'open') found.set(id, { state, riotId })
         // When the app gave up on the stored ones, Riot can still be asked.
-        else if (state === null && course) found.set(id, givenUp() ? { state: 'open', riotId } : { state: 'unread' })
+        else if (course?.stored) found.set(id, givenUp() ? { state: 'open', riotId } : { state: 'unread' })
         // spec: STAT-044.S7 — Riot was asked for its course often enough.
-        else found.set(id, state === 'gone' || (tries ?? 0) >= MAX_TRIES ? { state: 'gone' } : { state: 'open', riotId })
+        else found.set(id, state === 'gone' || (course?.tries ?? 0) >= MAX_TRIES ? { state: 'gone' } : { state: 'open', riotId })
       }
       for (const id of matchIds) if (knownKills.has(id)) found.set(id, knownKills.get(id)!)
       return found
@@ -261,7 +289,7 @@ export function createStrengthStore(db: Db, write: (change: () => void) => void,
       if (!read.success) return
       const sent = new Map(read.data.info.participants.map((player) => [player.participantId, player]))
       const players = tx
-        .select({ id: matchPlayer.id, number: matchPlayer.number, side: matchPlayer.side, role: matchPlayer.role })
+        .select({ number: matchPlayer.number, side: matchPlayer.side, role: matchPlayer.role })
         .from(matchPlayer)
         .innerJoin(match, eq(match.id, matchPlayer.matchId))
         .where(and(eq(matchPlayer.matchId, matchId), counted))
@@ -273,8 +301,8 @@ export function createStrengthStore(db: Db, write: (change: () => void) => void,
         const [first, second] = [sent.get(one.number), sent.get(two.number)]
         if (!first || !second) return []
         return [
-          { id: one.id, opponentId: two.id, ...numbersOf(first), updatedAt: at },
-          { id: two.id, opponentId: one.id, ...numbersOf(second), updatedAt: at },
+          { matchId, number: one.number, opponentNumber: two.number, ...numbersOf(first), updatedAt: at },
+          { matchId, number: two.number, opponentNumber: one.number, ...numbersOf(second), updatedAt: at },
         ]
       })
       if (rows.length > 0) tx.insert(matchMeasure).values(rows).onConflictDoNothing().run()

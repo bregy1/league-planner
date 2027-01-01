@@ -628,28 +628,34 @@ export const laneStat = sqliteTable(
 )
 
 /**
- * spec: STAT-039, STAT-040 — what Riot's answer says of the players who had a lane opponent in a counted game. The ID is the
- * one of the player in `match_player`. A number that Riot did not send is empty, and never 0.
+ * spec: STAT-039, STAT-040 — what Riot's answer says of the players who had a lane opponent in a counted game. A number that
+ * Riot did not send is empty, and never 0. The key has the ten players of a match side by side: with a random ID each of them
+ * would change another part of the data file, and filling the table would hold up the app (NFR-PERF-001).
  */
-export const matchMeasure = sqliteTable('match_measure', {
-  id: text('id')
-    .primaryKey()
-    .references(() => matchPlayer.id),
-  updatedAt: integer('updated_at').notNull(),
-  /** In the same table. */
-  opponentId: text('opponent_id').notNull(),
-  /** 1 or 0, Riot's own mark. */
-  laneWon: real('lane_won'),
-  earlyTakedowns: real('early_takedowns'),
-  cs10: real('cs_10'),
-  soloKills: real('solo_kills'),
-  cs: real('cs'),
-  vision: real('vision'),
-  controlWards: real('control_wards'),
-  wardsCleared: real('wards_cleared'),
-  deaths: real('deaths'),
-  killShare: real('kill_share'),
-})
+export const matchMeasure = sqliteTable(
+  'match_measure',
+  {
+    matchId: text('match_id')
+      .notNull()
+      .references(() => match.id),
+    /** Riot's number of the player, as in `match_player`. */
+    number: integer('number').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+    opponentNumber: integer('opponent_number').notNull(),
+    /** 1 or 0, Riot's own mark. */
+    laneWon: real('lane_won'),
+    earlyTakedowns: real('early_takedowns'),
+    cs10: real('cs_10'),
+    soloKills: real('solo_kills'),
+    cs: real('cs'),
+    vision: real('vision'),
+    controlWards: real('control_wards'),
+    wardsCleared: real('wards_cleared'),
+    deaths: real('deaths'),
+    killShare: real('kill_share'),
+  },
+  (t) => [primaryKey({ columns: [t.matchId, t.number] })],
+)
 
 /** spec: STAT-044 — what is known of the early deaths of a match. Without a row nobody has looked yet. */
 export const matchKills = sqliteTable('match_kills', {

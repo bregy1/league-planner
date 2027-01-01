@@ -243,7 +243,7 @@ describe('the measures of a match', () => {
     await world.service.loadNormals(null)
     await world.idle()
     expect(read('select id from match')).toHaveLength(4)
-    expect(read('select id from match_measure')).toHaveLength(20)
+    expect(read('select number from match_measure')).toHaveLength(20)
     expect(read('select id from match where not measured')).toEqual([])
   })
 
@@ -291,9 +291,9 @@ describe('the measures of a match', () => {
   it('go together with the matches of a team', async () => {
     play(world.riot.player('Ann'), 3, { minutes: 30 })
     const { id } = await team([member('Ann')])
-    expect(read('select id from match_measure')).toHaveLength(30)
+    expect(read('select number from match_measure')).toHaveLength(30)
     await teamService().removeTeam(id)
-    expect([read('select id from match'), read('select id from match_measure'), read('select id from match_kills')]).toEqual([[], [], []])
+    expect([read('select id from match'), read('select number from match_measure'), read('select id from match_kills')]).toEqual([[], [], []])
   })
 })
 

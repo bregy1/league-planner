@@ -171,6 +171,9 @@
   "strengths.killed.offer": "About {{minutes}} min, once. Riot keeps the course of a game for a year.",
   "strengths.killed.waiting": "other games come first",
   "strengths.killed.never_one": "{{n}} game has no usable course.",
+  "strengths.killed.never_other": "{{n}} games have no usable course.",
+  "strengths.killed.unread_one": "Still counting {{n}} stored game.",
+  "strengths.killed.unread_other": "Still counting {{n}} stored games.",
   "strengths.team": "Strengths of the team",
   "strengths.team.rival": "Everyone against their own lane opponents, this season",
   "strengths.team.player": "Player",
@@ -183,8 +186,5 @@
   "strengths.team.missing_other": "{{n}} games missing",
   "strengths.team.nothing": "nothing stands out",
   "strengths.team.notMeasured": "Not measured as {{role}}",
-  "strengths.team.key": "· not measured in this role",
-  "strengths.killed.never_other": "{{n}} games have no usable course.",
-  "strengths.killed.unread_one": "Still counting {{n}} stored game.",
-  "strengths.killed.unread_other": "Still counting {{n}} stored games."
+  "strengths.team.key": "· not measured in this role"
 }

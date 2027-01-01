@@ -94,7 +94,7 @@
   "strengths.call.deaths": "Tode: {{gap}} mehr pro Spiel als {{them}}",
   "strengths.call.killShare": "KP tief: {{mine}}, {{them}} {{theirs}}",
   "strengths.call.rate": "{{name}} pro Minute: schlechter als {{them}}",
-  "strengths.measure": "Wert",
+  "strengths.measure": "Messwert",
   "strengths.scale.behind": "zurück",
   "strengths.scale.even": "ausgeglichen",
   "strengths.scale.ahead": "voraus",
@@ -171,6 +171,9 @@
   "strengths.killed.offer": "Etwa {{minutes}} min, einmalig. Riot behält den Verlauf eines Spiels ein Jahr lang.",
   "strengths.killed.waiting": "andere Spiele kommen zuerst",
   "strengths.killed.never_one": "{{n}} Spiel hat keinen brauchbaren Verlauf.",
+  "strengths.killed.never_other": "{{n}} Spiele haben keinen brauchbaren Verlauf.",
+  "strengths.killed.unread_one": "{{n}} gespeichertes Spiel wird noch ausgezählt.",
+  "strengths.killed.unread_other": "{{n}} gespeicherte Spiele werden noch ausgezählt.",
   "strengths.team": "Stärken des Teams",
   "strengths.team.rival": "Alle gegen ihre eigenen Lane-Gegner, diese Saison",
   "strengths.team.player": "Spieler",
@@ -183,8 +186,5 @@
   "strengths.team.missing_other": "{{n}} Spiele fehlen",
   "strengths.team.nothing": "nichts sticht heraus",
   "strengths.team.notMeasured": "Als {{role}} nicht gemessen",
-  "strengths.team.key": "· in dieser Rolle nicht gemessen",
-  "strengths.killed.never_other": "{{n}} Spiele haben keinen brauchbaren Verlauf.",
-  "strengths.killed.unread_one": "{{n}} gespeichertes Spiel wird noch ausgezählt.",
-  "strengths.killed.unread_other": "{{n}} gespeicherte Spiele werden noch ausgezählt."
+  "strengths.team.key": "· in dieser Rolle nicht gemessen"
 }

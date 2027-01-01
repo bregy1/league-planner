@@ -3,7 +3,7 @@ import { openStore } from '../../src/data/store'
 import type { Role } from '../../src/core/match'
 import { connect, dataFile, launch, newFolder, startFakeRiot } from './helpers'
 import { seed, seedPublic } from './seed'
-import { champions, openTeamPage, seedKits, seedTeams, type SeedTeam } from './teamSeed'
+import { champions, openTeamPage, say, seedKits, seedTeams, type SeedTeam } from './teamSeed'
 
 /** Pairs of the champions the own team plays, with the general strength of each. */
 async function seedPairNumbers(folder: string) {
@@ -89,7 +89,7 @@ const TEAMS: SeedTeam[] = [
 
 /** spec: SCOUT — from a click in the area Team until the page has followed: its pages, a player, a highlight, and everything in a draft. */
 function measureTeam(page: Page) {
-  return page.evaluate(async () => {
+  return page.evaluate(async (ownTeam) => {
     const main = () => document.querySelector('main')!
     const button = (text: string) => [...document.querySelectorAll<HTMLButtonElement>('nav button')].find((each) => each.textContent === text)!
     const measured: Record<string, number[]> = {}
@@ -126,6 +126,18 @@ function measureTeam(page: Page) {
       await time('players', () => part(0).click(), () => main().querySelector('.ov-use'))
       await time('player', () => main().querySelector<HTMLButtonElement>('.ov-use')!.click(), () => main().querySelector('.pl-head'))
     }
+    // spec: SCOUT-050 — the table of a whole team, opened, and of the next ones: a season of five players, and all own accounts.
+    button('Teams').click()
+    await time('Teams', () => {}, () => main().querySelector('.teams-card'))
+    const team = (name: string) => [...main().querySelectorAll<HTMLButtonElement>('.teams-list button')].find((each) => each.textContent!.includes(name))!
+    const open = () => main().querySelector('.teams-open > header')!.textContent!
+    await time('team', () => team('Bergwoelfe').click(), () => open().includes('Bergwoelfe'))
+    const rows = () => main().querySelector('.squad tbody')?.textContent
+    await time('strengths of the team', () => main().querySelector<HTMLButtonElement>('.teams-open > header button[aria-expanded]')!.click(), rows)
+    for (const name of ['Alpenfalken', 'Gratlaeufer', ownTeam, 'Alpenfalken']) {
+      const before = rows()
+      await time('strengths of the team', () => team(name).click(), () => rows() && rows() !== before)
+    }
     button('Matches').click()
     await time('Matches', () => {}, () => main().querySelector('article.match'))
     await time('match', () => main().querySelector<HTMLButtonElement>('article.match .end button')!.click(), () => main().querySelector('.stage'))
@@ -161,7 +173,7 @@ function measureTeam(page: Page) {
       await time('question', () => one().click(), () => one().getAttribute('aria-expanded') === 'true')
     }
     return measured
-  })
+  }, say('teams.own'))
 }
 
 // One after the other in one process, because both use the same data and measure.
@@ -169,13 +181,23 @@ test.describe.configure({ mode: 'default' })
 let riot: Awaited<ReturnType<typeof startFakeRiot>>
 let folder: string
 
+/** What the page Strengths compares. The averages differ from role to role, by queue and over time, so that every change can be seen. */
+const measuresOf = (game: number) =>
+  Array.from({ length: 10 }, (_, i) => {
+    const some = ((game * 7 + i * 13) % 11) + (i < 5 ? (game % 4) + (game % 5 ? 0 : 2) + Math.floor(game / 500) : 0)
+    return {
+      ...{ totalMinionsKilled: 140 + 6 * some, visionScore: 15 + some, deaths: some % 8 },
+      challenges: { laneMinionsFirst10Minutes: 55 + 2 * some, soloKills: some % 3, takedownsFirstXMinutes: some % 5, controlWardsPlaced: some % 4, wardTakedowns: some % 6, killParticipation: some / 30 },
+    }
+  })
+
 test.beforeAll(async () => {
   test.setTimeout(120_000)
   riot = await startFakeRiot()
   folder = newFolder()
   const players = ['A', 'B', 'C'].map((name) => riot.player(name))
   const ids = Array.from({ length: 5_000 }, (_, i) =>
-    riot.play([players[i % 3]!], { startedAt: Date.now() - (5_000 - i) * 3_600_000, win: i % 7 < 3 + (i % 3), queue: i % 5 ? 420 : 440, role: ['TOP', 'MIDDLE', 'UTILITY'][i % 4] ?? '' }),
+    riot.play([players[i % 3]!], { startedAt: Date.now() - (5_000 - i) * 3_600_000, win: i % 7 < 3 + (i % 3), queue: i % 5 ? 420 : 440, role: ['TOP', 'MIDDLE', 'UTILITY'][i % 4] ?? '', more: measuresOf(i) }),
   )
   const first = await launch(folder, riot.url)
   await connect(first.page)
@@ -415,8 +437,21 @@ test('@spec NFR-PERF-001.S1 NFR-PERF-001.S2 the pages about both teams and every
   await stop()
 })
 
-test('@spec NFR-PERF-001.S1 SCOUT-037 the profile of a player with 5,000 matches and one of their champions open within 200 ms', async () => {
+test('@spec NFR-PERF-001.S1 SCOUT-037 STAT-039 after a start Strengths, the profile of a player with 5,000 matches and one of their champions open within 200 ms', async () => {
   const { page, stop } = await start()
+  // The very first page after the start: nothing of it was read before.
+  const first = await page.evaluate(async () => {
+    const start = performance.now()
+    ;[...document.querySelectorAll<HTMLButtonElement>('nav button')].find((each) => each.textContent === 'Strengths')!.click()
+    while (!document.querySelector('main .measures tbody')?.textContent) {
+      if (performance.now() - start > 5_000) throw new Error('Strengths did not open')
+      await new Promise(requestAnimationFrame)
+    }
+    await new Promise((end) => requestAnimationFrame(() => setTimeout(end)))
+    return performance.now() - start
+  })
+  console.log(`strengths after a start, ms: ${Math.round(first)}`)
+  expect.soft(first).toBeLessThan(200)
   await page.getByRole('button', { name: 'Team', exact: true }).click()
   await expect(page.locator('.teams-card').first()).toBeVisible()
   const times = await page.evaluate(async () => {
