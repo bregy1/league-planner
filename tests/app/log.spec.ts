@@ -113,7 +113,7 @@ test('@spec SET-016.S2 after a crash of the page the next start says so until it
   const third = await start()
   await catchClipboard(third.app)
   await resize(third.app, 960, 600)
-  await showGerman(third.app, third.page)
+  await showGerman(third.page)
   await expect(notice(third.page, TEXTS.de['crash.title'])).toBeVisible()
   expect(await cutOff(third.page)).toEqual([])
   await shoot(third.app, third.page, 'crash-notice-de')
@@ -253,7 +253,7 @@ test('@spec SET-017.S1 SET-017.S2 SET-017.S3 "Copy for an AI" puts one text into
 
   // With a source that fails: its reason is the longest text in the table of sources.
   await resize(app, 960, 600)
-  await showGerman(app, page)
+  await showGerman(page)
   await page.getByRole('contentinfo').getByRole('button', { name: TEXTS.de['nav.settings']!, exact: true }).click()
   await expect(page.getByRole('button', { name: TEXTS.de['settings.log.copy']!, exact: true })).toBeVisible()
   await shoot(app, page, 'settings-log-de')

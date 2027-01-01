@@ -100,7 +100,7 @@ test('@spec ACC-016.S1 ACC-016.S2 ACC-016.S7 an own account: copy its links, in 
   expect(await used()).toEqual([
     'copy https://op.gg/summoners/euw/Birke-EUW\nhttps://www.leagueofgraphs.com/summoner/euw/Birke-EUW\nhttps://porofessor.gg/live/euw/Birke-EUW',
   ])
-  await showGerman(app, page)
+  await showGerman(page)
   await page.getByRole('button', { name: 'Menü für Birke', exact: true }).click()
   await shoot(app, page, 'sidebar-menu-de')
   expect(await cutOff(page)).toEqual([])

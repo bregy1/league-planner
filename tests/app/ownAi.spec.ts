@@ -238,7 +238,7 @@ test('@spec ASK-007.S1 ASK-007.S2 ASK-007.S3 ASK-007.S4 ASK-007.S5 ASK-007.S6 an
   await expect(own).not.toContainText('7f3a')
   expect(files()).toEqual([])
 
-  await showGerman(app, page)
+  await showGerman(page)
   await page.getByRole('contentinfo').getByRole('button', { name: TEXTS.de['nav.settings'] }).click()
   await page.getByRole('region', { name: TEXTS.de['ownAi.title'] }).scrollIntoViewIfNeeded()
   await look(app, page, 'own-ai-de')
@@ -356,7 +356,7 @@ test('@spec ASK-008.S1 ASK-008.S2 ASK-008.S3 ASK-008.S4 ASK-008.S5 ASK-008.S6 th
   await expect(main.locator('.ask-head')).toContainText('big-model')
   expect(ai.prompts()).toHaveLength(before)
 
-  await showGerman(app, page)
+  await showGerman(page)
   const de = TEXTS.de
   await page.getByRole('group', { name: de['nav.area'] }).getByRole('button', { name: de['nav.team'], exact: true }).click()
   await page.getByRole('navigation', { name: de['nav.label'] }).getByRole('button', { name: de['nav.facts'], exact: true }).click()
@@ -441,7 +441,7 @@ test('@spec ASK-008.S7 a change of the folder and a restart say first that the a
   await page.getByRole('button', { name: say('ask.new'), exact: true }).click()
   await mine(page).click()
   await expect(main.locator('.ask-writing')).toBeVisible()
-  await showGerman(app, page)
+  await showGerman(page)
   const de = TEXTS.de
   await bar.getByRole('button', { name: de['update.restart'], exact: true }).click()
   const german = page.getByRole('dialog', { name: /^Neustart/ })

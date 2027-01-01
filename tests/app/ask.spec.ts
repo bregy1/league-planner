@@ -213,7 +213,7 @@ test('@spec ASK-001.S6 ASK-002.S1 ASK-002.S2 ASK-002.S3 ASK-003.S2 ASK-003.S3 AS
   await again.page.getByRole('button', { name: say('ask.fresh.new'), exact: true }).click()
   await expect(again.page.getByRole('textbox', { name: say('ask.own') })).toHaveValue('How do we play into Granitkopf?')
 
-  await showGerman(again.app, again.page)
+  await showGerman(again.page)
   const de = TEXTS.de
   await again.page.getByRole('group', { name: de['nav.area'] }).getByRole('button', { name: de['nav.team'], exact: true }).click()
   await again.page.getByRole('navigation', { name: de['nav.label'] }).getByRole('button', { name: de['nav.facts'], exact: true }).click()

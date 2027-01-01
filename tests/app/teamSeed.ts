@@ -2,7 +2,6 @@
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { build, type Plugin } from 'vite'
 import type { Question } from '../../src/core/draft'
 import type { RegionId } from '../../src/core/regions'
 import { addDays, dayOf, type TeamKind } from '../../src/core/team'
@@ -15,7 +14,7 @@ import { kits } from '../fakeSources'
 import { connect, dataFile, GOOD_KEY, launch, newFolder, startFakeRiot } from './helpers'
 
 const textsOf = (language: string) =>
-  Object.assign({}, ...['', '.teams', '.comparison', '.draft', '.analysis', '.labels', '.live', '.lanes', '.maths', '.ask', '.synergies', '.profile', '.strengths'].map((area) => JSON.parse(readFileSync(`src/ui/i18n/${language}${area}.json`, 'utf8')) as object)) as Record<string, string>
+  Object.assign({}, ...['', '.teams', '.comparison', '.draft', '.analysis', '.reality', '.labels', '.live', '.lanes', '.maths', '.ask', '.synergies', '.profile', '.strengths'].map((area) => JSON.parse(readFileSync(`src/ui/i18n/${language}${area}.json`, 'utf8')) as object)) as Record<string, string>
 export const TEXTS = { en: textsOf('en'), de: textsOf('de') }
 /** A text of the app as the screen shows it, taken from its text files, so that a better wording breaks no test. */
 export function say(key: string, values: Record<string, string | number> = {}): string {
@@ -367,33 +366,9 @@ export function cutOff(page: Page) {
   })
 }
 
-/**
- * The app has no switch for its language yet. So the screens are built a second time with the German files in the place
- * of the English ones, and the running app is given those.
- */
-export async function showGerman(app: ElectronApplication, page: Page) {
-  const out = join(newFolder(), 'ui-de')
-  const german: Plugin = {
-    name: 'german-texts',
-    enforce: 'pre',
-    resolveId(source, importer) {
-      const file = /^\.\/en((\.\w+)?\.json)$/.exec(source)
-      return file ? this.resolve(`./de${file[1]}`, importer, { skipSelf: true }) : null
-    },
-  }
-  await build({ configFile: 'vite.ui.config.ts', logLevel: 'warn', plugins: [german], build: { outDir: out, emptyOutDir: true } })
-  await app.evaluate(({ protocol }, folder) => {
-    const { readFileSync } = process.getBuiltinModule('fs')
-    const types: Record<string, string> = { html: 'text/html', js: 'text/javascript', css: 'text/css', woff2: 'font/woff2', woff: 'font/woff' }
-    // One white pixel instead of the champion pictures, which the replaced handler would have served.
-    const pixel = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
-    protocol.unhandle('app')
-    protocol.handle('app', (request) => {
-      const path = new URL(request.url).pathname
-      if (/^\/(portrait|artwork|icon)\//.test(path)) return new Response(Buffer.from(pixel, 'base64'), { headers: { 'content-type': 'image/png' } })
-      return new Response(readFileSync(folder + path), { headers: { 'content-type': types[path.split('.').pop()!] ?? 'application/octet-stream' } })
-    })
-  }, out)
+/** Chooses German as the settings do, and loads the page anew, so that the test begins at its start. */
+export async function showGerman(page: Page) {
+  await page.evaluate(() => window.api.setLanguage('de'))
   await page.reload()
   await page.locator('#root > *').first().waitFor()
 }

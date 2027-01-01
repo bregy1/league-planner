@@ -87,13 +87,14 @@ interface EntryProps {
 /** At the top of the sidebar of the area Team. spec: MATCH-013.S1, MATCH-013.S4 */
 export function LiveEntry({ live: { fixture, game, close }, current, onOpen }: EntryProps) {
   const { t, i18n } = useTranslation()
-  const [said, say] = useState('')
+  /** The match that was closed, named when it is shown, so that it follows the language (SET-025.S2). */
+  const [closed, setClosed] = useState<{ fixture: Fixture; done: boolean }>()
   const shown = fixture?.games.find((each) => each.number === game)
   const progress = shown && draftProgress(shown)
   return (
     <div className="live" role="group" aria-label={t('live.match')}>
       <span className="said" role="status">
-        {said}
+        {closed && (closed.done ? t('live.gone', { name: matchName(t, i18n.language, closed.fixture) }) : t('matches.problem.failed'))}
       </span>
       {fixture && shown && (
         <>
@@ -114,7 +115,7 @@ export function LiveEntry({ live: { fixture, game, close }, current, onOpen }: E
             onClick={({ currentTarget }) => {
               // This button goes with the entry, so the keyboard goes to the switch of the areas above it.
               currentTarget.closest('.side')?.querySelector<HTMLElement>('.areas [aria-pressed=true]')?.focus()
-              void close().then((done) => say(done ? t('live.gone', { name: matchName(t, i18n.language, fixture) }) : t('matches.problem.failed')))
+              void close().then((done) => setClosed({ fixture, done }))
             }}
           >
             ×

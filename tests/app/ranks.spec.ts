@@ -183,7 +183,7 @@ test('@spec STAT-033.S2 STAT-033.S3 STAT-033.S4 STAT-033.S5 STAT-033.S6 STAT-030
   // In German.
   running = await launch(folder, riot.url)
   ;({ app, page } = running)
-  await showGerman(app, page)
+  await showGerman(page)
   const de = TEXTS.de
   await page.getByRole('navigation', { name: de['nav.label'] }).getByRole('button', { name: de['nav.overview'], exact: true }).click()
   await expect(page.getByRole('main')).toContainText(de['seen.since']!.replace('{{date}}', ''))

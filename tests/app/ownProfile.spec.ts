@@ -181,7 +181,7 @@ test('@spec STAT-037.S1 STAT-037.S2 STAT-037.S3 STAT-037.S4 STAT-037.S5 STAT-037
   await expect(head.locator('strong')).toHaveText('Birke')
   await side(page).getByRole('button', { name: say('account.all') }).click()
 
-  await showGerman(app, page)
+  await showGerman(page)
   await expect(page.locator('.profileName')).toContainText(TEXTS.de['profile.combined']!)
   await fits(app, page, 'several-de')
   await page.locator('.highestRanks').getByRole('button', { name: 'Birke', exact: true }).click()

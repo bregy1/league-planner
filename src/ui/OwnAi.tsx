@@ -1,4 +1,5 @@
 import { useId, useState, type FormEvent } from 'react'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { ADDRESSES, checkAddress, isOpenRouter, makerOf, MAKERS, type OwnAi, type OwnAiResult } from '../core/ownAi'
 import { Choice } from './Choice'
@@ -9,25 +10,28 @@ type Refused = Extract<OwnAiResult, { ok: false }>
 export const OWN_TEXTS = ['address', 'notHttps', 'noKey', 'noList', 'notStored', 'timeout'] as const
 const isOwn = (reason: Refused['reason']): reason is (typeof OWN_TEXTS)[number] => OWN_TEXTS.some((each) => each === reason)
 
+/** What is said stays on the page, so it is put into words when it is shown. spec: SET-025.S2 */
+type Said = ((t: TFunction) => string) | null
+
 /** The section "Own AI" of SCR-settings. spec: ASK-007 */
 export function OwnAiSettings() {
   const { t } = useTranslation()
   const [version, setVersion] = useState(0)
   const stored = useAnswer(() => window.api.getOwnAi(), [version])
   const [isReplacing, setIsReplacing] = useState(false)
-  const [said, setSaid] = useState('')
-  const [problem, setProblem] = useState('')
+  const [said, setSaid] = useState<Said>(null)
+  const [problem, setProblem] = useState<Said>(null)
   const reload = () => setVersion((now) => now + 1)
 
-  function say(text: string, failed = '') {
-    setSaid(text)
-    setProblem(failed)
+  function say(text: Said, failed: Said = null) {
+    setSaid(() => text)
+    setProblem(() => failed)
   }
 
   /** Ready or removed is only said when it is true. spec: ASK-007.S3, ASK-007.S5 */
-  async function change(action: Promise<boolean>, done: string, failed: string) {
+  async function change(action: Promise<boolean>, done: Said, failed: Said) {
     if (await action.catch(() => false)) say(done)
-    else say('', failed)
+    else say(null, failed)
     reload()
   }
 
@@ -39,14 +43,14 @@ export function OwnAiSettings() {
         <Connected
           ai={stored}
           isReplacing={isReplacing}
-          onModel={(model) => void change(window.api.chooseModel(model), t('ownAi.ready', { model }), t('ownAi.problem.notStored'))}
+          onModel={(model) => void change(window.api.chooseModel(model), (t) => t('ownAi.ready', { model }), (t) => t('ownAi.problem.notStored'))}
           onReplace={() => {
-            say('')
+            say(null)
             setIsReplacing(true)
           }}
           onRemove={() => {
             setIsReplacing(false)
-            void change(window.api.removeOwnAi(), t('ownAi.removed'), t('ownAi.notRemoved'))
+            void change(window.api.removeOwnAi(), (t) => t('ownAi.removed'), (t) => t('ownAi.notRemoved'))
           }}
         />
       )}
@@ -55,16 +59,16 @@ export function OwnAiSettings() {
           start={stored?.address ?? ADDRESSES.claude}
           onSaved={(needsModel) => {
             setIsReplacing(false)
-            say(t(needsModel ? 'ownAi.saved.model' : 'ownAi.saved'))
+            say((t) => t(needsModel ? 'ownAi.saved.model' : 'ownAi.saved'))
             reload()
           }}
           onCancel={isReplacing ? () => setIsReplacing(false) : null}
         />
       )}
-      <p role="status">{said}</p>
+      <p role="status">{said?.(t)}</p>
       {problem && (
         <p className="error" role="alert">
-          {problem}
+          {problem(t)}
         </p>
       )}
     </section>

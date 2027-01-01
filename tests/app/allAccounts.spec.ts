@@ -163,7 +163,7 @@ test('@spec STAT-038.S1 STAT-038.S2 STAT-038.S3 STAT-038.S4 STAT-038.S5 STAT-038
   await expect(matrix(page).locator('thead th')).toHaveText(['Champion', 'Rowan'])
   await side(page).getByRole('button', { name: say('account.all') }).click()
 
-  await showGerman(app, page)
+  await showGerman(page)
   await page.getByRole('button', { name: TEXTS.de['profile.accounts']!, exact: true }).click()
   await expect(page.locator('.sideBySide tfoot')).toBeVisible()
   await fits(app, page, 'accounts-de')

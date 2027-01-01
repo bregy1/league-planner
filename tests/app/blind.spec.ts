@@ -286,7 +286,7 @@ test('@spec CNTR-018.S4 without a connection the page says so and shows what is 
   await expect(row(page, 'Zed').locator('.verdict')).toHaveText('not loaded')
   await shoot(app, page, 'blind-offline-en')
   await fits(page)
-  await showGerman(app, page)
+  await showGerman(page)
   await page.getByRole('navigation').getByRole('button', { name: 'Blind Pick', exact: true }).click()
   await page.getByRole('button', { name: 'Allgemein', exact: true }).click()
   await expect(page.locator('.laneLoad')).toContainText('6 von 15 geladen', { timeout: 30_000 })
@@ -326,7 +326,7 @@ test('@spec CNTR-017.S8 CNTR-017.S9 with no champion of mine in the lane my pool
 
 test('@spec CNTR-017.S1 CNTR-017.S2 CNTR-017.S5 German, with four picks, fits both window sizes', async () => {
   const { app, page } = await open()
-  await showGerman(app, page)
+  await showGerman(page)
   await page.getByRole('navigation').getByRole('button', { name: 'Blind Pick', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Blind Pick' })).toBeVisible()
   await shoot(app, page, 'blind-de')
@@ -393,7 +393,7 @@ test('@spec POOL-012.S3 what I am bad at is never the named one nor behind it, a
   await expect(page.locator('.blindList tbody tr.best')).toHaveCount(0)
   await expect(page.locator('.blindList .held')).toHaveCount(3)
   await shoot(app, page, 'blind-only-bad-en')
-  await showGerman(app, page)
+  await showGerman(page)
   await page.getByRole('navigation').getByRole('button', { name: TEXTS.de['nav.blind']!, exact: true }).click()
   await expect(page.locator('.blindList .held').first()).toHaveText('Liegt mir nicht')
   await fits(page)

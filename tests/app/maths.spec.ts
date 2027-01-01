@@ -87,7 +87,7 @@ test('@spec SET-018 SET-019 nothing is cut off in either size and either languag
   const { app, page } = await open()
   for (const language of ['en', 'de'] as const) {
     if (language === 'de') {
-      await showGerman(app, page)
+      await showGerman(page)
       await page.getByRole('group', { name: TEXTS.de['nav.area']! }).getByRole('button', { name: 'Team', exact: true }).click()
       await page.getByRole('navigation').getByRole('button', { name: TEXTS.de['nav.maths']!, exact: true }).click()
     }

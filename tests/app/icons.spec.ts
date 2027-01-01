@@ -42,7 +42,7 @@ test('@spec STAT-031.S1 STAT-031.S2 STAT-031.S5 STAT-028.S1 the icons on the car
   expect(await cutOff(page)).toEqual([])
   await shoot(app, page, 'icons-profile')
 
-  await showGerman(app, page)
+  await showGerman(page)
   await page.getByRole('button', { name: TEXTS.de['area.team'] ?? 'Team', exact: true }).click()
   await page.getByRole('navigation').getByRole('button', { name: 'Teams', exact: true }).click()
   await page.getByRole('region', { name: TEXTS.de['teams.ours'] }).getByRole('button').first().click()

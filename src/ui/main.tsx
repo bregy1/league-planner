@@ -31,9 +31,15 @@ const report = (error: unknown, fatal = false) => {
 addEventListener('error', ({ error }) => report(error))
 addEventListener('unhandledrejection', ({ reason }) => report(reason))
 
-const i18n = await startI18n()
-document.title = i18n.t('app.name')
-document.documentElement.lang = i18n.language
+// Asked before anything is drawn, so that no text shows in another language first. spec: SET-025.S3
+const i18n = await startI18n(await window.api.getLanguage())
+/** The title of the window, and the language a screen reader speaks. */
+function named() {
+  document.title = i18n.t('app.name')
+  document.documentElement.lang = i18n.language
+}
+named()
+i18n.on('languageChanged', named)
 
 createRoot(document.getElementById('root')!, {
   // Nothing catches it, so React takes the whole page away: the page has crashed. spec: SET-016

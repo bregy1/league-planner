@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useCopied } from '../useCopied'
 import { useTranslation } from 'react-i18next'
-import type { AppState, SourceStatus, UpdateState } from '../../core/types'
+import { LANGUAGES, type AppState, type Language, type SourceStatus, type UpdateState } from '../../core/types'
 import { DataPlace } from '../DataPlace'
 import { KeyForm } from '../KeyForm'
 import { OwnAiSettings } from '../OwnAi'
@@ -24,9 +24,9 @@ interface Props {
   locale: string
 }
 
-/** SCR-settings. spec: SET-002, SET-005, SET-006, SET-009, SET-014, SET-017, SET-022, SET-024, ASK-007 */
+/** SCR-settings. spec: SET-002, SET-005, SET-006, SET-009, SET-014, SET-017, SET-022, SET-024, ASK-007, SET-025 */
 export function Settings({ keyEnd, keyRejected, sources, storage, update, aiWriting, locale }: Props) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [copied, copy] = useCopied()
   const [mode, setMode] = useState<'view' | 'replace' | 'saved'>('view')
   const { sorted, by } = useSorting({
@@ -36,6 +36,11 @@ export function Settings({ keyEnd, keyRejected, sources, storage, update, aiWrit
     error: ({ lastErrorAt }) => lastErrorAt,
     reason: ({ lastError }) => lastError && t(`problem.${lastError}`),
   })
+  /** The texts follow at once; the choice is kept for the next start. spec: SET-025.S2 */
+  function choose(language: Language) {
+    void i18n.changeLanguage(language)
+    void window.api.setLanguage(language)
+  }
   const time = (at: number | null) => (at === null ? t('source.none') : dateTime(locale, at))
   return (
     <>
@@ -44,6 +49,17 @@ export function Settings({ keyEnd, keyRejected, sources, storage, update, aiWrit
           <PageName page="settings" />
         </div>
       </header>
+      <section className="panel">
+        <h2>{t('settings.language.title')}</h2>
+        <div className="toggle" role="group" aria-label={t('settings.language.title')}>
+          {LANGUAGES.map((language) => (
+            // Each one in its own language. spec: SET-025.S6
+            <button key={language} type="button" lang={language} aria-pressed={i18n.language === language} onClick={() => choose(language)}>
+              {t(`language.${language}`)}
+            </button>
+          ))}
+        </div>
+      </section>
       <section className="panel">
         <h2>{t('settings.key.title')}</h2>
         <div className="row">

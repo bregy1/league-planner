@@ -69,7 +69,7 @@ test('@spec STAT-030.S1 STAT-030.S2 STAT-030.S3 STAT-030.S4 STAT-030.S5 STAT-030
   await expect(past(page)).toContainText('Solo, final rank')
   await expect(past(page).getByRole('listitem')).toHaveCount(9)
   await queueTab(page, 'All').click()
-  await showGerman(app, page)
+  await showGerman(page)
   await fits(app, page, 'past-de')
 
   // Nobody is asked twice.

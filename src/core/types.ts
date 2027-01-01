@@ -703,6 +703,10 @@ export const ENOUGH = 1_000
 export const TIE = 2
 export const MATCHUP_NOTE_LENGTH = 500
 
+/** spec: SET-025 */
+export const LANGUAGES = ['en', 'de'] as const
+export type Language = (typeof LANGUAGES)[number]
+
 /** The pages, as the log names them. spec: SET-015 */
 export const SCREENS = [
   'setup', 'dataProblem', 'overview', 'strengths', 'champion', 'pool', 'counter', 'blind', 'reality',
@@ -715,6 +719,9 @@ export type PageWish = { kind: 'lane'; role: Role } | { kind: 'pairs'; lane: Lan
 
 export interface Api {
   getState(): Promise<AppState>
+  /** The language of all texts, which is known before any data is open. spec: SET-025 */
+  getLanguage(): Promise<Language>
+  setLanguage(language: Language): Promise<void>
   submitKey(input: string): Promise<KeyResult>
   openRiotPage(): Promise<void>
   /** The role is not used: this page does not show it (STAT-007.S5). `of`: the profile of this player instead of the own accounts. */

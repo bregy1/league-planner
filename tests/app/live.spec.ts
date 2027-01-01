@@ -249,7 +249,7 @@ test('@spec MATCH-013.S1 fits both sizes in both languages, also a low window wi
     await fits('en-faceoff')
   }
 
-  await showGerman(app, page)
+  await showGerman(page)
   const de = TEXTS.de
   const teamArea = page.getByRole('group', { name: de['nav.area'] })
   await teamArea.getByRole('button', { name: de['nav.team'], exact: true }).click()

@@ -1496,7 +1496,7 @@ test('@spec NFR-INTL-001 MATCH-006 DRAFT-012 DRAFT-014 DRAFT-001 everything fits
   for (const language of ['en', 'de'] as const) {
     const texts = TEXTS[language]
     if (language === 'de') {
-      await showGerman(app, page)
+      await showGerman(page)
       await page.locator('[role=group] button', { hasText: /^Team$/ }).first().click()
       await page.locator('nav button', { hasText: texts['nav.matches']! }).click()
       expect(await cutOff(page), 'the list').toEqual([])
@@ -1596,7 +1596,7 @@ test('@spec DRAFT-019.S1 DRAFT-019.S2 DRAFT-019.S3 DRAFT-014.S4 in the first thr
   await expect(page.getByRole('tooltip')).toHaveText(say('advice.kind.op.meaning'))
   await page.mouse.move(0, 0)
   await lookAt(app, page, 'first-ban-en')
-  await showGerman(app, page)
+  await showGerman(page)
   await page.locator('[role=group] button', { hasText: /^Team$/ }).first().click()
   await page.locator('nav button', { hasText: TEXTS.de['nav.matches']! }).click()
   await page.locator('.history .end button').first().click()
@@ -1656,7 +1656,7 @@ test('@spec DRAFT-020.S1 DRAFT-020.S2 DRAFT-020.S4 DRAFT-021.S1 DRAFT-021.S2 DRA
   await expect(listed(page, say('advice.comp'))).toHaveCount(0)
   await lookAt(app, page, 'ban4-nothing-en')
 
-  await showGerman(app, page)
+  await showGerman(page)
   await page.locator('[role=group] button', { hasText: /^Team$/ }).first().click()
   await page.locator('nav button', { hasText: TEXTS.de['nav.matches']! }).click()
   await page.locator('.history .end button').first().click()
@@ -1730,7 +1730,7 @@ test('@spec SYN-010.S4 SYN-011.S1 SYN-011.S2 how a pick goes with ours, and what
     await page.waitForTimeout(200)
     expect(await cutOff(page), `at ${width}`).toEqual([])
   }
-  await showGerman(app, page)
+  await showGerman(page)
   await page.getByRole('group', { name: TEXTS.de['nav.area'] }).getByRole('button', { name: TEXTS.de['nav.team'], exact: true }).click()
   await page.getByRole('navigation', { name: TEXTS.de['nav.label'] }).getByRole('button', { name: TEXTS.de['nav.matches'], exact: true }).click()
   await page.getByRole('main').getByRole('button', { name: new RegExp(`${ENEMY.name}`) }).filter({ hasText: TEXTS.de['matches.continue']! }).first().click()
@@ -1863,7 +1863,7 @@ test('@spec DRAFT-022.S1 DRAFT-022.S3 DRAFT-022.S4 a champion I do not want is n
   await expect(status('Aatrox')).toHaveValue('bad')
   await status('Leona').selectOption({ label: 'Parked' })
   await expect(status('Leona')).toHaveCount(0)
-  await showGerman(app, page)
+  await showGerman(page)
   await page.locator('[role=group] button', { hasText: /^Team$/ }).first().click()
   await page.locator('nav button', { hasText: TEXTS.de['nav.matches']! }).click()
   await page.locator('.history .end button').first().click()
