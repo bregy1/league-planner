@@ -922,6 +922,7 @@ function createStore(sqlite: Database.Database): Store {
           }
         }
         tx.update(account).set({ ...change, ...askAnew(tx, id, change), updatedAt: at }).where(eq(account.id, id)).run()
+        if (change.removedAt) strengths.forgetKills(tx, at)
       })
       // Whose account it is decides which matches are own ones.
       if ('own' in change || 'removedAt' in change) write()

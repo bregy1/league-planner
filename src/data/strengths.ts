@@ -1,5 +1,5 @@
 // What is stored for the comparison with the lane opponents: the measures of both, and the early deaths. spec: STAT-039 to STAT-044
-import { and, desc, eq, getTableColumns, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm'
+import { and, desc, eq, getTableColumns, inArray, isNotNull, isNull, lt, notExists, or, sql } from 'drizzle-orm'
 import type { drizzle } from 'drizzle-orm/better-sqlite3'
 import { alias } from 'drizzle-orm/sqlite-core'
 import { randomUUID } from 'node:crypto'
@@ -9,7 +9,7 @@ import { ROLES, type Course, type Kill } from '../core/match'
 import type { RegionId } from '../core/regions'
 import { earlyDeaths, type EarlyDeath, type Measured } from '../core/strengths'
 import { counted } from './counted'
-import { account, match, matchCourse, matchKills, matchMeasure, matchPlayer } from './schema'
+import { account, match, matchCourse, matchKills, matchMeasure, matchPlayer, teamAccount } from './schema'
 
 type Db = ReturnType<typeof drizzle>
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
@@ -59,6 +59,8 @@ export interface StrengthWriter {
   measure(tx: Tx, matchId: string, raw: unknown, at: number): void
   /** A course that was just loaded. */
   noteCourse(tx: Tx, matchId: string, kills: Kill[] | undefined, at: number): void
+  /** An account was removed: what is still to come and nobody else has is not wanted any more. spec: STAT-044.S8 */
+  forgetKills(tx: Tx, at: number): void
   /** Looks for kills in so many stored courses that nobody has looked at. Returns how many there were. */
   readCourses(limit: number, at: number): number
 }
@@ -241,6 +243,18 @@ export function createStrengthStore(db: Db, write: (change: () => void) => void,
       write(() => db.update(matchKills).set(set).where(and(eq(matchKills.matchId, matchId), eq(matchKills.state, 'wanted'))).run())
     },
 
+    forgetKills(tx, at) {
+      const ofSomebody = tx
+        .select({ id: matchPlayer.matchId })
+        .from(matchPlayer)
+        .innerJoin(account, eq(account.id, matchPlayer.accountId))
+        .leftJoin(teamAccount, eq(teamAccount.accountId, account.id))
+        .where(and(eq(matchPlayer.matchId, matchKills.matchId), or(and(eq(account.own, true), isNull(account.removedAt)), isNotNull(teamAccount.id))))
+      tx.update(matchKills)
+        .set({ state: 'open', updatedAt: at })
+        .where(and(eq(matchKills.state, 'wanted'), notExists(ofSomebody)))
+        .run()
+    },
     measure(tx, matchId, raw, at) {
       const read = answer.safeParse(raw)
       if (!read.success) return

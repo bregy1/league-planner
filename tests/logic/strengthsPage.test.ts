@@ -449,6 +449,32 @@ describe('the kills', () => {
     expect(asked()).toHaveLength(90)
   })
 
+  it('@spec STAT-044.S8 of an account that is removed are not asked for any more, unless another account or a player of a team has the game', async () => {
+    const [rowan, sage, ann] = ['Rowan', 'Sage', 'Ann'].map((name) => world.riot.player(name))
+    const alone = older(rowan!, 90)
+    const together = [sage!, ann!].map((other) => world.riot.play([rowan!, other], { startedAt: world.now() - 90 * DAY, minutes: 30, patch: '15.20', role: 'MIDDLE', more: both() }))
+    await world.add('Rowan#EUW', 'Sage#EUW')
+    const { id } = (await world.store.accounts()).find(({ name }) => name === 'Rowan')!
+    await team([member('Ann')])
+    world.waiting = async () => {
+      if (asked().length < 30) return
+      world.waiting = undefined
+      await world.service.removeAccount(id)
+    }
+    await load()
+    expect(world.waiting).toBeUndefined()
+    const own = alone.filter((id) => asked().includes(id))
+    expect(own.length).toBeGreaterThan(20)
+    expect(own.length).toBeLessThan(90)
+    for (const id of together) expect(asked()).toContain(id)
+    // What is loaded stays, and the rest is only offered when the account comes back.
+    await world.add('Rowan#EUW')
+    const before = asked().length
+    await world.idle()
+    expect(asked()).toHaveLength(before)
+    expect((await page()).kills).toMatchObject({ offer: { games: 90 - own.length }, loading: null })
+  })
+
   it('@spec STAT-044.S6 goes on after a restart', async () => {
     older(world.riot.player('Rowan'), 20)
     await world.add('Rowan#EUW')
