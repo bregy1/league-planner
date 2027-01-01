@@ -451,12 +451,20 @@ dialog h2 {
   height: 28px;
   padding: 4px;
 }
+/* The heading and what marks it. */
+.pageName .named {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
 .pageName h1 {
   font-size: 20px;
   line-height: 1.2;
   color: var(--page);
 }
-.pageName .outer ~ h1 {
+.pageName .outer ~ h1,
+.pageName .outer ~ .named h1 {
   color: var(--ink);
 }
 .top .pageName .outer {

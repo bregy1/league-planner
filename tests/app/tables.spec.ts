@@ -296,8 +296,8 @@ test('@spec SET-013.S1 SET-013.S2 SET-013.S4 the tables of a player and the answ
   expect(await still(page)).toEqual([])
   await shoot('player')
 
-  await openTeamPage(page, 'Matches')
-  await page.getByRole('button', { name: say('matches.open.label', { text: say('matches.continue'), name: 'Alpenfalken' }), exact: true }).click()
+  // spec: DRAFT-023 — the questions stand in the draft preparation.
+  await openAnalysis(page, 'prep', 'Alpenfalken')
   for (const question of ['ban', 'pair', 'counter', 'first', 'lose', 'left'] as const) {
     await ask(page, question).click()
     await expect(answerBox(page)).toHaveCount(1)
