@@ -402,6 +402,17 @@ it('@spec ACC-013.S2 STAT-001.S2 fetches a match of two own accounts once', asyn
   expect((await world.overview()).games).toBe(3)
 })
 
+it('@spec SET-030.S4 after a restart an ended key is known at once, although nothing is due yet', async () => {
+  play(world.riot.player('Rowan'), 3)
+  await world.add('Rowan#EUW')
+  world.riot.keys.delete(KEY)
+  await world.update()
+  const sent = world.riot.requests.length
+  await world.restart()
+  expect((await world.state()).keyRejected).toBe(true)
+  expect(world.riot.requests).toHaveLength(sent + 1)
+})
+
 it('@spec SET-003.S1 SET-003.S2 SET-003.S3 pauses when the key has ended and goes on with a new one', async () => {
   play(world.riot.player('Rowan'), 20)
   world.answered = () => {
@@ -426,8 +437,8 @@ it('@spec SET-003.S1 SET-003.S2 SET-003.S3 pauses when the key has ended and goe
   state = await world.state()
   expect(state.keyRejected).toBe(false)
   expect(state.sync).toMatchObject({ stored: 20, open: 0 })
-  // Five were stored. The sixth was refused, and once more after the restart, which goes on with what is left.
-  expect(world.riot.matchRequests()).toHaveLength(22)
+  // Five were stored, and the sixth was refused. After the restart the first question is about the account.
+  expect(world.riot.matchRequests()).toHaveLength(21)
 })
 
 it('@spec SET-004.S1 a new key keeps accounts and matches', async () => {
