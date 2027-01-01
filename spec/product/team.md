@@ -45,30 +45,33 @@ One online database, which every app reaches by itself. It is a cache: every app
 
 ### TEAM-005 Ask for an update
 - **Status:** draft · **Priority:** MVP · **Since:** —
-- **Requirement:** WHEN somebody without a Riot key opens an account that is missing or outdated, THE SYSTEM SHALL leave one update request for it in the shared database.
-- **Rationale:** The boss, 2026-12-28: loaded on demand, no regular job.
+- **Requirement:** WHEN an account is due for a new look and the app has no Riot key that works, THE SYSTEM SHALL leave one update request for it in the shared database.
+- **Rationale:** The boss, 2027-01-01: refreshed when opened, "op.gg style"; the own accounts and the own team every two hours. Due is what CR-0071 says (ACC-008, SCOUT-008, SCOUT-051), the same with and without a key.
 - **Scenarios:**
-  - **S1** Given last checked more than 24 hours ago, then it is outdated; the page shows what there is and how old it is.
-  - **S2** Given a match of this team today, then an account is outdated after [NEEDS DECISION: how old may it be on a match day? (a) 1 hour (recommended: one small request for each account), (b) 3 hours, (c) no difference].
+  - **S1** Given an account that somebody opens and that was last looked at more than two hours ago, by whomever, then the request is left without a click, and the page shows what there is and how old it is.
+  - **S2** Given another app has looked at it within the two hours, then its result is taken and no request is left.
   - **S3** Given a request is there already, then no second one is made, whoever asks.
+  - **S4** Given "Update" without a key, then everything new in the shared database is taken, and requests are left for the rest.
+  - **S5** Given a request that nobody has answered, then the page says since when it waits.
 
 ### TEAM-006 Load for the others
 - **Status:** draft · **Priority:** MVP · **Since:** —
-- **Requirement:** WHEN an app with a Riot key starts and there are open requests, THE SYSTEM SHALL ask whether to load them, with the number of accounts and the time it will take.
-- **Rationale:** The boss, 2026-12-28.
+- **Requirement:** WHILE an app has a Riot key that works and there are open requests, THE SYSTEM SHALL load them after its own accounts.
+- **Rationale:** The boss, 2027-01-01: by itself, and a question only before big loads.
 - **Scenarios:**
-  - **S1** Given the question, then the answers are all, a selection, or later.
-  - **S2** Given it is running, then it can be paused and cancelled, and goes on where it stopped after a restart; own accounts come first.
+  - **S1** Given requests that take less than five minutes together, then they are loaded in the background without a question.
+  - **S2** Given more than that, such as a player nobody has loaded yet, then the app asks first, with the number of accounts and the time; the answers are all, a selection, or later. After "Later" a button in the status bar brings the question back.
   - **S3** Given two apps with a key, then no account is loaded by both.
-  - **S4** Given an expired key, then the app asks for a new one first.
-  - **S5** Given more than ten requests have gathered while the app is open, then the question comes again, at most once an hour.
+  - **S4** Given it is running, then it can be paused and cancelled, and goes on where it stopped after a restart.
+  - **S5** Given an expired key, then the requests stay for the next app with a key, and the app asks for a new key as always.
+  - **S6** Given the question was answered with "Later", then it comes again at the next start at the earliest.
 
 ### TEAM-007 The same teams and matches for all
 - **Status:** draft · **Priority:** MVP · **Since:** —
 - **Requirement:** THE SYSTEM SHALL keep teams, players, matches, drafts, champion pools, labels and label rules the same in all apps.
 - **Rationale:** The boss, 2026-12-31: "Everyone can edit the list and it is just stored in the central db".
 - **Scenarios:**
-  - **S1** Given two people change the same thing, then the last change counts, and it says who made it and when.
+  - **S1** Given two people change the same thing, then the last change counts, it says who made it and when, and who was overtaken reads it once. One change is one player of a team, one champion of a pool, one label, one rule, or one match.
   - **S2** Given a change without connection, then it is sent later and does not overwrite a newer one.
   - **S3** Given a champion pool, then only its own player can change it, and everybody can see it.
   - **S4** Given something is deleted, then it goes at the others as well and can be brought back for 30 days.
@@ -80,14 +83,15 @@ One online database, which every app reaches by itself. It is a cache: every app
 - **Rationale:** The boss, 2026-12-29: the captain fills in the draft, "and we all can watch it in the tool at live time". All players can add notes.
 - **Scenarios:**
   - **S1** Given somebody sets a match live, then the entry "Live" appears for all, with who writes.
-  - **S2** Given one person writes the draft, then the others only watch until they press "Write myself"; then it is them.
+  - **S2** Given one person writes the draft, then the others only watch until somebody presses "Write myself"; then it is them, also while the first one is offline. What the first one entered meanwhile is kept as a copy and not mixed in.
   - **S3** Given a note from anybody, then it stands there with the name.
   - **S4** Given the connection is gone, then the page says so and keeps what it has.
+  - **S5** Given the match is closed by somebody who watches, then it is closed for them only; when the one who writes ends it, it ends for all.
 
 ### TEAM-009 How it stands
 - **Status:** draft · **Priority:** MVP · **Since:** —
-- **Requirement:** THE SYSTEM SHALL say in the status bar whether the shared database works and when it was last asked, and in the settings how full it is.
-- **Rationale:** SET-005: it is one more source.
+- **Requirement:** THE SYSTEM SHALL treat the shared database as one more source: in the status bar when it does not work (SET-005), and in the settings with the time of the last exchange and how full it is.
+- **Rationale:** SET-005, SET-028.
 - **Scenarios:**
   - **S1** Given 80% of the free storage is used, then the owner reads it at the start, once a week.
   - **S2** Given the free hours of the month are used up, then the page says until when only the own copy is there.
@@ -95,28 +99,46 @@ One online database, which every app reaches by itself. It is a cache: every app
 ### TEAM-010 Delete a person
 - **Status:** draft · **Priority:** MVP · **Since:** —
 - **Requirement:** WHEN the owner deletes an account from the shared database, THE SYSTEM SHALL remove everything that names it there and in all apps.
-- **Rationale:** Riot passes on requests of players to delete their data (ADR-0008).
+- **Rationale:** Riot passes on requests of players to delete their data (ADR-0008). The boss, 2027-01-01: done by the owner with the own login.
 - **Scenarios:**
-  - **S1** Given the confirmation, then it names the account and says that this cannot be undone.
-  - **S2** Given matches with other people we know, then the matches stay, without the name of the deleted one.
+  - **S1** Given the settings on the PC of the owner, then the login of the owner is typed in for this once, and is neither stored nor written into the log.
+  - **S2** Given the confirmation, then it names the account and says that this cannot be undone, and that an app that never starts again keeps its copy.
+  - **S3** Given matches with other people we know, then the matches stay, without the name of the deleted one.
+  - **S4** Given the account is deleted, then no app loads it again: it stands in a list that holds no name.
 
-## Needed from the boss before anything is built
+### TEAM-011 When the apps exchange
+- **Status:** draft · **Priority:** MVP · **Since:** —
+- **Requirement:** WHILE the app is in front, THE SYSTEM SHALL exchange with the shared database at the start, after it has loaded something, with "Update", and ten minutes after the last time.
+- **Rationale:** The boss, 2027-01-01. The database sleeps when nobody asks, and the free plan has 400 hours a month at the smallest size.
+- **Scenarios:**
+  - **S1** Given the app is in the background or minimised, then it does not ask; back in front it asks when ten minutes have passed.
+  - **S2** Given an exchange is running, then the quiet sign of SET-028 says so.
+  - **S3** Given a live draft is open, then TEAM-008 holds and not the ten minutes.
+  - **S4** Given a fault, then the next try waits longer each time, up to ten minutes, and "Update" asks at once.
 
-1. An account at Neon: opened by the boss on 2026-12-31.
-2. To try with it: a login that can read, add and change but not delete (**tried on 2026-12-31, works**, ADR-0014); how many hours five apps use; and what Riot says about a shared database.
-3. OP.GG's answer whether friends may use the interface, and an installer (`features.md`, slice 7).
+## Decided by the boss on 2027-01-01
 
-## To settle before it is built
+Refreshed by use (CR-0071) · exchange by itself, with a quiet sign · the draft is written by whoever takes over · a pool is changed only by its player · loading for others without a question when it is short · a person is deleted by the owner with the own login · the personal Riot key is requested and waited for; until then each friend may use an own development key (ADR-0003).
 
-Preview: `spec/design/mockups/sharing.html` (2026-12-31, not seen by the boss yet). Drawing it showed what the requirements above leave open.
+## Still needed
 
-1. **No codes any more** (ADR-0014): the preview still shows them.
-2. **How often the apps exchange** is not said (TEAM-004). It decides how many of the free hours are used, because the database sleeps when nobody asks. Proposal: at the start, after loading, with "Update", every 10 minutes while the app is in front, and every 2 seconds only during a live draft. The free plan has 100 hours of the size 1. Since 2026-12-31 the project is held at the smallest size (0.25), so they last 400 hours a month, more than 13 a day.
-3. **What one change is** (TEAM-007.S1): proposal: one player of a team, one entry of a pool, one label of a champion, one rule, one match. Who changed something without connection and was overtaken reads it once.
-4. **Two people write a live draft** when the first one loses the connection and somebody takes over (TEAM-008). Proposal: the draft of whoever took over counts, the other one is kept as a copy. Closing a live match closes it for the person who does it; only the one who writes ends it for all.
-5. **Deleting a person** (TEAM-010): the next load would bring the account back, the list of deleted things has to be emptied of it as well, and an app that never starts again keeps its copy. Proposal: the shared database keeps a list of accounts that nobody loads any more, and the page says what it cannot reach.
-6. **"Update" without a Riot key** (TEAM-005): proposal: it takes what is new in the shared database and leaves requests for the rest. After "Later" the question comes back with a button in the status bar (TEAM-006).
-7. **Notes during a match** (TEAM-008.S3) have no requirement in `matches.md` yet.
+1. From the boss: the one step that makes the tables and the login of the app in Neon. A command does it on the PC of the boss, where the login of the owner is typed in; it never goes through the chat, the repository or the log.
+2. OP.GG's answer whether friends may use the interface. Until then the numbers of OP.GG are the only part that is open for friends.
+3. Notes during a match (TEAM-008.S3) have no requirement in `matches.md` yet; they come with the live draft.
+4. How many hours five apps really use is measured with the first version.
+
+The preview `spec/design/mockups/sharing.html` still shows codes; there are none any more (ADR-0014).
+
+## Order
+
+| Part | Content | Then … |
+|---|---|---|
+| 1 | The tables and the login, who I am, matches, ranks and requests, how it stands (TEAM-001, 003 to 006, 009, 011) | a friend without a key sees all numbers |
+| 2 | Teams, matches, champion pools, labels and rules (TEAM-007) | all five prepare the same match |
+| 3 | The live draft (TEAM-008) | everybody watches the draft |
+| 4 | Delete a person (TEAM-010) | a request of a player can be met |
+
+The first version for friends is the one with parts 1 and 2. Parts 3 and 4 follow as updates.
 
 ## Out of scope
 

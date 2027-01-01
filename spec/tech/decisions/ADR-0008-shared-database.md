@@ -80,3 +80,5 @@ A, Neon. Chosen by the boss on 2026-12-28, following the recommendation.
 - The constitution still speaks of a key "held by the team server". To change with the boss when TEAM is specified.
 - Neon's web driver (`@neondatabase/serverless`) was approved by the boss on 2026-12-31. It is added when TEAM is built.
 - Enemy teams are archived, not deleted (ADR-0006, revision of 2026-12-28), so the shared copy needs no rule for deleting either, except for a player who asks for it.
+
+**Changed since:** the codes for friends are gone, the login comes with the app (ADR-0014, 2026-12-31). Outdated means two hours instead of 24, and short loads for others need no question (boss, 2027-01-01; TEAM-005, TEAM-006).

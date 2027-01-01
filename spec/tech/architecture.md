@@ -87,7 +87,7 @@ The apps of the team share one online database. It is a cache: every app reads i
 
 1. The boss has opened the database. A login that can read, add and change, but not delete, comes with the installed app (ADR-0014), so nobody enters anything.
 2. An app with a Riot key loads matches from Riot and puts them into the database. The others read them there. More than one app may load; the same match is stored once.
-3. An account that is missing or outdated becomes an update request in the database. An app with a key asks its player whether to load the open requests.
+3. An account that is missing or outdated becomes an update request in the database. An app with a key loads the open requests, and asks its player first only when it takes longer (TEAM-006).
 4. Every app sends what its own player enters: champion pool, own rating, learning goals.
 5. Everything has the version of its format and the time it was loaded. Nothing is deleted while there is room.
 

@@ -117,14 +117,14 @@ Each slice is one change request and ends in something usable.
 
 ## TEAM — Teams
 
-- Join with an invite code; block one person — later
+- Nobody enters an address or a code: the login comes with the app (boss, 2026-12-31; ADR-0014) — later
 - **Shared data, no own server** (boss, 2026-12-28): the matches of the team are in one online database, which every app reaches by itself. Whoever has entered a Riot key loads and writes, everybody else reads; one key is enough for the team. The database is Neon (ADR-0008) — later
 - **The database is a cache** (boss, 2026-12-28): apps calculate everything themselves. Every app keeps a local copy of what it uses and of what its player typed in, so the database can be emptied or moved without a loss. Everything in it has a version of its format and the time it was loaded — later
 - **Loaded on demand, no regular job** (boss, 2026-12-28): only accounts somebody looks at are loaded — later
   - An account that was never loaded, or is outdated when somebody opens it, becomes an update request in the database, once per account, whoever asks. The page shows what there is and how old it is
-  - Outdated means last checked more than 24 hours ago (boss, 2026-12-28). A match never changes, so it is never loaded again
-  - **On a match day** that is too long: recent games have to show up without loading every player by hand (boss, 2026-12-28). One small request per account tells its newest matches, so an app with a key can check both teams within seconds and load only what is new. Proposal: on the match day an account counts as outdated after one hour. The same for the own PC before anything is shared (SCOUT-008)
-- **Question at the start** (boss, 2026-12-28): an app with a Riot key asks whether to load the open requests, with the number of new and outdated accounts and the time it will take; also from time to time when many have gathered — later
+  - Outdated means last checked more than two hours ago (boss, 2027-01-01, before: 24 hours). A match never changes, so it is never loaded again
+  - **The own accounts and the own team are refreshed by themselves** every two hours, and an account that somebody opens on several days in a row once a day for a few more days (boss, 2027-01-01) — CR-0071
+- **Loading for the others** (boss, 2026-12-28 and 2027-01-01): an app with a Riot key loads the open requests by itself; only before a big load it asks, with the number of accounts and the time it will take — later
   - All of them, a selection, or later; can be paused, goes on where it stopped, also after a restart, and can be cancelled
   - If the key has expired, the question asks for a new one first
 - **Nothing is deleted from the shared database** as long as there is room (boss, 2026-12-28) — later

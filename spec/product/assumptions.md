@@ -309,3 +309,5 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-343 | "Some days in a row" are two, "some more days" are three | In the week before a match an enemy team is looked at on two evenings and then again on the match day | Small: two numbers |
 | A-344 | Opening a team, a match or Face-off opens all players of both teams | All of them are shown there | Small |
 | A-345 | For every account that is opened the limit is two hours as well | The boss named one hour first and then two hours for the own ones; one number for all is easier to understand | Small: one number |
+| A-346 | The project on GitHub keeps the name `league-planner`, although the folder and the app are called League Team Planner | The address for updates is fixed inside each installed app and already names it | Large once friends have the app |
+| A-347 | A load for others counts as big from five minutes on | The boss wants a question only before big loads; the daily look at some accounts takes seconds, a new player about two minutes, a whole new team more than five | Small: one number |
