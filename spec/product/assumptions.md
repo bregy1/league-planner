@@ -370,3 +370,8 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-404 | A new match of the Alpine League appears by itself instead of being offered | The boss: "the teams are automatically created"; one that is not wanted can be deleted and does not come back | Small |
 | A-405 | The pages of the Alpine League are looked at once a day, two or three of them | A league moves a match a few times in a season | Small: one number |
 | A-406 | The results and picks of a league match come from Riot and not from the page of the league | It works already (MATCH-009), and for both leagues | Small |
+| A-407 | The rank of the own accounts that played in the last 7 days is asked for every 15 minutes while the app is open, beside the two hours for new games | Otherwise three or four games would share one number. It is one small question for each account, a few of the 3,000 that Riot allows in an hour | Small: two numbers |
+| A-408 | More than ten games between two looks get no LP | A sum over that many says nothing about a single game | Small: one number |
+| A-409 | Vision per minute stays on the page of a champion and on the page of a game | The boss named the profile only | Small |
+| A-410 | The history of LP that OP.GG has is not used | It has about one value a day for one or two weeks, so it fits no single game | Small |
+| A-411 | Each PC works the LP out from its own looks; they are not in the shared database | The shared tables would have to change for it. Who has no Riot key sees sums more often | Medium: a change of the shared tables |
