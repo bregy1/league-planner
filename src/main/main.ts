@@ -389,9 +389,11 @@ function start() {
   function tell(folder: string, problem: DataProblem): void {
     logWord('data', problem)
     const { held } = heldFiles(dataFile(folder))
+    // Without a data file, the copy that waits is the data, and could not be put in its place.
+    const file = existsSync(dataFile(folder)) || !existsSync(held) ? dataFile(folder) : held
     // spec: SET-027.S6 — only damaged data: anything else may well be the current one and only be out of reach.
     const previous = problem === 'unreadable' && existsSync(held) ? { file: held, changedAt: changedAtOf(held) } : undefined
-    failure = { problem, file: problem === 'missing' ? folder : dataFile(folder), previous }
+    failure = { problem, file: problem === 'missing' ? folder : file, previous }
   }
   function openOrTell(folder: string, mayCreate: boolean): DataProblem | null {
     const problem = open(folder, mayCreate)

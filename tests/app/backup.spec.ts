@@ -124,6 +124,18 @@ const renames = (app: ElectronApplication, how: { slow?: number; noNaming?: bool
     process.getBuiltinModule('node:module').syncBuiltinESMExports()
   }, how)
 
+/** Another program holds the copy of the previous data, or lets it go. */
+const holdsPrevious = (app: ElectronApplication, holds: boolean) =>
+  app.evaluate((_electron, holds) => {
+    const fs = process.getBuiltinModule('node:fs')
+    const real = ((globalThis as { realRenameSync?: typeof fs.renameSync }).realRenameSync ??= fs.renameSync)
+    fs.renameSync = (from, to) => {
+      if (holds && String(from).endsWith('.held')) throw Object.assign(new Error('A fault made by the test'), { code: 'EPERM' })
+      real(from, to)
+    }
+    process.getBuiltinModule('node:module').syncBuiltinESMExports()
+  }, holds)
+
 /** From now on, copying a file does this instead. */
 const copies = (app: ElectronApplication, how: { fails?: string; slow?: number }) =>
   app.evaluate((_electron, { fails, slow }) => {
@@ -540,7 +552,13 @@ test('@spec SET-027.S6 when neither works, the page offers the previous data, an
   await page.evaluate(() => window.api.getState())
   await expect(alert).toContainText(join(folder, HELD))
   expect(ownFiles(folder)).toEqual([HELD, 'planner.sqlite'])
+  // Another program holds the previous data just when it is to be used: the page names that file, and nothing is lost.
+  await holdsPrevious(app, true)
   await page.getByRole('button', { name: 'Use the previous data' }).click()
+  await expect(alert).toContainText('cannot be written', { timeout: 10_000 })
+  await expect(alert).toContainText(join(folder, HELD))
+  await holdsPrevious(app, false)
+  await page.getByRole('button', { name: 'Try again' }).click()
   await expect(page.getByRole('contentinfo')).toContainText('2 matches stored')
   await expect(page.getByRole('navigation')).toContainText('Rowan')
   expect(ownFiles(folder)).toEqual([expect.stringMatching(/^planner-not-opened-\d+\.sqlite$/), 'planner.sqlite'])
