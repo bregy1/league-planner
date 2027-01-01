@@ -89,8 +89,8 @@
 - **Rationale:** Before a match day: who needs what. Chosen by the boss on 2026-12-31.
 - **Scenarios:**
   - **S1** Given a team on SCR-teams, when "Strengths" is chosen beside "Face-off", then the table opens, with one row for each of the five roles: player, games, the measures, and what to work on first.
-  - **S2** Given a measure that is behind for more than one player, then a line above the table names it with these players.
-  - **S3** Given a player with fewer than 40 games in the role, then the row says how many are missing and has no verdict.
+  - **S2** Given a measure that is behind for more than one player, then a line above the table names every such measure with its players.
+  - **S3** Given a player with fewer than 40 games in the role, then the row says how many are missing and has no verdict; while stored games of this player are still to go through, it says that in place of the number, and the line above the table says that it is not finished.
   - **S4** Given a measure that is not measured in a role, then its cell has a dot, which the key below explains.
   - **S5** Given a name is activated, then the strengths of this player open (STAT-039.S4).
   - **S6** Given an enemy team, then the same table is there for it, and the last column is called "Weak spot".
@@ -174,7 +174,7 @@
   - **S3** Given a table with more than about 15 rows, then the table scrolls inside, its headings stay visible, and what stands below it on the page can still be reached.
   - **S4** Given "Show all" at a table, then the rest is reached by scrolling inside it.
   - **S5** Given only the keyboard, then every table can be sorted and scrolled, and the sorted column and its direction can be told without colour.
-- **Not for:** the tables of SCR-teams. Cards take their place (CR-0020). The table "Strengths and weaknesses" on SCR-strengths: its groups and their order are what makes it readable, and "Work on this first" above it already names the largest (A-323).
+- **Not for:** the players on SCR-teams, who stand on cards (CR-0020); the table of a whole team there is sorted like any other. The table "Strengths and weaknesses" on SCR-strengths: its groups and their order are what makes it readable, and "Work on this first" above it already names the largest (A-323).
 
 ### NFR-PERF-001 Fast switching
 - **Status:** approved · **Priority:** MVP · **Since:** CR-0002

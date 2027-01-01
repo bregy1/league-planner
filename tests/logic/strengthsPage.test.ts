@@ -336,6 +336,12 @@ it('@spec SCOUT-050.S1 SCOUT-050.S2 SCOUT-050.S3 SCOUT-050.S6 the five of a team
   const other = (await world.strengths.getTeamStrengths(id, [dora!]))!
   expect(other.rows[2]).toMatchObject({ player: { name: 'Dora' }, games: 45, first: null })
   expect(other.shared).toEqual([])
+  // What is still to go through is not missing. spec: SCOUT-050.S3
+  await world.restart()
+  change('delete from match_measure; update match set measured = 0')
+  const early = (await world.strengths.getTeamStrengths(id, []))!
+  expect(early.waiting).toBe(92)
+  expect(early.rows.map(({ games, waiting }) => [games, waiting])).toEqual([[0, 0], [0, 10], [0, 40], [0, 0], [0, 42]])
   expect(await world.strengths.getTeamStrengths('nobody', [])).toBeNull()
   expect(await world.strengths.getTeamStrengths('own', [])).toBeNull()
 })

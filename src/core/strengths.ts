@@ -551,19 +551,22 @@ export interface TeamStrengthRow {
   games: number
   /** Until the rule can say something. 0 with enough games. spec: SCOUT-050.S3 */
   missing: number
+  /** The stored games that are still to go through, and are in none of the numbers. */
+  waiting: number
   /** All ten in their order. Null: not measured in this role. spec: SCOUT-050.S4 */
   measures: (StrengthRow | null)[]
   /** What to work on first. Null when nothing stands out, or with too few games. */
   first: StrengthMeasure | null
 }
 
-export function teamRowOf(role: Role, player: TeamStrengthRow['player'], games: LaneGame[]): TeamStrengthRow {
+export function teamRowOf(role: Role, player: TeamStrengthRow['player'], games: LaneGame[], waiting = 0): TeamStrengthRow {
   const rows = new Map(compareWithOpponents(games, role).map((row) => [row.measure, row]))
   return {
     role,
     player,
     games: games.length,
     missing: Math.max(0, STRENGTH_RULE.games - games.length),
+    waiting,
     measures: STRENGTH_MEASURES.map((measure) => rows.get(measure) ?? null),
     first: weaknessesOf([...rows.values()])[0]?.measure ?? null,
   }

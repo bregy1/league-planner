@@ -162,16 +162,14 @@ export function createStrengths({ store, riot, killLoad, select, clock }: Parts)
       const team = (await store.teams.list()).find(({ id, kind }) => id === teamId || (teamId === OWN_TEAM && kind === 'own'))
       if (!team) return null
       const members = await membersOfTeam(store, team)
-      let waiting = 0
       const rows: TeamStrengths['rows'] = []
       for (const role of ROLES) {
         const member = playerOfRole(members, role, new Set(lineup))
         const games = member ? await placed(inRole(member, role)) : []
         const ready = await comparedOf(games)
-        waiting += games.length - ready.length
-        rows.push(teamRowOf(role, member ? { id: member.player.id, name: member.player.name } : null, ready))
+        rows.push(teamRowOf(role, member ? { id: member.player.id, name: member.player.name } : null, ready, games.length - ready.length))
       }
-      return { rows, shared: sharedWeaknesses(rows), waiting }
+      return { rows, shared: sharedWeaknesses(rows), waiting: rows.reduce((sum, row) => sum + row.waiting, 0) }
     },
   }
 }

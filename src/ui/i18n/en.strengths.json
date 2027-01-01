@@ -182,6 +182,8 @@
   "strengths.team.shared": "Behind in more than one role:",
   "strengths.team.shared.each": "{{name}} ({{players}})",
   "strengths.team.shared.none": "No measure is behind in more than one role.",
+  "strengths.team.shared.waiting": "Behind in more than one role: nothing so far, games are still being counted.",
+  "strengths.team.waiting": "still counting",
   "strengths.team.missing_one": "{{n}} game missing",
   "strengths.team.missing_other": "{{n}} games missing",
   "strengths.team.nothing": "nothing stands out",

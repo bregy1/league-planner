@@ -375,12 +375,14 @@ function change(folder: string, sql: string) {
   db.close()
 }
 
+/** No stored game is gone through until the test lets it. */
+const HELD = ['create trigger held_match before update of measured on match', 'create trigger held_measure before insert on match_measure'].map((trigger) => `${trigger} begin select raise(ignore); end;`).join(' ')
+
 test('@spec STAT-040.S10 STAT-044.S9 stored games that are still to be gone through are counted, and the numbers grow by themselves', async () => {
   const first = await withGames(laneGames(25, { more: undefined }), ['Birke'], { before: early })
   await first.stop({ keepRiot: true })
   // As a data file from before the page was there, in which the app gets nowhere until the test lets it.
-  const held = ['create trigger held_match before update of measured on match', 'create trigger held_measure before insert on match_measure']
-  change(first.folder, `delete from match_measure; delete from match_kills; update match set measured = 0; ${held.map((trigger) => `${trigger} begin select raise(ignore); end;`).join(' ')}`)
+  change(first.folder, `delete from match_measure; delete from match_kills; update match set measured = 0; ${HELD}`)
   const { page, stop } = await launch(first.folder, first.riot.url)
   await open(page)
   await expect(head(page)).toContainText('0 of 25 games as Mid')
@@ -484,15 +486,37 @@ test('@spec STAT-039.S4 STAT-015.S3 a player of a team has the same page beside 
 const five = (kind: 'own' | 'enemy', name: string): Parameters<typeof seedTeams>[2][number] => ({
   ...{ kind, name },
   players: [
-    { name: 'Granitkopf', role: 'TOP', games: [{ champion: DARIUS, games: 42, wins: 21, more: (n) => lanes(n, { cs10: 58, deaths: 7 }) }] },
-    { name: 'Flechte', role: 'JUNGLE', games: [{ champion: AHRI, games: 41, wins: 20, more: (n) => lanes(n, { deaths: 7, vision: 30 }) }] },
-    { name: 'Sturmwolkenahorn', role: 'MIDDLE', games: [{ champion: NUNU, games: 44, wins: 22, more: (n) => lanes(n, { cs10: 58, deaths: 7 }) }] },
+    { name: 'Granitkopf', role: 'TOP', games: [{ champion: DARIUS, games: 42, wins: 21, more: (n) => lanes(n, { cs10: 58, deaths: 7, share: 0.3, cs: 140 }) }] },
+    { name: 'Flechte', role: 'JUNGLE', games: [{ champion: AHRI, games: 41, wins: 20, more: (n) => lanes(n, { deaths: 7, vision: 30, share: 0.3 }) }] },
+    { name: 'Sturmwolkenahorn', role: 'MIDDLE', games: [{ champion: NUNU, games: 44, wins: 22, more: (n) => lanes(n, { cs10: 58, deaths: 7, cs: 140 }) }] },
     { name: 'Firn', role: 'BOTTOM', games: [{ champion: LUX, games: 12, wins: 6, more: (n) => lanes(n, { deaths: 9 }) }] },
     { name: 'Gemse', role: 'UTILITY', games: [{ champion: LUX, games: 45, wins: 22, more: (n) => lanes(n) }] },
   ],
 })
 
-test('@spec SCOUT-050.S1 SCOUT-050.S2 SCOUT-050.S3 SCOUT-050.S4 SCOUT-050.S5 SCOUT-050.S6 the five of a team side by side', async () => {
+test('@spec SCOUT-050.S3 games that are still to go through are not called missing', async () => {
+  let data = ''
+  const { page, stop } = await withSeed(async (folder, riot) => {
+    await seedTeams(folder, riot, [five('enemy', 'Owls')])
+    data = folder
+    change(folder, `delete from match_measure; update match set measured = 0; ${HELD}`)
+  })
+  await openTeamPage(page, 'Teams')
+  await main(page).locator('.teams-list').getByRole('button', { name: /Owls/ }).click()
+  await main(page).locator('.teams-open > header').getByRole('button', { name: say('nav.strengths'), exact: true }).click()
+  const table = box(page, say('strengths.team'))
+  await expect(table).toContainText('184 stored games still to go through')
+  await expect(table.locator('.sums')).toHaveText(say('strengths.team.shared.waiting'))
+  await expect(table.locator('td.last')).toHaveText(Array(5).fill(say('strengths.team.waiting')))
+  await expect(table).not.toContainText('missing')
+  change(data, 'drop trigger held_match; drop trigger held_measure')
+  await expect(table.locator('.sums')).toContainText('Deaths (Granitkopf', { timeout: 30_000 })
+  await expect(table.locator('td.last').nth(3)).toHaveText('28 games missing', { timeout: 30_000 })
+  await expect(table).not.toContainText('still')
+  await stop()
+})
+
+test('@spec SCOUT-050.S1 SCOUT-050.S2 SCOUT-050.S3 SCOUT-050.S4 SCOUT-050.S5 SCOUT-050.S6 SET-013.S1 SET-013.S2 the five of a team side by side', async () => {
   test.setTimeout(120_000)
   const { app, page, stop } = await withSeed((folder, riot) =>
     seedTeams(folder, riot, [
@@ -512,21 +536,40 @@ test('@spec SCOUT-050.S1 SCOUT-050.S2 SCOUT-050.S3 SCOUT-050.S4 SCOUT-050.S5 SCO
   const of = (name: string) => table.getByRole('row').filter({ has: page.getByRole('rowheader', { name: new RegExp(name) }) })
   await expect(table.getByRole('rowheader')).toHaveText([/Top.*Granitkopf/, /Jungle.*Flechte/, /Mid.*Sturmwolkenahorn/, /Bot.*Firn/, /Support.*Gemse/])
   await expect(of('Granitkopf').getByRole('cell').first()).toHaveText('42')
-  await expect(table.locator('.sums')).toHaveText(/^Behind in more than one role: Deaths \(Granitkopf, Flechte, and Sturmwolkenahorn\) · CS at 10 \(Granitkopf and Sturmwolkenahorn\)$/)
+  // Every one of them, however many there are.
+  const two = '(Granitkopf and Sturmwolkenahorn)'
+  const line = (await table.locator('.sums').innerText()).replace('Behind in more than one role: ', '').split(' · ')
+  expect(line[0]).toBe('Deaths (Granitkopf, Flechte, and Sturmwolkenahorn)')
+  expect(line.slice(1).toSorted()).toEqual([`CS at 10 ${two}`, `CS/min after 10 ${two}`, 'Kill participation (Granitkopf and Flechte)'])
   // Too few games: no verdict, and how many are missing.
   await expect(of('Firn').locator('.clear')).toHaveCount(0)
   await expect(of('Firn')).toContainText('28 games missing')
   await expect(of('Gemse')).toContainText(say('strengths.team.nothing'))
   await expect(of('Gemse').locator('td', { hasText: '·' }).first()).toHaveAttribute('title', 'Not measured as Support')
   await expect(table.locator('.foot')).toContainText('not measured in this role')
+  // By each column, and with the third click in the order of the roles again. spec: SET-013.S1, SET-013.S2
+  const names = () => table.locator('tbody .name').allTextContents()
+  const sorts = (name: string) => table.getByRole('columnheader').getByRole('button', { name, exact: true })
+  const roles = ['Granitkopf', 'Flechte', 'Sturmwolkenahorn', 'Firn', 'Gemse']
+  await sorts('Games').click()
+  expect(await names()).toEqual(['Gemse', 'Sturmwolkenahorn', 'Granitkopf', 'Flechte', 'Firn'])
+  await sorts('Games').click()
+  expect(await names()).toEqual(['Firn', 'Flechte', 'Granitkopf', 'Sturmwolkenahorn', 'Gemse'])
+  await sorts('Games').click()
+  expect(await names()).toEqual(roles)
+  await sorts('CS at 10').click()
+  expect((await names()).at(-1)).toBe('Gemse')
+  await sorts('CS at 10').click()
+  expect((await names()).at(-1)).toBe('Gemse')
+  await sorts('CS at 10').click()
   await resize(app, 1366, 768)
   // The last column, and in a small window the same words below the name.
   await expect(table.getByRole('columnheader').last()).toHaveText('Weak spot')
   await expect(of('Granitkopf').locator('.workOn')).toHaveCount(1)
-  await expect(of('Granitkopf').getByRole('cell').last()).toContainText('CS at 10')
+  await expect(of('Granitkopf').getByRole('cell').last()).toContainText('CS/min after 10')
   await resize(app, 960, 700)
   await expect(table.getByRole('columnheader', { name: 'Weak spot' })).toBeHidden()
-  await expect(of('Granitkopf').getByRole('rowheader')).toContainText('Weak spot: CS at 10')
+  await expect(of('Granitkopf').getByRole('rowheader')).toContainText('Weak spot: CS/min after 10')
   await pictures(app, page, 'team')
 
   // It stays open for the next team, and the own one has something to work on.
@@ -557,7 +600,7 @@ test('@spec SCOUT-050.S1 SCOUT-050.S2 SCOUT-050.S3 SCOUT-050.S4 SCOUT-050.S5 SCO
   await page.getByRole('navigation').getByRole('button', { name: 'Teams', exact: true }).click()
   await team('Owls').click()
   await main(page).locator('.teams-open > header').getByRole('button', { name: 'Stärken', exact: true }).click()
-  await expect(main(page)).toContainText('Schwachstelle: CS bei 10')
+  await expect(main(page)).toContainText('Schwachstelle: CS/min nach 10')
   await pictures(app, page, 'team-de')
   await stop()
 })

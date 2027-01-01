@@ -1,13 +1,13 @@
 import { useId, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Role } from '../../core/match'
-import { STRENGTH_MEASURES, type StrengthRow, type TeamStrengthRow } from '../../core/strengths'
+import { STRENGTH_MEASURES, type StrengthMeasure, type StrengthRow, type TeamStrengthRow } from '../../core/strengths'
 import type { Team } from '../../core/team'
 import { listed } from '../comparison/chosen'
 import { opensPlayer } from '../comparison/openPlayers'
 import { RoleSymbol } from '../RoleSymbol'
+import { SortHeading, useSorting } from '../SortHeading'
 import { count, wholeNumber } from '../time'
-import { Tip } from '../Tip'
 import { useAnswer } from '../useAnswer'
 import { Cell, Signs } from './Compared'
 import { agrees, toneOf, valueOf, wordsFor } from './words'
@@ -19,12 +19,24 @@ interface Props {
   onPlayer(player: { id: string; name: string }, role: Role, behind: boolean): void
 }
 
+type Column = 'name' | 'games' | StrengthMeasure | 'first'
+const rowOf = ({ measures }: TeamStrengthRow, measure: StrengthMeasure | null) => measures.find((row) => row?.measure === measure)
+/** By the difference that is shown, and the last one by what it costs. A role that nobody plays stands at the end. */
+const COLUMNS: Record<Column, (row: TeamStrengthRow) => number | string | null> = {
+  name: ({ player }) => player?.name ?? null,
+  games: ({ player, games }) => player && games,
+  first: (row) => (row.first ? -rowOf(row, row.first)!.worth! : null),
+  ...(Object.fromEntries(STRENGTH_MEASURES.map((measure) => [measure, (row: TeamStrengthRow) => rowOf(row, measure)?.gap ?? null])) as Record<StrengthMeasure, (row: TeamStrengthRow) => number | null>),
+}
+
 /** The five of a team, each against their own lane opponents. spec: SCOUT-050 */
 export function OfTeam({ team, locale, onPlayer }: Props) {
   const { t, i18n } = useTranslation()
   const title = useId()
   // `team` is another one with every new answer of the page.
   const data = useAnswer(() => window.api.getTeamStrengths(team.id, []), [team])
+  // It begins in the order of the roles. spec: SET-013.S1
+  const { sorted, by } = useSorting(COLUMNS)
   if (!data) return null
   const { rows, shared, waiting } = data
   /** spec: SCOUT-050.S6 */
@@ -42,13 +54,10 @@ export function OfTeam({ team, locale, onPlayer }: Props) {
       {/* spec: SCOUT-050.S2 */}
       <p className="sums">
         {shared.length === 0
-          ? t('strengths.team.shared.none')
+          ? t(waiting > 0 ? 'strengths.team.shared.waiting' : 'strengths.team.shared.none')
           : [
               t('strengths.team.shared'),
-              shared
-                .slice(0, MOST_SHARED)
-                .map(({ measure, players }) => t('strengths.team.shared.each', { name: t(`strengths.${measure}`), players: list(players) }))
-                .join(' · '),
+              shared.map(({ measure, players }) => t('strengths.team.shared.each', { name: t(`strengths.${measure}`), players: list(players) })).join(' · '),
             ].join(' ')}
       </p>
       <table className="matrix">
@@ -60,24 +69,16 @@ export function OfTeam({ team, locale, onPlayer }: Props) {
         </colgroup>
         <thead>
           <tr>
-            <th scope="col">{t('strengths.team.player')}</th>
-            <th scope="col" className="number">
-              {t('stat.games')}
-            </th>
+            <SortHeading {...by} column="name" text={t('strengths.team.player')} rising />
+            <SortHeading {...by} column="games" text={t('stat.games')} className="number" />
             {STRENGTH_MEASURES.map((measure) => (
-              <th key={measure} scope="col">
-                <Tip className="pick" text={t(`strengths.${measure}.meaning`)}>
-                  {t(`strengths.${measure}.short`)}
-                </Tip>
-              </th>
+              <SortHeading key={measure} {...by} column={measure} text={t(`strengths.${measure}.short`)} meaning={t(`strengths.${measure}.meaning`)} />
             ))}
-            <th scope="col" className="last">
-              {last}
-            </th>
+            <SortHeading {...by} column="first" text={last} className="last" />
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => {
+          {sorted(rows).map((row) => {
             const { role, player, games, measures, first } = row
             const says = player && <ToDo {...{ row, locale }} />
             return (
@@ -122,9 +123,6 @@ export function OfTeam({ team, locale, onPlayer }: Props) {
   )
 }
 
-/** So many measures are named in the line above the table. */
-const MOST_SHARED = 3
-
 /** spec: SCOUT-050.S4 */
 function NotMeasured({ role }: { role: Role }) {
   const { t } = useTranslation()
@@ -138,8 +136,9 @@ function NotMeasured({ role }: { role: Role }) {
 }
 
 /** What to work on first, or why there is nothing. spec: SCOUT-050.S1, SCOUT-050.S3 */
-function ToDo({ row: { role, missing, measures, first }, locale }: { row: TeamStrengthRow; locale: string }): ReactNode {
+function ToDo({ row: { role, missing, waiting, measures, first }, locale }: { row: TeamStrengthRow; locale: string }): ReactNode {
   const { t } = useTranslation()
+  if (missing > 0 && waiting > 0) return t('strengths.team.waiting')
   if (missing > 0) return t('strengths.team.missing', count(locale, missing))
   const found = measures.find((row): row is StrengthRow => row !== null && row.measure === first)
   if (!found) return t('strengths.team.nothing')

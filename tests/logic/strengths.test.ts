@@ -396,7 +396,7 @@ describe('the whole team', () => {
     const few = row('BOTTOM', 'Quillon', games(28, blind))
     expect(few).toMatchObject({ games: 28, missing: 12, first: null })
     expect(few.measures.every((each) => each!.verdict === 'few')).toBe(true)
-    expect(teamRowOf('TOP', null, [])).toMatchObject({ player: null, games: 0, missing: 40, first: null })
+    expect(teamRowOf('TOP', null, [])).toMatchObject({ player: null, games: 0, missing: 40, waiting: 0, first: null })
   })
 
   it('@spec SCOUT-050.S2 what more than one of them is behind in', () => {

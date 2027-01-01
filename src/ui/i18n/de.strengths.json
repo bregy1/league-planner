@@ -182,6 +182,8 @@
   "strengths.team.shared": "In mehreren Rollen hinten:",
   "strengths.team.shared.each": "{{name}} ({{players}})",
   "strengths.team.shared.none": "Kein Wert ist in mehreren Rollen hinten.",
+  "strengths.team.shared.waiting": "In mehreren Rollen hinten: bisher nichts, es werden noch Spiele ausgewertet.",
+  "strengths.team.waiting": "wird noch ausgewertet",
   "strengths.team.missing_one": "{{n}} Spiel fehlt",
   "strengths.team.missing_other": "{{n}} Spiele fehlen",
   "strengths.team.nothing": "nichts sticht heraus",

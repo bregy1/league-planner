@@ -300,8 +300,7 @@
   width: 100%;
   text-align: end;
 }
-.strengths .pick,
-.squad .pick {
+.strengths .pick {
   height: 24px;
   padding: 0;
   text-align: start;
@@ -560,7 +559,8 @@ i.dot {
   text-align: start;
   border-inline-start: 0;
 }
-.strengths .matrix thead th:nth-child(-n + 2) .sort {
+.strengths .matrix thead th:nth-child(-n + 2) .sort,
+.squad .matrix thead :is(th:nth-child(-n + 2), th:last-child) .sort {
   text-align: inherit;
 }
 .strengths .matrix thead th:first-child,
@@ -573,7 +573,7 @@ i.dot {
   text-align: end;
 }
 .strengths .matrix .sort,
-.squad .matrix .pick {
+.squad .matrix .sort {
   width: 100%;
   height: 100%;
   font-size: 12px;
@@ -583,7 +583,7 @@ i.dot {
   color: var(--ink-dim);
 }
 .strengths .matrix .on .sort,
-.squad .matrix .on .pick {
+.squad .matrix .on .sort {
   font-weight: 600;
   color: var(--ink);
 }
@@ -593,7 +593,7 @@ i.dot {
 .matrix thead .on {
   box-shadow: inset 1px 0 var(--page), inset -1px 0 var(--page), inset 0 2px var(--page);
 }
-.matrix :is(.pick, .sort):focus-visible {
+.matrix .sort:focus-visible {
   outline-offset: -2px;
 }
 .matrix tr.all > * {
