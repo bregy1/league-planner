@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FolderAction } from '../../src/core/types'
 import { openStore, type Store } from '../../src/data/store'
-import { tidyRestore } from '../../src/main/backup'
+import { openTidied } from '../../src/main/backup'
 import { changeFolder, createLocation, dataFile, lookAt } from '../../src/main/storage'
 
 let home: string
@@ -396,7 +396,7 @@ describe('moving the data of before a file was brought back (A-334)', () => {
     expect(others(to())).toEqual([HELD])
     expect(others(home)).toEqual([])
     await close()
-    tidyRestore(dataFile(to()))
+    expect(openTidied(dataFile(to()), () => open(to(), false))).toBe(null)
     expect(others(to())).toEqual([BEFORE])
     expect(read(to(), BEFORE)).toBe('the only copy of before')
   })

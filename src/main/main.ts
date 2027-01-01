@@ -1,5 +1,5 @@
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, net, protocol, safeStorage, session, shell } from 'electron'
-import { rmSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { release } from 'node:os'
 import { dirname, join, resolve, sep } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
@@ -20,7 +20,7 @@ import { createMetabot, METABOT_URL } from '../sources/metabot'
 import { createOpgg, OPGG_URL } from '../sources/opgg'
 import { createOwnAi } from '../sources/ownAi'
 import { createAiStore } from './aiStore'
-import { lookAtSaved, numbersOf, restoreData, saveData, savedName, tidyRestore } from './backup'
+import { createLooks, numbersOf, openTidied, restoreData, saveData, savedName } from './backup'
 import { createAsk, type AskService } from './ask'
 import { createComparison, type ComparisonService } from './comparison'
 import { createCounterLoad, PAUSE } from './counterLoad'
@@ -42,7 +42,7 @@ import { createReality, type RealityService } from './reality'
 import { createStrengths, type StrengthService } from './strengths'
 import { createSynergies, keepPairs, type SynergyService } from './synergies'
 import { allPartners, createService, wantedCounters, wantedLanes, type Service } from './service'
-import { changedAtOf, changeFolder, createLocation, dataFile, lookAt, picturesFolder, sameFolder } from './storage'
+import { changedAtOf, changeFolder, createLocation, dataFile, heldFiles, lookAt, picturesFolder, sameFolder } from './storage'
 import { createNormalLoad } from './normalLoad'
 import { createSync } from './sync'
 import { createTeamLoad } from './teamLoad'
@@ -219,12 +219,13 @@ function start() {
 
   let data: OpenData | undefined
   /** Why the data could not be opened at the start, and where it was looked for. */
-  let failure: { problem: DataProblem; file: string } = { problem: 'missing', file: home }
+  let failure: { problem: DataProblem; file: string; kept?: string } = { problem: 'missing', file: home }
   /** Calls wait for this while the folder changes. */
   let ready: Promise<unknown> = Promise.resolve()
   let changing = false
-  /** A file of all data is being written. */
-  let saving: Promise<unknown> | undefined
+  /** A file of all data is being written, and what came of the last one. spec: SET-026 */
+  let saving: Promise<SaveResult> | undefined
+  let saved: SaveResult | null = null
   // spec: SET-010.S7, SET-027.S7
   app.on('before-quit', (event) => {
     if (!changing && !saving) return
@@ -384,21 +385,25 @@ function start() {
     results.watch()
     return null
   }
-  /** Remembers the problem, if there is one, for the message about it. */
-  function openOrTell(folder: string, mayCreate: boolean): void {
-    const problem = open(folder, mayCreate)
-    if (problem === null) return
+  /** Remembers the problem for the message about it. */
+  function tell(folder: string, problem: DataProblem): void {
     logWord('data', problem)
-    failure = { problem, file: problem === 'missing' ? folder : dataFile(folder) }
+    const { held } = heldFiles(dataFile(folder))
+    failure = { problem, file: problem === 'missing' ? folder : dataFile(folder), ...(existsSync(held) && { kept: held }) }
+  }
+  function openOrTell(folder: string, mayCreate: boolean): DataProblem | null {
+    const problem = open(folder, mayCreate)
+    if (problem !== null) tell(folder, problem)
+    return problem
   }
   /** spec: SET-011 — only in the Windows profile may missing data be a first start. */
   function openKnown() {
     const folder = location.read()
     if (folder === null) failure = { problem: 'missing', file: location.file }
     else {
-      // spec: SET-027.S6 — before the data is opened, what a power cut may have left behind.
-      tidyRestore(dataFile(folder))
-      openOrTell(folder, sameFolder(folder, home))
+      // spec: SET-027.S6 — with what a power cut or a failure of bringing a file back may have left behind.
+      const problem = openTidied(dataFile(folder), () => open(folder, sameFolder(folder, home)))
+      if (problem !== null) tell(folder, problem)
     }
   }
   async function holdLoads(): Promise<() => void> {
@@ -451,7 +456,8 @@ function start() {
     await ready
     if (!data) return { kind: 'dataProblem', ...failure, standard: location.read() === home, locale: app.getSystemLocale() }
     const { folder, service, isWriting } = data
-    return { ...(await track(service.getState())), storage: { folder, standard: sameFolder(folder, home) }, crashed: crashToTell(), update: updates.state(), aiWriting: isWriting() }
+    const backup = { saving: saving !== undefined, saved }
+    return { ...(await track(service.getState())), storage: { folder, standard: sameFolder(folder, home) }, crashed: crashToTell(), update: updates.state(), aiWriting: isWriting(), backup }
   })
   // Not waited for, so that the call does not last as long as the download. spec: SET-024.S4
   handle('checkForUpdate', nothing, () => void updates.check())
@@ -526,38 +532,38 @@ function start() {
   })
   // spec: SET-026, SET-027
   const SAVED = [{ name: 'SQLite', extensions: ['sqlite'] }]
+  /** Only one window of Windows for the place of a file at a time. */
+  let choosingPlace = false
   handle('saveData', nothing, async (): Promise<SaveResult | null> => {
     await ready
     if (!data) throw new Error('No data')
-    const { canceled, filePath } = await dialog.showSaveDialog(window!, {
-      defaultPath: join(app.getPath('documents'), savedName(Date.now())),
-      filters: SAVED,
-      properties: ['dontAddToRecent'],
-    })
+    // One at a time.
+    if (choosingPlace || saving) return null
+    choosingPlace = true
+    const { canceled, filePath } = await dialog
+      .showSaveDialog(window!, { defaultPath: join(app.getPath('documents'), savedName(Date.now())), filters: SAVED, properties: ['dontAddToRecent'] })
+      .finally(() => (choosingPlace = false))
     if (canceled || !filePath) return null
     await ready
-    if (!data) return { ok: false, reason: 'failed' }
+    if (!data) return (saved = { ok: false, reason: 'failed' })
     // Tracked, so that the data is not closed under it.
     const work = track(saveData({ target: filePath, data: dataFile(data.folder), write: data.saveCopy }))
-    saving = work
-    return work.finally(() => (saving = undefined))
+    saved = null
+    saving = work.then((result) => {
+      saving = undefined
+      saved = result
+      changed()
+      return result
+    })
+    changed()
+    return saving
   })
-  /** The saved file that was looked at last, as a copy beside the data. The screens cannot name a file themselves. */
-  let looked: { staged: string; folder: string } | null = null
-  function discardLooked() {
-    const old = looked
-    looked = null
-    try {
-      if (old) rmSync(old.staged, { force: true })
-    } catch (error) {
-      // The next start takes it away.
-      logError('storage', error)
-    }
-  }
-  app.on('will-quit', discardLooked)
+  /** The saved file that was looked at last. The screens cannot name a file themselves. */
+  const looks = createLooks()
+  app.on('will-quit', looks.discard)
   handle('chooseSavedFile', nothing, async (): Promise<SavedFile | null> => {
     await ready
-    discardLooked()
+    const token = looks.begin()
     const { canceled, filePaths } = await dialog.showOpenDialog(window!, { filters: SAVED, properties: ['openFile', 'dontAddToRecent'] })
     const file = filePaths[0]
     if (canceled || file === undefined) return null
@@ -565,18 +571,18 @@ function start() {
     if (!data) throw new Error('No data')
     const { folder, service } = data
     const present = { ...(await track(service.counts())), changedAt: changedAtOf(dataFile(folder)) }
-    const result = await lookAtSaved({ file, data: dataFile(folder), migrations: join(app.getAppPath(), 'drizzle') })
+    const result = await looks.look({ file, data: dataFile(folder), migrations: join(app.getAppPath(), 'drizzle') }, token)
+    if (result === null) return null
     if (!result.ok) return { ok: false, file, reason: result.reason }
-    discardLooked()
-    looked = { staged: result.staged, folder }
-    return { ok: true, file, saved: result.saved, present }
+    return { ok: true, token: result.token, file, saved: result.saved, present }
   })
-  handle('discardSavedFile', nothing, discardLooked)
-  handle('bringBack', nothing, async (): Promise<RestoreResult> => {
+  handle('discardSavedFile', nothing, looks.discard)
+  handle('bringBack', z.tuple([z.number().int()]), async (token): Promise<RestoreResult> => {
     await ready
-    if (!looked || changing || data?.folder !== looked.folder) throw new Error('No file was chosen')
-    const { staged, folder } = looked
-    looked = null
+    const folder = data?.folder
+    const staged = changing || folder === undefined ? null : looks.take(token, folder)
+    if (staged === null || folder === undefined) throw new Error('No file was chosen')
+    saved = null
     const change = restoreData({
       data: dataFile(folder),
       staged,

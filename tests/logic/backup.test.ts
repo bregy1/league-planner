@@ -10,7 +10,7 @@ import { basename, dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DataProblem } from '../../src/core/types'
 import { openStore, type Store } from '../../src/data/store'
-import { lookAtSaved, restoreData, saveData, savedName, tidyRestore } from '../../src/main/backup'
+import { createLooks, lookAtSaved, openTidied, restoreData, saveData, savedName, tidyRestore } from '../../src/main/backup'
 import { readMatch } from '../../src/sources/riot'
 import { createFakeRiot } from '../fakeRiot'
 
@@ -49,7 +49,7 @@ async function close() {
   store?.close()
   store = undefined
 }
-const reopen = () => void expect(open()).toBe(null)
+const reopen = () => open()
 
 /** The names of the accounts in a data file, read from a copy so that the file itself is not touched. */
 async function namesIn(file: string): Promise<string[]> {
@@ -97,7 +97,9 @@ async function ready(saved?: string) {
 }
 
 const restore = (staged: string, more: Partial<Parameters<typeof restoreData>[0]> = {}) =>
-  restoreData({ data, staged, close, open: () => open(), reopen, ...more })
+  restoreData({ data, staged, close, open: () => open(), reopen, pause: async () => {}, ...more })
+const OK = { ok: true, kept: 'planner-before-restore.sqlite' }
+const HELD = 'planner-before-restore.sqlite.held'
 
 const coded = (code: string) => Object.assign(new Error('A fault made by the test'), { code })
 
@@ -379,7 +381,7 @@ describe('looking at a saved file', () => {
     expect(kept()).toEqual([basename(result.staged), 'planner.sqlite'].sort())
     expect(files(folder).filter((name) => name.startsWith(basename(result.staged)))).toEqual([basename(result.staged)])
     expect(open()).toBe(null)
-    expect(await restore(result.staged)).toEqual({ ok: true })
+    expect(await restore(result.staged)).toEqual(OK)
     expect(await names()).toEqual(['Long ago'])
     chmodSync(chosen, 0o666)
   })
@@ -417,9 +419,74 @@ describe('looking at a saved file', () => {
     expect(await look(await savedAs('Then'), { copy })).toEqual({ ok: false, reason })
   })
 
+  it('@spec SET-027.S6 does not say that it may not write when it may not read the chosen file', async () => {
+    await make(data, 'Now')
+    const chosen = await savedAs('Then')
+    // Everyone (S-1-1-0) may not read what is in it.
+    execFileSync('icacls', [chosen, '/deny', '*S-1-1-0:(RD)'])
+    try {
+      expect(await lookAtSaved({ file: chosen, data, migrations: 'drizzle' })).toEqual({ ok: false, reason: 'failed' })
+    } finally {
+      execFileSync('icacls', [chosen, '/remove:d', '*S-1-1-0'])
+    }
+    expect(kept()).toEqual(['planner.sqlite'])
+  })
+
   it('@spec SET-027.S6 says why a chosen file cannot be read', async () => {
     await make(data, 'Now')
     expect(await look(join(drive, 'gone.sqlite'))).toEqual({ ok: false, reason: 'failed' })
+  })
+})
+
+describe('the file that was looked at', () => {
+  const staged = () => files(folder).filter((name) => name.startsWith('planner-restore-'))
+  const looking = (file: string) => ({ file, data, migrations: 'drizzle' })
+  /** A copy that waits until it is let go. */
+  function held() {
+    let go!: () => void
+    const wait = new Promise<void>((done) => (go = done))
+    return { go, copy: async (from: string, to: string) => wait.then(() => copyFile(from, to)) }
+  }
+
+  it('@spec SET-027.S1 only the newest look counts: a slow one that ends later sets nothing and leaves nothing', async () => {
+    await make(data, 'Now')
+    const [a, b] = [await savedAs('Slow'), await savedAs('Quick')]
+    const looks = createLooks()
+    const slow = held()
+    const first = looks.look({ ...looking(a), copy: slow.copy })
+    const second = (await looks.look(looking(b)))!
+    expect(second).toMatchObject({ ok: true })
+    slow.go()
+    expect(await first).toBe(null)
+    expect(staged()).toHaveLength(1)
+    const taken = looks.take(second.token, folder)!
+    expect(await namesIn(taken)).toEqual(['Quick'])
+  })
+
+  it('@spec SET-027.S1 refuses to bring back what another dialog showed', async () => {
+    await make(data, 'Now')
+    const looks = createLooks()
+    const one = (await looks.look(looking(await savedAs('One'))))!
+    const two = (await looks.look(looking(await savedAs('Two'))))!
+    expect(looks.take(one.token, folder)).toBe(null)
+    expect(looks.take(two.token, join(base, 'another folder'))).toBe(null)
+    expect(looks.take(two.token, folder)).not.toBe(null)
+    // Taken once.
+    expect(looks.take(two.token, folder)).toBe(null)
+  })
+
+  it('@spec SET-027.S8 a discard counts as newer, and leaves nothing', async () => {
+    await make(data, 'Now')
+    const looks = createLooks()
+    const slow = held()
+    const first = looks.look({ ...looking(await savedAs('Slow')), copy: slow.copy })
+    looks.discard()
+    slow.go()
+    expect(await first).toBe(null)
+    const found = (await looks.look(looking(await savedAs('Then'))))!
+    looks.discard()
+    expect(looks.take(found.token, folder)).toBe(null)
+    expect(staged()).toEqual([])
   })
 })
 
@@ -430,7 +497,7 @@ describe('bringing a saved file back', () => {
     // Typed in after the file was looked at: it is part of the data of before.
     await store!.addAccount(account('Typed in'), 5)
     writeFileSync(beforeFile(), 'an older one')
-    expect(await restore(staged)).toEqual({ ok: true })
+    expect(await restore(staged)).toEqual(OK)
     expect(await names()).toEqual(['Then'])
     expect((await store!.teams.list()).map(({ name }) => name)).toEqual(['Team of Then'])
     expect(kept()).toEqual(['planner-before-restore.sqlite', 'planner.sqlite'])
@@ -443,7 +510,7 @@ describe('bringing a saved file back', () => {
     expect(again).toMatchObject({ ok: true, saved: { accounts: 2, teams: 0 } })
     if (!again.ok) return
     expect(open()).toBe(null)
-    expect(await restore(again.staged)).toEqual({ ok: true })
+    expect(await restore(again.staged)).toEqual(OK)
     expect(await names()).toEqual(['Now', 'Typed in'])
     expect(await namesIn(beforeFile())).toEqual(['Then'])
   })
@@ -455,13 +522,15 @@ describe('bringing a saved file back', () => {
     expect(readFileSync(beforeFile(), 'utf8')).toBe('an older one')
     expect(await namesIn(chosen)).toEqual(['Then'])
   }
-  const failsAt = (step: number, code = 'EPERM') => {
-    let calls = 0
-    return async (from: string, to: string) => {
-      if (++calls === step) throw coded(code)
-      return rename(from, to)
-    }
+  /** Renaming fails for as long as it is tried, when `which` says so. */
+  const fails = (which: (from: string, to: string) => boolean, code = 'EPERM') => async (from: string, to: string) => {
+    if (which(from, to)) throw coded(code)
+    return rename(from, to)
   }
+  const intoHeld = (_from: string, to: string) => to.endsWith('.held')
+  const switching = (from: string, to: string) => to === data && from.endsWith('.part')
+  const naming = (_from: string, to: string) => to === beforeFile()
+  const backAgain = (from: string, to: string) => to === data && from.endsWith('.held')
   const faults: [string, string, Partial<Parameters<typeof restoreData>[0]>][] = [
     ['the log of the data cannot be put into it', 'failed', { close: async () => {
       await close()
@@ -480,13 +549,13 @@ describe('bringing a saved file back', () => {
       copyFileSync(from, to)
       writeFileSync(to, readFileSync(to).fill(7, 5_000, 5_001))
     } }],
-    ['the copy of before cannot be named', 'notWritable', { move: failsAt(1) }],
-    ['the data file cannot be replaced', 'notWritable', { move: failsAt(2) }],
+    ['the copy of before cannot be named', 'notWritable', { move: fails(intoHeld) }],
+    ['the data file cannot be replaced', 'notWritable', { move: fails(switching) }],
     ['the new data does not open', 'unreadable', { open: () => 'unreadable' }],
     ['opening the new data throws', 'failed', { open: () => {
       throw new Error('A fault made by the test')
     } }],
-    ['the earlier copy of before cannot be replaced', 'notWritable', { move: failsAt(3) }],
+    ['the earlier copy of before cannot be replaced', 'notWritable', { move: fails(naming) }],
   ]
   it.each(faults)('@spec SET-027.S6 goes on with the data of before when %s', async (name, reason, fault) => {
     const { chosen, staged } = await ready()
@@ -494,7 +563,7 @@ describe('bringing a saved file back', () => {
     // The stand-in for the other program that still has the data open: its log goes away again before the app reopens.
     const back = () => {
       if (name.startsWith('the log')) writeFileSync(`${data}-wal`, '')
-      reopen()
+      return reopen()
     }
     expect(await restore(staged, { reopen: back, ...fault })).toEqual({ ok: false, reason })
     await unchanged(chosen)
@@ -506,25 +575,139 @@ describe('bringing a saved file back', () => {
     const looked = await lookAtSaved({ file: beforeFile(), data, migrations: 'drizzle' })
     if (!looked.ok) throw new Error(looked.reason)
     expect(open()).toBe(null)
-    expect(await restore(looked.staged, { move: failsAt(3) })).toEqual({ ok: false, reason: 'notWritable' })
+    expect(await restore(looked.staged, { move: fails(naming) })).toEqual({ ok: false, reason: 'notWritable' })
     expect(await names()).toEqual(['Now'])
     expect(await namesIn(beforeFile())).toEqual(['Earlier'])
   })
 
-  it('@spec SET-027.S6 says so when the data of before cannot be put back at once, and keeps it', async () => {
+  it.each(['EPERM', 'EACCES', 'EBUSY'])('@spec SET-027.S3 tries again for a moment when a step is held up by %s', async (code) => {
     const { staged } = await ready()
-    let calls = 0
+    const tries = new Map<string, number>()
+    const waits: number[] = []
     const move = async (from: string, to: string) => {
-      // The switch goes through, and everything after it fails.
-      if (++calls > 2) throw coded('EPERM')
+      const n = (tries.get(to) ?? 0) + 1
+      tries.set(to, n)
+      if (n < 3) throw coded(code)
       return rename(from, to)
     }
-    expect(await restore(staged, { move, open: () => 'blocked', reopen: () => {} })).toEqual({ ok: false, reason: 'stuck' })
-    // The next start puts it under its name.
-    tidyRestore(data)
+    expect(await restore(staged, { move, pause: async (ms) => void waits.push(ms) })).toEqual(OK)
+    expect(await names()).toEqual(['Then'])
+    expect(waits.length).toBe(6)
+  })
+
+  it('@spec SET-027.S3 gives up after about two seconds, and not at all on another fault', async () => {
+    const { staged } = await ready()
+    const waits: number[] = []
+    let tries = 0
+    const move = async () => {
+      tries++
+      throw coded('EPERM')
+    }
+    expect(await restore(staged, { move, pause: async (ms) => void waits.push(ms) })).toEqual({ ok: false, reason: 'notWritable' })
+    expect(tries).toBeGreaterThan(3)
+    const all = waits.reduce((sum, ms) => sum + ms, 0)
+    expect(all).toBeGreaterThanOrEqual(1_500)
+    expect(all).toBeLessThanOrEqual(2_500)
+  })
+
+  it.each([
+    ['the earlier copy cannot be replaced', naming, null],
+    ['the new data did not open at once', () => false, 'blocked'],
+  ] as const)('@spec SET-027.S6 goes on with the data of the file when the old one cannot be put back: %s', async (_name, also, problem) => {
+    const { staged } = await ready()
+    writeFileSync(beforeFile(), 'an older one')
+    let calls = 0
+    const result = await restore(staged, {
+      move: fails((from, to) => backAgain(from, to) || also(from, to)),
+      open: () => (problem !== null && ++calls === 1 ? problem : open()),
+    })
+    // The app uses the file, and is told the name the data of before really has.
+    expect(result).toEqual({ ok: true, kept: HELD })
+    expect(await names()).toEqual(['Then'])
+    expect(kept()).toEqual(['planner-before-restore.sqlite', HELD, 'planner.sqlite'])
+    expect(await namesIn(join(folder, HELD))).toEqual(['Now'])
+    expect(readFileSync(beforeFile(), 'utf8')).toBe('an older one')
+    // At the next start the data opens, and the copy gets its name.
+    await close()
+    expect(openTidied(data, () => open())).toBe(null)
+    expect(await names()).toEqual(['Then'])
     expect(kept()).toEqual(['planner-before-restore.sqlite', 'planner.sqlite'])
     expect(await namesIn(beforeFile())).toEqual(['Now'])
-    expect(await namesIn(data)).toEqual(['Then'])
+  })
+
+  /** Brought back, the new data opens nowhere, and the old one could not be put back. */
+  async function stuckAndBroken() {
+    const { chosen, staged } = await ready()
+    writeFileSync(beforeFile(), 'an older one')
+    const result = await restore(staged, {
+      move: fails(backAgain),
+      open() {
+        writeFileSync(data, 'broken '.repeat(1_000))
+        return 'unreadable'
+      },
+      reopen: () => 'unreadable',
+    })
+    expect(result).toEqual({ ok: false, reason: 'stuck' })
+    expect(kept()).toEqual(['planner-before-restore.sqlite', HELD, 'planner.sqlite'])
+    return chosen
+  }
+
+  it('@spec SET-027.S6 puts the data of before back when the new one still cannot be opened', async () => {
+    const chosen = await stuckAndBroken()
+    expect(openTidied(data, () => open())).toBe(null)
+    expect(await names()).toEqual(['Now'])
+    // Nothing is destroyed: what could not be opened lies aside, and the earlier copy of before is as it was.
+    const aside = kept().filter((name) => name.startsWith('planner-not-opened-'))
+    expect(aside).toHaveLength(1)
+    expect(readFileSync(join(folder, aside[0]!), 'utf8').startsWith('broken')).toBe(true)
+    expect(kept()).toEqual(['planner-before-restore.sqlite', aside[0], 'planner.sqlite'].sort())
+    expect(readFileSync(beforeFile(), 'utf8')).toBe('an older one')
+    expect(await namesIn(chosen)).toEqual(['Then'])
+  })
+
+  it('@spec SET-008.S2 does not put older data in the place of data from a newer version', async () => {
+    await stuckAndBroken()
+    copyFileSync(join(folder, HELD), data)
+    const db = new Database(data)
+    db.pragma('user_version = 999')
+    db.close()
+    expect(openTidied(data, () => open())).toBe('newer')
+    expect(kept()).toEqual(['planner-before-restore.sqlite', HELD, 'planner.sqlite'])
+  })
+
+  it('@spec SET-027.S6 puts the copy of before back when the data file itself is missing', async () => {
+    await make(data, 'Now')
+    renameSync(data, join(folder, HELD))
+    writeFileSync(`${data}-wal`, 'of a file that is gone')
+    // Also where a missing file may be a first start.
+    expect(openTidied(data, () => open())).toBe(null)
+    expect(await names()).toEqual(['Now'])
+    expect(kept().filter((name) => !name.startsWith('planner-not-opened-'))).toEqual(['planner.sqlite'])
+  })
+
+  it('@spec SET-027.S6 never starts empty while the copy of before cannot be put back', async () => {
+    await make(data, 'Now')
+    const held = join(folder, HELD)
+    renameSync(data, held)
+    // Everyone (S-1-1-0) may neither rename nor delete it.
+    execFileSync('icacls', [held, '/deny', '*S-1-1-0:(D)'])
+    execFileSync('icacls', [folder, '/deny', '*S-1-1-0:(DC)'])
+    let opened = 0
+    try {
+      expect(openTidied(data, () => (opened++, null))).toBe('blocked')
+    } finally {
+      execFileSync('icacls', [folder, '/remove:d', '*S-1-1-0'])
+      execFileSync('icacls', [held, '/remove:d', '*S-1-1-0'])
+    }
+    expect(opened).toBe(0)
+    expect(openTidied(data, () => open())).toBe(null)
+    expect(await names()).toEqual(['Now'])
+  })
+
+  it('@spec SET-008.S1 leaves damaged data alone when there is no copy of before', async () => {
+    writeFileSync(data, 'broken '.repeat(1_000))
+    expect(openTidied(data, () => open())).toBe('unreadable')
+    expect(kept()).toEqual(['planner.sqlite'])
   })
 
   it('@spec SET-027.S6 does not write over or delete a copy of before that an earlier cut left behind', async () => {
@@ -590,15 +773,14 @@ describe('bringing a saved file back', () => {
         return problem
       },
     })
-    expect(result).toEqual({ ok: true })
+    expect(result).toEqual(OK)
     cut('done')
     await close()
     expect(cuts.length).toBeGreaterThanOrEqual(13)
     for (const [step, at] of cuts) {
       const file = join(at, 'planner.sqlite')
       const earlier = join(at, 'planner-before-restore.sqlite')
-      tidyRestore(file)
-      expect(open(file), step).toBe(null)
+      expect(openTidied(file, () => open(file)), step).toBe(null)
       const found = await names()
       await close()
       expect(['Now', 'Then'], step).toContain(found.join())

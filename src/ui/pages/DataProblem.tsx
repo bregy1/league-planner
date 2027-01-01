@@ -3,7 +3,7 @@ import type { AppState } from '../../core/types'
 import { StorageFolder } from '../StorageFolder'
 
 /** spec: SET-008, SET-011 */
-export function DataProblem({ problem, file, standard, locale }: Extract<AppState, { kind: 'dataProblem' }>) {
+export function DataProblem({ problem, file, kept, standard, locale }: Extract<AppState, { kind: 'dataProblem' }>) {
   const { t } = useTranslation()
   return (
     <main className="alone">
@@ -15,6 +15,12 @@ export function DataProblem({ problem, file, standard, locale }: Extract<AppStat
             {t(problem === 'missing' ? 'data.place' : 'data.file')}: <code className="path">{file}</code>
           </p>
           {problem !== 'missing' && <p className="hint">{t('data.help')}</p>}
+          {/* spec: SET-027.S6 */}
+          {kept && (
+            <p>
+              {t('data.kept')} <code className="path">{kept}</code>
+            </p>
+          )}
         </section>
         <button className="primary" type="button" onClick={() => void window.api.tryAgain()}>
           {t('data.tryAgain')}

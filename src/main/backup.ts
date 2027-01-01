@@ -1,8 +1,9 @@
 // All data of the player as one file: saving it, and bringing such a file back. spec: SET-026, SET-027
 import { randomUUID } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs'
-import { chmod, copyFile, rename, rm } from 'node:fs/promises'
+import { chmod, copyFile, open as openFile, rename, rm } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
+import { setTimeout as wait } from 'node:timers/promises'
 import type { BackupNumbers, BackupSide, DataProblem, RestoreProblem, RestoreResult, SaveResult } from '../core/types'
 import { examine, openStore, type Store } from '../data/store'
 import { logError, logWord } from './log'
@@ -14,6 +15,36 @@ const removeSides = async (file: string) => {
 const remove = async (file: string) => {
   await rm(file, { force: true })
   await removeSides(file)
+}
+
+/** What Windows says while a virus scanner or another program holds a file for a moment. */
+const HELD_UP = ['EPERM', 'EACCES', 'EBUSY']
+/** Between the tries, together just under two seconds. */
+const PAUSES = [100, 200, 300, 500, 800]
+const isHeldUp = (error: unknown) => HELD_UP.includes((error as { code?: string }).code ?? '')
+
+/** Renaming and deleting are tried again for a short while when a file is held up. spec: SET-027 */
+async function persist<T>(step: () => Promise<T>, pause: (ms: number) => Promise<unknown>): Promise<T> {
+  for (let i = 0; ; i++) {
+    try {
+      return await step()
+    } catch (error) {
+      if (i === PAUSES.length || !isHeldUp(error)) throw error
+      await pause(PAUSES[i]!)
+    }
+  }
+}
+
+/** The same at the start, where nothing else runs yet. */
+function persistNow(step: () => void): void {
+  for (let i = 0; ; i++) {
+    try {
+      return step()
+    } catch (error) {
+      if (i === PAUSES.length || !isHeldUp(error)) throw error
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, PAUSES[i])
+    }
+  }
 }
 
 /** Also behind a junction, another spelling or a hard link. */
@@ -104,6 +135,14 @@ export async function lookAtSaved({ file, data, migrations, copy = copyFile }: L
     // The file alone would lack what is in its log.
     if (hasLog(file)) return await refuse('damaged')
     const changedAt = statSync(file).mtimeMs
+    // Asked first, so that a file that may not be read is not told as a place that may not be written.
+    try {
+      const handle = await openFile(file, 'r')
+      await handle.read(Buffer.alloc(1), 0, 1, 0).finally(() => handle.close())
+    } catch (error) {
+      reasonOf(error)
+      return await refuse('failed')
+    }
     await copy(file, staged)
     // A protected file, as on a disc, would give a protected copy.
     await chmod(staged, 0o666)
@@ -129,13 +168,85 @@ export async function lookAtSaved({ file, data, migrations, copy = copyFile }: L
   }
 }
 
+/**
+ * The saved file that was looked at, as a copy beside the data. Only the newest look counts: what an earlier one finds, after
+ * another one was begun or it was discarded, is thrown away. spec: SET-027.S1, S8
+ */
+export function createLooks() {
+  let newest = 0
+  let kept: { token: number; staged: string; folder: string } | null = null
+  function drop(staged: string): void {
+    try {
+      rmSync(staged, { force: true })
+    } catch (error) {
+      // The next start takes it away.
+      logError('storage', error)
+    }
+  }
+  function discard(): void {
+    newest++
+    const old = kept
+    kept = null
+    if (old) drop(old.staged)
+  }
+  /** The number of a new look. */
+  function begin(): number {
+    discard()
+    return newest
+  }
+  return {
+    discard,
+    begin,
+    async look(input: Looking, token = begin()): Promise<(Looked & { token: number }) | null> {
+      if (token !== newest) return null
+      const result = await lookAtSaved(input)
+      if (token !== newest) {
+        if (result.ok) drop(result.staged)
+        return null
+      }
+      if (result.ok) kept = { token, staged: result.staged, folder: dirname(input.data) }
+      return { ...result, token }
+    },
+    /** The copy that the dialog with this number showed, once. Null for any other. */
+    take(token: number, folder: string): string | null {
+      if (kept?.token !== token || !sameFolder(kept.folder, folder)) return null
+      const { staged } = kept
+      kept = null
+      return staged
+    },
+  }
+}
+
 /** Gives a complete copy of the data of before its name, or removes it when the data was never replaced. */
 function keepHeld(data: string): void {
   const { held } = heldFiles(data)
   if (!existsSync(held) || !existsSync(data)) return
-  if (readFileSync(held).equals(readFileSync(data))) return rmSync(held)
-  for (const end of SIDES) rmSync(beforeRestore(data) + end, { force: true })
-  renameSync(held, beforeRestore(data))
+  if (readFileSync(held).equals(readFileSync(data))) return persistNow(() => rmSync(held))
+  persistNow(() => {
+    for (const end of SIDES) rmSync(beforeRestore(data) + end, { force: true })
+    renameSync(held, beforeRestore(data))
+  })
+}
+
+/** Out of the way under a name of its own, never written over and never deleted. spec: SET-008 */
+function setAside(data: string): void {
+  const aside = join(dirname(data), `planner-not-opened-${Date.now()}.sqlite`)
+  // The file before its logs: without it they are not taken for data.
+  for (const end of ['', ...SIDES]) if (existsSync(data + end)) persistNow(() => renameSync(data + end, aside + end))
+}
+
+/** Puts the complete copy of the data of before in the place of the data. False when there is none or it cannot be done. */
+function putBack(data: string): boolean {
+  const { held } = heldFiles(data)
+  if (!existsSync(held)) return false
+  try {
+    setAside(data)
+    persistNow(() => renameSync(held, data))
+    return true
+  } catch (error) {
+    logError('storage', error)
+    return false
+  }
 }
 
 /** At the start, before the data is opened: clears up after a run that was cut off while it brought a file back. */
@@ -143,14 +254,38 @@ export function tidyRestore(data: string): void {
   try {
     const folder = dirname(data)
     if (!existsSync(folder)) return
-    const part = basename(heldFiles(data).part)
+    const { part, held } = heldFiles(data)
     for (const name of readdirSync(folder)) {
-      if (STAGED.test(name) || name === part) rmSync(join(folder, name), { force: true })
+      if (STAGED.test(name) || name === basename(part)) rmSync(join(folder, name), { force: true })
     }
-    keepHeld(data)
+    if (!existsSync(held)) return
+    // A drive that does not rename in one step can be cut off with no data file at all.
+    if (!existsSync(data)) putBack(data)
+    // The data was never replaced.
+    else if (readFileSync(held).equals(readFileSync(data))) persistNow(() => rmSync(held))
   } catch (error) {
     logError('storage', error)
   }
+}
+
+/**
+ * spec: SET-027.S6 — opens the data at the start and after "Try again". While a copy of before is still waiting for its
+ * name: data that opens gives it its name; data that does not open gives way to it, unless it is from a newer version.
+ */
+export function openTidied(data: string, open: () => DataProblem | null): DataProblem | null {
+  tidyRestore(data)
+  // It could not be put back just now: opening would start with empty data where a missing file may be a first start.
+  if (!existsSync(data) && existsSync(heldFiles(data).held)) return 'blocked'
+  let problem = open()
+  if (problem !== null && problem !== 'newer' && putBack(data)) problem = open()
+  if (problem === null) {
+    try {
+      keepHeld(data)
+    } catch (error) {
+      logError('storage', error)
+    }
+  }
+  return problem
 }
 
 interface Restoring {
@@ -161,11 +296,12 @@ interface Restoring {
   close(): Promise<void>
   /** Opens the data and uses it from now on. Says so when that is not possible. */
   open(): DataProblem | null
-  /** Goes back to the data as it is in the folder. */
-  reopen(): void
+  /** Goes back to the data as it is in the folder. Says so when that is not possible. */
+  reopen(): DataProblem | null
   /** Tests put a fault here. */
   copy?: (from: string, to: string) => Promise<void>
   move?: (from: string, to: string) => Promise<void>
+  pause?: (ms: number) => Promise<unknown>
 }
 
 /**
@@ -173,11 +309,13 @@ interface Restoring {
  * only after a complete copy of it is beside it; that copy takes the place of an earlier one last, when the new data is
  * open. So after a failure or a power cut the old or the new data is in use, and the other one is still there.
  */
-export async function restoreData({ data, staged, close, open, reopen, copy = copyFile, move = rename }: Restoring): Promise<RestoreResult> {
+export async function restoreData({ data, staged, close, open, reopen, copy = copyFile, move = rename, pause = wait }: Restoring): Promise<RestoreResult> {
   const { part, held } = heldFiles(data)
   let closed = false
   let holding = false
   let switched = false
+  const renamed = (from: string, to: string) => persist(() => move(from, to), pause)
+  const cleared = (step: () => Promise<unknown>) => persist(step, pause)
   try {
     if (!existsSync(staged)) throw new Error('The file that was looked at is gone')
     closed = true
@@ -189,40 +327,41 @@ export async function restoreData({ data, staged, close, open, reopen, copy = co
     await copy(data, part)
     if ((await hashOf(data)) !== (await hashOf(part))) throw new Error('The copy differs')
     await flush(part)
-    await move(part, held)
+    await renamed(part, held)
     holding = true
     // A log of the old data must never be applied to the new one.
-    await removeSides(data)
-    await move(staged, data)
+    await cleared(() => removeSides(data))
+    await renamed(staged, data)
     switched = true
     const problem = open()
     if (problem !== null) {
       logWord('storage', problem)
-      await undo()
-      return { ok: false, reason: switched ? 'stuck' : problem }
+      return await giveUp(problem)
     }
-    await removeSides(beforeRestore(data))
-    await move(held, beforeRestore(data))
-    return { ok: true }
+    await cleared(() => removeSides(beforeRestore(data)))
+    await renamed(held, beforeRestore(data))
+    return { ok: true, kept: basename(beforeRestore(data)) }
   } catch (error) {
-    await undo()
-    return { ok: false, reason: switched ? 'stuck' : why(error) }
+    return await giveUp(why(error))
   }
 
-  /** Puts the data of before back in use. `switched` stays set when that did not work. */
-  async function undo(): Promise<void> {
+  /** Puts the data of before back in use, and says what came of it. */
+  async function giveUp(reason: Extract<RestoreResult, { ok: false }>['reason']): Promise<RestoreResult> {
     if (switched) {
       await attempt(close)
       switched = !(await attempt(async () => {
-        await removeSides(data)
-        await move(held, data)
+        await cleared(() => removeSides(data))
+        await renamed(held, data)
       }))
     }
-    await attempt(() => rm(part, { force: true }))
+    await attempt(() => cleared(() => rm(part, { force: true })))
     // Before the switch it only repeats the data file.
-    if (holding && !switched) await attempt(() => rm(held, { force: true }))
-    await attempt(() => remove(staged))
-    if (closed) await attempt(reopen)
-    closed = false
+    if (holding && !switched) await attempt(() => cleared(() => rm(held, { force: true })))
+    await attempt(() => cleared(() => remove(staged)))
+    let problem: DataProblem | null = 'blocked'
+    if (closed) await attempt(() => (problem = reopen()))
+    if (!switched) return { ok: false, reason }
+    // The old data could not be put back. With the new data open, the app goes on with it.
+    return problem === null ? { ok: true, kept: basename(held) } : { ok: false, reason: 'stuck' }
   }
 }

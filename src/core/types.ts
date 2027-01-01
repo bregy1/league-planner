@@ -531,17 +531,23 @@ export type RestoreProblem = 'damaged' | 'foreign' | 'newer' | 'inUse' | 'full' 
 
 /** What the chosen file holds, beside what is there now. Nothing has changed yet. */
 export type SavedFile =
-  | { ok: true; file: string; saved: BackupSide; present: BackupSide }
+  /** `token` names this look: only the newest one can be brought back. */
+  | { ok: true; token: number; file: string; saved: BackupSide; present: BackupSide }
   | { ok: false; file: string; reason: RestoreProblem }
 
 export type RestoreResult =
-  | { ok: true }
-  /** `stuck`: the data of before could not be put back at once. The next start keeps it beside the data file. */
+  /**
+   * The app now uses the data of the file. `kept`: the name, at this moment, of the file with the data of before. It ends in
+   * ".held" when that could be neither named nor put back.
+   */
+  | { ok: true; kept: string }
+  /** `stuck`: neither the new data could be opened nor the old one put back. */
   | { ok: false; reason: 'full' | 'notWritable' | 'failed' | 'stuck' | DataProblem }
 
 export type AppState =
   /** `standard` as in `storage` below. */
-  | { kind: 'dataProblem'; problem: DataProblem; file: string; standard: boolean; locale: string }
+  /** `kept`: the file with the data of before, when bringing a file back left it under no name of its own (SET-027.S6). */
+  | { kind: 'dataProblem'; problem: DataProblem; file: string; kept?: string; standard: boolean; locale: string }
   /** `locale` is the regional format of Windows, for dates and numbers. It is not the language. */
   | {
       kind: 'ready'
@@ -559,6 +565,8 @@ export type AppState =
       update: UpdateState
       /** The own AI is writing. Its answer is lost when the folder changes or the app restarts now. spec: ASK-008.S7 */
       aiWriting: boolean
+      /** A file of all data is being written, and what came of the last one since the start. spec: SET-026 */
+      backup: { saving: boolean; saved: SaveResult | null }
     }
 
 /** spec: SET-024 */
@@ -909,7 +917,7 @@ export interface Api {
   /** Lets the player choose a saved file and looks at it. Null when they cancel. Changes nothing yet. spec: SET-027 */
   chooseSavedFile(): Promise<SavedFile | null>
   /** Puts the data of the file that was chosen last in the place of the present data. */
-  bringBack(): Promise<RestoreResult>
+  bringBack(token: number): Promise<RestoreResult>
   /** The chosen file is not wanted. */
   discardSavedFile(): Promise<void>
   /** Looks for the data again after a problem (SET-011.S2). */

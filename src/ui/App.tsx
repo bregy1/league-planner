@@ -2,7 +2,7 @@ import { Activity, useCallback, useEffect, useMemo, useRef, useState, type React
 import type { Role } from '../core/match'
 import { FIRST_FILTERS, type AppState, type Champion, type Filters, type OpponentKind, type Screen } from '../core/types'
 import { AddAccount } from './AddAccount'
-import { restoredFrom } from './Backup'
+import { restoredNote } from './Backup'
 import { FIRST_BLIND_VIEW } from './blind'
 import { TeamTabs } from './comparison/Tabs'
 import { FIRST_COUNTER_VIEW } from './counters'
@@ -42,9 +42,9 @@ interface Opened {
 
 export function App() {
   const [state, setState] = useState<AppState>()
-  const [page, openPage] = useState<Page>(restoredFrom ?? 'overview')
+  const [page, openPage] = useState<Page>(restoredNote?.from ?? 'overview')
   /** The page that says that a saved file is back, until another one is opened. spec: SET-027.S3 */
-  const [restored, setRestored] = useState(restoredFrom)
+  const [restored, setRestored] = useState(restoredNote)
   const [area, setArea] = useState<Area>('solo')
   /** spec: SCOUT-021.S1 — the page shown last in each area. */
   const [last, setLast] = useState<Record<Area, Page>>({ solo: 'overview', team: 'teams' })
@@ -207,7 +207,7 @@ export function App() {
         />
       )}
       {withChampions('overview', (onChampion) => (
-        <Overview {...forPage} folder={storage.folder} restored={restored === 'overview'} onChampion={onChampion} />
+        <Overview {...forPage} folder={storage.folder} restored={restored?.from === 'overview' ? restored.kept : undefined} onChampion={onChampion} />
       ))}
       {withChampions('strengths', (onChampion) => (
         <Strengths
@@ -259,7 +259,7 @@ export function App() {
         </TeamTabs>
       )}
       {page === 'settings' && (
-        <Settings {...{ keyEnd, keyRejected, storage, update, aiWriting, locale }} sources={status.sources} restored={restored === 'settings'} />
+        <Settings {...{ keyEnd, keyRejected, storage, update, aiWriting, locale }} sources={status.sources} restored={restored?.from === 'settings' ? restored.kept : null} backup={ready.backup} />
       )}
       {adding && (
         <AddAccount

@@ -1,7 +1,7 @@
 // All data as one file, on SCR-settings, and SCR-restore. spec: SET-026, SET-027
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { BackupSide, RestoreProblem, RestoreResult, SavedFile, SaveResult } from '../core/types'
+import type { AppState, BackupSide, RestoreProblem, RestoreResult, SavedFile, SaveResult } from '../core/types'
 import { Dialog } from './Dialog'
 import { dateTime, decimal, wholeNumber } from './time'
 
@@ -35,18 +35,23 @@ const OF_THE_FILE: readonly Problem[] = ['damaged', 'foreign', 'newer', 'inUse']
 /** Where the player brought a file back from. The screens were loaded anew since, so that nothing of before is left in them. */
 export type RestoredFrom = 'settings' | 'overview'
 const NOTE = 'restored'
+/** `kept`: the name of the file with the data of before. */
+interface Note {
+  from: RestoredFrom
+  kept: string
+}
 
-function noted(): RestoredFrom | null {
+function noted(): Note | null {
   // Tests of the logic have no browser.
   if (typeof sessionStorage === 'undefined') return null
-  const from = sessionStorage.getItem(NOTE) as RestoredFrom | null
+  const note = sessionStorage.getItem(NOTE)
   sessionStorage.removeItem(NOTE)
-  return from
+  return note === null ? null : (JSON.parse(note) as Note)
 }
-export const restoredFrom = noted()
+export const restoredNote = noted()
 
-/** spec: SET-027.S3 */
-export function Restored({ focus = false, alone = false }: { focus?: boolean; alone?: boolean }) {
+/** spec: SET-027.S3, S6 */
+export function Restored({ kept, focus = false, alone = false }: { kept: string; focus?: boolean; alone?: boolean }) {
   const { t } = useTranslation()
   const text = useRef<HTMLParagraphElement>(null)
   useEffect(() => {
@@ -54,7 +59,7 @@ export function Restored({ focus = false, alone = false }: { focus?: boolean; al
   }, [])
   return (
     <p ref={text} role="status" tabIndex={-1} className={alone ? 'panel restored' : 'restored'}>
-      {t('restore.done')}
+      {t(kept.endsWith('.held') ? 'restore.doneHeld' : 'restore.done', { name: kept })}
     </p>
   )
 }
@@ -93,14 +98,14 @@ export function BringBack({ locale, aiWriting, from, focus = false }: BackProps)
     setFound(answer)
   }
 
-  async function bringBack() {
+  async function bringBack(token: number) {
     setWorking(true)
-    const result = await window.api.bringBack().catch((): RestoreResult => ({ ok: false, reason: 'failed' }))
+    const result = await window.api.bringBack(token).catch((): RestoreResult => ({ ok: false, reason: 'failed' }))
     if (!result.ok) {
       setWorking(false)
       return setFailed(result.reason)
     }
-    sessionStorage.setItem(NOTE, from)
+    sessionStorage.setItem(NOTE, JSON.stringify({ from, kept: result.kept }))
     window.location.reload()
   }
 
@@ -153,7 +158,7 @@ export function BringBack({ locale, aiWriting, from, focus = false }: BackProps)
                     <button type="button" className="primary" disabled={working} onClick={close}>
                       {t('restore.cancel')}
                     </button>
-                    <button type="button" disabled={working} onClick={() => void bringBack()}>
+                    <button type="button" disabled={working} onClick={() => void bringBack(found.token)}>
                       {t('restore.confirm')}
                     </button>
                   </div>
@@ -198,53 +203,40 @@ function Side({ name, side, locale }: { name: string; side: BackupSide; locale: 
 interface Props {
   locale: string
   aiWriting: boolean
-  /** A file was brought back from here just now. */
-  restored: boolean
+  /** What the app is saving, and what came of it. */
+  backup: Extract<AppState, { kind: 'ready' }>['backup']
+  /** A file was brought back from here just now: the name of the file with the data of before. */
+  restored: string | null
 }
 
 /** "Save as a file" and "Bring a saved file back", in the box about the data. spec: SET-026, SET-027 */
-export function Backup({ locale, aiWriting, restored }: Props) {
+export function Backup({ locale, aiWriting, backup: { saving, saved }, restored }: Props) {
   const { t } = useTranslation()
-  const asking = useRef(false)
-  const [saving, setSaving] = useState(false)
-  const [result, setResult] = useState<SaveResult | null>(null)
-
-  async function save() {
-    if (asking.current) return
-    asking.current = true
-    setSaving(true)
-    setResult(null)
-    setResult(await window.api.saveData().catch((): SaveResult => ({ ok: false, reason: 'failed' })))
-    asking.current = false
-    setSaving(false)
-  }
-
   return (
     <div className="backup">
       <p className="hint">{t('backup.what')}</p>
       <div className="row">
-        <button type="button" onClick={() => void save()}>
+        {/* The app saves one file at a time, and says so here. */}
+        <button type="button" onClick={() => void window.api.saveData().catch(() => {})}>
           {t('backup.save')}
         </button>
-        <BringBack locale={locale} aiWriting={aiWriting} from="settings" focus={restored} />
+        <BringBack locale={locale} aiWriting={aiWriting} from="settings" focus={restored !== null} />
       </div>
-      {restored && <Restored />}
+      {restored !== null && <Restored kept={restored} />}
       <div role="status">
         {saving && <p className="hint">{t('backup.saving')}</p>}
-        {result?.ok && (
+        {saved?.ok && (
           <>
+            <p>{t('backup.done', { when: dateTime(locale, saved.savedAt), size: decimal(locale, saved.size / 1024 / 1024, 1) })}</p>
             <p>
-              {t('backup.done', { when: dateTime(locale, result.savedAt), size: decimal(locale, result.size / 1024 / 1024, 1) })}
-            </p>
-            <p>
-              <code className="path">{result.file}</code>
+              <code className="path">{saved.file}</code>
             </p>
           </>
         )}
       </div>
-      {result && !result.ok && (
+      {saved && !saved.ok && (
         <p className="error" role="alert">
-          {t('backup.failed')} {t(SAVE_PROBLEM[result.reason])}
+          {t('backup.failed')} {t(SAVE_PROBLEM[saved.reason])}
         </p>
       )}
     </div>

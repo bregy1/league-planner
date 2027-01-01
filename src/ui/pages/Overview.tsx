@@ -21,8 +21,8 @@ import { useAnswer } from '../useAnswer'
 interface Props extends PageProps, OpensChampions {
   /** Where the own data is. spec: SET-022 */
   folder?: string
-  /** A saved file was brought back from the empty profile just now. spec: SET-027.S3 */
-  restored?: boolean
+  /** A saved file was brought back from the empty profile just now: the name of the file with the data of before. spec: SET-027.S3 */
+  restored?: string
   /** The profile of a player, with the head of the page that goes with it. Without it, the own accounts. */
   profile?: OfProfile
 }
@@ -98,7 +98,7 @@ export function Overview({ folder, restored, profile, ...page }: Props) {
           </ProfileName>
         )}
       </PageBar>
-      {restored && <Restored focus alone />}
+      {restored !== undefined && <Restored kept={restored} focus alone />}
       {ticked.length === 0 ? (
         noNumbers
       ) : all ? (
