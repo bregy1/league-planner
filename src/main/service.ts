@@ -285,7 +285,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
     /** For the pages about the same games that have a service of their own. */
     select,
 
-    async getState(): Promise<Omit<Extract<AppState, { kind: 'ready' }>, 'storage' | 'crashed' | 'update' | 'aiWriting'>> {
+    async getState(): Promise<Omit<Extract<AppState, { kind: 'ready' }>, 'storage' | 'crashed' | 'update' | 'aiWriting' | 'backup'>> {
       const key = keys.load()
       const sources = (await store.sources()).map(withState)
       const version = sources.find((s) => s.source === 'dataDragon')?.version

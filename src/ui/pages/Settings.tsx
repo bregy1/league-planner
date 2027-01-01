@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useCopied } from '../useCopied'
 import { useTranslation } from 'react-i18next'
 import type { AppState, SourceStatus, UpdateState } from '../../core/types'
+import { Backup } from '../Backup'
 import { DataPlace } from '../DataPlace'
 import { KeyForm } from '../KeyForm'
 import { OwnAiSettings } from '../OwnAi'
@@ -22,10 +23,13 @@ interface Props {
   /** The own AI is answering. */
   aiWriting: boolean
   locale: string
+  backup: Extract<AppState, { kind: 'ready' }>['backup']
+  /** A saved file was brought back from this page just now: the name of the file with the data of before. */
+  restored: string | null
 }
 
-/** SCR-settings. spec: SET-002, SET-005, SET-006, SET-009, SET-014, SET-017, SET-022, SET-024, ASK-007 */
-export function Settings({ keyEnd, keyRejected, sources, storage, update, aiWriting, locale }: Props) {
+/** SCR-settings. spec: SET-002, SET-005, SET-006, SET-009, SET-014, SET-017, SET-022, SET-024, SET-026, SET-027, ASK-007 */
+export function Settings({ keyEnd, keyRejected, sources, storage, update, aiWriting, locale, backup, restored }: Props) {
   const { t } = useTranslation()
   const [copied, copy] = useCopied()
   const [mode, setMode] = useState<'view' | 'replace' | 'saved'>('view')
@@ -63,6 +67,7 @@ export function Settings({ keyEnd, keyRejected, sources, storage, update, aiWrit
         <DataPlace folder={storage.folder} />
         <p className="hint">{t('storage.what')}</p>
         <StorageFolder standard={storage.standard} locale={locale} aiWriting={aiWriting} />
+        <Backup locale={locale} aiWriting={aiWriting} backup={backup} restored={restored} />
       </section>
       <OwnAiSettings />
       <section className="panel flush">

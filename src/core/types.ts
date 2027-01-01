@@ -514,9 +514,40 @@ export type FolderResult =
   | { ok: true; leftOver: string | null }
   | { ok: false; reason: 'full' | 'notWritable' | 'different' | 'failed' | DataProblem }
 
+/** What a saved file or the present data holds. spec: SET-027.S1 */
+export interface BackupNumbers {
+  accounts: number
+  matches: number
+  teams: number
+}
+export type BackupSide = BackupNumbers & { changedAt: number }
+
+export type SaveResult =
+  | { ok: true; file: string; size: number; savedAt: number }
+  /** `inUse`: the data file of the app, or a file that a program has open. */
+  | { ok: false; reason: 'full' | 'notWritable' | 'inUse' | 'failed' }
+
+export type RestoreProblem = 'damaged' | 'foreign' | 'newer' | 'inUse' | 'full' | 'notWritable' | 'failed'
+
+/** What the chosen file holds, beside what is there now. Nothing has changed yet. */
+export type SavedFile =
+  /** `token` names this look: only the newest one can be brought back. */
+  | { ok: true; token: number; file: string; saved: BackupSide; present: BackupSide }
+  | { ok: false; file: string; reason: RestoreProblem }
+
+export type RestoreResult =
+  /**
+   * The app now uses the data of the file. `kept`: the name, at this moment, of the file with the data of before. It ends in
+   * ".held" when that could be neither named nor put back.
+   */
+  | { ok: true; kept: string }
+  /** `stuck`: neither the new data could be opened nor the old one put back. */
+  | { ok: false; reason: 'full' | 'notWritable' | 'failed' | 'stuck' | DataProblem }
+
 export type AppState =
   /** `standard` as in `storage` below. */
-  | { kind: 'dataProblem'; problem: DataProblem; file: string; standard: boolean; locale: string }
+  /** `previous`: a complete copy of the previous data, offered beside damaged data (SET-027.S6). */
+  | { kind: 'dataProblem'; problem: DataProblem; file: string; previous?: { file: string; changedAt: number }; standard: boolean; locale: string }
   /** `locale` is the regional format of Windows, for dates and numbers. It is not the language. */
   | {
       kind: 'ready'
@@ -534,6 +565,8 @@ export type AppState =
       update: UpdateState
       /** The own AI is writing. Its answer is lost when the folder changes or the app restarts now. spec: ASK-008.S7 */
       aiWriting: boolean
+      /** A file of all data is being written, and what came of the last one since the start. spec: SET-026 */
+      backup: { saving: boolean; saved: SaveResult | null }
     }
 
 /** spec: SET-024 */
@@ -879,6 +912,16 @@ export interface Api {
   chooseFolder(standard: boolean): Promise<FolderChoice | null>
   /** Goes on with the folder that was chosen last. */
   changeFolder(action: FolderAction): Promise<FolderResult>
+  /** Lets the player choose a place and saves all data there. Null when they cancel. spec: SET-026 */
+  saveData(): Promise<SaveResult | null>
+  /** Lets the player choose a saved file and looks at it. Null when they cancel. Changes nothing yet. spec: SET-027 */
+  chooseSavedFile(): Promise<SavedFile | null>
+  /** Puts the data of the file that was chosen last in the place of the present data. */
+  bringBack(token: number): Promise<RestoreResult>
+  /** The chosen file is not wanted. */
+  discardSavedFile(token: number): Promise<void>
+  /** Only where the page about damaged data offers it. The screens cannot name a file. */
+  usePreviousData(): Promise<void>
   /** Looks for the data again after a problem (SET-011.S2). */
   tryAgain(): Promise<void>
   /** Shows the log file in the file manager (SET-014.S2). */

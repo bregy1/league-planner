@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Champion as ChampionData } from '../../core/types'
+import { BringBack, Restored } from '../Backup'
 import { DataPlace } from '../DataPlace'
 import { GameList, PAGE } from '../GameList'
 import { NoNumbers } from '../NoNumbers'
@@ -20,6 +21,8 @@ import { useAnswer } from '../useAnswer'
 interface Props extends PageProps, OpensChampions {
   /** Where the own data is. spec: SET-022 */
   folder?: string
+  /** A saved file was brought back from the empty profile just now: the name of the file with the data of before. spec: SET-027.S3 */
+  restored?: string
   /** The profile of a player, with the head of the page that goes with it. Without it, the own accounts. */
   profile?: OfProfile
 }
@@ -28,7 +31,7 @@ interface Props extends PageProps, OpensChampions {
  * SCR-overview, and SCR-profile: one account, several of them together, or all of them side by side.
  * spec: STAT-001 to STAT-008, STAT-011, STAT-021, STAT-024, STAT-030, STAT-034 to STAT-038, ACC-009.S1, ACC-017, SCOUT-037
  */
-export function Overview({ folder, profile, ...page }: Props) {
+export function Overview({ folder, restored, profile, ...page }: Props) {
   const { t } = useTranslation()
   const { accounts, sync, status, locale, filters, onFilters, onChampion } = page
   const tabs = useId()
@@ -70,6 +73,10 @@ export function Overview({ folder, profile, ...page }: Props) {
         <section className="panel">
           <h2>{t('place.title')}</h2>
           <DataPlace folder={folder} />
+          {/* spec: SET-027.S9 — a new PC. */}
+          <div className="row">
+            <BringBack locale={locale} aiWriting={false} from="overview" />
+          </div>
         </section>
       )}
     </>
@@ -91,6 +98,7 @@ export function Overview({ folder, profile, ...page }: Props) {
           </ProfileName>
         )}
       </PageBar>
+      {restored !== undefined && <Restored kept={restored} focus alone />}
       {ticked.length === 0 ? (
         noNumbers
       ) : all ? (

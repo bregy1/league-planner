@@ -1,0 +1,45 @@
+/* spec: SET-026, SET-027 */
+.backup {
+  padding-top: 10px;
+  border-top: 1px solid var(--line-strong);
+}
+.backup > * + * {
+  margin-top: 8px;
+}
+.backup .hint {
+  max-width: 90ch;
+}
+.backup [role='status']:empty {
+  margin: 0;
+}
+.sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.sides section {
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+}
+.sides h3 {
+  padding: 0 0 4px;
+}
+.sides dl,
+.sides dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  margin: 0;
+}
+.sides dl > div {
+  grid-column: 1 / -1;
+}
+.sides dd {
+  margin: 0;
+  text-align: end;
+}
+/* So that a date and its name fit into half of it. */
+dialog:has(.sides) {
+  width: min(520px, calc(100vw - 28px));
+}
