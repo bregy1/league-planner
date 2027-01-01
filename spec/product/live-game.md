@@ -25,11 +25,11 @@ This is only the part **once the game runs**. Champion select inside the app is 
 ### LIVE-002 Both teams at a glance
 - **Status:** draft · **Priority:** MVP · **Since:** —
 - **Requirement:** THE SYSTEM SHALL show the ten players in five rows by lane, my team at the left and the enemy at the right, each with champion, name, rank with LP, win rate of the season, and mastery points on this champion.
-- **Rationale:** J-05 step 2. Three questions for each player, so it is complete within seconds.
+- **Rationale:** J-05 step 2. Four questions for each player (rank, mastery, level, name), so it is complete within seconds.
 - **Scenarios:**
   - **S1** Given a game was found, then the champions stand there at once, and rank and mastery fill in for each player as they come, my lane opponent first.
   - **S2** Given a key with the limits of a development key, then all ten players are complete within 5 seconds after the game was found.
-  - **S3** Given a player who is unranked in the queue of this game, then the rank of the other queue stands there with its name, or "Unranked".
+  - **S3** Given a player who is unranked in the queue of this game, then the rank and the win rate of the other queue stand there with its name, or "Unranked".
   - **S4** Given my own row, then it stands out, and so does that of my lane opponent.
   - **S5** Given a window of 960 x 600, then all ten players and my lane are seen without scrolling.
 
@@ -47,11 +47,12 @@ This is only the part **once the game runs**. Champion select inside the app is 
 - **Requirement:** THE SYSTEM SHALL show above the two teams my matchup: the verdict and the points of CNTR-005, who wins the early lane, my record against this champion, and my note.
 - **Rationale:** J-05 step 3.
 - **Scenarios:**
-  - **S1** Given a matchup with enough games, then it says in a few words what to do: "You win this lane, play for prio" or "Lane loses, give up early CS".
+  - **S1** Given a matchup with enough games, then it says in a few words what to do, such as "You win this lane. Play for prio." or "Lane loses. Give up early CS.": the matchup is easy or hard from 0.7 points on as on SCR-counter, and the lane is won or lost from 100 gold at 15 minutes on.
   - **S2** Given too few games, then it says "no numbers for this one", and my record and note are there all the same.
   - **S3** Given no note, then one can be written here; it is the same note as on SCR-counter (CNTR-010).
   - **S4** Given the matchup is activated, then SCR-counter opens with this enemy and this lane.
-  - **S5** Given bot or support, then both enemies of the lane are there.
+  - **S5** Given bot or support, then both enemies of the lane are there with their own verdict and note, and the one of my own role decides what the call says.
+  - **S6** Given the lane of my opponent is not clear, then the call names whom it is about ("If it is Syndra: …"), and the other one is one click away.
 - **Depends on:** CNTR-005, CNTR-010, CNTR-019
 
 ### LIVE-005 What stands out
@@ -63,6 +64,8 @@ This is only the part **once the game runs**. Champion select inside the app is 
   - **S2** Given fewer than 2,000 points on this champion, then "new to it"; it does not say "first time", because points of another account are not known.
   - **S3** Given the rules of the smurf label on SCR-facts, then the same label with the same limits.
   - **S4** Given nothing unusual, then no label.
+  - **S5** Given a rank one full tier or more away from the middle one of the known ranks of this game, then "above lobby" or "below lobby".
+  - **S6** Given more than two would fit, then the first two of this order are shown: smurf account, one-trick, above or below lobby, new to it.
 
 ### LIVE-006 Links for each player and for all
 - **Status:** draft · **Priority:** MVP · **Since:** —
@@ -93,7 +96,7 @@ This is only the part **once the game runs**. Champion select inside the app is 
 - **Rationale:** Riot finds no game for some queues and for some players with the streamer mode, and nobody can tell from the answer.
 - **Scenarios:**
   - **S1** Given no game was found, then "No game found yet", that it appears about a minute after the loading screen began, and that Riot does not show every game.
-  - **S2** Given a game of another mode, such as ARAM, then the players are in two lists without lanes and without "My lane".
+  - **S2** Given a game of another mode, such as ARAM, then the players are in two lists without lanes and without "My lane", with their rank in Solo, and the head of the column says so.
   - **S3** Given no key, a key that is no longer valid, or no connection, then the same hints as everywhere.
 
 ## Out of scope
