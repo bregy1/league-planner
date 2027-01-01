@@ -155,7 +155,6 @@ export function App() {
   }
   /** spec: SET-032.S2 — from a tutorial to what it is about. */
   function openPlace(place: Place) {
-    if (place === 'teams') return choose('teams')
     choose('settings')
     setSettingsAt(place)
   }

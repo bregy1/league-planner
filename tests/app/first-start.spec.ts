@@ -47,7 +47,7 @@ test('@spec SET-001.S2 the link opens in the normal browser', async () => {
   await expect(page.getByRole('heading', { name: 'Connect to Riot' })).toBeVisible()
 })
 
-test('@spec SET-022.S1 SET-022.S4 an empty app says that the data is only on this PC, and where', async () => {
+test('@spec SET-022.S1 SET-022.S4 an empty app says that the data is on this PC, and where', async () => {
   const { app, page } = await start()
   await app.evaluate(({ shell }) => {
     shell.showItemInFolder = (path) => void ((globalThis as { shown?: string[] }).shown ??= []).push(path)
@@ -56,9 +56,9 @@ test('@spec SET-022.S1 SET-022.S4 an empty app says that the data is only on thi
   const main = page.getByRole('main')
   const says = async () => {
     await expect(main.getByRole('heading', { name: 'Your data is on this PC' })).toBeVisible()
-    const text = await main.getByText(/stored only on this PC, not online/).innerText()
+    const text = await main.getByText(/stored on this PC\. Only with an activation code/).innerText()
     expect(text.match(/\./g)!.length).toBeLessThanOrEqual(3)
-    expect(text).toContain('For a backup, use "Save as a file" in the settings.')
+    expect(text).toContain('For a backup, use "Save as a file" in the settings: ')
     await expect(main.locator('code')).toHaveText(folder)
     const before = (await shown()).length
     await main.getByRole('button', { name: 'Open folder' }).click()
@@ -78,7 +78,7 @@ test('@spec SET-022.S1 SET-022.S4 an empty app says that the data is only on thi
   await updated(page)
   await expect(main).not.toContainText('Your data is on this PC')
   await page.getByRole('contentinfo').getByRole('button', { name: 'Settings' }).click()
-  await expect(main).toContainText('stored only on this PC, not online')
+  await expect(main).toContainText('stored on this PC. Only with an activation code')
 })
 
 /** A source in the list of the settings, and its cell "Last success". */

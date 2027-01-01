@@ -19,7 +19,7 @@ import { UpdateSettings } from '../Updates'
 import { useWayBack } from '../useWayBack'
 
 /** Where an entry of the status bar or a tutorial leads: the field for the key, ready to type, or a part further down. spec: SET-003.S2, SET-005.S5, SET-032.S2 */
-export type SettingsPlace = 'key' | 'sources' | 'ai' | 'data' | 'backup'
+export type SettingsPlace = 'key' | 'sharing' | 'sources' | 'ai' | 'data' | 'backup'
 
 interface Props {
   /** Null with an activation code and no key. spec: TEAM-001.S7 */
@@ -81,6 +81,7 @@ export function Settings({ keyEnd, keyRejected, alwaysAskKey, sharing, at, onArr
     } else {
       const target = {
         sources: () => sourcesHeading.current,
+        sharing: () => document.querySelector<HTMLElement>('.sharing h2'),
         ai: () => document.querySelector<HTMLElement>('.ownAi h2'),
         data: () => storagePanel.current!.querySelector<HTMLElement>('h2'),
         backup: () => storagePanel.current!.querySelector<HTMLElement>('.backup button'),

@@ -5,11 +5,9 @@ import { useTranslation } from 'react-i18next'
 export const TUTORIALS = ['key', 'ai', 'data', 'backup', 'shared'] as const
 export type Tutorial = (typeof TUTORIALS)[number]
 /** What a tutorial is about, and where its button leads. */
-export type Place = 'key' | 'ai' | 'data' | 'backup' | 'teams'
-const PLACE: Record<Tutorial, Place> = { key: 'key', ai: 'ai', data: 'data', backup: 'backup', shared: 'teams' }
+export type Place = 'key' | 'ai' | 'data' | 'backup' | 'sharing'
+const PLACE: Record<Tutorial, Place> = { key: 'key', ai: 'ai', data: 'data', backup: 'backup', shared: 'sharing' }
 export const ITEMS = [1, 2, 3, 4, 5] as const
-/** What is decided, and not built yet. spec: SET-032.S5 */
-const NOT_YET: readonly Tutorial[] = ['shared']
 
 interface Props {
   id: Tutorial
@@ -27,7 +25,6 @@ export function TutorialText({ id, folder, onOpen, heading }: Props) {
       <h2 ref={heading} tabIndex={-1}>
         {t(`docs.topic.${id}`)}
       </h2>
-      {NOT_YET.includes(id) && <p className="notYet">{t('docs.notYet')}</p>}
       <p className="why">{t(`docs.${id}.why`)}</p>
       {id === 'data' && (
         <section className="panel">

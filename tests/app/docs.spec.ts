@@ -133,7 +133,7 @@ test('@spec SET-031.S2 a point opens its page, also in the other area', async ()
   await expect(pressed('Team')).toHaveAttribute('aria-pressed', 'true')
 })
 
-test('@spec SET-032.S1 SET-032.S2 SET-032.S3 SET-032.S5 SET-032.S7 each tutorial has the why, five facts and the way to its place', async () => {
+test('@spec SET-032.S1 SET-032.S2 SET-032.S3 SET-032.S7 SET-032.S8 each tutorial has the why, five facts and the way to its place', async () => {
   test.setTimeout(90_000)
   const { app, page } = await open()
   await openSolo(page, say('nav.docs'))
@@ -145,10 +145,8 @@ test('@spec SET-032.S1 SET-032.S2 SET-032.S3 SET-032.S5 SET-032.S7 each tutorial
     await expect(tutorial(page).getByRole('heading', { level: 2 })).toHaveText(say(`docs.topic.${id}`))
     await expect(tutorial(page).locator('.why')).toHaveText(say(`docs.${id}.why`))
     await expect(tutorial(page).getByRole('listitem')).toHaveCount(5)
-    await expect(tutorial(page).locator('.notYet')).toHaveCount(id === 'shared' ? 1 : 0)
     await look(app, page, `docs-en-${id}`)
   }
-  await expect(tutorial(page).locator('.notYet')).toHaveText(say('docs.notYet'))
   await topic(page, say('docs.topic.key')).click()
   // What the key is for, what works without, the two kinds, where it is and that it stays with its owner.
   for (const said of ['Matches, ranks, level and mastery', 'Everything stored stays', 'ends after 24 hours', 'Riot has to approve it', 'stored encrypted on this PC', 'Never pass it on']) {
@@ -186,11 +184,14 @@ test('@spec SET-032.S1 SET-032.S2 SET-032.S3 SET-032.S5 SET-032.S7 each tutorial
   await to('backup', 'backup')
   await expect(page.getByRole('button', { name: say('backup.save'), exact: true })).toBeFocused()
   await expect(page.getByRole('button', { name: say('backup.save'), exact: true })).toBeInViewport()
-  await to('shared', 'teams')
-  await expect(title(page, say('nav.teams'))).toBeVisible()
-  // The same page in the area Team.
+  await to('shared', 'sharing')
+  await expect(page.getByRole('heading', { name: say('sharing.title'), exact: true })).toBeFocused()
+  await expect(page.getByLabel(say('sharing.code'), { exact: true })).toBeInViewport()
   await entry(page, say('nav.docs')).click()
   await expect(topic(page, say('docs.topic.shared'))).toHaveAttribute('aria-pressed', 'true')
+  // Who gives the code, where it goes, and what the others see and change.
+  for (const text of ['Whoever looks after the database gives it to you, and you enter it in the settings.', 'Your own team, the enemy teams and the stored games', 'Teams, players, accounts, enemy teams, matches and labels.'])
+    await expect(page.getByRole('main')).toContainText(text)
 })
 
 test('@spec SET-032.S4 where the data is, with the folder in use and a button that opens it', async () => {

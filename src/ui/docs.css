@@ -37,14 +37,6 @@
   line-height: 1.5;
   text-wrap: pretty;
 }
-.tutorial .notYet {
-  align-self: flex-start;
-  padding: 3px 10px;
-  font-weight: 600;
-  color: var(--mine);
-  border: 1px solid var(--mine);
-  border-radius: 3px;
-}
 /* One fact a line: what it is about at the left, what to know beside it. */
 .tutorial .facts {
   display: flex;

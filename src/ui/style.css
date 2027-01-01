@@ -2025,8 +2025,9 @@ h3 {
 .alone {
   display: grid;
   place-items: center;
-  min-height: 100vh;
+  height: 100vh;
   padding: 14px;
+  overflow-y: auto;
 }
 .alone .panel {
   width: min(560px, 100%);

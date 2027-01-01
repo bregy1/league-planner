@@ -187,7 +187,7 @@ it('@spec NFR-INTL-001 every text key that is put together while running exists'
     'nav.about',
     ...Object.values(POINTS).flatMap((points) => points.map(({ id }) => `about.point.${id}`)),
     ...TUTORIALS.flatMap((id) => [`docs.topic.${id}`, `docs.${id}.why`, ...ITEMS.flatMap((item) => [`docs.${id}.${item}.lead`, `docs.${id}.${item}.text`])]),
-    ...['key', 'ai', 'data', 'backup', 'teams'].map((place) => `docs.to.${place}`),
+    ...['key', 'ai', 'data', 'backup', 'sharing'].map((place) => `docs.to.${place}`),
     ...['tutorials', 'maths'].map((section) => `docs.${section}`),
     'nav.synergies',
     ...SYNERGY_PARTS.map((part) => `syn.part.${part}`),
