@@ -246,7 +246,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-teams Teams
 - **Purpose:** who is our team, who is the next opponent, and is their data there?
 - **Reached from:** the sidebar, area Team
-- **Requirements:** SCOUT-001 to SCOUT-009, SCOUT-011, SCOUT-022, SCOUT-024, SCOUT-031, SCOUT-032, SCOUT-036, SCOUT-050, STAT-031 (icon beside the name on each card)
+- **Requirements:** SCOUT-001 to SCOUT-009, SCOUT-011, SCOUT-022, SCOUT-024, SCOUT-031, SCOUT-032, SCOUT-036, SCOUT-050, TEAM-007, STAT-031 (icon beside the name on each card)
 - **Mockup:** `mockups/teams.html`
 - **States:**
   - **default:** the list of teams, ours first, then the enemy teams with league and day of the next match, below them the closed archive with its number; beside it the open team with its name, "Face-off", "Strengths" (the table of SCR-strengths for the whole team), "Change players", "All at OP.GG (n)" (ACC-016) and a menu, a card for each of the five roles, the substitutes in one row, and the next match
@@ -259,6 +259,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **role not known yet:** a question mark in a place that is free
   - **loading:** share and remaining time at the head, a thin bar and "40 of 100 games" on each card; the champions stand by mastery until there are enough games
   - **waiting:** own update, no connection or expired key (SCOUT-007.S2), in the list and at the head
+  - **shared with others:** below the open team a quiet line with who changed it last and when; below its head once, for whoever was overtaken, by whom, with "OK"; below the enemy teams "Show deleted (n)" when there are any, with who deleted each of the last 30 days and "Bring back"
   - **player not found:** the list and the card say so, with a field for the correct Riot ID on the card
   - **offline, no picture:** a calm ground in the colour of the side, initials in place of the small pictures
 
@@ -294,27 +295,29 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-profile Profile of a player
 - **Purpose:** who is this player, and what do they play?
 - **Reached from:** a card or a substitute on SCR-teams; a tab
-- **Requirements:** SCOUT-037, STAT-001, STAT-002, STAT-005 to STAT-008, STAT-011, STAT-021, STAT-024, STAT-028, STAT-030, STAT-034 to STAT-038, ACC-017
+- **Requirements:** SCOUT-037, STAT-001, STAT-002, STAT-005 to STAT-008, STAT-011, STAT-021, STAT-024, STAT-028, STAT-030, STAT-034 to STAT-038, ACC-017, TEAM-007
 - **States:**
   - **default:** in a tab, with "Profile | Strengths" beside the name, which leads to SCR-strengths and back; as SCR-overview, with "Back", which keeps the tab, an X, which closes it, the name of the player as the title, also with several accounts, which are then called "Combined accounts" below it, and their accounts in the sidebar below the pages of the area Team, each with rank and tick
   - **a champion:** SCR-champion with the numbers of this player, "Back" leads to the profile
+  - **a player of our team who shares their pool:** at the end of the left column "Champion pool" with status, goal and the own rating of this player, only to read
   - **no games yet, all accounts unticked, nothing in these filters:** a sentence that says which of these it is, and what to do
   - **player or team deleted:** a sentence and the way back
 
 ### SCR-matches Matches
 - **Purpose:** which matches do we have, how did they go, and how do I start a new one?
 - **Reached from:** the sidebar, area Team
-- **Requirements:** MATCH-001, MATCH-005 to MATCH-007, MATCH-013
+- **Requirements:** MATCH-001, MATCH-005 to MATCH-007, MATCH-013, TEAM-007
 - **States:**
   - **set live:** "Set live" at every match that is shown with its games; the live one says "Live" in its place
   - **default:** the form for a new match, our games together, all matches with the picks of every game; a click anywhere opens the match, or the game that was clicked; every game can be removed
   - **no match yet:** a sentence and the form
+  - **shared with others:** below the matches "Show deleted (n)" when there are any, as on SCR-teams
   - **no enemy team or no own team:** what is missing, with a button to SCR-teams
 
 ### SCR-match Match with its draft
 - **Purpose:** what do we ban and pick now, against exactly this team?
 - **Reached from:** a match on SCR-matches; "Open the match" on SCR-facts (without a match it is "New match" and leads to SCR-matches)
-- **Requirements:** MATCH-002 to MATCH-004, MATCH-008 to MATCH-013, DRAFT-009 to DRAFT-016, DRAFT-018 to DRAFT-023, DRAFT-025, SCOUT-018, SCOUT-020, SYN-010, SYN-011
+- **Requirements:** MATCH-002 to MATCH-004, MATCH-008 to MATCH-013, DRAFT-009 to DRAFT-016, DRAFT-018 to DRAFT-023, DRAFT-025, SCOUT-018, SCOUT-020, SYN-010, SYN-011, TEAM-007
 - **States:**
   - **live or not:** "Set live" in the head, in a window narrower than 1600 only as a ring with a dot (named on hover and for screen readers), so that the head stays one line high; in the live match "Live", "Close live match" and "Face-off" with its word. When another match was live until now, one line says which one is no longer live
   - **default:** as in the champion select: our team on the left, theirs on the right, bans above, the picks in the order in which they were made; in the middle whose turn it is in the colour of that team with "Undo", the field for the next champion, and the advice, whose rows say which role can pick early and which should wait; below it the button "Draft preparation", which leads to that part of SCR-facts with both teams
@@ -328,13 +331,14 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **draft complete:** both teams, the kind of damage, and the buttons for the result
   - **without a draft:** only the results, with a button to add the draft
   - **from the match day on:** one line below the head says how many games came from Riot, when it looked, and what holds it up, with "Look now"
+  - **shared with others:** at the end of the page who changed the match last and when; below the head once, for whoever was overtaken, by whom, with "OK"
   - **games or public numbers still loading:** the draft can be entered; the advice says what is missing
   - **offline:** same as default, with the age of the data
 
 ### SCR-synergies Synergies
 - **Purpose:** what goes together, and what answers it?
 - **Reached from:** the sidebar, area Team
-- **Requirements:** SYN-001 to SYN-009, SYN-012, SYN-013, POOL-012
+- **Requirements:** SYN-001 to SYN-009, SYN-012, SYN-013, POOL-012, TEAM-007
 - **Mockup:** `mockups/synergies.html`, page "Synergies"
 - **States:**
   - **default:** five parts: strong this patch, champion pairs with the steps of the chosen one beside them, answers to a pair, label rules with what a team should have, our players. The page opens with champion pairs
@@ -377,7 +381,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-labels Champion labels
 - **Purpose:** what does the app think each champion can do, and is it right?
 - **Reached from:** the sidebar, area Team, heading "Library" (German "Bibliothek"). Under it stands what sets the system up and is not used from match to match; later also the rules between labels and "Maths"
-- **Requirements:** SCOUT-038 to SCOUT-041, SCOUT-049
+- **Requirements:** SCOUT-038 to SCOUT-041, SCOUT-049, TEAM-007
 - **States:**
   - **default:** on the left the search and below it all labels with the number of their champions, in a list that scrolls by itself; on the right what was opened last, at first the label with the most champions. The head says how many changes were made by hand, with "Take back all"
   - **question mark beside the name:** pointed at, pressed or reached by keyboard, it says what the labels are, where they come from and which pages use them
@@ -385,6 +389,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **a label:** name, meaning, number, the search for adding, up to eight suggested champions, and its champions with pictures, each with a × that takes the label away, as far as it can be taken away
   - **a champion:** picture and name, its labels as chips, each with a × (not those of which there is exactly one, such as AD or AP: another one takes their place), the search for adding, up to eight suggested labels, and below what was taken away by hand
   - **nothing found:** a sentence and "Create label"
+  - **overtaken by somebody else:** a line below the head says once by whom, with "OK"; the same for rules and checks on SCR-synergies
   - **nothing known about a champion:** the page says so and offers the search for adding
   - **a label without champions:** a sentence and the search for adding
 

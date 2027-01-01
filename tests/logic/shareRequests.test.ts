@@ -316,7 +316,7 @@ it('@spec TEAM-006.S5 with an ended key the requests wait for the next app that 
   expect(await gamesOf(friend, 'Rowan')).toBe(played.length)
 })
 
-it('@spec TEAM-005.S1 TEAM-005.S5 TEAM-006.S2 a team that somebody enters without a key is asked for, and is on no page of the others', async () => {
+it('@spec TEAM-005.S1 TEAM-005.S5 TEAM-006.S2 TEAM-007.S7 a team that somebody enters without a key is asked for, and stands at the others with its games', async () => {
   const names = ['Ash', 'Birch', 'Cedar']
   play(names.map((name) => loader.riot.player(name)), 30)
   await join(friend, 'Pico')
@@ -340,7 +340,9 @@ it('@spec TEAM-005.S1 TEAM-005.S5 TEAM-006.S2 a team that somebody enters withou
   expect(loader.riot.matchRequests()).toHaveLength(30)
   // Nobody needs their courses.
   expect(loader.riot.courseRequests()).toEqual([])
-  expect(await loader.store.teams.list()).toEqual([])
+  const [shared] = await loader.store.teams.list()
+  expect(shared).toMatchObject({ id: teamId, kind: 'enemy' })
+  expect(shared!.players.map(({ name }) => name)).toEqual(names)
   await exchange(friend)
   for (const name of names) expect(await gamesOf(friend, name)).toBe(30)
   expect(await friend.teamLoad.state()).toMatchObject({ waiting: null })

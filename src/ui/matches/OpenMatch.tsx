@@ -5,6 +5,7 @@ import type { Champion } from '../../core/types'
 import { isFocusLost } from '../comparison/focus'
 import { EnemyOfMatch } from '../comparison/PlayerName'
 import { pictureAttempt } from '../PageBar'
+import { ChangedBy, Overtaken, useNews } from '../shared/News'
 import { comparedWith, type TeamProps } from '../teams'
 import { useAnswer } from '../useAnswer'
 import { useShowing } from '../useShowing'
@@ -35,6 +36,7 @@ export function OpenMatch(props: Props) {
   const { t, i18n } = useTranslation()
   const match = useMatch(id, number, view.ownResults, [sync, status])
   const { page, fixture, failed, moving, change, changeGame, moveGames } = match
+  const { news, read } = useNews('match', id, [page])
   const listed = useAnswer(() => window.api.getChampions(), [status])
   const title = useRef<HTMLHeadingElement>(null)
   /** `times`: the same sentence twice is read out twice. */
@@ -149,6 +151,7 @@ export function OpenMatch(props: Props) {
       <p className="hint liveGone" role="status">
         {gone}
       </p>
+      <Overtaken by={news?.overtakenBy} onRead={read} />
       <FromRiot id={id} changes={[sync, status, fixture.date]} locale={locale} />
       <p className="said" role="status">
         <span key={said.times}>{said.text}</span>
@@ -196,6 +199,7 @@ export function OpenMatch(props: Props) {
           )
         )}
       </div>
+      <ChangedBy news={news} locale={locale} />
     </EnemyOfMatch>
   )
 }

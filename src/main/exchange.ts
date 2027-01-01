@@ -16,6 +16,8 @@ export interface ExchangePart {
 const MINUTE = 60_000
 /** spec: TEAM-011 */
 const EVERY = 10 * MINUTE
+/** What was entered by hand goes this long after the last change, so that a form or a draft goes as one. */
+const AFTER_ENTERED = 30_000
 /** While this app loads something that the others wait for, and says so. */
 const WHILE_HOLDING = 5 * MINUTE
 /** After each fault in a row the next try waits longer. spec: TEAM-011.S4 */
@@ -67,12 +69,15 @@ export function createExchange({ sharing, parts, clock, isUsed, isAnybodyNew, ag
   let again = false
   /** Nothing further is begun. spec: SET-024.S2 */
   let held = false
+  /** When something was entered by hand that the others do not have yet. */
+  let enteredAt: number | null = null
 
   /** One at a time. `asked`: by the player, or because something has changed, so also with a code that was blocked. */
   function run(asked = false): Promise<void> {
     if (held || !sharing.isOn()) return Promise.resolve()
     if (running) return running.done
     triedAt = clock.now()
+    enteredAt = null
     let isTaken = () => {}
     const taken = new Promise<void>((resolve) => (isTaken = resolve))
     const waiting = new Set(parts)
@@ -116,6 +121,11 @@ export function createExchange({ sharing, parts, clock, isUsed, isAnybodyNew, ag
     run,
     hasNews,
 
+    /** Something was changed by hand. It goes with the next `tick` after a pause. spec: TEAM-011.S5 */
+    entered(): void {
+      enteredAt = clock.now()
+    },
+
     /** Another code was entered. What failed with the one before says nothing about it. spec: TEAM-001.S1 */
     begin(): void {
       faults = 0
@@ -129,8 +139,10 @@ export function createExchange({ sharing, parts, clock, isUsed, isAnybodyNew, ag
         if (isUsed() || agreed?.isHolding()) void run()
         return
       }
+      if (faults > 0) return
+      if (enteredAt !== null && clock.now() - enteredAt >= AFTER_ENTERED) return hasNews()
       // spec: TEAM-005.S1
-      if (isUsed() && faults === 0) void agreed?.isUnsettled().then((isNew) => isNew && hasNews(), (error: unknown) => logError('shared', error))
+      if (isUsed()) void agreed?.isUnsettled().then((isNew) => isNew && hasNews(), (error: unknown) => logError('shared', error))
     },
 
     /**

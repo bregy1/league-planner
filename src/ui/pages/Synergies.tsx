@@ -5,6 +5,7 @@ import type { LabelsPage } from '../../core/types'
 import { pictureAttempt } from '../PageBar'
 import { PageName } from '../PageName'
 import { Parts } from '../Parts'
+import { OvertakenOn } from '../shared/News'
 import { stays } from '../stays'
 import { Answers } from '../synergies/Answers'
 import { Pairs } from '../synergies/Pairs'
@@ -30,6 +31,7 @@ export function Synergies({ status, sync, locale, onPage, onCounter }: TeamProps
         </div>
       </header>
       <Parts label={t('syn.parts')} parts={PARTS} part={view.part} nameOf={(part) => t(`syn.part.${part}`)} onPart={(part) => onView({ part })} />
+      {view.part === 'rules' && <OvertakenOn page="rules" changes={[status]} />}
       <div className="synergies">
         {shared && view.part === 'strong' && <Strong {...shared} onCounter={onCounter} />}
         {shared && view.part === 'pairs' && <Pairs {...shared} />}

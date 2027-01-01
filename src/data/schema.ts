@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { blob, check, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import type { Entry, EntryKind } from '../core/entry'
 import type { FixtureLeague, Result, Side } from '../core/fixture'
 import type { Outcome, RankQueue, Role } from '../core/match'
 import type { RegionId } from '../core/regions'
@@ -795,3 +796,39 @@ export const sharedSeat = sqliteTable(
   { riotMatchId: text('riot_match_id').notNull(), accountId: text('account_id').notNull() },
   (t) => [primaryKey({ columns: [t.riotMatchId, t.accountId] })],
 )
+
+/**
+ * spec: TEAM-007 — what is entered by hand, as both this app and the shared database knew it last. What is different here was
+ * changed here. This table and the next one are emptied when the database or the player of the code is another one.
+ */
+export const sharedEntry = sqliteTable(
+  'shared_entry',
+  {
+    kind: text('kind').$type<EntryKind>().notNull(),
+    key: text('key').notNull(),
+    value: text('value', { mode: 'json' }).$type<Entry['value']>().notNull(),
+    version: integer('version').notNull(),
+    deleted: yesNo('deleted'),
+    /** Who changed it last, and when by the clock of this PC. */
+    by: text('changed_by').notNull(),
+    at: integer('changed_at').notNull(),
+    /** It was changed with the code of this app. */
+    mine: yesNo('mine'),
+    /** Who overtook a change that was made here, until the player has read it. */
+    overtakenBy: text('overtaken_by'),
+  },
+  (t) => [primaryKey({ columns: [t.kind, t.key] })],
+)
+
+/** spec: TEAM-007 — one row at most, with the ID `entries`. */
+export const sharedEntryPlace = sqliteTable('shared_entry_place', {
+  ...base,
+  /** The random number of the database. */
+  databaseId: text('database_id').notNull(),
+  /** Whom the code was made for. Null: for nobody of the own team. */
+  player: text('player'),
+  /** The number of the transaction there from which on nothing was taken yet. */
+  place: text('place').notNull(),
+  /** When it was last looked what changed here. What is gone since was deleted after it. */
+  comparedAt: integer('compared_at'),
+})

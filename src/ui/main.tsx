@@ -27,6 +27,7 @@ import './profile.css'
 import './strengths.css'
 import './backup.css'
 import './sharing.css'
+import './shared/shared.css'
 
 // spec: SET-014
 const report = (error: unknown, fatal = false) => {

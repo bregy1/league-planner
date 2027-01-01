@@ -21,7 +21,7 @@ export interface PreparationStore {
 
 /** A part of a row that cannot be read counts as empty. */
 const answersOf = z.partialRecord(z.enum(QUESTIONS), z.string()).catch({})
-function readAnswers(text: string): PreparationNotes['answers'] {
+export function readAnswers(text: string): PreparationNotes['answers'] {
   try {
     return answersOf.parse(JSON.parse(text))
   } catch {

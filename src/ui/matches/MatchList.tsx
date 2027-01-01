@@ -1,10 +1,12 @@
 import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { DeletedEntry } from '../../core/entry'
 import type { Fixture } from '../../core/fixture'
 import { dayOf } from '../../core/team'
 import { isFocusLost } from '../comparison/focus'
 import { pictureAttempt } from '../PageBar'
 import { PageName } from '../PageName'
+import { Deleted } from '../shared/Deleted'
 import { stays } from '../stays'
 import type { TeamProps } from '../teams'
 import { useAnswer } from '../useAnswer'
@@ -59,6 +61,13 @@ export function MatchList({ status, sync, locale, view, onView, onPage }: TeamPr
       setDeleted((before) => before.filter((each) => each !== id))
       setFailed(true)
     }
+    setTimes((before) => before + 1)
+  }
+  /** spec: TEAM-007.S4 */
+  function showAgain({ id, name, date }: DeletedEntry) {
+    setDeleted((before) => before.filter((each) => each !== id))
+    setSaid(t('entries.back.match', { name: matchName(t, i18n.language, { team: { id: null, name }, date: date! }) }))
+    title.current?.focus({ preventScroll: true })
     setTimes((before) => before + 1)
   }
   /** spec: MATCH-013.S1 */
@@ -127,6 +136,7 @@ export function MatchList({ status, sync, locale, view, onView, onPage }: TeamPr
           ))}
         </section>
       )}
+      <Deleted kind="match" changes={[page]} onBack={showAgain} locale={locale} />
     </>
   )
 }

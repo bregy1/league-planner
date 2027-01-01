@@ -7,6 +7,7 @@ import type { Connect } from '../../src/data/shared/sql'
 import { openStore } from '../../src/data/store'
 import { createCounterLoad, PAUSE } from '../../src/main/counterLoad'
 import { createCodeStore } from '../../src/main/codeStore'
+import { createExchange } from '../../src/main/exchange'
 import { createKeyStore, type Cipher } from '../../src/main/keyStore'
 import { createKillLoad } from '../../src/main/killLoad'
 import { createKitLoad } from '../../src/main/kitLoad'
@@ -15,7 +16,7 @@ import { createNormalLoad } from '../../src/main/normalLoad'
 import { createPastLoad } from '../../src/main/pastLoad'
 import { createRefresh } from '../../src/main/refresh'
 import { allPartners, createService, wantedCounters, wantedLanes } from '../../src/main/service'
-import { createExchange } from '../../src/main/exchange'
+import { createShareEntries } from '../../src/main/shareEntries'
 import { createShareMatches } from '../../src/main/shareMatches'
 import { createShareRequests } from '../../src/main/shareRequests'
 import { createSharing } from '../../src/main/sharing'
@@ -40,6 +41,8 @@ export const OTHER_KEY = 'RGAPI-good-2222'
 export const MINUTE = 60_000
 export const HOUR = 60 * MINUTE
 export const DAY = 24 * HOUR
+/** The team of those who were not in the shared own team. */
+export const LEFTOVER = 'Former own team'
 export const ALL_GAMES: Filters = { period: 'all', queue: null, role: null }
 
 /**
@@ -193,10 +196,11 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
     const refresh = createRefresh({ store, sync, teamLoad, exchange: { tick: () => world.exchange.tick() }, clock })
     const codes = createCodeStore(join(folder, 'activation.bin'), cipher)
     const sharing = createSharing({ store, codes, connect: (access) => world.connect(access), clock, version: '1.2.3', adopt: service.adoptAccounts, changed })
+    const entries = createShareEntries({ store, clock, adopt: service.adoptAccounts, leftover: () => LEFTOVER, arrived: startLoad, isOn: () => sharing.sharing() !== null, changed })
     const requests = createShareRequests({ store, riot: client, sync, teamLoad, clock, isOn: sharing.isOn, changed, hasNews: loaded })
     const shareMatches = createShareMatches({ store, clock, requests, changed })
-    const exchange = createExchange({ sharing, parts: [shareMatches], clock, isUsed: () => world.used, isAnybodyNew: shareMatches.isAnybodyNew, agreed: requests, changed })
-    return { store, sharing, requests, shareMatches, exchange, refresh, sync, service, strengths, synergies, counterLoad, teamLoad, kitLoad, laneLoad, pastLoad, normalLoad, killLoad, riotClient: client }
+    const exchange = createExchange({ sharing, parts: [entries, shareMatches], clock, isUsed: () => world.used, isAnybodyNew: shareMatches.isAnybodyNew, agreed: requests, changed })
+    return { store, sharing, requests, entries, shareMatches, exchange, refresh, sync, service, strengths, synergies, counterLoad, teamLoad, kitLoad, laneLoad, pastLoad, normalLoad, killLoad, riotClient: client }
   }
 
   const world = {

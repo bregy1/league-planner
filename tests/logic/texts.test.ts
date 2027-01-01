@@ -34,6 +34,7 @@ import { OWN_TEXTS } from '../../src/ui/OwnAi'
 import { RESTORE_PROBLEM, SAVE_PROBLEM } from '../../src/ui/Backup'
 import { FOLDER_DONE, FOLDER_PROBLEM } from '../../src/ui/StorageFolder'
 import { type BanValue, type TeamPlayer, type TeamProblem, type TeamWait } from '../../src/core/team'
+import { ENTRY_PAGES } from '../../src/core/entry'
 import { FIXTURE_LEAGUES } from '../../src/core/fixture'
 import { MARKED, ORDERS, PARTS } from '../../src/ui/teams'
 import { REALITY_NAMES, SCALES, SENTENCES } from '../../src/core/reality'
@@ -279,6 +280,7 @@ it('@spec NFR-INTL-001 every text key that is put together while running exists'
     ...['own', 'matchup', 'total'].flatMap((name) => [`comparison.answers.${name}`, `comparison.answers.${name}.meaning`]),
     ...['good', 'even', 'hard'].map((kind) => `comparison.versus.${kind}`),
     ...teamProblems.map((problem) => `teams.problem.${problem}`),
+    ...['this', ...Object.keys(ENTRY_PAGES)].map((what) => `entries.overtaken.${what}`),
     ...(['ownUpdate', 'offline', 'key', 'riot'] satisfies TeamWait[]).map((wait) => `teams.wait.${wait}`),
   ]
   expect(keys.filter((key) => !(key in en) && !(`${key}_one` in en))).toEqual([])

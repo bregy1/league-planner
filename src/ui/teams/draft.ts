@@ -1,7 +1,7 @@
 // A team while it is being entered. spec: SCOUT-001 to SCOUT-004
 import { useEffect, useState } from 'react'
 import { readRiotIds } from '../../core/riotIds'
-import { TEAM_LIMITS, teamProblem, type PlayerInput, type Team, type TeamInput, type TeamKind, type TeamProblem } from '../../core/team'
+import { limitsOf, TEAM_LIMITS, teamProblem, type PlayerInput, type Team, type TeamInput, type TeamKind, type TeamProblem } from '../../core/team'
 
 export interface PlayerDraft extends PlayerInput {
   /** Stays the same while other players come and go. */
@@ -125,7 +125,7 @@ export function withTyped(draft: Draft, { key, typed, riotIds }: PlayerDraft): D
   if (read.unreadable.length > 0 || read.riotIds.length === 0) return 'format'
   const added = notYetIn(draft, read.riotIds)
   if (added.length === 0) return 'existed'
-  if (riotIds.length + added.length > TEAM_LIMITS.accounts) return 'accounts'
+  if (riotIds.length + added.length > limitsOf(draft.kind).accounts) return 'accounts'
   return withPlayer(draft, key, { riotIds: [...riotIds, ...added], typed: '' })
 }
 

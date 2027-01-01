@@ -1,0 +1,85 @@
+/* What is the same for all of us: who changed it, what can be brought back, the pools of the others. */
+.changedBy {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+.teams-open .changedBy {
+  padding: 8px 14px 0;
+}
+.overtaken {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+/* Still there for screen readers, without a gap. */
+.overtaken:empty {
+  position: absolute;
+}
+.teams-open .overtaken {
+  padding: 8px 14px 0;
+}
+.overtaken button {
+  height: 24px;
+}
+.deleted h2 {
+  margin: 6px 0 5px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-mute);
+}
+.deleted ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.deleted li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 10px;
+  padding: 6px 10px 6px 12px;
+  background: var(--panel);
+  border-radius: 4px;
+}
+.deleted li :is(b, small) {
+  grid-column: 1;
+  overflow-wrap: anywhere;
+}
+.deleted li b {
+  font-weight: 600;
+}
+.deleted li small {
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+.deleted li button {
+  grid-row: 1 / 3;
+  grid-column: 2;
+  height: 24px;
+  font-size: 12px;
+}
+/* The button stands beside the one of the archive, and what it opens below both. */
+.teams-list .deleted {
+  display: contents;
+}
+.sharedPool table {
+  table-layout: fixed;
+}
+.sharedPool [data-column='status'] {
+  width: 84px;
+}
+.sharedPool [data-column='rating'] {
+  width: 58px;
+}
+.sharedPool td {
+  white-space: normal;
+  line-height: 1.25;
+}
+/* On the page of the matches nothing stands beside it. */
+.matches .deleted ul {
+  max-width: 620px;
+}

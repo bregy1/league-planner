@@ -12,6 +12,8 @@ export type TeamKind = (typeof TEAM_KINDS)[number]
 
 /** spec: A-81 — the last one is the length of a name. */
 export const TEAM_LIMITS = { players: 10, accounts: 5, name: 40 } as const
+/** In the own team each player can come with all accounts of their own app. spec: A-81, TEAM-007.S8 */
+export const limitsOf = (kind: TeamKind) => ({ ...TEAM_LIMITS, accounts: kind === 'own' ? 30 : TEAM_LIMITS.accounts })
 /** spec: A-78, A-92 — so many games are a start: the newest ones are loaded without a click, and with so many in this season the last one is not needed. */
 export const TEAM_GAMES = 100
 /**
@@ -71,7 +73,7 @@ export function teamProblem({ kind, name, players }: TeamInput): Extract<SaveTea
   for (const [player, { name, me, riotIds }] of players.entries()) {
     if (!text(name)) return { ok: false, reason: 'playerName', player }
     if (me ? kind === 'enemy' : riotIds.length === 0 || riotIds.some((id) => !parseRiotId(id))) return { ok: false, reason: 'riotId', player }
-    if (riotIds.length > TEAM_LIMITS.accounts) return { ok: false, reason: 'tooMany', player }
+    if (riotIds.length > limitsOf(kind).accounts) return { ok: false, reason: 'tooMany', player }
   }
   return null
 }

@@ -20,6 +20,8 @@ const ALLOWED: [string, (id: string, match: string) => unknown[]][] = [
   [`insert into ltp.match_part (match_id, part, copy, form, body) values ($1, 'match', 1, 1, '\\x00')`, (_id, match) => [match]],
   [`insert into ltp.match_account (match_id, account_id, player) values ($1, $2, 1)`, (id, match) => [match, id]],
   ['insert into ltp.request (account_id) values ($1)', (id) => [id]],
+  [`insert into ltp.entry (kind, key, value, made_at) values ('team', $1, '{}', now())`, (id) => [id]],
+  [`update ltp.entry set value = '{"a":1}', deleted_at = now(), made_at = now() where kind = 'team' and key = $1`, (id) => [id]],
 ]
 
 const FORBIDDEN = [
@@ -39,6 +41,8 @@ const FORBIDDEN = [
   `grant ${GROUP} to current_user`,
   `set role ${GROUP}`,
   `select ltp.block_login('friend_nobody')`,
+  'delete from ltp.entry where false',
+  `update ltp.entry set key = 'x' where false`,
 ]
 
 /** What was wrong, for the log: a number in the lists above, never what the database said. Null when all is as it should be. */

@@ -9,6 +9,7 @@ import { isDay } from '../core/team'
 import { fixture, fixtureGame, liveMatch, team } from './schema'
 
 type Db = ReturnType<typeof drizzle>
+type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 type Values = Omit<FixtureInput, 'id'>
 
 export interface FixtureStore {
@@ -61,9 +62,9 @@ const champion = z.number().int().positive()
 const side = z.enum(['us', 'them'])
 const readLog = stored(z.array(z.object({ kind: z.enum(['ban', 'pick']), side, champion: champion.nullable() })), [])
 const readRoles = stored<FixtureGame['roles']>(z.record(z.coerce.number<string>().pipe(champion), z.enum(ROLES)), {})
-const readIds = stored(z.array(z.string()), [])
+export const readIds = stored(z.array(z.string()), [])
 
-function toGame(row: typeof fixtureGame.$inferSelect): FixtureGame {
+export function toGame(row: typeof fixtureGame.$inferSelect): FixtureGame {
   return {
     number: row.number,
     first: side.catch('us').parse(row.first),
@@ -77,9 +78,17 @@ function toGame(row: typeof fixtureGame.$inferSelect): FixtureGame {
 
 const emptyGame = { result: null, log: '[]', roles: '{}', blindLane: null, riotGame: null }
 /** What the player can enter in a game. */
-const entered = ({ first, result, log, roles, blind }: FixtureGame) => ({
+export const entered = ({ first, result, log, roles, blind }: FixtureGame) => ({
   ...{ first, result, log: JSON.stringify(log), roles: JSON.stringify(roles), blindLane: blind ?? null },
 })
+
+/** With its games. spec: MATCH-005.S2 */
+export function removeFixture(tx: Tx, id: string): void {
+  // spec: MATCH-013.S7
+  tx.delete(liveMatch).where(eq(liveMatch.fixtureId, id)).run()
+  tx.delete(fixtureGame).where(eq(fixtureGame.fixtureId, id)).run()
+  tx.delete(fixture).where(eq(fixture.id, id)).run()
+}
 
 /** `write` runs a change that touches no games of Riot. */
 export function createFixtureStore(db: Db, write: (change: () => void) => void): FixtureStore {
@@ -149,14 +158,7 @@ export function createFixtureStore(db: Db, write: (change: () => void) => void):
     },
 
     async remove(id) {
-      write(() =>
-        db.transaction((tx) => {
-          // spec: MATCH-013.S7
-          tx.delete(liveMatch).where(eq(liveMatch.fixtureId, id)).run()
-          tx.delete(fixtureGame).where(eq(fixtureGame.fixtureId, id)).run()
-          tx.delete(fixture).where(eq(fixture.id, id)).run()
-        }),
-      )
+      write(() => db.transaction((tx) => removeFixture(tx, id)))
     },
 
     async setLineup(id, playerIds, at) {
@@ -176,6 +178,8 @@ export function createFixtureStore(db: Db, write: (change: () => void) => void):
       write(() =>
         db.transaction((tx) => {
           tx.delete(fixtureGame).where(gameOf(id, number)).run()
+          // Without a later game nothing else would say that the match was changed. spec: TEAM-007.S2
+          tx.update(fixture).set({ updatedAt: at }).where(eq(fixture.id, id)).run()
           const later = and(eq(fixtureGame.fixtureId, id), gt(fixtureGame.number, number))
           // One after the other from the front, so that no number is there twice on the way.
           for (const row of tx.select().from(fixtureGame).where(later).orderBy(asc(fixtureGame.number)).all()) {
@@ -216,8 +220,13 @@ export function createFixtureStore(db: Db, write: (change: () => void) => void):
             const target = [fixtureGame.fixtureId, fixtureGame.number]
             tx.insert(fixtureGame).values({ id: randomUUID(), fixtureId: id, number: game.number, ...values }).onConflictDoUpdate({ target, set: values }).run()
           }
-          const riotGames = JSON.stringify([...new Set([...readIds(row.taken), ...found])])
-          tx.update(fixture).set({ riotGames, ...(isWhole && { lookedAt: at }), updatedAt: at }).where(eq(fixture.id, id)).run()
+          const taken = readIds(row.taken)
+          const news = [...new Set(found)].filter((game) => !taken.includes(game))
+          // A look that found nothing changed nothing of the match. spec: TEAM-007.S2
+          tx.update(fixture)
+            .set({ riotGames: JSON.stringify([...taken, ...news]), ...(isWhole && { lookedAt: at }), ...(news.length > 0 && { updatedAt: at }) })
+            .where(eq(fixture.id, id))
+            .run()
         }),
       )
     },

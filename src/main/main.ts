@@ -22,6 +22,8 @@ import { createMetabot, METABOT_URL } from '../sources/metabot'
 import { connectNeon } from '../sources/neon'
 import { createOpgg, OPGG_URL } from '../sources/opgg'
 import { createOwnAi } from '../sources/ownAi'
+import DE from '../ui/i18n/de.entries.json'
+import EN from '../ui/i18n/en.entries.json'
 import { createAiStore } from './aiStore'
 import { createLooks, numbersOf, openTidied, restoreData, saveData, savedName, usePrevious } from './backup'
 import { createAsk, type AskService } from './ask'
@@ -33,7 +35,7 @@ import { createExchange } from './exchange'
 import { createFetching, watchGameData } from './fetching'
 import { createFixtures, type FixtureService } from './fixtures'
 import { createPreparation, type PreparationService } from './preparation'
-import { askInputs, counterInputs, filters, fixtureInputs, labelInputs, linkInputs, ownAiInputs, poolInputs, preparationInputs, sharingInputs, strengthInputs, synergyInputs, teamInputs, profileInputs } from './inputs'
+import { askInputs, counterInputs, entryInputs, filters, fixtureInputs, labelInputs, linkInputs, ownAiInputs, poolInputs, preparationInputs, sharingInputs, strengthInputs, synergyInputs, teamInputs, profileInputs } from './inputs'
 import { createCodeStore } from './codeStore'
 import { createKeyStore, type Cipher } from './keyStore'
 import { createKitLoad } from './kitLoad'
@@ -49,6 +51,7 @@ import { createPastLoad } from './pastLoad'
 import { createKillLoad } from './killLoad'
 import { createPictures, type PictureKind } from './pictures'
 import { createReality, type RealityService } from './reality'
+import { createShareEntries, type EntryService } from './shareEntries'
 import { createShareMatches } from './shareMatches'
 import { createShareRequests, type ShareRequests } from './shareRequests'
 import { createSharing, type SharingService } from './sharing'
@@ -166,8 +169,16 @@ function createWindow() {
   void window.loadURL(`${APP_ORIGIN}/index.html`)
 }
 
+/** What changes something that is the same for all. spec: TEAM-007, TEAM-011.S5 */
+const ENTERS = new Set<keyof Api>([
+  ...(['saveTeam', 'removeTeam', 'setPlayerRole', 'correctRiotId', 'bringBackEntry', 'addAccount', 'removeAccount'] as const),
+  ...(['saveFixture', 'removeFixture', 'setFixtureLineup', 'addGame', 'removeGame', 'saveGame', 'savePreparationNotes'] as const),
+  ...(['rateChampion', 'setPoolStatus', 'addToPool', 'savePlan'] as const),
+  ...(['saveRule', 'removeRule', 'restoreRules', 'setCheck', 'setLabel', 'resetLabels', 'saveOwnLabel', 'deleteOwnLabel'] as const),
+])
+
 /** What the screens can ask of the core. */
-type Core = Service & Omit<SharingService, 'sharing'> & StrengthService & TeamService & ComparisonService & FixtureService & PreparationService & RealityService & LabelService & SynergyService & AskService & Pick<ResultLoad, 'getResults' | 'lookNow'> & { answerForOthers: ShareRequests['answer']; exchangeNow(): Promise<void>; comesToFront(): void; showing: Refresh['show']; counts(): Promise<Stored>; sharing(): Sharing | null; fetching(): Promise<Fetching | null> }
+type Core = Service & Omit<SharingService, 'sharing'> & EntryService & StrengthService & TeamService & ComparisonService & FixtureService & PreparationService & RealityService & LabelService & SynergyService & AskService & Pick<ResultLoad, 'getResults' | 'lookNow'> & { answerForOthers: ShareRequests['answer']; exchangeNow(): Promise<void>; entered(): void; comesToFront(): void; showing: Refresh['show']; counts(): Promise<Stored>; sharing(): Sharing | null; fetching(): Promise<Fetching | null> }
 
 /** Everything that works with the data in one folder. */
 interface OpenData {
@@ -320,9 +331,6 @@ function start() {
     const reconnect = own.reconnectAccount
     // spec: TEAM-001
     const sharing = createSharing({ store, codes, connect: sharedUrl ? connectTest(sharedUrl, net.fetch) : connectNeon, clock, version: app.getVersion(), adopt: own.adoptAccounts, changed })
-    const requests = createShareRequests({ store, riot, sync, teamLoad, clock, isOn: () => sharing.isOn(), changed: changedOften, hasNews: loaded })
-    const shareMatches = createShareMatches({ store, clock, requests, changed: changedOften })
-    const exchange = createExchange({ sharing, parts: [shareMatches], clock, isUsed, isAnybodyNew: shareMatches.isAnybodyNew, agreed: requests, changed })
     const teams = createTeamService({ store, riot, sync, teamLoad, counterLoad, clock, shares, changed, reconnect })
     const results = createResultLoad({ store, riot, clock, changed })
     const daysChanged = {
@@ -335,6 +343,23 @@ function start() {
     const { getResults, lookNow } = results
     const { stop: stopReality, ...reality } = createReality({ store, clock, changed, changedOften })
     const counts = (): Promise<Stored> => numbersOf(store)
+    // spec: TEAM-007
+    const entries = createShareEntries({
+      ...{ store, clock, teamLoad, adopt: own.adoptAccounts },
+      leftover: () => (language.read() === 'de' ? DE : EN)['entries.leftover'],
+      arrived() {
+        daysChanged.start()
+        counterLoad.start()
+      },
+      isOn: () => sharing.sharing() !== null,
+      changed,
+    })
+    // spec: TEAM-005, TEAM-006
+    const requests = createShareRequests({ store, riot, sync, teamLoad, clock, isOn: () => sharing.isOn(), changed: changedOften, hasNews: loaded })
+    // spec: TEAM-004
+    const shareMatches = createShareMatches({ store, clock, requests, changed: changedOften })
+    // The teams first: they say whose matches are wanted.
+    const exchange = createExchange({ sharing, parts: [entries, shareMatches], clock, isUsed, isAnybodyNew: shareMatches.isAnybodyNew, agreed: requests, changed })
     const labels = createLabels({ store, clock, shipped: KITS })
     const { stop: stopAsking, isWriting, ...ask } = createAsk({ store, labels, clock, ai, changed })
     const strengths = createStrengths({ store, riot, killLoad, select: own.select, clock })
@@ -370,7 +395,7 @@ function start() {
       const now = sharing.sharing()
       return now && { ...now, progress: shareMatches.progress(), waitsSince: requests.ownWaitsSince(), forOthers: requests.page() }
     }
-    const service = { fetching, ...own, update, ...sharing, sharing: howSharing, answerForOthers: requests.answer, enterCode, exchangeNow, comesToFront: exchange.tick, showing, ...strengths, ...teams, ...matches, ...createPreparation({ store, clock }), ...reality, ...labels, ...ask, ...createSynergies({ store, counterLoad, teamLoad, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
+    const service = { fetching, ...own, update, ...sharing, sharing: howSharing, answerForOthers: requests.answer, enterCode, exchangeNow, ...entries, entered: exchange.entered, comesToFront: exchange.tick, showing, ...strengths, ...teams, ...matches, ...createPreparation({ store, clock }), ...reality, ...labels, ...ask, ...createSynergies({ store, counterLoad, teamLoad, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
     // spec: DRAFT-016 — the damage of the matches that were stored before is counted in small steps, so that nothing waits.
     let counting: NodeJS.Timeout | undefined
     function countDamage(failedBefore = false): void {
@@ -739,7 +764,10 @@ function start() {
     handle(name, input, async (...values) => {
       await ready
       if (!data) throw new Error('No data')
-      return track(action(data.service, ...values))
+      const { service } = data
+      const answer = await track(action(service, ...values))
+      if (ENTERS.has(name)) service.entered()
+      return answer
     })
   }
   const positive = z.number().int().positive()
@@ -819,6 +847,13 @@ function start() {
   handleData('correctRiotId', teamInputs.correctRiotId, (service, ...input) => service.correctRiotId(...input))
   handleData('getTeamChoices', teamInputs.getTeamChoices, (service) => service.getTeamChoices())
   handleData('getAnalysis', teamInputs.getAnalysis, (service, ...input) => service.getAnalysis(...input))
+  handleData('getEntryNews', entryInputs.entry, (service, ...input) => service.getEntryNews(...input))
+  handleData('readEntryNews', entryInputs.entry, (service, ...input) => service.readEntryNews(...input))
+  handleData('getOvertaken', entryInputs.page, (service, ...input) => service.getOvertaken(...input))
+  handleData('readOvertaken', entryInputs.page, (service, ...input) => service.readOvertaken(...input))
+  handleData('getDeleted', entryInputs.kind, (service, ...input) => service.getDeleted(...input))
+  handleData('bringBackEntry', entryInputs.entry, (service, ...input) => service.bringBackEntry(...input))
+  handleData('getSharedPool', entryInputs.player, (service, ...input) => service.getSharedPool(...input))
   handleData('getFixtures', fixtureInputs.getFixtures, (service) => service.getFixtures())
   handleData('saveFixture', fixtureInputs.saveFixture, (service, ...input) => service.saveFixture(...input))
   handleData('getLive', fixtureInputs.getLive, (service) => service.getLive())

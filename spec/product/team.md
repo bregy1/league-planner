@@ -117,13 +117,14 @@ One online database, which every app reaches by itself. It is a cache: every app
 
 ### TEAM-011 When the apps exchange
 - **Status:** approved · **Priority:** MVP · **Since:** —
-- **Requirement:** WHILE the app is in front, THE SYSTEM SHALL exchange with the shared database at the start, after it has loaded something, with "Update", and ten minutes after the last time.
+- **Requirement:** WHILE the app is in front, THE SYSTEM SHALL exchange with the shared database at the start, after it has loaded something, with "Update", soon after something was entered by hand, and ten minutes after the last time.
 - **Rationale:** The boss, 2027-01-01. The database sleeps when nobody asks, and the free plan has 400 hours a month at the smallest size.
 - **Scenarios:**
   - **S1** Given the app is in the background or minimised, or mouse and keyboard were not used for 15 minutes, then it does not ask by itself, only around a load from Riot; back in front it asks when ten minutes have passed.
   - **S2** Given an exchange is running, then the quiet sign of SET-028 says so.
   - **S3** Given a live draft is open, then TEAM-008 holds and not the ten minutes.
   - **S4** Given a fault, then the next try waits longer each time, up to ten minutes, and "Update" asks at once.
+  - **S5** Given something was entered by hand, then it is sent once nothing more was changed for half a minute, at the latest a minute after that, so that a form or a draft goes as one.
 
 ### TEAM-012 Give out and block codes
 - **Status:** approved · **Priority:** MVP · **Since:** —
