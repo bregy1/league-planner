@@ -302,8 +302,10 @@ test('@spec CNTR-017.S8 CNTR-017.S9 with no champion of mine in the lane my pool
   await lane(page, 'Support').click()
   await expect(tab(page, 'In general')).toHaveAttribute('aria-pressed', 'true')
   // Grey, and it says why to the pointer and to the keyboard, but nowhere else.
-  const mine = tab(page, 'From my pool')
+  const mine = page.getByRole('button', { name: 'From my pool empty', exact: true })
   await expect(mine).toHaveAttribute('aria-disabled', 'true')
+  await expect(mine).toContainText('empty')
+  await expect(page.locator('.emptyPool')).toHaveText('You see all Support champions. No champion in your pool for Support.')
   const why = page.getByRole('tooltip', { name: '' }).filter({ hasText: 'No champion in your pool for Support.' })
   await expect(why).toBeHidden()
   await mine.hover()
@@ -325,6 +327,7 @@ test('@spec CNTR-017.S8 CNTR-017.S9 with no champion of mine in the lane my pool
   await fits(page)
   await lane(page, 'Mid').click()
   await expect(tab(page, 'From my pool')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.emptyPool')).toHaveCount(0)
 })
 
 test('@spec CNTR-017.S1 CNTR-017.S2 CNTR-017.S5 German, with four picks, fits both window sizes', async () => {

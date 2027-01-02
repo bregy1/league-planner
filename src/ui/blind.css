@@ -216,6 +216,43 @@
   text-decoration: none;
   cursor: default;
 }
+/* Nothing of mine in this lane: an empty shelf, so that nobody takes the list for the own pool. spec: CNTR-017.S8 */
+[data-page='blind'] .an-parts .noPool {
+  background: repeating-linear-gradient(135deg, transparent 0 6px, rgb(255 255 255 / 0.035) 6px 12px);
+  border: 1px dashed var(--line-strong);
+  border-bottom-color: transparent;
+}
+[data-page='blind'] .noPool small {
+  margin-inline-start: 4px;
+  padding: 1px 6px;
+  border: 1px solid currentcolor;
+  border-radius: 8px;
+  font-size: 12px;
+}
+[data-page='blind'] .emptyPool {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 4px;
+  color: var(--ink-dim);
+}
+[data-page='blind'] .emptyPool strong {
+  color: var(--ink);
+}
+[data-page='blind'] .emptyPool .places {
+  display: flex;
+  gap: 4px;
+}
+[data-page='blind'] .emptyPool i {
+  width: 24px;
+  height: 24px;
+  border: 1px dashed var(--ink-mute);
+  border-radius: 3px;
+  opacity: 0.7;
+}
 [data-page='blind'] .laneLoad {
   margin-top: 10px;
   color: var(--ink-dim);

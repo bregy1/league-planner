@@ -91,10 +91,10 @@ export function BlindPick({ view, onView, onCounter, ...page }: Props) {
       </p>
       <div ref={stays} className="an-bar">
         <div className="an-parts" role="group" aria-label={t('blindPick.tabs')}>
-          {/* spec: CNTR-017.S8 — grey, but the keyboard still gets there to hear why. */}
+          {/* spec: CNTR-017.S8 — grey and empty, but the keyboard still gets there to hear why. */}
           {!data.hasPool && (
-            <Tip text={t('blindPick.noPool', { lane: t(`role.${data.role}`) })} aria-pressed={false} aria-disabled>
-              {t('blindPick.tab.mine')}
+            <Tip className="noPool" text={t('blindPick.noPool', { lane: t(`role.${data.role}`) })} aria-pressed={false} aria-disabled>
+              {t('blindPick.tab.mine')} <small>{t('blindPick.tab.empty')}</small>
             </Tip>
           )}
           {(data.hasPool ? (['mine', 'general'] as const) : (['general'] as const)).map((each) => (
@@ -115,6 +115,18 @@ export function BlindPick({ view, onView, onCounter, ...page }: Props) {
           </div>
         )}
       </div>
+      {!data.hasPool && (
+        <p className="emptyPool">
+          <span className="places" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </span>
+          <span>
+            <strong>{t('blindPick.noPool.now', { lane: t(`role.${data.role}`) })}</strong> {t('blindPick.noPool', { lane: t(`role.${data.role}`) })}
+          </span>
+        </p>
+      )}
       {tab === 'general' && <LaneLoad data={data} sources={status.sources} />}
       <Table {...{ data, tab, best, attempt, locale }} rows={tab === 'general' && view.onlyPool ? rows.filter((row) => row.pool) : rows} patch={status.patch} />
     </>
