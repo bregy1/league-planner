@@ -169,7 +169,8 @@ export function App() {
     },
   }
   /** spec: SET-032.S2 — from a tutorial to what it is about. */
-  function openPlace(place: Place) {
+  function openPlace(place: Place | 'matches') {
+    if (place === 'matches') return choose('matches')
     choose('settings')
     setSettingsAt(place)
   }

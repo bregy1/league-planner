@@ -10,7 +10,7 @@ The boss, 2027-01-01: "did we talk about getting the data from alpine and prime 
 ## Affected
 
 - IN SCOPE IMP-001 to IMP-010, a draft until now, sharpened in `product/from-the-leagues.md`.
-- MODIFIED MATCH-001, MATCH-008 (living spec), NFR-PRIV-001 (CR-0065).
+- MODIFIED MATCH-001, MATCH-008 (living spec), NFR-PRIV-001 (CR-0065), SET-032 (CR-0085).
 - **Screens:** SCR-teams, SCR-matches, SCR-match, SCR-facts, SCR-settings (one more source).
 
 ## How
@@ -33,7 +33,7 @@ The boss, 2027-01-01: "did we talk about getting the data from alpine and prime 
 
 - A page can change its form on any day. Then the app says so, and everything can be entered by hand.
 - How a page of the Prime League looks before the line-ups are handed in, and its English version, could not be seen. Both are read by the same marks; a page without line-ups gives the match alone.
-- What a browser puts on the clipboard after "select all, copy" keeps the marks this reader needs as far as is known; only a real copy shows it. The source text of the page works in any case.
+- What a browser puts on the clipboard after "select all, copy": tried on 2027-01-02 with the two pages of the boss in Chromium (Chrome, Edge), which keeps everything this reader needs and leaves the secret of the session out. Firefox was not tried. The source text of the page works in any case.
 
 ## Other spec updates
 

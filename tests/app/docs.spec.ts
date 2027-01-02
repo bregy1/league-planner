@@ -15,7 +15,7 @@ test.afterEach(async () => {
   riot.close()
 })
 
-const TUTORIALS = ['key', 'ai', 'data', 'backup', 'shared'] as const
+const TUTORIALS = ['key', 'ai', 'data', 'backup', 'shared', 'leagues'] as const
 const SIZES = [
   [960, 600],
   [1366, 768],
@@ -133,13 +133,13 @@ test('@spec SET-031.S2 a point opens its page, also in the other area', async ()
   await expect(pressed('Team')).toHaveAttribute('aria-pressed', 'true')
 })
 
-test('@spec SET-032.S1 SET-032.S2 SET-032.S3 SET-032.S7 SET-032.S8 each tutorial has the why, five facts and the way to its place', async () => {
+test('@spec SET-032.S1 SET-032.S2 SET-032.S3 SET-032.S7 SET-032.S8 SET-032.S9 each tutorial has the why, five facts and the way to its place', async () => {
   test.setTimeout(90_000)
   const { app, page } = await open()
   await openSolo(page, say('nav.docs'))
   await expect(topic(page, say('docs.topic.key'))).toHaveAttribute('aria-pressed', 'true')
   await expect(topics(page).getByRole('heading')).toHaveText([say('docs.tutorials'), say('docs.maths')])
-  await expect(topics(page).getByRole('button')).toHaveCount(17)
+  await expect(topics(page).getByRole('button')).toHaveCount(18)
   for (const id of TUTORIALS) {
     await topic(page, say(`docs.topic.${id}`)).click()
     await expect(tutorial(page).getByRole('heading', { level: 2 })).toHaveText(say(`docs.topic.${id}`))
@@ -192,6 +192,11 @@ test('@spec SET-032.S1 SET-032.S2 SET-032.S3 SET-032.S7 SET-032.S8 each tutorial
   // Who gives the code, where it goes, and what the others see and change.
   for (const text of ['Whoever looks after the database gives it to you, and you enter it in the settings.', 'Your own team, the enemy teams and the stored games', 'Teams, players, accounts, enemy teams, matches and labels, and the others see it seconds later.'])
     await expect(page.getByRole('main')).toContainText(text)
+  // What comes by itself, what is copied, and what stays of it.
+  await topic(page, say('docs.topic.leagues')).click()
+  for (const text of ['Enter the link of your team page once', 'press Ctrl+A and Ctrl+C', 'The rest is forgotten at once.']) await expect(page.getByRole('main')).toContainText(text)
+  await to('leagues', 'matches')
+  await expect(title(page, say('nav.matches'))).toBeVisible()
 })
 
 test('@spec SET-032.S4 where the data is, with the folder in use and a button that opens it', async () => {

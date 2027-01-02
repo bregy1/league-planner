@@ -1,8 +1,10 @@
 import { beforeEach, expect, it, vi } from 'vitest'
+import { readLeaguePages } from '../../src/core/leaguePage'
 import { addDays, dayOf, type PlayerInput, type TeamInput } from '../../src/core/team'
 import { createService } from '../../src/main/service'
 import { createTeamService } from '../../src/main/teamService'
 import type { FakePlayer, GameOptions } from '../fakeRiot'
+import { people, primeTeamPage } from '../leaguePages'
 import { createWorld, DAY, HOUR, KEY, OTHER_KEY, type World } from './world'
 
 let world: World
@@ -540,4 +542,17 @@ it('@spec SCOUT-008.S3 SCOUT-007.S2 says that new games are looked for, but not 
   await teams().renewTeam(id)
   await loaded()
   expect((await page()).enemies[0]).toMatchObject({ renewing: true })
+})
+
+it('@spec IMP-001.S2 IMP-001.S7 the page of a team finds the team it is of, also our own and an archived one', async () => {
+  const ids = (...names: string[]) => names.map((name) => `${name}#EUW`)
+  await store({ ...own(['Ann', 'Bob']), pages: { prime: '501' } })
+  const players = ['Gila', 'Hugo', 'Ines', 'Jona', 'Kaya']
+  await store(enemy(players, -20, { pages: { prime: '602' } }))
+  const find = (number: number, name: string, riotIds: string[]) => teams().getTeamOfPage(readLeaguePages(primeTeamPage({ number, name, members: people(...riotIds) })).team!)
+  expect(await find(501, 'Renamed', ids('Nobody'))).toMatchObject({ kind: 'own', pages: { prime: '501' } })
+  expect(await find(602, 'Owls', ids(...players))).toMatchObject({ kind: 'enemy', name: 'Owls' })
+  expect(await find(603, 'Eagles', ids('Nora', 'Olaf'))).toBeNull()
+  // Two teams of a league can have the same name.
+  expect(await find(604, 'Owls', ids('Nora', 'Olaf'))).toBeNull()
 })

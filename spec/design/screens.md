@@ -274,7 +274,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-teams Teams
 - **Purpose:** who is our team, who is the next opponent, and is their data there?
 - **Reached from:** the sidebar, area Team
-- **Requirements:** SCOUT-001 to SCOUT-009, SCOUT-011, SCOUT-022, SCOUT-024, SCOUT-031, SCOUT-032, SCOUT-036, SCOUT-050, TEAM-007, STAT-031 (icon beside the name on each card)
+- **Requirements:** SCOUT-001 to SCOUT-009, SCOUT-011, SCOUT-022, SCOUT-024, SCOUT-031, SCOUT-032, SCOUT-036, SCOUT-050, TEAM-007, STAT-031 (icon beside the name on each card), IMP-001, IMP-006 to IMP-008
 - **Mockup:** `mockups/teams.html`
 - **States:**
   - **default:** the list of teams, ours first, then the enemy teams with league and day of the next match, below them the closed archive with its number; beside it the open team with its name, "Face-off", "Strengths" (the table of SCR-strengths for the whole team), "Change players", "All at OP.GG (n)" (ACC-016) and a menu, a card for each of the five roles, the substitutes in one row, and the next match
@@ -282,7 +282,8 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **narrow window (under 1240 px):** the list stands above the open team, so that the five cards stay in one row
   - **no own team:** the list says what it is for, with a button to enter it; the enemy team with the next match is open
   - **no enemy team:** a sentence with the button "New enemy team"; the cards of our team open with the own numbers only (A-131)
-  - **entering or changing a team:** in the place of the open team: name (for our own team as wanted, "Our team" without one), field for pasted Riot IDs or an OP.GG link, table of players; problems stand at their field
+  - **entering or changing a team:** in the place of the open team: name (for our own team as wanted, "Our team" without one), field for a copied page of the Prime League, pasted Riot IDs or an OP.GG link, table of players; problems stand at their field; for our own team also the field "Our page at the Alpine League"
+  - **a page was pasted:** the field is empty again; below it how many players are new and how many were in the team, who was left out and why, and who is not on the page any more with "Remove them"; in the table "new" and "not on the page any more" under the name. The page of another team that is in the app opens the form of that one. Any other text: how to copy the page, in two steps
   - **a role without a player:** its card says so and leads to "Change players"
   - **role not known yet:** a question mark in a place that is free
   - **loading:** share and remaining time at the head, a thin bar and "40 of 100 games" on each card; the champions stand by mastery until there are enough games
@@ -294,7 +295,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-facts Face-off
 - **Purpose:** before the draft: how do we win, with which champions, and against what?
 - **Reached from:** the sidebar, area Team; "Face-off" at a team on SCR-teams and at a match on SCR-match; "Draft preparation" on SCR-match
-- **Requirements:** SCOUT-012, SCOUT-013, SCOUT-020, SCOUT-023, SCOUT-025, SCOUT-029, SCOUT-030, SCOUT-033 to SCOUT-036, SCOUT-054 to SCOUT-061, DRAFT-001 to DRAFT-008, DRAFT-017, DRAFT-022 to DRAFT-024, MATCH-013, SCOUT-048, STAT-031 (icon beside each name in the part "Players", both teams), ASK-001 to ASK-008, POOL-012
+- **Requirements:** SCOUT-012, SCOUT-013, SCOUT-020, SCOUT-023, SCOUT-025, SCOUT-029, SCOUT-030, SCOUT-033 to SCOUT-036, SCOUT-054 to SCOUT-061, DRAFT-001 to DRAFT-008, DRAFT-017, DRAFT-022 to DRAFT-024, MATCH-013, SCOUT-048, STAT-031 (icon beside each name in the part "Players", both teams), ASK-001 to ASK-008, POOL-012, IMP-004, IMP-005
 - **Mockup:** `mockups/tournament-stats.html`, for the part "Tournament stats"
 - **States:**
   - **the second team has a match to come:** "Set live" in the head
@@ -308,6 +309,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **"Tournament stats", minutes missing:** a line at the head of the lanes says for how many games the gold at 15 minutes is known, with "Load the minutes of n games", then the games to go with "Stop"; without a key the line says what is missing
   - **one team hidden:** the other one alone over the whole width, with a button that brings the hidden one back
   - **two enemy teams:** as above, with the names of both in place of "we"
+  - **more than five in a team:** below the parts a closed line "Who plays for …" with the names of the five; open, everybody with tick, symbol of the role and rank, the sixth tick only after one was taken away. A role nobody plays is named, with a field for who takes it. A choice made here counts on this page, until "Keep for the match" keeps it for all of us
 
   - **loading:** a moving sign with the share and a sentence that it takes some minutes and why; below it what is known so far, champions by mastery
   - **nothing stands out, too few games, no own team, no team at all:** a sentence that says which of these it is, with a button to SCR-teams where something is missing
@@ -339,11 +341,13 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-matches Matches
 - **Purpose:** which matches do we have, how did they go, and how do I start a new one?
 - **Reached from:** the sidebar, area Team
-- **Requirements:** MATCH-001, MATCH-005 to MATCH-007, MATCH-013, TEAM-007, TEAM-008
+- **Requirements:** MATCH-001, MATCH-005 to MATCH-007, MATCH-013, TEAM-007, TEAM-008, IMP-002, IMP-003, IMP-006 to IMP-009
 - **States:**
   - **set live:** "Set live" at every match that is shown with its games; the live one says "Live" in its place
   - **default:** the form for a new match, our games together, all matches with the picks of every game; a click anywhere opens the match, or the game that was clicked; every game can be removed
   - **no match yet:** a sentence and the form
+  - **a page was pasted:** the last row of the form is the field for the page of a match at the Prime League. Then the form shows the enemy ("new" when the app does not know them), date and time to change, the league, and a line with "Best of 3", which line-ups are in and how many players come with the enemy; "Discard the page" empties it. Nothing says which team is ours: both names as buttons. The enemy is unknown and nobody of them on the page: the same field asks for the page of that team. Somebody was left out: their names, with "Open the match"
+  - **Alpine League:** one line below the form: when one of us looked last, with "Update" (at most every ten minutes), what is wrong since then, or without a link what it would bring with a button to SCR-teams. A match it found has the label "New · Alpine League" until it was opened on this PC
   - **shared with others:** below the matches "Show deleted (n)" when there are any, as on SCR-teams
   - **somebody else writes a match:** a label with their name at that match ("Ada writes"); it can be opened and set live, but neither be deleted nor lose a game
   - **no enemy team or no own team:** what is missing, with a button to SCR-teams
@@ -351,10 +355,12 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-match Match with its draft
 - **Purpose:** what do we ban and pick now, against exactly this team?
 - **Reached from:** a match on SCR-matches; "Open the match" on SCR-facts (without a match it is "New match" and leads to SCR-matches)
-- **Requirements:** MATCH-002 to MATCH-004, MATCH-008 to MATCH-013, DRAFT-009 to DRAFT-016, DRAFT-018 to DRAFT-023, DRAFT-025, SCOUT-018, SCOUT-020, SYN-010, SYN-011, TEAM-007, TEAM-008
+- **Requirements:** MATCH-002 to MATCH-004, MATCH-008 to MATCH-013, DRAFT-009 to DRAFT-016, DRAFT-018 to DRAFT-023, DRAFT-025, SCOUT-018, SCOUT-020, SYN-010, SYN-011, TEAM-007, TEAM-008, IMP-003 to IMP-006, IMP-010
 - **States:**
   - **live or not:** "Set live" in the head, in a window narrower than 1600 only as a ring with a dot (named on hover and for screen readers), so that the head stays one line high; in the live match "Live", "Close live match" and "Face-off" with its word. When another match was live until now, one line says which one is no longer live
   - **default:** as in the champion select: our team on the left, theirs on the right, bans above, the picks in the order in which they were made; in the middle whose turn it is in the colour of that team with "Undo", the field for the next champion, and the advice, whose rows say which role can pick early and which should wait; below it the button "Draft preparation", which leads to that part of SCR-facts with both teams
+  - **from a league:** below the head one line with the league, "Best of 3", "Moved from … to …" and whose line-up is not handed in yet; where the league says something else than what was entered, both with "Take over" and "Keep"; for a coming match of the Prime League the field for its page
+  - **more than five in a team:** below the picks of that team "Who plays for …" as on SCR-facts, kept with the match at once
   - **experimental:** a match with a draft says "Experimental" beside its name, in a window narrower than 1600 under it; with pointer or keyboard it says that the page works and will be extended
   - **what I do not want:** a champion the player of the app has set to "Parked" or "Bad at it" is named nowhere for them; in the lists of the questions (SCR-facts) it stands at the end with that word as a label, and when nothing else is left the row says so
   - **blind lane:** while two or more of our roles are open and at least one of them has no opponent yet, one row with a button for each such role (symbol and name), the proposed one pressed, and in a few words why; with only one such role, the role without a button. At our bans it stands above the advice, at picks below it
@@ -412,7 +418,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 - **Reached from:** the sidebar, both areas, heading "Library"; "Why a key?" at a field for the key
 - **Requirements:** SET-018, SET-019, SET-032
 - **States:**
-  - **default:** on the left the topics under two headings, "Tutorials" (Riot key, my own AI, where my data is, backup, shared team) and "Maths" (the topics of SCR-maths), one at a time; on the right the topic. A tutorial: the why as its first sentences, then at most five steps or facts, then a button to the place in the app
+  - **default:** on the left the topics under two headings, "Tutorials" (Riot key, my own AI, where my data is, backup, shared team, matches from the leagues) and "Maths" (the topics of SCR-maths), one at a time; on the right the topic. A tutorial: the why as its first sentences, then at most five steps or facts, then a button to the place in the app
   - **not in the app yet:** the topic says so at its head, in words
   - **opened from a field for the key:** the tutorial "Riot key" with "Back"
   - **offline, no account, no team:** same as default

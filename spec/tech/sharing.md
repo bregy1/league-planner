@@ -90,15 +90,17 @@ One row of `entry` for each thing that is changed as a whole. `key` is the ID th
 
 | Kind | Key | Value |
 |---|---|---|
-| `team` | ID of the team | own or enemy, name, when it was entered, captain |
+| `team` | ID of the team | own or enemy, name, when it was entered, captain, what the leagues call it (`pages`) |
 | `player` | ID of the player | team, name, role, substitute, place, accounts as region and Riot ID |
-| `match` | ID of the match | everything of SCR-match that is entered: team, day, league, line-up, games with drafts and notes |
+| `match` | ID of the match | everything of SCR-match that is entered: team, day, when it begins (`startsAt`), league, line-up, games with drafts and notes; and what its page at the league said last (`page`) |
 | `note` | ID of the enemy team | the notes of the draft preparation |
 | `pool` | ID of the player `/` champion | status, role, rating, goal, in the plan since |
 | `label` | champion `/` label | yes, no, or taken back |
 | `ownLabel`, `rule`, `check` | its ID | as stored |
+| `check` | always `alpine` | when one of us looked at the Alpine League, for which team, and whether it refused. Older apps do not read it |
 | `live` | always `live` | ID of the match that is live. Deleted: none is |
 
+- **Parts that came later** (`pages`, `startsAt`, `page`) are missing in what an older app sends. Missing means not known, so a newer app keeps its own (IMP-001, IMP-008).
 - **What changed here** is found by comparing: beside each thing the app keeps what it last knew of the shared one. What differs was changed here, at the time its row says; what is gone was deleted here, at the time noted beside it when it was deleted. What the app fills into a match from Riot is no change by hand and keeps the time of the last one (TEAM-007.S11). So no place in the app that writes has to know about sharing. What both knew is forgotten, and everything compared anew, when the database or the player of the code is another one.
 - **The last change counts:** a change is sent with its age, and the database counts back from its own clock. A trigger refuses one that is older than what is there and keeps it in `history`. The app then takes the newer one and tells its player once who overtook them. With a change goes the version it was made on: on the newest one it is always accepted, so that a clock that jumps loses nothing.
 - **Take before give:** what came is stored, except where something was changed here as well. That is given next, and the database says which of both is newer. How far the app has read is noted only when nothing of it is left over.

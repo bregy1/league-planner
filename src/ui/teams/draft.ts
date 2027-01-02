@@ -79,7 +79,7 @@ export function newDraft(kind: TeamKind, me: string): Draft {
 
 export const mePlayer = (name: string): PlayerDraft => ({ ...newPlayer(name, []), me: true })
 
-const newPlayer = (name: string, riotIds: string[]): PlayerDraft => ({
+export const newPlayer = (name: string, riotIds: string[]): PlayerDraft => ({
   ...{ key: newKey(), id: null, me: false, role: null, substitute: false, captain: false, typed: '' },
   name: name.slice(0, TEAM_LIMITS.name),
   riotIds,

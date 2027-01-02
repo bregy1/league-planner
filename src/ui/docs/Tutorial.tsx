@@ -2,11 +2,12 @@
 import type { Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 
-export const TUTORIALS = ['key', 'ai', 'data', 'backup', 'shared'] as const
+export const TUTORIALS = ['key', 'ai', 'data', 'backup', 'shared', 'leagues'] as const
 export type Tutorial = (typeof TUTORIALS)[number]
-/** What a tutorial is about, and where its button leads. */
+/** A part of the settings. */
 export type Place = 'key' | 'ai' | 'data' | 'backup' | 'sharing'
-const PLACE: Record<Tutorial, Place> = { key: 'key', ai: 'ai', data: 'data', backup: 'backup', shared: 'sharing' }
+/** What a tutorial is about, and where its button leads. */
+const PLACE: Record<Tutorial, Place | 'matches'> = { key: 'key', ai: 'ai', data: 'data', backup: 'backup', shared: 'sharing', leagues: 'matches' }
 export const ITEMS = [1, 2, 3, 4, 5] as const
 
 interface Props {
@@ -14,7 +15,7 @@ interface Props {
   /** Where the data is. spec: SET-032.S4 */
   folder?: string
   /** Without it there is no way into the app from here, as beside a field for the key. */
-  onOpen?(place: Place): void
+  onOpen?(place: Place | 'matches'): void
   heading?: Ref<HTMLHeadingElement>
 }
 

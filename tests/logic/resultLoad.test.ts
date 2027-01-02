@@ -1,12 +1,14 @@
 // Looking for the games of a match at Riot: when, how often, and what is stored. spec: MATCH-009 to MATCH-012
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { FixtureInput } from '../../src/core/fixture'
+import { readLeaguePages } from '../../src/core/leaguePage'
 import { addDays, dayOf, type PlayerInput } from '../../src/core/team'
 import { createFixtures } from '../../src/main/fixtures'
 import { fixtureInputs } from '../../src/main/inputs'
 import { createResultLoad, type ResultLoad } from '../../src/main/resultLoad'
 import { createTeamService } from '../../src/main/teamService'
 import { TOURNAMENT, type FakePlayer, type GameOptions } from '../fakeRiot'
+import { primeMatchPage } from '../leaguePages'
 import { createWorld, DAY, HOUR, KEY, MINUTE, type World } from './world'
 
 let world: World
@@ -595,4 +597,16 @@ it('@spec SET-024.S2 before a restart for an update the look that runs ends, and
   results.resume()
   while (results.isRunning()) await new Promise((done) => setTimeout(done, 1))
   expect(await outcome()).toEqual(['won'])
+})
+
+it('@spec IMP-002.S6 a match from a page of its league gets its games from Riot like any other', async () => {
+  const idsOf = (names: string[]) => names.map((name) => `${name}#EUW`)
+  const startsAt = world.now() - 2 * HOUR
+  const match = readLeaguePages(primeMatchPage({ at: startsAt, sides: [{ number: 501, name: 'Wir', five: idsOf(OURS) }, { number: 602, name: 'Owls', five: idsOf(THEIRS) }] })).match!
+  const made = await world.leagues.saveMatchPage({ match, ours: 0, team: null, date: today(), startsAt, withDraft: true, fearless: true })
+  expect(made.ok).toBe(true)
+  play({ win: true })
+  await look()
+  expect((await matches().getFixtures()).fixtures).toHaveLength(1)
+  expect(await only()).toMatchObject({ league: 'prime', team: { id: enemy }, games: [{ number: 1, result: 'won' }] })
 })

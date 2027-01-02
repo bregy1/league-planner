@@ -32,6 +32,20 @@ IMP-001 to IMP-010, as they stand in `spec/product/from-the-leagues.md`.
   - **S2** Given an own AI is entered, when the app is used without choosing "Check and save" or "Ask my AI", then its address is never contacted.
   - **S3** Given no link of our team at the Alpine League is stored, then the Alpine League is never contacted; the Prime League never is.
 
+### SET-032 Tutorials
+- **Status:** approved · **Priority:** MVP · **Since:** CR-0080
+- **Requirement:** THE SYSTEM SHALL explain on the page SCR-docs, in the section "Tutorials", the Riot key, the own AI, where the data is, the backup, the shared team and the matches from the leagues, each beginning with why it is needed.
+- **Rationale:** The boss, 2027-01-01: "Focus on the why we would need that and for what."
+- **Scenarios:**
+  - **S1** Given the page is opened for the first time, then "Riot key" is chosen; after that the topic chosen last, of both sections, while the app runs.
+  - **S2** Given a tutorial, then it has the why, at most five steps or facts, and a button to the place in the app it is about.
+  - **S3** Given the Riot key, then it says what the key is for, what works without it, how the two kinds of keys differ, where it is stored and that it is not to be passed on.
+  - **S4** Given "Where my data is", then it names the folder in use, and a button opens it.
+  - **S6** Given the field for the key in the settings or on the first start, then "Why a key?" leads to this tutorial, and back to where it was; nothing typed is lost.
+  - **S7** Given no account, no team and no internet, then the section is complete all the same.
+  - **S8** Given "Shared team", then it says who gives the code, where it is entered and what the others see and change, and the button leads to the box "Sharing".
+  - **S9** Given "Matches from the leagues", then it says what comes by itself from the Alpine League, how a page of the Prime League is copied and where it is pasted, who plays, and what the app keeps of a page; the button leads to SCR-matches.
+
 ## REMOVED
 
 None.
