@@ -1,10 +1,12 @@
-// What is open in tabs: players of the teams, and games. spec: SCOUT-023, SCOUT-037, GAME-001
+// What is open in tabs: players of the teams, games and new chats. spec: SCOUT-023, SCOUT-037, GAME-001, ASK-011
 import type { MouseEvent } from 'react'
-import { isGame, isProfile, type OpenPage, type TabView } from '../teams'
+import { keyOfAbout } from '../../core/chat'
+import { isChat, isGame, isProfile, type OpenPage, type TabView } from '../teams'
 
 /** One of us is the same one against every enemy. A profile is not the page of the same person. spec: SCOUT-023.S8 */
 export const keyOf = (open: OpenPage) => {
   if (isGame(open)) return `game ${open.nr}`
+  if (isChat(open)) return `chat ${keyOfAbout(open.about)}`
   if (isProfile(open)) return `profile ${open.player}`
   return open.side === 'us' ? open.player : `${open.team} ${open.player}`
 }
@@ -14,10 +16,10 @@ const isSame = (a: OpenPage, b: OpenPage) => (isGame(a) && isGame(b) ? a.id === 
 /** Five tabs with the one of the page itself. */
 const MOST = 4
 
-/** Which tab has to go when this one is opened: the last one, but not the profile on which a game was clicked. Otherwise -1. spec: SCOUT-023.S9 */
+/** Which tab has to go when this one is opened: the last one, but not the page on which a game or "Ask AI" was clicked. Otherwise -1. spec: SCOUT-023.S9 */
 function leaves({ tabs, tab }: TabView, open: OpenPage): number {
   if (tabs.length < MOST || tabs.some((each) => isSame(each, open))) return -1
-  return isGame(open) && tab === MOST - 1 ? MOST - 2 : MOST - 1
+  return 'from' in open && tab === MOST - 1 ? MOST - 2 : MOST - 1
 }
 export const makesRoom = (view: TabView, open: OpenPage): OpenPage | undefined => view.tabs[leaves(view, open)]
 
@@ -44,12 +46,12 @@ export function opened<View extends TabView>(view: View, open: OpenPage): View {
   return { ...next, tab: next.tabs.findIndex((each) => isSame(each, open)) }
 }
 
-/** The page itself takes the place of a tab that was open, or the tab from which a game was opened. spec: GAME-001.S2 */
+/** The page itself takes the place of a tab that was open, or the tab from which it was opened. spec: GAME-001.S2 */
 export function withoutTab<View extends TabView>(view: View, closed: number): View {
   const { tab } = view
   const gone = view.tabs[closed]!
   const tabs = view.tabs.filter((_, i) => i !== closed)
-  const from = isGame(gone) ? tabs.findIndex((each) => keyOf(each) === gone.from) : -1
+  const from = 'from' in gone ? tabs.findIndex((each) => keyOf(each) === gone.from) : -1
   const left = tab === closed ? (from === -1 ? null : from) : tab !== null && tab > closed ? tab - 1 : tab
   return { ...view, tabs, tab: left }
 }

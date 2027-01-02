@@ -51,7 +51,7 @@ const QUEUE_WORDS: Record<QueueName | Mode, string> = {
 }
 const PERIOD_WORDS = { days30: 'last 30 days', days60: 'last 60 days', season: 'this season', all: 'all stored games' }
 const MEASURE_WORDS: Record<StrengthMeasure, string> = {
-  ...{ laneWon: 'games with the lane clearly won', earlyTakedowns: 'early kills and assists', cs10: 'CS at 10 minutes', soloKills: 'solo kills', csLater: 'CS per minute after 10 minutes' },
+  ...{ laneWon: 'games with the lane clearly won', earlyTakedowns: 'kills and assists in the early game', cs10: 'CS at 10 minutes', soloKills: 'solo kills', csLater: 'CS per minute after 10 minutes' },
   ...{ vision: 'vision score per minute', controlWards: 'control wards bought', wardsCleared: 'wards cleared', deaths: 'deaths', killShare: 'kill participation' },
 }
 /** So many champions of a profile are named. */
@@ -66,6 +66,14 @@ const dayOfGame = (at: number) => {
 }
 const roleOfPlayer = (role: Role | null) => (role ? ROLE_WORDS[role] : 'no role')
 const mineOr = (whose: Whose, mine: string, other: string) => (whose === 'me' ? mine : other)
+/** Both teams of a game. Another player's team is not ours. */
+export const TEAMS_OF: Record<Whose, [own: string, other: string]> = { me: ['our team', 'their team'], player: ["the player's team", 'the enemy team'] }
+/** Somebody else in a game, as the answer calls them. */
+export const inGame = (whose: Whose, isOwn: boolean, role: Role | null) => {
+  const team = TEAMS_OF[whose][isOwn ? 0 : 1]
+  if (role === null) return `a player of ${team}`
+  return whose === 'me' ? `${isOwn ? 'our' : 'their'} ${ROLE_WORDS[role]}` : `the ${isOwn ? 'allied' : 'enemy'} ${ROLE_WORDS[role]}`
+}
 
 /** What is usual is said in these. spec: ASK-010.S1 */
 const USUALLY: [GameValue, GameForm, string, number][] = [
@@ -85,9 +93,9 @@ function leadLine(title: string, moments: Moment[], own: string, other: string):
   const shown = readings(moments)
   const end = shown.at(-1)
   if (!end) return []
-  const at = (moment: Moment) => (moment === end ? `at the end (${minuteOf(moment)})` : `at ${minuteOf(moment)}`)
+  const at = (moment: Moment) => (moment === end ? `at the end (${minuteOf(moment)})` : `at minute ${minuteOf(moment)}`)
   const top = highest(moments)
-  const tops = [top.mine && `largest lead of ${own}: ${Math.abs(top.mine.lead)} ${at(top.mine)}`, top.theirs && `largest lead of ${other}: ${Math.abs(top.theirs.lead)} ${at(top.theirs)}`]
+  const tops = [top.mine && `${own}: ${Math.abs(top.mine.lead)} ${at(top.mine)}`, top.theirs && `largest lead of ${other}: ${Math.abs(top.theirs.lead)} ${at(top.theirs)}`]
   return [title, `${shown.map((moment) => `${moment === end ? `end (${minuteOf(moment)})` : minuteOf(moment)}: ${signed(moment.lead)}`).join(', ')}`, ...tops.filter((line) => line !== null).map((line) => `${line[0]!.toUpperCase()}${line.slice(1)}.`)]
 }
 
@@ -97,7 +105,7 @@ function gameLines({ whose, game, minutes }: GameData): string[] {
   const enemy = opponentOf(game, me)
   const who = mineOr(whose, 'me', 'the player')
   const score = ({ numbers }: GamePlayer) => [numbers.kills, numbers.deaths, numbers.assists].map((each) => known(each)).join('/')
-  const ended = game.outcome === 'finished' ? (game.won === me.side ? 'won' : 'lost') : game.outcome === 'remake' ? 'a remake' : 'aborted'
+  const ended = game.outcome === 'finished' ? (game.won === me.side ? 'won' : 'lost') : game.outcome === 'remake' ? 'a remake, so it does not count' : 'aborted, so it does not count'
   const row = (player: GamePlayer) => {
     const { gold, cs, damage, taken, vision } = player.numbers
     const called = player === me ? ` (${who})` : player === enemy ? ' (lane opponent)' : ''
@@ -110,21 +118,22 @@ function gameLines({ whose, game, minutes }: GameData): string[] {
     return normal?.value == null || now === null ? [] : [`${name}: ${now.toFixed(digits)} in this game, usually ${normal.value.toFixed(digits)} (${normal.games} games)`]
   })
   const course = minutes?.state === 'stored' ? minutes.course : null
+  const [own, other] = TEAMS_OF[whose]
   const leads = course
     ? [
-        ...leadLine('GOLD LEAD OF OUR TEAM BY MINUTE', leadOver(game, me, course, 'gold', 'teams'), 'our team', 'their team'),
-        ...leadLine(mineOr(whose, 'MY GOLD LEAD OVER MY LANE OPPONENT BY MINUTE', "THE PLAYER'S GOLD LEAD OVER THE LANE OPPONENT BY MINUTE"), leadOver(game, me, course, 'gold', 'lane'), who, 'the lane opponent'),
+        ...leadLine(`GOLD LEAD OF ${own.toUpperCase()} BY MINUTE`, leadOver(game, me, course, 'gold', 'teams'), `largest lead of ${own}`, other),
+        ...leadLine(mineOr(whose, 'MY GOLD LEAD OVER MY LANE OPPONENT BY MINUTE', "THE PLAYER'S GOLD LEAD OVER THE LANE OPPONENT BY MINUTE"), leadOver(game, me, course, 'gold', 'lane'), mineOr(whose, 'my largest lead', 'largest lead of the player'), 'the lane opponent'),
       ]
     : []
   return [
     'GAME',
     `${QUEUE_WORDS[game.queue]}, played ${dayOfGame(game.startedAt)}, ${Math.round(game.seconds / 60)} minutes, ${ended}.`,
-    `${mineOr(whose, 'I am', 'The player is')} our ${me.role ? ROLE_WORDS[me.role] : 'player with no role'}, ${me.champion.name}, ${score(me)}${enemy ? `, against ${enemy.champion.name}, ${score(enemy)}` : ''}.`,
+    `${me.role ? mineOr(whose, `I am our ${ROLE_WORDS[me.role]}, `, `The player is the ${ROLE_WORDS[me.role]} of their team, `) : mineOr(whose, 'I play ', 'The player plays ')}${me.champion.name}, ${score(me)}${enemy ? `, against ${enemy.champion.name}, ${score(enemy)}` : ''}.`,
     '',
     'ALL PLAYERS (role: champion, kills/deaths/assists, gold, CS, damage to champions, damage taken, vision score; ? is not known)',
-    'OUR TEAM',
+    own.toUpperCase(),
     ...team(true),
-    'THEIR TEAM',
+    other.toUpperCase(),
     ...team(false),
     '',
     ...(leads.length > 0 ? leads : ['How the gold moved over the minutes is not known.']),
@@ -142,7 +151,7 @@ const rankText = ({ tier, division, points }: Rank) => {
 
 function profileLines({ whose, period, queue, rank, games, wins, roles, champions, strengths, recent }: ProfileData): string[] {
   const when = Array.isArray(period) ? `season ${period.join(', ')}` : PERIOD_WORDS[period]
-  const count = (group: Group) => `${group.games} g, ${Math.round(group.winRate)}%`
+  const count = (group: Group) => `${group.games} ${group.games === 1 ? 'game' : 'games'}, ${Math.round(group.winRate)}%`
   const score = ({ kills, deaths, assists }: Group['score']) => [kills, deaths, assists].map((each) => each.toFixed(1)).join('/')
   const measured = (verdict: StrengthRow['verdict']) =>
     (strengths?.measures ?? []).flatMap((row) => {
@@ -186,7 +195,15 @@ const WHOM: Record<ChatData['kind'], string> = {
   team: 'You help a League of Legends team (Diamond+) that plays tournaments.',
   match: 'You help a League of Legends team (Diamond+) prepare a tournament match.',
 }
+const LOOK_BACK = 'You help a League of Legends team (Diamond+) look back at a tournament match.'
 const OF_SIDE: Record<AskSide, string> = { us: 'OUR TEAM', them: 'THEIR TEAM (an enemy of our team)' }
+
+/** How players are called in the answer. spec: ASK-010.S5 */
+function callRule(about: ChatData): string {
+  if (!('whose' in about) || about.whose === 'me') return '- Players only as roles, such as "our Jungle" and "their Mid".'
+  if (about.kind === 'profile') return '- Call them "the player".'
+  return `- Players only as "the player" or as roles, such as "${inGame('player', true, 'JUNGLE')}" and "${inGame('player', false, 'MIDDLE')}".`
+}
 
 function linesOf(about: ChatData, clear: (text: string) => string): string[] {
   if (about.kind === 'game') return gameLines(about)
@@ -207,13 +224,13 @@ export function chatText(about: ChatData | null, { patch, german }: { patch: str
   const other = about !== null && 'whose' in about && about.whose === 'player'
   const unwanted = about !== null && 'data' in about ? about.data.unwanted : null
   return [
-    `${about ? WHOM[about.kind] : 'You help a League of Legends player (Diamond+).'}${about ? ' Use the data below and your champion knowledge.' : ''}${other ? ' It is not the one who asks.' : ''}`,
+    `${about ? (about.kind === 'match' && about.data.match?.past ? LOOK_BACK : WHOM[about.kind]) : 'You help a League of Legends player (Diamond+).'}${about ? ' Use the data below and your champion knowledge.' : ''}${other ? ' It is not the one who asks.' : ''}`,
     ...(patch && about?.kind !== 'match' ? [`The patch now is ${patch}.`] : []),
     '',
     ...(about ? ['DATA (Riot match results stored on our PC; small samples are weak)', ...linesOf(about, clear), ''] : []),
     'RULES',
     ...(about
-      ? ['- Do not make up numbers: only those in this chat, or worked out from them.', '- What is not in the data you do not know. Say so, or ask back.', '- Players only as roles, such as "our Jungle" and "their Mid".']
+      ? ['- Do not make up numbers: only those in this chat, or worked out from them.', '- What is not in the data you do not know. Say so, or ask back.', callRule(about)]
       : ['- Do not make up numbers, and say when you are not sure or when the patch matters.']),
     ...(unwanted ? [unwantedRule(unwanted)] : []),
     '- Short, high-elo terms, no basics. The most important thing first.',

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { opponentOf, type GameDetail } from '../../core/game'
+import { AskAiButton } from '../chat/AskAiButton'
 import type { Account, Status, SyncState } from '../../core/types'
 import { Bars } from '../game/Bars'
 import { OverTime } from '../game/OverTime'
@@ -66,6 +67,7 @@ export function GamePage({ open, onOpen, accounts, status, sync, locale }: Props
       <div className="gd-tools">
         {game && me && <Views game={game} />}
         <div className="gd-steps">
+          {me && <AskAiButton about={{ kind: 'game', id, of: of && { player: of.player, off: of.off } }} subject={{ kind: 'game', name: of?.name ?? null, champion: me.champion.name, enemy: enemy?.champion.name ?? null, score: scoreText(me) }} />}
           {step(list[at + 1], t('game.older'))}
           {step(list[at - 1], t('game.newer'))}
         </div>
@@ -80,6 +82,8 @@ export function GamePage({ open, onOpen, accounts, status, sync, locale }: Props
     </>
   )
 }
+
+const scoreText = ({ numbers: { kills, deaths, assists } }: GameDetail['players'][number]) => [kills, deaths, assists].join('/')
 
 interface LineProps {
   game: GameDetail

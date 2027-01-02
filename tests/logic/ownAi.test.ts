@@ -190,7 +190,7 @@ describe('checking and storing', () => {
 describe('asking', () => {
   it('@spec ASK-008.S2 ASK-008.S3 sends the general form exactly the text and the model, and nothing else', async () => {
     answer = () => json({ choices: [{ message: { role: 'assistant', content: 'Here.' }, finish_reason: 'stop' }], usage: {} })
-    expect(await ask(ELSEWHERE)).toEqual({ text: 'Here.', isCut: false })
+    expect(await ask(ELSEWHERE)).toEqual({ text: 'Here.', isCut: false, tokens: null })
     expect(sent).toHaveLength(1)
     const { url, init } = sent[0]!
     expect(url).toBe(`${ELSEWHERE}/chat/completions`)
@@ -201,7 +201,7 @@ describe('asking', () => {
 
   it('@spec ASK-008.S2 ASK-008.S3 asks Claude in its own form, and leaves out what it thought', async () => {
     answer = () => json({ content: [{ type: 'thinking', thinking: 'Hm.', signature: 'x' }, { type: 'text', text: 'Here ' }, { type: 'text', text: 'it is.' }], stop_reason: 'end_turn' })
-    expect(await ask(ADDRESSES.claude)).toEqual({ text: 'Here it is.', isCut: false })
+    expect(await ask(ADDRESSES.claude)).toEqual({ text: 'Here it is.', isCut: false, tokens: null })
     const { url, init } = sent[0]!
     expect(url).toBe('https://api.anthropic.com/v1/messages')
     expect(init.headers).toEqual({ 'content-type': 'application/json', authorization: `Bearer ${AI_KEY}`, 'anthropic-version': '2026-10-21' })
@@ -244,7 +244,7 @@ describe('asking', () => {
     await expect(ask(ADDRESSES.claude)).rejects.toMatchObject({ problem: 'cutOff' })
     // What there is of it is not lost.
     answer = () => chat('Half', 'length')
-    expect(await ask(ELSEWHERE)).toEqual({ text: 'Half', isCut: true })
+    expect(await ask(ELSEWHERE)).toEqual({ text: 'Half', isCut: true, tokens: null })
     for (const odd of [() => new Response('<html>'), () => json({}), () => chat(' ', 'stop')]) {
       answer = odd
       await expect(ask(ELSEWHERE)).rejects.toMatchObject({ problem: 'unexpected' })
@@ -257,5 +257,60 @@ describe('asking', () => {
     const asked = ask(ELSEWHERE, stop.signal)
     stop.abort()
     await expect(asked).rejects.toBe(stop.signal.reason)
+  })
+})
+
+describe('a chat', () => {
+  const turns = [
+    { role: 'user' as const, content: 'The data.\nThe first question.' },
+    { role: 'assistant' as const, content: 'The first answer.' },
+    { role: 'user' as const, content: 'The second question.' },
+  ]
+  const chat = (address: string) => createOwnAi(fetch).chat({ address, key: AI_KEY }, 'model-x', turns, new AbortController().signal)
+  const body = () => JSON.parse(sent.at(-1)!.init.body as string)
+  const ofClaude = (usage?: unknown) => json({ content: [{ type: 'text', text: 'Yes.' }], stop_reason: 'end_turn', usage })
+  const ofOthers = (usage?: unknown) => json({ choices: [{ message: { content: 'Yes.' }, finish_reason: 'stop' }], usage })
+
+  it('@spec ASK-009.S3 sends every turn unchanged, and asks only Claude to keep what was sent', async () => {
+    answer = () => ofOthers()
+    await chat(ELSEWHERE)
+    expect(sent.at(-1)!.url).toBe(`${ELSEWHERE}/chat/completions`)
+    expect(body()).toEqual({ model: 'model-x', messages: turns })
+    answer = () => ofClaude()
+    await chat(ADDRESSES.claude)
+    expect(sent.at(-1)!.url).toBe('https://api.anthropic.com/v1/messages')
+    expect(body()).toEqual({ model: 'model-x', max_tokens: 20_000, messages: turns, cache_control: { type: 'ephemeral' } })
+    // One question alone, as on SCR-facts, stays as it was.
+    await ask(ADDRESSES.claude)
+    expect(body()).not.toHaveProperty('cache_control')
+    answer = () => ofOthers()
+    await ask(ELSEWHERE)
+    expect(body()).toEqual({ model: 'model-x', messages: [{ role: 'user', content: 'The prompt.' }] })
+  })
+
+  it('@spec ASK-009.S3 counts at Claude what was kept from before as sent', async () => {
+    const tokensFor = async (usage: unknown) => {
+      answer = () => ofClaude(usage)
+      return (await chat(ADDRESSES.claude)).tokens
+    }
+    expect(await tokensFor({ input_tokens: 10, output_tokens: 7, cache_creation_input_tokens: 100, cache_read_input_tokens: 1_000 })).toEqual({ sent: 1_110, received: 7 })
+    expect(await tokensFor({ input_tokens: 10, output_tokens: 7 })).toEqual({ sent: 10, received: 7 })
+    expect(await tokensFor({ input_tokens: 10, output_tokens: 7, cache_creation_input_tokens: null, cache_read_input_tokens: 'many' })).toEqual({ sent: 10, received: 7 })
+    for (const odd of [undefined, null, 'none', {}, { input_tokens: 10 }, { output_tokens: 7, cache_read_input_tokens: 5 }, { input_tokens: -1, output_tokens: 7 }, { input_tokens: 1.5, output_tokens: 7 }, { input_tokens: '10', output_tokens: 7 }]) {
+      expect(await tokensFor(odd), JSON.stringify(odd)).toBeNull()
+    }
+  })
+
+  it('@spec ASK-009.S3 reads the tokens of the general form, and none when they are missing or odd', async () => {
+    const found = async (usage: unknown) => {
+      answer = () => ofOthers(usage)
+      return chat(ELSEWHERE)
+    }
+    expect(await found({ prompt_tokens: 900, completion_tokens: 40, total_tokens: 940 })).toEqual({ text: 'Yes.', isCut: false, tokens: { sent: 900, received: 40 } })
+    expect((await found({ prompt_tokens: 0, completion_tokens: 0 })).tokens).toEqual({ sent: 0, received: 0 })
+    for (const odd of [undefined, null, 5, {}, { prompt_tokens: 900 }, { completion_tokens: 40 }, { prompt_tokens: -1, completion_tokens: 40 }, { prompt_tokens: 'x', completion_tokens: 40 }]) {
+      // The answer is not lost over it.
+      expect(await found(odd), JSON.stringify(odd)).toEqual({ text: 'Yes.', isCut: false, tokens: null })
+    }
   })
 })

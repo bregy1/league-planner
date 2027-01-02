@@ -1,10 +1,11 @@
-import { useContext, useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState, type ComponentProps } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Role } from '../../core/match'
 import type { TeamMatch } from '../../core/team'
 import { Alone } from '../analysis/Alone'
 import { Ask } from '../ask/Ask'
 import { BringsBox } from '../analysis/BringsBox'
+import { AskAiButton } from '../chat/AskAiButton'
 import { Lanes } from '../analysis/Lanes'
 import { Loading } from '../analysis/Loading'
 import { Pool } from '../analysis/Pool'
@@ -130,6 +131,16 @@ function Overview({ status, sync, locale, view, onView, onPage, onSettings, choi
   }
 
   const isAlone = page?.teams.length === 1
+  const lineup = Object.values(view.lineups).flat()
+  const us = page?.teams.find(({ own }) => own)
+  const them = page?.teams.find(({ own }) => !own)
+  /** As the teams are lined up here. spec: ASK-011.S5 */
+  const asked: ComponentProps<typeof AskAiButton> | null =
+    us && them
+      ? { about: { kind: 'match', team: them.id, fixture: null, lineup }, subject: { kind: 'match', name: them.name, date: them.match?.date ?? null } }
+      : isAlone
+        ? { about: { kind: 'team', team: page!.teams[0]!.id, lineup }, subject: { kind: 'team', name: page!.teams[0]!.name, own: us !== undefined } }
+        : null
   const nameOf = (part: Part) => t(part === 'lanes' && isAlone ? 'ana.part.lanes.alone' : `ana.part.${part}`)
   // Only there stand values of champions. spec: SCOUT-034.S3
   const isAsked = view.part === 'prep' && preparedFor(choices, view.analysed, view.hidden).lack === null
@@ -151,6 +162,7 @@ function Overview({ status, sync, locale, view, onView, onPage, onSettings, choi
               {t('live.set')}
             </button>
           )}
+          {asked && <AskAiButton {...asked} />}
           {page && (
             <Checked
               loading={page.teams.some(({ loading }) => loading !== null)}
@@ -200,7 +212,7 @@ function Overview({ status, sync, locale, view, onView, onPage, onSettings, choi
               {...props}
               {...{ onTeams, onSettings }}
               teams={page.teams}
-              lineup={Object.values(view.lineups).flat()}
+              lineup={lineup}
               appBans={new Set(page.bans.flatMap(({ champion, verdict }) => (verdict === 'worth' ? champion.id : [])))}
               changes={[sync, status]}
             />

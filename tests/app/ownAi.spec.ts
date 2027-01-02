@@ -1,11 +1,10 @@
 // An AI of the player's own: connected in the settings, asked on Face-off. The AI is a stand-in on this PC. spec: ASK-007, ASK-008
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
-import type { ServerResponse } from 'node:http'
+import { KEY, startFakeAi } from './fakeAi'
 import { allFiles, connect, launch, listen, newFolder, startFakeRiot, type Running } from './helpers'
 import { cutOff, openAnalysis, openPart, resize, say, seedTeams, shoot, showGerman, TEXTS, withSeed, type SeedTeam } from './teamSeed'
 
-const KEY = 'invented-key-of-the-tests-7f3a'
 const [AATROX, DARIUS, AHRI] = [266, 122, 103]
 const OURS: SeedTeam = { kind: 'own', name: '', players: [{ name: 'Steinbock', role: 'TOP', games: [{ champion: AATROX, games: 12, wins: 7 }] }] }
 const THEIRS: SeedTeam = { kind: 'enemy', name: 'Alpenfalken', players: [{ name: 'Granitkopf', role: 'TOP', games: [{ champion: DARIUS, games: 20, wins: 13 }] }] }
@@ -20,49 +19,6 @@ const ANSWER = {
   practise: [{ champion: 'Gnar', for: 'our Top', why: 'Range into melee.' }],
 }
 const written = (answer: object = ANSWER) => `Here it is.\n\`\`\`json\n${JSON.stringify(answer)}\n\`\`\``
-
-interface Asked {
-  path: string
-  method: string
-  authorization: string | undefined
-  origin: string | undefined
-  body: string
-}
-
-/** Speaks as OpenAI and Ollama do. An answer waits until the test gives it. */
-async function startFakeAi() {
-  const asked: Asked[] = []
-  const waiting: ServerResponse[] = []
-  const { server, url } = await listen((request, response) => {
-    const parts: Buffer[] = []
-    request.on('data', (part: Buffer) => parts.push(part))
-    request.on('end', () => {
-      const { url: path = '', method = '', headers } = request
-      asked.push({ path, method, authorization: headers.authorization, origin: headers.origin, body: Buffer.concat(parts).toString() })
-      if (path.startsWith('/bare/') && method === 'GET') return response.writeHead(404).end('not here')
-      if (path.startsWith('/v1/') && headers.authorization !== `Bearer ${KEY}`) return response.writeHead(401).end(JSON.stringify({ error: { message: `Wrong key ${KEY}` } }))
-      if (method === 'GET') return response.writeHead(200).end(JSON.stringify({ data: [{ id: 'small-model' }, { id: 'big-model' }] }))
-      waiting.push(response)
-    })
-  })
-  /** Gives the request that has waited longest its answer. */
-  async function answer(status: number, body: object, headers: Record<string, string> = {}) {
-    await expect.poll(() => waiting.length).toBeGreaterThan(0)
-    waiting.shift()!.writeHead(status, headers).end(JSON.stringify(body))
-  }
-  return {
-    asked,
-    url,
-    answer,
-    write: (content: string, finish = 'stop') => answer(200, { choices: [{ message: { content }, finish_reason: finish }] }),
-    /** Requests for an answer, not for the list of models. */
-    prompts: () => asked.filter(({ method }) => method === 'POST'),
-    close: () => {
-      server.closeAllConnections()
-      server.close()
-    },
-  }
-}
 
 let ai: Awaited<ReturnType<typeof startFakeAi>>
 test.beforeEach(async () => {

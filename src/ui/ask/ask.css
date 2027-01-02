@@ -1,7 +1,5 @@
 /* The part "AI analysis" of SCR-facts, after spec/design/mockups/ai-analysis.html. Its names begin with "ask-". spec: ASK */
 .ask {
-  /* What an AI wrote. */
-  --ai: #8af0cf;
   display: flex;
   flex-direction: column;
   gap: 12px;

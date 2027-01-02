@@ -83,7 +83,8 @@ export function wordsOf(name: string): string[] {
 }
 
 /**
- * Every known name in the text gives way, as a whole word, also with an "s" or an apostrophe behind it, which stays.
+ * Every known name in the text gives way, as a whole word, also with an "s" or an apostrophe behind it, which stays, and
+ * with the tag of a Riot ID, which goes as well.
  * In one pass, so that nothing is replaced twice. `keep`: what is never rewritten, the champions and the labels.
  */
 export function hideNames(text: string, names: KnownName[], keep: string[] = []): string {
@@ -95,10 +96,11 @@ export function hideNames(text: string, names: KnownName[], keep: string[] = [])
   // The longest first, so that "Kai'Sa" is seen before "Kai".
   const all = [...new Set([...kept, ...known.map(({ name }) => name.toLowerCase())])].filter(Boolean).sort((a, b) => b.length - a.length)
   const any = all.map((name) => escaped(name).replace(/ /g, '\\s+')).join('|')
-  const pattern = new RegExp(`(?<![\\p{L}\\p{N}])(${any})(['’]s|s|['’])?(?![\\p{L}\\p{N}])`, 'giu')
-  return plain(text).replace(pattern, (found: string, name: string, tail = '') => {
+  const pattern = new RegExp(`(?<![\\p{L}\\p{N}])(${any})(\\s?#[\\p{L}\\p{N}]{3,5})?(['’]s|s|['’])?(?![\\p{L}\\p{N}])`, 'giu')
+  return plain(text).replace(pattern, (found: string, name: string, tag = '', tail = '') => {
     const same = name.replace(/\s+/g, ' ')
-    if (kept.has(same.toLowerCase())) return found
+    // "Ahri#1234" is somebody, and not the champion.
+    if (tag === '' && kept.has(same.toLowerCase())) return found
     const is = known.find((each) => !each.exact && each.name.toLowerCase() === same.toLowerCase()) ?? known.find((each) => each.exact && each.name === same)
     return is ? `${is.instead}${tail}` : found
   })

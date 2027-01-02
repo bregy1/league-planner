@@ -14,23 +14,25 @@ import { wholeNumber } from './time'
 import { UpdateReady } from './Updates'
 
 /** spec: SCOUT-021 */
-export const TEAM_PAGES = ['teams', 'facts', 'synergies', 'matches', 'labels', 'docs', 'about'] as const
+export const TEAM_PAGES = ['teams', 'facts', 'synergies', 'matches', 'labels', 'ai', 'docs', 'about'] as const
 export type TeamPage = (typeof TEAM_PAGES)[number]
 export type SoloPage = 'overview' | 'strengths' | 'pool' | 'counter' | 'blind' | 'reality'
 export type Page = SoloPage | TeamPage | 'settings'
 export type Area = 'solo' | 'team'
-/** These stand in the sidebar of both areas, and opening one leaves the area as it is. spec: SET-031.S4 */
 const LIBRARY: readonly Page[] = ['docs', 'about']
-/** The area that is in front once `page` is opened from `now`. The settings belong to both. */
-export const areaOf = (page: Page, now: Area): Area => (page === 'settings' || LIBRARY.includes(page) ? now : TEAM_PAGES.some((each) => each === page) ? 'team' : 'solo')
+/** These stand in the sidebar of both areas, and opening one leaves the area as it is. spec: SET-031.S4, ASK-012.S2 */
+const IN_BOTH: readonly Page[] = ['ai', ...LIBRARY, 'settings']
+/** The area that is in front once `page` is opened from `now`. */
+export const areaOf = (page: Page, now: Area): Area => (IN_BOTH.includes(page) ? now : TEAM_PAGES.some((each) => each === page) ? 'team' : 'solo')
 
 /** The pages of each area, with a thin line between two groups. */
 const GROUPS: Record<Area, readonly (readonly Page[])[]> = {
   solo: [
     ['overview', 'strengths', 'reality'],
     ['pool', 'counter', 'blind'],
+    ['ai'],
   ],
-  team: [['teams', 'facts', 'synergies', 'matches']],
+  team: [['teams', 'facts', 'synergies', 'matches'], ['ai']],
 }
 /** Their numbers change with the ticked accounts. spec: SCOUT-021.S4 */
 const COUNT_ACCOUNTS: readonly Page[] = ['overview', 'strengths', 'pool', 'counter', 'blind', 'reality'] satisfies SoloPage[]

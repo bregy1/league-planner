@@ -41,7 +41,7 @@ export const keyOfAbout = (about: ChatAbout): string => {
     case 'profile':
       return `profile ${about.of?.player ?? ''}`
     case 'game':
-      return `game ${about.id}`
+      return `game ${about.id} ${about.of?.player ?? ''}`
     case 'team':
       return `team ${about.team}`
     case 'match':
@@ -85,6 +85,7 @@ export interface ChatRow {
   isWriting: boolean
 }
 export interface ChatPage extends ChatRow {
+  about: ChatAbout
   /** What stands before the first question. */
   text: string
   messages: ChatMessage[]

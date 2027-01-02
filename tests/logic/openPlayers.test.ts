@@ -3,11 +3,11 @@ import type { ChampionUse } from '../../src/core/team'
 import { isMarked } from '../../src/ui/comparison/marks'
 import { keyOf, makesRoom, opened, opensPlayer, withoutTab, withTab } from '../../src/ui/comparison/openPlayers'
 import { sortUses } from '../../src/ui/comparison/sortUses'
-import { FIRST_TEAM_VIEW, isGame, MARKED, profileOf, strengthsOf, type OpenGame, type OpenPage, type OpenPlayer, type TabView, type TeamView } from '../../src/ui/teams'
+import { FIRST_TEAM_VIEW, isChat, isGame, MARKED, profileOf, strengthsOf, type OpenChat, type OpenGame, type OpenPage, type OpenPlayer, type TabView, type TeamView } from '../../src/ui/teams'
 
 const player = (name: string, champion: number | null = null, team = 'owls'): OpenPlayer => ({ team, player: name, name, role: 'TOP', side: 'them', champion })
 const [first, second, third] = ['Granitkopf', 'Lawine', 'Quarz'].map((name) => player(name)) as [OpenPlayer, OpenPlayer, OpenPlayer]
-const nameOf = (open: OpenPage) => (isGame(open) ? open.id : open.name)
+const nameOf = (open: OpenPage) => (isGame(open) ? open.id : isChat(open) ? keyOf(open) : open.name)
 const names = ({ tabs }: TabView) => tabs.map(nameOf)
 const game = (id: string, more: Partial<OpenGame> = {}): OpenGame => ({ id, list: [], of: null, from: null, nr: Number(id), ...more })
 
@@ -123,4 +123,19 @@ it('@spec SCOUT-023.S8 SCOUT-037.S8 a profile and the page of the same person ha
   expect(view.tabs).toEqual([first, profile])
   const kept: TeamView = { ...view, tabs: [first, { ...profile, off: ['second account'] }] }
   expect(opened(kept, profileOf('Granitkopf', 'Granitkopf'))).toMatchObject({ tab: 1, tabs: [first, { off: ['second account'] }] })
+})
+
+it('@spec ASK-011.S4 GAME-001.S2 a chat about the same thing has one tab, keeps what it was opened from, and leads back to it', () => {
+  const chat = (id: string, more: Partial<OpenChat> = {}): OpenChat => ({ about: { kind: 'team', team: id, lineup: [] }, subject: { kind: 'team', name: id, own: false }, from: null, ...more })
+  const view = opened<TabView>({ tabs: [game('1')], tab: 0 }, chat('owls', { from: 'game 1' }))
+  expect(view).toMatchObject({ tab: 1, tabs: [{ id: '1' }, { from: 'game 1' }] })
+  // Asked again with another line-up: the same tab, about what is shown now.
+  const again = opened({ ...view, tab: null }, chat('owls', { about: { kind: 'team', team: 'owls', lineup: ['x'] } }))
+  expect(again).toMatchObject({ tab: 1, tabs: [{}, { about: { lineup: ['x'] } }] })
+  expect(again.tabs).toHaveLength(2)
+  expect(opened(view, chat('foxes')).tabs).toHaveLength(3)
+  expect(withoutTab(view, 1)).toMatchObject({ tab: 0 })
+  // The game it was clicked on does not make room for it.
+  const full: TabView = { tabs: [first, second, third, game('1')], tab: 3 }
+  expect(names(opened(full, chat('owls', { from: 'game 1' })))).toEqual(['Granitkopf', 'Lawine', '1', 'chat team owls'])
 })

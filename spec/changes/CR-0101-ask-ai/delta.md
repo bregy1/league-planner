@@ -7,13 +7,13 @@
 - **Requirement:** WHEN the player sends a question on SCR-ai, THE SYSTEM SHALL send the whole chat with this question to the own AI and show the answer below it.
 - **Rationale:** The boss, 2027-01-01: "similar made like the Claude interface … it can be chatted directly".
 - **Scenarios:**
-  - **S1** Given a question was sent, then it stands in the chat at once, the page says that the AI is writing and for how long, and "Cancel" stops it; the question then stands in the field again and is out of the chat, and a chat with no other question is gone.
+  - **S1** Given a question was sent with "Send" or Enter (Shift and Enter begin a new line), then it stands in the chat at once, the page says that the AI is writing and for how long, and "Cancel" stops it; the question then stands in the field again and is out of the chat, and a chat with no other question is gone.
   - **S2** Given an answer, then it stands below the question with the mark that an AI wrote it, the model and the time; paragraphs, lists and bold words are shown as such, and a link, a page or a program in it is plain text.
   - **S3** Given another question in the same chat, then everything before it is sent along unchanged, and the page says how many tokens the whole chat has sent and received so far, when the maker says it.
   - **S4** Given no answer comes, then the page says why in the words of ASK-008.S5, the question is not lost, "Try again" sends it once more, and "Change the question" puts it back into the field. The same holds for a question that had no answer yet when the app was closed.
   - **S5** Given the answer was cut off because it is too long, then what came is shown, and it is said that it ends early.
   - **S6** Given the page is left while the AI writes, then the answer is stored all the same and stands there later; what ASK-008.S7 says holds for a chat as well.
-  - **S7** Given a question with a known name of a player, an account or a team, then the words of ASK-001.S8 are sent and shown in its place.
+  - **S7** Given a question with a known name of a player, an account or a team, then the words of ASK-001.S8 are sent and shown in its place; in a game these are also the names its ten players had then, and the tag behind a name goes with it.
 - **Depends on:** ASK-007, ASK-008
 
 ### ASK-010 What a chat is about
@@ -33,13 +33,13 @@
 
 ### ASK-011 Ask from where the numbers are
 - **Status:** approved · **Priority:** MVP · **Since:** CR-0101
-- **Requirement:** WHEN the player chooses "Ask AI" on a game, a profile, a team, a match or Face-off, THE SYSTEM SHALL open SCR-ai in a tab with a new chat about it and a question already written.
+- **Requirement:** WHEN the player chooses "Ask AI" on a game, a profile, a team, a match or Face-off, THE SYSTEM SHALL open a new chat about it in a tab, with a question already written.
 - **Rationale:** The boss, 2027-01-01: "Whenever clicked on that, a new tab opens with the AI section, with the prompt already filled in … nice prompts for analysing certain parts".
 - **Scenarios:**
   - **S1** Given "Ask AI" was chosen, then nothing was sent yet, and the question can be changed.
   - **S2** Given a new chat, then three questions that fit what it is about are offered, and a click writes one of them into the field.
   - **S3** Given a profile with other filters than the first ones, then the text is about what the page shows.
-  - **S4** Given a tab about the same thing exists already, then it is shown and not opened twice.
+  - **S4** Given a tab about the same thing exists already, then it is shown and not opened twice. The tab has only this one chat, with "New chat" for another about the same; the chat stands in the list of SCR-ai as well.
   - **S5** Given Face-off, then the chat is about these two teams as they are lined up there, and the part "AI analysis" stays as it is.
 - **Depends on:** ASK-010, SCOUT-023, SET-034
 

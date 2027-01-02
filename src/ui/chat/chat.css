@@ -1,0 +1,322 @@
+/* SCR-ai, after spec/design/mockups/ai-section.html. Its names begin with "chat". spec: ASK-009 to ASK-013 */
+/* It fills the page, so that the list, the chat and the field each stay where they are. */
+.chat {
+  flex: 1 0 340px;
+  height: 0;
+  min-height: 340px;
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  margin: -14px;
+}
+.chat[data-alone] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.chat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  padding: 10px 8px;
+  overflow: auto;
+  background: var(--frame);
+  border-inline-end: 1px solid var(--line);
+}
+.chat-list > * {
+  flex: none;
+}
+.chat-list section {
+  display: grid;
+  gap: 2px;
+}
+.chat-list h2 {
+  padding: 12px 8px 3px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-mute);
+}
+.chat-list h2::first-letter {
+  text-transform: uppercase;
+}
+.chat-list > .hint {
+  padding: 10px 8px;
+}
+.chat-row {
+  display: grid;
+  width: 100%;
+  height: auto;
+  min-width: 0;
+  padding: 5px 8px;
+  line-height: 1.35;
+  text-align: start;
+  background: none;
+  border-color: transparent;
+}
+.chat-row:hover {
+  background: var(--panel);
+}
+.chat-row[aria-current] {
+  font-weight: 600;
+  background: var(--active);
+  box-shadow: inset 3px 0 var(--accent);
+}
+.chat-row > span,
+.chat-row small > :nth-last-child(2) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-row small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-dim);
+}
+.chat-row small > :last-child {
+  flex: none;
+  margin-inline-start: auto;
+}
+.chat-deleted {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 4px 4px 4px 8px;
+  font-size: 12px;
+  color: var(--ink-dim);
+  border: 1px dashed var(--line-strong);
+  border-radius: 3px;
+}
+.chat-deleted > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-talk {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-width: 0;
+  min-height: 0;
+}
+.chat-words {
+  /* The place of a question is measured from here. */
+  position: relative;
+  padding: 16px 20px;
+  overflow: auto;
+}
+/* The field stands below the words, with and without something to scroll. */
+.chat-words,
+.chat-ask {
+  scrollbar-gutter: stable;
+}
+/* No longer than a line can be read well. */
+.chat-words > *,
+.chat-ask > * {
+  max-width: 800px;
+  margin-inline: auto;
+}
+.chat-words > * + *,
+.chat-start > * + * {
+  margin-top: 14px;
+}
+:where(.chat-words) :is(p, ul, ol) {
+  margin-block: 0;
+}
+.chat-start h2 {
+  font-size: 15px;
+  font-weight: 600;
+}
+.chat-start > h2 + * {
+  margin-top: 4px;
+}
+.chat-start > .hint + * {
+  margin-top: 10px;
+}
+.chat-mine {
+  padding: 9px 14px;
+  background: #1f2734;
+  border-radius: 5px;
+}
+.chat-mine > p,
+.chat-theirs :is(p, li) {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+/* As in the analysis: what the AI wrote has a dashed edge. */
+.chat-theirs {
+  padding: 2px 0 2px 14px;
+  line-height: 1.55;
+  border-inline-start: 2px dashed var(--ai);
+}
+.chat-theirs > * + * {
+  margin-top: 8px;
+}
+.chat-theirs :is(ul, ol) {
+  padding-inline-start: 20px;
+}
+.chat-theirs li + li {
+  margin-top: 4px;
+}
+.chat-by {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+.chat-failed,
+.chat-none {
+  padding: 10px 14px;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+}
+.chat-failed {
+  border-color: var(--bad);
+}
+.chat-none > :is(p, button),
+.chat-failed > :is(p, .row) {
+  margin-top: 8px;
+}
+.chat-none > p:first-child {
+  margin-top: 0;
+}
+
+.chat-doc {
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+}
+.chat-mine .chat-doc {
+  margin-top: 8px;
+}
+.chat-doc summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  padding: 6px 10px;
+  list-style: none;
+  cursor: pointer;
+}
+.chat-doc summary::before {
+  content: '▸' / '';
+  color: var(--ink-mute);
+}
+.chat-doc[open] summary::before {
+  content: '▾' / '';
+}
+.chat-doc summary > span:first-of-type {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.chat-doc small {
+  color: var(--ink-dim);
+}
+.chat-doc summary .mono {
+  margin-inline-start: auto;
+  color: var(--ink-dim);
+}
+.chat-doc pre {
+  max-height: 230px;
+  margin: 0;
+  padding: 8px 12px;
+  overflow: auto;
+  font: 400 12px/1.5 'IBM Plex Mono', monospace;
+  color: #c3cad4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-top: 1px solid var(--line);
+}
+
+.chat-picker,
+.chat-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chat-picker select {
+  max-width: 100%;
+}
+.chat-kinds [aria-pressed='true'] {
+  font-weight: 600;
+  background: #3b4556;
+  border-color: var(--ink-mute);
+}
+.chat-ideas {
+  display: grid;
+  justify-items: start;
+  gap: 5px;
+}
+.chat-ideas button {
+  height: auto;
+  min-height: 30px;
+  padding-block: 4px;
+  text-align: start;
+  white-space: normal;
+  background: #1a1f28;
+}
+
+.chat-ask {
+  padding: 10px 20px 12px;
+  overflow: hidden;
+  background: var(--frame);
+  border-top: 1px solid var(--line);
+}
+.chat-ask textarea {
+  width: 100%;
+  padding: 8px 10px;
+  background: var(--ground);
+  resize: none;
+}
+.chat-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding-top: 8px;
+}
+.chat-foot > small {
+  color: var(--ink-dim);
+}
+.chat-said {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  text-align: end;
+}
+.chat-foot .primary {
+  min-width: 84px;
+  font-weight: 600;
+}
+.chat-foot .primary[aria-disabled='true'] {
+  color: var(--ink-dim);
+  background: var(--raise);
+  border-color: var(--line-strong);
+  cursor: default;
+}
+
+/* The button on the other pages. */
+.chat-open {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+.chat-open .symbol {
+  width: 15px;
+  height: 15px;
+  color: var(--ai);
+}
+@media (max-width: 1100px) {
+  .chat {
+    grid-template-columns: 190px minmax(0, 1fr);
+  }
+}

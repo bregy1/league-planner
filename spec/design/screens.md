@@ -378,6 +378,22 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **no own team:** "Our players" says what is missing, with a button to SCR-teams
   - **offline:** same as default, with the patch of the numbers
 
+### SCR-ai Ask AI
+- **Purpose:** ask the own AI anything, with the numbers of the app already in the question.
+- **Reached from:** the sidebar of both areas, without leaving the area; "Ask AI" on SCR-game, SCR-overview, SCR-profile, SCR-teams, SCR-match and SCR-facts, each in a tab
+- **Requirements:** ASK-009 to ASK-013
+- **States:**
+  - **default:** on the left "New chat" and all chats by day, each with its first question, what it is about and the time; on the right the open chat: questions on a lighter ground, answers with a dashed edge in the colour of the AI, its sign, the model and the time; the field at the bottom stays, with the tokens of the chat and "Send"; the model in the head, and "Delete chat"
+  - **new chat:** "What is it about?" with five buttons and a choice of the game or the team, the text that goes along as a document that unfolds, with its length, and three questions; "Copy text" beside "Send"
+  - **in a tab:** one chat over the whole width without the list, the text unfolded and the first question written; "New chat" in the head once it was sent
+  - **writing:** the sign of the AI, the model, the time that has passed and "Cancel"; a small sign at its row in the list
+  - **no answer:** which reason in plain words, "Try again" and "Change the question"
+  - **deleted:** "Deleted: …" with "Undo" above the list until the page is left
+  - **nothing known about it:** a sentence that says so, with "Ask without numbers"
+  - **no own AI:** what one is good for and what it costs, "Connect in the settings"; "Copy text" works, "Send" does not
+  - **no chats yet:** a sentence in place of the list
+- **Notes for design:** only the list and the chat scroll, never the page. Mockup: `mockups/ai-section.html`
+
 ### SCR-docs Docs
 - **Purpose:** how do I set it up, and how does it calculate?
 - **Reached from:** the sidebar, both areas, heading "Library"; "Why a key?" at a field for the key

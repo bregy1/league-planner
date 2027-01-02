@@ -15,7 +15,7 @@ ADDED ASK-009 to ASK-013. What the AI looks up by itself comes with the next cha
 
 - `product/ai-analysis.md`: the sentence about what never goes into a prompt holds for every chat; "Analysis of a finished game" leaves "Out of scope".
 - `product/features.md`: the AI section of REVW is now ASK.
-- `product/assumptions.md`: A-419 to A-424.
+- `product/assumptions.md`: A-419 to A-425.
 - `design/screens.md`: SCR-ai.
 - `tech/architecture.md`: the tables `ai_chat` and `ai_message`.
 

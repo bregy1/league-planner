@@ -1,6 +1,8 @@
 import { Activity, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
+import { subjectName } from '../chat/subject'
+import { ChatTab } from '../pages/AskAi'
 import { GamePage } from '../pages/GamePage'
 import { Player } from '../pages/Player'
 import { Profile } from '../pages/Profile'
@@ -8,7 +10,7 @@ import type { Role } from '../../core/match'
 import type { Account, Status, SyncState } from '../../core/types'
 import type { Page, TeamPage } from '../Shell'
 import { stays } from '../stays'
-import { isGame, isProfile, type OpenGame, type OpenPage, type OpenPlayer, type OpenProfile, type TabView, type TeamProps } from '../teams'
+import { isChat, isGame, isProfile, type OpenGame, type OpenPage, type OpenPlayer, type OpenProfile, type TabView, type TeamProps } from '../teams'
 import { called } from './chosen'
 import { isFocusLost } from './focus'
 import { keyOf, makesRoom, opened, withoutTab, withTab } from './openPlayers'
@@ -46,7 +48,9 @@ interface Props<View extends TabView> {
   status: Status
   sync: SyncState
   locale: string
-  /** A player. Behind: a game that was opened from this profile is in front. */
+  /** To connect an own AI. */
+  onOwnAi(): void
+  /** A player. Behind: a game or a chat that was opened from this profile is in front. */
   render?(open: OpenPlayer | OpenProfile, does: { behind: boolean; onClose(): void; onChange(open: OpenPage): void }): ReactNode
   children: ReactNode
 }
@@ -55,11 +59,11 @@ interface Props<View extends TabView> {
 let games = 0
 
 /**
- * A page, which is the first tab, and the players and games that were opened, in tabs beside it.
- * spec: SCOUT-023.S2, SCOUT-023.S3, SCOUT-023.S9, GAME-001
+ * A page, which is the first tab, and the players, games and chats that were opened, in tabs beside it.
+ * spec: SCOUT-023.S2, SCOUT-023.S3, SCOUT-023.S9, GAME-001, ASK-011
  */
-export function PageTabs<View extends TabView>({ page, view, onView, shown = true, accounts, status, sync, locale, render, children }: Props<View>) {
-  const { t } = useTranslation()
+export function PageTabs<View extends TabView>({ page, view, onView, shown = true, accounts, status, sync, locale, onOwnAi, render, children }: Props<View>) {
+  const { t, i18n } = useTranslation()
   const { tabs, tab } = view
   const open = tab === null || !shown ? undefined : tabs[tab]
   const [said, say] = useState('')
@@ -118,10 +122,11 @@ export function PageTabs<View extends TabView>({ page, view, onView, shown = tru
   }
   /** spec: SCOUT-023.S1, SCOUT-023.S3, GAME-001.S1 */
   function openTab(asked: OpenPage, behind: boolean) {
-    const next = isGame(asked) ? { ...asked, nr: ++games, from: open ? keyOf(open) : null } : asked
+    const from = open ? keyOf(open) : null
+    const next = isGame(asked) ? { ...asked, nr: ++games, from } : isChat(asked) ? { ...asked, from } : asked
     const closed = makesRoom(view, next)
     setGone(closed && t('tabs.room', { name: nameOf(closed) }))
-    say(behind ? t('tabs.said', { name: isGame(next) ? nameOf(next) : next.name }) : '')
+    say(behind ? t('tabs.said', { name: isGame(next) || isChat(next) ? nameOf(next) : next.name }) : '')
     onView(behind ? withTab(view, next) : opened(leave(), next))
   }
   const current = (is: boolean) => ({ type: 'button' as const, 'aria-current': is ? ('page' as const) : undefined })
@@ -130,10 +135,14 @@ export function PageTabs<View extends TabView>({ page, view, onView, shown = tru
     onView(withoutTab(view, closed))
   }
   /** spec: SCOUT-023.S8 */
-  const nameOf = (each: OpenPage) => (isGame(each) ? partsOfGame(t, each).join(' ') : isProfile(each) ? t('profile.tab', { name: each.name }) : called(t, each))
+  function nameOf(each: OpenPage): string {
+    if (isGame(each)) return partsOfGame(t, each).join(' ')
+    if (isChat(each)) return t('chat.tab', { name: subjectName(t, i18n.language, each.subject) })
+    return isProfile(each) ? t('profile.tab', { name: each.name }) : called(t, each)
+  }
   const change = (before: OpenPage) => (next: OpenPage) => onView({ ...view, tabs: tabs.map((each) => (each === before ? next : each)) })
-  /** With an open game that leads back to it. spec: GAME-001.S2 */
-  const waits = (each: OpenPage) => tabs.some((game) => isGame(game) && game.from === keyOf(each))
+  /** With an open game or chat that leads back to it. spec: GAME-001.S2 */
+  const waits = (each: OpenPage) => tabs.some((other) => 'from' in other && other.from === keyOf(each))
   return (
     <OpensTabs value={openTab}>
       {shown && tabs.length > 0 && (
@@ -176,11 +185,16 @@ export function PageTabs<View extends TabView>({ page, view, onView, shown = tru
       >
         {children}
       </div>
-      {tabs.map((each, i) => !isGame(each) && (each === open || waits(each)) && render?.(each, { behind: each !== open, onClose: () => close(i), onChange: change(each) }))}
+      {tabs.map((each, i) => !isGame(each) && !isChat(each) && (each === open || waits(each)) && render?.(each, { behind: each !== open, onClose: () => close(i), onChange: change(each) }))}
       {/* They stay, so that one can look from one to the other and everything is as it was. spec: GAME-001.S8 */}
       {tabs.filter(isGame).map((each) => (
         <Activity key={keyOf(each)} mode={each === open ? 'visible' : 'hidden'}>
           <GamePage {...{ accounts, status, sync, locale }} open={each} onOpen={change(each)} />
+        </Activity>
+      ))}
+      {tabs.filter(isChat).map((each) => (
+        <Activity key={keyOf(each)} mode={each === open ? 'visible' : 'hidden'}>
+          <ChatTab {...{ accounts, status, locale }} open={each} onSettings={onOwnAi} />
         </Activity>
       ))}
     </OpensTabs>
@@ -193,14 +207,15 @@ interface TeamTabsProps extends TeamProps {
   sidebar: HTMLElement | null
   /** Opens the counter pick against this champion. spec: STAT-042.S3 */
   onCounter(role: Role, enemy: number): void
+  onOwnAi(): void
   children: ReactNode
 }
 
 /** The tabs of the area Team. */
-export function TeamTabs({ page, accounts, sidebar, onCounter, children, ...props }: TeamTabsProps) {
+export function TeamTabs({ page, accounts, sidebar, onCounter, onOwnAi, children, ...props }: TeamTabsProps) {
   return (
     <PageTabs
-      {...{ ...props, page, accounts }}
+      {...{ ...props, page, accounts, onOwnAi }}
       render={(open, { behind, onClose, onChange }) =>
         isProfile(open) ? (
           <Profile key={keyOf(open)} {...props} {...{ behind, onClose, onChange, page, open, sidebar, onCounter }} />

@@ -385,6 +385,7 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-419 | "Ask AI" stands in the sidebar of both areas and opens without changing the area, like the docs | A chat can be about me or about a team | Small |
 | A-420 | A chat shows the tokens it has used and has no limit of its own | Prices change and differ by maker; a limit is set at the maker | Small |
 | A-421 | The title of a chat is its first question, and below it stands what it is about | Several chats about my profile would have the same name otherwise | Small |
-| A-422 | A chat about a team stays when the team is deleted | It is a text of the player, and nothing that is sent has a name in it; only the row of the chat says the team, on this PC. An analysis goes with its team (ASK-005.S2) | Small |
+| A-422 | A chat about a team stays when the team is deleted | It is a text of the player, and nothing that is sent has a name in it; only the row of the chat says the team, on this PC. The app does not know the names of its players any more, so one that is typed into a later question is sent. An analysis goes with its team (ASK-005.S2) | Small |
 | A-423 | The AI is asked to answer in paragraphs, short lists and bold words only; anything else is shown as plain text | No library to show texts of an AI is approved, and these three are enough | Small |
 | A-424 | The rank in solo queue is in the text about a profile | It comes from Riot, and an AI gives other advice to Diamond than to Gold | Small |
+| A-425 | "Ask AI" opens a tab with just this one chat; the list of all chats is only on SCR-ai in the sidebar | The list in every tab would take a quarter of its width, and a tab is about one thing | Small |

@@ -13,7 +13,7 @@
 | MATCH | Matches | Matches in the leagues with their games, drafts and results | v2 | MVP | implemented |
 | SCOUT | Enemy team and comparison | Compare the own team with the next opponent before match day | v2 | MVP | implemented |
 | SYN | Synergies | Which champions go together, what answers them, and what a team lacks | v2 | MVP | approved |
-| ASK | AI analysis | A prompt with both teams for any AI, and its answer beside our numbers | v2 | MVP | approved |
+| ASK | Ask an AI | A prompt with both teams for any AI, and its answer beside our numbers; chats with the own AI about a game, a profile, a team or a match | v2 | MVP | approved |
 | LOOK | Account lookup | Look at other people's accounts, keep friends, let the rest go | v2 | later | draft |
 | GAME | One game in detail | Everything about one finished game, opened from the last games: both teams, and one value at a time for all ten players | after the release | low | approved |
 | REVW | Game review with AI | Explain a finished game, explain draft suggestions | v3 | later | not started |
@@ -186,11 +186,13 @@ Specified on 2027-01-02, to be built after the other features (boss): `from-the-
 - Choose the five who play by hand, for teams with more than five players (boss, 2027-01-02) — later
 - Bans and picks of earlier matches from the pages of the Prime League — idea
 
-## ASK — AI analysis
+## ASK — Ask an AI
 
 - "Copy prompt": task, both teams and the form of the answer as one text, for any AI (boss, 2026-12-29) — MVP
 - Paste the answer; it stands on a part of its own on Face-off, marked as written by an AI, with the stored results beside each champion — MVP
 - Stored on this PC only; no names and no numbers of OP.GG or Lolalytics in the prompt — MVP, built with CR-0051
+- **AI section** (boss, 2027-01-01): chats with the own AI in a list with dates, and "Ask AI" on a game, a profile, a team, a match and Face-off, with the numbers and a question already filled in (`notes/2027-01-01-ai-section.md`) — CR-0101
+- The AI asks the app for more by itself, such as the matchups of a champion — next
 
 ## LOOK — Account lookup
 
@@ -224,8 +226,6 @@ Its second part are the graphs. Boss, 2026-12-30: "game graphs, like gold earned
 The lead over the minutes in gold, XP and CS is the third view. Those of this season are stored with their course (ACC-014), so they need no new request; for an older game one request on a click, as long as Riot still has it (one year).
 
 ## REVW — Game review with AI
-
-- **AI section** (boss, 2027-01-01, after the release and after GAME): chats with the own AI in a list with dates; "Analyse this match / profile / team with AI" opens it with the prompt and a standard export already filled in; the key in the settings stays (`notes/2027-01-01-ai-section.md`) — later
 
 - Review one finished game from its timeline, with the cost shown first — later
 - Explain a draft suggestion in words; the AI explains the numbers and never makes them up — later

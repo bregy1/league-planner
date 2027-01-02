@@ -18,6 +18,8 @@
   --accent: #2cc0a6;
   /* A source that works, in every area. */
   --works: #2cc0a6;
+  /* What an AI wrote. */
+  --ai: #8af0cf;
   color-scheme: dark;
   font: 400 13px/1.45 'IBM Plex Sans', sans-serif;
   color: var(--ink);
@@ -106,6 +108,10 @@ code,
 [data-page='blind'] {
   --page: #5fcbe0;
   --page-ground: #123c47;
+}
+[data-page='ai'] {
+  --page: var(--ai);
+  --page-ground: #14413a;
 }
 [data-page='docs'] {
   --page: #d9c58f;

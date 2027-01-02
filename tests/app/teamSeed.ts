@@ -45,7 +45,7 @@ export const champions = (page: Page) => page.getByRole('region', { name: say('p
 export const dayIn = (days: number) => addDays(dayOf(Date.now()), days)
 
 /** To the area "Team" and there to one of its pages. */
-export async function openTeamPage(page: Page, name: 'Teams' | 'Face-off' | 'Synergies' | 'Matches' | 'Champion labels' | 'Docs' | 'About') {
+export async function openTeamPage(page: Page, name: 'Teams' | 'Face-off' | 'Synergies' | 'Matches' | 'Champion labels' | 'Ask AI' | 'Docs' | 'About') {
   await page.getByRole('group', { name: 'Area' }).getByRole('button', { name: 'Team', exact: true }).click()
   await page.getByRole('navigation', { name: say('nav.label') }).getByRole('button', { name, exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible()
@@ -319,9 +319,9 @@ export async function withSeed(seed: (folder: string, riot: Awaited<ReturnType<t
   await first.stop()
   await seed(folder, riot)
   const running = await launch(folder, riot.url)
-  const stop = async () => {
+  const stop = async ({ keepRiot = false } = {}) => {
     await running.stop()
-    riot.close()
+    if (!keepRiot) riot.close()
   }
   return { riot, folder, app: running.app, page: running.page, stop }
 }

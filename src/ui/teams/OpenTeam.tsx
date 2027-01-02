@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { BACK_DAYS } from '../../core/entry'
 import { ROLES } from '../../core/match'
 import type { Team, TeamPlayer, TeamsPage } from '../../core/team'
+import { AskAiButton } from '../chat/AskAiButton'
 import { Dialog } from '../Dialog'
 import { matchDay } from '../matches/words'
 import { Menu } from '../Menu'
@@ -77,6 +78,7 @@ export function OpenTeam({ team, page, opensAs, onCompare, onChange, onRenew, on
           <button type="button" aria-expanded={strengths} onClick={() => onStrengths(!strengths)}>
             {t('nav.strengths')}
           </button>
+          <AskAiButton about={{ kind: 'team', team: id, lineup: [] }} subject={{ kind: 'team', name: team.name, own }} />
           <button type="button" onClick={onChange}>
             {t('teams.change')}
           </button>

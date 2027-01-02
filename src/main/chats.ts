@@ -1,8 +1,8 @@
 // The chats with the own AI, SCR-ai. Nothing is sent but a whole chat to the own AI, on a click. spec: ASK-009 to ASK-013
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
-import { chatText, firstMessage, type ChatData } from '../core/aiData'
-import { hideNames, ROLE_WORDS } from '../core/ask'
+import { chatText, firstMessage, inGame, type ChatData, type Whose } from '../core/aiData'
+import { hideNames } from '../core/ask'
 import { CHAT_LIMITS, type ChatAbout, type ChatChoices, type ChatList, type ChatMessage, type ChatNow, type ChatPage, type ChatSubject, type ChatText, type Tokens } from '../core/chat'
 import { opponentOf, type GameDetail } from '../core/game'
 import { rankValue } from '../core/rank'
@@ -79,6 +79,8 @@ export function createChats({ store, data, service, strengths, ai, clock, change
   const texts = new Map<string, { about: ChatAbout; subject: ChatSubject }>()
   /** What the own AI does, by chat. */
   const running = new Map<string, { now: Exclude<ChatNow, { kind: 'open' }>; stop: AbortController; done: Promise<void> }>()
+  /** Chats with a question on its way into them. */
+  const asking = new Set<string>()
 
   /** Null for the own accounts, also when they were opened as a player of a team. */
   async function playerOf(of: ProfileChoice | null) {
@@ -177,14 +179,14 @@ export function createChats({ store, data, service, strengths, ai, clock, change
     const other = await playerOf(of)
     const theirs = other ? [{ name: other.name, instead: 'the player' }, ...other.accounts.map(({ name, tag }) => ({ name, tag, instead: 'the player' }))] : []
     const found = about.kind === 'game' ? await service.getGame(about.id, of) : null
-    return [...mine, ...entered, ...theirs, ...(found ? inGame(found) : [])]
+    return [...mine, ...entered, ...theirs, ...(found ? othersIn(found, of ? 'player' : 'me') : [])]
   }
-  function inGame({ players, me }: GameDetail): Somebody[] {
+  /** As they were called in that game, the one it is about as well: it may have been another name then. */
+  function othersIn({ players, me }: GameDetail, whose: Whose): Somebody[] {
     const side = players.find(({ number }) => number === me)?.side
-    return players.flatMap((player) => {
-      if (!player.name || player.number === me) return []
-      const whose = player.side === side ? 'our' : 'their'
-      return [{ name: player.name, instead: player.role ? `${whose} ${ROLE_WORDS[player.role]}` : `a player of ${whose} team` }]
+    return players.flatMap(({ name, number, side: on, role }) => {
+      if (!name) return []
+      return [{ name, instead: number !== me ? inGame(whose, on === side, role) : whose === 'me' ? 'me' : 'the player' }]
     })
   }
 
@@ -254,7 +256,7 @@ export function createChats({ store, data, service, strengths, ai, clock, change
       const now = running.get(id)?.now ?? null
       return {
         ...{ id, title: messages[0]?.text ?? '', subject: subjectOf(chat), at: chat.askedAt, isWriting: now?.kind === 'writing' },
-        ...{ text: chat.text, messages: messages.map(toMessage), tokens: tokensOf(messages) },
+        ...{ about: aboutOf(whole.chat), text: chat.text, messages: messages.map(toMessage), tokens: tokensOf(messages) },
         now: isOpen(whole) ? (now ?? { kind: 'open' }) : null,
       }
     },
@@ -301,12 +303,18 @@ export function createChats({ store, data, service, strengths, ai, clock, change
 
     /** The next question. False: it was not sent, because the last one has no answer yet. */
     async askInChat(id: string, question: string): Promise<boolean> {
-      const whole = await store.chats.get(id)
-      if (!whole || isOpen(whole) || !ai.connected()) return false
-      const next = await cleaned(aboutOf(whole.chat), question)
-      if (next === '') return false
-      await store.chats.addMessage(stored(id, whole.messages.length + 1, 'player', next))
-      return send(id)
+      if (asking.has(id)) return false
+      asking.add(id)
+      try {
+        const whole = await store.chats.get(id)
+        if (!whole || isOpen(whole) || !ai.connected()) return false
+        const next = await cleaned(aboutOf(whole.chat), question)
+        if (next === '') return false
+        await store.chats.addMessage(stored(id, whole.messages.length + 1, 'player', next))
+        return await send(id)
+      } finally {
+        asking.delete(id)
+      }
     },
 
     /** spec: ASK-009.S4 */

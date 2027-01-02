@@ -17,6 +17,7 @@ import { DataProblem } from './pages/DataProblem'
 import { Facts } from './pages/Facts'
 import { Labels } from './pages/Labels'
 import { About } from './pages/About'
+import { AskAi } from './pages/AskAi'
 import { Docs } from './pages/Docs'
 import { Matches } from './pages/Matches'
 import { Overview } from './pages/Overview'
@@ -31,11 +32,13 @@ import { Teams } from './pages/Teams'
 import { Strengths } from './pages/Strengths'
 import { areaOf, Shell, TEAM_PAGES, type Area, type Page, type SoloPage } from './Shell'
 import { Unsaved } from './Unsaved'
-import { FIRST_TEAM_VIEW, isGame, isProfile, type TabView } from './teams'
+import { FIRST_TEAM_VIEW, isChat, isGame, isProfile, type OpenPage, type TabView } from './teams'
 import { useEntries } from './useEntries'
 import { useWayBack } from './useWayBack'
 
 const HIGHLIGHT_TIME = 8_000
+/** What a tab shows, for the log. */
+const screenOf = (open: OpenPage): Screen => (isGame(open) ? 'game' : isChat(open) ? 'ai' : isProfile(open) ? 'profile' : 'player')
 /** The page of a champion takes the place of the page it was opened from. Its filters are its own, so that the other page stays as it was left. spec: STAT-015.S3 */
 interface Opened {
   champion: Champion
@@ -127,8 +130,8 @@ export function App() {
   else if (state?.keyEnd === null && !state.sharing) screen = 'setup'
   else if (state && teamPage) {
     const inFront = teamView.tab === null ? undefined : teamView.tabs[teamView.tab]
-    screen = inFront ? (isGame(inFront) ? 'game' : isProfile(inFront) ? 'profile' : 'player') : teamPage === 'matches' && teamView.fixture ? 'match' : teamPage
-  } else if (state) screen = isSolo && soloView.tab !== null ? 'game' : opened && page === opened.from ? 'champion' : page
+    screen = inFront ? screenOf(inFront) : teamPage === 'matches' && teamView.fixture ? 'match' : teamPage
+  } else if (state) screen = isSolo && soloView.tab !== null ? screenOf(soloView.tabs[soloView.tab]!) : opened && page === opened.from ? 'champion' : page
   useEffect(() => {
     if (screen) void window.api.openedScreen(screen)
   }, [screen])
@@ -169,6 +172,9 @@ export function App() {
     choose('settings')
     setSettingsAt(place)
   }
+  /** spec: ASK-013.S1 */
+  const toOwnAi = () => openPlace('ai')
+  const askAi = <AskAi {...{ accounts, status, locale }} onSettings={toOwnAi} />
   const docs = <Docs status={status} sync={sync} locale={locale} folder={storage.folder} onOpen={openPlace} />
   /** A page that opens champions. It stays behind the open one. */
   const withChampions = (own: SoloPage, content: (onChampion: OpensChampions['onChampion']) => ReactNode) =>
@@ -241,7 +247,7 @@ export function App() {
       profileAccounts={setProfileAccounts}
     >
       {ready.crashed && <CrashNotice />}
-      <PageTabs {...{ accounts, status, sync, locale }} page={isSolo ? page : last.solo} view={soloView} onView={setSoloView} shown={isSolo}>
+      <PageTabs {...{ accounts, status, sync, locale }} page={isSolo ? page : last.solo} view={soloView} onView={setSoloView} shown={isSolo} onOwnAi={toOwnAi}>
         {opened && page === opened.from && (
           <ChampionPage
             key={opened.champion.id}
@@ -294,16 +300,18 @@ export function App() {
           </Activity>
         )}
         {page === 'reality' && <Reality accounts={accounts} sync={sync} locale={locale} onAdd={add} />}
+        {isSolo && page === 'ai' && askAi}
         {isSolo && page === 'docs' && docs}
         {isSolo && page === 'about' && <About onOpen={choose} />}
       </PageTabs>
       {shownTeam && (
         <Activity mode={teamPage ? 'visible' : 'hidden'}>
-          <TeamTabs {...forTeams} page={shownTeam} accounts={accounts} sidebar={profileAccounts} onCounter={(role, enemy) => openCounter('general', role, enemy)}>
+          <TeamTabs {...forTeams} page={shownTeam} accounts={accounts} sidebar={profileAccounts} onCounter={(role, enemy) => openCounter('general', role, enemy)} onOwnAi={toOwnAi}>
             {shownTeam === 'teams' && <Teams {...forTeams} />}
             {shownTeam === 'facts' && <Facts {...forTeams} onSettings={() => go('settings')} />}
             {shownTeam === 'matches' && <Matches {...forTeams} />}
             {shownTeam === 'labels' && <Labels {...forTeams} />}
+            {shownTeam === 'ai' && askAi}
             {shownTeam === 'docs' && docs}
             {shownTeam === 'about' && <About onOpen={choose} />}
             {shownTeam === 'synergies' && (

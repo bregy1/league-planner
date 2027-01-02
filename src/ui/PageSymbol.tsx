@@ -70,6 +70,8 @@ const DRAWN: Record<Page, ReactNode> = {
       <circle cx="6.5" cy="6.5" r="1.5" fill="currentColor" />
     </>
   ),
+  // Two stars, as at everything an AI wrote.
+  ai: <path d="M8 3.5 9.7 8.3 14.5 10 9.7 11.7 8 16.5 6.3 11.7 1.5 10 6.3 8.3zM15.5 1.5l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6L12 5l2.6-.9z" fill="currentColor" stroke="none" />,
   // An open book.
   docs: <path d="M10 5.2C8.5 3.9 6 3.4 2.5 3.8v11.4c3.5-.4 6 0 7.5 1.4 1.5-1.4 4-1.8 7.5-1.4V3.8c-3.5-.4-6 .1-7.5 1.4zM10 5.2v11.4" />,
   // An "i" in a circle.

@@ -1,4 +1,5 @@
 import { OWN_TEAM } from '../core/analysis'
+import type { ChatAbout, ChatSubject } from '../core/chat'
 import type { PairId, Question } from '../core/draft'
 import type { Role } from '../core/match'
 import { FIRST_FILTERS, type Champion, type Filters, type OpponentKind, type ProfileChoice, type Score, type Status, type SyncState } from '../core/types'
@@ -75,10 +76,20 @@ export interface OpenGame {
   nr: number
 }
 
+/** A new chat with the own AI about what a page showed (ASK-011). */
+export interface OpenChat {
+  about: ChatAbout
+  /** For the name of the tab. */
+  subject: ChatSubject
+  /** As of a game. */
+  from: string | null
+}
+
 /** What stands in a tab above the pages. */
-export type OpenPage = OpenPlayer | OpenProfile | OpenGame
+export type OpenPage = OpenPlayer | OpenProfile | OpenGame | OpenChat
 export const isProfile = (open: OpenPage): open is OpenProfile => 'off' in open
 export const isGame = (open: OpenPage): open is OpenGame => 'list' in open
+export const isChat = (open: OpenPage): open is OpenChat => 'about' in open
 
 /** The tabs of an area. */
 export interface TabView {

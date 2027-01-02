@@ -2,6 +2,7 @@ import { useId, useLayoutEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Champion as ChampionData } from '../../core/types'
 import { BringBack, Restored } from '../Backup'
+import { AskAiButton } from '../chat/AskAiButton'
 import { DataPlace } from '../DataPlace'
 import { GameList, PAGE } from '../GameList'
 import { NoNumbers } from '../NoNumbers'
@@ -89,6 +90,7 @@ export function Overview({ folder, restored, profile, ...page }: Props) {
         scope={data}
         picture={data.kind === 'numbers' ? data.mostPlayed[0]?.champion : null}
         filterBy={['period']}
+        ownFilter={data.kind === 'numbers' && <AskAiButton about={{ kind: 'profile', filters, of: profile?.of ?? null }} subject={{ kind: 'profile', name: profile?.other ? (profile.bar.name ?? null) : null }} />}
         tabs={ticked.length > 0 && <QueueTabs id={tabs} games={data.byQueue} {...{ queue, locale }} onQueue={(next) => onFilters({ ...filters, queue: next })} />}
       >
         {(ticked.length > 0 || profile) && (
