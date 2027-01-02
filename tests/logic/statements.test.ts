@@ -128,12 +128,12 @@ it('@spec STAT-046.S8 volatile or quiet lanes come last and are neither good nor
 it('@spec STAT-046.S12 nothing that is clear enough, not even a lowest point', () => {
   expect(said([])).toEqual([])
   expect(said(games(29, () => ({})))).toEqual([])
-  // Every measure that could be the lowest point is a strength, and too little of it for a sentence.
+  // Every measure that could be the lowest point is ahead, and too little of it for a sentence. Wards placed are never a strength.
   const measures = compareWithOpponents(games(40, () => ({})), 'MIDDLE').map(({ measure }) => measure)
   const all = (i: number) => Object.assign({}, ...measures.filter((each) => !['soloKills', 'cs10', 'csLater', 'objectives'].includes(each)).map((each) => at(each, 0.2 + (i % 4 < 2 ? 0.45 : -0.45)))) as Partial<Measured>
   const cs = (i: number) => ({ cs10: 70 + STRENGTHS.cs10.spread.MIDDLE! * (i % 4 < 2 ? 0.65 : -0.25), cs: 190 + STRENGTHS.cs10.spread.MIDDLE! * (i % 4 < 2 ? 0.65 : -0.25) + 20 * STRENGTHS.csLater.spread.MIDDLE! * (i % 4 < 2 ? 0.65 : -0.25) })
   const list = games(40, (i) => ({ ...all(i), ...cs(i), ...at('objectives', i % 4 < 2 ? 0.65 : -0.25) }))
-  expect(new Set(compareWithOpponents(list, 'MIDDLE').flatMap(({ measure, verdict }) => (measure === 'soloKills' ? [] : [verdict])))).toEqual(new Set(['strength']))
+  expect(new Set(compareWithOpponents(list, 'MIDDLE').flatMap(({ measure, verdict }) => (measure === 'soloKills' || measure === 'wardsPlaced' ? [] : [verdict])))).toEqual(new Set(['strength']))
   expect(said(list)).toEqual([])
 })
 
