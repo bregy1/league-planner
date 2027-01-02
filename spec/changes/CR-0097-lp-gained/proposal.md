@@ -1,6 +1,6 @@
 # CR-0097 LP gained in a game
 
-- **Type:** change · **Status:** approved · **Opened:** 2027-01-02
+- **Type:** change · **Status:** verified · **Opened:** 2027-01-02
 - **Intent:** The list of games on a profile shows how many LP each game brought, in place of vision per minute.
 
 ## Why
@@ -37,3 +37,4 @@ ADDED STAT-045 and ACC-019, MODIFIED STAT-005, STAT-022 and SET-018.
 ## History
 
 - 2027-01-02 opened and approved: the boss asked for it, and was told before that it can only count from now on
+- 2027-01-02 verified

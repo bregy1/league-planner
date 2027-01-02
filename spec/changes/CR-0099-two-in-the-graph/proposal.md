@@ -1,6 +1,6 @@
 # CR-0099 The highest numbers marked, and two players in the graph
 
-- **Type:** change · **Status:** approved · **Opened:** 2027-01-02
+- **Type:** change · **Status:** verified · **Opened:** 2027-01-02
 - **Intent:** SCR-game shows at once who had the most, and how I did against my lane opponent.
 
 ## Why
@@ -29,3 +29,4 @@ MODIFIED GAME-002 and GAME-003, from the living spec.
 ## History
 
 - 2027-01-02 opened and approved: the boss asked for it
+- 2027-01-02 verified

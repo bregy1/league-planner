@@ -1,6 +1,6 @@
 # CR-0098 Won and lost games at a glance
 
-- **Type:** change · **Status:** approved · **Opened:** 2027-01-02
+- **Type:** change · **Status:** verified · **Opened:** 2027-01-02
 - **Intent:** In a list of games the whole row shows whether the game was won or lost.
 
 ## Why
@@ -29,3 +29,4 @@ MODIFIED STAT-005, from its text in CR-0097.
 ## History
 
 - 2027-01-02 opened and approved: the boss asked for it
+- 2027-01-02 verified

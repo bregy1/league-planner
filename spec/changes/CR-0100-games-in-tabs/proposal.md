@@ -1,6 +1,6 @@
 # CR-0100 Each game in a tab of its own
 
-- **Type:** change · **Status:** approved · **Opened:** 2027-01-02
+- **Type:** change · **Status:** verified · **Opened:** 2027-01-02
 - **Intent:** Several games can be open beside each other.
 
 ## Why
@@ -30,3 +30,4 @@ MODIFIED GAME-001 (from CR-0096), SET-034 and SCOUT-023 (both from CR-0090).
 ## History
 
 - 2027-01-02 opened and approved: the boss asked for it
+- 2027-01-02 verified
