@@ -25,6 +25,12 @@ Yes, for games that Riot's service knows. The file itself says only how the game
 
 Step 2 is mostly there: the page of one game has the minutes, the kills and the objectives (GAME-001 to GAME-009), and the AI gets them (ASK-011). New would be the file as the way in, and the table of moments.
 
+## What the boss wants with it
+
+The boss, 2027-01-02, after the first look: a loaded file belongs to its game in the match history. The game gets a badge there, such as "Replay stored", and leads to the deeper analysis. The boss brings a file later.
+
+For a ranked game the number in the name of the file is the link. A scrim is not in the match history, so it would need a place of its own.
+
 ## Before building
 
 1. One real file of a normal ranked game: is the number in the name, and is the end readable?
