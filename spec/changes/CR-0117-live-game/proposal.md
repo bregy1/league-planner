@@ -1,6 +1,6 @@
 # CR-0117 Live game: who plays with and against me
 
-- **Type:** baseline · **Status:** approved · **Opened:** 2027-01-02
+- **Type:** baseline · **Status:** verified · **Opened:** 2027-01-02
 - **Intent:** once the game runs, one page shows all ten players and my lane within seconds.
 
 ## Why
@@ -38,3 +38,4 @@ The boss, 2026-12-31: "once the game started, it shows an overview of all player
 ## History
 
 - 2027-01-02 opened and approved: the boss asked for it, and wants the work to go on
+- 2027-01-02 verified
