@@ -26,7 +26,10 @@ const PLAYER = [
 const CHALLENGES = [
   ...['laningPhaseGoldExpAdvantage', 'takedownsFirstXMinutes', 'laneMinionsFirst10Minutes', 'jungleCsBefore10Minutes'],
   ...['soloKills', 'controlWardsPlaced', 'wardTakedowns', 'killParticipation', 'maxCsAdvantageOnLaneOpponent'],
+  ...['dragonTakedowns', 'baronTakedowns', 'voidMonsterKill'],
 ]
+/** What a team took of each kind. spec: STAT-047.S3 */
+const OBJECTIVES = ['dragon', 'horde', 'riftHerald', 'baron']
 
 const some = z.record(z.string(), z.unknown())
 const list = z.array(some).max(50)
@@ -34,6 +37,7 @@ const answer = z.object({
   metadata: z.object({ matchId: z.string() }),
   info: some.and(z.object({ tournamentCode: z.unknown().optional(), participants: list, teams: list.optional().catch(undefined) })),
 })
+const objectives = z.record(z.string(), z.object({ kills: z.number().int().nonnegative() })).optional().catch(undefined)
 const bans = z.array(z.object({ championId: z.number().int(), pickTurn: z.number().int() })).max(50).catch([])
 
 /** Only numbers, yes or no, and short words such as a champion's name. */
@@ -50,7 +54,13 @@ export function reduced(raw: string): string {
       ...only(INFO, info),
       // The code itself is a secret between the players of a tournament.
       ...(info.tournamentCode ? { tournamentCode: 'yes' } : {}),
-      teams: info.teams?.map((team) => ({ ...only(['teamId'], team), bans: bans.parse(team.bans) })),
+      teams: info.teams?.map((team) => {
+        const taken = objectives.parse(team.objectives)
+        return {
+          ...{ ...only(['teamId'], team), bans: bans.parse(team.bans) },
+          ...(taken && { objectives: Object.fromEntries(OBJECTIVES.flatMap((kind) => (taken[kind] ? [[kind, taken[kind]]] : []))) }),
+        }
+      }),
       participants: info.participants.map((player) => {
         const challenges = some.safeParse(player.challenges)
         return { puuid: '', ...only(PLAYER, player), ...(challenges.success && { challenges: only(CHALLENGES, challenges.data) }) }

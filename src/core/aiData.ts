@@ -56,7 +56,8 @@ const QUEUE_WORDS: Record<QueueName | Mode, string> = {
 const PERIOD_WORDS = { days30: 'last 30 days', days60: 'last 60 days', season: 'this season', all: 'all stored games' }
 const MEASURE_WORDS: Record<StrengthMeasure, string> = {
   ...{ laneWon: 'games with the lane clearly won', earlyTakedowns: 'kills and assists in the early game', cs10: 'CS at 10 minutes', soloKills: 'solo kills', csLater: 'CS per minute after 10 minutes' },
-  ...{ vision: 'vision score per minute', controlWards: 'control wards bought', wardsCleared: 'wards cleared', deaths: 'deaths', killShare: 'kill participation' },
+  objectives: 'kill or assist at the drakes, grubs, heralds and Barons of the own team',
+  ...{ vision: 'vision score per minute', wardsPlaced: 'wards placed', controlWards: 'control wards bought', wardsCleared: 'wards cleared', deaths: 'deaths', killShare: 'kill participation' },
 }
 /** So many champions of a profile are named. */
 const CHAMPIONS = 12

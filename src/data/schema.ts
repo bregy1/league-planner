@@ -693,6 +693,15 @@ export const matchMeasure = sqliteTable(
     wardsCleared: real('wards_cleared'),
     deaths: real('deaths'),
     killShare: real('kill_share'),
+    /** Takedowns of the player. `voidMonsters` are grubs, heralds and Barons together, as Riot counts them. */
+    dragons: real('dragons'),
+    voidMonsters: real('void_monsters'),
+    barons: real('barons'),
+    /** What the own team took. The early ones are grubs and heralds. */
+    teamDragons: real('team_dragons'),
+    teamEarly: real('team_early'),
+    teamBarons: real('team_barons'),
+    wardsPlaced: real('wards_placed'),
   },
   (t) => [primaryKey({ columns: [t.matchId, t.number] })],
 )

@@ -16,7 +16,7 @@ import { LEAD, leadIn } from './lanesOfGame'
 import { estimateOf, HALF_LIFE, NEW_DEDUCTION, newDeduction, PULL, startOf, weigh, type PoolMember } from './pool'
 import { Z, type Game } from './stats'
 import { STATEMENT_RULE } from './statements'
-import { AGAINST, compareWithOpponents, gamesFor, LATELY, MOST_POINTS, opponentsMet, STRENGTH_RULE, STRENGTHS, workOnFirst, type LaneGame, type Measured } from './strengths'
+import { AGAINST, compareWithOpponents, gamesFor, LATELY, MOST_POINTS, opponentsMet, rounded, STRENGTH_RULE, STRENGTHS, USUAL_PART, workOnFirst, type LaneGame, type Measured } from './strengths'
 import { answerTo, DUO_ALONE, FEW_PAIR, LABEL_PAIRS, LABEL_PULL, SURE, sureness, SYNERGY_HALF, workOut, type PairRecord } from './synergy'
 import { FEW_IN_ROLE } from './team'
 import { ENOUGH, FEW, TIE, type Champion } from './types'
@@ -436,7 +436,7 @@ function synergies(): Example {
 
 /** spec: SET-018 — one measure, from a single game to what it is worth, and one opponent. */
 function ownStrengths(): Example {
-  const nothing: Measured = { laneWon: null, earlyTakedowns: null, cs10: null, soloKills: null, cs: null, vision: null, controlWards: null, wardsCleared: null, deaths: null, killShare: null }
+  const nothing: Measured = { laneWon: null, earlyTakedowns: null, cs10: null, soloKills: null, cs: null, vision: null, controlWards: null, wardsCleared: null, deaths: null, killShare: null, dragons: null, voidMonsters: null, barons: null, teamDragons: null, teamEarly: null, teamBarons: null, wardsPlaced: null }
   // 80 games against eight opponents in turn. Of the first one's ten, two are won, and of the others about half.
   const opponents = [ZED, AHRI, ORIANNA, SYNDRA, YASUO, SYLAS, LULU, CAITLYN]
   const swing = (i: number, size: number) => size * [-1, 0.6, -0.3, 0.9, 0, -0.7, 0.5][i % 7]!
@@ -522,6 +522,7 @@ const fresh = fix('new', 'study', { a: int(NEW_DEDUCTION.points), b: int(NEW_DED
 const listed = fix('listed', 'judgement', { a: two(100 * SHARE) })
 const tie = fix('tie', 'judgement', { a: int(TIE) })
 const pairs = fix('pairs', 'judgement', { a: int(PAIR_PART) })
+const part = USUAL_PART[ROLE]!
 const [share1, share2] = whole(ONE_TRICK.share.map((each) => 100 * each))
 const [role1, role2] = whole(ONE_TRICK.gamesInRole)
 const [other1, other2] = whole(ONE_TRICK.otherGames)
@@ -603,6 +604,8 @@ export const FIXED: Record<Topic, Fixed[]> = {
     fix('strRule', 'measured', { a: int(STRENGTH_RULE.games), b: two(STRENGTH_RULE.distance), c: two(STRENGTH_RULE.level) }),
     fix('strSolo', 'measured', { a: int(gamesFor('soloKills')) }),
     fix('strWords', 'measured', { a: int(STATEMENT_RULE.games), b: num('factor')(STATEMENT_RULE.errors) }),
+    fix('strProbably', 'measured', { a: int(STATEMENT_RULE.probably.games), b: num('factor')(STATEMENT_RULE.probably.errors) }),
+    fix('strPart', 'measured', { a: one(rounded(100 * part.dragons, 1)), b: one(rounded(100 * part.early, 1)), c: one(rounded(100 * part.barons, 1)) }),
     fix('strRange', 'measured', { a: num('factor')(STRENGTH_RULE.errors) }),
     fix('strSwing', 'measured', { a: one(STRENGTHS.cs10.spread[ROLE]!) }),
     fix('strPoints', 'measured', { a: one(STRENGTHS.cs10.points) }),

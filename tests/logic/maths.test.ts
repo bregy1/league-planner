@@ -17,6 +17,7 @@ import { FEW_IN_ROLE } from '../../src/core/team'
 import { ENOUGH, FEW, TIE } from '../../src/core/types'
 import { CAN_CARRY, DRAKES, FIRST_DRAKE, LANES_WON } from '../../src/core/winCondition'
 import { AGAINST, gamesFor, LATELY, MOST_POINTS, rounded, STRENGTH_RULE, STRENGTHS } from '../../src/core/strengths'
+import { STATEMENT_RULE } from '../../src/core/statements'
 import { DUO_ALONE, FEW_PAIR, LABEL_PAIRS, LABEL_PULL, SURE, SYNERGY_HALF } from '../../src/core/synergy'
 import { TEXTS } from '../../src/ui/i18n'
 
@@ -263,6 +264,9 @@ it('@spec SET-019.S1 every fixed number is the one the app calculates with', () 
   expect(found('synergies', 'synDuo')).toEqual([DUO_ALONE])
   expect(found('strengths', 'strRule')).toEqual([STRENGTH_RULE.games, STRENGTH_RULE.distance, STRENGTH_RULE.level])
   expect(found('strengths', 'strSolo')).toEqual([gamesFor('soloKills')])
+  expect(found('strengths', 'strWords')).toEqual([STATEMENT_RULE.games, STATEMENT_RULE.errors])
+  expect(found('strengths', 'strProbably')).toEqual([STATEMENT_RULE.probably.games, STATEMENT_RULE.probably.errors])
+  expect(found('strengths', 'strPart')).toEqual([29.9, 13.6, 57.5])
   expect(found('strengths', 'strRange')).toEqual([STRENGTH_RULE.errors])
   expect(found('strengths', 'strSwing')).toEqual([STRENGTHS.cs10.spread.MIDDLE])
   expect(found('strengths', 'strPoints')).toEqual([STRENGTHS.cs10.points])

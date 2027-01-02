@@ -50,6 +50,14 @@ interface FakeMatch {
   names: Map<string, string>
 }
 
+/** How many objectives of each kind a team took. One that is missing is left out of the answer. */
+export interface Took {
+  dragon?: number
+  horde?: number
+  riftHerald?: number
+  baron?: number
+}
+
 export interface GameOptions {
   queue?: number
   startedAt?: number
@@ -78,6 +86,8 @@ export interface GameOptions {
   bans?: [number[], number[]]
   /** Of both sides, the blue one first, as in Riot's answer. */
   objectives?: [Record<string, { first: boolean; kills: number }>, Record<string, { first: boolean; kills: number }>]
+  /** What both sides took, the blue one first. Without it the answer says nothing about objectives. */
+  took?: [Took, Took]
   /** Further numbers in Riot's answer for the first players, or `undefined` for one that it leaves out. */
   more?: Record<string, unknown>[]
 }
@@ -194,7 +204,7 @@ export function createFakeRiot(now: () => number = Date.now) {
         result: options.result ?? 'GameComplete',
         entries,
         bans: options.bans ?? [[], []],
-        objectives: options.objectives,
+        objectives: options.objectives ?? (options.took?.map((took) => Object.fromEntries(Object.entries(took).map(([kind, kills]) => [kind, { first: false, kills }]))) as GameOptions['objectives']),
         more: options.more ?? [],
         names: new Map(own.map((player) => [player.id, `${player.name}#${player.tag}`])),
       })

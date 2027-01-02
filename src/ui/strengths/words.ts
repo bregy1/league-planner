@@ -13,15 +13,17 @@ export function valueOf(t: TFunction, locale: string, measure: StrengthMeasure, 
 }
 
 /**
- * Some measures are judged per minute and shown per game, so with very long or short games the two can point to different sides.
- * Then the numbers of a game do not say what the verdict says. spec: STAT-040.S3
+ * Some measures are judged per minute and shown per game, and the objectives are judged by kind and shown together, so the two can
+ * point to different sides. Then the numbers of a game do not say what the verdict says. spec: STAT-040.S3
  */
 export const agrees = ({ gap, distance }: StrengthRow) => gap !== null && distance !== null && gap * distance > 0
 
 /** In this line both numbers stand already, so they are not said again below it. */
-const SAYS_BOTH: ReadonlySet<StrengthMeasure> = new Set(['laneWon', 'vision', 'controlWards', 'wardsCleared', 'killShare'])
+const SAYS_BOTH: ReadonlySet<StrengthMeasure> = new Set(['laneWon', 'objectives', 'vision', 'wardsPlaced', 'controlWards', 'wardsCleared', 'killShare'])
 /** Sentences that speak of the lane. */
 const HAS_JUNGLE: ReadonlySet<StatementAbout> = new Set(['laneWon', 'cs10'])
+/** Roles with tips of their own. The others have the one without a role. */
+const TIP_FOR: Partial<Record<Role, string>> = { JUNGLE: 'jungle', BOTTOM: 'bot', UTILITY: 'support' }
 /** How many minutes lie between minute 10 and minute 30. */
 const UNTIL_30 = 20
 
@@ -50,15 +52,21 @@ export function wordsFor(t: TFunction, locale: string, role: Role, other: boolea
     saysBoth: (measure: StrengthMeasure) => SAYS_BOTH.has(measure),
     notMeasured: (measures: readonly StrengthMeasure[]) => measures.filter((measure) => !isCompared(measure, role)).map(name),
     /** What a sentence says, without its numbers. spec: STAT-046 */
-    said: ({ about, kind }: Statement) => t(`strengths.said.${about}${kind === 'neutral' ? '' : `.${kind}`}`, { context: HAS_JUNGLE.has(about) ? both : whose }),
-    /** spec: STAT-046.S9 */
-    tip: ({ about, kind }: Statement) => t(`strengths.tip.${about}${kind === 'neutral' ? '' : `.${kind}`}`, { context: jungle ? 'jungle' : role === 'UTILITY' ? 'support' : undefined }),
+    said({ about, kind, likely, measure }: Statement): string {
+      // spec: STAT-046.S15
+      if (kind === 'lowest') return t('strengths.said.lowest', { context: whose, name: name(measure) })
+      const text = t(`strengths.said.${about}${kind === 'neutral' ? '' : `.${kind}`}`, { context: HAS_JUNGLE.has(about) ? both : whose })
+      // spec: STAT-046.S13
+      return likely ? t('strengths.said.probably', { text }) : text
+    },
+    /** For the lowest point the one that a weakness there would have. spec: STAT-046.S9 */
+    tip: ({ about, kind }: Statement) => t(`strengths.tip.${about}${kind === 'neutral' ? '' : `.${kind === 'lowest' ? 'weakness' : kind}`}`, { context: TIP_FOR[role] }),
     /** The call about a weakness, in one line. spec: STAT-041 */
     call(row: StrengthRow): string {
       const { measure, mine, theirs, gap } = row
       const behind = Math.abs(gap ?? 0)
       const them = t('strengths.them', { context: whose })
-      if (!agrees(row)) return t('strengths.call.rate', { name: name(measure), them })
+      if (!agrees(row)) return t('strengths.call.rate', { context: measure === 'objectives' ? 'kind' : undefined, name: name(measure), them })
       return t(`strengths.call.${measure}`, {
         name: name(measure),
         them,

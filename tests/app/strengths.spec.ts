@@ -3,7 +3,7 @@ import Database from 'better-sqlite3'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { ALL_CHAMPIONS, type FakeRiot } from '../fakeRiot'
 import { dataFile, launch } from './helpers'
-import { laneGames, lanes } from './laneSeed'
+import { laneGames, lanes, TOOK } from './laneSeed'
 import { withGames } from './seed'
 import { champions, choosePeriod, chosenQueue, cutOff, openSolo, openTeamPage, periodButton, queueTab, resize, say, seedTeams, showGerman, TEXTS, withSeed, leaveTab } from './teamSeed'
 
@@ -437,9 +437,9 @@ test('@spec STAT-046.S2 STAT-046.S4 STAT-046.S6 STAT-046.S9 STAT-046.S10 sentenc
   )
   await open(page)
   const list = inWords(page).getByRole('listitem')
-  // Three weaknesses, then strengths up to five sentences, and how the lanes are.
+  // The weaknesses, one strength beside them, and how the lanes are.
   const kinds = await list.locator('.call .hint').allTextContents()
-  expect(kinds).toEqual(['Weakness', 'Weakness', 'Weakness', 'Strength', 'Strength', 'neither good nor bad'])
+  expect(kinds).toEqual(['Weakness', 'Weakness', 'Weakness', 'Strength', 'neither good nor bad'])
   const cs = sentence(page, 'You lose CS in lane')
   await expect(cs).toContainText(/You 6\d\.\d CS at 10, they \d\d\.\d\. Clear on Ahri, not on Sylas\./)
   await expect(cs).toContainText('Crash the wave before you recall or roam.')
@@ -464,14 +464,63 @@ test('@spec STAT-046.S2 STAT-046.S4 STAT-046.S6 STAT-046.S9 STAT-046.S10 sentenc
   await stop()
 })
 
-test('@spec STAT-046.S1 STAT-046.S7 STAT-046.S9 STAT-046.S12 too few games for a sentence, nothing that is clear enough, and a tip for a support', async () => {
+/** Three clear weaknesses and a probable one: CS at 10 that is a little behind and swings a lot. */
+const TO_IMPROVE = Array.from({ length: 60 }, (_, n) => {
+  const cs10 = 66.2 + (n % 4 < 2 ? 8 : -8)
+  return { championId: AHRI, against: { MIDDLE: ZED }, role: 'MIDDLE', minutes: 30, win: n % 2 === 0, took: TOOK, more: lanes(n, { cs10, cs: Math.round(130 + cs10), drakes: 1, placed: 6, deaths: 6, wards: 4, cleared: 6 }, { drakes: 3 }) }
+})
+
+test('@spec STAT-046.S2 STAT-046.S13 STAT-046.S14 STAT-046.S16 STAT-047.S1 STAT-047.S6 what to improve: objectives, wards, and what is only probable', async () => {
+  const { app, page, stop } = await withGames(TO_IMPROVE)
+  await open(page)
+  const list = inWords(page).getByRole('listitem')
+  expect(await list.locator('.call .hint').allTextContents()).toEqual(['Weakness', 'Weakness', 'Weakness', 'Weakness', 'Strength'])
+  await expect(list.nth(3)).toContainText('Probably: You lose CS in lane')
+  await expect(inWords(page)).toContainText('“Probably” is less certain, and only said from 40 games on.')
+  const objectives = sentence(page, 'Your team takes objectives without you')
+  await expect(objectives).toContainText(/You 3\d% of the team’s drakes, grubs, heralds and Barons, they 5\d% of theirs\..*Tip Crash mid 45 seconds before the spawn/)
+  await expect(sentence(page, 'You place fewer wards')).toContainText('You 6.0 a game, they 10.0.')
+  await expect(inWords(page)).not.toContainText(/because/i)
+  await expect(row(page, 'objectives')).toContainText(/3\d%.*5\d%.*-\d+\.\d.*Weakness/)
+  await expect(row(page, 'wardsPlaced')).toContainText(/6\.0.*10\.0.*-\d+\.\d.*Weakness/)
+  await objectives.getByRole('button').click()
+  await expect(row(page, 'objectives').getByRole('button')).toHaveAttribute('aria-pressed', 'true')
+  await pictures(app, page, 'improve', [960, 1366])
+  await showGerman(page)
+  await page.getByRole('button', { name: TEXTS.de['nav.strengths']!, exact: true }).click()
+  const german = box(page, TEXTS.de['strengths.said']!)
+  await expect(german).toContainText('Dein Team nimmt Objectives ohne dich')
+  await expect(german).toContainText('Wahrscheinlich: Du verlierst CS in der Lane')
+  await pictures(app, page, 'improve-de', [960, 1366])
+  await stop()
+})
+
+test('@spec STAT-046.S15 STAT-041.S3 the lowest point when nothing is behind, the same one in both boxes', async () => {
+  const { app, page, stop } = await withGames([
+    ...laneGames(50, { role: 'BOTTOM', championId: LUX, against: { BOTTOM: ZED } }, { drakes: 1.9, solo: 2.4 }, { solo: 2.4 }),
+    ...laneGames(29, { role: 'JUNGLE', championId: NUNU }),
+  ])
+  await open(page)
+  const lowest = inWords(page).getByRole('listitem').first()
+  await expect(lowest).toContainText(/^Your lowest point: /)
+  await expect(lowest.locator('.hint')).toHaveText('not clearly behind')
+  await expect(inWords(page)).toContainText('only a hint at where to look first')
+  await expect(inWords(page)).not.toContainText('Weakness')
+  const name = (await lowest.getByRole('button').innerText()).replace('Your lowest point: ', '')
+  await expect(box(page, say('strengths.first.none'))).toContainText(`Lowest: ${name}`)
+  await pictures(app, page, 'lowest', [960, 1366])
+  await role(page, 'Jungle').click()
+  await expect(inWords(page)).toContainText('29 of 30 games as Jungle.')
+  await stop()
+})
+
+test('@spec STAT-046.S1 STAT-046.S7 STAT-046.S9 too few games for a sentence, and a tip for a support', async () => {
   const support = Array.from({ length: 64 }, (_, n) => ({ role: 'UTILITY' as const, championId: LUX, against: { UTILITY: ZED }, minutes: 30, win: n % 2 === 0, more: lanes(n, { deaths: 7, wards: n < 34 ? 0 : 1 }) }))
   const { app, page, stop } = await withGames([...laneGames(27, {}, { cs10: 50 }), ...support, ...laneGames(70, { role: 'TOP', championId: DARIUS, against: { TOP: ZED } }, { solo: 2.4 }, { solo: 2.4 })])
   await open(page)
-  await expect(inWords(page)).toContainText('Over 70 games nothing is clear enough for a sentence.')
-  await expect(inWords(page)).not.toContainText('advice')
+  await expect(inWords(page).getByRole('listitem').first()).toContainText(/^Your lowest point: /)
   await role(page, 'Mid').click()
-  await expect(inWords(page)).toContainText('27 of 40 games as Mid. With fewer, a sentence would be wrong too often.')
+  await expect(inWords(page)).toContainText('27 of 30 games as Mid. With fewer, a sentence would be wrong too often.')
   await expect(inWords(page).getByRole('listitem')).toHaveCount(0)
   // The table and its call are as before.
   await expect(row(page, 'cs10')).toContainText(say('strengths.verdict.weakness'))
@@ -565,7 +614,7 @@ test('@spec STAT-044.S2 a jungler is only solo killed', async () => {
   // A jungler has no lane, and an opponent in the jungle.
   await expect(measures(page)).toContainText(say('strengths.group.lane_jungle'))
   await expect(measures(page)).toContainText(say('strengths.rival_jungle'))
-  await expect(measures(page)).toContainText('Not measured as Jungle: Solo kills')
+  await expect(measures(page)).toContainText('Not measured as Jungle: Solo kills, Objective participation')
   await stop()
 })
 
@@ -708,11 +757,11 @@ test('@spec STAT-039.S4 STAT-015.S3 a player of a team has the same page beside 
 const five = (kind: 'own' | 'enemy', name: string): Parameters<typeof seedTeams>[2][number] => ({
   ...{ kind, name },
   players: [
-    { name: 'Granitkopf', role: 'TOP', games: [{ champion: DARIUS, games: 42, wins: 21, more: (n) => lanes(n, { cs10: 58, deaths: 7, share: 0.3, cs: 140 }) }] },
-    { name: 'Flechte', role: 'JUNGLE', games: [{ champion: AHRI, games: 41, wins: 20, more: (n) => lanes(n, { deaths: 7, vision: 30, share: 0.3 }) }] },
-    { name: 'Sturmwolkenahorn', role: 'MIDDLE', games: [{ champion: NUNU, games: 44, wins: 22, more: (n) => lanes(n, { cs10: 58, deaths: 7, cs: 140 }) }] },
-    { name: 'Firn', role: 'BOTTOM', games: [{ champion: LUX, games: 12, wins: 6, more: (n) => lanes(n, { deaths: 9 }) }] },
-    { name: 'Gemse', role: 'UTILITY', games: [{ champion: LUX, games: 45, wins: 22, more: (n) => lanes(n) }] },
+    { name: 'Granitkopf', role: 'TOP', games: [{ champion: DARIUS, games: 42, wins: 21, took: TOOK, more: (n) => lanes(n, { cs10: 58, deaths: 7, share: 0.3, cs: 140 }) }] },
+    { name: 'Flechte', role: 'JUNGLE', games: [{ champion: AHRI, games: 41, wins: 20, took: TOOK, more: (n) => lanes(n, { deaths: 7, vision: 30, share: 0.3 }) }] },
+    { name: 'Sturmwolkenahorn', role: 'MIDDLE', games: [{ champion: NUNU, games: 44, wins: 22, took: TOOK, more: (n) => lanes(n, { cs10: 58, deaths: 7, cs: 140 }) }] },
+    { name: 'Firn', role: 'BOTTOM', games: [{ champion: LUX, games: 12, wins: 6, took: TOOK, more: (n) => lanes(n, { deaths: 9 }) }] },
+    { name: 'Gemse', role: 'UTILITY', games: [{ champion: LUX, games: 45, wins: 22, took: TOOK, more: (n) => lanes(n) }] },
   ],
 })
 
