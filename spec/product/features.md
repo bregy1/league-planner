@@ -131,22 +131,22 @@ Specified in `live-game.md` and built as the page "Live game" (CR-0117), once th
   - All of them, a selection, or later; can be paused, goes on where it stopped, also after a restart, and can be cancelled
   - If the key has expired, the question asks for a new one first
 - **Nothing is deleted from the shared database** as long as there is room (boss, 2026-12-28) — CR-0084
-- Registered team mates are known players in the sense of SCOUT: a dropped name brings all their accounts — later
-- Everybody in the team sees everything of everybody, except private notes — later
-- Overview of the own team, also without an opponent — later
+- Registered team mates are known players in the sense of SCOUT: a dropped name brings all their accounts — CR-0085
+- Everybody in the team sees everything of everybody, except private notes — CR-0084, CR-0085
+- Overview of the own team, also without an opponent — CR-0020
 - Post a team overview into a Discord channel — idea
 
 ## DRAFT — Draft helper
 
 - **Page Draft with questions** (boss, 2026-12-28; mockup `draft.html`): every question shows its short answer, a click shows how it comes about. Together with the board and the bans of the comparison — MVP, see `draft.md`
   - What do we ban? · What do we draft botlane? (also jungle and mid, top and jungle) · How do we counter X? (the lane first, then help from other roles) · What do we pick first? · Where are they thin? · What could they ban from us? · What is left for the next game?
-- Who can play what, by player and role — later
+- Who can play what, by player and role — built, "Players" in Face-off
 - **Draft tool inside a match** (boss, 2026-12-28; mockup `matches.html`): looks like the champion select, roles by themselves, fearless unless switched off, live advice for picks and bans, silent where the numbers say nothing — next, see `draft.md` from DRAFT-009 on and ADR-0009
 - **Picking section** (boss, 2026-12-28), becomes part of the draft tool: enter the bans and picks of both teams as they happen in the League client, choose the role to pick next, and get the best champions for it — built, see `draft.md`
   - Out of the pool of the player in that role, against all enemies picked so far, without the banned and taken champions
   - Suggestions for the own bans, from the pools of the enemy team (SCOUT) and what is hard for the own one; replaces the page "Bans" the solo part had until CR-0010
 - Every suggestion shows its parts (lane, other enemies, own team, player) and "good into 3 of 5" — built, see `draft.md`
-- Plain warnings: only magic damage, no front line, champion hardly played — later
+- Plain warnings: only magic damage, no front line, champion hardly played — built (DRAFT-016, CR-0052)
 - Champions used in earlier games of a series are blocked (fearless draft) — built, see `draft.md`
 
 ## MATCH — Matches
@@ -292,7 +292,7 @@ A short description of the features and the rules behind them (boss, 2026-12-28)
 
 **Inside the app** (boss, 2026-12-31): "The docs we create should be integrated into the app itself. I really like to have an overview how counters are calculated for example. Well structured, not bloated, but still with detail." Notes: `notes/2026-12-31-docs-in-the-app.md`.
 
-- **How it is calculated** comes early, because the five want to improve the numbers together: one short page per topic (counters, blind picks, bans, pick advice, champion pool) with the formula, one worked example, the fixed numbers in it and how sure each of them is — after the champion labels
+- **How it is calculated** comes early, because the five want to improve the numbers together: one short page per topic (counters, blind picks, bans, pick advice, champion pool) with the formula, one worked example, the fixed numbers in it and how sure each of them is — CR-0046
 - The fixed numbers can be changed there, the same ones for everybody with the shared database — later
 - **"About" and "Docs"** (boss, 2027-01-01): what the app is for; then one page with tutorials (Riot key, own AI, storage, backup, shared team) and the maths — CR-0080
 - The use cases come at the very end, as the first topic of "Docs", where each one has a button that opens the right page, and the numbers link to their maths — CR-0121
