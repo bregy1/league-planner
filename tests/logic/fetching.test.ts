@@ -5,7 +5,7 @@ import type { SourceId } from '../../src/core/types'
 import { createFetching } from '../../src/main/fetching'
 
 /** What is on the way. Everything is quiet unless it is named. */
-function fetching(now: { own?: boolean; asked?: string[]; team?: string; isForOthers?: boolean; enemy?: string; shared?: SharingProgress | true; sources?: SourceId[] } = {}) {
+function fetching(now: { own?: boolean; asked?: string[]; team?: string; kind?: 'others' | 'guest'; guest?: string; enemy?: string; shared?: SharingProgress | true; sources?: SourceId[] } = {}) {
   const accounts = [
     { id: 'mine', own: true },
     { id: 'theirs', own: false },
@@ -13,12 +13,13 @@ function fetching(now: { own?: boolean; asked?: string[]; team?: string; isForOt
   const store = {
     allAccounts: vi.fn(async () => accounts),
     progress: vi.fn(async () => ({ stored: 40, open: 80, unavailable: 0 })),
-    teams: { list: vi.fn(async () => [{ name: 'Nordlicht', players: [{ accounts: [{ id: 'theirs' }] }] }]) },
+    teams: { list: vi.fn(async () => (now.guest === undefined ? [{ name: 'Nordlicht', players: [{ accounts: [{ id: 'theirs' }] }] }] : [])) },
+    guests: { list: vi.fn(async () => (now.guest === undefined ? [] : [{ accounts: [{ id: 'theirs', name: now.guest }] }])) },
   }
   const ask = createFetching({
     store: store as never,
     sync: { isFetching: () => now.own ?? false },
-    teamLoad: { fetching: () => (now.team === undefined ? null : { name: now.team, isForOthers: now.isForOthers ?? false, accountIds: ['theirs'] }) },
+    teamLoad: { fetching: () => (now.team === undefined ? null : { name: now.team, kind: now.kind ?? 'team', accountIds: ['theirs'] }) },
     resultLoad: { fetching: () => now.enemy ?? null },
     accountLoads: [{ fetching: () => now.asked ?? [] }],
     shared: { isRunning: () => now.shared !== undefined, progress: () => (now.shared === true ? null : (now.shared ?? null)) },
@@ -55,6 +56,13 @@ describe('what is being fetched', () => {
     expect(await fetching({ shared: progress, sources: ['opgg'] }).ask()).toEqual({ kind: 'shared', progress })
     expect(await fetching({ shared: true }).ask()).toEqual({ kind: 'shared', progress: null })
     expect(await fetching({ shared: progress, team: 'Nordlicht' }).ask()).toMatchObject({ kind: 'team' })
+  })
+
+  it('@spec SET-028.S8 SET-028.S4 a guest comes with its name and how far it is, like a team', async () => {
+    expect(await fetching({ team: 'Fern', kind: 'guest' }).ask()).toEqual({ kind: 'guest', name: 'Fern', progress: { stored: 40, open: 80, unavailable: 0 } })
+    // The normal games that were asked for on the profile.
+    expect(await fetching({ asked: ['theirs'], guest: 'Fern' }).ask()).toEqual({ kind: 'guest', name: 'Fern', progress: null })
+    expect(await fetching({ team: 'Fern', kind: 'guest', sources: ['opgg'] }).ask()).toMatchObject({ kind: 'guest' })
   })
 
   it('@spec SET-028.S3 each public source is named once', async () => {

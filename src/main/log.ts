@@ -28,7 +28,7 @@ type Word = Problem | AiProblem | DataProblem | Extract<FolderResult, { ok: fals
 type Step = 'start' | 'end' | 'notEnded' | 'begin' | 'progress' | 'done' | 'stopped' | 'gaveUp' | 'listed' | 'notFound' | 'answering' | 'slow' | 'set' | 'closed' | 'opened' | 'copied' | 'sent' | 'read' | 'given' | 'taken' | 'asked' | 'lookedUp' | 'published'
 /** Accounts, players and teams are named by their number only. spec: SET-015.S3 */
 type Field =
-  | 'account' | 'player' | 'team' | 'accounts' | 'players' | 'teams'
+  | 'account' | 'player' | 'team' | 'guest' | 'accounts' | 'players' | 'teams' | 'guests'
   | 'matches' | 'courses' | 'games' | 'champions' | 'requests' | 'new' | 'found' | 'failed' | 'seconds' | 'ms' | 'length'
 export type Numbers = Partial<Record<Field, number>>
 

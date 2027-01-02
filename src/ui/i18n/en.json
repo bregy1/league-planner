@@ -711,6 +711,7 @@
   "status.fetching.own": "Fetching own matches",
   "status.fetching.team": "Fetching team {{name}}",
   "status.fetching.ownTeam": "Fetching our team",
+  "status.fetching.guest": "Fetching guest {{name}}",
   "status.fetching.shared": "Exchanging with the others",
   "status.fetching.others": "Fetching for the others",
   "status.fetching.public": "Fetching public numbers",

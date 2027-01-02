@@ -34,6 +34,7 @@ import { createStrengths } from '../../src/main/strengths'
 import { createSynergies, keepPairs } from '../../src/main/synergies'
 import { createSync } from '../../src/main/sync'
 import { createTeamLoad } from '../../src/main/teamLoad'
+import { createGuests } from '../../src/main/guests'
 import { createLiveGame } from '../../src/main/liveGame'
 import { createWriters } from '../../src/main/writers'
 import { ALPINE_PAUSE, ALPINE_URL, createAlpineLeague } from '../../src/sources/alpineLeague'
@@ -174,6 +175,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
       normalLoad.start()
       killLoad.start()
     }
+    const guests = createGuests({ store, riot: client, teamLoad: withTeams ? teamLoad : { start: () => {}, goOn: () => {}, stop: async () => {}, state: teamLoad.state, isRunning: () => false }, clock, changed })
     const service = createService({
       store,
       keys: createKeyStore(world.keyFile, cipher),
@@ -204,6 +206,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
       teamLoad: withTeams ? teamLoad : { start: () => {}, stop: async () => {}, state: teamLoad.state },
       pastLoad,
       normalLoad,
+      guestInfo: guests.infoOf,
       clock,
       shares,
       locale: () => 'de-CH',
@@ -219,7 +222,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
     const tournament = createTournament({ store, riot: client, minuteLoad, clock, shipped })
     const gaps = createGaps({ store, counterLoad, select: service.select, clock, shipped })
     const rankLook = createRankLook({ store, riot: client, sync, clock, changed })
-    const refresh = createRefresh({ store, sync, teamLoad, exchange: { tick: () => world.exchange.tick() }, rankLook, clock })
+    const refresh = createRefresh({ store, sync, teamLoad, guests, exchange: { tick: () => world.exchange.tick() }, rankLook, clock })
     const codes = createCodeStore(join(folder, 'activation.bin'), cipher)
     const sharing = createSharing({ store, codes, connect: (access) => world.connect(access), clock, version: '1.2.3', adopt: service.adoptAccounts, changed })
     const writers = createWriters({ clock, isOn: sharing.isOn })
@@ -236,7 +239,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
     const shareMatches = createShareMatches({ store, clock, requests, changed })
     const exchange = createExchange({ sharing, parts: [shareMatches.names, entries, shareMatches, createShareAi({ store, clock })], clock, isUsed: () => (idle() ?? Infinity) < AWAY, isAnybodyNew: shareMatches.isAnybodyNew, agreed: requests, shortLook, changed })
     const feedback = createFeedback({ store, clock, version: '1.2.3', sharing, answers: [async (id) => world.answers.get(id) ?? null], hasNews: () => {}, changed })
-    return { store, sharing, feedback, requests, entries, writers, shortLook, fixtures, leagues, leagueLook, startLoad, shareMatches, exchange, refresh, rankLook, sync, service, strengths, gaps, synergies, counterLoad, teamLoad, kitLoad, laneLoad, pastLoad, normalLoad, killLoad, minuteLoad, tournament, liveGame, riotClient: client }
+    return { store, guests, sharing, feedback, requests, entries, writers, shortLook, fixtures, leagues, leagueLook, startLoad, shareMatches, exchange, refresh, rankLook, sync, service, strengths, gaps, synergies, counterLoad, teamLoad, kitLoad, laneLoad, pastLoad, normalLoad, killLoad, minuteLoad, tournament, liveGame, riotClient: client }
   }
 
   const world = {

@@ -9,7 +9,7 @@ import { notAside } from './counted'
 import { addPeaks, peaksOf } from './ranks'
 import type { LaterRanks } from './shared/accounts'
 import { account, accountRank, mastery, match, matchCourse, matchKills, matchPlayer, matchRaw, rankSeen, sharedAccount, sharedPart, sharedSeat, sharedState, type SharedPartName } from './schema'
-import { NEEDED } from './teams'
+import { OF_TEAMS } from './teams'
 import type { ChampionPoints } from './store'
 
 type Db = ReturnType<typeof drizzle>
@@ -84,7 +84,8 @@ const among = (ids: string[]) => sql`(select value from json_each(${JSON.stringi
 /** `write` runs a change that touches no games of Riot. `season`: the current one. */
 export function createExchangeStore(db: Db, write: (change: () => unknown) => void, season: () => number | null): ExchangeStore {
   const isShown = and(eq(account.own, true), isNull(account.removedAt))
-  const isExchanged = or(isShown, sql`${account.id} in ${NEEDED}`)
+  // Never a guest. spec: LOOK-003.S4
+  const isExchanged = or(isShown, sql`${account.id} in ${OF_TEAMS}`)
   const exchanged = db.select({ id: sharedAccount.accountId }).from(sharedAccount)
   const partThere = (part: SharedPartName) =>
     sql`exists (select 1 from ${sharedPart} where ${sharedPart.riotMatchId} = ${match.riotId} and ${sharedPart.part} = ${part} and ${sharedPart.broken} = 0)`

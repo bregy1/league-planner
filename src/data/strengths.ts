@@ -9,7 +9,7 @@ import { ROLES, type Course, type Kill } from '../core/match'
 import type { RegionId } from '../core/regions'
 import { earlyDeaths, type EarlyDeath, type Measured } from '../core/strengths'
 import { counted } from './counted'
-import { account, match, matchCourse, matchKills, matchMeasure, matchPlayer, teamAccount } from './schema'
+import { account, guestAccount, match, matchCourse, matchKills, matchMeasure, matchPlayer, teamAccount } from './schema'
 
 type Db = ReturnType<typeof drizzle>
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
@@ -311,7 +311,8 @@ export function createStrengthStore(db: Db, write: (change: () => void) => void,
         .from(matchPlayer)
         .innerJoin(account, eq(account.id, matchPlayer.accountId))
         .leftJoin(teamAccount, eq(teamAccount.accountId, account.id))
-        .where(and(eq(matchPlayer.matchId, matchKills.matchId), or(and(eq(account.own, true), isNull(account.removedAt)), isNotNull(teamAccount.id))))
+        .leftJoin(guestAccount, eq(guestAccount.accountId, account.id))
+        .where(and(eq(matchPlayer.matchId, matchKills.matchId), or(and(eq(account.own, true), isNull(account.removedAt)), isNotNull(teamAccount.id), isNotNull(guestAccount.id))))
       tx.update(matchKills)
         .set({ state: 'open', updatedAt: at })
         .where(and(eq(matchKills.state, 'wanted'), notExists(ofSomebody)))

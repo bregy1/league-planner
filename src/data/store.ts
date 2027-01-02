@@ -1,5 +1,5 @@
 import Database from 'better-sqlite3'
-import { and, count, countDistinct, desc, eq, gte, inArray, isNotNull, isNull, like, lt, lte, max, ne, or, sql, type SQL } from 'drizzle-orm'
+import { and, count, countDistinct, desc, eq, gte, inArray, isNotNull, isNull, like, lt, lte, max, ne, not, or, sql, type SQL } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/better-sqlite3'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import { readMigrationFiles } from 'drizzle-orm/migrator'
@@ -50,6 +50,7 @@ import {
   championStat,
   championTier,
   damageStat,
+  guest,
   laneStat,
   mastery,
   match,
@@ -71,7 +72,7 @@ import {
   teamCheckState,
   teamPlayer,
 } from './schema'
-import { counted, hasTournamentCode, isAside, listedAside, notAside } from './counted'
+import { counted, hasTournamentCode, isAside, listedAside, notAside, ofGuests, onlyOfGuests } from './counted'
 import { askAnew, pastRanks, rankLooks, replacePast, replaceRanks, seenRanks, withRanks, type AccountRow, type StoredLook } from './ranks'
 import { bringTeamBack, createEntryStore, type EntryStore } from './entries'
 import { createFixtureStore, type FixtureStore } from './fixtures'
@@ -87,6 +88,8 @@ import { createLaneStore, type LaneStore } from './laneCounters'
 import { createExchangeStore, type ExchangeStore } from './exchange'
 import { createGameStore, type GameStore } from './games'
 import { createRealityStore, type RealityStore } from './reality'
+import { createGuestStore, type GuestStore } from './guests'
+import { leaveGuests } from './guestAccounts'
 import { createTeamStore, type TeamStore } from './teams'
 
 /** spec: ACC-012.S2, ACC-014.S6 — after so many failed updates a match or its course is given up. */
@@ -142,6 +145,7 @@ export interface SynergyLoad {
 export interface Store {
   /** Teams and the accounts only they need. */
   teams: TeamStore
+  guests: GuestStore
   exchange: ExchangeStore
   fixtures: FixtureStore
   leagues: LeagueStore
@@ -175,8 +179,8 @@ export interface Store {
   matchupValues(championIds: number[]): Promise<StoredValue[]>
   /** Matches an own account played in, without normals. spec: SCOUT-010, STAT-034.S2 */
   countMatches(): Promise<number>
-  /** The number by which the log names an account, a player or a team instead of its name. spec: SET-015.S3 */
-  numberOf(kind: 'account' | 'player' | 'team', id: string): Promise<number>
+  /** The number by which the log names an account, a player, a team or a guest instead of its name. spec: SET-015.S3 */
+  numberOf(kind: 'account' | 'player' | 'team' | 'guest', id: string): Promise<number>
   /** The own accounts in their order, also removed ones. */
   accounts(): Promise<AccountRow[]>
   /** Own accounts and those of teams, for who played a match. Never for an own page. */
@@ -765,6 +769,21 @@ function createStore(sqlite: Database.Database): Store {
     }
   }
 
+  const isUncounted = or(eq(match.damageCounted, false), eq(match.laneCounted, false))
+
+  /** A match that only guests had is in no sum about all players. Now somebody else has it as well. spec: LOOK-003.S2, A-489 */
+  function countLate(tx: Tx, matchId: string, at: number): void {
+    const late = tx
+      .select({ outcome: match.outcome, damage: match.damageCounted, lanes: match.laneCounted, body: matchRaw.body })
+      .from(match)
+      .innerJoin(matchRaw, eq(matchRaw.matchId, match.id))
+      .where(and(eq(match.id, matchId), isUncounted, not(ofGuests)))
+      .get()
+    if (!late) return
+    if (late.outcome === 'finished') addUp(tx, matchId, gunzipSync(late.body).toString('utf8'), { damage: !late.damage, lanes: !late.lanes, measures: false }, at)
+    tx.update(match).set({ damageCounted: true, laneCounted: true }).where(eq(match.id, matchId)).run()
+  }
+
   /** A stored answer is read once, for all that is added up from it. */
   function addUp(tx: Tx, matchId: string, raw: string, what: { damage: boolean; lanes: boolean; measures: boolean }, at: number): void {
     let answer: unknown
@@ -894,26 +913,29 @@ function createStore(sqlite: Database.Database): Store {
     details: createGameStore(db, MAX_TRIES),
     strengths,
     tournament: createTournamentStore(db, MAX_TRIES),
+    guests: createGuestStore(db, (change) => writeFor([], change), () => (lastCourses = undefined), () => seasonNow(), MAX_TRIES),
     exchange: createExchangeStore(db, (change) => writeFor([], change), seasonNow),
     async countDamage(limit, at, failed) {
       const waiting = db
-        .select({ id: match.id, outcome: match.outcome, body: matchRaw.body, damage: match.damageCounted, lanes: match.laneCounted, measured: match.measured })
+        .select({ id: match.id, outcome: match.outcome, body: matchRaw.body, damage: match.damageCounted, lanes: match.laneCounted, measured: match.measured, apart: sql<number>`${ofGuests}` })
         .from(match)
         .leftJoin(matchRaw, eq(matchRaw.matchId, match.id))
-        .where(or(eq(match.damageCounted, false), eq(match.laneCounted, false), eq(match.measured, false)))
+        // What nobody but guests played waits until somebody else has it too. spec: A-489
+        .where(or(eq(match.measured, false), and(isUncounted, not(ofGuests))))
         .limit(limit)
         .all()
       if (waiting.length === 0) return strengths.readCourses(limit, at)
       writeFor([], () =>
         db.transaction((tx) => {
-          for (const { id, outcome, body, damage, lanes, measured } of waiting) {
+          for (const { id, outcome, body, damage, lanes, measured, apart } of waiting) {
+            const isCounting = !apart
             // A stored answer that cannot be unpacked is passed over, so that it never holds up the others.
             try {
-              if (outcome === 'finished' && body) addUp(tx, id, gunzipSync(body).toString('utf8'), { damage: !damage, lanes: !lanes, measures: !measured }, at)
+              if (outcome === 'finished' && body) addUp(tx, id, gunzipSync(body).toString('utf8'), { damage: !damage && isCounting, lanes: !lanes && isCounting, measures: !measured }, at)
             } catch (error) {
               failed?.(error)
             }
-            tx.update(match).set({ damageCounted: true, laneCounted: true, measured: true }).where(eq(match.id, id)).run()
+            tx.update(match).set({ measured: true, ...(isCounting && { damageCounted: true, laneCounted: true }) }).where(eq(match.id, id)).run()
           }
         }),
       )
@@ -954,7 +976,7 @@ function createStore(sqlite: Database.Database): Store {
       givenUp = true
     },
     async lanesCounting() {
-      return !givenUp && db.select({ id: match.id }).from(match).where(eq(match.laneCounted, false)).limit(1).all().length > 0
+      return !givenUp && db.select({ id: match.id }).from(match).where(and(eq(match.laneCounted, false), not(ofGuests))).limit(1).all().length > 0
     },
     async matchupValues(championIds) {
       const missing = championIds.filter((id) => !lastValues.has(id))
@@ -989,7 +1011,7 @@ function createStore(sqlite: Database.Database): Store {
       record(source, { lastSuccessAt: at, lastErrorAt: null, lastError: null, ...(sourceVersion === undefined ? {} : { version: sourceVersion, versionAt: at }) }, at),
     recordError: (source, at, lastError) => record(source, { lastErrorAt: at, lastError }, at),
     async numberOf(kind, id) {
-      const table = { account, player: teamPlayer, team }[kind]
+      const table = { account, player: teamPlayer, team, guest }[kind]
       return db.select({ number: sql<number>`rowid` }).from(table).where(eq(table.id, id)).get()?.number ?? 0
     },
     async accounts() {
@@ -1020,6 +1042,8 @@ function createStore(sqlite: Database.Database): Store {
           }
         }
         tx.update(account).set({ ...change, ...askAnew(tx, id, change), updatedAt: at }).where(eq(account.id, id)).run()
+        // spec: LOOK-003.S3
+        if (change.own || change.removedAt === null) leaveGuests(tx, id)
         if (change.removedAt) strengths.forgetKills(tx, at)
       })
       // Whose account it is decides which matches are own ones.
@@ -1213,7 +1237,9 @@ function createStore(sqlite: Database.Database): Store {
           const stored = tx.select({ id: match.id }).from(match).where(eq(match.riotId, riotId)).get()
           const matchId = stored?.id ?? randomUUID()
           if (!stored) {
-            tx.insert(match).values({ ...values, id: matchId, riotId, damageCounted: true, laneCounted: true, measured: true, updatedAt: at }).run()
+            const ids = links.map(({ accountId }) => accountId)
+            const counting = !counts || tx.select({ id: account.id }).from(account).where(and(inArray(account.id, ids), onlyOfGuests)).all().length < Math.max(1, ids.length)
+            tx.insert(match).values({ ...values, id: matchId, riotId, damageCounted: counting, laneCounted: counting, measured: true, updatedAt: at }).run()
             tx.insert(matchRaw).values({ id: randomUUID(), matchId, body, updatedAt: at }).run()
             tx.insert(matchPlayer)
               .values(
@@ -1225,9 +1251,10 @@ function createStore(sqlite: Database.Database): Store {
                 })),
               )
               .run()
-            if (counts && values.outcome === 'finished') addUp(tx, matchId, raw, { damage: true, lanes: true, measures: true }, at)
+            if (counts && values.outcome === 'finished') addUp(tx, matchId, raw, { damage: counting, lanes: counting, measures: true }, at)
           }
           link(tx, matchId, riotId, links, at, from)
+          if (stored) countLate(tx, matchId, at)
           if (counts) noteLevels(tx, record.startedAt, links, () => players, at)
         }),
         { matches: counts },
@@ -1239,6 +1266,7 @@ function createStore(sqlite: Database.Database): Store {
           const stored = tx.select({ id: match.id, startedAt: match.startedAt, queueId: match.queueId, tournament: match.tournament }).from(match).where(eq(match.riotId, riotMatchId)).get()
           if (!stored) return
           link(tx, stored.id, riotMatchId, links, at, from)
+          countLate(tx, stored.id, at)
           if (!isAside(stored)) noteLevels(tx, stored.startedAt, links, () => levelsOf(tx, stored.id), at)
         }),
         { matches: true },

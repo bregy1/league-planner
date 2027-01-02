@@ -8,11 +8,12 @@ import type { RegionId } from '../core/regions'
 import { parseRiotId } from '../core/rules'
 import { isDay, mergeTeam, type TeamInput, type TeamKind, type TeamMatch } from '../core/team'
 import { removeAnalysesOf } from './ask'
+import { moveGuest } from './guestAccounts'
 import { readTeamPages } from './leagues'
 import { removeNotesOf } from './preparation'
 import type { Renamed } from './renamed'
 import { askAnew, moveLooks, movePast, moveSeen, withRanks, type AccountRow } from './ranks'
-import { account, accountRank, fixture, mastery, match, matchCourse, matchKills, matchMeasure, matchPlayer, matchRaw, pastRank, rankLook, rankSeen, sharedEntry, sharedRequest, syncJob, team, teamAccount, teamPlayer } from './schema'
+import { account, accountRank, fixture, guestAccount, mastery, match, matchCourse, matchKills, matchMeasure, matchPlayer, matchRaw, pastRank, rankLook, rankSeen, sharedEntry, sharedRequest, syncJob, team, teamAccount, teamPlayer } from './schema'
 
 type Db = ReturnType<typeof drizzle>
 export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
@@ -105,13 +106,15 @@ export interface Person {
 type Row = typeof account.$inferSelect
 
 export const isShown = (row: Pick<Row, 'own' | 'removedAt'>) => row.own && row.removedAt === null
-/** The accounts that stay although they are no own ones: of a team, or loaded for the others. spec: SCOUT-010, TEAM-006 */
-export const NEEDED = sql`(select ${teamAccount.accountId} from ${teamAccount} union select ${sharedRequest.accountId} from ${sharedRequest})`
+/** The accounts of a team, and those that are loaded for the others. Only of these the others learn. spec: TEAM-006, LOOK-003.S4 */
+export const OF_TEAMS = sql`(select ${teamAccount.accountId} from ${teamAccount} union select ${sharedRequest.accountId} from ${sharedRequest})`
+/** All that stay although they are no own ones. spec: SCOUT-010, LOOK-003 */
+const NEEDED = sql`(select ${guestAccount.accountId} from ${guestAccount} union select ${teamAccount.accountId} from ${teamAccount} union select ${sharedRequest.accountId} from ${sharedRequest})`
 /** Which of several rows with the same name is linked: an own one rather than one of another team. */
 const rank = (row: Pick<Row, 'own' | 'removedAt'>) => (isShown(row) ? 0 : row.own ? 1 : 2)
 
 /** Without a player ID only the name can tell, like when an account is added. */
-const isPerson = (row: Row, found: Person, region: RegionId) =>
+export const isPerson = (row: Row, found: Person, region: RegionId) =>
   row.puuid === null || found.puuid === null ? row.region === region && sameRiotId(`${row.name}#${row.tag}`, `${found.name}#${found.tag}`) : row.puuid === found.puuid
 
 /** spec: SCOUT-009.S3 — a match stays as long as somebody else played it. */
@@ -141,7 +144,7 @@ function deleteUnused(tx: Tx, matchIds: string[]): void {
   }
 }
 
-/** Of these accounts, deletes those that are no own ones and that no team needs any more. */
+/** Of these accounts, deletes those that are no own ones and that no team and no guest needs any more. */
 export function cleanUp(tx: Tx, accountIds: string[], at: number): void {
   const unused = tx
     .select({ id: account.id })
@@ -188,6 +191,21 @@ export function findAccounts(tx: Tx, at: number): (wanted: Pick<Row, 'region' | 
     rows.push(row)
     return row.id
   }
+}
+
+/** The row of somebody whom Riot, or the player, has described. One that is shown in the sidebar stays as it is. */
+export function rowOf(tx: Tx, found: Person, region: RegionId, at: number, rather?: string): string {
+  const rows = tx.select().from(account).all().filter((row) => isPerson(row, found, region))
+  const same = rows.sort((a, b) => rank(a) - rank(b) || Number(b.id === rather) - Number(a.id === rather))[0]
+  const nameCheckedAt = found.puuid === null ? null : at
+  if (!same) {
+    const row = { ...newAccount(found.name, found.tag, region, at), puuid: found.puuid, nameCheckedAt }
+    tx.insert(account).values(row).run()
+    return row.id
+  }
+  // The sidebar's own update looks after an account that is shown there.
+  if (!isShown(same)) tx.update(account).set({ ...found, ...askAnew(tx, same.id, found), notFound: false, nameCheckedAt, updatedAt: at }).where(eq(account.id, same.id)).run()
+  return same.id
 }
 
 /** When something that the others know as well was deleted here. Without that the last exchange counts. spec: TEAM-007.S4 */
@@ -391,6 +409,7 @@ export function createTeamStore(db: Db, changed: () => void, season: () => numbe
           if (tx.select().from(teamAccount).where(both).get()) tx.delete(teamAccount).where(eq(teamAccount.id, link.id)).run()
           else tx.update(teamAccount).set({ accountId: newId, updatedAt: at }).where(eq(teamAccount.id, link.id)).run()
         }
+        moveGuest(tx, oldId, newId, at)
         const moved = tx.update(matchPlayer).set({ accountId: newId, updatedAt: at }).where(eq(matchPlayer.accountId, oldId)).run()
         tx.delete(mastery).where(eq(mastery.accountId, oldId)).run()
         tx.delete(accountRank).where(eq(accountRank.accountId, oldId)).run()
@@ -450,18 +469,13 @@ export function createTeamStore(db: Db, changed: () => void, season: () => numbe
         const rows = tx.select().from(account).all()
         const old = rows.find((row) => row.id === accountId)
         if (!old) throw new Error('Unknown account')
-        const same = rows.filter((row) => isPerson(row, found, region)).sort((a, b) => rank(a) - rank(b) || Number(b.id === old.id) - Number(a.id === old.id))[0]
-        const next = same ?? { ...newAccount(found.name, found.tag, region, at), puuid: found.puuid, nameCheckedAt: found.puuid === null ? null : at }
-        if (!same) tx.insert(account).values(next).run()
-        // The sidebar's own update looks after an account that is shown there.
-        else if (!isShown(same)) {
-          tx.update(account).set({ ...found, ...askAnew(tx, same.id, found), notFound: false, nameCheckedAt: found.puuid === null ? null : at, updatedAt: at }).where(eq(account.id, same.id)).run()
-        }
-        if (next.id !== old.id) {
-          tx.update(teamAccount).set({ accountId: next.id, updatedAt: at }).where(eq(teamAccount.accountId, old.id)).run()
+        const id = rowOf(tx, found, region, at, old.id)
+        if (id !== old.id) {
+          tx.update(teamAccount).set({ accountId: id, updatedAt: at }).where(eq(teamAccount.accountId, old.id)).run()
+          moveGuest(tx, old.id, id, at)
           cleanUp(tx, [old.id], at)
         }
-        return { id: next.id, existed: same !== undefined }
+        return { id, existed: rows.some((row) => row.id === id) }
       })
       changed()
       return result

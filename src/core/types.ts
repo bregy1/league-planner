@@ -26,6 +26,7 @@ import type { BackKind, DeletedEntry, EntryNews, EntryPage, MatchWriter, OpenPag
 import type { DraftPage, Fixture, FixtureGame, FixtureInput, FixturesPage, SaveFixtureResult } from './fixture'
 import type { RiotResults } from './results'
 import type { GameDetail } from './game'
+import type { GuestInfo, GuestResult, GuestsPage } from './guest'
 import type { LiveGamePage, LiveSite, LiveWhom } from './live'
 import type { Minutes } from './minutes'
 import type { Modes } from './modes'
@@ -62,6 +63,8 @@ export type Fetching =
   | { kind: 'team'; name: string; progress: Progress | null }
   /** An account that somebody without a Riot key waits for. spec: TEAM-006 */
   | { kind: 'others'; progress: Progress | null }
+  /** spec: LOOK-005, SET-028.S8 */
+  | { kind: 'guest'; name: string; progress: Progress | null }
   /** Giving and taking with the shared database. spec: TEAM-011.S2 */
   | { kind: 'shared'; progress: SharingProgress | null }
   | { kind: 'public'; sources: SourceId[] }
@@ -294,13 +297,15 @@ export interface ProfileChoice {
   off: string[]
 }
 
-/** A player of a team, as their profile needs them. spec: SCOUT-037 */
+/** A player of a team or a guest, as their profile needs them. spec: SCOUT-037, LOOK-002 */
 export interface Profile {
   name: string
   /** The person using the app, who has all own accounts. */
   me: boolean
   /** In the own team. */
   ours: boolean
+  /** Null: a player of a team. */
+  guest: GuestInfo | null
   accounts: Account[]
   /** When the account that is longest ago was looked at. Null: not every one yet. spec: SCOUT-008.S6 */
   lookedAt: number | null
@@ -866,7 +871,22 @@ export interface Api {
   /** spec: STAT-032 — of the ticked accounts, or of this player. */
   getSeasons(of?: ProfileChoice | null): Promise<Seasons>
   getChampion(filters: Filters, championId: number, opponents: OpponentKind, recentGames: number, of?: ProfileChoice): Promise<ChampionPage>
-  /** Null: the player or their team does not exist any more. */
+  /** spec: LOOK */
+  getGuests(): Promise<GuestsPage>
+  /** Adds them, and loads their newest games. `kept`: false deletes them by themselves later. spec: LOOK-001, LOOK-004 */
+  lookUpGuest(riotId: string, region: RegionId, kept: boolean): Promise<GuestResult>
+  /** A further account of the same person. spec: LOOK-006 */
+  addGuestAccount(id: string, riotId: string, region: RegionId): Promise<GuestResult>
+  removeGuestAccount(id: string, accountId: string): Promise<void>
+  keepGuest(id: string, kept: boolean): Promise<void>
+  removeGuest(id: string): Promise<void>
+  /** Looks for new games of every guest now. spec: LOOK-005.S3 */
+  updateGuests(): Promise<void>
+  /** Loads the gold at 15 minutes of their games, or stops that. spec: LOOK-002.S4 */
+  loadGuestGold(id: string, wanted: boolean): Promise<void>
+  /** The lines about who is gone were read. spec: LOOK-004.S3 */
+  closeGone(): Promise<void>
+  /** Null: the player, their team or the guest does not exist any more. */
   getProfile(playerId: string): Promise<Profile | null>
   /** All games of the ticked accounts; the filters of other pages do not count (POOL-001.S4). */
   getPool(): Promise<ChampionPool>

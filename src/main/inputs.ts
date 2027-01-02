@@ -193,6 +193,16 @@ export const profileInputs = {
   getProfile: z.tuple([id]),
 }
 
+/** spec: LOOK */
+export const guestInputs = {
+  lookUp: z.tuple([text, z.enum(REGION_IDS), z.boolean()]),
+  guest: z.tuple([id]),
+  addAccount: z.tuple([id, text, z.enum(REGION_IDS)]),
+  removeAccount: z.tuple([id, id]),
+  /** Kept or not, and the gold at 15 minutes wanted or not. */
+  choice: z.tuple([id, z.boolean()]),
+}
+
 /** spec: STAT-039 to STAT-044, SCOUT-050 */
 export const strengthInputs = {
   ofPage: z.tuple([filters, profileInputs.of]),

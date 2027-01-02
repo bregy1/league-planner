@@ -5,6 +5,7 @@ import type { Store } from '../data/store'
 import type { Clock } from '../sources/limiter'
 import type { SharedExchange } from './exchange'
 import { logError } from './log'
+import type { Guests } from './guests'
 import type { LeagueLooker } from './leagueLook'
 import type { RankLook } from './rankLook'
 import { isOwnShown } from './roster'
@@ -18,6 +19,8 @@ interface Parts {
   store: Store
   sync: Pick<Sync, 'wantsRun' | 'start'>
   teamLoad: Pick<TeamLoad, 'wantsRun' | 'start' | 'show'>
+  /** spec: LOOK-004 */
+  guests?: Pick<Guests, 'noteOpened' | 'tidy'>
   /** spec: TEAM-011 */
   exchange?: Pick<SharedExchange, 'tick'>
   /** spec: ACC-019 */
@@ -27,7 +30,7 @@ interface Parts {
   clock: Clock
 }
 
-export function createRefresh({ store, sync, teamLoad, exchange, rankLook, leagueLook, clock }: Parts) {
+export function createRefresh({ store, sync, teamLoad, guests, exchange, rankLook, leagueLook, clock }: Parts) {
   let timer: NodeJS.Timeout | undefined
   let ticking: Promise<void> = Promise.resolve()
   /** How often the pages said what they show. Only the latest counts. */
@@ -56,7 +59,8 @@ export function createRefresh({ store, sync, teamLoad, exchange, rankLook, leagu
       if (next.openedOn === account.openedOn && next.followedUntil === account.followedUntil) continue
       await store.noteOpened(account.id, next)
     }
-    return [...accounts.keys()]
+    // A guest is opened as well, and whether it is followed for some days is not asked there: the player has chosen. spec: LOOK-005.S3
+    return [...new Set([...accounts.keys(), ...((await guests?.noteOpened(playerIds)) ?? [])])]
   }
 
   /** Own accounts come first: the teams wait while they are looked at. spec: SCOUT-008.S5 */
@@ -64,6 +68,7 @@ export function createRefresh({ store, sync, teamLoad, exchange, rankLook, leagu
     const { teamIds, playerIds, day } = last
     // spec: SCOUT-051.S1 — a page that stays open over midnight is opened on the new day as well.
     if (day !== dayOf(clock.now()) && teamIds.length + playerIds.length > 0) await noteOpened(teamIds, playerIds)
+    await guests?.tidy()
     exchange?.tick()
     if (await sync.wantsRun()) sync.start()
     if (await teamLoad.wantsRun()) teamLoad.start()
@@ -76,6 +81,8 @@ export function createRefresh({ store, sync, teamLoad, exchange, rankLook, leagu
 
     /** Every minute, so also soon after the PC slept, until `stop`. spec: ACC-008.S6 */
     watch(): void {
+      // Whose days were over while the app was closed goes now. spec: LOOK-004.S3
+      if (guests && !timer) ticking = guests.tidy().catch((error: unknown) => logError('app', error))
       timer ??= setInterval(() => {
         ticking = tick().catch((error: unknown) => logError('app', error))
       }, CHECK)

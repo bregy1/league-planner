@@ -282,6 +282,45 @@ it('@spec SCOUT-010.S1 SCOUT-010.S2 no own page changes with teams, after an own
   expect(await pages()).toEqual(before)
 }, 60_000)
 
+it('@spec LOOK-003.S1 SCOUT-010.S1 no page of mine, no team and no other table changes with guests, also after they are gone', async () => {
+  const { addTeams } = await arrange()
+  const teamIds = await addTeams()
+  const people = [...played.keys()]
+  /** What the area Team shows. */
+  const ofTeams = async () => {
+    const teamService = createTeamService({ store: world.store, riot: world.riotClient, sync: world.sync, teamLoad: { ...world.teamLoad, start: () => {} }, clock: { now: world.now, wait: async () => {} }, changed: () => {} } as never)
+    return JSON.parse(JSON.stringify(await Promise.all(teamIds.map((id) => teamService.getTeams(id))), (key, value: unknown) => (key === 'doneAt' ? undefined : value)))
+  }
+  const before = { pages: await pages(), teams: await ofTeams(), tables: tables(), count: await world.store.countMatches() }
+  // Somebody new, a player of a team, and somebody who was in a game of mine.
+  const guests: string[] = []
+  for (const name of ['Fill', 'Foe', 'More']) {
+    const result = await world.guests.lookUpGuest(`${name}#EUW`, 'euw1', name === 'Fill')
+    if (!result.ok) throw new Error(result.reason)
+    guests.push(result.id)
+  }
+  play([people.find(({ name }) => name === 'Fill')!], { patch: '17.1', championId: 999, startedAt: world.now() - MINUTE, minutes: 30 })
+  await load(people)
+  const now = { pages: await pages(), teams: await ofTeams(), count: await world.store.countMatches() }
+  expect(now).toEqual({ pages: before.pages, teams: before.teams, count: before.count })
+  expect(tables().match!.length).toBeGreaterThan(before.tables.match!.length)
+  expect([tables().damage_stat, tables().lane_stat]).toEqual([before.tables.damage_stat, before.tables.lane_stat])
+  await world.update()
+  expect(await pages()).toEqual(before.pages)
+
+  for (const id of guests) await world.guests.removeGuest(id)
+  expect(await pages()).toEqual(before.pages)
+  expect(await ofTeams()).toEqual(before.teams)
+  // The teams were looked at once more in the meantime, which writes these times, and ranks and mastery anew.
+  const looks = new Set(['checked_at', 'name_checked_at', 'mastery_at', 'side_listed_at', 'last_at', 'tries', 'updated_at'])
+  const rows = ({ source_state: _, ...all }: Record<string, unknown[]>) =>
+    Object.entries(all).map(([name, each]) => {
+      const isAnew = name === 'mastery' || name === 'account_rank'
+      return [name, each.map((row) => JSON.stringify(row, (key, value: unknown) => (looks.has(key) || (isAnew && key === 'id') ? undefined : value))).sort()]
+    })
+  expect(rows(tables())).toEqual(rows(before.tables))
+}, 60_000)
+
 it('@spec SCOUT-010.S3 a team player who is added in the sidebar becomes an own account with all games', async () => {
   const foe = world.riot.player('Foe')
   for (let i = 130; i > 0; i--) play([foe], { startedAt: world.now() - i * HOUR })

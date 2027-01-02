@@ -31,6 +31,7 @@ import { heldBack, learningPlan, poolMembers, poolNumbers, poolOffer, type PoolM
 import { highestPast, rankHistory } from '../core/seen'
 import { MOST_PLAYED } from '../core/strong'
 import { dayOf } from '../core/team'
+import type { GuestInfo } from '../core/guest'
 import { PUBLIC_SOURCES } from '../core/types'
 import type {
   Account,
@@ -62,6 +63,7 @@ import type {
   Scope,
 } from '../core/types'
 import type { AccountRow, Store } from '../data/store'
+import type { StoredPlayer } from '../data/teams'
 import type { DataDragon } from '../sources/dataDragon'
 import { SourceError } from '../sources/http'
 import type { Clock } from '../sources/limiter'
@@ -172,6 +174,8 @@ interface Parts {
   teamLoad?: Pick<TeamLoad, 'start' | 'stop' | 'state'>
   pastLoad: Pick<PastLoad, 'open' | 'stateOf'>
   normalLoad: Pick<NormalLoad, 'load' | 'cancel' | 'state'>
+  /** What the profile of a guest says about it. Null: this is no guest. spec: LOOK-002 */
+  guestInfo?(id: string): Promise<GuestInfo | null>
   clock: Clock
   /** There is an activation code, so the others can look for what this app cannot ask Riot for. spec: TEAM-003.S3 */
   shares?(): boolean
@@ -182,14 +186,20 @@ interface Parts {
   changed(): void
 }
 
-export function createService({ store, keys, riot, sync, dataDragon, counterLoad, laneLoad, teamLoad, pastLoad, normalLoad, clock, shares, locale, loaded, changed }: Parts) {
+export function createService({ store, keys, riot, sync, dataDragon, counterLoad, laneLoad, teamLoad, pastLoad, normalLoad, guestInfo, clock, shares, locale, loaded, changed }: Parts) {
   const shownAccounts = async () => (await store.accounts()).filter(isOwnShown)
 
-  const playerOf = async (id: string) => (await store.teams.list()).flatMap(({ players }) => players).find((player) => player.id === id)
+  /** A player of a team, or a guest, who is shown in the same way. spec: LOOK-002 */
+  async function playerOf(id: string): Promise<Pick<StoredPlayer, 'name' | 'me' | 'accounts'> | undefined> {
+    const player = (await store.teams.list()).flatMap(({ players }) => players).find((player) => player.id === id)
+    if (player) return player
+    const guest = (await store.guests.list()).find((each) => each.id === id)
+    return guest && { name: guest.accounts[0]!.name, me: false, accounts: guest.accounts }
+  }
 
   /**
-   * Whose games a page shows: the own accounts as ticked in the sidebar, or those of a player of a team, ticked as in
-   * their profile. spec: SCOUT-037.S1, SCOUT-037.S5
+   * Whose games a page shows: the own accounts as ticked in the sidebar, or those of a player of a team or a guest, ticked as
+   * in their profile. spec: SCOUT-037.S1, SCOUT-037.S5, LOOK-002
    */
   async function accountsOf(of?: ProfileChoice | null): Promise<AccountRow[]> {
     if (!of) return shownAccounts()
@@ -455,7 +465,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
       const looked = accounts.flatMap(({ notFound, checkedAt }) => (notFound ? [] : [checkedAt]))
       const lookedAt = looked.length > 0 && looked.every((at) => at !== null) ? Math.min(...looked) : null
       const ours = (await store.teams.list()).some(({ kind, players }) => kind === 'own' && players.some(({ id }) => id === playerId))
-      return { name: player.name, me: player.me, ours, accounts: accounts.map(toAccount), lookedAt }
+      return { name: player.name, me: player.me, ours, guest: (await guestInfo?.(playerId)) ?? null, accounts: accounts.map(toAccount), lookedAt }
     },
 
     /** spec: STAT-016 to STAT-019, STAT-022 */

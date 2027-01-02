@@ -711,6 +711,7 @@
   "status.fetching.own": "Lädt eigene Spiele",
   "status.fetching.team": "Lädt Team {{name}}",
   "status.fetching.ownTeam": "Lädt unser Team",
+  "status.fetching.guest": "Lädt Gast {{name}}",
   "status.fetching.shared": "Tauscht mit den anderen aus",
   "status.fetching.others": "Lädt für die anderen",
   "status.fetching.public": "Lädt öffentliche Zahlen",

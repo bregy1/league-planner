@@ -232,12 +232,15 @@ export function createTeamService({ store, riot, sync, teamLoad, counterLoad, cl
       const inTeam = (await store.teams.list()).some(({ players }) =>
         players.some(({ accounts }) => accounts.some(({ id }) => id === accountId)),
       )
+      const ofGuest = (await store.guests.list()).some(({ accounts }) => accounts.some(({ id }) => id === accountId))
       const row = (await store.allAccounts()).find(({ id }) => id === accountId)
-      if (!row || !(inTeam || isOwnShown(row))) throw new Error('Unknown account')
+      if (!row || !(inTeam || ofGuest || isOwnShown(row))) throw new Error('Unknown account')
       const found = await lookUp(row.region, input)
       if ('ok' in found) return found
       // spec: SCOUT-005.S3
       if (await store.teams.holds(row.id, found, row.region)) return { ok: false, reason: 'existed' }
+      // One of the own accounts is no guest, and an account belongs to one guest only. spec: LOOK-001.S3, LOOK-001.S5
+      if (ofGuest && (await store.guests.holds(row.id, found, row.region))) return { ok: false, reason: 'existed' }
       // An own account is corrected like from the sidebar.
       if (isOwnShown(row)) return reconnect(accountId, input)
       const corrected = await whileStill(teamLoad, () => store.teams.correct(row.id, found, row.region, clock.now()))

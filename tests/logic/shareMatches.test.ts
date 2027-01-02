@@ -486,3 +486,49 @@ it('@spec TEAM-004.S2 two matches that two of us played together are one, and bo
   expect((await loader.overview()).games).toBe(4)
   expect(await count('match_account')).toBe(4)
 })
+
+it('@spec LOOK-003.S4 nothing about a guest reaches the others: no name, no list, no game and no wish', async () => {
+  const [rowan, fern, ash] = ['Rowan', 'Fern', 'Ash'].map((name) => loader.riot.player(name, 'EUW', 'euw1', { tier: 'GOLD', rank: 'II', leaguePoints: 45 })) as [FakePlayer, FakePlayer, FakePlayer]
+  play([rowan], 2)
+  play([ash], 1)
+  const [theirs] = play([fern], 3)
+  const [both] = play([rowan, fern], 1)
+  await setUp('Myself', 'Pico')
+  await join(loader, 'Myself')
+  await join(friend, 'Pico')
+  await loader.add('Rowan#EUW')
+  const player = { id: null, name: 'Ash', me: false, role: null, substitute: false, riotIds: ['Ash#EUW'] }
+  await loader.store.teams.save({ id: null, kind: 'enemy', name: 'Owls', region: 'euw1', players: [player] }, loader.now())
+  loader.teamLoad.start()
+  await loader.idle()
+  await exchange(loader)
+  const everything = async () => {
+    const tables = await neon.owner<{ name: string }>(`select table_name as name from information_schema.tables where table_schema = 'ltp' and table_type = 'BASE TABLE' order by 1`)
+    const rows = []
+    for (const { name } of tables) rows.push([name, await neon.owner(`select * from ltp."${name}" order by 1, 2`)])
+    return rows as [string, Record<string, unknown>[]][]
+  }
+  const size = async () => Object.fromEntries((await everything()).map(([name, rows]) => [name, rows.length]))
+  const before = await size()
+
+  const looked = await loader.guests.lookUpGuest('Fern#EUW', 'euw1', true)
+  if (!looked.ok) throw new Error(looked.reason)
+  await loader.guests.loadGuestGold(looked.id, true)
+  await loader.idle()
+  expect(await loader.store.games((await loader.store.guests.list())[0]!.accounts.map(({ id }) => id))).toHaveLength(4)
+  await pass(20 * MINUTE)
+  await exchange(loader)
+  await exchange(friend)
+  expect(await size()).toEqual(before)
+  const said = JSON.stringify(await everything())
+  expect(said).not.toContain('Fern')
+  expect(said).not.toContain(theirs)
+  expect(said).toContain(both)
+
+  // Without a key nobody else is asked for a guest.
+  expect(await friend.guests.lookUpGuest('Fern#EUW', 'euw1', false)).toEqual({ ok: false, reason: 'rejected' })
+  await friend.idle()
+  await exchange(friend)
+  expect(JSON.stringify(await everything())).not.toContain('Fern')
+  expect(await count('account')).toBe(before.account)
+})

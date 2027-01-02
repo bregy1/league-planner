@@ -160,7 +160,7 @@ export const match = sqliteTable('match', {
   seconds: integer('seconds').notNull(),
   patch: text('patch').notNull(),
   outcome: text('outcome').$type<Outcome>().notNull(),
-  /** spec: DRAFT-016 — its damage is in `damage_stat`, or there is none to read. */
+  /** spec: DRAFT-016 — its damage is in `damage_stat`, or there is none to read. False for good while only a guest has it (A-489). */
   damageCounted: yesNo('damage_counted').default(false),
   /** spec: SCOUT-042 — the same for its lanes in `lane_stat`. */
   laneCounted: yesNo('lane_counted').default(false),
@@ -202,6 +202,47 @@ export const matchPlayer = sqliteTable(
     index('match_player_champion').on(t.championId),
   ],
 )
+
+/** Somebody whose games are looked at, and who is in no team. They count in nothing of the player's. spec: LOOK */
+export const guest = sqliteTable('guest', {
+  ...base,
+  /** Stays until the player deletes it. spec: LOOK-004 */
+  kept: yesNo('kept'),
+  createdAt: integer('created_at').notNull(),
+  openedAt: integer('opened_at').notNull(),
+  /** The days until it goes begin here: with the last time it was opened, or with the choice that it goes by itself. */
+  countsFrom: integer('counts_from').notNull(),
+  /** The player asked for a new look. */
+  renewedAt: integer('renewed_at'),
+  /** The gold at 15 minutes of its games is wanted. spec: LOOK-002.S4 */
+  courses: yesNo('courses').default(false),
+})
+
+/** An account belongs to one guest at most. spec: LOOK-006 */
+export const guestAccount = sqliteTable(
+  'guest_account',
+  {
+    ...base,
+    guestId: text('guest_id')
+      .notNull()
+      .references(() => guest.id),
+    accountId: text('account_id')
+      .notNull()
+      .unique()
+      .references(() => account.id),
+    position: integer('position').notNull(),
+  },
+  (t) => [index('guest_account_guest').on(t.guestId)],
+)
+
+/** Who was deleted by itself, until the player has closed the line about it. spec: LOOK-004.S3 */
+export const goneGuest = sqliteTable('gone_guest', {
+  ...base,
+  name: text('name').notNull(),
+  tag: text('tag').notNull(),
+  region: text('region').$type<RegionId>().notNull(),
+  goneAt: integer('gone_at').notNull(),
+})
 
 /** Riot's complete answer, compressed. In a table of its own, so that the statistics stay fast. */
 export const matchRaw = sqliteTable('match_raw', {

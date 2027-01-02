@@ -33,9 +33,10 @@ export function FetchingSign({ shown, locale }: { shown: Fetching; locale: strin
   let text: string
   let more: string | undefined
   if (shown.kind === 'own') text = t('status.fetching.own')
-  else if (shown.kind === 'team' || shown.kind === 'others') {
+  else if (shown.kind === 'team' || shown.kind === 'others' || shown.kind === 'guest') {
     // spec: TEAM-006.S4
     if (shown.kind === 'others') text = t('status.fetching.others')
+    else if (shown.kind === 'guest') text = t('status.fetching.guest', { name: shown.name })
     else text = shown.name ? t('status.fetching.team', { name: shown.name }) : t('status.fetching.ownTeam')
     const { progress } = shown
     // Before the lists of matches are there, nothing is open.

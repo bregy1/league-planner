@@ -44,7 +44,7 @@ import { createWriters } from './writers'
 import { createFetching, watchGameData } from './fetching'
 import { createFixtures, type FixtureService } from './fixtures'
 import { createPreparation, type PreparationService } from './preparation'
-import { askInputs, chatInputs, counterInputs, entryInputs, feedbackInputs, filters, fixtureInputs, labelInputs, leagueInputs, linkInputs, liveInputs, ownAiInputs, poolInputs, preparationInputs, sharingInputs, strengthInputs, synergyInputs, teamInputs, profileInputs, tournamentInputs } from './inputs'
+import { askInputs, chatInputs, counterInputs, entryInputs, feedbackInputs, filters, fixtureInputs, guestInputs, labelInputs, leagueInputs, linkInputs, liveInputs, ownAiInputs, poolInputs, preparationInputs, sharingInputs, strengthInputs, synergyInputs, teamInputs, profileInputs, tournamentInputs } from './inputs'
 import { createCodeStore } from './codeStore'
 import { createKeyStore, type Cipher } from './keyStore'
 import { createKitLoad } from './kitLoad'
@@ -67,6 +67,7 @@ import { createPictures, type PictureKind } from './pictures'
 import { createModes, type ModesService } from './modes'
 import { createReality, type RealityService } from './reality'
 import { createLiveGame, type LiveGameService } from './liveGame'
+import { createGuests, type GuestService } from './guests'
 import { createShareEntries, type EntryService } from './shareEntries'
 import { createShareMatches } from './shareMatches'
 import { createShareRequests, type ShareRequests } from './shareRequests'
@@ -198,7 +199,7 @@ const ENTERS = new Set<keyof Api>([
 ])
 
 /** What the screens can ask of the core. */
-type Core = Service & Omit<SharingService, 'sharing' | 'glance'> & EntryService & StrengthService & GapService & TeamService & ComparisonService & FixtureService & Omit<Leagues, 'take' | 'sideOf'> & { getLeagueStatus: LeagueLooker['getLeagueStatus']; lookAtLeague: LeagueLooker['update'] } & PreparationService & RealityService & ModesService & Omit<LiveGameService, 'tickLive' | 'idleLive' | 'stopLive'> & LabelService & SynergyService & AskService & ChatService & FeedbackService & { feedbackText(): Promise<string> } & TournamentService & Pick<ResultLoad, 'getResults' | 'lookNow'> & { answerForOthers: ShareRequests['answer']; exchangeNow(): Promise<void>; entered(): void; comesToFront(): void; showing(...page: Parameters<Api['showing']>): Promise<void>; writeMatch: ShortLook['write']; counts(): Promise<Stored>; sharing(): Sharing | null; fetching(): Promise<Fetching | null> }
+type Core = Service & Omit<SharingService, 'sharing' | 'glance'> & EntryService & StrengthService & GapService & TeamService & ComparisonService & FixtureService & Omit<Leagues, 'take' | 'sideOf'> & { getLeagueStatus: LeagueLooker['getLeagueStatus']; lookAtLeague: LeagueLooker['update'] } & PreparationService & RealityService & ModesService & GuestService & Omit<LiveGameService, 'tickLive' | 'idleLive' | 'stopLive'> & LabelService & SynergyService & AskService & ChatService & FeedbackService & { feedbackText(): Promise<string> } & TournamentService & Pick<ResultLoad, 'getResults' | 'lookNow'> & { answerForOthers: ShareRequests['answer']; exchangeNow(): Promise<void>; entered(): void; comesToFront(): void; showing(...page: Parameters<Api['showing']>): Promise<void>; writeMatch: ShortLook['write']; counts(): Promise<Stored>; sharing(): Sharing | null; fetching(): Promise<Fetching | null> }
 
 /** Everything that works with the data in one folder. */
 interface OpenData {
@@ -313,7 +314,10 @@ function start() {
     const patchOver = (patch: string) => keepPairs(store, KITS, patch, clock.now())
     const counterLoad = createCounterLoad({ store, opgg, lolalytics, clock, wanted, gaps, partners, patchOver, changed: changedOften })
     // Started after each own update, and it waits while one runs. spec: SCOUT-006
+    let counting: NodeJS.Timeout | undefined
+    let gaveUpCounting = false
     const finished = () => {
+      countDamage()
       counterLoad.start()
       kitLoad.start()
       laneLoad.start()
@@ -336,6 +340,7 @@ function start() {
       changedOften()
       // At the end of a load the own team may have other champions than before (CNTR-001).
       if (teamLoad.isRunning()) return
+      countDamage()
       counterLoad.start()
       normalLoad.start()
       killLoad.start()
@@ -352,7 +357,9 @@ function start() {
     const withoutKey = () => {
       if (!riot.canAsk()) finished()
     }
-    const own = createService({ store, keys, riot, sync, dataDragon: gameData, counterLoad, laneLoad, teamLoad, pastLoad, normalLoad, clock, shares, locale: () => app.getSystemLocale(), loaded, changed })
+    // spec: LOOK
+    const { infoOf, noteOpened, tidy, ...guests } = createGuests({ store, riot, teamLoad, clock, changed })
+    const own = createService({ store, keys, riot, sync, dataDragon: gameData, counterLoad, laneLoad, teamLoad, pastLoad, normalLoad, guestInfo: infoOf, clock, shares, locale: () => app.getSystemLocale(), loaded, changed })
     const reconnect = own.reconnectAccount
     // spec: TEAM-001
     const sharing = createSharing({ store, codes, connect: sharedUrl ? connectTest(sharedUrl, net.fetch) : connectNeon, clock, version: app.getVersion(), adopt: own.adoptAccounts, changed })
@@ -410,7 +417,7 @@ function start() {
     const { stopChats, isChatWriting, answerInChat, ...chats } = createChats({ store, data: askData, service: own, strengths, ai, clock, changed })
     const feedback = createFeedback({ store, clock, version: app.getVersion(), sharing, answers: [answerInChat, answerOnFacts], hasNews: () => exchange.hasNews(), changed })
     const rankLook = createRankLook({ store, riot, sync, clock, changed })
-    const refresh = createRefresh({ store, sync, teamLoad, exchange, rankLook, leagueLook, clock })
+    const refresh = createRefresh({ store, sync, teamLoad, guests: { noteOpened, tidy }, exchange, rankLook, leagueLook, clock })
     const showing: Core['showing'] = async (teamIds, playerIds, open) => {
       shortLook.opens(open)
       if (open?.kind === 'match') await matches.noteOpened(open.id)
@@ -452,10 +459,12 @@ function start() {
       const now = sharing.sharing()
       return now && { ...now, progress: shareMatches.progress(), waitsSince: requests.ownWaitsSince(), forOthers: requests.page() }
     }
-    const service = { fetching, ...own, update, ...sharing, sharing: howSharing, answerForOthers: requests.answer, enterCode, exchangeNow, ...entries, entered: shortLook.entered, comesToFront, showing, writeMatch: shortLook.write, ...strengths, ...createGaps({ store, counterLoad, select: own.select, clock, shipped: KITS }), ...teams, ...matches, ...pages, getLeagueStatus, lookAtLeague, ...createPreparation({ store, clock }), ...reality, ...createModes({ store, clock, loading: normalLoad.state, shipped: KITS }), ...liveGame, ...labels, ...ask, ...chats, ...feedback, ...createSynergies({ store, counterLoad, teamLoad, clock, shipped: KITS }), ...createTournament({ store, riot, minuteLoad, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
+    const service = { fetching, ...own, update, ...sharing, sharing: howSharing, answerForOthers: requests.answer, enterCode, exchangeNow, ...entries, entered: shortLook.entered, comesToFront, showing, writeMatch: shortLook.write, ...strengths, ...createGaps({ store, counterLoad, select: own.select, clock, shipped: KITS }), ...teams, ...matches, ...pages, getLeagueStatus, lookAtLeague, ...createPreparation({ store, clock }), ...reality, ...createModes({ store, clock, loading: normalLoad.state, shipped: KITS }), ...liveGame, ...guests, ...labels, ...ask, ...chats, ...feedback, ...createSynergies({ store, counterLoad, teamLoad, clock, shipped: KITS }), ...createTournament({ store, riot, minuteLoad, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
     // spec: DRAFT-016 — the damage of the matches that were stored before is counted in small steps, so that nothing waits.
-    let counting: NodeJS.Timeout | undefined
+    // And those of a guest who has become an own account or a player of a team. spec: LOOK-003.S3
     function countDamage(failedBefore = false): void {
+      clearTimeout(counting)
+      if (gaveUpCounting) return
       counting = setTimeout(() => {
         store
           .countDamage(DAMAGE_STEP, clock.now(), (error) => logError('data', error))
@@ -470,6 +479,7 @@ function start() {
             if (data?.service !== service) return
             // A step is tried once more. spec: SCOUT-042.S6
             if (!failedBefore) return countDamage(true)
+            gaveUpCounting = true
             store.lanesGivenUp()
             changed()
           })
@@ -884,6 +894,15 @@ function start() {
   handleData('stopKills', strengthInputs.ofPage, (service, ...input) => service.stopKills(...input))
   handleData('getTeamStrengths', strengthInputs.getTeamStrengths, (service, ...input) => service.getTeamStrengths(...input))
   handleData('getChampion', z.tuple([filters, positive, opponents, positive, profileInputs.of]), (service, ...input) => service.getChampion(...input))
+  handleData('getGuests', nothing, (service) => service.getGuests())
+  handleData('lookUpGuest', guestInputs.lookUp, (service, ...input) => service.lookUpGuest(...input))
+  handleData('addGuestAccount', guestInputs.addAccount, (service, ...input) => service.addGuestAccount(...input))
+  handleData('removeGuestAccount', guestInputs.removeAccount, (service, ...input) => service.removeGuestAccount(...input))
+  handleData('keepGuest', guestInputs.choice, (service, ...input) => service.keepGuest(...input))
+  handleData('removeGuest', guestInputs.guest, (service, guest) => service.removeGuest(guest))
+  handleData('updateGuests', nothing, (service) => service.updateGuests())
+  handleData('loadGuestGold', guestInputs.choice, (service, ...input) => service.loadGuestGold(...input))
+  handleData('closeGone', nothing, (service) => service.closeGone())
   handleData('getProfile', profileInputs.getProfile, (service, ...input) => service.getProfile(...input))
   handleData('getPool', nothing, (service) => service.getPool())
   handleData('getGaps', poolInputs.getGaps, (service, role) => service.getGaps(role))
