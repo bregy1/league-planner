@@ -55,7 +55,7 @@ it('@spec IMP-008.S1 IMP-008.S2 IMP-008.S6 IMP-008.S10 makes the next match with
   expect((await world.fixtures.getFixtures()).fresh).toEqual([fixture!.id])
   await world.fixtures.noteOpened(fixture!.id)
   expect((await world.fixtures.getFixtures()).fresh).toEqual([])
-  expect(await status()).toEqual({ team: 'gletscher', lookedAt: world.now(), isLooking: false, off: false, problem: null })
+  expect(await status()).toEqual({ team: 'gletscher', lookedAt: world.now(), isLooking: false, off: false, problem: null, nextAt: world.now() + 10 * MINUTE })
 })
 
 it('@spec IMP-008.S3 IMP-008.S8 finds the team and the match that were entered by hand, and adds who is missing', async () => {
@@ -189,6 +189,87 @@ it('@spec IMP-009.S4 keeps everything without a connection or with a page of ano
   world.pass(DAY)
   await tick()
   expect(await status()).toMatchObject({ problem: null, lookedAt: world.now() })
+})
+
+it('@spec IMP-009.S8 asks once more after an hour without an answer, and then once a day', async () => {
+  await ownWithLink()
+  atLeague([next()])
+  const rounds = async (hours: number) => {
+    world.sources.alpineRequests.length = 0
+    for (let hour = 0; hour < hours; hour++) {
+      world.pass(HOUR)
+      await tick()
+    }
+    return asked().filter((path) => path === '/team/gletscher').length
+  }
+  world.sources.alpineFault = (path) => (path.startsWith('/team/') ? { status: 503 } : undefined)
+  await tick()
+  expect(await status()).toMatchObject({ problem: 'server', off: false, lookedAt: null })
+  expect(await rounds(1)).toBe(1)
+  expect(await rounds(23)).toBe(0)
+  expect(await rounds(48)).toBe(2)
+  world.sources.alpineFault = undefined
+  expect(await rounds(24)).toBe(1)
+  expect(await status()).toMatchObject({ problem: null })
+  expect(await fixtures()).toHaveLength(1)
+})
+
+it('@spec IMP-009.S8 a link that leads nowhere is asked about once a day, and another one at once', async () => {
+  const id = await enter('own', WE.name, US, { pages: { alpine: 'gletsher' } })
+  atLeague([next()])
+  await tick()
+  const wrong = ['/robots.txt', '/team/gletsher']
+  expect([asked(), await status()]).toEqual([wrong, expect.objectContaining({ problem: 'notFound', off: false, lookedAt: world.now(), nextAt: world.now() + 10 * MINUTE })])
+  world.pass(23 * HOUR)
+  await tick()
+  expect(asked()).toEqual(wrong)
+  const own = (await world.store.teams.list()).find((team) => team.kind === 'own')!
+  await world.store.teams.save({ id, kind: 'own', name: own.name, region: 'euw1', players: own.players.map(({ id, name }, i) => ({ ...player(US[i]!), id, name })), pages: { alpine: WE.slug } }, world.now())
+  expect(await status()).toMatchObject({ problem: null, lookedAt: null })
+  await tick()
+  expect(asked().slice(2)).toEqual(['/robots.txt', '/team/gletscher', alpineMatchPath(ID)])
+  expect(await status()).toMatchObject({ problem: null, lookedAt: world.now() })
+})
+
+it('@spec IMP-009.S3 a refusal counts for every link', async () => {
+  const id = await ownWithLink()
+  atLeague([next()])
+  world.sources.alpineFault = () => ({ status: 429 })
+  await tick()
+  world.sources.alpineFault = undefined
+  const own = (await world.store.teams.list()).find((team) => team.kind === 'own')!
+  await world.store.teams.save({ id, kind: 'own', name: own.name, region: 'euw1', players: own.players.map(({ id, name }, i) => ({ ...player(US[i]!), id, name })), pages: { alpine: THEY.slug } }, world.now())
+  await tick()
+  await update()
+  expect([asked(), (await status())!.off]).toEqual([['/robots.txt'], true])
+})
+
+it('@spec IMP-009.S4 a fault of this app does not ask the league again with every minute', async () => {
+  await ownWithLink()
+  atLeague([next()])
+  const { list } = world.store.fixtures
+  world.store.fixtures.list = async () => { throw new TypeError('ours') }
+  await tick()
+  const count = asked().length
+  expect(count).toBe(3)
+  expect(await status()).toMatchObject({ problem: 'unexpected' })
+  world.pass(MINUTE)
+  await tick()
+  world.store.fixtures.list = list
+  world.pass(HOUR)
+  await tick()
+  expect(asked()).toHaveLength(count)
+})
+
+it('@spec IMP-008.S8 a match that was played already is not the next one', async () => {
+  await ownWithLink()
+  const teamId = await enter('enemy', THEY.name, THEM)
+  const saved = await world.fixtures.saveFixture({ id: null, teamId, date: '2027-01-09', league: 'alpine', withDraft: true, fearless: true })
+  const [first] = await fixtures()
+  await world.fixtures.saveGame(first!.id, { ...first!.games[0]!, result: 'won' })
+  atLeague([next()])
+  await tick()
+  expect((await fixtures()).map(({ id, date, page }) => [id, date, page?.id])).toEqual(expect.arrayContaining([[(saved as { id: string }).id, '2027-01-09', undefined], [`alpine-${ID}`, '2027-01-16', `alpine-${ID}`]]))
 })
 
 it('@spec IMP-009.S5 NFR-PRIV-001.S3 asks nothing without a link, and keeps the matches once it is gone', async () => {

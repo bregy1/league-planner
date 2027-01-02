@@ -162,6 +162,16 @@ export function withPage(draft: Draft, page: PageOfTeam, mine: string[]): Draft 
     },
   }
 }
+/**
+ * Whether this is the page of another team than the one in the form: it has another number there, or, as long as none is known,
+ * nobody in common and another name. `mine`: the accounts of the sidebar. spec: IMP-001.S8
+ */
+export function isOtherTeam({ name, pages, players }: Draft, page: PageOfTeam, mine: string[]): boolean {
+  if (pages?.prime !== undefined && page.key !== null) return pages.prime !== page.key
+  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+  const here = players.flatMap(({ me, riotIds }) => (me ? [...riotIds, ...mine] : riotIds))
+  return here.length > 0 && !same(name, page.name) && !here.some((riotId) => page.members.some((each) => each.riotId !== null && same(each.riotId, riotId)))
+}
 /** spec: IMP-001.S2 */
 export const withoutGone = (draft: Draft): Draft => ({ ...draft, players: draft.players.filter(({ mark }) => mark !== 'gone') })
 

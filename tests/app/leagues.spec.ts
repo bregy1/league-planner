@@ -43,7 +43,7 @@ const toList = async (page: Page) => {
   await expect(newMatch(page)).toBeVisible()
 }
 
-test('@spec IMP-001.S1 IMP-001.S2 IMP-001.S3 IMP-006.S4 IMP-007.S1 IMP-007.S2 the page of a team fills the form, and later brings it up to date', async () => {
+test('@spec IMP-001.S1 IMP-001.S2 IMP-001.S3 IMP-001.S8 IMP-006.S4 IMP-007.S1 IMP-007.S2 IMP-007.S4 the page of a team fills the form, and later brings it up to date', async () => {
   const { app, page, stop } = await withSeed(async () => {})
   try {
     await openTeamPage(page, 'Teams')
@@ -53,6 +53,11 @@ test('@spec IMP-001.S1 IMP-001.S2 IMP-001.S3 IMP-006.S4 IMP-007.S1 IMP-007.S2 th
     await pastePage(field, '<p>Cookies and weather</p>'.repeat(80))
     await expect(form.locator('.teams-page')).toContainText('Ctrl+A')
     await expect(field).toHaveValue('')
+    // A profile of the same site, with the accounts of whoever copied it.
+    await pastePage(field, `<a href="https://www.primeleague.gg/users/9">Me</a><p>Somebody#EUW</p>${'<p>About me and my tickets</p>'.repeat(50)}`)
+    await expect(form.locator('.teams-page')).toContainText(say('league.nothing'))
+    await expect(field).toHaveValue('')
+    await expect(form.locator('.teams-entry tbody tr')).toHaveCount(0)
     const seven = [...people('Granitkopf#EUW', 'Lawine#EUW', 'Quarz#EUW', 'Firn#EUW', 'Nebelhorn#EUW', 'Mürmel Tier#1234'), { name: 'Wiesel', riotId: null }]
     await pastePage(field, primeTeamPage({ number: 502, name: 'Alpenfalken', members: seven }))
     await expect(form.getByLabel(say('teams.form.name'))).toHaveValue('Alpenfalken')
@@ -73,6 +78,10 @@ test('@spec IMP-001.S1 IMP-001.S2 IMP-001.S3 IMP-006.S4 IMP-007.S1 IMP-007.S2 th
     await expect(change.locator('.teams-entry tbody tr')).toHaveCount(7)
     await expect(change.locator('.freshTag')).toHaveCount(1)
     await expect(change.locator('.teams-page')).toContainText('Mürmel Tier')
+    await pastePage(pasteField(change), primeTeamPage({ number: 503, name: 'Bergwoelfe', members: people('Fossil#EUW') }))
+    await expect(change.locator('.teams-page')).toContainText(say('teams.page.other', { name: 'Bergwoelfe' }))
+    await shoot(app, page, 'team-other')
+    await expect(change.locator('.teams-entry tbody tr')).toHaveCount(7)
     await shoot(app, page, 'team-again')
     await change.getByRole('button', { name: say('teams.page.gone.remove') }).click()
     await expect(change.locator('.teams-entry tbody tr')).toHaveCount(6)

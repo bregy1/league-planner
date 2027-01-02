@@ -142,8 +142,9 @@ export function TeamForm({ draft, first, onDraft, stored, opened, onPage, onSave
       void onPage(team).then((wrong) => setPageProblem(wrong === null ? null : { how: false, text: wrong }))
       return true
     }
-    // Everything else is a list of Riot IDs or a link, as long as there is one in it.
-    const isPage = match !== null || isSource(text) || ((isLeague || text.length > LONG) && readRiotIds(text).riotIds.length === 0)
+    // Everything else is a list of Riot IDs or a link, as long as there is one in it. A whole page of the league never is: it also
+    // says who copied it. spec: IMP-006
+    const isPage = match !== null || isSource(text) || (isLeague && text.length > LONG) || ((isLeague || text.length > LONG) && readRiotIds(text).riotIds.length === 0)
     if (!isPage) return false
     setPageProblem(match ? { how: false, text: t('league.isMatch') } : isLeague ? { how: false, text: t('league.nothing') } : { how: true })
     return true
@@ -325,7 +326,7 @@ export function TeamForm({ draft, first, onDraft, stored, opened, onPage, onSave
           </div>
           <div className="teams-page" role="status">
             {pageProblem && <p className="error">{pageProblem.how ? <HowToCopy page="team" /> : pageProblem.text}</p>}
-            {page && !pageProblem && (
+            {page && (
               <>
                 <p>
                   {page.added + page.known + page.over.length === 0

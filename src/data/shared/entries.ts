@@ -55,7 +55,7 @@ const FORMS: { [Kind in EntryKind]: z.ZodType<EntryValues[Kind]> } = {
   ownLabel: z.object({ name: z.string().min(1).max(NAME_LENGTH), meaning: z.string().max(MEANING_LENGTH), deleted: z.boolean() }),
   label: z.object({ value: z.enum(['yes', 'no', 'none']) }),
   rule: z.object({ they: labels, we: labels, deleted: z.boolean() }),
-  check: z.object({ off: z.boolean(), at: time.optional(), team: teamPagesForm.shape.alpine }),
+  check: z.object({ off: z.boolean(), missing: z.boolean().optional(), at: time.optional(), team: teamPagesForm.shape.alpine }),
   live: z.object({ match: id }),
 }
 /** The keys that are more than an ID. */

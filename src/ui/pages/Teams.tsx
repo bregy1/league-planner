@@ -13,7 +13,7 @@ import { pictureAttempt } from '../PageBar'
 import { PageName } from '../PageName'
 import { stays } from '../stays'
 import { comparedWith, profileOf, strengthsOf, type TeamProps } from '../teams'
-import { draftOf, editingOf, isChanged, newDraft, useEditing, withPage, type Draft } from '../teams/draft'
+import { draftOf, editingOf, isChanged, isOtherTeam, newDraft, useEditing, withPage, type Draft } from '../teams/draft'
 import { OpenTeam } from '../teams/OpenTeam'
 import { ownName } from '../teams/ownName'
 import { loadedPlayers, waitOf } from '../teams/progress'
@@ -97,8 +97,7 @@ function AllTeams({ accounts, status, sync, locale, view, onView, onPage, asked,
       enter(draft, withPage(draft, page, mine))
       return null
     }
-    const other = now.pages?.prime
-    if (other !== undefined && page.key !== null && other !== page.key) return t('teams.page.other', { name: page.name })
+    if (isOtherTeam(now, page, mine)) return t('teams.page.other', { name: page.name })
     setEditing({ ...editing!, now: withPage(now, page, mine) })
     return null
   }

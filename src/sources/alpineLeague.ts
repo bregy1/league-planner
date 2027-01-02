@@ -1,6 +1,7 @@
 // The public pages of the Alpine League: the one of our team, and those of its coming matches. spec: IMP-008, IMP-009, ADR-0016
 import { textOf, withoutScripts, type PageMatch, type PageTeam } from '../core/leaguePage'
 import { readRiotIds } from '../core/riotIds'
+import type { Problem } from '../core/types'
 import { getText, SourceError, type Fetch, type Request } from './http'
 import type { Turn } from './limiter'
 
@@ -19,17 +20,17 @@ export interface ListedMatch {
 }
 
 export function createAlpineLeague(fetch: Fetch, program: string, turn: Turn, baseUrl = ALPINE_URL) {
-  const page = (path: string, { signal }: Request) =>
+  const page = (path: string, { signal }: Request, moved: Problem = 'notFound') =>
     turn(async () => {
-      const request = { headers: { 'user-agent': program }, moved: 'notFound' as const, ...(signal && { signal }) }
+      const request = { headers: { 'user-agent': program }, moved, ...(signal && { signal }) }
       return (await getText(fetch, `${baseUrl}${path}`, request)).body
     }, signal)
 
   return {
-    /** Whether the site leaves this page to programs. Without a file of rules it does. spec: IMP-009.S3 */
+    /** Whether the site leaves this page to programs. Without a file of rules it does, but not when the rules stand somewhere else now. spec: IMP-009.S3 */
     async rules(request: Request = {}): Promise<(path: string) => boolean> {
       try {
-        const rules = await page('/robots.txt', request)
+        const rules = await page('/robots.txt', request, 'rejected')
         return (path) => mayRead(rules, path)
       } catch (error) {
         if (error instanceof SourceError && error.problem === 'notFound') return () => true

@@ -22,6 +22,7 @@ Two leagues, two ways. The **Alpine League** is read by the app itself. From the
   - **S5** Given more members than a team can have (A-81), then the first ones are taken and the others are named.
   - **S6** Given Riot IDs with spaces or umlauts, then they are taken as they stand on the page.
   - **S7** Given a new member who is a second account of somebody in the team, or a name that changed, then the player has two entries until somebody puts them together; nobody is joined by guessing.
+  - **S8** Given the form of one team and the page of another, known by its number, or, as long as the form has no number, by a name and players that have nothing in common, then the form stays as it is and says whose page it is.
 - **Depends on:** SCOUT-001, IMP-006
 
 ### IMP-002 A match from a pasted page
@@ -36,7 +37,7 @@ Two leagues, two ways. The **Alpine League** is read by the app itself. From the
   - **S5** Given nothing says which of both teams is ours, neither number, accounts nor name, then the form asks once, and remembers it.
   - **S6** Given a match that has been played, then its results and picks come from Riot as always (MATCH-009).
   - **S7** Given the form waits for the page of the team (S3), when that page is pasted into the same field, then the enemy is created with all its members together with the match.
-  - **S8** Given a match without a page, entered by hand, against the same team in the same league and at most 14 days away from the date on the page, then it is that match.
+  - **S8** Given a match without a page, entered by hand, against the same team in the same league and at most 14 days away from the date on the page, then it is that match; one that was played on another day is not.
 - **Depends on:** MATCH-001, IMP-001, IMP-004
 
 ### IMP-003 The time of a match
@@ -93,6 +94,7 @@ Two leagues, two ways. The **Alpine League** is read by the app itself. From the
   - **S1** Given any other text, then the field says how to copy the page, in two steps.
   - **S2** Given a page of the right site without players, because the league changed it, then what was found is offered, and the field says what is missing and that an OP.GG link works as well (SCOUT-002).
   - **S3** Given the page in German or in English, then both are read.
+  - **S4** Given another whole page of the league, such as a profile, then nothing of it is taken, not even the Riot IDs that stand on it: they can be those of whoever copied it.
 
 ### IMP-008 Our matches in the Alpine League
 - **Status:** approved · **Priority:** later · **Since:** —
@@ -106,7 +108,7 @@ Two leagues, two ways. The **Alpine League** is read by the app itself. From the
   - **S5** Given a match from there that somebody deleted, then it does not come back.
   - **S6** Given no Riot key, then the match and the team are created all the same.
   - **S7** Given a match without an opponent yet, then it is created as soon as the page names one.
-  - **S8** Given a match entered by hand against the same team in the same league, at most 14 days away, then it is that match, and no second one is created.
+  - **S8** Given a match entered by hand against the same team in the same league, at most 14 days away, then it is that match, and no second one is created; one that was played on another day is not.
   - **S9** Given two apps that find the same match at the same time, then there is one match, not two.
   - **S10** Given the match was opened once on this PC, then its mark "New" is gone.
 - **Depends on:** MATCH-001, SCOUT-001, SCOUT-002
@@ -118,11 +120,12 @@ Two leagues, two ways. The **Alpine League** is read by the app itself. From the
 - **Scenarios:**
   - **S1** Given one of us looked today, then the apps of the others take that result and ask nothing (TEAM-007).
   - **S2** Given several pages, then they are asked one after the other with two seconds between them.
-  - **S3** Given the league refuses, or its `robots.txt` shuts these pages for programs, then it is not asked for a day by any of our apps, also not with "Update", and the page says so.
+  - **S3** Given the league refuses, or its `robots.txt` shuts these pages for programs, then it is not asked for a day by any of our apps, also not with "Update" or another link, and the page says so. A `robots.txt` that has moved elsewhere counts as shut.
   - **S4** Given no connection or an unknown form of the page, then everything stays as it was, the page says since when, and matches can be entered by hand.
   - **S5** Given the link is removed, then nothing is asked any more, and the matches stay.
   - **S6** Given the last look is less than ten minutes old, when "Update" is pressed, then the league is not asked again.
   - **S7** Given somebody else writes a match right now (TEAM-008), then the look changes nothing in it, and the next one does.
+  - **S8** Given the site does not answer, then it is asked once more an hour later, and after that once a day until it does. Given it does not know our team, then a day later, and with another link at once.
 
 ### IMP-010 What was typed stays
 - **Status:** approved · **Priority:** later · **Since:** —
@@ -130,7 +133,7 @@ Two leagues, two ways. The **Alpine League** is read by the app itself. From the
 - **Rationale:** As for the results from Riot (MATCH-010): an entry that changes by itself costs the trust in all others.
 - **Scenarios:**
   - **S1** Given a date that came from the page and is another one there now, then it changes by itself, and the match says "Moved from 16 to 18 January".
-  - **S2** Given a date entered by hand, then the match says what the league has, with "Take over" and "Keep".
+  - **S2** Given a date entered by hand, then the match says what the league has, with "Take over" and "Keep". The same when the date was entered in an app of an older version, which knows no time: then the time of day stays.
   - **S3** Given "Keep", then it is not asked again until the page says something new.
   - **S4** Given a draft, notes or results of this match, then they stay in every case.
   - **S5** Given a match entered by hand without a time on the same day, then the time of the page is taken: nobody entered another one.

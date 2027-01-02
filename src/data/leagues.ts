@@ -41,14 +41,15 @@ export const readTeamPages = (text: string | null): TeamPages | null => parsed(t
 
 // ---- what belongs to this PC
 
-/** When somebody of us looked at the Alpine League, by the clock of their PC. `off`: it refused. The others get it too. spec: IMP-009.S1, IMP-009.S3 */
+/** When somebody of us looked at the Alpine League, by the clock of their PC. `off`: it refused, whatever the link is. `missing`: it does not know this team. The others get it too. spec: IMP-009.S1, IMP-009.S3 */
 export interface LeagueLook {
   off: boolean
+  missing?: boolean
   at: number
   /** Whose page it was. With another link it counts no more. */
   team?: string
 }
-const lookForm: z.ZodType<LeagueLook> = z.object({ off: z.boolean(), at: moment, team: teamPagesForm.shape.alpine })
+const lookForm: z.ZodType<LeagueLook> = z.object({ off: z.boolean(), missing: z.boolean().optional(), at: moment, team: teamPagesForm.shape.alpine })
 
 const ids = z.array(z.string())
 /** The oldest ones of a list go at some point. */

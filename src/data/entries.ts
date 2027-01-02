@@ -4,6 +4,7 @@ import { and, asc, eq, inArray, isNotNull, isNull, ne, notInArray, or, sql, type
 import type { drizzle } from 'drizzle-orm/better-sqlite3'
 import { randomUUID } from 'node:crypto'
 import { accountKey, BACK_DAYS, ENTRY_PAGES, entryId, isSameEntry, LOOK_KEY, placesOf, samePlayers, sameTeam, teamOf, type DeletedEntry, type Entry, type EntryAccount, type EntryNews, type EntryOf, type EntryPage } from '../core/entry'
+import { clockOf, momentOf } from '../core/leagueMatch'
 import { mergeNotes } from '../core/preparation'
 import { entered, readIds, removeFixture, toGame } from './fixtures'
 import { readLook, readPage, readTeamPages, saveLook } from './leagues'
@@ -318,16 +319,18 @@ function put(tx: Tx, entry: Entry, at: number, player: string | null): void {
     }
     case 'match': {
       const { team: wanted, teamName, date, league, withDraft, fearless, lineup, riotGames, games, startsAt, page } = entry.value
-      const before = tx.select({ date: fixture.date, teamId: fixture.teamId, riotGames: fixture.riotGames }).from(fixture).where(eq(fixture.id, key)).get()
+      const before = tx.select({ date: fixture.date, teamId: fixture.teamId, riotGames: fixture.riotGames, startsAt: fixture.startsAt }).from(fixture).where(eq(fixture.id, key)).get()
       // Filled in from Riot here, while somebody entered something by hand: it is looked for once more. spec: TEAM-007.S11
       const isLost = before !== undefined && readIds(before.riotGames).some((game) => !riotGames.includes(game))
       const teamId = wanted !== null && isTeam(wanted) ? wanted : null
       const gone = teamId === null && wanted !== null ? readKept(tx).get(entryId({ kind: 'team', key: wanted })) : undefined
+      // An app of an older version moved it and knows no time: the time of day stays, and it counts as entered by hand. spec: IMP-003.S4, IMP-010.S2
+      const begins = startsAt ?? (before?.startsAt && before.date !== date ? (momentOf(date, clockOf(before.startsAt)) ?? undefined) : undefined)
       const values = {
         ...{ teamId, teamName: gone?.kind === 'team' ? gone.value.name : teamName, date, league, withDraft, fearless, updatedAt: at },
         ...{ lineup: JSON.stringify(lineup), riotGames: JSON.stringify(riotGames) },
         // As with the pages of a team.
-        ...(startsAt !== undefined && { startsAt }),
+        ...(begins !== undefined && { startsAt: begins }),
         ...(page && { page: JSON.stringify(page) }),
         // spec: MATCH-011 — of another day or another team Riot has other games.
         ...(before && (before.date !== date || before.teamId !== teamId || isLost) && { lookedAt: null }),

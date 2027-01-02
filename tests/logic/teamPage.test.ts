@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest'
 import { readCopied, readLeaguePages, type PageOfTeam } from '../../src/core/leaguePage'
 import { teamProblem, TEAM_LIMITS, type Team } from '../../src/core/team'
-import { draftOf, problemOf, inputOf, newDraft, newPlayer, withoutGone, withPage, type Draft } from '../../src/ui/teams/draft'
+import { draftOf, isOtherTeam, problemOf, inputOf, newDraft, newPlayer, withoutGone, withPage, type Draft } from '../../src/ui/teams/draft'
 import { people, primeTeamPage } from '../leaguePages'
 
 const page = (...riotIds: (string | null)[]): PageOfTeam => ({ key: '501', name: 'Gletscherwölfe', region: 'euw1', members: riotIds.map((riotId, i) => ({ name: riotId?.split('#')[0] ?? `Gast ${i}`, riotId })) })
@@ -25,6 +25,20 @@ it('@spec IMP-001.S2 a team that is there gets its new members, and keeps the ot
   expect(names(withoutGone(draft))).toEqual(['Ada', 'Cleo'])
   // Back on the page, the remark goes.
   expect(withPage(draft, page('Ada#EUW', 'Ben#EUW', 'Cleo#EUW'), []).players.map(({ mark }) => mark)).toEqual([undefined, undefined, 'new'])
+})
+
+it('@spec IMP-001.S8 the page of another team is known by its number, or by a name and players that have nothing in common', () => {
+  const other = (draft: Draft, mine: string[] = []) => isOtherTeam(draft, page('Ada#EUW', 'Ben#EUW'), mine)
+  expect(other({ ...withThem('Ada#EUW'), pages: { prime: '7' } })).toBe(true)
+  expect(other({ ...withThem('Zoe#EUW'), pages: { prime: '501' } })).toBe(false)
+  expect(other(withThem('Zoe#EUW', 'Yan#EUW'))).toBe(true)
+  expect(other(withThem('Zoe#EUW', 'ben#euw'))).toBe(false)
+  expect(other({ ...withThem('Zoe#EUW'), name: ' gletscherwölfe' })).toBe(false)
+  // Nobody is in the form yet.
+  expect(other({ ...empty(), name: 'Wölfe' })).toBe(false)
+  const own: Draft = { ...withThem('Zoe#EUW'), kind: 'own' }
+  own.players.unshift({ ...newPlayer('Me', []), me: true })
+  expect([other(own, ['Ada#EUW']), other(own, ['Xaver#EUW'])]).toEqual([false, true])
 })
 
 it('@spec IMP-001.S2 a page without any Riot ID says of nobody that they are gone', () => {

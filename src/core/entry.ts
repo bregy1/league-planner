@@ -45,8 +45,8 @@ export interface EntryValues {
   /** The key is the champion `/` the label. */
   label: { value: LabelChange['value'] | 'none' }
   rule: { they: string[]; we: string[]; deleted: boolean }
-  /** With the key `alpine` it is no check: when somebody looked at the Alpine League, and whether that refused. spec: IMP-009.S1 */
-  check: { off: boolean; at?: number; team?: string }
+  /** With the key `alpine` it is no check: when somebody looked at the Alpine League, and whether that refused or did not know the team. spec: IMP-009.S1 */
+  check: { off: boolean; missing?: boolean; at?: number; team?: string }
   /** The match that is live for all. There is one at most, with the key `live`. spec: TEAM-008.S1 */
   live: { match: string }
 }

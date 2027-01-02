@@ -55,6 +55,10 @@ it('@spec IMP-002.S4 IMP-002.S8 IMP-008.S8 finds the match by its number, then t
   // Another match of the page already, such as the second leg.
   expect(find([entered('other', '2027-01-16', { page: page({ id: 'prime-8' }) })])).toBeUndefined()
   expect(find([entered('near', '2027-01-16')], '7', null)).toBeUndefined()
+  // One that is over is only the same when it was on that day.
+  const game = { result: 'lost', riotGame: 'EUW1_1' } as Fixture['games'][0]
+  expect(find([entered('over', '2027-01-15', { games: [game] }), entered('near', '2027-01-20')])).toBe('near')
+  expect(find([entered('over', '2027-01-16', { games: [game] })])).toBe('over')
 })
 
 it('@spec IMP-010.S1 moves with the page as long as nobody entered another time', () => {

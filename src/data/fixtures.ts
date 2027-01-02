@@ -178,8 +178,8 @@ export function createFixtureStore(db: Db, write: (change: () => void) => void, 
       // Who enters another day knows about it. spec: A-468
       const { movedFrom, ...page } = readPage(row?.page ?? null) ?? { id: null }
       const isRead = movedFrom !== undefined && (row!.date !== values.date || (values.startsAt !== undefined && values.startsAt !== row!.startsAt))
-      // 0 says that it was taken out, so that nobody gives it back. spec: IMP-003.S2
-      const change = { ...values, ...(values.startsAt === null && { startsAt: 0 }), updatedAt: at, ...(!isSame && { lookedAt: null }), ...(isRead && { page: JSON.stringify(page) }) }
+      // 0 says that it was taken out, so that nobody gives it back. Where none was known there is none to take out. spec: IMP-003.S2
+      const change = { ...values, ...(values.startsAt === null && { startsAt: row?.startsAt == null ? null : 0 }), updatedAt: at, ...(!isSame && { lookedAt: null }), ...(isRead && { page: JSON.stringify(page) }) }
       write(() => db.update(fixture).set(change).where(eq(fixture.id, id)).run())
     },
 

@@ -86,8 +86,10 @@ export function fixtureOfPage(fixtures: Fixture[], league: FixtureLeague, match:
   if (found || teamId === null || match.startsAt === null) return found
   const day = dayOf(match.startsAt)
   const away = (each: Fixture) => Math.abs(daysBetween(each.date, day))
+  // One that was played on another day is over, and this is the next one.
+  const isOver = ({ games }: Fixture) => games.some(({ result, riotGame }) => result !== null || riotGame !== undefined)
   return fixtures
-    .filter((each) => each.team.id === teamId && each.league === league && away(each) <= SAME_MATCH_DAYS && (each.page?.id == null || id === null))
+    .filter((each) => each.team.id === teamId && each.league === league && away(each) <= SAME_MATCH_DAYS && (each.page?.id == null || id === null) && (away(each) === 0 || !isOver(each)))
     .sort((a, b) => away(a) - away(b))[0]
 }
 
@@ -263,4 +265,6 @@ export interface LeagueStatus {
   off: boolean
   /** What went wrong since the last look that worked. spec: IMP-009.S4 */
   problem: Problem | null
+  /** From when on "Update" asks again. spec: IMP-009.S3, IMP-009.S6 */
+  nextAt: number
 }

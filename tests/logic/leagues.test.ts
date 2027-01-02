@@ -178,6 +178,22 @@ it('@spec IMP-003.S2 IMP-003.S4 MATCH-008.S1 keeps the time of day on another da
   expect(await change({ date: '2027-01-18', startsAt: null })).toEqual(['2027-01-18', undefined])
 })
 
+it('@spec IMP-003.S2 a match without a time is not one whose time was taken out', async () => {
+  await enter('own', WE.name, US)
+  const teamId = await enter('enemy', THEY.name, THEM)
+  const input: FixtureInput = { id: null, teamId, date: '2027-01-16', league: 'prime', withDraft: true, fearless: true, startsAt: null }
+  const saved = await world.fixtures.saveFixture(input)
+  if (!saved.ok) throw new Error(saved.reason)
+  /** As the others get it: 0 takes the time away from them too, and nothing leaves it as they have it. */
+  const given = () => world.store.entries.changes(null, world.now()).flatMap((each) => (each.kind === 'match' ? [each.value.startsAt] : []))
+  // What "Fearless" sends.
+  await world.fixtures.saveFixture({ ...input, id: saved.id, fearless: false })
+  expect(given()).toEqual([undefined])
+  await world.fixtures.saveFixture({ ...input, id: saved.id, startsAt: at('2027-01-16') })
+  for (const fearless of [true, false]) await world.fixtures.saveFixture({ ...input, id: saved.id, fearless })
+  expect(given()).toEqual([0])
+})
+
 it('makes a deleted match again when its page is pasted again', async () => {
   await enter('own', WE.name, US)
   const match = pasted({ five: THEM.slice(0, 5) })

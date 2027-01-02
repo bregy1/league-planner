@@ -1,4 +1,7 @@
 // What is entered by hand, in two or three apps with one shared database. spec: TEAM-007
+import { readFileSync } from 'node:fs'
+import { dirname, join as inFolder } from 'node:path'
+import Database from 'better-sqlite3'
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest'
 import type { EntryKind } from '../../src/core/entry'
 import type { FixtureGame } from '../../src/core/fixture'
@@ -1041,6 +1044,14 @@ async function look(...worlds: World[]): Promise<void> {
   for (const world of worlds) await world.idle()
 }
 const asked = (world: World) => world.sources.alpineRequests.length
+/** What the update does to the data, without the new columns. */
+const AFTER_UPDATE = readFileSync('drizzle/0034_leagues.sql', 'utf8').split('--> statement-breakpoint').filter((statement) => !statement.includes('ALTER')).join('\n')
+/** As another version of the app left it. */
+function inDatabase(world: World, statements: string): void {
+  const db = new Database(inFolder(dirname(world.keyFile), 'planner.sqlite'))
+  db.exec(statements)
+  db.close()
+}
 
 it('@spec IMP-009.S1 one look at the Alpine League a day is enough for all', async () => {
   await together()
@@ -1134,6 +1145,70 @@ it('@spec IMP-005.S2 IMP-003.S1 the five and the time of a match are the same fo
   const before = await versions()
   await exchange(boss, friend, boss)
   expect(await versions()).toEqual(before)
+})
+
+it('@spec IMP-010.S2 IMP-003.S4 another date from an app of an older version keeps the time of day, and stays when the league moves the match', async () => {
+  await together()
+  await atLeague()
+  await look(boss)
+  await exchange(boss, friend)
+  await age()
+  await neon.owner(`update ltp.entry set value = (value - 'startsAt' - 'page') || '{"date": "2027-01-17"}', base = version, made_at = now() where key = '${MATCH}'`)
+  await exchange(boss, boss, friend)
+  const entered = new Date(2027, 0, 17, 20).getTime()
+  for (const world of [boss, friend]) {
+    expect((await matches(world))[0]).toMatchObject({ date: '2027-01-17', startsAt: entered })
+    expect((await world.leagues.getPageNews(MATCH))!.offers).toEqual({ when: startsAt })
+  }
+  await atLeague({ at: startsAt + 7 * DAY })
+  pass(DAY)
+  await look(boss)
+  expect((await matches(boss))[0]).toMatchObject({ date: '2027-01-17', startsAt: entered })
+  expect(await boss.leagues.getPageNews(MATCH)).toMatchObject({ movedFrom: null, offers: { when: startsAt + 7 * DAY } })
+})
+
+it('@spec IMP-003.S2 changing something else where the time is not known takes it away from nobody', async () => {
+  await together()
+  await atLeague()
+  await look(boss)
+  await exchange(boss, friend)
+  inDatabase(friend, "update fixture set starts_at = null; update shared_entry set value = json_remove(value, '$.startsAt') where kind = 'match'")
+  await age()
+  const [{ id, team, date, league, withDraft }] = (await matches(friend)) as [Awaited<ReturnType<typeof matches>>[0]]
+  await friend.fixtures.saveFixture({ id, teamId: team.id!, date, league, withDraft, fearless: false, startsAt: null })
+  await exchange(friend, boss)
+  expect((await matches(boss))[0]).toMatchObject({ fearless: false, startsAt })
+})
+
+it('@spec IMP-003.S1 IMP-008.S1 an app that is updated later than the others takes what it left out until then', async () => {
+  await together()
+  await atLeague()
+  await look(boss)
+  const gone = await enterLawine(boss)
+  await exchange(boss, friend)
+  await boss.fixtures.removeFixture(gone.match)
+  await exchange(boss, friend)
+  const all = await matches(boss)
+  // As an app of an older version has it.
+  inDatabase(
+    friend,
+    `update fixture set starts_at = null, page = null; update team set pages = null; delete from setting where id = 'alpineLook'; delete from shared_entry where key = 'alpine';
+     update shared_entry set value = json_remove(value, '$.startsAt', '$.page', '$.pages') where kind in ('match', 'team')`,
+  )
+  await friend.fixtures.setFixtureLineup(MATCH, [])
+  await exchange(friend)
+  expect((await matches(friend))[0]!.startsAt).toBeUndefined()
+  const before = await versions()
+
+  inDatabase(friend, AFTER_UPDATE)
+  await exchange(friend)
+  expect(await matches(friend)).toEqual(all)
+  expect((await ownTeam(friend))!.pages).toEqual({ alpine: 'falken' })
+  expect((await friend.leagueLook.getLeagueStatus())!.lookedAt).toBe((await boss.leagueLook.getLeagueStatus())!.lookedAt)
+  // Nobody is told of a change, and nothing goes back and forth.
+  await exchange(friend, boss, friend)
+  expect(await versions()).toEqual(before)
+  expect(await matches(boss)).toEqual(all)
 })
 
 it('what an app of an older version leaves out of a match and a team stays, and is given again', async () => {

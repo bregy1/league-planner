@@ -12,8 +12,10 @@ import { logError, logStep } from './log'
 
 const MINUTE = 60_000
 const DAY = 24 * 60 * MINUTE
-/** After a fault that can be over soon. Nobody else of us asks in the meantime because of that, so it is not too often. */
+/** After a fault that can be over soon. spec: A-471 */
 const AFTER_FAULT = 60 * MINUTE
+/** So often in a row the league is bothered with that. After that it has a day of peace. */
+const TRIES = 2
 /** More coming matches than any league plans at once. */
 const MOST = 12
 
@@ -37,28 +39,32 @@ export function createLeagueLook({ store, alpine, leagues, ready, loaded, clock,
   let round: Promise<void> | undefined
   /** The pages are being read, and not only the others asked. */
   let isLooking = false
+  /** How often in a row it was asked and gave no answer. */
+  let unanswered = 0
 
   const linkOf = async () => (await store.teams.list()).find(({ kind }) => kind === 'own')?.pages?.alpine ?? null
   async function lastLook(team: string) {
     const look = await store.leagues.look()
     // One from the future comes from a PC with a wrong clock, and would hold back every further look.
-    return look && look.team === team && look.at - clock.now() <= CLOCK_SLACK ? look : null
+    return look && (look.off || look.team === team) && look.at - clock.now() <= CLOCK_SLACK ? look : null
   }
   async function fault() {
     const { lastError, lastErrorAt, lastSuccessAt } = (await store.sources()).find(({ source }) => source === 'alpineLeague')!
-    return lastError !== null && lastErrorAt! >= (lastSuccessAt ?? 0) ? { problem: lastError, at: lastErrorAt! } : null
+    // That one belongs to a link, and stands in the look at it.
+    return lastError !== null && lastError !== 'notFound' && lastErrorAt! >= (lastSuccessAt ?? 0) ? { problem: lastError, at: lastErrorAt! } : null
   }
 
-  async function isDue(team: string, asked: boolean): Promise<boolean> {
+  /** From when on it may be asked again. `asked`: with "Update". */
+  async function nextAt(team: string, asked: boolean): Promise<number> {
     const look = await lastLook(team)
-    const since = look ? clock.now() - look.at : Infinity
-    if (since < (look?.off || !asked ? DAY : AGAIN)) return false
+    const afterLook = look ? look.at + (look.off || !asked ? DAY : AGAIN) : 0
     const last = await fault()
-    if (!last || (asked && last.problem === 'offline')) return true
-    // An unknown form of the page does not go away within the hour.
-    const wait = asked ? AGAIN : last.problem === 'unexpected' ? DAY : AFTER_FAULT
-    return clock.now() - last.at >= wait
+    if (!last || (asked && last.problem === 'offline')) return afterLook
+    // An unknown form of the page does not go away within the hour. spec: IMP-009.S8
+    const wait = asked ? AGAIN : last.problem === 'unexpected' || unanswered >= TRIES ? DAY : AFTER_FAULT
+    return Math.max(afterLook, last.at + wait)
   }
+  const isDue = async (team: string, asked: boolean) => clock.now() >= (await nextAt(team, asked))
 
   /** spec: IMP-008, IMP-009 */
   async function read(team: string): Promise<void> {
@@ -104,12 +110,18 @@ export function createLeagueLook({ store, alpine, leagues, ready, loaded, clock,
       await read(team)
       await store.recordSuccess('alpineLeague', clock.now())
       await store.leagues.saveLook({ off: false, at: clock.now(), team })
+      unanswered = 0
     } catch (error) {
       stop.signal.throwIfAborted()
-      if (!(error instanceof SourceError)) throw error
+      // A fault of this app. It counts like an unknown page, or the league would be asked again with every minute.
+      const isOurs = !(error instanceof SourceError)
+      if (isOurs) logError('app', error)
+      const problem = isOurs ? 'unexpected' : error.problem
+      if (!isOurs && error.sent && problem !== 'notFound') unanswered++
       logStep('leagues', 'gaveUp')
-      await store.recordError('alpineLeague', clock.now(), error.problem)
+      await store.recordError('alpineLeague', clock.now(), problem)
       if (isRefusal(error)) await store.leagues.saveLook({ off: true, at: clock.now(), team })
+      if (problem === 'notFound') await store.leagues.saveLook({ off: false, missing: true, at: clock.now(), team })
     } finally {
       isLooking = false
     }
@@ -144,7 +156,8 @@ export function createLeagueLook({ store, alpine, leagues, ready, loaded, clock,
       const look = await lastLook(team)
       const last = await fault()
       const isOff = look?.off === true && clock.now() - look.at < DAY
-      return { team, lookedAt: look?.at ?? null, isLooking, off: isOff, problem: last && !isOff && last.at >= (look?.at ?? 0) ? last.problem : null }
+      const problem = isOff ? null : last && last.at >= (look?.at ?? 0) ? last.problem : look?.missing ? 'notFound' : null
+      return { team, lookedAt: look?.at ?? null, isLooking, off: isOff, problem, nextAt: await nextAt(team, true) }
     },
 
     async stop(): Promise<void> {

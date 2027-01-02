@@ -1,6 +1,6 @@
 // The pages of the Alpine League: what is read, and what is no answer. spec: IMP-008, IMP-009, ADR-0016
 import { expect, it } from 'vitest'
-import { ALPINE_URL, mayRead, readMatchPage, readTeamPage, teamPath } from '../../src/sources/alpineLeague'
+import { ALPINE_URL, createAlpineLeague, mayRead, readMatchPage, readTeamPage, teamPath } from '../../src/sources/alpineLeague'
 import { SourceError } from '../../src/sources/http'
 import { ALPINE_RULES, alpineMatchPage, alpineMatchPath, alpineTeamPage, type FakeAlpineMatch, type FakeAlpineTeam } from '../leaguePages'
 
@@ -36,6 +36,16 @@ it('@spec IMP-009.S4 takes a page of another form for no answer', () => {
   // The page of another match, and one with three teams in it.
   expect(() => match(NEXT, alpineMatchPage(LAST))).toThrow(unexpected)
   expect(() => match(NEXT, alpineMatchPage({ ...NEXT, sides: [WE, THEY] }).replace('</main>', '<a href="/team/third"><span>Third</span></a></main>'))).toThrow(unexpected)
+})
+
+it('@spec IMP-009.S3 takes rules that stand somewhere else now for a refusal, and only missing ones for none', async () => {
+  const site = (answer: () => Response) => createAlpineLeague(async () => answer(), 'Planner/1.0', (work) => work()).rules()
+  const moved = () => {
+    throw new TypeError('fetch failed', { cause: new Error('unexpected redirect') })
+  }
+  await expect(site(moved)).rejects.toMatchObject({ problem: 'rejected' })
+  expect((await site(() => new Response('', { status: 404 })))(teamPath(WE.slug))).toBe(true)
+  await expect(site(() => new Response('', { status: 503 }))).rejects.toMatchObject({ problem: 'server' })
 })
 
 it('@spec IMP-009.S3 follows the rules of the site for programs', () => {
