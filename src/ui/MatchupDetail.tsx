@@ -186,10 +186,12 @@ interface NoteProps {
   stored: string
   onStore(note: string): void
   locale: string
+  /** More than "My note", where there are two. */
+  label?: string
 }
 
 /** Stores by itself: when typing pauses, and when the field or the app is left in any way. spec: CNTR-010 */
-function Note({ stored, onStore, locale }: NoteProps) {
+export function Note({ stored, onStore, locale, label }: NoteProps) {
   const { t } = useTranslation()
   const id = useId()
   // From here on only typing changes the text, never an answer of the app.
@@ -217,7 +219,7 @@ function Note({ stored, onStore, locale }: NoteProps) {
   return (
     <div>
       <label htmlFor={id} className="hint">
-        {t('counter.note')}
+        {label ?? t('counter.note')}
       </label>
       <textarea
         id={id}

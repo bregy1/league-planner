@@ -98,5 +98,6 @@
   "docs.shared.4.lead": "Nothing goes unnoticed",
   "docs.shared.4.text": "The app says who changed what. Something deleted can be brought back for 30 days.",
   "docs.shared.5.lead": "Loading for each other",
-  "docs.shared.5.text": "Games are loaded once for all. Whoever has a Riot key also loads for those without, and the app asks first when it takes long."
+  "docs.shared.5.text": "Games are loaded once for all. Whoever has a Riot key also loads for those without, and the app asks first when it takes long.",
+  "about.point.live": "Who is in your game and what to do in your lane, while the loading screen still runs"
 }

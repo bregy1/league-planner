@@ -26,6 +26,7 @@ import type { BackKind, DeletedEntry, EntryNews, EntryPage, MatchWriter, OpenPag
 import type { DraftPage, Fixture, FixtureGame, FixtureInput, FixturesPage, SaveFixtureResult } from './fixture'
 import type { RiotResults } from './results'
 import type { GameDetail } from './game'
+import type { LiveGamePage, LiveSite, LiveWhom } from './live'
 import type { Minutes } from './minutes'
 import type { Modes } from './modes'
 import type { RealityCheck } from './reality'
@@ -797,7 +798,7 @@ export type Language = (typeof LANGUAGES)[number]
 
 /** The pages, as the log names them. spec: SET-015 */
 export const SCREENS = [
-  'setup', 'dataProblem', 'overview', 'strengths', 'champion', 'game', 'pool', 'counter', 'blind', 'modes', 'reality',
+  'setup', 'dataProblem', 'overview', 'strengths', 'champion', 'game', 'pool', 'counter', 'blind', 'live', 'modes', 'reality',
   'teams', 'facts', 'matches', 'match', 'player', 'profile', 'labels', 'docs', 'about', 'synergies', 'ai', 'settings',
 ] as const
 export type Screen = (typeof SCREENS)[number]
@@ -839,6 +840,15 @@ export interface Api {
   getSideBySide(filters: Filters, of?: ProfileChoice): Promise<SideBySide>
   /** Normals, ARAM and Arena of the ticked accounts. They count nowhere else. spec: MODE-001 */
   getModes(period: Filters['period']): Promise<ModesPage>
+  /** The page of the running game is in front, or not any more. Only while it is, Riot is asked. spec: LIVE-001 */
+  watchLive(open: boolean): Promise<void>
+  getLiveGame(): Promise<LiveGamePage>
+  /** Searches anew, and leaves the game that was shown. */
+  lookForGame(): Promise<void>
+  /** By the numbers of two players of one team. spec: LIVE-003.S3 */
+  swapLanes(gameId: string, first: number, second: number): Promise<void>
+  /** spec: LIVE-006 */
+  openLivePage(site: LiveSite, whom: LiveWhom): Promise<void>
   /** The newest of each ticked account, or more of them. spec: ACC-017 */
   loadNormals(of?: ProfileChoice, all?: boolean): Promise<void>
   /** What is loaded stays. spec: ACC-017.S2 */

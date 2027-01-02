@@ -98,5 +98,6 @@
   "docs.shared.4.lead": "Nichts geht unbemerkt",
   "docs.shared.4.text": "Die App sagt, wer was geändert hat. Gelöschtes lässt sich 30 Tage lang zurückholen.",
   "docs.shared.5.lead": "Füreinander laden",
-  "docs.shared.5.text": "Spiele werden einmal für alle geladen. Wer einen Riot-Schlüssel hat, lädt auch für die ohne, und die App fragt vorher, wenn es lange dauert."
+  "docs.shared.5.text": "Spiele werden einmal für alle geladen. Wer einen Riot-Schlüssel hat, lädt auch für die ohne, und die App fragt vorher, wenn es lange dauert.",
+  "about.point.live": "Wer in deinem Spiel ist und was du auf deiner Lane tust, noch während des Ladebildschirms"
 }

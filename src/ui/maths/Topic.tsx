@@ -73,6 +73,12 @@ const FORMULAS: Record<Id, string[][]> = {
     ['games', '=', 'usual'],
     ['fives', '−', 'theirs', '=', 'lead'],
   ],
+  live: [
+    ['plays', '×', 'spell', '=', 'weight'],
+    ['with', '÷', 'ways', '=', 'sure'],
+    ['points', '+', 'gold', '=', 'call'],
+    ['rank', '−', 'middle', '=', 'lobby'],
+  ],
   tournament: [
     ['ahead', '÷', 'known', '=', 'lane'],
     ['taken', '÷', 'all', '=', 'objective'],
@@ -94,7 +100,7 @@ const FORMULAS: Record<Id, string[][]> = {
   ],
 }
 /** How many things each topic does not know. */
-export const UNKNOWNS: Record<Id, number> = { pool: 3, counters: 5, blind: 4, gaps: 4, bans: 4, pick: 4, lanes: 4, synergies: 4, strengths: 5, game: 6, tournament: 5, modes: 4, reality: 5 }
+export const UNKNOWNS: Record<Id, number> = { pool: 3, counters: 5, blind: 4, gaps: 4, bans: 4, pick: 4, lanes: 4, synergies: 4, strengths: 5, game: 6, live: 4, tournament: 5, modes: 4, reality: 5 }
 /** The mark stands beside the word, so that the colour is never alone. spec: SET-019.S3 */
 const MARKS: Record<Sure, string> = { measured: '●', study: '◐', judgement: '◇' }
 
@@ -107,6 +113,9 @@ function written(t: TFunction, locale: string, { v, as }: Num): string {
   if (as === 'sureness') return t(`syn.sure.${v}`)
   if (as === 'measure') return t(`strengths.${v}`)
   if (as === 'laneLead') return t(`game.lanes.${v}`)
+  if (as === 'role') return t(`role.${v}`)
+  if (as === 'call') return t(`liveGame.call.${v}`)
+  if (as === 'liveLabel') return t(`liveGame.label.${v}`)
   if (as === 'strength') return t(`strengths.verdict.${v}`)
   if (typeof v === 'string') return v
   if (as === 'factor') return new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(v)

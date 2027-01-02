@@ -111,6 +111,10 @@ code,
   --page: #5fcbe0;
   --page-ground: #123c47;
 }
+[data-page='live'] {
+  --page: #35d07f;
+  --page-ground: #123d28;
+}
 [data-page='ai'] {
   --page: var(--ai);
   --page-ground: #14413a;
@@ -271,7 +275,7 @@ input[type='checkbox'] {
 /* In the lowest window the accounts need the room. */
 @media (max-height: 640px) {
   .nav {
-    height: 27px;
+    height: 25px;
   }
 }
 /* The same sign as at the top of the page. */

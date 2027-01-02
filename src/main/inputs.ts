@@ -1,6 +1,7 @@
 // What the screens may send, checked before it reaches the core.
 import { SITES } from '../core/links'
 import { z } from 'zod'
+import { LIVE_SITES } from '../core/live'
 import { QUESTIONS } from '../core/draft'
 import { BACK_KINDS, ENTRY_PAGES, type EntryPage } from '../core/entry'
 import { FIXTURE_LEAGUES } from '../core/fixture'
@@ -129,6 +130,14 @@ export const ownAiInputs = {
 export const linkInputs = {
   account: z.tuple([id]),
   openLink: z.tuple([id, z.enum(SITES)]),
+}
+
+/** spec: LIVE-003, LIVE-006 */
+const ofGame = z.number().int().nonnegative().max(100)
+export const liveInputs = {
+  watch: z.tuple([z.boolean()]),
+  swap: z.tuple([z.string().max(40), ofGame, ofGame]),
+  page: z.tuple([z.enum(LIVE_SITES), z.union([z.strictObject({ player: ofGame }), z.strictObject({ account: id }), z.null()])]),
 }
 
 const teamInput = z.object({

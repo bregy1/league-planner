@@ -440,3 +440,9 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-474 | Arena shows teams of two and teams of three apart, never as one average. In the table of all modes its result is how often the upper half was reached, which is what Riot calls won | Third of six is the middle, third of eight is good | Small |
 | A-475 | "Ranked, same days" begins for each account with the day of its oldest loaded game of the three modes. Solo, flex and Ranked 5s count, tournament games do not | Otherwise a season of ranked would stand beside two months of ARAM | Small |
 | A-476 | By label, ARAM lists what has 5 games or more | Below that a win rate says nothing | None: one number |
+| A-477 | The app looks for the running game by itself, and only while "Live game" is open | No click in the loading screen, and nothing is asked of Riot otherwise. The boss saw the question in the preview and has not answered it | Small |
+| A-478 | The finished match comes in with "Update", as everywhere, and not by itself | The player chooses the moment; the own refresh every two hours brings it anyway | Small |
+| A-479 | Only Riot's service is asked for the running game. The game on the PC as a second source is not built | It is a new source, so the boss decides. It would find games that Riot does not show | Small: one more source |
+| A-480 | The guess of the lanes uses how often each second summoner spell was played in each lane in the stored games, in steps of 5% | It makes the guess right in 90 of 100 teams in place of 86 | None: one small table |
+| A-481 | "Live game" stands below "Blind pick", in the same group of the sidebar | One after the other in the course of a game: pool, counter pick, blind pick, live game | None |
+| A-482 | Across the two roles of the bot lane there is no verdict, only the own record and a note | No source of the app has such numbers | Small |

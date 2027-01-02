@@ -77,6 +77,10 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 every page works by key
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { name: 'Whose games?' })).toBeVisible()
   await check('unranked without an account')
+  await page.getByRole('button', { name: 'Live game', exact: true }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { name: 'Whose games?' })).toBeVisible()
+  await check('live game without an account')
   await page.getByRole('button', { name: 'Profile' }).focus()
   await page.keyboard.press('Enter')
 
@@ -426,7 +430,7 @@ test('@spec SET-012.S1 SET-012.S2 SET-012.S3 every page says at its top where I 
   const { page, stop } = await withGames(Array.from({ length: 12 }, () => ({ championId: 103, role: 'MIDDLE' })))
   const main = page.getByRole('main')
   const side = page.getByRole('navigation')
-  await expect(side.locator('.nav')).toHaveCount(10)
+  await expect(side.locator('.nav')).toHaveCount(11)
   const marked = page.locator('[aria-current=page]')
   /** What is drawn, and in which colours. */
   const drawn = (place: Locator) =>
@@ -459,7 +463,7 @@ test('@spec SET-012.S1 SET-012.S2 SET-012.S3 every page says at its top where I 
   }
   const pages = Object.keys(seen)
   expect(pages).toEqual([
-    ...['Solo: Profile', 'Solo: Strengths', 'Solo: Unranked', 'Solo: Reality check', 'Solo: Champion pool', 'Solo: Counter pick', 'Solo: Blind pick', 'Solo: Ask AI', 'Solo: Docs', 'Solo: About'],
+    ...['Solo: Profile', 'Solo: Strengths', 'Solo: Unranked', 'Solo: Reality check', 'Solo: Champion pool', 'Solo: Counter pick', 'Solo: Blind pick', 'Solo: Live game', 'Solo: Ask AI', 'Solo: Docs', 'Solo: About'],
     ...['Team: Teams', 'Team: Face-off', 'Team: Synergies', 'Team: Matches', 'Team: Ask AI', 'Team: Champion labels', 'Team: Docs', 'Team: About', 'Settings: Settings'],
   ])
   // Without any colour: no symbol twice.

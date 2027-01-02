@@ -1,0 +1,740 @@
+/* SCR-live. Everything stands on one page without scrolling from 960 × 600 on. spec: LIVE-002.S5 */
+.lv-buttons button {
+  padding: 0 8px;
+}
+.hero.lv-hero {
+  display: block;
+  min-height: 0;
+  padding: calc(var(--behind, 48px) + 10px) 14px 10px;
+}
+
+/* My lane: first what to do, then the numbers, and my note beside them. */
+.lv-lane {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 236px;
+  gap: 10px;
+  max-width: 1640px;
+}
+.lv-glass {
+  background: rgb(10 12 18 / 0.9);
+  border-radius: 4px;
+}
+.lv-call {
+  display: grid;
+  align-content: space-between;
+  gap: 6px;
+  padding: 7px 10px 9px 12px;
+  border-inline-start: 3px solid var(--line-strong);
+}
+.lv-call.win {
+  border-inline-start-color: var(--good);
+}
+.lv-call.lose {
+  border-inline-start-color: var(--bad);
+}
+.lv-pair {
+  display: flex;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+  min-height: 30px;
+}
+.lv-pair h2 {
+  flex: none;
+  font-weight: 500;
+  color: #c3cad4;
+}
+.lv-pair .portrait {
+  width: 26px;
+  height: 26px;
+}
+.lv-pair > button:not(.lv-match) {
+  height: 26px;
+}
+.lv-match {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 8px 0 3px;
+  font-weight: 600;
+  background: none;
+  border-color: transparent;
+}
+.lv-match:hover {
+  background: var(--raise);
+}
+.lv-match > span:not(.portrait) {
+  font-weight: 400;
+  color: var(--ink-dim);
+}
+.lv-match b {
+  font-weight: 600;
+  color: var(--page);
+}
+.lv-say {
+  min-width: 0;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+/* Beside the button with the other one that it may be. spec: LIVE-004.S6 */
+.lv-if {
+  flex: 1;
+  font-size: 16px;
+}
+.lv-numbers {
+  display: flex;
+  margin: 0;
+}
+.lv-numbers > div {
+  min-width: 88px;
+  padding: 3px 12px 4px;
+  background: #1a1f29;
+}
+.lv-numbers > * + * {
+  border-inline-start: 1px solid rgb(255 255 255 / 0.14);
+}
+.lv-numbers > :first-child {
+  border-start-start-radius: 3px;
+  border-end-start-radius: 3px;
+}
+.lv-numbers > :last-child {
+  border-start-end-radius: 3px;
+  border-end-end-radius: 3px;
+}
+.lv-numbers dt {
+  font-size: 12px;
+  line-height: 1.3;
+  color: #b9c1cc;
+}
+.lv-numbers dd {
+  margin: 0;
+  font: 500 17px/1.3 'IBM Plex Mono', monospace;
+  white-space: nowrap;
+}
+.lv-numbers dd .mono {
+  font-size: inherit;
+}
+.lv-lane small {
+  font: 400 12px 'IBM Plex Sans', sans-serif;
+  color: #c3cad4;
+}
+.lv-verdict {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 56px;
+  height: 20px;
+  padding: 0 8px;
+  font: 600 12px 'IBM Plex Sans', sans-serif;
+  border: 1px solid #6b7686;
+  border-radius: 3px;
+}
+.lv-verdict.easy {
+  color: #fff;
+  background: #1f5fa8;
+  border-color: transparent;
+}
+.lv-verdict.hard {
+  color: #ffc9cb;
+  background: #521a20;
+  border-color: #a8434a;
+}
+.lv-verdict svg {
+  width: 11px;
+  height: 11px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.lv-two {
+  width: 100%;
+  border-collapse: collapse;
+}
+.lv-two th,
+.lv-two td {
+  height: 25px;
+  padding: 0 6px;
+  font-weight: 400;
+  text-align: start;
+  white-space: nowrap;
+  border-top: 1px solid rgb(255 255 255 / 0.14);
+}
+.lv-two thead th {
+  height: 18px;
+  font-size: 12px;
+  color: #b9c1cc;
+  border: 0;
+}
+.lv-two .number {
+  text-align: end;
+}
+.lv-two td.number {
+  font: 500 13px 'IBM Plex Mono', monospace;
+}
+.lv-two tr > :first-child {
+  padding-inline-start: 0;
+}
+.lv-two .lv-match {
+  height: 24px;
+  margin-inline-start: -3px;
+}
+.lv-notes {
+  display: grid;
+  gap: 6px;
+  padding: 7px 10px 9px;
+}
+.lv-notes > div {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 3px;
+  min-width: 0;
+}
+.lv-notes label.hint {
+  margin: 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--mine);
+}
+.lv-notes .hint:empty {
+  display: none;
+}
+.lv-notes textarea {
+  width: 100%;
+  height: 100%;
+  min-height: 34px;
+  padding: 4px 8px;
+  line-height: 1.35;
+  color: var(--ink);
+  background: #1f1c10;
+  border-color: #7a6a2c;
+  resize: none;
+}
+
+/* Two notes need no more height than the two rows beside them. */
+.lv-notes > div + div textarea,
+.lv-notes > div:has(+ div) textarea {
+  height: 34px;
+}
+
+/* Violet is mine and brown is theirs, as in the other tables with two teams. The colours say nothing about who is better. */
+.lv-teams {
+  flex: none;
+  max-width: 1640px;
+  overflow: hidden;
+  background: var(--panel);
+  border-radius: 4px;
+}
+.lv-teams table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+.lv-teams col.lv-middle {
+  width: 68px;
+}
+.lv-teams th,
+.lv-teams td {
+  padding: 0;
+  font-weight: 400;
+  text-align: start;
+}
+.lv-us {
+  --panel: #1b1735;
+  --head: #43358c;
+  --line: #302a55;
+  --lit: #302870;
+}
+.lv-them {
+  --panel: #291811;
+  --head: #8a3d1c;
+  --line: #45291c;
+  --lit: #55290f;
+}
+.lv-middle {
+  --panel: #10141a;
+  --head: #262d39;
+  --line: #232a35;
+  --lit: #2b323d;
+}
+.lv-teams td {
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+}
+.lv-teams th {
+  background: var(--head);
+}
+/* spec: LIVE-002.S4 */
+.lv-teams tr.lit > td {
+  background: var(--lit);
+}
+.lv-player {
+  display: grid;
+  grid-template: 'picture champion rank rate mastery links' 23px 'picture line line line line links' 21px / 36px minmax(0, 1fr) auto 69px 36px 24px;
+  align-content: center;
+  align-items: center;
+  gap: 0 6px;
+  height: 48px;
+  padding: 0 6px;
+}
+/* Mirrored, so that both pictures stand beside the lanes. */
+td.lv-us .lv-player,
+th.lv-us .lv-player {
+  grid-template: 'links mastery rate rank champion picture' 23px 'links line line line line picture' 21px / 24px 36px 69px auto minmax(0, 1fr) 36px;
+}
+.lv-teams thead .lv-player {
+  grid-template-rows: 26px;
+  height: 26px;
+  font-size: 12px;
+  color: var(--ink-head);
+}
+.lv-player > .portrait {
+  grid-area: picture;
+  width: 36px;
+  height: 36px;
+}
+.lv-champion {
+  grid-area: champion;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lv-teams thead .lv-champion {
+  overflow: visible;
+  font-size: 13.5px;
+  color: var(--ink);
+}
+.lv-rank {
+  grid-area: rank;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  white-space: nowrap;
+}
+.lv-rank b {
+  font: 500 12.5px 'IBM Plex Mono', monospace;
+}
+.lv-rank .lv-points,
+.lv-rank .lv-queue {
+  font-size: 12px;
+  color: #c3cad4;
+}
+.lv-rank .crest {
+  display: none;
+  flex: none;
+  width: 24px;
+  height: 20px;
+}
+/* The whole name is for screen readers until there is room for it. */
+.lv-rank .lv-long {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.lv-rate {
+  grid-area: rate;
+  font: 500 12px 'IBM Plex Mono', monospace;
+  text-align: end;
+  white-space: nowrap;
+}
+.lv-rate .rate {
+  margin: 0;
+}
+.lv-games {
+  font-weight: 400;
+  color: #c3cad4;
+}
+.lv-mastery {
+  grid-area: mastery;
+  font: 500 12px 'IBM Plex Mono', monospace;
+  text-align: end;
+  white-space: nowrap;
+}
+.lv-teams thead :is(.lv-rate, .lv-mastery) {
+  font: 400 12px 'IBM Plex Sans', sans-serif;
+}
+.lv-line {
+  grid-area: line;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+td.lv-us .lv-champion,
+th.lv-us .lv-champion {
+  text-align: end;
+}
+td.lv-us .lv-line {
+  flex-direction: row-reverse;
+}
+td.lv-us .lv-rank,
+th.lv-us .lv-rank {
+  justify-content: flex-start;
+}
+.lv-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  color: #c3cad4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+button.lv-name {
+  height: 20px;
+  padding: 0;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-decoration-color: #e07fd3;
+  text-underline-offset: 2px;
+}
+button.lv-name:hover {
+  text-decoration-thickness: 2px;
+}
+.lv-id {
+  display: none;
+  color: var(--ink-dim);
+}
+.lv-hidden .lv-champion {
+  font-weight: 400;
+}
+.lv-hidden .portrait {
+  opacity: 0.7;
+}
+.lv-wait {
+  letter-spacing: 1px;
+  color: var(--ink-dim);
+}
+/* Filled: stronger than the champion and the rank alone say. Outlined: weaker. The word says which. */
+.lv-tag,
+.lv-line .smurf {
+  flex: none;
+  height: 17px;
+  padding: 0 5px;
+  font: 500 12px/15px 'IBM Plex Sans', sans-serif;
+  white-space: nowrap;
+  border-radius: 3px;
+}
+.lv-tag {
+  border: 1px solid transparent;
+}
+.lv-tag.strong {
+  color: #ffe2b5;
+  background: #6b430c;
+  border-color: #c98a3a;
+}
+.lv-tag.weak {
+  color: #c3cad4;
+  background: none;
+  border-color: #7a8596;
+}
+.lv-tag.you {
+  color: #8ff0dc;
+  background: #0f3b36;
+  border-color: #2cc0a6;
+}
+.lv-links {
+  grid-area: links;
+  display: grid;
+}
+.lv-links button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 23px;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+.lv-site {
+  padding: 0 3px;
+  font: 600 12px/16px 'IBM Plex Sans', sans-serif;
+  color: #d3d9e2;
+  background: rgb(255 255 255 / 0.1);
+  border-radius: 2px;
+}
+.lv-links button:hover .lv-site {
+  outline: 1px solid var(--ink);
+}
+.lv-full {
+  display: none;
+}
+/* The symbol of a lane is the handle for swapping. spec: LIVE-003.S3 */
+.lv-handles {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+.lv-handle {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 34px;
+  padding: 0;
+  color: #b6a8ff;
+  background: none;
+  border-color: transparent;
+}
+.lv-handle + .lv-handle {
+  color: #ffa77c;
+}
+.lv-handle svg {
+  width: 18px;
+  height: 18px;
+}
+.lv-handle.unsure {
+  border: 1px dashed #eceff3;
+}
+.lv-handle.unsure::after {
+  content: '?' / '';
+  position: absolute;
+  top: -5px;
+  right: -4px;
+  width: 14px;
+  font: 600 12px/14px 'IBM Plex Sans', sans-serif;
+  color: #14181f;
+  background: #eceff3;
+  border-radius: 2px;
+}
+.lv-handle.to {
+  background: #0f3b36;
+  border: 1px solid var(--accent);
+}
+.lv-handle.from,
+.lv-handle.from:hover {
+  color: #14181f;
+  background: var(--accent);
+  border: 1px solid var(--accent);
+}
+.lv-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  min-height: 24px;
+  padding: 2px 10px;
+  font-size: 12px;
+  color: var(--ink-dim);
+  border-top: 1px solid #232a35;
+}
+.lv-foot .lv-failed {
+  color: #ffb3b6;
+}
+.lv-foot.asks {
+  color: var(--ink);
+  background: #0f3b36;
+}
+.lv-foot button {
+  height: 20px;
+  margin-inline-start: auto;
+  padding: 0 8px;
+  font-size: 12px;
+}
+/* Without lanes: two lists that start at the same side. */
+.lv-lists {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+  gap: 10px;
+  background: var(--ground);
+}
+
+/* No game on the page. */
+.lv-empty {
+  flex: none;
+  max-width: 860px;
+  overflow: hidden;
+  background: var(--panel);
+  border-radius: 4px;
+}
+.lv-empty > div {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px 14px;
+}
+.lv-empty h2 {
+  font-size: 22px;
+  line-height: 1.25;
+}
+.lv-empty p {
+  color: #c3cad4;
+}
+.lv-empty .lv-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 4px;
+}
+.lv-empty table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.lv-empty th,
+.lv-empty td {
+  height: 31px;
+  padding: 0 8px;
+  font-weight: 400;
+  text-align: start;
+  white-space: nowrap;
+  border-top: 1px solid var(--line);
+}
+.lv-empty tbody th {
+  font-weight: 600;
+}
+.lv-empty thead th {
+  height: 28px;
+  font-size: 12px;
+  color: var(--ink-head);
+  background: var(--head);
+}
+.lv-empty tr > :first-child {
+  padding-inline-start: 14px;
+}
+.lv-empty tr > :last-child {
+  padding-inline-end: 10px;
+  text-align: end;
+}
+.lv-empty td button {
+  height: 24px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+@media (min-width: 1101px) {
+  .lv-notes > div + div textarea,
+  .lv-notes > div:has(+ div) textarea {
+    height: 42px;
+  }
+  .hero.lv-hero {
+    padding-top: calc(var(--behind, 48px) + 12px);
+    padding-bottom: 12px;
+  }
+  .lv-lane {
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+  .lv-call {
+    gap: 9px;
+    padding: 10px 14px 12px;
+  }
+  .lv-say {
+    font-size: 27px;
+  }
+  .lv-if {
+    font-size: 20px;
+  }
+  .lv-pair {
+    min-height: 34px;
+  }
+  .lv-pair .lv-match {
+    height: 34px;
+    font-size: 15px;
+  }
+  .lv-pair .portrait {
+    width: 30px;
+    height: 30px;
+  }
+  .lv-numbers > div {
+    min-width: 116px;
+  }
+  .lv-numbers dd {
+    font-size: 19px;
+  }
+  .lv-two th,
+  .lv-two td {
+    height: 29px;
+  }
+  .lv-teams col.lv-middle {
+    width: 76px;
+  }
+  .lv-handle {
+    width: 30px;
+  }
+  .lv-player {
+    grid-template-columns: 42px minmax(0, 1fr) auto 68px 48px 72px;
+    gap: 0 10px;
+    height: 56px;
+    padding: 0 8px;
+  }
+  td.lv-us .lv-player,
+  th.lv-us .lv-player {
+    grid-template-columns: 72px 48px 68px auto minmax(0, 1fr) 42px;
+  }
+  .lv-player > .portrait {
+    width: 42px;
+    height: 42px;
+  }
+  .lv-rank .crest {
+    display: block;
+  }
+  .lv-id {
+    display: inline;
+  }
+  .lv-links button {
+    justify-items: start;
+    width: 72px;
+  }
+  .lv-site {
+    display: none;
+  }
+  .lv-full {
+    display: inline;
+    font-size: 12px;
+    color: #c3cad4;
+    text-decoration: underline;
+    text-decoration-color: #6b7483;
+    text-underline-offset: 2px;
+  }
+  .lv-links button:hover .lv-full {
+    color: var(--ink);
+  }
+  .lv-foot {
+    min-height: 28px;
+  }
+}
+@media (min-width: 1600px) {
+  .lv-lane {
+    grid-template-columns: minmax(0, 1fr) 480px;
+  }
+  .lv-teams col.lv-middle {
+    width: 88px;
+  }
+  .lv-handle {
+    width: 34px;
+  }
+  .lv-player {
+    grid-template-columns: 42px minmax(0, 1fr) auto 80px 50px 72px;
+    gap: 0 16px;
+    height: 58px;
+    padding: 0 12px;
+  }
+  td.lv-us .lv-player,
+  th.lv-us .lv-player {
+    grid-template-columns: 72px 50px 80px auto minmax(0, 1fr) 42px;
+  }
+  .lv-rank .lv-short {
+    display: none;
+  }
+  .lv-rank .lv-long {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    font: 500 13px 'IBM Plex Sans', sans-serif;
+  }
+}

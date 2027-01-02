@@ -14,6 +14,7 @@ import type { Role } from './match'
 import { leadOver } from './minutes'
 import { arenaOf, arenaSizes, evenPlace, LABEL_GAMES, LAST, modesOf, percent as percentOfAll, type ModeGame } from './modes'
 import { LEAD, leadIn } from './lanesOfGame'
+import { callOf, ENOUGH_RANKS, guessLanes, LANE_GOLD, laneCall, laneWeight, liveLabels, middleRank, NEW_TO_IT, ONE_TRICK_LIVE, PER_TIER, SMITE, SPELL_LANES, stepsOf, SURE_LANE, TESTED, type LiveNumbers, type Plays, type Standing } from './live'
 import { estimateOf, HALF_LIFE, NEW_DEDUCTION, newDeduction, PULL, startOf, weigh, type PoolMember } from './pool'
 import { comparisonsOf, createSums, NIGHT, OFTEN, POINTS_A_GAME, resultOf, SWORD, WORTH_A_GUESS, type PlayMode } from './reality'
 import { Z, type Game } from './stats'
@@ -22,10 +23,10 @@ import { AGAINST, compareWithOpponents, gamesFor, LATELY, MOST_POINTS, opponents
 import { answerTo, DUO_ALONE, FEW_PAIR, LABEL_PAIRS, LABEL_PULL, SURE, sureness, SYNERGY_HALF, workOut, type PairRecord } from './synergy'
 import { FEW_IN_ROLE } from './team'
 import { CARRY, DECIDES, ENOUGH as GAMES_ENOUGH, HABIT, LENGTH, PALE, percent as percentOf, SPLIT, statsOf, TEAM_LEAD, TOGETHER, USUAL as USUAL_SHARES, WINS_BY, type SideOfGame, type Tally, type TournamentGame } from './tournament'
-import { ENOUGH, FEW, TIE, type Champion } from './types'
+import { ENOUGH, FEW, RATING_STEPS, TIE, type Champion } from './types'
 import { CAN_CARRY, DRAKES, FIRST_DRAKE, LANES_WON } from './winCondition'
 
-export const TOPICS = ['pool', 'counters', 'blind', 'gaps', 'bans', 'pick', 'lanes', 'synergies', 'strengths', 'game', 'tournament', 'modes', 'reality'] as const
+export const TOPICS = ['pool', 'counters', 'blind', 'gaps', 'bans', 'pick', 'lanes', 'synergies', 'strengths', 'game', 'live', 'tournament', 'modes', 'reality'] as const
 export type Topic = (typeof TOPICS)[number]
 
 /**
@@ -33,9 +34,9 @@ export type Topic = (typeof TOPICS)[number]
  * digits. gold: a lead in gold, with a sign. wr: a win rate in percent. chance: 0 to 1, as percent. name: a champion.
  * verdict: the words of a ban. lane: words of the lane map. factor: as short as it is.
  * label: a champion label. sureness: the word for how sure a pair is. measure: what is compared with the lane opponent.
- * strength: whether that is a strength or a weakness.
+ * strength: whether that is a strength or a weakness. role: a lane. call, liveLabel: words of the live game.
  */
-export type As = 'int' | 'one' | 'two' | 'points' | 'fine' | 'gold' | 'wr' | 'chance' | 'name' | 'verdict' | 'source' | 'blindWord' | 'lane' | 'factor' | 'label' | 'sureness' | 'measure' | 'strength' | 'laneLead'
+export type As = 'int' | 'one' | 'two' | 'points' | 'fine' | 'gold' | 'wr' | 'chance' | 'name' | 'verdict' | 'source' | 'blindWord' | 'lane' | 'factor' | 'label' | 'sureness' | 'measure' | 'strength' | 'laneLead' | 'role' | 'call' | 'liveLabel'
 export interface Num {
   v: number | string
   as: As
@@ -559,7 +560,41 @@ function tournamentGames(): Example {
   }
 }
 
-/** 120 ranked games and 80 of ARAM, and mastery points from many more. */
+/** Syndra with Barrier: mostly played in mid, but the spell says bot. */
+function liveGame(): Example {
+  const [FLASH, TELEPORT, HEAL, BARRIER] = [4, 12, 7, 21] as const
+  const plays: Plays = new Map<number, Partial<Record<Role, number>>>([
+    [DARIUS.id, { TOP: 1_000 }],
+    [LEESIN.id, { JUNGLE: 1_000 }],
+    [YASUO.id, { MIDDLE: 600, BOTTOM: 400 }],
+    [SYNDRA.id, { MIDDLE: 900, BOTTOM: 100 }],
+    [LEONA.id, { UTILITY: 1_000 }],
+  ])
+  const syndra = { championId: SYNDRA.id, spells: [BARRIER, FLASH] }
+  const team = [{ championId: DARIUS.id, spells: [FLASH, TELEPORT] }, { championId: LEESIN.id, spells: [SMITE, FLASH] }, { championId: YASUO.id, spells: [FLASH, TELEPORT] }, syndra, { championId: LEONA.id, spells: [FLASH, HEAL] }]
+  const [mid, bot] = (['MIDDLE', 'BOTTOM'] as const).map((role) => one(laneWeight(syndra, role, plays)))
+  const { role, chance: sure } = guessLanes(team, plays)![3]!
+  const [matchup, lead] = [-1.2, 180]
+  const diamond = (division: string, points: number): Standing => ({ tier: 'DIAMOND', division, points, wins: null, losses: null })
+  const master: Standing = { tier: 'CHALLENGER', division: 'I', points: 640, wins: null, losses: null }
+  const middle = middleRank([diamond('IV', 20), diamond('III', 75), diamond('II', 0), diamond('I', 30), master])!
+  const labelOf = (more: Partial<LiveNumbers>) => num('liveLabel')(liveLabels({ standings: null, level: null, mastery: null, ...more }, 'solo', middle)[0]!.kind)
+  const main = { champion: 240_000, all: 400_000 }
+  const fresh = { champion: 1_200, all: 400_000 }
+  return {
+    champion: SYNDRA,
+    steps: [
+      step('spell', { mid: chance(0.9), bot: chance(0.1), spellMid: int(SPELL_LANES[BARRIER]!.MIDDLE), spellBot: int(SPELL_LANES[BARRIER]!.BOTTOM) }, mid!, bot!),
+      step('lane', { ways: int(120) }, num('role')(role), chance(sure)),
+      step('call', { matchup: points(matchup), gold: gold(lead), points: one(RATING_STEPS.even), won: int(LANE_GOLD) }, num('call')(callOf(laneCall(matchup, lead)))),
+      step('trick', { points: int(main.champion), all: int(main.all), share: chance(main.champion / main.all) }, labelOf({ mastery: main })),
+      step('lobby', { lp: int(master.points), steps: one(stepsOf(master) - middle), tier: int(PER_TIER) }, labelOf({ standings: { solo: master } })),
+      step('new', { points: int(fresh.champion), limit: int(NEW_TO_IT) }, labelOf({ mastery: fresh })),
+    ],
+  }
+}
+
+/** 15 normals, 12 ARAM and 8 Arena games beside 30 ranked ones. */
 function otherModes(): Example {
   const base = (i: number) => ({
     ...{ id: `${i}`, matchId: `${i}`, accountId: 'example', patch: '16.24', startedAt: NOW, role: null, opponent: null },
@@ -591,6 +626,7 @@ function otherModes(): Example {
   }
 }
 
+/** 120 ranked games and 80 of ARAM, and mastery points from many more. */
 function realityCheck(): Example {
   const sums = createSums()
   const play = (mode: PlayMode, games: number, seconds: number) => {
@@ -617,7 +653,7 @@ function realityCheck(): Example {
   }
 }
 
-export const EXAMPLES: Record<Topic, () => Example> = { pool, counters, blind, gaps, bans, pick, lanes, synergies, strengths: ownStrengths, game: oneGame, tournament: tournamentGames, modes: otherModes, reality: realityCheck }
+export const EXAMPLES: Record<Topic, () => Example> = { pool, counters, blind, gaps, bans, pick, lanes, synergies, strengths: ownStrengths, game: oneGame, live: liveGame, tournament: tournamentGames, modes: otherModes, reality: realityCheck }
 
 /** measured: tested with stored matches. study: from a study, ours or another. judgement: chosen. */
 export type Sure = 'measured' | 'study' | 'judgement'
@@ -732,6 +768,16 @@ export const FIXED: Record<Topic, Fixed[]> = {
   game: [
     fix('gameUsual', 'judgement', { a: int(GAME_USUAL.games), b: int(GAME_USUAL.from) }),
     fix('gameLane', 'judgement', { a: int(LEAD.MIDDLE.ahead), b: int(LEAD.MIDDLE.far), c: int(LEAD.BOTTOM.ahead), d: int(LEAD.BOTTOM.far) }),
+  ],
+  live: [
+    fix('lvTested', 'measured', { a: int(TESTED.lanes), b: int(TESTED.teams) }),
+    fix('lvSpell', 'measured', { a: int(SPELL_LANES[21]!.BOTTOM), b: int(SPELL_LANES[12]!.MIDDLE), c: int(SPELL_LANES[12]!.TOP) }),
+    fix('lvSure', 'judgement', { a: chance(SURE_LANE) }),
+    fix('lvMatchup', 'judgement', { a: one(RATING_STEPS.even) }),
+    fix('lvGold', 'judgement', { a: int(LANE_GOLD) }),
+    fix('lvTrick', 'judgement', { a: chance(ONE_TRICK_LIVE.share), b: int(ONE_TRICK_LIVE.points) }),
+    fix('lvLobby', 'judgement', { a: int(PER_TIER), b: int(ENOUGH_RANKS) }),
+    fix('lvNew', 'judgement', { a: int(NEW_TO_IT) }),
   ],
   tournament: [
     fix('tnTogether', 'judgement', { a: int(TOGETHER) }),

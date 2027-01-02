@@ -627,7 +627,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
         store.laneLeads.loads(),
         store.sources(),
       ])
-      const outdated = new Set(loads.filter(({ loadedAt }) => loadedAt !== null && clock.now() - loadedAt > PAGE_COUNTS_FOR).map(({ championId }) => championId))
+      const outdated = outdatedPages(loads, clock.now())
       const { everybody, pages } = againstEnemy(pairs, enemyId, outdated)
       const own = met.map(({ id, champion, gold }) => ({ championId: champion.id, gold, cs: courses.get(id)?.cs ?? null, xp: courses.get(id)?.xp ?? null }))
       const pool = new Set(base.members.filter((member) => member.role === role).map(({ champion }) => champion.id))
@@ -868,12 +868,16 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
 export const generalStrength = (strength: Strengths) => (championId: number, role: Role | null) => strength.of(championId, role) ?? 0
 
 /** With `general`, how strong a champion is for everybody counts in its estimate (POOL-002). `held`: what the player is bad at (POOL-012). */
-async function membersOf(store: Store, games: Game[], strength: Strengths, now: number, general = true) {
+export async function membersOf(store: Store, games: Game[], strength: Strengths, now: number, general = true) {
   const entries = await store.poolEntries()
   const input = { games, entries, mastery: new Map(), now, strength: general ? generalStrength(strength) : undefined }
   const numbers = poolNumbers(input)
   return { average: numbers.average, members: poolMembers(input, numbers, strength.usualRole), held: heldBack(entries, ['bad']) }
 }
+
+/** The champions whose page about lanes is too old to count. */
+export const outdatedPages = (loads: { championId: number; loadedAt: number | null }[], now: number): ReadonlySet<number> =>
+  new Set(loads.filter(({ loadedAt }) => loadedAt !== null && now - loadedAt > PAGE_COUNTS_FOR).map(({ championId }) => championId))
 
 /** All counted games of the ticked accounts, for what is loaded. */
 export async function tickedGames(store: Store): Promise<Game[]> {

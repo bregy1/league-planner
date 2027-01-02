@@ -7,7 +7,7 @@
 | STAT | Overview and graphs | Combined statistics with filters | v1 | MVP | implemented |
 | POOL | Champion pool | Estimate, own rating, learning plan | v1 | MVP | implemented |
 | CNTR | Matchups and counters | Merged counters, own marks and notes, what to play | v1 | MVP | implemented |
-| LIVE | Live game | Who am I playing with and against | v1 | MVP | not started |
+| LIVE | Live game | Who am I playing with and against | v1 | MVP | approved |
 | TEAM | Teams | Create, invite, share champion pools | v2 | later | draft |
 | DRAFT | Overview and draft | Facts to read before the match, questions for the draft; later picks against a whole team | v2 | MVP | implemented |
 | MATCH | Matches | Matches in the leagues with their games, drafts and results | v2 | MVP | implemented |
@@ -100,6 +100,8 @@ Each slice is one change request and ends in something usable.
 - With or without my own results, and which part of a number comes from where — MVP
 
 ## LIVE — Live game
+
+Specified in `live-game.md` and built as the page "Live game" (CR-0117), once the game runs.
 
 - Find out which own account is in a game — MVP
 - Both teams by lane with rank, champion mastery and lane matchup — MVP

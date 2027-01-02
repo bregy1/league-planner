@@ -226,6 +226,23 @@ it('@spec SET-018.S13 the topic of the other modes goes from the time to the pla
   for (const files of [TEXTS.en, TEXTS.de]) expect(Object.keys(texts(files)).filter((key) => key.startsWith('maths.modes.not.'))).toHaveLength(UNKNOWNS.modes)
 })
 
+it('@spec SET-018.S14 the topic of the live game goes from one player to the lane, the call and the labels', () => {
+  const steps = new Map(EXAMPLES.live().steps.map((step) => [step.id, step]))
+  const given = (id: string, name: string) => Number(steps.get(id)!.in[name]!.v)
+  const out = (id: string) => steps.get(id)!.out.map(({ v }) => v)
+  expect([...steps.keys()]).toEqual(['spell', 'lane', 'call', 'trick', 'lobby', 'new'])
+  // A champion never seen in a lane may be there, so the weights are a little above the product.
+  expect(Number(out('spell')[0])).toBeCloseTo(given('spell', 'mid') * given('spell', 'spellMid'), 1)
+  expect(Number(out('spell')[1]) / (given('spell', 'bot') * given('spell', 'spellBot'))).toBeCloseTo(1, 1)
+  expect(out('lane')[0]).toBe('BOTTOM')
+  expect(Number(out('lane')[1])).toBeGreaterThan(0.8)
+  expect(out('call')).toEqual(['won.hard'])
+  expect([out('trick'), out('lobby'), out('new')]).toEqual([['oneTrick'], ['above'], ['new']])
+  expect(given('lobby', 'steps')).toBeGreaterThanOrEqual(given('lobby', 'tier'))
+  expect(given('new', 'points')).toBeLessThan(given('new', 'limit'))
+  for (const files of [TEXTS.en, TEXTS.de]) expect(Object.keys(texts(files)).filter((key) => key.startsWith('maths.live.not.'))).toHaveLength(UNKNOWNS.live)
+})
+
 it('@spec SET-018.S8 the lanes say what was tested and did not hold, in both languages', () => {
   for (const files of [TEXTS.en, TEXTS.de]) {
     expect(texts(files)['maths.lanes.not.3']).toMatch(/49 (to|bis) 51/)
@@ -243,7 +260,7 @@ it('@spec SET-018.S10 one line of the topic "One game" says how the LP are worke
 })
 
 it('@spec SET-018.S5 the champions of the examples are real, the players and numbers are marked as invented in both languages', () => {
-  expect(TOPICS.map((topic) => EXAMPLES[topic]().champion.name)).toEqual(['Ahri', 'Ahri', 'Ahri', 'Ahri', 'Yasuo', 'Ahri', 'Darius', 'Jinx', 'Viktor', 'Viktor', 'Jinx', 'Ahri', 'Ahri'])
+  expect(TOPICS.map((topic) => EXAMPLES[topic]().champion.name)).toEqual(['Ahri', 'Ahri', 'Ahri', 'Ahri', 'Yasuo', 'Ahri', 'Darius', 'Jinx', 'Viktor', 'Viktor', 'Syndra', 'Jinx', 'Ahri', 'Ahri'])
   expect(texts(TEXTS.en)['maths.invented']).toContain('invented')
   expect(texts(TEXTS.de)['maths.invented']).toContain('erfunden')
 })

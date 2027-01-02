@@ -34,6 +34,7 @@ import { createStrengths } from '../../src/main/strengths'
 import { createSynergies, keepPairs } from '../../src/main/synergies'
 import { createSync } from '../../src/main/sync'
 import { createTeamLoad } from '../../src/main/teamLoad'
+import { createLiveGame } from '../../src/main/liveGame'
 import { createWriters } from '../../src/main/writers'
 import { ALPINE_PAUSE, ALPINE_URL, createAlpineLeague } from '../../src/sources/alpineLeague'
 import { COMMUNITY_DRAGON_URL, createCommunityDragon } from '../../src/sources/communityDragon'
@@ -208,6 +209,12 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
       locale: () => 'de-CH',
       ...{ loaded, changed },
     })
+    const publicLoads = {
+      open: (enemy: Parameters<typeof counterLoad.open>[0]) => withSources && counterLoad.open(enemy),
+      isAsking: counterLoad.isAsking,
+    }
+    const laneLoads = { open: (enemy: Parameters<typeof laneLoad.open>[0]) => withLanes && laneLoad.open(enemy), isAsking: laneLoad.isAsking }
+    const liveGame = createLiveGame({ store, riot: client, counterLoad: publicLoads, laneLoad: laneLoads, clock, changed })
     const strengths = createStrengths({ store, riot: client, killLoad, select: service.select, clock })
     const tournament = createTournament({ store, riot: client, minuteLoad, clock, shipped })
     const gaps = createGaps({ store, counterLoad, select: service.select, clock, shipped })
@@ -229,7 +236,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
     const shareMatches = createShareMatches({ store, clock, requests, changed })
     const exchange = createExchange({ sharing, parts: [shareMatches.names, entries, shareMatches, createShareAi({ store, clock })], clock, isUsed: () => (idle() ?? Infinity) < AWAY, isAnybodyNew: shareMatches.isAnybodyNew, agreed: requests, shortLook, changed })
     const feedback = createFeedback({ store, clock, version: '1.2.3', sharing, answers: [async (id) => world.answers.get(id) ?? null], hasNews: () => {}, changed })
-    return { store, sharing, feedback, requests, entries, writers, shortLook, fixtures, leagues, leagueLook, startLoad, shareMatches, exchange, refresh, rankLook, sync, service, strengths, gaps, synergies, counterLoad, teamLoad, kitLoad, laneLoad, pastLoad, normalLoad, killLoad, minuteLoad, tournament, riotClient: client }
+    return { store, sharing, feedback, requests, entries, writers, shortLook, fixtures, leagues, leagueLook, startLoad, shareMatches, exchange, refresh, rankLook, sync, service, strengths, gaps, synergies, counterLoad, teamLoad, kitLoad, laneLoad, pastLoad, normalLoad, killLoad, minuteLoad, tournament, liveGame, riotClient: client }
   }
 
   const world = {
@@ -304,7 +311,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
     },
     /** Like closing the app and opening it again. */
     async restart(withGold = true) {
-      await Promise.all([world.leagueLook.stop(), world.rankLook.stop(), world.sync.stop(), world.counterLoad.stop(), world.teamLoad.stop(), world.normalLoad.stop(), world.killLoad.stop(), world.minuteLoad.stop(), world.kitLoad.stop(), world.laneLoad.stop(), world.sharing.stop()])
+      await Promise.all([world.liveGame.stopLive(), world.leagueLook.stop(), world.rankLook.stop(), world.sync.stop(), world.counterLoad.stop(), world.teamLoad.stop(), world.normalLoad.stop(), world.killLoad.stop(), world.minuteLoad.stop(), world.kitLoad.stop(), world.laneLoad.stop(), world.sharing.stop()])
       world.store.close()
       Object.assign(world, start())
       await world.service.open()
@@ -312,6 +319,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
       await world.idle(withGold)
     },
     async close() {
+      await world.liveGame.stopLive()
       await Promise.all([world.leagueLook.stop(), world.rankLook.stop(), world.sync.stop(), world.counterLoad.stop(), world.teamLoad.stop(), world.normalLoad.stop(), world.killLoad.stop(), world.minuteLoad.stop(), world.kitLoad.stop(), world.laneLoad.stop(), world.sharing.stop()])
       world.store.close()
     },

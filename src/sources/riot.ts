@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { ROLES, type Course, type Kill, type Match, type RankQueue } from '../core/match'
+import type { Standing, Standings } from '../core/live'
 import type { Ban } from '../core/results'
 import { regionOf, REGIONS, type Cluster, type RegionId } from '../core/regions'
 import type { FetchedRanks } from '../core/types'
@@ -31,6 +32,22 @@ const entries = z.array(z.looseObject({ queueType: z.string() }))
 const count = z.number().int().nonnegative().optional().catch(undefined)
 const entry = z.object({ tier: z.string(), rank: z.string(), leaguePoints: z.number(), wins: count, losses: count })
 const list = z.array(z.string())
+const summoner = z.object({ summonerLevel: z.number().int().positive() })
+const text = z.string().nullish().catch(null)
+const spell = z.number().int().catch(0)
+/** Whatever is missing of a player is not known, because the others are worth showing without it. */
+const runningGame = z.object({
+  gameId: z.union([z.number(), z.string()]),
+  gameMode: z.string().catch(''),
+  mapId: z.number().int().catch(0),
+  // Left out for a custom game.
+  gameQueueConfigId: z.number().int().nullish().catch(null),
+  // 0 while it loads.
+  gameStartTime: z.number().nullish().catch(null),
+  participants: z
+    .array(z.object({ puuid: text, riotId: text, teamId: z.number().int(), championId: z.number().int(), spell1Id: spell, spell2Id: spell, bot: z.boolean().nullish().catch(null) }))
+    .min(1),
+})
 const masteries = z.array(z.object({ championId: z.number().int(), championPoints: z.number().int().nonnegative() }))
 const amount = z.number().int().nonnegative()
 const matchAnswer = z.object({
@@ -201,6 +218,26 @@ export interface RiotAccount {
   tag: string
 }
 
+/** A player of a running game. Without a `puuid` Riot hides who it is, and its name is not read either. spec: LIVE-007 */
+export interface RunningPlayer {
+  puuid: string | null
+  name: string | null
+  tag: string
+  side: number
+  championId: number
+  spells: [number, number]
+  isBot: boolean
+}
+export interface RunningGame {
+  id: string
+  queueId: number | null
+  mode: string
+  map: number
+  /** Null while it loads. */
+  startedAt: number | null
+  players: RunningPlayer[]
+}
+
 interface Options {
   /** Decides how much of the limit it may use. Without it: the player is waiting, so all of it. */
   priority?: Priority
@@ -270,6 +307,19 @@ export function createRiot({ fetch, clock, paused, address = riotAddress }: Part
     }
   }
 
+  /** The ranks of all queues that have one, in one answer. */
+  async function standings(region: RegionId, puuid: string, options?: Options): Promise<Standings> {
+    const answer = check(entries, await ask(region, `/lol/league/v4/entries/by-puuid/${encodeURIComponent(puuid)}`, options))
+    const found: Standings = {}
+    for (const each of answer) {
+      const queue = QUEUE_TYPES[each.queueType]
+      if (!queue) continue
+      const { tier, rank, leaguePoints, wins, losses } = valid(entry, each)
+      found[queue] = { tier, division: rank, points: leaguePoints, wins: wins ?? null, losses: losses ?? null }
+    }
+    return found
+  }
+
   async function account(host: Host, path: string, options?: Options): Promise<RiotAccount> {
     const { puuid, gameName, tagLine } = check(riotAccount, await ask(host, path, options))
     return { puuid, name: gameName, tag: tagLine }
@@ -311,19 +361,40 @@ export function createRiot({ fetch, clock, paused, address = riotAddress }: Part
       ),
     accountOf: (region: RegionId, puuid: string, options?: Options) =>
       account(accountHost(region), `/riot/account/v1/accounts/by-puuid/${encodeURIComponent(puuid)}`, options),
-    /** The ranks of all queues that have one, in one answer. */
+    /** With the record of the season. spec: LIVE-002 */
+    standings,
     async ranks(region: RegionId, puuid: string, options?: Options): Promise<FetchedRanks> {
-      const answer = check(entries, await ask(region, `/lol/league/v4/entries/by-puuid/${encodeURIComponent(puuid)}`, options))
       const ranks: FetchedRanks = {}
-      for (const found of answer) {
-        const queue = QUEUE_TYPES[found.queueType]
-        if (!queue) continue
-        const { tier, rank, leaguePoints, wins, losses } = valid(entry, found)
+      for (const [queue, { wins, losses, ...rank }] of Object.entries(await standings(region, puuid, options)) as [RankQueue, Standing][]) {
         // spec: STAT-033.S2 — how many games, so that a reset is seen.
-        const games = wins === undefined || losses === undefined ? undefined : wins + losses
-        ranks[queue] = { tier, division: rank, points: leaguePoints, ...(games !== undefined && { games }) }
+        ranks[queue] = { ...rank, ...(wins !== null && losses !== null && { games: wins + losses }) }
       }
       return ranks
+    },
+    /** spec: LIVE-001 — the game the player is in, or null. */
+    async runningGame(region: RegionId, puuid: string, options?: Options): Promise<RunningGame | null> {
+      let answer
+      try {
+        answer = check(runningGame, await ask(region, `/lol/spectator/v5/active-games/by-summoner/${encodeURIComponent(puuid)}`, options))
+      } catch (error) {
+        if (error instanceof SourceError && error.problem === 'notFound') return null
+        throw error
+      }
+      return {
+        ...{ id: String(answer.gameId), queueId: answer.gameQueueConfigId ?? null, mode: answer.gameMode, map: answer.mapId, startedAt: answer.gameStartTime || null },
+        players: answer.participants.map(({ puuid, riotId, teamId, championId, spell1Id, spell2Id, bot }) => {
+          // The last "#" divides them. Without an identity a name is not read, whatever stands there.
+          const at = puuid && riotId ? riotId.lastIndexOf('#') : -1
+          return {
+            ...{ puuid: puuid || null, name: at > 0 ? riotId!.slice(0, at) : null, tag: at > 0 ? riotId!.slice(at + 1) : '' },
+            ...{ side: teamId, championId, spells: [spell1Id, spell2Id], isBot: bot === true },
+          }
+        }),
+      }
+    },
+    /** The level of the account now. */
+    async level(region: RegionId, puuid: string, options?: Options): Promise<number> {
+      return check(summoner, await ask(region, `/lol/summoner/v4/summoners/by-puuid/${encodeURIComponent(puuid)}`, options)).summonerLevel
     },
     /** spec: POOL-009 — the points of every champion the player has any with, in one answer. */
     async mastery(region: RegionId, puuid: string, options?: Options) {

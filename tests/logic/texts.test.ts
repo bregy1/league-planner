@@ -42,6 +42,7 @@ import { FIXTURE_LEAGUES } from '../../src/core/fixture'
 import { MARKED, ORDERS, PARTS } from '../../src/ui/teams'
 import { BEST_NAMES, PLAY_MODES, REALITY_NAMES, SCALES, SENTENCES, type SentenceName } from '../../src/core/reality'
 import { LANDMARKS } from '../../src/core/realityPictures'
+import { CALLS, LIVE_SITES } from '../../src/core/live'
 import { CHAPTERS } from '../../src/ui/reality/Chapter'
 import { startI18n, TEXTS } from '../../src/ui/i18n'
 import { ago, date, dateTime, day, decimal, wholeNumber } from '../../src/ui/time'
@@ -265,6 +266,14 @@ it('@spec NFR-INTL-001 every text key that is put together while running exists'
     ...['blind', 'ok', 'wait', 'few', 'none'].map((verdict) => `blindPick.verdict.${verdict}`),
     ...['good', 'even', 'bad', 'unknown'].map((kind) => `blindPick.reason.${kind}`),
     ...['verdict', 'chance', 'blind', 'own', 'games', 'rate', 'yourGames', 'yourRate', 'all', 'total'].flatMap((column) => [`blindPick.column.${column}`, `blindPick.column.${column}.meaning`]),
+    ...Object.entries(CALLS).flatMap(([lane, calls]) => Object.values(calls).flatMap((call) => [`liveGame.call.${call}`, ...(lane === 'none' ? [] : [`liveGame.jungle.${call}`])])),
+    ...['looking', 'pausing', 'stopped', 'noKey', 'rejected', 'offline', 'refused', 'server'].flatMap((reason) => [`liveGame.${reason}.title`, `liveGame.${reason}.text`]),
+    ...['asking', 'none', 'failed', 'open'].map((state) => `liveGame.account.${state}`),
+    ...['easy', 'even', 'hard'].map((verdict) => `liveGame.verdict.${verdict}`),
+    ...['oneTrick', 'above', 'below', 'new'].flatMap((label) => [`liveGame.label.${label}`, `liveGame.label.${label}.meaning`]),
+    ...['normal', 'clash', 'custom', 'tournament'].map((queue) => `liveGame.queue.${queue}`),
+    ...LIVE_SITES.flatMap((site) => [`liveGame.site.${site}`, `liveGame.short.${site}`]),
+    ...['us', 'them', 'blue', 'red', 'team'].map((team) => `liveGame.${team}`),
     ...SOURCES.map((source) => `source.${source}`),
     ...checks.map((check) => `pool.check.${check}`),
     ...[...POOL_STATUSES, 'learning'].map((status) => `pool.status.${status}`),

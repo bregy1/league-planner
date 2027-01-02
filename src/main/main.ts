@@ -44,7 +44,7 @@ import { createWriters } from './writers'
 import { createFetching, watchGameData } from './fetching'
 import { createFixtures, type FixtureService } from './fixtures'
 import { createPreparation, type PreparationService } from './preparation'
-import { askInputs, chatInputs, counterInputs, entryInputs, feedbackInputs, filters, fixtureInputs, labelInputs, leagueInputs, linkInputs, ownAiInputs, poolInputs, preparationInputs, sharingInputs, strengthInputs, synergyInputs, teamInputs, profileInputs, tournamentInputs } from './inputs'
+import { askInputs, chatInputs, counterInputs, entryInputs, feedbackInputs, filters, fixtureInputs, labelInputs, leagueInputs, linkInputs, liveInputs, ownAiInputs, poolInputs, preparationInputs, sharingInputs, strengthInputs, synergyInputs, teamInputs, profileInputs, tournamentInputs } from './inputs'
 import { createCodeStore } from './codeStore'
 import { createKeyStore, type Cipher } from './keyStore'
 import { createKitLoad } from './kitLoad'
@@ -66,6 +66,7 @@ import { createTournament, type TournamentService } from './tournament'
 import { createPictures, type PictureKind } from './pictures'
 import { createModes, type ModesService } from './modes'
 import { createReality, type RealityService } from './reality'
+import { createLiveGame, type LiveGameService } from './liveGame'
 import { createShareEntries, type EntryService } from './shareEntries'
 import { createShareMatches } from './shareMatches'
 import { createShareRequests, type ShareRequests } from './shareRequests'
@@ -197,7 +198,7 @@ const ENTERS = new Set<keyof Api>([
 ])
 
 /** What the screens can ask of the core. */
-type Core = Service & Omit<SharingService, 'sharing' | 'glance'> & EntryService & StrengthService & GapService & TeamService & ComparisonService & FixtureService & Omit<Leagues, 'take' | 'sideOf'> & { getLeagueStatus: LeagueLooker['getLeagueStatus']; lookAtLeague: LeagueLooker['update'] } & PreparationService & RealityService & ModesService & LabelService & SynergyService & AskService & ChatService & FeedbackService & { feedbackText(): Promise<string> } & TournamentService & Pick<ResultLoad, 'getResults' | 'lookNow'> & { answerForOthers: ShareRequests['answer']; exchangeNow(): Promise<void>; entered(): void; comesToFront(): void; showing(...page: Parameters<Api['showing']>): Promise<void>; writeMatch: ShortLook['write']; counts(): Promise<Stored>; sharing(): Sharing | null; fetching(): Promise<Fetching | null> }
+type Core = Service & Omit<SharingService, 'sharing' | 'glance'> & EntryService & StrengthService & GapService & TeamService & ComparisonService & FixtureService & Omit<Leagues, 'take' | 'sideOf'> & { getLeagueStatus: LeagueLooker['getLeagueStatus']; lookAtLeague: LeagueLooker['update'] } & PreparationService & RealityService & ModesService & Omit<LiveGameService, 'tickLive' | 'idleLive' | 'stopLive'> & LabelService & SynergyService & AskService & ChatService & FeedbackService & { feedbackText(): Promise<string> } & TournamentService & Pick<ResultLoad, 'getResults' | 'lookNow'> & { answerForOthers: ShareRequests['answer']; exchangeNow(): Promise<void>; entered(): void; comesToFront(): void; showing(...page: Parameters<Api['showing']>): Promise<void>; writeMatch: ShortLook['write']; counts(): Promise<Stored>; sharing(): Sharing | null; fetching(): Promise<Fetching | null> }
 
 /** Everything that works with the data in one folder. */
 interface OpenData {
@@ -379,6 +380,7 @@ function start() {
     const { getLeagueStatus, update: lookAtLeague } = leagueLook
     const { getResults, lookNow } = results
     const { stop: stopReality, ...reality } = createReality({ store, clock, more: normalLoad.state, changed, changedOften })
+    const { stopLive, tickLive: _tick, idleLive: _idle, ...liveGame } = createLiveGame({ store, riot, counterLoad, laneLoad, clock, changed: changedOften })
     const counts = (): Promise<Stored> => numbersOf(store)
     // spec: TEAM-007
     const entries = createShareEntries({
@@ -450,7 +452,7 @@ function start() {
       const now = sharing.sharing()
       return now && { ...now, progress: shareMatches.progress(), waitsSince: requests.ownWaitsSince(), forOthers: requests.page() }
     }
-    const service = { fetching, ...own, update, ...sharing, sharing: howSharing, answerForOthers: requests.answer, enterCode, exchangeNow, ...entries, entered: shortLook.entered, comesToFront, showing, writeMatch: shortLook.write, ...strengths, ...createGaps({ store, counterLoad, select: own.select, clock, shipped: KITS }), ...teams, ...matches, ...pages, getLeagueStatus, lookAtLeague, ...createPreparation({ store, clock }), ...reality, ...createModes({ store, clock, loading: normalLoad.state, shipped: KITS }), ...labels, ...ask, ...chats, ...feedback, ...createSynergies({ store, counterLoad, teamLoad, clock, shipped: KITS }), ...createTournament({ store, riot, minuteLoad, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
+    const service = { fetching, ...own, update, ...sharing, sharing: howSharing, answerForOthers: requests.answer, enterCode, exchangeNow, ...entries, entered: shortLook.entered, comesToFront, showing, writeMatch: shortLook.write, ...strengths, ...createGaps({ store, counterLoad, select: own.select, clock, shipped: KITS }), ...teams, ...matches, ...pages, getLeagueStatus, lookAtLeague, ...createPreparation({ store, clock }), ...reality, ...createModes({ store, clock, loading: normalLoad.state, shipped: KITS }), ...liveGame, ...labels, ...ask, ...chats, ...feedback, ...createSynergies({ store, counterLoad, teamLoad, clock, shipped: KITS }), ...createTournament({ store, riot, minuteLoad, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
     // spec: DRAFT-016 — the damage of the matches that were stored before is counted in small steps, so that nothing waits.
     let counting: NodeJS.Timeout | undefined
     function countDamage(failedBefore = false): void {
@@ -509,7 +511,7 @@ function start() {
         await rankLook.stop()
         await leagueLook.stop()
         await sharing.stop()
-        await Promise.all([sync.stop(), pictures.stop(), counterLoad.stop(), kitLoad.stop(), laneLoad.stop(), teamLoad.stop(), normalLoad.stop(), killLoad.stop(), minuteLoad.stop(), pastLoad.stop(), results.stop(), stopReality(), stopAsking(), stopChats()])
+        await Promise.all([sync.stop(), pictures.stop(), counterLoad.stop(), kitLoad.stop(), laneLoad.stop(), teamLoad.stop(), normalLoad.stop(), killLoad.stop(), minuteLoad.stop(), pastLoad.stop(), results.stop(), stopReality(), stopLive(), stopAsking(), stopChats()])
         await Promise.allSettled(running)
         // One of those calls may have started an update or a load.
         await sync.stop()
@@ -543,6 +545,7 @@ function start() {
         void laneLoad.stop()
         void results.stop()
         void stopReality()
+        void stopLive()
         void stopAsking()
         void stopChats()
         store.close()
@@ -868,6 +871,11 @@ function start() {
   handleData('loadPastRanks', z.tuple([id, z.boolean()]), (service, ...input) => service.loadPastRanks(...input))
   handleData('getOverview', z.tuple([filters, positive, profileInputs.of, z.boolean()]), (service, ...input) => service.getOverview(...input))
   handleData('getModes', z.tuple([filters.shape.period]), (service, period) => service.getModes(period))
+  handleData('watchLive', liveInputs.watch, (service, open) => service.watchLive(open))
+  handleData('getLiveGame', nothing, (service) => service.getLiveGame())
+  handleData('lookForGame', nothing, (service) => service.lookForGame())
+  handleData('swapLanes', liveInputs.swap, (service, ...input) => service.swapLanes(...input))
+  handleData('openLivePage', liveInputs.page, async (service, ...input) => openPage(await service.livePageOf(...input)))
   handleData('getSideBySide', z.tuple([filters, profileInputs.of]), (service, ...input) => service.getSideBySide(...input))
   handleData('loadNormals', z.tuple([profileInputs.of, z.boolean()]), (service, of, all) => service.loadNormals(of, all))
   handleData('stopNormals', z.tuple([profileInputs.of]), (service, of) => service.stopNormals(of))

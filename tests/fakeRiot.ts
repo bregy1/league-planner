@@ -100,6 +100,26 @@ export interface GameOptions {
   places?: number[]
 }
 
+/** A player of a running game. Without a `player` it is a stranger that Riot knows, and with `hidden` Riot does not say who it is. */
+export interface FakeLivePlayer {
+  player?: FakePlayer
+  hidden?: boolean
+  champion: number
+  /** Flash and Ignite without a wish. */
+  spells?: [number, number]
+}
+export interface FakeLiveGame {
+  id: number
+  server: string
+  queue: number | undefined
+  mode: string
+  map: number
+  /** 0 while it loads. */
+  startedAt: number
+  /** The blue side first. */
+  sides: [FakeLivePlayer[], FakeLivePlayer[]]
+}
+
 /** An Arena game in which the first player and the partners behind reach this place. */
 export function arenaGame(place: number, size: 2 | 3 = 3): GameOptions {
   const teams = size === 3 ? 6 : 8
@@ -181,6 +201,8 @@ export function createFakeRiot(now: () => number = Date.now) {
     /** Kills in the course of every match, as Riot writes them. */
     kills: [] as { type: 'CHAMPION_KILL'; timestamp: number; killerId: number; victimId: number; position: { x: number; y: number }; assistingParticipantIds?: number[] }[],
     /** Answers a request differently, for faults. */
+    /** The games that run at the moment. */
+    live: [] as FakeLiveGame[],
     fault: undefined as ((host: string, path: string) => Partial<Answer> | undefined) | undefined,
 
     player(name: string, tag = 'EUW', server = 'euw1', rank?: FakePlayer['rank']): FakePlayer {
@@ -235,6 +257,16 @@ export function createFakeRiot(now: () => number = Date.now) {
       })
       return id
     },
+
+    /** A game begins. Everybody without a player of their own gets one, so that Riot can be asked about them. */
+    startLive(blue: FakeLivePlayer[], red: FakeLivePlayer[], options: Partial<Omit<FakeLiveGame, 'sides'>> = {}): FakeLiveGame {
+      const server = options.server ?? blue.concat(red).find(({ player }) => player)?.player?.server ?? 'euw1'
+      const known = (players: FakeLivePlayer[]) => players.map((each) => ({ ...each, player: each.player ?? fake.player(`Stranger ${players.length}${++lastNumber}`, 'X', server) }))
+      const game: FakeLiveGame = { id: ++lastNumber, queue: 420, mode: 'CLASSIC', map: 11, startedAt: now() - 30_000, ...options, server, sides: [known(blue), known(red)] }
+      fake.live.push(game)
+      return game
+    },
+    endLive: () => void fake.live.splice(0),
 
     /** Riot no longer has this match. */
     forget: (id: string) => matches.delete(id),
@@ -414,6 +446,28 @@ export function createFakeRiot(now: () => number = Date.now) {
       if (!player || player.server !== host) return send(400)
       const ranks = Object.entries({ ...player.otherRanks, ...(player.rank && { RANKED_SOLO_5x5: player.rank }) })
       return send(200, ranks.map(([queueType, rank]) => ({ queueType, ...rank })))
+    }
+    if ((rest = part('/lol/summoner/v4/summoners/by-puuid/'))) {
+      const player = byPuuid(rest[0])
+      if (!player || player.server !== host) return send(400)
+      return send(200, { puuid: rest[0], profileIconId: player.icon ?? 29, revisionDate: now(), summonerLevel: player.level ?? 400 })
+    }
+    if ((rest = part('/lol/spectator/v5/active-games/by-summoner/'))) {
+      const player = byPuuid(rest[0])
+      if (!player || player.server !== host) return send(400)
+      const game = fake.live.find(({ sides }) => sides.flat().some((each) => each.player === player))
+      if (!game) return send(404, { httpStatus: 404, errorCode: 'NOT_FOUND', message: 'spectator game info isn\'t found' })
+      const participants = game.sides.flatMap((side, i) =>
+        side.map(({ player: each, hidden, champion, spells = [4, 14] }) => ({
+          // Riot writes the champion where the name would be.
+          ...(hidden ? { puuid: null, riotId: ALL_CHAMPIONS.find(({ key }) => Number(key) === champion)?.name ?? 'Champion' } : { puuid: fake.puuid(each!, key), riotId: `${each!.name}#${each!.tag}` }),
+          ...{ teamId: 100 + 100 * i, championId: champion, spell1Id: spells[0], spell2Id: spells[1], bot: false, profileIconId: each!.icon ?? 29, perks: {} },
+        })),
+      )
+      return send(200, {
+        ...{ gameId: game.id, mapId: game.map, gameMode: game.mode, gameType: 'MATCHED', gameQueueConfigId: game.queue, platformId: host.toUpperCase(), participants },
+        ...{ gameStartTime: game.startedAt, gameLength: game.startedAt ? Math.round((now() - game.startedAt) / 1000) : 0, bannedChampions: [] },
+      })
     }
     if ((rest = part('/lol/champion-mastery/v4/champion-masteries/by-puuid/'))) {
       const player = byPuuid(rest[0])

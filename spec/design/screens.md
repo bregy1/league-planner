@@ -30,8 +30,8 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 | SCR-pool | Champion pool | POOL | Sidebar, area Solo |
 | SCR-counter | Counter pick | CNTR | Sidebar, area Solo |
 | SCR-blind | Blind pick | CNTR | Sidebar, area Solo, below "Counter pick" |
-| SCR-live | Live game (LIVE, draft, not built yet) | LIVE | Sidebar, area Solo |
 | SCR-guests | Guests (LOOK, draft, not built yet) | LOOK | Sidebar, area Solo, below "Profile" |
+| SCR-live | Live game | LIVE | Sidebar, area Solo, below "Blind pick" |
 | SCR-modes | Unranked: normals, ARAM and Arena | MODE | Sidebar, area Solo, between "Strengths" and "Reality check" |
 | SCR-reality | Reality check | REAL | Sidebar, area Solo, below "Unranked" |
 | SCR-teams | Teams | SCOUT | Sidebar, area Team |
@@ -167,6 +167,26 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **loading, offline:** as on SCR-overview; mastery is the last stored one
 - **Dialog "Add champion" of "My champions":** champion (search, with a choice of the role, and up to six with the most mastery), role, Main or Playing
 - **Dialog "Add to the plan" / "Change plan":** champion (search by name), goal in games, note
+
+### SCR-live Live game
+- **Purpose:** who am I playing with and against, in the seconds before the minions spawn?
+- **Reached from:** the sidebar, area Solo, below "Blind pick"
+- **Requirements:** LIVE-001 to LIVE-009
+- **Mockup:** `mockups/live-game.html` (the text wins: one verdict for bot and support, and the labels of the app)
+- **States:**
+  - **looking:** "Looking for your game", and a table of the ticked accounts with their last game, what was found, and "This game at Porofessor"
+  - **nothing found yet:** how often was asked, when the next time is and until when; "Look again"; after ten minutes it stops and says so
+  - **found:** in the head the queue, the account and since when, "All at OP.GG" and "This game at Porofessor"; on the picture of the lane opponent "My lane" with the call in large letters, its numbers and my note; below it both teams in five rows by lane, the lane symbols between them
+  - **filling:** how many of ten are there; dots where something is still to come
+  - **bot, support:** both enemies of the lane in two rows, each with my record and a note of its own
+  - **a lane is not sure:** "?" on the symbol; at "My lane" the other one that it may be, one click away
+  - **swapping:** a lane symbol is pressed, the foot says whom it is about; another symbol of the same team swaps, Escape leaves it
+  - **hidden players:** "Hidden" with the champion and nothing else
+  - **ARAM and others without lanes:** two lists beside each other
+  - **Arena:** one sentence and the page at Porofessor
+  - **over:** "Game over", "Update" and "Look for the next game"; the overview stays
+  - **no key, key ended, no connection, no account:** which one it is, and what helps
+  - **a narrow window:** short names of the ranks, the letters of the sites in place of their names
 
 ### SCR-modes Unranked
 - **Purpose:** how do I do in normals, ARAM and Arena, and how much time goes there?

@@ -17,7 +17,7 @@ test.afterEach(async () => {
   riot.close()
 })
 
-const TOPICS = ['pool', 'counters', 'blind', 'gaps', 'bans', 'pick', 'lanes', 'synergies', 'strengths', 'tournament', 'modes', 'reality'] as const
+const TOPICS = ['pool', 'counters', 'blind', 'gaps', 'bans', 'pick', 'lanes', 'synergies', 'strengths', 'live', 'tournament', 'modes', 'reality'] as const
 
 /** The app with a key and nothing else, and no internet from then on. */
 async function open(): Promise<{ app: ElectronApplication; page: Page }> {

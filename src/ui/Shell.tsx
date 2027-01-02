@@ -16,7 +16,7 @@ import { UpdateReady } from './Updates'
 /** spec: SCOUT-021 */
 export const TEAM_PAGES = ['teams', 'facts', 'synergies', 'matches', 'labels', 'ai', 'docs', 'about'] as const
 export type TeamPage = (typeof TEAM_PAGES)[number]
-export type SoloPage = 'overview' | 'strengths' | 'pool' | 'counter' | 'blind' | 'modes' | 'reality'
+export type SoloPage = 'overview' | 'strengths' | 'pool' | 'counter' | 'blind' | 'live' | 'modes' | 'reality'
 export type Page = SoloPage | TeamPage | 'settings'
 export type Area = 'solo' | 'team'
 const LIBRARY: readonly Page[] = ['docs', 'about']
@@ -29,13 +29,13 @@ export const areaOf = (page: Page, now: Area): Area => (IN_BOTH.includes(page) ?
 const GROUPS: Record<Area, readonly (readonly Page[])[]> = {
   solo: [
     ['overview', 'strengths', 'modes', 'reality'],
-    ['pool', 'counter', 'blind'],
+    ['pool', 'counter', 'blind', 'live'],
     ['ai'],
   ],
   team: [['teams', 'facts', 'synergies', 'matches'], ['ai']],
 }
 /** Their numbers change with the ticked accounts, in a chat those of "My profile". spec: SCOUT-021.S4 */
-const COUNT_ACCOUNTS: readonly Page[] = ['overview', 'strengths', 'pool', 'counter', 'blind', 'modes', 'reality', 'ai']
+const COUNT_ACCOUNTS: readonly Page[] = ['overview', 'strengths', 'pool', 'counter', 'blind', 'live', 'modes', 'reality', 'ai']
 
 interface Props {
   page: Page

@@ -20,6 +20,7 @@ import { About } from './pages/About'
 import { AskAi } from './pages/AskAi'
 import { Docs } from './pages/Docs'
 import { Matches } from './pages/Matches'
+import { LiveGame } from './pages/LiveGame'
 import { Overview } from './pages/Overview'
 import { Pool } from './pages/Pool'
 import { Modes } from './pages/Modes'
@@ -34,7 +35,8 @@ import { Teams } from './pages/Teams'
 import { Strengths } from './pages/Strengths'
 import { areaOf, Shell, TEAM_PAGES, type Area, type Page, type SoloPage } from './Shell'
 import { Unsaved } from './Unsaved'
-import { FIRST_TEAM_VIEW, isChat, isGame, isProfile, type OpenPage, type TabView } from './teams'
+import { opened as withOpened } from './comparison/openPlayers'
+import { FIRST_TEAM_VIEW, isChat, isGame, isProfile, profileOf, type OpenPage, type TabView } from './teams'
 import { useEntries } from './useEntries'
 import { useWayBack } from './useWayBack'
 
@@ -203,6 +205,15 @@ export function App() {
     go('counter')
     setCounterFrom(page)
   }
+  /** In the area of the teams, where the profiles of their players are. spec: LIVE-008.S1 */
+  function openPlayer(id: string, name: string) {
+    setTeamView((now) => withOpened(now, profileOf(id, name)))
+    go('teams')
+  }
+  function toKey() {
+    choose('settings')
+    setSettingsAt('key')
+  }
   const liveOpen = page === 'matches' && teamView.tab === null && live.fixture !== null && teamView.fixture?.id === live.fixture.id
   /** spec: MATCH-013.S3 */
   function openLive() {
@@ -240,10 +251,7 @@ export function App() {
       keyRejected={keyRejected}
       sharing={sharing}
       alwaysAskKey={alwaysAskKey}
-      onKey={() => {
-        choose('settings')
-        setSettingsAt('key')
-      }}
+      onKey={toKey}
       onSelect={select}
       onAdd={add}
       notice={<Unsaved entries={entries} />}
@@ -301,6 +309,12 @@ export function App() {
                 toCounter()
               }}
             />
+          </Activity>
+        )}
+        {/* spec: LIVE-004.S4 — behind the counter pick it is not in front, so nothing is asked. */}
+        {(page === 'live' || counterFrom === 'live') && (
+          <Activity mode={page === 'live' ? 'visible' : 'hidden'}>
+            <LiveGame {...forPage} entries={entries} onCounter={(role, enemy) => openCounter('mine', role, enemy)} onPlayer={openPlayer} onKey={toKey} />
           </Activity>
         )}
         {/* A game opened from it is in a tab, and the page is as it was when that closes. */}
