@@ -33,6 +33,13 @@ const DRAWN: Record<Page, ReactNode> = {
   counter: <path d="M3.5 3.5l10 10M16.5 3.5l-10 10M10.8 15.8l5-5M4.2 10.8l5 5M14 14l2.8 2.8M6 14l-2.8 2.8" />,
   // A closed eye: picked without seeing.
   blind: <path d="M2.5 8c2 3 4.6 4.3 7.5 4.3s5.5-1.3 7.5-4.3M4.7 11 3 13.3M8 12.3l-.7 2.9M12 12.3l.7 2.9M15.3 11l1.7 2.3" />,
+  // A die: the modes beside the serious one.
+  modes: (
+    <>
+      <rect x="3" y="3" width="14" height="14" rx="3" />
+      <path d="M7 7h.01M13 7h.01M10 10h.01M7 13h.01M13 13h.01" strokeWidth="2.4" strokeLinecap="round" />
+    </>
+  ),
   // An hourglass, most of it through.
   reality: (
     <>

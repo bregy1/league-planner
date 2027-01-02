@@ -32,8 +32,8 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 | SCR-blind | Blind pick | CNTR | Sidebar, area Solo, below "Counter pick" |
 | SCR-live | Live game (LIVE, draft, not built yet) | LIVE | Sidebar, area Solo |
 | SCR-guests | Guests (LOOK, draft, not built yet) | LOOK | Sidebar, area Solo, below "Profile" |
-| SCR-modes | Other modes (MODE, draft, not built yet) | MODE | Sidebar, area Solo, above "Reality check" |
-| SCR-reality | Reality check | REAL | Sidebar, area Solo, below "Strengths" |
+| SCR-modes | Unranked: normals, ARAM and Arena | MODE | Sidebar, area Solo, between "Strengths" and "Reality check" |
+| SCR-reality | Reality check | REAL | Sidebar, area Solo, below "Unranked" |
 | SCR-teams | Teams | SCOUT | Sidebar, area Team |
 | SCR-facts | Face-off | SCOUT, DRAFT | Sidebar, area Team |
 | SCR-player | Details of a player | SCOUT | A player, a champion or a fact on SCR-facts, a name on SCR-match; a tab |
@@ -168,23 +168,24 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 - **Dialog "Add champion" of "My champions":** champion (search, with a choice of the role, and up to six with the most mastery), role, Main or Playing
 - **Dialog "Add to the plan" / "Change plan":** champion (search by name), goal in games, note
 
-### SCR-modes Other modes
-- **Purpose:** how do I do in normals, ARAM and Arena, and how much time goes there? Draft, not built yet
-- **Reached from:** the sidebar, area Solo, above "Reality check"; the line in the reality check
+### SCR-modes Unranked
+- **Purpose:** how do I do in normals, ARAM and Arena, and how much time goes there?
+- **Reached from:** the sidebar, area Solo, between "Strengths" and "Reality check"
 - **Requirements:** MODE-001 to MODE-006
-- **Mockup:** `mockups/other-modes.html`
+- **Mockup:** `mockups/other-modes.html` (drawn before Arena with teams of three and before the big reality check; the text wins)
 - **States:**
   - **All:** large the time in these modes on the picture of the champion played most, its share of all time, and the time in ranked; below it a table with one row for each mode and a pale one for ranked; then the five champions played most of each mode
-  - **Normals:** large the record; champions with role, games, win rate, KDA, CS/min, "In ranked" and last game; at the right the roles and, with several accounts ticked, one row for each
+  - **Normals:** large the win rate with the record below it; champions with role, games, win rate, KDA, CS/min, "In ranked" and last game; at the right the roles
   - **ARAM:** the same without role, CS/min and ranked; at the right by label
-  - **Arena:** large the average place; champions with average place, top 4, first places; at the right how often each place was reached, and the partner champions
+  - **Arena:** large the average place and what is even; with both sizes of teams a switch between them; champions with average place, upper half, first places; at the right how often each place was reached, and the partner champions
   - **Arena, a champion is chosen:** its row is marked, and the right side counts only its games and says so
   - **nothing loaded:** "Load normals" with the number of games and minutes, and why it takes that long
   - **loading:** how many are there, a bar, the time left and "Stop"; the numbers grow by themselves
-  - **a mode without games:** a sentence, and "Load 100 more" if Riot has more
-  - **no key:** what is stored stays; the button says that a key is needed
-  - **no account ticked:** a sentence
-  - **small window:** last game, KDA, CS/min and role go first; in the right column the first places and the share in ranked
+  - **a mode without games:** a sentence in place of its tables
+  - **a narrow window:** the last game goes first, then CS/min and the first places, because the other columns say more
+  - **none in the period:** a sentence, and a button that shows all
+  - **no key:** what is stored stays; the line of the loading says that a key is needed
+  - **no account ticked:** as on every page of Solo
 
 ### SCR-reality Reality check
 - **Purpose:** how much of my life went into this game?

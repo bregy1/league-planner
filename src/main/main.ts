@@ -64,6 +64,7 @@ import { createKillLoad } from './killLoad'
 import { createMinuteLoad } from './minuteLoad'
 import { createTournament, type TournamentService } from './tournament'
 import { createPictures, type PictureKind } from './pictures'
+import { createModes, type ModesService } from './modes'
 import { createReality, type RealityService } from './reality'
 import { createShareEntries, type EntryService } from './shareEntries'
 import { createShareMatches } from './shareMatches'
@@ -196,7 +197,7 @@ const ENTERS = new Set<keyof Api>([
 ])
 
 /** What the screens can ask of the core. */
-type Core = Service & Omit<SharingService, 'sharing' | 'glance'> & EntryService & StrengthService & GapService & TeamService & ComparisonService & FixtureService & Omit<Leagues, 'take' | 'sideOf'> & { getLeagueStatus: LeagueLooker['getLeagueStatus']; lookAtLeague: LeagueLooker['update'] } & PreparationService & RealityService & LabelService & SynergyService & AskService & ChatService & FeedbackService & { feedbackText(): Promise<string> } & TournamentService & Pick<ResultLoad, 'getResults' | 'lookNow'> & { answerForOthers: ShareRequests['answer']; exchangeNow(): Promise<void>; entered(): void; comesToFront(): void; showing(...page: Parameters<Api['showing']>): Promise<void>; writeMatch: ShortLook['write']; counts(): Promise<Stored>; sharing(): Sharing | null; fetching(): Promise<Fetching | null> }
+type Core = Service & Omit<SharingService, 'sharing' | 'glance'> & EntryService & StrengthService & GapService & TeamService & ComparisonService & FixtureService & Omit<Leagues, 'take' | 'sideOf'> & { getLeagueStatus: LeagueLooker['getLeagueStatus']; lookAtLeague: LeagueLooker['update'] } & PreparationService & RealityService & ModesService & LabelService & SynergyService & AskService & ChatService & FeedbackService & { feedbackText(): Promise<string> } & TournamentService & Pick<ResultLoad, 'getResults' | 'lookNow'> & { answerForOthers: ShareRequests['answer']; exchangeNow(): Promise<void>; entered(): void; comesToFront(): void; showing(...page: Parameters<Api['showing']>): Promise<void>; writeMatch: ShortLook['write']; counts(): Promise<Stored>; sharing(): Sharing | null; fetching(): Promise<Fetching | null> }
 
 /** Everything that works with the data in one folder. */
 interface OpenData {
@@ -449,7 +450,7 @@ function start() {
       const now = sharing.sharing()
       return now && { ...now, progress: shareMatches.progress(), waitsSince: requests.ownWaitsSince(), forOthers: requests.page() }
     }
-    const service = { fetching, ...own, update, ...sharing, sharing: howSharing, answerForOthers: requests.answer, enterCode, exchangeNow, ...entries, entered: shortLook.entered, comesToFront, showing, writeMatch: shortLook.write, ...strengths, ...createGaps({ store, counterLoad, select: own.select, clock, shipped: KITS }), ...teams, ...matches, ...pages, getLeagueStatus, lookAtLeague, ...createPreparation({ store, clock }), ...reality, ...labels, ...ask, ...chats, ...feedback, ...createSynergies({ store, counterLoad, teamLoad, clock, shipped: KITS }), ...createTournament({ store, riot, minuteLoad, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
+    const service = { fetching, ...own, update, ...sharing, sharing: howSharing, answerForOthers: requests.answer, enterCode, exchangeNow, ...entries, entered: shortLook.entered, comesToFront, showing, writeMatch: shortLook.write, ...strengths, ...createGaps({ store, counterLoad, select: own.select, clock, shipped: KITS }), ...teams, ...matches, ...pages, getLeagueStatus, lookAtLeague, ...createPreparation({ store, clock }), ...reality, ...createModes({ store, clock, loading: normalLoad.state, shipped: KITS }), ...labels, ...ask, ...chats, ...feedback, ...createSynergies({ store, counterLoad, teamLoad, clock, shipped: KITS }), ...createTournament({ store, riot, minuteLoad, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
     // spec: DRAFT-016 — the damage of the matches that were stored before is counted in small steps, so that nothing waits.
     let counting: NodeJS.Timeout | undefined
     function countDamage(failedBefore = false): void {
@@ -866,6 +867,7 @@ function start() {
   handleData('getSeasons', z.tuple([profileInputs.of]), (service, of) => service.getSeasons(of))
   handleData('loadPastRanks', z.tuple([id, z.boolean()]), (service, ...input) => service.loadPastRanks(...input))
   handleData('getOverview', z.tuple([filters, positive, profileInputs.of, z.boolean()]), (service, ...input) => service.getOverview(...input))
+  handleData('getModes', z.tuple([filters.shape.period]), (service, period) => service.getModes(period))
   handleData('getSideBySide', z.tuple([filters, profileInputs.of]), (service, ...input) => service.getSideBySide(...input))
   handleData('loadNormals', z.tuple([profileInputs.of, z.boolean()]), (service, of, all) => service.loadNormals(of, all))
   handleData('stopNormals', z.tuple([profileInputs.of]), (service, of) => service.stopNormals(of))

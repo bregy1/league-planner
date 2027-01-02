@@ -1,5 +1,5 @@
 import Database from 'better-sqlite3'
-import { and, count, countDistinct, desc, eq, gte, inArray, isNull, like, lt, lte, max, ne, or, sql, type SQL } from 'drizzle-orm'
+import { and, count, countDistinct, desc, eq, gte, inArray, isNotNull, isNull, like, lt, lte, max, ne, or, sql, type SQL } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/better-sqlite3'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import { readMigrationFiles } from 'drizzle-orm/migrator'
@@ -14,6 +14,7 @@ import type { RegionId } from '../core/regions'
 import type { ChampionStat, MatchupNote, PublicValue, StoredValue } from '../core/counters'
 import type { GameAgainst } from '../core/draft'
 import { LANE_QUEUES, laneSumsOf, type LaneSum } from '../core/laning'
+import type { ModeGame } from '../core/modes'
 import type { PastRank, SeenRank } from '../core/seen'
 import type { Game, OtherGame } from '../core/stats'
 import type { Kit, LabelChange } from '../core/traits'
@@ -242,6 +243,8 @@ export interface Store {
   games(accountIds: string[]): Promise<Game[]>
   /** The normal, ARAM and Arena games of these accounts, newest first. spec: STAT-034 */
   otherGames(accountIds: string[]): Promise<OtherGame[]>
+  /** The same, with the teams of an Arena game. spec: MODE-005 */
+  modeGames(accountIds: string[]): Promise<ModeGame[]>
   /** The enemies in the counted games of these accounts, by the ID of the game. Without a champion: in all of them. */
   enemies(accountIds: string[], championId?: number): Promise<Map<string, Enemy[]>>
   /** The counted games of these accounts in which one of these champions was on the other side. */
@@ -632,6 +635,7 @@ function createStore(sqlite: Database.Database): Store {
         gold: ownGold === null || otherGold === null ? null : ownGold - otherGold,
       }))
   }
+  const readOthers = (accountIds: string[]): OtherGame[] => readRows(accountIds, listedAside).map(({ queueId, ...row }) => ({ ...row, queue: modeName(queueId, row.place) }))
   /** The counted games of these accounts, or only the one of this match. */
   const readGames = (accountIds: string[], riotMatchId?: string): Game[] =>
     readRows(accountIds, and(counted, riotMatchId === undefined ? undefined : eq(match.riotId, riotMatchId))).map(({ queueId, place: _place, ...row }) => ({
@@ -1316,7 +1320,29 @@ function createStore(sqlite: Database.Database): Store {
       return games
     },
     async otherGames(accountIds) {
-      return readRows(accountIds, listedAside).map(({ queueId, ...row }) => ({ ...row, queue: modeName(queueId, row.place) }))
+      return readOthers(accountIds)
+    },
+    async modeGames(accountIds) {
+      const named = championNames()
+      const partners = new Map<string, Champion[]>()
+      const teams = new Map<string, Set<number>>()
+      const rows = db
+        .select({ id: matchPlayer.id, place: other.place, own: eq(other.place, matchPlayer.place), championId: other.championId, championName: other.championName })
+        .from(matchPlayer)
+        .innerJoin(match, eq(match.id, matchPlayer.matchId))
+        .innerJoin(other, and(eq(other.matchId, matchPlayer.matchId), ne(other.id, matchPlayer.id)))
+        .where(and(inArray(matchPlayer.accountId, accountIds), listedAside, isNotNull(matchPlayer.place)))
+        .orderBy(other.number)
+        .all()
+      for (const { id, place, own, championId, championName } of rows) {
+        // Whoever has the same place was in the same team.
+        if (own) partners.set(id, [...(partners.get(id) ?? []), named(championId, championName)])
+        if (place !== null) teams.set(id, (teams.get(id) ?? new Set()).add(place))
+      }
+      return readOthers(accountIds).map((game) => {
+        const places = teams.get(game.id) ?? new Set()
+        return { ...game, partners: partners.get(game.id) ?? [], teams: game.place === null ? 0 : new Set([...places, game.place]).size }
+      })
     },
     async enemies(accountIds, championId) {
       const named = championNames()

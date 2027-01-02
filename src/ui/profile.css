@@ -470,6 +470,9 @@
   height: 24px;
   margin-inline-start: auto;
 }
+.normals button + button {
+  margin-inline-start: 0;
+}
 /* Paler, because they do not count. spec: STAT-034.S1 */
 .recent .uncounted {
   color: var(--ink-mute);

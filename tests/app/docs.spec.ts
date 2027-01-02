@@ -68,7 +68,7 @@ test('@spec SET-031.S1 SET-031.S3 SET-031.S4 SET-031.S6 what the app is for, las
   expect(intro.length).toBeLessThanOrEqual(3)
   const solo = page.getByRole('region', { name: 'Solo', exact: true })
   const team = page.getByRole('region', { name: 'Team', exact: true })
-  await expect(solo.getByRole('listitem')).toHaveCount(5)
+  await expect(solo.getByRole('listitem')).toHaveCount(6)
   await expect(team.getByRole('listitem')).toHaveCount(5)
   await resize(app, 1366, 768)
   expect((await solo.boundingBox())!.y).toBe((await team.boundingBox())!.y)
@@ -90,7 +90,7 @@ test('@spec SET-031.S2 a point opens its page, also in the other area', async ()
   const point = (id: string) => page.locator(`[data-point=${id}]`)
   const pressed = (name: string) => side(page).getByRole('group', { name: say('nav.area') }).getByRole('button', { name, exact: true })
   await about()
-  for (const [id, name] of [['accounts', 'overview'], ['statistics', 'strengths'], ['counters', 'counter'], ['pool', 'pool'], ['hours', 'reality']] as const) {
+  for (const [id, name] of [['accounts', 'overview'], ['statistics', 'strengths'], ['counters', 'counter'], ['pool', 'pool'], ['modes', 'modes'], ['hours', 'reality']] as const) {
     // A click on the line itself, beside the name of the page.
     await point(id).click({ position: { x: 300, y: 10 } })
     await expect(title(page, say(`nav.${name}`))).toBeVisible()
@@ -139,7 +139,7 @@ test('@spec SET-032.S1 SET-032.S2 SET-032.S3 SET-032.S7 SET-032.S8 SET-032.S9 ea
   await openSolo(page, say('nav.docs'))
   await expect(topic(page, say('docs.topic.key'))).toHaveAttribute('aria-pressed', 'true')
   await expect(topics(page).getByRole('heading')).toHaveText([say('docs.tutorials'), say('docs.maths')])
-  await expect(topics(page).getByRole('button')).toHaveCount(18)
+  await expect(topics(page).getByRole('button')).toHaveCount(19)
   for (const id of TUTORIALS) {
     await topic(page, say(`docs.topic.${id}`)).click()
     await expect(tutorial(page).getByRole('heading', { level: 2 })).toHaveText(say(`docs.topic.${id}`))
@@ -233,7 +233,7 @@ test('@spec SET-032.S6 SET-031.S5 on the first start: "Why a key?" and "About", 
 
   await page.getByRole('button', { name: say('about.link'), exact: true }).click()
   await expect(title(page, say('nav.about'))).toBeVisible()
-  await expect(page.locator('[data-point]')).toHaveCount(10)
+  await expect(page.locator('[data-point]')).toHaveCount(11)
   await expect(page.locator('.aboutApp').getByRole('button')).toHaveCount(0)
   await page.locator('[data-point=pool]').click()
   await expect(title(page, say('nav.about'))).toBeVisible()

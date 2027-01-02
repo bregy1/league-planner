@@ -19,7 +19,7 @@
 | REVW | Game review with AI | Explain a finished game, explain draft suggestions | v3 | later | not started |
 | REAL | Reality check | How much of my life went into this game, with a wink | v2 | squeezed in | approved |
 | IMP | From the leagues | Matches and teams from the Alpine League by themselves, from the Prime League by a pasted page | after the release | later | approved |
-| MODE | Normals, ARAM and Arena | How do I do outside of ranked, and how much time goes there | after the release | low | draft |
+| MODE | Normals, ARAM and Arena | How do I do outside of ranked, and how much time goes there | after the release | low | approved |
 
 "Implemented" covers the requirements written so far. Of slice 7, the language (CR-0068), the saved file (CR-0069) and the installer (CR-0065) are built; the first release is open.
 
@@ -253,7 +253,7 @@ At the end of the list (boss, 2026-12-30): "I want to add, at the end, normal an
 
 What is known today: the app loads ranked games only, so these games have to be asked for in addition, one request for each; since CR-0059 "Load normals" does it. Arena has no lanes and more than two teams, so it needs its own numbers, such as the place.
 
-**Specified as a draft** in `other-modes.md`, with the preview `design/mockups/other-modes.html`. Everything it shows is stored already with "Load normals" (ACC-017). To decide: where it stands (proposal: a page of its own), whether its hours stand in the reality check (proposal: as a line of their own), and how many games are loaded (proposal: the newest 100, then 100 more of one mode).
+Specified in `other-modes.md` and built as the page "Unranked" (CR-0115). Everything it shows is stored already with "Load normals" or "Get them all" (ACC-017, REAL-012), and the hours of each mode stand in the reality check as well.
 
 ## Documentation
 

@@ -123,6 +123,8 @@ code,
   --page: #9fd0b5;
   --page-ground: #1d3a2d;
 }
+/* The same for both, because neither counts anywhere. */
+[data-page='modes'],
 [data-page='reality'] {
   --page: #a9d15e;
   --page-ground: #2d3b13;
@@ -265,6 +267,12 @@ input[type='checkbox'] {
   height: 20px;
   padding: 1px;
   color: var(--page);
+}
+/* In the lowest window the accounts need the room. */
+@media (max-height: 640px) {
+  .nav {
+    height: 27px;
+  }
 }
 /* The same sign as at the top of the page. */
 .nav[aria-current] {

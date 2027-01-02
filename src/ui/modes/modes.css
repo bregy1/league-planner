@@ -1,0 +1,252 @@
+/* SCR-modes. spec: MODE-001 to MODE-006 */
+.mo {
+  flex: none;
+  display: grid;
+  gap: 12px;
+}
+.mo > :not(.normals) {
+  max-width: 1640px;
+}
+/* The strip belongs to the tabs. */
+.mo > .normals {
+  margin: -14px -14px 0;
+  background: var(--panel);
+}
+.mo .panel {
+  container-type: inline-size;
+  min-width: 0;
+}
+.mo > p.panel {
+  padding: 14px;
+  color: var(--ink-dim);
+}
+.mo-before {
+  display: grid;
+  gap: 6px;
+  max-width: 720px;
+}
+.mo-before > :is(h2, p) {
+  margin: 0;
+  padding: 0 14px;
+}
+.mo-before > h2 {
+  padding-top: 12px;
+}
+.mo-before > .normals {
+  margin-top: 6px;
+  border-top: 1px solid var(--line);
+  border-bottom: 0;
+}
+.mo-two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(312px, 36%, 470px);
+  align-items: start;
+  gap: 12px;
+}
+.mo-two > div {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.mo-three {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px;
+}
+.mo .games :is(th, td) {
+  height: 31px;
+  white-space: nowrap;
+}
+.mo .games thead th {
+  height: 28px;
+}
+.mo th .term {
+  display: inline;
+  font-size: inherit;
+}
+.mo .mo-choose {
+  height: 26px;
+  padding: 0;
+  text-align: start;
+  background: none;
+  border: 0;
+}
+.mo .mo-choose:hover {
+  text-decoration: underline;
+}
+.mo-chosen > * {
+  background: #4a3d86;
+}
+.mo-chosen > :first-child {
+  box-shadow: inset 3px 0 #c9bbff;
+}
+/* Blue and red cannot be read well on this ground. */
+.mo-chosen :is(.good, .bad) {
+  color: inherit;
+}
+.big .term strong.good {
+  color: var(--good);
+}
+.big .term strong.bad {
+  color: var(--bad);
+}
+/* Beside so many letters its name would stand on the bright part of the picture. */
+.mo-long > .term {
+  flex-direction: column-reverse;
+  align-items: start;
+  gap: 4px;
+}
+.mo-of {
+  color: var(--ink-dim);
+}
+.mo-note {
+  padding: 7px 14px;
+  font-size: 12px;
+  color: var(--ink-head);
+  border-bottom: 1px solid var(--line);
+}
+.mo-note button {
+  height: 22px;
+  margin-inline-start: 6px;
+  padding: 0 7px;
+  font-size: 12px;
+}
+
+/* All modes side by side. */
+.mo-kinds {
+  --head: #3b4d1c;
+}
+.mo-kinds .games tbody > tr > * {
+  height: 46px;
+}
+.mo-kinds .mo-choose {
+  font-weight: 600;
+}
+.mo-kinds td > small {
+  color: var(--ink-dim);
+}
+.mo-result small {
+  display: block;
+  font-size: 12px;
+}
+.mo-time {
+  min-width: 132px;
+}
+.mo-time i {
+  display: block;
+  height: 4px;
+  margin-top: 3px;
+  background: var(--page);
+  border-radius: 2px;
+}
+/* Only to compare. spec: MODE-001.S2 */
+.mo-ranked > * {
+  color: var(--ink-dim);
+  border-top: 1px solid var(--line-strong);
+}
+.mo-ranked .term {
+  color: inherit;
+}
+.mo-ranked .mo-time i {
+  background: var(--ink-mute);
+}
+.mo-last {
+  display: inline-flex;
+  gap: 3px;
+}
+.mo-last > * {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  font: 500 12px 'IBM Plex Mono', monospace;
+  border: 0;
+  border-radius: 2px;
+}
+.mo-last > button:hover {
+  outline: 1px solid var(--ink-dim);
+}
+.mo-last > .mo-won {
+  color: #8ce8ad;
+  background: #12331f;
+}
+.mo-last > .mo-lost {
+  color: #ffb3b6;
+  background: #3a1519;
+}
+
+/* How often each place was reached. */
+.mo-places {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 10px 14px 12px;
+  list-style: none;
+}
+.mo-places li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 30px 42px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.mo-places :is(span, small):not(:first-child) {
+  text-align: end;
+}
+.mo-places small {
+  color: var(--ink-dim);
+}
+.mo-places i {
+  display: block;
+  height: 13px;
+  background: rgb(255 255 255 / 0.06);
+  border-radius: 2px;
+}
+.mo-places b {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+}
+.mo-places .mo-won b {
+  background: #2f9e57;
+}
+.mo-places .mo-lost b {
+  background: #c04a50;
+}
+
+/* What is missed least goes first. */
+@container (max-width: 620px) {
+  .mo-narrow2 {
+    display: none;
+  }
+  .mo .games tr > :nth-last-child(1 of :not(.mo-narrow2)) {
+    padding-inline-end: 14px;
+  }
+}
+@container (max-width: 500px) {
+  .mo-narrow1 {
+    display: none;
+  }
+  .mo .games tr > :nth-last-child(1 of :not(.mo-narrow1, .mo-narrow2)) {
+    padding-inline-end: 14px;
+  }
+}
+/* The last results say nearly the same. */
+@container (max-width: 790px) {
+  .mo-kinds .games tr > :last-child:not([colspan]) {
+    display: none;
+  }
+}
+/* Five columns in the narrowest window. */
+@container (max-width: 330px) {
+  .mo .splits .games :is(td, th):not(:first-child, :last-child) {
+    padding-inline: 4px;
+  }
+}
+@container (max-width: 700px) {
+  .mo-kinds .mo-narrow1 {
+    display: none;
+  }
+}

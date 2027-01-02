@@ -22,6 +22,7 @@ import { Docs } from './pages/Docs'
 import { Matches } from './pages/Matches'
 import { Overview } from './pages/Overview'
 import { Pool } from './pages/Pool'
+import { Modes } from './pages/Modes'
 import { Reality } from './pages/Reality'
 import { LiveContext, LiveEntry, useLiveMatch } from './matches/live'
 import { SharesRatings } from './ask/Rate'
@@ -302,6 +303,8 @@ export function App() {
             />
           </Activity>
         )}
+        {/* A game opened from it is in a tab, and the page is as it was when that closes. */}
+        {page === 'modes' && <Modes {...forPage} />}
         {page === 'reality' && <Reality accounts={accounts} sync={sync} status={status} locale={locale} onAdd={add} />}
         {isSolo && page === 'ai' && askAi}
         {isSolo && page === 'docs' && docs}

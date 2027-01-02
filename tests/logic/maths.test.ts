@@ -212,6 +212,20 @@ it('@spec SET-018.S12 the reality check goes from the counted games to the guess
   }
 })
 
+it('@spec SET-018.S13 the topic of the other modes goes from the time to the place in the middle', () => {
+  const steps = new Map(EXAMPLES.modes().steps.map((step) => [step.id, step]))
+  const given = (id: string, name: string) => Number(steps.get(id)!.in[name]!.v)
+  const out = (id: string) => Number(steps.get(id)!.out[0]!.v)
+  expect([...steps.keys()]).toEqual(['time', 'share', 'label', 'upper', 'place', 'even'])
+  expect(out('time')).toBeCloseTo(given('time', 'normals') + given('time', 'aram') + given('time', 'arena'), 8)
+  expect(out('share')).toBeCloseTo(given('share', 'hours') / (given('share', 'hours') + given('share', 'ranked')), 8)
+  expect(out('label')).toBeCloseTo((100 * given('label', 'won')) / given('label', 'games'), 8)
+  expect(out('upper')).toBe(given('upper', 'upper') / given('upper', 'games'))
+  expect(out('place')).toBeCloseTo(given('place', 'sum') / given('place', 'games'), 1)
+  expect(out('even')).toBe((given('even', 'teams') + 1) / 2)
+  for (const files of [TEXTS.en, TEXTS.de]) expect(Object.keys(texts(files)).filter((key) => key.startsWith('maths.modes.not.'))).toHaveLength(UNKNOWNS.modes)
+})
+
 it('@spec SET-018.S8 the lanes say what was tested and did not hold, in both languages', () => {
   for (const files of [TEXTS.en, TEXTS.de]) {
     expect(texts(files)['maths.lanes.not.3']).toMatch(/49 (to|bis) 51/)
@@ -229,7 +243,7 @@ it('@spec SET-018.S10 one line of the topic "One game" says how the LP are worke
 })
 
 it('@spec SET-018.S5 the champions of the examples are real, the players and numbers are marked as invented in both languages', () => {
-  expect(TOPICS.map((topic) => EXAMPLES[topic]().champion.name)).toEqual(['Ahri', 'Ahri', 'Ahri', 'Ahri', 'Yasuo', 'Ahri', 'Darius', 'Jinx', 'Viktor', 'Viktor', 'Jinx', 'Ahri'])
+  expect(TOPICS.map((topic) => EXAMPLES[topic]().champion.name)).toEqual(['Ahri', 'Ahri', 'Ahri', 'Ahri', 'Yasuo', 'Ahri', 'Darius', 'Jinx', 'Viktor', 'Viktor', 'Jinx', 'Ahri', 'Ahri'])
   expect(texts(TEXTS.en)['maths.invented']).toContain('invented')
   expect(texts(TEXTS.de)['maths.invented']).toContain('erfunden')
 })

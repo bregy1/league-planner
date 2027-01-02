@@ -12,6 +12,7 @@ import { FEW_LANES, mixedLead, OWN_WEIGHT, type OwnLane } from './laneCounters'
 import { CALL, ENOUGH as LANE_ENOUGH, laneState, laningOf, PULL as LANE_PULL, SHOVES, VOLATILE, type LaneSum } from './laning'
 import type { Role } from './match'
 import { leadOver } from './minutes'
+import { arenaOf, arenaSizes, evenPlace, LABEL_GAMES, LAST, modesOf, percent as percentOfAll, type ModeGame } from './modes'
 import { LEAD, leadIn } from './lanesOfGame'
 import { estimateOf, HALF_LIFE, NEW_DEDUCTION, newDeduction, PULL, startOf, weigh, type PoolMember } from './pool'
 import { comparisonsOf, createSums, NIGHT, OFTEN, POINTS_A_GAME, resultOf, SWORD, WORTH_A_GUESS, type PlayMode } from './reality'
@@ -24,7 +25,7 @@ import { CARRY, DECIDES, ENOUGH as GAMES_ENOUGH, HABIT, LENGTH, PALE, percent as
 import { ENOUGH, FEW, TIE, type Champion } from './types'
 import { CAN_CARRY, DRAKES, FIRST_DRAKE, LANES_WON } from './winCondition'
 
-export const TOPICS = ['pool', 'counters', 'blind', 'gaps', 'bans', 'pick', 'lanes', 'synergies', 'strengths', 'game', 'tournament', 'reality'] as const
+export const TOPICS = ['pool', 'counters', 'blind', 'gaps', 'bans', 'pick', 'lanes', 'synergies', 'strengths', 'game', 'tournament', 'modes', 'reality'] as const
 export type Topic = (typeof TOPICS)[number]
 
 /**
@@ -559,6 +560,37 @@ function tournamentGames(): Example {
 }
 
 /** 120 ranked games and 80 of ARAM, and mastery points from many more. */
+function otherModes(): Example {
+  const base = (i: number) => ({
+    ...{ id: `${i}`, matchId: `${i}`, accountId: 'example', patch: '16.24', startedAt: NOW, role: null, opponent: null },
+    ...{ champion: AHRI, win: i % 2 === 0, kills: 6, deaths: 4, assists: 8, cs: 0, vision: 0, gold: null },
+  })
+  const of = (queue: ModeGame['queue'], i: number, more: Partial<ModeGame> = {}): ModeGame => ({ ...base(i), queue, seconds: 1_200, place: null, teams: 0, partners: [], ...more })
+  const places = [1, 2, 2, 3, 4, 4, 5, 6]
+  const games = [
+    ...Array.from({ length: 15 }, (_, i) => of('normal', i, { seconds: 1_680 })),
+    ...Array.from({ length: 12 }, (_, i) => of('aram', 100 + i, { champion: i < 7 ? AHRI : YASUO })),
+    ...places.map((place, i) => of('arena', 200 + i, { place, win: place <= 3, teams: 6, partners: [AHRI, YASUO] })),
+  ]
+  const ranked = Array.from({ length: 30 }, (_, i): Game => ({ ...base(300 + i), queue: 'solo', seconds: 1_800 }))
+  const { rows, seconds, ranked: beside, labels, arena } = modesOf(games, ranked, (id) => (id === AHRI.id ? ['ranged'] : []))!
+  const hours = (value: number) => one(value / 3_600)
+  const size = arenaSizes(arena)[0]!
+  const { all } = arenaOf(arena, size, null)
+  const [label] = labels
+  return {
+    champion: AHRI,
+    steps: [
+      step('time', { normals: hours(rows.normal.seconds), aram: hours(rows.aram.seconds), arena: hours(rows.arena.seconds) }, hours(seconds)),
+      step('share', { hours: hours(seconds), ranked: hours(beside!.seconds) }, chance(seconds / (seconds + beside!.seconds))),
+      step('label', { games: int(label!.games), won: int(label!.wins) }, wr(percentOfAll(label!.wins, label!.games))),
+      step('upper', { games: int(all.games), upper: int(all.upper), to: int(size.teams / 2), teams: int(size.teams) }, chance(all.upper / all.games)),
+      step('place', { sum: int(places.reduce((sum, place) => sum + place, 0)), games: int(all.games) }, one(all.place)),
+      step('even', { teams: int(size.teams) }, one(evenPlace(size.teams))),
+    ],
+  }
+}
+
 function realityCheck(): Example {
   const sums = createSums()
   const play = (mode: PlayMode, games: number, seconds: number) => {
@@ -585,7 +617,7 @@ function realityCheck(): Example {
   }
 }
 
-export const EXAMPLES: Record<Topic, () => Example> = { pool, counters, blind, gaps, bans, pick, lanes, synergies, strengths: ownStrengths, game: oneGame, tournament: tournamentGames, reality: realityCheck }
+export const EXAMPLES: Record<Topic, () => Example> = { pool, counters, blind, gaps, bans, pick, lanes, synergies, strengths: ownStrengths, game: oneGame, tournament: tournamentGames, modes: otherModes, reality: realityCheck }
 
 /** measured: tested with stored matches. study: from a study, ours or another. judgement: chosen. */
 export type Sure = 'measured' | 'study' | 'judgement'
@@ -714,6 +746,10 @@ export const FIXED: Record<Topic, Fixed[]> = {
     fix('tnAlone', 'measured', shares(Object.values(USUAL_SHARES.alone))),
     fix('tnSplit', 'judgement', { a: int(SPLIT.alone), b: int(SPLIT.turrets) }),
     fix('tnCarry', 'judgement', { a: int(CARRY.above), b: int(CARRY.often), c: int(CARRY.seldom) }),
+  ],
+  modes: [
+    fix('moLabel', 'judgement', { a: int(LABEL_GAMES) }),
+    fix('moLast', 'judgement', { a: int(LAST) }),
   ],
   reality: [
     fix('rcPoints', 'study', { a: int(POINTS_A_GAME) }),

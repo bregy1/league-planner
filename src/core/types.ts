@@ -27,6 +27,7 @@ import type { DraftPage, Fixture, FixtureGame, FixtureInput, FixturesPage, SaveF
 import type { RiotResults } from './results'
 import type { GameDetail } from './game'
 import type { Minutes } from './minutes'
+import type { Modes } from './modes'
 import type { RealityCheck } from './reality'
 import type { CodeFor, CodeResult, MadeCode, ForOthersAnswer, OwnerResult, Sharing, SharingProgress } from './sharing'
 import type { SaveTeamResult, Squad, Team, TeamInput, TeamsPage } from './team'
@@ -364,6 +365,18 @@ export interface NormalsState {
   listing: boolean
   /** What can be loaded next: how many games at most, and how long that takes, in milliseconds. Null when Riot has no more. */
   next: { games: number; ms: number } | null
+}
+
+/** spec: MODE-001 to MODE-006 */
+export interface ModesPage {
+  accounts: number
+  modes: Modes | null
+  /** Why there is nothing. `nothing`: none was loaded. `filtered`: none in the period. */
+  reason: 'noAccount' | 'noneTicked' | 'nothing' | 'filtered' | null
+  /** How far the loading is. Null without a ticked account. */
+  normals: NormalsState | null
+  /** The names of the labels that the player made. */
+  names: Record<string, string>
 }
 
 /** What the games of an account add up to, or those of several together. spec: STAT-038.S2, STAT-038.S4 */
@@ -784,7 +797,7 @@ export type Language = (typeof LANGUAGES)[number]
 
 /** The pages, as the log names them. spec: SET-015 */
 export const SCREENS = [
-  'setup', 'dataProblem', 'overview', 'strengths', 'champion', 'game', 'pool', 'counter', 'blind', 'reality',
+  'setup', 'dataProblem', 'overview', 'strengths', 'champion', 'game', 'pool', 'counter', 'blind', 'modes', 'reality',
   'teams', 'facts', 'matches', 'match', 'player', 'profile', 'labels', 'docs', 'about', 'synergies', 'ai', 'settings',
 ] as const
 export type Screen = (typeof SCREENS)[number]
@@ -824,6 +837,8 @@ export interface Api {
   getOverview(filters: Filters, recentGames: number, of?: ProfileChoice, normals?: boolean): Promise<Overview>
   /** Like `getOverview`, also for the accounts that are not ticked. spec: STAT-038 */
   getSideBySide(filters: Filters, of?: ProfileChoice): Promise<SideBySide>
+  /** Normals, ARAM and Arena of the ticked accounts. They count nowhere else. spec: MODE-001 */
+  getModes(period: Filters['period']): Promise<ModesPage>
   /** The newest of each ticked account, or more of them. spec: ACC-017 */
   loadNormals(of?: ProfileChoice, all?: boolean): Promise<void>
   /** What is loaded stays. spec: ACC-017.S2 */

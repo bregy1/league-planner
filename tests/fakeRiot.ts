@@ -96,6 +96,15 @@ export interface GameOptions {
   more?: Record<string, unknown>[]
   /** Of all ten players at 15 minutes, in place of `gold`. */
   golds?: number[]
+  /** Only in Arena: the place of every player. There are as many players as places. */
+  places?: number[]
+}
+
+/** An Arena game in which the first player and the partners behind reach this place. */
+export function arenaGame(place: number, size: 2 | 3 = 3): GameOptions {
+  const teams = size === 3 ? 6 : 8
+  const others = Array.from({ length: teams }, (_, i) => i + 1).filter((each) => each !== place)
+  return { queue: size === 3 ? 1750 : 1700, role: '', minutes: 20, places: [place, ...others].flatMap((each) => Array.from({ length: size }, () => each)) }
 }
 
 function objectivesOf({ objectives, took }: GameOptions): Objectives | undefined {
@@ -186,7 +195,7 @@ export function createFakeRiot(now: () => number = Date.now) {
       const number = options.number ?? ++lastNumber
       const role = options.roles?.[0] ?? options.role ?? 'TOP'
       const roles = [...new Set([role, ...(options.roles ?? []), ...ROLES])].slice(0, 5)
-      const entries = Array.from({ length: 10 }, (_, index): FakeEntry => {
+      const entries = Array.from({ length: options.places?.length ?? 10 }, (_, index): FakeEntry => {
         const first = index === 0
         const mine = options.champions?.[index] ?? (first ? options.championId : undefined)
         const wanted = index > 4 ? options.against?.[roles[index % 5]!] : mine
@@ -220,7 +229,8 @@ export function createFakeRiot(now: () => number = Date.now) {
         entries,
         bans: options.bans ?? [[], []],
         objectives: objectivesOf(options),
-        more: options.more ?? [],
+        // The upper half has won, as Riot sees it.
+        more: options.places?.map((placement, i) => ({ placement, win: placement <= Math.max(...options.places!) / 2, ...options.more?.[i] })) ?? options.more ?? [],
         names: new Map(own.map((player) => [player.id, `${player.name}#${player.tag}`])),
       })
       return id

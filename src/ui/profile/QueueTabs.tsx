@@ -4,8 +4,18 @@ import { QUEUES, type QueueName } from '../../core/match'
 import { wholeNumber } from '../time'
 import { stays } from '../stays'
 
-interface Props {
+interface RowProps<Each extends string> {
   /** Of the tabs, and of the panel that belongs to them. */
+  id: string
+  label: string
+  /** Null: everything. */
+  tabs: readonly { key: Each | null; text: string; games: number }[]
+  chosen: Each | null
+  locale: string
+  onChoose(key: Each | null): void
+}
+
+interface Props {
   id: string
   /** Counted games of the period. */
   games: Record<'all' | QueueName, number>
@@ -15,39 +25,45 @@ interface Props {
   onQueue(queue: QueueName | null): void
 }
 
-const tabId = (id: string, queue: QueueName | null) => `${id}-${queue ?? 'all'}`
+const tabId = (id: string, key: string | null) => `${id}-${key ?? 'all'}`
 /** What the panel below the tabs needs. */
-export const panelOf = (id: string, queue: QueueName | null) => ({ id: `${id}-panel`, role: 'tabpanel', 'aria-labelledby': tabId(id, queue) })
+export const panelOf = (id: string, key: string | null) => ({ id: `${id}-panel`, role: 'tabpanel', 'aria-labelledby': tabId(id, key) })
 
 /** The queue of the whole page. spec: STAT-036 */
 export function QueueTabs({ id, games, queue, locale, onQueue }: Props) {
   const { t } = useTranslation()
   // The two queues of every day are always there.
   const offered = [null, ...QUEUES.filter((each) => each === 'solo' || each === 'flex' || each === queue || games[each] > 0)]
+  const tabs = offered.map((key) => ({ key, text: key ? t(`queue.${key}`) : t('profile.all'), games: games[key ?? 'all'] }))
+  return <TabRow {...{ id, tabs, locale }} label={t('filter.queue')} chosen={queue} onChoose={onQueue} />
+}
+
+/** Tabs with their games, one stop for the Tab key. */
+export function TabRow<Each extends string>({ id, label, tabs, chosen, locale, onChoose }: RowProps<Each>) {
   function move(event: KeyboardEvent<HTMLElement>) {
-    const at = offered.indexOf(queue)
-    const last = offered.length - 1
+    const at = tabs.findIndex(({ key }) => key === chosen)
+    const last = tabs.length - 1
     const next = { ArrowLeft: at === 0 ? last : at - 1, ArrowRight: at === last ? 0 : at + 1, Home: 0, End: last }[event.key]
     if (next === undefined) return
     event.preventDefault()
-    onQueue(offered[next]!)
-    document.getElementById(tabId(id, offered[next]!))?.focus()
+    onChoose(tabs[next]!.key)
+    document.getElementById(tabId(id, tabs[next]!.key))?.focus()
   }
   return (
-    <div ref={stays} className="queueTabs" role="tablist" aria-label={t('filter.queue')} onKeyDown={move}>
-      {offered.map((each) => (
+    <div ref={stays} className="queueTabs" role="tablist" aria-label={label} onKeyDown={move}>
+      {tabs.map(({ key, text, games }) => (
         <button
-          key={each}
-          id={tabId(id, each)}
+          key={key}
+          id={tabId(id, key)}
           type="button"
           role="tab"
-          aria-selected={each === queue}
+          aria-selected={key === chosen}
           aria-controls={`${id}-panel`}
-          // One stop for the Tab key; the arrows go on from there.
-          tabIndex={each === queue ? 0 : -1}
-          onClick={() => onQueue(each)}
+          // The arrows go on from there.
+          tabIndex={key === chosen ? 0 : -1}
+          onClick={() => onChoose(key)}
         >
-          {each ? t(`queue.${each}`) : t('profile.all')} <span className="mono">{wholeNumber(locale, games[each ?? 'all'])}</span>
+          {text} <span className="mono">{wholeNumber(locale, games)}</span>
         </button>
       ))}
     </div>

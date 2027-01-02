@@ -80,6 +80,12 @@ const FORMULAS: Record<Id, string[][]> = {
     ['alone', '+', 'turrets', '=', 'split'],
     ['damage', '=', 'carry'],
   ],
+  modes: [
+    ['lengths', '=', 'time'],
+    ['time', '÷', 'all', '=', 'share'],
+    ['upper', '÷', 'games', '=', 'result'],
+    ['places', '÷', 'games', '=', 'place'],
+  ],
   reality: [
     ['lengths', '=', 'time'],
     ['time', '÷', 'games', '=', 'average'],
@@ -88,7 +94,7 @@ const FORMULAS: Record<Id, string[][]> = {
   ],
 }
 /** How many things each topic does not know. */
-export const UNKNOWNS: Record<Id, number> = { pool: 3, counters: 5, blind: 4, gaps: 4, bans: 4, pick: 4, lanes: 4, synergies: 4, strengths: 5, game: 6, tournament: 5, reality: 5 }
+export const UNKNOWNS: Record<Id, number> = { pool: 3, counters: 5, blind: 4, gaps: 4, bans: 4, pick: 4, lanes: 4, synergies: 4, strengths: 5, game: 6, tournament: 5, modes: 4, reality: 5 }
 /** The mark stands beside the word, so that the colour is never alone. spec: SET-019.S3 */
 const MARKS: Record<Sure, string> = { measured: '●', study: '◐', judgement: '◇' }
 

@@ -11,6 +11,7 @@ export const POINTS: Record<'solo' | 'team', { id: string; pages: Page[] }[]> = 
     { id: 'statistics', pages: ['strengths'] },
     { id: 'counters', pages: ['counter', 'blind'] },
     { id: 'pool', pages: ['pool'] },
+    { id: 'modes', pages: ['modes'] },
     { id: 'hours', pages: ['reality'] },
   ],
   team: [

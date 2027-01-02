@@ -45,7 +45,7 @@ export function duration({ t, locale }: Words, seconds: number, units = 2): stri
 export function joke({ t, locale }: Words, name: SentenceName, value: number, at: number): string {
   return t(sentenceOf(name, value, at), Object.fromEntries(Object.entries(comparisonsOf(name, value)).map(([gap, each]) => [gap, wholeNumber(locale, each)])))
 }
-const hours = ({ t, locale }: Words, seconds: number) => (seconds < HOUR ? duration({ t, locale, language: '' }, seconds, 1) : t('reality.hours', count(locale, Math.round(seconds / HOUR))))
+export const hours = ({ t, locale }: Pick<Words, 't' | 'locale'>, seconds: number) => (seconds < HOUR ? duration({ t, locale, language: '' }, seconds, 1) : t('reality.hours', count(locale, Math.round(seconds / HOUR))))
 /** Without a year, and in the language of the text around it. */
 const inYear = ({ language }: Words, seconds: number, withTime: boolean) =>
   new Intl.DateTimeFormat(language === 'en' ? 'en-GB' : language, { day: 'numeric', month: 'long', timeZone: 'UTC', ...(withTime ? { hour: '2-digit', minute: '2-digit' } : {}) }).format(Date.UTC(2027, 0, 1) + seconds * 1_000)
