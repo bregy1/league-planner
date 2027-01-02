@@ -1,6 +1,6 @@
 # CR-0108 Face-off asks the own AI directly
 
-- **Type:** change · **Status:** approved · **Opened:** 2027-01-02
+- **Type:** change · **Status:** verified · **Opened:** 2027-01-02
 - **Intent:** with an own AI connected, the part "AI analysis" is one button; copying the prompt is only the fallback.
 
 ## Why
@@ -23,3 +23,4 @@ The boss, 2027-01-02: "if AI is connected it directly asked without the user nee
 ## History
 
 - 2027-01-02 opened and approved: the boss asked for it
+- 2027-01-02 verified

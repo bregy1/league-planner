@@ -1,6 +1,6 @@
 # CR-0110 "Only my pool" stands beside the title
 
-- **Type:** change · **Status:** approved · **Opened:** 2027-01-02
+- **Type:** change · **Status:** verified · **Opened:** 2027-01-02
 - **Intent:** the tick "Only my pool" of the lane counters is seen at once.
 
 ## Why
@@ -22,3 +22,4 @@ The boss, 2027-01-02: "In counter pick in 'lane into' the 'only my pool' is not 
 ## History
 
 - 2027-01-02 opened and approved: the boss asked for it
+- 2027-01-02 verified

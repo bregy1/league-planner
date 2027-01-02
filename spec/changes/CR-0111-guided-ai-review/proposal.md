@@ -1,6 +1,6 @@
 # CR-0111 A guided review, look-ups, and chats by game
 
-- **Type:** change · **Status:** approved · **Opened:** 2027-01-02
+- **Type:** change · **Status:** verified · **Opened:** 2027-01-02
 - **Intent:** the AI reviews a game along fixed points, gets the numbers it misses by itself, and its chats stand with their game.
 
 ## Why
@@ -28,3 +28,4 @@ The boss, 2027-01-02, after the first own question about a match: "i like this a
 ## History
 
 - 2027-01-02 opened and approved: the boss asked for each part
+- 2027-01-02 verified

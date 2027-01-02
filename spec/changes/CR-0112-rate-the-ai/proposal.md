@@ -1,6 +1,6 @@
 # CR-0112 Rate the AI, and better prompts for all
 
-- **Type:** change · **Status:** approved · **Opened:** 2027-01-02
+- **Type:** change · **Status:** verified · **Opened:** 2027-01-02
 - **Intent:** the players say which answers of the AI were good and what was missing, and with that the prompts get better for all without a new version of the app.
 
 ## Why
@@ -31,3 +31,4 @@ The boss, 2027-01-02: "we want a kinda iterative enhancement. Lets store the pro
 ## History
 
 - 2027-01-02 opened and approved: the boss asked for it
+- 2027-01-02 verified

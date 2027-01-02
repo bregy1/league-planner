@@ -1,6 +1,6 @@
 # CR-0109 An empty pool is seen
 
-- **Type:** change · **Status:** approved · **Opened:** 2027-01-02
+- **Type:** change · **Status:** verified · **Opened:** 2027-01-02
 - **Intent:** without a champion of mine in the lane, SCR-blind shows at the first look that the list holds all champions.
 
 ## Why
@@ -22,3 +22,4 @@ The boss, 2027-01-02: "The 'from my pool' in blind pick section can definitely b
 ## History
 
 - 2027-01-02 opened and approved: the boss asked for it
+- 2027-01-02 verified

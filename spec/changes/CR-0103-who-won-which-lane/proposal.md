@@ -1,6 +1,6 @@
 # CR-0103 Who won which lane, at the first look
 
-- **Type:** change · **Status:** approved · **Opened:** 2027-01-02
+- **Type:** change · **Status:** verified · **Opened:** 2027-01-02
 - **Intent:** SCR-game says at the first look who won, by how much, and in which lane.
 
 ## Why
@@ -36,3 +36,4 @@ The boss, 2027-01-02: "ideally we directly and clearly see total gold vs total g
 ## History
 
 - 2027-01-02 opened and approved: the boss asked for it
+- 2027-01-02 verified

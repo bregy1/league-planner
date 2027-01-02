@@ -1,6 +1,6 @@
 # CR-0105 Synergies at a glance
 
-- **Type:** change · **Status:** approved · **Opened:** 2027-01-02
+- **Type:** change · **Status:** verified · **Opened:** 2027-01-02
 - **Intent:** SCR-synergies shows at the first look whose champions are listed and how strong a champion is rated.
 
 ## Why
@@ -24,3 +24,4 @@ The boss, 2027-01-02: "the buttons for 'what we can play' and 'All champions' lo
 ## History
 
 - 2027-01-02 opened and approved: the boss asked for it
+- 2027-01-02 verified

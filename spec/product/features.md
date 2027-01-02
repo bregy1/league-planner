@@ -229,6 +229,8 @@ The lead over the minutes in gold, XP and CS is the third view. Those of this se
 
 - Review one finished game from its timeline, with the cost shown first — later
 - Explain a draft suggestion in words; the AI explains the numbers and never makes them up — later
+- **The moments that decided a game** (boss, 2027-01-02): a table of where the gold swung most and where the snowball began, with the fight or objective behind each. Made from the minutes and kills that the page of one game has already — later
+- **Drop a replay file** (boss, 2027-01-02): a `.rofl` file opens its game with that table. The file says only how the game ended; the number in its name leads to the minutes at Riot, for a year. Worth it if it brings in scrims, which has to be tried with a real file first: `notes/2027-01-02-replay-files.md` — later
 
 ## REAL — Reality check
 
@@ -311,5 +313,5 @@ Notes: `notes/2026-12-31-synergies.md`, and what holds in the numbers in `notes/
 ## Dropped
 
 - 2026-12-27 — **Discord as storage:** technically poor and unsafe (ADR-0004)
-- 2026-12-27 — **Reading replay files (.rofl):** closed format that changes with every patch; the timeline from Riot has what a review needs (ADR-0005)
+- 2026-12-27 — **Reading the game itself out of replay files (.rofl):** closed format that changes with every patch, and Riot does not allow to take it apart; the timeline from Riot has what a review needs (ADR-0005). The file as a way to find a game is under REVW
 - 2026-12-27 — **Own statistics crawler, neural network:** very high effort for about one point more accuracy (ADR-0005)

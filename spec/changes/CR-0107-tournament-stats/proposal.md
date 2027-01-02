@@ -1,6 +1,6 @@
 # CR-0107 Tournament stats
 
-- **Type:** change · **Status:** approved · **Opened:** 2027-01-02
+- **Type:** change · **Status:** verified · **Opened:** 2027-01-02
 - **Intent:** the second part of Face-off says how both teams play their tournament games, in place of the lanes and strengths worked out from their champions.
 
 ## Why
@@ -33,3 +33,4 @@ The mockup is `design/mockups/tournament-stats.html`.
 ## History
 
 - 2027-01-02 opened and approved: the boss asked for it and likes the mockup
+- 2027-01-02 verified

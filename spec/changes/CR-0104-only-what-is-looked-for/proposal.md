@@ -1,6 +1,6 @@
 # CR-0104 Face-off shows only the champions that are looked for
 
-- **Type:** change · **Status:** approved · **Opened:** 2027-01-02
+- **Type:** change · **Status:** verified · **Opened:** 2027-01-02
 - **Intent:** the filters of the part "Players" show only the champions for which they hold.
 
 ## Why
@@ -24,3 +24,4 @@ The boss, 2027-01-02: "the filters are good, but instead of highlighting it lite
 ## History
 
 - 2027-01-02 opened and approved: the boss asked for it
+- 2027-01-02 verified
