@@ -742,7 +742,7 @@
   "maths.n.dmMoment.value": "{{a}} points · {{b}} min · {{c}} · {{d}}",
   "maths.n.dmMoment": "A moment moves the chance at least so far, within so many minutes, and so many are shown at most. A minute at its edge has to bring so much of it.",
   "maths.n.dmStart.value": "minute {{a}} · {{b}}",
-  "maths.n.dmStart": "Before the first there is no moment. Whoever leads for good by the second was ahead from the start.",
+  "maths.n.dmStart": "No moment begins before the first of these minutes. Whoever leads for good by the other one was ahead from the start.",
   "maths.n.dmThrown.value": "{{a}}",
   "maths.n.dmThrown": "From this chance on a lost game counts as thrown, and a won one as a comeback."
 }

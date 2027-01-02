@@ -241,7 +241,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
   /** One request for each match, also when its page was left and opened again meanwhile. */
   const askedMinutes = new Map<string, Promise<boolean>>()
   /** False when there was no answer. */
-  async function askMinutes(riotId: string): Promise<boolean> {
+  async function askMinutes(riotId: string, isStored: boolean): Promise<boolean> {
     try {
       // The server stands in front of the number.
       const { matchId, ...course } = readCourse(await riot.course(regionOfMatch(riotId, 'euw1'), riotId, { priority: 'now', patience: PATIENCE }))
@@ -255,7 +255,8 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
       if (!(error instanceof SourceError)) throw error
       const { problem } = error
       if (problem === 'limit') return false
-      if (problem === 'notFound') {
+      // What is there already is enough, so there is no second try. spec: GAME-006.S7
+      if (problem === 'notFound' || (isStored && problem === 'unexpected')) {
         await store.giveUpCourse(riotId, clock.now())
         return true
       }
@@ -523,7 +524,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
       const isStored = minutes.state === 'stored'
       if (minutes.state !== 'open' && !(isStored && minutes.happened.state === 'open')) return minutes
       const running = askedMinutes.get(riotId)
-      const asking = running ?? askMinutes(riotId).finally(() => askedMinutes.delete(riotId))
+      const asking = running ?? askMinutes(riotId, isStored).finally(() => askedMinutes.delete(riotId))
       askedMinutes.set(riotId, asking)
       if (await asking) return (await minutesOf(id))?.minutes ?? null
       const why = riot.canAsk() ? 'failed' : 'noKey'

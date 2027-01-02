@@ -162,7 +162,8 @@ test('@spec GAME-006.S7 GAME-012.S4 minutes from before are there at once, and t
   await toggle(page, 0).click()
   await expect(box(page).locator('.dm-open')).toHaveText(say('moments.unknown'))
   riot.fault = undefined
-  await box(page).getByRole('button', { name: say('data.tryAgain'), exact: true }).click()
+  await box(page).getByRole('button', { name: say('data.tryAgain'), exact: true }).press('Enter')
+  await expect(box(page).getByRole('heading')).toBeFocused()
   await expect(lines(page).first().locator('.dm-kills')).toHaveText('1 : 2')
   await expect(box(page).getByRole('status')).toHaveCount(0)
   expect(riot.courseRequests().length).toBe(failed + 1)

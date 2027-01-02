@@ -65,6 +65,12 @@ describe('the moments', () => {
     expect(decidingMoments([])).toEqual([])
   })
 
+  it('@spec GAME-010.S2 one that the game ends with says so, because the last minute is not a full one', () => {
+    const game = [...over(...flat(0, 30)), { at: 30.7 * MINUTE, mine: 6_000, theirs: 0, lead: 6_000 }]
+    expect(decidingMoments(game)).toMatchObject([{ start: 29 * MINUTE, end: 30.7 * MINUTE, toEnd: true }])
+    expect(decidingMoments(over(...flat(0, 11), ...flat(3_000, 10)))).toMatchObject([{ toEnd: false }])
+  })
+
   it('@spec GAME-010.S7 the other team has the same ones, the other way round', () => {
     const game = over(...flat(0, 11), 2_500, 2_500, 2_500, -1_000, -1_000)
     const [mine, theirs] = [decidingMoments(game), decidingMoments(game.map((moment) => ({ ...moment, lead: -moment.lead })))]
@@ -118,13 +124,15 @@ describe('what happened in a moment', () => {
   const window = { start: 10 * MINUTE, end: 12 * MINUTE }
 
   it('@spec GAME-010.S2 has the kills of both teams, the place of most of them and the objectives', () => {
-    const kills = [killed(10 * MINUTE, 1, 6), killed(10 * MINUTE + 1, 1, 7), killed(11 * MINUTE, 6, 2), killed(11.5 * MINUTE, 3, 8, MID), killed(12 * MINUTE, null, 1, MID), killed(12 * MINUTE + 1, 1, 9)]
+    const kills = [killed(10 * MINUTE, 1, 6), killed(10 * MINUTE + 1, 1, 7), killed(11 * MINUTE, 6, 2), killed(11.5 * MINUTE, 3, 8), killed(12 * MINUTE, null, 1, MID), killed(12 * MINUTE + 1, 1, 9)]
     const taken = [fell(9 * MINUTE, 'tower', 100), fell(11.8 * MINUTE, 'dragon', 200)]
     const ours = happenedIn(window, kills, taken, PLAYERS, 100)
     // What fell at the very minute is in its gold already. Nobody gets a kill for a death to a tower.
     expect(ours).toMatchObject({ mine: 2, theirs: 1, place: 'drakePit', taken: [taken[1]] })
     expect(ours.kills).toEqual(kills.slice(1, 5))
     expect(happenedIn(window, kills, taken, PLAYERS, 200)).toMatchObject({ mine: 1, theirs: 2 })
+    // As many in one place as in the other.
+    expect(happenedIn(window, [killed(11 * MINUTE, 1, 6), killed(11 * MINUTE, 1, 7, MID)], [], PLAYERS, 100).place).toBeNull()
     // All over the map.
     const apart = [killed(11 * MINUTE, 1, 6), killed(11 * MINUTE, 1, 6, MID), killed(11 * MINUTE, 1, 6, { x: 800, y: 800 })]
     expect(happenedIn(window, apart, [], PLAYERS, 100).place).toBeNull()
@@ -250,6 +258,17 @@ describe('from Riot to the page', () => {
     world.riot.fault = undefined
     await world.service.loadMinutes(id)
     expect(world.riot.courseRequests()).toEqual([match, match])
+    // An answer that cannot be read at all is not tried a second time either, and takes nothing away.
+    makeOld({ kills: true })
+    const db = new Database(file())
+    db.prepare('update match_course set tries = 0').run()
+    db.close()
+    const written = world.riot.courseText
+    world.riot.courseText = () => '{}'
+    expect(await world.service.loadMinutes(id)).toMatchObject({ state: 'stored', course: { players: { length: 10 } }, happened: { state: 'gone', kills: [{ victim: 6 }] } })
+    world.riot.courseText = written
+    await world.service.loadMinutes(id)
+    expect(world.riot.courseRequests()).toEqual([match, match, match])
     // The same for objectives that cannot be read.
     world.riot.fallen = [building(400_000, 0, 300)] as typeof world.riot.fallen
     world.riot.play([a], { minutes: 30, startedAt: world.now() - 10 * MINUTE })

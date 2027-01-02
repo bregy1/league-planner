@@ -59,7 +59,7 @@
 - **Rationale:** The boss, 2027-01-02: "a table with most important moments where most gold swapped". Ordered by the chance and not by the gold alone: in only 44% of 894 games the moment with the most gold is the one that changed the most.
 - **Scenarios:**
   - **S1** Given a game, then a moment is one to three minutes long, counts from 10 points of chance on, and none overlaps with another; a minute at its edge belongs to it only if it brought at least a fifth of the change.
-  - **S2** Given a moment, then its line says from when to when, kills against kills, where most of them fell, the objectives taken, the gold my team gained or lost, the lead after it, and the chance to win before and after.
+  - **S2** Given a moment, then its line says from when to when, with "end" for one that the game ends with, kills against kills, where at least half of them fell if no other place had as many, the objectives taken, the gold my team gained or lost, the lead after it, and the chance to win before and after.
   - **S3** Given the moments, then each has its number on the line of the graph as well, for gold, XP and CS, teams and lane alike; when a moment or its number is pointed at, both are marked.
   - **S4** Given the first two minutes, then nothing in them is a moment.
   - **S5** Given no change of 10 points, then one sentence says that no moment stands out.

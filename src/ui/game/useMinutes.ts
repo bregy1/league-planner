@@ -29,9 +29,10 @@ export function useMinutes(id: string, accounts: Account[], wanted: boolean, all
   // The app core has written down what went wrong.
   const ask = () => window.api.loadMinutes(id).catch((): Minutes => ({ state: 'failed' })).then(setAsked)
   const isOpen = minutes?.state === 'open'
-  const happened = minutes?.state === 'stored' ? minutes.happened : null
-  // spec: GAME-006.S7 — what the last request said about the rest, as long as nothing newer is stored.
-  const answer = happened?.state !== 'open' ? happened?.state : asked?.state === 'stored' ? asked.happened.state : asked?.state === 'failed' ? 'failed' : 'open'
+  const before = minutes?.state === 'stored' ? minutes.happened : null
+  // spec: GAME-006.S7 — what the last request brought, as long as nothing newer is stored.
+  const happened = before?.state === 'open' && asked?.state === 'stored' ? asked.happened : before
+  const answer = happened?.state === 'open' && asked?.state === 'failed' ? 'failed' : happened?.state
   const isPart = answer === 'open'
   const asks = (wanted && isOpen) || (all && isPart)
   useEffect(() => {

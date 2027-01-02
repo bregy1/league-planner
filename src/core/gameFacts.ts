@@ -77,7 +77,7 @@ export function gameFacts(game: GameDetail, me: GamePlayer, minutes: Minutes | n
   const moments = deciding.map((moment) => {
     const { mine, theirs, place, ...fell } = happenedIn(moment, more?.kills ?? [], taken, game.players, me.side)
     return {
-      ...{ 'from minute': Math.floor(moment.start / 60_000), 'to minute': Math.floor(moment.end / 60_000), 'team gold': moment.gold, 'lead after it': moment.lead },
+      ...{ 'from minute': Math.floor(moment.start / 60_000), 'to minute': moment.toEnd ? 'end of the game' : Math.floor(moment.end / 60_000), 'team gold': moment.gold, 'lead after it': moment.lead },
       ...{ 'chance to win before': percent(moment.before), after: percent(moment.after) },
       ...(more?.kills && { kills: { [words[0]]: mine, [words[1]]: theirs } }),
       ...(place && { where: wordsOf(place, words) }),

@@ -56,7 +56,8 @@ describe('the facts of a game', () => {
   it('@spec ASK-010.S1 has the moments of the page, with what fell in them', () => {
     const [moment, ...others] = facts({ minutes, more })[MOMENTS] as Record<string, unknown>[]
     expect(others).toEqual([])
-    expect(moment).toEqual({ 'from minute': 19, 'to minute': 20, 'team gold': -2_460, 'lead after it': -1_700, 'chance to win before': '58%', after: '33%', kills: { our: 0, their: 1 }, where: 'Baron pit', took: ['their Baron'] })
+    expect(moment).toEqual({ 'from minute': 19, 'to minute': 20, 'team gold': -2_460, 'lead after it': -1_700, 'chance to win before': '58%', after: '33%', kills: { our: 0, their: 1 }, took: ['their Baron'] })
+    expect((facts({ minutes, more: { ...more, kills: more.kills!.slice(0, 2) } })[MOMENTS] as object[])[0]).toMatchObject({ kills: { our: 0, their: 1 }, where: 'Baron pit' })
     // Of a game whose kills nobody knows.
     expect((facts({ minutes })[MOMENTS] as object[])[0]).not.toHaveProperty('kills')
     expect(facts({ minutes, me: { ...me, role: null } })).toHaveProperty(['lanes'])

@@ -33,4 +33,11 @@ Up to three minutes in which the chance moved by 10 points or more; an edge minu
 
 - Drakes, souls, Baron and who scales better: only the gold they bring counts.
 - Other ranks: these are games of a few players around diamond.
-- How Riot writes objectives in the minutes: not seen in a real answer yet. So the app compares their number with Riot's total of the game.
+- How Riot writes objectives in the minutes: not seen in a real answer yet. So the app compares their number with Riot's total of the game. If the form is another one, the games opened until then are stored without them and are not asked for again by themselves; whoever corrects the reader has to open them again (those whose stored objectives do not add up to the totals in `match_raw`).
+
+## Two sentences for the page Strengths that do not hold
+
+Both were tried on the stored games with the finished formula and are not built (2027-01-02):
+
+- **"You throw leads" or "you come back":** counted from the first minute, from minute 5 on, in which a team stands at 75 % or at 25 %. Every player with 47 games or more wins about as many of them as the formula expects; the largest difference is 1.5 times the uncertainty. So it would say something about luck, not about the player. It is also a check of the formula with games chosen in another way: 79 % won where it expected 80 %.
+- **"You die first in the moments that go to the enemy":** every role does so in 16 to 24 % of them, the jungler most and top least. The players with enough games lie close to their role.

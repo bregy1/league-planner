@@ -29,6 +29,8 @@ export interface Deciding {
   lead: number
   before: number
   after: number
+  /** The game ends with it, mostly between two full minutes. */
+  toEnd: boolean
 }
 
 /** `moments`: the lead of my team in gold, at every minute. spec: GAME-010.S1, GAME-010.S4 */
@@ -42,7 +44,7 @@ export function decidingMoments(moments: Moment[]): Deciding[] {
       const isPart = (minute: number) => Math.sign(change) * (chances[minute]! - chances[minute - 1]!) >= MOMENT.edge * Math.abs(change)
       if (Math.abs(change) < MOMENT.least || !isPart(first + 1) || !isPart(last)) continue
       const { at: end, lead } = moments[last]!
-      found.push({ first, last, change, start, end, gold: lead - from, lead, before: chances[first]!, after: chances[last]! })
+      found.push({ first, last, change, start, end, gold: lead - from, lead, before: chances[first]!, after: chances[last]!, toEnd: last === moments.length - 1 })
     }
   }
   const taken: typeof found = []
@@ -93,7 +95,7 @@ export interface Happened {
   /** Kills of champions by champions. */
   mine: number
   theirs: number
-  /** Where at least half of the deaths were. */
+  /** Where at least half of the deaths were, and more than anywhere else. */
   place: Place | null
 }
 
@@ -104,8 +106,8 @@ export function happenedIn({ start, end }: Pick<Deciding, 'start' | 'end'>, kill
   const isOurs = (number: number) => players.find((player) => player.number === number)?.side === side
   const by = (own: boolean) => here.filter(({ killer }) => killer !== null && isOurs(killer) === own).length
   const places = here.map((kill) => placeOf(kill, side))
-  const most = places.reduce<Place | null>((best, place) => (best && countOf(places, best) >= countOf(places, place) ? best : place), null)
-  return { kills: here, taken: taken.filter(isIn), mine: by(true), theirs: by(false), place: most && 2 * countOf(places, most) >= places.length ? most : null }
+  const isMost = (place: Place) => 2 * countOf(places, place) >= places.length && places.every((each) => each === place || countOf(places, each) < countOf(places, place))
+  return { kills: here, taken: taken.filter(isIn), mine: by(true), theirs: by(false), place: places.find(isMost) ?? null }
 }
 const countOf = (places: Place[], wanted: Place) => places.filter((place) => place === wanted).length
 

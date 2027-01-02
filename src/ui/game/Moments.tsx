@@ -1,4 +1,4 @@
-import { Fragment, useContext, useId, useState } from 'react'
+import { Fragment, useContext, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { GameDetail, GamePlayer } from '../../core/game'
 import type { Taken } from '../../core/match'
@@ -33,6 +33,7 @@ export function Moments({ game, me, moments, story, happened, again, marked, onM
   const { t } = useTranslation()
   const openMaths = useContext(OpensMaths)
   const id = useId()
+  const heading = useRef<HTMLHeadingElement>(null)
   /** spec: GAME-012.S5 */
   const [open, setOpen] = useState<readonly number[]>([])
   const toggle = (i: number) => setOpen((now) => (now.includes(i) ? now.filter((each) => each !== i) : [...now, i]))
@@ -87,7 +88,7 @@ export function Moments({ game, me, moments, story, happened, again, marked, onM
               onBlur={() => onMark(null)}
             >
               <span className="dm-number">{i + 1}</span>
-              {t('moments.minutes', { from: minuteOf({ at: moment.start }), to: minuteOf({ at: moment.end }) })}
+              {t(moment.toEnd ? 'moments.minutes.end' : 'moments.minutes', { from: minuteOf({ at: moment.start }), to: minuteOf({ at: moment.end }) })}
             </button>
             {story?.snowball === i && (
               <span className={`dm-snowball ${teamOf(won)}`} title={t('moments.snowball.meaning')}>
@@ -128,10 +129,10 @@ export function Moments({ game, me, moments, story, happened, again, marked, onM
     )
   }
   const side = (own: boolean) => (own ? 'own' : 'enemy')
-  const missing = t(kills ? 'moments.objectives' : 'moments.both')
+  const missing = t(kills ? 'moments.objectives' : taken.length > 0 ? 'game.value.kills' : 'moments.both')
   return (
     <section className="dm-box" aria-labelledby={`${id}-title`}>
-      <h3 id={`${id}-title`}>{t('moments.title')}</h3>
+      <h3 ref={heading} id={`${id}-title`} tabIndex={-1}>{t('moments.title')}</h3>
       {story && (
         <p className="dm-story">
           {t(`moments.story.${story.kind}.${side(won)}`, { minute: story.minute })}
@@ -146,7 +147,14 @@ export function Moments({ game, me, moments, story, happened, again, marked, onM
             <div className="dm-missing">
               <p role="status">{t(`moments.missing.${state}`, { what: missing })}</p>
               {state === 'failed' && (
-                <button type="button" onClick={again}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    // The button goes, and the keyboard stays in the box.
+                    heading.current?.focus({ preventScroll: true })
+                    again()
+                  }}
+                >
                   {t('data.tryAgain')}
                 </button>
               )}

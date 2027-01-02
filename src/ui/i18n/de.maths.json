@@ -742,7 +742,7 @@
   "maths.n.dmMoment.value": "{{a}} Punkte · {{b}} Min. · {{c}} · {{d}}",
   "maths.n.dmMoment": "So weit bewegt ein Moment die Chance mindestens, in so vielen Minuten, und so viele werden höchstens gezeigt. Eine Minute am Rand muss so viel davon bringen.",
   "maths.n.dmStart.value": "Minute {{a}} · {{b}}",
-  "maths.n.dmStart": "Vor der ersten gibt es keinen Moment. Wer spätestens in der zweiten endgültig führt, lag von Anfang an vorn.",
+  "maths.n.dmStart": "Vor der ersten dieser Minuten beginnt kein Moment. Wer spätestens in der anderen endgültig führt, lag von Anfang an vorn.",
   "maths.n.dmThrown.value": "{{a}}",
   "maths.n.dmThrown": "Ab dieser Chance gilt ein verlorenes Spiel als gethrowt und ein gewonnenes als Comeback."
 }
