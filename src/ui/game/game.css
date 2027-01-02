@@ -952,3 +952,216 @@
   font-weight: 500;
   text-align: start;
 }
+
+/* The moments that decided it. spec: GAME-010 to GAME-013 */
+.dm-band {
+  position: absolute;
+  inset-block: 0;
+  background: #ffffff0d;
+  pointer-events: none;
+}
+.dm-band.dm-marked {
+  background: #ffffff24;
+}
+.dm-number {
+  display: inline-block;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: #e3e8f0;
+  color: #14181f;
+  font: 600 11.5px/17px 'IBM Plex Mono', monospace;
+  text-align: center;
+}
+.gd-field > .dm-number {
+  position: absolute;
+  margin: -8.5px;
+  box-shadow: 0 0 0 2px var(--panel);
+  pointer-events: none;
+}
+.gd-field > .dm-number.dm-marked,
+.dm-marked .dm-number {
+  background: #fff;
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.dm-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
+}
+.dm-box h3 {
+  padding: 0;
+  font-size: 14px;
+}
+.dm-missing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  color: var(--ink-dim);
+}
+.dm-scroll {
+  overflow-x: auto;
+  margin-inline: -16px;
+}
+.dm-table :is(th, td) {
+  white-space: nowrap;
+}
+.dm-table > tbody > tr:not(.dm-open) {
+  cursor: pointer;
+}
+.dm-table > tbody > tr.dm-marked > * {
+  background: #232a35;
+}
+.dm-table tr.gd-us > :first-child {
+  box-shadow: inset 3px 0 var(--us-bar);
+}
+.dm-table tr.gd-them > :first-child {
+  box-shadow: inset 3px 0 var(--them-bar);
+}
+.dm-table tbody th {
+  text-align: start;
+}
+.dm-table tbody th button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: auto;
+  padding: 2px 4px;
+  border: 0;
+  background: none;
+  font-weight: 600;
+}
+.dm-table tbody th button::before {
+  content: '›';
+  width: 8px;
+  color: var(--ink-dim);
+}
+.dm-table tbody th button[aria-expanded='true']::before {
+  transform: rotate(90deg);
+}
+.dm-table :is(td, b).gd-us {
+  color: var(--us-ink);
+}
+.dm-table :is(td, b).gd-them {
+  color: var(--them-ink);
+}
+.dm-snowball,
+.dm-taken {
+  display: inline-block;
+  padding: 0 7px;
+  border-radius: 3px;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 20px;
+}
+.dm-snowball {
+  margin-inline-start: 6px;
+  box-shadow: inset 0 0 0 1px currentcolor;
+}
+.dm-snowball.gd-us,
+.dm-taken.gd-us {
+  color: var(--us-ink);
+}
+.dm-snowball.gd-them,
+.dm-taken.gd-them {
+  color: var(--them-ink);
+}
+.dm-taken.gd-us {
+  background: #2a2650;
+}
+.dm-taken.gd-them {
+  background: #45271a;
+}
+.dm-table .dm-what {
+  width: 100%;
+  white-space: normal;
+}
+.dm-what > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 6px;
+}
+.dm-what > div > :first-child:not(.dm-taken) {
+  margin-inline-end: 4px;
+}
+.dm-chance .mono {
+  display: inline-block;
+  min-width: 92px;
+}
+.dm-track {
+  position: relative;
+  display: inline-block;
+  width: 90px;
+  height: 8px;
+  margin-inline-start: 8px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent calc(50% - 0.5px), var(--ink-mute) 0 calc(50% + 0.5px), transparent 0) #0c0f14;
+}
+.dm-track i {
+  position: absolute;
+  inset-block: 0;
+  border-radius: 2px;
+  background: var(--us-bar);
+}
+.gd-them .dm-track i {
+  background: var(--them-bar);
+}
+.dm-table .dm-open > td {
+  padding: 6px 16px 10px 46px;
+  background: #11151b;
+}
+.dm-events {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.dm-events li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 1px 8px;
+  border-radius: 3px;
+}
+.dm-events li > .mono {
+  min-width: 42px;
+  color: var(--ink-dim);
+}
+.dm-events .dm-mine {
+  background: #2b3546;
+}
+.dm-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 116px;
+}
+.dm-who .portrait {
+  width: 20px;
+  height: 20px;
+}
+.dm-who.gd-us {
+  color: var(--us-ink);
+}
+.dm-who.gd-them {
+  color: var(--them-ink);
+}
+.dm-who.dm-me {
+  font-weight: 600;
+}
+.dm-helpers {
+  min-width: 26px;
+  color: var(--ink-dim);
+}
+.dm-place {
+  color: var(--ink-dim);
+}
+@media (width < 1100px) {
+  .dm-track {
+    display: none;
+  }
+}

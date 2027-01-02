@@ -257,7 +257,7 @@ test('@spec GAME-003.S1 GAME-003.S2 GAME-003.S3 GAME-003.S4 GAME-003.S5 GAME-003
   await stop()
 })
 
-test('@spec GAME-001.S5 GAME-003.S3 GAME-003.S6 GAME-004.S2 GAME-004.S4 GAME-005.S2 GAME-007.S2 GAME-007.S3 GAME-008.S5 GAME-009.S2 too few games, a mode without lanes, a copy with fewer numbers, and Arena', async () => {
+test('@spec GAME-001.S5 GAME-003.S3 GAME-003.S6 GAME-004.S2 GAME-004.S4 GAME-005.S2 GAME-007.S2 GAME-007.S3 GAME-008.S5 GAME-009.S2 GAME-010.S6 too few games, a mode without lanes, a copy with fewer numbers, and Arena', async () => {
   test.setTimeout(100_000)
   const less = ten(12_000).map(({ totalDamageTaken: _taken, damageSelfMitigated: _blocked, timeCCingOthers: _control, ...rest }, i) => ({ ...rest, riotIdGameName: '', ...(i === 7 && { goldEarned: undefined }) }))
   const { page, stop } = await withGames([
@@ -292,6 +292,7 @@ test('@spec GAME-001.S5 GAME-003.S3 GAME-003.S6 GAME-004.S2 GAME-004.S4 GAME-005
   await expect(page.getByRole('group', { name: say('game.lead.value'), exact: true })).toBeVisible()
   await expect(page.getByRole('group', { name: say('game.lead.sides'), exact: true })).toHaveCount(0)
   await expect(reading(page)).toContainText(say('game.own'))
+  await expect(page.locator('.dm-box, .dm-band, .dm-number')).toHaveCount(0)
   await button(page, 'game.view.bars').click()
   await value(page, 'game.value.taken').click()
 
@@ -433,6 +434,7 @@ function shaped(riot: FakeRiot) {
   }
 }
 const field = (page: Page) => page.getByRole('slider', { name: say('game.lead.minute') })
+const title = (page: Page) => graph(page).getByRole('heading', { level: 2 })
 const reading = (page: Page) => page.locator('.gd-read')
 const pick = (page: Page, group: string, key: string) => page.getByRole('group', { name: say(group), exact: true }).getByRole('button', { name: say(key), exact: true }).click()
 
@@ -443,7 +445,7 @@ test('@spec GAME-005.S1 GAME-005.S2 GAME-005.S3 GAME-005.S4 GAME-005.S5 the lead
   const asked = riot.requests.length
   await rows(page).first().locator('[data-column="score"]').click()
   await pick(page, 'game.view', 'game.view.time')
-  await expect(graph(page).getByRole('heading')).toHaveText(say('game.lead.gold'))
+  await expect(title(page)).toHaveText(say('game.lead.gold'))
 
   // Without a choice it is the end.
   await expect(reading(page)).toContainText(say('game.minutes', { n: 30 }))
@@ -465,7 +467,7 @@ test('@spec GAME-005.S1 GAME-005.S2 GAME-005.S3 GAME-005.S4 GAME-005.S5 the lead
     { side: 'gd-us', from: 0, height: expect.closeTo(line, 0) },
     { side: 'gd-them', from: expect.closeTo(line, 0), height: expect.closeTo(100 - line, 0) },
   ])
-  const table = graph(page).getByRole('table')
+  const table = graph(page).locator('.gd-numbers')
   await expect(table.getByRole('columnheader')).toHaveText([say('game.lead.minute'), '5', '10', '15', '20', '25', say('game.lead.end', { n: 30 })])
   const leads = table.getByRole('row').last().getByRole('cell')
   await expect(leads).toHaveCount(6)
@@ -493,11 +495,11 @@ test('@spec GAME-005.S1 GAME-005.S2 GAME-005.S3 GAME-005.S4 GAME-005.S5 the lead
   await expect(reading(page)).toContainText("+3'100")
   await expect(graph(page).locator('.gd-top.gd-us')).toHaveText("+4'200 at 24 min")
   await pick(page, 'game.lead.value', 'game.lead.short.cs')
-  await expect(graph(page).getByRole('heading')).toHaveText(say('game.lead.cs'))
+  await expect(title(page)).toHaveText(say('game.lead.cs'))
 
   // The next game keeps both.
   await button(page, 'game.older').click()
-  await expect(graph(page).getByRole('heading')).toHaveText(say('game.lead.cs'))
+  await expect(title(page)).toHaveText(say('game.lead.cs'))
   await expect(reading(page)).toContainText('Zed')
   await expect(reading(page)).toContainText(say('game.minutes', { n: 41 }))
   await button(page, 'game.newer').click()
@@ -601,7 +603,7 @@ test('@spec GAME-001.S7 GAME-006.S1 GAME-006.S2 GAME-006.S4 GAME-006.S5 GAME-006
   riot.fault = undefined
   await button(page, 'data.tryAgain').click()
   await expect(field(page)).toBeVisible()
-  await expect(graph(page).getByRole('heading')).toBeFocused()
+  await expect(title(page)).toBeFocused()
   expect(riot.courseRequests().length).toBe(before + 1)
 
   // The next one is only passed by, and Riot has none of the one after it.

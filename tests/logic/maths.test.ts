@@ -250,6 +250,19 @@ it('@spec SET-018.S8 the lanes say what was tested and did not hold, in both lan
   }
 })
 
+it('@spec SET-018.S15 the topic of the moments goes from the lead to the chance, and on to what one moment was worth', () => {
+  const { steps } = EXAMPLES.moments()
+  expect(steps.map(({ id }) => id)).toEqual(['before', 'after', 'moved', 'early', 'found', 'snowball', 'thrown'])
+  const [before, after, moved, early, found, snowball, thrown] = steps.map(({ out }) => out[0]!.v) as number[]
+  expect([before, after].map((v) => Math.round(100 * v!))).toEqual([43, 72])
+  expect(moved).toBeCloseTo(100 * (after! - before!), 10)
+  // The same gold is worth more early on.
+  expect(early).toBeGreaterThan(moved! + 5)
+  expect([found, snowball]).toEqual([4, 25])
+  expect(Math.round(100 * thrown!)).toBe(83)
+  for (const files of [TEXTS.en, TEXTS.de]) expect(texts(files)['maths.n.dmHeld']).toMatch(/not made from|nicht stammt/)
+})
+
 it('@spec SET-018.S10 one line of the topic "One game" says how the LP are worked out and when games share a number, in both languages', () => {
   for (const files of [TEXTS.en, TEXTS.de]) {
     const lines = Object.entries(texts(files)).filter(([key, text]) => key.startsWith('maths.game.not.') && /\bLP\b/.test(text))
@@ -260,7 +273,7 @@ it('@spec SET-018.S10 one line of the topic "One game" says how the LP are worke
 })
 
 it('@spec SET-018.S5 the champions of the examples are real, the players and numbers are marked as invented in both languages', () => {
-  expect(TOPICS.map((topic) => EXAMPLES[topic]().champion.name)).toEqual(['Ahri', 'Ahri', 'Ahri', 'Ahri', 'Yasuo', 'Ahri', 'Darius', 'Jinx', 'Viktor', 'Viktor', 'Syndra', 'Jinx', 'Ahri', 'Ahri'])
+  expect(TOPICS.map((topic) => EXAMPLES[topic]().champion.name)).toEqual(['Ahri', 'Ahri', 'Ahri', 'Ahri', 'Yasuo', 'Ahri', 'Darius', 'Jinx', 'Viktor', 'Viktor', 'Lee Sin', 'Syndra', 'Jinx', 'Ahri', 'Ahri'])
   expect(texts(TEXTS.en)['maths.invented']).toContain('invented')
   expect(texts(TEXTS.de)['maths.invented']).toContain('erfunden')
 })
@@ -346,7 +359,7 @@ it('@spec SET-019.S2 SET-019.S3 a measured number says with how many matches and
     const all = texts(files)
     for (const fixed of TOPICS.flatMap((topic) => FIXED[topic])) {
       expect(all[`maths.sure.${fixed.sure}`], fixed.id).toMatch(/\p{L}{4}/u)
-      if (fixed.sure === 'measured') expect(all[`maths.n.${fixed.id}.note`], fixed.id).toMatch(/(3[,’](883|842|823|975)|4[,’](016|000)) [Mm]atches|84 (tournament games|Turnierspiele), 168 [Tt]eams, ±[\d.]+/)
+      if (fixed.sure === 'measured') expect(all[`maths.n.${fixed.id}.note`], fixed.id).toMatch(/(894|3[,’](883|842|823|975)|4[,’](016|000)) [Mm]atches|84 (tournament games|Turnierspiele), 168 [Tt]eams, ±[\d.]+/)
     }
     // Never the dash that the app does not use, and no ß.
     expect(Object.entries(all).filter(([key, text]) => key.startsWith('maths.') && /ß|—/.test(text))).toEqual([])

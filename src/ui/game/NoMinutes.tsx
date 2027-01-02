@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import type { MinutesOfGame } from './useMinutes'
 
 /** Why there are no minutes, in the place of what they would show. spec: GAME-006 */
-export function NoMinutes({ state, again }: Omit<MinutesOfGame, 'state' | 'course'> & { state: 'asking' | 'noKey' | 'gone' | 'failed' }) {
+export function NoMinutes({ state, again }: Pick<MinutesOfGame, 'again'> & { state: 'asking' | 'noKey' | 'gone' | 'failed' }) {
   const { t } = useTranslation()
   return (
     <div className="gd-none">

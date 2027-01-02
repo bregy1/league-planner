@@ -18,6 +18,10 @@ const isTutorial = (id: Id): id is Tutorial => TUTORIALS.some((each) => each ===
 
 /** The topic chosen last, of both sections, stays so while the app runs. spec: SET-032.S1, SET-018.S1 */
 let lastChosen: Id = 'key'
+/** Before the page is drawn anew. */
+export const chooseTopic = (topic: Id) => {
+  lastChosen = topic
+}
 
 interface Props {
   status: Status

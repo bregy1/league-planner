@@ -12,6 +12,7 @@ import { FEW_LANES, mixedLead, OWN_WEIGHT, type OwnLane } from './laneCounters'
 import { CALL, ENOUGH as LANE_ENOUGH, laneState, laningOf, PULL as LANE_PULL, SHOVES, VOLATILE, type LaneSum } from './laning'
 import type { Role } from './match'
 import { leadOver } from './minutes'
+import { CHANCE, chanceOf, decidingMoments, HELD, MOMENT, STORY, storyOf } from './moments'
 import { arenaOf, arenaSizes, evenPlace, LABEL_GAMES, LAST, modesOf, percent as percentOfAll, type ModeGame } from './modes'
 import { LEAD, leadIn } from './lanesOfGame'
 import { callOf, ENOUGH_RANKS, guessLanes, LANE_GOLD, laneCall, laneWeight, liveLabels, middleRank, NEW_TO_IT, ONE_TRICK_LIVE, PER_TIER, SMITE, SPELL_LANES, stepsOf, SURE_LANE, TESTED, type LiveNumbers, type Plays, type Standing } from './live'
@@ -26,7 +27,7 @@ import { CARRY, DECIDES, ENOUGH as GAMES_ENOUGH, HABIT, LENGTH, PALE, percent as
 import { ENOUGH, FEW, RATING_STEPS, TIE, type Champion } from './types'
 import { CAN_CARRY, DRAKES, FIRST_DRAKE, LANES_WON } from './winCondition'
 
-export const TOPICS = ['pool', 'counters', 'blind', 'gaps', 'bans', 'pick', 'lanes', 'synergies', 'strengths', 'game', 'live', 'tournament', 'modes', 'reality'] as const
+export const TOPICS = ['pool', 'counters', 'blind', 'gaps', 'bans', 'pick', 'lanes', 'synergies', 'strengths', 'game', 'moments', 'live', 'tournament', 'modes', 'reality'] as const
 export type Topic = (typeof TOPICS)[number]
 
 /**
@@ -507,6 +508,30 @@ function oneGame(): Example {
   }
 }
 
+/** A game that is nearly lost, until one fight at Baron turns it. spec: SET-018.S15 */
+function momentsOfGame(): Example {
+  const leads = [0, 0, 0, -100, -100, -200, -300, -300, -400, -400, -500, -500, -2_000, -2_100, -3_400, -3_300, -3_200, -3_100, -3_000, -1_500, -1_400, -1_300, -1_200, -1_000, -800, 900, 2_600, 2_700, 2_900, 3_000, 5_200, 5_600, 8_000]
+  const game = leads.map((lead, minute) => ({ at: minute * 60_000, mine: lead, theirs: 0, lead }))
+  const found = decidingMoments(game)
+  const fight = found.find(({ end }) => end === 26 * 60_000)!
+  const [from, to] = [fight.start, fight.end].map((at) => at / 60_000) as [number, number]
+  const before = fight.lead - fight.gold
+  const early = [6, 8] as const
+  const story = storyOf(game, found, true)!
+  return {
+    champion: LEESIN,
+    steps: [
+      step('before', { lead: gold(before), minute: int(from) }, chance(fight.before)),
+      step('after', { lead: gold(fight.lead), minute: int(to) }, chance(fight.after)),
+      step('moved', { before: chance(fight.before), after: chance(fight.after), gold: gold(fight.gold) }, points(100 * (fight.after - fight.before))),
+      step('early', { gold: gold(fight.gold), from: int(early[0]), to: int(early[1]) }, points(100 * (chanceOf(fight.lead, early[1]) - chanceOf(before, early[0])))),
+      step('found', { minutes: int(leads.length - 1), least: int(100 * MOMENT.least) }, int(found.length)),
+      step('snowball', { minute: int(story.minute), moment: int(story.snowball! + 1) }, int(story.minute)),
+      step('thrown', { minute: int(story.lost!.minute), least: chance(STORY.thrown) }, chance(story.lost!.chance)),
+    ],
+  }
+}
+
 /** Nine games of an invented team, from five of its players to what it is known for. */
 function tournamentGames(): Example {
   const roles = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'] as const
@@ -653,7 +678,7 @@ function realityCheck(): Example {
   }
 }
 
-export const EXAMPLES: Record<Topic, () => Example> = { pool, counters, blind, gaps, bans, pick, lanes, synergies, strengths: ownStrengths, game: oneGame, live: liveGame, tournament: tournamentGames, modes: otherModes, reality: realityCheck }
+export const EXAMPLES: Record<Topic, () => Example> = { pool, counters, blind, gaps, bans, pick, lanes, synergies, strengths: ownStrengths, game: oneGame, moments: momentsOfGame, live: liveGame, tournament: tournamentGames, modes: otherModes, reality: realityCheck }
 
 /** measured: tested with stored matches. study: from a study, ours or another. judgement: chosen. */
 export type Sure = 'measured' | 'study' | 'judgement'
@@ -768,6 +793,13 @@ export const FIXED: Record<Topic, Fixed[]> = {
   game: [
     fix('gameUsual', 'judgement', { a: int(GAME_USUAL.games), b: int(GAME_USUAL.from) }),
     fix('gameLane', 'judgement', { a: int(LEAD.MIDDLE.ahead), b: int(LEAD.MIDDLE.far), c: int(LEAD.BOTTOM.ahead), d: int(LEAD.BOTTOM.far) }),
+  ],
+  moments: [
+    fix('dmChance', 'measured', { a: one(CHANCE.steep), b: int(CHANCE.early) }),
+    fix('dmHeld', 'measured', { a: chance(HELD.given[2]!), b: chance(HELD.won[2]!), c: chance(HELD.given[4]!), d: chance(HELD.won[4]!) }),
+    fix('dmMoment', 'judgement', { a: int(100 * MOMENT.least), b: int(MOMENT.longest), c: int(MOMENT.most), d: chance(MOMENT.edge) }),
+    fix('dmStart', 'judgement', { a: int(MOMENT.from), b: int(STORY.start) }),
+    fix('dmThrown', 'judgement', { a: chance(STORY.thrown) }),
   ],
   live: [
     fix('lvTested', 'measured', { a: int(TESTED.lanes), b: int(TESTED.teams) }),

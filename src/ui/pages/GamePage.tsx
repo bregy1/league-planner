@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { opponentOf, type GameDetail } from '../../core/game'
+import { hasLanes, opponentOf, type GameDetail } from '../../core/game'
 import { AskAiButton } from '../chat/AskAiButton'
 import type { Account, Status, SyncState } from '../../core/types'
 import { Bars } from '../game/Bars'
@@ -31,7 +31,7 @@ interface Props {
   locale: string
 }
 
-/** SCR-game, in a tab. spec: GAME-001 to GAME-009 */
+/** SCR-game, in a tab. spec: GAME-001 to GAME-013 */
 export function GamePage({ open, onOpen, accounts, status, sync, locale }: Props) {
   const { t } = useTranslation()
   const now = useNow()
@@ -139,7 +139,7 @@ function Shown({ id, game, me, accounts, attempt, locale }: ShownProps) {
   // spec: GAME-003.S6 — the value chosen in another game may not be in this copy.
   const chosen = isMissing(game, kept.value) ? { ...kept, value: 'gold' as const } : kept
   const choose = (change: Partial<typeof kept>) => gameView.choose({ ...kept, ...change })
-  const minutes = useMinutes(id, accounts, kept.view !== 'bars')
+  const minutes = useMinutes(id, accounts, kept.view !== 'bars', kept.view === 'time' && hasLanes(game))
   return (
     <div className="gd-page">
       <div className="gd-side">
@@ -153,7 +153,7 @@ function Shown({ id, game, me, accounts, attempt, locale }: ShownProps) {
             <TeamsTable {...{ game, me, attempt, locale }} />
           </>
         ) : kept.view === 'time' ? (
-          <OverTime {...{ game, me, minutes, locale }} chosen={kept} onChoose={choose} />
+          <OverTime {...{ game, me, minutes, attempt, locale }} chosen={kept} onChoose={choose} />
         ) : (
           <div className="gd-body">
             <Values {...{ game, me }} value={chosen.value} onValue={(value) => choose({ value })} />

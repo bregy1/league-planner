@@ -18,7 +18,9 @@ import { Facts } from './pages/Facts'
 import { Labels } from './pages/Labels'
 import { About } from './pages/About'
 import { AskAi } from './pages/AskAi'
-import { Docs } from './pages/Docs'
+import type { Topic as MathsTopic } from '../core/maths'
+import { OpensMaths } from './maths/opens'
+import { chooseTopic, Docs } from './pages/Docs'
 import { Matches } from './pages/Matches'
 import { LiveGame } from './pages/LiveGame'
 import { Guests } from './pages/Guests'
@@ -85,6 +87,8 @@ export function App() {
   /** What the settings are to show when an entry of the status bar opened them. spec: SET-003.S2, SET-005.S5 */
   const [settingsAt, setSettingsAt] = useState<SettingsPlace | null>(null)
   const onArrived = useCallback(() => setSettingsAt(null), [])
+  /** How often a button led to a topic of the docs. The page is made anew for it. spec: GAME-013.S3 */
+  const [docsOpened, setDocsOpened] = useState(0)
   /** The tutorial about the key is in the place of the settings. spec: SET-032.S6 */
   const [whyKey, setWhyKey] = useState(false)
   /** The place in the sidebar for the accounts of an open profile (SCOUT-037.S1). */
@@ -199,7 +203,12 @@ export function App() {
   /** spec: ASK-013.S1 */
   const toOwnAi = () => openPlace('ai')
   const askAi = <AskAi {...{ accounts, status, locale }} onSettings={toOwnAi} />
-  const docs = <Docs status={status} sync={sync} locale={locale} folder={storage.folder} onOpen={openPlace} />
+  const openMaths = (topic: MathsTopic) => {
+    chooseTopic(topic)
+    setDocsOpened((n) => n + 1)
+    choose('docs')
+  }
+  const docs = <Docs key={docsOpened} status={status} sync={sync} locale={locale} folder={storage.folder} onOpen={openPlace} />
   /** A page that opens champions. It stays behind the open one. */
   const withChampions = (own: SoloPage, content: (onChampion: OpensChampions['onChampion']) => ReactNode) =>
     (page === own || opened?.from === own || counterFrom === own) && (
@@ -248,6 +257,7 @@ export function App() {
     <LiveContext value={live}>
     <WindowsLocale value={locale}>
     <SharesRatings value={sharing !== null}>
+    <OpensMaths value={openMaths}>
     <Shell
       page={page}
       inTab={liveOpen || (teamPage !== undefined && teamView.tab !== null) || (isSolo && soloView.tab !== null)}
@@ -396,6 +406,7 @@ export function App() {
         />
       )}
     </Shell>
+    </OpensMaths>
     </SharesRatings>
     </WindowsLocale>
     </LiveContext>

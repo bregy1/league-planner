@@ -19,6 +19,7 @@ import deLive from './de.live.json'
 import deLiveGame from './de.liveGame.json'
 import deMaths from './de.maths.json'
 import deModes from './de.modes.json'
+import deMoments from './de.moments.json'
 import deProfile from './de.profile.json'
 import deReality from './de.reality.json'
 import deSharing from './de.sharing.json'
@@ -44,6 +45,7 @@ import enLive from './en.live.json'
 import enLiveGame from './en.liveGame.json'
 import enMaths from './en.maths.json'
 import enModes from './en.modes.json'
+import enMoments from './en.moments.json'
 import enProfile from './en.profile.json'
 import enReality from './en.reality.json'
 import enSharing from './en.sharing.json'
@@ -54,8 +56,8 @@ import enTournament from './en.tournament.json'
 
 /** The texts of one language, in files by area. No key is in two of them. */
 export const TEXTS = {
-  en: [en, enTeams, enComparison, enAnalysis, enDraft, enReality, enLabels, enLeagues, enLive, enLiveGame, enLanes, enMaths, enAsk, enSynergies, enProfile, enStrengths, enDocs, enSharing, enEntries, enGame, enChat, enFeedback, enTournament, enModes, enGuests],
-  de: [de, deTeams, deComparison, deAnalysis, deDraft, deReality, deLabels, deLeagues, deLive, deLiveGame, deLanes, deMaths, deAsk, deSynergies, deProfile, deStrengths, deDocs, deSharing, deEntries, deGame, deChat, deFeedback, deTournament, deModes, deGuests],
+  en: [en, enTeams, enComparison, enAnalysis, enDraft, enReality, enLabels, enLeagues, enLive, enLiveGame, enLanes, enMaths, enAsk, enSynergies, enProfile, enStrengths, enDocs, enSharing, enEntries, enGame, enChat, enFeedback, enTournament, enModes, enGuests, enMoments],
+  de: [de, deTeams, deComparison, deAnalysis, deDraft, deReality, deLabels, deLeagues, deLive, deLiveGame, deLanes, deMaths, deAsk, deSynergies, deProfile, deStrengths, deDocs, deSharing, deEntries, deGame, deChat, deFeedback, deTournament, deModes, deGuests, deMoments],
 }
 const together = (files: Record<string, string>[]): Record<string, string> => Object.assign({}, ...files)
 
