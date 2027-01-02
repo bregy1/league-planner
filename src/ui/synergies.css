@@ -18,6 +18,30 @@
 .synergies .synFilters .choice.lanes {
   flex-wrap: wrap;
 }
+/* One filled switch, apart from the filters. spec: SYN-002.S9 */
+.synergies .whose {
+  display: flex;
+  border: 1px solid var(--page);
+  border-radius: 6px;
+  background: var(--page-ground);
+}
+.synergies .whose button {
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--ink);
+  font-size: 14px;
+}
+.synergies .whose button[aria-pressed='true'] {
+  background: var(--page);
+  color: #1d0819;
+  font-weight: 600;
+}
+.synergies .whose + .choice {
+  margin-inline-start: 8px;
+}
 .synergies .numbers {
   display: flex;
   flex-wrap: wrap;
@@ -386,15 +410,34 @@
 .synergies .strongTable thead .number {
   font-family: inherit;
 }
-.synergies .strongTable .grade th {
-  height: 24px;
+/* The better, the brighter. It touches the picture, because five lists leave little room for the names. spec: SYN-012.S8 */
+.synergies .grade + .portrait {
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+.synergies .grade {
+  flex: none;
+  width: 19px;
+  margin-inline-end: -6px;
+  border-radius: 3px 0 0 3px;
+  background: var(--raise);
+  color: var(--ink-dim);
   font-size: 12px;
   font-weight: 600;
-  color: var(--ink-dim);
-  background: var(--head);
+  line-height: 20px;
+  text-align: center;
 }
-.synergies .strongTable .grade.op th {
-  color: var(--page);
+.synergies .grade.g0 {
+  background: #f3a6e7;
+  color: #2b0c26;
+}
+.synergies .grade.g1 {
+  background: #a84a9a;
+  color: #fff;
+}
+.synergies .grade.g2 {
+  background: #6d2f65;
+  color: #fff;
 }
 .synergies .ours {
   color: var(--mine);

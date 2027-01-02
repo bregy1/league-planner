@@ -18,12 +18,12 @@ const tier = (championId: number, rank: number, value: number): ChampionTier => 
 })
 
 describe('the rating', () => {
-  it('@spec SYN-012.S1 all that are OP or strong, the best first, and never fewer than five', () => {
+  it('@spec SYN-012.S1 SYN-012.S8 all with an A or better, the best first, and never fewer than five', () => {
     const ids = (list: ChampionTier[]) => strongest(list).map(({ championId }) => championId)
     expect(ids([tier(3, 3, 2), tier(1, 1, 0), tier(2, 2, 1), tier(4, 4, 2), tier(5, 5, 2), tier(6, 6, 2), tier(7, 7, 3)])).toEqual([1, 2, 3, 4, 5, 6])
     expect(ids([tier(9, 9, 3), tier(1, 1, 1), tier(2, 2, 3), tier(3, 3, 3), tier(4, 4, 4), tier(5, 5, 5)])).toEqual([1, 2, 3, 4, 5])
     expect(ids([])).toEqual([])
-    expect([0, 1, 2, 3, 4, 5, 9].map(ratingOf)).toEqual(['op', 'op', 'strong', 'good', 'average', 'weak', 'weak'])
+    expect([0, 1, 2, 3, 4, 5, 9].map(ratingOf)).toEqual(['S+', 'S', 'A', 'B', 'C', 'D', 'D'])
   })
 
   it('@spec SYN-013.S2 the newest patch first, by its number', () => {
@@ -105,12 +105,12 @@ it('@spec SYN-012.S1 @spec SYN-012.S2 the champions of each role with rating, ra
   expect(page.roles.map(({ role }) => role)).toEqual(['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'])
   for (const { champions } of page.roles) expect(champions.length).toBeGreaterThanOrEqual(5)
   expect((await inRole('BOTTOM')).slice(0, 3)).toMatchObject([
-    { champion: { id: JINX }, rating: 'op', moved: 3, winRate: 52.5, pickRate: 21, banRate: 9, players: [] },
-    { champion: { id: LUX }, rating: 'strong', moved: -1, winRate: 50, pickRate: 0 },
-    { champion: { id: ZED }, rating: 'strong', moved: null },
+    { champion: { id: JINX }, rating: 'S', moved: 3, winRate: 52.5, pickRate: 21, banRate: 9, players: [] },
+    { champion: { id: LUX }, rating: 'A', moved: -1, winRate: 50, pickRate: 0 },
+    { champion: { id: ZED }, rating: 'A', moved: null },
   ])
   // The five that every role has at least are called what they are.
-  expect((await inRole('BOTTOM'))[3]).toMatchObject({ rating: 'average' })
+  expect((await inRole('BOTTOM'))[3]).toMatchObject({ rating: 'C' })
 })
 
 it('@spec SYN-012.S3 the ten strongest pairs are those of the part with all pairs', async () => {

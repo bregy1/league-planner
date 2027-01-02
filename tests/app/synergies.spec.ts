@@ -112,7 +112,7 @@ const region = (page: Page, name: string) => page.getByRole('region', { name, ex
 const rows = (page: Page) => page.getByRole('main').locator('table.synTable tbody tr')
 const bestPairs = (page: Page) => region(page, say('syn.pairs.best', { lane: 'Bot + Support' }))
 
-test('@spec SYN-001.S1 SYN-001.S2 SYN-002.S1 SYN-002.S3 SYN-002.S4 SYN-002.S6 SYN-002.S7 SYN-002.S8 the pairs, with the steps of the chosen one', async () => {
+test('@spec SYN-001.S1 SYN-001.S2 SYN-002.S1 SYN-002.S3 SYN-002.S4 SYN-002.S6 SYN-002.S7 SYN-002.S8 SYN-002.S9 the pairs, with the steps of the chosen one', async () => {
   const { app, page, stop } = await seeded()
   await resize(app, 1366, 768)
   await openTeamPage(page, 'Synergies')
@@ -144,6 +144,10 @@ test('@spec SYN-001.S1 SYN-001.S2 SYN-002.S1 SYN-002.S3 SYN-002.S4 SYN-002.S6 SY
   await page.getByLabel(say('syn.with'), { exact: true }).selectOption({ label: say('syn.with.any') })
   await choose(page, say('syn.whose'), say('syn.whose.ours'))
   await expect(rows(page)).toHaveCount(4)
+  // spec: SYN-002.S9 — before the filters, and filled.
+  await expect(page.locator('.synFilters').getByRole('button').first()).toHaveText(say('syn.whose.all'))
+  const ground = (name: string) => page.locator('.synFilters').getByRole('button', { name, exact: true }).evaluate((each) => getComputedStyle(each).backgroundColor)
+  expect(await ground(say('syn.whose.ours'))).not.toBe(await ground('Bot + Support'))
 
   await choose(page, say('syn.whose'), say('syn.whose.all'))
   // spec: SYN-002.S5 — two pairs that lie no further apart than luck would put them.
@@ -173,7 +177,7 @@ async function picture(app: ElectronApplication, page: Page, name: string, sizes
 }
 const strongIn = (page: Page, role: string) => region(page, say('syn.strong.role', { role }))
 
-test('@spec SYN-012.S1 SYN-012.S2 SYN-012.S3 SYN-012.S4 SYN-012.S5 SYN-012.S6 SYN-013.S1 SCOUT-052.S2 SET-033.S3 what is strong in this patch', async () => {
+test('@spec SYN-012.S1 SYN-012.S2 SYN-012.S3 SYN-012.S4 SYN-012.S5 SYN-012.S6 SYN-012.S8 SYN-013.S1 SCOUT-052.S2 SET-033.S3 what is strong in this patch', async () => {
   const { app, page, riot, stop } = await seeded()
   await resize(app, 1366, 768)
   await openTeamPage(page, 'Synergies')
@@ -184,7 +188,9 @@ test('@spec SYN-012.S1 SYN-012.S2 SYN-012.S3 SYN-012.S4 SYN-012.S5 SYN-012.S6 SY
   await part(page, 'strong').click()
 
   const bot = strongIn(page, 'Bot')
-  await expect(bot.locator('tbody tr')).toHaveText([/^OP$/, /^Jinx/, /^Strong$/, /^Lux/, /^Yasuo/, /^Average$/, /./, /./])
+  await expect(bot.locator('tbody tr')).toHaveText([/^S\s*Jinx/, /^A\s*Lux/, /^A\s*Yasuo/, /^C\s*\w/, /^C\s*\w/])
+  // 0 is above the 1 of OP.GG.
+  await expect(strongIn(page, 'Mid').locator('tbody tr').first()).toHaveText(/^S\+\s*Ahri/)
   const jinx = bot.getByRole('row', { name: /Jinx/ })
   await expect(jinx).toContainText('▲5')
   await expect(jinx).toContainText(say('syn.strong.better', { count: 5, n: 5 }))
@@ -213,7 +219,7 @@ test('@spec SYN-012.S1 SYN-012.S2 SYN-012.S3 SYN-012.S4 SYN-012.S5 SYN-012.S6 SY
   await resize(app, 1366, 768)
   // spec: SYN-012.S4 — ours stand out as whole rows, in the lists and among the pairs.
   const played = page.locator('tr.played')
-  await expect(bot.locator('tr.played')).toHaveText([/^Jinx/, /^Lux/])
+  await expect(bot.locator('tr.played')).toHaveText([/Jinx/, /Lux/])
   await expect(best.locator('tr.played').first()).toContainText('Jinx + Thresh')
   const ground = (row: Locator) => row.evaluate((each) => getComputedStyle(each.lastElementChild!).backgroundColor)
   expect(await ground(bot.getByRole('row', { name: /Jinx/ }))).not.toBe(await ground(bot.getByRole('row', { name: /Yasuo/ })))
@@ -222,7 +228,7 @@ test('@spec SYN-012.S1 SYN-012.S2 SYN-012.S3 SYN-012.S4 SYN-012.S5 SYN-012.S6 SY
 
   // Only what our team plays. Nothing has to stand out then.
   await page.getByRole('checkbox', { name: say('syn.strong.ours') }).check()
-  await expect(bot.locator('tbody tr')).toHaveText([/^OP$/, /^Jinx/, /^Strong$/, /^Lux/])
+  await expect(bot.locator('tbody tr')).toHaveText([/^S\s*Jinx/, /^A\s*Lux/])
   await expect(best.locator('tbody tr')).toHaveCount(4)
   await expect(played).toHaveCount(0)
   await picture(app, page, 'en-strong-ours', [[1366, 768]])
@@ -376,10 +382,10 @@ test('@spec SYN-012.S7 SYN-013.S2 SYN-013.S3 an earlier patch can be chosen, and
   await part(page, 'strong').click()
   const patch = page.getByLabel(say('syn.strong.patch'), { exact: true })
   await expect(patch.locator('option')).toHaveText(['Patch 16.24', 'Patch 16.23'])
-  await expect(strongIn(page, 'Bot').locator('tbody tr').nth(1)).toContainText('Jinx')
+  await expect(strongIn(page, 'Bot').locator('tbody tr').first()).toContainText('Jinx')
   await patch.selectOption({ label: 'Patch 16.23' })
   await expect(page.getByText(say('syn.strong.earlier', { patch: '16.23' }))).toBeVisible()
-  await expect(strongIn(page, 'Bot').locator('tbody tr').nth(1)).toContainText('Yasuo')
+  await expect(strongIn(page, 'Bot').locator('tbody tr').first()).toContainText('Yasuo')
   const best = region(page, say('syn.strong.pairs', { lane: 'Bot + Support' }))
   await expect(best.locator('tbody tr')).toHaveText([/Yasuo \+ Leona/, /Jinx \+ Thresh/])
   await expect(best.getByRole('status')).toHaveCount(0)

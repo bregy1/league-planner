@@ -8,7 +8,7 @@ export interface ChampionTier {
   patch: string
   role: Role
   championId: number
-  /** 0 and 1 are "OP", 2 is "strong", 5 is weak. */
+  /** 0 is the best, 5 the weakest. */
   tier: number
   rank: number
   /** The place in the patch before. Null when it was not listed then. */
@@ -32,12 +32,12 @@ export interface PatchPair {
   together: number
 }
 
-export const RATINGS = ['op', 'strong', 'good', 'average', 'weak'] as const
+export const RATINGS = ['S+', 'S', 'A', 'B', 'C', 'D'] as const
 export type Rating = (typeof RATINGS)[number]
-/** OP.GG has a 0 above its 1, which its interface does not describe (checked 2026-12-31). Both are "OP". */
-export const ratingOf = (tier: number): Rating => RATINGS[Math.min(Math.max(tier, 1), RATINGS.length) - 1]!
+/** OP.GG gives numbers and has a 0 above its 1, which its interface does not describe (checked 2026-12-31). spec: SYN-012.S8, A-438 */
+export const ratingOf = (tier: number): Rating => RATINGS[Math.min(Math.max(tier, 0), RATINGS.length - 1)]!
 
-/** So many champions stand there for each role, even if fewer are "OP" or "strong". spec: SYN-012.S1 */
+/** So many champions stand there for each role, even if fewer have an A or better. spec: SYN-012.S1 */
 const LEAST_CHAMPIONS = 5
 /** So many pairs are shown. spec: SYN-012.S3 */
 export const STRONG_PAIRS = 10
@@ -46,7 +46,7 @@ export const KEPT_PAIRS = 30
 /** So many champions of a role are asked for because a page is open. spec: SYN-012.S6, CNTR-018 */
 export const MOST_PLAYED = 15
 
-/** Of one role and one patch: all that are "OP" or "strong", the best first. spec: SYN-012.S1 */
+/** Of one role and one patch: all with an A or better, the best first. spec: SYN-012.S1 */
 export function strongest(tiers: ChampionTier[]): ChampionTier[] {
   const inOrder = tiers.toSorted((a, b) => a.rank - b.rank)
   const rated = inOrder.filter(({ tier }) => tier <= 2)

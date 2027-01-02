@@ -104,19 +104,19 @@ export function LaneChoice({ view, onView }: Pick<Shared, 'view' | 'onView'>) {
   )
 }
 
-/** Which two roles, and all champions or only ours. */
+/** All champions or only ours, and which two roles. The first decides what there is at all, so it looks like no filter. spec: SYN-002.S9 */
 export function Filters({ view, onView }: Pick<Shared, 'view' | 'onView'>) {
   const { t } = useTranslation()
   return (
     <>
-      <LaneChoice view={view} onView={onView} />
-      <div className="choice" role="group" aria-label={t('syn.whose')}>
+      <div className="whose" role="group" aria-label={t('syn.whose')}>
         {[false, true].map((ours) => (
           <button key={String(ours)} type="button" aria-pressed={view.ours === ours} onClick={() => onView({ ours, count: 10, answerCount: 10 })}>
             {t(ours ? 'syn.whose.ours' : 'syn.whose.all')}
           </button>
         ))}
       </div>
+      <LaneChoice view={view} onView={onView} />
     </>
   )
 }

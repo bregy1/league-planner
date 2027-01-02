@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Role } from '../../core/match'
-import { RATINGS, type StrongChampion, type StrongPage } from '../../core/strong'
+import { RATINGS, type Rating, type StrongChampion, type StrongPage } from '../../core/strong'
 import { Portrait } from '../Champion'
 import { Choice } from '../Choice'
 import { Scroll } from '../Scroll'
@@ -93,7 +93,7 @@ export function Strong({ view, onView, locale, attempt, changes, onCounter }: Pr
 /** What is shown without a choice. While a new patch has too few games, that is the one before. */
 const newestOf = ({ patches }: StrongPage) => patches[0]
 
-/** The champions of a role under what they are rated, the best first. spec: SYN-012.S1 */
+/** The champions of a role, each with its rating, the best first. spec: SYN-012.S1, SYN-012.S8 */
 function Champions({ champions, marks, label, locale, attempt, onOpen }: { champions: StrongChampion[]; /** Ours stand out among the others. */ marks: boolean; label: string; locale: string; attempt: string; onOpen(championId: number): void }) {
   const { t } = useTranslation()
   // Without the sign, which the line above the lists has for all of them: five lists have to fit side by side.
@@ -109,43 +109,35 @@ function Champions({ champions, marks, label, locale, attempt, onOpen }: { champ
             <th className="number">{t('syn.strong.ban')}</th>
           </tr>
         </thead>
-        {RATINGS.map((rating) => {
-          const rated = champions.filter((each) => each.rating === rating)
-          return (
-            rated.length > 0 && (
-              <tbody key={rating}>
-                <tr className={`grade ${rating}`}>
-                  <th scope="rowgroup" colSpan={4}>
-                    {t(`syn.strong.rating.${rating}`)}
-                  </th>
-                </tr>
-                {rated.map(({ champion, moved, winRate, games, pickRate, banRate, players }) => (
-                  <tr key={champion.id} className={marks && players.length > 0 ? 'played' : undefined}>
-                    <th scope="row">
-                      <button type="button" className="quiet pick" title={t('syn.strong.open', { name: champion.name })} onClick={() => onOpen(champion.id)}>
-                        <Portrait champion={champion} attempt={attempt} lazy />
-                        <span className="named">
-                          <span>{champion.name}</span>
-                          {players.length > 0 && <PlayedBy names={players.join(', ')} />}
-                          {moved !== null && moved !== 0 && <Moved places={moved} />}
-                        </span>
-                      </button>
-                    </th>
-                    <td className="number" title={t('syn.games', { count: games, n: wholeNumber(locale, games) })}>
-                      {decimal(locale, winRate, 1)}
-                    </td>
-                    <td className="number">{rate(pickRate)}</td>
-                    <td className="number">{rate(banRate)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            )
-          )
-        })}
+        <tbody>
+          {champions.map(({ champion, rating, moved, winRate, games, pickRate, banRate, players }) => (
+            <tr key={champion.id} className={marks && players.length > 0 ? 'played' : undefined}>
+              <th scope="row">
+                <button type="button" className="quiet pick" title={t('syn.strong.open', { name: champion.name })} onClick={() => onOpen(champion.id)}>
+                  <Grade rating={rating} />
+                  <Portrait champion={champion} attempt={attempt} lazy />
+                  <span className="named">
+                    <span>{champion.name}</span>
+                    {players.length > 0 && <PlayedBy names={players.join(', ')} />}
+                    {moved !== null && moved !== 0 && <Moved places={moved} />}
+                  </span>
+                </button>
+              </th>
+              <td className="number" title={t('syn.games', { count: games, n: wholeNumber(locale, games) })}>
+                {decimal(locale, winRate, 1)}
+              </td>
+              <td className="number">{rate(pickRate)}</td>
+              <td className="number">{rate(banRate)}</td>
+            </tr>
+          ))}
+        </tbody>
       </table>
     </Scroll>
   )
 }
+
+/** spec: SYN-012.S8 */
+const Grade = ({ rating }: { rating: Rating }) => <span className={`grade g${RATINGS.indexOf(rating)}`}>{rating}</span>
 
 /** spec: SYN-012.S2 — places won or lost in the role since the patch before. */
 function Moved({ places }: { places: number }) {
