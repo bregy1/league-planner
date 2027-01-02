@@ -1914,6 +1914,16 @@ h3 {
   margin-inline-start: 0;
 }
 /* What a lead is made of, below it. spec: CNTR-019.S2 */
+/* Beside the title, and filled while it cuts the list down. spec: CNTR-019.S1 */
+.panel.flush > header .tick.byTitle {
+  margin-inline-start: 0;
+  color: var(--ink);
+  font-weight: 600;
+  border-color: var(--accent);
+}
+.panel.flush > header .tick.byTitle:has(:checked) {
+  background: var(--active);
+}
 .laneLeads .made {
   display: flex;
   flex-wrap: wrap;

@@ -420,7 +420,7 @@
   "counter.lane.few": "wenige Spiele",
   "counter.lane.from.public": "alle {{n}}",
   "counter.lane.from.own": "ich {{n}}",
-  "counter.lane.onlyPool": "Nur mein Pool",
+  "counter.lane.onlyPool": "Nur mein Pool ({{n}})",
   "counter.lane.onlyPool.meaning": "Zeigt nur die Champions deines Pools für diese Rolle.",
   "counter.lane.onlyPool.none": "Kein Champion deines Pools für diese Rolle hat eine Zahl gegen {{name}}.",
   "counter.lane.loading": "Die Lane-Zahlen von {{name}} werden geladen.",

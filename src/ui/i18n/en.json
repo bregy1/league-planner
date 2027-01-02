@@ -420,7 +420,7 @@
   "counter.lane.few": "few games",
   "counter.lane.from.public": "all {{n}}",
   "counter.lane.from.own": "me {{n}}",
-  "counter.lane.onlyPool": "Only my pool",
+  "counter.lane.onlyPool": "Only my pool ({{n}})",
   "counter.lane.onlyPool.meaning": "Shows only the champions of your pool for this role.",
   "counter.lane.onlyPool.none": "No champion of your pool for this role has a number into {{name}}.",
   "counter.lane.loading": "The lane numbers of {{name}} are being loaded.",

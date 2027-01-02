@@ -108,7 +108,17 @@ export function Lane({ enemy, role, onlyPool, onOnlyPool, changes, attempt, loca
     <Box
       className="champs"
       title={title}
-      button={rows.length > 0 && <Tick text={t('counter.lane.onlyPool')} meaning={t('counter.lane.onlyPool.meaning')} checked={onlyPool} onChange={onOnlyPool} />}
+      button={
+        rows.length > 0 && (
+          <Tick
+            className="byTitle"
+            text={t('counter.lane.onlyPool', { n: wholeNumber(locale, rows.filter(({ pool }) => pool).length) })}
+            meaning={t('counter.lane.onlyPool.meaning')}
+            checked={onlyPool}
+            onChange={onOnlyPool}
+          />
+        )
+      }
     >
       {/* spec: CNTR-019.S4, CNTR-019.S5 */}
       {(isLoading || state !== 'ready') && (

@@ -880,7 +880,7 @@ test('@spec CNTR-019.S1 only my pool with a tick, which stays, and everything by
   riot.sources.lanes(ZEDS, MIDDLE, LANE_OF_ZED)
   // Her page, which is loaded for my pool, does not name Zed either.
   riot.sources.lanes(LEBLANC, MIDDLE, { [AHRI]: [500, 0, 0, 0] })
-  const { page } = await open({ pairs: OF_ZED })
+  const { app, page } = await open({ pairs: OF_ZED })
   await part(page, 'General counters').focus()
   await page.keyboard.press('Tab')
   await expect(part(page, 'Lane')).toBeFocused()
@@ -891,6 +891,11 @@ test('@spec CNTR-019.S1 only my pool with a tick, which stays, and everything by
   await page.keyboard.press('Tab')
   const only = page.getByRole('checkbox', { name: 'Only my pool' })
   await expect(only).toBeFocused()
+  // Right behind the title, with how many it leaves.
+  const [title, tick] = [(await lane(page).getByRole('heading').first().boundingBox())!, (await lane(page).locator('.tick').boundingBox())!]
+  expect(tick.x - (title.x + title.width)).toBeLessThan(20)
+  await expect(lane(page).locator('.tick')).toHaveText('Only my pool (3)')
+  await shoot(app, page, 'lane-pool')
   await page.keyboard.press('Space')
   await expect(laneNames(page)).toHaveText(['Ahri', 'Syndra', 'LeBlanc'])
   await page.keyboard.press('Tab')
