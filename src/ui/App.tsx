@@ -208,7 +208,7 @@ export function App() {
     setDocsOpened((n) => n + 1)
     choose('docs')
   }
-  const docs = <Docs key={docsOpened} status={status} sync={sync} locale={locale} folder={storage.folder} onOpen={openPlace} />
+  const docs = <Docs key={docsOpened} status={status} sync={sync} locale={locale} folder={storage.folder} onOpen={openPlace} onPage={choose} />
   /** A page that opens champions. It stays behind the open one. */
   const withChampions = (own: SoloPage, content: (onChampion: OpensChampions['onChampion']) => ReactNode) =>
     (page === own || opened?.from === own || counterFrom === own) && (

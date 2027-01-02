@@ -261,33 +261,41 @@ Specified in `other-modes.md` and built as the page "Unranked" (CR-0115). Everyt
 
 A short description of the features and the rules behind them (boss, 2026-12-28). Written once everything for teamplay is ready, so that it describes what is really there.
 
-- **Organised by use cases, not by pages** (boss, 2026-12-29): a short list of what somebody wants to do, each with a few words on how to do it. "Like this everyone knows where and how to begin" — later
-- The maths stands behind it, for those who want to look it up: estimate, win rate to expect in a matchup, how sources are merged, how much own games count, cost of a ban, team comparison and picking — later
-- **Small on purpose**, else nobody reads it: a use case has at most four steps and one picture; the maths has about one screen per feature with the formula, one worked example, and where the numbers come from — later
+- **Organised by use cases, not by pages** (boss, 2026-12-29): a short list of what somebody wants to do, each with a few words on how to do it. "Like this everyone knows where and how to begin" — CR-0121
+- The maths stands behind it, for those who want to look it up: estimate, win rate to expect in a matchup, how sources are merged, how much own games count, cost of a ban, team comparison and picking — CR-0046
+- **Small on purpose**, else nobody reads it: a use case has at most four steps and the symbol of its page; the maths has about one screen per feature with the formula, one worked example, and where the numbers come from — CR-0046, CR-0121
 - The formulas are taken from the requirements and ADR-0005, and the examples are the tested ones, so that the text and the app say the same
 
 | Area | I want to … | Begins on |
 |---|---|---|
-| First steps | connect the app to Riot and add my accounts | first start |
+| First steps | connect the app to Riot and add my accounts | Settings |
+| First steps | see the same teams and matches as my friends | Settings |
 | Solo | counter my lane opponent | Counter pick |
-| Solo | see my best champions | Profile, Champion pool |
-| Solo | get an overview of all my accounts | Profile |
-| Solo | find out against whom I lose | Champions, details of a champion |
-| Teamplay | enter our team or an enemy team | Teams |
-| Teamplay | analyse the next match: how we win, what to ban | Face-off |
-| Teamplay | know which champions each of us can play | Face-off, Champion pool |
-| Teamplay | look at one player | Teams or Face-off, click on the player |
-| Teamplay | get live help with the draft | Matches, open the match |
-| Teamplay | enter or load the result afterwards | Matches |
+| Solo | pick first without getting countered | Blind pick |
+| Solo | know who I am playing with and against | Live game |
+| Solo | see my best champions | Profile |
+| Solo | find out against whom I lose | Strengths |
+| Solo | know what to work on | Strengths |
+| Solo | see why I lost a game | Profile |
+| Solo | find out what is missing in my pool | Champion pool |
+| Solo | see all my accounts together | Profile |
+| Solo | look up a friend | Guests |
+| Team | enter our team or an enemy team | Teams |
+| Team | prepare the next match | Face-off |
+| Team | know what every player can play | Face-off |
+| Team | see how a team plays in tournaments | Face-off |
+| Team | find champions that go together | Synergies |
+| Team | get help in the draft | Matches |
+| Team | go through a match afterwards | Matches |
 
-"Counter my lane opponent", "see my best champions", "get an overview", "analyse the next match" and "live help" are the examples of the boss; the others are a proposal. The list is checked against the app when it is written.
+"Counter my lane opponent", "see my best champions", "get an overview", "analyse the next match" and "live help" are the examples of the boss; the others were added when the list was written, 2027-01-02, and checked against the app.
 
 **Inside the app** (boss, 2026-12-31): "The docs we create should be integrated into the app itself. I really like to have an overview how counters are calculated for example. Well structured, not bloated, but still with detail." Notes: `notes/2026-12-31-docs-in-the-app.md`.
 
 - **How it is calculated** comes early, because the five want to improve the numbers together: one short page per topic (counters, blind picks, bans, pick advice, champion pool) with the formula, one worked example, the fixed numbers in it and how sure each of them is — after the champion labels
 - The fixed numbers can be changed there, the same ones for everybody with the shared database — later
 - **"About" and "Docs"** (boss, 2027-01-01): what the app is for; then one page with tutorials (Riot key, own AI, storage, backup, shared team) and the maths — CR-0080
-- The use cases come at the very end: a page "How to", where each use case has a button that opens the right page, and the numbers link to their maths — later
+- The use cases come at the very end, as the first topic of "Docs", where each one has a button that opens the right page, and the numbers link to their maths — CR-0121
 
 ## Champion labels
 

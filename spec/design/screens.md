@@ -438,10 +438,11 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 - **Notes for design:** only the list and the chat scroll, never the page. Mockup: `mockups/ai-section.html`
 
 ### SCR-docs Docs
-- **Purpose:** how do I set it up, and how does it calculate?
+- **Purpose:** where do I begin, how do I set it up, and how does it calculate?
 - **Reached from:** the sidebar, both areas, heading "Library"; "Why a key?" at a field for the key
-- **Requirements:** SET-018, SET-019, SET-032
+- **Requirements:** SET-018, SET-019, SET-032, SET-036
 - **States:**
+  - **first opened:** "I want to …", above the two headings: the wishes in three groups (first steps, Solo, Team), one line each with the symbol of the page it begins on. A click unfolds its steps with a button to that page, and one to its maths or its tutorial; one is open at a time
   - **default:** on the left the topics under two headings, "Tutorials" (Riot key, my own AI, where my data is, backup, shared team, matches from the leagues) and "Maths" (the topics of SCR-maths), one at a time; on the right the topic. A tutorial: the why as its first sentences, then at most five steps or facts, then a button to the place in the app
   - **not in the app yet:** the topic says so at its head, in words
   - **opened from a field for the key:** the tutorial "Riot key" with "Back"

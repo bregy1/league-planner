@@ -1,5 +1,6 @@
 // "About" and the tutorials of "Docs" in the library (SCR-about, SCR-docs).
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { lowContrast } from './contrast'
 import { dataFile, GOOD_KEY, connect, launch, newFolder, startFakeRiot, type Running } from './helpers'
 import { cutOff, openSolo, resize, say, showGerman, TEXTS } from './teamSeed'
 
@@ -137,9 +138,10 @@ test('@spec SET-032.S1 SET-032.S2 SET-032.S3 SET-032.S7 SET-032.S8 SET-032.S9 ea
   test.setTimeout(90_000)
   const { app, page } = await open()
   await openSolo(page, say('nav.docs'))
-  await expect(topic(page, say('docs.topic.key'))).toHaveAttribute('aria-pressed', 'true')
+  await expect(topic(page, say('docs.topic.wishes'))).toHaveAttribute('aria-pressed', 'true')
+  await expect(topics(page).getByRole('button').first()).toHaveText(say('docs.topic.wishes'))
   await expect(topics(page).getByRole('heading')).toHaveText([say('docs.tutorials'), say('docs.maths')])
-  await expect(topics(page).getByRole('button')).toHaveCount(21)
+  await expect(topics(page).getByRole('button')).toHaveCount(22)
   for (const id of TUTORIALS) {
     await topic(page, say(`docs.topic.${id}`)).click()
     await expect(tutorial(page).getByRole('heading', { level: 2 })).toHaveText(say(`docs.topic.${id}`))
@@ -197,6 +199,106 @@ test('@spec SET-032.S1 SET-032.S2 SET-032.S3 SET-032.S7 SET-032.S8 SET-032.S9 ea
   for (const text of ['Enter the link of your team page once', 'press Ctrl+A and Ctrl+C', 'The rest is forgotten at once.']) await expect(page.getByRole('main')).toContainText(text)
   await to('leagues', 'matches')
   await expect(title(page, say('nav.matches'))).toBeVisible()
+})
+
+/** Each wish: its group, the page it begins on, and where its second button leads. */
+const WISHES = [
+  ['first', 'start', 'settings', 'docs.topic.key'],
+  ['first', 'share', 'settings', 'docs.topic.shared'],
+  ['solo', 'counter', 'counter', 'maths.topic.counters'],
+  ['solo', 'blind', 'blind', 'maths.topic.blind'],
+  ['solo', 'live', 'live', 'maths.topic.live'],
+  ['solo', 'best', 'overview', 'maths.topic.pool'],
+  ['solo', 'against', 'strengths', 'maths.topic.strengths'],
+  ['solo', 'better', 'strengths', 'maths.topic.strengths'],
+  ['solo', 'lost', 'overview', 'maths.topic.moments'],
+  ['solo', 'pool', 'pool', 'maths.topic.gaps'],
+  ['solo', 'accounts', 'overview', null],
+  ['solo', 'friend', 'guests', null],
+  ['team', 'team', 'teams', 'docs.topic.leagues'],
+  ['team', 'prepare', 'facts', 'maths.topic.bans'],
+  ['team', 'plays', 'facts', null],
+  ['team', 'tournament', 'facts', 'maths.topic.tournament'],
+  ['team', 'pairs', 'synergies', 'maths.topic.synergies'],
+  ['team', 'draft', 'matches', 'maths.topic.pick'],
+  ['team', 'after', 'matches', 'maths.topic.moments'],
+] as const
+const wish = (page: Page, id: string) => page.locator('.wishes').getByRole('button', { name: say(`docs.wish.${id}`), exact: true })
+const how = (page: Page) => page.locator('.wi-how')
+
+test('@spec SET-036.S1 SET-036.S2 SET-036.S4 SET-036.S5 SET-036.S6 what somebody may want to do, in three groups, one open at a time', async () => {
+  const { app, page } = await open()
+  await openSolo(page, say('nav.docs'))
+  for (const group of ['first', 'solo', 'team']) {
+    const names = WISHES.filter(([of]) => of === group).map(([, id]) => say(`docs.wish.${id}`))
+    await expect(page.getByRole('region', { name: say(`docs.wishes.${group}`), exact: true }).getByRole('button')).toHaveText(names)
+  }
+  await expect(how(page)).toHaveCount(0)
+  await resize(app, 1366, 768)
+  for (const [, id] of WISHES) await expect(wish(page, id)).toBeInViewport({ ratio: 1 })
+  await look(app, page, 'wishes-en-closed')
+
+  await wish(page, 'counter').click()
+  await expect(wish(page, 'counter')).toHaveAttribute('aria-expanded', 'true')
+  await expect(how(page).getByRole('listitem')).toHaveCount(3)
+  await expect(how(page)).toContainText('"What I can play" has the champions of your pool')
+  await wish(page, 'prepare').click()
+  await expect(how(page)).toHaveCount(1)
+  await expect(wish(page, 'counter')).toHaveAttribute('aria-expanded', 'false')
+  await expect(how(page).getByRole('listitem')).toHaveCount(4)
+  await wish(page, 'prepare').click()
+  await expect(how(page)).toHaveCount(0)
+
+  for (const [, id] of WISHES) {
+    await wish(page, id).click()
+    await expect.poll(() => cutOff(page), id).toEqual([])
+  }
+  await wish(page, 'pool').click()
+  await look(app, page, 'wishes-en')
+  const { checked, low } = await lowContrast(page)
+  expect(checked).toBeGreaterThan(30)
+  expect(low).toEqual([])
+  // It is still open after another page, and after another topic.
+  await entry(page, say('nav.overview')).click()
+  await entry(page, say('nav.docs')).click()
+  await expect(wish(page, 'pool')).toHaveAttribute('aria-expanded', 'true')
+  await topic(page, say('docs.topic.backup')).click()
+  await topic(page, say('docs.topic.wishes')).click()
+  await expect(wish(page, 'pool')).toHaveAttribute('aria-expanded', 'true')
+
+  await showGerman(page)
+  await page.getByRole('navigation').getByRole('button', { name: TEXTS.de['nav.docs']!, exact: true }).click()
+  await page.getByRole('button', { name: TEXTS.de['docs.wish.counter']!, exact: true }).click()
+  await expect(how(page)).toContainText('"Was ich spielen kann" zeigt die Champions deines Pools')
+  await look(app, page, 'wishes-de')
+  for (const [, id] of WISHES) {
+    await page.getByRole('button', { name: TEXTS.de[`docs.wish.${id}`]!, exact: true }).click()
+    await expect.poll(() => cutOff(page), id).toEqual([])
+  }
+})
+
+test('@spec SET-036.S3 a wish leads to the page it begins on, also in the other area, to its maths and to its tutorial', async () => {
+  const { page } = await open()
+  const docs = async () => {
+    await entry(page, say('nav.docs')).click()
+    await topic(page, say('docs.topic.wishes')).click()
+  }
+  await openSolo(page, say('nav.docs'))
+  for (const [, id, to, behind] of WISHES) {
+    await docs()
+    if ((await wish(page, id).getAttribute('aria-expanded')) === 'false') await wish(page, id).click()
+    await expect(how(page).getByRole('button')).toHaveCount(behind ? 2 : 1)
+    if (behind) {
+      await how(page).getByRole('button').last().click()
+      await expect(topic(page, say(behind))).toHaveAttribute('aria-pressed', 'true')
+      // The button that was clicked is gone, so the keyboard goes on from the topic.
+      await expect(topic(page, say(behind))).toBeFocused()
+      await topic(page, say('docs.topic.wishes')).click()
+    }
+    await how(page).getByRole('button').first().click()
+    await expect(title(page, say(`nav.${to}`))).toBeVisible()
+    if (id === 'share') await expect(page.getByRole('heading', { name: say('sharing.title'), exact: true })).toBeFocused()
+  }
 })
 
 test('@spec SET-032.S4 where the data is, with the folder in use and a button that opens it', async () => {

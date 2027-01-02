@@ -20,6 +20,7 @@ import { DEATH_KINDS, STRENGTH_GROUPS, STRENGTH_MEASURES } from '../../src/core/
 import { DECIDERS, OBJECTIVES } from '../../src/core/tournament'
 import { UNKNOWNS } from '../../src/ui/maths/Topic'
 import { ITEMS, TUTORIALS } from '../../src/ui/docs/Tutorial'
+import { stepsOf, WISHES } from '../../src/ui/docs/Wishes'
 import { POINTS } from '../../src/ui/pages/About'
 import {
   MEASURE_NAMES,
@@ -194,6 +195,7 @@ it('@spec NFR-INTL-001 every text key that is put together while running exists'
     ...Object.values(POINTS).flatMap((points) => points.map(({ id }) => `about.point.${id}`)),
     ...TUTORIALS.flatMap((id) => [`docs.topic.${id}`, `docs.${id}.why`, ...ITEMS.flatMap((item) => [`docs.${id}.${item}.lead`, `docs.${id}.${item}.text`])]),
     ...['key', 'ai', 'data', 'backup', 'sharing'].map((place) => `docs.to.${place}`),
+    ...Object.entries(WISHES).flatMap(([group, wishes]) => [`docs.wishes.${group}`, ...wishes.flatMap((wish) => [`docs.wish.${wish.id}`, ...stepsOf(wish).map((step) => `docs.wish.${wish.id}.${step}`)])]),
     ...['tutorials', 'maths'].map((section) => `docs.${section}`),
     'nav.synergies',
     ...SYNERGY_PARTS.map((part) => `syn.part.${part}`),
@@ -332,6 +334,30 @@ it('@spec DRAFT-008.S1 every fact has one part to stand out, in both languages',
 it('in German the percent sign has a space that never breaks, so it stays with its number', () => {
   const apart = Object.entries(de).filter(([, text]) => !text.startsWith('https://') && /[^\u00a0]%/.test(text))
   expect(apart).toEqual([])
+})
+
+it('@spec SET-036.S4 the steps name pages and buttons by their own texts, the same ones in both languages', async () => {
+  const wishes = Object.values(WISHES).flat()
+  for (const wish of wishes) expect(wish.steps, wish.id).toBeLessThanOrEqual(4)
+  const steps = wishes.flatMap((wish) => stepsOf(wish).map((step) => `docs.wish.${wish.id}.${step}`))
+  // No text is left over from a step that is gone.
+  expect(Object.keys(en).filter((key) => /^docs\.wish\..*\d$/.test(key)).sort()).toEqual([...steps].sort())
+  const named = (text: string) => [...text.matchAll(/\$t\(([^)]+)\)/g)].map(([, key]) => key!).sort()
+  for (const [language, texts] of [['en', en], ['de', de]] as const) {
+    const { t } = await startI18n(language)
+    for (const key of steps) {
+      const names = named(texts[key]!)
+      expect(names, key).toEqual(named(en[key]!))
+      for (const name of names) {
+        // A number in it would stay empty.
+        expect(texts[name], `${key}: ${name}`).toMatch(/^[^{]+$/)
+        expect(t(key), key).toContain(`"${texts[name]}"`)
+      }
+      // What stands in quotation marks is always such a name.
+      expect(texts[key]!.match(/"/g)?.length ?? 0, key).toBe(names.length * 2)
+      expect(t(key), key).not.toContain('$t')
+    }
+  }
 })
 
 it('@spec SET-032 no text has a long dash, and the German ones no sharp s', () => {
